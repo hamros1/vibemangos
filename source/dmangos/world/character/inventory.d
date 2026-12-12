@@ -309,10 +309,10 @@ final class Item
     ItemState state = ItemState.new_;
     /// Raid loot trading (`classic_changes.raid_loot_trading`): until when (Unix time) it may be traded to
     /// `tradeableTo`, its bound flag lifted for the client meanwhile; 0: not.
-    long tradeableUntil;
-    ulong[] tradeableTo; /// ditto
-    private bool queued;            /// in the inventory's save queue
-    private bool sent;              /// the client has its create block
+    long tradeableUntil; ulong[] tradeableTo; /// ditto
+    private bool queued, sent;      /// in the inventory's save queue; the client has its create block
+    uint look; /// transmog's (`dmangos.world.character.transmog`): the item entry it shows instead, or 0
+    uint shown() const pure nothrow @nogc @safe => look ? look : entry; /// what others see of it worn
     static if (isWotlk)
         private uint textId_;       // 3.3.5a: its text (a letter's), which has no field there
 
@@ -2334,13 +2334,13 @@ private:
     }
 
     /// What others see worn in `slot`.
-    void setVisibleItem(ubyte slot, const Item item)
+    public void setVisibleItem(ubyte slot, const Item item) // (transmog's too)
     {
         // 3.3.5a: the entry, then the permanent and temporary enchantments, a 16-bit half each (the decompilation's
         // `VisibleItem_C`; TrinityCore's `SetVisibleItemSlot`).
         static if (isWotlk)
         {
-            fields.set!PLAYER_VISIBLE_ITEM_1_ENTRYID(slot * visibleItemStride, item is null ? 0u : item.entry);
+            fields.set!PLAYER_VISIBLE_ITEM_1_ENTRYID(slot * visibleItemStride, item is null ? 0 : item.shown);
             fields.set!PLAYER_VISIBLE_ITEM_1_ENCHANTMENT(slot * visibleItemStride, item is null ? 0u
                 : (item.values.get!ITEM_FIELD_ENCHANTMENT(0) & 0xFFFF)
                     | (item.values.get!ITEM_FIELD_ENCHANTMENT(3) & 0xFFFF) << 16);
@@ -2352,7 +2352,7 @@ private:
         // seven enchantments, the random property.
         const block = slot * visibleItemStride;
         fields.set!PLAYER_VISIBLE_ITEM_1_CREATOR(block / 2, item is null ? 0UL : item.values.get!ITEM_FIELD_CREATOR);
-        fields.set!PLAYER_VISIBLE_ITEM_1_0(block, item is null ? 0u : item.entry);
+        fields.set!PLAYER_VISIBLE_ITEM_1_0(block, item is null ? 0u : item.shown);
         foreach (i; 0 .. visibleEnchantments)
             fields.set!PLAYER_VISIBLE_ITEM_1_0(block + 1 + i,
                 item is null ? 0u : item.values.get!ITEM_FIELD_ENCHANTMENT(3 * i));

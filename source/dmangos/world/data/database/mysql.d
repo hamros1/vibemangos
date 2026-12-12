@@ -104,10 +104,50 @@ abstract class MySqlWorldDatabaseBase : WorldDatabase, WriteLedger
         this.catalog = WorldCatalogJournal(world);
     }
 
+    /// Transmog's tables (`loadTransmogLooks`, `loadItemLooks`), added at each start.
+    private void prepareTransmog()
+    {
+        characterDb.execute!("CREATE TABLE IF NOT EXISTS dmangos_appearance (owner INT UNSIGNED NOT NULL, "
+            ~ "entry INT UNSIGNED NOT NULL, PRIMARY KEY (owner, entry)) ENGINE=InnoDB")();
+        characterDb.execute!("CREATE TABLE IF NOT EXISTS dmangos_item_look (item INT UNSIGNED NOT NULL PRIMARY KEY, "
+            ~ "player INT UNSIGNED NOT NULL, entry INT UNSIGNED NOT NULL, KEY (player)) ENGINE=InnoDB")();
+    }
+
+    uint[] loadTransmogLooks(uint owner)
+    {
+        uint[] entries;
+        foreach (row; characterDb.query!"SELECT entry FROM dmangos_appearance WHERE owner = ?"(owner))
+            entries ~= row.get!uint(0);
+        return entries;
+    }
+
+    void saveTransmogLook(uint, uint owner, uint entry)
+    {
+        characterDb.execute!"INSERT IGNORE INTO dmangos_appearance (owner, entry) VALUES (?, ?)"(owner, entry);
+    }
+
+    uint[2][] loadItemLooks(uint player)
+    {
+        uint[2][] rows;
+        foreach (row; characterDb.query!"SELECT item, entry FROM dmangos_item_look WHERE player = ?"(player))
+            rows ~= [row.get!uint(0), row.get!uint(1)];
+        return rows;
+    }
+
+    void saveItemLook(uint player, uint item, uint entry)
+    {
+        if (entry)
+            characterDb.execute!("INSERT INTO dmangos_item_look (item, player, entry) VALUES (?, ?, ?) "
+                ~ "ON DUPLICATE KEY UPDATE player = VALUES(player), entry = VALUES(entry)")(item, player, entry);
+        else
+            characterDb.execute!"DELETE FROM dmangos_item_look WHERE item = ?"(item);
+    }
+
     void prepareLedger()
     {
         statements.prepareSchema();
         prepareTemporaryCounters();
+        prepareTransmog();
         characterDb.execute!("CREATE TABLE IF NOT EXISTS `dmangos_character_owner` ("
             ~ "`guid` INT UNSIGNED NOT NULL, `stream` INT UNSIGNED NOT NULL, PRIMARY KEY (`guid`)"
             ~ ") ENGINE=InnoDB DEFAULT CHARSET=utf8 COMMENT='dmangos: the write stream that plays each character'")();

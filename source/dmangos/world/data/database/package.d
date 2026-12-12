@@ -1044,6 +1044,15 @@ interface WorldDatabase
     @DatabaseRead uint[6] loadGlyphs(uint player);
     /// ditto: the one in `slot` (0: none)
     @Queued @OwnedBy("player") void saveGlyph(uint player, uint slot, uint glyph);
+    /// `dmangos_appearance`: the appearances (item entries) `owner` collected: an account, or on a Hardcore realm a
+    /// character (`dmangos.world.character.transmog`).
+    @DatabaseRead uint[] loadTransmogLooks(uint owner);
+    /// ditto: one more, collected by `player`
+    @Queued @OwnedBy("player") void saveTransmogLook(uint player, uint owner, uint entry);
+    /// `dmangos_item_look`: the looks `player` gave its items, each an item's guid and the entry it shows.
+    @DatabaseRead uint[2][] loadItemLooks(uint player);
+    /// ditto: one item's (0: its own again)
+    @Queued @OwnedBy("player") void saveItemLook(uint player, uint item, uint entry);
     /// `dmangos_talent_group`: 3.3.5a's dual specialization of `player` (`Talents.groupsState`; null: one group).
     @DatabaseRead string loadTalentGroups(uint player);
     /// ditto

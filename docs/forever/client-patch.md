@@ -355,6 +355,29 @@ Aura 271, more damage taken from the aura's caster by the spells of its class ma
 Forever's Hemorrhage (Rupture and Garrote) and Stormstrike have it as well. It counts by its stacks, which fixed
 3.3.5a's Shadow Embrace and Razorice, which had counted one stack.
 
+## The realm's world rules
+
+These come from Blizzard's posts and hotfixes, not the client patch. `spells/foreverworld.d` and
+`character/transmog.d` hold them.
+
+- **World buffs in raids.** Entering a raid takes off 13 world buffs: Rallying Cry of the Dragonslayer, Warchief's
+  Blessing, Songflower Serenade, Dire Maul's three, and Sayge's eight fortunes. Spirit of Zandalar stays
+  (`raidTakenWorldBuffs`).
+- **The Wildhammer Clan.** Dwarves can't declare war on it, the same as the other races in 1.12's data
+  (`foreverForcesPeace`).
+- **Class mounts.** Felsteed and Warhorse teach Apprentice Riding. Dreadsteed and Charger teach Journeyman Riding as
+  well. A character who already has the mount learns it on mounting (`ridingWithMount`).
+- **Transmogrification.**
+  - **What Blizzard specifies:** the same armor or weapon type only; no high-level looks before 60; looks collected
+    on loot (Poor and Common items) or when an item binds; collections account-wide, except on Hardcore, where each
+    character has its own; the transmogrifier can switch it off.
+  - **Our choices where Blizzard is silent:** two transmogrifiers of our own (`tools/forever/worlddb.py`
+    `TRANSMOGRIFIERS`), in Stormwind's and Orgrimmar's banks, and no price.
+  - **How it works:** 1.12 has no transmog window, so the gossip menu lists the worn items and then the looks
+    collected for one (up to 30). Others see the look; the item's tooltip doesn't change.
+  - **Not built:** a dungeon's Bind-on-Pickup Uncommon or Rare drop collected by every eligible looter. Only the
+    one who takes it collects it.
+
 ## How each part is converted
 
 - **Spell.dbc's layout.** The 173 fields are named in `tools/forever/spells.py`. The order comes from matching a spell

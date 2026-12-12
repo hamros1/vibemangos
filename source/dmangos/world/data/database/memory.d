@@ -1501,6 +1501,25 @@ final class MemoryWorldDatabase : WorldDatabase, WriteLedger
 
     uint[6] loadGlyphs(uint player) { return glyphs.get(player, (uint[6]).init); }
 
+    bool[uint][uint] transmogAppearances; /// `dmangos_appearance`, by owner
+    uint[uint][uint] itemLooks;   /// `dmangos_item_look`, by player, then item
+    uint[] loadTransmogLooks(uint owner) { return transmogAppearances.get(owner, null).keys; }
+    void saveTransmogLook(uint, uint owner, uint entry) { transmogAppearances[owner][entry] = true; }
+    uint[2][] loadItemLooks(uint player)
+    {
+        uint[2][] rows;
+        foreach (item, entry; itemLooks.get(player, null))
+            rows ~= [item, entry];
+        return rows;
+    }
+    void saveItemLook(uint player, uint item, uint entry)
+    {
+        if (entry)
+            itemLooks[player][item] = entry;
+        else if (auto looks = player in itemLooks)
+            (*looks).remove(item);
+    }
+
     string[uint] talentGroups; /// `dmangos_talent_group`, by player
 
     string loadTalentGroups(uint player) { return talentGroups.get(player, null); }

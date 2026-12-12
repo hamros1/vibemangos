@@ -20,6 +20,7 @@ import std.typecons : Flag, No, Yes;
 import dmangos.world.spells.ids;
 
 import dmangos.world.combat.honor : Honor;
+import dmangos.world.character.transmog : collect, collectLooted;
 import dmangos.world.combat.pvp : PvP;
 import dmangos.world.instances.battleground : Battlefield;
 import dmangos.world.events.worldpvp : ZonePvp;
@@ -270,6 +271,8 @@ final class Character : OnlinePlayer, Looter, BattlegroundParticipant, Achieveme
     uint storeLoot(uint item, uint count, int randomPropertyId, Flag!"sendError" sendError)
     {
         const result = looting.storeLoot(item, count, randomPropertyId, sendError);
+        if (result == 0)
+            collectLooted(this, item);
         static if (isWotlk) // achievements: an item looted, by the stack
             if (result == 0)
                 state.countAchievement(CriteriaType.lootItem, item, count);
@@ -1339,6 +1342,8 @@ private:
             talents.refreshEquipBoundPassives(); // the talents bound to a weapon or a shield
             state.refreshEquipmentStats(env.worldData);
         }
+        foreach (item; inventory.justEquipped) // (worn: bound, so its look collected)
+            collect(this, item.entry);
         if (inventory.justEquipped.length)
             itemUse.applyEquipCooldowns();
         // Quest objectives that count items, first: a quest they complete changes the log's fields, which go

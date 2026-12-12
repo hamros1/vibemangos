@@ -152,6 +152,11 @@ package(dmangos.world):
     enum uint assaultGossipBase = 0x10000;
     /// 1.12's and 2.4.3's dual specialization options (`dual_spec_level`): buy it, switch to the other group.
     enum uint buyDualSpecGossip = 0x20000, switchSpecGossip = 0x20001;
+    /// A Forever realm's transmogrifier's options (`dmangos.world.character.transmog`): its menu, on or off, a slot
+    /// (+ `slotsAt` the slot), the item's own look, a look (+ `looksAt` its place in `transmogChoices`).
+    enum uint transmogGossip = 0x30000, transmogSwitch = 1, slotsAt = 0x100, ownLook = 0x200, looksAt = 0x1000;
+    private ubyte transmogSlot;    /// the slot whose looks were listed
+    private uint[] transmogChoices; /// ditto: the looks, in the menu's order
 
     // -----------------------------------------------------------------------
     // Finding the NPC the player may interact with
@@ -288,6 +293,7 @@ package(dmangos.world):
         }
         static if (!isWotlk)
             addDualSpecOptions(creature);
+        addTransmogOptions(creature);
         // The menu's quests; without gossip of its own a quest giver shows them alone.
         enum uint gossipFlag = 0x1;
         me.quests.questMenu = null;
@@ -356,7 +362,73 @@ package(dmangos.world):
                 switchSpecGossip);
     }
 
-    /// ditto: the option picked.
+    /// A Forever realm's transmogrifier: its two options.
+    private void addTransmogOptions(Npc creature)
+    {
+        import std.algorithm.searching : canFind;
+        import dmangos.world.character.transmog : transmogOn, transmogrifiers;
+        import dmangos.world.spells.foreverrules : isForever;
+
+        if (!transmogrifiers[].canFind(creature.npcTemplate.entry) || !isForever(env.clientData))
+            return;
+        if (transmogOn(me))
+            gossipItems ~= GossipItem(0, "I want to change how my equipment looks.", transmogGossip);
+        gossipItems ~= GossipItem(0, transmogOn(me) ? "Show my equipment as it is (transmogrification off)."
+            : "Show my chosen looks again (transmogrification on).", transmogGossip + transmogSwitch);
+    }
+
+    /// ditto: option `option` (less `transmogGossip`) picked: the slots, a slot's looks, a look given.
+    private void selectTransmog(Npc creature, uint option)
+    {
+        import std.algorithm.sorting : sort;
+        import dmangos.world.character.transmog : giveLook, hasLook, mayShow, switchTransmog, transmogOn;
+        import dmangos.world.core.defines : equipmentSlotEnd;
+
+        enum maxLooks = 30; // (the gossip window's buttons)
+        if (option == transmogSwitch)
+        {
+            closeGossip();
+            return switchTransmog(me, on: !transmogOn(me));
+        }
+        const level = me.state.level, maxLevel = env.settings.maxPlayerLevel;
+        gossipItems = null;
+        if (option == 0)
+            foreach (ubyte slot; 0 .. equipmentSlotEnd)
+                if (auto worn = me.state.inventory.equipped(slot))
+                    if (hasLook(worn.proto))
+                        gossipItems ~= GossipItem(0, worn.proto.details.name, transmogGossip + slotsAt + slot);
+        if (option >= slotsAt && option < ownLook)
+        {
+            transmogSlot = cast(ubyte)(option - slotsAt);
+            transmogChoices = null;
+            if (auto worn = me.state.inventory.equipped(transmogSlot))
+            {
+                foreach (entry, _; me.state.appearances)
+                    if (mayShow(worn.proto, entry in env.worldData.items, level, maxLevel))
+                        transmogChoices ~= entry;
+                sort(transmogChoices);
+                if (transmogChoices.length > maxLooks)
+                    transmogChoices = transmogChoices[0 .. maxLooks];
+                gossipItems ~= GossipItem(0, "Its own look", transmogGossip + ownLook);
+                foreach (i, entry; transmogChoices)
+                    gossipItems ~= GossipItem(0, env.worldData.items[entry].details.name,
+                        transmogGossip + looksAt + cast(uint) i);
+            }
+        }
+        if (option == ownLook || option >= looksAt)
+        {
+            closeGossip();
+            auto worn = me.state.inventory.equipped(transmogSlot);
+            const pick = option - looksAt;
+            if (worn is null || (option >= looksAt && (pick >= transmogChoices.length
+                || !mayShow(worn.proto, transmogChoices[pick] in env.worldData.items, level, maxLevel))))
+                return;
+            return giveLook(me, worn, option == ownLook ? 0 : transmogChoices[pick]);
+        }
+        sendPreparedGossip(creature);
+    }
+
+    /// Dual specialization's option picked (`addDualSpecOptions`).
     private void selectDualSpec(uint option)
     {
         import dmangos.world.social.chatstyle : redSystemLine;
@@ -531,6 +603,8 @@ package(dmangos.world):
         const item = gossipItems[index];
         if (item.optionId == buyDualSpecGossip || item.optionId == switchSpecGossip)
             return selectDualSpec(item.optionId);
+        if (item.optionId >= transmogGossip && item.optionId < transmogGossip + 0x10000)
+            return selectTransmog(creature, item.optionId - transmogGossip);
         if (item.optionId >= assaultGossipBase)
         {
             import dmangos.world.instances.alterac : AlteracRules;

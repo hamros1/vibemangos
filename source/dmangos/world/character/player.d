@@ -73,6 +73,7 @@ enum ExtraFlags : uint
 {
     selfFound = 0x1_0000,     /// Hardcore's Self-Found: no trading, auction house or mail with players
     selfFoundGivenUp = 0x2_0000, /// Self-Found given up, for good
+    transmogOff = 0x4_0000,      /// transmog turned off: the items' own looks shown (`dmangos.world.character.transmog`)
 }
 
 /// What logging a character in reads from the characters database.
@@ -241,8 +242,17 @@ final class PlayerState : InventoryOwner
     CharacterData data;
     ulong guid;
 
+    bool[uint] appearances; /// transmog's collection (`dmangos.world.character.transmog`): item entries
+
     /// Whether it plays Self-Found (`ExtraFlags.selfFound`).
     bool selfFound() const pure nothrow @nogc @safe => (data.extraFlags & ExtraFlags.selfFound) != 0;
+    /// Whether it turned transmog off (`ExtraFlags.transmogOff`).
+    bool transmogOff() const pure nothrow @nogc @safe => (data.extraFlags & ExtraFlags.transmogOff) != 0;
+    /// ditto
+    void transmogOff(bool off) pure nothrow @nogc @safe
+    {
+        data.extraFlags = off ? data.extraFlags | ExtraFlags.transmogOff : data.extraFlags & ~ExtraFlags.transmogOff;
+    }
     /**
      * Its ownership generation in a cluster: higher with each node that simulates it (each login, and each handoff:
      * the last one's plus one), so that news of it a node had before (its presence, its replica) gives way to the
