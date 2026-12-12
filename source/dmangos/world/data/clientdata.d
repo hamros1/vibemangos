@@ -394,7 +394,7 @@ struct DestructibleModelEntry
 
 enum destructibleModelFormat = "nxxixxxixxxixxxxxxx"; ///
 
-/// 3.3.5a's `WorldMapOverlay.dbc`: a piece of the world map, and the areas whose exploring shows it (0: none).
+/// `WorldMapOverlay.dbc` (1.12's the same): a piece of the world map, and the areas whose exploring shows it (0: none).
 struct WorldMapOverlayEntry
 {
     uint id;
@@ -1328,7 +1328,7 @@ final class ClientData
         DbcStore!(ScalingStatDistributionEntry, scalingStatDistributionFormat) scalingStatDistributions; /// ditto
     @DbcFile(isWotlk ? "ScalingStatValues" : "ScalingStatValues (3.3.5a's only)", required: false)
         DbcStore!(ScalingStatValuesEntry, scalingStatValuesFormat) scalingStatValues; /// ditto
-    @DbcFile(isWotlk ? "WorldMapOverlay" : "WorldMapOverlay (3.3.5a's only)", required: false)
+    @DbcFile("WorldMapOverlay", required: false) // (3.3.5a's achievements; the Forever Legacy System's world map)
         DbcStore!(WorldMapOverlayEntry, worldMapOverlayFormat) worldMapOverlays; /// ditto
     @DbcFile(isWotlk ? "SpellDifficulty" : "SpellDifficulty (3.3.5a's only)", required: false)
         DbcStore!(SpellDifficultyEntry, spellDifficultyFormat) spellDifficulties; /// ditto

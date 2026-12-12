@@ -13,6 +13,7 @@ import std.typecons : Flag, No, Yes;
 import std.algorithm.comparison : max, min;
 
 import dmangos.world.core.classicchanges : ClassicChanges;
+import dmangos.world.character.legacy : legacyKill;
 import dmangos.world.core.money : Copper;
 import dmangos.world.core.context : WorldContext;
 import dmangos.world.core.mapworld : MapWorld;
@@ -1176,6 +1177,7 @@ package(dmangos.world) void rewardCreatureKillFor(MapWorld world, Map map, Creat
 private void creditKill(imported!"dmangos.world.character".Character player, uint entry, ulong victim, bool heroic)
 {
     player.quests.killedMonster(entry, victim);
+    legacyKill(player, entry); // (a Forever realm's Legacy Challenges)
     static if (isWotlk)
         player.achievements.killed(entry, heroic, CountedOn(player.map is null ? UnitRef.init : player.map.unit(victim)));
 }

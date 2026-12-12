@@ -414,6 +414,7 @@ private:
 mixin template CharacterLogin()
 {
     import dmangos.world.character.records : RecordsRead;
+    import dmangos.world.character.legacy : loadLegacy;
     import dmangos.world.character.transmog : loadTransmog;
 
     import core.time : seconds;
@@ -659,6 +660,7 @@ mixin template CharacterLogin()
         }
         talents.loadTalentGroups(); // (a second talent group: 3.3.5a's; 1.12's and 2.4.3's by `dual_spec`)
         loadTransmog(this); // (a realm with transmog)
+        loadLegacy(this); // (a Forever realm's)
         static if (imported!"dmangos.clientversion".isWotlk)
         {
             talents.restoreGlyphs();

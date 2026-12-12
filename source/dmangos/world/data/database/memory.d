@@ -1505,6 +1505,13 @@ final class MemoryWorldDatabase : WorldDatabase, WriteLedger
     uint[uint][uint] itemLooks;   /// `dmangos_item_look`, by player, then item
     uint[] loadTransmogLooks(uint owner) { return transmogAppearances.get(owner, null).keys; }
     void saveTransmogLook(uint, uint owner, uint entry) { transmogAppearances[owner][entry] = true; }
+    bool[uint][uint][2] legacyRows; /// `dmangos_legacy`: by not Hardcore and Hardcore, then account
+    uint[] loadLegacy(uint account, bool hardcoreOnly)
+    {
+        auto ids = legacyRows[1].get(account, null).keys;
+        return hardcoreOnly ? ids : ids ~ legacyRows[0].get(account, null).keys;
+    }
+    void saveLegacy(uint, uint account, uint id, bool hardcore) { legacyRows[hardcore][account][id] = true; }
     uint[2][] loadItemLooks(uint player)
     {
         uint[2][] rows;

@@ -380,6 +380,24 @@ These come from Blizzard's posts and hotfixes, not the client patch. `spells/for
   - **Not built:** a dungeon's Bind-on-Pickup Uncommon or Rare drop collected by every eligible looter. Only the
     one who takes it collects it.
 
+- **Legacy Challenges.** These follow Blizzard's Legacy System post (news.blizzard.com/en-us/article/24307383).
+  `.legacy` lists your Legacy Points and each challenge, and a system message announces each one you complete.
+  - **Built:** 59 of the 65 challenges. Classes (27), Tradeskills (18), PvP ranks (5), and Exalted with 1.12's three
+    battleground factions (3). Exploring the whole world map on one character, and the Lord Valthalak questline (2).
+    The final boss of every dungeon in each of three level brackets (3), and Onyxia (1).
+  - **Account-wide:** challenges count for the whole account. One earned on Hardcore counts everywhere; one earned
+    elsewhere doesn't count on Hardcore. PvP challenges can't be earned on Hardcore.
+  - **Our choices where Blizzard is silent:**
+    - The dungeons in each bracket and their final bosses (`character/legacy.d`'s `brackets`). Each Scarlet
+      Monastery and Dire Maul wing counts as its own dungeon, and either Stratholme side counts.
+    - A boss kill counts for the account.
+    - Characters made before the Legacy System are credited at their next login.
+  - **Not built:**
+    - A fourth battleground faction.
+    - The Field of Honor quests.
+    - Hyjal Summit and the Barrow Deeps, which 1.12 doesn't have.
+    - The perks, because Blizzard published no numbers for them.
+
 ## How each part is converted
 
 - **Spell.dbc's layout.** The 173 fields are named in `tools/forever/spells.py`. The order comes from matching a spell

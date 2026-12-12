@@ -104,13 +104,32 @@ abstract class MySqlWorldDatabaseBase : WorldDatabase, WriteLedger
         this.catalog = WorldCatalogJournal(world);
     }
 
-    /// Transmog's tables (`loadTransmogLooks`, `loadItemLooks`), added at each start.
+    /// Transmog's tables (`loadTransmogLooks`, `loadItemLooks`) and the Legacy System's (`loadLegacy`), added at each
+    /// start.
     private void prepareTransmog()
     {
         characterDb.execute!("CREATE TABLE IF NOT EXISTS dmangos_appearance (owner INT UNSIGNED NOT NULL, "
             ~ "entry INT UNSIGNED NOT NULL, PRIMARY KEY (owner, entry)) ENGINE=InnoDB")();
         characterDb.execute!("CREATE TABLE IF NOT EXISTS dmangos_item_look (item INT UNSIGNED NOT NULL PRIMARY KEY, "
             ~ "player INT UNSIGNED NOT NULL, entry INT UNSIGNED NOT NULL, KEY (player)) ENGINE=InnoDB")();
+        characterDb.execute!("CREATE TABLE IF NOT EXISTS dmangos_legacy (account INT UNSIGNED NOT NULL, "
+            ~ "id INT UNSIGNED NOT NULL, hardcore TINYINT UNSIGNED NOT NULL, PRIMARY KEY (account, id, hardcore)) "
+            ~ "ENGINE=InnoDB")();
+    }
+
+    uint[] loadLegacy(uint account, bool hardcoreOnly)
+    {
+        uint[] ids;
+        foreach (row; characterDb.query!"SELECT DISTINCT id FROM dmangos_legacy WHERE account = ? AND hardcore >= ?"(
+                account, hardcoreOnly ? 1 : 0))
+            ids ~= row.get!uint(0);
+        return ids;
+    }
+
+    void saveLegacy(uint, uint account, uint id, bool hardcore)
+    {
+        characterDb.execute!"INSERT IGNORE INTO dmangos_legacy (account, id, hardcore) VALUES (?, ?, ?)"(account, id,
+            hardcore ? 1 : 0);
     }
 
     uint[] loadTransmogLooks(uint owner)

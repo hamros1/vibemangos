@@ -1053,6 +1053,11 @@ interface WorldDatabase
     @DatabaseRead uint[2][] loadItemLooks(uint player);
     /// ditto: one item's (0: its own again)
     @Queued @OwnedBy("player") void saveItemLook(uint player, uint item, uint entry);
+    /// `dmangos_legacy`: the Legacy Challenges and boss kills of `account` (`dmangos.world.character.legacy`), on a
+    /// Hardcore realm (`hardcoreOnly`) the ones earned on Hardcore alone.
+    @DatabaseRead uint[] loadLegacy(uint account, bool hardcoreOnly);
+    /// ditto: one more, earned by `player`
+    @Queued @OwnedBy("player") void saveLegacy(uint player, uint account, uint id, bool hardcore);
     /// `dmangos_talent_group`: 3.3.5a's dual specialization of `player` (`Talents.groupsState`; null: one group).
     @DatabaseRead string loadTalentGroups(uint player);
     /// ditto

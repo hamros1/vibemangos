@@ -243,6 +243,17 @@ final class PlayerState : InventoryOwner
     ulong guid;
 
     bool[uint] appearances; /// transmog's collection (`dmangos.world.character.transmog`): item entries
+    bool[uint] legacy;      /// the account's Legacy Challenges and boss kills (`dmangos.world.character.legacy`)
+    uint legacyTicks;       /// ditto: the zone checks' seconds, one in ten checking them
+
+    /// Whether it was rewarded `quest`.
+    bool questRewarded(uint quest) const
+    {
+        if (quest in data.rewardedQuests)
+            return true;
+        const status = quest in questStatus;
+        return status !is null && status.rewarded;
+    }
 
     /// Whether it plays Self-Found (`ExtraFlags.selfFound`).
     bool selfFound() const pure nothrow @nogc @safe => (data.extraFlags & ExtraFlags.selfFound) != 0;

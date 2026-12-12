@@ -1,6 +1,7 @@
 /**
- * Hardcore's commands (`hardcore`): every player's, whatever `allow_player_commands` says, sent by the Forever client
- * patch's `/makgora` (`tools/forever/ui`) or typed as `.makgora`.
+ * Hardcore's commands (`hardcore`), and the Forever Legacy System's `.legacy`: every player's, whatever
+ * `allow_player_commands` says, sent by the Forever client patch's `/makgora` (`tools/forever/ui`) or typed as
+ * `.makgora`.
  *
  * Mak'gora, the duel to the death (Blizzard, "Rules of Engagement: Classic Hardcore", 2023-06-28: "both parties must
  * read and acknowledge a warning message and type "I Agree" to begin", "death in a Duel to the Death is permanent"):
@@ -213,4 +214,23 @@ unittest
     anduin.say(".selffound on");
     assert(!a.selfFound && (a.data.extraFlags & ExtraFlags.selfFoundGivenUp), "given up for good");
     assert(systemMessages(anduin.read()).any!(m => m.canFind("never again")));
+}
+
+/// `.legacy`: a Forever realm's Legacy Points and Challenges, done or not (`dmangos.world.character.legacy`).
+@needs(Target.none)
+Result handleLegacyCommand(GmCall gm, PlayerDirectory players)
+{
+    import dmangos.world.character.legacy : legacyLines, legacyRealm;
+
+    auto me = players.onlinePlayer(gm.name);
+    if (me is null || me.state is null)
+        return Result.done;
+    if (!legacyRealm(me))
+    {
+        gm.fail("The Legacy System is for Forever realms.");
+        return Result.done;
+    }
+    foreach (line; legacyLines(me))
+        gm.say(line);
+    return Result.done;
 }

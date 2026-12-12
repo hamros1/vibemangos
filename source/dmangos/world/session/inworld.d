@@ -87,6 +87,7 @@ struct HandoffCarried
 mixin template InWorldHandlers()
 {
     import dmangos.world.vehicles.vehicle : dismissFromVehicle;
+    import dmangos.world.character.legacy : legacySecond;
     import core.time : Duration;
     import dmangos.world.session.inworld : ArrivalAction, HandoffAccount, HandoffCarried, HandoffWrites, Leaving;
     import dmangos.world.character.records : Record, RecordsRead, SaveOccasion;
@@ -958,6 +959,7 @@ private:
             explorer.checkZone();
             zonePvp.check(); // the towers' capture bar, the zones' buffs, the Silithyst (`dmangos.world.events.worldpvp`)
             looting.updateRemoteLootOffers();
+            legacySecond(this); // (a Forever realm's Legacy Challenges)
             if (const target = migrationTarget())
                 if (migrateTo(target))
                     return; // the player is simulated there from now on; otherwise the next check tries again
