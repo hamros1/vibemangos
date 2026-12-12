@@ -12,6 +12,7 @@
 module dmangos.world.social.auctionhandlers;
 
 import std.typecons : Flag, No, Yes;
+import dmangos.world.social.chatstyle : redSystemLine;
 
 import dmangos.protocol.packet : ClientGuid;
 
@@ -111,6 +112,8 @@ final class Auctioneer
         const house = auctionHouseOf(guid);
         if (house is null)
             return;
+        if (me.state.selfFound) // (Hardcore's Self-Found)
+            return me.deliver(redSystemLine("Self-Found players cannot use the auction house."));
         me.deliver(auctionHello(guid, house.houseId));
     }
 

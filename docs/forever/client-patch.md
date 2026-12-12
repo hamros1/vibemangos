@@ -18,8 +18,8 @@ lower one).
   hostile distance, the only one 1.12 has.
 - `DBFilesClient\SpellIcon.dbc`, and the icon textures 1.12 lacks, taken from the 2.4.3 and 3.3.5a clients.
 - `Interface\FrameXML\FrameXML.toc` (1.12's, from its `patch.MPQ`) loading `Dmangos.lua` too (`tools/forever/ui`):
-  slash commands the client sends the server as its dot commands, which every player may use: `/makgora [I Agree]`,
-  Hardcore's duel to the death (`dmangos.world.gm.hardcore`).
+  slash commands the client sends the server as its dot commands, which every player may use: Hardcore's
+  `/makgora [I Agree]`, the duel to the death, and `/selffound [on|leave]` (`dmangos.world.gm.hardcore`).
 
 ## How it is made
 

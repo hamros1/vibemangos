@@ -321,7 +321,8 @@ struct WorldConfig
      * corpse or spirit healer; a game master's revive still), told to the dead player's guild; a player attacks
      * another only flagged for PvP itself, and no attack flags it; no battlegrounds. A dungeon below level 60 binds for
      * a day; a creature out of its fight's zone goes home; `.makgora` (the patch's `/makgora`) is a duel to the
-     * death; a level 60 in a lower dungeon makes its group's kills give no experience.
+     * death; a level 60 in a lower dungeon makes its group's kills give no experience; `.selffound` (`/selffound`)
+     * takes up Self-Found at level 1: no trading, auction house or mail with players.
      */
     @JsonName("hardcore") bool hardcore;
 

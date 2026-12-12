@@ -15,6 +15,7 @@
 module dmangos.world.social.mailhandlers;
 
 import std.typecons : Flag, No, Yes;
+import dmangos.world.social.chatstyle : redSystemLine;
 
 import dmangos.protocol.packet : ClientGuid;
 
@@ -165,6 +166,8 @@ package(dmangos.world):
         const money = request.money, cod = request.cashOnDelivery;
         if (!nearMailbox(mailbox) || receiverName.length == 0)
             return;
+        if (me.state.selfFound) // (Hardcore's Self-Found: no mail with players)
+            return me.deliver(redSystemLine("Self-Found players cannot send mail."));
         if (itemGuids.length > maxMailItems)
             return sendMailResult(0, MailAction.send, MailError.tooManyAttachments);
         const receiver = normalizePlayerName(receiverName) ? env.worldDatabase.characterGuid(receiverName) : 0;
@@ -228,6 +231,12 @@ package(dmangos.world):
             receiverName, mail.items, money, mail.cod);
     }
 
+    /// Whether `mail` is another player's letter to a Self-Found player, who takes nothing from one.
+    bool fromPlayerToSelfFound(const ref MailRecord mail)
+    {
+        return me.state.selfFound && mail.messageType == 0 && mail.sender != me.state.lowGuid;
+    }
+
     /// The player's letter `id`, delivered; null otherwise.
     MailRecord* deliveredMail(uint id)
     {
@@ -283,7 +292,7 @@ package(dmangos.world):
         if (!nearMailbox(request.mailbox))
             return;
         auto mail = deliveredMail(request.id);
-        if (mail is null)
+        if (mail is null || fromPlayerToSelfFound(*mail))
             return sendMailResult(request.id, MailAction.moneyTaken, MailError.internalError);
         sendMailResult(request.id, MailAction.moneyTaken, MailError.ok);
         me.state.receive(Copper(mail.money));
@@ -307,7 +316,7 @@ package(dmangos.world):
             if (mail !is null)
                 while (which < mail.items.length && mail.items[which].guid != request.item)
                     which++;
-        if (mail is null || which >= mail.items.length)
+        if (mail is null || which >= mail.items.length || fromPlayerToSelfFound(*mail))
             return sendMailResult(request.id, MailAction.itemTaken, MailError.internalError);
         if (!me.state.canAfford(Copper(mail.cod)))
             return sendMailResult(request.id, MailAction.itemTaken, MailError.notEnoughMoney);

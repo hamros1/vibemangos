@@ -65,6 +65,16 @@ struct HomeBind
     float z = 0;
 }
 
+/**
+ * `characters.extra_flags` bits: rules a character took on. (High bits: CMaNGOS's game master states used the low
+ * ones, which characters it saved may still have.)
+ */
+enum ExtraFlags : uint
+{
+    selfFound = 0x1_0000,     /// Hardcore's Self-Found: no trading, auction house or mail with players
+    selfFoundGivenUp = 0x2_0000, /// Self-Found given up, for good
+}
+
 /// What logging a character in reads from the characters database.
 struct CharacterData
 {
@@ -110,6 +120,7 @@ struct CharacterData
     long deathExpireTime;        /// `death_expire_time`: deaths until then make the corpse wait longer
     uint[taxiMaskSize] taxiMask; /// `taximask`: the flight masters' nodes it knows, a bit each
     string taxiPath;             /// `taxi_path`: a flight under way (`dmangos.world.character.taxi.taxiPathText`)
+    uint extraFlags;             /// `extra_flags`: `ExtraFlags`
 }
 
 /// What logging out writes back (the fields that can change in the world so far).
@@ -139,6 +150,7 @@ struct CharacterProgress
     string taxiMask;      /// `taximask`: 8 numbers (2.4.3: 16), each followed by a space
     string taxiPath;      /// `taxi_path`: the flight under way, if any
     ushort drunk;         /// `drunk`
+    uint extraFlags;      /// `extra_flags`
 }
 
 /// Who looks at a player: the player itself, a member of its group, or anyone else.
@@ -228,6 +240,9 @@ final class PlayerState : InventoryOwner
 
     CharacterData data;
     ulong guid;
+
+    /// Whether it plays Self-Found (`ExtraFlags.selfFound`).
+    bool selfFound() const pure nothrow @nogc @safe => (data.extraFlags & ExtraFlags.selfFound) != 0;
     /**
      * Its ownership generation in a cluster: higher with each node that simulates it (each login, and each handoff:
      * the last one's plus one), so that news of it a node had before (its presence, its replica) gives way to the
@@ -668,6 +683,7 @@ final class PlayerState : InventoryOwner
         p.deathExpireTime = data.deathExpireTime;
         p.taxiPath = data.taxiPath;
         p.drunk = drunk;
+        p.extraFlags = data.extraFlags;
         foreach (value; data.taxiMask)
         {
             import std.conv : to;

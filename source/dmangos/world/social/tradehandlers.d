@@ -17,6 +17,7 @@
 module dmangos.world.social.tradehandlers;
 
 import std.typecons : Flag, No, Yes;
+import dmangos.world.social.chatstyle : redSystemLine;
 
 import dmangos.protocol.packet : ClientGuid;
 
@@ -254,6 +255,8 @@ package(dmangos.world):
             return sendTradeStatus(TradeStatus.targetLogout);
         if (env.clientData.teamForRace(me.state.race) != env.clientData.teamForRace(other.state.race))
             return sendTradeStatus(TradeStatus.wrongFaction);
+        if (me.state.selfFound || other.state.selfFound) // (Hardcore's Self-Found trades with no one)
+            return me.deliver(redSystemLine("Self-Found players cannot trade."));
         const a = me.state.position, b = other.state.position;
         if (a.distanceSq(b) > tradeDistance ^^ 2)
             return sendTradeStatus(TradeStatus.targetTooFar);

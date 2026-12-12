@@ -618,4 +618,6 @@ immutable ChatCommand[] commandTable = [
     shortcut("learn", "character learn"),
     action("makgora", realmRule, "handleMakgoraCommand", "[I Agree]",
         "Challenge the selected player to a duel to the death, or accept one (Hardcore)."),
+    action("selffound", realmRule, "handleSelfFoundCommand", "[on|leave]",
+        "Take up Self-Found at level 1 (no trading, auction house or mail), or give it up for good (Hardcore)."),
 ];
