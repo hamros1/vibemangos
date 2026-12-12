@@ -76,8 +76,6 @@ rule 1293813 Incinerate: a rank of 1293812, the same family flag (foreverwarlock
 rule 1238214 Wild Growth: not yet built: its heal ticks flat ($o1 even), not "applied quickly at first, and slows down" (its dummy, 5)
 rule 1238215 Wild Growth: as 1238214
 rule 1239570 Holy Shield: not yet built: its third effect's dummy (1), "Damage caused by Holy Shield causes 20% additional threat"
-rule 1240826 Prayer of Mending: not yet built (the priest's: a heal that jumps on damage; 2.4.3's rule is that build's only)
-rule 1240827 Prayer of Mending: as 1240826
 rule 1277462 Contingency Plan: not yet built (a ward: under $s1% health, a shield and a heal over time)
 rule 1277634 Contingency Plan: as 1277462
 rule 1277638 Contingency Plan: as 1277462

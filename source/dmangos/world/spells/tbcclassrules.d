@@ -198,13 +198,14 @@ mixin template TbcClassRules()
         import std.array : array;
         import dmangos.world.spells.foreverrules : sapTargets;
         import dmangos.world.spells.foreverpaladin : vigilLimit;
+        import dmangos.world.spells.foreverpriest : mendingLimit;
         import dmangos.world.spells.foreverwarlock : havocLimit;
 
         enum uint singleTargetSpell = 0x20;
         const limit = spell.casting.attributesEx5 & singleTargetSpell ? 1
             : isTbc ? 0 : sapTargets(spell, env.settings.forever, me.state.auras.list, env.clientData)
             + havocLimit(env.clientData, spell.id) // (and a Forever realm's Bane of Havoc, Light's Vigil)
-            + vigilLimit(env.clientData, spell.id);
+            + vigilLimit(env.clientData, spell.id) + mendingLimit(env.clientData, spell.id);
         if (!limit)
             return;
         const chain = chainFirstRank(spell.id);

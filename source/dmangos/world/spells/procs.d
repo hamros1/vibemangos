@@ -522,7 +522,11 @@ final class Procs
         import dmangos.world.spells.foreverrules : fingersOfFrostProc, foreverProc, freedByBerserkerRage,
             heatingUpBuff, heatingUpStacks, laceratingBleed, laceratingTick, venomBuffAt;
 
+        import dmangos.world.spells.foreverhooks : mendingStruck;
         import dmangos.world.spells.foreverpaladin : sealOfFuryHit;
+
+        if (mendingStruck(me, aura)) // (a Forever realm's Prayer of Mending on this player, struck)
+            return true;
 
         if (other && landed(hit)) // (Seal of Fury's Holy damage at a swing)
             if (const struck = sealOfFuryHit(env.clientData, aura.spell.id, i, aura.spell.triggerSpell[i]))

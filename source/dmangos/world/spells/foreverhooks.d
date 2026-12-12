@@ -9,7 +9,7 @@ module dmangos.world.spells.foreverhooks;
 import std.random : uniform;
 import dmangos.world.character : Character;
 import dmangos.world.combat : AttackType, MeleeHitOutcome, weaponDamage;
-import dmangos.world.combat.unit : UnitRef;
+import dmangos.world.combat.unit : UnitKind, UnitRef;
 import dmangos.world.core.map : Map;
 import dmangos.world.spells : SpellInfo;
 import dmangos.world.spells.auras : Aura;
@@ -34,6 +34,13 @@ bool foreverDummy(Character p, const(SpellInfo)* spell, size_t i, ulong target, 
         vigilShocked(p, spell, target);
     if (penance(p, spell, target))
         return true;
+    import dmangos.world.spells.foreverpriest : isPrayerOfMending;
+    if (isPrayerOfMending(p.env.clientData, spell.id))
+    {
+        if (i == 0)
+            placeMending(p, target, value, spell.simpleValue(1));
+        return true;
+    }
     if (!isLacerate(*spell))
         return false;
     auto creature = p.map.creatureAt(target);
@@ -104,6 +111,65 @@ private bool penance(Character p, const(SpellInfo)* spell, ulong target)
     const casts = foreverPenance(p.env.clientData, spell.id, hostile);
     p.classRules.castCustom(casts[0], target);
     p.classRules.castCustom(casts[1], target);
+    return true;
+}
+
+/// Priest `p`'s Prayer of Mending on `target`: its aura, healing `heal`, with `jumps` left (its charges).
+private void placeMending(Character p, ulong target, int heal, int jumps)
+{
+    import dmangos.world.spells.classspells : CustomValues;
+    import dmangos.world.spells.foreverpriest : mendingAura;
+
+    const aura = p.env.clientData.foreverSpell(mendingAura);
+    p.classRules.castCustom(aura, target, CustomValues.first(heal));
+    if (auto set = p.map.unit(target).auraSet)
+        foreach (placed; set.list)
+            if (placed.spell.id == aura && placed.caster == p.state.guid)
+                placed.charges = jumps > 0 ? jumps : 0;
+}
+
+/**
+ * `holder`'s Prayer of Mending (`aura`) struck (its damage taken, or a heal): it goes, its priest's heal heals the
+ * holder, and with jumps left it goes on to another of the holder's party near (its subgroup's members this node
+ * simulates). Whether `aura` was one; its charge stays (the jumps are the charges).
+ */
+bool mendingStruck(Character holder, Aura aura)
+{
+    import dmangos.world.spells.auraapplication : loseAuraOf;
+    import dmangos.world.spells.casting : radius;
+    import dmangos.world.spells.damage : spellHeal;
+    import dmangos.world.spells.foreverpriest : mendingAura, mendingJump;
+
+    const client = holder.env.clientData;
+    if (!holder.env.settings.forever || aura.spell.id != client.foreverSpell(mendingAura))
+        return false;
+    auto self = holder.map.unit(holder.state.guid);
+    loseAuraOf(holder.map, self, aura);
+    auto by = holder.map.unit(aura.caster);
+    auto priest = by.kind == UnitKind.player ? by.session : null;
+    if (priest is null)
+        return true;
+    auto caster = Caster.of(priest);
+    spellHeal(caster, aura.spell, self, aura.amount[0]);
+    if (aura.charges == 0)
+        return true;
+    const jump = holder.env.worldData.spells.spell(client.foreverSpell(mendingJump));
+    const reach = jump is null ? 20 : radius(*jump, 0, client), center = self.position;
+    ulong[] near;
+    if (auto group = priest.spells.groups.of(holder.state.guid))
+    {
+        const subGroup = group.subGroupOf(holder.state.guid);
+        foreach (ref member; group.members)
+        {
+            auto other = holder.map.unit(member.guid);
+            const at = other.position;
+            if (member.subGroup == subGroup && member.guid != holder.state.guid && other.alive
+                && (at.x - center.x) ^^ 2 + (at.y - center.y) ^^ 2 + (at.z - center.z) ^^ 2 <= reach ^^ 2)
+                near ~= member.guid;
+        }
+    }
+    if (near.length)
+        placeMending(priest, near[uniform(0, near.length, holder.map.random)], aura.amount[0], aura.charges - 1);
     return true;
 }
 

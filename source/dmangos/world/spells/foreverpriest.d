@@ -21,6 +21,10 @@
  *   causing $1240727s1 Holy damage to an enemy, or $1240723s1 healing to an ally, instantly and every $402261t2 sec
  *   for $402261d" (`foreverPenance`): its rank's channel, damage or healing, whose ticks are its bolts, and a bolt at
  *   once.)
+ * $(LI Prayer of Mending (1240826, 1240827; Holy): "Places a spell on the target that heals them for $m1 the next
+ *   time they take damage ... jumps to a party or raid member within $401880a1 yds. Jumps up to $s2 times and lasts
+ *   $401877d after each jump. This spell can only be placed on one target at a time per caster"
+ *   (`isPrayerOfMending`, `mendingLimit`): its aura (401877) holds the heal, its charges the jumps left.)
  * )
  */
 module dmangos.world.spells.foreverpriest;
@@ -38,6 +42,26 @@ enum ulong smiteFlag = 0x80, penanceBoltFlag = 0x8000_0000_0000, holyFireFlag = 
     devouringPlagueFlag = 0x200_0000;
 
 private enum uint priestFamily = 6;
+
+/// Prayer of Mending's ranks (Forever's ids; their dummies the heal and the jumps), its aura, and its jump (whose
+/// radius is the jump's reach).
+private static immutable uint[] mendingRanks = [1_240_826, 1_240_827];
+enum uint mendingAura = 401_877, mendingJump = 401_880;
+
+/// Whether `spell` (an id) is a rank of Prayer of Mending.
+bool isPrayerOfMending(const ClientData client, uint spell)
+{
+    foreach (rank; mendingRanks)
+        if (spell == client.foreverSpell(rank))
+            return isForever(client);
+    return false;
+}
+
+/// How many targets a priest's `aura` (an id) may be on at once: Prayer of Mending's one; 0 (no limit) another's.
+uint mendingLimit(const ClientData client, uint aura)
+{
+    return isForever(client) && aura == client.foreverSpell(mendingAura) ? 1 : 0;
+}
 
 /// Penance's ranks (Forever's ids): the spell cast; its damage channel, its healing channel; their bolts.
 private static immutable uint[5][] penanceRanks = [[1_240_720, 1_240_734, 1_240_732, 1_240_727, 1_240_723],
@@ -237,4 +261,15 @@ unittest
     assert(foreverPenance(client, 34_132, false) == [34_138, 34_134]);
     assert(foreverPenance(client, 585, true) == [0, 0]);
     assert(foreverPenance(new ClientData, 34_132, true) == [0, 0]);
+}
+
+// Prayer of Mending: its ranks are, its aura one target at a time; not off a Forever realm.
+unittest
+{
+    auto client = new ClientData;
+    client.foreverIds[1_240_826] = 34_142;
+    client.foreverIds[mendingAura] = 33_468;
+    assert(isPrayerOfMending(client, 34_142) && !isPrayerOfMending(client, 33_468));
+    assert(mendingLimit(client, 33_468) == 1 && mendingLimit(client, 34_142) == 0);
+    assert(!isPrayerOfMending(new ClientData, 34_142) && mendingLimit(new ClientData, 33_468) == 0);
 }
