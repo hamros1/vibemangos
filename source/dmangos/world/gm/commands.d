@@ -39,14 +39,14 @@ package(dmangos.world) template commandHandler(string name)
     static import dmangos.world.gm.access, dmangos.world.gm.admin, dmangos.world.gm.arena, dmangos.world.gm.boost, dmangos.world.gm.cheat, dmangos.world.gm.spellcommands, dmangos.world.gm.travel, dmangos.world.gm.mailcommands, dmangos.world.gm.groupcommands, dmangos.world.gm.eventcommands, dmangos.world.gm.npcediting, dmangos.world.gm.bancommands, dmangos.world.gm.content,
         dmangos.world.gm.debugging, dmangos.world.gm.guild, dmangos.world.gm.help, dmangos.world.gm.instance,
         dmangos.world.gm.learn, dmangos.world.gm.quest, dmangos.world.gm.staff, dmangos.world.gm.ticket,
-        dmangos.world.gm.waypoint, dmangos.world.gm.world;
+        dmangos.world.gm.waypoint, dmangos.world.gm.world, dmangos.world.gm.hardcore;
     import std.meta : AliasSeq;
 
     static foreach (m; AliasSeq!(dmangos.world.gm.access, dmangos.world.gm.admin, dmangos.world.gm.arena, dmangos.world.gm.boost,
             dmangos.world.gm.spellcommands, dmangos.world.gm.travel, dmangos.world.gm.mailcommands, dmangos.world.gm.groupcommands, dmangos.world.gm.eventcommands, dmangos.world.gm.npcediting, dmangos.world.gm.bancommands, dmangos.world.gm.cheat,
             dmangos.world.gm.content, dmangos.world.gm.debugging, dmangos.world.gm.guild, dmangos.world.gm.help,
             dmangos.world.gm.instance, dmangos.world.gm.learn, dmangos.world.gm.quest, dmangos.world.gm.staff,
-            dmangos.world.gm.ticket, dmangos.world.gm.waypoint, dmangos.world.gm.world))
+            dmangos.world.gm.ticket, dmangos.world.gm.waypoint, dmangos.world.gm.world, dmangos.world.gm.hardcore))
         static if (__traits(hasMember, m, name))
             alias commandHandler = __traits(getMember, m, name);
 }
@@ -428,12 +428,13 @@ package(dmangos.world):
             return false;
         me.refreshGmAccess();
         const canOpen = me.gmAccess.grants.length != 0;
-        if (!canOpen && !env.settings.allowPlayerCommands)
-            return false;
-        trace!"%s: '%s' (%s) typed %s"(me.remoteAddress, me.state.name, me.account.username, text);
-
         string args = text[1 .. $];
         const match = readCommand(args);
+        // (without permissions, only a realm rule's command: Hardcore's `.makgora`)
+        if (!canOpen && !env.settings.allowPlayerCommands && (match.row is null || match.row.children.length
+                || !actionFor(*match.row).permission.everyPlayer))
+            return false;
+        trace!"%s: '%s' (%s) typed %s"(me.remoteAddress, me.state.name, me.account.username, text);
         if (match.row is null)
             unknownCommand();
         else if (match.row.children.length)

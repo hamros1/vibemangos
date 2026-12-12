@@ -17,6 +17,9 @@ lower one).
   name that 1.12 lacks, from Forever's tables (27 range, 3 duration and 5 radius references). A range keeps its
   hostile distance, the only one 1.12 has.
 - `DBFilesClient\SpellIcon.dbc`, and the icon textures 1.12 lacks, taken from the 2.4.3 and 3.3.5a clients.
+- `Interface\FrameXML\FrameXML.toc` (1.12's, from its `patch.MPQ`) loading `Dmangos.lua` too (`tools/forever/ui`):
+  slash commands the client sends the server as its dot commands, which every player may use: `/makgora [I Agree]`,
+  Hardcore's duel to the death (`dmangos.world.gm.hardcore`).
 
 ## How it is made
 

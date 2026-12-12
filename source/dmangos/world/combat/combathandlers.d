@@ -16,6 +16,7 @@ import dmangos.clientversion : isTbc;
 import dmangos.protocol.chat : ServerEmote;
 import dmangos.protocol.combat : cancelCombat;
 import dmangos.world.character.inventory : Item, ItemState;
+import dmangos.world.combat.duelhandlers : DuelEnd;
 import dmangos.world.combat.unit : intercepted, playerDeathAuras;
 import dmangos.world.spells.foreverrules : keepsPoisonCharge, offHandRage;
 import dmangos.world.spells.modifiers : SpellModOp;
@@ -157,8 +158,12 @@ final class Melee
         // R11): the loser lives.
         if (damage >= health && me.dueling.duelingWith(responsiblePlayer(attacker)))
         {
-            me.flushPlayerChanges();
-            return me.dueling.duelLost();
+            if (!me.dueling.toTheDeath)
+            {
+                me.flushPlayerChanges();
+                return me.dueling.duelLost();
+            }
+            me.dueling.end(DuelEnd.won); // a Mak'gora: over, and the loser dies (for good, on Hardcore)
         }
         if (damage && damage >= health && me.classRules.spiritOfRedemption()) // a priest's last breath (Spirit of Redemption)
             return;

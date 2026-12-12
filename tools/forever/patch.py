@@ -32,6 +32,7 @@ rank, spell), OUT_DIR/spell-masks.csv (the 128-bit class masks, for the realm's 
 
 import csv
 import os
+import shutil
 import re
 import struct
 import sys
@@ -617,6 +618,10 @@ def main():
             + list(index_tables(spell_dbc, forever_dir, dbc_dir).items()):
         with open(os.path.join(directory, name + ".dbc"), "wb") as f:
             f.write(dbc.bytes())
+    # The interface files the patch adds (`ui/`): 1.12's FrameXML.toc, loading Dmangos.lua as well (its slash commands,
+    # sent to the server as its dot commands: /makgora).
+    shutil.copytree(os.path.join(os.path.dirname(os.path.abspath(__file__)), "ui"), os.path.join(out, "patch"),
+                    dirs_exist_ok=True)
     unknown_mechanics(spell_dbc, originals, os.path.join(out, "unknown-mechanics.md"))
     with open(os.path.join(out, "textures-wanted.txt"), "w") as f:
         f.writelines(path + ".blp\n" for path in sorted(icons.wanted))

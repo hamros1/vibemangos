@@ -38,6 +38,8 @@ final class DuelState
     long startTimer;   /// when it was accepted (Unix time); 0 before or once it has begun
     long startTime;    /// when it began; 0 before
     long outOfBound;   /// since when this side is too far from the flag; 0 if it is not
+    bool toTheDeath;   /// a Mak'gora (Hardcore's duel to the death): its last blow kills
+    bool agreed;       /// a Mak'gora's: the one asked typed "I Agree" (`dmangos.world.gm.hardcore`)
 }
 
 /// See the module documentation.
@@ -105,6 +107,12 @@ package(dmangos.world):
         }
     }
 
+    /// Whether this player's duel is a Mak'gora (a duel to the death).
+    package(dmangos.world) bool toTheDeath()
+    {
+        return duel !is null && duel.toTheDeath;
+    }
+
     /// Whether this player is in a duel that has begun with `guid`.
     package(dmangos.world) bool duelingWith(ulong guid)
     {
@@ -115,7 +123,7 @@ package(dmangos.world):
      * The Duel spell's effect: a flag midway between the two, the request to both, and each one's side
      * of the duel.
      */
-    package(dmangos.world) void startDuel(ulong target)
+    package(dmangos.world) void startDuel(ulong target, bool toTheDeath = false)
     {
         auto other = players.onlinePlayer(target);
         if (other is null || other is me || other.state is null || other.map !is me.map)
@@ -151,6 +159,7 @@ package(dmangos.world):
             state.opponent = against.state.guid;
             state.arbiter = arbiter;
             state.flagAt = at;
+            state.toTheDeath = toTheDeath;
             side.dueling.duel = state;
             side.state.values.set!PLAYER_DUEL_ARBITER(arbiter);
             side.flushPlayerChanges();
@@ -167,6 +176,14 @@ package(dmangos.world):
             return;
         if (duel.startTimer || duel.startTime || other.duel.startTimer || other.duel.startTime)
             return;
+        if (duel.toTheDeath && !duel.agreed) // (Mak'gora: "type 'I Agree' to begin", Blizzard 2023-06-28)
+        {
+            import dmangos.protocol.chat : chatPacket;
+            import dmangos.world.social.chatstyle : ChatColor, systemChatText;
+
+            return me.deliver(chatPacket(ChatType.CHAT_MSG_SYSTEM, Language.LANG_UNIVERSAL, 0, systemChatText(
+                "Death in a Mak'gora is permanent. Type /makgora I Agree to accept.", ChatColor.softRed)));
+        }
         const now = env.unixTime;
         duel.startTimer = other.duel.startTimer = now;
         const countdown = duelCountdown(3000);

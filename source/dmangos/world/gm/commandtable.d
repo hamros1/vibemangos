@@ -10,6 +10,7 @@ struct CommandPermission
     string capability;      /// the capability that allows it; empty: everyone
     string alsoRequires;    /// a capability needed as well
     bool delegable = true;  /// whether a role may grant the action alone, by its path ("command.gm on")
+    bool everyPlayer;       /// a realm rule's (Hardcore's `.makgora`): every player's, whatever `allow_player_commands`
 }
 
 /// Allowed by `capability`, or by a grant of the action's path.
@@ -17,6 +18,9 @@ private CommandPermission permit(string capability) pure @safe
 {
     return CommandPermission(capability);
 }
+
+/// A realm rule's command: every player's.
+private enum realmRule = CommandPermission("", null, delegable: true, everyPlayer: true);
 
 /// Granting and revoking roles: `roles.manage` and `staff.admin`, never granted by path.
 private enum roleAdministration = CommandPermission("roles.manage", "staff.admin", false);
@@ -612,4 +616,6 @@ immutable ChatCommand[] commandTable = [
     section("event", eventCommandTable),
     section("access", accessCommandTable),
     shortcut("learn", "character learn"),
+    action("makgora", realmRule, "handleMakgoraCommand", "[I Agree]",
+        "Challenge the selected player to a duel to the death, or accept one (Hardcore)."),
 ];
