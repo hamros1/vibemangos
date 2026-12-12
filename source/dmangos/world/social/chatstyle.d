@@ -81,6 +81,15 @@ unittest
         assert(itemChatLink(117, "x", 0) == "|cff9d9d9d|Hitem:117:0:0:0|h[x]|h|r");
 }
 
+/// A system line in the chat frame's own colour, for a part that delivers it itself (a service's).
+auto systemLine(string text)
+{
+    import dmangos.protocol.chat : chatPacket;
+    import dmangos.world.session.opcodes : ChatType, Language;
+
+    return chatPacket(ChatType.CHAT_MSG_SYSTEM, Language.LANG_UNIVERSAL, 0, systemChatText(text));
+}
+
 /// A light red system line (a refusal), for a part that delivers it itself (`Character.redSystemMessage`'s).
 auto redSystemLine(string text)
 {

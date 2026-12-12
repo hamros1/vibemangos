@@ -446,7 +446,7 @@ final class Character : OnlinePlayer, Looter, BattlegroundParticipant, Achieveme
         classRules = new ClassRules(this, context, env, groups);
         auras = new PlayerAuras(this, cluster, context, env, fleet, groups, players, scripts);
         quests = new QuestLog(this, context, env, groupRelay, groups, players, scripting, scripts, honor);
-        npcs = new NpcServices(this, cluster, context, env, ids, scripting);
+        npcs = new NpcServices(this, cluster, context, env, ids, scripting, &grouping.groupCommand);
         effects = new SpellEffects(this, env, fleet, ids, players);
         melee = new Melee(this, context, env, groups, scripting);
         travel = new Travel(this, battlegrounds, cluster, context, dungeons, env, groups, maps);

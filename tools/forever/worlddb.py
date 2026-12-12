@@ -22,7 +22,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "world"))
 import schema  # noqa: E402
-import transmogrifiers  # noqa: E402
+import own_npcs  # noqa: E402
 import spells as S  # noqa: E402
 
 # Upstream (spell_template) names that are not our field names: 1-based effects, the attribute words, ...
@@ -402,7 +402,7 @@ def main():
             print("UPDATE spell_override SET %s WHERE id = %d;" % (", ".join("`%s` = %s" % (c["name"], value(
                 record, patched, c)) for c in changes), record[0]))
             updates += 1
-    print("\n".join(pet_aura_rows(by_id) + proc_rows() + hawk_rows() + transmogrifiers.rows()))
+    print("\n".join(pet_aura_rows(by_id) + proc_rows() + hawk_rows() + own_npcs.rows()))
     sys.stderr.write("%d spells changed, %d added; %d ground areas as 1.12's, %d with 1.12's effect for a dummy\n"
                      % (updates, inserts, counts["areas"], counts["kept"]))
 

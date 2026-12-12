@@ -371,7 +371,7 @@ These come from Blizzard's posts and hotfixes, not the client patch. `spells/for
   - **What Blizzard specifies:** the same armor or weapon type only; no high-level looks before 60; looks collected
     on loot (Poor and Common items) or when an item binds; collections account-wide, except on Hardcore, where each
     character has its own; the transmogrifier can switch it off.
-  - **Our choices where Blizzard is silent:** two transmogrifiers of our own (`tools/world/transmogrifiers.py`), in
+  - **Our choices where Blizzard is silent:** two transmogrifiers of our own (`tools/world/own_npcs.py`), in
     Stormwind's and Orgrimmar's banks, and no price.
   - **Other realms:** transmog works on all three clients. Any realm can turn it on with the `transmog` setting;
     a Forever realm has it without.
@@ -397,6 +397,17 @@ These come from Blizzard's posts and hotfixes, not the client patch. `spells/for
     - The Field of Honor quests.
     - Hyjal Summit and the Barrow Deeps, which 1.12 doesn't have.
     - The perks, because Blizzard published no numbers for them.
+
+- **Group Finder.** Forever has Classic Era's Group Finder: players list themselves for an activity with a comment,
+  others of the same faction browse the listings, and it forms no groups and teleports no one. 1.12 has no window
+  for it, so a board's gossip menu stands in (`social/groupfinder.d`). The boards are our own NPCs, Merrin Halloway
+  in the Stormwind bank and Sarok Callfinder in the Orgrimmar bank (`tools/world/own_npcs.py`).
+  - **Listing yourself:** pick a category (Dungeons, Raids, Quests & Zones, PvP), then an activity for your level
+    and faction (1.12's `LFGDungeons.dbc`), and type a comment in the box.
+  - **Browsing:** pick a category and an activity to see who is listed for it. Picking someone tells them you'd like
+    to join, with your name to click and whisper.
+  - **Listings:** they're the Looking For Group tool's, kept cluster-wide by the group service. They're removed when
+    you log out or take them down.
 
 ## How each part is converted
 

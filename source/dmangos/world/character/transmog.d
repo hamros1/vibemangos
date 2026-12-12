@@ -27,7 +27,7 @@ import dmangos.world.character.inventory : Item;
 import dmangos.world.core.worldenvironment : WorldEnvironment;
 import dmangos.world.data.worlddata : ItemTemplate;
 
-/// The transmogrifiers, our own creatures (tools/world/transmogrifiers.py): Stormwind's, Orgrimmar's.
+/// The transmogrifiers, our own creatures (tools/world/own_npcs.py): Stormwind's, Orgrimmar's.
 enum uint[2] transmogrifiers = [9_100_002, 9_100_003];
 
 /// A Hardcore character's collection's owner: its guid with this bit (an account's id has none).

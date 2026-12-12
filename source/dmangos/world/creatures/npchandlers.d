@@ -94,6 +94,9 @@ final class NpcServices
     private WorldEnvironment env;
     private IdSource ids;
     private ScriptWorld scripting;
+    import dmangos.cluster.protocol : GroupOp;
+    /// A group command run where the groups change (`Grouping.groupCommand`): the Group Finder board's.
+    private void delegate(GroupOp, ulong, string, string, uint, uint, const(uint)[]) sendGroupCommand;
 
     ///
     this(Character me,
@@ -101,7 +104,8 @@ final class NpcServices
          WorldContext context,
          WorldEnvironment env,
          IdSource ids,
-         ScriptWorld scripting)
+         ScriptWorld scripting,
+         void delegate(GroupOp, ulong, string, string, uint, uint, const(uint)[]) groupCommand)
     {
         this.me = me;
         this.cluster = cluster;
@@ -109,6 +113,12 @@ final class NpcServices
         this.env = env;
         this.ids = ids;
         this.scripting = scripting;
+        this.sendGroupCommand = groupCommand;
+    }
+
+    private void groupCommand(GroupOp op, ulong target = 0, string text = null, uint number = 0, uint number2 = 0)
+    {
+        sendGroupCommand(op, target, text, null, number, number2, null);
     }
 
     import dmangos.world.creatures.npchandlers : GossipItem;
@@ -155,6 +165,12 @@ package(dmangos.world):
     /// A transmogrifier's options (`dmangos.world.character.transmog`): its menu, on or off, a slot
     /// (+ `slotsAt` the slot), the item's own look, a look (+ `looksAt` its place in `transmogChoices`).
     enum uint transmogGossip = 0x30000, transmogSwitch = 1, slotsAt = 0x100, ownLook = 0x200, looksAt = 0x1000;
+    /// A Forever realm's Group Finder board's options (`dmangos.world.social.groupfinder`): list me, take my listing
+    /// down, browse; a category to list in or browse (+ `listCategory`/`browseCategory`); an activity to list for or
+    /// browse (+ `listActivity`/`browseActivity` its `LFGDungeons.dbc` id).
+    enum uint boardGossip = 0x50000, listCategory = 0x10, browseCategory = 0x20, listActivity = 0x1000,
+        browseActivity = 0x2000;
+    private bool boardRowsShown;   /// the group service's listings shown: an option picked is one of them
     private ubyte transmogSlot;    /// the slot whose looks were listed
     private uint[] transmogChoices; /// ditto: the looks, in the menu's order
 
@@ -294,6 +310,7 @@ package(dmangos.world):
         static if (!isWotlk)
             addDualSpecOptions(creature);
         addTransmogOptions(creature);
+        addBoardOptions(creature);
         // The menu's quests; without gossip of its own a quest giver shows them alone.
         enum uint gossipFlag = 0x1;
         me.quests.questMenu = null;
@@ -339,8 +356,16 @@ package(dmangos.world):
                 if (scripted.ai.raiseFrom(GossipSelect(EntityRef(me.state.guid), gossipMenuId, request.option)))
                     return;
             }
-            onGossipSelect(creature, request.option);
+            onGossipSelect(creature, request.option, codeText(request.code));
         }
+    }
+
+    /// The text typed in a gossip option's box, without the client's terminating zero.
+    private static string codeText(const(ubyte)[] code)
+    {
+        import std.string : fromStringz;
+
+        return code.length ? (cast(const(char)[]) code).fromStringz.idup : null;
     }
 
     /// A class trainer of the player's class: dual specialization bought, or the other group put in use.
@@ -423,6 +448,95 @@ package(dmangos.world):
                 || !mayShow(worn.proto, transmogChoices[pick] in env.worldData.items, level, maxLevel))))
                 return;
             return giveLook(me, worn, option == ownLook ? 0 : transmogChoices[pick]);
+        }
+        sendPreparedGossip(creature);
+    }
+
+    /// Our own menus' options: the board's rows (the group service's menu, not `gossipItems`), dual specialization's,
+    /// transmog's, the board's. Whether `index` was one, and done.
+    private bool selectedOwnOption(Npc creature, uint index, string code)
+    {
+        if (boardRowsShown && isBoard(creature))
+        {
+            boardRowsShown = false;
+            groupCommand(GroupOp.boardPick, 0, null, index);
+            return true;
+        }
+        if (index >= gossipItems.length)
+            return false;
+        const id = gossipItems[index].optionId;
+        if (id == buyDualSpecGossip || id == switchSpecGossip)
+            selectDualSpec(id);
+        else if (id >= transmogGossip && id < transmogGossip + 0x10000)
+            selectTransmog(creature, id - transmogGossip);
+        else if (id >= boardGossip && id < boardGossip + 0x10000)
+            selectBoard(creature, id - boardGossip, code);
+        else
+            return false;
+        return true;
+    }
+
+    /// Whether `creature` is a Group Finder board on a Forever realm.
+    private bool isBoard(Npc creature)
+    {
+        import std.algorithm.searching : canFind;
+        import dmangos.world.social.groupfinder : boards;
+        import dmangos.world.spells.foreverrules : isForever;
+
+        return boards[].canFind(creature.npcTemplate.entry) && isForever(env.clientData);
+    }
+
+    /// A Group Finder board, on a Forever realm: its three options.
+    private void addBoardOptions(Npc creature)
+    {
+        boardRowsShown = false;
+        if (!isBoard(creature))
+            return;
+        gossipItems ~= GossipItem(0, "List me in the Group Finder.", boardGossip + 1);
+        gossipItems ~= GossipItem(0, "Take my Group Finder listing down.", boardGossip + 2);
+        gossipItems ~= GossipItem(0, "Browse the Group Finder.", boardGossip + 3);
+    }
+
+    /// ditto: option `option` (less `boardGossip`) picked, `code` the box's text.
+    private void selectBoard(Npc creature, uint option, string code)
+    {
+        import dmangos.world.data.clientdata : Team;
+        import dmangos.world.social.groupfinder : activities, activityText, categoryNames;
+
+        const team = env.clientData.teamForRace(me.state.race) == Team.alliance ? 1 : 0;
+        gossipItems = null;
+        if (option == 2)
+        {
+            closeGossip();
+            return groupCommand(GroupOp.lfgClearWishes);
+        }
+        if (option == 1 || option == 3)
+            foreach (i, name; categoryNames)
+                gossipItems ~= GossipItem(0, name,
+                    boardGossip + (option == 1 ? listCategory : browseCategory) + cast(uint) i);
+        else if (option >= listCategory && option < listActivity)
+        {
+            const listing = option < browseCategory;
+            const category = option - (listing ? listCategory : browseCategory);
+            if (category < categoryNames.length)
+                foreach (row; activities(env.clientData, category, me.state.level, team, eligibleOnly: listing))
+                    gossipItems ~= GossipItem(0, activityText(row),
+                        boardGossip + (listing ? listActivity : browseActivity) + row.id, coded: listing);
+        }
+        else if (option >= listActivity)
+        {
+            const listing = option < browseActivity;
+            const row = env.clientData.classicLfg.lookup(option - (listing ? listActivity : browseActivity));
+            closeGossip();
+            if (row is null)
+                return;
+            if (!listing)
+            {
+                boardRowsShown = true; // (the group service sends its menu)
+                return groupCommand(GroupOp.boardBrowse, creature.guid, null, row.type, row.id);
+            }
+            groupCommand(GroupOp.lfgComment, 0, code); // (the wish in slot 0 replaces the last)
+            return groupCommand(GroupOp.lfgWish, 0, null, 0, (row.id & 0xFFFF) | row.type << 24);
         }
         sendPreparedGossip(creature);
     }
@@ -595,15 +709,13 @@ package(dmangos.world):
     }
 
     /// The player picked option `index` of the prepared menu: runs its service.
-    void onGossipSelect(Npc creature, uint index)
+    void onGossipSelect(Npc creature, uint index, string code = null)
     {
+        if (selectedOwnOption(creature, index, code))
+            return;
         if (index >= gossipItems.length)
             return;
         const item = gossipItems[index];
-        if (item.optionId == buyDualSpecGossip || item.optionId == switchSpecGossip)
-            return selectDualSpec(item.optionId);
-        if (item.optionId >= transmogGossip && item.optionId < transmogGossip + 0x10000)
-            return selectTransmog(creature, item.optionId - transmogGossip);
         if (item.optionId >= assaultGossipBase)
         {
             import dmangos.world.instances.alterac : AlteracRules;

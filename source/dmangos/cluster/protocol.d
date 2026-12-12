@@ -26,7 +26,7 @@ import dmangos.serialization : deserialize, LengthPrefix, serialize;
 @safe: // the compiler checks every function here
 
 /// Changes whenever a message changes; nodes speaking another version are turned away.
-enum ushort protocolVersion = 150; // 3.3.5a: the Dungeon Finder's orders, rewards and kick votes (`DungeonFinderOrder`)
+enum ushort protocolVersion = 151; // the Group Finder board's browse and pick (`GroupOp.boardBrowse`, `boardPick`)
 
 /// Size of a frame header.
 enum frameHeaderSize = 16;
@@ -960,6 +960,9 @@ enum GroupOp : ubyte
     dungeonProposal, /// the dungeon offered answered: `number` the proposal, `number2` 1 accepted
     dungeonDone,     /// the dungeon (`number`, its id) of the player's Dungeon Finder group is done
     dungeonKickVote, /// a vote on putting a member out of the player's Dungeon Finder group: `number` 1 agrees
+    // A Forever realm's Group Finder board (1.12's gossip; `dmangos.world.social.groupfinder`)
+    boardBrowse,     /// the listings for an activity: `number` its type, `number2` its entry, `target` the board
+    boardPick,       /// the listing at `number` of the last browsed asked to be joined
 }
 
 /// What a `GmRemote` does to its target.
@@ -1533,7 +1536,7 @@ private enum ulong protocolFingerprint = () {
 }();
 
 /// The protocol version whose messages `protocolFingerprint` was recorded for, and the fingerprint.
-private enum recordedVersion = 150, recordedFingerprint = 0x4b5d7a302b98c028UL;
+private enum recordedVersion = 151, recordedFingerprint = 0xad2a3d02c76cde64UL;
 
 static assert(protocolVersion == recordedVersion && protocolFingerprint == recordedFingerprint,
     "the cluster messages (or protocolVersion) changed: if the messages changed, raise protocolVersion; then record "

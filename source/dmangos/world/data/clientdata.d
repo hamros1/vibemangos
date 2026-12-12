@@ -538,6 +538,18 @@ struct DungeonEncounterEntry
 
 enum dungeonEncounterFormat = "niixi" ~ "xxxxxxxxxxxxxxxxx" ~ "x"; ///
 
+/// 1.12's `LFGDungeons.dbc`: the activities (a dungeon, a raid, a zone, a battleground: `type` 1, 2, 4, 5), their
+/// levels and faction (-1 both, 0 Horde, 1 Alliance); the Forever Group Finder board's (`dmangos.world.social.groupfinder`).
+struct ClassicLfgEntry
+{
+    uint id;
+    string name;
+    uint minLevel, maxLevel, type;
+    int faction;
+}
+
+enum classicLfgFormat = "nsxxxxxxxxiiii"; ///
+
 /// 3.3.5a's `LFGDungeons.dbc`: what the Dungeon Finder offers (baaronz/decomp `LfgDungeonsRec`): a dungeon of a type (1
 /// a dungeon, 2 a raid, 4 a zone, 5 a heroic dungeon, 6 a random dungeon), its levels, map and difficulty (0 normal,
 /// 1 heroic), its flags (`lfgListed`, `lfgSeasonal`), its faction (-1 both, 0 Horde, 1 Alliance), expansion and
@@ -1346,6 +1358,8 @@ final class ClientData
         DbcStore!(DungeonEncounterEntry, dungeonEncounterFormat) dungeonEncounters; /// ditto
     @DbcFile(isWotlk ? "LFGDungeons" : "LFGDungeons (3.3.5a's only)", required: false)
         DbcStore!(LfgDungeonEntry, lfgDungeonFormat) lfgDungeons; /// ditto
+    @DbcFile(isTbc ? "LFGDungeons (1.12's only)" : "LFGDungeons", required: false)
+        DbcStore!(ClassicLfgEntry, classicLfgFormat) classicLfg; /// ditto
     @DbcFile(isWotlk ? "GlyphProperties" : "GlyphProperties (3.3.5a's only)", required: false)
         DbcStore!(GlyphPropertiesEntry, glyphPropertiesFormat) glyphProperties; /// ditto
     @DbcFile(isWotlk ? "GlyphSlot" : "GlyphSlot (3.3.5a's only)", required: false)

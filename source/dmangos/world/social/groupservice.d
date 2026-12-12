@@ -11,8 +11,9 @@
  */
 module dmangos.world.social.groupservice;
 
+import std.format : format;
 import std.typecons : Flag, No, Yes;
-import dmangos.clientversion : isWotlk;
+import dmangos.clientversion : isTbc, isWotlk;
 
 import dmangos.protocol.group : meetingStoneComplete, meetingStoneInProgress;
 import dmangos.protocol.lfg : lfgUpdate;
@@ -435,7 +436,7 @@ final class GroupService
         case GroupOp.meetingStoneJoin, GroupOp.meetingStoneLeave, GroupOp.meetingStoneInfo, GroupOp.lfgWish,
             GroupOp.lfgMore, GroupOp.lfgComment, GroupOp.lfgClearWishes, GroupOp.lfgSwitch, GroupOp.lfgList,
             GroupOp.dungeonJoin, GroupOp.dungeonLeave, GroupOp.dungeonRoles, GroupOp.dungeonProposal,
-            GroupOp.dungeonDone, GroupOp.dungeonKickVote:
+            GroupOp.dungeonDone, GroupOp.dungeonKickVote, GroupOp.boardBrowse, GroupOp.boardPick:
             return queueCommand(c);
         case GroupOp.logout:
             // Logging out: invitations lapse; a party (not a raid) is left when logging out normally.
@@ -653,6 +654,85 @@ private:
         meetingStones.setOffline(guid);
         lookingForGroup.remove(guid);
         dungeonFinder.logout(guid);
+        boardRows.remove(guid);
+    }
+
+    // -----------------------------------------------------------------------
+    // A Forever realm's Group Finder board (`dmangos.world.social.groupfinder`): 1.12's gossip
+    // -----------------------------------------------------------------------
+
+    private ulong[][ulong] boardRows; // by player: the listings it last browsed, in the menu's order (not saved)
+    private uint[ulong] boardBrowsed; // ditto: the activity (its slot)
+
+    /// The listings for an activity, as the board's menu, to the player browsing.
+    private void boardBrowse(const ref GroupCommand c, uint team)
+    {
+        import dmangos.protocol.npc : GossipMessageItem, ServerGossipMessage;
+        import dmangos.world.social.groupfinder : listingText, maxShown;
+
+        const wish = LfgSlot.of(cast(LfgType) c.number, c.number2);
+        size_t total;
+        ulong[] rows;
+        ServerGossipMessage menu;
+        menu.guid = c.target;
+        menu.textId = 0xFF_FFFF; // (the client's own greeting: npchandlers' `defaultGossipMessage`)
+        foreach (listed; lookingForGroup.list(wish, team, (ulong) => false, total))
+            if (listed.entry.guid != c.guid && rows.length < maxShown)
+            {
+                uint level, zone;
+                whereIs(listed.entry.guid, level, zone);
+                menu.items ~= GossipMessageItem(index: cast(uint) rows.length, icon: 0, coded: false,
+                    message: listingText(nameOf(listed.entry.guid), level, listed.entry.comment));
+                rows ~= listed.entry.guid;
+            }
+        boardRows[c.guid] = rows;
+        boardBrowsed[c.guid] = wish.data;
+        if (rows.length)
+            return send(c.guid, menu);
+        send(c.guid, ServerGossipComplete());
+        tell(c.guid, "Nobody is listed for that yet. List yourself, and others will see you.");
+    }
+
+    /// The listing at `c.number` of the last browsed: its player told who would join, with the name to whisper.
+    private void boardPick(const ref GroupCommand c)
+    {
+        import dmangos.world.social.chatstyle : playerChatLink;
+        import dmangos.world.social.groupfinder : activityOf;
+
+        send(c.guid, ServerGossipComplete());
+        auto rows = c.guid in boardRows;
+        if (rows is null || c.number >= rows.length)
+            return;
+        const lister = (*rows)[c.number];
+        const activity = activityOf(env.clientData, boardBrowsed.get(c.guid, 0));
+        const name = nameOf(lister);
+        if (lookingForGroup.find(lister) is null || !name.length)
+            return tell(c.guid, "That listing is gone.");
+        uint level, zone;
+        whereIs(c.guid, level, zone);
+        tell(lister, format!"Group Finder: %s (level %s) would like to join your group%s."(playerChatLink(c.name),
+            level, activity is null ? "" : " for " ~ activity.name));
+        tell(c.guid, format!"Group Finder: %s has been told you would like to join."(name));
+    }
+
+    /// 1.12: a listing set (the board's wish) or taken away, told to its player.
+    private void boardListed(const ref GroupCommand c)
+    {
+        import dmangos.world.social.groupfinder : activityOf;
+
+        if (c.op == GroupOp.lfgWish)
+            if (const activity = activityOf(env.clientData, c.number2))
+                tell(c.guid, format!"Group Finder: you are listed for %s."(activity.name));
+        if (c.op == GroupOp.lfgClearWishes)
+            tell(c.guid, "Group Finder: your listing is taken down.");
+    }
+
+    private void tell(ulong guid, string text)
+    {
+        import dmangos.world.social.chatstyle : systemLine;
+
+        const line = systemLine(text);
+        directory.deliverTo(guid, line.opcode, line.body_);
     }
 
     /// 2.4.3: a Looking For Group command: a wish, the "more", the comment, a switch set; or the list asked for.
@@ -661,6 +741,10 @@ private:
         const team = cast(uint) env.clientData.teamForRace(c.race);
         if (c.op == GroupOp.lfgList)
             return sendList(c.guid, team, LfgSlot.of(cast(LfgType) c.number, c.number2));
+        if (c.op == GroupOp.boardBrowse)
+            return boardBrowse(c, team);
+        if (c.op == GroupOp.boardPick)
+            return boardPick(c);
         const before = listed(c.guid);
         auto e = lookingForGroup.entryOf(c.guid, team);
         final switch (c.op)
@@ -692,14 +776,17 @@ private:
         case GroupOp.assistant: case GroupOp.logout: case GroupOp.battlegroundAdd: case GroupOp.meetingStoneJoin:
         case GroupOp.meetingStoneLeave: case GroupOp.meetingStoneInfo: case GroupOp.partyAssignment:
         case GroupOp.dungeonJoin: case GroupOp.dungeonLeave: case GroupOp.dungeonRoles: case GroupOp.dungeonProposal:
-        case GroupOp.dungeonDone: case GroupOp.dungeonKickVote:
+        case GroupOp.dungeonDone: case GroupOp.dungeonKickVote: case GroupOp.boardBrowse: case GroupOp.boardPick:
             return;
         }
         const status = lfgUpdate(e.queued, e.lookingForGroup, e.lookingForMore,
             e.more.data);
         lookingForGroup.forgetIfIdle(c.guid);
         checkpoint(Yes.changed);
-        directory.deliverTo(c.guid, status.opcode, status.body_);
+        static if (isTbc)
+            directory.deliverTo(c.guid, status.opcode, status.body_);
+        else // (1.12 has no tool: the Forever Group Finder board's listing, told)
+            boardListed(c);
         listing(c.guid, before);
         lookingForGroupMatch();
     }
