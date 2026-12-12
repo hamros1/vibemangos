@@ -1459,3 +1459,34 @@ unittest
     assert(context.dungeons.instanceResetAt(copy) == 0, "the copy reset");
     assert(context.dungeons.raidResetAt(mapMoltenCore) > reset, "the next one");
 }
+
+/**
+ * Hardcore's dungeon lockout: a copy a player below level 60 is bound to stays a day, empty or not, its player held
+ * to it and unable to reset it; a level 60 player's copy goes when empty, as anywhere.
+ */
+unittest
+{
+    import dmangos.world.core.config : WorldConfig;
+
+    auto db = newDatabase();
+    auto context = newCreationContext(db, (ref WorldConfig settings) { settings.hardcore = true; });
+    auto now = MonoTime.currTime;
+    context.clock = () => now;
+    context.config.instanceUnloadDelay = 60;
+    const at = Position(deadminesEntrance[0], deadminesEntrance[1], deadminesEntrance[2]);
+    auto anduin = loggedIn(context, db, 7, "Anduin", at, AccountLevel.player, raceHuman, mapEasternKingdoms, 10);
+    auto jaina = loggedIn(context, db, 8, "Jaina", at, AccountLevel.player, raceHuman, mapEasternKingdoms, 60);
+    const his = context.dungeons.instanceFor(7, mapDeadmines), hers = context.dungeons.instanceFor(8, mapDeadmines);
+    assert(his && hers && his != hers);
+    foreach (_; 0 .. 4)
+    {
+        now += 31.seconds;
+        context.update(now);
+    }
+    assert(context.dungeons.instanceFor(7, mapDeadmines) == his, "held to his copy");
+    uint[] reset, busy;
+    context.dungeons.resetDungeonsOf(7, reset, busy);
+    assert(reset.length == 0 && context.dungeons.instanceFor(7, mapDeadmines) == his, "not his to reset");
+    const again = context.dungeons.instanceFor(8, mapDeadmines);
+    assert(again != hers, "level 60: a fresh copy");
+}

@@ -40,6 +40,10 @@ final class Dungeons
     {
         this.env = world;
         this.context = world;
+        levelOf = (ulong player) {
+            auto here = world.onlinePlayer(player);
+            return here is null || here.state is null ? 0u : here.state.level;
+        };
     }
 
     // -----------------------------------------------------------------------
@@ -246,6 +250,7 @@ final class Dungeons
             playerBinds.require(player, null)[key] = chosen;
             env.worldDatabase.saveInstanceBind(group: false, cast(uint) player, chosen, raid);
         }
+        lockForHardcore(player, chosen);
         if (group !is null && groupBinds.get(group.leader, null).get(key, 0) !in instances)
         {
             groupBinds.require(group.leader, null)[key] = chosen;
@@ -264,7 +269,7 @@ final class Dungeons
         // its own lockout first: a raid's, a heroic copy's whose first boss died
         if (auto bound = key in playerBinds.get(player, null))
             if (auto state = *bound in instances)
-                if (raid || (heroic && state.resetAt))
+                if (raid || ((heroic || hardcoreLocked(player)) && state.resetAt))
                     return *bound;
         if (group !is null)
             if (auto bound = key in groupBinds.get(group.leader, null))
@@ -320,6 +325,7 @@ final class Dungeons
         if (!instance || instance !in instances || key in playerBinds.get(player, null) || battlegroundOfMap(mapId))
             return;
         playerBinds.require(player, null)[key] = instance;
+        lockForHardcore(player, instance);
         env.worldDatabase.saveInstanceBind(group: false, cast(uint) player, instance, instances[instance].resetAt != 0);
     }
 
@@ -331,7 +337,7 @@ final class Dungeons
     {
         const entry = env.clientData.maps.lookup(mapId);
         const difficulty = difficultyFor(player, mapId), heroic = difficulty != 0, key = bindKey(mapId, difficulty);
-        if (entry is null || !(entry.isRaid || heroic) || !instanceable(mapId))
+        if (entry is null || !(entry.isRaid || heroic || hardcoreLocked(player)) || !instanceable(mapId))
             return false;
         auto group = context.groups.of(player);
         if (group is null)
@@ -339,6 +345,33 @@ final class Dungeons
         const mine = playerBinds.get(player, null).get(key, 0), theirs = groupBinds.get(group.leader, null).get(key, 0);
         return mine && theirs && mine != theirs && mine in instances && theirs in instances
             && (entry.isRaid || instances[mine].resetAt); // (a heroic copy: once its first boss died)
+    }
+
+    /// Hardcore: a dungeon's copy locks its players out of others for a day ("All dungeons have at least a 24-hour
+    /// lockout timer for players below level 60", Blizzard 2023-06-28).
+    enum long hardcoreLockout = 86_400;
+
+    /// Whether `player` is held by Hardcore's dungeon lockout: on such a realm, below level 60 (one this node does not
+    /// simulate counts as below).
+    private bool hardcoreLocked(ulong player)
+    {
+        if (!env.settings.hardcore)
+            return false;
+        return levelOf is null || levelOf(player) < 60;
+    }
+
+    /// The level of a player this node simulates; 0 for another.
+    private uint delegate(ulong player) levelOf;
+
+    /// Hardcore: dungeon copy `instance` (not a raid's), bound by `player` below level 60, kept a day from now.
+    private void lockForHardcore(ulong player, uint instance)
+    {
+        auto state = instance in instances;
+        const entry = state is null ? null : env.clientData.maps.lookup(state.mapId);
+        if (entry is null || !entry.isDungeon || entry.isRaid || state.resetAt || !hardcoreLocked(player))
+            return;
+        state.resetAt = env.unixTime + hardcoreLockout;
+        env.worldDatabase.saveInstance(instance, state.mapId, state.resetAt, state.difficulty);
     }
 
     /// The instances saved: their rows, binds and dead, read at start-up.
