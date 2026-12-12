@@ -152,7 +152,7 @@ package(dmangos.world):
     enum uint assaultGossipBase = 0x10000;
     /// 1.12's and 2.4.3's dual specialization options (`dual_spec_level`): buy it, switch to the other group.
     enum uint buyDualSpecGossip = 0x20000, switchSpecGossip = 0x20001;
-    /// A Forever realm's transmogrifier's options (`dmangos.world.character.transmog`): its menu, on or off, a slot
+    /// A transmogrifier's options (`dmangos.world.character.transmog`): its menu, on or off, a slot
     /// (+ `slotsAt` the slot), the item's own look, a look (+ `looksAt` its place in `transmogChoices`).
     enum uint transmogGossip = 0x30000, transmogSwitch = 1, slotsAt = 0x100, ownLook = 0x200, looksAt = 0x1000;
     private ubyte transmogSlot;    /// the slot whose looks were listed
@@ -362,14 +362,13 @@ package(dmangos.world):
                 switchSpecGossip);
     }
 
-    /// A Forever realm's transmogrifier: its two options.
+    /// A transmogrifier, on a realm with transmog: its two options.
     private void addTransmogOptions(Npc creature)
     {
         import std.algorithm.searching : canFind;
-        import dmangos.world.character.transmog : transmogOn, transmogrifiers;
-        import dmangos.world.spells.foreverrules : isForever;
+        import dmangos.world.character.transmog : transmogOn, transmogRealm, transmogrifiers;
 
-        if (!transmogrifiers[].canFind(creature.npcTemplate.entry) || !isForever(env.clientData))
+        if (!transmogrifiers[].canFind(creature.npcTemplate.entry) || !transmogRealm(env))
             return;
         if (transmogOn(me))
             gossipItems ~= GossipItem(0, "I want to change how my equipment looks.", transmogGossip);

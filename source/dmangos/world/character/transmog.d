@@ -1,6 +1,7 @@
 /**
- * WoW Forever's transmogrification: an item worn shows another's look, one its player collected (Blizzard, "World of
- * Warcraft: Forever" deep dive recap, news.blizzard.com/en-us/article/24303313). What the post says, built:
+ * Transmogrification, as WoW Forever has it (Blizzard, "World of Warcraft: Forever" deep dive recap,
+ * news.blizzard.com/en-us/article/24303313), on any of the three clients: a realm with `transmog`, or a Forever
+ * realm. An item worn shows another's look, one its player collected. What the post says, built:
  *
  * $(UL
  * $(LI "Item-type rules apply: plate only takes plate, cloth only cloth": the same item class and subclass, and a
@@ -13,19 +14,20 @@
  * $(LI Collections are account-wide, except on Hardcore: there a character's own (`owner`).)
  * $(LI The transmogrifier "in certain cities" turns the system off and on (`PlayerState.transmogOff`).)
  * )
- * Ours, where the post says nothing: our own transmogrifiers (`transmogrifiers`) in Stormwind's and Orgrimmar's banks, where
- * players' guides put one; no price. 1.12 has no transmog window: its gossip lists the slots, then the looks
- * (`dmangos.world.creatures.npchandlers`). The tooltip still shows the item worn; others, the character screen and
- * a Mirror Image see the look (`Item.shown`).
+ * Ours, where the post says nothing: our own transmogrifiers (`transmogrifiers`) in Stormwind's and Orgrimmar's
+ * banks, where players' guides put one; no price. None of the three clients has a transmog window (4.3 brought it):
+ * the gossip lists the slots, then the looks (`dmangos.world.creatures.npchandlers`). The tooltip still shows the
+ * item worn; others, the character screen and a Mirror Image see the look (`Item.shown`).
  */
 module dmangos.world.character.transmog;
 
 import dmangos.world.core.defines : equipmentSlotEnd;
 import dmangos.world.character : Character;
 import dmangos.world.character.inventory : Item;
+import dmangos.world.core.worldenvironment : WorldEnvironment;
 import dmangos.world.data.worlddata : ItemTemplate;
 
-/// The transmogrifiers, our own creatures (tools/forever/worlddb.py `TRANSMOGRIFIERS`): Stormwind's, Orgrimmar's.
+/// The transmogrifiers, our own creatures (tools/world/transmogrifiers.py): Stormwind's, Orgrimmar's.
 enum uint[2] transmogrifiers = [9_100_002, 9_100_003];
 
 /// A Hardcore character's collection's owner: its guid with this bit (an account's id has none).
@@ -37,12 +39,18 @@ uint owner(Character p)
     return p.env.settings.hardcore ? hardcoreOwner | p.state.lowGuid : p.account.id;
 }
 
-/// Whether `p`'s realm has transmog (a Forever realm's) and `p` has it on.
-bool transmogOn(Character p)
+/// Whether `env`'s realm has transmog: its `transmog` setting, or a Forever realm's.
+bool transmogRealm(WorldEnvironment env)
 {
     import dmangos.world.spells.foreverrules : isForever;
 
-    return isForever(p.env.clientData) && !p.state.transmogOff;
+    return env.settings.transmog || isForever(env.clientData);
+}
+
+/// Whether `p`'s realm has transmog and `p` has it on.
+bool transmogOn(Character p)
+{
+    return transmogRealm(p.env) && !p.state.transmogOff;
 }
 
 /// Whether `item` has a look to give or take: armor or a weapon worn where others see it.
@@ -76,12 +84,10 @@ bool mayShow(const(ItemTemplate)* item, const(ItemTemplate)* look, uint level, u
         && (level >= maxLevel || look.requiredLevel <= level);
 }
 
-/// `entry`'s look collected by `p` (on a Forever realm), and saved, if new.
+/// `entry`'s look collected by `p` (on a realm with transmog), and saved, if new.
 void collect(Character p, uint entry)
 {
-    import dmangos.world.spells.foreverrules : isForever;
-
-    if (!isForever(p.env.clientData) || entry in p.state.appearances || !hasLook(entry in p.env.worldData.items))
+    if (!transmogRealm(p.env) || entry in p.state.appearances || !hasLook(entry in p.env.worldData.items))
         return;
     p.state.appearances[entry] = true;
     p.env.worldDatabase.saveTransmogLook(p.state.lowGuid, owner(p), entry);
@@ -99,9 +105,7 @@ void collectLooted(Character p, uint entry)
 /// The collection and the items' looks, read at login (again after a handoff), shown if the player has them on.
 void loadTransmog(Character p)
 {
-    import dmangos.world.spells.foreverrules : isForever;
-
-    if (!isForever(p.env.clientData))
+    if (!transmogRealm(p.env))
         return;
     p.state.appearances = null;
     foreach (entry; p.env.worldDatabase.loadTransmogLooks(owner(p)))
@@ -152,7 +156,7 @@ private void refreshLooks(Character p)
 }
 
 /**
- * On a Forever realm: a sword's look collected and given to the worn sword (others see it; saved, back after a
+ * On a realm with `transmog`: a sword's look collected and given to the worn sword (others see it; saved, back after a
  * login), not a mace's nor a level 50 sword's at level 1; transmog off shows the sword's own, on its chosen again.
  */
 unittest
@@ -166,8 +170,13 @@ unittest
     import dmangos.world.tests.testdata;
 
     auto db = newDatabase();
-    auto context = newCreationContext(db);
-    context.editClientData.foreverIds[1] = 1; // a Forever realm's data
+    import dmangos.world.core.config : WorldConfig;
+
+    assert(!transmogRealm(newCreationContext(newDatabase())), "none without the setting");
+    auto forever = newCreationContext(newDatabase());
+    forever.editClientData.foreverIds[1] = 1;
+    assert(transmogRealm(forever), "a Forever realm's without it");
+    auto context = newCreationContext(db, (ref WorldConfig settings) { settings.transmog = true; });
     enum uint blade = 90_001, highBlade = 90_002, mace = 90_003;
     foreach (entry; [blade, highBlade, mace])
     {

@@ -325,6 +325,11 @@ struct WorldConfig
      * takes up Self-Found at level 1: no trading, auction house or mail with players.
      */
     @JsonName("hardcore") bool hardcore;
+    /**
+     * Transmogrification (WoW Forever's, on any client; a Forever realm has it without): a transmogrifier's gossip
+     * gives a worn item the look of another the account collected (`dmangos.world.character.transmog`).
+     */
+    @JsonName("transmog") bool transmog;
 
     // -----------------------------------------------------------------------
     // The GM system's settings

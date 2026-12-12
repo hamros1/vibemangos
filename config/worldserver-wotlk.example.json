@@ -140,6 +140,7 @@
 	},
 	"forever": false,
 	"hardcore": false,
+	"transmog": false,
 	"auction_bot": {
 		"enabled": false,
 		"character": 0,

@@ -371,8 +371,10 @@ These come from Blizzard's posts and hotfixes, not the client patch. `spells/for
   - **What Blizzard specifies:** the same armor or weapon type only; no high-level looks before 60; looks collected
     on loot (Poor and Common items) or when an item binds; collections account-wide, except on Hardcore, where each
     character has its own; the transmogrifier can switch it off.
-  - **Our choices where Blizzard is silent:** two transmogrifiers of our own (`tools/forever/worlddb.py`
-    `TRANSMOGRIFIERS`), in Stormwind's and Orgrimmar's banks, and no price.
+  - **Our choices where Blizzard is silent:** two transmogrifiers of our own (`tools/world/transmogrifiers.py`), in
+    Stormwind's and Orgrimmar's banks, and no price.
+  - **Other realms:** transmog works on all three clients. Any realm can turn it on with the `transmog` setting;
+    a Forever realm has it without.
   - **How it works:** 1.12 has no transmog window, so the gossip menu lists the worn items and then the looks
     collected for one (up to 30). Others see the look; the item's tooltip doesn't change.
   - **Not built:** a dungeon's Bind-on-Pickup Uncommon or Rare drop collected by every eligible looter. Only the

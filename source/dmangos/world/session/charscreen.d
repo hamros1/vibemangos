@@ -658,7 +658,7 @@ mixin template CharacterLogin()
             send(buttons);
         }
         talents.loadTalentGroups(); // (a second talent group: 3.3.5a's; 1.12's and 2.4.3's by `dual_spec`)
-        loadTransmog(this); // (a Forever realm's)
+        loadTransmog(this); // (a realm with transmog)
         static if (imported!"dmangos.clientversion".isWotlk)
         {
             talents.restoreGlyphs();
