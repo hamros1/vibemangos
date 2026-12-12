@@ -269,6 +269,9 @@ package(dmangos.world):
         return entry !is null && (entry.isDungeon || entry.isBattleground);
     }
 
+    /// What else hears of the player's death, once it is dead (`playerDied`): Hardcore's guild notice.
+    package(dmangos.world) void delegate()[] died;
+
     package(dmangos.world) void playerDied(Flag!"byCreature" byCreature)
     {
         info!"%s: '%s' died"(me.remoteAddress, me.state.name);
@@ -305,6 +308,8 @@ package(dmangos.world):
             deathTimer = 0;
         me.state.data.deathExpireTime = nextDeathExpireTime(me.state.data.deathExpireTime, env.unixTime);
         me.flushPlayerChanges();
+        foreach (listener; died)
+            listener();
         if (auto group = groups.of(me.state.guid))
             group.updatePlayerOutOfRange(me, GroupUpdate.status | GroupUpdate.currentHealth);
     }

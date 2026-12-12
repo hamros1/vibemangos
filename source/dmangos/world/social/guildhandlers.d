@@ -127,6 +127,26 @@ final class Guilding
     // Helpers
     // -----------------------------------------------------------------------
 
+    /**
+     * Hardcore: this player died, and its guild hears of it ("[<Player>] has died at level <player level> while in
+     * <zone>.", warcraft.wiki.gg "Classic Hardcore"), on every node.
+     */
+    package(dmangos.world) void memberDied()
+    {
+        import std.format : format;
+        import dmangos.protocol.chat : chatPacket;
+        import dmangos.world.session.opcodes : ChatType, Language;
+        import dmangos.world.social.chatstyle : systemChatText;
+
+        auto g = current();
+        if (!env.settings.hardcore || g is null)
+            return;
+        const name = me.state.name;
+        const text = format!"|Hplayer:%s|h[%s]|h has died at level %d while in %s."(name, name, me.state.level,
+            env.clientData.areaName(me.state.zone));
+        guildBroadcast(g, chatPacket(ChatType.CHAT_MSG_SYSTEM, Language.LANG_UNIVERSAL, 0, systemChatText(text)));
+    }
+
     /// This player's guild; null if it has none.
     package(dmangos.world) Guild current()
     {
@@ -1479,4 +1499,43 @@ unittest
     varian.write(Opcode.CMSG_TURN_IN_PETITION, ClientGuid(charter));
     assert(got(&varian, Opcode.SMSG_TURN_IN_PETITION_RESULTS, b) && b[0] == petitionTurnNeedMoreSignatures);
     assert(context.guilds.count == 0 && me.hasItem(guildCharter), "no guild yet; the charter kept");
+}
+
+/// Hardcore: a member's death is told to the guild ("[<Player>] has died at level <level> while in <zone>."); on
+/// another realm, not.
+unittest
+{
+    import std.algorithm.searching : any, canFind;
+    import dmangos.auth.accounts : AccountLevel;
+    import dmangos.bytes : ByteWriter;
+    import dmangos.world.core.config : WorldConfig;
+    import dmangos.world.objects.movement : Position;
+    import dmangos.world.session.opcodes;
+    import dmangos.world.tests.testclient;
+    import dmangos.world.tests.testdata;
+    import std.typecons : No;
+
+    ubyte[] text(string s)
+    {
+        ByteWriter w;
+        w.putCString(s);
+        return w.data.dup;
+    }
+
+    foreach (hardcore; [true, false])
+    {
+        auto db = newDatabase();
+        auto context = newCreationContext(db, (ref WorldConfig settings) { settings.hardcore = hardcore; });
+        const at = Position(-8949.95f, -132.49f, 83.53f);
+        auto anduin = loggedIn(context, db, 7, "Anduin", at, AccountLevel.administrator);
+        auto jaina = loggedIn(context, db, 8, "Jaina", at);
+        anduin.write(Opcode.CMSG_GUILD_CREATE, text("Knights of Stormwind"));
+        anduin.write(Opcode.CMSG_GUILD_INVITE, text("Jaina"));
+        jaina.write(Opcode.CMSG_GUILD_ACCEPT, null);
+        anduin.read();
+        jaina.read();
+        jaina.session.character.death.playerDied(No.byCreature);
+        const heard = systemMessages(anduin.read()).any!(m => m.canFind("[Jaina]|h has died at level"));
+        assert(heard == hardcore, hardcore ? "the guild hears of it" : "not off Hardcore");
+    }
 }

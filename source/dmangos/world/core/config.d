@@ -318,7 +318,7 @@ struct WorldConfig
     @JsonName("forever") bool forever;
     /**
      * Hardcore (Classic Era's realms, 2023; WoW Forever's ruleset): a death is for good (a ghost, back by no spell,
-     * corpse or spirit healer; a game master's revive still); a player attacks
+     * corpse or spirit healer; a game master's revive still), told to the dead player's guild; a player attacks
      * another only flagged for PvP itself, and no attack flags it; no battlegrounds.
      */
     @JsonName("hardcore") bool hardcore;

@@ -429,6 +429,7 @@ final class Character : OnlinePlayer, Looter, BattlegroundParticipant, Achieveme
         commands = new Commands(this, env);
         honor = new Honor(this, env, groups, players);
         guild = new Guilding(this, cluster, context, env, ids, players);
+        death.died ~= &guild.memberDied;
         guildBank = new GuildBanking(env, guild, this);
         arenaTeams = new ArenaTeaming(env, guild, cluster, ids, players,
             new ArenaRosters(context, env, ids, players, cluster), this);
