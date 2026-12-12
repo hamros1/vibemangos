@@ -1697,6 +1697,19 @@ package(dmangos.world):
     }
 
     /// One periodic tick of an aura on this player.
+    /// `healed`, a heal over time's tick of `aura`'s effect `i`, as a Forever realm's Wild Growth declines.
+    private uint foreverDecline(Aura aura, size_t i, uint healed)
+    {
+        import dmangos.world.spells.foreverdruid : wildGrowthFactor;
+        import std.algorithm.comparison : max, min;
+
+        if (!env.settings.forever || aura.period[i] <= 0 || aura.maxDuration <= 0)
+            return healed;
+        const ticks = aura.maxDuration / aura.period[i];
+        const tick = min(ticks, (aura.maxDuration - max(0, aura.duration)) / aura.period[i]);
+        return cast(uint)(healed * wildGrowthFactor(env.clientData, aura.spell.id, tick, ticks));
+    }
+
     void selfTick(Aura aura, size_t i)
     {
         if (me.state.deathState != DeathState.alive)
@@ -1707,7 +1720,7 @@ package(dmangos.world):
         switch (tickKind(aura, i))
         {
         case AuraType.periodicHeal:
-            healed = me.state.auras.healingTaken(amount, aura.spell.casting.school);
+            healed = foreverDecline(aura, i, me.state.auras.healingTaken(amount, aura.spell.casting.school));
             break;
         case AuraType.modRegen:
             healed = amount;

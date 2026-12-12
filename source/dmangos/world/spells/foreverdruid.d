@@ -13,6 +13,9 @@
  * $(LI Bloom (1328621, Restoration): "When your Rejuvenation or Regrowth spell expires due to its duration, the target
  *   is instantly healed for an amount equal to $s1% of your Spirit. If either spell expires due to being dispelled,
  *   the target is healed for $s2% of your Spirit instead" (`bloomPercent`).)
+ * $(LI Wild Growth (1238214, a spell the trainers teach): "The amount healed is applied quickly at first, and slows
+ *   down as Wild Growth reaches its full duration" (`wildGrowthFactor`): no data says by how much; TrinityCore's
+ *   script's: the first tick 6% more, 2% less each tick after (its seven ticks; the whole heal the same).)
  * )
  */
 module dmangos.world.spells.foreverdruid;
@@ -75,6 +78,23 @@ int bloomPercent(A, S)(const ClientData client, const A[] auras, const ref S spe
     return talentAmount(client, auras, bloom, dispelled ? 1 : 0);
 }
 
+/// Wild Growth's ranks (Forever's ids).
+enum uint[2] wildGrowthRanks = [1_238_214, 1_238_215];
+
+/**
+ * Wild Growth's factor on its heal's `tick` (from 1) of `ticks` as `spell` (an aura's id): the first `ticks - 1`
+ * percent more, each next 2 percent less (Wild Growth's seven: 6% to -6%); 1 for another spell.
+ */
+float wildGrowthFactor(const ClientData client, uint spell, int tick, int ticks)
+{
+    if (!isForever(client) || ticks < 2 || tick < 1 || tick > ticks)
+        return 1;
+    foreach (rank; wildGrowthRanks)
+        if (client.foreverSpell(rank) == spell)
+            return 1 + ((ticks - 1) - 2 * (tick - 1)) / 100.0f;
+    return 1;
+}
+
 version (unittest)
 {
     private struct Casting { uint spellFamilyName; ulong spellFamilyFlags; uint dmgClass; }
@@ -121,6 +141,22 @@ unittest
     client.foreverIds[1_328_617] = 34_555;
     assert(lacerateBlow(client, lacerate, 20, 3, 100) == 40 && lacerateBlow(client, lacerate, 20, 1, 100) == 0);
     assert(lacerateBlow(client, shred, 20, 3, 100) == 0);
+}
+
+// Wild Growth: its seven ticks 6% more to 6% less, the whole heal the same; another spell's, none.
+unittest
+{
+    import std.math : isClose;
+
+    auto client = new ClientData;
+    assert(wildGrowthFactor(client, 34_112, 1, 7) == 1, "not a Forever realm's");
+    client.foreverIds[1_238_214] = 34_112;
+    assert(isClose(wildGrowthFactor(client, 34_112, 1, 7), 1.06f) && wildGrowthFactor(client, 34_112, 4, 7) == 1);
+    assert(isClose(wildGrowthFactor(client, 34_112, 7, 7), 0.94f) && wildGrowthFactor(client, 774, 1, 7) == 1);
+    float sum = 0;
+    foreach (tick; 1 .. 8)
+        sum += wildGrowthFactor(client, 34_112, tick, 7);
+    assert(isClose(sum, 7));
 }
 
 // Bloom (100%, 50%): Rejuvenation or Regrowth run out, 100% of Spirit; dispelled, 50%; Lifebloom-like others, none.

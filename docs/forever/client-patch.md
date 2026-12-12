@@ -195,7 +195,7 @@ module each (`foreverpriest`, `foreverwarlock`, `foreverpaladin`, `foreverdruid`
 with its tooltip and tests); `foreverhooks` and a few calls in the damage, aura and effect code put them in play.
 Not built, with why, in `tools/forever/validate-known.txt`: Oath of Light and Boundless Light (their data has no
 amounts to go by), Improved Seal of Fury (its mana is a level formula the data lacks), Fire and Brimstone's unnamed
-dummy, Wild Growth's decline, Spectral Wolf Pack, Shieldsworn (Holy Strike is not taught), the friendly ground areas
+dummy, Spectral Wolf Pack, Shieldsworn (Holy Strike is not taught), the friendly ground areas
 (Healing Rain, Efflorescence, Power Word: Barrier). Consecrated Ground counts every enemy in the Consecration, not
 only the first ones in. Light's Vigil is one per paladin (not per party); Prayer of Mending, Light's Vigil and
 Contingency Plan reach only the party members the holder's node simulates; Contingency Plan's "one per target" is
