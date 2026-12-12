@@ -1,7 +1,8 @@
 /**
  * Where a Forever realm's class rules (`foreverdruid`, `forevershaman`: the rules themselves) meet the game: a dummy
- * that strikes (Lacerate), a totem put down (Earthbound), an aura landed (Improved Stormstrike), a swing defended
- * (Improved Stormstrike's reset), a heal over time's end (Bloom). Each does nothing off a Forever realm.
+ * that strikes (Lacerate), a Vigil put on and a Holy Shock at it (Light's Vigil), a totem put down (Earthbound), an
+ * aura landed (Improved Stormstrike), a swing defended (Improved Stormstrike's reset), a heal over time's end
+ * (Bloom). Each does nothing off a Forever realm.
  */
 module dmangos.world.spells.foreverhooks;
 
@@ -14,12 +15,24 @@ import dmangos.world.spells : SpellInfo;
 import dmangos.world.spells.auras : Aura;
 import dmangos.world.spells.caster : Caster;
 
-/// Player `p`'s dummy effect `i` of `spell` at `target`, of `value`: Lacerate's blow. Whether it was one.
+/// Player `p`'s dummy effect `i` of `spell` at `target`, of `value`: Lacerate's blow, Light's Vigil put on, a Holy
+/// Shock at a Vigil (which goes on to Holy Shock's own). Whether it was one of the first two.
 bool foreverDummy(Character p, const(SpellInfo)* spell, size_t i, ulong target, int value)
 {
     import dmangos.world.spells.foreverdruid : isLacerate, lacerateBlow;
+    import dmangos.world.spells.foreverpaladin : isHolyShock, vigilAura;
 
-    if (p is null || !p.env.settings.forever || !isLacerate(*spell))
+    if (p is null || !p.env.settings.forever)
+        return false;
+    if (const vigil = vigilAura(p.env.clientData, spell.id))
+    {
+        if (i == 0)
+            p.classRules.castCustom(vigil, target);
+        return true;
+    }
+    if (i == 0 && isHolyShock(*spell))
+        vigilShocked(p, spell, target);
+    if (!isLacerate(*spell))
         return false;
     auto creature = p.map.creatureAt(target);
     if (creature is null || !creature.alive)
@@ -32,6 +45,48 @@ bool foreverDummy(Character p, const(SpellInfo)* spell, size_t i, ulong target, 
     if (const blow = lacerateBlow(p.env.clientData, *spell, value, stacks, weapon))
         p.spells.spellDamage(spell, creature, blow, spell.casting.school, withBonus: false);
     return true;
+}
+
+/// Player `p`'s Holy Shock `shock` at `target`: the caster's Light's Vigil on it goes, Holy Shock's cooldown with it,
+/// and its heal heals the target and its party (its subgroup's members near it this node simulates).
+private void vigilShocked(Character p, const(SpellInfo)* shock, ulong target)
+{
+    import dmangos.world.spells.auraapplication : loseAuraOf;
+    import dmangos.world.spells.casting : radius;
+    import dmangos.world.spells.damage : spellHeal;
+    import dmangos.world.spells.foreverpaladin : vigilHeal;
+
+    auto unit = p.map.unit(target);
+    auto set = unit.auraSet;
+    if (set is null)
+        return;
+    foreach (aura; set.list.dup)
+    {
+        const healId = aura.caster == p.state.guid ? vigilHeal(p.env.clientData, aura.spell.id) : 0;
+        const heal = healId ? p.env.worldData.spells.spell(healId) : null;
+        if (heal is null)
+            continue;
+        loseAuraOf(p.map, unit, aura);
+        p.spells.cooldowns.clear(shock.id);
+        auto caster = Caster.of(p);
+        const reach = radius(*heal, 0, p.env.clientData), center = unit.position;
+        ulong[] healed = [target];
+        if (auto group = p.spells.groups.of(target))
+        {
+            const subGroup = group.subGroupOf(target);
+            foreach (ref member; group.members)
+                if (member.subGroup == subGroup && member.guid != target)
+                    healed ~= member.guid;
+        }
+        foreach (guid; healed)
+        {
+            auto other = p.map.unit(guid);
+            const at = other.position;
+            if (other.alive && (at.x - center.x) ^^ 2 + (at.y - center.y) ^^ 2 + (at.z - center.z) ^^ 2 <= reach ^^ 2)
+                spellHeal(caster, heal, other, heal.simpleValue(0));
+        }
+        return;
+    }
 }
 
 /// Player `p` put down `spell`'s totem: Earthbound's root at the enemies near.

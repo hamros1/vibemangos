@@ -15,6 +15,10 @@
  *   $1311647s1 Holy damage. While a shield is equipped, each attack also grants an absorb shield equal to $m2% of the
  *   Holy damage dealt" (`sealOfFuryHit`, `sealOfFuryShield`): the shield is Light's Fury (1310927, "Absorbs $s1
  *   damage"), each hit's anew. Its judgement's taunt is not built.)
+ * $(LI Light's Vigil (1310911, Holy; ranks 1311590, 1311595): "Applies Light's Vigil to a friendly target ... The
+ *   caster's next Holy Shock on the target incurs no cooldown and heals the target and their party for $1310912s1.
+ *   Only one Vigil per Paladin may be active in each party" (`vigilAura`, `vigilHeal`, `vigilLimit`): one Vigil a
+ *   paladin at a time, wherever; its party heal reaches the members this node simulates.)
  * Oath of Light and Boundless Light are not built (tools/forever/validate-known.txt): Oath's "up to" amounts grow
  * by level and with its periodic dummy in a way its data does not say, and Boundless Light's amount is 0 in it.)
  */
@@ -36,6 +40,40 @@ private enum uint paladinFamily = 10, holySchool = 1;
 /// Seal of Fury's ranks (Forever's ids), and its shield, Light's Fury.
 private static immutable uint[] sealsOfFury = [1_311_649, 1_311_656];
 enum uint lightsFury = 1_310_927;
+
+/// Light's Vigil's ranks (Forever's ids): the spell cast, its aura on the friend, the heal a Holy Shock brings.
+private static immutable uint[3][] lightsVigil = [[1_310_911, 1_310_909, 1_310_912], [1_311_590, 1_311_593,
+    1_311_591], [1_311_595, 1_311_597, 1_311_596]];
+
+/// The aura Light's Vigil's rank `spell` (an id) puts on its friend; 0 for another spell.
+uint vigilAura(const ClientData client, uint spell)
+{
+    foreach (rank; lightsVigil)
+        if (spell == client.foreverSpell(rank[0]) && isForever(client))
+            return client.foreverSpell(rank[1]);
+    return 0;
+}
+
+/// The heal a Vigil `aura` (an id) brings at its caster's Holy Shock; 0 for another aura.
+uint vigilHeal(const ClientData client, uint aura)
+{
+    foreach (rank; lightsVigil)
+        if (aura == client.foreverSpell(rank[1]) && isForever(client))
+            return client.foreverSpell(rank[2]);
+    return 0;
+}
+
+/// How many targets a paladin's `aura` (an id) may be on at once: a Vigil's one; 0 (no limit) for another.
+uint vigilLimit(const ClientData client, uint aura)
+{
+    return vigilHeal(client, aura) ? 1 : 0;
+}
+
+/// Whether `spell` is a Holy Shock (any rank: the paladin's, icon 156).
+bool isHolyShock(S)(const ref S spell)
+{
+    return spell.casting.spellFamilyName == paladinFamily && spell.casting.spellIconId == 156;
+}
 
 /// Whether `spell` (an id) is a rank of Seal of Fury.
 bool isSealOfFury(const ClientData client, uint spell)
@@ -100,7 +138,7 @@ float consecratedGroundFactor(A, S)(const ClientData client, const A[] casterAur
 
 version (unittest)
 {
-    private struct Casting { uint school; uint spellFamilyName; ulong spellFamilyFlags; }
+    private struct Casting { uint school; uint spellFamilyName; ulong spellFamilyFlags; uint spellIconId; }
     private struct FakeSpell
     {
         uint id;
@@ -169,4 +207,19 @@ unittest
     assert(sealOfFuryShield(client, auras, 7, 34_479, 30, false) == 0);
     assert(sealOfFuryShield(client, auras, 7, 25_742, 30, true) == 0);
     assert(sealOfFuryShield(client, auras, 8, 34_479, 30, true) == 0);
+}
+
+// Light's Vigil (rank 1: 34459 casts the aura 34458, whose heal is 34460): one at a time; not off a Forever realm.
+unittest
+{
+    auto client = new ClientData;
+    client.foreverIds[1_310_911] = 34_459;
+    client.foreverIds[1_310_909] = 34_458;
+    client.foreverIds[1_310_912] = 34_460;
+    assert(vigilAura(client, 34_459) == 34_458 && vigilHeal(client, 34_458) == 34_460);
+    assert(vigilLimit(client, 34_458) == 1 && vigilLimit(client, 34_459) == 0 && vigilAura(client, 34_458) == 0);
+    const shock = FakeSpell(34_478, Casting(holySchool, paladinFamily, 0, 156));
+    const light = FakeSpell(635, Casting(holySchool, paladinFamily, 0x8000_0000, 70));
+    assert(isHolyShock(shock) && !isHolyShock(light));
+    assert(vigilAura(new ClientData, 34_459) == 0);
 }

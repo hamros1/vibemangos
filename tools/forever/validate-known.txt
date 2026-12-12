@@ -10,13 +10,11 @@ client 33802 Power Word: Barrier: a modern area at a destination for friends or 
 client 33854 Decoy Totem: Decoy Totem: a totem slot; to be built
 client 34070 Enchanted Flare: a modern area at a destination for friends or a cloud (Healing Rain, Efflorescence, Power Word: Barrier): no 1.12 target; the spell is to be built
 client 34337 Summon Hawk: the client never casts it (the dive's missile brings it); the server's record summons our hawk at the target (53: tools/forever/worlddb.py `hawk`)
-server 71 Defensive Stance: Defensive Stance's modern part: to be built
+server 71 Defensive Stance: Defensive Stance's modern part (668, Forever's "is effectively a tank" marker); harmless
 server 1178 Bear Form (Passive): armor percent of a form or Toughness (modern): to be built
 server 2336 Draught of Tongues: Draught of Tongues: a language (modern); harmless
 server 9635 Dire Bear Form (Passive): armor percent of a form or Toughness (modern): to be built
 server 12299 Toughness: armor percent of a form or Toughness (modern): to be built
-server 16262 Improved Ghost Wolf: override spell (an ability replaced by another while the talent is up): to be built
-server 16287 Improved Ghost Wolf: override spell (an ability replaced by another while the talent is up): to be built
 server 17330 Hanging Thread: Hanging Thread: a modern aura; harmless (an item)
 server 20143 Toughness: armor percent of a form or Toughness (modern): to be built
 server 20144 Toughness: armor percent of a form or Toughness (modern): to be built
@@ -27,25 +25,18 @@ server 24529 Spirit Bond: Spirit Bond: a modern effect beside its regen; harmles
 server 24905 Moonkin Form (Passive): armor percent of a form or Toughness (modern): to be built
 server 33410 Shadowstrike: teleport to a spot (Shadowstrike, Teleport: Dalaran): to be built
 server 33483 Homunculi: Homunculi: summon positions; to be built
-server 33521 Metamorphosis: override spell (an ability replaced by another while the talent is up): to be built
 server 33683 Mind Sear: Mind Sear: around the channel's target, no 1.12 target; to be built
-server 33697 Exorcist: override spell (an ability replaced by another while the talent is up): to be built
 server 33699 Healing Rain: an area trigger of a creature spell 1.12 lacks the area of (Lightning Cloud, Cloud of Chained Essence): to be built
 server 33700 Healing Rain: a modern area at a destination for friends or a cloud (Healing Rain, Efflorescence, Power Word: Barrier): no 1.12 target; the spell is to be built
-server 33769 Enhanced Restoration: override spell (an ability replaced by another while the talent is up): to be built
 server 33771 Efflorescence: a modern area at a destination for friends or a cloud (Healing Rain, Efflorescence, Power Word: Barrier): no 1.12 target; the spell is to be built
 server 33802 Power Word: Barrier: an area trigger of a creature spell 1.12 lacks the area of (Lightning Cloud, Cloud of Chained Essence): to be built
 server 33854 Decoy Totem: Decoy Totem: a totem slot; to be built
-server 33876 Shadowflame: override spell (an ability replaced by another while the talent is up): to be built
 server 34070 Enchanted Flare: a modern area at a destination for friends or a cloud (Healing Rain, Efflorescence, Power Word: Barrier): no 1.12 target; the spell is to be built
-server 34323 Overpower: Overpower's modern part: to be built
+server 34323 Overpower: Overpower's modern part (560); harmless: the server opens Overpower by its aura state (Bloodthrill's rule) and never casts it
 server 34358 Teleport: Dalaran: teleport to a spot (Shadowstrike, Teleport: Dalaran): to be built
-server 34430 Vanguard: override spell (an ability replaced by another while the talent is up): to be built
 server 34448 Spirit Bond: Spirit Bond: a modern effect beside its regen; harmless (the server ignores it)
 server 34527 Spirit of the Spectral Wolf Pack: Spirit of the Spectral Wolf Pack: to be built
-server 34545 Turn Evil: override spell (an ability replaced by another while the talent is up): to be built
 server 34551 Shieldsworn: Shieldsworn: to be built
-server 34673 Turn Evil: override spell (an ability replaced by another while the talent is up): to be built
 shown 34323 Overpower hidden: Overpower: hidden as the 1.12 client shows Overpower by its aura state
 # Forever's buffs the patch leaves out (validate.py --forever): variants, or a class not yet built.
 buffs 1300176 Arcane Blast: a variant; Forever's talent tree uses 400573 (in the patch), whose stacks are its own buff
@@ -56,7 +47,6 @@ buffs 1314104 Improved Seal of Fury: not built: its mana ("$PL", a modern level 
 rule 412751 Fire and Brimstone: its crit is its second effect (107, data); its first, a dummy no text names ($m1), is not built
 rule 1328548 Oath of Light: not built: its "up to" amounts grow by level and with its periodic dummy (226) in a way its data does not say
 rule 1328550 Boundless Light: not built: its amount ($s1) is 0 in Forever's data
-rule 1310911 Light's Vigil: not yet built (the paladin's: a Vigil on a friend; the next Holy Shock on it heals its party)
 # New spells' effects past the third (validate.py --forever: a 1.12 record holds three).
 effects 1240044 Ice Lance: a dummy (5) no tooltip names ($s1, $s2 only); Ice Lance matched in play 2026-12-11
 effects 1240045 Ice Lance: as 1240044

@@ -581,6 +581,21 @@ enum AuraType : uint
     n315 = 315,
     n316 = 316,
     modSpellPowerPercent = 317, /// WoW Forever's (a modern aura no client's server had): spell power more (Blood Fury)
+    n318 = 318,
+    n319 = 319,
+    n320 = 320,
+    n321 = 321,
+    n322 = 322,
+    n323 = 323,
+    n324 = 324,
+    n325 = 325,
+    n326 = 326,
+    n327 = 327,
+    n328 = 328,
+    n329 = 329,
+    n330 = 330,
+    n331 = 331,
+    overrideSpell = 332, /// 3.3.5a's: a spell (misc) replaced by another (value) while it lasts (`collectOverrides`)
 }
 
 /**
