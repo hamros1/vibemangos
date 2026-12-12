@@ -13,6 +13,8 @@
  *   and Bane of Agony effects on the target deal their periodic damage $s2% faster" (`wrackHaste`): each of their
  *   ticks while the warlock's Wrack is on the target counts that much more, and spends that much more of its time,
  *   so it deals the same, sooner.)
+ * $(LI Incinerate (1293812, the trainers'): "Deals $s1 Fire damage to your target and an additional $m2% damage if
+ *   the target is afflicted by Immolate" (`incinerateFactor`): anyone's Immolate, as 2.4.3's rule has it.)
  * Fire and Brimstone's crit is its second effect (107: data); its first, a dummy no text names, is not built.)
  */
 module dmangos.world.spells.foreverwarlock;
@@ -28,6 +30,22 @@ enum uint demonicEnergies = 1_225_214, baneOfHavoc = 1_225_228, wrack = 1_316_69
 enum ulong corruptionFlag = 0x2, agonyFlag = 0x400, siphonLifeFlag = 0x1_0000_0000, wrackFlag = 0x4_0000_0000_0000;
 
 private enum uint warlockFamily = 5;
+
+/// Incinerate's and Immolate's family flags.
+private enum ulong incinerateFlag = 0x40_0000_0000, immolateFlag = 0x4;
+
+/// Incinerate's factor (`spell`, its dummy's percent $m2 the second effect's) at a target of `victimAuras`: its
+/// percent more under an Immolate; 1 for another spell, or off a Forever realm.
+float incinerateFactor(A, S)(const ClientData client, const A[] victimAuras, const ref S spell)
+{
+    if (!isForever(client) || spell.casting.spellFamilyName != warlockFamily
+        || !(spell.casting.spellFamilyFlags & incinerateFlag))
+        return 1;
+    foreach (aura; victimAuras)
+        if (aura.spell.casting.spellFamilyName == warlockFamily && (aura.spell.casting.spellFamilyFlags & immolateFlag))
+            return 1 + spell.simpleValue(1) / 100.0f;
+    return 1;
+}
 
 /// Demonic Energies' share (effect `k`: 0 the heal, 1 the mana) of `amount`, for a warlock of `auras`.
 int demonicEnergiesShare(A)(const ClientData client, const A[] auras, size_t k, uint amount)
@@ -70,7 +88,13 @@ float wrackHaste(A, S)(const ClientData client, const A[] victimAuras, ulong cas
 version (unittest)
 {
     private struct Casting { uint spellFamilyName; ulong spellFamilyFlags; }
-    private struct FakeSpell { uint id; Casting casting; }
+    private struct FakeSpell
+    {
+        uint id;
+        Casting casting;
+        int[3] values;
+        int simpleValue(size_t i) const { return values[i]; }
+    }
     private struct FakeAura { const(FakeSpell)* spell; int[3] amount; ulong caster; }
 }
 
@@ -108,4 +132,19 @@ unittest
     const on = [FakeAura(&wrackSpell, [25, 100, 0], 7)];
     assert(wrackHaste(client, on, 7, corruption) == 1 && wrackHaste(client, on, 7, agony) == 1);
     assert(wrackHaste(client, on, 8, corruption) == 0 && wrackHaste(client, on, 7, immolate) == 0);
+}
+
+// Incinerate (its $m2 25%): 25% more at a target with an Immolate, anyone's; none without; another spell none.
+unittest
+{
+    auto client = new ClientData;
+    client.foreverIds[baneOfHavoc] = 34_091; // (a Forever realm)
+    const incinerate = FakeSpell(34_344, Casting(warlockFamily, incinerateFlag), [145, 25, 0]);
+    const immolate = FakeSpell(348, Casting(warlockFamily, immolateFlag));
+    const bolt = FakeSpell(686, Casting(warlockFamily, 0x1), [0, 25, 0]);
+    const burning = [FakeAura(&immolate, [0, 0, 0], 9)];
+    assert(incinerateFactor(client, burning, incinerate) == 1.25f);
+    assert(incinerateFactor(client, cast(FakeAura[]) null, incinerate) == 1);
+    assert(incinerateFactor(client, burning, bolt) == 1);
+    assert(incinerateFactor(new ClientData, burning, incinerate) == 1);
 }

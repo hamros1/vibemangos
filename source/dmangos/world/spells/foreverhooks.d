@@ -1,8 +1,8 @@
 /**
  * Where a Forever realm's class rules (`foreverdruid`, `forevershaman`: the rules themselves) meet the game: a dummy
- * that strikes (Lacerate), a Vigil put on and a Holy Shock at it (Light's Vigil), a totem put down (Earthbound), an
- * aura landed (Improved Stormstrike), a swing defended (Improved Stormstrike's reset), a heal over time's end
- * (Bloom). Each does nothing off a Forever realm.
+ * that strikes (Lacerate), a volley (Penance), a Vigil put on and a Holy Shock at it (Light's Vigil), a totem put
+ * down (Earthbound), an aura landed (Improved Stormstrike), a swing defended (Improved Stormstrike's reset), a heal
+ * over time's end (Bloom). Each does nothing off a Forever realm.
  */
 module dmangos.world.spells.foreverhooks;
 
@@ -32,6 +32,8 @@ bool foreverDummy(Character p, const(SpellInfo)* spell, size_t i, ulong target, 
     }
     if (i == 0 && isHolyShock(*spell))
         vigilShocked(p, spell, target);
+    if (penance(p, spell, target))
+        return true;
     if (!isLacerate(*spell))
         return false;
     auto creature = p.map.creatureAt(target);
@@ -87,6 +89,22 @@ private void vigilShocked(Character p, const(SpellInfo)* shock, ulong target)
         }
         return;
     }
+}
+
+/// Player `p`'s Penance `spell` at `target`: its channel, damage at an enemy or healing at a friend, and a bolt at
+/// once. Whether `spell` was a Penance.
+private bool penance(Character p, const(SpellInfo)* spell, ulong target)
+{
+    import dmangos.world.spells.foreverpriest : foreverPenance;
+
+    if (foreverPenance(p.env.clientData, spell.id, hostile: false)[0] == 0)
+        return false;
+    auto creature = p.map.creatureAt(target);
+    const hostile = creature !is null ? p.spells.spellEnemy(creature) : p.spells.enemyPlayer(target) !is null;
+    const casts = foreverPenance(p.env.clientData, spell.id, hostile);
+    p.classRules.castCustom(casts[0], target);
+    p.classRules.castCustom(casts[1], target);
+    return true;
 }
 
 /// Player `p` put down `spell`'s totem: Earthbound's root at the enemies near.

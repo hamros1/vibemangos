@@ -17,6 +17,10 @@
  * $(LI Devouring Contagion (1309950, Shadow): "Targets that die while Devouring Plague is active spreads it, jumping
  *   to $s3 nearby enemies within $s2 yds for the remaining duration" (`contagionSpread`); its mana cost is its first
  *   effect's (108), which the server reads.)
+ * $(LI Penance (1240720, Discipline; ranks 1240721, 1316995): "Launches a volley of holy light at the target,
+ *   causing $1240727s1 Holy damage to an enemy, or $1240723s1 healing to an ally, instantly and every $402261t2 sec
+ *   for $402261d" (`foreverPenance`): its rank's channel, damage or healing, whose ticks are its bolts, and a bolt at
+ *   once.)
  * )
  */
 module dmangos.world.spells.foreverpriest;
@@ -34,6 +38,20 @@ enum ulong smiteFlag = 0x80, penanceBoltFlag = 0x8000_0000_0000, holyFireFlag = 
     devouringPlagueFlag = 0x200_0000;
 
 private enum uint priestFamily = 6;
+
+/// Penance's ranks (Forever's ids): the spell cast; its damage channel, its healing channel; their bolts.
+private static immutable uint[5][] penanceRanks = [[1_240_720, 1_240_734, 1_240_732, 1_240_727, 1_240_723],
+    [1_240_721, 1_240_736, 1_240_733, 1_240_730, 1_240_724], [1_316_995, 1_316_994, 1_316_992, 1_316_993, 1_316_991]];
+
+/// What Penance's rank `spell` (an id) casts at a target, `hostile` or not: its channel and its first bolt (the
+/// client's ids); both 0 for another spell.
+uint[2] foreverPenance(const ClientData client, uint spell, bool hostile)
+{
+    foreach (rank; penanceRanks)
+        if (spell == client.foreverSpell(rank[0]) && isForever(client))
+            return [client.foreverSpell(rank[hostile ? 1 : 2]), client.foreverSpell(rank[hostile ? 3 : 4])];
+    return [0, 0];
+}
 
 /// Whether `spell` is the priest's of any of `flags`.
 bool priestSpell(S)(const ref S spell, ulong flags)
@@ -205,4 +223,18 @@ unittest
     auto client = priestClient(devouringContagion, 34_422, 1806);
     const mine = [FakeAura(&talent, [-25, 10, 2])];
     assert(contagionSpread(client, mine, plague) == [10, 2] && contagionSpread(client, mine, pain) == [0, 0]);
+}
+
+// Penance's rank 1 (34132): its damage channel and bolt at an enemy, its healing ones at a friend; nothing for
+// another spell or off a Forever realm.
+unittest
+{
+    auto client = new ClientData;
+    foreach (forever, id; [1_240_720: 34_132, 1_240_734: 34_140, 1_240_732: 34_138, 1_240_727: 34_136,
+            1_240_723: 34_134])
+        client.foreverIds[forever] = id;
+    assert(foreverPenance(client, 34_132, true) == [34_140, 34_136]);
+    assert(foreverPenance(client, 34_132, false) == [34_138, 34_134]);
+    assert(foreverPenance(client, 585, true) == [0, 0]);
+    assert(foreverPenance(new ClientData, 34_132, true) == [0, 0]);
 }

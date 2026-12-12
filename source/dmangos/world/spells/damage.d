@@ -345,19 +345,21 @@ void foreverDamageDone(ref Caster caster, const(SpellInfo)* spell, UnitRef victi
 }
 
 /// A Forever realm's talents' factor on a hit or a tick by `caster` at a target of `victimAuras`: Fire Power, Power
-/// in Light, Consecrated Ground.
+/// in Light, Consecrated Ground; and Incinerate's under an Immolate.
 float foreverHitFactor(ref Caster caster, const ref AuraSet victimAuras, const(SpellInfo)* spell)
 {
     import dmangos.world.spells.foreverpaladin : consecratedGroundFactor;
     import dmangos.world.spells.foreverpriest : powerInLightFactor;
     import dmangos.world.spells.foreverrules : firePowerFactor;
+    import dmangos.world.spells.foreverwarlock : incinerateFactor;
 
     if (caster.auras is null)
         return 1;
     const client = caster.lore.clientData;
     return firePowerFactor(client, caster.auras.list, victimAuras.list, caster.guid, *spell)
         * powerInLightFactor(client, caster.auras.list, victimAuras.list, caster.guid, *spell)
-        * consecratedGroundFactor(client, caster.auras.list, victimAuras.list, caster.guid, *spell);
+        * consecratedGroundFactor(client, caster.auras.list, victimAuras.list, caster.guid, *spell)
+        * incinerateFactor(client, victimAuras.list, *spell);
 }
 
 /// A Forever realm's talents' crit chance more for `spell` at `victim`: Early Demise (Shadow Word: Death on the

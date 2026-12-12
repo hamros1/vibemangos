@@ -272,7 +272,8 @@ def main():
             found.add("shown", s, "%s hidden" % name(r))
 
     if args.forever:
-        forever_checks(found, args.forever, ids_map, talent_spells)
+        # (the talents, and the new spells the trainers teach: Seal of Fury's dummy is its own)
+        forever_checks(found, args.forever, ids_map, talent_spells | {s for s in taught if s not in old})
 
     # rules
     for i in sorted(big):
