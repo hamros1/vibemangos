@@ -1553,6 +1553,22 @@ mixin template WotlkClassRules()
         return value;
     }
 
+    /// Nourish: "Heals for an additional 20% if you have a Rejuvenation, Regrowth, Lifebloom, or Wild Growth effect
+    /// active on the target" (its tooltip): `value` healed by `spell` at `target` with it.
+    package int nourished(const(SpellInfo)* spell, UnitRef target, int value)
+    {
+        enum ulong nourish = 0x200_0000_0000_0000, rejuvenation = 0x10, regrowth = 0x40, lifebloom = 0x10_0000_0000,
+            wildGrowth = 0x400_0000_0000_0000;
+        auto set = isWotlk && target ? aurasOf(target) : null;
+        if (set is null || !ofFamily(spell, SpellFamily.druid, nourish))
+            return value;
+        foreach (aura; set.list)
+            if (aura.caster == me.state.guid
+                    && ofFamily(aura.spell, SpellFamily.druid, rejuvenation | regrowth | lifebloom | wildGrowth))
+                return value * 120 / 100;
+        return value;
+    }
+
     /// Improved Flash Heal: "increases the critical effect chance of your Flash Heal by $s1% on friendly targets at or
     /// below 50% health" (its tooltip): that chance for `spell` at `target` (0: none).
     package float improvedFlashHeal(const(SpellInfo)* spell, UnitRef target)

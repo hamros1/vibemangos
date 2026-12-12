@@ -1199,15 +1199,19 @@ final class ClassRules
         // A form's own power starts at none (what made "powershifting" with Furor worth it).
         import dmangos.world.core.defines : Power;
 
-        me.state.modifyPower(form == cat ? Power.energy : Power.rage,
-            -cast(int) me.state.values.power(form == cat ? Power.energy : Power.rage));
+        // 3.3.5a's Furor: "you keep up to $s1 of your Energy when you shapeshift into Cat Form" (its tooltip; no roll)
+        const had = cast(int) me.state.values.power(form == cat ? Power.energy : Power.rage);
+        int kept;
         foreach (aura; me.state.auras.list)
             if (furor.canFind(aura.spell.id))
             {
-                if (uniform01(me.map.random) * 100 < aura.amount[0])
+                if (isWotlk && form == cat)
+                    kept = had < aura.amount[0] ? had : aura.amount[0];
+                else if (uniform01(me.map.random) * 100 < aura.amount[0])
                     castCustom(form == cat ? furorEnergy : furorRage, me.state.guid);
                 break;
             }
+        me.state.modifyPower(form == cat ? Power.energy : Power.rage, kept - had);
     }
 
     package(dmangos.world) AttackType procHand; /// the hand whose swing set the current item procs off
@@ -1703,7 +1707,7 @@ final class ClassRules
             else if (aura.spell.id == healingWay && ofFamily(spell, SpellFamily.shaman, 0x40)) // by its stacks (3 at most)
                 value = value * (aura.amount[0] * cast(int) aura.stacks + 100) / 100;
         }
-        value = testOfFaith(target, value); // (3.3.5a's: wotlkclassrules)
+        value = nourished(spell, target, testOfFaith(target, value)); // (3.3.5a's: wotlkclassrules)
         return value;
     }
 

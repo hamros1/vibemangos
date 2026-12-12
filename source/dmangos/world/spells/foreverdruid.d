@@ -87,13 +87,25 @@ enum uint[2] wildGrowthRanks = [1_238_214, 1_238_215];
  */
 float wildGrowthFactor(const ClientData client, uint spell, int tick, int ticks)
 {
-    if (!isForever(client) || ticks < 2 || tick < 1 || tick > ticks)
+    if (!isForever(client))
         return 1;
     foreach (rank; wildGrowthRanks)
         if (client.foreverSpell(rank) == spell)
-            return 1 + ((ticks - 1) - 2 * (tick - 1)) / 100.0f;
+            return declineFactor(tick, ticks);
     return 1;
 }
+
+/// The decline of Wild Growth's `tick` (from 1) of `ticks`: a Forever realm's and 3.3.5a's (whose ranks are
+/// `wotlkWildGrowthRanks`; its tooltip: "The amount healed is applied quickly at first, and slows down").
+float declineFactor(int tick, int ticks) pure nothrow @nogc @safe
+{
+    if (ticks < 2 || tick < 1 || tick > ticks)
+        return 1;
+    return 1 + ((ticks - 1) - 2 * (tick - 1)) / 100.0f;
+}
+
+/// 3.3.5a's Wild Growth ranks (Spell.dbc).
+immutable uint[] wotlkWildGrowthRanks = [48_438, 53_248, 53_249, 53_251];
 
 version (unittest)
 {

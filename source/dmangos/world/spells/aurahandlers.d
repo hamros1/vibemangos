@@ -721,7 +721,9 @@ package(dmangos.world):
 
     /**
      * 2.4.3: Lifebloom ran its time: it blooms, healing its holder for its second effect's amount (33778, "Lifebloom";
-     * the bloom is the holder's, as Earth Shield's heal: the cores' cast it as the druid's).
+     * the bloom is the holder's, as Earth Shield's heal: the cores' cast it as the druid's). 3.3.5a's by its stacks,
+     * "and the Druid regains half the cost of the spell" (its tooltip; 64372's mana, a stack's half each, as
+     * TrinityCore's script; the druid here).
      */
     package(dmangos.world) void bloom(const Aura aura)
     {
@@ -731,9 +733,19 @@ package(dmangos.world):
         enum uint familyDruid = 7;
         enum ulong lifebloomFlag = 0x10_0000_0000;
         const s = aura.spell;
-        if (s.casting.spellFamilyName == familyDruid && (s.casting.spellFamilyFlags & lifebloomFlag) && aura.amount[1] > 0
-            && me.state.alive)
-            me.classRules.castCustom(lifebloomBloom, me.state.guid, CustomValues.first(aura.amount[1]));
+        if (s.casting.spellFamilyName != familyDruid || !(s.casting.spellFamilyFlags & lifebloomFlag) || aura.amount[1] <= 0
+            || !me.state.alive)
+            return;
+        const stacks = isWotlk && aura.stacks ? cast(int) aura.stacks : 1;
+        me.classRules.castCustom(lifebloomBloom, me.state.guid, CustomValues.first(aura.amount[1] * stacks));
+        static if (isWotlk)
+            if (auto druid = cast(Character) me.map.find(aura.caster))
+                if (druid.state !is null && druid.state.alive)
+                {
+                    enum uint manaBack = 64_372;
+                    const cost = s.casting.manaCost + s.casting.manaCostPercentage * druid.state.stats.baseMana / 100;
+                    druid.classRules.castCustom(manaBack, druid.state.guid, CustomValues.first(cast(int)(cost * stacks / 2)));
+                }
     }
 
     /**
@@ -1700,14 +1712,17 @@ package(dmangos.world):
     /// `healed`, a heal over time's tick of `aura`'s effect `i`, as a Forever realm's Wild Growth declines.
     private uint foreverDecline(Aura aura, size_t i, uint healed)
     {
-        import dmangos.world.spells.foreverdruid : wildGrowthFactor;
+        import dmangos.world.spells.foreverdruid : declineFactor, wildGrowthFactor, wotlkWildGrowthRanks;
         import std.algorithm.comparison : max, min;
+        import std.algorithm.searching : canFind;
 
-        if (!env.settings.forever || aura.period[i] <= 0 || aura.maxDuration <= 0)
+        const wotlkGrowth = isWotlk && wotlkWildGrowthRanks.canFind(aura.spell.id); // (3.3.5a's declines too)
+        if ((!env.settings.forever && !wotlkGrowth) || aura.period[i] <= 0 || aura.maxDuration <= 0)
             return healed;
         const ticks = aura.maxDuration / aura.period[i];
         const tick = min(ticks, (aura.maxDuration - max(0, aura.duration)) / aura.period[i]);
-        return cast(uint)(healed * wildGrowthFactor(env.clientData, aura.spell.id, tick, ticks));
+        return cast(uint)(healed * (wotlkGrowth ? declineFactor(tick, ticks)
+            : wildGrowthFactor(env.clientData, aura.spell.id, tick, ticks)));
     }
 
     void selfTick(Aura aura, size_t i)

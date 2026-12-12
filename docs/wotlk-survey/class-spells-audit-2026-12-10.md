@@ -268,6 +268,15 @@ The owner asked for all of these to be fixed (2026-12-10). Fixed so far:
   - Soul Siphon counts for Drain Soul too. Soul Link takes an enslaved demon, as on 2.4.3.
   - Already right: Chaos Bolt ignores absorbs (195); Improved Drain Soul (C3).
   - Left: Improved Demonic Tactics (the pet's crit isn't the owner's share), Avoidance (310).
+- **Talents ("Wrong" lists)**, druid (first part).
+  - Furor: in Cat Form the druid keeps up to $s1 energy, instead of 2.4.3's 40-energy roll. Bear Form's rage roll
+    stays.
+  - Lifebloom blooms by its stacks, and the druid gets back half the spell's cost a stack (64372).
+  - Wild Growth: the whole party or raid within its reach, at most $s3 (5): its target, then the lowest health
+    shares. Its ticks decline by the Forever realm's formula (TrinityCore's estimate; the tooltip gives no
+    numbers).
+  - Nourish: +20% with the druid's Rejuvenation, Regrowth, Lifebloom or Wild Growth on the target.
+  - Already right since C1: Ferocious Bite.
 
 ## Causes behind many findings
 

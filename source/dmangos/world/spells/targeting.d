@@ -5,6 +5,7 @@
  */
 module dmangos.world.spells.targeting;
 
+import dmangos.clientversion : isWotlk;
 import dmangos.world.character : Character, PlayerDirectory;
 import dmangos.world.cluster.hooks : ClusterHooks;
 import dmangos.world.objects.updatefields : TypeId;
@@ -201,7 +202,7 @@ final class SpellTargeting
         // The party (or every friend, here the party too) within the radius, itself included: in a raid, its own
         // subgroup's (`Spell::SetTargetMap`'s party targets). Anniversary's Bloodlust and Heroism: the whole raid's,
         // but for one Sated by another's (`classic_changes.raid_wide_bloodlust`); target 56's, the whole raid's.
-        const raidWide = raidAround || env.settings.classicChanges.raidWide(spell.id);
+        const raidWide = raidAround || env.settings.classicChanges.raidWide(spell.id) || isWildGrowth(spell);
         bool takes(ulong guid)
         {
             if (!raidWide)
@@ -221,7 +222,36 @@ final class SpellTargeting
                         if (within(member.state.position) && takes(slot.guid))
                             found ~= slot.guid;
         }
-        return found;
+        return isWildGrowth(spell) ? wildGrowthTargets(spell, found, targets.unit) : found;
+    }
+
+    /// 3.3.5a's Wild Growth (the druid family's second word's 0x400_0000): "Heals up to $s3 friendly party or raid
+    /// members within $a1 yards of the target" (its tooltip).
+    private static bool isWildGrowth(const(SpellInfo)* spell)
+    {
+        enum uint druid = 7;
+        enum ulong wildGrowth = 0x400_0000_0000_0000;
+        return isWotlk && spell.casting.spellFamilyName == druid && (spell.casting.spellFamilyFlags & wildGrowth);
+    }
+
+    /// Of Wild Growth's `found`, at most $s3: its `target`, then the lowest shares of health (TrinityCore's script
+    /// picks so too; the tooltip says only "up to").
+    private ulong[] wildGrowthTargets(const(SpellInfo)* spell, ulong[] found, ulong target)
+    {
+        import std.algorithm.sorting : sort;
+
+        const most = spell.simpleValue(2);
+        if (most <= 0 || found.length <= most)
+            return found;
+        float share(ulong guid)
+        {
+            if (guid == target)
+                return -1;
+            auto unit = me.map.unit(guid);
+            return unit && unit.fields.maxHealth ? float(unit.fields.health) / unit.fields.maxHealth : 2;
+        }
+        found.sort!((a, b) => share(a) < share(b));
+        return found[0 .. most];
     }
 
     static bool isAreaTargetKind(uint kind)
