@@ -426,10 +426,11 @@ final class Procs
             auto rule = procRule(aura.spell, env.worldData.spells.procEvent(aura.spell.id), env.clientData.procOptions);
             static if (isWotlk)
             {
-                import dmangos.world.spells.wotlkprocs : earthlivingPassives, eternalsChance, wotlkProcRule;
+                import dmangos.world.spells.wotlkprocs : earthlivingPassives, eternalsChance, targetHealthAllows, wotlkProcRule;
 
                 const runes = &me.state.runes;
-                if (!wotlkProcRule(aura.spell, flags, hit, rule, runes.leftMs[0] && runes.leftMs[1]))
+                if (!wotlkProcRule(aura.spell, flags, hit, rule, runes.leftMs[0] && runes.leftMs[1])
+                        || (other && !targetHealthAllows(aura.spell, other.fields.health, other.fields.maxHealth)))
                     continue;
                 if (other && earthlivingPassives.canFind(aura.spell.id))
                     rule.chance += eternalsChance(me.state.auras.list, other.fields.health, other.fields.maxHealth);

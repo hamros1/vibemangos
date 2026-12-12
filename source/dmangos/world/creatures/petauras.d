@@ -222,7 +222,7 @@ final class PetAuras
     private enum uint demonicKnowledge = 35_696;
 
     /**
-     * 2.4.3's Demonic Knowledge: "Increases your spell damage by an amount equal to $s1% of the total of your active
+     * 2.4.3's and 3.3.5a's Demonic Knowledge: "Increases your spell damage by an amount equal to $s1% of the total of your active
      * demon's Stamina plus Intellect" (the talent's tooltip; its pet aura's own amount a flat 12).
      */
     private int demonicKnowledgeShare(Creature pet)
@@ -248,7 +248,7 @@ final class PetAuras
                     || spell.effect[j] == SpellEffect.applyAreaAuraPet || spell.effect[j] == SpellEffect.applyAreaAuraRaid
                     || spell.effect[j] == SpellEffect.applyAreaAuraOwner)
                 values[j] = effectMod(spell, j, effectValue(*spell, j, level, uniform01(me.map.random)), pet);
-        static if (isTbc && !isWotlk)
+        static if (isTbc) // (and 3.3.5a's)
             if (spell.id == demonicKnowledge)
                 values[0] = demonicKnowledgeShare(pet);
         const ms = duration(*spell, env.clientData, level);
@@ -447,7 +447,7 @@ final class PetAuras
         enum uint demon = 3, warlock = 9;
         if (pet is null || pet !is me.pets.charmed_)
             return pet !is null;
-        return isTbc && !isWotlk && me.state.classId == warlock && pet.template_.creatureType == demon;
+        return isTbc && me.state.classId == warlock && pet.template_.creatureType == demon; // (and 3.3.5a's)
     }
 
     /**

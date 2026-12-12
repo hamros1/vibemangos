@@ -102,8 +102,8 @@ mixin template WarlockRules()
      */
     package(dmangos.world) float soulSiphonFactor(const(SpellInfo)* spell, UnitRef victim)
     {
-        enum ulong drainLife = 0x8;
-        if (!ofFamily(spell, SpellFamily.warlock, drainLife))
+        enum ulong drainLife = 0x8, drainSoul = 0x4000; // (3.3.5a's: "your Drain Life and Drain Soul spells")
+        if (!ofFamily(spell, SpellFamily.warlock, isWotlk ? drainLife | drainSoul : drainLife))
             return 1;
         int each, most;
         foreach (aura; me.state.auras.list)

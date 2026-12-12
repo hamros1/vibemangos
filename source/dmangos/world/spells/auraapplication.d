@@ -771,6 +771,15 @@ void manaLeechTick(ref Caster caster, UnitRef victim, Aura aura, size_t i, uint 
             || !unitPower(victim, cast(Power) kind, now))
         return;
     const power = cast(Power) kind;
+    // 3.3.5a's Drain Mana and Viper Sting: "Transfers $m1% of target's maximum mana every $t1 sec ... (up to a maximum
+    // of ${$m1*2}% of the caster's maximum mana every $t1 sec)" (Drain Mana's tooltip; Viper Sting's the same shares)
+    static if (isWotlk)
+        if (aura.spell.casting.spellFamilyName && power == Power.mana)
+        {
+            import std.algorithm.comparison : min;
+
+            amount = min(victim.fields.maxPower(power) * amount / 100, caster.fields.maxPower(power) * amount * 2 / 100);
+        }
     // (2.x's resilience: a drain of mana less)
     const reduced = power == Power.mana
         ? imported!"dmangos.world.combat".resilienceReduced(amount, victim.fighter, aura.spell.casting.dmgClass) : amount;

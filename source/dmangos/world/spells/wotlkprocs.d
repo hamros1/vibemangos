@@ -49,6 +49,17 @@ float eternalsChance(A)(const A[] auras, uint health, uint maxHealth)
     return 0;
 }
 
+/**
+ * Decimation: "When you Shadowbolt, Incinerate or Soul Fire a target that is at or below $s2% health" (its tooltip):
+ * whether an aura of `spell` may proc at a target with `health` of `maxHealth` (true: not Decimation).
+ */
+bool targetHealthAllows(const(SpellInfo)* spell, uint health, uint maxHealth) pure nothrow @nogc @safe
+{
+    if (spell.id != 63_156 && spell.id != 63_158)
+        return true;
+    return maxHealth && health * 100UL <= cast(ulong) maxHealth * spell.simpleValue(1);
+}
+
 /// Whether `values` has `value`.
 private bool canFindValue(T, V)(const(T)[] values, V value) pure nothrow @nogc @safe
 {
@@ -98,6 +109,11 @@ bool wotlkProcRule(const(SpellInfo)* spell, uint flags, const ref ProcHit hit, r
         enum uint cooldownMs = 22_000; // "$56342s3 sec": rank 1's third value (Spell.dbc; the other ranks have none)
         rule.cooldown = cooldownMs;
         break;
+    case 47_201, 47_202, 47_203, 47_204, 47_205: // Everlasting Affliction: "your Drain Life, Drain Soul, Shadow Bolt,
+    {                                            // and Haunt spells" (its tooltip; its proc's mask none)
+        enum ulong shadowBolt = 0x1, drainLife = 0x8, drainSoul = 0x4000, haunt = 0x4_0000_0000_0000;
+        return hit.spell !is null && ofFamily(hit.spell, SpellFamily.warlock, shadowBolt | drainLife | drainSoul | haunt);
+    }
     case 51_940, 51_989, 52_004, 52_005, 52_007, 52_008: // (`earthlivingPassives`)
         rule.chance = 20;
         break;
@@ -119,4 +135,22 @@ bool wotlkProcRule(const(SpellInfo)* spell, uint flags, const ref ProcHit hit, r
         break;
     }
     return true;
+}
+
+/// Decimation at or below its $s2% only; Blessing of the Eternals' $s2% at or below 35%.
+unittest
+{
+    SpellInfo decimation;
+    decimation.id = 63_156;
+    decimation.basePoints[1] = 35 - 1;
+    decimation.baseDice[1] = 1;
+    assert(targetHealthAllows(&decimation, 35, 100) && !targetHealthAllows(&decimation, 36, 100));
+    SpellInfo other;
+    other.id = 1;
+    assert(targetHealthAllows(&other, 100, 100));
+
+    static struct Spell { uint id; }
+    static struct Aura { const(Spell)* spell; int[3] amount; }
+    const auras = [Aura(new Spell(51_555), [4, 80, 0])];
+    assert(eternalsChance(auras, 35, 100) == 80 && eternalsChance(auras, 36, 100) == 0);
 }

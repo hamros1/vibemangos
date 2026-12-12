@@ -233,9 +233,9 @@ uint spellDamage(ref Caster caster, const(SpellInfo)* spell, UnitRef victim, uin
                     * victimAuras.mechanicTakenFactor(*spell) * (areaDamage(spell) ? areaTakenFactor(victim, school) : 1));
             if (!how.periodic) // (a pet's special attack under Kill Command: dmangos.world.spells.wotlkclassrules)
             {
-                import dmangos.world.spells.wotlkclassrules : killCommandFactor;
+                import dmangos.world.spells.wotlkclassrules : fireAndBrimstoneFactor, killCommandFactor;
 
-                damage = cast(uint)(damage * killCommandFactor(caster));
+                damage = cast(uint)(damage * killCommandFactor(caster) * fireAndBrimstoneFactor(caster, spell, victim));
             }
         }
         else static if (isTbc) // (2.4.3's Mangle on a bleed; Blessed Life's half)

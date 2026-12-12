@@ -1635,15 +1635,8 @@ final class ClassRules
     package(dmangos.world) void auraLostOn(UnitRef target, Aura aura)
     {
         me.physicalClasses.scorpidStingLost(target, aura); // Improved Scorpid Sting's stamina with it (dmangos.world.spells.physicalclasses)
-        // 3.3.5a's Living Bomb: "After 12 sec or when the spell is dispelled, the target explodes" (its tooltip): its
-        // rank's explosion (its dummy effect's amount names it) at the target, alive still (not at its death).
-        static if (isWotlk)
-        {
-            static immutable uint[3] livingBomb = [44_457, 55_359, 55_360], explosion = [44_461, 55_361, 55_362];
-            foreach (r, rank; livingBomb)
-                if (aura.spell.id == rank && target && target.alive)
-                    castCustom(explosion[r], target.combatGuid);
-        }
+        static if (isWotlk) // (Living Bomb, Haunt, Improved Fear: dmangos.world.spells.wotlkclassrules)
+            wotlkAuraLost(target, aura);
         enum ulong wyvernSleep = isTbc ? 0x100000000000 : 0x10000; // (2.4.3's sleeps' flag)
         if (!target || !target.alive || !ofFamily(aura.spell, SpellFamily.hunter, wyvernSleep) || !aura.has(AuraType.modStun))
             return;

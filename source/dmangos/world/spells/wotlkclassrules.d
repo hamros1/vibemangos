@@ -27,7 +27,36 @@
  */
 module dmangos.world.spells.wotlkclassrules;
 
+import dmangos.world.combat.unit : UnitRef;
+import dmangos.world.spells : SpellInfo;
 import dmangos.world.spells.caster : Caster;
+
+/**
+ * Fire and Brimstone: "Increases the damage done by your Incinerate and Chaos Bolt spells to targets afflicted by your
+ * Immolate by $s1%" (its tooltip): its factor on `caster`'s `spell` at `victim` (1: none).
+ */
+float fireAndBrimstoneFactor(ref Caster caster, const(SpellInfo)* spell, UnitRef victim)
+{
+    import dmangos.world.spells.classspells : ofFamily, SpellFamily;
+
+    enum ulong incinerateOrChaosBolt = 0x40_0000_0000 | 0x2_0000_0000_0000, immolate = 0x4;
+    static immutable uint[] ranks = [47_266, 47_267, 47_268, 47_269, 47_270];
+    auto p = caster.character;
+    const victimAuras = victim ? victim.auraSet : null;
+    if (p is null || victimAuras is null || !ofFamily(spell, SpellFamily.warlock, incinerateOrChaosBolt))
+        return 1;
+    int percent;
+    foreach (aura; p.state.auras.list)
+        foreach (rank; ranks)
+            if (aura.spell.id == rank)
+                percent = aura.amount[0];
+    if (!percent)
+        return 1;
+    foreach (aura; victimAuras.list)
+        if (aura.caster == caster.guid && ofFamily(aura.spell, SpellFamily.warlock, immolate))
+            return 1 + percent / 100.0f;
+    return 1;
+}
 
 /// Kill Command's (58914) on a pet striking with its special attack: its factor on the blow, a charge spent (the
 /// charges the client shows).
@@ -637,6 +666,67 @@ mixin template WotlkClassRules()
                     me.state.auras.showCharges(aura, me.state.values);
                 return;
             }
+    }
+
+    private uint[ulong] hauntDealt; /// Haunt's damage, by the unit it struck (`hauntReturns`)
+
+    /**
+     * A warlock's spell `hit` dealt damage to `victim` (`wotlkVictimProcs`): Haunt's kept for its return; Siphon Life:
+     * "When you deal damage with your Corruption spell, you are instantly healed for $<percent>% of the damage done"
+     * (63106 for that share); Fel Synergy: "You have a $h% chance to heal your pet for $s1% of the amount of spell
+     * damage done by you" (54181 at the pet) (their tooltips).
+     */
+    private void warlockDamageDealt(UnitRef victim, const ref ProcHit hit)
+    {
+        enum ulong haunt = 0x4_0000_0000_0000, corruption = 0x2;
+        enum uint siphonLife = 63_108, siphonHeal = 63_106, felSynergyHeal = 54_181;
+        static immutable uint[] felSynergy = [47_230, 47_231];
+        if (hit.spell is null || !hit.damage || !ofFamily(hit.spell, SpellFamily.warlock))
+            return;
+        if (ofFamily(hit.spell, SpellFamily.warlock, haunt))
+            hauntDealt[victim.combatGuid] = hit.damage;
+        if (ofFamily(hit.spell, SpellFamily.warlock, corruption))
+            if (auto talent = me.state.auras.find(siphonLife))
+                castCustom(siphonHeal, me.state.guid, CustomValues.first(cast(int)(hit.damage * talent.amount[0] / 100)));
+        auto pet = me.pets.ownPet;
+        if (pet is null || !pet.alive)
+            return;
+        foreach (rank; felSynergy)
+            if (auto talent = me.state.auras.find(rank))
+            {
+                if (uniform01(me.map.random) * 100 < talent.spell.casting.procChance)
+                    castCustom(felSynergyHeal, pet.guid, CustomValues.first(cast(int)(hit.damage * talent.amount[0] / 100)));
+                return;
+            }
+    }
+
+    /**
+     * An aura of this player's on `target` ended, run out or dispelled (`ClassRules.auraLostOn`): Living Bomb: "After 12
+     * sec or when the spell is dispelled, the target explodes" (its rank's explosion, its dummy's amount naming it);
+     * Haunt: "When the Haunt spell ends or is dispelled, the soul returns to you, healing you for $s2% of the damage it
+     * did to the target" (48210); Improved Fear: "Causes your Fear spell to inflict a Nightmare on the target when the
+     * fear effect ends" (60946, 60947) (their tooltips).
+     */
+    private void wotlkAuraLost(UnitRef target, Aura aura)
+    {
+        enum ulong haunt = 0x4_0000_0000_0000, fear = 0x400_0000_0000;
+        enum uint hauntHeal = 48_210;
+        static immutable uint[3] livingBomb = [44_457, 55_359, 55_360], explosion = [44_461, 55_361, 55_362];
+        static immutable uint[2][] improvedFear = [[53_754, 60_946], [53_759, 60_947]];
+        foreach (r, rank; livingBomb)
+            if (aura.spell.id == rank && target && target.alive)
+                castCustom(explosion[r], target.combatGuid);
+        if (ofFamily(aura.spell, SpellFamily.warlock, haunt))
+        {
+            const dealt = hauntDealt.get(target.combatGuid, 0);
+            hauntDealt.remove(target.combatGuid);
+            if (dealt && me.state.alive)
+                castCustom(hauntHeal, me.state.guid, CustomValues.first(cast(int)(dealt * aura.spell.simpleValue(1) / 100)));
+        }
+        if (target && target.alive && ofFamily(aura.spell, SpellFamily.warlock, fear))
+            foreach (ref rank; improvedFear)
+                if (me.state.auras.find(rank[0]) !is null)
+                    return cast(void) castCustom(rank[1], target.combatGuid);
     }
 
     /**
@@ -1361,17 +1451,24 @@ mixin template WotlkClassRules()
     {
         import core.time : minutes;
 
-        enum uint chimera = 53_209, serpentStrike = 53_353, scorpidDisarm = 53_359, painAndSuffering = 47_948;
-        enum ulong serpent = 0x4000, scorpid = 0x8000, shadowWordPain = 0x8000;
-        if ((spell.id != chimera && spell.id != painAndSuffering) || spell.effect[i] != SpellEffect.scriptEffect)
+        enum uint chimera = 53_209, serpentStrike = 53_353, scorpidDisarm = 53_359, painAndSuffering = 47_948,
+            everlasting = 47_422;
+        enum ulong serpent = 0x4000, scorpid = 0x8000, shadowWordPain = 0x8000, corruption = 0x2;
+        if ((spell.id != chimera && spell.id != painAndSuffering && spell.id != everlasting)
+                || spell.effect[i] != SpellEffect.scriptEffect)
             return false;
         auto set = aurasOf(target);
         if (set is null)
             return true;
-        if (spell.id == painAndSuffering) // Pain and Suffering: "Your Mind Flay has a $h% chance to refresh the
-        {                                 // duration of your Shadow Word: Pain on the target" (its tooltip)
+        // Pain and Suffering: "Your Mind Flay has a $h% chance to refresh the duration of your Shadow Word: Pain on
+        // the target"; Everlasting Affliction: "... a $h% chance to reset the duration of your Corruption spell on the
+        // target" (their tooltips)
+        if (spell.id == painAndSuffering || spell.id == everlasting)
+        {
+            const family = spell.id == everlasting ? SpellFamily.warlock : SpellFamily.priest;
             foreach (aura; set.list)
-                if (aura.caster == me.state.guid && ofFamily(aura.spell, SpellFamily.priest, shadowWordPain))
+                if (aura.caster == me.state.guid
+                        && ofFamily(aura.spell, family, spell.id == everlasting ? corruption : shadowWordPain))
                 {
                     aura.duration = aura.maxDuration;
                     set.writeSlot(aura, *target.fields);
@@ -1710,6 +1807,7 @@ mixin template WotlkClassRules()
         cryptFever(victim, hit);
         unrelentingAssault(victim, hit);
         staticShock(victim, hit);
+        warlockDamageDealt(victim, hit);
         if (hit.spell !is null && ofFamily(hit.spell, SpellFamily.paladin, 0x2_0000_0000_0000)) // (Divine Storm)
             stormDealt += hit.damage;
         if (hit.spell is null || !hit.damage || !ofFamily(hit.spell, SpellFamily.priest, mindBlast))

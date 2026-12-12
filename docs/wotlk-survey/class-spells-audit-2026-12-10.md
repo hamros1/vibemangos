@@ -254,6 +254,20 @@ The owner asked for all of these to be fixed (2026-12-10). Fixed so far:
   - Frozen Power: 63685 at its chance from Frost Shock at 15 yards or more ($63685s1).
   - Lava Flows: 64694 (rank 2: 65263, rank 3: 65264) when the shaman's Flame Shock is dispelled.
   - Left: Sentry Totem's sight (no remote view of a totem).
+- **Talents ("Wrong" lists)**, warlock.
+  - Drain Mana and Viper Sting take $m1% of the target's maximum mana a tick, at most twice that share of the
+    caster's.
+  - Decimation procs only at a target at or below $s2% health. Its Soul Fire was already shard-free (256).
+  - Demonic Knowledge: its share of the demon's Stamina plus Intellect, not 35696's flat 12, as on 2.4.3.
+  - Haunt: 48210 heals the warlock for $s2% of Haunt's damage when it ends or is dispelled.
+  - Siphon Life: 63106 for its share of each Corruption hit. Fel Synergy: 54181 at the pet for its share of the
+    warlock's spell damage, at its chance.
+  - Everlasting Affliction: Drain Life, Drain Soul, Shadow Bolt and Haunt only; its 47422 refreshes Corruption.
+  - Fire and Brimstone: Incinerate and Chaos Bolt +$s1% at a target with the warlock's Immolate.
+  - Improved Fear: Nightmare (60946, 60947) when Fear ends.
+  - Soul Siphon counts for Drain Soul too. Soul Link takes an enslaved demon, as on 2.4.3.
+  - Already right: Chaos Bolt ignores absorbs (195); Improved Drain Soul (C3).
+  - Left: Improved Demonic Tactics (the pet's crit isn't the owner's share), Avoidance (310).
 
 ## Causes behind many findings
 
