@@ -206,6 +206,7 @@ Generated from the command tables by `python3 tools/commands_doc.py`.
 | `.cheat status` | Show active testing toggles. | `testing.cheats` |
 | `.cheat taxi <on\|off>` | Toggle access to all flight paths. | `testing.cheats` |
 | `.clearcooldowns` | Clear the selected player's spell cooldowns. | `character.modify` |
+| `.cluster status` | Show the cluster's nodes, roles, links, players, region owners and this node's handoffs. | `server.manage` |
 | `.commands [command or prefix]` | Find commands you can use. | `public` |
 | `.debug aggro` (also `.debug aggrorange`) | Show the selected creature's aggro range. | `debug.use` |
 | `.debug ai-next` (also `.debug aispelltestcontinue`) | Attempt the next test spell using the creature’s targeting rule. | `debug.use` |
@@ -283,6 +284,7 @@ Generated from the command tables by `python3 tools/commands_doc.py`.
 | `.kickplayer <name> [kick-reason]` | Disconnect a player with an optional reason. | `staff.discipline` |
 | `.kill` | Kill the selected unit. | `character.combat` |
 | `.killplr <character>` | Kill a player by name. | `character.combat` |
+| `.legacy` | List your Legacy Points and Challenges (Forever). | `public` |
 | `.learn <spell-id\|all>` | Teach a spell or the character's class spells. | `character.learn` |
 | `.levelup [levels]` | Raise the selected player's level. | `character.modify` |
 | `.logcomment <comment>` | Write a note to the GM log. | `support.lookup` |

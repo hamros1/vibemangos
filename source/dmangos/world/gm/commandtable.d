@@ -366,6 +366,11 @@ immutable ChatCommand[] tuneCommandTable = [
     action("reload", permit("server.manage"), "handleTuneReloadCommand", "", "Read the scripts' numbers from script_tunable again."),
 ];
 
+immutable ChatCommand[] clusterCommandTable = [
+    action("status", permit("server.manage"), "handleClusterStatusCommand", "",
+        "Show the cluster's nodes, roles, links, players, region owners and this node's handoffs."),
+];
+
 immutable ChatCommand[] serverCommandTable = [
     action("setmotd", permit("server.manage"), "handleSetMotdCommand", "[message]", "Set the message of the day.", "motd"),
     action("rehash", permit("staff.admin"), "handleRehashCommand", "", "Reload server configuration.", "reload-config"),
@@ -586,6 +591,7 @@ immutable ChatCommand[] commandTable = [
     section("recall", recallCommandTable),
     section("guild", guildCommandTable),
     section("server", serverCommandTable),
+    section("cluster", clusterCommandTable),
     section("tune", tuneCommandTable),
     section("character", characterCommandTable),
     section("lookup", lookupCommandTable),

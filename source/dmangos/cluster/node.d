@@ -2346,7 +2346,7 @@ version (unittest)
     import dmangos.cluster.config : ClusterConfig;
 
     /// Nodes wired back to back in memory, with one clock.
-    private final class TestCluster
+    package(dmangos) final class TestCluster
     {
         MonoTime now;
         this() { now = MonoTime.currTime; }
@@ -2617,7 +2617,7 @@ unittest
 version (unittest)
 {
     /// The coordinator's counters, as the world server keeps them.
-    private final class TestCounters : IdCounters
+    package(dmangos) final class TestCounters : IdCounters
     {
         uint[IdKind.max + 1] next = [10, 100, 1000, 5, 1, 1];
 

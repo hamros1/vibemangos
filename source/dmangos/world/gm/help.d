@@ -9,6 +9,7 @@ module dmangos.world.gm.help;
 import std.typecons : Flag, No, Yes;
 
 import dmangos.world.gm.call;
+import dmangos.world.cluster.hooks : ClusterHooks;
 import dmangos.world.social.grouphandlers : Grouping;
 import dmangos.world.character : PlayerDirectory;
 import dmangos.world.data.worlddata : WorldData;
@@ -103,6 +104,19 @@ Result handleStartCommand(GmCall gm, WorldData worldData, string raceName = null
     }
     gm.ok(format!"Sending %s to the %s starting area."(target.state.name, race));
     target.travel.commandTeleport(info.map, Position(info.x, info.y, info.z, 0));
+    return Result.done;
+}
+
+/// `.cluster status`: this node's knowledge of its cluster (`dmangos.world.cluster.status`).
+Result handleClusterStatusCommand(GmCall gm, ClusterHooks cluster)
+{
+    if (cluster.status is null)
+    {
+        gm.say("This server is not clustered: it is one node.");
+        return Result.done;
+    }
+    foreach (line; cluster.status())
+        gm.say(line);
     return Result.done;
 }
 

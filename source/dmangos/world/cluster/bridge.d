@@ -106,6 +106,7 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
         players = context;
         cluster = context.cluster;
         cluster.lookingForGroupListedElsewhere = &sendLookingForGroupListed;
+        cluster.status = &statusLines;
         clock = () => context.clock(); // (read each time: a test sets the world's clock later)
         groups = context.groups;
         groupRelay = context.groupRelay;
@@ -1338,6 +1339,21 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
         MonoTime at;
     }
     private MovedOn[uint] movedOn;
+
+    /// `.cluster status`'s lines (`dmangos.world.cluster.status`).
+    private string[] statusLines()
+    {
+        import dmangos.world.cluster.status : clusterStatus;
+
+        return clusterStatus(node, env.settings.cluster, this, context.sessions.sessionCount);
+    }
+
+    /// Handoffs under way here, for `.cluster status`: players simulated here whose client is elsewhere, players
+    /// leaving for another node, players just moved on (their packets still coming), players going back to a gateway.
+    size_t[4] handoffs() const pure nothrow @nogc @safe
+    {
+        return [remote.length, departures.length, movedOn.length, returnToGateway.length];
+    }
 
     /// The gateway of a player simulated here until moments ago, which routes it to its next owner.
     private static struct MovedOnGateway

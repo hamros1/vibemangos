@@ -538,9 +538,10 @@ struct GmServices
     import dmangos.cluster.services : ServiceHost;
     import dmangos.world.social.postoffice : PostOffice;
     import dmangos.world.social.arenarosters : ArenaRosters;
+    import dmangos.world.cluster.hooks : ClusterHooks;
 
     /// The types given.
-    alias Types = AliasSeq!(ArenaRosters, EventCalendar, Groups, Guilds, IdSource, LoginDatabase, PlayerDirectory, RemotePlayers,
+    alias Types = AliasSeq!(ArenaRosters, ClusterHooks, EventCalendar, Groups, Guilds, IdSource, LoginDatabase, PlayerDirectory, RemotePlayers,
         PostOffice, ServiceHost, Sessions, SpawnEditor, TicketDesk, WorldContext, WorldData, WorldDatabase);
 
     /// The service of type `T` for a command typed by `typedBy`.
@@ -574,6 +575,8 @@ struct GmServices
             return new ArenaRosters(typedBy.context, typedBy.env, typedBy.ids, typedBy.players, typedBy.cluster);
         else static if (is(T == PostOffice)) // the realm's letters: posted, delivered, returned
             return typedBy.context.postOffice;
+        else static if (is(T == ClusterHooks)) // the cluster's, wherever this node is (`.cluster status`)
+            return typedBy.cluster;
         else static if (is(T == ServiceHost)) // the realm's services, wherever each runs (the queues, the invasion)
             return typedBy.services;
         else static if (is(T == WorldContext)) // the whole world: instance resets, the configuration, a shutdown

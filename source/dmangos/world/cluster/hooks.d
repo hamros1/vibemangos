@@ -24,6 +24,8 @@ final class ClusterHooks
 
     /// Sends a GM command to the node simulating its target; null standalone.
     void delegate(ushort node, const ref GmRemote command) gmRemote;
+    /// `.cluster status`'s lines (`dmangos.world.cluster.status`); null: not clustered.
+    string[] delegate() status;
 
     /// Sends a group member's share of a kill here to the node that simulates it; null when standalone.
     void delegate(ushort node, const ref KillShare share) killShareElsewhere;

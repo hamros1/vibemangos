@@ -969,6 +969,19 @@ supplies what the who list, friend lists, group lists and GM commands show of ot
   data within five seconds. A teleport table reload also reaches other workers. Realms that use
   the same world database share these edits.
 
+### Status for game masters
+
+`.cluster status` (`server.manage`) shows what the node it is typed on knows of the cluster, with no request to
+other nodes (`world/cluster/status.d`):
+
+- **Nodes:** each member of the view, with its address and roles (coordinator, voter, gateway, standby).
+- **Links:** for each other node, the link's state and round trip, and the players its heartbeats report. For this
+  node, its own session count.
+- **Regions:** how many regions each node owns, then each region that is moving or has no owner.
+- **Handoffs:** the ones under way on this node. Other nodes' handoffs aren't shown.
+
+On a server that isn't clustered, it says so.
+
 ## Load balancing
 
 * **Measured.** Every 10 seconds each node divides its event loop's busy time (packets, tick and
