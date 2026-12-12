@@ -244,6 +244,28 @@ HAWK_LOOK = 1194  # Mountain Buzzard's row (a carrion bird, display 410), whose 
 SUMMON_GUARDIAN, CASTER_TARGET_POSITION = 42, 53
 
 
+# Channels whose ticks land around the channel's target (Mind Sear, 413259: "an explosion of shadow magic around the
+# enemy target ... every 1 sec ... to all enemies within $a1 yards around the target"; its tick 413260 aims at
+# Blizzard's channel target's place, 76, which 1.12 lacks). On the server, as 1.12's Arcane Missiles: the channel's
+# aura on its caster (1), whose ticks go at what it channels at (the player's `castAtChannelled`, at its place), the
+# tick 1.12's enemies around the destination (16). The client keeps Forever's: it aims the channel at an enemy.
+CHANNEL_AROUND_TARGET = {413259: 413260}
+CASTER, ENEMIES_AROUND_DEST = 1, 16
+
+
+def channel_around_target(server, ids):
+    """`server` (a server row) as `CHANNEL_AROUND_TARGET` has it, if it is one's channel or tick."""
+    for channel, tick in CHANNEL_AROUND_TARGET.items():
+        if server[0] == ids.get(channel):
+            server = list(server)
+            server[S.INDEX["EffectImplicitTargetA0"]] = CASTER
+        elif server[0] == ids.get(tick):
+            server = list(server)
+            server[S.INDEX["EffectImplicitTargetA0"]] = ENEMIES_AROUND_DEST
+            server[S.INDEX["EffectImplicitTargetB0"]] = 0
+    return server
+
+
 def hawk(server, ids):
     """`server` (a server row) as Summon Hawk's chain has it (see `HAWK`), if it is one of its spells: a rank's
     missile (whichever effect triggers the modern dummy) triggers the summon instead."""
@@ -354,7 +376,7 @@ def server_records(base_dir, patched_dir):
             record, counts["kept"] = server, counts["kept"] + 1
         if record[0] in numbered:
             record = forever_numbers(list(record), by_id[record[0]], by_id, ranks_of, buffs)
-        out.append((before, hawk(value_procs(record, ranks_of), ids)))
+        out.append((before, channel_around_target(hawk(value_procs(record, ranks_of), ids), ids)))
     return base, patched, by_id, out, counts
 
 

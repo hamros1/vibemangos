@@ -3,7 +3,7 @@
 client 6535 Lightning Cloud: a modern area at a destination for friends or a cloud (Healing Rain, Efflorescence, Power Word: Barrier): no 1.12 target; the spell is to be built
 client 33410 Shadowstrike: Shadowstrike: behind the target (a teleport); to be built
 client 33483 Homunculi: Homunculi: summon positions; to be built
-client 33683 Mind Sear: Mind Sear: around the channel's target, no 1.12 target; to be built
+client 33683 Mind Sear: its tick aims at the channel target's place (76), which the 1.12 client lacks; harmless: the client never aims a tick, and the server's record is 1.12's (worlddb CHANNEL_AROUND_TARGET)
 client 33700 Healing Rain: a modern area at a destination for friends or a cloud (Healing Rain, Efflorescence, Power Word: Barrier): no 1.12 target; the spell is to be built
 client 33771 Efflorescence: a modern area at a destination for friends or a cloud (Healing Rain, Efflorescence, Power Word: Barrier): no 1.12 target; the spell is to be built
 client 33802 Power Word: Barrier: a modern area at a destination for friends or a cloud (Healing Rain, Efflorescence, Power Word: Barrier): no 1.12 target; the spell is to be built
@@ -25,7 +25,6 @@ server 24529 Spirit Bond: Spirit Bond: a modern effect beside its regen; harmles
 server 24905 Moonkin Form (Passive): armor percent of a form or Toughness (modern): to be built
 server 33410 Shadowstrike: teleport to a spot (Shadowstrike, Teleport: Dalaran): to be built
 server 33483 Homunculi: Homunculi: summon positions; to be built
-server 33683 Mind Sear: Mind Sear: around the channel's target, no 1.12 target; to be built
 server 33699 Healing Rain: an area trigger of a creature spell 1.12 lacks the area of (Lightning Cloud, Cloud of Chained Essence): to be built
 server 33700 Healing Rain: a modern area at a destination for friends or a cloud (Healing Rain, Efflorescence, Power Word: Barrier): no 1.12 target; the spell is to be built
 server 33771 Efflorescence: a modern area at a destination for friends or a cloud (Healing Rain, Efflorescence, Power Word: Barrier): no 1.12 target; the spell is to be built
