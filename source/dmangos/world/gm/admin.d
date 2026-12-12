@@ -1431,10 +1431,20 @@ Result handleLookupCreatureCommand(GmCall gm, WorldDatabase database, Rest searc
     return (gm.lookupNamed(search, "creature", No.asInfo, text => database.lookup(LookupTable.creature, text, 25))) ? Result.done : Result.syntax;
 }
 
-/// `.lookup spell <text>`.
-Result handleLookupSpellCommand(GmCall gm, WorldDatabase database, Rest search)
+/// `.lookup spell <text>`: the spells the server has (2.4.3's and 3.3.5a's from Spell.dbc, not `spell_override`'s
+/// alone).
+Result handleLookupSpellCommand(GmCall gm, Rest search)
 {
-    return (gm.lookupNamed(search, "spell", No.asInfo, text => database.lookup(LookupTable.spell, text, 25))) ? Result.done : Result.syntax;
+    import std.algorithm.sorting : sort;
+
+    return (gm.lookupNamed(search, "spell", No.asInfo, (text) {
+        LookupResult[] found;
+        foreach (id, ref spell; gm.worldData.spells.byId)
+            if (spell.casting.name.toLower.canFind(text))
+                found ~= LookupResult(id, spell.casting.name);
+        found.sort!((a, b) => a.id < b.id);
+        return found;
+    })) ? Result.done : Result.syntax;
 }
 
 /// `.lookup skill <text>`.

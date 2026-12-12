@@ -1110,3 +1110,35 @@ unittest
     auto status = anduin.read();
     assert(status.length == 1 && status[0].opcode == Opcode.SMSG_GMTICKET_SYSTEMSTATUS && status[0].body_[0] == 0);
 }
+
+/**
+ * `.learn` of a proficiency (Plate Mail) tells the client it may now use plate (`SMSG_SET_PROFICIENCY`), as a trainer's
+ * lesson does; `.lookup spell` finds the spells the server has, not only `spell_override`'s rows.
+ */
+unittest
+{
+    import std.algorithm.searching : any, canFind;
+    import dmangos.world.spells : SpellEffect, SpellInfo;
+
+    auto db = newDatabase();
+    auto context = newCreationContext(db);
+    enum uint plateMail = 750;
+    context.worldData.spells.byId[plateMail] = SpellInfo(plateMail);
+    with (context.worldData.spells.edit(plateMail))
+    {
+        effect[0] = SpellEffect.proficiency;
+        equippedItemClass = 4; // ITEM_CLASS_ARMOR
+        equippedItemSubClassMask = 0x10; // plate
+        casting.name = "Plate Mail";
+    }
+    auto gm = loggedIn(context, db, 7, "Jaina", Position(-8940, -132, 83.5f), AccountLevel.administrator);
+    gm.read();
+    gm.say(".learn 750");
+    auto taught = gm.read();
+    assert(opcodesOf(taught).canFind(Opcode.SMSG_SET_PROFICIENCY));
+    assert(taught.any!(p => p.opcode == Opcode.SMSG_SET_PROFICIENCY && p.body_[0] == 4 && (p.body_[1] & 0x10)));
+    assert(gm.session.state.proficiency[1] & 0x10);
+
+    gm.say(".lookup spell plate mail");
+    assert(systemMessages(gm.read()).canFind!(m => m.canFind("750") && m.canFind("Plate Mail")));
+}

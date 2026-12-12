@@ -13,6 +13,7 @@ module dmangos.world.character.spellbook;
 import dmangos.clientversion : isWotlk;
 import dmangos.protocol.packet : packet;
 import dmangos.world.data.clientdata : maskOf;
+import dmangos.world.spells : SpellInfo;
 
 /// See the module documentation.
 final class Spellbook
@@ -71,12 +72,30 @@ package(dmangos.world):
             return false;
         p.spells ~= spell;
         send(ServerLearnedSpell(spell));
+        learnProficiency(*env.worldData.spells.spell(spell));
         env.worldDatabase.saveSpell(p.data.guid, spell, active: true, disabled: false);
         p.recordSpellRow(NewSpell(spell, true, false));
         const free = p.values.get!PLAYER_CHARACTER_POINTS2;
         if (free && primaryProfession(spell))
             p.values.set!PLAYER_CHARACTER_POINTS2(free - 1);
         return true;
+    }
+
+    /// `spell`'s proficiency (Plate Mail's armor, a weapon's), the client told (`SMSG_SET_PROFICIENCY`) if it is new.
+    private void learnProficiency(const ref SpellInfo spell)
+    {
+        import dmangos.protocol.item : ServerSetProficiency;
+        import dmangos.world.core.defines : ItemClass;
+        import dmangos.world.spells : SpellEffect;
+
+        const mask = spell.equippedItemSubClassMask;
+        const slot = spell.equippedItemClass == ItemClass.weapon ? 0
+            : spell.equippedItemClass == ItemClass.armor ? 1 : -1;
+        auto p = player();
+        if (!spell.hasEffect(SpellEffect.proficiency) || slot < 0 || (p.proficiency[slot] & mask) == mask)
+            return;
+        p.proficiency[slot] |= mask;
+        send(ServerSetProficiency(slot == 0 ? 2 : 4, p.proficiency[slot])); // ITEM_CLASS_WEAPON, ITEM_CLASS_ARMOR
     }
 
     /// The replacements the spellbook `book`'s spells give (`SpellData.overrides`): replaced -> replacement.
