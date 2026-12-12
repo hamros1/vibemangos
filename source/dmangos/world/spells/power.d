@@ -12,17 +12,19 @@ import dmangos.world.spells.auras : AuraSet, AuraType;
 package(dmangos.world) int damagePower(const ref PlayerStats stats, const ref UpdateValues values,
     const ref AuraSet auras, int schoolMask)
 {
-    return stats.spellPower + auras.totalByMiscMask(AuraType.modDamageDone, schoolMask)
+    return cast(int)((stats.spellPower + auras.totalByMiscMask(AuraType.modDamageDone, schoolMask)
         + statShare(values, auras, AuraType.modSpellDamageOfStatPercent, schoolMask)
-        + stats.attackPower * auras.totalByMiscMask(AuraType.modSpellDamageOfAttackPower, schoolMask) / 100;
+        + stats.attackPower * auras.totalByMiscMask(AuraType.modSpellDamageOfAttackPower, schoolMask) / 100)
+        * auras.multiplier(AuraType.modSpellPowerPercent)); // (a Forever realm's Blood Fury)
 }
 
 package(dmangos.world) int healingPower(const ref PlayerStats stats, const ref UpdateValues values,
     const ref AuraSet auras)
 {
-    return stats.spellPower + auras.total(AuraType.modHealingDone)
+    return cast(int)((stats.spellPower + auras.total(AuraType.modHealingDone)
         + statShare(values, auras, AuraType.modSpellHealingOfStatPercent, -1)
-        + stats.attackPower * auras.total(AuraType.modSpellHealingOfAttackPower) / 100;
+        + stats.attackPower * auras.total(AuraType.modSpellHealingOfAttackPower) / 100)
+        * auras.multiplier(AuraType.modSpellPowerPercent));
 }
 
 private int statShare(const ref UpdateValues values, const ref AuraSet auras, AuraType type, int schoolMask)

@@ -556,6 +556,31 @@ enum AuraType : uint
     modCritChanceAll = 290, /// 3.3.5a: more crit chance, melee, ranged and spell (Combat Expertise)
     n291 = 291,
     openStable = 292, /// 3.3.5a: the player's own stable, wherever it is (Call Stabled Pet)
+    n293 = 293,
+    n294 = 294,
+    n295 = 295,
+    n296 = 296,
+    n297 = 297,
+    n298 = 298,
+    n299 = 299,
+    n300 = 300,
+    n301 = 301,
+    n302 = 302,
+    n303 = 303,
+    n304 = 304,
+    n305 = 305,
+    n306 = 306,
+    n307 = 307,
+    n308 = 308,
+    n309 = 309,
+    n310 = 310,
+    n311 = 311,
+    n312 = 312,
+    n313 = 313,
+    n314 = 314,
+    n315 = 315,
+    n316 = 316,
+    modSpellPowerPercent = 317, /// WoW Forever's (a modern aura no client's server had): spell power more (Blood Fury)
 }
 
 /**

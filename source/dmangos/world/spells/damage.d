@@ -245,9 +245,9 @@ uint spellDamage(ref Caster caster, const(SpellInfo)* spell, UnitRef victim, uin
             if (target.halvedChance > 0 && uniform01(map.random) * 100 < target.halvedChance)
                 damage /= 2;
         }
-        else if (victimAuras !is null) // (a Forever realm's 271: Winter's Chill's, Stormstrike's; its talents')
-            damage = cast(uint)(damage * victimAuras.fromCasterFactor(caster.guid, *spell)
-                * foreverHitFactor(caster, *victimAuras, spell));
+        else if (victimAuras !is null) // (a Forever realm's 271: Winter's Chill's, Stormstrike's; its talents';
+            damage = cast(uint)(damage * victimAuras.fromCasterFactor(caster.guid, *spell) // Avoidance's 229)
+                * foreverHitFactor(caster, *victimAuras, spell) * (areaDamage(spell) ? areaTakenFactor(victim, school) : 1));
         const weapon = Caster.weaponCrit(spell);
         const victimCrit = (victimAuras is null || weapon ? 0 : spellCritTaken(*victimAuras, school)) // Winter's Chill
             + foreverCritMore(caster, spell, victim);

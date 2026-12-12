@@ -1086,15 +1086,11 @@ private bool resistsDispel(ref Caster caster, Aura aura)
  */
 private bool heldByBearer(ref Caster caster, const ref AuraSet auras)
 {
-    static if (isTbc)
-    {
-        import std.random : uniform;
+    import std.random : uniform;
 
-        const chance = auras.total(AuraType.modDispelResist);
-        return chance > 0 && uniform(0, 100, caster.map.random) < chance;
-    }
-    else
-        return false;
+    // (2.4.3's; in 1.12 only a Forever realm's Pain Suppression has it)
+    const chance = auras.total(AuraType.modDispelResist);
+    return chance > 0 && uniform(0, 100, caster.map.random) < chance;
 }
 
 /// Whether the aura is of mechanic `mechanic` (its spell's, or one of its effects').

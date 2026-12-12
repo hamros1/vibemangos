@@ -18,17 +18,14 @@ server 12299 Toughness: armor percent of a form or Toughness (modern): to be bui
 server 16262 Improved Ghost Wolf: override spell (an ability replaced by another while the talent is up): to be built
 server 16287 Improved Ghost Wolf: override spell (an ability replaced by another while the talent is up): to be built
 server 17330 Hanging Thread: Hanging Thread: a modern aura; harmless (an item)
-server 17627 Distilled Wisdom: Distilled Wisdom: to be built
 server 20143 Toughness: armor percent of a form or Toughness (modern): to be built
 server 20144 Toughness: armor percent of a form or Toughness (modern): to be built
 server 20145 Toughness: armor percent of a form or Toughness (modern): to be built
 server 20146 Toughness: armor percent of a form or Toughness (modern): to be built
 server 20147 Toughness: armor percent of a form or Toughness (modern): to be built
-server 20572 Blood Fury: Blood Fury's spell power (modern): to be built
 server 24529 Spirit Bond: Spirit Bond: a modern effect beside its regen; harmless (the server ignores it)
 server 24905 Moonkin Form (Passive): armor percent of a form or Toughness (modern): to be built
 server 33410 Shadowstrike: teleport to a spot (Shadowstrike, Teleport: Dalaran): to be built
-server 33475 Pain Suppression: Pain Suppression's modern part: to be built
 server 33483 Homunculi: Homunculi: summon positions; to be built
 server 33521 Metamorphosis: override spell (an ability replaced by another while the talent is up): to be built
 server 33683 Mind Sear: Mind Sear: around the channel's target, no 1.12 target; to be built
@@ -40,7 +37,6 @@ server 33771 Efflorescence: a modern area at a destination for friends or a clou
 server 33802 Power Word: Barrier: an area trigger of a creature spell 1.12 lacks the area of (Lightning Cloud, Cloud of Chained Essence): to be built
 server 33854 Decoy Totem: Decoy Totem: a totem slot; to be built
 server 33876 Shadowflame: override spell (an ability replaced by another while the talent is up): to be built
-server 33889 Avoidance: Avoidance (pet area damage taken): to be built
 server 34070 Enchanted Flare: a modern area at a destination for friends or a cloud (Healing Rain, Efflorescence, Power Word: Barrier): no 1.12 target; the spell is to be built
 server 34323 Overpower: Overpower's modern part: to be built
 server 34358 Teleport: Dalaran: teleport to a spot (Shadowstrike, Teleport: Dalaran): to be built
