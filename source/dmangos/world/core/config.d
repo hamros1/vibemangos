@@ -319,7 +319,9 @@ struct WorldConfig
     /**
      * Hardcore (Classic Era's realms, 2023; WoW Forever's ruleset): a death is for good (a ghost, back by no spell,
      * corpse or spirit healer; a game master's revive still), told to the dead player's guild; a player attacks
-     * another only flagged for PvP itself, and no attack flags it; no battlegrounds.
+     * another only flagged for PvP itself, and no attack flags it; no battlegrounds. A dungeon below level 60 binds for
+     * a day; a creature out of its fight's zone goes home; `.makgora` (the patch's `/makgora`) is a duel to the
+     * death; a level 60 in a lower dungeon makes its group's kills give no experience.
      */
     @JsonName("hardcore") bool hardcore;
 

@@ -1188,6 +1188,35 @@ private float boostedShare(MapWorld world, const Map map, uint below)
     return entry !is null && entry.isDungeon ? world.settings.classicChanges.boostedXpShare(below) : 1;
 }
 
+/**
+ * Hardcore: a kill in a dungeon gives a group none of its experience when it is grey to a member of the highest level
+ * there, `highestLevel` (above `highestNotGray`, the highest it is not grey to): "level 60 players may never enter
+ * lower-level dungeons with players below level 60 ... the creatures give trivial experience to the rest of the
+ * group" (patch 1.14.4).
+ */
+private bool trivial(MapWorld world, uint mapId, uint highestLevel, uint highestNotGray)
+{
+    const entry = world.clientData.maps.lookup(mapId);
+    return world.settings.hardcore && highestNotGray < highestLevel && highestLevel >= world.settings.maxPlayerLevel
+        && entry !is null && entry.isDungeon && !entry.isRaid;
+}
+
+/// Only on a Hardcore realm, in a dungeon not a raid, for a kill grey to a member of the highest level.
+unittest
+{
+    import dmangos.world.core.config : WorldConfig;
+    import dmangos.world.tests.testclient : newCreationContext, newDatabase;
+    import dmangos.world.tests.testdata : mapDeadmines, mapEasternKingdoms, mapMoltenCore;
+
+    auto rule = newCreationContext(newDatabase(), (ref WorldConfig settings) { settings.hardcore = true; });
+    assert(trivial(rule, mapDeadmines, 60, 40));
+    assert(!trivial(rule, mapDeadmines, 59, 40), "below 60");
+    assert(!trivial(rule, mapDeadmines, 60, 60), "not grey to the 60");
+    assert(!trivial(rule, mapMoltenCore, 60, 40), "a raid");
+    assert(!trivial(rule, mapEasternKingdoms, 60, 40), "the open world");
+    assert(!trivial(newCreationContext(newDatabase()), mapDeadmines, 60, 40), "Hardcore's only");
+}
+
 package void rewardCreatureExperience(MapWorld world, Map map, Creature victim, ulong tapper)
 {
     import dmangos.cluster.protocol : KillShare;
@@ -1276,7 +1305,7 @@ package void rewardCreatureExperience(MapWorld world, Map map, Creature victim, 
     foreach (ref m; members)
         if (m.alive)
             m.reputationRate = 1;
-    if (highest !is null && highestNotGray !is null)
+    if (highest !is null && highestNotGray !is null && !trivial(world, map.id, highest.level, highestNotGray.level))
     {
         import std.math : round;
 
