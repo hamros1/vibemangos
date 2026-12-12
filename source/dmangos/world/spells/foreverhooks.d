@@ -205,11 +205,15 @@ void foreverTotemDown(Character p, const(SpellInfo)* spell)
         p.classRules.castCustom(p.env.clientData.foreverSpell(earthboundRoot), p.state.guid);
 }
 
-/// Player `p`'s `aura` landed: Improved Stormstrike's buff as Stormstrike does.
+/// Player `p`'s `aura` landed: Improved Stormstrike's buff as Stormstrike does; a class mount's riding skill.
 void foreverLanded(Character p, const Aura aura)
 {
     import dmangos.world.spells.forevershaman : improvedStormstrikeBuff, stormstrikeBuffs;
+    import dmangos.world.spells.foreverworld : ridingWithMount;
 
+    foreach (riding; ridingWithMount(p.env.clientData, aura.spell.id))
+        if (!p.state.knowsSpell(riding))
+            p.spellbook.learnInWorld(riding);
     if (p.env.settings.forever && stormstrikeBuffs(p.env.clientData, p.state.auras.list, aura.spell.id,
             uniform(0, 100, p.map.random)))
         p.classRules.castCustom(p.env.clientData.foreverSpell(improvedStormstrikeBuff), p.state.guid);

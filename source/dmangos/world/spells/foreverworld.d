@@ -11,6 +11,11 @@
  * Dwarves may no longer declare war on the Wildhammer Clan (Blizzard's WoW Forever hotfixes, 2026-11-25: "Dwarves can
  * no longer go to war with the Wildhammer Clan"): 1.12's `Faction.dbc` forces peace with it for the other Alliance
  * races and the Horde, not for dwarves. (The same note's Kirin Tor is not in 1.12.)
+ *
+ * A paladin's or warlock's class mount comes with the riding skill (the hotfixes, 2026-11-09: "completing Summon
+ * Felsteed grants the riding skill"; 2026-11-25: Journeyman Riding with the epic mounts' quests; 2026-12-08:
+ * Apprentice with the level 40 mount, and "mounting the class mount" gives it to one who lacks it): here, a class
+ * mount's aura landing teaches it, which covers characters who had their mount before.
  */
 module dmangos.world.spells.foreverworld;
 
@@ -39,6 +44,25 @@ const(uint)[] worldBuffsTakenEntering(const ClientData client, uint mapId)
 }
 
 /// Into Molten Core on a Forever realm: Rallying Cry falls off, another buff stays; on 1.12's own realm, none does.
+/// The riding a Forever realm teaches with class mount `spell` (1.12's Riding, skill 762): Apprentice (33388) with
+/// Felsteed and Warhorse, Journeyman (33391) too with Dreadsteed and Charger.
+const(uint)[] ridingWithMount(const ClientData client, uint spell)
+{
+    enum uint apprentice = 33_388, journeyman = 33_391;
+    static immutable uint[] first = [apprentice], both = [apprentice, journeyman];
+    if (!isForever(client))
+        return null;
+    switch (spell)
+    {
+    case 5784, 13_819: // Summon Felsteed, Summon Warhorse
+        return first;
+    case 23_161, 23_214: // Summon Dreadsteed, Summon Charger
+        return both;
+    default:
+        return null;
+    }
+}
+
 /// Whether a Forever realm forces peace with `faction` on a character of `raceMask` (beside `Faction.dbc`'s).
 bool foreverForcesPeace(const ClientData client, uint faction, uint raceMask)
 {
@@ -109,4 +133,41 @@ unittest
 
     assert(!mayDeclareWar(forever: true), "peace forced");
     assert(mayDeclareWar(forever: false), "1.12's own");
+}
+
+/// A paladin's Warhorse on a Forever realm teaches Apprentice Riding; on 1.12's own realm, nothing.
+unittest
+{
+    import dmangos.auth.accounts : AccountLevel;
+    import dmangos.world.character.player : PlayerState;
+    import dmangos.world.objects.movement : Position;
+    import dmangos.world.spells.auras : AuraType;
+    import dmangos.world.spells.spellhandlers : testSpell;
+    import dmangos.world.tests.testclient;
+    import dmangos.world.tests.testdata;
+
+    enum uint warhorse = 13_819, apprentice = 33_388;
+    bool ridingAfterMount(bool forever)
+    {
+        auto db = newDatabase();
+        auto context = newCreationContext(db);
+        if (forever)
+            context.editClientData.foreverIds[1] = 1;
+        auto mount = testSpell(warhorse, 6, 1, 1); // an aura on the caster
+        mount.casting.applyAuraName[0] = AuraType.mounted;
+        mount.miscValue[0] = 14_565;
+        context.worldData.spells.byId[warhorse] = mount;
+        context.worldData.spells.byId[apprentice] = testSpell(apprentice, 0, 1, 1);
+        auto uther = loggedIn(context, db, 7, "Uther", Position(-8949.95f, -132.49f, 83.53f), AccountLevel.player,
+            raceHuman, mapEasternKingdoms, 40);
+        uther.read();
+        auto me = uther.session.character;
+        me.classRules.castCustom(warhorse, me.state.guid);
+        assert((cast(PlayerState) me.state).auras.find(warhorse) !is null, "mounted");
+        return me.state.knowsSpell(apprentice);
+    }
+
+    assert(ridingAfterMount(forever: true), "taught with the mount");
+    assert(!ridingAfterMount(forever: false), "1.12's own");
+    assert(ridingWithMount(null, 23_214) is null);
 }
