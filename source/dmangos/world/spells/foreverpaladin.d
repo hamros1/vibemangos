@@ -93,13 +93,14 @@ uint sealOfFuryHit(const ClientData client, uint seal, size_t i, uint trigger)
 
 /// Seal of Fury's shield (Light's Fury's amount) at a hit `spell` (an id) of `damage` by `caster` (of `auras`),
 /// a shield equipped or not: its seal's $m2% of the damage; 0 for none.
-int sealOfFuryShield(A)(const ClientData client, const A[] auras, ulong caster, uint spell, uint damage, bool shield)
+int sealOfFuryShield(A)(const ClientData client, const A[] auras, ulong caster, uint spell, uint damage,
+    lazy bool shield)
 {
-    if (!shield || !damage)
+    if (!damage)
         return 0;
-    foreach (aura; auras)
+    foreach (aura; auras) // (`shield` asked last: a player's whole fighter)
         if (aura.caster == caster && isSealOfFury(client, aura.spell.id) && aura.spell.triggerSpell[0] == spell)
-            return cast(int)(cast(long) damage * aura.spell.simpleValue(1) / 100);
+            return shield ? cast(int)(cast(long) damage * aura.spell.simpleValue(1) / 100) : 0;
     return 0;
 }
 

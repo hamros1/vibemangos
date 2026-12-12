@@ -505,14 +505,14 @@ package(dmangos.world):
         }
     }
 
-    /// A channel's tick at what it is channelled at: a unit (here or another node's), or a spot (2.4.3's Blizzard:
-    /// its area's dynamic object), the tick then at the spot.
     /// Whether `spell`'s first effect strikes the enemies around its destination (and not its unit).
     private static bool atDestination(const(SpellInfo)* spell)
     {
         return spell.implicitTargetA[0] == ImplicitTarget.enemiesAroundDest;
     }
 
+    /// A channel's tick at what it is channelled at: a unit (here or another node's), or a spot (2.4.3's Blizzard:
+    /// its area's dynamic object), the tick then at the spot; a Forever realm's tick around it (Mind Sear's), there.
     private void castAtChannelled(const(imported!"dmangos.world.spells".SpellInfo)* spell, ulong channelled)
     {
         import dmangos.world.spells.classspells : CustomValues;
@@ -527,7 +527,7 @@ package(dmangos.world):
         }
         else if (auto replica = cast(Replica) found)
             me.spells.castProcAtReplica(spell, replica, CustomValues.init);
-        else if (atDestination(spell) && found !is null) // (a tick around it: a Forever realm's Mind Sear)
+        else if (env.settings.forever && atDestination(spell) && found !is null) // (a tick around it: Mind Sear's)
         {
             auto at = SpellTargets(TargetFlags.destLocation);
             at.dest = [found.position.x, found.position.y, found.position.z];

@@ -951,16 +951,16 @@ uint spellHeal(ref Caster caster, const(SpellInfo)* spell, UnitRef target, int v
             p.pvp.pvpAssisted(target.session);
         if (p !is null)
             value = p.classRules.classHeal(spell, target, value); // Swiftmend, Blessing of Light, Healing Way
-        if (p !is null && p.env.settings.forever) // (a Forever realm's Riptide)
-        {
-            import dmangos.world.spells.forevershaman : riptideFactor;
-
-            value = cast(int)(value * riptideFactor(p.env.clientData, auras.list, caster.guid, *spell,
-                direct: how.bounce.index == 0));
-        }
         static if (isWotlk) // (Grace: dmangos.world.spells.wotlkclassrules)
             value = healingFromCaster(target, caster.guid, value);
         rolled = rollHealing(caster, spell, value, crit, how.bounce);
+        if (p !is null && p.env.settings.forever) // (a Forever realm's Riptide: the whole heal, its bonus too)
+        {
+            import dmangos.world.spells.forevershaman : riptideFactor;
+
+            rolled = cast(uint)(rolled * riptideFactor(p.env.clientData, auras.list, caster.guid, *spell,
+                direct: how.bounce.index == 0));
+        }
     }
     uint healed;
     const amount = applyHealAmount(spell, target, rolled, healed);

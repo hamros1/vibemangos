@@ -133,8 +133,8 @@ private void placeMending(Character p, ulong target, int heal, int jumps)
 
 /**
  * `holder`'s Prayer of Mending (`aura`) struck (its damage taken, or a heal): it goes, its priest's heal heals the
- * holder, and with jumps left it goes on to another of the holder's party near (its subgroup's members this node
- * simulates). Whether `aura` was one; its charge stays (the jumps are the charges).
+ * holder (its own, the priest away), and with jumps left it goes on to another of the holder's party near (its
+ * subgroup's members this node simulates). Whether `aura` was one; its charge stays (the jumps are the charges).
  */
 bool mendingStruck(Character holder, Aura aura)
 {
@@ -150,11 +150,9 @@ bool mendingStruck(Character holder, Aura aura)
     loseAuraOf(holder.map, self, aura);
     auto by = holder.map.unit(aura.caster);
     auto priest = by.kind == UnitKind.player ? by.session : null;
-    if (priest is null)
-        return true;
-    auto caster = Caster.of(priest);
+    auto caster = Caster.of(priest !is null ? priest : holder); // (the priest away: its heal still, no jump)
     spellHeal(caster, aura.spell, self, aura.amount[0]);
-    if (aura.charges == 0)
+    if (priest is null || aura.charges == 0)
         return true;
     const jump = holder.env.worldData.spells.spell(client.foreverSpell(mendingJump));
     const reach = jump is null ? 20 : radius(*jump, 0, client), center = self.position;
