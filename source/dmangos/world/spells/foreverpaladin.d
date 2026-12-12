@@ -11,8 +11,12 @@
  * $(LI Consecrated Ground (1310905, Holy): "Gives your Holy spells $m1% increased damage against the first
  *   $20924s3 enemies that enter your Consecration" (`consecratedGroundFactor`): against each enemy in it (its
  *   aura on them); how many is not counted.)
- * Oath of Light and Boundless Light are not built (tools/forever/validate-known.txt): Oath's "up to" amounts grow by level and with
- * its periodic dummy in a way its data does not say, and Boundless Light's amount is 0 in it.)
+ * $(LI Seal of Fury (1311649, 1311656; a seal the trainers teach): "causing melee attacks to deal an additional
+ *   $1311647s1 Holy damage. While a shield is equipped, each attack also grants an absorb shield equal to $m2% of the
+ *   Holy damage dealt" (`sealOfFuryHit`, `sealOfFuryShield`): the shield is Light's Fury (1310927, "Absorbs $s1
+ *   damage"), each hit's anew. Its judgement's taunt is not built.)
+ * Oath of Light and Boundless Light are not built (tools/forever/validate-known.txt): Oath's "up to" amounts grow
+ * by level and with its periodic dummy in a way its data does not say, and Boundless Light's amount is 0 in it.)
  */
 module dmangos.world.spells.foreverpaladin;
 
@@ -28,6 +32,38 @@ enum uint holyShock = 1_311_606, holyShockBlast = 1_311_604, holyShockHeal = 1_3
 enum ulong consecrationFlag = 0x20;
 
 private enum uint paladinFamily = 10, holySchool = 1;
+
+/// Seal of Fury's ranks (Forever's ids), and its shield, Light's Fury.
+private static immutable uint[] sealsOfFury = [1_311_649, 1_311_656];
+enum uint lightsFury = 1_310_927;
+
+/// Whether `spell` (an id) is a rank of Seal of Fury.
+bool isSealOfFury(const ClientData client, uint spell)
+{
+    foreach (seal; sealsOfFury)
+        if (spell == client.foreverSpell(seal))
+            return isForever(client);
+    return false;
+}
+
+/// The hit effect `i` of `seal` (an id; `trigger` the effect's) casts at a melee hit that landed: Seal of Fury's
+/// first effect's (its third's names its judgement); 0 for another effect or spell.
+uint sealOfFuryHit(const ClientData client, uint seal, size_t i, uint trigger)
+{
+    return i == 0 && isSealOfFury(client, seal) ? trigger : 0;
+}
+
+/// Seal of Fury's shield (Light's Fury's amount) at a hit `spell` (an id) of `damage` by `caster` (of `auras`),
+/// a shield equipped or not: its seal's $m2% of the damage; 0 for none.
+int sealOfFuryShield(A)(const ClientData client, const A[] auras, ulong caster, uint spell, uint damage, bool shield)
+{
+    if (!shield || !damage)
+        return 0;
+    foreach (aura; auras)
+        if (aura.caster == caster && isSealOfFury(client, aura.spell.id) && aura.spell.triggerSpell[0] == spell)
+            return cast(int)(cast(long) damage * aura.spell.simpleValue(1) / 100);
+    return 0;
+}
 
 /// The spell Forever's Holy Shock (`spell`, an id) casts at a target, `hostile` or not; 0 for another spell.
 uint foreverHolyShock(const ClientData client, uint spell, bool hostile)
@@ -65,7 +101,14 @@ float consecratedGroundFactor(A, S)(const ClientData client, const A[] casterAur
 version (unittest)
 {
     private struct Casting { uint school; uint spellFamilyName; ulong spellFamilyFlags; }
-    private struct FakeSpell { uint id; Casting casting; }
+    private struct FakeSpell
+    {
+        uint id;
+        Casting casting;
+        uint[3] triggerSpell;
+        int[3] values;
+        int simpleValue(size_t i) const { return values[i]; }
+    }
     private struct FakeAura { const(FakeSpell)* spell; int[3] amount; ulong caster; }
 }
 
@@ -107,4 +150,23 @@ unittest
     assert(consecratedGroundFactor(client, mine, inside, 7, exorcism) == 1.1f);
     assert(consecratedGroundFactor(client, mine, inside, 8, exorcism) == 1);
     assert(consecratedGroundFactor(client, mine, inside, 7, fire) == 1);
+}
+
+// Seal of Fury (rank 1, 34480, its hit 34479, $m2 100%): its first effect's hit at a swing, not its third's; the
+// shield the whole hit's with a shield on, none without, none at another spell's damage or under another's seal.
+unittest
+{
+    auto client = new ClientData;
+    assert(sealOfFuryHit(client, 34_480, 0, 34_479) == 0);
+    client.foreverIds[1_311_649] = 34_480;
+    client.foreverIds[lightsFury] = 64_696;
+    assert(sealOfFuryHit(client, 34_480, 0, 34_479) == 34_479);
+    assert(sealOfFuryHit(client, 34_480, 2, 34_479) == 0 && sealOfFuryHit(client, 20_154, 0, 25_742) == 0);
+    const seal = FakeSpell(34_480, Casting(holySchool, paladinFamily, 0x800_0000), [34_479, 0, 34_479],
+        [194, 100, 34_481]);
+    const auras = [FakeAura(&seal, [194, 0, 0], 7)];
+    assert(sealOfFuryShield(client, auras, 7, 34_479, 30, true) == 30);
+    assert(sealOfFuryShield(client, auras, 7, 34_479, 30, false) == 0);
+    assert(sealOfFuryShield(client, auras, 7, 25_742, 30, true) == 0);
+    assert(sealOfFuryShield(client, auras, 8, 34_479, 30, true) == 0);
 }

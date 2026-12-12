@@ -78,7 +78,9 @@ def server_ids():
 
     def enum(name):
         body = text[text.index("enum %s" % name):]
-        return {int(x) for x in re.findall(r"= (\d+)", body[:body.index("\n}")])}
+        # (a member named only by its number, `n299`, is a placeholder the enum's run needs: the server reads none)
+        members = re.findall(r"(\w+) = (\d+)", body[:body.index("\n}")])
+        return {int(v) for k, v in members if not re.fullmatch(r"n\d+", k)}
     return {"Effect": enum("SpellEffect"), "EffectApplyAuraName": enum("AuraType"),
             "EffectImplicitTargetA": enum("ImplicitTarget"), "EffectImplicitTargetB": enum("ImplicitTarget")}
 

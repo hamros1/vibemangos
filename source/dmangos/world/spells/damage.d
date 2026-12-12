@@ -319,6 +319,12 @@ void foreverDamageDone(ref Caster caster, const(SpellInfo)* spell, UnitRef victi
         p.procs.darkInspiredBy(spell, 0, 0);
     if (!damage)
         return;
+    import dmangos.world.spells.classspells : CustomValues;
+    import dmangos.world.spells.foreverpaladin : lightsFury, sealOfFuryShield;
+
+    if (const absorb = sealOfFuryShield(client, p.state.auras.list, caster.guid, spell.id, damage,
+            p.state.fighter.canBlock)) // (Seal of Fury's shield, a shield on)
+        p.classRules.castCustom(client.foreverSpell(lightsFury), caster.guid, CustomValues.first(absorb));
     auto pet = p.pets.ownPet;
     if (const heal = pet is null || !pet.alive ? 0 : demonicEnergiesShare(client, p.state.auras.list, 0, damage))
         spellHeal(caster, spell, caster.map.unitOf(pet), heal, SpellHeal(plain: true));

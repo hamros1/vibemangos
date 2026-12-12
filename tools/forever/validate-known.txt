@@ -51,7 +51,7 @@ shown 34323 Overpower hidden: Overpower: hidden as the 1.12 client shows Overpow
 buffs 1300176 Arcane Blast: a variant; Forever's talent tree uses 400573 (in the patch), whose stacks are its own buff
 buffs 1300177 Arcane Blast: a variant, as 1300176
 buffs 1326083 Missile Barrage: a variant; the tree's 400588 triggers 400589 (in the patch), the buff the rule grants
-buffs 1314104 Improved Seal of Fury: its mana on a full absorb; not yet built (the paladin's)
+buffs 1314104 Improved Seal of Fury: not built: its mana ("$PL", a modern level formula) is not in its data (1314103 $m1 is 0); the shield it waits on is (foreverpaladin)
 # Forever talents only a server rule makes work, none yet (validate.py --forever): each class's in its turn.
 rule 412751 Fire and Brimstone: its crit is its second effect (107, data); its first, a dummy no text names ($m1), is not built
 rule 1328548 Oath of Light: not built: its "up to" amounts grow by level and with its periodic dummy (226) in a way its data does not say

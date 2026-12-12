@@ -534,7 +534,7 @@ enum AuraType : uint
     modAttackPowerOfStatPercent = 268, /// a stat's percent as melee attack power (Mental Dexterity)
     n269 = 269,
     n270 = 270,
-    n271 = 271,
+    modDamageFromCaster = 271, /// 3.3.5a: more damage from its caster, by class mask (`AuraSet.fromCasterFactor`)
     n272 = 272,
     n273 = 273,
     noAmmoUsed = 274, /// 3.3.5a: its class mask's shots use up no ammunition (Lock and Load, Wild Quiver)

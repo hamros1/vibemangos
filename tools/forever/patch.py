@@ -217,6 +217,9 @@ SERVER_FIELDS = {1290261: {"ProcFlags": 0x14, "ProcChance": 100},
 # Forever spells no talent, trainer or tooltip names, that the server casts: Gore Drinker's buff (its heal, the buff's
 # trigger, follows), Lone Wolf's buff (shown while the talent counts: foreverrules.loneWolfShown).
 SERVER_CAST = (1323969, 1310684)
+# Ditto, added after the first: each later one's ids after all the others', in the order here, so none of theirs
+# moves. Seal of Fury's shield (Light's Fury: "Absorbs $s1 damage", the caster's amount; foreverpaladin).
+LATER_SERVER_CAST = (1310927,)
 
 # Buffs Forever hides (0x80, SPELL_ATTR_HIDDEN_CLIENTSIDE in 1.12's too) as its client shows them its own way (a spell
 # activation overlay, Ice Lance's button aglow), which 1.12's has not: in 1.12 they show as buffs. Fingers of Frost.
@@ -262,11 +265,17 @@ ID_TOKEN = re.compile(r"(\$(?:@[a-z]+)?)(\d{5,7})")
 OVERRIDE_SPELL = 332  # aura: base points the spell that replaces the misc value's
 
 
+def is_seal_judgement(record, n):
+    """Whether effect `n` is a seal's judgement: a paladin's (family 10) third effect, a dummy aura (4) whose amount
+    is the judgement's spell, as 1.12's seals have it (the server casts it at Judgement: Seal of Fury's 1311650)."""
+    return n == 2 and record[S.INDEX["SpellFamilyName"]] == 10 and record[S.INDEX["EffectApplyAuraName2"]] == 4
+
+
 def renumber(spell_dbc, talent_records, masks, rank_rows, first_free, later=frozenset()):
     """Every spell past `LAST_ID` (Forever's new ones, ours), renumbered from `first_free` (past 1.12's last) up, the
-    ids in use skipped, in every place that names it: its record, triggers, an override aura's spell, the texts
-    (`$1279976m1`), the talents' ranks, the masks and rank rows; those in `later` are left for a later call. The
-    map, Forever's id to the client's."""
+    ids in use skipped, in every place that names it: its record, triggers, an override aura's spell, a seal's
+    judgement, the texts (`$1279976m1`), the talents' ranks, the masks and rank rows; those in `later` are left for a
+    later call. The map, Forever's id to the client's."""
     used = {r[0] for r in spell_dbc.records}
     remap, free = {}, first_free
     for record in sorted(spell_dbc.records, key=lambda r: r[0]):
@@ -283,7 +292,7 @@ def renumber(spell_dbc, talent_records, masks, rank_rows, first_free, later=froz
         for n in range(3):
             trigger = S.INDEX["EffectTriggerSpell%d" % n]
             record[trigger] = remap.get(record[trigger], record[trigger])
-            if record[S.INDEX["EffectApplyAuraName%d" % n]] == OVERRIDE_SPELL:
+            if record[S.INDEX["EffectApplyAuraName%d" % n]] == OVERRIDE_SPELL or is_seal_judgement(record, n):
                 points = S.INDEX["EffectBasePoints%d" % n]
                 record[points] = remap.get(record[points] + 1, record[points] + 1) - 1
         for name in S.STRINGS:
@@ -469,7 +478,7 @@ def main():
         ranks = [int(row["SpellRank_%d" % i]) for i in range(9) if row["SpellRank_%d" % i] != "0"]
         if ranks:
             era_ranks[ranks[0]] = ranks
-    wanted = set(SERVER_CAST)
+    wanted = set(SERVER_CAST) | set(LATER_SERVER_CAST)
     for talents in tabs.values():
         for talent in talents:
             wanted.add(talent.spell)
@@ -563,16 +572,24 @@ def main():
     # The spells only the server casts (`SERVER_CAST`, and what they trigger) take the last ids, past the trainers'
     # rank spells and the clones, so that adding one moves no id a character may have learned; so do the
     # replacements of overrides past a record's third effect (`late_overrides`: Turn Evil's).
-    later = set(SERVER_CAST) | {r[S.INDEX["EffectTriggerSpell%d" % n]] for r in spell_dbc.records
-                                if r[0] in SERVER_CAST for n in range(3)} | late_overrides
+    def with_triggers(spells):
+        return set(spells) | {r[S.INDEX["EffectTriggerSpell%d" % n]] for r in spell_dbc.records
+                              if r[0] in spells for n in range(3)}
+    appended = [with_triggers([spell]) for spell in LATER_SERVER_CAST]
+    appended_all = set().union(*appended)
+    later = with_triggers(SERVER_CAST) | late_overrides | appended_all
     remap = renumber(spell_dbc, talent_records, masks, rank_rows, max(originals) + 1, later)
     abilities, trainer_problems = trainers.add(spell_dbc, talent_records, remap, forever_dir, dbc_dir, out)
     problems += trainer_problems
     add_clones(spell_dbc, remap)
     remap.update(renumber(spell_dbc, talent_records, masks, rank_rows,
-                          max(r[0] for r in spell_dbc.records if r[0] <= LAST_ID) + 1, late_overrides))
+                          max(r[0] for r in spell_dbc.records if r[0] <= LAST_ID) + 1, late_overrides | appended_all))
     remap.update(renumber(spell_dbc, talent_records, masks, rank_rows,  # (after the server's: none of theirs moves)
-                          max(r[0] for r in spell_dbc.records if r[0] <= LAST_ID) + 1))
+                          max(r[0] for r in spell_dbc.records if r[0] <= LAST_ID) + 1, appended_all))
+    for k, spells in enumerate(appended):  # (each after the others, in LATER_SERVER_CAST's order)
+        remap.update(renumber(spell_dbc, talent_records, masks, rank_rows,
+                              max(r[0] for r in spell_dbc.records if r[0] <= LAST_ID) + 1,
+                              set().union(*appended[k + 1:])))
     with open(os.path.join(out, "forever-ids.csv"), "w", newline="") as f:
         writer = csv.writer(f)
         writer.writerow(["forever", "client"])

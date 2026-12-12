@@ -522,6 +522,14 @@ final class Procs
         import dmangos.world.spells.foreverrules : fingersOfFrostProc, foreverProc, freedByBerserkerRage,
             heatingUpBuff, heatingUpStacks, laceratingBleed, laceratingTick, venomBuffAt;
 
+        import dmangos.world.spells.foreverpaladin : sealOfFuryHit;
+
+        if (other && landed(hit)) // (Seal of Fury's Holy damage at a swing)
+            if (const struck = sealOfFuryHit(env.clientData, aura.spell.id, i, aura.spell.triggerSpell[i]))
+            {
+                casts ~= ProcCast(struck, other.combatGuid);
+                return procced = true;
+            }
         if (other && landed(hit))
             if (const tick = laceratingTick(env.clientData, aura.spell.id, aura.amount[i], hit.damage))
             {
