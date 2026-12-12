@@ -7,6 +7,10 @@
  * of the Dragonslayer, Warchief's Blessing, Songflower Serenade, Dire Maul's three tribute buffs and Sayge's eight
  * fortunes. Spirit of Zandalar's tooltip has no such line, so it stays. The tooltip says suppressed; the hotfix says
  * they fall off, and nothing gives them back on leaving: the hotfix's is built.
+ *
+ * Dwarves may no longer declare war on the Wildhammer Clan (Blizzard's WoW Forever hotfixes, 2026-11-25: "Dwarves can
+ * no longer go to war with the Wildhammer Clan"): 1.12's `Faction.dbc` forces peace with it for the other Alliance
+ * races and the Horde, not for dwarves. (The same note's Kirin Tor is not in 1.12.)
  */
 module dmangos.world.spells.foreverworld;
 
@@ -35,6 +39,13 @@ const(uint)[] worldBuffsTakenEntering(const ClientData client, uint mapId)
 }
 
 /// Into Molten Core on a Forever realm: Rallying Cry falls off, another buff stays; on 1.12's own realm, none does.
+/// Whether a Forever realm forces peace with `faction` on a character of `raceMask` (beside `Faction.dbc`'s).
+bool foreverForcesPeace(const ClientData client, uint faction, uint raceMask)
+{
+    enum uint wildhammerClan = 471, dwarves = 1 << 2;
+    return isForever(client) && faction == wildhammerClan && (raceMask & dwarves) != 0;
+}
+
 unittest
 {
     import std.typecons : No, Yes;
@@ -74,4 +85,28 @@ unittest
     assert(!keptInto(forever: true, rallyingCry), "it falls off");
     assert(keptInto(forever: true, spiritOfZandalar), "not one of them");
     assert(keptInto(forever: false, rallyingCry), "1.12's own realm keeps it");
+}
+
+/// A dwarf may not declare war on the Wildhammer Clan on a Forever realm; on 1.12's own realm, it may.
+unittest
+{
+    import dmangos.dbc : buildDbc;
+    import dmangos.world.character.reputation : Reputation;
+    import dmangos.world.data.clientdata : factionFormat;
+
+    bool mayDeclareWar(bool forever)
+    {
+        auto row = new uint[factionFormat.length];
+        row[0] = 471; // the Wildhammer Clan
+        row[1] = 0;   // its list id
+        row[2] = 1 << 2; // dwarves: no flags of 1.12's
+        auto client = new ClientData;
+        client.factions = typeof(client.factions).parse(buildDbc(factionFormat, [row]), "Faction.dbc");
+        if (forever)
+            client.foreverIds[1] = 1;
+        return new Reputation(client, 1 << 2, 1).mayToggleAtWar(0, on: true, inCombat: false);
+    }
+
+    assert(!mayDeclareWar(forever: true), "peace forced");
+    assert(mayDeclareWar(forever: false), "1.12's own");
 }

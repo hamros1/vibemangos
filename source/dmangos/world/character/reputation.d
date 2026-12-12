@@ -86,8 +86,11 @@ final class Reputation
     /// The flags a faction starts with for this race and class.
     uint defaultFlags(const(FactionEntry)* f) const
     {
+        import dmangos.world.spells.foreverworld : foreverForcesPeace;
+
         const i = f.indexFitTo(raceMask, classMask);
-        return i >= 0 ? f.reputationFlags[i] : 0;
+        return (i >= 0 ? f.reputationFlags[i] : 0)
+            | (foreverForcesPeace(client, f.id, raceMask) ? FactionFlag.peaceForced : 0);
     }
 
     /// The standing a faction starts at for this race and class.
