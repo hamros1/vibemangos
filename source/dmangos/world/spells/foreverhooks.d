@@ -110,6 +110,9 @@ private bool penance(Character p, const(SpellInfo)* spell, ulong target)
     const hostile = creature !is null ? p.spells.spellEnemy(creature) : p.spells.enemyPlayer(target) !is null;
     const casts = foreverPenance(p.env.clientData, spell.id, hostile);
     p.classRules.castCustom(casts[0], target);
+    // (a triggered cast starts no channel of its own: its ticks go at what the channel is at, the target)
+    if (const channel = p.env.worldData.spells.spell(casts[0]))
+        p.spells.channel.start(channel, target);
     p.classRules.castCustom(casts[1], target);
     return true;
 }

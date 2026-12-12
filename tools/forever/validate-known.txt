@@ -32,7 +32,7 @@ server 34323 Overpower: Overpower's modern part (560); harmless: the server open
 server 34358 Teleport: Dalaran: teleport to a spot (Shadowstrike, Teleport: Dalaran): to be built
 server 34448 Spirit Bond: Spirit Bond: a modern effect beside its regen; harmless (the server ignores it)
 server 34527 Spirit of the Spectral Wolf Pack: Spirit of the Spectral Wolf Pack: to be built
-server 34551 Shieldsworn: Shieldsworn: to be built
+server 34551 Shieldsworn: its spell block (528) not built: the talent changes Holy Strike, which is in neither the patch nor the trainers
 shown 34323 Overpower hidden: Overpower: hidden as the 1.12 client shows Overpower by its aura state
 # Forever's buffs the patch leaves out (validate.py --forever): variants, or a class not yet built.
 buffs 1300176 Arcane Blast: a variant; Forever's talent tree uses 400573 (in the patch), whose stacks are its own buff
