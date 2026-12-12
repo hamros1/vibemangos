@@ -1225,7 +1225,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
             fill = (uint m, ulong cell) => dungeons.spawnCellIn(m, instance, cell);
         auto mapTerrain = terrain(id);
         auto created = new Map(id, MapSettings(config.visibilityDistance, config.visibilityRelocationLimit,
-            config.gridCleanUpDelay * 1000),
+            config.gridCleanUpDelay * 1000, config.hardcore),
             &serverTime, fill, mapTerrain, cluster.owns, gameObjectModels is null ? null :
                 new GameObjectCollision(gameObjectModels, clientData_, &fleet.transportNow));
         created.instanceId = instance;

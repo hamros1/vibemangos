@@ -162,6 +162,7 @@ final class CreatureAI : Scripted, CreatureHost, ScourgeCampHost
         int manaUsedAgo = int.max; // since it last spent mana (CMaNGOS's `IsUnderLastManaUseEffect`: five seconds)
         Position lastRefresh;      // where it was when its combat timer last started
         Position combatStart;      // where the fight began: it goes back there
+        uint combatStartZone;      // the zone it began in (Hardcore's leash: `MapSettings.leashByZone`)
         Position chasedTo;         // where the target was when it last set off after it
         MovementGenerator outOfCombat; // how it moved before the fight
     }
@@ -968,6 +969,7 @@ private:
         if (auto meleeMap = remoteMeleeMap())
             meleeMap.trackCreatureCombat(me, fighting: true);
         combatStart = me.position;
+        combatStartZone = 0; // (found at its first leash check: a creature handed over from another node too)
         triggerCombatTimer();
         if (lore !is null) // (3.3.5a: a Titan Rune dungeon's protocol)
             titanRuneFight(me.map, me, &lore.spellInfo);
@@ -1028,6 +1030,15 @@ private:
         {
             const dx = me.position.x - combatStart.x, dy = me.position.y - combatStart.y;
             if (dx * dx + dy * dy > float(me.template_.leash) ^^ 2)
+                return enterEvadeMode();
+        }
+        // Hardcore: "Most creatures will leash and reset when leaving the area or zone they were engaged in" (Blizzard,
+        // 2023-06-28); out of a dungeon, by the zone.
+        if (me.map.leashByZone && !inDungeon)
+        {
+            if (!combatStartZone)
+                combatStartZone = me.map.zoneAt(combatStart);
+            if (combatStartZone && me.map.zoneAt(me.position) != combatStartZone)
                 return enterEvadeMode();
         }
     }

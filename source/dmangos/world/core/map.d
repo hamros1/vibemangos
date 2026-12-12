@@ -313,6 +313,7 @@ struct MapSettings
     float visibilityDistance = 100; /// `visibility_distance`
     float relocationLimit = 10;     /// `visibility_relocation_lower_limit`
     uint unloadIdleMs;              /// `grid_cleanup_delay_seconds`: a cell idle for so long unloads (0: never)
+    bool leashByZone;               /// `hardcore`: a creature fighting out of the zone its fight began in goes home
 }
 
 /// Sends `packet` to `to`, serialized and framed for that client.
@@ -2282,10 +2283,9 @@ final class Map : MotionWorld
     }
 
     /// The zone at `p` by the terrain (0 without one: a test's map).
-    uint zoneAt(Position p)
-    {
-        return terrain is null ? 0 : terrain.zoneAndArea(p.x, p.y, p.z)[0];
-    }
+    uint zoneAt(Position p) => terrain is null ? 0 : terrain.zoneAndArea(p.x, p.y, p.z)[0];
+    /// Whether its creatures go home once fighting out of the zone their fight began in (`MapSettings.leashByZone`).
+    bool leashByZone() const pure nothrow @nogc @safe => settings.leashByZone;
 
     /// See `MotionWorld.swimmingTarget`.
     bool swimmingTarget(Vector3 at, float minimumDepth, out Vector3 submerged)
