@@ -25,6 +25,10 @@
  *   time they take damage ... jumps to a party or raid member within $401880a1 yds. Jumps up to $s2 times and lasts
  *   $401877d after each jump. This spell can only be placed on one target at a time per caster"
  *   (`isPrayerOfMending`, `mendingLimit`): its aura (401877) holds the heal, its charges the jumps left.)
+ * $(LI Contingency Plan (1277462 and its ranks; Discipline): "Place a Holy ward on an ally for $d. The next time this
+ *   ally takes damage dropping their Health below $s1%, they will gain a shield absorbing $1277463s2 damage and begin
+ *   healing for $1277456o2 Health over $1277456d" (`contingencyAt`): the rank's shield and heal over time, its
+ *   priest's (the ally's own if the priest is away). "Only one Contingency Plan" a target is not counted.)
  * )
  */
 module dmangos.world.spells.foreverpriest;
@@ -61,6 +65,32 @@ bool isPrayerOfMending(const ClientData client, uint spell)
 uint mendingLimit(const ClientData client, uint aura)
 {
     return isForever(client) && aura == client.foreverSpell(mendingAura) ? 1 : 0;
+}
+
+/// Contingency Plan's ranks (Forever's ids): the ward cast, its shield, its heal over time.
+private static immutable uint[3][] contingencyRanks = [[1_277_462, 1_277_463, 1_277_456],
+    [1_277_634, 1_277_464, 1_277_457], [1_277_638, 1_277_465, 1_277_458], [1_277_639, 1_277_467, 1_277_459],
+    [1_277_640, 1_277_466, 1_277_460]];
+
+/// Whether `aura` (an id) is a Contingency Plan's ward.
+bool isContingency(const ClientData client, uint aura)
+{
+    foreach (rank; contingencyRanks)
+        if (aura == client.foreverSpell(rank[0]))
+            return isForever(client);
+    return false;
+}
+
+/// What Contingency Plan's ward `aura` (an id) gives its ally at `health` of `maxHealth`, under `percent` ($s1): its
+/// shield and its heal over time (the client's ids); both 0 above it, or for another aura.
+uint[2] contingencyAt(const ClientData client, uint aura, uint health, uint maxHealth, int percent)
+{
+    if (!isContingency(client, aura) || health == 0 || cast(long) health * 100 >= cast(long) maxHealth * percent)
+        return [0, 0];
+    foreach (rank; contingencyRanks)
+        if (aura == client.foreverSpell(rank[0]))
+            return [client.foreverSpell(rank[1]), client.foreverSpell(rank[2])];
+    return [0, 0];
 }
 
 /// Penance's ranks (Forever's ids): the spell cast; its damage channel, its healing channel; their bolts.
@@ -272,4 +302,16 @@ unittest
     assert(isPrayerOfMending(client, 34_142) && !isPrayerOfMending(client, 33_468));
     assert(mendingLimit(client, 33_468) == 1 && mendingLimit(client, 34_142) == 0);
     assert(!isPrayerOfMending(new ClientData, 34_142) && mendingLimit(new ClientData, 33_468) == 0);
+}
+
+// Contingency Plan's ward (35%): its shield and heal under 35% health, nothing at or above it, nor dead.
+unittest
+{
+    auto client = new ClientData;
+    foreach (forever, id; [1_277_462: 34_282, 1_277_463: 34_283, 1_277_456: 34_277])
+        client.foreverIds[forever] = id;
+    assert(contingencyAt(client, 34_282, 340, 1000, 35) == [34_283, 34_277]);
+    assert(contingencyAt(client, 34_282, 350, 1000, 35) == [0, 0]);
+    assert(contingencyAt(client, 34_282, 0, 1000, 35) == [0, 0]);
+    assert(contingencyAt(client, 34_283, 100, 1000, 35) == [0, 0] && isContingency(client, 34_282));
 }

@@ -173,6 +173,28 @@ bool mendingStruck(Character holder, Aura aura)
     return true;
 }
 
+/// `holder`'s Contingency Plan ward (`aura`, effect `i`) struck: under its health it goes, and its shield and heal
+/// over time are cast on the holder by its priest (the holder's own if the priest is away). Whether `aura` was one.
+bool contingencyStruck(Character holder, Aura aura, size_t i)
+{
+    import dmangos.world.spells.auraapplication : loseAuraOf;
+    import dmangos.world.spells.foreverpriest : contingencyAt, isContingency;
+
+    const client = holder.env.clientData;
+    if (!holder.env.settings.forever || !isContingency(client, aura.spell.id))
+        return false;
+    const gives = contingencyAt(client, aura.spell.id, holder.state.values.health, holder.state.values.maxHealth,
+        aura.amount[0]);
+    if (i != 0 || gives[0] == 0)
+        return true;
+    loseAuraOf(holder.map, holder.map.unit(holder.state.guid), aura);
+    auto by = holder.map.unit(aura.caster);
+    auto from = by.kind == UnitKind.player && by.session !is null ? by.session : holder;
+    from.classRules.castCustom(gives[0], holder.state.guid);
+    from.classRules.castCustom(gives[1], holder.state.guid);
+    return true;
+}
+
 /// Player `p` put down `spell`'s totem: Earthbound's root at the enemies near.
 void foreverTotemDown(Character p, const(SpellInfo)* spell)
 {
