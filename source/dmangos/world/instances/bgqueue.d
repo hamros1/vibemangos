@@ -144,6 +144,10 @@ enum BattlegroundStatus : ubyte
 enum uint bracketCount = isWotlk ? 16 : isTbc ? 7 : 6,
     queueSlots = 3;
 
+/// The slots a player may use: 3.3.5a's two (patch 3.2.2: "no more than two Battlegrounds at a time"; TrinityCore
+/// 3.3.5's `PLAYER_MAX_BATTLEGROUND_QUEUES`), in records of three all the same.
+enum size_t usableSlots = isWotlk ? 2 : queueSlots;
+
 /// How long an invitation lasts, and when the invited are reminded (with 20 seconds left). 3.3.5a's 40 seconds: patch
 /// 3.2.2's "reduced to 40 seconds when not already in a Battleground" (its 20 seconds for one already in one is not
 /// told apart here).
@@ -542,7 +546,7 @@ final class BattlegroundQueue
         nodes[guid] = node;
         tickets.require(guid, (Ticket[queueSlots]).init);
         int slot = -1;
-        foreach (i, ref s; tickets[guid])
+        foreach (i, ref s; tickets[guid][0 .. usableSlots])
         {
             if (s.type == type)
                 return; // already queued
@@ -550,7 +554,7 @@ final class BattlegroundQueue
                 slot = cast(int) i;
         }
         if (slot < 0)
-            return; // all three slots used
+            return; // all its slots used
         auto g = new Waiting;
         g.players = [guid];
         g.team = team;
@@ -590,7 +594,7 @@ final class BattlegroundQueue
             if (auto mine = p in tickets)
             {
                 bool free;
-                foreach (ref s; *mine)
+                foreach (ref s; (*mine)[0 .. usableSlots])
                     free = free || s.type == BattlegroundType.none;
                 if (!free)
                     return JoinError.allQueuesUsed;
@@ -609,7 +613,7 @@ final class BattlegroundQueue
             nodes[p] = i < playerNodes.length ? playerNodes[i] : 0;
             tickets.require(p, (Ticket[queueSlots]).init);
             int slot = -1;
-            foreach (j, ref s; tickets[p])
+            foreach (j, ref s; tickets[p][0 .. usableSlots])
                 if (s.type == BattlegroundType.none && slot < 0)
                     slot = cast(int) j;
             tickets[p][slot] = Ticket(type, Stage.queued, 0, g);
@@ -643,7 +647,7 @@ final class BattlegroundQueue
             if (auto mine = p in tickets)
             {
                 bool free;
-                foreach (ref slot; *mine)
+                foreach (ref slot; (*mine)[0 .. usableSlots])
                     free = free || slot.type == BattlegroundType.none;
                 if (!free)
                     return JoinError.allQueuesUsed;
@@ -665,7 +669,7 @@ final class BattlegroundQueue
             nodes[p] = i < playerNodes.length ? playerNodes[i] : 0;
             tickets.require(p, (Ticket[queueSlots]).init);
             int slot = -1;
-            foreach (j, ref s; tickets[p])
+            foreach (j, ref s; tickets[p][0 .. usableSlots])
                 if (s.type == BattlegroundType.none && slot < 0)
                     slot = cast(int) j;
             tickets[p][slot] = Ticket(type, Stage.queued, 0, g, 0, arenaType);
