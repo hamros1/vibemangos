@@ -20,6 +20,7 @@ A loot list's number is TrinityCore's plus LOOT: the two databases number differ
 A creature's health, armor and damage come out as numbers, with `expansion` -1 (no class stats): TrinityCore's damage
 multiplies the attack power's part too (StatSystem.cpp, Creature::CalculateMinMaxDamage), which our multipliers do not.
 """
+import glob
 import importlib
 import math
 import os
@@ -2145,6 +2146,14 @@ def behavior_only(args):
     db.run(f'DROP TABLE {target}.added_creature')
 
 
+def fixes(db, target):
+    """What neither database has right, applied last: sql/world/fixes/wotlk/*.sql, in order (each safe to run again,
+    and each row with its source)."""
+    repo = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    for path in sorted(glob.glob(os.path.join(repo, 'sql', 'world', 'fixes', 'wotlk', '*.sql'))):
+        db.run(open(path).read(), target)
+
+
 def main():
     if len(sys.argv) > 1 and sys.argv[1] == '--behavior-only':
         return behavior_only(sys.argv[2:])
@@ -2251,6 +2260,7 @@ def main():
     equipment(db, source, target)
     for kind in ('creature', 'gameobject', 'item'):
         db.run(f'DROP TABLE {target}.added_{kind}')
+    fixes(db, target)
     for table in ('added_spawn', 'added_object', 'matched_creature', 'matched_gameobject', 'trinity_condition'):
         db.run(f'DROP TABLE IF EXISTS {target}.{table}')
     for kind in ('creature', 'gameobject'):
