@@ -544,7 +544,7 @@ enum AuraType : uint
     modDisarmRanged = 278, /// 3.3.5a: its ranged weapon taken (Disarm, Dismantle, Psychic Horror)
     n279 = 279,
     modArmorPenetrationPct = 280, // 3.3.5a's SPELL_AURA_MOD_ARMOR_PENETRATION_PCT
-    n281 = 281,
+    modHonorGainPct = 281, // SPELL_AURA_MOD_HONOR_GAIN_PCT: 3.3.5a's Honorable Defender
     n282 = 282,
     modHealingFromCaster = 283, /// 3.3.5a: more healing from its caster (Grace)
     modDiseaseDamageTaken = 284, /// 3.3.5a: more damage from diseases (Crypt Fever: "increases disease damage taken")

@@ -29,6 +29,9 @@ interface BattlegroundParticipant
     /// A spell the battleground casts on it (a quest's credit, an arena's preparation).
     void battlegroundCast(uint spell);
 
+    /// `spell`'s auras held while the battleground wants them (`Battlefield.holdAuraHere`).
+    void battlegroundHoldAura(uint spell);
+
     /// Kill credit `entry` toward its quests (an objective taken).
     void battlegroundKillCredit(uint entry);
 

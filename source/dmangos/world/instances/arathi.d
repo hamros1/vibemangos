@@ -1,5 +1,5 @@
 /**
- * Arathi Basin's rules: five bases, 2000 resources win.
+ * Arathi Basin's rules: five bases, 2000 resources win (3.3.5a: 1600).
  *
  * Each base (the stables, the blacksmith, the farm, the lumber mill, the gold mine) has a banner. A
  * player who opens a neutral or enemy banner assaults the base: it is contested by its side for a
@@ -19,6 +19,7 @@ module dmangos.world.instances.arathi;
 import std.typecons : Flag, No, Yes;
 
 import core.time : Duration, msecs, seconds;
+import dmangos.clientversion : isWotlk;
 
 import dmangos.world.instances.battleground;
 import dmangos.world.objects.gameobject : GameObject;
@@ -36,8 +37,9 @@ enum ubyte statusNeutral = 0, statusContested = 1, statusOccupied = 3; // + the 
 /// `BG_AB_FLAG_CAPTURING_TIME`, and how long a new banner takes to show.
 enum Duration captureTime = 60.seconds, bannerDelay = 3.seconds;
 
-/// `BG_AB_MAX_TEAM_SCORE`, `BG_AB_WARNING_NEAR_VICTORY_SCORE`
-enum uint maxResources = 2000, nearVictory = 1800;
+/// `BG_AB_MAX_TEAM_SCORE`, `BG_AB_WARNING_NEAR_VICTORY_SCORE`: 3.3.5a's 1600 (patch 3.2.0: "Game ends at 1600
+/// points") and TrinityCore 3.3.5's warning at 1400.
+enum uint maxResources = isWotlk ? 1600 : 2000, nearVictory = isWotlk ? 1400 : 1800;
 
 /// Resources each `honorInterval` bring a bonus honor unit (Wowpedia "Honor system (pre-2.0 formulas)": "every time
 /// your team collects a multiple of 330 resource", 200 on the holiday); each `reputationInterval`, `reputationGain`.
@@ -95,6 +97,10 @@ immutable uint[2] stringNearVictory = [664, 665];
 enum uint soundClaimed = 8192;
 /// ditto
 immutable uint[2] soundCaptured = [8173, 8213], soundAssaulted = [8212, 8174], soundNearVictory = [8457, 8456];
+
+/// 3.3.5a: where each base's banner stands (the map's own banner spawns), for its Honorable Defender.
+immutable float[3][nodeCount] nodeCenters = [[1166.785, 1200.132, -56.709], [977.016, 1046.616, -44.809],
+    [806.182, 874.272, -55.994], [856.142, 1148.902, 11.185], [1146.923, 848.178, -110.917]];
 
 /// The quest credit spells of four and of five bases held.
 enum uint spellFourBases = 24061, spellFiveBases = 24064;
@@ -155,6 +161,16 @@ final class ArathiRules : BattlegroundRules
 
     override void tick(Battleground copy, Duration elapsed)
     {
+        static if (isWotlk)
+        {
+            import dmangos.world.instances.honorabledefender : keepHonorableDefenders;
+
+            ubyte[nodeCount] holders = 2;
+            foreach (n; 0 .. nodeCount)
+                if (status[n] >= statusOccupied)
+                    holders[n] = cast(ubyte)(status[n] - statusOccupied);
+            keepHonorableDefenders(copy, nodeCenters[], holders[]);
+        }
         uint[2] held;
         foreach (ubyte n; 0 .. nodeCount)
         {
@@ -312,8 +328,22 @@ final class ArathiRules : BattlegroundRules
     }
 
     /// A bonus honor unit more to the winner (Wowpedia: "an additional bonus honor award for winning the match").
+    static if (isWotlk)
+        override void playerLeaving(Battleground copy, ulong guid)
+        {
+            import dmangos.world.instances.honorabledefender : dropHonorableDefenders;
+
+            dropHonorableDefenders(copy, guid);
+        }
+
     override void ending(Battleground copy, Winner winner)
     {
+        static if (isWotlk)
+        {
+            import dmangos.world.instances.honorabledefender : dropHonorableDefenders;
+
+            dropHonorableDefenders(copy);
+        }
         if (winner == Winner.alliance)
             copy.rewardHonorToTeam(1, Side.alliance);
         else if (winner == Winner.horde)

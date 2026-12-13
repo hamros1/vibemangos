@@ -1171,6 +1171,8 @@ struct AuraSet
 Aura makeAura(const(SpellInfo)* spell, ulong caster, uint casterLevel, int durationMs, Flag!"positive" positive,
     const int[3] values)
 {
+    import std.algorithm.comparison : among;
+
     auto aura = new Aura;
     aura.spell = spell;
     aura.caster = caster;
@@ -1181,10 +1183,10 @@ Aura makeAura(const(SpellInfo)* spell, ulong caster, uint casterLevel, int durat
     aura.charges = spell.casting.procCharges;
     foreach (i; 0 .. 3)
     {
-        if (spell.effect[i] != SpellEffect.applyAura && spell.effect[i] != SpellEffect.applyAreaAuraParty
-                && spell.effect[i] != SpellEffect.applyAreaAuraPet && spell.effect[i] != SpellEffect.applyAreaAuraRaid
-                && spell.effect[i] != SpellEffect.applyAreaAuraOwner)
-            continue;
+        with (SpellEffect)
+            if (!spell.effect[i].among(applyAura, applyAreaAuraParty, applyAreaAuraPet, applyAreaAuraRaid,
+                    applyAreaAuraOwner, applyAreaAuraFriend))
+                continue;
         enableAuraEffect(aura, i, values[i]);
     }
     return aura;

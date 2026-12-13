@@ -197,6 +197,12 @@ final class EyeRules : BattlegroundRules
         if (copy.status != BattlegroundStatus.inProgress)
             return;
         towers(copy, elapsed);
+        static if (isWotlk)
+        {
+            import dmangos.world.instances.honorabledefender : keepHonorableDefenders;
+
+            keepHonorableDefenders(copy, capturePoints[], owner[]);
+        }
         if ((flag == FlagState.dropped || flag == FlagState.returning) && flagLeft > Duration.zero)
         {
             flagLeft -= elapsed;
@@ -250,6 +256,12 @@ final class EyeRules : BattlegroundRules
 
     override void playerLeaving(Battleground copy, ulong guid)
     {
+        static if (isWotlk)
+        {
+            import dmangos.world.instances.honorabledefender : dropHonorableDefenders;
+
+            dropHonorableDefenders(copy, guid);
+        }
         dropFlagOf(copy, guid);
         barShown.remove(guid);
     }
@@ -296,6 +308,12 @@ final class EyeRules : BattlegroundRules
 
     override void ending(Battleground copy, Winner winner)
     {
+        static if (isWotlk)
+        {
+            import dmangos.world.instances.honorabledefender : dropHonorableDefenders;
+
+            dropHonorableDefenders(copy);
+        }
         if (winner == Winner.alliance)
             copy.rewardHonorToTeam(1, Side.alliance);
         else if (winner == Winner.horde)

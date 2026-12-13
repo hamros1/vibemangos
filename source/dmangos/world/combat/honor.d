@@ -673,7 +673,11 @@ final class Honor
         else
             const points = honorableKillPoints(me.state.level, victim.level, victim.visualRank,
                 killsTodayOf(cast(uint) victim.guid), groupSize);
-        addPoints(points, HonorType.honorable, 4, cast(uint) victim.guid, victim.guid, victim.rank);
+        static if (isWotlk) // (`MOD_HONOR_GAIN_PCT`: Honorable Defender's "Honor gained from kills increased by $s1%")
+            const gained = points * (100 + me.state.auras.total(AuraType.modHonorGainPct)) / 100;
+        else
+            const gained = points;
+        addPoints(gained, HonorType.honorable, 4, cast(uint) victim.guid, victim.guid, victim.rank);
         if (honorableKilled !is null)
             honorableKilled();
         static if (isWotlk) // achievements: TrinityCore's `HK_CLASS`, `HK_RACE`, `HONORABLE_KILL_AT_AREA`, `HONORABLE_KILL`

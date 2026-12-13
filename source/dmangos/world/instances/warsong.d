@@ -1,5 +1,5 @@
 /**
- * Warsong Gulch's rules: two flags, three captures win.
+ * Warsong Gulch's rules: two flags, three captures win (3.3.5a: or the most after 20 minutes, `timeLimit`).
  *
  * Each side's flag stands in its base. A player who takes the enemy's flag carries it (the flag's
  * aura: 23333 the Horde's, 23335 the Alliance's) and scores by bringing it into its own flag room
@@ -17,9 +17,10 @@ module dmangos.world.instances.warsong;
 
 import std.typecons : Flag, No, Yes;
 
-import core.time : Duration, seconds;
+import core.time : Duration, minutes, seconds;
 
 import dmangos.bytes : ByteWriter;
+import dmangos.clientversion : isWotlk;
 import dmangos.world.instances.battleground;
 import dmangos.world.objects.gameobject : GameObject;
 import dmangos.world.session.opcodes : ChatType;
@@ -57,6 +58,15 @@ immutable uint[2] droppedFlags = [goSilverwingFlagDrop, goWarsongFlagDrop];
 
 /// The flag carried: the Alliance's (Silverwing Flag, 23335) and the Horde's (Warsong Flag, 23333).
 immutable uint[2] carriedFlagSpells = [23335, 23333];
+
+/**
+ * 3.3.5a: patch 3.2.0's "20 minute timer": then the side with more captures wins, on a tie the side that captured
+ * first; with none, no one. Its world states, as the client's WorldStateUI.dbc shows them: "Time Remaining: %4248w
+ * min." while 4247 is set.
+ */
+enum Duration timeLimit = 20.minutes;
+/// ditto
+enum uint stateTimerShown = 4247, stateTimerMinutes = 4248;
 
 /// The world states: each flag's state, the captures, their maximum, and the HUD's "holds the flag".
 enum uint stateFlagAlliance = 1545, stateFlagHorde = 1546, stateCapturesAlliance = 1581, stateCapturesHorde = 1582,
@@ -112,10 +122,14 @@ final class WarsongRules : BattlegroundRules
     Duration[2] dropLeft;     /// until side i's dropped flag goes home
     bool[2] respawning;       /// side i's flag is back after a capture ...
     Duration[2] respawnLeft;  /// ... in this long
+    Duration timeLeft;        /// 3.3.5a: until the time is up (`timeLimit`)
+    int firstCapture = -1;    /// 3.3.5a: the side that captured first
 
     override void transferState(ref BattlegroundState state)
     {
         state.transfer(carrier, dropped, dropLeft, respawning, respawnLeft);
+        static if (isWotlk)
+            state.transfer(timeLeft, firstCapture);
     }
 
     override void reset(Battleground copy)
@@ -142,10 +156,19 @@ final class WarsongRules : BattlegroundRules
         copy.graveyardTeams[graveyardMainHorde] = teamHordeLink;
         copy.graveyardTeams[graveyardFlagRoomAlliance] = teamInvalidLink;
         copy.graveyardTeams[graveyardFlagRoomHorde] = teamInvalidLink;
+        static if (isWotlk)
+        {
+            timeLeft = timeLimit;
+            copy.setWorldState(stateTimerShown, 1);
+            copy.setWorldState(stateTimerMinutes, cast(uint) timeLimit.total!"minutes");
+        }
     }
 
     override void tick(Battleground copy, Duration elapsed)
     {
+        static if (isWotlk)
+            if (timeLeft > Duration.zero && timeRunsOut(copy, elapsed))
+                return;
         foreach (ubyte side; 0 .. 2)
         {
             if (respawning[side])
@@ -385,6 +408,8 @@ private:
             copy.rewardHonorToTeam(captureKills, team);
         }
         const captures = copy.worldStates.get(captureStates[team], 0) + 1;
+        if (firstCapture < 0)
+            firstCapture = team;
         copy.setWorldState(captureStates[team], captures);
         copy.setWorldState(flagStates[team], flagOnBase);
         copy.setWorldState(hudStates[team], iconInvisible);
@@ -407,6 +432,22 @@ private:
             captureReward();
             respawnLeft[other] = flagRespawnTime;
         }
+    }
+
+    /// 3.3.5a: the clock goes on by `elapsed`, its minutes shown; true if the time is up and the battle over.
+    private bool timeRunsOut(Battleground copy, Duration elapsed)
+    {
+        timeLeft -= elapsed;
+        const shown = timeLeft > Duration.zero ? cast(uint) ((timeLeft.total!"seconds" + 59) / 60) : 0;
+        if (copy.worldStates.get(stateTimerMinutes, 0) != shown)
+            copy.setWorldState(stateTimerMinutes, shown);
+        if (timeLeft > Duration.zero)
+            return false;
+        const a = copy.worldStates.get(captureStates[0], 0), h = copy.worldStates.get(captureStates[1], 0);
+        const side = a != h ? (a > h ? 0 : 1) : firstCapture;
+        copy.setWorldState(stateTimerShown, 0);
+        copy.end(side < 0 ? Winner.none : Battleground.winnerOf(cast(Side) side));
+        return true;
     }
 
     /// `RespawnFlagAtBase`: side `side`'s flag at its base again (after a capture: both flags, said aloud).

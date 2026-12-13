@@ -640,6 +640,23 @@ final class Battlefield
                 me.spells.castSpell(info, SpellTargets(TargetFlags.self, me.state.guid), Yes.triggered, 0);
     }
 
+    /**
+     * The player holds `spell`'s auras for as long as its battleground wants (an area aura the battleground keeps on
+     * those in reach: 3.3.5a's Honorable Defender), their amounts the spell's base points.
+     */
+    package(dmangos.world) void holdAuraHere(uint spell)
+    {
+        import dmangos.world.spells.auras : makeAura;
+
+        if (const info = env.worldData.spells.spell(spell))
+        {
+            int[3] amounts;
+            foreach (i; 0 .. 3)
+                amounts[i] = info.basePoints[i] + (info.casting.dieSides[i] > 0 ? 1 : 0);
+            me.auras.add(makeAura(info, me.state.guid, me.state.level, -1, Yes.positive, amounts));
+        }
+    }
+
     /// Removes the player's aura of `spell`, if it has one.
     package(dmangos.world) void removeAuraHere(uint spell)
     {

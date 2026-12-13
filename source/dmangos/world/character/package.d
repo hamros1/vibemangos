@@ -989,6 +989,12 @@ final class Character : OnlinePlayer, Looter, BattlegroundParticipant, Achieveme
             battlefield.castHere(spell);
     }
 
+    void battlegroundHoldAura(uint spell)
+    {
+        if (state !is null)
+            battlefield.holdAuraHere(spell);
+    }
+
     bool battlegroundHasAura(uint spell)
     {
         return state !is null && state.auras.find(spell) !is null;
