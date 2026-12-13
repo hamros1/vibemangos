@@ -654,7 +654,7 @@ final class Dungeons
     package(dmangos.world) bool copyArriving;
 
     /// The same object and match data used for a clean handoff, captured without releasing the live map.
-    package const(ubyte)[] snapshotBattleground(Battleground copy)
+    package(dmangos.world) const(ubyte)[] snapshotBattleground(Battleground copy)
     {
         import dmangos.world.instances.battlegroundstate : BattlegroundState;
         import dmangos.world.cluster.migration : encodeBundle;
@@ -682,7 +682,7 @@ final class Dungeons
         return w.data;
     }
 
-    package void restoreBattleground(uint mapId, uint id, const(ubyte)[] bytes, uint formatVersion = 3)
+    package(dmangos.world) void restoreBattleground(uint mapId, uint id, const(ubyte)[] bytes, uint formatVersion = 3)
     {
         import dmangos.world.instances.battlegroundstate : BattlegroundState;
 
