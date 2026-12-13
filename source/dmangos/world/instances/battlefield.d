@@ -39,6 +39,9 @@ import dmangos.world.instances.eyeofthestorm : EyeRules;
 import dmangos.world.instances.participant : BattlegroundParticipant, BattlegroundResults;
 
 /// The battleground opcodes of a player in the world. See the module documentation.
+/// 3.3.5a: Arena - Dampening and Battleground - Dampening, 10% less healing done (patch 3.3.2).
+enum uint spellArenaDampening = 74_410, spellBattlegroundDampening = 74_411;
+
 final class Battlefield
 {
     import dmangos.cluster.services : ServiceHost;
@@ -205,6 +208,11 @@ final class Battlefield
         else // its copy runs elsewhere, or is gone: the queue frees the slot all the same
             services.call!(BattlegroundQueueHost.left)(BattlegroundLeft(battleground_.instance, me.state.guid,
                 sideOf(battleground_.team)));
+        static if (isWotlk)
+        {
+            removeAuraHere(spellArenaDampening);
+            removeAuraHere(spellBattlegroundDampening);
+        }
         const back = battleground_;
         battleground_ = BattlegroundData.init;
         save();
@@ -311,6 +319,8 @@ final class Battlefield
                 context.settleWrites(); // recovery must be able to find the character on this map
             }
             copy.arrived(me.state, sideOf(battleground_.team)); // its world states went with the map's packets
+            static if (isWotlk) // patch 3.3.2: "All healing abilities ... decreased in effectiveness by 10%"
+                castHere(isArena(copy.type) ? spellArenaDampening : spellBattlegroundDampening);
             sidesChanged(copy, env.clientData);
             me.pvp.updatePvP(Yes.state);
             me.flushPlayerChanges();
@@ -666,15 +676,21 @@ final class Battlefield
 
     /**
      * 3.3.5a: an arena's doors open: its buffs with 30 seconds or less left go, all but Invisibility's (patch 3.0.2's
-     * notes: buffs with "30 seconds or less remaining will be removed once the game starts").
+     * notes: buffs with "30 seconds or less remaining will be removed once the game starts"), and its rage and runic
+     * power are none (patch 3.0.8: "All rage and runic power are set to 0 when an Arena begins").
      */
-    package(dmangos.world) void removeShortBuffsHere()
+    package(dmangos.world) void arenaStartsHere()
     {
+        import dmangos.world.core.defines : Power, runicPower;
+
         enum uint invisibility = 32_612, fadingToInvisibility = 66;
         foreach (aura; me.state.auras.list.dup)
             if (aura.positive && !aura.passive && aura.duration > 0 && aura.duration <= 30_000
                 && aura.spell.id != invisibility && aura.spell.id != fadingToInvisibility)
                 me.auras.removeAura(aura);
+        me.state.values.setPower(Power.rage, 0u);
+        me.state.values.setPower(runicPower, 0u);
+        me.flushPlayerChanges();
     }
 
     /// Bonus honor on the scoreboard: `honor` gained from no kill; whether it counted.

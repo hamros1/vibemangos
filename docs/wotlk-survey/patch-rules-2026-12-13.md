@@ -26,6 +26,10 @@ own data. Where a source is only a page summary and not the verbatim text, the i
 | Creatures' blows from behind daze players (missing on every version until now); 3.3.5a: none at levels 1–5, half at 6–10 | 1.1.1, 1.2.0, 3.3.0 | combat `dazeChance`, ai.d `mayDaze` (a creature on another node's swing does not daze yet) |
 
 | Auction sale mails an hour late | 2.2.0 | postoffice.d `auctionMail` |
+| No armor changed during an arena match (EQUIP_ERR_NOT_DURING_ARENA_MATCH); nor in combat on any version (the check had read a constant) | 2.2.0 | inventory.d `canEquip`, arena.d |
+| Battleground and arena Dampening (74411, 74410): 10% less healing | 3.3.2 | battlefield.d `battlegroundArrived` |
+| Arena start: rage and runic power to 0 | 3.0.8 | battlefield.d `arenaStartsHere` |
+| Battleground invitations of 40 seconds (20 for one already in a battleground: not told apart) | 3.2.2 | bgqueue.d `inviteTime` |
 | Warsong Gulch: who drops a flag may not take it up again for 3 seconds (Recently Dropped Flag) | 2.3.0 | warsong.d |
 | Warsong Gulch: both flags carried 10 minutes, Focused Assault on the carriers; 15, Brutal Assault | 2.4.0 | warsong.d `assault` |
 
@@ -45,6 +49,10 @@ own data. Where a source is only a page summary and not the verbatim text, the i
 - Mount cast time, Hearthstone cooldown, riding levels and costs: client spell data and trainer data, per version.
 
 ## Not done
+
+- 3.3.3: honor from kills doubled: 3.3.5a's kill honor is TrinityCore 3.3.5's formula; whether it has the doubling in
+  it is not known here. Raid buffs at 100 yards (3.3.3) and Silence diminishing returns (3.0.8): the first from the
+  spells' radius data, the second there already (diminishing.d).
 
 - 2.4.0: a player dead 50 times in a battleground worth no honor for the rest of it (honor.d may not reach the
   battlefield: the reach lint).

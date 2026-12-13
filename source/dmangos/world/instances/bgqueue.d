@@ -144,8 +144,10 @@ enum BattlegroundStatus : ubyte
 enum uint bracketCount = isWotlk ? 16 : isTbc ? 7 : 6,
     queueSlots = 3;
 
-/// How long an invitation lasts, and when the invited are reminded.
-enum Duration inviteTime = 80.seconds, remindAfter = 60.seconds;
+/// How long an invitation lasts, and when the invited are reminded (with 20 seconds left). 3.3.5a's 40 seconds: patch
+/// 3.2.2's "reduced to 40 seconds when not already in a Battleground" (its 20 seconds for one already in one is not
+/// told apart here).
+enum Duration inviteTime = (isWotlk ? 40 : 80).seconds, remindAfter = (isWotlk ? 20 : 60).seconds;
 
 /// Invited players whose waits make the average wait.
 enum uint waitSamples = 10;

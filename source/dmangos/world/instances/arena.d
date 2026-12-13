@@ -64,7 +64,7 @@ final class ArenaRules : BattlegroundRules
                 c.battlegroundArenaMatch(on: true);
             static if (isWotlk)
                 if (auto c = copy.participant(guid))
-                    c.battlegroundRemoveShortBuffs();
+                    c.battlegroundArenaStarts();
         }
     }
 

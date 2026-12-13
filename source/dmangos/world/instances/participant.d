@@ -44,8 +44,8 @@ interface BattlegroundParticipant
     /// 2.4.3's arena entry: its cooldowns of 15 minutes or less are over.
     void battlegroundResetCooldowns();
 
-    /// 3.3.5a's arena start: its buffs with 30 seconds or less left go (but Invisibility).
-    void battlegroundRemoveShortBuffs();
+    /// 3.3.5a's arena start: short buffs go, and rage and runic power (`Battlefield.arenaStartsHere`).
+    void battlegroundArenaStarts();
 
     /// Out of the copy, back where it came from if `teleport`.
     void battlegroundLeave(Flag!"teleport" teleport);
