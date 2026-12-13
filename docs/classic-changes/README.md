@@ -51,7 +51,7 @@ It also has new talents, such as Retribution's Light's Verdict and Beseech the L
 | 2.5.4: no Hyjal/BT attunement, heroic keys at Honored | server |
 | Extra tier tokens from earlier tiers' bosses (2, then 3) | 2.4.3's own data: Gruul's and Magtheridon's Lairs, Serpentshrine Cavern and Tempest Keep bosses already drop three, the count Classic reached in 2.5.3 |
 | Badge catch-up: Badges from Kazzak, Doomwalker, Kara/Gruul/Mag/SSC/TK; their loot BoE; Primal Nether / Nether Vortex not soulbound | server |
-| All heroic bosses may drop epic gems; epic JC designs at Indormi | server: gems `heroic_epic_gem_percent` (the designs at Indormi: not built) |
+| All heroic bosses may drop epic gems; epic JC designs at Indormi | server: gems `heroic_epic_gem_percent`; the designs are 2.4.3's own: Indormi (23437) sells the 26 whose item data asks for Scale of the Sands (Friendly to Revered), the other 8 drop |
 | Seal of Blood / Vengeance for both factions (see above) | server |
 | Drums: Tinnitus debuff, one Leatherworker's drums per group (uncertain whether 2.4.3 has the spell) | server / partial |
 | No spell batching | server |
