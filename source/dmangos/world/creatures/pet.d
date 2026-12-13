@@ -46,6 +46,10 @@ enum PetSlot : uint
 /// 3.3.5a: 4, patch 3.0.2's "Stablemasters can now accommodate two additional pets").
 enum uint maxStableSlots = PetSlot.lastStable;
 
+/// A hunter's pet needs a quarter of the experience a player needs for its next level; 3.3.5a's 5% (patch 3.3.0:
+/// "Hunter pets now only need 5% of the experience a player needs", down from 10%).
+enum uint petXpDivisor = isWotlk ? 20 : 4;
+
 /// What an action bar button is: its type, in its top byte.
 enum ActiveState : ubyte
 {

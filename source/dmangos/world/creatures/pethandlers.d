@@ -339,10 +339,10 @@ final class Pets
         showPetStats(creature, full);
     }
 
-    /// The experience a pet needs for its next level: a quarter of what a player needs.
+    /// The experience a pet needs for its next level (`petXpDivisor`).
     private uint xpForLevel(uint level)
     {
-        return level < env.worldData.xpForNextLevel.length ? env.worldData.xpForNextLevel[level] / 4 : 0;
+        return level < env.worldData.xpForNextLevel.length ? env.worldData.xpForNextLevel[level] / petXpDivisor : 0;
     }
 
     /**

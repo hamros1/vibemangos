@@ -1,0 +1,47 @@
+# Patch-notes sweep: version rules still on 1.12's numbers (2026-12-13)
+
+These are rules that patches 2.0–3.3 changed, checked against code that might still run 1.12's numbers on 2.4.3 or
+3.3.5a. Sources: patch notes as warcraft.wiki.gg and Engadget's "WoW Archivist" reprints give them, and the clients'
+own data. Where a source is only a page summary and not the verbatim text, the item is marked "lead".
+
+## Done
+
+| Rule | Patch | Where |
+|---|---|---|
+| Breath: 60 s, 3 minutes on 3.3.5a | 3.0.2 | config.d `mirror_timer_breath_max` |
+| Pushback: casts +0.5 s for the first two hits; channels −25% of their whole time for the first two; then nothing | 3.0.2 | casting.d `nextPushback` |
+| Ghost and wisp speeds from their spells (3.3.5a: 50% and 75%) | 3.3.5a data | death.d `ghostSpeeds` |
+| Quest sharing at any distance, not in battlegrounds | 3.0.2 | questhandlers.d `sharedHere` |
+| Arena: buffs with 30 s or less left removed at the start, except Invisibility | 3.0.2 | arena.d `started` |
+| Four stable slots (the client's StableSlotPrices.dbc) | 3.0.2 | pet.d `maxStableSlots` |
+| A tamed beast more than five levels below the hunter comes up to five below | 3.0.2 | pethandlers.d `tameCreature` |
+| Riding in the Temple of Ahn'Qiraj | 3.0.2 | import-trinity.py (instance_template 531) |
+| Arathi Basin ends at 1600 (warning at 1400, TrinityCore's) | 3.2.0 | arathi.d (Eye of the Storm already had it) |
+| Warsong Gulch: 20-minute timer; then most captures, a tie to the side that captured first, none: no winner | 3.2.0 | warsong.d `timeRunsOut` (world states 4247/4248, as the client's WorldStateUI.dbc shows) |
+| Arena: no spells with a cooldown over 15 minutes (2.4.3) or of 10 minutes or more (3.3.5a) | 2.x, 3.3.0 | checks.d `usableInArena` |
+| A hunter pet needs 5% of a player's experience (a quarter before, as the code had it) | 3.3.0 | pet.d `petXpDivisor` |
+| Honorable Defender: +50% honor from kills within 25 yd of a base one's side holds (Arathi, Eye) | 3.2.0 | instances/honorabledefender.d; honor.d `MOD_HONOR_GAIN_PCT` |
+| Low-level health and mana regeneration: twice at level 1, normal by 15 | 3.3.0 | player.d `lowLevelRegen` |
+| Mage, priest and warlock melee glance like everyone's | 3.3.0 | combat `glanceAmount` |
+| Creatures' blows from behind daze players (missing on every version until now); 3.3.5a: none at levels 1–5, half at 6–10 | 1.1.1, 1.2.0, 3.3.0 | combat `dazeChance`, ai.d `mayDaze` (a creature on another node's swing does not daze yet) |
+
+## Already so
+
+- Druids and shamans use items in forms: 3.3.5a's potions carry neither the not-shapeshifted bit nor a stance.
+- Eye of the Storm at 1600 on 3.3.5a.
+- Gathering never fails (3.1.0): RULES-AUDIT row `checkTarget / openLock`.
+- Mount cast time, Hearthstone cooldown, riding levels and costs: client spell data and trainer data, per version.
+
+## Not done
+
+- Hunter traps arming in 1 s (3.0.2): a lead only, and 3.3.5a's trap objects say 2 s (data 7).
+- Totem range 30 yd and all totems physical (3.0.2): leads; the totems' spells carry their radius.
+- 3.1.0: ground mounts swim without dismounting; the Hearthstone at 30 minutes (data); badges and emblems to every
+  eligible member in the instance; alternate-currency refunds within 2 hours; mana regeneration from Intellect and
+  Spirit 40% lower (check the 3.3.5a regen formula); taunts sharing one diminishing category.
+- 3.2.0: Arathi and Eye capture time 8 s (the banner spell's cast); battleground experience and the opt-out;
+  Wintergrasp queue; instance lock extension (needs a character-DB column); mounts' cast time (data); dodge and
+  parry rating changes (data, gtCombatRatings); Replenishment 1% over 5 s (data).
+- 3.3.0: knockbacks don't dismount (they don't on any version here; whether 1.12's and 2.4.3's should is
+  unsourced); area damage capped at the spell's damage to 10 targets; taunt diminishing returns (immune after 5,
+  −35% each).

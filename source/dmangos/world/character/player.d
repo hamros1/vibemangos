@@ -782,7 +782,8 @@ final class PlayerState : InventoryOwner
                 const spirit = float(values.get!UNIT_FIELD_STAT0(Stat.spirit));
                 const first = spirit < 50 ? spirit : 50;
                 return (first * GameTables.of(gameTables.octRegenHp, data.classId, data.level)
-                    + (spirit - first) * GameTables.of(gameTables.regenHpPerSpirit, data.classId, data.level)) / 2;
+                    + (spirit - first) * GameTables.of(gameTables.regenHpPerSpirit, data.classId, data.level)) / 2
+                    * lowLevelRegen;
             }
         return healthRegenPerTick(cast(PlayerClass) data.classId, values.get!UNIT_FIELD_STAT0(Stat.spirit)) / 2;
     }
@@ -950,6 +951,13 @@ final class PlayerState : InventoryOwner
         return kept > 0 ? full * min(kept, 100) / 100.0f : 0;
     }
 
+    /// 3.3.5a: patch 3.3.0's "low-level health and mana regeneration increased by up to 200%, tapering to normal at
+    /// level 15": twice at level 1 (TrinityCore's reading too), a fourteenth less each level after.
+    private float lowLevelRegen() const
+    {
+        return isWotlk && data.level < 15 ? 1 + (15 - data.level) / 14.0f : 1;
+    }
+
     /// Mana per second from spirit, by class.
     float spiritManaPerSecond() const
     {
@@ -962,7 +970,8 @@ final class PlayerState : InventoryOwner
                 import std.math : sqrt;
                 import dmangos.world.data.clientdata : GameTables;
                 const intellect = float(values.get!UNIT_FIELD_STAT0(Stat.intellect));
-                return sqrt(intellect) * spirit * GameTables.of(gameTables.regenMpPerSpirit, data.classId, data.level);
+                return sqrt(intellect) * spirit * GameTables.of(gameTables.regenMpPerSpirit, data.classId, data.level)
+                    * lowLevelRegen;
             }
         float perTick;
         switch (cast(PlayerClass) data.classId)
