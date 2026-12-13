@@ -20,7 +20,7 @@ import std.typecons : Flag, No, Yes;
 import core.time : Duration, minutes, seconds;
 
 import dmangos.bytes : ByteWriter;
-import dmangos.clientversion : isWotlk;
+import dmangos.clientversion : isTbc, isWotlk;
 import dmangos.world.instances.battleground;
 import dmangos.world.objects.gameobject : GameObject;
 import dmangos.world.session.opcodes : ChatType;
@@ -67,6 +67,17 @@ immutable uint[2] carriedFlagSpells = [23335, 23333];
 enum Duration timeLimit = 20.minutes;
 /// ditto
 enum uint stateTimerShown = 4247, stateTimerMinutes = 4248;
+
+/// 2.4.3: "Recently Dropped Flag": patch 2.3.0's "will not allow you to pick up the flag again for 3 seconds".
+enum uint spellRecentlyDropped = 42_792;
+
+/**
+ * 2.4.3: patch 2.4.0's "when both flags are held, carriers take 50% more damage after about 10 minutes and 100% more
+ * after about 15": Focused Assault, then Brutal Assault, on both carriers while both flags are carried.
+ */
+enum uint spellFocusedAssault = 46_392, spellBrutalAssault = 46_393;
+/// ditto
+enum Duration focusedAfter = 10.minutes, brutalAfter = 15.minutes;
 
 /// The world states: each flag's state, the captures, their maximum, and the HUD's "holds the flag".
 enum uint stateFlagAlliance = 1545, stateFlagHorde = 1546, stateCapturesAlliance = 1581, stateCapturesHorde = 1582,
@@ -124,12 +135,16 @@ final class WarsongRules : BattlegroundRules
     Duration[2] respawnLeft;  /// ... in this long
     Duration timeLeft;        /// 3.3.5a: until the time is up (`timeLimit`)
     int firstCapture = -1;    /// 3.3.5a: the side that captured first
+    Duration bothCarried;     /// 2.4.3: how long both flags have been carried (`focusedAfter`)
+    ubyte assaults;           /// 2.4.3: 0 none yet, 1 Focused Assault given, 2 Brutal Assault
 
     override void transferState(ref BattlegroundState state)
     {
         state.transfer(carrier, dropped, dropLeft, respawning, respawnLeft);
         static if (isWotlk)
             state.transfer(timeLeft, firstCapture);
+        static if (isTbc)
+            state.transfer(bothCarried, assaults);
     }
 
     override void reset(Battleground copy)
@@ -169,6 +184,8 @@ final class WarsongRules : BattlegroundRules
         static if (isWotlk)
             if (timeLeft > Duration.zero && timeRunsOut(copy, elapsed))
                 return;
+        static if (isTbc)
+            assault(copy, elapsed);
         foreach (ubyte side; 0 .. 2)
         {
             if (respawning[side])
@@ -325,6 +342,10 @@ private:
         {
             if (copy.worldStates.get(flagStates[other], 0) != flagOnGround)
                 return;
+            static if (isTbc) // (patch 2.3.0: one who dropped it may not take it up for 3 seconds)
+                if (auto p = copy.participantOnline(who))
+                    if (p.battlegroundHasAura(spellRecentlyDropped))
+                        return;
             removeDropped(copy, other);
             copy.spawnEvent(other, 0, No.spawn);
             carrier[other] = who;
@@ -375,8 +396,11 @@ private:
                 continue;
             carrier[side] = 0;
             copy.removeAuraOf(who, carriedFlagSpells[side]);
+            endAssault(copy, who);
             if (copy.status != BattlegroundStatus.inProgress)
                 continue;
+            static if (isTbc)
+                copy.castOn(who, spellRecentlyDropped);
             const team = cast(ubyte)(1 - side);
             copy.setWorldState(flagStates[side], flagOnGround);
             copy.setWorldState(hudStates[team], iconInvisible);
@@ -400,6 +424,7 @@ private:
         copy.setWorldState(flagStates[other], flagOnBase);
         respawning[other] = true;
         copy.removeAuraOf(who, carriedFlagSpells[other]);
+        endAssault(copy, who);
         copy.playSound(soundCaptured[team]);
         void captureReward()
         {
@@ -431,6 +456,40 @@ private:
         {
             captureReward();
             respawnLeft[other] = flagRespawnTime;
+        }
+    }
+
+    /// 2.4.3: both flags carried `elapsed` longer: their carriers' Focused Assault, then Brutal Assault (`focusedAfter`).
+    private void assault(Battleground copy, Duration elapsed)
+    {
+        if (!carrier[0] || !carrier[1])
+        {
+            if (assaults) // (the one still carrying)
+                foreach (who; carrier)
+                    if (who)
+                        endAssault(copy, who);
+            bothCarried = Duration.zero;
+            assaults = 0;
+            return;
+        }
+        bothCarried += elapsed;
+        const due = bothCarried >= brutalAfter ? 2 : bothCarried >= focusedAfter ? 1 : 0;
+        for (; assaults < due; ++assaults)
+            foreach (who; carrier)
+            {
+                if (assaults == 1) // Brutal Assault in Focused Assault's place
+                    copy.removeAuraOf(who, spellFocusedAssault);
+                copy.castOn(who, assaults == 0 ? spellFocusedAssault : spellBrutalAssault);
+            }
+    }
+
+    /// 2.4.3: `who` carries a flag no longer: its assault goes.
+    private void endAssault(Battleground copy, ulong who)
+    {
+        static if (isTbc)
+        {
+            copy.removeAuraOf(who, spellFocusedAssault);
+            copy.removeAuraOf(who, spellBrutalAssault);
         }
     }
 
