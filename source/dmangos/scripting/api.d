@@ -1980,7 +1980,8 @@ struct SpellContext
         return host.hostAddThreat(creature, target, amount);
     }
 
-    /// A creature says the `script_texts` row `entry` (negative), with its sound and emote, at `target`.
+    /// A creature, or the player of the script, says the `script_texts` row `entry` (negative), with a creature's sound
+    /// and emote, at `target`.
     ActionResult say(EntityRef speaker, int entry, EntityRef target = EntityRef.init)
     {
         return host.hostSay(speaker, entry, target);

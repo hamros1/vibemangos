@@ -11,6 +11,8 @@ import dmangos.scripting.registry : ScriptHandle;
 import dmangos.world.creatures.dbscripts : DbScriptType, ScriptUnique;
 import dmangos.world.instances.scripthost : InstanceScript;
 import dmangos.world.core.map : Map;
+import dmangos.world.creatures.npcdata : BroadcastText;
+import dmangos.world.session.opcodes : ChatType;
 
 /// See the module documentation.
 interface ScriptWorld
@@ -38,6 +40,10 @@ interface ScriptWorld
     void signalWorld(uint map, EntityRef from, uint id, int value);
     /// The answer of the dungeon copy `instance`'s script to question `id`.
     int askDungeon(uint instance, EntityRef from, uint id);
+    /// The `script_texts` row `entry` (negative), or null.
+    const(BroadcastText)* scriptText(int entry);
+    /// How far a say, yell or emote of `type` is heard.
+    float listenRange(ChatType type);
 
     /// Whether the world database's condition `id` holds for `player`.
     bool conditionMet(uint id, ulong player);

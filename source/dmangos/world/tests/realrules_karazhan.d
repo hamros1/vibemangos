@@ -311,13 +311,44 @@ private void opera(WorldData data, ClientData client, int play)
     party.waitUntil(() => ask(operaState) == EncounterState.done, 5, "the play is won");
 }
 
+/// Nightbane: the urn wakes him, he flies in and fights; at 75% he rises, Rain of Bones calls five skeletons, and
+/// when they are dead he lands; no death in the air; dead on the ground, the fight is done.
+private void nightbane(WorldData data, ClientData client)
+{
+    auto party = new Party(data, client, karazhan, Position(-11145, -1895, 91.5));
+    party.keepAtFullHealth = true;
+    auto boss = party.mobs(17225)[0];
+    assert(boss.ai.behaviourName == "boss_nightbane");
+    party.world.scriptedEvent(10591, party.map, party.players[0].character.state.guid, 0);
+    party.waitUntil(() => party.heard(13647), 2, "an ancient being awakens");
+    party.waitUntil(() => boss.ai.inCombat, 120, "landed, he fights");
+    party.waitUntil(() => party.heard(13649), 3, "his aggro line");
+    party.hit(boss, boss.values.health * 27 / 100);
+    party.waitUntil(() => party.heard(20023), 3, "up at 75%");
+    party.hit(boss, boss.values.health);
+    party.tick();
+    assert(boss.values.health > 0, "no death in the air");
+    party.waitUntil(() => party.sawCast(37098), 60, "Rain of Bones");
+    party.waitUntil(() => party.heard(20021), 3, "a deep breath");
+    party.waitUntil(() => party.mobs(17261).length == 5, 3, "five skeletons");
+    foreach (skeleton; party.mobs(17261))
+        party.hit(skeleton, skeleton.values.health);
+    party.waitUntil(() => party.heard(13676) || party.heard(13677), 15, "he lands when they are dead (and his rain is over)");
+    party.waitUntil(() => !boss.scriptFlying, 60, "down on the ground");
+    party.tick();
+    party.hit(boss, boss.values.health);
+    party.tick();
+    assert(boss.values.health == 0, "dead on the ground");
+    assert(party.world.askDungeon(party.map.instanceId, EntityRef.init, 17225) == EncounterState.done);
+}
+
 void checkKarazhan(WorldData data, ClientData client)
 {
     import core.exception : AssertError;
     import std.stdio : stderr;
 
     bool passed = true;
-    foreach (check; [&attumen, &moroes, &maiden, &operaPlay, &curator, &terestian, &aran, &malchezaar])
+    foreach (check; [&attumen, &moroes, &maiden, &operaPlay, &curator, &terestian, &aran, &malchezaar, &nightbane])
         try
             check(data, client);
         catch (AssertError e)
