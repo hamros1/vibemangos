@@ -2019,6 +2019,8 @@ def travel(db, source, target):
         {'map': 't.map', 'max_players': '0', 'reset_delay': '0', 'ghost_entrance_map': '0', 'script_name': "''",
          'ghost_entrance_x': '0', 'mount_allowed': 't.allowMount', 'ghost_entrance_y': '0'},
         f'{source}.instance_template t', f't.map NOT IN (SELECT map FROM {target}.instance_template)')
+    # Patch 3.0.2: "Mounting is now permitted in Ahn'Qiraj" (the Temple; TrinityCore's row still forbids it).
+    db.run(f'UPDATE {target}.instance_template SET mount_allowed = 1 WHERE map = 531')
 
 
 def spell_targets(db, source, target):
