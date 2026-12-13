@@ -556,9 +556,8 @@ package(dmangos.world):
             glyphSlot = request.glyphSlot; // (3.3.5a: the socket a glyph's effect 74 goes in)
         if (me.crowdControl.charmed)
             return;
-        const bag = request.bag, slot = request.slot;
         auto targets = request.targets;
-        useInventoryItem(me.state.inventory[bag, slot], targets, handoff: true);
+        useInventoryItem(me.state.inventory[request.bag, request.slot], targets, handoff: true);
     }
 
     /// 3.3.5a: the glyph socket the last item used names (`ClientUseItem.glyphSlot`), for its effect 74.
@@ -638,9 +637,10 @@ package(dmangos.world):
         enum uint triggerOnUse = 0;
         const(SpellInfo)* spell;
         foreach (ref use; proto.details.spells)
-            if (use.id && use.trigger == triggerOnUse)
-                if ((spell = env.worldData.spells.spell(use.id)) !is null)
-                    break;
+            if (use.id && use.trigger == triggerOnUse && (spell = env.worldData.spells.spell(use.id)) !is null)
+                break;
+        static if (isWotlk) // (else its enchantment's: a tinker's, AzerothCore issues 28068, 25938)
+            spell = spell ? spell : me.itemUse.enchantmentUseSpell(item);
 
         if (spell !is null && handoff && me.itemUse.hasChargesLeft(item))
         {

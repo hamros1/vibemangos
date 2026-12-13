@@ -52,6 +52,7 @@ enum EnchantmentType : uint
     resistance = 4,
     stat = 5,
     totem = 6,
+    useSpell = 7, /// 3.3.5a: a spell the item is used for (engineering's tinkers: Nitro Boosts, Hyperspeed)
 }
 
 /// One effect of an enchantment.
@@ -130,7 +131,8 @@ struct EnchantmentBonus
                 if (isTbc && !isWotlk && attack >= 0 && attack < 3)
                     damage[attack] += e.amount * delayMs / 1000.0f;
                 break;
-            case EnchantmentType.none, EnchantmentType.combatSpell, EnchantmentType.equipSpell:
+            case EnchantmentType.none, EnchantmentType.combatSpell, EnchantmentType.equipSpell,
+                    EnchantmentType.useSpell:
                 break;
             }
     }

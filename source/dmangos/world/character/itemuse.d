@@ -134,6 +134,20 @@ final class ItemUse
         }
     }
 
+    /// 3.3.5a: the spell an enchantment of `item` is used for (`EnchantmentType.useSpell`: a tinker's); null if none.
+    package(dmangos.world) auto enchantmentUseSpell(const Item item)
+    {
+        import dmangos.world.character.enchantments : EnchantmentType, enchantmentSlots;
+
+        foreach (e; 0 .. enchantmentSlots)
+            if (const effects = item.enchantment(e) in env.worldData.enchantmentEffects)
+                foreach (ref effect; *effects)
+                    if (effect.type == EnchantmentType.useSpell && effect.arg)
+                        if (const spell = env.worldData.spells.spell(effect.arg))
+                            return spell;
+        return null;
+    }
+
     /// Whether every spell with charges of `item` has some left; if not, the use fails (`NO_CHARGES_REMAIN`).
     package(dmangos.world) bool hasChargesLeft(const Item item)
     {
