@@ -751,8 +751,12 @@ final class Dungeon
 
         const copy = instanceId;
         Position[] where;
+        uint[] copies; // each back into its own (a raid's lock keeps one out of another's)
         foreach (i; 0 .. party.length)
+        {
             where ~= player(i).position;
+            copies ~= party[i].session.character.instanceId;
+        }
         WorldConfig config;
         config.logoutDelay = 0;
         if (cluster)
@@ -803,7 +807,7 @@ final class Dungeon
         foreach (i, at; where)
         {
             party ~= w.character(cast(uint)(i + 1), format!"Delver%s"(cast(char)('a' + i)), classId, level, []);
-            port(party[$ - 1], mapId, at, copy);
+            port(party[$ - 1], mapId, at, copies[i]);
         }
         assert(party[0].session.character.instanceId == copy, "back in the same copy");
         map.random.seed(20_261_120);

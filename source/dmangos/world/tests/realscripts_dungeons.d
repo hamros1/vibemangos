@@ -121,6 +121,8 @@ unittest
     assert(d.map.near(trap.position, 20).length == 1, "near the device");
     assert(d.runUntil(() => suppressed(0) && suppressed(1), 6.seconds),
         format!"the same spawn pulses in both copies (%s, %s)"(suppressed(0), suppressed(1)));
+    // Into the first copy: its own save goes first (a raid's save keeps one out of another copy).
+    d.w.context.dungeons.revokeBind(d.party[1].session.state.guid, 469);
     d.port(d.party[1], 469, spot, d.instanceId);
     assert(d.party[1].session.character.instanceId == d.instanceId);
 
