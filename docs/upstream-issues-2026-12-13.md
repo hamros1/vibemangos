@@ -130,7 +130,7 @@ and AzerothCore (github.com/azerothcore/azerothcore-wotlk, 1911), triaged the sa
 Status as above. AC = AzerothCore, R2 = MaNGOS R2, CMW = CMaNGOS WotLK.
 
 Found on the way, not an issue's bug: Intervene intercepted nothing on 3.3.5a (its code was 2.4.3's alone; fixed);
-its 3.3.5a threat cut (59667, 10%) is not done. 3.3.5a's poisons proc on every hit (AC 25524, fixed). playwotlkworld's spell_proc was TBC-DB's alone (501 rows, none past
+its 3.3.5a threat cut (59667, 10% with each creature that fights the one guarded) is done too. 3.3.5a's poisons proc on every hit (AC 25524, fixed). playwotlkworld's spell_proc was TBC-DB's alone (501 rows, none past
 3.0's ids): 3.3.5a's trinkets and talents ran on the client's proc data, with no cooldown; TrinityCore's 508 rows
 for the rest are imported now (the 22 that ask a third family mask word are not).
 
