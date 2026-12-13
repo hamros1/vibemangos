@@ -29,7 +29,8 @@ import dmangos.content.karazhan : operaPlay;
 enum Tag operaState = tag!"karazhan.opera_state", operaDoor = tag!"karazhan.opera_door",
     operaBegin = tag!"karazhan.opera_begin", operaCue = tag!"karazhan.opera_cue",
     operaNow = tag!"karazhan.opera_now", seemsDead = tag!"karazhan.seems_dead", risen = tag!"karazhan.risen",
-    reviveRomulo = tag!"karazhan.revive_romulo", dieTogether = tag!"karazhan.die_together";
+    reviveRomulo = tag!"karazhan.revive_romulo", dieTogether = tag!"karazhan.die_together",
+    wolfNow = tag!"karazhan.wolf_now";
 
 enum : uint
 {
@@ -330,9 +331,7 @@ struct Grandmother
             return me.sendGossip(e.player, 9011, menu);
         default:
             me.closeGossip(e.player);
-            if (const wolf = me.summon(bigBadWolf, me.location))
-                me.signal(wolf, operaCue);
-            me.despawn();
+            me.signalDungeon(wolfNow); // (her copy puts the Wolf in her place: hers would go with her)
         }
     }
 }

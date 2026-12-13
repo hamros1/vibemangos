@@ -12,12 +12,12 @@ import dmangos.world.objects.movement : Position;
 private enum uint karazhan = 532;
 
 /// The trash within `radius` of `at` dies first, as a raid clears it (Barnes, Sebastian and the crowd's helper stay).
-private void clearTrash(Party party, Position at, float radius)
+private void clearTrash(Party party, Position at, float radius, const uint[] spare = null)
 {
     import std.algorithm.searching : canFind;
 
     foreach (c; party.map.creaturesNear(at, radius))
-        if (c.alive && ![16812u, 16811, 18654, 15687].canFind(c.spawn.entry))
+        if (c.alive && ![16812u, 16811, 18654, 15687].canFind(c.spawn.entry) && !spare.canFind(c.spawn.entry))
             party.hit(c, c.values.health);
     party.tick();
 }
@@ -59,13 +59,17 @@ private void moroes(WorldData data, ClientData client)
     auto host = party.mobs(15687)[0];
     assert(host.ai.behaviourName == "boss_moroes");
     party.tick();
+    clearTrash(party, Position(-10982, -1900, 81.8), 60, [17007u, 19872, 19873, 19874, 19875, 19876]);
     size_t guests;
     foreach (entry; [17007u, 19872, 19873, 19874, 19875, 19876])
         guests += party.mobs(entry).length;
     import std.format : format;
     assert(guests == 4, format("four of his six guests are seated, not %s", guests));
-    party.hit(host, 1);
-    party.waitUntil(() => host.ai.inCombat, 3, "he fights");
+    // (The guests die first, as a raid kills them: four of them at once outdamage the party's healing.)
+    foreach (entry; [17007u, 19872, 19873, 19874, 19875, 19876])
+        foreach (guest; party.mobs(entry))
+            party.hit(guest, guest.values.health);
+    party.waitUntil(() => host.ai.inCombat, 3, "a guest's fight brings Moroes");
     party.waitUntil(() => party.heard(15021), 5, "his aggro line");
     party.waitUntil(() => party.sawCast(29448) || !host.ai.inCombat, 45, "Vanish after 40 seconds");
     assert(host.ai.inCombat, format("Moroes left the fight before he vanished (%s health)", host.values.health));
@@ -87,6 +91,78 @@ private void maiden(WorldData data, ClientData client)
     party.hit(boss, 1);
     party.waitUntil(() => party.sawCast(29511), 50, "Repentance");
     party.waitUntil(() => party.heard(15080) || party.heard(13396), 3, "with one of its lines");
+}
+
+/// The Curator's flares come as he fights; Arcane Infusion below 15%.
+private void curator(WorldData data, ClientData client)
+{
+    auto party = new Party(data, client, karazhan, Position(-11185, -1873, 153.6));
+    party.keepAtFullHealth = true;
+    auto boss = party.mobs(15691)[0];
+    assert(boss.ai.behaviourName == "boss_curator");
+    party.hit(boss, 1);
+    party.waitUntil(() => party.heard(15055), 5, "his aggro line");
+    size_t flares()
+    {
+        size_t n;
+        foreach (entry; [17096u, 19781, 19782, 19783])
+            n += party.mobs(entry).length;
+        return n;
+    }
+    party.waitUntil(() => flares() > 0, 15, "an Astral Flare at 11 seconds");
+    party.hit(boss, boss.values.health * 87 / 100);
+    party.waitUntil(() => party.sawCast(30403) && party.heard(15060), 5, "Arcane Infusion under 15%");
+    party.hit(boss, boss.values.health);
+    party.waitUntil(() => party.heard(15057), 3, "his death line");
+    party.tick();
+    assert(party.world.askDungeon(party.map.instanceId, EntityRef.init, 15691) == EncounterState.done);
+}
+
+/// Terestian has Kil'rek beside him; Kil'rek dead, Broken Pact; his portals at 10 seconds; Sacrifice's chains.
+private void terestian(WorldData data, ClientData client)
+{
+    auto party = new Party(data, client, karazhan, Position(-11232, -1704, 179.3));
+    party.keepAtFullHealth = true;
+    auto boss = party.mobs(15688)[0];
+    assert(boss.ai.behaviourName == "boss_terestian_illhoof");
+    party.waitUntil(() => party.mobs(17229).length == 1, 3, "Kil'rek beside him");
+    party.hit(boss, 1);
+    party.waitUntil(() => party.heard(15141), 5, "his aggro line");
+    auto imp = party.mobs(17229)[0];
+    party.hit(imp, imp.values.health);
+    party.waitUntil(() => party.heard(13582) && party.sawCast(30065), 3, "Kil'rek dies, with Broken Pact");
+    party.waitUntil(() => party.sawCast(30171) && party.sawCast(30179), 15, "his two portals");
+    party.waitUntil(() => party.sawCast(30115), 50, "Sacrifice");
+    party.waitUntil(() => party.mobs(17248).length == 1, 3, "the Demon Chains");
+    auto chains = party.mobs(17248)[0];
+    party.hit(chains, chains.values.health);
+    party.waitUntil(() => party.mobs(17229).length == 1, 50, "Kil'rek back 45 seconds after his death");
+    party.hit(boss, boss.values.health);
+    party.waitUntil(() => party.heard(15137), 3, "his death line");
+    party.tick();
+    assert(party.world.askDungeon(party.map.instanceId, EntityRef.init, 15688) == EncounterState.done);
+}
+
+/// Aran's great spells begin with a blink; his elementals below 40%; a wipe takes them.
+private void aran(WorldData data, ClientData client)
+{
+    auto party = new Party(data, client, karazhan, Position(-11160, -1915, 232.1));
+    party.keepAtFullHealth = true;
+    auto boss = party.mobs(16524)[0];
+    assert(boss.ai.behaviourName == "boss_shade_of_aran");
+    party.hit(boss, 1);
+    party.waitUntil(() => party.heard(13529) || party.heard(15353) || party.heard(13530), 5, "his aggro line");
+    party.waitUntil(() => party.sawCast(29967), 12, "a blink for his first great spell");
+    party.waitUntil(() => party.sawCast(30004) || party.sawCast(29969) || party.sawCast(29979), 3,
+        "and the great spell");
+    party.hit(boss, boss.values.health * 65 / 100);
+    party.waitUntil(() => party.heard(13513) && party.mobs(17167).length > 0, 3, "his elementals below 40%");
+    party.hit(boss, boss.values.health);
+    party.waitUntil(() => party.heard(15345), 3, "his death line");
+    party.tick();
+    party.tick();
+    assert(party.mobs(17167).length == 0, "his elementals go with him");
+    assert(party.world.askDungeon(party.map.instanceId, EntityRef.init, 16524) == EncounterState.done);
 }
 
 /// The Opera's play is drawn when the first player enters, and kept.
@@ -124,6 +200,7 @@ private void opera(WorldData data, ClientData client, int play)
     assert(barnes.ai.behaviourName == "npc_barnes");
     void talk(Creature c, int option = -1)
     {
+        party.move(0, Position(c.position.x + 2, c.position.y, c.position.z));
         ByteWriter b;
         b.put(c.guid);
         if (option >= 0)
@@ -158,13 +235,12 @@ private void opera(WorldData data, ClientData client, int play)
         break;
     case 2:
         auto granny = party.mobs(17603)[0];
-        party.move(0, Position(granny.position.x + 2, granny.position.y, granny.position.z));
         talk(granny);
         talk(granny, 0);
         talk(granny, 0);
         talk(granny, 0);
-        party.waitUntil(() => party.mobs(17521).length == 1, 3, format("the Grandmother is the Wolf (she is still %s)",
-            party.mobs(17603).length ? "there" : "gone"));
+        party.waitUntil(() => party.mobs(17521).length == 1, 3, format("the Grandmother is the Wolf (%s wolves, %s grandmothers)",
+            party.mobs(17521).length, party.mobs(17603).length));
         auto wolf = party.mobs(17521)[0];
         party.waitUntil(() => party.heard(14212) && wolf.ai.inCombat, 5, "he shows himself and fights");
         party.hit(wolf, wolf.values.health);
@@ -194,7 +270,7 @@ void checkKarazhan(WorldData data, ClientData client)
     import std.stdio : stderr;
 
     bool passed = true;
-    foreach (check; [&attumen, &moroes, &maiden, &operaPlay])
+    foreach (check; [&attumen, &moroes, &maiden, &operaPlay, &curator, &terestian, &aran])
         try
             check(data, client);
         catch (AssertError e)

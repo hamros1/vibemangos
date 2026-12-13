@@ -25,8 +25,10 @@ module dmangos.content.karazhan;
 import std.algorithm.searching : canFind, countUntil;
 import core.time : Duration;
 import dmangos.scripting;
-import dmangos.content.karazhanopera : operaActors, operaBegin, operaCue, operaDoor, operaState, dorothee, roar,
-    tinhead, strawman, crone, bigBadWolf, grandmother, julianne, romulo;
+import dmangos.content.karazhanlibrary : aranTimeOver, astralFlares, chainsBroken, demonChains, kilrek, kilrekDied,
+    shadowOfAran, teleportCenter, waterElemental;
+import dmangos.content.karazhanopera : operaActors, operaBegin, operaCue, operaDoor, operaState, wolfNow, dorothee,
+    roar, tinhead, strawman, crone, bigBadWolf, grandmother, julianne, romulo;
 
 private enum : uint
 {
@@ -59,6 +61,8 @@ struct Karazhan
     ubyte play;          /// the Opera's: 1 The Wizard of Oz, 2 Red Riding Hood, 3 Romulo and Julianne
     bool hunterCalled;   /// a Servants' Quarters hunter came
     ubyte ozFallen;      /// the actors of Oz down: at four, the Crone
+    bool shadowRisen;    /// (transient) the Teleport Center is Aran's shadow
+    EntityRef terestianRef, centerRef; /// (transient) Terestian; Aran's Teleport Center, his shadow at time over
     @transient EntityRef midnightRef, moroesRef, attumenRef;
     @transient EntityRef[uint] doors;
     @transient EntityRef[] servantsAlive;
@@ -162,6 +166,20 @@ struct Karazhan
             play = cast(ubyte) e.value;
             copy.checkpoint();
         }
+        else if (e.id == wolfNow && e.from)
+        {
+            Location at;
+            if (!copy.locationOf(e.from, at))
+                return;
+            copy.despawn(e.from);
+            if (const wolf = copy.summon(bigBadWolf, at))
+                copy.signal(wolf, operaCue);
+        }
+        else if (e.id == aranTimeOver && centerRef)
+        {
+            shadowRisen = copy.changeEntry(centerRef, shadowOfAran);
+            copy.zoneCombat(centerRef);
+        }
         else if (e.id == operaDoor)
         {
             if (auto door = stageDoorLeft in doors)
@@ -225,6 +243,13 @@ struct Karazhan
                 seatGuests(copy);
             break;
         case attumen, attumenMounted: attumenRef = e.creature; break;
+        case terestian:
+            terestianRef = e.creature;
+            if (!e.summoned)
+                callKilrek(copy);
+            break;
+        case teleportCenter: centerRef = e.creature; break;
+        case demonChains: copy.castSpell(e.creature, 30206); break; // Demon Chains Passive
         default:
             if (!hunterCalled && !e.summoned && servants[].canFind(e.creature.entry)
                 && !servantsAlive.canFind(e.creature))
@@ -258,6 +283,16 @@ struct Karazhan
     void on(ref InstanceContext copy, const ref CreatureDied e)
     {
         const fight = fightOf(e.creature.entry);
+        if (e.creature.entry == kilrek)
+        {
+            copy.sayText(e.creature, 13582); // "Kil'rek, you wretched..." (his death)
+            if (terestianRef)
+                copy.signal(terestianRef, kilrekDied);
+        }
+        else if (e.creature.entry == demonChains && terestianRef)
+            copy.signal(terestianRef, chainsBroken);
+        else if (e.creature.entry == aran)
+            aranGone(copy);
         if ((e.creature.entry == dorothee || e.creature.entry == roar || e.creature.entry == tinhead
             || e.creature.entry == strawman) && ++ozFallen == 4)
             if (const hag = copy.summon(crone, Location(-10893.11, -1757.85, 90.55, 4.60)))
@@ -296,6 +331,8 @@ struct Karazhan
         if (fight < 0 || fights[fight] != EncounterState.inProgress)
             return;
         set(copy, fight, EncounterState.failed);
+        if (fight == Fight.curator || fight == Fight.terestian || fight == Fight.aran)
+            return middleFloorsWiped(copy, cast(Fight) fight);
         if (fight == Fight.moroes)
             seatGuests(copy);
         if (fight != Fight.attumen)
@@ -314,6 +351,36 @@ struct Karazhan
             if (state == EncounterState.inProgress)
                 state = EncounterState.notStarted;
         copy.checkpoint();
+    }
+
+    /// Kil'rek at Terestian's side, if he is not there.
+    private void callKilrek(ref InstanceContext copy)
+    {
+        EntityRef[1] found;
+        if (terestianRef && !copy.creaturesNear(Location(-11240.6, -1704.27, 179.32), kilrek, 60, found[]))
+            copy.castSpell(terestianRef, 30066); // Summon Imp
+    }
+    /// Aran's elementals go, and his shadow is a Teleport Center again.
+    private void aranGone(ref InstanceContext copy)
+    {
+        EntityRef[8] found;
+        foreach (elemental; found[0 .. copy.creaturesNear(Location(-11164.5, -1909.56, 232), waterElemental, 80, found[])])
+            copy.despawn(elemental);
+        if (centerRef && shadowRisen)
+            copy.changeEntry(centerRef, teleportCenter);
+        shadowRisen = false;
+    }
+    /// A wipe at the Curator (his flares go), Terestian (Kil'rek is back) or Aran.
+    private void middleFloorsWiped(ref InstanceContext copy, Fight fight)
+    {
+        if (fight == Fight.terestian)
+            return callKilrek(copy);
+        if (fight == Fight.aran)
+            return aranGone(copy);
+        EntityRef[16] found;
+        foreach (kind; astralFlares)
+            foreach (flare; found[0 .. copy.creaturesNear(Location(-11196.2, -1872.98, 153.55), kind, 80, found[])])
+                copy.despawn(flare);
     }
 
     /// One of the Servants' Quarters' hunters, where it lurks, with its emote.

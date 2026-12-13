@@ -20,6 +20,7 @@ static import dmangos.content.blackmorass;
 static import dmangos.content.oldhillsbrad;
 static import dmangos.content.karazhan;
 static import dmangos.content.karazhanopera;
+static import dmangos.content.karazhanlibrary;
 static import dmangos.content.auchenai;
 static import dmangos.content.sethekk;
 static import dmangos.content.shadowlabyrinth;
@@ -98,7 +99,7 @@ static import dmangos.content.wareffort; // the war effort
 version (ClientTbc) private alias tbcInstances = AliasSeq!(dmangos.content.ramparts, dmangos.content.bloodfurnace,
     dmangos.content.shatteredhalls, dmangos.content.slavepens, dmangos.content.underbog, dmangos.content.steamvault, dmangos.content.manatombs, dmangos.content.auchenai, dmangos.content.sethekk,
     dmangos.content.shadowlabyrinth, dmangos.content.mechanar, dmangos.content.arcatraz, dmangos.content.blackmorass,
-    dmangos.content.oldhillsbrad, dmangos.content.karazhan, dmangos.content.karazhanopera,
+    dmangos.content.oldhillsbrad, dmangos.content.karazhan, dmangos.content.karazhanopera, dmangos.content.karazhanlibrary,
     dmangos.content.tbcworld);
 else private alias tbcInstances = AliasSeq!();
 
