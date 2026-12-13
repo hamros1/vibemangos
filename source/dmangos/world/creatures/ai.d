@@ -12,6 +12,7 @@ module dmangos.world.creatures.ai;
 import dmangos.world.instances.encounterend : encounterEnded, endsEncounter;
 import dmangos.world.instances.titanrunes : titanRuneFight;
 import std.typecons : Flag, No, Yes;
+import std.random : Random;
 
 import dmangos.protocol.combat : attackStartPacket, attackStopPacket, attackerStateUpdate;
 import dmangos.world.core.map : Map;
@@ -1659,7 +1660,33 @@ private:
         if (d.damage)
             triggerCombatTimer(); // direct damage either way
         target.meleeHitBy(me.guid, d);
+        if (d.damage && target.alive)
+            mayDaze(target, other, hand);
         swingEffects(target, d.outcome, d.damage);
+    }
+
+    /// Its own rolls for dazes, apart from the map's: a daze rolled or not changes no other roll.
+    private static struct DazeRolls
+    {
+        bool seeded;
+        Random random;
+    }
+    private DazeRolls dazeRolls; /// ditto
+
+    /// A blow that hit `target` from behind may daze it (`dazeChance`).
+    private void mayDaze(UnitRef target, const Fighter victim, AttackType hand)
+    {
+        import std.random : uniform;
+        import dmangos.world.creatures.eventai : castBesideCurrent, castTriggered;
+
+        // (beside what it is casting: a blow does not interrupt its own cast)
+        const chance = dazeChance(me.fighter, victim, hand);
+        if (chance <= 0 || lore is null)
+            return;
+        if (!dazeRolls.seeded)
+            dazeRolls = DazeRolls(seeded: true, random: Random(cast(uint) me.guid));
+        if (uniform(0.0f, 100.0f, dazeRolls.random) < chance)
+            castSpell(lore.spellInfo(spellDazed), target.combatGuid, castTriggered | castBesideCurrent);
     }
 
     /// The target's node applied our swing and returned its result.

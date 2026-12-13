@@ -40,9 +40,9 @@ private GameObject door(Party p, uint entry)
     assert(false, "expected dungeon door");
 }
 
-private void clearRoom(Party p, uint boss)
+private void clearRoom(Party p, uint boss, float radius = 70)
 {
-    foreach (npc; p.map.creaturesNear(p.players[0].character.state.position, 70))
+    foreach (npc; p.map.creaturesNear(p.players[0].character.state.position, radius))
         if (npc.alive && npc.spawn.entry != boss) p.hit(npc, npc.values.health);
 }
 
@@ -60,7 +60,9 @@ private void blackheart(WorldData d, ClientData c, bool heroic)
     auto boss = p.mobs(18667)[0];
     auto gate = door(p, 183296);
     assert(gate.goState != goStateActive);
-    clearRoom(p, 18667);
+    // The Cabal beyond the room come in and fill a player's 16 debuff slots on some rolls; Incite Chaos's charm then
+    // has none.
+    clearRoom(p, 18667, 150);
     engageParty(p, 18667);
     p.waitUntil(() {
         foreach (s; p.players) if (!s.character.state.auras.find(33684)) return false;

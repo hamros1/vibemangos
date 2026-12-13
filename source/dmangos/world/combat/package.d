@@ -15,7 +15,7 @@ import std.random : Random, uniform;
 
 import dmangos.bytes : ByteWriter;
 import dmangos.world.objects.movement : Position;
-import dmangos.clientversion : isTbc;
+import dmangos.clientversion : isTbc, isWotlk;
 public import dmangos.world.character.stats : AttackType;
 
 /// Flags of a swing in `SMSG_ATTACKERSTATEUPDATE`.
@@ -671,6 +671,29 @@ private int cappedSkillGap(const Fighter attacker, const Fighter victim, AttackT
     return int(defenseSkillValue(victim, attacker)) - int(skill < cap ? skill : cap);
 }
 
+/**
+ * The percent chance a creature's blow from behind dazes a player (Dazed, `spellDazed`): warcraft.wiki.gg "Daze": 20%
+ * against an equal level, less below level 30 (patch 1.1.1; "a level 10 player vs a level 10 mob has about 7%":
+ * 0.65 a level plus a half, the line both CMaNGOS and TrinityCore draw through it), less from lower mobs and more from
+ * higher (patch 1.2.0: four times the miss table's 0.04 a point of skill, CMaNGOS's), 0 to 40%. 3.3.5a: none at levels
+ * 1 to 5 and less at 6 to 10 (patch 3.3.0; how much less no source says: half here).
+ */
+enum uint spellDazed = 1604; /// "Dazed" in each version's Spell.dbc (3.3.5a's: it also dismounts)
+
+/// ditto
+float dazeChance(const Fighter attacker, const Fighter victim, AttackType type) pure nothrow @nogc @safe
+{
+    if (attacker.player || attacker.playerControlled || !victim.player || hasInArc(victim.position, attacker.position))
+        return 0;
+    if (isWotlk && victim.level <= 5)
+        return 0;
+    float chance = victim.level < 30 ? 0.65f * victim.level + 0.5f : 20;
+    chance -= skillGap(attacker, victim, type) * 0.04f * 4;
+    if (isWotlk && victim.level <= 10)
+        chance /= 2;
+    return chance < 0 ? 0 : chance > 40 ? 40 : chance;
+}
+
 /// Whether `victim` is a creature to the attack table: a monster, not a player nor a player's pet.
 private bool isMob(const Fighter victim) pure nothrow @nogc @safe
 {
@@ -1071,7 +1094,8 @@ uint glanceAmount(const Fighter attacker, const Fighter victim, AttackType type,
         const difference = int(defenseSkillValue(victim, attacker)) - int(weaponSkillValue(attacker, type, victim));
     if (difference < 0)
         return damage;
-    const caster = isWandUser(attacker.classId) && attacker.player;
+    // (3.3.5a: patch 3.3.0's "Mage, warlock and priest melee attacks no longer have increased glancing" blows)
+    const caster = !isWotlk && isWandUser(attacker.classId) && attacker.player;
     const baseHighEnd = caster ? 0.9f : 1.2f, baseLowEnd = caster ? 0.6f : 1.3f, maxLowEnd = caster ? 0.6f : 0.91f;
     float highEnd = baseHighEnd - 0.03f * difference;
     float lowEnd = baseLowEnd - 0.05f * difference;
@@ -1743,4 +1767,29 @@ unittest
     assert(!detects(monster, rogue, 20) && detects(monster, rogue, 20, true), "9 yards: not seen, but on its guard");
     rogue.stealthed = false;
     assert(detects(monster, rogue, 20), "not stealthed: seen");
+}
+
+// A creature's blow dazes only from behind: 20% at an equal level from 30, about 7% at 10 (3.3.5a: half of that), none
+// at 5 on 3.3.5a, more from a higher creature, never over 40%.
+unittest
+{
+    import std.math : isClose;
+
+    auto player = testPlayer(60), monster = testCreature(60);
+    assert(dazeChance(monster, player, AttackType.mainHand) == 0, "in front");
+    monster.position = Position(-2, 0, 0, 0);
+    assert(isClose(dazeChance(monster, player, AttackType.mainHand), 20));
+    assert(dazeChance(player, monster, AttackType.mainHand) == 0, "players do not daze");
+    monster = testCreature(63);
+    monster.position = Position(-2, 0, 0, 0);
+    assert(dazeChance(monster, player, AttackType.mainHand) > 20);
+    monster.level = 120;
+    assert(dazeChance(monster, player, AttackType.mainHand) == 40);
+    player = testPlayer(10);
+    monster = testCreature(10);
+    monster.position = Position(-2, 0, 0, 0);
+    assert(isClose(dazeChance(monster, player, AttackType.mainHand), isWotlk ? 3.5 : 7));
+    player = testPlayer(5);
+    monster.level = 5;
+    assert((dazeChance(monster, player, AttackType.mainHand) == 0) == isWotlk);
 }
