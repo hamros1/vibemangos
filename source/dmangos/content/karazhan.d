@@ -27,6 +27,7 @@ import core.time : Duration;
 import dmangos.scripting;
 import dmangos.content.karazhanlibrary : aranTimeOver, astralFlares, chainsBroken, demonChains, kilrek, kilrekDied,
     shadowOfAran, teleportCenter, waterElemental;
+import dmangos.content.karazhantop : malchezaarsAxes, netherspiteInfernal;
 import dmangos.content.karazhanopera : operaActors, operaBegin, operaCue, operaDoor, operaState, wolfNow, dorothee,
     roar, tinhead, strawman, crone, bigBadWolf, grandmother, julianne, romulo;
 
@@ -293,6 +294,8 @@ struct Karazhan
             copy.signal(terestianRef, chainsBroken);
         else if (e.creature.entry == aran)
             aranGone(copy);
+        else if (e.creature.entry == malchezaar)
+            terraceCleared(copy);
         if ((e.creature.entry == dorothee || e.creature.entry == roar || e.creature.entry == tinhead
             || e.creature.entry == strawman) && ++ozFallen == 4)
             if (const hag = copy.summon(crone, Location(-10893.11, -1757.85, 90.55, 4.60)))
@@ -333,6 +336,8 @@ struct Karazhan
         set(copy, fight, EncounterState.failed);
         if (fight == Fight.curator || fight == Fight.terestian || fight == Fight.aran)
             return middleFloorsWiped(copy, cast(Fight) fight);
+        if (fight == Fight.malchezaar)
+            return terraceCleared(copy);
         if (fight == Fight.moroes)
             seatGuests(copy);
         if (fight != Fight.attumen)
@@ -369,6 +374,14 @@ struct Karazhan
         if (centerRef && shadowRisen)
             copy.changeEntry(centerRef, teleportCenter);
         shadowRisen = false;
+    }
+    /// Malchezaar's infernals and axes go, at his death or a wipe.
+    private void terraceCleared(ref InstanceContext copy)
+    {
+        EntityRef[32] found;
+        foreach (kind; [netherspiteInfernal, malchezaarsAxes])
+            foreach (it; found[0 .. copy.creaturesNear(Location(-10926.3, -2011.54, 275.69), kind, 100, found[])])
+                copy.despawn(it);
     }
     /// A wipe at the Curator (his flares go), Terestian (Kil'rek is back) or Aran.
     private void middleFloorsWiped(ref InstanceContext copy, Fight fight)

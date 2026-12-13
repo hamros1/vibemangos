@@ -153,7 +153,8 @@ private void aran(WorldData data, ClientData client)
     party.hit(boss, 1);
     party.waitUntil(() => party.heard(13529) || party.heard(15353) || party.heard(13530), 5, "his aggro line");
     party.waitUntil(() => party.sawCast(29967), 12, "a blink for his first great spell");
-    party.waitUntil(() => party.sawCast(30004) || party.sawCast(29969) || party.sawCast(29979), 3,
+    // (Flame Wreath takes 5 seconds to cast, Summon Blizzard 2; the Massive Magnetic Pull is at once)
+    party.waitUntil(() => party.sawCast(30004) || party.sawCast(29969) || party.sawCast(29979), 7,
         "and the great spell");
     party.hit(boss, boss.values.health * 65 / 100);
     party.waitUntil(() => party.heard(13513) && party.mobs(17167).length > 0, 3, "his elementals below 40%");
@@ -163,6 +164,31 @@ private void aran(WorldData data, ClientData client)
     party.tick();
     assert(party.mobs(17167).length == 0, "his elementals go with him");
     assert(party.world.askDungeon(party.map.instanceId, EntityRef.init, 16524) == EncounterState.done);
+}
+
+/// Malchezaar: Enfeeble then Shadow Nova; his axes below 60%, thrown below 30%; an infernal; a wipe takes them.
+private void malchezaar(WorldData data, ClientData client)
+{
+    auto party = new Party(data, client, karazhan, Position(-10916, -2011, 275.7));
+    party.keepAtFullHealth = true;
+    auto boss = party.mobs(15690)[0];
+    assert(boss.ai.behaviourName == "boss_malchezaar");
+    party.hit(boss, 1);
+    party.waitUntil(() => party.heard(15127), 5, "his aggro line");
+    party.waitUntil(() => party.mobs(17646).length > 0, 25, "an infernal at 20 seconds");
+    party.waitUntil(() => party.sawCast(30843), 15, "Enfeeble at 30 seconds");
+    party.waitUntil(() => party.sawCast(30852), 10, "Shadow Nova after it");
+    party.hit(boss, boss.values.health * 45 / 100);
+    party.waitUntil(() => party.sawCast(30857) && party.heard(15341), 5, "his axes below 60%");
+    party.hit(boss, boss.values.health * 55 / 100);
+    party.waitUntil(() => party.sawCast(30891) && party.heard(15342), 5, "thrown below 30%");
+    party.waitUntil(() => party.mobs(17650).length > 0, 3, "the axes fight on their own");
+    party.hit(boss, boss.values.health);
+    party.waitUntil(() => party.heard(15123), 3, "his death line");
+    party.tick();
+    party.tick();
+    assert(party.mobs(17646).length == 0 && party.mobs(17650).length == 0, "his infernals and axes go with him");
+    assert(party.world.askDungeon(party.map.instanceId, EntityRef.init, 15690) == EncounterState.done);
 }
 
 /// The Opera's play is drawn when the first player enters, and kept.
@@ -193,7 +219,7 @@ private void opera(WorldData data, ClientData client, int play)
     auto host = party.mobs(15687)[0];
     party.hit(host, host.values.health);
     party.waitUntil(() => ask(15687) == EncounterState.done, 5, "Moroes dies first");
-    clearTrash(party, Position(-10893, -1770, 90.6), 70);
+    clearTrash(party, Position(-10893, -1770, 90.6), 150);
     party.world.signalDungeon(party.map.instanceId, EntityRef.init, operaChoose, play);
     assert(ask(operaPlay) == play);
     auto barnes = party.mobs(16812)[0];
@@ -239,8 +265,9 @@ private void opera(WorldData data, ClientData client, int play)
         talk(granny, 0);
         talk(granny, 0);
         talk(granny, 0);
-        party.waitUntil(() => party.mobs(17521).length == 1, 3, format("the Grandmother is the Wolf (%s wolves, %s grandmothers)",
-            party.mobs(17521).length, party.mobs(17603).length));
+        party.waitUntil(() => party.mobs(17521).length == 1, 3, format("the Grandmother is the Wolf (%s wolves, %s grandmothers, opera %s, heard %s, at %s)",
+            party.mobs(17521).length, party.mobs(17603).length, ask(operaState), party.heard(14212),
+            party.players[0].character.state.position));
         auto wolf = party.mobs(17521)[0];
         party.waitUntil(() => party.heard(14212) && wolf.ai.inCombat, 5, "he shows himself and fights");
         party.hit(wolf, wolf.values.health);
@@ -270,7 +297,7 @@ void checkKarazhan(WorldData data, ClientData client)
     import std.stdio : stderr;
 
     bool passed = true;
-    foreach (check; [&attumen, &moroes, &maiden, &operaPlay, &curator, &terestian, &aran])
+    foreach (check; [&attumen, &moroes, &maiden, &operaPlay, &curator, &terestian, &aran, &malchezaar])
         try
             check(data, client);
         catch (AssertError e)
