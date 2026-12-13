@@ -1,0 +1,214 @@
+/// Karazhan's encounters on the 2.4.3 Spell.dbc and imported world, with in-memory characters.
+module dmangos.world.tests.realrules_karazhan;
+
+version (ClientTbc):
+
+import dmangos.world.tests.encountertestparty : Party;
+import dmangos.world.data.clientdata : ClientData;
+import dmangos.world.data.worlddata : WorldData;
+import dmangos.scripting.api : EncounterState, EntityRef;
+import dmangos.world.objects.movement : Position;
+
+private enum uint karazhan = 532;
+
+/// The trash within `radius` of `at` dies first, as a raid clears it (Barnes, Sebastian and the crowd's helper stay).
+private void clearTrash(Party party, Position at, float radius)
+{
+    import std.algorithm.searching : canFind;
+
+    foreach (c; party.map.creaturesNear(at, radius))
+        if (c.alive && ![16812u, 16811, 18654, 15687].canFind(c.spawn.entry))
+            party.hit(c, c.values.health);
+    party.tick();
+}
+
+/// Midnight calls Attumen at 95%; at 25% she mounts him, and the mounted Huntsman's death ends the fight.
+private void attumen(WorldData data, ClientData client)
+{
+    import std.format : format;
+
+    auto party = new Party(data, client, karazhan, Position(-11110, -1925, 49.3));
+    party.keepAtFullHealth = true;
+    auto steed = party.mobs(16151)[0];
+    assert(steed.ai.behaviourName == "boss_midnight", "Midnight has her script");
+    party.hit(steed, steed.values.health * 6 / 100);
+    party.waitUntil(() => party.mobs(15550).length == 1, 10, "Midnight summons Attumen at 95%");
+    party.waitUntil(() => party.heard(13459) || party.heard(15378) || party.heard(15379), 5, "Attumen appears, saying so");
+    party.waitUntil(() => party.heard(13439), 5, "Midnight calls for her master");
+    auto huntsman = party.mobs(15550)[0];
+    party.hit(huntsman, huntsman.values.health * 80 / 100);
+    party.waitUntil(() => party.sawCast(29770), 10, "Midnight casts Mount at him");
+    party.waitUntil(() => party.mobs(16152).length == 1, 30, "at 25% Attumen mounts Midnight");
+    party.waitUntil(() => party.mobs(16151).length == 0 && party.mobs(15550).length == 0, 5, "both are gone");
+    auto mounted = party.mobs(16152)[0];
+    assert(mounted.values.health < mounted.values.maxHealth * 95 / 100, "mounted with the higher one's health");
+    party.hit(mounted, mounted.values.health);
+    party.waitUntil(() => party.heard(13462), 5, "his death line");
+    party.tick();
+    const state = party.world.askDungeon(party.map.instanceId, EntityRef.init, 15550);
+    assert(state == EncounterState.done, format("the fight is won, not %s", state));
+}
+
+/// Moroes dines with four of his six guests, who fight with him; under 30% he enrages.
+private void moroes(WorldData data, ClientData client)
+{
+    import std.format : format;
+
+    auto party = new Party(data, client, karazhan, Position(-10982, -1900, 81.8));
+    party.keepAtFullHealth = true;
+    auto host = party.mobs(15687)[0];
+    assert(host.ai.behaviourName == "boss_moroes");
+    party.tick();
+    size_t guests;
+    foreach (entry; [17007u, 19872, 19873, 19874, 19875, 19876])
+        guests += party.mobs(entry).length;
+    import std.format : format;
+    assert(guests == 4, format("four of his six guests are seated, not %s", guests));
+    party.hit(host, 1);
+    party.waitUntil(() => host.ai.inCombat, 3, "he fights");
+    party.waitUntil(() => party.heard(15021), 5, "his aggro line");
+    party.waitUntil(() => party.sawCast(29448) || !host.ai.inCombat, 45, "Vanish after 40 seconds");
+    assert(host.ai.inCombat, format("Moroes left the fight before he vanished (%s health)", host.values.health));
+    party.waitUntil(() => party.sawCast(37066), 15, "Garrote on the one he made taunt him");
+    party.hit(host, host.values.health * 75 / 100);
+    party.waitUntil(() => party.sawCast(37023), 5, "Enrage under 30%");
+    party.hit(host, host.values.health);
+    party.waitUntil(() => party.world.askDungeon(party.map.instanceId, EntityRef.init, 15687) == EncounterState.done, 5,
+        "his death ends the encounter");
+}
+
+/// Maiden of Virtue speaks as she casts Repentance (her spell list's).
+private void maiden(WorldData data, ClientData client)
+{
+    auto party = new Party(data, client, karazhan, Position(-10945, -2085, 92.8));
+    party.keepAtFullHealth = true;
+    auto boss = party.mobs(16457)[0];
+    assert(boss.ai.behaviourName == "boss_maiden_of_virtue");
+    party.hit(boss, 1);
+    party.waitUntil(() => party.sawCast(29511), 50, "Repentance");
+    party.waitUntil(() => party.heard(15080) || party.heard(13396), 3, "with one of its lines");
+}
+
+/// The Opera's play is drawn when the first player enters, and kept.
+private void operaPlay(WorldData data, ClientData client)
+{
+    import dmangos.content.karazhan : operaPlay;
+
+    auto party = new Party(data, client, karazhan, Position(-10866, -1790, 90.6));
+    const play = party.world.askDungeon(party.map.instanceId, EntityRef.init, operaPlay.id);
+    assert(play >= 1 && play <= 3, "one of the three plays");
+}
+
+/// Barnes, once Moroes is dead, stages the copy's play; each play is won as it is (Oz's four then the Crone, the
+/// Grandmother's Wolf, Julianne and Romulo falling together).
+private void opera(WorldData data, ClientData client, int play)
+{
+    import std.format : format;
+
+    import dmangos.bytes : ByteWriter;
+    import dmangos.content.karazhan : operaChoose, operaPlay;
+    import dmangos.content.karazhanopera : operaState;
+    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.world.creatures.creature : Creature;
+
+    auto party = new Party(data, client, karazhan, Position(-10862, -1781, 90.6));
+    party.keepAtFullHealth = true;
+    auto ask(uint id) { return party.world.askDungeon(party.map.instanceId, EntityRef.init, id); }
+    auto host = party.mobs(15687)[0];
+    party.hit(host, host.values.health);
+    party.waitUntil(() => ask(15687) == EncounterState.done, 5, "Moroes dies first");
+    clearTrash(party, Position(-10893, -1770, 90.6), 70);
+    party.world.signalDungeon(party.map.instanceId, EntityRef.init, operaChoose, play);
+    assert(ask(operaPlay) == play);
+    auto barnes = party.mobs(16812)[0];
+    assert(barnes.ai.behaviourName == "npc_barnes");
+    void talk(Creature c, int option = -1)
+    {
+        ByteWriter b;
+        b.put(c.guid);
+        if (option >= 0)
+        {
+            b.put(uint(0));
+            b.put(uint(option));
+        }
+        party.players[0].fromHome(option < 0 ? Opcode.CMSG_GOSSIP_HELLO : Opcode.CMSG_GOSSIP_SELECT_OPTION, b.data.dup);
+        party.tick();
+    }
+    talk(barnes);
+    talk(barnes, 0); // "I'm not an actor."
+    talk(barnes, 0); // "Ok, I'll give it a try, then."
+    party.waitUntil(() => party.heard(14056), 3, "Barnes is glad");
+    party.waitUntil(() => ask(operaState) == EncounterState.inProgress, 150, "he walks, introduces the play, and it begins");
+    final switch (ask(operaPlay))
+    {
+    case 1:
+        foreach (entry; [17535u, 17546, 17547, 17543])
+            party.waitUntil(() => party.mobs(entry).length == 1, 3, "the cast of Oz is on stage");
+        party.waitUntil(() => party.mobs(17543).length == 0 || party.mobs(17543)[0].ai.inCombat, 45,
+            "the Strawman, the last but one, enters");
+        foreach (entry; [17535u, 17546, 17547, 17543])
+            foreach (actor; party.mobs(entry))
+                party.hit(actor, actor.values.health);
+        party.waitUntil(() => party.mobs(18168).length == 1, 5, "the Crone comes when all four are down");
+        auto hag = party.mobs(18168)[0];
+        party.waitUntil(() => hag.ai.inCombat || !hag.alive, 15,
+            format("she enters after her line (heard it: %s, flags %x)", party.heard(15050) || party.heard(15332),
+                hag.values.unitFlags));
+        party.hit(hag, hag.values.health);
+        break;
+    case 2:
+        auto granny = party.mobs(17603)[0];
+        party.move(0, Position(granny.position.x + 2, granny.position.y, granny.position.z));
+        talk(granny);
+        talk(granny, 0);
+        talk(granny, 0);
+        talk(granny, 0);
+        party.waitUntil(() => party.mobs(17521).length == 1, 3, format("the Grandmother is the Wolf (she is still %s)",
+            party.mobs(17603).length ? "there" : "gone"));
+        auto wolf = party.mobs(17521)[0];
+        party.waitUntil(() => party.heard(14212) && wolf.ai.inCombat, 5, "he shows himself and fights");
+        party.hit(wolf, wolf.values.health);
+        break;
+    case 3:
+        auto her = party.mobs(17534)[0];
+        party.waitUntil(() => her.ai.inCombat, 12, "Julianne enters");
+        party.hit(her, her.values.health);
+        party.waitUntil(() => party.sawCast(30907) && party.heard(15072), 3, "she drinks poison");
+        party.waitUntil(() => party.mobs(17533).length == 1, 15, "Romulo comes");
+        auto him = party.mobs(17533)[0];
+        party.hit(him, him.values.health);
+        party.waitUntil(() => party.heard(15078), 3, "he falls");
+        party.waitUntil(() => party.heard(15073), 12, "she rises, and raises him");
+        party.hit(her, her.values.health);
+        party.hit(him, him.values.health);
+        party.waitUntil(() => party.mobs(17534).length == 0 && party.mobs(17533).length == 0, 12,
+            "both down at once: both die");
+        break;
+    }
+    party.waitUntil(() => ask(operaState) == EncounterState.done, 5, "the play is won");
+}
+
+void checkKarazhan(WorldData data, ClientData client)
+{
+    import core.exception : AssertError;
+    import std.stdio : stderr;
+
+    bool passed = true;
+    foreach (check; [&attumen, &moroes, &maiden, &operaPlay])
+        try
+            check(data, client);
+        catch (AssertError e)
+        {
+            stderr.writeln(e);
+            passed = false;
+        }
+    foreach (play; 1 .. 4)
+        try
+            opera(data, client, play);
+        catch (AssertError e)
+        {
+            stderr.writeln("Opera play ", play, ": ", e);
+            passed = false;
+        }
+    assert(passed, "Karazhan encounter assertions failed");
+}
