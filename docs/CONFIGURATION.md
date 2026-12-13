@@ -97,7 +97,7 @@ Redirected logs are plain text. Set `NO_COLOR=1` to disable colors in a terminal
 | `max_player_level` | the level cap | `60` (2.4.3: `70`, 3.3.5a: `80`) |
 | `movement_speed_check`, `movement_speed_tolerance`, `movement_speed_slack` | the movement check: allow this factor over running speed, plus these yards | `true`, `1.5`, `15` |
 | `rate_damage_fall` | falling damage rate | `1` |
-| `mirror_timer_fatigue_max`, `mirror_timer_breath_max`, `mirror_timer_environmental_max` | seconds in deep water, under water and in lava before they hurt | `60`, `60`, `1` |
+| `mirror_timer_fatigue_max`, `mirror_timer_breath_max`, `mirror_timer_environmental_max` | seconds in deep water, under water and in lava before they hurt | `60`, `60` (3.3.5a: `180`, patch 3.0.2), `1` |
 | `environmental_damage_min`, `environmental_damage_max` | lava's damage each time | `605`, `610` |
 | `start_player_level`, `start_gm_level`, `start_player_money` | new characters' level; their level on moderator accounts and up; their money in copper | `1`, `1`, `0` |
 | `max_primary_trade_skill`, `trade_skill_gm_ignore_max_primary` | primary professions a character may learn; the staff rank from which the limit is ignored | `2`, `4` |

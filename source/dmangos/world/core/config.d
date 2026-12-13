@@ -265,9 +265,10 @@ struct WorldConfig
     /// `Rate.Damage.Fall`: falling damage (`dmangos.world.character.environment`).
     @JsonName("rate_damage_fall") float rateDamageFall = 1;
     /// `MirrorTimer.Fatigue.Max`, `MirrorTimer.Breath.Max`, `MirrorTimer.Environmental.Max`: seconds in deep water,
-    /// under water and in lava before they hurt.
+    /// under water and in lava before they hurt. Breath: a minute until patch 3.0.2's notes ("Non-Forsaken characters
+    /// can now hold their breath longer (changed from 60 seconds to 3 minutes)"), three minutes on 3.3.5a.
     @JsonName("mirror_timer_fatigue_max") uint mirrorTimerFatigueMax = 60;
-    @JsonName("mirror_timer_breath_max") uint mirrorTimerBreathMax = 60;             /// ditto
+    @JsonName("mirror_timer_breath_max") uint mirrorTimerBreathMax = isWotlk ? 180 : 60; /// ditto
     @JsonName("mirror_timer_environmental_max") uint mirrorTimerEnvironmentalMax = 1; /// ditto
     /// `EnvironmentalDamage.Min`, `EnvironmentalDamage.Max`: what lava deals each time.
     @JsonName("environmental_damage_min") uint environmentalDamageMin = 605;
