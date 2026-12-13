@@ -45,6 +45,7 @@ package(dmangos.world):
     const(SpellInfo)* spell; /// the spell being channelled, if any
     ulong target;            /// whom (or what) it is channelled at
     int timer;               /// milliseconds it has left
+    int totalTime;           /// milliseconds it lasts in all (3.3.5a's pushback is a share of it)
     int costTimer;           /// milliseconds to its next second's cost
     ulong object;            /// an object the next channel is at (a fishing bobber, a Far Sight spot)
     bool failed;             /// an effect of the spell being cast failed (not fishable): no channel
@@ -85,7 +86,7 @@ package(dmangos.world):
             at = me.pets.charmed.guid;
         target = object ? object : at ? at : me.state.guid;
         object = 0;
-        timer = ms;
+        timer = totalTime = ms;
         costTimer = 1000;
         me.rituals.ritualChannelOwner = me.rituals.currentRitualOwner();
         if ((spells.fishing.bobber && spells.fishing.bobber == target)

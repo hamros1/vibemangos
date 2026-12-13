@@ -1045,7 +1045,7 @@ package(dmangos.world):
 
     /**
      * Hurt while casting (CMaNGOS's `Unit::InterruptOrDelaySpell`): a cast that damage cancels stops, one with
-     * pushback goes back by 1000, 800, 600, 400 and then 200 milliseconds a blow, never past its whole time
+     * pushback goes back by `nextPushback` (`dmangos.world.spells.casting`) a blow, never past its whole time
      * (`SMSG_SPELL_DELAYED`); a channel that damage shortens is shortened by as much, its auras too
      * (`MSG_CHANNEL_UPDATE`), one that damage breaks breaks. Damage over time pushes nothing back; talents and
      * `RESIST_PUSHBACK` give a chance to lose nothing (Concentration Aura).
@@ -1062,10 +1062,6 @@ package(dmangos.world):
                 + me.state.auras.total(AuraType.resistPushback);
             return chance > 0 && uniform(0, 100, me.map.random) < chance;
         }
-        int nextDelay()
-        {
-            return pushbacks < 5 ? 1000 - 200 * pushbacks++ : 200;
-        }
         if (!periodic && generic.active && generic.timer > 0)
         {
             const spell = generic.spell;
@@ -1073,13 +1069,15 @@ package(dmangos.world):
                 interruptCast(SpellCastResult.interrupted);
             else if ((spell.casting.interruptFlags & interruptPushback) && !resisted(spell))
             {
-                int delay = nextDelay();
+                int delay = nextPushback(pushbacks);
                 if (generic.timer + delay > generic.castTime)
                     delay = generic.castTime - generic.timer;
                 generic.timer += delay;
                 if (delay)
+                {
                     me.pets.checkpointSummons();
-                me.deliver(spellDelayed(me.state.guid, cast(uint) delay));
+                    me.deliver(spellDelayed(me.state.guid, cast(uint) delay));
+                }
             }
         }
         if (channel.spell is null)
@@ -1089,9 +1087,11 @@ package(dmangos.world):
         {
             if (bySelf || resisted(channel.spell))
                 return;
-            int delay = nextDelay();
+            int delay = nextPushback(pushbacks, channel.totalTime ? channel.totalTime : channel.timer);
             if (channel.timer < delay)
                 delay = channel.timer;
+            if (!delay)
+                return; // (3.3.5a: a third blow and on)
             channel.timer -= delay;
             channel.shortenAuras(delay);
             if (activeRecoveryChannelAura() !is null)

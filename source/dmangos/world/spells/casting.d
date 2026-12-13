@@ -1016,3 +1016,34 @@ unittest
     fear.casting.mechanic = 12; // a stun: not resisted for the fear's sake
     assert(isClose(magicMissChance(caster, victim, fear, 0, 0), plain));
 }
+
+/**
+ * A cast's or channel's next blow's pushback in milliseconds, `pushbacks` the blows so far (counted on): 1.12's and
+ * 2.4.3's 1000, 800, 600, 400, then 200 each. 3.3.5a's from patch 3.0.2's notes: "The first and second hit will add
+ * .5 secs each to the cast time", and a channel's (`channelTime`: its whole time) "reduces current duration by 25%
+ * of total duration each"; "All hits after the second will have no effect".
+ */
+int nextPushback(ref uint pushbacks, int channelTime = 0) pure nothrow @nogc @safe
+{
+    static if (isWotlk)
+    {
+        if (pushbacks >= 2)
+            return 0;
+        ++pushbacks;
+        return channelTime ? channelTime / 4 : 500;
+    }
+    else
+        return pushbacks < 5 ? 1000 - 200 * pushbacks++ : 200;
+}
+
+unittest
+{
+    uint blows;
+    static if (isWotlk)
+        assert(nextPushback(blows) == 500 && nextPushback(blows, 8000) == 2000 && nextPushback(blows) == 0);
+    else
+    {
+        foreach (want; [1000, 800, 600, 400, 200, 200])
+            assert(nextPushback(blows) == want);
+    }
+}
