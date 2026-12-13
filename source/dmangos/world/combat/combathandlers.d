@@ -184,7 +184,14 @@ final class Melee
                 killer = playerOnMap(attacker.creature.petOwner);
             if (killer !is null && killer !is me)
             {
-                killer.honor.playerKilledByMe(me);
+                // Patch 2.4.0: "If a player dies 50 times or more in a battleground, they will no longer be worth
+                // honor for the remainder of that battle" (its deaths before this one)
+                bool spent;
+                static if (isTbc)
+                    if (auto copy = me.battlefield.current())
+                        if (const m = me.state.guid in copy.members)
+                            spent = m.deaths >= 50;
+                killer.honor.playerKilledByMe(me, spent);
                 // A kill worth honor (not grey to its killer), as a creature's worth experience: the killer's auras
                 // that proc on a kill (Improved Drain Soul's Soul Siphon: audit 2026-12-01, R09).
                 import dmangos.world.character.experience : grayLevel;

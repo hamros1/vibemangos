@@ -29,6 +29,7 @@ own data. Where a source is only a page summary and not the verbatim text, the i
 | No armor changed during an arena match (EQUIP_ERR_NOT_DURING_ARENA_MATCH); nor in combat on any version (the check had read a constant) | 2.2.0 | inventory.d `canEquip`, arena.d |
 | Battleground and arena Dampening (74411, 74410): 10% less healing | 3.3.2 | battlefield.d `battlegroundArrived` |
 | Arena start: rage and runic power to 0 | 3.0.8 | battlefield.d `arenaStartsHere` |
+| Dead 50 times in a battleground: worth no honor for the rest of it | 2.4.0 | combathandlers.d (the copy's deaths) |
 | No Need on a greed-only item (Flags2 0x100: Frozen Orbs); the roll window's need button stays offered | 3.3.3 | loothandlers.d `mayNeed` |
 | No Marks of Honor from battlegrounds | 3.3.3 | battleground.d `markSpells` |
 | Two battleground queues at a time (PLAYER_MAX_BATTLEGROUND_QUEUES) | 3.2.2 | bgqueue.d `usableSlots` |
@@ -62,9 +63,6 @@ own data. Where a source is only a page summary and not the verbatim text, the i
 - 3.3.3: honor from kills doubled: 3.3.5a's kill honor is TrinityCore 3.3.5's formula; whether it has the doubling in
   it is not known here. Raid buffs at 100 yards (3.3.3) and Silence diminishing returns (3.0.8): the first from the
   spells' radius data, the second there already (diminishing.d).
-
-- 2.4.0: a player dead 50 times in a battleground worth no honor for the rest of it (honor.d may not reach the
-  battlefield: the reach lint).
 
 - Hunter traps arming in 1 s (3.0.2): a lead only, and 3.3.5a's trap objects say 2 s (data 7).
 - Totem range 30 yd and all totems physical (3.0.2): leads; the totems' spells carry their radius.

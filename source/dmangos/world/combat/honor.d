@@ -717,10 +717,13 @@ final class Honor
      * This player (or its pet) killed `victim`: honor to the living
      * members of its group near the kill, each a share; or all of it, alone.
      */
-    package(dmangos.world) void playerKilledByMe(typeof(me) victim)
+    package(dmangos.world) void playerKilledByMe(typeof(me) victim, bool worthNone = false)
     {
-        if (victim !is null && victim !is me && victim.state !is null)
-            playerKilledByMe(victim.honor.describeHonorVictim());
+        if (victim is null || victim is me || victim.state is null)
+            return;
+        auto described = victim.honor.describeHonorVictim();
+        described.honorless |= worthNone; // (2.4.3: dead 50 times in its battleground)
+        playerKilledByMe(described);
     }
 
     package(dmangos.world) void playerKilledByMe(const HonorVictim victim)
