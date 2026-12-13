@@ -8,9 +8,10 @@
  *
  * $(B The queue.) Fifteen minutes before a battle the queue opens (patch 3.2.0: "Queuing will begin 15 minutes before
  * each battle"): those of level 75 or more ("Level 75 is required to queue") in the zone are asked to join it, and
- * anyone may ask (the battlemasters, the frame). It takes 120 of each side ("up to 120 players from each faction").
- * When the battle begins, those queued are asked in (20 seconds to answer, as TrinityCore has it), and taken to their
- * side's camp if elsewhere; anyone else in the zone is put out ("Any players in the zone who have not been chosen
+ * anyone may ask (the battlemasters, the frame). When the battle begins 120 of each side are chosen from it ("up to
+ * 120 players from each faction"), level 80 first and at random (`WintergraspQueue`); it stays open, and whoever
+ * leaves the battle is replaced from it. Those chosen are asked in (20 seconds to answer, as TrinityCore has it),
+ * and taken to their side's camp if elsewhere; anyone else in the zone is put out ("Any players in the zone who have not been chosen
  * from the queue will be teleported out when the battle begins"), as is anyone who comes in during the battle
  * unasked. At its end those who fought are rewarded: Wintergrasp Victory (56902) or Defeat (58494), each honor and a
  * Wintergrasp Mark of Honor (3.3.5a Spell.dbc).
@@ -262,6 +263,98 @@ immutable uint[4] wintergraspVehicles = [27881, 28094, 28312, 32627];
 enum uint titanRelic = 192829;
 /// What the three southern towers down take off the battle (seconds).
 enum long southTowersTime = 10 * 60;
+
+/**
+ * Patch 3.2.0's queue, kept by world PvP's service beside the state: those waiting for a place in the battle. Before
+ * a battle all who queue wait; when it begins up to 120 of each side are chosen ("Level 80 players get higher
+ * priority in the queue than lower level players. In addition, a random selection of queued players will be
+ * taken"); during it one who queues has a free place at once or waits, and "as soon as a player leaves, a new one
+ * will be chosen from the queue".
+ */
+struct WintergraspQueue
+{
+    /// One waiting, and its level.
+    static struct Waiter
+    {
+        ulong guid;
+        ubyte level;
+    }
+
+    /// By side.
+    Waiter[][2] waiting;
+
+    /// The level chosen first.
+    enum uint priorityLevel = 80;
+
+    /// Whether `guid` waits.
+    bool has(ulong guid) const pure nothrow @nogc @safe
+    {
+        foreach (ref side; waiting)
+            foreach (ref w; side)
+                if (w.guid == guid)
+                    return true;
+        return false;
+    }
+
+    /// `guid`, of `level`, waits for a place on `team`'s side (once).
+    void add(ulong guid, PvpTeam team, ubyte level) pure nothrow @safe
+    {
+        if (!has(guid) && team <= PvpTeam.max)
+            waiting[team] ~= Waiter(guid, level);
+    }
+
+    /// `guid` waits no more; whether it waited.
+    bool remove(ulong guid) pure nothrow @safe
+    {
+        foreach (ref side; waiting)
+            foreach (i, ref w; side)
+                if (w.guid == guid)
+                {
+                    side = side[0 .. i] ~ side[i + 1 .. $];
+                    return true;
+                }
+        return false;
+    }
+
+    /**
+     * The free places in `state`'s battle filled from those waiting, each side's: those of `priorityLevel` first, at
+     * random among them (`pick(n)`: an index below `n`). Whether any was chosen.
+     */
+    bool fill(ref WintergraspState state, scope size_t delegate(size_t) @safe pick) @safe
+    {
+        bool chose;
+        foreach (team; 0 .. 2)
+            while (state.queued[team].length < wintergraspSideCap && waiting[team].length)
+            {
+                size_t[] first;
+                foreach (i, ref w; waiting[team])
+                    if (w.level >= priorityLevel)
+                        first ~= i;
+                const i = first.length ? first[pick(first.length)] : pick(waiting[team].length);
+                state.queued[team] ~= waiting[team][i].guid;
+                waiting[team] = waiting[team][0 .. i] ~ waiting[team][i + 1 .. $];
+                chose = true;
+            }
+        return chose;
+    }
+}
+
+unittest
+{
+    WintergraspState s;
+    WintergraspQueue q;
+    q.add(1, PvpTeam.horde, 79);
+    q.add(2, PvpTeam.horde, 80);
+    q.add(2, PvpTeam.horde, 80);
+    q.add(3, PvpTeam.alliance, 75);
+    assert(q.has(2) && q.waiting[PvpTeam.horde].length == 2, "once");
+    s.queued[PvpTeam.horde] = new ulong[wintergraspSideCap - 1];
+    assert(q.fill(s, (size_t n) => n - 1));
+    assert(s.queued[PvpTeam.horde][$ - 1] == 2 && q.has(1) && !q.has(2), "one place: level 80 first");
+    assert(s.queued[PvpTeam.alliance] == [3] && !q.has(3));
+    assert(!q.fill(s, (size_t n) => 0), "no place left");
+    assert(q.remove(1) && !q.remove(1) && !q.has(1));
+}
 
 /// How a queue request went.
 enum Queued : ubyte
@@ -762,6 +855,7 @@ struct WintergraspQueueRequest
 {
     ulong player;
     PvpTeam team;
+    ubyte level; /// (level 80 goes first: `WintergraspQueue`)
 }
 
 /// ditto: how it went, and whether the battle is yet to begin.

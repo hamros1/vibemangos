@@ -39,6 +39,7 @@ own data. Where a source is only a page summary and not the verbatim text, the i
 | Warsong Gulch: both flags carried 10 minutes, Focused Assault on the carriers; 15, Brutal Assault | 2.4.0 | warsong.d `assault` |
 | Instance lock extension: a saved ID extended outlasts the reset; an ordinary one expires at it (it locks no more, may be extended again till the next); an expired one goes. In `dmangos_instance_extend` | 3.2.0 | dungeons.d `extendLock`, `carriedPastReset`; grouphandlers.d `CMSG_SET_SAVED_INSTANCE_EXTEND` |
 | Random Battleground: a queue (BattlemasterList 32, groups of 5, level 80) whose match goes to whichever of AV, WSG, AB, EotS enough wait for, at random; not with another queue at once (-14, -15); a win 30 kills' worth of honor and 25 arena points the day's first time, 15 after, a loss 5; the same for a Call to Arms battleground, once either way | 3.3.3 | bgqueue.d `updateRandom`; battleground.d `payBonusBattle`; honor.d `firstBonusWinToday` |
+| Wintergrasp's queue: all wait until the battle begins, then 120 a side are chosen, level 80 first and at random; it stays open in battle and one leaving is replaced from it at once | 3.2.0 | wintergrasp.d `WintergraspQueue`; worldpvp.d `fillWintergrasp` |
 
 ## Already so
 
@@ -58,12 +59,19 @@ own data. Where a source is only a page summary and not the verbatim text, the i
 - Badges and emblems to every eligible member (3.1.0): the emblems' item flag 0x800 (multi-drop) makes them free for
   all in loot.d.
 - Mana from Intellect and Spirit 40% lower (3.1.0): 3.3.5a's mana comes from its own gtRegenMPPerSpt.
+- Wintergrasp (3.0.8 to 3.3.0): three ranks, the siege vehicles' ranks (the engineers' gossip conditions), the
+  factories not destructible, the saved time between battles (3.1.0), the southern workshops' capture.
 - Mount cast time, Hearthstone cooldown, riding levels and costs: client spell data and trainer data, per version.
 
 ## Not done
 
 - 3.2.2: "A new Battleground will not launch until the maximum number of players on each side are in the queue":
   left out on purpose (a small realm's battlegrounds would never start; the templates' minimums stay).
+
+- Wintergrasp: the Vault of Archavon's bosses banishing themselves 10 minutes before a battle (3.1.0; the vault's
+  bosses have no scripts here yet); 3.3.3's "internal balance system" needing 2 consecutive defenses (unsourced
+  beyond a forum link: which numbers it moves is not known); Against the Odds and Industrial Warfare (3.2.0,
+  achievement data).
 
 - 3.3.3's Random Battleground: Strand of the Ancients and the Isle of Conquest are not in its pool (not played here).
 
@@ -76,7 +84,7 @@ own data. Where a source is only a page summary and not the verbatim text, the i
 - 3.1.0: the Hearthstone at 30 minutes (data); alternate-currency refunds within 2 hours; taunts sharing one
   diminishing category (no taunt diminishing returns exist yet; TrinityCore keeps them to creatures flagged for it).
 - 3.2.0: Arathi and Eye capture time 8 s (the banner spell's cast); battleground experience and the opt-out;
-  Wintergrasp queue; mounts' cast time (data); dodge and
+  mounts' cast time (data); dodge and
   parry rating changes (data, gtCombatRatings); Replenishment 1% over 5 s (data).
 - 3.3.0: knockbacks don't dismount (they don't on any version here; whether 1.12's and 2.4.3's should is
   unsourced); taunt diminishing returns (immune after 5,

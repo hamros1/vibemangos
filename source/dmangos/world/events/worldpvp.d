@@ -980,6 +980,8 @@ struct WorldPvpHost
     }
 
     private Report[ushort] reports;
+    /// 3.3.5a: those waiting for a place in Wintergrasp's battle (not moved with the service: they queue again).
+    package(dmangos.world) WintergraspQueue wintergraspWaiting;
     private Duration sinceStep, sinceAnnounced;
     private double spiritCarry = 0; // the spirit towers' hold: the part of a second not yet passed
 
@@ -1024,18 +1026,35 @@ struct WorldPvpHost
             return WintergraspQueueReply(Queued.closed);
         auto wintergrasp = &state.wintergrasp;
         PvpTeam side;
-        const already = wintergrasp.isQueued(r.player, side);
-        const result = wintergrasp.join(r.player, r.team);
-        if (result == Queued.yes && !already)
-            wintergraspChanged();
-        return WintergraspQueueReply(result, !wintergrasp.battling);
+        if (!wintergrasp.isQueued(r.player, side) && !wintergraspWaiting.has(r.player))
+        {
+            if (!wintergrasp.queueing)
+                return WintergraspQueueReply(Queued.closed);
+            if (!wintergrasp.battling || wintergrasp.join(r.player, r.team) != Queued.yes)
+                wintergraspWaiting.add(r.player, r.team, r.level); // its place chosen later (patch 3.2.0)
+            else
+                wintergraspChanged();
+        }
+        return WintergraspQueueReply(Queued.yes, !wintergrasp.battling);
     }
 
     /// ditto: it leaves the queue, or the battle.
     @Call void wintergraspLeave(const ref WintergraspLeave l)
     {
-        if (state.wintergrasp.leave(l.player))
+        if (!wintergraspWaiting.remove(l.player) && state.wintergrasp.leave(l.player))
+        {
+            if (state.wintergrasp.battling)
+                fillWintergrasp(); // "a new one will be chosen from the queue"
             wintergraspChanged();
+        }
+    }
+
+    /// ditto: the battle's free places filled from those waiting (`WintergraspQueue.fill`).
+    private void fillWintergrasp()
+    {
+        import std.random : uniform;
+
+        wintergraspWaiting.fill(state.wintergrasp, (size_t n) @safe => uniform(size_t(0), n));
     }
 
     /// ditto: a building of its keep changed (its node saw it): the map shows it; the southern towers may shorten
@@ -1098,7 +1117,12 @@ struct WorldPvpHost
             if (clock !is null && state.wintergrasp.advance(clock()))
             {
                 if (!wasBattling && state.wintergrasp.battling)
+                {
                     state.wintergraspWorkshops(Yes.anew);
+                    fillWintergrasp();
+                }
+                else if (wasBattling && !state.wintergrasp.battling)
+                    wintergraspWaiting = WintergraspQueue.init; // (the next battle's queue opens anew)
                 wintergraspChanged();
             }
         }
@@ -1173,83 +1197,6 @@ struct WorldPvpHost
         if (announce !is null)
             announce(state);
     }
-}
-
-// The service: the reports' sum moves the sliders, each visible change is told, reports age out, a move keeps it.
-unittest
-{
-    import dmangos.cluster.services : ServiceHost;
-    import dmangos.plaindata : decode;
-
-    WorldPvp[] told;
-    WorldPvpHost make(const(ubyte)[] saved)
-    {
-        WorldPvpHost h;
-        if (saved.length)
-            decode(saved, h.state);
-        h.announce = (const ref WorldPvp w) { told ~= w.dup; };
-        return h;
-    }
-
-    auto host = new ServiceHost;
-    host.provide!WorldPvpHost(&make);
-    host.start(ServiceKind.worldPvp);
-    assert(told.length == 1);
-
-    // Two nodes' Alliance players at Crown Guard, one Horde player: a lead of one.
-    TowerPresence a = {node: 1}, b = {node: 2};
-    a.counts[Tower.crownGuard * 2] = 1;
-    b.counts[Tower.crownGuard * 2] = 1;
-    b.counts[Tower.crownGuard * 2 + 1] = 1;
-    host.call!(WorldPvpHost.present)(a);
-    host.call!(WorldPvpHost.present)(b);
-    host.tick(500.msecs);
-    assert(told.length == 1, "half a second: nothing yet");
-    host.tick(500.msecs);
-    assert(told.length == 1, "a twelfth of a percent: the bar shows the same");
-    foreach (_; 0 .. 11)
-        host.tick(1.seconds);
-    assert(told.length == 2 && told[$ - 1].towers[Tower.crownGuard].shownSlider == 51);
-    foreach (_; 0 .. 600)
-    {
-        host.call!(WorldPvpHost.present)(a); // renewed, as the nodes do
-        host.call!(WorldPvpHost.present)(b);
-        host.tick(1.seconds);
-    }
-    assert(told[$ - 1].towers[Tower.crownGuard].holder == Holder.alliance && told[$ - 1].held(PvpTeam.alliance) == 1);
-
-    // A second Horde player at node 2: even (two each). Node 1 goes quiet: after 15 seconds its player no longer
-    // counts, and the Horde pushes the slider back.
-    b.counts[Tower.crownGuard * 2 + 1] = 2;
-    host.call!(WorldPvpHost.present)(a);
-    foreach (_; 0 .. 15)
-    {
-        host.call!(WorldPvpHost.present)(b);
-        host.tick(1.seconds);
-    }
-    assert(host.local!WorldPvpHost().state.towers[Tower.crownGuard].slider == 100, "even while node 1 counts");
-    foreach (_; 0 .. 15)
-    {
-        host.call!(WorldPvpHost.present)(b);
-        host.tick(1.seconds);
-    }
-    const t = host.local!WorldPvpHost().state.towers[Tower.crownGuard];
-    assert(t.slider < 100 && t.holder == Holder.alliance && t.look == TowerLook.allianceContested);
-    assert(told[$ - 1].towers[Tower.crownGuard].look == TowerLook.allianceContested, "told");
-
-    // Silithyst: counted and told at once.
-    const before = told.length;
-    host.call!(WorldPvpHost.silithyst)(SilithystTurnIn(PvpTeam.horde));
-    assert(told.length == before + 1 && told[$ - 1].silithus.collected == [0, 1]);
-
-    // It moves to another node with its state.
-    const saved = host.stop(ServiceKind.worldPvp);
-    auto other = new ServiceHost;
-    other.provide!WorldPvpHost(&make);
-    other.start(ServiceKind.worldPvp, saved);
-    WorldPvp seen;
-    other.call!(WorldPvpHost.current)(WorldPvpQuery(2), (WorldPvp w) { seen = w; });
-    assert(seen.silithus.collected == [0, 1] && seen.towers[Tower.crownGuard].holder == Holder.alliance);
 }
 
 version (unittest) private import core.time : msecs;
@@ -1394,8 +1341,8 @@ final class WorldPvpFollower
             if (control && player.state.mapId == mapNorthrend)
                 player.explorer.updateAreaSpells();
             PvpTeam side;
-            if (began && now.isQueued(guid, side))
-            {
+            if (now.isQueued(guid, side) && (began || (now.battling && !before.isQueued(guid, side))))
+            { // asked in: at the start, or chosen during it
                 answerBy[guid] = env.unixTime + entrySeconds;
                 player.deliver(battlefieldEntryInvite(wintergraspBattle, zoneWintergrasp,
                     cast(uint)(env.unixTime + entrySeconds)));
@@ -1787,7 +1734,8 @@ final class WorldPvpFollower
         if (player.state.level < wintergraspLevel)
             return;
         const guid = player.state.guid;
-        context.services.call!(WorldPvpHost.wintergraspQueue)(WintergraspQueueRequest(guid, sideOf(player)),
+        context.services.call!(WorldPvpHost.wintergraspQueue)(WintergraspQueueRequest(guid, sideOf(player),
+                cast(ubyte) player.state.level),
             (WintergraspQueueReply r) {
                 foreach (here; players)
                     if (here.state.guid == guid)

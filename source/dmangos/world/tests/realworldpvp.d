@@ -457,16 +457,10 @@ unittest
     now += peaceSeconds - queueLead;
     host.state.wintergrasp.advance(now);
     const reply = host.wintergraspQueue(request);
-    assert(reply.result == Queued.yes && reply.warmup && told[$ - 1].wintergrasp.queued[PvpTeam.horde] == [5]);
-    WintergraspState back;
-    restoreWintergrasp(kept, back);
-    assert(back == host.state.wintergrasp);
-    restoreWintergrasp("not ours", back);
-    restoreWintergrasp("2 !!!", back);
-    assert(back == host.state.wintergrasp);
-    const leaving = WintergraspLeave(5);
-    host.wintergraspLeave(leaving);
-    assert(host.state.wintergrasp.queued[PvpTeam.horde].length == 0 && kept.length);
+    assert(reply.result == Queued.yes && reply.warmup && host.wintergraspWaiting.has(5), "waits for the battle");
+    assert(host.state.wintergrasp.queued[PvpTeam.horde].length == 0);
+    leaveAt(host, 5);
+    assert(!host.wintergraspWaiting.has(5));
     const shown = 10 + wintergraspBuildings.length + workshopStates.length + 3; // (and the workshops' capture bar)
     assert(host.state.worldStates(zoneWintergrasp, -1).length == (isWotlk ? shown : 0));
 
@@ -479,6 +473,15 @@ unittest
     now += queueLead;
     host.state.wintergrasp.advance(now);
     assert(host.state.wintergrasp.battling);
+    host.wintergraspQueue(request); // (a free place in battle: in at once, and kept)
+    WintergraspState back;
+    restoreWintergrasp(kept, back);
+    assert(back == host.state.wintergrasp && back.queued[PvpTeam.horde] == [5]);
+    restoreWintergrasp("not ours", back);
+    restoreWintergrasp("2 !!!", back);
+    assert(back == host.state.wintergrasp);
+    leaveAt(host, 5);
+    assert(host.state.wintergrasp.queued[PvpTeam.horde].length == 0);
     host.wintergraspQueue(request);
     const relic = WintergraspRelicTaken(5, PvpTeam.horde), stranger = WintergraspRelicTaken(6, PvpTeam.horde);
     host.wintergraspRelic(relic);
@@ -497,4 +500,134 @@ unittest
     assert(!host.state.wintergrasp.battling && host.state.wintergrasp.defender == PvpTeam.horde);
     host.wintergraspVehicles(west);
     assert(host.state.wintergrasp.vehicles == [0, 0]);
+}
+
+// The service: the reports' sum moves the sliders, each visible change is told, reports age out, a move keeps it.
+unittest
+{
+    import dmangos.cluster.services : ServiceHost, ServiceKind;
+    import core.time : msecs;
+    import dmangos.plaindata : decode;
+
+    WorldPvp[] told;
+    WorldPvpHost make(const(ubyte)[] saved)
+    {
+        WorldPvpHost h;
+        if (saved.length)
+            decode(saved, h.state);
+        h.announce = (const ref WorldPvp w) { told ~= w.dup; };
+        return h;
+    }
+
+    auto host = new ServiceHost;
+    host.provide!WorldPvpHost(&make);
+    host.start(ServiceKind.worldPvp);
+    assert(told.length == 1);
+
+    // Two nodes' Alliance players at Crown Guard, one Horde player: a lead of one.
+    TowerPresence a = {node: 1}, b = {node: 2};
+    a.counts[Tower.crownGuard * 2] = 1;
+    b.counts[Tower.crownGuard * 2] = 1;
+    b.counts[Tower.crownGuard * 2 + 1] = 1;
+    host.call!(WorldPvpHost.present)(a);
+    host.call!(WorldPvpHost.present)(b);
+    host.tick(500.msecs);
+    assert(told.length == 1, "half a second: nothing yet");
+    host.tick(500.msecs);
+    assert(told.length == 1, "a twelfth of a percent: the bar shows the same");
+    foreach (_; 0 .. 11)
+        host.tick(1.seconds);
+    assert(told.length == 2 && told[$ - 1].towers[Tower.crownGuard].shownSlider == 51);
+    foreach (_; 0 .. 600)
+    {
+        host.call!(WorldPvpHost.present)(a); // renewed, as the nodes do
+        host.call!(WorldPvpHost.present)(b);
+        host.tick(1.seconds);
+    }
+    assert(told[$ - 1].towers[Tower.crownGuard].holder == Holder.alliance && told[$ - 1].held(PvpTeam.alliance) == 1);
+
+    // A second Horde player at node 2: even (two each). Node 1 goes quiet: after 15 seconds its player no longer
+    // counts, and the Horde pushes the slider back.
+    b.counts[Tower.crownGuard * 2 + 1] = 2;
+    host.call!(WorldPvpHost.present)(a);
+    foreach (_; 0 .. 15)
+    {
+        host.call!(WorldPvpHost.present)(b);
+        host.tick(1.seconds);
+    }
+    assert(host.local!WorldPvpHost().state.towers[Tower.crownGuard].slider == 100, "even while node 1 counts");
+    foreach (_; 0 .. 15)
+    {
+        host.call!(WorldPvpHost.present)(b);
+        host.tick(1.seconds);
+    }
+    const t = host.local!WorldPvpHost().state.towers[Tower.crownGuard];
+    assert(t.slider < 100 && t.holder == Holder.alliance && t.look == TowerLook.allianceContested);
+    assert(told[$ - 1].towers[Tower.crownGuard].look == TowerLook.allianceContested, "told");
+
+    // Silithyst: counted and told at once.
+    const before = told.length;
+    host.call!(WorldPvpHost.silithyst)(SilithystTurnIn(PvpTeam.horde));
+    assert(told.length == before + 1 && told[$ - 1].silithus.collected == [0, 1]);
+
+    // It moves to another node with its state.
+    const saved = host.stop(ServiceKind.worldPvp);
+    auto other = new ServiceHost;
+    other.provide!WorldPvpHost(&make);
+    other.start(ServiceKind.worldPvp, saved);
+    WorldPvp seen;
+    other.call!(WorldPvpHost.current)(WorldPvpQuery(2), (WorldPvp w) { seen = w; });
+    assert(seen.silithus.collected == [0, 1] && seen.towers[Tower.crownGuard].holder == Holder.alliance);
+}
+
+// Wintergrasp's queue at the service (patch 3.2.0): before the battle all wait; in it, one queuing has a free place
+// at once, or waits while its side is full and is chosen as soon as one leaves (level 80 first).
+unittest
+{
+    import dmangos.world.events.wintergrasp;
+
+    long now = 1_000_000;
+    WorldPvpHost host;
+    host.clock = () => now;
+    host.announce = (const ref WorldPvp w) {};
+    host.keepWintergrasp = (string) {};
+    host.state.wintergrasp.advance(now);
+    now = host.state.wintergrasp.until - queueLead;
+    host.state.wintergrasp.advance(now);
+    queueAt(host, 1, 80);
+    assert(host.wintergraspWaiting.has(1) && host.state.wintergrasp.queued[PvpTeam.horde].length == 0);
+    leaveAt(host, 1);
+    now = host.state.wintergrasp.until;
+    host.state.wintergrasp.advance(now); // (the battle begins: its clock's own part)
+    foreach (ulong guid; 1 .. 1 + wintergraspSideCap)
+        queueAt(host, guid, 80);
+    assert(host.state.wintergrasp.queued[PvpTeam.horde].length == wintergraspSideCap);
+    queueAt(host, 500, 79);
+    queueAt(host, 501, 80);
+    assert(host.wintergraspWaiting.has(500) && host.wintergraspWaiting.has(501), "the side full: they wait");
+    leaveAt(host, 7);
+    PvpTeam side;
+    assert(!host.state.wintergrasp.isQueued(7, side) && host.state.wintergrasp.isQueued(501, side), "level 80 first");
+    assert(host.wintergraspWaiting.has(500) && !host.wintergraspWaiting.has(501));
+    leaveAt(host, 500);
+    assert(!host.wintergraspWaiting.has(500));
+    assert(host.state.wintergrasp.queued[PvpTeam.horde].length == wintergraspSideCap);
+}
+
+// (The service's calls take their arguments by reference.)
+private void leaveAt(ref WorldPvpHost host, ulong guid)
+{
+    import dmangos.world.events.wintergrasp : WintergraspLeave;
+
+    const leaving = WintergraspLeave(guid);
+    host.wintergraspLeave(leaving);
+}
+
+/// ditto
+private auto queueAt(ref WorldPvpHost host, ulong guid, uint level)
+{
+    import dmangos.world.events.wintergrasp : WintergraspQueueRequest;
+
+    const request = WintergraspQueueRequest(guid, PvpTeam.horde, cast(ubyte) level);
+    return host.wintergraspQueue(request);
 }
