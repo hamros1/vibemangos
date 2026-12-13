@@ -11,7 +11,7 @@
  * quarter of its gear's durability. Dying costs a tenth of what it wears.
  *
  * The ghost aura (spell 8326) and the night elf's wisp (20584) are applied by hand until there are
- * auras: the ghost flag, 25% more speed (50% and the wisp's look for night elves), and walking on
+ * auras: the ghost flag, the speed their spells give (and the wisp's look for night elves), and walking on
  * water. The spirit healer leaves resurrection sickness. Not yet: ghosts hidden from the living (players see each
  * other both ways or not at all).
  */
@@ -398,7 +398,7 @@ package(dmangos.world):
 
     /**
      * The ghost aura (8326), and the night elf's wisp (20584): the ghost flag, run and swim speeds
-     * 25% up (the wisp's 50%, and its look), and walking on water; or all of it gone
+     * up by their spells (and the wisp's look), and walking on water; or all of it gone
      * (`dmangos.world.character.moveorders`: `refreshSpeeds`, `refreshMovementAuras`).
      */
     void setGhost(bool on)
@@ -415,8 +415,31 @@ package(dmangos.world):
         const wisp = me.state.race == raceNightElf;
         const flags = me.state.values.get!PLAYER_FLAGS;
         me.state.values.set!PLAYER_FLAGS(on ? flags | PlayerFlags.ghost : flags & ~PlayerFlags.ghost);
+        if (on)
+            me.moveOrders.ghostSpeeds = ghostSpeeds(env.worldData.spells.spell(wisp ? 20_584 : 8_326));
         if (wisp)
             me.state.values.set!UNIT_FIELD_DISPLAYID(on ? wispDisplay : me.state.values.get!UNIT_FIELD_NATIVEDISPLAYID);
+    }
+
+    /**
+     * The ghost aura's run and swim factors: its spell's `MOD_INCREASE_SPEED` and `MOD_INCREASE_SWIM_SPEED` (8326:
+     * 25% on 1.12, 50% on 3.3.5a; the wisp's 20584: 50%, 75%).
+     */
+    private static float[2] ghostSpeeds(const(SpellInfo)* spell)
+    {
+        import dmangos.world.spells.ids : AuraType, SpellEffect;
+
+        float[2] factors = [1, 1];
+        if (spell !is null)
+            foreach (i; 0 .. 3)
+                if (spell.effect[i] == SpellEffect.applyAura)
+                {
+                    if (spell.casting.applyAuraName[i] == AuraType.modIncreaseSpeed)
+                        factors[0] = 1 + spell.simpleValue(i) / 100.0f;
+                    else if (spell.casting.applyAuraName[i] == AuraType.modIncreaseSwimSpeed)
+                        factors[1] = 1 + spell.simpleValue(i) / 100.0f;
+                }
+        return factors;
     }
 
     /// The ghost takes its body back, if near it and the delay is over.
@@ -1241,4 +1264,19 @@ unittest
     if (BattlegroundType.warsongGulch in context.worldData.battlegroundTemplates)
         assert(!anduin.session.character.battlefield.canTalkToBattlemaster(BattlegroundType.warsongGulch,
             tell: false), "no battlegrounds");
+}
+
+/// The ghost's speed factors from its spell: 8326 as 1.12 has it (run 24 + 1, swim 24 + 1), and none without one.
+unittest
+{
+    import dmangos.world.spells : SpellInfo;
+    import dmangos.world.spells.ids : AuraType, SpellEffect;
+
+    SpellInfo ghost;
+    ghost.effect = [SpellEffect.applyAura, SpellEffect.applyAura, SpellEffect.applyAura];
+    ghost.casting.applyAuraName = [AuraType.ghost, AuraType.modIncreaseSpeed, AuraType.modIncreaseSwimSpeed];
+    ghost.basePoints = [-21, 24, 49];
+    ghost.baseDice = [1, 1, 1];
+    assert(Death.ghostSpeeds(&ghost) == [1.25f, 1.5f]);
+    assert(Death.ghostSpeeds(null) == [1, 1]);
 }

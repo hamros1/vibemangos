@@ -254,6 +254,13 @@ WorldData testWorldData(const ClientData client)
     spells.byId.edit(spellTeachHeroicStrike).triggerSpell[0] = spellHeroicStrike;
     spells.byId.edit(spellTeachHeroicStrike2).effect[0] = SpellEffect.learnSpell;
     spells.byId.edit(spellTeachHeroicStrike2).triggerSpell[0] = spellHeroicStrike2;
+    // The ghost aura (8326) as 1.12 has it: run and swim 25% faster (`dmangos.world.character.death`).
+    spells.byId[8326] = SpellInfo(8326);
+    spells.byId.edit(8326).effect = [SpellEffect.applyAura, SpellEffect.applyAura, SpellEffect.applyAura];
+    spells.byId.edit(8326).casting.applyAuraName = [AuraType.ghost, AuraType.modIncreaseSpeed,
+        AuraType.modIncreaseSwimSpeed];
+    spells.byId.edit(8326).basePoints = [-21, 24, 24];
+    spells.byId.edit(8326).baseDice = [1, 1, 1];
     spells.build(client, null, null);
     spells.chains[spellHeroicStrike2] = SpellChainNode(spellHeroicStrike, spellHeroicStrike, 2, 0);
     world.spells = spells;

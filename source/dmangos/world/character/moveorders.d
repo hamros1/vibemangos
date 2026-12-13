@@ -16,7 +16,7 @@
  * of the stacking `MOD_SPEED_ALWAYS` (`MOD_MOUNTED_SPEED_ALWAYS`) and the strongest
  * `MOD_SPEED_NOT_STACK` (`MOD_MOUNTED_SPEED_NOT_STACK`); swim speed by `MOD_INCREASE_SWIM_SPEED` alone;
  * run, run back and swim all slowed by the strongest `MOD_DECREASE_SPEED`, and run and swim capped by
- * `USE_NORMAL_MOVEMENT_SPEED`. A ghost runs and swims a quarter faster (a night elf's wisp half), as the
+ * `USE_NORMAL_MOVEMENT_SPEED`. A ghost runs and swims faster by its aura's spell (`ghostSpeed`), as the
  * ghost aura is applied by hand (`dmangos.world.character.death`).
  *
  * Water Walking (`WATER_WALK`, and every ghost), Slow Fall and Levitate (`FEATHER_FALL`) and `HOVER` are
@@ -297,12 +297,21 @@ final class MoveOrders
         me.movement.resetMovementCheck();
     }
 
+    /// A ghost's run and swim speed factors, from its aura's spell (`dmangos.world.character.death`: `ghostSpeeds`).
+    package(dmangos.world) float[2] ghostSpeeds = [1, 1];
+
+    // The ghost's factor for `type`: swimming its swim factor, backwards none, the rest its run factor.
+    private float ghostSpeed(MoveType type)
+    {
+        if (me.state.deathState != DeathState.ghost || type == MoveType.runBack)
+            return 1;
+        return ghostSpeeds[type == MoveType.swim ? 1 : 0];
+    }
+
     /// Run, run back and swim speeds by the player's auras and mount (`speedRate`), and its being a ghost; each changed one ordered.
     package(dmangos.world) void refreshSpeeds()
     {
-        enum ubyte raceNightElf = 4;
         const mounted = me.state.values.get!UNIT_FIELD_MOUNTDISPLAYID != 0;
-        const ghost = me.state.deathState == DeathState.ghost ? me.state.race == raceNightElf ? 1.5f : 1.25f : 1;
         static if (isTbc)
             enum speedTypes = [MoveType.run, MoveType.runBack, MoveType.swim, MoveType.flight];
         else
@@ -310,8 +319,7 @@ final class MoveOrders
         const int[2] floor = mounted && ridingFloor !is null ? ridingFloor() : [0, 0];
         foreach (type; speedTypes)
         {
-            auto speed = baseMoveSpeed[type] * speedRate(type, me.state.auras, mounted, floor)
-                * (type == MoveType.runBack ? 1 : ghost);
+            auto speed = baseMoveSpeed[type] * speedRate(type, me.state.auras, mounted, floor) * ghostSpeed(type);
             static if (isTbc)
                 if (type == MoveType.flight && flightSpeedCheat > 0)
                     speed = flightSpeedCheat;
