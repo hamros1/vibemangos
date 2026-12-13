@@ -60,6 +60,9 @@ own data. Where a source is only a page summary and not the verbatim text, the i
 
 ## Not done
 
+- 3.2.2: "A new Battleground will not launch until the maximum number of players on each side are in the queue":
+  left out on purpose (a small realm's battlegrounds would never start; the templates' minimums stay).
+
 - 3.3.3's Random Battleground (a queue over the four, its daily first win's honor and arena points, Call to Arms):
   a queue type of its own; battleground.d is at its size cap.
 
