@@ -61,6 +61,7 @@ struct Blow
     uint school;       /// a spell's or a tick's school index (a swing's is its own)
     float threat = 1;  /// its threat's factor by its spell's modifiers (`SPELLMOD_THREAT`; Holy Shield's 20% more)
     bool crit;         /// a spell's crit (Eye for an Eye's)
+    bool convertedCrit; /// a spell's crit the victim's resilience made a hit (patch 2.0.7: its crit procs still go)
     ulong remotePlayer; /// a spell's caster, when simulated by another node
     bool remotePlayerPvP;
     SwingRetaliationReply retaliate; /// sends defensive damage back to a remote attacker

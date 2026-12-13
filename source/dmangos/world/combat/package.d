@@ -977,9 +977,22 @@ private uint hundredths(float chance) pure nothrow @nogc @safe
 MeleeHitOutcome rollMeleeOutcome(const Fighter attacker, const Fighter victim, AttackType type, uint random)
     pure nothrow @nogc @safe
 {
+    bool converted;
+    return rollMeleeOutcome(attacker, victim, type, random, converted);
+}
+
+/**
+ * ditto; `converted`: a crit the victim's resilience turned into a hit (the roll in the part of the crit its
+ * resilience took away), for patch 2.0.7's "Any effect which benefits the victim of a critical strike will now
+ * trigger even if resilience converted the attack" (AzerothCore issue 15915).
+ */
+MeleeHitOutcome rollMeleeOutcome(const Fighter attacker, const Fighter victim, AttackType type, uint random,
+    out bool converted) pure nothrow @nogc @safe
+{
     if (victim.evading)
         return MeleeHitOutcome.evade;
     uint[7] chance; // miss, dodge, parry, block, glance, crit, crush
+    uint saved; // the crit resilience took away
     chance[0] = hundredths(missChance(attacker, victim, type));
     if (victim.player && !victim.standing)
         chance[5] = 10_000; // a player sitting down is always hit critically
@@ -996,6 +1009,12 @@ MeleeHitOutcome rollMeleeOutcome(const Fighter attacker, const Fighter victim, A
         if (attacker.playerControlled && !victim.playerControlled && levelFor(victim, attacker) > 10)
             chance[4] = hundredths(glanceChance(attacker, victim, type));
         chance[5] = hundredths(critChance(attacker, victim, type));
+        if (const resilience = victim.resilience[type == AttackType.ranged ? 1 : 0])
+        {
+            Fighter without = victim;
+            without.resilience[] = 0;
+            saved = hundredths(critChance(attacker, without, type)) - chance[5];
+        }
         if (!attacker.playerControlled && victim.playerControlled)
             chance[6] = hundredths(crushChance(attacker, victim, type));
     }
@@ -1003,18 +1022,44 @@ MeleeHitOutcome rollMeleeOutcome(const Fighter attacker, const Fighter victim, A
         MeleeHitOutcome.block, MeleeHitOutcome.glancing, MeleeHitOutcome.crit, MeleeHitOutcome.crushing];
     uint rolling;
     foreach (i, c; chance)
+    {
         if (c)
         {
             rolling += c;
             if (random <= rolling)
                 return sides[i];
         }
+        if (i == 5)
+            converted = random <= rolling + saved;
+    }
     return MeleeHitOutcome.normal;
 }
 
 // ---------------------------------------------------------------------------
 // Damage
 // ---------------------------------------------------------------------------
+
+unittest
+{
+    // Patch 2.0.7: the crit resilience takes away is told apart (4% resilience: 400 rolls in 10000), and is a hit.
+    Fighter rogue = {player: true, playerControlled: true, level: 70, crit: 10, canDodge: false},
+        priest = {player: true, playerControlled: true, level: 70, canDodge: false};
+    rogue.weaponSkill = rogue.weaponSkillMax = [350, 350, 350];
+    priest.defenseSkill = priest.defenseSkillMax = 350;
+    priest.resilience = [4, 4, 4];
+    uint converted;
+    foreach (uint roll; 1 .. 10_001)
+    {
+        bool saved;
+        const outcome = rollMeleeOutcome(rogue, priest, AttackType.mainHand, roll, saved);
+        if (saved)
+        {
+            assert(outcome == MeleeHitOutcome.normal);
+            ++converted;
+        }
+    }
+    assert(converted == 400, "the part of the crit resilience took away");
+}
 
 /// One swing worked out.
 struct MeleeDamage
@@ -1027,6 +1072,7 @@ struct MeleeDamage
     uint school;               /// the school index of its one damage line
     uint damage;               /// what the victim takes
     uint cleanDamage;          /// before blocks and glances (rage from damage taken uses it)
+    bool convertedCrit;        /// a crit the victim's resilience turned into a hit (`rollMeleeOutcome`)
     uint blocked;
     uint absorbed;             /// what the victim's shields took (`damage` is after it)
 }
@@ -1179,7 +1225,7 @@ MeleeDamage calculateMeleeDamage(const Fighter attacker, const Fighter victim, A
     d.damage = cast(uint) damage;
     d.cleanDamage = d.damage;
 
-    d.outcome = rollMeleeOutcome(attacker, victim, type, uniform!"[]"(1, 10_000, rng));
+    d.outcome = rollMeleeOutcome(attacker, victim, type, uniform!"[]"(1, 10_000, rng), d.convertedCrit);
     final switch (d.outcome)
     {
     case MeleeHitOutcome.evade:

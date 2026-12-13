@@ -695,7 +695,7 @@ final class Character : OnlinePlayer, Looter, BattlegroundParticipant, Achieveme
         if (blow.kind == BlowKind.melee && attacker && state !is null && state.alive
                 && blow.melee.outcome != MeleeHitOutcome.evade)
         {
-            import dmangos.world.spells.procs : ProcHit, procExOfSwing;
+            import dmangos.world.spells.procs : ProcEx, ProcHit, procExOfSwing;
 
             const landed = blow.melee.outcome != MeleeHitOutcome.miss && blow.melee.outcome != MeleeHitOutcome.dodge
                 && blow.melee.outcome != MeleeHitOutcome.parry;
@@ -704,16 +704,19 @@ final class Character : OnlinePlayer, Looter, BattlegroundParticipant, Achieveme
                 auras.damageShields(attacker, blow.retaliate);
             if (blow.melee.outcome == MeleeHitOutcome.block && canRetaliate)
                 effects.blockDamageProcs(attacker, blow.retaliate);
+            // (a crit its resilience made a hit is one to what it does when crit: patch 2.0.7)
+            const taken = procExOfSwing(sittingCrit ? MeleeHitOutcome.normal : blow.melee.outcome)
+                | (blow.melee.convertedCrit ? ProcEx.criticalHit : 0);
             if (state !is null && state.alive)
-                auras.procAuras(ProcFlag.takeMeleeSwing, attacker, ProcHit(null, procExOfSwing(sittingCrit ? MeleeHitOutcome.normal : blow.melee.outcome), damage,
+                auras.procAuras(ProcFlag.takeMeleeSwing, attacker, ProcHit(null, taken, damage,
                     cast(ubyte) blow.melee.type, damage != 0));
         }
         else if (blow.kind == BlowKind.spell && damage && attacker && state !is null && state.alive)
         {
             import dmangos.world.spells.procs : ProcEx, ProcHit;
 
-            auras.procAuras(ProcFlag.takeHarmfulSpell, attacker, ProcHit(blow.by, blow.crit ? ProcEx.criticalHit : ProcEx.normalHit,
-                damage));
+            auras.procAuras(ProcFlag.takeHarmfulSpell, attacker, ProcHit(blow.by, blow.crit ? ProcEx.criticalHit
+                : ProcEx.normalHit | (blow.convertedCrit ? ProcEx.criticalHit : 0), damage));
         }
     }
 

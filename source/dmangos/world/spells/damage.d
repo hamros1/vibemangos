@@ -217,7 +217,7 @@ uint spellDamage(ref Caster caster, const(SpellInfo)* spell, UnitRef victim, uin
     if (how.factor != 1)
         damage = cast(uint)(damage * how.factor);
     const target = victim.fighter;
-    bool crit;
+    bool crit, convertedCrit;
     uint resisted;
     if (how.weaponRolled)
         damage = weaponRolledAmount(damage, school, target);
@@ -254,18 +254,17 @@ uint spellDamage(ref Caster caster, const(SpellInfo)* spell, UnitRef victim, uin
         const weapon = Caster.weaponCrit(spell);
         const victimCrit = (victimAuras is null || weapon ? 0 : spellCritTaken(*victimAuras, school)) // Winter's Chill
             + foreverCritMore(caster, spell, victim);
-        // (2.4.3's resilience: a spell's crit less often, and less; a weapon's has it in its melee roll)
-        const resilience = weapon ? 0 : target.resilience[2];
-        // (3.3.5a: an effect over time may crit where the caster's `abilityPeriodicCrit` takes it: Shadowform's
-        // Shadow Word: Pain and Vampiric Touch, Pandemic's Corruption; a spell's crit chance, for half again)
+        const resilience = weapon ? 0 : target.resilience[2]; // (2.4.3's: crit less often, less; a weapon's: its roll)
+        // (3.3.5a: one over time may crit by the caster's `abilityPeriodicCrit`: Shadowform's SW:P, Pandemic's)
         static if (isWotlk)
             const periodicCrits = how.periodic && caster.unit.auraSet !is null
                 && caster.unit.auraSet.affecting(AuraType.abilityPeriodicCrit, *spell);
         else
             enum periodicCrits = false;
-        crit = (!how.periodic || periodicCrits) && !(spell.attributesEx2 & spellAttrEx2CantCrit)
-            && (uniform01(map.random) * 100 < caster.critChance(spell, victim) + victimCrit - resilience // (a weapon's has the victim's in it)
-                || surelyCrits(*spell, victimAuras, caster.guid));
+        const mayCrit = (!how.periodic || periodicCrits) && !(spell.attributesEx2 & spellAttrEx2CantCrit);
+        const roll = mayCrit ? uniform01(map.random) * 100 : 100, odds = caster.critChance(spell, victim) + victimCrit;
+        crit = mayCrit && (roll < odds - resilience || surelyCrits(*spell, victimAuras, caster.guid));
+        convertedCrit = mayCrit && !crit && resilience > 0 && roll < odds; // (patch 2.0.7)
         if (crit)
         {
             // (2.4.3's `MOD_ATTACKER_SPELL_CRIT_DAMAGE`, 205: a spell's crit on the target that percent more, by school)
@@ -293,6 +292,7 @@ uint spellDamage(ref Caster caster, const(SpellInfo)* spell, UnitRef victim, uin
     if (victim.alive)
     {
         auto blow = how.periodic ? Blow.periodic(school) : Blow.spell(school, crit);
+        blow.convertedCrit = convertedCrit;
         blow.by = spell;
         enum uint unholyAuraPulse = 17466, baronRivendare = 10440;
         blow.suppressCombat = spell.id == unholyAuraPulse && caster.creature !is null
