@@ -330,6 +330,8 @@ final class ObjectUse
     }
 
     /// At a meeting stone: this player, or its party, waits for the stone's dungeon (`dmangos.world.social.meetingstone`).
+    /// (3.3.5a's client has no meeting stone queue: its number is `CMSG_SET_SAVED_INSTANCE_EXTEND` there.)
+    static if (!isWotlk)
     @Handles(Opcode.CMSG_MEETINGSTONE_JOIN, WorldState.inWorld)
     void handleMeetingStoneJoin(const ClientGuid request)
     {

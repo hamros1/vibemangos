@@ -1959,3 +1959,52 @@ unittest
     assert(systemMessages(colleague.read()) == [toStaff]);
     assert(systemMessages(listener.read()).length == 0);
 }
+
+// 3.3.5a (patch 3.2.0): a raid lock extended outlasts the reset as an ordinary one; an ordinary one expires (it locks
+// no more but may be extended again, its copy and dead kept); an expired one goes at the next reset, its copy with it.
+unittest
+{
+    import dmangos.world.data.database : BindExtensionRecord;
+    import dmangos.world.instances.dungeons : Dungeons;
+    import dmangos.world.tests.testclient : newCreationContext, newDatabase;
+    import dmangos.world.tests.testdata : mapMoltenCore;
+
+    alias X = Dungeons.BindExtension;
+    auto db = newDatabase();
+    auto w = newCreationContext(db);
+    auto now = MonoTime.currTime;
+    w.clock = () => now;
+    auto d = w.dungeons;
+    d.extendsLocks = true; // 3.3.5a's rule, tried on this version's data
+    enum ulong ann = 1, bob = 2, cat = 3;
+    const key = Dungeons.bindKey(mapMoltenCore, ubyte(0));
+    const a = d.instanceFor(ann, mapMoltenCore), b = d.instanceFor(bob, mapMoltenCore);
+    const c = d.instanceFor(cat, mapMoltenCore);
+    assert(a && b && c && a != b && d.instances[a].resetAt > w.unixTime);
+    d.instances[a].dead[64] = true;
+    d.revokeBind(cat, key);
+    assert(d.extendLock(ann, mapMoltenCore, 0, extend: true) && d.extensionOf(ann, a) == X.extended);
+    assert(!d.extendLock(cat, mapMoltenCore, 0, extend: true), "no bind, nothing to extend");
+    void toReset()
+    {
+        now += (d.instances[a].resetAt - w.unixTime + 1).seconds;
+        d.unloadEmptyInstances(now);
+    }
+
+    toReset();
+    assert(c !in d.instances, "nobody bound: reset");
+    assert(d.bindsOf(ann).get(key, 0) == a && d.extensionOf(ann, a) == X.normal && 64 in d.instances[a].dead);
+    assert(d.instances[a].resetAt > w.unixTime, "on till the next reset");
+    assert(key !in d.bindsOf(bob) && d.expiredBindsOf(bob) == [b] && b in d.instances);
+    assert(db.loadInstances().extensions == [BindExtensionRecord(cast(uint) bob, b, X.expired)]);
+    assert(d.extendLock(bob, mapMoltenCore, 0, extend: true), "an expired ID extended locks again");
+    assert(d.bindsOf(bob).get(key, 0) == b && d.extensionOf(bob, b) == X.normal);
+
+    toReset();
+    assert(key !in d.bindsOf(ann) && key !in d.bindsOf(bob) && a in d.instances && b in d.instances);
+    assert(d.extensionOf(ann, a) == X.expired && d.extensionOf(bob, b) == X.expired);
+
+    toReset();
+    assert(a !in d.instances && b !in d.instances && d.expiredBindsOf(ann).length == 0);
+    assert(db.loadInstances().extensions.length == 0 && db.loadInstances().binds.length == 0);
+}

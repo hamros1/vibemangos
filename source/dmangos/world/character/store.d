@@ -32,6 +32,7 @@ import dmangos.world.character.quests : QuestState, QuestStatus;
 import dmangos.world.data.worlddata : CreateAction;
 import dmangos.clientversion : isTbc, isWotlk;
 import dmangos.world.character.groupstore : GroupStatements;
+import dmangos.world.character.instancestore : InstanceStatements;
 import dmangos.world.data.database : QuestActorCheckpoint, checkpointedServices;
 
 /// Who a character belongs to.
@@ -234,6 +235,7 @@ final class CharacterStatements
     /// The group rows' statements (`dmangos.world.character.groupstore`), reached as its own.
     GroupStatements groupRows;
     alias groupRows this;
+    private InstanceStatements instanceRows; /// `dmangos.world.character.instancestore`'s, handed on
 
     ///
     this(MySqlConnection characters, MySqlConnection login)
@@ -241,6 +243,7 @@ final class CharacterStatements
         this.characters = characters;
         this.login = login;
         groupRows = new GroupStatements(characters);
+        instanceRows = new InstanceStatements(characters);
     }
 
     /// The next free ids, for those creation and deletion allocate.
@@ -1775,6 +1778,26 @@ final class CharacterStatements
         instanceCorpsesReady = true;
     }
 
+    /// See the `WorldDatabase` methods of these names: `dmangos.world.character.instancestore`'s.
+    uint[uint] instanceBindsOf(uint player) { return instanceRows.instanceBindsOf(player); }
+    /// ditto
+    void deleteInstance(uint id) { instanceRows.deleteInstance(id); }
+    /// ditto
+    void saveInstanceBind(bool group, uint owner, uint instance, bool permanent)
+    {
+        instanceRows.saveInstanceBind(group, owner, instance, permanent);
+    }
+    /// ditto
+    void deleteInstanceBind(uint guid, uint instance) { instanceRows.deleteInstanceBind(guid, instance); }
+    /// ditto
+    void deleteGroupInstanceBinds(uint instance) { instanceRows.deleteGroupInstanceBinds(instance); }
+    /// ditto
+    void saveBindExtension(uint guid, uint instance, ubyte state) { instanceRows.saveBindExtension(guid, instance, state); }
+    /// ditto
+    long[uint] loadRaidResets() { return instanceRows.loadRaidResets(); }
+    /// ditto
+    void saveRaidReset(uint map, long time) { instanceRows.saveRaidReset(map, time); }
+
     /// See `WorldDatabase.loadInstances`.
     InstanceRecords loadInstances()
     {
@@ -1801,6 +1824,7 @@ final class CharacterStatements
         foreach (row; characters.query!("SELECT instance, spawn, expires_at, state FROM dmangos_instance_corpse "
                 ~ "WHERE instance <> 0 AND expires_at > UNIX_TIMESTAMP()")())
             all.corpses ~= InstanceCorpseRecord(row.get!uint(0), row.get!uint(1), row.get!long(2), row.get!string(3));
+        all.extensions = instanceRows.loadBindExtensions();
         return all;
     }
 
@@ -1858,16 +1882,6 @@ final class CharacterStatements
     {
         const rows = characters.query!"SELECT map FROM instance WHERE id = ?"(id);
         return rows.length ? rows[0].get!uint(0) : uint.max;
-    }
-
-    /// See `WorldDatabase.instanceBindsOf`.
-    uint[uint] instanceBindsOf(uint player)
-    {
-        uint[uint] binds;
-        foreach (row; characters.query!("SELECT i.map, c.instance FROM character_instance c JOIN instance i "
-                ~ "ON i.id = c.instance WHERE c.guid = ?")(player))
-            binds[row.get!uint(0)] = row.get!uint(1);
-        return binds;
     }
 
     /// See `WorldDatabase.saveInstanceData`.
@@ -2442,37 +2456,6 @@ final class CharacterStatements
         characters.execute!"DELETE FROM dmangos_party_summon_offer WHERE player = ?"(player);
     }
 
-    /// See `WorldDatabase.deleteInstance`.
-    void deleteInstance(uint id)
-    {
-        characters.execute!"DELETE FROM instance WHERE id = ?"(id);
-        characters.execute!"DELETE FROM character_instance WHERE instance = ?"(id);
-        characters.execute!"DELETE FROM group_instance WHERE instance = ?"(id);
-        characters.execute!"DELETE FROM creature_respawn WHERE instance = ?"(id);
-        characters.execute!"DELETE FROM gameobject_respawn WHERE instance = ?"(id);
-        characters.execute!"DELETE FROM dmangos_instance_chest WHERE instance = ?"(id);
-        characters.execute!"DELETE FROM dmangos_instance_corpse WHERE instance = ?"(id);
-        characters.execute!"DELETE FROM dmangos_pickpocket WHERE instance = ?"(id);
-        characters.execute!"DELETE FROM dmangos_dungeon_fight WHERE instance = ?"(id);
-    }
-
-    /// See `WorldDatabase.saveInstanceBind`.
-    void saveInstanceBind(bool group, uint owner, uint instance, bool permanent)
-    {
-        if (group)
-            characters.execute!"REPLACE INTO group_instance (leaderGuid, instance, permanent) VALUES (?, ?, ?)"(owner,
-                instance, permanent ? 1 : 0);
-        else
-            characters.execute!"REPLACE INTO character_instance (guid, instance, permanent) VALUES (?, ?, ?)"(owner,
-                instance, permanent ? 1 : 0);
-    }
-
-    /// See `WorldDatabase.deleteInstanceBind`.
-    void deleteInstanceBind(uint guid, uint instance)
-    {
-        characters.execute!"DELETE FROM character_instance WHERE guid = ? AND instance = ?"(guid, instance);
-    }
-
     /// See `WorldDatabase.deleteInstanceRespawn`.
     void deleteInstanceRespawn(uint spawnGuid, uint instance)
     {
@@ -2552,21 +2535,6 @@ final class CharacterStatements
     void deleteGift(uint item)
     {
         characters.execute!"DELETE FROM character_gifts WHERE item_guid = ?"(item);
-    }
-
-    /// See `WorldDatabase.loadRaidResets`.
-    long[uint] loadRaidResets()
-    {
-        long[uint] found;
-        foreach (row; characters.query!"SELECT mapid, resettime FROM instance_reset"())
-            found[row.get!uint(0)] = row.get!long(1);
-        return found;
-    }
-
-    /// See `WorldDatabase.saveRaidReset`.
-    void saveRaidReset(uint map, long time)
-    {
-        characters.execute!"REPLACE INTO instance_reset (mapid, resettime) VALUES (?, ?)"(map, time);
     }
 
     /// See `WorldDatabase.savePetAuras`.

@@ -5,6 +5,8 @@ import dmangos.world.data.database;
 import dmangos.cluster.protocol : ScriptQuestCredit;
 import dmangos.world.combat.honorweek : HonorWeekEntry;
 import dmangos.cluster.services : ServiceKind;
+import std.algorithm.iteration : filter;
+import std.array : array;
 import std.typecons : Nullable, nullable;
 
 import dmangos.crypto.srp6 : sessionKeyLength;
@@ -304,9 +306,6 @@ final class MemoryWorldDatabase : WorldDatabase, WriteLedger
     TicketRecord[] ticketRows;
     TicketRecord[] tickets(bool all)
     {
-        import std.algorithm.iteration : filter;
-        import std.array : array;
-
         return ticketRows.filter!(t => all || !t.closed).array;
     }
     uint addTicket(TicketRecord ticket)
@@ -851,9 +850,6 @@ final class MemoryWorldDatabase : WorldDatabase, WriteLedger
     }
     void deleteGuildMember(uint member)
     {
-        import std.algorithm.iteration : filter;
-        import std.array : array;
-
         foreach (ref g; guildRows)
             g.members = g.members.filter!(m => m.guid != member).array;
     }
@@ -894,17 +890,11 @@ final class MemoryWorldDatabase : WorldDatabase, WriteLedger
     }
     void deleteGuildBankItem(uint guild, ubyte tab, ubyte slot)
     {
-        import std.algorithm.iteration : filter;
-        import std.array : array;
-
         if (auto g = guild in guildRows)
             g.bankItems = g.bankItems.filter!(i => i.tab != tab || i.slot != slot).array;
     }
     void saveGuildEvent(uint guild, const ref GuildEventRecord event)
     {
-        import std.algorithm.iteration : filter;
-        import std.array : array;
-
         if (auto g = guild in guildRows)
             g.events = g.events.filter!(e => e.logGuid != event.logGuid).array ~ event;
     }
@@ -954,9 +944,6 @@ final class MemoryWorldDatabase : WorldDatabase, WriteLedger
     }
     void deletePetitionsOf(uint player, uint type)
     {
-        import std.algorithm.iteration : filter;
-        import std.array : array;
-
         foreach (id, p; petitionRows.dup)
             if (p.owner == player && p.type == type)
                 deletePetition(id);
@@ -1018,9 +1005,6 @@ final class MemoryWorldDatabase : WorldDatabase, WriteLedger
     }
     void deleteArenaTeamMember(uint team, uint member)
     {
-        import std.algorithm.iteration : filter;
-        import std.array : array;
-
         if (auto t = team in arenaTeamRows)
             t.members = t.members.filter!(m => m.guid != member).array;
     }
@@ -1392,9 +1376,6 @@ final class MemoryWorldDatabase : WorldDatabase, WriteLedger
 
     InstanceChestRecord[] loadOutdoorChests()
     {
-        import std.algorithm.iteration : filter;
-        import std.array : array;
-
         return instanceRows.chests.filter!(row => !row.instance).array;
     }
 
@@ -1459,9 +1440,6 @@ final class MemoryWorldDatabase : WorldDatabase, WriteLedger
 
     InstanceCorpseRecord[] loadOutdoorCorpses()
     {
-        import std.algorithm.iteration : filter;
-        import std.array : array;
-
         return instanceRows.corpses.filter!(row => !row.instance).array;
     }
 
@@ -1869,14 +1847,12 @@ final class MemoryWorldDatabase : WorldDatabase, WriteLedger
     }
     void deleteInstance(uint id)
     {
-        import std.algorithm.iteration : filter;
-        import std.array : array;
-
         instanceRows.instances = instanceRows.instances.filter!(r => r.id != id).array;
         instanceRows.binds = instanceRows.binds.filter!(b => b.instance != id).array;
         instanceRows.respawns = instanceRows.respawns.filter!(r => r.instance != id).array;
         instanceRows.chests = instanceRows.chests.filter!(r => r.instance != id).array;
         instanceRows.corpses = instanceRows.corpses.filter!(r => r.instance != id).array;
+        instanceRows.extensions = instanceRows.extensions.filter!(r => r.instance != id).array;
         dungeonFights.remove(id);
         foreach (key; pockets.keys)
             if (key[0] == id)
@@ -2133,10 +2109,16 @@ final class MemoryWorldDatabase : WorldDatabase, WriteLedger
     void deleteGameObjectSpawn(uint guid) { gameObjectSpawnRows.remove(guid); }
     void deleteInstanceBind(uint guid, uint instance)
     {
-        import std.algorithm.iteration : filter;
-        import std.array : array;
-
         instanceRows.binds = instanceRows.binds.filter!(b => b.group || b.owner != guid || b.instance != instance).array;
+    }
+    void saveBindExtension(uint guid, uint instance, ubyte state)
+    {
+        instanceRows.extensions = instanceRows.extensions.filter!(r => r.guid != guid || r.instance != instance).array
+            ~ (state ? [BindExtensionRecord(guid, instance, state)] : null);
+    }
+    void deleteGroupInstanceBinds(uint instance)
+    {
+        instanceRows.binds = instanceRows.binds.filter!(b => !b.group || b.instance != instance).array;
     }
     void insertAuction(const ref AuctionRecord auction) { auctions[auction.id] = auction; }
 
@@ -2390,9 +2372,6 @@ final class MemoryWorldDatabase : WorldDatabase, WriteLedger
 
     void deleteCharacter(uint guid, uint accountId, DeleteOptions options, uint delegate() nextMailId)
     {
-        import std.algorithm.iteration : filter;
-        import std.array : array;
-
         foreach (n, owner; nameClaims.dup)
             if (owner == guid)
                 nameClaims.remove(n);

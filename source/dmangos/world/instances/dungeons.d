@@ -75,6 +75,13 @@ final class Dungeons
     package uint[uint][ulong] playerBinds;     // player guid -> bind key -> instance (`character_instance`)
     package uint[uint][ulong] groupBinds;      // group leader guid -> bind key -> instance (`group_instance`)
 
+    /// 3.3.5a: a player's saved instance ID extended or expired (patch 3.2.0); a bind that is neither is `normal`.
+    /// An expired bind is out of `playerBinds` (it locks no more) but kept, its copy too, till the next reset.
+    enum BindExtension : ubyte { normal, extended, expired }
+    package BindExtension[uint][ulong] bindExtensions; // player guid -> instance -> extended or expired
+    /// Whether saved IDs are extended and expire as 3.3.5a's (patch 3.2.0); the other versions' tests turn it on.
+    package(dmangos.world) bool extendsLocks = isWotlk;
+
     /// A bind's key: its map, with its difficulty in the top two bits (a map has a bind of each difficulty): 2.4.3's
     /// heroic copy (and 3.3.5a's 25-player raid) `heroicBind`, 3.3.5a's heroic raids `heroicRaidBind` besides.
     enum uint heroicBind = 0x8000_0000, heroicRaidBind = 0x4000_0000, difficultyBits = heroicBind | heroicRaidBind;
@@ -516,6 +523,15 @@ final class Dungeons
                     else
                         playerBinds.require(b.owner, null)[bindKey(state.mapId, state.difficulty)] = b.instance;
                 }
+        foreach (e; saved.extensions)
+            if (const state = e.instance in instances)
+                if (which(state.mapId) && (e.state == BindExtension.extended || e.state == BindExtension.expired))
+                {
+                    bindExtensions.require(e.guid, null)[e.instance] = cast(BindExtension) e.state;
+                    const key = bindKey(state.mapId, state.difficulty);
+                    if (e.state == BindExtension.expired && playerBinds.get(e.guid, null).get(key, 0) == e.instance)
+                        playerBinds[e.guid].remove(key); // its row stays: it may be extended again
+                }
         foreach (r; saved.respawns)
             if (auto state = r.instance in instances)
                 if (which(state.mapId))
@@ -810,6 +826,8 @@ final class Dungeons
     /// An instance gone from this node's memory only (another node hosts it).
     package void forgetInstance(uint id)
     {
+        foreach (ref extensions; bindExtensions)
+            extensions.remove(id);
         instances.remove(id);
         dropInstanceMap(id);
         foreach (ref binds; playerBinds)
@@ -1118,9 +1136,119 @@ final class Dungeons
             forgetInstance(id);
         foreach (id; gone)
         {
+            if (instances[id].resetAt && carriedPastReset(id))
+                continue;
             info!"instance %s of map %s reset: empty for %s seconds"(id, instances[id].mapId, env.settings.instanceUnloadDelay);
             resetInstance(id);
         }
+    }
+
+    /**
+     * 3.3.5a: copy `id`, empty, has come to its reset. Patch 3.2.0: "players can now extend an instance ID on an
+     * individual basis"; "existing or recently expired IDs can be extended". A player's extended bind to it goes on
+     * as an ordinary one till the next reset; an ordinary one expires (it locks no more, but may still be extended
+     * till then); an expired one goes, as do the groups' binds. The copy, its dead with it, goes on while anyone is
+     * bound to it, expired or not: true then (as TrinityCore 3.3.5's `InstanceSaveManager::_ResetSave`).
+     */
+    private bool carriedPastReset(uint id)
+    {
+        import dmangos.log : info;
+
+        if (!extendsLocks)
+            return false;
+        auto state = id in instances;
+        const key = bindKey(state.mapId, state.difficulty);
+        ulong[] lapsed; // expired, or bound to another copy since
+        foreach (player, ref extensions; bindExtensions)
+            if (id in extensions && playerBinds.get(player, null).get(key, 0) != id)
+                lapsed ~= player;
+        bool kept;
+        foreach (player, ref binds; playerBinds)
+            if (binds.get(key, 0) == id)
+            {
+                kept = true;
+                const extended = extensionOf(player, id) == BindExtension.extended;
+                if (!extended)
+                    binds.remove(key);
+                setExtension(player, id, extended ? BindExtension.normal : BindExtension.expired);
+            }
+        foreach (player; lapsed)
+        {
+            bindExtensions[player].remove(id);
+            env.worldDatabase.deleteInstanceBind(cast(uint) player, id);
+        }
+        foreach (ref binds; groupBinds)
+            foreach (k, instance; binds.dup)
+                if (instance == id)
+                    binds.remove(k);
+        env.worldDatabase.deleteGroupInstanceBinds(id);
+        if (!kept)
+            return false;
+        state.resetAt = raidResetAt(state.mapId);
+        env.worldDatabase.saveInstance(id, state.mapId, state.resetAt, state.difficulty);
+        dropInstanceMap(id, keep: true);
+        info!"instance %s of map %s carried on past its reset by its players' binds, till %s"(id, state.mapId,
+            state.resetAt);
+        return true;
+    }
+
+    /// 3.3.5a: whether the player's bind to copy `instance` is extended, expired or neither.
+    BindExtension extensionOf(ulong player, uint instance)
+    {
+        return bindExtensions.get(player, null).get(instance, BindExtension.normal);
+    }
+
+    /// 3.3.5a: the copies to which the player's binds have expired (`BindExtension.expired`).
+    uint[] expiredBindsOf(ulong player)
+    {
+        uint[] found;
+        foreach (instance, how; bindExtensions.get(player, null))
+            if (how == BindExtension.expired)
+                found ~= instance;
+        return found;
+    }
+
+    /**
+     * 3.3.5a: the player extends its saved ID of map `mapId` at `difficulty`, or takes the extension back
+     * (`CMSG_SET_SAVED_INSTANCE_EXTEND`, patch 3.2.0): a bind with a lockout extended (it outlasts the next reset)
+     * or ordinary again; an expired one, extended, locks again till the next reset (as TrinityCore 3.3.5's
+     * `HandleSetSavedInstanceExtend`). False if it has no such bind.
+     */
+    bool extendLock(ulong player, uint mapId, ubyte difficulty, bool extend)
+    {
+        if (!extendsLocks)
+            return false;
+        const key = bindKey(mapId, difficulty);
+        if (const id = playerBinds.get(player, null).get(key, 0))
+        {
+            const state = id in instances;
+            if (state is null || !state.resetAt)
+                return false; // no lockout to extend
+            setExtension(player, id, extend ? BindExtension.extended : BindExtension.normal);
+            return true;
+        }
+        if (extend)
+            foreach (id; expiredBindsOf(player))
+                if (const state = id in instances)
+                    if (bindKey(state.mapId, state.difficulty) == key)
+                    {
+                        playerBinds.require(player, null)[key] = id;
+                        setExtension(player, id, BindExtension.normal);
+                        return true;
+                    }
+        return false;
+    }
+
+    private void setExtension(ulong player, uint instance, BindExtension how)
+    {
+        if (how == BindExtension.normal)
+        {
+            if (auto extensions = player in bindExtensions)
+                (*extensions).remove(instance);
+        }
+        else
+            bindExtensions.require(player, null)[instance] = how;
+        env.worldDatabase.saveBindExtension(cast(uint) player, instance, how);
     }
 
     /**
@@ -1185,6 +1313,8 @@ final class Dungeons
     /// An instance gone for good: its map, state, saved rows and binds.
     void resetInstance(uint id)
     {
+        foreach (ref extensions; bindExtensions)
+            extensions.remove(id);
         instances.remove(id);
         dropInstanceMap(id);
         env.worldDatabase.deleteInstance(id);

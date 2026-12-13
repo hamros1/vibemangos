@@ -795,6 +795,15 @@ struct InstanceRecords
     InstanceRespawnRecord[] respawns;
     InstanceChestRecord[] chests;
     InstanceCorpseRecord[] corpses;
+    BindExtensionRecord[] extensions;
+}
+
+/// 3.3.5a: a `dmangos_instance_extend` row: a character's saved instance ID extended (1) or expired (2) (patch 3.2.0).
+struct BindExtensionRecord
+{
+    uint guid;
+    uint instance;
+    ubyte state;
 }
 
 interface WorldDatabase
@@ -1370,6 +1379,12 @@ interface WorldDatabase
 
     /// A character's bind to an instance revoked (`character_instance`).
     @Queued void deleteInstanceBind(uint guid, uint instance);
+
+    /// 3.3.5a: a character's bind to `instance` extended (1), expired (2) or neither (0: the row goes).
+    @Queued void saveBindExtension(uint guid, uint instance, ubyte state);
+
+    /// The groups' binds to `instance` gone (`group_instance`): it reset, a player's extension carrying it on.
+    @Queued void deleteGroupInstanceBinds(uint instance);
 
     /// A creature (or game object) spawn dead (used up) in an instance until `until` (`creature_respawn`, `gameobject_respawn`).
     @Queued void saveInstanceRespawn(bool gameObject, uint spawnGuid, uint instance, long until);

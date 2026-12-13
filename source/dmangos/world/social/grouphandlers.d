@@ -22,7 +22,7 @@ import std.traits : Select;
 
 /// `CMSG_GROUP_UNINVITE_GUID`'s body: 3.3.5a's has a reason (a Dungeon Finder group's vote's).
 alias UninviteRequest = Select!(isWotlk, ClientUninviteGuid, ClientGuid);
-import dmangos.protocol.instance : RaidLockout;
+import dmangos.protocol.instance : RaidLockout, SavedInstanceExtend;
 import dmangos.protocol.login : raidDifficulty;
 import dmangos.protocol.packet : ClientWord, packet;
 import dmangos.world.core.worldenvironment : WorldEnvironment;
@@ -319,21 +319,47 @@ package(dmangos.world):
     {
         import dmangos.protocol.instance : raidInstanceInfo;
 
-        me.deliver(raidInstanceInfo(lockouts()));
+        me.deliver(raidInstanceInfo(lockouts(withExpired: true)));
     }
 
-    /// Its binds with a lockout: a raid's, a heroic copy's once locked (their reset time set).
-    private RaidLockout[] lockouts()
+    static if (isWotlk)
+        /// 3.3.5a: a saved ID extended, or its extension taken back, from the Raid Info panel (patch 3.2.0); the panel
+        /// shown anew.
+        @Handles(Opcode.CMSG_SET_SAVED_INSTANCE_EXTEND, WorldState.inWorld)
+        void handleSetSavedInstanceExtend(const SavedInstanceExtend request)
+        {
+            import dmangos.protocol.instance : raidInstanceInfo;
+
+            if (dungeons.extendLock(me.state.guid, request.map, request.difficulty, request.extend))
+                me.deliver(raidInstanceInfo(lockouts(withExpired: true)));
+        }
+
+    /**
+     * Its binds with a lockout: a raid's, a heroic copy's once locked (their reset time set); 3.3.5a's extended ones
+     * to the reset after next; `withExpired`, those that expired at the last reset too (none of the same map and
+     * difficulty bound again).
+     */
+    private RaidLockout[] lockouts(bool withExpired = false)
     {
         import dmangos.world.instances.dungeons : Dungeons;
 
         RaidLockout[] list;
-        const now = env.unixTime;
-        foreach (key, id; dungeons.bindsOf(me.state.guid))
+        const now = env.unixTime, guid = me.state.guid;
+        foreach (key, id; dungeons.bindsOf(guid))
             if (const state = id in dungeons.instances)
                 if (state.resetAt > now)
-                    list ~= RaidLockout(key & ~Dungeons.difficultyBits, id, cast(uint) (state.resetAt - now),
-                        state.difficulty);
+                {
+                    const extended = dungeons.extensionOf(guid, id) == Dungeons.BindExtension.extended;
+                    const until = state.resetAt + (extended ? dungeons.raidResetDays(state.mapId) * 86_400L : 0);
+                    list ~= RaidLockout(key & ~Dungeons.difficultyBits, id, cast(uint) (until - now), state.difficulty,
+                        extended: extended);
+                }
+        if (withExpired)
+            foreach (id; dungeons.expiredBindsOf(guid))
+                if (const state = id in dungeons.instances)
+                    if (state.resetAt > now && Dungeons.bindKey(state.mapId, state.difficulty) !in dungeons.bindsOf(guid))
+                        list ~= RaidLockout(state.mapId, id, cast(uint) (state.resetAt - now), state.difficulty,
+                            expired: true);
         return list;
     }
 

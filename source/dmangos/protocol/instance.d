@@ -20,6 +20,31 @@ struct RaidLockout
     uint instance;
     uint secondsLeft; /// till its reset
     ubyte difficulty; /// 3.3.5a: its difficulty (a raid's 0 to 3)
+    bool extended;    /// 3.3.5a: its ID extended past the next reset (patch 3.2.0); `secondsLeft` counts to the one after
+    bool expired;     /// 3.3.5a: its ID expired at the last reset, and may still be extended (patch 3.2.0)
+}
+
+/**
+ * 3.3.5a's `CMSG_SET_SAVED_INSTANCE_EXTEND`: a saved ID extended or not, from the Raid Info panel: its map, its
+ * difficulty, whether to extend it. TrinityCore 3.3.5 reads the difficulty as 32 bits, its older handler as 8: either
+ * is taken (little-endian, its low byte comes first; the flag is last).
+ */
+struct SavedInstanceExtend
+{
+    uint map;
+    @Remainder ubyte[] rest;
+
+    /// Its difficulty (0 if the packet is short).
+    ubyte difficulty() const pure nothrow @nogc @safe { return rest.length >= 2 ? rest[0] : 0; }
+    /// Whether to extend it (false to take an extension back, or if the packet is short).
+    bool extend() const pure nothrow @nogc @safe { return rest.length >= 2 && rest[$ - 1] != 0; }
+}
+
+unittest
+{
+    assert(SavedInstanceExtend(631, [3, 1]).difficulty == 3 && SavedInstanceExtend(631, [3, 1]).extend);
+    assert(SavedInstanceExtend(631, [2, 0, 0, 0, 1]).difficulty == 2 && SavedInstanceExtend(631, [2, 0, 0, 0, 1]).extend);
+    assert(!SavedInstanceExtend(631, [1, 0, 0, 0, 0]).extend && !SavedInstanceExtend(631, [1]).extend);
 }
 
 /**
@@ -38,8 +63,8 @@ Packet raidInstanceInfo(const RaidLockout[] lockouts)
             w.put(l.map);
             w.put(uint(l.difficulty));
             w.put(ulong(l.instance));
-            w.put(ubyte(1)); // locked
-            w.put(ubyte(0)); // not extended
+            w.put(ubyte(!l.expired)); // locked
+            w.put(ubyte(l.extended));
             w.put(l.secondsLeft);
         }
         else

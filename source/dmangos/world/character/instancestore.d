@@ -1,0 +1,126 @@
+/**
+ * The instance bind rows of the characters database (`character_instance`, `group_instance`, 3.3.5a's
+ * `dmangos_instance_extend`), the raids' resets (`instance_reset`) and an instance's rows going: their reading and
+ * writing for `CharacterStatements` (`dmangos.world.character.store`), which hands these calls on.
+ */
+module dmangos.world.character.instancestore;
+
+import dmangos.clientversion : isWotlk;
+import dmangos.mysql : MySqlConnection;
+import dmangos.world.data.database : BindExtensionRecord;
+
+/// See the module documentation.
+final class InstanceStatements
+{
+    private MySqlConnection characters;
+    private bool extensionsReady;
+
+    ///
+    this(MySqlConnection characters)
+    {
+        this.characters = characters;
+    }
+
+    /// See `WorldDatabase.instanceBindsOf`.
+    uint[uint] instanceBindsOf(uint player)
+    {
+        uint[uint] binds;
+        foreach (row; characters.query!("SELECT i.map, c.instance FROM character_instance c JOIN instance i "
+                ~ "ON i.id = c.instance WHERE c.guid = ?")(player))
+            binds[row.get!uint(0)] = row.get!uint(1);
+        return binds;
+    }
+
+    /// See `WorldDatabase.deleteInstance`.
+    void deleteInstance(uint id)
+    {
+        characters.execute!"DELETE FROM instance WHERE id = ?"(id);
+        characters.execute!"DELETE FROM character_instance WHERE instance = ?"(id);
+        characters.execute!"DELETE FROM group_instance WHERE instance = ?"(id);
+        characters.execute!"DELETE FROM creature_respawn WHERE instance = ?"(id);
+        characters.execute!"DELETE FROM gameobject_respawn WHERE instance = ?"(id);
+        characters.execute!"DELETE FROM dmangos_instance_chest WHERE instance = ?"(id);
+        characters.execute!"DELETE FROM dmangos_instance_corpse WHERE instance = ?"(id);
+        characters.execute!"DELETE FROM dmangos_pickpocket WHERE instance = ?"(id);
+        characters.execute!"DELETE FROM dmangos_dungeon_fight WHERE instance = ?"(id);
+        static if (isWotlk)
+        {
+            prepareExtensions();
+            characters.execute!"DELETE FROM dmangos_instance_extend WHERE instance = ?"(id);
+        }
+    }
+
+    /// See `WorldDatabase.saveInstanceBind`.
+    void saveInstanceBind(bool group, uint owner, uint instance, bool permanent)
+    {
+        if (group)
+            characters.execute!"REPLACE INTO group_instance (leaderGuid, instance, permanent) VALUES (?, ?, ?)"(owner,
+                instance, permanent ? 1 : 0);
+        else
+            characters.execute!"REPLACE INTO character_instance (guid, instance, permanent) VALUES (?, ?, ?)"(owner,
+                instance, permanent ? 1 : 0);
+    }
+
+    /// See `WorldDatabase.deleteInstanceBind`.
+    void deleteInstanceBind(uint guid, uint instance)
+    {
+        characters.execute!"DELETE FROM character_instance WHERE guid = ? AND instance = ?"(guid, instance);
+        static if (isWotlk)
+            saveBindExtension(guid, instance, 0);
+    }
+
+    /// See `WorldDatabase.deleteGroupInstanceBinds`.
+    void deleteGroupInstanceBinds(uint instance)
+    {
+        characters.execute!"DELETE FROM group_instance WHERE instance = ?"(instance);
+    }
+
+    /// 3.3.5a: the characters' binds extended or expired (patch 3.2.0); none on other versions.
+    BindExtensionRecord[] loadBindExtensions()
+    {
+        BindExtensionRecord[] found;
+        static if (isWotlk)
+        {
+            prepareExtensions();
+            foreach (row; characters.query!"SELECT guid, instance, state FROM dmangos_instance_extend"())
+                found ~= BindExtensionRecord(row.get!uint(0), row.get!uint(1), cast(ubyte) row.get!uint(2));
+        }
+        return found;
+    }
+
+    /// See `WorldDatabase.saveBindExtension`.
+    void saveBindExtension(uint guid, uint instance, ubyte state)
+    {
+        prepareExtensions();
+        if (state)
+            characters.execute!"REPLACE INTO dmangos_instance_extend (guid, instance, state) VALUES (?, ?, ?)"(guid,
+                instance, state);
+        else
+            characters.execute!"DELETE FROM dmangos_instance_extend WHERE guid = ? AND instance = ?"(guid, instance);
+    }
+
+    /// See `WorldDatabase.loadRaidResets`.
+    long[uint] loadRaidResets()
+    {
+        long[uint] found;
+        foreach (row; characters.query!"SELECT mapid, resettime FROM instance_reset"())
+            found[row.get!uint(0)] = row.get!long(1);
+        return found;
+    }
+
+    /// See `WorldDatabase.saveRaidReset`.
+    void saveRaidReset(uint map, long time)
+    {
+        characters.execute!"REPLACE INTO instance_reset (mapid, resettime) VALUES (?, ?)"(map, time);
+    }
+
+    private void prepareExtensions()
+    {
+        if (extensionsReady)
+            return;
+        characters.execute!("CREATE TABLE IF NOT EXISTS dmangos_instance_extend (guid INT UNSIGNED NOT NULL, "
+            ~ "instance INT UNSIGNED NOT NULL, state TINYINT UNSIGNED NOT NULL, PRIMARY KEY (guid, instance), "
+            ~ "KEY (instance)) ENGINE=InnoDB")();
+        extensionsReady = true;
+    }
+}

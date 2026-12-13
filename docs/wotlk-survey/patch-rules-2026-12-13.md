@@ -37,6 +37,7 @@ own data. Where a source is only a page summary and not the verbatim text, the i
 | Battleground invitations of 40 seconds (20 for one already in a battleground: not told apart) | 3.2.2 | bgqueue.d `inviteTime` |
 | Warsong Gulch: who drops a flag may not take it up again for 3 seconds (Recently Dropped Flag) | 2.3.0 | warsong.d |
 | Warsong Gulch: both flags carried 10 minutes, Focused Assault on the carriers; 15, Brutal Assault | 2.4.0 | warsong.d `assault` |
+| Instance lock extension: a saved ID extended outlasts the reset; an ordinary one expires at it (it locks no more, may be extended again till the next); an expired one goes. In `dmangos_instance_extend` | 3.2.0 | dungeons.d `extendLock`, `carriedPastReset`; grouphandlers.d `CMSG_SET_SAVED_INSTANCE_EXTEND` |
 
 ## Already so
 
@@ -75,7 +76,7 @@ own data. Where a source is only a page summary and not the verbatim text, the i
 - 3.1.0: the Hearthstone at 30 minutes (data); alternate-currency refunds within 2 hours; taunts sharing one
   diminishing category (no taunt diminishing returns exist yet; TrinityCore keeps them to creatures flagged for it).
 - 3.2.0: Arathi and Eye capture time 8 s (the banner spell's cast); battleground experience and the opt-out;
-  Wintergrasp queue; instance lock extension (needs a character-DB column); mounts' cast time (data); dodge and
+  Wintergrasp queue; mounts' cast time (data); dodge and
   parry rating changes (data, gtCombatRatings); Replenishment 1% over 5 s (data).
 - 3.3.0: knockbacks don't dismount (they don't on any version here; whether 1.12's and 2.4.3's should is
   unsourced); taunt diminishing returns (immune after 5,

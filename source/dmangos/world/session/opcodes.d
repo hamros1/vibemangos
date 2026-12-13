@@ -20,7 +20,7 @@ import dmangos.clientversion : isTbc, isWotlk;
  */
 /**
  * Whether this build's client gives `opcode` to another message (3.3.5a: the meeting stone's numbers are the raid
- * lock extension, the mailbox and others (0x2BB, its join refusal's, is the Dungeon Finder's `SMSG_LFG_ROLE_CHOSEN`,
+ * lock extension (taken: `CMSG_SET_SAVED_INSTANCE_EXTEND`), the mailbox and others (0x2BB, its join refusal's, is the Dungeon Finder's `SMSG_LFG_ROLE_CHOSEN`,
  * which is sent); `SMSG_SET_REST_START`
  * a quest removed: TrinityCore 3.3.5's Opcodes.h, docs/wotlk-survey/). The session neither sends nor takes them.
  */
@@ -28,7 +28,7 @@ bool retiredOpcode(uint opcode, bool fromClient = false) pure nothrow @nogc @saf
 {
     // (0x06B is 1.12's `SMSG_IGNORE_LIST`, and the client's `CMSG_SET_CONTACT_NOTES` in 2.4.3 and 3.3.5a: taken)
     static if (isWotlk)
-        return (opcode >= 0x292 && opcode <= 0x299)
+        return (opcode >= 0x293 && opcode <= 0x299) || (opcode == 0x292 && !fromClient)
             || opcode == 0x214 || opcode == 0x21E || (opcode == 0x06B && !fromClient);
     else
         return false;
@@ -777,6 +777,7 @@ enum Opcode : uint
     SMSG_LFG_ROLE_CHOSEN = 0x2BB,                /// ditto: a member answered the role check
     SMSG_INSTANCE_LOCK_WARNING_QUERY = 0x147,    /// 3.3.5a: saved to this copy unless it leaves (1.12's attack swing's)
     CMSG_INSTANCE_LOCK_RESPONSE = 0x13F,         /// ditto: its answer, to be saved or to leave
+    CMSG_SET_SAVED_INSTANCE_EXTEND = 0x292,      /// 3.3.5a: a saved ID extended or not (1.12's meeting stone join's)
     SMSG_LFG_PROPOSAL_UPDATE = 0x361,            /// ditto: a dungeon offered to a group found, and who accepted
     CMSG_LFG_PROPOSAL_RESULT = 0x362,            /// ditto: a player accepts the dungeon offered, or declines it
     CMSG_LFG_TELEPORT = 0x370,                   /// ditto: into the group's dungeon, or out of it
@@ -1044,11 +1045,12 @@ static assert(uniqueValues!(Opcode, isTbc ? "" : "SMSG_INSTANCE_DIFFICULTY",
     "CMSG_SET_CONTACT_NOTES", "SMSG_EQUIPMENT_SET_SAVED", "CMSG_LFG_JOIN", "CMSG_LFD_PLAYER_LOCK_INFO_REQUEST",
     "CMSG_LFG_LEAVE", "SMSG_LFG_ROLE_CHECK_UPDATE", "SMSG_LFG_JOIN_RESULT", "SMSG_LFG_QUEUE_STATUS",
     "SMSG_LFG_ROLE_CHOSEN", "SMSG_LFG_TELEPORT_DENIED", "SMSG_LFG_PLAYER_REWARD", "CMSG_LFG_SET_BOOT_VOTE",
-    "SMSG_LFG_BOOT_PROPOSAL_UPDATE", "SMSG_INSTANCE_LOCK_WARNING_QUERY")(),
+    "SMSG_LFG_BOOT_PROPOSAL_UPDATE", "SMSG_INSTANCE_LOCK_WARNING_QUERY", "CMSG_SET_SAVED_INSTANCE_EXTEND")(),
     "two opcodes share a value");
 // (1.12 has no instance difficulty: its number is 1.12's defense message's; 2.4.3's contact notes take 1.12's ignore
 // list's, which 2.4.3 replaced by the contact list; 3.3.5a's Dungeon Finder takes 2.4.3's LFG numbers, its lock
-// warning 1.12's attack swing refusal's, which none sends)
+// warning 1.12's attack swing refusal's, which none sends; its lock extension 1.12's meeting stone join's, which it
+// does not handle)
 static assert(uniqueValues!(CharacterResponse, "CHAR_DELETE_FAILED_GUILD_LEADER",
     isWotlk ? "" : "CHAR_CREATE_LEVEL_REQUIREMENT",
     isWotlk ? "" : "CHAR_CREATE_UNIQUE_CLASS_LIMIT")(),
