@@ -289,6 +289,18 @@ The owner asked for all of these to be fixed (2026-12-10). Fixed so far:
     the talent's chance.
   - Left: Predatory Strikes and Heart of the Wild's form parts, Improved Moonkin Form's haste, Brambles' daze,
     Lifebloom's bloom on a dispel from a creature.
+- **Talents ("Wrong" lists)**, death knight (first part).
+  - Found on the way: no Death Knight could be created or log in, as the playable class mask left out class 6, so its
+    create rows, skills and level stats were dropped at load. The mask has it on 3.3.5a now.
+  - Annihilation: Obliterate keeps the diseases at $s1%.
+  - Glacier Rot, Merciless Combat, Improved Icy Touch, Tundra Stalker and Rage of Rivendare: their factors at a
+    target with the death knight's diseases, below 35%, or for Icy Touch.
+  - Necrosis: $s1% of a swing as Shadow (51460). Blood-Caked Blade: 50463 at its proc chance, +12.5% weapon damage
+    for each disease.
+  - Unholy Blight: Death Coil's victim takes $s1% of its damage over 50536's ticks.
+  - Left: Improved Blood and Frost Presence, Sudden Doom, Wandering Plague, Vendetta, Butchery, Ravenous Dead, Icebound
+    Fortitude's defense share, Dancing Rune Weapon and the Gargoyle, Strangulate, Death Grip's taunt, Blood Boil,
+    the ghoul's Explode; Tundra Stalker and Rage of Rivendare on disease ticks.
 
 ## Causes behind many findings
 

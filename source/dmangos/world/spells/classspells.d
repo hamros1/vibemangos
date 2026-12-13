@@ -725,7 +725,8 @@ final class ClassRules
                         if ((aura.effects & (1 << k)) && aura.type(k) == AuraType.overrideClassScripts
                                 && (aura.misc(k) == 4919 || aura.misc(k) == 4920))
                             factor *= 1 + aura.amount[k] / 100.0f;
-            factor *= tormentTheWeak(spell, target) * druidDamageFactor(spell, target); // (3.3.5a's: wotlkclassrules)
+            factor *= tormentTheWeak(spell, target) * druidDamageFactor(spell, target) // (3.3.5a's: wotlkclassrules)
+                * deathKnightFactor(spell, target, diseasesOn(target).length);
         }
         return factor;
     }

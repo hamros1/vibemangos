@@ -1876,6 +1876,88 @@ mixin template WotlkClassRules()
         return 1;
     }
 
+    /// Annihilation: "there is a $s1% chance that your Obliterate will do its damage without consuming diseases" (its
+    /// tooltip): whether this Obliterate keeps them.
+    package bool annihilationSpares()
+    {
+        static immutable uint[] ranks = [51_468, 51_472, 51_473];
+        const chance = druidTalent(ranks, 0);
+        return isWotlk && chance > 0 && uniform01(me.map.random) * 100 < chance;
+    }
+
+    /**
+     * The Death Knight's talents on a target's state (their tooltips): Glacier Rot: "Diseased enemies take $s1% more
+     * damage from your Icy Touch, Howling Blast and Frost Strike"; Merciless Combat: "Your Icy Touch, Howling Blast,
+     * Obliterate and Frost Strike do an additional $s1% damage when striking targets with less than 35% health";
+     * Tundra Stalker: "Your spells and abilities deal $s1% more damage to targets infected with Frost Fever"; Rage of
+     * Rivendare: "... 2% more damage to targets infected with Blood Plague" (2% a rank); Improved Icy Touch: "Your Icy
+     * Touch does an additional $s1% damage"; Blood-Caked Strike: "$50463s1% weapon damage plus ${$50463m1/2}.1% for each
+     * of your diseases on the target". Their factor on `spell` at `target` with `diseases` of this player's there.
+     */
+    package float deathKnightFactor(const(SpellInfo)* spell, UnitRef target, size_t diseases)
+    {
+        enum ulong icyTouch = 0x2, howlingBlast = 0x2_0000_0000, frostStrike = 0x4_0000_0000,
+            obliterate = 0x2_0000_0000_0000, bloodPlague = 0x200_0000_0000_0000, frostFever = 0x400_0000_0000_0000;
+        enum uint bloodCakedStrike = 50_463;
+        static immutable uint[] glacierRot = [49_471, 49_790, 49_791], mercilessCombat = [49_024, 49_538],
+            tundraStalker = [49_202, 50_127, 50_128, 50_129, 50_130], rageOfRivendare = [50_117, 50_118, 50_119,
+            50_120, 50_121], improvedIcyTouch = [49_175, 50_031, 51_456];
+        if (!isWotlk || !target || !ofFamily(spell, SpellFamily.deathKnight))
+            return 1;
+        float factor = 1;
+        if (spell.id == bloodCakedStrike)
+            factor *= 1 + diseases * 0.5f; // (each disease half the strike's weapon share again: 12.5% of 25%)
+        const frost = ofFamily(spell, SpellFamily.deathKnight, icyTouch | howlingBlast | frostStrike);
+        if (frost && diseases)
+            factor *= 1 + druidTalent(glacierRot, 0) / 100.0f;
+        if ((frost || ofFamily(spell, SpellFamily.deathKnight, obliterate)) && target.healthPercent < 35)
+            factor *= 1 + druidTalent(mercilessCombat, 0) / 100.0f;
+        if (ofFamily(spell, SpellFamily.deathKnight, icyTouch))
+            factor *= 1 + druidTalent(improvedIcyTouch, 0) / 100.0f;
+        if (familyAuraOn(target, SpellFamily.deathKnight, frostFever, own: true))
+            factor *= 1 + druidTalent(tundraStalker, 0) / 100.0f;
+        if (familyAuraOn(target, SpellFamily.deathKnight, bloodPlague, own: true))
+            foreach (r, rank; rageOfRivendare)
+                if (me.state.auras.find(rank) !is null)
+                    factor *= 1 + 2 * (r + 1) / 100.0f;
+        return factor;
+    }
+
+    /**
+     * A Death Knight's `hit` at `victim` (`wotlkVictimProcs`): Necrosis: "Your auto attacks deal an additional $s1%
+     * Shadow damage" (51460); Blood-Caked Blade: "Your auto attacks have a $h% chance to cause a Blood-Caked Strike"
+     * (50463); Unholy Blight: "Causes the victims of your Death Coil to be surrounded by a vile swarm of unholy insects,
+     * taking $49194s1% of the damage done by the Death Coil over $50536d" (their tooltips).
+     */
+    private void deathKnightDamageDealt(UnitRef victim, const ref ProcHit hit)
+    {
+        enum uint necrosisDamage = 51_460, bloodCakedStrike = 50_463, unholyBlight = 49_194, blightDamage = 50_536;
+        enum ulong deathCoil = 0x2000;
+        static immutable uint[] necrosis = [51_459, 51_462, 51_463, 51_464, 51_465], bloodCaked = [49_219, 49_627,
+            49_628];
+        import dmangos.world.core.defines : deathKnight;
+
+        if (!hit.damage || !victim || !victim.alive || me.state.classId != deathKnight)
+            return;
+        if (hit.spell is null) // a swing
+        {
+            if (const share = druidTalent(necrosis, 0))
+                castCustom(necrosisDamage, victim.combatGuid, CustomValues.first(cast(int)(hit.damage * share / 100)));
+            foreach (rank; bloodCaked)
+                if (auto talent = me.state.auras.find(rank))
+                {
+                    if (uniform01(me.map.random) * 100 < talent.spell.casting.procChance)
+                        castCustom(bloodCakedStrike, victim.combatGuid);
+                    break;
+                }
+            return;
+        }
+        if (ofFamily(hit.spell, SpellFamily.deathKnight, deathCoil))
+            if (auto talent = me.state.auras.find(unholyBlight))
+                castCustom(blightDamage, victim.combatGuid, CustomValues.first(cast(int)(hit.damage
+                    * talent.amount[0] / 100 / ticksOf(blightDamage))));
+    }
+
     /// The amount of effect `i` of this player's rank of a talent of `ranks` (0: none).
     private int druidTalent(const uint[] ranks, size_t i)
     {
@@ -1888,9 +1970,15 @@ mixin template WotlkClassRules()
     /// Whether `target` has a druid's aura of `flag` (this player's own, if `own`).
     private bool druidAuraOn(UnitRef target, ulong flag, bool own)
     {
+        return familyAuraOn(target, SpellFamily.druid, flag, own);
+    }
+
+    /// Whether `target` has an aura of `family` and `flag` (this player's own, if `own`).
+    private bool familyAuraOn(UnitRef target, SpellFamily family, ulong flag, bool own)
+    {
         if (auto set = aurasOf(target))
             foreach (aura; set.list)
-                if ((!own || aura.caster == me.state.guid) && ofFamily(aura.spell, SpellFamily.druid, flag))
+                if ((!own || aura.caster == me.state.guid) && ofFamily(aura.spell, family, flag))
                     return true;
         return false;
     }
@@ -1945,6 +2033,7 @@ mixin template WotlkClassRules()
         unrelentingAssault(victim, hit);
         staticShock(victim, hit);
         warlockDamageDealt(victim, hit);
+        deathKnightDamageDealt(victim, hit);
         if (hit.spell !is null && ofFamily(hit.spell, SpellFamily.paladin, 0x2_0000_0000_0000)) // (Divine Storm)
             stormDealt += hit.damage;
         if (hit.spell is null || !hit.damage || !ofFamily(hit.spell, SpellFamily.priest, mindBlast))

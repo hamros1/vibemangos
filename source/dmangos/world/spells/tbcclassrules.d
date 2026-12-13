@@ -810,11 +810,15 @@ mixin template TbcClassRules()
         {
             import dmangos.world.spells.casting : effectValue;
 
-            if (!victim || !ofFamily(spell, SpellFamily.deathKnight, bloodStrikeFlag | obliterateFlag | heartStrikeFlag))
-                return lavaLashFactor(spell) * druidDamageFactor(spell, victim); // (Lava Lash's, Rend and Tear's)
+            if (!victim)
+                return lavaLashFactor(spell);
+            const diseases = diseasesOn(victim).length;
+            const talents = druidDamageFactor(spell, victim) * deathKnightFactor(spell, victim, diseases); // (Rend and
+            if (!ofFamily(spell, SpellFamily.deathKnight, bloodStrikeFlag | obliterateFlag | heartStrikeFlag)) // Tear's)
+                return lavaLashFactor(spell) * talents; // (or a shaman's Lava Lash's)
             const third = effectValue(*spell, 2, me.state.level, 0);
             const per = ofFamily(spell, SpellFamily.deathKnight, heartStrikeFlag) ? third : third / 2.0f;
-            return 1 + diseasesOn(victim).length * per / 100.0f;
+            return (1 + diseases * per / 100.0f) * talents;
         }
         else
             return 1;
@@ -851,7 +855,7 @@ mixin template TbcClassRules()
                 if (shadow > 0 && victim.alive)
                     castCustom(scourgeStrikeShadow, victim.combatGuid, CustomValues([shadow, 0, 0], 0b1));
             }
-            else if (ofFamily(spell, SpellFamily.deathKnight, obliterateFlag))
+            else if (ofFamily(spell, SpellFamily.deathKnight, obliterateFlag) && !annihilationSpares())
                 foreach (disease; diseases)
                     takeAuraFrom(victim, disease);
         }

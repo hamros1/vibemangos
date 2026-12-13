@@ -22,9 +22,9 @@ import dmangos.clientversion : isTbc, isWotlk;
 
 /// Bitmask of the eight playable 1.12 races (2.4.3: and the Blood Elf, 10, and the Draenei, 11).
 enum uint playableRaceMask = isTbc ? 0x6FF : 0xFF;
-/// Bitmask of the nine playable 1.12 classes.
+/// Bitmask of the nine playable 1.12 classes (3.3.5a: and the Death Knight, 6).
 enum uint playableClassMask = (1 << 0) | (1 << 1) | (1 << 2) | (1 << 3) | (1 << 4) | (1 << 6) | (1 << 7) | (1 << 8)
-    | (1 << 10);
+    | (1 << 10) | (isWotlk ? 1 << 5 : 0);
 
 /// The mask bit of a race or class: `1 << (value - 1)`; 0 for 0.
 uint maskOf(uint raceOrClass) pure nothrow @nogc @safe
