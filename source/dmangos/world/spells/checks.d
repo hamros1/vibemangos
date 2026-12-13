@@ -14,6 +14,7 @@ import dmangos.world.core.defines : ItemClass;
 import dmangos.world.spells : SpellInfo;
 import dmangos.world.spells.combopoints : ComboPoints;
 import dmangos.world.character.runes : affordsRunes;
+import dmangos.world.data.clientdata : isArenaMap;
 
 /// 3.3.5a: whether an aura in `auras` lets `spell` go without its reagents (`SPELL_AURA_NO_REAGENT_USE`, 256: Decimation:
 /// "Soul Fires cast under the effect of Decimation cost no shard").
@@ -409,6 +410,9 @@ package(dmangos.world):
      */
     SpellCastResult checkCastAttributes(const(SpellInfo)* spell, const ref SpellTargets targets)
     {
+        static if (isTbc) // (`usableInArena`)
+            if (!usableInArena(spell) && isArenaMap(env.clientData, me.state.mapId))
+                return SpellCastResult.notInArena;
         import dmangos.world.data.clientdata : actsAsShapeshifted;
         import dmangos.world.combat : hasInArc;
         import dmangos.world.core.defines : equipmentSlotMainhand;
@@ -639,4 +643,38 @@ package(dmangos.world):
         Position at;
         return spells.namedSummonDestination(spell, at) ? SpellCastResult.ok : SpellCastResult.requiresSpellFocus;
     }
+}
+
+/**
+ * Whether `spell` may be cast in an arena: not if its data says so (`AttributesEx4` 0x10000), always if it says that
+ * (0x20000); otherwise not with a cooldown over 15 minutes (2.4.3: warcraft.wiki.gg "Arena"; the cooldowns arena
+ * entry ends are those of 15 or less), on 3.3.5a of 10 minutes or more (patch 3.3.0: "Abilities with a base cooldown
+ * of 10 minutes or more can no longer be used in Arenas").
+ */
+bool usableInArena(const(SpellInfo)* spell) pure nothrow @nogc @safe
+{
+    enum uint notInArena = 0x10000, ignoreArenaRules = 0x20000; // AttributesEx4
+    if (spell.casting.attributesEx4 & notInArena)
+        return false;
+    if (spell.casting.attributesEx4 & ignoreArenaRules)
+        return true;
+    const longest = spell.recoveryTime > spell.categoryRecoveryTime ? spell.recoveryTime : spell.categoryRecoveryTime;
+    return isWotlk ? longest < 10 * 60_000 : longest <= 15 * 60_000;
+}
+
+unittest
+{
+    SpellInfo spell;
+    spell.categoryRecoveryTime = 20 * 60_000; // Lay on Hands
+    assert(!usableInArena(&spell));
+    spell.casting.attributesEx4 = 0x20000;
+    assert(usableInArena(&spell));
+    spell = SpellInfo.init;
+    spell.recoveryTime = 5 * 60_000; // Heroism
+    assert(usableInArena(&spell));
+    spell.casting.attributesEx4 = 0x10000;
+    assert(!usableInArena(&spell));
+    spell = SpellInfo.init;
+    spell.recoveryTime = 10 * 60_000;
+    assert(usableInArena(&spell) == !isWotlk);
 }

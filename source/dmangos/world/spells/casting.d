@@ -25,6 +25,7 @@ import dmangos.world.objects.movement : Position;
 enum SpellCastResult : ubyte
 {
     noComboPoints = isWotlk ? 0x4E : isTbc ? 0x49 : 0x46, /// "That ability requires combo points"
+    notInArena = isWotlk ? 0x97 : isTbc ? 0x96 : 0xFF, /// "You can't do that in an arena" (2.4.3 and 3.3.5a)
     equippedItemClassMainhand = isWotlk ? 0x1E : isTbc ? 0x1C : 0x1A,
     notBehind = isWotlk ? 0x39 : isTbc ? 0x35 : 0x33,
     notShapeshift = isWotlk ? 0x44 : isTbc ? 0x40 : 0x3D,
