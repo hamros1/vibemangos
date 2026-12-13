@@ -1011,13 +1011,13 @@ final class ClassRules
      * 3.3.5a's Death Knight. Death Coil (its family flag 0x2000): its amount as shadow damage at an enemy (47632),
      * half again as much healing on an undead friend (47633: a creature of type 6, or a player in Lichborne) (the
      * spell's tooltip; TrinityCore 3.3.5 `spell_dk_death_coil`). Death Grip (49576): the target pulled to the
-     * Death Knight (its 49575, a jump to the caster: the cores' estimate; a creature rushes there and attacks it).
+     * Death Knight (its 49575, a jump to the caster: the cores' estimate; a creature rushes there, taunted: 49560).
      */
     private bool deathKnightDummy(const(SpellInfo)* spell, size_t i, UnitRef target, int value)
     {
         enum ulong deathCoilFlag = 0x2000;
         enum uint deathCoilDamage = 47632, deathCoilHeal = 47633, deathGrip = 49576, deathGripJump = 49575,
-            lichborne = 49039, creatureTypeUndead = 6;
+            deathGripTaunt = 49560, lichborne = 49039, creatureTypeUndead = 6;
         enum uint raiseDead = 46_584, hungeringCold = 49_203, hungeringColdIce = 51_209;
         if (spell.id == raiseDead)
             return i != 1 || raiseGhoul(spell); // (its dummy names the pet ghoul: the script effect does it all)
@@ -1049,6 +1049,7 @@ final class ClassRules
                 if (const jump = env.worldData.spells.spell(deathGripJump))
                 {
                     target.creature.ai.chargeAt(jump, me.map.unit(me.state.guid));
+                    castCustom(deathGripTaunt, target.combatGuid); // "forcing the enemy to attack the death knight"
                 }
             return true;
         }
@@ -1474,6 +1475,7 @@ final class ClassRules
 
             if (percentShieldOf(spell) == PercentShield.antiMagicShell)
                 values[1] = antiMagicShellCap(me.state.values.maxHealth, values[1]);
+            values[2] = iceboundReduction(spell, values[2]); // (wotlkclassrules)
         }
         conflagrateValues(spell, values); // (warlockrules)
         foreach (i; 0 .. 3)

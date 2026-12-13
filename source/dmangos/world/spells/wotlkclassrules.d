@@ -318,6 +318,19 @@ mixin template WotlkClassRules()
             casts ~= Procs.ProcCast(aegis, other.combatGuid,
                 CustomValues.first(cast(int)(hit.damage * aura.amount[0] / 100)));
             return true;
+        case 49_015, 50_154, 55_136: // Vendetta: "Heals you for up to $s1% of your maximum health whenever you kill a
+            enum uint vendettaHeal = 50_181; // target that yields experience or honor" (its proc: such a kill)
+            casts ~= Procs.ProcCast(vendettaHeal, me.state.guid,
+                CustomValues.first(cast(int)(me.state.values.maxHealth * aura.amount[0] / 100)));
+            return true;
+        case 48_979, 49_483: // Butchery: "Whenever you kill an enemy that grants experience or honor, you generate up
+            enum uint butcheryPower = 50_163; // to 10 runic power" (its first effect's, runic power in tenths)
+            if (i != 0)
+                return false;
+            casts ~= Procs.ProcCast(butcheryPower, me.state.guid, CustomValues.first(aura.amount[0]));
+            return true;
+        case 49_018, 49_529, 49_530: // Sudden Doom: "Your Blood Strikes and Heart Strikes have a $h% chance to launch a
+            return suddenDoom(hit, other, casts); // free Death Coil at your target"
         case 48_516, 48_521, 48_525: // Eclipse
             return i == 0 && eclipse(aura, hit); // (its two dummies: one proc)
         case 48_496, 48_499, 48_500: // Living Seed: "When you critically heal your target with Swiftmend, Regrowth,
@@ -1337,7 +1350,21 @@ mixin template WotlkClassRules()
         periodicUpfront(spell, target);
         mindTrauma(spell, target);
         frozenPower(spell, target);
+        strangulate(spell, target);
         return thassarian(spell, target);
+    }
+
+    /// Strangulate: "Non-player victim spellcasting is also interrupted for $32747d" (its tooltip): 32747 at a creature
+    /// it reached.
+    private void strangulate(const(SpellInfo)* spell, ulong target)
+    {
+        enum ulong strangulateFlag = 0x200;
+        enum uint interrupt = 32_747;
+        if (!ofFamily(spell, SpellFamily.deathKnight, strangulateFlag) || !spell.hasEffect(SpellEffect.applyAura))
+            return;
+        auto victim = me.map.unit(target);
+        if (victim && victim.kind == UnitKind.creature && victim.alive)
+            castCustom(interrupt, target);
     }
 
     /**
@@ -1849,11 +1876,11 @@ mixin template WotlkClassRules()
             return 0;
         float bonus = 0;
         if (ofFamily(spell, SpellFamily.druid, ferociousBite) && bleedingOn(target))
-            bonus += druidTalent(rendAndTear, 1);
+            bonus += rankAmount(rendAndTear, 1);
         if (spell.hasEffect(SpellEffect.schoolDamage) && druidAuraOn(target, faerieFire, own: false))
-            bonus += druidTalent(improvedFaerieFire, 0);
+            bonus += rankAmount(improvedFaerieFire, 0);
         if (ofFamily(spell, SpellFamily.druid, starfire) && druidAuraOn(target, moonfire, own: true))
-            bonus += druidTalent(improvedInsectSwarm, 1);
+            bonus += rankAmount(improvedInsectSwarm, 1);
         return bonus;
     }
 
@@ -1870,10 +1897,85 @@ mixin template WotlkClassRules()
         if (!isWotlk || !target || !ofFamily(spell, SpellFamily.druid))
             return 1;
         if (ofFamily(spell, SpellFamily.druid, maulOrShred) && bleedingOn(target))
-            return 1 + druidTalent(rendAndTear, 0) / 100.0f;
+            return 1 + rankAmount(rendAndTear, 0) / 100.0f;
         if (ofFamily(spell, SpellFamily.druid, wrath) && druidAuraOn(target, insectSwarm, own: true))
-            return 1 + druidTalent(improvedInsectSwarm, 0) / 100.0f;
+            return 1 + rankAmount(improvedInsectSwarm, 0) / 100.0f;
         return 1;
+    }
+
+    /**
+     * A Death Knight's presence began or ended (`wotlkAuraChanged`); true if `aura` was one. Their effects, which no
+     * data of theirs names: Frost Presence's "increasing Stamina by $61261s1%", Blood Presence's "healing the Death
+     * Knight by $50371s1% of damage dealt" (63611, `wotlkProcTrigger`); and in the other presences Improved Blood
+     * Presence's "you retain $s1% healing from Blood Presence", Improved Frost Presence's "you retain $s1% stamina
+     * from Frost Presence" (their tooltips).
+     */
+    private bool presenceChanged(Aura aura, bool apply)
+    {
+        enum uint blood = 48_266, frost = 48_263, unholy = 48_265, stamina = 61_261, bloodHeal = 63_611;
+        static immutable uint[] improvedBlood = [50_365, 50_371], improvedFrost = [50_384, 50_385];
+        const id = aura.spell.id;
+        if (id != blood && id != frost && id != unholy)
+            return false;
+        bool active(uint presence)
+        {
+            return id == presence ? apply : me.state.auras.find(presence) !is null;
+        }
+        const inBlood = active(blood), inFrost = active(frost), any = inBlood || inFrost || active(unholy);
+        void companion(uint spell, bool full, int retained, size_t effect)
+        {
+            if (auto had = me.state.auras.find(spell))
+                me.auras.removeAura(had);
+            int[3] values;
+            values[effect] = retained;
+            if (full)
+                castCustom(spell, me.state.guid);
+            else if (any && retained)
+                castCustom(spell, me.state.guid, CustomValues(values, cast(ubyte)(1 << effect)));
+        }
+        companion(stamina, inFrost, rankAmount(improvedFrost, 0), 0);
+        companion(bloodHeal, inBlood, rankAmount(improvedBlood, 0), 1);
+        return true;
+    }
+
+    /**
+     * Icebound Fortitude: "reduce all damage taken by $s3% plus additional damage reduction based on Defense" (its
+     * tooltip), and its glyph: "now always grants at least $58625s1% damage reduction, regardless of your defense
+     * skill". The client gives no formula: TrinityCore's (`spell_dk_icebound_fortitude`), 10 below the tooltip's then
+     * 0.15 a point of defense over 400, matches the patch 3.1 note's "20% plus" and the reductions players measured.
+     * `amount`: its third effect's (negative); returns it so.
+     */
+    package int iceboundReduction(const(SpellInfo)* spell, int amount)
+    {
+        enum ulong icebound = 0x10_0000;
+        enum uint glyph = 58_625;
+        if (!ofFamily(spell, SpellFamily.deathKnight, icebound)
+                || spell.casting.applyAuraName[2] != AuraType.modDamagePercentTaken)
+            return amount;
+        const defense = me.state.fighter.defenseSkill;
+        float reduction = -amount - 10 + (defense > 400 ? (defense - 400) * 0.15f : 0);
+        if (auto glyphed = me.state.auras.find(glyph))
+            if (reduction < glyphed.amount[0])
+                reduction = glyphed.amount[0];
+        return -cast(int) reduction;
+    }
+
+    /// Sudden Doom's proc at `hit` on `other`: a Blood Strike's or Heart Strike's that landed casts the Death Knight's
+    /// best Death Coil there, free (a triggered cast).
+    private bool suddenDoom(const ref ProcHit hit, UnitRef other, ref Procs.ProcCast[] casts)
+    {
+        enum ulong bloodStrike = 0x40_0000, heartStrike = 0x100_0000;
+        static immutable uint[] deathCoil = [49_895, 49_894, 49_893, 49_892, 47_541, 52_375];
+        if (hit.spell is null || !other || !hit.damage
+                || !ofFamily(hit.spell, SpellFamily.deathKnight, bloodStrike | heartStrike))
+            return false;
+        foreach (rank; deathCoil)
+            if (me.state.knowsSpell(rank))
+            {
+                casts ~= Procs.ProcCast(rank, other.combatGuid);
+                return true;
+            }
+        return false;
     }
 
     /// Annihilation: "there is a $s1% chance that your Obliterate will do its damage without consuming diseases" (its
@@ -1881,7 +1983,7 @@ mixin template WotlkClassRules()
     package bool annihilationSpares()
     {
         static immutable uint[] ranks = [51_468, 51_472, 51_473];
-        const chance = druidTalent(ranks, 0);
+        const chance = rankAmount(ranks, 0);
         return isWotlk && chance > 0 && uniform01(me.map.random) * 100 < chance;
     }
 
@@ -1909,13 +2011,13 @@ mixin template WotlkClassRules()
             factor *= 1 + diseases * 0.5f; // (each disease half the strike's weapon share again: 12.5% of 25%)
         const frost = ofFamily(spell, SpellFamily.deathKnight, icyTouch | howlingBlast | frostStrike);
         if (frost && diseases)
-            factor *= 1 + druidTalent(glacierRot, 0) / 100.0f;
+            factor *= 1 + rankAmount(glacierRot, 0) / 100.0f;
         if ((frost || ofFamily(spell, SpellFamily.deathKnight, obliterate)) && target.healthPercent < 35)
-            factor *= 1 + druidTalent(mercilessCombat, 0) / 100.0f;
+            factor *= 1 + rankAmount(mercilessCombat, 0) / 100.0f;
         if (ofFamily(spell, SpellFamily.deathKnight, icyTouch))
-            factor *= 1 + druidTalent(improvedIcyTouch, 0) / 100.0f;
+            factor *= 1 + rankAmount(improvedIcyTouch, 0) / 100.0f;
         if (familyAuraOn(target, SpellFamily.deathKnight, frostFever, own: true))
-            factor *= 1 + druidTalent(tundraStalker, 0) / 100.0f;
+            factor *= 1 + rankAmount(tundraStalker, 0) / 100.0f;
         if (familyAuraOn(target, SpellFamily.deathKnight, bloodPlague, own: true))
             foreach (r, rank; rageOfRivendare)
                 if (me.state.auras.find(rank) !is null)
@@ -1926,13 +2028,15 @@ mixin template WotlkClassRules()
     /**
      * A Death Knight's `hit` at `victim` (`wotlkVictimProcs`): Necrosis: "Your auto attacks deal an additional $s1%
      * Shadow damage" (51460); Blood-Caked Blade: "Your auto attacks have a $h% chance to cause a Blood-Caked Strike"
-     * (50463); Unholy Blight: "Causes the victims of your Death Coil to be surrounded by a vile swarm of unholy insects,
-     * taking $49194s1% of the damage done by the Death Coil over $50536d" (their tooltips).
+     * (50463); Unholy Blight: "Causes the victims of your Death Coil to be surrounded by a vile swarm of unholy
+     * insects, taking $49194s1% of the damage done by the Death Coil over $50536d" (their tooltips).
      */
     private void deathKnightDamageDealt(UnitRef victim, const ref ProcHit hit)
     {
         enum uint necrosisDamage = 51_460, bloodCakedStrike = 50_463, unholyBlight = 49_194, blightDamage = 50_536;
-        enum ulong deathCoil = 0x2000;
+        enum uint plagueDamage = 50_526;
+        enum ulong deathCoil = 0x2000, disease = 0x800_0000_0000; // (Blood Plague's and Frost Fever's)
+        static immutable uint[] wanderingPlague = [49_217, 49_654, 49_655];
         static immutable uint[] necrosis = [51_459, 51_462, 51_463, 51_464, 51_465], bloodCaked = [49_219, 49_627,
             49_628];
         import dmangos.world.core.defines : deathKnight;
@@ -1941,7 +2045,7 @@ mixin template WotlkClassRules()
             return;
         if (hit.spell is null) // a swing
         {
-            if (const share = druidTalent(necrosis, 0))
+            if (const share = rankAmount(necrosis, 0))
                 castCustom(necrosisDamage, victim.combatGuid, CustomValues.first(cast(int)(hit.damage * share / 100)));
             foreach (rank; bloodCaked)
                 if (auto talent = me.state.auras.find(rank))
@@ -1952,6 +2056,15 @@ mixin template WotlkClassRules()
                 }
             return;
         }
+        if (ofFamily(hit.spell, SpellFamily.deathKnight, disease))
+            if (const share = rankAmount(wanderingPlague, 0)) // Wandering Plague: "When your diseases damage an enemy,
+            {                                                 // there is a chance equal to your melee critical strike
+                                                              // chance that they will cause $s1% additional damage
+                                                              // to the target and all enemies within 8 yards" (50526)
+                if (uniform01(me.map.random) * 100 < me.state.chances.critShown)
+                    castCustom(plagueDamage, victim.combatGuid,
+                        CustomValues.first(cast(int)(hit.damage * share / 100)));
+            }
         if (ofFamily(hit.spell, SpellFamily.deathKnight, deathCoil))
             if (auto talent = me.state.auras.find(unholyBlight))
                 castCustom(blightDamage, victim.combatGuid, CustomValues.first(cast(int)(hit.damage
@@ -1959,7 +2072,7 @@ mixin template WotlkClassRules()
     }
 
     /// The amount of effect `i` of this player's rank of a talent of `ranks` (0: none).
-    private int druidTalent(const uint[] ranks, size_t i)
+    private int rankAmount(const uint[] ranks, size_t i)
     {
         foreach (rank; ranks)
             if (auto talent = me.state.auras.find(rank))
@@ -2074,10 +2187,10 @@ mixin template WotlkClassRules()
             return honorAmongThieves();
         enum uint savageRoar = 52_610, roarBonus = 62_071, instincts = 61_336, instinctsHealth = 50_322, seed = 48_504;
         // Their effects, which no data of theirs names, while they last: Savage Roar's damage (62071), Survival
-        // Instincts' health, Frost Presence's "increasing Stamina by $61261s1%", Blood Presence's "healing the Death
-        // Knight by $50371s1% of damage dealt" (63611, `wotlkProcTrigger`).
-        static immutable uint[2][] companions = [[savageRoar, roarBonus], [instincts, instinctsHealth],
-            [48_263, 61_261], [48_266, 63_611]];
+        // Instincts' health (and the presences': `presenceChanged`).
+        static immutable uint[2][] companions = [[savageRoar, roarBonus], [instincts, instinctsHealth]];
+        if (presenceChanged(aura, apply))
+            return;
         uint companion;
         foreach (ref c; companions)
             if (c[0] == aura.spell.id)

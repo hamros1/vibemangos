@@ -298,9 +298,18 @@ The owner asked for all of these to be fixed (2026-12-10). Fixed so far:
   - Necrosis: $s1% of a swing as Shadow (51460). Blood-Caked Blade: 50463 at its proc chance, +12.5% weapon damage
     for each disease.
   - Unholy Blight: Death Coil's victim takes $s1% of its damage over 50536's ticks.
-  - Left: Improved Blood and Frost Presence, Sudden Doom, Wandering Plague, Vendetta, Butchery, Ravenous Dead, Icebound
-    Fortitude's defense share, Dancing Rune Weapon and the Gargoyle, Strangulate, Death Grip's taunt, Blood Boil,
-    the ghoul's Explode; Tundra Stalker and Rage of Rivendare on disease ticks.
+- **Talents ("Wrong" lists)**, death knight (second part).
+  - Improved Blood and Frost Presence: 63611's heal and 61261's stamina at the talents' $s1 in the other presences.
+  - Sudden Doom: a landed Blood Strike or Heart Strike casts the best known Death Coil at its proc chance.
+  - Vendetta (50181, $s1% of maximum health) and Butchery (50163, its runic power) on a kill worth experience or
+    honor.
+  - Icebound Fortitude: 10 below its $s3, then 0.15 for each point of defense over 400 (TrinityCore's formula; the
+    client gives none); its glyph's floor of $58625s1.
+  - Strangulate: 32747's interrupt at a creature. Death Grip: 49560's taunt at a creature it pulls.
+  - Wandering Plague: a disease tick, at the melee crit chance, deals $s1% of it around the target (50526).
+  - Left: Ravenous Dead's ghoul share, Butchery's runic power in combat, Wandering Plague sparing crowd control,
+    Blood Boil's diseased bonus (no number in the client), Dancing Rune Weapon and the Gargoyle, the ghoul's
+    Explode; Tundra Stalker and Rage of Rivendare on disease ticks.
 
 ## Causes behind many findings
 
