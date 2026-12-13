@@ -62,7 +62,7 @@ package(dmangos.world) FormPassive[] formPassivesOf(Character me, WorldEnvironme
         if (me.state.knowsSpell(rank))
             if (const talent = env.worldData.spells.spell(rank))
                 share = talent.simpleValue(0);
-    passives ~= FormPassive(predatoryStrikesAttackPower, share != 0,
+    passives ~= FormPassive(predatoryStrikesAttackPower, !isWotlk && share != 0, // (3.3.5a: `feralTalents`)
         [cast(int)(me.state.level * share / 100), 0, 0]);
     // Heart of the Wild's forms (its tooltip: "while in Bear or Dire Bear Form your Stamina is increased by 20% and
     // while in Cat Form your Strength"): its effects of no amount, 24899 and 24900, by the talent's.
@@ -77,8 +77,8 @@ package(dmangos.world) FormPassive[] formPassivesOf(Character me, WorldEnvironme
                 bear = talent.simpleValue(0);
                 cat = talent.simpleValue(isTbc ? 1 : 0);
             }
-    passives ~= FormPassive(heartBear, bear != 0, [bear, 0, 0]);
-    passives ~= FormPassive(heartCat, cat != 0, [cat, 0, 0]);
+    passives ~= FormPassive(heartBear, !isWotlk && bear != 0, [bear, 0, 0]); // (3.3.5a: `feralTalents`)
+    passives ~= FormPassive(heartCat, !isWotlk && cat != 0, [cat, 0, 0]);
     // Travel Form's speed (5419, of no `Stances`): Travel Form's.
     enum uint travelSpeed = 5419;
     if (const travel = env.worldData.spells.spell(travelSpeed))

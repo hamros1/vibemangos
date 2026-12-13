@@ -17,7 +17,7 @@ import dmangos.clientversion : isTbc, isWotlk;
 
 public import dmangos.world.core.defines : Power, Stat;
 import dmangos.world.core.defines;
-import dmangos.world.data.worlddata : ItemTemplate, LevelStats, ClassLevelStats;
+import dmangos.world.data.worlddata : ItemTemplate, LevelStats, ClassLevelStats, WorldData;
 
 /// The kinds of weapon attack.
 enum AttackType
@@ -171,6 +171,7 @@ struct StatInputs
     uint level;
     ubyte form;          /// the shapeshift form (`UNIT_FIELD_BYTES_1`'s third byte; 0: none)
     uint predatoryStrikes; /// 2.4.3: Predatory Strikes' share of the level as attack power (0, 50, 100, 150)
+    uint predatoryWeapon;  /// 3.3.5a: Predatory Strikes' share of the weapon's attack power (its `$s2`)
     LevelStats levelStats;
     ClassLevelStats classStats;
     const(ItemTemplate)*[equipmentSlotEnd] equipment; /// null where nothing is equipped
@@ -388,17 +389,64 @@ float feralAttackPower(const ref StatInputs input) pure nothrow @nogc @safe
         if (input.classId != PlayerClass.druid
                 || (input.form != cat && input.form != bear && input.form != direBear && input.form != moonkin))
             return 0;
+        // Predatory Strikes: "Increases your melee attack power in Cat, Bear and Dire Bear Forms by $s1% of your level
+        // and $s2% of any attack power on your equipped weapon" (its tooltip): the feral share and the weapon's own
+        const fromLevel = input.form == moonkin ? 0 : input.level * input.predatoryStrikes / 100.0f;
         const weapon = input.equipment[equipmentSlotMainhand];
         if (weapon is null || weapon.itemClass != ItemClass.weapon || weapon.subClass >= 32
                 || !((1u << weapon.subClass) & 0x02A5F3) || weapon.details.delay == 0)
-            return 0;
+            return fromLevel;
         const damage = weapon.details.damage[0];
         const dps = (damage.min + damage.max) / 2 / (weapon.details.delay / 1000.0f);
-        const bonus = cast(int)(dps * 14.0f) - 767;
-        return bonus > 0 ? bonus : 0;
+        const bonus = max(cast(int)(dps * 14.0f) - 767, 0);
+        if (input.form == moonkin)
+            return bonus;
+        int weaponPower;
+        foreach (stat; weapon.details.stats)
+            if (stat.type == itemModAttackPower)
+                weaponPower += stat.value;
+        return bonus + fromLevel + (bonus + weaponPower) * input.predatoryWeapon / 100.0f;
     }
     else
         return 0;
+}
+
+/**
+ * A druid's form talents into `input`, by the ranks it `knows`. 2.4.3's Predatory Strikes: its ranks' `$s1` of the
+ * level (50, 100, 150). 3.3.5a's (no spell of 3.3.5a's has their form parts): Predatory Strikes' level `$s1%` and its
+ * weapon's `$s2%`; Heart of the Wild: "while in Bear or Dire Bear Form your Stamina is increased by $s3% and while in
+ * Cat Form your attack power is increased by $s2%" (its tooltip; its `$s2` for both, 3.3.5a's ranks lacking an
+ * effect 3), on the auras' totals. After the auras' are in `input`.
+ */
+void feralTalents(const WorldData world, ref StatInputs input, scope bool delegate(uint) knows)
+{
+    static immutable uint[] predatoryStrikes = [16_972, 16_974, 16_975], heartOfTheWild = [17_003, 17_004, 17_005,
+        17_006, 24_894];
+    static if (isTbc && !isWotlk)
+        foreach (rank; [[16_972u, 50u], [16_974u, 100u], [16_975u, 150u]]) // (its ranks' `$s1`)
+            if (knows(rank[0]))
+                input.predatoryStrikes = rank[1];
+    static if (isWotlk)
+    {
+        foreach (rank; predatoryStrikes)
+            if (knows(rank))
+                if (const talent = world.spells.spell(rank))
+                {
+                    input.predatoryStrikes = talent.simpleValue(0);
+                    input.predatoryWeapon = talent.simpleValue(1);
+                }
+        enum ubyte cat = 1, bear = 5, direBear = 8;
+        foreach (rank; heartOfTheWild)
+            if (knows(rank))
+                if (const talent = world.spells.spell(rank))
+                {
+                    const factor = 1 + talent.simpleValue(1) / 100.0f;
+                    if (input.form == bear || input.form == direBear)
+                        input.auras.statTotal[Stat.stamina] *= factor;
+                    else if (input.form == cat)
+                        input.auras.attackPowerTotal *= factor;
+                }
+    }
 }
 
 /// Health from stamina: the first 20 points give 1 health each, the rest 10.

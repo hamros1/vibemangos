@@ -181,7 +181,7 @@ The owner asked for all of these to be fixed (2026-12-10). Fixed so far:
     The weapon drops out of the stats, off-hand swings stop, and spells needing it fail. The client's
     `UNIT_FIELD_FLAGS_2` disarm bits aren't sent yet.
   - **Left:** 75 (cosmetic language), 272 (Maelstrom's swing reset; minor), 279 (Mirror Image's look), 310 (pets'
-    area damage), and 271 as a charge (Stormstrike).
+    area damage), and 271 as a charge (Stormstrike; done since, with the shaman talents).
 - **Talents ("Wrong" lists)**, warrior, paladin and hunter. Items fixed by the causes and batches above aren't
   repeated here.
   - Warrior:
@@ -288,7 +288,10 @@ The owner asked for all of these to be fixed (2026-12-10). Fixed so far:
   - Improved Insect Swarm: Wrath +$s1% at the druid's Insect Swarm, Starfire's crit +$s2% at its Moonfire.
   - Revitalize: a Rejuvenation or Wild Growth tick gives its holder energy, rage, mana ($48542s1%) or runic power at
     the talent's chance.
-  - Left: Predatory Strikes and Heart of the Wild's form parts, Improved Moonkin Form's haste, Brambles' daze,
+  - Predatory Strikes and Heart of the Wild's form parts (done after): their helper spells (24868, 24899, 24900) are
+    in no 3.3.5a Spell.dbc, so the stats take them: $s1% of the level and $s2% of the weapon's feral and own attack
+    power in Cat, Bear and Dire Bear Form; Heart of the Wild's $s2% stamina in bear, attack power in cat.
+  - Left: Improved Moonkin Form's haste, Brambles' daze,
     Lifebloom's bloom on a dispel from a creature.
 - **Talents ("Wrong" lists)**, death knight (first part).
   - Found on the way: no Death Knight could be created or log in, as the playable class mask left out class 6, so its

@@ -1606,10 +1606,6 @@ private:
         input.classId = data.classId;
         input.level = data.level;
         input.form = values.getByte!(shapeshiftFormField)(shapeshiftFormByte);
-        static if (isTbc && !isWotlk)
-            foreach (rank; [[16972u, 50u], [16974u, 100u], [16975u, 150u]]) // (its ranks' `$s1`)
-                if (knowsSpell(rank[0]))
-                    input.predatoryStrikes = rank[1];
         input.levelStats = world.levelStats(data.race, data.classId, data.level);
         input.classStats = world.classStats(data.classId, data.level);
         const disarmed = values.hasAnyFlag!UNIT_FIELD_FLAGS(UnitFlags.disarmed);
@@ -1691,6 +1687,9 @@ private:
         static if (isTbc) // 2.4.3's `MOD_RATING`: its ratings a bit each in its misc value
             foreach (cr; 0 .. combatRatings)
                 input.auras.ratings[cr] = auras.totalByMiscMask(AuraType.modRating, 1 << cr) + gmRatingBonus;
+        static if (isTbc) // (Predatory Strikes' and Heart of the Wild's form parts)
+            if (data.classId == PlayerClass.druid)
+                feralTalents(world, input, (uint spell) => knowsSpell(spell));
         stats = computeStats(input);
         static if (isTbc)
         {
