@@ -42,7 +42,9 @@ own data. Where a source is only a page summary and not the verbatim text, the i
 
 - 3.x in the client data: the ghost's run speed +50% (3.0.8: 8326's speed auras, read per version); racial mounts
   open to the faction (3.0.8: the items' allowable races 1101/690); Dungeon Deserter's 30 minutes (3.3.3: 71041);
-  saved to a heroic copy only when inside at the kill (raids bind on entry) (3.1.2: dungeons.d `lockHeroicCopy` binds the players there).
+  saved to a heroic copy only when inside at the kill (3.1.2: dungeons.d `lockHeroicCopy` binds the players there;
+  raids bind on entry); hunter pets' 90% less area damage (3.3.0: Avoidance 65220 on skill line 270, the hunter
+  pets' line, a family passive here).
 - 2.x: crowd control capped at 12 s in PvP (diminishing.d `pvpCapOf`); Alterac Valley's 4-minute captures; 12
   items a letter; reputation discounts of 5% a rank from Friendly; 25 dailies a day; 16 debuff slots (2.4.3).
 
