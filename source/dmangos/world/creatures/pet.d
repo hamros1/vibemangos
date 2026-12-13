@@ -23,6 +23,7 @@ import dmangos.world.data.worlddata : WorldData;
 import dmangos.world.creatures.ai : ReactState;
 import dmangos.world.data.database : PetRecord, PetSpellRecord;
 import dmangos.world.objects.movement : Position;
+import dmangos.clientversion : isWotlk;
 
 /// What kind of pet a creature is.
 enum PetType : ubyte
@@ -37,12 +38,13 @@ enum PetSlot : uint
 {
     current = 0,       /// with its owner
     firstStable = 1,
-    lastStable = 2,    /// `maxStableSlots`
+    lastStable = isWotlk ? 4 : 2, /// `maxStableSlots`
     notInSlot = 100,   /// dismissed (a warlock's other demons, a hunter's dead pet)
 }
 
-/// The stable slots a player can buy.
-enum uint maxStableSlots = 2;
+/// The stable slots a player can buy: as many as the client's StableSlotPrices.dbc prices (1.12 and 2.4.3: 2;
+/// 3.3.5a: 4, patch 3.0.2's "Stablemasters can now accommodate two additional pets").
+enum uint maxStableSlots = PetSlot.lastStable;
 
 /// What an action bar button is: its type, in its top byte.
 enum ActiveState : ubyte

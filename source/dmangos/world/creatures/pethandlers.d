@@ -1018,7 +1018,7 @@ final class Pets
 
     /**
      * `SPELL_EFFECT_TAMECREATURE` (with its cast checks): a hunter with no pet makes a tameable beast
-     * of no higher level its pet, at the beast's level and health; the beast itself goes.
+     * of no higher level its pet, at the beast's level (3.3.5a: at least five below its own, patch 3.0.2) and health.
      */
     package(dmangos.world) void tameCreature(const(SpellInfo)* spell, ulong target)
     {
@@ -1056,7 +1056,7 @@ final class Pets
         state.loyalty = 1;
         state.loyaltyPoints = tamedLoyaltyPoints; // unhappy, it loses 20 every 12 s: some ten minutes before it rebels
         learnCreateSpells(state, beast.template_.entry);
-        const level = beast.values.level;
+        const level = isWotlk && beast.values.level + 5 < me.state.level ? me.state.level - 5 : beast.values.level;
         const health = beast.values.health, maxHealth = beast.values.maxHealth;
         const percent = maxHealth ? (ulong(health) * 100 + maxHealth - 1) / maxHealth : 100;
         const entry = beast.template_.entry, model = beast.values.get!UNIT_FIELD_DISPLAYID;
