@@ -1100,8 +1100,14 @@ final class PlayerState : InventoryOwner
         bool changed;
         changed |= regenerateFraction(Power.energy, 10.0 * energyRate * powerRegenFactor(Power.energy) * milliseconds
             / 1000, energyFraction);
-        if (inCombat)
-            rageFraction = runicFraction = 0;
+        if (inCombat) // (3.3.5a's Butchery: "you generate 1 runic power per 5 sec while in combat", its aura 85's)
+        {
+            rageFraction = 0;
+            const butchery = data.classId == deathKnight ? auras.totalByMisc(AuraType.modPowerRegen, runicPower) : 0;
+            runicFraction = butchery ? runicFraction : 0;
+            if (butchery)
+                changed |= regenerateFraction(cast(Power) runicPower, butchery * milliseconds / 5000.0, runicFraction);
+        }
         else
         {
             changed |= regenerateFraction(Power.rage, -12.5 * rageLoss * powerRegenFactor(Power.rage) * milliseconds
@@ -1807,6 +1813,7 @@ private:
             f.armorIgnoredPercent = weaponBenefit(auras.list, clientData, subClass).armorIgnored
                 + auras.totalForWeapon(AuraType.modArmorPenetrationPct, subClass);
         }
+        f.reductionIgnored = isWotlk ? auras.total(AuraType.modIgnoreDamageReduction) : 0; // (Sanctified Wrath)
         f.hitBonus = auras.total(AuraType.modHitChance); // `MOD_HIT_CHANCE`: fewer misses
         if (clientData !is null && clientData.foreverIds.length) // a Forever realm's Furious Precision: off hand
         {

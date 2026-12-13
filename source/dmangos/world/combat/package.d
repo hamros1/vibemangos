@@ -96,6 +96,7 @@ struct Fighter
     uint armorIgnored;         /// of its victims' armor, by its physical blows (`MOD_TARGET_RESISTANCE`: Serrated Blades)
     float armorPenetration = 0; /// 3.3.5a: the percent of its victims' armor (up to a cap) its rating ignores
     float armorIgnoredPercent = 0; /// the percent of its victims' armor it ignores (a Forever realm's Weaponmaster)
+    float reductionIgnored = 0; /// 3.3.5a: the percent of its victims' damage reductions it bypasses (269)
     bool runningAround;        /// moving, and not walking
     bool swimming;             /// a swimmer measures reach in three dimensions
     bool alive = true;
@@ -521,7 +522,25 @@ float damageFactor(const Fighter attacker, const Fighter victim, AttackType type
     pure nothrow @nogc @safe
 {
     const versus = victim.creatureType < creatureTypes ? attacker.damageVersus[victim.creatureType] : 1;
-    return attacker.damageDone[type] * versus * (school < 7 ? victim.damageTaken[school] : 1);
+    return attacker.damageDone[type] * versus
+        * (school < 7 ? takenAfterIgnored(victim.damageTaken[school], attacker.reductionIgnored) : 1);
+}
+
+/**
+ * A victim's damage taken factor `taken`, with `ignored` percent of its reduction bypassed (3.3.5a's 269: Sanctified
+ * Wrath's "$s3% of all damage caused bypasses damage reduction effects"); a factor of more damage stays.
+ */
+float takenAfterIgnored(float taken, float ignored) pure nothrow @nogc @safe
+{
+    if (taken >= 1 || ignored <= 0)
+        return taken;
+    return 1 - (1 - taken) * (1 - (ignored > 100 ? 100 : ignored) / 100);
+}
+
+unittest
+{
+    assert(takenAfterIgnored(0.5f, 0) == 0.5f && takenAfterIgnored(1.2f, 50) == 1.2f);
+    assert(takenAfterIgnored(0.5f, 50) == 0.75f && takenAfterIgnored(0.5f, 100) == 1);
 }
 
 // ---------------------------------------------------------------------------

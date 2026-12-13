@@ -125,7 +125,8 @@ void flameShockDispelled(M, A)(M map, const A aura)
  * them): Demonic Pact's 53646 ("This effect has a $53646s2 sec cooldown"), Ferocious Inspiration's area aura
  * ("increased by $75593s1% within $75593a1 yards of your pet", by rank 75593, 75446, 75447), Kindred Spirits' damage
  * and the speed it shares with the hunter (57447 and 57485 at rank 1 up to 57458 and 57475), Invigoration's 53397
- * (`petAuraProc`).
+ * (`petAuraProc`), Animal Handler's "Increases your pet's attack power by $s2%" (68361, by the rank's amount:
+ * `petauras`).
  */
 const(uint)[] talentPetAuras(uint talent) pure nothrow @safe
 {
@@ -133,7 +134,7 @@ const(uint)[] talentPetAuras(uint talent) pure nothrow @safe
         [47_236, 53_646, 0], [47_237, 53_646, 0], [47_238, 53_646, 0], [47_239, 53_646, 0], [47_240, 53_646, 0],
         [34_455, 75_593, 0], [34_459, 75_446, 0], [34_460, 75_447, 0],
         [56_314, 57_447, 57_485], [56_315, 57_452, 57_484], [56_316, 57_453, 57_483], [56_317, 57_457, 57_482],
-        [56_318, 57_458, 57_475], [53_252, 53_397, 0], [53_253, 53_397, 0],
+        [56_318, 57_458, 57_475], [53_252, 53_397, 0], [53_253, 53_397, 0], [34_453, 68_361, 0], [34_454, 68_361, 0],
     ];
     foreach (ref row; table)
         if (row[0] == talent)
@@ -1357,7 +1358,43 @@ mixin template WotlkClassRules()
         mindTrauma(spell, target);
         frozenPower(spell, target);
         strangulate(spell, target);
+        improvedSpellReflection(spell);
         return thassarian(spell, target);
+    }
+
+    /**
+     * Improved Spell Reflection: "when the ability is used it will reflect the first spell cast against the $s2 closest
+     * party members within 20 yards" (its tooltip): 59725's reflect on them (its own targets are every party member
+     * near, so the aura is put on the closest alone).
+     */
+    private void improvedSpellReflection(const(SpellInfo)* spell)
+    {
+        import std.algorithm.sorting : sort;
+        import dmangos.world.spells.auraapplication : applyAura;
+        import dmangos.world.spells.caster : Caster;
+
+        enum uint spellReflection = 23_920, partyReflection = 59_725;
+        enum float reach = 20;
+        if (!isWotlk || spell.id != spellReflection)
+            return;
+        int count;
+        foreach (rank; [59_088u, 59_089])
+            if (auto talent = me.state.auras.find(rank))
+                count = talent.amount[1];
+        auto group = groups.of(me.state.guid);
+        const reflect = env.worldData.spells.spell(partyReflection);
+        if (count <= 0 || group is null || reflect is null)
+            return;
+        UnitRef[] near;
+        foreach (ref slot; group.members)
+            if (slot.guid != me.state.guid)
+                if (auto who = me.map.unit(slot.guid))
+                    if (who.alive && who.position.distanceSq(me.state.position) <= reach * reach)
+                        near ~= who;
+        near.sort!((a, b) => a.position.distanceSq(me.state.position) < b.position.distanceSq(me.state.position));
+        auto caster = Caster.of(me);
+        foreach (who; near[0 .. near.length < count ? near.length : count])
+            applyAura(caster, reflect, 0, who, 0);
     }
 
     /// Strangulate: "Non-player victim spellcasting is also interrupted for $32747d" (its tooltip): 32747 at a creature
@@ -1485,8 +1522,9 @@ mixin template WotlkClassRules()
         import core.time : minutes;
 
         enum uint chimera = 53_209, serpentStrike = 53_353, scorpidDisarm = 53_359, painAndSuffering = 47_948,
-            everlasting = 47_422;
-        enum ulong serpent = 0x4000, scorpid = 0x8000, shadowWordPain = 0x8000, corruption = 0x2;
+            everlasting = 47_422, viperMana = 53_358;
+        enum ulong serpent = 0x4000, scorpid = 0x8000, viper = 0x80_0000_0000, shadowWordPain = 0x8000,
+            corruption = 0x2;
         if ((spell.id != chimera && spell.id != painAndSuffering && spell.id != everlasting)
                 || spell.effect[i] != SpellEffect.scriptEffect)
             return false;
@@ -1510,13 +1548,15 @@ mixin template WotlkClassRules()
             return true;
         }
         foreach (aura; set.list)
-            if (aura.caster == me.state.guid && ofFamily(aura.spell, SpellFamily.hunter, serpent | scorpid))
+            if (aura.caster == me.state.guid && ofFamily(aura.spell, SpellFamily.hunter, serpent | scorpid | viper))
             {
                 aura.duration = aura.maxDuration;
                 set.writeSlot(aura, *target.fields);
                 if (ofFamily(aura.spell, SpellFamily.hunter, serpent) && aura.period[0] > 0)
                     castCustom(serpentStrike, target.combatGuid, CustomValues.first(
                         cast(int)(aura.amount[0] * (aura.maxDuration / aura.period[0]) * 40 / 100)));
+                else if (ofFamily(aura.spell, SpellFamily.hunter, viper) && aura.period[0] > 0)
+                    castCustom(viperMana, me.state.guid, CustomValues.first(viperShare(aura, target)));
                 else if (ofFamily(aura.spell, SpellFamily.hunter, scorpid) && env.now() >= chimeraDisarmReady)
                 {
                     chimeraDisarmReady = env.now() + 1.minutes;
@@ -1525,6 +1565,22 @@ mixin template WotlkClassRules()
                 break;
             }
         return true;
+    }
+
+    /**
+     * Chimera Shot at a Viper Sting: "instantly restores mana to you equal to 60% of the total amount drained by a full
+     * Viper Sting" (53358's tooltip): of its ticks, each "draining ${$m1*4}% mana over $d (up to a maximum of
+     * ${$m1*2*4}% of the caster's maximum mana)", as `manaLeechTick` drains them.
+     */
+    private int viperShare(const Aura sting, UnitRef target)
+    {
+        import std.algorithm.comparison : min;
+        import dmangos.world.core.defines : Power;
+
+        const ticks = sting.maxDuration / sting.period[0];
+        const fromTarget = target.fields.maxPower(Power.mana) * sting.amount[0] / 100;
+        const cap = me.state.values.maxPower(Power.mana) * sting.amount[0] * 2 / 100;
+        return cast(int)(min(fromTarget, cap) * ticks * 60 / 100);
     }
 
     /// Overkill: "While stealthed, and for 20 seconds after breaking stealth, you regenerate $58427s1% additional
@@ -1870,17 +1926,19 @@ mixin template WotlkClassRules()
      * Druid talents on a target's state (their tooltips): Rend and Tear: "increases the critical strike chance of your
      * Ferocious Bite ability on bleeding targets by $s2%"; Improved Faerie Fire: "increases the critical strike chance
      * of your damage spells by $s1% on targets afflicted by Faerie Fire"; Improved Insect Swarm: "increases the critical
-     * strike chance of your Starfire spell by $s2% on targets afflicted by your Moonfire spell". The crit chance they
-     * add to `spell` at `target`.
+     * strike chance of your Starfire spell by $s2% on targets afflicted by your Moonfire spell"; and a rogue's Master
+     * Poisoner (`masterPoisoned`). The crit chance they add to `spell` at `target`.
      */
-    package float druidCritBonus(const(SpellInfo)* spell, UnitRef target)
+    package float targetCritBonus(const(SpellInfo)* spell, UnitRef target)
     {
         enum ulong ferociousBite = 0x80_0000, faerieFire = 0x400, starfire = 0x4, moonfire = 0x2;
         static immutable uint[] rendAndTear = [48_432, 48_433, 48_434, 51_268, 51_269],
             improvedFaerieFire = [33_600, 33_601, 33_602], improvedInsectSwarm = [57_849, 57_850, 57_851];
-        if (!isWotlk || !target || !ofFamily(spell, SpellFamily.druid))
+        if (!isWotlk || !target)
             return 0;
-        float bonus = 0;
+        float bonus = masterPoisoned(target);
+        if (!ofFamily(spell, SpellFamily.druid))
+            return bonus;
         if (ofFamily(spell, SpellFamily.druid, ferociousBite) && bleedingOn(target))
             bonus += rankAmount(rendAndTear, 1);
         if (spell.hasEffect(SpellEffect.schoolDamage) && druidAuraOn(target, faerieFire, own: false))
@@ -1888,6 +1946,30 @@ mixin template WotlkClassRules()
         if (ofFamily(spell, SpellFamily.druid, starfire) && druidAuraOn(target, moonfire, own: true))
             bonus += rankAmount(improvedInsectSwarm, 1);
         return bonus;
+    }
+
+    /**
+     * Master Poisoner: "Increases the critical hit chance of all attacks made against any target you have poisoned by
+     * $s1%" (its tooltip; its proc's debuff, 45176, is in no 3.3.5a Spell.dbc): the most a rogue's poison on `target`
+     * gives, its rank's, to anyone's attack there.
+     */
+    private float masterPoisoned(UnitRef target)
+    {
+        enum uint dispelPoison = 4;
+        static immutable uint[] ranks = [31_226, 31_227, 58_410];
+        float most = 0;
+        if (auto set = aurasOf(target))
+            foreach (aura; set.list)
+            {
+                if (aura.spell.casting.dispel != dispelPoison || aura.spell.casting.spellFamilyName != SpellFamily.rogue)
+                    continue;
+                auto rogue = cast(Character) me.map.find(aura.caster);
+                if (rogue !is null && rogue.state !is null)
+                    foreach (rank; ranks)
+                        if (auto talent = rogue.state.auras.find(rank))
+                            most = talent.amount[0] > most ? talent.amount[0] : most;
+            }
+        return most;
     }
 
     /**
@@ -1991,6 +2073,38 @@ mixin template WotlkClassRules()
         }
     }
 
+    /// Sanctified Wrath: "while affected by Avenging Wrath $s3% of all damage caused bypasses damage reduction effects"
+    /// (its tooltip): 57318 (194 and 269) at that share while Avenging Wrath lasts.
+    private void sanctifiedWrath(Aura aura, bool apply)
+    {
+        enum uint avengingWrath = 31_884, bypass = 57_318;
+        if (aura.spell.id != avengingWrath)
+            return;
+        if (!apply)
+        {
+            if (auto had = me.state.auras.find(bypass))
+                me.auras.removeAura(had);
+            return;
+        }
+        foreach (rank; [53_375u, 53_376])
+            if (auto talent = me.state.auras.find(rank))
+                castCustom(bypass, me.state.guid, CustomValues([talent.amount[2], talent.amount[2], 0], 0b11));
+    }
+
+    /// Rapid Recuperation's buff (56654, 58882): "you gain $56654s1% of your mana every $56654t1 sec" (its tooltip):
+    /// a tick's 58883, of no amount of its own, that share of this hunter's mana. True if `aura` was one.
+    package(dmangos.world) bool rapidRecuperationTick(Aura aura, size_t i)
+    {
+        import dmangos.world.core.defines : Power;
+
+        enum uint manaGain = 58_883;
+        if (!isWotlk || (aura.spell.id != 56_654 && aura.spell.id != 58_882))
+            return false;
+        castCustom(manaGain, me.state.guid,
+            CustomValues.first(cast(int)(me.state.values.maxPower(Power.mana) * aura.amount[i] / 100)));
+        return true;
+    }
+
     /// Shattered Barrier: "Gives your Ice Barrier spell a $h% chance to freeze all enemies within $55080a1 yds for
     /// $55080d when it is destroyed" (its tooltip): this mage's Ice Barrier broke or was dispelled.
     package(dmangos.world) void shatteredBarrier()
@@ -2044,6 +2158,8 @@ mixin template WotlkClassRules()
      */
     package float deathKnightFactor(const(SpellInfo)* spell, UnitRef target, size_t diseases)
     {
+        import dmangos.world.spells.modifiers : affects;
+
         enum ulong icyTouch = 0x2, howlingBlast = 0x2_0000_0000, frostStrike = 0x4_0000_0000,
             obliterate = 0x2_0000_0000_0000, bloodPlague = 0x200_0000_0000_0000, frostFever = 0x400_0000_0000_0000;
         enum uint bloodCakedStrike = 50_463;
@@ -2062,12 +2178,17 @@ mixin template WotlkClassRules()
             factor *= 1 + rankAmount(mercilessCombat, 0) / 100.0f;
         if (ofFamily(spell, SpellFamily.deathKnight, icyTouch))
             factor *= 1 + rankAmount(improvedIcyTouch, 0) / 100.0f;
+        // (Tundra Stalker's and Rage of Rivendare's on the spells of their masks, which leave out the diseases)
         if (familyAuraOn(target, SpellFamily.deathKnight, frostFever, own: true))
-            factor *= 1 + rankAmount(tundraStalker, 0) / 100.0f;
+            foreach (rank; tundraStalker)
+                if (auto talent = me.state.auras.find(rank))
+                    if (affects(talent, 0, *spell))
+                        factor *= 1 + talent.amount[0] / 100.0f;
         if (familyAuraOn(target, SpellFamily.deathKnight, bloodPlague, own: true))
             foreach (r, rank; rageOfRivendare)
-                if (me.state.auras.find(rank) !is null)
-                    factor *= 1 + 2 * (r + 1) / 100.0f;
+                if (auto talent = me.state.auras.find(rank))
+                    if (affects(talent, 0, *spell))
+                        factor *= 1 + 2 * (r + 1) / 100.0f;
         return factor;
     }
 
@@ -2212,6 +2333,11 @@ mixin template WotlkClassRules()
     {
         overkill(aura, apply);
         druidAuraChanged(aura, apply);
+        sanctifiedWrath(aura, apply);
+        if (apply && (aura.spell.id == 35_098 || aura.spell.id == 35_099)) // Rapid Killing's buff: Rapid Recuperation,
+            foreach (rank; [[53_228u, 56_654], [53_232u, 58_882]])       // "you gain $56654s1% of your mana every
+                if (me.state.auras.find(rank[0]))                        // $56654t1 sec for $56654d when you gain
+                    castCustom(rank[1], me.state.guid);                  // Rapid Killing" (its tooltip)
         enum uint killCommand = 34_026, petBonus = 58_914, vigilance = 50_720, vigilanceThreat = 59_665;
         enum uint vigilanceGuard = 68_066;
         enum charges = 3; // "${$34027M1*3}%"

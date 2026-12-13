@@ -341,7 +341,12 @@ struct Caster
         case UnitKind.none:
             return damage;
         case UnitKind.player:
-            return character.spells.spellDamageFactors(damage, school, victim.creatureType, victim.damageTaken,
+            import dmangos.world.combat : takenAfterIgnored;
+
+            float[7] taken = victim.damageTaken; // (less its reductions this player bypasses: Sanctified Wrath)
+            foreach (ref t; taken)
+                t = takenAfterIgnored(t, character.state.fighter.reductionIgnored);
+            return character.spells.spellDamageFactors(damage, school, victim.creatureType, taken,
                 victim.damageTakenFlat);
         case UnitKind.creature:
             const done = creature.auras.list.length

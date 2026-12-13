@@ -168,7 +168,8 @@ final class PhysicalClasses
     /**
      * A tick of this hunter's heal over time on `target` (Mend Pet): Improved Mend Pet ("Gives the Mend Pet spell a
      * 50% chance of cleansing $24406s1 Curse, Disease, Magic or Poison effect from the pet each tick": its override
-     * scripts 4086 and 4087, their amount the chance, on the spells of their mask) casts 24406, its tooltip's, at it.
+     * scripts 4086 and 4087, their amount the chance, on the spells of their mask; 3.3.5a's dummies of those miscs,
+     * "a $s1% chance") casts 24406, its tooltip's, at it.
      */
     package void hunterHealTick(Aura heal, UnitRef target)
     {
@@ -180,7 +181,8 @@ final class PhysicalClasses
             return;
         foreach (aura; me.state.auras.list)
             foreach (k; 0 .. 3)
-                if ((aura.effects & (1 << k)) && aura.type(k) == AuraType.overrideClassScripts
+                if ((aura.effects & (1 << k)) && (aura.type(k) == AuraType.overrideClassScripts
+                        || (isWotlk && aura.type(k) == AuraType.dummy)) // (3.3.5a's: a dummy of the same misc)
                         && (aura.misc(k) == 4086 || aura.misc(k) == 4087) && affects(aura, k, *heal.spell))
                 {
                     if (uniform01(me.map.random) * 100 < aura.amount[k])

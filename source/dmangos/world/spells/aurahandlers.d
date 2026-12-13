@@ -1606,8 +1606,8 @@ package(dmangos.world):
     /// A tick of a `SPELL_AURA_PERIODIC_TRIGGER_SPELL` on this player: its spell cast (`selfTick`).
     private void triggerTick(Aura aura, size_t i)
     {
-        if (me.classRules.periodicTrigger(aura, i)) // Frenzied Regeneration
-            return;
+        if (me.classRules.periodicTrigger(aura, i) || me.classRules.rapidRecuperationTick(aura, i)) // Frenzied
+            return;                                                                                 // Regeneration
         if (aura.caster != me.state.guid && me.scriptHooks.creatureAuraTick(aura, i)) // Kel'Thuzad's Detonate Mana
             return;
         if (const spell = env.worldData.spells.spell(aura.spell.triggerSpell[i]))
@@ -1774,6 +1774,10 @@ package(dmangos.world):
         case AuraType.periodicHeal:
             healed = foreverDecline(aura, i, me.state.auras.healingTaken(amount, aura.spell.casting.school));
             revitalized(aura); // (3.3.5a's)
+            if (isWotlk) // (and its priest's Test of Faith, at this player's health as it ticks)
+                if (auto healer = cast(Character) me.map.find(aura.caster))
+                    if (healer.state !is null)
+                        healed = cast(uint) healer.classRules.testOfFaith(me.unit, cast(int) healed);
             break;
         case AuraType.modRegen:
             healed = amount;

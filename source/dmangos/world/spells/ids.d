@@ -457,7 +457,7 @@ enum AuraType : uint
     // 2.4.3's (CMaNGOS-tbc `SpellAuraDefines.h`); none of 1.12's spells has them
     modMeleeRangedHaste = 192,
     hasteAll = 193,
-    n194 = 194,
+    modTargetAbsorbSchool = 194, // SPELL_AURA_MOD_TARGET_ABSORB_SCHOOL: the percent of its victims' absorbs it passes
     ignoreAbsorb = 195, /// 3.3.5a: its class mask's spells pass every absorb (Chaos Bolt)
     modCooldown = 196,
     modAttackerSpellAndWeaponCritChance = 197,
@@ -532,7 +532,7 @@ enum AuraType : uint
     n266 = 266,
     modImmuneAuraApplySchool = 267, /// 3.3.5a: no harmful aura of its schools lands (Anti-Magic Shell)
     modAttackPowerOfStatPercent = 268, /// a stat's percent as melee attack power (Mental Dexterity)
-    n269 = 269,
+    modIgnoreDamageReduction = 269, // SPELL_AURA_MOD_IGNORE_DAMAGE_REDUCTION_SCHOOL (Sanctified Wrath)
     n270 = 270,
     modDamageFromCaster = 271, /// 3.3.5a: more damage from its caster, by class mask (`AuraSet.fromCasterFactor`)
     n272 = 272,
@@ -573,7 +573,7 @@ enum AuraType : uint
     n307 = 307,
     n308 = 308,
     n309 = 309,
-    n310 = 310,
+    modCreatureAoeDamageAvoidance = 310, // SPELL_AURA_MOD_CREATURE_AOE_DAMAGE_AVOIDANCE
     n311 = 311,
     n312 = 312,
     n313 = 313,

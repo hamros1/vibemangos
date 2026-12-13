@@ -230,7 +230,7 @@ uint spellDamage(ref Caster caster, const(SpellInfo)* spell, UnitRef victim, uin
         {
             if (victimAuras !is null)
                 damage = cast(uint)(damage * victimAuras.fromCasterFactor(caster.guid, *spell)
-                    * victimAuras.mechanicTakenFactor(*spell) * (areaDamage(spell) ? areaTakenFactor(victim, school) : 1));
+                    * victimAuras.mechanicTakenFactor(*spell) * areaFactor(caster, spell, victim, school));
             if (!how.periodic) // (a pet's special attack under Kill Command: dmangos.world.spells.wotlkclassrules)
             {
                 import dmangos.world.spells.wotlkclassrules : fireAndBrimstoneFactor, killCommandFactor;
@@ -247,7 +247,7 @@ uint spellDamage(ref Caster caster, const(SpellInfo)* spell, UnitRef victim, uin
         }
         else if (victimAuras !is null) // (a Forever realm's 271: Winter's Chill's, Stormstrike's; its talents';
             damage = cast(uint)(damage * victimAuras.fromCasterFactor(caster.guid, *spell) // Avoidance's 229)
-                * foreverHitFactor(caster, *victimAuras, spell) * (areaDamage(spell) ? areaTakenFactor(victim, school) : 1));
+                * foreverHitFactor(caster, *victimAuras, spell) * areaFactor(caster, spell, victim, school));
         static if (isWotlk || !isTbc) // (Stormstrike's charges: 3.3.5a's, and a Forever realm's)
             if (victimAuras !is null)
                 victim.spendFromCasterCharges(caster.guid, *spell);
@@ -771,12 +771,27 @@ private bool areaDamage(const(SpellInfo)* spell)
     return false;
 }
 
-/// 3.3.5a's `SPELL_AURA_MOD_AOE_DAMAGE_AVOIDANCE` (229) on `victim`: the factor on area damage of `school` (Feint:
-/// "reduces the damage you take from area of effect attacks by $s2%").
-private float areaTakenFactor(UnitRef victim, uint school)
+/**
+ * 3.3.5a's `SPELL_AURA_MOD_AOE_DAMAGE_AVOIDANCE` (229) on `victim`: the factor on area damage of `school` (Feint:
+ * "reduces the damage you take from area of effect attacks by $s2%"); and from a creature (`fromCreature`: not a
+ * player's nor its pet's), `SPELL_AURA_MOD_CREATURE_AOE_DAMAGE_AVOIDANCE` (310: the pets' Avoidance, "Reduces the
+ * damage your pet takes from creature area of effect attacks by an additional $s1%").
+ */
+private float areaTakenFactor(UnitRef victim, uint school, bool fromCreature)
 {
     auto set = victim.auraSet;
-    return set is null ? 1 : set.multiplier(AuraType.modAoeDamageAvoidance, (int mask) => (mask & (1 << school)) != 0);
+    if (set is null)
+        return 1;
+    bool ofSchool(int mask) { return (mask & (1 << school)) != 0; }
+    return set.multiplier(AuraType.modAoeDamageAvoidance, &ofSchool)
+        * (fromCreature ? set.multiplier(AuraType.modCreatureAoeDamageAvoidance, &ofSchool) : 1);
+}
+
+/// `areaTakenFactor` for `spell` of `caster`'s at `victim`, if it is an area spell (1 if not).
+private float areaFactor(ref Caster caster, const(SpellInfo)* spell, UnitRef victim, uint school)
+{
+    const ownCreature = caster.kind == UnitKind.creature && !caster.creature.petOwner; // (no pet, totem, guardian)
+    return areaDamage(spell) ? areaTakenFactor(victim, school, ownCreature) : 1;
 }
 
 void rollRemoteAreaDamage(ref AreaDamage hit, const(SpellInfo)* spell, UnitRef victim)
@@ -812,7 +827,7 @@ void rollRemoteAreaDamage(ref AreaDamage hit, const(SpellInfo)* spell, UnitRef v
         victim.hostileSpellLanded();
     target = victim.fighter;
     uint damage = cast(uint) max(0, (hit.amount + target.damageTakenFlat[school]) * target.damageTaken[school]
-        * (isWotlk ? areaTakenFactor(victim, school) : 1));
+        * (isWotlk ? areaTakenFactor(victim, school, hit.creatureCast || hit.creatureArea) : 1));
     const frozenBonus = ClassRules.frozenForSpellCrit(victim) ? hit.frozenCritBonus : 0;
     hit.critical = !hit.groundTick && !(spell.attributesEx2 & spellAttrEx2CantCrit)
         && uniform01(*rng) * 100 < hit.critChance + frozenBonus + spellCritTaken(*victim.auraSet, school);

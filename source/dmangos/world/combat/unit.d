@@ -400,8 +400,28 @@ struct UnitRef
     /// comes off `damage`.
     uint absorb(uint school, ref uint damage, ulong attacker = 0)
     {
-        return kind == UnitKind.player ? session.auras.absorbIncoming(school, damage, attacker)
+        const passing = absorbPassedBy(attacker, school, damage); // (3.3.5a's 194: Sanctified Wrath)
+        damage -= passing;
+        const absorbed = kind == UnitKind.player ? session.auras.absorbIncoming(school, damage, attacker)
             : absorbShields(school, damage, attacker);
+        damage += passing;
+        return absorbed;
+    }
+
+    /// 3.3.5a's `SPELL_AURA_MOD_TARGET_ABSORB_SCHOOL` (194: Sanctified Wrath's "bypasses damage reduction effects")
+    /// of `attacker`: the part of its `damage` of `school` no shield takes.
+    private uint absorbPassedBy(ulong attacker, uint school, uint damage)
+    {
+        import dmangos.world.spells.auras : AuraType;
+
+        if (!isWotlk || !attacker || damage == 0)
+            return 0;
+        auto by = map.unit(attacker);
+        auto set = by ? by.auraSet : null;
+        if (set is null)
+            return 0;
+        const percent = set.totalByMiscMask(AuraType.modTargetAbsorbSchool, 1 << school);
+        return percent <= 0 ? 0 : cast(uint)(damage * (percent > 100 ? 100 : percent) / 100L);
     }
 
     /// A school shield or mana shield takes damage up to its capacity, then the aura expires.

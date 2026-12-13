@@ -251,6 +251,11 @@ final class PetAuras
         static if (isTbc) // (and 3.3.5a's)
             if (spell.id == demonicKnowledge)
                 values[0] = demonicKnowledgeShare(pet);
+        enum uint animalHandler = 68_361; // (3.3.5a: its talent's rank's `$s2`, not its own 10)
+        if (isWotlk && spell.id == animalHandler)
+            foreach (rank; [34_453u, 34_454])
+                if (auto talent = me.state.auras.find(rank))
+                    values[0] = talent.amount[1];
         const ms = duration(*spell, env.clientData, level);
         bool isNew;
         auto aura = pet.auras.apply(makeAura(spell, pet.guid, level, ms, Yes.positive, values), pet.values, isNew);

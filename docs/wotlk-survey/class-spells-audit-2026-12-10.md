@@ -181,7 +181,7 @@ The owner asked for all of these to be fixed (2026-12-10). Fixed so far:
     The weapon drops out of the stats, off-hand swings stop, and spells needing it fail. The client's
     `UNIT_FIELD_FLAGS_2` disarm bits aren't sent yet.
   - **Left:** 75 (cosmetic language), 272 (Maelstrom's swing reset; minor), 279 (Mirror Image's look), 310 (pets'
-    area damage), and 271 as a charge (Stormstrike; done since, with the shaman talents).
+    area damage; done since, Avoidance), and 271 as a charge (Stormstrike; done since, with the shaman talents).
 - **Talents ("Wrong" lists)**, warrior, paladin and hunter. Items fixed by the causes and batches above aren't
   repeated here.
   - Warrior:
@@ -191,7 +191,8 @@ The owner asked for all of these to be fixed (2026-12-10). Fixed so far:
     - Damage Shield: the block value's share at the attacker (59653).
     - Gag Order silences from Shield Bash and Heroic Throw.
     - Unrelenting Assault: Overpower on a casting player.
-    - Left: Improved Spell Reflection's party reflect.
+    - Improved Spell Reflection's party reflect (done since): 59725's aura on the $s2 closest party members within
+      20 yards.
   - Paladin:
     - Heart of the Crusader's debuff on judging.
     - Righteous Vengeance: 61840 for its share of a crit, split over its ticks.
@@ -200,7 +201,8 @@ The owner asked for all of these to be fixed (2026-12-10). Fixed so far:
     - Divine Purpose: Hand of Freedom's chance to break stuns.
     - Judgement of Command no longer halves 3.3.5a's strike (2.4.3's rule).
     - Ardent Defender is the C7 percent shield.
-    - Left: Sanctified Wrath. Its auras 194 and 269 have no handler.
+    - Sanctified Wrath (done since): 57318 at $s3 while Avenging Wrath lasts; 194 passes that share of the victim's
+      absorbs, 269 bypasses that share of its damage reductions (the attacker's `reductionIgnored`).
   - Hunter:
     - Misdirection and Tricks of the Trade: the first damaging attack starts the follow-up (35079 for 4 s, 59628 for
       6 s, plus 57933's +15% on the ally) and ends the original.
@@ -208,8 +210,10 @@ The owner asked for all of these to be fixed (2026-12-10). Fixed so far:
       pet's critical special attack).
     - Hunting Party gives Replenishment.
     - Chimera Shot refreshes the hunter's sting, with Serpent's 40% and Scorpid's disarm (once a minute).
-    - Left: Viper's mana from Chimera Shot, Animal Handler, Improved Mend Pet's cleanse, Rapid Recuperation, Black
-      Arrow's +6% as the caster's own.
+    - Done since: Chimera Shot at a Viper Sting restores 60% of a full sting's drain (53358); Animal Handler's
+      68361 on the pet at the rank's $s2; Improved Mend Pet's cleanse (3.3.5a's are dummies of misc 4086, not
+      override scripts); Rapid Recuperation's 56654 and 58882 with Rapid Killing, their ticks' mana by share.
+    - Black Arrow's +6% was the caster's own already: `fromCasterFactor` counts only the hunter's 271.
 - **Talents ("Wrong" lists)**, rogue, priest and mage (first part).
   - Rogue:
     - Cut to the Chase refreshes Slice and Dice to its 5-point duration.
@@ -220,11 +224,12 @@ The owner asked for all of these to be fixed (2026-12-10). Fixed so far:
     - Preparation resets 3.3.5a's five abilities (without Premeditation), and with its glyph Blade Flurry, Dismantle
       and Kick too.
     - Already right since C3: Eviscerate's range and Rupture's attack power, from the tooltip formulas.
-    - Left: Master Poisoner's crit against poisoned targets. The combat model has no per-attacker, per-victim crit.
+    - Master Poisoner (done since): its debuff 45176 is in no 3.3.5a Spell.dbc, so a rogue's poison on the target
+      adds the rank's $s1 to anyone's spell and ability crit there (`masterPoisoned`). Left: plain swings.
   - Priest:
     - Empowered Renew and Improved Devouring Plague: their share of the total at once (63544, 63675).
     - Improved Mind Blast's Mind Trauma in Shadowform.
-    - Test of Faith on direct heals at or below 50% health. Ticks don't get it yet.
+    - Test of Faith on direct heals at or below 50% health; on a player's heal-over-time ticks too (done since).
     - Improved Flash Heal's crit at or below 50% health.
     - Pain and Suffering refreshes Shadow Word: Pain.
   - Mage:
@@ -268,7 +273,8 @@ The owner asked for all of these to be fixed (2026-12-10). Fixed so far:
   - Improved Fear: Nightmare (60946, 60947) when Fear ends.
   - Soul Siphon counts for Drain Soul too. Soul Link takes an enslaved demon, as on 2.4.3.
   - Already right: Chaos Bolt ignores absorbs (195); Improved Drain Soul (C3).
-  - Left: Improved Demonic Tactics (the pet's crit isn't the owner's share), Avoidance (310).
+  - Avoidance (310, done after): a pet's area damage from creatures by its amount, beside 229.
+  - Left: Improved Demonic Tactics (the pet's crit isn't the owner's share).
 - **Talents ("Wrong" lists)**, druid (first part).
   - Furor: in Cat Form the druid keeps up to $s1 energy, instead of 2.4.3's 40-energy roll. Bear Form's rage roll
     stays.
@@ -291,7 +297,10 @@ The owner asked for all of these to be fixed (2026-12-10). Fixed so far:
   - Predatory Strikes and Heart of the Wild's form parts (done after): their helper spells (24868, 24899, 24900) are
     in no 3.3.5a Spell.dbc, so the stats take them: $s1% of the level and $s2% of the weapon's feral and own attack
     power in Cat, Bear and Dire Bear Form; Heart of the Wild's $s2% stamina in bear, attack power in cat.
-  - Left: Improved Moonkin Form's haste, Brambles' daze,
+  - Improved Moonkin Form's haste (done after): its rank's 50170, 50171 or 50172, party area auras, while in Moonkin
+    Form. Brambles' daze on Barkskin was right already: its $s3 is a chance-of-success modifier on Barkskin's own
+    proc of 50411.
+  - Left: Brambles on the Treants (no data names how they get 50419),
     Lifebloom's bloom on a dispel from a creature.
 - **Talents ("Wrong" lists)**, death knight (first part).
   - Found on the way: no Death Knight could be created or log in, as the playable class mask left out class 6, so its
@@ -315,9 +324,10 @@ The owner asked for all of these to be fixed (2026-12-10). Fixed so far:
     client gives none); its glyph's floor of $58625s1.
   - Strangulate: 32747's interrupt at a creature. Death Grip: 49560's taunt at a creature it pulls.
   - Wandering Plague: a disease tick, at the melee crit chance, deals $s1% of it around the target (50526).
-  - Left: Ravenous Dead's ghoul share, Butchery's runic power in combat, Wandering Plague sparing crowd control,
+  - Butchery's runic power in combat (done since): its aura 85's amount every 5 seconds, in tenths.
+  - Left: Ravenous Dead's ghoul share, Wandering Plague sparing crowd control,
     Blood Boil's diseased bonus (no number in the client), Dancing Rune Weapon and the Gargoyle, the ghoul's
-    Explode; Tundra Stalker and Rage of Rivendare on disease ticks.
+    Explode. (Tundra Stalker's and Rage of Rivendare's masks leave out the diseases: no tick bonus is right.)
 
 ## Causes behind many findings
 

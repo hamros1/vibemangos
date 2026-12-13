@@ -109,6 +109,13 @@ package(dmangos.world) FormPassive[] formPassivesOf(Character me, WorldEnvironme
             if (const p = env.worldData.spells.spell(passive))
                 passives ~= FormPassive(passive, me.state.knowsSpell(metamorphosis),
                     [p.simpleValue(0), p.simpleValue(1), p.simpleValue(2)], 1u << (22 - 1));
+        // Improved Moonkin Form: "Your Moonkin Aura also causes affected targets to gain $50170s1% haste" (its
+        // tooltip, by rank 50170, 50171, 50172: party area auras of their own) in Moonkin Form (31).
+        static immutable uint[2][] improvedMoonkin = [[48_384, 50_170], [48_395, 50_171], [48_396, 50_172]];
+        foreach (rank; improvedMoonkin)
+            if (const p = env.worldData.spells.spell(rank[1]))
+                passives ~= FormPassive(rank[1], me.state.knowsSpell(rank[0]),
+                    [p.simpleValue(0), p.simpleValue(1), p.simpleValue(2)], 1u << (31 - 1));
         enum uint treeOfLife = 33_891;
         foreach (passive; [34_123u, 5420])
             if (const p = env.worldData.spells.spell(passive))
