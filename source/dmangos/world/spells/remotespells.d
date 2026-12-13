@@ -17,6 +17,7 @@ import dmangos.world.objects.movement : Position;
 import dmangos.world.cluster.replication : Replica, Replicator;
 import dmangos.world.objects : HighGuid, highGuidOf, isCreatureGuid, makeGuid, temporaryCounterStart, UpdateValues;
 import dmangos.world.combat.unit : UnitKind, UnitRef;
+import dmangos.world.combat : AttackType, Fighter;
 import dmangos.world.session.opcodes : ChatType, Language, Opcode;
 import dmangos.world.core.map : Map;
 import dmangos.world.spells : SpellInfo;
@@ -784,7 +785,7 @@ final class RemoteSpells
     void creatureSwingArrived(ushort peer, const ref CreatureSwing request)
     {
         import std.math : isFinite;
-        import dmangos.world.combat : AttackType, calculateMeleeDamage, creatureSwingInReach, HitInfo;
+        import dmangos.world.combat : calculateMeleeDamage, creatureSwingInReach, HitInfo;
         import dmangos.protocol.combat : attackerStateUpdate;
         import dmangos.world.spells.damage : creatureWeaponSpellDamage, nextWeaponSwingEffect, weaponSpellMiss;
         import dmangos.world.core.defines : UnitFlags;
@@ -908,7 +909,7 @@ final class RemoteSpells
             else
                 dealDamage(source, victim, hit.damage, blow);
         }
-
+        remoteDaze(victim, attacker, defender, hand, request.attacker, spell is null && !controller ? hit.damage : 0);
         if (context.cluster.sendCreatureSwing !is null)
         {
             result.outcome = cast(ubyte) hit.outcome;
@@ -919,6 +920,33 @@ final class RemoteSpells
             result.retaliation = retaliation;
             context.cluster.sendCreatureSwing(peer, result);
         }
+    }
+
+    /// A creature's blow (of `damage`) from another node may daze the player it hit here, as one of this node's does
+    /// (`dazeChance`, rolled on this map's dice; its Dazed the creature's, cast on its level, applied here).
+    private void remoteDaze(UnitRef victim, const Fighter attacker, const Fighter defender, AttackType hand,
+        ulong creature, uint damage)
+    {
+        import std.random : uniform;
+        import dmangos.world.combat : dazeChance, spellDazed;
+        import dmangos.world.spells.auras : makeAura;
+        import dmangos.world.spells.casting : duration;
+
+        if (!damage || !victim.alive || victim.kind != UnitKind.player)
+            return;
+        const chance = dazeChance(attacker, defender, hand);
+        if (chance <= 0 || uniform(0.0f, 100.0f, victim.map.random) >= chance)
+            return;
+        const spell = env.worldData.spells.spell(spellDazed);
+        if (spell is null || (defender.immune.any && defender.immune.toEffect(spell.effect[0],
+                spell.casting.effectMechanic[0], spell.casting.applyAuraName[0])))
+            return;
+        int[3] amounts;
+        foreach (i; 0 .. 3)
+            amounts[i] = spell.basePoints[i] + (spell.casting.dieSides[i] > 0 ? 1 : 0);
+        victim.hostileSpellLanded();
+        victim.session.auras.add(makeAura(spell, creature, attacker.level,
+            duration(*spell, env.clientData, attacker.level), No.positive, amounts));
     }
 
     package void creatureSwingReply(ushort peer, const ref CreatureSwing reply)

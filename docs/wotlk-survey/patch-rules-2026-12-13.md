@@ -23,7 +23,7 @@ own data. Where a source is only a page summary and not the verbatim text, the i
 | Honorable Defender: +50% honor from kills within 25 yd of a base one's side holds (Arathi, Eye) | 3.2.0 | instances/honorabledefender.d; honor.d `MOD_HONOR_GAIN_PCT` |
 | Low-level health and mana regeneration: twice at level 1, normal by 15 | 3.3.0 | player.d `lowLevelRegen` |
 | Mage, priest and warlock melee glance like everyone's | 3.3.0 | combat `glanceAmount` |
-| Creatures' blows from behind daze players (missing on every version until now); 3.3.5a: none at levels 1–5, half at 6–10 | 1.1.1, 1.2.0, 3.3.0 | combat `dazeChance`, ai.d `mayDaze` (a creature on another node's swing does not daze yet) |
+| Creatures' blows from behind daze players (missing on every version until now); 3.3.5a: none at levels 1–5, half at 6–10 | 1.1.1, 1.2.0, 3.3.0 | combat `dazeChance`, ai.d `mayDaze`; remotespells.d `remoteDaze` for a creature on another node |
 
 | Auction sale mails an hour late | 2.2.0 | postoffice.d `auctionMail` |
 | No armor changed during an arena match (EQUIP_ERR_NOT_DURING_ARENA_MATCH); nor in combat on any version (the check had read a constant) | 2.2.0 | inventory.d `canEquip`, arena.d |
