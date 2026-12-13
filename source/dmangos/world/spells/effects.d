@@ -52,6 +52,7 @@ struct SpellCast
     MeleeDamage[ulong] weaponRolls;
     bool playerHandoff; /// the cast followed its player target across nodes
     Position gameObjectOrigin; /// where the caster completed a spell with a named game-object effect
+    uint[3] areaTargets; /// each effect's targets hit (here and elsewhere): 3.3.5a's area damage cap (`areaCapFactor`)
 
     /// Marks effect `i` done for this cast, and whether this call did (the first target's): a second call is false.
     bool tryMarkEffectDone(size_t i)
@@ -568,9 +569,9 @@ private bool mirrorImages(Character p, const(SpellInfo)* spell, size_t i, int va
 
 /// How a school damage effect's damage comes: its modifiers, its bounce, the class rules' factor on the whole (a
 /// Forever realm's Ice Lance's on a Frozen `victim`'s too).
-private auto schoolDamageHow(P)(P p, const(SpellInfo)* spell, size_t i, UnitRef victim, uint bounce)
+private auto schoolDamageHow(P)(P p, const(SpellInfo)* spell, size_t i, UnitRef victim, uint bounce, uint hit)
 {
-    import dmangos.world.spells.damage : SpellBounce, SpellDamage;
+    import dmangos.world.spells.damage : areaCapFactor, SpellBounce, SpellDamage;
     import dmangos.world.spells.foreverrules : iceLanceFactor;
     import dmangos.world.spells.modifiers : SpellModOp;
 
@@ -579,6 +580,7 @@ private auto schoolDamageHow(P)(P p, const(SpellInfo)* spell, size_t i, UnitRef 
         factor = p.classRules.schoolDamageFactor(spell, victim.combatGuid) * iceLanceFactor(p.env.clientData,
             spell.casting.spellFamilyName, spell.casting.spellIconId, spell.simpleValue(1),
             ClassRules.frozenForSpellCrit(victim) || p.classRules.fingersOfFrost(spell));
+    factor *= areaCapFactor(spell, hit);
     return SpellDamage(true, SpellModOp.damage, bounce: SpellBounce(spell.casting.dmgMultiplier[i], bounce),
         factor: factor);
 }
@@ -663,7 +665,7 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
         if (p is null) // a creature's: its spell's script may set the amount (`EffectDamage`: Thundercrash)
             damage = ai.effectDamageScript(spell, i, target, damage);
         spellDamage(caster, spell, victim, damage > 0 ? damage : 0, spell.casting.school,
-            schoolDamageHow(p, spell, i, victim, bounce));
+            schoolDamageHow(p, spell, i, victim, bounce, c.areaTargets[i]));
         break;
     }
     case SpellEffect.activateObject, SpellEffect.gameObjectDamage, SpellEffect.gameObjectRepair, SpellEffect.gameObjectSetDestructionState:

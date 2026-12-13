@@ -772,6 +772,31 @@ private bool areaDamage(const(SpellInfo)* spell)
 }
 
 /**
+ * 3.3.5a's area damage cap: an area spell's damage at each of more than 10 targets, `hit`, is 10 / `hit` of it (patch
+ * 3.3.0: "the game now caps the total damage done at a value equal to the damage the spell would do if it hit 10
+ * targets"); 1 before, and for a spell of one target.
+ */
+float areaCapFactor(const(SpellInfo)* spell, uint hit)
+{
+    enum uint cap = 10;
+    return isWotlk && hit > cap && areaDamage(spell) ? float(cap) / hit : 1;
+}
+
+static if (isWotlk) unittest
+{
+    SpellInfo blast;
+    blast.effect[0] = SpellEffect.schoolDamage;
+    blast.implicitTargetA[0] = cast(ImplicitTarget) 22; // TARGET_SRC_CASTER, with 15: enemies around the caster
+    blast.casting.implicitTargetB[0] = cast(ImplicitTarget) 15;
+    assert(areaCapFactor(&blast, 10) == 1);
+    assert(areaCapFactor(&blast, 20) == 0.5f, "the patch notes' 20 targets: half each");
+    SpellInfo bolt;
+    bolt.effect[0] = SpellEffect.schoolDamage;
+    bolt.implicitTargetA[0] = cast(ImplicitTarget) 6; // TARGET_UNIT_TARGET_ENEMY
+    assert(areaCapFactor(&bolt, 20) == 1);
+}
+
+/**
  * 3.3.5a's `SPELL_AURA_MOD_AOE_DAMAGE_AVOIDANCE` (229) on `victim`: the factor on area damage of `school` (Feint:
  * "reduces the damage you take from area of effect attacks by $s2%"); and from a creature (`fromCreature`: not a
  * player's nor its pet's), `SPELL_AURA_MOD_CREATURE_AOE_DAMAGE_AVOIDANCE` (310: the pets' Avoidance, "Reduces the

@@ -2580,16 +2580,16 @@ package(dmangos.world):
     /// `go`'s effects on each target hit: now, or as its missile lands; the creatures' reflects.
     private void applyEffects(ref GoState s)
     {
+        import std.algorithm : count, filter;
+        import std.array : array;
         import dmangos.world.spells.damage : namedCreatureShape;
 
         with (s)
         {
-            // The modifiers with charges it has now: those that may be spent by it (`spendChargedMods`).
-                foreach (aura; me.state.auras.list)
-                if (aura.charges)
-                    chargedAtStart ~= aura;
+            chargedAtStart ~= me.state.auras.list.filter!(a => a.charges != 0).array; // (`spendChargedMods`)
             foreach (i; 0 .. 3)
             {
+                c.areaTargets[i] = cast(uint)(effectTargets[i].length + remoteDamage.count!(r => r.hit.effect == i));
                 if (spell.effect[i] == SpellEffect.applyAreaAuraParty || spell.effect[i] == SpellEffect.applyAreaAuraPet
                         || spell.effect[i] == SpellEffect.applyAreaAuraRaid
                         || spell.effect[i] == SpellEffect.applyAreaAuraOwner) // on the caster, whoever else it reaches
