@@ -647,6 +647,19 @@ final class Battlefield
             me.auras.removeAura(aura);
     }
 
+    /**
+     * 3.3.5a: an arena's doors open: its buffs with 30 seconds or less left go, all but Invisibility's (patch 3.0.2's
+     * notes: buffs with "30 seconds or less remaining will be removed once the game starts").
+     */
+    package(dmangos.world) void removeShortBuffsHere()
+    {
+        enum uint invisibility = 32_612, fadingToInvisibility = 66;
+        foreach (aura; me.state.auras.list.dup)
+            if (aura.positive && !aura.passive && aura.duration > 0 && aura.duration <= 30_000
+                && aura.spell.id != invisibility && aura.spell.id != fadingToInvisibility)
+                me.auras.removeAura(aura);
+    }
+
     /// Bonus honor on the scoreboard: `honor` gained from no kill; whether it counted.
     package(dmangos.world) bool battlegroundBonusHonorHere(uint honor)
     {

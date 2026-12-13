@@ -1270,6 +1270,22 @@ package(dmangos.world):
             }
     }
 
+    /**
+     * Whether a quest shared (`message`) reaches this player: 1.12 and 2.4.3, in the sharer's copy of its map (and
+     * 10 yards of it); 3.3.5a anywhere outside a battleground (patch 3.0.2's notes: "Quests can be shared with party
+     * members at any distance", in raids, "but not battlegrounds").
+     */
+    private bool sharedHere(const ref PartyQuest message)
+    {
+        import dmangos.world.instances.bgqueue : BattlegroundType, battlegroundOfMap;
+
+        static if (isWotlk)
+            return battlegroundOfMap(message.map) == BattlegroundType.none
+                && battlegroundOfMap(me.map.id) == BattlegroundType.none;
+        else
+            return message.map == me.map.id && message.instance == me.instanceId_;
+    }
+
     package(dmangos.world) void receivePartyQuest(const ref PartyQuest message)
     {
         auto group = groups.of(me.state.guid);
@@ -1307,11 +1323,11 @@ package(dmangos.world):
             me.deliver(questConfirmAccept(quest.id, quest.title, message.sharer));
             return;
         case PartyQuest.Action.offer:
-            if (message.map != me.map.id || message.instance != me.instanceId_ || !(quest.questFlags & questFlagSharable))
+            if (!sharedHere(message) || !(quest.questFlags & questFlagSharable))
                 return;
             questShareResponse(message.sharer, QuestShare.sharing);
             const at = me.state.position;
-            if ((at.x - message.x) ^^ 2 + (at.y - message.y) ^^ 2 + (at.z - message.z) ^^ 2 > 100)
+            if (!isWotlk && (at.x - message.x) ^^ 2 + (at.y - message.y) ^^ 2 + (at.z - message.z) ^^ 2 > 100)
                 return questShareResponse(message.sharer, QuestShare.tooFar);
             if (!satisfyStatus(*quest))
                 return questShareResponse(message.sharer, QuestShare.haveQuest);

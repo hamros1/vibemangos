@@ -54,11 +54,16 @@ final class ArenaRules : BattlegroundRules
             sinceStart);
     }
 
-    /// The doors open: Arena Preparation off.
+    /// The doors open: Arena Preparation off; 3.3.5a: buffs about to end too.
     override void started(Battleground copy)
     {
         foreach (guid, ref m; copy.members)
+        {
             copy.removeAuraOf(guid, spellArenaPreparation);
+            static if (isWotlk)
+                if (auto c = copy.participant(guid))
+                    c.battlegroundRemoveShortBuffs();
+        }
     }
 
     /// Arriving before the doors open: Arena Preparation, and every cooldown of 15 minutes or less over (warcraft.wiki

@@ -846,6 +846,13 @@ final class Character : OnlinePlayer, Looter, BattlegroundParticipant, Achieveme
             battlefield.removeAuraHere(spell);
     }
 
+    /// 3.3.5a's arena start: its buffs with 30 seconds or less left go (but Invisibility).
+    void battlegroundRemoveShortBuffs()
+    {
+        if (state !is null)
+            battlefield.removeShortBuffsHere();
+    }
+
     /// 2.4.3's arena entry: its cooldowns of 15 minutes or less are over.
     void battlegroundResetCooldowns()
     {
