@@ -72,6 +72,7 @@ final class Battlefield
     private ServiceHost services;
     private WorldPvpFollower worldPvp;
     import dmangos.world.social.arenahandlers : ArenaTeaming;
+    import dmangos.world.social.arenateam : ArenaTeam;
     private ArenaTeaming arenaTeams; /// 2.4.3's
 
     ///
@@ -938,6 +939,15 @@ package(dmangos.world):
         return true;
     }
 
+    /// Teamless arena: member `guid`'s own team of size slot `slot`, founded now if it is here and has none.
+    private ArenaTeam memberTeam(ulong guid, uint slot)
+    {
+        if (auto local = players.onlinePlayer(guid))
+            if (local.arenaTeams !is null)
+                local.arenaTeams.foundOwnTeams();
+        return arenaTeams is null ? null : arenaTeams.teamOf(cast(uint) guid, slot);
+    }
+
     /**
      * 2.4.3: the group joins an arena queue, led by the player: no more than the size (rated: exactly it, every member
      * in the player's team of that size, which is matched by its rating, or by its members' average when that is more
@@ -957,6 +967,9 @@ package(dmangos.world):
             return;
         if (group.members.length > arenaType || (rated && group.members.length != arenaType))
             return refuse(tooLarge);
+        const teamless = rated && env.settings.classicChanges.teamlessArena; // (each member as its own team)
+        if (teamless && arenaTeams !is null)
+            arenaTeams.foundOwnTeams();
         auto team = rated && arenaTeams !is null ? arenaTeams.teamOf(slot) : null;
         if (rated && team is null)
             return me.deliver(arenaNoTeam(arenaType));
@@ -980,7 +993,8 @@ package(dmangos.world):
                 return refuse(offlineMember);
             if (rated)
             {
-                auto m = team.member(cast(uint) member.guid);
+                auto own = teamless ? memberTeam(member.guid, slot) : team;
+                auto m = own is null ? null : own.member(cast(uint) member.guid);
                 if (m is null)
                     return refuse(notInTeam);
                 personal += m.personalRating;
@@ -992,7 +1006,7 @@ package(dmangos.world):
         if (rated)
         {
             const average = cast(uint)(personal / guids.length);
-            rating = average + 150 < team.rating ? average : team.rating;
+            rating = teamless || average + 150 < team.rating ? average : team.rating;
         }
         services.call!(BattlegroundQueueHost.joinArena)(BattlegroundArenaJoin(guids, nodes, battlegroundTeam(),
             cast(ubyte) me.state.level, arenaType, rated, rated ? team.id : 0, rating, true),

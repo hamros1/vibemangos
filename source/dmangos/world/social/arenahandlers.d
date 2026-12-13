@@ -96,6 +96,32 @@ final class ArenaTeaming
         return teams.of(self, slot);
     }
 
+    /// The team of size slot `slot` player `low` of this realm is in; null if none.
+    package(dmangos.world) ArenaTeam teamOf(uint low, uint slot)
+    {
+        return teams.of(low, slot);
+    }
+
+    /**
+     * Wrath Classic's arena without teams (`teamless_arena`): this player, at the level cap, founds a team of its own
+     * of each size it is in none of, called after it ("Name 2v2"). Run at login, and before its group queues.
+     */
+    package(dmangos.world) void foundOwnTeams()
+    {
+        import std.format : format;
+
+        if (!env.settings.classicChanges.teamlessArena || player is null || player.level < env.settings.maxPlayerLevel)
+            return;
+        foreach (slot, type; arenaTypes)
+            if (teams.of(self, cast(uint) slot) is null)
+            {
+                auto name = format!"%s %sv%s"(player.name, type, type);
+                if (teams.named(name) !is null) // (an earlier holder of the name's)
+                    name = format!"%s %s"(name, self);
+                guild.commitChange({ newTeam(name, type, uint[5].init); });
+            }
+    }
+
     // -----------------------------------------------------------------------
     // The member's fields; news to the members
     // -----------------------------------------------------------------------
@@ -147,7 +173,7 @@ final class ArenaTeaming
         if (player.level < env.settings.maxPlayerLevel)
             return false; // (CMaNGOS-tbc's notification; the client's "You must be level 70")
         const slot = index - 1;
-        if (teams.of(self, slot) !is null)
+        if (teams.of(self, slot) !is null || env.settings.classicChanges.teamlessArena) // (no teams but one's own)
         {
             result(ArenaTeamCommand.create, name, "", ArenaTeamError.alreadyInArenaTeam);
             return false;
@@ -670,4 +696,40 @@ private void checkQueuedRoster(WorldContext world, ArenaTeam team,
     completeQuery();
     assert(bodyOf(jaina.read(), Opcode.SMSG_MESSAGECHAT).length);
     assert(team.members.length == 3 && world.database.loadArenaTeam(team.id).get.members.length == 3);
+}
+
+/**
+ * Wrath Classic's arena without teams (`teamless_arena`): a player at the level cap logging in founds a team of its
+ * own of each size, called after it, once; one below the cap none. No charter is sold.
+ */
+unittest
+{
+    import dmangos.world.objects.movement : Position;
+    import dmangos.world.tests.testclient;
+
+    auto db = newDatabase();
+    auto context = newCreationContext(db);
+    context.config.classicChanges.teamlessArena = true;
+    const at = Position(-8949.95f, -132.49f, 83.53f);
+    auto anduin = loggedIn(context, db, 7, "Anduin", at);
+    auto jaina = loggedIn(context, db, 8, "Jaina", at);
+    anduin.session.character.state.data.level = context.config.maxPlayerLevel;
+    jaina.session.character.state.data.level = context.config.maxPlayerLevel - 1;
+    foreach (_; 0 .. 2)
+    {
+        anduin.session.character.guild.login();
+        jaina.session.character.guild.login();
+    }
+    auto teams = context.guilds.arenaTeams;
+    foreach (slot, type; arenaTypes)
+    {
+        auto own = teams.of(7, cast(uint) slot);
+        assert(own !is null && own.type == type && own.captain == 7 && own.members.length == 1);
+        assert(teams.of(8, cast(uint) slot) is null, "below the cap: none");
+    }
+    assert(teams.of(7, 0).name == "Anduin 2v2" && teams.of(7, 2).name == "Anduin 5v5");
+    assert(teams.all.length == 3, "founded once");
+    uint entry, cost, type;
+    anduin.session.character.state.data.level = context.config.maxPlayerLevel;
+    assert(!anduin.session.character.arenaTeams.mayBuyCharter("Gladiators", 1, entry, cost, type));
 }

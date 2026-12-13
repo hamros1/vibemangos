@@ -1185,6 +1185,8 @@ final class Guilding
     package(dmangos.world) void login()
     {
         auto g = current();
+        if (arena !is null)
+            arena.foundOwnTeams();
         refreshGuildFields();
         if (g is null)
             return;

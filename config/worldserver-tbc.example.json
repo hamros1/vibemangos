@@ -126,6 +126,7 @@
 		"profession_ring_enchants": false,
 		"account_attunements": false,
 		"content_phase": 0,
+		"teamless_arena": false,
 		"badge_catch_up": 0,
 		"arena_item_bans": false,
 		"arena_rating_by_slot": false,

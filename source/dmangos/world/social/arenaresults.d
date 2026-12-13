@@ -66,6 +66,47 @@ unittest
     assert(team.rating == 1500 && team.gamesSeason == 2 && team.winsSeason == 1 && team.member(7).gamesWeek == 2);
 }
 
+/**
+ * Teamless arena (`teamless_arena`): a side's result (its team: its leader's own) as one for each of its players' own
+ * team of that size, which moves as the player's own rating does: against the other side's rating. None if the
+ * leader's team is gone (its size unknown).
+ */
+ArenaResultRecord[] ownResults(ArenaTeams all, const ref ArenaResultRecord r)
+{
+    auto side = all.find(r.team);
+    if (side is null)
+        return null;
+    ArenaResultRecord[] results;
+    foreach (uint p; r.players)
+        if (auto own = all.of(p, side.slot))
+            results ~= ArenaResultRecord(r.realm, r.match, own.id, r.won,
+                r.won ? ratingWon(own.rating, r.opponentRating) : ratingLost(own.rating, r.opponentRating),
+                r.opponentRating, [p]);
+    return results;
+}
+
+unittest
+{
+    import dmangos.world.data.database : ArenaTeamMemberRecord, ArenaTeamRecord;
+
+    ArenaTeamRecord a, b;
+    a.id = 1, a.type = 2, a.rating = 1500, a.captain = 7;
+    a.members = [ArenaTeamMemberRecord(7, 0, 0, 0, 0, 1500)];
+    b.id = 2, b.type = 2, b.rating = 1700, b.captain = 8;
+    b.members = [ArenaTeamMemberRecord(8, 0, 0, 0, 0, 1700)];
+    auto all = new ArenaTeams;
+    all.load([a, b]);
+    const side = ArenaResultRecord(1, 77, 1, true, 16, 1600, [7, 8, 9]);
+    auto results = ownResults(all, side);
+    assert(results.length == 2, "9 has no team of its own");
+    foreach (ref r; results)
+        applyResult(all.find(r.team), r, all);
+    const low = 1500 + ratingWon(1500, 1600), high = 1700 + ratingWon(1700, 1600);
+    assert(low - 1500 > high - 1700, "a lower one gains more");
+    assert(all.find(1).rating == low && all.find(1).member(7).personalRating == low);
+    assert(all.find(2).rating == high && all.find(2).member(8).personalRating == high);
+}
+
 /// The realm's applying of results, polled with the world's tick.
 struct ArenaResults
 {
@@ -98,6 +139,8 @@ struct ArenaResults
         world.guildWriter.commit(world, (ref GuildMutation m) {
             m.database.markArenaForfeitApplied(f.realm, f.match, f.player);
             auto team = m.guilds.arenaTeams.find(f.team);
+            if (team !is null && world.config.classicChanges.teamlessArena) // (the leader's: the player's own instead)
+                team = m.guilds.arenaTeams.of(f.player, team.slot);
             if (team is null || !.applyForfeit(team, f))
                 return; // disbanded, or the player gone from it, since
             m.database.saveArenaTeamMember(team.id, *team.member(f.player));
@@ -111,25 +154,35 @@ struct ArenaResults
         world.guildWriter.commit(world, (ref GuildMutation m) {
             m.database.markArenaResultApplied(r.realm, r.match, r.team);
             auto teams = m.guilds.arenaTeams;
-            auto team = teams.find(r.team);
-            if (team is null)
-                return; // disbanded since
-            applyResult(team, r, teams);
-            m.database.saveArenaTeam(team.record);
-            foreach (p; r.players)
-                if (auto member = team.member(p))
-                    m.database.saveArenaTeamMember(team.id, *member);
-            world.guildWriter.arenaTeamChanged(world, team.id);
-            const stats = arenaTeamStats(team.record);
-            uint[] members;
-            foreach (ref member; team.members)
-                members ~= member.guid;
-            world.guildWriter.after(() {
-                foreach (low; members)
-                    if (auto session = world.onlinePlayer(world.playerGuid(low)))
-                        if (session.state !is null)
-                            session.deliver(stats);
-            });
+            if (!world.config.classicChanges.teamlessArena)
+                return applyTo(world, m, r);
+            foreach (ref own; ownResults(teams, r))
+                applyTo(world, m, own);
+        });
+    }
+
+    // One team's result, within the guild change `m`; its members online here sent its new stats after.
+    private static void applyTo(WorldContext world, ref GuildMutation m, const ref ArenaResultRecord r)
+    {
+        auto teams = m.guilds.arenaTeams;
+        auto team = teams.find(r.team);
+        if (team is null)
+            return; // disbanded since
+        applyResult(team, r, teams);
+        m.database.saveArenaTeam(team.record);
+        foreach (p; r.players)
+            if (auto member = team.member(p))
+                m.database.saveArenaTeamMember(team.id, *member);
+        world.guildWriter.arenaTeamChanged(world, team.id);
+        const stats = arenaTeamStats(team.record);
+        uint[] members;
+        foreach (ref member; team.members)
+            members ~= member.guid;
+        world.guildWriter.after(() {
+            foreach (low; members)
+                if (auto session = world.onlinePlayer(world.playerGuid(low)))
+                    if (session.state !is null)
+                        session.deliver(stats);
         });
     }
 }

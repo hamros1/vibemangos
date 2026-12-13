@@ -86,7 +86,7 @@ It also has new talents, such as Retribution's Light's Verdict and Beseech the L
 | Onyxia at 80, with Zidormi for the old one | server |
 | Cooldowns and Sated reset at an encounter's end (except Army, Lay on Hands, elementals, ...) | server |
 | First Death Knight per account without a level-55 character | server |
-| Arena without teams (personal rating only) | partial (the UI is team-based) |
+| Arena without teams (personal rating only) | server: `teamless_arena` (partial: the UI is team-based, so each player's rating shows as a team of its own) |
 | Wintergrasp as a queued, instanced battle | partial (heavy) |
 | Anti-boost: XP penalty, slow- and CC-immune mobs when boosted, pickpocket cap | server |
 | Mount speed by riding skill; flying mounts on the ground; Titansteel and the cloth cooldowns removed; account-wide mounts and pets (taught at login) | server (partial: tooltips) |
@@ -102,8 +102,8 @@ A raid rush over Classic, TBC and Wrath:
 
 | Change | Tag |
 |---|---|
-| Weekly raid rotation, dynamic world-boss loot, currency unification, XP rate | server |
-| Old raids rescaled to 80 | server (large) |
+| Weekly raid rotation, dynamic world-boss loot, currency unification, XP rate | server (not built: warcraft.wiki.gg and Icy Veins report the shape (a random raid each week, Titan Embers in place of the emblems) but not the world-boss loot scaling, the ember amounts or the XP rate) |
+| Old raids rescaled to 80 | server (large; not built: no numbers for the rescale) |
 | Redesigned tier sets, new currencies | client (partial with reused items) |
 
 ## The most valuable for us
@@ -154,6 +154,7 @@ Every rule is off unless switched on. You can switch rules on one by one, or wit
 | `badge_catch_up` | Doom Lord Kazzak and Doomwalker drop this many Badges of Justice. The preset's 2 is our figure. The rest of Classic's catch-up is already in 2.4.3's own data: every raid boss drops badges, the world bosses' loot is Bind on Equip, and Primal Nether and Nether Vortex don't bind. | 2.4.3 |
 | `arena_item_bans` | In an arena, the items patch 2.5.3 barred can't be used and their procs don't fire: Mind Quickening Gem, Nigh Invulnerability Belt, Gnomish Net-o-Matic Projector, Dazzling Longsword, Silent Fang, Skull of Impending Doom. Using one gives "can't do that right now". | 2.4.3 |
 | `arena_rating_by_slot`, `arena_rating_shoulders`, `_weapons`, `_head`, `_chest`, `_legs`, `_other` | An item bought with arena points asks the personal rating of its slot instead of the data's own; 0 means none. Classic's Season 1 asked only shoulders (2000) and weapons (1850, later 1700); its Season 4 beta notes gave shoulders 2200, weapons 2050, head 1700, chest 1600, legs 1550. The Anniversary preset sets weapons to 1700 (Blizzard, February 2026: "PvP weapons ... only require 1700 rating") and shoulders to 2000 (Classic's Season 1; Blizzard gave no Anniversary figure). The client's tooltip still shows its own data's requirement. | 2.4.3 |
+| `teamless_arena` | 3.3.5a, Wrath Classic's arena without teams: any group of the right size queues rated, and each player is rated on its own. Its matchmaking rating is the members' average. Since the client's arena interface shows teams, each player at the level cap gets a one-person team of each size at login, called "Name 2v2" (and so on). Its rating is the player's, results move it against the other side's rating, and the week's points come from it (10 games). No charters are sold and nobody can be invited. In a match, a side shows its leader's team name. |
 | `raid_loot_trading` | An item that binds on pickup, looted from a creature in a dungeon or raid by a group, may be traded for two hours to another member who could have looted it. Meanwhile the client sees it unbound, while the server still keeps it from mail, auction and the guild bank. A server restart ends the window. 3.3.5a's own loot-trading packets aren't used, so the 3.3.5a client shows no timer. | all |
 | `riding_skill_mount_speed` | Mounts run and fly as fast as the riding skill allows: 60/100% ground; 150/280% flying; a 310% mount keeps 310%. Flying mounts can be used, and run, where flying is not allowed, except in Dalaran's no-fly area and Wintergrasp. | 3.3.5a |
 

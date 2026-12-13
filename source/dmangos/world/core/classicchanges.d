@@ -195,6 +195,14 @@ struct ClassicChanges
      */
     @JsonName("content_phase") uint contentPhase;
 
+    /**
+     * 3.3.5a: Wrath Classic's arena without teams: a group of any players queues rated, each player rated on its own
+     * (Blizzard: "Now that teams have been removed, you can queue with any other member(s) of your faction from your
+     * realm"). The client's interface is team-based, so a player at the level cap has a team of its own of each size,
+     * founded at login and called after it: that team's rating is the player's.
+     */
+    @JsonName("teamless_arena") bool teamlessArena;
+
     /// Whether the content phase lets players into `map` (`content_phase`).
     bool phaseOpens(uint map) const
     {
@@ -320,6 +328,7 @@ struct ClassicChanges
             deathKnightWithoutLevel = accountMounts = ridingSkillMountSpeed = true;
             encounterResetCooldownMinutes = encounterResetCooldownMinutes ? encounterResetCooldownMinutes : 3;
             titanRuneProtocol = titanRuneProtocol ? titanRuneProtocol : 2;
+            teamlessArena = true;
             return;
         default:
             assert(0); // (validate's)
@@ -349,6 +358,7 @@ struct ClassicChanges
             "classic_changes.titan_rune_* are 3.3.5a's: protocol 0 to 2, players 1 to 5, percents up to 1000");
         enforce(badgeCatchUp <= 10 && (!badgeCatchUp || (isTbc && !isWotlk)), "classic_changes.badge_catch_up is 2.4.3's, 0 to 10");
         enforce(!arenaRatingBySlot || (isTbc && !isWotlk), "classic_changes.arena_rating_by_slot is 2.4.3's");
+        enforce(!teamlessArena || isWotlk, "classic_changes.teamless_arena is 3.3.5a's");
         enforce(contentPhase <= 5 && (!contentPhase || (isTbc && !isWotlk)), "classic_changes.content_phase is 2.4.3's, 1 to 5");
         enforce(!(raidWideBloodlust || dungeonEntryRules || professionRingEnchants || arenaItemBans) || (isTbc && !isWotlk),
             "classic_changes: raid_wide_bloodlust, dungeon_entry_rules, profession_ring_enchants and arena_item_bans are 2.4.3's");
