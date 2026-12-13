@@ -277,6 +277,18 @@ The owner asked for all of these to be fixed (2026-12-10). Fixed so far:
     numbers).
   - Nourish: +20% with the druid's Rejuvenation, Regrowth, Lifebloom or Wild Growth on the target.
   - Already right since C1: Ferocious Bite.
+- **Talents ("Wrong" lists)**, druid (second part).
+  - Master Shapeshifter: 48418, 48420, 48421, 48422 for $s1 in Bear, Cat, Moonkin and Tree of Life Form, gone
+    with the form.
+  - Survival of the Fittest: 62069 for $s3% armor from items in Bear and Dire Bear Form.
+  - King of the Jungle: 51185 for $s1% damage while Enrage lasts; 51178 for $s2 energy with Tiger's Fury.
+  - Rend and Tear: Maul and Shred +$s1% on a bleeding target, Ferocious Bite's crit +$s2% there.
+  - Improved Faerie Fire: +$s1% crit for damage spells on a target with Faerie Fire.
+  - Improved Insect Swarm: Wrath +$s1% at the druid's Insect Swarm, Starfire's crit +$s2% at its Moonfire.
+  - Revitalize: a Rejuvenation or Wild Growth tick gives its holder energy, rage, mana ($48542s1%) or runic power at
+    the talent's chance.
+  - Left: Predatory Strikes and Heart of the Wild's form parts, Improved Moonkin Form's haste, Brambles' daze,
+    Lifebloom's bloom on a dispel from a creature.
 
 ## Causes behind many findings
 

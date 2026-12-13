@@ -1709,6 +1709,43 @@ package(dmangos.world):
     }
 
     /// One periodic tick of an aura on this player.
+    /**
+     * 3.3.5a's Revitalize: "Your Rejuvenation and Wild Growth spells have a $s1% chance to restore $48540s1 Energy,
+     * $/10;48541s1 Rage, $48542s1% Mana or $/10;48543s1 Runic Power per tick" (its tooltip): a tick of `aura` here, its
+     * druid having the talent, gives this player its power's (TrinityCore's script: the holder casts it on itself).
+     */
+    private void revitalized(Aura aura)
+    {
+        import std.random : uniform01;
+        import dmangos.world.core.defines : Power;
+        import dmangos.world.spells.classspells : CustomValues;
+
+        enum uint druid = 7, energy = 48_540, rage = 48_541, mana = 48_542, runicPower = 48_543;
+        enum ulong rejuvenation = 0x10, wildGrowth = 0x400_0000_0000_0000;
+        static immutable uint[] ranks = [48_539, 48_544, 48_545];
+        if (!isWotlk || aura.spell.casting.spellFamilyName != druid
+                || !(aura.spell.casting.spellFamilyFlags & (rejuvenation | wildGrowth)))
+            return;
+        auto caster = cast(Character) me.map.find(aura.caster);
+        if (caster is null || caster.state is null)
+            return;
+        foreach (rank; ranks)
+            if (auto talent = caster.state.auras.find(rank))
+            {
+                if (uniform01(me.map.random) * 100 >= talent.amount[0])
+                    return;
+                const power = me.state.values.powerType;
+                if (power == Power.mana)
+                    if (const spell = env.worldData.spells.spell(mana))
+                        me.classRules.castCustom(mana, me.state.guid, CustomValues.first(
+                            cast(int)(me.state.values.maxPower(Power.mana) * spell.simpleValue(0) / 100)));
+                if (power != Power.mana)
+                    me.classRules.castCustom(power == Power.energy ? energy : power == Power.rage ? rage : runicPower,
+                        me.state.guid);
+                return;
+            }
+    }
+
     /// `healed`, a heal over time's tick of `aura`'s effect `i`, as a Forever realm's Wild Growth declines.
     private uint foreverDecline(Aura aura, size_t i, uint healed)
     {
@@ -1736,6 +1773,7 @@ package(dmangos.world):
         {
         case AuraType.periodicHeal:
             healed = foreverDecline(aura, i, me.state.auras.healingTaken(amount, aura.spell.casting.school));
+            revitalized(aura); // (3.3.5a's)
             break;
         case AuraType.modRegen:
             healed = amount;

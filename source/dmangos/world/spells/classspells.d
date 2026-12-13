@@ -725,7 +725,7 @@ final class ClassRules
                         if ((aura.effects & (1 << k)) && aura.type(k) == AuraType.overrideClassScripts
                                 && (aura.misc(k) == 4919 || aura.misc(k) == 4920))
                             factor *= 1 + aura.amount[k] / 100.0f;
-            factor *= tormentTheWeak(spell, target); // (3.3.5a's: wotlkclassrules)
+            factor *= tormentTheWeak(spell, target) * druidDamageFactor(spell, target); // (3.3.5a's: wotlkclassrules)
         }
         return factor;
     }
@@ -1938,7 +1938,7 @@ final class ClassRules
     /// The crit chance a class rule adds to `spell` against `target`: Shatter's against a frozen one.
     package float critBonus(const(SpellInfo)* spell, UnitRef target)
     {
-        return improvedFlashHeal(spell, target) // (3.3.5a's: wotlkclassrules)
+        return improvedFlashHeal(spell, target) + druidCritBonus(spell, target) // (3.3.5a's: wotlkclassrules)
             + (target && (frozenForSpellCrit(target) || fingersOfFrost(spell)) ? frozenTargetCritBonus(spell) : 0);
     }
 

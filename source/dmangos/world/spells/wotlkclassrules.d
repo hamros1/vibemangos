@@ -1774,6 +1774,127 @@ mixin template WotlkClassRules()
     }
 
     /// Whether `unit` bleeds (Hunger for Blood's need): an aura of the bleed mechanic on it.
+    /**
+     * A druid's aura began or ended (`wotlkAuraChanged`): Master Shapeshifter: "Grants an effect which lasts while the
+     * Druid is within the respective shapeshift form. Bear Form - Increases physical damage by $s1%. Cat Form -
+     * Increases critical strike chance by $s1%. Moonkin Form - Increases spell damage by $s1%. Tree of Life Form -
+     * Increases healing by $s1%" (48418, 48420, 48421, 48422); King of the Jungle: "While using your Enrage ability in
+     * Bear Form or Dire Bear Form, your damage is increased by $s1%, and your Tiger's Fury ability also instantly
+     * restores $s2 energy" (51185 while Enrage lasts, 51178's energy); Survival of the Fittest: "increases your armor
+     * contribution from cloth and leather items in Bear Form and Dire Bear Form by $s3%" (62069) (their tooltips).
+     */
+    private void druidAuraChanged(Aura aura, bool apply)
+    {
+        enum ubyte cat = 1, tree = 2, bear = 5, direBear = 8, moonkin = 31;
+        enum uint bearDamage = 48_418, catCrit = 48_420, moonkinDamage = 48_421, treeHealing = 48_422;
+        enum uint jungleDamage = 51_185, jungleEnergy = 51_178, fittestArmor = 62_069;
+        enum ulong enrage = 0x8_0000, tigersFury = 0x800; // (Tiger's Fury's: its third word's)
+        static immutable uint[] masterShapeshifter = [48_411, 48_412], kingOfTheJungle = [48_492, 48_494, 48_495],
+            survivalOfTheFittest = [33_853, 33_855, 33_856];
+        if (me.state.classId != PlayerClass.druid)
+            return;
+        int talentOf(const uint[] ranks, size_t i) // (an effect that is no aura's: its spell's value)
+        {
+            foreach (rank; ranks)
+                if (auto talent = me.state.auras.find(rank))
+                    return talent.amount[i] ? talent.amount[i] : talent.spell.simpleValue(i);
+            return 0;
+        }
+        void formEffect(uint effect, int amount)
+        {
+            if (!effect || !amount)
+                return;
+            if (apply)
+                castCustom(effect, me.state.guid, CustomValues.first(amount));
+            else if (auto had = me.state.auras.find(effect))
+                me.auras.removeAura(had);
+        }
+        if (aura.has(AuraType.modShapeshift))
+        {
+            const form = aura.misc(0) >= 0 ? cast(ubyte) aura.misc(0) : 0;
+            const bearish = form == bear || form == direBear;
+            formEffect(bearish ? bearDamage : form == cat ? catCrit : form == moonkin ? moonkinDamage
+                : form == tree ? treeHealing : 0, talentOf(masterShapeshifter, 0));
+            formEffect(bearish ? fittestArmor : 0, talentOf(survivalOfTheFittest, 2)); // (Survival of the Fittest's)
+            return;
+        }
+        if (ofFamily(aura.spell, SpellFamily.druid, enrage) && aura.caster == me.state.guid)
+        {
+            if (!apply)
+            {
+                if (auto had = me.state.auras.find(jungleDamage))
+                    me.auras.removeAura(had);
+            }
+            else if (const amount = talentOf(kingOfTheJungle, 0))
+                castCustom(jungleDamage, me.state.guid, CustomValues.first(amount));
+        }
+        if (apply && ofFamily(aura.spell, SpellFamily.druid) && (aura.spell.casting.spellFamilyFlags3 & tigersFury))
+            if (const energy = talentOf(kingOfTheJungle, 1))
+                castCustom(jungleEnergy, me.state.guid, CustomValues.first(energy));
+    }
+
+    /**
+     * Druid talents on a target's state (their tooltips): Rend and Tear: "increases the critical strike chance of your
+     * Ferocious Bite ability on bleeding targets by $s2%"; Improved Faerie Fire: "increases the critical strike chance
+     * of your damage spells by $s1% on targets afflicted by Faerie Fire"; Improved Insect Swarm: "increases the critical
+     * strike chance of your Starfire spell by $s2% on targets afflicted by your Moonfire spell". The crit chance they
+     * add to `spell` at `target`.
+     */
+    package float druidCritBonus(const(SpellInfo)* spell, UnitRef target)
+    {
+        enum ulong ferociousBite = 0x80_0000, faerieFire = 0x400, starfire = 0x4, moonfire = 0x2;
+        static immutable uint[] rendAndTear = [48_432, 48_433, 48_434, 51_268, 51_269],
+            improvedFaerieFire = [33_600, 33_601, 33_602], improvedInsectSwarm = [57_849, 57_850, 57_851];
+        if (!isWotlk || !target || !ofFamily(spell, SpellFamily.druid))
+            return 0;
+        float bonus = 0;
+        if (ofFamily(spell, SpellFamily.druid, ferociousBite) && bleedingOn(target))
+            bonus += druidTalent(rendAndTear, 1);
+        if (spell.hasEffect(SpellEffect.schoolDamage) && druidAuraOn(target, faerieFire, own: false))
+            bonus += druidTalent(improvedFaerieFire, 0);
+        if (ofFamily(spell, SpellFamily.druid, starfire) && druidAuraOn(target, moonfire, own: true))
+            bonus += druidTalent(improvedInsectSwarm, 1);
+        return bonus;
+    }
+
+    /**
+     * Druid talents on a target's state (their tooltips): Rend and Tear: "Increases damage done by your Maul and Shred
+     * attacks on bleeding targets by $s1%"; Improved Insect Swarm: "Increases your damage done by your Wrath spell to
+     * targets afflicted by your Insect Swarm by $s1%". Their factor on `spell` at `target` (1: none).
+     */
+    package float druidDamageFactor(const(SpellInfo)* spell, UnitRef target)
+    {
+        enum ulong maulOrShred = 0x800 | 0x8000, wrath = 0x1, insectSwarm = 0x20_0000;
+        static immutable uint[] rendAndTear = [48_432, 48_433, 48_434, 51_268, 51_269],
+            improvedInsectSwarm = [57_849, 57_850, 57_851];
+        if (!isWotlk || !target || !ofFamily(spell, SpellFamily.druid))
+            return 1;
+        if (ofFamily(spell, SpellFamily.druid, maulOrShred) && bleedingOn(target))
+            return 1 + druidTalent(rendAndTear, 0) / 100.0f;
+        if (ofFamily(spell, SpellFamily.druid, wrath) && druidAuraOn(target, insectSwarm, own: true))
+            return 1 + druidTalent(improvedInsectSwarm, 0) / 100.0f;
+        return 1;
+    }
+
+    /// The amount of effect `i` of this player's rank of a talent of `ranks` (0: none).
+    private int druidTalent(const uint[] ranks, size_t i)
+    {
+        foreach (rank; ranks)
+            if (auto talent = me.state.auras.find(rank))
+                return talent.amount[i];
+        return 0;
+    }
+
+    /// Whether `target` has a druid's aura of `flag` (this player's own, if `own`).
+    private bool druidAuraOn(UnitRef target, ulong flag, bool own)
+    {
+        if (auto set = aurasOf(target))
+            foreach (aura; set.list)
+                if ((!own || aura.caster == me.state.guid) && ofFamily(aura.spell, SpellFamily.druid, flag))
+                    return true;
+        return false;
+    }
+
     private bool bleedingOn(UnitRef unit)
     {
         if (auto set = aurasOf(unit))
@@ -1842,6 +1963,7 @@ mixin template WotlkClassRules()
     private void wotlkAuraChanged(Aura aura, bool apply)
     {
         overkill(aura, apply);
+        druidAuraChanged(aura, apply);
         enum uint killCommand = 34_026, petBonus = 58_914, vigilance = 50_720, vigilanceThreat = 59_665;
         enum uint vigilanceGuard = 68_066;
         enum charges = 3; // "${$34027M1*3}%"
