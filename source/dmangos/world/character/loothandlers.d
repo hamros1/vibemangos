@@ -654,13 +654,26 @@ package(dmangos.world):
     {
         if (request.vote > (isWotlk ? RollVote.disenchant : RollVote.greed))
             return;
+        const asked = cast(RollVote) request.vote;
         if (auto loot = lootOf(request.loot))
         {
-            loot.vote(me, request.slot, cast(RollVote) request.vote);
+            loot.vote(me, request.slot, mayNeed(asked, loot.rollItem(request.slot)));
             return;
         }
         if (auto offer = RemoteLootKey(request.loot, request.slot) in remoteLootOffers)
-            voteOnRemoteLoot(*offer, cast(RollVote) request.vote);
+            voteOnRemoteLoot(*offer, mayNeed(asked, offer.message.item));
+    }
+
+    /// 3.3.5a: a need for an item only greeded for is a greed (patch 3.3.3: "can no longer roll Need on Frozen Orb"s;
+    /// its `Flags2` 0x100, TrinityCore 3.3.5's `ITEM_FLAG2_CAN_ONLY_ROLL_GREED`; none before 3.3.5a's data).
+    private RollVote mayNeed(RollVote vote, uint item)
+    {
+        enum uint canOnlyRollGreed = 0x100;
+        if (vote == RollVote.need)
+            if (const proto = item in env.worldData.items)
+                if (proto.flags2 & canOnlyRollGreed)
+                    return RollVote.greed;
+        return vote;
     }
 
     static struct RemoteLootKey

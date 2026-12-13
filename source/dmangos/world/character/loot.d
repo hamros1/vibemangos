@@ -1535,6 +1535,15 @@ final class Loot
     }
 
     /// `player` chose for the item in `slot`.
+    /// The item rolled for in `slot` (0: no roll there).
+    uint rollItem(uint slot) const
+    {
+        if (slot <= ubyte.max)
+            if (auto roll = cast(ubyte) slot in rolls)
+                return (*roll).item.itemId;
+        return 0;
+    }
+
     void vote(Looter player, uint slot, RollVote choice)
     {
         if (slot > ubyte.max)

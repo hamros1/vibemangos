@@ -29,6 +29,7 @@ own data. Where a source is only a page summary and not the verbatim text, the i
 | No armor changed during an arena match (EQUIP_ERR_NOT_DURING_ARENA_MATCH); nor in combat on any version (the check had read a constant) | 2.2.0 | inventory.d `canEquip`, arena.d |
 | Battleground and arena Dampening (74411, 74410): 10% less healing | 3.3.2 | battlefield.d `battlegroundArrived` |
 | Arena start: rage and runic power to 0 | 3.0.8 | battlefield.d `arenaStartsHere` |
+| No Need on a greed-only item (Flags2 0x100: Frozen Orbs); the roll window's need button stays offered | 3.3.3 | loothandlers.d `mayNeed` |
 | No Marks of Honor from battlegrounds | 3.3.3 | battleground.d `markSpells` |
 | Two battleground queues at a time (PLAYER_MAX_BATTLEGROUND_QUEUES) | 3.2.2 | bgqueue.d `usableSlots` |
 | Battleground invitations of 40 seconds (20 for one already in a battleground: not told apart) | 3.2.2 | bgqueue.d `inviteTime` |
@@ -39,7 +40,7 @@ own data. Where a source is only a page summary and not the verbatim text, the i
 
 - 3.x in the client data: the ghost's run speed +50% (3.0.8: 8326's speed auras, read per version); racial mounts
   open to the faction (3.0.8: the items' allowable races 1101/690); Dungeon Deserter's 30 minutes (3.3.3: 71041);
-  saved to a heroic copy only when inside at the kill (3.1.2: dungeons.d `lockHeroicCopy` binds the players there).
+  saved to a heroic copy only when inside at the kill (raids bind on entry) (3.1.2: dungeons.d `lockHeroicCopy` binds the players there).
 - 2.x: crowd control capped at 12 s in PvP (diminishing.d `pvpCapOf`); Alterac Valley's 4-minute captures; 12
   items a letter; reputation discounts of 5% a rank from Friendly; 25 dailies a day; 16 debuff slots (2.4.3).
 
@@ -54,6 +55,9 @@ own data. Where a source is only a page summary and not the verbatim text, the i
 - Mount cast time, Hearthstone cooldown, riding levels and costs: client spell data and trainer data, per version.
 
 ## Not done
+
+- 3.3.3's Random Battleground (a queue over the four, its daily first win's honor and arena points, Call to Arms):
+  a queue type of its own; battleground.d is at its size cap.
 
 - 3.3.3: honor from kills doubled: 3.3.5a's kill honor is TrinityCore 3.3.5's formula; whether it has the doubling in
   it is not known here. Raid buffs at 100 yards (3.3.3) and Silence diminishing returns (3.0.8): the first from the
