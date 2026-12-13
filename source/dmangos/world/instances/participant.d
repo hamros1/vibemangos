@@ -29,6 +29,9 @@ interface BattlegroundParticipant
     /// A spell the battleground casts on it (a quest's credit, an arena's preparation).
     void battlegroundCast(uint spell);
 
+    /// 2.4.3: its arena match on (`on`) or over: no armor changed while it is on.
+    void battlegroundArenaMatch(bool on);
+
     /// `spell`'s auras held while the battleground wants them (`Battlefield.holdAuraHere`).
     void battlegroundHoldAura(uint spell);
 

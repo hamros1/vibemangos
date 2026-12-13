@@ -155,8 +155,8 @@ enum InventoryResult : ubyte
     lootCantLootThatNow,
     // 2.4.3's (CMaNGOS-tbc `InventoryResult`)
     vendorMissingTurnins = 68,       /// the items the price asks are not in the bags
-    notEnoughHonorPoints = 69,
-    notEnoughArenaPoints = 70,
+    notEnoughHonorPoints = 69, notEnoughArenaPoints = 70,
+    notDuringArenaMatch = 78,        /// "You can't do that while in an arena match"
     itemUniqueEquipable = 67,          /// 2.4.3's: a unique item worn twice
     itemUniqueEquippableSocketed = 76, /// a unique gem twice in one item, or worn twice
     personalArenaRatingTooLow = 80,
@@ -747,8 +747,8 @@ interface InventoryOwner
     @property bool titansGrip() const;
     ///
     @property bool alive() const;
-    ///
-    @property bool inCombat() const;
+    @property bool inCombat() const; /// fighting: its armor stays on (`canChangeEquipStateInCombat`)
+    @property bool inArenaMatch() const; /// 2.4.3: its arena match is on (patch 2.2.0: no armor changed in it)
 }
 
 // ---------------------------------------------------------------------------
@@ -1527,8 +1527,8 @@ final class Inventory
             return InventoryResult.dontOwnThatItem;
         if (const result = canTakeMoreSimilar(item.entry, item.count, item))
             return result;
-        if (!canChangeEquipStateInCombat(proto) && owner.inCombat)
-            return InventoryResult.notInCombat;
+        if (!canChangeEquipStateInCombat(proto) && (owner.inCombat || owner.inArenaMatch))
+            return owner.inCombat ? InventoryResult.notInCombat : InventoryResult.notDuringArenaMatch;
 
         const eslot = findEquipSlot(proto, slot, swap);
         if (eslot == nullSlot)
@@ -1607,8 +1607,8 @@ final class Inventory
         const item = this[pos];
         if (item is null)
             return InventoryResult.ok;
-        if (!canChangeEquipStateInCombat(item.proto) && owner.inCombat)
-            return InventoryResult.notInCombat;
+        if (!canChangeEquipStateInCombat(item.proto) && (owner.inCombat || owner.inArenaMatch))
+            return owner.inCombat ? InventoryResult.notInCombat : InventoryResult.notDuringArenaMatch;
         if (!swap && item.isBag && !item.isEmpty)
             return InventoryResult.canOnlyDoWithEmptyBags;
         return InventoryResult.ok;

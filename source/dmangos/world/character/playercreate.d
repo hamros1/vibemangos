@@ -621,6 +621,11 @@ final class CharacterBuilder : InventoryOwner
         return false;
     }
 
+    @property bool inArenaMatch() const
+    {
+        return false;
+    }
+
 private:
     /// The skills, in slot order, and the spellbook as they are now.
     KnownAbilities abilities() const

@@ -43,6 +43,7 @@ private final class TestOwner : InventoryOwner
     @property bool titansGrip() const { return false; }
     @property bool alive() const { return true; }
     @property bool inCombat() const { return false; }
+    @property bool inArenaMatch() const { return false; }
 }
 
 private Inventory testInventory(WorldData world, out UpdateValues* fields)

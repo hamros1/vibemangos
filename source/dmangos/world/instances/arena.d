@@ -60,6 +60,8 @@ final class ArenaRules : BattlegroundRules
         foreach (guid, ref m; copy.members)
         {
             copy.removeAuraOf(guid, spellArenaPreparation);
+            if (auto c = copy.participant(guid)) // (patch 2.2.0: armor stays as it is now)
+                c.battlegroundArenaMatch(on: true);
             static if (isWotlk)
                 if (auto c = copy.participant(guid))
                     c.battlegroundRemoveShortBuffs();
@@ -92,6 +94,8 @@ final class ArenaRules : BattlegroundRules
     /// A rated match's player leaving while it is on loses with its side.
     override void playerLeaving(Battleground copy, ulong guid)
     {
+        if (auto c = copy.participant(guid))
+            c.battlegroundArenaMatch(on: false);
         if (match.rated && copy.status == BattlegroundStatus.inProgress)
             if (auto m = guid in copy.members)
                 deserted[m.team] ~= guid;
@@ -127,6 +131,9 @@ final class ArenaRules : BattlegroundRules
     {
         import dmangos.world.social.arenateam : ratingLost, ratingWon;
 
+        foreach (guid, ref m; copy.members)
+            if (auto c = copy.participant(guid))
+                c.battlegroundArenaMatch(on: false);
         if (!match.rated || winner == Winner.none)
             return;
         const w = winner == Winner.alliance ? Side.alliance : Side.horde;

@@ -420,11 +420,13 @@ final class PlayerState : InventoryOwner
         return deathState == DeathState.alive && values.health > 0;
     }
 
-    /// Nobody fights yet.
+    /// Fighting (`UNIT_FLAG_IN_COMBAT`).
     @property bool inCombat() const
     {
-        return false;
+        return values.hasAnyFlag!UNIT_FIELD_FLAGS(UnitFlags.inCombat);
     }
+    bool arenaMatchOn; /// 2.4.3: its arena's doors are open (`Character.battlegroundArenaMatch`)
+    @property bool inArenaMatch() const { return arenaMatchOn; } /// ditto
 
     /**
      * The create block for the player itself: its items, then the player.
