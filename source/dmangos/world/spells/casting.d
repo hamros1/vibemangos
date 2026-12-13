@@ -831,15 +831,33 @@ bool usesWeaponSkill(const ref SpellInfo spell) pure nothrow @nogc @safe
 
 /**
  * Whether a reflect may send `spell` back (CMaNGOS's `IsReflectableSpell`): a magic spell, not an ability, a passive
- * or one unaffected by immunities, not marked never reflected. (Only a harmful one is: the caller's is at an enemy.)
+ * or one unaffected by immunities, not marked never reflected, and aimed at its target (Spell Reflection's "the
+ * next spell cast on you": not one of an area, AzerothCore issue 25822). (Only a harmful one is: the caller's is at
+ * an enemy.)
  */
 bool isReflectable(const ref SpellInfo spell) pure nothrow @nogc @safe
 {
     enum uint magic = 1; // SPELL_DAMAGE_CLASS_MAGIC
     enum uint ability = 0x10, passive = 0x40, noImmunities = 0x2000_0000; // SPELL_ATTR_*
     enum uint noReflection = 0x80; // SPELL_ATTR_EX_NO_REFLECTION
-    return spell.casting.dmgClass == magic && spell.casting.school < 7 && !(spell.attributes & (ability | passive
-        | noImmunities)) && !(spell.attributesEx & noReflection);
+    bool aimed;
+    foreach (i; 0 .. 3)
+        aimed |= spell.effect[i] != SpellEffect.none
+            && (spell.implicitTargetA[i] == ImplicitTarget.enemy || spell.implicitTargetA[i] == ImplicitTarget.unit);
+    return aimed && spell.casting.dmgClass == magic && spell.casting.school < 7 && !(spell.attributes & (ability
+        | passive | noImmunities)) && !(spell.attributesEx & noReflection);
+}
+
+unittest
+{
+    SpellInfo bolt;
+    bolt.casting.dmgClass = DamageClass.magic;
+    bolt.effect[0] = SpellEffect.schoolDamage;
+    bolt.implicitTargetA[0] = ImplicitTarget.enemy;
+    assert(isReflectable(bolt));
+    auto blizzard = bolt;
+    blizzard.implicitTargetA[0] = ImplicitTarget.enumUnitsEnemyAoeAtDynobjLoc;
+    assert(!isReflectable(blizzard), "an area's: not");
 }
 
 /**

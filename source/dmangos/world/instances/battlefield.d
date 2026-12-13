@@ -18,6 +18,7 @@ import dmangos.protocol.packet : Packet;
 import dmangos.world.instances.bgqueue;
 import dmangos.world.character.store : NameInfo;
 import dmangos.world.character : AlreadySaved, InventorySave;
+import dmangos.world.creatures.creature : Creature;
 import dmangos.world.data.database : BattlegroundReward, PvpStatsBattleground, PvpStatsPlayer;
 import dmangos.world.core.context : WorldContext;
 import dmangos.world.objects.gameobject : GameObject;
@@ -677,17 +678,27 @@ final class Battlefield
     /**
      * 3.3.5a: an arena's doors open: its buffs with 30 seconds or less left go, all but Invisibility's (patch 3.0.2's
      * notes: buffs with "30 seconds or less remaining will be removed once the game starts"), and its rage and runic
-     * power are none (patch 3.0.8: "All rage and runic power are set to 0 when an Arena begins").
+     * power are none (patch 3.0.8: "All rage and runic power are set to 0 when an Arena begins"); its `pet`'s
+     * such buffs too.
      */
-    package(dmangos.world) void arenaStartsHere()
+    package(dmangos.world) void arenaStartsHere(Creature pet)
     {
         import dmangos.world.core.defines : Power, runicPower;
+        import dmangos.world.spells.auras : Aura;
 
         enum uint invisibility = 32_612, fadingToInvisibility = 66;
+        bool goes(const Aura aura)
+        {
+            return aura.positive && !aura.passive && aura.duration > 0 && aura.duration <= 30_000
+                && aura.spell.id != invisibility && aura.spell.id != fadingToInvisibility;
+        }
         foreach (aura; me.state.auras.list.dup)
-            if (aura.positive && !aura.passive && aura.duration > 0 && aura.duration <= 30_000
-                && aura.spell.id != invisibility && aura.spell.id != fadingToInvisibility)
+            if (goes(aura))
                 me.auras.removeAura(aura);
+        if (pet !is null) // (its pet's too: AzerothCore issue 22441)
+            foreach (aura; pet.auras.list.dup)
+                if (goes(aura))
+                    pet.loseAura(aura);
         me.state.values.setPower(Power.rage, 0u);
         me.state.values.setPower(runicPower, 0u);
         me.flushPlayerChanges();

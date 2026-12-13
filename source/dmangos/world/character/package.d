@@ -862,7 +862,7 @@ final class Character : OnlinePlayer, Looter, BattlegroundParticipant, Achieveme
     void battlegroundArenaStarts()
     {
         if (state !is null)
-            battlefield.arenaStartsHere();
+            battlefield.arenaStartsHere(pets.ownPet);
     }
 
     /// 2.4.3's arena entry: its cooldowns of 15 minutes or less are over.

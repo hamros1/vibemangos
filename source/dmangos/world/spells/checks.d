@@ -414,6 +414,11 @@ package(dmangos.world):
         static if (isTbc) // (`usableInArena`)
             if (!usableInArena(spell) && isArenaMap(env.clientData, me.state.mapId))
                 return SpellCastResult.notInArena;
+        static if (isTbc) // (patch 2.3.0: "Portal spells to capital cities can no longer be cast in battlegrounds", and
+            if (opensMagePortal(*spell)) // Atiesh "can no longer open portals in battlegrounds": AzerothCore 18173)
+                if (const map = env.clientData.maps.lookup(me.state.mapId))
+                    if (map.isBattleground)
+                        return SpellCastResult.incorrectArea;
         import dmangos.world.data.clientdata : actsAsShapeshifted;
         import dmangos.world.combat : hasInArc;
         import dmangos.world.core.defines : equipmentSlotMainhand;
@@ -644,6 +649,13 @@ package(dmangos.world):
         Position at;
         return spells.namedSummonDestination(spell, at) ? SpellCastResult.ok : SpellCastResult.requiresSpellFocus;
     }
+}
+
+/// Whether `spell` opens a mage's portal (its family's `SPELL_EFFECT_TRANS_DOOR`: the cities' portals, Atiesh's).
+bool opensMagePortal(const ref SpellInfo spell) pure nothrow @nogc @safe
+{
+    enum uint mageFamily = 3;
+    return spell.casting.spellFamilyName == mageFamily && spell.hasEffect(SpellEffect.transDoor);
 }
 
 /**

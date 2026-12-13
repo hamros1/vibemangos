@@ -143,6 +143,7 @@ struct VisibilityFacts
     bool cooperate;         /// may help each other: the same side
     float corpseDistance = float.infinity; /// from the viewer's corpse to the other, on this map
     bool detected = true;   /// the viewer detects the other's stealth (`dmangos.world.combat.detects`)
+    bool dueling;           /// in a duel together: its group or side then does not see its stealth
 }
 
 /// How near its corpse a ghost sees the living: CMaNGOS's 20 + 25 yards (times an aggro rate of 1).
@@ -161,16 +162,14 @@ bool playerSees(PlayerView viewer, PlayerView seen, scope VisibilityFacts delega
         return false; // another phase: not even its group, nor a game master (TrinityCore's `InSamePhase` first)
     if (seen.gmInvisible) // `.invisible` (ArcEmu's `m_isGmInvisible`): its group and tagged game masters; no ghost
     {
-        if (viewer.ghost)
-            return false;
-        return viewer.gmTag || facts().sameGroup;
+        return !viewer.ghost && (viewer.gmTag || facts().sameGroup);
     }
-    // Stealth: its group and its side see it, an enemy only when it detects it (CMaNGOS's `Unit::IsVisibleForOrDetect`
-    // for players); a ghost by the ghosts' rules below.
+    // Stealth: its group and side see it, an enemy or its duel's other side (AzerothCore 20895) when it detects it
+    // (CMaNGOS's `Unit::IsVisibleForOrDetect` for players); a ghost by the ghosts' rules below.
     if (seen.stealthed && seen.guid != viewer.guid && !seen.ghost && !viewer.ghost && !viewer.gmTag)
     {
         const f = facts();
-        return f.sameGroup || f.cooperate || f.detected;
+        return (!f.dueling && (f.sameGroup || f.cooperate)) || f.detected;
     }
     if (!viewer.ghost && !seen.ghost)
         return true; // every rule below would say so

@@ -1197,13 +1197,12 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
             auto watcher = onlinePlayer(viewer), hidden = onlinePlayer(seen);
             if (watcher !is null && hidden !is null && watcher.state !is null && hidden.state !is null)
             {
-                import dmangos.world.combat : detects, maxPlayerStealthDetectRange;
-
-                import dmangos.world.combat : seesThrough;
+                import dmangos.world.combat : detects, maxPlayerStealthDetectRange, seesThrough;
 
                 const watcherFighter = watcher.state.fighter, hiddenFighter = hidden.state.fighter;
                 f.detected = (!hiddenFighter.stealthed || detects(watcherFighter, hiddenFighter, maxPlayerStealthDetectRange))
                     && seesThrough(watcherFighter, hiddenFighter);
+                f.dueling = watcher.dueling.duelingWith(seen);
             }
         }
         if (auto local = onlinePlayer(viewer))

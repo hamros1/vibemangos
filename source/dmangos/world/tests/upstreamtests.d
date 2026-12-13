@@ -269,3 +269,18 @@ unittest
     anduin.session.character.dueling.duel = duel;
     assert(me.spells.checks.checkCast(spell, targets, No.triggered, 0, No.starting) == SpellCastResult.targetDueling);
 }
+
+/// AzerothCore issue 20895: a rogue's Stealth hides it from its duel's other side, its group or side though it be,
+/// unless that one detects it.
+unittest
+{
+    import dmangos.world.core.map : PlayerView, playerSees, VisibilityFacts;
+
+    const viewer = PlayerView(1, alive: true), rogue = PlayerView(2, alive: true, stealthed: true);
+    VisibilityFacts f = {sameGroup: true, cooperate: true, detected: false};
+    assert(playerSees(viewer, rogue, () => f), "its group sees it");
+    f.dueling = true;
+    assert(!playerSees(viewer, rogue, () => f), "not in a duel");
+    f.detected = true;
+    assert(playerSees(viewer, rogue, () => f), "unless detected");
+}

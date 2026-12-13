@@ -12,7 +12,7 @@ module dmangos.world.combat.combathandlers;
 
 import dmangos.world.data.clientdata : isArenaMap;
 import std.typecons : Flag, No, Yes;
-import dmangos.clientversion : isTbc;
+import dmangos.clientversion : isTbc, isWotlk;
 import dmangos.protocol.chat : ServerEmote;
 import dmangos.protocol.combat : cancelCombat;
 import dmangos.world.character.inventory : Item, ItemState;
@@ -838,6 +838,10 @@ package(dmangos.world):
                         ppm = node.first in env.worldData.enchantProcRates;
                     if (ppm !is null)
                         chance = speed * *ppm / 600.0f;
+                    // (3.3.5a: a poison's by its coating spell, as its tooltip: 20%, 50%; its record says 100,
+                    // AzerothCore issue 25524)
+                    else if (isWotlk && effect.amount == 100 && item.enchantment(e) in env.worldData.spells.coatingChance)
+                        chance = env.worldData.spells.coatingChance[item.enchantment(e)];
                     else if (effect.amount)
                         chance = effect.amount;
                     else

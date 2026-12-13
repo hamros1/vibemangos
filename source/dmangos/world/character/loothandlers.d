@@ -1438,6 +1438,8 @@ package void prepareBodyLootFor(MapWorld world, Map map, Creature victim, ulong 
 
         loot.fill(template_, world.worldData.loot, world.worldData.items, map.random, &meets, &allowed);
         titanRuneDrop(world.worldData, map, victim, loot, &meets, &allowed); // (3.3.5a's Titan Rune dungeons)
+        static if (isWotlk)
+            shareBadges(world, map, loot);
     }
     loot.generateMoney(t.minLootGold, t.maxLootGold, map.random);
     if (!loot.lootedForEveryone() && victim.retainSummonedLootCorpse())
@@ -1455,6 +1457,40 @@ package void prepareBodyLootFor(MapWorld world, Map map, Creature victim, ulong 
         world.deadCreatures.saveNewCorpse(victim);
         if (loot.replicatesLootView)
             map.refreshReplicaLootView(victim);
+    }
+}
+
+/**
+ * 3.3.5a: patch 3.1.0's "Badges and Emblems looted off of any dungeon bosses by a member of the party or raid will
+ * automatically be given to all eligible party or raid members" ("must still be inside the instance"; MaNGOS R2
+ * issue 607): each of a dungeon's drop goes at once to each with loot rights here; one who has no room for it may
+ * still loot it.
+ */
+private void shareBadges(MapWorld world, Map map, Loot loot)
+{
+    import std.algorithm.mutation : remove;
+    import std.algorithm.searching : canFind;
+    import std.typecons : No;
+
+    static immutable uint[] badges = [29_434, 40_752, 40_753, 45_624, 47_241, 49_426]; // (Justice; Heroism .. Frost)
+    const entry = world.clientData.maps.lookup(map.id);
+    if (entry is null || !(entry.isDungeon || entry.isRaid) || !loot.items.canFind!(i => badges.canFind(i.itemId)))
+        return;
+    foreach_reverse (n, item; loot.items)
+    {
+        if (!badges.canFind(item.itemId))
+            continue;
+        bool[ulong] left;
+        foreach (guid, _; loot.owners)
+        {
+            auto member = world.onlinePlayer(guid);
+            if (member !is null && member.map is map && member.storeLoot(item.itemId, item.count, 0, No.sendError) != 0)
+                left[guid] = true; // (not here: none for it)
+        }
+        if (left.length)
+            item.allowed = left;
+        else
+            loot.items = loot.items.remove(n);
     }
 }
 

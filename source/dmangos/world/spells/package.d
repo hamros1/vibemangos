@@ -445,6 +445,10 @@ final class SpellData
     /// spell": Vanguard's Charge usable in Defensive Stance), by that spell: each [replaced, replacement]
     uint[2][][uint] overrides;
     uint[uint] overridden; /// ditto, each replacement's replaced spell
+    /// Each temporary enchantment's (`SPELL_EFFECT_ENCHANT_ITEM_TEMPORARY`, 54, its misc value) coating spell's proc
+    /// chance: 3.3.5a's poison tooltips give their chance by it ("Each strike has a $8679h% chance"), its enchantment
+    /// record's amount being 100
+    uint[uint] coatingChance;
     /// 3.3.5a: the formulas its tooltips give an effect's amount by (`dmangos.world.spells.tooltipformula`), by
     /// `spell * 4 + effect`
     StaticMap!(uint, Binding) formulas;
@@ -728,6 +732,11 @@ final class SpellData
     void collectOverrides(const(uint[2][][uint]) extra = null)
     {
         enum uint overrideSpell = 332;
+        foreach (id, ref const spell; byId)
+            foreach (i; 0 .. 3)
+                if (spell.effect[i] == SpellEffect.enchantItemTemporary && spell.miscValue[i] > 0
+                        && spell.casting.procChance)
+                    coatingChance[cast(uint) spell.miscValue[i]] = spell.casting.procChance;
         foreach (id, ref const spell; byId)
             foreach (i; 0 .. 3)
                 if (spell.effect[i] == SpellEffect.applyAura && spell.casting.applyAuraName[i] == overrideSpell
