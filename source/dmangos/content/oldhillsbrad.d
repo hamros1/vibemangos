@@ -12,9 +12,8 @@
 /// - Thrall killed, an image of Erozion brings him back where the last walk began (at most twenty times).
 ///
 /// The bosses have no script names here: the dungeon's script places them and lets them fight (their spell lists).
-/// Approximations: Skarloc arrives on foot (no instance call mounts another creature), the Armorer is despawned
-/// where Thrall knocks him dead, the prisoners stay in their huts as the lodges burn, and the Epoch Hunter does
-/// not fly in.
+/// Approximations: the Armorer is despawned where Thrall knocks him dead, the prisoners stay in their huts as the
+/// lodges burn, and the Epoch Hunter does not fly in.
 module dmangos.content.oldhillsbrad;
 
 import dmangos.scripting;
@@ -23,7 +22,7 @@ import dmangos.scripting.encounter : between;
 private enum : uint
 {
     thrall = 17876, taretha = 18887, erozion = 18723, imageOfErozion = 19438, drake = 17848, skarloc = 17862,
-    epochHunter = 18096, armorer = 18764, skarlocsMount = 18798, warden = 17833, veteran = 17860, mage = 18934,
+    epochHunter = 18096, armorer = 18764, skarlocsMount = 18798, skarlocsHorse = 18223 /* its model */, warden = 17833, veteran = 17860, mage = 18934,
     sentry = 17819, millGuardsman = 18092, millProtector = 18093, millLookout = 18094,
     infiniteSlayer = 18170, infiniteDefiler = 18171, infiniteSaboteur = 18172,
     prisonDoor = 184393, roaringFlame = 182592, incendiaryBombs = 25853,
@@ -293,6 +292,7 @@ struct OldHillsbrad
         enum guarded = UnitFlag.notAttackable | UnitFlag.immuneToPlayer | UnitFlag.immuneToNpc;
         const at = Location(2000.201, 277.9190, 66.4911, 6.11);
         skarlocNow = copy.summon(skarloc, at);
+        copy.mount(skarlocNow, skarlocsHorse); // on the horse he leaves when he dismounts
         foes ~= copy.summon(warden, Location(at.x - 2, at.y - 2, at.z, at.orientation));
         foes ~= copy.summon(veteran, Location(at.x + 2, at.y + 2, at.z, at.orientation));
         copy.unitFlags(skarlocNow, guarded);
@@ -337,6 +337,7 @@ struct OldHillsbrad
             Location(2058.66, 243.99, 63.59)];
         if (step == Step.skarlocDismounts)
         {
+            copy.mount(skarlocNow, 0);
             mount = copy.summon(skarlocsMount, Location(2049.90, 256.85, 62.822, 6.11));
             copy.moveTo(skarlocNow, walkTo[0], 1);
             foreach (i, g; foes[$ - 2 .. $])
@@ -956,7 +957,9 @@ unittest
     assert(copy.host.times("summon 17860") == 2 && copy.host.done("attack 17833"), "the first ambush");
     copy.raise(Signal(creatureRef(thrall), reached, 131));
     assert(copy.host.done("summon 17862") && copy.host.done("move 17862 1"));
+    assert(copy.host.done("mount 17862 18223"), "Skarloc rides in");
     copy.run(12_000);
+    assert(copy.host.done("mount 17862 0"), "and dismounts");
     assert(copy.host.done("summon 18798") && copy.host.done("text 17862 15909"));
     copy.run(8000);
     assert(copy.host.done("attack 17862"));

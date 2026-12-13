@@ -19,8 +19,8 @@
 ///   stands with a Pyroblast. Below 40% health, his water elementals; after twelve minutes, his shadow joins in.
 ///
 /// Approximations: the Curator's Summon Astral Flare (30236-30241) is a CMaNGOS server-side spell in neither client,
-/// so he places the flares himself and, as each cost a tenth of his mana, evocates after every tenth; Aran's line for
-/// a player with Atiesh is left out, and his shadow is the one Teleport Center the DB has.
+/// so he places the flares himself, each costing him a tenth of his mana as CMaNGOS's spell does; Aran's line for a
+/// player with Atiesh is left out, and his shadow is the one Teleport Center the DB has.
 module dmangos.content.karazhanlibrary;
 
 import core.time : Duration;
@@ -58,16 +58,16 @@ struct Curator
     // own timers: the flares (their spells are in neither client, so no ability can cast them).
     enum Step : ubyte { flare }
     Schedule!Step steps;
-    ubyte flares;      /// flares since his last Evocation
     bool infusedNow;
+    int purse = -1; /// his mana since his last Evocation (-1: as he has it)
 
     bool calm(ref CreatureContext me) { return !infusedNow; }
     bool infused(ref CreatureContext me) { return infusedNow; }
 
     void on(ref CreatureContext me, const ref Reset e)
     {
-        flares = 0;
         infusedNow = false;
+        purse = -1;
     }
     void on(ref CreatureContext me, const ref EnteredCombat e)
     {
@@ -78,9 +78,15 @@ struct Curator
     {
         if (infusedNow)
             return;
-        if (flares == 10) // his mana spent
+        // His mana in the fight comes back by Evocation alone: ten flares, then Evocation, about every 110 seconds
+        // (2.x guides), whatever a caster's own regeneration would give back between them.
+        const most = me.maxPower(me.self, Power.mana), cost = most / 10;
+        if (purse < 0)
+            purse = me.power(me.self, Power.mana);
+        const mana = purse;
+        if (most > 0 && mana < cost) // his mana spent: "supposed to happen right away not on next oom" (CMaNGOS)
         {
-            flares = 0;
+            purse = -1; // (full again after it)
             if (me.castSelf(30254) == ActionResult.ok) // Evocation (20 seconds)
             {
                 me.sayText(15059);
@@ -95,7 +101,11 @@ struct Curator
         at.y += corners[corner][1];
         if (const flare = me.summon(astralFlares[corner], at))
         {
-            ++flares;
+            if (most > 0)
+            {
+                purse = mana - cost; // the flare's cost
+                me.setPower(me.self, Power.mana, purse);
+            }
             if (me.random(2))
                 me.sayText(me.random(2) ? 15337 : 15338);
             me.castAs(flare, 30234, flare, triggered: true); // Astral Flare Passive

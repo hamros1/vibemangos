@@ -110,8 +110,12 @@ private void curator(WorldData data, ClientData client)
         return n;
     }
     party.waitUntil(() => flares() > 0, 15, "an Astral Flare at 11 seconds");
+    const most = boss.values.maxPower(0);
+    assert(most > 0 && boss.values.power(0) <= most - most / 10 + most / 100, "the flare cost him a tenth of his mana");
+    party.waitUntil(() => party.sawCast(30254) && party.heard(15059), 130, "Evocation after ten flares (about 121 seconds)");
     party.hit(boss, boss.values.health * 87 / 100);
-    party.waitUntil(() => party.sawCast(30403) && party.heard(15060), 5, "Arcane Infusion under 15%");
+    // (Infusion waits out an Evocation he is channelling: CMaNGOS's `DoCastSpellIfCan`, no interrupt)
+    party.waitUntil(() => party.sawCast(30403) && party.heard(15060), 25, "Arcane Infusion under 15%");
     party.hit(boss, boss.values.health);
     party.waitUntil(() => party.heard(15057), 3, "his death line");
     party.tick();
@@ -169,6 +173,8 @@ private void aran(WorldData data, ClientData client)
 /// Malchezaar: Enfeeble then Shadow Nova; his axes below 60%, thrown below 30%; an infernal; a wipe takes them.
 private void malchezaar(WorldData data, ClientData client)
 {
+    import std.format : format;
+
     auto party = new Party(data, client, karazhan, Position(-10916, -2011, 275.7));
     party.keepAtFullHealth = true;
     auto boss = party.mobs(15690)[0];
@@ -177,9 +183,23 @@ private void malchezaar(WorldData data, ClientData client)
     party.waitUntil(() => party.heard(15127), 5, "his aggro line");
     party.waitUntil(() => party.mobs(17646).length > 0, 25, "an infernal at 20 seconds");
     party.waitUntil(() => party.sawCast(30843), 15, "Enfeeble at 30 seconds");
+    {
+        size_t enfeebled;
+        foreach (i, p; party.players)
+            if (auto weak = party.map.unit(p.character.state.guid).auraSet.find(30843))
+            {
+                ++enfeebled;
+                assert(weak.scriptValue > 1, "the health it had, kept for its end");
+                assert(boss.ai.hostVictim() != EntityRef(p.character.state.guid), "never his victim");
+            }
+        assert(enfeebled >= 1 && enfeebled <= 5, format("five at most (%s)", enfeebled));
+    }
     party.waitUntil(() => party.sawCast(30852), 10, "Shadow Nova after it");
+    const swing = boss.values.mainHandAttackTime;
     party.hit(boss, boss.values.health * 45 / 100);
     party.waitUntil(() => party.sawCast(30857) && party.heard(15341), 5, "his axes below 60%");
+    party.tick();
+    assert(boss.values.mainHandAttackTime == swing * 67 / 100, "swinging half again as fast");
     party.hit(boss, boss.values.health * 55 / 100);
     party.waitUntil(() => party.sawCast(30891) && party.heard(15342), 5, "thrown below 30%");
     party.waitUntil(() => party.mobs(17650).length > 0, 3, "the axes fight on their own");

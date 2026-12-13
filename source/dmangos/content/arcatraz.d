@@ -11,7 +11,7 @@
 /// - A prisoner or Skyriss leaving the fight undoes it all; Mellichar is back a minute later.
 ///
 /// Speech is broadcast text, which only a creature can say: the instance signals the speaker with the text.
-/// Approximations: Mellichar does not turn to each pod; Skyriss's images are left to their summon spells.
+/// Approximation: Skyriss's images are left to their summon spells.
 module dmangos.content.arcatraz;
 
 import dmangos.scripting;
@@ -146,6 +146,7 @@ struct Arcatraz
         case Step.release3:
             release(copy, copy.random(2) ? akkiris : sulfuron, 2);
             copy.castSpell(warden, targetOmega);
+            faceCell(copy, 4); // the boss's pod
             break;
         case Step.gamma:
             openPod(copy, 4, targetGamma, podGamma, Step.release4);
@@ -153,6 +154,7 @@ struct Arcatraz
         case Step.release4:
             release(copy, copy.random(2) ? twilightDrakonaar : blackwingDrakonaar, 3);
             copy.castSpell(warden, targetOmega);
+            faceCell(copy, 4); // the boss's pod
             break;
         case Step.omega:
             pod = 5;
@@ -185,9 +187,20 @@ struct Arcatraz
         }
     }
 
+    /// Mellichar turns to the pod of `cell` (CMaNGOS's `SetFacingToObject`, at each pod's trigger).
+    private void faceCell(ref InstanceContext copy, uint cell)
+    {
+        import std.math : atan2;
+
+        Location at;
+        if (warden && copy.locationOf(warden, at))
+            copy.setFacing(warden, atan2(cells[cell].y - at.y, cells[cell].x - at.x));
+    }
+
     private void openPod(ref InstanceContext copy, uint number, uint beam, uint object, Step next)
     {
         pod = number;
+        faceCell(copy, number - 1);
         copy.castSpell(warden, beam);
         use(copy, object);
         steps.after(next, 7.seconds);
