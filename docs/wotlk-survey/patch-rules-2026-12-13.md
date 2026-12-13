@@ -29,6 +29,7 @@ own data. Where a source is only a page summary and not the verbatim text, the i
 | No armor changed during an arena match (EQUIP_ERR_NOT_DURING_ARENA_MATCH); nor in combat on any version (the check had read a constant) | 2.2.0 | inventory.d `canEquip`, arena.d |
 | Battleground and arena Dampening (74411, 74410): 10% less healing | 3.3.2 | battlefield.d `battlegroundArrived` |
 | Arena start: rage and runic power to 0 | 3.0.8 | battlefield.d `arenaStartsHere` |
+| No Marks of Honor from battlegrounds | 3.3.3 | battleground.d `markSpells` |
 | Two battleground queues at a time (PLAYER_MAX_BATTLEGROUND_QUEUES) | 3.2.2 | bgqueue.d `usableSlots` |
 | Battleground invitations of 40 seconds (20 for one already in a battleground: not told apart) | 3.2.2 | bgqueue.d `inviteTime` |
 | Warsong Gulch: who drops a flag may not take it up again for 3 seconds (Recently Dropped Flag) | 2.3.0 | warsong.d |

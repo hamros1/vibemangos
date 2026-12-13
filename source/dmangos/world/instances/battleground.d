@@ -142,13 +142,13 @@ private string chatRealmName(string realm)
 /// How long a team may be short of players before it loses (the premature end).
 enum Duration prematureFinish = 5.minutes;
 
-/// The mark of honor spells of each battleground: a win's three marks, a loss's one.
+/// The mark of honor spells of each battleground: a win's three marks, a loss's one (3.3.5a: none, patch 3.3.3).
 immutable uint[2][battlegroundTypeCount] markSpells = () { // (2.4.3's arenas give none)
     uint[2][battlegroundTypeCount] table;
-    static if (isTbc)
+    static if (isTbc && !isWotlk)
         table = [[0, 0], [24955, 24954], [24951, 24950], [24953, 24952],
         [0, 0], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0], [0, 0]][0 .. battlegroundTypeCount];
-    else
+    else static if (!isTbc)
         table = [[0, 0], [24955, 24954], [24951, 24950], [24953, 24952]];
     return table;
 }();
