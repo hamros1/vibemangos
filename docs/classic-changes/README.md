@@ -64,7 +64,7 @@ It also has new talents, such as Retribution's Light's Verdict and Beseech the L
 | Same-faction battlegrounds (except Alterac Valley) | server: `same_faction_battleground_seconds` (free-for-all inside, as the arenas; the client still shows each player's own faction) |
 | Level-58 boost | server: `character_boost` (`.character boost`; 70 on 3.3.5a) |
 | 2-hour trade of raid loot among eligible looters | partial on 2.4.3 (no timer tooltip; check the trade window) |
-| Limited-supply recipes unlimited; cooking/fishing dailies from launch | server: recipes `unlimited_vendor_recipes` (the dailies: not built) |
+| Limited-supply recipes unlimited; cooking/fishing dailies from launch | server: recipes `unlimited_vendor_recipes`; the dailies are 2.4.3's own, open from the start |
 | **Anniversary:** account-wide attunements; alts' heroic keys at Friendly | server |
 | **Anniversary:** raid-wide Bloodlust/Heroism, Sated reset on kill or wipe | partial (tooltip says party) |
 | **Anniversary:** arena 1500 start with a weekly paid reset; rating only for shoulders/weapons; cheaper PvP gear; dampening | server: 1500 is 2.4.3's own; shoulders and weapons by `arena_rating_by_slot` in the Anniversary preset. Not built: the paid reset and dampening (Blizzard's PTR notes for them are gone; only players' reports remain) |
@@ -170,5 +170,13 @@ Raid access (step 7 in the list above):
 
 Not built, for lack of any definition:
 - "Outland buffs purged on entering an instance": no source names the buffs.
+- Anniversary's "more Terocone nodes, faster respawn": the developer note (relayed from the TBC Anniversary PTR
+  announcement) gives no numbers or places.
+- Wrath Classic's "Naxxramas tuned up": the developer update (June 2022) says only that its monsters' health and
+  damage go up; no number was published.
+
+Already so, with no rule needed:
+- TBC Classic's "cooking and fishing dailies from launch": 2.4.3's data has them, and `content_phase` gates only the
+  raids, so they are there from the start.
 
 Titansteel, Ebonweave, Moonshroud and Spellweave: neither the 3.3.5a client data nor our server has a cooldown for them (the original's was server-side). 3.4.3's "no cooldown, made anywhere" is therefore already how they behave. The original cooldown is a fidelity gap to close, with this rule kept as its switch.
