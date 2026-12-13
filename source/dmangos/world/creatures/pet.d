@@ -396,6 +396,7 @@ struct OwnerStats
     float stamina = 0, intellect = 0, rangedAttackPower = 0;
     int[7] resistances; /// armor, then holy .. arcane
     int fireDamage, shadowDamage; /// its spell damage done of the school
+    int wildHuntStamina, wildHuntAttack; /// 3.3.5a: a beast's Wild Hunt's percents more of each (its `$s1`, `$s2`)
 }
 
 /// ditto
@@ -416,8 +417,11 @@ OwnerShare ownerShare(PetType type, const ref OwnerStats o) pure nothrow @nogc @
     }
     if (demon || elemental)
         s.intellect = o.intellect * 0.3f;
-    if (beast)
-        s.attackPower = o.rangedAttackPower * 0.22f;
+    if (beast) // (3.3.5a's Wild Hunt: "Increases the contribution your pet gets from your Stamina by $s1% and attack
+    {          // power by $s2%": TrinityCore issue 6709)
+        s.stamina *= 1 + o.wildHuntStamina / 100.0f;
+        s.attackPower = o.rangedAttackPower * 0.22f * (1 + o.wildHuntAttack / 100.0f);
+    }
     else if (demon)
         s.attackPower = max(0, o.fireDamage, o.shadowDamage) * 0.57f;
     return s;
@@ -436,6 +440,10 @@ unittest
     const demon = ownerShare(PetType.summon, warlock);
     assert(isClose(demon.attackPower, 285) && isClose(demon.intellect, 60));
     assert(ownerShare(PetType.guardian, warlock) == OwnerShare.init);
+    hunter.wildHuntStamina = 40; // its second rank
+    hunter.wildHuntAttack = 30;
+    const wild = ownerShare(PetType.hunter, hunter);
+    assert(isClose(wild.stamina, 126) && isClose(wild.attackPower, 286));
 }
 
 /// A `pet_levelstats` row.

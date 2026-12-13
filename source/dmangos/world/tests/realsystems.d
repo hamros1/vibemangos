@@ -71,6 +71,29 @@ unittest
     assert(ab[scoreAssaulted] == "Bases Assaulted" && ab[scoreDefended] == "Bases Defended");
 }
 
+/// "The Battle for Arathi Basin!" (8105, 8120, 8166 to 8170): each objective is a base, credited with `creditStables`
+/// and the base's node (TrinityCore issue 29230): its text names the base the credit is for.
+unittest
+{
+    import std.algorithm.searching : canFind;
+    import dmangos.world.instances.arathi : creditStables, nodeBlacksmith, nodeFarm, nodeGoldMine, nodeLumberMill,
+        nodeStables;
+
+    if (!haveRealData())
+        return;
+    auto w = RealWorld.make();
+    const names = [nodeStables: "Stable", nodeBlacksmith: "Blacksmith", nodeFarm: "Farm", nodeLumberMill: "Lumber Mill",
+        nodeGoldMine: "Mine"];
+    foreach (id; [8105u, 8120, 8166, 8167, 8168, 8169, 8170])
+    {
+        const q = w.context.worldData.quests.quest(id);
+        assert(q !is null);
+        foreach (i, credit; q.reqCreatureOrGoId)
+            if (credit)
+                assert(q.objectiveText[i].canFind(names[cast(ubyte)(credit - creditStables)]), q.objectiveText[i]);
+    }
+}
+
 /// Alterac Valley's officers ("Leaders Killed") are the database's lieutenants, commanders, marshals, warmasters,
 /// captains and generals, each of its side's faction (1216, 1534 the Stormpike's; 1214 the Frostwolf's).
 unittest

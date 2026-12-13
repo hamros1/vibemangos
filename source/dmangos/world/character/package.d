@@ -304,6 +304,12 @@ final class Character : OnlinePlayer, Looter, BattlegroundParticipant, Achieveme
     }
 
     /// ditto
+    bool mayNeedItem(uint item)
+    {
+        return looting.mayNeedItem(item);
+    }
+
+    /// ditto
     bool mayDisenchant(uint item)
     {
         return looting.mayDisenchant(item);
@@ -1024,12 +1030,6 @@ final class Character : OnlinePlayer, Looter, BattlegroundParticipant, Achieveme
 
         if (state !is null)
             auras.interrupt(AuraInterrupt.pvpActiveCancels);
-    }
-
-    void battlegroundExperience(uint xp, ulong victim)
-    {
-        if (state !is null)
-            explorer.giveXP(xp, victim);
     }
 
     /// The player's honor rank, as the battleground scoreboard shows it.

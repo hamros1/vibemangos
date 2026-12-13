@@ -112,7 +112,7 @@ Packet lootMasterList(const(ulong)[] players)
 /// 3.3.5a's also names the viewer's map (its client drops a roll of another) and the item's count, and offers no
 /// disenchanting, which the server does not do (`LootRollStart`, baaronz/decomp).
 Packet lootStartRoll(ulong target, ubyte slot, uint item, int randomProperty, uint ms = lootRollSeconds * 1000,
-    uint suffixFactor = 0, uint map = 0, uint count = 1, bool disenchant = false)
+    uint suffixFactor = 0, uint map = 0, uint count = 1, bool disenchant = false, bool need = true)
 {
     ByteWriter w;
     w.put(target);
@@ -125,8 +125,9 @@ Packet lootStartRoll(ulong target, ubyte slot, uint item, int randomProperty, ui
     static if (isWotlk)
         w.put(count);
     w.put(ms);
-    // The choices: pass, need, greed; 3.3.5a's disenchant (0x08) for one who may (2.4.3: 0x0F, as the cores send)
-    w.put(ubyte(isWotlk ? 0x07 | (disenchant ? 0x08 : 0) : 0x0F));
+    // The choices: pass, need (3.3.5a: 0x02 for one who may), greed; 3.3.5a's disenchant (0x08) for one who may
+    // (2.4.3: 0x0F, as the cores send)
+    w.put(ubyte(isWotlk ? 0x05 | (need ? 0x02 : 0) | (disenchant ? 0x08 : 0) : 0x0F));
     return Packet(Opcode.SMSG_LOOT_START_ROLL, w.data);
 }
 

@@ -657,21 +657,24 @@ package(dmangos.world):
         const asked = cast(RollVote) request.vote;
         if (auto loot = lootOf(request.loot))
         {
-            loot.vote(me, request.slot, mayNeed(asked, loot.rollItem(request.slot)));
+            loot.vote(me, request.slot, mayNeed(asked, loot.rollItem(request.slot),
+                loot.rule == LootRule.needBeforeGreed));
             return;
         }
         if (auto offer = RemoteLootKey(request.loot, request.slot) in remoteLootOffers)
-            voteOnRemoteLoot(*offer, mayNeed(asked, offer.message.item));
+            voteOnRemoteLoot(*offer, mayNeed(asked, offer.message.item, offer.message.needBeforeGreed));
     }
 
     /// 3.3.5a: a need for an item only greeded for is a greed (patch 3.3.3: "can no longer roll Need on Frozen Orb"s;
     /// its `Flags2` 0x100, TrinityCore 3.3.5's `ITEM_FLAG2_CAN_ONLY_ROLL_GREED`; none before 3.3.5a's data).
-    private RollVote mayNeed(RollVote vote, uint item)
+    /// Under 3.3.5a's need before greed (`needBeforeGreed`), a need for what the player may not need
+    /// (`mayNeedItem`) is a greed too.
+    private RollVote mayNeed(RollVote vote, uint item, bool needBeforeGreed)
     {
         enum uint canOnlyRollGreed = 0x100;
         if (vote == RollVote.need)
             if (const proto = item in env.worldData.items)
-                if (proto.flags2 & canOnlyRollGreed)
+                if (proto.flags2 & canOnlyRollGreed || (isWotlk && needBeforeGreed && !mayNeedItem(item)))
                     return RollVote.greed;
         return vote;
     }
@@ -810,11 +813,12 @@ package(dmangos.world):
         }
         remoteLootOffers[key] = RemoteLootOffer(message, node, env.unixTime + lootRollSeconds + 30);
         if ((message.condition && !me.npcs.conditionMet(message.condition))
-            || (message.needBeforeGreed && !canUseItem(message.item)))
+            || (!isWotlk && message.needBeforeGreed && !canUseItem(message.item)))
             voteOnRemoteLoot(remoteLootOffers[key], RollVote.pass);
         else
             me.deliver(lootStartRoll(message.loot, message.slot, message.item,
-                message.randomProperty, map: me.state.mapId));
+                message.randomProperty, map: me.state.mapId,
+                need: !message.needBeforeGreed || mayNeedItem(message.item)));
     }
 
     package(dmangos.world) bool acceptRemoteLootAward(ushort node, const ref GroupLootRoll message, bool localDrop)
@@ -1075,6 +1079,25 @@ package(dmangos.world):
         const skill = proto.itemClass == ItemClass.weapon && proto.subClass == itemSubclassWeaponFist
             ? skillFistWeapons : itemSkill(proto);
         return skill == 0 || me.state.skillRank(skill) != 0;
+    }
+
+    /**
+     * Whether need before greed lets the player need `entry`: 3.3.5a's rules (patch 3.3.0: "the class must be able
+     * to equip the item, pure melee will be unable to roll on spell power items, and classes are limited to their
+     * dominant armor type"; TrinityCore issue 24946), where all may greed; before, one who can use it (the rest pass).
+     */
+    public bool mayNeedItem(uint entry)
+    {
+        if (!canUseItem(entry))
+            return false;
+        static if (isWotlk)
+        {
+            import dmangos.world.character.loot : needableBy;
+
+            return needableBy(me.state.classId, *(entry in env.worldData.items));
+        }
+        else
+            return true;
     }
 
     /// See `Looter.mayDisenchant`.

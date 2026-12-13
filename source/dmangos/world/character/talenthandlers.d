@@ -535,6 +535,41 @@ package(dmangos.world):
                 me.auras.add(aura);
             }
         }
+        static if (isWotlk)
+            dropUnfitAuras();
+    }
+
+    /**
+     * 3.3.5a: an aura of its own whose spell needs gear ("Requires Shield": Shield Wall, Spell Reflection, Shield
+     * Block) ends when the gear is no longer worn (TrinityCore issue 21594; TrinityCore's and CMaNGOS's
+     * `RemoveItemDependentAurasAndCasts`), though not while Dismantle has the gear taken.
+     */
+    private void dropUnfitAuras()
+    {
+        import dmangos.world.core.defines : equipmentSlotMainhand, equipmentSlotOffhand, equipmentSlotRanged, ItemClass;
+        import dmangos.world.spells.auras : Aura;
+
+        bool worn(const(SpellInfo)* spell) // (a weapon in the hands or the ranged slot, a shield in the off hand)
+        {
+            const slots = spell.equippedItemClass == ItemClass.armor ? [equipmentSlotOffhand]
+                : [equipmentSlotMainhand, equipmentSlotOffhand, equipmentSlotRanged];
+            foreach (slot; slots)
+                if (const item = me.state.inventory.equipped(cast(ubyte) slot))
+                {
+                    const mask = spell.equippedItemSubClassMask;
+                    if (item.proto !is null && item.proto.itemClass == spell.equippedItemClass
+                            && (mask <= 0 || (mask & (1 << item.proto.subClass))))
+                        return true;
+                }
+            return false;
+        }
+        Aura[] unfit;
+        foreach (aura; me.state.auras.list)
+            if (!aura.passive && aura.caster == me.state.guid && (aura.spell.equippedItemClass == ItemClass.armor
+                    || aura.spell.equippedItemClass == ItemClass.weapon) && !worn(aura.spell))
+                unfit ~= aura;
+        foreach (aura; unfit)
+            me.auras.removeAura(aura);
     }
 }
 

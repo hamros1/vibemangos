@@ -113,6 +113,12 @@ package(dmangos.world):
         return duel !is null && duel.toTheDeath;
     }
 
+    /// Whether this player is in a duel that has begun.
+    package(dmangos.world) bool inDuel()
+    {
+        return duel !is null && duel.startTime != 0;
+    }
+
     /// Whether this player is in a duel that has begun with `guid`.
     package(dmangos.world) bool duelingWith(ulong guid)
     {

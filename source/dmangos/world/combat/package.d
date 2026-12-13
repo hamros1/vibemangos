@@ -885,6 +885,28 @@ uint resilienceReduced(uint amount, const Fighter victim, uint damageClass) pure
     return cast(uint)(amount * (1 - (percent > 100 ? 100 : percent) / 100));
 }
 
+/**
+ * 3.3.5a: what is left of `amount` of damage from `attacker` against `victim`: a player's (or what one controls) less by
+ * the victim's resilience (patch 3.2.0: it "reduces the amount of all damage done by players by the same proportion";
+ * TrinityCore issue 22270), as `resilienceReduced` takes it off damage over time. Unchanged before 3.3.5a (2.x's
+ * resilience takes off damage over time alone, where that is dealt).
+ */
+uint resilientAgainst(uint amount, const Fighter attacker, const Fighter victim, uint damageClass)
+    pure nothrow @nogc @safe
+{
+    if (!isWotlk || !(attacker.player || attacker.playerControlled))
+        return amount;
+    return resilienceReduced(amount, victim, damageClass);
+}
+
+unittest
+{
+    Fighter player = {player: true}, creature, victim;
+    victim.resilience = [10, 10, 10];
+    assert(resilientAgainst(1000, creature, victim, 2) == 1000, "a creature's: no");
+    assert(resilientAgainst(1000, player, victim, 2) == (isWotlk ? 900 : 1000), "a player's: 3.3.5a's 10% less");
+}
+
 unittest
 {
     Fighter victim;
@@ -1217,6 +1239,7 @@ MeleeDamage calculateMeleeDamage(const Fighter attacker, const Fighter victim, A
         d.damage += d.damage / 2;
         break;
     }
+    d.damage = resilientAgainst(d.damage, attacker, victim, type == AttackType.ranged ? 3 : 2); // (3.3.5a's)
     return d;
 }
 

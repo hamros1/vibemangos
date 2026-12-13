@@ -83,9 +83,9 @@ own data. Where a source is only a page summary and not the verbatim text, the i
 - Totem range 30 yd and all totems physical (3.0.2): leads; the totems' spells carry their radius.
 - 3.1.0: the Hearthstone at 30 minutes (data); alternate-currency refunds within 2 hours; taunts sharing one
   diminishing category (no taunt diminishing returns exist yet; TrinityCore keeps them to creatures flagged for it).
-- 3.2.0: Arathi and Eye capture time 8 s (the banner spell's cast); battleground experience and the opt-out;
-  mounts' cast time (data); dodge and
-  parry rating changes (data, gtCombatRatings); Replenishment 1% over 5 s (data).
+- 3.2.0: Arathi and Eye capture time 8 s (the banner spell's cast); battleground experience for objectives (its
+  amount unsourced; kills give none, as the patch says: battleground.d) and the opt-out; mounts' cast time (data);
+  dodge and parry rating changes (data, gtCombatRatings); Replenishment 1% over 5 s (data).
 - 3.3.0: knockbacks don't dismount (they don't on any version here; whether 1.12's and 2.4.3's should is
   unsourced); taunt diminishing returns (immune after 5,
   −35% each). (Knockbacks: "Knockbacks no longer dismount players", 3.3.0, as all versions here do.)

@@ -9,6 +9,7 @@ module dmangos.world.spells.castmath;
 /// ditto
 mixin template CastMath()
 {
+    import dmangos.world.combat : resilientAgainst;
     import dmangos.world.spells.foreverdruid : rendAndTearFactor;
     import dmangos.world.spells.foreverrules : spearingStrikeOn;
     import dmangos.world.spells.tooltipformula : Binding;
@@ -176,7 +177,10 @@ mixin template CastMath()
         damage *= me.classRules.dirtyDeedsFactor(victim) * me.classRules.diseaseStrikeFactor(spell, victim);
         // The ability's damage modifiers (Aggression, Opportunity: "increases the damage of your Sinister Strike"),
         // then what the auras of both make of a blow of its school, as of a swing (Enrage's more, Hemorrhage's).
-        const school = spell.casting.school;
+        // A wand's shot is of the wand's school (`SPELL_ATTR_EX3_REQ_WAND`; Shoot's says physical: TrinityCore 16058).
+        enum uint requiresWand = 0x0040_0000;
+        const wand = spell.casting.attributesEx3 & requiresWand ? me.state.inventory.equipped(equipmentSlotRanged) : null;
+        const school = wand !is null && wand.proto !is null ? wand.proto.details.damage[0].school : spell.casting.school;
         damage = spellMod(SpellModOp.damage, spell, damage);
         {
             import dmangos.world.combat : damageFactor;
@@ -205,6 +209,7 @@ mixin template CastMath()
         if (uniform01(me.map.random) * 100 < blockChance(it, mine, type))
             blocked = 0; // creatures carry no shield values yet
         uint total = damage > 0 ? cast(uint) damage : 0;
+        total = resilientAgainst(total, mine, it, spell.casting.dmgClass); // (3.3.5a's resilience)
         const absorbed = victim.absorb(school, total);
         me.map.sendToWatchers(me, nonMeleeDamageLog(target: victim.combatGuid, attacker: me.state.guid,
             spell.id, total, school, absorbed, 0, No.periodic, blocked, crit ? Yes.crit : No.crit), Yes.includeSelf);

@@ -25,7 +25,7 @@ import std.typecons : Flag, No, Yes;
 import dmangos.world.creatures.creature : Creature, TempSpawnType;
 import dmangos.world.core.map : Map;
 import dmangos.world.objects.movement : Position;
-import dmangos.clientversion : isWotlk;
+import dmangos.clientversion : isTbc, isWotlk;
 import dmangos.world.combat.duelhandlers : Dueling;
 import dmangos.world.combat.relations : mirrorPvpByte;
 import dmangos.world.core.map : MapObject;
@@ -179,10 +179,18 @@ final class Guardians
                 at.mask |= TargetFlags.destLocation;
             }
         }
+        // Snake Trap's snakes go for the one who sprang it ("release several venomous snakes to attack the first enemy
+        // to approach": TrinityCore issue 21847); its effect is 45145 on 2.4.3, 57879 on 3.3.5a.
+        enum uint snakeTrapEffect = isWotlk ? 57_879 : 45_145;
+        const snakes = isTbc && spell.id == snakeTrapEffect;
         foreach (n; 0 .. count)
             if (auto g = makeGuardian(spell, entry, guardianSpot(at, n, spread), level, ms))
+            {
                 if (hawk)
                     hawkDives(g, targets.unit);
+                if (snakes && targets.unit && g.ai !is null && g.ai.combatTarget(targets.unit).alive)
+                    g.ai.attackedBy(g.ai.combatTarget(targets.unit));
+            }
         me.pets.checkpointSummons(Yes.immediate);
     }
 

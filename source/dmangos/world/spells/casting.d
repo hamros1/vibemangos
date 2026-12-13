@@ -101,6 +101,7 @@ enum SpellCastResult : ubyte
     noAmmo = isWotlk ? 0x4B : isTbc ? 0x46 : 0x43,
     spellInProgress = isWotlk ? 0x69 : isTbc ? 0x64 : 0x61,
     targetsDead = isWotlk ? 0x6D : isTbc ? 0x68 : 0x65,
+    targetDueling = isWotlk ? 0x70 : isTbc ? 0x6B : 0x68,   /// "Target is dueling" (just before `targetEnemy` in each)
     targetEnemy = isWotlk ? 0x71 : isTbc ? 0x6C : 0x69,
     targetFriendly = isWotlk ? 0x73 : isTbc ? 0x6E : 0x6B,
     tooClose = isWotlk ? 0x80 : isTbc ? 0x7A : 0x76,

@@ -1049,15 +1049,15 @@ private void deathItems(Creature creature, Map map)
 }
 
 /**
- * Who a melee or ranged attack at `target` strikes: 2.4.3's Intervene, "intercepting the next melee or ranged attack
- * made against them" (its tooltip; its aura 111 on the one it guards), gives it to the warrior who intervened, alive
- * on the map, and goes; else `target`.
+ * Who a melee or ranged attack at `target` strikes: Intervene (2.4.3's and 3.3.5a's: "intercepting the next melee or
+ * ranged attack made against them", its tooltip; its aura 111 on the one it guards) gives it to the warrior who
+ * intervened, alive on the map, and goes; else `target`. (3.3.5a's had been left out: MaNGOS R2 issue 547's triage.)
  */
 UnitRef intercepted(Map map, UnitRef target)
 {
     import dmangos.world.spells.auras : AuraType;
 
-    static if (isTbc && !isWotlk)
+    static if (isTbc)
         if (target && target.auraSet !is null)
             foreach (aura; target.auraSet.list)
                 if (aura.has(AuraType.addCasterHitTrigger) && aura.caster != target.combatGuid)

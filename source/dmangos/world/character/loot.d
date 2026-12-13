@@ -305,6 +305,8 @@ interface Looter
 
     /// 3.3.5a: whether it may roll to disenchant the item (it disenchants, and its enchanting is high enough).
     bool mayDisenchant(uint item);
+    /// Whether need before greed lets it need `item` (3.3.5a: patch 3.3.0's rules; before, whether it can use it).
+    bool mayNeedItem(uint item);
 
     /// 3.3.5a: it won the item's roll to disenchant it: what the item disenchants into.
     void receiveDisenchanted(uint item);
@@ -1468,7 +1470,8 @@ final class Loot
                 if (roll.started && remaining > 0 && vote !is null && vote.vote == RollVote.notEmittedYet)
                     looter.deliver(lootStartRoll(target, roll.item.slot,
                         roll.item.itemId, roll.item.randomPropertyId, cast(uint) remaining * 1000, roll.item.suffixFactor,
-                        looter.looterMap, roll.item.count, looter.mayDisenchant(roll.item.itemId)));
+                        looter.looterMap, roll.item.count, looter.mayDisenchant(roll.item.itemId),
+                        rule != LootRule.needBeforeGreed || looter.mayNeedItem(roll.item.itemId)));
             }
     }
 
@@ -1636,7 +1639,8 @@ final class LootRoll
                             v.vote = RollVote.pass;
             // Need before greed: "'Pass' is automatically selected for party members who can't use an item"
             // (WoWWiki "Loot", 2006-10): they get no roll window, only their pass (docs/FORMULAS.md "Group loot").
-            if (loot.rule == LootRule.needBeforeGreed)
+            // 3.3.5a: all may greed, need only some (`Looter.mayNeedItem`, patch 3.3.0).
+            if (!isWotlk && loot.rule == LootRule.needBeforeGreed)
                 foreach (guid, ref v; votes)
                     if (v.vote == RollVote.notEmittedYet)
                         if (auto local = loot.find(guid))
@@ -1686,7 +1690,8 @@ final class LootRoll
             if (auto looter = loot.find(guid))
                 looter.deliver(lootStartRoll(loot.target, item.slot, item.itemId,
                     item.randomPropertyId, lootRollSeconds * 1000, item.suffixFactor, looter.looterMap, item.count,
-                    looter.mayDisenchant(item.itemId)));
+                    looter.mayDisenchant(item.itemId), loot.rule != LootRule.needBeforeGreed
+                    || looter.mayNeedItem(item.itemId)));
             else if (const node = guid in loot.remoteMembers)
             {
                 const message = remoteMessage(GroupLootRoll.Action.offer, guid);
@@ -1997,6 +2002,11 @@ version (unittest)
             return !cannotUse;
         }
 
+        bool mayNeedItem(uint item)
+        {
+            return !cannotUse;
+        }
+
         bool mayDisenchant(uint item)
         {
             return enchanter;
@@ -2171,6 +2181,44 @@ unittest
     loot.gold = 11;
     loot.sendGold(c);
     assert(c.money == 3 + 4 && a.money == 3 + 4 && b.money == 4 + 3, "the looter, then by guid");
+}
+
+/**
+ * Patch 3.3.0's need before greed, beyond being able to use it: "pure melee will be unable to roll on spell power
+ * items, and classes are limited to their dominant armor type" (a cloak is anyone's cloth). Whether class `classId`
+ * may need `item`.
+ */
+bool needableBy(ubyte classId, const ref ItemTemplate item) pure nothrow @nogc @safe
+{
+    import dmangos.world.core.defines : ItemClass;
+
+    enum ubyte cloak = 16;
+    enum uint spellPower = 45; // ITEM_MOD_SPELL_POWER
+    // cloth 1, leather 2, mail 3, plate 4, by class (warrior .. druid; 10 none)
+    static immutable ubyte[12] dominant = [0, 4, 4, 3, 2, 1, 4, 3, 1, 1, 0, 2];
+    if (item.itemClass == ItemClass.armor && item.subClass >= 1 && item.subClass <= 4 && item.inventoryType != cloak
+            && classId < dominant.length && item.subClass != dominant[classId])
+        return false;
+    if (classId == 1 || classId == 4 || classId == 6) // warrior, rogue, death knight: pure melee
+        foreach (ref stat; item.details.stats)
+            if (stat.type == spellPower && stat.value > 0)
+                return false;
+    return true;
+}
+
+unittest
+{
+    import dmangos.world.core.defines : ItemClass;
+
+    ItemTemplate mail = {itemClass: ItemClass.armor, subClass: 3, inventoryType: 5};
+    assert(needableBy(3, mail) && needableBy(7, mail), "a hunter's, a shaman's");
+    assert(!needableBy(2, mail) && !needableBy(5, mail), "not a paladin's (plate), nor a priest's");
+    ItemTemplate cape = {itemClass: ItemClass.armor, subClass: 1, inventoryType: 16};
+    assert(needableBy(1, cape), "a cloak: anyone's");
+    ItemTemplate staff = {itemClass: ItemClass.weapon, subClass: 10};
+    staff.details.stats[0].type = 45;
+    staff.details.stats[0].value = 50;
+    assert(needableBy(11, staff) && !needableBy(1, staff) && !needableBy(6, staff), "spell power: not pure melee's");
 }
 
 /// Need before greed: those who cannot use the item are passed for it, with no roll window, and may not roll; the

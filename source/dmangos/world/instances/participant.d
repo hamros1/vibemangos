@@ -62,9 +62,6 @@ interface BattlegroundParticipant
     /// It acted on an objective: what ends with that ends (Stealth, Divine Shield, Ice Block and the like).
     void battlegroundPvpActive();
 
-    /// 3.3.5a: experience for a kill of `victim`.
-    void battlegroundExperience(uint xp, ulong victim);
-
     /// Its honor rank, as the scoreboard shows it.
     @property uint visibleHonorRank();
 }

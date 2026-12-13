@@ -18,7 +18,7 @@ import dmangos.world.spells.ids;
 import dmangos.world.spells : SpellInfo;
 import dmangos.world.combat.unit : UnitKind, UnitRef;
 import dmangos.clientversion : isTbc, isWotlk;
-import dmangos.world.combat : resilienceCritFactor, resilienceReduced;
+import dmangos.world.combat : resilienceCritFactor, resilienceReduced, resilientAgainst;
 import dmangos.world.combat : MeleeDamage, MeleeHitOutcome, VictimState;
 import dmangos.world.spells.casting : isNextMeleeSwingSpell, SpellMissInfo;
 import dmangos.world.creatures.ai : assistThreat;
@@ -285,6 +285,7 @@ uint spellDamage(ref Caster caster, const(SpellInfo)* spell, UnitRef victim, uin
             resisted = r.resisted;
         }
     }
+    damage = how.periodic ? damage : resilientAgainst(damage, caster.fighter, victim.fighter, spell.casting.dmgClass);
     const absorbed = isWotlk && unabsorbable(caster, spell) ? 0 : victim.absorb(school, damage, caster.guid); // shields
     caster.sendAround(nonMeleeDamageLog(target: victim.combatGuid,
         attacker: caster.guid, spell.id, damage, school, absorbed, resisted, No.periodic, 0, crit ? Yes.crit : No.crit,

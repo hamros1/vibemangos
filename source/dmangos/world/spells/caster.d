@@ -409,16 +409,24 @@ struct Caster
     /**
      * A crit's damage (CMaNGOS's `GetCritMultiplier`): double for a melee or ranged ability, half again for a spell,
      * times what `MOD_CRIT_PERCENT_VERSUS` adds against `victimType` (the Slaying talents); the bonus over the damage
-     * more by the spell's modifiers (`SPELLMOD_CRIT_DAMAGE_BONUS`: Ice Shards, Ruin double a spell's half).
+     * more by the spell's modifiers (`SPELLMOD_CRIT_DAMAGE_BONUS`: Ice Shards, Ruin double a spell's half). The
+     * multiplier is more by `MOD_CRIT_DAMAGE_BONUS` of the spell's school (a meta gem's "3% increased critical
+     * damage": a spell's 150% to 154.5%, then Ice Shards' 209%; TrinityCore issue 15099: it was a swing's alone).
      */
     uint critDamage(const(SpellInfo)* spell, uint damage, uint victimType = 0)
     {
         import dmangos.world.combat : creatureTypes;
+        import dmangos.world.spells.auras : AuraType;
         import dmangos.world.spells.modifiers : SpellModOp;
 
         const versus = victimType && victimType < creatureTypes ? fighter.critVersus[victimType] : 0;
-        const multiplier = (weaponCrit(spell) ? 2.0f : 1.5f) * (1 + versus / 100);
-        const bonus = versus ? cast(uint)(damage * (multiplier - 1)) : weaponCrit(spell) ? damage : damage / 2;
+        const set = auras;
+        const school = spell.casting.school;
+        const gem = set is null || !set.list.length ? 1.0f
+            : set.multiplier(AuraType.modCritDamageBonus, (int mask) => (mask & (1 << school)) != 0);
+        const multiplier = (weaponCrit(spell) ? 2.0f : 1.5f) * (1 + versus / 100) * gem;
+        const bonus = versus || gem != 1 ? cast(uint)(damage * (multiplier - 1) + 0.5f) // (rounded)
+            : weaponCrit(spell) ? damage : damage / 2;
         return damage + spellMod(SpellModOp.critDamageBonus, spell, bonus);
     }
 

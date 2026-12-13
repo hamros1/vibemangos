@@ -143,3 +143,129 @@ unittest
     move(10);
     assert(me.state.position.x == at.x + 1, "put back where the root found it");
 }
+
+/// TrinityCore issue 16058: a wand's shot (a spell needing a wand: `AttributesEx3` 0x400000) is of the wand's damage
+/// school, though its record says physical.
+unittest
+{
+    import std.typecons : No;
+    import core.time : MonoTime;
+    import dmangos.bytes : ByteReader, bits = floatBits;
+    import dmangos.dbc : buildDbc;
+    import dmangos.world.character.player : PlayerState;
+    import dmangos.world.core.defines : equipmentSlotRanged, inventorySlotBag0;
+    import dmangos.world.creatures.creature : Creature;
+    import dmangos.world.data.clientdata : spellCastTimesFormat, spellRangeFormat;
+    import dmangos.world.objects : HighGuid, makeGuid;
+    import dmangos.world.objects.updatefields;
+    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.world.session.packets : ClientItemPos;
+    import dmangos.world.spells.casting : ImplicitTarget, SpellTargets, TargetFlags;
+    import dmangos.world.spells.ids : DamageClass;
+
+    auto db = newDatabase();
+    auto context = newCreationContext(db);
+    context.editClientData.spellCastTimes = typeof(context.editClientData.spellCastTimes).parse(buildDbc(
+        spellCastTimesFormat, [[1u, 0, 0, 0]]), "SpellCastTimes.dbc");
+    context.editClientData.spellRanges = typeof(context.editClientData.spellRanges).parse(buildDbc(spellRangeFormat,
+        [[1u, bits(0), bits(35), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]]), "SpellRange.dbc");
+    enum ubyte shadow = 5;
+    context.worldData.items.edit(itemBow).details.damage[0].school = shadow; // (as a shadow wand)
+    enum uint shot = 95720;
+    context.worldData.spells.byId[shot] = testSpell(shot, 17, ImplicitTarget.enemy, 0); // (Shoot's: weapon damage)
+    with (*context.worldData.spells.edit(shot))
+    {
+        attributes |= 0x2;                   // the ranged slot
+        attributesEx2 |= 0x20000000;         // no crit
+        casting.attributesEx3 |= 0x400000;  // a wand's
+        casting.school = 0;
+        casting.dmgClass = DamageClass.none;
+    }
+    auto rexxar = loggedIn(context, db, 7, "Rexxar", Position(-8949.95f, -132.49f, 83.53f, 1.97f), AccountLevel.player,
+        raceOrc);
+    auto me = cast(PlayerState) rexxar.session.state;
+    me.spells ~= shot;
+    rexxar.session.character.storeLoot(itemBow, 1, 0, No.sendError);
+    rexxar.read();
+    foreach (s; ubyte(23) .. ubyte(39))
+        if (const item = me.inventory[inventorySlotBag0, s])
+            if (item.entry == itemBow)
+                rexxar.write(Opcode.CMSG_AUTOEQUIP_ITEM, ClientItemPos(inventorySlotBag0, s));
+    assert(me.inventory.equipped(equipmentSlotRanged) !is null);
+    auto keeper = cast(Creature) context.map(0).findObject(makeGuid(HighGuid.unit, creatureInnkeeper, innkeeperSpawn));
+    keeper.values.setMaxHealth(50_000u);
+    keeper.values.setHealth(50_000u);
+    rexxar.read();
+    foreach (attempt; 0 .. 30) // (until one hits)
+    {
+        rexxar.session.character.spells.castTriggeredAt(shot, keeper.guid);
+        foreach (p; rexxar.read())
+            if (p.opcode == Opcode.SMSG_SPELLNONMELEEDAMAGELOG)
+            {
+                auto r = ByteReader(p.body_);
+                r.readPackedGuid();
+                r.readPackedGuid();
+                assert(r.read!uint == shot);
+                r.read!uint; // the damage
+                assert(r.read!ubyte == shadow, "the wand's school");
+                return;
+            }
+    }
+    assert(false, "no shot hit");
+}
+
+/// TrinityCore issue 15099: a meta gem's critical damage (`MOD_CRIT_DAMAGE_BONUS`, "3% increased critical damage")
+/// makes a spell's and an ability's crit more, not a swing's alone: a spell's 150% is 154.5%, a blow's 200% 206%.
+unittest
+{
+    import std.typecons : Yes;
+    import dmangos.world.spells.auras : AuraType, makeAura;
+    import dmangos.world.spells.casting : ImplicitTarget;
+    import dmangos.world.spells.ids : DamageClass;
+
+    auto db = newDatabase();
+    auto context = newCreationContext(db);
+    auto who = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f));
+    auto me = who.session.character;
+    enum uint gem = 95730, bolt = 95731, blow = 95732;
+    context.worldData.spells.byId[bolt] = testSpell(bolt, 2, ImplicitTarget.enemy, 1);
+    context.worldData.spells.edit(bolt).casting.school = 2; // fire
+    context.worldData.spells.byId[blow] = testSpell(blow, 2, ImplicitTarget.enemy, 1);
+    context.worldData.spells.edit(blow).casting.dmgClass = DamageClass.melee;
+    context.worldData.spells.edit(blow).casting.school = 0;
+    assert(me.spells.critDamage(bolt in context.worldData.spells.byId, 1000) == 1500);
+    context.worldData.spells.byId[gem] = testSpell(gem, 6, ImplicitTarget.caster, 3);
+    context.worldData.spells.edit(gem).casting.applyAuraName[0] = AuraType.modCritDamageBonus;
+    context.worldData.spells.edit(gem).miscValue[0] = 127; // every school
+    auto aura = makeAura((gem in context.worldData.spells.byId), me.state.guid, 1, -1, Yes.positive, [3, 0, 0]);
+    aura.passive = true;
+    me.auras.add(aura);
+    assert(me.spells.critDamage(bolt in context.worldData.spells.byId, 1000) == 1545, "a spell's");
+    assert(me.spells.critDamage(blow in context.worldData.spells.byId, 1000) == 2060, "a blow's");
+}
+
+/// TrinityCore issue 19518: a friend's spell (a heal, Devour Magic's) is refused on a player dueling someone else
+/// ("Target is dueling"); on one not dueling it goes.
+unittest
+{
+    import std.typecons : No;
+    import dmangos.world.combat.duelhandlers : DuelState;
+    import dmangos.world.spells.casting : ImplicitTarget, SpellCastResult, SpellTargets, TargetFlags;
+
+    auto db = newDatabase();
+    auto context = newCreationContext(db);
+    auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f));
+    auto varian = loggedIn(context, db, 8, "Varian", Position(-8948.0f, -132.49f, 83.53f));
+    auto jaina = loggedIn(context, db, 9, "Jaina", Position(-8947.0f, -132.49f, 83.53f));
+    enum uint heal = 95740;
+    context.worldData.spells.byId[heal] = testSpell(heal, 10, ImplicitTarget.friend, 100);
+    const spell = heal in context.worldData.spells.byId;
+    auto me = varian.session.character;
+    auto targets = SpellTargets(TargetFlags.unit, anduin.session.state.guid);
+    assert(me.spells.checks.checkCast(spell, targets, No.triggered, 0, No.starting) == SpellCastResult.ok);
+    auto duel = new DuelState;
+    duel.opponent = jaina.session.state.guid;
+    duel.startTime = 1;
+    anduin.session.character.dueling.duel = duel;
+    assert(me.spells.checks.checkCast(spell, targets, No.triggered, 0, No.starting) == SpellCastResult.targetDueling);
+}

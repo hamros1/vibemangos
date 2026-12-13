@@ -1078,7 +1078,6 @@ final class Battleground
             ++k.honorableKills;
             const team = k.team;
             auto dead = memberSession(victim);
-            ulong[] credited = [killer];
             foreach (guid, ref m; members)
             {
                 if (guid == killer || m.team != team || dead is null)
@@ -1087,14 +1086,11 @@ final class Battleground
                 {
                     const a = mate.state.position, b = dead.state.position;
                     if (a.distanceSq(b) <= groupXpDistance ^^ 2)
-                    {
                         ++m.honorableKills;
-                        credited ~= guid;
-                    }
                 }
             }
-            static if (isWotlk)
-                killExperience(dead, credited);
+            // (No experience for it: patch 3.2.0's battleground experience is "for completing objectives and actions
+            // that yield honor in Battlegrounds (honorable kills not included)"; TrinityCore issue 22595.)
         }
         rules.playerKilled(this, victim: victim, killer: killer);
         // Its insignia may be taken from its body (`removedInsignia`).
@@ -1110,31 +1106,6 @@ final class Battleground
     {
         if (auto c = participant(who))
             c.battlegroundPvpActive();
-    }
-
-    /**
-     * 3.3.5a: experience for a player killed (patch 3.2.0: "Players can now gain experience in Battlegrounds"):
-     * what a creature of its level is worth, shared among those its kill credited (the cores' estimate, TrinityCore
-     * 3.3.5 `Battleground::RewardXPAtKill`, which shares it as a party's).
-     */
-    private void killExperience(D)(D dead, const(ulong)[] credited)
-    {
-        import std.math : nearbyint;
-        import dmangos.world.character.experience : KillValue, killGain;
-
-        const victim = dead is null ? null : dead.state;
-        if (victim is null || credited.length == 0)
-            return;
-        foreach (guid; credited)
-        {
-            auto who = memberSession(guid);
-            auto c = participant(guid);
-            if (who is null || c is null || who.state is null)
-                continue;
-            const gain = killGain(who.state.level, KillValue(level: victim.data.level));
-            if (const xp = cast(uint) nearbyint(float(gain) / credited.length))
-                c.battlegroundExperience(xp, victim.guid);
-        }
     }
 
     /// `units` bonus honor units to everyone of `team` here, each by its bracket (`bonusHonor`), on their scores.

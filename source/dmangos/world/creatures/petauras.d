@@ -296,6 +296,14 @@ final class PetAuras
                 - cast(int) v.get!PLAYER_FIELD_MOD_DAMAGE_DONE_NEG(fire);
             o.shadowDamage = cast(int) v.get!PLAYER_FIELD_MOD_DAMAGE_DONE_POS(shadow)
                 - cast(int) v.get!PLAYER_FIELD_MOD_DAMAGE_DONE_NEG(shadow);
+            static if (isWotlk) // (Wild Hunt's ranks, the pet's talent: 62758, 62762)
+                foreach (rank; [62_758u, 62_762u])
+                    if (pet.petData.knows(rank))
+                        if (const talent = rank in env.worldData.spells.byId)
+                        {
+                            o.wildHuntStamina = talent.basePoints[0] + 1;
+                            o.wildHuntAttack = talent.basePoints[1] + 1;
+                        }
             const share = ownerShare(pet.petData.type, o);
             if (share != pet.petData.ownerShare)
             {

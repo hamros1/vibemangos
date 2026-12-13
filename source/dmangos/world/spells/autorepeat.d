@@ -129,6 +129,14 @@ final class AutoRepeat
         const result = spells.checks.checkCast(repeating, targets, No.triggered, 0, No.starting);
         if (result != SpellCastResult.ok)
         {
+            // Auto Shot waits, silent, while its target is too near, too far, behind or out of sight, and shoots once it
+            // is not (TrinityCore issue 15724, `Unit::_UpdateAutoRepeatSpell` keeping spell 75); a wand's stops.
+            enum uint requiresWand = 0x0040_0000;
+            with (SpellCastResult)
+                if (!(repeating.casting.attributesEx3 & requiresWand)
+                        && (result == tooClose || result == outOfRange || result == notInfront
+                        || result == unitNotInfront || result == lineOfSight))
+                    return;
             spells.deliverCastResult(repeating.id, result, repeating);
             return stop();
         }

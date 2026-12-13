@@ -877,8 +877,8 @@ private:
         const ally = who.ai.relating;
         if (isEnemy(self, ally, me.client))
             return false;
-        if (instanceable)
-            return victim != enemy.combatGuid;
+        if (instanceable) // (a neutral one of a dungeon, Stratholme's citizens, does not: CMaNGOS issue 3242)
+            return victim != enemy.combatGuid && isEnemy(self, target, me.client);
         if (inCombat_ || who.values.unitFlags & UnitFlags.uninteractible)
             return false;
         if (reactionTo(self, ally, me.client) < ReputationRank.friendly)
@@ -1644,7 +1644,13 @@ private:
     /// One swing at `target`, of its main hand or its off hand.
     private void swing(UnitRef target, AttackType hand)
     {
+        import dmangos.world.spells.auras : AuraInterrupt;
+
         auto map = me.map;
+        // Its own auras that end when it attacks go (its Sneak: TrinityCore issue 27200).
+        if (me.auras.list.length)
+            foreach (aura; me.auras.interruptedBy(AuraInterrupt.attacking))
+                me.loseAura(aura);
         if (target.replica !is null)
         {
             if (auto meleeMap = remoteMeleeMap())

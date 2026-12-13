@@ -30,6 +30,9 @@ import dmangos.world.instances.battlegroundstate : BattlegroundState;
 enum ubyte nodeStables = 0, nodeBlacksmith = 1, nodeFarm = 2, nodeLumberMill = 3, nodeGoldMine = 4;
 /// ditto
 enum size_t nodeCount = 5;
+/// The kill credit for assaulting a base, to the assaulter and its group (the quests "The Battle for Arathi Basin!",
+/// 8105, 8120, 8166 to 8170: required creatures 15001 the stables to 15005 the gold mine, in the nodes' order).
+enum uint creditStables = 15_001;
 
 /// A base's state (`ABNodeStatus`), its banner's event2.
 enum ubyte statusNeutral = 0, statusContested = 1, statusOccupied = 3; // + the side (0, 1)
@@ -301,6 +304,8 @@ final class ArathiRules : BattlegroundRules
             copy.graveyardTeams[nodeGraveyards[n]] = teamInvalidLink;
         }
         copy.addScore(who, score);
+        if (score == scoreAssaulted) // (TrinityCore issue 29230: no credit was given)
+            copy.killCreditToGroupOf(who, creditStables + cast(uint) n);
         showBanner(n, status[n]);
         setIcon(copy, n, newIcon);
         string[] args = [copy.serverString(stringNodes[n])];

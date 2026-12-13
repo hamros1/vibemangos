@@ -403,6 +403,9 @@ final class DeadCreatures
             if (auto creature = context.creatureFactory.make(spawn, 0, there.difficulty))
             {
                 there.addObject(creature);
+                // It notices the players who see it at once, as after a move (one standing still by its spawn was not
+                // noticed until someone moved: TrinityCore issue 23258).
+                there.objectRelocated(creature);
                 context.links.linkedRespawn(there, creature);
             }
         }

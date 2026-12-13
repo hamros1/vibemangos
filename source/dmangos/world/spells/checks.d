@@ -579,12 +579,12 @@ package(dmangos.world):
             if (needsEnemy && !canAttack(me.melee.relatingNow(), other.melee.relatingNow(), env.clientData,
                 spells.groups.sameGroup(me.state.guid, other.state.guid)))
                 return SpellCastResult.targetFriendly;
-            if (raising)
-            {
-                if (other.state.deathState == DeathState.alive || env.settings.hardcore) // (Hardcore: by no spell)
-                    return env.settings.hardcore ? SpellCastResult.badTargets : SpellCastResult.targetNotDead;
-            }
-            else if (other.state.deathState != DeathState.alive)
+            // Not a friend's spell on one dueling another (TrinityCore issue 19518, Devour Magic).
+            if (!needsEnemy && other.dueling.inDuel && !other.dueling.duelingWith(me.state.guid))
+                return SpellCastResult.targetDueling;
+            if (raising && (other.state.deathState == DeathState.alive || env.settings.hardcore)) // (Hardcore: no spell)
+                return env.settings.hardcore ? SpellCastResult.badTargets : SpellCastResult.targetNotDead;
+            if (!raising && other.state.deathState != DeathState.alive)
                 return SpellCastResult.targetsDead;
             at = atCorpse ? corpseAt : other.state.position;
             reach = other.state.values.get!UNIT_FIELD_COMBATREACH;
