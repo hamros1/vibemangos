@@ -25,20 +25,34 @@ own data. Where a source is only a page summary and not the verbatim text, the i
 | Mage, priest and warlock melee glance like everyone's | 3.3.0 | combat `glanceAmount` |
 | Creatures' blows from behind daze players (missing on every version until now); 3.3.5a: none at levels 1–5, half at 6–10 | 1.1.1, 1.2.0, 3.3.0 | combat `dazeChance`, ai.d `mayDaze` (a creature on another node's swing does not daze yet) |
 
+| Auction sale mails an hour late | 2.2.0 | postoffice.d `auctionMail` |
+| Warsong Gulch: who drops a flag may not take it up again for 3 seconds (Recently Dropped Flag) | 2.3.0 | warsong.d |
+| Warsong Gulch: both flags carried 10 minutes, Focused Assault on the carriers; 15, Brutal Assault | 2.4.0 | warsong.d `assault` |
+
 ## Already so
+
+- 2.x: crowd control capped at 12 s in PvP (diminishing.d `pvpCapOf`); Alterac Valley's 4-minute captures; 12
+  items a letter; reputation discounts of 5% a rank from Friendly; 25 dailies a day; 16 debuff slots (2.4.3).
 
 - Druids and shamans use items in forms: 3.3.5a's potions carry neither the not-shapeshifted bit nor a stance.
 - Eye of the Storm at 1600 on 3.3.5a.
 - Gathering never fails (3.1.0): RULES-AUDIT row `checkTarget / openLock`.
+- Ground mounts swim without dismounting (3.1.0): 3.3.5a's ground mounts carry no "underwater cancels" aura
+  interrupt flag (0x80), flying mounts do; the server goes by the flag.
+- Badges and emblems to every eligible member (3.1.0): the emblems' item flag 0x800 (multi-drop) makes them free for
+  all in loot.d.
+- Mana from Intellect and Spirit 40% lower (3.1.0): 3.3.5a's mana comes from its own gtRegenMPPerSpt.
 - Mount cast time, Hearthstone cooldown, riding levels and costs: client spell data and trainer data, per version.
 
 ## Not done
 
+- 2.4.0: a player dead 50 times in a battleground worth no honor for the rest of it (honor.d may not reach the
+  battlefield: the reach lint).
+
 - Hunter traps arming in 1 s (3.0.2): a lead only, and 3.3.5a's trap objects say 2 s (data 7).
 - Totem range 30 yd and all totems physical (3.0.2): leads; the totems' spells carry their radius.
-- 3.1.0: ground mounts swim without dismounting; the Hearthstone at 30 minutes (data); badges and emblems to every
-  eligible member in the instance; alternate-currency refunds within 2 hours; mana regeneration from Intellect and
-  Spirit 40% lower (check the 3.3.5a regen formula); taunts sharing one diminishing category.
+- 3.1.0: the Hearthstone at 30 minutes (data); alternate-currency refunds within 2 hours; taunts sharing one
+  diminishing category (no taunt diminishing returns exist yet; TrinityCore keeps them to creatures flagged for it).
 - 3.2.0: Arathi and Eye capture time 8 s (the banner spell's cast); battleground experience and the opt-out;
   Wintergrasp queue; instance lock extension (needs a character-DB column); mounts' cast time (data); dodge and
   parry rating changes (data, gtCombatRatings); Replenishment 1% over 5 s (data).

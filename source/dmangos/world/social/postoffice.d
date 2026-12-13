@@ -90,7 +90,10 @@ final class PostOffice
             if (!item.isNull)
                 env.worldDatabase.saveLooseItem(item.get, receiver); // now the receiver's
         }
-        postMail(m, !withItem && !money ? 60 * 60 : 0);
+        // An hour on: a letter of no item nor money; 2.4.3's sale (patch 2.2.0: "Auction House sale mails are delayed
+        // one hour").
+        const delayed = (!withItem && !money) || (isTbc && what == AuctionMail.successful);
+        postMail(m, delayed ? 60 * 60 : 0);
     }
 
     private static MailRecord auctionLetter(uint receiver, const ref AuctionRecord auction, AuctionMail what,
