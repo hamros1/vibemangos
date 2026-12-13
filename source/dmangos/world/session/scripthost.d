@@ -7,8 +7,10 @@
 module dmangos.world.session.scripthost;
 
 import std.typecons : Flag, No, Yes;
+import dmangos.world.character.player : DeathState;
 import dmangos.world.core.map : Map;
 import dmangos.world.spells.auras : Aura;
+static import dmangos.world.spells.scriptactions;
 import dmangos.world.spells.modifiers : SpellModOp;
 
 /// See the module documentation.
@@ -275,6 +277,17 @@ final class ScriptHooks
         ActionResult hostCastHighestRank(EntityRef who, uint firstRank, bool resetCooldown) { return this.outer.me.classRules.hostCastHighestRank(who, firstRank, resetCooldown); }
         int hostAffectingAuraTotal(EntityRef who, ubyte auraType) { return scriptSpell is null ? 0 : this.outer.me.classRules.affectingAuraTotal(who, scriptSpell, auraType); }
         int hostSpellPower(EntityRef who) { return scriptSpell is null || who.guid != me.state.guid ? 0 : cast(int) me.spells.spellDamageBonus(scriptSpell, scriptSpell.casting.school); }
+        ActionResult hostSetHealth(EntityRef who, uint health)
+        {
+            if (who.guid != me.state.guid) // a creature's
+                return dmangos.world.spells.scriptactions.setCreatureHealth(me.map, who, health);
+            if (me.state.deathState != DeathState.alive)
+                return ActionResult.notAllowed;
+            const most = me.state.values.maxHealth;
+            me.state.values.setHealth(health == 0 ? 1 : health > most ? most : health);
+            me.flushPlayerChanges();
+            return ActionResult.ok;
+        }
         // Spell scripts of items, quests and the world (`dmangos.world.spells.scriptactions`):
         private Map scriptWorld() { return me.map; }
         import dmangos.world.spells.scriptactions : SpellScriptActions;

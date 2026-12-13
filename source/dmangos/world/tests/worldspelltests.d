@@ -491,3 +491,57 @@ unittest
     assert(tribal && egg && firework, format!"tribal death buff: %s, silithid egg rolls: %s, firework launcher: %s"(
         tribal, egg, firework));
 }
+
+/// The script calls of 2026-12-13: a creature's swing at a share of its own attack time, a unit's power and most
+/// power, a creature's power and health set, a value kept on an aura and given back as it ends, another creature
+/// mounted and turned.
+unittest
+{
+    import std.math : isClose;
+    import dmangos.scripting.api : ActionResult, EntityRef;
+    import dmangos.world.spells.auras : makeAura;
+    static import dmangos.world.spells.scriptactions;
+
+    auto db = newDatabase();
+    auto context = newCreationContext(db);
+    auto hero = loggedIn(context, db, 7, "Varian", here);
+    hero.read();
+    auto map = context.map(mapEasternKingdoms);
+    auto prince = creatureBeside(context, 15690, 90911);
+    const own = prince.values.get!UNIT_FIELD_BASEATTACKTIME;
+    prince.ai.hostAttackTimePercent(67);
+    prince.refreshAuraMovement(map);
+    assert(prince.values.get!UNIT_FIELD_BASEATTACKTIME == cast(uint)(own * 67 / 100), "two thirds of its swing");
+    prince.ai.hostAttackTimePercent(100);
+    prince.refreshAuraMovement(map);
+    assert(prince.values.get!UNIT_FIELD_BASEATTACKTIME == own, "its own again");
+
+    prince.values.setMaxPower(0, 1000u);
+    prince.values.setPower(0, 1000u);
+    const self = EntityRef(prince.guid);
+    assert(prince.ai.hostMaxPowerOf(self, 0) == 1000 && prince.ai.hostPowerOf(EntityRef.init, 0) == 1000);
+    assert(prince.ai.hostSetPowerOf(self, 0, 900) == ActionResult.ok && prince.values.power(0) == 900, "a tenth spent");
+    prince.ai.hostSetPowerOf(self, 0, 5000);
+    assert(prince.values.power(0) == 1000, "never above its most");
+    prince.values.setMaxPower(1, 0u);
+    assert(prince.ai.hostPowerOf(self, 1) == -1, "none of a power it has no pool of");
+
+    assert(dmangos.world.spells.scriptactions.setCreatureHealth(map, self, 0) == ActionResult.ok);
+    assert(prince.values.health == 1, "at least one health");
+    dmangos.world.spells.scriptactions.setCreatureHealth(map, self, uint.max);
+    assert(prince.values.health == prince.values.maxHealth, "at most its most");
+
+    auto marker = scripted(context, 30843, SpellEffect.applyAura, "", AuraType.dummy);
+    auto session = hero.session.character;
+    const player = EntityRef(session.state.guid);
+    assert(dmangos.world.spells.scriptactions.setAuraValue(map, player, 30843, 1234) == ActionResult.notHere);
+    session.auras.add(makeAura(marker, prince.guid, 70, 7000, No.positive, [0, 0, 0]));
+    assert(dmangos.world.spells.scriptactions.setAuraValue(map, player, 30843, 1234) == ActionResult.ok);
+    assert(map.unit(session.state.guid).auraSet.find(30843).scriptValue == 1234, "kept on the aura");
+
+    prince.ai.hostMount(14576);
+    assert(prince.values.get!UNIT_FIELD_MOUNTDISPLAYID == 14576, "mounted");
+    prince.ai.scriptFaceTo(1.5f);
+    prince.tick(map, 1000);
+    assert(isClose(prince.position.orientation, 1.5f, 1e-3), "turned");
+}

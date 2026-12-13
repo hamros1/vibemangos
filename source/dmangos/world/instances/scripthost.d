@@ -765,6 +765,24 @@ final class InstanceScript : InstanceHost
         return ActionResult.ok;
     }
 
+    ActionResult hostMountCreature(EntityRef creature, uint display)
+    {
+        auto c = creatureOf(creature);
+        if (c is null)
+            return ActionResult.notHere;
+        c.ai.hostMount(display);
+        return ActionResult.ok;
+    }
+
+    ActionResult hostSetFacing(EntityRef creature, float orientation)
+    {
+        auto c = creatureOf(creature);
+        if (c is null || !c.alive)
+            return ActionResult.notHere;
+        c.ai.scriptFaceTo(orientation);
+        return ActionResult.ok;
+    }
+
     ActionResult hostUnitFlags(EntityRef creature, uint flags, bool set)
     {
         auto c = creatureOf(creature);

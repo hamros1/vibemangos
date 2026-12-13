@@ -193,6 +193,10 @@ final class FakeCreature : CreatureHost
     void hostFace(EntityRef) {}
     void hostSheath(Sheath) {}
     void hostMount(uint) {}
+    void hostAttackTimePercent(uint) {}
+    int hostPowerOf(EntityRef, ubyte) { return -1; }
+    int hostMaxPowerOf(EntityRef, ubyte) { return -1; }
+    ActionResult hostSetPowerOf(EntityRef, ubyte, int) { return ActionResult.notHere; }
     void hostDie() {}
     bool hostChangeEntry(uint) { return true; }
     EntityRef hostObjectNearby(uint, float) { return EntityRef.init; }

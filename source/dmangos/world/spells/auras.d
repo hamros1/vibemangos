@@ -262,6 +262,7 @@ final class Aura
     uint charges;             /// procs left before it goes (0: unlimited)
     ubyte effects;            /// which of the spell's effects are auras here
     int[3] amount;            /// `m_modifier.m_amount` of each
+    int scriptValue;          /// its spell script's (`SpellContext.setAuraValue`); not saved
     int[3] period;            /// `periodictime`: milliseconds between ticks; 0 not periodic
     int[3] periodTimer;
     float heartbeatChance = 0; /// percent: the chance it breaks at each heartbeat (`SPELL_ATTR_HEARTBEAT_RESIST`)

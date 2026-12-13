@@ -152,6 +152,17 @@ final class TestCreature : CreatureHost
     void hostFace(EntityRef) {}
     void hostSheath(Sheath) {}
     void hostMount(uint) {}
+    void hostAttackTimePercent(uint percent) { did ~= format("attack time %s", percent); }
+    int mana = -1, maxMana = -1; /// its mana and most mana (-1: none)
+    int hostPowerOf(EntityRef, ubyte power) { return power == 0 ? mana : -1; }
+    int hostMaxPowerOf(EntityRef, ubyte power) { return power == 0 ? maxMana : -1; }
+    ActionResult hostSetPowerOf(EntityRef, ubyte power, int value)
+    {
+        if (power != 0 || maxMana < 0)
+            return ActionResult.notAllowed;
+        mana = value;
+        return ActionResult.ok;
+    }
     void hostDie() { did ~= "die"; }
     EntityRef hostObjectNearby(uint, float) { return EntityRef.init; }
     uint hostRespawnObjectsNear(uint, float, uint) { return 0; }
@@ -237,6 +248,16 @@ final class TestInstance : InstanceHost
     uint spawned;     /// summons so far (their spawn numbers)
 
     uint hostMapId() { return 0; }
+    ActionResult hostMountCreature(EntityRef creature, uint display)
+    {
+        did ~= format("mount %s %s", creature.entry, display);
+        return ActionResult.ok;
+    }
+    ActionResult hostSetFacing(EntityRef creature, float orientation)
+    {
+        did ~= format("face %s %.2f", creature.entry, orientation);
+        return ActionResult.ok;
+    }
     uint hostInstanceId() { return 1; }
     ActionResult hostDoor(EntityRef door, bool open)
     {

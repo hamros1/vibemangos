@@ -102,6 +102,58 @@ int power(Map map, EntityRef who, ubyte power)
     return cast(int) v.power(power);
 }
 
+/// A unit's most power of a kind; -1 if it has none of it or is not here.
+int maxPower(Map map, EntityRef who, ubyte power)
+{
+    if (map is null || power > 4)
+        return -1;
+    auto v = map.unit(who.guid).fields;
+    if (v is null || v.maxPower(power) == 0)
+        return -1;
+    return cast(int) v.maxPower(power);
+}
+
+/// A creature's power of a kind becomes `value`, at most its most (players' power is their sessions').
+ActionResult setCreaturePower(Map map, EntityRef who, ubyte power, int value)
+{
+    if (map is null || power > 4)
+        return ActionResult.notHere;
+    auto c = map.creatureAt(who.guid);
+    if (c is null || !c.alive)
+        return ActionResult.notHere;
+    const most = c.values.maxPower(power);
+    if (most == 0)
+        return ActionResult.notAllowed;
+    c.values.setPower(power, cast(uint)(value < 0 ? 0 : value > most ? most : value));
+    map.flushCreature(c);
+    return ActionResult.ok;
+}
+
+/// A creature's health becomes `health`, at least 1 and at most its most.
+ActionResult setCreatureHealth(Map map, EntityRef who, uint health)
+{
+    auto c = map is null ? null : map.creatureAt(who.guid);
+    if (c is null || !c.alive)
+        return ActionResult.notHere;
+    const most = c.values.maxHealth;
+    c.values.setHealth(health == 0 ? 1 : health > most ? most : health);
+    map.flushCreature(c);
+    return ActionResult.ok;
+}
+
+/// The aura of `spell` on `who` keeps `value` for its script (`SpellContext.setAuraValue`).
+ActionResult setAuraValue(Map map, EntityRef who, uint spell, int value)
+{
+    if (map is null)
+        return ActionResult.notHere;
+    auto auras = map.unit(who.guid).auraSet;
+    auto aura = auras is null ? null : auras.find(spell);
+    if (aura is null)
+        return ActionResult.notHere;
+    aura.scriptValue = value;
+    return ActionResult.ok;
+}
+
 /// A unit's own model; 0 if it is not here.
 uint nativeDisplay(Map map, EntityRef who)
 {
@@ -155,6 +207,18 @@ ActionResult playSound(Map map, EntityRef player, uint sound)
 /// The `SpellHost` functions every host does alike; the host has `scriptWorld()`, the map it acts on.
 mixin template SpellScriptActions()
 {
+    EntityRef hostVictimOf(EntityRef creature)
+    {
+        auto map = scriptWorld();
+        auto c = map is null ? null : map.creatureAt(creature.guid);
+        return c is null || c.ai is null ? EntityRef.init : c.ai.hostVictim();
+    }
+
+    ActionResult hostSetAuraValue(EntityRef who, uint spell, int value)
+    {
+        return dmangos.world.spells.scriptactions.setAuraValue(scriptWorld(), who, spell, value);
+    }
+
     uint hostMaxHealth(EntityRef who)
     {
         import dmangos.world.objects.updatefields : UNIT_FIELD_MAXHEALTH;

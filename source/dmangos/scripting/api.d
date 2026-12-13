@@ -412,6 +412,10 @@ interface CreatureHost
     void hostFace(EntityRef target);
     void hostSheath(Sheath state);
     void hostMount(uint display);
+    void hostAttackTimePercent(uint percent);
+    int hostPowerOf(EntityRef who, ubyte power);
+    int hostMaxPowerOf(EntityRef who, ubyte power);
+    ActionResult hostSetPowerOf(EntityRef who, ubyte power, int value);
     void hostDie();
     bool hostChangeEntry(uint entry);
     EntityRef hostObjectNearby(uint entry, float range);
@@ -743,6 +747,19 @@ struct CreatureContext
 
     /// Rides model `display`; 0: off its mount.
     void mount(uint display) { host.hostMount(display); }
+
+    /// Swings at `percent` of its own attack time: 100 its own (Malchezaar's axes: 67, half again as fast).
+    void attackTimePercent(uint percent) { host.hostAttackTimePercent(percent); }
+
+    /// A unit's power of a kind; -1 if it has none of it or is not here.
+    int power(EntityRef who, Power kind) { return host.hostPowerOf(who, kind); }
+
+    /// A unit's most power of a kind; -1 if it has none of it or is not here.
+    int maxPower(EntityRef who, Power kind) { return host.hostMaxPowerOf(who, kind); }
+
+    /// A unit's power of a kind becomes `value` (at most its most; a cost no client spell takes, the Curator's
+    /// flares).
+    ActionResult setPower(EntityRef who, Power kind, int value) { return host.hostSetPowerOf(who, kind, value); }
 
     /// Dies, nobody's kill.
     void die() { host.hostDie(); }
@@ -1239,6 +1256,8 @@ struct Restored
 /// The core's side of a dungeon script's context.
 interface InstanceHost
 {
+    ActionResult hostMountCreature(EntityRef creature, uint display);
+    ActionResult hostSetFacing(EntityRef creature, float orientation);
     uint hostMapId();
     uint hostInstanceId();
     ActionResult hostDoor(EntityRef door, bool open);
@@ -1504,6 +1523,12 @@ struct InstanceContext
     /// A creature of the copy fights every living player in it (`SetInCombatWithZone`).
     ActionResult zoneCombat(EntityRef creature) { return host.hostZoneCombat(creature); }
 
+    /// A creature of the copy rides model `display`; 0: off its mount (Captain Skarloc on his horse).
+    ActionResult mount(EntityRef creature, uint display) { return host.hostMountCreature(creature, display); }
+
+    /// A creature of the copy turns to `orientation` (radians; CMaNGOS's `SetFacingTo`: Mellichar to each pod).
+    ActionResult setFacing(EntityRef creature, float orientation) { return host.hostSetFacing(creature, orientation); }
+
     /// A random number below `below`.
     uint random(uint below) { return host.hostRandom(below); }
 
@@ -1763,6 +1788,7 @@ struct AuraEnded
     EntityRef target;
     ubyte effect;
     bool expired;
+    int value; /// what the script kept on the aura (`SpellContext.setAuraValue`); 0 if nothing
 }
 
 /// The spell's effect `effect` is about to reach `target` (CMaNGOS's `OnCheckTarget`): `SpellContext.exclude` passes
@@ -1856,6 +1882,9 @@ interface SpellHost
     int hostAffectingAuraTotal(EntityRef who, ubyte auraType);
     int hostSpellPower(EntityRef who);
     ActionResult hostCastHighestRank(EntityRef who, uint firstRank, bool resetCooldown);
+    ActionResult hostSetHealth(EntityRef who, uint health);
+    ActionResult hostSetAuraValue(EntityRef who, uint spell, int value);
+    EntityRef hostVictimOf(EntityRef creature);
 }
 
 /// `Powers`, as scripts use them.
@@ -1877,6 +1906,7 @@ struct SpellContext
     private bool refused_;
     private CastRefusal refusal_;
     private bool excluded_;
+    private uint keepAtMost_;
 
     @disable this(this);
 
@@ -2023,6 +2053,23 @@ struct SpellContext
 
     /// Whether a handler excluded the target.
     @property bool excluded() const { return excluded_; }
+
+    /// For `TargetChecked`: of the targets not excluded, the effect takes at most `count`, at random (CMaNGOS's
+    /// `SetMaxAffectedTargets`, where the client sets none: Enfeeble's five).
+    void keepAtMost(uint count) { keepAtMost_ = count; }
+
+    /// The unit a creature fights now (none if it is not here or fights nobody): Enfeeble passes its caster's over.
+    EntityRef victimOf(EntityRef creature) { return host.hostVictimOf(creature); }
+
+    /// The most targets a handler kept (0: no limit).
+    @property uint keptAtMost() const { return keepAtMost_; }
+
+    /// A unit's health becomes `health` (at least 1, at most its most): Enfeeble's one, and back after.
+    ActionResult setHealth(EntityRef who, uint health) { return host.hostSetHealth(who, health); }
+
+    /// The aura of `spell` on `who` keeps `value` for the spell's script, given back by `AuraEnded.value` (not
+    /// saved: an aura of seconds; Enfeeble's health before it).
+    ActionResult setAuraValue(EntityRef who, uint spell, int value) { return host.hostSetAuraValue(who, spell, value); }
 
     /// For `CastChecked`: the cast fails, for `reason`.
     void refuse(CastRefusal reason = CastRefusal.badTargets)

@@ -18,6 +18,7 @@ mixin template CreatureScripting()
     import dmangos.world.creatures.eventai : castTriggered;
     import dmangos.scripting.api : MenuOption, MovementDone, QuestProgress, SpellHost, Waypoint;
     import dmangos.world.spells : SpellInfo;
+    static import dmangos.world.spells.scriptactions;
 
     private
     {
@@ -508,12 +509,22 @@ mixin template CreatureScripting()
         scope (exit)
             scriptSpell = outer;
         ulong[] kept;
+        uint most; // a handler's `keepAtMost`
         foreach (guid; targets)
         {
             auto c = SpellContext(castHost);
             lore.scriptRuntime.raise(handle, c, TargetChecked(EntityRef(me.guid), EntityRef(guid), cast(ubyte) i));
+            if (c.keptAtMost)
+                most = c.keptAtMost;
             if (!c.excluded)
                 kept ~= guid;
+        }
+        if (most && kept.length > most) // that many of them, at random
+        {
+            import std.random : partialShuffle;
+
+            partialShuffle(kept, most);
+            kept = kept[0 .. most];
         }
         return kept;
     }
@@ -619,6 +630,12 @@ mixin template CreatureScripting()
         int hostSpellPower(EntityRef) { return 0; }
         ActionResult hostCastHighestRank(EntityRef, uint, bool) { return ActionResult.failed; }
 
+        // (a player's health is set where its spells' events are raised: its own session's host)
+        ActionResult hostSetHealth(EntityRef who, uint health)
+        {
+            return who.isPlayer ? ActionResult.notAllowed
+                : dmangos.world.spells.scriptactions.setCreatureHealth(world_, who, health);
+        }
         // Spell scripts of items, quests and the world (`dmangos.world.spells.scriptactions`):
         private Map scriptWorld() { return world_; }
         import dmangos.world.spells.scriptactions : SpellScriptActions;
@@ -998,6 +1015,30 @@ mixin template CreatureScripting()
     {
         if (world_ !is null)
             scriptMount(0, display);
+    }
+
+    void hostAttackTimePercent(uint percent)
+    {
+        me.scriptAttackTimePercent = percent == 0 ? 100 : percent; // (its next update sets the field)
+    }
+
+    int hostPowerOf(EntityRef who, ubyte power)
+    {
+        return dmangos.world.spells.scriptactions.power(world_, who.guid ? who : EntityRef(me.guid), power);
+    }
+
+    int hostMaxPowerOf(EntityRef who, ubyte power)
+    {
+        return dmangos.world.spells.scriptactions.maxPower(world_, who.guid ? who : EntityRef(me.guid), power);
+    }
+
+    ActionResult hostSetPowerOf(EntityRef who, ubyte power, int value)
+    {
+        // Its own mana lowered is mana spent, as a spell's cost: none comes back for five seconds (`regenerate`).
+        if ((!who.guid || who.guid == me.guid) && power == 0 && value < cast(int) me.values.mana)
+            manaUsedAgo = 0;
+        return dmangos.world.spells.scriptactions.setCreaturePower(world_, who.guid ? who : EntityRef(me.guid), power,
+            value);
     }
 
     void hostDie()
@@ -1483,6 +1524,17 @@ mixin template CreatureScripting()
             interruptCast();
     }
 
+
+    /// It turns to `facing` (radians), where it stands (CMaNGOS's `SetFacingTo`).
+    void scriptFaceTo(float facing)
+    {
+        import dmangos.vmap.math : Vector3;
+        import dmangos.world.creatures.motion : launch;
+        import std.typecons : Yes;
+
+        const p = me.position;
+        launch(me, world_, [Vector3(p.x, p.y, p.z), Vector3(p.x, p.y, p.z)], Yes.walk, facing);
+    }
 
     void hostFlying(bool on)
     {

@@ -128,6 +128,10 @@ final class TestCreature : CreatureHost
     void hostFace(EntityRef) { note("face"); }
     void hostSheath(Sheath s) { note("sheath", cast(uint) s); }
     void hostMount(uint display) { note("mount", display); }
+    void hostAttackTimePercent(uint) {}
+    int hostPowerOf(EntityRef, ubyte) { return -1; }
+    int hostMaxPowerOf(EntityRef, ubyte) { return -1; }
+    ActionResult hostSetPowerOf(EntityRef, ubyte, int) { return ActionResult.notHere; }
     void hostDie() { note("die"); }
     bool hostChangeEntry(uint entry) { note("entry", entry); return true; }
     EntityRef hostObjectNearby(uint entry, float) { return nearby.get(entry, EntityRef.init); }

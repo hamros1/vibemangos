@@ -896,6 +896,7 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
     private bool auraHeld;              /// rooted or stunned, as last told
 
     bool scriptRooted; /// held in place by its script
+    uint scriptAttackTimePercent = 100; /// its script's share of its own attack time (Malchezaar's axes); 100 at respawn
     bool keepSpawnLoaded; /// A battleground escort must keep its original spawn while it is away from home.
     bool scriptFlying; /// its script has it fly: its ways go straight through the air (raid scripts)
 
@@ -1035,7 +1036,7 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
                 values.set!UNIT_MOD_CAST_SPEED(castSpeed);
                 world.flushCreature(this);
             }
-            const melee = cast(uint)(template_.meleeBaseAttackTime * auras.attackTimeFactor(0)),
+            const melee = cast(uint)(template_.meleeBaseAttackTime * auras.attackTimeFactor(0) * scriptAttackTimePercent / 100),
                 ranged = cast(uint)(template_.rangedBaseAttackTime * auras.attackTimeFactor(2));
             if (melee != values.get!UNIT_FIELD_BASEATTACKTIME || ranged != values.get!UNIT_FIELD_RANGEDATTACKTIME)
             {
@@ -1246,7 +1247,8 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
         ai.auraLost(aura.caster, aura.spell.id);
         foreach (i; 0 .. 3)
             if (aura.effects & (1 << i))
-                ai.spellScriptEvent(aura.spell, AuraEnded(EntityRef(aura.caster), EntityRef(guid), cast(ubyte) i, expired));
+                ai.spellScriptEvent(aura.spell, AuraEnded(EntityRef(aura.caster), EntityRef(guid), cast(ubyte) i, expired,
+                    aura.scriptValue));
     }
 
     /// An aura can expire before the caster's completion reaches this creature's owner.
@@ -2005,6 +2007,7 @@ private:
         values.set!UNIT_NPC_FLAGS(t.npcFlags);
         values.set!UNIT_FIELD_FLAGS(t.unitFlags);
         values.set!UNIT_DYNAMIC_FLAGS(t.dynamicFlags);
+        scriptAttackTimePercent = 100;
         values.set!UNIT_FIELD_BASEATTACKTIME(t.meleeBaseAttackTime);
         values.set!UNIT_FIELD_BASEATTACKTIME(1, t.meleeBaseAttackTime);
         canDualWield = (t.extraFlags & CreatureExtraFlag.dualWieldForced) != 0;

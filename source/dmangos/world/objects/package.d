@@ -484,6 +484,12 @@ struct UpdateValues
         return get!UNIT_FIELD_MAXHEALTH;
     }
 
+    /// The main hand's attack time, milliseconds (`UNIT_FIELD_BASEATTACKTIME`).
+    @property uint mainHandAttackTime() const
+    {
+        return get!UNIT_FIELD_BASEATTACKTIME;
+    }
+
     /// ditto
     void setMaxHealth(T)(T value)
     {
