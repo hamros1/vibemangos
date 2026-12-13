@@ -1279,6 +1279,9 @@ TABLES = [
         dict(name='language', sql='tinyint(3) unsigned', key=False, default='0', null=False, src=['language']),
         dict(name='emote', sql='smallint(5) unsigned', key=False, default='0', null=False, src=['emote']),
         dict(name='comment', sql='text', key=False, default=None, null=True, src=['comment']),
+        # The broadcast text it speaks: the line's type and voice are this row's (schema 29).
+        dict(name='broadcast_text_id', sql='mediumint(8) unsigned', key=False, default='0', null=False,
+             src=['broadcast_text_id'], since=29),
     ]),
     dict(name='script_waypoint', upstream='script_waypoint', columns=[
         dict(name='creature_def_id', sql='mediumint(8) unsigned', key=True, default=None, null=False, src=['Entry']),

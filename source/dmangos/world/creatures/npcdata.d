@@ -98,6 +98,7 @@ struct BroadcastText
     uint language;
     uint chatType;   /// how the text is spoken: 0 say, 1 yell, 2 emote, 3 boss emote, 4 whisper, 5 boss whisper, 6 zone yell
     TextEmote[3] emotes;
+    uint sound;      /// its voice (`SoundEntries.dbc`), from the script text that speaks it; 0: none
 
     /// The gender's text, or the other one if it has none.
     string text(bool female) const pure nothrow @nogc @safe
@@ -194,6 +195,17 @@ final class NpcData
                 text.emotes[i] = TextEmote(row.get!uint(7 + i), row.get!uint(4 + i));
             data.broadcastTexts[row.get!uint(0)] = text;
         }
+        // How a line is spoken and its voice are not in the client's broadcast texts for most: the script text that
+        // speaks it has them (CMaNGOS's `script_texts.broadcast_text_id`, schema 29).
+        foreach (row; world.query!("SELECT broadcast_text_id, type, sound FROM script_text WHERE broadcast_text_id <> 0 "
+            ~ "ORDER BY id DESC")())
+            if (auto text = row.get!uint(0) in data.broadcastTexts)
+            {
+                if (!text.chatType)
+                    text.chatType = row.get!uint(1);
+                if (!text.sound)
+                    text.sound = row.get!uint(2);
+            }
         data.loadTexts(world);
         data.vehicles = VehicleData.load(world);
 

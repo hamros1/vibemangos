@@ -2795,10 +2795,8 @@ mixin template CreatureCasting()
      */
     void scriptText(uint id, ulong target)
     {
-        const text = lore is null ? null : lore.broadcastText(id);
-        if (text is null)
-            return;
-        speak(text, target);
+        if (const text = lore is null ? null : lore.broadcastText(id))
+            speak(text, target);
     }
 
     /// `text` said, yelled or emoted as its type says (whispered to `target`).
@@ -2843,6 +2841,8 @@ mixin template CreatureCasting()
         }
         if (text.emotes[0].emote)
             scriptEmote(text.emotes[0].emote);
+        if (text.sound)
+            scriptSound(text.sound);
     }
 
     /// ditto
