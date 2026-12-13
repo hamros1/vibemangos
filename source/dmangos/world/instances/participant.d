@@ -23,6 +23,9 @@ interface BattlegroundParticipant
     /// Bonus honor; whether it counted.
     bool battlegroundBonusHonor(uint honor);
 
+    /// 3.3.5a: a Random Battleground's or Call to Arms win: whether its first of the day (`arenaPoints` paid then).
+    bool battlegroundFirstBonusWin(uint arenaPoints);
+
     /// Reputation with `faction`.
     void battlegroundReputation(uint faction, int amount);
 

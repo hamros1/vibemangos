@@ -9,11 +9,45 @@ import core.time : Duration, MonoTime, seconds;
 import dmangos.bytes : ByteReader;
 import dmangos.world.instances.bgqueue;
 import dmangos.world.core.context : WorldContext;
-import dmangos.clientversion : isTbc;
+import dmangos.clientversion : isTbc, isWotlk;
+import dmangos.world.data.clientdata : ClientData;
 import dmangos.world.core.map : MapDirectory, MapObject;
 import dmangos.world.instances.arena : ArenaRules;
 import dmangos.world.instances.eyeofthestorm : EyeRules;
 import dmangos.world.instances.battleground;
+
+/// 3.3.5a: the levels each battleground and arena takes, and its brackets, are the client's
+/// (BattlemasterList.dbc, PvpDifficulty.dbc): to 80, where the world database's rows stop at 70.
+package(dmangos.world) void battlegroundLevelsFromClient(ref BattlegroundTemplate[ubyte] templates,
+    const ClientData client)
+{
+    foreach (id, ref t; templates)
+    {
+        if (const e = client.battlemasterList.lookup(id))
+            if (e.maxLevel)
+            {
+                t.minLevel = cast(ubyte) e.minLevel;
+                t.maxLevel = cast(ubyte) e.maxLevel;
+            }
+        // "All arenas" takes Nagrand's brackets: every arena's are the same.
+        const uint nagrand = BattlegroundType.nagrandArena; // (not a constant index: 1.12 has no arenas)
+        const map = id == BattlegroundType.allArenas ? (nagrand < battlegroundMaps.length ? battlegroundMaps[nagrand] : 0)
+            : id < battlegroundMaps.length ? battlegroundMaps[id] : 0;
+        foreach (ref const d; client.pvpDifficulties.rows)
+            if (map && d.map == map && d.bracket < bracketCount && d.minLevel <= t.maxLevel)
+            {
+                t.brackets[d.bracket] = [cast(ubyte) d.minLevel, cast(ubyte)(d.maxLevel < t.maxLevel ? d.maxLevel : t.maxLevel)];
+                if (d.bracket >= t.bracketsKnown)
+                    t.bracketsKnown = cast(ubyte)(d.bracket + 1);
+            }
+    }
+    // The Random Battleground's queue (`BattlemasterList.dbc` 32): groups of its size, of level 80 (patch 3.3.3);
+    // a match takes its battleground's numbers (`BattlegroundQueue.updateRandom`).
+    static if (isWotlk)
+        if (const e = client.battlemasterList.lookup(randomWireId))
+            templates[BattlegroundType.randomBattleground] = BattlegroundTemplate(BattlegroundType.randomBattleground,
+                0, e.maxGroupSize, randomLevel, randomLevel);
+}
 
 /// The battleground copies this node runs.
 final class Battlegrounds
@@ -68,7 +102,17 @@ final class Battlegrounds
         if (auto arena = cast(ArenaRules) copy.rules)
             context.services.call!(BattlegroundQueueHost.arenaMatch)(BattlegroundInstance(instance),
                 (BattlegroundQueue.ArenaMatch m) { copy.matchKnown(m); });
+        else
+            askWhetherRandom(copy);
         return copy;
+    }
+
+    /// 3.3.5a: whether the queue made copy `copy` a Random Battleground match (its bonus rewards).
+    private void askWhetherRandom(Battleground copy)
+    {
+        static if (isWotlk)
+            context.services.call!(BattlegroundQueueHost.randomMatch)(BattlegroundInstance(copy.instance),
+                (BattlegroundRandomMatch m) { copy.random = m.random; });
     }
 
     /// A region move preserves the live copy without announcing a new match to the queue.
@@ -80,6 +124,8 @@ final class Battlegrounds
         auto state = BattlegroundState(env.now(), reader: &reader);
         restored.transferState(state, formatVersion);
         restored.checkpointRetired = formatVersion < 3 && restored.status == BattlegroundStatus.waitLeave;
+        if (!isArena(type))
+            askWhetherRandom(restored);
         return copies[instance] = restored;
     }
 

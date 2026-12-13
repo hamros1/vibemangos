@@ -56,10 +56,10 @@ enum Duration startDelay = 2.minutes, endDelay = 2.minutes, offlineLimit = 300.s
 /// `mangos_string`: each battleground's "begins in 1 minute", "in 30 seconds" and "begin!" (by type).
 immutable uint[3][battlegroundTypeCount] countdownStrings = () { // (2.4.3's arenas: one minute, thirty seconds, begun; 703 at 15 s)
     uint[3][battlegroundTypeCount] table;
-    static if (isWotlk) // (and Strand of the Ancients, Dalaran Sewers, Ring of Valor)
+    static if (isWotlk) // (and Strand of the Ancients, Dalaran Sewers, Ring of Valor; the Random Battleground no copy's)
         table = [[0, 0, 0], [784, 785, 786], [602, 603, 604],
         [661, 662, 663], [701, 702, 704], [701, 702, 704], [0, 0, 0], [636, 637, 638], [701, 702, 704], [0, 0, 0],
-        [701, 702, 704], [701, 702, 704]];
+        [701, 702, 704], [701, 702, 704], [0, 0, 0]];
     else static if (isTbc)
         table = [[0, 0, 0], [784, 785, 786], [602, 603, 604],
         [661, 662, 663], [701, 702, 704], [701, 702, 704], [0, 0, 0], [636, 637, 638], [701, 702, 704]];
@@ -115,7 +115,7 @@ enum int joinedDeserter = -2;
 immutable uint[battlegroundTypeCount] extraScores = () {
     uint[battlegroundTypeCount] table;
     static if (isTbc)
-        table = [0, 7, 2, 2, 0, 0, 0, 1, 0, 0, 0, 0][0 .. battlegroundTypeCount];
+        table = [0, 7, 2, 2, 0, 0, 0, 1, 0, 0, 0, 0, 0][0 .. battlegroundTypeCount];
     else
         table = [0, 7, 2, 2];
     return table;
@@ -255,9 +255,11 @@ final class Battleground
     ubyte[ubyte] activeEvents;
     /// Its world states, sent to players coming in.
     uint[uint] worldStates;
-    /// Testing: too few players do not end it.
     /// Made during its Call to Arms weekend (holidays 283 to 285): more honor and reputation.
     bool weekend;
+    /// 3.3.5a: a match the Random Battleground queue made (patch 3.3.3): its bonus rewards (`payBonusBattle`).
+    bool random;
+    /// Testing: too few players do not end it.
     bool testing;
     /// The graveyards it gives a team (469, 67) or closes (`teamInvalidLink`), by `world_safe_locs` id.
     uint[uint] graveyardTeams;
@@ -843,6 +845,7 @@ final class Battleground
                 if (finalObjectiveReward !is null)
                     finalObjectiveReward();
                 rules.ending(this, winner);
+                payBonusBattle(winner);
             }
             this.winner = winner;
             status = BattlegroundStatus.waitLeave;
@@ -914,6 +917,7 @@ final class Battleground
         if (finalObjectiveReward !is null)
             finalObjectiveReward();
         rules.ending(this, winner);
+        payBonusBattle(winner);
         foreach (guid, ref finished; finalPlayers)
         {
             const m = &members[guid];
@@ -1136,40 +1140,65 @@ final class Battleground
     /// `units` bonus honor units to everyone of `team` here, each by its bracket (`bonusHonor`), on their scores.
     void rewardHonorToTeam(uint units, Side team)
     {
-        const t = template_;
-        if (t is null)
+        foreach (guid, ref m; members)
+            if (m.team == team)
+                rewardHonorTo(guid, m, units);
+    }
+
+    /**
+     * 3.3.5a (patch 3.3.3): a Random Battleground's or a Call to Arms battleground's bonus, once whichever way it was
+     * chosen: a win "30 Honorable Kills worth of additional Honor currency and 25 Arena points" the player's first such
+     * win of the day, 15 kills' worth after it; a loss (or a draw) 5.
+     */
+    private void payBonusBattle(Winner winner)
+    {
+        enum uint firstWin = 30, laterWin = 15, loss = 5, firstWinArenaPoints = 25;
+        if (!isWotlk || (!random && !weekend))
             return;
         foreach (guid, ref m; members)
         {
-            if (m.team != team)
-                continue;
-            if (collectingFinalRewards)
+            uint units = loss;
+            if (winner != Winner.none && teamWins(m.team, winner))
             {
-                // Every finishing player, those offline because of a crash too, into its durable reward.
-                if (auto finished = guid in finalPlayers)
-                {
-                    const honor = bonusHonor(units, *t, rewardLevel(guid));
-                    finished.reward.honor += honor;
-                    m.bonusHonor += honor;
-                }
+                auto who = m.offlineSince == MonoTime.init && !inactive(guid) ? participant(guid) : null;
+                units = who !is null && who.battlegroundFirstBonusWin(firstWinArenaPoints) ? firstWin : laterWin;
             }
-            else if (auto event = eventRewardFor(guid, m))
+            rewardHonorTo(guid, m, units);
+        }
+    }
+
+    /// ditto, `units` to member `guid`.
+    private void rewardHonorTo(ulong guid, ref Member m, uint units)
+    {
+        const t = template_;
+        if (t is null)
+            return;
+        if (collectingFinalRewards)
+        {
+            // Every finishing player, those offline because of a crash too, into its durable reward.
+            if (auto finished = guid in finalPlayers)
             {
                 const honor = bonusHonor(units, *t, rewardLevel(guid));
-                if (honor)
-                {
-                    event.reward.honor = honor;
-                    m.bonusHonor += honor;
-                }
+                finished.reward.honor += honor;
+                m.bonusHonor += honor;
             }
-            else if (m.offlineSince == MonoTime.init && !inactive(guid))
-                if (auto c = participant(guid))
-                {
-                    const honor = bonusHonor(units, *t, rewardLevel(guid));
-                    if (c.battlegroundBonusHonor(honor))
-                        m.bonusHonor += honor;
-                }
         }
+        else if (auto event = eventRewardFor(guid, m))
+        {
+            const honor = bonusHonor(units, *t, rewardLevel(guid));
+            if (honor)
+            {
+                event.reward.honor = honor;
+                m.bonusHonor += honor;
+            }
+        }
+        else if (m.offlineSince == MonoTime.init && !inactive(guid))
+            if (auto c = participant(guid))
+            {
+                const honor = bonusHonor(units, *t, rewardLevel(guid));
+                if (c.battlegroundBonusHonor(honor))
+                    m.bonusHonor += honor;
+            }
     }
 
     /// Reputation: `amount` with `faction` to everyone of `team` here.

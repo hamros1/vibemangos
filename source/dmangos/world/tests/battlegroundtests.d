@@ -664,3 +664,71 @@ unittest
     assert(!db.pendingBattlegroundEventRewards().length && db.loadHonor(7).points.length == before + 2,
         "paid on his return, once");
 }
+
+// 3.3.5a's Random Battleground (patch 3.3.3): a match on whichever of its battlegrounds enough wait for, its players
+// told number 32 and the map; not with another queue at once (either way refused); filled by its own queue only.
+static if (isWotlk)
+unittest
+{
+    import dmangos.bytes : ByteReader;
+    import dmangos.world.instances.bgqueue;
+
+    struct Sent { ulong guid; Opcode opcode; const(ubyte)[] body_; }
+    auto now = MonoTime.currTime;
+    Sent[] sent;
+    auto q = new BattlegroundQueue;
+    q.templates[BattlegroundType.warsongGulch] = BattlegroundTemplate(2, 2, 10, 10, 80, [769, 770], 75, 0);
+    q.templates[BattlegroundType.alteracValley] = BattlegroundTemplate(1, 20, 40, 51, 80, [611, 610], 100, 0);
+    q.templates[BattlegroundType.randomBattleground] = BattlegroundTemplate(12, 0, 5, 80, 80);
+    q.clock = () => now;
+    uint next = 100;
+    q.newInstanceId = (out uint id) { id = next++; return true; };
+    q.deliver = (ulong guid, ushort, Opcode op, const(ubyte)[] b) { sent ~= Sent(guid, op, b.dup); };
+    enum R = BattlegroundType.randomBattleground, W = BattlegroundType.warsongGulch;
+    q.join(1, 1, 0, 80, R, 0);
+    q.join(2, 1, 1, 80, R, 0);
+    assert(q.copies.length == 0, "one a side: too few for any");
+    q.join(3, 1, 0, 80, R, 0);
+    q.join(4, 1, 1, 80, R, 0);
+    assert(q.copies.length == 1, "two a side: Warsong Gulch's minimum, not Alterac's");
+    foreach (id, ref c; q.copies)
+        assert(c.type == W && c.random && c.randomBracket == 0, "a random match of Warsong Gulch");
+    // the invitation: type 32, map 489
+    bool invited;
+    foreach (s; sent)
+        if (s.guid == 1 && s.opcode == Opcode.SMSG_BATTLEFIELD_STATUS)
+        {
+            auto r = ByteReader(s.body_);
+            r.read!uint; const word = r.read!ulong; r.read!ushort; r.read!uint; r.read!ubyte;
+            const status = r.read!uint;
+            if (status == BattlegroundStatus.waitJoin)
+            {
+                assert(((word >> 16) & 0xFFFF) == 32, "the Random Battleground's number");
+                assert(r.read!uint == 489, "the map, to go there");
+                invited = true;
+            }
+        }
+    assert(invited);
+    const e = q.port(1, 1, R, true);
+    assert(e.enter && e.type == W, "in, to Warsong Gulch");
+    // exclusivity
+    sent = null;
+    q.join(5, 1, 0, 80, W, 0);
+    q.join(5, 1, 0, 80, R, 0);
+    assert(sent.length && sent[$ - 1].opcode == Opcode.SMSG_GROUP_JOINED_BATTLEGROUND
+        && (cast(const(int)[]) sent[$ - 1].body_)[0] == -15, "random while queued for another: refused");
+    q.join(6, 1, 0, 80, R, 0);
+    sent = null;
+    q.join(6, 1, 0, 80, W, 0);
+    assert(sent.length && (cast(const(int)[]) sent[$ - 1].body_)[0] == -14, "another while queued for random: refused");
+    assert(q.joinGroup([7UL, 8], [1, 1], 0, 80, W, 0) == BattlegroundQueue.JoinError.ok);
+    assert(q.joinGroup([9UL, 6], [1, 1], 0, 80, W, 0) == BattlegroundQueue.JoinError.inRandomQueue);
+    // a random match is not listed at the battlemaster, and a regular join does not fill it
+    q.join(10, 1, 1, 80, W, 0);
+    foreach (id, ref c; q.copies)
+        if (c.random) assert(c.invited[1] == 2, "Warsong's own queue does not fill the random match");
+    // a later random joiner fills it
+    q.join(11, 1, 1, 80, R, 0);
+    foreach (id, ref c; q.copies)
+        if (c.random) assert(c.invited[1] == 3, "a later random joiner fills it");
+}

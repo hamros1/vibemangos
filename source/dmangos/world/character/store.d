@@ -1215,7 +1215,8 @@ final class CharacterStatements
                 ~ "NULL DEFAULT 0, ADD COLUMN IF NOT EXISTS dungeon_random INT UNSIGNED NOT NULL DEFAULT 0")();
             // 3.3.5a's titles past bit 63 (`CharTitles.dbc` bit indexes to 191: `PLAYER__FIELD_KNOWN_TITLES`' six words)
             characters.execute!("ALTER TABLE characters ADD COLUMN IF NOT EXISTS known_titles_2 BIGINT UNSIGNED NOT NULL "
-                ~ "DEFAULT 0, ADD COLUMN IF NOT EXISTS known_titles_3 BIGINT UNSIGNED NOT NULL DEFAULT 0")();
+                ~ "DEFAULT 0, ADD COLUMN IF NOT EXISTS known_titles_3 BIGINT UNSIGNED NOT NULL DEFAULT 0, "
+                ~ "ADD COLUMN IF NOT EXISTS bonus_battle_win_day INT UNSIGNED NOT NULL DEFAULT 0")();
         }
     }
 
@@ -1410,9 +1411,12 @@ final class CharacterStatements
             found.columns = HonorColumns(r.get!uint(0), r.get!uint(1), r.get!float(2), r.get!int(3), r.get!int(4),
                 r.get!uint(5), r.get!uint(6), r.get!ulong(7), r.get!uint(8));
             static if (isWotlk)
-                foreach (more; characters.query!"SELECT known_titles_2, known_titles_3 FROM characters WHERE guid = ?"(
-                        player))
+                foreach (more; characters.query!("SELECT known_titles_2, known_titles_3, bonus_battle_win_day FROM "
+                        ~ "characters WHERE guid = ?")(player))
+                {
                     found.columns.moreTitles = [more.get!ulong(0), more.get!ulong(1)];
+                    found.columns.bonusWinDay = more.get!uint(2);
+                }
         }
         foreach (row; characters.query!"SELECT victim_type, victim, honor, date, type FROM character_honor_cp WHERE guid = ?"(player))
             found.points ~= HonorPointRecord(cast(ubyte) row.get!uint(0), row.get!uint(1), row.get!float(2),
@@ -1481,8 +1485,8 @@ final class CharacterStatements
                     ~ "chosen_title = ? WHERE guid = ?")(c.honorCurrency, c.arenaCurrency, c.knownTitles, c.chosenTitle,
                     player);
             static if (isWotlk)
-                characters.execute!"UPDATE characters SET known_titles_2 = ?, known_titles_3 = ? WHERE guid = ?"(
-                    c.moreTitles[0], c.moreTitles[1], player);
+                characters.execute!("UPDATE characters SET known_titles_2 = ?, known_titles_3 = ?, "
+                    ~ "bonus_battle_win_day = ? WHERE guid = ?")(c.moreTitles[0], c.moreTitles[1], c.bonusWinDay, player);
             foreach (ref p; added)
                 characters.execute!("INSERT INTO character_honor_cp (guid, victim_type, victim, honor, date, type) "
                     ~ "VALUES (?, ?, ?, ?, ?, ?)")(player, p.victimType, p.victim, p.honor, p.date, p.type);
@@ -1797,6 +1801,15 @@ final class CharacterStatements
     long[uint] loadRaidResets() { return instanceRows.loadRaidResets(); }
     /// ditto
     void saveRaidReset(uint map, long time) { instanceRows.saveRaidReset(map, time); }
+    /// ditto
+    void saveInstance(uint id, uint map, long resetTime, ubyte difficulty)
+    {
+        instanceRows.saveInstance(id, map, resetTime, difficulty);
+    }
+    /// ditto
+    uint instanceMapOf(uint id) { return instanceRows.instanceMapOf(id); }
+    /// ditto
+    void saveInstanceData(uint id, string data) { instanceRows.saveInstanceData(id, data); }
 
     /// See `WorldDatabase.loadInstances`.
     InstanceRecords loadInstances()
@@ -1826,17 +1839,6 @@ final class CharacterStatements
             all.corpses ~= InstanceCorpseRecord(row.get!uint(0), row.get!uint(1), row.get!long(2), row.get!string(3));
         all.extensions = instanceRows.loadBindExtensions();
         return all;
-    }
-
-    /// See `WorldDatabase.saveInstance`.
-    void saveInstance(uint id, uint map, long resetTime, ubyte difficulty)
-    {
-        static if (isTbc)
-            characters.execute!("REPLACE INTO instance (id, map, resettime, encountersMask, data, difficulty) "
-                ~ "VALUES (?, ?, ?, 0, '', ?)")(id, map, resetTime, difficulty);
-        else
-            characters.execute!"REPLACE INTO instance (id, map, resettime, encountersMask, data) VALUES (?, ?, ?, 0, '')"(
-                id, map, resetTime);
     }
 
     /// See `WorldDatabase.loadDungeonDifficulty`.
@@ -1875,19 +1877,6 @@ final class CharacterStatements
     {
         static if (isWotlk)
             characters.execute!"UPDATE characters SET raid_difficulty = ? WHERE guid = ?"(difficulty, player);
-    }
-
-    /// See `WorldDatabase.instanceMapOf`.
-    uint instanceMapOf(uint id)
-    {
-        const rows = characters.query!"SELECT map FROM instance WHERE id = ?"(id);
-        return rows.length ? rows[0].get!uint(0) : uint.max;
-    }
-
-    /// See `WorldDatabase.saveInstanceData`.
-    void saveInstanceData(uint id, string data)
-    {
-        characters.execute!"UPDATE instance SET data = ? WHERE id = ?"(data, id);
     }
 
     void saveInstanceChest(const imported!"dmangos.world.data.database".InstanceChestRecord chest)

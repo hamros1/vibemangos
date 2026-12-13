@@ -610,6 +610,9 @@ struct HonorColumns
     ulong knownTitles;      /// 2.4.3's `known_titles`: a bit each (`CharTitles.dbc`'s bit index)
     uint chosenTitle;       /// 2.4.3's `chosen_title`: the bit index of the title shown, 0 for none
     ulong[2] moreTitles;    /// 3.3.5a's `known_titles_2`, `known_titles_3`: bits 64 to 191
+    /// 3.3.5a's `bonus_battle_win_day`: the honor day of its last Random Battleground or Call to Arms win (patch
+    /// 3.3.3: the day's first is worth more)
+    uint bonusWinDay;
 }
 
 /**

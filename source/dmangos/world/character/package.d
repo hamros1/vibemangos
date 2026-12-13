@@ -832,6 +832,12 @@ final class Character : OnlinePlayer, Looter, BattlegroundParticipant, Achieveme
         return state !is null && battlefield.battlegroundBonusHonorHere(honor);
     }
 
+    /// A Random Battleground's or Call to Arms win: whether its first of the day (`arenaPoints` paid then).
+    bool battlegroundFirstBonusWin(uint arenaPoints)
+    {
+        return state !is null && honor.firstBonusWinToday(arenaPoints);
+    }
+
     /// Reputation from its battleground.
     void battlegroundReputation(uint faction, int amount)
     {

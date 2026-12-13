@@ -830,7 +830,7 @@ final class Battlefield
                 return refuse(offlineMember);
             if (env.clientData.teamForRace(race) != myTeam)
                 return refuse(mixedFaction);
-            if (bracketOf(*t, level) != myBracket)
+            if (bracketOf(*t, level) != myBracket || !levelAllowed(*t, level))
                 return refuse(mixedLevels);
             if (deserter)
                 return refuse(memberDeserter);
@@ -839,13 +839,15 @@ final class Battlefield
         }
         services.call!(BattlegroundQueueHost.joinGroup)(BattlegroundGroupJoin(guids, nodes, battlegroundTeam(),
             cast(ubyte) me.state.level, type, desired), (BattlegroundJoinResult r) {
-                enum ubyte alreadyQueued = 6, noSlot = 8;
+                enum ubyte alreadyQueued = 6, noSlot = 8, inRandomQueue = 14, inOtherQueue = 15;
                 if (me.state is null)
                     return;
                 if (r.error == alreadyQueued)
                     refuse(730);
                 else if (r.error == noSlot)
                     refuse(732);
+                else if (r.error == inRandomQueue || r.error == inOtherQueue)
+                    sendGroupJoinedBattleground(-cast(int) r.error);
             });
     }
 
@@ -922,9 +924,11 @@ package(dmangos.world):
         const guid = request.battlemaster, mapId = request.mapId, desired = request.instance;
         const asGroup = request.asGroup != 0;
         const type = battlegroundOfWireId(mapId);
-        if (type == BattlegroundType.none || isArena(type) || type !in env.worldData.battlegroundTemplates
-                || env.settings.hardcore)
+        const t = type in env.worldData.battlegroundTemplates;
+        if (type == BattlegroundType.none || isArena(type) || t is null || env.settings.hardcore)
             return;
+        if (type == BattlegroundType.randomBattleground && !levelAllowed(*t, me.state.level))
+            return; // (3.3.5a's Random Battleground: level 80 only, patch 3.3.3)
         if (battleground_.instance && battlegroundOfMap(me.state.mapId) != BattlegroundType.none)
             return; // already in a battleground
         if (me.npcs.interactable(guid, NpcFlag.battlemaster) is null)

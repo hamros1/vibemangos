@@ -38,6 +38,7 @@ own data. Where a source is only a page summary and not the verbatim text, the i
 | Warsong Gulch: who drops a flag may not take it up again for 3 seconds (Recently Dropped Flag) | 2.3.0 | warsong.d |
 | Warsong Gulch: both flags carried 10 minutes, Focused Assault on the carriers; 15, Brutal Assault | 2.4.0 | warsong.d `assault` |
 | Instance lock extension: a saved ID extended outlasts the reset; an ordinary one expires at it (it locks no more, may be extended again till the next); an expired one goes. In `dmangos_instance_extend` | 3.2.0 | dungeons.d `extendLock`, `carriedPastReset`; grouphandlers.d `CMSG_SET_SAVED_INSTANCE_EXTEND` |
+| Random Battleground: a queue (BattlemasterList 32, groups of 5, level 80) whose match goes to whichever of AV, WSG, AB, EotS enough wait for, at random; not with another queue at once (-14, -15); a win 30 kills' worth of honor and 25 arena points the day's first time, 15 after, a loss 5; the same for a Call to Arms battleground, once either way | 3.3.3 | bgqueue.d `updateRandom`; battleground.d `payBonusBattle`; honor.d `firstBonusWinToday` |
 
 ## Already so
 
@@ -64,8 +65,7 @@ own data. Where a source is only a page summary and not the verbatim text, the i
 - 3.2.2: "A new Battleground will not launch until the maximum number of players on each side are in the queue":
   left out on purpose (a small realm's battlegrounds would never start; the templates' minimums stay).
 
-- 3.3.3's Random Battleground (a queue over the four, its daily first win's honor and arena points, Call to Arms):
-  a queue type of its own; battleground.d is at its size cap.
+- 3.3.3's Random Battleground: Strand of the Ancients and the Isle of Conquest are not in its pool (not played here).
 
 - 3.3.3: honor from kills doubled: 3.3.5a's kill honor is TrinityCore 3.3.5's formula; whether it has the doubling in
   it is not known here. Raid buffs at 100 yards (3.3.3) and Silence diminishing returns (3.0.8): the first from the

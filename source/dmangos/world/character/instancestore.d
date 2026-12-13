@@ -1,11 +1,11 @@
 /**
- * The instance bind rows of the characters database (`character_instance`, `group_instance`, 3.3.5a's
+ * The instance rows of the characters database (`instance`, its binds `character_instance`, `group_instance`, 3.3.5a's
  * `dmangos_instance_extend`), the raids' resets (`instance_reset`) and an instance's rows going: their reading and
  * writing for `CharacterStatements` (`dmangos.world.character.store`), which hands these calls on.
  */
 module dmangos.world.character.instancestore;
 
-import dmangos.clientversion : isWotlk;
+import dmangos.clientversion : isTbc, isWotlk;
 import dmangos.mysql : MySqlConnection;
 import dmangos.world.data.database : BindExtensionRecord;
 
@@ -29,6 +29,30 @@ final class InstanceStatements
                 ~ "ON i.id = c.instance WHERE c.guid = ?")(player))
             binds[row.get!uint(0)] = row.get!uint(1);
         return binds;
+    }
+
+    /// See `WorldDatabase.saveInstance`.
+    void saveInstance(uint id, uint map, long resetTime, ubyte difficulty)
+    {
+        static if (isTbc)
+            characters.execute!("REPLACE INTO instance (id, map, resettime, encountersMask, data, difficulty) "
+                ~ "VALUES (?, ?, ?, 0, '', ?)")(id, map, resetTime, difficulty);
+        else
+            characters.execute!"REPLACE INTO instance (id, map, resettime, encountersMask, data) VALUES (?, ?, ?, 0, '')"(
+                id, map, resetTime);
+    }
+
+    /// See `WorldDatabase.instanceMapOf`.
+    uint instanceMapOf(uint id)
+    {
+        const rows = characters.query!"SELECT map FROM instance WHERE id = ?"(id);
+        return rows.length ? rows[0].get!uint(0) : uint.max;
+    }
+
+    /// See `WorldDatabase.saveInstanceData`.
+    void saveInstanceData(uint id, string data)
+    {
+        characters.execute!"UPDATE instance SET data = ? WHERE id = ?"(data, id);
     }
 
     /// See `WorldDatabase.deleteInstance`.

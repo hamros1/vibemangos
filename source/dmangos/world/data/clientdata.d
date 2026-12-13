@@ -332,12 +332,13 @@ enum totemCategoryFormat = "nxxxxxxxxxxxxxxxxxii";
 struct BattlemasterListEntry
 {
     uint id;
+    uint maxGroupSize; /// the most a group may queue as (the Random Battleground's 5)
     uint minLevel;
     uint maxLevel;
 }
 
-/// ditto (the id, the maps, the type, the name and its flags…, then the levels)
-enum battlemasterListFormat = "n" ~ "xxxxxxxxxxxxxxxxxxxxxxxxxxxxx" ~ "ii";
+/// ditto (the id, the maps, the type, the name and its flags…, the group size, a world state, then the levels)
+enum battlemasterListFormat = "n" ~ "xxxxxxxxxxxxxxxxxxxxxxxxxxx" ~ "ixii";
 
 /// 3.3.5a's `ItemLimitCategory.dbc`: how many items of one category a character may have (mode 0) or wear (1).
 struct ItemLimitCategoryEntry

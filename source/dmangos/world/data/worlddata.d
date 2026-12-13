@@ -1212,39 +1212,16 @@ final class WorldData
     /// 3.3.5a: what the client's data decides: the battlegrounds' levels, the currencies' bits.
     private static void fromWotlkClient(WorldData data, const ClientData client)
     {
-        levelsFromClient(data.battlegroundTemplates, client);
+        {
+            import dmangos.world.instances.battlegrounds : battlegroundLevelsFromClient;
+
+            battlegroundLevelsFromClient(data.battlegroundTemplates, client);
+        }
         foreach (ref currency; client.currencyTypes.rows)
             if (currency.bitIndex >= 1 && currency.bitIndex <= 64)
                 data.currencyBits[currency.itemId] = cast(ubyte) currency.bitIndex;
     }
 
-    /// 3.3.5a: the levels each battleground and arena takes, and its brackets, are the client's
-    /// (BattlemasterList.dbc, PvpDifficulty.dbc): to 80, where the world database's rows stop at 70.
-    private static void levelsFromClient(ref BattlegroundTemplate[ubyte] templates, const ClientData client)
-    {
-        import dmangos.world.instances.bgqueue : battlegroundMaps, BattlegroundType, bracketCount;
-
-        foreach (id, ref t; templates)
-        {
-            if (const e = client.battlemasterList.lookup(id))
-                if (e.maxLevel)
-                {
-                    t.minLevel = cast(ubyte) e.minLevel;
-                    t.maxLevel = cast(ubyte) e.maxLevel;
-                }
-            // "All arenas" takes Nagrand's brackets: every arena's are the same.
-            const uint nagrand = BattlegroundType.nagrandArena; // (not a constant index: 1.12 has no arenas)
-            const map = id == BattlegroundType.allArenas ? (nagrand < battlegroundMaps.length ? battlegroundMaps[nagrand] : 0)
-                : id < battlegroundMaps.length ? battlegroundMaps[id] : 0;
-            foreach (ref const d; client.pvpDifficulties.rows)
-                if (map && d.map == map && d.bracket < bracketCount && d.minLevel <= t.maxLevel)
-                {
-                    t.brackets[d.bracket] = [cast(ubyte) d.minLevel, cast(ubyte)(d.maxLevel < t.maxLevel ? d.maxLevel : t.maxLevel)];
-                    if (d.bracket >= t.bracketsKnown)
-                        t.bracketsKnown = cast(ubyte)(d.bracket + 1);
-                }
-        }
-    }
     /// `gameobject_def`: the game object templates.
     private void loadGameObjectTemplates(MySqlConnection world)
     {

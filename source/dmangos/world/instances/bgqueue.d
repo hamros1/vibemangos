@@ -47,17 +47,30 @@ enum BattlegroundType : ubyte
     strandOfTheAncients = 9, /// 3.3.5a's (not yet played: no map)
     dalaranSewers = 10,      /// 3.3.5a's arenas
     ringOfValor = 11,        /// (not yet played: its start is its lifts')
+    /// 3.3.5a's Random Battleground (patch 3.3.3; `BattlemasterList.dbc` 32, `randomWireId`): a queue whose matches
+    /// go to one of its battlegrounds (`randomPool`), as `allArenas`' to one of the arenas
+    randomBattleground = 12,
 }
 
 /// The types each version knows (an array's length).
-enum uint battlegroundTypeCount = isWotlk ? 12
+enum uint battlegroundTypeCount = isWotlk ? 13
     : isTbc ? 9 : 4;
+
+/// 3.3.5a: the Random Battleground's number in the client (`BattlemasterList.dbc`).
+enum uint randomWireId = 32;
+
+/// 3.3.5a: the battlegrounds a Random Battleground match may go to: `BattlemasterList.dbc` 32's maps played here (Strand
+/// of the Ancients and the Isle of Conquest not yet), and the level it takes ("only available for level 80 characters").
+immutable BattlegroundType[] randomPool = [BattlegroundType.alteracValley, BattlegroundType.warsongGulch,
+    BattlegroundType.arathiBasin, BattlegroundType.eyeOfTheStorm];
+/// ditto
+enum uint randomLevel = 80;
 
 /// Each type's map.
 immutable uint[battlegroundTypeCount] battlegroundMaps = () {
     uint[battlegroundTypeCount] maps;
     static if (isWotlk)
-        maps = [0, 30, 489, 529, 559, 562, 0, 566, 572, 0, 617, 0];
+        maps = [0, 30, 489, 529, 559, 562, 0, 566, 572, 0, 617, 0, 0];
     else static if (isTbc)
         maps = [0, 30, 489, 529, 559, 562, 0, 566, 572];
     else
@@ -91,12 +104,16 @@ enum Duration arenaRatingDiscard = 10.minutes;
  */
 uint battlegroundWireId(BattlegroundType type) pure nothrow @nogc @safe
 {
+    if (isWotlk && type == BattlegroundType.randomBattleground)
+        return randomWireId;
     return isTbc ? type : battlegroundMaps[type];
 }
 
 /// ditto: the battleground the client named; `none` if it is none
 BattlegroundType battlegroundOfWireId(uint id) pure nothrow @nogc @safe
 {
+    if (isWotlk && id == randomWireId)
+        return BattlegroundType.randomBattleground;
     static if (isTbc)
         return id > 0 && id < battlegroundMaps.length && (battlegroundMaps[id] || id == BattlegroundType.allArenas)
             ? cast(BattlegroundType) id : BattlegroundType.none;
@@ -251,6 +268,16 @@ final class BattlegroundQueue
         MonoTime made;
         ulong mapEpoch;         /// the map grant which reported the live copy
         ArenaMatch arena;       /// 2.4.3: an arena's match (`arenaType` 0: a battleground)
+        bool random;            /// 3.3.5a: a Random Battleground match, filled from that queue's bracket `randomBracket`
+        ubyte randomBracket;
+
+        /// The queue it takes its players from, and that queue's bracket.
+        BattlegroundType queue() const pure nothrow @nogc @safe
+        {
+            return arena.arenaType ? BattlegroundType.allArenas : random ? BattlegroundType.randomBattleground : type;
+        }
+        /// ditto
+        ubyte queueBracket() const pure nothrow @nogc @safe { return random ? randomBracket : bracket; }
     }
 
     /// An arena match: its size, whether rated, and each side's team (gold 0, green 1) and rating.
@@ -424,6 +451,11 @@ final class BattlegroundQueue
                 arena.copies ~= SavedArena.Copy(copy.instance, copy.arena);
         encode(bytes, arena);
         encode(bytes, arenaTesting);
+        SavedMapEpoch[] randomCopies; // 3.3.5a's Random Battleground matches: each its queue bracket (as `epoch`)
+        foreach (ref copy; running)
+            if (copy.random)
+                randomCopies ~= SavedMapEpoch(copy.instance, copy.randomBracket);
+        encode(bytes, randomCopies);
         return bytes;
     }
 
@@ -500,6 +532,15 @@ final class BattlegroundQueue
         }
         if (bytes.length) // (saved before arena testing: off)
             decode(bytes, arenaTesting);
+        SavedMapEpoch[] randomCopies;
+        if (bytes.length) // (saved before the Random Battleground: none)
+            decode(bytes, randomCopies);
+        foreach (ref r; randomCopies)
+            if (auto copy = r.instance in running)
+            {
+                copy.random = true;
+                copy.randomBracket = cast(ubyte) r.epoch;
+            }
         foreach (ref lost; state.lost)
             lostNodes[lost.key] = now + lost.deadline.hnsecs;
         waitTimes = state.waitTimes_;
@@ -544,6 +585,8 @@ final class BattlegroundQueue
         if (t is null || team > 1 || isArena(type))
             return;
         nodes[guid] = node;
+        if (const refused = randomConflict(guid, type))
+            return send(guid, groupJoinedBattleground(-cast(int) refused));
         tickets.require(guid, (Ticket[queueSlots]).init);
         int slot = -1;
         foreach (i, ref s; tickets[guid][0 .. usableSlots])
@@ -574,6 +617,26 @@ final class BattlegroundQueue
         ok = 0,
         memberAlreadyInQueue = 6,
         allQueuesUsed = 8,
+        inRandomQueue = 14,  /// 3.3.5a: "Can't do that while in a Random Battleground queue" (TrinityCore 3.3.5's
+        inOtherQueue = 15,   /// ERR_IN_RANDOM_BG, ERR_IN_NON_RANDOM_BG, negated in SMSG_GROUP_JOINED_BATTLEGROUND)
+    }
+
+    /**
+     * 3.3.5a (patch 3.3.3): "players may not queue for specific Battlegrounds and a random Battleground simultaneously":
+     * the refusal of `guid` joining `type`, else `ok`.
+     */
+    private JoinError randomConflict(ulong guid, BattlegroundType type) const
+    {
+        if (auto mine = guid in tickets)
+            foreach (ref s; (*mine)[0 .. usableSlots])
+                if (isWotlk && s.type != BattlegroundType.none && s.type != type)
+                {
+                    if (s.type == BattlegroundType.randomBattleground)
+                        return JoinError.inRandomQueue;
+                    if (type == BattlegroundType.randomBattleground)
+                        return JoinError.inOtherQueue;
+                }
+        return JoinError.ok;
     }
 
     /**
@@ -591,6 +654,8 @@ final class BattlegroundQueue
         {
             if (slotOf(p, type) >= 0)
                 return JoinError.memberAlreadyInQueue;
+            if (const refused = randomConflict(p, type))
+                return refused;
             if (auto mine = p in tickets)
             {
                 bool free;
@@ -850,7 +915,7 @@ final class BattlegroundQueue
         const bracket = bracketOf(*t, level);
         uint[] ids;
         foreach (ref copy; running)
-            if (copy.type == type && copy.bracket == bracket && copy.status < BattlegroundStatus.waitLeave)
+            if (copy.type == type && copy.bracket == bracket && copy.status < BattlegroundStatus.waitLeave && !copy.random)
                 ids ~= copy.clientId;
         import std.algorithm.sorting : sort;
 
@@ -876,7 +941,7 @@ final class BattlegroundQueue
                 }
         forgetIfIdle(guid);
         if (copy !is null && copy.status < BattlegroundStatus.waitLeave)
-            update(copy.type, copy.bracket);
+            update(copy.queue, copy.queueBracket);
     }
 
     /// From the copy's node: copy `instance` started, ended (`waitLeave`) or closed (`none`).
@@ -887,8 +952,7 @@ final class BattlegroundQueue
             return;
         if (status == BattlegroundStatus.none)
         {
-            const type = copy.arena.arenaType ? BattlegroundType.allArenas : copy.type;
-            const bracket = copy.bracket;
+            const type = copy.queue, bracket = copy.queueBracket;
             const arenaType = copy.arena.arenaType;
             running.remove(instance);
             foreach (guid; tickets.keys)
@@ -940,8 +1004,7 @@ final class BattlegroundQueue
         if (auto copy = instance in running)
         {
             uint waitingFor;
-            const queue = copy.arena.arenaType ? BattlegroundType.allArenas : copy.type;
-            foreach (ref byTeam; waiting[queue][copy.bracket])
+            foreach (ref byTeam; waiting[copy.queue][copy.queueBracket])
                 foreach (g; byTeam)
                     if (g.invitedTo == instance)
                         waitingFor += cast(uint) g.players.length;
@@ -960,7 +1023,7 @@ final class BattlegroundQueue
         testing = true;
         scope (exit)
             testing = was;
-        foreach (type; 1 .. 4)
+        foreach (type; [1, 2, 3] ~ (isWotlk ? [cast(int) BattlegroundType.randomBattleground] : null))
             foreach (bracket; 0 .. bracketCount)
                 if (waiting[type][bracket][0].length || waiting[type][bracket][1].length)
                     update(cast(BattlegroundType) type, cast(ubyte) bracket);
@@ -1069,7 +1132,12 @@ private:
     {
         typeof(return) a;
         if (!arenaType)
+        {
+            if (auto copy = instance in running) // a Random Battleground match's map, once it has one
+                if (copy.random)
+                    a.map = battlegroundMaps[copy.type];
             return a;
+        }
         a.arenaType = arenaType;
         if (auto copy = instance in running)
         {
@@ -1218,38 +1286,98 @@ private:
     /// A queue's turn: running copies filled, then a new one made if enough wait.
     void update(BattlegroundType type, ubyte bracket)
     {
+        if (isWotlk && type == BattlegroundType.randomBattleground)
+            return updateRandom(bracket);
         const t = type in templates;
         if (t is null || isArena(type)) // (an arena's queue is `updateArena`'s; its copies take nobody new)
             return;
         auto lists = &waiting[type][bracket];
         // Running copies with room first, the oldest made first.
         foreach (instance; runningOf(type, bracket))
-        {
-            auto copy = &running[instance];
-            if (copy.status != BattlegroundStatus.waitJoin && copy.status != BattlegroundStatus.inProgress)
-                continue;
-            foreach (team; 0 .. 2)
+            if (!running[instance].random)
+                fillCopy(*lists, running[instance], *t);
+        // A new copy: both teams' first groups, up to enough of each.
+        if (sameFactionAfter > Duration.zero && type != BattlegroundType.alteracValley)
+            sameFactionSides(*lists, testing ? 1 : t.minPerTeam);
+        Waiting[][2] pools;
+        uint instance;
+        if (!chooseSides(*lists, *t, pools) || newInstanceId is null || !newInstanceId(instance) || instance == 0)
+            return; // too few, or no id now: tried again on the next change
+        running[instance] = Running(instance, type, bracket, freeClientId(type, bracket), [0, 0],
+            BattlegroundStatus.waitJoin, clock());
+        foreach (team; 0 .. 2)
+            foreach (g; pools[team])
+                invite(g, running[instance]);
+    }
+
+    /**
+     * 3.3.5a: the Random Battleground's turn (patch 3.3.3): its matches with room filled from its queue, then, if
+     * enough wait for any of `randomPool`'s battlegrounds (by each one's template), a new match on one of those at
+     * random. Its players are not told which until they are invited (the map, to go there).
+     */
+    void updateRandom(ubyte bracket)
+    {
+      static if (isWotlk)
+      {
+        import std.algorithm.sorting : sort;
+        import std.random : uniform;
+
+        auto lists = &waiting[BattlegroundType.randomBattleground][bracket];
+        foreach (instance; running.keys.sort)
+            if (running[instance].random && running[instance].randomBracket == bracket)
+                if (const t = running[instance].type in templates)
+                    fillCopy(*lists, running[instance], *t);
+        BattlegroundType[] ready;
+        Waiting[][2][] sides;
+        foreach (type; randomPool)
+            if (const t = type in templates)
             {
-                uint room = copy.invited[team] < t.maxPerTeam ? t.maxPerTeam - copy.invited[team] : 0;
-                foreach (g; (*lists)[team])
+                Waiting[][2] pools;
+                if (chooseSides(*lists, *t, pools))
                 {
-                    if (room == 0)
-                        break;
-                    if (g.invitedTo || (g.desired && g.desired != copy.clientId) || g.players.length > room)
-                        continue;
-                    invite(g, *copy);
-                    room -= cast(uint) g.players.length;
+                    ready ~= type;
+                    sides ~= pools;
                 }
             }
+        uint instance;
+        if (!ready.length || newInstanceId is null || !newInstanceId(instance) || instance == 0)
+            return;
+        const pick = uniform(0, ready.length), type = ready[pick], b = bracketOf(templates[type], randomLevel);
+        running[instance] = Running(instance, type, b, freeClientId(type, b), [0, 0], BattlegroundStatus.waitJoin,
+            clock(), 0, ArenaMatch.init, random: true, randomBracket: bracket);
+        foreach (team; 0 .. 2)
+            foreach (g; sides[pick][team])
+                invite(g, running[instance]);
+      }
+    }
+
+    /// Copy `copy`'s room on each team, by template `t`, filled from `lists`' groups that fit, the oldest first.
+    private void fillCopy(ref Waiting[][2] lists, ref Running copy, const ref BattlegroundTemplate t)
+    {
+        if (copy.status != BattlegroundStatus.waitJoin && copy.status != BattlegroundStatus.inProgress)
+            return;
+        foreach (team; 0 .. 2)
+        {
+            uint room = copy.invited[team] < t.maxPerTeam ? t.maxPerTeam - copy.invited[team] : 0;
+            foreach (g; lists[team])
+            {
+                if (room == 0)
+                    break;
+                if (g.invitedTo || (g.desired && g.desired != copy.clientId) || g.players.length > room)
+                    continue;
+                invite(g, copy);
+                room -= cast(uint) g.players.length;
+            }
         }
-        // A new copy: both teams' first groups, up to enough of each.
+    }
+
+    /// A new copy's sides from `lists`, by template `t`: each team's first groups, up to enough; false if too few.
+    private bool chooseSides(ref Waiting[][2] lists, const ref BattlegroundTemplate t, out Waiting[][2] pools)
+    {
         const least = testing ? 1 : t.minPerTeam;
-        if (sameFactionAfter > Duration.zero && type != BattlegroundType.alteracValley)
-            sameFactionSides(*lists, least);
-        Waiting[][2] pools;
         uint[2] counts;
         foreach (team; 0 .. 2)
-            foreach (g; (*lists)[team])
+            foreach (g; lists[team])
             {
                 if (counts[team] >= least)
                     break;
@@ -1258,17 +1386,7 @@ private:
                 pools[team] ~= g;
                 counts[team] += cast(uint) g.players.length;
             }
-        const enough = testing ? counts[0] + counts[1] > 0 : counts[0] >= least && counts[1] >= least;
-        if (!enough)
-            return;
-        uint instance;
-        if (newInstanceId is null || !newInstanceId(instance) || instance == 0)
-            return; // no id now: tried again on the next change
-        running[instance] = Running(instance, type, bracket, freeClientId(type, bracket), [0, 0],
-            BattlegroundStatus.waitJoin, clock());
-        foreach (team; 0 .. 2)
-            foreach (g; pools[team])
-                invite(g, running[instance]);
+        return testing ? counts[0] + counts[1] > 0 : counts[0] >= least && counts[1] >= least;
     }
 
     /**
@@ -1615,6 +1733,12 @@ struct BattlegroundInstance
     uint instance;
 }
 
+/// 3.3.5a: whether a copy is a Random Battleground match.
+struct BattlegroundRandomMatch
+{
+    bool random;
+}
+
 /// How many are invited to a copy and not in it yet.
 struct BattlegroundInvited
 {
@@ -1720,6 +1844,13 @@ struct BattlegroundQueueHost
         if (auto copy = r.instance in queue.running)
             return copy.arena;
         return BattlegroundQueue.ArenaMatch.init;
+    }
+
+    /// 3.3.5a: whether copy `instance` is a Random Battleground match (its node asks when it makes it).
+    @Call BattlegroundRandomMatch randomMatch(const ref BattlegroundInstance r)
+    {
+        const copy = r.instance in queue.running;
+        return BattlegroundRandomMatch(copy !is null && copy.random);
     }
 
     /// 2.4.3: see `BattlegroundQueue.joinArena`.

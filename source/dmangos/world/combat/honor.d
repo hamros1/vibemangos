@@ -555,6 +555,22 @@ final class Honor
         honorStored.arenaCurrency = withinArenaCap(cast(long) honorStored.arenaCurrency + by);
     }
 
+    /**
+     * 3.3.5a (patch 3.3.3): a Random Battleground or Call to Arms battleground won: whether it is the player's first
+     * such win of the day, which is then recorded, `arenaPoints` paid with it.
+     */
+    package(dmangos.world) bool firstBonusWinToday(uint arenaPoints)
+    {
+        const today = honorDay(honorToday());
+        if (honorStored.bonusWinDay == today)
+            return false;
+        honorStored.bonusWinDay = today;
+        modifyArenaCurrency(arenaPoints);
+        save();
+        update();
+        return true;
+    }
+
     /// ditto: what the player has
     package(dmangos.world) @property uint honorCurrency() const { return honorStored.honorCurrency; }
     /// ditto
