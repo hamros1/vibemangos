@@ -207,8 +207,10 @@ package(dmangos.world):
                 return moveToOwner(owner, mapId, destination, toInstance);
         }
 
-        // A raid's lockout: bound to another copy than the group's, it does not go in.
-        if (me.state.mapId != mapId && toInstance == uint.max && dungeons.lockedOutOfGroupRaid(me.state.guid, mapId))
+        // A raid's lockout: bound to another copy than the group's, or than the one it is taken to (a summons), it does
+        // not go in.
+        if (me.state.mapId != mapId && (toInstance == uint.max ? dungeons.lockedOutOfGroupRaid(me.state.guid, mapId)
+                : !me.allowsStaff("staff.game_master") && dungeons.lockedOutOfCopy(me.state.guid, mapId, toInstance)))
             return refuse(mapId);
 
         // The client goes on with no movement flags. Another copy of the same dungeon is another map.
@@ -1113,6 +1115,11 @@ unittest
     anduin.read();
     assert(!anduin.session.character.travel.commandTeleport(mapMoltenCore, Position(1, 1, 1)), "locked out");
     assert(opcodesOf(anduin.read()) == [Opcode.SMSG_TRANSFER_ABORTED]);
+    // Nor taken into hers (a summons: TrinityCore issue 20568); she goes into her own.
+    assert(!anduin.session.character.travel.teleportTo(mapMoltenCore, Position(1, 1, 1), null, hers), "summoned");
+    assert(opcodesOf(anduin.read()) == [Opcode.SMSG_TRANSFER_ABORTED]);
+    assert(!context.dungeons.lockedOutOfCopy(8, mapMoltenCore, hers));
+    assert(context.dungeons.lockedOutOfCopy(7, mapMoltenCore, hers));
 
     // A restart: the copies, binds and dead are read back.
     auto again = newCreationContext(db);

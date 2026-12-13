@@ -48,6 +48,8 @@ final class PlayerMovement
     // The movement check: where the player was, and when.
     package(dmangos.world) Position checkpoint;
     package(dmangos.world) MonoTime checkpointTime;
+    /// Where a root or stun found the player (NaN: none holds it): a client moving on from there is put back.
+    private Position heldAt = Position(float.nan, float.nan, float.nan);
     private Position groupPositionAt; // where group members out of sight last heard the player was
 
     ///
@@ -120,7 +122,7 @@ final class PlayerMovement
         // On a ship or an elevator the player moves with it: not checked, and checked afresh once off.
         if (movement.has(MovementFlags.onTransport))
             checkpoint = p, checkpointTime = env.now();
-        else if (!followsSpellPull(movement, opcode) && !passesSpeedCheck(p))
+        else if (!followsSpellPull(movement, opcode) && (!passesHold(movement) || !passesSpeedCheck(p)))
             return false;
         alignedElevator = 0; // a fresh client position or offset must be checked before following it
         me.state.movement = movement;
@@ -402,6 +404,33 @@ final class PlayerMovement
             checkpointTime = now;
         }
         return true;
+    }
+
+    /**
+     * Whether a move is allowed while a root or stun holds the player (TrinityCore issue 29565: a client ignoring
+     * `SMSG_FORCE_MOVE_ROOT` walked on). From where the hold found it, the client may still be a little ahead (the
+     * order on its way: `heldSlack`), and may fall; further, it is put back there.
+     */
+    bool passesHold(const ref MovementInfo movement)
+    {
+        import std.math : isNaN;
+        import dmangos.world.spells.ids : AuraType;
+
+        enum float heldSlack = 3;
+        const held = me.state.auras.has(AuraType.modStun) || me.state.auras.has(AuraType.modRoot);
+        if (!held || me.isStaff)
+        {
+            heldAt.x = float.nan;
+            return true;
+        }
+        if (heldAt.x.isNaN)
+            heldAt = me.state.position;
+        if (movement.flags & (MovementFlags.jumping | MovementFlags.fallingFar)
+            || distance2d(heldAt, movement.position) <= heldSlack)
+            return true;
+        warning!"%s: '%s' moved while rooted or stunned; put back"(me.remoteAddress, me.state.name);
+        me.travel.teleportTo(me.state.mapId, heldAt);
+        return false;
     }
 
     /// Starts the movement check afresh at the player's position: at login and after teleports.

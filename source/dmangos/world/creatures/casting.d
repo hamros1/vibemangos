@@ -338,11 +338,12 @@ mixin template CreatureCasting()
     {
         import dmangos.world.core.context : WorldContext;
         import dmangos.world.spells.casting : duration;
+        import dmangos.world.spells : needsLineOfSight;
 
         auto caster = spellCaster();
         const ms = caster.modDuration(spell, duration(*spell, lore.clientData, caster.level));
         if ((ms <= 0 && !(ms < 0 && named && permanentNamedCreatureVisual(spell.id)))
-            || !world_.inLineOfSight(me.position, target.position))
+            || (needsLineOfSight(*spell) && !world_.inLineOfSight(me.position, target.position)))
             return false;
         if (!me.spline.finalized)
             stopMoving(me, world_);
@@ -489,10 +490,10 @@ mixin template CreatureCasting()
     private bool canMaintainCreatureChannel(const(SpellInfo)* spell, UnitRef target, bool named)
     {
         import dmangos.world.spells.scripttargets : namedCreatureRange;
-
+        import dmangos.world.spells : needsLineOfSight;
         const at = target.position, from = me.position;
         if (!target.alive || (!me.spline.finalized && (spell.casting.channelInterruptFlags & 0x08))
-            || !world_.inLineOfSight(from, at))
+            || (needsLineOfSight(*spell) && !world_.inLineOfSight(from, at)))
             return false;
         if (!named)
             return isMissileTarget(target) && creatureTargetInRange(spell, me.fighter, target.fighter, lore.clientData);
@@ -1046,6 +1047,7 @@ mixin template CreatureCasting()
 
     private ulong[] targetsFor(const(SpellInfo)* spell, size_t i, ulong target)
     {
+        import dmangos.world.spells : needsLineOfSight;
         import dmangos.world.spells.scripttargets : excludedAreaTarget;
 
         const a = spell.implicitTargetA[i], b = spell.casting.implicitTargetB[i];
@@ -1069,9 +1071,8 @@ mixin template CreatureCasting()
         const coneDegrees = spellCone(lore is null ? null : lore.worldData, spell.id);
         if (area || cone)
         {
-            // Around its target, unless it is at its own place: itself, its source, or the destination at itself
-            // (`TARGET_LOCATION_CASTER_DEST`: a creature's cast at a unit gives no destination, so CMaNGOS sets it
-            // at the caster).
+            // Around its target, unless at its own place: itself, its source, or the destination at itself (target 18,
+            // `TARGET_LOCATION_CASTER_DEST`: a creature's cast at a unit gives none, so CMaNGOS sets it at the caster).
             auto center = castCenter();
             if (area && !aroundItself && a != ImplicitTarget.casterSource && a != ImplicitTarget.caster
                     && a != ImplicitTarget.locationCasterDest && target != me.guid)
@@ -1105,10 +1106,10 @@ mixin template CreatureCasting()
                 }
                 else if (!canAttack(relating, u.relating, me.client))
                     return false;
-                // Only what its centre sees (`SpellRule.areaSeenFromCenter`: Frost Breath and the ice blocks).
-                const f = u.fighter;
-                return !rule.areaSeenFromCenter || (world_.inLineOfSight(center, u.position)
-                    && (!f.stealthed || detects(me.fighter, f, r)));
+                // Only what its centre sees (Ex2 0x4: anything); for some, what it detects (Frost Breath, ice blocks).
+                const f = u.fighter, seen = needsLineOfSight(*spell) || rule.areaSeenFromCenter;
+                return (!seen || world_.inLineOfSight(center, u.position))
+                    && (!rule.areaSeenFromCenter || !f.stealthed || detects(me.fighter, f, r));
             }
             auto found = unitsInArea(world_, center, r, cone, coneDegrees, me.position,
                 excludedAreaTarget(spell.id, i, target), &enemy);
@@ -1148,7 +1149,7 @@ mixin template CreatureCasting()
 
                     bool friend(UnitRef u)
                     {
-                        if (!u.alive)
+                        if (!u.alive || (needsLineOfSight(*spell) && !world_.inLineOfSight(center, u.position)))
                             return false;
                         if (u.kind == UnitKind.creature)
                             return u.creature is me
@@ -1286,7 +1287,6 @@ mixin template CreatureCasting()
         // `prepareEffects`:
         SpellCast c;
     }
-
 
     /**
      * The spell goes off (`SMSG_SPELL_GO` with who it hit and missed) and its effects happen to each target, in

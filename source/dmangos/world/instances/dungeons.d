@@ -297,7 +297,8 @@ final class Dungeons
         enum ubyte abortMaxPlayers = 0x01, abortNotFound = 0x02;
         if (!instanceable(mapId) || !hostsDungeon(mapId))
             return abortNotFound;
-        if (toInstance == uint.max && lockedOutOfGroupRaid(player, mapId))
+        if (toInstance == uint.max ? lockedOutOfGroupRaid(player, mapId)
+                : !gameMaster && lockedOutOfCopy(player, mapId, toInstance))
             return abortNotFound;
         const instance = toInstance != uint.max ? toInstance : boundInstance(player, mapId);
         if (instance && !gameMaster)
@@ -342,15 +343,23 @@ final class Dungeons
      */
     bool lockedOutOfGroupRaid(ulong player, uint mapId)
     {
+        auto group = context.groups.of(player);
+        if (group is null)
+            return false;
+        const key = bindKey(mapId, difficultyFor(player, mapId));
+        return lockedOutOfCopy(player, mapId, groupBinds.get(group.leader, null).get(key, 0));
+    }
+
+    /// Whether `player`'s own bind keeps it out of copy `copy` of `mapId`: bound to another (a summons into the
+    /// summoner's copy: TrinityCore issue 20568), as for the group's (`lockedOutOfGroupRaid`).
+    bool lockedOutOfCopy(ulong player, uint mapId, uint copy)
+    {
         const entry = env.clientData.maps.lookup(mapId);
         const difficulty = difficultyFor(player, mapId), heroic = difficulty != 0, key = bindKey(mapId, difficulty);
         if (entry is null || !(entry.isRaid || heroic || hardcoreLocked(player)) || !instanceable(mapId))
             return false;
-        auto group = context.groups.of(player);
-        if (group is null)
-            return false;
-        const mine = playerBinds.get(player, null).get(key, 0), theirs = groupBinds.get(group.leader, null).get(key, 0);
-        return mine && theirs && mine != theirs && mine in instances && theirs in instances
+        const mine = playerBinds.get(player, null).get(key, 0);
+        return mine && copy && mine != copy && mine in instances && copy in instances
             && (entry.isRaid || instances[mine].resetAt); // (a heroic copy: once its first boss died)
     }
 

@@ -29,6 +29,14 @@ enum uint spellAttrPassive = 0x00000040;
 enum uint spellAttrDoNotDisplay = 0x00000080;
 /// An `AttributesEx` bit: the spell is cast when learned.
 enum uint spellAttrExCastWhenLearned = 0x80000000;
+/// An `AttributesEx2` bit: the spell needs no line of sight, to its target or from its area's centre (all three
+/// versions' Spell.dbc; TrinityCore `SPELL_ATTR2_IGNORE_LINE_OF_SIGHT`, CMaNGOS `SPELL_ATTR_EX2_IGNORE_LOS`).
+enum uint spellAttrEx2IgnoreLineOfSight = 0x00000004;
+/// ditto: whether `spell` needs line of sight.
+bool needsLineOfSight(S)(const ref S spell) pure nothrow @nogc @safe
+{
+    return !(spell.attributesEx2 & spellAttrEx2IgnoreLineOfSight);
+}
 /// An `AttributesEx2` bit: the spell may be cast while not shapeshifted.
 enum uint spellAttrEx2AllowWhileNotShapeshifted = 0x00080000;
 /// An implicit target: the caster's pet.

@@ -5,6 +5,7 @@
  */
 module dmangos.world.spells.targeting;
 
+import dmangos.world.spells : needsLineOfSight;
 import dmangos.clientversion : isWotlk;
 import dmangos.world.character : Character, PlayerDirectory;
 import dmangos.world.cluster.hooks : ClusterHooks;
@@ -147,9 +148,10 @@ final class SpellTargeting
         import dmangos.world.spells.scripttargets : inSpellCone, spellCone;
 
         const coneDegrees = spellCone(env.worldData, spell.id);
+        const seen = needsLineOfSight(*spell); // only what its centre sees (Ex2 0x4: anything there)
         bool within(Position p)
         {
-            if (p.distanceSq(center) > r * r)
+            if (p.distanceSq(center) > r * r || (seen && !me.map.inLineOfSight(center, p)))
                 return false;
             if (kind != ImplicitTarget.enemiesInCone)
                 return true;
@@ -179,6 +181,8 @@ final class SpellTargeting
             // Its enemies there: the creatures it may hurt, and the players it may fight (a duel's, an enemy faction's).
             bool enemy(UnitRef u)
             {
+                if (seen && !me.map.inLineOfSight(center, u.position))
+                    return false;
                 if (u.kind == UnitKind.creature)
                     return spellEnemy(u.creature);
                 auto other = enemyPlayer(u.combatGuid);

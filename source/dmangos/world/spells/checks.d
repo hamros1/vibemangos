@@ -6,6 +6,7 @@
  */
 module dmangos.world.spells.checks;
 
+import dmangos.world.spells : needsLineOfSight;
 import std.typecons : Flag, No, Yes;
 
 import dmangos.world.spells.ids;
@@ -630,7 +631,7 @@ package(dmangos.world):
             runs(me.state.movement.flags) && runs(targetMoves), targetIsPlayer);
         if (inRange != SpellCastResult.ok)
             return inRange;
-        if (!me.map.inLineOfSight(p, at))
+        if (needsLineOfSight(*spell) && !me.map.inLineOfSight(p, at))
             return SpellCastResult.lineOfSight;
         return SpellCastResult.ok;
     }
