@@ -60,6 +60,19 @@ bool targetHealthAllows(const(SpellInfo)* spell, uint health, uint maxHealth) pu
     return maxHealth && health * 100UL <= cast(ulong) maxHealth * spell.simpleValue(1);
 }
 
+/**
+ * Fiery Payback: "melee and ranged attacks made against you when below 35% health have a chance to disarm the enemy's
+ * main hand and ranged weapons" (its tooltip): whether an aura of `spell` may proc with its holder at `health` of
+ * `maxHealth` (true: not Fiery Payback's disarm, 64349 or 64350).
+ */
+bool ownHealthAllows(const(SpellInfo)* spell, uint health, uint maxHealth) pure nothrow @nogc @safe
+{
+    enum belowPercent = 35;
+    if (spell.id != 64_349 && spell.id != 64_350)
+        return true;
+    return health * 100UL < cast(ulong) maxHealth * belowPercent;
+}
+
 /// Whether `values` has `value`.
 private bool canFindValue(T, V)(const(T)[] values, V value) pure nothrow @nogc @safe
 {
@@ -148,6 +161,9 @@ unittest
     SpellInfo other;
     other.id = 1;
     assert(targetHealthAllows(&other, 100, 100));
+    SpellInfo payback;
+    payback.id = 64_349;
+    assert(ownHealthAllows(&payback, 34, 100) && !ownHealthAllows(&payback, 35, 100) && ownHealthAllows(&other, 100, 100));
 
     static struct Spell { uint id; }
     static struct Aura { const(Spell)* spell; int[3] amount; }

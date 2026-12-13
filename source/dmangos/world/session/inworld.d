@@ -846,6 +846,7 @@ private:
 
         achievements.update(elapsedMs);
         tellConverted(this, state.runes.update(elapsedMs)); // (a talent's death runes' time up)
+        classRules.healthStatePassives(); // (Fiery Payback's, below 35% health)
     }
 
     /**

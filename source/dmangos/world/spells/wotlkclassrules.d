@@ -85,19 +85,25 @@ float killCommandFactor(ref Caster caster)
 }
 
 /// A shield `aura` on `shielded` went, spent or dispelled: Rapture's mana, by its priest while here (a Power Word:
-/// Shield's: the priest's family's 0x1 on an absorb).
+/// Shield's: the priest's family's 0x1 on an absorb); Shattered Barrier's freeze, by its mage (an Ice Barrier's).
 void shieldGone(M, U, A)(M map, U shielded, const A aura)
 {
     import dmangos.world.combat.unit : UnitKind;
     import dmangos.world.spells.auras : AuraType;
 
-    enum uint priest = 6;
-    if (aura.spell.casting.spellFamilyName != priest || !(aura.spell.casting.spellFamilyFlags & 0x1)
-            || !aura.has(AuraType.schoolAbsorb))
+    enum uint priest = 6, mage = 3;
+    enum ulong iceBarrier = 0x1_0000_0000;
+    const family = aura.spell.casting.spellFamilyName, flags = aura.spell.casting.spellFamilyFlags;
+    const shield = (family == priest && (flags & 0x1)) || (family == mage && (flags & iceBarrier));
+    if (!aura.has(AuraType.schoolAbsorb) || !shield)
         return;
     auto caster = map.unit(aura.caster);
-    if (caster && caster.kind == UnitKind.player && caster.session.state !is null)
+    if (!caster || caster.kind != UnitKind.player || caster.session.state is null)
+        return;
+    if (family == priest)
         caster.session.classRules.rapture(shielded);
+    else
+        caster.session.classRules.shatteredBarrier();
 }
 
 /// A shaman's Flame Shock `aura` dispelled from its target: Lava Flows' haste, its caster here.
@@ -1958,6 +1964,46 @@ mixin template WotlkClassRules()
             if (reduction < glyphed.amount[0])
                 reduction = glyphed.amount[0];
         return -cast(int) reduction;
+    }
+
+    /**
+     * The passives that need their holder below 35% health (their `CasterAuraState`, 13: Fiery Payback's 44440 and
+     * 44441, "When below 35% health all damage taken is reduced by $s1% and your Pyroblast spell's cast time is
+     * reduced": its tooltip) on as this player is there, off as it is not (`Unit::ModifyAuraState`'s passives; the
+     * state is worked out as asked here, never set, so the tick looks).
+     */
+    package(dmangos.world) void healthStatePassives()
+    {
+        static immutable uint[] passives = [44_440, 44_441];
+        if (me.state is null || me.state.classId != PlayerClass.mage)
+            return;
+        const values = &me.state.values;
+        const below = me.state.alive && values.health * 100UL < values.maxHealth * 35UL;
+        foreach (passive; passives)
+        {
+            if (!me.state.knowsSpell(passive))
+                continue;
+            auto had = me.state.auras.find(passive);
+            if (below && had is null)
+                castCustom(passive, me.state.guid);
+            else if (!below && had !is null)
+                me.auras.removeAura(had);
+        }
+    }
+
+    /// Shattered Barrier: "Gives your Ice Barrier spell a $h% chance to freeze all enemies within $55080a1 yds for
+    /// $55080d when it is destroyed" (its tooltip): this mage's Ice Barrier broke or was dispelled.
+    package(dmangos.world) void shatteredBarrier()
+    {
+        enum uint freeze = 55_080;
+        static immutable uint[] ranks = [44_745, 54_787];
+        foreach (rank; ranks)
+            if (auto talent = me.state.auras.find(rank))
+            {
+                if (uniform01(me.map.random) * 100 < talent.spell.casting.procChance)
+                    castCustom(freeze, me.state.guid);
+                return;
+            }
     }
 
     /// Sudden Doom's proc at `hit` on `other`: a Blood Strike's or Heart Strike's that landed casts the Death Knight's

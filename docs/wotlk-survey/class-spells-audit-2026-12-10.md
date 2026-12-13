@@ -231,7 +231,8 @@ The owner asked for all of these to be fixed (2026-12-10). Fixed so far:
     - Shatter was already 17/34/50 (C3).
     - Torment the Weak against slowed targets (aura 33).
     - Burnout's extra mana on the crit of a spell with a direct effect.
-    - Left: Shattered Barrier (no hook where Ice Barrier breaks), Fiery Payback.
+    - Left: Shattered Barrier (no hook where Ice Barrier breaks), Fiery Payback. Both done since: see "mage
+      leftovers" under Status.
 - **Talents ("Wrong" lists)**, shaman.
   - Stormstrike's charges: each of the shaman's Nature hits it raises spends one, and the last ends it (any aura
     271 with charges: `UnitRef.spendFromCasterCharges`). A Forever realm's Stormstrike spends them the same way.
@@ -298,6 +299,10 @@ The owner asked for all of these to be fixed (2026-12-10). Fixed so far:
   - Necrosis: $s1% of a swing as Shadow (51460). Blood-Caked Blade: 50463 at its proc chance, +12.5% weapon damage
     for each disease.
   - Unholy Blight: Death Coil's victim takes $s1% of its damage over 50536's ticks.
+- **Mage leftovers.**
+  - Shattered Barrier: an Ice Barrier spent or dispelled casts 55080 at the talent's proc chance.
+  - Fiery Payback: its 44440 and 44441 (state 13) are on only below 35% health, checked every tick; its disarm
+    procs (64349, 64350) only below 35% health too.
 - **Talents ("Wrong" lists)**, death knight (second part).
   - Improved Blood and Frost Presence: 63611's heal and 61261's stamina at the talents' $s1 in the other presences.
   - Sudden Doom: a landed Blood Strike or Heart Strike casts the best known Death Coil at its proc chance.
