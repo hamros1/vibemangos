@@ -232,6 +232,27 @@ def spell_groups(db, source, target):
         f'{source}.spell_group g', '1', 'spell group members')
 
 
+def spell_procs(db, source, target):
+    """What sets off 3.3.5a's own procs (its trinkets', talents' and enchantments' chances, rates and cooldowns, which
+    no client file holds): TrinityCore's `spell_proc` rows for the spells TARGET has none for (its TBC-DB rows, kept,
+    end below 3.0's ids). TrinityCore's one 96-bit family mask is put on each effect (ours: CMaNGOS's mask an effect,
+    64 bits); a row that asks the third word is left out (the client's own proc data holds for it). A spell type of
+    "no damage or heal" (4) is our `PROC_EX_EX_TRIGGER_ON_NO_DAMAGE`; a phase without "hit" (2), its cast or its finish,
+    our `PROC_EX_CAST_END`. A negative id (every rank) is its first rank, as ours are. Not carried: its attributes
+    (experience or honor asked, triggered casts, mana cost), charges and disabled effects."""
+    mask = '(t.SpellFamilyMask0 | (t.SpellFamilyMask1 << 32))'
+    add(db, source, target, 'spell_proc',
+        {'spell_id': 'ABS(t.SpellId)', 'school_mask': 't.SchoolMask', 'spell_family_name': 't.SpellFamilyName',
+         'spell_family_mask_0': mask, 'spell_family_mask_1': mask, 'spell_family_mask_2': mask,
+         'proc_flags': 't.ProcFlags',
+         'proc_ex': '(t.HitMask & 4095) | IF(t.SpellTypeMask & 4, 65536, 0)'
+                    ' | IF(t.SpellPhaseMask <> 0 AND (t.SpellPhaseMask & 2) = 0, 524288, 0)',
+         'ppm_rate': 't.ProcsPerMinute', 'custom_chance': 't.Chance', 'cooldown_ms': 't.Cooldown'},
+        f'{source}.spell_proc t',
+        f'ABS(t.SpellId) NOT IN (SELECT spell_id FROM {target}.spell_proc) AND t.SpellFamilyMask2 = 0',
+        'spell procs (3.3.5a\'s own)')
+
+
 def encounters(db, source, target):
     """What credits each of TrinityCore's dungeon encounters (DungeonEncounter.dbc) that TARGET has no row for: a
     creature's death (0) or a spell's cast (1), as ours."""
@@ -2087,6 +2108,7 @@ def fill_only(args):
     spell_targets(db, source, target)
     encounters(db, source, target)
     spell_groups(db, source, target)
+    spell_procs(db, source, target)
     fishing_zones(db, source, target)
     titan_rune_devices(db, target)
 
@@ -2222,6 +2244,7 @@ def main():
     spell_targets(db, source, target)
     encounters(db, source, target)
     spell_groups(db, source, target)
+    spell_procs(db, source, target)
     travel(db, source, target)
     behavior(db, source, target)
     levels(db, source, target)
