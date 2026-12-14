@@ -244,6 +244,11 @@ private void ladyVashj(WorldData data, ClientData client)
         assert(g !is null, "the generators");
     auto user = party.players[0].character.objects;
     party.waitUntil(() => party.heard(20085), 13, "her words once the bridge rises");
+    auto holder = party.players[2].character;
+    holder.gmActions.giveItem(31088, 1); // a Tainted Core, as if looted
+    assert(holder.state.auras.find(38132) !is null, "its holder paralyzed (its on-pickup spell)");
+    holder.gmActions.takeItem(31088, 1); // (thrown on)
+    assert(holder.state.auras.find(38132) is null, "the core gone, its paralysis too");
     allHit(party, lady, 1);
     party.waitUntil(() => lady.ai.hostInCombat(), 3, "the fight");
     party.waitUntil(() => party.sawCast(38295) || party.sawCast(38509) || party.sawCast(38280), 25, "her bow or blast");

@@ -1377,7 +1377,10 @@ private:
         // Quest objectives that count items, first: a quest they complete changes the log's fields, which go
         // out in the same update as the items.
         if (inventory.hasChanges)
+        {
             quests.itemsChanged();
+            auras.refreshPickupSpells(); // (the Tainted Core's Paralyze, as it is looted or thrown on)
+        }
         UpdateData update;
         inventory.writeUpdates(update);
         state.addChanges(update, Viewer.self);

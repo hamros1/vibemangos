@@ -1997,6 +1997,37 @@ package(dmangos.world):
         auto caster = Caster.of(me);
         periodicTick(caster, target, aura, i);
     }
+
+    /// The spells of the items carried cast on pickup (`ITEM_SPELLTRIGGER` 5), as last put on (`refreshPickupSpells`).
+    private uint[] pickupSpells;
+
+    /**
+     * The on-pickup spells of the items carried (trigger 5 in 2.4.3's item data: the Tainted Core's Paralyze, the
+     * B-Ball's, the Water Bucket's): each new one is cast on this player; each whose items are all gone comes off.
+     * Banked items count too, as they did not leave the player.
+     */
+    package(dmangos.world) void refreshPickupSpells()
+    {
+        import std.algorithm.searching : canFind;
+
+        enum uint onPickup = 5;
+        uint[] now;
+        foreach (item; me.state.inventory.all())
+            if (me.state.inventory.byGuid(item.fullGuid) is item) // (not one sold, in a buyback slot)
+                foreach (ref use; item.proto.details.spells)
+                    if (use.id && use.trigger == onPickup && !now.canFind(use.id))
+                        now ~= use.id;
+        if (now.length == 0 && pickupSpells.length == 0)
+            return;
+        foreach (id; pickupSpells)
+            if (!now.canFind(id))
+                if (auto aura = me.state.auras.find(id))
+                    removeAura(aura);
+        foreach (id; now)
+            if (!pickupSpells.canFind(id))
+                me.spells.castForcedOnSelf(id);
+        pickupSpells = now;
+    }
 }
 
 // ---------------------------------------------------------------------------
