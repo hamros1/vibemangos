@@ -13,6 +13,8 @@ dmangos.scripting.abilities.Abilities.Abilities.interval template i:size_t which
 dmangos.scripting.abilities.Abilities.Abilities.interval.interval function me:CreatureContext name:string heroic:b
 dmangos.scripting.abilities.Abilities.Abilities.phaseOf template S:type
 dmangos.scripting.abilities.Abilities.Abilities.phaseOf.phaseOf function s:S
+dmangos.scripting.abilities.Abilities.Abilities.reset template label:string
+dmangos.scripting.abilities.Abilities.Abilities.reset.reset function ms:i
 dmangos.scripting.abilities.Abilities.Abilities.run template S:type
 dmangos.scripting.abilities.Abilities.Abilities.run.run function s:S me:CreatureContext ms:i name:string
 dmangos.scripting.abilities.Abilities.Abilities.running variable b
@@ -140,47 +142,9 @@ dmangos.scripting.api.AreaTriggerHost.hostTeleportPlayer function FS7dmangos9scr
 dmangos.scripting.api.Asked struct
 dmangos.scripting.api.Asked.from variable S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.Asked.id variable k
-dmangos.scripting.api.AuraApplied struct
-dmangos.scripting.api.AuraApplied.amount variable i
-dmangos.scripting.api.AuraApplied.caster variable S7dmangos9scripting3api9EntityRef
-dmangos.scripting.api.AuraApplied.effect variable h
-dmangos.scripting.api.AuraApplied.target variable S7dmangos9scripting3api9EntityRef
-dmangos.scripting.api.AuraEnded struct
-dmangos.scripting.api.AuraEnded.caster variable S7dmangos9scripting3api9EntityRef
-dmangos.scripting.api.AuraEnded.effect variable h
-dmangos.scripting.api.AuraEnded.expired variable b
-dmangos.scripting.api.AuraEnded.target variable S7dmangos9scripting3api9EntityRef
-dmangos.scripting.api.AuraEnded.value variable i
-dmangos.scripting.api.AuraHeartbeat struct
-dmangos.scripting.api.AuraHeartbeat.caster variable S7dmangos9scripting3api9EntityRef
-dmangos.scripting.api.AuraHeartbeat.effect variable h
-dmangos.scripting.api.AuraHeartbeat.target variable S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.AuraRemoved struct
 dmangos.scripting.api.AuraRemoved.caster variable S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.AuraRemoved.spell variable k
-dmangos.scripting.api.AuraStacked struct
-dmangos.scripting.api.AuraStacked.caster variable S7dmangos9scripting3api9EntityRef
-dmangos.scripting.api.AuraStacked.stacks variable k
-dmangos.scripting.api.AuraStacked.target variable S7dmangos9scripting3api9EntityRef
-dmangos.scripting.api.AuraTickEnded struct
-dmangos.scripting.api.AuraTickEnded.caster variable S7dmangos9scripting3api9EntityRef
-dmangos.scripting.api.AuraTickEnded.effect variable h
-dmangos.scripting.api.AuraTickEnded.target variable S7dmangos9scripting3api9EntityRef
-dmangos.scripting.api.AuraTicked struct
-dmangos.scripting.api.AuraTicked.amount variable i
-dmangos.scripting.api.AuraTicked.caster variable S7dmangos9scripting3api9EntityRef
-dmangos.scripting.api.AuraTicked.effect variable h
-dmangos.scripting.api.AuraTicked.target variable S7dmangos9scripting3api9EntityRef
-dmangos.scripting.api.AuraTicked.tick variable k
-dmangos.scripting.api.AuraTicked.ticks variable k
-dmangos.scripting.api.CastChecked struct
-dmangos.scripting.api.CastChecked.caster variable S7dmangos9scripting3api9EntityRef
-dmangos.scripting.api.CastChecked.target variable S7dmangos9scripting3api9EntityRef
-dmangos.scripting.api.CastRefusal enum
-dmangos.scripting.api.CastRefusal.badTargets enum member = cast(ubyte)10u
-dmangos.scripting.api.CastStarted struct
-dmangos.scripting.api.CastStarted.caster variable S7dmangos9scripting3api9EntityRef
-dmangos.scripting.api.CastStarted.target variable S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.CreatureCastFinished struct
 dmangos.scripting.api.CreatureCastFinished.spell variable k
 dmangos.scripting.api.CreatureCastFinished.target variable S7dmangos9scripting3api9EntityRef
@@ -218,6 +182,7 @@ dmangos.scripting.api.CreatureContext.entryOf function FS7dmangos9scripting3api9
 dmangos.scripting.api.CreatureContext.equip function FkkkZv mainHand:k offHand:k=0u ranged:k=0u
 dmangos.scripting.api.CreatureContext.evade function FZv
 dmangos.scripting.api.CreatureContext.face function FS7dmangos9scripting3api9EntityRefZv target:S7dmangos9scripting3api9EntityRef
+dmangos.scripting.api.CreatureContext.faceAngle function FfZv facing:f
 dmangos.scripting.api.CreatureContext.failQuest function FS7dmangos9scripting3api9EntityRefkZv player:S7dmangos9scripting3api9EntityRef quest:k
 dmangos.scripting.api.CreatureContext.flying function FbZv on:b
 dmangos.scripting.api.CreatureContext.follow function FS7dmangos9scripting3api9EntityRefffZv leader:S7dmangos9scripting3api9EntityRef distance:f=2.5F angle:f=1.5708F
@@ -230,6 +195,7 @@ dmangos.scripting.api.CreatureContext.healthOf function FS7dmangos9scripting3api
 dmangos.scripting.api.CreatureContext.healthPercent function FNdZk
 dmangos.scripting.api.CreatureContext.healthPercentOf function FS7dmangos9scripting3api9EntityRefZk who:S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.CreatureContext.heroic function FNdZb
+dmangos.scripting.api.CreatureContext.holdFacing function FbZv on:b
 dmangos.scripting.api.CreatureContext.inCombat function FNdZb
 dmangos.scripting.api.CreatureContext.inMeleeReach function FS7dmangos9scripting3api9EntityRefZb who:S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.CreatureContext.interrupt function FS7dmangos9scripting3api9EntityRefZEQBiQBdQw12ActionResult who:S7dmangos9scripting3api9EntityRef
@@ -357,6 +323,7 @@ dmangos.scripting.api.CreatureHost.hostEntryOf function FS7dmangos9scripting3api
 dmangos.scripting.api.CreatureHost.hostEquip function FkkkZv mainHand:k offHand:k ranged:k
 dmangos.scripting.api.CreatureHost.hostEvade function FZv
 dmangos.scripting.api.CreatureHost.hostFace function FS7dmangos9scripting3api9EntityRefZv target:S7dmangos9scripting3api9EntityRef
+dmangos.scripting.api.CreatureHost.hostFaceAngle function FfZv facing:f
 dmangos.scripting.api.CreatureHost.hostFactionOf function FS7dmangos9scripting3api9EntityRefkZEQBjQBeQx12ActionResult creature:S7dmangos9scripting3api9EntityRef faction:k
 dmangos.scripting.api.CreatureHost.hostFailQuest function FS7dmangos9scripting3api9EntityRefkZv player:S7dmangos9scripting3api9EntityRef quest:k
 dmangos.scripting.api.CreatureHost.hostFlying function FbZv on:b
@@ -370,6 +337,7 @@ dmangos.scripting.api.CreatureHost.hostHealthOf function FS7dmangos9scripting3ap
 dmangos.scripting.api.CreatureHost.hostHealthPercent function FZk
 dmangos.scripting.api.CreatureHost.hostHealthPercentOf function FS7dmangos9scripting3api9EntityRefZk who:S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.CreatureHost.hostHeroic function FZb
+dmangos.scripting.api.CreatureHost.hostHoldFacing function FbZv on:b
 dmangos.scripting.api.CreatureHost.hostInCombat function FZb
 dmangos.scripting.api.CreatureHost.hostInMeleeReach function FS7dmangos9scripting3api9EntityRefZb who:S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.CreatureHost.hostInterrupt function FZv
@@ -463,17 +431,6 @@ dmangos.scripting.api.Damaged.before variable h
 dmangos.scripting.api.Damaged.crossed function xFNaNbNiNfhZb percent:h
 dmangos.scripting.api.Died struct
 dmangos.scripting.api.Died.killer variable S7dmangos9scripting3api9EntityRef
-dmangos.scripting.api.EffectDamage struct
-dmangos.scripting.api.EffectDamage.caster variable S7dmangos9scripting3api9EntityRef
-dmangos.scripting.api.EffectDamage.effect variable h
-dmangos.scripting.api.EffectDamage.target variable S7dmangos9scripting3api9EntityRef
-dmangos.scripting.api.EffectDamage.value variable i
-dmangos.scripting.api.EffectHit struct
-dmangos.scripting.api.EffectHit.caster variable S7dmangos9scripting3api9EntityRef
-dmangos.scripting.api.EffectHit.effect variable h
-dmangos.scripting.api.EffectHit.killer variable S7dmangos9scripting3api9EntityRef
-dmangos.scripting.api.EffectHit.target variable S7dmangos9scripting3api9EntityRef
-dmangos.scripting.api.EffectHit.value variable i
 dmangos.scripting.api.EmoteReceived struct
 dmangos.scripting.api.EmoteReceived.player variable S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.EmoteReceived.textEmote variable k
@@ -806,9 +763,6 @@ dmangos.scripting.api.Signal.from variable S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.Signal.id variable k
 dmangos.scripting.api.Signal.value variable i
 dmangos.scripting.api.Spawned struct
-dmangos.scripting.api.SpellCast struct
-dmangos.scripting.api.SpellCast.caster variable S7dmangos9scripting3api9EntityRef
-dmangos.scripting.api.SpellCast.target variable S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.SpellContext struct
 dmangos.scripting.api.SpellContext.addThreat function FS7dmangos9scripting3api9EntityRefQBhfZEQBmQBhQBa12ActionResult creature:S7dmangos9scripting3api9EntityRef target:S7dmangos9scripting3api9EntityRef amount:f=0.0F
 dmangos.scripting.api.SpellContext.affectingAuraTotal function FS7dmangos9scripting3api9EntityRefhZi who:S7dmangos9scripting3api9EntityRef auraType:h
@@ -854,8 +808,8 @@ dmangos.scripting.api.SpellContext.power function FS7dmangos9scripting3api9Entit
 dmangos.scripting.api.SpellContext.questEvent function FS7dmangos9scripting3api9EntityRefkZv player:S7dmangos9scripting3api9EntityRef quest:k
 dmangos.scripting.api.SpellContext.raceOf function FS7dmangos9scripting3api9EntityRefZh who:S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.SpellContext.random function FkZk below:k
-dmangos.scripting.api.SpellContext.refusal function xFNdZE7dmangos9scripting3api11CastRefusal
-dmangos.scripting.api.SpellContext.refuse function FE7dmangos9scripting3api11CastRefusalZv reason:E7dmangos9scripting3api11CastRefusal=CastRefusal.badTargets
+dmangos.scripting.api.SpellContext.refusal function xFNdZE7dmangos9scripting11spellevents11CastRefusal
+dmangos.scripting.api.SpellContext.refuse function FE7dmangos9scripting11spellevents11CastRefusalZv reason:E7dmangos9scripting11spellevents11CastRefusal=CastRefusal.badTargets
 dmangos.scripting.api.SpellContext.refused function xFNdZb
 dmangos.scripting.api.SpellContext.removeAura function FS7dmangos9scripting3api9EntityRefkZEQBjQBeQx12ActionResult who:S7dmangos9scripting3api9EntityRef spell:k
 dmangos.scripting.api.SpellContext.resetCooldowns function FS7dmangos9scripting3api9EntityRefkkkZk who:S7dmangos9scripting3api9EntityRef family:k schoolMask:k=0u except:k=0u
@@ -873,6 +827,7 @@ dmangos.scripting.api.SpellContext.spellPower function FS7dmangos9scripting3api9
 dmangos.scripting.api.SpellContext.summon function FkS7dmangos9scripting3api8LocationkSQBhQBcQv9EntityRefZQu entry:k at:S7dmangos9scripting3api8Location=Location(0.0F, 0.0F, 0.0F, 0.0F) despawnMs:k=0u attack:S7dmangos9scripting3api9EntityRef=EntityRef(0LU)
 dmangos.scripting.api.SpellContext.this constructor FNaNbNcNiNfC7dmangos9scripting3api9SpellHostZSQBiQBdQw12SpellContext host:C7dmangos9scripting3api9SpellHost
 dmangos.scripting.api.SpellContext.transformModel function FS7dmangos9scripting3api9EntityRefkZEQBjQBeQx12ActionResult who:S7dmangos9scripting3api9EntityRef model:k
+dmangos.scripting.api.SpellContext.turn function FS7dmangos9scripting3api9EntityReffZEQBjQBeQx12ActionResult who:S7dmangos9scripting3api9EntityRef by:f
 dmangos.scripting.api.SpellContext.unitFlags function FS7dmangos9scripting3api9EntityRefkbZEQBkQBfQy12ActionResult creature:S7dmangos9scripting3api9EntityRef flags:k set:b=true
 dmangos.scripting.api.SpellContext.victimOf function FS7dmangos9scripting3api9EntityRefZQBi creature:S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.SpellHit struct
@@ -929,12 +884,9 @@ dmangos.scripting.api.SpellHost.hostSpellId function FZk
 dmangos.scripting.api.SpellHost.hostSpellPower function FS7dmangos9scripting3api9EntityRefZi who:S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.SpellHost.hostSummonAt function FkS7dmangos9scripting3api8LocationkSQBhQBcQv9EntityRefZQu entry:k at:S7dmangos9scripting3api8Location despawnMs:k attack:S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.SpellHost.hostTransformModel function FS7dmangos9scripting3api9EntityRefkZEQBjQBeQx12ActionResult who:S7dmangos9scripting3api9EntityRef model:k
+dmangos.scripting.api.SpellHost.hostTurn function FS7dmangos9scripting3api9EntityReffZEQBjQBeQx12ActionResult who:S7dmangos9scripting3api9EntityRef by:f
 dmangos.scripting.api.SpellHost.hostUnitFlags function FS7dmangos9scripting3api9EntityRefkbZEQBkQBfQy12ActionResult creature:S7dmangos9scripting3api9EntityRef flags:k set:b
 dmangos.scripting.api.SpellHost.hostVictimOf function FS7dmangos9scripting3api9EntityRefZQBi creature:S7dmangos9scripting3api9EntityRef
-dmangos.scripting.api.SpellLanded struct
-dmangos.scripting.api.SpellLanded.caster variable S7dmangos9scripting3api9EntityRef
-dmangos.scripting.api.SpellLanded.missed variable b
-dmangos.scripting.api.SpellLanded.target variable S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.SpellRule struct
 dmangos.scripting.api.SpellRule.areaOneAtRandom variable b
 dmangos.scripting.api.SpellRule.areaSeenFromCenter variable b
@@ -976,10 +928,6 @@ dmangos.scripting.api.SummonedDied struct
 dmangos.scripting.api.SummonedDied.gone variable b
 dmangos.scripting.api.SummonedDied.killer variable S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.SummonedDied.summoned variable S7dmangos9scripting3api9EntityRef
-dmangos.scripting.api.TargetChecked struct
-dmangos.scripting.api.TargetChecked.caster variable S7dmangos9scripting3api9EntityRef
-dmangos.scripting.api.TargetChecked.effect variable h
-dmangos.scripting.api.TargetChecked.target variable S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.TrapDisarmed struct
 dmangos.scripting.api.TrapDisarmed.player variable S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.TrapSprung struct
@@ -1285,6 +1233,66 @@ dmangos.scripting.sequences.Sequence.Sequence.stop function
 dmangos.scripting.sequences.Sequence.Sequence.toString function
 dmangos.scripting.sequences.sequenceTunables template Seq:type
 dmangos.scripting.sequences.sequenceTunables.sequenceTunables function name:string
+dmangos.scripting.spellevents.AuraApplied struct
+dmangos.scripting.spellevents.AuraApplied.amount variable i
+dmangos.scripting.spellevents.AuraApplied.caster variable S7dmangos9scripting3api9EntityRef
+dmangos.scripting.spellevents.AuraApplied.effect variable h
+dmangos.scripting.spellevents.AuraApplied.target variable S7dmangos9scripting3api9EntityRef
+dmangos.scripting.spellevents.AuraEnded struct
+dmangos.scripting.spellevents.AuraEnded.caster variable S7dmangos9scripting3api9EntityRef
+dmangos.scripting.spellevents.AuraEnded.effect variable h
+dmangos.scripting.spellevents.AuraEnded.expired variable b
+dmangos.scripting.spellevents.AuraEnded.target variable S7dmangos9scripting3api9EntityRef
+dmangos.scripting.spellevents.AuraEnded.value variable i
+dmangos.scripting.spellevents.AuraHeartbeat struct
+dmangos.scripting.spellevents.AuraHeartbeat.caster variable S7dmangos9scripting3api9EntityRef
+dmangos.scripting.spellevents.AuraHeartbeat.effect variable h
+dmangos.scripting.spellevents.AuraHeartbeat.target variable S7dmangos9scripting3api9EntityRef
+dmangos.scripting.spellevents.AuraStacked struct
+dmangos.scripting.spellevents.AuraStacked.caster variable S7dmangos9scripting3api9EntityRef
+dmangos.scripting.spellevents.AuraStacked.stacks variable k
+dmangos.scripting.spellevents.AuraStacked.target variable S7dmangos9scripting3api9EntityRef
+dmangos.scripting.spellevents.AuraTickEnded struct
+dmangos.scripting.spellevents.AuraTickEnded.caster variable S7dmangos9scripting3api9EntityRef
+dmangos.scripting.spellevents.AuraTickEnded.effect variable h
+dmangos.scripting.spellevents.AuraTickEnded.target variable S7dmangos9scripting3api9EntityRef
+dmangos.scripting.spellevents.AuraTicked struct
+dmangos.scripting.spellevents.AuraTicked.amount variable i
+dmangos.scripting.spellevents.AuraTicked.caster variable S7dmangos9scripting3api9EntityRef
+dmangos.scripting.spellevents.AuraTicked.effect variable h
+dmangos.scripting.spellevents.AuraTicked.target variable S7dmangos9scripting3api9EntityRef
+dmangos.scripting.spellevents.AuraTicked.tick variable k
+dmangos.scripting.spellevents.AuraTicked.ticks variable k
+dmangos.scripting.spellevents.CastChecked struct
+dmangos.scripting.spellevents.CastChecked.caster variable S7dmangos9scripting3api9EntityRef
+dmangos.scripting.spellevents.CastChecked.target variable S7dmangos9scripting3api9EntityRef
+dmangos.scripting.spellevents.CastRefusal enum
+dmangos.scripting.spellevents.CastRefusal.badTargets enum member = cast(ubyte)10u
+dmangos.scripting.spellevents.CastStarted struct
+dmangos.scripting.spellevents.CastStarted.caster variable S7dmangos9scripting3api9EntityRef
+dmangos.scripting.spellevents.CastStarted.target variable S7dmangos9scripting3api9EntityRef
+dmangos.scripting.spellevents.EffectDamage struct
+dmangos.scripting.spellevents.EffectDamage.caster variable S7dmangos9scripting3api9EntityRef
+dmangos.scripting.spellevents.EffectDamage.effect variable h
+dmangos.scripting.spellevents.EffectDamage.target variable S7dmangos9scripting3api9EntityRef
+dmangos.scripting.spellevents.EffectDamage.value variable i
+dmangos.scripting.spellevents.EffectHit struct
+dmangos.scripting.spellevents.EffectHit.caster variable S7dmangos9scripting3api9EntityRef
+dmangos.scripting.spellevents.EffectHit.effect variable h
+dmangos.scripting.spellevents.EffectHit.killer variable S7dmangos9scripting3api9EntityRef
+dmangos.scripting.spellevents.EffectHit.target variable S7dmangos9scripting3api9EntityRef
+dmangos.scripting.spellevents.EffectHit.value variable i
+dmangos.scripting.spellevents.SpellCast struct
+dmangos.scripting.spellevents.SpellCast.caster variable S7dmangos9scripting3api9EntityRef
+dmangos.scripting.spellevents.SpellCast.target variable S7dmangos9scripting3api9EntityRef
+dmangos.scripting.spellevents.SpellLanded struct
+dmangos.scripting.spellevents.SpellLanded.caster variable S7dmangos9scripting3api9EntityRef
+dmangos.scripting.spellevents.SpellLanded.missed variable b
+dmangos.scripting.spellevents.SpellLanded.target variable S7dmangos9scripting3api9EntityRef
+dmangos.scripting.spellevents.TargetChecked struct
+dmangos.scripting.spellevents.TargetChecked.caster variable S7dmangos9scripting3api9EntityRef
+dmangos.scripting.spellevents.TargetChecked.effect variable h
+dmangos.scripting.spellevents.TargetChecked.target variable S7dmangos9scripting3api9EntityRef
 dmangos.scripting.state.AppendedSince struct
 dmangos.scripting.state.AppendedSince.version_ variable k
 dmangos.scripting.state.appended enum

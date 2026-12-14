@@ -70,6 +70,8 @@ final class TestCreature : CreatureHost
     void hostRangedMode(bool on, float distance) { note("ranged mode", on, distance); }
     void hostMeleeSchool(uint school) { note("melee school", school); }
     ActionResult hostInterruptOther(EntityRef who) { note("interrupt", who.guid); return ActionResult.ok; }
+    void hostFaceAngle(float facing) { note("face angle", facing); }
+    void hostHoldFacing(bool on) { note("hold facing", on); }
     void hostSchoolImmunity(uint mask, bool on) { note("school immunity", mask, on); }
     void hostMelee(bool on) { note("melee", on); }
     EntityRef hostSummon(uint entry, Location, uint, EntityRef)

@@ -275,6 +275,18 @@ mixin template SpellScriptActions()
         return dmangos.world.spells.scriptactions.interruptCast(scriptWorld(), who);
     }
 
+    ActionResult hostTurn(EntityRef who, float by)
+    {
+        auto map = scriptWorld();
+        if (map is null)
+            return ActionResult.notHere;
+        auto c = map.creatureAt(who.guid);
+        if (c is null || c.ai is null)
+            return ActionResult.notAllowed;
+        c.ai.hostFaceAngle(c.position.orientation + by);
+        return ActionResult.ok;
+    }
+
     ActionResult hostKnockBack(EntityRef who, float angle, float speed, float vertical)
     {
         return dmangos.world.spells.scriptactions.knockBack(scriptWorld(), who, angle, speed, vertical);

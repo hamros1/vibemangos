@@ -152,6 +152,15 @@ struct Abilities(alias table)
     /// Whether it is fighting (its timers running).
     @property bool busy() const { return running; }
 
+    /// The ability of `label` is due in `ms`, back in its phase now (not from its `first` as it comes back): a
+    /// phase's own timing (the Lurker's Whirl as he surfaces).
+    void reset(string label)(int ms)
+    {
+        enum i = indexOf!label();
+        due[i] = ms;
+        away[i] = false;
+    }
+
     /// Each ability's timer for `.debug script`.
     string toString() const
     {

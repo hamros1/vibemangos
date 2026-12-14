@@ -101,6 +101,8 @@ final class TestCreature : CreatureHost
     void hostRangedMode(bool on, float distance) { did ~= format("ranged mode %s %s", on, distance); }
     void hostMeleeSchool(uint school) { did ~= format("melee school %s", school); }
     ActionResult hostInterruptOther(EntityRef who) { did ~= format("interrupt %s", who.guid); return ActionResult.ok; }
+    void hostFaceAngle(float facing) { did ~= format("face angle %.2f", facing); }
+    void hostHoldFacing(bool on) { did ~= format("hold facing %s", on); }
     void hostSchoolImmunity(uint mask, bool on) { did ~= format("school immunity %s %s", mask, on); }
     void hostMelee(bool on) { did ~= format("melee %s", on); }
     EntityRef hostSummon(uint entry, Location, uint, EntityRef)

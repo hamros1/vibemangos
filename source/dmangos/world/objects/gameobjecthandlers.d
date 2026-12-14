@@ -357,6 +357,13 @@ final class ObjectUse
         me.grouping.groupCommand(GroupOp.meetingStoneLeave);
     }
 
+    /// `go`'s script takes its use by this player, if it would (a school of fish's catch: the Strange Pool's Lurker
+    /// Below).
+    package(dmangos.world) bool scriptTakesUse(GameObject go)
+    {
+        return context.objectScripts.gameObjectUsed(go, me.map, me.state.guid);
+    }
+
     /// The stone's window asks how this player stands in the queue.
     @Handles(Opcode.CMSG_MEETINGSTONE_INFO, WorldState.inWorld)
     void handleMeetingStoneInfo()

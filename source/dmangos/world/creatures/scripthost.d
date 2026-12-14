@@ -395,6 +395,25 @@ mixin template CreatureScripting()
         scriptRangedMode(on, distance);
     }
 
+    void hostHoldFacing(bool on)
+    {
+        facingHeld = on;
+        me.values.setTarget(on ? 0UL : victim);
+    }
+
+    void hostFaceAngle(float facing)
+    {
+        import std.math : PI;
+
+        if (world_ is null)
+            return;
+        while (facing < 0)
+            facing += 2 * PI;
+        while (facing >= 2 * PI)
+            facing -= 2 * PI;
+        scriptFaceTo(facing);
+    }
+
     ActionResult hostInterruptOther(EntityRef who)
     {
         return dmangos.world.spells.scriptactions.interruptCast(world_, who);
@@ -495,6 +514,26 @@ mixin template CreatureScripting()
         auto c = SpellContext(castHost);
         lore.scriptRuntime.raise(handle, c, EffectDamage(EntityRef(me.guid), EntityRef(target), cast(ubyte) i, value));
         return c.amountChanged ? c.amount : value;
+    }
+
+    /// A periodic effect `i` of its `spell`'s aura on `target` ticks, the `tick`th of `ticks`: what its script makes
+    /// of the amount (`AuraTicked`: the Lurker Below's Spout turning him), or `amount` as it is.
+    package(dmangos.world) int auraTickScript(const(SpellInfo)* spell, size_t i, ulong target, uint tick, uint ticks,
+        int amount)
+    {
+        import dmangos.scripting.api : AuraTicked, SpellContext;
+
+        auto handle = lore is null || me.map is null ? ScriptHandle.init : lore.spellScript(spell.id);
+        if (!handle)
+            return amount;
+        auto outer = scriptSpell;
+        scriptSpell = spell;
+        scope (exit)
+            scriptSpell = outer;
+        auto c = SpellContext(castHost);
+        lore.scriptRuntime.raise(handle, c, AuraTicked(EntityRef(me.guid), EntityRef(target), cast(ubyte) i, tick,
+            ticks, amount));
+        return c.amountChanged ? c.amount : amount;
     }
 
     /// Spell scripts of items, quests and the world: `event` (an aura's) reaches `spell`'s script, if it has one,

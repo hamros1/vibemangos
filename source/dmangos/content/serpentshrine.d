@@ -1,4 +1,5 @@
-/// Serpentshrine Cavern (map 548): Hydross the Unstable, Morogrim Tidewalker, Fathom-Lord Karathress.
+/// Serpentshrine Cavern (map 548): Hydross the Unstable, the Lurker Below, Morogrim Tidewalker, Fathom-Lord
+/// Karathress.
 ///
 /// Facts from CMaNGOS-tbc's `instance_serpent_shrine` and `boss_hydross_the_unstable` (his spell lists 2121601-3 in
 /// the world database), and 2.4.3's Spell.dbc (each spell below is there, and in 3.3.5a's, but for the spawns'
@@ -25,6 +26,7 @@ enum : uint
 {
     hydross = 21216, lurker = 21217, leotheras = 21215, karathress = 21214, morogrim = 21213, vashj = 21212,
     pureSpawn = 22035, taintedSpawn = 22036, beamHelper = 21933, fieldHelper = 21934, murloc = 21920,
+    strangePool = 184956,
 }
 
 /// The fights, in the order of their states.
@@ -45,14 +47,38 @@ int fightOf(uint entry)
     }
 }
 
+enum Tag lurkerFished = tag!"serpentshrine.lurker_fished", lurkerFight = tag!"serpentshrine.lurker_fight";
+
 @instance("instance_serpent_shrine")
 struct Serpentshrine
 {
     EncounterState[Fight.max + 1] fights;
+    @transient EntityRef pool;
+
+    void on(ref InstanceContext copy, const ref ObjectLoaded e)
+    {
+        if (e.object.entry == strangePool)
+        {
+            pool = e.object;
+            if (fights[Fight.lurker] == EncounterState.done)
+                copy.despawnObject(pool);
+        }
+    }
+
+    /// The Lurker Below fished up from the Strange Pool, which is gone until he is fought again.
+    void on(ref InstanceContext copy, const ref Signal e)
+    {
+        const lurkerState = fights[Fight.lurker];
+        if (e.id != lurkerFished || lurkerState == EncounterState.done || lurkerState == EncounterState.inProgress)
+            return;
+        copy.despawnObject(pool);
+        copy.summon(lurker, lurkerRises);
+        set(copy, Fight.lurker, EncounterState.inProgress);
+    }
 
     void on(ref InstanceContext copy, const ref Asked e)
     {
-        const fight = fightOf(e.id);
+        const fight = e.id == lurkerFight ? Fight.lurker : fightOf(e.id);
         if (fight >= 0)
             copy.answer(fights[fight]);
     }
@@ -72,6 +98,8 @@ struct Serpentshrine
     void on(ref InstanceContext copy, const ref CreatureEvaded e)
     {
         set(copy, fightOf(e.creature.entry), EncounterState.failed);
+        if (e.creature.entry == lurker) // (the pool back, for another cast)
+            copy.respawnObject(strangePool);
     }
     void on(ref InstanceContext copy, const ref CreatureDied e)
     {
@@ -684,5 +712,184 @@ struct TidalSurge
     {
         if (e.effect == 1)
             spell.castSpell(e.target, 38353, e.target);
+    }
+}
+
+/// Where the Lurker rises (CMaNGOS's place for him, by the Strange Pool).
+private immutable Location lurkerRises = Location(38.4567, -417.324, -18.916666, 2.9496064);
+
+/// The naga that come as the Lurker submerges, and their places (CMaNGOS's): six Coilfang Ambushers and three
+/// Coilfang Guardians.
+private immutable Location[9] nagaPlaces = [
+    Location(99.992676, -275.775, -21.852718), Location(158.81189, -316.7783, -20.568338),
+    Location(82.55382, -550.19965, -20.765057), Location(17.01065, -557.4272, -21.487282),
+    Location(-14.230728, -549.0762, -21.056725), Location(-1.9712651, -540.2956, -21.792835),
+    Location(106.962, -468.5177, -21.63681), Location(65.17899, -340.6617, -21.5217),
+    Location(-49.6826, -414.9719, -20.54604),
+];
+
+/// The Strange Pool: one cast in ten (CMaNGOS's guess at a catch of five minutes on average) the Lurker rises
+/// instead of a fish, if his fight is not won or going on; the pool is gone until he is fought again.
+@gameObject("go_strange_pool")
+struct StrangePool
+{
+    void on(ref GameObjectContext it, const ref ObjectUsed e)
+    {
+        if (it.random(100) >= 10)
+            return;
+        const state = it.askDungeon(lurkerFight);
+        if (state != EncounterState.notStarted && state != EncounterState.failed)
+            return;
+        it.signalDungeon(lurkerFished);
+        it.consume();
+    }
+}
+
+@creature("boss_the_lurker_below")
+struct LurkerBelow
+{
+    enum Phase : ubyte { rising, up, submerged }
+    Phases!Phase phase;
+    static immutable Ability[] abilities = [
+        { label: "whirl", spell: 37660, aim: Aim.self, first: span(18_000), every: span(18_000),
+          when: check("free"), phases: inPhases(Phase.up) },
+        { label: "geyser", spell: 37478, aim: Aim.randomPlayer, first: span(50_000), every: span(50_000, 60_000),
+          when: check("free"), phases: inPhases(Phase.up) },
+    ];
+    bool spouting; // (his abilities wait, their timers running: CMaNGOS's combat script status)
+
+    bool free(ref CreatureContext me) { return !spouting; }
+    Abilities!abilities casts;
+    // own timers: rising (two seconds, then the fight), Spout (its turning a 72nd of a circle each fifth of a
+    // second for sixteen seconds) and submerging (a minute down, his naga up); Water Bolt while none is in his reach.
+    enum Step : ubyte { rise, spout, spoutEnd, submerge, surface, waterBolt }
+    Schedule!Step steps;
+    uint unreached; // the Water Bolt checks with nobody in his reach, one after another
+
+    void on(ref CreatureContext me, const ref Spawned e)
+    {
+        phase.go(this, me, Phase.rising);
+        me.reactState(Reaction.passive);
+        me.combatMovement(on: false);
+        me.melee(on: false);
+        steps.after(Step.rise, 2.seconds);
+    }
+
+    void on(ref CreatureContext me, const ref Evaded e) { me.despawn(); }
+    void on(ref CreatureContext me, const ref Died e) {}
+
+    private void fightSteps()
+    {
+        steps.after(Step.spout, 42.seconds);
+        steps.after(Step.submerge, 90.seconds);
+        steps.after(Step.waterBolt, 2.seconds);
+    }
+
+    void on(ref CreatureContext me, Step step)
+    {
+        final switch (step)
+        {
+        case Step.rise:
+            phase.go(this, me, Phase.up);
+            me.reactState(Reaction.aggressive);
+            me.melee(on: true);
+            me.zoneCombat();
+            fightSteps();
+            break;
+        case Step.spout:
+            if (phase.now != Phase.up || spouting || me.castSelf(37431) != ActionResult.ok)
+            {
+                steps.after(Step.spout, 1.seconds);
+                return;
+            }
+            me.sayText(20774); // "%s takes a deep breath!"
+            spouting = true;
+            me.melee(on: false);
+            me.holdFacing(on: true);
+            steps.after(Step.spoutEnd, 16.seconds);
+            steps.after(Step.spout, 45.seconds);
+            break;
+        case Step.spoutEnd:
+            me.removeAura(me.self, 37429);
+            me.removeAura(me.self, 37430);
+            spouting = false;
+            me.melee(on: true);
+            me.holdFacing(on: false);
+            casts.reset!"whirl"(2000);
+            break;
+        case Step.submerge:
+            if (phase.now != Phase.up || spouting)
+            {
+                steps.after(Step.submerge, 1.seconds);
+                return;
+            }
+            if (me.castSelf(28819) != ActionResult.ok) // Submerge Visual
+            {
+                steps.after(Step.submerge, 1.seconds);
+                return;
+            }
+            me.castSelf(34098, triggered: true); // ClearAllDebuffs
+            phase.go(this, me, Phase.submerged);
+            foreach (i, at; nagaPlaces)
+                me.summon(i < 6 ? 21865 : 21873, at, 0, me.randomTarget());
+            me.unitFlags(UnitFlag.uninteractible, set: true);
+            me.melee(on: false);
+            steps.cancel(Step.spout);
+            steps.cancel(Step.waterBolt);
+            steps.after(Step.surface, 60.seconds);
+            break;
+        case Step.surface:
+            me.removeAura(me.self, 28819);
+            me.unitFlags(UnitFlag.uninteractible, set: false);
+            phase.go(this, me, Phase.up);
+            me.melee(on: true);
+            casts.reset!"whirl"(0);
+            casts.reset!"geyser"(50_000);
+            steps.after(Step.spout, 2.seconds);
+            steps.after(Step.submerge, 120.seconds);
+            steps.after(Step.waterBolt, 2.seconds);
+            break;
+        case Step.waterBolt:
+            const victim = me.victim;
+            if (spouting)
+                unreached = 0;
+            else if (victim != EntityRef.init && me.inMeleeReach(victim))
+                unreached = 0;
+            else if (++unreached > 1)
+            {
+                const target = me.selectTarget(Pick.random, PickFilter.player);
+                if (target != EntityRef.init && me.castSpell(37138, target) == ActionResult.ok)
+                {
+                    steps.after(Step.waterBolt, 2500.msecs);
+                    return;
+                }
+            }
+            steps.after(Step.waterBolt, 500.msecs);
+            break;
+        }
+    }
+}
+
+/// Spout (37431): he turns one way or the other, at random.
+@spell("spell_lurker_spout_initial") @spellIds(37431)
+struct SpoutInitial
+{
+    void on(ref SpellContext it, const ref EffectHit e)
+    {
+        it.castSpell(e.target, it.random(2) ? 37429 : 37430, e.target);
+    }
+}
+
+/// Spout's turning (37429 left, 37430 right): each fifth of a second he turns a 72nd of a circle and spouts before
+/// him (37433).
+@spell("spell_lurker_spout_turning") @spellIds(37429, 37430)
+struct SpoutTurning
+{
+    void on(ref SpellContext it, const ref AuraTicked e)
+    {
+        import std.math : PI;
+
+        it.turn(e.target, (it.spellId == 37429 ? 2 : -2) * PI / 72);
+        it.castSpell(e.target, 37433, e.target);
     }
 }

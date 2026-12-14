@@ -219,6 +219,13 @@ final class Fishing
                         hole = h;
                     }
                 }
+        // (its script first, as CMaNGOS's `GameObject::Use` of a fishing hole: it may take the catch, the Strange
+        // Pool's Lurker Below)
+        if (hole !is null && me.objects.scriptTakesUse(hole))
+        {
+            removeBobber();
+            return spells.channel.end(No.cancelled);
+        }
         if (hole !is null)
         {
             if (hole.holeMaxCatches == 0)

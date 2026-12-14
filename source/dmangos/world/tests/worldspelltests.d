@@ -495,10 +495,10 @@ unittest
 /// The script calls of 2026-12-13: a creature's swing at a share of its own attack time, a unit's power and most
 /// power, a creature's power and health set, a value kept on an aura and given back as it ends, another creature
 /// mounted and turned, a player thrown, the auras of a spell counted by caster, a cast stopped, a creature's swings'
-/// school and its school immunities.
+/// school and its school immunities, turned to an angle, its facing held.
 unittest
 {
-    import std.math : isClose;
+    import std.math : isClose, PI;
     import dmangos.scripting.api : ActionResult, EntityRef;
     import dmangos.world.spells.auras : makeAura;
     static import dmangos.world.spells.scriptactions;
@@ -556,6 +556,13 @@ unittest
     prince.ai.scriptFaceTo(1.5f);
     prince.tick(map, 1000);
     assert(isClose(prince.position.orientation, 1.5f, 1e-3), "turned");
+    prince.ai.hostFaceAngle(-0.5f);
+    prince.tick(map, 1000);
+    assert(isClose(prince.position.orientation, 2 * PI - 0.5f, 1e-3), "turned to an angle, kept in a circle");
+    prince.ai.hostHoldFacing(on: true);
+    assert(prince.ai.facingHeld && prince.values.get!UNIT_FIELD_TARGET == 0, "its facing held, no target shown");
+    prince.ai.hostHoldFacing(on: false);
+    assert(!prince.ai.facingHeld, "let go");
 
     import std.algorithm.searching : canFind;
 

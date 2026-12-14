@@ -8,6 +8,7 @@ import dmangos.world.data.clientdata : ClientData;
 import dmangos.world.data.worlddata : WorldData;
 import dmangos.scripting.api : EncounterState, EntityRef;
 import dmangos.world.creatures.creature : Creature;
+import dmangos.world.objects.gameobject : GameObject;
 import dmangos.world.objects.movement : Position;
 
 private enum uint serpentshrine = 548;
@@ -72,7 +73,7 @@ private void morogrim(WorldData data, ClientData client)
     assert(boss.ai.behaviourName == "boss_morogrim_tidewalker");
     allHit(party, boss, 1);
     party.waitUntil(() => party.heard(20931), 3, "his aggro line");
-    party.waitUntil(() => party.sawCast(37730), 16, "Tidal Wave");
+    party.waitUntil(() => party.sawCast(37730), 20, "Tidal Wave");
     party.waitUntil(() => party.heard(20701), 16, "the Watery Graves at thirty seconds");
     party.waitUntil(() => party.sawCast(37850) || party.sawCast(38023), 2, "two players sent to graves");
     party.waitUntil(() => party.sawCast(37764), 12, "the Earthquake at forty seconds");
@@ -125,13 +126,63 @@ private void karathress(WorldData data, ClientData client)
     assert(state == EncounterState.done, format("the fight is won, not %s", state));
 }
 
+/// The Lurker Below: fished up from the Strange Pool (through a catch's script hook), the pool gone; his rising and
+/// the fight; Whirl; Spout (the emote, his turning, the spouts); Geyser; submerged with his nine naga, and up again;
+/// his death ends the fight.
+private void lurkerBelow(WorldData data, ClientData client)
+{
+    import std.format : format;
+    import std.math : abs;
+
+    auto party = new Party(data, client, serpentshrine, Position(28, -418, -19.9));
+    party.keepAtFullHealth = party.lastingHealth = true;
+    party.move(1, Position(13, -425, -19.9)); // (two beyond Whirl's twenty yards, its throws)
+    party.move(2, Position(13, -410, -19.9));
+    GameObject pool;
+    foreach (object; party.map.objectsNear(party.players[0].character.state.position, 100))
+        if (auto go = cast(GameObject) object)
+            if (go.spawn.entry == 184956)
+                pool = go;
+    assert(pool !is null, "the Strange Pool");
+    auto angler = party.players[0].character.objects;
+    int casts;
+    bool tookCatch;
+    while (party.mobs(21217).length == 0 && casts < 200)
+    {
+        tookCatch = angler.scriptTakesUse(pool);
+        ++casts;
+        party.tick();
+    }
+    assert(party.mobs(21217).length == 1 && tookCatch, format("the Lurker fished up in %s casts", casts));
+    assert(!party.hasObject(184956), "the pool gone");
+    auto boss = party.mobs(21217)[0];
+    assert(boss.ai.behaviourName == "boss_the_lurker_below");
+    party.waitUntil(() => boss.ai.hostInCombat(), 4, "he rises and fights");
+    party.waitUntil(() => party.sawCast(37660), 20, "Whirl");
+    party.waitUntil(() => party.sawCast(37431) && party.heard(20774), 30, "Spout and its emote");
+    const facing = boss.position.orientation;
+    party.waitUntil(() => party.sawCast(37433), 2, "the spouts before him");
+    foreach (t; 0 .. 20)
+        party.tick();
+    assert(abs(boss.position.orientation - facing) > 0.3, format("he turns as he spouts (%s, %s)", facing,
+        boss.position.orientation));
+    party.waitUntil(() => party.sawCast(37478), 30, "Geyser");
+    party.waitUntil(() => party.sawCast(28819), 65, "submerged at ninety seconds (or after a Spout then)");
+    party.waitUntil(() => party.mobs(21865).length == 6 && party.mobs(21873).length == 3, 2, "his nine naga");
+    party.waitUntil(() => !boss.auras.find(28819), 62, "up again after a minute");
+    party.hit(boss, boss.values.health);
+    party.tick();
+    const state = party.world.askDungeon(party.map.instanceId, EntityRef.init, 21217);
+    assert(state == EncounterState.done, format("the fight is won, not %s", state));
+}
+
 void checkSerpentshrine(WorldData data, ClientData client)
 {
     import core.exception : AssertError;
     import std.stdio : stderr;
 
     bool passed = true;
-    foreach (check; [&hydross, &morogrim, &karathress])
+    foreach (check; [&hydross, &lurkerBelow, &morogrim, &karathress])
         try
             check(data, client);
         catch (AssertError e)

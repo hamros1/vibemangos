@@ -80,6 +80,8 @@ final class RecordingCreature : CreatureHost
     void hostRangedMode(bool, float) {}
     void hostMeleeSchool(uint) {}
     ActionResult hostInterruptOther(EntityRef) { return ActionResult.ok; }
+    void hostFaceAngle(float) {}
+    void hostHoldFacing(bool) {}
     void hostSchoolImmunity(uint, bool) {}
     void hostMelee(bool) {}
     EntityRef hostSummon(uint entry, Location, uint, EntityRef)

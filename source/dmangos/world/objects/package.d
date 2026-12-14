@@ -484,6 +484,12 @@ struct UpdateValues
         return get!UNIT_FIELD_MAXHEALTH;
     }
 
+    /// The unit it targets, as the client shows it (`UNIT_FIELD_TARGET`); 0: none.
+    void setTarget(ulong guid)
+    {
+        set!UNIT_FIELD_TARGET(guid);
+    }
+
     /// The main hand's attack time, milliseconds (`UNIT_FIELD_BASEATTACKTIME`).
     @property uint mainHandAttackTime() const
     {

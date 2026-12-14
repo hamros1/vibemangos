@@ -378,6 +378,8 @@ interface CreatureHost
     void hostRangedMode(bool on, float distance);
     void hostMeleeSchool(uint school);
     ActionResult hostInterruptOther(EntityRef who);
+    void hostFaceAngle(float facing);
+    void hostHoldFacing(bool on);
     void hostSchoolImmunity(uint schoolMask, bool on);
     void hostMelee(bool on);
     EntityRef hostSummon(uint entry, Location at, uint despawnMs, EntityRef attack);
@@ -758,6 +760,13 @@ struct CreatureContext
 
     /// Turns to face `target`.
     void face(EntityRef target) { host.hostFace(target); }
+
+    /// It turns to `facing` (radians, as `Location.orientation`), where it stands.
+    void faceAngle(float facing) { host.hostFaceAngle(facing); }
+
+    /// In a fight it keeps its facing and shows no target (`on`: the Lurker Below's Spout, his spell turning him),
+    /// or faces its victim again; let go by itself as it leaves the fight.
+    void holdFacing(bool on) { host.hostHoldFacing(on); }
 
     /// Draws its weapons (or puts them away).
     void sheath(Sheath state) { host.hostSheath(state); }
@@ -1735,135 +1744,8 @@ struct QuestRule
 // Spell scripts (`@spell`, bound by `spell_scripts.ScriptName`), one per spell
 // ---------------------------------------------------------------------------
 
-/// A dummy or script effect of the spell (`effect`, its index; `value`, its amount) hit `target`.
-/// `SpellContext.consume` keeps the spell's database script from running too.
-struct EffectHit
-{
-    EntityRef caster;
-    EntityRef target;
-    ubyte effect;
-    int value;
-    EntityRef killer; /// The unit that just killed a creature casting at its death.
-}
-
-/// A direct damage effect of a creature's or a player's spell (`effect`; `value`, its amount before the target's
-/// defences) is about to strike `target`. `SpellContext.setAmount` changes the amount (Thundercrash: half the target's
-/// health).
-struct EffectDamage
-{
-    EntityRef caster;
-    EntityRef target;
-    ubyte effect;
-    int value;
-}
-
-/// An aura of the spell (its effect `effect`, of `amount`) went onto `target`.
-struct AuraApplied
-{
-    EntityRef caster;
-    EntityRef target;
-    ubyte effect;
-    int amount;
-}
-
-/// The aura of the spell `caster` put on `target` took one more stack: `stacks` now (CMaNGOS's `OnApply`, which
-/// runs at each stack). Raised for a creature's aura on a player, in the creature's own script context, and for a
-/// player's aura on itself (Gronn Lord's Grasp, which its Ground Slam gives it), in the player's.
-struct AuraStacked
-{
-    EntityRef caster;
-    EntityRef target;
-    uint stacks;
-}
-
-/// A periodic effect of the spell's aura on `target` ticks: the `tick`th of `ticks`, of `amount`.
-/// `SpellContext.setAmount` changes what this tick does.
-struct AuraTicked
-{
-    EntityRef caster;
-    EntityRef target;
-    ubyte effect;
-    uint tick;
-    uint ticks;
-    int amount;
-}
-
-// Spell scripts of items, quests and the world:
-
-/// The spell is about to be cast at `target` (its unit target; nothing if none): `SpellContext.refuse`
-/// makes the cast fail (CMaNGOS's `OnCheckCast`), as the spell's own rules would.
-struct CastChecked
-{
-    EntityRef caster;
-    EntityRef target;
-}
-
-/// The cast began (CMaNGOS's `OnSuccessfulStart`): its time runs, nothing of it happened yet.
-struct CastStarted
-{
-    EntityRef caster;
-    EntityRef target;
-}
-
-/// The spell's aura (its effect `effect`) is on `target`, five seconds more (CMaNGOS's `OnHeartbeat`: the
-/// unit's heartbeat).
-struct AuraHeartbeat
-{
-    EntityRef caster;
-    EntityRef target;
-    ubyte effect;
-}
-
-/// The spell's aura (its effect `effect`) went from `target`: its time ran out (`expired`), or it was cancelled, dispelled or
-/// taken away (CMaNGOS's `OnApply` with `apply` false; its `AURA_REMOVE_BY_EXPIRE`).
-struct AuraEnded
-{
-    EntityRef caster;
-    EntityRef target;
-    ubyte effect;
-    bool expired;
-    int value; /// what the script kept on the aura (`SpellContext.setAuraValue`); 0 if nothing
-}
-
-/// The spell's effect `effect` is about to reach `target` (CMaNGOS's `OnCheckTarget`): `SpellContext.exclude` passes
-/// it over. Asked of a creature's spells.
-struct TargetChecked
-{
-    EntityRef caster;
-    EntityRef target;
-    ubyte effect;
-}
-
-/// A periodic effect of the spell's aura on `target` ticked, its work done (CMaNGOS's `OnPeriodicTickEnd`).
-struct AuraTickEnded
-{
-    EntityRef caster;
-    EntityRef target;
-    ubyte effect;
-}
-
-/// Why a script refuses a cast (`SpellCastResult`, as the client shows it).
-enum CastRefusal : ubyte
-{
-    /// SPELL_FAILED_BAD_TARGETS: "Invalid target" (`SpellCastResult.badTargets`, 2.4.3's 0x0B)
-    badTargets = isTbc ? 0x0B : 0x0A, // (as `SpellCastResult.badTargets`, which
-                                                                         // this module may not import)
-}
-
-/// The spell was cast at `target` (before its hits are rolled: CMaNGOS's `OnCast`).
-struct SpellCast
-{
-    EntityRef caster;
-    EntityRef target;
-}
-
-/// The spell reached `target`: hit, or not (`missed`: it missed, was dodged, parried, resisted...; `OnHit`).
-struct SpellLanded
-{
-    EntityRef caster;
-    EntityRef target;
-    bool missed;
-}
+// Their events: `dmangos.scripting.spellevents`.
+public import dmangos.scripting.spellevents;
 
 /// The core's side of a spell script's context (the caster's session, or creature, implements it).
 interface SpellHost
@@ -1920,6 +1802,7 @@ interface SpellHost
     ActionResult hostSetAuraValue(EntityRef who, uint spell, int value);
     EntityRef hostVictimOf(EntityRef creature);
     ActionResult hostKnockBack(EntityRef who, float angle, float speed, float vertical);
+    ActionResult hostTurn(EntityRef who, float by);
     uint hostAuraCount(EntityRef who, uint spell);
     ActionResult hostInterruptOf(EntityRef who);
 }
@@ -2121,6 +2004,10 @@ struct SpellContext
     {
         return host.hostKnockBack(who, angle, speed, vertical);
     }
+
+    /// `who`, a creature, turns `by` radians where it stands (counterclockwise; the Lurker Below's Spout: a 72nd
+    /// of a circle each tick); `notAllowed` for any other.
+    ActionResult turn(EntityRef who, float by) { return host.hostTurn(who, by); }
 
     /// For `CastChecked`: the cast fails, for `reason`.
     void refuse(CastRefusal reason = CastRefusal.badTargets)

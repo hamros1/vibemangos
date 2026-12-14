@@ -133,6 +133,9 @@ final class CreatureAI : Scripted, CreatureHost, ScourgeCampHost
     import dmangos.world.creatures.threatdisplay : ThreatDisplay;
 
     ThreatDisplay threatDisplay; // 3.3.5a's threat meter
+    /// Its script holds its facing in a fight, its target shown as none (the Lurker Below's Spout: his spell turns
+    /// him, not his victim); until its script lets go or it leaves the fight.
+    bool facingHeld;
 
     private
     {
@@ -1141,7 +1144,7 @@ private:
         {
             // Casting: it stands, facing its target.
             auto facing = channelSpell is null ? target : spellTarget(me.values.get!UNIT_FIELD_CHANNEL_OBJECT);
-            if (facing)
+            if (facing && !facingHeld)
                 me.movement.position.orientation = angleTo(me.position, facing.position);
             return;
         }
@@ -1240,7 +1243,8 @@ private:
         const waterOnly = me.waterOnly;
         me.refreshSwimming(map);
         const self = me.fighter, other = target.fighter;
-        me.movement.position.orientation = angleTo(me.position, other.position);
+        if (!facingHeld)
+            me.movement.position.orientation = angleTo(me.position, other.position);
         if (!combatMovement_)
             return;
         // Ranged mode, or its script's distance (`ACTION_T_RANGED_MOVEMENT`): near enough, it stays (`m_attackDistance`).
@@ -1751,6 +1755,7 @@ private:
             me.values.removeFlags!UNIT_FIELD_FLAGS(UnitFlags.fleeing);
         }
         combatMovement_ = true;
+        facingHeld = false;
         rangedMode_ = rangedModeSet;
         attackDistance_ = attackAngle_ = 0; // its script's chase distance is for one fight
         meleeStop();
