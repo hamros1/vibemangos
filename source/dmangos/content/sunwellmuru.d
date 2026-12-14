@@ -10,9 +10,9 @@
 ///   one more each 13 seconds, Black Hole: a Singularity at a player, pulling those near; Darkness: a void zone at a
 ///   player and a Dark Fiend from it).
 /// - Dark Fiends chase a player and burst at its side; Singularities chase one for a while, one at a time.
-/// (Not done: M'uru unseen before his time (he is there, not to be touched); the berserkers' and mages' paths to his
-/// platform (none in the world DB: they run at the raid); the portals' light on him at the end (its periodic part); the
-/// Void Sentinels' Shadow Pulse on themselves; a Dark Fiend's end by dispel. Done in the script, as this engine has it
+/// (The portals' light on him at the end and the Void Sentinels' Shadow Pulse are their spells' scripts, tbcspellsc.d.
+/// Not done: M'uru unseen before his time (he is there, not to be touched); the berserkers' and mages' paths to his
+/// platform (none in the world DB: they run at the raid); a Dark Fiend's end by dispel. Done in the script, as this engine has it
 /// not: one portal at a time, its Void Sentinel; Darkness and its fiends; Negative Energy's growing count.)
 module dmangos.content.sunwellmuru;
 

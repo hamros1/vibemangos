@@ -18,6 +18,31 @@ CreatureHost creatureHost(Map map, EntityRef who)
     return c is null || c.ai is null ? null : c.ai.hostIn();
 }
 
+/// `creature` hears AI event `type` from itself, caused by `invoker` (a spell script's `aiEvent`), whether or not it
+/// fights: a Shadowsword Fury Mage's own Spell Fury tells it to cast.
+ActionResult aiEventTo(Map map, EntityRef creature, uint type, EntityRef invoker)
+{
+    auto c = map is null || !creature.isCreature ? null : map.creatureAt(creature.guid);
+    if (c is null || c.ai is null || !c.alive)
+        return ActionResult.notHere;
+    c.ai.aiEventFrom(type, c, invoker.guid);
+    return ActionResult.ok;
+}
+
+/// The zone and the area `who` stands in, by the map's terrain; zeros if not known.
+uint[2] zoneAndAreaOf(Map map, EntityRef who)
+{
+    import dmangos.world.combat.unit : UnitKind;
+
+    if (map is null || map.collision is null)
+        return [0u, 0u];
+    auto unit = map.unit(who.guid);
+    if (unit.kind == UnitKind.none)
+        return [0u, 0u];
+    const at = unit.position;
+    return map.collision.zoneAndArea(at.x, at.y, at.z);
+}
+
 /// `SMSG_PLAY_SPELL_VISUAL`: visual kit `kit` on `who`, for all who see it and a player itself.
 ActionResult playVisual(Map map, EntityRef who, uint kit)
 {
@@ -330,6 +355,40 @@ ActionResult forceReaction(Map map, EntityRef player, uint faction, ubyte rank, 
 
 mixin template SpellScriptActions()
 {
+    ActionResult hostStandOf(EntityRef creature, StandState state)
+    {
+        auto h = dmangos.world.spells.scriptactions.creatureHost(scriptWorld(), creature);
+        if (h is null)
+            return ActionResult.notHere;
+        h.hostStandState(state);
+        return ActionResult.ok;
+    }
+
+    bool hostChangeEntryOf(EntityRef creature, uint entry)
+    {
+        auto h = dmangos.world.spells.scriptactions.creatureHost(scriptWorld(), creature);
+        return h !is null && h.hostChangeEntry(entry);
+    }
+
+    ActionResult hostAiEventTo(EntityRef creature, uint type, EntityRef invoker)
+    {
+        return dmangos.world.spells.scriptactions.aiEventTo(scriptWorld(), creature, type, invoker);
+    }
+
+    ActionResult hostFixateOn(EntityRef creature, EntityRef who)
+    {
+        auto h = dmangos.world.spells.scriptactions.creatureHost(scriptWorld(), creature);
+        if (h is null)
+            return ActionResult.notHere;
+        h.hostFixate(who);
+        return ActionResult.ok;
+    }
+
+    uint[2] hostZoneAndAreaOf(EntityRef who)
+    {
+        return dmangos.world.spells.scriptactions.zoneAndAreaOf(scriptWorld(), who);
+    }
+
     uint hostAuraCount(EntityRef who, uint spell)
     {
         return dmangos.world.spells.scriptactions.auraCount(scriptWorld(), who, spell);

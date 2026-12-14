@@ -136,6 +136,7 @@ enum StandState : ubyte
     sleep = 3,
     dead = 7,
     kneel = 8,
+    custom = 9, /// UNIT_STAND_STATE_CUSTOM: under the ground (a burster worm's Submerged)
 }
 
 
@@ -1808,6 +1809,11 @@ interface SpellHost
     ActionResult hostAiEventOf(EntityRef creature, uint type, EntityRef invoker);
     ActionResult hostStandStateOf(EntityRef creature, StandState state);
     ubyte hostClassOfUnit(EntityRef who);
+    ActionResult hostStandOf(EntityRef creature, StandState state);
+    bool hostChangeEntryOf(EntityRef creature, uint entry);
+    ActionResult hostAiEventTo(EntityRef creature, uint type, EntityRef invoker);
+    uint[2] hostZoneAndAreaOf(EntityRef who);
+    ActionResult hostFixateOn(EntityRef creature, EntityRef who);
 }
 
 /// `Powers`, as scripts use them.
@@ -2117,6 +2123,20 @@ struct SpellContext
 
     /// What `who`'s spell power adds to the spell (`SpellDamageBonusDone`, by its cast time).
     int spellPower(EntityRef who) { return host.hostSpellPower(who); }
+
+    /// A creature's stand state becomes `state` (`SetStandState`: Submerged's, Stand's).
+    ActionResult standState(EntityRef creature, StandState state) { return host.hostStandOf(creature, state); }
+    /// A creature becomes one of `entry` (`UpdateEntry`: a tagged murloc); false if it could not.
+    bool changeEntry(EntityRef creature, uint entry) { return host.hostChangeEntryOf(creature, entry); }
+    /// `creature` hears AI event `type` from itself (`SendAIEvent`; a DB AI's event 30), caused by `invoker`.
+    ActionResult aiEvent(EntityRef creature, uint type, EntityRef invoker = EntityRef.init)
+    {
+        return host.hostAiEventTo(creature, type, invoker);
+    }
+    /// The zone and the area (`AreaTable.dbc`) `who` is in; zeros if not known.
+    uint[2] zoneAndAreaOf(EntityRef who) { return host.hostZoneAndAreaOf(who); }
+    /// A creature goes only for `who` (`FixateTarget`: the Big Bad Wolf on Red Riding Hood); nobody: free again.
+    ActionResult fixate(EntityRef creature, EntityRef who) { return host.hostFixateOn(creature, who); }
 
     /// For `AuraTicked`: what this tick does instead.
     void setAmount(int amount)

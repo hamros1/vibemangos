@@ -55,7 +55,7 @@ final class ScriptHooks
     }
 
     import dmangos.scripting.api : ActionResult, AreaTriggerContext, AreaTriggerHost, CastRefusal, EventContext, EventStarted, EffectHit,
-        EntityRef, Location, QuestProgress, SpellContext, SpellHost, TriggerEntered;
+        EntityRef, Location, QuestProgress, SpellContext, SpellHost, StandState, TriggerEntered;
     import dmangos.scripting.registry : ScriptHandle;
     import dmangos.world.spells : SpellInfo;
     import dmangos.world.objects.updatefields : UNIT_FIELD_HEALTH;

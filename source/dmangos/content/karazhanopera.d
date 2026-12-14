@@ -17,9 +17,9 @@
 ///   else it rises at full health.
 /// - A wipe sends the actors off; Barnes may be asked again.
 ///
-/// Approximations: the Wolf does not fixate on Red Riding Hood (CMaNGOS: `RedRidingHoodFixate`), the Crone's
-/// cyclones stand where they come instead of following the first, the Wolf's death sound is left out, and the pair's
-/// "Suicide While Dead" (30966, not in the 2.4.3 or 3.3.5a client) is a plain death.
+/// The Wolf goes only for Red Riding Hood while she wears it (`spell_red_riding_hood_fixate`, tbcspellsc.d).
+/// Approximations: the Crone's cyclones stand where they come instead of following the first, the Wolf's death sound
+/// is left out, and the pair's "Suicide While Dead" (30966, not in the 2.4.3 or 3.3.5a client) is a plain death.
 module dmangos.content.karazhanopera;
 
 import core.time : Duration;

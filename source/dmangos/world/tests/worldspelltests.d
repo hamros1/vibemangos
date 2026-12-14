@@ -166,6 +166,25 @@ unittest
     assert(!statue.values.hasAnyFlag!UNIT_FIELD_FLAGS(stone) && !statue.scriptRooted, "awake");
 }
 
+/// Submerged and Stand (`spell_submerged`, `spell_stand`): a burster worm under the ground stands its custom way and
+/// cannot be touched; out of it, it stands and can.
+unittest
+{
+    import dmangos.world.core.defines : UnitFlags;
+
+    auto db = newDatabase();
+    auto context = newCreationContext(db);
+    scripted(context, 37751, SpellEffect.scriptEffect, "spell_submerged");
+    scripted(context, 37752, SpellEffect.scriptEffect, "spell_stand");
+    auto worm = creatureBeside(context, 16844, 90110);
+    worm.ai.castFor(37751, worm.guid, Yes.triggered);
+    assert(worm.values.getByte!UNIT_FIELD_BYTES_1(0) == 9 && worm.values.hasAnyFlag!UNIT_FIELD_FLAGS(UnitFlags.uninteractible),
+        "under the ground");
+    worm.ai.castFor(37752, worm.guid, Yes.triggered);
+    assert(worm.values.getByte!UNIT_FIELD_BYTES_1(0) == 0 && !worm.values.hasAnyFlag!UNIT_FIELD_FLAGS(UnitFlags.uninteractible),
+        "out of it");
+}
+
 /// Hex of Jammal'an (`spell_hex_of_jammalan`): held to its end, its caster's two curses follow; taken off, nothing.
 unittest
 {
