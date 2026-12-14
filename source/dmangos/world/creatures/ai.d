@@ -722,6 +722,9 @@ private:
      */
     package(dmangos.world) void addThreat(UnitRef who, float amount)
     {
+        if (amount > 0 && who.kind == UnitKind.creature && who.creature !is null && who.creature.ai !is null
+            && who.creature.ai.noThreat)
+            amount = 0; // (on its list, hating it not)
         if (amount > 0 && who.kind == UnitKind.player && who.session !is null && world_ !is null)
         {
             float share = 0;
@@ -766,6 +769,9 @@ private:
     }
 
     private bool[ulong] remoteThreat;
+
+    /// What it does is no threat to those it fights: it is on their lists, at none (CMaNGOS's `SetNoThreatState`).
+    package(dmangos.world) bool noThreat;
 
     /// Forgets everyone it fought, each told it no longer threatens them (a beast tamed, gone from the world).
     package(dmangos.world) void dropThreat()

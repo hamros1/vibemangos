@@ -26,6 +26,7 @@ static import dmangos.content.gruulslair;
 static import dmangos.content.magtheridonslair;
 static import dmangos.content.serpentshrine;
 static import dmangos.content.blacktemple;
+static import dmangos.content.blacktempleillidan;
 static import dmangos.content.theeye;
 static import dmangos.content.karazhanterrace;
 static import dmangos.content.karazhannetherspite;
@@ -110,6 +111,7 @@ version (ClientTbc) private alias tbcInstances = AliasSeq!(dmangos.content.rampa
     dmangos.content.oldhillsbrad, dmangos.content.karazhan, dmangos.content.karazhanopera, dmangos.content.karazhanlibrary, dmangos.content.karazhantop,
     dmangos.content.karazhanterrace, dmangos.content.karazhannetherspite, dmangos.content.gruulslair,
     dmangos.content.magtheridonslair, dmangos.content.serpentshrine, dmangos.content.theeye, dmangos.content.blacktemple,
+    dmangos.content.blacktempleillidan,
     dmangos.content.tbcworld);
 else private alias tbcInstances = AliasSeq!();
 

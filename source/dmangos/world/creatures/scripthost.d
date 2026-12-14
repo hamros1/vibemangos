@@ -1365,6 +1365,19 @@ mixin template CreatureScripting()
         return true;
     }
 
+    void hostNoThreat(bool on)
+    {
+        noThreat = on;
+    }
+
+    void hostPlaySound(uint sound, bool music)
+    {
+        import dmangos.protocol.worldstate : playMusic, playSound;
+
+        if (world_ !is null)
+            world_.sendToObservers(me.guid, music ? playMusic(sound) : playSound(sound));
+    }
+
     void hostEmoteState(uint emote)
     {
         import dmangos.world.objects.updatefields : UNIT_NPC_EMOTESTATE;
@@ -1805,13 +1818,21 @@ mixin template CreatureScripting()
         }
     }
 
-    void hostWalkPath(uint pathId)
+    void hostWalkPath(uint pathId, bool run)
     {
-        import dmangos.world.creatures.motion : WaypointMovement;
+        import dmangos.world.creatures.motion : WaypointGait, WaypointMovement, WaypointNode;
 
-        const path = lore is null ? null : lore.creaturePath(me.spawn.entry, me.spawn.guid, pathId);
+        const(WaypointNode)[] path = lore is null ? null : lore.creaturePath(me.spawn.entry, me.spawn.guid, pathId);
         if (path.length == 0)
             return;
+        if (run)
+        {
+            auto running = path.dup;
+            foreach (ref node; running)
+                if (node.gait == WaypointGait.default_)
+                    node.gait = WaypointGait.run;
+            path = running;
+        }
         auto next = new WaypointMovement(path, linear: false, pathId);
         if (inCombat_ || evadingHome)
         {

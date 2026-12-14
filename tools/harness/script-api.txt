@@ -42,6 +42,7 @@ dmangos.scripting.abilities.Aim.random enum member = 2
 dmangos.scripting.abilities.Aim.randomManaUser enum member = 9
 dmangos.scripting.abilities.Aim.randomNotVictim enum member = 4
 dmangos.scripting.abilities.Aim.randomPlayer enum member = 3
+dmangos.scripting.abilities.Aim.randomPlayerBeyondReach enum member = 11
 dmangos.scripting.abilities.Aim.randomPlayerNotVictim enum member = 10
 dmangos.scripting.abilities.Aim.secondThreat enum member = 7
 dmangos.scripting.abilities.Aim.self enum member = 1
@@ -224,6 +225,7 @@ dmangos.scripting.api.CreatureContext.moveTo function FS7dmangos9scripting3api8L
 dmangos.scripting.api.CreatureContext.movementScript function FS7dmangos9scripting3api9EntityRefkZEQBjQBeQx12ActionResult creature:S7dmangos9scripting3api9EntityRef id:k
 dmangos.scripting.api.CreatureContext.movementScript function FkZv id:k
 dmangos.scripting.api.CreatureContext.moving function FNdZb
+dmangos.scripting.api.CreatureContext.noThreat function FbZv on:b
 dmangos.scripting.api.CreatureContext.npcFlags function FkZv flags:k
 dmangos.scripting.api.CreatureContext.objectNearby function FkfZS7dmangos9scripting3api9EntityRef entry:k range:f
 dmangos.scripting.api.CreatureContext.objectUsable function FS7dmangos9scripting3api9EntityRefbZEQBjQBeQx12ActionResult object:S7dmangos9scripting3api9EntityRef usable:b
@@ -231,6 +233,7 @@ dmangos.scripting.api.CreatureContext.opAssign generated function FNaNbNcNiNjNeS
 dmangos.scripting.api.CreatureContext.openWindow function FS7dmangos9scripting3api9EntityRefEQBhQBcQv9NpcWindowZv player:S7dmangos9scripting3api9EntityRef window:E7dmangos9scripting3api9NpcWindow
 dmangos.scripting.api.CreatureContext.owner function FNdZS7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.CreatureContext.pauseSpellList function FbZv on:b
+dmangos.scripting.api.CreatureContext.playSound function FkbZv sound:k music:b=false
 dmangos.scripting.api.CreatureContext.playerNearby function FfZS7dmangos9scripting3api9EntityRef range:f
 dmangos.scripting.api.CreatureContext.playersNear function FfAS7dmangos9scripting3api9EntityRefZm range:f into:AS7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.CreatureContext.power function FS7dmangos9scripting3api9EntityRefEQBhQBcQv5PowerZi who:S7dmangos9scripting3api9EntityRef kind:E7dmangos9scripting3api5Power
@@ -281,7 +284,7 @@ dmangos.scripting.api.CreatureContext.unitTest function FS7dmangos9scripting3api
 dmangos.scripting.api.CreatureContext.unlearnSpell function FS7dmangos9scripting3api9EntityRefkZv player:S7dmangos9scripting3api9EntityRef spell:k
 dmangos.scripting.api.CreatureContext.useObject function FS7dmangos9scripting3api9EntityRefZEQBiQBdQw12ActionResult object:S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.CreatureContext.victim function FNdZS7dmangos9scripting3api9EntityRef
-dmangos.scripting.api.CreatureContext.walkPath function FkZv pathId:k=0u
+dmangos.scripting.api.CreatureContext.walkPath function FkbZv pathId:k=0u run:b=false
 dmangos.scripting.api.CreatureContext.warEffortColossusFell function FkZv colossus:k
 dmangos.scripting.api.CreatureContext.warEffortHandIn function FkkZv quest:k resource:k
 dmangos.scripting.api.CreatureContext.waypoint function FmJS7dmangos9scripting3api8WaypointZb index:m point:S7dmangos9scripting3api8Waypoint
@@ -370,12 +373,14 @@ dmangos.scripting.api.CreatureHost.hostMoveTo function FS7dmangos9scripting3api8
 dmangos.scripting.api.CreatureHost.hostMovementScript function FkZv id:k
 dmangos.scripting.api.CreatureHost.hostMovementScriptOf function FS7dmangos9scripting3api9EntityRefkZEQBjQBeQx12ActionResult creature:S7dmangos9scripting3api9EntityRef id:k
 dmangos.scripting.api.CreatureHost.hostMoving function FZb
+dmangos.scripting.api.CreatureHost.hostNoThreat function FbZv on:b
 dmangos.scripting.api.CreatureHost.hostNpcFlags function FkZv flags:k
 dmangos.scripting.api.CreatureHost.hostObjectNearby function FkfZS7dmangos9scripting3api9EntityRef entry:k range:f
 dmangos.scripting.api.CreatureHost.hostObjectUsable function FS7dmangos9scripting3api9EntityRefbZEQBjQBeQx12ActionResult object:S7dmangos9scripting3api9EntityRef usable:b
 dmangos.scripting.api.CreatureHost.hostOpenWindow function FS7dmangos9scripting3api9EntityRefEQBhQBcQv9NpcWindowZv player:S7dmangos9scripting3api9EntityRef window:E7dmangos9scripting3api9NpcWindow
 dmangos.scripting.api.CreatureHost.hostOwner function FZS7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.CreatureHost.hostPauseSpellList function FbZv on:b
+dmangos.scripting.api.CreatureHost.hostPlaySound function FkbZv sound:k music:b
 dmangos.scripting.api.CreatureHost.hostPlayerNearby function FfZS7dmangos9scripting3api9EntityRef range:f
 dmangos.scripting.api.CreatureHost.hostPlayersNear function FfAS7dmangos9scripting3api9EntityRefZm range:f into:AS7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.CreatureHost.hostPowerOf function FS7dmangos9scripting3api9EntityRefhZi who:S7dmangos9scripting3api9EntityRef power:h
@@ -422,7 +427,7 @@ dmangos.scripting.api.CreatureHost.hostUnitTest function FS7dmangos9scripting3ap
 dmangos.scripting.api.CreatureHost.hostUnlearnSpell function FS7dmangos9scripting3api9EntityRefkZv player:S7dmangos9scripting3api9EntityRef spell:k
 dmangos.scripting.api.CreatureHost.hostUseObject function FS7dmangos9scripting3api9EntityRefZEQBiQBdQw12ActionResult object:S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.CreatureHost.hostVictim function FZS7dmangos9scripting3api9EntityRef
-dmangos.scripting.api.CreatureHost.hostWalkPath function FkZv pathId:k
+dmangos.scripting.api.CreatureHost.hostWalkPath function FkbZv pathId:k run:b
 dmangos.scripting.api.CreatureHost.hostWarEffortColossus function FkZv colossus:k
 dmangos.scripting.api.CreatureHost.hostWarEffortHandIn function FkkZv quest:k resource:k
 dmangos.scripting.api.CreatureHost.hostWaypoint function FmJS7dmangos9scripting3api8WaypointZb index:m point:S7dmangos9scripting3api8Waypoint

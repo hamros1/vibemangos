@@ -1012,7 +1012,7 @@ final class InstanceScript : InstanceHost
         auto c = creatureOf(creature);
         if (c is null || !c.alive)
             return ActionResult.notHere;
-        c.ai.hostWalkPath(pathId);
+        c.ai.hostWalkPath(pathId, run: false);
         return ActionResult.ok;
     }
 

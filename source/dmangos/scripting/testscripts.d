@@ -232,6 +232,8 @@ final class FakeCreature : CreatureHost
         return false;
     }
     void hostEmoteState(uint) {}
+    void hostPlaySound(uint, bool) {}
+    void hostNoThreat(bool) {}
     size_t hostCreaturesNearby(uint, float, EntityRef[]) { return 0; }
     EntityRef hostOwner() { return EntityRef.init; }
     uint hostItemCount(EntityRef, uint) { return 0; }
@@ -280,7 +282,7 @@ final class FakeCreature : CreatureHost
     void hostUnlearnSpell(EntityRef, uint) {}
     void hostOpenWindow(EntityRef, NpcWindow) {}
     void hostZoneUnderAttack(EntityRef) {}
-    void hostWalkPath(uint pathId) {}
+    void hostWalkPath(uint pathId, bool run) {}
     ActionResult hostSendHome(EntityRef) { return ActionResult.ok; }
     void hostWarEffortHandIn(uint, uint) {}
     void hostWarEffortColossus(uint) {}

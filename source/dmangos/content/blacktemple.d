@@ -83,7 +83,7 @@ enum Tag spineDropped = tag!"blacktemple.spine_dropped"; /// an Impaling Spine l
 enum Tag spinesCleared = tag!"blacktemple.spines_cleared"; /// Naj'entus reset: his spines gone
 enum Tag shadeReady = tag!"blacktemple.shade_ready"; /// Akama ready again after a loss: the channelers back
 
-enum Fight : ubyte { najentus, supremus, bloodboil, shahraz, teron, reliquary, shade, council }
+enum Fight : ubyte { najentus, supremus, bloodboil, shahraz, teron, reliquary, shade, council, illidan }
 
 /// The fight of a creature of `entry`; -1 if none.
 int fightOf(uint entry)
@@ -98,6 +98,7 @@ int fightOf(uint entry)
     case essenceSuffering, essenceDesire, essenceAnger: return Fight.reliquary; // (the Anger's death wins it)
     case shadeOfAkama: return Fight.shade;
     case illidariCouncil, gathios, zerevor, malande, veras: return Fight.council; // (the council's death wins it)
+    case 22917: return Fight.illidan; // Illidan Stormrage (`dmangos.content.blacktempleillidan`)
     default: return -1;
     }
 }
@@ -110,6 +111,8 @@ struct BlackTemple
     @transient ubyte spineCount;
     @transient EntityRef[64] ashtongue; // the temple's Ashtongue, friendly once the Shade of Akama died
     @transient ubyte ashtongueCount;
+    @transient EntityRef summitGate; // the gate to the Temple Summit, open once the council died
+    @transient EntityRef[2] summitDoors; // the summit's doors, shut while Illidan fights
 
     /// The temple's Ashtongue (CMaNGOS-tbc's list) friendly once the Shade of Akama died.
     void on(ref InstanceContext copy, const ref CreatureLoaded e)
@@ -123,6 +126,29 @@ struct BlackTemple
             ashtongue[ashtongueCount++] = e.creature;
         if (fights[Fight.shade] == EncounterState.done)
             copy.setFaction(e.creature, 1820);
+    }
+
+    /// The summit's gate open once the council died (Akama's opening of it with the spirits not done); its doors
+    /// shut while Illidan fights.
+    void on(ref InstanceContext copy, const ref ObjectLoaded e)
+    {
+        if (e.object.entry == 185905)
+        {
+            summitGate = e.object;
+            copy.door(e.object, open: fights[Fight.council] == EncounterState.done);
+        }
+        else if (e.object.entry == 186261 || e.object.entry == 186262)
+        {
+            summitDoors[e.object.entry - 186261] = e.object;
+            copy.door(e.object, open: fights[Fight.illidan] != EncounterState.inProgress);
+        }
+    }
+
+    private void summitDoorsOpen(ref InstanceContext copy, bool open)
+    {
+        foreach (door; summitDoors)
+            if (door)
+                copy.door(door, open);
     }
 
     void on(ref InstanceContext copy, const ref Asked e)
@@ -143,16 +169,24 @@ struct BlackTemple
     void on(ref InstanceContext copy, const ref CreatureEngaged e)
     {
         set(copy, fightOf(e.creature.entry), EncounterState.inProgress);
+        if (fightOf(e.creature.entry) == Fight.illidan)
+            summitDoorsOpen(copy, open: false);
     }
 
     void on(ref InstanceContext copy, const ref CreatureEvaded e)
     {
         set(copy, fightOf(e.creature.entry), EncounterState.failed);
+        if (fightOf(e.creature.entry) == Fight.illidan)
+            summitDoorsOpen(copy, open: true);
     }
 
     void on(ref InstanceContext copy, const ref CreatureDied e)
     {
         set(copy, fightOf(e.creature.entry), EncounterState.done);
+        if (fightOf(e.creature.entry) == Fight.illidan)
+            summitDoorsOpen(copy, open: true);
+        else if (e.creature.entry == illidariCouncil && summitGate)
+            copy.door(summitGate, open: true);
         if (e.creature.entry == shadeOfAkama)
             foreach (ashtongueOne; ashtongue[0 .. ashtongueCount])
                 copy.setFaction(ashtongueOne, 1820);

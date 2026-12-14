@@ -452,6 +452,8 @@ interface CreatureHost
     bool hostLocationOf(EntityRef who, out Location at);
     bool hostSpellDestination(uint spell, out Location at);
     void hostEmoteState(uint emote);
+    void hostPlaySound(uint sound, bool music);
+    void hostNoThreat(bool on);
     size_t hostCreaturesNearby(uint entry, float range, EntityRef[] found);
     EntityRef hostOwner();
     uint hostItemCount(EntityRef player, uint item);
@@ -495,7 +497,7 @@ interface CreatureHost
     void hostUnlearnSpell(EntityRef player, uint spell);
     void hostOpenWindow(EntityRef player, NpcWindow window);
     void hostZoneUnderAttack(EntityRef attacker);
-    void hostWalkPath(uint pathId);
+    void hostWalkPath(uint pathId, bool run);
     ActionResult hostSendHome(EntityRef creature);
 
     // The war effort:
@@ -971,6 +973,14 @@ struct CreatureContext
     /// The emote it keeps playing (`EMOTE_STATE_*`: 234 chopping wood, 173 working; 0: none).
     void emoteState(uint emote) { host.hostEmoteState(emote); }
 
+    /// Plays sound `sound` (`SoundEntries.dbc`) from it for the players who see it; `music`: as music
+    /// (CMaNGOS's `PlayMusic`), else as a sound (`PlayDirectSound`).
+    void playSound(uint sound, bool music = false) { host.hostPlaySound(sound, music); }
+
+    /// What it does is no threat to those it fights: on their threat lists, at none (CMaNGOS's
+    /// `SetNoThreatState`; an ally fighting beside the players, its foe on them).
+    void noThreat(bool on) { host.hostNoThreat(on); }
+
     /// The living creatures of `entry` within `range` yards, as many as `found` holds; how many were put there.
     size_t creaturesNearby(uint entry, float range, EntityRef[] found) { return host.hostCreaturesNearby(entry, range, found); }
 
@@ -1030,8 +1040,9 @@ struct CreatureContext
 
     /// Walks its waypoint path (`creature_movement`, or its entry's `creature_movement_template`), as a
     /// creature spawned to do so does (`MoveWaypoint`); nothing if it has none. `pathId`: its entry's
-    /// path of that id instead (`creature_movement_template.PathId`).
-    void walkPath(uint pathId = 0) { host.hostWalkPath(pathId); }
+    /// path of that id instead (`creature_movement_template.PathId`). `run`: it runs where its points do not
+    /// say how to go (CMaNGOS's `SetWalk(false)` before `MoveWaypoint`).
+    void walkPath(uint pathId = 0, bool run = false) { host.hostWalkPath(pathId, run); }
 
     /// It (or another creature here) not fighting goes back where it belongs, and moves as it did
     /// before (`EnterEvadeMode` out of a fight, `MoveTargetedHome`).

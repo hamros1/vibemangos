@@ -196,6 +196,8 @@ final class RecordingCreature : CreatureHost
         return cast(bool) who;
     }
     void hostEmoteState(uint emote) { note("emote state " ~ emote.to!string); }
+    void hostPlaySound(uint sound, bool music) { note("sound " ~ sound.to!string); }
+    void hostNoThreat(bool on) { note("no threat"); }
     size_t hostCreaturesNearby(uint entry, float, EntityRef[] found)
     {
         if (found.length == 0 || entry !in nearby)
@@ -272,7 +274,7 @@ final class RecordingCreature : CreatureHost
     }
     void hostOpenWindow(EntityRef, NpcWindow window) { note(window == NpcWindow.vendor ? "vendor" : "trainer"); }
     void hostZoneUnderAttack(EntityRef) { note("zone under attack"); }
-    void hostWalkPath(uint pathId) { note(pathId ? "path " ~ imported!"std.conv".to!string(pathId) : "path"); }
+    void hostWalkPath(uint pathId, bool run) { note(pathId ? "path " ~ imported!"std.conv".to!string(pathId) : "path"); }
     ActionResult hostSendHome(EntityRef c)
     {
         note(c == self_ ? "home" : "home " ~ c.entry.to!string);

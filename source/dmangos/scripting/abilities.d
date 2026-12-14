@@ -117,6 +117,7 @@ enum Aim : ubyte
     topThreat,       /// the most hated
     randomManaUser,  /// a player with mana but its victim (CMaNGOS's `SELECT_FLAG_POWER_MANA`)
     randomPlayerNotVictim, /// a player but its victim
+    randomPlayerBeyondReach, /// a player beyond its melee reach (CMaNGOS's `SELECT_FLAG_NOT_IN_MELEE_RANGE`)
 }
 
 /// One ability of a script.
@@ -343,6 +344,7 @@ EntityRef aimAt(ref CreatureContext me, Aim aim)
     case Aim.randomManaUser:
         return me.selectTarget(Pick.random, PickFilter.player | PickFilter.notVictim | PickFilter.manaUser);
     case Aim.randomPlayerNotVictim: return me.selectTarget(Pick.random, PickFilter.player | PickFilter.notVictim);
+    case Aim.randomPlayerBeyondReach: return me.selectTarget(Pick.random, PickFilter.player | PickFilter.notInMelee);
     }
 }
 

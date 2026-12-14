@@ -194,6 +194,8 @@ final class TestCreature : CreatureHost
     uint hostEntryOf(EntityRef who) { return who.entry; }
     void hostGroupQuestEvent(EntityRef, uint quest) { did ~= format("quest event %s", quest); }
     void hostEmoteState(uint emote) { did ~= format("emote state %s", emote); }
+    void hostPlaySound(uint sound, bool music) { did ~= format("sound %s %s", sound, music); }
+    void hostNoThreat(bool on) { did ~= format("no threat %s", on); }
     size_t hostCreaturesNearby(uint, float, EntityRef[]) { return 0; }
     EntityRef hostOwner() { return EntityRef.init; }
     uint hostItemCount(EntityRef, uint) { return 0; }
@@ -237,7 +239,7 @@ final class TestCreature : CreatureHost
     void hostUnlearnSpell(EntityRef, uint) {}
     void hostOpenWindow(EntityRef, NpcWindow) {}
     void hostZoneUnderAttack(EntityRef) {}
-    void hostWalkPath(uint pathId) {}
+    void hostWalkPath(uint pathId, bool run) {}
     ActionResult hostSendHome(EntityRef) { return ActionResult.ok; }
     void hostWarEffortHandIn(uint, uint) {}
     void hostWarEffortColossus(uint) {}

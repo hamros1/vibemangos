@@ -396,6 +396,90 @@ private void council(WorldData data, ClientData client)
     assert(state == EncounterState.done, format("the fight is won, not %s", state));
 }
 
+/// Illidan Stormrage: Akama asked walks to him; their words, the fight; Shear; at 90% his minions called and Akama
+/// gone to the Illidari Elites; at 65% his takeoff, his glaives thrown, two Flames of Azzinoth; Fireball and Eye Blast;
+/// both flames dead, he lands; a demon (his words, Shadow Blast); at 30% Shadow Prison and Maiev (their words), her
+/// cage trap; brought down, Maiev's last words with his, his death, Akama's farewell, and the fight won.
+private void illidan(WorldData data, ClientData client)
+{
+    import std.format : format;
+    import dmangos.bytes : ByteWriter;
+    import dmangos.world.session.opcodes : Opcode;
+
+    auto party = new Party(data, client, blackTemple, Position(735, 300, 353.2));
+    party.keepAtFullHealth = party.lastingHealth = true;
+    auto akama = party.mobs(23089)[0];
+    assert(akama.ai.behaviourName == "npc_akama_illidan");
+    auto boss = party.mobs(22917)[0];
+    assert(boss.ai.behaviourName == "boss_illidan_stormrage");
+    party.tick();
+    party.waitUntil(() => boss.auras.find(39656) !is null, 2, "he kneels");
+    void talk(int option = -1)
+    {
+        ByteWriter b;
+        b.put(akama.guid);
+        if (option >= 0)
+        {
+            b.put(uint(0));
+            b.put(uint(option));
+        }
+        party.players[0].fromHome(option < 0 ? Opcode.CMSG_GOSSIP_HELLO : Opcode.CMSG_GOSSIP_SELECT_OPTION, b.data.dup);
+        party.tick();
+    }
+    // (each wait clears the fight's comers: Parasitic Shadowfiends, Illidari Elites)
+    void until(bool delegate() done, int seconds, string what)
+    {
+        party.waitUntil(() {
+            foreach (entry; [23498u, 23226])
+                foreach (add; party.mobs(entry))
+                    if (add.alive)
+                        party.hit(add, add.values.health);
+            return done();
+        }, seconds, what);
+    }
+    party.move(0, Position(akama.position.x - 2, akama.position.y, akama.position.z));
+    talk();
+    talk(0); // "We're ready to face Illidan."
+    party.move(0, Position(735, 300, 353.2));
+    until(() => party.heard(20867), 60, "Akama before him, his words");
+    until(() => party.heard(20884), 50, "You are not prepared!");
+    until(() => boss.ai.hostInCombat(), 8, "the fight");
+    until(() => party.sawCast(41032), 14, "Shear");
+    const most = boss.values.maxHealth;
+    party.hit(boss, boss.values.health - most * 89 / 100);
+    until(() => party.heard(21251), 3, "his minions called");
+    until(() => party.heard(21250), 10, "Akama to them");
+    party.waitUntil(() => party.mobs(23226).length > 0, 60, "Illidari Elites at Akama");
+    party.hit(boss, boss.values.health - most * 64 / 100);
+    until(() => party.heard(21252), 8, "his takeoff");
+    until(() => party.heard(21275), 25, "the Flames of Azzinoth");
+    until(() => party.mobs(22997).length == 2, 6, format("two flames, not %s", party.mobs(22997).length));
+    until(() => party.sawCast(40598), 15, "Fireball");
+    until(() => party.sawCast(39908), 15, "Eye Blast");
+    assert(party.heard(21497), "his words");
+    foreach (flame; party.mobs(22997))
+        party.hit(flame, flame.values.health);
+    until(() => boss.ai.hostVictim().guid != 0 && boss.position.z < 360, 20, "down again, fighting");
+    until(() => party.heard(21066), 80, "a demon, his words");
+    until(() => party.sawCast(41078), 20, "Shadow Blast");
+    party.hit(boss, boss.values.health - most * 29 / 100);
+    until(() => party.heard(21068), 25, "Shadow Prison, his words");
+    until(() => party.mobs(23197).length > 0, 12, "Maiev");
+    auto maiev = party.mobs(23197)[0];
+    until(() => party.heard(21071), 30, "her words");
+    until(() => maiev.ai.hostInCombat(), 15, "she fights him");
+    until(() => party.sawCast(40693), 35, "her cage trap");
+    until(() => party.sawCast(40694), 5, "the trap set");
+    party.hit(boss, boss.values.health);
+    until(() => party.heard(21507), 4, "brought down, her words");
+    until(() => party.heard(21506), 8, "his last words");
+    until(() => !boss.alive, 22, "his death");
+    party.tick();
+    const state = party.world.askDungeon(party.map.instanceId, EntityRef.init, 22917);
+    assert(state == EncounterState.done, format("the fight is won, not %s", state));
+    until(() => party.heard(21514), 60, "Akama's farewell");
+}
+
 /// Black Temple's checks.
 void checkBlackTemple(WorldData data, ClientData client)
 {
@@ -403,7 +487,7 @@ void checkBlackTemple(WorldData data, ClientData client)
     import std.stdio : stderr;
 
     bool passed = true;
-    foreach (check; [&najentus, &supremus, &shade, &bloodboil, &shahraz, &teron, &reliquary, &council])
+    foreach (check; [&najentus, &supremus, &shade, &bloodboil, &shahraz, &teron, &reliquary, &council, &illidan])
         try
             check(data, client);
         catch (AssertError e)

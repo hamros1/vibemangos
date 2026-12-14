@@ -1351,7 +1351,7 @@ unittest
     hurt.instanceId = copy;
     hurt.values.setHealth(7u);
     inCopy.addObject(hurt);
-    hurt.ai.hostWalkPath(1);
+    hurt.ai.hostWalkPath(1, run: false);
     auto opponentSpawn = defias;
     opponentSpawn.guid += 2;
     opponentSpawn.x += 2;
