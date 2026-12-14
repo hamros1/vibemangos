@@ -1,4 +1,5 @@
-/// Black Temple (map 564): High Warlord Naj'entus, Supremus, Gurtogg Bloodboil, Mother Shahraz.
+/// Black Temple (map 564): High Warlord Naj'entus, Supremus, Gurtogg Bloodboil, Mother Shahraz, Teron
+/// Gorefiend.
 ///
 /// Facts from CMaNGOS-tbc's `instance_black_temple`, `boss_najentus` and `boss_supremus` (its spell code for the
 /// Needle Spine and the Naj'entus Spine), and 2.4.3's Spell.dbc (each spell below is there unless said) and
@@ -29,6 +30,12 @@
 ///   her tanks to one spot and bound, each second the bond's blast while another bound stands within 20 yards
 ///   (750 more each tick to the fourth), the bond gone from one alone; under 10% Random Periodic, every beam at once
 ///   (her words); Berserk at ten minutes (the same words).
+/// - Teron Gorefiend: Doom Blossoms (each floats a few yards off, then a Shadow Bolt at a player every 1.2 seconds),
+///   Crushing Shadows, Incinerate at one but his victim; Shadow of Death at a player but his victim and the marked:
+///   when it runs out the player's Vengeful Spirit rises with four Shadowy Constructs (each after a player with
+///   Atrophy), the player immune and in the spirit (Spiritual Vengeance); Berserk at ten minutes; his leash. (Not
+///   done: his words as players first come in, an area trigger's; Shadow of Death keeping the player alive, and
+///   lasting through blows: its end is timed in his script.)
 module dmangos.content.blacktemple;
 
 import dmangos.scripting;
@@ -36,13 +43,13 @@ import dmangos.scripting;
 enum : uint
 {
     najentus = 22887, supremus = 22898, najentusSpine = 185584, supremusVolcano = 23085, punchStalker = 23095,
-    bloodboil = 22948, shahraz = 22947,
+    bloodboil = 22948, shahraz = 22947, teron = 22871, doomBlossom = 23123, shadowyConstruct = 23111,
 }
 
 enum Tag spineDropped = tag!"blacktemple.spine_dropped"; /// an Impaling Spine landed: the player's guid
 enum Tag spinesCleared = tag!"blacktemple.spines_cleared"; /// Naj'entus reset: his spines gone
 
-enum Fight : ubyte { najentus, supremus, bloodboil, shahraz }
+enum Fight : ubyte { najentus, supremus, bloodboil, shahraz, teron }
 
 /// The fight of a creature of `entry`; -1 if none.
 int fightOf(uint entry)
@@ -53,6 +60,7 @@ int fightOf(uint entry)
     case supremus: return Fight.supremus;
     case bloodboil: return Fight.bloodboil;
     case shahraz: return Fight.shahraz;
+    case teron: return Fight.teron;
     default: return -1;
     }
 }
@@ -724,5 +732,212 @@ struct FatalAttractionBond
             return cast(void) it.removeAura(e.target, 41001);
         const int[3] values = [cast(int)((e.tick < 4 ? e.tick : 4) * 750), 0, 0];
         it.castCustom(e.target, 40871, e.target, values);
+    }
+}
+
+@creature("boss_teron_gorefiend")
+struct TeronGorefiend
+{
+    static immutable Ability[] abilities = [
+        { label: "berserk", spell: 45078, aim: Aim.self, first: span(600_000) },
+        { label: "doomBlossom", spell: 40188, aim: Aim.self, first: span(5000, 10_000), every: span(35_000) },
+        { label: "crushingShadows", spell: 40243, aim: Aim.self, first: span(22_000), every: span(10_000, 26_000) },
+        { label: "incinerate", spell: 40239, aim: Aim.randomNotVictim, first: span(20_000, 30_000),
+          every: span(20_000, 50_000) },
+    ];
+    Abilities!abilities casts;
+    // own timers: Shadow of Death at a player but his victim and those already marked (no ability's aim), again
+    // 30-50 seconds after it lands, each second until it can; its end 55 seconds on (here its 2.4.3 absorb of 100
+    // breaks at the first blows: CMaNGOS-tbc's absorbs nothing), two marks at most at once; his room's leash.
+    enum Step : ubyte { shadowOfDeath, rise0, rise1, leash }
+    Schedule!Step steps;
+    EntityRef[2] marked;
+    ubyte nextMark;
+
+    void on(ref CreatureContext me, const ref Reset e)
+    {
+        steps.clear();
+        marked[] = EntityRef.init;
+        nextMark = 0;
+        clearSummons(me);
+    }
+
+    void on(ref CreatureContext me, const ref EnteredCombat e)
+    {
+        me.sayText(21097);
+        steps.after(Step.shadowOfDeath, 10.seconds);
+        steps.after(Step.leash, 1.seconds);
+    }
+
+    void on(ref CreatureContext me, const ref KilledUnit e)
+    {
+        if (e.victim.isPlayer)
+            me.sayText(me.random(2) ? 21099 : 21100);
+    }
+
+    void on(ref CreatureContext me, const ref Died e)
+    {
+        me.sayText(21106);
+        me.castSelf(41999, triggered: true); // Shadow of Death Remove
+        me.castSelf(44659, triggered: true); // Destroy All Spirits
+        clearSummons(me);
+    }
+
+    void on(ref CreatureContext me, const ref Evaded e)
+    {
+        me.castSelf(44659, triggered: true);
+        clearSummons(me);
+    }
+
+    void on(ref CreatureContext me, const ref CreatureCastFinished e)
+    {
+        if (e.spell == 40188 && me.random(2)) // Doom Blossom: now and then one of two lines
+            me.sayText(me.random(2) ? 21102 : 21101);
+        else if (e.spell == 40243 && me.random(2)) // Crushing Shadows
+            me.sayText(me.random(2) ? 21103 : 21104);
+    }
+
+    void on(ref CreatureContext me, Step step)
+    {
+        final switch (step)
+        {
+        case Step.shadowOfDeath:
+            EntityRef[40] found, fit;
+            uint k;
+            foreach (who; found[0 .. me.threatList(found[])])
+                if (who.isPlayer && who != me.victim && !me.hasAura(who, 40251))
+                    fit[k++] = who;
+            const target = k ? fit[me.random(k)] : EntityRef.init;
+            if (target && me.castSpell(40251, target) == ActionResult.ok)
+            {
+                marked[nextMark] = target;
+                steps.after(nextMark ? Step.rise1 : Step.rise0, 55.seconds);
+                nextMark ^= 1;
+                me.sayText(me.random(2) ? 21103 : 21104);
+                steps.after(Step.shadowOfDeath, (30_000 + me.random(20_001)).msecs);
+            }
+            else
+                steps.after(Step.shadowOfDeath, 1.seconds);
+            break;
+        case Step.rise0:
+        case Step.rise1:
+            rise(me, marked[step == Step.rise1]);
+            break;
+        case Step.leash: // (CMaNGOS-tbc's: out of his hall, x below 512.8 and y above 402.8)
+            const at = me.location;
+            if (at.x < 512.8f && at.y > 402.8f)
+                me.evade();
+            else
+                steps.after(Step.leash, 1.seconds);
+            break;
+        }
+    }
+
+    /// Shadow of Death's end on `player`: its spirit rises (Summon Spirit) with four Shadowy Constructs beside, the
+    /// player immune (Possess Spirit Immune) and in the spirit (Spiritual Vengeance).
+    private void rise(ref CreatureContext me, EntityRef player)
+    {
+        static immutable uint[7] casts = [40266, 40270, 41948, 41949, 41950, 40282, 40268];
+        me.removeAura(player, 40251);
+        foreach (spell; casts)
+            me.castAs(player, spell, player, triggered: true);
+    }
+
+    /// His Doom Blossoms and the Shadowy Constructs of the players he marked.
+    private void clearSummons(ref CreatureContext me)
+    {
+        EntityRef[40] found;
+        foreach (entry; [doomBlossom, shadowyConstruct])
+            foreach (who; found[0 .. me.creaturesNearby(entry, 200, found[])])
+                me.despawn(who);
+    }
+}
+
+@creature("npc_doom_blossom")
+struct DoomBlossom
+{
+    // own timers: a Shadow Bolt at a random player every 1.2 seconds once it has floated to its place (or after
+    // four seconds).
+    enum Step : ubyte { bolt }
+    Schedule!Step steps;
+    bool bolting;
+
+    void on(ref CreatureContext me, const ref Spawned e)
+    {
+        import std.math : cos, sin;
+
+        me.reactState(Reaction.passive);
+        me.combatMovement(on: false);
+        me.zoneCombat();
+        auto at = me.location;
+        const angle = me.random(360) * 3.14159f / 180;
+        at.x += 8 * cos(angle);
+        at.y += 8 * sin(angle);
+        me.moveNow(at, 1, run: false); // (its Summon Blossom Move Target's place: a few yards off)
+        steps.after(Step.bolt, 4.seconds);
+    }
+
+    void on(ref CreatureContext me, const ref MovementDone e)
+    {
+        if (e.point == 1 && !bolting)
+        {
+            steps.clear();
+            steps.after(Step.bolt, 0.seconds);
+        }
+    }
+
+    void on(ref CreatureContext me, Step step)
+    {
+        bolting = true;
+        if (!me.inCombat)
+            me.zoneCombat();
+        EntityRef[40] near; // (CMaNGOS-tbc: a random player it fights; it fights all in the zone)
+        if (const n = cast(uint) me.playersNear(100, near[]))
+            me.castSpell(40185, near[me.random(n)]);
+        steps.after(Step.bolt, 1200.msecs);
+    }
+}
+
+@creature("npc_shadow_construct")
+struct ShadowyConstruct
+{
+    // own timers: a moment still, then after a player he fights with a great deal of threat; Atrophy at its victim
+    // every 2.5 seconds within reach.
+    enum Step : ubyte { hunt, atrophy }
+    Schedule!Step steps;
+
+    void on(ref CreatureContext me, const ref Spawned e)
+    {
+        me.castSelf(40326, triggered: true); // Shadowy Construct
+        me.castSelf(40334, triggered: true); // Shadow Strikes
+        me.reactState(Reaction.defensive);
+        me.combatMovement(on: false);
+        steps.after(Step.hunt, 1500.msecs);
+        steps.after(Step.atrophy, 2500.msecs);
+    }
+
+    void on(ref CreatureContext me, Step step)
+    {
+        final switch (step)
+        {
+        case Step.hunt: // a random player of Teron's (CMaNGOS-tbc: of his threat list; here those near)
+            EntityRef[40] near;
+            const n = cast(uint) me.playersNear(100, near[]);
+            if (n)
+            {
+                const target = near[me.random(n)];
+                me.combatMovement(on: true);
+                me.addThreat(target, 100_000);
+                me.attack(target);
+                me.zoneCombat();
+            }
+            break;
+        case Step.atrophy:
+            if (me.victim && me.inMeleeReach(me.victim) && me.castSpell(40327, me.victim) == ActionResult.ok)
+                steps.after(Step.atrophy, 2500.msecs);
+            else
+                steps.after(Step.atrophy, 500.msecs);
+            break;
+        }
     }
 }

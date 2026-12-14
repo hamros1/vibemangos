@@ -193,6 +193,44 @@ private void shahraz(WorldData data, ClientData client)
     assert(state == EncounterState.done, format("the fight is won, not %s", state));
 }
 
+/// Teron Gorefiend: his words; Doom Blossoms bolting players; Crushing Shadows; Incinerate; Shadow of Death on a
+/// player but his victim, and when it runs out the player's spirit with four Shadowy Constructs, the player immune and
+/// in the spirit; his death (his words, the summons gone), and the fight won.
+private void teron(WorldData data, ClientData client)
+{
+    import std.format : format;
+
+    auto party = new Party(data, client, blackTemple, Position(590, 402, 187.2));
+    party.keepAtFullHealth = party.lastingHealth = true;
+    auto boss = party.mobs(22871)[0];
+    assert(boss.ai.behaviourName == "boss_teron_gorefiend");
+    allHit(party, boss, 1);
+    party.waitUntil(() => boss.ai.hostInCombat(), 3, "the fight");
+    party.waitUntil(() => party.heard(21097), 2, "his words");
+    party.waitUntil(() => party.mobs(23123).length > 0, 11, "a Doom Blossom");
+    party.waitUntil(() => party.sawCast(40185), 6, "its Shadow Bolt");
+    party.waitUntil(() => party.sawCast(40251), 2, "Shadow of Death");
+    party.tick();
+    size_t marked = size_t.max;
+    foreach (i, p; party.players)
+        if (p.character.state.auras.find(40251) !is null) marked = i;
+    assert(marked != size_t.max, "a player marked");
+    assert(party.players[marked].character.state.guid != boss.ai.hostVictim().guid, "not his victim");
+    party.waitUntil(() => party.mobs(23109).length > 0, 57, "the spirit risen");
+    party.tick();
+    assert(party.mobs(23111).length == 4, format("four Shadowy Constructs, not %s", party.mobs(23111).length));
+    assert(party.players[marked].character.state.auras.find(40282) !is null, "the player immune");
+    assert(party.mobs(23109)[0].auras.find(40268) !is null, "the player in the spirit");
+    party.waitUntil(() => party.sawCast(40243), 20, "Crushing Shadows");
+    party.hit(boss, boss.values.health);
+    party.waitUntil(() => !boss.alive, 3, "his death");
+    party.waitUntil(() => party.heard(21106), 2, "his last words");
+    party.tick(); party.tick();
+    assert(party.mobs(23111).length == 0 && party.mobs(23123).length == 0, "his summons gone");
+    const state = party.world.askDungeon(party.map.instanceId, EntityRef.init, 22871);
+    assert(state == EncounterState.done, format("the fight is won, not %s", state));
+}
+
 /// Black Temple's checks.
 void checkBlackTemple(WorldData data, ClientData client)
 {
@@ -200,7 +238,7 @@ void checkBlackTemple(WorldData data, ClientData client)
     import std.stdio : stderr;
 
     bool passed = true;
-    foreach (check; [&najentus, &supremus, &bloodboil, &shahraz])
+    foreach (check; [&najentus, &supremus, &bloodboil, &shahraz, &teron])
         try
             check(data, client);
         catch (AssertError e)
