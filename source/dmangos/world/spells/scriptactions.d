@@ -104,7 +104,7 @@ uint auraCount(Map map, EntityRef who, uint spell)
     return count;
 }
 
-/// A unit's cast or channel stops (`InterruptNonMeleeSpells`).
+/// A unit's cast and channel stop (`InterruptNonMeleeSpells`).
 ActionResult interruptCast(Map map, EntityRef who)
 {
     import dmangos.world.combat.unit : UnitKind;
@@ -121,7 +121,10 @@ ActionResult interruptCast(Map map, EntityRef who)
         unit.creature.ai.interruptCast();
         break;
     case UnitKind.player:
+        import std.typecons : Yes;
+
         unit.session.spells.interruptCast(SpellCastResult.interrupted);
+        unit.session.spells.channel.end(Yes.cancelled);
         break;
     }
     return ActionResult.ok;

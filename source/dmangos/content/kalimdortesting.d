@@ -386,6 +386,10 @@ final class RecordingObject : GameObjectHost
         found[0] = nearby[entry];
         return 1;
     }
+    ActionResult hostObjectCastAs(EntityRef caster, uint spell, EntityRef target, bool)
+    {
+        return hostObjectCast(caster, spell, target);
+    }
     ActionResult hostObjectCast(EntityRef, uint spell, EntityRef)
     {
         did ~= "cast " ~ spell.to!string;

@@ -1025,6 +1025,7 @@ interface GameObjectHost
     Location hostObjectLocation();
     ActionResult hostObjectSignal(EntityRef to, uint id, int value);
     ActionResult hostObjectCast(EntityRef caster, uint spell, EntityRef target);
+    ActionResult hostObjectCastAs(EntityRef caster, uint spell, EntityRef target, bool triggered);
     size_t hostObjectCreaturesNear(uint entry, float range, EntityRef[] found);
 
     int hostAskDungeon(uint id);
@@ -1141,6 +1142,13 @@ struct GameObjectContext
     ActionResult castSpell(EntityRef caster, uint spell, EntityRef target)
     {
         return host.hostObjectCast(caster, spell, target);
+    }
+
+    /// ditto, `triggered` or not: untriggered, as by the caster's own hand, with its time, its cost and its channel
+    /// (a Manticron Cube's user, channelling Shadow Grasp).
+    ActionResult castSpell(EntityRef caster, uint spell, EntityRef target, bool triggered)
+    {
+        return host.hostObjectCastAs(caster, spell, target, triggered);
     }
 
     /// The living creatures of `entry` within `range` yards of it, as many as `found` holds; how many were put there.

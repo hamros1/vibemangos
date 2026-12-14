@@ -454,10 +454,15 @@ final class ObjectScripts
 
         ActionResult hostObjectCast(EntityRef caster, uint spell, EntityRef target)
         {
+            return hostObjectCastAs(caster, spell, target, triggered: true);
+        }
+
+        ActionResult hostObjectCastAs(EntityRef caster, uint spell, EntityRef target, bool triggered)
+        {
             import dmangos.world.spells.casting : SpellCastResult, SpellTargets, TargetFlags;
 
             if (auto creature = map.creatureAt(caster.guid))
-                return creature.ai.castFor(spell, target.guid, Yes.triggered);
+                return creature.ai.castFor(spell, target.guid, triggered ? Yes.triggered : No.triggered);
             auto session = context.onlinePlayer(caster.guid);
             if (session is null || session.state is null || session.currentMap !is map)
                 return ActionResult.notHere;
@@ -466,7 +471,7 @@ final class ObjectScripts
                 return ActionResult.failed;
             const self = !target || target.guid == caster.guid;
             const result = session.spells.castSpell(info, SpellTargets(self ? TargetFlags.self : TargetFlags.unit,
-                self ? caster.guid : target.guid), Yes.triggered, 0);
+                self ? caster.guid : target.guid), triggered ? Yes.triggered : No.triggered, 0);
             return result == SpellCastResult.ok ? ActionResult.ok : ActionResult.notAllowed;
         }
     }
