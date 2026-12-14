@@ -268,6 +268,28 @@ final class ObjectScripts
             return ActionResult.ok;
         }
 
+        ActionResult hostObjectAttack(EntityRef creature, EntityRef victim)
+        {
+            auto c = map.creatureAt(creature.guid);
+            auto target = map.unit(victim.guid);
+            if (c is null || c.ai is null || !c.alive || !target || !target.alive)
+                return ActionResult.notHere;
+            if (c.ai.inCombat)
+                return ActionResult.notAllowed;
+            c.ai.attackedBy(target);
+            map.wake(c.guid);
+            return ActionResult.ok;
+        }
+
+        ActionResult hostObjectEmote(EntityRef creature, uint emote)
+        {
+            auto c = map.creatureAt(creature.guid);
+            if (c is null || c.ai is null || !c.alive)
+                return ActionResult.notHere;
+            c.ai.scriptEmote(emote);
+            return ActionResult.ok;
+        }
+
         ActionResult hostSendHome(EntityRef creature)
         {
             auto c = map.creatureAt(creature.guid);

@@ -302,6 +302,16 @@ final class FakeCreature : CreatureHost
     void hostWarEffortHandIn(uint, uint) {}
     void hostWarEffortColossus(uint) {}
     void hostLearnTitle(EntityRef, uint) {}
+    void hostGroupKillCredit(EntityRef, uint) {}
+    void hostGroupFailQuest(EntityRef, uint) {}
+    ActionResult hostFaceAngleOf(EntityRef, float) { return ActionResult.ok; }
+    bool hostTableWaypoint(uint, size_t, out Waypoint) { return false; }
+    size_t hostTableWaypointCount(uint) { return 0; }
+    void hostWalkTablePathFrom(uint, uint, bool) {}
+    size_t hostObjectsNearby(uint, float, EntityRef[]) { return 0; }
+    ActionResult hostUseUpObject(EntityRef) { return ActionResult.ok; }
+    ActionResult hostEmoteOf(EntityRef, uint) { return ActionResult.ok; }
+    ActionResult hostEvadeOf(EntityRef) { return ActionResult.ok; }
 }
 
 unittest

@@ -1,7 +1,8 @@
 /**
  * Wetlands: "The Missing Diplomat" (1249). Mikhail, who gives the quest, sends Tapoke "Slim" Jahn
  * (hidden in Menethil's inn) off; at the door Slim shows himself and fights with a friend he calls,
- * and beaten, he talks.
+ * and beaten, he talks. Flagongut's Fossil: its loot taken, Prospector Whelgar by it speaks (CMaNGOS-tbc's
+ * `wetlands.cpp`; his words, `broadcast_text` 1235).
  */
 module dmangos.content.wetlands;
 
@@ -155,6 +156,22 @@ struct TapokeSlimJahn
     }
 }
 
+/// Flagongut's Fossil: emptied, Prospector Whelgar, if within 10 yards, talks of it.
+@gameObject("go_flagongut_fossil")
+struct FlagongutFossil
+{
+    enum uint whelgar = 1077, emoteTalk = 1;
+
+    void on(ref GameObjectContext it, const ref Looted e)
+    {
+        if (const w = it.creatureNearby(whelgar, 10))
+        {
+            it.emote(w, emoteTalk);
+            it.sayAs(w, 1235, e.player); // "I figured Flagongut would send someone for that fossil eventually."
+        }
+    }
+}
+
 unittest
 {
     import dmangos.content.testhost : creatureRef, Driven;
@@ -179,4 +196,10 @@ unittest
     slim.tick(12_000);
     assert(slim.host.did("say -1000978") && slim.host.did("say -1000980") && slim.host.did("event 1249"));
     assert(!slim.host.did("fail 1249"));
+
+    import dmangos.content.kalimdortesting : DrivenObject;
+    auto fossil = DrivenObject!zone("go_flagongut_fossil", 9630);
+    fossil.host.nearby[1077] = creatureRef(1077);
+    fossil.raise(Looted(fossil.host.self_));
+    assert(fossil.host.has("emote 1077"));
 }

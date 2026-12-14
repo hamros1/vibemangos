@@ -173,7 +173,7 @@ template KindInfo(ScriptKind kind)
     {
         alias Context = GameObjectContext;
         alias Events = AliasSeq!(ObjectUsed, Signal, Spawned, QuestAccepted, TrapSprung,
-            /* the war effort: */ QuestRewarded, TrapDisarmed, GossipSelect);
+            /* the war effort: */ QuestRewarded, TrapDisarmed, GossipSelect, Looted);
         alias Attribute = .gameObject;
     }
     else static if (kind == ScriptKind.item)

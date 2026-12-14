@@ -84,6 +84,7 @@ static import dmangos.content.arathi;
 static import dmangos.content.lochmodan;
 static import dmangos.content.silverpine;
 static import dmangos.content.wetlands;
+static import dmangos.content.elwynn;
 static import dmangos.content.hinterlands;
 static import dmangos.content.swamp;
 static import dmangos.content.searinggorge;
@@ -144,6 +145,13 @@ static import dmangos.content.shadowmoon;
 static import dmangos.content.shadowmoonbattle;
 static import dmangos.content.outlandbosses;
 static import dmangos.content.shattrath;
+static import dmangos.content.eversong;
+static import dmangos.content.ghostlands;
+static import dmangos.content.queldanas;
+static import dmangos.content.bloodmyst;
+static import dmangos.content.mulgore;
+static import dmangos.content.undercity;
+static import dmangos.content.oldworldtbc; // 2.4.3's old-world scripts
 static import dmangos.content.itemeffects;
 static import dmangos.content.scourgeinvasion;
 static import dmangos.content.wareffort; // the war effort
@@ -172,6 +180,9 @@ version (ClientTbc) private alias tbcInstances = AliasSeq!(
     dmangos.content.bladesedgeogrila, dmangos.content.shadowmoon, dmangos.content.shadowmoonbattle,
     dmangos.content.outlandbosses, dmangos.content.shattrath, dmangos.content.tbcspellsa, dmangos.content.tbcspellsb,
     dmangos.content.tbcspellsc);
+    dmangos.content.outlandbosses, dmangos.content.shattrath, dmangos.content.eversong, dmangos.content.ghostlands,
+    dmangos.content.queldanas, dmangos.content.bloodmyst, dmangos.content.mulgore, dmangos.content.undercity,
+    dmangos.content.oldworldtbc);
 else private alias tbcInstances = AliasSeq!();
 
 alias scriptModules = AliasSeq!(tbcInstances, dmangos.content.scourgeinvasion, dmangos.content.deadmines, dmangos.content.westfall, dmangos.content.spells,
@@ -183,7 +194,8 @@ alias scriptModules = AliasSeq!(tbcInstances, dmangos.content.scourgeinvasion, d
     dmangos.content.tanaris, dmangos.content.teldrassil, dmangos.content.stonetalon, dmangos.content.silithus,
     dmangos.content.winterspring, dmangos.content.azshara, dmangos.content.moonglade,
     dmangos.content.redridge, dmangos.content.arathi, dmangos.content.lochmodan, dmangos.content.silverpine,
-    dmangos.content.wetlands, dmangos.content.hinterlands, dmangos.content.swamp, dmangos.content.searinggorge,
+    dmangos.content.wetlands, dmangos.content.elwynn, dmangos.content.hinterlands, dmangos.content.swamp,
+    dmangos.content.searinggorge,
     dmangos.content.tirisfal, dmangos.content.burningsteppes, dmangos.content.blastedlands,
     dmangos.content.stranglethorn, dmangos.content.easternplaguelands, dmangos.content.westernplaguelands,
     dmangos.content.npcs, dmangos.content.areatriggers, dmangos.content.battlegrounds,

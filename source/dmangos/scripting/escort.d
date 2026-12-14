@@ -8,6 +8,7 @@
 module dmangos.scripting.escort;
 
 import dmangos.scripting.api;
+import dmangos.scripting.state : appended;
 
 /// See the module documentation.
 struct Escort
@@ -24,16 +25,18 @@ struct Escort
     uint despawnAfterMs;    /// over (done or failed), it goes this long after, to come back home; 0: it stays
     bool paused;            /// it stays where it is (an ambush to fight off, a scene) until unpaused
     bool runScripts;        /// it runs each point's script (`Waypoint.scriptId`) as it arrives there
+    @appended uint path;    /// its path: 0 its own escort path, else that `waypoint_path` path (Ranger Lilatha's)
 
     /// Sets off with `player` on `quest`, walking (running) from point `from` (0: the first; a path that one of
     /// several spawns joins partway); its NPC flags go (nobody else can take it on its way).
     void start(ref CreatureContext me, EntityRef player, uint quest, bool run = false, uint from = 0)
     {
-        const despawn = despawnAfterMs, distance = maxDistance, scripts = runScripts;
+        const despawn = despawnAfterMs, distance = maxDistance, scripts = runScripts, way = path;
         this = Escort.init;
         despawnAfterMs = despawn;
         maxDistance = distance;
         runScripts = scripts;
+        path = way;
         this.player = player;
         this.quest = quest;
         this.run = run;
@@ -49,7 +52,7 @@ struct Escort
         if (!active || e.point != point)
             return uint.max;
         Waypoint w;
-        me.waypoint(point, w);
+        me.waypointOf(path, point, w);
         waiting = true;
         waitLeft = w.waitMs;
         if (runScripts && w.scriptId)
@@ -88,7 +91,7 @@ struct Escort
             if (waitLeft > 0)
                 return;
             waiting = false;
-            if (++point >= me.waypointCount)
+            if (++point >= me.waypointCountOf(path))
             {
                 active = false;
                 finished = true;
@@ -117,7 +120,7 @@ struct Escort
     private void moveOn(ref CreatureContext me)
     {
         Waypoint w;
-        if (me.waypoint(point, w))
+        if (me.waypointOf(path, point, w))
             me.moveTo(w.at, point, run);
     }
 }

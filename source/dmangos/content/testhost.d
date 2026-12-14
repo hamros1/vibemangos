@@ -247,6 +247,24 @@ final class TestCreature : CreatureHost
     void hostWarEffortHandIn(uint, uint) {}
     void hostWarEffortColossus(uint) {}
     void hostLearnTitle(EntityRef, uint) {}
+    void hostGroupKillCredit(EntityRef, uint entry) { note("group credit", entry); }
+    void hostGroupFailQuest(EntityRef, uint quest) { note("group fail", quest); }
+    ActionResult hostFaceAngleOf(EntityRef c, float) { note("face of", c.entry); return ActionResult.ok; }
+    bool hostTableWaypoint(uint, size_t i, out Waypoint w) { return hostWaypoint(i, w); }
+    size_t hostTableWaypointCount(uint) { return pathLength; }
+    void hostWalkTablePathFrom(uint path, uint from, bool) { note("table path", path, "from", from); }
+    EntityRef[][uint] objects; /// game objects near it, by entry (`objectsNearby`)
+    size_t hostObjectsNearby(uint entry, float, EntityRef[] found)
+    {
+        size_t n;
+        foreach (o; objects.get(entry, null))
+            if (n < found.length)
+                found[n++] = o;
+        return n;
+    }
+    ActionResult hostUseUpObject(EntityRef o) { note("use up", o.entry); return ActionResult.ok; }
+    ActionResult hostEmoteOf(EntityRef c, uint emote) { note("emote of", c.entry, emote); return ActionResult.ok; }
+    ActionResult hostEvadeOf(EntityRef c) { note("evade of", c.entry); return ActionResult.ok; }
 }
 
 /// A script under test: the runtime of `Module`, one creature's script, and its host.

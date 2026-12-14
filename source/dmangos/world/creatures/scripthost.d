@@ -1364,6 +1364,103 @@ mixin template CreatureScripting()
         return ActionResult.ok;
     }
 
+    void hostGroupKillCredit(EntityRef player, uint entry)
+    {
+        if (world_ is null || lore is null)
+            return;
+        if (auto leader = world_.unit(player.guid))
+            leader.killCreditFrom(entry, me.guid);
+        foreach (other; world_.playersNear(me.position, 100))
+            if (other.combatGuid != player.guid && other.alive && lore.sameGroup(player.guid, other.combatGuid))
+                other.killCreditFrom(entry, me.guid);
+    }
+
+    void hostGroupFailQuest(EntityRef player, uint quest)
+    {
+        if (world_ is null || lore is null)
+            return;
+        if (auto leader = world_.unit(player.guid))
+            leader.questFailedBy(quest);
+        foreach (other; world_.playersNear(me.position, 100))
+            if (other.combatGuid != player.guid && other.alive && lore.sameGroup(player.guid, other.combatGuid))
+                other.questFailedBy(quest);
+    }
+
+    ActionResult hostFaceAngleOf(EntityRef creature, float facing)
+    {
+        auto who = scriptCreature(creature);
+        if (who is null || !who.alive || who.ai is null)
+            return ActionResult.notHere;
+        if (who.ai.inCombat)
+            return ActionResult.notAllowed;
+        who.ai.hostFaceAngle(facing);
+        return ActionResult.ok;
+    }
+
+    bool hostTableWaypoint(uint path, size_t index, out Waypoint point)
+    {
+        const nodes = lore is null || lore.worldData.waypoints is null ? null : lore.worldData.waypoints.path(path);
+        if (index >= nodes.length)
+            return false;
+        const n = nodes[index];
+        point = Waypoint(Location(n.x, n.y, n.z, n.orientation), n.delay, n.scriptId);
+        return true;
+    }
+
+    size_t hostTableWaypointCount(uint path)
+    {
+        return lore is null || lore.worldData.waypoints is null ? 0 : lore.worldData.waypoints.path(path).length;
+    }
+
+    void hostWalkTablePathFrom(uint pathId, uint from, bool run)
+    {
+        scriptWalkPath(pathId, run, from, byEntry: false, fromTable: true);
+    }
+
+    size_t hostObjectsNearby(uint entry, float range, EntityRef[] found)
+    {
+        import dmangos.world.objects.gameobject : GameObject;
+
+        if (world_ is null)
+            return 0;
+        size_t n;
+        foreach (o; world_.objectsNear(me.position, range))
+            if (auto g = cast(GameObject) o)
+                if (n < found.length && g.template_.entry == entry && g.position.distanceSq(me.position) <= range * range)
+                    found[n++] = EntityRef(g.guid);
+        return n;
+    }
+
+    ActionResult hostEmoteOf(EntityRef creature, uint emote)
+    {
+        auto who = scriptCreature(creature);
+        if (who is null || !who.alive || who.ai is null)
+            return ActionResult.notHere;
+        who.ai.scriptEmote(emote);
+        return ActionResult.ok;
+    }
+
+    ActionResult hostEvadeOf(EntityRef creature)
+    {
+        auto who = scriptCreature(creature);
+        if (who is null || !who.alive || who.ai is null)
+            return ActionResult.notHere;
+        who.ai.scriptEvade();
+        return ActionResult.ok;
+    }
+
+    ActionResult hostUseUpObject(EntityRef object)
+    {
+        import dmangos.protocol.gameobject : gameObjectAnimation;
+
+        auto go = world_ is null ? null : world_.gameObjectAt(object.guid);
+        if (go is null)
+            return ActionResult.notHere;
+        world_.sendToObservers(go.guid, gameObjectAnimation(go.guid, 0));
+        world_.gameObjectUsedUp(go);
+        return ActionResult.ok;
+    }
+
     ActionResult hostPausePathOf(EntityRef creature, bool paused)
     {
         import dmangos.world.creatures.motion : WaypointMovement;

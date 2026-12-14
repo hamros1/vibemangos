@@ -105,7 +105,8 @@ final class RecordingCreature : CreatureHost
     }
     size_t hostWaypointCount() { return path.length; }
     float hostDistanceTo(EntityRef) { return distance; }
-    bool hostAlive(EntityRef who) { return who != hero || playerAlive; }
+    bool[EntityRef] dead;       /// creatures that died
+    bool hostAlive(EntityRef who) { return who == hero ? playerAlive : who !in dead; }
     void hostQuestEvent(EntityRef, uint quest) { note("event " ~ quest.to!string); }
     void hostFailQuest(EntityRef, uint quest) { note("fail " ~ quest.to!string); }
     void hostNpcFlags(uint flags) { note("npcflags " ~ flags.to!string); }
@@ -178,7 +179,14 @@ final class RecordingCreature : CreatureHost
     ActionResult hostStandStateOf(EntityRef, StandState) { return ActionResult.ok; }
     ActionResult hostWalkPathOf(EntityRef, uint, bool) { return ActionResult.ok; }
     ActionResult hostFollowOf(EntityRef, EntityRef, float, float) { return ActionResult.ok; }
-    size_t hostPlayersNearby(float, EntityRef[]) { return 0; }
+    bool heroNear; /// `playersNearby` finds the hero
+    size_t hostPlayersNearby(float, EntityRef[] found)
+    {
+        if (!heroNear || found.length == 0)
+            return 0;
+        found[0] = hero;
+        return 1;
+    }
     void hostWalkTablePath(uint, bool) {}
     void hostWalkScriptPath(uint, bool) {}
     void hostWander(float) {}
@@ -301,6 +309,16 @@ final class RecordingCreature : CreatureHost
     }
     void hostWarEffortColossus(uint colossus) { note("colossus " ~ colossus.to!string); }
     void hostLearnTitle(EntityRef player, uint title) { note("title " ~ title.to!string); }
+    void hostGroupKillCredit(EntityRef, uint) {}
+    void hostGroupFailQuest(EntityRef, uint quest) { note("group fail " ~ quest.to!string); }
+    ActionResult hostFaceAngleOf(EntityRef, float) { return ActionResult.ok; }
+    bool hostTableWaypoint(uint, size_t i, out Waypoint w) { return hostWaypoint(i, w); }
+    size_t hostTableWaypointCount(uint) { return path.length; }
+    void hostWalkTablePathFrom(uint path, uint from, bool) { note("table path " ~ path.to!string ~ " from " ~ from.to!string); }
+    size_t hostObjectsNearby(uint, float, EntityRef[]) { return 0; }
+    ActionResult hostUseUpObject(EntityRef) { return ActionResult.ok; }
+    ActionResult hostEmoteOf(EntityRef, uint) { return ActionResult.ok; }
+    ActionResult hostEvadeOf(EntityRef) { return ActionResult.ok; }
 }
 
 /// A script of `Module` on a recording creature, and the means to drive it.
@@ -431,6 +449,8 @@ final class RecordingObject : GameObjectHost
     uint area;          /// where it stands
     uint randomValue;
     void hostCustomAnim() { did ~= "anim"; }
+    ActionResult hostObjectAttack(EntityRef c, EntityRef) { did ~= "attack " ~ c.entry.to!string; return ActionResult.ok; }
+    ActionResult hostObjectEmote(EntityRef c, uint e) { did ~= "emote " ~ c.entry.to!string; return ActionResult.ok; }
     void hostPlaySound(uint sound, bool music) { did ~= (music ? "music " : "sound ") ~ sound.to!string; }
     ActionResult hostMoveCreature(EntityRef c, Location, uint, bool)
     {

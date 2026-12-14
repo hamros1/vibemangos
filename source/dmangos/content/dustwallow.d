@@ -2,11 +2,21 @@
  * Dustwallow Marsh: Mor'okk's challenge ("Challenge to Mor'okk", 1173); Ogron's questioning of
  * Reethe, with Caldwell's ambush ("Questioning Reethe", 1273); Private Hendel's surrender ("The
  * Missing Diplomat", 1324) and Tervosh at Sentry Point (1265); and Stinky Ignatz's escape (1222,
- * 1270).
+ * 1270). From 2.4.3's world: Tethyr's attack on Theramore's cove, its marksmen and cannons, Major Mills's credit
+ * and the fireworks at its death ("Take Down Tethyr!", 11198); the risen husks and spirits of Witch Hill and their
+ * Restless Apparitions ("What's Haunting Witch Hill?", 11180); the lurking shark at Nat's landing ("Nat's Bargain",
+ * 11209); Smolderwing's challenge at the Stonemaul banner; the guards' sparring in Theramore's yard.
+ *
+ * The 2.4.3 scripts' facts from CMaNGOS-tbc's `dustwallow_marsh.cpp` (points, timers, lines), the world DB (Tethyr's
+ * path and Mills's relay 10161, the texts) and 2.4.3's Spell.dbc (each spell cast is there). Done differently: Mills
+ * knows the event under way by Tethyr being there (CMaNGOS asks its continent's script); the Restless Apparition's
+ * credit is given as the spell that calls it is cast. Not done: the marksmen's count shown in Theramore (no world
+ * state id is known from the sources).
  */
 module dmangos.content.dustwallow;
 
 import dmangos.scripting;
+import std.math : atan2, cos, sin, sqrt;
 
 /**
  * Mor'okk: walks off to his challenge spot; there he fights the player who challenged him, and at
@@ -417,6 +427,588 @@ struct AtSentryPoint
         if (const t = at.summon(tervosh, Location(-3476.51f, -4105.94f, 17.1f, 5.3816f), 60_000))
             at.castSpell(t, spellTeleportVisual, t);
     }
+}
+
+/// Tethyr's signals: the fireworks' celebration (its value the delay in ms); Tethyr slain (to Major Mills).
+private enum Tag celebrate = tag!"dustwallow.celebrate", tethyrSlain = tag!"dustwallow.tethyr_slain";
+
+/// Where the cove's cannons and fireworks part in two: those north of it are the northern battery.
+private enum float coveMiddle = -4650;
+
+/**
+ * Tethyr: up from the sea on its path; at point 12 it may be struck, at 15 it fights the marksmen on the dock and the
+ * cove's cannons are manned. It Water Bolts a marksman every two seconds; a cannon's blast draws it toward that
+ * cannon, where it spouts (seven seconds). Every marksman slain, or its path at an end, it goes; slain, Major Mills
+ * hears of it and the cove's fireworks go up.
+ */
+@creature("boss_tethyr")
+struct Tethyr
+{
+    enum uint marksman = 23_900, cannon = 23_907, fireworkHelper = 24_025, coveCannon = 186_432, mills = 23_905;
+    enum uint waterBolt = 42_574, spoutLeft = 42_581, spoutRight = 42_582, cannonBlast = 42_576;
+    enum Mode : ubyte { intro, normal, moving, spouting }
+    // own timers: its Water Bolt at a living marksman each two seconds (held while it moves or spouts), the spout's
+    // seven seconds.
+    enum Step : ubyte { bolt, spoutEnd }
+    Schedule!Step steps;
+    Mode mode;
+    EntityRef[16] marksmen;
+    bool northSpout;
+
+    void on(ref CreatureContext me, const ref Spawned e)
+    {
+        me.combatMovement(on: false);
+        me.reactState(Reaction.passive);
+        mode = Mode.intro;
+    }
+
+    void on(ref CreatureContext me, const ref WaypointReached e)
+    {
+        switch (e.point)
+        {
+        case 12: me.unitFlags(UnitFlag.immuneToPlayer | UnitFlag.immuneToNpc, set: false); break;
+        case 15:
+            me.reactState(Reaction.aggressive);
+            const n = me.creaturesNearby(marksman, 150, marksmen[]);
+            foreach (m; marksmen[0 .. n])
+            {
+                me.attack(m, me.self);
+                me.attack(m);
+            }
+            if (!n)
+                return leave(me, 5000);
+            cannons(me, usable: true);
+            mode = Mode.normal;
+            steps.after(Step.bolt, 2.seconds);
+            break;
+        case 22: leave(me, 10_000); break;
+        default: break;
+        }
+    }
+
+    void on(ref CreatureContext me, const ref KilledUnit e)
+    {
+        if (e.victim.entry != marksman)
+            return;
+        bool left;
+        foreach (ref m; marksmen)
+        {
+            if (m == e.victim)
+                m = EntityRef.init;
+            left |= m && me.alive(m);
+        }
+        if (!left)
+        {
+            leave(me, 10_000);
+            me.evade();
+        }
+    }
+
+    void on(ref CreatureContext me, const ref SpellHit e)
+    {
+        if (e.spell != cannonBlast || e.caster.entry != cannon || mode == Mode.moving || mode == Mode.spouting)
+            return;
+        Location c;
+        if (!me.locationOf(e.caster, c))
+            return;
+        // Toward the cannon, 30 yards short of it (the northern battery) or 25.
+        northSpout = c.y > coveMiddle;
+        const here = me.location, dx = here.x - c.x, dy = here.y - c.y, d = sqrt(dx * dx + dy * dy);
+        const short_ = northSpout ? 30.0f : 25.0f, k = d > short_ ? short_ / d : 1;
+        mode = Mode.moving;
+        steps.cancel(Step.bolt);
+        me.moveNow(Location(c.x + dx * k, c.y + dy * k, here.z), 1);
+    }
+
+    void on(ref CreatureContext me, const ref MovementDone e)
+    {
+        if (e.point != 1 || mode != Mode.moving)
+            return;
+        mode = Mode.spouting;
+        me.interrupt();
+        me.castSelf(northSpout ? spoutRight : spoutLeft);
+        steps.after(Step.spoutEnd, 7.seconds);
+    }
+
+    void on(ref CreatureContext me, Step step)
+    {
+        final switch (step)
+        {
+        case Step.spoutEnd:
+            me.removeAura(me.self, spoutLeft);
+            me.removeAura(me.self, spoutRight);
+            mode = Mode.normal;
+            steps.after(Step.bolt, 2.seconds);
+            break;
+        case Step.bolt:
+            EntityRef[16] living;
+            size_t n;
+            foreach (m; marksmen)
+                if (m && me.alive(m))
+                    living[n++] = m;
+            if (n)
+            {
+                const target = living[me.random(cast(uint) n)];
+                me.face(target);
+                me.castSpell(waterBolt, target);
+            }
+            steps.after(Step.bolt, 2.seconds);
+            break;
+        }
+    }
+
+    void on(ref CreatureContext me, const ref Died e)
+    {
+        const major = me.owner.entry == mills ? me.owner : me.creatureNearby(mills, 300);
+        if (major)
+            me.signal(major, tethyrSlain);
+        EntityRef[8] helpers;
+        int north = 2000, south = 2000;
+        foreach (h; helpers[0 .. me.creaturesNearby(fireworkHelper, 150, helpers[])])
+        {
+            Location at;
+            me.locationOf(h, at);
+            int* delay = at.y > coveMiddle ? &north : &south;
+            me.signal(h, celebrate, *delay);
+            *delay += 2000;
+        }
+        cleanup(me);
+    }
+
+    private void leave(ref CreatureContext me, uint ms)
+    {
+        cleanup(me);
+        me.despawn(ms);
+    }
+
+    private void cleanup(ref CreatureContext me)
+    {
+        steps.clear();
+        cannons(me, usable: false);
+        EntityRef[16] found;
+        foreach (m; found[0 .. me.creaturesNearby(marksman, 150, found[])])
+            me.despawn(m, 10_000);
+    }
+
+    private void cannons(ref CreatureContext me, bool usable)
+    {
+        EntityRef[8] found;
+        foreach (c; found[0 .. me.objectsNearby(coveCannon, 150, found[])])
+            me.objectUsable(c, usable);
+    }
+}
+
+/// A firework helper of Theramore's cove: told of Tethyr's death, after its delay five rockets, four seconds apart.
+@creature("mob_invis_firework_helper")
+struct InvisFireworkHelper
+{
+    static immutable uint[3] rockets = [42_813, 42_815, 42_816]; // Blue, Yellow and Purple Theramore Rocket
+    // own timers: its rockets, after the delay Tethyr's death gave it.
+    enum Step : ubyte { rocket }
+    Schedule!Step steps;
+    ubyte fired;
+
+    void on(ref CreatureContext me, const ref Spawned e) { me.combatMovement(on: false); }
+
+    void on(ref CreatureContext me, const ref Signal e)
+    {
+        if (e.id != celebrate)
+            return;
+        fired = 0;
+        steps.after(Step.rocket, (e.value > 0 ? e.value : 0).msecs);
+    }
+
+    void on(ref CreatureContext me, Step step)
+    {
+        me.castSelf(rockets[me.random(3)]);
+        if (++fired < 5)
+            steps.after(Step.rocket, 4.seconds);
+    }
+}
+
+/// Major Mills: "Take Down Tethyr!" taken while Tethyr is not about, his relay calls it and the marksmen; its death
+/// the event of the quest for the player and the group.
+@creature("npc_major_mills")
+struct MajorMills
+{
+    enum uint quest = 11_198, tethyr = 23_899;
+    EntityRef player;
+
+    void on(ref CreatureContext me, const ref QuestAccepted e)
+    {
+        if (e.quest != quest || me.creatureNearby(tethyr, 300))
+            return;
+        player = e.player;
+        me.relay(10_161, e.player);
+    }
+
+    void on(ref CreatureContext me, const ref Signal e)
+    {
+        if (e.id == tethyrSlain && player)
+            me.groupQuestEvent(player, quest);
+    }
+}
+
+/**
+ * A Risen Husk (Consume Flesh) or Risen Spirit (Intangible Presence) of Witch Hill: brought down by a player on
+ * "What's Haunting Witch Hill?", it calls a Restless Apparition at them, the credit for the player and the group.
+ */
+@creature("mobs_risen_husk_spirit")
+struct RisenHuskSpirit
+{
+    enum uint quest = 11_180, apparition = 23_861, husk = 23_555;
+    static immutable Ability[] abilities = [
+        { label: "consumeFlesh", spell: 37_933, aim: Aim.victim, first: span(10_000), every: span(15_000),
+          when: check("isHusk") },
+        { label: "intangiblePresence", spell: 43_127, aim: Aim.victim, first: span(5000), every: span(20_000),
+          when: check("isSpirit") },
+    ];
+    Abilities!abilities casts;
+    bool called;
+
+    bool isHusk(ref CreatureContext me) { return me.entryOf(me.self) == husk; }
+    bool isSpirit(ref CreatureContext me) { return me.entryOf(me.self) != husk; }
+
+    void on(ref CreatureContext me, const ref Spawned e) { called = false; }
+
+    void on(ref CreatureContext me, const ref Damaged e)
+    {
+        if (called || ulong(e.amount) + 1 < me.healthOf(me.self) || !e.attacker.isPlayer)
+            return;
+        if (me.questStatus(e.attacker, quest) != QuestProgress.incomplete)
+            return;
+        called = true;
+        me.castSpell(42_511, e.attacker, triggered: true); // Summon Restless Apparition
+        me.groupKillCredit(e.attacker, apparition);
+    }
+}
+
+/// A Restless Apparition: a second after it rises, one of its eight laments.
+@creature("npc_restless_apparition")
+struct RestlessApparition
+{
+    static immutable int[8] laments = [
+        -1_000_543, // "Why have you come here, outsider? You will only find pain! Our fate will be yours..."
+        -1_000_544, // "It was... terrible... the demon..."
+        -1_000_545, // "The darkness... the corruption... they came too quickly for anyone to know..."
+        -1_000_546, // "The darkness will consume all... all the living..."
+        -1_000_547, // "It is too late for us, living one. Take yourself and your friend away from here ..."
+        -1_000_548, // "It is too late for Jarl... its hold is too strong..."
+        -1_000_549, // "Go away, whoever you are! Witch Hill is mine... mine!"
+        -1_000_550, // "The manor... someone else... will soon be consumed..."
+    ];
+    // own timers: its lament a second after it rose.
+    enum Step : ubyte { lament }
+    Schedule!Step steps;
+
+    void on(ref CreatureContext me, const ref Spawned e) { steps.after(Step.lament, 1.seconds); }
+    void on(ref CreatureContext me, Step step) { me.say(laments[me.random(8)]); }
+}
+
+/// Nat's landing: a player on "Nat's Bargain" wearing Nat Pagle's Fish Paste draws the lurking shark.
+@areaTrigger("at_nats_landing")
+struct AtNatsLanding
+{
+    enum uint quest = 11_209, fishPaste = 42_644, shark = 23_928;
+
+    void on(ref AreaTriggerContext at, const ref TriggerEntered e)
+    {
+        if (at.questStatus(e.player, quest) != QuestProgress.incomplete || !at.hasAura(e.player, fishPaste))
+            return;
+        Location where;
+        if (!at.locationOf(e.player, where))
+            where = e.at;
+        if (const s = at.creatureNear(shark, where, 20))
+            at.attack(s, e.player);
+        else
+            at.summon(shark, Location(-4254.339f, -3914.995f, -15.614f, 0), 100_000, e.player);
+    }
+}
+
+/**
+ * Smolderwing: come to the Stonemaul banner, his two words, his Fire Breath at the banner (flying to it if he is
+ * not near), and then he may be fought.
+ */
+@creature("npc_smolderwing")
+struct Smolderwing
+{
+    enum uint banner = 186_335, fireBreath = 42_433;
+    static immutable Beat[] challenge = [
+        { at: 2000, say: -1_000_343 }, // "Pitiful mortal, Onyxia answers to no one!"
+        { at: 8500, say: -1_000_344 }, // "Your pathetic challenge has not gone unnoticed. I shall enjoy toying ..."
+        { at: 13_500, call: "breathe" },
+        { at: 17_500, call: "fight" },
+    ];
+    Sequence!(challenge, "challenge") scene;
+
+    void on(ref CreatureContext me, const ref Spawned e) { scene.start(); }
+
+    void breathe(ref CreatureContext me)
+    {
+        const b = me.objectNearby(banner, 50);
+        Location at;
+        if (!b || !me.locationOf(b, at))
+            return;
+        const here = me.location;
+        if (me.distanceTo(b) >= 10)
+        {
+            const dx = here.x - at.x, dy = here.y - at.y, d = sqrt(dx * dx + dy * dy);
+            const k = d > 2.5f ? 2.5f / d : 0;
+            me.moveTo(Location(at.x + dx * k, at.y + dy * k, here.z), 1, run: true);
+            return;
+        }
+        me.faceAngle(atan2(at.y - here.y, at.x - here.x));
+        me.castSelf(fireBreath);
+    }
+
+    void on(ref CreatureContext me, const ref MovementDone e)
+    {
+        if (e.point == 1)
+            me.castSelf(fireBreath);
+    }
+
+    void fight(ref CreatureContext me) { me.unitFlags(UnitFlag.immuneToPlayer | UnitFlag.immuneToNpc, set: false); }
+}
+
+/**
+ * Szigeti (the spar's controller): the guards of Theramore's yard spar, the red team (Jarad, Lana, Tark) against the
+ * blue (Edward, Kahil, Narrisha), one of each at a time: the captains send them, they salute, Criton bids them
+ * fight; one at 30% or below, they stop, the medics bandage them, Szigeti names the winner, the loser's captain his
+ * words, and the next of the losing side comes in. A side all beaten, the overall winner and the captains' words,
+ * and twenty seconds on it begins again.
+ */
+@creature("npc_theramore_spar_controller")
+struct TheramoreSparController
+{
+    enum uint criton = 4924, redCaptain = 5095, blueCaptain = 5096, redMedic = 5200, blueMedic = 5199;
+    enum uint factionFriendly = 151, factionRed = 1622, factionBlue = 1621, firstAid = 7162;
+    enum uint emotePoint = 25, emoteCheer = 4, emoteSalute = 66;
+    static immutable uint[3] redTeam = [4923, 5092, 5094]; // Jarad, Lana, Tark
+    static immutable uint[3] blueTeam = [4922, 5091, 5093]; // Edward, Kahil, Narrisha
+    enum Location redStart = Location(-3652.405f, -4514.127f, 9.463f, 0.718f),
+        blueStart = Location(-3643.575f, -4505.718f, 9.463f, 3.856f);
+
+    // own timers: the spar's beats (CMaNGOS's custom actions), and the look at the two fighting each second.
+    enum Step : ubyte { gather, toPosition, salute, intro, spar, checkHealth, decide, motivation, separate, change }
+    Schedule!Step steps;
+    EntityRef[3] red, blue;   /// those still to fight, in order
+    ubyte redLeft, blueLeft;
+    EntityRef redActive, blueActive;
+    bool blueWon;
+
+    void on(ref CreatureContext me, const ref Spawned e)
+    {
+        steps.after(Step.gather, 2.seconds);
+        steps.after(Step.toPosition, 10.seconds);
+    }
+
+    private EntityRef near(ref CreatureContext me, uint entry, float range = 20) { return me.creatureNearby(entry, range); }
+
+    private void gather(ref CreatureContext me)
+    {
+        redActive = blueActive = EntityRef.init;
+        redLeft = blueLeft = 0;
+        foreach (i; 0 .. 3)
+        {
+            if (const r = near(me, redTeam[i]))
+            {
+                me.setFactionOf(r, factionFriendly);
+                red[redLeft++] = r;
+            }
+            if (const b = near(me, blueTeam[i]))
+            {
+                me.setFactionOf(b, factionFriendly);
+                blue[blueLeft++] = b;
+            }
+        }
+    }
+
+    private static EntityRef pop(ref EntityRef[3] team, ref ubyte left)
+    {
+        if (!left)
+            return EntityRef.init;
+        const first = team[0];
+        team[0] = team[1];
+        team[1] = team[2];
+        team[2] = EntityRef.init;
+        --left;
+        return first;
+    }
+
+    private void say(ref CreatureContext me, uint entry, uint text, float range = 20)
+    {
+        if (const who = near(me, entry, range))
+            me.sayAs(who, text);
+    }
+
+    void on(ref CreatureContext me, Step step)
+    {
+        final switch (step)
+        {
+        case Step.gather: gather(me); break;
+        case Step.toPosition:
+            if (!redActive && !blueActive && redLeft && blueLeft)
+            {
+                redActive = pop(red, redLeft);
+                blueActive = pop(blue, blueLeft);
+                say(me, criton, 1771, 15); // "Captains, send forth your first combatants."
+                say(me, redCaptain, 1776); // "Edward, ya leadin' us off. Git in there."
+                say(me, blueCaptain, 1775); // "Jarad, you are up first for us."
+            }
+            me.moveCreature(redActive, redStart, 1);
+            me.moveCreature(blueActive, blueStart, 1);
+            steps.after(Step.salute, 5.seconds);
+            break;
+        case Step.salute:
+            if (me.alive(redActive) && me.alive(blueActive))
+            {
+                me.emoteOf(redActive, emoteSalute);
+                me.sayAs(redActive, 1778); // "For the Red!"
+                me.emoteOf(blueActive, emoteSalute);
+                me.sayAs(blueActive, 1777); // "For the Blue!"
+            }
+            steps.after(Step.intro, 3.seconds);
+            break;
+        case Step.intro:
+            say(me, criton, 1643, 15); // "Ok, I want a good clean spar. Remember to keep your sword up and shield ready."
+            steps.after(Step.spar, 3.seconds);
+            break;
+        case Step.spar:
+            say(me, criton, 1641, 15); // "Combatants ready... FIGHT!"
+            if (redActive && blueActive)
+            {
+                me.setFactionOf(redActive, factionRed);
+                me.setFactionOf(blueActive, factionBlue);
+                me.attack(redActive, blueActive);
+                me.attack(blueActive, redActive);
+                steps.after(Step.checkHealth, 1.seconds);
+            }
+            break;
+        case Step.checkHealth: checkHealth(me); break;
+        case Step.decide: decide(me); break;
+        case Step.motivation:
+            const redWords = blueWon ? 1770 : 1769, blueWords = blueWon ? 1764 : 1765;
+            say(me, redCaptain, redWords); // "Outstandin' fightin'! ..." / "What kinda fightin' was that? ..."
+            say(me, blueCaptain, blueWords); // "All of you fought hard and valiantly. ..." / "We lost this time ..."
+            break;
+        case Step.separate:
+            me.moveCreature(redActive, redStart, 1, run: true);
+            me.moveCreature(blueActive, blueStart, 1, run: true);
+            steps.after(Step.change, 5.seconds);
+            break;
+        case Step.change: change(me); break;
+        }
+    }
+
+    private void checkHealth(ref CreatureContext me)
+    {
+        if (!me.alive(redActive) || !me.alive(blueActive))
+            return;
+        const r = me.healthPercentOf(redActive), b = me.healthPercentOf(blueActive);
+        if (r > 30 && b > 30)
+        {
+            steps.after(Step.checkHealth, 1.seconds);
+            return;
+        }
+        blueWon = r < b;
+        foreach (c; [redActive, blueActive])
+        {
+            me.setFactionOf(c, factionFriendly);
+            me.evadeOf(c);
+        }
+        if (const m = near(me, redMedic))
+            me.castAs(m, firstAid, redActive);
+        if (const m = near(me, blueMedic))
+            me.castAs(m, firstAid, blueActive);
+        steps.after(Step.decide, 100.msecs);
+    }
+
+    private void decide(ref CreatureContext me)
+    {
+        me.emote(emotePoint);
+        me.sayText(blueWon ? 1795 : 1794); // "Blue team, Winner!" / "Red team, winner!"
+        foreach (entry; blueWon ? blueTeam[] : redTeam[])
+            if (const c = near(me, entry))
+                if (c != (blueWon ? blueActive : redActive))
+                    me.emoteOf(c, emoteCheer);
+        const loser = blueWon ? redActive : blueActive;
+        // The loser's captain: "Heck'va fight ya put up Jarad. ..." (1766), "I've seen you fight better ..." (1767),
+        // "Tark, what happened in there? ..." (1768); "You put up a good fight, Edward. ..." (1760), "Kahil, it was a
+        // mighty effort. ..." (1762), "Bravely fought Narrisha. ..." (1763).
+        static immutable uint[3] redLoss = [1766, 1767, 1768], blueLoss = [1760, 1762, 1763];
+        foreach (i; 0 .. 3)
+            if (loser.entry == (blueWon ? redTeam[i] : blueTeam[i]))
+                say(me, blueWon ? redCaptain : blueCaptain, blueWon ? redLoss[i] : blueLoss[i]);
+        say(me, criton, 1636, 15); // "Stop! Back to your corners! Well fought, both of you."
+        if (!(blueWon ? redLeft : blueLeft))
+        {
+            say(me, criton, blueWon ? 1774 : 1773, 15); // "Blue is the Winner! ..." / "Red is the winner! ..."
+            steps.after(Step.motivation, 8.seconds);
+        }
+        steps.after(Step.separate, 100.msecs);
+    }
+
+    private void change(ref CreatureContext me)
+    {
+        ref EntityRef loser() return { return blueWon ? redActive : blueActive; }
+        const winner = blueWon ? blueActive : redActive;
+        me.sendHome(loser);
+        me.moveCreature(winner, blueWon ? blueStart : redStart, 1);
+        if (blueWon ? redLeft : blueLeft)
+        {
+            loser = blueWon ? pop(red, redLeft) : pop(blue, blueLeft);
+            steps.after(Step.toPosition, 5.seconds);
+            return;
+        }
+        me.sendHome(winner);
+        gather(me);
+        steps.after(Step.toPosition, 20.seconds);
+    }
+}
+
+unittest
+{
+    import dmangos.content.testhost : Driven, creatureRef;
+    alias zone = dmangos.content.dustwallow;
+
+    // Tethyr: the marksmen at point 15, a cannon's blast and its spout, the fireworks at its death.
+    auto tethyr = Driven!zone.make("boss_tethyr");
+    tethyr.raise(Spawned());
+    tethyr.raise(WaypointReached(0, 15));
+    assert(tethyr.host.did("react 2") && tethyr.host.did("despawn"), "no marksmen near: it goes");
+    auto mills = Driven!zone.make("npc_major_mills");
+    mills.raise(QuestAccepted(mills.host.player, 11_198));
+    assert(mills.host.did("relay 10161"));
+    mills.raise(Signal(creatureRef(23_899), tethyrSlain));
+    assert(mills.host.did("group event 11198"));
+
+    // A firework helper: five rockets after its delay.
+    auto helper = Driven!zone.make("mob_invis_firework_helper");
+    helper.raise(Signal(EntityRef.init, celebrate, 2000));
+    helper.tick(20_000);
+    assert(helper.host.did("cast 42813"));
+
+    // A risen husk brought down by a player on the quest: the apparition and the credit.
+    auto husk = Driven!zone.make("mobs_risen_husk_spirit");
+    husk.raise(Spawned());
+    husk.raise(Damaged(husk.host.player, 50, 10, 0));
+    assert(husk.host.did("cast 42511") && husk.host.did("group credit 23861"));
+
+    // Smolderwing's words.
+    auto dragon = Driven!zone.make("npc_smolderwing");
+    dragon.raise(Spawned());
+    dragon.tick(18_000);
+    assert(dragon.host.did("say -1000343") && dragon.host.did("say -1000344") && dragon.host.did("flags off 768"));
+
+    // The spar: the first two sent, the salute, the fight.
+    auto spar = Driven!zone.make("npc_theramore_spar_controller");
+    foreach (entry; [4923u, 5092, 5094, 4922, 5091, 5093, 4924, 5095, 5096])
+        spar.host.nearby[entry] = creatureRef(entry);
+    spar.raise(Spawned());
+    spar.tick(22_000);
+    assert(spar.host.did("text of 4924 1771") && spar.host.did("text of 4923 1778"));
+    assert(spar.host.did("emote of 4922 66") && spar.host.did("text of 4924 1641"));
+    assert(spar.host.did("faction of 4923 1622") && spar.host.did("attack 4923 4922"));
 }
 
 unittest

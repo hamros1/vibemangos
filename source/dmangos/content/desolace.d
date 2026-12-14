@@ -1,7 +1,8 @@
 /**
  * Desolace: the old kodos tamed with the Kodo Kombobulator and led to Smeed Scrabblescrew ("Kodo
  * Roundup", 5561); the escorts of Dalinda Malem ("Return to Vahlarriel", 1440) and Melizza
- * Brimbuzzle out of the Maraudine camp ("Get Me Out of Here!", 6132); and the Magram spectres.
+ * Brimbuzzle out of the Maraudine camp ("Get Me Out of Here!", 6132); the Gizelton caravan guarded on its
+ * roads ("Bodyguard for Hire", 5821; "Gizelton Caravan", 5943); and the Magram spectres.
  */
 module dmangos.content.desolace;
 
@@ -214,6 +215,137 @@ struct MelizzaBrimbuzzle
     }
 }
 
+/// Rigger Gizelton's word to Cork: "Gizelton Caravan" was taken from him.
+enum Tag caravanQuestTaken = tag!"desolace.caravan_quest_taken";
+
+/**
+ * Cork Gizelton, at the head of the Gizelton caravan on its round of Desolace (`waypoint_path` 19019, his
+ * formation's path; Rigger and the two kodos follow him). "Bodyguard for Hire" (5821) taken from him, or
+ * "Gizelton Caravan" (5943) from Rigger, he leads the caravan along that quest's road (`waypoint_path` 11625, or
+ * 11626 for Rigger's); at its end the quest's event for the player and the group, and the caravan goes on with its
+ * round from the road's end (point 33, or 100). One of the caravan dead, the quests fail for the player and the
+ * group once he is out of his fight, or a minute on, and the caravan goes (back at its respawn); the player lost
+ * fails the escort as any.
+ *
+ * Facts from CMaNGOS's `desolace.cpp` (the paths, the points to go on from, the minute) and the world DB. His own:
+ * the caravan watched each second (CMaNGOS hears of a death from the creature group), his own fight for the
+ * group's, the player who took Rigger's quest found near Cork, and the round walked as its points say (CMaNGOS
+ * runs it).
+ */
+@creature("npc_cork_gizelton")
+struct CorkGizelton
+{
+    enum uint questBodyguard = 5821, questCaravan = 5943, rigger = 11626, kodo = 11564, roundPath = 19019,
+        northRoad = 11625, southRoad = 11626, roundAfterNorth = 33, roundAfterSouth = 100;
+
+    // own timers: the caravan watched for a death each second; a minute's grace after one.
+    enum Step : ubyte { watch, giveUp }
+    Schedule!Step steps;
+    Escort escort;
+    EntityRef[3] caravan; /// Rigger and the kodos
+    bool leading, failing;
+
+    void on(ref CreatureContext me, const ref QuestAccepted e)
+    {
+        if (e.quest == questBodyguard)
+            lead(me, e.player, e.quest, northRoad);
+    }
+
+    void on(ref CreatureContext me, const ref Signal e)
+    {
+        if (e.id != caravanQuestTaken)
+            return;
+        EntityRef[8] near;
+        foreach (p; near[0 .. me.playersNearby(40, near[])])
+            if (me.questStatus(p, questCaravan) == QuestProgress.incomplete)
+                return lead(me, p, questCaravan, southRoad);
+    }
+
+    private void lead(ref CreatureContext me, EntityRef player, uint quest, uint road)
+    {
+        if (leading)
+            return;
+        leading = true;
+        failing = false;
+        caravan = caravan.init;
+        me.creaturesNearby(rigger, 40, caravan[0 .. 1]);
+        me.creaturesNearby(kodo, 40, caravan[1 .. 3]);
+        escort.path = road;
+        escort.start(me, player, quest);
+        steps.every(Step.watch, 1.seconds);
+    }
+
+    void on(ref CreatureContext me, const ref MovementDone e)
+    {
+        const index = escort.reached(me, e);
+        if (index == uint.max || index + 1 < me.waypointCountOf(escort.path))
+            return;
+        // The road's end: the quest's event, and the caravan back on its round.
+        me.groupQuestEvent(escort.player, escort.quest);
+        me.walkTablePathFrom(roundPath, escort.path == northRoad ? roundAfterNorth : roundAfterSouth);
+        escort.active = false;
+        escort.finished = true;
+        me.restoreNpcFlags();
+        leading = false;
+        steps.clear();
+    }
+
+    void on(ref CreatureContext me, Step step)
+    {
+        if (step == Step.giveUp)
+            return lost(me);
+        if (!escort.active)
+            return leading && !escort.finished ? lost(me) : steps.clear(); // the player lost: the escort failed
+        if (failing)
+        {
+            if (!me.inCombat)
+                lost(me);
+            return;
+        }
+        foreach (c; caravan)
+            if (c && !me.alive(c))
+            {
+                failing = true;
+                steps.after(Step.giveUp, 60.seconds);
+                return;
+            }
+    }
+
+    void on(ref CreatureContext me, const ref Died e)
+    {
+        if (leading)
+            lost(me);
+    }
+
+    /// The caravan lost: both quests fail for the player and the group, and the caravan goes.
+    private void lost(ref CreatureContext me)
+    {
+        if (escort.player)
+        {
+            me.groupFailQuest(escort.player, questBodyguard);
+            me.groupFailQuest(escort.player, questCaravan);
+        }
+        escort.active = false;
+        leading = failing = false;
+        steps.clear();
+        foreach (c; caravan)
+            if (c)
+                me.despawn(c);
+        me.despawn();
+    }
+}
+
+/// Rigger Gizelton: "Gizelton Caravan" taken from him, Cork leads the caravan for it.
+@creature("npc_rigger_gizelton")
+struct RiggerGizelton
+{
+    void on(ref CreatureContext me, const ref QuestAccepted e)
+    {
+        if (e.quest == CorkGizelton.questCaravan)
+            me.signal(me.creatureNearby(11_625, 100), caravanQuestTaken); // Cork Gizelton
+    }
+}
+
 /// A Magram spectre: rises with its glow and a moan; in a fight, the Curse of Magrami once.
 @creature("npc_magrami_spectre")
 struct MagramiSpectre
@@ -285,4 +417,21 @@ unittest
     m.walkTo(18);
     m.run(15_200);
     assert(m.host.has("say -1000788") && m.host.has("move 19"));
+
+    // The caravan: Cork leads it on Rigger's quest; at the road's end the event, and its round again.
+    auto cork = Driven!self("npc_cork_gizelton", CorkGizelton.northRoad, 3);
+    cork.host.nearby[CorkGizelton.rigger] = creatureRef(CorkGizelton.rigger);
+    cork.host.heroNear = true;
+    cork.host.quests[CorkGizelton.questCaravan] = QuestProgress.incomplete;
+    cork.raise(Signal(creatureRef(CorkGizelton.rigger), caravanQuestTaken));
+    cork.walkTo(2);
+    assert(cork.host.has("event 5943") && cork.host.has("table path 19019 from 100") && !cork.busy);
+
+    // Rigger dead on the road: once Cork is out of his fight, both quests fail and the caravan goes.
+    auto lost = Driven!self("npc_cork_gizelton", CorkGizelton.northRoad, 3);
+    lost.host.nearby[CorkGizelton.rigger] = creatureRef(CorkGizelton.rigger);
+    lost.raise(QuestAccepted(hero, CorkGizelton.questBodyguard));
+    lost.host.dead[creatureRef(CorkGizelton.rigger)] = true;
+    lost.run(2100);
+    assert(lost.host.has("group fail 5821") && lost.host.has("despawn 11626") && lost.host.has("despawn"));
 }

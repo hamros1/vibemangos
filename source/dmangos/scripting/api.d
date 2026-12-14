@@ -393,6 +393,16 @@ interface CreatureHost
     void hostWarEffortHandIn(uint quest, uint resource);
     void hostWarEffortColossus(uint colossus);
     void hostLearnTitle(EntityRef player, uint title);
+    void hostGroupKillCredit(EntityRef player, uint entry);
+    void hostGroupFailQuest(EntityRef player, uint quest);
+    ActionResult hostFaceAngleOf(EntityRef creature, float facing);
+    bool hostTableWaypoint(uint path, size_t index, out Waypoint point);
+    size_t hostTableWaypointCount(uint path);
+    void hostWalkTablePathFrom(uint pathId, uint from, bool run);
+    size_t hostObjectsNearby(uint entry, float range, EntityRef[] found);
+    ActionResult hostUseUpObject(EntityRef object);
+    ActionResult hostEmoteOf(EntityRef creature, uint emote);
+    ActionResult hostEvadeOf(EntityRef creature);
 }
 
 /// Where a player stands with a faction (`ReputationRank`).
@@ -566,6 +576,11 @@ struct CreatureContext
 
     /// How many points its escort path has.
     @property size_t waypointCount() { return host.hostWaypointCount(); }
+    /// Point `index` of path `path` of `waypoint_path` (0: its escort path, as `waypoint`); false past the end.
+    bool waypointOf(uint path, size_t index, out Waypoint point)
+        { return path ? host.hostTableWaypoint(path, index, point) : host.hostWaypoint(index, point); }
+    /// How many points path `path` of `waypoint_path` has (0: its escort path's).
+    size_t waypointCountOf(uint path) { return path ? host.hostTableWaypointCount(path) : host.hostWaypointCount(); }
 
     /// Yards to another entity on its map (seen here, if another node simulates it); infinity if not.
     float distanceTo(EntityRef who) { return host.hostDistanceTo(who); }
@@ -669,6 +684,11 @@ struct CreatureContext
 
     /// It turns to `facing` (radians, as `Location.orientation`), where it stands.
     void faceAngle(float facing) { host.hostFaceAngle(facing); }
+    /// Another creature here plays emote `emote`; gives up its fight and goes home (`CombatStop`, a spar's end).
+    ActionResult emoteOf(EntityRef creature, uint emote) { return host.hostEmoteOf(creature, emote); }
+    ActionResult evadeOf(EntityRef creature) { return host.hostEvadeOf(creature); } /// ditto
+    /// Another creature here not fighting turns to `facing` (radians).
+    ActionResult faceAngleOf(EntityRef creature, float facing) { return host.hostFaceAngleOf(creature, facing); }
 
     /// In a fight it keeps its facing and shows no target (`on`: the Lurker Below's Spout, his spell turning him),
     /// or faces its victim again; let go by itself as it leaves the fight.
@@ -704,6 +724,10 @@ struct CreatureContext
 
     /// Uses a door, button or cage near it: open for the object's own time, then closed again.
     ActionResult useObject(EntityRef object) { return host.hostUseObject(object); }
+    /// The game objects of `entry` within `range` yards, as many as `found` holds; how many were put there.
+    size_t objectsNearby(uint entry, float range, EntityRef[] found) { return host.hostObjectsNearby(entry, range, found); }
+    /// A game object here plays its custom animation and goes until its respawn (a charge set off).
+    ActionResult useUpObject(EntityRef object) { return host.hostUseUpObject(object); }
 
     /// The game objects of `entry` within `range` yards of it that are not there (used up, or not there by
     /// default: a scene's smoke and fire) come back for `seconds` (0: until their own respawn time says); how many.
@@ -729,6 +753,10 @@ struct CreatureContext
 
     /// `KilledMonsterCredit` (or `TalkedToCreature`) of `entry` for `player`.
     void killCredit(EntityRef player, uint entry) { host.hostKillCredit(player, entry); }
+    /// ditto, for `player` and the members of its group near it (`RewardPlayerAndGroupAtEventCredit`).
+    void groupKillCredit(EntityRef player, uint entry) { host.hostGroupKillCredit(player, entry); }
+    /// `FailQuest` for `player` and the members of its group near it (a caravan lost).
+    void groupFailQuest(EntityRef player, uint quest) { host.hostGroupFailQuest(player, quest); }
 
     /// Another creature here says the `script_texts` row `entry` (negative), with its sound and emote.
     ActionResult sayOther(EntityRef speaker, int entry, EntityRef target = EntityRef.init)
@@ -943,6 +971,8 @@ struct CreatureContext
     void wander(float radius) { host.hostWander(radius); }
     /// `speaker` (it, or a creature here) yells `broadcast_text` row `text` to its whole zone (`CHAT_TYPE_ZONE_YELL`).
     ActionResult yellToZone(EntityRef speaker, uint text) { return host.hostYellToZone(speaker, text); }
+    /// ditto, heading first for its point `from` (a caravan back on its round where its escort left it).
+    void walkTablePathFrom(uint pathId, uint from, bool run = false) { host.hostWalkTablePathFrom(pathId, from, run); }
     @property uint areaId() { return host.hostAreaId(); } /// The area (`AreaTable.dbc`) it is in; 0 if unknown.
 
     /// As `walkPath`, for another creature (one it summoned: a gryphon on one of its entry's paths).
@@ -1045,6 +1075,8 @@ interface GameObjectHost
     void hostSendGossip(EntityRef player, uint textId, const(MenuOption)[] options);
     void hostUsedUp();
     void hostArtKit(uint kit);
+    ActionResult hostObjectAttack(EntityRef creature, EntityRef victim);
+    ActionResult hostObjectEmote(EntityRef creature, uint emote);
 }
 
 
@@ -1062,6 +1094,9 @@ struct TrapDisarmed
 {
     EntityRef player;
 }
+
+/// Its loot is done with (a chest emptied or closed for good, `GO_JUST_DEACTIVATED`); `player` one who opened it.
+struct Looted { EntityRef player; }
 
 /// A game object script's handle on its object, for the length of one handler.
 struct GameObjectContext
@@ -1215,6 +1250,9 @@ struct GameObjectContext
     void usedUp() { host.hostUsedUp(); }
     /// Its look (`GameObjectArtKit.dbc`: a Midsummer bonfire lit, 121, or stamped out), for those who see it.
     void artKit(uint kit) { host.hostArtKit(kit); }
+    /// A creature here not fighting attacks `victim`; plays emote `emote`.
+    ActionResult attack(EntityRef creature, EntityRef victim) { return host.hostObjectAttack(creature, victim); }
+    ActionResult emote(EntityRef creature, uint emote) { return host.hostObjectEmote(creature, emote); } /// ditto
 }
 
 // ---------------------------------------------------------------------------
@@ -2229,6 +2267,7 @@ interface AreaTriggerHost
     // World events:
     uint hostCompanionEntry(EntityRef player);
     ActionResult hostRemoveAuraOf(EntityRef who, uint spell);
+    ActionResult hostAttack(EntityRef creature, EntityRef victim);
 }
 
 /// An area trigger script's handle, for the length of one handler.
@@ -2251,6 +2290,8 @@ struct AreaTriggerContext
     /// `AreaExploredOrEventHappens` for `player`.
     /// The creature entry of the player's companion (a mini-pet) out, 0 if none.
     uint companionEntry(EntityRef player) { return host.hostCompanionEntry(player); }
+    /// A creature here attacks `victim` (a shark already lurking).
+    ActionResult attack(EntityRef creature, EntityRef victim) { return host.hostAttack(creature, victim); }
     void questEvent(EntityRef player, uint quest) { host.hostQuestEvent(player, quest); }
 
     /// A creature of `entry` at `at`, gone after `despawnMs` out of combat (0: when it dies), attacking `attack`.

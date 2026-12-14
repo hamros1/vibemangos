@@ -1,7 +1,14 @@
 /**
  * Azshara: the Spitelash naga's abilities (and their sheep's backfire for "Fragmented Magic",
  * 9364); the Felhound Tracker that sniffs out Azsharite for its master on "Azsharite" (3602);
- * Maws; and Azuregos, the blue dragon.
+ * Maws; and Azuregos, the blue dragon. From 2.4.3's world: Rizzle Sprysprocket and the Southfury moonstone
+ * ("Chasing the Moonstone", 10994): the moonstone used, Rizzle comes, blackjacks the player and swims off down the
+ * river with it, dropping depth charges, till the player catches her.
+ *
+ * Rizzle's facts from CMaNGOS-tbc's `azshara.cpp` (her beats, timers, menu line), the world DB (her path,
+ * `script_waypoint` 23002; the texts) and 2.4.3's Spell.dbc. Done differently: her surrender is seen by her looking
+ * each second for a player on the quest within 5 yards (her Periodic Check aura's own work); her depth charge goes
+ * off once, at the first player near it, and is gone; handed the moonstone over, she goes half a minute on.
  */
 module dmangos.content.azshara;
 
@@ -317,6 +324,153 @@ struct LoramusThalipedes
     }
 }
 
+/**
+ * Rizzle Sprysprocket: come at the moonstone, her demand, her escape into the river and her swim down it on her
+ * path, a depth charge each 10 to 15 seconds; a player on the quest within 5 yards, she stops and gives up, and for
+ * them, a menu to take the moonstone back.
+ */
+@creature("npc_rizzle_sprysprocket")
+struct RizzleSprysprocket
+{
+    enum uint quest = 10_994, escape = 39_871, swimSpeed = 40_596, depthCharge = 39_907, giveMoonstone = 39_886;
+    enum uint npcGossip = 1;
+    // own timers: her three opening beats a second and a half apart, the depth charges, the look for her catcher.
+    enum Step : ubyte { intro, charge, look, leave }
+    Schedule!Step steps;
+    uint point;
+    ubyte introBeat;
+    bool swimming, caught;
+
+    void on(ref CreatureContext me, const ref Spawned e)
+    {
+        me.npcFlags(0);
+        steps.after(Step.intro, 1500.msecs);
+    }
+
+    void on(ref CreatureContext me, Step step)
+    {
+        final switch (step)
+        {
+        case Step.intro:
+            if (introBeat == 0)
+            {
+                me.say(-1_000_351); // "You, there! Hand over that moonstone and nobody gets hurt!"
+                me.say(-1_000_352); // "%s takes the Southfury moonstone and escapes into the river. Follow her!"
+            }
+            else if (introBeat == 1)
+                me.castSelf(escape);
+            else
+            {
+                me.castSelf(swimSpeed);
+                swimming = true;
+                swimTo(me, 0);
+                steps.after(Step.charge, 10.seconds);
+                steps.every(Step.look, 1.seconds);
+                return;
+            }
+            ++introBeat;
+            steps.after(Step.intro, 1500.msecs);
+            break;
+        case Step.charge:
+            if (!caught)
+                me.castSelf(depthCharge);
+            steps.after(Step.charge, (10_000 + me.random(5001)).msecs);
+            break;
+        case Step.look:
+            EntityRef[8] near;
+            foreach (p; near[0 .. me.playersNearby(5, near[])])
+                if (me.questStatus(p, quest) == QuestProgress.incomplete)
+                {
+                    surrender(me);
+                    break;
+                }
+            break;
+        case Step.leave: me.despawn(0); break;
+        }
+    }
+
+    private void swimTo(ref CreatureContext me, uint index)
+    {
+        Waypoint w;
+        point = index;
+        if (me.waypointOf(0, index, w))
+            me.moveTo(w.at, index, run: true);
+    }
+
+    void on(ref CreatureContext me, const ref MovementDone e)
+    {
+        if (swimming && !caught && e.point == point)
+            swimTo(me, point + 1);
+    }
+
+    private void surrender(ref CreatureContext me)
+    {
+        caught = true;
+        steps.cancel(Step.look);
+        me.moveTo(me.location, 1000); // (she stops where she swims)
+        me.say(-1_000_355); // "All right, you win! I surrender! Just don't hurt me!"
+        me.npcFlags(npcGossip);
+    }
+
+    void on(ref CreatureContext me, const ref GossipHello e)
+    {
+        me.consume();
+        GossipMenu menu;
+        if (me.questStatus(e.player, quest) == QuestProgress.incomplete)
+            menu.add(GossipIcon.chat, "Hand over the Southfury moonstone and I'll let you go.", 1);
+        me.sendGossip(e.player, 0, menu);
+    }
+
+    void on(ref CreatureContext me, const ref GossipSelect e)
+    {
+        me.consume();
+        me.closeGossip(e.player);
+        if (e.action != 1 || me.questStatus(e.player, quest) != QuestProgress.incomplete)
+            return;
+        me.castAs(e.player, giveMoonstone, e.player);
+        steps.after(Step.leave, 30.seconds);
+    }
+}
+
+/// Rizzle's depth charge: the first player within 5 yards of it is thrown back, and it is gone.
+@creature("npc_depth_charge")
+struct DepthCharge
+{
+    enum uint trap = 39_899;
+    // own timers: a look for a player near it twice a second.
+    enum Step : ubyte { look }
+    Schedule!Step steps;
+
+    void on(ref CreatureContext me, const ref Spawned e)
+    {
+        me.reactState(Reaction.passive);
+        steps.every(Step.look, 500.msecs);
+    }
+
+    void on(ref CreatureContext me, Step step)
+    {
+        EntityRef[1] near;
+        if (!me.playersNearby(5, near[]))
+            return;
+        steps.clear();
+        me.castSpell(trap, near[0]);
+        me.despawn(1000);
+    }
+}
+
+/// The Southfury moonstone: used, Rizzle Sprysprocket comes by it and blackjacks the player. It is used as usual.
+@gameObject("go_southfury_moonstone")
+struct SouthfuryMoonstone
+{
+    enum uint rizzle = 23_002, blackjack = 39_865;
+
+    void on(ref GameObjectContext it, const ref ObjectUsed e)
+    {
+        if (const r = it.summon(rizzle, it.location))
+            it.castSpell(r, blackjack, e.player);
+    }
+}
+
 unittest
 {
     import dmangos.content.kalimdortesting;
@@ -359,4 +513,12 @@ unittest
     assert(l.host.menuText == 1817 && !l.host.has("event 3141"));
     l.raise(GossipSelect(hero, 0, 0, l.host.menu[0].action));
     assert(l.host.has("event 3141"));
+
+    // Rizzle: her intro, her swim, her surrender to a player on the quest near her.
+    import dmangos.content.testhost : TestDriven = Driven;
+    auto rizzle = TestDriven!self.make("npc_rizzle_sprysprocket");
+    rizzle.raise(Spawned());
+    rizzle.tick(4600);
+    assert(rizzle.host.did("say -1000351") && rizzle.host.did("cast 39871") && rizzle.host.did("cast 40596"));
+    assert(rizzle.host.lastPoint == 0);
 }

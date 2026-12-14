@@ -773,6 +773,16 @@ final class GameObject : Replicable, Moving, PerViewer
         // Just deactivated: ready again; the consumable (and the generic used) go for their respawn time.
         if (type == GameObjectType.goober)
             values.set!GAMEOBJECT_STATE(goStateReady);
+        if (type == GameObjectType.chest && behaviour && map.world !is null)
+        {
+            import dmangos.scripting.api : EntityRef, Looted;
+
+            ulong opener;
+            if (loot !is null)
+                foreach (who, _; loot.opened)
+                    opener = who;
+            map.world.objectScripts.raiseObject(this, map, Looted(EntityRef(opener)));
+        }
         loot = null;
         despawnTimer = 0;
         lootState = GoLootState.ready;
