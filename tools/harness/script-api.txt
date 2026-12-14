@@ -956,6 +956,9 @@ dmangos.scripting.api.Waypoint struct
 dmangos.scripting.api.Waypoint.at variable S7dmangos9scripting3api8Location
 dmangos.scripting.api.Waypoint.scriptId variable k
 dmangos.scripting.api.Waypoint.waitMs variable k
+dmangos.scripting.api.WaypointReached struct
+dmangos.scripting.api.WaypointReached.path variable k
+dmangos.scripting.api.WaypointReached.point variable k
 dmangos.scripting.api.WorldMapContext struct
 dmangos.scripting.api.WorldMapContext.inner variable S7dmangos9scripting3api15InstanceContext
 dmangos.scripting.api.WorldMapContext.opAssign generated function FNaNbNcNiNjNeS7dmangos9scripting3api15WorldMapContextZQBp p:S7dmangos9scripting3api15WorldMapContext
@@ -1136,7 +1139,7 @@ dmangos.scripting.registry.ScriptRuntime.tick.tick function h:ScriptHandle conte
 dmangos.scripting.registry.ScriptRuntime.tunableFields function xFNdZAxS7dmangos9scripting8tunables12TunableField
 dmangos.scripting.registry.ScriptType struct
 dmangos.scripting.registry.ScriptType.busy variable PFPxvZb
-dmangos.scripting.registry.ScriptType.handlers variable G22Pv
+dmangos.scripting.registry.ScriptType.handlers variable G23Pv
 dmangos.scripting.registry.ScriptType.inspect variable PFPxvZAAya
 dmangos.scripting.registry.ScriptType.kind variable E7dmangos9scripting8registry10ScriptKind
 dmangos.scripting.registry.ScriptType.load variable PFPvKS7dmangos5bytes10ByteReaderZb

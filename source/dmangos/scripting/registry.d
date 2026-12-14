@@ -163,7 +163,7 @@ template KindInfo(ScriptKind kind)
     {
         alias Context = CreatureContext;
         alias Events = AliasSeq!(Spawned, Reset, EnteredCombat, Damaged, KilledUnit, Died, Evaded, SpellHit, Signal,
-            MovementDone, GossipHello, GossipSelect, QuestAccepted, QuestRewarded,
+            MovementDone, WaypointReached, GossipHello, GossipSelect, QuestAccepted, QuestRewarded,
             SummonedDied, SummonedArrived, UnitInSight, EmoteReceived,
             AuraRemoved,
             StealthAlert, CreatureCastFinished, CreatureHealed);

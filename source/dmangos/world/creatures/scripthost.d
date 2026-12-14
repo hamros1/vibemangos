@@ -228,6 +228,14 @@ mixin template CreatureScripting()
         return context.consumed;
     }
 
+    /// It reached point `point` of its path `path`.
+    package void scriptWaypointReached(uint path, uint point)
+    {
+        import dmangos.scripting.api : WaypointReached;
+
+        raiseScript(WaypointReached(path, point));
+    }
+
     /// Its `moveTo` arrived.
     private void movementArrived(uint point)
     {

@@ -557,6 +557,8 @@ private:
         }
         if (node.scriptId)
             world.waypointScript(creature, node.scriptId);
+        if (creature.ai !is null)
+            creature.ai.scriptWaypointReached(pathId, lastReached);
         switchToNextNode();
         if (wait > 0)
             nextMoveTime = wait;

@@ -244,6 +244,13 @@ struct Signal
     int value;
 }
 
+/// It reached point `point` of its waypoint path `path` (`walkPath`; CMaNGOS's `MovementInform` of a path).
+struct WaypointReached
+{
+    uint path;
+    uint point;
+}
+
 /// It arrived at the point of its `moveTo` numbered `point`.
 struct MovementDone
 {

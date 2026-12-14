@@ -213,13 +213,71 @@ private void leotheras(WorldData data, ClientData client)
     assert(state == EncounterState.done, format("the fight is won, not %s", state));
 }
 
+/// Lady Vashj: the bridge console raises the bridge and brings her words; she shoots and fights; at 70% to her
+/// platform's middle, shielded by the four generators' triggers, the waves coming (Enchanted Elementals from the
+/// sides, giving her Surge if they reach her); each generator used ends a barrier and takes a twentieth of her health;
+/// the four down, her third phase and the Toxic Spore Bats; her death ends the fight.
+private void ladyVashj(WorldData data, ClientData client)
+{
+    import std.format : format;
+
+    auto party = new Party(data, client, serpentshrine, Position(30, -895, 42.9));
+    party.keepAtFullHealth = party.lastingHealth = true;
+    auto lady = party.mobs(21212)[0];
+    assert(lady.ai.behaviourName == "boss_lady_vashj");
+    GameObject console;
+    GameObject[4] generators;
+    party.move(1, Position(45, -585, 4.7)); // (to the console, far off)
+    party.tick();
+    foreach (object; party.map.objectsNear(Position(48, -582, 5), 20))
+        if (auto go = cast(GameObject) object)
+            if (go.spawn.entry == 184568)
+                console = go;
+    assert(console !is null, "the bridge console");
+    party.players[1].character.objects.scriptTakesUse(console);
+    party.move(1, Position(25, -895, 42.9));
+    foreach (object; party.map.objectsNear(Position(30, -922, 43), 80))
+        if (auto go = cast(GameObject) object)
+            if (go.spawn.entry >= 185051 && go.spawn.entry <= 185054)
+                generators[go.spawn.entry - 185051] = go;
+    foreach (g; generators)
+        assert(g !is null, "the generators");
+    auto user = party.players[0].character.objects;
+    party.waitUntil(() => party.heard(20085), 13, "her words once the bridge rises");
+    allHit(party, lady, 1);
+    party.waitUntil(() => lady.ai.hostInCombat(), 3, "the fight");
+    party.waitUntil(() => party.sawCast(38295) || party.sawCast(38509) || party.sawCast(38280), 25, "her bow or blast");
+    party.hit(lady, lady.values.health * 32 / 100);
+    party.waitUntil(() => party.heard(20092), 20, "in the middle, her shield");
+    party.waitUntil(() => lady.auras.find(38112) !is null, 4, "the generators' Magic Barrier");
+    party.waitUntil(() => party.mobs(21958).length >= 4, 12, "Enchanted Elementals from each side");
+    party.waitUntil(() => party.sawCast(38145), 8, "Forked Lightning");
+    const before = lady.values.health;
+    foreach (generator; generators)
+    {
+        user.scriptTakesUse(generator);
+        party.tick();
+    }
+    assert(lady.values.health < before, "each generator a twentieth of her health");
+    party.waitUntil(() => party.heard(20210), 3, "the four down, her third phase");
+    party.waitUntil(() => party.mobs(22140).length >= 1, 14, "a Toxic Spore Bat");
+    auto bat = party.mobs(22140)[0];
+    assert(bat.ai.behaviourName == "npc_toxic_sporebat");
+    party.hit(lady, lady.values.health);
+    party.waitUntil(() => party.heard(20096), 3, "her death line");
+    party.tick();
+    assert(party.mobs(21958).length == 0, "her waves gone with her");
+    const state = party.world.askDungeon(party.map.instanceId, EntityRef.init, 21212);
+    assert(state == EncounterState.done, format("the fight is won, not %s", state));
+}
+
 void checkSerpentshrine(WorldData data, ClientData client)
 {
     import core.exception : AssertError;
     import std.stdio : stderr;
 
     bool passed = true;
-    foreach (check; [&hydross, &lurkerBelow, &leotheras, &morogrim, &karathress])
+    foreach (check; [&hydross, &lurkerBelow, &leotheras, &morogrim, &karathress, &ladyVashj])
         try
             check(data, client);
         catch (AssertError e)

@@ -1,5 +1,5 @@
 /// Serpentshrine Cavern (map 548): Hydross the Unstable, the Lurker Below, Leotheras the Blind, Morogrim Tidewalker,
-/// Fathom-Lord Karathress.
+/// Fathom-Lord Karathress, Lady Vashj.
 ///
 /// Facts from CMaNGOS-tbc's `instance_serpent_shrine` and `boss_hydross_the_unstable` (his spell lists 2121601-3 in
 /// the world database), and 2.4.3's Spell.dbc (each spell below is there, and in 3.3.5a's, but for the spawns'
@@ -26,7 +26,9 @@ enum : uint
 {
     hydross = 21216, lurker = 21217, leotheras = 21215, karathress = 21214, morogrim = 21213, vashj = 21212,
     pureSpawn = 22035, taintedSpawn = 22036, beamHelper = 21933, fieldHelper = 21934, murloc = 21920,
-    strangePool = 184956, spellbinder = 21806, innerDemon = 21857,
+    strangePool = 184956, spellbinder = 21806, innerDemon = 21857, tinyTrigger = 21987, worldTrigger = 15384,
+    enchantedElemental = 21958, taintedElemental = 22009, coilfangElite = 22055, coilfangStrider = 22056,
+    toxicSporebat = 22140, bridgePart = 184203, generatorFirst = 185051,
 }
 
 /// The fights, in the order of their states.
@@ -48,23 +50,29 @@ int fightOf(uint entry)
 }
 
 enum Tag lurkerFished = tag!"serpentshrine.lurker_fished", lurkerFight = tag!"serpentshrine.lurker_fight",
-    leotherasFreed = tag!"serpentshrine.leotheras_freed", whirlRetarget = tag!"serpentshrine.whirl_retarget";
+    leotherasFreed = tag!"serpentshrine.leotheras_freed", whirlRetarget = tag!"serpentshrine.whirl_retarget",
+    bridgeRaised = tag!"serpentshrine.bridge_raised", generatorUsed = tag!"serpentshrine.generator_used";
 
 @instance("instance_serpent_shrine")
 struct Serpentshrine
 {
     EncounterState[Fight.max + 1] fights;
-    @transient EntityRef pool, leo;
+    @transient EntityRef pool, leo, lady;
+    @transient EntityRef[3] bridge;
     ubyte spellbindersDead; // (Leotheras's: the third frees him)
 
     void on(ref InstanceContext copy, const ref CreatureLoaded e)
     {
         if (e.creature.entry == leotheras)
             leo = e.creature;
+        else if (e.creature.entry == vashj)
+            lady = e.creature;
     }
 
     void on(ref InstanceContext copy, const ref ObjectLoaded e)
     {
+        if (e.object.entry >= bridgePart && e.object.entry < bridgePart + 3)
+            bridge[e.object.entry - bridgePart] = e.object;
         if (e.object.entry == strangePool)
         {
             pool = e.object;
@@ -76,6 +84,14 @@ struct Serpentshrine
     /// The Lurker Below fished up from the Strange Pool, which is gone until he is fought again.
     void on(ref InstanceContext copy, const ref Signal e)
     {
+        if (e.id == bridgeRaised || e.id == generatorUsed) // (Lady Vashj's)
+        {
+            if (e.id == bridgeRaised)
+                foreach (part; bridge)
+                    copy.useObject(part);
+            copy.signal(lady, e.id, e.value);
+            return;
+        }
         const lurkerState = fights[Fight.lurker];
         if (e.id != lurkerFished || lurkerState == EncounterState.done || lurkerState == EncounterState.inProgress)
             return;
@@ -1197,4 +1213,370 @@ struct LeotherasWhirl
             return;
         it.signal(e.caster, whirlRetarget);
     }
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Lady Vashj
+// ---------------------------------------------------------------------------------------------------------------------
+
+/// Her platform's middle, where she stands for her shield (CMaNGOS's `afMiddlePos`).
+private immutable Location vashjMiddle = Location(29.8326f, -923.274f, 42.90189f, 0);
+/// Her four Shield Generators (185051-185054), by entry, where they stand.
+private immutable Location[4] generatorAt = [
+    Location(50.1f, -944.3f, 44.2f, 0), Location(50.1f, -903.3f, 44.2f, 0),
+    Location(9.1f, -903.3f, 44.2f, 0), Location(9.1f, -944.3f, 44.2f, 0)];
+/// Where the Toxic Spore Bats come from: the first points of their entry's paths 4, 5, 6 (2.4.3 Spell.dbc has not the
+/// summoning spells, 38489/38492/38493).
+private immutable Location[3] sporebatFrom = [
+    Location(136.5f, -720.8f, 128.2f, 0), Location(-117.5f, -740.8f, 128.2f, 0), Location(-15.5f, -710.8f, 210.2f, 0)];
+
+/// The bridge console: the bridge rises, and Lady Vashj speaks once a player comes near.
+@gameObject("go_vashj_bridge")
+struct VashjBridge
+{
+    void on(ref GameObjectContext go, const ref ObjectUsed e) { go.signalDungeon(bridgeRaised); }
+}
+
+/// A Shield Generator, used with a Tainted Core: its barrier on Lady Vashj ends (as the instance tells her).
+@gameObject("go_shield_generator")
+struct ShieldGenerator
+{
+    void on(ref GameObjectContext go, const ref ObjectUsed e) { go.signalDungeon(generatorUsed, go.self.entry); }
+}
+
+@creature("boss_lady_vashj")
+struct LadyVashj
+{
+    enum Phase : ubyte { one, toMiddle, two, three }
+    Phases!Phase phase;
+    static immutable Ability[] abilities = [
+        { label: "shockBlast", spell: 38509, aim: Aim.victim, first: span(1000, 60_000), every: span(10_000, 20_000),
+          phases: inPhases(Phase.one, Phase.three) },
+        { label: "staticCharge", spell: 38280, aim: Aim.randomPlayer, first: span(10_000, 25_000),
+          every: span(10_000, 30_000), phases: inPhases(Phase.one, Phase.three) },
+        { label: "entangle", spell: 38316, aim: Aim.self, first: span(30_000), every: span(20_000, 30_000),
+          when: check("meleeing"), phases: inPhases(Phase.one, Phase.three) },
+        { label: "forkedLightning", spell: 38145, aim: Aim.randomPlayer, first: span(3000, 5000),
+          every: span(3000, 6000), phases: inPhases(Phase.two) },
+    ];
+    Abilities!abilities casts;
+    // own timers: her bow (a Multi-Shot after three Shoots, one in four, and her words one in six); her intro once the
+    // bridge rises; the waves of her second phase (Enchanted Elementals from each side, an Elite, a Strider, a Tainted
+    // Elemental fifty seconds after the last died or went) and the Toxic Spore Bats of her third, faster and faster.
+    enum Step : ubyte { intro, bow, enchanted, elite, strider, tainted, taintedGone, sporebat }
+    Schedule!Step steps;
+    ubyte shots, generatorsDown;
+    uint sporebatEvery = 30_000;
+    EntityRef tainted;
+    EntityRef[32] ring; // the triggers of the outer ring
+    ubyte ringSize;
+
+    bool meleeing(ref CreatureContext me) { return me.victim != EntityRef.init && me.inMeleeReach(me.victim); }
+
+    void on(ref CreatureContext me, const ref Reset e)
+    {
+        phase.go(this, me, Phase.one);
+        steps.clear();
+        shots = generatorsDown = 0;
+        sporebatEvery = 30_000;
+        tainted = EntityRef.init;
+        me.combatMovement(on: true);
+        me.rangedMode(on: true, 40);
+        me.rooted(on: false);
+        me.unitFlags(UnitFlag.pacified, set: false);
+    }
+
+    void on(ref CreatureContext me, const ref Signal e)
+    {
+        if (e.id == bridgeRaised)
+            steps.after(Step.intro, 10.seconds);
+        else if (e.id == generatorUsed && phase.now == Phase.two)
+            generatorDown(me, e.value);
+    }
+
+    void on(ref CreatureContext me, const ref EnteredCombat e)
+    {
+        me.sayText(vashjAggro[me.random(vashjAggro.length)]);
+        me.castSelf(39495, triggered: true); // Remove Tainted Cores
+        steps.after(Step.bow, 2.seconds);
+    }
+
+    void on(ref CreatureContext me, const ref KilledUnit e)
+    {
+        if (e.victim.isPlayer)
+            me.sayText(20093 + me.random(3)); // "Your time ends now!", "You have failed!", "Be'lemer an-delei!"
+    }
+
+    void on(ref CreatureContext me, const ref Died e)
+    {
+        me.sayText(20096); // "Lord Illidan, I... I am... sorry."
+        clearWaves(me);
+    }
+
+    void on(ref CreatureContext me, const ref Evaded e) { clearWaves(me); }
+
+    /// Her waves go with her.
+    private void clearWaves(ref CreatureContext me)
+    {
+        EntityRef[64] found;
+        foreach (entry; [enchantedElemental, taintedElemental, coilfangElite, coilfangStrider, toxicSporebat])
+            foreach (summoned; found[0 .. me.creaturesNearby(entry, 250, found[])])
+                me.despawn(summoned);
+    }
+
+    void on(ref CreatureContext me, const ref Damaged e)
+    {
+        if (phase.now != Phase.one || !e.crossed(70))
+            return;
+        phase.go(this, me, Phase.toMiddle);
+        steps.cancel(Step.bow);
+        me.combatMovement(on: false);
+        me.moveNow(vashjMiddle, 1);
+    }
+
+    /// In the middle: her shield, from the four generators' triggers, and her second phase's waves.
+    void on(ref CreatureContext me, const ref MovementDone e)
+    {
+        if (e.point != 1 || phase.now != Phase.toMiddle)
+            return;
+        me.sayText(20092); // "The time is now! Leave none standing!"
+        foreach (i; 0 .. 4)
+        {
+            const generator = me.objectNearby(185051 + i, 60);
+            if (generator != EntityRef.init)
+                me.objectUsable(generator, usable: true);
+        }
+        EntityRef[4] triggers;
+        foreach (trigger; triggers[0 .. me.creaturesNearby(tinyTrigger, 60, triggers[])])
+            me.castAs(trigger, 38112, me.self); // Magic Barrier
+        if (ringSize == 0)
+            findRing(me);
+        me.rooted(on: true);
+        me.unitFlags(UnitFlag.pacified, set: true);
+        phase.go(this, me, Phase.two);
+        steps.after(Step.enchanted, 10.seconds);
+        steps.after(Step.elite, 47.seconds);
+        steps.after(Step.strider, 62.seconds);
+        steps.after(Step.tainted, 53.seconds);
+    }
+
+    void on(ref CreatureContext me, const ref SummonedDied e)
+    {
+        if (e.summoned != tainted)
+            return;
+        tainted = EntityRef.init;
+        steps.cancel(Step.taintedGone);
+        if (phase.now == Phase.two)
+            steps.after(Step.tainted, 50.seconds);
+    }
+
+    void on(ref CreatureContext me, Step step)
+    {
+        final switch (step)
+        {
+        case Step.intro:
+            EntityRef[1] near;
+            if (me.playersNear(120, near[]) == 0)
+                steps.after(Step.intro, 5.seconds);
+            else
+                me.sayText(20085); // "Water... is life..."
+            break;
+        case Step.bow:
+            bow(me);
+            steps.after(Step.bow, (2000 + me.random(1001)).msecs);
+            break;
+        case Step.enchanted: // one from each side
+            foreach (side; 0 .. 4)
+                summonAtRing(me, enchantedElemental, side);
+            steps.after(Step.enchanted, 10.seconds);
+            break;
+        case Step.elite:
+            summonAtRing(me, coilfangElite, -1);
+            steps.after(Step.elite, 46.seconds);
+            break;
+        case Step.strider:
+            const strider = summonAtRing(me, coilfangStrider, -1);
+            if (strider != EntityRef.init)
+                me.castAs(strider, 38257, strider, triggered: true); // Panic Periodic
+            steps.after(Step.strider, 60.seconds);
+            break;
+        case Step.tainted:
+            tainted = summonAtRing(me, taintedElemental, -1, Pick.random);
+            steps.after(Step.taintedGone, 16.seconds);
+            break;
+        case Step.taintedGone: // gone unkilled, the next in fifty seconds
+            const last = tainted;
+            tainted = EntityRef.init;
+            if (last != EntityRef.init && me.alive(last))
+                me.despawn(last);
+            if (phase.now == Phase.two)
+                steps.after(Step.tainted, 50.seconds);
+            break;
+        case Step.sporebat:
+            me.summon(toxicSporebat, sporebatFrom[me.random(3)]);
+            if (sporebatEvery > 2000)
+                sporebatEvery -= 2000;
+            steps.after(Step.sporebat, sporebatEvery.msecs);
+            break;
+        }
+    }
+
+    /// Her bow, the victim beyond her reach: Shoot, or after three a Multi-Shot one in four; her words one in six.
+    private void bow(ref CreatureContext me)
+    {
+        if (me.victim == EntityRef.init || me.inMeleeReach(me.victim) || me.casting)
+            return;
+        const multi = shots >= 3 && me.random(4) == 0;
+        if (me.castSpell(multi ? 38310 : 38295, me.victim) != ActionResult.ok)
+            return;
+        shots = multi ? 0 : cast(ubyte)(shots + 1);
+        if (me.random(6) == 0)
+            me.sayText(me.random(2) ? 20086 : 20087); // "Straight to the heart!", "Seek your mark!"
+    }
+
+    /// A generator used: its trigger's barrier ends, she loses a twentieth of her health; the four down (or the
+    /// barrier gone), her third phase.
+    private void generatorDown(ref CreatureContext me, int entry)
+    {
+        const i = entry - 185051;
+        if (i < 0 || i >= 4)
+            return;
+        const generator = me.objectNearby(entry, 60);
+        if (generator != EntityRef.init)
+            me.objectUsable(generator, usable: false);
+        EntityRef[4] triggers;
+        foreach (trigger; triggers[0 .. me.creaturesNearby(tinyTrigger, 60, triggers[])])
+        {
+            Location at;
+            if (me.locationOf(trigger, at) && distance2(at, generatorAt[i]) < 5 * 5)
+                me.interrupt(trigger);
+        }
+        ++generatorsDown;
+        me.setHealthPercent(me.healthPercent > 5 ? me.healthPercent - 5 : 1);
+        if (generatorsDown >= 4 || !me.hasAura(me.self, 38112))
+            toPhaseThree(me);
+    }
+
+    private void toPhaseThree(ref CreatureContext me)
+    {
+        me.sayText(20210); // "You may want to take cover."
+        me.rooted(on: false);
+        me.unitFlags(UnitFlag.pacified, set: false);
+        me.combatMovement(on: true);
+        phase.go(this, me, Phase.three);
+        foreach (wave; [Step.enchanted, Step.elite, Step.strider, Step.tainted, Step.taintedGone])
+            steps.cancel(wave);
+        casts.reset!"shockBlast"(1000 + me.random(59_001));
+        casts.reset!"staticCharge"(10_000 + me.random(15_001));
+        casts.reset!"entangle"(30_000);
+        steps.after(Step.bow, 2.seconds);
+        steps.after(Step.sporebat, 10.seconds);
+        me.resetThreat();
+    }
+
+    /// The outer ring's triggers (beyond 75 yards of her), sorted into her four sides by their angle from her.
+    private void findRing(ref CreatureContext me)
+    {
+        EntityRef[64] near;
+        foreach (trigger; near[0 .. me.creaturesNearby(worldTrigger, 150, near[])])
+        {
+            Location at;
+            if (ringSize < ring.length && me.locationOf(trigger, at) && distance2(at, me.location) > 75 * 75)
+                ring[ringSize++] = trigger;
+        }
+    }
+
+    /// A creature of `entry` at a trigger of the ring, on `side` (0-3; -1 any); it fights the player `pick` chooses
+    /// (nearest), or none for an Enchanted Elemental.
+    private EntityRef summonAtRing(ref CreatureContext me, uint entry, int side, Pick pick = Pick.nearest)
+    {
+        EntityRef[32] onSide;
+        size_t n;
+        foreach (trigger; ring[0 .. ringSize])
+        {
+            Location at;
+            if (me.locationOf(trigger, at) && (side < 0 || sideOf(me.location, at) == side))
+                onSide[n++] = trigger;
+        }
+        Location at;
+        if (n == 0 || !me.locationOf(onSide[me.random(cast(uint) n)], at))
+            return EntityRef.init;
+        const target = entry == enchantedElemental ? EntityRef.init : me.selectTarget(pick, PickFilter.player);
+        return me.summon(entry, at, 0, target);
+    }
+}
+
+private immutable uint[5] vashjAggro = [20088, 20089, 20091, 20090, 19679];
+
+/// The side of `at` from `from`: 0 north (+x), 1 east, 2 south, 3 west, by quarter circles about each.
+private int sideOf(Location from, Location at)
+{
+    import std.math : atan2, PI;
+
+    auto angle = atan2(at.y - from.y, at.x - from.x) * 180 / PI;
+    if (angle < 0)
+        angle += 360;
+    return angle > 315 || angle < 45 ? 0 : angle < 135 ? 1 : angle < 225 ? 2 : 3;
+}
+
+private float distance2(Location a, Location b)
+{
+    return (a.x - b.x) ^^ 2 + (a.y - b.y) ^^ 2;
+}
+
+/// An Enchanted Elemental: it goes to Lady Vashj, not fighting; in her reach it gives her Surge.
+@creature("mob_enchanted_elemental")
+struct EnchantedElemental
+{
+    // own timers: its look for her each second as it goes (CMaNGOS's `MoveInLineOfSight`).
+    enum Step : ubyte { look }
+    Schedule!Step steps;
+    EntityRef lady;
+
+    void on(ref CreatureContext me, const ref Spawned e)
+    {
+        me.reactState(Reaction.passive);
+        lady = me.creatureNearby(vashj, 200);
+        if (lady != EntityRef.init)
+            me.follow(lady, 0, 0);
+        steps.after(Step.look, 1.seconds);
+    }
+
+    void on(ref CreatureContext me, Step step)
+    {
+        if (lady != EntityRef.init && me.distanceTo(lady) <= 5)
+            me.castSelf(38044, triggered: true); // Surge
+        steps.after(Step.look, 1.seconds);
+    }
+}
+
+/// A Toxic Spore Bat: it drops spores as it flies in on its path (4-6, by where it came from), then about the
+/// platform on one of three at random, again and again.
+@creature("npc_toxic_sporebat")
+struct ToxicSporebat
+{
+    void on(ref CreatureContext me, const ref Spawned e)
+    {
+        me.reactState(Reaction.passive);
+        me.castSelf(38571, triggered: true); // Spore Drop
+        Location at = me.location;
+        uint path = 4;
+        foreach (i, from; sporebatFrom)
+            if (distance2(at, from) < 10 * 10)
+                path = 4 + cast(uint) i;
+        me.walkPath(path);
+    }
+
+    void on(ref CreatureContext me, const ref WaypointReached e)
+    {
+        if (e.path >= 4 && e.point == 8)
+            me.walkPath(1 + me.random(3));
+    }
+}
+
+/// Spore Drop's effect (38573): each it reaches sows Toxic Spores (38574).
+@spell("spell_spore_drop_effect") @spellIds(38573)
+struct SporeDropEffect
+{
+    void on(ref SpellContext it, const ref EffectHit e) { it.castSpell(e.target, 38574, EntityRef.init); }
 }
