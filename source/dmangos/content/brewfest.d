@@ -14,8 +14,8 @@
 ///   again at home.
 /// Done in the script, as the spell scripts of the world DB name them for others: the mole machine's target (Summon
 /// Mole Machine Target Picker) and its minion (Summon Direbrew Minion, by the mole machine) are the script's.
-/// Differently: each daughter's coming again is hers (CMaNGOS-tbc's Ursula gone lets Ilsa come again). Not done:
-/// Direbrew's Disarm's growing (its precast aura's spell script, `spell_direbrew_disarm_precast`).
+/// Differently: each daughter's coming again is hers (CMaNGOS-tbc's Ursula gone lets Ilsa come again). Direbrew's
+/// Disarm's growing is its spell scripts' (`dmangos.content.tbcspellsa`).
 module dmangos.content.brewfest;
 
 import dmangos.scripting;

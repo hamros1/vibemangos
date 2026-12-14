@@ -340,6 +340,22 @@ mixin template SpellScriptActions()
         return dmangos.world.spells.scriptactions.setCreatureMaxHealth(scriptWorld(), creature, health);
     }
 
+    bool hostChangeEntryOf(EntityRef creature, uint entry)
+    {
+        auto h = dmangos.world.spells.scriptactions.creatureHost(scriptWorld(), creature);
+        return h !is null && h.hostChangeEntry(entry);
+    }
+
+    ActionResult hostAiEventOf(EntityRef creature, uint type, EntityRef invoker)
+    {
+        auto map = scriptWorld();
+        auto c = map is null || !creature.isCreature ? null : map.creatureAt(creature.guid);
+        if (c is null || c.ai is null || !c.alive)
+            return ActionResult.notHere;
+        c.ai.aiEventFrom(type, c, invoker.guid);
+        return ActionResult.ok;
+    }
+
     ActionResult hostInterruptOf(EntityRef who)
     {
         return dmangos.world.spells.scriptactions.interruptCast(scriptWorld(), who);

@@ -628,11 +628,16 @@ private:
         return distance < minAggroRadius ? minAggroRadius : distance;
     }
 
-    /// `who`'s threat changes by `percent` (-100: none left; it stays in the list).
+    /// `who`'s threat changes by `percent` (-100: none left; it stays in the list); `who` 0: everyone's
+    /// (`modifyAllThreatPercent`: a spell script's Blink or Astral Bite).
     public void modifyThreatPercent(ulong who, int percent)
     {
-        if (auto t = who in threat)
-            *t = *t * (percent <= -100 ? 0 : (100 + percent) / 100.0f);
+        const factor = percent <= -100 ? 0 : (100 + percent) / 100.0f;
+        if (who == 0)
+            foreach (_, ref t; threat)
+                t *= factor;
+        else if (auto t = who in threat)
+            *t = *t * factor;
     }
 
     /// The most threat anyone has on it; 0 with nobody in its list.

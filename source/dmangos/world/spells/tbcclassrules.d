@@ -1304,6 +1304,39 @@ mixin template TbcClassRules()
                         unit.session.state.auras.showCharges(a, unit.session.state.values);
                     }
     }
+
+    /**
+     * 2.4.3's Shadow Embrace: "Your Corruption, Curse of Agony, Siphon Life and Seed of Corruption spells also cause
+     * the Shadow Embrace effect" (the talent's tooltip), a debuff of no time of its own (32386, 32388 to 32391: its
+     * duration -1), so it lasts while one of them does: the last of this warlock's on `target` gone (`aura`), its
+     * Shadow Embrace goes too (`spell_corruption`'s and its kin's `RemoveShadowEmbraceIfNecessary` in CMaNGOS-tbc).
+     */
+    private void shadowEmbraceLost(UnitRef target, Aura aura)
+    {
+        import std.algorithm.searching : canFind;
+
+        static immutable uint[] causes = [172, 6222, 6223, 7648, 11671, 11672, 25311, 27216, // Corruption
+            18265, 18879, 18880, 18881, 27264, 30911, // Siphon Life
+            27243, // Seed of Corruption
+            980, 1014, 6217, 11711, 11712, 11713, 27218]; // Curse of Agony
+        static immutable uint[] embraces = [32386, 32388, 32389, 32390, 32391];
+        if (!causes.canFind(aura.spell.id))
+            return;
+        auto set = aurasOf(target);
+        if (set is null)
+            return;
+        Aura embrace;
+        foreach (other; set.list)
+            if (other.caster == me.state.guid)
+            {
+                if (causes.canFind(other.spell.id))
+                    return; // another of them is still on it
+                if (embraces.canFind(other.spell.id))
+                    embrace = other;
+            }
+        if (embrace !is null)
+            takeAuraFrom(target, embrace);
+    }
 }
 
 /// Whether `spell` is 3.3.5a's Death Pact: "Sacrifices an undead minion, healing the Death Knight for $s3% of its

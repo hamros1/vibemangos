@@ -45,6 +45,23 @@ bool raidAreaAura(const(imported!"dmangos.world.spells".SpellInfo)* spell)
     return spell.hasEffect(SpellEffect.applyAreaAuraRaid);
 }
 
+/**
+ * The mana its `MOD_POWER_REGEN` auras give in 5 seconds (drink). 2.4.3's and 3.3.5a's drinks (`spell_drink`: Morning
+ * Glory Dew, Star's Tears, ...) give theirs by their next effect, a periodic dummy (850 mana in 5 seconds: 34291), the
+ * regeneration's own amount none, as CMaNGOS-tbc's `spell_drink` copies it. (CMaNGOS waits for the dummy's first tick
+ * in an arena, its own unconfirmed rule; not here.)
+ */
+int manaRegenAuras(S)(const ref S set)
+{
+    int sum = set.totalByMisc(AuraType.modPowerRegen, 0);
+    foreach (aura; set.list)
+        foreach (i; 0 .. 2)
+            if ((aura.effects & (3 << i)) == (3 << i) && aura.type(i) == AuraType.modPowerRegen && aura.misc(i) == 0
+                    && aura.amount[i] == 0 && aura.type(i + 1) == AuraType.periodicDummy && aura.amount[i + 1] > 0)
+                sum += aura.amount[i + 1];
+    return sum;
+}
+
 /// See the module documentation.
 /// Events auras may proc on (`procFlags`).
 enum ProcFlag : uint
@@ -1586,7 +1603,7 @@ package(dmangos.world):
         }
         // Drink (`MOD_POWER_REGEN` of mana) adds its mana every 5 seconds' worth.
         // 3.3.5a: and gear's mana every 5 seconds (`itemModManaRegeneration`), as such an aura's
-        auto drink = float(me.state.auras.totalByMisc(AuraType.modPowerRegen, Power.mana) + me.state.stats.manaPer5);
+        auto drink = float(manaRegenAuras(me.state.auras) + me.state.stats.manaPer5);
         // 2.4.3's `MOD_MANA_REGEN_FROM_STAT` (219: Dreamstate, Unrelenting Storm): a percent of a stat, as mana in 5 s
         // (CMaNGOS-tbc `UpdateManaRegen`)
         static if (isTbc)

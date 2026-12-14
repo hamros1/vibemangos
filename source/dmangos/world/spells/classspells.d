@@ -1644,6 +1644,7 @@ final class ClassRules
         me.physicalClasses.scorpidStingLost(target, aura); // Improved Scorpid Sting's stamina with it (dmangos.world.spells.physicalclasses)
         static if (isWotlk) // (Living Bomb, Haunt, Improved Fear: dmangos.world.spells.wotlkclassrules)
             wotlkAuraLost(target, aura);
+        else shadowEmbraceLost(target, aura); // (2.4.3's Shadow Embrace: dmangos.world.spells.tbcclassrules)
         enum ulong wyvernSleep = isTbc ? 0x100000000000 : 0x10000; // (2.4.3's sleeps' flag)
         if (!target || !target.alive || !ofFamily(aura.spell, SpellFamily.hunter, wyvernSleep) || !aura.has(AuraType.modStun))
             return;
@@ -1978,7 +1979,6 @@ final class ClassRules
     // -----------------------------------------------------------------------
     // Procs (`HandleProcTriggerSpellAuraProc`, `HandleDummyAuraProc`, `HandleOverrideClassScriptAuraProc`)
     // -----------------------------------------------------------------------
-
 
     /**
      * A Proc Trigger Spell aura procced: what it casts by the class rules (`c` holds the spell's own: its trigger at

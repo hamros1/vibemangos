@@ -1225,7 +1225,7 @@ struct KaelPyroblast
 }
 
 /// Flame Strike's mark (36730) run out: the strike (36731), the trigger gone ten seconds on.
-@spell("spell_kaelthas_flame_strike") @spellIds(36730)
+@spell("spell_kaelthas_flame_strike", "spell_flame_strike_kael") @spellIds(36730)
 struct KaelFlameStrike
 {
     void on(ref SpellContext it, const ref AuraEnded e)

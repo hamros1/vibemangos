@@ -1804,6 +1804,8 @@ interface SpellHost
     ActionResult hostInterruptOf(EntityRef who);
     ActionResult hostSetMaxHealth(EntityRef creature, uint health);
     int hostMaxPower(EntityRef who, ubyte power);
+    bool hostChangeEntryOf(EntityRef creature, uint entry);
+    ActionResult hostAiEventOf(EntityRef creature, uint type, EntityRef invoker);
 }
 
 /// `Powers`, as scripts use them.
@@ -1882,7 +1884,8 @@ struct SpellContext
     /// A line in the server's log.
     void log(string text) { host.hostLog(text); }
 
-    /// `ModifyThreatPercent`: `target`'s threat on `creature` changes by `percent` (-100: none left).
+    /// `ModifyThreatPercent`: `target`'s threat on `creature` changes by `percent` (-100: none left); no `target`:
+    /// everyone's (`modifyAllThreatPercent`: Blink's).
     ActionResult modifyThreat(EntityRef creature, EntityRef target, int percent)
     {
         return host.hostModifyThreat(creature, target, percent);
@@ -1979,6 +1982,13 @@ struct SpellContext
 
     /// A creature goes after `delayMs` (`ForcedDespawn`).
     ActionResult despawn(EntityRef creature, uint delayMs = 0) { return host.hostDespawn(creature, delayMs); }
+    /// A creature becomes one of `entry` (`UpdateEntry`: a Helboar given the antidote, Dreadtusk); whether it did.
+    bool changeEntry(EntityRef creature, uint entry) { return host.hostChangeEntryOf(creature, entry); }
+    /// A creature (its `creature_ai_scripts`, and its script's `AiEvent`) hears AI event `type`, by `invoker`.
+    ActionResult aiEvent(EntityRef creature, uint type, EntityRef invoker)
+    {
+        return host.hostAiEventOf(creature, type, invoker);
+    }
 
     /// For `TargetChecked`: the effect passes this target over.
     void exclude() { excluded_ = true; }
