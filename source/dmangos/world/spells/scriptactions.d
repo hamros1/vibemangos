@@ -39,6 +39,23 @@ ActionResult playVisual(Map map, EntityRef who, uint kit)
     return ActionResult.ok;
 }
 
+/// The living players within `range` yards of `of` (CMaNGOS's `AnyPlayerInObjectRangeCheck`), as many as `into` holds.
+size_t playersNear(Map map, EntityRef of, float range, EntityRef[] into)
+{
+    import dmangos.world.combat.unit : UnitKind;
+
+    if (map is null)
+        return 0;
+    auto self = map.unit(of.guid);
+    if (self.kind == UnitKind.none)
+        return 0;
+    size_t n;
+    foreach (p; map.playersNear(self.position, range))
+        if (p.alive && p.combatGuid != of.guid && n < into.length)
+            into[n++] = EntityRef(p.combatGuid);
+    return n;
+}
+
 /// The living creatures within `range` yards of `of` hostile to it, critters not (CMaNGOS's
 /// `AnyUnfriendlyUnitInObjectRangeCheck` and `IsEnemy`), as many as `into` holds.
 size_t enemiesNear(Map map, EntityRef of, float range, EntityRef[] into)
@@ -368,6 +385,11 @@ mixin template SpellScriptActions()
     ActionResult hostPlayVisual(EntityRef who, uint kit)
     {
         return dmangos.world.spells.scriptactions.playVisual(scriptWorld(), who, kit);
+    }
+
+    size_t hostPlayersAround(EntityRef of, float range, EntityRef[] into)
+    {
+        return dmangos.world.spells.scriptactions.playersNear(scriptWorld(), of, range, into);
     }
 
     size_t hostEnemiesNear(EntityRef of, float range, EntityRef[] into)

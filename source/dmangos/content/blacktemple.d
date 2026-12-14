@@ -1,4 +1,4 @@
-/// Black Temple (map 564): High Warlord Naj'entus, Supremus.
+/// Black Temple (map 564): High Warlord Naj'entus, Supremus, Gurtogg Bloodboil, Mother Shahraz.
 ///
 /// Facts from CMaNGOS-tbc's `instance_black_temple`, `boss_najentus` and `boss_supremus` (its spell code for the
 /// Needle Spine and the Naj'entus Spine), and 2.4.3's Spell.dbc (each spell below is there unless said) and
@@ -17,6 +17,18 @@
 ///   a player but him every 3-6 seconds, each volcano erupting. Molten Punch every 15-20 seconds, its stalker in
 ///   Molten Flame after a player; Berserk at fifteen minutes. (2.4.3 has not his Hateful Strike primer nor his Random
 ///   Target: done in his script.)
+/// - Gurtogg Bloodboil: +20% Hit Chance and Acidic Wound always; a minute in his first way (Bloodboil on the five
+///   players farthest from him every 11 seconds, Arcing Smash, Bewildering Strike, Eject, Fel-Acid Breath at a player
+///   in his reach but the two most hated), then half a minute of Fel Rage on a player but those two: that player
+///   taunts him, grows and is all he sees (Insignificance), a Fel Geyser beneath; Arcing Smash, Eject, Fel-Acid Breath
+///   and Charge at that one; back, its threat gone. Berserk at ten minutes; his room's leash (gone from it below y
+///   140).
+/// - Mother Shahraz: Saber Lash always; a beam every 20 seconds (Sinful, Sinister, Vile or Wicked, never the same
+///   twice running; one of three lines), each tick at a random player; a Prismatic Aura of six every 15 seconds;
+///   Silencing Shriek every 30; Fatal Attraction every 22-40 seconds once three fight her: up to three players but
+///   her tanks to one spot and bound, each second the bond's blast while another bound stands within 20 yards
+///   (750 more each tick to the fourth), the bond gone from one alone; under 10% Random Periodic, every beam at once
+///   (her words); Berserk at ten minutes (the same words).
 module dmangos.content.blacktemple;
 
 import dmangos.scripting;
@@ -24,12 +36,13 @@ import dmangos.scripting;
 enum : uint
 {
     najentus = 22887, supremus = 22898, najentusSpine = 185584, supremusVolcano = 23085, punchStalker = 23095,
+    bloodboil = 22948, shahraz = 22947,
 }
 
 enum Tag spineDropped = tag!"blacktemple.spine_dropped"; /// an Impaling Spine landed: the player's guid
 enum Tag spinesCleared = tag!"blacktemple.spines_cleared"; /// Naj'entus reset: his spines gone
 
-enum Fight : ubyte { najentus, supremus }
+enum Fight : ubyte { najentus, supremus, bloodboil, shahraz }
 
 /// The fight of a creature of `entry`; -1 if none.
 int fightOf(uint entry)
@@ -38,6 +51,8 @@ int fightOf(uint entry)
     {
     case najentus: return Fight.najentus;
     case supremus: return Fight.supremus;
+    case bloodboil: return Fight.bloodboil;
+    case shahraz: return Fight.shahraz;
     default: return -1;
     }
 }
@@ -376,5 +391,338 @@ struct Supremus
             foreach (add; found[0 .. me.creaturesNearby(entry, 150, found[])])
                 me.despawn(add);
         }
+    }
+}
+
+@creature("boss_gurtogg_bloodboil")
+struct GurtoggBloodboil
+{
+    enum Phase : ubyte { one, felRage }
+    Phases!Phase phase;
+    static immutable Ability[] abilities = [
+        { label: "berserk", spell: 27680, aim: Aim.self, first: span(600_000) },
+        { label: "bloodboil", spell: 42005, aim: Aim.self, first: span(11_000), every: span(11_000),
+          phases: inPhases(Phase.one) },
+        { label: "arcingSmash", spell: 40457, aim: Aim.self, first: span(19_000), every: span(10_000),
+          phases: inPhases(Phase.one) },
+        { label: "arcingSmash2", spell: 40599, aim: Aim.self, first: span(10_000), every: span(10_000),
+          phases: inPhases(Phase.felRage) },
+        { label: "bewilderingStrike", spell: 40491, aim: Aim.victim, first: span(15_000), every: span(20_000),
+          phases: inPhases(Phase.one) },
+        { label: "eject", spell: 40486, aim: Aim.victim, first: span(10_000), every: span(15_000),
+          phases: inPhases(Phase.one) },
+        { label: "eject2", spell: 40597, aim: Aim.victim, first: span(10_000), every: span(15_000),
+          phases: inPhases(Phase.felRage) },
+        { label: "felAcid2", spell: 40595, aim: Aim.victim, first: span(12_000, 15_000), every: span(7000, 23_000),
+          phases: inPhases(Phase.felRage) },
+        { label: "charge", spell: 40602, aim: Aim.victim, first: span(2000, 5000), every: span(10_000, 15_000),
+          phases: inPhases(Phase.felRage) },
+    ];
+    Abilities!abilities casts;
+    // own timers: his two ways, a minute and half a minute; Fel-Acid Breath's target in the first (a player in his
+    // reach but the two most hated: no ability's aim); his room's leash (y below 140), looked at each second.
+    enum Step : ubyte { phaseSwitch, felAcid, leash }
+    Schedule!Step steps;
+    EntityRef raging;
+
+    void on(ref CreatureContext me, const ref Reset e)
+    {
+        phase.go(this, me, Phase.one);
+        steps.clear();
+        raging = EntityRef.init;
+        auras(me);
+    }
+
+    void on(ref CreatureContext me, const ref EnteredCombat e)
+    {
+        me.sayText(21740);
+        auras(me);
+        steps.after(Step.phaseSwitch, 60.seconds);
+        steps.after(Step.felAcid, (8000 + me.random(15_001)).msecs);
+        steps.after(Step.leash, 1.seconds);
+    }
+
+    void on(ref CreatureContext me, const ref KilledUnit e)
+    {
+        if (e.victim.isPlayer)
+            me.sayText(me.random(2) ? 21741 : 21742);
+    }
+
+    // (his death cry, "Aaaahrg...", and one of his two enrage lines, "<babbling>", are sounds only: neither is in
+    // 2.4.3's broadcast_text)
+    void on(ref CreatureContext me, const ref CreatureCastFinished e)
+    {
+        if (e.spell == 27680 && me.random(2))
+            me.sayText(21745);
+    }
+
+    void on(ref CreatureContext me, Step step)
+    {
+        final switch (step)
+        {
+        case Step.phaseSwitch:
+            switchPhase(me);
+            break;
+        case Step.felAcid: // a player in his reach but the two most hated (his victim if there is none)
+            if (phase.now == Phase.one)
+            {
+                EntityRef target = me.victim;
+                EntityRef[40] found;
+                const n = me.threatList(found[]);
+                if (n >= 2)
+                {
+                    EntityRef[40] fit;
+                    uint k;
+                    foreach (who; found[0 .. n])
+                        if (who.isPlayer && who != found[0] && who != found[1] && me.inMeleeReach(who))
+                            fit[k++] = who;
+                    if (k)
+                        target = fit[me.random(k)];
+                }
+                if (target)
+                    me.castSpell(40508, target);
+            }
+            steps.after(Step.felAcid, (7000 + me.random(16_001)).msecs);
+            break;
+        case Step.leash:
+            if (me.location.y < 140) // (CMaNGOS-tbc's leash: out of his room, y below 140)
+                me.evade();
+            else
+                steps.after(Step.leash, 1.seconds);
+            break;
+        }
+    }
+
+    /// His +20% Hit Chance and Acidic Wound.
+    private void auras(ref CreatureContext me)
+    {
+        if (!me.hasAura(me.self, 43689))
+            me.castSelf(43689, triggered: true);
+        if (!me.hasAura(me.self, 40484))
+            me.castSelf(40484, triggered: true);
+    }
+
+    /// A minute in his first way, half a minute in Fel Rage: on a player but the two most hated, who taunts him,
+    /// grows, and is all he sees (Insignificance on the rest), a Fel Geyser under that player; then back, that
+    /// player's threat gone.
+    private void switchPhase(ref CreatureContext me)
+    {
+        if (phase.now == Phase.one)
+        {
+            const target = me.selectTarget(Pick.random, PickFilter.player, 2);
+            if (!target)
+            {
+                steps.after(Step.phaseSwitch, 1.seconds);
+                return;
+            }
+            raging = target;
+            me.castSelf(40594, triggered: true); // Fel Rage
+            me.sayText(me.random(2) ? 21743 : 21744);
+            static immutable uint[4] onPlayer = [40604, 40616, 41625, 46787];
+            foreach (spell; onPlayer)
+                me.castSpell(spell, target, triggered: true);
+            me.castAs(target, 40603, me.self, triggered: true); // Taunt Gurtogg
+            me.castSelf(40618, triggered: true); // Insignificance
+            me.removeAura(me.self, 40484);
+            me.castSelf(40591, triggered: true); // Fel Geyser
+            me.castSpell(40569, target, triggered: true); // its summons
+            phase.go(this, me, Phase.felRage);
+            steps.after(Step.phaseSwitch, 30.seconds);
+        }
+        else
+        {
+            auras(me);
+            me.castSelf(40591, triggered: true);
+            if (raging)
+                me.modifyThreat(raging, -100);
+            raging = EntityRef.init;
+            phase.go(this, me, Phase.one);
+            casts.reset!"bloodboil"(10_000);
+            casts.reset!"arcingSmash"(10_000);
+            casts.reset!"bewilderingStrike"(28_000);
+            casts.reset!"eject"(30_000);
+            steps.after(Step.felAcid, (8000 + me.random(15_001)).msecs);
+            steps.after(Step.phaseSwitch, 60.seconds);
+        }
+    }
+}
+
+@creature("npc_fel_geyser")
+struct FelGeyser
+{
+    void on(ref CreatureContext me, const ref Spawned e)
+    {
+        me.reactState(Reaction.passive);
+        me.castSelf(40593, triggered: true); // Fel Geyser (its blast)
+        me.castSelf(40031, triggered: true); // Birth - No Visual
+    }
+}
+
+/// Bloodboil (42005): the five players farthest from him.
+@spell("spell_bloodboil") @spellIds(42005)
+struct Bloodboil
+{
+    void on(ref SpellContext it, const ref TargetChecked e)
+    {
+        if (!e.target.isPlayer)
+            return it.exclude();
+        const from = it.location(e.caster);
+        const mine = from.distanceSq(it.location(e.target));
+        EntityRef[40] near;
+        uint farther;
+        foreach (who; near[0 .. it.playersNear(e.caster, 100, near[])])
+            if (who != e.target && from.distanceSq(it.location(who)) > mine)
+                ++farther;
+        if (farther >= 5)
+            it.exclude();
+    }
+}
+
+@creature("boss_mother_shahraz")
+struct MotherShahraz
+{
+    static immutable Ability[] abilities = [
+        { label: "berserk", spell: 45078, aim: Aim.self, first: span(600_000), say: 21357 },
+        { label: "shriek", spell: 40823, aim: Aim.self, first: span(30_000), every: span(30_000) },
+    ];
+    Abilities!abilities casts;
+    // own timers: her beams every 20 seconds, never the same twice running; a Prismatic Aura of six at random every 15
+    // seconds (an ability's spell is fixed); Fatal Attraction once three are on her threat list; under 10% every
+    // beam at once.
+    enum Step : ubyte { beam, prismatic, attraction }
+    Schedule!Step steps;
+    ubyte beam;
+    bool frenzied;
+
+    static immutable uint[4] beams = [40862, 40863, 40865, 40866]; // Sinful, Sinister, Vile, Wicked Periodic
+    static immutable uint[6] prismatics = [40880, 40882, 40883, 40891, 40896, 40897];
+
+    void on(ref CreatureContext me, const ref Reset e)
+    {
+        steps.clear();
+        beam = cast(ubyte) me.random(4);
+        frenzied = false;
+        me.removeAura(me.self, 40867);
+        foreach (b; beams)
+            me.removeAura(me.self, b);
+        if (!me.hasAura(me.self, 40816))
+            me.castSelf(40816, triggered: true); // Saber Lash
+    }
+
+    void on(ref CreatureContext me, const ref EnteredCombat e)
+    {
+        me.sayText(21769);
+        if (!me.hasAura(me.self, 40816))
+            me.castSelf(40816, triggered: true);
+        steps.after(Step.beam, 15.seconds);
+        steps.after(Step.prismatic, 15.seconds);
+        steps.after(Step.attraction, (22_000 + me.random(7001)).msecs);
+    }
+
+    void on(ref CreatureContext me, const ref KilledUnit e)
+    {
+        if (e.victim.isPlayer)
+            me.sayText(me.random(2) ? 21774 : 21776);
+    }
+
+    void on(ref CreatureContext me, const ref Died e) { me.sayText(21777); }
+
+    void on(ref CreatureContext me, const ref Damaged e)
+    {
+        if (frenzied || !e.crossed(10))
+            return;
+        frenzied = true;
+        foreach (b; beams)
+            me.removeAura(me.self, b);
+        me.castSelf(40867, triggered: true); // Random Periodic
+        me.sayText(21357);
+    }
+
+    void on(ref CreatureContext me, Step step)
+    {
+        final switch (step)
+        {
+        case Step.beam: // another of her four beams, a line of three
+            if (frenzied)
+                break;
+            foreach (b; beams)
+                me.removeAura(me.self, b);
+            beam = cast(ubyte)((beam + 1 + me.random(3)) % 4);
+            if (me.castSelf(beams[beam], triggered: true) == ActionResult.ok)
+                me.sayText(21770 + me.random(3));
+            steps.after(Step.beam, 20.seconds);
+            break;
+        case Step.prismatic:
+            me.castSelf(prismatics[me.random(6)]);
+            steps.after(Step.prismatic, 15.seconds);
+            break;
+        case Step.attraction: // Fatal Attraction, once three are on her threat list
+            EntityRef[3] three;
+            if (me.threatList(three[]) >= 3 && me.castSelf(40869) == ActionResult.ok)
+            {
+                static immutable uint[3] lines = [21766, 21768, 21768]; // (CMaNGOS-tbc: the second line twice)
+                me.sayText(lines[me.random(3)]);
+                steps.after(Step.attraction, (22_000 + me.random(18_001)).msecs);
+            }
+            else
+                steps.after(Step.attraction, 1.seconds);
+            break;
+        }
+    }
+}
+
+/// Her beams (Sinful, Sinister, Vile, Wicked Periodic, and under 10% Random Periodic): each tick the beam at a
+/// random player she fights.
+@spell("spell_shahraz_beam_periodic") @spellIds(40862, 40863, 40865, 40866, 40867)
+struct ShahrazBeamPeriodic
+{
+    void on(ref SpellContext it, const ref AuraTicked e)
+    {
+        static immutable uint[4] beamOf = [40827, 40859, 40860, 40861];
+        EntityRef[40] players;
+        const n = cast(uint) it.playersNear(e.target, 100, players[]);
+        if (!n)
+            return;
+        const which = it.spellId == 40867 ? it.random(4) : it.spellId == 40862 ? 0 : it.spellId == 40863 ? 1
+            : it.spellId == 40865 ? 2 : 3;
+        it.castSpell(e.target, beamOf[which], players[it.random(n)], triggered: true);
+    }
+}
+
+/// Fatal Attraction (40869): up to three players near, not those her Saber Lash marks (her tanks); each to the same
+/// spot and bound (41001).
+@spell("spell_fatal_attraction") @spellIds(40869)
+struct FatalAttraction
+{
+    void on(ref SpellContext it, const ref TargetChecked e)
+    {
+        it.keepAtMost(3);
+        if (!e.target.isPlayer || it.hasAura(e.target, 43690))
+            it.exclude();
+    }
+
+    void on(ref SpellContext it, const ref EffectHit e)
+    {
+        if (e.target.isPlayer)
+            it.castSpell(e.caster, 41001, e.target, triggered: true);
+    }
+}
+
+/// Fatal Attraction's bond (41001): each second, with another bound within 20 yards, its blast (40871) the stronger
+/// each tick up to the fourth (750 each); alone, the bond is gone.
+@spell("spell_fatal_attraction_bond") @spellIds(41001)
+struct FatalAttractionBond
+{
+    void on(ref SpellContext it, const ref AuraTicked e)
+    {
+        EntityRef[40] near;
+        bool other;
+        foreach (who; near[0 .. it.playersNear(e.target, 20, near[])])
+            if (it.hasAura(who, 41001))
+                other = true;
+        if (!other)
+            return cast(void) it.removeAura(e.target, 41001);
+        const int[3] values = [cast(int)((e.tick < 4 ? e.tick : 4) * 750), 0, 0];
+        it.castCustom(e.target, 40871, e.target, values);
     }
 }

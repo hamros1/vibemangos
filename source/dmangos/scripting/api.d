@@ -1795,6 +1795,7 @@ interface SpellHost
     ActionResult hostSay(EntityRef speaker, int textEntry, EntityRef target);
     ActionResult hostPlayVisual(EntityRef who, uint kit);
     size_t hostEnemiesNear(EntityRef of, float range, EntityRef[] into);
+    size_t hostPlayersAround(EntityRef of, float range, EntityRef[] into);
     EntityRef hostCreatureNearby(EntityRef of, uint entry, float range);
     ActionResult hostAttack(EntityRef creature, EntityRef victim);
     bool hostInCombat(EntityRef who);
@@ -1939,6 +1940,10 @@ struct SpellContext
     /// The living creatures within `range` yards of `of` that are its enemies (critters not), as many as
     /// `into` holds.
     size_t enemiesNear(EntityRef of, float range, EntityRef[] into) { return host.hostEnemiesNear(of, range, into); }
+
+    /// The living players within `range` yards of `of`, as many as `into` holds (Gurtogg Bloodboil's Bloodboil on
+    /// the farthest five).
+    size_t playersNear(EntityRef of, float range, EntityRef[] into) { return host.hostPlayersAround(of, range, into); }
 
     /// The nearest living creature of `entry` within `range` yards of creature `of` (a whistle's target, and the
     /// boar that hears it); none if there is none, or `of` is not a creature here.

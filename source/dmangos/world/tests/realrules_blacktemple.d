@@ -118,6 +118,81 @@ private void supremus(WorldData data, ClientData client)
     assert(state == EncounterState.done, format("the fight is won, not %s", state));
 }
 
+/// Gurtogg Bloodboil: his words; +20% Hit Chance and Acidic Wound; Bloodboil on the five players farthest from him;
+/// at a minute Fel Rage on a player but the two most hated (his words, the player taunts him), a Fel Geyser under
+/// the player; half a minute on back (Acidic Wound again); his death, and the fight won.
+private void bloodboil(WorldData data, ClientData client)
+{
+    import std.format : format;
+    import std.algorithm.sorting : sort;
+
+    auto party = new Party(data, client, blackTemple, Position(744, 262, 64));
+    party.keepAtFullHealth = party.lastingHealth = true;
+    auto boss = party.mobs(22948)[0];
+    assert(boss.ai.behaviourName == "boss_gurtogg_bloodboil");
+    allHit(party, boss, 1);
+    party.waitUntil(() => boss.ai.hostInCombat(), 3, "the fight");
+    party.waitUntil(() => party.heard(21740), 2, "his words");
+    party.tick();
+    assert(boss.auras.find(43689) !is null && boss.auras.find(40484) !is null, "his two auras");
+    party.waitUntil(() => party.sawCast(42005), 13, "Bloodboil");
+    party.tick();
+    size_t boiled;
+    foreach (p; party.players)
+        if (p.character.state.auras.find(42005) !is null) ++boiled;
+    assert(boiled >= 1 && boiled <= 5, format("Bloodboil on at most five, not %s", boiled));
+    party.waitUntil(() => party.sawCast(40594), 50, "Fel Rage");
+    assert(party.heard(21743) || party.heard(21744), "his words");
+    party.tick();
+    size_t raging = size_t.max;
+    foreach (i, p; party.players)
+        if (p.character.state.auras.find(40616) !is null) raging = i;
+    assert(raging != size_t.max, "a player in Fel Rage");
+    assert(party.mobs(23254).length > 0, "a Fel Geyser");
+    assert(boss.auras.find(40484) is null, "Acidic Wound gone meanwhile");
+    party.waitUntil(() => boss.auras.find(40484) !is null, 32, "back, Acidic Wound again");
+    party.hit(boss, boss.values.health);
+    party.waitUntil(() => !boss.alive, 3, "his death");
+    party.tick();
+    const state = party.world.askDungeon(party.map.instanceId, EntityRef.init, 22948);
+    assert(state == EncounterState.done, format("the fight is won, not %s", state));
+}
+
+/// Mother Shahraz: her words; Saber Lash; a beam each 20 seconds (one of three lines) at a player; a Prismatic Aura;
+/// Fatal Attraction binding players (not her tank), the bond gone from one left alone; Silencing Shriek; under 10%
+/// Random Periodic (her words); her death, and the fight won.
+private void shahraz(WorldData data, ClientData client)
+{
+    import std.format : format;
+
+    auto party = new Party(data, client, blackTemple, Position(930, 149, 197.2));
+    party.keepAtFullHealth = party.lastingHealth = true;
+    auto boss = party.mobs(22947)[0];
+    assert(boss.ai.behaviourName == "boss_mother_shahraz");
+    allHit(party, boss, 1);
+    party.waitUntil(() => boss.ai.hostInCombat(), 3, "the fight");
+    party.waitUntil(() => party.heard(21769), 2, "her words");
+    party.tick();
+    assert(boss.auras.find(40816) !is null, "Saber Lash");
+    party.waitUntil(() => party.heard(21770) || party.heard(21771) || party.heard(21772), 17, "a beam, its line");
+    party.waitUntil(() => party.sawCast(40827) || party.sawCast(40859) || party.sawCast(40860) || party.sawCast(40861),
+        10, "the beam at a player");
+    party.waitUntil(() => party.sawCast(40880) || party.sawCast(40882) || party.sawCast(40883) || party.sawCast(40891)
+        || party.sawCast(40896) || party.sawCast(40897), 4, "a Prismatic Aura");
+    party.waitUntil(() => party.sawCast(40869), 30, "Fatal Attraction");
+    party.waitUntil(() => party.sawCast(40823), 20, "Silencing Shriek");
+    party.hit(boss, boss.values.health - boss.values.maxHealth / 12);
+    party.waitUntil(() => party.heard(21357), 2, "under a tenth, her words");
+    party.tick();
+    assert(boss.auras.find(40867) !is null, "Random Periodic");
+    party.hit(boss, boss.values.health);
+    party.waitUntil(() => !boss.alive, 3, "her death");
+    party.waitUntil(() => party.heard(21777), 2, "her last words");
+    party.tick();
+    const state = party.world.askDungeon(party.map.instanceId, EntityRef.init, 22947);
+    assert(state == EncounterState.done, format("the fight is won, not %s", state));
+}
+
 /// Black Temple's checks.
 void checkBlackTemple(WorldData data, ClientData client)
 {
@@ -125,7 +200,7 @@ void checkBlackTemple(WorldData data, ClientData client)
     import std.stdio : stderr;
 
     bool passed = true;
-    foreach (check; [&najentus, &supremus])
+    foreach (check; [&najentus, &supremus, &bloodboil, &shahraz])
         try
             check(data, client);
         catch (AssertError e)
