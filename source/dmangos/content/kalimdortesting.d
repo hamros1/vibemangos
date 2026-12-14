@@ -297,6 +297,7 @@ final class RecordingCreature : CreatureHost
         note("war effort " ~ quest.to!string ~ " " ~ resource.to!string);
     }
     void hostWarEffortColossus(uint colossus) { note("colossus " ~ colossus.to!string); }
+    void hostLearnTitle(EntityRef player, uint title) { note("title " ~ title.to!string); }
 }
 
 /// A script of `Module` on a recording creature, and the means to drive it.
@@ -446,6 +447,7 @@ final class RecordingObject : GameObjectHost
     uint warEffortPhase;        /// the war effort's phase, as heard
     uint hostWarEffortPhase() { return warEffortPhase; }
     void hostWarEffortGong(EntityRef player) { did ~= "gong"; }
+    void hostUsedUp() { did ~= "used up"; }
     ActionResult hostZoneNotice(uint text)
     {
         did ~= "notice " ~ text.to!string;

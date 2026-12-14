@@ -2044,4 +2044,11 @@ mixin template CreatureScripting()
         if (lore !is null)
             lore.warEffortHere.warEffortColossusFell(colossus);
     }
+
+    void hostLearnTitle(EntityRef player, uint title)
+    {
+        if (auto session = playerSession(player))
+            if (const row = session.env.clientData.charTitles.lookup(title))
+                session.honor.learnTitle(row.bitIndex);
+    }
 }

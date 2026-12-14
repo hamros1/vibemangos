@@ -237,6 +237,7 @@ final class TestCreature : CreatureHost
     ActionResult hostResetObject(EntityRef o) { note("reset", o.entry); return ActionResult.ok; }
     void hostWarEffortHandIn(uint, uint) {}
     void hostWarEffortColossus(uint) {}
+    void hostLearnTitle(EntityRef, uint) {}
 }
 
 /// A script under test: the runtime of `Module`, one creature's script, and its host.

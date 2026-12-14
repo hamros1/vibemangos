@@ -330,6 +330,12 @@ final class ObjectScripts
             });
         }
 
+        void hostUsedUp()
+        {
+            if (map.gameObjectAt(go.guid) is go)
+                map.gameObjectUsedUp(go);
+        }
+
         ActionResult hostZoneNotice(uint text)
         {
             import dmangos.protocol.chat : chatPacket;

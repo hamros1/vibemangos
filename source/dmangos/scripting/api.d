@@ -519,6 +519,7 @@ interface CreatureHost
     // The war effort:
     void hostWarEffortHandIn(uint quest, uint resource);
     void hostWarEffortColossus(uint colossus);
+    void hostLearnTitle(EntityRef player, uint title);
 }
 
 /// Where a player stands with a faction (`ReputationRank`).
@@ -1108,6 +1109,8 @@ struct CreatureContext
 
     /// A Colossus of Silithus fell (0 Ashi, 1 Regal, 2 Zora): the war effort remembers it, server-wide.
     void warEffortColossusFell(uint colossus) { host.hostWarEffortColossus(colossus); }
+    /// `player` learns title `title` (a `CharTitles` row: 53, Champion of the Naaru), and is told.
+    void learnTitle(EntityRef player, uint title) { host.hostLearnTitle(player, title); }
 }
 
 // ---------------------------------------------------------------------------
@@ -1161,6 +1164,7 @@ interface GameObjectHost
     void hostWarEffortGong(EntityRef player);
     ActionResult hostZoneNotice(uint text);
     void hostSendGossip(EntityRef player, uint textId, const(MenuOption)[] options);
+    void hostUsedUp();
 }
 
 
@@ -1327,6 +1331,8 @@ struct GameObjectContext
 
     /// A menu of its own to `player` under `npc_text` `textId` (`ObjectUsed`, consumed); a choice is `GossipSelect`.
     void sendGossip(EntityRef player, uint textId, const ref GossipMenu menu) { host.hostSendGossip(player, textId, menu.options); }
+    /// It goes now, back after its spawn's respawn time (a used-up egg: `SetForcedDespawn`).
+    void usedUp() { host.hostUsedUp(); }
 }
 
 // ---------------------------------------------------------------------------
@@ -1921,6 +1927,7 @@ interface SpellHost
     uint hostAuraCount(EntityRef who, uint spell);
     ActionResult hostInterruptOf(EntityRef who);
     ActionResult hostSetMaxHealth(EntityRef creature, uint health);
+    int hostMaxPower(EntityRef who, ubyte power);
 }
 
 /// `Powers`, as scripts use them.
@@ -2061,6 +2068,8 @@ struct SpellContext
 
     /// A unit's power of a kind; -1 if it has none of it (a warrior's mana) or is not here.
     int power(EntityRef who, Power kind) { return host.hostPower(who, kind); }
+    /// A unit's most power of a kind; -1 if it has none of it or is not here (Mark of Kazzak's share).
+    int maxPower(EntityRef who, Power kind) { return host.hostMaxPower(who, kind); }
 
     /// A unit's own model (`UNIT_FIELD_NATIVEDISPLAYID`); 0 if it is not here.
     uint nativeDisplay(EntityRef who) { return host.hostNativeDisplay(who); }

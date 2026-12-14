@@ -255,6 +255,7 @@ final class TestCreature : CreatureHost
     ActionResult hostResetObject(EntityRef) { return ActionResult.ok; }
     void hostWarEffortHandIn(uint, uint) {}
     void hostWarEffortColossus(uint) {}
+    void hostLearnTitle(EntityRef, uint) {}
 }
 
 /// A dungeon copy: see the module documentation.

@@ -298,6 +298,7 @@ final class FakeCreature : CreatureHost
     ActionResult hostResetObject(EntityRef) { return ActionResult.ok; }
     void hostWarEffortHandIn(uint, uint) {}
     void hostWarEffortColossus(uint) {}
+    void hostLearnTitle(EntityRef, uint) {}
 }
 
 unittest

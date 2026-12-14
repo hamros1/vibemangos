@@ -513,6 +513,11 @@ mixin template SpellScriptActions()
         return dmangos.world.spells.scriptactions.power(scriptWorld(), who, kind);
     }
 
+    int hostMaxPower(EntityRef who, ubyte kind)
+    {
+        return dmangos.world.spells.scriptactions.maxPower(scriptWorld(), who, kind);
+    }
+
     uint hostNativeDisplay(EntityRef who)
     {
         return dmangos.world.spells.scriptactions.nativeDisplay(scriptWorld(), who);
