@@ -184,13 +184,14 @@ version (ClientTbc)
         import dmangos.world.tests.realrules_shadowlabyrinth : checkShadowLabyrinth;
         import dmangos.world.tests.realrules_classicchanges : checkClassicChanges;
         import dmangos.world.tests.realrules_karazhan : checkKarazhan;
+        import dmangos.world.tests.realrules_gruulslair : checkGruulsLair;
 
         dungeonChecks = [
             "ramparts": &checkRamparts, "bloodfurnace": &checkBloodFurnace, "shatteredhalls": &checkShatteredHalls,
             "slavepens": &checkSlavePens, "underbog": &checkUnderbog, "steamvault": &checkSteamvault,
             "manatombs": &checkManaTombs, "auchenai": &checkAuchenai, "sethekk": &checkSethekk,
             "shadowlabyrinth": &checkShadowLabyrinth, "classicchanges": &checkClassicChanges,
-            "karazhan": &checkKarazhan,
+            "karazhan": &checkKarazhan, "gruulslair": &checkGruulsLair,
         ];
     }
 

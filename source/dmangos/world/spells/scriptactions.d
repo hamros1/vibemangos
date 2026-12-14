@@ -91,6 +91,42 @@ ActionResult removeAura(Map map, EntityRef who, uint spell)
     return ActionResult.ok;
 }
 
+/// How many auras of `spell` a unit has, one from each caster (Magtheridon's Shadow Grasps); 0 if it is not here.
+uint auraCount(Map map, EntityRef who, uint spell)
+{
+    if (map is null)
+        return 0;
+    auto auras = map.unit(who.guid).auraSet;
+    uint count;
+    if (auras !is null)
+        foreach (aura; auras.list)
+            count += aura.spell.id == spell;
+    return count;
+}
+
+/// A unit's cast or channel stops (`InterruptNonMeleeSpells`).
+ActionResult interruptCast(Map map, EntityRef who)
+{
+    import dmangos.world.combat.unit : UnitKind;
+    import dmangos.world.spells.casting : SpellCastResult;
+
+    if (map is null)
+        return ActionResult.notHere;
+    auto unit = map.unit(who.guid);
+    final switch (unit.kind)
+    {
+    case UnitKind.none:
+        return ActionResult.notHere;
+    case UnitKind.creature:
+        unit.creature.ai.interruptCast();
+        break;
+    case UnitKind.player:
+        unit.session.spells.interruptCast(SpellCastResult.interrupted);
+        break;
+    }
+    return ActionResult.ok;
+}
+
 /// A unit's power of kind `power`; -1 if it has none of it (no maximum) or is not here.
 int power(Map map, EntityRef who, ubyte power)
 {
@@ -205,8 +241,42 @@ ActionResult playSound(Map map, EntityRef player, uint sound)
 }
 
 /// The `SpellHost` functions every host does alike; the host has `scriptWorld()`, the map it acts on.
+/// Player `who` is thrown along `angle`, `speed` yards a second and `vertical` up (as from a point just behind it).
+ActionResult knockBack(Map map, EntityRef who, float angle, float speed, float vertical)
+{
+    import dmangos.world.combat.unit : UnitKind;
+    import dmangos.world.objects.movement : Position;
+    import std.math : cos, sin;
+
+    if (map is null)
+        return ActionResult.notHere;
+    auto unit = map.unit(who.guid);
+    if (!unit || unit.kind != UnitKind.player)
+        return ActionResult.notAllowed;
+    Position at;
+    if (!map.positionOf(who.guid, at))
+        return ActionResult.notHere;
+    unit.session.knockedBack(Position(at.x - cos(angle), at.y - sin(angle), at.z, 0), speed, vertical);
+    return ActionResult.ok;
+}
+
 mixin template SpellScriptActions()
 {
+    uint hostAuraCount(EntityRef who, uint spell)
+    {
+        return dmangos.world.spells.scriptactions.auraCount(scriptWorld(), who, spell);
+    }
+
+    ActionResult hostInterruptOf(EntityRef who)
+    {
+        return dmangos.world.spells.scriptactions.interruptCast(scriptWorld(), who);
+    }
+
+    ActionResult hostKnockBack(EntityRef who, float angle, float speed, float vertical)
+    {
+        return dmangos.world.spells.scriptactions.knockBack(scriptWorld(), who, angle, speed, vertical);
+    }
+
     EntityRef hostVictimOf(EntityRef creature)
     {
         auto map = scriptWorld();

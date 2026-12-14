@@ -67,6 +67,7 @@ final class TestCreature : CreatureHost
     void hostRestoreEquipment() { note("equip back"); }
     void hostStandState(StandState s) { note("stand", cast(uint) s); }
     void hostCombatMovement(bool on) { note("combat movement", on); }
+    void hostRangedMode(bool on, float distance) { note("ranged mode", on, distance); }
     void hostMelee(bool on) { note("melee", on); }
     EntityRef hostSummon(uint entry, Location, uint, EntityRef)
     {

@@ -98,6 +98,7 @@ final class TestCreature : CreatureHost
     void hostRestoreEquipment() { did ~= "restore equipment"; }
     void hostStandState(StandState s) { did ~= format("stand %s", s); }
     void hostCombatMovement(bool on) { did ~= format("combat movement %s", on); }
+    void hostRangedMode(bool on, float distance) { did ~= format("ranged mode %s %s", on, distance); }
     void hostMelee(bool on) { did ~= format("melee %s", on); }
     EntityRef hostSummon(uint entry, Location, uint, EntityRef)
     {

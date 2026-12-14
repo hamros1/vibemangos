@@ -662,8 +662,8 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
             break;
         // (its modifiers, `SPELLMOD_DAMAGE`, on the damage with the spell power)
         auto damage = p !is null ? p.classRules.schoolDamage(spell, i, target, value) : value;
-        if (p is null) // a creature's: its spell's script may set the amount (`EffectDamage`: Thundercrash)
-            damage = ai.effectDamageScript(spell, i, target, damage);
+        damage = p is null ? ai.effectDamageScript(spell, i, target, damage) // its script's (`EffectDamage`)
+            : p.scriptHooks.effectDamageScript(spell, i, target, damage);
         spellDamage(caster, spell, victim, damage > 0 ? damage : 0, spell.casting.school,
             schoolDamageHow(p, spell, i, victim, bounce, c.areaTargets[i]));
         break;

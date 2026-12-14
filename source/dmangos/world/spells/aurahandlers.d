@@ -600,11 +600,15 @@ package(dmangos.world):
                     me.scriptHooks.spellEvent(applied.spell, AuraApplied(EntityRef(applied.caster), EntityRef(me.state.guid),
                         cast(ubyte) i, applied.amount[i]));
         }
-        else if (applied.stacks > stacksBefore && stacksBefore) // a creature's, one more stack: its script hears
+        // A creature's or its own, one more stack: its script hears (Gronn Lord's Grasp: stoned at five).
+        else if (applied.stacks > stacksBefore && stacksBefore)
         {
             import dmangos.scripting.api : AuraStacked, EntityRef;
 
-            if (auto caster = me.map.creatureAt(applied.caster))
+            if (applied.caster == me.state.guid)
+                me.scriptHooks.spellEvent(applied.spell, AuraStacked(EntityRef(me.state.guid), EntityRef(me.state.guid),
+                    applied.stacks));
+            else if (auto caster = me.map.creatureAt(applied.caster))
                 if (caster.ai !is null)
                     caster.ai.spellScriptEvent(applied.spell, AuraStacked(EntityRef(caster.guid),
                         EntityRef(me.state.guid), applied.stacks));

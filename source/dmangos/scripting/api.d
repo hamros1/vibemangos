@@ -375,6 +375,7 @@ interface CreatureHost
     void hostRestoreEquipment();
     void hostStandState(StandState state);
     void hostCombatMovement(bool on);
+    void hostRangedMode(bool on, float distance);
     void hostMelee(bool on);
     EntityRef hostSummon(uint entry, Location at, uint despawnMs, EntityRef attack);
     void hostDespawn(uint delayMs);
@@ -606,6 +607,11 @@ struct CreatureContext
 
     /// Whether it follows its victim in a fight.
     void combatMovement(bool on) { host.hostCombatMovement(on); }
+
+    /// Whether it keeps `distance` yards from its victim to cast, closing in only when it cannot (CMaNGOS's
+    /// `SetRangedMode`: Kiggler the Crazed, Krosh Firehand); off again, it follows its victim close. Kept through
+    /// its evades.
+    void rangedMode(bool on, float distance = 0) { host.hostRangedMode(on, distance); }
 
     /// Whether it swings at its victim.
     void melee(bool on) { host.hostMelee(on); }
@@ -1029,6 +1035,7 @@ interface GameObjectHost
     ActionResult hostMoveCreature(EntityRef creature, Location at, uint point, bool run);
     ActionResult hostSendHome(EntityRef creature);
     bool hostHasItem(EntityRef player, uint item);
+    bool hostHasAura(EntityRef who, uint spell);
     uint hostRandom(uint below);
     uint hostMinuteOfDay();
     uint hostAreaId();
@@ -1167,6 +1174,9 @@ struct GameObjectContext
 
     /// Whether a player here carries `item` (its bank not counted).
     bool hasItem(EntityRef player, uint item) { return host.hostHasItem(player, item); }
+
+    /// Whether a unit here has `spell`'s aura (a Manticron Cube's user, Mind Exhaustion).
+    bool hasAura(EntityRef who, uint spell) { return host.hostHasAura(who, spell); }
 
     /// A random number below `below`.
     uint random(uint below) { return host.hostRandom(below); }
@@ -1714,8 +1724,9 @@ struct EffectHit
     EntityRef killer; /// The unit that just killed a creature casting at its death.
 }
 
-/// A direct damage effect of a creature's spell (`effect`; `value`, its amount before the target's defences) is
-/// about to strike `target`. `SpellContext.setAmount` changes the amount (Thundercrash: half the target's health).
+/// A direct damage effect of a creature's or a player's spell (`effect`; `value`, its amount before the target's
+/// defences) is about to strike `target`. `SpellContext.setAmount` changes the amount (Thundercrash: half the target's
+/// health).
 struct EffectDamage
 {
     EntityRef caster;
@@ -1734,7 +1745,8 @@ struct AuraApplied
 }
 
 /// The aura of the spell `caster` put on `target` took one more stack: `stacks` now (CMaNGOS's `OnApply`, which
-/// runs at each stack). Raised for a creature's aura on a player, in the creature's own script context.
+/// runs at each stack). Raised for a creature's aura on a player, in the creature's own script context, and for a
+/// player's aura on itself (Gronn Lord's Grasp, which its Ground Slam gives it), in the player's.
 struct AuraStacked
 {
     EntityRef caster;
@@ -1885,6 +1897,9 @@ interface SpellHost
     ActionResult hostSetHealth(EntityRef who, uint health);
     ActionResult hostSetAuraValue(EntityRef who, uint spell, int value);
     EntityRef hostVictimOf(EntityRef creature);
+    ActionResult hostKnockBack(EntityRef who, float angle, float speed, float vertical);
+    uint hostAuraCount(EntityRef who, uint spell);
+    ActionResult hostInterruptOf(EntityRef who);
 }
 
 /// `Powers`, as scripts use them.
@@ -2037,6 +2052,12 @@ struct SpellContext
     /// Whether a unit here has `spell`'s aura.
     bool hasAura(EntityRef who, uint spell) { return host.hostHasAura(who, spell); }
 
+    /// How many auras of `spell` `who` has, one from each caster (Magtheridon caged by five Shadow Grasps).
+    uint auraCount(EntityRef who, uint spell) { return host.hostAuraCount(who, spell); }
+
+    /// `who`'s cast or channel stops (a cube's trigger, its player's grasp gone).
+    ActionResult interrupt(EntityRef who) { return host.hostInterruptOf(who); }
+
     /// A player's race (`Races`: 1 human ... 8 troll); 0 for anything else.
     ubyte raceOf(EntityRef who) { return host.hostRaceOf(who); }
 
@@ -2071,6 +2092,13 @@ struct SpellContext
     /// The aura of `spell` on `who` keeps `value` for the spell's script, given back by `AuraEnded.value` (not
     /// saved: an aura of seconds; Enfeeble's health before it).
     ActionResult setAuraValue(EntityRef who, uint spell, int value) { return host.hostSetAuraValue(who, spell, value); }
+
+    /// `who`, a player, is thrown along `angle` (radians), `speed` yards a second and `vertical` up (Gruul's Ground
+    /// Slam: each its own way); `notAllowed` for any other.
+    ActionResult knockBack(EntityRef who, float angle, float speed, float vertical)
+    {
+        return host.hostKnockBack(who, angle, speed, vertical);
+    }
 
     /// For `CastChecked`: the cast fails, for `reason`.
     void refuse(CastRefusal reason = CastRefusal.badTargets)

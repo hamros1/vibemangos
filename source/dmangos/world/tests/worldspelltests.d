@@ -494,7 +494,7 @@ unittest
 
 /// The script calls of 2026-12-13: a creature's swing at a share of its own attack time, a unit's power and most
 /// power, a creature's power and health set, a value kept on an aura and given back as it ends, another creature
-/// mounted and turned.
+/// mounted and turned, a player thrown, the auras of a spell counted by caster, a cast stopped.
 unittest
 {
     import std.math : isClose;
@@ -538,10 +538,22 @@ unittest
     session.auras.add(makeAura(marker, prince.guid, 70, 7000, No.positive, [0, 0, 0]));
     assert(dmangos.world.spells.scriptactions.setAuraValue(map, player, 30843, 1234) == ActionResult.ok);
     assert(map.unit(session.state.guid).auraSet.find(30843).scriptValue == 1234, "kept on the aura");
+    assert(dmangos.world.spells.scriptactions.auraCount(map, player, 30843) == 1);
+    session.auras.add(makeAura(marker, session.state.guid, 70, 7000, No.positive, [0, 0, 0]));
+    assert(dmangos.world.spells.scriptactions.auraCount(map, player, 30843) == 2, "one from each caster");
+    assert(dmangos.world.spells.scriptactions.interruptCast(map, self) == ActionResult.ok);
+    assert(dmangos.world.spells.scriptactions.interruptCast(map, EntityRef(0xdead)) == ActionResult.notHere);
 
     prince.ai.hostMount(14576);
     assert(prince.values.get!UNIT_FIELD_MOUNTDISPLAYID == 14576, "mounted");
     prince.ai.scriptFaceTo(1.5f);
     prince.tick(map, 1000);
     assert(isClose(prince.position.orientation, 1.5f, 1e-3), "turned");
+
+    import std.algorithm.searching : canFind;
+
+    hero.read();
+    assert(dmangos.world.spells.scriptactions.knockBack(map, self, 1, 15, 15) == ActionResult.notAllowed, "players only");
+    assert(dmangos.world.spells.scriptactions.knockBack(map, player, 1, 15, 15) == ActionResult.ok);
+    assert(opcodesOf(hero.read()).canFind(Opcode.SMSG_MOVE_KNOCK_BACK), "thrown");
 }

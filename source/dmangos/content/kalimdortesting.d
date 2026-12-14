@@ -77,6 +77,7 @@ final class RecordingCreature : CreatureHost
     void hostRestoreEquipment() {}
     void hostStandState(StandState s) { note("stand " ~ (cast(uint) s).to!string); }
     void hostCombatMovement(bool) {}
+    void hostRangedMode(bool, float) {}
     void hostMelee(bool) {}
     EntityRef hostSummon(uint entry, Location, uint, EntityRef)
     {
@@ -411,6 +412,7 @@ final class RecordingObject : GameObjectHost
         return ActionResult.ok;
     }
     bool hostHasItem(EntityRef, uint item) { return items.get(item, false); }
+    bool hostHasAura(EntityRef, uint) { return false; }
     uint hostRandom(uint below) { return below ? randomValue % below : 0; }
     uint hostMinuteOfDay() { return minute; }
     uint hostAreaId() { return area; }

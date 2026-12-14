@@ -390,6 +390,11 @@ mixin template CreatureScripting()
             world_.flushCreature(me);
     }
 
+    void hostRangedMode(bool on, float distance)
+    {
+        scriptRangedMode(on, distance);
+    }
+
     void hostCombatMovement(bool on)
     {
         if (world_ !is null)

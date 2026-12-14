@@ -284,6 +284,11 @@ final class ObjectScripts
             return session !is null && session.state !is null && session.state.inventory.count(item, false) > 0;
         }
 
+        bool hostHasAura(EntityRef who, uint spell)
+        {
+            return map.unit(who.guid).hasAuraOf(spell);
+        }
+
         uint hostRandom(uint below)
         {
             import std.random : uniform;
