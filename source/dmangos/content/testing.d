@@ -267,6 +267,7 @@ final class TestInstance : InstanceHost
     void hostStartDatabaseEvent(uint event, EntityRef, EntityRef) { did ~= format("event %s", event); }
     void hostRespawnKilled(uint) {}
     void hostRespawnCreature(EntityRef) {}
+    ActionResult hostEmote(EntityRef c, uint emote) { did ~= format("emote %s %s", c.entry, emote); return ActionResult.ok; }
     mixin Recording;
     bool[ulong] dead; /// creatures that are not alive
     uint players = 1;
@@ -386,7 +387,15 @@ final class TestInstance : InstanceHost
     }
     ActionResult hostZoneCombat(EntityRef) { return ActionResult.ok; }
     EntityRef hostSummonObject(uint, Location, uint) { return EntityRef.init; }
-    size_t hostCreaturesNear(Location, uint, float, EntityRef[]) { return 0; }
+    EntityRef[] near; /// what `creaturesNear` finds (those of the entry asked for)
+    size_t hostCreaturesNear(Location, uint entry, float, EntityRef[] into)
+    {
+        size_t n;
+        foreach (c; near)
+            if ((!entry || c.entry == entry) && n < into.length)
+                into[n++] = c;
+        return n;
+    }
     bool[ulong] aurasOn; /// creatures `hasAura` finds an aura on (any spell)
     bool hostHasAura(EntityRef c, uint) { return (c.guid in aurasOn) !is null; }
     ActionResult hostWalkPath(EntityRef c, uint path, bool run)

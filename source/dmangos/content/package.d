@@ -32,6 +32,8 @@ static import dmangos.content.magtheridonslair;
 static import dmangos.content.serpentshrine;
 static import dmangos.content.blacktemple;
 static import dmangos.content.blacktempleillidan;
+static import dmangos.content.blacktempletrash;
+static import dmangos.content.brewfest;
 static import dmangos.content.hyjal;
 static import dmangos.content.hyjalbosses;
 static import dmangos.content.hyjalarchimonde;
@@ -143,7 +145,8 @@ version (ClientTbc) private alias tbcInstances = AliasSeq!(dmangos.content.rampa
     dmangos.content.oldhillsbrad, dmangos.content.karazhan, dmangos.content.karazhanopera, dmangos.content.karazhanlibrary, dmangos.content.karazhantop,
     dmangos.content.karazhanterrace, dmangos.content.karazhannetherspite, dmangos.content.gruulslair,
     dmangos.content.magtheridonslair, dmangos.content.serpentshrine, dmangos.content.theeye, dmangos.content.blacktemple,
-    dmangos.content.blacktempleillidan, dmangos.content.hyjal, dmangos.content.hyjalbosses, dmangos.content.hyjalarchimonde,
+    dmangos.content.blacktempleillidan, dmangos.content.blacktempletrash, dmangos.content.brewfest,
+    dmangos.content.hyjal, dmangos.content.hyjalbosses, dmangos.content.hyjalarchimonde,
     dmangos.content.zulaman, dmangos.content.zulamanbosses, dmangos.content.zulamanprisoners,
     dmangos.content.zulamanzuljin, dmangos.content.sunwell, dmangos.content.sunwellkalecgos,
     dmangos.content.sunwellfelmyst, dmangos.content.sunwellmuru, dmangos.content.sunwellkiljaeden,

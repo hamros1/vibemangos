@@ -14,7 +14,8 @@
 /// - An Orb of the Blue Flight used: its user takes a blue drake (Power of the Blue Flight) and fights as one.
 /// - A wipe: all back half a minute on (the Hands of the Deceiver, Anveena).
 /// - His death: Kalecgos's farewell to Anveena; riftwalkers open a portal from Shattrath, soldiers come and kneel,
-///   Velen and Liadrin come; Velen's words of M'uru's heart (the Core of Entropius lit), Liadrin's; the Sunwell
+///   Velen and Liadrin come; Velen's words of M'uru's heart (the Core of Entropius lit, his channel ending as it comes
+///   down), Liadrin's; the Sunwell
 ///   rekindled; all go.
 /// (Not done: the Shield Orbs' and Kalecgos's circling, the end's walks (none in the world DB: straight to their
 /// places); Breath: Haste's limit beside Bloodlust; the reflections' copied looks where the engine has no clone
@@ -744,5 +745,26 @@ struct KiljaedenController
         foreach (one; soldiers[side])
             if (one)
                 me.standStateOf(one, StandState.kneel);
+    }
+}
+
+/// The Core of Entropius: hovering, fighting nobody; come down to its first point, Velen's channel (Call Entropius)
+/// ends (CMaNGOS-tbc's `npc_core_of_entropius`; its Blaze to Light and the Sunwell's Ignition are the controller's
+/// beats).
+@creature("npc_core_of_entropius")
+struct CoreOfEntropius
+{
+    void on(ref CreatureContext me, const ref Spawned e)
+    {
+        me.reactState(Reaction.passive);
+        me.flying(on: true);
+    }
+
+    void on(ref CreatureContext me, const ref MovementDone e)
+    {
+        if (e.point != 1)
+            return;
+        if (const prophet = me.creatureNearby(velen, 100))
+            me.interrupt(prophet);
     }
 }

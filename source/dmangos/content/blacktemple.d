@@ -33,10 +33,11 @@
 /// - Teron Gorefiend: Doom Blossoms (each floats a few yards off, then a Shadow Bolt at a player every 1.2 seconds),
 ///   Crushing Shadows, Incinerate at one but his victim; Shadow of Death at a player but his victim and the marked:
 ///   when it runs out the player's Vengeful Spirit rises with four Shadowy Constructs (each after a player with
-///   Atrophy), the player immune and in the spirit (Spiritual Vengeance); Berserk at ten minutes; his leash. (Not
-///   done: his words as players first come in, an area trigger's; Shadow of Death keeping the player alive, and
+///   Atrophy), the player immune and in the spirit (Spiritual Vengeance); Berserk at ten minutes; his leash; his words
+///   once as a player first comes in (area trigger 4665). (Not done: Shadow of Death keeping the player alive, and
 ///   lasting through blows: its end is timed in his script.)
-/// - The Reliquary of Souls: players near wake it; three essences in turn, each still for 3.5 seconds then at the
+/// - The Reliquary of Souls: players near wake it (or near one of its sight's triggers,
+///   `dmangos.content.blacktempletrash`); three essences in turn, each still for 3.5 seconds then at the
 ///   nearest player: Suffering (Aura of Suffering, Enrage, Soul Drain), Desire (Aura of Desire: half of each blow back
 ///   on its striker; Rune Shield, Deaden, Spirit Shock every two seconds); each at 1 health back to the Reliquary
 ///   (its two lines), gone; then 21 Enslaved Souls, three every 2.4 seconds (Soul Release as each dies), the next
@@ -82,6 +83,8 @@ enum : uint
 enum Tag spineDropped = tag!"blacktemple.spine_dropped"; /// an Impaling Spine landed: the player's guid
 enum Tag spinesCleared = tag!"blacktemple.spines_cleared"; /// Naj'entus reset: his spines gone
 enum Tag shadeReady = tag!"blacktemple.shade_ready"; /// Akama ready again after a loss: the channelers back
+enum Tag teronIntro = tag!"blacktemple.teron_intro"; /// a player came into Teron Gorefiend's hall (to him)
+enum Tag reliquaryWake = tag!"blacktemple.reliquary_wake"; /// a player near a trigger of its sight (to the Reliquary)
 
 enum Fight : ubyte { najentus, supremus, bloodboil, shahraz, teron, reliquary, shade, council, illidan }
 
@@ -845,6 +848,15 @@ struct TeronGorefiend
     Schedule!Step steps;
     EntityRef[2] marked;
     ubyte nextMark;
+    bool introDone;
+
+    void on(ref CreatureContext me, const ref Signal e)
+    {
+        if (e.id != teronIntro || introDone || me.inCombat)
+            return;
+        introDone = true;
+        me.sayText(21_098); // "I was the first you know. For me the wheel of death has spun many times. ..."
+    }
 
     void on(ref CreatureContext me, const ref Reset e)
     {
@@ -942,6 +954,17 @@ struct TeronGorefiend
         foreach (entry; [doomBlossom, shadowyConstruct])
             foreach (who; found[0 .. me.creaturesNearby(entry, 200, found[])])
                 me.despawn(who);
+    }
+}
+
+/// Area trigger 4665, at Teron Gorefiend's hall: he speaks to the first player come in, once, alive.
+@areaTrigger("at_teron_gorefiend")
+struct AtTeronGorefiend
+{
+    void on(ref AreaTriggerContext at, const ref TriggerEntered e)
+    {
+        if (const him = at.creatureNear(teron, e.at, 150))
+            at.signal(him, teronIntro);
     }
 }
 
@@ -1076,14 +1099,10 @@ struct ReliquaryOfSouls
     {
         final switch (step)
         {
-        case Step.look: // a player within 40 yards: the event begins (CMaNGOS-tbc: in its sight, or its trigger's)
+        case Step.look: // a player within 40 yards: the event begins (or near a trigger of its sight: `Signal`)
             EntityRef[1] near;
             if (phase == Phase.idle && me.playersNear(40, near[]))
-            {
-                phase = Phase.suffering;
-                me.standState(StandState.stand);
-                steps.after(Step.submerge, 4.seconds);
-            }
+                wake(me);
             else if (phase == Phase.idle)
                 steps.after(Step.look, 1.seconds);
             break;
@@ -1111,9 +1130,19 @@ struct ReliquaryOfSouls
         }
     }
 
+    private void wake(ref CreatureContext me)
+    {
+        phase = Phase.suffering;
+        steps.cancel(Step.look);
+        me.standState(StandState.stand);
+        steps.after(Step.submerge, 4.seconds);
+    }
+
     void on(ref CreatureContext me, const ref Signal e)
     {
-        if (e.id == essenceHome && phase >= Phase.suffering && phase < Phase.anger)
+        if (e.id == reliquaryWake && phase == Phase.idle)
+            wake(me);
+        else if (e.id == essenceHome && phase >= Phase.suffering && phase < Phase.anger)
         {
             phase = cast(Phase)(phase + 1);
             summoned = released = 0;

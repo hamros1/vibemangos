@@ -774,6 +774,15 @@ final class InstanceScript : InstanceHost
         return ActionResult.ok;
     }
 
+    ActionResult hostEmote(EntityRef creature, uint emote)
+    {
+        auto c = creatureOf(creature);
+        if (c is null || !c.alive)
+            return ActionResult.notHere;
+        c.ai.hostEmote(emote);
+        return ActionResult.ok;
+    }
+
     ActionResult hostSetFacing(EntityRef creature, float orientation)
     {
         auto c = creatureOf(creature);

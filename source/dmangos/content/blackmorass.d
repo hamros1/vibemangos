@@ -15,9 +15,15 @@
 /// - Aeonus's death wins: Medivh opens the Dark Portal, the two quests of the event are done, and he takes
 ///   "The Master's Touch".
 ///
+/// - The three bosses (their spells their database lists, 1787901, 1788001, 1788101 and the heroic ones): Chrono Lord
+///   Deja's, Temporus's and Aeonus's words as they fight, kill and die (broadcast_text; CMaNGOS-tbc's
+///   `boss_chrono_lord_deja`, `boss_temporus`, `boss_aeonus`), Aeonus's Thrash (on heroic Double Attack) and his
+///   frenzy's emote. The Time Rift is the dungeon's: its script only keeps it still.
+///
 /// Approximations: the creatures walk straight to Medivh (CMaNGOS: waypoint paths), Sa'at stays a quest giver
 /// during the event, the crystals and beams of the portal and the orcs marching through it are left out, and
-/// Medivh is back 30 seconds after a loss (CMaNGOS: his respawn time).
+/// Medivh is back 30 seconds after a loss (CMaNGOS: his respawn time); the bosses' banishing of the Time Keepers is
+/// left out (no Time Keeper comes in this world).
 module dmangos.content.blackmorass;
 
 import dmangos.scripting;
@@ -385,6 +391,81 @@ struct Medivh
     }
 }
 
+/// What a boss of the rifts says as it fights, kills a player, dies (its spells are its database list's).
+private struct RiftWords
+{
+    uint aggro, slay1, slay2, death;
+
+    void slain(ref CreatureContext me, const ref KilledUnit e) const
+    {
+        if (e.victim.isPlayer)
+            me.sayText(me.random(2) ? slay2 : slay1);
+    }
+}
+
+/// Chrono Lord Deja, the sixth rift's keeper.
+@creature("boss_chrono_lord_deja")
+struct ChronoLordDeja
+{
+    // "If you will not cease this foolish quest, then you will die!", "I told you it was a fool's quest!", "Leaving so
+    // soon?", "Time... is on our side."
+    static immutable words = RiftWords(16_815, 16_818, 16_819, 16_816);
+    void on(ref CreatureContext me, const ref EnteredCombat e) { me.sayText(words.aggro); }
+    void on(ref CreatureContext me, const ref KilledUnit e) { words.slain(me, e); }
+    void on(ref CreatureContext me, const ref Died e) { me.sayText(words.death); }
+}
+
+/// Temporus, the twelfth rift's keeper.
+@creature("boss_temporus")
+struct Temporus
+{
+    // "So be it... you have been warned.", "You should have left when you had the chance.", "Your days are done.",
+    // "My death means... little."
+    static immutable words = RiftWords(16_822, 16_825, 16_826, 16_823);
+    void on(ref CreatureContext me, const ref EnteredCombat e) { me.sayText(words.aggro); }
+    void on(ref CreatureContext me, const ref KilledUnit e) { words.slain(me, e); }
+    void on(ref CreatureContext me, const ref Died e) { me.sayText(words.death); }
+}
+
+/// Aeonus, the eighteenth rift's: Thrash (Double Attack on heroic) about him, his frenzy's emote.
+@creature("boss_aeonus")
+struct Aeonus
+{
+    // "Let us see what fate has in store....", "One less obstacle in our way!", "No one will stop us!", "We will
+    // triumph. It is only a matter... of time."
+    static immutable words = RiftWords(16_828, 16_831, 16_832, 16_830);
+    void on(ref CreatureContext me, const ref EnteredCombat e) { me.sayText(words.aggro); }
+    void on(ref CreatureContext me, const ref KilledUnit e) { words.slain(me, e); }
+    void on(ref CreatureContext me, const ref Died e) { me.sayText(words.death); }
+
+    void on(ref CreatureContext me, const ref Spawned e) { arm(me); }
+    void on(ref CreatureContext me, const ref Reset e) { arm(me); }
+
+    private void arm(ref CreatureContext me)
+    {
+        const aura = me.heroic ? 19_818 : 8876; // Double Attack, Thrash
+        if (!me.hasAura(me.self, aura))
+            me.castSelf(aura, triggered: true);
+    }
+
+    void on(ref CreatureContext me, const ref CreatureCastFinished e)
+    {
+        if (e.spell == 37_605) // Frenzy
+            me.sayText(1191); // "%s goes into a frenzy!"
+    }
+}
+
+/// The Time Rift: the dungeon's script opens it, sends its creatures and closes it; it stays where it opened.
+@creature("npc_time_rift")
+struct TimeRift
+{
+    void on(ref CreatureContext me, const ref Spawned e)
+    {
+        me.reactState(Reaction.passive);
+        me.combatMovement(on: false);
+    }
+}
+
 /// Area triggers 4485 (the entrance: Sa'at's warning) and 4288 (at Medivh: the event).
 @areaTrigger("at_dark_portal")
 struct AtDarkPortal
@@ -437,4 +518,13 @@ unittest
     assert(won.host.done("say 15608 -1269026"));
     won.run(17_000);
     assert(won.host.done("signal 15608 blackmorass.quest_giver 0"), "and he gives The Master's Touch");
+
+    auto boss = runCreature!self("boss_aeonus", aeonus);
+    boss.raise(Spawned());
+    boss.raise(EnteredCombat(playerRef));
+    boss.raise(KilledUnit(playerRef));
+    boss.raise(CreatureCastFinished(37_605));
+    boss.raise(Died());
+    foreach (line; ["cast 8876", "text 16828", "text 16831", "text 1191", "text 16830"])
+        assert(boss.host.done(line), line);
 }

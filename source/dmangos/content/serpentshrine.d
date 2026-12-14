@@ -12,6 +12,11 @@
 ///   Sludge, the Marks of Corruption. Each change: his threat gone, four spawns of the other kind, the marks from the
 ///   first. Berserk at ten minutes.
 ///
+/// - A Serpentshrine Parasite comes after one of the players it sets on (its whole copy), and goes once it has
+///   struck (CMaNGOS-tbc's `npc_serpentshrine_parasite`; here: a second and a half after reaching its prey, as no
+///   event tells a script its creature struck).
+/// - The consoles of the bosses are left to the world DB: after 2.3 they open nothing (and nobody can use them).
+///
 /// The Cleansing Field is its helper's area aura on friends (37935, by its addon), which the core does not yet put on
 /// others: Hydross is in it within its 20 yards of the helper.
 ///
@@ -1579,4 +1584,31 @@ struct ToxicSporebat
 struct SporeDropEffect
 {
     void on(ref SpellContext it, const ref EffectHit e) { it.castSpell(e.target, 38574, EntityRef.init); }
+}
+
+/// A Serpentshrine Parasite: after one of the players at random; gone once it struck.
+@creature("npc_serpentshrine_parasite")
+struct SerpentshrineParasite
+{
+    // own timers: a look every half second for its prey in reach (no event tells it it struck).
+    enum Step : ubyte { look }
+    Schedule!Step steps;
+    bool struck;
+
+    void on(ref CreatureContext me, const ref Spawned e)
+    {
+        me.zoneCombat();
+        if (const prey = me.selectTarget(Pick.random, PickFilter.player))
+            me.fixate(prey);
+        steps.every(Step.look, 500.msecs);
+    }
+
+    void on(ref CreatureContext me, Step step)
+    {
+        if (struck || !me.victim || !me.inMeleeReach(me.victim))
+            return;
+        struck = true;
+        steps.clear();
+        me.despawn(1500);
+    }
 }

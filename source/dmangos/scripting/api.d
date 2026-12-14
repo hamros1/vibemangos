@@ -1448,6 +1448,7 @@ interface InstanceHost
     void hostRespawnKilled(uint entry);
     void hostRespawnCreature(EntityRef creature);
     bool hostHorde(EntityRef player);
+    ActionResult hostEmote(EntityRef creature, uint emote);
 }
 
 /// `GameObjectFlags`, as dungeon scripts set and clear them (`InstanceContext.objectFlags`).
@@ -1767,6 +1768,8 @@ struct InstanceContext
 
     /// Revives one dead permanent placement while leaving other creatures of its template alone.
     void respawnCreature(EntityRef creature) { host.hostRespawnCreature(creature); }
+    /// A creature of the copy plays emote `emote` (`Emotes`: 20 beg; Old Hillsbrad's beggars).
+    ActionResult emote(EntityRef creature, uint emote) { return host.hostEmote(creature, emote); }
 }
 
 unittest

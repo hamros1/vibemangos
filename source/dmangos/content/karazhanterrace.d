@@ -12,6 +12,13 @@
 ///   skeletons are dead, saying so, to fight on the ground with none of his threat kept.
 /// - A wipe sends him back to his perch, to be called again; his skeletons go.
 ///
+/// - Medivh's Journal read on the terrace (event 10951, "The Master's Terrace"): an image of Medivh comes, an image of
+///   Arcanagos flies in; their words; Medivh's Fireball, the dragon's reflection of it and Medivh's Mana Shield; his
+///   Evocation and Conflagration Blast; the dragon flees burning, Medivh leaves, and the quest is done for the reader
+///   and his group near. (CMaNGOS-tbc's `karazhanScripts.cpp`, its places and pauses guesswork as it says; the script
+///   texts -1532116 to -1532124. Should the reflection not reach Medivh, the scene goes on six seconds after his
+///   Fireball.)
+///
 /// Approximations: he goes straight up to the air point (CMaNGOS's) and down to the nearer of the two landing points,
 /// rather than circling; Charred Earth (30209's target-finding is in neither 3.3.5a's client nor needed) is cast at
 /// a random player; the skeletons are placed about that player rather than by 30170, which no spell triggers.
@@ -39,6 +46,13 @@ private immutable Location[2] landings = [Location(-11118.50, -1883.92, 91.56), 
 private immutable perch = Location(-11003.7, -1760.19, 140.253);
 
 enum Tag awaken = tag!"karazhan.nightbane_awaken";
+enum Tag journalRead = tag!"karazhan.journal_read"; /// Medivh's image come: its reader (to the image)
+
+private enum uint medivhImage = 17_651, arcanagosImage = 17_652, mastersTerrace = 9645;
+/// Where Medivh's image comes and leaves by; where Arcanagos's comes from, hovers and flees (CMaNGOS-tbc's guesses).
+private immutable medivhAt = Location(-11_153.18, -1889.65, 91.47, 2.07), medivhExit = Location(-11_121.81, -1881.24, 91.47);
+private immutable arcanagosFrom = Location(-11_242.66, -1778.55, 125.35, 0), arcanagosAt = Location(-11_170.28, -1865.09,
+    125.35), arcanagosFlees = Location(-11_003.70, -1760.18, 180.25);
 
 @creature("boss_nightbane")
 struct Nightbane
@@ -270,4 +284,157 @@ struct SummonNightbane
             it.signal(him, awaken);
         }
     }
+}
+
+/// Medivh's Journal read (event 10951): his image comes on the terrace, the reader's, once at a time.
+@scriptedEvent("event_spell_medivh_journal")
+struct MedivhJournal
+{
+    void on(ref EventContext it, const ref EventStarted e)
+    {
+        if (!e.source.isPlayer || it.creatureNear(medivhImage, medivhAt, 100))
+            return;
+        if (const image = it.summon(medivhImage, medivhAt, 180_000))
+            it.signal(image, journalRead);
+    }
+}
+
+/// The image of Medivh: Arcanagos called and their words; the duel; his leaving, and the reader's quest done.
+@creature("npc_image_of_medivh")
+struct ImageOfMedivh
+{
+    static immutable Beat[] parley = [
+        { at: 10_000, say: -1_532_116 }, // "You've got my attention, dragon. You'll find I'm not as easily scared ..."
+        { at: 16_000, say: -1_532_117, by: arcanagosImage }, // "Your dabbling in the arcane has gone too far, ..."
+        { at: 26_000, say: -1_532_118 }, // "You dare challenge me at my own dwelling? Your arrogance is astounding, ..."
+        { at: 32_000, say: -1_532_119, by: arcanagosImage }, // "A dark power seeks to use you, Medivh! ..."
+        { at: 40_000, say: -1_532_120 }, // "I do not know what you speak of, dragon... but I will not be bullied ..."
+        { at: 47_000, say: -1_532_121, by: arcanagosImage, call: "fireball" }, // "You leave me no alternative. ..."
+    ];
+    static immutable Beat[] duel = [
+        { at: 4000, say: -1_532_122, call: "evocation" }, // "%s begins to cast a spell of great power, ..."
+        { at: 9000, call: "conflagration" },
+        { at: 10_000, say: -1_532_123, by: arcanagosImage }, // "What have you done, wizard? This cannot be! ..."
+        { at: 20_000, say: -1_532_124 }, // "He should not have angered me. I must go... recover my strength now..."
+    ];
+    Sequence!(parley, "parley") talk;
+    Sequence!(duel, "duel") fight;
+    // own timers: the dragon sent to him a second after it came, the duel six seconds after his Fireball should the
+    // reflection not come.
+    enum Step : ubyte { dragonFlies, noReflection }
+    Schedule!Step steps;
+    EntityRef reader, dragon;
+    bool dueling;
+
+    void on(ref CreatureContext me, const ref Spawned e)
+    {
+        me.reactState(Reaction.passive);
+        dragon = me.summon(arcanagosImage, arcanagosFrom, 180_000);
+        steps.after(Step.dragonFlies, 1.seconds);
+    }
+
+    void on(ref CreatureContext me, const ref Signal e)
+    {
+        if (e.id == journalRead)
+            reader = e.from;
+    }
+
+    void on(ref CreatureContext me, Step step)
+    {
+        if (step == Step.dragonFlies)
+            me.moveCreature(dragon, arcanagosAt, 1, run: true);
+        else
+            beginDuel(me);
+    }
+
+    void on(ref CreatureContext me, const ref SummonedArrived e)
+    {
+        if (e.summoned != dragon)
+            return;
+        if (e.point == 1)
+            talk.start();
+        else if (e.point == 2) // fled: he goes, the quest done
+        {
+            me.despawn(dragon);
+            me.despawn(10_000);
+            me.moveTo(medivhExit, 3);
+            if (reader)
+                me.groupQuestEvent(reader, mastersTerrace);
+        }
+    }
+
+    void on(ref CreatureContext me, const ref SpellHit e)
+    {
+        if (e.spell == 30_971) // Uber Fireball Reflect
+            beginDuel(me);
+    }
+
+    void fireball(ref CreatureContext me)
+    {
+        me.castSpell(30_967, dragon); // Fireball
+        steps.after(Step.noReflection, 6.seconds);
+    }
+
+    private void beginDuel(ref CreatureContext me)
+    {
+        if (dueling)
+            return;
+        dueling = true;
+        steps.cancel(Step.noReflection);
+        me.castSelf(30_973, triggered: true); // Mana Shield
+        fight.start();
+    }
+
+    void evocation(ref CreatureContext me) { me.castSelf(30_972); } // Evocation
+
+    void conflagration(ref CreatureContext me)
+    {
+        me.removeAura(me.self, 30_972);
+        me.castSpell(30_977, dragon, triggered: true); // Conflagration Blast
+        me.moveCreature(dragon, arcanagosFlees, 2, run: true);
+    }
+}
+
+/// The image of Arcanagos: flying, fighting nobody; Medivh's Fireball reflected at him.
+@creature("npc_image_arcanagos")
+struct ImageOfArcanagos
+{
+    void on(ref CreatureContext me, const ref Spawned e)
+    {
+        me.reactState(Reaction.passive);
+        me.flying(on: true);
+    }
+
+    void on(ref CreatureContext me, const ref SpellHit e)
+    {
+        if (e.spell != 30_967) // Fireball
+            return;
+        me.castSpell(30_971, e.caster, triggered: true); // Uber Fireball Reflect
+        me.castSelf(30_969, triggered: true); // Reflection
+    }
+}
+
+unittest
+{
+    import dmangos.content.testing;
+
+    alias self = dmangos.content.karazhanterrace;
+    auto image = runCreature!self("npc_image_of_medivh", medivhImage);
+    image.raise(Spawned());
+    image.raise(Signal(playerRef, journalRead));
+    assert(image.host.done("summon 17652"), "Arcanagos called");
+    image.run(1000);
+    assert(image.host.done("move 17652 1"), "and sent to him");
+    const dragon = image.state!ImageOfMedivh.dragon;
+    image.raise(SummonedArrived(dragon, 1));
+    image.run(47_000);
+    foreach (line; ["say -1532116", "say -1532118", "say -1532120", "cast 30967"])
+        assert(image.host.done(line), line);
+    image.run(6000);
+    assert(image.host.done("cast 30973"), "no reflection: his Mana Shield all the same");
+    image.run(9000);
+    assert(image.host.done("say -1532122") && image.host.done("cast 30972") && image.host.done("cast 30977"));
+    assert(image.host.done("move 17652 2"), "the dragon flees");
+    image.raise(SummonedArrived(dragon, 2));
+    assert(image.host.done("quest event 9645") && image.host.done("move 3"), "he goes, the quest done");
 }

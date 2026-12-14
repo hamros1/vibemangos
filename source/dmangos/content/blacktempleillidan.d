@@ -18,6 +18,8 @@
 ///   is a demon; her Cage Trap every 45 seconds, Illidan caged if he steps in. Frenzy (his words) in this phase.
 /// - Brought down, he kneels; Maiev's last words with his, he dies; Akama's farewell. Berserk at 25 minutes.
 /// - Out of his summit (below z 352) or Akama fallen: all back as it was.
+/// - A player using the Cage Trap does nothing (after 2.3 only Illidan stepping in springs it: CMaNGOS-tbc's
+///   `go_cage_trap`, its older way behind PRENERF_2_1).
 /// (Not done: Akama's way from the Illidari Council to the summit, and the gate he opens with the spirits of Olum
 /// and Udalo; the cage's eight visual triggers. Done in the script, as 2.4.3 or this engine has it not: the
 /// glaives' blades (2.4.3's dummy throw), Flame Crash's ring and Blaze's flame on their summons, the demon's
@@ -1143,6 +1145,13 @@ struct CageTrapTrigger
         }
         steps.after(Step.look, 500.msecs);
     }
+}
+
+/// The Cage Trap (185916): a player's use does nothing; the trap's trigger cages Illidan.
+@gameObject("go_cage_trap")
+struct CageTrap
+{
+    void on(ref GameObjectContext go, const ref ObjectUsed e) { go.consume(); }
 }
 
 /// Shadow Prison (40647): on the players (and their pets) and Akama only, within 100 yards; their Parasitic

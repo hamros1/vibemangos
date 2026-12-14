@@ -14,6 +14,9 @@
 ///   every six seconds, and his dummy nuke; then back, roaring, to the portals, his threat gone again.
 /// - Nether Infusion after nine minutes.
 ///
+/// - The portals stand where they come, fight nobody, and turn to face Netherspite each second (CMaNGOS-tbc's
+///   `npc_netherspite_portal`).
+///
 /// Approximations: the beams are chosen by his script every second rather than by the portals' passive auras (the red
 /// one's, 30396, is in neither client) and Portal Attunement; Face Random Target is left out.
 module dmangos.content.karazhannetherspite;
@@ -223,5 +226,27 @@ struct NetherPortalBuff
             return;
         static immutable uint[3] exhaustion = [38637, 38638, 38639];
         it.castSpell(e.target, exhaustion[it.spellId - 30421], e.target);
+    }
+}
+
+/// A nether portal: still, fighting nobody, facing Netherspite each second.
+@creature("npc_netherspite_portal")
+struct NetherspitePortal
+{
+    // own timers: a turn to him each second (the portal casts nothing of its own here: his script beams).
+    enum Step : ubyte { face }
+    Schedule!Step steps;
+
+    void on(ref CreatureContext me, const ref Spawned e)
+    {
+        me.reactState(Reaction.passive);
+        me.combatMovement(on: false);
+        steps.every(Step.face, 1.seconds);
+    }
+
+    void on(ref CreatureContext me, Step step)
+    {
+        if (const him = me.creatureNearby(netherspite, 100))
+            me.face(him);
     }
 }

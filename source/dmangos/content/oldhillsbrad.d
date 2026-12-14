@@ -11,6 +11,11 @@
 ///   Infinite, then himself. Taretha freed, Erozion wipes Thrall's memory, and the escort quest is done.
 /// - Thrall killed, an image of Erozion brings him back where the last walk began (at most twenty times).
 ///
+/// - Southshore: Bartolo Ginsetti, as a player passes (area trigger 4501), boasts of his greatness, flexes and boasts
+///   again, a minute between; a beggar beside a passing player (4502-4504) begs a coin, one of seven lines, five
+///   seconds at least between two; a player at the inn (4498) has Commander Mograine's EventAI told (its event A).
+///   Facts for these from CMaNGOS-tbc's `old_hillsbradScripts.cpp` (timers, lines) and broadcast_text (each line).
+///
 /// The bosses have no script names here: the dungeon's script places them and lets them fight (their spell lists).
 /// Approximations: the Armorer is despawned where Thrall knocks him dead, the prisoners stay in their huts as the
 /// lodges burn, and the Epoch Hunter does not fly in.
@@ -31,7 +36,9 @@ private enum : uint
 private enum Tag progressAsked = tag!"oldhillsbrad.progress", reached = tag!"oldhillsbrad.reached",
     started = tag!"oldhillsbrad.started", partDone = tag!"oldhillsbrad.part_done", resume = tag!"oldhillsbrad.resume",
     startPart = tag!"oldhillsbrad.start_part", freeTaretha = tag!"oldhillsbrad.free_taretha",
-    spike = tag!"oldhillsbrad.spike", escape = tag!"oldhillsbrad.escape", standUp = tag!"oldhillsbrad.stand_up";
+    spike = tag!"oldhillsbrad.spike", escape = tag!"oldhillsbrad.escape", standUp = tag!"oldhillsbrad.stand_up",
+    beggarPassed = tag!"oldhillsbrad.beggar", bartoloPassed = tag!"oldhillsbrad.bartolo";
+private enum uint bartolo = 20_365, beggar = 20_432, mograine = 20_345;
 
 /// Where each walk begins: Thrall comes back here after a wipe (OregonCore `erozion_image`).
 private immutable Location[4] checkpoints = [Location(2231.51, 119.84, 82.297, 4.15),
@@ -154,6 +161,9 @@ struct OldHillsbrad
     @transient EntityRef[] foes, wave;
     @transient uint wavesBeaten, endingStep;
     @transient Location fallenAt;
+    // own timers: the beggars' five quiet seconds after one begs (CMaNGOS-tbc's `m_beggarScriptTime`).
+    enum Quiet : ubyte { over }
+    @transient Schedule!(Quiet, 1) beggarsQuiet;
 
     void on(ref InstanceContext copy, const ref Restored e)
     {
@@ -220,6 +230,35 @@ struct OldHillsbrad
         }
         else if (e.id == freeTaretha && partsDone == 3 && hero)
             copy.signal(hero, startPart, 4);
+        else if (e.id == beggarPassed && e.from.isPlayer && !beggarsQuiet.pending(Quiet.over))
+            beg(copy, e.from);
+    }
+
+    void on(ref InstanceContext copy, Quiet step) {}
+
+    /// The beggar nearest `player`, within 25 yards, begs of it.
+    private void beg(ref InstanceContext copy, EntityRef player)
+    {
+        Location at, there;
+        EntityRef[4] near;
+        if (!copy.locationOf(player, at))
+            return;
+        EntityRef nearest;
+        float best = float.max;
+        foreach (one; near[0 .. copy.creaturesNear(at, beggar, 25, near[])])
+            if (copy.locationOf(one, there) && there.distanceSq(at) < best)
+            {
+                best = there.distanceSq(at);
+                nearest = one;
+            }
+        if (!nearest)
+            return;
+        // "Spare a silver, friend?", "Spare a copper? You won't need it soon...", "Got any food?", "Please, $g sir:madam;,
+        // I have three hungry children!...", "Psst... Spare a copper for some grog?", "Will work for food...", "Allow me
+        // to shine your shoes!..."
+        copy.emote(nearest, 20); // (EMOTE_ONESHOT_BEG)
+        copy.sayText(nearest, 18_148 + copy.random(7), player);
+        beggarsQuiet.after(Quiet.over, 5.seconds);
     }
 
     /// What Thrall's arrival at a point (part * 100 + point) brings, where it needs others than himself.
@@ -922,6 +961,79 @@ struct Erozion
     }
 }
 
+/// Bartolo Ginsetti: a player passing (his area trigger) hears of his greatness, and sees his muscles; once a minute.
+@creature("npc_bartolo_ginsetti")
+struct BartoloGinsetti
+{
+    // own timers: his flex five seconds on, his second boast and flex eight, a minute before he boasts again.
+    enum Step : ubyte { flex, boast, ready }
+    Schedule!Step steps;
+    bool boasting;
+
+    void on(ref CreatureContext me, const ref Signal e)
+    {
+        if (e.id != bartoloPassed || boasting)
+            return;
+        boasting = true;
+        me.face(e.from);
+        me.emote(25); // (EMOTE_ONESHOT_POINT)
+        me.sayText(18_137, e.from); // "You there! Yes, you, peasant $g boy:girl;. Come quickly, I must tell you ..."
+        steps.after(Step.flex, 5.seconds);
+        steps.after(Step.boast, 8.seconds);
+        steps.after(Step.ready, 60.seconds);
+    }
+
+    void on(ref CreatureContext me, Step step)
+    {
+        final switch (step)
+        {
+        case Step.flex: me.emote(23); break; // (EMOTE_ONESHOT_FLEX)
+        case Step.boast:
+            me.emote(23);
+            me.sayText(18_138); // "Ooooh, YAH! Gaze upon my rippling musculature. Bask in the glow of my physique."
+            break;
+        case Step.ready: boasting = false; break;
+        }
+    }
+}
+
+/// Area trigger 4501, before Bartolo Ginsetti: he boasts at the living player passing.
+@areaTrigger("at_bartolo_ginsetti")
+struct AtBartoloGinsetti
+{
+    void on(ref AreaTriggerContext at, const ref TriggerEntered e)
+    {
+        if (at.healthPercentOf(e.player) == 0)
+            return;
+        if (const him = at.creatureNear(bartolo, e.at, 60))
+            at.signal(him, bartoloPassed);
+    }
+}
+
+/// Area triggers 4502-4504, by Southshore's beggars: the nearest begs of the living player passing (the dungeon's
+/// script keeps their quiet seconds).
+@areaTrigger("at_beggar")
+struct AtBeggar
+{
+    void on(ref AreaTriggerContext at, const ref TriggerEntered e)
+    {
+        if (at.healthPercentOf(e.player) != 0)
+            at.signalDungeon(beggarPassed);
+    }
+}
+
+/// Area trigger 4498, at Southshore's inn: Commander Mograine's EventAI hears of the player (its event A: his relay,
+/// once each ten minutes by its own phase).
+@areaTrigger("at_southshore_inn")
+struct AtSouthshoreInn
+{
+    void on(ref AreaTriggerContext at, const ref TriggerEntered e)
+    {
+        if (const him = at.creatureNear(mograine, e.at, 80))
+            at.aiEvent(him, 5, e.player); // (AI_EVENT_CUSTOM_EVENTAI_A)
+    }
+}
+
 /// A barrel of Durnholde set ablaze: the dungeon's script counts it (`EventHappened`).
 @scriptedEvent("event_go_barrel_old_hillsbrad")
 struct BarrelEvent
@@ -983,6 +1095,25 @@ unittest
     assert(copy.host.done("summon 18092") && copy.host.done("summon 18094") && copy.host.done("summon 18093"));
     copy.run(6000);
     assert(copy.host.done("become 18092 18170") && copy.host.done("become 18093 18171") && copy.host.done("become 18094 18172"));
+
+    // Southshore: a beggar begs of a passing player, then is quiet five seconds; Bartolo boasts once a minute.
+    copy.host.forget();
+    copy.host.near = [creatureRef(beggar)];
+    copy.raise(Signal(playerRef, beggarPassed));
+    copy.raise(Signal(playerRef, beggarPassed));
+    assert(copy.host.times("emote 20432 20") == 1, "one beggar's begging, then quiet");
+    copy.run(5000);
+    copy.raise(Signal(playerRef, beggarPassed));
+    assert(copy.host.times("emote 20432 20") == 2, "and again five seconds on");
+    auto boaster = runCreature!self("npc_bartolo_ginsetti", bartolo);
+    boaster.raise(Signal(playerRef, bartoloPassed));
+    boaster.raise(Signal(playerRef, bartoloPassed));
+    assert(boaster.host.times("text 18137") == 1 && boaster.host.done("emote 25"));
+    boaster.run(8000);
+    assert(boaster.host.times("emote 23") == 2 && boaster.host.done("text 18138"));
+    boaster.run(52_000);
+    boaster.raise(Signal(playerRef, bartoloPassed));
+    assert(boaster.host.times("text 18137") == 2, "a minute on, again");
 
     // Thrall himself: sent off, he says so and walks; at the door's point the dungeon hears of it.
     auto him = runCreature!self("npc_thrall_old_hillsbrad", thrall);
