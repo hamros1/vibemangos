@@ -1809,9 +1809,6 @@ interface SpellHost
     ActionResult hostAiEventOf(EntityRef creature, uint type, EntityRef invoker);
     ActionResult hostStandStateOf(EntityRef creature, StandState state);
     ubyte hostClassOfUnit(EntityRef who);
-    ActionResult hostStandOf(EntityRef creature, StandState state);
-    bool hostChangeEntryOf(EntityRef creature, uint entry);
-    ActionResult hostAiEventTo(EntityRef creature, uint type, EntityRef invoker);
     uint[2] hostZoneAndAreaOf(EntityRef who);
     ActionResult hostFixateOn(EntityRef creature, EntityRef who);
 }
@@ -1990,10 +1987,10 @@ struct SpellContext
 
     /// A creature goes after `delayMs` (`ForcedDespawn`).
     ActionResult despawn(EntityRef creature, uint delayMs = 0) { return host.hostDespawn(creature, delayMs); }
-    /// A creature becomes one of `entry` (`UpdateEntry`: a Helboar given the antidote, Dreadtusk); whether it did.
+    /// A creature becomes one of `entry` (`UpdateEntry`: a Helboar given the antidote, an owlkin, a murloc); whether it did.
     bool changeEntry(EntityRef creature, uint entry) { return host.hostChangeEntryOf(creature, entry); }
     /// A creature (its `creature_ai_scripts`, and its script's `AiEvent`) hears AI event `type`, by `invoker`.
-    ActionResult aiEvent(EntityRef creature, uint type, EntityRef invoker)
+    ActionResult aiEvent(EntityRef creature, uint type, EntityRef invoker = EntityRef.init)
     {
         return host.hostAiEventOf(creature, type, invoker);
     }
@@ -2045,12 +2042,6 @@ struct SpellContext
 
     /// A creature takes faction template `faction`.
     ActionResult setFaction(EntityRef creature, uint faction) { return host.hostSetFactionOf(creature, faction); }
-
-    /// A creature becomes one of `entry` (`UpdateEntry`: the Inoculated Nestlewood Owlkin); false if it cannot.
-    bool changeEntryOf(EntityRef creature, uint entry) { return host.hostChangeEntryOf(creature, entry); }
-
-    /// A creature stands, sits or kneels.
-    ActionResult standStateOf(EntityRef creature, StandState state) { return host.hostStandStateOf(creature, state); }
 
     /// A player's class (`Classes`); 0 if not a player.
     ubyte classOf(EntityRef who) { return host.hostClassOfUnit(who); }
@@ -2125,14 +2116,7 @@ struct SpellContext
     int spellPower(EntityRef who) { return host.hostSpellPower(who); }
 
     /// A creature's stand state becomes `state` (`SetStandState`: Submerged's, Stand's).
-    ActionResult standState(EntityRef creature, StandState state) { return host.hostStandOf(creature, state); }
-    /// A creature becomes one of `entry` (`UpdateEntry`: a tagged murloc); false if it could not.
-    bool changeEntry(EntityRef creature, uint entry) { return host.hostChangeEntryOf(creature, entry); }
-    /// `creature` hears AI event `type` from itself (`SendAIEvent`; a DB AI's event 30), caused by `invoker`.
-    ActionResult aiEvent(EntityRef creature, uint type, EntityRef invoker = EntityRef.init)
-    {
-        return host.hostAiEventTo(creature, type, invoker);
-    }
+    ActionResult standState(EntityRef creature, StandState state) { return host.hostStandStateOf(creature, state); }
     /// The zone and the area (`AreaTable.dbc`) `who` is in; zeros if not known.
     uint[2] zoneAndAreaOf(EntityRef who) { return host.hostZoneAndAreaOf(who); }
     /// A creature goes only for `who` (`FixateTarget`: the Big Bad Wolf on Red Riding Hood); nobody: free again.

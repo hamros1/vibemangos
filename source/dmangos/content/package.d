@@ -118,13 +118,12 @@ static import dmangos.content.guards;
 static import dmangos.content.worldmaps;
 // Spell scripts of items, quests and the world:
 static import dmangos.content.worldspells;
-static import dmangos.content.worldspellsa; // spell_script names, classic, part 1
-static import dmangos.content.tbcworld; // 2.4.3's world spells
-static import dmangos.content.tbcspellsa; // spell_script names, 2.4.3, part 1
+static import dmangos.content.worldspellsa; // the world DB's spell_script names, classic, in three parts
 static import dmangos.content.worldspellsb;
-static import dmangos.content.tbcworld; // 2.4.3's world spells
-static import dmangos.content.tbcspellsb;
 static import dmangos.content.worldspellsc;
+static import dmangos.content.tbcworld; // 2.4.3's world spells
+static import dmangos.content.tbcspellsa; // the world DB's spell_script names, 2.4.3, in three parts
+static import dmangos.content.tbcspellsb;
 static import dmangos.content.tbcspellsc;
 static import dmangos.content.hellfirepeninsula;
 static import dmangos.content.hellfireexorcism;
@@ -160,12 +159,12 @@ version (ClientTbc) private alias tbcInstances = AliasSeq!(
     dmangos.content.sunwell, dmangos.content.sunwellkalecgos, dmangos.content.sunwellfelmyst,
     dmangos.content.sunwellmuru, dmangos.content.sunwellkiljaeden, dmangos.content.magistersterrace,
     dmangos.content.magistersdelrissa, dmangos.content.magisterskael, dmangos.content.tbcworld,
-    dmangos.content.tbcspellsc, dmangos.content.hellfirepeninsula, dmangos.content.hellfireexorcism, dmangos.content.zangarmarsh,
+    dmangos.content.hellfirepeninsula, dmangos.content.hellfireexorcism, dmangos.content.zangarmarsh,
     dmangos.content.terokkar, dmangos.content.nagrand, dmangos.content.netherstorm,
     dmangos.content.netherstormultris, dmangos.content.netherstormsocrethar, dmangos.content.bladesedge,
     dmangos.content.bladesedgeogrila, dmangos.content.shadowmoon, dmangos.content.shadowmoonbattle,
-    dmangos.content.outlandbosses, dmangos.content.shattrath, dmangos.content.tbcspellsa);
-    dmangos.content.outlandbosses, dmangos.content.shattrath, dmangos.content.tbcspellsb);
+    dmangos.content.outlandbosses, dmangos.content.shattrath, dmangos.content.tbcspellsa, dmangos.content.tbcspellsb,
+    dmangos.content.tbcspellsc);
 else private alias tbcInstances = AliasSeq!();
 
 alias scriptModules = AliasSeq!(tbcInstances, dmangos.content.scourgeinvasion, dmangos.content.deadmines, dmangos.content.westfall, dmangos.content.spells,
@@ -191,8 +190,7 @@ alias scriptModules = AliasSeq!(tbcInstances, dmangos.content.scourgeinvasion, d
     dmangos.content.professions, dmangos.content.emeralddragons, dmangos.content.worldobjects,
     dmangos.content.guards, dmangos.content.worldmaps,
     // Spell scripts of items, quests and the world:
-    dmangos.content.worldspells, dmangos.content.worldspellsa, dmangos.content.itemeffects,
-    dmangos.content.worldspells, dmangos.content.worldspellsb, dmangos.content.itemeffects,
-    dmangos.content.worldspells, dmangos.content.worldspellsc, dmangos.content.itemeffects,
+    dmangos.content.worldspells, dmangos.content.worldspellsa, dmangos.content.worldspellsb,
+    dmangos.content.worldspellsc, dmangos.content.itemeffects,
     // The war effort:
     dmangos.content.wareffort);

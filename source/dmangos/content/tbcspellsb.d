@@ -35,7 +35,7 @@ struct InoculateNestlewoodOwlkin
 
     void on(ref SpellContext it, const ref AuraEnded e)
     {
-        if (e.effect != 0 || !e.expired || !e.target.isCreature || !it.changeEntryOf(e.target, inoculated))
+        if (e.effect != 0 || !e.expired || !e.target.isCreature || !it.changeEntry(e.target, inoculated))
             return;
         if (e.caster.isPlayer)
             it.killCredit(e.caster, inoculated);
@@ -74,9 +74,9 @@ struct QuestHealingSalveDummy
 
     void on(ref SpellContext it, const ref AuraEnded e)
     {
-        if (e.effect != 0 || !e.target.isCreature || !it.changeEntryOf(e.target, grunt))
+        if (e.effect != 0 || !e.target.isCreature || !it.changeEntry(e.target, grunt))
             return;
-        it.standStateOf(e.target, StandState.stand);
+        it.standState(e.target, StandState.stand);
         it.despawn(e.target, 60_000);
     }
 }
@@ -100,7 +100,7 @@ struct QuestFelSiphonDummy
 
     void on(ref SpellContext it, const ref EffectHit e)
     {
-        if (e.effect != 0 || !e.target.isCreature || !it.changeEntryOf(e.target, emaciated))
+        if (e.effect != 0 || !e.target.isCreature || !it.changeEntry(e.target, emaciated))
             return;
         it.sayBroadcast(e.target, siphoned[it.random(cast(uint) siphoned.length)]);
     }
@@ -115,7 +115,7 @@ struct ProtovoltaicMagnetoCollector
     void on(ref SpellContext it, const ref AuraApplied e)
     {
         if (e.effect == 0 && e.target.isCreature && e.target.entry == electromental)
-            it.changeEntryOf(e.target, encased);
+            it.changeEntry(e.target, encased);
     }
 }
 
@@ -133,7 +133,7 @@ struct OrbOfMurlocControl
         if (e.effect != 0 || !e.target.isCreature || e.target.entry != slave)
             return;
         it.castSpell(e.target, slaveFreed, e.caster);
-        it.changeEntryOf(e.target, freed);
+        it.changeEntry(e.target, freed);
         it.castSpell(e.target, enrage, e.target);
     }
 }
