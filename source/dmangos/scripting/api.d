@@ -1378,7 +1378,7 @@ interface InstanceHost
     ActionResult hostZoneCombat(EntityRef creature);
     EntityRef hostSummonObject(uint entry, Location at, uint seconds);
     size_t hostCreaturesNear(Location at, uint entry, float range, EntityRef[] into);
-    ActionResult hostWalkPath(EntityRef creature, uint pathId);
+    ActionResult hostWalkPath(EntityRef creature, uint pathId, bool run);
     bool hostHasAura(EntityRef creature, uint spell);
     bool hostEntryKilled(uint entry);
     bool hostAllPlacementsKilled(uint entry);
@@ -1666,8 +1666,12 @@ struct InstanceContext
     }
 
     /// A creature of the copy walks its entry's waypoint path `pathId` (`creature_movement_template`), its
-    /// points' scripts run as it reaches them (`MoveWaypoint`: a suppressor from its door to the shade).
-    ActionResult walkPath(EntityRef creature, uint pathId) { return host.hostWalkPath(creature, pathId); }
+    /// points' scripts run as it reaches them (`MoveWaypoint`: a suppressor from its door to the shade); `run`: it runs
+    /// where its points do not say how to go (a Hyjal wave).
+    ActionResult walkPath(EntityRef creature, uint pathId, bool run = false)
+    {
+        return host.hostWalkPath(creature, pathId, run);
+    }
 
     /// Whether a creature of the copy has an aura of `spell` (false if it is not here).
     bool hasAura(EntityRef creature, uint spell) { return host.hostHasAura(creature, spell); }
@@ -2411,6 +2415,12 @@ struct InstanceCondition
 
 /// A player came into the copy (entered it, logged in there, or was carried there).
 struct PlayerEntered
+{
+    EntityRef player;
+}
+
+/// A player of the copy died (ScriptDev's `OnPlayerDeath`).
+struct PlayerDied
 {
     EntityRef player;
 }

@@ -636,7 +636,7 @@ dmangos.scripting.api.InstanceContext.unitFlagsOf function FS7dmangos9scripting3
 dmangos.scripting.api.InstanceContext.useObject function FS7dmangos9scripting3api9EntityRefZEQBiQBdQw12ActionResult object:S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.InstanceContext.victimOf function FS7dmangos9scripting3api9EntityRefZQBi creature:S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.InstanceContext.waitForPlayer function FZv
-dmangos.scripting.api.InstanceContext.walkPath function FS7dmangos9scripting3api9EntityRefkZEQBjQBeQx12ActionResult creature:S7dmangos9scripting3api9EntityRef pathId:k
+dmangos.scripting.api.InstanceContext.walkPath function FS7dmangos9scripting3api9EntityRefkbZEQBkQBfQy12ActionResult creature:S7dmangos9scripting3api9EntityRef pathId:k run:b=false
 dmangos.scripting.api.InstanceContext.worldState function FkkZv state:k value:k
 dmangos.scripting.api.InstanceContext.zoneCombat function FS7dmangos9scripting3api9EntityRefZEQBiQBdQw12ActionResult creature:S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.InstanceHost interface
@@ -682,7 +682,7 @@ dmangos.scripting.api.InstanceHost.hostUnitFlags function FS7dmangos9scripting3a
 dmangos.scripting.api.InstanceHost.hostUnitFlagsOf function FS7dmangos9scripting3api9EntityRefZk creature:S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.InstanceHost.hostUseObject function FS7dmangos9scripting3api9EntityRefZEQBiQBdQw12ActionResult object:S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.InstanceHost.hostVictimOf function FS7dmangos9scripting3api9EntityRefZQBi creature:S7dmangos9scripting3api9EntityRef
-dmangos.scripting.api.InstanceHost.hostWalkPath function FS7dmangos9scripting3api9EntityRefkZEQBjQBeQx12ActionResult creature:S7dmangos9scripting3api9EntityRef pathId:k
+dmangos.scripting.api.InstanceHost.hostWalkPath function FS7dmangos9scripting3api9EntityRefkbZEQBkQBfQy12ActionResult creature:S7dmangos9scripting3api9EntityRef pathId:k run:b
 dmangos.scripting.api.InstanceHost.hostWorldState function FkkZv state:k value:k
 dmangos.scripting.api.InstanceHost.hostZoneCombat function FS7dmangos9scripting3api9EntityRefZEQBiQBdQw12ActionResult creature:S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.ItemContext struct
@@ -736,6 +736,8 @@ dmangos.scripting.api.PickFilter.notInMelee enum member = 32u
 dmangos.scripting.api.PickFilter.notManaUser enum member = 8u
 dmangos.scripting.api.PickFilter.notVictim enum member = 2u
 dmangos.scripting.api.PickFilter.player enum member = 1u
+dmangos.scripting.api.PlayerDied struct
+dmangos.scripting.api.PlayerDied.player variable S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.PlayerEntered struct
 dmangos.scripting.api.PlayerEntered.player variable S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.Power enum

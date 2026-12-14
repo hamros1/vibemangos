@@ -1007,12 +1007,12 @@ final class InstanceScript : InstanceHost
         return n;
     }
 
-    ActionResult hostWalkPath(EntityRef creature, uint pathId)
+    ActionResult hostWalkPath(EntityRef creature, uint pathId, bool run)
     {
         auto c = creatureOf(creature);
         if (c is null || !c.alive)
             return ActionResult.notHere;
-        c.ai.hostWalkPath(pathId, run: false);
+        c.ai.hostWalkPath(pathId, run);
         return ActionResult.ok;
     }
 

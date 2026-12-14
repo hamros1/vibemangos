@@ -439,6 +439,7 @@ final class Character : OnlinePlayer, Looter, BattlegroundParticipant, Achieveme
         honor = new Honor(this, env, groups, players);
         guild = new Guilding(this, cluster, context, env, ids, players);
         death.died ~= &guild.memberDied;
+        death.died ~= &tellDungeonOfDeath;
         guildBank = new GuildBanking(env, guild, this);
         arenaTeams = new ArenaTeaming(env, guild, cluster, ids, players,
             new ArenaRosters(context, env, ids, players, cluster), this);
@@ -1190,6 +1191,16 @@ final class Character : OnlinePlayer, Looter, BattlegroundParticipant, Achieveme
     }
 
     package(dmangos.world) uint instanceId_; // the dungeon instance it is in (0: none)
+
+    /// Its dungeon's script hears of its death (`PlayerDied`).
+    private void tellDungeonOfDeath()
+    {
+        import dmangos.scripting.api : EntityRef, PlayerDied;
+
+        if (instanceId_)
+            if (auto script = scripting.instanceScript(instanceId_))
+                script.raise(PlayerDied(EntityRef(state.guid)));
+    }
     package(dmangos.world) uint entryMap = uint.max; // where it was before going into an instance (uint.max: unknown)
     package(dmangos.world) Position entryPoint;      // ... and where on that map
     package MonoTime dungeonEntryAsked; // a dungeon's host was asked whether it may go in, then

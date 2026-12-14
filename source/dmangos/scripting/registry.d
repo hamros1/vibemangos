@@ -216,7 +216,7 @@ template KindInfo(ScriptKind kind)
         alias Context = InstanceContext;
         alias Events = AliasSeq!(CreatureLoaded, ObjectLoaded, CreatureDied, Signal, CreatureEngaged, CreatureEvaded,
             EventHappened, Asked, PlayerEntered, ObjectUsedHere, Restored,
-            InstanceCondition);
+            InstanceCondition, PlayerDied);
         alias Attribute = .instance;
     }
 }

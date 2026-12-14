@@ -376,7 +376,7 @@ final class TestInstance : InstanceHost
     size_t hostCreaturesNear(Location, uint, float, EntityRef[]) { return 0; }
     bool[ulong] aurasOn; /// creatures `hasAura` finds an aura on (any spell)
     bool hostHasAura(EntityRef c, uint) { return (c.guid in aurasOn) !is null; }
-    ActionResult hostWalkPath(EntityRef c, uint path)
+    ActionResult hostWalkPath(EntityRef c, uint path, bool run)
     {
         did ~= format("path %s %s", c.entry, path);
         return ActionResult.ok;
