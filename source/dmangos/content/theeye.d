@@ -1,4 +1,4 @@
-/// Tempest Keep: The Eye (map 550): Al'ar, Void Reaver, High Astromancer Solarian.
+/// Tempest Keep: The Eye (map 550): Al'ar, Void Reaver, High Astromancer Solarian, Kael'thas Sunstrider.
 ///
 /// Facts from CMaNGOS-tbc's `instance_the_eye` and `boss_void_reaver`, and 2.4.3's Spell.dbc (each spell below is
 /// there) and broadcast_text (each line).
@@ -12,6 +12,19 @@
 /// - Void Reaver: Pounding every 14 seconds (one of two lines); an Arcane Orb every 3 seconds at a player beyond 18
 ///   yards of him (any player if none); Knock Away every 30 seconds; Berserk at ten minutes; his room's leash 105
 ///   yards from its middle. His immunities are the database's (`creature_immunity`).
+/// - High Astromancer Solarian: Arcane Missiles at a player without Wrath of the Astromancer; the Wrath at a player
+///   not her victim, its blast about the bearer as it runs out; Blinding Light every 30 seconds. At 50 seconds and
+///   every 70 her split: to the room's middle, gone, three spotlights, four Solarium Agents at each five seconds on,
+///   sixteen on two Solarium Priests and she at the third. Under 20% her void form (31000 armor): Psychic Scream,
+///   Void Bolt. (2.4.3 has not the spells that summon her agents and priests: summoned directly.)
+/// - Kael'thas Sunstrider (post-2.1): pulled, his words, and his four advisors in turn (Thaladred, Sanguinar,
+///   Capernian, Telonicus), each after its line, the next once the last lies as dead (their first deaths are
+///   prevented); his seven weapons for two minutes; his Resurrection raises the four for good; three minutes on, or
+///   three seconds after the last of them dies, he fights: Fireball, Shock Barrier and three Pyroblasts at his victim,
+///   Mind Control on up to three, Phoenix, Arcane Disruption, Flame Strike under a player. Under half: to the middle,
+///   his power gathers, up into the air, the explosion (his statues and the window), full power, down again; then
+///   Gravity Lapse every minute (each player thrown up, floating, 35 seconds of Nether Vapor and Nether Beam), with
+///   Fireball, Phoenix, Arcane Disruption and Flame Strike. Lines and timers as CMaNGOS-tbc's script and spell lists.
 module dmangos.content.theeye;
 
 import dmangos.scripting;
@@ -20,9 +33,14 @@ enum : uint
 {
     alar = 19514, solarian = 18805, voidReaver = 19516, kaelthas = 19622, emberOfAlar = 19551,
     spotlight = 18928, solariumAgent = 18925, solariumPriest = 18806,
+    thaladred = 20064, sanguinar = 20060, capernian = 20062, telonicus = 20063,
 }
 
 enum Tag emberBurst = tag!"theeye.ember_burst";
+enum Tag advisorWake = tag!"theeye.advisor_wake";     /// Kael'thas sends an advisor in
+enum Tag advisorDown = tag!"theeye.advisor_down";     /// an advisor's first death, prevented (its entry)
+enum Tag advisorDied = tag!"theeye.advisor_died";     /// an advisor died for good (its entry)
+enum Tag advisorEvaded = tag!"theeye.advisor_evaded"; /// an advisor gave up the fight
 
 enum Fight : ubyte { alar, solarian, voidReaver, kaelthas }
 
@@ -43,12 +61,21 @@ int fightOf(uint entry)
 struct TheEye
 {
     EncounterState[Fight.max + 1] fights;
-    @transient EntityRef alarRef;
+    @transient EntityRef alarRef, kaelRef;
 
     void on(ref InstanceContext copy, const ref CreatureLoaded e)
     {
         if (e.creature.entry == alar)
             alarRef = e.creature;
+        else if (e.creature.entry == kaelthas)
+            kaelRef = e.creature;
+    }
+
+    /// His advisors' news, for Kael'thas.
+    void on(ref InstanceContext copy, const ref Signal e)
+    {
+        if (e.id == advisorDown || e.id == advisorDied || e.id == advisorEvaded)
+            copy.signal(kaelRef, e.id, e.value);
     }
 
     void on(ref InstanceContext copy, const ref Asked e)
@@ -73,6 +100,9 @@ struct TheEye
 
     void on(ref InstanceContext copy, const ref CreatureEvaded e)
     {
+        if (e.creature.entry == kaelthas) // his advisors back for the next try
+            foreach (entry; Kaelthas.advisors)
+                copy.respawnKilled(entry);
         set(copy, fightOf(e.creature.entry), EncounterState.failed);
     }
 
@@ -618,5 +648,601 @@ struct WrathOfTheAstromancer
     {
         if (e.expired)
             it.castSpell(e.target, 42787, e.target);
+    }
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Kael'thas Sunstrider and his advisors
+// ---------------------------------------------------------------------------------------------------------------------
+
+private immutable Location kaelCentre = Location(796.641f, -0.588817f, 48.72847f, 0);
+private immutable Location kaelFlight = Location(795.007f, -0.471827f, 75.0f, 0);
+private immutable Location kaelLand = Location(792.419f, -0.504778f, 50.0505f, 0);
+/// The seven weapons he summons (Netherstrand Longbow ... Staff of Disintegration).
+private immutable uint[7] kaelWeapons = [21268, 21269, 21270, 21271, 21272, 21273, 21274];
+
+/// What his advisors share: held from the players until he sends each in; their first death prevented (Permanent
+/// Feign Death, then lying there) until his Resurrection raises them two seconds on, for good.
+mixin template KaelAdvisor()
+{
+    enum Phase : ubyte { fighting, down }
+    Phases!Phase phase;
+    // own timers: back up two seconds after his Resurrection.
+    enum Step : ubyte { rise }
+    Schedule!Step steps;
+    bool raised;
+
+    void on(ref CreatureContext me, const ref Spawned e)
+    {
+        Reset nothing;
+        on(me, nothing);
+    }
+
+    void on(ref CreatureContext me, const ref Reset e)
+    {
+        phase.go(this, me, Phase.fighting);
+        steps.clear();
+        raised = false;
+        me.standState(StandState.stand);
+        me.unitFlags(UnitFlag.immuneToPlayer, set: true);
+        me.unitFlags(UnitFlag.uninteractible, set: false);
+        me.combatMovement(on: true);
+        me.melee(on: true);
+        me.deathPrevention(on: true);
+        static if (__traits(hasMember, typeof(this), "prepare"))
+            prepare(me);
+    }
+
+    void on(ref CreatureContext me, const ref EnteredCombat e) { me.sayText(aggroLine); }
+
+    void on(ref CreatureContext me, const ref CreatureCastFinished e)
+    {
+        static if (__traits(hasMember, typeof(this), "castFinished"))
+            castFinished(me, e.spell);
+    }
+
+    void on(ref CreatureContext me, const ref Died e)
+    {
+        me.sayText(deathLine);
+        me.signalDungeon(advisorDied, me.self.entry);
+    }
+
+    void on(ref CreatureContext me, const ref Evaded e) { me.signalDungeon(advisorEvaded, me.self.entry); }
+
+    /// Sent in: at the players.
+    void on(ref CreatureContext me, const ref Signal e)
+    {
+        if (e.id != advisorWake)
+            return;
+        me.unitFlags(UnitFlag.immuneToPlayer, set: false);
+        me.zoneCombat();
+        const nearest = me.selectTarget(Pick.nearest, PickFilter.player);
+        if (nearest)
+            me.attack(nearest);
+    }
+
+    /// The first death prevented: lying as dead, and he is told.
+    void on(ref CreatureContext me, const ref Damaged e)
+    {
+        if (e.after > 0 || raised || phase.now == Phase.down)
+            return;
+        phase.go(this, me, Phase.down);
+        me.interrupt();
+        me.unitFlags(UnitFlag.uninteractible, set: true);
+        me.melee(on: false);
+        me.combatMovement(on: false);
+        me.castSelf(29266, triggered: true); // Permanent Feign Death
+        me.signalDungeon(advisorDown, me.self.entry);
+    }
+
+    void on(ref CreatureContext me, const ref SpellHit e)
+    {
+        if (e.spell != 36450 || e.caster.entry != kaelthas) // Resurrection
+            return;
+        me.removeAura(me.self, 29266);
+        me.standState(StandState.stand);
+        steps.after(Step.rise, 2.seconds);
+    }
+
+    void on(ref CreatureContext me, Step step)
+    {
+        raised = true;
+        me.unitFlags(UnitFlag.uninteractible, set: false);
+        me.unitFlags(UnitFlag.immuneToPlayer, set: false);
+        me.melee(on: true);
+        me.combatMovement(on: true);
+        me.reactState(Reaction.aggressive);
+        me.resetThreat();
+        me.deathPrevention(on: false);
+        phase.go(this, me, Phase.fighting);
+        me.zoneCombat();
+    }
+}
+
+@creature("boss_thaladred_the_darkener")
+struct Thaladred
+{
+    mixin KaelAdvisor;
+    enum int aggroLine = 20905, deathLine = 20904;
+    static immutable Ability[] abilities = [
+        { label: "gaze", spell: 40373, aim: Aim.self, first: span(1), every: span(8000, 18_000), triggered: true,
+          phases: inPhases(Phase.fighting) },
+        { label: "rend", spell: 36965, aim: Aim.victim, first: span(4000, 8000), every: span(7000, 12_000),
+          phases: inPhases(Phase.fighting) },
+        { label: "silence", spell: 30225, aim: Aim.self, first: span(5000), every: span(7000, 13_000),
+          phases: inPhases(Phase.fighting) },
+        { label: "psychicBlow", spell: 36966, aim: Aim.victim, first: span(25_000), every: span(20_000, 25_000),
+          phases: inPhases(Phase.fighting) },
+    ];
+    Abilities!abilities casts;
+
+    /// His gaze (Trigger Creature Special): on a player, all else forgotten.
+    void castFinished(ref CreatureContext me, uint spell)
+    {
+        if (spell != 40373)
+            return;
+        const target = me.selectTarget(Pick.random, PickFilter.player);
+        if (!target)
+            return;
+        me.resetThreat();
+        me.addThreat(target, 1_000_000);
+        me.sayText(11074, target);
+    }
+}
+
+@creature("boss_lord_sanguinar")
+struct Sanguinar
+{
+    mixin KaelAdvisor;
+    enum int aggroLine = 20859, deathLine = 20858;
+    static immutable Ability[] abilities = [
+        { label: "roar", spell: 44863, aim: Aim.self, first: span(10_000), every: span(30_000),
+          phases: inPhases(Phase.fighting) },
+    ];
+    Abilities!abilities casts;
+
+    void prepare(ref CreatureContext me)
+    {
+        if (!me.hasAura(me.self, 8876))
+            me.castSelf(8876, triggered: true); // Thrash
+    }
+}
+
+@creature("boss_grand_astromancer_capernian")
+struct Capernian
+{
+    mixin KaelAdvisor;
+    enum int aggroLine = 20847, deathLine = 20848;
+    static immutable Ability[] abilities = [
+        { label: "conflagration", spell: 37018, aim: Aim.randomPlayer, first: span(20_000), every: span(16_000, 18_000),
+          phases: inPhases(Phase.fighting) },
+        { label: "arcaneBurst", spell: 36970, aim: Aim.self, first: span(5000), every: span(4000, 6000),
+          when: enemiesWithin(10), phases: inPhases(Phase.fighting) },
+        { label: "fireball", spell: 36971, aim: Aim.victim, first: span(1), every: span(500),
+          phases: inPhases(Phase.fighting) },
+    ];
+    Abilities!abilities casts;
+
+    void prepare(ref CreatureContext me) { me.rangedMode(on: true, 30); }
+}
+
+@creature("boss_master_engineer_telonicus")
+struct Telonicus
+{
+    mixin KaelAdvisor;
+    enum int aggroLine = 20860, deathLine = 20861;
+    static immutable Ability[] abilities = [
+        { label: "bomb", spell: 37036, aim: Aim.victim, first: span(4000), every: span(4000, 5000),
+          phases: inPhases(Phase.fighting) },
+        { label: "remoteToy", spell: 37027, aim: Aim.randomPlayer, first: span(5000), every: span(10_000, 15_000),
+          when: targetLacks(37027), phases: inPhases(Phase.fighting) },
+    ];
+    Abilities!abilities casts;
+
+    void prepare(ref CreatureContext me) { me.rangedMode(on: true, 25); }
+}
+
+@creature("boss_kaelthas")
+struct Kaelthas
+{
+    enum Phase : ubyte { none, advisors, weapons, allAdvisors, solo, transition, ground, gravity }
+    Phases!Phase phase;
+    static immutable Ability[] abilities = [
+        { label: "shockBarrier", spell: 36815, aim: Aim.self, first: span(60_000), every: span(60_000),
+          phases: inPhases(Phase.solo) },
+        { label: "mindControl", spell: 36797, aim: Aim.self, first: span(40_000), every: span(30_000),
+          phases: inPhases(Phase.solo) },
+        { label: "phoenix", spell: 36723, aim: Aim.self, first: span(50_000), every: span(60_000),
+          phases: inPhases(Phase.solo, Phase.ground) },
+        { label: "disruption", spell: 36834, aim: Aim.self, first: span(45_000), every: span(60_000),
+          phases: inPhases(Phase.solo, Phase.ground) },
+        { label: "gravityLapse", spell: 35941, aim: Aim.self, first: span(10_000), every: span(60_000),
+          phases: inPhases(Phase.ground) },
+        { label: "gravityBarrier", spell: 36815, aim: Aim.self, first: span(10_000), every: span(10_000),
+          phases: inPhases(Phase.gravity) },
+        { label: "netherVapor", spell: 35865, aim: Aim.self, first: span(5000), every: span(60_000),
+          phases: inPhases(Phase.gravity) },
+        { label: "netherBeam", spell: 35869, aim: Aim.self, first: span(8000), every: span(2000, 4000),
+          phases: inPhases(Phase.gravity) },
+        // (his filler, last: the others first whenever they are ready)
+        { label: "fireball", spell: 36805, aim: Aim.victim, first: span(1), every: span(500),
+          phases: inPhases(Phase.solo, Phase.ground) },
+    ];
+    Abilities!abilities casts;
+    // own timers: the advisors sent in one by one, the weapons, their rising and his own entry; Pyroblast thrice
+    // after each Shock Barrier; Flame Strike under a player (its trigger summoned here, as Al'ar's patches); his
+    // flight at half health; Gravity Lapse's 35 seconds and the players thrown up (the spell's targets are a
+    // script's).
+    enum Step : ubyte { advisor, weaponsAttack, weaponsEnd, raise, solo, pyroblast, flameStrike, transition,
+        lapseEnd }
+    Schedule!Step steps;
+    ubyte subphase, pyroblasts, transitionStage, advisorsAlive;
+
+    static immutable uint[4] advisors = [thaladred, sanguinar, capernian, telonicus];
+    static immutable int[4] advisorIntro = [19006, 19003, 19004, 19005];
+    static immutable uint[4] advisorWait = [7000, 12_500, 7000, 8400];
+
+    void on(ref CreatureContext me, const ref Spawned e)
+    {
+        Reset nothing;
+        on(me, nothing);
+    }
+
+    void on(ref CreatureContext me, const ref Reset e)
+    {
+        phase.go(this, me, Phase.none);
+        steps.clear();
+        subphase = transitionStage = 0;
+        advisorsAlive = 4;
+        me.combatMovement(on: true);
+        me.melee(on: true);
+        me.flying(on: false);
+        me.rooted(on: false);
+        me.unitFlags(UnitFlag.uninteractible, set: false);
+        clearSummons(me);
+    }
+
+    /// Pulled: his words, his advisors' turn; he is held from the fight.
+    void on(ref CreatureContext me, const ref EnteredCombat e)
+    {
+        if (phase.now != Phase.none)
+            return;
+        me.sayText(20195);
+        phase.go(this, me, Phase.advisors);
+        me.combatMovement(on: false);
+        me.melee(on: false);
+        me.unitFlags(UnitFlag.uninteractible, set: true);
+        me.zoneCombat();
+        steps.after(Step.advisor, 23.seconds);
+    }
+
+    void on(ref CreatureContext me, const ref KilledUnit e)
+    {
+        if (e.victim.isPlayer)
+            me.sayText(20204 + me.random(3));
+    }
+
+    void on(ref CreatureContext me, const ref Died e)
+    {
+        me.sayText(20207);
+        clearSummons(me);
+    }
+
+    void on(ref CreatureContext me, const ref Signal e)
+    {
+        if (e.id == advisorDown && phase.now == Phase.advisors)
+            steps.after(Step.advisor, (e.value == telonicus ? 3000 : 1000).msecs);
+        else if (e.id == advisorDied && advisorsAlive && --advisorsAlive == 0 && phase.now == Phase.allAdvisors)
+            steps.after(Step.solo, 3.seconds);
+        else if (e.id == advisorEvaded)
+            me.evade();
+    }
+
+    void on(ref CreatureContext me, const ref Damaged e)
+    {
+        if (phase.now == Phase.solo && e.crossed(50))
+        {
+            phase.go(this, me, Phase.transition);
+            steps.clear();
+            me.interrupt();
+            me.combatMovement(on: false);
+            me.melee(on: false);
+            me.moveNow(kaelCentre, 1);
+        }
+    }
+
+    void on(ref CreatureContext me, const ref CreatureCastFinished e)
+    {
+        switch (e.spell)
+        {
+        case 36815: // Shock Barrier: three Pyroblasts
+            if (phase.now == Phase.solo)
+            {
+                pyroblasts = 0;
+                steps.after(Step.pyroblast, 1.msecs);
+            }
+            break;
+        case 36797: me.sayText(me.random(2) ? 20202 : 18259); break; // Mind Control
+        case 36723: me.sayText(me.random(2) ? 20201 : 20200); break; // Phoenix
+        case 35941: // Gravity Lapse: each player thrown up; 35 seconds of it
+            gravityLapse(me);
+            break;
+        case 35865: // Summon Nether Vapor: its four summons
+            foreach (spell; 35_861 .. 35_865)
+                me.castSelf(spell, triggered: true);
+            break;
+        case 35869: // Nether Beam: its bolt at up to five players
+            netherBeam(me);
+            break;
+        default: break;
+        }
+    }
+
+    void on(ref CreatureContext me, const ref MovementDone e)
+    {
+        if (e.point == 1) // in the middle: his words; the power gathers
+        {
+            me.sayText(20208);
+            me.unitFlags(UnitFlag.uninteractible, set: true);
+            transitionStage = 0;
+            steps.after(Step.transition, 2.seconds);
+        }
+        else if (e.point == 3) // landed: the fight again
+        {
+            me.flying(on: false);
+            me.unitFlags(UnitFlag.uninteractible, set: false);
+            me.interrupt(); // (what he channeled aloft)
+            me.removeAura(me.self, 36187);
+            me.combatMovement(on: true);
+            me.melee(on: true);
+            phase.go(this, me, Phase.ground);
+            steps.after(Step.flameStrike, 30.seconds);
+        }
+    }
+
+    void on(ref CreatureContext me, Step step)
+    {
+        final switch (step)
+        {
+        case Step.advisor: advisorStep(me); break;
+        case Step.weaponsAttack: // the weapons at the players
+            EntityRef[4] found;
+            foreach (entry; kaelWeapons)
+                foreach (weapon; found[0 .. me.creaturesNearby(entry, 80, found[])])
+                {
+                    const target = me.selectTarget(Pick.random, PickFilter.player);
+                    if (target)
+                        me.attack(weapon, target);
+                }
+            break;
+        case Step.weaponsEnd: // all his advisors again
+            me.sayText(19060);
+            phase.go(this, me, Phase.allAdvisors);
+            steps.after(Step.raise, 6.seconds);
+            break;
+        case Step.raise:
+            me.castSelf(36450); // Resurrection
+            steps.after(Step.solo, 180.seconds);
+            break;
+        case Step.solo: // he takes matters into his own hands
+            if (phase.now != Phase.allAdvisors)
+                break;
+            me.sayText(19195);
+            me.unitFlags(UnitFlag.uninteractible, set: false);
+            me.resetThreat();
+            me.combatMovement(on: true);
+            me.melee(on: true);
+            phase.go(this, me, Phase.solo);
+            steps.after(Step.flameStrike, 30.seconds);
+            break;
+        case Step.pyroblast:
+            if (me.castSpell(36819, me.victim) == ActionResult.ok)
+            {
+                me.sayText(20775);
+                if (++pyroblasts < 3)
+                    steps.after(Step.pyroblast, 4500.msecs);
+            }
+            else
+                steps.after(Step.pyroblast, 500.msecs);
+            break;
+        case Step.flameStrike: // a Flame Strike under a player
+            const target = me.selectTarget(Pick.random, PickFilter.player);
+            Location at;
+            if (target && me.locationOf(target, at))
+            {
+                const trigger = me.summon(21369, at, 20_000);
+                if (trigger)
+                    me.castAs(trigger, 36730, trigger, triggered: true);
+            }
+            steps.after(Step.flameStrike, (phase.now == Phase.solo ? 30 : 60).seconds);
+            break;
+        case Step.transition: transitionStep(me); break;
+        case Step.lapseEnd:
+            me.rooted(on: false);
+            me.melee(on: true);
+            me.combatMovement(on: true);
+            EntityRef[8] vapors;
+            foreach (vapor; vapors[0 .. me.creaturesNearby(21002, 100, vapors[])])
+                me.despawn(vapor);
+            phase.go(this, me, Phase.ground);
+            casts.reset!"gravityLapse"(54_000);
+            casts.reset!"phoenix"(30_000 + me.random(5001));
+            casts.reset!"disruption"(20_000 + me.random(5001));
+            break;
+        }
+    }
+
+    /// His words for each advisor, and each sent in; then his weapons.
+    private void advisorStep(ref CreatureContext me)
+    {
+        if (phase.now != Phase.advisors)
+            return;
+        const i = subphase / 2;
+        if (subphase == 8)
+        {
+            me.sayText(19053);
+            foreach (spell; 36_958 .. 36_965) // Summon Weapon A-G
+                me.castSelf(spell, triggered: true);
+            phase.go(this, me, Phase.weapons);
+            steps.after(Step.weaponsAttack, 2.seconds);
+            steps.after(Step.weaponsEnd, 120.seconds);
+        }
+        else if (subphase % 2 == 0)
+        {
+            me.sayText(advisorIntro[i]);
+            steps.after(Step.advisor, advisorWait[i].msecs);
+        }
+        else
+        {
+            const advisor = me.creatureNearby(advisors[i], 100);
+            if (advisor)
+                me.signal(advisor, advisorWake);
+        }
+        ++subphase;
+    }
+
+    /// His flight: the power gathered, up, the explosion, full power, down.
+    private void transitionStep(ref CreatureContext me)
+    {
+        switch (transitionStage++)
+        {
+        case 0:
+            me.castSelf(36091, triggered: true); // Kael Gaining Power
+            steps.after(Step.transition, 1.seconds);
+            break;
+        case 1:
+            me.flying(on: true);
+            me.moveNow(kaelFlight, 2);
+            steps.after(Step.transition, 16.seconds);
+            break;
+        case 2:
+            me.removeAura(me.self, 36091);
+            me.castSelf(36092, triggered: true); // Kael Explodes
+            static immutable uint[3] statues = [184597, 184596, 184069];
+            foreach (entry; statues)
+            {
+                const statue = me.objectNearby(entry, 120);
+                if (statue)
+                    me.useObject(statue);
+            }
+            steps.after(Step.transition, 13_500.msecs);
+            break;
+        case 3:
+            me.castSelf(36187, triggered: true); // Kael Full Power
+            steps.after(Step.transition, 3500.msecs);
+            break;
+        default:
+            me.moveNow(kaelLand, 3);
+            break;
+        }
+    }
+
+    /// Each player near thrown up into the air, its own spot (Gravity Lapse's teleports, 35966-35990), floating;
+    /// his phoenixes banished; he is held in place 35 seconds.
+    private void gravityLapse(ref CreatureContext me)
+    {
+        me.sayText(me.random(2) ? 20198 : 20199);
+        me.castSelf(36815, triggered: true); // Shock Barrier
+        me.castSelf(40370, triggered: true); // Banish (his phoenixes)
+        EntityRef[40] found;
+        uint n;
+        foreach (player; found[0 .. me.threatList(found[])])
+            if (player.isPlayer && n < 25)
+            {
+                me.castSpell(35966 + n++, player, triggered: true);
+                me.castAs(player, 34480, player, triggered: true); // its knockback
+                me.castAs(player, 39432, player, triggered: true); // its flight
+            }
+        me.rooted(on: true);
+        me.melee(on: false);
+        me.combatMovement(on: false);
+        phase.go(this, me, Phase.gravity);
+        steps.after(Step.lapseEnd, 35.seconds);
+    }
+
+    /// Nether Beam's bolts (35873) at up to five of the players he fights, chosen at random.
+    private void netherBeam(ref CreatureContext me)
+    {
+        EntityRef[40] found;
+        EntityRef[5] chosen;
+        uint n;
+        foreach (who; found[0 .. me.threatList(found[])])
+            if (who.isPlayer)
+            {
+                const slot = n < chosen.length ? n : me.random(n + 1);
+                if (slot < chosen.length)
+                    chosen[slot] = who;
+                ++n;
+            }
+        foreach (who; chosen[0 .. n < chosen.length ? n : chosen.length])
+            me.castSpell(35873, who, triggered: true);
+    }
+
+    /// His summons gone: the weapons, phoenixes, Flame Strikes, Nether Vapor.
+    private void clearSummons(ref CreatureContext me)
+    {
+        static immutable uint[5] others = [21362, 21364, 21369, 21002, 0];
+        EntityRef[8] found;
+        foreach (entry; kaelWeapons[] ~ others[0 .. 4])
+            foreach (add; found[0 .. me.creaturesNearby(entry, 150, found[])])
+                me.despawn(add);
+    }
+}
+
+/// Kael'thas's Mind Control (36797): up to three players near, never his victim (CMaNGOS-tbc's three); each charmed
+/// also takes its other half (36798).
+@spell("spell_kaelthas_mind_control") @spellIds(36797)
+struct KaelMindControl
+{
+    void on(ref SpellContext it, const ref TargetChecked e)
+    {
+        it.keepAtMost(3);
+        if (!e.target.isPlayer || e.target == it.victimOf(e.caster))
+            it.exclude();
+    }
+
+    void on(ref SpellContext it, const ref AuraApplied e)
+    {
+        it.castSpell(e.target, 36798, e.target, triggered: true);
+    }
+
+    void on(ref SpellContext it, const ref AuraEnded e)
+    {
+        it.removeAura(e.target, 36798);
+    }
+}
+
+/// His Pyroblast (36819): only at his victim.
+@spell("spell_kaelthas_pyroblast") @spellIds(36819)
+struct KaelPyroblast
+{
+    void on(ref SpellContext it, const ref TargetChecked e)
+    {
+        const victim = it.victimOf(e.caster);
+        if (victim && e.target != victim)
+            it.exclude();
+    }
+}
+
+/// Flame Strike's mark (36730) run out: the strike (36731), the trigger gone ten seconds on.
+@spell("spell_kaelthas_flame_strike") @spellIds(36730)
+struct KaelFlameStrike
+{
+    void on(ref SpellContext it, const ref AuraEnded e)
+    {
+        it.castSpell(e.target, 36731, e.target, triggered: true);
+        it.despawn(e.target, 10_000);
+    }
+}
+
+@creature("npc_nether_vapor")
+struct NetherVapor
+{
+    void on(ref CreatureContext me, const ref Spawned e)
+    {
+        me.reactState(Reaction.passive);
+        me.castSelf(35858, triggered: true); // Nether Vapor (its damage)
+        me.castSelf(35879, triggered: true);
+        me.castSelf(45960, triggered: true); // Nether Vapor Lightning
     }
 }

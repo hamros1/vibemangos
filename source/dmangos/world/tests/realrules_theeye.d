@@ -120,13 +120,73 @@ private void solarian(WorldData data, ClientData client)
     assert(state == EncounterState.done, format("the fight is won, not %s", state));
 }
 
+/// Kael'thas Sunstrider: his words as he is pulled; each advisor sent in after his words, its first death prevented
+/// (lying as dead) and the next sent in; his seven weapons; all four raised by his Resurrection; their deaths, and
+/// his own entry; Fireball; under half his flight (to the middle, his words, up, down again); Gravity Lapse throwing
+/// the players up; his death, and the fight won.
+private void kaelthas(WorldData data, ClientData client)
+{
+    import std.format : format;
+
+    auto party = new Party(data, client, theEye, Position(770, 0, 46.8));
+    party.keepAtFullHealth = party.lastingHealth = true;
+    auto kael = party.mobs(19622)[0];
+    assert(kael.ai.behaviourName == "boss_kaelthas");
+    allHit(party, kael, 1);
+    party.waitUntil(() => party.heard(20195), 3, "his words as he is pulled");
+    static immutable uint[4] advisors = [20064, 20060, 20062, 20063];
+    static immutable uint[4] intros = [19006, 19003, 19004, 19005];
+    foreach (i, entry; advisors)
+    {
+        party.waitUntil(() => party.heard(intros[i]), 30, format("his words for advisor %s", entry));
+        auto advisor = party.mobs(entry)[0];
+        party.waitUntil(() => advisor.ai.hostInCombat(), 16, format("advisor %s sent in", entry));
+        party.hit(advisor, advisor.values.health);
+        party.tick();
+        assert(advisor.alive, format("advisor %s lies as dead", entry));
+        party.waitUntil(() => advisor.auras.find(29266) !is null, 2, format("advisor %s feigning", entry));
+    }
+    party.waitUntil(() => party.heard(19053), 6, "his weapons, his words");
+    party.waitUntil(() => party.mobs(21272).length == 1, 3, "the Warp Slicer");
+    foreach (entry; [21268, 21269, 21270, 21271, 21272, 21273, 21274])
+        foreach (weapon; party.mobs(entry))
+            party.hit(weapon, weapon.values.health);
+    party.waitUntil(() => party.heard(19060), 125, "all his advisors again");
+    party.waitUntil(() => party.sawCast(36450), 10, "Resurrection");
+    party.waitUntil(() => party.mobs(20064)[0].auras.find(29266) is null, 4, "the advisors raised");
+    party.tick(); party.tick(); party.tick();
+    foreach (entry; advisors)
+        party.waitUntil(() {
+            auto advisor = party.mobs(entry)[0];
+            if (advisor.alive)
+                party.hit(advisor, advisor.values.health);
+            return !advisor.alive;
+        }, 6, format("advisor %s dies for good", entry));
+    party.waitUntil(() => party.heard(19195), 6, "his own entry");
+    party.waitUntil(() => party.sawCast(36805), 8, "Fireball");
+    party.hit(kael, kael.values.health - kael.values.maxHealth * 45 / 100);
+    party.waitUntil(() => party.heard(20208), 15, "in the middle, his words");
+    party.waitUntil(() => party.sawCast(36092), 25, "the explosion");
+    party.waitUntil(() => kael.auras.find(36187) is null && party.sawCast(36187), 25, "full power, then down");
+    party.waitUntil(() => party.sawCast(35941), 15, "Gravity Lapse");
+    party.waitUntil(() => party.players[0].character.state.auras.find(39432) !is null, 2, "the players floating");
+    party.waitUntil(() {
+        party.hit(kael, kael.values.health);
+        return !kael.alive;
+    }, 40, "his death");
+    party.waitUntil(() => party.heard(20207), 2, "his last words");
+    party.tick();
+    const state = party.world.askDungeon(party.map.instanceId, EntityRef.init, 19622);
+    assert(state == EncounterState.done, format("the fight is won, not %s", state));
+}
+
 void checkTheEye(WorldData data, ClientData client)
 {
     import core.exception : AssertError;
     import std.stdio : stderr;
 
     bool passed = true;
-    foreach (check; [&alar, &voidReaver, &solarian])
+    foreach (check; [&alar, &voidReaver, &solarian, &kaelthas])
         try
             check(data, client);
         catch (AssertError e)
