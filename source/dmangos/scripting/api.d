@@ -1803,6 +1803,9 @@ interface SpellHost
     EntityRef hostVictimOf(EntityRef creature);
     ActionResult hostKnockBack(EntityRef who, float angle, float speed, float vertical);
     ActionResult hostTurn(EntityRef who, float by);
+    ActionResult hostForceReaction(EntityRef player, uint faction, ubyte rank, bool on);
+    ActionResult hostSetFactionOf(EntityRef creature, uint faction);
+    size_t hostCreaturesNearby(EntityRef of, uint entry, float range, EntityRef[] into);
     uint hostAuraCount(EntityRef who, uint spell);
     ActionResult hostInterruptOf(EntityRef who);
 }
@@ -2008,6 +2011,22 @@ struct SpellContext
     /// `who`, a creature, turns `by` radians where it stands (counterclockwise; the Lurker Below's Spout: a 72nd
     /// of a circle each tick); `notAllowed` for any other.
     ActionResult turn(EntityRef who, float by) { return host.hostTurn(who, by); }
+
+    /// `player` takes `rank` (`ReputationRank`: 1 hostile) towards `faction`, whatever its standing, or no longer
+    /// (`SPELL_AURA_FORCE_REACTION`'s way: Leotheras's inner demons, each set against its player alone).
+    ActionResult forceReaction(EntityRef player, uint faction, ubyte rank, bool on)
+    {
+        return host.hostForceReaction(player, faction, rank, on);
+    }
+
+    /// A creature takes faction template `faction`.
+    ActionResult setFaction(EntityRef creature, uint faction) { return host.hostSetFactionOf(creature, faction); }
+
+    /// The living creatures of `entry` within `range` of the creature `of`, into `into`: how many.
+    size_t creaturesNearby(EntityRef of, uint entry, float range, EntityRef[] into)
+    {
+        return host.hostCreaturesNearby(of, entry, range, into);
+    }
 
     /// For `CastChecked`: the cast fails, for `reason`.
     void refuse(CastRefusal reason = CastRefusal.badTargets)

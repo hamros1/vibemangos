@@ -176,13 +176,50 @@ private void lurkerBelow(WorldData data, ClientData client)
     assert(state == EncounterState.done, format("the fight is won, not %s", state));
 }
 
+/// Leotheras the Blind: banished until his three Spellbinders die; freed, his line and the fight; Whirlwind; at a
+/// minute his demon form (Chaos Blast, and Insidious Whisper: an inner demon for each player but his victim, set
+/// against it alone); under 15% he kneels, then his shadow; his death clears the whispers and ends the fight.
+private void leotheras(WorldData data, ClientData client)
+{
+    import std.format : format;
+
+    auto party = new Party(data, client, serpentshrine, Position(360, -438, 29.6));
+    party.keepAtFullHealth = party.lastingHealth = true;
+    auto boss = party.mobs(21215)[0];
+    assert(boss.ai.behaviourName == "boss_leotheras_the_blind");
+    party.waitUntil(() => boss.auras.find(37546) !is null, 3, "banished out of a fight");
+    foreach (binder; party.mobs(21806))
+        party.hit(binder, binder.values.health);
+    party.waitUntil(() => party.heard(19596) && boss.ai.hostInCombat(), 3, "freed, he fights");
+    party.waitUntil(() => party.sawCast(37640), 20, "Whirlwind");
+    party.waitUntil(() => party.sawCast(37673) && party.heard(19595), 45, "his demon form at a minute");
+    party.waitUntil(() => party.sawCast(37674), 4, "Chaos Blast");
+    party.waitUntil(() => party.heard(19597), 22, "Insidious Whisper");
+    party.waitUntil(() => party.mobs(21857).length == 2, 4, "inner demons for two at the cast's end");
+    foreach (demon; party.mobs(21857))
+    {
+        const on = demon.ai.hostVictim();
+        assert(on.isPlayer && on != boss.ai.hostVictim(), "each demon after a whispered player, not his victim");
+        assert(party.map.unit(on.guid).hasAuraOf(37676), "its player whispered");
+    }
+    party.hit(boss, boss.values.health * 9 / 10);
+    party.waitUntil(() => party.heard(19501), 3, "under 15%, his demon torn away");
+    party.waitUntil(() => party.mobs(21875).length == 1, 13, "his shadow");
+    party.hit(boss, boss.values.health);
+    party.waitUntil(() => party.heard(19999), 3, "his death line");
+    party.tick();
+    assert(party.mobs(21857).length == 0, "the demons gone");
+    const state = party.world.askDungeon(party.map.instanceId, EntityRef.init, 21215);
+    assert(state == EncounterState.done, format("the fight is won, not %s", state));
+}
+
 void checkSerpentshrine(WorldData data, ClientData client)
 {
     import core.exception : AssertError;
     import std.stdio : stderr;
 
     bool passed = true;
-    foreach (check; [&hydross, &lurkerBelow, &morogrim, &karathress])
+    foreach (check; [&hydross, &lurkerBelow, &leotheras, &morogrim, &karathress])
         try
             check(data, client);
         catch (AssertError e)

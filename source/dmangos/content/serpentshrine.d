@@ -1,5 +1,5 @@
-/// Serpentshrine Cavern (map 548): Hydross the Unstable, the Lurker Below, Morogrim Tidewalker, Fathom-Lord
-/// Karathress.
+/// Serpentshrine Cavern (map 548): Hydross the Unstable, the Lurker Below, Leotheras the Blind, Morogrim Tidewalker,
+/// Fathom-Lord Karathress.
 ///
 /// Facts from CMaNGOS-tbc's `instance_serpent_shrine` and `boss_hydross_the_unstable` (his spell lists 2121601-3 in
 /// the world database), and 2.4.3's Spell.dbc (each spell below is there, and in 3.3.5a's, but for the spawns'
@@ -26,7 +26,7 @@ enum : uint
 {
     hydross = 21216, lurker = 21217, leotheras = 21215, karathress = 21214, morogrim = 21213, vashj = 21212,
     pureSpawn = 22035, taintedSpawn = 22036, beamHelper = 21933, fieldHelper = 21934, murloc = 21920,
-    strangePool = 184956,
+    strangePool = 184956, spellbinder = 21806, innerDemon = 21857,
 }
 
 /// The fights, in the order of their states.
@@ -47,13 +47,21 @@ int fightOf(uint entry)
     }
 }
 
-enum Tag lurkerFished = tag!"serpentshrine.lurker_fished", lurkerFight = tag!"serpentshrine.lurker_fight";
+enum Tag lurkerFished = tag!"serpentshrine.lurker_fished", lurkerFight = tag!"serpentshrine.lurker_fight",
+    leotherasFreed = tag!"serpentshrine.leotheras_freed", whirlRetarget = tag!"serpentshrine.whirl_retarget";
 
 @instance("instance_serpent_shrine")
 struct Serpentshrine
 {
     EncounterState[Fight.max + 1] fights;
-    @transient EntityRef pool;
+    @transient EntityRef pool, leo;
+    ubyte spellbindersDead; // (Leotheras's: the third frees him)
+
+    void on(ref InstanceContext copy, const ref CreatureLoaded e)
+    {
+        if (e.creature.entry == leotheras)
+            leo = e.creature;
+    }
 
     void on(ref InstanceContext copy, const ref ObjectLoaded e)
     {
@@ -98,12 +106,19 @@ struct Serpentshrine
     void on(ref InstanceContext copy, const ref CreatureEvaded e)
     {
         set(copy, fightOf(e.creature.entry), EncounterState.failed);
+        if (e.creature.entry == leotheras) // (his Spellbinders back, to free him again)
+        {
+            copy.respawnKilled(spellbinder);
+            spellbindersDead = 0;
+        }
         if (e.creature.entry == lurker) // (the pool back, for another cast)
             copy.respawnObject(strangePool);
     }
     void on(ref InstanceContext copy, const ref CreatureDied e)
     {
         const entry = e.creature.entry;
+        if (entry == spellbinder && ++spellbindersDead == 3)
+            copy.signal(leo, leotherasFreed);
         if (entry == hydross || entry == lurker || entry == leotheras || entry == karathress || entry == morogrim
             || entry == vashj)
             set(copy, fightOf(entry), EncounterState.done);
@@ -891,5 +906,295 @@ struct SpoutTurning
 
         it.turn(e.target, (it.spellId == 37429 ? 2 : -2) * PI / 72);
         it.castSpell(e.target, 37433, e.target);
+    }
+}
+
+/// Leotheras's room: CMaNGOS's leash, a box about it.
+private bool beyondLeotherasLeash(Location at)
+{
+    return !(at.x > 290.0f && at.x < 411.0f && at.y > -526.0f && at.y < -299.0f);
+}
+
+@creature("boss_leotheras_the_blind")
+struct Leotheras
+{
+    enum Phase : ubyte { human, demon, kneeling, last }
+    Phases!Phase phase;
+    static immutable Ability[] abilities = [
+        { label: "berserk", spell: 27680, aim: Aim.self, first: span(600_000) },
+        { label: "whirlwind", spell: 37640, aim: Aim.self, first: span(18_000), every: span(32_000),
+          phases: inPhases(Phase.human, Phase.last) },
+        { label: "chaosBlast", spell: 37674, aim: Aim.victim, first: span(100), every: span(2000, 3000),
+          phases: inPhases(Phase.demon) },
+        { label: "insidiousWhisper", spell: 37676, aim: Aim.self, first: span(20_000), say: 19597,
+          phases: inPhases(Phase.demon) }, // "We all have our demons...."
+    ];
+    Abilities!abilities casts;
+    bool awake;
+    // own timers: his banishment out of a fight; Metamorphosis each minute (and back); kneeling eleven seconds as
+    // his demon is torn from him; his room's leash.
+    enum Step : ubyte { banish, metamorphosis, rise, leash }
+    Schedule!Step steps;
+
+    void on(ref CreatureContext me, const ref Reset e)
+    {
+        phase.go(this, me, Phase.human);
+        steps.clear();
+        awake = false;
+        me.reactState(Reaction.passive);
+        me.unitFlags(UnitFlag.immuneToPlayer, set: true);
+        me.restoreEquipment();
+        me.rangedMode(on: false);
+        steps.after(Step.banish, 1.seconds);
+    }
+    void on(ref CreatureContext me, const ref Spawned e) { steps.after(Step.banish, 1.seconds); }
+
+    /// The third Greyheart Spellbinder dead: his banishment ends. A whirl's: his threat gone, a player at random
+    /// much hated.
+    void on(ref CreatureContext me, const ref Signal e)
+    {
+        if (e.id == whirlRetarget)
+        {
+            me.resetThreat();
+            const target = me.selectTarget(Pick.random, PickFilter.player);
+            if (target != EntityRef.init)
+                me.addThreat(target, 100_000);
+            return;
+        }
+        if (e.id != leotherasFreed || awake)
+            return;
+        awake = true;
+        steps.cancel(Step.banish);
+        me.removeAura(me.self, 37546);
+        me.standState(StandState.stand);
+        me.unitFlags(UnitFlag.immuneToPlayer, set: false);
+        me.reactState(Reaction.aggressive);
+        me.sayText(19596); // "Finally, my banishment ends!"
+        me.zoneCombat();
+        me.resetThreat();
+    }
+
+    void on(ref CreatureContext me, const ref EnteredCombat e)
+    {
+        steps.after(Step.metamorphosis, 60.seconds);
+        steps.after(Step.leash, 1.seconds);
+    }
+
+    void on(ref CreatureContext me, const ref KilledUnit e)
+    {
+        if (e.victim.isPlayer)
+            me.sayText((phase.now == Phase.demon ? 19993 : 19996) + me.random(3));
+    }
+
+    void on(ref CreatureContext me, const ref Died e)
+    {
+        me.sayText(19999); // "You cannot kill me, fools! I'll be back..."
+        me.castSelf(37750, triggered: true); // Clear Consuming Madness
+    }
+
+    void on(ref CreatureContext me, const ref Evaded e) { me.castSelf(37750, triggered: true); }
+
+    /// Whirlwind: on a player at random, much hated (CMaNGOS's 100000).
+    void on(ref CreatureContext me, const ref CreatureCastFinished e)
+    {
+        if (e.spell != 37640)
+            return;
+        const target = me.selectTarget(Pick.random, PickFilter.player);
+        if (target != EntityRef.init)
+            me.addThreat(target, 100_000);
+    }
+
+    /// Under 15%: his demon torn from him, he kneels.
+    void on(ref CreatureContext me, const ref Damaged e)
+    {
+        if (e.after >= 15 || phase.now == Phase.kneeling || phase.now == Phase.last)
+            return;
+        me.removeAura(me.self, 37640);
+        me.sayText(19501); // "No... no! What have you done? I am the master!..."
+        if (phase.now == Phase.demon)
+        {
+            me.interrupt();
+            me.removeAura(me.self, 37673);
+            me.restoreEquipment();
+            me.rangedMode(on: false);
+            me.resetThreat();
+        }
+        phase.go(this, me, Phase.kneeling);
+        steps.cancel(Step.metamorphosis);
+        me.melee(on: false);
+        me.combatMovement(on: false);
+        me.holdFacing(on: true);
+        me.unitFlags(UnitFlag.uninteractible, set: true);
+        me.standState(StandState.kneel);
+        steps.after(Step.rise, 11.seconds);
+    }
+
+    void on(ref CreatureContext me, Step step)
+    {
+        final switch (step)
+        {
+        case Step.banish:
+            if (!me.inCombat && !awake)
+                me.castSelf(37546); // Banish
+            break;
+        case Step.metamorphosis:
+            if (phase.now == Phase.human)
+                toDemon(me);
+            else if (phase.now == Phase.demon)
+                toHuman(me);
+            steps.after(Step.metamorphosis, 60.seconds);
+            break;
+        case Step.rise: // his shadow, and he fights on as himself
+            me.summon(21875, me.location, 0, me.victim); // Shadow of Leotheras
+            me.unitFlags(UnitFlag.uninteractible, set: false);
+            me.standState(StandState.stand);
+            me.melee(on: true);
+            me.combatMovement(on: true);
+            me.holdFacing(on: false);
+            phase.go(this, me, Phase.last);
+            casts.reset!"whirlwind"(1000 + me.random(9001));
+            break;
+        case Step.leash:
+            if (beyondLeotherasLeash(me.location))
+            {
+                me.evade();
+                return;
+            }
+            steps.after(Step.leash, 1.seconds);
+            break;
+        }
+    }
+
+    private void toDemon(ref CreatureContext me)
+    {
+        if (me.castSelf(37673) != ActionResult.ok) // Metamorphosis
+            return;
+        me.removeAura(me.self, 37640);
+        me.sayText(19595); // "Be gone, trifling elf. I am in control now!"
+        me.equip(0, 0, 0);
+        me.rangedMode(on: true, 35);
+        me.resetThreat();
+        phase.go(this, me, Phase.demon);
+    }
+
+    private void toHuman(ref CreatureContext me)
+    {
+        me.interrupt();
+        me.removeAura(me.self, 37673);
+        me.restoreEquipment();
+        me.rangedMode(on: false);
+        me.resetThreat();
+        phase.go(this, me, Phase.human);
+        casts.reset!"whirlwind"(1000 + me.random(9001));
+    }
+}
+
+/// An inner demon: it fights its player alone (its faction one only its player is set against), Shadow Bolts; its
+/// death by its player ends that player's Insidious Whisper.
+@creature("npc_inner_demon")
+struct InnerDemon
+{
+    static immutable Ability[] abilities = [
+        { label: "shadowBolt", spell: 39309, aim: Aim.victim, first: span(6100, 8400), every: span(7900, 12_500) },
+    ];
+    Abilities!abilities casts;
+    EntityRef player;
+
+    void on(ref CreatureContext me, const ref Spawned e)
+    {
+        me.castSelf(37716, triggered: true); // Demon Link
+    }
+
+    void on(ref CreatureContext me, const ref EnteredCombat e)
+    {
+        if (player == EntityRef.init)
+            player = me.victim;
+    }
+
+    void on(ref CreatureContext me, const ref Died e)
+    {
+        if (player != EntityRef.init && (e.killer == player || e.killer == me.self))
+            me.removeAura(player, 37676);
+    }
+}
+
+/// Insidious Whisper (37676): at most four, not his victim, not one he controls; each its inner demon, set against
+/// it alone (its own faction, one of five); its time out, Leotheras takes its mind (Consuming Madness).
+@spell("spell_insidious_whisper") @spellIds(37676)
+struct InsidiousWhisper
+{
+    void on(ref SpellContext it, const ref TargetChecked e)
+    {
+        it.keepAtMost(4);
+        if (e.target == it.victimOf(e.caster) || !e.target.isPlayer || !it.playerControlled(e.target))
+            it.exclude();
+    }
+
+    void on(ref SpellContext it, const ref AuraApplied e)
+    {
+        if (!e.target.isPlayer)
+            return;
+        EntityRef[8] demons;
+        const n = it.creaturesNearby(e.caster, innerDemon, 150, demons[]) % 5;
+        auto at = it.location(e.target);
+        at.x += 2;
+        const demon = it.summon(innerDemon, at, 0, e.target);
+        it.setFaction(demon, 1829 + cast(uint) n);
+        it.addThreat(demon, e.target, 50_000);
+        it.forceReaction(e.target, 1018 + cast(uint) n, 1, on: true); // (hostile)
+        it.setAuraValue(e.target, 37676, 1018 + cast(int) n);
+    }
+
+    void on(ref SpellContext it, const ref AuraEnded e)
+    {
+        if (e.value)
+            it.forceReaction(e.target, e.value, 1, on: false);
+        if (e.expired && it.inCombat(e.caster))
+        {
+            it.castSpell(e.caster, 37749, e.target); // Consuming Madness
+            it.modifyThreat(e.caster, e.target, -100);
+        }
+    }
+}
+
+/// Clear Consuming Madness (37750): the whispers end, those whose minds he took die with him, the demons go.
+@spell("spell_clear_consuming_madness") @spellIds(37750)
+struct ClearConsumingMadness
+{
+    void on(ref SpellContext it, const ref EffectHit e)
+    {
+        if (e.effect != 1)
+            return;
+        it.removeAura(e.target, 37676);
+        if (it.hasAura(e.target, 37749))
+        {
+            it.removeAura(e.target, 37749);
+            it.damage(e.target, it.health(e.target));
+        }
+        if (it.hasAura(e.target, 37716) && !e.target.isPlayer)
+            it.despawn(e.target);
+    }
+}
+
+/// Leotheras's Whirlwind: as it ends his threat is gone (37640); each whirl one in three his threat is gone and a
+/// player at random much hated (37641).
+@spell("spell_leotheras_whirlwind_aura") @spellIds(37640)
+struct LeotherasWhirlwind
+{
+    void on(ref SpellContext it, const ref AuraEnded e)
+    {
+        it.modifyThreat(e.target, EntityRef.init, -100);
+    }
+}
+
+/// ditto
+@spell("spell_leotheras_whirlwind_proc") @spellIds(37641)
+struct LeotherasWhirl
+{
+    void on(ref SpellContext it, const ref EffectHit e)
+    {
+        if (e.effect != 2 || it.random(3) != 0 || !it.hasAura(e.caster, 37640))
+            return;
+        it.signal(e.caster, whirlRetarget);
     }
 }

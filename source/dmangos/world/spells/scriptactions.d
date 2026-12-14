@@ -263,6 +263,22 @@ ActionResult knockBack(Map map, EntityRef who, float angle, float speed, float v
     return ActionResult.ok;
 }
 
+/// `player` takes `rank` towards `faction`, or no longer (`SpellContext.forceReaction`); `notAllowed` for any other.
+ActionResult forceReaction(Map map, EntityRef player, uint faction, ubyte rank, bool on)
+{
+    import dmangos.world.combat.unit : UnitKind;
+
+    if (map is null)
+        return ActionResult.notHere;
+    auto unit = map.unit(player.guid);
+    if (!unit)
+        return ActionResult.notHere;
+    if (unit.kind != UnitKind.player)
+        return ActionResult.notAllowed;
+    unit.session.reputations.forceReaction(faction, rank, on);
+    return ActionResult.ok;
+}
+
 mixin template SpellScriptActions()
 {
     uint hostAuraCount(EntityRef who, uint spell)
@@ -357,6 +373,26 @@ mixin template SpellScriptActions()
     size_t hostEnemiesNear(EntityRef of, float range, EntityRef[] into)
     {
         return dmangos.world.spells.scriptactions.enemiesNear(scriptWorld(), of, range, into);
+    }
+
+    size_t hostCreaturesNearby(EntityRef of, uint entry, float range, EntityRef[] into)
+    {
+        auto h = dmangos.world.spells.scriptactions.creatureHost(scriptWorld(), of);
+        return h is null ? 0 : h.hostCreaturesNearby(entry, range, into);
+    }
+
+    ActionResult hostSetFactionOf(EntityRef creature, uint faction)
+    {
+        auto h = dmangos.world.spells.scriptactions.creatureHost(scriptWorld(), creature);
+        if (h is null)
+            return ActionResult.notHere;
+        h.hostSetFaction(faction);
+        return ActionResult.ok;
+    }
+
+    ActionResult hostForceReaction(EntityRef player, uint faction, ubyte rank, bool on)
+    {
+        return dmangos.world.spells.scriptactions.forceReaction(scriptWorld(), player, faction, rank, on);
     }
 
     EntityRef hostCreatureNearby(EntityRef of, uint entry, float range)
