@@ -1,5 +1,5 @@
 /// Black Temple (map 564): High Warlord Naj'entus, Supremus, Gurtogg Bloodboil, Mother Shahraz, Teron
-/// Gorefiend.
+/// Gorefiend, the Reliquary of Souls.
 ///
 /// Facts from CMaNGOS-tbc's `instance_black_temple`, `boss_najentus` and `boss_supremus` (its spell code for the
 /// Needle Spine and the Naj'entus Spine), and 2.4.3's Spell.dbc (each spell below is there unless said) and
@@ -36,6 +36,12 @@
 ///   Atrophy), the player immune and in the spirit (Spiritual Vengeance); Berserk at ten minutes; his leash. (Not
 ///   done: his words as players first come in, an area trigger's; Shadow of Death keeping the player alive, and
 ///   lasting through blows: its end is timed in his script.)
+/// - The Reliquary of Souls: players near wake it; three essences in turn, each still for 3.5 seconds then at the
+///   nearest player: Suffering (Aura of Suffering, Enrage, Soul Drain), Desire (Aura of Desire: half of each blow back
+///   on its striker; Rune Shield, Deaden, Spirit Shock every two seconds); each at 1 health back to the Reliquary
+///   (its two lines), gone; then 21 Enslaved Souls, three every 2.4 seconds (Soul Release as each dies), the next
+///   essence 41 seconds on; Anger last (Aura of Anger, Soul Scream, Spite; Seethe
+///   when taunted), whose death wins the fight. An essence lost: all begins again.
 module dmangos.content.blacktemple;
 
 import dmangos.scripting;
@@ -44,12 +50,14 @@ enum : uint
 {
     najentus = 22887, supremus = 22898, najentusSpine = 185584, supremusVolcano = 23085, punchStalker = 23095,
     bloodboil = 22948, shahraz = 22947, teron = 22871, doomBlossom = 23123, shadowyConstruct = 23111,
+    reliquaryOfSouls = 22856, essenceSuffering = 23418, essenceDesire = 23419, essenceAnger = 23420,
+    enslavedSoul = 23469, worldTrigger = 23472,
 }
 
 enum Tag spineDropped = tag!"blacktemple.spine_dropped"; /// an Impaling Spine landed: the player's guid
 enum Tag spinesCleared = tag!"blacktemple.spines_cleared"; /// Naj'entus reset: his spines gone
 
-enum Fight : ubyte { najentus, supremus, bloodboil, shahraz, teron }
+enum Fight : ubyte { najentus, supremus, bloodboil, shahraz, teron, reliquary }
 
 /// The fight of a creature of `entry`; -1 if none.
 int fightOf(uint entry)
@@ -61,6 +69,7 @@ int fightOf(uint entry)
     case bloodboil: return Fight.bloodboil;
     case shahraz: return Fight.shahraz;
     case teron: return Fight.teron;
+    case essenceSuffering, essenceDesire, essenceAnger: return Fight.reliquary; // (the Anger's death wins it)
     default: return -1;
     }
 }
@@ -939,5 +948,362 @@ struct ShadowyConstruct
                 steps.after(Step.atrophy, 500.msecs);
             break;
         }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Reliquary of Souls
+// ---------------------------------------------------------------------------------------------------------------------
+
+enum Tag essenceHome = tag!"blacktemple.essence_home"; /// an essence came back to the Reliquary: its entry
+enum Tag essenceFled = tag!"blacktemple.essence_fled"; /// an essence or a soul lost its fight: all again
+enum Tag soulReleased = tag!"blacktemple.soul_released"; /// an Enslaved Soul died
+
+@creature("boss_reliquary_of_souls")
+struct ReliquaryOfSouls
+{
+    enum Phase : ubyte { idle, suffering, desire, anger, done }
+    // own timers: a look each second for players come near; four seconds on the first essence; three souls every
+    // 2.4 seconds up to 21, the next essence 41 seconds after its last came back.
+    enum Step : ubyte { look, submerge, souls }
+    Schedule!Step steps;
+    Phase phase;
+    ubyte summoned, released;
+
+    void on(ref CreatureContext me, const ref Spawned e)
+    {
+        Reset nothing;
+        on(me, nothing);
+    }
+
+    void on(ref CreatureContext me, const ref Reset e)
+    {
+        phase = Phase.idle;
+        summoned = released = 0;
+        steps.clear();
+        me.removeAura(me.self, 28819);
+        me.standState(StandState.sleep);
+        me.combatMovement(on: false);
+        me.reactState(Reaction.passive);
+        clearSouls(me);
+        steps.after(Step.look, 1.seconds);
+    }
+
+    void on(ref CreatureContext me, Step step)
+    {
+        final switch (step)
+        {
+        case Step.look: // a player within 40 yards: the event begins (CMaNGOS-tbc: in its sight, or its trigger's)
+            EntityRef[1] near;
+            if (phase == Phase.idle && me.playersNear(40, near[]))
+            {
+                phase = Phase.suffering;
+                me.standState(StandState.stand);
+                steps.after(Step.submerge, 4.seconds);
+            }
+            else if (phase == Phase.idle)
+                steps.after(Step.look, 1.seconds);
+            break;
+        case Step.submerge: // the souls gone, the next essence up, it sinks
+            static immutable uint[3] essences = [41488, 41493, 41496];
+            if (phase < Phase.suffering || phase > Phase.anger)
+                break;
+            clearSouls(me);
+            me.castSelf(essences[phase - Phase.suffering], triggered: true);
+            me.castSelf(28819, triggered: true); // Submerge Visual
+            break;
+        case Step.souls:
+            // Summon Enslaved Soul (41537): a World Trigger within 28 yards casts 41538, the soul at it.
+            EntityRef[80] triggers;
+            if (const n = cast(uint) me.creaturesNearby(worldTrigger, 28, triggers[]))
+                foreach (i; 0 .. 3)
+                {
+                    const at = triggers[me.random(n)];
+                    me.castAs(at, 41538, at, triggered: true);
+                }
+            summoned += 3;
+            if (summoned < 21)
+                steps.after(Step.souls, 2400.msecs);
+            break;
+        }
+    }
+
+    void on(ref CreatureContext me, const ref Signal e)
+    {
+        if (e.id == essenceHome && phase >= Phase.suffering && phase < Phase.anger)
+        {
+            phase = cast(Phase)(phase + 1);
+            summoned = released = 0;
+            me.removeAura(me.self, 28819);
+            steps.clear();
+            steps.after(Step.souls, 1.seconds);
+            steps.after(Step.submerge, 41.seconds);
+        }
+        else if (e.id == soulReleased)
+            ++released; // (CMaNGOS-tbc: the next essence four seconds sooner once all 21 died; not done)
+        else if (e.id == essenceFled && phase != Phase.idle && phase != Phase.done)
+        {
+            Reset nothing;
+            on(me, nothing);
+        }
+        else if (e.id == essenceAngerDied)
+        {
+            phase = Phase.done;
+            steps.clear();
+            me.standState(StandState.dead);
+        }
+    }
+
+    private void clearSouls(ref CreatureContext me)
+    {
+        EntityRef[40] found;
+        foreach (soul; found[0 .. me.creaturesNearby(enslavedSoul, 200, found[])])
+            me.despawn(soul);
+    }
+}
+
+enum Tag essenceAngerDied = tag!"blacktemple.essence_anger_died"; /// the Essence of Anger died: the Reliquary done
+
+/// What the three essences share: still for three and a half seconds, then at the nearest player (gone if none);
+/// lost, it is gone and the Reliquary begins again; its room's leash (gone from it above x 660.9 and y 66.9).
+mixin template Essence()
+{
+    // own timers: its wake, and its leash, looked at each second.
+    enum Step : ubyte { wake, leash, spiritShock }
+    Schedule!Step steps;
+    bool home;
+
+    void on(ref CreatureContext me, const ref Spawned e)
+    {
+        me.reactState(Reaction.passive);
+        static if (prevented)
+            me.deathPrevention(on: true);
+        steps.after(Step.wake, 3500.msecs);
+        steps.after(Step.leash, 1.seconds);
+    }
+
+    void on(ref CreatureContext me, Step step)
+    {
+        final switch (step)
+        {
+        case Step.wake:
+            me.reactState(Reaction.aggressive);
+            me.zoneCombat();
+            if (const target = me.selectTarget(Pick.nearest, PickFilter.player))
+                me.attack(target);
+            else
+                flee(me);
+            break;
+        case Step.leash:
+            const at = me.location;
+            if (at.x > 660.9f && at.y > 66.8902f)
+                return flee(me);
+            steps.after(Step.leash, 1.seconds);
+            break;
+        case Step.spiritShock:
+            static if (__traits(hasMember, typeof(this), "spiritShock"))
+                spiritShock(me);
+            break;
+        }
+    }
+
+    void on(ref CreatureContext me, const ref Evaded e) { flee(me); }
+
+    void on(ref CreatureContext me, const ref EnteredCombat e) { entered(me); }
+
+    void on(ref CreatureContext me, const ref KilledUnit e)
+    {
+        if (e.victim.isPlayer)
+            killed(me);
+    }
+
+    void on(ref CreatureContext me, const ref Died e)
+    {
+        static if (__traits(hasMember, typeof(this), "died"))
+            died(me);
+    }
+
+    void on(ref CreatureContext me, const ref SpellHit e)
+    {
+        static if (__traits(hasMember, typeof(this), "spellHit"))
+            spellHit(me, e.spell);
+    }
+
+    private void flee(ref CreatureContext me)
+    {
+        if (const reliquary = me.creatureNearby(reliquaryOfSouls, 200))
+            me.signal(reliquary, essenceFled);
+        me.despawn(me.self);
+    }
+
+    static if (prevented)
+    {
+        /// At 1 health: its fight over, it goes back to the Reliquary (its line), its line there, and is gone.
+        void on(ref CreatureContext me, const ref Damaged e)
+        {
+            static if (__traits(hasMember, typeof(this), "damaged"))
+                damaged(me, e);
+            if (home || e.after > 0)
+                return;
+            home = true;
+            steps.clear();
+            me.interrupt();
+            static immutable uint[5] own = [41292, 41296, 41350, 41431, 41305];
+            foreach (aura; own)
+                me.removeAura(me.self, aura);
+            me.unitFlags(UnitFlag.uninteractible);
+            me.reactState(Reaction.passive);
+            me.combatMovement(on: false);
+            me.sayText(recapLine);
+            Location at;
+            if (const reliquary = me.creatureNearby(reliquaryOfSouls, 200))
+                if (me.locationOf(reliquary, at))
+                    return me.moveNow(at, 1, run: true);
+            me.despawn(me.self);
+        }
+
+        void on(ref CreatureContext me, const ref MovementDone e)
+        {
+            if (e.point != 1 || !home)
+                return;
+            me.sayText(afterLine);
+            if (const reliquary = me.creatureNearby(reliquaryOfSouls, 200))
+                me.signal(reliquary, essenceHome, cast(int) me.self.entry);
+            me.despawn(me.self);
+        }
+    }
+}
+
+@creature("boss_essence_of_suffering")
+struct EssenceOfSuffering
+{
+    enum prevented = true, recapLine = 21764, afterLine = 21765;
+    mixin Essence;
+    static immutable Ability[] abilities = [
+        { label: "enrage", spell: 41305, aim: Aim.self, first: span(45_000), every: span(45_000), say: 21763 },
+        { label: "soulDrain", spell: 41303, aim: Aim.self, first: span(30_000), every: span(22_000) },
+    ];
+    Abilities!abilities casts;
+
+    private void entered(ref CreatureContext me)
+    {
+        me.sayText(21759);
+        me.castSelf(41292, triggered: true); // Aura of Suffering
+        me.castSelf(41296, triggered: true); // Essence of Suffering Passive
+    }
+
+    private void killed(ref CreatureContext me) { me.sayText(me.random(2) ? 21761 : 21762); }
+}
+
+@creature("boss_essence_of_desire")
+struct EssenceOfDesire
+{
+    enum prevented = true, recapLine = 21757, afterLine = 21758;
+    mixin Essence;
+    static immutable Ability[] abilities = [
+        { label: "runeShield", spell: 41431, aim: Aim.self, first: span(10_000, 15_000), every: span(15_000) },
+        { label: "deaden", spell: 41410, aim: Aim.victim, first: span(15_000), every: span(30_000), say: 21755 },
+    ];
+    Abilities!abilities casts;
+
+    private void entered(ref CreatureContext me)
+    {
+        me.sayText(21752);
+        me.castSelf(41350); // Aura of Desire
+        steps.after(Step.spiritShock, (5000 + me.random(5001)).msecs);
+    }
+
+    private void killed(ref CreatureContext me)
+    {
+        static immutable uint[3] lines = [21753, 21754, 21756];
+        me.sayText(lines[me.random(3)]);
+    }
+
+    /// Aura of Desire: half of each blow back on its striker (41352).
+    private void damaged(ref CreatureContext me, const ref Damaged e)
+    {
+        if (e.attacker && e.amount >= 2)
+            me.castCustom(e.attacker, 41352, e.attacker, [cast(int)(e.amount / 2), 0, 0]);
+    }
+
+    /// Spirit Shock at its victim each two seconds (five after an interrupt: 2.4.3's chain of them).
+    private void spiritShock(ref CreatureContext me)
+    {
+        if (home)
+            return;
+        const ok = me.victim && me.castSpell(41426, me.victim) == ActionResult.ok;
+        steps.after(Step.spiritShock, ok ? 2.seconds : 500.msecs);
+    }
+}
+
+@creature("boss_essence_of_anger")
+struct EssenceOfAnger
+{
+    enum prevented = false;
+    mixin Essence;
+    static immutable Ability[] abilities = [
+        { label: "soulScream", spell: 41545, aim: Aim.self, first: span(10_000), every: span(10_000) },
+        { label: "spite", spell: 41376, aim: Aim.self, first: span(20_000), every: span(20_000), say: 21751 },
+    ];
+    Abilities!abilities casts;
+
+    private void entered(ref CreatureContext me)
+    {
+        me.sayText(21746);
+        me.castSelf(41337); // Aura of Anger
+    }
+
+    private void killed(ref CreatureContext me) { me.sayText(21748); }
+
+    private void died(ref CreatureContext me)
+    {
+        me.sayText(21750);
+        if (const reliquary = me.creatureNearby(reliquaryOfSouls, 200))
+            me.signal(reliquary, essenceAngerDied);
+    }
+
+    /// Taunted: Seethe (its emote).
+    private void spellHit(ref CreatureContext me, uint spell)
+    {
+        import std.algorithm.searching : canFind;
+
+        // Taunt, Growl, Challenging Shout and Roar, Righteous Defense's taunt, Mocking Blow's ranks
+        static immutable uint[] taunts = [355, 6795, 1161, 5209, 31790, 694, 7400, 7402, 20559, 20560, 25266];
+        if (taunts.canFind(spell))
+        {
+            me.castSelf(41364, triggered: true);
+            me.sayText(21878);
+        }
+    }
+}
+
+@creature("npc_enslaved_soul")
+struct EnslavedSoul
+{
+    // own timers: two seconds still, then at a random player near.
+    enum Step : ubyte { wake }
+    Schedule!Step steps;
+
+    void on(ref CreatureContext me, const ref Spawned e)
+    {
+        me.reactState(Reaction.passive);
+        me.castSelf(41535, triggered: true); // Enslaved Soul Passive
+        steps.after(Step.wake, 2.seconds);
+    }
+
+    void on(ref CreatureContext me, Step step)
+    {
+        me.reactState(Reaction.aggressive);
+        EntityRef[40] near;
+        if (const n = cast(uint) me.playersNear(100, near[]))
+            me.attack(near[me.random(n)]);
+        me.zoneCombat();
+    }
+
+    void on(ref CreatureContext me, const ref Died e)
+    {
+        me.castSelf(41542, triggered: true); // Soul Release
+        if (const reliquary = me.creatureNearby(reliquaryOfSouls, 200))
+            me.signal(reliquary, soulReleased);
     }
 }

@@ -1631,6 +1631,23 @@ mixin template CreatureScripting()
         return castHost.hostAddThreat(creature, target, amount);
     }
 
+    ActionResult hostCastCustomBy(EntityRef caster, uint spell, EntityRef target, int[3] values, ubyte which)
+    {
+        import dmangos.world.combat.unit : UnitKind;
+        import dmangos.world.spells.casting : SpellCastResult;
+        import dmangos.world.spells.classspells : CustomValues;
+
+        if (caster.guid == me.guid)
+            return castHost.hostCastCustom(caster, spell, target, values, which);
+        if (world_ is null) // a player here (the Essence of Desire's blow back on its striker)
+            return ActionResult.notHere;
+        auto unit = world_.unit(caster.guid);
+        if (unit.kind != UnitKind.player || !world_.unit(target.guid))
+            return ActionResult.notHere;
+        return unit.session.classRules.castCustom(spell, target.guid, CustomValues(values, which)) == SpellCastResult.ok
+            ? ActionResult.ok : ActionResult.notAllowed;
+    }
+
     void hostFixate(EntityRef who) { fixated = who.guid; }
 
     void hostArmor(uint armor)

@@ -231,6 +231,54 @@ private void teron(WorldData data, ClientData client)
     assert(state == EncounterState.done, format("the fight is won, not %s", state));
 }
 
+/// The Reliquary of Souls: players near wake it; the Essence of Suffering (its words, Aura of Suffering), at 1 health
+/// back to the Reliquary and gone; souls; the Essence of Desire (its words, half of a blow back on its striker), the
+/// same; the Essence of Anger (its words), its death, the Reliquary lying dead, and the fight won.
+private void reliquary(WorldData data, ClientData client)
+{
+    import std.format : format;
+
+    auto party = new Party(data, client, blackTemple, Position(498, 170, 94.6));
+    party.keepAtFullHealth = party.lastingHealth = true;
+    auto relic = party.mobs(22856)[0];
+    assert(relic.ai.behaviourName == "boss_reliquary_of_souls");
+    party.waitUntil(() => party.mobs(23418).length > 0, 7, "the Essence of Suffering");
+    auto suffering = party.mobs(23418)[0];
+    party.waitUntil(() => suffering.ai.hostInCombat(), 6, "it fights");
+    party.waitUntil(() => party.heard(21759), 2, "its words");
+    party.tick();
+    assert(suffering.auras.find(41292) !is null || suffering.auras.find(41296) !is null, "its auras");
+    party.hit(suffering, suffering.values.health + 10);
+    party.waitUntil(() => party.heard(21764), 2, "at 1 health, its words");
+    assert(suffering.alive, "not dead: going home");
+    party.waitUntil(() => party.heard(21765), 15, "home, its words");
+    party.waitUntil(() => party.mobs(23469).length > 0, 3, "the souls");
+    foreach (soul; party.mobs(23469))
+        party.hit(soul, soul.values.health);
+    party.waitUntil(() => party.mobs(23419).length > 0, 45, "the Essence of Desire");
+    auto desire = party.mobs(23419)[0];
+    party.waitUntil(() => party.heard(21752), 6, "its words");
+    party.hit(desire, 1000);
+    party.waitUntil(() => party.sawCast(41352), 2, "half of the blow back");
+    party.hit(desire, desire.values.health + 10);
+    party.waitUntil(() => party.heard(21758), 15, "home, its words");
+    foreach (k; 0 .. 30)
+    {
+        foreach (soul; party.mobs(23469))
+            if (soul.alive) party.hit(soul, soul.values.health);
+        party.tick();
+    }
+    party.waitUntil(() => party.mobs(23420).length > 0, 45, "the Essence of Anger");
+    auto anger = party.mobs(23420)[0];
+    party.waitUntil(() => party.heard(21746), 6, "its words");
+    party.hit(anger, anger.values.health);
+    party.waitUntil(() => !anger.alive, 3, "its death");
+    party.waitUntil(() => party.heard(21750), 2, "its last words");
+    party.tick();
+    const state = party.world.askDungeon(party.map.instanceId, EntityRef.init, 23420);
+    assert(state == EncounterState.done, format("the fight is won, not %s", state));
+}
+
 /// Black Temple's checks.
 void checkBlackTemple(WorldData data, ClientData client)
 {
@@ -238,7 +286,7 @@ void checkBlackTemple(WorldData data, ClientData client)
     import std.stdio : stderr;
 
     bool passed = true;
-    foreach (check; [&najentus, &supremus, &bloodboil, &shahraz, &teron])
+    foreach (check; [&najentus, &supremus, &bloodboil, &shahraz, &teron, &reliquary])
         try
             check(data, client);
         catch (AssertError e)

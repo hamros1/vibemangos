@@ -472,6 +472,7 @@ interface CreatureHost
     void hostArmor(uint armor);
     void hostFixate(EntityRef who);
     ActionResult hostAddThreatOf(EntityRef creature, EntityRef target, float amount);
+    ActionResult hostCastCustomBy(EntityRef caster, uint spell, EntityRef target, int[3] values, ubyte which);
     void hostSetHealthPercent(EntityRef who, uint percent);
     void hostRooted(bool on);
     void hostAddThreat(EntityRef who, float amount);
@@ -928,6 +929,13 @@ struct CreatureContext
     ActionResult addThreat(EntityRef creature, EntityRef target, float amount)
     {
         return host.hostAddThreatOf(creature, target, amount);
+    }
+
+    /// `CastCustomSpell`: `caster` (it, or a unit near) casts `spell` at `target`, triggered, its effects' amounts
+    /// the given ones (`values[i]` for each effect `i` with its bit in `which`): the Essence of Desire's blows back.
+    ActionResult castCustom(EntityRef caster, uint spell, EntityRef target, int[3] values, ubyte which = 1)
+    {
+        return host.hostCastCustomBy(caster, spell, target, values, which);
     }
 
     /// As `moveTo`, but at once even in a fight (turn its combat movement off first, or it chases its

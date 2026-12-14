@@ -230,6 +230,7 @@ final class RecordingCreature : CreatureHost
     void hostArmor(uint) {}
     void hostFixate(EntityRef) {}
     ActionResult hostAddThreatOf(EntityRef, EntityRef, float) { return ActionResult.notHere; }
+    ActionResult hostCastCustomBy(EntityRef, uint, EntityRef, int[3], ubyte) { return ActionResult.notHere; }
     void hostSetHealthPercent(EntityRef, uint) {}
     void hostRooted(bool) {}
     void hostAddThreat(EntityRef, float) {}

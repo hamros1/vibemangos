@@ -160,6 +160,7 @@ dmangos.scripting.api.CreatureContext.attack function FS7dmangos9scripting3api9E
 dmangos.scripting.api.CreatureContext.attackTimePercent function FkZv percent:k
 dmangos.scripting.api.CreatureContext.campDefeated function FlkZv campaign:l generation:k
 dmangos.scripting.api.CreatureContext.castAs function FS7dmangos9scripting3api9EntityRefkQBibZEQBnQBiQBb12ActionResult caster:S7dmangos9scripting3api9EntityRef spell:k target:S7dmangos9scripting3api9EntityRef triggered:b=false
+dmangos.scripting.api.CreatureContext.castCustom function FS7dmangos9scripting3api9EntityRefkQBiG3ihZEQBqQBlQBe12ActionResult caster:S7dmangos9scripting3api9EntityRef spell:k target:S7dmangos9scripting3api9EntityRef values:G3i which:h=cast(ubyte)1u
 dmangos.scripting.api.CreatureContext.castSelf function FkbZE7dmangos9scripting3api12ActionResult spell:k triggered:b=false
 dmangos.scripting.api.CreatureContext.castSpell function FkS7dmangos9scripting3api9EntityRefbZEQBjQBeQx12ActionResult spell:k target:S7dmangos9scripting3api9EntityRef=EntityRef(0LU) triggered:b=false
 dmangos.scripting.api.CreatureContext.casting function FNdZb
@@ -309,6 +310,7 @@ dmangos.scripting.api.CreatureHost.hostAttackBy function FS7dmangos9scripting3ap
 dmangos.scripting.api.CreatureHost.hostAttackTimePercent function FkZv percent:k
 dmangos.scripting.api.CreatureHost.hostCast function FkS7dmangos9scripting3api9EntityRefbZEQBjQBeQx12ActionResult spell:k target:S7dmangos9scripting3api9EntityRef triggered:b
 dmangos.scripting.api.CreatureHost.hostCastAs function FS7dmangos9scripting3api9EntityRefkQBibZEQBnQBiQBb12ActionResult caster:S7dmangos9scripting3api9EntityRef spell:k target:S7dmangos9scripting3api9EntityRef triggered:b
+dmangos.scripting.api.CreatureHost.hostCastCustomBy function FS7dmangos9scripting3api9EntityRefkQBiG3ihZEQBqQBlQBe12ActionResult caster:S7dmangos9scripting3api9EntityRef spell:k target:S7dmangos9scripting3api9EntityRef values:G3i which:h
 dmangos.scripting.api.CreatureHost.hostCasting function FZb
 dmangos.scripting.api.CreatureHost.hostChangeEntry function FkZb entry:k
 dmangos.scripting.api.CreatureHost.hostClassOf function FS7dmangos9scripting3api9EntityRefZh who:S7dmangos9scripting3api9EntityRef
