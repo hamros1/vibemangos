@@ -42,6 +42,7 @@ dmangos.scripting.abilities.Aim.random enum member = 2
 dmangos.scripting.abilities.Aim.randomManaUser enum member = 9
 dmangos.scripting.abilities.Aim.randomNotVictim enum member = 4
 dmangos.scripting.abilities.Aim.randomPlayer enum member = 3
+dmangos.scripting.abilities.Aim.randomPlayerNotVictim enum member = 10
 dmangos.scripting.abilities.Aim.secondThreat enum member = 7
 dmangos.scripting.abilities.Aim.self enum member = 1
 dmangos.scripting.abilities.Aim.topThreat enum member = 8
@@ -149,8 +150,10 @@ dmangos.scripting.api.CreatureCastFinished struct
 dmangos.scripting.api.CreatureCastFinished.spell variable k
 dmangos.scripting.api.CreatureCastFinished.target variable S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.CreatureContext struct
+dmangos.scripting.api.CreatureContext.addThreat function FS7dmangos9scripting3api9EntityRefQBhfZEQBmQBhQBa12ActionResult creature:S7dmangos9scripting3api9EntityRef target:S7dmangos9scripting3api9EntityRef amount:f
 dmangos.scripting.api.CreatureContext.addThreat function FS7dmangos9scripting3api9EntityReffZv who:S7dmangos9scripting3api9EntityRef amount:f
 dmangos.scripting.api.CreatureContext.alive function FS7dmangos9scripting3api9EntityRefZb who:S7dmangos9scripting3api9EntityRef
+dmangos.scripting.api.CreatureContext.armor function FkZv armor:k
 dmangos.scripting.api.CreatureContext.askDungeon function FkZi id:k
 dmangos.scripting.api.CreatureContext.attack function FS7dmangos9scripting3api9EntityRefQBhZEQBlQBgQz12ActionResult attacker:S7dmangos9scripting3api9EntityRef target:S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.CreatureContext.attack function FS7dmangos9scripting3api9EntityRefZEQBiQBdQw12ActionResult target:S7dmangos9scripting3api9EntityRef
@@ -297,7 +300,9 @@ dmangos.scripting.api.CreatureHealed struct
 dmangos.scripting.api.CreatureHealed.spell variable k
 dmangos.scripting.api.CreatureHost interface
 dmangos.scripting.api.CreatureHost.hostAddThreat function FS7dmangos9scripting3api9EntityReffZv who:S7dmangos9scripting3api9EntityRef amount:f
+dmangos.scripting.api.CreatureHost.hostAddThreatOf function FS7dmangos9scripting3api9EntityRefQBhfZEQBmQBhQBa12ActionResult creature:S7dmangos9scripting3api9EntityRef target:S7dmangos9scripting3api9EntityRef amount:f
 dmangos.scripting.api.CreatureHost.hostAlive function FS7dmangos9scripting3api9EntityRefZb who:S7dmangos9scripting3api9EntityRef
+dmangos.scripting.api.CreatureHost.hostArmor function FkZv armor:k
 dmangos.scripting.api.CreatureHost.hostAskDungeon function FkZi id:k
 dmangos.scripting.api.CreatureHost.hostAttackBy function FS7dmangos9scripting3api9EntityRefQBhZEQBlQBgQz12ActionResult attacker:S7dmangos9scripting3api9EntityRef target:S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.CreatureHost.hostAttackTimePercent function FkZv percent:k

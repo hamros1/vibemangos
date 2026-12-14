@@ -80,13 +80,53 @@ private void alar(WorldData data, ClientData client)
     assert(state == EncounterState.done, format("the fight is won, not %s", state));
 }
 
+/// High Astromancer Solarian: her words; Arcane Missiles; at fifty seconds the split (to the middle, gone, three
+/// spotlights, four Solarium Agents at each, then two Solarium Priests, she at the third); under 20% her void form
+/// (Solarian Transform, her words, 31000 armor, Void Bolt); her death, and the fight won.
+private void solarian(WorldData data, ClientData client)
+{
+    import std.format : format;
+
+    auto party = new Party(data, client, theEye, Position(437, -365, 18));
+    party.keepAtFullHealth = party.lastingHealth = true;
+    auto boss = party.mobs(18805)[0];
+    assert(boss.ai.behaviourName == "boss_high_astromancer_solarian");
+    // (the trash near her room, whose Domination would take the party, gone first)
+    foreach (o; party.map.objectsNear(boss.position, 80))
+        if (auto c = cast(Creature) o)
+            if (c.alive && c.ai !is null && c.template_.entry != 18805 && c.template_.entry != 18928)
+                c.ai.scriptDespawn(0);
+    allHit(party, boss, 1);
+    party.waitUntil(() => boss.ai.hostInCombat(), 3, "the fight");
+    party.waitUntil(() => party.heard(20849), 2, "her words");
+    party.waitUntil(() => party.sawCast(33031), 8, "Arcane Missiles");
+    party.waitUntil(() => party.heard(20854) || party.heard(20855), 55, "the split, her words");
+    party.waitUntil(() => party.mobs(18928).length == 4, 3, "three spotlights (and the room's own)");
+    party.waitUntil(() => party.mobs(18925).length == 12, 8, "four Solarium Agents at each");
+    party.waitUntil(() => party.mobs(18806).length == 2, 20, "two Solarium Priests");
+    party.tick();
+    assert(boss.values.displayId != 11686, "she is seen again");
+    party.hit(boss, boss.values.health - boss.values.maxHealth / 6);
+    party.waitUntil(() => party.sawCast(39117) && party.heard(20372), 3, "her void form");
+    party.waitUntil(() => party.heard(20373), 4, "the void, her words");
+    const armor = boss.values.armor;
+    assert(armor >= 31_000, format("31000 armor, not %s", armor));
+    party.waitUntil(() => party.sawCast(39329), 14, "Void Bolt");
+    party.hit(boss, boss.values.health);
+    party.waitUntil(() => !boss.alive, 3, "her death");
+    party.waitUntil(() => party.heard(20850), 2, "her last words");
+    party.tick();
+    const state = party.world.askDungeon(party.map.instanceId, EntityRef.init, 18805);
+    assert(state == EncounterState.done, format("the fight is won, not %s", state));
+}
+
 void checkTheEye(WorldData data, ClientData client)
 {
     import core.exception : AssertError;
     import std.stdio : stderr;
 
     bool passed = true;
-    foreach (check; [&alar, &voidReaver])
+    foreach (check; [&alar, &voidReaver, &solarian])
         try
             check(data, client);
         catch (AssertError e)

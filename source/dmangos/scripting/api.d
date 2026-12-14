@@ -469,6 +469,8 @@ interface CreatureHost
     void hostInterrupt();
     void hostFlying(bool on);
     void hostDisplay(uint model);
+    void hostArmor(uint armor);
+    ActionResult hostAddThreatOf(EntityRef creature, EntityRef target, float amount);
     void hostSetHealthPercent(EntityRef who, uint percent);
     void hostRooted(bool on);
     void hostAddThreat(EntityRef who, float amount);
@@ -902,6 +904,9 @@ struct CreatureContext
     /// It looks like model `model` (0: its own again).
     void display(uint model) { host.hostDisplay(model); }
 
+    /// Its armor is `armor` beside what its auras add (0: its own again).
+    void armor(uint armor) { host.hostArmor(armor); }
+
     /// A creature's health (its own by default) set to `percent` of its most.
     void setHealthPercent(uint percent, EntityRef who = EntityRef.init)
     {
@@ -913,6 +918,12 @@ struct CreatureContext
 
     /// Threat of `who` (a unit here) on it, added (its list takes it in if it was not there).
     void addThreat(EntityRef who, float amount) { host.hostAddThreat(who, amount); }
+
+    /// `target` is on another creature's threat list, by `amount` more (Solarian's agents at their player).
+    ActionResult addThreat(EntityRef creature, EntityRef target, float amount)
+    {
+        return host.hostAddThreatOf(creature, target, amount);
+    }
 
     /// As `moveTo`, but at once even in a fight (turn its combat movement off first, or it chases its
     /// victim again): a dragon taking to the air, a boss going to its place.

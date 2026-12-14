@@ -1,4 +1,4 @@
-/// Tempest Keep: The Eye (map 550): Al'ar, Void Reaver.
+/// Tempest Keep: The Eye (map 550): Al'ar, Void Reaver, High Astromancer Solarian.
 ///
 /// Facts from CMaNGOS-tbc's `instance_the_eye` and `boss_void_reaver`, and 2.4.3's Spell.dbc (each spell below is
 /// there) and broadcast_text (each line).
@@ -19,6 +19,7 @@ import dmangos.scripting;
 enum : uint
 {
     alar = 19514, solarian = 18805, voidReaver = 19516, kaelthas = 19622, emberOfAlar = 19551,
+    spotlight = 18928, solariumAgent = 18925, solariumPriest = 18806,
 }
 
 enum Tag emberBurst = tag!"theeye.ember_burst";
@@ -379,5 +380,243 @@ struct FlameQuills
             it.castSpell(e.target, quill, e.target);
         foreach (quill; 34_314 .. 34_317)
             it.castSpell(e.target, quill, e.target);
+    }
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// High Astromancer Solarian
+// ---------------------------------------------------------------------------------------------------------------------
+
+private immutable Location solarianCentre = Location(432.909f, -373.424f, 17.9608f, 1.06421f);
+/// The Astromancer Split's summons of a spotlight: a small one of four, a large one of the first four, one of the last.
+private immutable uint[4] smallSplits = [33352, 33353, 33354, 33355];
+private immutable uint[8] largeSplits = [33189, 33281, 33282, 33347, 33348, 33349, 33350, 33351];
+
+@creature("boss_high_astromancer_solarian")
+struct Solarian
+{
+    enum Phase : ubyte { normal, split, voidPhase }
+    Phases!Phase phase;
+    static immutable Ability[] abilities = [
+        { label: "wrath", spell: 42783, aim: Aim.randomPlayerNotVictim, first: span(25_000, 30_000),
+          every: span(12_000, 18_000), phases: inPhases(Phase.normal) },
+        { label: "blindingLight", spell: 33009, aim: Aim.self, first: span(30_000), every: span(30_000),
+          phases: inPhases(Phase.normal) },
+        { label: "fear", spell: 34322, aim: Aim.self, first: span(20_000), every: span(20_000),
+          phases: inPhases(Phase.voidPhase) },
+        { label: "voidBolt", spell: 39329, aim: Aim.victim, first: span(10_000), every: span(10_000),
+          phases: inPhases(Phase.voidPhase) },
+    ];
+    Abilities!abilities casts;
+    // own timers: her Arcane Missiles at a player without the Wrath on, every 3-3.5 seconds; the split's steps
+    // (2.4.3 Spell.dbc has not the spells that summon her agents and priests: here they are summoned directly).
+    enum Step : ubyte { missiles, split, vanish, agents, priests, voidRise }
+    Schedule!Step steps;
+    EntityRef[3] spotlights;
+    ubyte spotlightCount;
+
+    void on(ref CreatureContext me, const ref Reset e)
+    {
+        phase.go(this, me, Phase.normal);
+        steps.clear();
+        spotlightCount = 0;
+        show(me, on: true);
+        me.armor(0);
+        me.combatMovement(on: true);
+        me.melee(on: true);
+        static immutable uint[3] adds = [spotlight, solariumAgent, solariumPriest];
+        foreach (entry; adds)
+        {
+            EntityRef[16] found;
+            foreach (add; found[0 .. me.creaturesNearby(entry, 100, found[])])
+                if (entry != spotlight || me.distanceTo(add) > 2) // (not the room's own spotlight)
+                    me.despawn(add);
+        }
+    }
+
+    void on(ref CreatureContext me, const ref EnteredCombat e)
+    {
+        me.sayText(20849);
+        steps.after(Step.missiles, 0.msecs);
+        steps.after(Step.split, 50.seconds);
+    }
+
+    void on(ref CreatureContext me, const ref KilledUnit e)
+    {
+        if (e.victim.isPlayer)
+            me.sayText(20851 + me.random(3));
+    }
+
+    void on(ref CreatureContext me, const ref Died e)
+    {
+        me.sayText(20850);
+    }
+
+    void on(ref CreatureContext me, const ref Damaged e)
+    {
+        if (phase.now == Phase.voidPhase || !e.crossed(20))
+            return;
+        phase.go(this, me, Phase.voidPhase);
+        steps.clear();
+        show(me, on: true);
+        me.interrupt();
+        me.castSelf(39117, triggered: true); // Solarian Transform
+        me.sayText(20372);
+        me.combatMovement(on: false);
+        me.melee(on: false);
+        me.armor(31_000);
+        steps.after(Step.voidRise, 2.seconds);
+    }
+
+    void on(ref CreatureContext me, Step step)
+    {
+        final switch (step)
+        {
+        case Step.missiles: // at a player without the Wrath on
+            int wait = 500;
+            EntityRef[40] found;
+            foreach (target; found[0 .. me.threatList(found[])])
+                if (target.isPlayer && !me.hasAura(target, 42783)
+                    && me.castSpell(33031, target) == ActionResult.ok)
+                {
+                    wait = 3000 + me.random(501);
+                    break;
+                }
+            steps.after(Step.missiles, wait.msecs);
+            break;
+        case Step.split: // to the room's middle, gone a second on
+            phase.go(this, me, Phase.split);
+            me.combatMovement(on: false);
+            me.melee(on: false);
+            me.interrupt();
+            me.teleport(solarianCentre);
+            steps.after(Step.vanish, 1.seconds);
+            break;
+        case Step.vanish: // three spotlights; she is gone
+            me.castSelf(smallSplits[me.random(4)], triggered: true);
+            me.castSelf(largeSplits[me.random(4)], triggered: true);
+            me.castSelf(largeSplits[4 + me.random(4)], triggered: true);
+            show(me, on: false);
+            me.sayText(me.random(2) ? 20854 : 20855);
+            steps.after(Step.agents, 5.seconds);
+            break;
+        case Step.agents: // four Solarium Agents at each spotlight
+            EntityRef[8] lights;
+            spotlightCount = 0;
+            foreach (light; lights[0 .. me.creaturesNearby(spotlight, 60, lights[])])
+                if (me.distanceTo(light) > 2 && spotlightCount < spotlights.length) // (not the room's own)
+                {
+                    spotlights[spotlightCount++] = light;
+                    me.castAs(light, 25824, light, triggered: true); // Spotlight
+                }
+            foreach (light; spotlights[0 .. spotlightCount])
+                foreach (_; 0 .. 4)
+                    summonAt(me, solariumAgent, light);
+            steps.after(Step.priests, 16.seconds);
+            break;
+        case Step.priests: // a Solarium Priest at two of them, and she at the third
+            ubyte her = cast(ubyte) me.random(spotlightCount ? spotlightCount : 1);
+            foreach (i, light; spotlights[0 .. spotlightCount])
+            {
+                Location at;
+                if (i == her)
+                {
+                    if (me.locationOf(light, at))
+                        me.teleport(at);
+                }
+                else
+                    summonAt(me, solariumPriest, light);
+            }
+            foreach (light; spotlights[0 .. spotlightCount])
+                me.despawn(light);
+            spotlightCount = 0;
+            show(me, on: true);
+            phase.go(this, me, Phase.normal);
+            me.combatMovement(on: true);
+            me.melee(on: true);
+            casts.reset!"blindingLight"(30_000);
+            casts.reset!"wrath"(20_000 + me.random(5001));
+            steps.after(Step.missiles, 0.msecs);
+            steps.after(Step.split, 70.seconds);
+            break;
+        case Step.voidRise:
+            me.sayText(20373);
+            me.combatMovement(on: true);
+            me.melee(on: true);
+            break;
+        }
+    }
+
+    /// A summon at a spotlight, at a random player.
+    private void summonAt(ref CreatureContext me, uint entry, EntityRef light)
+    {
+        Location at;
+        if (!me.locationOf(light, at))
+            return;
+        const target = me.selectTarget(Pick.random, PickFilter.player);
+        const add = me.summon(entry, at, 0, target);
+        if (add && target)
+            me.addThreat(add, target, 100_000);
+    }
+
+    /// Her split: no more seen (the spotlights' unseen model), nor to be reached.
+    private void show(ref CreatureContext me, bool on)
+    {
+        me.display(on ? 0 : 11686);
+        me.unitFlags(UnitFlag.uninteractible, set: !on);
+    }
+}
+
+@creature("mob_solarium_priest")
+struct SolariumPriest
+{
+    static immutable Ability[] abilities = [
+        { label: "torrent", spell: 33390, aim: Aim.self, first: span(15_000), every: span(13_000) },
+        { label: "smite", spell: 25054, aim: Aim.randomPlayer, first: span(1), every: span(4000) },
+    ];
+    Abilities!abilities casts;
+    // own timers: Great Heal on the most hurt of hers within 50 yards, missing at least half (no ability's aim is a
+    // friend).
+    enum Step : ubyte { heal }
+    Schedule!Step steps;
+
+    void on(ref CreatureContext me, const ref EnteredCombat e)
+    {
+        steps.after(Step.heal, 9.seconds);
+    }
+
+    void on(ref CreatureContext me, Step step)
+    {
+        EntityRef hurt;
+        uint lowest = 50;
+        static immutable uint[3] theirs = [solarian, solariumAgent, solariumPriest];
+        foreach (entry; theirs)
+        {
+            EntityRef[24] found;
+            foreach (who; found[0 .. me.creaturesNearby(entry, 50, found[])])
+            {
+                const percent = me.healthPercentOf(who);
+                if (percent > 0 && percent < lowest)
+                {
+                    lowest = percent;
+                    hurt = who;
+                }
+            }
+        }
+        if (hurt && me.castSpell(33387, hurt) == ActionResult.ok)
+            steps.after(Step.heal, 9.seconds);
+        else
+            steps.after(Step.heal, 1.seconds);
+    }
+}
+
+/// Wrath of the Astromancer (42783): run out, its blast (42787) about whoever bore it.
+@spell("spell_wrath_of_the_astromancer") @spellIds(42783)
+struct WrathOfTheAstromancer
+{
+    void on(ref SpellContext it, const ref AuraEnded e)
+    {
+        if (e.expired)
+            it.castSpell(e.target, 42787, e.target);
     }
 }

@@ -227,6 +227,8 @@ final class RecordingCreature : CreatureHost
     void hostInterrupt() {}
     void hostFlying(bool) {}
     void hostDisplay(uint) {}
+    void hostArmor(uint) {}
+    ActionResult hostAddThreatOf(EntityRef, EntityRef, float) { return ActionResult.notHere; }
     void hostSetHealthPercent(EntityRef, uint) {}
     void hostRooted(bool) {}
     void hostAddThreat(EntityRef, float) {}

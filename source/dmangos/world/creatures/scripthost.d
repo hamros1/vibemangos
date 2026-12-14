@@ -1626,6 +1626,18 @@ mixin template CreatureScripting()
             scriptMorph(0, model);
     }
 
+    ActionResult hostAddThreatOf(EntityRef creature, EntityRef target, float amount)
+    {
+        return castHost.hostAddThreat(creature, target, amount);
+    }
+
+    void hostArmor(uint armor)
+    {
+        me.scriptArmor(armor);
+        if (world_ !is null)
+            world_.flushCreature(me);
+    }
+
     void hostSetHealthPercent(EntityRef who, uint percent)
     {
         auto c = who.guid == me.guid ? me : world_ is null ? null : world_.creatureAt(who.guid);

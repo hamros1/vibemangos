@@ -1442,6 +1442,25 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
 
     /// What the melee formulas (`dmangos.world.combat`) need of it now.
     private float[7] auraResistances = 0; /// what its auras last added to its armor and resistances (`refreshAuraStats`)
+    private uint ownArmor; /// its armor before a script set it (`scriptArmor`; 0: not set)
+
+    /// Its armor without its auras' is `armor` (0: its own again), as its script sets (`CreatureContext.armor`).
+    package(dmangos.world) void scriptArmor(uint armor)
+    {
+        const added = cast(uint) auraResistances[0];
+        const field = values.armor;
+        const without = field > added ? field - added : 0;
+        if (armor == 0)
+        {
+            if (ownArmor == 0)
+                return;
+            armor = ownArmor;
+            ownArmor = 0;
+        }
+        else if (ownArmor == 0)
+            ownArmor = without ? without : 1;
+        values.setArmor(armor + added);
+    }
     private float[3] auraDamage = 0;      /// to its blows' damage, by attack type, likewise
     private uint statsAuraChanges = uint.max; /// `auras.changes` its stats were last worked out at
 
@@ -1984,6 +2003,7 @@ private:
         const combat = selectLevel(*t, level, parts.hasClassStats ? &parts.classStats : null);
         const health = combat.health, mana = combat.mana;
         values.set!UNIT_FIELD_RESISTANCES(0, cast(uint) combat.armor);
+        ownArmor = 0;
         foreach (uint school; 1 .. 7)
             values.set!UNIT_FIELD_RESISTANCES(school, cast(uint) t.resistance(school));
         values.set!UNIT_FIELD_ATTACK_POWER(cast(int) combat.meleeAttackPower);

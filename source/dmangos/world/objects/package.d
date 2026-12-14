@@ -422,6 +422,18 @@ struct UpdateValues
         return get!UNIT_FIELD_DISPLAYID;
     }
 
+    /// A unit's armor, what its auras add with it (`UNIT_FIELD_RESISTANCES`' first).
+    @property uint armor() const
+    {
+        return get!UNIT_FIELD_RESISTANCES(0);
+    }
+
+    /// ditto
+    void setArmor(uint value)
+    {
+        set!UNIT_FIELD_RESISTANCES(0, value);
+    }
+
     /// The model of the mount a unit rides; 0 if it rides none.
     @property uint mountDisplayId() const
     {
