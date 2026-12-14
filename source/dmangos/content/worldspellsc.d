@@ -1,8 +1,9 @@
 /**
  * Spell scripts of the world DB's third share (`spell_script` names from `spell_summon_black_qiraji_battle_tank` to
  * `spell_wyvern_sting_aura`) found in every version's world: the Black Qiraji Resonating Crystal's mount, Thaddius's
- * Polarity Shift and the charges it gives, the Prophet Skeram's True Fulfillment, Hazza'rah's nightmare illusions and
- * the Hakkari Shadow Hunters' Wyvern Sting.
+ * Polarity Shift and the charges it gives, the Prophet Skeram's True Fulfillment, Hazza'rah's nightmare illusions,
+ * the Hakkari Shadow Hunters' Wyvern Sting, and Outland's burster worms' Submerged and Stand (tested by the classic
+ * build's engine tests).
  *
  * Sources: what each spell is and does, Spell.dbc (1.12's and 2.4.3's alike; each id below is in 2.4.3's); who casts
  * it, the world DB (`creature_ai_event`, `creature_spell_list`, `item_def`) and the bosses' modules (naxxramas.d,
@@ -166,5 +167,35 @@ struct WyvernStingAura
     {
         if (e.effect == 0 && e.expired && e.caster)
             it.castSpell(e.caster, poison, e.target);
+    }
+}
+
+/**
+ * Submerged (37751): the burster worm that casts it is under the ground: its stand state the custom one, and not to be
+ * touched (`npc_burster_worm`, tbcworld.d). Outland's (2.4.3), here with the scripts of every
+ * version for the classic build's engine test of them (worldspelltests.d); never cast in 1.12.1.
+ */
+@spell("spell_submerged") @spellIds(37751)
+struct Submerged
+{
+    void on(ref SpellContext it, const ref EffectHit e)
+    {
+        if (!e.target.isCreature)
+            return;
+        it.standState(e.target, StandState.custom);
+        it.unitFlags(e.target, UnitFlag.uninteractible);
+    }
+}
+
+/// Stand (37752): out of the ground, it stands and may be touched again (burster worms, Ahune).
+@spell("spell_stand") @spellIds(37752)
+struct Stand
+{
+    void on(ref SpellContext it, const ref EffectHit e)
+    {
+        if (!e.target.isCreature)
+            return;
+        it.standState(e.target, StandState.stand);
+        it.unitFlags(e.target, UnitFlag.uninteractible, set: false);
     }
 }

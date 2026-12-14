@@ -2,8 +2,7 @@
  * 2.4.3's spell scripts of the world DB's third share (`spell_script` names from `spell_recharging_battery` to
  * `spell_whip_frenzy_horses`) that only a script can do: Outland's quest items (the Battery Recharging Blaster, the
  * Murloc Tagger, the Sparrowhawk Net, the diemetradon's tag, the Ultra Deconsolodation Zapper, the X-52 Rocket Helmet,
- * Toshley's transporter, the Shattrath flasks), its creatures' spells (burster worms under the ground and out of it, a
- * sleeper's flavour, Ring of Flame, Shadowy Disguise, Shape of the Beast, Soulbind, Storm Blink, the Dive of Tempest
+ * Toshley's transporter, the Shattrath flasks), its creatures' spells (a sleeper's flavour, Ring of Flame, Shadowy Disguise, Shape of the Beast, Soulbind, Storm Blink, the Dive of Tempest
  * Keep's hawks, Remote Toy, Spell Fury, Spell Absorption, Soul Scream, Whip Frenzy, the Big Bad Wolf's Little Red
  * Riding Hood), Brewfest's second mug, Teron Gorefiend's mark taken
  * off, M'uru's portals' light and his Void Sentinels' Shadow Pulse, Blade's Edge's Soaring, Hallow's End's Tricky
@@ -25,6 +24,8 @@
  * and finds a dancer near (CMaNGOS: as its check's cast has a target). Estimates: Toshley's transporter's chance (the
  * cores': half the time, one of seven at random). Not done: the Ribbon Dance lengthened by three minutes a tick, up to
  * an hour (no script call sets an aura's time).
+ *
+ * The burster worms' Submerged and Stand are in worldspellsc.d, where the classic build's engine tests reach them.
  */
 module dmangos.content.tbcspellsc;
 
@@ -316,35 +317,6 @@ struct RibbonPoleDancerCheck
 // ---------------------------------------------------------------------------
 // Outland's creatures
 // ---------------------------------------------------------------------------
-
-/**
- * Submerged (37751): the burster worm that casts it is under the ground: its stand state the custom one, and not to be
- * touched (`npc_burster_worm`, tbcworld.d).
- */
-@spell("spell_submerged") @spellIds(37751)
-struct Submerged
-{
-    void on(ref SpellContext it, const ref EffectHit e)
-    {
-        if (!e.target.isCreature)
-            return;
-        it.standState(e.target, StandState.custom);
-        it.unitFlags(e.target, UnitFlag.uninteractible);
-    }
-}
-
-/// Stand (37752): out of the ground, it stands and may be touched again (burster worms, Ahune).
-@spell("spell_stand") @spellIds(37752)
-struct Stand
-{
-    void on(ref SpellContext it, const ref EffectHit e)
-    {
-        if (!e.target.isCreature)
-            return;
-        it.standState(e.target, StandState.stand);
-        it.unitFlags(e.target, UnitFlag.uninteractible, set: false);
-    }
-}
 
 /// Sleep Visual - Flavor (34664, cast on their walks by the world DB's sleepers): asleep while it lasts, standing after.
 @spell("spell_sleep_visual_flavor") @spellIds(34664)
