@@ -611,6 +611,12 @@ struct UpdateValues
         return get!UNIT_FIELD_FLAGS;
     }
 
+    /// A game object's flags (`GameObjectFlags`: in use, locked, not to be touched, ...).
+    @property uint objectFlags() const
+    {
+        return get!GAMEOBJECT_FLAGS;
+    }
+
     // -----------------------------------------------------------------------
     // Raw slots, for the wire format and tests
     // -----------------------------------------------------------------------

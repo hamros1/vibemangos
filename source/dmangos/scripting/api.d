@@ -1379,6 +1379,8 @@ interface InstanceHost
     EntityRef hostSummonObject(uint entry, Location at, uint seconds);
     size_t hostCreaturesNear(Location at, uint entry, float range, EntityRef[] into);
     ActionResult hostWalkPath(EntityRef creature, uint pathId, bool run);
+    ActionResult hostZoneYell(uint entry, int text);
+    void hostWeather(uint type, float grade);
     bool hostHasAura(EntityRef creature, uint spell);
     bool hostEntryKilled(uint entry);
     bool hostAllPlacementsKilled(uint entry);
@@ -1672,6 +1674,15 @@ struct InstanceContext
     {
         return host.hostWalkPath(creature, pathId, run);
     }
+
+    /// `broadcast_text` row `text` (negative: `script_texts` row) yelled to the whole copy in the name of creature
+    /// `entry`, which need not be here (CMaNGOS's `DoOrSimulateScriptTextForMap`: Zul'Aman's Hex Lord on the
+    /// prisoners' fate before he is seen), its sound to each player.
+    ActionResult zoneYell(uint entry, int text) { return host.hostZoneYell(entry, text); }
+
+    /// The copy's weather for each player in it: `type` 0 fine, 1 rain, 2 snow, 3 storm, at `grade` 0-1 (Akil'zon's
+    /// storm). Players entering later see the zone's own.
+    void weather(uint type, float grade) { host.hostWeather(type, grade); }
 
     /// Whether a creature of the copy has an aura of `spell` (false if it is not here).
     bool hasAura(EntityRef creature, uint spell) { return host.hostHasAura(creature, spell); }

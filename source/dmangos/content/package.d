@@ -30,6 +30,10 @@ static import dmangos.content.blacktempleillidan;
 static import dmangos.content.hyjal;
 static import dmangos.content.hyjalbosses;
 static import dmangos.content.hyjalarchimonde;
+static import dmangos.content.zulaman;
+static import dmangos.content.zulamanbosses;
+static import dmangos.content.zulamanprisoners;
+static import dmangos.content.zulamanzuljin;
 static import dmangos.content.theeye;
 static import dmangos.content.karazhanterrace;
 static import dmangos.content.karazhannetherspite;
@@ -115,7 +119,8 @@ version (ClientTbc) private alias tbcInstances = AliasSeq!(dmangos.content.rampa
     dmangos.content.karazhanterrace, dmangos.content.karazhannetherspite, dmangos.content.gruulslair,
     dmangos.content.magtheridonslair, dmangos.content.serpentshrine, dmangos.content.theeye, dmangos.content.blacktemple,
     dmangos.content.blacktempleillidan, dmangos.content.hyjal, dmangos.content.hyjalbosses, dmangos.content.hyjalarchimonde,
-    dmangos.content.tbcworld);
+    dmangos.content.zulaman, dmangos.content.zulamanbosses, dmangos.content.zulamanprisoners,
+    dmangos.content.zulamanzuljin, dmangos.content.tbcworld);
 else private alias tbcInstances = AliasSeq!();
 
 alias scriptModules = AliasSeq!(tbcInstances, dmangos.content.scourgeinvasion, dmangos.content.deadmines, dmangos.content.westfall, dmangos.content.spells,

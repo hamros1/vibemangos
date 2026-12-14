@@ -190,6 +190,7 @@ version (ClientTbc)
         import dmangos.world.tests.realrules_theeye : checkTheEye;
         import dmangos.world.tests.realrules_blacktemple : checkBlackTemple;
         import dmangos.world.tests.realrules_hyjal : checkHyjal;
+        import dmangos.world.tests.realrules_zulaman : checkZulAman;
 
         dungeonChecks = [
             "ramparts": &checkRamparts, "bloodfurnace": &checkBloodFurnace, "shatteredhalls": &checkShatteredHalls,
@@ -199,6 +200,7 @@ version (ClientTbc)
             "karazhan": &checkKarazhan, "gruulslair": &checkGruulsLair,
             "magtheridonslair": &checkMagtheridonsLair, "serpentshrine": &checkSerpentshrine,
             "theeye": &checkTheEye, "blacktemple": &checkBlackTemple, "hyjal": &checkHyjal,
+            "zulaman": &checkZulAman,
         ];
     }
 

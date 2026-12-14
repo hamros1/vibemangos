@@ -381,6 +381,12 @@ final class TestInstance : InstanceHost
         did ~= format("path %s %s", c.entry, path);
         return ActionResult.ok;
     }
+    ActionResult hostZoneYell(uint entry, int text)
+    {
+        did ~= format("yell %s %s", entry, text);
+        return ActionResult.ok;
+    }
+    void hostWeather(uint type, float grade) { did ~= format("weather %s", type); }
 }
 
 /// A script of module `M` with its fake, run as the server runs it (through a `ScriptRuntime`).

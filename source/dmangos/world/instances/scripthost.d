@@ -1007,6 +1007,39 @@ final class InstanceScript : InstanceHost
         return n;
     }
 
+    ActionResult hostZoneYell(uint entry, int text)
+    {
+        import dmangos.protocol.chat : monsterChatPacket;
+        import dmangos.protocol.worldstate : playSound;
+        import dmangos.world.session.opcodes : ChatType;
+
+        if (map is null || context is null)
+            return ActionResult.notHere;
+        const data = context.worldData;
+        const said = text < 0 ? text in data.scriptTexts : cast(uint) text in data.npcs.broadcastTexts;
+        const speaker = entry in data.creatureTemplates;
+        if (said is null || speaker is null)
+            return ActionResult.failed;
+        const sound = text < 0 ? data.scriptTextSounds.get(text, 0) : said.sound;
+        const packet = monsterChatPacket(ChatType.CHAT_MSG_MONSTER_YELL, 0, speaker.name, said.text(female: false));
+        foreach (who; map.playersNow())
+        {
+            who.deliver(packet);
+            if (sound)
+                who.deliver(playSound(sound));
+        }
+        return ActionResult.ok;
+    }
+
+    void hostWeather(uint type, float grade)
+    {
+        import dmangos.protocol.worldstate : weather;
+
+        if (map !is null)
+            foreach (who; map.playersNow())
+                who.deliver(weather(type, grade, 0));
+    }
+
     ActionResult hostWalkPath(EntityRef creature, uint pathId, bool run)
     {
         auto c = creatureOf(creature);
