@@ -1937,29 +1937,21 @@ mixin template CreatureScripting()
         }
     }
 
-    void hostWalkPath(uint pathId, bool run) { walkPathFrom(pathId, run, fromTable: false); }
+    void hostWalkPath(uint pathId, bool run) { scriptWalkPath(pathId, run, 0, byEntry: false); }
 
-    void hostWalkTablePath(uint pathId, bool run) { walkPathFrom(pathId, run, fromTable: true); }
+    void hostWalkTablePath(uint pathId, bool run) { scriptWalkPath(pathId, run, 0, byEntry: false, fromTable: true); }
 
     uint hostAreaId() { return lore is null ? 0 : lore.zoneAndAreaAt(me.spawn.map, me.position)[1]; }
 
-    private void walkPathFrom(uint pathId, bool run, bool fromTable)
+    /// Its path `pathId` (`hostWalkPath`; `byEntry`: its entry's, not its spawn's own; `fromTable`: the `waypoint_path`
+    /// path of that id, no creature's), heading first for its point `from` (0: its first).
+    package void scriptWalkPath(uint pathId, bool run, uint from, bool byEntry, bool fromTable = false)
     {
         import dmangos.world.creatures.motion : WaypointGait, WaypointMovement, WaypointNode;
 
         const(WaypointNode)[] path = lore is null ? null : !fromTable
-            ? lore.creaturePath(me.spawn.entry, me.spawn.guid, pathId)
+            ? lore.creaturePath(me.spawn.entry, byEntry ? 0 : me.spawn.guid, pathId)
             : lore.worldData.waypoints is null ? null : lore.worldData.waypoints.path(pathId);
-    void hostWalkPath(uint pathId, bool run) { scriptWalkPath(pathId, run, 0, byEntry: false); }
-
-    /// Its path `pathId` (`hostWalkPath`; `byEntry`: its entry's, not its spawn's own), heading first for its point
-    /// `from` (0: its first).
-    package void scriptWalkPath(uint pathId, bool run, uint from, bool byEntry)
-    {
-        import dmangos.world.creatures.motion : WaypointGait, WaypointMovement, WaypointNode;
-
-        const(WaypointNode)[] path = lore is null ? null
-            : lore.creaturePath(me.spawn.entry, byEntry ? 0 : me.spawn.guid, pathId);
         if (path.length == 0)
             return;
         if (run)

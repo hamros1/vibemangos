@@ -93,9 +93,6 @@ dmangos.scripting.api.ActionResult.failed enum member = 3
 dmangos.scripting.api.ActionResult.notAllowed enum member = 2
 dmangos.scripting.api.ActionResult.notHere enum member = 1
 dmangos.scripting.api.ActionResult.ok enum member = cast(ubyte)0u
-dmangos.scripting.api.AiEvent struct
-dmangos.scripting.api.AiEvent.from variable S7dmangos9scripting3api9EntityRef
-dmangos.scripting.api.AiEvent.type variable k
 dmangos.scripting.api.AreaTriggerContext struct
 dmangos.scripting.api.AreaTriggerContext.aiEvent function FS7dmangos9scripting3api9EntityRefkQBiZEQBmQBhQBa12ActionResult creature:S7dmangos9scripting3api9EntityRef type:k invoker:S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.AreaTriggerContext.askDungeon function FkZi id:k
@@ -147,12 +144,6 @@ dmangos.scripting.api.AreaTriggerHost.hostTeleportPlayer function FS7dmangos9scr
 dmangos.scripting.api.Asked struct
 dmangos.scripting.api.Asked.from variable S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.Asked.id variable k
-dmangos.scripting.api.AuraRemoved struct
-dmangos.scripting.api.AuraRemoved.caster variable S7dmangos9scripting3api9EntityRef
-dmangos.scripting.api.AuraRemoved.spell variable k
-dmangos.scripting.api.CreatureCastFinished struct
-dmangos.scripting.api.CreatureCastFinished.spell variable k
-dmangos.scripting.api.CreatureCastFinished.target variable S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.CreatureContext struct
 dmangos.scripting.api.CreatureContext.addThreat function FS7dmangos9scripting3api9EntityRefQBhfZEQBmQBhQBa12ActionResult creature:S7dmangos9scripting3api9EntityRef target:S7dmangos9scripting3api9EntityRef amount:f
 dmangos.scripting.api.CreatureContext.addThreat function FS7dmangos9scripting3api9EntityReffZv who:S7dmangos9scripting3api9EntityRef amount:f
@@ -298,9 +289,8 @@ dmangos.scripting.api.CreatureContext.unlearnSpell function FS7dmangos9scripting
 dmangos.scripting.api.CreatureContext.useObject function FS7dmangos9scripting3api9EntityRefZEQBiQBdQw12ActionResult object:S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.CreatureContext.victim function FNdZS7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.CreatureContext.walkPath function FkbZv pathId:k=0u run:b=false
-dmangos.scripting.api.CreatureContext.walkPathOf function FS7dmangos9scripting3api9EntityRefkbZEQBkQBfQy12ActionResult c:S7dmangos9scripting3api9EntityRef pathId:k=0u run:b=false
 dmangos.scripting.api.CreatureContext.walkPathFrom function FS7dmangos9scripting3api9EntityRefkkbZEQBlQBgQz12ActionResult creature:S7dmangos9scripting3api9EntityRef point:k pathId:k=0u run:b=false
-dmangos.scripting.api.CreatureContext.walkPathOf function FS7dmangos9scripting3api9EntityRefkbZEQBkQBfQy12ActionResult creature:S7dmangos9scripting3api9EntityRef pathId:k=0u run:b=false
+dmangos.scripting.api.CreatureContext.walkPathOf function FS7dmangos9scripting3api9EntityRefkbZEQBkQBfQy12ActionResult c:S7dmangos9scripting3api9EntityRef pathId:k=0u run:b=false
 dmangos.scripting.api.CreatureContext.walkTablePath function FkbZv pathId:k run:b=false
 dmangos.scripting.api.CreatureContext.warEffortColossusFell function FkZv colossus:k
 dmangos.scripting.api.CreatureContext.warEffortHandIn function FkkZv quest:k resource:k
@@ -318,9 +308,6 @@ dmangos.scripting.api.CreatureEngaged.creature variable S7dmangos9scripting3api9
 dmangos.scripting.api.CreatureEngaged.enemy variable S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.CreatureEvaded struct
 dmangos.scripting.api.CreatureEvaded.creature variable S7dmangos9scripting3api9EntityRef
-dmangos.scripting.api.CreatureHealed struct
-dmangos.scripting.api.CreatureHealed.amount variable k
-dmangos.scripting.api.CreatureHealed.spell variable k
 dmangos.scripting.api.CreatureHost interface
 dmangos.scripting.api.CreatureHost.hostAddThreat function FS7dmangos9scripting3api9EntityReffZv who:S7dmangos9scripting3api9EntityRef amount:f
 dmangos.scripting.api.CreatureHost.hostAddThreatOf function FS7dmangos9scripting3api9EntityRefQBhfZEQBmQBhQBa12ActionResult creature:S7dmangos9scripting3api9EntityRef target:S7dmangos9scripting3api9EntityRef amount:f
@@ -468,14 +455,6 @@ dmangos.scripting.api.CreatureHost.hostZoneUnderAttack function FS7dmangos9scrip
 dmangos.scripting.api.CreatureLoaded struct
 dmangos.scripting.api.CreatureLoaded.creature variable S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.CreatureLoaded.summoned variable b
-dmangos.scripting.api.Damaged struct
-dmangos.scripting.api.Damaged.after variable h
-dmangos.scripting.api.Damaged.amount variable k
-dmangos.scripting.api.Damaged.attacker variable S7dmangos9scripting3api9EntityRef
-dmangos.scripting.api.Damaged.before variable h
-dmangos.scripting.api.Damaged.crossed function xFNaNbNiNfhZb percent:h
-dmangos.scripting.api.Died struct
-dmangos.scripting.api.Died.killer variable S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.EmoteReceived struct
 dmangos.scripting.api.EmoteReceived.player variable S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.EmoteReceived.textEmote variable k
@@ -485,8 +464,6 @@ dmangos.scripting.api.EncounterState.failed enum member = cast(ubyte)2u
 dmangos.scripting.api.EncounterState.inProgress enum member = cast(ubyte)1u
 dmangos.scripting.api.EncounterState.notStarted enum member = cast(ubyte)0u
 dmangos.scripting.api.EncounterState.special enum member = cast(ubyte)4u
-dmangos.scripting.api.EnteredCombat struct
-dmangos.scripting.api.EnteredCombat.enemy variable S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.EntityRef struct
 dmangos.scripting.api.EntityRef.entry function xFNaNbNdNiNfZk
 dmangos.scripting.api.EntityRef.guid variable m
@@ -506,7 +483,6 @@ dmangos.scripting.api.EscortFaction.neutralFriendActive enum member = 495u
 dmangos.scripting.api.EscortFaction.neutralFriendPassive enum member = 290u
 dmangos.scripting.api.EscortFaction.neutralNeutralActive enum member = 250u
 dmangos.scripting.api.EscortFaction.neutralNeutralPassive enum member = 113u
-dmangos.scripting.api.Evaded struct
 dmangos.scripting.api.EventContext struct
 dmangos.scripting.api.EventContext.inner variable S7dmangos9scripting3api18AreaTriggerContext
 dmangos.scripting.api.EventContext.opAssign generated function FNaNbNcNiNjNeS7dmangos9scripting3api12EventContextZQBm p:S7dmangos9scripting3api12EventContext
@@ -593,8 +569,6 @@ dmangos.scripting.api.GameObjectHost.hostUsedUp function FZv
 dmangos.scripting.api.GameObjectHost.hostWarEffortGong function FS7dmangos9scripting3api9EntityRefZv player:S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.GameObjectHost.hostWarEffortPhase function FZk
 dmangos.scripting.api.GameObjectHost.hostZoneNotice function FkZE7dmangos9scripting3api12ActionResult text:k
-dmangos.scripting.api.GossipHello struct
-dmangos.scripting.api.GossipHello.player variable S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.GossipIcon enum
 dmangos.scripting.api.GossipIcon.chat enum member = cast(ubyte)0u
 dmangos.scripting.api.GossipIcon.interact enum member = cast(ubyte)4u
@@ -604,11 +578,6 @@ dmangos.scripting.api.GossipIcon.vendor enum member = cast(ubyte)1u
 dmangos.scripting.api.GossipMenu struct
 dmangos.scripting.api.GossipMenu.add function FNcNjE7dmangos9scripting3api10GossipIconAyakZSQBoQBjQBc10GossipMenu icon:E7dmangos9scripting3api10GossipIcon text:Aya action:k
 dmangos.scripting.api.GossipMenu.options function xFNjZAxS7dmangos9scripting3api10MenuOption
-dmangos.scripting.api.GossipSelect struct
-dmangos.scripting.api.GossipSelect.action variable k
-dmangos.scripting.api.GossipSelect.menu variable k
-dmangos.scripting.api.GossipSelect.option variable k
-dmangos.scripting.api.GossipSelect.player variable S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.InstanceCondition struct
 dmangos.scripting.api.InstanceCondition.id variable k
 dmangos.scripting.api.InstanceContext struct
@@ -735,8 +704,6 @@ dmangos.scripting.api.ItemUsed struct
 dmangos.scripting.api.ItemUsed.item variable k
 dmangos.scripting.api.ItemUsed.player variable S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.ItemUsed.target variable S7dmangos9scripting3api9EntityRef
-dmangos.scripting.api.KilledUnit struct
-dmangos.scripting.api.KilledUnit.victim variable S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.Location struct
 dmangos.scripting.api.Location.distanceSq function xFNaNbNiNfxS7dmangos9scripting3api8LocationZf other:xS7dmangos9scripting3api8Location
 dmangos.scripting.api.Location.distanceSq2d function xFNaNbNiNfxS7dmangos9scripting3api8LocationZf other:xS7dmangos9scripting3api8Location
@@ -748,8 +715,6 @@ dmangos.scripting.api.MenuOption struct
 dmangos.scripting.api.MenuOption.action variable k
 dmangos.scripting.api.MenuOption.icon variable E7dmangos9scripting3api10GossipIcon
 dmangos.scripting.api.MenuOption.text variable Aya
-dmangos.scripting.api.MovementDone struct
-dmangos.scripting.api.MovementDone.point variable k
 dmangos.scripting.api.NpcWindow enum
 dmangos.scripting.api.NpcWindow.trainer enum member = 1
 dmangos.scripting.api.NpcWindow.vendor enum member = cast(ubyte)0u
@@ -764,8 +729,6 @@ dmangos.scripting.api.ObjectUsed.player variable S7dmangos9scripting3api9EntityR
 dmangos.scripting.api.ObjectUsedHere struct
 dmangos.scripting.api.ObjectUsedHere.object variable S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.ObjectUsedHere.player variable S7dmangos9scripting3api9EntityRef
-dmangos.scripting.api.OwnerKilledUnit struct
-dmangos.scripting.api.OwnerKilledUnit.victim variable S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.Pick enum
 dmangos.scripting.api.Pick.bottomThreat enum member = 2
 dmangos.scripting.api.Pick.farthest enum member = 4
@@ -789,18 +752,12 @@ dmangos.scripting.api.Power.energy enum member = cast(ubyte)3u
 dmangos.scripting.api.Power.focus enum member = cast(ubyte)2u
 dmangos.scripting.api.Power.mana enum member = cast(ubyte)0u
 dmangos.scripting.api.Power.rage enum member = cast(ubyte)1u
-dmangos.scripting.api.QuestAccepted struct
-dmangos.scripting.api.QuestAccepted.player variable S7dmangos9scripting3api9EntityRef
-dmangos.scripting.api.QuestAccepted.quest variable k
 dmangos.scripting.api.QuestProgress enum
 dmangos.scripting.api.QuestProgress.complete enum member = 2
 dmangos.scripting.api.QuestProgress.failed enum member = 3
 dmangos.scripting.api.QuestProgress.incomplete enum member = 1
 dmangos.scripting.api.QuestProgress.none enum member = cast(ubyte)0u
 dmangos.scripting.api.QuestProgress.rewarded enum member = 4
-dmangos.scripting.api.QuestRewarded struct
-dmangos.scripting.api.QuestRewarded.player variable S7dmangos9scripting3api9EntityRef
-dmangos.scripting.api.QuestRewarded.quest variable k
 dmangos.scripting.api.QuestRule struct
 dmangos.scripting.api.QuestRule.aidSignal variable k
 dmangos.scripting.api.QuestRule.aidWatcher variable k
@@ -809,7 +766,6 @@ dmangos.scripting.api.Reaction enum
 dmangos.scripting.api.Reaction.aggressive enum member = 2
 dmangos.scripting.api.Reaction.defensive enum member = 1
 dmangos.scripting.api.Reaction.passive enum member = cast(ubyte)0u
-dmangos.scripting.api.Reset struct
 dmangos.scripting.api.Restored struct
 dmangos.scripting.api.ScourgeCampHost interface
 dmangos.scripting.api.ScourgeCampHost.hostCampDefeated function FlkZv campaign:l generation:k
@@ -819,11 +775,6 @@ dmangos.scripting.api.Sheath enum
 dmangos.scripting.api.Sheath.melee enum member = cast(ubyte)1u
 dmangos.scripting.api.Sheath.ranged enum member = cast(ubyte)2u
 dmangos.scripting.api.Sheath.unarmed enum member = cast(ubyte)0u
-dmangos.scripting.api.Signal struct
-dmangos.scripting.api.Signal.from variable S7dmangos9scripting3api9EntityRef
-dmangos.scripting.api.Signal.id variable k
-dmangos.scripting.api.Signal.value variable i
-dmangos.scripting.api.Spawned struct
 dmangos.scripting.api.SpellContext struct
 dmangos.scripting.api.SpellContext.addThreat function FS7dmangos9scripting3api9EntityRefQBhfZEQBmQBhQBa12ActionResult creature:S7dmangos9scripting3api9EntityRef target:S7dmangos9scripting3api9EntityRef amount:f=0.0F
 dmangos.scripting.api.SpellContext.affectingAuraTotal function FS7dmangos9scripting3api9EntityRefhZi who:S7dmangos9scripting3api9EntityRef auraType:h
@@ -897,10 +848,6 @@ dmangos.scripting.api.SpellContext.transformModel function FS7dmangos9scripting3
 dmangos.scripting.api.SpellContext.turn function FS7dmangos9scripting3api9EntityReffZEQBjQBeQx12ActionResult who:S7dmangos9scripting3api9EntityRef by:f
 dmangos.scripting.api.SpellContext.unitFlags function FS7dmangos9scripting3api9EntityRefkbZEQBkQBfQy12ActionResult creature:S7dmangos9scripting3api9EntityRef flags:k set:b=true
 dmangos.scripting.api.SpellContext.victimOf function FS7dmangos9scripting3api9EntityRefZQBi creature:S7dmangos9scripting3api9EntityRef
-dmangos.scripting.api.SpellHit struct
-dmangos.scripting.api.SpellHit.caster variable S7dmangos9scripting3api9EntityRef
-dmangos.scripting.api.SpellHit.schoolMask variable k
-dmangos.scripting.api.SpellHit.spell variable k
 dmangos.scripting.api.SpellHost interface
 dmangos.scripting.api.SpellHost.hostAddThreat function FS7dmangos9scripting3api9EntityRefQBhfZEQBmQBhQBa12ActionResult creature:S7dmangos9scripting3api9EntityRef target:S7dmangos9scripting3api9EntityRef amount:f
 dmangos.scripting.api.SpellHost.hostAffectingAuraTotal function FS7dmangos9scripting3api9EntityRefhZi who:S7dmangos9scripting3api9EntityRef auraType:h
@@ -1023,9 +970,6 @@ dmangos.scripting.api.Waypoint struct
 dmangos.scripting.api.Waypoint.at variable S7dmangos9scripting3api8Location
 dmangos.scripting.api.Waypoint.scriptId variable k
 dmangos.scripting.api.Waypoint.waitMs variable k
-dmangos.scripting.api.WaypointReached struct
-dmangos.scripting.api.WaypointReached.path variable k
-dmangos.scripting.api.WaypointReached.point variable k
 dmangos.scripting.api.WorldMapContext struct
 dmangos.scripting.api.WorldMapContext.inner variable S7dmangos9scripting3api15InstanceContext
 dmangos.scripting.api.WorldMapContext.opAssign generated function FNaNbNcNiNjNeS7dmangos9scripting3api15WorldMapContextZQBp p:S7dmangos9scripting3api15WorldMapContext
@@ -1068,6 +1012,61 @@ dmangos.scripting.areas.tunedFloat function FAyafZf key:Aya given:f
 dmangos.scripting.areas.watchEveryMs variable k
 dmangos.scripting.areas.watchMost variable m
 dmangos.scripting.areas.within function FNaNbNiNfS7dmangos9scripting3api8LocationQBgffZb p:S7dmangos9scripting3api8Location center:S7dmangos9scripting3api8Location radius:f height:f
+dmangos.scripting.creatureevents.AiEvent struct
+dmangos.scripting.creatureevents.AiEvent.from variable S7dmangos9scripting3api9EntityRef
+dmangos.scripting.creatureevents.AiEvent.type variable k
+dmangos.scripting.creatureevents.AuraRemoved struct
+dmangos.scripting.creatureevents.AuraRemoved.caster variable S7dmangos9scripting3api9EntityRef
+dmangos.scripting.creatureevents.AuraRemoved.spell variable k
+dmangos.scripting.creatureevents.CreatureCastFinished struct
+dmangos.scripting.creatureevents.CreatureCastFinished.spell variable k
+dmangos.scripting.creatureevents.CreatureCastFinished.target variable S7dmangos9scripting3api9EntityRef
+dmangos.scripting.creatureevents.CreatureHealed struct
+dmangos.scripting.creatureevents.CreatureHealed.amount variable k
+dmangos.scripting.creatureevents.CreatureHealed.spell variable k
+dmangos.scripting.creatureevents.Damaged struct
+dmangos.scripting.creatureevents.Damaged.after variable h
+dmangos.scripting.creatureevents.Damaged.amount variable k
+dmangos.scripting.creatureevents.Damaged.attacker variable S7dmangos9scripting3api9EntityRef
+dmangos.scripting.creatureevents.Damaged.before variable h
+dmangos.scripting.creatureevents.Damaged.crossed function xFNaNbNiNfhZb percent:h
+dmangos.scripting.creatureevents.Died struct
+dmangos.scripting.creatureevents.Died.killer variable S7dmangos9scripting3api9EntityRef
+dmangos.scripting.creatureevents.EnteredCombat struct
+dmangos.scripting.creatureevents.EnteredCombat.enemy variable S7dmangos9scripting3api9EntityRef
+dmangos.scripting.creatureevents.Evaded struct
+dmangos.scripting.creatureevents.GossipHello struct
+dmangos.scripting.creatureevents.GossipHello.player variable S7dmangos9scripting3api9EntityRef
+dmangos.scripting.creatureevents.GossipSelect struct
+dmangos.scripting.creatureevents.GossipSelect.action variable k
+dmangos.scripting.creatureevents.GossipSelect.menu variable k
+dmangos.scripting.creatureevents.GossipSelect.option variable k
+dmangos.scripting.creatureevents.GossipSelect.player variable S7dmangos9scripting3api9EntityRef
+dmangos.scripting.creatureevents.KilledUnit struct
+dmangos.scripting.creatureevents.KilledUnit.victim variable S7dmangos9scripting3api9EntityRef
+dmangos.scripting.creatureevents.MovementDone struct
+dmangos.scripting.creatureevents.MovementDone.point variable k
+dmangos.scripting.creatureevents.OwnerKilledUnit struct
+dmangos.scripting.creatureevents.OwnerKilledUnit.victim variable S7dmangos9scripting3api9EntityRef
+dmangos.scripting.creatureevents.QuestAccepted struct
+dmangos.scripting.creatureevents.QuestAccepted.player variable S7dmangos9scripting3api9EntityRef
+dmangos.scripting.creatureevents.QuestAccepted.quest variable k
+dmangos.scripting.creatureevents.QuestRewarded struct
+dmangos.scripting.creatureevents.QuestRewarded.player variable S7dmangos9scripting3api9EntityRef
+dmangos.scripting.creatureevents.QuestRewarded.quest variable k
+dmangos.scripting.creatureevents.Reset struct
+dmangos.scripting.creatureevents.Signal struct
+dmangos.scripting.creatureevents.Signal.from variable S7dmangos9scripting3api9EntityRef
+dmangos.scripting.creatureevents.Signal.id variable k
+dmangos.scripting.creatureevents.Signal.value variable i
+dmangos.scripting.creatureevents.Spawned struct
+dmangos.scripting.creatureevents.SpellHit struct
+dmangos.scripting.creatureevents.SpellHit.caster variable S7dmangos9scripting3api9EntityRef
+dmangos.scripting.creatureevents.SpellHit.schoolMask variable k
+dmangos.scripting.creatureevents.SpellHit.spell variable k
+dmangos.scripting.creatureevents.WaypointReached struct
+dmangos.scripting.creatureevents.WaypointReached.path variable k
+dmangos.scripting.creatureevents.WaypointReached.point variable k
 dmangos.scripting.encounter.between function FKS7dmangos9scripting3api15CreatureContextkkZS4core4time8Duration me:S7dmangos9scripting3api15CreatureContext low:k high:k
 dmangos.scripting.encounter.retry variable S4core4time8Duration
 dmangos.scripting.encounter.where template C:type
@@ -1084,7 +1083,7 @@ dmangos.scripting.escort.Escort.player variable S7dmangos9scripting3api9EntityRe
 dmangos.scripting.escort.Escort.playerNear function FKS7dmangos9scripting3api15CreatureContextZb me:S7dmangos9scripting3api15CreatureContext
 dmangos.scripting.escort.Escort.point variable k
 dmangos.scripting.escort.Escort.quest variable k
-dmangos.scripting.escort.Escort.reached function FKS7dmangos9scripting3api15CreatureContextKxSQBqQBlQBe12MovementDoneZk me:S7dmangos9scripting3api15CreatureContext e:xS7dmangos9scripting3api12MovementDone
+dmangos.scripting.escort.Escort.reached function FKS7dmangos9scripting3api15CreatureContextKxSQBqQBl14creatureevents12MovementDoneZk me:S7dmangos9scripting3api15CreatureContext e:xS7dmangos9scripting14creatureevents12MovementDone
 dmangos.scripting.escort.Escort.run variable b
 dmangos.scripting.escort.Escort.runScripts variable b
 dmangos.scripting.escort.Escort.start function FKS7dmangos9scripting3api15CreatureContextSQBoQBjQBc9EntityRefkbkZv me:S7dmangos9scripting3api15CreatureContext player:S7dmangos9scripting3api9EntityRef quest:k run:b=false from:k=0u
@@ -1206,7 +1205,7 @@ dmangos.scripting.registry.ScriptRuntime.tick.tick function h:ScriptHandle conte
 dmangos.scripting.registry.ScriptRuntime.tunableFields function xFNdZAxS7dmangos9scripting8tunables12TunableField
 dmangos.scripting.registry.ScriptType struct
 dmangos.scripting.registry.ScriptType.busy variable PFPxvZb
-dmangos.scripting.registry.ScriptType.handlers variable G24Pv
+dmangos.scripting.registry.ScriptType.handlers variable G25Pv
 dmangos.scripting.registry.ScriptType.inspect variable PFPxvZAAya
 dmangos.scripting.registry.ScriptType.kind variable E7dmangos9scripting8registry10ScriptKind
 dmangos.scripting.registry.ScriptType.load variable PFPvKS7dmangos5bytes10ByteReaderZb
@@ -1423,7 +1422,7 @@ dmangos.scripting.walk.Walk.busy function xFNdZb
 dmangos.scripting.walk.Walk.finished variable b
 dmangos.scripting.walk.Walk.paused variable b
 dmangos.scripting.walk.Walk.point variable k
-dmangos.scripting.walk.Walk.reached function FKS7dmangos9scripting3api15CreatureContextKxSQBqQBlQBe12MovementDoneZk me:S7dmangos9scripting3api15CreatureContext e:xS7dmangos9scripting3api12MovementDone
+dmangos.scripting.walk.Walk.reached function FKS7dmangos9scripting3api15CreatureContextKxSQBqQBl14creatureevents12MovementDoneZk me:S7dmangos9scripting3api15CreatureContext e:xS7dmangos9scripting14creatureevents12MovementDone
 dmangos.scripting.walk.Walk.resume function FZv
 dmangos.scripting.walk.Walk.run variable b
 dmangos.scripting.walk.Walk.start function FKS7dmangos9scripting3api15CreatureContextbkZv me:S7dmangos9scripting3api15CreatureContext run:b=false from:k=0u

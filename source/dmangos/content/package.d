@@ -138,27 +138,26 @@ static import dmangos.content.scourgeinvasion;
 static import dmangos.content.wareffort; // the war effort
 
 /// Every module holding scripts.
-version (ClientTbc) private alias tbcInstances = AliasSeq!(dmangos.content.ramparts, dmangos.content.bloodfurnace,
-    dmangos.content.shatteredhalls, dmangos.content.slavepens, dmangos.content.ahune, dmangos.content.underbog, dmangos.content.steamvault, dmangos.content.manatombs, dmangos.content.auchenai, dmangos.content.sethekk,
-    dmangos.content.shadowlabyrinth, dmangos.content.mechanar, dmangos.content.botanica, dmangos.content.arcatraz,
-    dmangos.content.blackmorass,
-    dmangos.content.oldhillsbrad, dmangos.content.karazhan, dmangos.content.karazhanopera, dmangos.content.karazhanlibrary, dmangos.content.karazhantop,
-    dmangos.content.karazhanterrace, dmangos.content.karazhannetherspite, dmangos.content.gruulslair,
-    dmangos.content.magtheridonslair, dmangos.content.serpentshrine, dmangos.content.theeye, dmangos.content.blacktemple,
+version (ClientTbc) private alias tbcInstances = AliasSeq!(
+    dmangos.content.ramparts, dmangos.content.bloodfurnace, dmangos.content.shatteredhalls,
+    dmangos.content.slavepens, dmangos.content.ahune, dmangos.content.underbog, dmangos.content.steamvault,
+    dmangos.content.manatombs, dmangos.content.auchenai, dmangos.content.sethekk, dmangos.content.shadowlabyrinth,
+    dmangos.content.mechanar, dmangos.content.botanica, dmangos.content.arcatraz, dmangos.content.blackmorass,
+    dmangos.content.oldhillsbrad, dmangos.content.karazhan, dmangos.content.karazhanopera,
+    dmangos.content.karazhanlibrary, dmangos.content.karazhantop, dmangos.content.karazhanterrace,
+    dmangos.content.karazhannetherspite, dmangos.content.gruulslair, dmangos.content.magtheridonslair,
+    dmangos.content.serpentshrine, dmangos.content.theeye, dmangos.content.blacktemple,
     dmangos.content.blacktempleillidan, dmangos.content.blacktempletrash, dmangos.content.brewfest,
-    dmangos.content.hyjal, dmangos.content.hyjalbosses, dmangos.content.hyjalarchimonde,
-    dmangos.content.zulaman, dmangos.content.zulamanbosses, dmangos.content.zulamanprisoners,
-    dmangos.content.zulamanzuljin, dmangos.content.sunwell, dmangos.content.sunwellkalecgos,
-    dmangos.content.sunwellfelmyst, dmangos.content.sunwellmuru, dmangos.content.sunwellkiljaeden,
-    dmangos.content.magistersterrace, dmangos.content.magistersdelrissa, dmangos.content.magisterskael,
-    dmangos.content.tbcworld, dmangos.content.hellfirepeninsula, dmangos.content.hellfireexorcism,
-    dmangos.content.zangarmarsh, dmangos.content.terokkar, dmangos.content.nagrand);
-    dmangos.content.zangarmarsh, dmangos.content.netherstorm, dmangos.content.netherstormultris,
-    dmangos.content.netherstormsocrethar);
-    dmangos.content.zangarmarsh, dmangos.content.bladesedge, dmangos.content.bladesedgeogrila);
-    dmangos.content.zangarmarsh, dmangos.content.shadowmoon,
-    dmangos.content.shadowmoonbattle);
-    dmangos.content.zangarmarsh, dmangos.content.outlandbosses, dmangos.content.shattrath);
+    dmangos.content.hyjal, dmangos.content.hyjalbosses, dmangos.content.hyjalarchimonde, dmangos.content.zulaman,
+    dmangos.content.zulamanbosses, dmangos.content.zulamanprisoners, dmangos.content.zulamanzuljin,
+    dmangos.content.sunwell, dmangos.content.sunwellkalecgos, dmangos.content.sunwellfelmyst,
+    dmangos.content.sunwellmuru, dmangos.content.sunwellkiljaeden, dmangos.content.magistersterrace,
+    dmangos.content.magistersdelrissa, dmangos.content.magisterskael, dmangos.content.tbcworld,
+    dmangos.content.hellfirepeninsula, dmangos.content.hellfireexorcism, dmangos.content.zangarmarsh,
+    dmangos.content.terokkar, dmangos.content.nagrand, dmangos.content.netherstorm,
+    dmangos.content.netherstormultris, dmangos.content.netherstormsocrethar, dmangos.content.bladesedge,
+    dmangos.content.bladesedgeogrila, dmangos.content.shadowmoon, dmangos.content.shadowmoonbattle,
+    dmangos.content.outlandbosses, dmangos.content.shattrath);
 else private alias tbcInstances = AliasSeq!();
 
 alias scriptModules = AliasSeq!(tbcInstances, dmangos.content.scourgeinvasion, dmangos.content.deadmines, dmangos.content.westfall, dmangos.content.spells,

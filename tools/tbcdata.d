@@ -195,7 +195,6 @@ version (ClientTbc)
         import dmangos.world.tests.realrules_botanica : checkBotanica;
         import dmangos.world.tests.realrules_magistersterrace : checkMagistersTerrace;
         import dmangos.world.tests.realrules_outland : checkOutland;
-        import dmangos.world.tests.realrules_hellfire : checkHellfire;
         import dmangos.world.tests.realrules_netherstorm : checkNetherstorm;
         import dmangos.world.tests.realrules_bem : checkBem;
         import dmangos.world.tests.realrules_smv : checkShadowmoon;
@@ -215,12 +214,12 @@ version (ClientTbc)
             "sunwell": &checkSunwell,
             "botanica": &checkBotanica, "magistersterrace": &checkMagistersTerrace,
             "outland": &checkOutland,
-            "hellfire": &checkHellfire, "netherstorm": &checkNetherstorm,
-            "hellfire": &checkHellfire, "bem": &checkBem,
-            "hellfire": &checkHellfire, "smv": &checkShadowmoon,
-            "hellfire": &checkHellfire, "outlandrest": &checkOutlandRest,
-            "hellfire": &checkHellfire, "dungeons1": &checkDungeons1,
-            "hellfire": &checkHellfire, "dungeons2": &checkDungeons2,
+            "netherstorm": &checkNetherstorm,
+            "bem": &checkBem,
+            "smv": &checkShadowmoon,
+            "outlandrest": &checkOutlandRest,
+            "dungeons1": &checkDungeons1,
+            "dungeons2": &checkDungeons2,
         ];
     }
 
