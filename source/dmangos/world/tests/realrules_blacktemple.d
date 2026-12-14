@@ -279,6 +279,76 @@ private void reliquary(WorldData data, ClientData client)
     assert(state == EncounterState.done, format("the fight is won, not %s", state));
 }
 
+/// The Shade of Akama: its channelers hold it; Akama asked walks to his place and channels at it; sorcerers,
+/// defenders and waves come; its channelers and sorcerers dead, the Shade goes to Akama and fights him; he fights
+/// back; its death wins the fight; Akama frees his people (his lines, fourteen Broken hailing him), and the temple's
+/// Ashtongue are friendly.
+private void shade(WorldData data, ClientData client)
+{
+    import std.format : format;
+    import dmangos.bytes : ByteWriter;
+    import dmangos.world.session.opcodes : Opcode;
+    import std.algorithm.searching : canFind;
+
+    auto party = new Party(data, client, blackTemple, Position(535, 395, 112.8));
+    party.keepAtFullHealth = party.lastingHealth = true;
+    auto akama = party.mobs(23191)[0];
+    assert(akama.ai.behaviourName == "npc_akama_shade");
+    auto boss = party.mobs(22841)[0];
+    assert(boss.ai.behaviourName == "boss_shade_of_akama");
+    foreach (c; party.map.creaturesNear(Position(500, 400, 112.8), 90)) // (the hall's trash first)
+        if (c.alive && ![23191u, 22841, 23421, 23210, 23288, 23351, 23496].canFind(c.spawn.entry))
+            party.hit(c, c.values.health);
+    party.tick();
+    party.waitUntil(() => party.sawCast(40401), 8, "its channelers hold it");
+    void talk(int option = -1)
+    {
+        ByteWriter b;
+        b.put(akama.guid);
+        if (option >= 0)
+        {
+            b.put(uint(0));
+            b.put(uint(option));
+        }
+        party.players[0].fromHome(option < 0 ? Opcode.CMSG_GOSSIP_HELLO : Opcode.CMSG_GOSSIP_SELECT_OPTION, b.data.dup);
+        party.tick();
+    }
+    party.move(0, Position(akama.position.x - 2, akama.position.y, akama.position.z));
+    talk();
+    talk(0); // "I'm ready, Akama."
+    party.waitUntil(() => party.sawCast(40447), 25, "Akama at his place, his channel");
+    // (the party keeps him alive: each comer dies at once)
+    void clearAdds()
+    {
+        foreach (entry; [23216u, 23523, 23318, 23524])
+            foreach (add; party.mobs(entry))
+                party.hit(add, add.values.health);
+    }
+    party.waitUntil(() { clearAdds(); return party.mobs(23215).length > 0; }, 6, "a sorcerer");
+    foreach (channeler; party.mobs(23421))
+        party.hit(channeler, channeler.values.health);
+    party.waitUntil(() {
+        clearAdds();
+        foreach (sorcerer; party.mobs(23215))
+            party.hit(sorcerer, sorcerer.values.health);
+        return boss.ai.hostInCombat() && boss.ai.hostVictim().guid == akama.guid;
+    }, 60, "the Shade free, at Akama");
+    party.waitUntil(() => party.sawCast(39945) || party.sawCast(40874), 16, "Akama fights it");
+    assert(party.mobs(23215).length == 0, "the sorcerers gone");
+    party.hit(boss, boss.values.health);
+    party.waitUntil(() => !boss.alive, 3, "its death");
+    party.tick();
+    const state = party.world.askDungeon(party.map.instanceId, EntityRef.init, 22841);
+    assert(state == EncounterState.done, format("the fight is won, not %s", state));
+    party.waitUntil(() => party.heard(21342), 60, "Akama to his people");
+    party.tick();
+    assert(party.mobs(23319).length == 14, format("fourteen Broken, not %s", party.mobs(23319).length));
+    party.waitUntil(() => party.heard(21350), 40, "a Broken hails him");
+    party.waitUntil(() => party.heard(21348), 7, "all hail him");
+    foreach (ashtongue; party.mobs(22844))
+        assert(ashtongue.values.factionTemplate == 1820, "the temple's Ashtongue friendly");
+}
+
 /// Black Temple's checks.
 void checkBlackTemple(WorldData data, ClientData client)
 {
@@ -286,7 +356,7 @@ void checkBlackTemple(WorldData data, ClientData client)
     import std.stdio : stderr;
 
     bool passed = true;
-    foreach (check; [&najentus, &supremus, &bloodboil, &shahraz, &teron, &reliquary])
+    foreach (check; [&najentus, &supremus, &shade, &bloodboil, &shahraz, &teron, &reliquary])
         try
             check(data, client);
         catch (AssertError e)

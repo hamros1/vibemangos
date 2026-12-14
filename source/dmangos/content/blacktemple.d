@@ -1,5 +1,5 @@
-/// Black Temple (map 564): High Warlord Naj'entus, Supremus, Gurtogg Bloodboil, Mother Shahraz, Teron
-/// Gorefiend, the Reliquary of Souls.
+/// Black Temple (map 564): High Warlord Naj'entus, Supremus, the Shade of Akama, Gurtogg Bloodboil, Mother Shahraz,
+/// Teron Gorefiend, the Reliquary of Souls.
 ///
 /// Facts from CMaNGOS-tbc's `instance_black_temple`, `boss_najentus` and `boss_supremus` (its spell code for the
 /// Needle Spine and the Naj'entus Spine), and 2.4.3's Spell.dbc (each spell below is there unless said) and
@@ -42,9 +42,19 @@
 ///   (its two lines), gone; then 21 Enslaved Souls, three every 2.4 seconds (Soul Release as each dies), the next
 ///   essence 41 seconds on; Anger last (Aura of Anger, Soul Scream, Spite; Seethe
 ///   when taunted), whose death wins the fight. An essence lost: all begins again.
+/// - The Shade of Akama (CMaNGOS-tbc's `boss_shade_of_akama`): six Ashtongue Channelers hold it (Shade Soul Channel).
+///   Asked, Akama walks to his place, and 3.5 seconds on channels at it (Akama Soul Channel: he cannot move); the two
+///   generators send Ashtongue Sorcerers (every 25 seconds, each to 20 yards of the Shade, channelling at it),
+///   Defenders (every 30, to Akama) and a wave of three (every 45, at Akama). Its channelers and sorcerers dead, the
+///   Shade goes to Akama and fights him, all its eyes on him (Threat, Fixate); he fights back (Destructive Poison,
+///   Chain Lightning; his words under 15%). Its death wins the fight: Akama frees his people (his Soul Retrieve, three
+///   lines, fourteen Broken kneeling and hailing him) and the Ashtongue of the temple are friendly. Akama falling
+///   (his words) loses it: all back, he answers again five minutes on (CMaNGOS-tbc: he comes back after five
+///   minutes). (Not done: the Shade nearing him slowly as its channelers die; it goes once all are dead.)
 module dmangos.content.blacktemple;
 
 import dmangos.scripting;
+import dmangos.scripting.phases : noMoves;
 
 enum : uint
 {
@@ -52,12 +62,16 @@ enum : uint
     bloodboil = 22948, shahraz = 22947, teron = 22871, doomBlossom = 23123, shadowyConstruct = 23111,
     reliquaryOfSouls = 22856, essenceSuffering = 23418, essenceDesire = 23419, essenceAnger = 23420,
     enslavedSoul = 23469, worldTrigger = 23472,
+    shadeOfAkama = 22841, akamaShade = 23191, ashChanneler = 23421, creatureGenerator = 23210, ashSorcerer = 23215,
+    ashDefender = 23216, ashElementalist = 23523, ashRogue = 23318, ashSpiritbinder = 23524, ashBroken = 23319,
+    shadeTrigger = 23351,
 }
 
 enum Tag spineDropped = tag!"blacktemple.spine_dropped"; /// an Impaling Spine landed: the player's guid
 enum Tag spinesCleared = tag!"blacktemple.spines_cleared"; /// Naj'entus reset: his spines gone
+enum Tag shadeReady = tag!"blacktemple.shade_ready"; /// Akama ready again after a loss: the channelers back
 
-enum Fight : ubyte { najentus, supremus, bloodboil, shahraz, teron, reliquary }
+enum Fight : ubyte { najentus, supremus, bloodboil, shahraz, teron, reliquary, shade }
 
 /// The fight of a creature of `entry`; -1 if none.
 int fightOf(uint entry)
@@ -70,6 +84,7 @@ int fightOf(uint entry)
     case shahraz: return Fight.shahraz;
     case teron: return Fight.teron;
     case essenceSuffering, essenceDesire, essenceAnger: return Fight.reliquary; // (the Anger's death wins it)
+    case shadeOfAkama: return Fight.shade;
     default: return -1;
     }
 }
@@ -80,6 +95,22 @@ struct BlackTemple
     EncounterState[Fight.max + 1] fights;
     @transient EntityRef[16] spines;
     @transient ubyte spineCount;
+    @transient EntityRef[64] ashtongue; // the temple's Ashtongue, friendly once the Shade of Akama died
+    @transient ubyte ashtongueCount;
+
+    /// The temple's Ashtongue (CMaNGOS-tbc's list) friendly once the Shade of Akama died.
+    void on(ref InstanceContext copy, const ref CreatureLoaded e)
+    {
+        import std.algorithm.searching : canFind;
+
+        static immutable uint[7] entries = [22844, 22845, 22846, 22847, 22848, 22849, 23374];
+        if (e.summoned || !entries[].canFind(e.creature.entry))
+            return;
+        if (ashtongueCount < ashtongue.length && !ashtongue[0 .. ashtongueCount].canFind(e.creature))
+            ashtongue[ashtongueCount++] = e.creature;
+        if (fights[Fight.shade] == EncounterState.done)
+            copy.setFaction(e.creature, 1820);
+    }
 
     void on(ref InstanceContext copy, const ref Asked e)
     {
@@ -109,6 +140,9 @@ struct BlackTemple
     void on(ref InstanceContext copy, const ref CreatureDied e)
     {
         set(copy, fightOf(e.creature.entry), EncounterState.done);
+        if (e.creature.entry == shadeOfAkama)
+            foreach (ashtongueOne; ashtongue[0 .. ashtongueCount])
+                copy.setFaction(ashtongueOne, 1820);
     }
 
     /// A Naj'entus Spine where the impaled player stands (the player's guid, a player's being its low part); all
@@ -130,6 +164,8 @@ struct BlackTemple
                 copy.despawnObject(spine);
             spineCount = 0;
         }
+        else if (e.id == shadeReady) // Akama ready again: the Shade's channelers back
+            copy.respawnKilled(ashChanneler);
     }
 }
 
@@ -1305,5 +1341,457 @@ struct EnslavedSoul
         me.castSelf(41542, triggered: true); // Soul Release
         if (const reliquary = me.creatureNearby(reliquaryOfSouls, 200))
             me.signal(reliquary, soulReleased);
+    }
+}
+
+enum Tag shadeBegin = tag!"blacktemple.shade_begin"; /// Akama channels: the generators begin
+enum Tag shadeEngaged = tag!"blacktemple.shade_engaged"; /// the Shade at Akama: the generators stop, sorcerers gone
+enum Tag shadeEnded = tag!"blacktemple.shade_ended"; /// won or lost: the generators stop, their summons gone
+enum Tag shadeArrived = tag!"blacktemple.shade_arrived"; /// the Shade reached Akama (to Akama)
+enum Tag shadeDied = tag!"blacktemple.shade_died"; /// the Shade died (to Akama)
+enum Tag shadeFailed = tag!"blacktemple.shade_failed"; /// Akama fell (to the Shade): back as it was
+enum Tag brokenKneel = tag!"blacktemple.broken_kneel"; /// a Broken kneels to Akama
+enum Tag brokenHail = tag!"blacktemple.broken_hail"; /// a Broken hails Akama, his
+
+/// Akama at the Shade of Akama: asked, to his place, his channel at the Shade; the fight with it; his people freed.
+@creature("npc_akama_shade")
+struct AkamaShade
+{
+    enum Phase : ubyte { idle, walking, channel, combat, epilogue, done, failed }
+    private enum wipeResets = false; // (his phase outlasts his fights with the Shade's comers)
+    Phases!(Phase, noMoves!Phase, wipeResets) phase;
+    static immutable Ability[] abilities = [
+        { label: "destructivePoison", spell: 40874, aim: Aim.victim, first: span(15_000), every: span(15_000),
+          phases: inPhases(Phase.combat) },
+        { label: "chainLightning", spell: 39945, aim: Aim.victim, first: span(10_000), every: span(10_000),
+          phases: inPhases(Phase.combat) },
+    ];
+    Abilities!abilities casts;
+    // own timers: 3.5 seconds at his place before his channel; his walk to his people half a second after his fight
+    // ends; the epilogue's lines (CMaNGOS-tbc's dialogue); five minutes after a loss before he answers again.
+    enum Step : ubyte { channel, walkOut, free1, free2, free3, brokenFree1, brokenFree2, again }
+    Schedule!Step steps;
+    bool lowHealthSaid, retrieving;
+    EntityRef[14] broken;
+
+    private static immutable Location place = Location(517.4877, 400.7993, 112.7837);
+    private static immutable Location outro = Location(469.597443, 402.264404, 118.537);
+    /// The Broken: where each comes from, and where it goes.
+    private static immutable float[2][14] brokenFrom = [[501.5699, 337.8271], [499.0937, 337.9894],
+        [496.8722, 338.0152], [532.5723, 344.6454], [532.5565, 346.8792], [532.5491, 348.6840], [521.8465, 393.1343],
+        [521.9014, 395.6381], [522.2610, 397.7423], [522.2963, 402.3578], [521.9184, 404.6848], [522.4290, 406.5160],
+        [495.9472, 463.3625], [498.3421, 463.8384]];
+    private static immutable float[2][14] brokenTo = [[476.2499, 369.0865], [473.3224, 368.4310],
+        [479.1774, 369.7420], [491.9286, 383.0433], [490.0695, 380.6888], [493.1895, 385.7655], [488.3535, 395.3652],
+        [487.5005, 392.4891], [488.5529, 398.3586], [491.8618, 403.2035], [491.7784, 400.2046], [491.9451, 406.2023],
+        [479.1884, 434.8635], [478.1014, 433.3450]];
+
+    void on(ref CreatureContext me, const ref Spawned e)
+    {
+        me.deathPrevention(on: true);
+        Reset nothing;
+        on(me, nothing);
+    }
+
+    void on(ref CreatureContext me, const ref Reset e)
+    {
+        lowHealthSaid = false;
+        me.combatMovement(on: false);
+        me.setFaction(0);
+        if (phase == Phase.epilogue) // (out of his fight: on to his people, as his evade is over)
+        {
+            steps.after(Step.walkOut, 500.msecs);
+            return;
+        }
+        if (phase == Phase.done)
+            return;
+        if (phase != Phase.failed)
+            phase.go(this, me, Phase.idle);
+        me.npcFlags(phase == Phase.idle ? 1 : 0); // UNIT_NPC_FLAG_GOSSIP
+        if (!me.hasAura(me.self, 34189))
+            me.castSelf(34189, triggered: true); // Stealth
+    }
+
+    void on(ref CreatureContext me, const ref GossipHello e)
+    {
+        me.consume();
+        GossipMenu menu;
+        if (phase == Phase.idle && me.askDungeon(shadeOfAkama) != EncounterState.done)
+            menu.add(GossipIcon.chat, "I'm ready, Akama.", 1); // (broadcast_text 21522)
+        me.sendGossip(e.player, 10866, menu);
+    }
+
+    void on(ref CreatureContext me, const ref GossipSelect e)
+    {
+        me.consume();
+        me.closeGossip(e.player);
+        if (e.action != 1 || phase != Phase.idle)
+            return;
+        me.removeAura(me.self, 34189);
+        me.npcFlags(0);
+        phase.go(this, me, Phase.walking);
+        me.moveNow(place, 1, run: false);
+    }
+
+    void on(ref CreatureContext me, const ref MovementDone e)
+    {
+        if (e.point == 1 && phase == Phase.walking)
+        {
+            phase.go(this, me, Phase.channel);
+            steps.after(Step.channel, 3500.msecs);
+        }
+        else if (e.point == 2 && phase == Phase.epilogue && !retrieving)
+        {
+            // Akama Soul Retrieve at the Shade's trigger, which channels Akama Soul Expel back (2.4.3's force cast)
+            retrieving = true;
+            const shade = me.creatureNearby(shadeTrigger, 100);
+            if (shade)
+            {
+                me.face(shade);
+                me.castSpell(40902, shade);
+                me.castAs(shade, 40927, me.self, triggered: true);
+            }
+            steps.after(Step.free1, 15_500.msecs);
+        }
+    }
+
+    void on(ref CreatureContext me, Step step)
+    {
+        final switch (step)
+        {
+        case Step.channel: // Akama Soul Channel (he still), his faction for the fight, the channelers open to blows
+            const shade = me.creatureNearby(shadeOfAkama, 150);
+            if (!shade)
+                break;
+            me.setFaction(1868);
+            me.castSpell(40447, shade);
+            EntityRef[8] found;
+            foreach (channeler; found[0 .. me.creaturesNearby(ashChanneler, 150, found[])])
+                me.unitFlagsOf(channeler, UnitFlag.uninteractible, set: false);
+            tellGenerators(me, shadeBegin);
+            break;
+        case Step.walkOut:
+            if (!retrieving)
+                me.moveNow(outro, 2, run: false);
+            break;
+        case Step.free1:
+            me.sayText(21342);
+            foreach (i, ref one; broken)
+            {
+                one = me.summon(ashBroken, Location(brokenFrom[i][0], brokenFrom[i][1], 112.8673), 600_000);
+                if (one)
+                    me.moveCreature(one, Location(brokenTo[i][0], brokenTo[i][1], 112.7838), 1);
+            }
+            steps.after(Step.free2, 10.seconds);
+            break;
+        case Step.free2:
+            me.sayText(21343);
+            steps.after(Step.free3, 10.seconds);
+            break;
+        case Step.free3:
+            me.sayText(21344);
+            steps.after(Step.brokenFree1, 15.seconds);
+            break;
+        case Step.brokenFree1: // the nearest Broken hails him, and all kneel
+            if (const first = me.creatureNearby(ashBroken, 35))
+                me.sayAs(first, 21350);
+            foreach (one; broken)
+                if (one)
+                    me.signal(one, brokenKneel);
+            steps.after(Step.brokenFree2, 5.seconds);
+            break;
+        case Step.brokenFree2:
+            foreach (one; broken)
+                if (one)
+                    me.signal(one, brokenHail);
+            phase.go(this, me, Phase.done);
+            break;
+        case Step.again:
+            phase.go(this, me, Phase.idle);
+            me.npcFlags(1);
+            me.signalDungeon(shadeReady);
+            break;
+        }
+    }
+
+    void on(ref CreatureContext me, const ref Signal e)
+    {
+        if (e.id == shadeArrived && phase == Phase.channel)
+        {
+            phase.go(this, me, Phase.combat);
+            me.interrupt(); // (his channel's stun and its aura on the Shade are lasting auras here: gone with it)
+            me.removeAura(me.self, 40447);
+            me.removeAura(e.from, 40447);
+            me.reactState(Reaction.aggressive);
+            me.combatMovement(on: true);
+            me.attack(e.from);
+            me.castSpell(40607, e.from, triggered: true); // Fixate (its eyes on him: done in the Shade's script)
+            casts.reset!"destructivePoison"(15_000);
+            casts.reset!"chainLightning"(10_000);
+            tellGenerators(me, shadeEngaged);
+        }
+        else if (e.id == shadeDied && (phase == Phase.combat || phase == Phase.channel))
+        {
+            phase.go(this, me, Phase.epilogue);
+            steps.clear();
+            tellGenerators(me, shadeEnded);
+            me.interrupt();
+            me.combatMovement(on: false);
+            me.setFaction(0);
+            me.moveNow(outro, 2, run: false);
+        }
+    }
+
+    void on(ref CreatureContext me, const ref Damaged e)
+    {
+        if (phase == Phase.combat && !lowHealthSaid && e.crossed(15))
+        {
+            lowHealthSaid = true;
+            me.sayText(21784);
+        }
+        if (e.after > 0 || (phase != Phase.channel && phase != Phase.combat))
+            return;
+        // Fallen: the fight lost, all back as it was.
+        me.sayText(21785);
+        phase.go(this, me, Phase.failed);
+        steps.clear();
+        tellGenerators(me, shadeEnded);
+        if (const shade = me.creatureNearby(shadeOfAkama, 150))
+            me.signal(shade, shadeFailed);
+        me.interrupt();
+        me.setHealthPercent(100);
+        me.evade();
+        steps.after(Step.again, 300.seconds);
+    }
+
+    private void tellGenerators(ref CreatureContext me, Tag what)
+    {
+        EntityRef[4] found;
+        foreach (generator; found[0 .. me.creaturesNearby(creatureGenerator, 150, found[])])
+            me.signal(generator, what);
+    }
+}
+
+/// The Shade of Akama: held while channelled at; Akama's channel come, it goes to him once its channelers and the
+/// sorcerers at it are dead, and fights him alone; its death his.
+@creature("boss_shade_of_akama")
+struct ShadeOfAkama
+{
+    // own timers: once Akama's channel reaches it, a look each second for those who hold it.
+    enum Step : ubyte { held }
+    Schedule!Step steps;
+    bool free;
+
+    private static immutable Location atAkama = Location(512.4877, 400.8283, 112.7837);
+
+    void on(ref CreatureContext me, const ref Spawned e)
+    {
+        Reset nothing;
+        on(me, nothing);
+    }
+
+    void on(ref CreatureContext me, const ref Reset e)
+    {
+        free = false;
+        steps.clear();
+        me.combatMovement(on: false);
+        me.reactState(Reaction.passive);
+        me.unitFlags(UnitFlag.uninteractible);
+        me.emoteState(64); // EMOTE_STATE_STUN
+    }
+
+    void on(ref CreatureContext me, const ref SpellHit e)
+    {
+        if (e.spell == 40447 && !free) // Akama Soul Channel
+            steps.after(Step.held, 1.seconds);
+    }
+
+    void on(ref CreatureContext me, Step step)
+    {
+        // Held while a channeler lives, or a sorcerer at its place. (2.4.3's Shade Soul Channel is no channel here:
+        // its aura outlives its caster, so its holders are counted.)
+        EntityRef[8] found;
+        if (me.creaturesNearby(ashChanneler, 80, found[]) || me.creaturesNearby(ashSorcerer, 25, found[]))
+        {
+            steps.after(Step.held, 1.seconds);
+            return;
+        }
+        free = true;
+        while (me.hasAura(me.self, 40401) && me.removeAura(me.self, 40401) == ActionResult.ok) {}
+        while (me.hasAura(me.self, 40520) && me.removeAura(me.self, 40520) == ActionResult.ok) {} // (their slows)
+        me.unitFlags(UnitFlag.uninteractible, set: false);
+        me.emoteState(0);
+        me.moveNow(atAkama, 1, run: true);
+    }
+
+    void on(ref CreatureContext me, const ref MovementDone e)
+    {
+        const akama = me.creatureNearby(akamaShade, 60);
+        if (e.point != 1 || !free || !akama)
+            return;
+        me.reactState(Reaction.aggressive);
+        me.combatMovement(on: true);
+        me.attack(akama);
+        me.castSelf(41602, triggered: true); // Threat: Akama's on it
+        me.fixate(akama); // (Fixate, Akama's on it: its eyes on him)
+        me.signal(akama, shadeArrived);
+    }
+
+    void on(ref CreatureContext me, const ref Died e)
+    {
+        me.summon(shadeTrigger, me.location, 600_000); // (Summon Shade of Akama Trigger, 40955)
+        if (const akama = me.creatureNearby(akamaShade, 150))
+            me.signal(akama, shadeDied);
+    }
+
+    void on(ref CreatureContext me, const ref Signal e)
+    {
+        if (e.id != shadeFailed)
+            return;
+        if (me.inCombat)
+            return me.evade();
+        me.sendHome();
+        Reset nothing;
+        on(me, nothing);
+    }
+}
+
+/// An Ashtongue Channeler: five seconds after it comes, Shade Soul Channel at the Shade; open to blows only once
+/// Akama channels.
+@creature("mob_ashtongue_channeler")
+struct AshtongueChanneler
+{
+    // own timers: its channel five seconds after it comes, again each second until it takes.
+    enum Step : ubyte { channel }
+    Schedule!Step steps;
+
+    void on(ref CreatureContext me, const ref Spawned e)
+    {
+        me.reactState(Reaction.passive);
+        me.unitFlags(UnitFlag.uninteractible);
+        steps.after(Step.channel, 5.seconds);
+    }
+
+    void on(ref CreatureContext me, Step step)
+    {
+        const shade = me.creatureNearby(shadeOfAkama, 80);
+        if (!shade || me.castSpell(40401, shade) != ActionResult.ok)
+            steps.after(Step.channel, 1.seconds);
+    }
+}
+
+/// An Ashtongue Sorcerer: it does not fight (its generator sends it to channel at the Shade).
+@creature("mob_ashtongue_sorcerer")
+struct AshtongueSorcerer
+{
+    void on(ref CreatureContext me, const ref Spawned e) { me.reactState(Reaction.passive); }
+}
+
+/// A Creature Generator of the Shade's hall: once Akama channels, Ashtongue Sorcerers (the south one) or Defenders
+/// (the north one), and waves of three.
+@creature("npc_creature_generator")
+struct CreatureGenerator
+{
+    // own timers: its summoning spells' cooldowns (Summon Ashtongue Sorcerer 25 seconds, Summon Ashtongue Defender
+    // 30, Ashtongue Wave B 45), the first three seconds after Akama's channel.
+    enum Step : ubyte { sorcerer, defender, wave }
+    Schedule!Step steps;
+
+    void on(ref CreatureContext me, const ref Spawned e) { me.reactState(Reaction.passive); }
+
+    void on(ref CreatureContext me, const ref Signal e)
+    {
+        if (e.id == shadeBegin)
+        {
+            steps.clear();
+            steps.after(me.location.y > 400 ? Step.defender : Step.sorcerer, 3.seconds);
+            steps.after(Step.wave, 3500.msecs);
+        }
+        else if (e.id == shadeEngaged || e.id == shadeEnded)
+        {
+            steps.clear();
+            static immutable uint[5] all = [ashSorcerer, ashDefender, ashElementalist, ashRogue, ashSpiritbinder];
+            foreach (entry; e.id == shadeEngaged ? all[0 .. 1] : all[])
+            {
+                EntityRef[40] found;
+                foreach (one; found[0 .. me.creaturesNearby(entry, 150, found[])])
+                    me.despawn(one);
+            }
+        }
+    }
+
+    void on(ref CreatureContext me, Step step)
+    {
+        const at = me.location;
+        final switch (step)
+        {
+        case Step.sorcerer: // to 20 yards of the Shade, on the way from here
+            Location shadeAt;
+            const sorcerer = me.summon(ashSorcerer, at);
+            const shade = me.creatureNearby(shadeOfAkama, 150);
+            if (sorcerer && shade && me.locationOf(shade, shadeAt))
+                me.moveCreature(sorcerer, toward(shadeAt, at, 20), 1, run: true);
+            steps.after(Step.sorcerer, 25.seconds);
+            break;
+        case Step.defender: // to Akama, then at him
+            Location akamaAt;
+            const defender = me.summon(ashDefender, at);
+            const akama = me.creatureNearby(akamaShade, 150);
+            if (defender && akama && me.locationOf(akama, akamaAt))
+                me.moveCreature(defender, toward(akamaAt, at, 3), 2, run: true);
+            steps.after(Step.defender, 30.seconds);
+            break;
+        case Step.wave: // an Elementalist, a Rogue, a Spiritbinder, at Akama
+            const akama = me.creatureNearby(akamaShade, 150);
+            static immutable uint[3] wave = [ashElementalist, ashRogue, ashSpiritbinder];
+            foreach (i, entry; wave)
+                me.summon(entry, Location(at.x + 2.0f * (cast(int) i - 1), at.y, at.z), 0, akama);
+            steps.after(Step.wave, 45.seconds);
+            break;
+        }
+    }
+
+    void on(ref CreatureContext me, const ref SummonedArrived e)
+    {
+        if (e.point == 1)
+        {
+            if (const shade = me.creatureNearby(shadeOfAkama, 150))
+                me.castAs(e.summoned, 40401, shade); // Shade Soul Channel
+        }
+        else if (e.point == 2)
+        {
+            if (const akama = me.creatureNearby(akamaShade, 150))
+                me.attack(e.summoned, akama);
+        }
+    }
+
+    /// `yards` from `from` toward `to`.
+    private static Location toward(Location from, Location to, float yards)
+    {
+        import std.math : sqrt;
+
+        const dx = to.x - from.x, dy = to.y - from.y;
+        const d = sqrt(dx * dx + dy * dy);
+        return d < 0.1f ? from : Location(from.x + dx / d * yards, from.y + dy / d * yards, from.z);
+    }
+}
+
+/// An Ashtongue Broken freed by Akama: it kneels to him, then hails him, his.
+@creature("npc_ashtongue_broken")
+struct AshtongueBroken
+{
+    void on(ref CreatureContext me, const ref Signal e)
+    {
+        if (e.id == brokenKneel)
+        {
+            if (const akama = me.creatureNearby(akamaShade, 80))
+                me.face(akama);
+            me.standState(StandState.kneel);
+        }
+        else if (e.id == brokenHail)
+        {
+            me.sayText(21348);
+            me.setFaction(1820);
+        }
     }
 }
