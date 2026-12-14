@@ -926,6 +926,17 @@ package(dmangos.world):
         me.flushPlayerChanges();
     }
 
+    /// The player's guardians within 60 yards of `victim` hear of its kill (`OwnerKilledUnit`: a Hungry Nether Ray
+    /// feeds).
+    private void guardiansHearKill(Creature victim)
+    {
+        import dmangos.scripting.api : EntityRef, OwnerKilledUnit;
+
+        foreach (c; me.map.creaturesNear(victim.position, 60))
+            if (c.alive && c.guardianOwner == me.state.guid && c.ai !is null)
+                c.ai.raiseFrom(OwnerKilledUnit(EntityRef(victim.guid)));
+    }
+
     /// The player killed a creature, as far as there is death yet: everyone attacking it stops.
     public void killedCreature(Creature victim)
     {
@@ -952,6 +963,7 @@ package(dmangos.world):
         }
         victim.die(me.map, env.unixTime);
         me.map.creatureDeaths.put(victim); // its dungeon's script and its respawn: the tick's deaths phase
+        guardiansHearKill(victim);
         me.looting.rewardKill(victim);
         // The creature's death script (`dbscripts_on_creature_death`, by entry): the creature the source, the killer the target.
         {

@@ -221,6 +221,8 @@ final class FakeCreature : CreatureHost
     ActionResult hostUnitFlagsOf(EntityRef, uint, bool) { return ActionResult.ok; }
     ActionResult hostStandStateOf(EntityRef, StandState) { return ActionResult.ok; }
     ActionResult hostWalkPathOf(EntityRef, uint, bool) { return ActionResult.ok; }
+    ActionResult hostFollowOf(EntityRef, EntityRef, float, float) { return ActionResult.ok; }
+    size_t hostPlayersNearby(float, EntityRef[]) { return 0; }
     void hostFollow(EntityRef, float, float) {}
     ActionResult hostCastAs(EntityRef, uint, EntityRef, bool) { return ActionResult.ok; }
     ActionResult hostObjectUsable(EntityRef, bool) { return ActionResult.ok; }

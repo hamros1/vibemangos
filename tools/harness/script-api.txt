@@ -192,6 +192,7 @@ dmangos.scripting.api.CreatureContext.failQuest function FS7dmangos9scripting3ap
 dmangos.scripting.api.CreatureContext.fixate function FS7dmangos9scripting3api9EntityRefZv who:S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.CreatureContext.flying function FbZv on:b
 dmangos.scripting.api.CreatureContext.follow function FS7dmangos9scripting3api9EntityRefffZv leader:S7dmangos9scripting3api9EntityRef distance:f=2.5F angle:f=1.5708F
+dmangos.scripting.api.CreatureContext.followOf function FS7dmangos9scripting3api9EntityRefQBhffZEQBnQBiQBb12ActionResult c:S7dmangos9scripting3api9EntityRef leader:S7dmangos9scripting3api9EntityRef distance:f=2.5F angle:f=1.5708F
 dmangos.scripting.api.CreatureContext.giveItem function FS7dmangos9scripting3api9EntityRefkkZk player:S7dmangos9scripting3api9EntityRef item:k count:k=1u
 dmangos.scripting.api.CreatureContext.gossipMenu function FS7dmangos9scripting3api9EntityRefkZv player:S7dmangos9scripting3api9EntityRef menu:k
 dmangos.scripting.api.CreatureContext.groupQuestEvent function FS7dmangos9scripting3api9EntityRefkZv player:S7dmangos9scripting3api9EntityRef quest:k
@@ -236,6 +237,7 @@ dmangos.scripting.api.CreatureContext.pauseSpellList function FbZv on:b
 dmangos.scripting.api.CreatureContext.playSound function FkbZv sound:k music:b=false
 dmangos.scripting.api.CreatureContext.playerNearby function FfZS7dmangos9scripting3api9EntityRef range:f
 dmangos.scripting.api.CreatureContext.playersNear function FfAS7dmangos9scripting3api9EntityRefZm range:f into:AS7dmangos9scripting3api9EntityRef
+dmangos.scripting.api.CreatureContext.playersNearby function FfAS7dmangos9scripting3api9EntityRefZm range:f found:AS7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.CreatureContext.power function FS7dmangos9scripting3api9EntityRefEQBhQBcQv5PowerZi who:S7dmangos9scripting3api9EntityRef kind:E7dmangos9scripting3api5Power
 dmangos.scripting.api.CreatureContext.questEvent function FS7dmangos9scripting3api9EntityRefkZv player:S7dmangos9scripting3api9EntityRef quest:k
 dmangos.scripting.api.CreatureContext.questStatus function FS7dmangos9scripting3api9EntityRefkZEQBjQBeQx13QuestProgress player:S7dmangos9scripting3api9EntityRef quest:k
@@ -286,7 +288,7 @@ dmangos.scripting.api.CreatureContext.unlearnSpell function FS7dmangos9scripting
 dmangos.scripting.api.CreatureContext.useObject function FS7dmangos9scripting3api9EntityRefZEQBiQBdQw12ActionResult object:S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.CreatureContext.victim function FNdZS7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.CreatureContext.walkPath function FkbZv pathId:k=0u run:b=false
-dmangos.scripting.api.CreatureContext.walkPathOf function FS7dmangos9scripting3api9EntityRefkbZEQBkQBfQy12ActionResult creature:S7dmangos9scripting3api9EntityRef pathId:k=0u run:b=false
+dmangos.scripting.api.CreatureContext.walkPathOf function FS7dmangos9scripting3api9EntityRefkbZEQBkQBfQy12ActionResult c:S7dmangos9scripting3api9EntityRef pathId:k=0u run:b=false
 dmangos.scripting.api.CreatureContext.warEffortColossusFell function FkZv colossus:k
 dmangos.scripting.api.CreatureContext.warEffortHandIn function FkkZv quest:k resource:k
 dmangos.scripting.api.CreatureContext.waypoint function FmJS7dmangos9scripting3api8WaypointZb index:m point:S7dmangos9scripting3api8Waypoint
@@ -343,6 +345,7 @@ dmangos.scripting.api.CreatureHost.hostFailQuest function FS7dmangos9scripting3a
 dmangos.scripting.api.CreatureHost.hostFixate function FS7dmangos9scripting3api9EntityRefZv who:S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.CreatureHost.hostFlying function FbZv on:b
 dmangos.scripting.api.CreatureHost.hostFollow function FS7dmangos9scripting3api9EntityRefffZv leader:S7dmangos9scripting3api9EntityRef distance:f angle:f
+dmangos.scripting.api.CreatureHost.hostFollowOf function FS7dmangos9scripting3api9EntityRefQBhffZEQBnQBiQBb12ActionResult creature:S7dmangos9scripting3api9EntityRef leader:S7dmangos9scripting3api9EntityRef distance:f angle:f
 dmangos.scripting.api.CreatureHost.hostGiveItem function FS7dmangos9scripting3api9EntityRefkkZk player:S7dmangos9scripting3api9EntityRef item:k count:k
 dmangos.scripting.api.CreatureHost.hostGossipMenu function FS7dmangos9scripting3api9EntityRefkZv player:S7dmangos9scripting3api9EntityRef menu:k
 dmangos.scripting.api.CreatureHost.hostGroupQuestEvent function FS7dmangos9scripting3api9EntityRefkZv player:S7dmangos9scripting3api9EntityRef quest:k
@@ -385,6 +388,7 @@ dmangos.scripting.api.CreatureHost.hostPauseSpellList function FbZv on:b
 dmangos.scripting.api.CreatureHost.hostPlaySound function FkbZv sound:k music:b
 dmangos.scripting.api.CreatureHost.hostPlayerNearby function FfZS7dmangos9scripting3api9EntityRef range:f
 dmangos.scripting.api.CreatureHost.hostPlayersNear function FfAS7dmangos9scripting3api9EntityRefZm range:f into:AS7dmangos9scripting3api9EntityRef
+dmangos.scripting.api.CreatureHost.hostPlayersNearby function FfAS7dmangos9scripting3api9EntityRefZm range:f found:AS7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.CreatureHost.hostPowerOf function FS7dmangos9scripting3api9EntityRefhZi who:S7dmangos9scripting3api9EntityRef power:h
 dmangos.scripting.api.CreatureHost.hostQuestEvent function FS7dmangos9scripting3api9EntityRefkZv player:S7dmangos9scripting3api9EntityRef quest:k
 dmangos.scripting.api.CreatureHost.hostQuestStatus function FS7dmangos9scripting3api9EntityRefkZEQBjQBeQx13QuestProgress player:S7dmangos9scripting3api9EntityRef quest:k
@@ -730,6 +734,8 @@ dmangos.scripting.api.ObjectUsed.player variable S7dmangos9scripting3api9EntityR
 dmangos.scripting.api.ObjectUsedHere struct
 dmangos.scripting.api.ObjectUsedHere.object variable S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.ObjectUsedHere.player variable S7dmangos9scripting3api9EntityRef
+dmangos.scripting.api.OwnerKilledUnit struct
+dmangos.scripting.api.OwnerKilledUnit.victim variable S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.Pick enum
 dmangos.scripting.api.Pick.bottomThreat enum member = 2
 dmangos.scripting.api.Pick.farthest enum member = 4
@@ -1168,7 +1174,7 @@ dmangos.scripting.registry.ScriptRuntime.tick.tick function h:ScriptHandle conte
 dmangos.scripting.registry.ScriptRuntime.tunableFields function xFNdZAxS7dmangos9scripting8tunables12TunableField
 dmangos.scripting.registry.ScriptType struct
 dmangos.scripting.registry.ScriptType.busy variable PFPxvZb
-dmangos.scripting.registry.ScriptType.handlers variable G23Pv
+dmangos.scripting.registry.ScriptType.handlers variable G24Pv
 dmangos.scripting.registry.ScriptType.inspect variable PFPxvZAAya
 dmangos.scripting.registry.ScriptType.kind variable E7dmangos9scripting8registry10ScriptKind
 dmangos.scripting.registry.ScriptType.load variable PFPvKS7dmangos5bytes10ByteReaderZb

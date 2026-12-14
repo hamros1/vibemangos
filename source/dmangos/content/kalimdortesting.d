@@ -177,6 +177,8 @@ final class RecordingCreature : CreatureHost
     }
     ActionResult hostStandStateOf(EntityRef, StandState) { return ActionResult.ok; }
     ActionResult hostWalkPathOf(EntityRef, uint, bool) { return ActionResult.ok; }
+    ActionResult hostFollowOf(EntityRef, EntityRef, float, float) { return ActionResult.ok; }
+    size_t hostPlayersNearby(float, EntityRef[]) { return 0; }
     ActionResult hostUnitFlagsOf(EntityRef, uint flags, bool set)
     {
         note((set ? "flags+ " : "flags- ") ~ flags.to!string);

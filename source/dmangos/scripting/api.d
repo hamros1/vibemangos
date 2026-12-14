@@ -195,6 +195,9 @@ struct KilledUnit
     EntityRef victim;
 }
 
+/// The player whose guardian (or companion) it is killed creature `victim` within 60 yards of it (`OwnerKilledUnit`).
+struct OwnerKilledUnit { EntityRef victim; }
+
 /// It died, its last enemy `killer` (`JustDied`).
 struct Died
 {
@@ -446,6 +449,8 @@ interface CreatureHost
     ActionResult hostUnitFlagsOf(EntityRef creature, uint flags, bool set);
     ActionResult hostStandStateOf(EntityRef creature, StandState state);
     ActionResult hostWalkPathOf(EntityRef creature, uint pathId, bool run);
+    ActionResult hostFollowOf(EntityRef creature, EntityRef leader, float distance, float angle);
+    size_t hostPlayersNearby(float range, EntityRef[] found);
     void hostFollow(EntityRef leader, float distance, float angle);
     ActionResult hostCastAs(EntityRef caster, uint spell, EntityRef target, bool triggered);
     ActionResult hostObjectUsable(EntityRef object, bool usable);
@@ -1050,10 +1055,15 @@ struct CreatureContext
     void walkPath(uint pathId = 0, bool run = false) { host.hostWalkPath(pathId, run); }
 
     /// As `walkPath`, for another creature (one it summoned: a gryphon on one of its entry's paths).
-    ActionResult walkPathOf(EntityRef creature, uint pathId = 0, bool run = false)
-    {
-        return host.hostWalkPathOf(creature, pathId, run);
-    }
+    ActionResult walkPathOf(EntityRef c, uint pathId = 0, bool run = false)
+        { return host.hostWalkPathOf(c, pathId, run); }
+
+    /// As `follow`, for another creature: it follows `leader` (its escort's researchers in a ring about it).
+    ActionResult followOf(EntityRef c, EntityRef leader, float distance = 2.5f, float angle = 1.5708f)
+        { return host.hostFollowOf(c, leader, distance, angle); }
+
+    /// The living players within `range` yards, as many as `found` holds; how many were put there.
+    size_t playersNearby(float range, EntityRef[] found) { return host.hostPlayersNearby(range, found); }
 
     /// It (or another creature here) not fighting goes back where it belongs, and moves as it did
     /// before (`EnterEvadeMode` out of a fight, `MoveTargetedHome`).

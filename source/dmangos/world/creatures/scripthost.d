@@ -1273,6 +1273,26 @@ mixin template CreatureScripting()
         return ActionResult.ok;
     }
 
+    ActionResult hostFollowOf(EntityRef creature, EntityRef leader, float distance, float angle)
+    {
+        auto who = scriptCreature(creature);
+        if (who is null || !who.alive)
+            return ActionResult.notHere;
+        who.ai.hostFollow(leader, distance, angle);
+        return ActionResult.ok;
+    }
+
+    size_t hostPlayersNearby(float range, EntityRef[] found)
+    {
+        if (world_ is null)
+            return 0;
+        size_t n;
+        foreach (player; world_.playersNear(me.position, range))
+            if (n < found.length && player.alive && !player.untouchable)
+                found[n++] = EntityRef(player.combatGuid);
+        return n;
+    }
+
     ActionResult hostWalkPathOf(EntityRef creature, uint pathId, bool run)
     {
         auto who = scriptCreature(creature);

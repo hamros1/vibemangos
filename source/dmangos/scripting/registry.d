@@ -166,7 +166,7 @@ template KindInfo(ScriptKind kind)
             MovementDone, WaypointReached, GossipHello, GossipSelect, QuestAccepted, QuestRewarded,
             SummonedDied, SummonedArrived, UnitInSight, EmoteReceived,
             AuraRemoved,
-            StealthAlert, CreatureCastFinished, CreatureHealed);
+            StealthAlert, CreatureCastFinished, CreatureHealed, OwnerKilledUnit);
         alias Attribute = .creature;
     }
     else static if (kind == ScriptKind.gameObject)

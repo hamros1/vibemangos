@@ -186,6 +186,8 @@ final class TestCreature : CreatureHost
     ActionResult hostFactionOf(EntityRef c, uint f) { did ~= format("faction %s %s", c.entry, f); return ActionResult.ok; }
     ActionResult hostStandStateOf(EntityRef, StandState) { return ActionResult.ok; }
     ActionResult hostWalkPathOf(EntityRef, uint, bool) { return ActionResult.ok; }
+    ActionResult hostFollowOf(EntityRef, EntityRef, float, float) { return ActionResult.ok; }
+    size_t hostPlayersNearby(float, EntityRef[]) { return 0; }
     ActionResult hostUnitFlagsOf(EntityRef c, uint flags, bool set)
     {
         did ~= format("flags %s +%x -%x", c.entry, set ? flags : 0, set ? 0 : flags);
