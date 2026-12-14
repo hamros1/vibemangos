@@ -1021,7 +1021,7 @@ unittest
     enum uint totemEntry = 5873, totemAura = 97400, summon = 97401;
     auto t = petTemplate(totemEntry, "Stoneskin Totem", false);
     context.worldData.creatureTemplates[totemEntry] = t;
-    context.worldData.creatureControlSpells[totemEntry] = [totemAura, 0u, 0u, 0u];
+    context.worldData.pets.controlSpells[totemEntry] = [totemAura, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u, 0u];
     context.worldData.spells.byId[totemAura] = testSpell(totemAura, 35, ImplicitTarget.caster, 10);
     context.worldData.spells.edit(totemAura).casting.applyAuraName[0] = AuraType.modResistance;
     context.worldData.spells.edit(totemAura).casting.radiusIndex[0] = 1;

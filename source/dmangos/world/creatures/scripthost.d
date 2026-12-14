@@ -506,6 +506,24 @@ mixin template CreatureScripting()
             EntityRef(me.deathKiller)));
     }
 
+    /// Its `spell` is about to be cast at `target` at its possessor's order: why its script refuses it (`CastChecked`:
+    /// a possessed demon's Charged Crystal Focus), or 0.
+    package(dmangos.world) ubyte castCheckScript(const(SpellInfo)* spell, ulong target)
+    {
+        import dmangos.scripting.api : CastChecked, SpellContext;
+
+        auto handle = lore is null ? ScriptHandle.init : lore.spellScript(spell.id);
+        if (!handle)
+            return 0;
+        auto outer = scriptSpell;
+        scriptSpell = spell;
+        scope (exit)
+            scriptSpell = outer;
+        auto c = SpellContext(castHost);
+        lore.scriptRuntime.raise(handle, c, CastChecked(EntityRef(me.guid), EntityRef(target)));
+        return c.refused ? c.refusal : 0;
+    }
+
     /// A direct damage effect `i` of its `spell` is about to strike `target` for `value`: what its script makes of
     /// the amount (`EffectDamage`), or `value` as it is.
     package(dmangos.world) int effectDamageScript(const(SpellInfo)* spell, size_t i, ulong target, int value,

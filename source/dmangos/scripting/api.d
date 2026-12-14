@@ -1396,6 +1396,9 @@ interface InstanceHost
     ActionResult hostEmote(EntityRef creature, uint emote);
     bool hostGameEventActive(uint event);
     uint hostMinuteOfDay();
+    EntityRef hostOwnerOf(EntityRef creature);
+    uint hostMinuteOfDay();
+    ActionResult hostKeepLoaded(EntityRef creature, bool on);
 }
 
 /// `GameObjectFlags`, as dungeon scripts set and clear them (`InstanceContext.objectFlags`).
@@ -1721,6 +1724,13 @@ struct InstanceContext
     bool gameEventActive(uint event) { return host.hostGameEventActive(event); }
     /// The server's local time of day, in minutes since midnight (the Shade's hours).
     @property uint minuteOfDay() { return host.hostMinuteOfDay(); }
+    /// Who owns or controls a creature of the copy (the player possessing a demon); nothing if none or not here.
+    EntityRef ownerOf(EntityRef creature) { return host.hostOwnerOf(creature); }
+    /// The server's local time of day, in minutes since midnight (Bash'ir Landing's raid every two hours).
+    @property uint minuteOfDay() { return host.hostMinuteOfDay(); }
+    /// A creature keeps its cell loaded with no player near (`SetActiveObjectState`: Bash'ir's apprentice, whose
+    /// outpost the Skyguard leave from).
+    ActionResult keepLoaded(EntityRef creature, bool on) { return host.hostKeepLoaded(creature, on); }
 }
 
 unittest
@@ -1892,6 +1902,11 @@ interface SpellHost
     ubyte hostClassOfUnit(EntityRef who);
     uint[2] hostZoneAndAreaOf(EntityRef who);
     ActionResult hostFixateOn(EntityRef creature, EntityRef who);
+    ActionResult hostSignalDungeonFrom(EntityRef from, uint id, int value);
+    EntityRef hostOwnerOf(EntityRef creature);
+    ActionResult hostPossessSpellSet(EntityRef creature, uint set);
+    uint hostItemCount(EntityRef player, uint item);
+    bool hostFrozen(EntityRef who);
 }
 
 /// `Powers`, as scripts use them.
@@ -2075,6 +2090,16 @@ struct SpellContext
     {
         return host.hostAiEventOf(creature, type, invoker);
     }
+    /// A `Signal` from creature `from` for the script of its dungeon or continent (`signalDungeon` as `from`).
+    ActionResult signalDungeon(EntityRef from, uint id, int value = 0) { return host.hostSignalDungeonFrom(from, id, value); }
+    /// Who owns or controls a creature (the player possessing a demon); nothing if none or not here.
+    EntityRef ownerOf(EntityRef creature) { return host.hostOwnerOf(creature); }
+    /// A creature a player possesses takes its control spells' set `set` (`creature_def_spells`) as its bar.
+    ActionResult possessSpellSet(EntityRef creature, uint set) { return host.hostPossessSpellSet(creature, set); }
+    /// How many of `item` player `player` carries.
+    uint itemCount(EntityRef player, uint item) { return host.hostItemCount(player, item); }
+    /// Whether a unit is frozen: rooted or stunned by frost (`isFrozen`: the Shivan's Iceblast).
+    bool frozen(EntityRef who) { return host.hostFrozen(who); }
 
     /// For `TargetChecked`: the effect passes this target over.
     void exclude() { excluded_ = true; }

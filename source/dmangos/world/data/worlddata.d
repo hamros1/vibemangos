@@ -743,7 +743,6 @@ final class WorldData
     float[uint] enchantProcRates;
     Ship[] ships;                                   /// `transports`: the ships and zeppelins, with their schedules
     PageText[uint] pageTexts;                       /// `page_text`: books', letters' and plaques' pages, by id
-    uint[4][uint] creatureControlSpells;          /// The four default charm-bar spells. Totems use the first.
     SpellListEntry[][uint] creatureSpellLists;      /// `creature_spell_list`: by list, in position order                   /// `spell_proc_item_enchant`: an enchantment proc's procs a minute, by spell
     ubyte[2][uint] gameObjectBattleEvents;          /// `gameobject_battleground`: ditto
     string[uint] serverStrings;                     /// `mangos_string`'s default texts
@@ -1009,13 +1008,6 @@ final class WorldData
             { uint[2] pair = [row.get!uint(1), row.get!uint(2)]; data.itemRequiredTargets[row.get!uint(0)] ~= pair; }
         foreach (row; world.query!"SELECT creature_def_id, type, value FROM creature_immunity WHERE set_id = 0"())
             data.creatureImmunities.require(row.get!uint(0)).add(row.get!uint(1), row.get!uint(2));
-        foreach (row; world.query!"SELECT creature_def_id, spell_1, spell_2, spell_3, spell_4 FROM creature_def_spells WHERE set_id = 0"())
-        {
-            uint[4] spells;
-            foreach (i, ref spell; spells)
-                spell = row.get!uint(i + 1);
-            data.creatureControlSpells[row.get!uint(0)] = spells;
-        }
         foreach (row; world.query!"SELECT id, text, next_page_id FROM page_text"())
             data.pageTexts[row.get!uint(0)] = PageText(row.get!string(1), row.get!uint(2));
         data.loadWaypoints(world);

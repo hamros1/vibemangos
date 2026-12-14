@@ -786,6 +786,29 @@ final class InstanceScript : InstanceHost
         return ActionResult.ok;
     }
 
+    EntityRef hostOwnerOf(EntityRef creature)
+    {
+        auto c = creatureOf(creature);
+        return c is null ? EntityRef.init : c.ai.hostOwner();
+    }
+
+    ActionResult hostKeepLoaded(EntityRef creature, bool on)
+    {
+        auto c = creatureOf(creature);
+        if (c is null)
+            return ActionResult.notHere;
+        c.keepSpawnLoaded = on;
+        return ActionResult.ok;
+    }
+
+    uint hostMinuteOfDay()
+    {
+        import std.datetime.systime : Clock;
+
+        const now = Clock.currTime();
+        return now.hour * 60 + now.minute;
+    }
+
     ActionResult hostEmote(EntityRef creature, uint emote)
     {
         auto c = creatureOf(creature);

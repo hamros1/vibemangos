@@ -289,6 +289,11 @@ mixin template PetBehaviour()
         auto map = me.map;
         if (info is null || !petSpellReady(info) || !me.alive)
             return PetSpellOrder.refused;
+        if (const refusal = castCheckScript(info, target)) // its spell's script (`CastChecked`)
+        {
+            castRefusal = cast(SpellCastResult) refusal;
+            return PetSpellOrder.refused;
+        }
         static if (!imported!"dmangos.clientversion".isTbc)
             if (!target && isOrderedOpener(*info))
                 target = victim;

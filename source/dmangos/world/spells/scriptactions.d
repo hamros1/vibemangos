@@ -317,6 +317,40 @@ ActionResult playSound(Map map, EntityRef player, uint sound)
     return ActionResult.ok;
 }
 
+/// Whether a unit is rooted or stunned by frost (`SpellContext.frozen`).
+bool frozen(Map map, EntityRef who)
+{
+    import dmangos.world.spells.classspells : ClassRules;
+
+    return map !is null && ClassRules.frozenForSpellCrit(map.unit(who.guid));
+}
+
+/// A creature a player possesses takes its control spells' set `set` as its bar, sent to the player anew
+/// (`SpellContext.possessSpellSet`; CMaNGOS's `SetSpellList` and `InitPossessCreateSpells`).
+ActionResult possessSpellSet(Map map, EntityRef creature, uint set)
+{
+    import dmangos.world.combat.unit : UnitKind;
+    import dmangos.world.creatures.pet : PetCooldown, possessBar;
+    import dmangos.protocol.pet : petSpellsPacket;
+
+    auto c = map is null ? null : map.creatureAt(creature.guid);
+    if (c is null)
+        return ActionResult.notHere;
+    auto owner = map.unit(c.petOwner);
+    if (owner.kind != UnitKind.player || owner.session.pets.charmed !is c || c.petData is null)
+        return ActionResult.notAllowed;
+    const pets = &owner.session.env.worldData.pets;
+    const spells = set == 0 ? c.spawn.entry in pets.controlSpells : (ulong(c.spawn.entry) << 8 | set) in pets.controlSets;
+    if (spells is null)
+        return ActionResult.failed;
+    possessBar(c.petData, *spells, owner.session.env.worldData);
+    PetCooldown[] cooldowns;
+    foreach (spell, ms; c.ai.petCooldowns)
+        cooldowns ~= PetCooldown(spell, ms > 0 ? ms : 0, 0, 0);
+    owner.tell(petSpellsPacket(c.guid, c.ai.react, c.petData.command, c.petData.bar, c.petData.spells, cooldowns));
+    return ActionResult.ok;
+}
+
 /// The `SpellHost` functions every host does alike; the host has `scriptWorld()`, the map it acts on.
 /// Player `who` is thrown along `angle`, `speed` yards a second and `vertical` up (as from a point just behind it).
 ActionResult knockBack(Map map, EntityRef who, float angle, float speed, float vertical)
@@ -373,6 +407,42 @@ mixin template SpellScriptActions()
     uint[2] hostZoneAndAreaOf(EntityRef who)
     {
         return dmangos.world.spells.scriptactions.zoneAndAreaOf(scriptWorld(), who);
+    }
+
+    ActionResult hostSignalDungeonFrom(EntityRef from, uint id, int value)
+    {
+        auto h = dmangos.world.spells.scriptactions.creatureHost(scriptWorld(), from);
+        if (h is null)
+            return ActionResult.notHere;
+        h.hostSignalDungeon(id, value);
+        return ActionResult.ok;
+    }
+
+    uint hostItemCount(EntityRef player, uint item)
+    {
+        import dmangos.world.combat.unit : UnitKind;
+
+        auto map = scriptWorld();
+        auto unit = map is null ? typeof(map.unit(0)).init : map.unit(player.guid);
+        if (!unit || unit.kind != UnitKind.player || unit.session.state is null)
+            return 0;
+        return unit.session.state.inventory.count(item);
+    }
+
+    bool hostFrozen(EntityRef who)
+    {
+        return dmangos.world.spells.scriptactions.frozen(scriptWorld(), who);
+    }
+
+    ActionResult hostPossessSpellSet(EntityRef creature, uint set)
+    {
+        return dmangos.world.spells.scriptactions.possessSpellSet(scriptWorld(), creature, set);
+    }
+
+    EntityRef hostOwnerOf(EntityRef creature)
+    {
+        auto h = dmangos.world.spells.scriptactions.creatureHost(scriptWorld(), creature);
+        return h is null ? EntityRef.init : h.hostOwner();
     }
 
     uint hostAuraCount(EntityRef who, uint spell)

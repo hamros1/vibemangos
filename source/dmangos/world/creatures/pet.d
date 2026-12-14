@@ -219,10 +219,11 @@ struct ActionBar
 
 /**
  * The spells on the bar of a creature `state` charms: (3.3.5a) a vehicle's (`vehicle_spell`) for its driver, else its
- * control spells (`creature_def_spells`, set 0), else its AI's list (the possession bar and the AI's rotation can
- * differ, notably in raids).
+ * control spells (`creature_def_spells`, set 0; `possessBar` lays them out), else its AI's list (the possession bar
+ * and the AI's rotation can differ, notably in raids).
  */
-void learnCharmBar(PetState state, const Creature creature, const WorldData data, Flag!"vehicle" vehicle)
+void learnCharmBar(PetState state, const Creature creature, const WorldData data, Flag!"vehicle" vehicle,
+    Flag!"possess" possess = No.possess)
 {
     void learn(uint id)
     {
@@ -236,12 +237,41 @@ void learnCharmBar(PetState state, const Creature creature, const WorldData data
             foreach (id; *bar)
                 learn(id);
     }
-    else if (const bar = creature.spawn.entry in data.creatureControlSpells)
-        foreach (id; *bar)
+    else if (const bar = creature.spawn.entry in data.pets.controlSpells)
+    {
+        if (possess)
+            return possessBar(state, *bar, data);
+        foreach (id; (*bar)[0 .. 4])
             learn(id);
+    }
     else if (const list = creature.template_.spellList in data.creatureSpellLists)
         foreach (entry; *list)
             learn(entry.spell);
+}
+
+/**
+ * A possessed creature's bar of its ten control spells, each at its own button (CMaNGOS's `InitPossessCreateSpells`):
+ * spell 2 there is the attack command, a passive one is known and not shown, an empty one is an empty button. The
+ * spells known before are forgotten (a new set: the Shivan Assassin's aspects).
+ */
+void possessBar(PetState state, const ref uint[10] spells, const WorldData data)
+{
+    state.spells = null;
+    foreach (i, id; spells)
+    {
+        state.bar.buttons[i] = actionButton(0, ActiveState.passive);
+        if (id == 2)
+        {
+            state.bar.buttons[i] = actionButton(CommandState.attack, ActiveState.command);
+            continue;
+        }
+        const info = data.spells.spell(id);
+        if (info is null)
+            continue;
+        state.spells ~= PetSpellRecord(id, ActiveState.passive);
+        if (!info.isPassive)
+            state.bar.buttons[i] = actionButton(id, ActiveState.passive);
+    }
 }
 
 /// What a pet is beyond its creature: carried in `Creature.petData`.
@@ -660,6 +690,8 @@ struct PetData
 {
     PetLevelStats[uint][uint] levelStats; /// by creature entry (1: every hunter pet), then level
     uint[4][uint] createSpells;           /// the spells a new pet of an entry starts with
+    uint[10][uint] controlSpells;         /// `creature_def_spells`: a charmed creature's bar (set 0); a totem's 1st
+    uint[10][ulong] controlSets;          /// its other sets, by `entry << 8 | set` (the Shivan Assassin's aspects)
     string[][2][uint] nameParts;          /// by entry: first halves, second halves
     /// `spell_pet_auras`: the aura a pet of an entry (0: any) has while its owner has a spell (a talent: Master
     /// Demonologist, Spirit Bond; Soul Link's spell), by the owner's spell, then the entry. CMaNGOS's table, read
@@ -712,6 +744,17 @@ struct PetData
         }
         foreach (row; world.query!"SELECT creature_def_id, spell_1, spell_2, spell_3, spell_4 FROM pet_create_spell"())
             d.createSpells[row.get!uint(0)] = [row.get!uint(1), row.get!uint(2), row.get!uint(3), row.get!uint(4)];
+        foreach (row; world.query!("SELECT creature_def_id, set_id, spell_1, spell_2, spell_3, spell_4, spell_5, "
+            ~ "spell_6, spell_7, spell_8, spell_9, spell_10 FROM creature_def_spells WHERE set_id < 256")())
+        {
+            uint[10] spells;
+            foreach (i, ref spell; spells)
+                spell = row.get!uint(i + 2);
+            if (row.get!uint(1) == 0)
+                d.controlSpells[row.get!uint(0)] = spells;
+            else
+                d.controlSets[ulong(row.get!uint(0)) << 8 | row.get!uint(1)] = spells;
+        }
         foreach (row; world.query!"SELECT spell_id, pet_creature_def_id, aura_spell_id FROM spell_pet_aura"())
             d.petAuras.require(row.get!uint(0))[row.get!uint(1)] = row.get!uint(2);
         foreach (row; world.query!"SELECT word, creature_def_id, half FROM pet_name_part"())

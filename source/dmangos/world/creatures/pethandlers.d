@@ -1293,7 +1293,7 @@ final class Pets
             state.createdBySpell = charmSpell;
             state.name = creature.template_.name;
             state.bar = ActionBar.initial();
-            learnCharmBar(state, creature, env.worldData, vehicle);
+            learnCharmBar(state, creature, env.worldData, vehicle, possess ? Yes.possess : No.possess);
             creature.petOwner = me.state.guid;
             creature.petData = state;
             creature.charmSequence = ids.nextGameplaySequence();

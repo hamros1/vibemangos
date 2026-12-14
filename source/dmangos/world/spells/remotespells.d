@@ -1964,7 +1964,7 @@ final class RemoteSpells
         if (totem is null || totem.owner != peer || totem.fields.type != TypeId.unit
             || !totem.fields.health || totem.fields.get!UNIT_FIELD_SUMMONEDBY != pulse.controller)
             return;
-        const totemSpells = totem.fields.get!OBJECT_FIELD_ENTRY in env.worldData.creatureControlSpells;
+        const totemSpells = totem.fields.get!OBJECT_FIELD_ENTRY in env.worldData.pets.controlSpells;
         if (totemSpells is null || (*totemSpells)[0] != pulse.aura)
             return;
         const aura = env.spellInfo(pulse.aura);

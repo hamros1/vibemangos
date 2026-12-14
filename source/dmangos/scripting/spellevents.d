@@ -2,7 +2,7 @@
 /// `dmangos.scripting.api`, which brings them in): what its spell did, and what it is about to do.
 module dmangos.scripting.spellevents;
 
-import dmangos.clientversion : isTbc;
+import dmangos.clientversion : isTbc, isWotlk;
 import dmangos.scripting.api : EntityRef;
 
 /// A dummy or script effect of the spell (`effect`, its index; `value`, its amount) hit `target`.
@@ -119,6 +119,8 @@ enum CastRefusal : ubyte
     /// SPELL_FAILED_BAD_TARGETS: "Invalid target" (`SpellCastResult.badTargets`, 2.4.3's 0x0B)
     badTargets = isTbc ? 0x0B : 0x0A, // (as `SpellCastResult.badTargets`, which
                                                                          // this module may not import)
+    /// SPELL_FAILED_REAGENTS: "Missing reagent" (`SpellCastResult.reagents`)
+    reagents = isWotlk ? 0x64 : isTbc ? 0x5F : 0x5C,
 }
 
 /// The spell was cast at `target` (before its hits are rolled: CMaNGOS's `OnCast`).
