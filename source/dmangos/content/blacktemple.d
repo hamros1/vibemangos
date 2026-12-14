@@ -11,13 +11,19 @@
 ///   spines held, until a hurled spine breaks it: Tidal Burst (one of three lines), his spines again in 20 and 10
 ///   seconds; Berserk at eight minutes (his words); Double Attack always; his room's leash (gone from it below x
 ///   300).
+/// - Supremus: each minute between his two ways. At first Hateful Strike every 1.2 seconds at the healthiest in his
+///   reach but his victim (else his victim). Then the ground cracks (Snare Self, threat forgotten): his gaze on one
+///   player every ten seconds (its emote, Charge; that player his victim whatever the threat), Volcanic Eruption under
+///   a player but him every 3-6 seconds, each volcano erupting. Molten Punch every 15-20 seconds, its stalker in
+///   Molten Flame after a player; Berserk at fifteen minutes. (2.4.3 has not his Hateful Strike primer nor his Random
+///   Target: done in his script.)
 module dmangos.content.blacktemple;
 
 import dmangos.scripting;
 
 enum : uint
 {
-    najentus = 22887, supremus = 22898, najentusSpine = 185584,
+    najentus = 22887, supremus = 22898, najentusSpine = 185584, supremusVolcano = 23085, punchStalker = 23095,
 }
 
 enum Tag spineDropped = tag!"blacktemple.spine_dropped"; /// an Impaling Spine landed: the player's guid
@@ -214,5 +220,161 @@ struct RemoveImpalingSpine
     void on(ref SpellContext it, const ref EffectHit e)
     {
         it.removeAura(e.target, 39837);
+    }
+}
+
+@creature("boss_supremus")
+struct Supremus
+{
+    enum Phase : ubyte { tank, gaze }
+    Phases!Phase phase;
+    static immutable Ability[] abilities = [
+        { label: "berserk", spell: 45078, aim: Aim.self, first: span(900_000) },
+    ];
+    Abilities!abilities casts;
+    // own timers: the phases each minute, Hateful Strike's target (the healthiest in his reach but his victim: no
+    // ability's aim), the gaze's target every ten seconds, Molten Punch and Volcanic Eruption with what they summon
+    // (2.4.3 has not his Hateful Strike primer nor his Random Target: done here).
+    enum Step : ubyte { phaseSwitch, settle, hateful, punch, stalker, eruption, volcano, newTarget }
+    Schedule!Step steps;
+
+    void on(ref CreatureContext me, const ref Reset e)
+    {
+        phase.go(this, me, Phase.tank);
+        steps.clear();
+        me.fixate(EntityRef.init);
+    }
+
+    void on(ref CreatureContext me, const ref EnteredCombat e)
+    {
+        steps.after(Step.phaseSwitch, 60.seconds);
+        steps.after(Step.hateful, 5.seconds);
+        steps.after(Step.punch, (11_000 + me.random(3701)).msecs);
+    }
+
+    void on(ref CreatureContext me, const ref Died e) { clearSummons(me); }
+
+    void on(ref CreatureContext me, const ref Evaded e) { clearSummons(me); }
+
+    void on(ref CreatureContext me, Step step)
+    {
+        final switch (step)
+        {
+        case Step.phaseSwitch: switchPhase(me); break;
+        case Step.settle: // a moment held, then on
+            me.combatMovement(on: true);
+            me.melee(on: true);
+            if (phase.now == Phase.gaze)
+                steps.after(Step.newTarget, 0.msecs);
+            break;
+        case Step.hateful: // the healthiest in his reach but his victim (else his victim)
+            if (phase.now == Phase.tank)
+            {
+                hatefulStrike(me);
+                steps.after(Step.hateful, 1200.msecs);
+            }
+            break;
+        case Step.punch: // Molten Punch: its stalker, set on its way a moment on
+            me.castSelf(40126);
+            steps.after(Step.stalker, 200.msecs);
+            steps.after(Step.punch, (15_000 + me.random(5001)).msecs);
+            break;
+        case Step.stalker: // each new stalker in molten flame, after a player but his victim (else his victim)
+            EntityRef[8] stalkers;
+            foreach (stalker; stalkers[0 .. me.creaturesNearby(punchStalker, 60, stalkers[])])
+                if (!me.hasAura(stalker, 40980))
+                {
+                    const target = me.selectTarget(Pick.random, PickFilter.player | PickFilter.notVictim);
+                    const chased = target ? target : me.victim;
+                    me.castAs(stalker, 40980, stalker, triggered: true); // Molten Flame
+                    if (chased)
+                    {
+                        me.attack(stalker, chased);
+                        me.addThreat(stalker, chased, 1_000_000);
+                    }
+                }
+            break;
+        case Step.eruption: // a volcano under a player but his victim
+            if (phase.now != Phase.gaze)
+                break;
+            const target = me.selectTarget(Pick.random, PickFilter.player | PickFilter.notVictim);
+            if (target && me.castSpell(40276, target) == ActionResult.ok)
+                steps.after(Step.volcano, 200.msecs);
+            steps.after(Step.eruption, (3000 + me.random(3001)).msecs);
+            break;
+        case Step.volcano: // each new volcano erupting (its geysers)
+            EntityRef[24] volcanoes;
+            foreach (volcano; volcanoes[0 .. me.creaturesNearby(supremusVolcano, 100, volcanoes[])])
+                if (!me.hasAura(volcano, 40117))
+                    me.castAs(volcano, 40117, volcano, triggered: true);
+            break;
+        case Step.newTarget: // his gaze on a player
+            if (phase.now != Phase.gaze)
+                break;
+            const target = me.selectTarget(Pick.random, PickFilter.player);
+            if (target)
+            {
+                me.fixate(target);
+                me.castSpell(41581, target, triggered: true); // Charge
+                me.sayText(21959);
+            }
+            steps.after(Step.newTarget, 10.seconds);
+            break;
+        }
+    }
+
+    /// Each minute: the ground cracks and his gaze on one player at a time, with his volcanoes; or back to his
+    /// victim with Hateful Strike. Threat forgotten either way; a moment and a half held.
+    private void switchPhase(ref CreatureContext me)
+    {
+        if (phase.now == Phase.tank)
+        {
+            me.castSelf(41922, triggered: true); // Snare Self
+            me.sayText(21018);
+            phase.go(this, me, Phase.gaze);
+            steps.after(Step.eruption, 6.seconds);
+        }
+        else
+        {
+            me.removeAura(me.self, 41922);
+            me.fixate(EntityRef.init);
+            me.sayText(21019);
+            phase.go(this, me, Phase.tank);
+            steps.after(Step.hateful, 5.seconds);
+        }
+        me.resetThreat();
+        me.combatMovement(on: false);
+        me.melee(on: false);
+        steps.after(Step.settle, 1500.msecs);
+        steps.after(Step.phaseSwitch, 60.seconds);
+    }
+
+    private void hatefulStrike(ref CreatureContext me)
+    {
+        EntityRef[40] found;
+        EntityRef best;
+        uint most;
+        foreach (who; found[0 .. me.threatList(found[])])
+            if (who != me.victim && me.inMeleeReach(who) && me.healthOf(who) > most)
+            {
+                most = me.healthOf(who);
+                best = who;
+            }
+        if (!best && me.victim && me.inMeleeReach(me.victim))
+            best = me.victim;
+        if (best)
+            me.castSpell(41926, best, triggered: true);
+    }
+
+    private void clearSummons(ref CreatureContext me)
+    {
+        me.fixate(EntityRef.init);
+        static immutable uint[2] theirs = [supremusVolcano, punchStalker];
+        foreach (entry; theirs)
+        {
+            EntityRef[24] found;
+            foreach (add; found[0 .. me.creaturesNearby(entry, 150, found[])])
+                me.despawn(add);
+        }
     }
 }

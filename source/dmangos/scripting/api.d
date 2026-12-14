@@ -470,6 +470,7 @@ interface CreatureHost
     void hostFlying(bool on);
     void hostDisplay(uint model);
     void hostArmor(uint armor);
+    void hostFixate(EntityRef who);
     ActionResult hostAddThreatOf(EntityRef creature, EntityRef target, float amount);
     void hostSetHealthPercent(EntityRef who, uint percent);
     void hostRooted(bool on);
@@ -903,6 +904,10 @@ struct CreatureContext
 
     /// It looks like model `model` (0: its own again).
     void display(uint model) { host.hostDisplay(model); }
+
+    /// Its victim is `who` whatever the threat, while `who` is on its threat list (`FixateTarget`; none: as the
+    /// threat says again).
+    void fixate(EntityRef who) { host.hostFixate(who); }
 
     /// Its armor is `armor` beside what its auras add (0: its own again).
     void armor(uint armor) { host.hostArmor(armor); }

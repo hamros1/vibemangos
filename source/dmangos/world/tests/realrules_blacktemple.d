@@ -74,6 +74,50 @@ private void najentus(WorldData data, ClientData client)
     assert(state == EncounterState.done, format("the fight is won, not %s", state));
 }
 
+/// Supremus: Hateful Strike; Molten Punch and its stalker in molten flame; at a minute the ground cracks: Snare
+/// Self, his gaze on a player (its emote, Charge, that player his victim whatever the threat), Volcanic Eruption and
+/// its volcano; a minute on back (his emote, the snare gone); his death, his summons gone, and the fight won.
+private void supremus(WorldData data, ClientData client)
+{
+    import std.format : format;
+
+    auto party = new Party(data, client, blackTemple, Position(690, 650, 75));
+    party.keepAtFullHealth = party.lastingHealth = true;
+    auto boss = party.mobs(22898)[0];
+    assert(boss.ai.behaviourName == "boss_supremus");
+    allHit(party, boss, 1);
+    party.waitUntil(() => boss.ai.hostInCombat(), 3, "the fight");
+    party.waitUntil(() => party.sawCast(41926), 8, "Hateful Strike");
+    party.waitUntil(() => party.sawCast(40126), 16, "Molten Punch");
+    party.waitUntil(() {
+        foreach (s; party.mobs(23095))
+            if (s.auras.find(40980) !is null) return true;
+        return false;
+    }, 2, "its stalker in molten flame");
+    party.waitUntil(() => party.heard(21018), 50, "the ground cracks");
+    assert(boss.auras.find(41922) !is null, "Snare Self");
+    party.waitUntil(() => party.heard(21959), 3, "his gaze on a player");
+    party.waitUntil(() => party.sawCast(41581), 1, "Charge");
+    const gazed = boss.ai.hostVictim();
+    assert(gazed.isPlayer, "a player his victim");
+    foreach (p; party.players)
+        if (p.character.state.guid != gazed.guid)
+            boss.ai.hostAddThreat(EntityRef(p.character.state.guid), 10_000_000);
+    party.tick(); party.tick();
+    assert(boss.ai.hostVictim() == gazed || party.heard(21959), "his victim whatever the threat");
+    party.waitUntil(() => party.sawCast(40276), 8, "Volcanic Eruption");
+    party.waitUntil(() => party.mobs(23085).length > 0, 2, "its volcano");
+    party.waitUntil(() => party.heard(21019), 62, "back, his emote");
+    party.tick();
+    assert(boss.auras.find(41922) is null, "the snare gone");
+    party.hit(boss, boss.values.health);
+    party.waitUntil(() => !boss.alive, 3, "his death");
+    party.tick();
+    assert(party.mobs(23085).length == 0, "his volcanoes gone");
+    const state = party.world.askDungeon(party.map.instanceId, EntityRef.init, 22898);
+    assert(state == EncounterState.done, format("the fight is won, not %s", state));
+}
+
 /// Black Temple's checks.
 void checkBlackTemple(WorldData data, ClientData client)
 {
@@ -81,7 +125,7 @@ void checkBlackTemple(WorldData data, ClientData client)
     import std.stdio : stderr;
 
     bool passed = true;
-    foreach (check; [&najentus])
+    foreach (check; [&najentus, &supremus])
         try
             check(data, client);
         catch (AssertError e)

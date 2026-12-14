@@ -156,6 +156,7 @@ final class CreatureAI : Scripted, CreatureHost, ScourgeCampHost
         int unreachableTimer;      // ms left before it gives up on its victim
         bool victimReachable = true; // its last way to the victim ended within reach
         bool[ulong] suppressed;    // given up on, while it has others to fight
+        ulong fixated;             // its script's fixed victim (`CreatureContext.fixate`), whatever the threat; 0: none
         int attackTimer;           // until the next swing
         int offAttackTimer;        // until the next swing of its off hand, if it has one (`Creature.hasOffhandWeapon`)
         int combatTimer;           // the pursuit time left
@@ -1191,7 +1192,9 @@ private:
     {
         import std.algorithm.sorting : sort;
 
-        // Taunted: the taunter, whatever the threat.
+        // Fixed on one by its script, or taunted: that one, whatever the threat.
+        if (fixated && (fixated in threat) !is null)
+            return fixated;
         if (const taunter = tauntedBy())
             return taunter;
         ulong[] order;
@@ -1769,6 +1772,7 @@ private:
         unreachableTimer = 0;
         victimReachable = true;
         suppressed = null;
+        fixated = 0;
         me.setLootRecipient(0, 0); // its loot is nobody's any more
         calledAssistance = false;  // the next fight calls again
         assistanceReceivers = null;

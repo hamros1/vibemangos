@@ -187,6 +187,7 @@ dmangos.scripting.api.CreatureContext.evade function FZv
 dmangos.scripting.api.CreatureContext.face function FS7dmangos9scripting3api9EntityRefZv target:S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.CreatureContext.faceAngle function FfZv facing:f
 dmangos.scripting.api.CreatureContext.failQuest function FS7dmangos9scripting3api9EntityRefkZv player:S7dmangos9scripting3api9EntityRef quest:k
+dmangos.scripting.api.CreatureContext.fixate function FS7dmangos9scripting3api9EntityRefZv who:S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.CreatureContext.flying function FbZv on:b
 dmangos.scripting.api.CreatureContext.follow function FS7dmangos9scripting3api9EntityRefffZv leader:S7dmangos9scripting3api9EntityRef distance:f=2.5F angle:f=1.5708F
 dmangos.scripting.api.CreatureContext.giveItem function FS7dmangos9scripting3api9EntityRefkkZk player:S7dmangos9scripting3api9EntityRef item:k count:k=1u
@@ -331,6 +332,7 @@ dmangos.scripting.api.CreatureHost.hostFace function FS7dmangos9scripting3api9En
 dmangos.scripting.api.CreatureHost.hostFaceAngle function FfZv facing:f
 dmangos.scripting.api.CreatureHost.hostFactionOf function FS7dmangos9scripting3api9EntityRefkZEQBjQBeQx12ActionResult creature:S7dmangos9scripting3api9EntityRef faction:k
 dmangos.scripting.api.CreatureHost.hostFailQuest function FS7dmangos9scripting3api9EntityRefkZv player:S7dmangos9scripting3api9EntityRef quest:k
+dmangos.scripting.api.CreatureHost.hostFixate function FS7dmangos9scripting3api9EntityRefZv who:S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.CreatureHost.hostFlying function FbZv on:b
 dmangos.scripting.api.CreatureHost.hostFollow function FS7dmangos9scripting3api9EntityRefffZv leader:S7dmangos9scripting3api9EntityRef distance:f angle:f
 dmangos.scripting.api.CreatureHost.hostGiveItem function FS7dmangos9scripting3api9EntityRefkkZk player:S7dmangos9scripting3api9EntityRef item:k count:k

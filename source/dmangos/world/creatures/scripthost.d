@@ -1631,6 +1631,8 @@ mixin template CreatureScripting()
         return castHost.hostAddThreat(creature, target, amount);
     }
 
+    void hostFixate(EntityRef who) { fixated = who.guid; }
+
     void hostArmor(uint armor)
     {
         me.scriptArmor(armor);
