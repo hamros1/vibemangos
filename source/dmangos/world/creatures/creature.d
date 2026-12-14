@@ -897,6 +897,8 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
 
     bool scriptRooted; /// held in place by its script
     uint scriptAttackTimePercent = 100; /// its script's share of its own attack time (Malchezaar's axes); 100 at respawn
+    int scriptMeleeSchool = -1;   /// its script's school for its swings (Hydross's frost, then nature); -1: its template's
+    uint scriptSchoolImmune;      /// schools its script makes it immune to, beside its template's (Hydross's forms)
     bool keepSpawnLoaded; /// A battleground escort must keep its original spawn while it is away from home.
     bool scriptFlying; /// its script has it fly: its ways go straight through the air (raid scripts)
 
@@ -1539,7 +1541,8 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
                     f.damage[0][1] *= factor;
                 }
         }
-        f.damageSchool[] = template_.damageSchool;
+        const school = scriptMeleeSchool >= 0 ? uint(scriptMeleeSchool) : template_.damageSchool;
+        f.damageSchool[] = school;
         f.creatureType = template_.creatureType;
         f.dualWield = hasOffhandWeapon; // its swings miss more, as a player's do with two weapons
         {
@@ -1549,14 +1552,15 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
             {
                 import dmangos.world.spells.ids : AuraType;
 
-                DamageMods.of(auras, (ubyte) => -1, (AttackType) => uint(template_.damageSchool)).into(f);
+                DamageMods.of(auras, (ubyte) => -1, (AttackType) => school).into(f);
                 f.stealthFrom(auras);
             }
             import dmangos.world.combat : Immunities;
 
             const mechanics = template_.mechanicImmuneMask | boostImmuneMask;
-            if (auras.list.length || mechanics || template_.schoolImmuneMask || immunitySet.any)
-                f.immune = Immunities.of(auras, mechanics, template_.schoolImmuneMask, immunitySet);
+            const schools = template_.schoolImmuneMask | scriptSchoolImmune;
+            if (auras.list.length || mechanics || schools || immunitySet.any)
+                f.immune = Immunities.of(auras, mechanics, schools, immunitySet);
             if (auras.list.length)
             {
                 f.attackerChancesFrom(auras);
@@ -2008,6 +2012,8 @@ private:
         values.set!UNIT_FIELD_FLAGS(t.unitFlags);
         values.set!UNIT_DYNAMIC_FLAGS(t.dynamicFlags);
         scriptAttackTimePercent = 100;
+        scriptMeleeSchool = -1;
+        scriptSchoolImmune = 0;
         values.set!UNIT_FIELD_BASEATTACKTIME(t.meleeBaseAttackTime);
         values.set!UNIT_FIELD_BASEATTACKTIME(1, t.meleeBaseAttackTime);
         canDualWield = (t.extraFlags & CreatureExtraFlag.dualWieldForced) != 0;

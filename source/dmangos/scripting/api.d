@@ -376,6 +376,9 @@ interface CreatureHost
     void hostStandState(StandState state);
     void hostCombatMovement(bool on);
     void hostRangedMode(bool on, float distance);
+    void hostMeleeSchool(uint school);
+    ActionResult hostInterruptOther(EntityRef who);
+    void hostSchoolImmunity(uint schoolMask, bool on);
     void hostMelee(bool on);
     EntityRef hostSummon(uint entry, Location at, uint despawnMs, EntityRef attack);
     void hostDespawn(uint delayMs);
@@ -613,6 +616,14 @@ struct CreatureContext
     /// its evades.
     void rangedMode(bool on, float distance = 0) { host.hostRangedMode(on, distance); }
 
+    /// Its swings strike with `school` (`SpellSchools`: 0 physical, 4 frost, 3 nature, ...) until it respawns
+    /// (Hydross the Unstable: frost, corrupted nature).
+    void meleeSchool(uint school) { host.hostMeleeSchool(school); }
+
+    /// It becomes immune to the schools of `schoolMask` (bit `1 << school`), or no longer, beside its template's,
+    /// until it respawns (`ApplySpellImmune` by school: Hydross's forms).
+    void schoolImmunity(uint schoolMask, bool on) { host.hostSchoolImmunity(schoolMask, on); }
+
     /// Whether it swings at its victim.
     void melee(bool on) { host.hostMelee(on); }
 
@@ -841,6 +852,9 @@ struct CreatureContext
 
     /// Its spell being cast is stopped.
     void interrupt() { host.hostInterrupt(); }
+
+    /// Another unit here stops its cast and channel (Hydross's beam helpers, as he is corrupted).
+    ActionResult interrupt(EntityRef who) { return host.hostInterruptOther(who); }
 
 
 

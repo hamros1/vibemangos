@@ -552,12 +552,12 @@ package(dmangos.world) bool isRemoteLeechChannel(const ref SpellInfo spell)
 }
 
 /// Known named dummy auras that only show a channel and need no effect on its caster (30166, 30207: the Shadow
-/// Grasps of Magtheridon's cube triggers and channelers).
+/// Grasps of Magtheridon's cube triggers and channelers; 38015: the Blue Beams on Hydross the Unstable).
 package bool namedCreatureVisual(uint spell) pure nothrow @nogc @safe
 {
     import std.algorithm.comparison : among;
 
-    return spell.among(12623u, 12774u, 15281u, 23018u, 23642u, 24217u, 28078u, 30166u, 30207u) != 0;
+    return spell.among(12623u, 12774u, 15281u, 23018u, 23642u, 24217u, 28078u, 30166u, 30207u, 38015u) != 0;
 }
 
 /// Keep the target visual for this long without a renewal from the caster.

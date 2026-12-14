@@ -151,6 +151,9 @@ final class FakeCreature : CreatureHost
     void hostStandState(StandState) {}
     void hostCombatMovement(bool) {}
     void hostRangedMode(bool, float) {}
+    void hostMeleeSchool(uint) {}
+    ActionResult hostInterruptOther(EntityRef) { return ActionResult.ok; }
+    void hostSchoolImmunity(uint, bool) {}
     void hostMelee(bool) {}
     EntityRef hostSummon(uint, Location, uint, EntityRef) { return EntityRef.init; }
     void hostDespawn(uint) {}

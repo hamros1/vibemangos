@@ -494,7 +494,8 @@ unittest
 
 /// The script calls of 2026-12-13: a creature's swing at a share of its own attack time, a unit's power and most
 /// power, a creature's power and health set, a value kept on an aura and given back as it ends, another creature
-/// mounted and turned, a player thrown, the auras of a spell counted by caster, a cast stopped.
+/// mounted and turned, a player thrown, the auras of a spell counted by caster, a cast stopped, a creature's swings'
+/// school and its school immunities.
 unittest
 {
     import std.math : isClose;
@@ -543,6 +544,12 @@ unittest
     assert(dmangos.world.spells.scriptactions.auraCount(map, player, 30843) == 2, "one from each caster");
     assert(dmangos.world.spells.scriptactions.interruptCast(map, self) == ActionResult.ok);
     assert(dmangos.world.spells.scriptactions.interruptCast(map, EntityRef(0xdead)) == ActionResult.notHere);
+
+    prince.ai.hostMeleeSchool(4);
+    prince.ai.hostSchoolImmunity(1 << 4, on: true);
+    assert(prince.fighter.damageSchool[0] == 4 && (prince.fighter.immune.schools & (1 << 4)), "frost swings, no frost");
+    prince.ai.hostSchoolImmunity(1 << 4, on: false);
+    assert(!(prince.fighter.immune.schools & (1 << 4)), "frost again");
 
     prince.ai.hostMount(14576);
     assert(prince.values.get!UNIT_FIELD_MOUNTDISPLAYID == 14576, "mounted");

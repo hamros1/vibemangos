@@ -186,6 +186,7 @@ version (ClientTbc)
         import dmangos.world.tests.realrules_karazhan : checkKarazhan;
         import dmangos.world.tests.realrules_gruulslair : checkGruulsLair;
         import dmangos.world.tests.realrules_magtheridonslair : checkMagtheridonsLair;
+        import dmangos.world.tests.realrules_serpentshrine : checkSerpentshrine;
 
         dungeonChecks = [
             "ramparts": &checkRamparts, "bloodfurnace": &checkBloodFurnace, "shatteredhalls": &checkShatteredHalls,
@@ -193,7 +194,7 @@ version (ClientTbc)
             "manatombs": &checkManaTombs, "auchenai": &checkAuchenai, "sethekk": &checkSethekk,
             "shadowlabyrinth": &checkShadowLabyrinth, "classicchanges": &checkClassicChanges,
             "karazhan": &checkKarazhan, "gruulslair": &checkGruulsLair,
-            "magtheridonslair": &checkMagtheridonsLair,
+            "magtheridonslair": &checkMagtheridonsLair, "serpentshrine": &checkSerpentshrine,
         ];
     }
 

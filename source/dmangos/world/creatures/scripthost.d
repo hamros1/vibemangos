@@ -395,6 +395,21 @@ mixin template CreatureScripting()
         scriptRangedMode(on, distance);
     }
 
+    ActionResult hostInterruptOther(EntityRef who)
+    {
+        return dmangos.world.spells.scriptactions.interruptCast(world_, who);
+    }
+
+    void hostMeleeSchool(uint school)
+    {
+        me.scriptMeleeSchool = school;
+    }
+
+    void hostSchoolImmunity(uint schoolMask, bool on)
+    {
+        me.scriptSchoolImmune = on ? me.scriptSchoolImmune | schoolMask : me.scriptSchoolImmune & ~schoolMask;
+    }
+
     void hostCombatMovement(bool on)
     {
         if (world_ !is null)
