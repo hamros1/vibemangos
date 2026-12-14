@@ -22,9 +22,10 @@
 ///   prevented); his seven weapons for two minutes; his Resurrection raises the four for good; three minutes on, or
 ///   three seconds after the last of them dies, he fights: Fireball, Shock Barrier and three Pyroblasts at his victim,
 ///   Mind Control on up to three, Phoenix, Arcane Disruption, Flame Strike under a player. Under half: to the middle,
-///   his power gathers, up into the air, the explosion (his statues and the window), full power, down again; then
-///   Gravity Lapse every minute (each player thrown up, floating, 35 seconds of Nether Vapor and Nether Beam), with
-///   Fireball, Phoenix, Arcane Disruption and Flame Strike. Lines and timers as CMaNGOS-tbc's script and spell lists.
+///   his power gathers (three glows), up into the air, the explosion (his statues and the window), full power, down
+///   again; then Gravity Lapse every minute (each player thrown up, floating, 35 seconds of Nether Vapor and Nether
+///   Beam), with Fireball, Phoenix, Arcane Disruption and Flame Strike. Lines and timers as CMaNGOS-tbc's script and
+///   spell lists.
 module dmangos.content.theeye;
 
 import dmangos.scripting;
@@ -1101,7 +1102,9 @@ struct Kaelthas
         ++subphase;
     }
 
-    /// His flight: the power gathered, up, the explosion, full power, down.
+    static immutable uint[3] netherbeamGlows = [36_364, 36_370, 36_371];
+
+    /// His flight: the power gathered (its glows), up, the explosion, full power, down.
     private void transitionStep(ref CreatureContext me)
     {
         switch (transitionStage++)
@@ -1113,11 +1116,19 @@ struct Kaelthas
         case 1:
             me.flying(on: true);
             me.moveNow(kaelFlight, 2);
-            steps.after(Step.transition, 16.seconds);
+            steps.after(Step.transition, 3.seconds);
             break;
-        case 2:
+        case 2, 3, 4:
+            // Gaining Power's beats, every four seconds (its period; the aura, without end, reaches no script here):
+            // the three Netherbeam glows, each in place of the last.
+            if (transitionStage > 3)
+                me.removeAura(me.self, netherbeamGlows[transitionStage - 4]);
+            me.castSelf(netherbeamGlows[transitionStage - 3], triggered: true);
+            steps.after(Step.transition, transitionStage == 5 ? 5.seconds : 4.seconds);
+            break;
+        case 5:
             me.removeAura(me.self, 36091);
-            me.castSelf(36092, triggered: true); // Kael Explodes
+            me.castSelf(36092, triggered: true); // Kael Explodes (its stun and floating: `spell_kael_explodes`)
             static immutable uint[3] statues = [184597, 184596, 184069];
             foreach (entry; statues)
             {
@@ -1127,7 +1138,10 @@ struct Kaelthas
             }
             steps.after(Step.transition, 13_500.msecs);
             break;
-        case 3:
+        case 6:
+            static immutable uint[3] spent = [36_185, 36_550, 36_371]; // Kael Stunned, Floating Drowned, the last glow
+            foreach (aura; spent)
+                me.removeAura(me.self, aura);
             me.castSelf(36187, triggered: true); // Kael Full Power
             steps.after(Step.transition, 3500.msecs);
             break;
@@ -1190,8 +1204,8 @@ struct Kaelthas
 }
 
 /// Kael'thas's Mind Control (36797): up to three players near, never his victim (CMaNGOS-tbc's three); each charmed
-/// also takes its other half (36798).
-@spell("spell_kaelthas_mind_control") @spellIds(36797)
+/// also takes its other half (36798). (The world DB names it `spell_mind_control_kaelthas`.)
+@spell("spell_kaelthas_mind_control", "spell_mind_control_kaelthas") @spellIds(36797)
 struct KaelMindControl
 {
     void on(ref SpellContext it, const ref TargetChecked e)
@@ -1212,8 +1226,8 @@ struct KaelMindControl
     }
 }
 
-/// His Pyroblast (36819): only at his victim.
-@spell("spell_kaelthas_pyroblast") @spellIds(36819)
+/// His Pyroblast (36819): only at his victim. (The world DB names it `spell_pyroblast_kael`.)
+@spell("spell_kaelthas_pyroblast", "spell_pyroblast_kael") @spellIds(36819)
 struct KaelPyroblast
 {
     void on(ref SpellContext it, const ref TargetChecked e)

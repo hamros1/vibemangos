@@ -409,7 +409,7 @@ mixin template SpellScriptActions()
         return unit && unit.relating.playerControlled;
     }
 
-    import dmangos.scripting.api : ActionResult, EntityRef;
+    import dmangos.scripting.api : ActionResult, EntityRef, StandState;
     static import dmangos.world.spells.scriptactions;
 
     uint hostRandom(uint below)
@@ -554,6 +554,26 @@ mixin template SpellScriptActions()
     ubyte hostRaceOf(EntityRef who)
     {
         return dmangos.world.spells.scriptactions.playerByte(scriptWorld(), who, 0, 0);
+    }
+
+    ubyte hostClassOfUnit(EntityRef who)
+    {
+        return dmangos.world.spells.scriptactions.playerByte(scriptWorld(), who, 1, 0);
+    }
+
+    bool hostChangeEntryOf(EntityRef creature, uint entry)
+    {
+        auto h = dmangos.world.spells.scriptactions.creatureHost(scriptWorld(), creature);
+        return h !is null && h.hostChangeEntry(entry);
+    }
+
+    ActionResult hostStandStateOf(EntityRef creature, StandState state)
+    {
+        auto h = dmangos.world.spells.scriptactions.creatureHost(scriptWorld(), creature);
+        if (h is null)
+            return ActionResult.notHere;
+        h.hostStandState(state);
+        return ActionResult.ok;
     }
 
     ubyte hostGenderOf(EntityRef who)

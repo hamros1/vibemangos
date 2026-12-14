@@ -89,6 +89,21 @@ mixin template CastMath()
         return percent;
     }
 
+    /**
+     * 2.4.3's Heroic Strike (its ranks 10 and 11, whose tooltip says so): "Causes ${0.35*$m1} additional damage
+     * against Dazed targets". Dazed: a slow of icon 15 that no dispel takes (as Steady Shot's: `tbcclassrules`).
+     */
+    private static float heroicStrikeDazedShare(const(SpellInfo)* spell, UnitRef victim)
+    {
+        import std.algorithm.searching : any;
+
+        enum uint dazedIcon = 15, rank10 = 29_707, rank11 = 30_324;
+        if (!isTbc || isWotlk || (spell.id != rank10 && spell.id != rank11) || victim.auraSet is null)
+            return 0;
+        return victim.auraSet.list.any!(a => a.has(AuraType.modDecreaseSpeed)
+            && a.spell.casting.spellIconId == dazedIcon && a.spell.casting.dispel == 0) ? 0.35f : 0;
+    }
+
     private static bool isDevastate(const(SpellInfo)* spell) pure nothrow @nogc @safe
     {
         return isTbc && !isWotlk && spell.casting.spellFamilyName == 4 && (spell.casting.spellFamilyFlags & 0x4000)
@@ -150,7 +165,8 @@ mixin template CastMath()
             else if (spell.effect[j] == SpellEffect.dummy)
                 dummy = v;
             else if (isWeaponDamage(spell.effect[j]))
-                fixed += isDevastate(spell) ? v * me.classRules.sundersOn(victim) : v;
+                fixed += (isDevastate(spell) ? v * me.classRules.sundersOn(victim) : v)
+                    * (1 + heroicStrikeDazedShare(spell, victim));
         }
         if (env.settings.forever) // (Spearing Strike's; Improved Whirlwind's at the closest enemy; Rend and Tear's)
             percent = spearingStrikeOn(env.clientData, spell.id, percent, dummy, victim)

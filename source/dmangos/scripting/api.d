@@ -1806,6 +1806,8 @@ interface SpellHost
     int hostMaxPower(EntityRef who, ubyte power);
     bool hostChangeEntryOf(EntityRef creature, uint entry);
     ActionResult hostAiEventOf(EntityRef creature, uint type, EntityRef invoker);
+    ActionResult hostStandStateOf(EntityRef creature, StandState state);
+    ubyte hostClassOfUnit(EntityRef who);
 }
 
 /// `Powers`, as scripts use them.
@@ -2037,6 +2039,15 @@ struct SpellContext
 
     /// A creature takes faction template `faction`.
     ActionResult setFaction(EntityRef creature, uint faction) { return host.hostSetFactionOf(creature, faction); }
+
+    /// A creature becomes one of `entry` (`UpdateEntry`: the Inoculated Nestlewood Owlkin); false if it cannot.
+    bool changeEntryOf(EntityRef creature, uint entry) { return host.hostChangeEntryOf(creature, entry); }
+
+    /// A creature stands, sits or kneels.
+    ActionResult standStateOf(EntityRef creature, StandState state) { return host.hostStandStateOf(creature, state); }
+
+    /// A player's class (`Classes`); 0 if not a player.
+    ubyte classOf(EntityRef who) { return host.hostClassOfUnit(who); }
 
     /// The living creatures of `entry` within `range` of the unit `of`, into `into`: how many.
     size_t creaturesNearby(EntityRef of, uint entry, float range, EntityRef[] into)

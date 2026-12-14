@@ -1,7 +1,8 @@
 /**
  * The spell scripts of items, quests and the world in the world (`dmangos.content.worldspells` and the zones'):
  * food's chewing at the heartbeat, an opening that calls the enemies near, a capture refused at the wrong
- * creature, a statue's stone skin, a hex that ends in its curses, the Wondervolt's shapes and hate halved.
+ * creature, a statue's stone skin, a hex that ends in its curses, the Wondervolt's shapes, hate halved and the Kodo
+ * Kombobulator's target.
  */
 module dmangos.world.tests.worldspelltests;
 
@@ -570,4 +571,23 @@ unittest
     assert(dmangos.world.spells.scriptactions.knockBack(map, self, 1, 15, 15) == ActionResult.notAllowed, "players only");
     assert(dmangos.world.spells.scriptactions.knockBack(map, player, 1, 15, 15) == ActionResult.ok);
     assert(opcodesOf(hero.read()).canFind(Opcode.SMSG_MOVE_KNOCK_BACK), "thrown");
+}
+
+/// The Kodo Kombobulator (`spell_kodo_kombobulator`): only at an aged, dying or ancient kodo; at another creature, an
+/// invalid target.
+unittest
+{
+    auto db = newDatabase();
+    auto context = newCreationContext(db);
+    auto kombobulator = scripted(context, 18153, SpellEffect.dummy, "spell_kodo_kombobulator", AuraType.none,
+        ImplicitTarget.unit);
+    auto tamer = loggedIn(context, db, 7, "Varian", here, AccountLevel.player, raceHuman, mapEasternKingdoms, 30);
+    tamer.read();
+    auto session = tamer.session.character;
+    auto wrong = creatureBeside(context, 4703, 90120);
+    auto kodo = creatureBeside(context, 4700, 90121); // an Aged Kodo
+    assert(session.spells.castSpell(kombobulator, SpellTargets(TargetFlags.unit, wrong.guid), Yes.triggered, 0)
+        == SpellCastResult.badTargets);
+    assert(session.spells.castSpell(kombobulator, SpellTargets(TargetFlags.unit, kodo.guid), Yes.triggered, 0)
+        == SpellCastResult.ok);
 }
