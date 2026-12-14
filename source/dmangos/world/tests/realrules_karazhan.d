@@ -342,13 +342,55 @@ private void nightbane(WorldData data, ClientData client)
     assert(party.world.askDungeon(party.map.instanceId, EntityRef.init, 17225) == EncounterState.done);
 }
 
+/// Netherspite: the portals come, and ten seconds on their beams reach him; a player stepped into the green one takes
+/// its buff, and its exhaustion after leaving it; another into the red its buff and his attention; a minute on,
+/// banished, the portals gone; thirty seconds later back to them; dead, the fight is done.
+private void netherspite(WorldData data, ClientData client)
+{
+    auto party = new Party(data, client, karazhan, Position(-11078, -1615, 279.4)); // (beyond him: on no beam)
+    party.keepAtFullHealth = true;
+    auto boss = party.mobs(15689)[0];
+    assert(boss.ai.behaviourName == "boss_netherspite");
+    party.hit(boss, 1);
+    party.waitUntil(() => party.mobs(17367).length == 1 && party.mobs(17368).length == 1
+        && party.mobs(17369).length == 1, 3, "his three portals");
+    const self = EntityRef(boss.guid);
+    party.waitUntil(() => boss.ai.hostHasAura(self, 30466) && boss.ai.hostHasAura(self, 30467)
+        && boss.ai.hostHasAura(self, 30468), 13, "the beams on him ten seconds in");
+    // Into the green beam and out again (before the red one's: he follows its player, who cannot leave it).
+    const green = party.mobs(17367)[0].position, now = boss.ai.hostLocation();
+    party.move(2, Position((green.x + now.x) / 2, (green.y + now.y) / 2, now.z, 0));
+    const third = EntityRef(party.players[2].character.state.guid);
+    party.waitUntil(() => boss.ai.hostHasAura(third, 30422), 4, "the green beam's buff on the player in it");
+    party.move(2, Position(now.x + 25, now.y - 20, now.z, 0)); // out of every beam
+    party.waitUntil(() => boss.ai.hostHasAura(third, 38638), 14, "Nether Exhaustion as the buff ends");
+    assert(!boss.ai.hostHasAura(third, 30422));
+    // Into the red beam (the first time at the first place), halfway between it and him.
+    const red = party.mobs(17369)[0].position, him = boss.ai.hostLocation();
+    const mid = Position((red.x + him.x) / 2, (red.y + him.y) / 2, him.z, 0);
+    party.move(1, mid);
+    const second = EntityRef(party.players[1].character.state.guid);
+    party.waitUntil(() => boss.ai.hostHasAura(second, 30421), 4, "the red beam's buff on the player in it");
+    party.waitUntil(() => boss.ai.hostVictim() == second, 3, "and his attention");
+    party.waitUntil(() => party.sawCast(38542) && party.heard(19877), 50, "banished after a minute");
+    party.tick();
+    assert(party.mobs(17369).length == 0, "the portals gone");
+    party.waitUntil(() => party.sawCast(38523), 8, "Netherbreath while banished");
+    party.waitUntil(() => party.heard(19880) && party.mobs(17369).length == 1, 30, "back to the portals");
+    party.hit(boss, boss.values.health);
+    party.tick();
+    assert(party.mobs(17369).length == 0, "the portals go with him");
+    assert(party.world.askDungeon(party.map.instanceId, EntityRef.init, 15689) == EncounterState.done);
+}
+
 void checkKarazhan(WorldData data, ClientData client)
 {
     import core.exception : AssertError;
     import std.stdio : stderr;
 
     bool passed = true;
-    foreach (check; [&attumen, &moroes, &maiden, &operaPlay, &curator, &terestian, &aran, &malchezaar, &nightbane])
+    foreach (check; [&attumen, &moroes, &maiden, &operaPlay, &curator, &terestian, &aran, &netherspite, &malchezaar,
+            &nightbane])
         try
             check(data, client);
         catch (AssertError e)

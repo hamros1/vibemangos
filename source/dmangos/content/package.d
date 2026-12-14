@@ -23,6 +23,7 @@ static import dmangos.content.karazhanopera;
 static import dmangos.content.karazhanlibrary;
 static import dmangos.content.karazhantop;
 static import dmangos.content.karazhanterrace;
+static import dmangos.content.karazhannetherspite;
 static import dmangos.content.auchenai;
 static import dmangos.content.sethekk;
 static import dmangos.content.shadowlabyrinth;
@@ -102,7 +103,7 @@ version (ClientTbc) private alias tbcInstances = AliasSeq!(dmangos.content.rampa
     dmangos.content.shatteredhalls, dmangos.content.slavepens, dmangos.content.underbog, dmangos.content.steamvault, dmangos.content.manatombs, dmangos.content.auchenai, dmangos.content.sethekk,
     dmangos.content.shadowlabyrinth, dmangos.content.mechanar, dmangos.content.arcatraz, dmangos.content.blackmorass,
     dmangos.content.oldhillsbrad, dmangos.content.karazhan, dmangos.content.karazhanopera, dmangos.content.karazhanlibrary, dmangos.content.karazhantop,
-    dmangos.content.karazhanterrace,
+    dmangos.content.karazhanterrace, dmangos.content.karazhannetherspite,
     dmangos.content.tbcworld);
 else private alias tbcInstances = AliasSeq!();
 

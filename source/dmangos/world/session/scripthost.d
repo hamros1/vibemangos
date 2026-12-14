@@ -609,8 +609,8 @@ final class ScriptHooks
         const type = text.chatType == 1 ? ChatType.CHAT_MSG_MONSTER_YELL
             : text.chatType == 2 ? ChatType.CHAT_MSG_MONSTER_EMOTE
             : text.chatType == 3 ? ChatType.CHAT_MSG_RAID_BOSS_EMOTE : ChatType.CHAT_MSG_MONSTER_SAY;
-        const said = monsterChatPacket(type, me.state.guid, me.state.name, text.text(female: false), Language.LANG_UNIVERSAL,
-            target.guid);
+        const said = monsterChatPacket(type, me.state.guid, me.state.name, text.text(female: false),
+            Language.LANG_UNIVERSAL, target.guid);
         me.map.sendInRange(me.state.position, scripting.listenRange(type == ChatType.CHAT_MSG_RAID_BOSS_EMOTE
             ? ChatType.CHAT_MSG_MONSTER_YELL : type), said);
         return ActionResult.ok;
