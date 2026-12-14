@@ -298,6 +298,21 @@ package(dmangos.world) UnitRef nearestNamedCreature(Map map, Position center, fl
     return nearest;
 }
 
+/// The caster's own target, when it is a living creature of `entries` within `reach` of `center` (CMaNGOS's
+/// `CheckScriptTargeting`: Karazhan's chess status bar lights each side stalker in turn); else the nearest of them.
+package(dmangos.world) UnitRef namedNearCaster(Map map, ulong target, ulong caster, Position center, float reach,
+    const(uint)[] entries, bool acrossNodes, const(bool[uint]) dead = null)
+{
+    import dmangos.world.combat.unit : UnitKind;
+
+    if (target && target != caster && map !is null)
+        if (auto own = map.unit(target))
+            if (own.kind == UnitKind.creature && own.alive && entries.canFind(namedCreatureEntry(own))
+                && own.position.distanceSq(center) <= reach ^^ 2)
+                return own;
+    return nearestNamedCreature(map, center, reach, entries, caster, acrossNodes, null, dead);
+}
+
 private float distanceSquared(Position a, Position b)
 {
     return a.distanceSq(b);

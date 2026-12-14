@@ -1586,6 +1586,11 @@ mixin template CreatureScripting()
         noThreat = on;
     }
 
+    void hostScriptedCharm(bool on)
+    {
+        scriptedCharm = on;
+    }
+
     void hostPlaySound(uint sound, bool music)
     {
         import dmangos.protocol.worldstate : playMusic, playSound;

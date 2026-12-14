@@ -28,6 +28,8 @@ import dmangos.scripting;
 import dmangos.content.karazhanlibrary : aranTimeOver, astralFlares, chainsBroken, demonChains, kilrek, kilrekDied,
     shadowOfAran, teleportCenter, waterElemental;
 import dmangos.content.karazhantop : malchezaarsAxes, netherspiteInfernal;
+import dmangos.content.karazhanchess : ChessGame, ChessStep;
+import dmangos.scripting.state : appended;
 import dmangos.content.karazhanopera : operaActors, operaBegin, operaCue, operaDoor, operaState, wolfNow, dorothee,
     roar, tinhead, strawman, crone, bigBadWolf, grandmother, julianne, romulo;
 
@@ -69,6 +71,8 @@ struct Karazhan
     @transient EntityRef[] servantsAlive;
     uint[4] guests;           /// Moroes's four guests in this copy, drawn once
     EntityRef[4] guestRefs;
+    @appended ChessGame chess; /// the chess event (`dmangos.content.karazhanchess`)
+    @appended Schedule!ChessStep chessSteps;
 
     private static immutable Location[4] seats = [Location(-10987.086, -1884.002, 81.73, 1.352331),
         Location(-10989.889, -1882.592, 81.73, 0.932928), Location(-10979.159, -1885.326, 81.73, 2.017563),
@@ -129,6 +133,9 @@ struct Karazhan
             if (auto door = libraryDoor in doors)
                 copy.objectFlags(*door, state == EncounterState.inProgress ? goLocked : 0,
                     state == EncounterState.inProgress ? 0 : goLocked);
+        if (fight == Fight.chess && state == EncounterState.done)
+            if (auto door = gamesmansExit in doors)
+                copy.door(*door, open: true);
         if (fight == Fight.opera && state == EncounterState.done)
             foreach (entry; [stageDoorLeft, stageDoorRight, sideEntrance, servantsAccess])
                 if (auto door = entry in doors)
@@ -151,6 +158,8 @@ struct Karazhan
 
     void on(ref InstanceContext copy, const ref Asked e)
     {
+        if (chess.asked(copy, e.id, fights[Fight.chess]))
+            return;
         if (e.id == operaPlay)
             copy.answer(play);
         else if (e.id == operaState)
@@ -160,6 +169,7 @@ struct Karazhan
     }
     void on(ref InstanceContext copy, const ref Signal e)
     {
+        chessTo(copy, chess.heard(copy, e, fights[Fight.chess], chessSteps));
         // (a game master's choice of play, before the curtain: CMaNGOS's Barnes "[GM] Change event")
         if (e.id == operaChoose && e.value >= 1 && e.value <= 3 && fights[Fight.opera] != EncounterState.inProgress
             && fights[Fight.opera] != EncounterState.done)
@@ -228,6 +238,7 @@ struct Karazhan
 
     void on(ref InstanceContext copy, const ref PlayerEntered e)
     {
+        chess.entered(copy, e.player);
         if (play)
             return;
         play = cast(ubyte)(1 + copy.random(3));
@@ -252,6 +263,7 @@ struct Karazhan
         case teleportCenter: centerRef = e.creature; break;
         case demonChains: copy.castSpell(e.creature, 30206); break; // Demon Chains Passive
         default:
+            chess.loaded(copy, e.creature);
             if (!hunterCalled && !e.summoned && servants[].canFind(e.creature.entry)
                 && !servantsAlive.canFind(e.creature))
                 servantsAlive ~= e.creature;
@@ -259,6 +271,7 @@ struct Karazhan
     }
     void on(ref InstanceContext copy, const ref ObjectLoaded e)
     {
+        chess.objectLoaded(copy, e.object, fights[Fight.chess]);
         switch (e.object.entry)
         {
         case stageCurtain, stageDoorLeft, stageDoorRight, libraryDoor, massiveDoor, gamesmansDoor, gamesmansExit,
@@ -283,6 +296,7 @@ struct Karazhan
     }
     void on(ref InstanceContext copy, const ref CreatureDied e)
     {
+        chessTo(copy, chess.died(copy, e.creature, fights[Fight.chess], chessSteps));
         const fight = fightOf(e.creature.entry);
         if (e.creature.entry == kilrek)
         {
@@ -355,7 +369,25 @@ struct Karazhan
         foreach (i, ref state; fights)
             if (state == EncounterState.inProgress)
                 state = EncounterState.notStarted;
+        // (a game cut short: lost, the board set again; a friendly one, over)
+        if (fights[Fight.chess] == EncounterState.failed)
+            fights[Fight.chess] = EncounterState.notStarted;
+        if (fights[Fight.chess] == EncounterState.special)
+            fights[Fight.chess] = EncounterState.done;
+        chess.friendlyReady = fights[Fight.chess] == EncounterState.done;
         copy.checkpoint();
+    }
+
+    void on(ref InstanceContext copy, ChessStep step)
+    {
+        chessTo(copy, chess.step(copy, step, fights[Fight.chess], chessSteps));
+    }
+
+    /// The chess event's new state, if it gave one.
+    private void chessTo(ref InstanceContext copy, int state)
+    {
+        if (state >= 0)
+            set(copy, Fight.chess, cast(EncounterState) state);
     }
 
     /// Kil'rek at Terestian's side, if he is not there.

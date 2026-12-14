@@ -217,6 +217,7 @@ final class RecordingCreature : CreatureHost
     void hostEmoteState(uint emote) { note("emote state " ~ emote.to!string); }
     void hostPlaySound(uint sound, bool music) { note("sound " ~ sound.to!string); }
     void hostNoThreat(bool on) { note("no threat"); }
+    void hostScriptedCharm(bool on) { note("scripted charm"); }
     size_t hostCreaturesNearby(uint entry, float, EntityRef[] found)
     {
         if (found.length == 0 || entry !in nearby)

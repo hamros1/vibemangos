@@ -194,6 +194,7 @@ final class TestCreature : CreatureHost
     void hostEmoteState(uint emote) { note("emote state", emote); }
     void hostPlaySound(uint sound, bool music) { note("sound", sound); }
     void hostNoThreat(bool on) { note("no threat", on); }
+    void hostScriptedCharm(bool on) { note("scripted charm", on); }
     EntityRef[][uint] crowds;     /// the living creatures near it of some entries (`hostCreaturesNearby`)
     size_t hostCreaturesNearby(uint entry, float, EntityRef[] found)
     {

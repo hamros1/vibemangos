@@ -134,7 +134,7 @@ mixin template PetBehaviour()
     void petAssist(UnitRef enemy)
     {
         auto map = me.map;
-        if (react == ReactState.passive || victim || !me.alive || !enemy)
+        if (react == ReactState.passive || scriptedCharm || victim || !me.alive || !enemy)
             return;
         if (!enemy.alive || !canAttack(relating, enemy.combatRelations(me.client), me.client))
             return;
@@ -156,6 +156,10 @@ mixin template PetBehaviour()
         // Finishing a cast can release possession (the last Black Dragon Egg).
         if (!me.alive || me.petData is null)
             return;
+        // A creature its script moves while a player charms it (Karazhan's chess pieces): it neither fights nor
+        // follows as a pet, and its script goes on (CMaNGOS's `CanHandleCharm`).
+        if (scriptedCharm)
+            return tickBehaviour(diff);
         // The client's active mover is under direct possession. Only an ordered melee swing
         // and an already-started cast continue while the client drives the creature.
         if (petDirectlyControlled())

@@ -1445,7 +1445,7 @@ mixin template CreatureCasting()
     {
         import dmangos.world.spells.effects : rollEffectChance;
         import dmangos.world.spells.scripttargets : namedCreatureCenter, spellCone, namedCreatureRadius,
-            namedCreatureEntry, namedCreaturesInArea, nearestNamedCreature;
+            namedCreatureEntry, namedCreaturesInArea, namedNearCaster;
 
         with (s)
         {
@@ -1470,9 +1470,9 @@ mixin template CreatureCasting()
                         lore.worldData.spellScriptDeadTargets.get(spell.id, null));
             }
             else if (namedShape == ImplicitTarget.unitScriptNearCaster)
-                if (auto nearest = nearestNamedCreature(world_, me.position, namedRange, namedEntries, me.guid, routeNamed,
-                    null, lore.worldData.spellScriptDeadTargets.get(spell.id, null)))
-                    named = [nearest];
+                if (auto one = namedNearCaster(world_, target, me.guid, me.position, namedRange, namedEntries, routeNamed,
+                    lore.worldData.spellScriptDeadTargets.get(spell.id, null)))
+                    named = [one];
             const rule = lore.scriptRuntime.rule(spell.id);
             foreach (i; 0 .. 3)
             {

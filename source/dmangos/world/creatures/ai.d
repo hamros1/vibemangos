@@ -778,6 +778,9 @@ private:
     /// What it does is no threat to those it fights: it is on their lists, at none (CMaNGOS's `SetNoThreatState`).
     package(dmangos.world) bool noThreat;
 
+    /// Charmed by a player, its script still moves it: it neither fights nor follows as a pet (`petUpdate`).
+    package(dmangos.world) bool scriptedCharm;
+
     /// Forgets everyone it fought, each told it no longer threatens them (a beast tamed, gone from the world).
     package(dmangos.world) void dropThreat()
     {

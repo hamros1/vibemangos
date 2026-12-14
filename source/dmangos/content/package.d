@@ -54,6 +54,7 @@ static import dmangos.content.sunwellkiljaeden;
 static import dmangos.content.theeye;
 static import dmangos.content.karazhanterrace;
 static import dmangos.content.karazhannetherspite;
+static import dmangos.content.karazhanchess;
 static import dmangos.content.auchenai;
 static import dmangos.content.sethekk;
 static import dmangos.content.shadowlabyrinth;
@@ -166,7 +167,8 @@ version (ClientTbc) private alias tbcInstances = AliasSeq!(
     dmangos.content.mechanar, dmangos.content.botanica, dmangos.content.arcatraz, dmangos.content.blackmorass,
     dmangos.content.oldhillsbrad, dmangos.content.karazhan, dmangos.content.karazhanopera,
     dmangos.content.karazhanlibrary, dmangos.content.karazhantop, dmangos.content.karazhanterrace,
-    dmangos.content.karazhannetherspite, dmangos.content.gruulslair, dmangos.content.magtheridonslair,
+    dmangos.content.karazhannetherspite, dmangos.content.karazhanchess, dmangos.content.gruulslair,
+    dmangos.content.magtheridonslair,
     dmangos.content.serpentshrine, dmangos.content.theeye, dmangos.content.blacktemple,
     dmangos.content.blacktempleillidan, dmangos.content.blacktempletrash, dmangos.content.brewfest,
     dmangos.content.midsummer, dmangos.content.kruul, dmangos.content.hallowsend, dmangos.content.childrensweek,

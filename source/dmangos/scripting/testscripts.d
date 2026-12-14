@@ -245,6 +245,7 @@ final class FakeCreature : CreatureHost
     void hostEmoteState(uint) {}
     void hostPlaySound(uint, bool) {}
     void hostNoThreat(bool) {}
+    void hostScriptedCharm(bool) {}
     size_t hostCreaturesNearby(uint, float, EntityRef[]) { return 0; }
     EntityRef hostOwner() { return EntityRef.init; }
     uint hostItemCount(EntityRef, uint) { return 0; }

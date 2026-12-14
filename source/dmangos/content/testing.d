@@ -207,6 +207,7 @@ final class TestCreature : CreatureHost
     void hostEmoteState(uint emote) { did ~= format("emote state %s", emote); }
     void hostPlaySound(uint sound, bool music) { did ~= format("sound %s %s", sound, music); }
     void hostNoThreat(bool on) { did ~= format("no threat %s", on); }
+    void hostScriptedCharm(bool on) { did ~= format("scripted charm %s", on); }
     size_t hostCreaturesNearby(uint, float, EntityRef[]) { return 0; }
     EntityRef hostOwner() { return EntityRef.init; }
     uint hostItemCount(EntityRef, uint) { return 0; }

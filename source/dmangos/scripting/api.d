@@ -334,6 +334,7 @@ interface CreatureHost
     void hostEmoteState(uint emote);
     void hostPlaySound(uint sound, bool music);
     void hostNoThreat(bool on);
+    void hostScriptedCharm(bool on);
     size_t hostCreaturesNearby(uint entry, float range, EntityRef[] found);
     EntityRef hostOwner();
     uint hostItemCount(EntityRef player, uint item);
@@ -903,6 +904,10 @@ struct CreatureContext
     /// What it does is no threat to those it fights: on their threat lists, at none (CMaNGOS's
     /// `SetNoThreatState`; an ally fighting beside the players, its foe on them).
     void noThreat(bool on) { host.hostNoThreat(on); }
+
+    /// Charmed by a player, it neither fights nor follows as a pet: its script goes on moving it (CMaNGOS's
+    /// `CanHandleCharm`: Karazhan's chess pieces).
+    void scriptedCharm(bool on) { host.hostScriptedCharm(on); }
 
     /// The living creatures of `entry` within `range` yards, as many as `found` holds; how many were put there.
     size_t creaturesNearby(uint entry, float range, EntityRef[] found) { return host.hostCreaturesNearby(entry, range, found); }
