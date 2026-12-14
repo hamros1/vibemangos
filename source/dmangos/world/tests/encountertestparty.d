@@ -80,6 +80,7 @@ class Party
             toughness = *health;
             toughness.basePoints = [1_000_000, 0, 0];
             toughness.baseDice = [0, 0, 0];
+            toughness.casting.durationIndex = 21; // until cancelled (Fel Rage's 30 seconds out between two ticks)
         }
         world = new WorldContext(WorldConfig.init, db, data, client);
         log = new CombatLog;

@@ -34,6 +34,11 @@ static import dmangos.content.zulaman;
 static import dmangos.content.zulamanbosses;
 static import dmangos.content.zulamanprisoners;
 static import dmangos.content.zulamanzuljin;
+static import dmangos.content.sunwell;
+static import dmangos.content.sunwellkalecgos;
+static import dmangos.content.sunwellfelmyst;
+static import dmangos.content.sunwellmuru;
+static import dmangos.content.sunwellkiljaeden;
 static import dmangos.content.theeye;
 static import dmangos.content.karazhanterrace;
 static import dmangos.content.karazhannetherspite;
@@ -120,7 +125,9 @@ version (ClientTbc) private alias tbcInstances = AliasSeq!(dmangos.content.rampa
     dmangos.content.magtheridonslair, dmangos.content.serpentshrine, dmangos.content.theeye, dmangos.content.blacktemple,
     dmangos.content.blacktempleillidan, dmangos.content.hyjal, dmangos.content.hyjalbosses, dmangos.content.hyjalarchimonde,
     dmangos.content.zulaman, dmangos.content.zulamanbosses, dmangos.content.zulamanprisoners,
-    dmangos.content.zulamanzuljin, dmangos.content.tbcworld);
+    dmangos.content.zulamanzuljin, dmangos.content.sunwell, dmangos.content.sunwellkalecgos,
+    dmangos.content.sunwellfelmyst, dmangos.content.sunwellmuru, dmangos.content.sunwellkiljaeden,
+    dmangos.content.tbcworld);
 else private alias tbcInstances = AliasSeq!();
 
 alias scriptModules = AliasSeq!(tbcInstances, dmangos.content.scourgeinvasion, dmangos.content.deadmines, dmangos.content.westfall, dmangos.content.spells,

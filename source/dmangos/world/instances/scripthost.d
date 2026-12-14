@@ -851,6 +851,14 @@ final class InstanceScript : InstanceHost
 
     ActionResult hostRemoveAura(EntityRef creature, uint spell)
     {
+        if (creature.isPlayer && map !is null) // a player's (Kalecgos's realm emptied)
+        {
+            auto unit = map.unit(creature.guid);
+            if (!unit)
+                return ActionResult.notHere;
+            unit.auraRemovedBy(spell);
+            return ActionResult.ok;
+        }
         auto c = creatureOf(creature);
         if (c is null)
             return ActionResult.notHere;

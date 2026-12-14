@@ -82,7 +82,8 @@ final class ScriptHooks
 
     /// A direct damage effect `i` of this player's `spell` is about to strike `target` for `value`: what the spell's
     /// script makes of the amount (`EffectDamage`: Gruul's Shatter, less the farther), or `value` as it is.
-    package(dmangos.world) int effectDamageScript(const(SpellInfo)* spell, size_t i, ulong target, int value)
+    package(dmangos.world) int effectDamageScript(const(SpellInfo)* spell, size_t i, ulong target, int value,
+        uint struck = 0)
     {
         import dmangos.scripting.api : EffectDamage;
 
@@ -94,7 +95,7 @@ final class ScriptHooks
         scope (exit)
             scriptSpell = outer;
         auto c = SpellContext(scriptHost);
-        scripts.raise(handle, c, EffectDamage(EntityRef(me.state.guid), EntityRef(target), cast(ubyte) i, value));
+        scripts.raise(handle, c, EffectDamage(EntityRef(me.state.guid), EntityRef(target), cast(ubyte) i, value, struck));
         return c.amountChanged ? c.amount : value;
     }
 

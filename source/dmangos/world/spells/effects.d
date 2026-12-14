@@ -17,6 +17,7 @@ import dmangos.world.combat : MeleeDamage;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.spells.casting : SpellMissInfo, SpellTargets, TargetResult;
 import dmangos.world.core.map : Map;
+import dmangos.world.data.worlddata : SpellTarget;
 import dmangos.world.spells.ids;
 import dmangos.world.spells : SpellInfo;
 import dmangos.world.combat.unit : UnitKind, UnitRef;
@@ -259,6 +260,21 @@ private void notDone(ref Caster caster, const(SpellInfo)* spell, size_t i)
 }
 
 
+/// `SPELL_EFFECT_TELEPORT_UNITS` at a creature: to the spell's own place (`spell_target_position`) on its map, at once
+/// (Kil'jaeden's Kalecgos landing: Teleport and Transform); none, or another map's, leaves it.
+private void teleportCreature(Map map, ulong target, const(SpellTarget)* to)
+{
+    import dmangos.protocol.movement : monsterStop;
+    import dmangos.world.creatures.motion : stopMoving;
+
+    auto creature = map.creatureAt(target);
+    if (to is null || to.map != map.id || creature is null)
+        return;
+    stopMoving(creature, map);
+    creature.movement.position = to.at;
+    map.sendToObservers(creature.guid, monsterStop(creature.guid, creature.position, creature.spline.id));
+    map.objectRelocated(creature);
+}
 
 /// `SPELL_EFFECT_REPUTATION`: the target player's standing with the misc value's faction, by `value` (a player's cast:
 /// its own, or another player's; a creature's: the player it hits).
@@ -662,8 +678,9 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
             break;
         // (its modifiers, `SPELLMOD_DAMAGE`, on the damage with the spell power)
         auto damage = p !is null ? p.classRules.schoolDamage(spell, i, target, value) : value;
-        damage = p is null ? ai.effectDamageScript(spell, i, target, damage) // its script's (`EffectDamage`)
-            : p.scriptHooks.effectDamageScript(spell, i, target, damage);
+        const struck = c.areaTargets[i];
+        damage = p is null ? ai.effectDamageScript(spell, i, target, damage, struck) // its script's (`EffectDamage`)
+            : p.scriptHooks.effectDamageScript(spell, i, target, damage, struck);
         spellDamage(caster, spell, victim, damage > 0 ? damage : 0, spell.casting.school,
             schoolDamageHow(p, spell, i, victim, bounce, c.areaTargets[i]));
         break;
@@ -903,11 +920,10 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
 
         const facesCaster = effect == SpellEffect.teleportUnitsFaceCaster;
         if (!facesCaster && p !is null)
-        {
-            p.spells.teleportUnits(spell, i, c);
-            break;
-        }
+            return p.spells.teleportUnits(spell, i, c);
         auto who = map.unit(target);
+        if (who.kind == UnitKind.creature && !facesCaster)
+            return teleportCreature(map, target, spell.id in context.worldData.spellTargets);
         if (who.kind != UnitKind.player || (who.fields.unitFlags & UnitFlags.taxiFlight))
             break;
         const a = spell.implicitTargetA[i], b = spell.casting.implicitTargetB[i];

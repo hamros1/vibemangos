@@ -156,6 +156,7 @@ final class TestCreature : CreatureHost
     void hostKillCredit(EntityRef, uint entry) { note("credit", entry); }
     ActionResult hostFactionOf(EntityRef c, uint f) { note("faction of", c.entry, f); return ActionResult.ok; }
     ActionResult hostUnitFlagsOf(EntityRef c, uint flags, bool) { note("flags of", c.entry, flags); return ActionResult.ok; }
+    ActionResult hostStandStateOf(EntityRef c, StandState s) { note("stand of", c.entry, cast(uint) s); return ActionResult.ok; }
     void hostFollow(EntityRef leader, float, float) { note(leader ? "follow" : "unfollow"); }
     ActionResult hostCastAs(EntityRef c, uint spell, EntityRef, bool) { note("cast as", c.entry, spell); return ActionResult.ok; }
     ActionResult hostObjectUsable(EntityRef, bool) { return ActionResult.ok; }

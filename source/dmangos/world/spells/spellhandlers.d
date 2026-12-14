@@ -3712,14 +3712,12 @@ package(dmangos.world):
             const home = me.state.data.homeBind;
             me.travel.commandTeleport(home.map, Position(home.x, home.y, home.z, me.state.position.orientation));
         }
+        // The spell's own place (`spell_target_position`): a mage's teleports, a portal's; one whose targets name none,
+        // its row all the same (as a creature's: Kalecgos's spectral realm, 46019 and 46020).
+        else if (const to = spell.id in env.worldData.spellTargets)
+            me.travel.commandTeleport(to.map, to.at);
         else if (b == ImplicitTarget.database || spell.implicitTargetA[i] == ImplicitTarget.database)
-        {
-            // The spell's own place (`spell_target_position`): a mage's teleports, a portal's.
-            if (const to = spell.id in env.worldData.spellTargets)
-                me.travel.commandTeleport(to.map, to.at);
-            else
-                info!"%s: spell %s teleports to a place `spell_target_position` does not have"(me.remoteAddress, spell.id);
-        }
+            info!"%s: spell %s teleports to a place `spell_target_position` does not have"(me.remoteAddress, spell.id);
         else if (cast(uint) b == behindTarget && c.targets.unit && c.targets.unit != me.state.guid)
         {
             // 2.4.3's TARGET_LOCATION_CASTER_TARGET_BEHIND (65: Shadowstep): just behind its target, facing it

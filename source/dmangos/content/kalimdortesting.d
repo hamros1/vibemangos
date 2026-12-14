@@ -175,6 +175,7 @@ final class RecordingCreature : CreatureHost
         note("faction of " ~ c.entry.to!string ~ " " ~ faction.to!string);
         return ActionResult.ok;
     }
+    ActionResult hostStandStateOf(EntityRef, StandState) { return ActionResult.ok; }
     ActionResult hostUnitFlagsOf(EntityRef, uint flags, bool set)
     {
         note((set ? "flags+ " : "flags- ") ~ flags.to!string);

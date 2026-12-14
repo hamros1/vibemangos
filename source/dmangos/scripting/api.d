@@ -444,6 +444,7 @@ interface CreatureHost
     void hostKillCredit(EntityRef player, uint entry);
     ActionResult hostFactionOf(EntityRef creature, uint faction);
     ActionResult hostUnitFlagsOf(EntityRef creature, uint flags, bool set);
+    ActionResult hostStandStateOf(EntityRef creature, StandState state);
     void hostFollow(EntityRef leader, float distance, float angle);
     ActionResult hostCastAs(EntityRef caster, uint spell, EntityRef target, bool triggered);
     ActionResult hostObjectUsable(EntityRef object, bool usable);
@@ -623,6 +624,9 @@ struct CreatureContext
 
     /// Stands, sits, kneels.
     void standState(StandState state) { host.hostStandState(state); }
+
+    /// Another creature here stands, sits, kneels (Kil'jaeden's end: the soldiers kneeling before Velen).
+    ActionResult standStateOf(EntityRef creature, StandState state) { return host.hostStandStateOf(creature, state); }
 
     /// Whether it follows its victim in a fight.
     void combatMovement(bool on) { host.hostCombatMovement(on); }
@@ -1626,7 +1630,7 @@ struct InstanceContext
 
     private bool consumed_;
 
-    /// Takes the auras of `spell` off a creature (a statue's stone skin).
+    /// Takes the auras of `spell` off a creature (a statue's stone skin) or a player (Kalecgos's spectral realm).
     ActionResult removeAura(EntityRef creature, uint spell) { return host.hostRemoveAura(creature, spell); }
 
     /// Whom a creature fights; nothing if it does not (or is not here).

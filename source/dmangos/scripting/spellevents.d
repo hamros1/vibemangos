@@ -25,6 +25,7 @@ struct EffectDamage
     EntityRef target;
     ubyte effect;
     int value;
+    uint targets; /// how many the effect strikes (Meteor Slash's share); 0 if not known
 }
 
 /// An aura of the spell (its effect `effect`, of `amount`) went onto `target`.

@@ -508,7 +508,8 @@ mixin template CreatureScripting()
 
     /// A direct damage effect `i` of its `spell` is about to strike `target` for `value`: what its script makes of
     /// the amount (`EffectDamage`), or `value` as it is.
-    package(dmangos.world) int effectDamageScript(const(SpellInfo)* spell, size_t i, ulong target, int value)
+    package(dmangos.world) int effectDamageScript(const(SpellInfo)* spell, size_t i, ulong target, int value,
+        uint struck = 0)
     {
         import dmangos.scripting.api : EffectDamage, SpellContext;
 
@@ -520,7 +521,7 @@ mixin template CreatureScripting()
         scope (exit)
             scriptSpell = outer;
         auto c = SpellContext(castHost);
-        lore.scriptRuntime.raise(handle, c, EffectDamage(EntityRef(me.guid), EntityRef(target), cast(ubyte) i, value));
+        lore.scriptRuntime.raise(handle, c, EffectDamage(EntityRef(me.guid), EntityRef(target), cast(ubyte) i, value, struck));
         return c.amountChanged ? c.amount : value;
     }
 
@@ -1259,6 +1260,16 @@ mixin template CreatureScripting()
         if (who is null || world_ is null)
             return ActionResult.notHere;
         who.ai.scriptFaction(faction);
+        return ActionResult.ok;
+    }
+
+    ActionResult hostStandStateOf(EntityRef creature, StandState state)
+    {
+        auto who = scriptCreature(creature);
+        if (who is null || world_ is null)
+            return ActionResult.notHere;
+        who.values.setByte!UNIT_FIELD_BYTES_1(0, cast(ubyte) state);
+        world_.flushCreature(who);
         return ActionResult.ok;
     }
 
