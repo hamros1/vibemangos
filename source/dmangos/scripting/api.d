@@ -379,6 +379,9 @@ interface CreatureHost
     void hostZoneUnderAttack(EntityRef attacker);
     void hostWalkPath(uint pathId, bool run);
     void hostWalkTablePath(uint pathId, bool run);
+    void hostWalkScriptPath(uint pathId, bool run);
+    void hostWander(float radius);
+    ActionResult hostYellToZone(EntityRef speaker, uint text);
     uint hostAreaId();
     ActionResult hostSendHome(EntityRef creature);
     ActionResult hostSendAiEvent(EntityRef creature, uint type);
@@ -734,7 +737,7 @@ struct CreatureContext
     }
 
 
-    /// Its dungeon script's answer to question `id` (`Asked`); 0 outside a dungeon or unanswered.
+    /// Its dungeon script's answer to question `id` (`Asked`), on a continent its world map script's; 0 unanswered.
     int askDungeon(uint id) { return host.hostAskDungeon(id); }
 
     /// One of those it fights, picked by `pick` among those `filter` (`PickFilter` bits) lets through,
@@ -934,6 +937,12 @@ struct CreatureContext
     void walkPath(uint pathId = 0, bool run = false) { host.hostWalkPath(pathId, run); }
     /// ditto, path `pathId` of `waypoint_path`: one no creature's own (Maxx A. Million's).
     void walkTablePath(uint pathId, bool run = false) { host.hostWalkTablePath(pathId, run); }
+    /// ditto, its entry's `script_waypoint` path `pathId` (CMaNGOS's `PATH_FROM_EXTERNAL`: the Shade's flights).
+    void walkScriptPath(uint pathId, bool run = false) { host.hostWalkScriptPath(pathId, run); }
+    /// It wanders within `radius` yards of where it stands (`MoveRandomAroundPoint`).
+    void wander(float radius) { host.hostWander(radius); }
+    /// `speaker` (it, or a creature here) yells `broadcast_text` row `text` to its whole zone (`CHAT_TYPE_ZONE_YELL`).
+    ActionResult yellToZone(EntityRef speaker, uint text) { return host.hostYellToZone(speaker, text); }
     @property uint areaId() { return host.hostAreaId(); } /// The area (`AreaTable.dbc`) it is in; 0 if unknown.
 
     /// As `walkPath`, for another creature (one it summoned: a gryphon on one of its entry's paths).
@@ -1035,6 +1044,7 @@ interface GameObjectHost
     ActionResult hostZoneNotice(uint text);
     void hostSendGossip(EntityRef player, uint textId, const(MenuOption)[] options);
     void hostUsedUp();
+    void hostArtKit(uint kit);
 }
 
 
@@ -1147,7 +1157,7 @@ struct GameObjectContext
         return host.hostObjectCreaturesNear(entry, range, found);
     }
 
-    /// Its dungeon script's answer to question `id` (`Asked`); 0 outside a dungeon or unanswered.
+    /// Its dungeon script's answer to question `id` (`Asked`), on a continent its world map script's; 0 unanswered.
     int askDungeon(uint id) { return host.hostAskDungeon(id); }
 
     /// Apply this trap's area aura to eligible players within the spell's radius.
@@ -1203,6 +1213,8 @@ struct GameObjectContext
     void sendGossip(EntityRef player, uint textId, const ref GossipMenu menu) { host.hostSendGossip(player, textId, menu.options); }
     /// It goes now, back after its spawn's respawn time (a used-up egg: `SetForcedDespawn`).
     void usedUp() { host.hostUsedUp(); }
+    /// Its look (`GameObjectArtKit.dbc`: a Midsummer bonfire lit, 121, or stamped out), for those who see it.
+    void artKit(uint kit) { host.hostArtKit(kit); }
 }
 
 // ---------------------------------------------------------------------------
@@ -1319,6 +1331,8 @@ interface InstanceHost
     void hostRespawnCreature(EntityRef creature);
     bool hostHorde(EntityRef player);
     ActionResult hostEmote(EntityRef creature, uint emote);
+    bool hostGameEventActive(uint event);
+    uint hostMinuteOfDay();
 }
 
 /// `GameObjectFlags`, as dungeon scripts set and clear them (`InstanceContext.objectFlags`).
@@ -1640,6 +1654,10 @@ struct InstanceContext
     void respawnCreature(EntityRef creature) { host.hostRespawnCreature(creature); }
     /// A creature of the copy plays emote `emote` (`Emotes`: 20 beg; Old Hillsbrad's beggars).
     ActionResult emote(EntityRef creature, uint emote) { return host.hostEmote(creature, emote); }
+    /// Whether game event `event` (`game_event`: 12 Hallow's End) is on now.
+    bool gameEventActive(uint event) { return host.hostGameEventActive(event); }
+    /// The server's local time of day, in minutes since midnight (the Shade's hours).
+    @property uint minuteOfDay() { return host.hostMinuteOfDay(); }
 }
 
 unittest
@@ -2210,6 +2228,7 @@ interface AreaTriggerHost
 
     // World events:
     uint hostCompanionEntry(EntityRef player);
+    ActionResult hostRemoveAuraOf(EntityRef who, uint spell);
 }
 
 /// An area trigger script's handle, for the length of one handler.
@@ -2289,6 +2308,8 @@ struct AreaTriggerContext
 
     /// Whether `who` (a player or a creature here) has `spell`'s aura.
     bool hasAura(EntityRef who, uint spell) { return host.hostHasAura(who, spell); }
+    /// `who` (a player or a creature here) loses `spell`'s aura (a relay race's mark, reached).
+    ActionResult removeAura(EntityRef who, uint spell) { return host.hostRemoveAuraOf(who, spell); }
 
 
     /// Where a unit or object on the player's map is; false if it is not seen here.
@@ -2381,10 +2402,11 @@ struct Asked
     uint id;
 }
 
-/// A database condition of type INSTANCE_SCRIPT. The script answers with 1 when it holds.
+/// A database condition of type INSTANCE_SCRIPT. The script answers with 1 when it holds (for `player`, if any).
 struct InstanceCondition
 {
     uint id;
+    EntityRef player;
 }
 
 /// A player came into the copy (entered it, logged in there, or was carried there).

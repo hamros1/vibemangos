@@ -1599,10 +1599,9 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
     }
 
     /// The script of dungeon copy `id`; null if it has none here.
-    InstanceScript instanceScript(uint id)
-    {
-        return instanceScripts.get(id, null);
-    }
+    InstanceScript instanceScript(uint id) { return instanceScripts.get(id, null); }
+    /// ditto, the script of continent `map` here (null if none).
+    InstanceScript worldScript(uint map) { return worldScripts.get(map, null); }
 
     /// At start-up: which `ScriptName`s of the world database scripts serve, and which they do not.
     private void reportScripts()
@@ -2329,11 +2328,12 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
     }
 
     /// The answer of dungeon copy `instance`'s script to question `id` from `from` (0: none).
-    int askDungeon(uint instance, EntityRef from, uint id)
+    int askDungeon(uint instance, EntityRef from, uint id) { return answerOf(instance in instanceScripts, from, id); }
+    /// ditto, of continent `map`'s script (0: none here).
+    int askWorld(uint map, EntityRef from, uint id) { return answerOf(map in worldScripts, from, id); }
+    private static int answerOf(InstanceScript* script, EntityRef from, uint id)
     {
-        if (auto script = instance in instanceScripts)
-            return script.ask(from, id);
-        return 0;
+        return script is null ? 0 : (*script).ask(from, id);
     }
 
     /// `creature`, not fighting, goes back to its spawn point and then moves as it does by itself.

@@ -33,7 +33,12 @@ static import dmangos.content.serpentshrine;
 static import dmangos.content.blacktemple;
 static import dmangos.content.blacktempleillidan;
 static import dmangos.content.blacktempletrash;
+static import dmangos.content.battlegrounds;
 static import dmangos.content.brewfest;
+static import dmangos.content.childrensweek;
+static import dmangos.content.hallowsend;
+static import dmangos.content.kruul;
+static import dmangos.content.midsummer;
 static import dmangos.content.hyjal;
 static import dmangos.content.hyjalbosses;
 static import dmangos.content.hyjalarchimonde;
@@ -154,6 +159,8 @@ version (ClientTbc) private alias tbcInstances = AliasSeq!(
     dmangos.content.karazhannetherspite, dmangos.content.gruulslair, dmangos.content.magtheridonslair,
     dmangos.content.serpentshrine, dmangos.content.theeye, dmangos.content.blacktemple,
     dmangos.content.blacktempleillidan, dmangos.content.blacktempletrash, dmangos.content.brewfest,
+    dmangos.content.midsummer, dmangos.content.kruul, dmangos.content.hallowsend,
+    dmangos.content.childrensweek,
     dmangos.content.hyjal, dmangos.content.hyjalbosses, dmangos.content.hyjalarchimonde, dmangos.content.zulaman,
     dmangos.content.zulamanbosses, dmangos.content.zulamanprisoners, dmangos.content.zulamanzuljin,
     dmangos.content.sunwell, dmangos.content.sunwellkalecgos, dmangos.content.sunwellfelmyst,
@@ -179,7 +186,7 @@ alias scriptModules = AliasSeq!(tbcInstances, dmangos.content.scourgeinvasion, d
     dmangos.content.wetlands, dmangos.content.hinterlands, dmangos.content.swamp, dmangos.content.searinggorge,
     dmangos.content.tirisfal, dmangos.content.burningsteppes, dmangos.content.blastedlands,
     dmangos.content.stranglethorn, dmangos.content.easternplaguelands, dmangos.content.westernplaguelands,
-    dmangos.content.npcs, dmangos.content.areatriggers,
+    dmangos.content.npcs, dmangos.content.areatriggers, dmangos.content.battlegrounds,
     // Dungeon scripts:
     dmangos.content.razorfenkraul, dmangos.content.razorfendowns, dmangos.content.gnomeregan,
     dmangos.content.scarletmonastery, dmangos.content.uldaman, dmangos.content.zulfarrak, dmangos.content.maraudon,

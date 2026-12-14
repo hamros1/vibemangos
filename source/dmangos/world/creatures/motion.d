@@ -84,6 +84,19 @@ final class WaypointStore
         WaypointNode[][uint] bySpawn;    // spawn guid -> path, by point
         WaypointNode[][uint] byEntry;    // entry << 8 | path id -> path
         WaypointNode[][uint] byPath;     // `waypoint_path`: path id -> path
+        WaypointNode[][uint] byScript;   // `script_waypoint`: entry << 8 | path id -> path
+    }
+
+    /// Adds a `script_waypoint` point.
+    void addScriptNode(uint entry, uint pathId, WaypointNode node)
+    {
+        byScript[entry << 8 | pathId] ~= node;
+    }
+
+    /// The `script_waypoint` path `pathId` of creatures of `entry` (CMaNGOS's `PATH_FROM_EXTERNAL`); null if none.
+    const(WaypointNode)[] scriptPath(uint entry, uint pathId) const
+    {
+        return byScript.get(entry << 8 | pathId, null);
     }
 
     /// Adds a `waypoint_path` point.
@@ -116,7 +129,7 @@ final class WaypointStore
         import std.algorithm.searching : canFind;
         import std.algorithm.sorting : sort;
 
-        foreach (paths; [&bySpawn, &byEntry, &byPath])
+        foreach (paths; [&bySpawn, &byEntry, &byPath, &byScript])
         {
             uint[] broken;
             foreach (key, ref path; *paths)

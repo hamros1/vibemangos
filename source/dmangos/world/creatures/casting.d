@@ -2719,7 +2719,7 @@ mixin template CreatureCasting()
     /// Another creature's AI event, for its script.
     void aiEventFrom(uint type, Creature sender, ulong invoker)
     {
-        raiseScript(AiEvent(EntityRef(sender.guid), type)); // (its own script's)
+        raiseScript(AiEvent(EntityRef(sender.guid), type, EntityRef(invoker))); // (its own script's)
         if (script !is null)
             script.aiEventReceived(this, type, sender.guid, sender.template_.entry, invoker);
     }

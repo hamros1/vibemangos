@@ -224,6 +224,9 @@ final class FakeCreature : CreatureHost
     ActionResult hostFollowOf(EntityRef, EntityRef, float, float) { return ActionResult.ok; }
     size_t hostPlayersNearby(float, EntityRef[]) { return 0; }
     void hostWalkTablePath(uint, bool) {}
+    void hostWalkScriptPath(uint, bool) {}
+    void hostWander(float) {}
+    ActionResult hostYellToZone(EntityRef, uint) { return ActionResult.ok; }
     uint hostAreaId() { return 0; }
     ActionResult hostWalkPathFrom(EntityRef, uint, uint, bool) { return ActionResult.ok; }
     ActionResult hostPausePathOf(EntityRef, bool) { return ActionResult.ok; }

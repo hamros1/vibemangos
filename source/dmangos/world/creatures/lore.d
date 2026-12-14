@@ -95,6 +95,7 @@ interface LoreScripts
     void signalDungeon(uint instance, EntityRef from, uint id, int value); /// ... to a dungeon copy's script
     void signalWorldMap(Map map, EntityRef from, uint id, int value); /// ... to a map's scripts
     int askDungeon(uint instance, EntityRef from, uint id); /// a dungeon copy's script's answer
+    int askWorld(uint map, EntityRef from, uint id); /// ... a continent's
 }
 
 /// The subsystems its spells and scripts reach. (A part of `CreatureLore`.)

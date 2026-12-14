@@ -1573,7 +1573,11 @@ mixin template CreatureScripting()
 
     int hostAskDungeon(uint id)
     {
-        return lore is null || !me.instanceId ? 0 : lore.askDungeon(me.instanceId, EntityRef(me.guid), id);
+        if (lore is null)
+            return 0;
+        if (!me.instanceId) // its continent's script
+            return world_ is null ? 0 : lore.askWorld(world_.id, EntityRef(me.guid), id);
+        return lore.askDungeon(me.instanceId, EntityRef(me.guid), id);
     }
 
     EntityRef hostSelectTarget(Pick pick, uint filter, uint skip)
@@ -1941,17 +1945,48 @@ mixin template CreatureScripting()
 
     void hostWalkTablePath(uint pathId, bool run) { scriptWalkPath(pathId, run, 0, byEntry: false, fromTable: true); }
 
+    void hostWalkScriptPath(uint pathId, bool run) { scriptWalkPath(pathId, run, 0, byEntry: true, fromScript: true); }
+
+    void hostWander(float radius) { scriptChangeMovement(1, cast(int) radius, asDefault: true); }
+
+    ActionResult hostYellToZone(EntityRef speaker, uint text)
+    {
+        import dmangos.protocol.chat : monsterChatPacket;
+        import dmangos.protocol.worldstate : playSound;
+        import dmangos.world.session.opcodes : ChatType;
+
+        const said = lore is null || world_ is null ? null : lore.broadcastText(text);
+        auto who = speaker.guid == me.guid ? me : said is null ? null : world_.creatureAt(speaker.guid);
+        if (said is null || who is null)
+            return ActionResult.notHere;
+        const zone = lore.zoneAndAreaAt(who.spawn.map, who.position)[0];
+        const packet = monsterChatPacket(ChatType.CHAT_MSG_MONSTER_YELL, who.guid, who.template_.name,
+            said.text(female: false));
+        foreach (player; world_.playersNow()) // the copy, or on a continent the players in its zone
+            if (me.instanceId || (player.state !is null && player.state.zone == zone))
+            {
+                player.deliver(packet);
+                if (said.sound)
+                    player.deliver(playSound(said.sound));
+            }
+        return ActionResult.ok;
+    }
+
     uint hostAreaId() { return lore is null ? 0 : lore.zoneAndAreaAt(me.spawn.map, me.position)[1]; }
 
     /// Its path `pathId` (`hostWalkPath`; `byEntry`: its entry's, not its spawn's own; `fromTable`: the `waypoint_path`
-    /// path of that id, no creature's), heading first for its point `from` (0: its first).
-    package void scriptWalkPath(uint pathId, bool run, uint from, bool byEntry, bool fromTable = false)
+    /// path of that id, no creature's; `fromScript`: its entry's `script_waypoint` path), heading first for its point
+    /// `from` (0: its first).
+    package void scriptWalkPath(uint pathId, bool run, uint from, bool byEntry, bool fromTable = false,
+        bool fromScript = false)
     {
         import dmangos.world.creatures.motion : WaypointGait, WaypointMovement, WaypointNode;
 
-        const(WaypointNode)[] path = lore is null ? null : !fromTable
+        const store = lore is null ? null : lore.worldData.waypoints;
+        const(WaypointNode)[] path = lore is null ? null : fromScript
+            ? (store is null ? null : store.scriptPath(me.spawn.entry, pathId)) : !fromTable
             ? lore.creaturePath(me.spawn.entry, byEntry ? 0 : me.spawn.guid, pathId)
-            : lore.worldData.waypoints is null ? null : lore.worldData.waypoints.path(pathId);
+            : store is null ? null : store.path(pathId);
         if (path.length == 0)
             return;
         if (run)

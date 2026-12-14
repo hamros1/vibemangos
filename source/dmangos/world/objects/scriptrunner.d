@@ -233,7 +233,8 @@ final class ObjectScripts
 
         int hostAskDungeon(uint id)
         {
-            return go.instanceId ? scripting.askDungeon(go.instanceId, EntityRef(go.guid), id) : 0;
+            return go.instanceId ? scripting.askDungeon(go.instanceId, EntityRef(go.guid), id)
+                : scripting.askWorld(map.id, EntityRef(go.guid), id); // its continent's
         }
 
 
@@ -328,6 +329,14 @@ final class ObjectScripts
                 if (r.warBegan)
                     info!"the war effort: player %s rang the Scarab Gong; the ten-hour war begins"(who & 0xFFFF_FFFF);
             });
+        }
+
+        void hostArtKit(uint kit)
+        {
+            import dmangos.world.objects.updatefields : GAMEOBJECT_ARTKIT;
+
+            go.values.set!GAMEOBJECT_ARTKIT(kit);
+            map.flushGameObject(go);
         }
 
         void hostUsedUp()

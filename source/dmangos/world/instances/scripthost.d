@@ -543,8 +543,20 @@ final class InstanceScript : InstanceHost
 
     bool condition(uint id)
     {
+        return conditionFor(id, 0);
+    }
+
+    /// ditto, for player `player` (0: none).
+    bool conditionFor(uint id, ulong player)
+    {
+        if (world)
+        {
+            auto context = WorldMapContext(this);
+            runtime.raise(handle, context, InstanceCondition(id, EntityRef(player)));
+            return context.answerGiven == 1;
+        }
         auto context = instanceContext();
-        runtime.raise(handle, context, InstanceCondition(id));
+        runtime.raise(handle, context, InstanceCondition(id, EntityRef(player)));
         return context.answerGiven == 1;
     }
 
@@ -1046,6 +1058,20 @@ final class InstanceScript : InstanceHost
                 who.deliver(playSound(sound));
         }
         return ActionResult.ok;
+    }
+
+    bool hostGameEventActive(uint event)
+    {
+        const conditions = context.worldData.npcs is null ? null : context.worldData.npcs.conditions;
+        return conditions !is null && conditions.eventActive !is null && conditions.eventActive(event);
+    }
+
+    uint hostMinuteOfDay()
+    {
+        import std.datetime.systime : Clock;
+
+        const now = Clock.currTime();
+        return now.hour * 60 + now.minute;
     }
 
     bool hostHorde(EntityRef player)

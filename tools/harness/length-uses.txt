@@ -23,7 +23,7 @@ world/creatures/dbscripts.d (module) 3501
 world/creatures/eventai.d act 221
 world/creatures/pethandlers.d (module) 2826
 world/data/conditions.d evaluate 132
-world/data/worlddata.d (module) 2769
+world/data/worlddata.d (module) 2767
 world/data/worlddata.d loadSpawns 248
 world/instances/battlefield.d payBattleground 144
 world/main.d run 509

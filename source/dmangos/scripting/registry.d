@@ -185,7 +185,7 @@ template KindInfo(ScriptKind kind)
     else static if (kind == ScriptKind.world)
     {
         alias Context = WorldMapContext;
-        alias Events = AliasSeq!(CreatureDied, Signal, Asked);
+        alias Events = AliasSeq!(CreatureDied, Signal, Asked, InstanceCondition);
         alias Attribute = .world;
     }
     else static if (kind == ScriptKind.spell)

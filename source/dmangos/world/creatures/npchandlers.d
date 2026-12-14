@@ -250,6 +250,11 @@ package(dmangos.world):
             subject.completedEncounter = (uint encounter) => scripting.conditionEncounterCompleted(where, encounter);
             if (auto copy = scripting.instanceScript(where.instanceId))
                 subject.instanceCondition = &copy.condition;
+            else if (auto continent = where.instanceId ? null : scripting.worldScript(where.id))
+            {
+                const player = me.state.guid; // a continent's script asks where the player is (the Shade's villages)
+                subject.instanceCondition = (uint id) => continent.conditionFor(id, player);
+            }
         }
         return subject;
     }

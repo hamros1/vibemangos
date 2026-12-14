@@ -59,7 +59,8 @@ final class TestCreature : CreatureHost
     bool hostHeroic() { return heroicCopy; }
     bool hostUnitTest(EntityRef who, uint variable, uint op, int value) { return true; }
     uint hostEnemiesMeeting(uint variable, uint op, int value) { return enemiesPassing; }
-    Location hostLocation() { return Location(1, 2, 3); }
+    Location here = Location(1, 2, 3); /// where it stands (`hostLocation`)
+    Location hostLocation() { return here; }
     uint hostHealthPercentOf(EntityRef) { return 100; }
     uint hostHealthOf(EntityRef) { return 0; }
     bool hostInMeleeReach(EntityRef) { return false; }
@@ -163,6 +164,13 @@ final class TestCreature : CreatureHost
     ActionResult hostFollowOf(EntityRef c, EntityRef, float, float) { note("follow of", c.entry); return ActionResult.ok; }
     size_t hostPlayersNearby(float, EntityRef[]) { return 0; }
     void hostWalkTablePath(uint path, bool) { note("table path", path); }
+    void hostWalkScriptPath(uint path, bool) { note("script path", path); }
+    void hostWander(float radius) { note("wander", radius); }
+    ActionResult hostYellToZone(EntityRef speaker, uint text)
+    {
+        note("zone yell", speaker.entry, text);
+        return ActionResult.ok;
+    }
     uint hostAreaId() { return 0; }
     ActionResult hostWalkPathFrom(EntityRef c, uint point, uint path, bool)
     {
@@ -187,7 +195,8 @@ final class TestCreature : CreatureHost
     void hostPlaySound(uint sound, bool music) { note("sound", sound); }
     void hostNoThreat(bool on) { note("no threat", on); }
     size_t hostCreaturesNearby(uint, float, EntityRef[]) { return 0; }
-    EntityRef hostOwner() { return EntityRef.init; }
+    EntityRef owner; /// `hostOwner`
+    EntityRef hostOwner() { return owner; }
     uint hostItemCount(EntityRef, uint) { return 0; }
     uint hostGiveItem(EntityRef, uint, uint) { return 0; }
     // Dungeon scripts:

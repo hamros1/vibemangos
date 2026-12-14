@@ -25,6 +25,8 @@ interface ScriptWorld
     ScriptHandle itemScript(uint entry);
     /// The script of the dungeon copy `id`, or null.
     InstanceScript instanceScript(uint id);
+    /// The script of continent `map` here, or null.
+    InstanceScript worldScript(uint map);
 
     /// Starts the database script `id` of `type` on `map` (`source`, `target`); false if there is none.
     bool startScript(DbScriptType type, uint id, Map map, ulong source, ulong target,
@@ -40,6 +42,8 @@ interface ScriptWorld
     void signalWorld(uint map, EntityRef from, uint id, int value);
     /// The answer of the dungeon copy `instance`'s script to question `id`.
     int askDungeon(uint instance, EntityRef from, uint id);
+    /// The answer of the script of continent `map` to question `id` (0: none here).
+    int askWorld(uint map, EntityRef from, uint id);
     /// The `script_texts` row `entry` (negative), or null.
     const(BroadcastText)* scriptText(int entry);
     /// How far a say, yell or emote of `type` is heard.

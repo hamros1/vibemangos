@@ -1,12 +1,14 @@
 /**
  * The continents' own scripts (ScriptDevAI's `world_map_scripts`, `world_kalimdor`): the events of
- * Kalimdor no single creature owns. "Wanted: Murkdeep!" (4740): the Greymist come in three waves to the
+ * Kalimdor no single creature owns; on each continent with a village of Hallow's End's attacks, their phases
+ * (`dmangos.content.hallowsend`'s `VillageWatch`). "Wanted: Murkdeep!" (4740): the Greymist come in three waves to the
  * Darkshore beach where the trigger called them, Murkdeep with the last. Omen (the Lunar Festival): after
  * thirty rockets of Moonglade's clusters he rises from the lake, his minions perhaps before him.
  */
 module dmangos.content.worldmaps;
 
 import dmangos.scripting;
+import dmangos.content.hallowsend : VillageWatch;
 
 /// The signals Kalimdor's script hears (`signalDungeon` on the continent).
 struct KalimdorSignal
@@ -37,6 +39,10 @@ struct KalimdorMap
     ubyte rockets;               /// launched since Omen last went
     EncounterState omen;         /// notStarted, special (his minions came), inProgress (he came), done (he fell)
     EntityRef omenRef;
+    VillageWatch villages;       /// Razor Hill's
+
+    void on(ref WorldMapContext w, const ref Asked e) { villages.asked(w, e); }
+    void on(ref WorldMapContext w, const ref InstanceCondition e) { villages.condition(w, e); }
 
     void on(ref WorldMapContext w, const ref Signal e)
     {
@@ -70,6 +76,7 @@ struct KalimdorMap
             }
             break;
         default:
+            villages.signal(w, e);
             break;
         }
     }
@@ -138,6 +145,29 @@ struct KalimdorMap
         const angle = w.random(360) * PI / 180, distance = w.random(range + 1);
         return Location(at.x + distance * cos(angle), at.y + distance * sin(angle), at.z, at.orientation);
     }
+}
+
+/// The Eastern Kingdoms' script (`world_map_eastern_kingdoms`): Goldshire's, Kharanos's and Brill's attack phases.
+@world("world_map_eastern_kingdoms")
+struct EasternKingdomsMap
+{
+    VillageWatch villages;
+
+    void on(ref WorldMapContext w, const ref Signal e) { villages.signal(w, e); }
+    void on(ref WorldMapContext w, const ref Asked e) { villages.asked(w, e); }
+    void on(ref WorldMapContext w, const ref InstanceCondition e) { villages.condition(w, e); }
+}
+
+/// Outland's script (`world_map_outland`, the Draenei and Blood Elf isles too): Azure Watch's and Falconwing
+/// Square's attack phases.
+@world("world_map_outland")
+struct OutlandMap
+{
+    VillageWatch villages;
+
+    void on(ref WorldMapContext w, const ref Signal e) { villages.signal(w, e); }
+    void on(ref WorldMapContext w, const ref Asked e) { villages.asked(w, e); }
+    void on(ref WorldMapContext w, const ref InstanceCondition e) { villages.condition(w, e); }
 }
 
 /// The Darkshore beach of "Wanted: Murkdeep!": one on the quest calls the Greymist ashore, unless they are already there.

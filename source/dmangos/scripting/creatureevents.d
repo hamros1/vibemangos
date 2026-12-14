@@ -86,8 +86,9 @@ struct AuraRemoved
     uint spell;
 }
 
-/// Another creature's AI event (`SendAIEvent`, a database script's command 35): `type` its `AIEventType` (0 died).
-struct AiEvent { EntityRef from; uint type; }
+/// Another creature's AI event (`SendAIEvent`, a database script's command 35): `type` its `AIEventType` (0 died),
+/// `invoker` its cause (a player at an area trigger), if any.
+struct AiEvent { EntityRef from; uint type; EntityRef invoker; }
 
 /// A message from another script (`from`: a creature, or nothing for its dungeon's script).
 struct Signal

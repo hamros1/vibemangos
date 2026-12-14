@@ -830,10 +830,7 @@ final class WorldData
     }
 
     /// The experience a character of `level` needs for the next level; 0 if unknown.
-    uint xpForLevel(uint level) const
-    {
-        return level < xpForNextLevel.length ? xpForNextLevel[level] : 0;
-    }
+    uint xpForLevel(uint level) const { return level < xpForNextLevel.length ? xpForNextLevel[level] : 0; }
 
     /// Key into `playerInfo`.
     static ushort raceClassKey(ubyte race, ubyte classId) pure nothrow @nogc @safe
@@ -1602,12 +1599,16 @@ final class WorldData
             else
                 waypoints.addSpawnNode(row.get!uint(0), n);
         }
-        foreach (row; world.query!("SELECT creature_def_id, path_id, point, x, y, z, orientation, "
-            ~ "wait_ms, script_id FROM creature_def_waypoint")())
+        // An entry's own paths, and (1) its scripts' (CMaNGOS's `MovePath(id, PATH_FROM_EXTERNAL)`).
+        foreach (row; world.query!("SELECT creature_def_id, path_id, point, x, y, z, orientation, wait_ms, script_id, "
+            ~ "0 FROM creature_def_waypoint UNION ALL SELECT creature_def_id, path_id, point, x, y, z, orientation, "
+            ~ "wait_ms, script_id, 1 FROM script_waypoint WHERE path_id <= 255")())
         {
             const n = node(row, 2);
             if (row.get!uint(0) !in creatureTemplates || !valid(n))
                 ++skipped;
+            else if (row.get!uint(9))
+                waypoints.addScriptNode(row.get!uint(0), row.get!uint(1), n);
             else
                 waypoints.addEntryNode(row.get!uint(0), row.get!uint(1), n);
         }
@@ -1736,10 +1737,7 @@ final class WorldData
      * 2.4.3: the factor of an item's random suffix (`ITEM_FIELD_PROPERTY_SEED`): its level's points for its quality,
      * by its slot's kind (CMaNGOS-tbc `GenerateEnchSuffixFactor`); 0 for none.
      */
-    uint suffixFactor(const ref ItemTemplate proto) const
-    {
-        return suffixFactorOf(proto, propertyPoints);
-    }
+    uint suffixFactor(const ref ItemTemplate proto) const { return suffixFactorOf(proto, propertyPoints); }
 
     /// The properties' and enchantments' data from the client's DBCs.
     void setEnchantments(const ClientData client)

@@ -383,6 +383,17 @@ final class ScriptHooks
             return n;
         }
 
+        ActionResult hostRemoveAuraOf(EntityRef who, uint spell)
+        {
+            if (me.map is null)
+                return ActionResult.notHere;
+            auto unit = me.map.unit(who.guid);
+            if (!unit)
+                return ActionResult.notHere;
+            unit.auraRemovedBy(spell);
+            return ActionResult.ok;
+        }
+
         void hostFlagForPvP(EntityRef who)
         {
             if (auto other = sessionHere(who))

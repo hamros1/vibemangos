@@ -112,6 +112,7 @@ dmangos.scripting.api.AreaTriggerContext.log function FAyaZv text:Aya
 dmangos.scripting.api.AreaTriggerContext.opAssign generated function FNaNbNcNiNjNeS7dmangos9scripting3api18AreaTriggerContextZQBs p:S7dmangos9scripting3api18AreaTriggerContext
 dmangos.scripting.api.AreaTriggerContext.questEvent function FS7dmangos9scripting3api9EntityRefkZv player:S7dmangos9scripting3api9EntityRef quest:k
 dmangos.scripting.api.AreaTriggerContext.questStatus function FS7dmangos9scripting3api9EntityRefkZEQBjQBeQx13QuestProgress player:S7dmangos9scripting3api9EntityRef quest:k
+dmangos.scripting.api.AreaTriggerContext.removeAura function FS7dmangos9scripting3api9EntityRefkZEQBjQBeQx12ActionResult who:S7dmangos9scripting3api9EntityRef spell:k
 dmangos.scripting.api.AreaTriggerContext.respawnObjectsNear function FkS7dmangos9scripting3api8LocationfkZk entry:k at:S7dmangos9scripting3api8Location range:f seconds:k=0u
 dmangos.scripting.api.AreaTriggerContext.say function FS7dmangos9scripting3api9EntityRefiQBiZEQBmQBhQBa12ActionResult speaker:S7dmangos9scripting3api9EntityRef entry:i target:S7dmangos9scripting3api9EntityRef=EntityRef(0LU)
 dmangos.scripting.api.AreaTriggerContext.signal function FS7dmangos9scripting3api9EntityRefkiZEQBkQBfQy12ActionResult to:S7dmangos9scripting3api9EntityRef id:k value:i=0
@@ -135,6 +136,7 @@ dmangos.scripting.api.AreaTriggerHost.hostLocationOf function FS7dmangos9scripti
 dmangos.scripting.api.AreaTriggerHost.hostLog function FAyaZv text:Aya
 dmangos.scripting.api.AreaTriggerHost.hostQuestEvent function FS7dmangos9scripting3api9EntityRefkZv player:S7dmangos9scripting3api9EntityRef quest:k
 dmangos.scripting.api.AreaTriggerHost.hostQuestStatusOf function FS7dmangos9scripting3api9EntityRefkZEQBjQBeQx13QuestProgress player:S7dmangos9scripting3api9EntityRef quest:k
+dmangos.scripting.api.AreaTriggerHost.hostRemoveAuraOf function FS7dmangos9scripting3api9EntityRefkZEQBjQBeQx12ActionResult who:S7dmangos9scripting3api9EntityRef spell:k
 dmangos.scripting.api.AreaTriggerHost.hostRespawnObjectsNear function FkS7dmangos9scripting3api8LocationfkZk entry:k at:S7dmangos9scripting3api8Location range:f seconds:k
 dmangos.scripting.api.AreaTriggerHost.hostSayAt function FS7dmangos9scripting3api9EntityRefiQBiZEQBmQBhQBa12ActionResult speaker:S7dmangos9scripting3api9EntityRef entry:i target:S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.AreaTriggerHost.hostSignalCreature function FS7dmangos9scripting3api9EntityRefkiZEQBkQBfQy12ActionResult to:S7dmangos9scripting3api9EntityRef id:k value:i
@@ -291,12 +293,15 @@ dmangos.scripting.api.CreatureContext.victim function FNdZS7dmangos9scripting3ap
 dmangos.scripting.api.CreatureContext.walkPath function FkbZv pathId:k=0u run:b=false
 dmangos.scripting.api.CreatureContext.walkPathFrom function FS7dmangos9scripting3api9EntityRefkkbZEQBlQBgQz12ActionResult creature:S7dmangos9scripting3api9EntityRef point:k pathId:k=0u run:b=false
 dmangos.scripting.api.CreatureContext.walkPathOf function FS7dmangos9scripting3api9EntityRefkbZEQBkQBfQy12ActionResult c:S7dmangos9scripting3api9EntityRef pathId:k=0u run:b=false
+dmangos.scripting.api.CreatureContext.walkScriptPath function FkbZv pathId:k run:b=false
 dmangos.scripting.api.CreatureContext.walkTablePath function FkbZv pathId:k run:b=false
+dmangos.scripting.api.CreatureContext.wander function FfZv radius:f
 dmangos.scripting.api.CreatureContext.warEffortColossusFell function FkZv colossus:k
 dmangos.scripting.api.CreatureContext.warEffortHandIn function FkkZv quest:k resource:k
 dmangos.scripting.api.CreatureContext.waypoint function FmJS7dmangos9scripting3api8WaypointZb index:m point:S7dmangos9scripting3api8Waypoint
 dmangos.scripting.api.CreatureContext.waypointCount function FNdZm
 dmangos.scripting.api.CreatureContext.wearsItemNeeding function FS7dmangos9scripting3api9EntityRefkZb player:S7dmangos9scripting3api9EntityRef spell:k
+dmangos.scripting.api.CreatureContext.yellToZone function FS7dmangos9scripting3api9EntityRefkZEQBjQBeQx12ActionResult speaker:S7dmangos9scripting3api9EntityRef text:k
 dmangos.scripting.api.CreatureContext.zoneCombat function FZv
 dmangos.scripting.api.CreatureContext.zoneUnderAttack function FS7dmangos9scripting3api9EntityRefZv attacker:S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.CreatureDied struct
@@ -444,12 +449,15 @@ dmangos.scripting.api.CreatureHost.hostVictim function FZS7dmangos9scripting3api
 dmangos.scripting.api.CreatureHost.hostWalkPath function FkbZv pathId:k run:b
 dmangos.scripting.api.CreatureHost.hostWalkPathFrom function FS7dmangos9scripting3api9EntityRefkkbZEQBlQBgQz12ActionResult creature:S7dmangos9scripting3api9EntityRef point:k pathId:k run:b
 dmangos.scripting.api.CreatureHost.hostWalkPathOf function FS7dmangos9scripting3api9EntityRefkbZEQBkQBfQy12ActionResult creature:S7dmangos9scripting3api9EntityRef pathId:k run:b
+dmangos.scripting.api.CreatureHost.hostWalkScriptPath function FkbZv pathId:k run:b
 dmangos.scripting.api.CreatureHost.hostWalkTablePath function FkbZv pathId:k run:b
+dmangos.scripting.api.CreatureHost.hostWander function FfZv radius:f
 dmangos.scripting.api.CreatureHost.hostWarEffortColossus function FkZv colossus:k
 dmangos.scripting.api.CreatureHost.hostWarEffortHandIn function FkkZv quest:k resource:k
 dmangos.scripting.api.CreatureHost.hostWaypoint function FmJS7dmangos9scripting3api8WaypointZb index:m point:S7dmangos9scripting3api8Waypoint
 dmangos.scripting.api.CreatureHost.hostWaypointCount function FZm
 dmangos.scripting.api.CreatureHost.hostWearsItemNeeding function FS7dmangos9scripting3api9EntityRefkZb player:S7dmangos9scripting3api9EntityRef spell:k
+dmangos.scripting.api.CreatureHost.hostYellToZone function FS7dmangos9scripting3api9EntityRefkZEQBjQBeQx12ActionResult speaker:S7dmangos9scripting3api9EntityRef text:k
 dmangos.scripting.api.CreatureHost.hostZoneCombat function FZv
 dmangos.scripting.api.CreatureHost.hostZoneUnderAttack function FS7dmangos9scripting3api9EntityRefZv attacker:S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.CreatureLoaded struct
@@ -497,6 +505,7 @@ dmangos.scripting.api.EventStarted.source variable S7dmangos9scripting3api9Entit
 dmangos.scripting.api.EventStarted.target variable S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.GameObjectContext struct
 dmangos.scripting.api.GameObjectContext.areaId function FNdZk
+dmangos.scripting.api.GameObjectContext.artKit function FkZv kit:k
 dmangos.scripting.api.GameObjectContext.askDungeon function FkZi id:k
 dmangos.scripting.api.GameObjectContext.castSpell function FS7dmangos9scripting3api9EntityRefkQBiZEQBmQBhQBa12ActionResult caster:S7dmangos9scripting3api9EntityRef spell:k target:S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.GameObjectContext.castSpell function FS7dmangos9scripting3api9EntityRefkQBibZEQBnQBiQBb12ActionResult caster:S7dmangos9scripting3api9EntityRef spell:k target:S7dmangos9scripting3api9EntityRef triggered:b
@@ -536,6 +545,7 @@ dmangos.scripting.api.GameObjectContext.warEffortPhase function FNdZk
 dmangos.scripting.api.GameObjectContext.zoneNotice function FkZE7dmangos9scripting3api12ActionResult text:k
 dmangos.scripting.api.GameObjectHost interface
 dmangos.scripting.api.GameObjectHost.hostAreaId function FZk
+dmangos.scripting.api.GameObjectHost.hostArtKit function FkZv kit:k
 dmangos.scripting.api.GameObjectHost.hostAskDungeon function FkZi id:k
 dmangos.scripting.api.GameObjectHost.hostCreatureNearby function FkfZS7dmangos9scripting3api9EntityRef entry:k range:f
 dmangos.scripting.api.GameObjectHost.hostCustomAnim function FZv
@@ -580,6 +590,7 @@ dmangos.scripting.api.GossipMenu.add function FNcNjE7dmangos9scripting3api10Goss
 dmangos.scripting.api.GossipMenu.options function xFNjZAxS7dmangos9scripting3api10MenuOption
 dmangos.scripting.api.InstanceCondition struct
 dmangos.scripting.api.InstanceCondition.id variable k
+dmangos.scripting.api.InstanceCondition.player variable S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.InstanceContext struct
 dmangos.scripting.api.InstanceContext.alive function FS7dmangos9scripting3api9EntityRefZb creature:S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.InstanceContext.allPlacementsKilled function FkZb entry:k
@@ -603,6 +614,7 @@ dmangos.scripting.api.InstanceContext.despawnObject function FS7dmangos9scriptin
 dmangos.scripting.api.InstanceContext.door function FS7dmangos9scripting3api9EntityRefbZEQBjQBeQx12ActionResult door:S7dmangos9scripting3api9EntityRef open:b
 dmangos.scripting.api.InstanceContext.emote function FS7dmangos9scripting3api9EntityRefkZEQBjQBeQx12ActionResult creature:S7dmangos9scripting3api9EntityRef emote:k
 dmangos.scripting.api.InstanceContext.entryKilled function FkZb entry:k
+dmangos.scripting.api.InstanceContext.gameEventActive function FkZb event:k
 dmangos.scripting.api.InstanceContext.hasAura function FS7dmangos9scripting3api9EntityRefkZb creature:S7dmangos9scripting3api9EntityRef spell:k
 dmangos.scripting.api.InstanceContext.hasSavedCreature function xFS7dmangos9scripting3api9EntityRefZb creature:S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.InstanceContext.hasSavedCreature function xFkZb entry:k
@@ -614,6 +626,7 @@ dmangos.scripting.api.InstanceContext.killed function FS7dmangos9scripting3api9E
 dmangos.scripting.api.InstanceContext.locationOf function FS7dmangos9scripting3api9EntityRefJSQBiQBdQw8LocationZb who:S7dmangos9scripting3api9EntityRef at:S7dmangos9scripting3api8Location
 dmangos.scripting.api.InstanceContext.log function FAyaZv text:Aya
 dmangos.scripting.api.InstanceContext.mapId function FNdZk
+dmangos.scripting.api.InstanceContext.minuteOfDay function FNdZk
 dmangos.scripting.api.InstanceContext.mount function FS7dmangos9scripting3api9EntityRefkZEQBjQBeQx12ActionResult creature:S7dmangos9scripting3api9EntityRef display:k
 dmangos.scripting.api.InstanceContext.moveTo function FS7dmangos9scripting3api9EntityRefSQBhQBcQv8LocationkbZEQCcQBxQBq12ActionResult creature:S7dmangos9scripting3api9EntityRef at:S7dmangos9scripting3api8Location point:k=0u run:b=false
 dmangos.scripting.api.InstanceContext.objectFlags function FS7dmangos9scripting3api9EntityRefkkZEQBkQBfQy12ActionResult object:S7dmangos9scripting3api9EntityRef set:k clear:k=0u
@@ -659,6 +672,7 @@ dmangos.scripting.api.InstanceHost.hostDespawnObject function FS7dmangos9scripti
 dmangos.scripting.api.InstanceHost.hostDoor function FS7dmangos9scripting3api9EntityRefbZEQBjQBeQx12ActionResult door:S7dmangos9scripting3api9EntityRef open:b
 dmangos.scripting.api.InstanceHost.hostEmote function FS7dmangos9scripting3api9EntityRefkZEQBjQBeQx12ActionResult creature:S7dmangos9scripting3api9EntityRef emote:k
 dmangos.scripting.api.InstanceHost.hostEntryKilled function FkZb entry:k
+dmangos.scripting.api.InstanceHost.hostGameEventActive function FkZb event:k
 dmangos.scripting.api.InstanceHost.hostHasAura function FS7dmangos9scripting3api9EntityRefkZb creature:S7dmangos9scripting3api9EntityRef spell:k
 dmangos.scripting.api.InstanceHost.hostHorde function FS7dmangos9scripting3api9EntityRefZb player:S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.InstanceHost.hostInstanceId function FZk
@@ -667,6 +681,7 @@ dmangos.scripting.api.InstanceHost.hostKilled function FS7dmangos9scripting3api9
 dmangos.scripting.api.InstanceHost.hostLocationOf function FS7dmangos9scripting3api9EntityRefJSQBiQBdQw8LocationZb who:S7dmangos9scripting3api9EntityRef at:S7dmangos9scripting3api8Location
 dmangos.scripting.api.InstanceHost.hostLog function FAyaZv text:Aya
 dmangos.scripting.api.InstanceHost.hostMapId function FZk
+dmangos.scripting.api.InstanceHost.hostMinuteOfDay function FZk
 dmangos.scripting.api.InstanceHost.hostMountCreature function FS7dmangos9scripting3api9EntityRefkZEQBjQBeQx12ActionResult creature:S7dmangos9scripting3api9EntityRef display:k
 dmangos.scripting.api.InstanceHost.hostMoveTo function FS7dmangos9scripting3api9EntityRefSQBhQBcQv8LocationkbZEQCcQBxQBq12ActionResult creature:S7dmangos9scripting3api9EntityRef at:S7dmangos9scripting3api8Location point:k run:b
 dmangos.scripting.api.InstanceHost.hostObjectFlags function FS7dmangos9scripting3api9EntityRefkkZEQBkQBfQy12ActionResult object:S7dmangos9scripting3api9EntityRef set:k clear:k
@@ -1027,6 +1042,7 @@ dmangos.scripting.areas.watchMost variable m
 dmangos.scripting.areas.within function FNaNbNiNfS7dmangos9scripting3api8LocationQBgffZb p:S7dmangos9scripting3api8Location center:S7dmangos9scripting3api8Location radius:f height:f
 dmangos.scripting.creatureevents.AiEvent struct
 dmangos.scripting.creatureevents.AiEvent.from variable S7dmangos9scripting3api9EntityRef
+dmangos.scripting.creatureevents.AiEvent.invoker variable S7dmangos9scripting3api9EntityRef
 dmangos.scripting.creatureevents.AiEvent.type variable k
 dmangos.scripting.creatureevents.AuraRemoved struct
 dmangos.scripting.creatureevents.AuraRemoved.caster variable S7dmangos9scripting3api9EntityRef
