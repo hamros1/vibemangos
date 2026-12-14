@@ -2482,10 +2482,10 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
 
         if (map is null || event == 0)
             return;
-        // Its own script (`@scriptedEvent`), around the player who started it or is its target.
+        // Its own script (`@scriptedEvent`), around the player who started it (or its creature's owner) or its target.
         if (const handle = eventScript(event))
         {
-            auto player = onlinePlayer(source);
+            auto player = onlinePlayer(map.creatureAt(source) ? map.creatureAt(source).summon.summoner : source);
             if (player is null)
                 player = onlinePlayer(target);
             if (player !is null && player.scriptHooks.eventScript(handle, event, source, target))

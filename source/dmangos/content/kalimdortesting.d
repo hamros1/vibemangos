@@ -181,6 +181,8 @@ final class RecordingCreature : CreatureHost
     size_t hostPlayersNearby(float, EntityRef[]) { return 0; }
     void hostWalkTablePath(uint, bool) {}
     uint hostAreaId() { return 0; }
+    ActionResult hostWalkPathFrom(EntityRef, uint, uint, bool) { return ActionResult.ok; }
+    ActionResult hostPausePathOf(EntityRef, bool) { return ActionResult.ok; }
     ActionResult hostUnitFlagsOf(EntityRef, uint flags, bool set)
     {
         note((set ? "flags+ " : "flags- ") ~ flags.to!string);

@@ -232,7 +232,6 @@ struct CreatureHealed
     uint amount; /// the health it restored
 }
 
-
 /// Its aura of `spell`, from `caster`, went: it ran out, was dispelled or cancelled, or a script took it away
 /// (not when it died).
 struct AuraRemoved
@@ -240,6 +239,9 @@ struct AuraRemoved
     EntityRef caster;
     uint spell;
 }
+
+/// Another creature's AI event (`SendAIEvent`, a database script's command 35): `type` its `AIEventType` (0 died).
+struct AiEvent { EntityRef from; uint type; }
 
 /// A message from another script (`from`: a creature, or nothing for its dungeon's script).
 struct Signal
@@ -291,7 +293,6 @@ struct QuestRewarded
     uint quest;
 }
 
-
 /// `UnitFlags` a script sets or clears (`CreatureContext.unitFlags`).
 enum UnitFlag : uint
 {
@@ -328,7 +329,6 @@ struct Waypoint
     uint waitMs; /// how long it stays there
     uint scriptId; /// its `dbscripts_on_creature_movement` script (0: none)
 }
-
 
 /// A creature it summoned died (`SummonedCreatureJustDied`), or went away alive, its time up
 /// (`SummonedCreatureDespawn`; `gone`).
@@ -452,6 +452,8 @@ interface CreatureHost
     ActionResult hostWalkPathOf(EntityRef creature, uint pathId, bool run);
     ActionResult hostFollowOf(EntityRef creature, EntityRef leader, float distance, float angle);
     size_t hostPlayersNearby(float range, EntityRef[] found);
+    ActionResult hostWalkPathFrom(EntityRef creature, uint point, uint pathId, bool run);
+    ActionResult hostPausePathOf(EntityRef creature, bool paused);
     void hostFollow(EntityRef leader, float distance, float angle);
     ActionResult hostCastAs(EntityRef caster, uint spell, EntityRef target, bool triggered);
     ActionResult hostObjectUsable(EntityRef object, bool usable);
@@ -518,7 +520,6 @@ interface CreatureHost
     void hostWarEffortHandIn(uint quest, uint resource);
     void hostWarEffortColossus(uint colossus);
 }
-
 
 /// Where a player stands with a faction (`ReputationRank`).
 enum Standing : ubyte
@@ -1074,6 +1075,15 @@ struct CreatureContext
 
     /// The living players within `range` yards, as many as `found` holds; how many were put there.
     size_t playersNearby(float range, EntityRef[] found) { return host.hostPlayersNearby(range, found); }
+
+    /// ditto, its entry's path (not the spawn's own), heading first for its point `point` (`SetNextWaypoint`).
+    ActionResult walkPathFrom(EntityRef creature, uint point, uint pathId = 0, bool run = false)
+    {
+        return host.hostWalkPathFrom(creature, point, pathId, run);
+    }
+
+    /// Another creature here stands where it is on its path, or walks on from there (`pauseWaypoints`).
+    ActionResult pausePathOf(EntityRef creature, bool paused) { return host.hostPausePathOf(creature, paused); }
 
     /// It (or another creature here) not fighting goes back where it belongs, and moves as it did
     /// before (`EnterEvadeMode` out of a fight, `MoveTargetedHome`).

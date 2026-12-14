@@ -167,6 +167,7 @@ template KindInfo(ScriptKind kind)
             SummonedDied, SummonedArrived, UnitInSight, EmoteReceived,
             AuraRemoved,
             StealthAlert, CreatureCastFinished, CreatureHealed, OwnerKilledUnit);
+            StealthAlert, CreatureCastFinished, CreatureHealed, AiEvent);
         alias Attribute = .creature;
     }
     else static if (kind == ScriptKind.gameObject)

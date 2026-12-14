@@ -164,6 +164,12 @@ final class TestCreature : CreatureHost
     size_t hostPlayersNearby(float, EntityRef[]) { return 0; }
     void hostWalkTablePath(uint path, bool) { note("table path", path); }
     uint hostAreaId() { return 0; }
+    ActionResult hostWalkPathFrom(EntityRef c, uint point, uint path, bool)
+    {
+        note("path of", c.entry, path, "from", point);
+        return ActionResult.ok;
+    }
+    ActionResult hostPausePathOf(EntityRef c, bool paused) { note("pause", c.entry, paused); return ActionResult.ok; }
     void hostFollow(EntityRef leader, float, float) { note(leader ? "follow" : "unfollow"); }
     ActionResult hostCastAs(EntityRef c, uint spell, EntityRef, bool) { note("cast as", c.entry, spell); return ActionResult.ok; }
     ActionResult hostObjectUsable(EntityRef, bool) { return ActionResult.ok; }

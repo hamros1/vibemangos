@@ -66,7 +66,7 @@ mixin template CreatureCasting()
     import dmangos.world.combat.unit : combatRelations;
     import dmangos.world.objects.updatefields;
     import dmangos.world.creatures.npcdata : BroadcastText;
-    import dmangos.scripting.api : AuraRemoved, EntityRef, KilledUnit, SpellHit;
+    import dmangos.scripting.api : AiEvent, AuraRemoved, EntityRef, KilledUnit, SpellHit;
     import dmangos.world.core.context : WorldContext;
 
     // The map it acts on: the one that holds it (`Creature.map`).
@@ -2719,9 +2719,9 @@ mixin template CreatureCasting()
     /// Another creature's AI event, for its script.
     void aiEventFrom(uint type, Creature sender, ulong invoker)
     {
-        if (script is null)
-            return;
-        script.aiEventReceived(this, type, sender.guid, sender.template_.entry, invoker);
+        raiseScript(AiEvent(EntityRef(sender.guid), type)); // (its own script's)
+        if (script !is null)
+            script.aiEventReceived(this, type, sender.guid, sender.template_.entry, invoker);
     }
 
     /// ditto

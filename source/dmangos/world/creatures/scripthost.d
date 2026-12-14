@@ -1342,6 +1342,32 @@ mixin template CreatureScripting()
             lore.placeWildGameObject(world_, entry, Position(at.x, at.y, at.z, at.orientation), seconds);
     }
 
+    ActionResult hostWalkPathFrom(EntityRef creature, uint point, uint pathId, bool run)
+    {
+        auto who = scriptCreature(creature);
+        if (who is null || !who.alive)
+            return ActionResult.notHere;
+        who.ai.scriptWalkPath(pathId, run, point, byEntry: true);
+        return ActionResult.ok;
+    }
+
+    ActionResult hostPausePathOf(EntityRef creature, bool paused)
+    {
+        import dmangos.world.creatures.motion : WaypointMovement;
+
+        auto who = scriptCreature(creature);
+        if (who is null || world_ is null)
+            return ActionResult.notHere;
+        auto path = cast(WaypointMovement) who.generator;
+        if (path is null)
+            path = cast(WaypointMovement) who.ai.outOfCombat; // (it fights: its path once home)
+        if (path is null)
+            return ActionResult.notAllowed;
+        path.paused = paused;
+        world_.wake(who.guid);
+        return ActionResult.ok;
+    }
+
     ActionResult hostUnitFlagsOf(EntityRef creature, uint flags, bool set)
     {
         auto who = scriptCreature(creature);
@@ -1911,6 +1937,16 @@ mixin template CreatureScripting()
         const(WaypointNode)[] path = lore is null ? null : !fromTable
             ? lore.creaturePath(me.spawn.entry, me.spawn.guid, pathId)
             : lore.worldData.waypoints is null ? null : lore.worldData.waypoints.path(pathId);
+    void hostWalkPath(uint pathId, bool run) { scriptWalkPath(pathId, run, 0, byEntry: false); }
+
+    /// Its path `pathId` (`hostWalkPath`; `byEntry`: its entry's, not its spawn's own), heading first for its point
+    /// `from` (0: its first).
+    package void scriptWalkPath(uint pathId, bool run, uint from, bool byEntry)
+    {
+        import dmangos.world.creatures.motion : WaypointGait, WaypointMovement, WaypointNode;
+
+        const(WaypointNode)[] path = lore is null ? null
+            : lore.creaturePath(me.spawn.entry, byEntry ? 0 : me.spawn.guid, pathId);
         if (path.length == 0)
             return;
         if (run)
@@ -1922,6 +1958,8 @@ mixin template CreatureScripting()
             path = running;
         }
         auto next = new WaypointMovement(path, linear: false, pathId);
+        if (from)
+            next.startAt(from);
         if (inCombat_ || evadingHome)
         {
             outOfCombat = next; // once home from the fight

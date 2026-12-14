@@ -126,6 +126,8 @@ static import dmangos.content.netherstormultris;
 static import dmangos.content.netherstormsocrethar;
 static import dmangos.content.bladesedge;
 static import dmangos.content.bladesedgeogrila;
+static import dmangos.content.shadowmoon;
+static import dmangos.content.shadowmoonbattle;
 static import dmangos.content.itemeffects;
 static import dmangos.content.scourgeinvasion;
 static import dmangos.content.wareffort; // the war effort
@@ -148,6 +150,8 @@ version (ClientTbc) private alias tbcInstances = AliasSeq!(dmangos.content.rampa
     dmangos.content.zangarmarsh, dmangos.content.netherstorm, dmangos.content.netherstormultris,
     dmangos.content.netherstormsocrethar);
     dmangos.content.zangarmarsh, dmangos.content.bladesedge, dmangos.content.bladesedgeogrila);
+    dmangos.content.zangarmarsh, dmangos.content.shadowmoon,
+    dmangos.content.shadowmoonbattle);
 else private alias tbcInstances = AliasSeq!();
 
 alias scriptModules = AliasSeq!(tbcInstances, dmangos.content.scourgeinvasion, dmangos.content.deadmines, dmangos.content.westfall, dmangos.content.spells,

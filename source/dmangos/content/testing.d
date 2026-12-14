@@ -190,6 +190,8 @@ final class TestCreature : CreatureHost
     size_t hostPlayersNearby(float, EntityRef[]) { return 0; }
     void hostWalkTablePath(uint, bool) {}
     uint hostAreaId() { return 0; }
+    ActionResult hostWalkPathFrom(EntityRef, uint, uint, bool) { return ActionResult.ok; }
+    ActionResult hostPausePathOf(EntityRef, bool) { return ActionResult.ok; }
     ActionResult hostUnitFlagsOf(EntityRef c, uint flags, bool set)
     {
         did ~= format("flags %s +%x -%x", c.entry, set ? flags : 0, set ? 0 : flags);

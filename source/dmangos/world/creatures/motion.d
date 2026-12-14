@@ -408,6 +408,19 @@ final class WaypointMovement : MovementGenerator
             currentPoint = this.path[0].point;
     }
 
+    /// It heads first for its point `point` (`SetNextWaypoint`); false if the path has none of that number.
+    bool startAt(uint point)
+    {
+        foreach (i, ref node; path)
+            if (node.point == point)
+            {
+                current = i;
+                currentPoint = point;
+                return true;
+            }
+        return false;
+    }
+
     private void setPath(const(WaypointNode)[] nodes)
     {
         path = nodes.dup;
