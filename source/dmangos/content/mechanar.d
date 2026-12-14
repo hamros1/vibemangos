@@ -10,10 +10,27 @@
 /// Nether Wraiths (35284, the list's), so he casts its three summons himself (35285, 35287, 35288: CMaNGOS's
 /// `SummonNetherWraiths`) on the list's timers; at Enrage the wraiths die (CMaNGOS: Suicide, 35301), each in a
 /// Detonation.
+///
+/// The copy's doors, after CMaNGOS-tbc's `instance_mechanar`: each Moarg door open once its gatewatcher (Gyro-Kill,
+/// Iron-Hand) died; the Nethermancer's door shut while Sepethrea fights.
+///
+/// Mechano-Lord Capacitus and Nethermancer Sepethrea, after CMaNGOS-tbc's `boss_mechano_lord_capacitus` and
+/// `boss_nethermancer_sepethrea` (their timers and lines) and 2.4.3's Spell.dbc; their spells are their spell lists'.
+/// - Capacitus: his words (at the pull, a player slain, his shields, his death); a Nether Charge at one of four places
+///   about him every few seconds (sooner on normal). A charge wanders ten seconds, then pulses three times two seconds
+///   apart and detonates. Heroic Polarity Shift gives each player struck a Positive or a Negative Charge, turn about.
+/// - Sepethrea: her words; Frost Attack and her Raging Flames as she is pulled, the whole copy in her fight; her Arcane
+///   Blast halves its target's threat, Dragon's Breath now and then with her words. Each flame chases one player of
+///   hers, and another each time its Inferno ends.
+/// (Done in the script, as 2.4.3's client has them not: the four Summon Nether Charge spells (35153, 35904-35906: the
+/// charge summoned at the place), Frost Attack's server-side 45196 (its 45195 cast), the charge's pulses and its
+/// Nether Detonation at its timer's end (a creature's own periodic aura). Not done: the flames' own aura 35281, which
+/// 2.4.3 has not; Sepethrea's leash at the room's door.)
 module dmangos.content.mechanar;
 
 import dmangos.scripting;
 import dmangos.scripting.encounter : between;
+import dmangos.scripting.state : appended;
 
 private enum : uint
 {
@@ -21,6 +38,14 @@ private enum : uint
     engineer = 20988, netherbinder = 20059, destroyer = 19735, wraith = 21062,
 }
 private enum Tag pathaleonIntro = tag!"mechanar.pathaleon_intro", suicide = tag!"mechanar.suicide";
+private enum : uint
+{
+    capacitus = 19219, gyroKill = 19218, ironHand = 19710, netherCharge = 20405,
+    moargDoor1 = 184632, moargDoor2 = 184322, nethermancerDoor = 184449,
+}
+
+/// The copy's saved fights beside the bridge's.
+enum MechanarEncounter : ubyte { gyroKill, ironHand, capacitus, sepethrea }
 private enum uint etherealTeleport = 34427;
 
 private struct Arrival
@@ -58,6 +83,8 @@ struct Mechanar
     enum Step : ubyte { watch, engage }
     Schedule!Step steps;
     EncounterState bridge, calculator;
+    @appended EncounterState[4] fights;
+    @transient EntityRef[uint] doors; // by entry
     @transient uint wave; // the next group (a restart begins the bridge again, as CMaNGOS's does)
     @transient EntityRef[] servants;
     @transient EntityRef boss;
@@ -68,7 +95,66 @@ struct Mechanar
             calculator = EncounterState.done;
         if (bridge == EncounterState.inProgress)
             bridge = EncounterState.notStarted;
+        foreach (ref fight; fights)
+            if (fight == EncounterState.inProgress)
+                fight = EncounterState.notStarted;
         watch(copy);
+    }
+
+    private static int fightOf(uint entry)
+    {
+        switch (entry)
+        {
+        case gyroKill: return MechanarEncounter.gyroKill;
+        case ironHand: return MechanarEncounter.ironHand;
+        case capacitus: return MechanarEncounter.capacitus;
+        case sepethrea: return MechanarEncounter.sepethrea;
+        default: return -1;
+        }
+    }
+
+    private void setDoors(ref InstanceContext copy)
+    {
+        void door(uint entry, bool open)
+        {
+            if (auto found = entry in doors)
+                copy.door(*found, open);
+        }
+        door(moargDoor1, fights[MechanarEncounter.gyroKill] == EncounterState.done);
+        door(moargDoor2, fights[MechanarEncounter.ironHand] == EncounterState.done);
+        door(nethermancerDoor, fights[MechanarEncounter.sepethrea] != EncounterState.inProgress);
+    }
+
+    private void setFight(ref InstanceContext copy, uint entry, EncounterState state)
+    {
+        const i = fightOf(entry);
+        if (i < 0 || fights[i] == EncounterState.done)
+            return;
+        fights[i] = state;
+        setDoors(copy);
+        copy.checkpoint();
+    }
+
+    void on(ref InstanceContext copy, const ref ObjectLoaded e)
+    {
+        switch (e.object.entry)
+        {
+        case moargDoor1, moargDoor2, nethermancerDoor:
+            doors[e.object.entry] = e.object;
+            setDoors(copy);
+            break;
+        default:
+        }
+    }
+
+    void on(ref InstanceContext copy, const ref CreatureEngaged e)
+    {
+        setFight(copy, e.creature.entry, EncounterState.inProgress);
+    }
+
+    void on(ref InstanceContext copy, const ref CreatureEvaded e)
+    {
+        setFight(copy, e.creature.entry, EncounterState.failed);
     }
 
     void on(ref InstanceContext copy, const ref PlayerEntered e)
@@ -135,6 +221,7 @@ struct Mechanar
 
     void on(ref InstanceContext copy, const ref CreatureDied e)
     {
+        setFight(copy, e.creature.entry, EncounterState.done);
         if (e.creature.entry == pathaleon)
         {
             calculator = EncounterState.done;
@@ -219,5 +306,209 @@ struct NetherWraith
     {
         if (e.id == suicide)
             me.die();
+    }
+}
+
+/// Mechano-Lord Capacitus: his words, and his Nether Charges; his spells are his spell list's.
+@creature("boss_mechano_lord_capacitus")
+struct Capacitus
+{
+    // own timers: a Nether Charge at a random one of four places every few seconds (CMaNGOS's summon timer).
+    enum Step : ubyte { charge }
+    Schedule!Step steps;
+    EntityRef[16] charges;
+
+    private void clear(ref CreatureContext me)
+    {
+        steps.clear();
+        foreach (ref one; charges)
+        {
+            if (one)
+                me.despawn(one);
+            one = EntityRef.init;
+        }
+    }
+
+    void on(ref CreatureContext me, const ref Reset e) { clear(me); }
+
+    void on(ref CreatureContext me, const ref EnteredCombat e)
+    {
+        me.sayText(19952); // "You should split while you can."
+        steps.after(Step.charge, me.heroic ? between(me, 9000, 11_000) : between(me, 2000, 5000));
+    }
+
+    void on(ref CreatureContext me, Step step)
+    {
+        if (!me.inCombat)
+            return;
+        // The four summons (north-east, north-west, south-east, south-west of him; not in 2.4.3's client).
+        static immutable float[2][4] corners = [[8, -8], [8, 8], [-8, -8], [-8, 8]];
+        const corner = corners[me.random(4)];
+        auto at = me.location;
+        at.x += corner[0];
+        at.y += corner[1];
+        if (auto charge = me.summon(netherCharge, at))
+            foreach (ref slot; charges)
+                if (!slot || !me.alive(slot))
+                {
+                    slot = charge;
+                    break;
+                }
+        steps.after(Step.charge, me.heroic ? between(me, 2000, 20_000) : between(me, 2000, 15_000));
+    }
+
+    void on(ref CreatureContext me, const ref CreatureCastFinished e)
+    {
+        if (e.spell == 35158 || e.spell == 35159) // Reflective Magic Shield, Reflective Damage Shield
+            me.sayText(me.random(2) ? 19955 : 19956); // "Think you can hurt me, huh? ...", "Go ahead, gimme your best shot..."
+    }
+
+    void on(ref CreatureContext me, const ref KilledUnit e)
+    {
+        if (e.victim.isPlayer)
+            me.sayText(me.random(2) ? 19953 : 19954); // "Can't say I didn't warn you!", "Damn, I'm good!"
+    }
+
+    void on(ref CreatureContext me, const ref Evaded e) { clear(me); }
+
+    void on(ref CreatureContext me, const ref Died e)
+    {
+        me.sayText(19957); // "Bully!"
+        clear(me);
+    }
+}
+
+/// A Nether Charge: it wanders ten seconds, pulses three times two seconds apart, then detonates (Nether Charge
+/// Passive's ticks five to seven, and Nether Charge Timer's end, done here).
+@creature("mob_nether_charge")
+struct NetherCharge
+{
+    // own timers: its wander, its pulses and its detonation (its own auras' beats, which a creature's own do not run).
+    enum Step : ubyte { wander, settle, pulse, detonate }
+    Schedule!Step steps;
+    bool settled;
+    ubyte pulses;
+
+    void on(ref CreatureContext me, const ref Spawned e)
+    {
+        me.reactState(Reaction.passive);
+        me.melee(on: false);
+        me.castSelf(35150, triggered: true); // Nether Charge Passive
+        steps.after(Step.wander, 0.seconds);
+        steps.after(Step.settle, 10.seconds);
+        steps.after(Step.pulse, 10.seconds);
+        steps.after(Step.detonate, 16_500.msecs);
+    }
+
+    void on(ref CreatureContext me, const ref MovementDone e)
+    {
+        if (!settled)
+            steps.after(Step.wander, between(me, 0, 2000));
+    }
+
+    void on(ref CreatureContext me, Step step)
+    {
+        final switch (step)
+        {
+        case Step.wander:
+            if (settled)
+                break;
+            auto at = me.location;
+            at.x += cast(float) me.random(15) - 7;
+            at.y += cast(float) me.random(15) - 7;
+            me.moveTo(at, 1);
+            break;
+        case Step.settle:
+            settled = true;
+            me.moveTo(me.location, 2);
+            break;
+        case Step.pulse:
+            me.castSelf(35151, triggered: true); // Nether Charge Pulse
+            if (++pulses < 3)
+                steps.after(Step.pulse, 2.seconds);
+            break;
+        case Step.detonate:
+            me.castSelf(35152, triggered: true); // Nether Detonation
+            me.despawn(1000);
+            break;
+        }
+    }
+}
+
+/// Polarity Shift (heroic Capacitus): each player struck loses his charge and takes a Positive or a Negative one, turn
+/// about (the first of a cast at random in CMaNGOS; here they alternate across hits).
+@spell("spell_polarity_shift_capacitus") @spellIds(39096)
+struct PolarityShift
+{
+    bool positiveNext;
+
+    void on(ref SpellContext it, const ref EffectHit e)
+    {
+        if (!e.target.isPlayer)
+            return;
+        it.removeAura(e.target, 39088);
+        it.removeAura(e.target, 39091);
+        it.castSpell(e.caster, positiveNext ? 39088 : 39091, e.target); // Positive Charge, Negative Charge
+        positiveNext = !positiveNext;
+    }
+}
+
+/// Nethermancer Sepethrea: her words, Frost Attack and her flames at the pull, the threat her Arcane Blast takes;
+/// her spells are her spell list's.
+@creature("boss_nethermancer_sepethrea")
+struct Sepethrea
+{
+    void on(ref CreatureContext me, const ref EnteredCombat e)
+    {
+        me.zoneCombat();
+        me.sayText(19959); // "Don't value your life very much, do you?"
+        if (!me.hasAura(me.self, 45195))
+            me.castSelf(45195, triggered: true); // Frost Attack (45196, server-side, casts it)
+        me.castSelf(me.heroic ? 39084 : 35275); // Summon Raging Flames
+    }
+
+    void on(ref CreatureContext me, const ref CreatureCastFinished e)
+    {
+        if (e.spell == 35314 && e.target) // Arcane Blast: half its target's threat gone
+            me.modifyThreat(e.target, -50);
+        else if (e.spell == 35250 && me.random(2)) // Dragon's Breath
+            me.sayText(me.random(2) ? 19963 : 19964); // "Think you can take the heat?", "Anar'endal dracon!"
+    }
+
+    void on(ref CreatureContext me, const ref KilledUnit e)
+    {
+        if (e.victim.isPlayer)
+            me.sayText(me.random(2) ? 19961 : 19962); // "And don't come back!", "Endala finel endal!"
+    }
+
+    void on(ref CreatureContext me, const ref Died e) { me.sayText(19966); } // "Anu... bala belore...alon."
+}
+
+/// A Raging Flame of Sepethrea's: it chases one of her players, and another each time its Inferno ends.
+@creature("npc_raging_flames")
+struct RagingFlames
+{
+    void on(ref CreatureContext me, const ref Spawned e)
+    {
+        me.castSelf(18950, triggered: true); // Invisibility and Stealth Detection
+        me.zoneCombat();
+    }
+
+    private void chase(ref CreatureContext me)
+    {
+        me.resetThreat();
+        if (auto who = me.selectTarget(Pick.random, PickFilter.player))
+        {
+            me.addThreat(who, 1_000_000);
+            me.fixate(who);
+        }
+    }
+
+    void on(ref CreatureContext me, const ref EnteredCombat e) { chase(me); }
+
+    void on(ref CreatureContext me, const ref AuraRemoved e)
+    {
+        if (e.spell == 35268 || e.spell == 39346) // Inferno
+            chase(me);
     }
 }

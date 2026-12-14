@@ -12,10 +12,28 @@
 ///
 /// Speech is broadcast text, which only a creature can say: the instance signals the speaker with the text.
 /// Approximation: Skyriss's images are left to their summon spells.
+///
+/// Dalliah the Doomsayer and Wrath-Scryer Soccothrates, after CMaNGOS-tbc's `boss_dalliah`, `boss_soccothrates` and
+/// `instance_arcatraz` (their lines, timers and places), the world DB (their spell lists, which cast their spells) and
+/// 2.4.3's Spell.dbc:
+/// - The copy: Containment Core Security Field Beta opens at Dalliah's death, Alpha at Soccothrates's; Soccothrates
+///   taunts five seconds after Dalliah is pulled and after she dies, while he lives.
+/// - Soccothrates as a player first comes within 75 yards: his and Dalliah's quarrel, then each to the place they
+///   fight at. Fel Immolation about him; as he is pulled his felfires go back to their place; two seconds after each
+///   Knock Away a player marked (Charge Targeting, his words), the six felfires lined up between them, and his
+///   Charge along the line, each felfire then lit (Felfire).
+/// - Dalliah: Double Attack; her words (the pull, Whirlwind, her Heal after each Whirlwind, a player slain, her
+///   death); below 25% Soccothrates's taunt, while he lives.
+/// - The Arcatraz Defenders: Flaming Weapon at their foes, Protean Subdual at a Protean Horror or Nightmare (never a
+///   player).
+/// (Done here: Felfire Line Up's and Charge's effects on the felfires (CMaNGOS's spell scripts), Whirlwind's end
+/// calling the Heal. The Charge follows the line-up at once (CMaNGOS: at Knock Away's aura's end; the mark it charges
+/// lasts but a moment). Not done: the felfires' fires put out when the fight ends.)
 module dmangos.content.arcatraz;
 
 import dmangos.scripting;
 import dmangos.scripting.encounter : between;
+import dmangos.scripting.state : appended;
 
 private enum : uint
 {
@@ -38,6 +56,21 @@ private immutable Location[5] cells = [Location(478.326, -148.505, 42.56, 3.19),
     Location(420.179, -174.396, 42.58, 0.02), Location(471.795, -174.58, 42.58, 3.06), Location(445.763, -191.639, 44.64, 1.60)];
 private enum roomCenter = Location(445.8804, -158.7055, 43.06898);
 
+private enum : uint
+{
+    dalliah = 20885, soccothrates = 20886, felfire = 20978, chargeTarget = 21030, fieldAlpha = 184318,
+    fieldBeta = 184319,
+}
+private enum Tag toPlaces = tag!"arcatraz.to_places";
+/// Where Dalliah and Soccothrates fight (CMaNGOS-tbc's `aDalliahStartPos`, `aSoccotharesStartPos`).
+private immutable dalliahPlace = Location(118.6038, 96.84682, 22.44115, 1.012),
+    soccothratesPlace = Location(122.1035, 192.7203, 22.44115, 5.235);
+/// The Wrath-Scryer's felfires' place (the world DB's six, a yard apart at most).
+private immutable felfireHome = Location(117.86, 198.15, 22.5245);
+
+/// The copy's fights beside the prison's.
+enum ArcatrazEncounter : ubyte { dalliah, soccothrates }
+
 @instance("instance_arcatraz")
 struct Arcatraz
 {
@@ -51,6 +84,52 @@ struct Arcatraz
     @transient EntityRef warden, boss, gnome, prisoner;
     @transient EntityRef[uint] objects;
     @transient uint pod; // the last pod opened (1-5)
+    @appended EncounterState[2] fights;
+    // own timers: Soccothrates's taunts five seconds after Dalliah's pull and death (CMaNGOS's dialogue).
+    enum Taunt : ubyte { afterPull, afterDeath }
+    @appended Schedule!Taunt taunts;
+    @transient EntityRef dalliahRef, soccothratesRef;
+    @transient EntityRef[2] fields;
+
+    private void setFields(ref InstanceContext copy)
+    {
+        if (fields[0])
+            copy.door(fields[0], open: fights[ArcatrazEncounter.soccothrates] == EncounterState.done);
+        if (fields[1])
+            copy.door(fields[1], open: fights[ArcatrazEncounter.dalliah] == EncounterState.done);
+    }
+
+    private void setFight(ref InstanceContext copy, uint entry, EncounterState state)
+    {
+        if (entry != dalliah && entry != soccothrates)
+            return;
+        const i = entry == dalliah ? ArcatrazEncounter.dalliah : ArcatrazEncounter.soccothrates;
+        if (fights[i] == EncounterState.done)
+            return;
+        fights[i] = state;
+        const soccothratesLives = fights[ArcatrazEncounter.soccothrates] != EncounterState.done;
+        if (entry == dalliah && soccothratesLives && state == EncounterState.inProgress)
+            taunts.after(Taunt.afterPull, 5.seconds);
+        else if (entry == dalliah && soccothratesLives && state == EncounterState.done)
+            taunts.after(Taunt.afterDeath, 5.seconds);
+        setFields(copy);
+        copy.checkpoint();
+    }
+
+    void on(ref InstanceContext copy, Taunt taunt)
+    {
+        if (!soccothratesRef || !copy.alive(soccothratesRef))
+            return;
+        if (taunt == Taunt.afterPull)
+            copy.sayText(soccothratesRef, 19968); // "Have you come to kill Dalliah? Can I watch?"
+        else
+            copy.sayText(soccothratesRef, 19977); // "Finally! Well done!"
+    }
+
+    void on(ref InstanceContext copy, const ref CreatureEngaged e)
+    {
+        setFight(copy, e.creature.entry, EncounterState.inProgress);
+    }
 
     void on(ref InstanceContext copy, const ref Restored e)
     {
@@ -58,12 +137,19 @@ struct Arcatraz
             prison = EncounterState.done;
         else if (prison == EncounterState.inProgress)
             prison = EncounterState.notStarted;
+        foreach (ref fight; fights)
+            if (fight == EncounterState.inProgress)
+                fight = EncounterState.notStarted;
     }
 
     void on(ref InstanceContext copy, const ref CreatureLoaded e)
     {
         if (e.creature.entry == mellichar)
             warden = e.creature;
+        else if (e.creature.entry == dalliah)
+            dalliahRef = e.creature;
+        else if (e.creature.entry == soccothrates)
+            soccothratesRef = e.creature;
     }
 
     void on(ref InstanceContext copy, const ref ObjectLoaded e)
@@ -72,6 +158,10 @@ struct Arcatraz
         {
         case sealSphere, podAlpha, podBeta, podDelta, podGamma, podOmega:
             objects[e.object.entry] = e.object;
+            break;
+        case fieldAlpha, fieldBeta:
+            fields[e.object.entry - fieldAlpha] = e.object;
+            setFields(copy);
             break;
         default:
             break;
@@ -208,6 +298,7 @@ struct Arcatraz
 
     void on(ref InstanceContext copy, const ref CreatureDied e)
     {
+        setFight(copy, e.creature.entry, EncounterState.done);
         if (e.creature == boss && boss)
         {
             prison = EncounterState.done;
@@ -239,6 +330,7 @@ struct Arcatraz
 
     void on(ref InstanceContext copy, const ref CreatureEvaded e)
     {
+        setFight(copy, e.creature.entry, EncounterState.failed);
         if (prison != EncounterState.inProgress || !e.creature || (e.creature != prisoner && e.creature != boss))
             return;
         // Undone: the prisoners and Skyriss gone, the pods and the sphere back, Mellichar again in a minute.
@@ -454,4 +546,228 @@ struct Skyriss
 
     void on(ref CreatureContext me, const ref Reset e) { image66 = image33 = false; }
     void on(ref CreatureContext me, const ref Died e) { me.sayText(19815); }
+}
+
+/// Dalliah the Doomsayer: her words, her Heal after each Whirlwind, Soccothrates's taunt below 25%; her spells are her
+/// spell list's.
+@creature("boss_dalliah")
+struct Dalliah
+{
+    void on(ref CreatureContext me, const ref Spawned e) { doubleAttack(me); }
+    void on(ref CreatureContext me, const ref Reset e) { doubleAttack(me); }
+
+    private void doubleAttack(ref CreatureContext me)
+    {
+        if (!me.hasAura(me.self, 19818))
+            me.castSelf(19818, triggered: true); // Double Attack
+    }
+
+    void on(ref CreatureContext me, const ref EnteredCombat e) { me.sayText(19978); } // "It is unwise to anger me!"
+
+    void on(ref CreatureContext me, const ref Damaged e)
+    {
+        if (!e.crossed(25))
+            return;
+        static immutable uint[3] taunts = [
+            19975, // "This may be the end for you, Dalliah. What a shame that would be."
+            19974, // "Having problems, Dalliah? How nice."
+            19976, // "I suggest a new strategy: you draw their attacks while I gather reinforcements."
+        ];
+        if (const him = me.creatureNearby(soccothrates, 200))
+            me.sayAs(him, taunts[me.random(3)]);
+    }
+
+    void on(ref CreatureContext me, const ref Signal e)
+    {
+        if (e.id == toPlaces && !me.inCombat)
+            me.moveTo(dalliahPlace, 1);
+    }
+
+    void on(ref CreatureContext me, const ref MovementDone e)
+    {
+        if (e.point == 1)
+            me.faceAngle(dalliahPlace.orientation);
+    }
+
+    void on(ref CreatureContext me, const ref CreatureCastFinished e)
+    {
+        if (e.spell == 36142) // Whirlwind
+            me.sayText(me.random(2) ? 19983 : 19982); // "I'll cut you to pieces!", "Reap the whirlwind!"
+        else if (e.spell == 36144 || e.spell == 39013) // Heal
+            me.sayText(me.random(2) ? 19984 : 19985); // "That is much better.", "Ahh... just what I needed."
+    }
+
+    void on(ref CreatureContext me, const ref AuraRemoved e)
+    {
+        if (e.spell != 36142 || !me.inCombat) // her Whirlwind's end: her Heal
+            return;
+        me.interrupt();
+        me.castSelf(me.heroic ? 39013 : 36144);
+    }
+
+    void on(ref CreatureContext me, const ref KilledUnit e)
+    {
+        if (e.victim.isPlayer) // "Completely ineffective. Just like someone else I know.", "You chose the wrong opponent."
+            me.sayText(me.random(2) ? 19980 : 19981);
+    }
+
+    void on(ref CreatureContext me, const ref Died e) { me.sayText(19986); } // "Now I'm really angry."
+}
+
+/// Wrath-Scryer Soccothrates: his quarrel with Dalliah, Fel Immolation, the felfires and his Charge; his other
+/// spells are his spell list's.
+@creature("boss_soccothrates")
+struct Soccothrates
+{
+    static immutable Area[] areas = [around("intro", 75, once: true, outOfCombat: true)];
+    Watched!areas watched;
+    static immutable Beat[] quarrel = [
+        { at: 0, text: 20051 }, // "Did you call on me?"
+        { at: 3000, text: 20055, by: dalliah }, // "Why would I call on you?"
+        { at: 5000, text: 20052 }, // "To do your heavy lifting, most likely."
+        { at: 9000, text: 20056, by: dalliah }, // "When I need someone to prance around like an overstuffed peacock, ..."
+        { at: 14_000, text: 20053 }, // "Then I'll commit myself to ignoring you."
+        { at: 17_000, text: 20057, by: dalliah }, // "What would you know about commitment, sheet-sah?"
+        { at: 20_000, text: 20054, call: "toTheirPlaces" }, // "You're the one who should be-- Wait, we have company..."
+    ];
+    Sequence!(quarrel, "quarrel") scene;
+    // own timers: the line-up two seconds after Knock Away (the Charge with it, or a little later if he is busy).
+    enum Step : ubyte { lineUp, charge }
+    Schedule!Step steps;
+    EntityRef marked; // the Charge Target
+    Location markedAt;
+    ubyte tries;
+
+    void on(ref CreatureContext me, const ref Spawned e) { immolation(me); }
+    void on(ref CreatureContext me, const ref Reset e) { immolation(me); }
+
+    private void immolation(ref CreatureContext me)
+    {
+        steps.clear();
+        me.combatMovement(on: true);
+        const spell = me.heroic ? 39007 : 36051; // Fel Immolation
+        if (!me.hasAura(me.self, spell))
+            me.castSelf(spell, triggered: true);
+    }
+
+    void on(ref CreatureContext me, Arrived!"intro" e) { scene.start(); }
+
+    void toTheirPlaces(ref CreatureContext me)
+    {
+        me.moveTo(soccothratesPlace, 1);
+        if (const her = me.creatureNearby(dalliah, 200))
+            me.signal(her, toPlaces);
+    }
+
+    void on(ref CreatureContext me, const ref MovementDone e)
+    {
+        if (e.point == 1)
+            me.faceAngle(soccothratesPlace.orientation);
+    }
+
+    void on(ref CreatureContext me, const ref EnteredCombat e)
+    {
+        me.sayText(19967); // "At last, a target for my frustrations!"
+        EntityRef[8] fires;
+        foreach (one; fires[0 .. me.creaturesNearby(felfire, 150, fires[])])
+            me.teleport(one, felfireHome);
+    }
+
+    void on(ref CreatureContext me, const ref CreatureCastFinished e)
+    {
+        if (e.spell == 36512) // Knock Away
+        {
+            tries = 0;
+            steps.after(Step.lineUp, 2.seconds);
+        }
+        else if (e.spell == 35754) // Charge: each felfire on the line lit
+        {
+            me.combatMovement(on: true);
+            EntityRef[8] fires;
+            foreach (one; fires[0 .. me.creaturesNearby(felfire, 150, fires[])])
+                me.castAs(one, 35769, one); // Felfire
+            if (marked)
+                me.despawn(marked, 1000);
+            marked = EntityRef.init;
+        }
+    }
+
+    void on(ref CreatureContext me, Step step)
+    {
+        if (!me.inCombat)
+            return;
+        if (step == Step.lineUp)
+            return lineUp(me);
+        if (!marked)
+            marked = me.creatureNearby(chargeTarget, 80);
+        if (!marked && tries < 4) // the mark not yet down: a little later
+        {
+            ++tries;
+            steps.after(Step.charge, 250.msecs);
+            return;
+        }
+        if (!marked) // (no mark came of it: his own at the place marked)
+            marked = me.summon(chargeTarget, markedAt, 5000);
+        if (!marked)
+            return;
+        if (me.castSpell(35754, marked) == ActionResult.ok) // Charge
+            me.combatMovement(on: false);
+        else if (++tries < 6) // busy: a little later
+            steps.after(Step.charge, 500.msecs);
+    }
+
+    /// Charge Targeting at a random player (its mark summoned there), his words, and the six felfires lined up
+    /// evenly between him and the mark (Felfire Line Up).
+    private void lineUp(ref CreatureContext me)
+    {
+        const target = me.selectTarget(Pick.random, PickFilter.player);
+        Location to;
+        if (!target || !me.locationOf(target, to))
+            return;
+        if (me.castSpell(36038, target, triggered: true) != ActionResult.ok)
+        {
+            if (++tries < 6) // busy: a little later
+                steps.after(Step.lineUp, 500.msecs);
+            return;
+        }
+        tries = 0;
+        me.sayText(me.random(2) ? 19971 : 19972, target); // "On guard!", "Defend yourself, for all the good it will do...."
+        const from = me.location;
+        EntityRef[8] fires;
+        uint k;
+        foreach (one; fires[0 .. me.creaturesNearby(felfire, 150, fires[])])
+        {
+            ++k;
+            const at = Location(from.x + (to.x - from.x) * k / 7, from.y + (to.y - from.y) * k / 7, from.z,
+                from.orientation);
+            me.teleport(one, at);
+        }
+        marked = me.creatureNearby(chargeTarget, 80); // (its mark lasts but a moment: the Charge at once)
+        markedAt = to;
+        tries = 0;
+        on(me, Step.charge);
+    }
+
+    void on(ref CreatureContext me, const ref KilledUnit e)
+    {
+        if (e.victim.isPlayer)
+            me.sayText(19969); // "Yes, that was quite satisfying."
+    }
+
+    void on(ref CreatureContext me, const ref Died e) { me.sayText(19973); } // "Knew this was... the only way out."
+}
+
+/// An Arcatraz Defender: Flaming Weapon at its foe, and Protean Subdual at a Protean Horror or Nightmare, never at a
+/// player (CMaNGOS-tbc's `npc_arcatraz_defender`).
+@creature("npc_arcatraz_defender")
+struct ArcatrazDefender
+{
+    static immutable Ability[] abilities = [
+        { label: "flamingWeapon", spell: 36601, heroicSpell: 38804, first: span(3000, 6000), every: span(3000, 6000) },
+        { label: "subdual", spell: 36288, heroicSpell: 40449, first: span(2000), every: span(2000, 3000),
+          when: check("victimNotPlayer") },
+    ];
+    Abilities!abilities casts;
+
+    bool victimNotPlayer(ref CreatureContext me) { return me.victim && !me.victim.isPlayer; }
 }

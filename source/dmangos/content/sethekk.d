@@ -366,3 +366,11 @@ struct BirdSpirit
         steps.after(step, healed ? 6.seconds : retry);
     }
 }
+
+/// Summon the Raven God (`event_spell_summon_raven_god`, the Raven Stone's event): the dungeon's script brings Anzu
+/// (`EventHappened`); the event's own script lets it through to it (CMaNGOS-tbc's `sethekk_halls`).
+@scriptedEvent("event_spell_summon_raven_god")
+struct SummonRavenGod
+{
+    void on(ref EventContext c, const ref EventStarted e) {}
+}

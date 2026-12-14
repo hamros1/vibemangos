@@ -637,6 +637,7 @@ dmangos.scripting.api.InstanceContext.hasAura function FS7dmangos9scripting3api9
 dmangos.scripting.api.InstanceContext.hasSavedCreature function xFS7dmangos9scripting3api9EntityRefZb creature:S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.InstanceContext.hasSavedCreature function xFkZb entry:k
 dmangos.scripting.api.InstanceContext.hasSavedGameObject function xFkZb entry:k
+dmangos.scripting.api.InstanceContext.horde function FS7dmangos9scripting3api9EntityRefZb player:S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.InstanceContext.instanceId function FNdZk
 dmangos.scripting.api.InstanceContext.killCreditAll function FkZv entry:k
 dmangos.scripting.api.InstanceContext.killed function FS7dmangos9scripting3api9EntityRefZb creature:S7dmangos9scripting3api9EntityRef
@@ -688,6 +689,7 @@ dmangos.scripting.api.InstanceHost.hostDespawnObject function FS7dmangos9scripti
 dmangos.scripting.api.InstanceHost.hostDoor function FS7dmangos9scripting3api9EntityRefbZEQBjQBeQx12ActionResult door:S7dmangos9scripting3api9EntityRef open:b
 dmangos.scripting.api.InstanceHost.hostEntryKilled function FkZb entry:k
 dmangos.scripting.api.InstanceHost.hostHasAura function FS7dmangos9scripting3api9EntityRefkZb creature:S7dmangos9scripting3api9EntityRef spell:k
+dmangos.scripting.api.InstanceHost.hostHorde function FS7dmangos9scripting3api9EntityRefZb player:S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.InstanceHost.hostInstanceId function FZk
 dmangos.scripting.api.InstanceHost.hostKillCreditAll function FkZv entry:k
 dmangos.scripting.api.InstanceHost.hostKilled function FS7dmangos9scripting3api9EntityRefZb creature:S7dmangos9scripting3api9EntityRef

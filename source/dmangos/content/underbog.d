@@ -1,6 +1,8 @@
 /// The Underbog. The February 2007 Ten Ton Hammer guide describes mushrooms, Foul
 /// Spores at 20%, the hunter's traps, and the Stalker's suspension. Exact cooldowns
 /// without a world spell list are estimates cross-checked against ScriptDev2.
+/// Earthbinder Rayge's whisper (CMaNGOS-tbc's `at_earthbinder_rayge`): the first player by his trigger with Lost in
+/// Action under way hears it, once a copy (CMaNGOS: every such player in the copy at that moment).
 module dmangos.content.underbog;
 
 import core.time : Duration;
@@ -11,13 +13,16 @@ private enum : uint { hungarfen = 17770, ghazan = 18105, muselek = 17826, stalke
     mushroom = 17990, sporeStrider = 22299, levitationTarget = 17992 }
 private enum bosses = [hungarfen, ghazan, muselek, stalker];
 enum Tag heroicMode = tag!"underbog.heroic_mode", surface = tag!"underbog.surface";
+private enum Tag raygeWhispers = tag!"underbog.rayge_whispers";
+private enum uint rayge = 17885, lostInAction = 9738;
 
 @instance("instance_underbog")
 struct Underbog
 {
     EncounterState[4] fights;
     bool surfaced;
-    @transient EntityRef hydra, bear;
+    @transient EntityRef hydra, bear, earthbinder;
+    @transient bool raygeWhispered; // (CMaNGOS keeps it unsaved too)
     @transient EntityRef[] mushrooms, striders;
 
     void on(ref InstanceContext copy, const ref Asked e)
@@ -33,12 +38,18 @@ struct Underbog
             if (surfaced && fights[1] != EncounterState.done) copy.walkPath(hydra, 1);
         }
         if (e.creature.entry == 17827) bear = e.creature;
+        if (e.creature.entry == rayge) earthbinder = e.creature;
         if (!e.summoned) return;
         if (e.creature.entry == mushroom) mushrooms ~= e.creature;
         if (e.creature.entry == sporeStrider) striders ~= e.creature;
     }
     void on(ref InstanceContext copy, const ref Signal e)
     {
+        if (e.id == raygeWhispers && !raygeWhispered && earthbinder)
+        {
+            raygeWhispered = true;
+            copy.sayText(earthbinder, 14_618, EntityRef(cast(uint) e.value)); // "Psst! Hey, $c, over here to your left. ..."
+        }
         if (e.id == surface && !surfaced && hydra && copy.walkPath(hydra, 1) == ActionResult.ok)
         {
             surfaced = true;
@@ -81,6 +92,18 @@ struct Underbog
 struct GhazanSurface
 {
     void on(ref AreaTriggerContext at, const ref TriggerEntered e) { at.signalDungeon(surface); }
+}
+
+/// Earthbinder Rayge's trigger: his whisper to a player on Lost in Action.
+@areaTrigger("at_earthbinder_rayge")
+struct RaygeTrigger
+{
+    void on(ref AreaTriggerContext at, const ref TriggerEntered e)
+    {
+        const progress = at.questStatus(e.player, lostInAction);
+        if (progress == QuestProgress.incomplete || progress == QuestProgress.complete)
+            at.signalDungeon(raygeWhispers, cast(int) e.player.guid);
+    }
 }
 
 @creature("boss_hungarfen")

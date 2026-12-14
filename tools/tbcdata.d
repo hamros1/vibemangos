@@ -200,6 +200,7 @@ version (ClientTbc)
         import dmangos.world.tests.realrules_bem : checkBem;
         import dmangos.world.tests.realrules_smv : checkShadowmoon;
         import dmangos.world.tests.realrules_outlandrest : checkOutlandRest;
+        import dmangos.world.tests.realrules_dungeons1 : checkDungeons1;
 
         dungeonChecks = [
             "ramparts": &checkRamparts, "bloodfurnace": &checkBloodFurnace, "shatteredhalls": &checkShatteredHalls,
@@ -217,6 +218,7 @@ version (ClientTbc)
             "hellfire": &checkHellfire, "bem": &checkBem,
             "hellfire": &checkHellfire, "smv": &checkShadowmoon,
             "hellfire": &checkHellfire, "outlandrest": &checkOutlandRest,
+            "hellfire": &checkHellfire, "dungeons1": &checkDungeons1,
         ];
     }
 

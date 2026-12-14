@@ -1,6 +1,10 @@
 /// The Slave Pens, build 8606. The three bosses' spell lists drive casts and cooldowns,
 /// and Mennu's and Rokmar's EventAI supplies their lines. The January 2007 Guidecraft
 /// account and WoWWiki revisions 1547436 and 1556429 describe the wards and aimed spray.
+///
+/// Naturalist Bite, after CMaNGOS-tbc's `instance_slave_pens`: his call from his cage as the first player comes by
+/// (once a copy), and his two menus, caged and freed (the freeing is the world DB's gossip script; here the menu
+/// follows the choice).
 module dmangos.content.slavepens;
 
 import dmangos.scripting;
@@ -8,6 +12,8 @@ import dmangos.scripting;
 private enum : uint { mennu = 17941, rokmar = 17991, quagmirran = 17942,
     earthgrab = 18176, stoneskin = 18177, nova = 18179, healingWard = 20208 }
 private enum bosses = [mennu, rokmar, quagmirran];
+private enum uint naturalistBite = 17893;
+private enum Tag naturalistCalls = tag!"slavepens.naturalist_calls";
 
 @instance("instance_slave_pens")
 struct SlavePens
@@ -17,6 +23,16 @@ struct SlavePens
     EncounterState[3] fights;
     @transient EntityRef shaman;
     @transient EntityRef[] wards, pending;
+    @transient EntityRef bite;
+    @transient bool biteCalled; // (CMaNGOS keeps it unsaved too)
+
+    void on(ref InstanceContext copy, const ref Signal e)
+    {
+        if (e.id != naturalistCalls || biteCalled || !bite)
+            return;
+        biteCalled = true;
+        copy.say(bite, -1547000, EntityRef(cast(uint) e.value)); // "Hey! Over here! Yeah, over here... I'm in this cage!!!"
+    }
 
     void on(ref InstanceContext copy, const ref Asked e)
     {
@@ -27,6 +43,7 @@ struct SlavePens
     void on(ref InstanceContext copy, const ref CreatureLoaded e)
     {
         if (e.creature.entry == mennu) shaman = e.creature;
+        if (e.creature.entry == naturalistBite) bite = e.creature;
         if (!e.summoned) return;
         switch (e.creature.entry)
         {
@@ -107,6 +124,37 @@ struct SlavePens
         foreach (i, entry; bosses)
             if (fights[i] == EncounterState.inProgress)
                 setState(copy, entry, copy.entryKilled(entry) ? EncounterState.done : EncounterState.failed);
+    }
+}
+
+/// Naturalist Bite's cage, its trigger: his call, once a copy.
+@areaTrigger("at_naturalist_bite")
+struct NaturalistBiteTrigger
+{
+    void on(ref AreaTriggerContext at, const ref TriggerEntered e)
+    {
+        at.signalDungeon(naturalistCalls, cast(int) e.player.guid);
+    }
+}
+
+/// Naturalist Bite: his menu caged (7520), and his boon's once freed (7540).
+@creature("npc_naturalist_bite")
+struct NaturalistBite
+{
+    bool freed;
+
+    void on(ref CreatureContext me, const ref Spawned e) { freed = false; }
+
+    void on(ref CreatureContext me, const ref GossipHello e)
+    {
+        me.gossipMenu(e.player, freed ? 7540 : 7520);
+        me.consume();
+    }
+
+    void on(ref CreatureContext me, const ref GossipSelect e)
+    {
+        if (e.menu == 7520) // "Alright, Bite, I'll let you out." (its gossip script frees him)
+            freed = true;
     }
 }
 

@@ -1039,6 +1039,22 @@ final class InstanceScript : InstanceHost
         return ActionResult.ok;
     }
 
+    bool hostHorde(EntityRef player)
+    {
+        if (map is null)
+            return false;
+        foreach (who; map.playersNow())
+            if (who.state !is null && who.state.guid == player.guid)
+            {
+                switch (who.state.race) // the races of the Horde: orc, undead, tauren, troll, blood elf
+                {
+                case 2, 5, 6, 8, 10: return true;
+                default: return false;
+                }
+            }
+        return false;
+    }
+
     void hostWeather(uint type, float grade)
     {
         import dmangos.protocol.worldstate : weather;

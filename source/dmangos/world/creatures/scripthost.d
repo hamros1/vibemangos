@@ -1198,6 +1198,19 @@ mixin template CreatureScripting()
         if (map is null)
             return ActionResult.notHere;
         auto unit = world_.unit(who.guid);
+        if (unit.kind == UnitKind.creature && unit.creature !is null)
+        {
+            // A creature here is put there at once, as its own `hostTeleport` puts itself (Soccothrates's felfires).
+            import dmangos.world.creatures.motion : stopMoving;
+            import dmangos.protocol.movement : monsterStop;
+
+            auto other = unit.creature;
+            stopMoving(other, map);
+            other.movement.position = Position(at.x, at.y, at.z, at.orientation);
+            map.sendToObservers(other.guid, monsterStop(other.guid, other.position, other.spline.id));
+            map.objectRelocated(other);
+            return ActionResult.ok;
+        }
         if (unit.kind != UnitKind.player)
             return ActionResult.notHere;
         unit.session.spellTeleport(map.id, Position(at.x, at.y, at.z, at.orientation));

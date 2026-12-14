@@ -1,4 +1,7 @@
 /// Shadow Labyrinth, build 8606. The March 2007 Ten Ton Hammer guide describes these encounters.
+/// Blackheart's five inciters (CMaNGOS-tbc's `dummy_blackheart_the_inciter`) stand still and fight nobody themselves:
+/// each holds its player's Incite Chaos charm. (Not done: their threat-swapping and dummy nukes, which keep CMaNGOS's
+/// charmed players fighting; here the charm's own AI does.)
 module dmangos.content.shadowlabyrinth;
 
 import core.time : Duration;
@@ -212,6 +215,19 @@ struct Blackheart
     {
         phase.go(this, me, Phase.fighting);
         me.sayText(17569);
+    }
+}
+
+/// An invisible inciter of Blackheart's, holding one player's Incite Chaos charm: it stays where it came and fights
+/// nobody.
+@creature("dummy_blackheart_the_inciter")
+struct Inciter
+{
+    void on(ref CreatureContext me, const ref Spawned e)
+    {
+        me.reactState(Reaction.passive);
+        me.combatMovement(on: false);
+        me.melee(on: false);
     }
 }
 

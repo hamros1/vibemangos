@@ -1017,7 +1017,7 @@ struct CreatureContext
     EntityRef playerNearby(float range) { return host.hostPlayerNearby(range); }
 
 
-    /// `player` (here) is at `at` at once, on this map (C'Thun swallowing a player).
+    /// `player` (or a creature here) is at `at` at once, on this map (C'Thun swallowing a player).
     ActionResult teleport(EntityRef player, Location at) { return host.hostTeleportPlayer(player, at); }
 
     /// Runs `dbscripts_on_creature_movement` script `id` on another creature here (as its waypoint's script
@@ -1447,6 +1447,7 @@ interface InstanceHost
     void hostStartDatabaseEvent(uint event, EntityRef source, EntityRef target);
     void hostRespawnKilled(uint entry);
     void hostRespawnCreature(EntityRef creature);
+    bool hostHorde(EntityRef player);
 }
 
 /// `GameObjectFlags`, as dungeon scripts set and clear them (`InstanceContext.objectFlags`).
@@ -1745,6 +1746,9 @@ struct InstanceContext
 
     /// Whether a creature of the copy has an aura of `spell` (false if it is not here).
     bool hasAura(EntityRef creature, uint spell) { return host.hostHasAura(creature, spell); }
+
+    /// Whether player `player` of the copy is of the Horde (by race; false if not here).
+    bool horde(EntityRef player) { return host.hostHorde(player); }
 
     /// Whether a permanent spawn of this entry died in this copy.
     bool entryKilled(uint entry) { return host.hostEntryKilled(entry); }
