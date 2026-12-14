@@ -286,6 +286,10 @@ final class RecordingCreature : CreatureHost
         note(c == self_ ? "home" : "home " ~ c.entry.to!string);
         return ActionResult.ok;
     }
+    ActionResult hostSendAiEvent(EntityRef, uint) { return ActionResult.ok; }
+    bool hostObjectActive(EntityRef) { return false; }
+    void hostPlaceObject(uint, Location, uint) {}
+    ActionResult hostResetObject(EntityRef) { return ActionResult.ok; }
     void hostWarEffortHandIn(uint quest, uint resource)
     {
         note("war effort " ~ quest.to!string ~ " " ~ resource.to!string);

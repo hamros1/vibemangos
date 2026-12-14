@@ -290,6 +290,10 @@ final class FakeCreature : CreatureHost
     void hostZoneUnderAttack(EntityRef) {}
     void hostWalkPath(uint pathId, bool run) {}
     ActionResult hostSendHome(EntityRef) { return ActionResult.ok; }
+    ActionResult hostSendAiEvent(EntityRef, uint) { return ActionResult.ok; }
+    bool hostObjectActive(EntityRef) { return false; }
+    void hostPlaceObject(uint, Location, uint) {}
+    ActionResult hostResetObject(EntityRef) { return ActionResult.ok; }
     void hostWarEffortHandIn(uint, uint) {}
     void hostWarEffortColossus(uint) {}
 }

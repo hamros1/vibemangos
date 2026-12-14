@@ -509,6 +509,10 @@ interface CreatureHost
     void hostWalkTablePath(uint pathId, bool run);
     uint hostAreaId();
     ActionResult hostSendHome(EntityRef creature);
+    ActionResult hostSendAiEvent(EntityRef creature, uint type);
+    bool hostObjectActive(EntityRef object);
+    ActionResult hostResetObject(EntityRef object);
+    void hostPlaceObject(uint entry, Location at, uint seconds);
 
     // The war effort:
     void hostWarEffortHandIn(uint quest, uint resource);
@@ -1074,6 +1078,14 @@ struct CreatureContext
     /// It (or another creature here) not fighting goes back where it belongs, and moves as it did
     /// before (`EnterEvadeMode` out of a fight, `MoveTargetedHome`).
     ActionResult sendHome(EntityRef creature = EntityRef.init) { return host.hostSendHome(creature ? creature : host.hostSelf()); }
+    /// Another creature (its `creature_ai_scripts`) hears AI event `type` from it, the invoker too (`SendAIEvent`).
+    ActionResult aiEvent(EntityRef creature, uint type) { return host.hostSendAiEvent(creature, type); }
+    /// Whether a game object here is in use (a goober or button used, its time not out: `GO_ACTIVATED`).
+    bool objectActive(EntityRef object) { return host.hostObjectActive(object); }
+    /// A game object here in use goes back as it was now (`ResetDoorOrButton`: an obelisk used).
+    ActionResult resetObject(EntityRef object) { return host.hostResetObject(object); }
+    /// A game object of `entry` placed at `at`, gone after `seconds` (`SummonGameObject`: a fire, a chest).
+    void summonObject(uint entry, Location at, uint seconds) { host.hostPlaceObject(entry, at, seconds); }
 
     // The war effort (the server-wide state that opens Ahn'Qiraj, `dmangos.world.events.wareffort`):
 
@@ -2121,7 +2133,7 @@ struct SpellContext
     /// A creature takes faction template `faction`.
     ActionResult setFaction(EntityRef creature, uint faction) { return host.hostSetFactionOf(creature, faction); }
 
-    /// The living creatures of `entry` within `range` of the creature `of`, into `into`: how many.
+    /// The living creatures of `entry` within `range` of the unit `of`, into `into`: how many.
     size_t creaturesNearby(EntityRef of, uint entry, float range, EntityRef[] into)
     {
         return host.hostCreaturesNearby(of, entry, range, into);
@@ -2338,7 +2350,7 @@ struct AreaTriggerContext
     /// `KilledMonsterCredit` of `entry` for `player`.
     void killCredit(EntityRef player, uint entry) { host.hostKillCreditAt(player, entry); }
 
-    /// A creature here says the `script_texts` row `entry` (negative), with its sound and emote.
+    /// A creature here says the `script_texts` row `entry` (negative) or `broadcast_text` row (positive).
     ActionResult say(EntityRef speaker, int entry, EntityRef target = EntityRef.init)
     {
         return host.hostSayAt(speaker, entry, target);

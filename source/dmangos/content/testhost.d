@@ -31,6 +31,7 @@ final class TestCreature : CreatureHost
     uint health = 100;
     uint faction;
     uint randomValue;             /// what `random` answers (below its bound)
+    bool[ulong] active;           /// game objects in use (`objectActive`)
 
     private void note(T...)(string what, T args)
     {
@@ -224,6 +225,10 @@ final class TestCreature : CreatureHost
     void hostZoneUnderAttack(EntityRef) {}
     void hostWalkPath(uint pathId, bool run) {}
     ActionResult hostSendHome(EntityRef) { return ActionResult.ok; }
+    ActionResult hostSendAiEvent(EntityRef c, uint type) { note("ai event", c.entry, type); return ActionResult.ok; }
+    bool hostObjectActive(EntityRef o) { return (o.guid in active) !is null; }
+    void hostPlaceObject(uint entry, Location, uint) { note("object", entry); }
+    ActionResult hostResetObject(EntityRef o) { note("reset", o.entry); return ActionResult.ok; }
     void hostWarEffortHandIn(uint, uint) {}
     void hostWarEffortColossus(uint) {}
 }

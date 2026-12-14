@@ -1302,6 +1302,46 @@ mixin template CreatureScripting()
         return ActionResult.ok;
     }
 
+    ActionResult hostSendAiEvent(EntityRef creature, uint type)
+    {
+        auto who = scriptCreature(creature);
+        if (who is null || who is me || who.ai is null || !who.alive)
+            return ActionResult.notHere;
+        who.ai.aiEventFrom(type, me, me.guid);
+        return ActionResult.ok;
+    }
+
+    bool hostObjectActive(EntityRef object)
+    {
+        import dmangos.world.objects.gameobject : GoLootState, goStateReady;
+
+        auto go = world_ is null ? null : world_.gameObjectAt(object.guid);
+        return go !is null && go.lootState == GoLootState.activated && go.goState != goStateReady;
+    }
+
+    ActionResult hostResetObject(EntityRef object)
+    {
+        import dmangos.world.objects.gameobject : GoLootState;
+
+        auto go = world_ is null ? null : world_.gameObjectAt(object.guid);
+        if (go is null)
+            return ActionResult.notHere;
+        if (go.lootState == GoLootState.activated)
+        {
+            go.restoreTimer = 1; // (its time up at its next tick)
+            world_.wake(go.guid);
+        }
+        return ActionResult.ok;
+    }
+
+    void hostPlaceObject(uint entry, Location at, uint seconds)
+    {
+        import dmangos.world.objects.movement : Position;
+
+        if (world_ !is null && lore !is null)
+            lore.placeWildGameObject(world_, entry, Position(at.x, at.y, at.z, at.orientation), seconds);
+    }
+
     ActionResult hostUnitFlagsOf(EntityRef creature, uint flags, bool set)
     {
         auto who = scriptCreature(creature);

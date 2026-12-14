@@ -56,6 +56,24 @@ size_t playersNear(Map map, EntityRef of, float range, EntityRef[] into)
     return n;
 }
 
+/// The living creatures of `entry` within `range` yards of `of` (a player: a creature asks its own host), as many as
+/// `into` holds.
+size_t creaturesAround(Map map, EntityRef of, uint entry, float range, EntityRef[] into)
+{
+    import dmangos.world.combat.unit : UnitKind;
+
+    if (map is null)
+        return 0;
+    auto self = map.unit(of.guid);
+    if (self.kind == UnitKind.none)
+        return 0;
+    size_t n;
+    foreach (c; map.creaturesNear(self.position, range))
+        if (c.alive && c.spawn.entry == entry && n < into.length)
+            into[n++] = EntityRef(c.guid);
+    return n;
+}
+
 /// The living creatures within `range` yards of `of` hostile to it, critters not (CMaNGOS's
 /// `AnyUnfriendlyUnitInObjectRangeCheck` and `IsEnemy`), as many as `into` holds.
 size_t enemiesNear(Map map, EntityRef of, float range, EntityRef[] into)
@@ -419,7 +437,9 @@ mixin template SpellScriptActions()
     size_t hostCreaturesNearby(EntityRef of, uint entry, float range, EntityRef[] into)
     {
         auto h = dmangos.world.spells.scriptactions.creatureHost(scriptWorld(), of);
-        return h is null ? 0 : h.hostCreaturesNearby(entry, range, into);
+        if (h !is null)
+            return h.hostCreaturesNearby(entry, range, into);
+        return dmangos.world.spells.scriptactions.creaturesAround(scriptWorld(), of, entry, range, into);
     }
 
     ActionResult hostSetFactionOf(EntityRef creature, uint faction)

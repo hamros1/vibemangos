@@ -319,6 +319,8 @@ final class ScriptHooks
             auto c = me.map is null ? null : me.map.creatureAt(speaker.guid);
             if (c is null || c.ai is null)
                 return ActionResult.notHere;
+            if (entry > 0) // a `broadcast_text` row
+                return c.ai.hostSayBroadcast(speaker, entry, target);
             return c.ai.sayScriptFor(entry, target);
         }
 
