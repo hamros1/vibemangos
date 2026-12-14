@@ -15,6 +15,10 @@ static import dmangos.content.underbog;
 static import dmangos.content.steamvault;
 static import dmangos.content.manatombs;
 static import dmangos.content.mechanar;
+static import dmangos.content.botanica;
+static import dmangos.content.magistersterrace;
+static import dmangos.content.magistersdelrissa;
+static import dmangos.content.magisterskael;
 static import dmangos.content.arcatraz;
 static import dmangos.content.blackmorass;
 static import dmangos.content.oldhillsbrad;
@@ -119,7 +123,8 @@ static import dmangos.content.wareffort; // the war effort
 /// Every module holding scripts.
 version (ClientTbc) private alias tbcInstances = AliasSeq!(dmangos.content.ramparts, dmangos.content.bloodfurnace,
     dmangos.content.shatteredhalls, dmangos.content.slavepens, dmangos.content.underbog, dmangos.content.steamvault, dmangos.content.manatombs, dmangos.content.auchenai, dmangos.content.sethekk,
-    dmangos.content.shadowlabyrinth, dmangos.content.mechanar, dmangos.content.arcatraz, dmangos.content.blackmorass,
+    dmangos.content.shadowlabyrinth, dmangos.content.mechanar, dmangos.content.botanica, dmangos.content.arcatraz,
+    dmangos.content.blackmorass,
     dmangos.content.oldhillsbrad, dmangos.content.karazhan, dmangos.content.karazhanopera, dmangos.content.karazhanlibrary, dmangos.content.karazhantop,
     dmangos.content.karazhanterrace, dmangos.content.karazhannetherspite, dmangos.content.gruulslair,
     dmangos.content.magtheridonslair, dmangos.content.serpentshrine, dmangos.content.theeye, dmangos.content.blacktemple,
@@ -127,6 +132,7 @@ version (ClientTbc) private alias tbcInstances = AliasSeq!(dmangos.content.rampa
     dmangos.content.zulaman, dmangos.content.zulamanbosses, dmangos.content.zulamanprisoners,
     dmangos.content.zulamanzuljin, dmangos.content.sunwell, dmangos.content.sunwellkalecgos,
     dmangos.content.sunwellfelmyst, dmangos.content.sunwellmuru, dmangos.content.sunwellkiljaeden,
+    dmangos.content.magistersterrace, dmangos.content.magistersdelrissa, dmangos.content.magisterskael,
     dmangos.content.tbcworld);
 else private alias tbcInstances = AliasSeq!();
 

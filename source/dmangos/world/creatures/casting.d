@@ -2813,7 +2813,7 @@ mixin template CreatureCasting()
         case 1, 6:
             type = ChatType.CHAT_MSG_MONSTER_YELL;
             break;
-        case 2:
+        case 2, 7: // (7: a zone emote, CMaNGOS's `CHAT_TYPE_ZONE_EMOTE`: Laj's noise)
             type = ChatType.CHAT_MSG_MONSTER_EMOTE;
             break;
         case 3:
@@ -2833,9 +2833,9 @@ mixin template CreatureCasting()
         }
         else
         {
-            // A zone yell, `CHAT_TYPE_ZONE_YELL` 6, is heard in the whole zone: in a
+            // A zone yell, `CHAT_TYPE_ZONE_YELL` 6, or emote, 7, is heard in the whole zone: in a
             // dungeon, its whole copy (Baron Rivendare's warnings across Stratholme). The open world's still by range.
-            const zoneWide = text.chatType == 6 && me.instanceId;
+            const zoneWide = (text.chatType == 6 || text.chatType == 7) && me.instanceId;
             world_.sendInRange(me.position, zoneWide ? 2000 : lore.listenRange(type == ChatType.CHAT_MSG_RAID_BOSS_EMOTE
                 ? ChatType.CHAT_MSG_MONSTER_YELL : type), said);
         }

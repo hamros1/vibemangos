@@ -192,6 +192,8 @@ version (ClientTbc)
         import dmangos.world.tests.realrules_hyjal : checkHyjal;
         import dmangos.world.tests.realrules_zulaman : checkZulAman;
         import dmangos.world.tests.realrules_sunwell : checkSunwell;
+        import dmangos.world.tests.realrules_botanica : checkBotanica;
+        import dmangos.world.tests.realrules_magistersterrace : checkMagistersTerrace;
 
         dungeonChecks = [
             "ramparts": &checkRamparts, "bloodfurnace": &checkBloodFurnace, "shatteredhalls": &checkShatteredHalls,
@@ -203,6 +205,7 @@ version (ClientTbc)
             "theeye": &checkTheEye, "blacktemple": &checkBlackTemple, "hyjal": &checkHyjal,
             "zulaman": &checkZulAman,
             "sunwell": &checkSunwell,
+            "botanica": &checkBotanica, "magistersterrace": &checkMagistersTerrace,
         ];
     }
 
