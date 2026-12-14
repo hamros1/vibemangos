@@ -225,6 +225,7 @@ struct CreatureCastFinished
 struct CreatureHealed
 {
     uint spell;
+    uint amount; /// the health it restored
 }
 
 
@@ -1840,6 +1841,7 @@ interface SpellHost
     size_t hostCreaturesNearby(EntityRef of, uint entry, float range, EntityRef[] into);
     uint hostAuraCount(EntityRef who, uint spell);
     ActionResult hostInterruptOf(EntityRef who);
+    ActionResult hostSetMaxHealth(EntityRef creature, uint health);
 }
 
 /// `Powers`, as scripts use them.
@@ -2032,6 +2034,10 @@ struct SpellContext
 
     /// A unit's health becomes `health` (at least 1, at most its most): Enfeeble's one, and back after.
     ActionResult setHealth(EntityRef who, uint health) { return host.hostSetHealth(who, health); }
+
+    /// A creature's most health becomes `health` (at least 1), its health no more than it: Empyreal Balance's quarter
+    /// of the Illidari Council's.
+    ActionResult setMaxHealth(EntityRef creature, uint health) { return host.hostSetMaxHealth(creature, health); }
 
     /// The aura of `spell` on `who` keeps `value` for the spell's script, given back by `AuraEnded.value` (not
     /// saved: an aura of seconds; Enfeeble's health before it).

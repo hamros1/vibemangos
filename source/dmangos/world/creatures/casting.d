@@ -202,13 +202,13 @@ mixin template CreatureCasting()
         script.spellHit(this, caster, spell, schoolMask);
     }
 
-    package(dmangos.world) void healedBy(uint spell)
+    package(dmangos.world) void healedBy(uint spell, uint amount)
     {
         import dmangos.scripting.api : CreatureHealed;
 
         if (behaviour && scripts_.handles!CreatureHealed(behaviour))
         {
-            raiseScript(CreatureHealed(spell));
+            raiseScript(CreatureHealed(spell, amount));
         }
     }
 

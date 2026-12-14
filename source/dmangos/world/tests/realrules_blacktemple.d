@@ -349,6 +349,53 @@ private void shade(WorldData data, ClientData client)
         assert(ashtongue.values.factionTemplate == 1820, "the temple's Ashtongue friendly");
 }
 
+/// The Illidari Council: one member struck, all four fight; one of their words; Empyreal Balance giving each a
+/// quarter of the council's most health; each blow at a member the council's too (Shared Rule), and Empyreal
+/// Equivalency evening them; Gathios's seal and Judgement; Zerevor's Arcane Bolt; Malande's Empowered Smite; Veras's
+/// Vanish (his words) and Deadly Strike; the council's death all four's (their words), and the fight won.
+private void council(WorldData data, ClientData client)
+{
+    import std.format : format;
+
+    auto party = new Party(data, client, blackTemple, Position(680, 305, 277.6));
+    party.keepAtFullHealth = party.lastingHealth = true;
+    auto controller = party.mobs(23426)[0];
+    assert(controller.ai.behaviourName == "mob_illidari_council");
+    Creature[4] members;
+    foreach (i, entry; [22949u, 22952, 22951, 22950])
+    {
+        members[i] = party.mobs(entry)[0];
+        assert(members[i].ai.behaviourName.length, format("%s has its script", entry));
+    }
+    allHit(party, members[0], 1);
+    party.waitUntil(() => members[1].ai.hostInCombat() && members[2].ai.hostInCombat()
+        && members[3].ai.hostInCombat(), 3, "all four fight");
+    party.waitUntil(() => party.heard(21734) || party.heard(21698) || party.heard(21711) || party.heard(21724), 2,
+        "one of their words");
+    party.tick();
+    assert(members[0].values.maxHealth == controller.values.maxHealth / 4, format("a quarter of the council's most, not %s of %s",
+        members[0].values.maxHealth, controller.values.maxHealth));
+    const before = controller.values.health;
+    party.hit(members[0], 100_000);
+    party.tick();
+    assert(controller.values.health < before, "the blow the council's too");
+    party.waitUntil(() => members[1].values.health == controller.values.health / 4, 4, "Empyreal Equivalency");
+    party.waitUntil(() => party.sawCast(41483), 5, "Zerevor's Arcane Bolt");
+    party.waitUntil(() => party.sawCast(41471), 5, "Malande's Empowered Smite");
+    party.waitUntil(() => party.sawCast(41469) || party.sawCast(41459), 3, "Gathios's seal");
+    party.waitUntil(() => party.sawCast(41476), 12, "Veras's Vanish");
+    assert(party.heard(21707), "his words");
+    party.waitUntil(() => party.sawCast(41485), 8, "Deadly Poison at a player");
+    party.waitUntil(() => party.sawCast(41470) || party.sawCast(41461), 15, "Gathios's Judgement");
+    party.hit(controller, controller.values.health);
+    party.waitUntil(() => !members[0].alive && !members[1].alive && !members[2].alive && !members[3].alive, 3,
+        "the council's death all four's");
+    party.waitUntil(() => party.heard(21737) && party.heard(21729), 2, "their last words");
+    party.tick();
+    const state = party.world.askDungeon(party.map.instanceId, EntityRef.init, 23426);
+    assert(state == EncounterState.done, format("the fight is won, not %s", state));
+}
+
 /// Black Temple's checks.
 void checkBlackTemple(WorldData data, ClientData client)
 {
@@ -356,7 +403,7 @@ void checkBlackTemple(WorldData data, ClientData client)
     import std.stdio : stderr;
 
     bool passed = true;
-    foreach (check; [&najentus, &supremus, &shade, &bloodboil, &shahraz, &teron, &reliquary])
+    foreach (check; [&najentus, &supremus, &shade, &bloodboil, &shahraz, &teron, &reliquary, &council])
         try
             check(data, client);
         catch (AssertError e)

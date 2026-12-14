@@ -197,6 +197,20 @@ ActionResult setCreatureHealth(Map map, EntityRef who, uint health)
     return ActionResult.ok;
 }
 
+/// A creature's most health `health` (at least 1), its health no more than it.
+ActionResult setCreatureMaxHealth(Map map, EntityRef who, uint health)
+{
+    auto c = map is null ? null : map.creatureAt(who.guid);
+    if (c is null || !c.alive)
+        return ActionResult.notHere;
+    const most = health ? health : 1;
+    c.values.setMaxHealth(most);
+    if (c.values.health > most)
+        c.values.setHealth(most);
+    map.flushCreature(c);
+    return ActionResult.ok;
+}
+
 /// The aura of `spell` on `who` keeps `value` for its script (`SpellContext.setAuraValue`).
 ActionResult setAuraValue(Map map, EntityRef who, uint spell, int value)
 {
@@ -301,6 +315,11 @@ mixin template SpellScriptActions()
     uint hostAuraCount(EntityRef who, uint spell)
     {
         return dmangos.world.spells.scriptactions.auraCount(scriptWorld(), who, spell);
+    }
+
+    ActionResult hostSetMaxHealth(EntityRef creature, uint health)
+    {
+        return dmangos.world.spells.scriptactions.setCreatureMaxHealth(scriptWorld(), creature, health);
     }
 
     ActionResult hostInterruptOf(EntityRef who)

@@ -1,5 +1,5 @@
 /// Black Temple (map 564): High Warlord Naj'entus, Supremus, the Shade of Akama, Gurtogg Bloodboil, Mother Shahraz,
-/// Teron Gorefiend, the Reliquary of Souls.
+/// Teron Gorefiend, the Reliquary of Souls, the Illidari Council.
 ///
 /// Facts from CMaNGOS-tbc's `instance_black_temple`, `boss_najentus` and `boss_supremus` (its spell code for the
 /// Needle Spine and the Naj'entus Spine), and 2.4.3's Spell.dbc (each spell below is there unless said) and
@@ -51,6 +51,18 @@
 ///   lines, fourteen Broken kneeling and hailing him) and the Ashtongue of the temple are friendly. Akama falling
 ///   (his words) loses it: all back, he answers again five minutes on (CMaNGOS-tbc: he comes back after five
 ///   minutes). (Not done: the Shade nearing him slowly as its channelers die; it goes once all are dead.)
+/// - The Illidari Council (CMaNGOS-tbc's `illidari_council`): four members of one health, the council's: each blow
+///   and heal at a member its too (Shared Rule), every 2.5 seconds each member a quarter of it (Empyreal
+///   Equivalency), at the start each one's most a quarter of its most (Empyreal Balance); one struck, all four fight
+///   (one of their words); Berserk on all at fifteen minutes (their words in turn); its death all four's (their
+///   words). Gathios: a seal (Command or Blood in turn) and its Judgement, an aura (Chromatic Resistance or Devotion
+///   in turn), a blessing on another member, Consecration, Hammer of Justice at a player beyond his reach. Zerevor
+///   (at range, no swings): Arcane Bolt, Dampen Magic, Blizzard, Flamestrike, Arcane Explosion with players near.
+///   Malande (at range): Empowered Smite, Circle of Healing, Divine Wrath, Reflective Shield. Veras: Vanish (his
+///   words) with Deadly Strike, its Deadly Poison at a random player, run out its Envenom, his hate forgotten; back
+///   by his Vanish teleport. Their hall's leash (gone from it below x 620). (Not done: Reflective Shield's half of
+///   what it takes back at the striker; Balance of Power, which absorbs nothing in CMaNGOS-tbc either; 2.4.3 has not
+///   Quiet Suicide: the four die.)
 module dmangos.content.blacktemple;
 
 import dmangos.scripting;
@@ -71,7 +83,7 @@ enum Tag spineDropped = tag!"blacktemple.spine_dropped"; /// an Impaling Spine l
 enum Tag spinesCleared = tag!"blacktemple.spines_cleared"; /// Naj'entus reset: his spines gone
 enum Tag shadeReady = tag!"blacktemple.shade_ready"; /// Akama ready again after a loss: the channelers back
 
-enum Fight : ubyte { najentus, supremus, bloodboil, shahraz, teron, reliquary, shade }
+enum Fight : ubyte { najentus, supremus, bloodboil, shahraz, teron, reliquary, shade, council }
 
 /// The fight of a creature of `entry`; -1 if none.
 int fightOf(uint entry)
@@ -85,6 +97,7 @@ int fightOf(uint entry)
     case teron: return Fight.teron;
     case essenceSuffering, essenceDesire, essenceAnger: return Fight.reliquary; // (the Anger's death wins it)
     case shadeOfAkama: return Fight.shade;
+    case illidariCouncil, gathios, zerevor, malande, veras: return Fight.council; // (the council's death wins it)
     default: return -1;
     }
 }
@@ -1793,5 +1806,452 @@ struct AshtongueBroken
             me.sayText(21348);
             me.setFaction(1820);
         }
+    }
+}
+
+enum : uint
+{
+    gathios = 22949, zerevor = 22950, malande = 22951, veras = 22952, illidariCouncil = 23426, councilVoice = 23499,
+}
+
+enum Tag councilBegin = tag!"blacktemple.council_begin"; /// a member fights: the council's fight begins
+enum Tag councilReset = tag!"blacktemple.council_reset"; /// a member home: all of the council back
+enum Tag councilEnd = tag!"blacktemple.council_end"; /// the council's health gone: all four die
+
+/// The council's members.
+private static immutable uint[4] councilMembers = [gathios, veras, malande, zerevor];
+
+/// The Illidari Council: the four members' one health. Each blow at a member is Shared Rule's to it, each heal the
+/// other Shared Rule's; every 2.5 seconds Empyreal Equivalency gives each member a quarter of its health; at the
+/// start Empyreal Balance a quarter of its most. Its death the four members'.
+@creature("mob_illidari_council")
+struct IllidariCouncil
+{
+    // own timers: Empyreal Equivalency every 2.5 seconds, the first 2-3 seconds into the fight.
+    enum Step : ubyte { balance }
+    Schedule!Step steps;
+    bool begun, ended;
+
+    void on(ref CreatureContext me, const ref Spawned e)
+    {
+        me.reactState(Reaction.passive);
+        me.combatMovement(on: false);
+    }
+
+    void on(ref CreatureContext me, Step step)
+    {
+        me.castSelf(41333, triggered: true); // Empyreal Equivalency
+        steps.after(Step.balance, 2500.msecs);
+    }
+
+    void on(ref CreatureContext me, const ref Signal e)
+    {
+        if (e.id == councilBegin && !begun)
+        {
+            begun = true;
+            me.castSelf(41499, triggered: true); // Empyreal Balance
+            steps.after(Step.balance, (2000 + me.random(1001)).msecs);
+            if (const voice = me.creatureNearby(councilVoice, 100))
+                me.signal(voice, councilBegin);
+        }
+        else if (e.id == councilReset && begun && !ended)
+        {
+            begun = false;
+            steps.clear();
+            me.setHealthPercent(100);
+            if (const voice = me.creatureNearby(councilVoice, 100))
+                me.signal(voice, councilReset);
+        }
+    }
+
+    void on(ref CreatureContext me, const ref Died e)
+    {
+        ended = true;
+        steps.clear();
+        foreach (entry; councilMembers)
+            if (const member = me.creatureNearby(entry, 100))
+                me.signal(member, councilEnd);
+        if (const voice = me.creatureNearby(councilVoice, 100))
+            me.signal(voice, councilReset);
+    }
+}
+
+/// The council's voice: one of the four's words as the fight begins; at fifteen minutes Berserk on all four, and
+/// their words in turn.
+@creature("mob_blood_elf_council_voice_trigger")
+struct CouncilVoice
+{
+    // own timers: Berserk fifteen minutes into the fight; CMaNGOS-tbc's dialogue after it (2, 6, 5 seconds).
+    enum Step : ubyte { berserk, veras, malande, zerevor }
+    Schedule!Step steps;
+
+    void on(ref CreatureContext me, const ref Spawned e)
+    {
+        me.reactState(Reaction.passive);
+        me.combatMovement(on: false);
+    }
+
+    void on(ref CreatureContext me, const ref Signal e)
+    {
+        if (e.id == councilBegin)
+        {
+            // (each member's line by broadcast_text's runs: 21734 Gathios, 21698 Veras, 21711 Malande, 21724
+            // Zerevor; CMaNGOS-tbc has Gathios's and Veras's swapped)
+            static immutable uint[4] aggro = [21734, 21698, 21711, 21724];
+            const which = me.random(4);
+            if (const member = me.creatureNearby(councilMembers[which], 100))
+                me.sayAs(member, aggro[which]);
+            steps.clear();
+            steps.after(Step.berserk, 900.seconds);
+        }
+        else if (e.id == councilReset)
+            steps.clear();
+    }
+
+    void on(ref CreatureContext me, Step step)
+    {
+        final switch (step)
+        {
+        case Step.berserk:
+            foreach (entry; councilMembers)
+                if (const member = me.creatureNearby(entry, 100))
+                    me.castAs(member, 45078, member, triggered: true);
+            say(me, gathios, 21960);
+            steps.after(Step.veras, 2.seconds);
+            break;
+        case Step.veras:
+            say(me, veras, 21704);
+            steps.after(Step.malande, 6.seconds);
+            break;
+        case Step.malande:
+            say(me, malande, 21717);
+            steps.after(Step.zerevor, 5.seconds);
+            break;
+        case Step.zerevor:
+            say(me, zerevor, 21732); // (Zerevor's last line of his run; CMaNGOS-tbc's text is sound only)
+            break;
+        }
+    }
+
+    private void say(ref CreatureContext me, uint entry, uint text)
+    {
+        if (const member = me.creatureNearby(entry, 100))
+            me.sayAs(member, text);
+    }
+}
+
+/// What the four members share: each blow and heal goes to the council (Shared Rule), they do not die of blows; all
+/// fight together; home, all go back; the council's death theirs (2.4.3 has not Quiet Suicide: they die); its hall's
+/// leash (gone from it below x 620); their words at a kill and at death.
+mixin template CouncilMember()
+{
+    // own timers: its hall's leash, looked at each second (and its own, `Own`).
+    Schedule!Own own;
+    bool homeSent;
+
+    void on(ref CreatureContext me, const ref Spawned e)
+    {
+        me.deathPrevention(on: true);
+        static if (__traits(hasMember, typeof(this), "spawned"))
+            spawned(me);
+    }
+
+    void on(ref CreatureContext me, const ref Reset e)
+    {
+        own.clear();
+        static if (__traits(hasMember, typeof(this), "reset"))
+            reset(me);
+        if (homeSent)
+            return;
+        homeSent = true;
+        if (const council = me.creatureNearby(illidariCouncil, 100))
+            me.signal(council, councilReset);
+        foreach (entry; councilMembers)
+            if (entry != me.self.entry)
+                if (const member = me.creatureNearby(entry, 100))
+                    me.signal(member, councilReset);
+    }
+
+    void on(ref CreatureContext me, const ref EnteredCombat e)
+    {
+        homeSent = false;
+        me.zoneCombat();
+        if (const council = me.creatureNearby(illidariCouncil, 100))
+            me.signal(council, councilBegin);
+        foreach (entry; councilMembers)
+            if (entry != me.self.entry)
+                if (const member = me.creatureNearby(entry, 100))
+                    me.signal(member, councilBegin);
+        own.after(Own.leash, 1.seconds);
+        static if (__traits(hasMember, typeof(this), "entered"))
+            entered(me);
+    }
+
+    void on(ref CreatureContext me, Own step)
+    {
+        if (step == Own.leash)
+        {
+            if (me.location.x < 620)
+                return me.evade();
+            own.after(Own.leash, 1.seconds);
+        }
+        else
+            ownStep(me, step);
+    }
+
+    void on(ref CreatureContext me, const ref Signal e)
+    {
+        if (e.id == councilBegin && !me.inCombat)
+            me.zoneCombat();
+        else if (e.id == councilReset && me.inCombat)
+        {
+            homeSent = true;
+            me.evade();
+        }
+        else if (e.id == councilEnd)
+        {
+            me.deathPrevention(on: false);
+            me.die();
+        }
+    }
+
+    /// A blow: the council's as well (Shared Rule).
+    void on(ref CreatureContext me, const ref Damaged e)
+    {
+        if (e.amount)
+            if (const council = me.creatureNearby(illidariCouncil, 100))
+                me.castCustom(me.self, 41342, council, [cast(int) e.amount, 0, 0]);
+    }
+
+    /// A heal: the council's as well (Shared Rule).
+    void on(ref CreatureContext me, const ref CreatureHealed e)
+    {
+        if (e.amount)
+            if (const council = me.creatureNearby(illidariCouncil, 100))
+                me.castCustom(me.self, 41343, council, [cast(int) e.amount, 0, 0]);
+    }
+
+    void on(ref CreatureContext me, const ref KilledUnit e)
+    {
+        if (e.victim.isPlayer)
+            me.sayText(slayLine);
+    }
+
+    void on(ref CreatureContext me, const ref Died e) { me.sayText(deathLine); }
+
+    void on(ref CreatureContext me, const ref CreatureCastFinished e)
+    {
+        static if (__traits(hasMember, typeof(this), "castFinished"))
+            castFinished(me, e.spell);
+    }
+}
+
+@creature("boss_gathios_the_shatterer")
+struct GathiosTheShatterer
+{
+    enum slayLine = 21735, deathLine = 21737;
+    enum Own : ubyte { leash, seal, judgement, aura, blessing, hammer }
+    mixin CouncilMember;
+    static immutable Ability[] abilities = [
+        { label: "consecration", spell: 41541, aim: Aim.self, first: span(10_000), every: span(30_000, 35_000) },
+    ];
+    Abilities!abilities casts;
+    bool commandNext, chromaticNext;
+
+    private void reset(ref CreatureContext me)
+    {
+        commandNext = me.random(2) == 0; // (the first seal and aura at random)
+        chromaticNext = me.random(2) == 0;
+    }
+
+    // own timers: a seal at once, Judgement 12-18 seconds after it, the next seal 2-7 after that (each the other
+    // seal); an aura 5-6 seconds in, then every 30 (each the other); a blessing on another member every 30-38;
+    // Hammer of Justice at a player beyond his reach every 20 seconds, the first at 10.
+    private void entered(ref CreatureContext me)
+    {
+        own.after(Own.seal, 0.msecs);
+        own.after(Own.aura, (5000 + me.random(1001)).msecs);
+        own.after(Own.blessing, (19_000 + me.random(7001)).msecs);
+        own.after(Own.hammer, 10.seconds);
+    }
+
+    private void ownStep(ref CreatureContext me, Own step)
+    {
+        final switch (step)
+        {
+        case Own.leash: break;
+        case Own.seal:
+            me.castSelf(commandNext ? 41469 : 41459); // Seal of Command, Seal of Blood
+            commandNext = !commandNext;
+            own.after(Own.judgement, (12_000 + me.random(6001)).msecs);
+            break;
+        case Own.judgement:
+            if (me.victim)
+                me.castSpell(41467, me.victim); // Judgement (its seal's, in its script)
+            own.after(Own.seal, (2000 + me.random(5001)).msecs);
+            break;
+        case Own.aura:
+            me.castSelf(chromaticNext ? 41453 : 41452); // Chromatic Resistance Aura, Devotion Aura
+            chromaticNext = !chromaticNext;
+            own.after(Own.aura, 30.seconds);
+            break;
+        case Own.blessing: // on Zerevor, Malande, or Veras unless he has vanished
+            EntityRef[3] others;
+            uint n;
+            foreach (entry; [zerevor, malande, veras])
+                if (const member = me.creatureNearby(entry, 100))
+                    if (entry != veras || !me.hasAura(member, 41476))
+                        others[n++] = member;
+            if (n)
+                me.castSpell(me.random(2) ? 41451 : 41450, others[me.random(n)]);
+            own.after(Own.blessing, (30_000 + me.random(8001)).msecs);
+            break;
+        case Own.hammer:
+            const target = me.selectTarget(Pick.random, PickFilter.player | PickFilter.notInMelee);
+            const thrown = target && me.castSpell(41468, target) == ActionResult.ok;
+            own.after(Own.hammer, thrown ? 20.seconds : 1.seconds);
+            break;
+        }
+    }
+}
+
+@creature("boss_high_nethermancer_zerevor")
+struct HighNethermancerZerevor
+{
+    enum slayLine = 21725, deathLine = 21729;
+    enum Own : ubyte { leash }
+    mixin CouncilMember;
+    static immutable Ability[] abilities = [
+        { label: "arcaneBolt", spell: 41483, aim: Aim.victim, first: span(3000), every: span(3000) },
+        { label: "dampenMagic", spell: 41478, aim: Aim.self, first: span(2000), every: span(110_000) },
+        { label: "blizzard", spell: 41482, aim: Aim.randomPlayer, first: span(10_000, 20_000),
+          every: span(12_000, 24_000) },
+        { label: "flamestrike", spell: 41481, aim: Aim.randomPlayer, first: span(10_000, 20_000),
+          every: span(14_000, 34_000) },
+        { label: "arcaneExplosion", spell: 41524, aim: Aim.self, first: span(13_000), every: span(5000, 15_000),
+          when: enemiesWithin(10) },
+    ];
+    Abilities!abilities casts;
+
+    private void spawned(ref CreatureContext me)
+    {
+        me.melee(on: false);
+        me.rangedMode(on: true, 30);
+    }
+
+    private void ownStep(ref CreatureContext me, Own step) {}
+}
+
+@creature("boss_lady_malande")
+struct LadyMalande
+{
+    enum slayLine = 21712, deathLine = 21715;
+    enum Own : ubyte { leash }
+    mixin CouncilMember;
+    static immutable Ability[] abilities = [
+        { label: "empoweredSmite", spell: 41471, aim: Aim.victim, first: span(0), every: span(2000, 3000) },
+        { label: "circleOfHealing", spell: 41455, aim: Aim.self, first: span(20_000), every: span(20_000) },
+        { label: "divineWrath", spell: 41472, aim: Aim.randomPlayer, first: span(10_000, 18_000),
+          every: span(16_000, 36_000) },
+        { label: "reflectiveShield", spell: 41475, aim: Aim.self, first: span(26_000, 32_000),
+          every: span(36_000, 42_000) },
+    ];
+    Abilities!abilities casts;
+
+    private void spawned(ref CreatureContext me) { me.rangedMode(on: true, 20); }
+
+    private void ownStep(ref CreatureContext me, Own step) {}
+}
+
+@creature("boss_veras_darkshadow")
+struct VerasDarkshadow
+{
+    enum slayLine = 21699, deathLine = 21703;
+    enum Own : ubyte { leash }
+    mixin CouncilMember;
+    static immutable Ability[] abilities = [
+        { label: "vanish", spell: 41476, aim: Aim.self, first: span(10_000), every: span(55_000), say: 21707 },
+    ];
+    Abilities!abilities casts;
+
+    /// Vanish: Deadly Strike with it.
+    private void castFinished(ref CreatureContext me, uint spell)
+    {
+        if (spell == 41476)
+            me.castSelf(41480, triggered: true); // Deadly Strike
+    }
+
+    private void ownStep(ref CreatureContext me, Own step) {}
+}
+
+/// Empyreal Equivalency (41333): each member a quarter of the council's health.
+@spell("spell_empyreal_equivalency") @spellIds(41333)
+struct EmpyrealEquivalency
+{
+    void on(ref SpellContext it, const ref EffectHit e) { it.setHealth(e.target, it.health(e.caster) / 4); }
+}
+
+/// Empyreal Balance (41499): each member's most health a quarter of the council's.
+@spell("spell_empyreal_balance") @spellIds(41499)
+struct EmpyrealBalance
+{
+    void on(ref SpellContext it, const ref EffectHit e) { it.setMaxHealth(e.target, it.maxHealth(e.caster) / 4); }
+}
+
+/// Gathios's Judgement (41467): his seal's judgement at his victim (its third effect's value), the seal gone.
+@spell("spell_judgement_gathios") @spellIds(41467)
+struct JudgementGathios
+{
+    void on(ref SpellContext it, const ref EffectHit e)
+    {
+        // Seal of Command: Judgement of Command (41470); Seal of Blood: Judgement of Blood (41461)
+        if (it.hasAura(e.caster, 41469))
+        {
+            it.removeAura(e.caster, 41469);
+            it.castSpell(e.caster, 41470, e.target);
+        }
+        else if (it.hasAura(e.caster, 41459))
+        {
+            it.removeAura(e.caster, 41459);
+            it.castSpell(e.caster, 41461, e.target);
+        }
+    }
+}
+
+/// Veras's Vanish (41476): as it goes, he is back by his Vanish teleport (41479).
+@spell("spell_veras_vanish") @spellIds(41476)
+struct VerasVanish
+{
+    void on(ref SpellContext it, const ref AuraEnded e)
+    {
+        if (e.effect == 0)
+            it.castSpell(e.target, 41479, e.target);
+    }
+}
+
+/// Deadly Strike (41480): each tick Deadly Poison at a random player near him.
+@spell("spell_veras_deadly_poison") @spellIds(41480)
+struct VerasDeadlyStrike
+{
+    void on(ref SpellContext it, const ref AuraTicked e)
+    {
+        EntityRef[40] players;
+        if (const n = cast(uint) it.playersNear(e.target, 100, players[]))
+            it.castSpell(e.target, 41485, players[it.random(n)]);
+    }
+}
+
+/// Deadly Poison (41485): as it runs out, Envenom at its player from Veras, who forgets all he hated.
+@spell("spell_veras_deadly_poison_tick") @spellIds(41485)
+struct VerasDeadlyPoisonTick
+{
+    void on(ref SpellContext it, const ref AuraEnded e)
+    {
+        if (e.effect != 0 || !e.expired || !e.caster)
+            return;
+        it.castSpell(e.caster, 41487, e.target);
+        EntityRef[40] players;
+        foreach (player; players[0 .. it.playersNear(e.caster, 100, players[])])
+            it.modifyThreat(e.caster, player, -100);
     }
 }
