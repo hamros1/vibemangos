@@ -13,7 +13,7 @@ import dmangos.world.events.wareffort : WarEffort, WarEffortHost;
 import dmangos.world.session.opcodes : ChatType, Language, Opcode;
 import dmangos.world.core.map : Map;
 import dmangos.world.creatures.npcdata : BroadcastText;
-import dmangos.scripting.api : ActionResult, EntityRef, GameObjectHost, Location, QuestProgress, Waypoint;
+import dmangos.scripting.api : ActionResult, EntityRef, GameObjectHost, Location, MenuOption, QuestProgress, Waypoint;
 import dmangos.world.core.context : WorldContext;
 import dmangos.world.core.map : GameObjectOnMap;
 import dmangos.world.core.scriptworld : ScriptWorld;
@@ -423,6 +423,12 @@ final class ObjectScripts
                 return ActionResult.notHere;
             c.ai.sayFor(text, target.guid);
             return ActionResult.ok;
+        }
+
+        void hostSendGossip(EntityRef player, uint textId, const(MenuOption)[] options)
+        {
+            if (auto who = map.unit(player.guid))
+                who.showScriptGossip(go.guid, textId, options, withQuests: false);
         }
 
         void hostKillCredit(EntityRef player, uint entry)

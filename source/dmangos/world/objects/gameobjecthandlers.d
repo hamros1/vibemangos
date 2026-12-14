@@ -847,6 +847,15 @@ final class ObjectUse
 
         if (index >= me.npcs.gossipItems.length)
             return;
+        if (me.npcs.scriptGossipShown) // its script's menu: the option's action is the script's
+        {
+            import dmangos.scripting.api : EntityRef, GossipSelect;
+
+            const action = me.npcs.scriptGossipActions[index];
+            me.npcs.closeGossip();
+            context.objectScripts.raiseObject(go, me.map, GossipSelect(EntityRef(me.state.guid), 0, index, action));
+            return;
+        }
         const item = me.npcs.gossipItems[index];
         // The player the source, the object the target (`Player::OnGossipSelect`).
         if (item.actionScript)

@@ -1858,11 +1858,19 @@ mixin template CreatureScripting()
         }
     }
 
-    void hostWalkPath(uint pathId, bool run)
+    void hostWalkPath(uint pathId, bool run) { walkPathFrom(pathId, run, fromTable: false); }
+
+    void hostWalkTablePath(uint pathId, bool run) { walkPathFrom(pathId, run, fromTable: true); }
+
+    uint hostAreaId() { return lore is null ? 0 : lore.zoneAndAreaAt(me.spawn.map, me.position)[1]; }
+
+    private void walkPathFrom(uint pathId, bool run, bool fromTable)
     {
         import dmangos.world.creatures.motion : WaypointGait, WaypointMovement, WaypointNode;
 
-        const(WaypointNode)[] path = lore is null ? null : lore.creaturePath(me.spawn.entry, me.spawn.guid, pathId);
+        const(WaypointNode)[] path = lore is null ? null : !fromTable
+            ? lore.creaturePath(me.spawn.entry, me.spawn.guid, pathId)
+            : lore.worldData.waypoints is null ? null : lore.worldData.waypoints.path(pathId);
         if (path.length == 0)
             return;
         if (run)

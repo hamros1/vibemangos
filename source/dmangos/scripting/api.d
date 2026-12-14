@@ -196,6 +196,7 @@ struct KilledUnit
 }
 
 /// The player whose guardian (or companion) it is killed creature `victim` within 60 yards of it (`OwnerKilledUnit`).
+/// Its owner (a player whose guardian, companion or charmed creature it is) killed `victim` (`OwnerKilledUnit`).
 struct OwnerKilledUnit { EntityRef victim; }
 
 /// It died, its last enemy `killer` (`JustDied`).
@@ -505,6 +506,8 @@ interface CreatureHost
     void hostOpenWindow(EntityRef player, NpcWindow window);
     void hostZoneUnderAttack(EntityRef attacker);
     void hostWalkPath(uint pathId, bool run);
+    void hostWalkTablePath(uint pathId, bool run);
+    uint hostAreaId();
     ActionResult hostSendHome(EntityRef creature);
 
     // The war effort:
@@ -1053,6 +1056,9 @@ struct CreatureContext
     /// path of that id instead (`creature_movement_template.PathId`). `run`: it runs where its points do not
     /// say how to go (CMaNGOS's `SetWalk(false)` before `MoveWaypoint`).
     void walkPath(uint pathId = 0, bool run = false) { host.hostWalkPath(pathId, run); }
+    /// ditto, path `pathId` of `waypoint_path`: one no creature's own (Maxx A. Million's).
+    void walkTablePath(uint pathId, bool run = false) { host.hostWalkTablePath(pathId, run); }
+    @property uint areaId() { return host.hostAreaId(); } /// The area (`AreaTable.dbc`) it is in; 0 if unknown.
 
     /// As `walkPath`, for another creature (one it summoned: a gryphon on one of its entry's paths).
     ActionResult walkPathOf(EntityRef c, uint pathId = 0, bool run = false)
@@ -1132,6 +1138,7 @@ interface GameObjectHost
     uint hostWarEffortPhase();
     void hostWarEffortGong(EntityRef player);
     ActionResult hostZoneNotice(uint text);
+    void hostSendGossip(EntityRef player, uint textId, const(MenuOption)[] options);
 }
 
 
@@ -1295,6 +1302,9 @@ struct GameObjectContext
 
     /// `broadcast_text` row `text` as a notice (`CHAT_MSG_BG_SYSTEM_NEUTRAL`) to the players in its zone.
     ActionResult zoneNotice(uint text) { return host.hostZoneNotice(text); }
+
+    /// A menu of its own to `player` under `npc_text` `textId` (`ObjectUsed`, consumed); a choice is `GossipSelect`.
+    void sendGossip(EntityRef player, uint textId, const ref GossipMenu menu) { host.hostSendGossip(player, textId, menu.options); }
 }
 
 // ---------------------------------------------------------------------------

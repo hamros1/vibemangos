@@ -154,6 +154,7 @@ dmangos.scripting.api.CreatureContext struct
 dmangos.scripting.api.CreatureContext.addThreat function FS7dmangos9scripting3api9EntityRefQBhfZEQBmQBhQBa12ActionResult creature:S7dmangos9scripting3api9EntityRef target:S7dmangos9scripting3api9EntityRef amount:f
 dmangos.scripting.api.CreatureContext.addThreat function FS7dmangos9scripting3api9EntityReffZv who:S7dmangos9scripting3api9EntityRef amount:f
 dmangos.scripting.api.CreatureContext.alive function FS7dmangos9scripting3api9EntityRefZb who:S7dmangos9scripting3api9EntityRef
+dmangos.scripting.api.CreatureContext.areaId function FNdZk
 dmangos.scripting.api.CreatureContext.armor function FkZv armor:k
 dmangos.scripting.api.CreatureContext.askDungeon function FkZi id:k
 dmangos.scripting.api.CreatureContext.attack function FS7dmangos9scripting3api9EntityRefQBhZEQBlQBgQz12ActionResult attacker:S7dmangos9scripting3api9EntityRef target:S7dmangos9scripting3api9EntityRef
@@ -289,6 +290,8 @@ dmangos.scripting.api.CreatureContext.useObject function FS7dmangos9scripting3ap
 dmangos.scripting.api.CreatureContext.victim function FNdZS7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.CreatureContext.walkPath function FkbZv pathId:k=0u run:b=false
 dmangos.scripting.api.CreatureContext.walkPathOf function FS7dmangos9scripting3api9EntityRefkbZEQBkQBfQy12ActionResult c:S7dmangos9scripting3api9EntityRef pathId:k=0u run:b=false
+dmangos.scripting.api.CreatureContext.walkPathOf function FS7dmangos9scripting3api9EntityRefkbZEQBkQBfQy12ActionResult creature:S7dmangos9scripting3api9EntityRef pathId:k=0u run:b=false
+dmangos.scripting.api.CreatureContext.walkTablePath function FkbZv pathId:k run:b=false
 dmangos.scripting.api.CreatureContext.warEffortColossusFell function FkZv colossus:k
 dmangos.scripting.api.CreatureContext.warEffortHandIn function FkkZv quest:k resource:k
 dmangos.scripting.api.CreatureContext.waypoint function FmJS7dmangos9scripting3api8WaypointZb index:m point:S7dmangos9scripting3api8Waypoint
@@ -312,6 +315,7 @@ dmangos.scripting.api.CreatureHost interface
 dmangos.scripting.api.CreatureHost.hostAddThreat function FS7dmangos9scripting3api9EntityReffZv who:S7dmangos9scripting3api9EntityRef amount:f
 dmangos.scripting.api.CreatureHost.hostAddThreatOf function FS7dmangos9scripting3api9EntityRefQBhfZEQBmQBhQBa12ActionResult creature:S7dmangos9scripting3api9EntityRef target:S7dmangos9scripting3api9EntityRef amount:f
 dmangos.scripting.api.CreatureHost.hostAlive function FS7dmangos9scripting3api9EntityRefZb who:S7dmangos9scripting3api9EntityRef
+dmangos.scripting.api.CreatureHost.hostAreaId function FZk
 dmangos.scripting.api.CreatureHost.hostArmor function FkZv armor:k
 dmangos.scripting.api.CreatureHost.hostAskDungeon function FkZi id:k
 dmangos.scripting.api.CreatureHost.hostAttackBy function FS7dmangos9scripting3api9EntityRefQBhZEQBlQBgQz12ActionResult attacker:S7dmangos9scripting3api9EntityRef target:S7dmangos9scripting3api9EntityRef
@@ -436,6 +440,7 @@ dmangos.scripting.api.CreatureHost.hostUseObject function FS7dmangos9scripting3a
 dmangos.scripting.api.CreatureHost.hostVictim function FZS7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.CreatureHost.hostWalkPath function FkbZv pathId:k run:b
 dmangos.scripting.api.CreatureHost.hostWalkPathOf function FS7dmangos9scripting3api9EntityRefkbZEQBkQBfQy12ActionResult creature:S7dmangos9scripting3api9EntityRef pathId:k run:b
+dmangos.scripting.api.CreatureHost.hostWalkTablePath function FkbZv pathId:k run:b
 dmangos.scripting.api.CreatureHost.hostWarEffortColossus function FkZv colossus:k
 dmangos.scripting.api.CreatureHost.hostWarEffortHandIn function FkkZv quest:k resource:k
 dmangos.scripting.api.CreatureHost.hostWaypoint function FmJS7dmangos9scripting3api8WaypointZb index:m point:S7dmangos9scripting3api8Waypoint
@@ -526,6 +531,7 @@ dmangos.scripting.api.GameObjectContext.questStatus function FS7dmangos9scriptin
 dmangos.scripting.api.GameObjectContext.random function FkZk below:k
 dmangos.scripting.api.GameObjectContext.sayAs function FS7dmangos9scripting3api9EntityRefkQBiZEQBmQBhQBa12ActionResult speaker:S7dmangos9scripting3api9EntityRef text:k target:S7dmangos9scripting3api9EntityRef=EntityRef(0LU)
 dmangos.scripting.api.GameObjectContext.self function FNdZS7dmangos9scripting3api9EntityRef
+dmangos.scripting.api.GameObjectContext.sendGossip function FS7dmangos9scripting3api9EntityRefkKxSQBkQBfQy10GossipMenuZv player:S7dmangos9scripting3api9EntityRef textId:k menu:xS7dmangos9scripting3api10GossipMenu
 dmangos.scripting.api.GameObjectContext.sendHome function FS7dmangos9scripting3api9EntityRefZEQBiQBdQw12ActionResult creature:S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.GameObjectContext.signal function FS7dmangos9scripting3api9EntityRefkiZEQBkQBfQy12ActionResult to:S7dmangos9scripting3api9EntityRef id:k value:i=0
 dmangos.scripting.api.GameObjectContext.signalDungeon function FkiZv id:k value:i=0
@@ -561,6 +567,7 @@ dmangos.scripting.api.GameObjectHost.hostQuestStatus function FS7dmangos9scripti
 dmangos.scripting.api.GameObjectHost.hostRandom function FkZk below:k
 dmangos.scripting.api.GameObjectHost.hostSayAs function FS7dmangos9scripting3api9EntityRefkQBiZEQBmQBhQBa12ActionResult speaker:S7dmangos9scripting3api9EntityRef text:k target:S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.GameObjectHost.hostSelf function FZS7dmangos9scripting3api9EntityRef
+dmangos.scripting.api.GameObjectHost.hostSendGossip function FS7dmangos9scripting3api9EntityRefkAxSQBkQBfQy10MenuOptionZv player:S7dmangos9scripting3api9EntityRef textId:k options:AxS7dmangos9scripting3api10MenuOption
 dmangos.scripting.api.GameObjectHost.hostSendHome function FS7dmangos9scripting3api9EntityRefZEQBiQBdQw12ActionResult creature:S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.GameObjectHost.hostSignalDungeon function FkiZv id:k value:i
 dmangos.scripting.api.GameObjectHost.hostSummon function FkS7dmangos9scripting3api8LocationkSQBhQBcQv9EntityRefZQu entry:k at:S7dmangos9scripting3api8Location despawnMs:k attack:S7dmangos9scripting3api9EntityRef

@@ -188,6 +188,8 @@ final class TestCreature : CreatureHost
     ActionResult hostWalkPathOf(EntityRef, uint, bool) { return ActionResult.ok; }
     ActionResult hostFollowOf(EntityRef, EntityRef, float, float) { return ActionResult.ok; }
     size_t hostPlayersNearby(float, EntityRef[]) { return 0; }
+    void hostWalkTablePath(uint, bool) {}
+    uint hostAreaId() { return 0; }
     ActionResult hostUnitFlagsOf(EntityRef c, uint flags, bool set)
     {
         did ~= format("flags %s +%x -%x", c.entry, set ? flags : 0, set ? 0 : flags);

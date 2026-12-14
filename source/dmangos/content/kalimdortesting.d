@@ -179,6 +179,8 @@ final class RecordingCreature : CreatureHost
     ActionResult hostWalkPathOf(EntityRef, uint, bool) { return ActionResult.ok; }
     ActionResult hostFollowOf(EntityRef, EntityRef, float, float) { return ActionResult.ok; }
     size_t hostPlayersNearby(float, EntityRef[]) { return 0; }
+    void hostWalkTablePath(uint, bool) {}
+    uint hostAreaId() { return 0; }
     ActionResult hostUnitFlagsOf(EntityRef, uint flags, bool set)
     {
         note((set ? "flags+ " : "flags- ") ~ flags.to!string);
@@ -442,6 +444,9 @@ final class RecordingObject : GameObjectHost
     {
         did ~= "notice " ~ text.to!string;
         return ActionResult.ok;
+    }    void hostSendGossip(EntityRef, uint text, const(MenuOption)[] options)
+    {
+        did ~= "gossip " ~ text.to!string ~ " " ~ options.length.to!string;
     }
 }
 

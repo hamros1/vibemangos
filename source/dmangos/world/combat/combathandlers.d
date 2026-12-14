@@ -965,6 +965,14 @@ package(dmangos.world):
         me.map.creatureDeaths.put(victim); // its dungeon's script and its respawn: the tick's deaths phase
         guardiansHearKill(victim);
         me.looting.rewardKill(victim);
+        {
+            import dmangos.scripting.api : EntityRef, OwnerKilledUnit;
+
+            // The scripts of its guardians and its charmed creature hear of it (Zeppit's blood, the Scrap Reaver).
+            foreach (c; me.map.creaturesNear(victim.position, 60))
+                if (c.alive && (c.petOwner == me.state.guid || c.summon.summoner == me.state.guid))
+                    c.ai.raiseFrom(OwnerKilledUnit(EntityRef(victim.guid)));
+        }
         // The creature's death script (`dbscripts_on_creature_death`, by entry): the creature the source, the killer the target.
         {
             import dmangos.world.creatures.dbscripts : DbScriptType;

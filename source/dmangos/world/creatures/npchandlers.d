@@ -651,11 +651,14 @@ package(dmangos.world):
 
     import dmangos.scripting.api : MenuOption;
 
-    /// A menu a creature's script built from its options, under `npc_text` `textId`.
+    /// A menu a creature's (or a game object's) script built from its options, under `npc_text` `textId`.
     package(dmangos.world) void sendScriptGossip(ulong npc, uint textId, const(MenuOption)[] options, bool withQuests)
     {
+        import dmangos.world.objects.gameobject : GameObject;
+
         auto creature = context.npcFor(me.map.findObject(npc));
-        if (creature is null)
+        auto go = creature is null ? cast(GameObject) me.map.findObject(npc) : null;
+        if (creature is null && go is null)
             return;
         gossipMenuId = 0;
         gossipItems = null;
@@ -670,9 +673,17 @@ package(dmangos.world):
         }
         scriptGossipShown = true;
         me.quests.questMenu = null;
+        ServerGossipMessage message;
+        if (go !is null) // a game object's: its text, no quests (`go_manaforge_control_console`)
+        {
+            message.guid = go.guid;
+            message.textId = textId ? textId : defaultGossipMessage;
+            foreach (i, ref item; gossipItems)
+                message.items ~= GossipMessageItem(index: cast(uint) i, icon: cast(ubyte) item.icon, message: item.message);
+            return me.send(message);
+        }
         if (withQuests && (creature.npcValues.get!UNIT_NPC_FLAGS & NpcFlag.questGiver))
             me.quests.prepareMenu(me.quests.giverOf(creature));
-        ServerGossipMessage message;
         message.guid = creature.guid;
         message.textId = textId ? textId : creature.gossipMenu
             ? gossipTextId(creature.gossipMenu, creature)

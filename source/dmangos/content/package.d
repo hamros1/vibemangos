@@ -121,6 +121,9 @@ static import dmangos.content.hellfireexorcism;
 static import dmangos.content.zangarmarsh;
 static import dmangos.content.terokkar;
 static import dmangos.content.nagrand;
+static import dmangos.content.netherstorm;
+static import dmangos.content.netherstormultris;
+static import dmangos.content.netherstormsocrethar;
 static import dmangos.content.itemeffects;
 static import dmangos.content.scourgeinvasion;
 static import dmangos.content.wareffort; // the war effort
@@ -140,6 +143,8 @@ version (ClientTbc) private alias tbcInstances = AliasSeq!(dmangos.content.rampa
     dmangos.content.magistersterrace, dmangos.content.magistersdelrissa, dmangos.content.magisterskael,
     dmangos.content.tbcworld, dmangos.content.hellfirepeninsula, dmangos.content.hellfireexorcism,
     dmangos.content.zangarmarsh, dmangos.content.terokkar, dmangos.content.nagrand);
+    dmangos.content.zangarmarsh, dmangos.content.netherstorm, dmangos.content.netherstormultris,
+    dmangos.content.netherstormsocrethar);
 else private alias tbcInstances = AliasSeq!();
 
 alias scriptModules = AliasSeq!(tbcInstances, dmangos.content.scourgeinvasion, dmangos.content.deadmines, dmangos.content.westfall, dmangos.content.spells,
