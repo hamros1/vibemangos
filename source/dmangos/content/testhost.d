@@ -26,6 +26,7 @@ final class TestCreature : CreatureHost
     QuestProgress progress = QuestProgress.incomplete;
     QuestProgress[uint] questProgress; /// of some quests (others: `progress`)
     EntityRef[uint] nearby;       /// creatures (and objects) near it, by entry
+    Location[ulong] located;      /// where `hostLocationOf` finds each creature of these (the rest: nowhere)
     uint summons;
     uint health = 100;
     uint faction;
@@ -157,13 +158,20 @@ final class TestCreature : CreatureHost
     ActionResult hostFactionOf(EntityRef c, uint f) { note("faction of", c.entry, f); return ActionResult.ok; }
     ActionResult hostUnitFlagsOf(EntityRef c, uint flags, bool) { note("flags of", c.entry, flags); return ActionResult.ok; }
     ActionResult hostStandStateOf(EntityRef c, StandState s) { note("stand of", c.entry, cast(uint) s); return ActionResult.ok; }
+    ActionResult hostWalkPathOf(EntityRef c, uint path, bool) { note("path of", c.entry, path); return ActionResult.ok; }
     void hostFollow(EntityRef leader, float, float) { note(leader ? "follow" : "unfollow"); }
     ActionResult hostCastAs(EntityRef c, uint spell, EntityRef, bool) { note("cast as", c.entry, spell); return ActionResult.ok; }
     ActionResult hostObjectUsable(EntityRef, bool) { return ActionResult.ok; }
     uint hostEntryOf(EntityRef who) { return who.entry; }
     void hostGroupQuestEvent(EntityRef, uint quest) { note("group event", quest); }
     bool hostSpellDestination(uint, out Location) { return false; }
-    bool hostLocationOf(EntityRef, out Location) { return false; }
+    bool hostLocationOf(EntityRef who, out Location at)
+    {
+        if (who.guid !in located)
+            return false;
+        at = located[who.guid];
+        return true;
+    }
     void hostEmoteState(uint emote) { note("emote state", emote); }
     void hostPlaySound(uint sound, bool music) { note("sound", sound); }
     void hostNoThreat(bool on) { note("no threat", on); }

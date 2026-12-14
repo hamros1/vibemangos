@@ -185,6 +185,7 @@ final class TestCreature : CreatureHost
     bool hostLocationOf(EntityRef, out Location where) { where = at; return true; }
     ActionResult hostFactionOf(EntityRef c, uint f) { did ~= format("faction %s %s", c.entry, f); return ActionResult.ok; }
     ActionResult hostStandStateOf(EntityRef, StandState) { return ActionResult.ok; }
+    ActionResult hostWalkPathOf(EntityRef, uint, bool) { return ActionResult.ok; }
     ActionResult hostUnitFlagsOf(EntityRef c, uint flags, bool set)
     {
         did ~= format("flags %s +%x -%x", c.entry, set ? flags : 0, set ? 0 : flags);

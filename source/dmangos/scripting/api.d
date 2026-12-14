@@ -445,6 +445,7 @@ interface CreatureHost
     ActionResult hostFactionOf(EntityRef creature, uint faction);
     ActionResult hostUnitFlagsOf(EntityRef creature, uint flags, bool set);
     ActionResult hostStandStateOf(EntityRef creature, StandState state);
+    ActionResult hostWalkPathOf(EntityRef creature, uint pathId, bool run);
     void hostFollow(EntityRef leader, float distance, float angle);
     ActionResult hostCastAs(EntityRef caster, uint spell, EntityRef target, bool triggered);
     ActionResult hostObjectUsable(EntityRef object, bool usable);
@@ -1047,6 +1048,12 @@ struct CreatureContext
     /// path of that id instead (`creature_movement_template.PathId`). `run`: it runs where its points do not
     /// say how to go (CMaNGOS's `SetWalk(false)` before `MoveWaypoint`).
     void walkPath(uint pathId = 0, bool run = false) { host.hostWalkPath(pathId, run); }
+
+    /// As `walkPath`, for another creature (one it summoned: a gryphon on one of its entry's paths).
+    ActionResult walkPathOf(EntityRef creature, uint pathId = 0, bool run = false)
+    {
+        return host.hostWalkPathOf(creature, pathId, run);
+    }
 
     /// It (or another creature here) not fighting goes back where it belongs, and moves as it did
     /// before (`EnterEvadeMode` out of a fight, `MoveTargetedHome`).

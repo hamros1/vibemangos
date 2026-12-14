@@ -286,6 +286,7 @@ dmangos.scripting.api.CreatureContext.unlearnSpell function FS7dmangos9scripting
 dmangos.scripting.api.CreatureContext.useObject function FS7dmangos9scripting3api9EntityRefZEQBiQBdQw12ActionResult object:S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.CreatureContext.victim function FNdZS7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.CreatureContext.walkPath function FkbZv pathId:k=0u run:b=false
+dmangos.scripting.api.CreatureContext.walkPathOf function FS7dmangos9scripting3api9EntityRefkbZEQBkQBfQy12ActionResult creature:S7dmangos9scripting3api9EntityRef pathId:k=0u run:b=false
 dmangos.scripting.api.CreatureContext.warEffortColossusFell function FkZv colossus:k
 dmangos.scripting.api.CreatureContext.warEffortHandIn function FkkZv quest:k resource:k
 dmangos.scripting.api.CreatureContext.waypoint function FmJS7dmangos9scripting3api8WaypointZb index:m point:S7dmangos9scripting3api8Waypoint
@@ -430,6 +431,7 @@ dmangos.scripting.api.CreatureHost.hostUnlearnSpell function FS7dmangos9scriptin
 dmangos.scripting.api.CreatureHost.hostUseObject function FS7dmangos9scripting3api9EntityRefZEQBiQBdQw12ActionResult object:S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.CreatureHost.hostVictim function FZS7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.CreatureHost.hostWalkPath function FkbZv pathId:k run:b
+dmangos.scripting.api.CreatureHost.hostWalkPathOf function FS7dmangos9scripting3api9EntityRefkbZEQBkQBfQy12ActionResult creature:S7dmangos9scripting3api9EntityRef pathId:k run:b
 dmangos.scripting.api.CreatureHost.hostWarEffortColossus function FkZv colossus:k
 dmangos.scripting.api.CreatureHost.hostWarEffortHandIn function FkkZv quest:k resource:k
 dmangos.scripting.api.CreatureHost.hostWaypoint function FmJS7dmangos9scripting3api8WaypointZb index:m point:S7dmangos9scripting3api8Waypoint

@@ -194,6 +194,7 @@ version (ClientTbc)
         import dmangos.world.tests.realrules_sunwell : checkSunwell;
         import dmangos.world.tests.realrules_botanica : checkBotanica;
         import dmangos.world.tests.realrules_magistersterrace : checkMagistersTerrace;
+        import dmangos.world.tests.realrules_hellfire : checkHellfire;
 
         dungeonChecks = [
             "ramparts": &checkRamparts, "bloodfurnace": &checkBloodFurnace, "shatteredhalls": &checkShatteredHalls,
@@ -206,6 +207,7 @@ version (ClientTbc)
             "zulaman": &checkZulAman,
             "sunwell": &checkSunwell,
             "botanica": &checkBotanica, "magistersterrace": &checkMagistersTerrace,
+            "hellfire": &checkHellfire,
         ];
     }
 

@@ -176,6 +176,7 @@ final class RecordingCreature : CreatureHost
         return ActionResult.ok;
     }
     ActionResult hostStandStateOf(EntityRef, StandState) { return ActionResult.ok; }
+    ActionResult hostWalkPathOf(EntityRef, uint, bool) { return ActionResult.ok; }
     ActionResult hostUnitFlagsOf(EntityRef, uint flags, bool set)
     {
         note((set ? "flags+ " : "flags- ") ~ flags.to!string);

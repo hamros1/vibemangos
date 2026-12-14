@@ -1273,6 +1273,15 @@ mixin template CreatureScripting()
         return ActionResult.ok;
     }
 
+    ActionResult hostWalkPathOf(EntityRef creature, uint pathId, bool run)
+    {
+        auto who = scriptCreature(creature);
+        if (who is null || !who.alive)
+            return ActionResult.notHere;
+        who.ai.hostWalkPath(pathId, run);
+        return ActionResult.ok;
+    }
+
     ActionResult hostUnitFlagsOf(EntityRef creature, uint flags, bool set)
     {
         auto who = scriptCreature(creature);
