@@ -17,6 +17,7 @@ import dmangos.world.creatures.creature : Creature;
 import dmangos.world.data.clientdata : ClientData;
 import dmangos.world.data.database : MemoryWorldDatabase, WorldAccount;
 import dmangos.world.data.worlddata : WorldData;
+import dmangos.world.spells : SpellInfo;
 import dmangos.scripting.api : EncounterState, EntityRef;
 import dmangos.world.objects.gameobject : GameObject;
 import dmangos.world.objects.movement : Position;
@@ -63,11 +64,23 @@ class Party
     MonoTime now;
     CombatLog log;
     bool keepAtFullHealth;
+    /// With `keepAtFullHealth`, a lasting aura of a million more health on each player too (Fel Rage's, 40604, made
+    /// larger): kept when the player's stats are worked out again (as any aura lands), so no blow in that update can
+    /// kill. (Not by default: the checks before it hold on the random numbers drawn without it.)
+    bool lastingHealth;
+    private SpellInfo toughness;
 
-    this(WorldData data, ClientData client, uint mapId, Position at, bool heroic = false, ubyte level = 70, ubyte thirdClass = 1,
+    this(WorldData data, ClientData client, uint mapId, Position at, bool heroic = false, ubyte level = 70,
+        ubyte thirdClass = 1,
         ubyte thirdRace = 1, ubyte thirdLevel = 0)
     {
         auto db = new MemoryWorldDatabase;
+        if (const health = data.spells.spell(40604))
+        {
+            toughness = *health;
+            toughness.basePoints = [1_000_000, 0, 0];
+            toughness.baseDice = [0, 0, 0];
+        }
         world = new WorldContext(WorldConfig.init, db, data, client);
         log = new CombatLog;
         world.playerRelay = log;
@@ -136,9 +149,18 @@ class Party
 
     private void fillHealth(WorldSession session)
     {
+        import dmangos.world.spells.auraapplication : applyAura;
+        import dmangos.world.spells.caster : Caster;
+
         auto player = session.character.state;
-        player.values.setMaxHealth(1_000_000u);
-        player.values.setHealth(1_000_000u);
+        if (lastingHealth && toughness.id != 0 && player.auras.find(toughness.id) is null)
+        {
+            auto caster = Caster.of(session.character);
+            applyAura(caster, &toughness, 0, map.unit(player.guid), 0);
+        }
+        if (!lastingHealth || player.values.maxHealth < 1_000_000u)
+            player.values.setMaxHealth(1_000_000u);
+        player.values.setHealth(player.values.maxHealth);
     }
 
     void move(size_t index, Position at)

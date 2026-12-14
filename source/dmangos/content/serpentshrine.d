@@ -1,4 +1,4 @@
-/// Serpentshrine Cavern (map 548): Hydross the Unstable.
+/// Serpentshrine Cavern (map 548): Hydross the Unstable, Morogrim Tidewalker, Fathom-Lord Karathress.
 ///
 /// Facts from CMaNGOS-tbc's `instance_serpent_shrine` and `boss_hydross_the_unstable` (his spell lists 2121601-3 in
 /// the world database), and 2.4.3's Spell.dbc (each spell below is there, and in 3.3.5a's, but for the spawns'
@@ -24,7 +24,7 @@ import dmangos.scripting;
 enum : uint
 {
     hydross = 21216, lurker = 21217, leotheras = 21215, karathress = 21214, morogrim = 21213, vashj = 21212,
-    pureSpawn = 22035, taintedSpawn = 22036, beamHelper = 21933, fieldHelper = 21934,
+    pureSpawn = 22035, taintedSpawn = 22036, beamHelper = 21933, fieldHelper = 21934, murloc = 21920,
 }
 
 /// The fights, in the order of their states.
@@ -252,5 +252,437 @@ struct SpawnOfHydross
     {
         me.reactState(Reaction.aggressive);
         me.zoneCombat();
+    }
+}
+
+/// Morogrim Tidewalker's room: CMaNGOS's leash, west and east of it.
+private bool beyondTidewalkerLeash(Location at)
+{
+    return at.x < 304.12f || at.x > 457.35f;
+}
+
+/// Where the Earthquake's murlocs come from (his summoning spells' places in the world database, 37766-39822:
+/// six from the north, six from the south).
+private immutable Location[12] murlocPlaces = [
+    Location(266, -707, -2.91667, 5.34071), Location(260, -712, -2.91667, 5.34071),
+    Location(254, -719, -2.91667, 5.34071), Location(260, -704, -2.91667, 5.11381),
+    Location(253, -707, -2.91667, 5.2709), Location(250, -708, -2.91667, 5.14872),
+    Location(528, -699, -6.91667, 3.9968), Location(534, -706, -6.91667, 3.9968),
+    Location(540, -700, -6.91667, 4.32842), Location(535, -695, -6.91667, 4.01426),
+    Location(533, -691, -6.91667, 4.31096), Location(529, -691, -6.91667, 4.31096),
+];
+
+/// The four Watery Graves, one for each player sent (each its own place).
+private immutable uint[4] graves = [37850, 38023, 38024, 38025];
+/// The four Water Globules' summoning spells.
+private immutable uint[4] globules = [37854, 37858, 37860, 37861];
+
+@creature("boss_morogrim_tidewalker")
+struct MorogrimTidewalker
+{
+    enum Phase : ubyte { graves, globules }
+    Phases!Phase phase;
+    static immutable Ability[] abilities = [
+        { label: "earthquake", spell: 37764, aim: Aim.self, first: span(40_000), every: span(50_000) },
+        { label: "tidalWave", spell: 37730, aim: Aim.self, first: span(10_000, 15_000), every: span(20_000, 25_000) },
+    ];
+    Abilities!abilities casts;
+    // own timers: the Watery Graves (four players sent, each to its own grave, not one spell's targets) and the
+    // globules (four summoning spells at once), each with its lines; his room's leash.
+    enum Step : ubyte { graves, globules, leash }
+    Schedule!Step steps;
+
+    void on(ref CreatureContext me, const ref Reset e)
+    {
+        phase.go(this, me, Phase.graves);
+        steps.clear();
+        if (!me.hasAura(me.self, 18943))
+            me.castSelf(18943, triggered: true); // Double Attack
+    }
+
+    void on(ref CreatureContext me, const ref EnteredCombat e)
+    {
+        me.sayText(20931); // "Flood of the deep, take you!"
+        steps.after(Step.graves, 30.seconds);
+        steps.after(Step.leash, 1.seconds);
+    }
+
+    void on(ref CreatureContext me, const ref KilledUnit e)
+    {
+        if (e.victim.isPlayer)
+            me.sayText(20937 + me.random(3));
+    }
+
+    void on(ref CreatureContext me, const ref Died e) { me.sayText(20940); } // "Great currents of... Ageon..."
+
+    void on(ref CreatureContext me, const ref Damaged e)
+    {
+        if (phase.now == Phase.graves && e.after < 25)
+        {
+            phase.go(this, me, Phase.globules);
+            steps.cancel(Step.graves);
+            steps.after(Step.globules, 0.seconds);
+        }
+    }
+
+    void on(ref CreatureContext me, const ref CreatureCastFinished e)
+    {
+        if (e.spell != 37764)
+            return;
+        me.sayText(20700); // "The violent earthquake has alerted nearby Murlocs!"
+        me.sayText(20933 + me.random(2));
+        foreach (at; murlocPlaces)
+            me.summon(murloc, at, 0, me.randomTarget());
+    }
+
+    void on(ref CreatureContext me, Step step)
+    {
+        final switch (step)
+        {
+        case Step.graves:
+            sendToGraves(me);
+            steps.after(Step.graves, 30.seconds);
+            break;
+        case Step.globules:
+            me.sayText(20935 + me.random(2));
+            me.sayText(20703); // "%s summons watery globules!"
+            foreach (spell; globules)
+                me.castSelf(spell, triggered: true);
+            steps.after(Step.globules, 25.seconds);
+            break;
+        case Step.leash:
+            if (beyondTidewalkerLeash(me.location))
+                return me.evade();
+            steps.after(Step.leash, 1.seconds);
+            break;
+        }
+    }
+
+    /// Up to four players, not his victim, each to its own Watery Grave.
+    private void sendToGraves(ref CreatureContext me)
+    {
+        EntityRef[40] near;
+        EntityRef[4] chosen;
+        size_t n;
+        const victim = me.victim;
+        foreach (p; near[0 .. me.playersNear(100, near[])])
+            if (p != victim && n < chosen.length)
+                chosen[n++] = p;
+        if (n == 0)
+            return;
+        foreach (i; 1 .. n) // (in a random order: each its own grave)
+        {
+            const j = me.random(cast(uint) i + 1);
+            const swap = chosen[i];
+            chosen[i] = chosen[j];
+            chosen[j] = swap;
+        }
+        me.sayText(20701); // "%s sends his enemies to their watery graves!"
+        foreach (i, p; chosen[0 .. n])
+            me.castSpell(graves[i], p, triggered: true);
+    }
+}
+
+/// A Water Globule: it drifts after a player, a new one every seven to ten seconds, and within five yards of any
+/// bursts on it (Freeze) and is gone.
+@creature("mob_water_globule")
+struct WaterGlobule
+{
+    // own timers: its new target; its bursting (within five yards).
+    enum Step : ubyte { retarget, burst }
+    Schedule!Step steps;
+
+    void on(ref CreatureContext me, const ref Spawned e)
+    {
+        me.zoneCombat();
+        steps.after(Step.retarget, 2.seconds);
+        steps.after(Step.burst, 500.msecs);
+    }
+
+    void on(ref CreatureContext me, Step step)
+    {
+        final switch (step)
+        {
+        case Step.retarget:
+            EntityRef[40] near;
+            const n = me.playersNear(100, near[]);
+            if (n > 0)
+            {
+                me.resetThreat();
+                const target = near[me.random(cast(uint) n)];
+                me.addThreat(target, 3_000_000);
+                me.attack(target);
+            }
+            steps.after(Step.retarget, (7000 + me.random(3001)).msecs);
+            break;
+        case Step.burst:
+            EntityRef[1] near;
+            if (me.playersNear(5, near[]) > 0)
+            {
+                me.castSpell(37871, near[0], triggered: true); // Freeze
+                me.despawn();
+                return;
+            }
+            steps.after(Step.burst, 500.msecs);
+            break;
+        }
+    }
+}
+
+/// Fathom-Lord Karathress's room: CMaNGOS's leash, north and south of it (his and his guards').
+private bool beyondKarathressLeash(Location at)
+{
+    return at.y > -425.0f || at.y < -624.0f;
+}
+
+/// Each guard's own room leash, each second.
+private mixin template KarathressLeash()
+{
+    void leashCheck(ref CreatureContext me)
+    {
+        if (me.inCombat && beyondKarathressLeash(me.location))
+            me.evade();
+    }
+}
+
+@creature("boss_fathomlord_karathress")
+struct Karathress
+{
+    static immutable Ability[] abilities = [
+        { label: "cataclysmicBolt", spell: 38441, aim: Aim.randomManaUser, first: span(10_000), every: span(10_000) },
+        { label: "searNova", spell: 38445, aim: Aim.self, first: span(20_000, 30_000), every: span(20_000, 30_000) },
+        { label: "enrage", spell: 24318, aim: Aim.self, first: span(600_000) },
+    ];
+    Abilities!abilities casts;
+    bool blessed;
+    // own timers: his room's leash.
+    enum Step : ubyte { leash }
+    Schedule!Step steps;
+
+    void on(ref CreatureContext me, const ref Reset e)
+    {
+        blessed = false;
+        steps.clear();
+    }
+
+    void on(ref CreatureContext me, const ref EnteredCombat e)
+    {
+        me.sayText(20000); // "Guards, attention! We have visitors...."
+        steps.after(Step.leash, 1.seconds);
+    }
+
+    void on(ref CreatureContext me, const ref KilledUnit e)
+    {
+        if (e.victim.isPlayer)
+            me.sayText(20001 + me.random(3));
+    }
+
+    void on(ref CreatureContext me, const ref Died e) { me.sayText(20004); } // "Her... excellency... awaits."
+
+    /// Under three quarters each living guard stops and blesses him (Blessing of the Tides).
+    void on(ref CreatureContext me, const ref Damaged e)
+    {
+        if (blessed || e.after >= 75)
+            return;
+        blessed = true;
+        bool any;
+        foreach (guard; karathressGuards)
+        {
+            const g = me.creatureNearby(guard, 100);
+            if (g == EntityRef.init || !me.alive(g))
+                continue;
+            me.interrupt(g);
+            any |= me.castAs(g, 38449, me.self) == ActionResult.ok;
+        }
+        if (any)
+            me.sayText(19854); // "Your overconfidence will be your undoing! Guards, lend me your strength!"
+    }
+
+    void on(ref CreatureContext me, Step step)
+    {
+        if (me.inCombat && beyondKarathressLeash(me.location))
+            return me.evade();
+        steps.after(Step.leash, 1.seconds);
+    }
+}
+
+private immutable uint[3] karathressGuards = [21966, 21965, 21964]; // Sharkkis, Tidalvess, Caribdis
+
+/// A guard's death: its power on Karathress (an aura casting one of its spells now and then) and his line.
+private void guardFalls(ref CreatureContext me, uint power, uint line)
+{
+    me.castSelf(power, triggered: true);
+    const lord = me.creatureNearby(karathress, 100);
+    if (lord != EntityRef.init && me.alive(lord))
+        me.sayAs(lord, line);
+}
+
+@creature("boss_fathomguard_sharkkis")
+struct Sharkkis
+{
+    static immutable Ability[] abilities = [
+        { label: "hurlTrident", spell: 38374, aim: Aim.randomPlayer, first: span(2500), every: span(5000) },
+        { label: "leechingThrow", spell: 29436, aim: Aim.randomManaUser, first: span(20_000), every: span(20_000) },
+        { label: "beastWithin", spell: 38373, aim: Aim.self, first: span(30_000), every: span(30_000) },
+        { label: "multiToss", spell: 38366, aim: Aim.randomPlayer, first: span(7000, 11_000),
+          every: span(7000, 12_000) },
+    ];
+    Abilities!abilities casts;
+    // own timers: his room's leash; his pet (a Fathom Lurker or a Fathom Sporebat), again thirty seconds after it
+    // died.
+    enum Step : ubyte { leash, pet }
+    Schedule!Step steps;
+    mixin KarathressLeash;
+
+    void on(ref CreatureContext me, const ref EnteredCombat e)
+    {
+        steps.after(Step.leash, 1.seconds);
+        steps.after(Step.pet, 10.seconds);
+    }
+    void on(ref CreatureContext me, const ref Reset e) { steps.clear(); }
+    void on(ref CreatureContext me, const ref Died e) { guardFalls(me, 38455, 19643); }
+    void on(ref CreatureContext me, const ref SummonedDied e) { steps.after(Step.pet, 30.seconds); }
+
+    void on(ref CreatureContext me, Step step)
+    {
+        final switch (step)
+        {
+        case Step.leash:
+            leashCheck(me);
+            steps.after(Step.leash, 1.seconds);
+            break;
+        case Step.pet:
+            if (me.castSelf(me.random(2) ? 38433 : 38431) != ActionResult.ok)
+                steps.after(Step.pet, 1.seconds);
+            break;
+        }
+    }
+}
+
+@creature("boss_fathomguard_tidalvess")
+struct Tidalvess
+{
+    static immutable Ability[] abilities = [
+        { label: "frostShock", spell: 38234, aim: Aim.victim, first: span(25_000), every: span(25_000, 30_000) },
+    ];
+    Abilities!abilities casts;
+    // own timers: his room's leash; a totem of one of the three kinds at random.
+    enum Step : ubyte { leash, totem }
+    Schedule!Step steps;
+    mixin KarathressLeash;
+
+    void on(ref CreatureContext me, const ref EnteredCombat e)
+    {
+        steps.after(Step.leash, 1.seconds);
+        steps.after(Step.totem, (20_000 + me.random(2001)).msecs);
+    }
+    void on(ref CreatureContext me, const ref Reset e) { steps.clear(); }
+    void on(ref CreatureContext me, const ref Died e) { guardFalls(me, 38452, 19645); }
+
+    void on(ref CreatureContext me, Step step)
+    {
+        final switch (step)
+        {
+        case Step.leash:
+            leashCheck(me);
+            steps.after(Step.leash, 1.seconds);
+            break;
+        case Step.totem:
+            static immutable uint[3] totems = [38236, 38304, 38306]; // Spitfire, Earthbind, Poison Cleansing
+            if (me.castSelf(totems[me.random(3)]) == ActionResult.ok)
+                steps.after(Step.totem, (16_000 + me.random(10_001)).msecs);
+            else
+                steps.after(Step.totem, 1.seconds);
+            break;
+        }
+    }
+}
+
+@creature("boss_fathomguard_caribdis")
+struct Caribdis
+{
+    static immutable Ability[] abilities = [
+        { label: "waterBoltVolley", spell: 38335, aim: Aim.self, first: span(35_000), every: span(30_000) },
+        { label: "tidalSurge", spell: 38358, aim: Aim.self, first: span(15_000, 20_000), every: span(15_000, 20_000) },
+        { label: "cyclone", spell: 38337, aim: Aim.randomPlayer, first: span(10_000, 15_000),
+          every: span(45_000, 60_000) },
+    ];
+    Abilities!abilities casts;
+    // own timers: his room's leash; Healing Wave on the first of the four under half.
+    enum Step : ubyte { leash, heal }
+    Schedule!Step steps;
+    mixin KarathressLeash;
+
+    void on(ref CreatureContext me, const ref EnteredCombat e)
+    {
+        steps.after(Step.leash, 1.seconds);
+        steps.after(Step.heal, 20.seconds);
+    }
+    void on(ref CreatureContext me, const ref Reset e) { steps.clear(); }
+    void on(ref CreatureContext me, const ref Died e) { guardFalls(me, 38451, 19644); }
+
+    void on(ref CreatureContext me, Step step)
+    {
+        final switch (step)
+        {
+        case Step.leash:
+            leashCheck(me);
+            steps.after(Step.leash, 1.seconds);
+            break;
+        case Step.heal:
+            static immutable uint[4] healed = [karathress, 21964, 21966, 21965];
+            foreach (entry; healed)
+            {
+                const who = entry == 21964 ? me.self : me.creatureNearby(entry, 100);
+                if (who != EntityRef.init && me.alive(who) && me.healthPercentOf(who) < 50
+                        && me.castSpell(38330, who) == ActionResult.ok)
+                {
+                    steps.after(Step.heal, (12_000 + me.random(10_001)).msecs);
+                    return;
+                }
+            }
+            steps.after(Step.heal, 1.seconds);
+            break;
+        }
+    }
+}
+
+/// Caribdis's Cyclone: its water and its whirling (throwing those it reaches), in the fight at once, after one
+/// player and, every ten seconds, another.
+@creature("npc_caribdis_cyclone")
+struct CaribdisCyclone
+{
+    // own timers: its next player.
+    enum Step : ubyte { pick }
+    Schedule!Step steps;
+
+    void on(ref CreatureContext me, const ref Spawned e)
+    {
+        me.castSelf(38464, triggered: true);
+        me.castSelf(38497, triggered: true);
+        me.castSelf(38516, triggered: true);
+        me.zoneCombat();
+        steps.after(Step.pick, 0.seconds);
+    }
+    void on(ref CreatureContext me, Step step)
+    {
+        const target = me.selectTarget(Pick.random, PickFilter.player | PickFilter.notVictim);
+        if (target != EntityRef.init)
+        {
+            me.addThreat(target, 1_000_000);
+            me.attack(target);
+        }
+        steps.after(Step.pick, 10.seconds);
+    }
+}
+
+/// Caribdis's Tidal Surge: each it hits is thrown and then frozen (38353's knockback and stuns).
+@spell("spell_tidal_surge_caribdis") @spellIds(38358)
+struct TidalSurge
+{
+    void on(ref SpellContext spell, const ref EffectHit e)
+    {
+        if (e.effect == 1)
+            spell.castSpell(e.target, 38353, e.target);
     }
 }

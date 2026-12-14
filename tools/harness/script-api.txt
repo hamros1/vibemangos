@@ -37,6 +37,7 @@ dmangos.scripting.abilities.Aim enum
 dmangos.scripting.abilities.Aim.farthest enum member = 6
 dmangos.scripting.abilities.Aim.nearest enum member = 5
 dmangos.scripting.abilities.Aim.random enum member = 2
+dmangos.scripting.abilities.Aim.randomManaUser enum member = 9
 dmangos.scripting.abilities.Aim.randomNotVictim enum member = 4
 dmangos.scripting.abilities.Aim.randomPlayer enum member = 3
 dmangos.scripting.abilities.Aim.secondThreat enum member = 7

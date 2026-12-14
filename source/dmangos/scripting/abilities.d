@@ -115,6 +115,7 @@ enum Aim : ubyte
     farthest,
     secondThreat,    /// the second most hated
     topThreat,       /// the most hated
+    randomManaUser,  /// a player with mana but its victim (CMaNGOS's `SELECT_FLAG_POWER_MANA`)
 }
 
 /// One ability of a script.
@@ -329,6 +330,8 @@ EntityRef aimAt(ref CreatureContext me, Aim aim)
     case Aim.farthest: return me.selectTarget(Pick.farthest);
     case Aim.secondThreat: return me.selectTarget(Pick.topThreat, 0, 1);
     case Aim.topThreat: return me.selectTarget(Pick.topThreat);
+    case Aim.randomManaUser:
+        return me.selectTarget(Pick.random, PickFilter.player | PickFilter.notVictim | PickFilter.manaUser);
     }
 }
 
