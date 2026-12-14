@@ -167,8 +167,7 @@ version (ClientTbc) private alias tbcInstances = AliasSeq!(
     dmangos.content.karazhannetherspite, dmangos.content.gruulslair, dmangos.content.magtheridonslair,
     dmangos.content.serpentshrine, dmangos.content.theeye, dmangos.content.blacktemple,
     dmangos.content.blacktempleillidan, dmangos.content.blacktempletrash, dmangos.content.brewfest,
-    dmangos.content.midsummer, dmangos.content.kruul, dmangos.content.hallowsend,
-    dmangos.content.childrensweek,
+    dmangos.content.midsummer, dmangos.content.kruul, dmangos.content.hallowsend, dmangos.content.childrensweek,
     dmangos.content.hyjal, dmangos.content.hyjalbosses, dmangos.content.hyjalarchimonde, dmangos.content.zulaman,
     dmangos.content.zulamanbosses, dmangos.content.zulamanprisoners, dmangos.content.zulamanzuljin,
     dmangos.content.sunwell, dmangos.content.sunwellkalecgos, dmangos.content.sunwellfelmyst,
@@ -179,10 +178,8 @@ version (ClientTbc) private alias tbcInstances = AliasSeq!(
     dmangos.content.netherstormultris, dmangos.content.netherstormsocrethar, dmangos.content.bladesedge,
     dmangos.content.bladesedgeogrila, dmangos.content.shadowmoon, dmangos.content.shadowmoonbattle,
     dmangos.content.outlandbosses, dmangos.content.shattrath, dmangos.content.tbcspellsa, dmangos.content.tbcspellsb,
-    dmangos.content.tbcspellsc);
-    dmangos.content.outlandbosses, dmangos.content.shattrath, dmangos.content.eversong, dmangos.content.ghostlands,
-    dmangos.content.queldanas, dmangos.content.bloodmyst, dmangos.content.mulgore, dmangos.content.undercity,
-    dmangos.content.oldworldtbc);
+    dmangos.content.tbcspellsc, dmangos.content.eversong, dmangos.content.ghostlands, dmangos.content.queldanas,
+    dmangos.content.bloodmyst, dmangos.content.mulgore, dmangos.content.undercity, dmangos.content.oldworldtbc);
 else private alias tbcInstances = AliasSeq!();
 
 alias scriptModules = AliasSeq!(tbcInstances, dmangos.content.scourgeinvasion, dmangos.content.deadmines, dmangos.content.westfall, dmangos.content.spells,
