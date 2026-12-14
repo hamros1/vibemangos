@@ -2188,4 +2188,36 @@ mixin template CreatureScripting()
             if (const row = session.env.clientData.charTitles.lookup(title))
                 session.honor.learnTitle(row.bitIndex);
     }
+
+    bool hostGameEventActive(uint id, bool holiday)
+    {
+        if (lore is null || lore.worldData.npcs is null)
+            return false;
+        const conditions = lore.worldData.npcs.conditions;
+        auto active = holiday ? conditions.holidayActive : conditions.eventActive;
+        return active !is null && active(id);
+    }
+
+    ubyte hostGender()
+    {
+        import dmangos.world.objects.updatefields : UNIT_FIELD_BYTES_0;
+
+        return me.values.getByte!UNIT_FIELD_BYTES_0(2);
+    }
+
+    ActionResult hostWhisper(uint text, EntityRef player)
+    {
+        import dmangos.protocol.chat : monsterChatPacket;
+        import dmangos.world.session.opcodes : ChatType, Language;
+
+        const row = lore is null || world_ is null ? null : lore.broadcastText(text);
+        if (row is null)
+            return ActionResult.failed;
+        auto other = world_.unit(player.guid);
+        if (!other)
+            return ActionResult.notHere;
+        other.tell(monsterChatPacket(ChatType.CHAT_MSG_MONSTER_WHISPER, me.guid, me.template_.name, row.text(female: false),
+            Language.LANG_UNIVERSAL, player.guid));
+        return ActionResult.ok;
+    }
 }

@@ -402,6 +402,30 @@ final class ScriptHooks
                 other.flushPlayerChanges();
             }
         }
+
+        bool hostUseObjectNear(uint entry, Location at, float range)
+        {
+            import dmangos.world.objects.gameobject : GameObject, GoLootState;
+            import dmangos.world.objects.movement : Position;
+            import dmangos.world.objects.scriptrunner : ObjectScripts;
+
+            if (me.map is null)
+                return false;
+            const guid = ObjectScripts.nearestGameObject(me.map, Position(at.x, at.y, at.z), entry, range);
+            auto go = guid ? cast(GameObject) me.map.findObject(guid) : null;
+            if (go is null || go.lootState != GoLootState.ready)
+                return false;
+            go.useDoorOrButton(me.map);
+            return true;
+        }
+
+        bool hostInCombat(EntityRef who)
+        {
+            if (auto other = sessionHere(who))
+                return other.melee.inCombat;
+            auto c = me.map is null ? null : me.map.creatureAt(who.guid);
+            return c !is null && c.ai !is null && c.ai.inCombat;
+        }
     }
 
     /// A creature's script opens its goods (or its training) for this player.

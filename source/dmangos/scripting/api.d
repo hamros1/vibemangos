@@ -403,6 +403,9 @@ interface CreatureHost
     ActionResult hostUseUpObject(EntityRef object);
     ActionResult hostEmoteOf(EntityRef creature, uint emote);
     ActionResult hostEvadeOf(EntityRef creature);
+    bool hostGameEventActive(uint id, bool holiday);
+    ubyte hostGender();
+    ActionResult hostWhisper(uint text, EntityRef player);
 }
 
 /// Where a player stands with a faction (`ReputationRank`).
@@ -1020,6 +1023,14 @@ struct CreatureContext
     void warEffortColossusFell(uint colossus) { host.hostWarEffortColossus(colossus); }
     /// `player` learns title `title` (a `CharTitles` row: 53, Champion of the Naaru), and is told.
     void learnTitle(EntityRef player, uint title) { host.hostLearnTitle(player, title); }
+    /// Whether a game event of holiday `holiday` (`Holidays.dbc`: 324 Hallow's End, 372 Brewfest) is on now.
+    bool holidayActive(uint holiday) { return host.hostGameEventActive(holiday, holiday: true); }
+    /// Whether game event `id` (`game_event`: one of no holiday, the Spirit of Competition) is on now.
+    bool gameEventActive(uint id) { return host.hostGameEventActive(id, holiday: false); }
+    /// Its own sex, as its model has it: 0 male, 1 female, 2 none.
+    @property ubyte gender() { return host.hostGender(); }
+    /// Whispers `broadcast_text` row `text` to `player`, whatever the row's own chat type (a companion's words).
+    ActionResult whisperText(uint text, EntityRef player) { return host.hostWhisper(text, player); }
 }
 
 // ---------------------------------------------------------------------------
@@ -1077,6 +1088,9 @@ interface GameObjectHost
     void hostArtKit(uint kit);
     ActionResult hostObjectAttack(EntityRef creature, EntityRef victim);
     ActionResult hostObjectEmote(EntityRef creature, uint emote);
+    bool hostGameEventActive(uint id, bool holiday);
+    void hostAuraAround(uint spell);
+    void hostPlayMusicBySide(uint alliance, uint horde);
 }
 
 
@@ -1253,6 +1267,12 @@ struct GameObjectContext
     /// A creature here not fighting attacks `victim`; plays emote `emote`.
     ActionResult attack(EntityRef creature, EntityRef victim) { return host.hostObjectAttack(creature, victim); }
     ActionResult emote(EntityRef creature, uint emote) { return host.hostObjectEmote(creature, emote); } /// ditto
+    /// Whether a game event of holiday `holiday` (`Holidays.dbc`: 341 the Fire Festival) is on now.
+    bool holidayActive(uint holiday) { return host.hostGameEventActive(holiday, holiday: true); }
+    /// `spell`'s aura from it on the players within the spell's radius of it, as its trap's (an Air Bubbles fissure).
+    void auraAround(uint spell) { host.hostAuraAround(spell); }
+    /// Plays music `alliance` to the Alliance's players who see it, and `horde` to the Horde's.
+    void playMusicBySide(uint alliance, uint horde) { host.hostPlayMusicBySide(alliance, horde); }
 }
 
 // ---------------------------------------------------------------------------

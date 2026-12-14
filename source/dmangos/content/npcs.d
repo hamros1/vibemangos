@@ -299,11 +299,15 @@ struct GarmentsOfQuests
 /**
  * Henze and Narm Faulk, lying dead for the paladins' Symbol of Life: brought back by it, they stand,
  * turn to the paladin, thank them and give the quest's reward; two minutes on they lie down again.
+ * 2.4.3's two more (CMaNGOS-tbc's `npc_redemption_target`): the draenei's Young Furbolg Shaman ("Redemption",
+ * 9600: Symbol of Life) and the blood elves' Blood Knight Stillblade ("Redeeming the Dead", 9685: Shimmering Vessel,
+ * 31225) revive themselves (Revive Self, 32343), thank the paladin (-1000187) and count for the quest; they kneel not.
  */
 @creature("npc_redemption_target")
 struct RedemptionTarget
 {
     enum uint spellSymbolOfLife = 8593, spellQuestSelfHealing = 25155, sayHealed = 2283, emoteKneel = 16;
+    enum uint spellShimmeringVessel = 31_225, spellReviveSelf = 32_343, furbolgShaman = 17_542, bloodKnight = 17_768;
 
     enum Step : ubyte { face, thank, kneel, lieDown }
     Schedule!Step steps;
@@ -316,14 +320,16 @@ struct RedemptionTarget
 
     void on(ref CreatureContext me, const ref SpellHit e)
     {
-        if (e.spell != spellSymbolOfLife || steps.pending(Step.lieDown))
+        if ((e.spell != spellSymbolOfLife && e.spell != spellShimmeringVessel) || steps.pending(Step.lieDown))
             return;
         player = e.caster;
-        me.castSelf(spellQuestSelfHealing);
+        const outland = outlandsOwn(me);
+        me.castSelf(outland ? spellReviveSelf : spellQuestSelfHealing);
         me.standState(StandState.stand);
         steps.after(Step.face, 3.seconds);
         steps.after(Step.thank, 4.seconds);
-        steps.after(Step.kneel, 7.seconds);
+        if (!outland)
+            steps.after(Step.kneel, 7.seconds);
         steps.after(Step.lieDown, 120.seconds);
     }
 
@@ -335,8 +341,14 @@ struct RedemptionTarget
             me.face(player);
             break;
         case Step.thank:
+            if (outlandsOwn(me))
+            {
+                me.say(-1_000_187, player); // "Thank you, dear $C, you just saved my life."
+                me.killCredit(player, me.entryOf(me.self));
+                break;
+            }
             me.npcFlags(npcFlagQuestGiver);
-            me.sayText(sayHealed, player);
+            me.sayText(sayHealed, player); // "Thank ye, $G lad:lass;. Thank ye, greatly."
             break;
         case Step.kneel:
             me.emote(emoteKneel);
@@ -345,6 +357,13 @@ struct RedemptionTarget
             lieDown(me);
             break;
         }
+    }
+
+    /// Whether it is one of 2.4.3's (the furbolg's or the blood knight's), whose quests count it.
+    private static bool outlandsOwn(ref CreatureContext me)
+    {
+        const entry = me.entryOf(me.self);
+        return entry == furbolgShaman || entry == bloodKnight;
     }
 
     private void lieDown(ref CreatureContext me)
@@ -663,6 +682,13 @@ unittest
     assert(henze.host.did("text 2283") && henze.host.did("emote 16"));
     henze.tick(120_000);
     assert(henze.host.log[$ - 1] == "stand 7");
+
+    auto knight = Driven!zone.make("npc_redemption_target");
+    knight.host.me = creatureRef(RedemptionTarget.bloodKnight);
+    knight.raise(Spawned());
+    knight.raise(SpellHit(knight.host.player, 31_225));
+    knight.tick(7000);
+    assert(knight.host.did("cast 32343") && knight.host.did("say -1000187") && !knight.host.did("emote 16"));
 }
 
 unittest

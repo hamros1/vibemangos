@@ -194,7 +194,15 @@ final class TestCreature : CreatureHost
     void hostEmoteState(uint emote) { note("emote state", emote); }
     void hostPlaySound(uint sound, bool music) { note("sound", sound); }
     void hostNoThreat(bool on) { note("no threat", on); }
-    size_t hostCreaturesNearby(uint, float, EntityRef[]) { return 0; }
+    EntityRef[][uint] crowds;     /// the living creatures near it of some entries (`hostCreaturesNearby`)
+    size_t hostCreaturesNearby(uint entry, float, EntityRef[] found)
+    {
+        size_t n;
+        foreach (c; crowds.get(entry, null))
+            if (n < found.length)
+                found[n++] = c;
+        return n;
+    }
     EntityRef owner; /// `hostOwner`
     EntityRef hostOwner() { return owner; }
     uint hostItemCount(EntityRef, uint) { return 0; }
@@ -265,6 +273,11 @@ final class TestCreature : CreatureHost
     ActionResult hostUseUpObject(EntityRef o) { note("use up", o.entry); return ActionResult.ok; }
     ActionResult hostEmoteOf(EntityRef c, uint emote) { note("emote of", c.entry, emote); return ActionResult.ok; }
     ActionResult hostEvadeOf(EntityRef c) { note("evade of", c.entry); return ActionResult.ok; }
+    bool[uint] holidays;          /// the holidays (and game events) on (`hostGameEventActive`)
+    ubyte sex;                    /// `hostGender`
+    bool hostGameEventActive(uint id, bool) { return (id in holidays) !is null; }
+    ubyte hostGender() { return sex; }
+    ActionResult hostWhisper(uint text, EntityRef) { note("whisper", text); return ActionResult.ok; }
 }
 
 /// A script under test: the runtime of `Module`, one creature's script, and its host.

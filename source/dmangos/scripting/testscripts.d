@@ -312,6 +312,9 @@ final class FakeCreature : CreatureHost
     ActionResult hostUseUpObject(EntityRef) { return ActionResult.ok; }
     ActionResult hostEmoteOf(EntityRef, uint) { return ActionResult.ok; }
     ActionResult hostEvadeOf(EntityRef) { return ActionResult.ok; }
+    bool hostGameEventActive(uint, bool) { return false; }
+    ubyte hostGender() { return 0; }
+    ActionResult hostWhisper(uint, EntityRef) { return ActionResult.ok; }
 }
 
 unittest

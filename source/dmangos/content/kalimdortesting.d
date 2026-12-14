@@ -319,6 +319,9 @@ final class RecordingCreature : CreatureHost
     ActionResult hostUseUpObject(EntityRef) { return ActionResult.ok; }
     ActionResult hostEmoteOf(EntityRef, uint) { return ActionResult.ok; }
     ActionResult hostEvadeOf(EntityRef) { return ActionResult.ok; }
+    bool hostGameEventActive(uint, bool) { return false; }
+    ubyte hostGender() { return 0; }
+    ActionResult hostWhisper(uint text, EntityRef) { note("whisper " ~ text.to!string); return ActionResult.ok; }
 }
 
 /// A script of `Module` on a recording creature, and the means to drive it.
@@ -472,6 +475,10 @@ final class RecordingObject : GameObjectHost
     void hostWarEffortGong(EntityRef player) { did ~= "gong"; }
     void hostUsedUp() { did ~= "used up"; }
     void hostArtKit(uint kit) { did ~= "art kit " ~ kit.to!string; }
+    bool[uint] holidays; /// the holidays on (`hostGameEventActive`)
+    bool hostGameEventActive(uint id, bool) { return (id in holidays) !is null; }
+    void hostAuraAround(uint spell) { did ~= "aura around " ~ spell.to!string; }
+    void hostPlayMusicBySide(uint alliance, uint horde) { did ~= "music " ~ alliance.to!string ~ " " ~ horde.to!string; }
     ActionResult hostZoneNotice(uint text)
     {
         did ~= "notice " ~ text.to!string;

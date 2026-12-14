@@ -3,7 +3,16 @@
  * `item_scripts`, `areatrigger_scripts` and the zones' own): the city bells, the Darkmoon Faire's music,
  * the elemental rifts, the dragon heads raised over the cities, Thrall's stake, Azshara's lightning and
  * Maws' buoy, the Venture Co. wagon, the traps only some set off, the Wildhammer message, the Orb of
- * Draconic Energy, the Winter Wondervolt, the Hive'Ashi tower and the Stormwind recruiter.
+ * Draconic Energy, the Winter Wondervolt, the Hive'Ashi tower and the Stormwind recruiter; the music of Brewfest,
+ * the Midsummer Fire Festival and Pirates' Day while they last, the bubbly fissures' air, the Ectoplasmic Distiller's,
+ * and the Containment Coffer catching a Rift Spawn.
+ *
+ * Facts for the music, the fissures, the distiller and the coffer from CMaNGOS-tbc's `go_scripts.cpp` (the tracks,
+ * their lengths, the five and two seconds), the client's Holidays.dbc (341 the Fire Festival, 372 Brewfest, 398
+ * Pirates' Day) and Spell.dbc (17775 Air Bubbles; 27420 Ectoplasmic Distiller; 9010 the filled coffer, 9032 the Rift
+ * Spawn's stun). Done otherwise: the coffer has
+ * the stunned Rift Spawn fill it (9010) at once, not by the button's trap and its Attract Rift Spawn (9012, a script
+ * effect this engine has not).
  */
 module dmangos.content.worldobjects;
 
@@ -85,6 +94,147 @@ struct DarkmoonFaireMusic
     void on(ref GameObjectContext it, Step step)
     {
         it.playSound(musicDarkmoonFaire, true);
+    }
+}
+
+/**
+ * Brewfest's music by its camps: a dwarf's tune at the Alliance's (Ironforge's, Stormwind's, the Exodar's,
+ * Darnassus's), a goblin's at the Horde's (Orgrimmar's, the Undercity's, Thunder Bluff's, Silvermoon's), each
+ * player's side's at Shattrath's; one of three each, played again every five seconds till it ends, while Brewfest
+ * lasts.
+ */
+@gameObject("go_brewfest_music")
+struct BrewfestMusic
+{
+    enum uint brewfest = 372;
+    static immutable uint[3] dwarfTunes = [11_810, 11_812, 11_813], goblinTunes = [11_811, 11_814, 11_815];
+    static immutable uint[3] dwarfLength = [95, 155, 23], goblinLength = [68, 93, 28]; // seconds
+
+    // own timers: the tune again every five seconds, another when it is over.
+    enum Step : ubyte { play }
+    Schedule!Step steps;
+    ubyte tune;
+    uint left; /// seconds of the tune left
+
+    void on(ref GameObjectContext it, const ref Spawned e) { steps.every(Step.play, 5.seconds); }
+
+    void on(ref GameObjectContext it, Step step)
+    {
+        if (!it.holidayActive(brewfest))
+            return;
+        const side = sideOf(it.areaId);
+        if (left <= 5)
+        {
+            tune = cast(ubyte) it.random(3);
+            left = side == 2 ? goblinLength[tune] : dwarfLength[tune];
+        }
+        else
+            left -= 5;
+        if (side == 1)
+            it.playSound(dwarfTunes[tune], music: true);
+        else if (side == 2)
+            it.playSound(goblinTunes[tune], music: true);
+        else
+            it.playMusicBySide(dwarfTunes[tune], goblinTunes[tune]);
+    }
+
+    /// The side of a camp in `area`: 1 the Alliance's, 2 the Horde's, 0 neither's (Shattrath).
+    static ubyte sideOf(uint area) pure nothrow @nogc @safe
+    {
+        switch (area)
+        {
+        case 1, 809, 12, 3557, 1657: return 1; // Dun Morogh, Ironforge, Elwynn Forest, the Exodar, Darnassus
+        case 14, 1296, 1497, 1638, 3430: return 2; // Durotar, Orgrimmar, the Undercity, Thunder Bluff, Eversong
+        default: return 0;
+        }
+    }
+}
+
+/// The Midsummer Fire Festival's music: each player's side's, played again every five seconds while it lasts.
+@gameObject("go_midsummer_music")
+struct MidsummerMusic
+{
+    enum uint fireFestival = 341, allianceTune = 12_319, hordeTune = 12_325;
+
+    enum Step : ubyte { play }
+    Schedule!Step steps;
+
+    void on(ref GameObjectContext it, const ref Spawned e) { steps.every(Step.play, 5.seconds); }
+
+    void on(ref GameObjectContext it, Step step)
+    {
+        if (it.holidayActive(fireFestival))
+            it.playMusicBySide(allianceTune, hordeTune);
+    }
+}
+
+/// Pirates' Day's music, played again every five seconds while it lasts.
+@gameObject("go_pirate_day_music")
+struct PirateDayMusic
+{
+    enum uint piratesDay = 398, tune = 12_845;
+
+    enum Step : ubyte { play }
+    Schedule!Step steps;
+
+    void on(ref GameObjectContext it, const ref Spawned e) { steps.every(Step.play, 5.seconds); }
+
+    void on(ref GameObjectContext it, Step step)
+    {
+        if (it.holidayActive(piratesDay))
+            it.playSound(tune, music: true);
+    }
+}
+
+/// A bubbly fissure under the water: every two seconds, Air Bubbles for those within ten yards of it.
+@gameObject("go_bubbly_fissure")
+struct BubblyFissure
+{
+    enum uint airBubbles = 17_775;
+
+    enum Step : ubyte { bubble }
+    Schedule!Step steps;
+
+    void on(ref GameObjectContext it, const ref Spawned e) { steps.every(Step.bubble, 2.seconds); }
+
+    void on(ref GameObjectContext it, Step step) { it.auraAround(airBubbles); }
+}
+
+/// An Ectoplasmic Distiller set down by a player: every two seconds, its aura (the gathering of ectoplasm from
+/// incorporeal undead) on those within its reach.
+@gameObject("go_ectoplasmic_distiller_trap")
+struct EctoplasmicDistiller
+{
+    enum uint distiller = 27_420;
+
+    enum Step : ubyte { distil }
+    Schedule!Step steps;
+
+    void on(ref GameObjectContext it, const ref Spawned e) { steps.every(Step.distil, 2.seconds); }
+
+    void on(ref GameObjectContext it, Step step) { it.auraAround(distiller); }
+}
+
+/**
+ * A Containment Coffer set down by a player ("Create Containment Coffer"): two seconds after, a Rift Spawn stunned
+ * within five yards of it is caught, and fills it (Create Filled Containment Coffer).
+ */
+@gameObject("go_containment_coffer")
+struct ContainmentCoffer
+{
+    enum uint riftSpawn = 6492, selfStun = 9032, fillCoffer = 9010;
+
+    enum Step : ubyte { catchSpawn }
+    Schedule!Step steps;
+
+    void on(ref GameObjectContext it, const ref Spawned e) { steps.after(Step.catchSpawn, 2.seconds); }
+
+    void on(ref GameObjectContext it, Step step)
+    {
+        EntityRef[4] near;
+        foreach (spawn; near[0 .. it.creaturesNearby(riftSpawn, 5, near[])])
+            if (it.hasAura(spawn, selfStun))
+                return cast(void) it.castSpell(spawn, fillCoffer, spawn, triggered: false);
     }
 }
 
@@ -416,6 +566,27 @@ unittest
     assert(porter.raise(TrapSprung(hero)));
     porter.host.items[9173] = true;
     assert(!porter.raise(TrapSprung(hero)));
+
+    // Brewfest's music only while it lasts; at Shattrath each side's.
+    auto brew = DrivenObject!self("go_brewfest_music", 186_221);
+    brew.host.area = 3703;
+    brew.raise(Spawned());
+    brew.run(5000);
+    assert(!brew.host.has("music 11810 11811"));
+    brew.host.holidays[BrewfestMusic.brewfest] = true;
+    brew.run(5000);
+    assert(brew.host.has("music 11810 11811"));
+    assert(BrewfestMusic.sideOf(809) == 1 && BrewfestMusic.sideOf(14) == 2);
+
+    // A fissure's bubbles every two seconds.
+    auto fissure = DrivenObject!self("go_bubbly_fissure", 177_524);
+    fissure.raise(Spawned());
+    fissure.run(2000);
+    assert(fissure.host.has("aura around 17775"));
+    auto distiller = DrivenObject!self("go_ectoplasmic_distiller_trap", 181_054);
+    distiller.raise(Spawned());
+    distiller.run(2000);
+    assert(distiller.host.has("aura around 27420"));
 
     // A rift sends an invader while fewer than three are near.
     auto rift = DrivenObject!self("go_elemental_rift", 179_666);

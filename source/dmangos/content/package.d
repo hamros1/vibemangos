@@ -131,6 +131,8 @@ static import dmangos.content.tbcworld; // 2.4.3's world spells
 static import dmangos.content.tbcspellsa; // the world DB's spell_script names, 2.4.3, in three parts
 static import dmangos.content.tbcspellsb;
 static import dmangos.content.tbcspellsc;
+static import dmangos.content.tbcworldobjects; // 2.4.3's world triggers, objects and special creatures
+static import dmangos.content.tbcguards; // Shattrath's guards of the two orders
 static import dmangos.content.hellfirepeninsula;
 static import dmangos.content.hellfireexorcism;
 static import dmangos.content.zangarmarsh;
@@ -179,7 +181,8 @@ version (ClientTbc) private alias tbcInstances = AliasSeq!(
     dmangos.content.bladesedgeogrila, dmangos.content.shadowmoon, dmangos.content.shadowmoonbattle,
     dmangos.content.outlandbosses, dmangos.content.shattrath, dmangos.content.tbcspellsa, dmangos.content.tbcspellsb,
     dmangos.content.tbcspellsc, dmangos.content.eversong, dmangos.content.ghostlands, dmangos.content.queldanas,
-    dmangos.content.bloodmyst, dmangos.content.mulgore, dmangos.content.undercity, dmangos.content.oldworldtbc);
+    dmangos.content.bloodmyst, dmangos.content.mulgore, dmangos.content.undercity, dmangos.content.oldworldtbc,
+    dmangos.content.tbcworldobjects, dmangos.content.tbcguards);
 else private alias tbcInstances = AliasSeq!();
 
 alias scriptModules = AliasSeq!(tbcInstances, dmangos.content.scourgeinvasion, dmangos.content.deadmines, dmangos.content.westfall, dmangos.content.spells,

@@ -75,6 +75,8 @@ interface AreaTriggerHost
 
     // World events:
     uint hostCompanionEntry(EntityRef player);
+    bool hostUseObjectNear(uint entry, Location at, float range);
+    bool hostInCombat(EntityRef who);
     ActionResult hostRemoveAuraOf(EntityRef who, uint spell);
     ActionResult hostAttack(EntityRef creature, EntityRef victim);
 }
@@ -187,4 +189,11 @@ struct AreaTriggerContext
     {
         return host.hostCreaturesNear(at, entry, range, into);
     }
+
+    /// A door or button of `entry` within `range` yards of `at`, if ready, opens for its own time
+    /// (`UseDoorOrButton`: a waterfall parting); whether one did.
+    bool useObjectNear(uint entry, Location at, float range) { return host.hostUseObjectNear(entry, at, range); }
+
+    /// Whether `who` (a player or a creature here) is fighting.
+    bool inCombat(EntityRef who) { return host.hostInCombat(who); }
 }

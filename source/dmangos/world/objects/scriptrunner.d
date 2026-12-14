@@ -181,11 +181,16 @@ final class ObjectScripts
 
         void hostPulseTrap()
         {
+            hostAuraAround(go.template_.trap.spell);
+        }
+
+        void hostAuraAround(uint spellId)
+        {
             import dmangos.world.spells.auras : makeAura;
             import dmangos.world.spells.casting : duration, effectValue, radius;
             import dmangos.world.spells.ids : SpellEffect;
 
-            const spell = env.worldData.spells.spell(go.template_.trap.spell);
+            const spell = env.worldData.spells.spell(spellId);
             if (spell is null)
                 return;
             // Suppression Aura targets enemies around its caster's location. The device is the
@@ -361,6 +366,35 @@ final class ObjectScripts
             map.flushGameObject(go);
         }
 
+        bool hostGameEventActive(uint id, bool holiday)
+        {
+            if (env.worldData.npcs is null)
+                return false;
+            const conditions = env.worldData.npcs.conditions;
+            auto active = holiday ? conditions.holidayActive : conditions.eventActive;
+            return active !is null && active(id);
+        }
+
+        void hostPlayMusicBySide(uint alliance, uint horde)
+        {
+            import dmangos.protocol.worldstate : playMusic;
+
+            enum float hearing = 100; // (as far as players see it)
+            const p = go.position;
+            foreach (who; map.playersNow())
+            {
+                if (who.state is null || who.state.position.distanceSq(p) > hearing * hearing)
+                    continue;
+                bool hordeRace;
+                switch (who.state.race) // orc, undead, tauren, troll, blood elf
+                {
+                case 2, 5, 6, 8, 10: hordeRace = true; break;
+                default: break;
+                }
+                who.deliver(playMusic(hordeRace ? horde : alliance));
+            }
+        }
+
         void hostUsedUp()
         {
             if (map.gameObjectAt(go.guid) is go)
@@ -520,7 +554,7 @@ final class ObjectScripts
     }
 
     /// The guid of the nearest game object of `entry` within `range` yards of `center` (not `except`); 0 if none.
-    package static ulong nearestGameObject(Map map, Position center, uint entry, float range, ulong except = 0)
+    package(dmangos.world) static ulong nearestGameObject(Map map, Position center, uint entry, float range, ulong except = 0)
     {
         ulong best;
         float bestDistance = float.max;

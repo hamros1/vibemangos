@@ -269,6 +269,9 @@ final class TestCreature : CreatureHost
     ActionResult hostUseUpObject(EntityRef) { return ActionResult.ok; }
     ActionResult hostEmoteOf(EntityRef, uint) { return ActionResult.ok; }
     ActionResult hostEvadeOf(EntityRef) { return ActionResult.ok; }
+    bool hostGameEventActive(uint, bool) { return false; }
+    ubyte hostGender() { return 0; }
+    ActionResult hostWhisper(uint text, EntityRef) { did ~= format("whisper %s", text); return ActionResult.ok; }
 }
 
 /// A dungeon copy: see the module documentation.
