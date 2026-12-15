@@ -686,10 +686,11 @@ private:
         }
 
         uint travelTime = travel(*next);
+        size_t stationaryLegs = travelTime ? 0 : 1;
         bool looped;
         bool mustFinish;
         size_t node = current;
-        while (next.delay == 0 && travelTime < minimumPathTime)
+        while (next.delay == 0 && travelTime < minimumPathTime && stationaryLegs < path.length)
         {
             size_t after = node;
             if (!nodeAfter(after, looped))
@@ -711,9 +712,11 @@ private:
                 break;
             }
             nodeIndexes ~= points.length - 1;
-            travelTime += travel(path[after]);
+            const legTime = travel(*candidate);
+            travelTime += legTime;
+            stationaryLegs = legTime ? 0 : stationaryLegs + 1;
             node = after;
-            next = &path[after];
+            next = candidate;
         }
 
         const facing = !isNaN(next.orientation) && next.delay != 0 ? next.orientation : float.nan;
@@ -721,7 +724,8 @@ private:
         continueToWaypoint = !pathDuration;
         if (continueToWaypoint)
             nextMoveTime = 500;
-        else if (next.delay == 0 && !mustFinish)
+        // A loop of duplicate waypoints adds no travel time and must finish before sending another one.
+        else if (next.delay == 0 && !mustFinish && stationaryLegs < path.length)
             pathDuration -= preSendTime;
     }
 }
@@ -1497,6 +1501,23 @@ unittest
     spawn.guid = 3;
     auto lost = testCreature(spawn);
     assert(selectMovement(lost, store).type == MotionType.idle);
+}
+
+/// A circular path with duplicate points completes the tick with a bounded spline.
+unittest
+{
+    auto world = new TestWorld;
+    auto spawn = CreatureSpawn(9, 101, 0, 0, 0, 0, 0);
+    spawn.movementType = MotionType.waypoint;
+    auto creature = testCreature(spawn);
+    auto store = new WaypointStore;
+    store.addSpawnNode(9, WaypointNode(1, 0, 0, 0));
+    store.addSpawnNode(9, WaypointNode(2, 0, 0, 0));
+    store.finish();
+    creature.generator = selectMovement(creature, store);
+    creature.tick(world, 1);
+    assert(creature.generator.type == MotionType.waypoint);
+    assert(creature.spline.path.length <= 4);
 }
 
 /// Back and forth: the points in order, then back.
