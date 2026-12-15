@@ -582,19 +582,82 @@ struct DawnbladeBloodKnight
     }
 }
 
+/// A charmed Razorthorn ravager is sent to dig (`spell_razorthorn_root` to its script).
+enum Tag razorthornDig = tag!"razorthorn.dig";
+
 /**
  * A Razorthorn ravager: Rend (13443) and Ravage (33781). Spells and times are the cores'
- * estimate (ScriptDevAI's `npc_razorthorn_ravager`); charmed, theirs digs up a Razorthorn root at a mound, which is
- * not here.
+ * estimate (ScriptDevAI's `npc_razorthorn_ravager`). Charmed (the Razorthorn Flayer Gland's), sent by Expose Razorthorn
+ * Root to dig: to the Razorthorn Dirt Mound within 20 yards (187073), where it digs up a Razorthorn Root (Summon
+ * Razorthorn Root, 44941), the mound gone, with a blow of its paws; two seconds on, back at its master's side.
  */
 @creature("npc_razorthorn_ravager")
 struct RazorthornRavager
 {
+    // own timers: its dig at the mound, half a second after it arrives, and its rest two seconds after
+    enum Step : ubyte { dig, done }
+    enum uint mound = 187_073, summonRoot = 44_941, moundPoint = 1, attackUnarmed = 35;
+
     static immutable Ability[] abilities = [
         { label: "rend", spell: 13_443, first: span(10_000, 15_000), every: span(15_000, 20_000) },
         { label: "ravage", spell: 33_781, first: span(5000, 9000), every: span(8000, 12_000) },
     ];
     Abilities!abilities casts;
+    Schedule!Step steps;
+    EntityRef digAt; // the mound it goes to dig; none when it is not digging
+
+    void on(ref CreatureContext me, const ref AiEvent e)
+    {
+        Location at;
+        if (e.type != razorthornDig || digAt || !me.owner)
+            return;
+        const found = me.objectNearby(mound, 20);
+        if (!found || !me.locationOf(found, at))
+            return;
+        digAt = found;
+        me.scriptedCharm(on: true); // its master's orders wait while it digs
+        me.moveNow(at, moundPoint, run: true);
+    }
+
+    void on(ref CreatureContext me, const ref MovementDone e)
+    {
+        if (e.point == moundPoint && digAt)
+            steps.after(Step.dig, 500.msecs);
+    }
+
+    void on(ref CreatureContext me, Step step)
+    {
+        final switch (step)
+        {
+        case Step.dig:
+            if (me.objectNearby(mound, 5) != digAt)
+                return done(me);
+            me.castSelf(summonRoot, triggered: true);
+            me.useUpObject(digAt);
+            me.emote(attackUnarmed);
+            steps.after(Step.done, 2.seconds);
+            break;
+        case Step.done:
+            return done(me);
+        }
+    }
+
+    private void done(ref CreatureContext me)
+    {
+        digAt = EntityRef.init;
+        me.scriptedCharm(on: false);
+    }
+}
+
+/// Expose Razorthorn Root (44935, a charmed Razorthorn ravager's): the ravager goes to dig (`razorthornDig`).
+@spell("spell_razorthorn_root")
+struct ExposeRazorthornRoot
+{
+    void on(ref SpellContext it, const ref EffectHit e)
+    {
+        if (e.target.isCreature)
+            it.aiEvent(e.target, razorthornDig, e.target);
+    }
 }
 
 /**

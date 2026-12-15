@@ -837,6 +837,8 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
 
     /// Who dealt the fatal blow, available during the synchronous death scripts.
     package(dmangos.world) ulong deathKiller;
+    /// The spells a script marked it used by (`SpellContext.markUsed`: a corpse Use Corpse raised), while it is here.
+    package(dmangos.world) uint[] usedBySpells;
     private struct ExpiredChannel
     {
         uint spell, deadline;

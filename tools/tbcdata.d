@@ -209,6 +209,7 @@ version (ClientTbc)
         import dmangos.world.tests.realrules_strat5 : checkStrat5;
         import dmangos.world.tests.realrules_sunsreach : checkSunsReach;
         import dmangos.world.tests.realrules_hooksA : checkHooksA;
+        import dmangos.world.tests.realrules_hooksB : checkHooksB;
 
         dungeonChecks = [
             "ramparts": &checkRamparts, "bloodfurnace": &checkBloodFurnace, "shatteredhalls": &checkShatteredHalls,
@@ -236,6 +237,7 @@ version (ClientTbc)
             "strat5": &checkStrat5,
             "sunsreach": &checkSunsReach,
             "hooksA": &checkHooksA,
+            "hooksB": &checkHooksB,
         ];
     }
 

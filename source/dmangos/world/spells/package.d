@@ -37,6 +37,9 @@ bool needsLineOfSight(S)(const ref S spell) pure nothrow @nogc @safe
 {
     return !(spell.attributesEx2 & spellAttrEx2IgnoreLineOfSight);
 }
+/// An `AttributesEx2` bit: the spell may be cast at the dead (CMaNGOS `SPELL_ATTR_EX2_CAN_TARGET_DEAD`: Raise Dead's
+/// skeleton raised at its corpse, 34018).
+enum uint spellAttrEx2CanTargetDead = 0x00000001;
 /// An `AttributesEx2` bit: the spell may be cast while not shapeshifted.
 enum uint spellAttrEx2AllowWhileNotShapeshifted = 0x00080000;
 /// An implicit target: the caster's pet.

@@ -3,7 +3,7 @@
 module dmangos.scripting.spellevents;
 
 import dmangos.clientversion : isTbc, isWotlk;
-import dmangos.scripting.api : EntityRef;
+import dmangos.scripting.api : EntityRef, Location;
 
 /// A dummy or script effect of the spell (`effect`, its index; `value`, its amount) hit `target`.
 /// `SpellContext.consume` keeps the spell's database script from running too.
@@ -14,6 +14,7 @@ struct EffectHit
     ubyte effect;
     int value;
     EntityRef killer; /// The unit that just killed a creature casting at its death.
+    bool triggered; /// a triggered copy of the spell (a script's, an aura's), not its caster's own cast
 }
 
 /// A direct damage effect of a creature's or a player's spell (`effect`; `value`, its amount before the target's
@@ -116,6 +117,29 @@ struct AuraTickEnded
 /// The player `target` clicks the spell's aura off (`CMSG_CANCEL_AURA`): `SpellContext.refuse` keeps it on (Sentry
 /// Totem's "Right-Click on buff to switch back and forth between totem sight and shaman sight").
 struct AuraCancelling
+{
+    EntityRef caster;
+    EntityRef target;
+}
+
+/// The spell's summon effect made `summon` (CMaNGOS's `OnSummon`): a player's or a creature's.
+struct SummonMade
+{
+    EntityRef caster;
+    EntityRef summon;
+}
+
+/// The spell's destination is `at` (CMaNGOS's `OnDestTarget`): where it falls, what it summons comes. Asked of a cast
+/// aimed at a place about its caster (`TARGET_LOCATION_CASTER_DEST`, `_CASTER_RANDOM_SIDE`); `SpellContext.moveDestination`
+/// puts it elsewhere (a flare's burst high in the sky).
+struct DestinationChosen
+{
+    EntityRef caster;
+    Location at;
+}
+
+/// A creature's cast of the spell at `target` went off, its effects done (CMaNGOS's `OnSuccessfulFinish`).
+struct SpellFinished
 {
     EntityRef caster;
     EntityRef target;

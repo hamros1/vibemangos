@@ -86,13 +86,50 @@ private void triggerEffect(ref Caster caster, Character p, const(SpellInfo)* spe
         caster.castTriggered(triggered, target);
 }
 
+/// A player's `SPELL_EFFECT_SUMMON_WILD`: creatures of its entry, at the destination or near the caster.
+private void playerWildSummons(ref Caster caster, Character p, const(SpellInfo)* spell, size_t i, int value,
+    ref SpellCast c)
+{
+    import dmangos.world.creatures.creature : Creature, TempSpawnType;
+    import dmangos.world.objects.movement : Position;
+    import dmangos.world.spells.casting : duration, TargetFlags;
+
+    const entry = cast(uint) spell.miscValue[i];
+    if (!entry || mirrorImages(p, spell, i, value, c))
+        return;
+    const ms = p.spells.modDuration(spell, duration(*spell, caster.lore.clientData, caster.level));
+    const count = value > 0 ? value : 1;
+    Creature[] made;
+    foreach (n; 0 .. count)
+    {
+        Position at; // all zeros: near the caster
+        if ((c.targets.mask & TargetFlags.destLocation) && n == 0)
+            at = Position(c.targets.dest[0], c.targets.dest[1], c.targets.dest[2], caster.position.orientation);
+        if (auto one = caster.lore.summonCreature(caster.map, entry, at, ms > 0 ? TempSpawnType.timedOrDead
+                : TempSpawnType.dead, ms > 0 ? ms : 0, caster.guid))
+            made ~= one;
+    }
+    toldOfSummons(p, spell, made);
+}
+
+/// Player `p`'s spell's script hears of each creature it summoned (`SummonMade`: a coaxed marmot, a land mine).
+private void toldOfSummons(C)(Character p, const(SpellInfo)* spell, C[] made)
+{
+    import dmangos.scripting.api : EntityRef, SummonMade;
+
+    foreach (one; made)
+        if (one.alive)
+            p.scriptHooks.spellEvent(spell, SummonMade(EntityRef(p.state.guid), EntityRef(one.guid)));
+}
+
 /// Player `p`'s dummy or script effect: a Forever realm's (Lacerate), its class rules', its script's. Whether one did it.
-private bool playerDummy(Character p, const(SpellInfo)* spell, size_t i, ulong target, int value, uint castItem)
+private bool playerDummy(Character p, const(SpellInfo)* spell, size_t i, ulong target, int value, uint castItem,
+    bool triggered)
 {
     import dmangos.world.spells.foreverhooks : foreverDummy;
 
     return foreverDummy(p, spell, i, target, value) || p.classRules.dummyEffect(spell, i, target, value, castItem)
-        || p.scriptHooks.spellEffect(spell, i, target, value);
+        || p.scriptHooks.spellEffect(spell, i, target, value, triggered);
 }
 
 /// Player `p`'s totem: and a Forever realm's Earthbound as it comes.
@@ -709,13 +746,13 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
 
         if (p !is null)
         {
-            if (playerDummy(p, spell, i, target, value, c.castItemEntry))
+            if (playerDummy(p, spell, i, target, value, c.castItemEntry, c.triggered))
                 break;
             context.startScript(DbScriptType.spell, spell.id, map, caster.guid, target ? target : c.targets.gameObject);
         }
         else
         {
-            if (!healingStreamTick(caster, spell, target, value)) ai.spellEffectScript(spell, i, target, value);
+            if (!healingStreamTick(caster, spell, target, value)) ai.spellEffectScript(spell, i, target, value, c.triggered);
             if (context.remoteSpells.hasLocalHitScript(map, spell, i, target))
                 context.startScript(DbScriptType.spell, spell.id, map, caster.guid, target);
         }
@@ -723,24 +760,7 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
     }
     case SpellEffect.summonWild: // SPELL_EFFECT_SUMMON_WILD: creatures of its entry, at the destination or near the caster
         if (p !is null)
-        {
-            import dmangos.world.creatures.creature : TempSpawnType;
-            import dmangos.world.spells.casting : duration, TargetFlags;
-
-            const entry = cast(uint) spell.miscValue[i];
-            if (!entry || mirrorImages(p, spell, i, value, c))
-                break;
-            const ms = p.spells.modDuration(spell, duration(*spell, context.clientData, caster.level));
-            const count = value > 0 ? value : 1;
-            foreach (n; 0 .. count)
-            {
-                Position at; // all zeros: near the caster
-                if ((c.targets.mask & TargetFlags.destLocation) && n == 0)
-                    at = Position(c.targets.dest[0], c.targets.dest[1], c.targets.dest[2], caster.position.orientation);
-                context.summonCreature(map, entry, at, ms > 0 ? TempSpawnType.timedOrDead : TempSpawnType.dead,
-                    ms > 0 ? ms : 0, caster.guid);
-            }
-        }
+            playerWildSummons(caster, p, spell, i, value, c);
         else if (c.tryMarkEffectDone(i)) // once for the effect, whatever its targets
             ai.summonBySpell(spell, i, value, c.targets);
         break;
@@ -1182,7 +1202,8 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
         else if (p is null)
             ai.summonBySpell(spell, i, value, c.targets);
         else
-            p.guardians.summonGuardianEffect(spell, i, value, c.targets, c.triggered, c.castItemEntry, effect == SpellEffect.summon);
+            toldOfSummons(p, spell, p.guardians.summonGuardianEffect(spell, i, value, c.targets, c.triggered,
+                c.castItemEntry, effect == SpellEffect.summon));
         break;
     case SpellEffect.summonPossessed: // SPELL_EFFECT_SUMMON_POSSESSED: a creature the caster becomes (Eye of Kilrogg)
         if (c.tryMarkEffectDone(i))

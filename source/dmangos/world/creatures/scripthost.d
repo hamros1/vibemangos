@@ -383,6 +383,16 @@ mixin template CreatureScripting()
             world_.flushCreature(me);
     }
 
+    /// It shows `item` (0: nothing) in `hand` (0 main, 1 off, 2 ranged): a spell script's `wield`.
+    package(dmangos.world) void wieldIn(size_t hand, uint item)
+    {
+        if (lore is null)
+            return;
+        me.setVirtualItem(hand, lore.virtualItem(item));
+        if (world_ !is null)
+            world_.flushCreature(me);
+    }
+
     void hostRestoreEquipment()
     {
         foreach (slot; 0 .. 3)
@@ -488,7 +498,8 @@ mixin template CreatureScripting()
     private const(SpellInfo)* scriptSpell; // its spell whose script is running
 
     /// A dummy or script effect `i` of its spell hit `target`: the spell's script hears of it.
-    package(dmangos.world) void spellEffectScript(const(SpellInfo)* spell, size_t i, ulong target, int value)
+    package(dmangos.world) void spellEffectScript(const(SpellInfo)* spell, size_t i, ulong target, int value,
+        bool triggered = false)
     {
         import dmangos.scripting.api : EffectHit, SpellContext;
 
@@ -503,7 +514,26 @@ mixin template CreatureScripting()
             scriptSpell = outer;
         auto c = SpellContext(castHost);
         lore.scriptRuntime.raise(handle, c, EffectHit(EntityRef(me.guid), EntityRef(target), cast(ubyte) i, value,
-            EntityRef(me.deathKiller)));
+            EntityRef(me.deathKiller), triggered));
+    }
+
+    /// Its `spell` falls at `at`: where its script puts it instead (`DestinationChosen`); false if it left it.
+    package(dmangos.world) bool destinationScript(const(SpellInfo)* spell, ref Location at)
+    {
+        import dmangos.scripting.api : DestinationChosen, SpellContext;
+
+        auto handle = lore is null || world_ is null ? ScriptHandle.init : lore.spellScript(spell.id);
+        if (!handle)
+            return false;
+        auto outer = scriptSpell;
+        scriptSpell = spell;
+        scope (exit)
+            scriptSpell = outer;
+        auto c = SpellContext(castHost);
+        lore.scriptRuntime.raise(handle, c, DestinationChosen(EntityRef(me.guid), at));
+        if (c.destinationMoved)
+            at = c.destination;
+        return c.destinationMoved;
     }
 
     /// Its `spell` is about to be cast at `target` at its possessor's order: why its script refuses it (`CastChecked`:
@@ -582,8 +612,13 @@ mixin template CreatureScripting()
         lore.scriptRuntime.raise(handle, c, event);
     }
 
-    /// The targets of effect `i` of its spell its script keeps (`TargetChecked`): all if the spell has none.
-    package(dmangos.world) ulong[] scriptPicked(const(SpellInfo)* spell, size_t i, ulong[] targets)
+    /**
+     * The targets of effect `i` of its spell its script keeps (`TargetChecked`): all if the spell has none. Of more
+     * than its `keepAtMost`, those an earlier effect of the cast reached (`earlier`) first, then others at random: one
+     * cast's limit holds for all its effects.
+     */
+    package(dmangos.world) ulong[] scriptPicked(const(SpellInfo)* spell, size_t i, ulong[] targets,
+        const bool[ulong] earlier = null)
     {
         import dmangos.scripting.api : SpellContext, TargetChecked;
 
@@ -607,9 +642,11 @@ mixin template CreatureScripting()
         }
         if (most && kept.length > most) // that many of them, at random
         {
-            import std.random : partialShuffle;
+            import std.algorithm.sorting : partition;
+            import std.random : randomShuffle;
 
-            partialShuffle(kept, most);
+            randomShuffle(kept);
+            partition!(guid => (guid in earlier) !is null)(kept);
             kept = kept[0 .. most];
         }
         return kept;
@@ -726,6 +763,8 @@ mixin template CreatureScripting()
         private Map scriptWorld() { return world_; }
         import dmangos.world.spells.scriptactions : SpellScriptActions;
         mixin SpellScriptActions;
+        import dmangos.world.spells.scripthooks : SpellScriptHooks;
+        mixin SpellScriptHooks;
     }
 
     private CastHost castHost_;

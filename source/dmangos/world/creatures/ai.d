@@ -122,6 +122,9 @@ final class CreatureAI : Scripted, CreatureHost, ScourgeCampHost
     import dmangos.world.creatures.senses : CreatureEvents;
 
     mixin CreatureCasting;
+    import dmangos.world.creatures.spellsummons : CreatureSpellSummons;
+
+    mixin CreatureSpellSummons;
     mixin CreatureScripting;
     mixin CreatureEvents;
     import dmangos.world.creatures.petai : PetBehaviour;
@@ -215,7 +218,7 @@ final class CreatureAI : Scripted, CreatureHost, ScourgeCampHost
     {
         return inCombat_ || evadingHome || despawnTimer > 0 || me.values.health < me.values.maxHealth
             || me.values.mana < me.values.maxMana || castingNow || fleeTimer > 0 || (script !is null && script.wantsTicks) || behaviourBusy || me.petOwner != 0
-            || persistentAreas_.length || totems_.length;
+            || persistentAreas_.length || totems_.length || watchUnseen;
     }
 
     /// Whether it may attack anyone on sight at all: aggressive, alive, not neutral to all
@@ -460,6 +463,8 @@ final class CreatureAI : Scripted, CreatureHost, ScourgeCampHost
             if (!me.alive)
                 return;
         }
+        if (watchUnseen)
+            watchForUnseen(diff);
         if (evadingHome)
         {
             if (me.spline.finalized && (!evadingAcrossShore || !launchEvadePath()))
@@ -780,6 +785,24 @@ private:
 
     /// Charmed by a player, its script still moves it: it neither fights nor follows as a pet (`petUpdate`).
     package(dmangos.world) bool scriptedCharm;
+
+    /// Unseen (Greater Invisibility), it looks about it each second for those it would fight on sight
+    /// (`SpellContext.watchUnseen`): the players near notice it by what they see, and they do not see it.
+    package(dmangos.world) bool watchUnseen;
+    private int unseenWatchIn; // until its next look
+
+    /// `watchUnseen`'s look: each living player near, as if it came into sight.
+    private void watchForUnseen(int diff)
+    {
+        import dmangos.world.core.map : Map;
+
+        if (inCombat_ || evadingHome || (unseenWatchIn -= diff) > 0)
+            return;
+        unseenWatchIn = 1000;
+        foreach (player; me.map.playersNear(me.position, Map.noticeDistance))
+            if (me.alive && !inCombat_ && player.alive)
+                moveInLineOfSight(player);
+    }
 
     /// Forgets everyone it fought, each told it no longer threatens them (a beast tamed, gone from the world).
     package(dmangos.world) void dropThreat()

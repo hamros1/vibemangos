@@ -1927,6 +1927,23 @@ interface SpellHost
     ActionResult hostInebriate(EntityRef player, int points);
     ActionResult hostSetDisplay(EntityRef who, uint model);
     ActionResult hostRelayOn(EntityRef creature, int id, EntityRef target);
+    EntityRef hostCharmOf(EntityRef player);
+    uint hostLevelOfUnit(EntityRef who);
+    ActionResult hostSetLevelOf(EntityRef creature, uint level);
+    ActionResult hostFollowsOwner(EntityRef creature, bool on);
+    uint hostEquippedItem(EntityRef player, ubyte slot);
+    ActionResult hostWield(EntityRef creature, ubyte hand, uint item);
+    ActionResult hostSetAuraLocation(EntityRef who, uint spell, Location at);
+    bool hostAuraLocation(EntityRef who, uint spell, out Location at);
+    uint hostAuraStacks(EntityRef who, uint spell);
+    ActionResult hostSendHomeOf(EntityRef creature);
+    ActionResult hostMarkUsed(EntityRef creature, uint spell);
+    bool hostUsedBy(EntityRef creature, uint spell);
+    ActionResult hostUnitFlags2Of(EntityRef who, uint flags, bool set);
+    ActionResult hostAuraStateOf(EntityRef who, ubyte state, bool on);
+    ActionResult hostWatchUnseen(EntityRef creature, bool on);
+    size_t hostThreatListOf(EntityRef creature, EntityRef[] into);
+    bool hostHeroicMap();
 }
 
 /// `Powers`, as scripts use them.
@@ -1949,6 +1966,8 @@ struct SpellContext
     private CastRefusal refusal_;
     private bool excluded_;
     private uint keepAtMost_;
+    private bool destinationMoved_;
+    private Location destination_;
 
     @disable this(this);
 
@@ -2147,6 +2166,53 @@ struct SpellContext
     ActionResult setDisplay(EntityRef who, uint model) { return host.hostSetDisplay(who, model); }
     /// `dbscripts_on_relay` script `id` starts on a creature here, with `target` (the Stormcrow's flight's whispers).
     ActionResult relay(EntityRef creature, int id, EntityRef target) { return host.hostRelayOn(creature, id, target); }
+    /// The creature a player possesses or charms (a coaxed marmot); nothing if none or not here.
+    EntityRef charmOf(EntityRef player) { return host.hostCharmOf(player); }
+    /// A unit's level; 0 if it is not here.
+    uint levelOf(EntityRef who) { return host.hostLevelOfUnit(who); }
+    /// A creature's level becomes `level` (a Compact Harvest Reaper of its maker's).
+    ActionResult setLevel(EntityRef creature, uint level) { return host.hostSetLevelOf(creature, level); }
+    /// A summoned creature follows its summoner, or stays where it came (`SetFollowMovement`: a land mine).
+    ActionResult followsOwner(EntityRef creature, bool on) { return host.hostFollowsOwner(creature, on); }
+    /// The item a player wears in equipment slot `slot` (`EquipmentSlots`: 15 main hand, 16 off hand or shield); 0 if none.
+    uint equippedItem(EntityRef player, ubyte slot) { return host.hostEquippedItem(player, slot); }
+    /// A creature shows `item` (0: nothing) in `hand` (0 main, 1 off, 2 ranged), until it resets.
+    ActionResult wield(EntityRef creature, ubyte hand, uint item) { return host.hostWield(creature, hand, item); }
+    /// The aura of `spell` on `who` keeps place `at` for the spell's script, read back by `auraLocation` (not saved).
+    ActionResult setAuraLocation(EntityRef who, uint spell, Location at) { return host.hostSetAuraLocation(who, spell, at); }
+    /// ditto; false if it keeps none, or is not there.
+    bool auraLocation(EntityRef who, uint spell, out Location at) { return host.hostAuraLocation(who, spell, at); }
+    /// How many stacks of `spell`'s aura `who` has (the most of any caster's); 0 if none.
+    uint auraStacks(EntityRef who, uint spell) { return host.hostAuraStacks(who, spell); }
+    /// A creature goes back to where it belongs (`MoveTargetedHome`: a convert whose fear ended out of a fight).
+    ActionResult sendHome(EntityRef creature) { return host.hostSendHomeOf(creature); }
+    /// A creature (a corpse too) is marked used by `spell` (Use Corpse), for as long as it is there: `usedBy`.
+    ActionResult markUsed(EntityRef creature, uint spell) { return host.hostMarkUsed(creature, spell); }
+    /// ditto: whether it is (a corpse raised once).
+    bool usedBy(EntityRef creature, uint spell) { return host.hostUsedBy(creature, spell); }
+    /// Sets (or clears) a unit's `UNIT_FIELD_FLAGS_2` flags (2.4.3 and later: 1 the client's fade-in skipped);
+    /// `notAllowed` in 1.12, which has none.
+    ActionResult unitFlags2(EntityRef who, uint flags, bool set = true) { return host.hostUnitFlags2Of(who, flags, set); }
+    /// A unit's aura state `state` (`AuraState`: 5 Hypothermia...) is set or cleared, as an aura's own.
+    ActionResult auraState(EntityRef who, ubyte state, bool on) { return host.hostAuraStateOf(who, state, on); }
+    /// An unseen creature (Greater Invisibility) looks about it each second for those it would fight on sight, whom it
+    /// cannot otherwise notice while they do not see it; or no longer.
+    ActionResult watchUnseen(EntityRef creature, bool on) { return host.hostWatchUnseen(creature, on); }
+    /// Those on a creature's threat list, most hated first, as many as `into` holds.
+    size_t threatListOf(EntityRef creature, EntityRef[] into) { return host.hostThreatListOf(creature, into); }
+    /// Whether the cast is in a heroic dungeon (the Coilfang Enchantress's heroic Lightning Cloud).
+    @property bool heroic() { return host.hostHeroicMap(); }
+
+    /// For `DestinationChosen`: the spell's destination is `at` instead.
+    void moveDestination(Location at)
+    {
+        destinationMoved_ = true;
+        destination_ = at;
+    }
+    /// Whether a handler moved the destination, and where.
+    @property bool destinationMoved() const { return destinationMoved_; }
+    /// ditto
+    @property Location destination() const { return destination_; }
 
     /// For `TargetChecked`: the effect passes this target over.
     void exclude() { excluded_ = true; }

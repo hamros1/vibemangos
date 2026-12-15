@@ -104,7 +104,7 @@ world/core/map.d 3
 world/core/water.d 1
 world/core/writebehind.d 3
 world/creatures/ai.d 6
-world/creatures/casting.d 12
+world/creatures/casting.d 11
 world/creatures/creature.d 1
 world/creatures/eventai.d 4
 world/creatures/motion.d 1

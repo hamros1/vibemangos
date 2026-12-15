@@ -76,6 +76,8 @@ bool holdsAuraState(AuraState state, uint flags, uint health, uint maxHealth, co
 {
     if (state == AuraState.healthless35Percent)
         return health > 0 && health < maxHealth * 0.35f;
+    if (flags & auraStateFlag(state)) // a state set in the field (a script's: Fel Rage's Hypothermia)
+        return true;
     if (state < AuraState.faerieFire || state > AuraState.hypothermia)
         return (flags & auraStateFlag(state)) != 0;
     foreach (i, id; auraIds)
@@ -124,4 +126,7 @@ unittest
     assert(holdsAuraState(AuraState.healthless35Percent, 0, 34, 100, null, null, null, null, 0));
     assert(holdsAuraState(AuraState.crit, auraStateFlag(AuraState.crit), 100, 100, null, null, null, null, 0));
     assert(stateOfAura(25771, 10, 0) == AuraState.forbearance && stateOfAura(1, 0, 0) == 0);
+    // a state a script set in the field holds, whatever the auras (Fel Rage 3's Hypothermia)
+    assert(holdsAuraState(AuraState.hypothermia, auraStateFlag(AuraState.hypothermia), 100, 100, null, null, null, null, 0));
+    assert(!holdsAuraState(AuraState.hypothermia, 0, 100, 100, null, null, null, null, 0));
 }

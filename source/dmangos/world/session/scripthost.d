@@ -58,6 +58,7 @@ final class ScriptHooks
         EntityRef, Location, QuestProgress, SpellContext, SpellHost, StandState, TriggerEntered;
     import dmangos.scripting.registry : ScriptHandle;
     import dmangos.world.spells : SpellInfo;
+    import dmangos.world.spells.casting : SpellTargets, TargetFlags;
     import dmangos.world.objects.updatefields : UNIT_FIELD_HEALTH;
 
     private const(SpellInfo)* scriptSpell; // the spell whose script is running
@@ -66,7 +67,8 @@ final class ScriptHooks
      * A dummy or script effect `i` of `spell` hit `target`: the spell's script hears of it; true if it
      * consumed the effect (its database script does not run).
      */
-    package(dmangos.world) bool spellEffect(const(SpellInfo)* spell, size_t i, ulong target, int value)
+    package(dmangos.world) bool spellEffect(const(SpellInfo)* spell, size_t i, ulong target, int value,
+        bool triggered = false)
     {
         auto handle = scripting.spellScript(spell.id);
         if (!handle)
@@ -76,8 +78,42 @@ final class ScriptHooks
         scope (exit)
             scriptSpell = outer;
         auto c = SpellContext(scriptHost);
-        scripts.raise(handle, c, EffectHit(EntityRef(me.state.guid), EntityRef(target), cast(ubyte) i, value));
+        scripts.raise(handle, c, EffectHit(EntityRef(me.state.guid), EntityRef(target), cast(ubyte) i, value,
+            EntityRef.init, triggered));
         return c.consumed;
+    }
+
+    /// Where this player's cast of `spell` aimed at a place falls, as its script has it (`scriptDestination`).
+    package(dmangos.world) void chooseDestination(const(SpellInfo)* spell, ref SpellTargets targets)
+    {
+        import dmangos.world.objects.movement : Position;
+        import dmangos.world.spells.scripthooks : scriptDestination;
+
+        auto at = Position(targets.dest[0], targets.dest[1], targets.dest[2]);
+        if (me.map is null || !scripting.spellScript(spell.id) || !scriptDestination(spell, at, (targets.mask
+                & TargetFlags.destLocation) != 0, me.state.position, env.clientData, me.map.random, this))
+            return;
+        targets.mask |= TargetFlags.destLocation;
+        targets.dest = [at.x, at.y, at.z];
+    }
+
+    /// This player's `spell` falls at `at`: where its script puts it instead (`DestinationChosen`); false if it left it.
+    package(dmangos.world) bool destinationScript(const(SpellInfo)* spell, ref Location at)
+    {
+        import dmangos.scripting.api : DestinationChosen;
+
+        auto handle = scripting.spellScript(spell.id);
+        if (!handle)
+            return false;
+        const outer = scriptSpell;
+        scriptSpell = spell;
+        scope (exit)
+            scriptSpell = outer;
+        auto c = SpellContext(scriptHost);
+        scripts.raise(handle, c, DestinationChosen(EntityRef(me.state.guid), at));
+        if (c.destinationMoved)
+            at = c.destination;
+        return c.destinationMoved;
     }
 
     /// A direct damage effect `i` of this player's `spell` is about to strike `target` for `value`: what the spell's
@@ -324,6 +360,8 @@ final class ScriptHooks
         private Map scriptWorld() { return me.map; }
         import dmangos.world.spells.scriptactions : SpellScriptActions;
         mixin SpellScriptActions;
+        import dmangos.world.spells.scripthooks : SpellScriptHooks;
+        mixin SpellScriptHooks;
         void hostKillCreditAt(EntityRef who, uint entry) { this.outer.hostKillCredit(who, entry); }
         ActionResult hostSayAt(EntityRef speaker, int entry, EntityRef target)
         {

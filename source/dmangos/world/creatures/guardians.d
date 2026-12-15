@@ -128,9 +128,9 @@ final class Guardians
 
     /**
      * `SPELL_EFFECT_SUMMON_GUARDIAN` (`summonOne`: `SPELL_EFFECT_SUMMON`, one at the owner's level, none while a pet
-     * is out): effect `i` of `spell`, `value` of them.
+     * is out): effect `i` of `spell`, `value` of them. Those that came.
      */
-    package(dmangos.world) void summonGuardianEffect(const(SpellInfo)* spell, size_t i, int value, const ref SpellTargets targets,
+    package(dmangos.world) Creature[] summonGuardianEffect(const(SpellInfo)* spell, size_t i, int value, const ref SpellTargets targets,
         bool triggered, uint castItemEntry, bool summonOne)
     {
         import dmangos.world.core.defines : InventoryType;
@@ -141,7 +141,7 @@ final class Guardians
         // `SummonProperties.dbc` title 9, a siege engine built beside a hunter's pet)
         const vehicle = env.worldData.npcs !is null && env.worldData.npcs.vehicles.vehicleOf.get(entry, 0);
         if (t is null || (summonOne && !vehicle && me.pets.ownPet !is null))
-            return;
+            return null;
         // Cast again: the ones of its entry go, and unless it may summon anew, that is all.
         if (!summonOne && !triggered)
         {
@@ -153,7 +153,7 @@ final class Guardians
                     found = true;
                 }
             if (found && !resummonsGuardians(spell.casting.durationIndex, spell.category))
-                return;
+                return null;
         }
         uint level = me.state.level;
         if (!summonOne)
@@ -183,15 +183,18 @@ final class Guardians
         // to approach": TrinityCore issue 21847); its effect is 45145 on 2.4.3, 57879 on 3.3.5a.
         enum uint snakeTrapEffect = isWotlk ? 57_879 : 45_145;
         const snakes = isTbc && spell.id == snakeTrapEffect;
+        Creature[] made;
         foreach (n; 0 .. count)
             if (auto g = makeGuardian(spell, entry, guardianSpot(at, n, spread), level, ms))
             {
+                made ~= g;
                 if (hawk)
                     hawkDives(g, targets.unit);
                 if (snakes && targets.unit && g.ai !is null && g.ai.combatTarget(targets.unit).alive)
                     g.ai.attackedBy(g.ai.combatTarget(targets.unit));
             }
         me.pets.checkpointSummons(Yes.immediate);
+        return made;
     }
 
     /// A hawk comes: of its hunter's hawks, the oldest go so that two are out with it (`hawksKept`).

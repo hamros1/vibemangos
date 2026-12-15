@@ -263,6 +263,8 @@ final class Aura
     ubyte effects;            /// which of the spell's effects are auras here
     int[3] amount;            /// `m_modifier.m_amount` of each
     int scriptValue;          /// its spell script's (`SpellContext.setAuraValue`); not saved
+    float[3] scriptSpot = 0;  /// its spell script's place (`SpellContext.setAuraLocation`), if `hasScriptSpot`; not saved
+    bool hasScriptSpot;       /// ditto
     int[3] period;            /// `periodictime`: milliseconds between ticks; 0 not periodic
     int[3] periodTimer;
     uint[3] ticked;           /// each periodic effect's ticks so far (an endless aura's count: `tickNumber`)

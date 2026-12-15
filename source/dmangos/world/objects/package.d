@@ -623,6 +623,36 @@ struct UpdateValues
         return get!UNIT_FIELD_FLAGS;
     }
 
+    /// The unit's aura states (`UNIT_FIELD_AURASTATE`: `dmangos.world.spells.aurastate`), and to set them.
+    @property uint auraStates() const
+    {
+        return get!UNIT_FIELD_AURASTATE;
+    }
+
+    /// ditto
+    void setAuraStates(uint states)
+    {
+        set!UNIT_FIELD_AURASTATE(states);
+    }
+
+    static if (isTbc)
+    {
+        /// The unit's second flags (2.4.3's `UNIT_FIELD_FLAGS_2`: shown at once, not faded in, ...).
+        @property uint unitFlags2() const
+        {
+            return get!UNIT_FIELD_FLAGS_2;
+        }
+
+        /// ditto: `flags` set, or cleared.
+        void setUnitFlags2(uint flags, bool on)
+        {
+            if (on)
+                addFlags!UNIT_FIELD_FLAGS_2(flags);
+            else
+                removeFlags!UNIT_FIELD_FLAGS_2(flags);
+        }
+    }
+
     /// A game object's flags (`GameObjectFlags`: in use, locked, not to be touched, ...).
     @property uint objectFlags() const
     {

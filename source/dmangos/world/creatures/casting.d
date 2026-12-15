@@ -978,8 +978,11 @@ mixin template CreatureCasting()
     {
         import dmangos.world.spells.casting : SpellCastResult;
 
-        // Only a resurrection is for the dead (Mandokir's chained spirits' Revive).
-        if (!other.alive && !spell.hasEffect(SpellEffect.resurrect) && !spell.hasEffect(SpellEffect.resurrectNew))
+        // Only a resurrection is for the dead (Mandokir's chained spirits' Revive), or a spell that may be cast at them.
+        import dmangos.world.spells : spellAttrEx2CanTargetDead;
+
+        if (!other.alive && !spell.hasEffect(SpellEffect.resurrect) && !spell.hasEffect(SpellEffect.resurrectNew)
+                && !(spell.attributesEx2 & spellAttrEx2CanTargetDead))
             return SpellCastResult.targetsDead;
         if (other.alive && (spell.hasEffect(SpellEffect.resurrect) || spell.hasEffect(SpellEffect.resurrectNew)))
             return SpellCastResult.badTargets;
@@ -1161,9 +1164,9 @@ mixin template CreatureCasting()
                 }
             }
         }
-        // A script's area around the caster (`TARGET_ENUM_UNITS_SCRIPT_AOE_AT_SRC_LOC`): the living creatures there
-        // `spell_script_target` names, or (it names none) every unit there, the caster too, which its script picks
-        // from (CMaNGOS's `SPELL_TARGETS_ALL`). Without either, its target as before.
+        // A script's area around the caster (`TARGET_ENUM_UNITS_SCRIPT_AOE_AT_SRC_LOC`): the creatures there that
+        // `spell_script_target` names, living or (type 2) dead, or (it names none) every unit there, the caster too,
+        // which its script picks from (CMaNGOS's `SPELL_TARGETS_ALL`). Without either, its target as before.
         const named = lore.spellScriptTargets(spell.id, i);
         if (!named.length && lore.spellScriptTargets(spell.id).length
             && namedCreatureShape(*spell, i) != ImplicitTarget.none)
@@ -1173,10 +1176,10 @@ mixin template CreatureCasting()
         {
             import std.algorithm.searching : canFind;
 
-            const r = radius(*spell, i, lore.clientData);
+            const r = radius(*spell, i, lore.clientData), dead = lore.worldData.spellScriptDeadTargets.get(spell.id, null);
             ulong[] found;
             foreach (other; world_.creaturesNear(me.position, r))
-                if (named.length ? other.alive && named.canFind(other.spawn.entry) : true)
+                if (!named.length || (named.canFind(other.spawn.entry) && other.alive == !(other.spawn.entry in dead)))
                     found ~= other.guid;
             if (!named.length)
                 foreach (other; world_.playersNear(me.position, r))
@@ -1270,6 +1273,7 @@ mixin template CreatureCasting()
         Position objectOrigin;
         Position objectDestination;
         bool hasObjectDestination;
+        bool scriptedDestination; // `chooseDestination`: its script put `objectDestination`
         ImplicitTarget namedShape;
         float namedRange;
         bool routeNamed;
@@ -1321,6 +1325,7 @@ mixin template CreatureCasting()
         if (!pickTargets(s))
             return;
         rollHits(s);
+        chooseDestination(s);
         showGo(s);
         prepareEffects(s);
         if (!applyEffects(s))
@@ -1512,10 +1517,12 @@ mixin template CreatureCasting()
                                 cast(int) i, namedCenter, namedRange, namedCreature: true))
                             s.remoteNamed ~= other.combatGuid;
                     }
+                    // Its script picks among those here too (Raise Dead: a corpse not raised yet, one).
+                    s.reached[i] = scriptPicked(spell, i, s.reached[i], all);
                 }
                 else
                     s.reached[i] = scriptPicked(spell, i, selectedWeaponTargets is null
-                        ? reachedBy(spell, i, target) : selectedWeaponTargets);
+                        ? reachedBy(spell, i, target) : selectedWeaponTargets, all);
                 foreach (guid; s.reached[i])
                     if ((!remotePrimary || guid != target) && guid !in all)
                     {
@@ -1583,6 +1590,17 @@ mixin template CreatureCasting()
             foreach (other; resistedBy)
                 other.session.classRules.spellResistedBy(spell, world_.unit(me.guid));
         }
+    }
+
+    /// Where a cast aimed at a place falls, as its spell's script has it (`scriptDestination`).
+    private void chooseDestination(ref CreatureGo s)
+    {
+        import dmangos.world.spells.scripthooks : scriptDestination;
+
+        with (s)
+            if (lore !is null && world_ !is null && lore.spellScript(spell.id) && scriptDestination(spell,
+                    objectDestination, hasObjectDestination, castCenter(), lore.clientData, world_.random, this))
+                hasObjectDestination = scriptedDestination = true;
     }
 
     /// Everyone around is shown the cast going off and its misses; the creatures hit hear of it.
@@ -1724,6 +1742,11 @@ mixin template CreatureCasting()
                         c.targets.dest = [at.x, at.y, at.z];
                     }
                 }
+            if (scriptedDestination) // its script's place (`chooseDestination`) above all
+            {
+                c.targets.mask |= TargetFlags.destLocation;
+                c.targets.dest = [objectDestination.x, objectDestination.y, objectDestination.z];
+            }
         }
     }
 
@@ -1782,6 +1805,10 @@ mixin template CreatureCasting()
             }
             if (me.alive && behaviour && scripts_.handles!CreatureCastFinished(behaviour))
                 raiseScript(CreatureCastFinished(spell.id, EntityRef(target)));
+            import dmangos.scripting.api : SpellFinished;
+
+            if (me.alive) // its spell's script too (`OnSuccessfulFinish`: Entangling Roots's lightning cloud)
+                spellScriptEvent(spell, SpellFinished(EntityRef(me.guid), EntityRef(target)));
             world_.flushCreature(me);
         }
     }
@@ -2045,110 +2072,6 @@ mixin template CreatureCasting()
 
         auto caster = spellCaster();
         applyAura(caster, spell, i, guid == me.guid ? world_.unitOf(me) : world_.unit(guid), effects, detached);
-    }
-
-    /**
-     * `SPELL_EFFECT_SUMMON`, `_SUMMON_WILD`, `_SUMMON_GUARDIAN`: the creature of the effect's misc value (several for
-     * a wild summon's value, at most five) beside the caster, for the spell's duration, fighting its victim. A spell
-     * aimed at a place puts the first there: its destination, or its target's position (Kel'Thuzad's Shadow Fissure,
-     * `TARGET_LOCATION_CASTER_TARGET_POSITION`). One no unit may touch (`UNIT_FLAG_NOT_SELECTABLE`: the fissure, which
-     * erupts on an out-of-combat timer) does not fight.
-     */
-    package(dmangos.world) void summonBySpell(const(SpellInfo)* spell, size_t i, int value,
-        const imported!"dmangos.world.spells.casting".SpellTargets targets = imported!"dmangos.world.spells.casting".SpellTargets.init)
-    {
-        import dmangos.world.spells.casting : TargetFlags;
-        import dmangos.world.spells.ids : ImplicitTarget;
-
-        import std.math : cos, sin, PI;
-        import dmangos.world.spells.casting : duration;
-
-        const entry = cast(uint) spell.miscValue[i];
-        if (entry == 0 || lore is null || world_ is null)
-            return;
-        // A demon (`SPELL_EFFECT_SUMMON_DEMON`, Inferno's Infernal): as many as its value, of the caster's level, for
-        // an hour or until it dies (`EffectSummonDemon`).
-        const demon = spell.effect[i] == SpellEffect.summonDemon;
-        if (demon && value <= 0)
-            return;
-        const count = (spell.effect[i] == SpellEffect.summonWild || demon) && value > 1 ? (value > 5 ? 5 : value) : 1;
-        const ms = demon ? 3_600_000 : duration(*spell, lore.clientData, me.values.level);
-        auto victim = world_.unit(currentVictim);
-        bool placed;
-        Position place;
-        if (targets.mask & TargetFlags.destLocation)
-        {
-            place = Position(targets.dest[0], targets.dest[1], targets.dest[2], me.position.orientation);
-            placed = true;
-        }
-        else if (imported!"dmangos.clientversion".isTbc && spell.implicitTargetA[i] == ImplicitTarget.database)
-        {
-            if (const fixed = spell.id in lore.worldData.spellTargets)
-                if (fixed.map == world_.id)
-                {
-                    place = fixed.at;
-                    placed = true;
-                }
-        }
-        else if (spell.implicitTargetA[i] == ImplicitTarget.locationCasterTargetPosition && targets.unit)
-            if (auto aimed = world_.unit(targets.unit))
-            {
-                place = aimed.position;
-                placed = true;
-            }
-        // Where it comes about the caster (CMaNGOS's `SetTargetMap`): to its left (`TARGET_LOCATION_UNIT_MINION_POSITION`,
-        // or none said), ahead, behind or to a side as the target says, at the effect's radius (3 yards if none).
-        // (The radius is the distance for those only: another's is its area's, not where it comes.)
-        float side = PI / 2;
-        bool relative = true;
-        with (ImplicitTarget) switch (spell.implicitTargetA[i])
-        {
-        case locationUnitMinionPosition, locationCasterLeft: break;
-        case locationCasterFront: side = 0; break;
-        case locationCasterFrontLeft: side = PI / 4; break;
-        case locationCasterBackLeft: side = PI * 3 / 4; break;
-        case locationCasterBack: side = PI; break;
-        case locationCasterBackRight: side = PI * 5 / 4; break;
-        case locationCasterRight: side = -PI / 2; break;
-        case locationCasterFrontRight: side = PI * 7 / 4; break;
-        default: relative = false; break;
-        }
-        const reach = relative && spell.casting.radiusIndex[i] ? radius(*spell, i, lore.clientData) : 0;
-        const away = reach > 0 ? reach : 3;
-        foreach (n; 0 .. count)
-        {
-            const offset = spell.circleSummons & (1 << i) ? uniform01(world_.random) * 2 * PI : side;
-            const angle = me.position.orientation + offset + n * 2 * PI / count;
-            auto at = me.position;
-            at.x += away * cos(angle);
-            at.y += away * sin(angle);
-            if (placed && n == 0)
-                at = place;
-            summonSpellCreature(spell.id, entry, at, demon, ms, victim);
-        }
-    }
-
-    private void summonSpellCreature(uint spell, uint entry, Position at, bool demon, int ms, UnitRef victim)
-    {
-        import dmangos.scripting.api : EntityRef, SpellSummoned;
-        import dmangos.world.creatures.creature : TempSpawnType;
-
-        const proto = entry in lore.worldData.creatureTemplates;
-        const totem = imported!"dmangos.clientversion".isTbc && proto !is null && proto.creatureType == 11;
-        const lifetime = (demon || totem) && ms > 0 ? TempSpawnType.timedOrDead
-            : ms > 0 ? TempSpawnType.timedOutOfCombatOrDead : TempSpawnType.dead;
-        auto summoned = lore.summon(world_, entry, at, lifetime, ms > 0 ? ms : 0, me.guid);
-        if (summoned is null) return;
-        if (demon) summoned.values.setLevel(me.values.level);
-        if (totem)
-        {
-            summoned.scriptRooted = true;
-            summoned.ai.hostMelee(false);
-        }
-        if (victim && !(summoned.values.unitFlags & UnitFlags.uninteractible))
-            summoned.ai.attackStart(victim);
-        if (behaviour && scripts_.handles!SpellSummoned(behaviour))
-            raiseScript(SpellSummoned(EntityRef(summoned.guid), spell));
     }
 
     /// Its cast of a player's spell it reflects (`reflectBack`): not reflected again (CMaNGOS: "full circle").

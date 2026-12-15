@@ -2018,9 +2018,7 @@ package(dmangos.world):
      */
     SpellCastResult go(Casting c)
     {
-        GoState s;
-        s.spell = c.spell;
-        s.c = c;
+        auto s = GoState(spell: c.spell, c: c);
         const checked = checkGo(s);
         if (checked != SpellCastResult.ok)
             return checked;
@@ -2030,6 +2028,7 @@ package(dmangos.world):
         if (!s.c.triggered && !s.wildObjectOnly)
             payForCast(s);
         pickTargets(s);
+        me.scriptHooks.chooseDestination(s.spell, s.c.targets); // (a cast aimed at a place: where its script has it)
         const committed = commitCast(s);
         if (committed != SpellCastResult.ok)
             return committed;

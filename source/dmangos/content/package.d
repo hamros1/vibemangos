@@ -134,6 +134,8 @@ static import dmangos.content.tbcspellsa; // the world DB's spell_script names, 
 static import dmangos.content.tbcspellsb;
 static import dmangos.content.tbcspellsc;
 static import dmangos.content.tbcspellsd;
+static import dmangos.content.tbcspellse; // the hooks' second wave, 2.4.3's
+static import dmangos.content.worldspellsd; // ditto, every version's
 static import dmangos.content.tbcworldobjects; // 2.4.3's world triggers, objects and special creatures
 static import dmangos.content.tbcguards; // Shattrath's guards of the two orders
 static import dmangos.content.hellfirepeninsula;
@@ -176,25 +178,26 @@ version (ClientTbc) private alias tbcInstances = AliasSeq!(
     dmangos.content.magtheridonslair, dmangos.content.serpentshrine, dmangos.content.theeye,
     dmangos.content.blacktemple, dmangos.content.blacktempleillidan, dmangos.content.blacktempletrash,
     dmangos.content.brewfest, dmangos.content.midsummer, dmangos.content.kruul, dmangos.content.hallowsend,
-    dmangos.content.headlesshorseman, dmangos.content.childrensweek, dmangos.content.hyjal, dmangos.content.hyjalbosses,
-    dmangos.content.hyjalarchimonde, dmangos.content.zulaman, dmangos.content.zulamanbosses,
-    dmangos.content.zulamanprisoners, dmangos.content.zulamanzuljin, dmangos.content.sunwell,
-    dmangos.content.sunwellkalecgos, dmangos.content.sunwellfelmyst, dmangos.content.sunwellmuru,
-    dmangos.content.sunwellkiljaeden, dmangos.content.magistersterrace, dmangos.content.magistersdelrissa,
-    dmangos.content.magisterskael, dmangos.content.tbcworld, dmangos.content.hellfirepeninsula,
-    dmangos.content.hellfireexorcism, dmangos.content.zangarmarsh, dmangos.content.terokkar, dmangos.content.nagrand,
-    dmangos.content.netherstorm, dmangos.content.netherstormultris, dmangos.content.netherstormsocrethar,
-    dmangos.content.bladesedge, dmangos.content.bladesedgeogrila, dmangos.content.shadowmoon,
-    dmangos.content.shadowmoonbattle, dmangos.content.outlandbosses, dmangos.content.shattrath,
-    dmangos.content.tbcspellsa, dmangos.content.tbcspellsb, dmangos.content.tbcspellsc, dmangos.content.tbcspellsd,
-    dmangos.content.eversong, dmangos.content.ghostlands, dmangos.content.queldanas, dmangos.content.bloodmyst,
-    dmangos.content.mulgore, dmangos.content.undercity, dmangos.content.oldworldtbc, dmangos.content.tbcworldobjects,
+    dmangos.content.headlesshorseman, dmangos.content.childrensweek, dmangos.content.hyjal,
+    dmangos.content.hyjalbosses, dmangos.content.hyjalarchimonde, dmangos.content.zulaman,
+    dmangos.content.zulamanbosses, dmangos.content.zulamanprisoners, dmangos.content.zulamanzuljin,
+    dmangos.content.sunwell, dmangos.content.sunwellkalecgos, dmangos.content.sunwellfelmyst,
+    dmangos.content.sunwellmuru, dmangos.content.sunwellkiljaeden, dmangos.content.magistersterrace,
+    dmangos.content.magistersdelrissa, dmangos.content.magisterskael, dmangos.content.tbcworld,
+    dmangos.content.hellfirepeninsula, dmangos.content.hellfireexorcism, dmangos.content.zangarmarsh,
+    dmangos.content.terokkar, dmangos.content.nagrand, dmangos.content.netherstorm,
+    dmangos.content.netherstormultris, dmangos.content.netherstormsocrethar, dmangos.content.bladesedge,
+    dmangos.content.bladesedgeogrila, dmangos.content.shadowmoon, dmangos.content.shadowmoonbattle,
+    dmangos.content.outlandbosses, dmangos.content.shattrath, dmangos.content.tbcspellsa, dmangos.content.tbcspellsb,
+    dmangos.content.tbcspellsc, dmangos.content.tbcspellsd, dmangos.content.eversong, dmangos.content.ghostlands,
+    dmangos.content.queldanas, dmangos.content.bloodmyst, dmangos.content.mulgore, dmangos.content.undercity,
+    dmangos.content.oldworldtbc, dmangos.content.tbcworldobjects, dmangos.content.tbcspellse,
     dmangos.content.tbcguards, dmangos.content.shartuul, dmangos.content.bashirlanding, dmangos.content.outlandmap);
 else private alias tbcInstances = AliasSeq!();
 
 alias scriptModules = AliasSeq!(tbcInstances, dmangos.content.scourgeinvasion, dmangos.content.deadmines, dmangos.content.westfall, dmangos.content.spells,
     dmangos.content.stormwind, dmangos.content.ungoro, dmangos.content.shadowfang,
-    dmangos.content.wailingcaverns,
+    dmangos.content.wailingcaverns, dmangos.content.worldspellsd,
     dmangos.content.barrens, dmangos.content.ashenvale, dmangos.content.darkshore,
     dmangos.content.desolace, dmangos.content.durotar, dmangos.content.dustwallow,
     dmangos.content.felwood, dmangos.content.feralas, dmangos.content.thousandneedles,
