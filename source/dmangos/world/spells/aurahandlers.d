@@ -2091,11 +2091,10 @@ unittest
     auto context = newCreationContext(db);
     auto now = MonoTime.currTime;
     context.clock = () => now;
-    import dmangos.bytes : bits = floatBits;
     context.editClientData.spellCastTimes = typeof(context.editClientData.spellCastTimes).parse(buildDbc(spellCastTimesFormat,
         [[1u, 0, 0, 0]]), "SpellCastTimes.dbc");
     context.editClientData.spellRanges = typeof(context.editClientData.spellRanges).parse(buildDbc(spellRangeFormat,
-        [[1u, bits(0), bits(30), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]]), "SpellRange.dbc");
+        [spellRangeRow(1, 0, 30)]), "SpellRange.dbc");
     context.editClientData.spellDurations = typeof(context.editClientData.spellDurations).parse(buildDbc(spellDurationFormat,
         [[1u, 10_000, 0, 10_000], [2u, 9000, 0, 9000], [3u, -1, 0, -1]]), "SpellDuration.dbc");
     enum uint wits = 91001, meal = 91002, gash = 91003, haste = 91004;

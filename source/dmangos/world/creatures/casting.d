@@ -2922,11 +2922,10 @@ unittest
     auto context = newCreationContext(db);
     auto now = MonoTime.currTime;
     context.clock = () => now;
-    import dmangos.bytes : bits = floatBits;
     context.editClientData.spellCastTimes = typeof(context.editClientData.spellCastTimes).parse(buildDbc(spellCastTimesFormat,
         [[1u, 0, 0, 0], [2u, 1500, 0, 1500]]), "SpellCastTimes.dbc");
     context.editClientData.spellRanges = typeof(context.editClientData.spellRanges).parse(buildDbc(spellRangeFormat,
-        [[1u, bits(0), bits(30), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]]), "SpellRange.dbc");
+        [spellRangeRow(1, 0, 30)]), "SpellRange.dbc");
     context.editClientData.spellDurations = typeof(context.editClientData.spellDurations).parse(buildDbc(spellDurationFormat,
         [[1u, 6000, 0, 6000]]), "SpellDuration.dbc");
     enum uint bolt = 95001, mend = 95002, rot = 95003, yell = 95004;
@@ -3093,11 +3092,10 @@ unittest
     auto context = newCreationContext(db);
     auto now = MonoTime.currTime;
     context.clock = () => now;
-    import dmangos.bytes : bits = floatBits;
     context.editClientData.spellCastTimes = typeof(context.editClientData.spellCastTimes).parse(buildDbc(spellCastTimesFormat,
         [[1u, 0, 0, 0]]), "SpellCastTimes.dbc");
     context.editClientData.spellRanges = typeof(context.editClientData.spellRanges).parse(buildDbc(spellRangeFormat,
-        [[1u, bits(0), bits(30), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]]), "SpellRange.dbc");
+        [spellRangeRow(1, 0, 30)]), "SpellRange.dbc");
     enum uint shout = 95201;
     context.worldData.spells.byId[shout] = testSpell(shout, 2, 6, 4); // 4 damage, instant
     context.worldData.spells.edit(shout).casting.school = 2;
@@ -3217,9 +3215,8 @@ unittest
     auto context = newCreationContext(db);
     auto now = MonoTime.currTime;
     context.clock = () => now;
-    import dmangos.bytes : bits = floatBits;
     context.editClientData.spellRanges = typeof(context.editClientData.spellRanges).parse(buildDbc(spellRangeFormat,
-        [[1u, bits(0), bits(30), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]]), "SpellRange.dbc");
+        [spellRangeRow(1, 0, 30)]), "SpellRange.dbc");
     enum uint pierce = 95301;
     with (context.worldData.spells)
     {
@@ -3272,9 +3269,8 @@ unittest
     auto context = newCreationContext(db);
     auto now = MonoTime.currTime;
     context.clock = () => now;
-    import dmangos.bytes : bits = floatBits;
     context.editClientData.spellRanges = typeof(context.editClientData.spellRanges).parse(buildDbc(spellRangeFormat,
-        [[1u, bits(0), bits(30), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]]), "SpellRange.dbc");
+        [spellRangeRow(1, 0, 30)]), "SpellRange.dbc");
     context.editClientData.spellCastTimes = typeof(context.editClientData.spellCastTimes).parse(buildDbc(spellCastTimesFormat,
         [[2u, 1500, 0, 1500]]), "SpellCastTimes.dbc"); // a second and a half
     enum uint bolt = 95302;

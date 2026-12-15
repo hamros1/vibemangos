@@ -194,7 +194,7 @@ unittest
     context.clock = () => now;
     import dmangos.bytes : bits = floatBits;
     context.editClientData.worldSafeLocs = typeof(context.editClientData.worldSafeLocs).parse(buildDbc(worldSafeLocsFormat,
-        [[7u, 0, bits(-9010), bits(-132), bits(83.5f), 0, 0, 0, 0, 0, 0, 0, 0, 0]]), "WorldSafeLocs.dbc");
+        [dbcFixtureRow!worldSafeLocsFormat(7u, 0, bits(-9010), bits(-132), bits(83.5f))]), "WorldSafeLocs.dbc");
     context.worldData.graveyards[graveyardLinkKey(0, 1)] = [GraveyardLink(7, 0)];
     auto alive = plainQuest(6201), any = plainQuest(6202);
     alive.questFlags = questFlagStayAlive;

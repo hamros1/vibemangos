@@ -21,6 +21,41 @@ import dmangos.world.data.conditions : Condition, ConditionType, Conditions;
 import dmangos.world.core.grid : cellKeyAt;
 import dmangos.world.creatures.npcdata;
 
+/// Make a fixture row with default values for the trailing columns the loader skips.
+uint[] dbcFixtureRow(string format)(uint[] values...)
+{
+    import std.algorithm.searching : all;
+
+    assert(values.length <= format.length && format[values.length .. $].all!(c => c == 'x'));
+    auto row = new uint[format.length];
+    row[0 .. values.length] = values;
+    return row;
+}
+
+uint[] spellRangeRow(uint id, float minimum, float maximum, uint flags = 0)
+{
+    import dmangos.clientversion : isWotlk;
+
+    static if (isWotlk)
+        return dbcFixtureRow!spellRangeFormat(id, floatBits(minimum), 0, floatBits(maximum), 0, flags);
+    else
+        return dbcFixtureRow!spellRangeFormat(id, floatBits(minimum), floatBits(maximum), flags);
+}
+
+uint[] taxiNodeRow(uint id, float x, float y, float z, uint horde, uint alliance)
+{
+    auto row = new uint[taxiNodesFormat.length];
+    row[0] = id;
+    row[2 .. 5] = [floatBits(x), floatBits(y), floatBits(z)];
+    row[$ - 2 .. $] = [horde, alliance];
+    return row;
+}
+
+uint[] taxiPathNodeRow(uint id, uint path, uint index, float x, float y, float z)
+{
+    return dbcFixtureRow!taxiPathNodeFormat(id, path, index, 0, floatBits(x), floatBits(y), floatBits(z), 0, 0);
+}
+
 enum ubyte raceHuman = 1, raceOrc = 2;
 enum ubyte classWarrior = 1, classHunter = 3, classMage = 8;
 
@@ -54,6 +89,8 @@ enum uint spellOneHandedSwords = 201, spellStaves = 227, spellBows = 264, spellL
 /// The client data fixture.
 ClientData testClientData()
 {
+    import dmangos.clientversion : isTbc;
+
     auto client = new ClientData;
     // ChrClasses: id, 2 skipped, powerType, skip, 8 names, 2 skipped, spellFamily, skip
     client.classes = typeof(client.classes).parse(buildDbc(chrClassesFormat, [
@@ -74,7 +111,11 @@ ClientData testClientData()
     uint[][] facial;
     foreach (race; [raceHuman, raceOrc])
         foreach (gender; [0, 1])
-            facial ~= [race, gender, 0, 0, 0, 0, 0, 0, 0];
+        {
+            auto row = new uint[characterFacialHairStylesFormat.length];
+            row[0 .. 2] = [race, gender];
+            facial ~= row;
+        }
     client.facialHairStyles = typeof(client.facialHairStyles).parse(buildDbc(characterFacialHairStylesFormat, facial),
         "CharacterFacialHairStyles.dbc");
 
@@ -136,7 +177,7 @@ ClientData testClientData()
         record[3] = explore;
         record[4] = flags;
         record[10] = level;
-        record[20] = team;
+        record[isTbc ? 28 : 20] = team;
         return record;
     }
     // Elwynn and Stormwind are the Alliance's (team 2); the Gurubashi Arena (area 2177) is free-for-all.
@@ -323,18 +364,23 @@ private ItemTemplate item(uint entry, uint itemClass, uint subClass, uint displa
 
 private uint[] classRecord(uint id, uint powerType)
 {
+    import dmangos.clientversion : isTbc;
+
     auto r = new uint[chrClassesFormat.length];
     r[0] = id;
-    r[3] = powerType;
+    r[isTbc ? 2 : 3] = powerType;
     return r;
 }
 
 private uint[] raceRecord(uint id, uint team, uint taxiMask)
 {
+    import dmangos.clientversion : isTbc, isWotlk;
+
     auto r = new uint[chrRacesFormat.length];
     r[0] = id;
-    r[8] = team;
-    r[14] = taxiMask;
+    r[isWotlk ? 13 : 8] = team;
+    static if (!isTbc)
+        r[14] = taxiMask;
     return r;
 }
 

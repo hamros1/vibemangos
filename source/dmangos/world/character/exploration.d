@@ -417,13 +417,14 @@ unittest
     import dmangos.world.data.clientdata : mailTemplateFormat;
     import dmangos.world.character.player : PlayerState;
     import dmangos.world.tests.testclient;
+    import dmangos.world.tests.testdata : dbcFixtureRow;
     import dmangos.world.objects.updatefields : PLAYER_NEXT_LEVEL_XP, PLAYER_XP;
     import dmangos.world.data.worlddata : LevelRewardMail;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
     context.editClientData.mailTemplates = typeof(context.editClientData.mailTemplates).parse(buildDbc(mailTemplateFormat,
-        [[100u, 0, 0, 0, 0, 0, 0, 0, 0, 0]]), "MailTemplate.dbc");
+        [dbcFixtureRow!mailTemplateFormat(100)]), "MailTemplate.dbc");
     context.worldData.xpForNextLevel = [0, 400, 900, 1400];
     enum uint human = 1, orc = 2;
     context.worldData.levelRewardMails[2] = [LevelRewardMail(1u << (orc - 1), 100, 4752),

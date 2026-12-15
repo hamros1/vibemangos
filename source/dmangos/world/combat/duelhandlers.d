@@ -380,7 +380,6 @@ private void testDuel(bool crossNode)
     auto context = newCreationContext(db);
     auto home = crossNode ? newCreationContext(db) : context;
     auto now = MonoTime.currTime;
-    import dmangos.bytes : bits = floatBits;
     enum uint duelSpell = 7266;
     foreach (node; crossNode ? [home, context] : [context])
     {
@@ -388,7 +387,7 @@ private void testDuel(bool crossNode)
         node.editClientData.spellCastTimes = typeof(node.editClientData.spellCastTimes).parse(buildDbc(spellCastTimesFormat,
             [[1u, 0, 0, 0]]), "SpellCastTimes.dbc");
         node.editClientData.spellRanges = typeof(node.editClientData.spellRanges).parse(buildDbc(spellRangeFormat,
-            [[1u, bits(0), bits(30), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]]), "SpellRange.dbc");
+            [spellRangeRow(1, 0, 30)]), "SpellRange.dbc");
         node.worldData.spells.byId[duelSpell] = testSpell(duelSpell, 83, 25, 0);
         node.worldData.spells.edit(duelSpell).miscValue[0] = duelFlagEntry;
     }

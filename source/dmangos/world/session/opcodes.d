@@ -800,6 +800,7 @@ enum Opcode : uint
     CMSG_QUERY_INSPECT_ACHIEVEMENTS = 0x46B,   /// ditto: another player's, for the inspect frame
     SMSG_RESPOND_INSPECT_ACHIEVEMENTS = 0x46C, /// ditto: the answer
     SMSG_ALL_ACHIEVEMENT_DATA = 0x47D,
+    SMSG_POWER_UPDATE = 0x480,          /// 3.3.5a's: corrects a unit's predicted power
     SMSG_HIGHEST_THREAT_UPDATE = 0x482, /// 3.3.5a's: a creature's threat list, and its new victim
     SMSG_THREAT_UPDATE = 0x483,         /// ditto: its threat list
     SMSG_THREAT_REMOVE = 0x484,         /// ditto: one unit off it

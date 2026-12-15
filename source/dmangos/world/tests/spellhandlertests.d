@@ -1209,7 +1209,7 @@ unittest
     context.editClientData.spellCastTimes = typeof(context.editClientData.spellCastTimes).parse(buildDbc(spellCastTimesFormat,
         [[1u, 0, 0, 0], [2u, 1500, 0, 1500]]), "SpellCastTimes.dbc");
     context.editClientData.spellRanges = typeof(context.editClientData.spellRanges).parse(buildDbc(spellRangeFormat,
-        [[1u, bits(0), bits(30), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]]), "SpellRange.dbc");
+        [spellRangeRow(1, 0, 30)]), "SpellRange.dbc");
     enum uint bolt = 90001, mend = 90002, strike = 90003, home = 90004;
     with (context.worldData.spells)
     {
@@ -1402,7 +1402,7 @@ unittest
     context.editClientData.spellCastTimes = typeof(context.editClientData.spellCastTimes).parse(buildDbc(spellCastTimesFormat,
         [[1u, 0, 0, 0]]), "SpellCastTimes.dbc");
     context.editClientData.spellRanges = typeof(context.editClientData.spellRanges).parse(buildDbc(spellRangeFormat,
-        [[1u, bits(0), bits(30), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]]), "SpellRange.dbc");
+        [spellRangeRow(1, 0, 30)]), "SpellRange.dbc");
     context.editClientData.spellDurations = typeof(context.editClientData.spellDurations).parse(buildDbc(spellDurationFormat,
         [[1u, 3000, 0, 3000]]), "SpellDuration.dbc");
     enum uint drain = 95400;
@@ -1489,7 +1489,7 @@ unittest
     context.editClientData.spellCastTimes = typeof(context.editClientData.spellCastTimes).parse(buildDbc(spellCastTimesFormat,
         [[1u, 0, 0, 0]]), "SpellCastTimes.dbc");
     context.editClientData.spellRanges = typeof(context.editClientData.spellRanges).parse(buildDbc(spellRangeFormat,
-        [[1u, bits(10), bits(20), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]]), "SpellRange.dbc");
+        [spellRangeRow(1, 10, 20)]), "SpellRange.dbc");
     context.editClientData.spellDurations = typeof(context.editClientData.spellDurations).parse(buildDbc(spellDurationFormat,
         [[1u, 20_000, 0, 20_000]]), "SpellDuration.dbc");
     enum uint fishing = 95500, bobberEntry = 9030;
@@ -1684,7 +1684,7 @@ unittest
     context.editClientData.spellCastTimes = typeof(context.editClientData.spellCastTimes).parse(buildDbc(spellCastTimesFormat,
         [[1u, 0, 0, 0]]), "SpellCastTimes.dbc");
     context.editClientData.spellRanges = typeof(context.editClientData.spellRanges).parse(buildDbc(spellRangeFormat,
-        [[1u, bits(0), bits(30), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]]), "SpellRange.dbc");
+        [spellRangeRow(1, 0, 30)]), "SpellRange.dbc");
     context.editClientData.spellRadii = typeof(context.editClientData.spellRadii).parse(buildDbc(spellRadiusFormat,
         [[1u, bits(10), 0, 0]]), "SpellRadius.dbc");
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f));
@@ -1877,7 +1877,7 @@ unittest
     context.editClientData.spellCastTimes = typeof(context.editClientData.spellCastTimes).parse(buildDbc(spellCastTimesFormat,
         [[1u, 0, 0, 0]]), "SpellCastTimes.dbc");
     context.editClientData.spellRanges = typeof(context.editClientData.spellRanges).parse(buildDbc(spellRangeFormat,
-        [[1u, bits(0), bits(30), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]]), "SpellRange.dbc");
+        [spellRangeRow(1, 0, 30)]), "SpellRange.dbc");
     context.editClientData.spellRadii = typeof(context.editClientData.spellRadii).parse(buildDbc(spellRadiusFormat,
         [[1u, bits(8), 0, 0]]), "SpellRadius.dbc");
     context.editClientData.spellDurations = typeof(context.editClientData.spellDurations).parse(buildDbc(spellDurationFormat,
@@ -2095,7 +2095,7 @@ unittest
     context.editClientData.spellCastTimes = typeof(context.editClientData.spellCastTimes).parse(buildDbc(spellCastTimesFormat,
         [[1u, 0, 0, 0]]), "SpellCastTimes.dbc");
     context.editClientData.spellRanges = typeof(context.editClientData.spellRanges).parse(buildDbc(spellRangeFormat,
-        [[1u, bits(0), bits(30), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]]), "SpellRange.dbc");
+        [spellRangeRow(1, 0, 30)]), "SpellRange.dbc");
     enum uint thorns = 95700, shield = 95701, bolt = 95702;
     with (context.worldData.spells)
     {
@@ -2265,7 +2265,7 @@ unittest
     context.editClientData.spellCastTimes = typeof(context.editClientData.spellCastTimes).parse(buildDbc(spellCastTimesFormat,
         [[1u, 0, 0, 0]]), "SpellCastTimes.dbc");
     context.editClientData.spellRanges = typeof(context.editClientData.spellRanges).parse(buildDbc(spellRangeFormat,
-        [[1u, bits(0), bits(35), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]]), "SpellRange.dbc");
+        [spellRangeRow(1, 0, 35)]), "SpellRange.dbc");
     enum uint shot = 97200;
     context.worldData.spells.byId[shot] = testSpell(shot, 2, ImplicitTarget.enemy, 10);
     with (*context.worldData.spells.edit(shot))
@@ -2346,7 +2346,7 @@ unittest
     context.editClientData.spellCastTimes = typeof(context.editClientData.spellCastTimes).parse(buildDbc(spellCastTimesFormat,
         [[1u, 0, 0, 0]]), "SpellCastTimes.dbc");
     context.editClientData.spellRanges = typeof(context.editClientData.spellRanges).parse(buildDbc(spellRangeFormat,
-        [[1u, bits(0), bits(35), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]]), "SpellRange.dbc");
+        [spellRangeRow(1, 0, 35)]), "SpellRange.dbc");
     enum uint shot = 97201;
     context.worldData.spells.byId[shot] = testSpell(shot, 2, ImplicitTarget.enemy, 1);
     with (*context.worldData.spells.edit(shot))
@@ -2775,7 +2775,7 @@ unittest
     auto context = newCreationContext(db);
     import dmangos.bytes : bits = floatBits;
     context.editClientData.spellRanges = typeof(context.editClientData.spellRanges).parse(buildDbc(spellRangeFormat,
-        [[1u, bits(0), bits(30), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]]), "SpellRange.dbc");
+        [spellRangeRow(1, 0, 30)]), "SpellRange.dbc");
     enum uint whistle = 90801;
     context.worldData.spells.byId[whistle] = testSpell(whistle, SpellEffect.summonCritter, ImplicitTarget.caster, 0);
     context.worldData.spells.edit(whistle).miscValue[0] = creatureTrainer; // the companion

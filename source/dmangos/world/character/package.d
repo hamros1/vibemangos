@@ -1428,13 +1428,25 @@ private:
      * and to each player who sees it the fields it may see: group mates and strangers see different
      * health values.
      */
-    package(dmangos.world) void flushPlayerChanges(bool toSelf = true)
+    package(dmangos.world) void flushPlayerChanges(bool toSelf = true, bool syncPowers = true)
     {
         import dmangos.world.objects.updatefields : UNIT_FIELD_FACTIONTEMPLATE;
 
         UpdateData forSelf;
         if (toSelf && state.addChanges(forSelf, Viewer.self))
             sendUpdate(forSelf);
+        static if (isWotlk)
+            if (toSelf && syncPowers)
+            {
+                import dmangos.protocol.combat : powerUpdate;
+                import dmangos.world.core.defines : knownPower, runicPower;
+                import dmangos.world.objects.updatefields : UNIT_FIELD_POWER1;
+
+                // The client's ordinary field handler ignores downward corrections to its predicted power.
+                foreach (ubyte power; 0 .. runicPower + 1)
+                    if (knownPower(power) && state.values.slotChanged(UNIT_FIELD_POWER1 + power))
+                        deliver(powerUpdate(state.guid, power, state.values.power(power)));
+            }
         // Built once for each kind of viewer (a group mate, a stranger), the same bytes to each of them.
         UpdatePacket[Viewer.max + 1] built;
         bool[Viewer.max + 1] isBuilt;

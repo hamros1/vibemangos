@@ -916,7 +916,7 @@ private:
             if (state.deathState == DeathState.alive && state.regenerate(ms, config.rateHealth, config.rateMana, config.rateRageLoss, config.rateEnergy,
                     melee.inCombat))
             {
-                flushPlayerChanges();
+                flushPlayerChanges(syncPowers: false);
                 if (auto group = groups.of(state.guid))
                     group.updatePlayerOutOfRange(this, GroupUpdate.currentHealth | GroupUpdate.currentPower);
             }
@@ -926,7 +926,7 @@ private:
             if (state.deathState == DeathState.alive && state.regeneratePowerSmoothly(cast(uint) elapsed.total!"msecs",
                     config.rateRageLoss, config.rateEnergy, melee.inCombat))
             {
-                flushPlayerChanges();
+                flushPlayerChanges(syncPowers: false);
                 if (auto group = groups.of(state.guid))
                     group.updatePlayerOutOfRange(this, GroupUpdate.currentPower);
             }
@@ -1091,11 +1091,6 @@ unittest
     auto nameReader = ByteReader(client.read()[0].body_);
     const name = deserialize!ServerNameQueryResponse(nameReader);
     assert(name.name == "Anduin" && name.race == raceHuman && name.classId == classWarrior);
-    client.write(Opcode.CMSG_ITEM_QUERY_SINGLE, ClientItemQuerySingle(itemSword, 0));
-    const item = client.read();
-    assert(item[0].opcode == Opcode.SMSG_ITEM_QUERY_SINGLE_RESPONSE && item[0].body_[0 .. 4] == [25, 0, 0, 0]);
-    client.write(Opcode.CMSG_ITEM_QUERY_SINGLE, ClientItemQuerySingle(424242, 0));
-    assert(client.read()[0].body_.length == 4);
 
     // Chat comes back to the speaker; sitting down updates the player.
     ByteWriter say;

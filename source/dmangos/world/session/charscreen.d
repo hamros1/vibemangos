@@ -17,6 +17,8 @@
  */
 module dmangos.world.session.charscreen;
 
+import dmangos.clientversion : isWotlk;
+
 /// See the module documentation.
 mixin template CharacterScreenHandlers()
 {
@@ -558,6 +560,8 @@ mixin template CharacterLogin()
             character.spells, abilities);
         auto made = new PlayerState(character, abilities, env.worldData, env.clientData, &ids.nextItemGuid,
             ids.playerGuid(character.guid));
+        static if (isWotlk)
+            made.configurePowerPrediction(env.settings.rateMana, env.settings.rateEnergy, env.settings.rateRageLoss);
         made.ownership = cast(ulong) env.unixTime << 20; // a later login: later (a handoff raises it from there)
         if (allowsStaff("staff.support"))
             made.learnGmLanguages();

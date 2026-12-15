@@ -29,6 +29,7 @@ import dmangos.world.cluster.servicecheckpoint : RealmServiceCheckpoint;
 import dmangos.clientversion : isTbc, isWotlk;
 import dmangos.protocol.battleground : ArenaStatus, battlefieldList, battlefieldStatus, groupJoinedBattleground;
 import dmangos.protocol.packet : Packet;
+import dmangos.serialization : Optional;
 import dmangos.world.social.arenateam : arenaTypes;
 import std.typecons : Flag, No, Yes;
 
@@ -885,7 +886,7 @@ final class BattlegroundQueue
     private Duration nodeLossGrace = 5.seconds;
 
     /// The `SMSG_BATTLEFIELD_LIST`: the copies of `type` in the bracket of `level`.
-    void list(ulong guid, ushort node, ulong battlemaster, BattlegroundType type, uint level)
+    void list(ulong guid, ushort node, ulong battlemaster, BattlegroundType type, uint level, bool fromPvpPanel = false)
     {
         const t = type in templates;
         if (t is null)
@@ -899,7 +900,7 @@ final class BattlegroundQueue
         import std.algorithm.sorting : sort;
 
         ids.sort();
-        send(guid, battlefieldList(battlemaster, type, ids));
+        send(guid, battlefieldList(battlemaster, type, ids, fromPvpPanel));
     }
 
     /**
@@ -1673,7 +1674,7 @@ struct BattlegroundPlayer
     ushort node;
 }
 
-/// A battlemaster's list.
+/// A battlemaster or PvP panel list request.
 struct BattlegroundList
 {
     ulong guid;
@@ -1681,6 +1682,7 @@ struct BattlegroundList
     ulong battlemaster;
     ubyte type;
     ubyte level;
+    @Optional bool fromPvpPanel;
 }
 
 /// From a copy's node: a player left it.
@@ -1874,7 +1876,7 @@ struct BattlegroundQueueHost
     ///
     @Call void list(const ref BattlegroundList r)
     {
-        queue.list(r.guid, r.node, r.battlemaster, cast(BattlegroundType) r.type, r.level);
+        queue.list(r.guid, r.node, r.battlemaster, cast(BattlegroundType) r.type, r.level, r.fromPvpPanel);
     }
 
     ///

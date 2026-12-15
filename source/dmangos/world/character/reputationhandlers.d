@@ -467,9 +467,8 @@ unittest
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
-    import dmangos.bytes : bits = floatBits;
     context.editClientData.spellRanges = typeof(context.editClientData.spellRanges).parse(buildDbc(spellRangeFormat,
-        [[1u, bits(0), bits(30), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]]), "SpellRange.dbc");
+        [spellRangeRow(1, 0, 30)]), "SpellRange.dbc");
     enum uint armorsmiths = 72;
     auto row = new uint[factionFormat.length];
     row[0] = armorsmiths;

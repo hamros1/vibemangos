@@ -161,7 +161,7 @@ unittest
     import dmangos.world.session.packets : ClientTextEmote;
     import dmangos.world.combat.pvp : pvpFlagMs;
     import dmangos.world.tests.testclient;
-    import dmangos.world.tests.testdata : mapEasternKingdoms, mapWarsongGulch, testClientData, testWorldData;
+    import dmangos.world.tests.testdata : dbcFixtureRow, mapEasternKingdoms, mapWarsongGulch, testClientData, testWorldData;
 
     auto pool = new Battlegroup;
     auto client = testClientData();
@@ -178,9 +178,9 @@ unittest
     enum targetedWave = "%s waves at %s.\0", atViewer = "%s waves at you.\0";
     const strings = cast(const(ubyte)[]) ("\0" ~ targetedWave ~ atViewer ~ "%s waves.\0");
     client.emotesTextData = typeof(client.emotesTextData).parse(buildDbc(emotesTextDataFormat, [
-        [1u, 1, 0, 0, 0, 0, 0, 0, 0, 0],
-        [2u, cast(uint) (1 + targetedWave.length), 0, 0, 0, 0, 0, 0, 0, 0],
-        [3u, cast(uint) (1 + targetedWave.length + atViewer.length), 0, 0, 0, 0, 0, 0, 0, 0]], strings), "");
+        dbcFixtureRow!emotesTextDataFormat(1, 1, 0, 0, 0, 0, 0, 0, 0),
+        dbcFixtureRow!emotesTextDataFormat(2, 1 + targetedWave.length, 0, 0, 0, 0, 0, 0, 0),
+        dbcFixtureRow!emotesTextDataFormat(3, 1 + targetedWave.length + atViewer.length, 0, 0, 0, 0, 0, 0, 0)], strings), "");
     auto firstDb = newDatabase(), nextDb = newDatabase();
     WorldContext make(uint id, MemoryWorldDatabase db)
     {

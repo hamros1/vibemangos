@@ -8,6 +8,7 @@ module dmangos.world.tests.realrules_honor;
 version (unittest):
 
 import dmangos.world.character : Character;
+import dmangos.clientversion : isTbc;
 import dmangos.world.creatures.creature : Creature, TempSpawnType;
 import dmangos.world.character.player : PlayerState;
 import dmangos.world.tests.realspelltests : classWarriorId, haveRealData, RealWorld;
@@ -31,7 +32,7 @@ private Creature spawnNear(ref RealWorld w, ref TestClient who, uint entry)
  * An honorable kill of a level 60 of no rank by a level 60: 198, rank 1's honor ("CP for Kill (1.8+)", Wowpedia
  * "Honor system (pre-2.0 formulas)"). The rule before (CMaNGOS's level formula) gave 160.
  */
-unittest
+static if (!isTbc) unittest
 {
     if (!haveRealData())
         return;
@@ -40,9 +41,9 @@ unittest
     auto orc = w.character(202, "Victim", classWarriorId, 60, [], raceOrc);
     auto killer = cast(Character) human.session.character, victim = cast(Character) orc.session.character;
     killer.honor.rewardForPlayer(victim, 1);
-    assert(killer.state.values.get!PLAYER_FIELD_THIS_WEEK_CONTRIBUTION == 198);
+    assert(killer.state.values[PLAYER_FIELD_THIS_WEEK_CONTRIBUTION] == 198);
     killer.honor.rewardForPlayer(victim, 1);
-    assert(killer.state.values.get!PLAYER_FIELD_THIS_WEEK_CONTRIBUTION == 198 + 178, "the second kill today: 90%");
+    assert(killer.state.values[PLAYER_FIELD_THIS_WEEK_CONTRIBUTION] == 198 + 178, "the second kill today: 90%");
 }
 
 /**
@@ -50,7 +51,7 @@ unittest
  * Gulch's 10-19, 189 in its 50-59, 198 at 60; Alterac Valley's general is 4 units of its 51-60's 198 (Wowpedia "Honor
  * system (pre-2.0 formulas)"). The rule before gave every bracket level 60's curve: 15 a unit.
  */
-unittest
+static if (!isTbc) unittest
 {
     if (!haveRealData())
         return;

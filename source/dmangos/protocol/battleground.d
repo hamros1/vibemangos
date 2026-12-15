@@ -90,23 +90,31 @@ struct ArenaStatus
 }
 
 /// `SMSG_BATTLEFIELD_LIST`: battlemaster `battlemaster`'s copies of `type` (their client ids).
-Packet battlefieldList(ulong battlemaster, BattlegroundType type, const(uint)[] copies)
+Packet battlefieldList(ulong battlemaster, BattlegroundType type, const(uint)[] copies, bool fromPvpPanel = false)
 {
     ByteWriter w;
     w.put(battlemaster);
     static if (isWotlk)
-        w.put(ubyte(0)); // 3.3.5a: not from anywhere
+        w.put(ubyte(fromPvpPanel));
     w.put(battlegroundWireId(type));
     static if (isWotlk)
     {
-        // the bracket's levels (none told), no holiday win today and no holiday rewards, not the random battleground
-        // (the client's `Packet_SMSG_BATTLEFIELD_LIST`, baaronz/decomp)
+        // Bracket levels, holiday win and holiday rewards (currently unset).
         w.put(ushort(0));
         w.put(ubyte(0));
         foreach (_; 0 .. 3)
             w.put(0u);
+        const random = type == BattlegroundType.randomBattleground;
+        w.put(ubyte(random));
+        if (random)
+        {
+            w.put(ubyte(0)); // Random win today
+            foreach (_; 0 .. 3)
+                w.put(0u); // Random rewards
+        }
     }
-    w.put(ubyte(0));
+    else
+        w.put(ubyte(0));
     w.put(cast(uint) copies.length);
     foreach (id; copies)
         w.put(id);
@@ -351,6 +359,11 @@ struct ClientBattlefieldPort
 struct ClientBattlefieldList
 {
     uint mapId;
+    static if (isWotlk)
+    {
+        ubyte fromPvpPanel;
+        ubyte xpLocked;
+    }
 }
 
 /// `CMSG_BATTLEMASTER_JOIN`

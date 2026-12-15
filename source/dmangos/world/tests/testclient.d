@@ -1,6 +1,6 @@
 /**
  * A scripted world client for the session tests: it frames and encrypts its
- * packets like a 1.12 client, holds its half of the header cipher, and reads
+ * packets for the configured client version, holds its half of the header cipher, and reads
  * the server's replies. Also the fixtures every session test starts from.
  */
 module dmangos.world.tests.testclient;
@@ -25,12 +25,14 @@ public import dmangos.world.session.packets;
 public import dmangos.world.session : WorldSession, WorldState;
 public import dmangos.world.tests.testdata;
 
-import std.bitmanip : bigEndianToNative, littleEndianToNative, nativeToBigEndian, nativeToLittleEndian;
+import std.bitmanip : nativeToBigEndian, nativeToLittleEndian;
 
+import dmangos.clientversion : clientBuild, isTbc, isWotlk;
 import dmangos.crypto.hash : sha1;
 import dmangos.log;
 import dmangos.world.session.addons : ClientAddon, makeAddonBlock, standardAddonCrc;
-import dmangos.world.session.crypt : CipherState;
+import dmangos.world.session.crypt : ClientHeaderCrypt, maxServerHeaderLength, readServerHeader, serverHeaderLength,
+    serverHeaderSize;
 import dmangos.world.core.context : PlayerRelay;
 import dmangos.world.data.database : WorldAccount;
 import dmangos.world.data.worlddata : ItemTemplate, PlayerInfo, WorldData;
@@ -141,7 +143,8 @@ struct ClientView
         }
         auto r = ByteReader(body_);
         const count = r.read!uint;
-        r.read!ubyte; // has a transport
+        static if (!isWotlk)
+            r.read!ubyte; // has a transport
         foreach (_; 0 .. count)
         {
             const kind = r.read!ubyte;
@@ -199,31 +202,28 @@ private:
         return guid;
     }
 
-    // A create block's movement part, as the 1.12 client reads it.
+    // Skip the movement part of a create block for this client version.
     static void skipMovement(ref ByteReader r)
     {
-        const flags = r.read!ubyte;
+        const flags = isWotlk ? r.read!ushort : r.read!ubyte;
         if (flags & 0x20) // living
         {
-            const moveFlags = r.read!uint;
-            r.skip(4 + 16);         // time; x, y, z, o
-            if (moveFlags & 0x0200_0000)
-                r.skip(8 + 16);     // on a transport: its guid, the place on it
-            if (moveFlags & 0x0020_0000)
-                r.skip(4);          // swimming: pitch
-            r.skip(4);              // fall time
-            if (moveFlags & 0x0000_2000)
-                r.skip(16);         // jumping
-            if (moveFlags & 0x0400_0000)
-                r.skip(4);          // spline elevation
-            r.skip(6 * 4);          // speeds
-            if (moveFlags & 0x0040_0000) // walking a spline
+            const movement = MovementInfo.read(r);
+            r.skip((isWotlk ? 9 : isTbc ? 8 : 6) * 4); // speeds
+            if (movement.has(MovementFlags.splineEnabled))
             {
                 const splineFlags = r.read!uint;
-                r.skip(splineFlags & 0x1_0000 ? 12 : splineFlags & 0x2_0000 ? 8 : splineFlags & 0x4_0000 ? 4 : 0);
+                static if (isWotlk)
+                    r.skip(splineFlags & 0x8000 ? 12 : splineFlags & 0x1_0000 ? 8 : splineFlags & 0x2_0000 ? 4 : 0);
+                else
+                    r.skip(splineFlags & 0x1_0000 ? 12 : splineFlags & 0x2_0000 ? 8 : splineFlags & 0x4_0000 ? 4 : 0);
                 r.skip(4 + 4 + 4);  // passed, duration, id
+                static if (isWotlk)
+                    r.skip(16); // duration modifiers, vertical acceleration, effect time
                 const nodes = r.read!uint;
                 r.skip(12 * nodes + 12);
+                static if (isWotlk)
+                    r.skip(1); // spline mode before its destination
             }
         }
         else if (flags & 0x40) // has a position
@@ -236,6 +236,13 @@ private:
             packedGuid(r);
         if (flags & 0x02)
             r.skip(4);
+        static if (isWotlk)
+        {
+            if (flags & 0x80)
+                r.skip(8); // vehicle
+            if (flags & 0x200)
+                r.skip(8); // rotation
+        }
     }
 }
 
@@ -244,8 +251,7 @@ struct TestClient
 {
     WorldSession session;
     ubyte[sessionKeyLength] key;
-    CipherState sending, receiving;
-    bool encrypted;
+    ClientHeaderCrypt crypt;
     ubyte[] inbox;
     ClientView view; /// what the packets read so far told of objects' fields
 
@@ -254,14 +260,26 @@ struct TestClient
     {
         inbox ~= session.takeOutput();
         ServerPacketRead[] packets;
-        while (inbox.length >= 4)
+        while (inbox.length >= serverHeaderLength)
         {
-            ubyte[4] header = inbox[0 .. 4];
-            if (encrypted)
-                receiving.decrypt(header, key);
-            const size = bigEndianToNative!ushort(header[0 .. 2]);
-            packets ~= ServerPacketRead(littleEndianToNative!ushort(header[2 .. 4]), inbox[4 .. 2 + size].dup);
-            inbox = inbox[2 + size .. $];
+            ubyte[maxServerHeaderLength] header;
+            auto reader = crypt;
+            header[0] = inbox[0];
+            reader.decryptHeader(header[0 .. 1]);
+            const headerSize = serverHeaderSize(header[0]);
+            if (inbox.length < headerSize)
+                break;
+            header[1 .. headerSize] = inbox[1 .. headerSize];
+            reader.decryptHeader(header[1 .. headerSize]);
+            size_t bodyLength;
+            ushort opcode;
+            readServerHeader(header[0 .. headerSize], bodyLength, opcode);
+            const size = headerSize + bodyLength;
+            if (inbox.length < size)
+                break;
+            crypt = reader;
+            packets ~= ServerPacketRead(opcode, inbox[headerSize .. size].dup);
+            inbox = inbox[size .. $];
             const p = packets[$ - 1];
             if (p.opcode == Opcode.SMSG_UPDATE_OBJECT || p.opcode == Opcode.SMSG_COMPRESSED_UPDATE_OBJECT)
                 view.apply(p.opcode, p.body_);
@@ -277,8 +295,7 @@ struct TestClient
         ubyte[6] header;
         header[0 .. 2] = nativeToBigEndian(cast(ushort)(body_.length + 4));
         header[2 .. 6] = nativeToLittleEndian(opcode);
-        if (encrypted)
-            sending.encrypt(header, key);
+        crypt.encryptHeader(header);
         foreach (piece; (header ~ body_).chunks(chunk))
             session.receive(piece);
     }
@@ -334,11 +351,13 @@ WorldContext newContext(MemoryWorldDatabase db)
 
 /// Reads the challenge and answers it; returns the server's reply packets.
 ServerPacketRead[] authenticate(ref TestClient client, string account = "PLAYER",
-    ubyte[sessionKeyLength] key = testKey, uint build = 5875)
+    ubyte[sessionKeyLength] key = testKey, uint build = clientBuild)
 {
     const challenge = client.read();
     assert(challenge.length == 1 && challenge[0].opcode == Opcode.SMSG_AUTH_CHALLENGE);
     auto reader = ByteReader(challenge[0].body_);
+    static if (isWotlk)
+        reader.skip(uint.sizeof); // Wrath puts a word before the server seed.
     const serverSeed = reader.read!uint;
 
     ClientAuthSession request;
@@ -351,7 +370,8 @@ ServerPacketRead[] authenticate(ref TestClient client, string account = "PLAYER"
     request.addonData = makeAddonBlock([ClientAddon("Blizzard_RaidUI", 1, standardAddonCrc, 0)]);
     client.write(Opcode.CMSG_AUTH_SESSION, request);
 
-    client.encrypted = client.session.worldState == WorldState.characterScreen;
+    if (client.session.worldState == WorldState.characterScreen)
+        client.crypt.initialize(client.key);
     return client.read();
 }
 
@@ -422,8 +442,10 @@ TestClient loggedIn(WorldContext context, MemoryWorldDatabase db, uint guid, str
 
     auto client = TestClient(new WorldSession(context, "127.0.0.1"), testKey);
     authenticate(client, account.username);
+    assert(client.session.worldState == WorldState.characterScreen, "test client authentication failed");
     client.write(Opcode.CMSG_PLAYER_LOGIN, ClientPlayerLogin(guid));
     client.read();
+    assert(client.session.state !is null, "test character did not enter the world");
     assertSeesItself(client);
     return client;
 }
@@ -499,9 +521,10 @@ string[] systemMessages(const(ServerPacketRead)[] packets)
     foreach (p; packets)
         if (p.opcode == Opcode.SMSG_MESSAGECHAT && p.body_[0] == ChatType.CHAT_MSG_SYSTEM)
         {
-            auto reader = ByteReader(p.body_[13 .. $]);
+            // TBC adds a word and the target GUID before the text length.
+            auto reader = ByteReader(p.body_[(isTbc ? 25 : 13) .. $]);
             const length = reader.read!uint;
-            texts ~= cast(string) p.body_[17 .. 17 + length - 1].idup;
+            texts ~= cast(string) reader.readBytes(length - 1).idup;
         }
     return texts;
 }

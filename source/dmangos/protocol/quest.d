@@ -9,7 +9,8 @@ import dmangos.bytes : ByteWriter;
 import dmangos.protocol.packet : Packet;
 import dmangos.world.session.opcodes : Opcode;
 import dmangos.world.session.packets : GossipQuestItem;
-import dmangos.world.character.quests : Quest, questFlagHiddenRewards, questObjectives, questRewardChoices, questRewards;
+import dmangos.world.character.quests : Quest, questFlagAutoAccept, questFlagHiddenRewards, questObjectives,
+    questRewardChoices, questRewards;
 import dmangos.world.data.worlddata : QuestPoi;
 
 import dmangos.clientversion : isTbc;
@@ -164,7 +165,7 @@ static if (isWotlk)
      * bounds its arrays by, so a short packet is a crash.
      */
     private Packet wotlkQuestDetails(const ref Quest quest, ulong giver, bool autoLaunched, scope DisplayOf displayOf,
-        uint honor, uint xp)
+        uint honor, uint xp, bool autoAccepted)
     {
         ByteWriter w;
         w.put(giver);
@@ -174,7 +175,7 @@ static if (isWotlk)
         w.putCString(quest.details);
         w.putCString(quest.objectives);
         w.put(ubyte(autoLaunched));
-        w.put(quest.questFlags);
+        w.put(autoAccepted ? quest.questFlags : quest.questFlags & ~questFlagAutoAccept);
         w.put(quest.suggestedPlayers);
         w.put(ubyte(0)); // start cheat
         if (quest.questFlags & questFlagHiddenRewards)
@@ -323,10 +324,10 @@ static if (isWotlk)
 /// `SMSG_QUESTGIVER_QUEST_DETAILS`: a quest's details, with the accept button if `activateAccept`.
 /// (`honor`, `xp`: what it gives this player; 1.12's window shows neither, 2.4.3's honor alone.)
 Packet questDetails(const ref Quest quest, ulong giver, bool activateAccept, scope DisplayOf displayOf,
-    uint honor = 0, uint xp = 0)
+    uint honor = 0, uint xp = 0, bool autoAccepted = false)
 {
     static if (isWotlk)
-        return wotlkQuestDetails(quest, giver, activateAccept, displayOf, honor, xp);
+        return wotlkQuestDetails(quest, giver, activateAccept, displayOf, honor, xp, autoAccepted);
     else
     {
     ByteWriter w;

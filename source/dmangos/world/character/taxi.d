@@ -237,25 +237,17 @@ unittest
 {
     import dmangos.dbc : buildDbc;
     import dmangos.world.data.clientdata : taxiNodesFormat, taxiPathFormat, taxiPathNodeFormat;
+    import dmangos.world.tests.testdata : taxiNodeRow, taxiPathNodeRow;
 
-    import dmangos.bytes : bits = floatBits;
-    uint[] node(uint id, float x, float y, uint alliance)
-    {
-        auto row = new uint[taxiNodesFormat.length];
-        row[0] = id;
-        row[2] = bits(x);
-        row[3] = bits(y);
-        row[15] = alliance;
-        return row;
-    }
     uint[] point(uint id, uint path, uint index, float x)
     {
-        return [id, path, index, 0, bits(x), bits(0), bits(0), 0, 0];
+        return taxiPathNodeRow(id, path, index, x, 0, 0);
     }
 
     auto client = new ClientData;
     client.taxiNodes = typeof(client.taxiNodes).parse(buildDbc(taxiNodesFormat,
-        [node(2, 0, 0, 541), node(5, 100, 0, 541), node(7, 300, 0, 541)]), "TaxiNodes.dbc");
+        [taxiNodeRow(2, 0, 0, 0, 0, 541), taxiNodeRow(5, 100, 0, 0, 0, 541),
+         taxiNodeRow(7, 300, 0, 0, 0, 541)]), "TaxiNodes.dbc");
     client.taxiPaths = typeof(client.taxiPaths).parse(buildDbc(taxiPathFormat, [[10u, 2, 5, 100], [11u, 5, 7, 50]]),
         "TaxiPath.dbc");
     client.taxiPathNodes = typeof(client.taxiPathNodes).parse(buildDbc(taxiPathNodeFormat,

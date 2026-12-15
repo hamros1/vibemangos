@@ -714,7 +714,7 @@ package(dmangos.world):
                 return sendRequestItems(*quest, giver.guid, canReward(*quest), closeOnCancel: true);
             if (item.icon == DialogStatus.incomplete)
                 return sendRequestItems(*quest, giver.guid, completable: false, closeOnCancel: true);
-            return sendDetails(*quest, giver.guid, activateAccept: true);
+            return sendDetails(*quest, giver.guid, activateAccept: true, isOffer: gives(giver, item.quest));
         }
         me.deliver(questgiverQuestList(giver.guid, greeting is null ? "" : greeting.text,
             greeting is null ? 0u : greeting.emoteDelay, greeting is null ? 0u : greeting.emote, questMenu));
@@ -752,9 +752,17 @@ package(dmangos.world):
     }
 
     /// A quest's details, with the accept button if `activateAccept`.
-    void sendDetails(const ref Quest quest, ulong giver, bool activateAccept)
+    void sendDetails(const ref Quest quest, ulong giver, bool activateAccept, bool isOffer = false)
     {
-        me.deliver(questDetails(quest, giver, activateAccept, &itemDisplay, honorOf(quest), xpShown(quest)));
+        bool autoAccepted;
+        static if (isWotlk)
+            if (isOffer && (quest.questFlags & questFlagAutoAccept) && canTake(quest))
+            {
+                autoAccepted = acceptQuestFrom(giver, quest.id, closeGossip: false);
+                if (!autoAccepted)
+                    return;
+            }
+        me.deliver(questDetails(quest, giver, activateAccept, &itemDisplay, honorOf(quest), xpShown(quest), autoAccepted));
     }
 
     /// What the ender asks for (or, with nothing to ask for, the reward at once).
@@ -780,7 +788,7 @@ package(dmangos.world):
         const quest = env.worldData.quests.quest(request.id);
         if (!near || quest is null || !involves(giver, request.id))
             return me.deliver(imported!"dmangos.protocol.packet".packet(ServerGossipComplete()));
-        sendDetails(*quest, request.guid, activateAccept: true);
+        sendDetails(*quest, request.guid, activateAccept: true, isOffer: gives(giver, request.id));
     }
 
     /// The client asks for the quest as the log shows it.
@@ -808,20 +816,27 @@ package(dmangos.world):
         acceptQuestFrom(request.guid, request.id);
     }
 
-    private void acceptQuestFrom(ulong guid, uint id, bool fromParty = false, long deadline = 0)
+    private bool acceptQuestFrom(ulong guid, uint id, bool fromParty = false, long deadline = 0, bool closeGossip = true)
     {
         QuestGiver giver;
         bool near = fromParty || giverNear(guid, 0x2, giver);
         if (fromParty)
             giver = QuestGiver(guid, [id], null);
         const quest = env.worldData.quests.quest(id);
-        me.deliver(imported!"dmangos.protocol.packet".packet(ServerGossipComplete()));
+        if (closeGossip)
+            me.deliver(imported!"dmangos.protocol.packet".packet(ServerGossipComplete()));
         if (!near || quest is null || !gives(giver, id))
-            return;
+            return false;
         if (!canTake(*quest))
-            return me.deliver(questInvalid(whyNotTaken(*quest)));
+        {
+            me.deliver(questInvalid(whyNotTaken(*quest)));
+            return false;
+        }
         if (questSlot(0) >= maxQuestLogSize)
-            return me.deliver(questLogFull());
+        {
+            me.deliver(questLogFull());
+            return false;
+        }
         add(*quest, deadline);
         // The quest's start script, the giver the source and the player the target.
         if (quest.startScript)
@@ -867,6 +882,7 @@ package(dmangos.world):
             if (const spell = env.worldData.spells.spell(quest.srcSpell))
                 me.spells.castSpell(spell, SpellTargets(TargetFlags.self, me.state.guid), Yes.triggered, 0);
         me.flushPlayerChanges();
+        return true;
     }
 
     /// Adds the quest to the log, its objectives at zero (items: what is carried), its starting item given.
@@ -1090,7 +1106,7 @@ package(dmangos.world):
         if (quest.nextQuestInChain)
             if (const next = env.worldData.quests.quest(quest.nextQuestInChain))
                 if (gives(giver, next.id) && canTake(*next))
-                    sendDetails(*next, request.guid, activateAccept: true);
+                    sendDetails(*next, request.guid, activateAccept: true, isOffer: true);
     }
 
     /// Whether there is room for the chosen item and the others.

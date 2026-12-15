@@ -396,12 +396,13 @@ unittest
     import dmangos.world.character.death : closestGraveyard, allianceTeamFaction, teamInvalid;
     import dmangos.world.data.worlddata : GraveyardLink, graveyardLinkKey;
     import dmangos.dbc : buildDbc;
+    import dmangos.world.tests.testdata : dbcFixtureRow;
     import dmangos.world.data.clientdata : worldSafeLocsFormat;
 
     import dmangos.bytes : bits = floatBits;
     context.editClientData.worldSafeLocs = typeof(context.editClientData.worldSafeLocs).parse(buildDbc(worldSafeLocsFormat,
-        [[769u, mapWarsongGulch, bits(1400), bits(1500), bits(350), 0, 0, 0, 0, 0, 0, 0, 0, 0],
-         [771u, mapWarsongGulch, bits(1000), bits(1500), bits(350), 0, 0, 0, 0, 0, 0, 0, 0, 0]]), "WorldSafeLocs.dbc");
+        [dbcFixtureRow!worldSafeLocsFormat(769u, mapWarsongGulch, bits(1400), bits(1500), bits(350)),
+         dbcFixtureRow!worldSafeLocsFormat(771u, mapWarsongGulch, bits(1000), bits(1500), bits(350))]), "WorldSafeLocs.dbc");
     context.worldData.graveyards[graveyardLinkKey(3277, 0)] = [GraveyardLink(769, 0), GraveyardLink(771, allianceTeamFaction)];
     const near = Position(1450, 1500, 350);
     assert(closestGraveyard(context.worldData, context.clientData, mapWarsongGulch, near, allianceTeamFaction, 3277, 0).id == 769);

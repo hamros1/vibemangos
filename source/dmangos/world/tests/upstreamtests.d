@@ -51,7 +51,7 @@ unittest
     context.editClientData.spellCastTimes = typeof(context.editClientData.spellCastTimes).parse(buildDbc(
         spellCastTimesFormat, [[1u, 0, 0, 0]]), "SpellCastTimes.dbc");
     context.editClientData.spellRanges = typeof(context.editClientData.spellRanges).parse(buildDbc(spellRangeFormat,
-        [[1u, bits(0), bits(30), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]]), "SpellRange.dbc");
+        [spellRangeRow(1, 0, 30)]), "SpellRange.dbc");
     context.editClientData.spellRadii = typeof(context.editClientData.spellRadii).parse(buildDbc(spellRadiusFormat,
         [[1u, bits(10), 0, 0]]), "SpellRadius.dbc");
     auto anduin = loggedIn(context, db, 7, "Anduin", insideHouse(16002, 16105));
@@ -168,7 +168,7 @@ unittest
     context.editClientData.spellCastTimes = typeof(context.editClientData.spellCastTimes).parse(buildDbc(
         spellCastTimesFormat, [[1u, 0, 0, 0]]), "SpellCastTimes.dbc");
     context.editClientData.spellRanges = typeof(context.editClientData.spellRanges).parse(buildDbc(spellRangeFormat,
-        [[1u, bits(0), bits(35), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]]), "SpellRange.dbc");
+        [spellRangeRow(1, 0, 35)]), "SpellRange.dbc");
     enum ubyte shadow = 5;
     context.worldData.items.edit(itemBow).details.damage[0].school = shadow; // (as a shadow wand)
     enum uint shot = 95720;

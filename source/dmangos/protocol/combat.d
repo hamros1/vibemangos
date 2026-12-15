@@ -14,6 +14,16 @@ import dmangos.world.combat : MeleeDamage;
 import dmangos.world.character.environment : EnvironmentalDamage;
 import dmangos.clientversion : isTbc, isWotlk;
 
+/// Wrath's authoritative value for a unit's predicted power bar.
+Packet powerUpdate(ulong guid, ubyte power, uint value)
+{
+    ByteWriter w;
+    w.putPackedGuid(guid);
+    w.put(power);
+    w.put(value);
+    return Packet(Opcode.SMSG_POWER_UPDATE, w.data);
+}
+
 /// A damage line's school as the client reads it: 1.12 its index, 2.4.3 its mask (CMaNGOS-tbc and OregonCore).
 uint schoolOnWire(uint school) pure nothrow @nogc @safe
 {

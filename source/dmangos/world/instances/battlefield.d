@@ -165,11 +165,11 @@ final class Battlefield
         me.deliver(groupJoinedBattleground(result));
     }
 
-    /// The battlemaster's list of copies (by the queue, which knows them).
-    package(dmangos.world) void sendList(ulong battlemaster, BattlegroundType type)
+    /// The list of copies for a battlemaster or the PvP panel.
+    package(dmangos.world) void sendList(ulong battlemaster, BattlegroundType type, bool fromPvpPanel = false)
     {
         services.call!(BattlegroundQueueHost.list)(BattlegroundList(me.state.guid, env.node, battlemaster,
-            type, cast(ubyte) me.state.level));
+            type, cast(ubyte) me.state.level, fromPvpPanel));
     }
 
     /// The battleground a battlemaster creature sends players to; `none` if it is none.
@@ -931,16 +931,20 @@ package(dmangos.world):
         }
     }
 
-    /// The list of copies, asked for by map (the player's own guid as the battlemaster's).
+    /// The list of copies requested by the client.
     @Handles(Opcode.CMSG_BATTLEFIELD_LIST, WorldState.inWorld)
     void handleBattlefieldList(const ClientBattlefieldList request)
     {
         const type = battlegroundOfWireId(request.mapId);
-        if (type != BattlegroundType.none)
+        if (type == BattlegroundType.none)
+            return;
+        static if (isWotlk)
+            sendList(0, type, request.fromPvpPanel != 0);
+        else
             sendList(me.state.guid, type);
     }
 
-    /// Queueing at a battlemaster, alone or as a group.
+    /// Queueing at a battlemaster or from Wrath's PvP panel, alone or as a group.
     @Handles(Opcode.CMSG_BATTLEMASTER_JOIN, WorldState.inWorld)
     void handleBattlemasterJoin(const ClientBattlemasterJoin request)
     {
@@ -950,11 +954,12 @@ package(dmangos.world):
         const t = type in env.worldData.battlegroundTemplates;
         if (type == BattlegroundType.none || isArena(type) || t is null || env.settings.hardcore)
             return;
-        if (type == BattlegroundType.randomBattleground && !levelAllowed(*t, me.state.level))
-            return; // (3.3.5a's Random Battleground: level 80 only, patch 3.3.3)
+        const fromPvpPanel = isWotlk && (guid == 0 || guid == me.state.guid);
+        if ((fromPvpPanel || type == BattlegroundType.randomBattleground) && !levelAllowed(*t, me.state.level))
+            return;
         if (battleground_.instance && battlegroundOfMap(me.state.mapId) != BattlegroundType.none)
             return; // already in a battleground
-        if (me.npcs.interactable(guid, NpcFlag.battlemaster) is null)
+        if (!fromPvpPanel && me.npcs.interactable(guid, NpcFlag.battlemaster) is null)
             return;
         if (asGroup)
             return joinBattlegroundAsGroup(type, desired);

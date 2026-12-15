@@ -65,8 +65,7 @@ private final class Arena
         context.editClientData.spellCastTimes = typeof(context.editClientData.spellCastTimes).parse(buildDbc(spellCastTimesFormat,
             [[1u, 0, 0, 0]]), "SpellCastTimes.dbc");
         context.editClientData.spellRanges = typeof(context.editClientData.spellRanges).parse(buildDbc(spellRangeFormat,
-            [[1u, bits(0), bits(30), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-            [2u, bits(0), bits(5), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]]), "SpellRange.dbc");
+            [spellRangeRow(1, 0, 30), spellRangeRow(2, 0, 5)]), "SpellRange.dbc");
         context.editClientData.spellDurations = typeof(context.editClientData.spellDurations).parse(buildDbc(spellDurationFormat,
             [[1u, 10_000, 0, 10_000], [2u, 12_000, 0, 12_000], [3u, 4000, 0, 4000], [4u, -1, 0, -1]]),
             "SpellDuration.dbc");

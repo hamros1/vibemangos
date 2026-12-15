@@ -83,6 +83,7 @@ unittest
 {
     import std.algorithm.searching : canFind;
     import dmangos.auth.accounts : AccountLevel;
+    import dmangos.clientversion : isTbc;
     import dmangos.dbc : buildDbc;
     import dmangos.protocol.npc : ClientGossipSelectOption, ServerGossipMessage;
     import dmangos.world.core.grid : cellKeyAt;
@@ -131,8 +132,15 @@ unittest
         const menu = packet!ServerGossipMessage(who.read());
         foreach (i, item; menu.items)
             if (item.message.canFind(text))
-                return who.write(Opcode.CMSG_GOSSIP_SELECT_OPTION, ClientGossipSelectOption(boardGuid,
-                    cast(uint) i, cast(ubyte[]) (code ~ "\0").dup));
+            {
+                ClientGossipSelectOption request;
+                request.guid = boardGuid;
+                request.option = cast(uint) i;
+                request.code = cast(ubyte[]) (code ~ "\0").dup;
+                static if (isTbc)
+                    request.menuId = menu.menuId;
+                return who.write(Opcode.CMSG_GOSSIP_SELECT_OPTION, request);
+            }
         assert(false, "no option " ~ text);
     }
     bool told(ref TestClient who, string text)
@@ -143,7 +151,10 @@ unittest
     pick(anduin, "List me", null, hello: true);
     pick(anduin, "Dungeons");
     pick(anduin, "Wailing Caverns (15-28)", "need a healer");
-    assert(told(anduin, "you are listed for Wailing Caverns"));
+    static if (isTbc)
+        assert(anduin.read().canFind!(p => p.opcode == Opcode.SMSG_LFG_UPDATE && p.body_[1] == 1));
+    else
+        assert(told(anduin, "you are listed for Wailing Caverns"));
 
     pick(varian, "Browse", null, hello: true);
     pick(varian, "Dungeons");
@@ -153,7 +164,10 @@ unittest
     assert(told(varian, "Anduin has been told"));
 
     pick(anduin, "Take my Group Finder listing down", null, hello: true);
-    assert(told(anduin, "your listing is taken down"));
+    static if (isTbc)
+        assert(anduin.read().canFind!(p => p.opcode == Opcode.SMSG_LFG_UPDATE && p.body_[1] == 0));
+    else
+        assert(told(anduin, "your listing is taken down"));
     pick(varian, "Browse", null, hello: true);
     pick(varian, "Dungeons");
     pick(varian, "Wailing Caverns");

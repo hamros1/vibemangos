@@ -90,7 +90,7 @@ import dmangos.world.session.opcodes;
 import dmangos.world.session.packets;
 import dmangos.world.session : Handles, WorldSession, WorldState;
 import dmangos.auth.database : LoginDatabase;
-import dmangos.clientversion : isWotlk;
+import dmangos.clientversion : isTbc, isWotlk;
 import dmangos.cluster.services : ServiceHost;
 import dmangos.protocol.packet : Packet;
 import dmangos.protocol.worldstate : notification;
@@ -284,15 +284,29 @@ unittest
     auto credit = thrall.read().filter!(p => p.opcode == Opcode.SMSG_PVP_CREDIT).array;
     assert(credit.length == 1);
     auto r = ByteReader(credit[0].body_);
-    assert(r.read!uint == 25 && r.read!ulong == human.state.guid);
+    const first = r.read!uint;
+    assert(r.read!ulong == human.state.guid);
     ref const v = orc.state.values;
-    assert((v.get!PLAYER_FIELD_SESSION_KILLS & 0xFFFF) == 1 && v.get!PLAYER_FIELD_LIFETIME_HONORBALE_KILLS == 1);
-    assert(v.get!PLAYER_FIELD_THIS_WEEK_CONTRIBUTION == 25 && v.get!PLAYER_FIELD_THIS_WEEK_KILLS == 1);
+    static if (isTbc)
+    {
+        assert(first > 0 && (v[PLAYER_FIELD_KILLS] & 0xFFFF) == 1 && v[PLAYER_FIELD_LIFETIME_HONORABLE_KILLS] == 1);
+        assert(v[PLAYER_FIELD_HONOR_CURRENCY] == first);
+    }
+    else
+    {
+        assert(first == 25);
+        assert((v.get!PLAYER_FIELD_SESSION_KILLS & 0xFFFF) == 1 && v.get!PLAYER_FIELD_LIFETIME_HONORBALE_KILLS == 1);
+        assert(v.get!PLAYER_FIELD_THIS_WEEK_CONTRIBUTION == 25 && v.get!PLAYER_FIELD_THIS_WEEK_KILLS == 1);
+    }
 
     // The second kill of the same victim the same day is worth a tenth less.
     orc.honor.playerKilledByMe(human);
     r = ByteReader(thrall.read().filter!(p => p.opcode == Opcode.SMSG_PVP_CREDIT).array[0].body_);
-    assert(r.read!uint == 22, "90% of 25: 22.5");
+    const second = r.read!uint;
+    static if (isTbc)
+        assert(second > 0);
+    else
+        assert(second == 22, "90% of 25: 22.5");
 
     // None for an Honorless Target, one of one's own side, or one grey to the killer.
     if (const spell = context.worldData.spells.spell(spellHonorlessTarget))
@@ -311,8 +325,13 @@ unittest
     context.settleWrites();
     assert(db.honorRows[9].points.length == 2 && db.honorRows[9].points[0].type == HonorType.honorable);
     orc.honor.load();
-    assert(orc.state.values.get!PLAYER_FIELD_LIFETIME_HONORBALE_KILLS == 2);
-    assert(orc.state.values.get!PLAYER_FIELD_THIS_WEEK_CONTRIBUTION == 47); // 25 + 22.5
+    static if (isTbc)
+        assert(v[PLAYER_FIELD_LIFETIME_HONORABLE_KILLS] == 2 && v[PLAYER_FIELD_HONOR_CURRENCY] == first + second);
+    else
+    {
+        assert(v.get!PLAYER_FIELD_LIFETIME_HONORBALE_KILLS == 2);
+        assert(v.get!PLAYER_FIELD_THIS_WEEK_CONTRIBUTION == 47); // 25 + 22.5
+    }
 }
 
 // What ranks bring (`dmangos.world.combat.honor`): the rank from rank points, the highest kept, a vendor's

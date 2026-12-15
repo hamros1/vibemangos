@@ -1014,7 +1014,7 @@ version (unittest)
                 spellRadiusFormat, spellRangeFormat;
             import dmangos.world.objects : HighGuid, makeGuid;
             import dmangos.world.tests.testclient : loggedIn, newCreationContext, newDatabase;
-            import dmangos.world.tests.testdata : creatureInnkeeper, innkeeperSpawn;
+            import dmangos.world.tests.testdata : creatureInnkeeper, innkeeperSpawn, spellRangeRow;
             import dmangos.world.objects.updatefields;
 
             db = newDatabase();
@@ -1025,7 +1025,7 @@ version (unittest)
             context.editClientData.spellCastTimes = typeof(context.editClientData.spellCastTimes).parse(buildDbc(spellCastTimesFormat,
                 [[1u, 0, 0, 0]]), "SpellCastTimes.dbc");
             context.editClientData.spellRanges = typeof(context.editClientData.spellRanges).parse(buildDbc(spellRangeFormat,
-                [[1u, bits(0), bits(40), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]]), "SpellRange.dbc");
+                [spellRangeRow(1, 0, 40)]), "SpellRange.dbc");
             context.editClientData.spellRadii = typeof(context.editClientData.spellRadii).parse(buildDbc(spellRadiusFormat,
                 [[1u, bits(20), 0, 0]]), "SpellRadius.dbc");
             context.editClientData.spellDurations = typeof(context.editClientData.spellDurations).parse(buildDbc(spellDurationFormat,

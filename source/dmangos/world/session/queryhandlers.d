@@ -271,3 +271,21 @@ final class Queries
         return bytes;
     }
 }
+
+/// Item queries use a GUID in Vanilla and just the entry in TBC.
+unittest
+{
+    import dmangos.protocol.query : ClientItemQuerySingle;
+    import dmangos.world.tests.testclient;
+    import dmangos.world.tests.testdata : itemSword;
+
+    auto db = newDatabase();
+    auto context = newCreationContext(db);
+    auto client = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f));
+
+    client.write(Opcode.CMSG_ITEM_QUERY_SINGLE, ClientItemQuerySingle(itemSword));
+    const item = bodyOf(client.read(), Opcode.SMSG_ITEM_QUERY_SINGLE_RESPONSE);
+    assert(item[0 .. 4] == [25, 0, 0, 0]);
+    client.write(Opcode.CMSG_ITEM_QUERY_SINGLE, ClientItemQuerySingle(424242));
+    assert(bodyOf(client.read(), Opcode.SMSG_ITEM_QUERY_SINGLE_RESPONSE).length == 4);
+}

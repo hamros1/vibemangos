@@ -190,7 +190,7 @@ unittest
 }
 
 enum uint questFlagStayAlive = 0x01, questFlagPartyAccept = 0x02, questFlagSharable = 0x08, questFlagHiddenRewards = 0x200,
-    questFlagAutoRewarded = 0x400;
+    questFlagAutoRewarded = 0x400, questFlagAutoAccept = 0x80000;
 
 /// Bits of the `SpecialFlags` column (some worked out at load).
 enum uint specialRepeatable = 0x01, specialExplorationOrEvent = 0x02, specialDeliver = 0x08,

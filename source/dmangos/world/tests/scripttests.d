@@ -16,6 +16,7 @@ import core.time : MonoTime, msecs, seconds;
 import std.algorithm.searching : canFind;
 
 import dmangos.auth.accounts : AccountLevel;
+import dmangos.clientversion : isTbc;
 import dmangos.bytes : ByteReader, ByteWriter, floatBits;
 import dmangos.world.creatures.creature : Creature, CreatureSpawn;
 import dmangos.world.objects.gameobject : GameObject, GameObjectSpawn, GameObjectTemplate;
@@ -732,7 +733,10 @@ unittest
     humanClient.session.update(period.msecs); // the victim's node still knows only the caster's old owner
     humanClient.session.update(period.msecs);
     assert(!human.state.alive && shares.length == 1 && shares[0].victim == human.state.guid && shares[0].forwarded);
-    assert(moved.state.values.get!PLAYER_FIELD_LIFETIME_HONORBALE_KILLS == 1);
+    static if (isTbc)
+        assert(moved.state.values[PLAYER_FIELD_LIFETIME_HONORABLE_KILLS] == 1);
+    else
+        assert(moved.state.values.get!PLAYER_FIELD_LIFETIME_HONORBALE_KILLS == 1);
 
     source.remotePlayers.presence(2, Yes.full, [PresenceEntry(guid: guid, level: 20)], null);
     const threat = mob.ai.threatOf(guid);

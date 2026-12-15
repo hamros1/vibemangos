@@ -714,10 +714,11 @@ unittest
     context.worldData.spells.edit(setBonus).miscValue[0] = Stat.strength;
     context.worldData.items.edit(itemSword).details.spells[0].id = 0;
     context.worldData.items.edit(itemSword).details.itemSet = setId;
-    uint[45] row;
+    uint[itemSetFormat.length] row;
+    enum firstSpell = itemSetFormat.length - 18;
     row[0] = setId;
-    row[27] = setBonus; // its first spell
-    row[35] = 1;        // for one item
+    row[firstSpell] = setBonus;
+    row[firstSpell + 8] = 1; // for one item
     context.editClientData.itemSets = typeof(context.editClientData.itemSets).parse(buildDbc(itemSetFormat, [row[]]), "ItemSet.dbc");
     anduin.write(Opcode.CMSG_AUTOEQUIP_ITEM, ClientItemPos(inventorySlotBag0, slot));
     anduin.read();

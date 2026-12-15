@@ -455,27 +455,19 @@ unittest
     auto context = newCreationContext(db);
     auto now = MonoTime.currTime;
     context.clock = () => now;
-    import dmangos.bytes : bits = floatBits;
     // Node 2 by the trainer, node 5 320 yards east; the mount is the innkeeper's model.
-    uint[] node(uint id, float x, float y, float z)
-    {
-        auto row = new uint[taxiNodesFormat.length];
-        row[0] = id;
-        row[2] = bits(x);
-        row[3] = bits(y);
-        row[4] = bits(z);
-        row[14] = creatureInnkeeper;
-        row[15] = creatureInnkeeper;
-        return row;
-    }
     // Node 6, 20 yards from the flight master: another's.
     context.editClientData.taxiNodes = typeof(context.editClientData.taxiNodes).parse(buildDbc(taxiNodesFormat,
-        [node(2, -8949, -132, 83.5f), node(5, -8629, -132, 83.5f), node(6, -8929, -132, 83.5f)]), "TaxiNodes.dbc");
+        [taxiNodeRow(2, -8949, -132, 83.5f, creatureInnkeeper, creatureInnkeeper),
+         taxiNodeRow(5, -8629, -132, 83.5f, creatureInnkeeper, creatureInnkeeper),
+         taxiNodeRow(6, -8929, -132, 83.5f, creatureInnkeeper, creatureInnkeeper)]), "TaxiNodes.dbc");
     context.editClientData.taxiPaths = typeof(context.editClientData.taxiPaths).parse(buildDbc(taxiPathFormat,
         [[10u, 2, 5, 120], [11u, 6, 5, 100]]), "TaxiPath.dbc");
     context.editClientData.taxiPathNodes = typeof(context.editClientData.taxiPathNodes).parse(buildDbc(taxiPathNodeFormat,
-        [[1u, 10, 0, 0, bits(-8949), bits(-132), bits(100), 0, 0], [2u, 10, 1, 0, bits(-8629), bits(-132), bits(100), 0, 0],
-         [3u, 11, 0, 0, bits(-8929), bits(-132), bits(100), 0, 0], [4u, 11, 1, 0, bits(-8629), bits(-132), bits(100), 0, 0]]),
+        [taxiPathNodeRow(1, 10, 0, -8949, -132, 100),
+         taxiPathNodeRow(2, 10, 1, -8629, -132, 100),
+         taxiPathNodeRow(3, 11, 0, -8929, -132, 100),
+         taxiPathNodeRow(4, 11, 1, -8629, -132, 100)]),
         "TaxiPathNode.dbc");
     context.editClientData.buildIndexes();
 
@@ -555,27 +547,16 @@ unittest
     auto context = newCreationContext(db);
     auto now = MonoTime.currTime;
     context.clock = () => now;
-    import dmangos.bytes : bits = floatBits;
-    uint[] node(uint id, float x, float y, float z)
-    {
-        auto row = new uint[taxiNodesFormat.length];
-        row[0] = id;
-        row[2] = bits(x);
-        row[3] = bits(y);
-        row[4] = bits(z);
-        row[14] = creatureInnkeeper;
-        row[15] = creatureInnkeeper;
-        return row;
-    }
     // Node 2 by the trainer, node 5 320 yards east; the path has a point half way.
     context.editClientData.taxiNodes = typeof(context.editClientData.taxiNodes).parse(buildDbc(taxiNodesFormat,
-        [node(2, -8949, -132, 83.5f), node(5, -8629, -132, 83.5f)]), "TaxiNodes.dbc");
+        [taxiNodeRow(2, -8949, -132, 83.5f, creatureInnkeeper, creatureInnkeeper),
+         taxiNodeRow(5, -8629, -132, 83.5f, creatureInnkeeper, creatureInnkeeper)]), "TaxiNodes.dbc");
     context.editClientData.taxiPaths = typeof(context.editClientData.taxiPaths).parse(buildDbc(taxiPathFormat, [[10u, 2, 5, 120]]),
         "TaxiPath.dbc");
     context.editClientData.taxiPathNodes = typeof(context.editClientData.taxiPathNodes).parse(buildDbc(taxiPathNodeFormat,
-        [[1u, 10, 0, 0, bits(-8949), bits(-132), bits(100), 0, 0],
-         [2u, 10, 1, 0, bits(-8789), bits(-132), bits(100), 0, 0],
-         [3u, 10, 2, 0, bits(-8629), bits(-132), bits(100), 0, 0]]), "TaxiPathNode.dbc");
+        [taxiPathNodeRow(1, 10, 0, -8949, -132, 100),
+         taxiPathNodeRow(2, 10, 1, -8789, -132, 100),
+         taxiPathNodeRow(3, 10, 2, -8629, -132, 100)]), "TaxiPathNode.dbc");
     context.editClientData.buildIndexes();
 
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f), AccountLevel.gameMaster);
