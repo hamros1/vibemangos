@@ -247,6 +247,12 @@ struct Volcor
         const point = escort.reached(me, e);
         if (point == uint.max)
             return;
+        if (escort.quest == questThroughForce)
+        {
+            // The escort's three ambush markers in script_waypoint, numbered from one.
+            if (point == 4 || point == 10 || point == 12)
+                blackwoodAmbush(me, point);
+        }
         if (point + 1 == 3 && escort.quest == questThroughStealth)
         {
             me.groupQuestEvent(escort.player, questThroughStealth);
@@ -261,6 +267,19 @@ struct Volcor
             me.restoreNpcFlags();
             me.despawn(60_000);
         }
+    }
+
+    private void blackwoodAmbush(ref CreatureContext me, uint point)
+    {
+        Location at;
+        if (!me.locationOf(me.self, at))
+            return;
+        const x = at.x;
+        at.x = x - 4;
+        at.y += 4;
+        me.summon(2170, at, 60_000, me.self); // Blackwood Ursa
+        at.x = x + 4;
+        me.summon(point == 10 ? 2170 : 2171, at, 60_000, me.self); // The other waves bring a Blackwood Shaman.
     }
 
     void on(ref CreatureContext me, const ref Died e)

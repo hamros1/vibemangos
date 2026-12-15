@@ -458,7 +458,7 @@ final class Character : OnlinePlayer, Looter, BattlegroundParticipant, Achieveme
         melee = new Melee(this, context, env, groups, scripting);
         travel = new Travel(this, battlegrounds, cluster, context, dungeons, env, groups, maps);
         objects = new ObjectUse(this, cluster, context, env, ids, players, scripting);
-        zonePvp = new ZonePvp(this, env, scripting, services, worldPvp);
+        zonePvp = new ZonePvp(this, env, scripting, services, worldPvp, taxi, gmActions);
         battlefield = new Battlefield(this, battlegrounds, context, dungeons, env, groups, ids, invasionHere, players, services, worldPvp,
             calendar, arenaTeams);
     }

@@ -1418,6 +1418,7 @@ struct InstanceContext
     private InstanceHost host;
     package(dmangos) bool heroic; /// The difficulty of this copy.
     private bool checkpoint_, waitForPlayer_;
+    package(dmangos) bool bindRequested; /// This event starts the copy's lockout.
     private EntityRef[] summons_, releasedActors_;
     private const(EntityRef)[] savedSummons_;
 
@@ -1452,6 +1453,9 @@ struct InstanceContext
     /// Make this handler's saved state durable before continuing on a cluster worker.
     void checkpoint() { checkpoint_ = true; }
     package(dmangos) @property bool checkpointRequested() const { return checkpoint_; }
+
+    /// Begin the raid or heroic lockout for everyone currently in the copy.
+    void bindPlayers() { bindRequested = true; }
 
     /// On restoration, hold the saved timers until the first player comes back.
     void waitForPlayer() { waitForPlayer_ = true; }

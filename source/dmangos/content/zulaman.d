@@ -343,6 +343,7 @@ struct ZulAmanCopy
         if (gongUserCount < 3)
             return;
         fights[ZulAmanEncounter.run] = EncounterState.special;
+        copy.bindPlayers();
         gongOpen = false;
         copy.objectFlags(gongRef, ObjectFlag.noInteract);
         if (harrisonRef)

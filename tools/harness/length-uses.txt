@@ -14,7 +14,7 @@ world/character/playercreate.d addSpell 161
 world/character/store.d (module) 3646
 world/cluster/regionrecovery.d regionsChanged 122
 world/core/context.d (module) 3137
-world/core/context.d makeMap 148
+world/core/context.d makeMap 139
 world/core/map.d (module) 3627
 world/creatures/casting.d (module) 3304
 world/creatures/casting.d prepareCast 140

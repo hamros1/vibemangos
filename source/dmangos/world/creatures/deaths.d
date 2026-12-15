@@ -20,7 +20,7 @@ import dmangos.world.core.map : Map, MapObject;
 import dmangos.world.objects : HighGuid, makeGuid;
 import dmangos.world.data.worlddata : PoolMember;
 import dmangos.world.core.context : WorldContext;
-import dmangos.clientversion : isTbc;
+import dmangos.clientversion : isTbc, isWotlk;
 import std.typecons : No;
 
 /// See the module documentation.
@@ -30,12 +30,13 @@ final class DeadCreatures
     private WorldEnvironment env; /// what it runs on (docs/ARCHITECTURE.md, "Dependencies")
 
     private WorldContext context;
+    private bool delegate(uint) halaaGuardDied;
 
-
-    this(WorldContext world)
+    this(WorldContext world, bool delegate(uint) halaaGuardDied)
     {
         this.env = world;
         this.context = world;
+        this.halaaGuardDied = halaaGuardDied;
     }
 
     /// Creatures that are dead now: spawn guid -> when they come back (Unix time), as `creature_respawn` has it.
@@ -81,15 +82,15 @@ final class DeadCreatures
                             instanceDeathDeadline(*state, creature));
                     }
                     context.recovery.discardDungeonFight(creature.instanceId, guid);
-                    static if (isTbc) // a heroic copy's first boss: locked
-                    {
-                        import dmangos.world.creatures.creature : CreatureExtraFlag;
-
-                        if (state.heroic && (creature.template_.extraFlags & CreatureExtraFlag.instanceBind))
-                            if (auto there = context.dungeons.instanceMap(creature.instanceId))
-                                context.dungeons.lockHeroicCopy(creature.instanceId, there);
-                    }
                 }
+            static if (isTbc)
+            {
+                import dmangos.world.creatures.creature : CreatureExtraFlag;
+
+                if ((creature.template_.extraFlags & CreatureExtraFlag.instanceBind) && (!summoned || !isWotlk))
+                    if (auto there = context.dungeons.instanceMap(creature.instanceId))
+                        context.dungeons.lockDungeonCopy(creature.instanceId, there);
+            }
             // What the script makes of the death is a checkpoint: the death is queued already, and a crash between
             // the two writes would leave the creature dead but its encounter waiting on it (a door shut for good).
             if (auto script = creature.instanceId in context.instanceScripts)
@@ -100,6 +101,8 @@ final class DeadCreatures
         if (auto script = creature.spawn.map in context.worldScripts)
             script.raise(CreatureDied(EntityRef(creature.guid), EntityRef(creature.lootRecipient), summoned));
         if (summoned)
+            return;
+        if (halaaGuardDied(creature.spawn.guid))
             return;
         if (creature.spawn.guid in outdoorCorpses)
             return; // saved alongside the original loot
@@ -134,6 +137,10 @@ final class DeadCreatures
     {
         if (!canCheckpointCorpse(creature))
             return;
+        import dmangos.world.events.halaa : HalaaState;
+        static if (isTbc && !isWotlk)
+            if (HalaaState.guardBit(creature.spawn.guid))
+                return; // the siege owns its respawn
         if (auto state = creature.instanceId in context.dungeons.instances)
         {
             state.dead[creature.spawn.guid] = true;

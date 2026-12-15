@@ -83,6 +83,7 @@ final class InstanceScript : InstanceHost
     bool delegate(uint instance, uint entry) entryKilled;
     bool delegate(uint instance, ulong guid) spawnKilled;
     void delegate(Map map, uint entry, uint spawnGuid) respawnKilled;
+    void delegate(uint instance, Map map) bindPlayers;
 
 
     /// Puts the game object of a spawn of `entry` on the copy's map in the world for `seconds` (0: for
@@ -329,6 +330,8 @@ final class InstanceScript : InstanceHost
             const savedActors = durableSummons.dup; // in the order of `pendingSummons`
         }
         runtime.raise(handle, script, event);
+        if (script.bindRequested && bindPlayers !is null)
+            bindPlayers(map.instanceId, map);
         checkpoint = script.checkpointRequested;
         updateCheckpointActors(script);
         if (script.changedDatabaseScripts)

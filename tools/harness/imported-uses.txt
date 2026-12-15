@@ -45,7 +45,7 @@ world/data/database/package.d 4
 world/data/worlddata.d 2
 world/events/wareffort.d 1
 world/events/weather.d 1
-world/events/worldpvp.d 3
+world/events/worldpvp.d 2
 world/gm/actions.d 1
 world/gm/call.d 1
 world/instances/alteracair.d 1

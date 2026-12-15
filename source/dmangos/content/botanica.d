@@ -15,8 +15,8 @@
 /// - Warp Splinter: War Stomp, Arcane Volley, Summon Saplings: six saplings at their places and his words; his
 ///   Ancestral Life drains those still alive 25 seconds on (each stops, and goes four seconds after).
 /// - Commander Sarannis's Arcane Devastation takes Arcane Resonance off its target.
-/// (Not here: the Bloodwarder groups' walk in as players come, which names spawn groups this world has not; the Blue
-/// Seedling's Bind Feet, 34781, and the thorn summons' Root Self, 23973, which 2.4.3 has not.)
+/// The entrance groups walk to their posts when players reach the thresholds in the hall.
+/// The Blue Seedling's Bind Feet (34781) and the thorn summons' Root Self (23973) are absent from 2.4.3's spells.
 module dmangos.content.botanica;
 
 import dmangos.scripting;
@@ -24,6 +24,101 @@ import dmangos.scripting;
 enum : uint
 {
     freywinn = 17975, warpSplinter = 17977, thorngrin = 17978, laj = 17980, sapling = 19949, frayerProtector = 19953,
+}
+
+private enum Tag moveToPost = tag!"botanica.move_to_post";
+
+private struct BloodwarderRoute
+{
+    uint spawn;
+    uint lastPoint;
+}
+
+private immutable BloodwarderRoute[][5] entranceRoutes = [
+    [BloodwarderRoute(5530006, 4), BloodwarderRoute(5530019, 3)],
+    [BloodwarderRoute(5530007, 2), BloodwarderRoute(5530008, 2)],
+    [BloodwarderRoute(5530009, 4), BloodwarderRoute(5530010, 3)],
+    [BloodwarderRoute(5530011, 2), BloodwarderRoute(5530012, 2), BloodwarderRoute(5530036, 2)],
+    [BloodwarderRoute(5530026, 3), BloodwarderRoute(5530027, 2)],
+];
+
+@instance("instance_botanica")
+struct Botanica
+{
+    enum Step : ubyte { watchEntrance }
+    Schedule!Step steps;
+    bool[entranceRoutes.length] groupMoved;
+
+    void on(ref InstanceContext copy, const ref PlayerEntered e)
+    {
+        if (!steps.pending(Step.watchEntrance))
+            steps.every(Step.watchEntrance, 1.seconds);
+    }
+
+    void on(ref InstanceContext copy, const ref CreatureLoaded e)
+    {
+        foreach (group, ref routes; entranceRoutes)
+            if (groupMoved[group])
+                sendToPost(copy, e.creature, routes);
+    }
+
+    void on(ref InstanceContext copy, Step step)
+    {
+        EntityRef[5] players;
+        const present = copy.players(players[]);
+        if (!present)
+        {
+            steps.cancel(step);
+            return;
+        }
+        foreach (player; players[0 .. present])
+        {
+            Location at;
+            if (!copy.locationOf(player, at))
+                continue;
+            const bool[entranceRoutes.length] reached = [at.y > 87.147f, at.y > 142.86f,
+                at.y > 219.038f, at.x > -8.046f && at.y > 288.013f, at.x < -157.257f && at.y < 498.22f];
+            foreach (group, passed; reached)
+                if (passed && !groupMoved[group])
+                {
+                    groupMoved[group] = true;
+                    EntityRef[40] guards;
+                    foreach (guard; guards[0 .. copy.creaturesNear(at, 17993, 150, guards[])])
+                        sendToPost(copy, guard, entranceRoutes[group]);
+                    foreach (steward; guards[0 .. copy.creaturesNear(at, 18404, 150, guards[])])
+                        sendToPost(copy, steward, entranceRoutes[group]);
+                    copy.checkpoint();
+                }
+        }
+    }
+
+    private void sendToPost(ref InstanceContext copy, EntityRef creature, const(BloodwarderRoute)[] routes)
+    {
+        const spawn = cast(uint)(creature.guid & 0xFF_FFFF);
+        foreach (ref route; routes)
+            if (spawn == route.spawn)
+                copy.signal(creature, moveToPost, route.lastPoint);
+    }
+}
+
+@creature("npc_botanica_bloodwarder")
+struct BotanicaBloodwarder
+{
+    uint lastPoint;
+
+    void on(ref CreatureContext me, const ref Signal e)
+    {
+        if (e.id != moveToPost || lastPoint)
+            return;
+        lastPoint = cast(uint) e.value;
+        me.walkPath();
+    }
+
+    void on(ref CreatureContext me, const ref WaypointReached e)
+    {
+        if (e.point == lastPoint)
+            me.pausePathOf(me.self, paused: true);
+    }
 }
 
 // High Botanist Freywinn --------------------------------------------------------------------------------------------

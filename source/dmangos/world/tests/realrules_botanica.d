@@ -73,7 +73,7 @@ private void laj(WorldData d, ClientData c, bool heroic)
     p.waitUntil(() => p.log.casts.get(34673, 0) > 0, 28, "Teleport Self");
     p.waitUntil(() => alive(p, 19919, 19920) == 2, 6, "a thorn at each place");
     assert(p.heardWords(" emits a strange noise."), "his emote with his thorns");
-    p.waitUntil(() => boss.values.displayId != 13109, 45, "a colour");
+    p.waitUntil(() => boss.scriptSchoolImmune != 0, 45, "a colour grants its school immunity");
 }
 
 private void warpSplinter(WorldData d, ClientData c, bool heroic)
@@ -87,4 +87,25 @@ private void warpSplinter(WorldData d, ClientData c, bool heroic)
     p.waitUntil(() => alive(p, 19949) == 0, 6, "the drained saplings gone");
 }
 
-void checkBotanica(WorldData d, ClientData c) { checkBosses(d, c, &freywinn, &thorngrin, &laj, &warpSplinter); }
+private void entrance(WorldData d, ClientData c)
+{
+    auto p = new Party(d, c, botanica, Position(0, 79, -5.54));
+    p.tick();
+    Creature guard;
+    foreach (one; p.mobs(17993))
+        if (one.spawn.guid == 5530006)
+            guard = one;
+    assert(guard !is null && guard.ai.behaviourName == "npc_botanica_bloodwarder");
+    const home = guard.position;
+    foreach (_; 0 .. 20)
+        p.tick();
+    assert(guard.position.distanceSq(home) < 1, "the Bloodwarder waits for the party");
+    p.move(0, Position(0, 89, -5.54));
+    p.waitUntil(() => guard.position.y <= 133, 18, "the first Bloodwarder moves to its post");
+}
+
+void checkBotanica(WorldData d, ClientData c)
+{
+    entrance(d, c);
+    checkBosses(d, c, &freywinn, &thorngrin, &laj, &warpSplinter);
+}

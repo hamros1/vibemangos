@@ -507,14 +507,12 @@ unittest
 {
     import dmangos.cluster.services : ServiceHost, ServiceKind;
     import core.time : msecs;
-    import dmangos.plaindata : decode;
 
     WorldPvp[] told;
     WorldPvpHost make(const(ubyte)[] saved)
     {
         WorldPvpHost h;
-        if (saved.length)
-            decode(saved, h.state);
+        h.restoreState(saved);
         h.announce = (const ref WorldPvp w) { told ~= w.dup; };
         return h;
     }

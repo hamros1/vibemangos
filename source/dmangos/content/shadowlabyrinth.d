@@ -16,6 +16,7 @@ private enum Tag released = tag!"shadowlabyrinth.hellmaw_released";
 private enum Tag checkChains = tag!"shadowlabyrinth.check_chains";
 private enum Tag incitePlayer = tag!"shadowlabyrinth.incite_player";
 private enum Tag murmurPlaced = tag!"shadowlabyrinth.murmur_placed";
+private enum Tag murmurHallOpen = tag!"shadowlabyrinth.murmur_hall_open";
 private enum Tag gatherAtTouch = tag!"shadowlabyrinth.gather_at_touch";
 private enum : uint { refectory = 183296, screamingHall = 183295 }
 
@@ -24,7 +25,7 @@ struct Labyrinth
 {
     EncounterState[bosses.length] fights;
     bool hallOpen;
-    @transient EntityRef ambassador, refectoryDoor, hallDoor;
+    @transient EntityRef ambassador, refectoryDoor, hallDoor, murmurRef;
     @transient EntityRef[] voids;
     // The Screaming Hall Door's world placement, watched from both sides.
     static immutable Area[] areas = [areaAt("hallApproach", Location(-156.503, -313.760, 17.019), 35)];
@@ -33,6 +34,7 @@ struct Labyrinth
     void on(ref InstanceContext c, const ref Asked e)
     {
         if (e.id == released) c.answer(c.allPlacementsKilled(ritualist));
+        if (e.id == murmurHallOpen) c.answer(hallOpen);
         foreach (i, id; bosses) if (id == e.id) c.answer(fights[i]);
     }
     void on(ref InstanceContext c, const ref ObjectLoaded e)
@@ -53,13 +55,19 @@ struct Labyrinth
         if (hallOpen || fights[2] != EncounterState.done) return;
         hallOpen = true;
         if (hallDoor) c.door(hallDoor, true);
+        if (murmurRef) c.signal(murmurRef, murmurHallOpen);
         c.checkpoint();
     }
     void on(ref InstanceContext c, const ref CreatureLoaded e)
     {
         const id = e.creature.entry;
         if (id == hellmaw) ambassador = e.creature;
-        if (id == murmur) c.signal(e.creature, murmurPlaced); // Initialize his health even while the chamber is idle.
+        if (id == murmur)
+        {
+            murmurRef = e.creature;
+            c.signal(e.creature, murmurPlaced);
+            if (hallOpen) c.signal(e.creature, murmurHallOpen);
+        }
         if (e.summoned && (id == portal || id == traveler))
         {
             voids ~= e.creature;
@@ -349,16 +357,35 @@ struct Traveler
 @creature("boss_murmur")
 struct Murmur
 {
+    // own timers: these introductory casts run out of combat, after the Screaming Hall Door opens.
+    enum Step : ubyte { suppression, wrath }
+    Schedule!Step steps;
+
     void on(ref CreatureContext me, const ref Spawned e)
     {
         me.combatMovement(false);
         me.setHealthPercent(40);
     }
 
-    void on(ref CreatureContext me, const ref Reset e) { me.setHealthPercent(40); }
+    void on(ref CreatureContext me, const ref Reset e)
+    {
+        me.setHealthPercent(40);
+        if (me.askDungeon(murmurHallOpen))
+            steps.every(Step.wrath, 3.seconds);
+    }
+
+    void on(ref CreatureContext me, const ref EnteredCombat e) { steps.clear(); }
 
     void on(ref CreatureContext me, const ref Signal e)
     {
+        if (e.id == murmurHallOpen && !me.inCombat && !steps.pending(Step.wrath))
+        {
+            steps.after(Step.suppression, 1.seconds);
+            steps.every(Step.wrath, 3.seconds);
+            return;
+        }
+        if (e.id == murmurPlaced && !me.inCombat)
+            me.setHealthPercent(40);
         if (e.id != gatherAtTouch) return;
         const touched = EntityRef(cast(uint) e.value);
         Location at;
@@ -367,6 +394,42 @@ struct Murmur
         foreach (target; enemies[0 .. me.threatList(enemies[])])
             if (target != touched && target.isPlayer && me.alive(target))
                 me.teleport(target, at);
+    }
+
+    void on(ref CreatureContext me, Step step)
+    {
+        if (me.inCombat)
+            return;
+        if (step == Step.suppression)
+        {
+            me.castSelf(33332, triggered: true);
+            return;
+        }
+        // The Cabal troops in the chamber beyond the Screaming Hall Door.
+        EntityRef[32] nearby;
+        EntityRef victim;
+        uint eligible;
+        foreach (entry; [18632u, 18634, 18638, 18639])
+            foreach (target; nearby[0 .. me.creaturesNearby(entry, 98, nearby[])])
+            {
+                Location at;
+                if (!me.alive(target) || !me.locationOf(target, at) || at.y >= -386)
+                    continue;
+                if (!me.random(++eligible))
+                    victim = target;
+            }
+        if (victim)
+            me.castSpell(33331, victim, triggered: true);
+    }
+}
+
+@spell("spell_murmur_chamber_attacks") @spellIds(33331, 33332)
+struct MurmurChamberAttacks
+{
+    void on(ref SpellContext it, const ref TargetChecked e)
+    {
+        if (e.target.isPlayer || it.inCombat(e.target))
+            it.exclude();
     }
 }
 

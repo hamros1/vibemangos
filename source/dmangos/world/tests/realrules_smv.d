@@ -211,6 +211,22 @@ private void deadliestTrap(WorldData d, ClientData c)
     p.waitUntil(() => (hobb.position.x - home.x) ^^ 2 + (hobb.position.y - home.y) ^^ 2 < 4, 40, "Hobb home");
 }
 
+private void dragonmawRace(WorldData d, ClientData c)
+{
+    enum uint muckjaw = 23340, quest = 11064;
+    auto p = party(d, c, Position(-5089, 641, 86.6));
+    auto racer = p.mobs(muckjaw)[0];
+    assert(racer.ai.behaviourName == "npc_dragonmaw_racer_muckjaw");
+    auto rider = p.players[0].character;
+    giveQuest(p, quest);
+    racer.ai.raiseFrom(QuestAccepted(EntityRef(rider.state.guid), quest));
+    p.waitUntil(() {
+        if (rider.state.position.distanceSq(racer.position) > 25 * 25)
+            p.move(0, racer.position);
+        return questState(p, quest) == QuestState.complete;
+    }, 240, "Muckjaw completes his imported race route and credits the rider");
+}
+
 void checkShadowmoon(WorldData d, ClientData c)
 {
     crimsonWatch(d, c);
@@ -218,4 +234,5 @@ void checkShadowmoon(WorldData d, ClientData c)
     deathwail(d, c);
     oronok(d, c);
     deadliestTrap(d, c);
+    dragonmawRace(d, c);
 }

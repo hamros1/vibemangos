@@ -39,10 +39,11 @@ import dmangos.clientversion : isTbc, isWotlk;
 import dmangos.protocol.battleground : defenseMessage;
 import dmangos.protocol.worldstate : updateWorldState;
 import dmangos.world.creatures.creature : Creature;
-import dmangos.world.data.clientdata : WorldSafeLocsEntry;
 import dmangos.world.spells.auraapplication : applyAura;
 import dmangos.world.session.opcodes : ChatType;
 import dmangos.world.events.outlandtowers;
+import dmangos.world.events.halaa;
+public import dmangos.world.events.zonepvp : ZonePvp;
 import dmangos.world.events.wintergrasp;
 
 /// A side, as an index.
@@ -107,7 +108,9 @@ enum Tower : ubyte
 }
 
 /// How many (1.12: the Eastern Plaguelands' four).
-enum towerCount = isWotlk ? 18 : isTbc ? 14 : 4;
+enum towerCount = isWotlk ? 18 : isTbc ? 15 : 4;
+package enum halaaEnabled = isTbc && !isWotlk;
+private enum halaaTower = cast(Tower) 14;
 
 /// What the zone map shows of a tower: one of its seven world states (`AreaPOI.dbc`'s descriptions) is 1.
 enum TowerLook : ubyte
@@ -154,7 +157,8 @@ immutable TowerInfo[towerCount] towers = [
         17_690, [10_691, 10_692], [13_631, 13_636]),
     TowerInfo("Plaguewood Tower", 182_098, 2962.71f, -3042.31f, 154.789f, [2353, 2366, 2367, 2368, 2369, 2370, 2371],
         17_698, [10_701, 10_700], [13_629, 13_634]),
-] ~ hellfireTowers ~ zangarmarshBeacons ~ spiritTowers ~ wintergraspWorkshopBanners;
+] ~ hellfireTowers ~ zangarmarshBeacons ~ spiritTowers ~ wintergraspWorkshopBanners
+    ~ (halaaEnabled ? [halaaPoint] : []);
 
 /// Hellfire's capture points' rules and bar (182173 .. 182175's data).
 enum CaptureRules hellfireRules = CaptureRules(80, 1, 5, 240, 600, 20);
@@ -417,11 +421,12 @@ struct WorldPvp
     Holder spiritLock; /// the side that holds Terokkar's spirit towers for now (2.4.3)
     uint spiritLockLeft; /// ditto, its seconds left
     WintergraspState wintergrasp; /// (3.3.5a)
+    HalaaState halaa;
 
     /// A copy of its own.
     WorldPvp dup() const pure nothrow @safe
     {
-        WorldPvp copy = {towers, silithus, twinSpire, spiritLock, spiritLockLeft, wintergrasp.dup};
+        WorldPvp copy = {towers, silithus, twinSpire, spiritLock, spiritLockLeft, wintergrasp.dup, halaa};
         return copy;
     }
 
@@ -437,6 +442,9 @@ struct WorldPvp
 
     bool capturable(size_t tower) const pure nothrow @nogc @safe
     {
+        static if (halaaEnabled)
+            if (tower == halaaTower)
+                return halaa.guards() == 0;
         if (.towers[tower].zone == zoneWintergrasp) // Wintergrasp's workshops: in battle
             return wintergrasp.battling;
         return spiritLock == Holder.none || .towers[tower].zone != zoneTerokkarForest;
@@ -683,6 +691,8 @@ struct WorldPvp
             states ~= [stateSpiritTens, minutes % 60 / 10];
             states ~= [stateSpiritMinutes, minutes % 10];
         }
+        else if (halaaEnabled && zone == zoneNagrand)
+            states ~= halaa.worldStates() ~ towerLooks(zone) ~ captureBars(zone, near);
         else if (towersIn(zone))
             states ~= towerLooks(zone) ~ captureBars(zone, near);
         else if (zone == zoneSilithus)
@@ -936,6 +946,38 @@ struct TowerPresence
     uint[towerCount * 2] counts;
 }
 
+/// Prefix shared with checkpoints made before Halaa had a capture point.
+private struct SavedWorldPvp
+{
+    enum savedTowers = towerCount - (halaaEnabled ? 1 : 0);
+    TowerState[savedTowers] towers;
+    SilithusState silithus;
+    Holder twinSpire, spiritLock;
+    uint spiritLockLeft;
+    WintergraspState wintergrasp;
+
+    bool restore(const(ubyte)[] bytes, ref WorldPvp state)
+    {
+        import dmangos.plaindata : decode;
+
+        decode(bytes, this);
+        state.towers[0 .. savedTowers] = towers[];
+        state.silithus = silithus;
+        state.twinSpire = twinSpire;
+        state.spiritLock = spiritLock;
+        state.spiritLockLeft = spiritLockLeft;
+        state.wintergrasp = wintergrasp;
+        static if (halaaEnabled)
+            if (bytes.length)
+            {
+                decode(bytes, state.towers[halaaTower]);
+                decode(bytes, state.halaa);
+                return true;
+            }
+        return false;
+    }
+}
+
 /// Silithyst turned in by a player of `team`.
 struct SilithystTurnIn
 {
@@ -946,6 +988,19 @@ struct SilithystTurnIn
 struct StandardPlanted
 {
     PvpTeam team;
+}
+
+struct HalaaGuardDeath
+{
+    uint spawn;
+    uint occupation;
+}
+
+struct HalaaRoostUse
+{
+    uint entry;
+    PvpTeam team;
+    uint occupation;
 }
 
 /// Asking for the state as it stands.
@@ -967,6 +1022,7 @@ struct WorldPvpHost
     void delegate(const ref WorldPvp) announce;   /// tells every node
     long delegate() clock;                        /// Unix time (3.3.5a: Wintergrasp's clock)
     void delegate(string) keepWintergrasp;        /// saves Wintergrasp's state, which outlives a restart
+    void delegate(const ref HalaaState) keepHalaa;
 
     /// A node's report counts for this long, unless renewed (its node may have gone).
     enum presenceLifetime = 15.seconds;
@@ -1011,6 +1067,26 @@ struct WorldPvpHost
     {
         if (p.team <= PvpTeam.max && state.plant(p.team))
             tell();
+    }
+
+    @Call void halaaGuardDeath(const ref HalaaGuardDeath death)
+    {
+        static if (halaaEnabled)
+            if (state.halaa.guardDied(death.spawn, death.occupation, clock()))
+            {
+                if (keepHalaa !is null) keepHalaa(state.halaa);
+                tell();
+            }
+    }
+
+    @Call void halaaRoostUse(const ref HalaaRoostUse use)
+    {
+        static if (halaaEnabled)
+            if (state.halaa.useRoost(halaaRoostObject(use.entry), use.team, use.occupation))
+            {
+                if (keepHalaa !is null) keepHalaa(state.halaa);
+                tell();
+            }
     }
 
     /// The state as it stands (a node starting).
@@ -1154,8 +1230,22 @@ struct WorldPvpHost
         import dmangos.plaindata : encode;
 
         ubyte[] bytes;
-        encode(bytes, state);
+        const saved = SavedWorldPvp(state.towers[0 .. SavedWorldPvp.savedTowers], state.silithus, state.twinSpire,
+            state.spiritLock, state.spiritLockLeft, state.wintergrasp);
+        encode(bytes, saved);
+        static if (halaaEnabled)
+        {
+            encode(bytes, state.towers[halaaTower]);
+            encode(bytes, state.halaa);
+        }
         return bytes;
+    }
+
+    /// Read a moved service's checkpoint. Older checkpoints have no Halaa state.
+    package(dmangos.world) bool restoreState(const(ubyte)[] moved)
+    {
+        SavedWorldPvp saved;
+        return moved.length && saved.restore(moved, state);
     }
 
     /// The sliders move `seconds` on; whether a client would see a difference.
@@ -1177,10 +1267,32 @@ struct WorldPvpHost
         }
         static if (isWotlk) // Wintergrasp's workshops follow their banners
             changed = state.wintergraspWorkshops(No.anew) || changed;
+        static if (halaaEnabled)
+            changed = updateHalaa() || changed;
         spiritCarry += seconds;
         const whole = cast(uint) spiritCarry;
         spiritCarry -= whole;
         return state.spiritTowersPass(whole) || changed;
+    }
+
+    static if (halaaEnabled) private bool updateHalaa()
+    {
+        auto point = &state.towers[halaaTower];
+        const side = point.slider == sliderAlliance ? Holder.alliance
+            : point.slider == sliderHorde ? Holder.horde : Holder.none;
+        if (side != Holder.none && side != state.halaa.owner && !state.halaa.guards())
+        {
+            state.halaa.captured(side);
+            if (keepHalaa !is null) keepHalaa(state.halaa);
+            return true;
+        }
+        if (clock is null || !state.halaa.respawnGuard(clock()))
+            return false;
+        // A replacement guard prevents further capture until the attackers clear the garrison again.
+        point.holder = state.halaa.owner;
+        point.slider = point.holder == Holder.alliance ? sliderAlliance : sliderHorde;
+        if (keepHalaa !is null) keepHalaa(state.halaa);
+        return true;
     }
 
     /// Wintergrasp's state is kept, and told.
@@ -1231,6 +1343,7 @@ final class WorldPvpFollower
 
     // Twin Spire Ruins' banners' spawns, by template (the world database's: found by template).
     private uint[uint] bannerSpawns;
+    private bool halaaSpawnsChanged;
 
     this(WorldContext context)
     {
@@ -1241,6 +1354,10 @@ final class WorldPvpFollower
                 foreach (entry; twinSpireBanners)
                     if (spawn.entry == entry)
                         bannerSpawns[spawn.guid] = entry;
+        static if (halaaEnabled)
+            foreach (ref spawn; env.worldData.gameObjectSpawns)
+                if (halaaRoostObject(spawn.entry).entry)
+                    bannerSpawns[spawn.guid] = spawn.entry;
     }
 
     /// Whether game object spawn `guid` is one world PvP brings and takes away (Northpass's shrines, Twin Spire
@@ -1254,8 +1371,31 @@ final class WorldPvpFollower
     bool spawnUp(uint guid) const
     {
         if (const entry = guid in bannerSpawns)
+        {
+            static if (halaaEnabled)
+            {
+                const roost = halaaRoostObject(*entry);
+                if (roost.entry)
+                    return state.halaa.objectUp(roost);
+            }
             return state.twinSpireBannerUp(*entry);
+        }
         return state.spawnUp(guid);
+    }
+
+    package(dmangos.world) bool followsCreature(uint guid) const
+    {
+        return halaaEnabled && HalaaState.followsCreature(guid);
+    }
+
+    package(dmangos.world) bool creatureUp(uint guid) const { return state.halaa.creatureUp(guid); }
+
+    package(dmangos.world) bool halaaGuardDied(uint guid)
+    {
+        if (!halaaEnabled || !HalaaState.guardBit(guid))
+            return false;
+        context.services.call!(WorldPvpHost.halaaGuardDeath)(HalaaGuardDeath(guid, state.halaa.occupation));
+        return true;
     }
 
     /// The service's news: the state now.
@@ -1273,7 +1413,7 @@ final class WorldPvpFollower
             const was = before.towers[i];
             if (t.holder != was.holder)
                 holdersChanged = true;
-            if (first)
+            if (first || (halaaEnabled && i == halaaTower))
                 continue;
             // (the spirit towers turning neutral at the end of their hold are not lost)
             const released = before.spiritLock != Holder.none && now.spiritLock == Holder.none
@@ -1284,6 +1424,9 @@ final class WorldPvpFollower
                 towerTaken(cast(Tower) i, teamOf(t.holder),
                     now.held(teamOf(t.holder), towers[i].zone) == towersIn(towers[i].zone));
         }
+        static if (halaaEnabled)
+            if (first || now.halaa != before.halaa)
+                halaaSpawnsChanged = true;
         if (holdersChanged || now.twinSpire != before.twinSpire)
         {
             dressBanners();
@@ -1300,11 +1443,30 @@ final class WorldPvpFollower
     /// saved in 1.12: a restart began it again); 3.3.5a's Wintergrasp from its row, which outlives a restart.
     package(dmangos.world) WorldPvpHost newHost(const(ubyte)[] moved)
     {
-        import dmangos.plaindata : decode;
-
         WorldPvpHost host;
-        if (moved.length)
-            decode(moved, host.state);
+        const halaaRestored = host.restoreState(moved);
+        static if (halaaEnabled)
+        {
+            import dmangos.world.instances.scripthost : fromHex, toHex;
+            import dmangos.plaindata : decode, encode;
+
+            if (!halaaRestored)
+            {
+                const(ubyte)[] bytes = fromHex(env.worldDatabase.worldState(halaaSaveId));
+                if (bytes.length)
+                    decode(bytes, host.state.halaa);
+                auto point = &host.state.towers[halaaTower];
+                point.holder = host.state.halaa.owner;
+                if (point.holder != Holder.none)
+                    point.slider = point.holder == Holder.alliance ? sliderAlliance : sliderHorde;
+            }
+            host.clock = () => env.unixTime;
+            host.keepHalaa = (const ref HalaaState state) {
+                ubyte[] bytes;
+                encode(bytes, state);
+                env.worldDatabase.saveWorldState(halaaSaveId, toHex(bytes));
+            };
+        }
         static if (isWotlk)
         {
             if (!host.state.wintergrasp.until)
@@ -1863,6 +2025,12 @@ final class WorldPvpFollower
         if (sinceCounted < 1.seconds)
             return;
         sinceCounted = Duration.zero;
+        static if (halaaEnabled)
+            if (halaaSpawnsChanged)
+            {
+                halaaSpawnsChanged = false;
+                context.worldPvpSpawnsChanged();
+            }
         dressFlightMaster();
         static if (isWotlk)
         {
@@ -1908,6 +2076,9 @@ final class WorldPvpFollower
                 : state.twinSpire == Holder.horde ? hordeTeamFaction : 1;
         static if (isWotlk)
             state.wintergrasp.graveyardTeams(teams);
+        static if (halaaEnabled)
+            teams[halaaGraveyard] = state.halaa.owner == Holder.alliance ? allianceTeamFaction
+                : state.halaa.owner == Holder.horde ? hordeTeamFaction : 1;
         return teams;
     }
 
@@ -2124,325 +2295,4 @@ unittest
 
     b.services.call!(WorldPvpHost.silithyst)(SilithystTurnIn(PvpTeam.alliance));
     assert(a.worldPvp.state.silithus.collected == [4, 4] && b.worldPvp.state.silithus.collected == [4, 4]);
-}
-
-// ---------------------------------------------------------------------------------------------------
-// A player's side
-// ---------------------------------------------------------------------------------------------------
-
-/// World PvP on the player's side: `Character` mixes it in.
-final class ZonePvp
-{
-    import dmangos.world.character.reputationhandlers : Reputations;
-    import dmangos.world.character : Character;
-    import dmangos.cluster.services : ServiceHost;
-    import dmangos.world.core.scriptworld : ScriptWorld;
-    import dmangos.world.core.worldenvironment : WorldEnvironment;
-    import dmangos.world.events.worldpvp : WorldPvpFollower;
-    import dmangos.world.session : Handles, WorldState;
-    import dmangos.bytes;
-
-    private Character me;
-
-    // What it uses of the world, handed at construction.
-    private WorldEnvironment env;
-    private ScriptWorld scripting;
-    private ServiceHost services;
-    private WorldPvpFollower worldPvp;
-
-    ///
-    this(Character me, WorldEnvironment env, ScriptWorld scripting, ServiceHost services, WorldPvpFollower worldPvp)
-    {
-        this.me = me;
-        this.env = env;
-        this.scripting = scripting;
-        this.services = services;
-        this.worldPvp = worldPvp;
-    }
-
-    import dmangos.world.events.worldpvp;
-
-    /// The tower whose capture bar the player sees (in range of it), -1 for none; and whether it counts there (alive,
-    /// flagged for PvP, seen: not stealthed or invisible).
-    package(dmangos.world) int tower = -1;
-    /// ditto
-    package(dmangos.world) bool counted;
-    // Whether it carried Silithyst at the last look, and where.
-    private bool carriedSilithyst;
-
-    /// The player's side.
-    package(dmangos.world) @property PvpTeam team()
-    {
-        import dmangos.world.data.clientdata : Team;
-
-        return env.clientData.teamForRace(me.state.race) == Team.horde ? PvpTeam.horde : PvpTeam.alliance;
-    }
-
-    /// World PvP's world states for this player in `zone` (`SMSG_INIT_WORLD_STATES`).
-    package(dmangos.world) uint[2][] states(uint zone)
-    {
-        return worldPvp.state.worldStates(zone, tower >= 0 && towers[tower].zone == zone ? tower : -1);
-    }
-
-    package(dmangos.world) int conditionWorldState(uint id)
-    {
-        static if (isWotlk) // (who holds Wintergrasp: read all over Northrend)
-        {
-            uint value;
-            if (worldPvp.state.wintergrasp.worldState(id, value))
-                return cast(int) value;
-        }
-        foreach (field; states(me.state.zone))
-            if (field[0] == id)
-                return cast(int) field[1];
-        return scripting.conditionMapWorldState(me.map, id);
-    }
-
-    /**
-     * Each second (the zone check): the tower in range and the capture bar, the zones' buffs, and the Silithyst (the
-     * PvP flag while it is carried; a mound where it was lost otherwise than at its camp).
-     */
-    package(dmangos.world) void check()
-    {
-        import dmangos.world.core.defines : UnitFlags;
-        import dmangos.world.character.player : DeathState;
-        import dmangos.world.spells.ids : AuraType;
-        import dmangos.world.objects.updatefields : UNIT_FIELD_FLAGS;
-
-        static if (isWotlk) // Wintergrasp's ranks: told of the player's kills
-            if (me.honor.honorableKilled is null)
-                me.honor.honorableKilled = () { worldPvp.wintergraspKill(me); };
-        if (me.state is null)
-            return;
-        static if (isWotlk)
-            worldPvp.wintergraspCheck(me);
-        const p = me.state.position;
-        const alive = me.state.deathState == DeathState.alive;
-        const zone = me.state.zone;
-        int near = towerInRange(me.state.mapId, p.x, p.y, p.z);
-        if (near >= 0 && towers[near].zone != zone)
-            near = -1;
-        if (near != tower)
-        {
-            const before = states(zone);
-            tower = near;
-            sendWorldPvpChanges(before, states(zone));
-        }
-        const flying = me.state.values.hasAnyFlag!UNIT_FIELD_FLAGS(UnitFlags.taxiFlight);
-        counted = near >= 0 && alive && me.pvp.isPvP && !flying && !me.state.auras.has(AuraType.modStealth)
-            && !me.state.auras.has(AuraType.modInvisibility);
-        buffs();
-
-        const carrying = me.state.auras.find(spellSilithyst) !is null;
-        if (carrying)
-        {
-            me.pvp.updatePvP(Yes.state);
-            me.flushPlayerChanges();
-        }
-        else if (carriedSilithyst && me.state.zone == zoneSilithus)
-            dropSilithyst(); // mounting (or stealth, an immunity) took it: it falls here
-        carriedSilithyst = carrying;
-    }
-
-    /// The service's news: what changed in this player's zone, and its buffs.
-    private void heard(const ref WorldPvp before)
-    {
-        const zone = me.state.zone;
-        const tower = this.tower >= 0 && towers[this.tower].zone == zone ? this.tower : -1;
-        sendWorldPvpChanges(before.worldStates(zone, tower), worldPvp.state.worldStates(zone, tower));
-        buffs();
-    }
-
-    /// `SMSG_UPDATE_WORLD_STATE` for each state that differs.
-    private void sendWorldPvpChanges(const(uint[2])[] before, const(uint[2])[] now)
-    {
-        import dmangos.world.core.map : packetBody;
-        import dmangos.world.session.opcodes : Opcode;
-
-        uint[uint] was;
-        foreach (s; before)
-            was[s[0]] = s[1];
-        foreach (s; now)
-            if (was.get(s[0], uint.max) != s[1])
-                me.deliver(updateWorldState(s[0], s[1]));
-    }
-
-    /// Echoes of Lordaeron and Cenarion Favor as the state and the player's zone say: the rank it should have on (if
-    /// alive), every other off.
-    private void buffs()
-    {
-        import dmangos.world.character.player : DeathState;
-
-        const state = &worldPvp.state;
-        const team = this.team, zone = me.state.zone;
-        const alive = me.state.deathState == DeathState.alive;
-        const echoes = state.echoes(team, zone);
-        foreach (ref ranks; echoesOfLordaeron)
-            foreach (spell; ranks)
-                if (spell != echoes && me.state.auras.find(spell) !is null)
-                    me.battlefield.removeAuraHere(spell);
-        if (echoes && alive && me.state.auras.find(echoes) is null)
-            me.battlefield.castHere(echoes);
-        const auchindoun = state.auchindoun(team, zone);
-        const hasAuchindoun = me.state.auras.find(spellBlessingOfAuchindoun) !is null;
-        if (hasAuchindoun && !auchindoun)
-            me.battlefield.removeAuraHere(spellBlessingOfAuchindoun);
-        else if (auchindoun && !hasAuchindoun && alive)
-            me.battlefield.castHere(spellBlessingOfAuchindoun);
-        const blessed = state.blessed(team, zone);
-        const hasBlessing = me.state.auras.find(spellTwinSpireBlessing) !is null;
-        if (hasBlessing && !blessed)
-            me.battlefield.removeAuraHere(spellTwinSpireBlessing);
-        else if (blessed && !hasBlessing && alive)
-            me.battlefield.castHere(spellTwinSpireBlessing);
-        const superiority = state.superiority(team, zone);
-        foreach (spell; hellfireSuperiority)
-            if (spell != superiority && me.state.auras.find(spell) !is null)
-                me.battlefield.removeAuraHere(spell);
-        if (superiority && alive && me.state.auras.find(superiority) is null)
-            me.battlefield.castHere(superiority);
-        const favor = state.favor(team, zone);
-        const hasFavor = me.state.auras.find(spellCenarionFavor) !is null;
-        if (hasFavor && !favor)
-            me.battlefield.removeAuraHere(spellCenarionFavor);
-        else if (favor && !hasFavor && alive)
-            me.battlefield.castHere(spellCenarionFavor);
-    }
-
-    /// `team` took the tower the player was counted at: bonus honor and the quest credit.
-    private void rewardCapture(uint questCredit, uint honor)
-    {
-        import dmangos.world.combat.honor : HonorType;
-
-        if (honor)
-            me.honor.addPoints(honor, HonorType.honorable);
-        if (questCredit)
-            me.quests.scriptKillCredit(questCredit, 0);
-        me.flushPlayerChanges();
-    }
-
-    /**
-     * A world PvP object used (before its usual use): a Silithyst geyser or mound gives the dust to a player in
-     * Silithus without it (true: nothing happens otherwise); a Lordaeron Shrine serves its side only. Whether the use is
-     * done with.
-     */
-    package(dmangos.world) bool objectUsed(imported!"dmangos.world.objects.gameobject".GameObject go)
-    {
-        const entry = go.spawn.entry;
-        static if (isWotlk)
-            if (entry == titanRelic)
-            {
-                worldPvp.takeTitanRelic(me);
-                return true;
-            }
-        if (entry == silithystGeyser || entry == silithystMound)
-        {
-            if (me.state.zone != zoneSilithus || me.state.auras.find(spellSilithyst) !is null)
-                return true;
-            me.battlefield.castHere(spellSilithyst);
-            if (me.state.auras.find(spellSilithyst) is null)
-                return true;
-            carriedSilithyst = true;
-            me.pvp.updatePvP(Yes.state);
-            me.flushPlayerChanges();
-            return false; // the goober's own use follows: it is used up
-        }
-        foreach (team, shrine; shrineEntries)
-            if (entry == shrine)
-                return team != this.team;
-        static if (isTbc)
-            foreach (banner; twinSpireBanners)
-                if (entry == banner)
-                {
-                    plantStandard();
-                    return true;
-                }
-        return false;
-    }
-
-    /// At Twin Spire Ruins' banner: a battle standard the player carries is planted (if its side's scout gives them).
-    private void plantStandard()
-    {
-        const team = this.team;
-        if (me.state.auras.find(battleStandards[team]) is null || !worldPvp.state.standardsGiven(team))
-            return;
-        me.battlefield.removeAuraHere(battleStandards[team]);
-        services.call!(WorldPvpHost.plantStandard)(StandardPlanted(team));
-    }
-
-    /// `CONDITION_PVP_SCRIPT` (world PvP's own: in `zone`, side `team`, 0 the Alliance, 1 the Horde): Zangarmarsh's
-    /// asks whether the side's field scout gives a battle standard; Wintergrasp's whether the side may build a vehicle.
-    package(dmangos.world) bool conditionPvpScript(uint zone, uint team)
-    {
-        static if (isWotlk) // Wintergrasp's: whether the side's engineers may build it a vehicle
-            if (zone == zoneWintergrasp)
-                return team <= PvpTeam.max && worldPvp.state.wintergrasp.mayBuild(cast(PvpTeam) team);
-        return zone == zoneZangarmarsh && team <= PvpTeam.max && worldPvp.state.standardsGiven(cast(PvpTeam) team);
-    }
-
-    /// The player walked into an area trigger: at its side's camp, its Silithyst is turned in. Whether it was a
-    /// camp's.
-    package(dmangos.world) bool areaTrigger(uint id)
-    {
-        import dmangos.world.combat.honor : HonorType;
-
-        import std.math : round;
-        import dmangos.world.combat.honor : rankOneHonorAt;
-        import dmangos.world.character.player : DeathState;
-
-        const team = this.team;
-        if (id != turnInTriggers[0] && id != turnInTriggers[1])
-            return false;
-        if (id != turnInTriggers[team] || me.state.deathState != DeathState.alive
-                || me.state.auras.find(spellSilithyst) is null)
-            return true;
-        carriedSilithyst = false;
-        me.battlefield.removeAuraHere(spellSilithyst);
-        me.battlefield.castHere(spellTracesOfSilithyst);
-        me.reputations.modifyReputation(factionCenarionCircle, me.reputations.reputationGain(Reputations.ReputationSource.spell, silithystReputation,
-            factionCenarionCircle, 0));
-        me.honor.addPoints(silithystHonorUnits * round(rankOneHonorAt(me.state.level)), HonorType.honorable);
-        me.quests.scriptKillCredit(turnInCredit[team], 0);
-        me.flushPlayerChanges();
-        services.call!(WorldPvpHost.silithyst)(SilithystTurnIn(team));
-        return true;
-    }
-
-    /**
-     * The player leaves the world (logging out, or its connection lost) carrying Silithyst: it falls where the player
-     * was, a mound for anyone, and goes from the player (its aura ends on leaving the world: `AuraInterruptFlags`
-     * 0x80000; a lost connection must not keep it either).
-     */
-    package(dmangos.world) void leaving()
-    {
-        if (me.state is null || me.state.auras.find(spellSilithyst) is null)
-            return;
-        dropSilithyst();
-        me.battlefield.removeAuraHere(spellSilithyst);
-    }
-
-    /// The player dies (before its auras go): its Silithyst falls where it does.
-    package(dmangos.world) void died()
-    {
-        if (me.state.auras.find(spellSilithyst) !is null)
-            dropSilithyst();
-    }
-
-    /// A mound of Silithyst where the player is, for anyone to pick up (its drop spell's).
-    private void dropSilithyst()
-    {
-        carriedSilithyst = false;
-        me.battlefield.castHere(spellSilithystDrop);
-    }
-
-    /**
-     * Fungal Vale (1.12.1: "Players who die in the Fungal Vale will now port to the Crown Guard Tower graveyard if
-     * their faction controls that tower"): the graveyard for a player who died in `area`, if world PvP decides it.
-     */
-    package(dmangos.world) const(WorldSafeLocsEntry)* graveyard(uint area)
-    {
-        if (area != areaFungalVale || worldPvp.state.towers[Tower.crownGuard].holder != holderOf(team))
-            return null;
-        return env.clientData.worldSafeLocs.lookup(crownGuardGraveyard);
-    }
 }

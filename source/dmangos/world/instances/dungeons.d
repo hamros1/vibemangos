@@ -50,6 +50,8 @@ final class Dungeons
     // Dungeon instances: their copies, saved state and players' binds
     // -----------------------------------------------------------------------
 
+    private enum delayedRaidBind = isTbc && !isWotlk;
+
     /// What is kept of an instance: its map, when it emptied, its dead and used-up spawns.
     static struct InstanceState
     {
@@ -246,22 +248,21 @@ final class Dungeons
             return 0;
         if (fresh)
         {
-            const resetAt = raid ? raidResetAt(mapId) : 0;
+            const resetAt = raid && !delayedRaidBind ? raidResetAt(mapId) : 0;
             instances[chosen] = InstanceState(mapId, resetAt, env.unixTime);
             instances[chosen].difficulty = difficulty;
             env.worldDatabase.saveInstance(chosen, mapId, resetAt, difficulty);
             info!"instance %s of map %s made (difficulty %s)"(chosen, mapId, difficulty);
         }
         if (playerBinds.get(player, null).get(key, 0) != chosen)
-        {
-            playerBinds.require(player, null)[key] = chosen;
-            env.worldDatabase.saveInstanceBind(group: false, cast(uint) player, chosen, raid);
-        }
+            savePlayerBind(player, key, chosen,
+                raid && (!delayedRaidBind || instanceResetAt(chosen) != 0));
         lockForHardcore(player, chosen);
         if (group !is null && groupBinds.get(group.leader, null).get(key, 0) !in instances)
         {
             groupBinds.require(group.leader, null)[key] = chosen;
-            env.worldDatabase.saveInstanceBind(group: true, cast(uint) group.leader, chosen, raid);
+            env.worldDatabase.saveInstanceBind(group: true, cast(uint) group.leader, chosen,
+                raid && (!delayedRaidBind || instanceResetAt(chosen) != 0));
         }
         return chosen;
     }
@@ -276,7 +277,7 @@ final class Dungeons
         // its own lockout first: a raid's, a heroic copy's whose first boss died
         if (auto bound = key in playerBinds.get(player, null))
             if (auto state = *bound in instances)
-                if (raid || ((heroic || hardcoreLocked(player)) && state.resetAt))
+                if ((raid && !delayedRaidBind) || ((raid || heroic || hardcoreLocked(player)) && state.resetAt))
                     return *bound;
         if (group !is null)
             if (auto bound = key in groupBinds.get(group.leader, null))
@@ -330,11 +331,29 @@ final class Dungeons
     void bindOnEntering(ulong player, uint mapId, uint instance)
     {
         const key = instance in instances ? bindKey(mapId, instances[instance].difficulty) : mapId;
-        if (!instance || instance !in instances || key in playerBinds.get(player, null) || battlegroundOfMap(mapId))
+        if (!instance || instance !in instances || battlegroundOfMap(mapId))
             return;
-        playerBinds.require(player, null)[key] = instance;
+        if (const previous = key in playerBinds.get(player, null))
+        {
+            if (!delayedRaidBind || *previous == instance || !env.clientData.maps.lookup(mapId).isRaid
+                    || instanceResetAt(*previous))
+                return;
+        }
         lockForHardcore(player, instance);
-        env.worldDatabase.saveInstanceBind(group: false, cast(uint) player, instance, instances[instance].resetAt != 0);
+        savePlayerBind(player, key, instance, instances[instance].resetAt != 0);
+    }
+
+    private void savePlayerBind(ulong player, uint key, uint instance, bool permanent)
+    {
+        auto saved = &playerBinds.require(player, null);
+        if (delayedRaidBind && env.clientData.maps.lookup(key & ~difficultyBits).isRaid)
+        {
+            const previous = (*saved).get(key, 0);
+            if (previous && previous != instance)
+                env.worldDatabase.deleteInstanceBind(cast(uint) player, previous);
+        }
+        (*saved)[key] = instance;
+        env.worldDatabase.saveInstanceBind(group: false, cast(uint) player, instance, permanent);
     }
 
     /**
@@ -360,7 +379,7 @@ final class Dungeons
             return false;
         const mine = playerBinds.get(player, null).get(key, 0);
         return mine && copy && mine != copy && mine in instances && copy in instances
-            && (entry.isRaid || instances[mine].resetAt); // (a heroic copy: once its first boss died)
+            && ((entry.isRaid && !delayedRaidBind) || instances[mine].resetAt);
     }
 
     /// Hardcore: a dungeon's copy locks its players out of others for a day ("All dungeons have at least a 24-hour
@@ -465,28 +484,29 @@ final class Dungeons
     }
 
     /**
-     * 2.4.3: a creature that binds (`CREATURE_EXTRA_FLAG_INSTANCE_BIND`) died in heroic copy `instance`: the copy
-     * is locked till its daily reset, and each player in it bound to it for good (CMaNGOS-tbc
-     * `DungeonMap::PermBindAllPlayers`). Before that a heroic copy resets as a normal dungeon's does.
+     * A creature with `CREATURE_EXTRA_FLAG_INSTANCE_BIND` died. In 2.4.3, both a fresh raid and a heroic copy
+     * lock here, with every player inside saved to the copy until its reset (CMaNGOS-tbc's PermBindAllPlayers).
      */
-    package(dmangos.world) void lockHeroicCopy(uint instance, Map there)
+    package(dmangos.world) void lockDungeonCopy(uint instance, Map there)
     {
         import dmangos.log : info;
 
         auto state = instance in instances;
-        if (state is null || !state.heroic || state.resetAt)
+        if (state is null || state.resetAt)
+            return;
+        const raid = env.clientData.maps.lookup(state.mapId).isRaid;
+        if (!(raid ? delayedRaidBind : state.heroic))
             return;
         state.resetAt = raidResetAt(state.mapId);
-        env.worldDatabase.saveInstance(instance, state.mapId, state.resetAt, 1);
+        env.worldDatabase.saveInstance(instance, state.mapId, state.resetAt, state.difficulty);
         const key = bindKey(state.mapId, state.difficulty);
         foreach (inhabitant; there.playersNow())
         {
             const player = inhabitant.state.guid;
-            playerBinds.require(player, null)[key] = instance;
-            env.worldDatabase.saveInstanceBind(group: false, cast(uint) player, instance, permanent: true);
+            savePlayerBind(player, key, instance, permanent: true);
             inhabitant.deliver(instanceSaveCreated()); // "You are now saved to this instance"
         }
-        info!"heroic instance %s of map %s locked till %s"(instance, state.mapId, state.resetAt);
+        info!"instance %s of map %s locked till %s"(instance, state.mapId, state.resetAt);
     }
 
     /// When copy `instance` resets (Unix time); 0 for none (a dungeon, or not a copy known here).
@@ -1313,7 +1333,7 @@ final class Dungeons
         {
             const mapId = key & ~difficultyBits;
             const entry = env.clientData.maps.lookup(mapId);
-            if (entry !is null && !entry.isRaid && hostsDungeon(mapId) && !instanceResetAt(id))
+            if (entry !is null && (!entry.isRaid || delayedRaidBind) && hostsDungeon(mapId) && !instanceResetAt(id))
                 found[key] = id;
         }
         return found;

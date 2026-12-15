@@ -35,6 +35,7 @@ static import dmangos.content.blacktempleillidan;
 static import dmangos.content.blacktempletrash;
 static import dmangos.content.battlegrounds;
 static import dmangos.content.brewfest;
+static import dmangos.content.brewfestattack;
 static import dmangos.content.childrensweek;
 static import dmangos.content.hallowsend;
 static import dmangos.content.headlesshorseman;
@@ -152,6 +153,7 @@ static import dmangos.content.shartuul;
 static import dmangos.content.bashirlanding;
 static import dmangos.content.outlandmap; // Outland's continent script: its timed events
 static import dmangos.content.shadowmoon;
+static import dmangos.content.netherwingraces;
 static import dmangos.content.shadowmoonbattle;
 static import dmangos.content.outlandbosses;
 static import dmangos.content.shattrath;
@@ -177,7 +179,7 @@ version (ClientTbc) private alias tbcInstances = AliasSeq!(
     dmangos.content.karazhannetherspite, dmangos.content.karazhanchess, dmangos.content.gruulslair,
     dmangos.content.magtheridonslair, dmangos.content.serpentshrine, dmangos.content.theeye,
     dmangos.content.blacktemple, dmangos.content.blacktempleillidan, dmangos.content.blacktempletrash,
-    dmangos.content.brewfest, dmangos.content.midsummer, dmangos.content.kruul, dmangos.content.hallowsend,
+    dmangos.content.brewfest, dmangos.content.brewfestattack, dmangos.content.midsummer, dmangos.content.kruul, dmangos.content.hallowsend,
     dmangos.content.headlesshorseman, dmangos.content.childrensweek, dmangos.content.hyjal,
     dmangos.content.hyjalbosses, dmangos.content.hyjalarchimonde, dmangos.content.zulaman,
     dmangos.content.zulamanbosses, dmangos.content.zulamanprisoners, dmangos.content.zulamanzuljin,
@@ -187,7 +189,7 @@ version (ClientTbc) private alias tbcInstances = AliasSeq!(
     dmangos.content.hellfirepeninsula, dmangos.content.hellfireexorcism, dmangos.content.zangarmarsh,
     dmangos.content.terokkar, dmangos.content.nagrand, dmangos.content.netherstorm,
     dmangos.content.netherstormultris, dmangos.content.netherstormsocrethar, dmangos.content.bladesedge,
-    dmangos.content.bladesedgeogrila, dmangos.content.shadowmoon, dmangos.content.shadowmoonbattle,
+    dmangos.content.bladesedgeogrila, dmangos.content.shadowmoon, dmangos.content.netherwingraces, dmangos.content.shadowmoonbattle,
     dmangos.content.outlandbosses, dmangos.content.shattrath, dmangos.content.tbcspellsa, dmangos.content.tbcspellsb,
     dmangos.content.tbcspellsc, dmangos.content.tbcspellsd, dmangos.content.eversong, dmangos.content.ghostlands,
     dmangos.content.queldanas, dmangos.content.bloodmyst, dmangos.content.mulgore, dmangos.content.undercity,

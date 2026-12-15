@@ -28,6 +28,7 @@ private void attumen(WorldData data, ClientData client)
     import std.format : format;
 
     auto party = new Party(data, client, karazhan, Position(-11110, -1925, 49.3));
+    assert(!party.world.dungeons.instanceResetAt(party.map.instanceId), "entry alone does not save the raid");
     party.keepAtFullHealth = true;
     auto steed = party.mobs(16151)[0];
     assert(steed.ai.behaviourName == "boss_midnight", "Midnight has her script");
@@ -47,6 +48,7 @@ private void attumen(WorldData data, ClientData client)
     party.tick();
     const state = party.world.askDungeon(party.map.instanceId, EntityRef.init, 15550);
     assert(state == EncounterState.done, format("the fight is won, not %s", state));
+    assert(party.world.dungeons.instanceResetAt(party.map.instanceId) > 0, "Attumen's death saves the raid");
 }
 
 /// Moroes dines with four of his six guests, who fight with him; under 30% he enrages.

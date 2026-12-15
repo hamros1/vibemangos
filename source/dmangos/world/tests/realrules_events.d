@@ -84,8 +84,45 @@ private void shartuul(WorldData d, ClientData c)
     p.waitUntil(() => p.heard(21_337), 20, "the Punisher's waves begin");
 }
 
+private void brewfestAttack(WorldData d, ClientData c)
+{
+    auto p = new Party(d, c, 0, Position(-5152, -605, 398.5));
+    p.world.calendar.gameEvents.start(26, on: true);
+    p.world.calendar.gameEvents.start(86, on: true);
+    p.waitUntil(() => p.mobs(23709).length != 0, 20, "Dark Iron Guzzlers arrive at Brewfest");
+    auto guzzler = p.mobs(23709)[0];
+    p.waitUntil(() => p.sawCast(42393), 20, "a guzzler attacks a keg");
+    const at = guzzler.position;
+    p.move(0, Position(at.x - 20, at.y, at.z));
+    auto defender = p.players[0].character;
+    defender.spells.castTriggeredAt(42300, defender.state.guid);
+    p.waitUntil(() => defender.state.inventory.count(33096) != 0, 3, "a mug knocks out a guzzler and returns a sampler");
+}
+
+private void halaaCapture(WorldData d, ClientData c)
+{
+    import dmangos.world.events.halaa : areaHalaa, halaaPoint, zoneNagrand;
+    import dmangos.world.events.worldpvp : Holder;
+    import std.typecons : Yes;
+
+    auto p = party(d, c, Position(halaaPoint.x, halaaPoint.y, halaaPoint.z));
+    foreach (session; p.players)
+    {
+        // The encounter party is created without terrain. Supply its zone as the terrain normally would.
+        session.character.explorer.updateZone(zoneNagrand, areaHalaa);
+        session.character.pvp.updatePvP(Yes.state);
+    }
+    p.waitUntil(() => p.world.worldPvp.state.halaa.owner == Holder.alliance, 340, "the Alliance captures neutral Halaa");
+    p.waitUntil(() => p.mobs(18256).length == 15, 5, "the Alliance garrison spawns");
+    auto guard = p.mobs(18256)[0];
+    p.hit(guard, guard.values.health);
+    p.waitUntil(() => p.world.worldPvp.state.halaa.guards() == 14, 3, "a guard death reduces the siege counter");
+}
+
 void checkEvents(WorldData d, ClientData c)
 {
     bashirRaid(d, c);
     shartuul(d, c);
+    brewfestAttack(d, c);
+    halaaCapture(d, c);
 }

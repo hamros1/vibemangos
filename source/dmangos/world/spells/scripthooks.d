@@ -226,8 +226,8 @@ enum uint locationCasterRandomSide = 72;
 
 /**
  * Where a cast of `spell` from `from` aimed at a place about its caster falls before its script has a say
- * (`DestinationChosen`): at the caster (`TARGET_LOCATION_CASTER_DEST`), or a spot within its effect's radius
- * (`locationCasterRandomSide`). False if no effect is aimed so.
+ * (`DestinationChosen`): at the caster, in front of it, or a spot within its effect's radius.
+ * False if no effect is aimed so.
  */
 bool casterDestination(R)(const(SpellInfo)* spell, Position from, const ClientData client, ref R random, out Location at)
 {
@@ -239,6 +239,13 @@ bool casterDestination(R)(const(SpellInfo)* spell, Position from, const ClientDa
         if (a == ImplicitTarget.locationCasterDest)
         {
             at = Location(from.x, from.y, from.z, from.orientation);
+            return true;
+        }
+        if (a == ImplicitTarget.locationCasterFront)
+        {
+            const r = radius(*spell, i, client);
+            at = Location(from.x + r * cos(from.orientation), from.y + r * sin(from.orientation),
+                from.z, from.orientation);
             return true;
         }
         if (a == locationCasterRandomSide)

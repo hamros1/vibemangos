@@ -790,18 +790,21 @@ private void countKillingBlow(UnitRef attacker, UnitRef victim, uint damage)
  * owner), unless the pet's own or its owner's duellist, is flagged for fighting it, as for fighting its owner
  * (CMaNGOS's `SetInCombatWithVictim`: a victim `IsPvP` and player-controlled).
  */
-private void flaggedPetAttacked(UnitRef attacker, Creature pet, Map map)
+private void flaggedCreatureAttacked(UnitRef attacker, Creature pet, Map map)
 {
     import dmangos.world.core.defines : UnitFlags;
     import dmangos.world.objects.updatefields : UNIT_FIELD_FLAGS;
+    import dmangos.world.events.halaa : HalaaState;
+    import dmangos.clientversion : isTbc, isWotlk;
 
     const owner = pet.petOwner;
-    if (!owner || !(pet.values.unitFlags & UnitFlags.pvp))
+    const halaaGarrison = isTbc && !isWotlk && HalaaState.followsCreature(pet.spawn.guid);
+    if (!halaaGarrison && (!owner || !(pet.values.unitFlags & UnitFlags.pvp)))
         return;
     auto by = attacker.kind == UnitKind.player ? attacker.session
         : attacker.kind == UnitKind.creature && attacker.creature.petOwner
             ? map.unit(attacker.creature.petOwner).session : null;
-    if (by !is null && by.state !is null && by.state.guid != owner && !by.dueling.duelingWith(owner))
+    if (by !is null && by.state !is null && (!owner || (by.state.guid != owner && !by.dueling.duelingWith(owner))))
         by.pvp.attackedFlaggedPlayer();
 }
 
@@ -831,7 +834,7 @@ private void creatureDamaged(UnitRef attacker, UnitRef victim, uint damage, cons
     if (attacker)
     {
         creature.ai.attackedBy(attacker);
-        flaggedPetAttacked(attacker, creature, map);
+        flaggedCreatureAttacked(attacker, creature, map);
         // A player's threat by its auras for the school (`MOD_THREAT`: Defiance, Subtlety).
         float threat = 1;
         if (!blow.threatIncludesCaster && attacker.kind == UnitKind.player && blow.school < 7)

@@ -112,11 +112,19 @@ struct ZulGurub
     /// The summons of a boss's fight (spawns themselves, the bosses come back from their fight snapshots): kept in
     /// the copy's checkpoint while the fight is under way, so a crash brings them back with it. Mandokir's raptor and
     /// the chained spirits that revive the fallen, Jeklik's bat riders and bats, Mar'li's hatchlings.
-    private static immutable ZgEncounter[uint] fightSummonOf;
-    shared static this()
+    private static ZgEncounter fightSummonOf(uint entry)
     {
-        fightSummonOf = [npcOhgan: ZgEncounter.ohgan, npcChainedSpirit: ZgEncounter.ohgan,
-            npcBatRider: ZgEncounter.jeklik, npcFrenziedBat: ZgEncounter.jeklik, npcSpawnOfMarli: ZgEncounter.marli];
+        switch (entry)
+        {
+        case npcOhgan, npcChainedSpirit:
+            return ZgEncounter.ohgan;
+        case npcBatRider, npcFrenziedBat:
+            return ZgEncounter.jeklik;
+        case npcSpawnOfMarli:
+            return ZgEncounter.marli;
+        default:
+            assert(false, "not a tracked fight summon");
+        }
     }
 
     /// Those summons, as they come into the world (back from the checkpoint too), till they die or their fight ends.
@@ -148,7 +156,7 @@ struct ZulGurub
 
         const active = encounters[which] == EncounterState.inProgress;
         foreach_reverse (i, summon; fightSummons)
-            if (fightSummonOf[summon.entry] == which)
+            if (fightSummonOf(summon.entry) == which)
             {
                 if (active && copy.alive(summon))
                     copy.checkpointCreature(summon);
@@ -209,7 +217,7 @@ struct ZulGurub
             if (!e.summoned || fightSummons.canFind(e.creature))
                 break;
             fightSummons ~= e.creature;
-            if (encounters[fightSummonOf[e.creature.entry]] == EncounterState.inProgress)
+            if (encounters[fightSummonOf(e.creature.entry)] == EncounterState.inProgress)
                 copy.checkpointCreature(e.creature);
             break;
         case npcShadeOfJindo, npcPowerfulHealingWard, npcBrainWashTotem:

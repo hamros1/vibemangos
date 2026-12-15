@@ -36,12 +36,12 @@
 /// Direbrew's Disarm's growing is its spell scripts' (`dmangos.content.tbcspellsa`).
 /// Differently: each daughter's coming again is hers (CMaNGOS-tbc's Ursula gone lets Ilsa come again); a greeter is
 /// found by its area trigger near the trigger (40 yards), not from a continent's list; a mount's swiftness is its run
-/// speed, twice its base or more. Not done: the keg tapping and the Dark Iron attack (CMaNGOS-tbc's own are
-/// unfinished); the mole machines' ports (`spell_mole_machine_port_schedule` and its kin): their console, the wreckage
+/// speed, twice its base or more. The mole machines' ports (`spell_mole_machine_port_schedule` and its kin): their console, the wreckage
 /// and the Personal Mole Machine are 3.3.5a's, spawned nowhere in 2.4.3's world DB.
 module dmangos.content.brewfest;
 
 import dmangos.scripting;
+import dmangos.content.worldmaps : brewfestClock;
 
 private enum uint coren = 23_872, ilsa = 26_764, ursula = 26_822, antagonist = 23_795, minion = 26_776,
     insult = 12_062, hostile = 736;
@@ -217,9 +217,16 @@ private immutable uint[2][] greeterTriggers = [
 struct BrewfestGreeter
 {
     // own timers: its rest between greetings, a redeemer's second gesture three seconds on.
-    enum Step : ubyte { rested, gesture }
+    enum Step : ubyte { rested, gesture, tapping }
     Schedule!Step steps;
     bool resting;
+    uint lastAnnouncement = uint.max;
+
+    void on(ref CreatureContext me, const ref Spawned e)
+    {
+        if (me.self.entry == 24710 || me.self.entry == 24711)
+            steps.every(Step.tapping, 5.seconds);
+    }
 
     void on(ref CreatureContext me, const ref AiEvent e)
     {
@@ -241,10 +248,51 @@ struct BrewfestGreeter
     {
         if (step == Step.rested)
             resting = false;
+        else if (step == Step.tapping)
+            kegTapping(me);
         else
             foreach (ref g; greeters)
                 if (g.entry == me.self.entry)
                     me.emote(g.second);
+    }
+
+    private void kegTapping(ref CreatureContext me)
+    {
+        if (!me.gameEventActive(26))
+            return;
+        // The two ceremonies are twelve hours apart. The announcers give their warning at 20, 10 and 5 minutes.
+        const minute = cast(uint) me.askDungeon(brewfestClock);
+        const halfDayMinute = minute % (12 * 60);
+        const horde = me.self.entry == 24711;
+        immutable uint[4] announcements = [355, 365, 370, 375];
+        foreach (stage, start; announcements)
+            if (start == halfDayMinute && minute != lastAnnouncement)
+            {
+                lastAnnouncement = minute;
+                if (stage == 3)
+                {
+                    if (const leader = me.summon(horde ? 10540 : 7937, me.location, 60_000))
+                        me.castAs(leader, 42138, leader, triggered: true); // Brewfest Enthusiast
+                }
+                else
+                {
+                    immutable uint[3] ironforge = [23886, 23887, 23888];
+                    immutable uint[3] orgrimmar = [23882, 23881, 23884];
+                    me.yellToZone(me.self, horde ? orgrimmar[stage] : ironforge[stage]);
+                }
+                return;
+            }
+    }
+}
+
+/// The toast grants the festival's experience buff to players gathered around the keg.
+@spell("spell_brewfest_enthusiast") @spellIds(42138)
+struct BrewfestEnthusiast
+{
+    void on(ref SpellContext it, const ref TargetChecked e)
+    {
+        if (!e.target.isPlayer)
+            it.exclude();
     }
 }
 

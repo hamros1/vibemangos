@@ -122,6 +122,8 @@ final class EventCalendar
     /// Whether creature spawn `guid` is in the world as its game event (if any) stands.
     bool creatureInEvents(uint guid)
     {
+        if (context.worldPvp.followsCreature(guid))
+            return context.worldPvp.creatureUp(guid);
         if (context.invasionHere.invasionLayout !is null)
             if (const site = guid in context.invasionHere.invasionLayout.creatures)
                 if (!site.present(context.invasionHere.invasion)) return false;
@@ -281,7 +283,8 @@ final class EventCalendar
                         foreach (index; indexes)
                         {
                             const spawn = &env.worldData.creatureSpawns[index];
-                            if (spawn.guid !in env.worldData.creatureGameEvents || !creatureInEvents(spawn.guid)
+                            if ((spawn.guid !in env.worldData.creatureGameEvents && !context.worldPvp.followsCreature(spawn.guid))
+                                    || !creatureInEvents(spawn.guid)
                                     || !context.dungeons.groupSpawnAllowed(m, 0, spawn.guid) || !context.spawner.upInPool(PoolMember.Kind.creature, spawn.guid))
                                 continue;
                             if (context.deadCreatures.awaitingRespawn(spawn.guid) || context.loans.creatureOnLoan(spawn.guid))

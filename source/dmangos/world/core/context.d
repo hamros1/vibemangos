@@ -681,7 +681,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
         migrants = new MigrantKeeper(this);
         loans_ = new CreatureLoans(this);
         recovery = new RegionRecoverer(this);
-        deadCreatures_ = new DeadCreatures(this);
+        deadCreatures_ = new DeadCreatures(this, guid => worldPvp.halaaGuardDied(guid));
         spawnEditor = new SpawnEditor(this);
         invasionHere_ = new InvasionFollower(this);
         calendar = new EventCalendar(this);
@@ -1279,9 +1279,8 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
                     }, (uint guid) => dungeons.deadInInstance(instance, guid));
                 if (script !is null)
                 {
-                    script.map = created;
-                    script.context = this;
-                    script.spawnObjects = &spawnDungeonObjects;
+                    wireMapScript(script, created);
+                    script.bindPlayers = &dungeons.lockDungeonCopy;
                     script.captureSummon = (EntityRef ref_) {
                         auto object = created.findObject(ref_.guid);
                         if (auto creature = cast(Creature) object)
@@ -1338,9 +1337,6 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
                     script.entryKilled = &dungeons.entryKilledInInstance;
                     script.spawnKilled = (uint copy, ulong guid) => dungeons.deadInInstance(copy, cast(uint)(guid & 0xFF_FFFF));
                     script.respawnKilled = &dungeons.respawnKilledInCopy;
-                    script.signalObject = &objectScripts.gameObjectSignalled;
-                    script.respawnObjectOf = &respawnObjectOfEntry;
-                    script.summonObjectAt = &summons.summonGameObjectAt;
                     instanceScripts[instance] = script;
                     if (!dungeons.copyArriving) // a copy from another node brings its creatures: their fights go on
                         script.restored();
@@ -1350,12 +1346,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
             if (const name = id in worldData.worldScriptNames)
                 if (auto script = InstanceScript.makeWorld(scripts, *name, id))
                 {
-                    script.map = created;
-                    script.context = this;
-                    script.spawnObjects = &spawnDungeonObjects;
-                    script.signalObject = &objectScripts.gameObjectSignalled;
-                    script.respawnObjectOf = &respawnObjectOfEntry;
-                    script.summonObjectAt = &summons.summonGameObjectAt;
+                    wireMapScript(script, created);
                     worldScripts[id] = script;
                 }
         if (instance == 0) // the ships on this map now
@@ -1365,6 +1356,15 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
         return created;
     }
 
+    private void wireMapScript(InstanceScript script, Map created)
+    {
+        script.map = created;
+        script.context = this;
+        script.spawnObjects = &spawnDungeonObjects;
+        script.signalObject = &objectScripts.gameObjectSignalled;
+        script.respawnObjectOf = &respawnObjectOfEntry;
+        script.summonObjectAt = &summons.summonGameObjectAt;
+    }
     // -----------------------------------------------------------------------
     // What a map tells its world of (`Map.world`): each called by the map where it happens.
     // -----------------------------------------------------------------------

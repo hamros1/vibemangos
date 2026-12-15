@@ -144,9 +144,11 @@ private void gateAndTanzar(WorldData data, ClientData client)
     run.waitUntil(() => harrison.auras.find(45225) !is null, 30, "Harrison banging the gong");
     auto gong = run.object(187359);
     assert(!(gong.values.objectFlags & 0x10), "the gong usable");
+    assert(!run.world.dungeons.instanceResetAt(run.map.instanceId), "talking to Harrison does not save the raid");
     foreach (who; 0 .. 3)
         run.use(gong, who);
     assert(run.state(runState) == EncounterState.special, format("the seal broken, not %s", run.state(runState)));
+    assert(run.world.dungeons.instanceResetAt(run.map.instanceId) > 0, "breaking the seal saves the raid");
     run.waitUntil(() => run.state(runState) == EncounterState.inProgress, 60, "the run begun");
     assert(run.heard(23253), "the Hex Lord's words");
     run.waitUntil(() => run.heard(23252), 40, "the gate guardians' alarm");

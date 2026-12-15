@@ -16,8 +16,8 @@
  * their timers its first ones; a failed Crimson Watch fails the quest of its starter only.
  * Not done: the Felfire Summoner's Summon Fel Fire (38375) and Oronok's speed (37246), in no 2.4.3 data; the first
  * wave's felguard and dreadlord looks; the defenders' rifles at the ready; the Soulstealers' attack on a pet's
- * owner (a pet does not start Deathwail's event); the Dragonmaw racers of the Netherwing races (their race paths
- * are in no world DB). The battle before the Black Temple is in `shadowmoonbattle`.
+ * owner (a pet does not start Deathwail's event). The battle before the Black Temple is in `shadowmoonbattle`.
+ * The Dragonmaw races are in `netherwingraces`.
  */
 module dmangos.content.shadowmoon;
 

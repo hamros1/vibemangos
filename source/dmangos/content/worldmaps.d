@@ -10,6 +10,9 @@ module dmangos.content.worldmaps;
 import dmangos.scripting;
 import dmangos.content.hallowsend : VillageWatch;
 
+/// The continent clock for scheduled Brewfest announcements.
+enum Tag brewfestClock = tag!"brewfest.continent_clock";
+
 /// The signals Kalimdor's script hears (`signalDungeon` on the continent).
 struct KalimdorSignal
 {
@@ -41,7 +44,13 @@ struct KalimdorMap
     EntityRef omenRef;
     VillageWatch villages;       /// Razor Hill's
 
-    void on(ref WorldMapContext w, const ref Asked e) { villages.asked(w, e); }
+    void on(ref WorldMapContext w, const ref Asked e)
+    {
+        if (e.id == brewfestClock)
+            w.answer(w.minuteOfDay);
+        else
+            villages.asked(w, e);
+    }
     void on(ref WorldMapContext w, const ref InstanceCondition e) { villages.condition(w, e); }
 
     void on(ref WorldMapContext w, const ref Signal e)
@@ -154,7 +163,13 @@ struct EasternKingdomsMap
     VillageWatch villages;
 
     void on(ref WorldMapContext w, const ref Signal e) { villages.signal(w, e); }
-    void on(ref WorldMapContext w, const ref Asked e) { villages.asked(w, e); }
+    void on(ref WorldMapContext w, const ref Asked e)
+    {
+        if (e.id == brewfestClock)
+            w.answer(w.minuteOfDay);
+        else
+            villages.asked(w, e);
+    }
     void on(ref WorldMapContext w, const ref InstanceCondition e) { villages.condition(w, e); }
 }
 
