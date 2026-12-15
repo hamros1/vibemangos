@@ -4,8 +4,7 @@
  * Through Force", 994, and "Escape Through Stealth", 995) and Therylune ("Therylune's Escape", 945);
  * the Threshwackonator 4100, which follows the player to Gelkak and turns on him ("Gyromast's
  * Revenge", 2078); the rabid Thistle Bears caught in a trap ("Plagued Lands", 2118); and the
- * Blackwood furbolgs and the purification at their bonfire; their food stores, which bring a warrior on the player
- * who opens one (CMaNGOS-tbc's `darkshore.cpp`).
+ * Blackwood furbolgs and the purification at their bonfire.
  */
 module dmangos.content.darkshore;
 
@@ -532,27 +531,6 @@ struct PurifyFood
     }
 }
 
-/// A Blackwood food store (grain, nuts, fruit): opened, the nearest Blackwood Warrior not fighting comes at the
-/// player, or one comes out within 20 yards (gone two minutes out of a fight). It opens as it would.
-@gameObject("go_furbolg_food")
-struct FurbolgFood
-{
-    void on(ref GameObjectContext it, const ref ObjectUsed e)
-    {
-        import std.math : cos, sin;
-
-        if (const w = it.creatureNearby(BlackwoodFurbolg.warrior, 20))
-        {
-            it.attack(w, e.player);
-            return;
-        }
-        const here = it.location;
-        const angle = it.random(628) / 100.0f, range = it.random(2000) / 100.0f;
-        it.summon(BlackwoodFurbolg.warrior, Location(here.x + range * cos(angle), here.y + range * sin(angle), here.z),
-            120_000, e.player);
-    }
-}
-
 unittest
 {
     import dmangos.content.kalimdortesting;
@@ -622,10 +600,5 @@ unittest // a furbolg lured by the purified food
     assert(f.host.has("say -1010028") && f.host.has("faction 35"));
     f.run(90_000);
     assert(f.host.has("faction 0") && f.host.has("home"));
-
-    auto food = DrivenObject!self("go_furbolg_food", 175_329);
-    assert(!food.raise(ObjectUsed(hero)) && food.host.has("summon 2168"));
-    food.host.nearby[BlackwoodFurbolg.warrior] = creatureRef(BlackwoodFurbolg.warrior);
-    food.raise(ObjectUsed(hero));
-    assert(food.host.has("attack 2168"));
 }
+
