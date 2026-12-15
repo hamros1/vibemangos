@@ -30,6 +30,7 @@ import dmangos.world.character.player : PlayerState;
 import dmangos.clientversion : isTbc, isWotlk;
 import dmangos.protocol.battlefieldmgr : ClientBattlefieldMgrAnswer, ClientBattlefieldMgrBattle;
 import dmangos.world.events.wintergrasp : wintergraspBattle;
+import dmangos.world.events.gameevents : EventCalendar;
 import dmangos.protocol.arena : arenaNoTeam;
 import dmangos.protocol.battleground : ClientBattlemasterJoinArena, PlayerPositions, areaSpiritHealerTime, battlefieldStatus, battlegroundPlayerJoined, battlegroundPlayerLeft, battlegroundPlayerPositions, groupJoinedBattleground, pvpCredit;
 import dmangos.protocol.mail : receivedMail;
@@ -75,6 +76,7 @@ final class Battlefield
     private PlayerDirectory players;
     private ServiceHost services;
     private WorldPvpFollower worldPvp;
+    private EventCalendar calendar; /// the Sun's Reach reclamation's, 2.4.3's
     import dmangos.world.social.arenahandlers : ArenaTeaming;
     import dmangos.world.social.arenateam : ArenaTeam;
     private ArenaTeaming arenaTeams; /// 2.4.3's
@@ -91,6 +93,7 @@ final class Battlefield
          PlayerDirectory players,
          ServiceHost services,
          WorldPvpFollower worldPvp,
+         EventCalendar calendar,
          ArenaTeaming arenaTeams = null)
     {
         this.arenaTeams = arenaTeams;
@@ -105,6 +108,7 @@ final class Battlefield
         this.players = players;
         this.services = services;
         this.worldPvp = worldPvp;
+        this.calendar = calendar;
     }
 
     import dmangos.protocol.battleground : ClientBattlefieldList, ClientBattlefieldPort, ClientBattlemasterJoin,
@@ -758,7 +762,8 @@ final class Battlefield
     }
 
     /// `SMSG_INIT_WORLD_STATES` for `zone`: on a battleground's map, its copy's states; elsewhere the
-    /// server-wide ones (the war effort's, in the capitals; world PvP's, in the Eastern Plaguelands and Silithus),
+    /// server-wide ones (the war effort's, in the capitals; world PvP's, in the Eastern Plaguelands and Silithus; the
+    /// Sun's Reach reclamation's, on Quel'Danas and in Shattrath),
     /// and in a dungeon copy those its script set (the Black Morass's shield and rifts).
     package(dmangos.world) void sendInitWorldStates(uint zone)
     {
@@ -767,7 +772,8 @@ final class Battlefield
         auto copy = current();
         if (copy is null)
         {
-            auto states = context.warEffortHere.warEffortWorldStates(zone) ~ me.zonePvp.states(zone);
+            auto states = context.warEffortHere.warEffortWorldStates(zone) ~ me.zonePvp.states(zone)
+                ~ calendar.sunsReach.worldStates(zone);
             if (me.instanceId_)
                 states ~= dungeons.worldStatesOfCopy(me.instanceId_);
             if (invasionHere.invasion.running) states ~= invasionHere.invasion.worldStates();

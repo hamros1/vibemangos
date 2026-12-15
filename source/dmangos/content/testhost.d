@@ -255,6 +255,7 @@ final class TestCreature : CreatureHost
     ActionResult hostResetObject(EntityRef o) { note("reset", o.entry); return ActionResult.ok; }
     void hostWarEffortHandIn(uint, uint) {}
     void hostWarEffortColossus(uint) {}
+    void hostSunsReachHandIn(uint counter, uint count) { note("suns reach", counter, count); }
     void hostLearnTitle(EntityRef, uint) {}
     void hostGroupKillCredit(EntityRef, uint entry) { note("group credit", entry); }
     void hostGroupFailQuest(EntityRef, uint quest) { note("group fail", quest); }

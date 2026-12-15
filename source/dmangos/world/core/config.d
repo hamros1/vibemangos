@@ -243,6 +243,10 @@ struct WorldConfig
     @JsonName("honor_maintenance_day") uint honorMaintenanceDay = 3;
     /// `MinHonorKills`: the honorable kills a week needs for a place in the standing.
     @JsonName("min_honor_kills") uint minHonorKills = 15;
+    /// 2.4.3: the turn-ins of each Sun's Reach reclamation quest a step of it needs, realm-wide
+    /// (`dmangos.world.events.sunsreach`; a phase's two quests together twice it). An estimate: Blizzard's goals were
+    /// never published.
+    @JsonName("suns_reach_goal") uint sunsReachGoal = 10_000;
     /// A directory each connection's outgoing packets are written to, for debugging a client; empty: none.
     @JsonName("packet_log") string packetLog;
     /// The cluster this node belongs to (docs/CLUSTER.md); standalone without it.

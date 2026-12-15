@@ -393,6 +393,7 @@ interface CreatureHost
     // The war effort:
     void hostWarEffortHandIn(uint quest, uint resource);
     void hostWarEffortColossus(uint colossus);
+    void hostSunsReachHandIn(uint counter, uint count);
     void hostLearnTitle(EntityRef player, uint title);
     void hostGroupKillCredit(EntityRef player, uint entry);
     void hostGroupFailQuest(EntityRef player, uint quest);
@@ -1026,6 +1027,9 @@ struct CreatureContext
 
     /// A Colossus of Silithus fell (0 Ashi, 1 Regal, 2 Zora): the war effort remembers it, server-wide.
     void warEffortColossusFell(uint colossus) { host.hostWarEffortColossus(colossus); }
+    /// 2.4.3: `count` turn-ins for the Sun's Reach reclamation's counter `counter` (`dmangos.world.events.sunsreach`:
+    /// 0 Erratic Behavior .. 9 A Charitable Donation), counted once realm-wide while its phase or work is open.
+    void sunsReachHandIn(uint counter, uint count) { host.hostSunsReachHandIn(counter, count); }
     /// `player` learns title `title` (a `CharTitles` row: 53, Champion of the Naaru), and is told.
     void learnTitle(EntityRef player, uint title) { host.hostLearnTitle(player, title); }
     /// Whether a game event of holiday `holiday` (`Holidays.dbc`: 324 Hallow's End, 372 Brewfest) is on now.

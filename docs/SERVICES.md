@@ -214,6 +214,16 @@ it: it starts and stops the phases' game events (120 to 124, and 125 to 127 for 
 state), and sends the capitals' world states to its own players as they change. After a move the service
 goes on with the state it moved with; started anew (first grant, or its node lost), it reads the row.
 
+### The Sun's Reach reclamation
+
+`SunsReachHost` (`world/events/sunsreach.d`, 2.4.3) holds the Shattered Sun Offensive's advance on the Isle of
+Quel'Danas (`SunsReach`: the phase, the works built, ten turn-in counters). The quest givers' script
+(`npc_suns_reach_reclamation`) calls `handIn` as a counted quest is turned in; `.sunsreach` calls `change`; `current`
+answers a node that has not heard it yet (it asks as often as it looks at its game events). As the war effort, it
+saves every change to `world_state` (row 20) from its node and announces the whole state at each change and once a
+minute; each node's `SunsReachFollower` (`EventCalendar.sunsReach`) starts and stops the events 301 to 315 and sends
+its players on the island, in its two dungeons and in Shattrath the progress's world states as they change.
+
 ### World PvP
 
 `WorldPvpHost` (`world/events/worldpvp.d`) holds the state of 1.12's world PvP (`WorldPvp`): each Eastern Plaguelands tower's

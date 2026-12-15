@@ -27,6 +27,7 @@
 	"mmaps": true,
 	"honor_maintenance_day": 3,
 	"min_honor_kills": 15,
+	"suns_reach_goal": 10000,
 	"packet_log": "",
 	"compression": 1,
 	"log_level": "info",

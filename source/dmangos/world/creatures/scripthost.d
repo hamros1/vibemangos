@@ -2214,6 +2214,14 @@ mixin template CreatureScripting()
             lore.warEffortHere.warEffortColossusFell(colossus);
     }
 
+    void hostSunsReachHandIn(uint counter, uint count)
+    {
+        import dmangos.world.events.sunsreach : sunsReachHandIn;
+
+        if (lore !is null)
+            sunsReachHandIn(lore.services, counter, count);
+    }
+
     void hostLearnTitle(EntityRef player, uint title)
     {
         if (auto session = playerSession(player))

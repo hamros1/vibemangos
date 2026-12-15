@@ -771,11 +771,11 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
         services.listen!(WeatherHost, WeatherNotice)(&weather.heard);
         services.provide!WarEffortHost(&warEffortHere.newWarEffortHost);
         services.checkpoint = (ServiceKind kind, const(ubyte)[] saved) {
-            if (kind == ServiceKind.warEffort)
-                warEffortHere.checkpoint(saved);
+            if (kind == ServiceKind.warEffort) warEffortHere.checkpoint(saved);
         };
         services.recover = (ServiceKind kind) => kind == ServiceKind.warEffort ? warEffortHere.recovered() : null;
         services.listen!(WarEffortHost, WarEffort)(&warEffortHere.warEffortHeard); // before it starts: it tells as it does
+        calendar.followSunsReach(services, this); // its service provided, its news heard
         worldPvp = new WorldPvpFollower(this);
         services.provide!WorldPvpHost(&worldPvp.newHost);
         services.listen!(WorldPvpHost, WorldPvp)(&worldPvp.heard);

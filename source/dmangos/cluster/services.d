@@ -49,6 +49,7 @@ enum ServiceKind : ushort
     scourge = 6,            /// the original Scourge Invasion on this realm
     weather = 7,            /// zone weather across the realm
     groupQueue = 8,         /// saved coordinator invitations and meeting stone queues
+    sunsReach = 9,          /// the Sun's Reach reclamation (`dmangos.world.events.sunsreach`)
     example = 0xFFFF,       /// for tests
 }
 
@@ -66,7 +67,7 @@ enum uint serviceMapBase = 0xFFFF_0000;
 
 /// The services a cluster places (not `example`, which is for tests).
 immutable ServiceKind[] clusterServiceKinds = [ServiceKind.channels, ServiceKind.battlegroundQueue,
-    ServiceKind.warEffort, ServiceKind.worldPvp, ServiceKind.scourge, ServiceKind.weather];
+    ServiceKind.warEffort, ServiceKind.worldPvp, ServiceKind.scourge, ServiceKind.weather, ServiceKind.sunsReach];
 
 /// The map a service's region is on.
 uint serviceMap(ServiceKind kind) pure nothrow @nogc @safe

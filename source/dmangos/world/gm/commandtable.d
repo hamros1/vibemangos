@@ -569,6 +569,9 @@ immutable ChatCommand[] commandTable = [
     action("dismount", permit("character.mount"), "handleDismountCommand", "", "Dismount the selected unit or yourself."),
     action("gps", permit(""), "handleGpsCommand", "", "Show your position or the selected unit’s position.", "where"),
     action("scourge", permit("staff.admin"), "handleScourgeCommand", "[status|start|stop]", "Check or control the Scourge Invasion."),
+    isTbc
+        ? action("sunsreach", permit("staff.admin"), "handleSunsReachCommand", "[status|phase <0-3>|works <bits>|counter <counter> <count>]", "Check or set the Sun's Reach reclamation.")
+        : unavailable("sunsreach", permit("staff.admin"), "The Sun's Reach reclamation is unavailable in this client."),
     action("worldport", permit("world.teleport"), "handleWorldPortCommand", "<map> <x> <y> <z>", "Teleport to map coordinates."),
     action("start", permit("character.modify"), "handleStartCommand", "[race]", "Teleport to a racial starting area."),
     action("invincible", permit("staff.presence"), "handleInvincibleCommand", "", "Toggle invincibility."),

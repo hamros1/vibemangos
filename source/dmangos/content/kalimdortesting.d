@@ -309,6 +309,10 @@ final class RecordingCreature : CreatureHost
         note("war effort " ~ quest.to!string ~ " " ~ resource.to!string);
     }
     void hostWarEffortColossus(uint colossus) { note("colossus " ~ colossus.to!string); }
+    void hostSunsReachHandIn(uint counter, uint count)
+    {
+        note("suns reach " ~ counter.to!string ~ " " ~ count.to!string);
+    }
     void hostLearnTitle(EntityRef player, uint title) { note("title " ~ title.to!string); }
     void hostGroupKillCredit(EntityRef, uint) {}
     void hostGroupFailQuest(EntityRef, uint quest) { note("group fail " ~ quest.to!string); }

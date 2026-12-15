@@ -6,7 +6,8 @@
  * for `length` minutes, until its end. How its start and end are found depends on its schedule type:
  *
  * $(UL
- *   $(LI 0: never by itself: the server's state starts it (`GameEvents.start`: the war effort's phases);)
+ *   $(LI 0: never by itself: the server's state starts it (`GameEvents.start`: the war effort's phases, the Sun's
+ *        Reach reclamation's);)
  *   $(LI 1: the dates in `game_event_time`, as they are;)
  *   $(LI 2 and 3: a Darkmoon Faire week, Monday to Monday, the first whole week of every third month (2:
  *        January, April, July, October; 3: February, May, August, November);)
@@ -37,6 +38,9 @@ import dmangos.world.events.worldpvp : WorldPvp, WorldPvpFollower, WorldPvpHost;
 import dmangos.world.core.map : Inhabitant, Map, MapObject, MapSettings, VisibilityFacts;
 import dmangos.world.data.worlddata : EventCreature, EventMail, PoolMember, Ship, SpawnGroupCondition, SpellListEntry, WorldData;
 import dmangos.world.core.context : WorldContext;
+import dmangos.cluster.services : ServiceHost;
+import dmangos.world.character : PlayerDirectory;
+import dmangos.world.events.sunsreach : SunsReachFollower;
 
 import std.datetime : Date, DateTime, SysTime, UTC, LocalTime, dur;
 import std.typecons : Flag, No, Nullable;
@@ -101,6 +105,15 @@ final class EventCalendar
     /// The game events, and which are active (`dmangos.world.events.gameevents`).
     GameEvents gameEvents;
 
+    /// 2.4.3's Sun's Reach reclamation, whose state starts its game events (`dmangos.world.events.sunsreach`).
+    SunsReachFollower sunsReach;
+
+    /// Follows the reclamation (its service provided on `services`; `players`, those it shows its progress).
+    package(dmangos.world) void followSunsReach(ServiceHost services, PlayerDirectory players)
+    {
+        sunsReach = new SunsReachFollower(env, services, this, players);
+    }
+
     package MonoTime gameEventsChecked;
 
     package long scheduledDay; // the day the events' dates were last worked out for
@@ -151,6 +164,8 @@ final class EventCalendar
         if (!ignoreThrottle && gameEventsChecked != MonoTime.init && now - gameEventsChecked < 10.seconds)
             return;
         gameEventsChecked = now;
+        if (sunsReach !is null)
+            sunsReach.keepUp();
         // Yearly and Easter dates move to the new year once it comes.
         // The daily rotations turn over at the daily reset.
         import std.algorithm.searching : canFind;
