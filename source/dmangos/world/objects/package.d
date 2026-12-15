@@ -422,6 +422,12 @@ struct UpdateValues
         return get!UNIT_FIELD_DISPLAYID;
     }
 
+    /// ditto: `display`, or its own (`UNIT_FIELD_NATIVEDISPLAYID`) if 0
+    void setDisplayId(uint display)
+    {
+        set!UNIT_FIELD_DISPLAYID(display ? display : get!UNIT_FIELD_NATIVEDISPLAYID);
+    }
+
     /// A unit's armor, what its auras add with it (`UNIT_FIELD_RESISTANCES`' first).
     @property uint armor() const
     {

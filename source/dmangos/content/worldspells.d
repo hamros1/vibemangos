@@ -307,6 +307,9 @@ private SpellRule[] worldSpellRules()
     // The client has an Open Lock and two Silithid Protector summons. The latter's 75% and 1%
     // chances are CMaNGOS estimates. The lock effect always runs.
     rules ~= SpellRule(5166, effectChances: [100, 75, 1]);
+    // Placing Beacon Torch (17016, `spell_placing_beacon_torch`): the tower's marks it lights within ten yards of the
+    // torch (its effect's radius none in Spell.dbc; CMaNGOS's script's ten, the spell's range five).
+    rules ~= SpellRule(17_016, effectRadius: [0, 10, 0]);
 
     // Root rocket spells name and animate a launcher, and spawn the helper that fires the show.
     foreach (id; [26286u, 26291, 26292, 26294, 26295, 26304, 26325, 26327, 26328, 26329, 26333,

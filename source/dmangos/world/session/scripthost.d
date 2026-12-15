@@ -135,10 +135,11 @@ final class ScriptHooks
     }
 
     /**
-     * A periodic trigger of a creature's aura on this player ticks: its spell's script, if it has one, runs the tick
-     * here (Detonate Mana, Frost Blast); true if it did (`SpellContext.consume`), and the trigger's own spell is not cast.
+     * A tick of an aura on this player that its spell's script runs here, whoever cast it: a creature's periodic
+     * trigger (Detonate Mana, Frost Blast), any periodic dummy (Brewfest's ram's pace); true if the script did
+     * (`SpellContext.consume`), and a trigger's own spell is not cast.
      */
-    package(dmangos.world) bool creatureAuraTick(Aura aura, size_t i)
+    package(dmangos.world) bool scriptedAuraTick(Aura aura, size_t i)
     {
         import dmangos.scripting.api : AuraTicked;
 
@@ -151,9 +152,8 @@ final class ScriptHooks
             scriptSpell = outer;
         auto c = SpellContext(scriptHost);
         const ticks = aura.maxDuration > 0 ? aura.maxDuration / aura.period[i] : 0;
-        const tick = aura.maxDuration > 0 ? (aura.maxDuration - aura.duration) / aura.period[i] : 0;
         scripts.raise(handle, c, AuraTicked(EntityRef(aura.caster), EntityRef(me.state.guid), cast(ubyte) i,
-            tick, ticks, aura.amount[i]));
+            aura.tickNumber(i), ticks, aura.amount[i]));
         return c.consumed;
     }
 
@@ -181,6 +181,19 @@ final class ScriptHooks
     {
         CastRefusal refusal;
         spellEvent(spell, event, refusal);
+    }
+
+    /// Whether effect `i` of its player's cast of `spell` fails its chance `percent` (`SpellRule.effectChances`): if
+    /// so, the spell's script hears `EffectFailed` (Goblin Jumper Cables).
+    package(dmangos.world) bool effectFails(const(SpellInfo)* spell, size_t i, ubyte percent)
+    {
+        import dmangos.scripting.api : EffectFailed;
+        import dmangos.world.spells.effects : rollEffectChance;
+
+        if (me.map is null || rollEffectChance(me.map.random, percent))
+            return false;
+        spellEvent(spell, EffectFailed(EntityRef(me.state.guid), cast(ubyte) i));
+        return true;
     }
 
     /// Scripted event `event` (started by `source`, at `target`) reached its script, around this player: true if the
@@ -472,16 +485,23 @@ final class ScriptHooks
     }
 
     /**
-     * This player forgets `spell` (a specialization) and the recipes it learned from
-     * the items that need it (a plan's or a pattern's learning spell teaches the recipe).
+     * This player forgets `spell` (a specialization), what a trainer teaches only to those who know it (an
+     * armorsmith's own plans: CMaNGOS's `spell_forget_*` lists, each such spell of the trainers'), and the recipes it
+     * learned from the items that need it (a plan's or a pattern's learning spell teaches the recipe).
      */
     public void unlearnSpecialization(uint spell)
     {
+        import std.algorithm.searching : canFind;
         import dmangos.world.spells.ids : SpellEffect;
 
         if (me.state is null)
             return;
         me.spellbook.unlearn(spell);
+        foreach (lists; [env.worldData.npcs.trainers, env.worldData.npcs.trainerTemplates])
+            foreach (lessons; lists.byValue)
+                foreach (ref lesson; lessons)
+                    if (spell && lesson.reqAbility[].canFind(spell))
+                        me.spellbook.unlearn(lesson.learnedSpell ? lesson.learnedSpell : lesson.spell);
         foreach (ref item; env.worldData.items)
         {
             if (item.requiredSpell != spell)
@@ -654,13 +674,13 @@ final class ScriptHooks
 
     /// Its player says, yells or emotes the `script_texts` row `entry` (or the `broadcast_text` row, positive) as its
     /// type says (CMaNGOS's `DoScriptText` with a player speaking: the Blackened Urn's "An ancient being awakens in the
-    /// distance...", a database script's talk of a player: Call the Headless Horseman's rhyme).
+    /// distance...", a database script's talk of a player: Call the Headless Horseman's rhyme; a Brewfest barker's call).
     public ActionResult sayAsPlayer(int entry, ulong target)
     {
         import dmangos.protocol.chat : monsterChatPacket;
         import dmangos.world.session.opcodes : ChatType, Language;
 
-        const text = scripting.scriptText(entry);
+        const text = entry > 0 ? cast(uint) entry in env.worldData.npcs.broadcastTexts : scripting.scriptText(entry);
         if (text is null || me.map is null)
             return ActionResult.failed;
         const type = text.chatType == 1 || text.chatType == 6 ? ChatType.CHAT_MSG_MONSTER_YELL

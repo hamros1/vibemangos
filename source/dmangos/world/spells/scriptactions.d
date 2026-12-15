@@ -5,8 +5,10 @@
  */
 module dmangos.world.spells.scriptactions;
 
-import dmangos.scripting.api : ActionResult, CreatureHost, EntityRef;
+import dmangos.scripting.api : ActionResult, CreatureHost, EntityRef, QuestProgress;
+import dmangos.world.character : Character;
 import dmangos.world.core.map : Map;
+import dmangos.world.spells.auras : Aura;
 import dmangos.world.objects.updatefields;
 
 /// The creature `who` here as a script's host, acting on `map`; null if it is not here.
@@ -162,6 +164,108 @@ uint auraCount(Map map, EntityRef who, uint spell)
         foreach (aura; auras.list)
             count += aura.spell.id == spell;
     return count;
+}
+
+/// `who`'s aura of `spell` (the first found); null if none, or it is not here.
+Aura auraOf(Map map, EntityRef who, uint spell)
+{
+    auto auras = map is null ? null : map.unit(who.guid).auraSet;
+    return auras is null ? null : auras.find(spell);
+}
+
+/// The player `who` here; null for anyone else.
+Character playerOf(Map map, EntityRef who)
+{
+    import dmangos.world.combat.unit : UnitKind;
+
+    auto unit = map is null ? typeof(map.unit(0)).init : map.unit(who.guid);
+    return unit.kind == UnitKind.player && unit.session.state !is null ? unit.session : null;
+}
+
+/// `who`'s aura of `spell` takes `stacks`, at most its spell's most (`SpellContext.setAuraStacks`); none: it goes.
+ActionResult setAuraStacks(Map map, EntityRef who, uint spell, uint stacks)
+{
+    import dmangos.world.combat.unit : UnitKind;
+
+    auto aura = auraOf(map, who, spell);
+    if (aura is null)
+        return ActionResult.notHere;
+    if (stacks == 0)
+        return removeAura(map, who, spell);
+    const most = aura.spell.casting.stackAmount ? aura.spell.casting.stackAmount : 1;
+    aura.stacks = stacks < most ? stacks : most;
+    auto unit = map.unit(who.guid);
+    auto set = unit.auraSet;
+    ++set.changes;
+    if (unit.kind == UnitKind.player)
+    {
+        set.writeSlot(aura, unit.session.state.values);
+        unit.session.moveOrders.refreshSpeeds(); // (a speed's stacks)
+        unit.session.flushPlayerChanges();
+    }
+    else
+    {
+        set.writeSlot(aura, unit.creature.values);
+        map.flushCreature(unit.creature);
+    }
+    return ActionResult.ok;
+}
+
+/// `who`'s aura of `spell` lasts `ms` longer, its whole time too if it passes it (`SpellContext.extendAura`).
+ActionResult extendAura(Map map, EntityRef who, uint spell, int ms)
+{
+    auto aura = auraOf(map, who, spell);
+    if (aura is null || aura.duration < 0)
+        return aura is null ? ActionResult.notHere : ActionResult.notAllowed;
+    aura.duration += ms;
+    if (aura.maxDuration < aura.duration)
+        aura.maxDuration = aura.duration;
+    if (auto player = playerOf(map, who))
+        player.auras.sendDuration(aura);
+    return ActionResult.ok;
+}
+
+/// A player leaves its mount: its run speed on it over its base; 0 if it rode nothing (`SpellContext.dismount`).
+float dismount(Map map, EntityRef player)
+{
+    import dmangos.world.objects.movement : baseMoveSpeed, MoveType;
+
+    auto p = playerOf(map, player);
+    if (p is null || !p.mounting.mounted)
+        return 0;
+    const rate = p.state.speeds[MoveType.run] / baseMoveSpeed[MoveType.run];
+    p.mounting.dismount();
+    return rate;
+}
+
+/// A player more drunk by `points`, less if negative, never below sober (`SpellContext.inebriate`).
+ActionResult inebriate(Map map, EntityRef player, int points)
+{
+    import dmangos.world.character : tellDrunkenState;
+
+    auto p = playerOf(map, player);
+    if (p is null)
+        return ActionResult.notHere;
+    const before = p.state.drunkenState, drunk = cast(int) p.state.drunk + points * 256;
+    p.state.setDrunk(drunk < 0 ? 0 : drunk);
+    tellDrunkenState(p, before);
+    return ActionResult.ok;
+}
+
+/// A unit shows model `model`; 0: its own again (`SpellContext.setDisplay`).
+ActionResult setDisplay(Map map, EntityRef who, uint model)
+{
+    if (auto h = creatureHost(map, who))
+    {
+        h.hostDisplay(model);
+        return ActionResult.ok;
+    }
+    auto p = playerOf(map, who);
+    if (p is null)
+        return ActionResult.notHere;
+    p.state.values.setDisplayId(model);
+    p.flushPlayerChanges();
+    return ActionResult.ok;
 }
 
 /// A unit's cast and channel stop (`InterruptNonMeleeSpells`).
@@ -504,6 +608,52 @@ mixin template SpellScriptActions()
         return dmangos.world.spells.scriptactions.auraCount(scriptWorld(), who, spell);
     }
 
+    uint hostAuraStacks(EntityRef who, uint spell)
+    {
+        auto aura = dmangos.world.spells.scriptactions.auraOf(scriptWorld(), who, spell);
+        return aura is null ? 0 : aura.stacks;
+    }
+
+    ActionResult hostSetAuraStacks(EntityRef who, uint spell, uint stacks)
+    {
+        return dmangos.world.spells.scriptactions.setAuraStacks(scriptWorld(), who, spell, stacks);
+    }
+
+    ActionResult hostExtendAura(EntityRef who, uint spell, int ms)
+    {
+        return dmangos.world.spells.scriptactions.extendAura(scriptWorld(), who, spell, ms);
+    }
+
+    QuestProgress hostQuestOf(EntityRef player, uint quest)
+    {
+        auto session = dmangos.world.spells.scriptactions.playerOf(scriptWorld(), player);
+        return session is null ? QuestProgress.none : session.scriptHooks.questStatusOf(quest);
+    }
+
+    float hostDismount(EntityRef player)
+    {
+        return dmangos.world.spells.scriptactions.dismount(scriptWorld(), player);
+    }
+
+    ActionResult hostInebriate(EntityRef player, int points)
+    {
+        return dmangos.world.spells.scriptactions.inebriate(scriptWorld(), player, points);
+    }
+
+    ActionResult hostSetDisplay(EntityRef who, uint model)
+    {
+        return dmangos.world.spells.scriptactions.setDisplay(scriptWorld(), who, model);
+    }
+
+    ActionResult hostRelayOn(EntityRef creature, int id, EntityRef target)
+    {
+        auto h = dmangos.world.spells.scriptactions.creatureHost(scriptWorld(), creature);
+        if (h is null)
+            return ActionResult.notHere;
+        h.hostRelay(id, target);
+        return ActionResult.ok;
+    }
+
     ActionResult hostSetMaxHealth(EntityRef creature, uint health)
     {
         return dmangos.world.spells.scriptactions.setCreatureMaxHealth(scriptWorld(), creature, health);
@@ -589,8 +739,10 @@ mixin template SpellScriptActions()
 
     ActionResult hostSay(EntityRef speaker, int entry, EntityRef target)
     {
-        auto h = dmangos.world.spells.scriptactions.creatureHost(scriptWorld(), speaker);
-        return h is null ? ActionResult.notHere : h.hostSay(entry, target);
+        if (auto h = dmangos.world.spells.scriptactions.creatureHost(scriptWorld(), speaker))
+            return h.hostSay(entry, target);
+        auto p = dmangos.world.spells.scriptactions.playerOf(scriptWorld(), speaker);
+        return p is null ? ActionResult.notHere : p.scriptHooks.sayAsPlayer(entry, target);
     }
 
     ActionResult hostPlayVisual(EntityRef who, uint kit)

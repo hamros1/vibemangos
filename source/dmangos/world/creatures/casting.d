@@ -1443,7 +1443,6 @@ mixin template CreatureCasting()
     /// Who each effect reaches: the named creatures and objects its spell names, the channel's target, or its own targets; false if a channel's remote target could not be sent its part.
     private bool pickTargets(ref CreatureGo s)
     {
-        import dmangos.world.spells.effects : rollEffectChance;
         import dmangos.world.spells.scripttargets : namedCreatureCenter, spellCone, namedCreatureRadius,
             namedCreatureEntry, namedCreaturesInArea, namedNearCaster;
 
@@ -1476,7 +1475,7 @@ mixin template CreatureCasting()
             const rule = lore.scriptRuntime.rule(spell.id);
             foreach (i; 0 .. 3)
             {
-                if (!spell.effect[i] || (world_ !is null && !rollEffectChance(world_.random, rule.effectChances[i])))
+                if (!spell.effect[i] || effectFails(spell, i, rule.effectChances[i])) // (its script hears it)
                     continue;
                 const objectShape = selectedWeaponTargets is null && context !is null
                     ? context.remoteSpells.namedGameObjectRouting(spell, i) : ImplicitTarget.none;

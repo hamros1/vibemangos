@@ -197,7 +197,7 @@ template KindInfo(ScriptKind kind)
             CastChecked, CastStarted, AuraHeartbeat, AuraEnded, AuraTickEnded, TargetChecked,
             // Class spells:
             SpellCast, SpellLanded,
-            AuraStacked, AuraCancelling);
+            AuraStacked, AuraCancelling, AuraProcced, EffectFailed);
         alias Attribute = .spell;
     }
     else static if (kind == ScriptKind.areaTrigger)

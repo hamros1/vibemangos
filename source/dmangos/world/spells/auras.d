@@ -265,6 +265,7 @@ final class Aura
     int scriptValue;          /// its spell script's (`SpellContext.setAuraValue`); not saved
     int[3] period;            /// `periodictime`: milliseconds between ticks; 0 not periodic
     int[3] periodTimer;
+    uint[3] ticked;           /// each periodic effect's ticks so far (an endless aura's count: `tickNumber`)
     float heartbeatChance = 0; /// percent: the chance it breaks at each heartbeat (`SPELL_ATTR_HEARTBEAT_RESIST`)
     int heartbeatInterval;     /// milliseconds between heartbeats
     int heartbeatTimer;        /// until the next
@@ -290,8 +291,14 @@ final class Aura
     // A region handoff keeps the individual tick timers, stacks and caster modifiers.
     private enum migrationFields = ["caster", "casterLevel", "periodicThreat", "periodicResistanceMod",
         "periodicCasterPvP", "detachedChannel", "channelToken", "slot", "duration", "maxDuration", "positive", "passive",
-        "stacks", "charges", "effects", "amount", "period", "periodTimer", "heartbeatChance",
+        "stacks", "charges", "effects", "amount", "period", "periodTimer", "ticked", "heartbeatChance",
         "heartbeatInterval", "heartbeatTimer"];
+
+    /// Which tick of effect `i` this is, from 1 (CMaNGOS's `GetAuraTicks`): by time gone, or an endless one's count.
+    uint tickNumber(size_t i) const pure nothrow @nogc @safe
+    {
+        return maxDuration > 0 && period[i] > 0 ? (maxDuration - duration) / period[i] : ticked[i];
+    }
 
     package(dmangos.world) void saveState(ref ByteWriter writer) const
     {
@@ -743,6 +750,7 @@ struct AuraSet
                 while (aura.periodTimer[i] <= 0)
                 {
                     aura.periodTimer[i] += aura.period[i];
+                    ++aura.ticked[i];
                     ticks ~= AuraTick(aura, i);
                 }
             }
@@ -1236,11 +1244,8 @@ package(dmangos.world) void enableAuraEffect(Aura aura, size_t i, int value)
             AuraType.periodicEnergize, AuraType.periodicTriggerSpell, AuraType.periodicLeech,
             AuraType.periodicManaLeech, AuraType.periodicHealthFunnel, AuraType.periodicTriggerSpellWithValue:
         break;
-    case AuraType.periodicDummy: // just those whose tick is written: 2.4.3's Aspect of the Viper, 3.3.5a's Death and
-        // Decay and `ticksAsDummy`'s
-        if (!(isTbc && !isWotlk && aura.spell.id == 34_074)
-                && tickKind(aura, i) != AuraType.periodicDamage && !ticksAsDummy(aura.spell))
-            period = 0;
+    case AuraType.periodicDummy: // each ticks (CMaNGOS's `OnPeriodicDummy`): its spell's script, 2.4.3's Aspect of the
+        // Viper, 3.3.5a's Death and Decay and `ticksAsDummy`'s do what it does
         break;
     default:
         period = 0;
@@ -1293,6 +1298,33 @@ unittest
     // The same spell from the same caster refreshes.
     set.apply(makeAura(&buff, 1, 10, 60_000, Yes.positive, [2, 0, 0]), values, isNew);
     assert(!isNew && set.list.length == 1);
+}
+
+// A periodic dummy's tick number from 1: a timed one's by the time gone, an endless one's by its count (Nether Vapor
+// Lightning's, a Ram's pace).
+unittest
+{
+    import dmangos.world.objects.updatefields : TypeId;
+
+    auto values = UpdateValues(TypeId.unit);
+    SpellInfo pace, lightning;
+    pace.id = 42_992;
+    lightning.id = 45_960;
+    foreach (s; [&pace, &lightning])
+    {
+        s.effect[0] = SpellEffect.applyAura;
+        s.casting.applyAuraName[0] = AuraType.periodicDummy;
+        s.casting.amplitude[0] = 2000;
+    }
+    AuraSet set;
+    bool isNew;
+    auto timed = set.apply(makeAura(&pace, 1, 70, 900_000, Yes.positive, [0, 0, 0]), values, isNew);
+    auto endless = set.apply(makeAura(&lightning, 2, 70, -1, No.positive, [0, 0, 0]), values, isNew);
+    AuraTick[] ticks;
+    Aura[] expired;
+    set.update(2000, ticks, expired);
+    set.update(2000, ticks, expired);
+    assert(ticks.length == 4 && timed.tickNumber(0) == 2 && endless.tickNumber(0) == 2);
 }
 
 // Damage from the caster (271, Winter's Chill's): 20% a stack, from its own caster, for the spells of its class mask

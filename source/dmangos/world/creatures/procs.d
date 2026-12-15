@@ -100,6 +100,48 @@ mixin template CreatureProcs()
             world_.flushCreature(me);
     }
 
+    /**
+     * A blow of `by` struck it, `flags` the ways it was struck (`ProcFlag`'s taken ones): each of its auras whose spell
+     * has a script and procs so (its `spell_proc_event` row's flags, else its spell's) rolls its chance, and its script
+     * hears `AuraProcced` (an illusion's Illusion Passive: struck, it fades).
+     */
+    package(dmangos.world) void struckProcs(UnitRef by, uint flags)
+    {
+        import std.random : uniform01;
+        import dmangos.scripting.api : AuraProcced, EntityRef;
+        import dmangos.world.spells.auras : Aura;
+
+        if (!flags || lore is null || world_ is null || !me.alive || me.auras.list.length == 0)
+            return;
+        Aura[] procced;
+        foreach (aura; me.auras.list)
+        {
+            if (!lore.spellScript(aura.spell.id))
+                continue;
+            const event = lore.worldData.spells.procEvent(aura.spell.id);
+            const auraFlags = event !is null && event.procFlags ? event.procFlags : aura.spell.casting.procFlags;
+            const chance = event !is null && event.customChance ? event.customChance : aura.spell.casting.procChance;
+            if ((auraFlags & flags) && chance > 0 && (chance >= 100 || uniform01(world_.random) * 100 < chance))
+                procced ~= aura;
+        }
+        foreach (aura; procced)
+            spellScriptEvent(aura.spell, AuraProcced(EntityRef(aura.caster), EntityRef(me.guid),
+                EntityRef(by ? by.combatGuid : 0)));
+    }
+
+    /// Whether effect `i` of its cast of `spell` fails its chance `percent` (`SpellRule.effectChances`): if so, the
+    /// spell's script hears `EffectFailed` (Goblin Jumper Cables).
+    private bool effectFails(const(SpellInfo)* spell, size_t i, ubyte percent)
+    {
+        import dmangos.scripting.api : EffectFailed, EntityRef;
+        import dmangos.world.spells.effects : rollEffectChance;
+
+        if (world_ is null || rollEffectChance(world_.random, percent))
+            return false;
+        spellScriptEvent(spell, EffectFailed(EntityRef(me.guid), cast(ubyte) i));
+        return true;
+    }
+
     private bool sendCreatureTargetSpell(CreatureLore context,
         const(SpellInfo)* spell, UnitRef other, bool triggered, bool auraAbsent, int areaEffect = -1,
         imported!"dmangos.world.objects.movement".Position center = imported!"dmangos.world.objects.movement".Position.init,

@@ -6,8 +6,9 @@
  * Facts from CMaNGOS-tbc's `zangarmarsh.cpp` (its points, timers, places and lines), the world DB and 2.4.3's
  * Spell.dbc (each spell cast below is there). Done here, as this engine has it not: the Frostbite's turns, each
  * second of its Frostbite Rotate (its Periodic Trigger Dummy, 30023, is not in 2.4.3).
- * Not done: the player shown as a crow on the Stormcrow's flight, and Ysiel Windsinger's words on it (the world
- * DB's lines for them are empty); its credit at the flight's end.
+ * The Stormcrow's flight: its player unseen as it begins, a crow (17447) after, itself again at the end; Ysiel
+ * Windsinger's whispers on the way (the world DB's relay 10205, its lines female ones) as CMaNGOS-tbc's; its credit
+ * at the flight's end. Differently: Ysiel found within 300 yards of the player, not anywhere on the continent.
  */
 module dmangos.content.zangarmarsh;
 
@@ -22,8 +23,33 @@ struct StormcrowFlight
         if (!e.source.isPlayer)
             return;
         c.consume();
+        c.setDisplay(e.source, 0); // (a crow no more)
         if (c.questStatus(e.source, 9718) == QuestProgress.incomplete)
             c.questEvent(e.source, 9718);
+    }
+}
+
+/// The Stormcrow Amulet (31606), its flight begun: its player unseen on the crow (17657), and Ysiel Windsinger's
+/// whispers on the way (relay 10205); its moment over, a crow (17447) to the flight's end.
+@spell("spell_stormcrow_amulet")
+struct StormcrowAmulet
+{
+    enum uint ysiel = 17_841, unseen = 17_657, crow = 17_447;
+
+    void on(ref SpellContext it, const ref AuraApplied e)
+    {
+        if (e.effect != 1)
+            return;
+        it.setDisplay(e.caster, unseen);
+        EntityRef[1] found;
+        if (it.creaturesNearby(e.caster, ysiel, 300, found[]))
+            it.relay(found[0], 10_205, e.caster);
+    }
+
+    void on(ref SpellContext it, const ref AuraEnded e)
+    {
+        if (e.effect == 1)
+            it.setDisplay(e.caster, crow);
     }
 }
 

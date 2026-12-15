@@ -79,6 +79,7 @@ interface AreaTriggerHost
     bool hostInCombat(EntityRef who);
     ActionResult hostRemoveAuraOf(EntityRef who, uint spell);
     ActionResult hostAttack(EntityRef creature, EntityRef victim);
+    ActionResult hostSetDisplay(EntityRef who, uint model);
 }
 
 /// An area trigger script's handle, for the length of one handler.
@@ -97,6 +98,8 @@ struct AreaTriggerContext
 
     /// Where `player` stands with `quest`.
     QuestProgress questStatus(EntityRef player, uint quest) { return host.hostQuestStatusOf(player, quest); }
+    /// A unit shows model `model` (`SetDisplayId`); 0: its own again (the Stormcrow's flight over).
+    ActionResult setDisplay(EntityRef who, uint model) { return host.hostSetDisplay(who, model); }
 
     /// `AreaExploredOrEventHappens` for `player`.
     /// The creature entry of the player's companion (a mini-pet) out, 0 if none.

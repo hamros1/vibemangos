@@ -805,6 +805,23 @@ private void flaggedPetAttacked(UnitRef attacker, Creature pet, Map map)
         by.pvp.attackedFlaggedPlayer();
 }
 
+/// The proc flags of being struck by `blow` (`ProcFlag`'s taken ones): a swing, an ability, a spell, a tick.
+private uint takenProcFlags(const Blow blow)
+{
+    import dmangos.world.spells.aurahandlers : ProcFlag;
+    import dmangos.world.spells.procs : spellProcFlags;
+
+    final switch (blow.kind)
+    {
+    case BlowKind.melee:
+        return blow.by is null ? ProcFlag.takeMeleeSwing : spellProcFlags(*blow.by, No.positive, Yes.victim);
+    case BlowKind.spell:
+        return blow.by is null ? ProcFlag.takeHarmfulSpell : spellProcFlags(*blow.by, No.positive, Yes.victim);
+    case BlowKind.periodic:
+        return ProcFlag.takeHarmfulPeriodic;
+    }
+}
+
 private void creatureDamaged(UnitRef attacker, UnitRef victim, uint damage, const Blow blow)
 {
     auto creature = victim.creature;
@@ -836,6 +853,8 @@ private void creatureDamaged(UnitRef attacker, UnitRef victim, uint damage, cons
     else if (blow.remotePlayer && creature.ai !is null)
         creature.ai.remoteDamageTaken(blow.remotePlayer, damage, blow.threat);
     map.wake(creature.guid);
+    if (creature.ai !is null) // (its scripted auras that proc on being struck: an illusion's Illusion Passive)
+        creature.ai.struckProcs(attacker, takenProcFlags(blow));
     if (damage == 0)
         return;
     foreach (aura; brokenByDamage(creature.auras, blow, map.random))

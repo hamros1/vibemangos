@@ -145,3 +145,20 @@ struct SpellLanded
     EntityRef target;
     bool missed;
 }
+
+/// The spell's aura on `target`, a creature, procced: a blow of `by` struck it, of a kind its proc flags name, and its
+/// chance came up (CMaNGOS's `OnProc`: Illusion Passive's illusion gone).
+struct AuraProcced
+{
+    EntityRef caster;
+    EntityRef target;
+    EntityRef by;
+}
+
+/// Effect `effect` of the cast failed its chance (`SpellRule.effectChances`) and does nothing (Goblin Jumper Cables
+/// failing to revive).
+struct EffectFailed
+{
+    EntityRef caster;
+    ubyte effect;
+}

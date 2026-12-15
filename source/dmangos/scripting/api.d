@@ -1796,6 +1796,10 @@ struct SpellRule
     /// Each effect's chance in percent, rolled once when the cast picks its targets.
     ubyte[3] effectChances = [100, 100, 100];
 
+    /// Each effect's reach in yards for the game objects the spell names (`spell_script_target`), where its data's
+    /// does not serve (0: the data's): the Beacon Torch's tower marks within ten yards (CMaNGOS's `OnRadiusCalculate`).
+    float[3] effectRadius = [0, 0, 0];
+
     /// The caster aura effect that pulses a creature's channel at a hostile target.
     byte channelPulseEffect = -1;
 
@@ -1915,6 +1919,14 @@ interface SpellHost
     EntityRef hostTotemOf(EntityRef player, ubyte slot);
     EntityRef hostSightOf(EntityRef player);
     ActionResult hostSeeFrom(EntityRef player, EntityRef eye);
+    uint hostAuraStacks(EntityRef who, uint spell);
+    ActionResult hostSetAuraStacks(EntityRef who, uint spell, uint stacks);
+    ActionResult hostExtendAura(EntityRef who, uint spell, int ms);
+    QuestProgress hostQuestOf(EntityRef player, uint quest);
+    float hostDismount(EntityRef player);
+    ActionResult hostInebriate(EntityRef player, int points);
+    ActionResult hostSetDisplay(EntityRef who, uint model);
+    ActionResult hostRelayOn(EntityRef creature, int id, EntityRef target);
 }
 
 /// `Powers`, as scripts use them.
@@ -2011,8 +2023,8 @@ struct SpellContext
         return host.hostAddThreat(creature, target, amount);
     }
 
-    /// A creature, or the player of the script, says the `script_texts` row `entry` (negative), with a creature's sound
-    /// and emote, at `target`.
+    /// A creature, or the player of the script, says the `script_texts` row `entry` (negative; positive: the
+    /// `broadcast_text`), with a creature's sound and emote, at `target`.
     ActionResult say(EntityRef speaker, int entry, EntityRef target = EntityRef.init)
     {
         return host.hostSay(speaker, entry, target);
@@ -2115,6 +2127,26 @@ struct SpellContext
     /// A player sees from `eye` (a unit or object near), or (nothing) from itself again; `notAllowed` while a channel
     /// of its holds its sight (Far Sight, Eyes of the Beast).
     ActionResult seeFrom(EntityRef player, EntityRef eye = EntityRef.init) { return host.hostSeeFrom(player, eye); }
+    /// The stacks of `who`'s aura of `spell` (Ram Fatigue's); 0 if it has none.
+    uint auraStacks(EntityRef who, uint spell) { return host.hostAuraStacks(who, spell); }
+    /// `who`'s aura of `spell` takes `stacks` (at most the spell's most); none: it goes.
+    ActionResult setAuraStacks(EntityRef who, uint spell, uint stacks)
+    {
+        return host.hostSetAuraStacks(who, spell, stacks);
+    }
+    /// `who`'s aura of `spell` lasts `ms` longer (its whole time too, if it passes it: a relay race's ram).
+    ActionResult extendAura(EntityRef who, uint spell, int ms) { return host.hostExtendAura(who, spell, ms); }
+    /// Where `player` stands with `quest` (`IsCurrentQuest`'s: `incomplete` is under way).
+    QuestProgress questStatus(EntityRef player, uint quest) { return host.hostQuestOf(player, quest); }
+    /// A player leaves its mount (each mounting aura goes): its run speed on it over its base (2: twice as fast); 0 if
+    /// it rode nothing.
+    float dismount(EntityRef player) { return host.hostDismount(player); }
+    /// A player more drunk by `points` (`SPELL_EFFECT_INEBRIATE`'s), less if negative, never below sober.
+    ActionResult inebriate(EntityRef player, int points) { return host.hostInebriate(player, points); }
+    /// A unit shows model `model` (`SetDisplayId`); 0: its own again.
+    ActionResult setDisplay(EntityRef who, uint model) { return host.hostSetDisplay(who, model); }
+    /// `dbscripts_on_relay` script `id` starts on a creature here, with `target` (the Stormcrow's flight's whispers).
+    ActionResult relay(EntityRef creature, int id, EntityRef target) { return host.hostRelayOn(creature, id, target); }
 
     /// For `TargetChecked`: the effect passes this target over.
     void exclude() { excluded_ = true; }

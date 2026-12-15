@@ -191,7 +191,8 @@ final class RemoteSpells
                 return false;
             center = location.at;
         }
-        reach = shape == ImplicitTarget.gameobjectScriptNearCaster
+        const ruled = context.scripts.rule(spell.id).effectRadius[effect]; // (the Beacon Torch's)
+        reach = ruled > 0 ? ruled : shape == ImplicitTarget.gameobjectScriptNearCaster
             ? namedCreatureRange(*spell, env.clientData) : radius(*spell, effect, env.clientData);
         return isFinite(reach) && reach > 0 && env.clientData.isValidMapCoord(map_.id, center.x, center.y, center.z);
     }

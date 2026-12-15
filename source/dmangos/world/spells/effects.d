@@ -118,7 +118,7 @@ private enum SpellEffect[] notDoneByAny = [SpellEffect.portalTeleport, SpellEffe
     SpellEffect.spiritHeal, SpellEffect.skill, SpellEffect.teleportGraveyard, SpellEffect.n122,
     SpellEffect.applyAreaAuraFriend,
     // 2.4.3's not done yet
-    SpellEffect.playSound, SpellEffect.playMusic, SpellEffect.unlearnSpecialization,
+    SpellEffect.playSound, SpellEffect.playMusic,
     SpellEffect.callPet, SpellEffect.clearQuest,
     SpellEffect.knockbackFromPosition, SpellEffect.pullTowardsDest, SpellEffect.n148,
     SpellEffect.chargeDest, SpellEffect.n150, SpellEffect.summonRafFriend, SpellEffect.createPet,
@@ -210,6 +210,7 @@ private enum SpellEffect[] creaturesDo = [SpellEffect.none, SpellEffect.schoolDa
     // A missile's spell at its destination (the Headless Horseman's Summon Pumpkin Missile); 2.4.3's heal of a
     // percent of the target's health (the Head of the Horseman's Heal Body)
     SpellEffect.triggerMissile, SpellEffect.healPct,
+    SpellEffect.unlearnSpecialization,
     // 3.3.5a's
     SpellEffect.killCredit, SpellEffect.applyAreaAuraRaid, SpellEffect.createItem2, SpellEffect.applyAreaAuraOwner]
     ~ (isWotlk ? [SpellEffect.applyAreaAuraEnemy] : []);
@@ -373,6 +374,24 @@ private void activateRunes(Character p, const(SpellInfo)* spell, size_t i, int v
 
 /// 2.4.3's and 3.3.5a's effects of `applyEffect` (none of 1.12's spells has them): a forced cast, the group's kill
 /// credit, a heal or energize by percent, a quest failed, prospecting, leaps; milling, a spell's loot, a prismatic socket.
+/**
+ * 2.4.3's SPELL_EFFECT_LEAP_BACK: player `who` thrown its way, the misc value a tenth of the speed along the ground,
+ * `value` a tenth of the speed up (TrinityCore 3.3.5 `EffectLeapBack`). Disengage backwards (a hunter's, and the
+ * creatures' of its icon 1891), the others (Rocket Jump, Super Jump) forwards: the cores' estimate.
+ */
+private void leapBack(Character who, const(SpellInfo)* spell, size_t i, int value)
+{
+    import std.math : cos, PI, sin;
+
+    enum uint familyHunter = 9;
+    const at = who.state.position;
+    const back = spell.casting.spellFamilyName == familyHunter || spell.casting.spellIconId == 1891;
+    const facing = at.orientation + (back ? 0 : PI);
+    // (thrown away from a point on the side it does not go)
+    const from = Position(at.x + cast(float) cos(facing), at.y + cast(float) sin(facing), at.z, at.orientation);
+    who.knockedBack(from, spell.miscValue[i] / 10.0f, value / 10.0f);
+}
+
 private void applyTbcEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong target, int value,
     const ref SpellTargets targets)
 {
@@ -385,22 +404,9 @@ private void applyTbcEffect(ref Caster caster, const(SpellInfo)* spell, size_t i
     typeof(p) playerAt(ulong guid) { return cast(typeof(p)) context.onlinePlayer(guid); }
     switch (spell.effect[i])
     {
-    case SpellEffect.leapBack: // 2.4.3's SPELL_EFFECT_LEAP_BACK: a player thrown its way, the misc value a tenth of the
-        // speed along the ground, the amount a tenth of the speed up (TrinityCore 3.3.5 `EffectLeapBack`). Disengage
-        // backwards (a hunter's, and the creatures' of its icon 1891), the others (Rocket Jump, Super Jump) forwards:
-        // the cores' estimate.
+    case SpellEffect.leapBack: // 2.4.3's SPELL_EFFECT_LEAP_BACK: a player thrown its way
         if (auto who = playerAt(target))
-        {
-            import std.math : cos, PI, sin;
-
-            enum uint familyHunter = 9;
-            const at = who.state.position;
-            const back = spell.casting.spellFamilyName == familyHunter || spell.casting.spellIconId == 1891;
-            const facing = at.orientation + (back ? 0 : PI);
-            // (thrown away from a point on the side it does not go)
-            const from = Position(at.x + cast(float) cos(facing), at.y + cast(float) sin(facing), at.z, at.orientation);
-            who.knockedBack(from, spell.miscValue[i] / 10.0f, value / 10.0f);
-        }
+            leapBack(who, spell, i, value);
         break;
     case SpellEffect.redirectThreat: // 2.4.3's: Misdirection's (3.3.5a: Tricks of the Trade's) threat to the target
         if (p !is null && target != caster.guid && map.unit(target)) // (a party member, or its pet)
@@ -492,6 +498,11 @@ private void applyTbcEffect(ref Caster caster, const(SpellInfo)* spell, size_t i
         if (auto who = playerAt(target))
             if (spell.miscValue[i] > 0)
                 who.quests.failQuest(cast(uint) spell.miscValue[i]);
+        break;
+    case SpellEffect.unlearnSpecialization: // SPELL_EFFECT_UNLEARN_SPECIALIZATION: the target player forgets the
+        // specialization the effect names and what it alone let a trainer teach (a smith's Forget)
+        if (auto who = playerAt(target))
+            who.scriptHooks.unlearnSpecialization(spell.triggerSpell[i]);
         break;
     default: // 3.3.5a's enemy area aura, Feral Charge - Cat's leap, Call of the Elements, Titan's Grip
         return wotlkEffect(caster, spell, i, target, targets);
@@ -999,7 +1010,7 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
             SpellEffect.milling, SpellEffect.createRandomItem, SpellEffect.enchantItemPrismatic, SpellEffect.killCredit,
             SpellEffect.redirectThreat, SpellEffect.applyGlyph, SpellEffect.talentSpecCount,
             SpellEffect.talentSpecSelect, SpellEffect.activateRune, SpellEffect.applyAreaAuraEnemy, SpellEffect.jumpDest,
-            SpellEffect.castButton, SpellEffect.titanGrip:
+            SpellEffect.castButton, SpellEffect.titanGrip, SpellEffect.unlearnSpecialization:
         applyTbcEffect(caster, spell, i, target, value, c.targets);
         break;
     case SpellEffect.triggerSpellWithValue, SpellEffect.triggerSpell2: // 2.4.3: as `triggerSpell`

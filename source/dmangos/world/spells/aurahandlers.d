@@ -1657,7 +1657,7 @@ package(dmangos.world):
     {
         if (me.classRules.periodicTrigger(aura, i) || me.classRules.rapidRecuperationTick(aura, i)) // Frenzied
             return;                                                                                 // Regeneration
-        if (aura.caster != me.state.guid && me.scriptHooks.creatureAuraTick(aura, i)) // Kel'Thuzad's Detonate Mana
+        if (aura.caster != me.state.guid && me.scriptHooks.scriptedAuraTick(aura, i)) // Kel'Thuzad's Detonate Mana
             return;
         if (const spell = env.worldData.spells.spell(aura.spell.triggerSpell[i]))
         {
@@ -1723,9 +1723,10 @@ package(dmangos.world):
     }
 
     /**
-     * A periodic dummy's tick, 2.4.3's Aspect of the Viper's: "regenerating mana equal to up to $s1% of his Intellect plus $s2% of his level
-     * every 5 sec. The lower the hunter's current mana, the more mana will be regenerated" (its tooltip): the full
-     * amount at no mana, none at full, in between by the mana missing (our reading), by the tick's share of 5 s.
+     * A periodic dummy's tick: its spell's script's (`AuraTicked`: Brewfest's ram's pace, whoever cast it); 3.3.5a's
+     * listed ones; 2.4.3's Aspect of the Viper's: "regenerating mana equal to up to $s1% of his Intellect plus $s2% of
+     * his level every 5 sec. The lower the hunter's current mana, the more mana will be regenerated" (its tooltip): the
+     * full amount at no mana, none at full, in between by the mana missing (our reading), by the tick's share of 5 s.
      */
     private void dummyTick(Aura aura, size_t i)
     {
@@ -1741,7 +1742,7 @@ package(dmangos.world):
         }
 
         if (!(isTbc && !isWotlk) || aura.spell.id != 34_074)
-            return;
+            return cast(void) me.scriptHooks.scriptedAuraTick(aura, i);
 
         ref v = me.state.values;
         const maxMana = v.maxPower(Power.mana);

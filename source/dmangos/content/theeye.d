@@ -25,7 +25,8 @@
 ///   his power gathers (three glows), up into the air, the explosion (his statues and the window), full power, down
 ///   again; then Gravity Lapse every minute (each player thrown up, floating, 35 seconds of Nether Vapor and Nether
 ///   Beam), with Fireball, Phoenix, Arcane Disruption and Flame Strike. Lines and timers as CMaNGOS-tbc's script and
-///   spell lists.
+///   spell lists. The Nether Vapor's lightning each half second (its Nether Vapor Lightning's tick: Astral Storm);
+///   differently, at the vapor itself, not at a spot within ten yards of it (a spell script casts at units here).
 module dmangos.content.theeye;
 
 import dmangos.scripting;
@@ -1249,6 +1250,14 @@ struct KaelFlameStrike
     }
 }
 
+/// Nether Vapor Lightning (45960), the vapor's own: its lightning (Astral Storm, 45959) at each tick.
+@spell("spell_nether_vapor_lightning")
+struct NetherVaporLightning
+{
+    void on(ref SpellContext it, const ref AuraTicked e) { it.castSpell(e.target, 45_959, e.target); }
+}
+
+/// A Nether Vapor (Gravity Lapse's): passive, its damage and its lightning about it.
 @creature("npc_nether_vapor")
 struct NetherVapor
 {

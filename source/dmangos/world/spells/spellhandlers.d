@@ -2187,8 +2187,6 @@ package(dmangos.world):
     /// `go`'s targets: each effect's, each hostile one's hit rolled.
     private void pickTargets(ref GoState s)
     {
-        import dmangos.world.spells.effects : rollEffectChance;
-
         findNamedCreatures(s);
         const rule = scripts.rule(s.spell.id);
         Position at;
@@ -2199,7 +2197,7 @@ package(dmangos.world):
         }
         foreach (i; 0 .. 3)
         {
-            if (s.spell.effect[i] == SpellEffect.none || !rollEffectChance(me.map.random, rule.effectChances[i]))
+            if (s.spell.effect[i] == SpellEffect.none || me.scriptHooks.effectFails(s.spell, i, rule.effectChances[i]))
                 continue;
             if (s.remoteChannel !is null)
                 continue; // The channel's aura is installed on its target after the caster starts the channel.
