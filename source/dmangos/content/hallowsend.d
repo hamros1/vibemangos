@@ -7,7 +7,8 @@
  * his paths' numbers and the points that end them, his timers, the four phases, the matrons' and orphans' texts by
  * phase, the conditions of the village quests), the world DB (his paths in `script_waypoint`, the lines, the
  * menus' texts) and 2.4.3's Spell.dbc (each spell cast below is there).
- * - The continents' scripts (`dmangos.content.worldmaps`) keep each village's phase (`VillageWatch`): all clear, the
+ * - The continents' scripts (`dmangos.content.worldmaps`; Outland's, `dmangos.content.outlandmap`) keep each
+ *   village's phase (`VillageWatch`): all clear, the
  *   Shade come, landed, his defeat; they tell the matrons the minutes to the next attack (the hour divisible by four,
  *   while Hallow's End, game event 12, is on), and answer the quests' conditions: Stop the Fires! while he burns
  *   one's village, The Headless Horseman after his defeat there, the fire drills while he is not there.

@@ -76,7 +76,7 @@ private void prison(WorldData d, ClientData c)
         if (m.alive && m.spawn.entry == 20_520)
             prisoner = m;
     assert(prisoner !is null, "the prisoner in its cell");
-    assert(prisoner.auras.find(35_465) !is null, "held (C_C_D)");
+    p.waitUntil(() => prisoner.auras.find(35_465) !is null, 2, "held (C_C_D)"); // as it first ticks
     p.world.objectScripts.gameObjectUsed(cell, p.map, p.players[0].character.state.guid);
     p.tick();
     p.waitUntil(() => prisoner.template_.entry != 20_520, 2, "freed, someone else");

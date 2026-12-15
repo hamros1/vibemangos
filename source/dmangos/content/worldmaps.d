@@ -158,18 +158,6 @@ struct EasternKingdomsMap
     void on(ref WorldMapContext w, const ref InstanceCondition e) { villages.condition(w, e); }
 }
 
-/// Outland's script (`world_map_outland`, the Draenei and Blood Elf isles too): Azure Watch's and Falconwing
-/// Square's attack phases.
-@world("world_map_outland")
-struct OutlandMap
-{
-    VillageWatch villages;
-
-    void on(ref WorldMapContext w, const ref Signal e) { villages.signal(w, e); }
-    void on(ref WorldMapContext w, const ref Asked e) { villages.asked(w, e); }
-    void on(ref WorldMapContext w, const ref InstanceCondition e) { villages.condition(w, e); }
-}
-
 /// The Darkshore beach of "Wanted: Murkdeep!": one on the quest calls the Greymist ashore, unless they are already there.
 @areaTrigger("at_murkdeep")
 struct MurkdeepBeach

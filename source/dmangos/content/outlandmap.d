@@ -1,7 +1,9 @@
 /**
  * Outland's own script (ScriptDevAI's `world_map_outland`): its timed events that no single creature owns, each a
  * component of the continent's script, told its signals and its creatures' deaths. Shartuul's Transporter
- * (`dmangos.content.shartuul`) and Bash'ir Landing's raid every two hours (`dmangos.content.bashirlanding`).
+ * (`dmangos.content.shartuul`) and Bash'ir Landing's raid every two hours (`dmangos.content.bashirlanding`); and, at
+ * Hallow's End, the attack phases of Azure Watch and Falconwing Square (the Draenei and Blood Elf isles are this
+ * continent's: `VillageWatch`, `dmangos.content.hallowsend`).
  * Its state is kept in memory only, as a continent's script's (CMaNGOS-tbc keeps none either).
  */
 module dmangos.content.outlandmap;
@@ -9,6 +11,7 @@ module dmangos.content.outlandmap;
 import dmangos.scripting;
 import dmangos.content.bashirlanding : BashirRaid;
 import dmangos.content.shartuul : ShartuulEvent;
+import dmangos.content.hallowsend : VillageWatch;
 
 /// Outland's script (`world_map_outland`).
 @world("world_map_outland")
@@ -16,14 +19,18 @@ struct OutlandMap
 {
     ShartuulEvent shartuul;
     BashirRaid bashir;
+    VillageWatch villages;
 
     void on(ref WorldMapContext w, const ref Signal e)
     {
         shartuul.on(w, e);
         bashir.on(w, e);
+        villages.signal(w, e);
     }
 
     void on(ref WorldMapContext w, const ref CreatureDied e) { bashir.on(w, e); }
+    void on(ref WorldMapContext w, const ref Asked e) { villages.asked(w, e); }
+    void on(ref WorldMapContext w, const ref InstanceCondition e) { villages.condition(w, e); }
 }
 
 unittest

@@ -1089,14 +1089,6 @@ final class InstanceScript : InstanceHost
         return conditions !is null && conditions.eventActive !is null && conditions.eventActive(event);
     }
 
-    uint hostMinuteOfDay()
-    {
-        import std.datetime.systime : Clock;
-
-        const now = Clock.currTime();
-        return now.hour * 60 + now.minute;
-    }
-
     bool hostHorde(EntityRef player)
     {
         if (map is null)

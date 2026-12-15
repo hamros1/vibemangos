@@ -1397,7 +1397,6 @@ interface InstanceHost
     bool hostGameEventActive(uint event);
     uint hostMinuteOfDay();
     EntityRef hostOwnerOf(EntityRef creature);
-    uint hostMinuteOfDay();
     ActionResult hostKeepLoaded(EntityRef creature, bool on);
 }
 
@@ -1722,12 +1721,10 @@ struct InstanceContext
     ActionResult emote(EntityRef creature, uint emote) { return host.hostEmote(creature, emote); }
     /// Whether game event `event` (`game_event`: 12 Hallow's End) is on now.
     bool gameEventActive(uint event) { return host.hostGameEventActive(event); }
-    /// The server's local time of day, in minutes since midnight (the Shade's hours).
+    /// The server's local time of day, in minutes since midnight (the Shade's hours, Bash'ir Landing's raids).
     @property uint minuteOfDay() { return host.hostMinuteOfDay(); }
     /// Who owns or controls a creature of the copy (the player possessing a demon); nothing if none or not here.
     EntityRef ownerOf(EntityRef creature) { return host.hostOwnerOf(creature); }
-    /// The server's local time of day, in minutes since midnight (Bash'ir Landing's raid every two hours).
-    @property uint minuteOfDay() { return host.hostMinuteOfDay(); }
     /// A creature keeps its cell loaded with no player near (`SetActiveObjectState`: Bash'ir's apprentice, whose
     /// outpost the Skyguard leave from).
     ActionResult keepLoaded(EntityRef creature, bool on) { return host.hostKeepLoaded(creature, on); }

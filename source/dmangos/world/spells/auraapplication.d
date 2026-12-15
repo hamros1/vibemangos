@@ -592,8 +592,9 @@ void periodicTick(ref Caster caster, UnitRef victim, Aura aura, size_t i)
         if (aura.period[i] > 0 && aura.maxDuration > 0)
             scripted = p.scriptHooks.auraTick(aura.spell, i, victim.combatGuid, (aura.maxDuration - aura.duration) / aura.period[i],
                 aura.maxDuration / aura.period[i], aura.amount[i]);
-    if (auto ai = caster.ai) // (a creature's: the Lurker Below's Spout; an endless one's, uncounted: Shadow Pulse, Karazhan's chess pieces'
-        // attack timer)
+    // (a creature's: the Lurker Below's Spout; an endless one's, uncounted: Shadow Pulse, Karazhan's chess pieces'
+    // attack timer)
+    if (auto ai = caster.ai)
         if (aura.period[i] > 0)
         {
             const ticks = aura.maxDuration > 0 ? aura.maxDuration / aura.period[i] : 0;

@@ -34,20 +34,21 @@ private void kruul(WorldData d, ClientData c)
     auto p = party(d, c, 0, Position(-11_650, -3086, 20.1));
     summon(p, 18_338, Position(-11_640, -3080, 20.1, 0));
     p.waitUntil(() => p.mobs(19_214).length == 2, 3, "his two Hands of the Highlord");
-    assert(p.heardWords("Azeroth has cowered too long") || p.heardWords("Your fate is sealed, Azeroth!"),
-        "his greeting");
+    // "Azeroth has cowered too long under our shadow! ...", "Your fate is sealed, Azeroth! ..."
+    assert(p.heard(16_046) || p.heard(16_047), "his greeting");
     p.waitUntil(() => p.hasObject(183_278), 5, "his infernaling summoner");
     p.waitUntil(() => p.mobs(19_207).length > 0, 25, "an Infernal Hound from it");
 }
 
-/// A Pallid Horror in Stormwind Keep: its ring of Flameshockers and its fear; slain, its Flameshockers gone and
+/// A Pallid Horror in Stormwind Keep: its ring of Flameshockers and its fear on those near; slain, its Flameshockers gone and
 /// Bolvar's thanks.
 private void pallidHorror(WorldData d, ClientData c)
 {
     auto p = party(d, c, 0, Position(-8445, 335, 122.6));
     auto horror = summon(p, 16_394, Position(-8435, 340, 122.6, 0));
     p.waitUntil(() => p.mobs(16_383).length >= 5, 3, "its Flameshockers");
-    assert(horror.auras.find(28_313) !is null, "its Aura of Fear");
+    // Its Aura of Fear (28313) lands on its foes within 15 yards, not on it (the spell's enemies-around target).
+    assert(p.players[0].character.state.auras.find(28_313) !is null, "its Aura of Fear on those near");
     p.hit(horror, horror.values.health);
     p.waitUntil(() => p.mobs(16_383).length == 0, 3, "its Flameshockers gone");
     p.waitUntil(() => p.heard(12_318), 3, "Bolvar's thanks");
@@ -60,8 +61,10 @@ private void shadeOverGoldshire(WorldData d, ClientData c)
     import dmangos.scripting.api : EntityRef, SpellHit;
 
     auto p = party(d, c, 0, Position(-9450, 60, 56.5));
+    p.world.calendar.gameEvents.start(12, on: true); // Hallow's End: its fires in the village
+    p.waitUntil(() => p.mobs(23_537).length > 0, 15, "Goldshire's fires");
     auto shade = summon(p, 23_543, Position(-9528.89, -13.0, 73.86, 1.03));
-    p.waitUntil(() => p.heardWords("Prepare yourselves, the bells have tolled!"), 3, "his coming");
+    p.waitUntil(() => p.heard(22_022) /* "Prepare yourselves, the bells have tolled! ..." */, 3, "his coming");
     const player = EntityRef(p.players[0].character.state.guid);
     bool lit;
     foreach (second; 0 .. 380)
@@ -74,22 +77,25 @@ private void shadeOverGoldshire(WorldData d, ClientData c)
             }
         foreach (t; 0 .. 10)
             p.tick();
-        if (p.heardWords("My flames have died"))
+        if (p.heard(22_027) /* "My flames have died, ..." */)
             break;
     }
     assert(lit, "his fires lit");
-    assert(p.heardWords("My flames have died"), "all fires out: he lands");
+    assert(p.heard(22_027) /* "My flames have died, ..." */, "all fires out: he lands");
     assert(shade.alive);
     p.tick();
     p.hit(shade, shade.values.health);
-    p.waitUntil(() => p.heardWords("So eager you are, for my blood to spill."), 3, "his last words");
+    p.waitUntil(() => p.heard(22_757) /* "So eager you are, for my blood to spill. ..." */, 3, "his last words");
     p.waitUntil(() => p.hasObject(186_887), 3, "the Large Jack-o'-Lantern");
 }
 
 /// Salandria at the Throne of the Elements: her quest's event, her words, her run to the fire and back.
 private void orphanAtTheThrone(WorldData d, ClientData c)
 {
-    auto p = party(d, c, 530, Position(-778, 6944, 33.4));
+    // (By the fire she runs to, in hearing of her "Ow!  Hot!!" there: her other lines are whispers to her owner.)
+    auto p = party(d, c, 530, Position(-735, 6944, 33));
+    p.world.calendar.gameEvents.start(10, on: true); // Children's Week: the throne's trigger
+    p.waitUntil(() => p.mobs(22_839).length > 0, 15, "the throne's trigger");
     auto me = p.players[0].character;
     const q = p.world.worldData.quests.quest(10_953);
     assert(q !is null, "Visit the Throne of the Elements");
