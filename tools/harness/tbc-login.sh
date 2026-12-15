@@ -2,15 +2,16 @@
 # A headless 2.4.3 client logs into the 2.4.3 world server (docs/VERSIONS.md): builds worldserver-tbc and
 # loadgen-tbc (unoptimized, as the fast build), starts the server on the 2.4.3 data ($TBC_CLIENT_DATA) and databases
 # (tbcrealmd, tbccharacters, tbcworld), and sends one load-generator bot in: authenticated, a character made, in the
-# world. Skips (exit 0) when the 2.4.3 data or its world database is not there.
-# `tbc-login.sh wotlk`: the same with the 3.3.5a builds on the 3.3.5a data ($WOTLK_CLIENT_DATA: its DBC files; its
-# terrain 2.4.3's until 3.3.5a's is extracted) and the 2.4.3 databases.
+# world. Skips when the selected client data or its imported world database is missing.
+# `tbc-login.sh wotlk` uses the 3.3.5a builds with $WOTLK_CLIENT_DATA and wotlkworld.
 . "$(dirname "$0")/common.sh"
 cd "$REPO" || exit 1
 V=${1:-tbc}
 case $V in
-    tbc) VFLAG=ClientTbc; PORT=48085; NAME=2.4.3; SCENARIO=idle; DATA="$TBC_CLIENT_DATA" ;;
-    wotlk) VFLAG=ClientWotlk; PORT=48095; NAME=3.3.5a; SCENARIO=crowd; DATA="$WOTLK_CLIENT_DATA" ;; # it moves: 3.3.5a's layout
+    tbc) WORLD_DB=tbcworld; VFLAG=ClientTbc; PORT=48085; NAME=2.4.3; SCENARIO=idle; DATA="$TBC_CLIENT_DATA" ;;
+    wotlk)
+        WORLD_DB=wotlkworld; VFLAG=ClientWotlk; PORT=48095; NAME=3.3.5a
+        SCENARIO=crowd; DATA="$WOTLK_CLIENT_DATA" ;;
     *) echo "usage: tbc-login.sh [tbc|wotlk]"; exit 2 ;;
 esac
 T="$BUILD/$V"
@@ -18,8 +19,10 @@ mkdir -p "$T"
 [ -d "$DATA/dbc" ] || { echo "no $NAME data ($DATA): skipped"; exit 0; }
 db_start || exit 1
 M() { LD_LIBRARY_PATH="$(dirname "$MYSQL_LIB")" "$MARIADB_ROOT/usr/bin/mariadb" -S "$SOCK" -u root "$@"; }
-[ -d "$H/mariadb-data/tbcmangos" ] && { db_world tbcworld tbcmangos tbc || exit 1; }
-M -e "USE tbcworld" 2>/dev/null || { echo "no tbcworld database (tools/world/import.py tbcmangos tbcworld): skipped"; exit 0; }
+if [ "$V" = tbc ] && [ -d "$H/mariadb-data/tbcmangos" ]; then
+    db_world tbcworld tbcmangos tbc || exit 1
+fi
+M -e "USE $WORLD_DB" 2>/dev/null || { echo "no $WORLD_DB database: skipped"; exit 0; }
 # Its login and character databases, from the same schemas as 1.12's.
 for db in tbcrealmd tbccharacters; do
     M -e "USE $db" 2>/dev/null && continue
@@ -40,7 +43,7 @@ cat > "$T/world.json" <<JSON
   "realm_id": 1,
   "login_database": "$(db_info tbcrealmd)",
   "character_database": "$(db_info tbccharacters)",
-  "world_database": "$(db_info tbcworld)",
+  "world_database": "$(db_info "$WORLD_DB")",
   "mysql_library": "$MYSQL_LIB",
   "data_dir": "$DATA",
   "bind_address": "127.0.0.1",
@@ -66,7 +69,7 @@ trap 'kill $server 2>/dev/null; wait $server 2>/dev/null' EXIT
 for i in $(seq 120); do grep -q "listening on" "$T/server.log" && break; kill -0 $server 2>/dev/null || break; sleep 0.5; done
 grep -q "listening on" "$T/server.log" || { tail -20 "$T/server.log"; echo "FAIL: the $NAME world server did not start"; exit 1; }
 "$T/loadgen-$V" --world 127.0.0.1:$PORT --login-db "$(db_info tbcrealmd)" --character-db "$(db_info tbccharacters)" \
-    --world-db "$(db_info tbcworld)" --mysql-library "$MYSQL_LIB" --bots 1 --scenario $SCENARIO --duration 3 --warmup 2 \
+    --world-db "$(db_info "$WORLD_DB")" --mysql-library "$MYSQL_LIB" --bots 1 --scenario $SCENARIO --duration 3 --warmup 2 \
     > "$T/loadgen.log" 2>&1 || { tail -20 "$T/loadgen.log"; echo "FAIL: the $NAME bot did not run"; exit 1; }
 grep -q "bots in the world at the end: 1; failed: 0" "$T/loadgen.log" \
     || { tail -20 "$T/loadgen.log"; echo "FAIL: the $NAME bot is not in the world"; exit 1; }

@@ -249,7 +249,7 @@ package(dmangos.world):
                 if (const at = category in spells.cooldowns.categoryReadyAt)
                     if (*at > now && !me.gmSession.cooldownCheat)
                         return SpellCastResult.notReady;
-            if (spell.casting.startRecoveryCategory == 133 && spells.gcdReadyAt > now && !me.gmSession.cooldownCheat)
+            if (!me.gmSession.cooldownCheat && spells.onGlobalCooldown(spell.casting.startRecoveryCategory, now))
                 return SpellCastResult.notReady;
             // Its school locked out by an interrupt: only a spell that silence stops (`PreventionType`), not
             // Arcane Shot or a Serpent Sting (`WorldObject::IsSpellReady`).

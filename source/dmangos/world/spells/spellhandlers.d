@@ -46,7 +46,8 @@ import dmangos.world.spells.targeting : SpellJump, SpellTargeting;
 import dmangos.world.spells.channel : SpellChannel;
 import dmangos.world.spells.checks : reagentsKept, SpellChecks;
 import dmangos.world.spells.casting : missileFlightMs, rangeFlags;
-import dmangos.world.spells.effects : SpellCast;
+import dmangos.world.spells.effects : AuraIdentity, CastHandoff, FlightHandoff, GlobalCooldownHandoff,
+    MissileHandoff, SpellCast;
 
 /// See the module documentation.
 final class Spells
@@ -175,62 +176,6 @@ package(dmangos.world):
 
     package(dmangos.world) Casting generic;         // the spell being cast (with a cast time), if any
 
-    private static struct CastHandoff
-    {
-        uint spell, mapId, instance;
-        SpellTargets targets;
-        int remaining, total;
-        uint itemEntry;
-        ulong itemGuid;
-        int[3] values;
-        ubyte which;
-        bool alwaysHits, triggered, playerHandoff;
-        uint triggeredBy, pushbacks;
-    }
-
-    private static struct AuraIdentity
-    {
-        uint spell;
-        ulong caster;
-    }
-
-    private static struct MissileHandoff
-    {
-        static struct AuraMask
-        {
-            ulong target;
-            ubyte mask;
-        }
-
-        CastHandoff cast_;
-        uint deadline, bounce;
-        ulong target;
-        ubyte effect, persistentDone;
-        Position gameObjectOrigin;
-        AuraMask[] auraEffects;
-    }
-
-    private static struct FlightHandoff
-    {
-        static struct Spend
-        {
-            uint spell;
-            bool triggered;
-            AuraIdentity[] auras;
-        }
-
-        static struct Used
-        {
-            uint forSpell;
-            AuraIdentity aura;
-        }
-
-        uint mapId, instance;
-        MissileHandoff[] hits;
-        Spend[] spends;
-        Used[] used;
-    }
-
     package(dmangos.world) PersistentArea[] persistentAreas; // this caster's spots of persistent area auras
     package(dmangos.world) PendingHit[] pendingHits;         // missiles on their way: their effects when they arrive
     MissileSpend[] missileSpends;     // casts whose charged modifiers wait for their missiles to land
@@ -265,11 +210,17 @@ package(dmangos.world):
     }
     package(dmangos.world) Casting nextSwing;               // the spell waiting for the next main-hand swing, if any
     MonoTime gcdReadyAt;             // when category 133's global cooldown ends
-    /// 2.4.3: the client's number for its latest cast (`CMSG_CAST_SPELL`, `CMSG_USE_ITEM`), echoed in the result.
+    /// The latest client request number. Wrath also keeps the number of each accepted cast.
     package(dmangos.world) ubyte castCount;
 
+    private ubyte castRequestNumber(const ref Casting active)
+    {
+        return isWotlk ? active.requestNumber : castCount;
+    }
+
     /// `SMSG_CAST_RESULT` for this player's cast: 2.4.3's client is told only of a failure, with its cast's number.
-    package(dmangos.world) void deliverCastResult(uint spell, SpellCastResult result, const SpellInfo* info = null)
+    package(dmangos.world) void deliverCastResult(uint spell, SpellCastResult result,
+        const SpellInfo* info = null, ushort requestNumber = ushort.max)
     {
         static if (isTbc)
             if (result == SpellCastResult.ok)
@@ -283,7 +234,8 @@ package(dmangos.world):
                     missing = reagent;
                     break;
                 }
-        me.deliver(castResultPacket(spell, result, info, castCount, missing));
+        const number = requestNumber == ushort.max ? castCount : cast(ubyte) requestNumber;
+        me.deliver(castResultPacket(spell, result, info, number, missing));
     }
 
     // -----------------------------------------------------------------------
@@ -294,6 +246,7 @@ package(dmangos.world):
     @Handles(Opcode.CMSG_CAST_SPELL, WorldState.inWorld)
     void handleCastSpell(const ClientCastSpell request)
     {
+        scope (exit) { static if (isWotlk) castCount = 0; }
         static if (isTbc)
             castCount = request.castCount;
         if (me.crowdControl.charmed)
@@ -357,6 +310,7 @@ package(dmangos.world):
         ushort node;
         MindVisionTarget request;
         MonoTime deadline;
+        ubyte requestNumber;
     }
 
     package(dmangos.world) PendingMindVision mindVisionAsked;
@@ -377,7 +331,7 @@ package(dmangos.world):
             return false;
         auto request = MindVisionTarget(me.state.guid, targets.unit, ids.nextGameplaySequence(), me.map.id, me.map.instanceId);
         const node = remote.node;
-        mindVisionAsked = PendingMindVision(spell, node, request, env.now() + 2.seconds);
+        mindVisionAsked = PendingMindVision(spell, node, request, env.now() + 2.seconds, castCount);
         if (cluster.sendMindVisionTarget(node, request))
             return true;
         mindVisionAsked = PendingMindVision.init;
@@ -392,6 +346,9 @@ package(dmangos.world):
             || message.instance != asked.request.instance || me.state is null || message.caster != me.state.guid)
             return;
         mindVisionAsked = PendingMindVision.init;
+        static if (isWotlk)
+            castCount = asked.requestNumber;
+        scope (exit) { static if (isWotlk) castCount = 0; }
         const spell = env.spellInfo(asked.spell);
         auto result = SpellCastResult.badTargets;
         if (spell !is null && me.state.knowsSpell(asked.spell) && message.state.length
@@ -533,16 +490,20 @@ package(dmangos.world):
     {
         if (me.crowdControl.charmed)
             return;
-        if (mindVisionAsked.spell == request.id && request.id)
+        static if (isWotlk)
+            const number = request.castCount;
+        else
+            const number = castCount;
+        if (mindVisionAsked.spell == request.id && request.id && (!isWotlk || mindVisionAsked.requestNumber == number))
         {
             mindVisionAsked = PendingMindVision.init;
-            return deliverCastResult(request.id, SpellCastResult.interrupted);
+            return deliverCastResult(request.id, SpellCastResult.interrupted, requestNumber: number);
         }
-        if (me.cancelPendingPlayerSpell(request.id))
-            return deliverCastResult(request.id, SpellCastResult.interrupted);
-        if (generic.active && generic.spell.id == request.id)
+        if (me.cancelPendingPlayerSpell(request.id, number))
+            return deliverCastResult(request.id, SpellCastResult.interrupted, requestNumber: number);
+        if (generic.active && generic.spell.id == request.id && castRequestNumber(generic) == number)
             interruptCast(SpellCastResult.interrupted);
-        else if (nextSwing.active && nextSwing.spell.id == request.id)
+        else if (nextSwing.active && nextSwing.spell.id == request.id && castRequestNumber(nextSwing) == number)
             nextSwing.active = false;
     }
 
@@ -550,6 +511,7 @@ package(dmangos.world):
     @Handles(Opcode.CMSG_USE_ITEM, WorldState.inWorld)
     void handleUseItem(const ClientUseItem request)
     {
+        scope (exit) { static if (isWotlk) castCount = 0; }
         static if (isTbc)
             castCount = request.castCount;
         static if (isWotlk)
@@ -880,6 +842,8 @@ package(dmangos.world):
             return result;
         }
         auto c = Casting(spell, targets, 0, itemEntry, triggered, true);
+        static if (isWotlk)
+            c.requestNumber = triggered ? 0 : castCount;
         c.playerHandoff = playerHandoff;
         c.castItemGuid = itemEntry ? me.itemUse.usingItemGuid : 0;
         c.custom = me.classRules.pendingCustom; // a cast with amounts of its own (`castCustom`)
@@ -905,11 +869,10 @@ package(dmangos.world):
                 castTime(*spell, env.clientData, me.state.level)) * castHaste(spell)));
             c.castTime = c.timer;
             pushbacks = 0;
-            enum uint gcdCategory = 133;
-            if (spell.casting.startRecoveryCategory == gcdCategory && spell.casting.startRecoveryTime)
-                gcdReadyAt = env.now() + globalCooldownMs(spell).msecs;
+            startGlobalCooldown(spell);
             me.map.sendToWatchers(me, spellStartPacket(me.state.guid, spell.id,
-                cast(uint) c.timer, targets, castCount, c.castItemGuid, ammoShown(me, env.worldData, spell)), Yes.includeSelf);
+                cast(uint) c.timer, targets, castRequestNumber(c), c.castItemGuid,
+                ammoShown(me, env.worldData, spell)), Yes.includeSelf);
         }
         if (isNextMeleeSwingSpell(*spell))
         {
@@ -948,9 +911,10 @@ package(dmangos.world):
     {
         if (mindVisionAsked.spell && env.now() >= mindVisionAsked.deadline)
         {
-            const spell = mindVisionAsked.spell;
+            const asked = mindVisionAsked;
             mindVisionAsked = PendingMindVision.init;
-            deliverCastResult(spell, SpellCastResult.badTargets);
+            deliverCastResult(asked.spell, SpellCastResult.badTargets,
+                requestNumber: isWotlk ? asked.requestNumber : castCount);
         }
         if (fishing.bobber)
             fishing.updateBobber(cast(int) elapsed.total!"msecs");
@@ -1117,21 +1081,15 @@ package(dmangos.world):
         if (!generic.active)
             return;
         const id = generic.spell.id;
+        const number = castRequestNumber(generic);
+        static if (isWotlk)
+            cancelGlobalCooldown(generic.spell);
         generic.active = false;
         me.pets.checkpointSummons(Yes.immediate);
-        foreach (packet; spellFailurePackets(me.state.guid, id, reason))
+        foreach (packet; spellFailurePackets(me.state.guid, id, reason, number))
             me.map.sendToWatchers(me, packet, Yes.includeSelf);
-        deliverCastResult(id, reason);
+        deliverCastResult(id, reason, requestNumber: number);
     }
-
-
-
-
-
-
-
-
-
 
     /// Far Sight's spot (`SPELL_EFFECT_ADD_FARSIGHT`): a dynamic object at the spell's destination, seen from
     /// until the channel ends (it is the channel's object).
@@ -1544,10 +1502,19 @@ package(dmangos.world):
         foreach (deadline; cooldowns.schoolLockedUntil)
             writer.put(cast(int) max(0L, (deadline - now).total!"msecs"));
         ubyte[] state;
-        if (generic.active)
+        GlobalCooldownHandoff[] additional;
+        static if (isWotlk)
+            additional = snapshotOtherGlobalCooldowns(now);
+        if (generic.active || additional.length)
         {
-            const snapshot = snapshotCast(generic);
+            const snapshot = generic.active ? snapshotCast(generic) : CastHandoff.init;
             encode(state, snapshot);
+            static if (isWotlk)
+            {
+                state ~= (generic.active ? generic.requestNumber : ubyte(0));
+                if (additional.length)
+                    encode(state, additional);
+            }
         }
         writer.put(cast(uint) state.length);
         writer.putBytes(state);
@@ -1562,6 +1529,8 @@ package(dmangos.world):
         foreach (ref deadline; cooldowns.schoolLockedUntil)
             deadline = now + (reader.read!int - elapsed).msecs;
         auto state = reader.readBytes(reader.read!uint);
+        static if (isWotlk)
+            otherGlobalCooldowns = null;
         if (!state.length)
             return;
         CastHandoff snapshot;
@@ -1570,6 +1539,20 @@ package(dmangos.world):
         generic = restoreCast(snapshot);
         if (generic.active)
             pushbacks = snapshot.pushbacks;
+        static if (isWotlk)
+            if (state.length) // older snapshots end after the cast
+            {
+                generic.requestNumber = state[0];
+                state = state[1 .. $];
+                if (state.length)
+                {
+                    GlobalCooldownHandoff[] additional;
+                    decode(state, additional);
+                    foreach (cooldown; additional)
+                        if (cooldown.remaining > elapsed)
+                            otherGlobalCooldowns[cooldown.category] = now + (cooldown.remaining - elapsed).msecs;
+                }
+            }
     }
 
     package(dmangos.world) const(ubyte)[] castRecoveryState()
@@ -1627,7 +1610,9 @@ package(dmangos.world):
             readCameraRecovery(state, elapsed);
         if (generic.active)
             me.map.sendToWatchers(me, spellStartPacket(me.state.guid, generic.spell.id,
-                cast(uint) max(0, generic.timer), generic.targets), Yes.includeSelf);
+                cast(uint) max(0, generic.timer), generic.targets, generic.requestNumber,
+                isWotlk ? generic.castItemGuid : 0,
+                isWotlk ? ammoShown(me, env.worldData, generic.spell) : SpellAmmo.init), Yes.includeSelf);
     }
 
     private void readCameraRecovery(ref ByteReader state, int elapsed)
@@ -2081,9 +2066,9 @@ package(dmangos.world):
             {
                 if (!c.triggered)
                 {
-                    foreach (packet; spellFailurePackets(me.state.guid, spell.id, result))
+                    foreach (packet; spellFailurePackets(me.state.guid, spell.id, result, castRequestNumber(c)))
                         me.map.sendToWatchers(me, packet, Yes.includeSelf);
-                    deliverCastResult(spell.id, result, spell);
+                    deliverCastResult(spell.id, result, spell, castRequestNumber(c));
                 }
                 return result;
             }
@@ -2475,9 +2460,10 @@ package(dmangos.world):
                     case OutdoorObjectCast.failed:
                         if (!c.triggered)
                         {
-                            foreach (packet; spellFailurePackets(me.state.guid, spell.id, SpellCastResult.error))
+                            const number = castRequestNumber(c);
+                            foreach (packet; spellFailurePackets(me.state.guid, spell.id, SpellCastResult.error, number))
                                 me.map.sendToWatchers(me, packet, Yes.includeSelf);
-                            deliverCastResult(spell.id, SpellCastResult.error, spell);
+                            deliverCastResult(spell.id, SpellCastResult.error, spell, number);
                         }
                         return SpellCastResult.error;
                     }
@@ -2542,7 +2528,8 @@ package(dmangos.world):
                 displayTargets.dest = [objectDestination.x, objectDestination.y, objectDestination.z];
             }
             me.map.sendToWatchers(me, spellGoPacket(me.state.guid, spell.id, displayedResults, displayTargets,
-                c.castItemGuid, castCount, ammoShown(me, env.worldData, spell), runesShown), Yes.includeSelf);
+                c.castItemGuid, castRequestNumber(c), ammoShown(me, env.worldData, spell), runesShown,
+                skipGlobalCooldown: c.triggered), Yes.includeSelf);
             me.classRules.spellCastScript(spell, c.targets.unit ? c.targets.unit : me.state.guid); // `OnCast`
             // A hostile spell landed on another player (a duel, world PvP): what that ends (`HOSTILE_ACTION`).
             foreach (r; results)

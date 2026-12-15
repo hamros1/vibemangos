@@ -8,6 +8,7 @@ import dmangos.clientversion : isWotlk;
 static if (isWotlk)
 {
     import dmangos.bytes : ByteReader;
+    import dmangos.world.core.context : WorldContext;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.session.opcodes : Opcode;
     import dmangos.world.tests.testclient : TestClient, loggedIn, newCreationContext, newDatabase;
@@ -183,6 +184,227 @@ static if (isWotlk)
         client.write(Opcode.CMSG_BUY_ITEM, ClientBuyItem(vendor, itemJerky, 1, 1));
         response(client, Opcode.SMSG_BUY_ITEM);
         assert(client.session.state.inventory.count(itemJerky) == 5);
+    }
+
+    private enum uint timedHeal = 61_670, quickHeal = 61_671, slowingAura = 61_672, secondCategory = 61_673;
+
+    private void addCastFixtures(WorldContext world)
+    {
+        import dmangos.dbc : buildDbc;
+        import dmangos.world.data.clientdata : spellCastTimesFormat;
+        import dmangos.world.spells : SpellInfo;
+        import dmangos.world.spells.ids : AuraType, DamageClass, ImplicitTarget, SpellEffect;
+
+        world.editClientData.spellCastTimes = typeof(world.editClientData.spellCastTimes).parse(
+            buildDbc(spellCastTimesFormat, [[1u, 2_500, 0, 2_500]]), "SpellCastTimes.dbc");
+        SpellInfo spell;
+        spell.id = timedHeal;
+        spell.effect[0] = SpellEffect.heal;
+        spell.basePoints[0] = 50;
+        spell.implicitTargetA[0] = ImplicitTarget.caster;
+        spell.casting.dmgClass = DamageClass.magic;
+        spell.casting.rangeIndex = 1;
+        spell.casting.castingTimeIndex = 1;
+        spell.casting.startRecoveryCategory = 133;
+        spell.casting.startRecoveryTime = 1500;
+        world.worldData.spells.byId[spell.id] = spell;
+
+        spell.id = quickHeal;
+        spell.casting.castingTimeIndex = 0;
+        world.worldData.spells.byId[spell.id] = spell;
+
+        spell.id = secondCategory;
+        spell.casting.startRecoveryCategory = 38;
+        spell.casting.startRecoveryTime = 1000;
+        world.worldData.spells.byId[spell.id] = spell;
+
+        spell.id = slowingAura;
+        spell.effect[0] = SpellEffect.applyAura;
+        spell.casting.applyAuraName[0] = AuraType.modCastingSpeed;
+        spell.casting.startRecoveryCategory = 0;
+        spell.casting.startRecoveryTime = 0;
+        world.worldData.spells.byId[spell.id] = spell;
+    }
+
+    /// A rejected cast request must not change the completion or cancellation of the cast already in progress.
+    unittest
+    {
+        import core.time : msecs, MonoTime;
+        import dmangos.bytes : ByteWriter;
+        import dmangos.protocol.spell : ClientCancelCast;
+        import dmangos.world.spells.casting : SpellCastResult;
+
+        auto db = newDatabase();
+        auto world = newCreationContext(db);
+        addCastFixtures(world);
+        auto now = MonoTime.currTime;
+        world.clock = () => now;
+        auto client = loggedIn(world, db, 7, "Anduin", Position(-8949, -132, 83));
+        client.session.character.state.spells ~= timedHeal;
+        client.read();
+
+        client.castWrathSpell(11, timedHeal);
+        auto start = response(client, Opcode.SMSG_SPELL_START);
+        start.readPackedGuid();
+        start.readPackedGuid();
+        assert(start.read!ubyte == 11 && start.read!uint == timedHeal);
+
+        client.castWrathSpell(12, timedHeal);
+        auto busy = response(client, Opcode.SMSG_CAST_RESULT);
+        assert(busy.read!ubyte == 12 && busy.read!uint == timedHeal
+            && busy.read!ubyte == SpellCastResult.spellInProgress);
+        auto serverSpells = client.session.character.spells;
+        ByteWriter handoff;
+        serverSpells.writeCastHandoff(handoff);
+        auto reader = ByteReader(handoff.data);
+        serverSpells.readCastHandoff(reader);
+        assert(reader.empty);
+        now += 2_500.msecs;
+        client.session.update(2_500.msecs);
+        auto done = response(client, Opcode.SMSG_SPELL_GO);
+        done.readPackedGuid();
+        done.readPackedGuid();
+        assert(done.read!ubyte == 11 && done.read!uint == timedHeal);
+
+        client.castWrathSpell(13, timedHeal);
+        response(client, Opcode.SMSG_SPELL_START);
+        client.write(Opcode.CMSG_CANCEL_CAST, ClientCancelCast(12, timedHeal));
+        assert(client.session.character.spells.generic.active);
+        client.write(Opcode.CMSG_CANCEL_CAST, ClientCancelCast(13, timedHeal));
+        auto fail = response(client, Opcode.SMSG_SPELL_FAILURE);
+        fail.readPackedGuid();
+        assert(fail.read!ubyte == 13 && fail.read!uint == timedHeal);
+        client.castWrathSpell(14, timedHeal);
+        response(client, Opcode.SMSG_SPELL_START);
+    }
+
+    /// Slowing cast speed must not extend a Wrath GCD beyond 1.5 s. Recovery categories keep separate clocks.
+    unittest
+    {
+        import core.time : msecs, MonoTime;
+        import dmangos.bytes : ByteWriter;
+        import std.typecons : Yes;
+        import dmangos.world.spells.auras : makeAura;
+        import dmangos.world.spells.casting : SpellCastResult;
+
+        auto db = newDatabase();
+        auto world = newCreationContext(db);
+        addCastFixtures(world);
+        auto now = MonoTime.currTime;
+        world.clock = () => now;
+        auto client = loggedIn(world, db, 7, "Anduin", Position(-8949, -132, 83));
+        auto character = client.session.character;
+        character.state.spells ~= [quickHeal, secondCategory];
+        const slow = world.worldData.spells.spell(slowingAura);
+        character.auras.add(makeAura(slow, character.state.guid, 1, -1, Yes.positive, [-50, 0, 0]));
+        assert(character.state.castSpeedFactor() == 1.5f);
+        client.read();
+
+        client.castWrathSpell(21, quickHeal);
+        response(client, Opcode.SMSG_SPELL_GO);
+        client.castWrathSpell(31, secondCategory);
+        response(client, Opcode.SMSG_SPELL_GO);
+        ByteWriter handoff;
+        character.spells.writeCastHandoff(handoff);
+        auto reader = ByteReader(handoff.data);
+        character.spells.readCastHandoff(reader);
+        assert(reader.empty);
+
+        now += 999.msecs;
+        client.castWrathSpell(32, secondCategory);
+        auto otherEarly = response(client, Opcode.SMSG_CAST_RESULT);
+        assert(otherEarly.read!ubyte == 32 && otherEarly.read!uint == secondCategory
+            && otherEarly.read!ubyte == SpellCastResult.notReady);
+        now += 1.msecs;
+        client.castWrathSpell(33, secondCategory);
+        response(client, Opcode.SMSG_SPELL_GO);
+        now += 499.msecs;
+        client.castWrathSpell(22, quickHeal);
+        auto early = response(client, Opcode.SMSG_CAST_RESULT);
+        assert(early.read!ubyte == 22 && early.read!uint == quickHeal && early.read!ubyte == SpellCastResult.notReady);
+        now += 1.msecs;
+        client.castWrathSpell(23, quickHeal);
+        response(client, Opcode.SMSG_SPELL_GO);
+
+        now += 1500.msecs;
+        character.spells.castTriggeredAt(quickHeal, character.state.guid);
+        auto triggered = response(client, Opcode.SMSG_SPELL_GO);
+        triggered.readPackedGuid();
+        triggered.readPackedGuid();
+        assert(triggered.read!ubyte == 0 && triggered.read!uint == quickHeal);
+        assert((triggered.read!uint & 0x40000) != 0, "triggered casts must leave the client's GCD alone");
+        client.castWrathSpell(24, quickHeal);
+        response(client, Opcode.SMSG_SPELL_GO);
+    }
+
+    /// The highest rank of Devotion Aura and a blessing use independent cooldowns in Spell.dbc.
+    unittest
+    {
+        import core.time : msecs;
+        import dmangos.world.spells.casting : SpellCastResult;
+        import dmangos.world.tests.realspelltests : RealWorld, haveRealData;
+
+        if (!haveRealData())
+            return;
+
+        enum uint devotionAura = 48_941, blessingOfMight = 48_932;
+        enum ubyte paladin = 2;
+        auto world = RealWorld.make();
+        auto client = world.character(7, "Uther", paladin, 80, [devotionAura, blessingOfMight]);
+        client.castWrathSpell(41, devotionAura);
+        response(client, Opcode.SMSG_SPELL_GO);
+        client.castWrathSpell(42, blessingOfMight);
+        response(client, Opcode.SMSG_SPELL_GO);
+        client.castWrathSpell(43, devotionAura);
+        auto early = response(client, Opcode.SMSG_CAST_RESULT);
+        assert(early.read!ubyte == 43 && early.read!uint == devotionAura && early.read!ubyte == SpellCastResult.notReady);
+        world.now += 1500.msecs;
+        client.castWrathSpell(44, devotionAura);
+        response(client, Opcode.SMSG_SPELL_GO);
+    }
+
+    /// Sinister Strike charges energy immediately and retains its one-second melee GCD under a cast-speed slow.
+    unittest
+    {
+        import core.time : msecs;
+        import std.typecons : No;
+        import dmangos.world.core.defines : equipmentSlotMainhand, inventorySlotBag0, inventorySlotItemStart, Power;
+        import dmangos.world.creatures.creature : Creature;
+        import dmangos.world.session.packets : ClientItemPos;
+        import dmangos.world.spells.auras : makeAura;
+        import dmangos.world.spells.casting : SpellCastResult;
+        import dmangos.world.tests.realspelltests : classRogueId, RealWorld, haveRealData;
+
+        if (!haveRealData())
+            return;
+
+        enum uint strike = 1752, curseOfTongues = 1714, wornDagger = 2092;
+        auto world = RealWorld.make();
+        auto client = world.character(7, "Valeera", classRogueId, 20, [strike]);
+        auto character = client.session.character;
+        character.storeLoot(wornDagger, 1, 0, No.sendError);
+        client.write(Opcode.CMSG_AUTOEQUIP_ITEM, ClientItemPos(inventorySlotBag0, inventorySlotItemStart));
+        assert(character.state.inventory.equipped(equipmentSlotMainhand).entry == wornDagger);
+        const enemy = world.enemy(client);
+        auto kobold = cast(Creature) world.context.map(0).findObject(enemy);
+        kobold.values.setMaxHealth(1000);
+        kobold.values.setHealth(1000);
+        const slow = world.context.spellInfo(curseOfTongues);
+        character.auras.add(makeAura(slow, enemy, 1, -1, No.positive, [-50, 0, 0]));
+
+        client.castWrathSpell(51, strike, enemy);
+        response(client, Opcode.SMSG_SPELL_GO);
+        const energy = character.state.values.power(Power.energy);
+        assert(energy < 100);
+        world.now += 999.msecs;
+        client.castWrathSpell(52, strike, enemy);
+        auto early = response(client, Opcode.SMSG_CAST_RESULT);
+        assert(early.read!ubyte == 52 && early.read!uint == strike && early.read!ubyte == SpellCastResult.notReady);
+        assert(character.state.values.power(Power.energy) == energy);
+        world.now += 1.msecs;
+        client.castWrathSpell(53, strike, enemy);
+        response(client, Opcode.SMSG_SPELL_GO);
+        assert(character.state.values.power(Power.energy) < energy);
     }
 
     // The real Wrath starter data, checked after the world loader and character builder have processed it.

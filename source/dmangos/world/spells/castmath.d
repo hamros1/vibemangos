@@ -14,28 +14,98 @@ mixin template CastMath()
     import dmangos.world.spells.foreverrules : spearingStrikeOn;
     import dmangos.world.spells.tooltipformula : Binding;
 
+    private enum uint standardRecoveryCategory = 133;
+    static if (isWotlk)
+        private MonoTime[uint] otherGlobalCooldowns;
+
+    package(dmangos.world) bool onGlobalCooldown(uint category, MonoTime now)
+    {
+        if (category == standardRecoveryCategory)
+            return gcdReadyAt > now;
+        static if (isWotlk)
+            return otherGlobalCooldowns.get(category, MonoTime.init) > now;
+        else
+            return false;
+    }
+
+    private void startGlobalCooldown(const(SpellInfo)* spell)
+    {
+        const category = spell.casting.startRecoveryCategory;
+        if (!category || (!isWotlk && category != standardRecoveryCategory))
+            return;
+        const duration = globalCooldownMs(spell);
+        if (duration <= 0)
+            return;
+        const readyAt = env.now() + duration.msecs;
+        if (category == standardRecoveryCategory)
+            gcdReadyAt = readyAt;
+        else static if (isWotlk)
+            otherGlobalCooldowns[category] = readyAt;
+    }
+
+    static if (isWotlk)
+    {
+        private void cancelGlobalCooldown(const(SpellInfo)* spell)
+        {
+            if (!spell.casting.startRecoveryTime)
+                return;
+            const category = spell.casting.startRecoveryCategory;
+            if (category == standardRecoveryCategory)
+                gcdReadyAt = MonoTime.init;
+            else
+                otherGlobalCooldowns.remove(category);
+        }
+
+        private GlobalCooldownHandoff[] snapshotOtherGlobalCooldowns(MonoTime now)
+        {
+            import std.algorithm.sorting : sort;
+
+            GlobalCooldownHandoff[] live;
+            foreach (category; otherGlobalCooldowns.keys.sort)
+            {
+                const ms = (otherGlobalCooldowns[category] - now).total!"msecs";
+                if (ms > 0)
+                    live ~= GlobalCooldownHandoff(category, cast(int) ms);
+            }
+            return live;
+        }
+    }
+
     /**
      * The global cooldown `spell` starts. Patch 2.4.0: "Spell haste now reduces the global cooldown on spells, down to
      * a minimum of 1 second": a spell's (not a weapon's or an ability's) by the player's casting speed.
      */
     private int globalCooldownMs(const(SpellInfo)* spell)
     {
-        // (3.3.5a's `SPELLMOD_GLOBAL_COOLDOWN`, 21: Cat Form's Feline Grace, 1.12's old casting time op)
         static if (isWotlk)
-            const base = spellMod(SpellModOp.globalCooldown, spell, cast(int) spell.casting.startRecoveryTime);
-        else
+        {
+            import std.algorithm.comparison : clamp;
+
+            // Spell_C_StartSpellCooldown applies spell modifiers before haste, then caps hasted 1.5 s GCDs.
             const base = cast(int) spell.casting.startRecoveryTime;
-        // (a spell: of the magic class, or of none paid in mana, Arcane Missiles, Evocation, a buff; not a rogue's or
-        // warrior's ability)
-        enum uint mana = 0;
-        static if (isTbc)
-            if (spell.casting.dmgClass == DamageClass.magic
+            const duration = spellMod(SpellModOp.globalCooldown, spell, base);
+            const defense = spell.casting.dmgClass;
+            enum uint abilities = 0x10, ranged = 0x2;
+            if (spell.casting.startRecoveryCategory == standardRecoveryCategory && base == 1500
+                && defense != DamageClass.melee && defense != DamageClass.ranged
+                && !(spell.attributes & (abilities | ranged)))
+                return clamp(cast(int) (duration * me.state.castSpeedFactor()), 1000, 1500);
+            return duration;
+        }
+        else
+        {
+            const base = cast(int) spell.casting.startRecoveryTime;
+            // In TBC, haste affects magic and unclassified mana spells, including buffs.
+            enum uint mana = 0;
+            static if (isTbc)
+                if (spell.casting.dmgClass == DamageClass.magic
                     || (spell.casting.dmgClass == DamageClass.none && spell.casting.powerType == mana))
-            {
-                const hasted = cast(int)(base * me.state.castSpeedFactor());
-                return hasted < 1000 ? (base < 1000 ? base : 1000) : hasted;
-            }
-        return base;
+                {
+                    const hasted = cast(int) (base * me.state.castSpeedFactor());
+                    return hasted < 1000 ? (base < 1000 ? base : 1000) : hasted;
+                }
+            return base;
+        }
     }
 
     /**

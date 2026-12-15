@@ -44,7 +44,7 @@ struct HandoffAccount
 {
     uint account;
     string username;
-    ubyte reserved;   /// 0: a field of the envelope kept for its layout
+    ubyte spellRequest; /// Wrath's client cast number, in the envelope's formerly reserved byte
     long muteTime;
     uint character;   /// the character's guid
 }
@@ -93,6 +93,7 @@ mixin template InWorldHandlers()
     import dmangos.world.character.records : Record, RecordsRead, SaveOccasion;
 
     private ArrivalAction pendingArrival; // what a player moved here for does at its first tick
+    private ubyte arrivalSpellRequest;
     private bool battlegroundCheckDue;    // arrived on a battleground's map: is its copy still here?
     import dmangos.bytes : ByteWriter;
     import dmangos.log;
@@ -397,6 +398,12 @@ private:
     void performArrivalAction(const ArrivalAction action)
     {
         pendingArrival = ArrivalAction.init;
+        static if (isWotlk)
+        {
+            spells.castCount = arrivalSpellRequest;
+            arrivalSpellRequest = 0;
+        }
+        scope (exit) { static if (isWotlk) spells.castCount = 0; }
         import dmangos.world.session.packets : ClientGuid;
         import dmangos.world.spells.casting : SpellTargets, TargetFlags;
 
@@ -463,11 +470,12 @@ private:
     }
 
     /// A cancel relayed before the first tick can still stop the pending spell from starting.
-    package(dmangos.world) bool cancelPendingPlayerSpell(uint id)
+    package(dmangos.world) bool cancelPendingPlayerSpell(uint id, ubyte number)
     {
-        if (pendingArrival.spell != id || !hasPendingPlayerSpell())
+        if (pendingArrival.spell != id || (isWotlk && arrivalSpellRequest != number) || !hasPendingPlayerSpell())
             return false;
         pendingArrival = ArrivalAction.init;
+        arrivalSpellRequest = 0;
         return true;
     }
 
@@ -545,7 +553,8 @@ private:
 
         ByteWriter w;
         ubyte[] plain;
-        const who = HandoffAccount(account.id, account.username, 0, account.muteTime, state.lowGuid);
+        const spellRequest = isWotlk && (action.spell || action.useItem) ? spells.castCount : ubyte(0);
+        const who = HandoffAccount(account.id, account.username, spellRequest, account.muteTime, state.lowGuid);
         encode(plain, who);
         w.putBytes(plain);
         state.movement.write(w);
@@ -614,7 +623,7 @@ private:
         WorldAccount a;
         a.id = r.read!uint;
         a.username = r.readString(r.read!uint);
-        r.read!ubyte; // reserved
+        r.read!ubyte; // spell request number
         a.muteTime = r.read!long;
         return a;
     }
@@ -705,6 +714,7 @@ private:
         readCarried(CarriedRead.afterRecords, r);
         pets.checkpointSummons();
         pendingArrival = action; // done at the first tick here, once the move is complete everywhere
+        arrivalSpellRequest = who.spellRequest;
         battlegroundCheckDue = action.teleportMap == uint.max; // not on its way into a copy
         info!"%s: '%s' arrived from another node (map %s at %.1f %.1f)"(remoteAddress, character.name, character.map,
             character.position.x, character.position.y);

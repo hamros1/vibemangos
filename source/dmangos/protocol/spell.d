@@ -113,7 +113,8 @@ struct SpellAmmo
 }
 
 private enum uint castFlagAmmo = 0x20;
-private enum uint castFlagPowerLeft = 0x800, castFlagRuneList = 0x200000; // (3.3.5a's)
+// 3.3.5a's supplementary cast data and the flag that suppresses a GCD for a controlled unit.
+private enum uint castFlagPowerLeft = 0x800, castFlagNoGlobalCooldown = 0x40000, castFlagRuneList = 0x200000;
 
 /**
  * 3.3.5a: the runes a Death Knight's cast spent, in its `SMSG_SPELL_GO` (cast flags 0x800 and 0x200000, which the
@@ -177,7 +178,8 @@ Packet convertRune(ubyte rune, ubyte type)
 
 /// `SMSG_SPELL_GO`: who was hit, who missed (and how), and the targets.
 Packet spellGoPacket(ulong caster, uint spell, const(TargetResult)[] results, const ref SpellTargets targets,
-    ulong castItem = 0, ubyte castCount = 0, SpellAmmo ammo = SpellAmmo.init, SpellRunes runes = SpellRunes.init)
+    ulong castItem = 0, ubyte castCount = 0, SpellAmmo ammo = SpellAmmo.init, SpellRunes runes = SpellRunes.init,
+    bool skipGlobalCooldown = false)
 {
     ByteWriter w;
     w.putPackedGuid(castItem ? castItem : caster); // (the item cast from: `spellStartPacket`)
@@ -187,7 +189,8 @@ Packet spellGoPacket(ulong caster, uint spell, const(TargetResult)[] results, co
         w.put(castCount); // (as `spellStartPacket`)
         w.put(spell);
         w.put(uint(castFlagUnknown9) | (ammo.displayId ? castFlagAmmo : 0)
-            | (runes.shown ? castFlagPowerLeft | castFlagRuneList : 0));
+            | (runes.shown ? castFlagPowerLeft | castFlagRuneList : 0)
+            | (skipGlobalCooldown ? castFlagNoGlobalCooldown : 0));
     }
     else
     {
@@ -245,12 +248,12 @@ Packet spellGoPacket(ulong caster, uint spell, const(TargetResult)[] results, co
 }
 
 /// `SMSG_SPELL_FAILURE` (to everyone around) for an interrupted cast.
-Packet spellFailurePacket(ulong caster, uint spell, SpellCastResult result)
+Packet spellFailurePacket(ulong caster, uint spell, SpellCastResult result, ubyte castCount = 0)
 {
     ByteWriter w;
     w.putPackedGuid(caster);
     static if (isWotlk)
-        w.put(ubyte(0)); // 3.3.5a: the cast's number
+        w.put(castCount); // 3.3.5a: the cast's number
     w.put(spell);
     w.put(cast(ubyte) result);
     return Packet(Opcode.SMSG_SPELL_FAILURE, w.data.dup);
@@ -261,9 +264,9 @@ Packet spellFailurePacket(ulong caster, uint spell, SpellCastResult result)
  * too, the packet its client stops another's cast bar by (survey 2 #10; TrinityCore 3.3.5 `Spell::SendInterrupted`
  * sends both, alike).
  */
-Packet[] spellFailurePackets(ulong caster, uint spell, SpellCastResult result)
+Packet[] spellFailurePackets(ulong caster, uint spell, SpellCastResult result, ubyte castCount = 0)
 {
-    auto failure = spellFailurePacket(caster, spell, result);
+    auto failure = spellFailurePacket(caster, spell, result, castCount);
     static if (isWotlk)
         return [failure, Packet(Opcode.SMSG_SPELL_FAILED_OTHER, failure.body_.dup)];
     else

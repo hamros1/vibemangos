@@ -54,6 +54,7 @@ struct SpellCast
     bool playerHandoff; /// the cast followed its player target across nodes
     Position gameObjectOrigin; /// where the caster completed a spell with a named game-object effect
     uint[3] areaTargets; /// each effect's targets hit (here and elsewhere): 3.3.5a's area damage cap (`areaCapFactor`)
+    ubyte requestNumber; /// Wrath's client cast number, kept until the cast finishes or is interrupted.
 
     /// Marks effect `i` done for this cast, and whether this call did (the first target's): a second call is false.
     bool tryMarkEffectDone(size_t i)
@@ -63,6 +64,69 @@ struct SpellCast
         persistentDone |= cast(ubyte)(1 << i);
         return true;
     }
+}
+
+/// A player's active cast or missile state as passed to another node. Keep the serialized fields in order.
+package(dmangos.world.spells) struct CastHandoff
+{
+    uint spell, mapId, instance;
+    SpellTargets targets;
+    int remaining, total;
+    uint itemEntry;
+    ulong itemGuid;
+    int[3] values;
+    ubyte which;
+    bool alwaysHits, triggered, playerHandoff;
+    uint triggeredBy, pushbacks;
+}
+
+package(dmangos.world.spells) struct GlobalCooldownHandoff
+{
+    uint category;
+    int remaining;
+}
+
+package(dmangos.world.spells) struct AuraIdentity
+{
+    uint spell;
+    ulong caster;
+}
+
+package(dmangos.world.spells) struct MissileHandoff
+{
+    static struct AuraMask
+    {
+        ulong target;
+        ubyte mask;
+    }
+
+    CastHandoff cast_;
+    uint deadline, bounce;
+    ulong target;
+    ubyte effect, persistentDone;
+    Position gameObjectOrigin;
+    AuraMask[] auraEffects;
+}
+
+package(dmangos.world.spells) struct FlightHandoff
+{
+    static struct Spend
+    {
+        uint spell;
+        bool triggered;
+        AuraIdentity[] auras;
+    }
+
+    static struct Used
+    {
+        uint forSpell;
+        AuraIdentity aura;
+    }
+
+    uint mapId, instance;
+    MissileHandoff[] hits;
+    Spend[] spends;
+    Used[] used;
 }
 
 /**
