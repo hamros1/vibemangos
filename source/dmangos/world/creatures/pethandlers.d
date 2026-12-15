@@ -20,11 +20,9 @@ import dmangos.world.core.money : Copper;
 import dmangos.clientversion : isTbc, isWotlk;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.spells.casting : TargetFlags;
-import dmangos.world.vehicles.data : vehicleAimRange;
 import dmangos.protocol.combat : aiReaction;
 import dmangos.protocol.packet : ClientByte;
 import dmangos.protocol.pet : noPetSpellsPacket, petActionFeedback, petBroken, petNameInvalid, petNameQueryResponse, petSpellsPacket, petTameFailure, petUnlearnConfirm, stableListPacket, stableResult, totemCreated;
-import dmangos.protocol.spell : petCastFailed;
 import dmangos.world.combat.duelhandlers : Dueling;
 import dmangos.world.combat.relations : mirrorPvpByte;
 import dmangos.world.creatures.creature : CreatureTemplate;
@@ -198,7 +196,7 @@ final class Pets
         this.remoteSpells = remoteSpells;
     }
 
-    import dmangos.protocol.pet : ClientPetAction, ClientPetCancelAura, ClientPetCastSpell, ClientPetNameQuery,
+    import dmangos.protocol.pet : ClientPetAction, ClientPetCancelAura, ClientPetNameQuery,
         ClientPetRename, ClientPetSetAction, ClientPetSpellAutocast, ClientUnstablePet;
     import dmangos.protocol.packet : ClientGuid;
     import dmangos.world.core.money : Copper;
@@ -216,7 +214,7 @@ final class Pets
     import dmangos.world.session.opcodes;
     import dmangos.world.character.player : PlayerFlags;
     import dmangos.world.creatures.pet;
-    import dmangos.world.creatures.petai : isAutocastable, PetSpellOrder;
+    import dmangos.world.creatures.petai : isAutocastable;
     import dmangos.world.creatures.pethandlers;
     import dmangos.world.spells.casting : SpellCastResult, SpellTargets, TargetFlags;
     import dmangos.protocol.spell : castResultPacket;
@@ -2163,44 +2161,8 @@ final class Pets
         }
     }
 
-    /// A pet's target, or the spot a driver aims its vehicle at.
-    private void castOrdered(Creature pet, uint spell, ulong target, Position aimed = Position(float.nan))
-    {
-        auto state = petState();
-        if (!state.knows(spell))
-            return;
-        const info = env.worldData.spells.spell(spell);
-        if (info is null || info.isPassive)
-            return;
-        if (!pet.ai.petSpellReady(info))
-            return; // not ready: nothing said (`HandlePetCastSpellOpcode`)
-        const result = !aimed.isFinite ? pet.ai.petCastByCommand(info, target)
-            : pet.position.distanceSq(aimed) <= (vehicleAimRange(*info, env.worldData, env.clientData) + 5) ^^ 2
-            ? pet.ai.petCastAimed(info, aimed) : PetSpellOrder.refused;
-        if (result == PetSpellOrder.started)
-            castSpell(spell);
-        if (result != PetSpellOrder.refused)
-            me.deliver(aiReaction(pet.guid, 2)); // AI_REACTION_HOSTILE
-        else // why not, to the owner (`Spell::SendCastResult` of a pet's cast; 2.4.3 has its own opcode, no cast count)
-        {
-            me.deliver(petCastFailed(spell, pet.ai.castRefusal, info));
-        }
-    }
-
-    /// The client casts a spell from the pet's spellbook.
-    @Handles(Opcode.CMSG_PET_CAST_SPELL, WorldState.inWorld)
-    void handlePetCastSpell(const ClientPetCastSpell request)
-    {
-        const guid = request.guid, spell = request.spell;
-        const targets = request.targets;
-        auto pet = ownNamed(guid);
-        if (pet is null || !pet.alive)
-            return;
-        static if (isWotlk) // a vehicle's shot aimed at a spot (its missile's trajectory follows: not read)
-            if ((targets.mask & TargetFlags.destLocation) && !targets.unit)
-                return castOrdered(pet, spell, 0, Position(targets.dest[0], targets.dest[1], targets.dest[2]));
-        castOrdered(pet, spell, targets.unit);
-    }
+    import dmangos.world.creatures.petspellorders : PetSpellOrders;
+    mixin PetSpellOrders;
 
     /// The client moves a button, or a spell put on or taken off the bar.
     @Handles(Opcode.CMSG_PET_SET_ACTION, WorldState.inWorld)

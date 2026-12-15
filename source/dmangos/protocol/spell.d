@@ -823,6 +823,25 @@ struct ClientUseItem
         }
     }
     SpellTargets targets;
+
+    static if (isWotlk)
+    {
+        ulong destinationTransport;
+
+        static ClientUseItem read(ref ByteReader r)
+        {
+            ClientUseItem request;
+            request.bag = r.read!ubyte;
+            request.slot = r.read!ubyte;
+            request.castCount = r.read!ubyte;
+            request.spellId = r.read!uint;
+            request.itemGuid = r.read!ulong;
+            request.glyphSlot = r.read!uint;
+            request.castFlags = r.read!ubyte;
+            request.targets = SpellTargets.read(r, request.destinationTransport);
+            return request;
+        }
+    }
 }
 
 /// `SMSG_UPDATE_COMBO_POINTS` (2.4.3): the combo points and the target they are on (1.12 keeps them in player fields).

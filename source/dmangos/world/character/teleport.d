@@ -32,13 +32,13 @@ import dmangos.protocol.movement : teleportAck, teleportSeen;
 import dmangos.protocol.teleport : transferAbortedDifficulty;
 import dmangos.world.data.clientdata : MapType;
 
-/// A far teleport aboard a ship crossing to another map: the ship, its entry (the loading screen names it) and where
-/// on it the player stands (the new world's coordinates are those).
+/// A teleport onto a ship. A far teleport names the ship on the loading screen.
 struct ShipCrossing
 {
     ulong ship;
     uint shipEntry;
     imported!"dmangos.world.objects.movement".Position offset;
+    uint phase; /// Where the ship is in its route for a teleport onto its deck.
 }
 
 /// Which teleport is waiting for the client's answer.
@@ -220,7 +220,18 @@ package(dmangos.world):
             return false;
         me.moveOrders.spellPull = typeof(me.moveOrders.spellPull).init;
         if (me.state.mapId == mapId && instance == me.instanceId_)
+        {
+            if (crossing !is null)
+            {
+                auto movement = &me.state.movement;
+                movement.flags = MovementFlags.onTransport;
+                movement.transportGuid = crossing.ship;
+                movement.transportOffset = crossing.offset;
+                movement.transportTime = crossing.phase;
+                movement.transportSeat = 255;
+            }
             teleportNear(destination);
+        }
         else
             teleportFar(mapId, destination, *mapEntry, instance, toInstance, crossing);
         info!"%s: '%s' teleported to map %s (%.1f, %.1f, %.1f)"(me.remoteAddress, me.state.name, mapId, destination.x,

@@ -125,7 +125,7 @@ final class Spells
 
     import dmangos.world.character.inventory : InventoryResult;
     import dmangos.world.objects.gameobject : GameObjectType;
-    import dmangos.protocol.spell : ClientCastSpell, ClientSpellId, ClientUseItem;
+    import dmangos.protocol.spell : ClientCastSpell, ClientSpellId;
     import dmangos.protocol.unit : ClientSetSelection;
     import dmangos.world.spells.ids;
     import dmangos.world.spells.modifiers : applySpellMod, effectOp, SpellModOp;
@@ -507,23 +507,18 @@ package(dmangos.world):
             nextSwing.active = false;
     }
 
-    /// The client uses an item: its on-use spell (food, drink, a hearthstone).
-    @Handles(Opcode.CMSG_USE_ITEM, WorldState.inWorld)
-    void handleUseItem(const ClientUseItem request)
-    {
-        scope (exit) { static if (isWotlk) castCount = 0; }
-        static if (isTbc)
-            castCount = request.castCount;
-        static if (isWotlk)
-            glyphSlot = request.glyphSlot; // (3.3.5a: the socket a glyph's effect 74 goes in)
-        if (me.crowdControl.charmed)
-            return;
-        auto targets = request.targets;
-        useInventoryItem(me.state.inventory[request.bag, request.slot], targets, handoff: true);
-    }
+    import dmangos.world.character.itemuse : ItemSpellRequests;
+    mixin ItemSpellRequests;
 
-    /// 3.3.5a: the glyph socket the last item used names (`ClientUseItem.glyphSlot`), for its effect 74.
-    package(dmangos.world) uint glyphSlot;
+    private bool prepareItemTargets(ref SpellTargets targets, ulong destinationTransport)
+    {
+        if (me.crowdControl.charmed)
+            return false;
+        static if (isWotlk)
+            return fleet.resolveSpellDestination(me.map, destinationTransport, targets.dest);
+        else
+            return true;
+    }
 
     /**
      * The player clicked a creature with the spell-click flag (3.3.5a's vehicles, quest creatures): what `spell_click`

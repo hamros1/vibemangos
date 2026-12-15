@@ -240,13 +240,13 @@ private enum SpellEffect[] notDoneByAny = [SpellEffect.portalTeleport, SpellEffe
     // 2.4.3's not done yet
     SpellEffect.playSound, SpellEffect.playMusic,
     SpellEffect.callPet, SpellEffect.clearQuest,
-    SpellEffect.knockbackFromPosition, SpellEffect.pullTowardsDest, SpellEffect.n148,
+    SpellEffect.knockbackFromPosition, SpellEffect.n148,
     SpellEffect.chargeDest, SpellEffect.n150, SpellEffect.summonRafFriend, SpellEffect.createPet,
     // 3.3.5a's not done yet
     SpellEffect.discoverTaxi,
     SpellEffect.allowRenamePet, SpellEffect.forceCast2,
     SpellEffect.n163, SpellEffect.removeAura, SpellEffect.jump,
-    SpellEffect.untrainTalents, SpellEffect.forceDeselect];
+    SpellEffect.untrainTalents, SpellEffect.forceDeselect] ~ (!isWotlk ? [SpellEffect.pullTowardsDest] : []);
 
 /**
  * The hit roll of `caster`'s `spell` at `target` (`rollSpellHit`): only an enemy is rolled against, a friend (a heal,
@@ -717,6 +717,24 @@ private bool mirrorImages(Character p, const(SpellInfo)* spell, size_t i, int va
         return false;
 }
 
+private void pullTowardsDestination(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong target,
+    const ref SpellTargets targets)
+{
+    import dmangos.world.spells.casting : range, TargetFlags;
+
+    if (!(targets.mask & TargetFlags.destLocation))
+        return;
+    auto other = caster.map.unit(target);
+    if (other.kind != UnitKind.player || other.session is null)
+        return;
+    const to = Position(targets.dest[0], targets.dest[1], targets.dest[2]);
+    const client = caster.lore.clientData;
+    const limits = range(*spell, client);
+    if (client.isValidMapCoord(caster.map.id, to.x, to.y, to.z) && caster.position.distanceSq(to) <= limits[1] ^^ 2
+        && spell.miscValue[i] > 0)
+        other.session.pulledToward(to, 0, spell.miscValue[i] * 0.1f);
+}
+
 /// How a school damage effect's damage comes: its modifiers, its bounce, the class rules' factor on the whole (a
 /// Forever realm's Ice Lance's on a Frozen `victim`'s too).
 private auto schoolDamageHow(P)(P p, const(SpellInfo)* spell, size_t i, UnitRef victim, uint bounce, uint hit)
@@ -750,6 +768,10 @@ private void wotlkEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, u
         enum targetBehind = 65; // TARGET_DEST_TARGET_BACK
         if (p !is null && spell.implicitTargetA[i] == targetBehind && targets.unit)
             p.effects.chargeEffect(spell, targets.unit, Yes.behind);
+        break;
+    case SpellEffect.pullTowardsDest:
+        static if (isWotlk)
+            pullTowardsDestination(caster, spell, i, target, targets);
         break;
     case SpellEffect.castButton: // SPELL_EFFECT_CAST_BUTTON: Call of the Elements (`EffectHandlers.castButtons`)
         p.effects.castButtons(spell, i);
@@ -1111,9 +1133,9 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
     case SpellEffect.forceCast, SpellEffect.forceCastWithValue, SpellEffect.killCreditGroup, SpellEffect.healPct,
             SpellEffect.energizePct, SpellEffect.questFail, SpellEffect.prospecting, SpellEffect.leapBack,
             SpellEffect.milling, SpellEffect.createRandomItem, SpellEffect.enchantItemPrismatic, SpellEffect.killCredit,
-            SpellEffect.redirectThreat, SpellEffect.applyGlyph, SpellEffect.talentSpecCount,
+            SpellEffect.redirectThreat, SpellEffect.applyGlyph, SpellEffect.talentSpecCount, SpellEffect.castButton,
             SpellEffect.talentSpecSelect, SpellEffect.activateRune, SpellEffect.applyAreaAuraEnemy, SpellEffect.jumpDest,
-            SpellEffect.castButton, SpellEffect.titanGrip, SpellEffect.unlearnSpecialization:
+            SpellEffect.titanGrip, SpellEffect.unlearnSpecialization, SpellEffect.pullTowardsDest:
         applyTbcEffect(caster, spell, i, target, value, c.targets);
         break;
     case SpellEffect.triggerSpellWithValue, SpellEffect.triggerSpell2: // 2.4.3: as `triggerSpell`

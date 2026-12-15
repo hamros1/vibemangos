@@ -4,15 +4,23 @@ module dmangos.content.icecrown;
 import dmangos.clientversion : isWotlk;
 import dmangos.scripting;
 import dmangos.scripting.encounter : between, retry;
+import dmangos.scripting.state : appended;
 
 static if (isWotlk)
 {
+    package import dmangos.content.icecrowngunship : gunshipState;
+    import dmangos.content.icecrowngunship : GunshipBattle, GunshipStep, gunshipDocked, gunshipFreeze, gunshipLaunch,
+        gunshipOffering;
+
     private enum uint npcMarrowgar = 36_612, npcColdflame = 36_672;
     private enum uint marrowgarEntrance = 201_857, icewallWest = 201_910, icewallEast = 201_911;
     package enum uint npcDeathwhisper = 36_855;
-    private enum uint oratoryEntrance = 201_563, deathwhisperElevator = 202_220;
-    private enum uint lightTransporter = 202_242, rampartTransporter = 202_243, oratoryTransporter = 202_245;
-    private enum uint lightTeleport = 70_781, rampartTeleport = 70_857, oratoryTeleport = 70_856;
+    private enum uint oratoryEntrance = 201_563, deathwhisperElevator = 202_220, riseGate = 201_825;
+    private enum uint deathbringer = 37_813, hordeAtTheRise = 37_187, allianceAtTheRise = 37_200;
+    private immutable uint[4] deathbringerCaches = [202_239, 202_240, 202_238, 202_241];
+    private enum uint lightTransporter = 202_242, rampartTransporter = 202_243, oratoryTransporter = 202_245,
+        riseTransporter = 202_244;
+    private enum uint lightTeleport = 70_781, rampartTeleport = 70_857, oratoryTeleport = 70_856, riseTeleport = 70_858;
     private enum uint transporterLocked = 0x10, transporterText = 15_221;
     private enum uint boneSlice = 69_055, boneSlice25 = 70_814, boneStorm = 69_076, icePulse = 69_147;
     private enum uint spikes = 69_057, spikes25 = 70_826, spikesHeroic = 72_088, spikes25Heroic = 72_089;
@@ -21,6 +29,9 @@ static if (isWotlk)
     private enum uint marrowgarWelcome = 38_508;
     package enum Tag raidMode = tag!"icecrown.mode", marrowgarState = tag!"icecrown.marrowgar",
         deathwhisperState = tag!"icecrown.deathwhisper", deathwhisperIntro = tag!"icecrown.deathwhisper_intro";
+    package enum Tag saurfangState = tag!"icecrown.saurfang", saurfangStart = tag!"icecrown.saurfang_start",
+        saurfangPlayerDied = tag!"icecrown.saurfang_player_died",
+        saurfangIntroOffered = tag!"icecrown.saurfang_offering";
     private enum Tag
         marrowgarGreeting = tag!"icecrown.marrowgar_greeting", sliceSoak = tag!"icecrown.marrowgar_slice_soak";
 
@@ -43,7 +54,13 @@ static if (isWotlk)
         EncounterState deathwhisper;
         bool sermonStarted;
         @transient EntityRef lady, oratory, elevator;
-        @transient EntityRef lightPad, rampartPad, oratoryPad;
+        @transient EntityRef lightPad, rampartPad, oratoryPad, risePad;
+        @appended bool gunshipDefeated, armorySpawned;
+        @appended bool saurfangDefeated;
+        @transient GunshipBattle gunship;
+        @transient Schedule!GunshipStep gunshipSteps;
+        @transient EntityRef saurfang, saurfangDoor, riseEnvoy;
+        @transient EncounterState saurfangStatus;
 
         void on(ref InstanceContext copy, const ref Restored e)
         {
@@ -55,6 +72,9 @@ static if (isWotlk)
                 deathwhisper = EncounterState.done;
             else if (deathwhisper == EncounterState.inProgress)
                 deathwhisper = EncounterState.notStarted;
+            saurfangDefeated |= copy.entryKilled(deathbringer);
+            if (armorySpawned)
+                copy.waitForPlayer();
         }
 
         void on(ref InstanceContext copy, const ref CreatureLoaded e)
@@ -63,6 +83,67 @@ static if (isWotlk)
                 boss = e.creature;
             if (e.creature.entry == npcDeathwhisper && !e.summoned)
                 lady = e.creature;
+            if (e.creature.entry == deathbringer && !e.summoned)
+                saurfang = e.creature;
+        }
+
+        void on(ref InstanceContext copy, const ref PlayerEntered e)
+        {
+            if (deathwhisper == EncounterState.done)
+                gunship.prepare(copy, e.player, gunshipDefeated);
+            if (gunshipDefeated && !armorySpawned)
+                unlockArmory(copy);
+            if (gunship.finalDock)
+                prepareRise(copy);
+        }
+
+        void on(ref InstanceContext copy, const ref ShipArrived e)
+        {
+            gunship.arrived(copy, gunshipSteps, e);
+            if (gunshipDefeated && !armorySpawned)
+                unlockArmory(copy);
+            if (gunship.finalDock)
+                prepareRise(copy);
+        }
+
+        private void prepareRise(ref InstanceContext copy)
+        {
+            updateTransporter(copy, risePad, available: true);
+            if (saurfangDefeated)
+                copy.respawnObject(deathbringerCaches[copy.difficulty], 7 * 24 * 60 * 60);
+            else if (!riseEnvoy)
+                riseEnvoy = copy.summon(gunship.hordeRaid ? hordeAtTheRise : allianceAtTheRise,
+                    Location(-556.01f, 2211.42f, 539.37f, 0));
+        }
+
+        void on(ref InstanceContext copy, const ref PlayerDied e)
+        {
+            if (saurfang && saurfangStatus == EncounterState.inProgress)
+                copy.signal(saurfang, saurfangPlayerDied, cast(int) e.player.guid);
+        }
+
+        private void unlockArmory(ref InstanceContext copy)
+        {
+            if (auto armory = gunship.armory(copy))
+            {
+                armorySpawned = true;
+                copy.checkpointObject(armory);
+            }
+        }
+
+        void on(ref InstanceContext copy, const ref CreatureDied e)
+        {
+            if (gunship.creatureDied(copy, gunshipSteps, e.creature))
+            {
+                gunshipDefeated = true;
+                copy.bindPlayers();
+                copy.checkpoint();
+            }
+        }
+
+        void on(ref InstanceContext copy, GunshipStep step)
+        {
+            gunship.run(copy, gunshipSteps, step);
         }
 
         void on(ref InstanceContext copy, const ref ObjectLoaded e)
@@ -74,9 +155,11 @@ static if (isWotlk)
             case icewallEast: doors[2] = e.object; break;
             case oratoryEntrance: oratory = e.object; break;
             case deathwhisperElevator: elevator = e.object; break;
+            case riseGate: saurfangDoor = e.object; break;
             case lightTransporter: lightPad = e.object; break;
             case rampartTransporter: rampartPad = e.object; break;
             case oratoryTransporter: oratoryPad = e.object; break;
+            case riseTransporter: risePad = e.object; break;
             default: return;
             }
             updateDoors(copy);
@@ -93,9 +176,13 @@ static if (isWotlk)
                 copy.door(oratory, deathwhisper != EncounterState.inProgress);
             if (elevator && deathwhisper == EncounterState.done)
                 copy.startElevator(elevator);
+            if (saurfangDoor)
+                copy.door(saurfangDoor, saurfangDefeated || saurfangStatus == EncounterState.special
+                    || saurfangStatus == EncounterState.failed);
             updateTransporter(copy, lightPad, marrowgar == EncounterState.done);
             updateTransporter(copy, oratoryPad, marrowgar == EncounterState.done);
             updateTransporter(copy, rampartPad, deathwhisper == EncounterState.done);
+            updateTransporter(copy, risePad, gunship.finalDock);
         }
 
         private void updateTransporter(ref InstanceContext copy, EntityRef pad, bool available)
@@ -108,6 +195,37 @@ static if (isWotlk)
 
         void on(ref InstanceContext copy, const ref Signal e)
         {
+            if (e.id == gunshipLaunch)
+            {
+                if (deathwhisper == EncounterState.done && !gunshipDefeated)
+                    gunship.launch(copy, gunshipSteps, e.from, EntityRef(cast(uint) e.value));
+                return;
+            }
+            if (e.id == gunshipFreeze && e.from == gunship.opposingHull)
+            {
+                gunship.callMage(copy);
+                return;
+            }
+            if (e.id == saurfangStart && e.from == riseEnvoy && mayStartSaurfang())
+            {
+                saurfangStatus = EncounterState.special;
+                updateDoors(copy);
+                copy.signal(saurfang, saurfangStart, gunship.hordeRaid ? 1 : 0);
+                return;
+            }
+            if (e.id == saurfangState && e.from == saurfang && !saurfangDefeated)
+            {
+                saurfangStatus = cast(EncounterState) e.value;
+                if (saurfangStatus == EncounterState.done)
+                {
+                    saurfangDefeated = true;
+                    prepareRise(copy);
+                    copy.bindPlayers();
+                    copy.checkpoint();
+                }
+                updateDoors(copy);
+                return;
+            }
             if (e.id == marrowgarGreeting && !greeted && copy.alive(boss))
             {
                 greeted = true;
@@ -131,6 +249,8 @@ static if (isWotlk)
             updateDoors(copy);
             if (state == EncounterState.done)
             {
+                if (e.id == deathwhisperState)
+                    gunship.prepare(copy, copy.anyPlayer(), gunshipDefeated);
                 copy.bindPlayers();
                 copy.checkpoint();
             }
@@ -144,6 +264,22 @@ static if (isWotlk)
                 copy.answer(marrowgar);
             else if (e.id == deathwhisperState)
                 copy.answer(deathwhisper);
+            else if (e.id == gunshipState)
+                copy.answer(gunshipDefeated ? EncounterState.done : gunship.state);
+            else if (e.id == gunshipDocked)
+                copy.answer(gunship.finalDock);
+            else if (e.id == gunshipOffering)
+                copy.answer(e.from == gunship.captain && !gunshipDefeated
+                    && gunship.state == EncounterState.notStarted);
+            else if (e.id == saurfangState)
+                copy.answer(saurfangDefeated ? EncounterState.done : saurfangStatus);
+            else if (e.id == saurfangIntroOffered)
+                copy.answer(e.from == riseEnvoy && mayStartSaurfang());
+        }
+
+        private bool mayStartSaurfang() const
+        {
+            return gunship.finalDock && saurfang && !saurfangDefeated && saurfangStatus == EncounterState.notStarted;
         }
     }
 
@@ -182,7 +318,7 @@ static if (isWotlk)
 
         private static bool mayTravel(ref GameObjectContext go, const ref Destination destination)
         {
-            return go.self.entry != destination.pad && go.askDungeon(destination.required) == EncounterState.done;
+            return go.self.entry != destination.pad && go.askDungeon(destination.required) == destination.answer;
         }
 
         private struct Destination
@@ -190,17 +326,19 @@ static if (isWotlk)
             uint pad, spell;
             Tag required;
             string name;
+            int answer = EncounterState.done;
         }
 
         private static immutable Destination[] destinations = [
             Destination(lightTransporter, lightTeleport, marrowgarState, "Light's Hammer"),
             Destination(oratoryTransporter, oratoryTeleport, marrowgarState, "Oratory of the Damned"),
             Destination(rampartTransporter, rampartTeleport, deathwhisperState, "Rampart of Skulls"),
+            Destination(riseTransporter, riseTeleport, gunshipDocked, "Deathbringer's Rise", 1),
         ];
     }
 
     @spell("spell_icecrown_scourge_transporter")
-    @spellIds(lightTeleport, oratoryTeleport, rampartTeleport)
+    @spellIds(lightTeleport, oratoryTeleport, rampartTeleport, riseTeleport)
     struct TransporterSpell
     {
         void on(ref SpellContext s, const ref CastChecked e)

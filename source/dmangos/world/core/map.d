@@ -64,8 +64,8 @@ import dmangos.world.objects.collision : GameObjectCollision;
 import dmangos.world.objects.elevators : DockRoute, ElevatorPath;
 import dmangos.world.core.water : MapWater;
 import dmangos.world.creatures.motion : MotionWorld;
-import dmangos.world.objects : counterOf, highGuidOf, isCreatureGuid, makeGuid, maxUpdatePacketBytes, seenByEveryone,
-    seenByOwner, spawnGuid, UpdateData, UpdatePacket, UpdateValues;
+import dmangos.world.objects : counterOf, HighGuid, highGuidOf, isCreatureGuid, makeGuid, maxUpdatePacketBytes,
+    seenByEveryone, seenByOwner, spawnGuid, UpdateData, UpdatePacket, UpdateValues;
 import dmangos.world.session.opcodes : Opcode;
 import dmangos.world.session.packets : ServerDestroyObject;
 import dmangos.world.character.player : DeathState, PlayerState;
@@ -1363,7 +1363,7 @@ final class Map : MotionWorld
             const elapsedMs = cast(int)(clockMs - at(slot).lastTickAt);
             at(slot).lastTickAt = clockMs;
             auto rider = objectCollision is null ? null : cast(Creature) at(slot).object;
-            if (rider !is null && rider.ridingPlatform)
+            if (rider && rider.ridingPlatform && highGuidOf(rider.movement.transportGuid) == HighGuid.gameObject)
                 advancePlatformRider(rider, elapsedMs);
             mover.tick(this, elapsedMs);
             if (!entities.holds(slot) || at(slot).mover !is mover)

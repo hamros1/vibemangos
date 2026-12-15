@@ -15,6 +15,8 @@ import dmangos.world.creatures.creature : Creature, TempSpawnType;
 import dmangos.world.core.context : WorldContext;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.objects.gameobject : GameObject;
+import dmangos.world.objects.instancefleet : InstanceVessel;
+import dmangos.world.data.clientdata : ClientData;
 import dmangos.world.core.map : Map, MapObject;
 import dmangos.world.cluster.migration : Migrant, MigrantKind, decodeBundle, encodeBundle;
 
@@ -49,6 +51,7 @@ final class InstanceScript : InstanceHost
         const(uint)[] durableScripts;
         const(ubyte)[] pendingScriptRuns;
         uint[uint] worldStates_; // what its script set (`InstanceContext.worldState`), in memory only
+        InstanceVessel[ulong] ships;
     }
 
     /// The copy's map, once it is made.
@@ -65,6 +68,18 @@ final class InstanceScript : InstanceHost
 
     /// The world's creatures (summons); null in tests without one.
     WorldContext context;
+    private import std.typecons : Rebindable;
+    private Rebindable!(const ClientData) shipData;
+    private uint delegate() shipClock;
+
+    /// Map services available to this script once its copy has been opened.
+    void attachTo(Map opened, WorldContext world, const ClientData client, uint delegate() clock)
+    {
+        map = opened;
+        context = world;
+        shipData = client;
+        shipClock = clock;
+    }
 
     /// Read-only capture and cold restore of creatures that the encounter opted to checkpoint.
     Migrant delegate(EntityRef) captureSummon;
@@ -431,6 +446,8 @@ final class InstanceScript : InstanceHost
     /// Its schedules, `ms` milliseconds on (nothing to do when none is pending).
     void tick(int ms)
     {
+        if (ships.length)
+            tickShips();
         if ((!runtime.busy(handle) && !durableSummons.length && !durableScripts.length)
             || (waitForPlayer && !map.population))
             return;
@@ -454,6 +471,120 @@ final class InstanceScript : InstanceHost
         }
         raising = false;
         saveAfterEvents(checkpoint);
+    }
+
+    private void tickShips()
+    {
+        ShipArrived[] arrivals;
+        foreach (guid, ship; ships)
+            if (const arrival = ship.tick())
+                arrivals ~= ShipArrived(EntityRef(guid), arrival);
+        foreach (const ref arrival; arrivals)
+            if (arrival.ship.guid in ships)
+                raise(arrival);
+    }
+
+    EntityRef hostCreateShip(uint entry, uint arrival)
+    {
+        import dmangos.clientversion : isWotlk;
+        import dmangos.world.objects : HighGuid, makeGuid;
+
+        if (!isWotlk || shipData is null || shipClock is null || context is null || map is null)
+            return EntityRef.init;
+        const guid = makeGuid(HighGuid.moTransport, entry);
+        if (guid in ships)
+            return EntityRef(guid);
+        if (auto ship = InstanceVessel.create(map, shipData, entry in context.worldData.gameObjectTemplates,
+            arrival, shipClock))
+        {
+            ships[guid] = ship;
+            return EntityRef(guid);
+        }
+        return EntityRef.init;
+    }
+
+    bool hostSailShip(EntityRef ship, uint arrival)
+    {
+        auto found = ship.guid in ships;
+        return found !is null && (*found).depart(arrival);
+    }
+
+    ActionResult hostRemoveShip(EntityRef ship)
+    {
+        auto found = ship.guid in ships;
+        if (found is null)
+            return ActionResult.notHere;
+        (*found).remove();
+        ships.remove(ship.guid);
+        return ActionResult.ok;
+    }
+
+    EntityRef[] hostDeckCrew(EntityRef ship, const(uint)[] entries)
+    {
+        import std.algorithm.searching : canFind;
+
+        auto found = ship.guid in ships;
+        if (found is null || context is null)
+            return null;
+        EntityRef[] crew;
+        const data = context.worldData;
+        foreach (indices; data.creatureCells.get((*found).interior, null))
+            foreach (index; indices)
+            {
+                const ref spawn = data.creatureSpawns[index];
+                if ((spawn.spawnMask & (1u << map.difficulty)) && entries.canFind(spawn.entry))
+                    if (const actor = hostSummonOnDeck(ship, spawn.entry, Location(spawn.x, spawn.y, spawn.z,
+                        spawn.orientation)))
+                        crew ~= actor;
+            }
+        return crew;
+    }
+
+    EntityRef hostSummonOnDeck(EntityRef ship, uint entry, Location at)
+    {
+        auto found = ship.guid in ships;
+        if (found is null || context is null)
+            return EntityRef.init;
+        const offset = Position(at.x, at.y, at.z, at.orientation);
+        auto made = context.summon(map, entry, (*found).onDeck(offset), TempSpawnType.dead, 0, 0);
+        if (made is null)
+            return EntityRef.init;
+        (*found).attach(made, offset);
+        return EntityRef(made.guid);
+    }
+
+    ActionResult hostLandOnDeck(EntityRef ship, EntityRef player, Location at)
+    {
+        auto found = ship.guid in ships;
+        if (found is null || map is null || !player.isPlayer)
+            return ActionResult.notHere;
+        auto unit = map.unit(player.guid);
+        if (!unit || unit.session is null)
+            return ActionResult.notHere;
+        const offset = Position(at.x, at.y, at.z, at.orientation);
+        return (*found).land(unit.session, offset) ? ActionResult.ok : ActionResult.notAllowed;
+    }
+
+    bool hostDeckPosition(EntityRef ship, Location offset, out Location at)
+    {
+        auto found = ship.guid in ships;
+        if (found is null)
+            return false;
+        const p = (*found).onDeck(Position(offset.x, offset.y, offset.z, offset.orientation));
+        at = Location(p.x, p.y, p.z, p.orientation);
+        return true;
+    }
+
+    ActionResult hostTeleportToSpellDestination(EntityRef player, uint spell)
+    {
+        if (context is null || map is null || !player.isPlayer)
+            return ActionResult.notHere;
+        const to = spell in context.worldData.spellTargets;
+        auto unit = map.unit(player.guid);
+        if (to is null || to.map != map.id || !unit || unit.session is null)
+            return ActionResult.notHere;
+        return unit.session.travel.commandTeleport(map.id, to.at, map.instanceId)
+            ? ActionResult.ok : ActionResult.notAllowed;
     }
 
     private void saveAfterEvents(bool checkpoint)

@@ -314,6 +314,14 @@ final class TestInstance : InstanceHost
         did ~= format("start elevator %s", elevator.entry);
         return ActionResult.ok;
     }
+    EntityRef hostCreateShip(uint, uint) { return EntityRef.init; }
+    bool hostSailShip(EntityRef, uint) { return false; }
+    ActionResult hostRemoveShip(EntityRef) { return ActionResult.notHere; }
+    EntityRef[] hostDeckCrew(EntityRef, const(uint)[]) { return null; }
+    EntityRef hostSummonOnDeck(EntityRef, uint, Location) { return EntityRef.init; }
+    ActionResult hostLandOnDeck(EntityRef, EntityRef, Location) { return ActionResult.notHere; }
+    bool hostDeckPosition(EntityRef, Location, out Location) { return false; }
+    ActionResult hostTeleportToSpellDestination(EntityRef, uint) { return ActionResult.notHere; }
     ActionResult hostSignal(EntityRef to, uint id, int value)
     {
         did ~= format("signal %s %s %s", to.entry, tagName(id), value);

@@ -51,6 +51,37 @@ unittest
     assert(secondsLeftAfter(1800, 1) == 1799 && secondsLeftAfter(1, 1) == 0 && secondsLeftAfter(5, 3600) == 0);
 }
 
+/// Its client item-use request and the glyph slot it chose. Part of Spells.
+package(dmangos.world) mixin template ItemSpellRequests()
+{
+    import dmangos.clientversion : isTbc, isWotlk;
+    import dmangos.protocol.spell : ClientUseItem;
+    import dmangos.world.session : Handles, WorldState;
+    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.world.spells.casting : SpellTargets;
+
+    /// The client uses an item: its on-use spell (food, drink, a hearthstone).
+    @Handles(Opcode.CMSG_USE_ITEM, WorldState.inWorld)
+    void handleUseItem(const ClientUseItem request)
+    {
+        scope (exit) { static if (isWotlk) castCount = 0; }
+        static if (isTbc)
+            castCount = request.castCount;
+        static if (isWotlk)
+            glyphSlot = request.glyphSlot; // (3.3.5a: the socket a glyph's effect 74 goes in)
+        SpellTargets targets = request.targets;
+        ulong destinationTransport;
+        static if (isWotlk)
+            destinationTransport = request.destinationTransport;
+        if (!prepareItemTargets(targets, destinationTransport))
+            return;
+        useInventoryItem(me.state.inventory[request.bag, request.slot], targets, handoff: true);
+    }
+
+    /// 3.3.5a: the glyph socket the last item used names (`ClientUseItem.glyphSlot`), for its effect 74.
+    package(dmangos.world) uint glyphSlot;
+}
+
 /// See the module documentation.
 final class ItemUse
 {

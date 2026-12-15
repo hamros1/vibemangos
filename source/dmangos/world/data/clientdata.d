@@ -717,9 +717,11 @@ struct TaxiPathNodeEntry
     float x = 0, y = 0, z = 0;
     uint actionFlag;
     uint delay;
+    static if (isWotlk)
+        uint arrivalEvent, departureEvent;
 }
 
-enum taxiPathNodeFormat = isTbc ? "diiifffiixx" : "diiifffii"; ///
+enum taxiPathNodeFormat = isWotlk ? "diiifffiiii" : isTbc ? "diiifffiixx" : "diiifffii"; ///
 
 /// `TransportAnimation.dbc`: one translation keyframe for a game object template's animation.
 struct TransportAnimationEntry

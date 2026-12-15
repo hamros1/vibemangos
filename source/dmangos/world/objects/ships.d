@@ -109,11 +109,20 @@ final class Ships
         return animation.path;
     }
 
-    /// The current pose of a loaded elevator (local object or replica).
-    package(dmangos.world) bool elevatorPose(Map map_, ulong guid, out Position at, out float maxSpeed)
+    /// The current pose of a loaded elevator or a ship in this copy.
+    package(dmangos.world) bool platformPose(Map map_, ulong guid, out Position at, out float maxSpeed)
     {
+        import dmangos.clientversion : isWotlk;
+        import dmangos.world.objects.transports : raidShipOn;
         import dmangos.world.objects.updatefields;
 
+        static if (isWotlk)
+            if (auto ship = raidShipOn(map_, guid))
+            {
+                at = ship.position;
+                maxSpeed = ship.speed;
+                return true;
+            }
         auto platform = map_.findObject(guid);
         if (platform is null)
             return false;
@@ -127,6 +136,26 @@ final class Ships
         at = path.positionAt(stationary, transportNow());
         maxSpeed = path.maxSpeed;
         return at.isFinite;
+    }
+
+    /// Resolve a client-supplied position relative to a transport in its current raid copy.
+    package(dmangos.world) bool resolveSpellDestination(Map map_, ulong guid, ref float[3] coordinates)
+    {
+        import std.math : abs;
+        import dmangos.world.objects.movement : Position;
+        import dmangos.world.objects.transports : passengerPosition;
+
+        if (!guid || map_ is null || !map_.instanceId)
+            return true;
+        const offset = Position(coordinates[0], coordinates[1], coordinates[2]);
+        Position deck;
+        float speed, facing;
+        if (!offset.isFinite || abs(offset.x) > 100 || abs(offset.y) > 100 || abs(offset.z) > 100
+            || !platformPose(map_, guid, deck, speed))
+            return false;
+        passengerPosition(deck.x, deck.y, deck.z, deck.orientation, offset.x, offset.y, offset.z, 0,
+            coordinates[0], coordinates[1], coordinates[2], facing);
+        return true;
     }
 
     /**

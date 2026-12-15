@@ -1473,6 +1473,7 @@ interface SpellHost
     ActionResult hostInterruptOf(EntityRef who);
     ActionResult hostSetMaxHealth(EntityRef creature, uint health);
     int hostMaxPower(EntityRef who, ubyte power);
+    uint hostRaidShipEntry(EntityRef player);
     bool hostChangeEntryOf(EntityRef creature, uint entry);
     ActionResult hostAiEventOf(EntityRef creature, uint type, EntityRef invoker);
     ActionResult hostStandStateOf(EntityRef creature, StandState state);
@@ -1656,6 +1657,9 @@ struct SpellContext
     int power(EntityRef who, Power kind) { return host.hostPower(who, kind); }
     /// A unit's most power of a kind; -1 if it has none of it or is not here (Mark of Kazzak's share).
     int maxPower(EntityRef who, Power kind) { return host.hostMaxPower(who, kind); }
+
+    /// The entry of the raid ship a player is aboard, or zero when ashore.
+    uint raidShipEntry(EntityRef player) { return host.hostRaidShipEntry(player); }
 
     /// A unit's own model (`UNIT_FIELD_NATIVEDISPLAYID`); 0 if it is not here.
     uint nativeDisplay(EntityRef who) { return host.hostNativeDisplay(who); }
@@ -2006,6 +2010,13 @@ struct InstanceCondition
 struct PlayerEntered
 {
     EntityRef player;
+}
+
+/// A ship of this copy reached a stop with an arrival event in TaxiPathNode.dbc.
+struct ShipArrived
+{
+    EntityRef ship;
+    uint arrival;
 }
 
 /// A player of the copy died (ScriptDev's `OnPlayerDeath`).

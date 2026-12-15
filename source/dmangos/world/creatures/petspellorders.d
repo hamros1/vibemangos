@@ -1,0 +1,60 @@
+/// Requests to cast the active pet or vehicle's spells. Part of Pets.
+module dmangos.world.creatures.petspellorders;
+
+package mixin template PetSpellOrders()
+{
+    import dmangos.clientversion : isWotlk;
+    import dmangos.protocol.combat : aiReaction;
+    import dmangos.protocol.pet : ClientPetCastSpell;
+    import dmangos.protocol.spell : petCastFailed;
+    import dmangos.world.creatures.creature : Creature;
+    import dmangos.world.creatures.petai : PetSpellOrder;
+    import dmangos.world.objects.movement : Position;
+    import dmangos.world.session : Handles, WorldState;
+    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.world.spells.casting : SpellTargets, TargetFlags;
+    import dmangos.world.vehicles.data : vehicleAimRange;
+
+    /// A pet's target, or the spot a driver aims its vehicle at.
+    private void castOrdered(Creature pet, uint spell, ulong target, Position aimed = Position(float.nan))
+    {
+        auto state = petState();
+        if (!state.knows(spell))
+            return;
+        const info = env.worldData.spells.spell(spell);
+        if (info is null || info.isPassive)
+            return;
+        if (!pet.ai.petSpellReady(info))
+            return; // not ready: nothing said (`HandlePetCastSpellOpcode`)
+        const result = !aimed.isFinite ? pet.ai.petCastByCommand(info, target)
+            : pet.position.distanceSq(aimed) <= (vehicleAimRange(*info, env.worldData, env.clientData) + 5) ^^ 2
+            ? pet.ai.petCastAimed(info, aimed) : PetSpellOrder.refused;
+        if (result == PetSpellOrder.started)
+            castSpell(spell);
+        if (result != PetSpellOrder.refused)
+            me.deliver(aiReaction(pet.guid, 2)); // AI_REACTION_HOSTILE
+        else // why not, to the owner (`Spell::SendCastResult` of a pet's cast; 2.4.3 has its own opcode, no cast count)
+        {
+            me.deliver(petCastFailed(spell, pet.ai.castRefusal, info));
+        }
+    }
+
+    /// The client casts a spell from the pet's spellbook.
+    @Handles(Opcode.CMSG_PET_CAST_SPELL, WorldState.inWorld)
+    void handlePetCastSpell(const ClientPetCastSpell request)
+    {
+        const guid = request.guid, spell = request.spell;
+        SpellTargets targets = request.targets;
+        auto pet = ownNamed(guid);
+        if (pet is null || !pet.alive)
+            return;
+        static if (isWotlk) // a vehicle's shot aimed at a spot (its missile's trajectory follows: not read)
+            if ((targets.mask & TargetFlags.destLocation) && !targets.unit)
+            {
+                if (fleet.resolveSpellDestination(me.map, request.destinationTransport, targets.dest))
+                    castOrdered(pet, spell, 0, Position(targets.dest[0], targets.dest[1], targets.dest[2]));
+                return;
+            }
+        castOrdered(pet, spell, targets.unit);
+    }
+}

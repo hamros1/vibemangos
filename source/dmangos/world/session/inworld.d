@@ -883,7 +883,7 @@ private:
         if (state is null)
             return;
         gmSession.checkpointGmSession(full: false); // a toggle just set (by the GM or on the GM) is in the gateway's checkpoint
-        movement.updateElevatorPassenger();
+        movement.updatePlatformPassenger();
         if (state is null)
             return;
         melee.updateMelee(elapsed);

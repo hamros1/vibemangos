@@ -73,6 +73,14 @@ interface InstanceHost
     uint hostInstanceId();
     ActionResult hostDoor(EntityRef door, bool open);
     ActionResult hostStartElevator(EntityRef object);
+    EntityRef hostCreateShip(uint entry, uint arrival);
+    bool hostSailShip(EntityRef ship, uint arrival);
+    ActionResult hostRemoveShip(EntityRef ship);
+    EntityRef[] hostDeckCrew(EntityRef ship, const(uint)[] entries);
+    EntityRef hostSummonOnDeck(EntityRef ship, uint entry, Location at);
+    ActionResult hostLandOnDeck(EntityRef ship, EntityRef player, Location at);
+    bool hostDeckPosition(EntityRef ship, Location offset, out Location at);
+    ActionResult hostTeleportToSpellDestination(EntityRef player, uint spell);
     ActionResult hostSignal(EntityRef to, uint id, int value);
     uint hostPlayerCount();
     void hostLog(string text);
@@ -164,6 +172,39 @@ struct InstanceContext
 
     /// Releases a paused elevator to run on its client animation.
     ActionResult startElevator(EntityRef object) { return host.hostStartElevator(object); }
+
+    /// Put a transport at an arrival in its TaxiPathNode route, on this copy only.
+    EntityRef createShip(uint entry, uint arrival) { return host.hostCreateShip(entry, arrival); }
+
+    /// Sail from the current stop to the next requested arrival in the route.
+    bool sailShip(EntityRef ship, uint arrival) { return host.hostSailShip(ship, arrival); }
+
+    /// Remove a ship and its remaining attached crew from this copy.
+    ActionResult removeShip(EntityRef ship) { return host.hostRemoveShip(ship); }
+
+    /// Summon the named placements from this ship's interior map for this raid difficulty.
+    EntityRef[] deckCrew(EntityRef ship, const(uint)[] entries) { return host.hostDeckCrew(ship, entries); }
+
+    /// Summon a creature at a position relative to the deck.
+    EntityRef summonOnDeck(EntityRef ship, uint entry, Location at) { return host.hostSummonOnDeck(ship, entry, at); }
+
+    /// Return a player to a position on the deck, preserving the ship as their transport.
+    ActionResult landOnDeck(EntityRef ship, EntityRef player, Location at)
+    {
+        return host.hostLandOnDeck(ship, player, at);
+    }
+
+    /// Convert a deck-relative position to this copy's world coordinates.
+    bool deckPosition(EntityRef ship, Location offset, out Location at)
+    {
+        return host.hostDeckPosition(ship, offset, at);
+    }
+
+    /// Move a player to a spell's fixed world-data destination in the current copy.
+    ActionResult teleportToSpellDestination(EntityRef player, uint spell)
+    {
+        return host.hostTeleportToSpellDestination(player, spell);
+    }
 
     /// A `Signal` for a creature's (or game object's) script in the copy.
     ActionResult signal(EntityRef to, uint id, int value = 0) { return host.hostSignal(to, id, value); }

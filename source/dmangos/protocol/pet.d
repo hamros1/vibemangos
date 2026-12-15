@@ -198,6 +198,22 @@ struct ClientPetCastSpell
     static if (isWotlk)
         ubyte castFlags;
     SpellTargets targets;
+
+    static if (isWotlk)
+    {
+        ulong destinationTransport; /// The destination is relative to this object's position.
+
+        static ClientPetCastSpell read(ref ByteReader r)
+        {
+            ClientPetCastSpell request;
+            request.guid = r.read!ulong;
+            request.castCount = r.read!ubyte;
+            request.spell = r.read!uint;
+            request.castFlags = r.read!ubyte;
+            request.targets = SpellTargets.read(r, request.destinationTransport);
+            return request;
+        }
+    }
 }
 
 /// `CMSG_PET_SET_ACTION`: one button set, or two swapped.

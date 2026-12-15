@@ -295,8 +295,8 @@ final class PlayerMovement
         me.map.sendToWatchers(me, movementRelay(opcode, me.state.guid, relayed, extra));
     }
 
-    /// Move a passenger between client heartbeats using the same path as the elevator's mesh.
-    package(dmangos.world) void updateElevatorPassenger()
+    /// Move an elevator or raid ship passenger between client heartbeats.
+    package(dmangos.world) void updatePlatformPassenger()
     {
         import core.time : msecs;
         import std.math : abs;
@@ -304,23 +304,24 @@ final class PlayerMovement
         import dmangos.world.objects.transports : passengerPosition;
 
         auto move = &me.state.movement;
+        const type = highGuidOf(move.transportGuid);
         if (me.map is null || me.travel.teleporting != Teleport.none || !move.has(MovementFlags.onTransport)
-            || highGuidOf(move.transportGuid) != HighGuid.gameObject)
+            || (type != HighGuid.gameObject && !(isWotlk && type == HighGuid.moTransport && me.map.instanceId)))
         {
             alignedElevator = 0;
             return;
         }
 
         const offset = move.transportOffset;
-        Position elevator, current;
+        Position platform, current;
         float maxSpeed;
         if (!offset.isFinite || abs(offset.x) > 100 || abs(offset.y) > 100 || abs(offset.z) > 100
-            || !fleet.elevatorPose(me.map, move.transportGuid, elevator, maxSpeed))
+            || !fleet.platformPose(me.map, move.transportGuid, platform, maxSpeed))
         {
             alignedElevator = 0;
             return;
         }
-        passengerPosition(elevator.x, elevator.y, elevator.z, elevator.orientation,
+        passengerPosition(platform.x, platform.y, platform.z, platform.orientation,
             offset.x, offset.y, offset.z, offset.orientation, current.x, current.y, current.z, current.orientation);
         if (!env.clientData.isValidMapCoord(me.state.mapId, current.x, current.y, current.z, current.orientation))
             return;

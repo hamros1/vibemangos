@@ -793,6 +793,24 @@ mixin template SpellScriptActions()
         return dmangos.world.spells.scriptactions.inCombat(scriptWorld(), who);
     }
 
+    uint hostRaidShipEntry(EntityRef player)
+    {
+        import dmangos.world.objects.movement : MovementFlags;
+        import dmangos.world.objects.transports : raidShipOn;
+
+        auto map = scriptWorld();
+        if (map !is null && player.isPlayer)
+            if (auto unit = map.unit(player.guid))
+                if (auto session = unit.session)
+                {
+                    const ref movement = session.state.movement;
+                    if (movement.has(MovementFlags.onTransport))
+                        if (auto ship = raidShipOn(map, movement.transportGuid))
+                            return ship.entry;
+                }
+        return 0;
+    }
+
     ActionResult hostUnitFlags(EntityRef creature, uint flags, bool set)
     {
         auto h = dmangos.world.spells.scriptactions.creatureHost(scriptWorld(), creature);

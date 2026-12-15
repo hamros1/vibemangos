@@ -16,7 +16,7 @@
 module dmangos.world.objects.transports;
 
 import std.math : PI, atan2, sqrt;
-import dmangos.world.core.map : MapObject;
+import dmangos.world.core.map : Map, MapObject;
 
 /// A point of a ship's path: a `TaxiPathNode.dbc` row.
 struct PathNode
@@ -25,6 +25,7 @@ struct PathNode
     float x = 0, y = 0, z = 0;
     uint actionFlag; /// 1: teleport from here; 2: a stop
     uint delay;      /// seconds waited at a stop
+    uint arrivalEvent; /// a 3.3.5a transport reports this when it reaches the node
 }
 
 /// A path node with its place in the ship's schedule (milliseconds from the start of a round).
@@ -332,12 +333,14 @@ uint mapAt(const KeyFrame[] frames, uint progress, out size_t frame) pure nothro
  */
 final class ShipObject : MapObject
 {
-    import dmangos.world.objects.gameobject : GameObjectTemplate, goStateReady;
+    import dmangos.world.objects.gameobject : GameObjectTemplate, goStateActive, goStateReady;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.objects;
     import dmangos.world.objects.updatefields;
 
     const uint entry;
+    const uint interior; /// The map of its transport-relative creature and game object placements.
+    const float speed;
     UpdateValues values;
     private ulong guid_;
     private Position position_;
@@ -349,6 +352,8 @@ final class ShipObject : MapObject
         import std.math : cos, sin;
 
         entry = t.entry;
+        interior = cast(uint) t.data[6];
+        speed = t.moTransport.moveSpeed;
         guid_ = makeGuid(HighGuid.moTransport, t.entry);
         position_ = at;
         clock_ = clock;
@@ -405,6 +410,28 @@ final class ShipObject : MapObject
         return values;
     }
 
+    package(dmangos.world) void setProgress(uint progress, uint period)
+    {
+        const path = cast(uint)(cast(ulong) progress * ushort.max / period);
+        values.set!GAMEOBJECT_DYN_FLAGS((path << 16) | (values.get!GAMEOBJECT_DYN_FLAGS & ushort.max));
+    }
+
+    package(dmangos.world) void setDocked(uint progress, uint period)
+    {
+        enum uint stopAtCurrentPosition = 0x10;
+        values.addFlags!GAMEOBJECT_DYN_FLAGS(stopAtCurrentPosition);
+        values.set!GAMEOBJECT_STATE(goStateActive);
+        setProgress(progress, period);
+    }
+
+    package(dmangos.world) void setSailing(uint progress, uint period)
+    {
+        enum uint stopAtCurrentPosition = 0x10;
+        values.removeFlags!GAMEOBJECT_DYN_FLAGS(stopAtCurrentPosition);
+        values.set!GAMEOBJECT_STATE(goStateReady);
+        setProgress(progress, period);
+    }
+
     UpdateData appearance(uint) const
     {
         MovementBlock block;
@@ -415,6 +442,16 @@ final class ShipObject : MapObject
         update.addCreate(UpdateType.createObject, guid_, block, values, seenByEveryone);
         return update;
     }
+}
+
+/// A ship on this raid copy, independent of the global transport fleet.
+package(dmangos.world) const(ShipObject) raidShipOn(const Map map, ulong guid)
+{
+    if (map !is null && map.instanceId && guid)
+        foreach (object; map.everywhere)
+            if (object.guid == guid)
+                return cast(const ShipObject) object;
+    return null;
 }
 
 /// The transport clock: the wall clock's milliseconds, cut to 32 bits, as the clients are given it.

@@ -233,9 +233,10 @@ static if (isWotlk)
             auto across = at;
             across.x += 20;
             auto hull = raid.summon(horde ? 37_540 : 37_215, across);
+            raid.run(400.msecs);
             hull.ai.hostSetFaction(14);
             hull.ai.hostReactState(Reaction.passive);
-            raid.run(400.msecs);
+            hull.ai.hostUnitFlags(0x2, false); // The director normally makes the hull attackable at the broadside.
             auto client = &raid.heroes[0];
             client.write(Opcode.CMSG_SPELLCLICK, ClientGuid(cannon.guid));
             raid.listen();

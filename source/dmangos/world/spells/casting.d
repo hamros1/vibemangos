@@ -255,12 +255,19 @@ struct SpellTargets
     /// Reads the targets from a client packet.
     static SpellTargets read(ref ByteReader r)
     {
+        ulong destinationTransport;
+        return read(r, destinationTransport);
+    }
+
+    /// Also returns the destination transport when the action needs its local coordinates resolved on arrival.
+    static SpellTargets read(ref ByteReader r, out ulong destinationTransport)
+    {
         SpellTargets t;
         t.mask = r.read!TargetMask;
         if (t.mask == TargetFlags.self)
             return t;
         static if (isWotlk)
-            return readWotlk(r, t);
+            return readWotlk(r, t, destinationTransport);
         else
         {
         if (t.mask & (TargetFlags.unit | TargetFlags.unitEnemy | (isTbc ? targetFlagMinipet : 0)))
@@ -288,7 +295,7 @@ struct SpellTargets
      * and the locked object's carry none); an item's; each location after the transport it is on (packed); a
      * string (TrinityCore 3.3.5's `SpellCastTargets::Read`/`Write`; the survey, docs/wotlk-survey/2).
      */
-    private static SpellTargets readWotlk(ref ByteReader r, SpellTargets t)
+    private static SpellTargets readWotlk(ref ByteReader r, SpellTargets t, out ulong destinationTransport)
     {
         enum uint objectFlags = TargetFlags.unit | targetFlagMinipet | TargetFlags.gameObject | TargetFlags.corpseEnemy
             | TargetFlags.corpseAlly;
@@ -312,7 +319,7 @@ struct SpellTargets
         }
         if (t.mask & TargetFlags.destLocation)
         {
-            r.readPackedGuid(); // the transport
+            destinationTransport = r.readPackedGuid();
             foreach (ref f; t.dest)
                 f = r.read!float;
         }

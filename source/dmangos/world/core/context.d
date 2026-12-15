@@ -1358,8 +1358,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
 
     private void wireMapScript(InstanceScript script, Map created)
     {
-        script.map = created;
-        script.context = this;
+        script.attachTo(created, this, clientData_, &fleet.transportNow);
         script.spawnObjects = &spawnDungeonObjects;
         script.signalObject = &objectScripts.gameObjectSignalled;
         script.respawnObjectOf = &respawnObjectOfEntry;
