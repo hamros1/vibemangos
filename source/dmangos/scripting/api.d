@@ -1919,7 +1919,6 @@ interface SpellHost
     EntityRef hostTotemOf(EntityRef player, ubyte slot);
     EntityRef hostSightOf(EntityRef player);
     ActionResult hostSeeFrom(EntityRef player, EntityRef eye);
-    uint hostAuraStacks(EntityRef who, uint spell);
     ActionResult hostSetAuraStacks(EntityRef who, uint spell, uint stacks);
     ActionResult hostExtendAura(EntityRef who, uint spell, int ms);
     QuestProgress hostQuestOf(EntityRef player, uint quest);
@@ -2146,8 +2145,6 @@ struct SpellContext
     /// A player sees from `eye` (a unit or object near), or (nothing) from itself again; `notAllowed` while a channel
     /// of its holds its sight (Far Sight, Eyes of the Beast).
     ActionResult seeFrom(EntityRef player, EntityRef eye = EntityRef.init) { return host.hostSeeFrom(player, eye); }
-    /// The stacks of `who`'s aura of `spell` (Ram Fatigue's); 0 if it has none.
-    uint auraStacks(EntityRef who, uint spell) { return host.hostAuraStacks(who, spell); }
     /// `who`'s aura of `spell` takes `stacks` (at most the spell's most); none: it goes.
     ActionResult setAuraStacks(EntityRef who, uint spell, uint stacks)
     {

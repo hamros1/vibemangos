@@ -608,12 +608,6 @@ mixin template SpellScriptActions()
         return dmangos.world.spells.scriptactions.auraCount(scriptWorld(), who, spell);
     }
 
-    uint hostAuraStacks(EntityRef who, uint spell)
-    {
-        auto aura = dmangos.world.spells.scriptactions.auraOf(scriptWorld(), who, spell);
-        return aura is null ? 0 : aura.stacks;
-    }
-
     ActionResult hostSetAuraStacks(EntityRef who, uint spell, uint stacks)
     {
         return dmangos.world.spells.scriptactions.setAuraStacks(scriptWorld(), who, spell, stacks);
@@ -742,7 +736,7 @@ mixin template SpellScriptActions()
         if (auto h = dmangos.world.spells.scriptactions.creatureHost(scriptWorld(), speaker))
             return h.hostSay(entry, target);
         auto p = dmangos.world.spells.scriptactions.playerOf(scriptWorld(), speaker);
-        return p is null ? ActionResult.notHere : p.scriptHooks.sayAsPlayer(entry, target);
+        return p is null ? ActionResult.notHere : p.scriptHooks.sayAsPlayer(entry, target.guid);
     }
 
     ActionResult hostPlayVisual(EntityRef who, uint kit)
