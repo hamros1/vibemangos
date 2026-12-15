@@ -22,16 +22,6 @@ import dmangos.world.combat : MeleeDamage, MeleeHitOutcome, VictimState;
 import dmangos.world.spells.casting : isNextMeleeSwingSpell, SpellMissInfo;
 import dmangos.world.spells : SpellInfo;
 
-/// Arcane Missiles channels used by creature AI and creatures casting the player ranks.
-package(dmangos.world) bool isArcaneMissilesChannel(const ref SpellInfo spell)
-{
-    import std.algorithm.comparison : among;
-
-    return spell.id.among(5143, 5144, 5145, 8416, 8417, 10211, 10212, 15735, 15790, 22272, 25345)
-        && spell.effect[0] == SpellEffect.applyAura && spell.implicitTargetA[0] == ImplicitTarget.caster
-        && spell.casting.applyAuraName[0] == AuraType.periodicTriggerSpell && spell.casting.amplitude[0] > 0;
-}
-
 /// See the module documentation.
 mixin template CreatureCasting()
 {
@@ -48,7 +38,7 @@ mixin template CreatureCasting()
     import dmangos.world.spells.difficulty : forDifficulty;
     import dmangos.world.combat : AttackType, calculateMeleeDamage, hasInArc, MeleeDamage, MeleeHitOutcome;
     import std.typecons : Nullable;
-    import dmangos.world.creatures.casting : isArcaneMissilesChannel;
+    import dmangos.world.spells.casting : isArcaneMissilesChannel;
     import dmangos.world.spells.enemyareas : EnemyAreas;
     import dmangos.world.spells.persistentareas : detachGroundAreas, endPersistentAreas, readGroundAreas,
         updatePersistentAreas, writeGroundAreas;
@@ -1758,10 +1748,13 @@ mixin template CreatureCasting()
         with (s)
         {
             auto caster = spellCaster();
+            const scriptAdjustsWeapon = lore !is null && lore.scriptRuntime.rule(spell.id).adjustsWeaponDamage;
             foreach (i; 0 .. 3)
             {
                 if (spell.effect[i] == SpellEffect.none)
                     continue;
+                if (scriptAdjustsWeapon && isWeaponDamage(spell.effect[i]))
+                    c.areaTargets[i] = cast(uint) reached[i].length;
                 foreach (guid; reached[i])
                 {
                     if (guid in missed || (remotePrimary && guid == target))
@@ -1989,11 +1982,16 @@ mixin template CreatureCasting()
     }
 
     /// A weapon spell's damage to `guid`, its melee roll `d` made at the hit roll: the effect's bonus (or percentage).
-    package(dmangos.world) void weaponSpellDamage(const(SpellInfo)* spell, size_t i, ulong guid, MeleeDamage d, int value)
+    package(dmangos.world) void weaponSpellDamage(const(SpellInfo)* spell, size_t i, ulong guid, MeleeDamage d,
+        int value, uint scriptTargets)
     {
+        import std.algorithm.comparison : max;
+
         auto target = world_.unit(guid);
-        const damage = creatureWeaponSpellDamage(spell.effect[i], d.damage, value, me.values.level,
+        auto damage = creatureWeaponSpellDamage(spell.effect[i], d.damage, value, me.values.level,
             target ? target.fighter.armor : 0);
+        if (scriptTargets && damage <= int.max)
+            damage = cast(uint) max(0, effectDamageScript(spell, i, guid, cast(int) damage, scriptTargets));
         spellDamageTo(spell, guid, damage, -1);
         if (auto other = world_.unit(guid))
             weaponSpellProcs(spell, other, d.outcome, damage);

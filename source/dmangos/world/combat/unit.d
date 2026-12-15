@@ -439,6 +439,19 @@ struct UnitRef
         uint absorbed, wardsAbsorbed; // (3.3.5a's Incanter's Absorption: what a mage's own took)
         Aura[] spent;
         foreach (aura; auras.list)
+        {
+            if (isWotlk && damage && map.world !is null && map.world.scripts.rule(aura.spell.id).absorbsDamageWithMana)
+            {
+                auto values = fields;
+                const mana = values.power(0);
+                const take = min(damage, mana);
+                values.setPower(0, mana - take);
+                damage -= take;
+                absorbed += take;
+                if (take == mana)
+                    spent ~= aura;
+                continue;
+            }
             foreach (i; 0 .. 3)
             {
                 if (damage == 0 || !(aura.effects & (1 << i)) || aura.amount[i] <= 0
@@ -488,6 +501,7 @@ struct UnitRef
                 if (aura.amount[i] <= 0)
                     spent ~= aura;
             }
+        }
         foreach (aura; spent)
         {
             if (kind == UnitKind.player)

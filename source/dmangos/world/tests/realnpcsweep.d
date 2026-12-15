@@ -393,7 +393,7 @@ private final class NpcSweeper
     {
         import std.math : abs, cos, sin, sqrt;
         import dmangos.bytes : ByteReader, ByteWriter;
-        import dmangos.world.creatures.casting : isArcaneMissilesChannel;
+        import dmangos.world.spells.casting : isArcaneMissilesChannel;
         import dmangos.world.creatures.eventai : castForceTargetSelf;
         import dmangos.world.objects.movement : jumpGravity, MovementFlags, MovementInfo;
         import dmangos.world.session.packets : ClientTeleportAck;

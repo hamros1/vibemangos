@@ -176,6 +176,25 @@ private void playerWildSummons(ref Caster caster, Character p, const(SpellInfo)*
     toldOfSummons(p, spell, made);
 }
 
+private void summonSpellEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, int value, ref SpellCast c)
+{
+    import dmangos.world.spells.spawning : summonWildObject;
+
+    if (!c.tryMarkEffectDone(i))
+        return;
+    auto p = caster.character;
+    const effect = spell.effect[i];
+    if (effect == SpellEffect.summonObjectWild)
+        summonWildObject(caster, spell, i, c.targets);
+    else if (p is null)
+        caster.creature.ai.summonBySpell(spell, i, value, c.targets);
+    else if (caster.lore.scripts.rule(spell.id).summonsWildCreature)
+        playerWildSummons(caster, p, spell, i, 1, c);
+    else
+        toldOfSummons(p, spell, p.guardians.summonGuardianEffect(spell, i, value, c.targets, c.triggered,
+            c.castItemEntry, effect == SpellEffect.summon));
+}
+
 /// Player `p`'s spell's script hears of each creature it summoned (`SummonMade`: a coaxed marmot, a land mine).
 private void toldOfSummons(C)(Character p, const(SpellInfo)* spell, C[] made)
 {
@@ -969,7 +988,7 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
                 p.spells.weaponSpellDamage(spell, i, victim, value);
         }
         else if (auto d = target in c.weaponRolls)
-            ai.weaponSpellDamage(spell, i, target, *d, value);
+            ai.weaponSpellDamage(spell, i, target, *d, value, c.areaTargets[i]);
         break;
     case SpellEffect.heal: // SPELL_EFFECT_HEAL
     {
@@ -1255,19 +1274,7 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
     }
     case SpellEffect.summonGuardian, SpellEffect.summon, SpellEffect.summonObjectWild: // SPELL_EFFECT_SUMMON_GUARDIAN,
         // _SUMMON, _SUMMON_OBJECT_WILD (`dmangos.world.creatures.guardians`): once a cast, whatever its targets
-        if (!c.tryMarkEffectDone(i))
-            break;
-        if (effect == SpellEffect.summonObjectWild)
-        {
-            import dmangos.world.spells.spawning : summonWildObject;
-
-            summonWildObject(caster, spell, i, c.targets);
-        }
-        else if (p is null)
-            ai.summonBySpell(spell, i, value, c.targets);
-        else
-            toldOfSummons(p, spell, p.guardians.summonGuardianEffect(spell, i, value, c.targets, c.triggered,
-                c.castItemEntry, effect == SpellEffect.summon));
+        summonSpellEffect(caster, spell, i, value, c);
         break;
     case SpellEffect.summonPossessed: // SPELL_EFFECT_SUMMON_POSSESSED: a creature the caster becomes (Eye of Kilrogg)
         if (c.tryMarkEffectDone(i))

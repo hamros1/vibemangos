@@ -9,7 +9,7 @@ mkdir -p "$output"
 with_build_lock make -s -C thirdparty
 mapfile -t sources < <(rg --files source -g '*.d' -g '!**/main.d' -g '!**/world/tests/**' -g '!**/testrunner.d' | sort)
 flags=(-version=Have_dmangos -version=ClientWotlk -Isource)
-test_sources=(source/dmangos/world/tests/{wrathbasics,wrathnaxxramas}.d
+test_sources=(source/dmangos/world/tests/{wrathbasics,wrathnaxxramas,wrathicecrown}.d
               source/dmangos/world/tests/{realscriptkit_raids,realspelltests,testclient,testdata}.d
               source/dmangos/testrunner.d)
 
@@ -23,5 +23,5 @@ if ! with_build_lock dmd -c "${flags[@]}" -of="$output/core.o" "${sources[@]}" >
     exit 1
 fi
 
-DMANGOS_TEST_MODULES=dmangos.world.tests.wrathbasics,dmangos.world.tests.wrathnaxxramas \
+DMANGOS_TEST_MODULES=dmangos.world.tests.wrathbasics,dmangos.world.tests.wrathnaxxramas,dmangos.world.tests.wrathicecrown \
     "$output/test"

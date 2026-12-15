@@ -307,7 +307,11 @@ final class InstanceScript : InstanceHost
     private InstanceContext instanceContext()
     {
         auto result = InstanceContext(this);
-        result.heroic = map !is null && map.heroic;
+        if (map !is null)
+        {
+            result.heroic = map.heroic;
+            result.difficulty_ = map.difficulty;
+        }
         return result;
     }
 

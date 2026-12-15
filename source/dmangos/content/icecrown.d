@@ -1,0 +1,476 @@
+/// Icecrown Citadel (map 631). The lower spire and its first encounter.
+module dmangos.content.icecrown;
+
+import dmangos.clientversion : isWotlk;
+import dmangos.scripting;
+import dmangos.scripting.encounter : between, retry;
+
+static if (isWotlk)
+{
+    private enum uint npcMarrowgar = 36_612, npcColdflame = 36_672;
+    private enum uint marrowgarEntrance = 201_857, icewallWest = 201_910, icewallEast = 201_911;
+    package enum uint npcDeathwhisper = 36_855;
+    private enum uint oratoryEntrance = 201_563;
+    private enum uint boneSlice = 69_055, boneSlice25 = 70_814, boneStorm = 69_076, icePulse = 69_147;
+    private enum uint spikes = 69_057, spikes25 = 70_826, spikesHeroic = 72_088, spikes25Heroic = 72_089;
+    private enum uint impaled = 69_065, rideSpike = 46_598, coldflame = 69_140, stormFlame = 72_705;
+    private enum uint[3] spikeSummons = [69_062, 72_669, 72_670];
+    private enum uint marrowgarWelcome = 38_508;
+    package enum Tag raidMode = tag!"icecrown.mode", marrowgarState = tag!"icecrown.marrowgar",
+        deathwhisperState = tag!"icecrown.deathwhisper", deathwhisperIntro = tag!"icecrown.deathwhisper_intro";
+    private enum Tag
+        marrowgarGreeting = tag!"icecrown.marrowgar_greeting", sliceSoak = tag!"icecrown.marrowgar_slice_soak";
+
+    immutable SpellRule[] spellRules = [
+        SpellRule(boneStorm, pulsesOnCreature: true),
+        SpellRule(boneSlice, adjustsWeaponDamage: true),
+        SpellRule(boneSlice25, adjustsWeaponDamage: true),
+        SpellRule(spikeSummons[0], summonsWildCreature: true),
+        SpellRule(spikeSummons[1], summonsWildCreature: true),
+        SpellRule(spikeSummons[2], summonsWildCreature: true),
+    ];
+
+    @instance("wrath_icecrown_citadel")
+    struct IcecrownCitadel
+    {
+        EncounterState marrowgar;
+        bool greeted;
+        @transient EntityRef boss;
+        @transient EntityRef[3] doors;
+        EncounterState deathwhisper;
+        bool sermonStarted;
+        @transient EntityRef lady, oratory;
+
+        void on(ref InstanceContext copy, const ref Restored e)
+        {
+            if (copy.entryKilled(npcMarrowgar))
+                marrowgar = EncounterState.done;
+            else if (marrowgar == EncounterState.inProgress)
+                marrowgar = EncounterState.notStarted;
+            if (copy.entryKilled(npcDeathwhisper))
+                deathwhisper = EncounterState.done;
+            else if (deathwhisper == EncounterState.inProgress)
+                deathwhisper = EncounterState.notStarted;
+        }
+
+        void on(ref InstanceContext copy, const ref CreatureLoaded e)
+        {
+            if (e.creature.entry == npcMarrowgar && !e.summoned)
+                boss = e.creature;
+            if (e.creature.entry == npcDeathwhisper && !e.summoned)
+                lady = e.creature;
+        }
+
+        void on(ref InstanceContext copy, const ref ObjectLoaded e)
+        {
+            switch (e.object.entry)
+            {
+            case marrowgarEntrance: doors[0] = e.object; break;
+            case icewallWest: doors[1] = e.object; break;
+            case icewallEast: doors[2] = e.object; break;
+            case oratoryEntrance: oratory = e.object; break;
+            default: return;
+            }
+            updateDoors(copy);
+        }
+
+        private void updateDoors(ref InstanceContext copy)
+        {
+            if (doors[0])
+                copy.door(doors[0], marrowgar != EncounterState.inProgress);
+            foreach (door; doors[1 .. $])
+                if (door)
+                    copy.door(door, marrowgar == EncounterState.done);
+            if (oratory)
+                copy.door(oratory, deathwhisper != EncounterState.inProgress);
+        }
+
+        void on(ref InstanceContext copy, const ref Signal e)
+        {
+            if (e.id == marrowgarGreeting && !greeted && copy.alive(boss))
+            {
+                greeted = true;
+                copy.sayText(boss, marrowgarWelcome);
+                return;
+            }
+            if (e.id == deathwhisperIntro && !sermonStarted && copy.alive(lady)
+                && deathwhisper == EncounterState.notStarted)
+            {
+                sermonStarted = true;
+                copy.signal(lady, deathwhisperIntro);
+                return;
+            }
+            const state = cast(EncounterState) e.value;
+            if (e.id == marrowgarState && e.from == boss && marrowgar != EncounterState.done)
+                marrowgar = state;
+            else if (e.id == deathwhisperState && e.from == lady && deathwhisper != EncounterState.done)
+                deathwhisper = state;
+            else
+                return;
+            updateDoors(copy);
+            if (state == EncounterState.done)
+            {
+                copy.bindPlayers();
+                copy.checkpoint();
+            }
+        }
+
+        void on(ref InstanceContext copy, const ref Asked e)
+        {
+            if (e.id == raidMode)
+                copy.answer(copy.difficulty);
+            else if (e.id == marrowgarState)
+                copy.answer(marrowgar);
+            else if (e.id == deathwhisperState)
+                copy.answer(deathwhisper);
+        }
+    }
+
+    @areaTrigger("icecrown_marrowgar_entrance")
+    struct MarrowgarEntrance
+    {
+        void on(ref AreaTriggerContext at, const ref TriggerEntered e)
+        {
+            at.signalDungeon(marrowgarGreeting);
+        }
+    }
+
+    @creature("boss_wrath_lord_marrowgar")
+    struct Marrowgar
+    {
+        enum Step : ubyte { slice, spike, flame, storm, stormMove, stormEnd, berserk, boundary }
+        Schedule!Step steps;
+        EntityRef[3] protectedFromSpikes;
+        bool storming;
+        ubyte mode, stormMovesLeft;
+        Location home;
+
+        void on(ref CreatureContext me, const ref Spawned e)
+        {
+            home = me.location;
+        }
+
+        void on(ref CreatureContext me, const ref EnteredCombat e)
+        {
+            mode = cast(ubyte) me.askDungeon(raidMode);
+            me.signalDungeon(marrowgarState, EncounterState.inProgress);
+            me.sayText(37_684);
+            me.zoneCombat();
+            steps.after(Step.slice, 10.seconds);
+            steps.after(Step.spike, 15.seconds);
+            steps.every(Step.flame, 5.seconds);
+            steps.after(Step.storm, between(me, 45_000, 50_000));
+            steps.after(Step.berserk, 10 * 60.seconds);
+            steps.every(Step.boundary, 2.seconds);
+        }
+
+        void on(ref CreatureContext me, const ref Signal e)
+        {
+            if (e.id != sliceSoak || e.from != me.self || !e.value)
+                return;
+            foreach (ref slot; protectedFromSpikes)
+                if (!slot)
+                {
+                    slot = EntityRef(cast(uint) e.value);
+                    break;
+                }
+        }
+
+        void on(ref CreatureContext me, const ref CreatureCastFinished e)
+        {
+            switch (e.spell)
+            {
+            case spikes, spikes25, spikesHeroic, spikes25Heroic:
+                impalePlayers(me);
+                break;
+            case boneStorm:
+                beginStorm(me);
+                break;
+            case coldflame, stormFlame:
+                sendFlames(me);
+                break;
+            default:
+                break;
+            }
+        }
+
+        private void impalePlayers(ref CreatureContext me)
+        {
+            import std.algorithm.searching : canFind;
+
+            static immutable uint[3] lines = [37_695, 37_696, 37_693];
+            EntityRef[25] nearby;
+            EntityRef[25] candidates;
+            uint count;
+            foreach (player; nearby[0 .. me.playersNear(75, nearby[])])
+                if (player != me.victim && !protectedFromSpikes[].canFind(player) && !me.hasAura(player, impaled))
+                    candidates[count++] = player;
+            const requested = (mode & 1) ? 3 : 1;
+            bool impaledSomeone;
+            foreach (i; 0 .. requested)
+            {
+                if (!count)
+                    break;
+                const selected = me.random(count);
+                const player = candidates[selected];
+                candidates[selected] = candidates[--count];
+                impaledSomeone |= me.castAs(player, spikeSummons[i], player, triggered: true) == ActionResult.ok;
+            }
+            if (impaledSomeone)
+                me.sayText(lines[me.random(cast(uint) lines.length)]);
+        }
+
+        private void sendFlames(ref CreatureContext me)
+        {
+            import std.math : atan2, cos, sin, PI;
+
+            const origin = me.location;
+            if (storming)
+            {
+                foreach (ray; 0 .. 4)
+                {
+                    Location at = origin;
+                    at.orientation += ray * cast(float) (PI / 2);
+                    at.x += 5 * cos(at.orientation);
+                    at.y += 5 * sin(at.orientation);
+                    me.summon(npcColdflame, at, 12_000);
+                }
+                return;
+            }
+            auto target = me.selectTarget(Pick.random, PickFilter.player | PickFilter.notVictim | PickFilter.notInMelee);
+            if (!target)
+                target = me.victim;
+            Location there;
+            if (!target || !me.locationOf(target, there))
+                return;
+            Location at = origin;
+            at.orientation = atan2(there.y - at.y, there.x - at.x);
+            at.x += 15 * cos(at.orientation);
+            at.y += 15 * sin(at.orientation);
+            me.summon(npcColdflame, at, 12_000);
+        }
+
+        private void beginStorm(ref CreatureContext me)
+        {
+            storming = true;
+            me.sayText(36_554);
+            me.melee(on: false);
+            me.combatMovement(on: false);
+            const duration = (mode & 1) ? 30.seconds : 20.seconds;
+            steps.cancel(Step.slice);
+            steps.after(Step.stormEnd, duration);
+            stormMovesLeft = 2;
+            steps.after(Step.stormMove, duration / 3);
+            moveStorm(me);
+        }
+
+        private void moveStorm(ref CreatureContext me)
+        {
+            auto target = me.selectTarget(Pick.random, PickFilter.player | PickFilter.notVictim);
+            if (!target)
+                target = me.victim;
+            Location at;
+            if (target && me.locationOf(target, at))
+                me.moveNow(at, 1);
+        }
+
+        private void endStorm(ref CreatureContext me)
+        {
+            storming = false;
+            steps.cancel(Step.stormMove);
+            me.removeAura(me.self, boneStorm);
+            me.melee(on: true);
+            me.combatMovement(on: true);
+        }
+
+        void on(ref CreatureContext me, Step step)
+        {
+            final switch (step)
+            {
+            case Step.slice:
+                if (me.inMeleeReach(me.victim))
+                {
+                    protectedFromSpikes[] = EntityRef.init;
+                    me.castSpell(boneSlice, me.victim);
+                }
+                steps.after(step, 2.seconds);
+                break;
+            case Step.spike:
+                if (!storming || (mode & 2))
+                    me.castSelf(spikes);
+                steps.after(step, between(me, 15_000, 20_000));
+                break;
+            case Step.flame:
+                me.castSelf(storming ? stormFlame : coldflame);
+                break;
+            case Step.storm:
+                if (me.castSelf(boneStorm) == ActionResult.ok)
+                {
+                    me.sayText(36_553);
+                    steps.after(step, between(me, 90_000, 95_000));
+                }
+                else
+                    steps.after(step, retry);
+                break;
+            case Step.stormMove:
+                moveStorm(me);
+                if (--stormMovesLeft)
+                    steps.after(step, (mode & 1) ? 10.seconds : 6_666.msecs);
+                break;
+            case Step.stormEnd:
+                endStorm(me);
+                steps.after(Step.slice, 10.seconds);
+                if (!(mode & 2))
+                    steps.after(Step.spike, 15.seconds);
+                break;
+            case Step.berserk:
+                me.sayText(37_690);
+                me.castSelf(26_662, triggered: true);
+                break;
+            case Step.boundary:
+                if (me.location.distanceSq2d(home) > 95 * 95)
+                    me.evade();
+                break;
+            }
+        }
+
+        void on(ref CreatureContext me, const ref Reset e)
+        {
+            steps.clear();
+            protectedFromSpikes[] = EntityRef.init;
+            endStorm(me);
+            me.signalDungeon(marrowgarState, EncounterState.failed);
+        }
+
+        void on(ref CreatureContext me, const ref Died e)
+        {
+            steps.clear();
+            me.sayText(37_688);
+            me.signalDungeon(marrowgarState, EncounterState.done);
+        }
+
+        void on(ref CreatureContext me, const ref KilledUnit e)
+        {
+            if (e.victim.isPlayer)
+                me.sayText(me.random(2) ? 37_686 : 37_687);
+        }
+    }
+
+    @creature("npc_wrath_bone_spike")
+    struct BoneSpike
+    {
+        enum Step : ubyte { check }
+        Schedule!Step steps;
+
+        void on(ref CreatureContext me, const ref Spawned e)
+        {
+            me.melee(on: false);
+            me.reactState(Reaction.passive);
+            me.combatMovement(on: false);
+            const passenger = me.owner;
+            if (!passenger.isPlayer || !me.healthOf(passenger))
+            {
+                me.despawn();
+                return;
+            }
+            me.castSpell(impaled, passenger, triggered: true);
+            me.castAs(passenger, rideSpike, me.self, triggered: true);
+            steps.every(Step.check, 500.msecs);
+        }
+
+        void on(ref CreatureContext me, Step step)
+        {
+            if (me.askDungeon(marrowgarState) != EncounterState.inProgress || !me.healthOf(me.owner)
+                || !me.hasAura(me.owner, impaled))
+            {
+                me.removeAura(me.owner, impaled);
+                me.despawn();
+            }
+        }
+
+        void on(ref CreatureContext me, const ref Died e)
+        {
+            me.removeAura(me.owner, impaled);
+            me.despawn(500);
+        }
+
+        void on(ref CreatureContext me, const ref Unsummoned e)
+        {
+            me.removeAura(me.owner, impaled);
+        }
+    }
+
+    @creature("npc_wrath_coldflame")
+    struct Coldflame
+    {
+        enum Step : ubyte { advance }
+        Schedule!Step steps;
+
+        void on(ref CreatureContext me, const ref Spawned e)
+        {
+            me.reactState(Reaction.passive);
+            me.castSelf(icePulse, triggered: true);
+            steps.every(Step.advance, 500.msecs);
+        }
+
+        void on(ref CreatureContext me, Step step)
+        {
+            import std.math : cos, sin;
+
+            if (me.askDungeon(marrowgarState) != EncounterState.inProgress)
+            {
+                me.despawn();
+                return;
+            }
+            auto at = me.location;
+            at.x += 5 * cos(at.orientation);
+            at.y += 5 * sin(at.orientation);
+            me.teleport(at);
+            me.castSelf(icePulse, triggered: true);
+        }
+    }
+
+    @spell("spell_icecrown_marrowgar_bone_slice")
+    @spellIds(boneSlice, boneSlice25)
+    struct BoneSlice
+    {
+        void on(ref SpellContext it, const ref EffectDamage e)
+        {
+            if (e.target.isPlayer)
+                it.signal(e.caster, sliceSoak, cast(int) e.target.guid);
+            if (e.targets > 1)
+                it.setAmount(e.value / cast(int) e.targets);
+        }
+    }
+
+    @spell("spell_icecrown_marrowgar_bone_storm_damage")
+    @spellIds(69_075, 70_834, 70_835, 70_836)
+    struct BoneStormDamage
+    {
+        void on(ref SpellContext it, const ref EffectDamage e)
+        {
+            import std.algorithm.comparison : max;
+            import std.math : sqrt;
+
+            const distance = sqrt(it.location(e.caster).distanceSq2d(it.location(e.target)));
+            it.setAmount(cast(int) (e.value / max(1.0f, sqrt(distance))));
+        }
+    }
+
+    @spell("spell_icecrown_coldflame_damage")
+    @spellIds(69_146, 70_823, 70_824, 70_825)
+    struct ColdflameDamage
+    {
+        void on(ref SpellContext it, const ref TargetChecked e)
+        {
+            if (it.hasAura(e.target, impaled))
+                it.exclude();
+        }
+
+        void on(ref SpellContext it, const ref AuraApplied e)
+        {
+            if (it.hasAura(e.target, impaled))
+                it.removeAura(e.target, it.spellId);
+        }
+    }
+}

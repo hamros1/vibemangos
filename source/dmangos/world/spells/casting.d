@@ -21,6 +21,16 @@ import dmangos.world.objects.movement : Position;
 /// a failure.
 
 /// (3.3.5a renumbered every reason: its client's `SPELL_FAILED_*`, baaronz/decomp Magic/Types.h; training points and
+/// Arcane Missiles channels used by creature AI and creatures casting the player ranks.
+package(dmangos.world) bool isArcaneMissilesChannel(const ref SpellInfo spell)
+{
+    import std.algorithm.comparison : among;
+
+    return spell.id.among(5143, 5144, 5145, 8416, 8417, 10211, 10212, 15735, 15790, 22272, 25345)
+        && spell.effect[0] == SpellEffect.applyAura && spell.implicitTargetA[0] == ImplicitTarget.caster
+        && spell.casting.applyAuraName[0] == AuraType.periodicTriggerSpell && spell.casting.amplitude[0] > 0;
+}
+
 /// too many skills are gone, its "unknown" instead.)
 enum SpellCastResult : ubyte
 {
