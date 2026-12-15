@@ -769,10 +769,6 @@ private void wotlkEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, u
         if (p !is null && spell.implicitTargetA[i] == targetBehind && targets.unit)
             p.effects.chargeEffect(spell, targets.unit, Yes.behind);
         break;
-    case SpellEffect.pullTowardsDest:
-        static if (isWotlk)
-            pullTowardsDestination(caster, spell, i, target, targets);
-        break;
     case SpellEffect.castButton: // SPELL_EFFECT_CAST_BUTTON: Call of the Elements (`EffectHandlers.castButtons`)
         p.effects.castButtons(spell, i);
         break;
@@ -1135,7 +1131,7 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
             SpellEffect.milling, SpellEffect.createRandomItem, SpellEffect.enchantItemPrismatic, SpellEffect.killCredit,
             SpellEffect.redirectThreat, SpellEffect.applyGlyph, SpellEffect.talentSpecCount, SpellEffect.castButton,
             SpellEffect.talentSpecSelect, SpellEffect.activateRune, SpellEffect.applyAreaAuraEnemy, SpellEffect.jumpDest,
-            SpellEffect.titanGrip, SpellEffect.unlearnSpecialization, SpellEffect.pullTowardsDest:
+            SpellEffect.titanGrip, SpellEffect.unlearnSpecialization:
         applyTbcEffect(caster, spell, i, target, value, c.targets);
         break;
     case SpellEffect.triggerSpellWithValue, SpellEffect.triggerSpell2: // 2.4.3: as `triggerSpell`
@@ -1323,6 +1319,12 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
     case SpellEffect.pullTowards:
         pullTowards(caster, spell, i, target);
         break;
+    static if (isWotlk)
+    {
+    case SpellEffect.pullTowardsDest:
+        pullTowardsDestination(caster, spell, i, target, c.targets);
+        break;
+    }
     case SpellEffect.none:
         break;
     // Not done by any caster's cast: `doneBy` returned before the switch.
