@@ -65,6 +65,8 @@ private void shartuul(WorldData d, ClientData c)
         "Smash Shield at its own button (the seventh control spell)");
     foreach (blow; 0 .. 8)
     {
+        if (!shield.alive) // (broken early by a blow's crit: as the eighth)
+            break;
         creatureCasts(p, degrader, 40_222, shield.guid); // Smash Shield
         foreach (t; 0 .. 10)
             p.tick();

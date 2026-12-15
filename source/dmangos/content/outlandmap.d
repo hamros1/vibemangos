@@ -28,7 +28,11 @@ struct OutlandMap
         villages.signal(w, e);
     }
 
-    void on(ref WorldMapContext w, const ref CreatureDied e) { bashir.on(w, e); }
+    void on(ref WorldMapContext w, const ref CreatureDied e)
+    {
+        shartuul.on(w, e);
+        bashir.on(w, e);
+    }
     void on(ref WorldMapContext w, const ref Asked e) { villages.asked(w, e); }
     void on(ref WorldMapContext w, const ref InstanceCondition e) { villages.condition(w, e); }
 }

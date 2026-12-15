@@ -1,8 +1,9 @@
 /**
  * Shartuul's Transporter (Blade's Edge Mountains, Ogri'la's demon-possessing event): the Crystalforged Darkrune
- * possesses the Felguard Degrader; its Smash Shield, eight times, breaks the warp-gate's shield while fel imps and
- * felhounds of the platform, turned and sent by the Legion Ring's lightning, fall on it; Overseer Shartuul's
- * whispers; the Doomguard Punisher comes for it and, brought down, takes the possession over (Possession Transfer);
+ * possesses the Felguard Degrader; its Smash Shield, eight times (or fewer, its damage high), breaks the warp-gate's
+ * shield while fel imps and felhounds of the platform, turned and sent by the Legion Ring's lightning, fall on it;
+ * Overseer Shartuul's whispers; the Doomguard Punisher comes for it and, brought down, takes the possession over
+ * (Possession Transfer);
  * eight waves of gan'arg and mo'arg in three groups, the Shivan Assassin with the last, who comes for the Punisher and
  * takes it over in turn; then the warp-gate's lightning, Shartuul himself, his Eye of Shartuul, Dreadmaw out of the
  * fel cannon, the Fel Eye Stalks his Touch of Madness wakes, and his own fight. The demon dead in a wave or out of the
@@ -181,6 +182,16 @@ struct ShartuulEvent
             side = s;
         }
         return true;
+    }
+
+    /// The warp-gate's shield broken before its eighth blow (Smash Shield's 27,287 damage, a blow's crit): as its
+    /// eighth.
+    void on(ref WorldMapContext w, const ref CreatureDied e)
+    {
+        if (e.creature != shield || (phase != ShartuulPhase.possessed && phase != ShartuulPhase.degraderAdds))
+            return;
+        shieldHits = 7;
+        smash(w);
     }
 
     /// The Degrader's Smash Shield struck the warp-gate's shield: an eighth of it gone; the first begins the event,
