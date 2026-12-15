@@ -48,7 +48,7 @@ struct AuraCast
 /**
  * The amounts of `spell`'s aura effects among `effects` as `caster` casts them, and their duration: each rolled (or a
  * cast's own) with the caster's modifiers (`Caster.effectAmount`), its class rules' (Rip's and Rupture's attack
- * power), its spell power over time (each tick its coefficient's share), a 3.3.5a shield's, and `SPELLMOD_DOT` on
+ * power), its spell power over time (each tick its coefficient's share), a shield's, and `SPELLMOD_DOT` on
  * damage over time.
  */
 AuraCast auraCast(ref Caster caster, const(SpellInfo)* spell, ubyte effects)
@@ -85,9 +85,11 @@ AuraCast auraCast(ref Caster caster, const(SpellInfo)* spell, ubyte effects)
             if (done > 0)
                 a.values[j] += cast(int)(done * caster.coefficient(spell, j));
         }
-    // 3.3.5a: a shield its spell power's share (`bonusCoefficient`: Sacred Shield's Spell.dbc, Power Word: Shield's
-    // and the mages' and warlocks' by script); a priest's or paladin's its healing power
-    static if (isWotlk)
+    static if (isTbc && !isWotlk)
+        if (isAuraEffect(spell, 0, effects) && (spell.id == 974 || spell.id == 32593 || spell.id == 32594))
+            a.values[0] += cast(int)(caster.healingPower() * caster.coefficient(spell, 0));
+    // A priest's or paladin's absorb uses healing power. A mage's or warlock's uses the spell's school.
+    static if (isTbc)
         foreach (j; 0 .. 3)
             if (isAuraEffect(spell, j, effects) && (spell.casting.applyAuraName[j] == AuraType.schoolAbsorb
                     || spell.casting.applyAuraName[j] == AuraType.manaShield))

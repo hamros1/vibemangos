@@ -100,7 +100,26 @@ private int checkClient(ClientData c)
         assert(meleeChances(input).shieldBlock == 107, "(40 shield + 23 flat + 20 from strength) at 130%");
     }
     checkSpellBonusFields(c, spells, casts);
+    static if (!imported!"dmangos.clientversion".isWotlk)
+        checkShieldCoefficients(c, spells, casts);
     return 0;
+}
+
+version (ClientTbc)
+private void checkShieldCoefficients(const ClientData client,
+    const imported!"dmangos.world.spells".SpellRow[uint] spells,
+    const imported!"dmangos.world.spells".SpellCastRow[uint] casts)
+{
+    import dmangos.world.spells.casting : bonusCoefficient;
+    import std.math : abs;
+
+    foreach (id, expected; [25218u: 0.3f, 33405u: 0.3f, 27128u: 0.3f, 32796u: 0.3f, 28610u: 0.3f,
+            27131u: 0.56f, 32594u: 0.286f, 974u: 0.26557f, 379u: 0.0f])
+    {
+        auto spell = spells[id].toInfo();
+        spell.casting = casts[id].toInfo();
+        assert(abs(bonusCoefficient(spell, 0, client, 70) - expected) < 0.0001f);
+    }
 }
 
 /// Recompute a player's sheet through its normal stat refresh, with this client's actual talent records.
@@ -183,6 +202,7 @@ version (ClientTbc)
         import dmangos.world.tests.realrules_sethekk : checkSethekk;
         import dmangos.world.tests.realrules_shadowlabyrinth : checkShadowLabyrinth;
         import dmangos.world.tests.realrules_classicchanges : checkClassicChanges;
+        import dmangos.world.tests.realrules_classspells : checkClassSpells;
         import dmangos.world.tests.realrules_karazhan : checkKarazhan;
         import dmangos.world.tests.realrules_gruulslair : checkGruulsLair;
         import dmangos.world.tests.realrules_magtheridonslair : checkMagtheridonsLair;
@@ -216,6 +236,7 @@ version (ClientTbc)
             "slavepens": &checkSlavePens, "underbog": &checkUnderbog, "steamvault": &checkSteamvault,
             "manatombs": &checkManaTombs, "auchenai": &checkAuchenai, "sethekk": &checkSethekk,
             "shadowlabyrinth": &checkShadowLabyrinth, "classicchanges": &checkClassicChanges,
+            "classspells": &checkClassSpells,
             "karazhan": &checkKarazhan, "gruulslair": &checkGruulsLair,
             "magtheridonslair": &checkMagtheridonsLair, "serpentshrine": &checkSerpentshrine,
             "theeye": &checkTheEye, "blacktemple": &checkBlackTemple, "hyjal": &checkHyjal,

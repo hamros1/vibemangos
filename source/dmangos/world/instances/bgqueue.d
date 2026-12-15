@@ -204,6 +204,9 @@ bool levelAllowed(const ref BattlegroundTemplate t, uint level) pure nothrow @no
 /// See the module documentation.
 final class BattlegroundQueue
 {
+    import dmangos.world.instances.ratedarenaqueue : RatedArenaQueue;
+
+    mixin RatedArenaQueue;
     /// Sends a packet to a player, on the node it was last heard from (if not found nearer).
     void delegate(ulong guid, ushort node, Opcode opcode, const(ubyte)[] body_) deliver;
     /// Looks up the player's current node, including any move since its last queue command.
@@ -456,6 +459,8 @@ final class BattlegroundQueue
             if (copy.random)
                 randomCopies ~= SavedMapEpoch(copy.instance, copy.randomBracket);
         encode(bytes, randomCopies);
+        const closedRealms = ratedSeasonClosed.keys;
+        encode(bytes, closedRealms);
         return bytes;
     }
 
@@ -541,6 +546,14 @@ final class BattlegroundQueue
                 copy.random = true;
                 copy.randomBracket = cast(ubyte) r.epoch;
             }
+        ratedSeasonClosed = null;
+        if (bytes.length)
+        {
+            uint[] offseason;
+            decode(bytes, offseason);
+            foreach (realm; offseason)
+                ratedSeasonClosed[realm] = true;
+        }
         foreach (ref lost; state.lost)
             lostNodes[lost.key] = now + lost.deadline.hnsecs;
         waitTimes = state.waitTimes_;
@@ -617,6 +630,7 @@ final class BattlegroundQueue
         ok = 0,
         memberAlreadyInQueue = 6,
         allQueuesUsed = 8,
+        arenaSeasonClosed = 255, /// Handled by the arena battlemaster before a wire error is sent.
         inRandomQueue = 14,  /// 3.3.5a: "Can't do that while in a Random Battleground queue" (TrinityCore 3.3.5's
         inOtherQueue = 15,   /// ERR_IN_RANDOM_BG, ERR_IN_NON_RANDOM_BG, negated in SMSG_GROUP_JOINED_BATTLEGROUND)
     }
@@ -705,6 +719,8 @@ final class BattlegroundQueue
         const t = type in templates;
         if (t is null || team > 1 || players.length == 0 || !arenaType)
             return JoinError.ok;
+        if (rated && (cast(uint)(players[0] >> 32) in ratedSeasonClosed))
+            return JoinError.arenaSeasonClosed;
         foreach (p; players)
         {
             if (slotOf(p, type, arenaType) >= 0)
@@ -746,43 +762,6 @@ final class BattlegroundQueue
         updateArena(g.bracket, arenaType, rated);
         return JoinError.ok;
       }
-    }
-
-    /**
-     * Whether a rated team may not change its roster: its group is waiting (until its last player leaves or accepts
-     * the invitation), or it is in a rated match still running (until the match's copy closes, after its rating).
-     */
-    bool arenaTeamQueued(uint realm, uint team) const
-    {
-        static if (isTbc)
-            return ratedTeamWaiting(waiting[BattlegroundType.allArenas], realm, team)
-                || ratedTeamFighting(running, realm, team);
-        else
-            return false;
-    }
-
-    private static bool ratedTeamFighting(const Running[uint] copies, uint realm, uint team)
-    {
-        if (!team)
-            return false;
-        foreach (ref copy; copies)
-            if (copy.arena.rated)
-                foreach (side; 0 .. 2)
-                    if (copy.arena.teams[side] == team && copy.arena.realms[side] == realm)
-                        return true;
-        return false;
-    }
-
-    private static bool ratedTeamWaiting(const ref Waiting[][2][bracketCount] brackets, uint realm, uint team)
-    {
-        if (!team)
-            return false;
-        foreach (ref bracket; brackets)
-            foreach (ref side; bracket)
-                foreach (g; side)
-                    if (g.rated && g.arenaTeam == team && g.players.length && g.players[0] >> 32 == realm)
-                        return true;
-        return false;
     }
 
     /// What `port` answers: where the player goes, if it goes.
@@ -1660,6 +1639,12 @@ struct QueuedArenaTeam
     uint team;
 }
 
+struct ArenaSeasonQueue
+{
+    uint realm;
+    bool open;
+}
+
 /// ditto
 struct BattlegroundPort
 {
@@ -1866,6 +1851,11 @@ struct BattlegroundQueueHost
     @Call bool arenaTeamQueued(const ref QueuedArenaTeam team)
     {
         return queue.arenaTeamQueued(team.realm, team.team);
+    }
+
+    @Call bool arenaSeasonQueue(const ref ArenaSeasonQueue request)
+    {
+        return queue.arenaSeasonAvailable(request.realm, request.open);
     }
 
     ///

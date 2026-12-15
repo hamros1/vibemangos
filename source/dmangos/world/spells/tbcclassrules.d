@@ -453,7 +453,7 @@ mixin template TbcClassRules()
      * instead reduce you to 10% of your maximum health. In addition, all damage taken will be reduced by up to 90%
      * for $45182d (modified by resilience). This effect cannot occur more than once per minute" (its tooltip; its
      * amount the chance): `damage` about to be taken, less if it would kill and the chance comes (Cheating Death,
-     * 45182, then on this rogue; its reduction is not applied, no source giving how resilience sets it).
+     * 45182, then on this rogue).
      */
     package(dmangos.world) uint cheatDeath(uint damage)
     {
@@ -475,6 +475,18 @@ mixin template TbcClassRules()
     }
 
     private MonoTime cheatDeathReady; // (once a minute)
+
+    /// Patch 2.4.3: for three seconds, four times resilience's crit damage reduction, capped at 90%.
+    package(dmangos.world) uint cheatDeathProtection(uint damage)
+    {
+        import dmangos.world.character.stats : CombatRating;
+        import std.algorithm.comparison : min;
+
+        if (me.state.auras.find(45182) is null)
+            return damage;
+        const resilience = me.state.ratingBonus(CombatRating.critTakenMelee);
+        return damage - cast(uint)(damage * min(0.9, resilience * 0.08));
+    }
 
     /// What roots or slows this player goes (Vanish, Improved Sprint: "remove all Movement Impairing effects").
     package(dmangos.world) void breakMovementImpairing()

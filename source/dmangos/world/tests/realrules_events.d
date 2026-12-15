@@ -119,10 +119,34 @@ private void halaaCapture(WorldData d, ClientData c)
     p.waitUntil(() => p.world.worldPvp.state.halaa.guards() == 14, 3, "a guard death reduces the siege counter");
 }
 
+private void arenaSeason(WorldData d, ClientData c)
+{
+    import dmangos.world.data.database : ArenaTeamRecord, ArenaTeamMemberRecord;
+
+    auto p = new Party(d, c, 0, Position(-8835, 615, 93));
+    auto db = p.world.database;
+    const ranked = ArenaTeamRecord(id: 1, type: 2, captain: 1, name: "Qualifiers", rating: 2100, gamesSeason: 25);
+    db.saveArenaTeam(ranked);
+    const eligible = ArenaTeamMemberRecord(guid: 1, gamesSeason: 25, personalRating: 2100);
+    const reserve = ArenaTeamMemberRecord(guid: 2, gamesSeason: 4, personalRating: 2100);
+    db.saveArenaTeamMember(1, eligible);
+    db.saveArenaTeamMember(1, reserve);
+    auto events = p.world.calendar.gameEvents;
+    events.start(56, on: true);
+    p.waitUntil(() => db.worldState(22).length != 0, 15, "the arena season opens");
+    events.events[56].end = 0;
+    events.start(56, on: false);
+    p.waitUntil(() => (db.loadHonor(1).columns.knownTitles & (1UL << 29)) != 0, 20, "the eligible Gladiator is paid");
+    assert(!db.loadHonor(2).columns.knownTitles, "a member who played too few games receives no title");
+    const team = db.loadArenaTeam(1).get;
+    assert(team.rating == 1500 && team.gamesSeason == 0, "payout resets the season's standings");
+}
+
 void checkEvents(WorldData d, ClientData c)
 {
     bashirRaid(d, c);
     shartuul(d, c);
     brewfestAttack(d, c);
     halaaCapture(d, c);
+    arenaSeason(d, c);
 }

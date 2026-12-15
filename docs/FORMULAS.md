@@ -31,6 +31,18 @@ spells learned before level 20.
 **No downranking penalty above level 20.** A lower rank keeps its coefficient: 1.12 had only the penalty for spells
 below level 20; the penalty for ranks too low for the caster came with patch 2.0.1 (Warcraft Wiki "Downranking").
 
+**Life Tap** adds 80% of the caster's shadow spell damage to its health cost and base mana return from rank 3
+onward in 1.12 and 2.4.3. [1.12 announcement](https://www.engadget.com/2006-08-03-warlocks-life-tap-in-patch-1-12.html) ·
+[2.3 live measurement](https://groups.google.com/g/alt.games.warcraft/c/kT8b1CfxfcA)
+
+**2.4.3 shields** use 30% of healing power for Power Word: Shield and 30% of the corresponding school spell
+damage for Ice Barrier and the Fire, Frost and Shadow Wards. Mana Shield uses 56% of arcane spell damage. Earth
+Shield snapshots 28.6% of the shaman's healing power per charge. Its triggered heal uses the stored amount.
+Low ranks use the existing 2.4.3 rank penalty. [2.3 changes](https://warcraft.wiki.gg/wiki/Patch_2.3.0) ·
+[Absorb coefficients](https://github.com/Atlantiss/NetherwingBugtracker/issues/3513) ·
+[Mana Shield measurements](https://www.bluetracker.gg/wow/topic/us-en/4976429662-new-mana-shield-testing-on-ptr-conclusions/) ·
+[Earth Shield measurements](https://legacy-wow.com/tbc-shaman-guide/)
+
 **What the data showed that we had wrong (2026-11-20):**
 
 - Holy Light's first three ranks heal by spells of their own (19982, 19981, 19980: 0.205, 0.339, 0.554). Every rank

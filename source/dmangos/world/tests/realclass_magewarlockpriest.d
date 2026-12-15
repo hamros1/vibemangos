@@ -1553,14 +1553,17 @@ unittest
     auto w = RealWorld.make();
     auto who = w.character(1106, "Tapper", warlock, 60, [11689]);
     auto me = who.session.character;
+    giveAura(w, who, 17150, 1000); // Arcane Might: 1000 spell damage.
     giveAura(w, who, 28830);
+    const powerBonus = cast(uint)(me.spells.spellPower(1 << 5) * 0.8f); // Shadow.
+    const base = rolls(w, 11689, 0);
     me.state.values.setPower(Power.mana, 0u);
     const health = me.state.values.health;
     assert(w.cast_(who, 11689) == SpellCastResult.ok);
     const lost = health - me.state.values.health;
     const mana = me.state.values.power(Power.mana);
-    // (420 and the spell power's share: the mana as much, the health 12% less)
-    assert(mana >= 420 && lost == cast(uint)(mana * 0.88f), format!"%s health for %s mana"(lost, mana));
+    assert(mana >= base[0] + powerBonus && mana <= base[1] + powerBonus, format!"Life Tap returned %s mana"(mana));
+    assert(lost == cast(uint)(mana * 0.88f), format!"%s health for %s mana"(lost, mana));
 }
 
 /// Nightfall (2%, 4%) gives Shadow Trance (17941): the next Shadow Bolt (686) instant, and it goes with it.

@@ -111,8 +111,10 @@ unittest
 struct ArenaResults
 {
     import dmangos.world.core.context : WorldContext;
+    import dmangos.world.social.arenaseasons : ArenaSeasons;
 
     private MonoTime nextPoll;
+    private ArenaSeasons seasons;
 
     void poll(WorldContext world, MonoTime now)
     {
@@ -128,6 +130,7 @@ struct ArenaResults
                 apply(world, r);
             foreach (ref f; world.database.pendingArenaForfeits())
                 applyForfeit(world, f);
+            seasons.poll(world);
         }
         catch (DatabaseException error)
             warning!"arena results will be applied later: %s"(error.msg);

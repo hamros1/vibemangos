@@ -43,21 +43,22 @@ A World of Warcraft server written in D, for three clients from one codebase:
   - flying mounts;
   - gems and sockets;
   - heroic dungeons;
-  - arenas and arena teams;
+  - arenas, arena teams and scheduled season payouts;
   - Eye of the Storm;
-  - daily quests;
+  - daily quests, Netherwing races and Brewfest;
   - the TBC honor system.
 - **Protocol:** nearly complete (250 of the 270 client opcodes OregonCore handles).
-- **World data:** matches CMaNGOS-tbc row for row, with terrain for Outland and every instance.
+- **World data:** imported from CMaNGOS-tbc with gameplay fixes, and terrain for Outland and every instance.
 - **Scripted dungeons:**
   - Hellfire Ramparts, the Blood Furnace and the Shattered Halls;
   - the Slave Pens, the Underbog and the Steamvault;
-  - the Mana-Tombs, the Auchenai Crypts, the Sethekk Halls and the Shadow Labyrinth.
-- **Missing:**
-  - No TBC raid has scripts yet.
-  - The Arcatraz, the Black Morass and Old Hillsbrad can't be finished; the Mechanar is in progress.
-  - Scheduled game events (some dailies, Sun's Reach phases) and Halaa.
-- Details: [2.4.3 audit](docs/tbc-survey/audit-2026-12-08.md)
+  - the Mana-Tombs, the Auchenai Crypts, the Sethekk Halls, the Shadow Labyrinth and the Botanica.
+- **Scripted raids:** Karazhan, Gruul's Lair, Magtheridon's Lair, Serpentshrine Cavern, the Eye, Hyjal Summit,
+  Black Temple, Zul'Aman and Sunwell Plateau.
+- **World PvP:** Hellfire Peninsula, Zangarmarsh, Terokkar Forest and Halaa.
+- **Season 4 rewards:** standard ladder titles are available. The Brutal Gladiator title and mount require data
+  beyond the stock 2.4.3 client and the current world import.
+- See the [historical 2.4.3 audit](docs/tbc-survey/audit-2026-12-08.md).
 
 ### 3.3.5a: in progress
 

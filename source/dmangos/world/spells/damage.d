@@ -79,8 +79,16 @@ Fighter flatTakenBy(Fighter victim, uint school, float coefficient) pure nothrow
 /// The coefficient (`bonusCoefficient`) of `spell`'s direct damage effect (`heal`: its heal), its first.
 float directCoefficient(ref Caster caster, const(SpellInfo)* spell, bool heal)
 {
-    import dmangos.world.spells.casting : bonusCoefficient;
+    import std.algorithm.searching : canFind;
 
+    static if (!isWotlk)
+    {
+        // Blizzard's 1.12 change specified 80% for Life Tap rank 3 onward. Live 2.3 tests measured the same share,
+        // and the proposed 2.4 change was reverted. Its dummy effect uses this bonus for both health and mana.
+        static immutable uint[] scaledLifeTap = [1456, 11687, 11688, 11689, 27222];
+        if (!heal && scaledLifeTap.canFind(spell.id))
+            return 0.8f;
+    }
     foreach (i; 0 .. 3)
         if (heal ? spell.effect[i] == SpellEffect.heal
             : (spell.effect[i] == SpellEffect.schoolDamage || spell.effect[i] == SpellEffect.healthLeech))

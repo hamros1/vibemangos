@@ -863,6 +863,12 @@ final class Battlefield
                     refuse(730);
                 else if (r.error == noSlot)
                     refuse(732);
+                else if (r.error == BattlegroundQueue.JoinError.arenaSeasonClosed)
+                {
+                    import dmangos.world.social.chatstyle : redSystemLine;
+
+                    me.deliver(redSystemLine("Rated arenas are closed between seasons."));
+                }
                 else if (r.error == inRandomQueue || r.error == inOtherQueue)
                     sendGroupJoinedBattleground(-cast(int) r.error);
             });

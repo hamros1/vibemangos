@@ -463,6 +463,8 @@ package(dmangos.world):
     {
         if (me.state is null || damage == 0)
             return 0;
+        static if (isTbc && !isWotlk)
+            damage = me.classRules.cheatDeathProtection(damage);
         const absorbed = me.unit.absorbShields(school, damage, attacker); // (`attacker`: Reflective Shield's)
         me.effects.splitDamage(school, damage); // Blessing of Sacrifice: a share to its paladin
         me.petAuras.splitDamagePct(school, damage); // Soul Link: a share to the demon (`dmangos.world.creatures.petauras`)

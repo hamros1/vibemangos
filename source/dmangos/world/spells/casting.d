@@ -428,6 +428,29 @@ float scriptedCoefficient(const ref SpellInfo spell, size_t i)
     }
 }
 
+private float tbcShieldCoefficient(const ref SpellInfo spell, size_t i, float downrank, float penalty)
+{
+    import dmangos.world.spells.auras : AuraType;
+    import std.algorithm.searching : canFind;
+
+    if (spell.effect[i] != SpellEffect.applyAura)
+        return 0;
+    const type = spell.casting.applyAuraName[i];
+    const family = spell.casting.spellFamilyName, flags = spell.casting.spellFamilyFlags;
+    enum uint mage = 3, priest = 6;
+    static immutable uint[] shadowWard = [6229u, 11739, 11740, 28610];
+    // The 2.3 absorb increases and 2.4 Mana Shield change are server-side, outside the SpellEffect export.
+    if (type == AuraType.schoolAbsorb && ((family == priest && (flags & 0x1))
+            || (family == mage && (flags & (0x1_0000_0000 | 0x108))) || shadowWard.canFind(spell.id)))
+        return 0.3f * downrank * penalty;
+    // The 2.4 PTR's highest two ranks tested at 55.9%, consistent with TBC Classic's 56%.
+    if (type == AuraType.manaShield && family == mage && (flags & 0x8000))
+        return 0.56f * downrank * penalty;
+    if (i == 0 && (spell.id == 974 || spell.id == 32593 || spell.id == 32594))
+        return 0.286f * downrank;
+    return 0;
+}
+
 float bonusCoefficient(const ref SpellInfo spell, size_t i, const ClientData client, uint level)
 {
     import std.algorithm.comparison : min;
@@ -440,13 +463,21 @@ float bonusCoefficient(const ref SpellInfo spell, size_t i, const ClientData cli
             ? min(1.0f, (spell.casting.maxLevel + 6.0f) / level) : 1.0f;
     else
         enum downrank = 1.0f;
+    const penalty = spell.spellLevel > 0 && spell.spellLevel < 20 ? 1.0f - (20.0f - spell.spellLevel) * 0.0375f : 1.0f;
+    static if (isTbc && !isWotlk)
+    {
+        if (spell.id == 379) // Earth Shield's own aura snapshots its shaman's healing power.
+            return 0;
+        const shield = tbcShieldCoefficient(spell, i, downrank, penalty);
+        if (shield > 0)
+            return shield;
+    }
     if (auto row = spell.id in client.spellCoefficients)
     {
         const c = (*row)[i];
         if (c.known && c.effect == spell.effect[i] && c.aura == spell.casting.applyAuraName[i])
             return c.value * downrank;
     }
-    const penalty = spell.spellLevel > 0 && spell.spellLevel < 20 ? 1.0f - (20.0f - spell.spellLevel) * 0.0375f : 1.0f;
     // 3.3.5a's Spell.dbc carries each effect's own (`EffectBonusMultiplier`, a tick's for one over time: Greater Heal
     // 1.611, Shadow Bolt 0.857); none there, the few its server gave by script (`scriptedCoefficient`), else none
     static if (isWotlk)

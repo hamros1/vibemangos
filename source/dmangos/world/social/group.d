@@ -118,7 +118,7 @@ private enum : uint
     playerFlagsDnd = 0x04,
 }
 
-/// 2.4.3 and 3.3.5a: a member's party frame as told (`Group.updateFramesOutOfRange`): its auras, and its pet's guid,
+/// A member's party frame as told (`Group.updateFramesOutOfRange`): its auras and its pet's guid,
 /// health, most health, power, most power and auras.
 private struct FrameTold
 {
@@ -217,7 +217,7 @@ final class Group
     ubyte raidDifficulty;         /// 3.3.5a: its raid difficulty (0 ten players, 1 twenty-five), ditto
     uint dungeonSlot;             /// 3.3.5a: the dungeon the Dungeon Finder made it for (its slot; 0: none)
     ubyte dungeonFlags;           /// ... and how that stands (0x2: done)
-    /// 2.4.3 and 3.3.5a: each member's frame as its out-of-range members were last told (`updateFramesOutOfRange`).
+    /// Each member's frame as its out-of-range members were last told (`updateFramesOutOfRange`).
     private FrameTold[ulong] framesTold;
 
     /// Chooses an eligible member in party order and advances to the next eligible member.
@@ -730,43 +730,46 @@ final class Group
     }
 
     /**
-     * 2.4.3 and 3.3.5a: tells the members that do not see `player` what changed in its party frame since they were
+     * Tells the members that do not see `player` what changed in its party frame since they were
      * last told: its auras' slots (an emptied one with spell 0); its pet, whole when it is another or gone; the pet's
      * health, power and auras (OregonCore's aura update mask and pet flags). Called at each regeneration tick.
      */
     void updateFramesOutOfRange(OnlinePlayer player)
     {
-        static if (isTbc)
+        const guid = player.state.guid, pet = player.partyPet;
+        const now = FrameTold.of(player.state.values, pet);
+        const before = framesTold.get(guid, FrameTold.init);
+        const auraSlots = changedSlots(before.auras, now.auras);
+        uint mask = auraUpdateFlags(auraSlots, GroupUpdate.auras, GroupUpdate.negativeAuras);
+        ulong petSlots;
+        if (now.pet != before.pet)
         {
-            const guid = player.state.guid, pet = player.partyPet;
-            const now = FrameTold.of(player.state.values, pet);
-            const before = framesTold.get(guid, FrameTold.init);
-            uint mask;
-            const auraSlots = changedSlots(before.auras, now.auras);
-            if (auraSlots)
-                mask |= GroupUpdate.auras;
-            ulong petSlots;
-            if (now.pet != before.pet)
-            {
-                mask |= GroupUpdate.pet;
-                petSlots = changedSlots(FrameTold.init.petAuras, now.petAuras);
-            }
-            else if (now.pet)
-            {
-                static immutable uint[4] statFlags = [GroupUpdate.petCurrentHealth, GroupUpdate.petMaxHealth,
-                    GroupUpdate.petCurrentPower, GroupUpdate.petMaxPower];
-                foreach (i, flag; statFlags)
-                    if (now.petStats[i] != before.petStats[i])
-                        mask |= flag;
-                petSlots = changedSlots(before.petAuras, now.petAuras);
-                if (petSlots)
-                    mask |= GroupUpdate.petAuras;
-            }
-            if (!mask)
-                return;
-            framesTold[guid] = now;
-            updatePlayerOutOfRange(player, mask, auraSlots, petSlots);
+            mask |= GroupUpdate.pet;
+            petSlots = changedSlots(FrameTold.init.petAuras, now.petAuras);
         }
+        else if (now.pet)
+        {
+            static immutable uint[4] statFlags = [GroupUpdate.petCurrentHealth, GroupUpdate.petMaxHealth,
+                GroupUpdate.petCurrentPower, GroupUpdate.petMaxPower];
+            foreach (i, flag; statFlags)
+                if (now.petStats[i] != before.petStats[i])
+                    mask |= flag;
+            petSlots = changedSlots(before.petAuras, now.petAuras);
+            mask |= auraUpdateFlags(petSlots, GroupUpdate.petAuras, GroupUpdate.petNegativeAuras);
+        }
+        if (!mask)
+            return;
+        framesTold[guid] = now;
+        updatePlayerOutOfRange(player, mask, auraSlots, petSlots);
+    }
+
+    private static uint auraUpdateFlags(ulong slots, GroupUpdate auras, GroupUpdate debuffs)
+    {
+        static if (isTbc)
+            return slots ? auras : GroupUpdate.none;
+        else
+            return (cast(uint) slots ? auras : GroupUpdate.none)
+                | (slots >> 32 ? debuffs : GroupUpdate.none);
     }
 
     /// A member logged in or out.
@@ -1495,6 +1498,15 @@ unittest
     assert(partyMemberStatsFull(7, null, 0).body_ == [1, 7, 1, 0, 0, 0, 0]);
     assert(partyMemberStatsFull(7, p.player, MemberStatus.online).body_.length == 2 + 4 + 1 + 2 + 2 + 1 + 2 + 2 + 2 + 2
         + 4 + 4 + 2 + 1 + 4);
+
+    p.player.values.set!UNIT_FIELD_AURA(1, 1243);
+    p.player.values.set!UNIT_FIELD_AURA(33, 164);
+    const auraMask = GroupUpdate.auras | GroupUpdate.negativeAuras;
+    const auras = partyMemberStats(p.player, auraMask, MemberStatus.online, (1UL << 1) | (1UL << 33)).body_;
+    assert(auras[6 .. $] == [2, 0, 0, 0, 219, 4, 2, 0, 164, 0]);
+    p.player.values.set!UNIT_FIELD_AURA(33, 0);
+    const cleared = partyMemberStats(p.player, GroupUpdate.negativeAuras, MemberStatus.online, 1UL << 33).body_;
+    assert(cleared[6 .. $] == [2, 0, 0, 0]);
 }
 
 /// The groups write through the world's database as it is at each write: cluster fencing replaces it after the
