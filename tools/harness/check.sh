@@ -38,6 +38,41 @@ mkdir -p "$U"
 started=$(date +%s)
 stage() { echo "== $1 ($(( $(date +%s) - started )) s)"; }
 
+# Run source checks before building every module or starting any background compiler.
+stage "engine modules that import a script module"
+# The world's own code knows no boss: what it must know of a script's spell or quest the script module declares
+# (`SpellRule`, `QuestRule`, a `@spell` script), and only the tests name scripts.
+if grep -nE 'import dmangos\.(scripts|content)\.' $(find "$REPO"/source/dmangos/world -name '*.d' ! -path '*/world/tests/*'); then
+    echo "FAIL: an engine module imports a script module"; exit 1
+fi
+stage "encounter summons kept across a crash, or listed as not"
+python3 "$REPO/tools/harness/checkpoint-lint.py" || { echo "FAIL: a summon neither checkpointed nor listed in tools/harness/checkpoint-transient.txt"; exit 1; }
+stage "the dependency ratchets read their cases right (tools/harness/test_deps.py)"
+(cd "$REPO/tools/harness" && python3 -m unittest -q test_deps 2>/dev/null) || { echo "FAIL: tools/harness/test_deps.py"; exit 1; }
+stage "the world context's members each module reaches, against tools/harness/context-uses.txt"
+python3 "$REPO/tools/harness/context-lint.py" || { echo "FAIL: the world context's uses changed (docs/ARCHITECTURE.md, \"Dependencies\")"; exit 1; }
+stage "Character's members each part reaches, against tools/harness/reach-uses.txt"
+python3 "$REPO/tools/harness/reach-lint.py" || { echo "FAIL: the members of Character its parts reach changed (docs/DESIGN-AUDIT.md, C1)"; exit 1; }
+stage "reaches into a player's database row, against tools/harness/state-uses.txt"
+python3 "$REPO/tools/harness/state-lint.py" || { echo "FAIL: player.data reaches grew (docs/ROADMAP.md, the refactor's step 6)"; exit 1; }
+stage "GM commands in the old form (Character gm), against tools/harness/gmcall-uses.txt"
+python3 "$REPO/tools/harness/gmcall-lint.py" || { echo "FAIL: GM commands in the old form changed (docs/ROADMAP.md, the refactor's step 6)"; exit 1; }
+stage "Update fields read raw by their constant, against tools/harness/fields-uses.txt"
+python3 "$REPO/tools/harness/fields-lint.py" || { echo "FAIL: raw update-field uses changed (docs/ROADMAP.md, \"Names that say what they are\")"; exit 1; }
+stage "Bare true/false arguments, against tools/harness/bools-uses.txt"
+python3 "$REPO/tools/harness/bools-lint.py" || { echo "FAIL: bare bool arguments changed (docs/ROADMAP.md, readability step 4)"; exit 1; }
+stage "Inline imports (imported!), against tools/harness/imported-uses.txt"
+python3 "$REPO/tools/harness/imported-lint.py" || { echo "FAIL: inline imports changed (docs/ROADMAP.md, \"Names that say what they are\")"; exit 1; }
+stage "no server opcode sent outside dmangos.protocol; its writers against tools/harness/protocol-uses.txt"
+python3 "$REPO/tools/harness/protocol-lint.py" || { echo "FAIL: the packets built outside dmangos.protocol changed (docs/PROTOCOL.md, \"The packet rule\")"; exit 1; }
+stage "functions over 120 lines, against tools/harness/length-uses.txt"
+python3 "$REPO/tools/harness/length-lint.py" || { echo "FAIL: a function grew past its recorded length (docs/DESIGN-AUDIT.md, C5)"; exit 1; }
+python3 "$REPO/tools/harness/config-lint.py" || { echo "FAIL: a setting is missing from config/*.example.json (docs/CONFIGURATION.md)"; exit 1; }
+stage "old script forms (numbered signals, hand timers, sight distances), against tools/harness/script-style-uses.txt"
+python3 "$REPO/tools/harness/script-style-lint.py" || { echo "FAIL: a script uses an old form more (docs/SCRIPTING.md, \"Writing a boss\")"; exit 1; }
+stage "the script API, against tools/harness/script-api.txt"
+with_build_lock python3 "$REPO/tools/harness/api-lint.py" || { echo "FAIL: the script API changed (docs/SCRIPTING.md, \"The API is frozen\")"; exit 1; }
+
 with_build_lock make -s -C thirdparty || { echo "FAIL: the native navigation library did not build"; exit 1; }
 
 stage "unit tests"
@@ -61,39 +96,6 @@ servers_pid=$!
 # 1 GB each; the longest module takes 11 s, and each process first loads the data).
 DMANGOS_TEST_MODULES="$modules" "$U/test" > "$U/run.log" 2>&1 &
 unit_pid=$!
-stage "engine modules that import a script module"
-# The world's own code knows no boss: what it must know of a script's spell or quest the script module declares
-# (`SpellRule`, `QuestRule`, a `@spell` script), and only the tests name scripts.
-if grep -nE 'import dmangos\.(scripts|content)\.' $(find "$REPO"/source/dmangos/world -name '*.d' ! -path '*/world/tests/*'); then
-    echo "FAIL: an engine module imports a script module"; kill $servers_pid $unit_pid 2>/dev/null; exit 1
-fi
-stage "encounter summons kept across a crash, or listed as not"
-python3 "$REPO/tools/harness/checkpoint-lint.py" || { echo "FAIL: a summon neither checkpointed nor listed in tools/harness/checkpoint-transient.txt"; kill $servers_pid $unit_pid 2>/dev/null; exit 1; }
-stage "the dependency ratchets read their cases right (tools/harness/test_deps.py)"
-(cd "$REPO/tools/harness" && python3 -m unittest -q test_deps 2>/dev/null) || { echo "FAIL: tools/harness/test_deps.py"; kill $servers_pid $unit_pid 2>/dev/null; exit 1; }
-stage "the world context's members each module reaches, against tools/harness/context-uses.txt"
-python3 "$REPO/tools/harness/context-lint.py" || { echo "FAIL: the world context's uses changed (docs/ARCHITECTURE.md, \"Dependencies\")"; kill $servers_pid $unit_pid 2>/dev/null; exit 1; }
-stage "Character's members each part reaches, against tools/harness/reach-uses.txt"
-python3 "$REPO/tools/harness/reach-lint.py" || { echo "FAIL: the members of Character its parts reach changed (docs/DESIGN-AUDIT.md, C1)"; kill $servers_pid $unit_pid 2>/dev/null; exit 1; }
-stage "reaches into a player's database row, against tools/harness/state-uses.txt"
-python3 "$REPO/tools/harness/state-lint.py" || { echo "FAIL: player.data reaches grew (docs/ROADMAP.md, the refactor's step 6)"; kill $servers_pid $unit_pid 2>/dev/null; exit 1; }
-stage "GM commands in the old form (Character gm), against tools/harness/gmcall-uses.txt"
-python3 "$REPO/tools/harness/gmcall-lint.py" || { echo "FAIL: GM commands in the old form changed (docs/ROADMAP.md, the refactor's step 6)"; kill $servers_pid $unit_pid 2>/dev/null; exit 1; }
-stage "Update fields read raw by their constant, against tools/harness/fields-uses.txt"
-python3 "$REPO/tools/harness/fields-lint.py" || { echo "FAIL: raw update-field uses changed (docs/ROADMAP.md, \"Names that say what they are\")"; kill $servers_pid $unit_pid 2>/dev/null; exit 1; }
-stage "Bare true/false arguments, against tools/harness/bools-uses.txt"
-python3 "$REPO/tools/harness/bools-lint.py" || { echo "FAIL: bare bool arguments changed (docs/ROADMAP.md, readability step 4)"; kill $servers_pid $unit_pid 2>/dev/null; exit 1; }
-stage "Inline imports (imported!), against tools/harness/imported-uses.txt"
-python3 "$REPO/tools/harness/imported-lint.py" || { echo "FAIL: inline imports changed (docs/ROADMAP.md, \"Names that say what they are\")"; kill $servers_pid $unit_pid 2>/dev/null; exit 1; }
-stage "no server opcode sent outside dmangos.protocol; its writers against tools/harness/protocol-uses.txt"
-python3 "$REPO/tools/harness/protocol-lint.py" || { echo "FAIL: the packets built outside dmangos.protocol changed (docs/PROTOCOL.md, \"The packet rule\")"; kill $servers_pid $unit_pid 2>/dev/null; exit 1; }
-stage "functions over 120 lines, against tools/harness/length-uses.txt"
-python3 "$REPO/tools/harness/length-lint.py" || { echo "FAIL: a function grew past its recorded length (docs/DESIGN-AUDIT.md, C5)"; kill $servers_pid $unit_pid 2>/dev/null; exit 1; }
-python3 "$REPO/tools/harness/config-lint.py" || { echo "FAIL: a setting is missing from config/*.example.json (docs/CONFIGURATION.md)"; kill $servers_pid $unit_pid 2>/dev/null; exit 1; }
-stage "old script forms (numbered signals, hand timers, sight distances), against tools/harness/script-style-uses.txt"
-python3 "$REPO/tools/harness/script-style-lint.py" || { echo "FAIL: a script uses an old form more (docs/SCRIPTING.md, \"Writing a boss\")"; kill $servers_pid $unit_pid 2>/dev/null; exit 1; }
-stage "the script API, against tools/harness/script-api.txt"
-with_build_lock python3 "$REPO/tools/harness/api-lint.py" || { echo "FAIL: the script API changed (docs/SCRIPTING.md, \"The API is frozen\")"; kill $servers_pid $unit_pid 2>/dev/null; exit 1; }
 FOREVER_DB2="${FOREVER_DB2:-$HOME/dmangos-server/data-forever/db2}"
 ONE_TWELVE_DBC="${ONE_TWELVE_DBC:-$HOME/dmangos-server/data/dbc}"
 if [ -d "$FOREVER_DB2/1.60.1.71346" ] && [ -d "$ONE_TWELVE_DBC" ]; then
