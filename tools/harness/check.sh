@@ -47,7 +47,7 @@ if ! with_build_lock sh "$REPO/tools/harness/build.sh" units; then
     cat "$U/obj"/*.log >> "$U/build.log"
     grep -m 20 Error "$U/build.log"; echo "FAIL: the tests do not compile"; exit 1
 fi
-if ! dmd -unittest -main -of="$U/test" $(find "$U/obj" -name '*.o') thirdparty/build/libdmnav.a \
+if ! with_build_lock dmd -unittest -main -of="$U/test" $(find "$U/obj" -name '*.o') thirdparty/build/libdmnav.a \
         -L-lstdc++ >> "$U/build.log" 2>&1; then
     grep -m 20 -i error "$U/build.log"; echo "FAIL: the tests do not link"; exit 1
 fi
@@ -93,7 +93,7 @@ python3 "$REPO/tools/harness/config-lint.py" || { echo "FAIL: a setting is missi
 stage "old script forms (numbered signals, hand timers, sight distances), against tools/harness/script-style-uses.txt"
 python3 "$REPO/tools/harness/script-style-lint.py" || { echo "FAIL: a script uses an old form more (docs/SCRIPTING.md, \"Writing a boss\")"; kill $servers_pid $unit_pid 2>/dev/null; exit 1; }
 stage "the script API, against tools/harness/script-api.txt"
-python3 "$REPO/tools/harness/api-lint.py" || { echo "FAIL: the script API changed (docs/SCRIPTING.md, \"The API is frozen\")"; kill $servers_pid $unit_pid 2>/dev/null; exit 1; }
+with_build_lock python3 "$REPO/tools/harness/api-lint.py" || { echo "FAIL: the script API changed (docs/SCRIPTING.md, \"The API is frozen\")"; kill $servers_pid $unit_pid 2>/dev/null; exit 1; }
 FOREVER_DB2="${FOREVER_DB2:-$HOME/dmangos-server/data-forever/db2}"
 ONE_TWELVE_DBC="${ONE_TWELVE_DBC:-$HOME/dmangos-server/data/dbc}"
 if [ -d "$FOREVER_DB2/1.60.1.71346" ] && [ -d "$ONE_TWELVE_DBC" ]; then
@@ -108,10 +108,10 @@ else
     stage "the Forever client patch: skipped (no Forever exports at $FOREVER_DB2)"
 fi
 stage "the 2.4.3 world server compiles (dub configuration worldserver-tbc: version ClientTbc; docs/VERSIONS.md)"
-(cd "$REPO" && dmd -o- -verrors=0 -version=Have_dmangos -version=ClientTbc -Isource -i=dmangos source/dmangos/world/main.d) \
+(cd "$REPO" && with_build_lock dmd -o- -verrors=0 -version=Have_dmangos -version=ClientTbc -Isource -i=dmangos source/dmangos/world/main.d) \
     > "$H/tbc-compile.log" 2>&1 || { grep -v Deprecation "$H/tbc-compile.log" | head -20; echo "FAIL: the 2.4.3 world server does not compile"; kill $servers_pid $unit_pid 2>/dev/null; exit 1; }
 stage "the 3.3.5a world server compiles (dub configuration worldserver-wotlk: version ClientWotlk; groundwork)"
-(cd "$REPO" && dmd -o- -verrors=0 -version=Have_dmangos -version=ClientWotlk -Isource -i=dmangos source/dmangos/world/main.d) \
+(cd "$REPO" && with_build_lock dmd -o- -verrors=0 -version=Have_dmangos -version=ClientWotlk -Isource -i=dmangos source/dmangos/world/main.d) \
     > "$H/wotlk-compile.log" 2>&1 || { grep -v Deprecation "$H/wotlk-compile.log" | head -20; echo "FAIL: the 3.3.5a world server does not compile"; kill $servers_pid $unit_pid 2>/dev/null; exit 1; }
 if [ -d "$TBC_CLIENT_DATA/dbc" ]; then
     # The data loaders' compiles (about 10 GB each) take the build lock: beside the servers' builds and the test
