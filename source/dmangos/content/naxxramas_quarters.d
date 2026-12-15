@@ -403,7 +403,7 @@ struct InvisibleMan
 /// A Naxxramas Military Sub-Boss Trigger (`spell_anchor`): one of the places in Gothik's hall his trainees,
 /// knights and riders come from (his script finds them), and the anchor his summoning spells aim at; it stays
 /// where it is and keeps out of fights.
-@creature("spell_anchor")
+@creature("spell_anchor", "npc_wrath_naxxramas_gothik_add_anchor")
 struct SubBossAnchor
 {
     void on(ref CreatureContext me, const ref Spawned e)
@@ -1541,13 +1541,23 @@ struct Gluth
 private mixin template ThaddiusAdd(uint other, uint warstompOrPull, uint aggro, uint slay, uint death)
 {
     enum uint powerSurgeOrStatic = warstompOrPull;
-    enum Step : ubyte { ability, rise, resumeChase }
+    static if (isWotlk)
+        enum Step : ubyte { ability, rise, resumeChase, tesla }
+    else
+        enum Step : ubyte { ability, rise, resumeChase }
     Schedule!Step steps;
     bool down;
+    static if (isWotlk)
+        @appended Location platform;
 
     void on(ref CreatureContext me, const ref Spawned e)
     {
         me.deathPrevention(on: true);
+        static if (isWotlk)
+        {
+            platform = me.location;
+            steps.every(Step.tesla, 1.seconds);
+        }
     }
 
     void on(ref CreatureContext me, const ref EnteredCombat e)
@@ -1621,6 +1631,12 @@ private mixin template ThaddiusAdd(uint other, uint warstompOrPull, uint aggro, 
     {
         final switch (step)
         {
+        static if (isWotlk)
+        {
+        case Step.tesla:
+            checkTeslaLink(me);
+            break;
+        }
         case Step.ability:
             steps.after(step, me.castSelf(powerSurgeOrStatic) == ActionResult.ok ? between(me, 10_000, 15_000) : retry);
             break;
@@ -1633,6 +1649,8 @@ private mixin template ThaddiusAdd(uint other, uint warstompOrPull, uint aggro, 
             me.combatMovement(on: true);
             me.setHealthPercent(100);
             steps.after(Step.ability, between(me, 10_000, 15_000));
+            static if (isWotlk)
+                steps.every(Step.tesla, 1.seconds);
             if (const t = me.selectTarget(Pick.nearest))
                 me.attack(t);
             break;
@@ -1645,6 +1663,34 @@ private mixin template ThaddiusAdd(uint other, uint warstompOrPull, uint aggro, 
         }
     }
 
+    static if (isWotlk)
+    {
+        private void checkTeslaLink(ref CreatureContext me)
+        {
+            EntityRef[2] coils;
+            EntityRef nearest;
+            float distance = float.max;
+            foreach (coil; coils[0 .. me.creaturesNearby(npcTeslaCoil, 150, coils[])])
+            {
+                const fromPlatform = platform.distanceSq(where(me, coil));
+                if (fromPlatform < distance)
+                {
+                    nearest = coil;
+                    distance = fromPlatform;
+                }
+            }
+            if (!nearest)
+                return;
+            if (me.inCombat && me.location.distanceSq(platform) > 28 * 28)
+            {
+                const target = me.selectTarget(Pick.random, PickFilter.player);
+                me.signal(nearest, NaxxSignal.coilShock, cast(int) target.guid);
+            }
+            else
+                me.signal(nearest, NaxxSignal.coilLink);
+        }
+    }
+
     void on(ref CreatureContext me, const ref Reset e)
     {
         steps.clear();
@@ -1653,6 +1699,8 @@ private mixin template ThaddiusAdd(uint other, uint warstompOrPull, uint aggro, 
         me.unitFlags(UnitFlag.uninteractible, set: false);
         me.melee(on: true);
         me.combatMovement(on: true);
+        static if (isWotlk)
+            steps.every(Step.tesla, 1.seconds);
         me.signalDungeon(NaxxEncounter.thaddius, EncounterState.failed);
     }
 }
@@ -1688,6 +1736,8 @@ struct Thaddius
     enum Step : ubyte { wake, polarity, chain, ball, berserk }
     Schedule!Step steps;
     bool awake;
+    static if (isWotlk)
+        @appended bool poweringUp;
 
     mixin(encounterOf!"NaxxEncounter.thaddius");
 
@@ -1701,13 +1751,13 @@ struct Thaddius
                 me.castSelf(spawn, triggered: true); // waiting, stunned, till his coils' masters fall
         }
         else if (!awake && !steps.pending(Step.wake))
-            steps.after(Step.wake, 10.seconds); // they fell before this world (a crash in his ten seconds): he wakes
+            steps.after(Step.wake, (isWotlk ? 12 : 10).seconds); // they fell before this world (a crash in his ten seconds): he wakes
     }
 
     void on(ref CreatureContext me, const ref Signal e)
     {
         if (e.id == NaxxSignal.addsDone && !awake)
-            steps.after(Step.wake, 10.seconds);
+            steps.after(Step.wake, (isWotlk ? 12 : 10).seconds);
     }
 
     void engaged(ref CreatureContext me, const ref EnteredCombat e)
@@ -1723,11 +1773,23 @@ struct Thaddius
         final switch (step)
         {
         case Step.wake:
-            // Thadius Spawn (28160) is the stun he waits in (ScriptDev casts it as he spawns and takes it off as
-            // the coils' lightning wakes him, with its visual, 28136, left out here); cast here, it stunned him for
-            // good.
+            static if (isWotlk)
+            {
+                if (!poweringUp)
+                {
+                    poweringUp = true;
+                    EntityRef[2] coils;
+                    foreach (coil; coils[0 .. me.creaturesNearby(npcTeslaCoil, 150, coils[])])
+                        me.signal(coil, NaxxSignal.coilWake);
+                    steps.after(Step.wake, 2.seconds);
+                    break;
+                }
+                poweringUp = false;
+            }
             awake = true;
             me.removeAura(me.self, spawn);
+            static if (isWotlk)
+                me.castSelf(28_136, triggered: true);
             me.unitFlags(UnitFlag.uninteractible | UnitFlag.immuneToPlayer, set: false);
             me.reactState(Reaction.aggressive);
             me.zoneCombat();
@@ -1757,6 +1819,99 @@ struct Thaddius
             if (me.castSelf(berserk) != ActionResult.ok)
                 steps.after(step, retry);
             break;
+        }
+    }
+}
+
+static if (isWotlk)
+{
+    /// Each Tesla Coil beams to one platform guardian and shocks its enemies if the link is broken.
+    @creature("npc_wrath_naxxramas_thaddius_power_coil")
+    struct TeslaCoil
+    {
+        enum uint stalaggBeam = 28_096, feugenBeam = 28_111, shock = 28_099, wakeShock = 28_159;
+        enum uint linkBreaks = 12_156, overload = 12_178;
+        bool overloaded;
+
+        void on(ref CreatureContext me, const ref Spawned e)
+        {
+            me.reactState(Reaction.passive);
+            me.combatMovement(on: false);
+        }
+
+        void on(ref CreatureContext me, const ref Signal e)
+        {
+            if (e.id == NaxxSignal.coilWake && e.from.entry == npcThaddius)
+            {
+                me.sayText(overload);
+                me.castSpell(wakeShock, e.from, triggered: true);
+                return;
+            }
+            if (e.from.entry != npcStalagg && e.from.entry != npcFeugen)
+                return;
+            const beam = e.from.entry == npcStalagg ? stalaggBeam : feugenBeam;
+            if (e.id == NaxxSignal.coilLink)
+            {
+                overloaded = false;
+                if (!me.hasAura(e.from, beam))
+                    me.castSpell(beam, e.from, triggered: true);
+            }
+            else if (e.id == NaxxSignal.coilShock)
+            {
+                if (!overloaded)
+                {
+                    overloaded = true;
+                    me.removeAura(e.from, beam);
+                    me.sayText(linkBreaks);
+                }
+                if (e.value)
+                    me.castSpell(shock, EntityRef(cast(uint) e.value), triggered: true);
+            }
+        }
+    }
+
+    /// The Construct Quarter's three streams of Living Poison. Each wave crosses the corridor and despawns.
+    @creature("npc_wrath_naxxramas_poison_corridor_trigger")
+    struct PoisonCorridor
+    {
+        enum uint npcLivingPoison = 16_027;
+        enum uint farBank = 4;
+        enum Step : ubyte { wave }
+        Schedule!Step steps;
+
+        // Lane paths from the 3.3.5a movement captures documented in TrinityCore's naxxramas.cpp.
+        static immutable Location[3][3] lanes = [
+            [Location(3175.40, -3134.52, 293.38, 4.45), Location(3167.05, -3150.39, 294.06),
+                Location(3158.18, -3163.79, 293.31)],
+            [Location(3154.52, -3125.65, 293.44, 4.65), Location(3149.71, -3143.00, 294.06),
+                Location(3145.94, -3158.58, 293.32)],
+            [Location(3128.61, -3119.23, 293.42, 4.72), Location(3128.87, -3140.03, 294.06),
+                Location(3129.54, -3156.75, 293.32)],
+        ];
+
+        void on(ref CreatureContext me, const ref Spawned e)
+        {
+            me.reactState(Reaction.passive);
+            steps.after(Step.wave, 1.msecs);
+        }
+
+        void on(ref CreatureContext me, Step step)
+        {
+            foreach (i, ref lane; lanes)
+                if (const slime = me.summon(npcLivingPoison, lane[0], 25_000))
+                    me.moveCreature(slime, lane[1], cast(uint) i + 1);
+            // Five interleaved waves, with each lane's group repeating every 31 seconds.
+            steps.after(step, 6200.msecs);
+        }
+
+        void on(ref CreatureContext me, const ref SummonedArrived e)
+        {
+            if (e.summoned.entry != npcLivingPoison)
+                return;
+            if (e.point >= 1 && e.point <= lanes.length)
+                me.moveCreature(e.summoned, lanes[e.point - 1][2], farBank);
+            else if (e.point == farBank)
+                me.despawn(e.summoned, 500);
         }
     }
 }

@@ -33,6 +33,7 @@ enum : uint
     npcFaerlinaWorshipper = 16_506,
     npcDeathKnightUnderstudy = 16_803,
     npcGluth = 15_932,
+    npcTeslaCoil = 16_218,
     npcThaddius = 15_928,
     npcStalagg = 15_929,
     npcFeugen = 15_930,
@@ -101,6 +102,8 @@ struct NaxxSignal
     enum Tag freezePlayer = tag!"naxxramas.freeze_player", clearIceBlocks = tag!"naxxramas.clear_ice_blocks",
         chains = tag!"naxxramas.chains";
     /// the copy to an add: its victim was pulled away (`value`: incoming player's guid)
+    enum Tag coilLink = tag!"naxxramas.coil_link", coilShock = tag!"naxxramas.coil_shock",
+        coilWake = tag!"naxxramas.coil_wake";
     enum Tag magneticPull = tag!"naxxramas.magnetic_pull";
     enum Tag gothikWave = tag!"naxxramas.gothik_wave"; /// a scheduled wave of living adds (`value`: their entry)
     enum Tag saveGothik = tag!"naxxramas.save_gothik"; /// the boss moved to the floor or changed sides

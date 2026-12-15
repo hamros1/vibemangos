@@ -1,6 +1,7 @@
 # Creatures encounter scripts summon that are not kept across a crash (tools/harness/checkpoint-lint.py):
 # "file: entry: why".
 gnomeregan.d: t.entry: the troggs of a pack, of Grubbis's event: summoned again
+naxxramas_quarters.d: npcLivingPoison: the corridor continually sends fresh waves across.
 naxxramas_quarters.d: npcCryptGuard: Anub'Rekhan's fight is not kept across a crash (no checkpoint of him): it starts over, his guards with it
 naxxramas_quarters.d: npcDeathKnightUnderstudy: Razuvious summons a fresh group when the encounter resets
 naxxramas_quarters.d: npcFaerlinaFollower: Faerlina summons them when the restarted 25-player encounter begins

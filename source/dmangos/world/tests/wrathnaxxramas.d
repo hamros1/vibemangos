@@ -183,4 +183,45 @@ static if (isWotlk)
         }
     }
 
+    /// Living Poison sweeps across the Construct Quarter and explodes only when a player enters its path.
+    unittest
+    {
+        if (!haveRealData())
+            return;
+
+        import dmangos.world.objects.movement : Position;
+
+        enum uint poison = 16_027, explosion = 28_433;
+        auto at = Position(3130.0, -3143.0, 294.0);
+        auto raid = new Scene(naxxramas, at, [classWarrior], 80);
+        assert(raid.runUntil(() => raid.all(poison).length >= 3, 5.seconds), "no Living Poison wave");
+        assert(raid.runUntil(() => raid.cast_(explosion), 12.seconds), "a nearby Living Poison did not burst");
+        assert(raid.runUntil(() => raid.all(poison).length >= 3, 8.seconds), "the corridor did not send another wave");
+    }
+
+    /// The coils begin linked to their guardians, then shock Thaddius before he becomes attackable.
+    unittest
+    {
+        if (!haveRealData())
+            return;
+
+        enum uint thaddius = 15_928, stalagg = 15_929, feugen = 15_930, coil = 16_218;
+        auto at = spawnOf(naxxramas, thaddius);
+        auto raid = new Scene(naxxramas, at, [classWarrior], 80, raidDifficulty: 1);
+        raid.run(400.msecs);
+        auto boss = raid.the(thaddius);
+        auto west = raid.the(stalagg);
+        auto east = raid.the(feugen);
+        raid.clear(boss.position, 135, [thaddius, stalagg, feugen, coil]);
+        assert(raid.runUntil(() => west.auras.find(28_096) !is null && east.auras.find(28_111) !is null, 3.seconds),
+            "each Tesla Coil should link to its own platform guardian");
+        assert(boss.auras.find(28_160) !is null, "Thaddius is active before the guardians die");
+        raid.engage(west);
+        raid.kill(west);
+        raid.kill(east);
+        assert(raid.runUntil(() => raid.cast_(28_159), 14.seconds), "the coils did not shock Thaddius");
+        assert(raid.runUntil(() => boss.auras.find(28_160) is null && raid.cast_(28_136, boss.guid),
+            4.seconds), "Thaddius did not wake after the shock");
+    }
+
 }

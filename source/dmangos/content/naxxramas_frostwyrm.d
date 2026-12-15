@@ -978,6 +978,8 @@ struct LivingPoison
     void on(ref CreatureContext me, const ref Spawned e)
     {
         me.melee(on: false);
+        static if (isWotlk)
+            me.reactState(Reaction.passive);
         steps.every(Step.watch, 500.msecs);
     }
 
