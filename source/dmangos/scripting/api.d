@@ -1908,6 +1908,9 @@ interface SpellHost
     ActionResult hostPossessSpellSet(EntityRef creature, uint set);
     uint hostItemCount(EntityRef player, uint item);
     bool hostFrozen(EntityRef who);
+    EntityRef hostTotemOf(EntityRef player, ubyte slot);
+    EntityRef hostSightOf(EntityRef player);
+    ActionResult hostSeeFrom(EntityRef player, EntityRef eye);
 }
 
 /// `Powers`, as scripts use them.
@@ -2101,6 +2104,13 @@ struct SpellContext
     uint itemCount(EntityRef player, uint item) { return host.hostItemCount(player, item); }
     /// Whether a unit is frozen: rooted or stunned by frost (`isFrozen`: the Shivan's Iceblast).
     bool frozen(EntityRef who) { return host.hostFrozen(who); }
+    /// A player's totem in `slot` (0 fire, 1 earth, 2 water, 3 air); nothing if none.
+    EntityRef totemOf(EntityRef player, ubyte slot) { return host.hostTotemOf(player, slot); }
+    /// Whence a player sees (`PLAYER_FARSIGHT`); nothing: from itself.
+    EntityRef sightOf(EntityRef player) { return host.hostSightOf(player); }
+    /// A player sees from `eye` (a unit or object near), or (nothing) from itself again; `notAllowed` while a channel
+    /// of its holds its sight (Far Sight, Eyes of the Beast).
+    ActionResult seeFrom(EntityRef player, EntityRef eye = EntityRef.init) { return host.hostSeeFrom(player, eye); }
 
     /// For `TargetChecked`: the effect passes this target over.
     void exclude() { excluded_ = true; }

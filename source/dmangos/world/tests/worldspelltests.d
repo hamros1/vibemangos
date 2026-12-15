@@ -14,7 +14,7 @@ version (unittest):
 import core.time : msecs;
 
 import dmangos.auth.accounts : AccountLevel;
-import dmangos.bytes : ByteReader;
+import dmangos.bytes : ByteReader, ByteWriter;
 import dmangos.world.creatures.creature : Creature, CreatureSpawn;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.session.opcodes : Opcode;
@@ -609,4 +609,58 @@ unittest
         == SpellCastResult.badTargets);
     assert(session.spells.castSpell(kombobulator, SpellTargets(TargetFlags.unit, kodo.guid), Yes.triggered, 0)
         == SpellCastResult.ok);
+}
+
+/**
+ * The Sentry Totem's scripts (`spell_sentry_totem`, `npc_sentry_totem`, content/spells.d) on the hooks they use: the
+ * shaman sees from its air totem (`totemOf`, `seeFrom`); the buff clicked off is kept, the sight switched
+ * (`AuraCancelling` refused, `sightOf`); the totem taken away by another put down in its slot (`Unsummoned`): the
+ * buff and the sight go.
+ */
+unittest
+{
+    auto db = newDatabase();
+    auto context = newCreationContext(db);
+    enum uint sentry = 6495, totemEntry = 3968;
+    auto t = cast() context.worldData.creatureTemplates[creatureInnkeeper];
+    t.entry = totemEntry;
+    context.worldData.creatureTemplates[totemEntry] = t;
+    context.worldData.creatureScriptNames[totemEntry] = "npc_sentry_totem";
+    auto spell = SpellInfo(sentry);
+    spell.effect[0] = SpellEffect.summonTotemSlot4;
+    spell.miscValue[0] = totemEntry;
+    spell.effect[1] = SpellEffect.applyAura;
+    spell.implicitTargetA[1] = ImplicitTarget.caster;
+    spell.casting.applyAuraName[1] = AuraType.dummy;
+    context.worldData.spells.byId[sentry] = spell;
+    context.worldData.spellScriptNames[sentry] = "spell_sentry_totem";
+    auto shaman = loggedIn(context, db, 7, "Varian", here);
+    shaman.read();
+    auto me = shaman.session.character;
+    void put()
+    {
+        me.spells.castSpell(sentry in context.worldData.spells.byId, SpellTargets(TargetFlags.self, 0), Yes.triggered,
+            0);
+    }
+    void click()
+    {
+        ByteWriter b;
+        b.put(sentry);
+        shaman.write(Opcode.CMSG_CANCEL_AURA, b.data);
+    }
+    ulong sight() { return me.state.values.farSight; }
+
+    put();
+    const first = me.pets.totems[3];
+    assert(first && me.state.auras.find(sentry) !is null, "the totem in the air slot, the buff on the shaman");
+    assert(sight() == first, "seeing from the totem");
+    click();
+    assert(me.state.auras.find(sentry) !is null && sight() == 0, "clicked: the buff kept, the shaman's own sight");
+    click();
+    assert(sight() == first, "clicked again: the totem's");
+    put();
+    assert(me.pets.totems[3] != first && context.map(mapEasternKingdoms).creatureAt(first) is null, "the first gone");
+    assert(me.state.auras.find(sentry) !is null && sight() == me.pets.totems[3], "the new one's buff and sight");
+    me.pets.unsummonTotems();
+    assert(me.state.auras.find(sentry) is null && sight() == 0, "taken away: the buff and the sight gone");
 }

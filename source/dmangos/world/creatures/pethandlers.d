@@ -2387,14 +2387,14 @@ final class Pets
     {
         foreach (slot; 0 .. totems.length)
             unsummonTotem(cast(uint) slot);
-        if (loneTotem)
-            forgetTotem(loneTotem);
+        forgetTotem(loneTotem); // (none: nothing)
         loneTotem = 0;
     }
 
     private void forgetTotem(ulong guid)
     {
-        me.map.removeObject(guid);
+        if (auto totem = me.map.creatureAt(guid))
+            totem.unsummon(me.map); // (its script hears: Sentry Totem's sight on its shaman goes)
         foreach (key; totemTickAt.keys)
             if (key.totem == guid)
                 totemTickAt.remove(key);

@@ -593,6 +593,12 @@ struct UpdateValues
         set!UNIT_FIELD_LEVEL(value);
     }
 
+    /// Whence a player sees (`PLAYER_FARSIGHT`: an object or unit its camera is at); 0, from itself.
+    @property ulong farSight() const
+    {
+        return get!PLAYER_FARSIGHT;
+    }
+
     /// The unit's faction template (`FactionTemplate.dbc`), which decides who is friend and foe.
     @property uint factionTemplate() const
     {

@@ -145,3 +145,64 @@ struct CurseOfAgony
             it.setAmount(e.amount + (e.amount + 1) / 2); // (the half a point the first ticks lost)
     }
 }
+
+/**
+ * Sentry Totem (6495, `spell_sentry_totem`): "Summons an immobile Sentry Totem with $s1 health at your feet for $d that
+ * allows vision of nearby area and warns of enemies that attack it. Right-Click on buff to switch back and forth
+ * between totem sight and shaman sight" (its tooltip, 1.12.1's and 2.4.3's alike; its aura's "Allows vision through
+ * Sentry Totem"). As its aura (effect 1, a dummy) lands on the shaman, the shaman sees from the totem, its air totem;
+ * the aura clicked off stays, and the sight switches between the totem and the shaman (CMaNGOS-tbc's `SentryTotem`
+ * lets the click take the aura and the totem's sight away for good, which the tooltip does not say). The aura gone,
+ * the shaman sees from itself again. Its warning when the totem is struck is the client's.
+ */
+@spell("spell_sentry_totem")
+struct SentryTotemSight
+{
+    enum uint spell = 6495;
+    enum ubyte airSlot = 3;
+
+    void on(ref SpellContext it, const ref AuraApplied e)
+    {
+        if (e.effect == 1)
+            if (const totem = it.totemOf(e.target, airSlot))
+                it.seeFrom(e.target, totem);
+    }
+
+    void on(ref SpellContext it, const ref AuraCancelling e)
+    {
+        const totem = it.totemOf(e.target, airSlot);
+        if (!totem)
+            return; // (no totem to see from: it goes)
+        it.refuse();
+        it.seeFrom(e.target, it.sightOf(e.target) == totem ? EntityRef.init : totem);
+    }
+
+    void on(ref SpellContext it, const ref AuraEnded e)
+    {
+        const sight = it.sightOf(e.target);
+        if (sight && sight == it.totemOf(e.target, airSlot))
+            it.seeFrom(e.target);
+    }
+}
+
+/// The Sentry Totem (3968, `npc_sentry_totem`): destroyed, or gone (its time up, another air totem put down, called
+/// back), it takes its aura from its shaman, and with it the sight (CMaNGOS-tbc's `SentryTotemAI`).
+@creature("npc_sentry_totem")
+struct SentryTotem
+{
+    void on(ref CreatureContext me, const ref Died e)
+    {
+        gone(me);
+    }
+
+    void on(ref CreatureContext me, const ref Unsummoned e)
+    {
+        gone(me);
+    }
+
+    private static void gone(ref CreatureContext me)
+    {
+        if (me.owner)
+            me.removeAura(me.owner, SentryTotemSight.spell);
+    }
+}

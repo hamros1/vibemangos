@@ -1525,7 +1525,13 @@ package(dmangos.world):
         if (auto aura = me.state.auras.find(request.spell))
             if (aura.positive && !(aura.spell.attributes & spellAttrNoAuraCancel))
             {
+                import dmangos.scripting.api : AuraCancelling, CastRefusal, EntityRef;
                 import dmangos.world.spells.classspells : ofFamily, SpellFamily;
+
+                CastRefusal kept;
+                if (me.scriptHooks.spellEvent(aura.spell, AuraCancelling(EntityRef(aura.caster),
+                        EntityRef(me.state.guid)), kept))
+                    return; // its script keeps it (Sentry Totem: the sight switched instead)
 
                 const cancelledStealth = ofFamily(aura.spell, SpellFamily.rogue, 0x400000) && aura.has(AuraType.modStealth);
                 removeAura(aura);

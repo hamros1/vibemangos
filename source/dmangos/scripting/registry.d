@@ -166,7 +166,8 @@ template KindInfo(ScriptKind kind)
             MovementDone, WaypointReached, GossipHello, GossipSelect, QuestAccepted, QuestRewarded,
             SummonedDied, SummonedArrived, UnitInSight, EmoteReceived,
             AuraRemoved,
-            StealthAlert, CreatureCastFinished, CreatureHealed, OwnerKilledUnit, AiEvent, SpellSummoned);
+            StealthAlert, CreatureCastFinished, CreatureHealed, OwnerKilledUnit, AiEvent, SpellSummoned,
+            Unsummoned);
         alias Attribute = .creature;
     }
     else static if (kind == ScriptKind.gameObject)
@@ -196,7 +197,7 @@ template KindInfo(ScriptKind kind)
             CastChecked, CastStarted, AuraHeartbeat, AuraEnded, AuraTickEnded, TargetChecked,
             // Class spells:
             SpellCast, SpellLanded,
-            AuraStacked);
+            AuraStacked, AuraCancelling);
         alias Attribute = .spell;
     }
     else static if (kind == ScriptKind.areaTrigger)

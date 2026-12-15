@@ -1696,6 +1696,14 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
         return corpseTimer > 0;
     }
 
+    /// It goes from `map` (its owner took it away: a totem); alive, its script hears of it (`Unsummoned`).
+    package(dmangos.world) void unsummon(Map map)
+    {
+        if (ai !is null)
+            ai.unsummoned();
+        map.removeObject(guid);
+    }
+
     /**
      * Movement on each tick: follows the walk under way, then lets the movement generator
      * decide, starting it on the first tick.
@@ -1719,7 +1727,9 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
         {
             if (auto combat = cast(Map) world)
             {
-                // Alive, its summoner's script hears it went.
+                // Alive, its own script and its summoner's hear it went.
+                if (ai !is null)
+                    ai.unsummoned();
                 if (alive && summon.summoner)
                     if (auto summoner = combat.creatureAt(summon.summoner))
                         if (summoner.ai !is null)

@@ -351,6 +351,45 @@ ActionResult possessSpellSet(Map map, EntityRef creature, uint set)
     return ActionResult.ok;
 }
 
+/// Player `player`'s totem in `slot` (`SpellContext.totemOf`); nothing if none or not a player here.
+EntityRef totemOf(Map map, EntityRef player, ubyte slot)
+{
+    import dmangos.world.combat.unit : UnitKind;
+
+    auto unit = map is null ? typeof(map.unit(0)).init : map.unit(player.guid);
+    if (!unit || unit.kind != UnitKind.player || slot >= unit.session.pets.totems.length)
+        return EntityRef.init;
+    return EntityRef(unit.session.pets.totems[slot]);
+}
+
+/// Whence player `player` sees (`SpellContext.sightOf`); nothing if from itself.
+EntityRef sightOf(Map map, EntityRef player)
+{
+    import dmangos.world.combat.unit : UnitKind;
+
+    auto unit = map is null ? typeof(map.unit(0)).init : map.unit(player.guid);
+    if (!unit || unit.kind != UnitKind.player)
+        return EntityRef.init;
+    return EntityRef(unit.session.state.values.farSight);
+}
+
+/// Player `player` sees from `eye`, or from itself again (`SpellContext.seeFrom`); not while a channel of its holds
+/// its sight.
+ActionResult seeFrom(Map map, EntityRef player, EntityRef eye)
+{
+    import dmangos.world.combat.unit : UnitKind;
+
+    auto unit = map is null ? typeof(map.unit(0)).init : map.unit(player.guid);
+    if (!unit || unit.kind != UnitKind.player)
+        return ActionResult.notHere;
+    if (eye && !map.unit(eye.guid) && map.findObject(eye.guid) is null)
+        return ActionResult.notHere;
+    if (unit.session.spells.cameraChannel())
+        return ActionResult.notAllowed;
+    unit.session.spells.seeFrom(eye.guid);
+    return ActionResult.ok;
+}
+
 /// The `SpellHost` functions every host does alike; the host has `scriptWorld()`, the map it acts on.
 /// Player `who` is thrown along `angle`, `speed` yards a second and `vertical` up (as from a point just behind it).
 ActionResult knockBack(Map map, EntityRef who, float angle, float speed, float vertical)
@@ -432,6 +471,21 @@ mixin template SpellScriptActions()
     bool hostFrozen(EntityRef who)
     {
         return dmangos.world.spells.scriptactions.frozen(scriptWorld(), who);
+    }
+
+    EntityRef hostTotemOf(EntityRef player, ubyte slot)
+    {
+        return dmangos.world.spells.scriptactions.totemOf(scriptWorld(), player, slot);
+    }
+
+    EntityRef hostSightOf(EntityRef player)
+    {
+        return dmangos.world.spells.scriptactions.sightOf(scriptWorld(), player);
+    }
+
+    ActionResult hostSeeFrom(EntityRef player, EntityRef eye)
+    {
+        return dmangos.world.spells.scriptactions.seeFrom(scriptWorld(), player, eye);
     }
 
     ActionResult hostPossessSpellSet(EntityRef creature, uint set)

@@ -143,3 +143,9 @@ struct QuestRewarded
     EntityRef player;
     uint quest;
 }
+
+/// It went from the world alive (CMaNGOS's `OnUnsummon`): its summoned time ran out, or its owner took it away (a
+/// totem replaced, called back, or gone with its shaman). Not when it moves to another node.
+struct Unsummoned
+{
+}

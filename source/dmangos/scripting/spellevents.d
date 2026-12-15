@@ -113,6 +113,14 @@ struct AuraTickEnded
     ubyte effect;
 }
 
+/// The player `target` clicks the spell's aura off (`CMSG_CANCEL_AURA`): `SpellContext.refuse` keeps it on (Sentry
+/// Totem's "Right-Click on buff to switch back and forth between totem sight and shaman sight").
+struct AuraCancelling
+{
+    EntityRef caster;
+    EntityRef target;
+}
+
 /// Why a script refuses a cast (`SpellCastResult`, as the client shows it).
 enum CastRefusal : ubyte
 {

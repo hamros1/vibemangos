@@ -8,10 +8,12 @@
  * postboxes and the Postmaster, Timmy the Cruel in the courtyard, the two gate traps (a player at one
  * and its portcullises drop for twenty seconds while thirty plagued rats, maggots or insects swarm
  * him; it rearms after half an hour), and the bosses: Baroness Anastari, Cannon Master Willey, Maleki
- * the Pallid, Balnazzar.
+ * the Pallid, Balnazzar. 2.4.3's: the Five of the Silver Hand, who come to defend the Alonsus Chapel as a Blood Knight
+ * douses its eternal flame (True Masters of the Light).
  */
 module dmangos.content.stratholme;
 
+import dmangos.clientversion : isTbc;
 import dmangos.scripting;
 import dmangos.scripting.state : appended;
 
@@ -71,6 +73,8 @@ struct Stratholme
         enum Tag serviceGateUsed = tag!"stratholme.stratholme.service_gate_used";
         enum Tag postboxUsed = tag!"stratholme.stratholme.postbox_used";
         enum Tag auriusRewarded = tag!"stratholme.stratholme.aurius_rewarded";
+        static if (isTbc)
+            enum Tag trueMastersSlain = tag!"stratholme.stratholme.true_masters_slain";
     }
     enum : int
     {
@@ -353,6 +357,12 @@ struct Stratholme
         case Signals.auriusRewarded:
             auriusDone = true;
             break;
+        static if (isTbc)
+        {
+        case Signals.trueMastersSlain: // "Remove Alonsus Chapel Protection" (True Masters of the Light)
+            strat.killCreditAll(SilverHandBosses.questCredit);
+            break;
+        }
         default:
             break;
         }
@@ -1132,6 +1142,105 @@ struct SpectralCitizen
         me.castSelf(summonFreedSoul, true);
         me.despawn();
     }
+}
+
+static if (isTbc)
+{
+/**
+ * The Five of the Silver Hand (`boss_silver_hand_bosses`, 2.4.3): Gregor the Justiciar, Cathela the Seeker, Nemas the
+ * Arbiter, Aelmar the Vanquisher and Vicar Hieronymus, whom the world DB's event 11206 (Douse Eternal Flame, 31497, the
+ * Extinguishing Mixture used at the Alonsus Chapel's eternal flame) brings one by one to the chapel, Aurius turned on
+ * the Blood Knight beside them. Gregor casts Hammer of Justice, Hammer of Wrath and Holy Shock at any foe; Cathela Holy
+ * Shield and Redoubt on herself; Aelmar Judgement of Command at his foe; the Vicar Blessing of Light and Holy Light on
+ * the most hurt of the five within ten yards, himself too; Nemas only fights. The last of them slain (none of the five
+ * left alive near), the chapel's protection is gone: True Masters of the Light's credit ([PH] Invis Paladin Quest
+ * Credit, 17915) for the players of the copy.
+ *
+ * Sources: CMaNGOS-tbc's boss_order_of_silver_hand.cpp (the spells, their targets and times) and
+ * instance_stratholme.cpp (the count of the slain); the world DB's event 11206 and quest 9737; 2.4.3 Spell.dbc. Done
+ * differently: the credit goes to each player of the copy whose quest wants it (CMaNGOS's to the killer's group, if a
+ * player struck the last blow), and the five alive are looked at rather than deaths counted, so a second douse's five
+ * are not mixed with the first's. Aurius's turn and fight are the world DB's (the event's faction change, his EventAI);
+ * CMaNGOS's note that he, beaten, should call the five is left as the event has it.
+ */
+@creature("boss_silver_hand_bosses")
+struct SilverHandBosses
+{
+    enum : uint { gregor = 17_910, cathela = 17_911, nemas = 17_912, aelmar = 17_913, vicar = 17_914, questCredit = 17_915 }
+    enum : uint { blessingOfLight = 32_770, holyLight = 32_769 }
+
+    static immutable Ability[] abilities = [
+        { label: "hammerOfJustice", spell: 13_005, aim: Aim.random, first: span(2000), every: span(15_000),
+            when: check("isGregor") },
+        { label: "hammerOfWrath", spell: 32_772, aim: Aim.random, first: span(10_000), every: span(15_000),
+            when: check("isGregor") },
+        { label: "holyShock", spell: 32_771, aim: Aim.random, first: span(4000), every: span(7000), when: check("isGregor") },
+        { label: "holyShield", spell: 32_777, aim: Aim.self, first: span(1000), every: span(60_000), when: check("isCathela") },
+        { label: "redoubt", spell: 32_776, aim: Aim.self, first: span(5000), every: span(15_000), when: check("isCathela") },
+        { label: "judgement", spell: 32_778, aim: Aim.victim, first: span(4000), every: span(9000), when: check("isAelmar") },
+    ];
+    Abilities!abilities casts;
+
+    // own timers: the Vicar's Blessing of Light and Holy Light, on the most hurt of the five (no ability's aim is a
+    // friend).
+    enum Step : ubyte { blessing, heal }
+    Schedule!Step steps;
+
+    bool isGregor(ref CreatureContext me) { return me.self.entry == gregor; }
+    bool isCathela(ref CreatureContext me) { return me.self.entry == cathela; }
+    bool isAelmar(ref CreatureContext me) { return me.self.entry == aelmar; }
+
+    void on(ref CreatureContext me, const ref EnteredCombat e)
+    {
+        if (me.self.entry != vicar)
+            return;
+        steps.after(Step.blessing, 2.seconds);
+        steps.after(Step.heal, 5.seconds);
+    }
+
+    void on(ref CreatureContext me, Step step)
+    {
+        const hurt = mostHurt(me);
+        const spell = step == Step.blessing ? blessingOfLight : holyLight;
+        if (hurt && me.castSpell(spell, hurt) == ActionResult.ok)
+            steps.after(step, step == Step.blessing ? 13.seconds : 9.seconds);
+        else
+            steps.after(step, 1.seconds); // (nobody hurt, or a cast under way)
+    }
+
+    void on(ref CreatureContext me, const ref Reset e)
+    {
+        steps.clear();
+    }
+
+    void on(ref CreatureContext me, const ref Died e)
+    {
+        foreach (entry; gregor .. vicar + 1)
+            if (me.creatureNearby(entry, 80))
+                return;
+        me.signalDungeon(Stratholme.Signals.trueMastersSlain);
+    }
+
+    /// The most hurt of the five within ten yards, the Vicar too; nothing if none is hurt.
+    private EntityRef mostHurt(ref CreatureContext me)
+    {
+        EntityRef best;
+        uint lowest = me.healthPercent < 100 ? me.healthPercent : 100;
+        if (lowest < 100)
+            best = me.self;
+        foreach (entry; gregor .. vicar)
+        {
+            EntityRef[2] found;
+            foreach (one; found[0 .. me.creaturesNearby(entry, 10, found[])])
+                if (me.healthPercentOf(one) < lowest)
+                {
+                    lowest = me.healthPercentOf(one);
+                    best = one;
+                }
+        }
+        return best;
+    }
+}
 }
 
 unittest

@@ -988,6 +988,15 @@ mixin template CreatureScripting()
         raiseScript(SummonedDied(EntityRef(summoned), EntityRef.init, true));
     }
 
+    /// It goes from the world alive, its time up or taken away by its owner: its script hears of it (`Unsummoned`).
+    package(dmangos.world) void unsummoned()
+    {
+        import dmangos.scripting.api : Unsummoned;
+
+        if (me.alive && behaviour && scripts_.handles!Unsummoned(behaviour))
+            raiseScript(Unsummoned());
+    }
+
     /// It arrived where creature `orderedBy`'s script sent it: that script hears of it.
     private void tellArrival(ulong orderedBy, uint point)
     {
