@@ -246,7 +246,7 @@ private enum SpellEffect[] notDoneByAny = [SpellEffect.portalTeleport, SpellEffe
     SpellEffect.discoverTaxi,
     SpellEffect.allowRenamePet, SpellEffect.forceCast2,
     SpellEffect.n163, SpellEffect.removeAura, SpellEffect.jump,
-    SpellEffect.untrainTalents, SpellEffect.forceDeselect] ~ (!isWotlk ? [SpellEffect.pullTowardsDest] : []);
+    SpellEffect.untrainTalents, SpellEffect.forceDeselect];
 
 /**
  * The hit roll of `caster`'s `spell` at `target` (`rollSpellHit`): only an enemy is rolled against, a friend (a heal,
@@ -347,7 +347,7 @@ bool doneBy(UnitKind kind, const ref SpellInfo spell, size_t i) pure nothrow @no
     const effect = spell.effect[i];
     if (effect == SpellEffect.activateObject)
         return kind != UnitKind.none && namedGameObjectShape(spell, i) != ImplicitTarget.none;
-    if (effect > SpellEffect.max || undoneByAny[effect])
+    if (effect > SpellEffect.max || undoneByAny[effect] || (!isWotlk && effect == SpellEffect.pullTowardsDest))
         return false;
     final switch (kind)
     {
@@ -772,6 +772,9 @@ private void wotlkEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, u
     case SpellEffect.castButton: // SPELL_EFFECT_CAST_BUTTON: Call of the Elements (`EffectHandlers.castButtons`)
         p.effects.castButtons(spell, i);
         break;
+    case SpellEffect.pullTowardsDest:
+        pullTowardsDestination(caster, spell, i, target, targets);
+        break;
     case SpellEffect.titanGrip: // SPELL_EFFECT_TITAN_GRIP: Titan's Grip, as learned (`Inventory.gripsInOneHand`)
         if (p !is null && target == caster.guid)
             p.state.titanGrip = true;
@@ -1131,7 +1134,7 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
             SpellEffect.milling, SpellEffect.createRandomItem, SpellEffect.enchantItemPrismatic, SpellEffect.killCredit,
             SpellEffect.redirectThreat, SpellEffect.applyGlyph, SpellEffect.talentSpecCount, SpellEffect.castButton,
             SpellEffect.talentSpecSelect, SpellEffect.activateRune, SpellEffect.applyAreaAuraEnemy, SpellEffect.jumpDest,
-            SpellEffect.titanGrip, SpellEffect.unlearnSpecialization:
+            SpellEffect.titanGrip, SpellEffect.unlearnSpecialization, SpellEffect.pullTowardsDest:
         applyTbcEffect(caster, spell, i, target, value, c.targets);
         break;
     case SpellEffect.triggerSpellWithValue, SpellEffect.triggerSpell2: // 2.4.3: as `triggerSpell`
@@ -1319,12 +1322,6 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
     case SpellEffect.pullTowards:
         pullTowards(caster, spell, i, target);
         break;
-    static if (isWotlk)
-    {
-    case SpellEffect.pullTowardsDest:
-        pullTowardsDestination(caster, spell, i, target, c.targets);
-        break;
-    }
     case SpellEffect.none:
         break;
     // Not done by any caster's cast: `doneBy` returned before the switch.
