@@ -311,7 +311,8 @@ private void deathblow(WorldData d, ClientData c)
     keepNear(p, adyen);
     talk(p, adyen.guid);
     talk(p, adyen.guid, 0); // "I'm ready, Adyen."
-    foreach (second; 0 .. 200)
+    // Both escorts have to reach their dialogue positions before Socrethar's timed exchange begins.
+    foreach (second; 0 .. 240)
     {
         keepNear(p, adyen);
         foreach (k; 0 .. 10)
@@ -323,6 +324,7 @@ private void deathblow(WorldData d, ClientData c)
     assert(p.heard(18_394), "Kaylaan's words");
     assert(p.heard(18_407), "\"Slay these dogs, Kaylaan!\"");
     auto kaylaan = p.mobs(20_794)[0];
+    assert(kaylaan.values.factionTemplate == 14, "Kaylaan turns hostile after the order");
     foreach (second; 0 .. 60)
     {
         if (p.heard(18_408))
