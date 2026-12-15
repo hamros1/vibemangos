@@ -1206,6 +1206,7 @@ Result handleForceRenameCommand(GmCall gm, WorldData worldData, WorldDatabase da
 Result handleRenameCommand(GmCall gm, WorldDatabase database, PlayerDirectory players, string oldName, string wanted)
 {
     import dmangos.world.core.names : checkPlayerName, CharNameResult;
+    import dmangos.world.data.database : NameChangeResult;
 
     const config = gm.settings;
     if (checkPlayerName(wanted, config.minPlayerName, config.strictPlayerNames, config.realmZone)
@@ -1221,12 +1222,24 @@ Result handleRenameCommand(GmCall gm, WorldDatabase database, PlayerDirectory pl
         return Result.done;
     }
     const newName = normalizedName(wanted);
-    if (database.nameTaken(newName) || !database.claimName(newName, guid))
+    const owner = database.characterOwner(guid);
+    if (owner.isNull)
+    {
+        gm.fail("Player not found with this name.");
+        return Result.done;
+    }
+    const change = database.nameTaken(newName) ? NameChangeResult.taken
+        : database.renameNamedCharacter(guid, owner.get.name, newName, &gm.canWrite);
+    if (change == NameChangeResult.taken)
     {
         gm.fail("Player found with this name in use already.");
         return Result.done;
     }
-    database.renameCharacter(guid, newName);
+    if (change != NameChangeResult.saved)
+    {
+        gm.fail("The character changed or the rename could not be saved.");
+        return Result.done;
+    }
     if (auto online = players.onlinePlayer(oldName))
         Grouping.sessionOf(online).asGmTarget.renamedBy(gm.sink, gm.name, newName);
     else

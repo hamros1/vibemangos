@@ -2,12 +2,14 @@
 module dmangos.world.data.database.memory;
 
 import dmangos.world.data.database;
+import dmangos.world.data.database.memoryitems : MemoryItemSettlements;
 import dmangos.cluster.protocol : ScriptQuestCredit;
 import dmangos.world.combat.honorweek : HonorWeekEntry;
 import dmangos.cluster.services : ServiceKind;
 import std.algorithm.iteration : filter;
 import std.array : array;
 import std.typecons : Nullable, nullable;
+import std.uni : sicmp, toLower;
 
 import dmangos.crypto.srp6 : sessionKeyLength;
 import dmangos.mysql : DatabaseException, MySqlConnection;
@@ -124,10 +126,10 @@ final class MemoryWorldDatabase : WorldDatabase, WriteLedger
     {
         foreach (list; characterLists)
             foreach (record; list)
-                if (record.name == name)
+                if (sicmp(record.name, name) == 0)
                     return record.guid;
         foreach (guid, c; loadable)
-            if (c.name == name)
+            if (sicmp(c.name, name) == 0)
                 return guid;
         return 0;
     }
@@ -387,8 +389,6 @@ final class MemoryWorldDatabase : WorldDatabase, WriteLedger
 
     void renameCharacter(uint guid, string newName)
     {
-        import std.uni : toLower;
-
         foreach (n, owner; nameClaims.dup)
             if (owner == guid && n != newName.toLower)
                 nameClaims.remove(n);
@@ -428,10 +428,12 @@ final class MemoryWorldDatabase : WorldDatabase, WriteLedger
             final switch (change.state)
             {
             case ItemState.new_, ItemState.changed:
+                looseItems.remove(change.record.guid);
                 itemRows[change.record.guid] = cast(ItemRecord) change.record;
                 itemOwners[change.record.guid] = owner;
                 break;
             case ItemState.removed:
+                looseItems.remove(change.record.guid);
                 itemRows.remove(change.record.guid);
                 itemOwners.remove(change.record.guid);
                 break;
@@ -447,6 +449,8 @@ final class MemoryWorldDatabase : WorldDatabase, WriteLedger
         saveInventory(owner, money, playerBytes2, changes);
         saveInstanceChest(chest);
     }
+
+    mixin MemoryItemSettlements;
 
     void saveCorpseAward(uint owner, uint money, uint playerBytes2, const(ItemChange)[] changes,
         const InstanceCorpseRecord corpse)
@@ -513,8 +517,6 @@ final class MemoryWorldDatabase : WorldDatabase, WriteLedger
     LookupResult[] lookup(LookupTable table, string text, uint limit)
     {
         import std.algorithm.searching : canFind;
-        import std.uni : toLower;
-
         LookupResult[] found;
         foreach (row; lookupRows.get(table, null))
             if (found.length < limit && row.name.toLower.canFind(text.toLower))
@@ -2131,14 +2133,6 @@ final class MemoryWorldDatabase : WorldDatabase, WriteLedger
         return true;
     }
 
-    bool bidOnAuctionAndRefund(const ref AuctionRecord old, uint bidder, uint bid, const ref MailRecord refund)
-    {
-        if (!bidOnAuction(old.id, old.bidder, old.bid, bidder, bid))
-            return false;
-        if (refund.id)
-            sendMail(refund);
-        return true;
-    }
     AuctionRecord[] loadAuctions(uint houseId)
     {
         import std.algorithm.sorting : sort;
@@ -2146,7 +2140,12 @@ final class MemoryWorldDatabase : WorldDatabase, WriteLedger
         AuctionRecord[] found;
         foreach (ref a; auctions)
             if (houseId == 0 || a.houseId == houseId)
-                found ~= a;
+            {
+                auto listing = a;
+                if (auto item = a.itemGuid in itemRows)
+                    listing.enchantments = item.enchantments;
+                found ~= listing;
+            }
         found.sort!((a, b) => a.id < b.id);
         return found;
     }
@@ -2155,23 +2154,6 @@ final class MemoryWorldDatabase : WorldDatabase, WriteLedger
         if (auto a = id in auctions)
             return Nullable!AuctionRecord(*a);
         return Nullable!AuctionRecord.init;
-    }
-    bool bidOnAuction(uint id, uint oldBidder, uint oldBid, uint bidder, uint bid)
-    {
-        auto a = id in auctions;
-        if (a is null || a.bidder != oldBidder || a.bid != oldBid)
-            return false;
-        a.bidder = bidder;
-        a.bid = bid;
-        return true;
-    }
-    bool deleteAuction(uint id, uint bid)
-    {
-        auto a = id in auctions;
-        if (a is null || a.bid != bid)
-            return false;
-        auctions.remove(id);
-        return true;
     }
     AuctionRecord[] expiredAuctions(long now)
     {
@@ -2233,26 +2215,18 @@ final class MemoryWorldDatabase : WorldDatabase, WriteLedger
 
     bool claimName(string name, uint guid)
     {
-        import std.uni : toLower, sicmp;
+        import std.uni : toLower;
 
         if (const owner = name.toLower in nameClaims)
             return *owner == guid;
-        foreach (list; characterLists)
-            foreach (record; list)
-                if (sicmp(record.name, name) == 0 && record.guid != guid)
-                    return false;
+        if (const owner = characterGuid(name))
+            if (owner != guid)
+                return false;
         nameClaims[name.toLower] = guid;
         return true;
     }
 
-    bool nameTaken(string name)
-    {
-        foreach (list; characterLists)
-            foreach (record; list)
-                if (record.name == name)
-                    return true;
-        return false;
-    }
+    bool nameTaken(string name) { return characterGuid(name) != 0; }
 
     uint accountCharacterTotal(uint accountId)
     {
@@ -2329,24 +2303,34 @@ final class MemoryWorldDatabase : WorldDatabase, WriteLedger
     void saveNewCharacter(const ref NewCharacter character, bool insertTutorialData)
     {
         saved[character.guid] = cast(NewCharacter) character;
-        CharacterRecord record;
-        record.guid = character.guid;
-        record.name = character.name;
-        record.race = character.race;
-        record.classId = character.classId;
-        record.gender = character.gender;
-        record.playerBytes = character.playerBytes;
-        record.playerBytes2 = character.playerBytes2;
-        record.level = cast(ubyte) character.level;
-        record.map = character.map;
-        record.x = character.x;
-        record.y = character.y;
-        record.z = character.z;
-        record.atLogin = character.atLogin;
-        record.equipmentCache = character.equipmentCacheText;
-        characterLists[character.account] ~= record;
+        with (character)
+            characterLists[account] ~= CharacterRecord(guid: guid, name: name, race: race, classId: classId,
+                gender: gender, playerBytes: playerBytes, playerBytes2: playerBytes2, level: cast(ubyte) level,
+                map: map, x: x, y: y, z: z, atLogin: atLogin, equipmentCache: equipmentCacheText);
         if (insertTutorialData)
             tutorialRows[character.account] = true;
+    }
+
+    NameChangeResult createNamedCharacter(const ref NewCharacter character, bool insertTutorialData,
+        scope bool delegate() canWrite)
+    {
+        if (!canWrite() || !characterOwner(character.guid).isNull)
+            return NameChangeResult.unavailable;
+        if (!claimName(character.name, character.guid))
+            return NameChangeResult.taken;
+        saveNewCharacter(character, insertTutorialData);
+        return NameChangeResult.saved;
+    }
+
+    NameChangeResult renameNamedCharacter(uint guid, string oldName, string newName, scope bool delegate() canWrite)
+    {
+        auto owner = characterOwner(guid);
+        if (!canWrite() || owner.isNull || owner.get.name != oldName)
+            return NameChangeResult.unavailable;
+        if (!claimName(newName, guid))
+            return NameChangeResult.taken;
+        renameCharacter(guid, newName);
+        return NameChangeResult.saved;
     }
 
     void setRealmCharacterCount(uint accountId, uint realmId, uint count)
@@ -2446,32 +2430,4 @@ final class MemoryWorldDatabase : WorldDatabase, WriteLedger
     {
         return characterLists.get(accountId, null);
     }
-}
-
-// A write carried out already (its transaction run again after the reply to its COMMIT was lost) is not carried out
-// twice: an honor kill would be counted again, an item stored twice.
-unittest
-{
-    auto db = new MemoryWorldDatabase;
-    int ran;
-    db.applying(3, 5, () { ++ran; }, () {});
-    db.applying(3, 5, () { ++ran; }, () {});
-    assert(ran == 1 && db.appliedUpTo(3) == 5, "write 5 carried out once");
-    db.applying(3, 4, () { ++ran; }, () {});
-    assert(ran == 1, "nor an older one");
-    db.applying(3, 6, () { ++ran; }, () {});
-    db.applying(4, 5, () { ++ran; }, () {});
-    assert(ran == 3 && db.appliedUpTo(3) == 6 && db.appliedUpTo(4) == 5, "the next, and another stream's");
-}
-
-// A name is claimed once (any case); a rename frees the old name, a deletion the character's.
-unittest
-{
-    auto db = new MemoryWorldDatabase;
-    assert(db.claimName("Anduin", 1) && db.claimName("Anduin", 1), "its own claim again");
-    assert(!db.claimName("ANDUIN", 2), "another character's, in any case");
-    db.renameCharacter(1, "Varian");
-    assert(db.claimName("Anduin", 2), "freed by the rename");
-    db.deleteCharacter(2, 0, DeleteOptions.init, () => 0u);
-    assert(db.claimName("anduin", 3), "freed by the deletion");
 }

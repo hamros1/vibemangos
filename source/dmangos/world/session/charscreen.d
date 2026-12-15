@@ -137,7 +137,16 @@ private:
     @Handles(Opcode.CMSG_CHAR_CREATE, WorldState.characterScreen)
     void handleCharCreate(const ClientCharCreate request)
     {
-        const result = createCharacter(request);
+        import dmangos.mysql : DatabaseException;
+
+        ubyte result;
+        try
+            result = createCharacter(request);
+        catch (DatabaseException failure)
+        {
+            warning!"account %s could not save character creation: %s"(account.id, failure.msg);
+            result = CharacterResponse.CHAR_CREATE_ERROR;
+        }
         send(ServerCharCreate(result));
     }
 
@@ -177,6 +186,8 @@ private:
     /// Creates a character as the client asked; returns the result code for `SMSG_CHAR_CREATE`.
     ubyte createCharacter(const ref ClientCharCreate request)
     {
+        import dmangos.world.data.database : NameChangeResult;
+
         alias R = CharacterResponse;
         const config = env.settings;
         if (!admitted) // in a cluster, the account may still be in the world on another node
@@ -267,11 +278,11 @@ private:
             return R.CHAR_CREATE_ERROR; // a cluster member whose block of ids has not come
         if (!builder.create(characterGuid, account.id, rank, create, skipCinematic, character))
             return R.CHAR_CREATE_ERROR;
-        // The name checked above may have been taken since (another node, or a character here not written yet).
-        if (!env.worldDatabase.claimName(name, characterGuid))
+        const change = env.worldDatabase.createNamedCharacter(character, tutorialRowMissing, &env.canWrite);
+        if (change == NameChangeResult.taken)
             return R.CHAR_CREATE_NAME_IN_USE;
-
-        env.worldDatabase.saveNewCharacter(character, tutorialRowMissing);
+        if (change != NameChangeResult.saved)
+            return R.CHAR_CREATE_ERROR;
         tutorialRowMissing = false;
         env.worldDatabase.setRealmCharacterCount(account.id, env.settings.realmId, realmCount + 1);
         info!"%s: account %s created character '%s' (guid %s, %s items, %s skills, %s spells)"(remoteAddress,
@@ -289,7 +300,8 @@ private:
     void handleCharRename(const ClientCharRename request)
     {
         import dmangos.bytes : ByteWriter;
-        import dmangos.world.character.charenum : AtLoginFlags;
+        import dmangos.mysql : DatabaseException;
+        import dmangos.world.data.database : NameChangeResult;
 
         const fullGuid = request.guid;
         string name = request.name;
@@ -317,11 +329,20 @@ private:
             return answer(CharNameResult.CHAR_NAME_RESERVED);
         if (env.worldDatabase.nameTaken(name))
             return answer(cast(ubyte) CharacterResponse.CHAR_CREATE_NAME_IN_USE);
-        if (!env.worldDatabase.claimName(name, guid)) // taken since the check (another node, or not written yet)
+        NameChangeResult change;
+        try
+            change = env.worldDatabase.renameNamedCharacter(guid, owner.get.name, name, &env.canWrite);
+        catch (DatabaseException failure)
+        {
+            warning!"account %s could not save the rename of character %s: %s"(account.id, guid, failure.msg);
+            return answer(CharNameResult.CHAR_NAME_FAILURE);
+        }
+        if (change == NameChangeResult.taken)
             return answer(cast(ubyte) CharacterResponse.CHAR_CREATE_NAME_IN_USE);
+        if (change != NameChangeResult.saved)
+            return answer(CharNameResult.CHAR_NAME_FAILURE);
         info!"%s: account %s renamed character '%s' (guid %s) to '%s'"(remoteAddress, account.id, owner.get.name, guid,
             name);
-        env.worldDatabase.renameCharacter(guid, name);
         answer(CharNameResult.CHAR_NAME_SUCCESS);
     }
 
@@ -738,10 +759,11 @@ unittest
     assert(motdLines("Hello@@world@") == ["Hello", "world"]);
 }
 
-/// A name another node has claimed, its character not yet written there: the check alone would let it through, the
-/// claim does not (`WorldDatabase.claimName`).
+/// A claim left by an older node with no character row still blocks creation until it is reconciled.
 unittest
 {
+    import dmangos.world.cluster.fencing : FencedDatabase;
+
     auto db = newDatabase();
     db.characterLists.remove(4);
     auto context = newCreationContext(db);
@@ -751,6 +773,10 @@ unittest
     assert(!db.nameTaken("Anduin"), "not written yet");
     assert(createCharacter(client, "aNDUIN", raceHuman, classWarrior) == CharacterResponse.CHAR_CREATE_NAME_IN_USE);
     assert(db.saved.length == 0, "nothing created");
+    context.database = new FencedDatabase(db, () => false);
+    assert(createCharacter(client, "Jaina", raceHuman, classMage) == CharacterResponse.CHAR_CREATE_ERROR);
+    assert(!db.nameTaken("Jaina") && "jaina" !in db.nameClaims);
+    context.database = db;
     assert(createCharacter(client, "Jaina", raceHuman, classMage) == CharacterResponse.CHAR_CREATE_SUCCESS);
 }
 
@@ -863,6 +889,8 @@ unittest
 /// Renaming a character at the character screen: a free name is taken; one in use is refused.
 unittest
 {
+    import dmangos.world.cluster.fencing : FencedDatabase;
+
     auto db = newDatabase();
     db.characterLists.remove(4);
     auto context = newCreationContext(db);
@@ -886,8 +914,14 @@ unittest
     }
     rename("jaina");
     assert(client.read()[0].body_[0] == CharacterResponse.CHAR_CREATE_NAME_IN_USE, "taken");
+    context.database = new FencedDatabase(db, () => false);
+    rename("varian");
+    assert(client.read()[0].body_[0] == CharNameResult.CHAR_NAME_FAILURE);
+    assert(db.nameTaken("Anduin") && !db.nameTaken("Varian") && "varian" !in db.nameClaims);
+    context.database = db;
     rename("varian");
     const answer = client.read()[0];
     assert(answer.opcode == Opcode.SMSG_CHAR_RENAME && answer.body_[0] == 0, "RESPONSE_SUCCESS");
     assert(context.database.nameTaken("Varian") && !context.database.nameTaken("Anduin"), "renamed");
+    assert(createCharacter(client, "Anduin", raceHuman, classWarrior) == CharacterResponse.CHAR_CREATE_SUCCESS);
 }

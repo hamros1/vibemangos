@@ -81,6 +81,7 @@ struct AuctionRecord
     uint bid;
     uint startBid;
     uint deposit;
+    string enchantments; /// Item-instance enchantments, loaded with the auction listings.
 
     /// The least a new bid adds, 5% of the bid (1 copper at least).
     uint outBid() const pure nothrow @nogc @safe
@@ -190,10 +191,12 @@ unittest
     assert(a.outBid == 50 && a.cut(stormwind) == 50);
     a.bid = 10;
     assert(a.outBid == 1, "a copper at least");
-    // 20 linen at 13 copper for 8 hours: 5% of 260 for each 2 hours.
-    assert(auctionDeposit(stormwind, 8 * 60 * 60, 13, 20) == 52);
-    // One fish at 4 copper: 0.2 copper for two hours is none, so none for 24 (WoWWiki's example).
-    assert(auctionDeposit(stormwind, 24 * 60 * 60, 4, 1) == 0 && auctionDeposit(stormwind, 24 * 60 * 60, 4, 20) == 48);
+    // 5% of 260 is 13 copper. Vanilla charges it per 2 hours and TBC charges triple per 12 hours.
+    enum linenDuration = (isTbc ? 24 : 8) * 60 * 60, longestDuration = (isTbc ? 48 : 24) * 60 * 60;
+    assert(auctionDeposit(stormwind, linenDuration, 13, 20) == (isTbc ? 78 : 52));
+    // One fish at 4 copper rounds down at the base rate. A stack of 20 pays at the longest duration.
+    assert(auctionDeposit(stormwind, longestDuration, 4, 1) == 0
+        && auctionDeposit(stormwind, longestDuration, 4, 20) == 48);
     assert(auctionHouseFor(12, 0) == 1 && auctionHouseFor(29, 0) == 6 && auctionHouseFor(120, 0) == 7);
     assert(auctionHouseFor(1, 2) == 1 && auctionHouseFor(2, 4) == 6 && auctionHouseFor(3, 0) == 7);
     // a side's cities share one house (patch 1.9.0)
@@ -205,7 +208,7 @@ unittest
     const rates = AuctionRates(deposit: 0.5f, cut: 2, time: 0.5f, depositMin: 100);
     a.bid = 1000;
     assert(a.cut(stormwind, rates.cut) == 100);
-    assert(auctionDeposit(stormwind, 8 * 60 * 60, 13, 20, rates) == 50, "52, raised to the least, halved");
-    assert(auctionDeposit(stormwind, 2 * 60 * 60, 1, 1, rates) == 50, "the least deposit, then halved");
+    assert(auctionDeposit(stormwind, linenDuration, 13, 20, rates) == 50, "raised to the least, then halved");
+    assert(auctionDeposit(stormwind, minAuctionTime, 1, 1, rates) == 50, "the least deposit, then halved");
     assert(auctionDuration(24 * 60 * 60, rates) == 12 * 60 * 60 && auctionDuration(7200) == 7200);
 }

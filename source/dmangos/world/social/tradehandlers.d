@@ -87,12 +87,18 @@ final class Trading
 
     private PlayerDirectory players;
 
+    private uint delegate() nextItemGuid;
+    private void delegate() settlementUncertain;
+
     ///
-    this(Character me, WorldEnvironment env, PlayerDirectory players)
+    this(Character me, WorldEnvironment env, PlayerDirectory players, uint delegate() nextItemGuid,
+        void delegate() settlementUncertain)
     {
         this.me = me;
         this.env = env;
         this.players = players;
+        this.nextItemGuid = nextItemGuid;
+        this.settlementUncertain = settlementUncertain;
     }
 
     import dmangos.world.core.money : Copper;
@@ -102,7 +108,8 @@ final class Trading
     import dmangos.world.core.defines : UnitFlags;
     import dmangos.world.core.defines : inventorySlotBag0, inventorySlotBagEnd, inventorySlotBagStart,
         inventorySlotItemEnd, inventorySlotItemStart, nullBag, nullSlot;
-    import dmangos.world.character.inventory : InventoryResult, Item, ItemPosCount;
+    import dmangos.world.character.inventory : Inventory, InventoryResult, Item, ItemPosCount, ItemRecord, ItemState;
+    import dmangos.world.data.database : InventorySettlement;
     import dmangos.world.session.opcodes;
     import dmangos.world.character.player : DeathState;
     import dmangos.world.social.tradehandlers;
@@ -378,22 +385,6 @@ package(dmangos.world):
         partner.sendTradeStatus(TradeStatus.backToTrade);
     }
 
-    /// How many items (not stacking) this player could still carry: free backpack and bag slots.
-    uint freeSlots()
-    {
-        uint free;
-        foreach (ubyte slot; inventorySlotItemStart .. inventorySlotItemEnd)
-            if (me.state.inventory[inventorySlotBag0, slot] is null)
-                ++free;
-        foreach (ubyte bag; inventorySlotBagStart .. inventorySlotBagEnd)
-            if (auto container = me.state.inventory[inventorySlotBag0, bag])
-                if (container.isBag && container.proto.bagFamily == 0)
-                    foreach (ubyte i; 0 .. cast(ubyte) container.contents.length)
-                        if (me.state.inventory[bag, i] is null)
-                            ++free;
-        return free;
-    }
-
     /// This side accepts; when both have, the trade goes through.
     @Handles(Opcode.CMSG_ACCEPT_TRADE, WorldState.inWorld)
     void handleAcceptTrade()
@@ -437,6 +428,8 @@ package(dmangos.world):
                     return sendTradeStatus(TradeStatus.tradeCanceled);
                 hisItems ~= item;
             }
+            if ((mine.items[i] && !itemByGuid(mine.items[i])) || (his.items[i] && !partner.itemByGuid(his.items[i])))
+                return cancelTrade(Yes.tellMe);
         }
         if (!his.accepted)
             return partner.sendTradeStatus(TradeStatus.tradeAccept);
@@ -445,40 +438,59 @@ package(dmangos.world):
             return;
 
         partner.sendTradeStatus(TradeStatus.tradeAccept);
-        // Room for what each gets, counting what each gives away.
-        if (hisItems.length > freeSlots() + myItems.length)
-        {
-            partner.sendTradeStatus(TradeStatus.closeWindow, 0, InventoryResult.inventoryFull);
-            sendTradeStatus(TradeStatus.closeWindow, 0, InventoryResult.inventoryFull, targetResult: true);
-            mine.accepted = his.accepted = false;
-            return;
-        }
-        if (myItems.length > partner.freeSlots() + hisItems.length)
-        {
-            sendTradeStatus(TradeStatus.closeWindow, 0, InventoryResult.inventoryFull);
-            partner.sendTradeStatus(TradeStatus.closeWindow, 0, InventoryResult.inventoryFull, targetResult: true);
-            mine.accepted = his.accepted = false;
-            return;
-        }
+        finishTrade(partner, myItems, hisItems);
+    }
 
-        // The items change hands: gone from the giver (its rows deleted), new to the taker (rows inserted).
-        auto mineGiven = giveAway(myItems, partner.me.state.guid);
-        auto hisGiven = partner.giveAway(hisItems, me.state.guid);
+    private void finishTrade(Trading partner, Item[] myItems, Item[] hisItems)
+    {
+        import dmangos.mysql : DatabaseException, TransactionLost;
+        import std.uuid : randomUUID;
+
+        auto mine = tradeSide, his = partner.tradeSide;
+        const myOffer = Copper(mine.money), hisOffer = Copper(his.money);
+        const myBalance = ulong((me.state.money - myOffer).amount) + hisOffer.amount;
+        const hisBalance = ulong((partner.me.state.money - hisOffer).amount) + myOffer.amount;
+        if (myBalance > Copper.max.amount)
+            return rejectReceipt(partner, InventoryResult.cantDoRightNow);
+        if (hisBalance > Copper.max.amount)
+            return partner.rejectReceipt(this, InventoryResult.cantDoRightNow);
+        TradePlan myPlan, hisPlan;
+        if (const error = planReceipt(myItems, hisItems, partner.me.state.lowGuid, cast(uint) myBalance, myPlan))
+            return rejectReceipt(partner, error);
+        if (const error = partner.planReceipt(hisItems, myItems, me.state.lowGuid, cast(uint) hisBalance, hisPlan))
+            return partner.rejectReceipt(this, error);
+
         me.flushInventory();
         partner.me.flushInventory();
-        receiveTraded(hisGiven);
-        partner.receiveTraded(mineGiven);
-        // Each pays what it put up (checked above), then gets the other's.
-        me.state.pay(Copper(mine.money));
-        partner.me.state.pay(Copper(his.money));
-        me.state.receive(Copper(his.money));
-        partner.me.state.receive(Copper(mine.money));
+        try
+        {
+            if (!env.worldDatabase.settleTrade(randomUUID().toString(), myPlan.saved, hisPlan.saved, &env.canWrite))
+                return rejectReceipt(partner, InventoryResult.cantDoRightNow);
+        }
+        catch (TransactionLost error)
+        {
+            settlementUncertain();
+            partner.settlementUncertain();
+            throw error;
+        }
+        catch (DatabaseException error)
+        {
+            rejectReceipt(partner, InventoryResult.cantDoRightNow);
+            throw error;
+        }
+
+        me.state.pay(myOffer);
+        me.state.receive(hisOffer);
+        partner.me.state.pay(hisOffer);
+        partner.me.state.receive(myOffer);
+        applyTradePlan(myItems, myPlan);
+        partner.applyTradePlan(hisItems, hisPlan);
         castTradeSpell(partner);
         partner.castTradeSpell(this);
         tradeSide = null;
         partner.tradeSide = null;
-        me.flushInventory(Yes.moneyChanged);
-        partner.me.flushInventory(Yes.moneyChanged);
+        me.flushInventory();
+        partner.me.flushInventory();
         info!"%s: '%s' traded %s items and %s copper for %s items and %s copper with '%s'"(me.remoteAddress,
             me.state.name, myItems.length, mine.money, hisItems.length, his.money, partner.me.state.name);
         partner.sendTradeStatus(TradeStatus.tradeComplete);
@@ -618,30 +630,85 @@ package(dmangos.world):
             }
     }
 
-    /// The items leave this player's inventory for `taker`: copies of them (same guids) are returned.
-    package Item[] giveAway(Item[] items, ulong taker)
+    private struct TradePlacement
     {
-        Item[] copies;
-        foreach (item; items)
-        {
-            auto record = item.record;
-            record.giftCreator = me.state.lowGuid; // `ITEM_FIELD_GIFTCREATOR`: who gave it
-            copies ~= Item.load(record, item.proto, taker);
-            me.state.inventory.destroy(item.bagSlot, item.slot);
-        }
-        return copies;
+        ItemPosCount target;
+        ItemRecord item;
     }
 
-    /// The items come into this player's bags.
-    package void receiveTraded(Item[] items)
+    private struct TradePlan
     {
-        foreach (item; items)
+        InventorySettlement saved;
+        TradePlacement[] incoming;
+    }
+
+    /// Use the normal inventory rules on a private copy, with each earlier placement visible to the next.
+    private InventoryResult planReceipt(Item[] outgoing, Item[] incoming, uint giver, uint money, out TradePlan plan)
+    {
+        import dmangos.world.objects : UpdateValues;
+        import dmangos.world.core.defines : buybackSlotStart, buybackSlotEnd;
+
+        auto fields = UpdateValues(TypeId.player);
+        auto draft = new Inventory(env.worldData, me.state, &fields, nextItemGuid);
+        auto live = me.state.inventory;
+        draft.bankBagSlots = live.bankBagSlots;
+        foreach (item; live.all())
         {
-            ItemPosCount[] dest;
-            ubyte bagSlot;
-            if (me.state.inventory.canStore(nullBag, nullSlot, dest, item, No.swap, bagSlot) == InventoryResult.ok)
-                me.state.inventory.store(dest, item);
+            if (item.container is null && item.slot >= buybackSlotStart && item.slot < buybackSlotEnd)
+                continue;
+            const row = item.record;
+            if (draft.load(row) !is null)
+                return InventoryResult.intBagError;
         }
+        foreach (item; outgoing)
+            draft.destroy(item.bagSlot, item.slot);
+
+        foreach (item; incoming)
+        {
+            auto record = item.record;
+            record.giftCreator = giver;
+            auto received = Item.load(record, item.proto, me.state.guid);
+            ItemPosCount[] destinations;
+            ubyte bagSlot;
+            const result = draft.canStore(nullBag, nullSlot, destinations, received, No.swap, bagSlot);
+            if (result != InventoryResult.ok)
+                return result;
+
+            foreach (i, ref pos; destinations)
+            {
+                auto part = i + 1 == destinations.length ? received
+                    : draft[pos.pos] is null ? draft.cloneOf(received, pos.count)
+                    : Item.load(record, item.proto, me.state.guid);
+                part.state = ItemState.new_;
+                plan.incoming ~= TradePlacement(pos, part.record);
+                draft.store(destinations[i .. i + 1], part);
+            }
+        }
+        plan.saved = InventorySettlement(me.state.lowGuid, money, me.state.values[PLAYER_BYTES_2], draft.takeChanges());
+        return InventoryResult.ok;
+    }
+
+    private void applyTradePlan(Item[] outgoing, const ref TradePlan plan)
+    {
+        import dmangos.world.character : AlreadySaved, InventorySave;
+
+        auto inventory = me.state.inventory;
+        foreach (item; outgoing)
+            inventory.destroy(item.bagSlot, item.slot);
+        foreach (ref part; plan.incoming)
+        {
+            auto item = Item.load(part.item, part.item.entry in env.worldData.items, me.state.guid);
+            item.state = ItemState.new_;
+            inventory.store([part.target], item);
+        }
+        me.flushInventory(InventorySave(AlreadySaved()));
+    }
+
+    private void rejectReceipt(Trading partner, InventoryResult error)
+    {
+        tradeSide.accepted = partner.tradeSide.accepted = false;
+        sendTradeStatus(TradeStatus.closeWindow, 0, error);
+        partner.sendTradeStatus(TradeStatus.closeWindow, 0, error, targetResult: true);
     }
 }
 
@@ -715,12 +782,75 @@ unittest
     assert(a.inventory[jerky.bagSlot, jerky.slot] is null, "gone from Anduin");
     assert(a.inventory.count(itemJerky) == 0 && j.inventory.count(itemJerky) == 5, "now Jaina's");
     assert(a.money == Copper(70) && j.money == Copper(130));
-    assert(jerky.guid in db.itemRows, "saved again under its taker");
+    assert(db.itemOwners[jerky.guid] == j.lowGuid && db.itemOwners[shirt.guid] == j.lowGuid);
+    assert(db.moneySaves[a.lowGuid][0] == 70 && db.moneySaves[j.lowGuid][0] == 130);
     auto received = j.inventory.byGuid(shirt.fullGuid);
     assert(received !is null && received.values.get!ITEM_FIELD_CREATOR == a.guid);
     auto loaded = Item.load(db.itemRows[shirt.guid], shirt.proto, j.guid);
     assert(loaded.values.get!ITEM_FIELD_CREATOR == a.guid);
     assert(opcodesOf(jaina.read()).canFind(Opcode.SMSG_TRADE_STATUS));
+}
+
+/// A cap on ownership blocks both sides, even though the recipient has free bag slots.
+unittest
+{
+    import dmangos.world.character.inventory : InventoryResult, Item, ItemPosCount;
+    import dmangos.world.data.worlddata : ItemTemplate;
+    import std.algorithm.searching : canFind;
+    import dmangos.bytes : ByteReader, ByteWriter;
+    import dmangos.world.character.player : PlayerState;
+    import dmangos.world.core.defines : nullBag, nullSlot;
+    import dmangos.world.objects.movement : Position;
+    import dmangos.world.session.opcodes;
+    import dmangos.world.tests.testclient;
+    import dmangos.world.tests.testdata;
+
+    auto db = newDatabase();
+    auto world = newCreationContext(db);
+    ItemTemplate uniqueShirt = world.worldData.items[itemShirt];
+    uniqueShirt.maxCount = 1;
+    world.worldData.items[itemShirt] = uniqueShirt;
+    auto giver = loggedIn(world, db, 7, "Anduin", Position(-8949, -132, 83.5));
+    auto taker = loggedIn(world, db, 8, "Jaina", Position(-8945, -132, 83.5));
+    auto a = cast(PlayerState) giver.session.state, b = cast(PlayerState) taker.session.state;
+    Item putShirt(PlayerState player)
+    {
+        ItemPosCount[] dest;
+        assert(player.inventory.canStoreNew(nullBag, nullSlot, dest, itemShirt, 1) == InventoryResult.ok);
+        return player.inventory.storeNew(dest, itemShirt);
+    }
+
+    auto offered = putShirt(a), held = putShirt(b);
+    a.receive(Copper(100));
+    b.receive(Copper(100));
+    giver.session.character.flushInventory(Yes.moneyChanged);
+    taker.session.character.flushInventory(Yes.moneyChanged);
+    ByteWriter target, gold, accept;
+    target.put(b.guid);
+    gold.put(10u);
+    accept.put(1u);
+    giver.write(Opcode.CMSG_INITIATE_TRADE, target.data);
+    taker.write(Opcode.CMSG_BEGIN_TRADE, null);
+    giver.write(Opcode.CMSG_SET_TRADE_ITEM, [ubyte(0), offered.bagSlot, offered.slot]);
+    taker.write(Opcode.CMSG_SET_TRADE_GOLD, gold.data);
+    giver.read();
+    taker.read();
+    giver.write(Opcode.CMSG_ACCEPT_TRADE, accept.data);
+    taker.write(Opcode.CMSG_ACCEPT_TRADE, accept.data);
+
+    assert(taker.read().canFind!(p => p.opcode == Opcode.SMSG_TRADE_STATUS
+        && ByteReader(p.body_).read!uint == TradeStatus.closeWindow));
+    assert(a.inventory.byGuid(offered.fullGuid) is offered && b.inventory.byGuid(held.fullGuid) is held);
+    assert(a.money == Copper(100) && b.money == Copper(100));
+    assert(db.itemOwners[offered.guid] == a.lowGuid && db.itemOwners[held.guid] == b.lowGuid);
+    assert(db.moneySaves[a.lowGuid][0] == 100 && db.moneySaves[b.lowGuid][0] == 100);
+
+    // When the second shirt is also offered, the outgoing shirt frees the limit and its slot.
+    taker.write(Opcode.CMSG_SET_TRADE_ITEM, [ubyte(0), held.bagSlot, held.slot]);
+    giver.write(Opcode.CMSG_ACCEPT_TRADE, accept.data);
+    taker.write(Opcode.CMSG_ACCEPT_TRADE, accept.data);
+    assert(db.itemOwners[offered.guid] == b.lowGuid && db.itemOwners[held.guid] == a.lowGuid);
+    assert(a.money == Copper(110) && b.money == Copper(90));
 }
 
 /// A player who asks to trade with themselves is told they are busy, and no trade begins.
@@ -868,19 +998,25 @@ unittest
     auto shirt = j.inventory.storeNew(dest, itemShirt);
     anduin.read();
     jaina.read();
+    enum ubyte previewCast = isTbc ? 4 : 0;
     ubyte[] atTradeSlot()
     {
         ByteWriter w;
+        static if (isWotlk)
+            w.put(previewCast);
         w.put(enchantShirt);
-        auto t = SpellTargets(TargetFlags.tradeItem);
-        t.item = 6; // the "will not be traded" slot
-        t.write(w);
+        static if (isTbc)
+            w.put(isWotlk ? ubyte(0) : previewCast);
+        auto targets = SpellTargets(TargetFlags.tradeItem);
+        targets.item = 6; // the "will not be traded" slot
+        targets.write(w);
         return w.data.dup;
     }
 
     // Not trading: "Tried to enchant a trade item, but not trading".
     anduin.write(Opcode.CMSG_CAST_SPELL, atTradeSlot());
-    assert(bodyOf(anduin.read(), Opcode.SMSG_CAST_RESULT) == castResultPacket(enchantShirt, SpellCastResult.notTrading).body_);
+    assert(bodyOf(anduin.read(), Opcode.SMSG_CAST_RESULT)
+        == castResultPacket(enchantShirt, SpellCastResult.notTrading, castCount: previewCast).body_);
 
     ByteWriter target;
     target.put(j.guid);
@@ -893,10 +1029,13 @@ unittest
     // Cast at it: kept, not cast; both windows show it.
     anduin.write(Opcode.CMSG_CAST_SPELL, atTradeSlot());
     const mine = anduin.read();
-    assert(bodyOf(mine, Opcode.SMSG_CAST_RESULT) == castResultPacket(enchantShirt, SpellCastResult.dontReport).body_);
+    assert(bodyOf(mine, Opcode.SMSG_CAST_RESULT)
+        == castResultPacket(enchantShirt, SpellCastResult.dontReport, castCount: previewCast).body_);
     assert(!opcodesOf(mine).canFind(Opcode.SMSG_SPELL_GO) && a.inventory.count(itemJerky) == 2);
     auto shown = ByteReader(bodyOf(jaina.read(), Opcode.SMSG_TRADE_STATUS_EXTENDED));
     assert(shown.read!ubyte == 1, "his side, as she sees it");
+    static if (isTbc)
+        shown.read!uint; // trade ID
     shown.read!uint;
     shown.read!uint;
     shown.read!uint; // money

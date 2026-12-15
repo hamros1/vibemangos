@@ -9,8 +9,6 @@
  * receiver is online here. The database holds it all and is read each time, so a player sees its
  * mail whichever node simulates it.
  *
- * Not yet: letters expiring after their 30 days (or 3 with cash on delivery), mail from NPCs and
- * auctions, `.send mail` commands.
  */
 module dmangos.world.social.mailhandlers;
 
@@ -97,14 +95,17 @@ final class Mailbox
     private WorldEnvironment env;
     private PostOffice postOffice;
     private uint delegate() nextMailId;
+    private void delegate() settlementUncertain;
 
     /// `me`'s mailbox: what it runs on (`env`), the post that delivers (`postOffice`), and where mail ids come from.
-    this(Character me, WorldEnvironment env, PostOffice postOffice, uint delegate() nextMailId)
+    this(Character me, WorldEnvironment env, PostOffice postOffice, uint delegate() nextMailId,
+        void delegate() settlementUncertain)
     {
         this.me = me;
         this.env = env;
         this.postOffice = postOffice;
         this.nextMailId = nextMailId;
+        this.settlementUncertain = settlementUncertain;
     }
 
     import dmangos.world.core.money : Copper;
@@ -114,7 +115,7 @@ final class Mailbox
     import dmangos.world.data.database : MailItem, MailRecord;
     import dmangos.world.core.defines : nullBag, nullSlot;
     import dmangos.world.objects.gameobject : GameObject;
-    import dmangos.world.character.inventory : InventoryResult, Item, ItemPosCount;
+    import dmangos.world.character.inventory : InventoryResult, Item, ItemPosCount, ItemState;
     import dmangos.world.social.mailhandlers;
     import dmangos.world.core.names : normalizePlayerName;
     import dmangos.world.session.opcodes;
@@ -198,8 +199,6 @@ package(dmangos.world):
                 return sendMailResult(0, MailAction.send, MailError.attachmentInvalid);
             items ~= item;
         }
-        sendMailResult(0, MailAction.send, MailError.ok);
-        me.state.pay(cost);
         MailRecord mail;
         mail.sender = me.state.lowGuid;
         mail.receiver = receiver;
@@ -208,27 +207,53 @@ package(dmangos.world):
         mail.cod = items.length == 0 ? 0 : cod;
         mail.checked = body.length ? mailHasBody : mailCopied;
         if (body.length)
-        {
             mail.itemTextId = nextMailId();
-            env.worldDatabase.saveItemText(mail.itemTextId, body);
-        }
-        foreach (item; items)
-        {
-            // Out of the sender's bags (its rows deleted), kept for the receiver until it takes it.
-            import dmangos.world.data.database : MailItem;
-
-            auto record = item.record;
-            mail.items ~= MailItem(record.guid, record.entry);
-            me.state.inventory.destroy(item.bagSlot, item.slot);
-            record.bag = 0;
-            env.worldDatabase.saveLooseItem(record, receiver);
-        }
-        me.flushInventory(Yes.moneyChanged);
         // Anniversary realms deliver mail between characters on the same account immediately.
         const delay = items.length && raceAccount[1] != me.account.id ? env.settings.mailDeliveryDelay : 0;
-        postMail(mail, delay);
+        commitPlayerMail(postOffice.addressMail(mail, delay), items, body, cost);
+    }
+
+    private void commitPlayerMail(MailRecord mail, Item[] items, string body, Copper cost)
+    {
+        import dmangos.mysql : DatabaseException, TransactionLost;
+        import dmangos.world.character : AlreadySaved, InventorySave;
+        import dmangos.world.character.inventory : ItemChange;
+        import dmangos.world.data.database : InventorySettlement;
+        import std.uuid : randomUUID;
+
+        InventorySettlement payment = {owner: me.state.lowGuid, money: (me.state.money - cost).amount,
+            playerBytes2: me.state.values[PLAYER_BYTES_2]};
+        foreach (item; items)
+        {
+            auto record = item.record;
+            mail.items ~= MailItem(record.guid, record.entry);
+            record.bag = 0;
+            payment.changes ~= ItemChange(ItemState.removed, record);
+        }
+        me.flushInventory();
+        try
+        {
+            if (!env.worldDatabase.settlePlayerMail(randomUUID().toString(), payment, mail, body, &env.canWrite))
+                return sendMailResult(0, MailAction.send, MailError.internalError);
+        }
+        catch (TransactionLost error)
+        {
+            settlementUncertain();
+            throw error;
+        }
+        catch (DatabaseException error)
+        {
+            sendMailResult(0, MailAction.send, MailError.internalError);
+            throw error;
+        }
+        foreach (item; items)
+            me.state.inventory.destroy(item.bagSlot, item.slot);
+        me.state.pay(cost);
+        me.flushInventory(InventorySave(AlreadySaved()));
+        sendMailResult(0, MailAction.send, MailError.ok);
+        postOffice.notifyMailDelivered(mail);
         info!"%s: '%s' mailed %s (items %s, %s copper, %s on delivery)"(me.remoteAddress, me.state.name,
-            receiverName, mail.items, money, mail.cod);
+            mail.receiver, mail.items, mail.money, mail.cod);
     }
 
     /// Whether `mail` is another player's letter to a Self-Found player, who takes nothing from one.
@@ -331,6 +356,8 @@ package(dmangos.world):
         const result = me.state.inventory.canStore(nullBag, nullSlot, dest, item, No.swap, bagSlot);
         if (result != InventoryResult.ok)
             return sendMailResult(request.id, MailAction.itemTaken, MailError.equipError, result);
+        if (!dest.length)
+            return sendMailResult(request.id, MailAction.itemTaken, MailError.internalError);
         if (mail.cod)
         {
             MailRecord payment;
@@ -347,6 +374,9 @@ package(dmangos.world):
         // (`CGMailInfo::RemoveItem`, baaronz/decomp; CMaNGOS-tbc `HandleMailTakeItem`); 1.12 its entry.
         const count = item.count;
         const named = isTbc ? takenGuid : item.entry;
+        // A loose item has no inventory row. If it merges completely, its original item row must be deleted.
+        if (me.state.inventory[dest[$ - 1].pos] is null)
+            item.state = ItemState.new_;
         me.state.inventory.store(dest, item);
         mail.items = mail.items.remove(which);
         env.worldDatabase.updateMail(*mail);
@@ -484,7 +514,9 @@ unittest
     import core.time : hours, MonoTime;
     import std.algorithm.searching : canFind;
     import dmangos.bytes : ByteReader, ByteWriter;
+    import dmangos.protocol.mail : MailAttachment;
     import dmangos.world.core.defines : nullBag, nullSlot;
+    import dmangos.world.cluster.fencing : FencedDatabase;
     import dmangos.world.objects.gameobject : GameObject;
     import dmangos.world.character.inventory : InventoryResult, ItemPosCount;
     import dmangos.world.objects.movement : Position;
@@ -510,38 +542,34 @@ unittest
     auto jerky = a.inventory.storeNew(dest, itemJerky);
     a.receive(Copper(100));
 
-    ByteWriter send;
-    send.put(mailbox);
-    send.putCString("jaina");
-    send.putCString("Supper");
-    send.putCString("Eat well.");
-    send.put(41u);
-    send.put(0u);
-    send.put(jerky.fullGuid);
-    send.put(10u);
-    send.put(0u);
-    send.put(0UL);
-    send.put(ubyte(0));
-    anduin.write(Opcode.CMSG_SEND_MAIL, send.data);
+    auto send = ClientSendMail(mailbox: mailbox, receiver: "jaina", subject: "Supper", body_: "Eat well.",
+        stationery: 41, money: 10);
+    static if (isTbc)
+        send.items = [MailAttachment(0, jerky.fullGuid)];
+    else
+        send.item = jerky.fullGuid;
+    anduin.session.character.flushInventory(Yes.moneyChanged);
+    anduin.read();
+    context.database = new FencedDatabase(db, () => false);
+    anduin.write(Opcode.CMSG_SEND_MAIL, send);
+    auto refused = ByteReader(bodyOf(anduin.read(), Opcode.SMSG_SEND_MAIL_RESULT));
+    refused.skip(2 * uint.sizeof);
+    assert(refused.read!uint == MailError.internalError);
+    assert(a.money == Copper(100) && a.inventory.count(itemJerky) == 5 && db.itemOwners[jerky.guid] == a.lowGuid);
+    assert(db.loadMail(j.lowGuid).length == 0 && db.moneySaves[a.lowGuid][0] == 100);
+    context.database = db;
+
+    anduin.write(Opcode.CMSG_SEND_MAIL, send);
     assert(opcodesOf(anduin.read()).canFind(Opcode.SMSG_SEND_MAIL_RESULT));
     assert(a.money == Copper(60) && a.inventory.count(itemJerky) == 0, "the postage, the money and the jerky are gone");
+    assert(jerky.guid !in db.itemOwners && !db.looseItem(jerky.guid).isNull && db.moneySaves[a.lowGuid][0] == 60);
 
     // Money near uint.max: money + postage wraps to almost nothing in 32 bits. Refused, nothing taken or sent.
     {
-        ByteWriter greedy;
-        greedy.put(mailbox);
-        greedy.putCString("jaina");
-        greedy.putCString("Gold");
-        greedy.putCString("");
-        greedy.put(41u);
-        greedy.put(0u);
-        greedy.put(0UL);
-        greedy.put(uint.max - postage + 1); // + 30 is 0 in 32 bits
-        greedy.put(0u);
-        greedy.put(0UL);
-        greedy.put(ubyte(0));
+        const greedy = ClientSendMail(mailbox: mailbox, receiver: "jaina", subject: "Gold", stationery: 41,
+            money: uint.max - postage + 1); // + 30 is 0 in 32 bits
         const mailsBefore = db.loadMail(j.data.guid).length;
-        anduin.write(Opcode.CMSG_SEND_MAIL, greedy.data);
+        anduin.write(Opcode.CMSG_SEND_MAIL, greedy);
         anduin.read();
         assert(a.money == Copper(60), "nothing taken");
         assert(db.loadMail(j.data.guid).length == mailsBefore, "and no letter with money in it");
@@ -557,16 +585,25 @@ unittest
     uint[] listed()
     {
         jaina.write(Opcode.CMSG_GET_MAIL_LIST, listRequest());
-        auto reply = jaina.read();
-        auto r = ByteReader(reply[$ - 1].body_);
+        auto r = ByteReader(bodyOf(jaina.read(), Opcode.SMSG_MAIL_LIST_RESULT));
+        static if (isWotlk)
+            r.read!uint; // total
         uint[] ids;
         foreach (_; 0 .. r.read!ubyte)
         {
-            ids ~= r.read!uint;
-            r.read!ubyte;
-            r.read!ulong;
-            r.readCString();
-            r.readBytes(4 * 3 + 4 * 4 + 1 + 4 * 6 + 4 + 4);
+            static if (isTbc)
+            {
+                auto letter = ByteReader(r.readBytes(r.read!ushort - ushort.sizeof));
+                ids ~= letter.read!uint;
+            }
+            else
+            {
+                ids ~= r.read!uint;
+                r.read!ubyte;
+                r.read!ulong;
+                r.readCString();
+                r.readBytes(4 * 3 + 4 * 4 + 1 + 4 * 6 + 4 + 4);
+            }
         }
         return ids;
     }
@@ -598,17 +635,15 @@ unittest
     }
     jaina.read();
     assert(j.money == Copper(10) && j.inventory.count(itemJerky) == 5, "her jerky and money now");
+    assert(db.itemOwners[jerky.guid] == j.lowGuid && db.looseItem(jerky.guid).isNull, "the item has a carried row");
 
-    const mail = db.mails[ids[0]];
-    ByteWriter text;
-    text.put(mail.itemTextId);
-    text.put(ids[0]);
-    text.put(0u);
-    jaina.write(Opcode.CMSG_ITEM_TEXT_QUERY, text.data);
-    auto words = jaina.read();
-    auto r = ByteReader(words[0].body_);
-    r.read!uint;
-    assert(r.readCString() == "Eat well.");
+    static if (!isWotlk)
+    {
+        const textId = db.mails[ids[0]].itemTextId;
+        jaina.write(Opcode.CMSG_ITEM_TEXT_QUERY, ClientItemTextQuery(textId));
+        auto r = ByteReader(bodyOf(jaina.read(), Opcode.SMSG_ITEM_TEXT_QUERY_RESPONSE));
+        assert(r.read!uint == textId && r.readCString() == "Eat well.");
+    }
 
     jaina.write(Opcode.CMSG_MAIL_DELETE, onMail(ids[0]));
     jaina.read();
@@ -640,19 +675,8 @@ unittest
     const mailbox = makeGuid(HighGuid.gameObject, 32349, 26880);
     assert(cast(GameObject) context.map(0).findObject(mailbox) !is null);
     a.receive(Copper(100));
-    ByteWriter send;
-    send.put(mailbox);
-    send.putCString("jaina");
-    send.putCString("Coins");
-    send.putCString("");
-    send.put(41u);
-    send.put(0u);
-    send.put(0UL);
-    send.put(10u);
-    send.put(0u);
-    send.put(0UL);
-    send.put(ubyte(0));
-    anduin.write(Opcode.CMSG_SEND_MAIL, send.data);
+    anduin.write(Opcode.CMSG_SEND_MAIL,
+        ClientSendMail(mailbox: mailbox, receiver: "jaina", subject: "Coins", stationery: 41, money: 10));
     anduin.read();
     auto mails = db.loadMail(j.data.guid);
     assert(mails.length == 1 && mails[0].money == 10 && mails[0].deliverTime <= context.unixTime, "at once");
@@ -663,7 +687,10 @@ unittest
     jaina.write(Opcode.CMSG_MAIL_MARK_AS_READ, read.data);
     jaina.read();
     const after = db.loadMail(j.data.guid)[0];
-    assert(after.expireTime <= context.unixTime + 3 * 24 * 60 * 60 && after.expireTime > context.unixTime, "3 days");
+    static if (isTbc)
+        assert(after.expireTime == mails[0].expireTime, "reading preserves the original expiry");
+    else
+        assert(after.expireTime <= context.unixTime + 3 * 24 * 60 * 60 && after.expireTime > context.unixTime, "3 days");
 }
 
 /**

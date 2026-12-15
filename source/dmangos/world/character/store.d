@@ -314,7 +314,6 @@ final class CharacterStatements
     {
         const now = Clock.currTime.toUnixTime;
         characters.transaction({
-            characters.execute!"DELETE FROM characters WHERE guid = ?"(c.guid);
             characters.execute!("INSERT INTO characters (guid, account, name, race, class, gender, level, xp, money, "
                 ~ "playerBytes, playerBytes2, playerFlags, map, position_x, position_y, position_z, orientation, taximask, online, "
                 ~ "cinematic, totaltime, leveltime, rest_bonus, logout_time, is_logout_resting, resettalents_cost, "
@@ -349,7 +348,8 @@ final class CharacterStatements
                     c.guid, skill.skill, skill.value, skill.max);
             if (insertTutorialData)
                 characters.execute!("INSERT INTO character_tutorial (account, tut0, tut1, tut2, tut3, tut4, tut5, "
-                    ~ "tut6, tut7) VALUES (?, 0, 0, 0, 0, 0, 0, 0, 0)")(c.account);
+                    ~ "tut6, tut7) VALUES (?, 0, 0, 0, 0, 0, 0, 0, 0) ON DUPLICATE KEY UPDATE account = VALUES(account)")(
+                    c.account);
         });
     }
 
@@ -680,9 +680,8 @@ final class CharacterStatements
     }
 
     /**
-     * The names in use, one row each (`claimName`): a name is claimed in one statement, so that two nodes (or two
-     * sessions before the first one's character is written behind) cannot both take it. The characters' own names
-     * are added at each start; a character deleted (or unlinked) frees its name.
+     * The names in use, one row each. A unique key arbitrates concurrent claims, which commit with the character.
+     * Startup backfills existing names and frees old claims from before those writes were combined.
      */
     private void prepareCharacterNames()
     {
@@ -690,22 +689,22 @@ final class CharacterStatements
             ~ "name VARCHAR(12) NOT NULL, guid INT UNSIGNED NOT NULL, PRIMARY KEY (name), KEY (guid)"
             ~ ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_general_ci "
             ~ "COMMENT='dmangos: the character names in use, claimed one statement at a time'")();
-        characters.execute!("INSERT IGNORE INTO dmangos_character_name (name, guid) "
-            ~ "SELECT name, guid FROM characters WHERE name <> ''")();
-        // A claim whose character never came (a crash after the claim, before the queued character was written:
-        // audit 2026-12-01, C5) frees its name a day on; a node's queue (its log, written at its next start) is
-        // never that old.
         characters.execute!("ALTER TABLE dmangos_character_name ADD COLUMN IF NOT EXISTS "
             ~ "claimed_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP")();
-        characters.execute!("DELETE n FROM dmangos_character_name n LEFT JOIN characters c ON c.guid = n.guid "
+        characters.execute!("DELETE n FROM dmangos_character_name n LEFT JOIN characters c "
+            ~ "ON c.guid = n.guid AND c.name = n.name "
             ~ "WHERE c.guid IS NULL AND n.claimed_at < NOW() - INTERVAL 1 DAY")();
+        characters.execute!("INSERT IGNORE INTO dmangos_character_name (name, guid) "
+            ~ "SELECT name, guid FROM characters WHERE name <> ''")();
     }
 
-    /// See `WorldDatabase.claimName`.
+    /// Reserve the name in the transaction that creates or renames the character.
     bool claimName(string name, uint guid)
     {
+        if (characters.query!"SELECT guid FROM characters WHERE name = ? AND guid <> ?"(name, guid).length)
+            return false;
         characters.execute!"INSERT IGNORE INTO dmangos_character_name (name, guid) VALUES (?, ?)"(name, guid);
-        const rows = characters.query!"SELECT guid FROM dmangos_character_name WHERE name = ?"(name);
+        const rows = characters.query!"SELECT guid FROM dmangos_character_name WHERE name = ? FOR UPDATE"(name);
         return rows.length && rows[0].get!uint(0) == guid;
     }
 
@@ -1672,7 +1671,7 @@ final class CharacterStatements
             ~ "WHERE realm = ? AND pool = ? AND revision = ?")(placements, realm, pool, state.revision) == 1;
     }
 
-    /// The `auction` columns, in `AuctionRecord` order.
+    /// The stored `auction` columns, in `AuctionRecord` order.
     enum auctionColumns = "id, houseid, itemguid, item_template, item_count, item_randompropertyid, itemowner, "
         ~ "buyoutprice, time, buyguid, lastbid, startbid, deposit";
 
@@ -1687,45 +1686,34 @@ final class CharacterStatements
     /// See `WorldDatabase.loadAuctions`.
     AuctionRecord[] loadAuctions(uint houseId)
     {
-        AuctionRecord[] found;
+        // The item row already owns these values. Join by its primary key so both old and new auctions use it.
+        enum selectListings = "SELECT " ~ auctionColumns ~ ", COALESCE(item.enchantments, '') "
+            ~ "FROM auction LEFT JOIN item_instance item ON item.guid = auction.itemguid";
         if (houseId)
-        {
-            foreach (row; characters.queryAs!(AuctionRecord, "SELECT " ~ auctionColumns
-                    ~ " FROM auction WHERE houseid = ? ORDER BY id")(houseId))
-                found ~= row;
-        }
-        else
-            foreach (row; characters.queryAs!(AuctionRecord, "SELECT " ~ auctionColumns ~ " FROM auction ORDER BY id")())
-                found ~= row;
-        return found;
+            return characters.queryAs!(AuctionRecord, selectListings ~ " WHERE houseid = ? ORDER BY id")(houseId);
+        return characters.queryAs!(AuctionRecord, selectListings ~ " ORDER BY id")();
     }
 
     /// See `WorldDatabase.auctionById`.
     Nullable!AuctionRecord auctionById(uint id)
     {
-        foreach (row; characters.queryAs!(AuctionRecord, "SELECT " ~ auctionColumns ~ " FROM auction WHERE id = ?")(id))
+        foreach (row; characters.queryAs!(AuctionRecord, "SELECT " ~ auctionColumns ~ ", '' FROM auction WHERE id = ?")(id))
             return Nullable!AuctionRecord(row);
         return Nullable!AuctionRecord.init;
     }
 
-    /// See `WorldDatabase.bidOnAuction`.
+    /// Change the bid only if the previous bidder and amount still match.
     bool bidOnAuction(uint id, uint oldBidder, uint oldBid, uint bidder, uint bid)
     {
         return characters.execute!("UPDATE auction SET buyguid = ?, lastbid = ? WHERE id = ? AND buyguid = ? "
             ~ "AND lastbid = ?")(bidder, bid, id, oldBidder, oldBid) == 1;
     }
 
-    /// See `WorldDatabase.deleteAuction`.
-    bool deleteAuction(uint id, uint bid)
-    {
-        return characters.execute!"DELETE FROM auction WHERE id = ? AND lastbid = ?"(id, bid) == 1;
-    }
-
     /// See `WorldDatabase.expiredAuctions`.
     AuctionRecord[] expiredAuctions(long now)
     {
         AuctionRecord[] found;
-        foreach (row; characters.queryAs!(AuctionRecord, "SELECT " ~ auctionColumns ~ " FROM auction WHERE time <= ?")(now))
+        foreach (row; characters.queryAs!(AuctionRecord, "SELECT " ~ auctionColumns ~ ", '' FROM auction WHERE time <= ?")(now))
             found ~= row;
         return found;
     }
@@ -3238,8 +3226,6 @@ final class CharacterStatements
     /// for returned mail.
     void deleteCharacter(uint guid, uint accountId, DeleteOptions options, uint delegate() nextMailId)
     {
-        // Deleted or unlinked, its name is free (`claimName`); an unlinked one restored claims it again.
-        characters.execute!"DELETE FROM dmangos_character_name WHERE guid = ?"(guid);
         uint method = options.method;
         const level = characters.query!"SELECT level FROM characters WHERE guid = ?"(guid);
         if (level.length == 0 || level[0].get!uint(0) < options.minLevel)
@@ -3252,11 +3238,11 @@ final class CharacterStatements
             removeAuctions(guid, nextMailId);
 
         if (method == 1)
-        {
-            characters.execute!("UPDATE characters SET deleteInfos_Name = name, deleteInfos_Account = account, "
-                ~ "deleteDate = ?, name = '', account = 0 WHERE guid = ?")(Clock.currTime.toUnixTime, guid);
-            return;
-        }
+            return characters.transaction({
+                characters.execute!("UPDATE characters SET deleteInfos_Name = name, deleteInfos_Account = account, "
+                    ~ "deleteDate = ?, name = '', account = 0 WHERE guid = ?")(Clock.currTime.toUnixTime, guid);
+                characters.execute!"DELETE FROM dmangos_character_name WHERE guid = ?"(guid);
+            });
 
         returnMail(guid, accountId, options, nextMailId);
         prepareLootCoins();
@@ -3285,6 +3271,7 @@ final class CharacterStatements
             }
             static foreach (statement; [
                 "DELETE FROM characters WHERE guid = ?",
+                "DELETE FROM dmangos_character_name WHERE guid = ?",
                 "DELETE FROM character_action WHERE guid = ?",
                 "DELETE FROM character_aura WHERE guid = ?",
                 "DELETE FROM character_battleground_data WHERE guid = ?",

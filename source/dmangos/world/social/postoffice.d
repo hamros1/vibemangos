@@ -7,7 +7,7 @@ module dmangos.world.social.postoffice;
 
 import core.time : MonoTime;
 import dmangos.world.social.auctionhouse;
-import dmangos.world.data.database : MailRecord;
+import dmangos.world.data.database : AuctionDelivery, AuctionSettlement, MailRecord;
 import dmangos.clientversion : isTbc;
 import dmangos.protocol.auction : bidderNotification, ownerNotification;
 import dmangos.protocol.mail : receivedMail;
@@ -49,11 +49,10 @@ final class PostOffice
 
         mail = addressMail(mail, delay);
         env.worldDatabase.sendMail(mail);
-        if (delay == 0)
-            players.deliverTo(mail.receiver, receivedMail());
+        notifyMailDelivered(mail);
     }
 
-    private MailRecord addressMail(MailRecord mail, uint delay)
+    package MailRecord addressMail(MailRecord mail, uint delay)
     {
         mail.id = ids.nextMailId();
         mail.deliverTime = env.unixTime + delay;
@@ -61,39 +60,35 @@ final class PostOffice
         return mail;
     }
 
+    package void notifyMailDelivered(const ref MailRecord mail)
+    {
+        if (mail.deliverTime <= env.unixTime)
+            players.deliverTo(mail.receiver, receivedMail());
+    }
+
     /**
      * A mail from the auction house of `a` (the house as its sender): its subject
      * says what happened; `money`, the auctioned item (handed to the receiver) and a body as given.
      * A note with neither money nor item comes an hour later.
      */
-    void auctionMail(uint receiver, const ref AuctionRecord a, AuctionMail what, uint money, Flag!"withItem" withItem,
-        string body = null)
+    package void prepareAuctionMail(ref AuctionSettlement settlement, uint receiver, const ref AuctionRecord a,
+        AuctionMail what, uint money, Flag!"withItem" withItem, string body = null)
     {
         static if (!isTbc)
             if (auctionBot.owns(receiver))
-            {
-                // The bot's: server gold and stock nobody should collect. Its item goes; its gold is not made.
-                if (withItem && a.itemGuid)
-                    env.worldDatabase.deleteLooseItem(a.itemGuid);
                 return;
-            }
         auto m = auctionLetter(receiver, a, what, money);
         if (body.length)
-        {
             m.itemTextId = ids.nextMailId();
-            env.worldDatabase.saveItemText(m.itemTextId, body);
-        }
         if (withItem && a.itemGuid)
         {
+            settlement.itemRecipient = receiver;
             m.items = [MailItem(a.itemGuid, a.itemEntry)];
-            auto item = env.worldDatabase.looseItem(a.itemGuid);
-            if (!item.isNull)
-                env.worldDatabase.saveLooseItem(item.get, receiver); // now the receiver's
         }
         // An hour on: a letter of no item nor money; 2.4.3's sale (patch 2.2.0: "Auction House sale mails are delayed
         // one hour").
         const delayed = (!withItem && !money) || (isTbc && what == AuctionMail.successful);
-        postMail(m, delayed ? 60 * 60 : 0);
+        settlement.deliveries ~= AuctionDelivery(addressMail(m, delayed ? 60 * 60 : 0), body);
     }
 
     private static MailRecord auctionLetter(uint receiver, const ref AuctionRecord auction, AuctionMail what,
@@ -119,70 +114,72 @@ final class PostOffice
         return house !is null ? house : env.clientData.auctionHouses.lookup(1);
     }
 
-    /**
-     * An auction won, once it is out of the table: the seller gets the bid and its
-     * deposit back less the house's cut, the buyer the item, and both hear of it if they are
-     * online.
-     */
-    void auctionSold(const ref AuctionRecord a)
+    /// The seller receives the bid and deposit less the cut, and the buyer receives the item.
+    package void prepareAuctionSale(ref AuctionSettlement settlement, const ref AuctionRecord a)
     {
         import std.format : format;
-        import dmangos.world.session.opcodes : Opcode;
 
         const house = auctionHouse(a.houseId);
         const cut = house is null ? 0 : a.cut(*house, env.settings.rateAuctionCut);
-        players.deliverTo(a.owner, ownerNotification(a, sold: true));
-        auctionMail(a.owner, a, AuctionMail.successful, a.bid + a.deposit - cut, No.withItem,
+        prepareAuctionMail(settlement, a.owner, a, AuctionMail.successful, a.bid + a.deposit - cut, No.withItem,
             format!"%16x:%s:%s:%s:%s"(a.bidder, a.bid, a.buyout, a.deposit, cut));
+        prepareAuctionMail(settlement, a.bidder, a, AuctionMail.won, 0, Yes.withItem,
+            format!"%16x:%s:%s"(a.owner, a.bid, a.buyout));
+    }
+
+    package bool commitAuction(const ref AuctionSettlement settlement)
+    {
+        import std.uuid : randomUUID;
+
+        return env.worldDatabase.settleAuction(randomUUID().toString(), settlement, &env.canWrite);
+    }
+
+    package void auctionSoldCommitted(const ref AuctionRecord a)
+    {
+        players.deliverTo(a.owner, ownerNotification(a, sold: true));
         players.deliverTo(a.bidder, bidderNotification(a, won: true));
-        auctionMail(a.bidder, a, AuctionMail.won, 0, Yes.withItem, format!"%16x:%s:%s"(a.owner, a.bid, a.buyout));
     }
 
-    /// An auction expired: nobody bid; the item goes back to the seller.
-    void auctionExpired(const ref AuctionRecord a)
-    {
-        import dmangos.world.session.opcodes : Opcode;
-
-        players.deliverTo(a.owner, ownerNotification(a, sold: false));
-        auctionMail(a.owner, a, AuctionMail.expired, 0, Yes.withItem);
-    }
-
-    /// Outbid: the bid of `old` (the auction as it was) back to its bidder.
-    void auctionOutbid(const ref AuctionRecord old)
-    {
-        announceOutbid(old);
-        auctionMail(old.bidder, old, AuctionMail.outbidded, old.bid, No.withItem);
-    }
-
-    /// Prepare the same refund before committing it with an automated bid.
-    package MailRecord outbidRefund(const ref AuctionRecord old)
-    {
-        return addressMail(auctionLetter(old.bidder, old, AuctionMail.outbidded, old.bid), 0);
-    }
-
-    /// Notify the outbid bidder after an automated bid and its refund have both committed.
     package void outbidRefundCommitted(const ref AuctionRecord old)
     {
-        announceOutbid(old);
-        players.deliverTo(old.bidder, receivedMail());
+        players.deliverTo(old.bidder, bidderNotification(old, won: false));
     }
 
-    private void announceOutbid(const ref AuctionRecord old)
+    package void auctionMailCommitted(const ref AuctionSettlement settlement)
     {
-        players.deliverTo(old.bidder, bidderNotification(old, won: false));
+        foreach (ref delivery; settlement.deliveries)
+            notifyMailDelivered(delivery.mail);
     }
 
     /// The auctions over are settled (here only on the coordinator, or alone).
     package void settleAuctions()
     {
+        import dmangos.log : warning;
+        import dmangos.mysql : DatabaseException;
+
         foreach (ref a; env.worldDatabase.expiredAuctions(env.unixTime))
         {
-            if (!env.worldDatabase.deleteAuction(a.id, a.bid))
-                continue; // settled meanwhile (bought out)
+            AuctionSettlement settlement;
+            settlement.expected = a;
             if (a.bid)
-                auctionSold(a);
+                prepareAuctionSale(settlement, a);
             else
-                auctionExpired(a);
+                prepareAuctionMail(settlement, a.owner, a, AuctionMail.expired, 0, Yes.withItem);
+            try
+            {
+                if (!commitAuction(settlement))
+                    continue;
+            }
+            catch (DatabaseException error)
+            {
+                warning!"cannot settle expired auction %s: %s"(a.id, error.msg);
+                continue;
+            }
+            if (a.bid)
+                auctionSoldCommitted(a);
+            else
+                players.deliverTo(a.owner, ownerNotification(a, sold: false));
+            auctionMailCommitted(settlement);
         }
     }
 

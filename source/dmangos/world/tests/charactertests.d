@@ -1079,3 +1079,36 @@ unittest
     assert(me.travel.lockStatus(core, mapEntry, requirement) == AreaLockStatus.ok, "the alt's quest");
     assert(me.travel.lockStatus(lair, mapEntry, requirement) == AreaLockStatus.ok, "the alt's amulet");
 }
+
+// A write carried out already (its transaction run again after the reply to its COMMIT was lost) is not carried out
+// twice: an honor kill would be counted again, an item stored twice.
+unittest
+{
+    import dmangos.world.data.database : MemoryWorldDatabase;
+
+    auto db = new MemoryWorldDatabase;
+    int ran;
+    db.applying(3, 5, () { ++ran; }, () {});
+    db.applying(3, 5, () { ++ran; }, () {});
+    assert(ran == 1 && db.appliedUpTo(3) == 5, "write 5 carried out once");
+    db.applying(3, 4, () { ++ran; }, () {});
+    assert(ran == 1, "nor an older one");
+    db.applying(3, 6, () { ++ran; }, () {});
+    db.applying(4, 5, () { ++ran; }, () {});
+    assert(ran == 3 && db.appliedUpTo(3) == 6 && db.appliedUpTo(4) == 5, "the next, and another stream's");
+}
+
+// A name is claimed once (any case); a rename frees the old name, a deletion the character's.
+unittest
+{
+    import dmangos.world.character.store : DeleteOptions;
+    import dmangos.world.data.database : MemoryWorldDatabase;
+
+    auto db = new MemoryWorldDatabase;
+    assert(db.claimName("Anduin", 1) && db.claimName("Anduin", 1), "its own claim again");
+    assert(!db.claimName("ANDUIN", 2), "another character's, in any case");
+    db.renameCharacter(1, "Varian");
+    assert(db.claimName("Anduin", 2), "freed by the rename");
+    db.deleteCharacter(2, 0, DeleteOptions.init, () => 0u);
+    assert(db.claimName("anduin", 3), "freed by the deletion");
+}

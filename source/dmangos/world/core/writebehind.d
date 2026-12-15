@@ -206,7 +206,6 @@ private void replayLegacyAuras(alias fun)(WorldDatabase db, const(ubyte)[] bytes
 unittest
 {
     import dmangos.world.data.database : AuraRecord;
-    import dmangos.world.tests.testclient : newDatabase;
 
     auto db = newDatabase();
     LegacyAuraRecord row;
@@ -1049,21 +1048,35 @@ private void emptyLog(string path)
 }
 
 /**
- * The writes in the log at `path`, up to the first that is incomplete, their `writableUntil` on this boot's
+ * The verified writes in the log at `path`, their `writableUntil` on this boot's
  * `bootClock`: one logged in another boot (or one not known) has passed it, as no lease outlives a restart of
  * the machine. A log of the wall-clock format, from before an upgrade, is read against the wall clock.
  */
 Write[] readLog(string path)
+{
+    return inspectLog(path).writes;
+}
+
+private struct LogContents
+{
+    Write[] writes;
+    size_t verifiedBytes;
+    string problem;
+}
+
+private LogContents inspectLog(string path)
 {
     import std.datetime.systime : Clock;
     import std.digest.crc : crc32Of;
     import std.file : exists, read;
 
     if (!exists(path))
-        return null;
+        return LogContents.init;
     const(ubyte)[] bytes = cast(const(ubyte)[]) read(path);
+    if (bytes.length == 0)
+        return LogContents.init;
     if (bytes.length < logMagic.length)
-        return null;
+        return LogContents(null, 0, "incomplete header");
     const magic = bytes[0 .. logMagic.length];
     LogFormat format;
     if (magic == logMagic[])
@@ -1073,21 +1086,34 @@ Write[] readLog(string path)
     else if (magic == logMagicUnnumbered[])
         format = LogFormat.unnumbered;
     else
-        return null;
+        return LogContents(null, 0, "unknown format");
+    const fileSize = bytes.length;
     bytes = bytes[logMagic.length .. $];
     const bootNow = bootClock();
-    Write[] writes;
-    while (bytes.length >= 8)
+    LogContents log;
+    while (bytes.length)
     {
+        log.verifiedBytes = fileSize - bytes.length;
+        if (bytes.length < 8)
+        {
+            log.problem = "incomplete record header";
+            return log;
+        }
         uint length, check;
         decode(bytes, length);
         decode(bytes, check);
         if (length < minRecordSize(format) || length > bytes.length)
-            break;
+        {
+            log.problem = "invalid or incomplete record length";
+            return log;
+        }
         const body_ = bytes[0 .. length];
         const crc = crc32Of(body_);
         if (check != (crc[0] | crc[1] << 8 | crc[2] << 16 | uint(crc[3]) << 24))
-            break;
+        {
+            log.problem = "record checksum mismatch";
+            return log;
+        }
         bytes = bytes[length .. $];
         const(ubyte)[] rest = body_;
         Write w;
@@ -1112,9 +1138,32 @@ Write[] readLog(string path)
             break;
         }
         w.args = rest.idup;
-        writes ~= w;
+        log.writes ~= w;
     }
-    return writes;
+    log.verifiedBytes = fileSize;
+    return log;
+}
+
+private void archiveDamagedLog(string path, const ref LogContents log)
+{
+    import core.sys.posix.fcntl : open, O_RDONLY;
+    import core.sys.posix.unistd : close, fsync;
+    import std.exception : enforce;
+    import std.file : rename;
+    import std.path : dirName;
+    import std.string : toStringz;
+    import std.uuid : randomUUID;
+
+    const archive = path ~ ".damaged-" ~ randomUUID().toString();
+    const directory = open(dirName(path).toStringz, O_RDONLY);
+    enforce(directory >= 0, "could not open the directory of " ~ path);
+    scope (exit)
+        close(directory);
+    // Keep the entire original in the same directory, including any intact records after the damaged one.
+    rename(path, archive);
+    enforce(fsync(directory) == 0, "could not sync the directory with the archived log " ~ archive);
+    error!"log of queued writes %s stopped at byte %s (%s). The complete log is in %s"(
+        path, log.verifiedBytes, log.problem, archive);
 }
 
 /**
@@ -1122,7 +1171,8 @@ Write[] readLog(string path)
  * before MySQL had them all) into `db`, then empties it. A write the database's ledger (`WriteLedger`, of
  * `stream`) records as carried out is skipped; so is one made under a lease that has lapsed since (the
  * regions may be another node's now). While the database is unavailable it tries again, for up to
- * `patienceMs`; then it throws, and the log is kept. Returns how many were written.
+ * `patienceMs`; then it throws, and the log is kept. A damaged log is archived whole after replaying its
+ * verified prefix. Returns how many were written.
  */
 size_t replayLog(string path, WorldDatabase db, uint stream = 0, long patienceMs = 120_000)
 {
@@ -1131,7 +1181,8 @@ size_t replayLog(string path, WorldDatabase db, uint stream = 0, long patienceMs
     import std.exception : enforce;
     import std.file : exists;
 
-    auto writes = readLog(path);
+    const log = inspectLog(path);
+    const writes = log.writes;
     size_t written, expired, had, failed;
     if (writes.length)
     {
@@ -1194,7 +1245,9 @@ size_t replayLog(string path, WorldDatabase db, uint stream = 0, long patienceMs
         info!"log of queued writes %s: %s write(s) the database did not have yet written again, %s it had skipped, %s dropped (made under a lease that has lapsed), %s refused"(
             path, written, had, expired, failed);
     }
-    if (exists(path))
+    if (log.problem.length)
+        archiveDamagedLog(path, log);
+    else if (exists(path))
         emptyLog(path);
     return written;
 }
@@ -1318,7 +1371,14 @@ unittest
 
 version (unittest)
 {
-    import dmangos.world.tests.testclient : newDatabase;
+    import dmangos.world.data.database : MemoryWorldDatabase, WorldAccount;
+
+    private MemoryWorldDatabase newDatabase()
+    {
+        auto db = new MemoryWorldDatabase;
+        db.accounts["PLAYER"] = WorldAccount(id: 4, username: "PLAYER");
+        return db;
+    }
 }
 
 // Writes return at once and are written in order; a read waits for them.
@@ -1411,15 +1471,24 @@ unittest
 // The log: written before MySQL, emptied after; what it still holds at start-up is written then.
 unittest
 {
-    import std.file : exists, getSize, remove, tempDir;
+    import std.algorithm.searching : startsWith;
+    import std.file : dirEntries, exists, getSize, mkdir, read, rmdirRecurse, SpanMode, tempDir, write;
     import std.path : buildPath;
-    import std.process : thisProcessID;
-    import std.conv : to;
+    import std.uuid : randomUUID;
 
-    const path = buildPath(tempDir, "dmangos-writebehind-" ~ thisProcessID.to!string ~ ".log");
+    const directory = buildPath(tempDir, "dmangos-writebehind-" ~ randomUUID().toString());
+    mkdir(directory);
     scope (exit)
-        if (exists(path))
-            remove(path);
+        rmdirRecurse(directory);
+    const path = buildPath(directory, "writes.log");
+
+    bool archived(const(void)[] bytes)
+    {
+        foreach (entry; dirEntries(directory, SpanMode.shallow))
+            if (entry.name.startsWith(path ~ ".damaged-") && read(entry.name) == bytes)
+                return true;
+        return false;
+    }
 
     auto inner = newDatabase();
     const id = inner.findAccount("PLAYER").get.id;
@@ -1457,9 +1526,27 @@ unittest
     }
     inner.setMuteTime(id, 5);
     assert(readLog(path).length == 2);
+    const torn = read(path);
     assert(replayLog(path, inner) == 1, "the expired one is dropped, the cut one never read");
     assert(inner.findAccount("PLAYER").get.muteTime == 0);
-    assert(getSize(path) == 0);
+    assert(!exists(path) && archived(torn), "the torn tail is retained with the original log");
+
+    appendToLog(path, [w]);
+    const middle = cast(size_t) getSize(path);
+    appendToLog(path, [w, Write(signature!(WorldDatabase.setMuteTime), 0, cast(immutable) wrong)]);
+    auto damaged = cast(ubyte[]) read(path);
+    damaged[middle + 8] ^= 1; // corrupt the second record and leave a full third record behind it
+    write(path, damaged);
+    assert(replayLog(path, inner) == 1 && inner.findAccount("PLAYER").get.muteTime == 0);
+    assert(!exists(path) && archived(damaged) && archived(torn));
+
+    foreach (header; ["dmwal999unread writes", "dmw"])
+    {
+        write(path, header);
+        assert(replayLog(path, inner) == 0);
+        assert(!exists(path) && archived(header));
+    }
+    assert(replayLog(path, inner) == 0, "the next restart leaves archived logs alone");
 }
 
 version (unittest)

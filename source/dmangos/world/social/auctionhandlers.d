@@ -20,7 +20,8 @@ import dmangos.protocol.auction : ClientAuctionListBidderItems, ClientAuctionLis
     ClientAuctionPlaceBid, ClientAuctionRemoveItem, ClientAuctionSellItem;
 
 import dmangos.world.core.money : Copper;
-import dmangos.world.character.inventory : ItemRecord;
+import dmangos.world.character.inventory : Item, ItemChange, ItemRecord, ItemState;
+import dmangos.world.data.database : AuctionSettlement, InventorySettlement;
 import dmangos.world.social.auctionhouse : AuctionRecord;
 import dmangos.clientversion : isWotlk;
 import dmangos.protocol.auction : AuctionList, auctionCommandResult, auctionHello, auctionListResult, auctionPendingSales,
@@ -45,15 +46,18 @@ final class Auctioneer
     private GroupDirectory directory;
 
     private uint delegate() nextMailId;
+    private void delegate() settlementUncertain;
 
     ///
-    this(Character me, WorldEnvironment env, PostOffice postOffice, GroupDirectory directory, uint delegate() nextMailId)
+    this(Character me, WorldEnvironment env, PostOffice postOffice, GroupDirectory directory, uint delegate() nextMailId,
+        void delegate() settlementUncertain)
     {
         this.me = me;
         this.env = env;
         this.postOffice = postOffice;
         this.directory = directory;
         this.nextMailId = nextMailId;
+        this.settlementUncertain = settlementUncertain;
     }
 
     import dmangos.world.core.money : Copper;
@@ -159,17 +163,60 @@ final class Auctioneer
         if (!me.state.canAfford(deposit))
             return sendAuctionResult(0, AuctionAction.started, AuctionError.notEnoughMoney);
 
-        // Out of the bags into the house, the deposit paid.
-        me.state.pay(deposit);
-        auto record = whole ? item.record : takeStacks(request, item, total);
+        listAuction(request, *house, item, total, whole, seconds, deposit);
+    }
+
+    private void listAuction(const ref ClientAuctionSellItem request, const ref AuctionHouseEntry house, Item item,
+        uint total, bool whole, uint seconds, Copper deposit)
+    {
+        import dmangos.mysql : DatabaseException, TransactionLost;
+        import dmangos.world.character : AlreadySaved, InventorySave;
+        import std.uuid : randomUUID;
+
+        auto inventory = me.state.inventory;
+        auto record = whole ? item.record : inventory.cloneOf(item, total).record;
+        record.bag = 0;
         const a = auctionListing(nextMailId(), house.houseId, me.state.lowGuid, record, request.bid, request.buyout,
             env.unixTime + auctionDuration(seconds, env.settings.auctionRates), deposit.amount);
+        ItemChange[] changes;
         if (whole)
-            me.state.inventory.destroy(item.bagSlot, item.slot);
-        me.flushInventory(Yes.moneyChanged);
-        record.bag = 0;
-        env.worldDatabase.saveLooseItem(record, me.state.lowGuid);
-        env.worldDatabase.insertAuction(a);
+            changes ~= ItemChange(ItemState.removed, item.record);
+        else static if (isWotlk)
+            foreach (ref stack; request.stacks)
+            {
+                auto remaining = me.trading.itemByGuid(stack.itemGuid).record;
+                remaining.count -= stack.count;
+                changes ~= ItemChange(remaining.count ? ItemState.changed : ItemState.removed, remaining);
+            }
+        const payment = InventorySettlement(me.state.lowGuid, (me.state.money - deposit).amount,
+            me.state.values[PLAYER_BYTES_2], changes);
+        me.flushInventory();
+        try
+        {
+            if (!env.worldDatabase.settleAuctionListing(randomUUID().toString(), payment, record, a, &env.canWrite))
+                return sendAuctionResult(0, AuctionAction.started, AuctionError.database);
+        }
+        catch (TransactionLost error)
+        {
+            settlementUncertain();
+            throw error;
+        }
+        catch (DatabaseException error)
+        {
+            sendAuctionResult(0, AuctionAction.started, AuctionError.database);
+            throw error;
+        }
+
+        me.state.pay(deposit);
+        if (whole)
+            inventory.destroy(item.bagSlot, item.slot);
+        else static if (isWotlk)
+            foreach (ref stack; request.stacks)
+            {
+                uint count = stack.count;
+                inventory.destroyCount(me.trading.itemByGuid(stack.itemGuid), count);
+            }
+        me.flushInventory(InventorySave(AlreadySaved()));
         sendAuctionResult(a.id, AuctionAction.started, AuctionError.ok);
         info!"%s: '%s' put up %s x%s for auction %s (%s to %s, deposit %s)"(me.remoteAddress, me.state.name,
             a.itemEntry, a.itemCount, a.id, request.bid, request.buyout, deposit);
@@ -197,22 +244,6 @@ final class Auctioneer
         }
         else
             return 0;
-    }
-
-    /// 3.3.5a: a new stack of `total` like `first`, its counts taken off the stacks of `request`: what goes up.
-    private ItemRecord takeStacks(const ref ClientAuctionSellItem request,
-        imported!"dmangos.world.character.inventory".Item first, uint total)
-    {
-        auto copy = me.state.inventory.cloneOf(first, total);
-        static if (isWotlk)
-            foreach (ref stack; request.stacks)
-                if (auto item = me.trading.itemByGuid(stack.itemGuid))
-                {
-                    uint count = stack.count;
-                    me.state.inventory.destroyCount(item, count);
-                }
-        auto record = copy.record;
-        return record;
     }
 
     /// The player bids on an auction, or buys it out.
@@ -247,31 +278,39 @@ final class Auctioneer
         if (!me.state.canAfford(pays))
             return;
         const buyout = a.buyout && price >= a.buyout;
-        // The table decides: the bid is placed only if the auction is still as it was seen.
-        const placed = buyout ? env.worldDatabase.deleteAuction(a.id, a.bid)
-            : env.worldDatabase.bidOnAuction(a.id, a.bidder, a.bid, me.state.lowGuid, price);
-        if (!placed)
+        AuctionRecord after = a;
+        after.bidder = me.state.lowGuid;
+        after.bid = price;
+        AuctionSettlement settlement;
+        settlement.expected = a;
+        const outbid = a.bidder && !ownBid;
+        if (outbid)
+            postOffice.prepareAuctionMail(settlement, a.bidder, a, AuctionMail.outbidded, a.bid, No.withItem);
+        if (buyout)
+            postOffice.prepareAuctionSale(settlement, after);
+        else
+        {
+            settlement.nextBidder = after.bidder;
+            settlement.nextBid = after.bid;
+        }
+        if (!commitAuctionPayment(settlement, pays, AuctionAction.bidPlaced))
         {
             auto now = env.worldDatabase.auctionById(id);
             if (now.isNull)
                 return sendAuctionResult(0, AuctionAction.bidPlaced, AuctionError.database);
             return sendAuctionResult(id, AuctionAction.bidPlaced, AuctionError.higherBid, 0, &now.get());
         }
-        me.state.pay(pays);
-        me.flushPlayerChanges();
-        if (a.bidder && !ownBid)
-            postOffice.auctionOutbid(a); // the old bidder's money back
-        AuctionRecord after = a;
-        after.bidder = me.state.lowGuid;
-        after.bid = price;
         sendAuctionResult(a.id, AuctionAction.bidPlaced, AuctionError.ok, 0, &after);
+        if (outbid)
+            postOffice.outbidRefundCommitted(a);
         if (buyout)
         {
-            postOffice.auctionSold(after);
+            postOffice.auctionSoldCommitted(after);
             info!"%s: '%s' bought out auction %s for %s"(me.remoteAddress, me.state.name, a.id, price);
         }
         else
             announceAuctionBid(directory, after);
+        postOffice.auctionMailCommitted(settlement);
     }
 
     /// The seller takes an auction back; the item comes by mail.
@@ -288,18 +327,44 @@ final class Auctioneer
         const cut = Copper(a.bid ? a.cut(*house, env.settings.rateAuctionCut) : 0);
         if (!me.state.canAfford(cut))
             return;
-        if (!env.worldDatabase.deleteAuction(a.id, a.bid))
+        AuctionSettlement settlement;
+        settlement.expected = a;
+        if (a.bidder)
+            postOffice.prepareAuctionMail(settlement, a.bidder, a, AuctionMail.cancelledToBidder, a.bid, No.withItem);
+        postOffice.prepareAuctionMail(settlement, a.owner, a, AuctionMail.cancelled, 0, Yes.withItem);
+        if (!commitAuctionPayment(settlement, cut, AuctionAction.removed))
             return sendAuctionResult(0, AuctionAction.removed, AuctionError.database); // bid on meanwhile
         if (a.bidder)
-        {
-            // The bidder is told, and gets the bid back by mail.
             directory.deliverTo(a.bidder, removedNotification(a));
-            postOffice.auctionMail(a.bidder, a, AuctionMail.cancelledToBidder, a.bid, No.withItem);
-        }
-        me.state.pay(cut);
-        me.flushPlayerChanges();
-        postOffice.auctionMail(me.state.lowGuid, a, AuctionMail.cancelled, 0, Yes.withItem);
+        postOffice.auctionMailCommitted(settlement);
         sendAuctionResult(a.id, AuctionAction.removed, AuctionError.ok);
+    }
+
+    private bool commitAuctionPayment(ref AuctionSettlement settlement, Copper cost, AuctionAction action)
+    {
+        import dmangos.mysql : DatabaseException, TransactionLost;
+
+        settlement.payment = InventorySettlement(me.state.lowGuid, (me.state.money - cost).amount,
+            me.state.values[PLAYER_BYTES_2]);
+        me.flushInventory();
+        try
+        {
+            if (!postOffice.commitAuction(settlement))
+                return false;
+        }
+        catch (TransactionLost error)
+        {
+            settlementUncertain();
+            throw error;
+        }
+        catch (DatabaseException error)
+        {
+            sendAuctionResult(0, action, AuctionError.database);
+            throw error;
+        }
+        me.state.pay(cost);
+        me.flushPlayerChanges();
+        return true;
     }
 
     /// The auctions' lines from `listFrom` on (50 at most): the count shown, the lines, and the total.
@@ -447,9 +512,12 @@ package void announceAuctionBid(GroupDirectory directory,
 unittest
 {
     import core.time : MonoTime, seconds;
+    import std.algorithm.iteration : filter;
     import std.algorithm.searching : canFind;
     import dmangos.bytes : ByteReader, ByteWriter;
     import dmangos.dbc : buildDbc;
+    import dmangos.clientversion : isTbc;
+    import dmangos.protocol.auction : AuctionSellStack;
     import dmangos.world.social.auctionhouse;
     import dmangos.world.creatures.creature : Creature;
     import dmangos.world.objects.movement : Position;
@@ -497,24 +565,47 @@ unittest
     anduin.write(Opcode.MSG_AUCTION_HELLO, hello.data);
     assert(opcodesOf(anduin.read()) == [Opcode.MSG_AUCTION_HELLO]);
 
-    // The sword (sold for 7) for 8 hours: 15% of 7, 1 copper rounded down, for each 2 hours (4 copper).
+    // At 15%, the 7-copper sword costs 4 copper for 8 hours in Vanilla, or 6 for 24 hours in TBC.
     import dmangos.world.character.inventory : Item;
+
+    enum uint swordMinutes = (isTbc ? 24 : 8) * 60, swordDeposit = isTbc ? 6 : 4;
+    enum uint jerkyMinutes = (isTbc ? 12 : 2) * 60;
+
+    ClientAuctionSellItem listing(Item item, uint bid, uint buyout, uint minutes)
+    {
+        ClientAuctionSellItem request;
+        request.auctioneer = keeper.guid;
+        static if (isWotlk)
+            request.stacks = [AuctionSellStack(item.fullGuid, item.count)];
+        else
+            request.itemGuid = item.fullGuid;
+        request.bid = bid;
+        request.buyout = buyout;
+        request.minutes = minutes;
+        return request;
+    }
 
     Item sword;
     foreach (item; seller.inventory.all())
         if (item.entry == itemSword)
             sword = item;
     assert(sword !is null);
-    ByteWriter sell;
-    sell.put(keeper.guid);
-    sell.put(sword.fullGuid);
-    sell.put(100u);
-    sell.put(500u);
-    sell.put(8u * 60);
-    anduin.write(Opcode.CMSG_AUCTION_SELL_ITEM, sell.data);
-    assert(seller.inventory.count(itemSword) == 0 && seller.money == Copper(1000 - 4), "up, the deposit paid");
+    const sell = listing(sword, 100, 500, swordMinutes);
+    import dmangos.world.cluster.fencing : FencedDatabase;
+
+    context.database = new FencedDatabase(db, () => false);
+    anduin.write(Opcode.CMSG_AUCTION_SELL_ITEM, sell);
+    assert(seller.inventory.byGuid(sword.fullGuid) is sword && seller.money == Copper(1000));
+    assert(db.loadAuctions(0).length == 0 && db.itemOwners[sword.guid] == seller.lowGuid);
+    anduin.read();
+    context.database = db;
+    anduin.write(Opcode.CMSG_AUCTION_SELL_ITEM, sell);
+    assert(seller.inventory.count(itemSword) == 0 && seller.money == Copper(1000 - swordDeposit), "up, the deposit paid");
     const auctions = db.loadAuctions(0);
-    assert(auctions.length == 1 && auctions[0].itemEntry == itemSword && auctions[0].deposit == 4);
+    assert(auctions.length == 1 && auctions[0].itemEntry == itemSword && auctions[0].deposit == swordDeposit);
+    assert(auctions[0].expireTime == context.unixTime + swordMinutes * 60);
+    assert(sword.guid !in db.itemOwners && sword.guid in db.looseItems && auctions[0].owner == seller.lowGuid);
+    assert(db.moneySaves[seller.lowGuid][0] == 1000 - swordDeposit);
     const id = auctions[0].id;
 
     // Jaina's search finds it.
@@ -547,35 +638,62 @@ unittest
     anduin.write(Opcode.CMSG_AUCTION_PLACE_BID, bid(150));
     jaina.write(Opcode.CMSG_AUCTION_PLACE_BID, bid(100));
     assert(first.money == Copper(900) && db.auctionById(id).get.bidder == first.data.guid);
+    assert(db.moneySaves[first.lowGuid][0] == 900);
     assert(opcodesOf(anduin.read()).canFind(Opcode.SMSG_AUCTION_OWNER_NOTIFICATION), "the seller hears of the bid");
     // Varian's 104 is not 5% more; 200 is, and Jaina's 100 comes back by mail.
     varian.write(Opcode.CMSG_AUCTION_PLACE_BID, bid(104));
     assert(second.money == Copper(1000));
     varian.write(Opcode.CMSG_AUCTION_PLACE_BID, bid(200));
     assert(second.money == Copper(800) && db.auctionById(id).get.bid == 200);
+    assert(db.moneySaves[second.lowGuid][0] == 800);
     assert(db.loadMail(first.data.guid).canFind!(m => m.money == 100 && m.messageType == 2
         && m.subject == auctionMailSubject(db.auctionById(id).get, AuctionMail.outbidded)));
     // Then he buys it out at 500, paying the 300 more.
+    context.database = new FencedDatabase(db, () => false);
+    varian.write(Opcode.CMSG_AUCTION_PLACE_BID, bid(500));
+    assert(second.money == Copper(800) && db.moneySaves[second.lowGuid][0] == 800);
+    assert(db.auctionById(id).get.bid == 200 && db.loadMail(second.lowGuid).length == 0
+        && db.loadMail(seller.lowGuid).length == 0 && sword.guid in db.looseItems);
+    context.database = db;
     varian.write(Opcode.CMSG_AUCTION_PLACE_BID, bid(500));
     assert(second.money == Copper(500) && db.auctionById(id).isNull, "bought out");
-    assert(db.loadMail(second.data.guid).canFind!(m => m.items.length && m.items[0].entry == itemSword), "the sword by mail");
-    // 500 and the deposit, less the 5% cut: 479.
-    assert(db.loadMail(seller.data.guid).canFind!(m => m.money == 500 + 4 - 25), "the price by mail");
+    assert(db.moneySaves[second.lowGuid][0] == 500);
+    const soldAt = context.unixTime;
+    assert(db.loadMail(second.data.guid).canFind!(m => m.items.length && m.items[0].entry == itemSword
+        && m.deliverTime == soldAt), "the buyer receives the sword immediately");
+    assert(db.loadMail(seller.data.guid).canFind!(m => m.money == 500 + swordDeposit - 25
+        && m.deliverTime == soldAt + (isTbc ? 3600 : 0)), "the seller receives the proceeds");
+    jaina.write(Opcode.CMSG_AUCTION_PLACE_BID, bid(500));
+    assert(first.money == Copper(900) && db.loadMail(second.lowGuid).length == 1 && db.loadMail(seller.lowGuid).length == 1);
 
-    // Jaina's jerky for 2 hours: nobody bids, and it comes back.
+    // Jaina's jerky for the shortest listing: nobody bids, and it comes back.
     Item jerky;
     foreach (item; first.inventory.all())
         if (item.entry == itemJerky)
             jerky = item;
-    ByteWriter sell2;
-    sell2.put(keeper.guid);
-    sell2.put(jerky.fullGuid);
-    sell2.put(10u);
-    sell2.put(0u);
-    sell2.put(2u * 60);
-    jaina.write(Opcode.CMSG_AUCTION_SELL_ITEM, sell2.data);
+    jaina.write(Opcode.CMSG_AUCTION_SELL_ITEM, listing(jerky, 10, 0, jerkyMinutes));
     assert(db.loadAuctions(0).length == 1);
-    now += (2 * 60 * 60 + 61).seconds;
+
+    // Cancel a second auction after a bid: the transaction returns both escrow and the placed bid.
+    anduin.session.character.storeLoot(itemSword, 1, 0, No.sendError);
+    auto replacement = seller.inventory.all().filter!(item => item.entry == itemSword).front;
+    anduin.write(Opcode.CMSG_AUCTION_SELL_ITEM, listing(replacement, 100, 500, swordMinutes));
+    const cancelAuction = db.loadAuctions(0)[$ - 1];
+    ByteWriter offer;
+    offer.put(keeper.guid);
+    offer.put(cancelAuction.id);
+    offer.put(200u);
+    varian.write(Opcode.CMSG_AUCTION_PLACE_BID, offer.data);
+    ByteWriter cancel;
+    cancel.put(keeper.guid);
+    cancel.put(cancelAuction.id);
+    anduin.write(Opcode.CMSG_AUCTION_REMOVE_ITEM, cancel.data);
+    assert(db.auctionById(cancelAuction.id).isNull && db.moneySaves[seller.lowGuid][0] == 1000 - 2 * swordDeposit - 10);
+    assert(db.loadMail(seller.lowGuid).canFind!(m => m.items.length && m.items[0].guid == replacement.guid));
+    assert(db.loadMail(second.lowGuid).canFind!(m => m.money == 200
+        && m.subject == auctionMailSubject(cancelAuction, AuctionMail.cancelledToBidder)));
+
+    now += (jerkyMinutes * 60 + 61).seconds;
     context.update(now);
     assert(db.loadAuctions(0).length == 0 && db.loadMail(first.data.guid).canFind!(m => m.items.length && m.items[0].entry == itemJerky),
         "expired: back by mail");

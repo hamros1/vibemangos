@@ -409,12 +409,12 @@ final class Character : OnlinePlayer, Looter, BattlegroundParticipant, Achieveme
         channels = new Channels(this, (op, channel, arg) => context.channelCommand(this, op, channel, arg),
             () => env.settings.gmClientChannel);
         dueling = new Dueling(this, context, context);
-        trading = new Trading(this, context, context);
+        trading = new Trading(this, context, context, &ids.nextItemGuid, &leaveAfterUncertainSettlement);
         talents = new Talents(this, context);
         reputations = new Reputations(this, context);
         achievements = new Achievements(env, this);
-        auctioneer = new Auctioneer(this, context, context.postOffice, context, &ids.nextMailId);
-        mailbox = new Mailbox(this, context, context.postOffice, &ids.nextMailId);
+        auctioneer = new Auctioneer(this, context, context.postOffice, context, &ids.nextMailId, &leaveAfterUncertainSettlement);
+        mailbox = new Mailbox(this, context, context.postOffice, &ids.nextMailId, &leaveAfterUncertainSettlement);
         surroundings = new Surroundings(this, context, context, fleet, groups);
         moveOrders = new MoveOrders(this, () => env.settings.classicChanges.flyingMountsRun && !spells.flyingAllowedHere(),
             () => env.settings.classicChanges.ridingSkillMountSpeed
@@ -548,6 +548,14 @@ final class Character : OnlinePlayer, Looter, BattlegroundParticipant, Achieveme
     void kick(string reason)
     {
         connection.kick(reason);
+    }
+
+    /// The database might have committed an item settlement whose result was lost.
+    private void leaveAfterUncertainSettlement()
+    {
+        saveProgressOnLeave = false;
+        savedUnread = true;
+        kick("the item settlement lost its database connection");
     }
 
     /// The client's address.

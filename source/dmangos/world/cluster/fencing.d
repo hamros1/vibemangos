@@ -71,7 +71,7 @@ alias FencedDatabase = AutoImplement!(FencedBase, forward);
 unittest
 {
     import dmangos.world.objects.gameobject : GameObjectSpawn;
-    import dmangos.world.data.database : MemoryWorldDatabase;
+    import dmangos.world.data.database : AuctionSettlement, MemoryWorldDatabase;
     import dmangos.world.social.auctionhouse : AuctionRecord;
     import dmangos.world.tests.testclient : newDatabase;
 
@@ -92,8 +92,10 @@ unittest
     assert((cast(FencedBase) db).refused == 1);
     const spawn = GameObjectSpawn.init;
     assert(db.createGameObjectSpawn(spawn) == 0 && inner.gameObjectSpawnRows.length == 0);
-    assert(!db.bidOnAuction(auction.id, 0, 0, 7, 10));
-    assert(!db.deleteAuction(auction.id, 0));
+    const AuctionSettlement bid = {expected: auction, nextBidder: 7, nextBid: 10};
+    const AuctionSettlement close = {expected: auction};
+    assert(!db.settleAuction("fenced bid", bid, () => true));
+    assert(!db.settleAuction("fenced close", close, () => true));
     assert(db.auctionById(auction.id).get.bid == 0);
     assert(db.reserveTemporaryCounters(1, 1024).isNull);
     assert(!db.findAccount("PLAYER").isNull, "reads still work");

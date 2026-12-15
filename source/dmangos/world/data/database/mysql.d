@@ -8,7 +8,7 @@ import dmangos.cluster.services : ServiceKind;
 import std.typecons : Nullable, nullable;
 
 import dmangos.crypto.srp6 : sessionKeyLength;
-import dmangos.mysql : DatabaseException, MySqlConnection;
+import dmangos.mysql : DatabaseException, MySqlConnection, TransactionLost;
 import dmangos.world.gm.access : GmAccess;
 import dmangos.auth.accounts : canonicalAccountName, decodeBigNumberHex;
 import dmangos.world.character.store : CharacterOwner, CharacterStatements, DeleteOptions, EquipmentSetRecord,
@@ -301,32 +301,6 @@ abstract class MySqlWorldDatabaseBase : WorldDatabase, WriteLedger
             posted = true;
         });
         return posted;
-    }
-
-    bool bidOnAuctionAndRefund(const ref AuctionRecord old, uint bidder, uint bid, const ref MailRecord refund)
-    {
-        bool placed;
-        characterDb.transaction({
-            const retry = placed;
-            placed = statements.bidOnAuction(old.id, old.bidder, old.bid, bidder, bid);
-            if (placed)
-            {
-                if (refund.id)
-                    statements.sendMailRecord(refund);
-            }
-            else if (retry)
-            {
-                // COMMIT may have succeeded before its reply was lost.
-                if (refund.id)
-                    placed = !statements.mailById(refund.id).isNull;
-                else
-                {
-                    auto current = statements.auctionById(old.id);
-                    placed = !current.isNull && current.get.bidder == bidder && current.get.bid == bid;
-                }
-            }
-        });
-        return placed;
     }
 
     void finishOutdoorChest(uint spawn, long respawnAt)
@@ -795,6 +769,153 @@ abstract class MySqlWorldDatabaseBase : WorldDatabase, WriteLedger
         });
     }
 
+    private bool itemSettlementsReady, auctionSettlementReady, mailSettlementReady;
+
+    private void requireInnoDb(string tables)()
+    {
+        const incompatible = characterDb.query!("SELECT table_name FROM information_schema.tables "
+            ~ "WHERE table_schema = DATABASE() AND table_name IN (" ~ tables ~ ") AND engine <> 'InnoDB' LIMIT 1")();
+        if (incompatible.length)
+            throw new DatabaseException("item settlement requires InnoDB for " ~ incompatible[0].get!string(0));
+    }
+
+    private void prepareAuctionSettlement()
+    {
+        if (auctionSettlementReady)
+            return;
+        requireInnoDb!"'auction'"();
+        auctionSettlementReady = true;
+    }
+
+    private void prepareMailSettlement()
+    {
+        if (mailSettlementReady)
+            return;
+        requireInnoDb!"'mail', 'mail_items', 'item_text'"();
+        mailSettlementReady = true;
+    }
+
+    private bool commitItemSettlement(string token, scope bool delegate() canWrite, scope bool delegate() changes)
+    {
+        if (!canWrite())
+            return false;
+        if (!itemSettlementsReady)
+        {
+            requireInnoDb!"'characters', 'character_inventory', 'item_instance'"();
+            characterDb.execute!("CREATE TABLE IF NOT EXISTS dmangos_item_settlement ("
+                ~ "token CHAR(36) CHARACTER SET ascii COLLATE ascii_bin PRIMARY KEY) ENGINE=InnoDB")();
+            itemSettlementsReady = true;
+        }
+        TransactionLost uncertain;
+        foreach (_; 0 .. 2)
+        {
+            bool saved = true;
+            try
+            {
+                characterDb.transactionOnce({
+                    // This token exists on retry only if the whole settlement was saved.
+                    if (!characterDb.execute!"INSERT IGNORE INTO dmangos_item_settlement (token) VALUES (?)"(token))
+                        return;
+                    saved = changes();
+                    if (!saved) // The auction's expected bid changed. No settlement was applied.
+                        characterDb.execute!"DELETE FROM dmangos_item_settlement WHERE token = ?"(token);
+                    if (!canWrite())
+                        throw new DatabaseException("the item settlement lost its write lease");
+                });
+                return saved;
+            }
+            catch (TransactionLost error)
+                uncertain = error;
+            catch (DatabaseException error)
+                throw uncertain is null ? error : uncertain;
+        }
+        throw uncertain;
+    }
+
+    override bool settleTrade(string token, const ref InventorySettlement first, const ref InventorySettlement second,
+        scope bool delegate() canWrite)
+    {
+        import std.algorithm.iteration : filter;
+        import std.array : array;
+
+        return commitItemSettlement(token, canWrite, {
+            // Both donors' rows must be gone before either recipient's rows are written (the item GUID stays).
+            foreach (side; [&first, &second])
+                statements.saveInventory(side.owner, side.money, side.playerBytes2,
+                    side.changes.filter!(c => c.state == ItemState.removed).array);
+            foreach (side; [&first, &second])
+                statements.saveInventory(side.owner, side.money, side.playerBytes2,
+                    side.changes.filter!(c => c.state != ItemState.removed).array);
+            return true;
+        });
+    }
+
+    override bool settleAuctionListing(string token, const ref InventorySettlement seller, const ref ItemRecord item,
+        const ref AuctionRecord auction, scope bool delegate() canWrite)
+    {
+        prepareAuctionSettlement();
+        return commitItemSettlement(token, canWrite, {
+            statements.saveInventory(seller.owner, seller.money, seller.playerBytes2, seller.changes);
+            statements.saveLooseItem(item, seller.owner);
+            statements.insertAuction(auction);
+            return true;
+        });
+    }
+
+    override bool settleAuction(string token, const ref AuctionSettlement settlement, scope bool delegate() canWrite)
+    {
+        prepareAuctionSettlement();
+        prepareMailSettlement();
+        return commitItemSettlement(token, canWrite, {
+            const ref old = settlement.expected;
+            const bid = settlement.nextBid;
+            const changed = bid ? statements.bidOnAuction(old.id, old.bidder, old.bid, settlement.nextBidder, bid)
+                : characterDb.execute!("DELETE FROM auction WHERE id = ? AND buyguid = ? AND lastbid = ? "
+                    ~ "AND itemguid = ?")(old.id, old.bidder, old.bid, old.itemGuid) == 1;
+            if (!changed)
+                return false;
+            if (settlement.payment.owner)
+            {
+                const ref payment = settlement.payment;
+                statements.saveInventory(payment.owner, payment.money, payment.playerBytes2, payment.changes);
+            }
+            if (!bid)
+                transferAuctionItem(old.itemGuid, settlement.itemRecipient);
+            foreach (ref delivery; settlement.deliveries)
+                saveSettlementMail(delivery.mail, delivery.body);
+            return true;
+        });
+    }
+
+    override bool settlePlayerMail(string token, const ref InventorySettlement sender, const ref MailRecord mail,
+        string body, scope bool delegate() canWrite)
+    {
+        prepareMailSettlement();
+        return commitItemSettlement(token, canWrite, {
+            statements.saveInventory(sender.owner, sender.money, sender.playerBytes2, sender.changes);
+            foreach (ref change; sender.changes)
+                statements.saveLooseItem(change.record, mail.receiver);
+            saveSettlementMail(mail, body);
+            return true;
+        });
+    }
+
+    private void saveSettlementMail(const ref MailRecord mail, string body)
+    {
+        if (mail.itemTextId)
+            statements.saveItemText(mail.itemTextId, body);
+        statements.sendMailRecord(mail);
+    }
+
+    private void transferAuctionItem(uint item, uint receiver)
+    {
+        if (!receiver)
+            return statements.deleteLooseItem(item);
+        if (!characterDb.query!"SELECT guid FROM item_instance WHERE guid = ? FOR UPDATE"(item).length)
+            throw new DatabaseException("the auction item is missing");
+        characterDb.execute!"UPDATE item_instance SET owner_guid = ? WHERE guid = ?"(receiver, item);
+    }
+
     void saveCorpseAward(uint owner, uint money, uint playerBytes2, const(ItemChange)[] changes,
         const InstanceCorpseRecord corpse)
     {
@@ -957,9 +1078,74 @@ abstract class MySqlWorldDatabaseBase : WorldDatabase, WriteLedger
         return saved;
     }
 
+    private bool nameTransactionsReady;
+
+    private NameChangeResult commitCharacterName(scope bool delegate() canWrite,
+        scope NameChangeResult delegate() change)
+    {
+        if (!canWrite())
+            return NameChangeResult.unavailable;
+        if (!nameTransactionsReady)
+        {
+            if (characterDb.query!("SELECT table_name FROM information_schema.tables WHERE table_schema = DATABASE() "
+                    ~ "AND engine <> 'InnoDB' AND table_name IN ('dmangos_character_name', 'characters', "
+                    ~ "'character_inventory', 'item_instance', 'character_spell', 'character_action', "
+                    ~ "'character_skills', 'character_tutorial') LIMIT 1")().length)
+                throw new DatabaseException("character name changes require transactional character tables");
+            nameTransactionsReady = true;
+        }
+        NameChangeResult result;
+        characterDb.transaction({
+            result = change();
+            if (!canWrite())
+                throw new DatabaseException("the character name change lost its write lease");
+        });
+        return result;
+    }
+
+    NameChangeResult createNamedCharacter(const ref NewCharacter character, bool insertTutorialData,
+        scope bool delegate() canWrite)
+    {
+        return commitCharacterName(canWrite, {
+            const existing = statements.owner(character.guid);
+            if (!existing.isNull) // A retry after the first COMMIT succeeded.
+                return existing.get.account == character.account && existing.get.name == character.name
+                    ? NameChangeResult.saved : NameChangeResult.unavailable;
+            if (!statements.claimName(character.name, character.guid))
+                return NameChangeResult.taken;
+            statements.saveNew(character, insertTutorialData);
+            return NameChangeResult.saved;
+        });
+    }
+
+    NameChangeResult renameNamedCharacter(uint guid, string oldName, string newName, scope bool delegate() canWrite)
+    {
+        return commitCharacterName(canWrite, {
+            const rows = characterDb.query!"SELECT name FROM characters WHERE guid = ? AND account <> 0 FOR UPDATE"(guid);
+            if (!rows.length)
+                return NameChangeResult.unavailable;
+            const current = rows[0].get!string(0);
+            if (current == newName) // A retry after the first COMMIT succeeded.
+                return NameChangeResult.saved;
+            if (oldName.length && current != oldName)
+                return NameChangeResult.unavailable;
+            if (!statements.claimName(newName, guid))
+                return NameChangeResult.taken;
+            statements.renameCharacter(guid, newName);
+            return NameChangeResult.saved;
+        });
+    }
+
     void saveNewCharacter(const ref NewCharacter character, bool insertTutorialData)
     {
-        statements.saveNew(character, insertTutorialData);
+        if (createNamedCharacter(character, insertTutorialData, () => true) != NameChangeResult.saved)
+            throw new DatabaseException("the queued character creation could not recover its name claim");
+    }
+
+    void renameCharacter(uint guid, string newName)
+    {
+        if (renameNamedCharacter(guid, null, newName, () => true) != NameChangeResult.saved)
+            throw new DatabaseException("the queued character rename could not recover its name claim");
     }
 
     void setRealmCharacterCount(uint accountId, uint realmId, uint count)

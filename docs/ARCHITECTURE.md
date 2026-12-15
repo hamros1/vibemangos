@@ -331,6 +331,13 @@ method is handled without anyone remembering to.
 * **Refused writes.** A write MySQL refuses outright (a bad value, a duplicate key) would be refused
   again: it is logged and kept in `<write_log>.failed` (the log's format), counted as dealt with, and
   the writer goes on. `settle` reports it to its callers.
+* **Damaged write logs.** Startup replays the verified records up to the first unreadable record, then
+  moves the complete original to `<write_log>.damaged-<uuid>`. The error reports the archive path,
+  the last verified byte offset, and the reason replay stopped. An unknown header is archived whole.
+* **Character names.** Creation and rename commit the name claim with the character data. Creation
+  still updates the realm count in the login database after committing. Startup reclaims legacy name
+  reservations older than a day if no character has that name and GUID. Older queued creation and
+  rename records acquire their claim again when they replay.
 * **Ordering.** In a cluster, saves are written before an account is released (`WorldContext.settleWrites`),
   because the next node loads the character from MySQL. A player moving to another node does not wait for
   them: the node it leaves sends where its writes stand (`HandoffWrites`, the writer's mark), and the node it
@@ -820,21 +827,20 @@ grey kills and low quests, and the rates), the price discount, and the standing 
 player's `Reputation` through `Relating.reputation`: its rank decides how a creature's faction
 template sees it, its wars how it sees reputation factions.
 
-## Auctions
+## Auctions and mail
 
-`auctionhouse.d` holds what needs no session: `AuctionRecord` (an `auction` row) with its
-outbid and cut, the deposit, which house an auctioneer's faction template belongs to, the list
-line and the notification packets. The `auction` table is the authority, not memory: a search
-reads the house's rows (filtering by the item templates), and every change is a guarded statement
-(`bidOnAuction` updates only if the bid is still the one seen, `deleteAuction` removes only if it
-is), so a cluster's nodes can serve auctions at once and the first to change a row wins; the other
-tells its player the bid is higher now. The auctioned item waits in `item_instance` as a mail's
-does (`saveLooseItem`), owned by the seller, then by whoever its mail goes to. `WorldContext`
-posts the house's mails (`auctionMail`, with `postMail`, which mail also uses) and settles sold
-and expired auctions (`auctionSold`, `auctionExpired`, `auctionOutbid`); `settleAuctions` runs
-once a minute where groups run (standalone, or on the coordinator). Auction ids come from the
-mail id counter, so they are unique across nodes too. `auctionhandlers.d` is the session's side:
-the opcodes, the checks, the money.
+`auctionhouse.d` defines the auction record, deposits, cuts, and the linked houses.
+`auctionhandlers.d` reads listings from MySQL and validates client requests. Listing creation
+commits the deposit and escrow with the new listing. Bids and closures match the last observed bid
+and commit the payment, refunds, and final deliveries together. `PostOffice.settleAuctions` handles
+expiry once a minute on the coordinator or standalone server. The mail ID counter also supplies
+auction IDs.
+
+Player mail commits postage, the removal of attachments from the sender's inventory, and the
+letter with its attachments together. Each attachment keeps its item GUID and uses the recipient
+as its owner in `item_instance`. Claiming an attachment adds its inventory row or deletes its loose
+item row if it merges into another stack. A settlement token lets the database retry a committed
+send or auction operation after a lost reply.
 
 ## Death
 

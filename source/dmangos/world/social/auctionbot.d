@@ -11,12 +11,13 @@ import dmangos.world.core.defines : ItemClass;
 import dmangos.world.core.idsource : IdSource;
 import dmangos.world.core.money : Copper;
 import dmangos.world.core.worldenvironment : WorldEnvironment;
-import dmangos.world.data.database : MailRecord;
+import dmangos.world.data.database : AuctionDelivery, AuctionSettlement, MailRecord;
 import dmangos.world.data.worlddata : ItemTemplate;
 import dmangos.world.social.auctionhandlers : announceAuctionBid, auctionListing;
-import dmangos.world.social.auctionhouse : AuctionHouseEntry, AuctionRecord, auctionDeposit, auctionDuration;
+import dmangos.world.social.auctionhouse : AuctionHouseEntry, AuctionMail, AuctionRecord, auctionDeposit, auctionDuration;
 import dmangos.world.social.group : GroupDirectory;
 import dmangos.world.social.postoffice : PostOffice;
+import std.typecons : No;
 
 /// See the module documentation.
 final class AuctionBot
@@ -155,7 +156,8 @@ final class AuctionBot
                 continue;
             const limit = ulong(unitLimits.get(auction.itemEntry, 0)) * auction.itemCount;
             const price = auction.minimumBid;
-            if (price > limit || price > budget || price > Copper.max.amount || (auction.buyout && price >= auction.buyout))
+            if (!price || price > limit || price > budget || price > Copper.max.amount
+                || (auction.buyout && price >= auction.buyout))
                 continue;
             const sellerAccount = env.worldDatabase.characterRaceAccount(auction.owner)[1];
             if (!sellerAccount || sellerAccount == account)
@@ -170,13 +172,14 @@ final class AuctionBot
 
     private bool placeBid(const ref AuctionRecord old, uint bidder, uint price)
     {
-        MailRecord refund;
+        AuctionSettlement settlement = {expected: old, nextBidder: bidder, nextBid: price};
         if (old.bidder)
-            refund = postOffice.outbidRefund(old);
-        if (!env.worldDatabase.bidOnAuctionAndRefund(old, bidder, price, refund))
+            postOffice.prepareAuctionMail(settlement, old.bidder, old, AuctionMail.outbidded, old.bid, No.withItem);
+        if (!postOffice.commitAuction(settlement))
             return false;
-        if (refund.id)
+        if (old.bidder)
             postOffice.outbidRefundCommitted(old);
+        postOffice.auctionMailCommitted(settlement);
         AuctionRecord latest = old;
         latest.bidder = bidder;
         latest.bid = price;
@@ -260,7 +263,9 @@ unittest
             && refund[0].subject == auctionMailSubject(offered, AuctionMail.outbidded));
         MailRecord staleRefund = refund[0].dup;
         staleRefund.id = world.nextMailId();
-        assert(!db.bidOnAuctionAndRefund(offered, alt, 110, staleRefund) && db.mailById(staleRefund.id).isNull);
+        const AuctionSettlement stale =
+            {expected: offered, nextBidder: alt, nextBid: 110, deliveries: [AuctionDelivery(staleRefund)]};
+        assert(!db.settleAuction("stale auction bid", stale, () => true) && db.mailById(staleRefund.id).isNull);
 
         world.postOffice.update(now + 9.seconds);
         assert(db.loadAuctions(1).length == 5);

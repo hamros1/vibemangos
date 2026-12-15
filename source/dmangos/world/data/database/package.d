@@ -8,6 +8,36 @@
  */
 module dmangos.world.data.database;
 
+/// A player's inventory changes and balance after a completed exchange.
+struct InventorySettlement
+{
+    uint owner, money, playerBytes2;
+    ItemChange[] changes;
+}
+
+/// A durable auction letter and its optional item text.
+struct AuctionDelivery
+{
+    MailRecord mail;
+    string body;
+}
+
+/// Update the expected bid, or close the auction when nextBid is zero.
+struct AuctionSettlement
+{
+    AuctionRecord expected;
+    uint nextBidder, nextBid;
+    InventorySettlement payment;
+    uint itemRecipient; /// Zero on closure when the auction bot takes the item out of circulation.
+    AuctionDelivery[] deliveries;
+}
+
+/// Whether a character's name and data were committed.
+enum NameChangeResult : ubyte
+{
+    unavailable, taken, saved
+}
+
 public import dmangos.world.data.database.memory : MemoryWorldDatabase;
 public import dmangos.world.data.database.mysql : loginSourceMangosd, MySqlWorldDatabase, MySqlWorldDatabaseBase;
 
@@ -833,13 +863,13 @@ interface WorldDatabase
 
     /// Whether a character already has this (normalized) name.
     @DatabaseRead bool nameTaken(string name);
-    /**
-     * Claims `name` for character `guid` in one statement: false if another character has it. A name checked with
-     * `nameTaken` may be taken by another node, or another session here, before its character is written (behind
-     * the game loop); the claim is what decides. Not queued: the answer is wanted at once. A deleted or unlinked
-     * character's name is free; a renamed one's old name is freed by `renameCharacter`.
-     */
-    @Immediate @DatabaseWrite bool claimName(string name, uint guid);
+    /// Commits the character, its name and its starting records together.
+    @Immediate @DatabaseWrite NameChangeResult createNamedCharacter(const ref NewCharacter character,
+        bool insertTutorialData, scope bool delegate() canWrite);
+
+    /// Changes the character and its name claim together, freeing the previous name.
+    @Immediate @DatabaseWrite NameChangeResult renameNamedCharacter(uint guid, string oldName, string newName,
+        scope bool delegate() canWrite);
 
     /// Characters on every realm, from `realmcharacters`.
     @DatabaseRead uint accountCharacterTotal(uint accountId);
@@ -869,7 +899,7 @@ interface WorldDatabase
     /// Whether the account has its `character_tutorial` row.
     @DatabaseRead bool hasTutorialData(uint accountId);
 
-    /// Stores a newly created character (and, if asked, the account's empty tutorial row).
+    /// Replays character creation from older write logs.
     @Queued void saveNewCharacter(const ref NewCharacter character, bool insertTutorialData);
 
     /// Sets `realmcharacters.numchars` for this realm.
@@ -1164,6 +1194,10 @@ interface WorldDatabase
     /// A mail sent: the mail and its item row.
     @Queued void sendMail(const ref MailRecord mail);
 
+    /// Commits the sender's balance and mail. Each inventory change removes an attachment from the sender's bags.
+    @Immediate @DatabaseWrite bool settlePlayerMail(string token, const ref InventorySettlement sender,
+        const ref MailRecord mail, string body, scope bool delegate() canWrite);
+
     /// The player's mail, delivered or not, oldest first (`_LoadMail`).
     @DatabaseRead MailRecord[] loadMail(uint receiver);
 
@@ -1212,15 +1246,9 @@ interface WorldDatabase
     /// The auction `id`, if it is still there.
     @DatabaseRead Nullable!AuctionRecord auctionById(uint id);
 
-    /// A bid: true if the auction still had the bid `oldBid` of `oldBidder` (it now has the new one).
-    @Immediate @DatabaseWrite bool bidOnAuction(uint id, uint oldBidder, uint oldBid, uint bidder, uint bid);
-
-    /// Place the bid and, when there was a previous bidder, post its refund in the same transaction.
-    @Immediate @DatabaseWrite bool bidOnAuctionAndRefund(const ref AuctionRecord old, uint bidder, uint bid,
-        const ref MailRecord refund);
-
-    /// The auction gone (sold, cancelled, expired): true if it was still there with the bid `bid`.
-    @Immediate @DatabaseWrite bool deleteAuction(uint id, uint bid);
+    /// Change the expected auction, payment, escrow and mail together. A stale bid returns false.
+    @Immediate @DatabaseWrite bool settleAuction(string token, const ref AuctionSettlement settlement,
+        scope bool delegate() canWrite);
 
     /// The auctions over by `now` (Unix time).
     @DatabaseRead AuctionRecord[] expiredAuctions(long now);
@@ -1443,7 +1471,7 @@ interface WorldDatabase
     @DatabaseRead GmNameReview[] gmNamesToReview();
     @Immediate @DatabaseWrite bool gmMarkNameForChange(uint guid, string name);
 
-    /// Gives an offline character a new name (`characters.name`).
+    /// Replays a rename from older write logs.
     @Queued void renameCharacter(uint guid, string newName);
 
     /// A guild's name in the database (`.guild rename`: what the next start loads).
@@ -1526,6 +1554,14 @@ interface WorldDatabase
      * `item_instance` rows written or deleted.
      */
     @Queued @OwnedBy("owner") void saveInventory(uint owner, uint money, uint playerBytes2, const(ItemChange)[] changes);
+
+    /// Commits both sides of a trade. A repeated token is the same settlement.
+    @Immediate @DatabaseWrite bool settleTrade(string token, const ref InventorySettlement first,
+        const ref InventorySettlement second, scope bool delegate() canWrite);
+
+    /// Commits the deposit, inventory changes, loose item and listing together.
+    @Immediate @DatabaseWrite bool settleAuctionListing(string token, const ref InventorySettlement seller,
+        const ref ItemRecord item, const ref AuctionRecord auction, scope bool delegate() canWrite);
 
     /// Commits the inventory award and the remaining chest loot together.
     @Queued void saveChestAward(uint owner, uint money, uint playerBytes2, const(ItemChange)[] changes,

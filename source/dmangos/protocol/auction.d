@@ -11,6 +11,7 @@ import dmangos.protocol.packet : Packet, ServerPacket;
 import dmangos.serialization;
 import dmangos.world.session.opcodes;
 import dmangos.world.social.auctionhouse : AuctionAction, AuctionError, AuctionRecord;
+import dmangos.world.character.inventory : savedEnchantments;
 import dmangos.clientversion : isTbc, isWotlk;
 
 /// `SMSG_AUCTION_COMMAND_RESULT`: how an auction command went.
@@ -60,11 +61,12 @@ private void writeAuctionLine(ref ByteWriter w, const ref AuctionRecord a, long 
     w.put(a.itemEntry);
     // 2.4.3: the six enchantments shown (permanent, temporary, three sockets, the sockets' bonus), each with its time
     // and charges; a flags word after the charges (CMaNGOS-tbc and OregonCore `BuildAuctionInfo`)
+    const enchantments = savedEnchantments(a.enchantments);
     static if (isTbc)
-        foreach (_; 0 .. (isWotlk ? 7 : 6) * 3) // (3.3.5a's seventh: the prismatic socket's)
-            w.put(0u);
+        foreach (field; enchantments[0 .. (isWotlk ? 7 : 6) * 3]) // 3.3.5a also shows the prismatic socket.
+            w.put(cast(uint) field);
     else
-        w.put(0u); // permanent enchantment
+        w.put(cast(uint) enchantments[0]); // permanent enchantment
     w.put(a.randomPropertyId);
     w.put(suffixFactor); // what a suffix ("of the Tiger") multiplies its stats by (OregonCore `BuildAuctionInfo`)
     w.put(a.itemCount);
@@ -138,7 +140,20 @@ Packet removedNotification(const ref AuctionRecord a)
 
 unittest
 {
-    assert(auctionListResult(AuctionList.owner, null, 3, 0).body_ == [0, 0, 0, 0, 3, 0, 0, 0]);
+    const empty = auctionListResult(AuctionList.owner, null, 3, 0).body_;
+    assert(empty[0 .. 8] == [0, 0, 0, 0, 3, 0, 0, 0]);
+    const listing = AuctionRecord(enchantments: "2564 0 0 123 6000 3 2734");
+    auto packet = ByteReader(auctionListResult(AuctionList.search, [listing], 1, 0).body_);
+    assert(packet.read!uint == 1);
+    packet.read!uint; // auction ID
+    packet.read!uint; // item entry
+    assert(packet.read!uint == 2564);
+    static if (isTbc)
+    {
+        assert(packet.read!uint == 0 && packet.read!uint == 0);
+        assert(packet.read!uint == 123 && packet.read!uint == 6000 && packet.read!uint == 3);
+        assert(packet.read!uint == 2734);
+    }
 }
 
 /// `CMSG_AUCTION_SELL_ITEM`
