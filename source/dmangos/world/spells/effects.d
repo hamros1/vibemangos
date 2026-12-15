@@ -207,6 +207,9 @@ private enum SpellEffect[] creaturesDo = [SpellEffect.none, SpellEffect.schoolDa
     SpellEffect.portal, SpellEffect.questComplete, SpellEffect.resurrect, SpellEffect.resurrectNew,
     SpellEffect.sanctuary, SpellEffect.summonObjectSlot1, SpellEffect.summonObjectSlot2, SpellEffect.summonObjectSlot3,
     SpellEffect.summonObjectSlot4, SpellEffect.inebriate, SpellEffect.sendTaxi, SpellEffect.summonDemon,
+    // A missile's spell at its destination (the Headless Horseman's Summon Pumpkin Missile); 2.4.3's heal of a
+    // percent of the target's health (the Head of the Horseman's Heal Body)
+    SpellEffect.triggerMissile, SpellEffect.healPct,
     // 3.3.5a's
     SpellEffect.killCredit, SpellEffect.applyAreaAuraRaid, SpellEffect.createItem2, SpellEffect.applyAreaAuraOwner]
     ~ (isWotlk ? [SpellEffect.applyAreaAuraEnemy] : []);

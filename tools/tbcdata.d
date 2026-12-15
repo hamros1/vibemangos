@@ -205,6 +205,7 @@ version (ClientTbc)
         import dmangos.world.tests.realrules_worldA : checkWorldA;
         import dmangos.world.tests.realrules_chess : checkChess;
         import dmangos.world.tests.realrules_events : checkEvents;
+        import dmangos.world.tests.realrules_horseman : checkHorseman;
 
         dungeonChecks = [
             "ramparts": &checkRamparts, "bloodfurnace": &checkBloodFurnace, "shatteredhalls": &checkShatteredHalls,
@@ -228,6 +229,7 @@ version (ClientTbc)
             "worldA": &checkWorldA,
             "chess": &checkChess,
             "events": &checkEvents,
+            "horseman": &checkHorseman,
         ];
     }
 

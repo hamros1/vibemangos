@@ -44,7 +44,7 @@ interface ScriptWorld
     int askDungeon(uint instance, EntityRef from, uint id);
     /// The answer of the script of continent `map` to question `id` (0: none here).
     int askWorld(uint map, EntityRef from, uint id);
-    /// The `script_texts` row `entry` (negative), or null.
+    /// The `script_texts` row `entry` (negative), the `broadcast_text` row (positive), or null.
     const(BroadcastText)* scriptText(int entry);
     /// How far a say, yell or emote of `type` is heard.
     float listenRange(ChatType type);

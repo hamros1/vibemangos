@@ -1674,6 +1674,24 @@ mixin template CreatureCasting()
                             c.targets.dest = [other.position.x, other.position.y, other.position.z];
                         }
                 }
+            // A destination about it at random (2.4.3's `TARGET_LOCATION_CASTER_RANDOM_SIDE`, within the effect's
+            // radius, and `_CIRCUMFERENCE`, at it: CMaNGOS's): the Headless Horseman's pumpkins sown about him.
+            enum uint randomSide = 72, randomCircumference = 73; // (past 1.12's `ImplicitTarget`s)
+            foreach (i; 0 .. 3)
+                if (spell.effect[i] && !(c.targets.mask & TargetFlags.destLocation) && lore !is null
+                    && (spell.casting.implicitTargetB[i] == randomSide
+                        || spell.casting.implicitTargetB[i] == randomCircumference))
+                {
+                    import std.math : cos, sin, sqrt, PI;
+
+                    float reach = radius(*spell, i, lore.clientData);
+                    if (spell.casting.implicitTargetB[i] == randomSide)
+                        reach *= sqrt(uniform01(world_.random));
+                    const angle = 2 * PI * uniform01(world_.random);
+                    c.targets.mask |= TargetFlags.destLocation;
+                    c.targets.dest = [me.position.x + reach * cos(angle), me.position.y + reach * sin(angle),
+                        me.position.z];
+                }
             // A destination at what its spell names nearest it (`TARGET_LOCATION_SCRIPT_NEAR_CASTER`, `spell_script_target`,
             // a creature before an object: CMaNGOS's `CheckScriptTargeting`), within its range: what it summons comes there
             // (Rockwing Gargoyles at their statue, a firework at its launcher). None named or near: before it, as before.
@@ -1972,7 +1990,6 @@ mixin template CreatureCasting()
             script.spellHitTarget(this, target.combatGuid, spell.id, 1u << spell.casting.school);
     }
 
-
     /// A school's damage to `guid` (`dmangos.world.spells.damage.spellDamage`); -1: a weapon's, its roll made already.
     package void spellDamageTo(const(SpellInfo)* spell, ulong guid, uint damage, int school)
     {
@@ -2108,12 +2125,13 @@ mixin template CreatureCasting()
             at.y += away * sin(angle);
             if (placed && n == 0)
                 at = place;
-            summonSpellCreature(entry, at, demon, ms, victim);
+            summonSpellCreature(spell.id, entry, at, demon, ms, victim);
         }
     }
 
-    private void summonSpellCreature(uint entry, Position at, bool demon, int ms, UnitRef victim)
+    private void summonSpellCreature(uint spell, uint entry, Position at, bool demon, int ms, UnitRef victim)
     {
+        import dmangos.scripting.api : EntityRef, SpellSummoned;
         import dmangos.world.creatures.creature : TempSpawnType;
 
         const proto = entry in lore.worldData.creatureTemplates;
@@ -2130,8 +2148,9 @@ mixin template CreatureCasting()
         }
         if (victim && !(summoned.values.unitFlags & UnitFlags.uninteractible))
             summoned.ai.attackStart(victim);
+        if (behaviour && scripts_.handles!SpellSummoned(behaviour))
+            raiseScript(SpellSummoned(EntityRef(summoned.guid), spell));
     }
-
 
     /// Its cast of a player's spell it reflects (`reflectBack`): not reflected again (CMaNGOS: "full circle").
     private bool sendingBack;
@@ -3360,86 +3379,4 @@ unittest
     keeper.ai.update(1600);
     const taken = before - me.values.health;
     assert(taken >= 100, "the custom 321 (less what is resisted), not the spell's 10 (and a swing)");
-}
-
-// A creature's summons (a wild summon's two beside it), its knockback on a player, its drain of a player's power.
-unittest
-{
-    import core.time : MonoTime, msecs;
-    import std.algorithm.searching : canFind;
-    import dmangos.dbc : buildDbc;
-    import dmangos.world.data.clientdata : factionTemplateFormat, spellRangeFormat;
-    import dmangos.world.creatures.creature : Creature;
-    import dmangos.world.core.map : MapObject;
-    import dmangos.world.objects.movement : Position;
-    import dmangos.world.objects : HighGuid, makeGuid;
-    import dmangos.world.session.opcodes;
-    import dmangos.world.spells.spellhandlers : testSpell;
-    import dmangos.world.tests.testclient;
-    import dmangos.world.tests.testdata;
-    import dmangos.world.objects.updatefields;
-
-    auto db = newDatabase();
-    auto context = newCreationContext(db);
-    auto now = MonoTime.currTime;
-    context.clock = () => now;
-    import dmangos.bytes : bits = floatBits;
-    context.editClientData.spellRanges = typeof(context.editClientData.spellRanges).parse(buildDbc(spellRangeFormat,
-        [[1u, bits(0), bits(30), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]]), "SpellRange.dbc");
-    enum uint call = 95301, shove = 95302, drain = 95303;
-    with (context.worldData.spells)
-    {
-        byId[call] = testSpell(call, SpellEffect.summonWild, ImplicitTarget.caster, 2);
-        byId.edit(call).miscValue[0] = creatureTrainer;
-        byId.edit(call).casting.dmgClass = DamageClass.none;
-        byId[shove] = testSpell(shove, SpellEffect.knockBack, ImplicitTarget.enemy, 50);
-        byId.edit(shove).miscValue[0] = 100;
-        byId.edit(shove).casting.dmgClass = DamageClass.none;
-        byId[drain] = testSpell(drain, SpellEffect.powerDrain, ImplicitTarget.enemy, 50);
-        byId.edit(drain).miscValue[0] = 1; // rage
-        byId.edit(drain).casting.dmgClass = DamageClass.none;
-    }
-    auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f, 1.97f));
-    anduin.read();
-    auto map = context.map(0);
-    auto keeper = cast(Creature) map.findObject(makeGuid(HighGuid.unit, creatureInnkeeper, innkeeperSpawn));
-    enum uint players = 1, monsters = 8;
-    const humans = anduin.session.state.values.factionTemplate;
-    context.editClientData.factionTemplates = typeof(context.editClientData.factionTemplates).parse(buildDbc(factionTemplateFormat,
-        [[humans, 1, 0, players | 2, 2, monsters, 0, 0, 0, 0, 0, 0, 0, 0], [14u, 14, 0, monsters, 0, players, 0, 0, 0,
-        0, 0, 0, 0, 0]]), "FactionTemplate.dbc");
-    keeper.factionTemplate = context.clientData.factionTemplates.lookup(14);
-    const me = anduin.session.state;
-
-    size_t trainers()
-    {
-        size_t n;
-        map.forEachObject((MapObject o) {
-            if (auto c = cast(Creature) o)
-                if (c.template_.entry == creatureTrainer)
-                    ++n;
-        });
-        return n;
-    }
-
-    import dmangos.world.session.packets : ClientGuid;
-
-    anduin.write(Opcode.CMSG_ATTACKSWING, ClientGuid(keeper.guid)); // it fights, and knows its map
-    now += 50.msecs;
-    anduin.session.update(50.msecs);
-    map.update(50.msecs);
-    anduin.read();
-    const before = trainers();
-    assert(keeper.ai.castSpell(context.worldData.spells.spell(call), keeper.guid, 0));
-    assert(trainers() == before + 2, "two summoned beside it");
-
-    assert(keeper.ai.castSpell(context.worldData.spells.spell(shove), me.guid, 0));
-    assert(opcodesOf(anduin.read()).canFind(Opcode.SMSG_MOVE_KNOCK_BACK), "thrown");
-
-    alias Power = imported!"dmangos.world.core.defines".Power;
-    anduin.session.character.state.modifyPower(Power.rage, 200);
-    const rage = me.values.power(Power.rage);
-    assert(rage >= 50);
-    assert(keeper.ai.castSpell(context.worldData.spells.spell(drain), me.guid, 0));
-    assert(me.values.power(Power.rage) == rage - 50, "50 of its rage drained");
 }

@@ -144,7 +144,9 @@ not say, the module that owns the spell or quest declares, and the server asks t
   (`pausesWithFight`), one whose every tick is saved (`savedEachTick`), an area effect at the caster's
   friends and not the caster (`harmsFriendsAround`), a creature's area that reaches only what its centre
   sees (`areaSeenFromCenter`: Frost Breath and the ice blocks) or one of those in it (`areaOneAtRandom`:
-  Sand Trap). Naxxramas, Blackwing Lair and the Ruins of Ahn'Qiraj declare theirs.
+  Sand Trap), a creature's own periodic trigger aura that casts its spell each tick (`pulsesOnCreature`:
+  the Headless Horseman's pumpkin summons). Naxxramas, Blackwing Lair and the Ruins of Ahn'Qiraj declare
+  theirs.
 * `immutable QuestRule[] questRules` (`ScriptRuntime.questRules`): a quest whose creature is told when
   another player helps (`aidWatcher`, `aidSignal`: Eris Havenfire's).
 * A spell's own formula is its `@spell` script's: `EffectDamage` is raised before a creature's direct

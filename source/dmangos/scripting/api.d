@@ -1803,6 +1803,10 @@ struct SpellRule
 
     /// An NPC's single-target charm gives it control of a player, as an area charm does.
     bool npcCharmControlsPlayer;
+
+    /// A creature's own periodic trigger aura of it casts its trigger spell each tick, at the creature (the Headless
+    /// Horseman's Summon Pumpkin Burst Delay, Horseman's Summon and Whirlwind).
+    bool pulsesOnCreature;
 }
 
 /**

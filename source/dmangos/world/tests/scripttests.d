@@ -1566,6 +1566,159 @@ unittest
     assert(marked.auras.find(99_002) is null && trainers() == before + 1, "it ran out, and the script heard");
 }
 
+/// A creature's script hears the creatures its spell summons (`SpellSummoned`).
+unittest
+{
+    import dmangos.world.core.map : MapObject;
+    import dmangos.world.spells : SpellInfo;
+
+    auto db = newDatabase();
+    auto context = newCreationContext(db);
+    auto call = SpellInfo(99_003);
+    call.effect[0] = SpellEffect.summon;
+    call.implicitTargetA[0] = ImplicitTarget.caster;
+    call.miscValue[0] = creatureBanker;
+    context.worldData.spells.byId[99_003] = call;
+    context.worldData.creatureScriptNames[creatureInnkeeper] = "npc_test_spell_summoned";
+
+    const at = Position(-8949.95f, -132.49f, 83.53f);
+    CreatureSpawn spawn = {guid: 90092, entry: creatureInnkeeper, map: mapEasternKingdoms, x: at.x, y: at.y, z: at.z};
+    auto map = context.map(mapEasternKingdoms);
+    auto caller = context.creatureFactory.make(&spawn);
+    map.addObject(caller);
+    size_t count(uint entry)
+    {
+        size_t n;
+        map.forEachObject((MapObject o) {
+            if (auto c = cast(Creature) o)
+                if (c.template_.entry == entry)
+                    ++n;
+        });
+        return n;
+    }
+    const bankers = count(creatureBanker);
+    assert(caller.ai.castFor(99_003, caller.guid, Yes.triggered) == ActionResult.ok);
+    assert(count(creatureBanker) == bankers + 2, "the spell's creature, and another as the script heard of it");
+}
+
+/// A creature's heal of a percent of its target's health (2.4.3's `SPELL_EFFECT_HEAL_PCT`: the Head of the Horseman's
+/// Heal Body).
+unittest
+{
+    import dmangos.world.spells : SpellInfo;
+
+    auto db = newDatabase();
+    auto context = newCreationContext(db);
+    auto mend = SpellInfo(99_004);
+    mend.effect[0] = SpellEffect.healPct;
+    mend.implicitTargetA[0] = ImplicitTarget.friend;
+    mend.basePoints[0] = 49;
+    mend.baseDice[0] = 1;
+    context.worldData.spells.byId[99_004] = mend;
+    const at = Position(-8949.95f, -132.49f, 83.53f);
+    CreatureSpawn one = {guid: 90093, entry: creatureInnkeeper, map: mapEasternKingdoms, x: at.x, y: at.y, z: at.z};
+    CreatureSpawn two = {guid: 90094, entry: creatureInnkeeper, map: mapEasternKingdoms, x: at.x + 2, y: at.y, z: at.z};
+    auto map = context.map(mapEasternKingdoms);
+    auto healer = context.creatureFactory.make(&one), hurt = context.creatureFactory.make(&two);
+    map.addObject(healer);
+    map.addObject(hurt);
+    const most = hurt.values.maxHealth;
+    hurt.values.setHealth(1);
+    assert(healer.ai.castFor(99_004, hurt.guid, Yes.triggered) == ActionResult.ok);
+    assert(hurt.values.health > most / 2 - 2 && hurt.values.health < most, "half its health back");
+}
+
+/// A creature's own periodic trigger aura whose spell a module's rule says pulses (`pulsesOnCreature`): each tick casts
+/// its trigger spell at the creature (here a summon of a trainer); another such aura of it does not.
+unittest
+{
+    import dmangos.world.core.map : MapObject;
+    import dmangos.world.spells.auras : AuraType, makeAura;
+    import dmangos.world.spells : SpellInfo;
+
+    auto db = newDatabase();
+    auto context = newCreationContext(db);
+    auto call = SpellInfo(99_006);
+    call.effect[0] = SpellEffect.summon;
+    call.implicitTargetA[0] = ImplicitTarget.caster;
+    call.miscValue[0] = creatureTrainer;
+    context.worldData.spells.byId[99_006] = call;
+    foreach (id; [99_005u, 99_007u])
+    {
+        auto pulse = SpellInfo(id);
+        pulse.effect[0] = SpellEffect.applyAura;
+        pulse.casting.applyAuraName[0] = AuraType.periodicTriggerSpell;
+        pulse.casting.amplitude[0] = 1000;
+        pulse.triggerSpell[0] = 99_006;
+        context.worldData.spells.byId[id] = pulse;
+    }
+    const at = Position(-8949.95f, -132.49f, 83.53f);
+    CreatureSpawn spawn = {guid: 90095, entry: creatureInnkeeper, map: mapEasternKingdoms, x: at.x, y: at.y, z: at.z};
+    auto map = context.map(mapEasternKingdoms);
+    auto pulsing = context.creatureFactory.make(&spawn);
+    map.addObject(pulsing);
+    size_t trainers()
+    {
+        size_t n;
+        map.forEachObject((MapObject o) {
+            if (auto c = cast(Creature) o)
+                if (c.template_.entry == creatureTrainer)
+                    ++n;
+        });
+        return n;
+    }
+    const before = trainers();
+    bool isNew;
+    foreach (id; [99_007u, 99_005u])
+        pulsing.auras.apply(makeAura(id in context.worldData.spells.byId, pulsing.guid, 10, 10_000, Yes.positive,
+            [0, 0, 0]), pulsing.values, isNew);
+    pulsing.updateAuras(1000);
+    assert(trainers() == before + 1, "one tick of the pulsing aura, none of the other");
+}
+
+/// A creature's spell at a destination about it at random (2.4.3's `TARGET_LOCATION_CASTER_RANDOM_CIRCUMFERENCE`,
+/// 73): a trigger missile's summon comes at the effect's radius from it.
+unittest
+{
+    import std.math : abs, sqrt;
+    import dmangos.bytes : floatBits;
+    import dmangos.dbc : buildDbc;
+    import dmangos.world.core.map : MapObject;
+    import dmangos.world.data.clientdata : spellRadiusFormat;
+    import dmangos.world.spells : SpellInfo;
+
+    auto db = newDatabase();
+    auto context = newCreationContext(db);
+    context.editClientData.spellRadii = typeof(context.editClientData.spellRadii).parse(buildDbc(spellRadiusFormat,
+        [[1u, floatBits(8), 0, 0]]), "SpellRadius.dbc");
+    auto call = SpellInfo(99_008);
+    call.effect[0] = SpellEffect.summon;
+    call.miscValue[0] = creatureTrainer;
+    context.worldData.spells.byId[99_008] = call;
+    auto missile = SpellInfo(99_009);
+    missile.effect[0] = SpellEffect.triggerMissile;
+    missile.implicitTargetA[0] = ImplicitTarget.locationCasterDest;
+    missile.casting.implicitTargetB[0] = cast(ImplicitTarget) 73;
+    missile.casting.radiusIndex[0] = 1;
+    missile.triggerSpell[0] = 99_008;
+    context.worldData.spells.byId[99_009] = missile;
+    const at = Position(-8949.95f, -132.49f, 83.53f);
+    CreatureSpawn spawn = {guid: 90096, entry: creatureInnkeeper, map: mapEasternKingdoms, x: at.x, y: at.y, z: at.z};
+    auto map = context.map(mapEasternKingdoms);
+    auto sower = context.creatureFactory.make(&spawn);
+    map.addObject(sower);
+    assert(sower.ai.castFor(99_009, sower.guid, Yes.triggered) == ActionResult.ok);
+    Creature sown;
+    map.forEachObject((MapObject o) {
+        if (auto c = cast(Creature) o)
+            if (c.template_.entry == creatureTrainer)
+                sown = c;
+    });
+    assert(sown !is null, "the missile's summon");
+    const yards = sqrt((sown.position.x - at.x) ^^ 2 + (sown.position.y - at.y) ^^ 2);
+    assert(abs(yards - 8) < 0.5f, "at the radius from it");
+}
+
 /// A step's claim that committed though its answer was lost (and the retry could not reconnect) is read back, not
 /// abandoned: its quest credit reaches the player, once, and the run goes on to its next step.
 unittest

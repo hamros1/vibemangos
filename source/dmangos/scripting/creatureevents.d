@@ -86,6 +86,10 @@ struct AuraRemoved
     uint spell;
 }
 
+/// Its spell `spell` summoned `summoned` (CMaNGOS's `JustSummoned`, for a spell's creatures: Ahune's minions, the
+/// Headless Horseman's pumpkins); a creature it makes with `summon` it knows already.
+struct SpellSummoned { EntityRef summoned; uint spell; }
+
 /// Another creature's AI event (`SendAIEvent`, a database script's command 35): `type` its `AIEventType` (0 died),
 /// `invoker` its cause (a player at an area trigger), if any.
 struct AiEvent { EntityRef from; uint type; EntityRef invoker; }

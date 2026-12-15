@@ -120,6 +120,20 @@ version (unittest)
             me.summon(imported!"dmangos.world.tests.testdata".creatureTrainer, me.location, 60_000);
         }
     }
+
+    /// A rule for the tests of `pulsesOnCreature`: a creature's own aura of spell 99_005 pulses.
+    immutable SpellRule[] spellRules = [SpellRule(99_005, pulsesOnCreature: true)];
+
+    /// A creature script for the tests of `SpellSummoned`: another of what its spell 99_003 summons, beside it.
+    @creature("npc_test_spell_summoned")
+    struct TestSpellSummoned
+    {
+        void on(ref CreatureContext me, const ref SpellSummoned e)
+        {
+            if (e.spell == 99_003)
+                me.summon(e.summoned.entry, me.location, 60_000);
+        }
+    }
 }
 
 // A scripted event reaches its script, around the player who started it; consumed, no database script follows.

@@ -2518,26 +2518,25 @@ final class DbScripts
     {
         with (call)
         {
-            if (creature is null || creature.ai is null)
+            auto speaker = creature is null || creature.ai is null ? context.onlinePlayer(source.guid) : null;
+            if (speaker is null && (creature is null || creature.ai is null))
                 return;
             int text = step.dataint[0];
-            if (step.datalong)
-            {
-                const group = context.worldData.eventAi.textGroups.get(step.datalong, null);
-                if (group.length == 0)
-                    return;
+            const group = step.datalong ? context.worldData.eventAi.textGroups.get(step.datalong, null) : null;
+            if (step.datalong && group.length == 0)
+                return;
+            if (group.length)
                 text = group[uniform(0, group.length)];
-            }
-            else if (step.dataint[1])
+            else if (step.dataint[1]) // one of its filled lines at random
             {
-                size_t filled = 1;
-                while (filled < 4 && step.dataint[filled])
-                    ++filled;
+                size_t filled = 2;
+                for (; filled < 4 && step.dataint[filled]; ++filled) {}
                 text = step.dataint[uniform(0, filled)];
             }
-            if (text > 0)
+            if (text > 0 && speaker !is null) // a player's (its script reversed: Call the Headless Horseman's rhyme)
+                speaker.scriptHooks.sayAsPlayer(text, target.guid);
+            else if (text > 0)
                 creature.ai.scriptText(text, target.guid);
-            return;
         }
     }
 

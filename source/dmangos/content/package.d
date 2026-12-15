@@ -37,6 +37,7 @@ static import dmangos.content.battlegrounds;
 static import dmangos.content.brewfest;
 static import dmangos.content.childrensweek;
 static import dmangos.content.hallowsend;
+static import dmangos.content.headlesshorseman;
 static import dmangos.content.kruul;
 static import dmangos.content.midsummer;
 static import dmangos.content.hyjal;
@@ -174,7 +175,7 @@ version (ClientTbc) private alias tbcInstances = AliasSeq!(
     dmangos.content.magtheridonslair, dmangos.content.serpentshrine, dmangos.content.theeye,
     dmangos.content.blacktemple, dmangos.content.blacktempleillidan, dmangos.content.blacktempletrash,
     dmangos.content.brewfest, dmangos.content.midsummer, dmangos.content.kruul, dmangos.content.hallowsend,
-    dmangos.content.childrensweek, dmangos.content.hyjal, dmangos.content.hyjalbosses,
+    dmangos.content.headlesshorseman, dmangos.content.childrensweek, dmangos.content.hyjal, dmangos.content.hyjalbosses,
     dmangos.content.hyjalarchimonde, dmangos.content.zulaman, dmangos.content.zulamanbosses,
     dmangos.content.zulamanprisoners, dmangos.content.zulamanzuljin, dmangos.content.sunwell,
     dmangos.content.sunwellkalecgos, dmangos.content.sunwellfelmyst, dmangos.content.sunwellmuru,

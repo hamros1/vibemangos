@@ -2107,10 +2107,10 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
         return traps.disarmed(go, map, player);
     }
 
-    /// A `script_texts` row; null if there is none. Its sound (0: none).
+    /// A `script_texts` row, else a `broadcast_text` one (positive); null if there is none. Its sound (0: none).
     const(BroadcastText)* scriptText(int entry)
     {
-        return entry in worldData.scriptTexts;
+        return entry > 0 && entry !in worldData.scriptTexts ? broadcastText(entry) : entry in worldData.scriptTexts;
     }
 
     /// ditto

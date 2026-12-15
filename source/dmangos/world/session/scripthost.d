@@ -315,7 +315,7 @@ final class ScriptHooks
         ActionResult hostSayAt(EntityRef speaker, int entry, EntityRef target)
         {
             if (speaker.guid == me.state.guid)
-                return this.outer.sayAsPlayer(entry, target);
+                return this.outer.sayAsPlayer(entry, target.guid);
             auto c = me.map is null ? null : me.map.creatureAt(speaker.guid);
             if (c is null || c.ai is null)
                 return ActionResult.notHere;
@@ -652,9 +652,10 @@ final class ScriptHooks
         return EntityRef(summoned.guid);
     }
 
-    /// Its player says, yells or emotes the `script_texts` row `entry` as its type says (CMaNGOS's `DoScriptText`
-    /// with a player speaking: the Blackened Urn's "An ancient being awakens in the distance...").
-    private ActionResult sayAsPlayer(int entry, EntityRef target)
+    /// Its player says, yells or emotes the `script_texts` row `entry` (or the `broadcast_text` row, positive) as its
+    /// type says (CMaNGOS's `DoScriptText` with a player speaking: the Blackened Urn's "An ancient being awakens in the
+    /// distance...", a database script's talk of a player: Call the Headless Horseman's rhyme).
+    public ActionResult sayAsPlayer(int entry, ulong target)
     {
         import dmangos.protocol.chat : monsterChatPacket;
         import dmangos.world.session.opcodes : ChatType, Language;
@@ -662,11 +663,11 @@ final class ScriptHooks
         const text = scripting.scriptText(entry);
         if (text is null || me.map is null)
             return ActionResult.failed;
-        const type = text.chatType == 1 ? ChatType.CHAT_MSG_MONSTER_YELL
-            : text.chatType == 2 ? ChatType.CHAT_MSG_MONSTER_EMOTE
+        const type = text.chatType == 1 || text.chatType == 6 ? ChatType.CHAT_MSG_MONSTER_YELL
+            : text.chatType == 2 || text.chatType == 7 ? ChatType.CHAT_MSG_MONSTER_EMOTE
             : text.chatType == 3 ? ChatType.CHAT_MSG_RAID_BOSS_EMOTE : ChatType.CHAT_MSG_MONSTER_SAY;
-        const said = monsterChatPacket(type, me.state.guid, me.state.name, text.text(female: false),
-            Language.LANG_UNIVERSAL, target.guid);
+        const said = monsterChatPacket(type, me.state.guid, me.state.name, text.text(female: me.state.gender == 1),
+            Language.LANG_UNIVERSAL, target);
         me.map.sendInRange(me.state.position, scripting.listenRange(type == ChatType.CHAT_MSG_RAID_BOSS_EMOTE
             ? ChatType.CHAT_MSG_MONSTER_YELL : type), said);
         return ActionResult.ok;

@@ -549,7 +549,7 @@ private void creatureAuraPulse(ref Caster caster, Aura aura, size_t i)
         healingWard = 34978, heroicHealingWard = 38799, foulSpores = 31673;
     const id = aura.spell.id;
     if (!id.among(fireBlossom, unholyAura, drakonidSpawner, kelThuzadChannel, chill, poison, heroicPoison, darkSpin, consumption,
-            healingWard, heroicHealingWard, foulSpores))
+            healingWard, heroicHealingWard, foulSpores) && !caster.lore.scripts.rule(id).pulsesOnCreature)
     {
         caster.ai.arcaneMissilesTick(aura.spell, i);
         return;
