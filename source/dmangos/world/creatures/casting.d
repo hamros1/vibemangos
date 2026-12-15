@@ -25,6 +25,8 @@ import dmangos.world.spells : SpellInfo;
 /// See the module documentation.
 mixin template CreatureCasting()
 {
+    import dmangos.world.creatures.castpower : CreatureCastPower;
+    mixin CreatureCastPower;
     import dmangos.world.creatures.lore : CreatureLore;
     import dmangos.world.core.map : Map;
     import dmangos.world.spells.damage : SpellDamage, creatureAreaShape, creatureTargetInRange, databaseSpellEffect,
@@ -48,7 +50,8 @@ mixin template CreatureCasting()
     import dmangos.world.session.opcodes : ChatType, Language, Opcode;
     import dmangos.protocol.chat : monsterChatPacket;
     import dmangos.world.combat.relations : canAttack;
-    import dmangos.world.spells.casting : castTime, duration, effectValue, isNextMeleeSwingSpell, powerCost, radius, range, SpellMissInfo, SpellTargets, TargetFlags, TargetResult, preventionPacify, preventionSilence;
+    import dmangos.world.spells.casting : castTime, duration, effectValue, isNextMeleeSwingSpell, radius, range,
+        SpellMissInfo, SpellTargets, TargetFlags, TargetResult, preventionPacify, preventionSilence;
     import dmangos.protocol.spell : healLog, spellMissLog, nonMeleeDamageLog, spellGoPacket, spellStartPacket;
     import dmangos.world.spells : SpellInfo;
     import dmangos.world.spells.spawning : groundedAt, ownersParty, totemRadius;
@@ -862,68 +865,6 @@ mixin template CreatureCasting()
             ? owner.session : null;
     }
 
-    /**
-     * Whether it pays `spell`'s cost: in mana, if it has a mana pool or is a pet. A creature without one (a warrior's
-     * class: Lucifron, casting Shadow Shock in every account of his fight) casts its mana spells freely, and no
-     * creature pays another power (vmangos's `Spell::CheckPower`: "Allow creatures to cast spells that require a
-     * power type they don't have"; CMaNGOS refuses them, which leaves such bosses without their spells).
-     */
-    private bool paysMana(const(SpellInfo)* spell)
-    {
-        return spell.casting.powerType == 0 && (me.petOwner || me.values.maxMana > 0);
-    }
-
-    /// Whether it pays the spell in focus: a hunter's pet (one with focus) and a focus spell (`PowerType` 2: Claw's 25).
-    private bool paysFocus(const(SpellInfo)* spell)
-    {
-        return spell.casting.powerType == 2 && me.petOwner && me.values.maxPower(2) > 0;
-    }
-
-    /// The spell's focus cost.
-    private int focusCost(const(SpellInfo)* spell)
-    {
-        const focus = me.values.maxPower(2);
-        return powerCost(*spell, me.values.level, focus, me.values.maxHealth, focus);
-    }
-
-    /// Whether it has the power the spell costs (mana, or a hunter pet's focus).
-    private bool affords(const(SpellInfo)* spell)
-    {
-        if (paysMana(spell) && manaCost(spell) > me.values.mana)
-            return false;
-        return !paysFocus(spell) || focusCost(spell) <= me.values.power(2);
-    }
-
-    /// The spell's mana cost for it.
-    private int manaCost(const(SpellInfo)* spell)
-    {
-        import dmangos.world.creatures.senses : levelScaledCost, spellAttrScalesWithCreatureLevel;
-
-        const cost = powerCost(*spell, me.values.level, me.values.maxMana,
-            me.values.maxHealth, me.values.maxMana);
-        if (!(spell.attributes & spellAttrScalesWithCreatureLevel))
-            return cost;
-        // 2.4.3 and 3.3.5a: by the client's gtNPCManaCostScaler
-        if (lore.clientData.tables.npcManaCostScaler.length)
-            return lore.clientData.tables.npcManaCost(cost, spell.spellLevel, me.values.level);
-        return levelScaledCost(cost, spell.spellLevel, me.values.level);
-    }
-
-    private void spendSpellMana(const(SpellInfo)* spell)
-    {
-        if (paysFocus(spell))
-        {
-            const cost = focusCost(spell), focus = me.values.power(2);
-            me.values.setPower(2, cost >= focus ? 0 : focus - cost);
-        }
-        if (!paysMana(spell))
-            return;
-        const cost = manaCost(spell), mana = me.values.mana;
-        me.values.setMana(cost >= mana ? 0 : mana - cost);
-        if (cost)
-            manaUsedAgo = 0; // the five seconds without mana coming back begin (`regenerate`)
-    }
-
     /// Within the spell's range of its target (and out of its minimum).
     private bool inRangeFor(const(SpellInfo)* spell, ulong target)
     {
@@ -1025,6 +966,11 @@ mixin template CreatureCasting()
         {
             t.mask = TargetFlags.unit;
             t.unit = target;
+        }
+        if (!aimedAt.isNull) // Vehicles send and use the same destination.
+        {
+            t.mask |= TargetFlags.destLocation;
+            t.dest = [aimedAt.get.x, aimedAt.get.y, aimedAt.get.z];
         }
         return t;
     }
@@ -1311,7 +1257,7 @@ mixin template CreatureCasting()
         if (!aimChannel(s) || !sendRemotePrimary(s))
             return;
         if (takeMana)
-            spendSpellMana(spell);
+            spendSpellPower(spell);
         if (!pickTargets(s))
             return;
         rollHits(s);
@@ -1455,8 +1401,9 @@ mixin template CreatureCasting()
             {
                 auto map = world_;
                 const database = context is null ? null : spell.id in context.worldData.spellTargets;
+                const aimed = targetsOf(target);
                 hasNamedCenter = namedCreatureCenter(*spell, namedEffect, lore.clientData, map is null ? me.spawn.map : map.id,
-                    me.position, database, null, namedCenter);
+                    me.position, database, aimed.mask & TargetFlags.destLocation ? &aimed : null, namedCenter);
                 if (hasNamedCenter)
                     named = namedCreaturesInArea(world_, namedCenter, namedRange, namedEntries, routeNamed,
                         spell.casting.maxAffectedTargets, namedShape,
@@ -1649,11 +1596,6 @@ mixin template CreatureCasting()
             c.active = true;
             c.weaponRolls = weaponRolls;
             c.gameObjectOrigin = objectOrigin;
-            if (!aimedAt.isNull) // the spot it was aimed at (a siege vehicle's shot): its destination
-            {
-                c.targets.mask |= TargetFlags.destLocation;
-                c.targets.dest = [aimedAt.get.x, aimedAt.get.y, aimedAt.get.z];
-            }
             foreach (i; 0 .. 3)
             {
                 if (spell.effect[i] == SpellEffect.applyAreaAuraParty || spell.effect[i] == SpellEffect.applyAreaAuraPet
@@ -2171,7 +2113,7 @@ mixin template CreatureCasting()
             go(spell, primary.combatGuid, true, false, local);
         else
         {
-            spendSpellMana(spell);
+            spendSpellPower(spell);
             world_.flushCreature(me);
         }
         return true;

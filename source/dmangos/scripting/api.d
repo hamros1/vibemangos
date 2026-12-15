@@ -263,6 +263,7 @@ interface CreatureHost
     void hostFaceAngle(float facing);
     void hostHoldFacing(bool on);
     void hostSchoolImmunity(uint schoolMask, bool on);
+    void hostTauntImmunity(bool on);
     void hostMelee(bool on);
     EntityRef hostSummon(uint entry, Location at, uint despawnMs, EntityRef attack);
     void hostDespawn(uint delayMs);
@@ -546,6 +547,9 @@ struct CreatureContext
     /// It becomes immune to the schools of `schoolMask` (bit `1 << school`), or no longer, beside its template's,
     /// until it respawns (`ApplySpellImmune` by school: Hydross's forms).
     void schoolImmunity(uint schoolMask, bool on) { host.hostSchoolImmunity(schoolMask, on); }
+
+    /// It becomes immune to effects and auras that force it to attack the caster.
+    void tauntImmunity(bool on) { host.hostTauntImmunity(on); }
 
     /// Whether it swings at its victim.
     void melee(bool on) { host.hostMelee(on); }
@@ -1376,6 +1380,9 @@ struct SpellRule
 
     /// The aura spends one point of mana per damage absorbed, until mana runs out.
     bool absorbsDamageWithMana;
+
+    /// A player-driven vehicle pays this spell's energy cost from its own power.
+    bool paysVehicleEnergy;
 }
 
 /**

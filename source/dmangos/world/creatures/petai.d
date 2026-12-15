@@ -328,7 +328,14 @@ mixin template PetBehaviour()
     /// destination); whether it began.
     PetSpellOrder petCastAimed(const(SpellInfo)* info, Position at)
     {
-        if (info is null || !petSpellReady(info) || !me.alive || !castAimed(info, at, triggered: false))
+        if (info is null || !petSpellReady(info) || !me.alive)
+            return PetSpellOrder.refused;
+        if (const refusal = castCheckScript(info, me.guid))
+        {
+            castRefusal = cast(SpellCastResult) refusal;
+            return PetSpellOrder.refused;
+        }
+        if (!castAimed(info, at, triggered: false))
             return PetSpellOrder.refused;
         startPetCooldown(info);
         return PetSpellOrder.started;

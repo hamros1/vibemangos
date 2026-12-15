@@ -104,6 +104,7 @@ final class TestCreature : CreatureHost
     void hostFaceAngle(float facing) { did ~= format("face angle %.2f", facing); }
     void hostHoldFacing(bool on) { did ~= format("hold facing %s", on); }
     void hostSchoolImmunity(uint mask, bool on) { did ~= format("school immunity %s %s", mask, on); }
+    void hostTauntImmunity(bool on) { did ~= format("taunt immunity %s", on); }
     void hostMelee(bool on) { did ~= format("melee %s", on); }
     EntityRef hostSummon(uint entry, Location, uint, EntityRef)
     {
@@ -306,6 +307,11 @@ final class TestInstance : InstanceHost
     ActionResult hostDoor(EntityRef door, bool open)
     {
         did ~= format("door %s %s", door.entry, open ? "open" : "closed");
+        return ActionResult.ok;
+    }
+    ActionResult hostStartElevator(EntityRef elevator)
+    {
+        did ~= format("start elevator %s", elevator.entry);
         return ActionResult.ok;
     }
     ActionResult hostSignal(EntityRef to, uint id, int value)

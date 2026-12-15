@@ -433,7 +433,8 @@ private immutable(Tag)[] tagsIn(alias S)()
         static if (__traits(compiles, __traits(getMember, S, member)))
         {
             static if (__traits(compiles, typeof(__traits(getMember, S, member)))
-                    && is(typeof(__traits(getMember, S, member)) == Tag))
+                    && is(typeof(__traits(getMember, S, member)) == Tag)
+                    && __traits(compiles, { Tag tag = __traits(getMember, S, member); }))
                 found ~= __traits(getMember, S, member);
             else static if (is(__traits(getMember, S, member) == struct))
                 found ~= tagsIn!(__traits(getMember, S, member))();

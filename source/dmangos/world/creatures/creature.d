@@ -901,6 +901,7 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
     uint scriptAttackTimePercent = 100; /// its script's share of its own attack time (Malchezaar's axes); 100 at respawn
     int scriptMeleeSchool = -1;   /// its script's school for its swings (Hydross's frost, then nature); -1: its template's
     uint scriptSchoolImmune;      /// schools its script makes it immune to, beside its template's (Hydross's forms)
+    bool scriptTauntImmune;       /// whether its script prevents taunts (Lady Deathwhisper's second phase)
     bool keepSpawnLoaded; /// A battleground escort must keep its original spawn while it is away from home.
     bool scriptFlying; /// its script has it fly: its ways go straight through the air (raid scripts)
 
@@ -1582,6 +1583,13 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
             const schools = template_.schoolImmuneMask | scriptSchoolImmune;
             if (auras.list.length || mechanics || schools || immunitySet.any)
                 f.immune = Immunities.of(auras, mechanics, schools, immunitySet);
+            if (scriptTauntImmune)
+            {
+                import dmangos.world.spells.ids : AuraType, SpellEffect;
+
+                f.immune.add(0, SpellEffect.attackMe);
+                f.immune.add(1, AuraType.modTaunt);
+            }
             if (auras.list.length)
             {
                 f.attackerChancesFrom(auras);
@@ -2046,6 +2054,7 @@ private:
         scriptAttackTimePercent = 100;
         scriptMeleeSchool = -1;
         scriptSchoolImmune = 0;
+        scriptTauntImmune = false;
         values.set!UNIT_FIELD_BASEATTACKTIME(t.meleeBaseAttackTime);
         values.set!UNIT_FIELD_BASEATTACKTIME(1, t.meleeBaseAttackTime);
         canDualWield = (t.extraFlags & CreatureExtraFlag.dualWieldForced) != 0;

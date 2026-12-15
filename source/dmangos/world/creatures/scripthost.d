@@ -45,6 +45,7 @@ mixin template CreatureScripting()
         rootedForFight = 2,
         deathPrevention = 4,
         spellListPaused = 8,
+        tauntImmune = 16,
     }
 
     /// Its script: `name` of `runtime` (no script if none serves it).
@@ -118,6 +119,8 @@ mixin template CreatureScripting()
             held |= HeldFlags.deathPrevention;
         if (spellListPaused)
             held |= HeldFlags.spellListPaused;
+        if (me.scriptTauntImmune)
+            held |= HeldFlags.tauntImmune;
         if (held)
             flags |= BehaviourFlags.held;
         w.put(flags);
@@ -148,6 +151,7 @@ mixin template CreatureScripting()
             rootedForFight = (held & HeldFlags.rootedForFight) != 0;
             deathPrevention = (held & HeldFlags.deathPrevention) != 0;
             spellListPaused = (held & HeldFlags.spellListPaused) != 0;
+            me.scriptTauntImmune = (held & HeldFlags.tauntImmune) != 0;
         }
         auto state = ByteReader(r.readBytes(r.read!uint));
         if (scripts_ !is null && state.remaining && !scripts_.load(behaviour, state))
@@ -447,6 +451,8 @@ mixin template CreatureScripting()
         me.scriptSchoolImmune = on ? me.scriptSchoolImmune | schoolMask : me.scriptSchoolImmune & ~schoolMask;
     }
 
+    void hostTauntImmunity(bool on) { me.scriptTauntImmune = on; }
+
     void hostCombatMovement(bool on)
     {
         if (world_ !is null)
@@ -738,7 +744,10 @@ mixin template CreatureScripting()
             return castSpell(lore.spellInfo(spellId), target.guid, castTriggered, CustomValues(values, which))
                 ? ActionResult.ok : ActionResult.notAllowed;
         }
-        ActionResult hostSetPower(EntityRef, ubyte, int) { return ActionResult.failed; }
+        ActionResult hostSetPower(EntityRef who, ubyte power, int value)
+        {
+            return who.isPlayer ? ActionResult.notAllowed : hostSetPowerOf(who, power, value);
+        }
         float hostDamageMultiplier(ubyte effect) { return scriptSpell is null || effect > 2 ? 1 : scriptSpell.casting.dmgMultiplier[effect]; }
         uint hostResetCooldowns(EntityRef, uint, uint, uint) { return 0; }
         uint hostResetCooldownsOf(EntityRef, uint, ulong, uint) { return 0; }

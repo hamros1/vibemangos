@@ -7,6 +7,25 @@
 module dmangos.world.vehicles.data;
 
 import dmangos.clientversion : isWotlk;
+import dmangos.world.data.clientdata : ClientData;
+import dmangos.world.data.worlddata : WorldData;
+import dmangos.world.spells : SpellInfo;
+
+/// A trajectory spell can have a self-only range on its launcher. Use the impact spell's range in that case.
+float vehicleAimRange(const ref SpellInfo launcher, const WorldData world, const ClientData client)
+{
+    import dmangos.world.spells : SpellEffect;
+    import dmangos.world.spells.casting : range;
+
+    const direct = range(launcher, client)[1];
+    if (direct > 0)
+        return direct;
+    foreach (i, effect; launcher.effect)
+        if (effect == SpellEffect.triggerMissile)
+            if (const impact = world.spells.spell(launcher.triggerSpell[i]))
+                return range(*impact, client)[1];
+    return 0;
+}
 
 /// A creature a vehicle carries in a seat as it appears.
 struct VehicleAccessory

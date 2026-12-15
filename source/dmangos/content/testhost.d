@@ -76,6 +76,7 @@ final class TestCreature : CreatureHost
     void hostFaceAngle(float facing) { note("face angle", facing); }
     void hostHoldFacing(bool on) { note("hold facing", on); }
     void hostSchoolImmunity(uint mask, bool on) { note("school immunity", mask, on); }
+    void hostTauntImmunity(bool on) { note("taunt immunity", on); }
     void hostMelee(bool on) { note("melee", on); }
     EntityRef hostSummon(uint entry, Location, uint, EntityRef)
     {

@@ -892,6 +892,31 @@ final class GameObject : Replicable, Moving, PerViewer
             elevator.advance(stationaryPosition);
     }
 
+    /// Releases an elevator to run on the transport clock and updates its server-side position.
+    package(dmangos.world) bool startElevator(Map map)
+    {
+        if (type != GameObjectType.transport || map.elevatorPath is null || map.elevatorClock is null)
+            return false;
+        if (elevator.active)
+            return true;
+        const paused = values.get!GAMEOBJECT_LEVEL;
+        values.set!GAMEOBJECT_LEVEL(0);
+        auto path = map.elevatorPath(guid, values);
+        if (!path.valid)
+        {
+            values.set!GAMEOBJECT_LEVEL(paused);
+            return false;
+        }
+        values.set!GAMEOBJECT_STATE(goStateReady);
+        setElevator(path, map.elevatorClock);
+        if (map.findObject(guid) is this)
+        {
+            map.flushGameObject(this);
+            map.wake(guid);
+        }
+        return true;
+    }
+
     /// The create block for a game object: a position, no movement.
     UpdateData appearance(uint serverTime) const
     {

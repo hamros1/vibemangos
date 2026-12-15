@@ -666,6 +666,19 @@ final class InstanceScript : InstanceHost
         return ActionResult.ok;
     }
 
+    ActionResult hostStartElevator(EntityRef object)
+    {
+        if (map is null)
+            return ActionResult.notHere;
+        foreach (candidate; loading)
+            if (candidate.guid == object.guid)
+                if (auto go = cast(GameObject) candidate)
+                    return go.startElevator(map) ? ActionResult.ok : ActionResult.failed;
+        if (auto go = map.gameObjectAt(object.guid))
+            return go.startElevator(map) ? ActionResult.ok : ActionResult.failed;
+        return ActionResult.notHere;
+    }
+
     ActionResult hostSignal(EntityRef to, uint signal, int value)
     {
         if (to.isGameObject)

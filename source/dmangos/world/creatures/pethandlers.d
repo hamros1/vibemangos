@@ -19,7 +19,8 @@ import std.typecons : Flag, No, Yes;
 import dmangos.world.core.money : Copper;
 import dmangos.clientversion : isTbc, isWotlk;
 import dmangos.world.objects.movement : Position;
-import dmangos.world.spells.casting : range, TargetFlags;
+import dmangos.world.spells.casting : TargetFlags;
+import dmangos.world.vehicles.data : vehicleAimRange;
 import dmangos.protocol.combat : aiReaction;
 import dmangos.protocol.packet : ClientByte;
 import dmangos.protocol.pet : noPetSpellsPacket, petActionFeedback, petBroken, petNameInvalid, petNameQueryResponse, petSpellsPacket, petTameFailure, petUnlearnConfirm, stableListPacket, stableResult, totemCreated;
@@ -2162,7 +2163,7 @@ final class Pets
         }
     }
 
-    /// A spell the owner has the pet cast at `target` (none: its victim, or itself).
+    /// A pet's target, or the spot a driver aims its vehicle at.
     private void castOrdered(Creature pet, uint spell, ulong target, Position aimed = Position(float.nan))
     {
         auto state = petState();
@@ -2173,9 +2174,8 @@ final class Pets
             return;
         if (!pet.ai.petSpellReady(info))
             return; // not ready: nothing said (`HandlePetCastSpellOpcode`)
-        // (aimed at a spot: a vehicle's shot, within its range)
         const result = !aimed.isFinite ? pet.ai.petCastByCommand(info, target)
-            : pet.position.distanceSq(aimed) <= (range(*info, env.clientData)[1] + 5) ^^ 2
+            : pet.position.distanceSq(aimed) <= (vehicleAimRange(*info, env.worldData, env.clientData) + 5) ^^ 2
             ? pet.ai.petCastAimed(info, aimed) : PetSpellOrder.refused;
         if (result == PetSpellOrder.started)
             castSpell(spell);

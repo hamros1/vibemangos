@@ -663,7 +663,7 @@ private:
      */
     public void taunt(UnitRef who)
     {
-        if (!me.alive || evadingHome || me.petOwner)
+        if (!me.alive || evadingHome || me.petOwner || me.scriptTauntImmune)
             return;
         const aggro = currentVictim && (currentVictim in threat) !is null ? threatOf(currentVictim) : highestThreat();
         const own = threatOf(who.combatGuid);
@@ -677,6 +677,8 @@ private:
      */
     public ulong tauntedBy() const
     {
+        if (me.scriptTauntImmune)
+            return 0;
         foreach_reverse (aura; me.auras.list)
             if (aura.has(AuraType.modTaunt) && (aura.caster in threat) !is null)
                 return aura.caster;

@@ -156,6 +156,7 @@ final class FakeCreature : CreatureHost
     void hostFaceAngle(float) {}
     void hostHoldFacing(bool) {}
     void hostSchoolImmunity(uint, bool) {}
+    void hostTauntImmunity(bool) {}
     void hostMelee(bool) {}
     EntityRef hostSummon(uint, Location, uint, EntityRef) { return EntityRef.init; }
     void hostDespawn(uint) {}

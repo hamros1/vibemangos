@@ -11,6 +11,12 @@ static if (isWotlk)
 
     private enum uint fanatic = 37_890, adherent = 37_949, reanimatedFanatic = 38_009, reanimatedAdherent = 38_010;
     private enum uint deformedFanatic = 38_135, empoweredAdherent = 38_136;
+    private enum uint[4] fanatics = [fanatic, 38_393, 38_628, 38_629];
+    private enum uint[4] adherents = [adherent, 38_394, 38_625, 38_626];
+    private enum uint[4] reanimatedFanatics = [reanimatedFanatic, 38_398, 38_630, 38_631];
+    private enum uint[4] reanimatedAdherents = [reanimatedAdherent, 38_397, 39_000, 39_001];
+    private enum uint[4] deformedFanatics = [deformedFanatic, 38_395, 38_634, 38_635];
+    private enum uint[4] empoweredAdherents = [empoweredAdherent, 38_396, 38_632, 38_633];
     private enum uint barrier = 70_842, shadowbolt = 71_254, deathAndDecay = 71_001, dominate = 71_289;
     private enum uint frostbolt = 71_420, volley = 72_905, touch = 71_204, summonShade = 71_363, shadeSummon = 71_426;
     private enum uint channeling = 43_897, transformOrder = 70_895, empowerOrder = 70_896, martyrOrder = 70_897;
@@ -97,7 +103,10 @@ static if (isWotlk)
             steps.cancel(Step.cultist);
             steps.cancel(Step.wave);
             if (mode & 2)
+            {
+                me.tauntImmunity(on: true);
                 steps.after(Step.wave, 1.msecs);
+            }
             steps.after(Step.touch, between(me, 6_000, 9_000));
             steps.after(Step.bolt, 12.seconds);
             steps.after(Step.shade, 12.seconds);
@@ -224,7 +233,7 @@ static if (isWotlk)
             foreach (cultist; summons)
             {
                 const form = me.entryOf(cultist);
-                if ((form == fanatic || form == adherent) && me.healthOf(cultist) && !me.random(++count))
+                if ((form == fanatics[mode] || form == adherents[mode]) && me.healthOf(cultist) && !me.random(++count))
                 {
                     entry = form;
                     chosen = cultist;
@@ -232,7 +241,7 @@ static if (isWotlk)
             }
             if (!chosen)
                 return;
-            const order = me.random(2) ? martyrOrder : entry == fanatic ? transformOrder : empowerOrder;
+            const order = me.random(2) ? martyrOrder : entry == fanatics[mode] ? transformOrder : empowerOrder;
             if (me.castSpell(order, chosen, triggered: true) == ActionResult.ok && order != martyrOrder)
                 me.sayText(order == transformOrder ? 38_132 : 38_130);
         }
@@ -267,6 +276,7 @@ static if (isWotlk)
         void on(ref CreatureContext me, const ref Reset e)
         {
             endFight(me);
+            me.tauntImmunity(on: false);
             me.removeAura(me.self, barrier);
             me.setPower(me.self, Power.mana, me.maxPower(me.self, Power.mana));
             me.castSelf(channeling, triggered: true);
@@ -298,6 +308,9 @@ static if (isWotlk)
         enum Step : ubyte { primary, secondary, buff, fever, collapse, rise }
         Schedule!Step steps;
         EntityRef enemy;
+        ubyte mode;
+
+        void on(ref CreatureContext me, const ref Spawned e) { mode = cast(ubyte) me.askDungeon(raidMode); }
 
         void on(ref CreatureContext me, const ref EnteredCombat e) { startAttacks(); }
 
@@ -312,7 +325,7 @@ static if (isWotlk)
 
         void on(ref CreatureContext me, const ref SpellHit e)
         {
-            if (e.caster != me.owner || me.entryOf(me.self) != (isFanatic ? fanatic : adherent))
+            if (e.caster != me.owner || me.entryOf(me.self) != (isFanatic ? fanatics : adherents)[mode])
                 return;
             if (e.spell == martyrOrder)
             {
@@ -336,7 +349,7 @@ static if (isWotlk)
         {
             if (e.spell == transform || e.spell == empower)
             {
-                me.changeEntry(isFanatic ? deformedFanatic : empoweredAdherent);
+                me.changeEntry((isFanatic ? deformedFanatics : empoweredAdherents)[mode]);
                 me.castSelf(fullHeal, triggered: true);
             }
             else if (e.spell == fanaticMartyrdom || e.spell == adherentMartyrdom
@@ -349,7 +362,7 @@ static if (isWotlk)
             final switch (step)
             {
             case Step.primary:
-                const spell = isFanatic ? 70_659u : me.entryOf(me.self) == empoweredAdherent ? 70_906u : 70_594u;
+                const spell = isFanatic ? 70_659u : me.entryOf(me.self) == empoweredAdherents[mode] ? 70_906u : 70_594u;
                 steps.after(step, me.castSpell(spell, me.victim) == ActionResult.ok ? 17.seconds : retry);
                 break;
             case Step.secondary:
@@ -363,7 +376,7 @@ static if (isWotlk)
                 steps.after(step, me.castSpell(67_767, me.victim) == ActionResult.ok ? 12.seconds : retry);
                 break;
             case Step.collapse:
-                me.changeEntry(isFanatic ? reanimatedFanatic : reanimatedAdherent);
+                me.changeEntry((isFanatic ? reanimatedFanatics : reanimatedAdherents)[mode]);
                 me.castSelf(clearDebuffs, triggered: true);
                 me.castSelf(fullHeal, triggered: true);
                 me.castSelf(feignDeath, triggered: true);
@@ -414,7 +427,8 @@ static if (isWotlk)
 
         void on(ref CreatureContext me, Step step)
         {
-            if (++duration >= 24 || !me.healthOf(target) || me.askDungeon(deathwhisperState) != EncounterState.inProgress)
+            if (++duration >= 24 || !me.healthOf(target)
+                || me.askDungeon(deathwhisperState) != EncounterState.inProgress)
             {
                 me.despawn();
                 return;

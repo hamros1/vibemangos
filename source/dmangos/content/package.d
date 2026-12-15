@@ -124,6 +124,7 @@ static import dmangos.content.naxxramas_quarters;
 static import dmangos.content.naxxramas_frostwyrm;
 static import dmangos.content.icecrown;
 static import dmangos.content.icecrowndeathwhisper;
+static import dmangos.content.icecrowncannons;
 static import dmangos.content.professions;
 static import dmangos.content.emeralddragons;
 static import dmangos.content.worldobjects;
@@ -223,7 +224,7 @@ alias scriptModules = AliasSeq!(tbcInstances, dmangos.content.scourgeinvasion, d
     dmangos.content.moltencore, dmangos.content.onyxia, dmangos.content.zulgurub, dmangos.content.blackwinglair,
     dmangos.content.ruinsofahnqiraj, dmangos.content.templeofahnqiraj, dmangos.content.naxxramas,
     dmangos.content.naxxramas_quarters, dmangos.content.naxxramas_frostwyrm, dmangos.content.icecrown,
-    dmangos.content.icecrowndeathwhisper,
+    dmangos.content.icecrowndeathwhisper, dmangos.content.icecrowncannons,
     dmangos.content.professions, dmangos.content.emeralddragons, dmangos.content.worldobjects,
     dmangos.content.guards, dmangos.content.worldmaps,
     // Spell scripts of items, quests and the world:

@@ -72,6 +72,7 @@ interface InstanceHost
     uint hostMapId();
     uint hostInstanceId();
     ActionResult hostDoor(EntityRef door, bool open);
+    ActionResult hostStartElevator(EntityRef object);
     ActionResult hostSignal(EntityRef to, uint id, int value);
     uint hostPlayerCount();
     void hostLog(string text);
@@ -160,6 +161,9 @@ struct InstanceContext
 
     /// Opens or closes a door (it stays so).
     ActionResult door(EntityRef door, bool open) { return host.hostDoor(door, open); }
+
+    /// Releases a paused elevator to run on its client animation.
+    ActionResult startElevator(EntityRef object) { return host.hostStartElevator(object); }
 
     /// A `Signal` for a creature's (or game object's) script in the copy.
     ActionResult signal(EntityRef to, uint id, int value = 0) { return host.hostSignal(to, id, value); }

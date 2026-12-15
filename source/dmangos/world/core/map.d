@@ -502,8 +502,8 @@ final class Map : MotionWorld
      */
     package(dmangos.world) imported!"dmangos.world.core.mapworld".MapWorld world;
 
-    package ElevatorPath delegate(ulong guid, const ref UpdateValues fields) elevatorPath;
-    package uint delegate() elevatorClock;
+    package(dmangos.world) ElevatorPath delegate(ulong guid, const ref UpdateValues fields) elevatorPath;
+    package(dmangos.world) uint delegate() elevatorClock;
     package(dmangos.world) bool[ulong] elevatorHomes; // spawn cells of transports that can travel far from home
 
     /// Number of creatures and game objects (replicas included) on the map.

@@ -10,7 +10,10 @@ static if (isWotlk)
     private enum uint npcMarrowgar = 36_612, npcColdflame = 36_672;
     private enum uint marrowgarEntrance = 201_857, icewallWest = 201_910, icewallEast = 201_911;
     package enum uint npcDeathwhisper = 36_855;
-    private enum uint oratoryEntrance = 201_563;
+    private enum uint oratoryEntrance = 201_563, deathwhisperElevator = 202_220;
+    private enum uint lightTransporter = 202_242, rampartTransporter = 202_243, oratoryTransporter = 202_245;
+    private enum uint lightTeleport = 70_781, rampartTeleport = 70_857, oratoryTeleport = 70_856;
+    private enum uint transporterLocked = 0x10, transporterText = 15_221;
     private enum uint boneSlice = 69_055, boneSlice25 = 70_814, boneStorm = 69_076, icePulse = 69_147;
     private enum uint spikes = 69_057, spikes25 = 70_826, spikesHeroic = 72_088, spikes25Heroic = 72_089;
     private enum uint impaled = 69_065, rideSpike = 46_598, coldflame = 69_140, stormFlame = 72_705;
@@ -39,7 +42,8 @@ static if (isWotlk)
         @transient EntityRef[3] doors;
         EncounterState deathwhisper;
         bool sermonStarted;
-        @transient EntityRef lady, oratory;
+        @transient EntityRef lady, oratory, elevator;
+        @transient EntityRef lightPad, rampartPad, oratoryPad;
 
         void on(ref InstanceContext copy, const ref Restored e)
         {
@@ -69,6 +73,10 @@ static if (isWotlk)
             case icewallWest: doors[1] = e.object; break;
             case icewallEast: doors[2] = e.object; break;
             case oratoryEntrance: oratory = e.object; break;
+            case deathwhisperElevator: elevator = e.object; break;
+            case lightTransporter: lightPad = e.object; break;
+            case rampartTransporter: rampartPad = e.object; break;
+            case oratoryTransporter: oratoryPad = e.object; break;
             default: return;
             }
             updateDoors(copy);
@@ -83,6 +91,19 @@ static if (isWotlk)
                     copy.door(door, marrowgar == EncounterState.done);
             if (oratory)
                 copy.door(oratory, deathwhisper != EncounterState.inProgress);
+            if (elevator && deathwhisper == EncounterState.done)
+                copy.startElevator(elevator);
+            updateTransporter(copy, lightPad, marrowgar == EncounterState.done);
+            updateTransporter(copy, oratoryPad, marrowgar == EncounterState.done);
+            updateTransporter(copy, rampartPad, deathwhisper == EncounterState.done);
+        }
+
+        private void updateTransporter(ref InstanceContext copy, EntityRef pad, bool available)
+        {
+            if (!pad)
+                return;
+            copy.door(pad, available);
+            copy.objectFlags(pad, available ? 0 : transporterLocked, available ? transporterLocked : 0);
         }
 
         void on(ref InstanceContext copy, const ref Signal e)
@@ -132,6 +153,60 @@ static if (isWotlk)
         void on(ref AreaTriggerContext at, const ref TriggerEntered e)
         {
             at.signalDungeon(marrowgarGreeting);
+        }
+    }
+
+    @gameObject("go_icecrown_scourge_transporter")
+    struct ScourgeTransporter
+    {
+        void on(ref GameObjectContext go, const ref ObjectUsed e)
+        {
+            go.consume();
+            GossipMenu menu;
+            foreach (const ref destination; destinations)
+                if (mayTravel(go, destination))
+                    menu.add(GossipIcon.chat, destination.name, destination.spell);
+            if (menu.options.length)
+                go.sendGossip(e.player, transporterText, menu);
+        }
+
+        void on(ref GameObjectContext go, const ref GossipSelect e)
+        {
+            foreach (const ref destination; destinations)
+                if (e.action == destination.spell && mayTravel(go, destination))
+                {
+                    go.castSpell(e.player, destination.spell, e.player, triggered: false);
+                    return;
+                }
+        }
+
+        private static bool mayTravel(ref GameObjectContext go, const ref Destination destination)
+        {
+            return go.self.entry != destination.pad && go.askDungeon(destination.required) == EncounterState.done;
+        }
+
+        private struct Destination
+        {
+            uint pad, spell;
+            Tag required;
+            string name;
+        }
+
+        private static immutable Destination[] destinations = [
+            Destination(lightTransporter, lightTeleport, marrowgarState, "Light's Hammer"),
+            Destination(oratoryTransporter, oratoryTeleport, marrowgarState, "Oratory of the Damned"),
+            Destination(rampartTransporter, rampartTeleport, deathwhisperState, "Rampart of Skulls"),
+        ];
+    }
+
+    @spell("spell_icecrown_scourge_transporter")
+    @spellIds(lightTeleport, oratoryTeleport, rampartTeleport)
+    struct TransporterSpell
+    {
+        void on(ref SpellContext s, const ref CastChecked e)
+        {
+            if (e.caster.isPlayer && s.inCombat(e.caster))
+                s.refuse();
         }
     }
 
@@ -237,7 +312,8 @@ static if (isWotlk)
                 }
                 return;
             }
-            auto target = me.selectTarget(Pick.random, PickFilter.player | PickFilter.notVictim | PickFilter.notInMelee);
+            auto target = me.selectTarget(Pick.random,
+                PickFilter.player | PickFilter.notVictim | PickFilter.notInMelee);
             if (!target)
                 target = me.victim;
             Location there;
