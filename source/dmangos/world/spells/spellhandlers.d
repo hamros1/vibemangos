@@ -593,7 +593,15 @@ package(dmangos.world):
                 vehicle |= aura == controlVehicle;
             const target = click[1] & atPlayer && !vehicle ? me.state.guid : npc.guid;
             if (click[1] & playerCasts || vehicle)
+            {
+                static if (isWotlk)
+                    if (spell.isChannelled && spell.casting.applyAuraName[0] == AuraType.modPossess)
+                    {
+                        castSpell(spell, SpellTargets(TargetFlags.unit, target), No.triggered, 0);
+                        continue;
+                    }
                 castTriggeredAt(spell.id, target);
+            }
             else if (auto creature = cast(Creature) me.map.findObject(npc.guid))
                 if (creature.ai !is null && creature.alive)
                     creature.ai.scriptCast(spell.id, target, 2 /* triggered */);
@@ -2214,9 +2222,8 @@ package(dmangos.world):
     /// `remoteArea`: a hostile area whose targets on other nodes are hit there.
     private bool targetsOf(ref GoState s, size_t i, out ulong[] targets, out bool remoteArea)
     {
-        import dmangos.world.spells.damage : databaseSpellEffect, isChainHealEffect, isHostileAreaEffect,
-            isHostileChainEffect, namedCreatureShape, spellJumpRadius;
-        import dmangos.world.spells.scripttargets : namedCreatureEntry;
+        import dmangos.world.spells.damage : isChainHealEffect, isHostileAreaEffect, isHostileChainEffect,
+            namedCreatureShape, spellJumpRadius;
 
         // `TARGET_FLAG_UNIT`, `_UNIT_ENEMY`, `_UNIT_ALLY`, `_CORPSE_ENEMY`, `_UNIT_DEAD`, `_CORPSE_ALLY`: a spell's
         // `Targets` that let the client name a unit.
@@ -2331,28 +2338,18 @@ package(dmangos.world):
                     return false;
                 targets = [c.targets.gameObject ? c.targets.gameObject : me.state.guid]; // an item: the caster's own
             }
-            else if (namedShape != ImplicitTarget.none && namedCreatureShape(*spell, i) == namedShape)
+            else if (isWotlk && spell.isChannelled && spell.casting.applyAuraName[i] == AuraType.modPossess
+                && namedCreatureShape(*spell, i) == ImplicitTarget.enumUnitsScriptAoeAtDestLoc)
             {
-                foreach (creature; scripted)
-                {
-                    const entry = namedCreatureEntry(creature);
-                    if (scripting.scriptTargetExclusions(spell.id, entry) & (1u << i))
-                        continue;
-                    if (creature.replica is null)
-                        targets ~= creature.combatGuid;
-                    else if (i == remoteSpells.namedCreatureEffectFor(spell, namedEffect, entry))
-                    {
-                        auto hit = AreaDamage(caster: me.state.guid, target: creature.combatGuid, spell: spell.id,
-                            effect: cast(ubyte) i, map: me.map.id, instance: me.map.instanceId,
-                            x: namedCenter.x, y: namedCenter.y, z: namedCenter.z,
-                            radius: namedRange, facing: namedCenter.orientation, namedCreature: true, triggered: c.triggered);
-                        remoteDamage ~= RemoteAreaDamage(creature.replica.owner, hit);
-                    }
-                }
-                if (!scripted.length && entries.length && namedShape == ImplicitTarget.unitScriptNearCaster
-                    && !databaseSpellEffect(spell.effect[namedEffect]))
-                    targets = [me.state.guid];
+                const entries = context.spellScriptTargets(spell.id);
+                const candidate = targeting.scriptTargetNear(spell, entries, acrossNodes: false);
+                if (!candidate)
+                    return false;
+                c.targets.unit = candidate.combatGuid;
+                targets = [c.targets.unit];
             }
+            else if (namedShape != ImplicitTarget.none && namedCreatureShape(*spell, i) == namedShape)
+                targetsByCreatureName(s, i, targets);
             else if (a == ImplicitTarget.unitScriptNearCaster)
             {
                 const near = targeting.scriptTargetNear(spell, context.spellScriptTargets(spell.id, i), acrossNodes: false).combatGuid;
@@ -2361,37 +2358,39 @@ package(dmangos.world):
                 targets = [near ? near : me.state.guid];
             }
             else // 61 (the Greater Blessings) its raid of the target's class; others not yet: the caster stands in
-                targets = a == ImplicitTarget.unitRaidAndClass ? classRaid(spell, i, c.targets.unit) : [me.state.guid];
+                targets = a == ImplicitTarget.unitRaidAndClass ? targeting.classRaid(spell, i, c.targets.unit) : [me.state.guid];
         }
         return true;
     }
 
-    /**
-     * `TARGET_UNIT_RAID_AND_CLASS` (61: the Greater Blessings): "all members of the raid or group that share the same
-     * class with the target" (their tooltips), within the effect's radius of the caster; the target alone outside one.
-     */
-    private ulong[] classRaid(const(SpellInfo)* spell, size_t i, ulong target)
+    /// Applies a named area to local creatures and sends the matching effect to their owner when needed.
+    private void targetsByCreatureName(ref GoState s, size_t i, out ulong[] targets)
     {
-        import dmangos.world.spells.casting : radius;
+        import dmangos.world.spells.damage : databaseSpellEffect;
+        import dmangos.world.spells.scripttargets : namedCreatureEntry;
 
-        if (!target)
-            target = me.state.guid;
-        const chosen = target == me.state.guid ? me.unit : me.map.unit(target);
-        if (!chosen || chosen.kind != UnitKind.player || chosen.session.state is null)
-            return [target];
-        const classId = chosen.session.state.classId;
-        auto group = groups.of(me.state.guid);
-        if (group is null || !group.isMember(target))
-            return [target];
-        const reach = radius(*spell, i, env.clientData);
-        const at = me.state.position;
-        ulong[] found;
-        foreach (ref slot; group.members)
-            if (auto member = me.map.find(slot.guid))
-                if (member.state.classId == classId && member.state.alive
-                        && (reach <= 0 || member.state.position.distanceSq(at) <= reach * reach))
-                    found ~= slot.guid;
-        return found.length ? found : [target];
+        with (s)
+        {
+            foreach (creature; scripted)
+            {
+                const entry = namedCreatureEntry(creature);
+                if (scripting.scriptTargetExclusions(spell.id, entry) & (1u << i))
+                    continue;
+                if (creature.replica is null)
+                    targets ~= creature.combatGuid;
+                else if (i == remoteSpells.namedCreatureEffectFor(spell, namedEffect, entry))
+                {
+                    auto hit = AreaDamage(caster: me.state.guid, target: creature.combatGuid, spell: spell.id,
+                        effect: cast(ubyte) i, map: me.map.id, instance: me.map.instanceId,
+                        x: namedCenter.x, y: namedCenter.y, z: namedCenter.z,
+                        radius: namedRange, facing: namedCenter.orientation, namedCreature: true, triggered: c.triggered);
+                    remoteDamage ~= RemoteAreaDamage(creature.replica.owner, hit);
+                }
+            }
+            if (!scripted.length && entries.length && namedShape == ImplicitTarget.unitScriptNearCaster
+                && !databaseSpellEffect(spell.effect[namedEffect]))
+                targets = [me.state.guid];
+        }
     }
 
     /// Each of effect `i`'s `targets` (`go`): its hit rolled once (a creature's reflect too); a hostile area's on

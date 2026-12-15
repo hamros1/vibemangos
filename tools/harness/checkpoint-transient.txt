@@ -1,13 +1,16 @@
 # Creatures encounter scripts summon that are not kept across a crash (tools/harness/checkpoint-lint.py):
 # "file: entry: why".
 gnomeregan.d: t.entry: the troggs of a pack, of Grubbis's event: summoned again
-naxxramas.d: npcCryptGuard: Anub'Rekhan's fight is not kept across a crash (no checkpoint of him): it starts over, his guards with it
-naxxramas.d: npcFalloutSlime: Grobbulus's fight is not kept across a crash: it starts over, his slimes with it
-naxxramas.d: npcGrobbulusCloud: a poison cloud of seconds
-naxxramas.d: npcSpiderling: Maexxna's spiderlings, weak and summoned again on her timer
-naxxramas.d: npcSpore: Loatheb's spores come every few seconds on his timer: a crash loses one at most
-naxxramas.d: npcWebWrap: a web wrap holds a player for seconds; lost, the player is free
-naxxramas.d: npcZombieChow: Gluth's zombie chow come every few seconds
+naxxramas_quarters.d: npcCryptGuard: Anub'Rekhan's fight is not kept across a crash (no checkpoint of him): it starts over, his guards with it
+naxxramas_quarters.d: npcDeathKnightUnderstudy: Razuvious summons a fresh group when the encounter resets
+naxxramas_quarters.d: npcFaerlinaFollower: Faerlina summons them when the restarted 25-player encounter begins
+naxxramas_quarters.d: npcFaerlinaWorshipper: Faerlina summons them when the restarted encounter begins
+naxxramas_quarters.d: npcFalloutSlime: Grobbulus's fight is not kept across a crash: it starts over, his slimes with it
+naxxramas_quarters.d: npcGrobbulusCloud: a poison cloud of seconds
+naxxramas_quarters.d: npcSpiderling: Maexxna's spiderlings, weak and summoned again on her timer
+naxxramas_quarters.d: npcSpore: Loatheb's spores come every few seconds on his timer: a crash loses one at most
+naxxramas_quarters.d: npcWebWrap: a web wrap holds a player for seconds; lost, the player is free
+naxxramas_quarters.d: npcZombieChow: Gluth's zombie chow come every few seconds
 onyxia.d: npcOnyxiaWhelp: her whelps come in waves for as long as she flies
 ramparts.d: npcVazruden: the rider and the sentries restart together if the unfinished Herald event is interrupted
 ruinsofahnqiraj.d: npcHatchling: hatchlings of a broken egg, summoned again

@@ -1,7 +1,6 @@
 # Functions over 120 lines, and modules over 2500 ("(module)") (tools/harness/length-lint.py): module, name, length; only ever lowered.
 cluster/node.d (module) 4146
 cluster/node.d received 361
-content/naxxramas.d (module) 4373
 content/templeofahnqiraj.d (module) 3347
 extractor/assembler.d assembleVmaps 135
 extractor/maps.d convertAdt 224
@@ -35,5 +34,5 @@ world/spells/checks.d checkCast 127
 world/spells/effects.d applyEffect 553
 world/spells/remotespells.d applyAreaDamage 296
 world/spells/remotespells.d creatureSwingArrived 136
-world/spells/spellhandlers.d (module) 3761
-world/spells/spellhandlers.d targetsOf 150
+world/spells/spellhandlers.d (module) 3760
+world/spells/spellhandlers.d targetsOf 139

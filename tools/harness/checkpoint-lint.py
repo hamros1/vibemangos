@@ -15,8 +15,8 @@ REPO = Path(__file__).resolve().parents[2]
 LIST = REPO / "tools/harness/checkpoint-transient.txt"
 
 
-def entries(script):
-    """The entries `script` summons that no checkpointing case names."""
+def entries(script, instance):
+    """The entries `script` summons that neither it nor its instance script checkpoints."""
     summoned = set()
     # A summon kept in a variable that is checkpointed (Nefarian: `nefarianDragon = copy.summon(npcNefarian, ...)`,
     # checkpointed further on): kept.
@@ -30,7 +30,8 @@ def entries(script):
             if not any("checkpointCreature(" in later for later in lines[i:i + 5]):
                 summoned.add(m.group(1))
     kept = set()
-    for m in re.finditer(r"case ([^:]+):(.*?)(?=\n\s*case |\n\s*default:|\n    }\n)", script, re.S):
+    checkpoint_cases = instance + "\n" + script if instance != script else script
+    for m in re.finditer(r"case ([^:]+):(.*?)(?=\n\s*case |\n\s*default:|\n    }\n)", checkpoint_cases, re.S):
         if "checkpointCreature(" in m.group(2):
             kept |= {x.strip().split(".")[-1] for x in m.group(1).split(",")}
     return {x for x in summoned if x.split(".")[-1] not in kept and x not in held}
@@ -43,10 +44,12 @@ def main():
             name, entry, why = (part.strip() for part in line.split(":", 2))
             listed[(name, entry)] = why
     found = set()
-    for path in sorted((REPO / "source/dmangos/content").glob("*.d")):
-        script = path.read_text()
-        if "checkpointCreature(" in script:
-            found |= {(path.name, entry) for entry in entries(script)}
+    modules = {path.stem: path.read_text() for path in sorted((REPO / "source/dmangos/content").glob("*.d"))}
+    for name, script in modules.items():
+        # A raid can keep its instance logic in one module and its encounters in modules such as naxxramas_quarters.
+        instance = modules.get(name.partition("_")[0], script)
+        if "checkpointCreature(" in script or "checkpointCreature(" in instance:
+            found |= {(name + ".d", entry) for entry in entries(script, instance)}
     new = sorted(found - listed.keys())
     gone = sorted(listed.keys() - found)
     for name, entry in new:

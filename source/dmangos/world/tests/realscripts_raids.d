@@ -16,7 +16,6 @@ module dmangos.world.tests.realscripts_raids;
 import std.typecons : Flag, No, Yes;
 import dmangos.world.creatures.creature : TempSpawnType;
 import dmangos.world.creatures.npchandlers : NpcFlag;
-import dmangos.world.data.worlddata : WorldData;
 
 version (unittest):
 
@@ -116,26 +115,6 @@ struct Boss
     void delegate(Scene, Creature) before; /// done before the fight (an event that calls it, ...)
     Position heroAt;          /// where the characters stand at first (x = 0: three yards from it)
     Creature delegate(Scene) arrive; /// how it comes (a gong struck, a ritual): it, come; null: spawned or summoned
-}
-
-/// Where the world database spawns `entry` on `map` (the first spawn).
-Position spawnOf(uint map, uint entry)
-{
-    foreach (const ref s; realData.creatureSpawns)
-        if (s.entry == entry && s.map == map)
-            return Position(s.x, s.y, s.z, s.orientation);
-    return Position.init;
-}
-
-/// The world data the real-data tests run on.
-const(WorldData) realData()
-{
-    import dmangos.world.tests.realspelltests : RealWorld;
-
-    static imported!"std.typecons".Rebindable!(const(WorldData)) cached;
-    if (cached is null)
-        cached = RealWorld.make().context.worldData;
-    return cached;
 }
 
 /// The scene for `b`: the characters three yards from it, the trash round it cleared; the boss.
@@ -1997,6 +1976,7 @@ unittest
         return;
     import dmangos.scripting.api : EncounterState;
     import dmangos.content.naxxramas;
+    import dmangos.content.naxxramas_quarters : Gothik;
     import dmangos.world.core.defines : UnitFlags;
 
     enum uint entryGate = 181124, exitGate = 181125;
@@ -3092,7 +3072,8 @@ unittest
 /// Whether Sapphiron is in his air phase (Dragon Hover on him).
 private bool hovering(Scene s)
 {
-    import dmangos.content.naxxramas : npcSapphiron, Sapphiron;
+    import dmangos.content.naxxramas : npcSapphiron;
+    import dmangos.content.naxxramas_frostwyrm : Sapphiron;
 
     auto sap = s.find(npcSapphiron);
     return sap !is null && sap.auras.find(Sapphiron.dragonHover) !is null;
@@ -3113,6 +3094,7 @@ unittest
     import std.math : abs;
     import dmangos.scripting.api : EncounterState;
     import dmangos.content.naxxramas;
+    import dmangos.content.naxxramas_frostwyrm : Sapphiron;
 
     enum uint waterfall = 181_225;
     auto s = new Scene(533, frostwyrmLair, [classWarrior, classMage, classPriest], withTerrain: true, cluster: true);
@@ -3231,6 +3213,7 @@ unittest
     import std.math : abs;
     import dmangos.scripting.api : EncounterState;
     import dmangos.content.naxxramas;
+    import dmangos.content.naxxramas_frostwyrm : Sapphiron;
 
     auto s = new Scene(533, frostwyrmLair, [classWarrior, classMage], cluster: true);
     s.run(400.msecs);
@@ -3320,6 +3303,7 @@ unittest
         return;
     import dmangos.scripting.api : EncounterState;
     import dmangos.content.naxxramas;
+    import dmangos.content.naxxramas_frostwyrm : Sapphiron;
 
     auto s = new Scene(533, frostwyrmLair, [classWarrior, classMage], cluster: true);
     s.signalCopy(NaxxEncounter.sapphiron, EncounterState.special);
@@ -3677,6 +3661,7 @@ unittest
         return;
     import dmangos.scripting.api : ActionResult;
     import dmangos.content.naxxramas;
+    import dmangos.content.naxxramas_frostwyrm : Kelthuzad;
     import dmangos.world.core.defines : Power;
 
     enum uint voidBlast = 27_812, blastDamage = 29_879, detonation = 27_820;
@@ -3737,7 +3722,8 @@ unittest
         return;
     import dmangos.cluster.protocol : SimulationOwner;
     import dmangos.scripting.api : ActionResult;
-    import dmangos.content.naxxramas : Kelthuzad, npcKelthuzad, DetonateManaKelthuzad;
+    import dmangos.content.naxxramas : npcKelthuzad;
+    import dmangos.content.naxxramas_frostwyrm : DetonateManaKelthuzad, Kelthuzad;
     import dmangos.world.instances.scripthost : toHex;
     import dmangos.world.core.defines : Power;
 

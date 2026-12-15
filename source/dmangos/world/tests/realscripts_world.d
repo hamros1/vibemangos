@@ -23,7 +23,7 @@ import dmangos.world.creatures.creature : Creature;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.character.quests : QuestState;
 import dmangos.world.tests.realscriptkit_raids;
-import dmangos.world.tests.realscripts_raids : realData;
+import dmangos.world.tests.realscriptkit_raids : realData;
 import dmangos.world.tests.realspelltests : haveRealData;
 import dmangos.world.data.worlddata : WorldData;
 

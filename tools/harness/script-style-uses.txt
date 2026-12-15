@@ -22,7 +22,6 @@ content/manatombs.d numbered 0 timers 2 sight 1
 content/maraudon.d numbered 0 timers 1 sight 0
 content/moltencore.d numbered 0 timers 12 sight 0
 content/moonglade.d numbered 0 timers 2 sight 0
-content/naxxramas.d numbered 0 timers 18 sight 0
 content/npcs.d numbered 0 timers 5 sight 0
 content/onyxia.d numbered 0 timers 1 sight 0
 content/ramparts.d numbered 0 timers 1 sight 1

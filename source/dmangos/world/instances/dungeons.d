@@ -156,18 +156,17 @@ final class Dungeons
     }
 
     /**
-     * The most players copy `instance` of `mapId` holds: `instance_template`'s; 3.3.5a, a raid's 25-player copy, its
-     * `MapDifficulty.dbc` row's. 0: no limit.
+     * The most players copy `instance` of `mapId` holds. Wrath raids use the size of their difficulty in
+     * `MapDifficulty.dbc`. Other copies use `instance_template`. A zero value means there is no limit.
      */
     uint maxPlayersOf(uint mapId, uint instance)
     {
         static if (isWotlk)
             if (const state = instance in instances)
-                if (state.heroic)
-                    if (const entry = env.clientData.maps.lookup(mapId))
-                        if (entry.isRaid)
-                            if (const most = env.clientData.mapDifficultyPlayers(mapId, state.difficulty))
-                                return most;
+                if (const entry = env.clientData.maps.lookup(mapId))
+                    if (entry.isRaid)
+                        if (const most = env.clientData.mapDifficultyPlayers(mapId, state.difficulty))
+                            return most;
         if (const most = mapId in env.worldData.instanceMaxPlayers)
             return *most;
         return 0;

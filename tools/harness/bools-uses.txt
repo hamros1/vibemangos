@@ -32,7 +32,7 @@ content/manatombs.d 1
 content/maraudon.d 5
 content/moltencore.d 44
 content/moonglade.d 25
-content/naxxramas.d 106
+content/naxxramas.d 6
 content/npcs.d 13
 content/onyxia.d 14
 content/professions.d 8

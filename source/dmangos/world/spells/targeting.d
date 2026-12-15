@@ -90,6 +90,32 @@ final class SpellTargeting
         return creature.alive && creature.ai !is null && canAttack(me.melee.relatingNow(), me.melee.relatingOf(creature), env.clientData);
     }
 
+    /**
+     * `TARGET_UNIT_RAID_AND_CLASS` (61: the Greater Blessings): "all members of the raid or group that share the same
+     * class with the target" (their tooltips), within the effect's radius of the caster; the target alone outside one.
+     */
+    package(dmangos.world) ulong[] classRaid(const(SpellInfo)* spell, size_t i, ulong target)
+    {
+        if (!target)
+            target = me.state.guid;
+        const chosen = me.map.unit(target);
+        if (!chosen || chosen.kind != UnitKind.player || chosen.session.state is null)
+            return [target];
+        const classId = chosen.session.state.classId;
+        auto group = groups.of(me.state.guid);
+        if (group is null || !group.isMember(target))
+            return [target];
+        const reach = radius(*spell, i, env.clientData);
+        const at = me.state.position;
+        ulong[] found;
+        foreach (ref slot; group.members)
+            if (auto member = me.map.find(slot.guid))
+                if (member.state.classId == classId && member.state.alive
+                        && (reach <= 0 || member.state.position.distanceSq(at) <= reach * reach))
+                    found ~= slot.guid;
+        return found.length ? found : [target];
+    }
+
     /// The nearest living creature within the spell's range (at least 5 yards) of an entry
     /// `spell_script_target` gives the spell; 0 if none.
     package(dmangos.world) UnitRef scriptTargetNear(const(SpellInfo)* spell, const(uint)[] entries, bool acrossNodes)

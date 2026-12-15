@@ -1818,7 +1818,7 @@ unittest
     import core.time : MonoTime, seconds;
     import dmangos.bytes : ByteReader;
     import dmangos.cluster.protocol : SimulationOwner;
-    import dmangos.content.naxxramas : Sapphiron;
+    import dmangos.content.naxxramas_frostwyrm : Sapphiron;
     import dmangos.world.spells.auras : makeAura;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.spells.spellhandlers : testSpell;
@@ -1868,7 +1868,7 @@ unittest
     import core.time : MonoTime, seconds;
     import dmangos.bytes : ByteReader;
     import dmangos.cluster.protocol : SimulationOwner;
-    import dmangos.content.naxxramas : Kelthuzad;
+    import dmangos.content.naxxramas_frostwyrm : Kelthuzad;
     import dmangos.world.spells.auras : makeAura;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.spells.spellhandlers : testSpell;
@@ -1915,7 +1915,7 @@ unittest
     import core.time : MonoTime, seconds;
     import dmangos.bytes : ByteReader;
     import dmangos.cluster.protocol : SimulationOwner;
-    import dmangos.content.naxxramas : markOfKorthazz;
+    import dmangos.content.naxxramas_quarters : markOfKorthazz;
     import dmangos.world.spells.auras : makeAura;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.spells.spellhandlers : testSpell;

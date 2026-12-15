@@ -20,6 +20,10 @@ version (unittest):
 import core.time : Duration, msecs, seconds;
 import std.algorithm.searching : canFind, count;
 import std.format : format;
+import std.typecons : Rebindable;
+import dmangos.clientversion : isTbc, isWotlk;
+import dmangos.world.data.worlddata : WorldData;
+import dmangos.world.objects : HighGuid, isPlayerGuid;
 import dmangos.bytes : ByteReader;
 import dmangos.world.creatures.creature : Creature, TempSpawnType;
 import dmangos.world.objects.gameobject : GameObject;
@@ -82,7 +86,7 @@ final class Scene
 
     /// ditto, a character of each of `classes` (the first a warrior, say, the second a mage: one with mana).
     this(uint mapId, Position at, const(ubyte)[] classes, uint level = 60, uint seed = 20_261_120, bool withTerrain = false,
-        bool cluster = false)
+        bool cluster = false, ubyte raidDifficulty = 0)
     {
         import dmangos.world.session.packets : ClientTeleportAck;
 
@@ -97,6 +101,8 @@ final class Scene
             auto me = hero.session.character;
             auto to = at;
             to.y += k; // a yard apart
+            static if (isWotlk)
+                w.db.saveRaidDifficulty(cast(uint) me.state.guid, raidDifficulty);
             const ok = me.travel.teleportTo(mapId, to, null, k == 0 || instance == 0 ? uint.max : instance, Yes.checked);
             assert(ok, format!"hero %s not let into map %s"(k, mapId));
             if (mapId == 0)
@@ -284,6 +290,8 @@ final class Scene
                 case Opcode.SMSG_SPELL_START, Opcode.SMSG_SPELL_GO:
                     r.readPackedGuid();
                     const caster = r.readPackedGuid();
+                    static if (isWotlk)
+                        r.skip(1); // cast count
                     const spell = r.read!uint;
                     casts ~= SeenCast(caster, spell, p.opcode == Opcode.SMSG_SPELL_START, elapsedMs);
                     break;
@@ -292,11 +300,19 @@ final class Scene
                     if (!isMonsterChat(type))
                         break;
                     r.read!uint; // language
-                    if (type == ChatType.CHAT_MSG_MONSTER_SAY || type == ChatType.CHAT_MSG_MONSTER_YELL)
+                    static if (isTbc)
+                        r.skip(12); // sender and chat flags
+                    else if (type == ChatType.CHAT_MSG_MONSTER_SAY || type == ChatType.CHAT_MSG_MONSTER_YELL)
                         r.read!ulong;
                     r.read!uint;
                     const name = r.readCString();
-                    r.read!ulong;
+                    const target = r.read!ulong;
+                    static if (isTbc)
+                        if (target && !isPlayerGuid(target) && (target >> 48) != HighGuid.pet)
+                        {
+                            r.skip(4); // target name length
+                            r.readCString();
+                        }
                     r.read!uint;
                     const line = SeenText(type, name.idup, r.readCString().idup, elapsedMs);
                     if (first || !texts.canFind!(t => t.text == line.text && t.atMs == line.atMs))
@@ -852,4 +868,22 @@ final class Scene
 struct Race
 {
     ubyte id;
+}
+
+/// Where the world database spawns `entry` on `map` (the first spawn).
+Position spawnOf(uint map, uint entry)
+{
+    foreach (const ref s; realData.creatureSpawns)
+        if (s.entry == entry && s.map == map)
+            return Position(s.x, s.y, s.z, s.orientation);
+    return Position.init;
+}
+
+/// The world data the real-data tests run on.
+const(WorldData) realData()
+{
+    static Rebindable!(const(WorldData)) cached;
+    if (cached is null)
+        cached = RealWorld.make().context.worldData;
+    return cached;
 }

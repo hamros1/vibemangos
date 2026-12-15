@@ -231,13 +231,18 @@ void learnCharmBar(PetState state, const Creature creature, const WorldData data
             state.learn(id, info.isPassive, isAutocastable(*info));
     }
 
+    uint controlEntry = creature.spawn.entry;
+    static if (isWotlk)
+        if (creature.template_.entry in data.pets.controlSpells)
+            controlEntry = creature.template_.entry;
+
     if (vehicle)
     {
         if (const bar = creature.template_.entry in data.npcs.vehicles.spells)
             foreach (id; *bar)
                 learn(id);
     }
-    else if (const bar = creature.spawn.entry in data.pets.controlSpells)
+    else if (const bar = controlEntry in data.pets.controlSpells)
     {
         if (possess)
             return possessBar(state, *bar, data);
