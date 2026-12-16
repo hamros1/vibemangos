@@ -134,6 +134,7 @@ final class Guardians
         bool triggered, uint castItemEntry, bool summonOne)
     {
         import dmangos.world.core.defines : InventoryType;
+        import dmangos.world.spells.spawning : summonCount;
 
         const entry = cast(uint) spell.miscValue[i];
         const t = entry in env.worldData.creatureTemplates;
@@ -166,7 +167,7 @@ final class Guardians
                 trinket ? me.state.skillRank(skillEngineering) : 0);
         }
         const ms = me.spells.modDuration(spell, duration(*spell, env.clientData, me.state.level));
-        const count = summonOne ? 1 : value > 0 ? value : 1;
+        const count = summonOne ? 1 : summonCount(value);
         const spread = radius(*spell, i, env.clientData);
         const hawk = entry == hawkCreature; // (a Forever realm's Summon Hawk: tools/forever/worlddb.py)
         SpellTargets at = targets; // (a hawk dives at its enemy: 53, the caster's target's spot)

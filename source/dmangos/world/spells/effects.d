@@ -167,12 +167,13 @@ private void playerWildSummons(ref Caster caster, Character p, const(SpellInfo)*
     import dmangos.world.creatures.creature : Creature, TempSpawnType;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.spells.casting : duration, TargetFlags;
+    import dmangos.world.spells.spawning : summonCount;
 
     const entry = cast(uint) spell.miscValue[i];
     if (!entry || mirrorImages(p, spell, i, value, c))
         return;
     const ms = p.spells.modDuration(spell, duration(*spell, caster.lore.clientData, caster.level));
-    const count = value > 0 ? value : 1;
+    const count = summonCount(value);
     Creature[] made;
     foreach (n; 0 .. count)
     {

@@ -499,6 +499,21 @@ static if (isWotlk)
         c.end();
     }
 
+    /// The amount of a vehicle's summon is the spell it is ridden with, not how many come.
+    private void oneMountEach()
+    {
+        enum uint[2][] mounts = [[61_622, 32_326], [60_120, 32_208], [60_099, 32_198], [56_679, 30_228],
+            [49_642, 29_403], [61_446, 32_636]]; // Arthas, the loaner mounts, the skytalon, the gryphon, the carpet
+        auto s = new Story(Position(6381.9, 2410.9, 475.1));
+        foreach (mount; mounts)
+        {
+            s.casts(mount[0]);
+            const came = s.all(mount[1]).length;
+            s.check(came == 1, format!"spell %s summoned %s of creature %s"(mount[0], came, mount[1]));
+        }
+        s.end();
+    }
+
     unittest
     {
         import core.exception : AssertError;
@@ -517,7 +532,8 @@ static if (isWotlk)
             "freyaAndTheWaters",
             "stormPeaks",
             "crusadersEyeBannersChum",
-            "cannonsAndCorpses"])
+            "cannonsAndCorpses",
+            "oneMountEach"])
         {
             try
                 mixin(scene)();

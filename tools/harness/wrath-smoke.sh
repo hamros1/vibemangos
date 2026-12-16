@@ -35,4 +35,9 @@ if ! with_build_lock dmd -c "${flags[@]}" -of="$output/core.o" "${sources[@]}" >
 fi
 
 printf -v all_modules 'dmangos.world.tests.%s,' "${smoke_modules[@]}"
-DMANGOS_TEST_MODULES="${DMANGOS_TEST_MODULES:-${all_modules%,}}" "$output/test"
+# (a test that never stops summoning took the machine's whole memory)
+capped=()
+if systemd-run --user --scope -q true 2> /dev/null; then
+    capped=(systemd-run --user --scope -q -p "MemoryMax=${DMANGOS_TEST_MEMORY:-8G}" -p MemorySwapMax=0)
+fi
+DMANGOS_TEST_MODULES="${DMANGOS_TEST_MODULES:-${all_modules%,}}" "${capped[@]}" "$output/test"

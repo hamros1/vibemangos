@@ -16,6 +16,22 @@ import dmangos.world.core.map : Map;
 import dmangos.world.data.clientdata : ClientData;
 
 /**
+ * How many creatures a summon of `value` makes. No spell makes more than 18 (Summon Vekniss Borer); a greater value is
+ * something else of the one summoned: 3.3.5a's vehicles have there the spell they are ridden with (Arthas 2: 61,623),
+ * totems their health.
+ */
+int summonCount(int value) pure nothrow @nogc @safe
+{
+    enum int most = 20;
+    return value > 0 && value <= most ? value : 1;
+}
+
+unittest
+{
+    assert(summonCount(18) == 18 && summonCount(0) == 1 && summonCount(-1) == 1 && summonCount(61_623) == 1);
+}
+
+/**
  * `SPELL_EFFECT_SUMMON_OBJECT_WILD` (and a creature's `TRANS_DOOR`): game object `spell.miscValue[i]` at the
  * destination or a yard before the caster on the ground, for the spell's duration (its object without an owner:
  * CMaNGOS's `EffectSummonObjectWild`, `EffectTransmitted`).
