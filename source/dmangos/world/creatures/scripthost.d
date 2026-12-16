@@ -770,12 +770,14 @@ mixin template CreatureScripting()
             {
                 if (auto other = world_.creatureAt(caster.guid))
                     return other.ai.castFor(spellId, target.guid, triggered ? Yes.triggered : No.triggered);
-                // A player its spell made cast one back (Blood Siphon's: the raider's blood into Hakkar), triggered.
+                // A player its spell made cast one back (Blood Siphon's: the raider's blood into Hakkar).
                 auto unit = world_.unit(caster.guid);
-                if (unit.kind == imported!"dmangos.world.combat.unit".UnitKind.player && triggered)
+                if (unit.kind == imported!"dmangos.world.combat.unit".UnitKind.player)
                 {
                     if (!unit.alive)
                         return ActionResult.notAllowed;
+                    if (!triggered) // as the player's own cast: it takes the reagents (Envision Drakuru's elixirs)
+                        return unit.session.scriptHooks.scriptCast(spellId, target.guid, triggered: false);
                     unit.session.spells.castTriggeredAt(spellId, target.guid);
                     return ActionResult.ok;
                 }

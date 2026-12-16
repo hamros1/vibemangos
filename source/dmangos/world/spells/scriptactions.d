@@ -565,6 +565,52 @@ ActionResult forceReaction(Map map, EntityRef player, uint faction, ubyte rank, 
     return ActionResult.ok;
 }
 
+/// `caster` casts `spell` at a place, triggered (`SpellContext.castAt`).
+ActionResult castAt(Map map, EntityRef caster, uint spell, Location at)
+{
+    import dmangos.world.combat.unit : UnitKind;
+    import dmangos.world.objects.movement : Position;
+    import dmangos.world.spells.casting : SpellCastResult, SpellTargets, TargetFlags;
+    import std.typecons : Yes;
+
+    const to = Position(at.x, at.y, at.z);
+    if (map is null || !to.isFinite)
+        return ActionResult.notHere;
+    if (auto creature = map.creatureAt(caster.guid))
+        return creature.ai !is null && creature.ai.castAimed(spell, to) ? ActionResult.ok : ActionResult.notAllowed;
+    auto unit = map.unit(caster.guid);
+    if (unit.kind != UnitKind.player)
+        return ActionResult.notHere;
+    const info = unit.session.env.worldData.spells.spell(spell);
+    if (info is null)
+        return ActionResult.failed;
+    const result = unit.session.spells.castSpell(info,
+        SpellTargets(mask: TargetFlags.destLocation, dest: [at.x, at.y, at.z]), Yes.triggered, 0);
+    return result == SpellCastResult.ok ? ActionResult.ok : ActionResult.notAllowed;
+}
+
+/// `speaker` whispers a `broadcast_text` row to `player` (`SpellContext.whisper`).
+ActionResult whisperFrom(Map map, EntityRef speaker, uint text, EntityRef player)
+{
+    import dmangos.protocol.chat : monsterChatPacket;
+    import dmangos.world.session.opcodes : ChatType, Language;
+
+    auto listener = playerOf(map, player);
+    if (listener is null)
+        return ActionResult.notHere;
+    if (speaker.guid != player.guid)
+    {
+        auto h = creatureHost(map, speaker);
+        return h is null ? ActionResult.notHere : h.hostWhisper(text, player);
+    }
+    const row = text in listener.env.worldData.npcs.broadcastTexts;
+    if (row is null)
+        return ActionResult.failed;
+    map.unit(player.guid).tell(monsterChatPacket(ChatType.CHAT_MSG_MONSTER_WHISPER, player.guid, listener.state.name,
+        row.text(female: listener.state.gender == 1), Language.LANG_UNIVERSAL, player.guid));
+    return ActionResult.ok;
+}
+
 mixin template SpellScriptActions()
 {
     EntityRef hostVehicleOf(EntityRef rider)
@@ -678,8 +724,10 @@ mixin template SpellScriptActions()
 
     EntityRef hostOwnerOf(EntityRef creature)
     {
-        auto h = dmangos.world.spells.scriptactions.creatureHost(scriptWorld(), creature);
-        return h is null ? EntityRef.init : h.hostOwner();
+        // (`creatureAt`, not `creatureHost`: a pet has an owner too, and is no creature by its guid)
+        auto map = scriptWorld();
+        auto c = map is null ? null : map.creatureAt(creature.guid);
+        return c is null || c.ai is null ? EntityRef.init : c.ai.hostOwner();
     }
 
     uint hostAuraCount(EntityRef who, uint spell)
@@ -752,6 +800,16 @@ mixin template SpellScriptActions()
             return ActionResult.notAllowed;
         c.ai.hostFaceAngle(c.position.orientation + by);
         return ActionResult.ok;
+    }
+
+    ActionResult hostCastAt(EntityRef caster, uint spell, Location at)
+    {
+        return dmangos.world.spells.scriptactions.castAt(scriptWorld(), caster, spell, at);
+    }
+
+    ActionResult hostWhisperFrom(EntityRef speaker, uint text, EntityRef player)
+    {
+        return dmangos.world.spells.scriptactions.whisperFrom(scriptWorld(), speaker, text, player);
     }
 
     ActionResult hostKnockBack(EntityRef who, float angle, float speed, float vertical)

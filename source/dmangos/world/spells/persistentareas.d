@@ -369,6 +369,7 @@ void updatePersistentAreas(ref Caster caster, ref PersistentArea[] areas, int di
                     if (refreshGroundAura(unit, area.spell, area.effect, caster.guid, caster.level, holdMs,
                         areaAuraValues(caster, area)) && unit.kind == UnitKind.creature)
                     {
+                        groundAuraLanded(caster, area.spell, area.effect, guid, areaAuraValues(caster, area));
                         caster.enteredCombat(0);
                         dealDamage(caster.unit, unit, 0, Blow.spell());
                     }
@@ -389,6 +390,7 @@ void updatePersistentAreas(ref Caster caster, ref PersistentArea[] areas, int di
                     map.flushObjectChanges(unit.creature);
                     if (isNew) // an attack: it fights back
                     {
+                        groundAuraLanded(caster, area.spell, area.effect, guid, areaAuraValues(caster, area));
                         caster.enteredCombat(0);
                         dealDamage(caster.unit, unit, 0, Blow.spell());
                     }
@@ -615,4 +617,17 @@ unittest
     cancelGround(rain);
     tick();
     assert(migrated.values.health == startingHealth - 30 && requests.length == 2, "cancelling stops ticking");
+}
+
+/// The aura of a persistent area fell on a creature that just came into it: its spell's script hears (`AuraApplied`).
+private void groundAuraLanded(ref Caster caster, const(SpellInfo)* spell, size_t effect, ulong target,
+    const int[3] values)
+{
+    import dmangos.scripting.api : AuraApplied, EntityRef;
+
+    if (auto p = caster.character)
+        p.scriptHooks.auraApplied(spell, effect, target, values[effect]);
+    else if (caster.ai !is null)
+        caster.ai.spellScriptEvent(spell, AuraApplied(EntityRef(caster.guid), EntityRef(target), cast(ubyte) effect,
+            values[effect]));
 }

@@ -65,6 +65,13 @@ mixin template CreatureCastAim()
     // A spot its cast is aimed at (a siege vehicle's shot, where it lands): the center of its areas, its destination.
     private Nullable!Position aimedAt;
 
+    /// The spell `id` aimed at `at`, triggered, for a script; whether it went.
+    package(dmangos.world) bool castAimed(uint id, Position at)
+    {
+        const spell = lore is null ? null : lore.spellInfo(id);
+        return spell !is null && castAimed(spell, at, triggered: true);
+    }
+
     /// It casts `spell` at the driver's aim or a missile's landing spot. `triggered`: no cost or cooldown.
     package(dmangos.world) bool castAimed(const(SpellInfo)* spell, Position at, bool triggered)
     {

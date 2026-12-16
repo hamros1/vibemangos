@@ -12,10 +12,17 @@ import std.typecons : Flag, No, Yes;
 import dmangos.world.spells.ids;
 import dmangos.clientversion : isTbc, isWotlk;
 import dmangos.world.core.defines : ItemClass;
-import dmangos.world.spells : SpellInfo;
+import dmangos.world.spells : SpellInfo, spellAttrEx2CanTargetDead;
 import dmangos.world.spells.combopoints : ComboPoints;
 import dmangos.world.character.runes : affordsRunes;
 import dmangos.world.data.clientdata : isArenaMap;
+
+/// Whether `spell` may be cast at a dead creature: skinning, or (3.3.5a) by its attribute, as the Ebon Blade Banner is
+/// planted in a dead vrykul.
+private bool reachesDead(const ref SpellInfo spell)
+{
+    return spell.hasEffect(SpellEffect.skinning) || (isWotlk && (spell.attributesEx2 & spellAttrEx2CanTargetDead));
+}
 
 /// 3.3.5a: whether an aura in `auras` lets `spell` go without its reagents (`SPELL_AURA_NO_REAGENT_USE`, 256: Decimation:
 /// "Soul Fires cast under the effect of Decimation cost no shard").
@@ -39,13 +46,6 @@ bool maskAuraOver(A)(A aura, size_t k, AuraType type, const(SpellInfo)* spell)
     return (aura.effects & (1 << k)) && aura.type(k) == type
         && aura.spell.casting.spellFamilyName == spell.casting.spellFamilyName
         && familyFlagsMeet(spell.casting, affectMaskOf(aura.spell, k), affectMask3Of(aura.spell, k));
-}
-
-/// Whether `spell` may be cast at a dead creature: skinning, and (3.3.5a) a quest item's made for corpses.
-bool takesCorpse(const ref SpellInfo spell)
-{
-    enum uint allowDeadTarget = 0x1; // SPELL_ATTR_EX2_ALLOW_DEAD_TARGET
-    return spell.hasEffect(SpellEffect.skinning) || (isWotlk && (spell.attributesEx2 & allowDeadTarget));
 }
 
 /// See the module documentation.
@@ -570,7 +570,7 @@ package(dmangos.world):
         {
             if (playerHandoff)
                 return SpellCastResult.badTargets;
-            if (!creature.alive && !takesCorpse(*spell))
+            if (!creature.alive && !reachesDead(*spell))
                 return SpellCastResult.targetsDead;
             if (needsEnemy && !canAttack(me.melee.relatingNow(), creature.ai.relatingOf(), env.clientData))
                 return SpellCastResult.targetFriendly;

@@ -393,12 +393,13 @@ void seatAccessories(Creature vehicle)
         const phases = ambient == uint.max ? 0 : ambient;
         foreach (accessory; *list)
         {
-            if (vehicle.seating.seatFor(accessory.seat, goneFrom(vehicle)) != accessory.seat)
+            const seat = vehicle.seating.seatFor(accessory.seat, goneFrom(vehicle)); // (-1: the first free one)
+            if (seat < 0)
                 continue;
             auto passenger = lore.summonCreature(map, accessory.entry, at, cast(TempSpawnType) accessory.summonType,
                 accessory.summonTimerMs, vehicle.guid, phases);
             if (passenger !is null)
-                sitAccessory(vehicle, passenger, cast(ubyte) accessory.seat);
+                sitAccessory(vehicle, passenger, cast(ubyte) seat);
         }
     }
 }

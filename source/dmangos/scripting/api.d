@@ -1575,6 +1575,8 @@ interface SpellHost
     EntityRef hostVictimOf(EntityRef creature);
     ActionResult hostKnockBack(EntityRef who, float angle, float speed, float vertical);
     ActionResult hostTurn(EntityRef who, float by);
+    ActionResult hostCastAt(EntityRef caster, uint spell, Location at);
+    ActionResult hostWhisperFrom(EntityRef speaker, uint text, EntityRef player);
     ActionResult hostForceReaction(EntityRef player, uint faction, ubyte rank, bool on);
     ActionResult hostSetFactionOf(EntityRef creature, uint faction);
     size_t hostCreaturesNearby(EntityRef of, uint entry, float range, EntityRef[] into);
@@ -1937,6 +1939,16 @@ struct SpellContext
     ActionResult knockBack(EntityRef who, float angle, float speed, float vertical)
     {
         return host.hostKnockBack(who, angle, speed, vertical);
+    }
+
+    /// `caster` (a player or a creature here) casts `spell` at the place `at`, triggered (a cannon's shell where it is
+    /// aimed).
+    ActionResult castAt(EntityRef caster, uint spell, Location at) { return host.hostCastAt(caster, spell, at); }
+
+    /// `speaker` (a creature here, or `player` itself: its own thought) whispers `broadcast_text` `text` to `player`.
+    ActionResult whisper(EntityRef speaker, uint text, EntityRef player)
+    {
+        return host.hostWhisperFrom(speaker, text, player);
     }
 
     /// `who`, a creature, turns `by` radians where it stands (counterclockwise; the Lurker Below's Spout: a 72nd
