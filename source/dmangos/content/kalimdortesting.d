@@ -160,6 +160,7 @@ final class RecordingCreature : CreatureHost
     uint hostRespawnObjectsNear(uint, float, uint) { return 0; }
     ActionResult hostUseObject(EntityRef o) { note("use " ~ o.entry.to!string); return ActionResult.ok; }
     ActionResult hostRemoveAura(EntityRef, uint spell) { note("unaura " ~ spell.to!string); auras.remove(spell); return ActionResult.ok; }
+    ActionResult hostRemoveOwnAura(EntityRef who, uint spell) { return hostRemoveAura(who, spell); }
     bool hostHasAuraType(EntityRef, uint, uint) { return false; }
     bool hostHasAura(EntityRef, uint spell) { return auras.get(spell, false); }
     ActionResult hostSayOther(EntityRef c, int entry, EntityRef)

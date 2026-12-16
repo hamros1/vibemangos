@@ -79,6 +79,8 @@ bool stacksAcrossCasters(const ref SpellInfo spell, bool positive, bool targetPl
 {
     enum uint passiveAttr = 0x40, noAuraCancel = 0x80000000, auraUnique = 0x800, dotStackingRule = 0x80,
         notAnAction = 0x10000000;
+    if (isWotlk && spell.id == 71_822) // Each Dark Nucleus grants its own Shadow Resonance.
+        return true;
     const c = &spell.casting;
     if (c.attributesEx3 & dotStackingRule)
         return true;

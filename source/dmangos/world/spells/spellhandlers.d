@@ -238,11 +238,7 @@ package(dmangos.world):
         me.deliver(castResultPacket(spell, result, info, number, missing));
     }
 
-    // -----------------------------------------------------------------------
-    // The opcodes
-    // -----------------------------------------------------------------------
-
-    /// The client casts a spell the player knows, at what it chose.
+    /// The client casts a spell from the player's spellbook or temporary action bar.
     @Handles(Opcode.CMSG_CAST_SPELL, WorldState.inWorld)
     void handleCastSpell(const ClientCastSpell request)
     {
@@ -254,8 +250,9 @@ package(dmangos.world):
         const id = request.id;
         auto targets = request.targets;
         const spell = env.worldData.spells.spell(id);
-        // Not known or passive: a cheat, ignored.
-        if (spell is null || !me.state.knowsSpell(id) || spell.isPassive)
+        import dmangos.world.spells.overridebars : overrideAllowsCast;
+        if (spell is null || spell.isPassive
+            || !overrideAllowsCast(env.clientData, me.state.values, id, me.state.knowsSpell(id)))
             return;
         if (me.hasPendingPlayerSpell())
             return deliverCastResult(id, SpellCastResult.spellInProgress, spell);

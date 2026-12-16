@@ -894,6 +894,19 @@ package(dmangos.world):
                             c.ai.modifyThreatPercent(me.state.guid, cut.basePoints[0] + 1);
     }
 
+    private void invisibilityChanged(Aura aura, bool apply)
+    {
+        if (apply)
+            interrupt(AuraInterrupt.stealthInvisCancels, aura);
+        enum ubyte glow = 0x40; // PLAYER_FIELD_BYTE2_INVISIBILITY_GLOW
+        enum glowByte = isWotlk ? 3 : 1;
+        const bytes = me.state.values.getByte!PLAYER_FIELD_BYTES2(glowByte);
+        const glowing = me.state.auras.has(AuraType.modInvisibility);
+        me.state.values.setByte!PLAYER_FIELD_BYTES2(glowByte, cast(ubyte)(glowing ? bytes | glow : bytes & ~glow));
+        if (me.map !is null)
+            me.map.refreshVisibility(me);
+    }
+
     void auraEffects(Aura aura, bool apply)
     {
         bool speeds, movement, movementAuras, breathing, stats = changesStats(aura);
@@ -968,22 +981,18 @@ package(dmangos.world):
                 if (me.map !is null)
                     me.map.refreshVisibility(me);
                 break;
-            case AuraType.modInvisibility: // the glow it sees itself with; who sees it changes
-            {
-                if (apply)
-                    interrupt(AuraInterrupt.stealthInvisCancels, aura);
-                enum ubyte invisibilityGlow = 0x40; // PLAYER_FIELD_BYTE2_INVISIBILITY_GLOW
-                const bytes = me.state.values.getByte!PLAYER_FIELD_BYTES2(1);
-                const glowing = me.state.auras.has(AuraType.modInvisibility);
-                me.state.values.setByte!PLAYER_FIELD_BYTES2(1, cast(ubyte)(glowing ? bytes | invisibilityGlow
-                    : bytes & ~invisibilityGlow));
-                if (me.map !is null)
-                    me.map.refreshVisibility(me);
+            case AuraType.modInvisibility:
+                invisibilityChanged(aura, apply);
                 break;
-            }
             case AuraType.addCasterHitTrigger:
                 if (apply)
                     intervened(aura);
+                break;
+            case AuraType.overrideSpells, AuraType.setVehicleId:
+                import dmangos.world.spells.overridebars : updateOverridePresentation;
+                static if (isWotlk)
+                    updateOverridePresentation(aura.type(i), me.map, me.state.guid, env.clientData, me.state.values,
+                        me.state.auras);
                 break;
             case AuraType.modInvisibilityDetection, AuraType.phase: // what it sees changes
                 sightChanged(aura.type(i));
@@ -1658,11 +1667,13 @@ package(dmangos.world):
     /// A tick of a `SPELL_AURA_PERIODIC_TRIGGER_SPELL` on this player: its spell cast (`selfTick`).
     private void triggerTick(Aura aura, size_t i)
     {
+        import dmangos.world.spells.difficulty : forDifficulty;
+
         if (me.classRules.periodicTrigger(aura, i) || me.classRules.rapidRecuperationTick(aura, i)) // Frenzied
             return;                                                                                 // Regeneration
         if (aura.caster != me.state.guid && me.scriptHooks.scriptedAuraTick(aura, i)) // Kel'Thuzad's Detonate Mana
             return;
-        if (const spell = env.worldData.spells.spell(aura.spell.triggerSpell[i]))
+        if (const spell = forDifficulty(env, me.map, env.worldData.spells.spell(aura.spell.triggerSpell[i])))
         {
             // A channel's ticks (Arcane Missiles' missiles) go at what it is channelled at.
             const channelled = aura.caster == me.state.guid ? me.spells.channel.targetOf(aura.spell) : 0;

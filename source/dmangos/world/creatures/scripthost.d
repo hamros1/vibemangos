@@ -1227,6 +1227,18 @@ mixin template CreatureScripting()
         return ActionResult.ok;
     }
 
+    ActionResult hostRemoveOwnAura(EntityRef who, uint spell)
+    {
+        if (world_ is null)
+            return ActionResult.notHere;
+        if (auto unit = world_.unit(who.guid))
+        {
+            unit.auraRemovedBy(spell, me.guid);
+            return ActionResult.ok;
+        }
+        return ActionResult.notHere;
+    }
+
     bool hostHasAuraType(EntityRef who, uint type, uint family)
     {
         import dmangos.world.spells.ids : AuraType;

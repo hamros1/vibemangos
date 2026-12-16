@@ -360,6 +360,14 @@ struct SpellRuneCostEntry
 
 enum spellRuneCostFormat = "niiii"; ///
 
+/// 3.3.5a's `OverrideSpellData.dbc`: the temporary spells on an override action bar and its input flags.
+struct OverrideSpellEntry
+{
+    uint id;
+    uint[10] spells;
+    uint flags;
+}
+
 /// 3.3.5a's `Vehicle.dbc`: a vehicle's seats (`VehicleSeat.dbc`, 0: none), its turning, and the powers its bar shows
 /// (the client's `VehicleRec`, baaronz/decomp).
 struct VehicleEntry
@@ -1337,6 +1345,8 @@ final class ClientData
         DbcStore!(VehicleEntry, vehicleFormat) vehicles; /// ditto
     @DbcFile(isWotlk ? "VehicleSeat" : "VehicleSeat (3.3.5a's only)", required: false)
         DbcStore!(VehicleSeatEntry, vehicleSeatFormat) vehicleSeats; /// ditto
+    @DbcFile(isWotlk ? "OverrideSpellData" : "OverrideSpellData (3.3.5a's only)", required: false)
+        DbcStore!(OverrideSpellEntry, "niiiiiiiiiii") overrideSpells; /// ditto
     @DbcFile(isWotlk ? "DestructibleModelData" : "DestructibleModelData (3.3.5a's only)", required: false)
         DbcStore!(DestructibleModelEntry, destructibleModelFormat) destructibleModels; /// ditto
     @DbcFile(isWotlk ? "ScalingStatDistribution" : "ScalingStatDistribution (3.3.5a's only)", required: false)

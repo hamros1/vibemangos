@@ -153,6 +153,7 @@ final class TestCreature : CreatureHost
         did ~= who == me ? format("unaura %s", spell) : format("unaura %s %s", who.entry, spell);
         return ActionResult.ok;
     }
+    ActionResult hostRemoveOwnAura(EntityRef who, uint spell) { return hostRemoveAura(who, spell); }
     void hostReactState(Reaction) {}
     void hostEvade() { did ~= "evade"; }
     ActionResult hostMoveOther(EntityRef c, Location, uint point, bool) { did ~= format("move %s %s", c.entry, point); return ActionResult.ok; }
@@ -368,6 +369,12 @@ final class TestInstance : InstanceHost
     ActionResult hostDespawn(EntityRef c, uint)
     {
         did ~= format("despawn %s", c.entry);
+        return ActionResult.ok;
+    }
+    ActionResult hostDefeatCreature(EntityRef creature, EntityRef)
+    {
+        dead[creature.guid] = true;
+        did ~= format("defeat %s", creature.entry);
         return ActionResult.ok;
     }
     bool hostAlive(EntityRef c) { return c && c.guid !in dead; }

@@ -311,6 +311,7 @@ interface CreatureHost
     ActionResult hostUseObject(EntityRef object);
     uint hostRespawnObjectsNear(uint entry, float range, uint seconds);
     ActionResult hostRemoveAura(EntityRef who, uint spell);
+    ActionResult hostRemoveOwnAura(EntityRef who, uint spell);
     bool hostHasAura(EntityRef who, uint spell);
     bool hostHasAuraType(EntityRef who, uint type, uint family);
     ActionResult hostSayOther(EntityRef speaker, int entry, EntityRef target);
@@ -747,6 +748,9 @@ struct CreatureContext
 
     /// `spell`'s aura goes from `who` (itself, another creature here, a player).
     ActionResult removeAura(EntityRef who, uint spell) { return host.hostRemoveAura(who, spell); }
+
+    /// Remove this creature's application of a spell while keeping the other casters' applications.
+    ActionResult removeOwnAura(EntityRef who, uint spell) { return host.hostRemoveOwnAura(who, spell); }
 
     /// Whether `who` (itself, another creature or a player here) has `spell`'s aura.
     bool hasAura(EntityRef who, uint spell) { return host.hostHasAura(who, spell); }

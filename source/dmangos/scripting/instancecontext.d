@@ -94,6 +94,7 @@ interface InstanceHost
     ActionResult hostAttack(EntityRef creature, EntityRef target);
     ActionResult hostMoveTo(EntityRef creature, Location at, uint point, bool run);
     ActionResult hostDespawn(EntityRef creature, uint delayMs);
+    ActionResult hostDefeatCreature(EntityRef creature, EntityRef creditedPlayer);
     bool hostAlive(EntityRef creature);
     uint hostSpawnObjects(uint entry, uint despawnSeconds, Location near, float range);
     ActionResult hostObjectFlags(EntityRef object, uint set, uint clear);
@@ -374,6 +375,12 @@ struct InstanceContext
 
     /// A creature goes away (to come back after its respawn time; a summon for good) in `delayMs`.
     ActionResult despawn(EntityRef creature, uint delayMs = 0) { return host.hostDespawn(creature, delayMs); }
+
+    /// End a linked encounter creature's fight through its normal death and award its kill to a player in this copy.
+    ActionResult defeatCreature(EntityRef creature, EntityRef creditedPlayer)
+    {
+        return host.hostDefeatCreature(creature, creditedPlayer);
+    }
 
     /// Whether a creature (or player) of the copy is alive (one not here counts as dead).
     bool alive(EntityRef creature) { return host.hostAlive(creature); }

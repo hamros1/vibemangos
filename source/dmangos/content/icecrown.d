@@ -12,6 +12,7 @@ static if (isWotlk)
     import dmangos.content.icecrowngunship : GunshipBattle, GunshipStep, gunshipDocked, gunshipFreeze, gunshipLaunch,
         gunshipOffering;
     import dmangos.content.icecrownplagueworks : Plagueworks, PlagueStep;
+    import dmangos.content.icecrowncrimsonhall : CrimsonHall;
 
     private enum uint npcMarrowgar = 36_612, npcColdflame = 36_672;
     private enum uint marrowgarEntrance = 201_857, icewallWest = 201_910, icewallEast = 201_911;
@@ -68,6 +69,7 @@ static if (isWotlk)
         @transient EntityRef saurfang, saurfangDoor, riseEnvoy;
         @transient EncounterState saurfangStatus;
         @transient Plagueworks plagueworks;
+        @transient CrimsonHall crimsonHall;
         @transient Schedule!PlagueStep plagueSteps;
         @transient EntityRef spirePad;
         @transient EntityRef[] jetTraps;
@@ -85,12 +87,14 @@ static if (isWotlk)
                 deathwhisper = EncounterState.notStarted;
             saurfangDefeated |= copy.entryKilled(deathbringer);
             plagueworks.restored(copy);
+            crimsonHall.restored(copy);
             if (armorySpawned)
                 copy.waitForPlayer();
         }
 
         void on(ref InstanceContext copy, const ref CreatureLoaded e)
         {
+            crimsonHall.loaded(copy, e);
             if (e.creature.entry == npcMarrowgar && !e.summoned)
                 boss = e.creature;
             if (e.creature.entry == npcDeathwhisper && !e.summoned)
@@ -149,6 +153,7 @@ static if (isWotlk)
 
         void on(ref InstanceContext copy, const ref CreatureDied e)
         {
+            crimsonHall.actorDied(copy, e);
             plagueworks.finishWave(copy, plagueValves);
             if (gunship.creatureDied(copy, gunshipSteps, e.creature))
             {
@@ -171,6 +176,7 @@ static if (isWotlk)
         void on(ref InstanceContext copy, const ref ObjectLoaded e)
         {
             plagueworks.loaded(copy, e, plagueValves);
+            crimsonHall.loaded(copy, e);
             switch (e.object.entry)
             {
             case marrowgarEntrance: doors[0] = e.object; break;
@@ -220,7 +226,7 @@ static if (isWotlk)
 
         void on(ref InstanceContext copy, const ref Signal e)
         {
-            if (plagueworks.signaled(copy, e, plagueValves, plagueSteps))
+            if (plagueworks.signaled(copy, e, plagueValves, plagueSteps) || crimsonHall.signaled(copy, e))
                 return;
             if (e.id == beginJets && saurfangDefeated && !jetsStarted && !clearedJets)
             {
@@ -323,7 +329,7 @@ static if (isWotlk)
                 copy.answer(jetsStarted && !clearedJets);
             else if (e.id == spireUnlocked)
                 copy.answer(clearedJets ? EncounterState.done : EncounterState.notStarted);
-            else
+            else if (!crimsonHall.asked(copy, e))
                 plagueworks.asked(copy, e, plagueValves);
         }
 

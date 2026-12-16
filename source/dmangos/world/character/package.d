@@ -1122,10 +1122,10 @@ final class Character : OnlinePlayer, Looter, BattlegroundParticipant, Achieveme
     }
 
     /// See `UnitRef`.
-    void auraRemovedBy(uint spell)
+    void auraRemovedBy(uint spell, ulong caster = 0)
     {
         if (state !is null)
-            if (auto aura = state.auras.find(spell))
+            if (auto aura = state.auras.find(spell, caster))
                 auras.removeAura(aura);
     }
 

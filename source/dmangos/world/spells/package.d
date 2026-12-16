@@ -798,9 +798,12 @@ final class SpellData
                 s.implicitTargetA[i] = knownOr!ImplicitTarget(s.implicitTargetA[i], unknown);
                 s.casting.implicitTargetB[i] = knownOr!ImplicitTarget(s.casting.implicitTargetB[i], unknown);
                 s.casting.applyAuraName[i] = knownOr!AuraType(s.casting.applyAuraName[i], unknown);
-                // (293 to 331 are the run's placeholders up to Forever's two the server reads: none, as before)
+                // Later values include Wrath auras and Forever's Spell Power Percent.
+                const wrathImplemented = isWotlk && (s.casting.applyAuraName[i] == AuraType.overrideSpells
+                    || s.casting.applyAuraName[i] == AuraType.shareDamagePercent
+                    || s.casting.applyAuraName[i] == AuraType.setVehicleId);
                 if (s.casting.applyAuraName[i] >= 293 && s.casting.applyAuraName[i] <= 331
-                    && s.casting.applyAuraName[i] != AuraType.modSpellPowerPercent)
+                    && s.casting.applyAuraName[i] != AuraType.modSpellPowerPercent && !wrathImplemented)
                 {
                     s.casting.applyAuraName[i] = AuraType.none;
                     ++unknown;

@@ -556,14 +556,14 @@ enum AuraType : uint
     modCritChanceAll = 290, /// 3.3.5a: more crit chance, melee, ranged and spell (Combat Expertise)
     n291 = 291,
     openStable = 292, /// 3.3.5a: the player's own stable, wherever it is (Call Stabled Pet)
-    n293 = 293,
+    overrideSpells = 293, /// 3.3.5a: a player uses the temporary bar named in OverrideSpellData.dbc.
     n294 = 294,
     n295 = 295,
-    n296 = 296,
+    setVehicleId = 296, /// 3.3.5a: a player displays vehicle data while the aura is active.
     n297 = 297,
     n298 = 298,
     n299 = 299,
-    n300 = 300,
+    shareDamagePercent = 300, /// 3.3.5a: its caster takes a share of the holder's damage (Blood Mirror).
     n301 = 301,
     n302 = 302,
     n303 = 303,

@@ -794,6 +794,7 @@ enum Opcode : uint
     CMSG_REQUEST_VEHICLE_SWITCH_SEAT = 0x479, /// ditto: to a seat it names
     CMSG_DISMISS_CONTROLLED_VEHICLE = 0x46D,  /// ditto: its driver gets out (a move of the vehicle)
     CMSG_CHANGE_SEATS_ON_CONTROLLED_VEHICLE = 0x49B, /// ditto: its driver moves to another seat (ditto, then the seat)
+    SMSG_PLAYER_VEHICLE_DATA = 0x4A7,         /// ditto: an aura temporarily gives a player a vehicle's client data
     CMSG_EJECT_PASSENGER = 0x4A9,             /// ditto: its driver puts a passenger out
     SMSG_ACHIEVEMENT_EARNED = 0x468,           /// 3.3.5a's: a player earned an achievement
     SMSG_CRITERIA_UPDATE = 0x46A,              /// ditto: a criterion's progress

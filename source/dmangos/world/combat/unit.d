@@ -68,6 +68,7 @@ struct Blow
     bool threatIncludesCaster; /// a prepared strike already includes the caster's school modifier
     bool suppressCombat; /// the blow alone does not put the recipient into combat
     const(SpellInfo)* by; /// a spell's: its spell, for what procs on it (a school's Nether Protection)
+    bool redirected;   /// damage was redirected or should bypass share-damage auras
 
     ///
     static Blow swing(const ref MeleeDamage d)
@@ -327,16 +328,16 @@ struct UnitRef
 
 
     /// Its aura of `spell` goes (its caster stopped channelling it, or a script took it away).
-    void auraRemovedBy(uint spell)
+    void auraRemovedBy(uint spell, ulong caster = 0)
     {
         final switch (kind)
         {
         case UnitKind.none:
             return;
         case UnitKind.player:
-            return session.auraRemovedBy(spell);
+            return session.auraRemovedBy(spell, caster);
         case UnitKind.creature:
-            if (auto aura = creature.auras.find(spell))
+            if (auto aura = creature.auras.find(spell, caster))
             {
                 creature.loseAura(aura);
                 map.flushObjectChanges(creature);
@@ -754,8 +755,11 @@ void dealDamage(UnitRef attacker, UnitRef victim, uint damage, const Blow blow)
                 victim.creature.ai.parried();
             break;
         }
-    static if (isWotlk) // (dmangos.world.spells.wotlkclassrules)
+    static if (isWotlk)
+    {
+        shareAuraDamage(attacker, victim, damage, blow);
         markOfBlood(attacker, victim, damage);
+    }
     static if (!isTbc) // a Forever realm's Death Mark stores a share (`foreverrules`; a tick's at `periodicTick`)
         if (blow.kind != BlowKind.periodic)
         {
@@ -772,6 +776,37 @@ void dealDamage(UnitRef attacker, UnitRef victim, uint damage, const Blow blow)
         return victim.session.sufferDamage(attacker, damage, blow);
     case UnitKind.creature:
         return creatureDamaged(attacker, victim, damage, blow);
+    }
+}
+
+/// Wrath's share-damage aura copies part of the damage to its caster (Blood Mirror and Invocation of Blood).
+private void shareAuraDamage(UnitRef attacker, UnitRef victim, uint damage, const ref Blow blow)
+{
+    import dmangos.world.spells.ids : AuraType;
+    import std.algorithm.comparison : min;
+
+    if (!damage || blow.redirected || blow.school >= 7 || !victim.alive || victim.map is null)
+        return;
+    auto auras = victim.auraSet;
+    if (auras is null || !auras.has(AuraType.shareDamagePercent))
+        return;
+    foreach (aura; auras.list.dup)
+    {
+        auto recipient = victim.map.unit(aura.caster);
+        if (!recipient.alive || recipient == victim)
+            continue;
+        foreach (effect; 0 .. 3)
+        {
+            if (!(aura.effects & (1u << effect)) || aura.type(effect) != AuraType.shareDamagePercent
+                || !(aura.misc(effect) & (1u << blow.school)) || aura.amount[effect] < 1)
+                continue;
+            auto copy = Blow.spell(blow.school, by: aura.spell);
+            copy.redirected = true;
+            copy.remotePlayer = blow.remotePlayer;
+            copy.remotePlayerPvP = blow.remotePlayerPvP;
+            const amount = min(cast(ulong) damage * aura.amount[effect] * aura.stacks / 100, uint.max);
+            dealDamage(attacker, recipient, cast(uint) amount, copy);
+        }
     }
 }
 

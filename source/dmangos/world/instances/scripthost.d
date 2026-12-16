@@ -943,6 +943,23 @@ final class InstanceScript : InstanceHost
         return c is null ? EntityRef.init : c.ai.hostOwner();
     }
 
+    ActionResult hostDefeatCreature(EntityRef creature, EntityRef creditedPlayer)
+    {
+        import dmangos.world.combat.unit : Blow, dealDamage, UnitKind;
+
+        auto target = creatureOf(creature);
+        if (target is null || !target.alive || !creditedPlayer.isPlayer)
+            return ActionResult.notHere;
+        auto player = map.unit(creditedPlayer.guid);
+        if (player.kind != UnitKind.player)
+            return ActionResult.notHere;
+        target.ai.hostDeathPrevention(on: false);
+        auto blow = Blow.spell();
+        blow.redirected = true; // Linked enemies finish dying without redirecting the final scripted blow.
+        dealDamage(player, map.unitOf(target), target.values.health, blow);
+        return target.alive ? ActionResult.failed : ActionResult.ok;
+    }
+
     ActionResult hostKeepLoaded(EntityRef creature, bool on)
     {
         auto c = creatureOf(creature);

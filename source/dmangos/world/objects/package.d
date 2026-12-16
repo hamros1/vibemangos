@@ -659,6 +659,10 @@ struct UpdateValues
         return get!GAMEOBJECT_FLAGS;
     }
 
+    /// The low half of the 3.3.5a player's action bar and aura vision field.
+    @property ushort overrideSpellBar() const { return cast(ushort) get!PLAYER_FIELD_BYTES2; }
+    void setOverrideSpellBar(ushort id) { setHalf!PLAYER_FIELD_BYTES2(0, id); }
+
     // -----------------------------------------------------------------------
     // Raw slots, for the wire format and tests
     // -----------------------------------------------------------------------

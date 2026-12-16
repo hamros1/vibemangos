@@ -210,6 +210,7 @@ final class FakeCreature : CreatureHost
     uint hostRespawnObjectsNear(uint, float, uint) { return 0; }
     ActionResult hostUseObject(EntityRef) { return ActionResult.ok; }
     ActionResult hostRemoveAura(EntityRef, uint) { return ActionResult.ok; }
+    ActionResult hostRemoveOwnAura(EntityRef, uint) { return ActionResult.ok; }
     bool hostHasAuraType(EntityRef, uint, uint) { return false; }
     bool hostHasAura(EntityRef, uint) { return false; }
     ActionResult hostSayOther(EntityRef, int line, EntityRef) { said ~= line; return ActionResult.ok; }

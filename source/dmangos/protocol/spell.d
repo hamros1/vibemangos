@@ -790,6 +790,17 @@ struct ClientCastSpell
             ubyte castCount; /// 2.4.3: the client's number for this cast, echoed in its result and start
     }
     SpellTargets targets;
+
+    static if (isWotlk)
+        Packet encode() const
+        {
+            ByteWriter w;
+            w.put(castCount);
+            w.put(id);
+            w.put(castFlags);
+            targets.write(w);
+            return Packet(Opcode.CMSG_CAST_SPELL, w.data);
+        }
 }
 
 /// `CMSG_CANCEL_CAST`: the spell whose cast the client cancels (3.3.5a: after the cast's number).

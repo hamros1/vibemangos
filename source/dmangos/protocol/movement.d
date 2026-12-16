@@ -23,6 +23,14 @@ import dmangos.world.objects.spline : MonsterMoveType, MoveSpline, packXYZ, Spli
 import dmangos.clientversion : isTbc, isWotlk;
 import dmangos.world.objects.spline : wireSplineFlags;
 
+/// A player's vehicle data changed (3.3.5a's Packet_SMSG_PLAYER_VEHICLE_DATA, offset 0x00716DB0).
+struct ServerPlayerVehicleData
+{
+    mixin ServerPacket!(Opcode.SMSG_PLAYER_VEHICLE_DATA);
+    @PackedGuid ulong player;
+    uint vehicle;
+}
+
 /// The orders that only name the player and count, which its client acknowledges.
 enum MoveOrder : ubyte
 {

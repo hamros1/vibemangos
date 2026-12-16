@@ -29,10 +29,10 @@ world/main.d run 509
 world/objects/transports.d generatePath 154
 world/social/groupservice.d run 140
 world/spells/auraapplication.d applyAura 123
-world/spells/aurahandlers.d auraEffects 174
+world/spells/aurahandlers.d auraEffects 170
 world/spells/checks.d checkCast 127
 world/spells/effects.d applyEffect 541
 world/spells/remotespells.d applyAreaDamage 296
 world/spells/remotespells.d creatureSwingArrived 136
-world/spells/spellhandlers.d (module) 3742
+world/spells/spellhandlers.d (module) 3739
 world/spells/spellhandlers.d targetsOf 139
