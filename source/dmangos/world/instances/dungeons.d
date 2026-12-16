@@ -891,7 +891,7 @@ final class Dungeons
                 uint mask = scriptedEncountersDone(state.data);
                 if (const bosses = state.mapId in env.worldData.encounterCreatureById)
                     foreach (ref row; env.clientData.dungeonEncounters.rows)
-                        if (row.mapId == state.mapId && row.bit < 32)
+                        if (row.mapId == state.mapId && row.difficulty == state.difficulty && row.bit < 32)
                             if (const boss = row.id in *bosses)
                                 if (entryKilledInInstance(instance, *boss))
                                     mask |= 1u << row.bit;
