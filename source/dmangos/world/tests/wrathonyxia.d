@@ -40,6 +40,14 @@ static if (isWotlk)
         raid.engage(guard);
         assert(raid.runUntil(() => raid.cast_(mode ? 68_964 : 68_959, guard.guid) && raid.cast_(68_958, guard.guid)
             && raid.cast_(mode ? 68_926 : 18_392, dragon.guid), 39.seconds), raid.seen());
+        if (mode)
+        {
+            raid.restartAfterCrash();
+            dragon = raid.the(npcOnyxia);
+            guard = raid.the(npcOnyxianLairGuard);
+            assert(raid.ask(OnyxiaData.onyxia) == OnyxiaData.liftoff && raid.healthOf(dragon) < 70,
+                "the checkpoint did not recover the airborne fight with its guard");
+        }
         raid.kill(guard);
         raid.hurtTo(dragon, 38);
         assert(raid.runUntil(() => raid.cast_(18_431, dragon.guid) && raid.ask(OnyxiaData.onyxia)

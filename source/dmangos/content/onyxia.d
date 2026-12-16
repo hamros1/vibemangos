@@ -38,7 +38,7 @@ struct OnyxiasLair
     EncounterState onyxia;
     bool inAir; /// her phase in the air began
     @transient EntityRef dragon;
-    @transient EntityRef[] pendingWhelps;
+    @transient EntityRef[] pendingAdds;
     @transient bool recovering;
 
     void on(ref InstanceContext copy, const ref Restored e)
@@ -60,10 +60,26 @@ struct OnyxiasLair
     void on(ref InstanceContext copy, const ref CreatureLoaded e)
     {
         if (e.creature.entry == npcOnyxia)
+        {
             dragon = e.creature;
-        else if ((e.creature.entry == npcOnyxiaWhelp || (isWotlk && e.creature.entry == npcOnyxianLairGuard))
-            && onyxia == EncounterState.inProgress)
-            pendingWhelps ~= e.creature;
+            return;
+        }
+        if (onyxia != EncounterState.inProgress)
+            return;
+        switch (e.creature.entry)
+        {
+        case npcOnyxianLairGuard:
+            static if (isWotlk)
+            {
+                copy.checkpointCreature(e.creature);
+                pendingAdds ~= e.creature;
+            }
+            break;
+        case npcOnyxiaWhelp:
+            pendingAdds ~= e.creature;
+            break;
+        default: break;
+        }
     }
 
     void on(ref InstanceContext copy, const ref PlayerEntered e)
@@ -73,10 +89,10 @@ struct OnyxiasLair
         recovering = false;
         if (dragon && !copy.alive(copy.victimOf(dragon)))
             copy.attack(dragon, e.player);
-        foreach (whelp; pendingWhelps)
-            if (copy.alive(whelp) && !copy.alive(copy.victimOf(whelp)))
-                copy.attack(whelp, e.player);
-        pendingWhelps = null;
+        foreach (add; pendingAdds)
+            if (copy.alive(add) && !copy.alive(copy.victimOf(add)))
+                copy.attack(add, e.player);
+        pendingAdds = null;
     }
 
     void on(ref InstanceContext copy, const ref Signal e)
@@ -101,7 +117,7 @@ struct OnyxiasLair
             checkpointFight(copy, e.from);
         else
         {
-            pendingWhelps = null;
+            pendingAdds = null;
             copy.checkpoint();
         }
         if (onyxia == EncounterState.done)
@@ -119,9 +135,9 @@ struct OnyxiasLair
     {
         if (boss)
             copy.checkpointCreature(boss);
-        foreach (whelp; pendingWhelps)
-            copy.checkpointCreature(whelp);
-        pendingWhelps = null;
+        foreach (add; pendingAdds)
+            copy.checkpointCreature(add);
+        pendingAdds = null;
     }
 
     void on(ref InstanceContext copy, const ref Asked e)
