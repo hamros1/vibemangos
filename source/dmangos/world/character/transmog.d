@@ -190,7 +190,7 @@ unittest
     anduin.read();
     auto me = anduin.session.character;
     auto sword = me.state.inventory.equipNew(itemPos(inventorySlotBag0, equipmentSlotMainhand), itemSword);
-    const shown = PLAYER_VISIBLE_ITEM_1_0 + equipmentSlotMainhand * visibleItemStride;
+    const shown = visibleItemEntry + equipmentSlotMainhand * visibleItemStride;
 
     loadTransmog(me); // (as at the next login)
     assert(itemSword in db.transmogAppearances[me.account.id], "the sword worn, collected at login");

@@ -4,16 +4,11 @@
  */
 module dmangos.protocol.teleport;
 
-import std.bitmanip : nativeToBigEndian, nativeToLittleEndian;
-import std.exception : enforce;
-
 import dmangos.bytes;
 import dmangos.protocol.packet : Packet, ServerPacket;
 import dmangos.serialization;
-import dmangos.world.session.crypt : HeaderCrypt, serverHeaderLength;
 import dmangos.world.session.opcodes;
 import dmangos.clientversion : isTbc, isWotlk;
-import dmangos.world.session.packets; // the other groups' types, while they move
 
 // ---------------------------------------------------------------------------
 // Teleports
@@ -45,13 +40,6 @@ enum TransferAbortReason : ubyte
     TRANSFER_ABORT_NOT_FOUND = 0x02,
     TRANSFER_ABORT_TOO_MANY_INSTANCES = 0x03,
     TRANSFER_ABORT_ZONE_IN_COMBAT = 0x05,
-}
-
-/// `SMSG_TRANSFER_ABORTED`
-struct ServerTransferAborted
-{
-    mixin ServerPacket!(Opcode.SMSG_TRANSFER_ABORTED);
-    TransferAbortReason reason;
 }
 
 /// `SMSG_AREA_TRIGGER_MESSAGE`: a yellow message, such as a dungeon's level requirement.

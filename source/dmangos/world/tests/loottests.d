@@ -1086,8 +1086,7 @@ unittest
             assert(bodyOf(anduin.read(), Opcode.SMSG_LOOT_RESPONSE) == lootError(victim.guid, error).body_);
             if (scenario == Case.full)
             {
-                jaina.write(Opcode.CMSG_DESTROYITEM, ClientDestroyItem(inventorySlotBag0, inventorySlotItemStart,
-                    0, [0, 0, 0]));
+                jaina.write(Opcode.CMSG_DESTROYITEM, ClientDestroyItem(inventorySlotBag0, inventorySlotItemStart, 0));
                 otherNode.groupRelay.groupLootRollArrived(1, awards[0]);
                 assert(results.length == 1 && jaina.session.state.inventory.count(itemJerky) == 0,
                     "replaying a rejected award after freeing a slot cannot grant an item");

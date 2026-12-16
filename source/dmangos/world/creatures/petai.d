@@ -39,7 +39,7 @@ enum PetSpellOrder { refused, started, approaching }
 /// See the module documentation.
 mixin template PetBehaviour()
 {
-    import std.math : cos, sin, PI;
+    import std.math : abs, cos, sin, PI;
     import dmangos.world.creatures.motion : followDestination, launchFollowPath, launchHabitatPath, stopMoving;
     import dmangos.world.objects.movement : MovementFlags, Position;
     import dmangos.world.creatures.pet : ActiveState, CommandState, PetState, PetType;
@@ -556,10 +556,5 @@ mixin template PetBehaviour()
         followedTo = owner;
         // As fast as its owner runs, to keep up.
         launchFollowPath(me, map, destination, underwater, walk: false, owner.orientation);
-    }
-
-    private static float abs(float v)
-    {
-        return v < 0 ? -v : v;
     }
 }

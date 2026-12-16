@@ -10,14 +10,6 @@
  */
 module dmangos.world.session.packets;
 
-import std.bitmanip : nativeToBigEndian, nativeToLittleEndian;
-import std.exception : enforce;
-
-import dmangos.bytes;
-import dmangos.serialization;
-import dmangos.world.session.crypt : HeaderCrypt, serverHeaderLength;
-import dmangos.world.session.opcodes;
-
 /// Largest client packet accepted, counting the opcode (`0x2800`).
 enum maxClientPacketSize = 0x2800;
 

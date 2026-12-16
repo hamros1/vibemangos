@@ -991,12 +991,6 @@ struct MapEntry
     {
         return mapType == MapType.battleground || mapType == MapType.arena;
     }
-
-    /// Whether it is a continent: Eastern Kingdoms or Kalimdor.
-    @property bool isContinent() const pure nothrow @nogc @safe
-    {
-        return isContinentMap(mapId);
-    }
 }
 
 /// (3.3.5a's: no multimap column, its reset times in MapDifficulty.dbc)

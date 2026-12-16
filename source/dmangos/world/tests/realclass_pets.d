@@ -53,13 +53,6 @@ private void pass(ref RealWorld w, ref TestClient who, Duration elapsed)
     w.context.map(0).update(elapsed);
 }
 
-/// Time passes in steps of a tenth of a second (a pet's swings, its owner's area auras).
-private void passSteps(ref RealWorld w, ref TestClient who, Duration elapsed)
-{
-    for (auto left = elapsed; left > Duration.zero; left -= 100.msecs)
-        pass(w, who, 100.msecs);
-}
-
 /// A level 60 warlock (`guid`), with the demon of `summon` out.
 private Creature warlockWith(ref RealWorld w, ref TestClient who, uint summon)
 {

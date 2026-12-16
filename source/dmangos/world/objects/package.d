@@ -386,12 +386,24 @@ struct UpdateValues
     // A unit's fields game code reads most, by name (a creature's, a pet's or a player's values)
     // -----------------------------------------------------------------------
 
-    static if (!isWotlk)
-        /// 1.12 and 2.4.3: the spell of the aura it shows in slot `slot` (its aura fields); 0: none.
-        uint auraSpell(size_t slot) const
-        {
+    /// What the client receives for a creature's equipment slot.
+    version (unittest)
+    uint virtualItemId(size_t slot) const
+    {
+        static if (isWotlk)
+            return get!UNIT_VIRTUAL_ITEM_SLOT_ID(slot);
+        else
+            return get!UNIT_VIRTUAL_ITEM_SLOT_DISPLAY(slot);
+    }
+
+    /// The spell shown in this aura slot, or zero when empty.
+    uint auraSpell(size_t slot) const
+    {
+        static if (isWotlk)
+            return shown[slot].spell;
+        else
             return get!UNIT_FIELD_AURA(slot);
-        }
+    }
 
     /// 3.3.5a: a Death Knight's runes' refresh, of every type, in refreshes a second (`PLAYER_RUNE_REGEN_1`).
     static if (isWotlk)

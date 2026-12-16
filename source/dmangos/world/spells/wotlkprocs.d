@@ -14,6 +14,8 @@
  */
 module dmangos.world.spells.wotlkprocs;
 
+import std.algorithm.searching : canFind;
+
 import dmangos.world.spells : SpellInfo, SpellProcEvent;
 import dmangos.world.spells.procs : ProcEx, ProcHit, ProcRule;
 
@@ -26,7 +28,7 @@ private bool chills(const(SpellInfo)* spell) pure nothrow @nogc @safe
     import dmangos.world.spells.auras : AuraType;
 
     enum uint frost = 4;
-    return spell.casting.school == frost && spell.casting.applyAuraName[].canFindValue(AuraType.modDecreaseSpeed);
+    return spell.casting.school == frost && spell.casting.applyAuraName[].canFind(AuraType.modDecreaseSpeed);
 }
 
 /// Earthliving Weapon's passives, rank by rank: "Each heal has a 20% chance" (the tooltips; each enchantment's
@@ -44,7 +46,7 @@ float eternalsChance(A)(const A[] auras, uint health, uint maxHealth)
     if (!maxHealth || health * 100UL > maxHealth * 35UL)
         return 0;
     foreach (aura; auras)
-        if (canFindValue(ranks, aura.spell.id))
+        if (ranks.canFind(aura.spell.id))
             return aura.amount[1];
     return 0;
 }
@@ -71,15 +73,6 @@ bool ownHealthAllows(const(SpellInfo)* spell, uint health, uint maxHealth) pure 
     if (spell.id != 64_349 && spell.id != 64_350)
         return true;
     return health * 100UL < cast(ulong) maxHealth * belowPercent;
-}
-
-/// Whether `values` has `value`.
-private bool canFindValue(T, V)(const(T)[] values, V value) pure nothrow @nogc @safe
-{
-    foreach (v; values)
-        if (v == value)
-            return true;
-    return false;
 }
 
 /**

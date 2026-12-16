@@ -168,7 +168,7 @@ final class CreatureFactory
         const display = chooseDisplay(*t, *random);
         if (display == 0)
             return false;
-        const level = creature.values.get!(dmangos.world.objects.updatefields.UNIT_FIELD_LEVEL);
+        const level = creature.values.level;
         auto parts = creatureParts(*t, creature.spawn.guid, display, level, t.equipmentTemplateId);
         creature.changeEntry(t, display, parts, client);
         return true;
@@ -177,15 +177,14 @@ final class CreatureFactory
     /// `creature` at `level`: its health, mana, armor and damage the class stats' for it (`InitStatsForLevel`).
     void setLevel(Creature creature, uint level)
     {
-        import dmangos.world.objects.updatefields : UNIT_FIELD_DISPLAYID, UNIT_FIELD_LEVEL;
+        import dmangos.world.objects.updatefields : UNIT_FIELD_DISPLAYID;
 
         const t = creature.template_;
         const display = creature.values.get!UNIT_FIELD_DISPLAYID;
         creature.values.setLevel(level);
         auto parts = creatureParts(*t, creature.spawn.guid, display, level, t.equipmentTemplateId);
         creature.changeEntry(t, display, parts, client);
-        creature.values.set!(dmangos.world.objects.updatefields.UNIT_FIELD_HEALTH)(
-            creature.values.get!(dmangos.world.objects.updatefields.UNIT_FIELD_MAXHEALTH));
+        creature.values.setHealth(creature.values.maxHealth);
     }
 
     /// The `creature_spawn_data_template` row spawn `guid` is bound to, if any.
@@ -204,8 +203,7 @@ final class CreatureFactory
     private void applySpawnData(Creature creature, const ref SpawnDataTemplate d)
     {
         import dmangos.world.objects.movement : MovementFlags;
-        import dmangos.world.objects.updatefields : UNIT_FIELD_FACTIONTEMPLATE, UNIT_FIELD_FLAGS, UNIT_FIELD_HEALTH,
-            UNIT_FIELD_MAXHEALTH, UNIT_FIELD_MAXPOWER1, UNIT_FIELD_POWER1, UNIT_NPC_FLAGS;
+        import dmangos.world.objects.updatefields : UNIT_FIELD_FLAGS, UNIT_NPC_FLAGS;
 
         if (d.faction)
             if (const entry = client.factionTemplates.lookup(d.faction))
@@ -278,7 +276,7 @@ final class CreatureFactory
         if (!any)
             return;
         bool isNew;
-        creature.auras.apply(makeAura(spell, creature.guid, creature.values.get!(dmangos.world.objects.updatefields.UNIT_FIELD_LEVEL),
+        creature.auras.apply(makeAura(spell, creature.guid, creature.values.level,
             -1, Yes.positive, amounts), creature.values, isNew);
         creature.values.clearChanges();
     }

@@ -111,15 +111,6 @@ final class Dungeons
     }
 
     /**
-     * 2.4.3: whether `player` goes into heroic copies of `mapId`: one that has a heroic difficulty, chosen by its
-     * group's leader (each member has the leader's choice: CMaNGOS-tbc `Group::SetDifficulty`), else by itself.
-     */
-    bool heroicFor(ulong player, uint mapId)
-    {
-        return difficultyFor(player, mapId) != 0;
-    }
-
-    /**
      * The difficulty of the copy of `mapId` `player` goes into (`InstanceState.difficulty`). 3.3.5a: a raid's is its
      * raid difficulty where the map has it (`MapDifficulty.dbc`: Icecrown Citadel's and the Trial of the Crusader's
      * heroic ones), else the same size's normal, else ten players.

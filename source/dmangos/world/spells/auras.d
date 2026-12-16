@@ -1355,10 +1355,23 @@ unittest
     bool isNew;
     auto rend = set.apply(makeAura(&dot, 1, 10, 9000, No.positive, [5, 0, 0]), values, isNew);
     auto intellect = set.apply(makeAura(&buff, 1, 10, 60_000, Yes.positive, [2, 0, 0]), values, isNew);
-    assert(isNew && rend.slot == 32 && intellect.slot == 0, "negative from 32, positive from 0");
-    assert(values.get!UNIT_FIELD_AURA(32) == 772 && values.get!UNIT_FIELD_AURA(0) == 1459);
-    assert((values.get!UNIT_FIELD_AURAFLAGS(0) & 0xF) == (auraFlagPositive | auraFlagCancelable));
-    assert(((values.get!UNIT_FIELD_AURALEVELS(8)) & 0xFF) == 10, "slot 32's level");
+    assert(isNew && rend.slot == maxPositiveAuras && intellect.slot == (sharedAuraSlots ? 1 : 0));
+    assert(values.auraSpell(rend.slot) == 772 && values.auraSpell(intellect.slot) == 1459);
+    static if (isWotlk)
+    {
+        import dmangos.world.objects.shownauras : auraShownPositive;
+
+        assert(values.shownAuras[intellect.slot].flags & auraShownPositive);
+        assert(values.shownAuras[rend.slot].level == 10);
+    }
+    else
+    {
+        static if (isTbc)
+            assert((values.get!UNIT_FIELD_AURAFLAGS(0) & 0xFF) == 0x11);
+        else
+            assert((values.get!UNIT_FIELD_AURAFLAGS(0) & 0xF) == (auraFlagPositive | auraFlagCancelable));
+        assert((values.get!UNIT_FIELD_AURALEVELS(maxPositiveAuras / 4) & 0xFF) == 10);
+    }
     assert(set.totalByMisc(AuraType.modStat, 3) == 2 && set.total(AuraType.modStat) == 2);
 
     // Ticks every 3 s; gone after 9.
@@ -1370,7 +1383,7 @@ unittest
     set.update(6000, ticks, expired);
     assert(ticks.length == 2 && expired == [rend]);
     set.remove(rend, values);
-    assert(values.get!UNIT_FIELD_AURA(32) == 0 && set.list.length == 1);
+    assert(values.auraSpell(maxPositiveAuras) == 0 && set.list.length == 1);
 
     // The same spell from the same caster refreshes.
     set.apply(makeAura(&buff, 1, 10, 60_000, Yes.positive, [2, 0, 0]), values, isNew);

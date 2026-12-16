@@ -608,7 +608,7 @@ struct WorldPvp
             uint[uint] on;
             foreach (look, id; .towers[i].lookStates)
                 on[id] = on.get(id, 0) | (t.look == look ? 1u : 0u);
-            foreach (look, id; .towers[i].lookStates)
+            foreach (uint id; .towers[i].lookStates)
                 if (auto v = id in on)
                 {
                     states ~= [id, *v];

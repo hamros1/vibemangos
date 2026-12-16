@@ -539,7 +539,7 @@ unittest
     import dmangos.world.character.player : PlayerState;
     import dmangos.world.spells.casting : SpellCastResult;
     import dmangos.world.spells.spellhandlers : testSpell;
-    import dmangos.world.objects.updatefields : UNIT_TRAINING_POINTS;
+    import dmangos.clientversion : isWotlk;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -577,15 +577,20 @@ unittest
     }
     assert(me.knowsSpell(teachBite) && state.teachSpells == "0 0 0 0 0 0 0 0 ", "learned, and no longer noted");
 
-    // The field: points to spend as their complement less one, a debt as it is.
-    context.worldData.spells.byId[97003] = testSpell(97003, 2, 6, 10);
-    context.worldData.spells.byId[97004] = testSpell(97004, 2, 6, 10);
-    state.trainingPoints = 5;
-    session.pets.teach(97003);
-    assert(pet.values.get!UNIT_TRAINING_POINTS == cast(uint)-6);
-    state.trainingPoints = -10;
-    session.pets.teach(97004);
-    assert(pet.values.get!UNIT_TRAINING_POINTS == 10);
+    static if (!isWotlk) // Wrath has no training points field.
+    {
+        import dmangos.world.objects.updatefields : UNIT_TRAINING_POINTS;
+
+        // The field: points to spend as their complement less one, a debt as it is.
+        context.worldData.spells.byId[97003] = testSpell(97003, 2, 6, 10);
+        context.worldData.spells.byId[97004] = testSpell(97004, 2, 6, 10);
+        state.trainingPoints = 5;
+        session.pets.teach(97003);
+        assert(pet.values.get!UNIT_TRAINING_POINTS == cast(uint)-6);
+        state.trainingPoints = -10;
+        session.pets.teach(97004);
+        assert(pet.values.get!UNIT_TRAINING_POINTS == 10);
+    }
 
     // Four distinct active abilities. Replacing a rank and learning a passive use no additional slot.
     import dmangos.world.spells : SpellChainNode, spellAttrPassive;

@@ -718,38 +718,11 @@ final class SpellEffects
         return unitPower(who, power, now);
     }
 
-    /// Takes `amount` of a unit's `power` (it has as much).
-    private void takePower(UnitRef who, Power power, uint amount)
-    {
-        import dmangos.world.spells.caster : Caster;
-        import dmangos.world.spells.damage : changeUnitPower;
-
-        auto caster = Caster.of(me);
-        changeUnitPower(caster, who, power, -cast(int) amount);
-    }
-
     /// The effect's multiplier (`EffectMultipleValue`) as the caster's talents make it (`SPELLMOD_MULTIPLE_VALUE`).
     package float multiplier(const(SpellInfo)* spell, size_t i)
     {
         return me.spells.spellMod(SpellModOp.multipleValue, spell, spell.casting.multipleValue[i]);
     }
-
-
-
-    /**
-     * Health back to this player from its own spell (a leech's), as much as it lacks, and the heal log
-     * (CMaNGOS's `DealHeal`): no spell power, no crit; what heals it less (`healingTaken`) does.
-     */
-    private void healSelf(const(SpellInfo)* spell, uint amount)
-    {
-        import dmangos.world.spells.caster : Caster;
-        import dmangos.world.spells.damage : SpellHeal, spellHeal;
-
-        auto caster = Caster.of(me);
-        spellHeal(caster, spell, me.unit, cast(int) amount, SpellHeal(true));
-    }
-
-
 
     // -----------------------------------------------------------------------
     // Extra swings, mechanics, distraction

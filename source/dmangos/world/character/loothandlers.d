@@ -15,7 +15,6 @@ import std.algorithm.comparison : max, min;
 import dmangos.world.core.classicchanges : ClassicChanges;
 import dmangos.world.character.legacy : legacyKill;
 import dmangos.world.core.money : Copper;
-import dmangos.world.core.context : WorldContext;
 import dmangos.world.core.mapworld : MapWorld;
 import dmangos.world.instances.titanrunes : titanRuneDrop;
 import dmangos.world.social.dungeonfinder : dungeonFinderKill;
@@ -229,7 +228,6 @@ final class Looting
 {
     import dmangos.world.character : Character, PlayerDirectory;
     import dmangos.world.cluster.hooks : ClusterHooks;
-    import dmangos.world.core.context : WorldContext;
     import dmangos.world.core.map : MapDirectory;
     import dmangos.world.core.worldenvironment : WorldEnvironment;
     import dmangos.world.creatures.deaths : DeadCreatures;
@@ -242,7 +240,7 @@ final class Looting
 
     // What it uses of the world, handed at construction.
     private ClusterHooks cluster;
-    private WorldContext context;
+    private MapWorld context;
     private DeadCreatures deadCreatures;
     private WorldEnvironment env;
     private Groups groups;
@@ -254,7 +252,7 @@ final class Looting
     ///
     this(Character me,
          ClusterHooks cluster,
-         WorldContext context,
+         MapWorld context,
          DeadCreatures deadCreatures,
          WorldEnvironment env,
          Groups groups,
@@ -276,7 +274,6 @@ final class Looting
     import dmangos.world.core.money : Copper;
     import std.algorithm.comparison : max;
     import dmangos.log : info;
-    import dmangos.world.core.context : WorldContext;
     import dmangos.world.creatures.creature : Creature;
     import dmangos.world.core.defines : ItemClass, nullBag, nullSlot, UnitFlags;
     import dmangos.world.character.experience;
@@ -930,12 +927,6 @@ package(dmangos.world):
         if (share.xp)
             me.explorer.giveXP(share.xp, share.victim, share.rate);
         me.flushPlayerChanges();
-    }
-
-    /// What the experience of a kill needs to know of `victim`.
-    KillValue killValue(const Creature victim)
-    {
-        return killValueAt(context, me.map, victim);
     }
 
     /// Whether this player shares a group kill: on the kill's map, and within 74 yards of it (anywhere in a dungeon).

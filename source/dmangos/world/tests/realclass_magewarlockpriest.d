@@ -168,13 +168,6 @@ private void checkMods(ubyte classId, const(ModRow)[] rows)
     assert(!wrong.length, "\n" ~ wrong.join("\n"));
 }
 
-/// A kobold (or creature `entry`) two yards east of `who`, who faces it.
-private ulong facedEnemy(ref RealWorld w, ref TestClient who, uint entry = 6)
-{
-    who.session.character.state.movement.position.orientation = 0;
-    return w.enemy(who, entry);
-}
-
 /// The cast time `SMSG_SPELL_START` gave for `spell` since the last read; -1 if none.
 private int startedCastTime(ref TestClient who, uint spell)
 {

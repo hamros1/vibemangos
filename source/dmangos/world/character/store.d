@@ -3196,17 +3196,6 @@ final class CharacterStatements
         return rows.length ? nullable(rows[0]) : Nullable!NameInfo.init;
     }
 
-    /// The account's character count on this realm, in the login database's `realmcharacters`.
-    void updateRealmCharacters(uint accountId, uint realmId)
-    {
-        const count = realmCharacterCount(accountId);
-        login.transaction({
-            login.execute!"DELETE FROM realmcharacters WHERE acctid = ? AND realmid = ?"(accountId, realmId);
-            login.execute!"INSERT INTO realmcharacters (numchars, acctid, realmid) VALUES (?, ?, ?)"(count, accountId,
-                realmId);
-        });
-    }
-
     /// The account, name and level of a character, or null.
     Nullable!CharacterOwner owner(uint guid)
     {

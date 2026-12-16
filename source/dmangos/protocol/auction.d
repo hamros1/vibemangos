@@ -3,11 +3,8 @@
  */
 module dmangos.protocol.auction;
 
-import std.bitmanip : nativeToBigEndian, nativeToLittleEndian;
-import std.exception : enforce;
-
 import dmangos.bytes;
-import dmangos.protocol.packet : Packet, ServerPacket;
+import dmangos.protocol.packet : Packet;
 import dmangos.serialization;
 import dmangos.world.session.opcodes;
 import dmangos.world.social.auctionhouse : AuctionAction, AuctionError, AuctionRecord;

@@ -163,22 +163,50 @@ final class GroupService
         DungeonQueue dungeonQueue;
     }
 
-    /// The state as saved before the Dungeon Finder, read when the new layout does not fit.
-    private static struct LfgCoordinatorState
+    // Each older layout ends at a field boundary. Once a later field starts, require it in full.
+    private static CoordinatorState readCoordinatorState(const(ubyte)[] bytes)
     {
-        OpenGroupInvite[] invites;
-        MeetingStoneQueue stones;
-        LookingForGroupList lookingForGroup;
+        import std.exception : enforce;
+        import dmangos.plaindata : decode;
+
+        CoordinatorState state;
+        decode(bytes, state.invites);
+        decode(bytes, state.stones);
+        if (bytes.length)
+            decode(bytes, state.lookingForGroup);
+        if (bytes.length)
+            decode(bytes, state.dungeonQueue);
+        enforce(!bytes.length, "bytes left after group checkpoint");
+        return state;
     }
 
-    /// The state as saved before the Looking For Group tool, read when the new layout does not fit.
-    private static struct OlderCoordinatorState
+    unittest
     {
-        OpenGroupInvite[] invites;
-        MeetingStoneQueue stones;
+        import std.exception : assertThrown;
+        import dmangos.plaindata : encode;
+
+        CoordinatorState state;
+        state.invites = [OpenGroupInvite(1, 2, 3, "Anduin", "Jaina")];
+        ubyte[] bytes;
+        encode(bytes, state.invites);
+        encode(bytes, state.stones);
+        assert(readCoordinatorState(bytes).invites == state.invites);
+
+        state.lookingForGroup.entries.length = 1;
+        state.lookingForGroup.entries[0].guid = 7;
+        encode(bytes, state.lookingForGroup);
+        assert(readCoordinatorState(bytes).lookingForGroup.entries[0].guid == 7);
+        assertThrown(readCoordinatorState(bytes[0 .. $ - 1]));
+
+        state.dungeonQueue.nextProposal = 42;
+        bytes = null;
+        encode(bytes, state);
+        assert(readCoordinatorState(bytes).dungeonQueue.nextProposal == 42);
+        assertThrown(readCoordinatorState(bytes[0 .. $ - 1]));
+        bytes ~= ubyte(0);
+        assertThrown(readCoordinatorState(bytes));
     }
 
-    ///
     /// The groups' service: what it runs on (`env`), the players (`players`), the members' view across nodes
     /// (`directory`) and the groups themselves.
     this(WorldEnvironment env, PlayerDirectory players, GroupDirectory directory, Groups allGroups,
@@ -198,8 +226,6 @@ final class GroupService
     void startCoordinator(bool takeOver)
     {
         import dmangos.log : warning;
-        import dmangos.plaindata : decode;
-        import dmangos.world.cluster.servicecheckpoint : RealmServiceCheckpoint;
 
         stopCoordinator();
         savesCoordinatorState = true;
@@ -212,33 +238,7 @@ final class GroupService
             return;
         try
         {
-            CoordinatorState state;
-            const(ubyte)[] bytes = saved;
-            try
-            {
-                decode(bytes, state);
-                if (bytes.length)
-                    throw new Exception("bytes left over");
-            }
-            catch (Exception)
-            {
-                try
-                {
-                    LfgCoordinatorState lfg;
-                    bytes = saved;
-                    decode(bytes, lfg);
-                    if (bytes.length)
-                        throw new Exception("bytes left over");
-                    state = CoordinatorState(lfg.invites, lfg.stones, lfg.lookingForGroup);
-                }
-                catch (Exception)
-                {
-                    OlderCoordinatorState older;
-                    bytes = saved;
-                    decode(bytes, older);
-                    state = CoordinatorState(older.invites, older.stones);
-                }
-            }
+            auto state = readCoordinatorState(saved);
             foreach (ref invite; state.invites)
                 allGroups.restoreInvitation(invite);
             meetingStones = state.stones;

@@ -4,16 +4,11 @@
  */
 module dmangos.protocol.group;
 
-import std.bitmanip : nativeToBigEndian, nativeToLittleEndian;
-import std.exception : enforce;
-
 import dmangos.bytes;
 import dmangos.protocol.packet : ServerPacket;
 import std.typecons : Nullable;
 import dmangos.serialization;
-import dmangos.world.session.crypt : HeaderCrypt, serverHeaderLength;
 import dmangos.world.session.opcodes;
-import dmangos.world.session.packets; // the other groups' types, while they move
 import dmangos.protocol.packet : Packet;
 import dmangos.world.social.group : GroupUpdate, MemberStatus, targetIconCount;
 import dmangos.world.social.meetingstone : JoinFailure, QueueStatus;
@@ -88,25 +83,6 @@ struct ServerGroupDecline
 {
     mixin ServerPacket!(Opcode.SMSG_GROUP_DECLINE);
     @CString string name;
-}
-
-/// `SMSG_GROUP_UNINVITE`: "You have been removed from the group."
-struct ServerGroupUninvite
-{
-    mixin ServerPacket!(Opcode.SMSG_GROUP_UNINVITE);
-}
-
-/// `SMSG_GROUP_SET_LEADER`
-struct ServerGroupSetLeader
-{
-    mixin ServerPacket!(Opcode.SMSG_GROUP_SET_LEADER);
-    @CString string name;
-}
-
-/// `SMSG_GROUP_DESTROYED`
-struct ServerGroupDestroyed
-{
-    mixin ServerPacket!(Opcode.SMSG_GROUP_DESTROYED);
 }
 
 /// `CMSG_LOOT_METHOD`

@@ -125,7 +125,7 @@ bool isValidGuildName(string name) @safe
 }
 
 /// Whether a letter comes three times in a row, whatever its case ("Aaaron").
-bool hasThreeInARow(const(dchar)[] text) @safe
+bool hasThreeInARow(const(dchar)[] text) pure nothrow @nogc @safe
 {
     foreach (i; 2 .. text.length)
     {

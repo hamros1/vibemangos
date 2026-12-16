@@ -552,12 +552,6 @@ mixin template CreatureCasting()
         }
     }
 
-    /// Whether its script wants ticks out of combat (timers, or its spawn events still to run).
-    private @property bool scriptWantsTicks()
-    {
-        return script !is null && script.wantsTicks;
-    }
-
     // -----------------------------------------------------------------------
     // Casting
     // -----------------------------------------------------------------------

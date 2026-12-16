@@ -60,7 +60,6 @@ private extern (C) nothrow @nogc
     void* dmnav_mesh_create(const(float)* origin, float tileWidth, int maxTiles, int maxPolys);
     void dmnav_mesh_free(void* mesh);
     int dmnav_mesh_add_tile(void* mesh, const(ubyte)* data, int size);
-    void dmnav_mesh_remove_tile(void* mesh, int tileX, int tileY);
     void* dmnav_query_create(void* mesh, int maxNodes);
     void dmnav_query_free(void* query);
     int dmnav_find_path(void* query, const(float)* start, const(float)* end, const(float)* extents,
@@ -187,20 +186,6 @@ final class NavMesh
             return false;
         loaded[key] = true;
         return true;
-    }
-
-    /// Whether mesh tile (tileX, tileY) is loaded.
-    bool hasTile(int tileX, int tileY) const
-    {
-        return (cast(uint)(tileX << 16 | tileY) in loaded) !is null;
-    }
-
-    /// Takes a tile out.
-    void removeTile(int tileX, int tileY)
-    {
-        const key = cast(uint)(tileX << 16 | tileY);
-        if (loaded.remove(key))
-            dmnav_mesh_remove_tile(mesh, tileX, tileY);
     }
 
     /// How many tiles are loaded.

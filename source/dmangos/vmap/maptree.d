@@ -276,12 +276,6 @@ final class StaticMapTree
         return listed;
     }
 
-    /// Whether tile [x, y] is loaded (always, on a map without tiles).
-    bool isTileLoaded(uint tileX, uint tileY) const
-    {
-        return !tiled || (packTileId(tileX, tileY) in loadedTiles) !is null;
-    }
-
     /// Whether nothing is between `from` and `to` (internal coordinates).
     bool isInLineOfSight(const Vector3 from, const Vector3 to, bool ignoreM2) const
     {

@@ -1323,6 +1323,8 @@ UpdateField fieldAt(TypeId type, ushort offset) pure nothrow @safe
 
 static if (isWotlk)
 {
+    enum visibleItemEntry = PLAYER_VISIBLE_ITEM_1_ENTRYID;
+
     /// Slots per equipment entry in the `PLAYER_VISIBLE_ITEM_*` block: 3.3.5a's entry, then its enchantments.
     enum ushort visibleItemStride = PLAYER_VISIBLE_ITEM_2_ENTRYID - PLAYER_VISIBLE_ITEM_1_ENTRYID;
 
@@ -1331,6 +1333,8 @@ static if (isWotlk)
 }
 else
 {
+    enum visibleItemEntry = PLAYER_VISIBLE_ITEM_1_0;
+
     /// Slots per equipment entry in the `PLAYER_VISIBLE_ITEM_*` block.
     enum ushort visibleItemStride = PLAYER_VISIBLE_ITEM_2_CREATOR - PLAYER_VISIBLE_ITEM_1_CREATOR;
 

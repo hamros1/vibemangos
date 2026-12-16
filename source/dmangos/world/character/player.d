@@ -728,16 +728,11 @@ final class PlayerState : InventoryOwner
         auto text = appender!string;
         foreach (ubyte slot; 0 .. equipmentSlotEnd)
         {
-            static if (isWotlk) // (its halves are the two enchantments already)
-            {
-                const block = PLAYER_VISIBLE_ITEM_1_ENTRYID + slot * visibleItemStride;
-                text.formattedWrite!"%s %s "(values[block], values[block + 1]);
-            }
-            else
-            {
-                const block = PLAYER_VISIBLE_ITEM_1_0 + slot * visibleItemStride;
-                text.formattedWrite!"%s %s "(values[block], values[block + 1] | values[block + 2] << 16);
-            }
+            const block = visibleItemEntry + slot * visibleItemStride;
+            auto enchants = values[block + 1];
+            static if (!isWotlk) // 3.3.5a already packs both enchantments in one word.
+                enchants |= values[block + 2] << 16;
+            text.formattedWrite!"%s %s "(values[block], enchants);
         }
         const bag = inventory[inventorySlotBag0, inventorySlotBagStart];
         text.formattedWrite!"%s 0 "(bag is null ? 0 : bag.entry);
@@ -1348,19 +1343,6 @@ final class PlayerState : InventoryOwner
 
     /// Movement speeds, in yards per second (the speed rates times the base speeds).
     float[MoveType.max + 1] speeds = baseMoveSpeed;
-
-    /// The fastest the player can move on the ground or in water.
-    @property float fastestSpeed() const
-    {
-        return max(speeds[MoveType.run], speeds[MoveType.swim], speeds[MoveType.runBack], speeds[MoveType.walk]);
-    }
-
-    /// Explores everything: every bit of `PLAYER_EXPLORED_ZONES_1`.
-    void exploreAll()
-    {
-        foreach (i; 0 .. exploredZonesSize)
-            values.set!PLAYER_EXPLORED_ZONES_1(i, uint.max);
-    }
 
     /**
      * `_LoadQuestStatus`: the saved progress, and the quest log: the quests taken and not yet
@@ -2384,7 +2366,7 @@ unittest
     assert(sword.durability == 20 && sword.maxDurability == 20);
 
     // The sword is visible in the main hand.
-    assert(p.values[PLAYER_VISIBLE_ITEM_1_0 + 15 * visibleItemStride] == itemSword);
+    assert(p.values[visibleItemEntry + 15 * visibleItemStride] == itemSword);
 
     // Unit fields.
     assert(p.values[UNIT_FIELD_BYTES_0] == (raceHuman | classWarrior << 8 | 0 << 16 | Power.rage << 24));

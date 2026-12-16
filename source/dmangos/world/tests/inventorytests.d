@@ -134,7 +134,7 @@ unittest
     assert(dest == itemPos(bag0, equipmentSlotMainhand));
     auto sword = inventory.equipNew(dest, itemSword);
     assert(inventory.equipped(equipmentSlotMainhand) is sword && inventory.equipmentChanged);
-    assert(fields.get!PLAYER_VISIBLE_ITEM_1_0(equipmentSlotMainhand * visibleItemStride) == itemSword);
+    assert(fields.get!visibleItemEntry(equipmentSlotMainhand * visibleItemStride) == itemSword);
 
     // A staff wants the main hand: taken, unless swapping.
     auto staff = inventory.create(itemStaff, 1);
@@ -146,7 +146,7 @@ unittest
     assert(!inventory.swap(staff.pos, itemPos(bag0, equipmentSlotMainhand)));
     assert(inventory.equipped(equipmentSlotMainhand) is staff && inventory[bag0, 30] is sword);
     assert(inventory.twoHandUsed);
-    assert(fields.get!PLAYER_VISIBLE_ITEM_1_0(equipmentSlotMainhand * visibleItemStride) == itemStaff);
+    assert(fields.get!visibleItemEntry(equipmentSlotMainhand * visibleItemStride) == itemStaff);
 
     // Nothing goes in the off hand next to a two-hander; without dual wield no sword goes there at all.
     assert(inventory.swap(sword.pos, itemPos(bag0, equipmentSlotOffhand)).result == InventoryResult.itemCantBeEquipped);

@@ -633,7 +633,6 @@ unittest
     import dmangos.world.spells.spellhandlers : testSpell;
     import dmangos.world.tests.testclient : newCreationContext, newDatabase;
     import dmangos.world.tests.testdata : creatureInnkeeper;
-    import dmangos.world.objects.updatefields : UNIT_FIELD_AURA, UNIT_FIELD_HEALTH, UNIT_FIELD_MAXHEALTH;
 
     auto db = newDatabase();
     auto oldOwner = newCreationContext(db), newOwner = newCreationContext(db);
@@ -689,7 +688,7 @@ unittest
     assert(restoredAura !is null && restoredAura !is healAura && restoredAura.periodTimer[0] == 125
         && restoredAura.duration == 1000 && restoredAura.slot == healAura.slot);
     const auraSlot = restoredAura.slot;
-    assert(restoredCreature.values.get!UNIT_FIELD_AURA(auraSlot) == heal);
+    assert(restoredCreature.values.auraSpell(auraSlot) == heal);
     restoredCreature.refreshAuraMovement(newMap);
     assert(restoredCreature.speeds[MoveType.run] == normalRun * 0.5f, "the snare is applied only once");
     restoredCreature.updateAuras(124);
@@ -698,7 +697,7 @@ unittest
     assert(restoredCreature.values.health == 11, "the next tick heals on the destination");
     restoredCreature.updateAuras(875);
     restoredCreature.refreshAuraMovement(newMap);
-    assert(restoredCreature.auras.find(heal, 7) is null && !restoredCreature.values.get!UNIT_FIELD_AURA(auraSlot));
+    assert(restoredCreature.auras.find(heal, 7) is null && !restoredCreature.values.auraSpell(auraSlot));
     assert(restoredCreature.speeds[MoveType.run] == normalRun, "the snare expires on the destination");
     const key = cellKeyAt(at.x, at.y);
     size_t creatureCopies, objectCopies;

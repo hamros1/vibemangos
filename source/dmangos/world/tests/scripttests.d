@@ -33,6 +33,7 @@ import dmangos.world.character.player : PlayerState;
 unittest
 {
     import dmangos.content.deadmines : MrSmite, mrSmite;
+    import dmangos.world.tests.realscriptkit : showsItem;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -73,9 +74,9 @@ unittest
     smite.ai.update(1000);
     assert(smite.values.getByte!UNIT_FIELD_BYTES_1(0) == 8, "not yet");
     smite.ai.update(2100);
-    const axe = context.worldData.items[MrSmite.axe].displayId;
+    const axe = context.virtualItem(MrSmite.axe);
     assert(smite.values.getByte!UNIT_FIELD_BYTES_1(0) == 0, "up again");
-    assert(smite.values.get!UNIT_VIRTUAL_ITEM_SLOT_DISPLAY(0) == axe && smite.values.get!UNIT_VIRTUAL_ITEM_SLOT_DISPLAY(1) == axe);
+    assert(smite.showsItem(0, axe) && smite.showsItem(1, axe));
 
     // He moves to another node: made anew from his spawn there, his state (phase two) read into it. What a script
     // holds him to (rooted for the fight, kept from dying) goes along.
@@ -106,8 +107,8 @@ unittest
     moved.ai.update(2600);
     assert(moved.values.getByte!UNIT_FIELD_BYTES_1(0) == 8, "the phase came along: the next change");
     moved.ai.update(3100);
-    assert(moved.values.get!UNIT_VIRTUAL_ITEM_SLOT_DISPLAY(0) == elsewhere.worldData.items[MrSmite.hammer].displayId);
-    assert(moved.values.get!UNIT_VIRTUAL_ITEM_SLOT_DISPLAY(1) == 0, "one two-handed hammer");
+    assert(moved.showsItem(0, elsewhere.virtualItem(MrSmite.hammer)));
+    assert(moved.showsItem(1), "one two-handed hammer");
 
     // Gone from the map: his script's state is freed.
     map.removeObject(smite.guid);

@@ -13,6 +13,7 @@ import std.conv : to;
 import std.getopt : defaultGetoptPrinter, getopt, GetOptException, GetoptResult;
 import std.stdio : stderr;
 
+import dmangos.clientversion : isTbc, isWotlk;
 import dmangos.cluster.link : LoadReport;
 import dmangos.cluster.node : ClusterNode, CoordinatorSetup;
 import dmangos.world.cluster.bridge : ClusterBridge;
@@ -37,7 +38,8 @@ import dmangos.world.data.worlddata : WorldData;
 import dmangos.mysql : DatabaseException;
 import dmangos.world.data.clientdata : isContinentMap;
 
-private enum usage = "dmangos world server for 1.12.x clients, on CMaNGOS databases
+private enum clientLabel = isWotlk ? "3.3.5a" : isTbc ? "2.4.3" : "1.12.x";
+private enum usage = "dmangos world server for " ~ clientLabel ~ " clients
 
 Usage:
   worldserver [--config FILE]
@@ -270,14 +272,14 @@ private int run(WorldConfig config, string configPath, Battlegroup pool = null, 
     // Writes go behind the game loop (docs/DESIGN.md, step 6): to a thread with connections of its own,
     // logged first. What the log still holds from the last run is written before anything else.
     auto writerLogin = connect(config.loginDatabase, config.mysqlLibrary, "login (writer)");
+    scope (exit)
+        writerLogin.close();
     auto writerCharacters = connect(config.characterDatabase, config.mysqlLibrary, "character (writer)");
+    scope (exit)
+        writerCharacters.close();
     auto writerWorld = connect(config.worldDatabase, config.mysqlLibrary, "world (writer)");
     scope (exit)
-    {
-        writerLogin.close();
-        writerCharacters.close();
         writerWorld.close();
-    }
     auto writerDatabase = new MySqlWorldDatabase(writerLogin, writerCharacters, writerWorld);
     requireTransactionalTables(config, writerDatabase);
     // The stream of writes this server's ledger row counts (`WriteLedger`): one per realm and node.

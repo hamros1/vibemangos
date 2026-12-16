@@ -63,7 +63,7 @@ unittest
 final class Rituals
 {
     import dmangos.world.character : Character, PlayerDirectory;
-    import dmangos.world.core.context : WorldContext;
+    import dmangos.world.core.mapworld : MapQuestions;
     import dmangos.world.core.idsource : IdSource;
     import dmangos.world.core.worldenvironment : WorldEnvironment;
     import dmangos.world.objects.ships : Ships;
@@ -75,7 +75,7 @@ final class Rituals
     private Character me;
 
     // What it uses of the world, handed at construction.
-    private WorldContext context;
+    private MapQuestions context;
     private WorldEnvironment env;
     private Ships fleet;
     private GroupRelay groupRelay;
@@ -85,7 +85,7 @@ final class Rituals
 
     ///
     this(Character me,
-         WorldContext context,
+         MapQuestions context,
          WorldEnvironment env,
          Ships fleet,
          GroupRelay groupRelay,

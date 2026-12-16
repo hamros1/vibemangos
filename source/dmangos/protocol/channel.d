@@ -4,16 +4,11 @@
  */
 module dmangos.protocol.channel;
 
-import std.bitmanip : nativeToBigEndian, nativeToLittleEndian;
-import std.exception : enforce;
-
 import dmangos.bytes;
-import dmangos.protocol.packet : Packet, ServerPacket;
+import dmangos.protocol.packet : Packet;
 import dmangos.serialization;
-import dmangos.world.session.crypt : HeaderCrypt, serverHeaderLength;
 import dmangos.world.session.opcodes;
 import dmangos.world.social.channel : ChatNotify;
-import dmangos.world.session.packets; // the other groups' types, while they move
 
 // ---------------------------------------------------------------------------
 // Channels

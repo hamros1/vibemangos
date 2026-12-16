@@ -96,25 +96,6 @@ Packet lfgUpdate(bool queued, bool lookingForGroup, bool lookingForMore, uint mo
     return Packet(Opcode.SMSG_LFG_UPDATE, w.data);
 }
 
-/// `SMSG_LFG_UPDATE_LFG`: the player's three wishes (back in the world: the client asks nothing, it is told).
-Packet lfgUpdateWishes(const uint[3] wishes)
-{
-    ByteWriter w;
-    foreach (wish; wishes)
-        w.put(wish);
-    return Packet(Opcode.SMSG_LFG_UPDATE_LFG, w.data);
-}
-
-/// `SMSG_LFG_UPDATE_LFM`: whether the player looks for more, and for what.
-Packet lfgUpdateMore(bool lookingForMore, uint more)
-{
-    ByteWriter w;
-    w.put(ubyte(lookingForMore));
-    if (lookingForMore)
-        w.put(more);
-    return Packet(Opcode.SMSG_LFG_UPDATE_LFM, w.data);
-}
-
 unittest
 {
     const rows = [LfgRow(0x01, 60, 1519, false, [0x0100_0006, 0, 0], "tank", [0x02], [58])];
@@ -127,13 +108,4 @@ unittest
     assert(p.body_ == want);
     assert(lfgUpdate(true, false, true, 0x0100_0006).body_ == [1, 0, 1, 6, 0, 0, 1]);
     assert(lfgUpdate(false, true, false, 0).body_ == [0, 1, 0]);
-}
-
-/**
- * 3.3.5a's `SMSG_LFG_DISABLED`, empty: the Dungeon Finder is off; the client clears its state and says "This system
- * is currently disabled" (baaronz/decomp `LFGPacketHandler`), where without an answer its frame waited.
- */
-Packet lfgDisabled()
-{
-    return Packet(Opcode.SMSG_LFG_DISABLED, null);
 }

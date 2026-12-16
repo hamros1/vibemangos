@@ -2061,7 +2061,7 @@ unittest
     import std.algorithm.searching : canFind, count;
     import dmangos.dbc : buildDbc;
     import dmangos.bytes : ByteWriter;
-    import dmangos.world.spells.auras : AuraType;
+    import dmangos.world.spells.auras : AuraType, maxPositiveAuras;
     import dmangos.world.data.clientdata : factionTemplateFormat, spellCastTimesFormat, spellDurationFormat,
         spellRangeFormat;
     import dmangos.world.creatures.creature : Creature;
@@ -2133,9 +2133,9 @@ unittest
     const intellect = me.values.get!UNIT_FIELD_STAT0(Stat.intellect);
     anduin.write(Opcode.CMSG_CAST_SPELL, castAt(wits, 0));
     assert(opcodesOf(anduin.read()).canFind(Opcode.SMSG_UPDATE_AURA_DURATION));
-    assert(me.values.get!UNIT_FIELD_STAT0(Stat.intellect) == intellect + 2 && me.values.get!UNIT_FIELD_AURA(0) == wits);
+    assert(me.values.get!UNIT_FIELD_STAT0(Stat.intellect) == intellect + 2 && me.values.auraSpell(0) == wits);
     tick(10_100);
-    assert(me.values.get!UNIT_FIELD_STAT0(Stat.intellect) == intellect && me.values.get!UNIT_FIELD_AURA(0) == 0,
+    assert(me.values.get!UNIT_FIELD_STAT0(Stat.intellect) == intellect && me.values.auraSpell(0) == 0,
         "it ended");
     anduin.read();
 
@@ -2165,11 +2165,11 @@ unittest
     (cast(PlayerState) me).data.level = 60;
     now += 2.seconds;
     anduin.write(Opcode.CMSG_CAST_SPELL, castAt(gash, keeper.guid));
-    assert(keeper.auras.list.length == 1 && keeper.values.get!UNIT_FIELD_AURA(32) == gash);
+    assert(keeper.auras.list.length == 1 && keeper.values.auraSpell(maxPositiveAuras) == gash);
     foreach (_; 0 .. 10)
         tick(1000);
     assert(keeper.values.health == 485, "three ticks");
-    assert(keeper.auras.list.length == 0 && keeper.values.get!UNIT_FIELD_AURA(32) == 0, "and it ended");
+    assert(keeper.auras.list.length == 0 && keeper.values.auraSpell(maxPositiveAuras) == 0, "and it ended");
     assert(opcodesOf(anduin.read()).count(Opcode.SMSG_PERIODICAURALOG) == 3);
 
     // With +30 holy damage done: 30 times 9 s over 15 s, over 3 ticks: 6 more a tick.
@@ -2229,7 +2229,7 @@ unittest
     auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f, 1.97f));
     anduin.read();
     auto me = cast(PlayerState) anduin.session.state;
-    assert(me.auras.list.length == 1 && me.auras.list[0].duration == 42_000 && me.values.get!UNIT_FIELD_AURA(0) == wits);
+    assert(me.auras.list.length == 1 && me.auras.list[0].duration == 42_000 && me.values.auraSpell(0) == wits);
     assert(me.auras.list[0].charges == 3, "old saves without charge counts use the spell default");
     me.auras.list[0].charges = 1;
     anduin.write(Opcode.CMSG_LOGOUT_REQUEST, null);

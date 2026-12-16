@@ -65,7 +65,6 @@ world/social/grouphandlers.d 4 battlegroup cluster deliverTo groupCommand
 world/social/grouprelay.d 10 battlegrounds cluster dungeons existingMap groups online onlinePlayer remotePlayer remotePlayers settleWrites
 world/social/groupservice.d 4 canWrite config database unixTime
 world/social/guildhandlers.d 3 guildToMembersHere guildWriter guilds
-world/social/package.d 1 cluster
 world/social/tickethandlers.d 1 channelCommand
 world/spells/auraapplication.d 6 canWrite onlinePlayer remoteKillRecipient remoteSpells scripts spellScript
 world/spells/effecthandlers.d 1 worldData | wiring clientData clock editClientData map

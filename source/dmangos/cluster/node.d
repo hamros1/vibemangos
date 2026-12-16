@@ -2986,36 +2986,37 @@ unittest
     assert(coordinator.leastBusyClientAddress() == "127.0.0.1:8003", "clients go to the gateway");
 }
 
-// A gateway keeps its client's socket through a direct-link fault and a separately verified owner crash.
-unittest
+version (unittest)
+private final class GatewayCluster
 {
-    import std.algorithm.searching : canFind;
-    import dmangos.world.character : Character;
     import dmangos.world.cluster.bridge : ClusterBridge;
     import dmangos.world.core.config : WorldConfig;
     import dmangos.world.cluster.fencing : FencedDatabase;
-    import dmangos.world.core.grid : cellKeyAt;
-    import dmangos.world.objects.movement : Position;
-    import dmangos.world.session.opcodes : Opcode;
-    import dmangos.world.session.packets : ClientPing;
-    import dmangos.world.character.player : PlayerState;
-    import dmangos.world.session : WorldState;
-    import dmangos.world.tests.testclient;
+    import dmangos.world.tests.testclient : MemoryWorldDatabase, WorldContext, newCreationContext, newDatabase;
 
-    enum uint guid = 7;
-    auto cluster = new TestCluster;
-    auto coordinator = cluster.add(1, 9000, 1, CoordinatorSetup([
-        Region(1, 0, CellRect(-256, -256, 0, 256), 3, 10, RegionState.granted),
-        Region(2, 0, CellRect(0, -256, 256, 256), 1, 11, RegionState.granted)],
-        [1u: 10UL, 2u: 10UL], new TestCounters));
-    auto gateway = cluster.add(2, 9001, 1, CoordinatorSetup.init, gateway: true);
-    auto owner = cluster.add(3, 9002);
-    auto db = newDatabase();
+    TestCluster cluster;
+    ClusterNode coordinator, gateway, owner;
+    MemoryWorldDatabase db;
     WorldContext[ushort] worlds;
     ClusterBridge[ushort] bridges;
-    void connect(ClusterNode bound, bool isGateway)
+
+    this()
     {
-        auto world = newCreationContext(db, (ref WorldConfig settings) { settings.cluster.gateway = isGateway; });
+        cluster = new TestCluster;
+        coordinator = cluster.add(1, 9000, 1, CoordinatorSetup([
+            Region(1, 0, CellRect(-256, -256, 0, 256), 3, 10, RegionState.granted),
+            Region(2, 0, CellRect(0, -256, 256, 256), 1, 11, RegionState.granted)],
+            [1u: 10UL, 2u: 10UL], new TestCounters));
+        gateway = cluster.add(2, 9001, 1, CoordinatorSetup.init, gateway: true);
+        owner = cluster.add(3, 9002);
+        db = newDatabase();
+        foreach (node; [coordinator, gateway, owner])
+            connect(node);
+    }
+
+    private void connect(ClusterNode bound)
+    {
+        auto world = newCreationContext(db, (ref WorldConfig settings) { settings.cluster.gateway = bound.config.gateway; });
         world.clock = () => cluster.now;
         world.nodeId = bound.id;
         world.cluster.ownsCell = (uint map, ulong cell) => bound.regions.ownsCell(map, cell);
@@ -3031,11 +3032,11 @@ unittest
         worlds[bound.id] = world;
         bridges[bound.id] = bridge;
     }
-    connect(coordinator, false);
-    connect(gateway, true);
-    connect(owner, false);
+
     void ticks(int ms, ClusterNode[] active...)
     {
+        if (!active.length)
+            active = [coordinator, gateway, owner];
         foreach (_; 0 .. ms / 50)
         {
             cluster.run(50, active);
@@ -3047,88 +3048,106 @@ unittest
             cluster.pump();
         }
     }
+}
 
-    ticks(8000, coordinator, gateway, owner);
-    const at = Position(-8949.95f, -132.49f, 83.53f, 1.97f);
-    const cell = cellKeyAt(at.x, at.y);
-    assert(gateway.regions.ownerAt(0, cell) == owner.id);
-    auto client = loggedIn(worlds[gateway.id], db, guid, "Anduin", at);
-    const account = db.loadable[guid].account;
-    gateway.claimSession(account, 1);
-    ticks(150, coordinator, gateway, owner);
-    auto originalSocket = client.session;
-    worlds[gateway.id].cluster.regionOwnerAround = (uint map, Position p, float radius) =>
-        radius == 0 ? gateway.regions.ownerAt(map, cellKeyAt(p.x, p.y)) : ushort.init;
-    originalSocket.update(1100.msecs);
-    ticks(300, coordinator, gateway, owner);
-    auto simulated = cast(Character) worlds[owner.id].onlinePlayer(guid);
-    assert(simulated !is null && originalSocket.worldState == WorldState.elsewhere && originalSocket.owner == owner.id);
-    client.read();
+// A gateway keeps its client's socket through a direct-link fault and a separately verified owner crash.
+unittest
+{
+    import std.algorithm.searching : canFind;
+    import dmangos.world.character : Character;
+    import dmangos.world.core.grid : cellKeyAt;
+    import dmangos.world.objects.movement : Position;
+    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.world.session.packets : ClientPing;
+    import dmangos.world.character.player : PlayerState;
+    import dmangos.world.session : WorldState;
+    import dmangos.world.tests.testclient;
 
-    cluster.cut(gateway, owner);
-    simulated.deliver(Opcode.SMSG_NOTIFICATION, cast(const(ubyte)[]) "Buffered during the link outage.\0");
-    ticks(6500, coordinator, gateway, owner);
-    assert(coordinator.simulationOwner(owner.id).node == owner.id && originalSocket.owner == owner.id);
-    assert(!originalSocket.wantsClose && worlds[owner.id].onlinePlayer(guid) is simulated);
-    client.write(Opcode.CMSG_PING, ClientPing(7, 0));
-    assert(opcodesOf(client.read()).canFind(Opcode.SMSG_PONG), "the gateway answers while the owner link is down");
-    cluster.restore(gateway, owner);
-    ticks(8000, coordinator, gateway, owner);
-    assert(gateway.linkTo(owner.id) !is null && worlds[owner.id].onlinePlayer(guid) is simulated);
-    auto resumed = opcodesOf(client.read());
-    assert(resumed.canFind(Opcode.SMSG_NOTIFICATION) && !resumed.canFind(Opcode.SMSG_NEW_WORLD));
+    enum uint guid = 7;
+    with (new GatewayCluster)
+    {
+        ticks(8000);
+        const at = Position(-8949.95f, -132.49f, 83.53f, 1.97f);
+        const cell = cellKeyAt(at.x, at.y);
+        assert(gateway.regions.ownerAt(0, cell) == owner.id);
+        auto client = loggedIn(worlds[gateway.id], db, guid, "Anduin", at);
+        const account = db.loadable[guid].account;
+        gateway.claimSession(account, 1);
+        ticks(150);
+        auto originalSocket = client.session;
+        worlds[gateway.id].cluster.regionOwnerAround = (uint map, Position p, float radius) =>
+            radius == 0 ? gateway.regions.ownerAt(map, cellKeyAt(p.x, p.y)) : ushort.init;
+        originalSocket.update(1100.msecs);
+        ticks(300);
+        auto simulated = cast(Character) worlds[owner.id].onlinePlayer(guid);
+        assert(simulated !is null && originalSocket.worldState == WorldState.elsewhere && originalSocket.owner == owner.id);
+        client.read();
 
-    // A subsequent handoff goes through the gateway too. The directory's crash proof must follow it.
-    worlds[owner.id].cluster.regionOwnerAround = (uint, Position, float) => coordinator.id;
-    ticks(1800, coordinator, gateway, owner);
-    assert(originalSocket.owner == coordinator.id && worlds[owner.id].onlinePlayer(guid) is null);
-    worlds[owner.id].cluster.regionOwnerAround = null;
-    worlds[coordinator.id].cluster.regionOwnerAround = (uint, Position, float) => owner.id;
-    ticks(11500, coordinator, gateway, owner);
-    worlds[coordinator.id].cluster.regionOwnerAround = null;
-    simulated = cast(Character) worlds[owner.id].onlinePlayer(guid);
-    assert(simulated !is null && originalSocket.owner == owner.id
-        && worlds[coordinator.id].onlinePlayer(guid) is null);
+        cluster.cut(gateway, owner);
+        simulated.deliver(Opcode.SMSG_NOTIFICATION, cast(const(ubyte)[]) "Buffered during the link outage.\0");
+        ticks(6500);
+        assert(coordinator.simulationOwner(owner.id).node == owner.id && originalSocket.owner == owner.id);
+        assert(!originalSocket.wantsClose && worlds[owner.id].onlinePlayer(guid) is simulated);
+        client.write(Opcode.CMSG_PING, ClientPing(7, 0));
+        assert(opcodesOf(client.read()).canFind(Opcode.SMSG_PONG), "the gateway answers while the owner link is down");
+        cluster.restore(gateway, owner);
+        ticks(8000);
+        assert(gateway.linkTo(owner.id) !is null && worlds[owner.id].onlinePlayer(guid) is simulated);
+        auto resumed = opcodesOf(client.read());
+        assert(resumed.canFind(Opcode.SMSG_NOTIFICATION) && !resumed.canFind(Opcode.SMSG_NEW_WORLD));
 
-    auto oldPlayer = cast(PlayerState) simulated.state;
-    oldPlayer.movement.position.x += 5;
-    ticks(15500, coordinator, gateway, owner);
-    const checkpoint = db.progressSaves[$ - 1].position;
-    assert(checkpoint.x == at.x + 5, "gateway-hosted players periodically checkpoint");
-    db.loadable[guid].position = checkpoint; // the in-memory database records writes separately from reads
-    oldPlayer.movement.position.x += 5;
-    client.read();
-    cluster.kill(owner);
-    ticks(3500, coordinator, gateway);
-    assert(worlds[coordinator.id].onlinePlayer(guid) is null && !originalSocket.wantsClose);
-    assert(!opcodesOf(client.read()).canFind(Opcode.SMSG_NEW_WORLD), "no recovery before the lease expires");
+        // A subsequent handoff goes through the gateway too. The directory's crash proof must follow it.
+        worlds[owner.id].cluster.regionOwnerAround = (uint, Position, float) => coordinator.id;
+        ticks(1800);
+        assert(originalSocket.owner == coordinator.id && worlds[owner.id].onlinePlayer(guid) is null);
+        worlds[owner.id].cluster.regionOwnerAround = null;
+        worlds[coordinator.id].cluster.regionOwnerAround = (uint, Position, float) => owner.id;
+        ticks(11500);
+        worlds[coordinator.id].cluster.regionOwnerAround = null;
+        simulated = cast(Character) worlds[owner.id].onlinePlayer(guid);
+        assert(simulated !is null && originalSocket.owner == owner.id
+            && worlds[coordinator.id].onlinePlayer(guid) is null);
 
-    ticks(4000, coordinator, gateway);
-    bridges[owner.id].fenceGatewaySimulations();
-    assert(worlds[owner.id].onlinePlayer(guid) is null, "the former worker cannot keep simulating with an expired lease");
-    assert(gateway.regions.ownerAt(0, cell) == coordinator.id);
-    assert(client.session is originalSocket && !originalSocket.wantsClose && originalSocket.owner == coordinator.id);
-    const transfer = opcodesOf(client.read());
-    assert(transfer.canFind(Opcode.SMSG_TRANSFER_PENDING) && transfer.canFind(Opcode.SMSG_NEW_WORLD));
-    assert(worlds[coordinator.id].onlinePlayer(guid) is null, "wait for the client to load the map");
-    client.write(Opcode.MSG_MOVE_WORLDPORT_ACK, null);
-    ticks(250, coordinator, gateway);
-    auto restored = worlds[coordinator.id].onlinePlayer(guid);
-    assert(restored !is null && restored.state.position == checkpoint);
-    assert(!opcodesOf(client.read()).canFind(Opcode.SMSG_LOGIN_VERIFY_WORLD));
+        auto oldPlayer = cast(PlayerState) simulated.state;
+        oldPlayer.movement.position.x += 5;
+        ticks(15500);
+        const checkpoint = db.progressSaves[$ - 1].position;
+        assert(checkpoint.x == at.x + 5, "gateway-hosted players periodically checkpoint");
+        db.loadable[guid].position = checkpoint; // the in-memory database records writes separately from reads
+        oldPlayer.movement.position.x += 5;
+        client.read();
+        cluster.kill(owner);
+        ticks(3500, coordinator, gateway);
+        assert(worlds[coordinator.id].onlinePlayer(guid) is null && !originalSocket.wantsClose);
+        assert(!opcodesOf(client.read()).canFind(Opcode.SMSG_NEW_WORLD), "no recovery before the lease expires");
 
-    // The old process wakes up: its incarnation is refused, and with its lease long lapsed it joins as a new one.
-    const oldProcess = SimulationOwner(owner.id, owner.incarnation);
-    auto stale = cluster.add(owner.id, 9002, owner.incarnation);
-    bool reincarnated;
-    stale.onFencedOut = () { reincarnated = true; };
-    cluster.run(1000, coordinator, gateway, stale);
-    assert(reincarnated && !stale.fenced && stale.incarnation > oldProcess.incarnation);
-    assert(!coordinator.directory.mayAdmit(oldProcess), "the old process cannot renew its lease");
-    assert(coordinator.simulationOwner(stale.id) == SimulationOwner(stale.id, stale.incarnation),
-        "only the new start is a member");
-    assert(gateway.linkTo(stale.id) is null || gateway.linkTo(stale.id).peer.incarnation == stale.incarnation);
-    assert(worlds[coordinator.id].onlinePlayer(guid) is restored && client.session is originalSocket);
+        ticks(4000, coordinator, gateway);
+        bridges[owner.id].fenceGatewaySimulations();
+        assert(worlds[owner.id].onlinePlayer(guid) is null, "the former worker cannot keep simulating with an expired lease");
+        assert(gateway.regions.ownerAt(0, cell) == coordinator.id);
+        assert(client.session is originalSocket && !originalSocket.wantsClose && originalSocket.owner == coordinator.id);
+        const transfer = opcodesOf(client.read());
+        assert(transfer.canFind(Opcode.SMSG_TRANSFER_PENDING) && transfer.canFind(Opcode.SMSG_NEW_WORLD));
+        assert(worlds[coordinator.id].onlinePlayer(guid) is null, "wait for the client to load the map");
+        client.write(Opcode.MSG_MOVE_WORLDPORT_ACK, null);
+        ticks(250, coordinator, gateway);
+        auto restored = worlds[coordinator.id].onlinePlayer(guid);
+        assert(restored !is null && restored.state.position == checkpoint);
+        assert(!opcodesOf(client.read()).canFind(Opcode.SMSG_LOGIN_VERIFY_WORLD));
+
+        // The old process wakes up: its incarnation is refused, and with its lease long lapsed it joins as a new one.
+        const oldProcess = SimulationOwner(owner.id, owner.incarnation);
+        auto stale = cluster.add(owner.id, 9002, owner.incarnation);
+        bool reincarnated;
+        stale.onFencedOut = () { reincarnated = true; };
+        cluster.run(1000, coordinator, gateway, stale);
+        assert(reincarnated && !stale.fenced && stale.incarnation > oldProcess.incarnation);
+        assert(!coordinator.directory.mayAdmit(oldProcess), "the old process cannot renew its lease");
+        assert(coordinator.simulationOwner(stale.id) == SimulationOwner(stale.id, stale.incarnation),
+            "only the new start is a member");
+        assert(gateway.linkTo(stale.id) is null || gateway.linkTo(stale.id).peer.incarnation == stale.incarnation);
+        assert(worlds[coordinator.id].onlinePlayer(guid) is restored && client.session is originalSocket);
+    }
 }
 
 // A worker whose database takes none of its writes holds a gateway player's arrival, and what its client says after
@@ -3136,9 +3155,6 @@ unittest
 unittest
 {
     import std.algorithm.searching : canFind;
-    import dmangos.world.cluster.bridge : ClusterBridge;
-    import dmangos.world.core.config : WorldConfig;
-    import dmangos.world.cluster.fencing : FencedDatabase;
     import dmangos.world.core.grid : cellKeyAt;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.session.opcodes : Opcode;
@@ -3146,74 +3162,32 @@ unittest
     import dmangos.world.tests.testclient;
 
     enum uint guid = 7;
-    auto cluster = new TestCluster;
-    auto coordinator = cluster.add(1, 9000, 1, CoordinatorSetup([
-        Region(1, 0, CellRect(-256, -256, 0, 256), 3, 10, RegionState.granted),
-        Region(2, 0, CellRect(0, -256, 256, 256), 1, 11, RegionState.granted)],
-        [1u: 10UL, 2u: 10UL], new TestCounters));
-    auto gateway = cluster.add(2, 9001, 1, CoordinatorSetup.init, gateway: true);
-    auto owner = cluster.add(3, 9002);
-    auto db = newDatabase();
-    WorldContext[ushort] worlds;
-    ClusterBridge[ushort] bridges;
-    void connect(ClusterNode bound, bool isGateway)
+    with (new GatewayCluster)
     {
-        auto world = newCreationContext(db, (ref WorldConfig settings) { settings.cluster.gateway = isGateway; });
-        world.clock = () => cluster.now;
-        world.nodeId = bound.id;
-        world.cluster.ownsCell = (uint map, ulong cell) => bound.regions.ownsCell(map, cell);
-        world.database = new FencedDatabase(db, () => bound.regions.leaseHolds(cluster.now));
-        bound.onOwnership = &world.recovery.regionsChanged;
-        auto bridge = new ClusterBridge(bound, world, 5000);
-        bound.sessions = world.sessions;
-        bound.players = bridge;
-        bound.replication = bridge;
-        world.replicator = bridge;
-        world.playerRelay = bridge;
-        world.cluster.releaseSession = &bound.releaseSession;
-        worlds[bound.id] = world;
-        bridges[bound.id] = bridge;
-    }
-    connect(coordinator, false);
-    connect(gateway, true);
-    connect(owner, false);
-    void ticks(int ms)
-    {
-        foreach (_; 0 .. ms / 50)
-        {
-            cluster.run(50, coordinator, gateway, owner);
-            foreach (n; [coordinator, gateway, owner])
-            {
-                worlds[n.id].update(cluster.now);
-                bridges[n.id].tick();
-            }
-            cluster.pump();
-        }
-    }
+        ticks(8000);
+        bool stalled = true;
+        worlds[owner.id].cluster.writesStalled = () => stalled;
+        const at = Position(-8949.95f, -132.49f, 83.53f, 1.97f);
+        assert(gateway.regions.ownerAt(0, cellKeyAt(at.x, at.y)) == owner.id);
+        auto client = loggedIn(worlds[gateway.id], db, guid, "Anduin", at);
+        gateway.claimSession(db.loadable[guid].account, 1);
+        ticks(150);
+        worlds[gateway.id].cluster.regionOwnerAround = (uint map, Position p, float radius) =>
+            radius == 0 ? gateway.regions.ownerAt(map, cellKeyAt(p.x, p.y)) : ushort.init;
+        client.session.update(1100.msecs);
+        ticks(300);
+        assert(client.session.worldState == WorldState.elsewhere && client.session.owner == owner.id, "handed to the worker");
+        assert(worlds[owner.id].onlinePlayer(guid) is null, "the stalled worker holds the arrival");
+        client.read();
+        client.say("said while the database stalled");
+        ticks(300);
+        assert(!opcodesOf(client.read()).canFind(Opcode.SMSG_MESSAGECHAT), "held with the arrival");
 
-    ticks(8000);
-    bool stalled = true;
-    worlds[owner.id].cluster.writesStalled = () => stalled;
-    const at = Position(-8949.95f, -132.49f, 83.53f, 1.97f);
-    assert(gateway.regions.ownerAt(0, cellKeyAt(at.x, at.y)) == owner.id);
-    auto client = loggedIn(worlds[gateway.id], db, guid, "Anduin", at);
-    gateway.claimSession(db.loadable[guid].account, 1);
-    ticks(150);
-    worlds[gateway.id].cluster.regionOwnerAround = (uint map, Position p, float radius) =>
-        radius == 0 ? gateway.regions.ownerAt(map, cellKeyAt(p.x, p.y)) : ushort.init;
-    client.session.update(1100.msecs);
-    ticks(300);
-    assert(client.session.worldState == WorldState.elsewhere && client.session.owner == owner.id, "handed to the worker");
-    assert(worlds[owner.id].onlinePlayer(guid) is null, "the stalled worker holds the arrival");
-    client.read();
-    client.say("said while the database stalled");
-    ticks(300);
-    assert(!opcodesOf(client.read()).canFind(Opcode.SMSG_MESSAGECHAT), "held with the arrival");
-
-    stalled = false;
-    ticks(300);
-    assert(worlds[owner.id].onlinePlayer(guid) !is null, "the database takes writes again: the player arrives");
-    assert(opcodesOf(client.read()).canFind(Opcode.SMSG_MESSAGECHAT), "and what it said is answered");
+        stalled = false;
+        ticks(300);
+        assert(worlds[owner.id].onlinePlayer(guid) !is null, "the database takes writes again: the player arrives");
+        assert(opcodesOf(client.read()).canFind(Opcode.SMSG_MESSAGECHAT), "and what it said is answered");
+    }
 }
 
 // The old coordinator remains connected to a worker, but loses permission to renew either lease.

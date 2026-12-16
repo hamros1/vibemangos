@@ -19,7 +19,7 @@ import core.time : Duration, msecs, seconds;
 import std.algorithm.searching : canFind;
 import std.format : format;
 import dmangos.bytes : ByteReader;
-import dmangos.world.creatures.creature : Creature, TempSpawnType;
+import dmangos.world.creatures.creature : Creature, TempSpawnType, VirtualItem;
 import dmangos.world.objects.gameobject : GameObject;
 import dmangos.world.core.map : Map, MapObject;
 import dmangos.world.objects.movement : Position;
@@ -28,9 +28,16 @@ import dmangos.world.character.player : PlayerState;
 import dmangos.world.tests.realspelltests : haveRealData, RealWorld;
 import dmangos.world.tests.testclient : TestClient;
 import dmangos.world.combat.unit : Blow, dealDamage, UnitRef;
-import dmangos.world.objects.updatefields;
 
 public import dmangos.world.tests.realspelltests : haveRealData;
+
+/// The client sees an item entry on Wrath and a display ID on earlier builds.
+bool showsItem(Creature creature, size_t slot, VirtualItem item = VirtualItem.init)
+{
+    import dmangos.clientversion : isWotlk;
+
+    return creature.values.virtualItemId(slot) == (isWotlk ? item.entry : item.display);
+}
 
 /// A creature's line the client was told (`SMSG_MESSAGECHAT`).
 struct Said
@@ -639,16 +646,6 @@ final class Dungeon
         return false;
     }
 
-    /// How many times the client heard the text `entry`.
-    size_t timesHeard(long entry)
-    {
-        const male = textOf(entry);
-        size_t n;
-        foreach (s; said)
-            n += s.text == male;
-        return n;
-    }
-
     /// Whether a creature of `entry` (0: any) cast `spell` (started or went).
     bool cast_(uint spell, uint entry = 0)
     {
@@ -656,15 +653,6 @@ final class Dungeon
             if (c.spell == spell && (entry == 0 || c.entry == entry))
                 return true;
         return false;
-    }
-
-    /// How many times a creature of `entry` (0: any) cast `spell` (its `SMSG_SPELL_GO`s).
-    size_t timesCast(uint spell, uint entry = 0)
-    {
-        size_t n;
-        foreach (c; casts)
-            n += !c.started && c.spell == spell && (entry == 0 || c.entry == entry);
-        return n;
     }
 
     /// The spells creatures of `entry` cast (went), each once, in order.

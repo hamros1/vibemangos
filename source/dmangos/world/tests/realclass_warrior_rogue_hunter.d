@@ -176,20 +176,6 @@ private ulong foe(ref RealWorld w, ref TestClient who, uint entry = 6)
     return guid;
 }
 
-/// Casts `spell` at `target` until it lands (a kobold may dodge): true if one did, by `landed`.
-private bool castUntil(ref RealWorld w, ref TestClient who, uint spell, ulong target, bool delegate() landed,
-    uint attempts = 30, Duration between = 2.seconds)
-{
-    foreach (_; 0 .. attempts)
-    {
-        w.now += between;
-        w.castAt(who, spell, target);
-        if (landed())
-            return true;
-    }
-    return false;
-}
-
 // ---------------------------------------------------------------------------
 // The talents that change other spells (`SPELL_AURA_ADD_FLAT_MODIFIER`, `_PCT_MODIFIER`): each rank, its spell
 // ---------------------------------------------------------------------------

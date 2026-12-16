@@ -27,8 +27,7 @@ module dmangos.frozen;
 public import dmangos.plaindata : isPlainData;
 
 import core.stdc.stdlib : malloc;
-import std.traits : hasIndirections, isDynamicArray, isFloatingPoint, isIntegral, isSomeChar, isStaticArray,
-    OriginalType, Unqual;
+import std.traits : hasIndirections, isDynamicArray, isStaticArray, Unqual;
 
 // ---------------------------------------------------------------------------------------------------
 // Plain data
@@ -47,7 +46,6 @@ private __gshared
 }
 
 private shared size_t placed;    // bytes handed out
-private shared size_t reserved;  // bytes taken from malloc
 
 /// `size` bytes in the arena, aligned to `alignment`; never freed.
 private void[] arenaAllocate(size_t size, size_t alignment) @trusted
@@ -66,7 +64,6 @@ private void[] arenaAllocate(size_t size, size_t alignment) @trusted
             if (free is null)
                 assert(false, "out of memory for static data");
             left = want;
-            atomicOp!"+="(reserved, want);
             skip = (alignment - cast(size_t) free % alignment) % alignment;
         }
         auto block = free + skip;
@@ -77,20 +74,12 @@ private void[] arenaAllocate(size_t size, size_t alignment) @trusted
     }
 }
 
-/// How much is in the arena, and how much memory it took (for the metrics).
+/// Bytes handed out by the arena.
 size_t arenaPlaced() @safe
 {
     import core.atomic : atomicLoad;
 
     return atomicLoad(placed);
-}
-
-/// ditto
-size_t arenaReserved() @safe
-{
-    import core.atomic : atomicLoad;
-
-    return atomicLoad(reserved);
 }
 
 /**

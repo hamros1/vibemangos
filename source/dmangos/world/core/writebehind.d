@@ -1275,12 +1275,6 @@ abstract class WriteBehindBase : WorldDatabase
         this.writableUntil = writableUntil;
     }
 
-    /// Waits until everything queued so far is written; false if the database refused one of the writes.
-    bool settle()
-    {
-        return writer.settle();
-    }
-
     /// The writer.
     @property Writer queue()
     {

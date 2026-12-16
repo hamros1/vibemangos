@@ -11,7 +11,6 @@ import dmangos.serialization;
 import dmangos.bytes;
 import dmangos.protocol.packet : Packet;
 import dmangos.world.session.opcodes : Opcode;
-import dmangos.world.spells.casting : SpellTargets;
 import dmangos.world.spells.casting : castFlagUnknown2, castFlagUnknown9, executeTarget, SpellCastResult, SpellMissInfo,
     SpellTargets, TargetFlags, TargetResult;
 import dmangos.world.spells : SpellInfo;
@@ -887,7 +886,7 @@ unittest
 static if (isWotlk)
 unittest
 {
-    const hit = nonMeleeDamageLog(5, 7, 133, 100, 2, 3, 4, false, 6, true).body_;
+    const hit = nonMeleeDamageLog(5, 7, 133, 100, 2, 3, 4, No.periodic, 6, Yes.crit).body_;
     // target, caster, spell, damage, overkill, school, absorbed, resisted, 2 bytes, blocked, the crit's bit, a byte
     assert(hit.length == 2 + 2 + 4 + 4 + 4 + 1 + 4 + 4 + 2 + 4 + 4 + 1);
     assert(hit[8 .. 17] == [100, 0, 0, 0, 0, 0, 0, 0, 4] && hit[17] == 3 && hit[21] == 4 && hit[27] == 6 && hit[31] == 2);

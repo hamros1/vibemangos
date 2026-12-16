@@ -135,7 +135,6 @@ world/spells/auraapplication.d 2
 world/spells/aurahandlers.d 4
 world/spells/classspells.d 1
 world/spells/damage.d 4
-world/spells/effecthandlers.d 1
 world/spells/effects.d 1
 world/spells/package.d 2
 world/spells/persistentareas.d 2

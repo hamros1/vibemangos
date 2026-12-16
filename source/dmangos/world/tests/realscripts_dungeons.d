@@ -244,9 +244,8 @@ unittest
     float distance(Position a, Position b) { return (a.distanceSq2d(b)) ^^ 0.5f; }
     assert(d.runUntil(() => distance(boss.position, chest) < 4, 15.seconds), format!"to his chest: he is at %s, it at %s\n%s"(boss.position, chest, d.story));
     d.run(6.seconds);
-    const axe = d.w.context.virtualItem(2183).display;
-    assert(boss.values.get!UNIT_VIRTUAL_ITEM_SLOT_DISPLAY(0) == axe && boss.values.get!UNIT_VIRTUAL_ITEM_SLOT_DISPLAY(1) == axe,
-        "two axes");
+    const axe = d.w.context.virtualItem(2183);
+    assert(boss.showsItem(0, axe) && boss.showsItem(1, axe), "two axes");
     assert(boss.auras.find(thrash) !is null, "Thrash with them");
     d.run(15.seconds);
     assert(!d.cast_(6435, mrSmite), "no Smite Slam before the hammer\n" ~ d.story);
@@ -254,7 +253,7 @@ unittest
     d.run(1.seconds);
     assert(d.heard(-1036003), "phase three's line\n" ~ d.story);
     d.run(8.seconds);
-    assert(boss.values.get!UNIT_VIRTUAL_ITEM_SLOT_DISPLAY(0) == d.w.context.virtualItem(10756).display, "the hammer");
+    assert(boss.showsItem(0, d.w.context.virtualItem(10756)), "the hammer");
     assert(d.cast_(6436, mrSmite), "Smite's Hammer\n" ~ d.story);
     d.run(25.seconds);
     assert(d.cast_(6435, mrSmite), "Smite Slam\n" ~ d.story);

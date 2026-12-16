@@ -44,7 +44,7 @@ import dmangos.world.core.defines : PlayerClass;
 import dmangos.world.spells : SpellInfo;
 import dmangos.world.spells.spellgroups : groupReplaces;
 import dmangos.world.combat.unit : UnitKind, UnitRef;
-import dmangos.clientversion : isWotlk;
+import dmangos.clientversion : isTbc, isWotlk;
 import dmangos.world.character.runes : convertRunesByAura;
 import dmangos.world.cluster.replication : Replica;
 
@@ -92,8 +92,6 @@ bool ofFamily(const(SpellInfo)* spell, SpellFamily family, ulong mask = 0) pure 
 {
     return spell.casting.spellFamilyName == family && (mask == 0 || (spell.casting.spellFamilyFlags & mask) != 0);
 }
-
-import dmangos.clientversion : isTbc;
 
 /// `IsSealSpell`: a paladin's seal (every seal has one of these family flags, and no other paladin spell; 2.4.3's
 /// Seal of Blood has 0x40000000000: TBC-DB's `spell_group` 5). 3.3.5a's (Spell.dbc): Righteousness' and Justice's
@@ -184,11 +182,13 @@ ExclusiveKind exclusiveKind(const(SpellInfo)* spell) pure nothrow @safe
 }
 
 /// Seed of Corruption's ranks (2.4.3's one, 3.3.5a's three) and their explosions.
-private static immutable uint[2][] seedBursts = [[27_243, 27_285]]
-    ~ (isWotlk ? cast(uint[2][]) [[47_835, 47_833], [47_836, 47_834]] : null);
+static if (isWotlk)
+    private immutable uint[2][] seedBursts = [[27_243, 27_285], [47_835, 47_833], [47_836, 47_834]];
+else
+    private immutable uint[2][] seedBursts = [[27_243, 27_285]];
 
 /// The explosion of a Seed of Corruption rank (`spell`); 0: not one.
-uint seedBurstOf(uint spell) pure nothrow @safe
+uint seedBurstOf(uint spell) pure nothrow @nogc @safe
 {
     return isTbc ? rankSpell(seedBursts, spell) : 0;
 }

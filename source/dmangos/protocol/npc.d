@@ -4,16 +4,11 @@
  */
 module dmangos.protocol.npc;
 
-import std.bitmanip : nativeToBigEndian, nativeToLittleEndian;
-import std.exception : enforce;
-
 import dmangos.bytes;
 import dmangos.protocol.packet : Packet, ServerPacket;
 import dmangos.serialization;
-import dmangos.world.session.crypt : HeaderCrypt, serverHeaderLength;
 import dmangos.world.session.opcodes;
 import dmangos.clientversion : isTbc, isWotlk;
-import dmangos.world.session.packets; // the other groups' types, while they move
 
 // ---------------------------------------------------------------------------
 // NPCs: gossip, trainers, vendors, binders

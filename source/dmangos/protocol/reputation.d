@@ -3,33 +3,13 @@
  */
 module dmangos.protocol.reputation;
 
-import std.bitmanip : nativeToBigEndian, nativeToLittleEndian;
-import std.exception : enforce;
-
 import dmangos.bytes;
-import dmangos.protocol.packet : Packet, ServerPacket;
-import dmangos.serialization;
+import dmangos.protocol.packet : Packet;
 import dmangos.world.session.opcodes;
 import dmangos.clientversion : isTbc, isWotlk;
-import dmangos.world.session.packets; // the other groups' types
 
 /// Reputation list entries (64 in 1.12, 128 in 2.4.3: CMaNGOS-tbc `SendInitialReputations`).
 enum reputationListSize = isTbc ? 128 : 64;
-
-/// One faction of `SMSG_INITIALIZE_FACTIONS`.
-struct FactionState
-{
-    ubyte flags;
-    int standing;
-}
-
-/// `SMSG_INITIALIZE_FACTIONS`
-struct ServerInitializeFactions
-{
-    mixin ServerPacket!(Opcode.SMSG_INITIALIZE_FACTIONS);
-    uint count = reputationListSize;
-    FactionState[reputationListSize] factions;
-}
 
 /// A faction's line in `initializeFactions`: its flags and its standing (0, 0 for a faction not in the list).
 struct FactionLine

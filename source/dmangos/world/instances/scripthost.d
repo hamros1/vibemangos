@@ -1105,7 +1105,7 @@ final class InstanceScript : InstanceHost
             return ActionResult.notHere;
         if (!isWotlk || !phases)
             return ActionResult.notAllowed;
-        map.setInstanceCreaturePhase(c.guid, phases);
+        map.setCreaturePhase(c, phases);
         return ActionResult.ok;
     }
 

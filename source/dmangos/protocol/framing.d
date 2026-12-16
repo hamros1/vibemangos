@@ -8,12 +8,10 @@ import std.bitmanip : nativeToBigEndian, nativeToLittleEndian;
 import std.exception : enforce;
 
 import dmangos.bytes;
-import dmangos.protocol.packet : ServerPacket;
 import dmangos.serialization;
 import dmangos.world.session.crypt : HeaderCrypt, maxServerHeaderLength, serverHeaderLength;
 import dmangos.world.session.opcodes;
 import dmangos.clientversion : isWotlk;
-import dmangos.world.session.packets; // the other groups' types, while they move
 
 // ---------------------------------------------------------------------------
 // Framing
@@ -61,10 +59,6 @@ out (bytes; bytes.length >= serverHeaderLength + body_.length)
     return header.dup ~ body_;
 }
 
-/**
- * Frames a body straight onto the end of `output`, as `encodePacket` does but without a temporary
- * array: the hot path of every packet relayed to many players.
- */
 /**
  * Output that grows by doubling and keeps its own length (docs/DESIGN.md, step 5): appending a packet
  * is a bounds check and a copy, where `~=` on an array asks the collector for its capacity every time.
@@ -119,7 +113,7 @@ struct OutputBuffer
     }
 }
 
-/// `appendPacket` into an `OutputBuffer`.
+/// Appends a framed packet without allocating a temporary array.
 void appendPacket(ref OutputBuffer output, Opcode opcode, scope const(ubyte)[] body_, ref HeaderCrypt crypt)
 {
     ubyte[maxServerHeaderLength] buffer;
@@ -129,32 +123,30 @@ void appendPacket(ref OutputBuffer output, Opcode opcode, scope const(ubyte)[] b
     output.put(body_);
 }
 
-void appendPacket(ref ubyte[] output, Opcode opcode, scope const(ubyte)[] body_, ref HeaderCrypt crypt)
-{
-    ubyte[maxServerHeaderLength] buffer;
-    auto header = frameHeader(buffer, opcode, body_.length);
-    crypt.encryptHeader(header);
-    output ~= header[];
-    output ~= body_;
-}
-
 unittest
 {
-    HeaderCrypt plain;
-    ubyte[] appended;
-    appendPacket(appended, Opcode.SMSG_AUTH_CHALLENGE, [0x44, 0x33, 0x22, 0x11], plain);
-    assert(appended == encodePacket(ServerAuthChallenge(0x11223344), plain));
-}
+    import dmangos.protocol.session : ServerAuthChallenge;
 
-unittest
-{
     HeaderCrypt plain;
-    const bytes = encodePacket(ServerAuthChallenge(0x11223344), plain);
+    OutputBuffer appended;
+    ubyte[4] seed = [0x44, 0x33, 0x22, 0x11];
+    appendPacket(appended, Opcode.SMSG_AUTH_CHALLENGE, seed[], plain);
     const ubyte[8] expected = [0x00, 0x06, 0xEC, 0x01, 0x44, 0x33, 0x22, 0x11];
-    assert(bytes == expected[]);
+    assert(appended.take() == expected[]);
+    assert(encodePacket(Opcode.SMSG_AUTH_CHALLENGE, seed[], plain) == expected[]);
+    static if (!isWotlk)
+        assert(encodePacket(ServerAuthChallenge(0x11223344), plain) == expected[]);
+}
 
-    // One character with a 4-letter name: 158 fixed bytes + name + terminator, plus the count.
+unittest
+{
+    import dmangos.clientversion : isTbc;
+    import dmangos.protocol.charscreen : CharacterEntry, ServerCharEnum;
+
+    // Fixed fields include 20 equipment slots (23 and customization flags on 3.3.5a).
+    enum fixedBytes = isWotlk ? 269 : isTbc ? 238 : 158;
+    HeaderCrypt plain;
     ServerCharEnum list;
     list.characters = [CharacterEntry(1, "Test")];
-    assert(encodePacket(list, plain).length == 4 + 1 + 158 + 5);
+    assert(encodePacket(list, plain).length == 4 + 1 + fixedBytes + 5);
 }

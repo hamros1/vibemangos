@@ -804,28 +804,6 @@ final class WorldData
         return null;
     }
 
-    /**
-     * The place called `name` (any case), or else the first whose name
-     * contains it; null if none.
-     */
-    const(GameTele)* findTeleport(string name) const
-    {
-        import std.algorithm.searching : canFind;
-        import std.uni : toLower;
-
-        const wanted = name.toLower;
-        const(GameTele)* partial;
-        foreach (ref tele; teleports)
-        {
-            const lowered = tele.name.toLower;
-            if (lowered == wanted)
-                return &tele;
-            if (partial is null && lowered.canFind(wanted))
-                partial = &tele;
-        }
-        return partial;
-    }
-
     /// The experience a character of `level` needs for the next level; 0 if unknown.
     uint xpForLevel(uint level) const { return level < xpForNextLevel.length ? xpForNextLevel[level] : 0; }
 

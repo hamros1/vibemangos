@@ -17,7 +17,9 @@
  */
 module dmangos.extractor.mmaps;
 
-import std.algorithm.iteration : filter, map;
+import std.algorithm.iteration : map;
+import std.algorithm.searching : canFind;
+import std.algorithm.sorting : sort;
 import std.array : array;
 import std.conv : to;
 import std.file : dirEntries, exists, mkdirRecurse, read, SpanMode, write;
@@ -27,7 +29,7 @@ import std.path : baseName, buildPath;
 import dmangos.bytes : ByteWriter;
 import dmangos.navigation;
 import dmangos.vmap.math : Vector3;
-import dmangos.vmap.maptree : ModelCache, ModelInstance, StaticMapTree, toInternal;
+import dmangos.vmap.maptree : ModelCache, StaticMapTree, toInternal;
 import dmangos.world.core.terrain : GridMap;
 
 /// The magic of a tile file ("MMAP"), and the versions it records (Detour's, and this format's).
@@ -49,7 +51,7 @@ private enum float swimDepth = 1.5f;
  */
 MmapReport buildMovementMaps(string output, const(uint)[] only, void delegate(string) print)
 {
-    import std.parallelism : parallel, taskPool;
+    import std.parallelism : parallel;
 
     const mapsDir = buildPath(output, "maps"), vmapsDir = buildPath(output, "vmaps");
     const outDir = buildPath(output, "mmaps");
@@ -63,7 +65,7 @@ MmapReport buildMovementMaps(string output, const(uint)[] only, void delegate(st
         if (name.length != 11)
             continue;
         const mapId = name[0 .. 3].to!uint;
-        if (only.length && !only.canFindValue(mapId))
+        if (only.length && !only.canFind(mapId))
             continue;
         int[2] tile = [name[3 .. 5].to!int, name[5 .. 7].to!int];
         tilesOf[mapId] ~= tile;
@@ -74,7 +76,7 @@ MmapReport buildMovementMaps(string output, const(uint)[] only, void delegate(st
         foreach (entry; dirEntries(vmapsDir, "*.vmtree", SpanMode.shallow))
         {
             const mapId = baseName(entry.name)[0 .. 3].to!uint;
-            if (mapId in tilesOf || (only.length && !only.canFindValue(mapId)))
+            if (mapId in tilesOf || (only.length && !only.canFind(mapId)))
                 continue;
             auto covered = modelTiles(vmapsDir, mapId);
             if (covered.length)
@@ -135,21 +137,6 @@ private int[2][] modelTiles(string vmapsDir, uint mapId)
                     tiles[[x, y]] = true;
     }
     return tiles.keys;
-}
-
-private bool canFindValue(const(uint)[] list, uint value)
-{
-    foreach (v; list)
-        if (v == value)
-            return true;
-    return false;
-}
-
-private auto sort(uint[] keys)
-{
-    import std.algorithm.sorting : sort;
-
-    return keys.sort;
 }
 
 /// `MMM.mmap`: Detour's `dtNavMeshParams` (origin, tile width and height, the most tiles and polygons).

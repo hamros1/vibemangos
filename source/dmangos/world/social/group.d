@@ -1488,25 +1488,57 @@ unittest
 unittest
 {
     auto p = new FakePlayer(7, "Anduin");
+    import dmangos.clientversion : isWotlk;
     import dmangos.protocol.group : partyMemberStats, partyMemberStatsFull;
 
     const stats = partyMemberStats(p.player, GroupUpdate.status | GroupUpdate.currentHealth | GroupUpdate.powerType,
         MemberStatus.online).body_;
     // guid 7 packed (2 bytes), the mask with the power fields added, status, health, power type, current, max
     assert(stats[0 .. 2] == [1, 7] && stats[2 .. 6] == [0x3B, 0, 0, 0]);
-    assert(stats.length == 2 + 4 + 1 + 2 + 1 + 2 + 2 && stats[6] == MemberStatus.online && stats[9] == Power.rage);
-    assert(partyMemberStatsFull(7, null, 0).body_ == [1, 7, 1, 0, 0, 0, 0]);
-    assert(partyMemberStatsFull(7, p.player, MemberStatus.online).body_.length == 2 + 4 + 1 + 2 + 2 + 1 + 2 + 2 + 2 + 2
-        + 4 + 4 + 2 + 1 + 4);
+    enum powerOffset = isWotlk ? 12 : isTbc ? 10 : 9;
+    assert(stats.length == powerOffset + 5 && stats[6] == MemberStatus.online && stats[powerOffset] == Power.rage);
+    const offline = partyMemberStatsFull(7, null, 0).body_;
+    static if (isWotlk)
+        assert(offline == [0, 1, 7, 1, 0, 0, 0, 0, 0]);
+    else static if (isTbc)
+        assert(offline == [1, 7, 1, 0, 0, 0, 0, 0]);
+    else
+        assert(offline == [1, 7, 1, 0, 0, 0, 0]);
+    assert(partyMemberStatsFull(7, p.player, MemberStatus.online).body_.length == (isWotlk ? 47 : isTbc ? 42 : 35));
 
-    p.player.values.set!UNIT_FIELD_AURA(1, 1243);
-    p.player.values.set!UNIT_FIELD_AURA(33, 164);
+    void show(uint slot, uint spell)
+    {
+        static if (isWotlk)
+        {
+            import dmangos.world.objects.shownauras : ShownAura;
+
+            p.player.values.showAura(slot, spell ? ShownAura(spell, 1) : ShownAura.init);
+        }
+        else
+            p.player.values.set!UNIT_FIELD_AURA(slot, spell);
+    }
+    show(1, 1243);
+    show(33, 164);
     const auraMask = GroupUpdate.auras | GroupUpdate.negativeAuras;
     const auras = partyMemberStats(p.player, auraMask, MemberStatus.online, (1UL << 1) | (1UL << 33)).body_;
-    assert(auras[6 .. $] == [2, 0, 0, 0, 219, 4, 2, 0, 164, 0]);
-    p.player.values.set!UNIT_FIELD_AURA(33, 0);
-    const cleared = partyMemberStats(p.player, GroupUpdate.negativeAuras, MemberStatus.online, 1UL << 33).body_;
-    assert(cleared[6 .. $] == [2, 0, 0, 0]);
+    show(33, 0);
+    const cleared = partyMemberStats(p.player, isTbc ? GroupUpdate.auras : GroupUpdate.negativeAuras,
+        MemberStatus.online, 1UL << 33).body_;
+    static if (isWotlk)
+    {
+        assert(auras[6 .. $] == [2, 0, 0, 0, 2, 0, 0, 0, 219, 4, 0, 0, 1, 164, 0, 0, 0, 1]);
+        assert(cleared[6 .. $] == [0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0]);
+    }
+    else static if (isTbc)
+    {
+        assert(auras[6 .. $] == [2, 0, 0, 0, 2, 0, 0, 0, 219, 4, 1, 164, 0, 1]);
+        assert(cleared[6 .. $] == [0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 1]);
+    }
+    else
+    {
+        assert(auras[6 .. $] == [2, 0, 0, 0, 219, 4, 2, 0, 164, 0]);
+        assert(cleared[6 .. $] == [2, 0, 0, 0]);
+    }
 }
 
 /// The groups write through the world's database as it is at each write: cluster fencing replaces it after the

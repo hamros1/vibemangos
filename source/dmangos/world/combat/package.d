@@ -608,12 +608,6 @@ bool isFacingFront(const Fighter self, const Fighter target) pure nothrow @nogc 
     return hasInArc(target.position, self.position) && hasInArc(self.position, target.position);
 }
 
-/// Facing the target, which faces away.
-bool isFacingBack(const Fighter self, const Fighter target) pure nothrow @nogc @safe
-{
-    return !hasInArc(target.position, self.position) && hasInArc(self.position, target.position);
-}
-
 /// The melee reach of the two: both reaches and the offset, at least `attackDistance`.
 float meleeReach(const Fighter self, const Fighter target) pure nothrow @nogc @safe
 {
@@ -1243,9 +1237,10 @@ MeleeDamage calculateMeleeDamage(const Fighter attacker, const Fighter victim, A
     case MeleeHitOutcome.crit:
         d.hitInfo |= HitInfo.criticalHit;
         d.targetState = VictimState.normal;
-        d.damage *= 2 * critVersusFactor(attacker, victim) * attacker.critDamage // double (the Slaying talents more)
+        const critMultiplier = 2 * critVersusFactor(attacker, victim) * attacker.critDamage
             * resilienceCritFactor(victim.resilience[type == AttackType.ranged ? 1 : 0])
             * (1 + victim.attackerCritDamage[type == AttackType.ranged ? 1 : 0] / 100.0f); // (2.4.3's 203, 204)
+        d.damage = cast(uint)(d.damage * critMultiplier);
         break;
     case MeleeHitOutcome.parry:
         d.targetState = VictimState.parry;

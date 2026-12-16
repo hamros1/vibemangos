@@ -27,6 +27,7 @@
 module dmangos.world.events.wareffort;
 
 import std.typecons : Yes;
+version (unittest) import std.algorithm.searching : startsWith;
 
 import core.time : Duration, minutes, MonoTime, msecs, seconds;
 import dmangos.world.session.opcodes : ChatType, Language, Opcode;
@@ -918,11 +919,6 @@ unittest
     WarEffort seen;
     other.call!(WarEffortHost.current)(WarEffortQuery(2), (WarEffort w) { seen = w; });
     assert(seen.phase == AqPhase.done && seen.killedBosses == 1 << Colossus.zora);
-}
-
-version (unittest) private bool startsWith(string s, string prefix) pure nothrow @nogc @safe
-{
-    return s.length >= prefix.length && s[0 .. prefix.length] == prefix;
 }
 
 // ---------------------------------------------------------------------------------------------------

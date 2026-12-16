@@ -66,7 +66,7 @@ final class Contacts
 {
     import dmangos.protocol.social : Friend, friendList, friendStatus, ignoreList;
     import dmangos.world.character : Character, PlayerDirectory;
-    import dmangos.world.core.context : WorldContext;
+    import dmangos.world.cluster.hooks : ClusterHooks;
     import dmangos.world.core.idsource : IdSource;
     import dmangos.world.core.worldenvironment : WorldEnvironment;
     import dmangos.world.session : Handles, WorldState;
@@ -74,16 +74,16 @@ final class Contacts
     private Character me;
 
     // What it uses of the world, handed at construction.
-    private WorldContext context;
+    private ClusterHooks cluster;
     private WorldEnvironment env;
     private IdSource ids;
     private PlayerDirectory players;
 
     ///
-    this(Character me, WorldContext context, WorldEnvironment env, IdSource ids, PlayerDirectory players)
+    this(Character me, ClusterHooks cluster, WorldEnvironment env, IdSource ids, PlayerDirectory players)
     {
         this.me = me;
-        this.context = context;
+        this.cluster = cluster;
         this.env = env;
         this.ids = ids;
         this.players = players;
@@ -297,8 +297,8 @@ final class Contacts
         foreach (session; players.onlinePlayers)
             if (session !is me && session.state !is null)
                 session.contacts.friendNews(me.state.guid, online, info);
-        if (context.cluster.announceFriendElsewhere !is null)
-            context.cluster.announceFriendElsewhere(me.state.guid, online, info.status, info.area, info.level, info.classId);
+        if (cluster.announceFriendElsewhere !is null)
+            cluster.announceFriendElsewhere(me.state.guid, online, info.status, info.area, info.level, info.classId);
     }
 
     /// A player came online or went offline: told if it is a friend of this one.

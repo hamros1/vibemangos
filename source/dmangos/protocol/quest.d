@@ -8,7 +8,7 @@ import dmangos.serialization;
 import dmangos.bytes : ByteWriter;
 import dmangos.protocol.packet : Packet;
 import dmangos.world.session.opcodes : Opcode;
-import dmangos.world.session.packets : GossipQuestItem;
+import dmangos.protocol.npc : GossipQuestItem;
 import dmangos.world.character.quests : Quest, questFlagAutoAccept, questFlagHiddenRewards, questObjectives,
     questRewardChoices, questRewards;
 import dmangos.world.data.worlddata : QuestPoi;

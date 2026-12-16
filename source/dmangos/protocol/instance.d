@@ -3,15 +3,11 @@
  */
 module dmangos.protocol.instance;
 
-import std.bitmanip : nativeToBigEndian, nativeToLittleEndian;
-import std.exception : enforce;
-
 import dmangos.bytes;
-import dmangos.protocol.packet : Packet, ServerPacket;
+import dmangos.protocol.packet : Packet;
 import dmangos.serialization;
 import dmangos.world.session.opcodes;
 import dmangos.clientversion : isTbc, isWotlk;
-import dmangos.world.session.packets; // the other groups' types
 
 /// One lockout in the Raid Info panel: a raid's, or (2.4.3) a heroic copy's.
 struct RaidLockout

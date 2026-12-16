@@ -273,15 +273,6 @@ int dmnav_mesh_add_tile(void* mesh, const unsigned char* data, int size)
     return 0;
 }
 
-// Removes the tile at (tileX, tileY), if there is one.
-void dmnav_mesh_remove_tile(void* mesh, int tileX, int tileY)
-{
-    dtNavMesh* m = static_cast<dtNavMesh*>(mesh);
-    const dtTileRef ref = m->getTileRefAt(tileX, tileY, 0);
-    if (ref)
-        m->removeTile(ref, nullptr, nullptr);
-}
-
 // A query over `mesh` (one per thread); null on failure.
 void* dmnav_query_create(void* mesh, int maxNodes)
 {

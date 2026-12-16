@@ -48,7 +48,10 @@ package(dmangos.world) template commandHandler(string name)
             dmangos.world.gm.instance, dmangos.world.gm.learn, dmangos.world.gm.quest, dmangos.world.gm.staff,
             dmangos.world.gm.ticket, dmangos.world.gm.waypoint, dmangos.world.gm.world, dmangos.world.gm.hardcore))
         static if (__traits(hasMember, m, name))
-            alias commandHandler = __traits(getMember, m, name);
+        {
+            static assert(__traits(getOverloads, m, name).length == 1, name ~ " must name one handler");
+            alias commandHandler = __traits(getOverloads, m, name)[0];
+        }
 }
 
 package(dmangos.world) string[] commandMethods(immutable(ChatCommand)[] table) pure @safe

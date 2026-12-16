@@ -1111,7 +1111,7 @@ unittest
     anduin.read();
     assert(inventory.equipped(equipmentSlotMainhand).guid == 500 && inventory[bag0, 23] is null);
     assert(db.itemRows[500].slot == equipmentSlotMainhand);
-    assert(character.values[PLAYER_VISIBLE_ITEM_1_0 + equipmentSlotMainhand * visibleItemStride] == itemSword);
+    assert(character.values[visibleItemEntry + equipmentSlotMainhand * visibleItemStride] == itemSword);
 
     // Jerky cannot be worn on the head.
     anduin.write(Opcode.CMSG_SWAP_INV_ITEM, ClientSwapInvItem(24, equipmentSlotHead));
@@ -1138,10 +1138,10 @@ unittest
 
     // Three thrown away, then the rest.
     const jerkyGuid = jerky.guid;
-    anduin.write(Opcode.CMSG_DESTROYITEM, ClientDestroyItem(bag0, 24, 3, [0, 0, 0]));
+    anduin.write(Opcode.CMSG_DESTROYITEM, ClientDestroyItem(bag0, 24, 3));
     anduin.read();
     assert(jerky.count == 7 && db.itemRows[jerkyGuid].count == 7);
-    anduin.write(Opcode.CMSG_DESTROYITEM, ClientDestroyItem(bag0, 24, 0, [0, 0, 0]));
+    anduin.write(Opcode.CMSG_DESTROYITEM, ClientDestroyItem(bag0, 24, 0));
     const destroyed = anduin.read();
     assert(inventory[bag0, 24] is null && jerkyGuid !in db.itemRows);
     assert(opcodesOf(destroyed).canFind!(op => op == Opcode.SMSG_UPDATE_OBJECT

@@ -3,14 +3,10 @@
  */
 module dmangos.protocol.unit;
 
-import std.bitmanip : nativeToBigEndian, nativeToLittleEndian;
-import std.exception : enforce;
-
 import dmangos.bytes;
 import dmangos.protocol.packet : Packet, ServerPacket;
 import dmangos.serialization;
 import dmangos.world.session.opcodes;
-import dmangos.world.session.packets; // the other groups' types
 
 /// `CMSG_STANDSTATECHANGE`
 struct ClientStandStateChange

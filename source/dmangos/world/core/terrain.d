@@ -217,16 +217,6 @@ final class GridMap
         return liquidMap[cx * liquidWidth + cy];
     }
 
-    /// The liquid flags of the cell (`MAP_LIQUID_TYPE_*`).
-    ubyte terrainType(float x, float y) const
-    {
-        if (liquidFlags is null)
-            return liquidGlobalFlags;
-        const lx = cast(int)(16 * (32 - x / sizeOfGrids)) & 15;
-        const ly = cast(int)(16 * (32 - y / sizeOfGrids)) & 15;
-        return liquidFlags[lx * 16 + ly];
-    }
-
     /**
      * Where a point at height `z` is relative to the liquid there.
      * `requiredType` (`MAP_LIQUID_TYPE_*` bits, 0 for any) narrows which liquids count.
