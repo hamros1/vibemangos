@@ -20,6 +20,14 @@ import dmangos.world.spells.ids : AuraType;
 import dmangos.world.creatures.creature : Creature;
 import dmangos.world.data.clientdata : ClientData, VehicleSeatEntry;
 import dmangos.world.spells : SpellInfo;
+
+/// Wrath's client picks this Opening spell for a lock of type Open From Vehicle.
+package(dmangos.world) enum uint openFromVehicle = 61_437;
+
+package(dmangos.world) bool canOpenFromVehicle(Character player)
+{
+    return isWotlk && ridden(player) !is null;
+}
 import dmangos.world.spells.auras : Aura;
 
 // `VehicleSeat.dbc`'s flags (the client's, baaronz/decomp): whoever sits there drives; may leave it; may switch to
@@ -101,6 +109,13 @@ bool boardVehicle(Character p, Creature vehicle, int wanted, const(SpellInfo)* s
             return false;
         p.mounting.dismount();
         sit(p, vehicle, seat, spell);
+        if (!p.state.knowsSpell(openFromVehicle))
+        {
+            import dmangos.protocol.packet : packet;
+            import dmangos.protocol.spell : ServerLearnedSpell;
+
+            p.deliver(packet(ServerLearnedSpell(openFromVehicle)));
+        }
         return true;
     }
     else
@@ -229,6 +244,13 @@ void leaveVehicle(Character p)
         if (vehicle !is null && p.pets.charmed is vehicle) // the driver: the vehicle is its own again
             p.pets.endCharm();
         passengerChanged(vehicle, p.state.guid, seat, boarded: false);
+        if (!p.state.knowsSpell(openFromVehicle))
+        {
+            import dmangos.protocol.packet : packet;
+            import dmangos.protocol.spell : ServerRemovedSpell;
+
+            p.deliver(packet(ServerRemovedSpell(openFromVehicle)));
+        }
     }
 }
 

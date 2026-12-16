@@ -35,6 +35,7 @@ struct Caster
     /// The unit casting: a player, or a creature (with its map).
     UnitRef unit;
     CreatureLore lore; // what it reaches of the world (client data, the groups ...)
+    package(dmangos.world) ubyte vehicleComboPoints;
 
     /// The player of `character`, on its map; none if it is not in the world.
     static Caster of(Character character)
@@ -527,7 +528,15 @@ struct Caster
         {
         case UnitKind.none: return 0;
         case UnitKind.player: return character.spells.effectAmount(spell, i);
-        case UnitKind.creature: return ai.effectAmount(spell, i);
+        case UnitKind.creature:
+            int amount = ai.effectAmount(spell, i);
+            if (vehicleComboPoints)
+            {
+                const rule = lore.scriptRuntime.rule(spell.id);
+                amount += cast(int)(spell.casting.pointsPerComboPoint[i] * vehicleComboPoints)
+                    + rule.vehicleComboBonusBeyondFirst[i] * (vehicleComboPoints - 1);
+            }
+            return amount;
         }
     }
 
@@ -535,14 +544,30 @@ struct Caster
     /// combo points; a pet's or a totem's owner's: Improved Succubus).
     int modDuration(const(SpellInfo)* spell, int ms)
     {
+        import dmangos.world.spells.casting : comboDuration;
         import dmangos.world.spells.modifiers : SpellModOp;
 
         final switch (kind)
         {
         case UnitKind.none: return ms;
         case UnitKind.player: return character.spells.modDuration(spell, ms);
-        case UnitKind.creature: return ms > 0 ? spellMod(SpellModOp.duration, spell, ms) : ms;
+        case UnitKind.creature:
+            if (vehicleComboPoints)
+                if (const entry = lore.clientData.spellDurations.lookup(spell.casting.durationIndex))
+                    ms = comboDuration(ms, entry.maximum, vehicleComboPoints);
+            return ms > 0 ? spellMod(SpellModOp.duration, spell, ms) : ms;
         }
+    }
+
+    package(dmangos.world) void addComboPointEffect(const(SpellInfo)* spell, ulong to, int amount, bool triggered)
+    {
+        if (auto player = character)
+        {
+            if (to != guid)
+                player.spells.combo.add(to, amount);
+        }
+        else if (ai !is null && !triggered)
+            ai.addVehicleCombo(spell, to, amount);
     }
 
     /// A log about `target` (it or another unit) for everyone who sees `target`, and for a player caster itself.

@@ -1,4 +1,4 @@
-/// Requests to cast the active pet or vehicle's spells. Part of Pets.
+/// A player's control of a possessed creature or vehicle and requests to cast its spells. Part of Pets.
 module dmangos.world.creatures.petspellorders;
 
 package mixin template PetSpellOrders()
@@ -14,6 +14,37 @@ package mixin template PetSpellOrders()
     import dmangos.world.session.opcodes : Opcode;
     import dmangos.world.spells.casting : SpellTargets, TargetFlags;
     import dmangos.world.vehicles.data : vehicleAimRange;
+
+    /// The unit the client moves while possessing a creature. Zero while the client moves its own player.
+    package(dmangos.world) ulong activeMover;
+    private bool driving; // the charm is a vehicle the player drives (`takeCharm`)
+
+    private void possessBegins(Creature creature)
+    {
+        import dmangos.protocol.movement : clientControlUpdate;
+        import dmangos.world.creatures.motion : stopMoving;
+
+        stopMoving(creature, me.map);
+        activeMover = creature.guid;
+        me.deliver(clientControlUpdate(creature.guid, enabled: true));
+        if (driving)
+            me.spells.combo.setVehicle(creature.guid);
+        else
+            me.spells.seeFrom(creature.guid);
+    }
+
+    private void possessEnds(Creature creature)
+    {
+        import dmangos.protocol.movement : clientControlUpdate;
+
+        activeMover = 0;
+        me.deliver(clientControlUpdate(creature.guid, enabled: false));
+        if (driving)
+            me.spells.combo.setVehicle(0);
+        else
+            me.spells.seeFrom(0);
+        driving = false;
+    }
 
     /// A pet's target, or the spot a driver aims its vehicle at.
     private void castOrdered(Creature pet, uint spell, ulong target, Position aimed = Position(float.nan))

@@ -1365,32 +1365,6 @@ final class Pets
         endCharm();
     }
 
-    /// The player takes control of `creature` (`TakePossessOf`): the client moves it and sees as it.
-    private void possessBegins(Creature creature)
-    {
-        import dmangos.world.creatures.motion : stopMoving;
-        stopMoving(creature, me.map);
-        activeMover = creature.guid;
-        me.deliver(imported!"dmangos.protocol.movement".clientControlUpdate(creature.guid, enabled: true));
-        if (!driving) // (a vehicle's driver sees through the client's vehicle camera)
-            me.spells.seeFrom(creature.guid);
-    }
-
-    /// ... and gives it back: the client moves the player again, and sees as it.
-    private void possessEnds(Creature creature)
-    {
-        activeMover = 0;
-        me.deliver(imported!"dmangos.protocol.movement".clientControlUpdate(creature.guid, enabled: false));
-        if (!driving)
-            me.spells.seeFrom(0);
-        driving = false;
-    }
-
-    /// The unit the client moves when it is not the player's own (a possessed creature); 0 for the player.
-    package(dmangos.world) ulong activeMover;
-
-    private bool driving; // the charm is a vehicle the player drives (`takeCharm`)
-
     /// The pet died: a demon goes back at once; a beast lies dead a while, a third of its happiness lost (not in a battleground).
     public void ownDied()
     {

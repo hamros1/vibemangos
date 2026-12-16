@@ -2,6 +2,8 @@
 module dmangos.world.creatures.castpower;
 
 import dmangos.clientversion : isWotlk;
+import dmangos.world.spells.combopoints : ComboPoints;
+import dmangos.world.spells.ids : ImplicitTarget;
 import dmangos.world.spells : SpellInfo;
 
 package mixin template CreatureCastPower()
@@ -29,6 +31,28 @@ package mixin template CreatureCastPower()
             return false;
         auto scripts = lore.scriptRuntime;
         return scripts !is null && scripts.rule(spell.id).paysVehicleEnergy;
+    }
+
+    private ComboPoints vehicleCombo(const(SpellInfo)* spell)
+    {
+        if (me.petOwner && spendsVehicleEnergy(spell))
+            if (auto driver = world_.unit(me.petOwner).session)
+                if (driver.pets.charmed is me)
+                    return driver.spells.combo;
+        return null;
+    }
+
+    private ubyte vehicleFinisherPoints(ComboPoints combos, const(SpellInfo)* spell, ulong target)
+    {
+        // A shield or group heal uses the current points, including when targeting the boss.
+        const on = spell.implicitTargetA[0] == ImplicitTarget.enemy ? target : 0;
+        return combos.forVehicle(me.guid, on);
+    }
+
+    package(dmangos.world) void addVehicleCombo(const(SpellInfo)* spell, ulong target, int value)
+    {
+        if (auto combos = vehicleCombo(spell))
+            combos.addForVehicle(me.guid, target, value);
     }
 
     private bool affords(const(SpellInfo)* spell)

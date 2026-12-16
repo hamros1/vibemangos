@@ -58,6 +58,7 @@ mixin template CreatureCasting()
     import dmangos.world.spells : SpellInfo;
     import dmangos.world.spells.spawning : groundedAt, ownersParty, totemRadius;
     import dmangos.world.spells.effects : countLanded, rollHit;
+    import dmangos.world.spells.combopoints : ComboPoints;
     import dmangos.world.combat.unit : combatRelations;
     import dmangos.world.objects.updatefields;
     import dmangos.world.creatures.npcdata : BroadcastText;
@@ -644,29 +645,8 @@ mixin template CreatureCasting()
         if (!triggered && spell.casting.preventionType == preventionSilence && spell.casting.school < schoolLockMs.length
                 && schoolLockMs[spell.casting.school] > 0)
             return refuse(SpellCastResult.notReady);
-        // `CAST_FORCE_TARGET_SELF`: the target casts it on itself (CMaNGOS's EventAI `DoCastSpellIfCan`: the
-        // caster is the target), triggered: a Death Talon Captain's Mark of Detonation on a player marks the player.
         if ((flags & castForceTargetSelf) && target && target != me.guid)
-        {
-            import dmangos.world.combat.unit : UnitKind;
-
-            auto other = world_.unit(target);
-            if (!other || !other.alive)
-                return refuse(SpellCastResult.badTargets);
-            if ((flags & castAuraNotPresent) && other.hasAuraOf(spell.id))
-                return refuse(SpellCastResult.dontReport);
-            if (other.kind == UnitKind.player)
-            {
-                other.session.spells.castForcedOnSelf(spell.id);
-                return true;
-            }
-            auto creature = world_.creatureAt(target);
-            auto map = world_;
-            if (creature is null || creature.ai is null || map is null)
-                return refuse(SpellCastResult.badTargets);
-            return creature.ai.castFor(spell.id, target, Yes.triggered) == ActionResult.ok
-                || refuse(creature.ai.castRefusal);
-        }
+            return (castRefusal = forceTargetCast(spell, target, flags)) == SpellCastResult.ok;
         const namedEffect = selectableNamedCreatureEffect(spell);
         auto context = lore;
         const namedObject = context !is null && context.remoteSpells.onlyNamedGameObjectEffects(spell);
@@ -708,6 +688,10 @@ mixin template CreatureCasting()
         }
         else if ((flags & castAuraNotPresent) && me.auras.find(spell.id) !is null)
             return refuse(SpellCastResult.dontReport);
+        if (!triggered && ComboPoints.usedBy(*spell))
+            if (auto combos = vehicleCombo(spell))
+                if (!vehicleFinisherPoints(combos, spell, target))
+                    return refuse(SpellCastResult.noComboPoints);
         if (!(flags & (castForceCast | castForceTargetSelf)) && !triggered)
         {
             if (!selectedChannelTarget && (other.replica !is null
@@ -1690,6 +1674,9 @@ mixin template CreatureCasting()
         with (s)
         {
             auto caster = spellCaster();
+            auto combos = takeMana && ComboPoints.usedBy(*spell) ? vehicleCombo(spell) : null;
+            if (combos !is null)
+                caster.vehicleComboPoints = vehicleFinisherPoints(combos, spell, target);
             const scriptAdjustsWeapon = lore !is null && lore.scriptRuntime.rule(spell.id).adjustsWeaponDamage;
             foreach (i; 0 .. 3)
             {
@@ -1710,6 +1697,8 @@ mixin template CreatureCasting()
                     applyEffect(caster, spell, i, guid, c, bounce > 0 ? cast(uint) bounce : 0);
                 }
             }
+            if (combos !is null && target !in missed)
+                combos.spendForVehicle(me.guid);
             return true;
         }
     }
@@ -1976,11 +1965,13 @@ mixin template CreatureCasting()
     }
 
     /// `SPELL_EFFECT_APPLY_AURA` by it at `guid` (`dmangos.world.spells.auraapplication.applyAura`).
-    package(dmangos.world) void auraOn(const(SpellInfo)* spell, size_t i, ulong guid, ubyte effects = 0, bool detached = false)
+    package(dmangos.world) void auraOn(const(SpellInfo)* spell, size_t i, ulong guid, ubyte effects = 0,
+        bool detached = false, ubyte vehicleComboPoints = 0)
     {
         import dmangos.world.spells.auraapplication : applyAura;
 
         auto caster = spellCaster();
+        caster.vehicleComboPoints = vehicleComboPoints;
         applyAura(caster, spell, i, guid == me.guid ? world_.unitOf(me) : world_.unit(guid), effects, detached);
     }
 

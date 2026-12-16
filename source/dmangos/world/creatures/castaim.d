@@ -11,6 +11,30 @@ mixin template CreatureCastAim()
 
     private Nullable!Position castAim; // a timed spell's destination, saved while it casts
 
+    // CAST_FORCE_TARGET_SELF: the target casts the spell on itself, such as a captain's Mark of Detonation.
+    private auto forceTargetCast(const(SpellInfo)* spell, ulong target, uint flags)
+    {
+        import dmangos.world.combat.unit : UnitKind;
+        import dmangos.world.creatures.eventai : castAuraNotPresent;
+        import dmangos.world.spells.casting : SpellCastResult;
+
+        auto other = world_.unit(target);
+        if (!other || !other.alive)
+            return SpellCastResult.badTargets;
+        if ((flags & castAuraNotPresent) && other.hasAuraOf(spell.id))
+            return SpellCastResult.dontReport;
+        if (other.kind == UnitKind.player)
+        {
+            other.session.spells.castForcedOnSelf(spell.id);
+            return SpellCastResult.ok;
+        }
+        auto creature = world_.creatureAt(target);
+        if (creature is null || creature.ai is null)
+            return SpellCastResult.badTargets;
+        return creature.ai.castFor(spell.id, target, Yes.triggered) == ActionResult.ok
+            ? SpellCastResult.ok : creature.ai.castRefusal;
+    }
+
     private SpellTargets targetsOf(ulong target)
     {
         SpellTargets t;

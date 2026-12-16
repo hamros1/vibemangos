@@ -860,7 +860,7 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
         if (p !is null)
             p.classRules.effectCustom = outerCustom;
     const value = p !is null ? p.spells.effectAmount(spell, i)
-        : c.custom.has(i) ? c.custom.values[i] : ai.effectAmount(spell, i);
+        : c.custom.has(i) ? c.custom.values[i] : caster.effectAmount(spell, i);
     final switch (effect) // every effect decided: done, or listed as not done below
     {
     case SpellEffect.schoolDamage: // SPELL_EFFECT_SCHOOL_DAMAGE
@@ -1053,10 +1053,8 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
     case SpellEffect.summonCritter: // SPELL_EFFECT_SUMMON_CRITTER: a companion; the same again sends it away
         p.spells.summonCompanion(spell, i);
         break;
-    case SpellEffect.addComboPoints: // SPELL_EFFECT_ADD_COMBO_POINTS: Sinister Strike, Claw: a player's only
-        // (CMaNGOS's `EffectAddComboPoints`: none for any other caster)
-        if (p !is null && target != caster.guid)
-            p.spells.combo.add(target, value);
+    case SpellEffect.addComboPoints:
+        caster.addComboPointEffect(spell, target, value, c.triggered);
         break;
     case SpellEffect.skinPlayerCorpse: // SPELL_EFFECT_SKIN_PLAYER_CORPSE: Remove Insignia, a dead enemy's
         p.spells.removeInsigniaEffect(c.targets);
@@ -1172,7 +1170,7 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
         if (p !is null)
             p.auras.applyAuraEffect(spell, i, target, c.auraEffects.get(target, 0));
         else
-            ai.auraOn(spell, i, target, c.auraEffects.get(target, 0), c.triggered);
+            ai.auraOn(spell, i, target, c.auraEffects.get(target, 0), c.triggered, caster.vehicleComboPoints);
         break;
     case SpellEffect.applyAreaAuraParty: // SPELL_EFFECT_APPLY_AREA_AURA_PARTY: on the caster, and from it on its party (`updateAreaAuras`)
     case SpellEffect.applyAreaAuraRaid: // 3.3.5a's SPELL_EFFECT_APPLY_AREA_AURA_RAID: the same, on its whole raid

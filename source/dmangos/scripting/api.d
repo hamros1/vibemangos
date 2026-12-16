@@ -1428,6 +1428,9 @@ struct SpellRule
     /// A player-driven vehicle pays this spell's energy cost from its own power.
     bool paysVehicleEnergy;
 
+    /// Amount added to each vehicle finisher effect for each point after the first.
+    int[3] vehicleComboBonusBeyondFirst;
+
     /// Effects whose explicit unit target was selected by a script, even when the data describes an area.
     ubyte explicitTargetEffects;
 

@@ -662,7 +662,10 @@ final class ObjectUse
         out int required, out int skillValue)
     {
         import dmangos.world.spells.casting : effectValue;
+        import dmangos.world.vehicles.vehicle : canOpenFromVehicle, openFromVehicle;
 
+        if (isWotlk && spell.id == openFromVehicle && (!lockId || !canOpenFromVehicle(me)))
+            return SpellCastResult.badTargets;
         if (!lockId)
             return SpellCastResult.ok;
         const lock = env.clientData.locks.lookup(lockId);

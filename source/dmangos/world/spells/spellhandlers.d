@@ -250,9 +250,8 @@ package(dmangos.world):
         const id = request.id;
         auto targets = request.targets;
         const spell = env.worldData.spells.spell(id);
-        import dmangos.world.spells.overridebars : overrideAllowsCast;
-        if (spell is null || spell.isPassive
-            || !overrideAllowsCast(env.clientData, me.state.values, id, me.state.knowsSpell(id)))
+        import dmangos.world.spells.overridebars : allowsClientCast;
+        if (spell is null || spell.isPassive || !allowsClientCast(me, id, targets.gameObject))
             return;
         if (me.hasPendingPlayerSpell())
             return deliverCastResult(id, SpellCastResult.spellInProgress, spell);

@@ -900,6 +900,7 @@ dmangos.scripting.api.SpellRule.spell variable k
 dmangos.scripting.api.SpellRule.summonAtNamedObject variable b
 dmangos.scripting.api.SpellRule.summonsWildCreature variable b
 dmangos.scripting.api.SpellRule.usesNamedObject variable b
+dmangos.scripting.api.SpellRule.vehicleComboBonusBeyondFirst variable G3i
 dmangos.scripting.api.SpellRule.wildObjectOffset variable G3f
 dmangos.scripting.api.StandState enum
 dmangos.scripting.api.StandState.custom enum member = cast(ubyte)9u

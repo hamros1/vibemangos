@@ -23,6 +23,8 @@ final class ComboPoints
     package(dmangos.world) ubyte spending;
 
     private bool droppingRetained; // the retaining auras go because the points changed: they keep their points
+    private ulong vehicle, vehicleTarget;
+    private ubyte vehiclePoints;
 
     ///
     this(Character me)
@@ -61,6 +63,38 @@ final class ComboPoints
         target = 0;
     }
 
+    package(dmangos.world) void setVehicle(ulong guid)
+    {
+        vehicle = guid;
+        vehicleTarget = 0;
+        vehiclePoints = 0;
+        send();
+    }
+
+    package(dmangos.world) ubyte forVehicle(ulong guid, ulong on)
+    {
+        return guid == vehicle && (!on || on == vehicleTarget) ? vehiclePoints : 0;
+    }
+
+    package(dmangos.world) void addForVehicle(ulong guid, ulong on, int count)
+    {
+        if (guid != vehicle || !on || count <= 0)
+            return;
+        const total = (on == vehicleTarget ? vehiclePoints : 0) + count;
+        vehicleTarget = on;
+        vehiclePoints = cast(ubyte)(total > 5 ? 5 : total);
+        send();
+    }
+
+    package(dmangos.world) void spendForVehicle(ulong guid)
+    {
+        if (guid != vehicle)
+            return;
+        vehiclePoints = 0;
+        vehicleTarget = 0;
+        send();
+    }
+
     /// A retaining aura ran out (`AURA_REMOVE_BY_EXPIRE`): the points it kept go.
     package(dmangos.world) void retainedExpired(int kept)
     {
@@ -85,12 +119,14 @@ final class ComboPoints
     /// Tells the client the points: 2.4.3 in a packet, 1.12 in the player's fields.
     private void send()
     {
+        const shownTarget = vehicle ? vehicleTarget : target;
+        const shownPoints = vehicle ? vehiclePoints : points;
         static if (isTbc)
-            me.deliver(updateComboPoints(target, points));
+            me.deliver(updateComboPoints(shownTarget, shownPoints));
         else
         {
-            me.state.values.set!PLAYER__FIELD_COMBO_TARGET(target);
-            me.state.values.setByte!PLAYER_FIELD_BYTES(1, points);
+            me.state.values.set!PLAYER__FIELD_COMBO_TARGET(shownTarget);
+            me.state.values.setByte!PLAYER_FIELD_BYTES(1, shownPoints);
             me.flushPlayerChanges();
         }
     }

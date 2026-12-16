@@ -52,3 +52,13 @@ package(dmangos.world) bool overrideAllowsCast(const ClientData client, const re
             return bar.spells[].canFind(id) || ((bar.flags & 0x4) && learned);
     return learned;
 }
+
+package(dmangos.world) bool allowsClientCast(imported!"dmangos.world.character".Character player, uint spell,
+    ulong gameObject)
+{
+    import dmangos.world.vehicles.vehicle : canOpenFromVehicle, openFromVehicle;
+
+    const known = isWotlk && spell == openFromVehicle
+        ? gameObject != 0 && canOpenFromVehicle(player) : player.state.knowsSpell(spell);
+    return overrideAllowsCast(player.env.clientData, player.state.values, spell, known);
+}
