@@ -300,6 +300,18 @@ final class Guardians
         return g;
     }
 
+    /// The ghoul that Raise Ally's `spell` makes of a dead ally at `at`, at this Death Knight's level; null if none.
+    package Creature risenAlly(const(SpellInfo)* spell, Position at)
+    {
+        import dmangos.world.core.defines : Power;
+
+        auto ghoul = makeGuardian(spell, cast(uint) spell.miscValue[0], at, me.state.level,
+            duration(*spell, env.clientData, me.state.level));
+        if (ghoul !is null)
+            ghoul.values.setByte!UNIT_FIELD_BYTES_0(3, Power.energy); // its claws cost energy
+        return ghoul;
+    }
+
     /// The guardian `guid` goes.
     private void unsummonGuardian(ulong guid)
     {

@@ -1018,7 +1018,7 @@ final class ClassRules
         enum ulong deathCoilFlag = 0x2000;
         enum uint deathCoilDamage = 47632, deathCoilHeal = 47633, deathGrip = 49576, deathGripJump = 49575,
             deathGripTaunt = 49560, lichborne = 49039, creatureTypeUndead = 6;
-        enum uint raiseDead = 46_584, hungeringCold = 49_203, hungeringColdIce = 51_209;
+        enum uint raiseDead = 46_584, raiseAlly = 61_999, hungeringCold = 49_203, hungeringColdIce = 51_209;
         if (spell.id == raiseDead)
             return i != 1 || raiseGhoul(spell); // (its dummy names the pet ghoul: the script effect does it all)
         if (spell.id == hungeringCold) // its dummy: the ice about the Death Knight
@@ -1028,6 +1028,12 @@ final class ClassRules
         }
         if (spell.id == 49_158 || (spell.id >= 51_325 && spell.id <= 51_328)) // Corpse Explosion's ranks
             return corpseExplosion(spell, i, target, value);
+        if (spell.id == raiseAlly)
+        {
+            if (auto ally = i == 0 && target ? me.melee.playerOnMap(target.combatGuid) : null)
+                ally.death.ghoulOffered(me.state.guid);
+            return true;
+        }
         if (!target || spell.effect[i] != SpellEffect.dummy)
             return false;
         enum ulong pestilenceFlag = 0x1_0000_0000_0000;

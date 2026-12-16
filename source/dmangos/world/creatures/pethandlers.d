@@ -1124,9 +1124,12 @@ final class Pets
             timedLeftMs = timedMs;
     }
 
-    /// Each tick: a timed pet's time runs; at its end it goes, unsaved.
+    /// Each tick: a timed pet's time runs; at its end it goes, unsaved. Raise Ally's ghoul gone (its time up, its Death
+    /// Knight away): the dead player is itself again.
     package(dmangos.world) void updateTimedPet(Duration elapsed)
     {
+        if (playsGhoul && me.map.findObject(charmed_.guid) !is charmed_)
+            endCharm();
         if (timedLeftMs <= 0)
             return;
         if (pet_ is null)
@@ -1355,6 +1358,35 @@ final class Pets
         if (auto aura = keepAura ? null : creature.auras.find(charmSpell))
             if (aura.caster == me.state.guid)
                 creature.loseAura(aura);
+    }
+
+    private enum uint raiseAllyGhoul = 46_619; /// the summon of 3.3.5a's Raise Ally
+
+    /// Whether this dead player plays the ghoul a Raise Ally made of it.
+    package(dmangos.world) @property bool playsGhoul() const
+    {
+        return charmed_ !is null && charmSpell == raiseAllyGhoul;
+    }
+
+    /// The dead player accepts Death Knight `knight`'s Raise Ally: the ghoul rises where it lies, and it plays it
+    /// ("The player will have control over the Ghoul").
+    package(dmangos.world) void playGhoulOf(ulong knight)
+    {
+        auto owner = me.melee.playerOnMap(knight);
+        const spell = env.worldData.spells.spell(raiseAllyGhoul);
+        if (owner is null || spell is null || playsGhoul)
+            return;
+        takeCharm(owner.guardians.risenAlly(spell, me.state.position), spell, possess: true);
+    }
+
+    /// It comes back to life or releases its spirit: its ghoul goes.
+    package(dmangos.world) void leaveGhoul()
+    {
+        if (!playsGhoul)
+            return;
+        const ghoul = charmed_.guid;
+        endCharm();
+        me.map.removeObject(ghoul);
     }
 
     /// Release control while both the player and the native creature are still here.

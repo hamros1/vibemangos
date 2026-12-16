@@ -547,7 +547,9 @@ package(dmangos.world):
         if (!needsEnemy && !needsUnit)
             return SpellCastResult.ok;
         // A resurrection: at a dead player (or its corpse, which stands for it), never the living.
-        const raising = spell.hasEffect(SpellEffect.resurrect) || spell.hasEffect(SpellEffect.resurrectNew);
+        enum uint raiseAlly = 61_999;
+        const raising = spell.hasEffect(SpellEffect.resurrect) || spell.hasEffect(SpellEffect.resurrectNew)
+            || (isWotlk && spell.id == raiseAlly);
         ulong unitTarget = targets.unit;
         bool atCorpse;
         Position corpseAt;

@@ -320,6 +320,7 @@ package(dmangos.world):
     {
         if (me.state.deathState != DeathState.corpse)
             return;
+        me.pets.leaveGhoul();
         buildPlayerRepop();
         repopAtGraveyard();
     }
@@ -625,6 +626,7 @@ package(dmangos.world):
     private uint resurrectMap;
     private Position resurrectAt;       /// where the offer brings it: beside the one who made it
     private uint resurrectHealth, resurrectMana;
+    private bool resurrectAsGhoul;      /// the offer is Raise Ally's: not life, but its ghoul to play
 
     /**
      * Another's resurrection spell would bring this dead player back (`SMSG_RESURRECT_REQUEST`): remembered
@@ -642,7 +644,17 @@ package(dmangos.world):
         resurrectAt = at;
         resurrectHealth = health;
         resurrectMana = mana;
+        resurrectAsGhoul = false;
         me.deliver(resurrectRequest(caster, casterName, waitForTimer));
+    }
+
+    /// 3.3.5a's Raise Ally of Death Knight `caster` at this player, dead where it fell: if it accepts, it plays a ghoul.
+    package(dmangos.world) void ghoulOffered(ulong caster)
+    {
+        if (me.state is null || me.state.deathState != DeathState.corpse || resurrectBy || me.pets.playsGhoul)
+            return;
+        resurrectRequested(caster, me.state.mapId, me.state.position, 0, 0, false);
+        resurrectAsGhoul = resurrectBy == caster;
     }
 
     /**
@@ -695,6 +707,8 @@ package(dmangos.world):
         if (from != resurrectBy || from == 0)
             return;
         resurrectBy = 0;
+        if (resurrectAsGhoul)
+            return me.pets.playGhoulOf(from);
         const health = resurrectHealth, mana = resurrectMana;
         if (resurrectMap == me.state.mapId)
             me.travel.teleportTo(resurrectMap, Position(resurrectAt.x, resurrectAt.y, resurrectAt.z, me.state.position.orientation));
@@ -712,6 +726,7 @@ package(dmangos.world):
     /// Resurrects the player: alive, the ghost aura gone, with `restore` of its health, mana and energy (no rage).
     public void bringBack(float restore)
     {
+        me.pets.leaveGhoul();
         me.state.deathState = DeathState.alive;
         me.state.values.set!PLAYER_SELF_RES_SPELL(0u);
         deathTimer = 0;

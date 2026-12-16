@@ -2290,7 +2290,8 @@ package(dmangos.world):
                 // (CMaNGOS's `CanAssistSpell`: Power Word: Shield, Healing Wave at any friend); Chain Heal jumps on
                 // to the most hurt friends near.
                 const target = c.targets.unit ? c.targets.unit : me.state.guid;
-                if (target != me.state.guid && !targeting.assistable(target))
+                if (target != me.state.guid && !targeting.assistable(target)
+                    && !(reachesTheDead(*spell) && targeting.assistableBody(target))) // (Raise Ally: a dead one)
                     return false;
                 targets = [target];
                 if (a == ImplicitTarget.unitFriendChainHeal && spell.casting.chainTarget[i] > 1)
