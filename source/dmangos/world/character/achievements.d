@@ -21,7 +21,7 @@
  */
 module dmangos.world.character.achievements;
 
-import std.algorithm.comparison : max;
+import std.algorithm.comparison : max, min;
 
 import dmangos.world.data.clientdata : AchievementCriteriaEntry, AchievementEntry, ClientData;
 import dmangos.clientversion : isWotlk;
@@ -131,6 +131,7 @@ enum uint statisticsCategory = 1;
 final class AchievementIndex
 {
     const(AchievementCriteriaEntry)*[][uint] byType;  /// tracked criteria, by type
+    const(AchievementCriteriaEntry)*[] byState; /// those the player's state decides, a type's together
     const(AchievementCriteriaEntry)*[][uint] ofAchievement; /// every criterion, by its achievement
     const(AchievementEntry)*[] earnable; /// the achievements that may be earned here
     bool[uint] statistics; /// the statistics (achievements never earned, whose criteria count on)
@@ -171,6 +172,9 @@ final class AchievementIndex
                 continue;
             byType[c.type] ~= &c;
         }
+        foreach (type, list; byType)
+            if (!countedAsTheyHappen(type))
+                byState ~= list;
     }
 
     /// The criteria an achievement counts: its own, or those of the one it shares.
@@ -232,12 +236,14 @@ final class Achievements
     private ulong[uint] counters;  /// criterion → counter
     private uint[uint] moved;      /// criterion → unix time
     private bool loaded;
-    private uint sinceScan;
+    private size_t nextCriterion; // of `AchievementIndex.byState`, where the scan goes on
+    private ulong scanDebt;       // the part of a criterion's check left over from the last update, in milliseconds
     private size_t questCount; // (a scan's)
     private ulong[uint] skillLineSpells; // (a scan's: spells known by skill line)
     private ulong[int] questsByZone; // (a scan's: quests done, by their zone; null till counted)
+    private uint[uint] itemsOwned; // (a scan's: the items carried and banked, by entry; null till counted)
 
-    /// The scan of the criteria the player's state decides, each so often.
+    /// The criteria the player's state decides are all scanned once in this time, some of them each update.
     enum uint scanMs = 5000;
 
     ///
@@ -271,7 +277,7 @@ final class Achievements
         counters = records.counters;
         moved = records.moved;
         loaded = true;
-        scan(announce: false);
+        scan(index.byState, announce: false);
     }
 
     /// Whether this character earned `id`.
@@ -290,14 +296,26 @@ final class Achievements
             progress ~= CriterionProgress(id, counter, packedTime(moved.get(id, 0)));
     }
 
-    /// Each update: the state's criteria, every `scanMs`.
+    /// Each update: the share of the state's criteria that `elapsedMs` is of `scanMs`.
     void update(uint elapsedMs)
     {
-        sinceScan += elapsedMs;
-        if (!loaded || sinceScan < scanMs)
+        if (!loaded)
             return;
-        sinceScan = 0;
-        scan(announce: true);
+        const all = index.byState;
+        scanDebt += ulong(elapsedMs) * all.length;
+        const due = min(scanDebt / scanMs, all.length);
+        scanDebt %= scanMs;
+        if (!due)
+            return;
+        const end = min(nextCriterion + due, all.length);
+        scan(all[nextCriterion .. end], announce: true);
+        const rest = due - (end - nextCriterion);
+        nextCriterion = end == all.length ? 0 : end;
+        if (rest)
+        {
+            scan(all[0 .. rest], announce: true);
+            nextCriterion = rest;
+        }
     }
 
     /// A creature of `entry` killed with the player's credit, in a heroic (or 25-player) instance or not.
@@ -488,8 +506,8 @@ final class Achievements
         return done >= (a.minimumCriteria ? a.minimumCriteria : criteria.length);
     }
 
-    // The criteria the player's state decides.
-    private void scan(bool announce)
+    // `criteria` of those the player's state decides.
+    private void scan(const(AchievementCriteriaEntry*)[] criteria, bool announce)
     {
         auto player = holder.state;
         if (player is null)
@@ -498,18 +516,35 @@ final class Achievements
         questCount = questCount.max;
         skillLineSpells = null;
         questsByZone = null;
-        foreach (type, list; index.byType)
+        itemsOwned = null;
+        foreach (c; criteria)
         {
-            if (countedAsTheyHappen(type))
-                continue;
-            foreach (c; list)
-                if (mayCount(c.achievement) && meets(c, CountedOn.init) && progress(c, stateOf(player, c), announce))
-                    touched[c.achievement] = true;
+            // (most are for what the player has not begun: the cheapest question first)
+            const value = stateOf(player, c);
+            if (value && value > counters.get(c.id, 0) && mayCount(c.achievement) && meets(c, CountedOn.init)
+                    && progress(c, value, announce))
+                touched[c.achievement] = true;
         }
         if (!announce) // at login, those met already but not yet earned
             foreach (ref a; index.earnable)
                 touched[a.id] = true;
         settle(touched, announce);
+    }
+
+    // How many of item `entry` the player carries or has banked.
+    private uint owned(PlayerState player, uint entry)
+    {
+        import dmangos.world.character.inventory : Item;
+
+        if (player.inventory is null)
+            return 0;
+        if (itemsOwned is null)
+        {
+            itemsOwned[0] = 0; // (counted)
+            player.inventory.countWhere((const Item item) { itemsOwned[item.entry] += item.count; return false; },
+                inBank: true);
+        }
+        return itemsOwned.get(entry, 0);
     }
 
     // What the player's state gives a criterion's counter.
@@ -539,7 +574,7 @@ final class Achievements
         case CriteriaType.learnSpell:
             return player.knowsSpell(c.asset) ? 1 : 0;
         case CriteriaType.ownItem:
-            return player.inventory is null ? 0 : player.inventory.count(c.asset, true);
+            return owned(player, c.asset);
         case CriteriaType.gainReputation:
             return player.reputation is null ? 0 : cast(ulong) max(0, player.reputation.standingWith(c.asset));
         case CriteriaType.exaltedReputations:
