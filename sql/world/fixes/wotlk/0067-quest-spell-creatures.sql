@@ -43,6 +43,9 @@ INSERT IGNORE INTO event_script (event_id, script_name) VALUES
 DELETE FROM creature_ai_event WHERE creature_def_id IN (23957, 23972, 24210, 24464, 24797, 25316, 25724, 25761, 25784,
     26127, 26237, 26299, 27959, 29655);
 
+-- The Re-Cursive injection's and the soulcatcher's scripts give the credit and take the dead mechagnome.
+DELETE FROM creature_ai_event WHERE creature_def_id = 25814 AND event_type = 8 AND event_param_1 IN (45980, 46485);
+
 -- Plagued Blood Explosion and Thunderclap, on the bar of the player who steers the abomination.
 INSERT IGNORE INTO creature_def_spells (creature_def_id, set_id, spell_1, spell_2) VALUES (23575, 0, 42166, 61359);
 

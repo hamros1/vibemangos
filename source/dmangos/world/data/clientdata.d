@@ -1472,9 +1472,13 @@ final class ClientData
             data.tables = GameTables.load(dir);
         data.tables.scalingDistributions = data.scalingStatDistributions.rows;
         data.tables.scalingValues = data.scalingStatValues.rows;
-        data.loadCoefficients(buildPath(dataDir, "coefficients.csv"));
-        data.loadInstanceResets(buildPath(dataDir, "instance-resets.csv"));
-        data.loadProcs(buildPath(dataDir, "procs.csv"));
+        // (3.3.5a's own client data has the coefficients and the resets, the world database its procs)
+        static if (!isWotlk)
+        {
+            data.loadCoefficients(buildPath(dataDir, "coefficients.csv"));
+            data.loadInstanceResets(buildPath(dataDir, "instance-resets.csv"));
+            data.loadProcs(buildPath(dataDir, "procs.csv"));
+        }
         data.loadSpellMasks(buildPath(dataDir, "spell-masks.csv"));
         data.loadForeverIds(buildPath(dataDir, "forever-ids.csv"));
         data.loadExtraOverrides(buildPath(dataDir, "overrides.csv"));
