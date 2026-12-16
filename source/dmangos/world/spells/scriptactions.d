@@ -554,7 +554,14 @@ mixin template SpellScriptActions()
 
     ActionResult hostSignalDungeonFrom(EntityRef from, uint id, int value)
     {
-        auto h = dmangos.world.spells.scriptactions.creatureHost(scriptWorld(), from);
+        auto map = scriptWorld();
+        if (from.isPlayer && map !is null)
+            if (auto player = map.unit(from.guid).session)
+            {
+                player.scriptHooks.hostSignalDungeon(id, value);
+                return ActionResult.ok;
+            }
+        auto h = dmangos.world.spells.scriptactions.creatureHost(map, from);
         if (h is null)
             return ActionResult.notHere;
         h.hostSignalDungeon(id, value);

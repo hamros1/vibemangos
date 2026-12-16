@@ -219,6 +219,38 @@ package(dmangos.world) bool namedCreatureCenter(const ref SpellInfo spell, size_
     return client.isValidMapCoord(map, center.x, center.y, center.z, center.orientation);
 }
 
+/// A creature's spell script can select nearby targets for an effect resolved on this node.
+package(dmangos.world) ulong[] localScriptDestinationTargets(Map map, Position caster, const ClientData client,
+    const WorldData data, const ref SpellInfo spell, size_t effect, const SpellTargets aim, const(uint)[] entries,
+    bool scripted)
+{
+    const shape = namedCreatureShape(spell, effect);
+    if ((!entries.length && !scripted) || shape != ImplicitTarget.enumUnitsScriptAoeAtDestLoc)
+        return null;
+    const database = spell.id in data.spellTargets;
+    const usesAim = spell.implicitTargetA[effect] != ImplicitTarget.locationCasterDest;
+    Position center;
+    if (!namedCreatureCenter(spell, effect, client, map.id, caster, database, usesAim ? &aim : null, center))
+        return null;
+    const reach = radius(spell, effect, client);
+    const dead = data.spellScriptDeadTargets.get(spell.id, null);
+    ulong[] reached;
+    if (!entries.length)
+    {
+        foreach (unit; map.playersNear(center, reach))
+            if (unit.alive)
+                reached ~= unit.combatGuid;
+        foreach (unit; map.creaturesNear(center, reach))
+            if (unit.alive)
+                reached ~= unit.guid;
+        return reached;
+    }
+    foreach (unit; namedCreaturesInArea(map, center, reach, entries, acrossNodes: false,
+        maxTargets: spell.casting.maxAffectedTargets, shape: shape, cone: 0, dead: dead))
+        reached ~= unit.combatGuid;
+    return reached;
+}
+
 /**
  * How wide spell `spell`'s cone is, in degrees (`spell_cone`, by its first rank; negative: behind the caster): every
  * cone a spell targets, a player's (Cone of Cold) or a creature's (a breath), is this wide. Classic's default is a

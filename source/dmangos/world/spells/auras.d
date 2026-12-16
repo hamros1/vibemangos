@@ -859,6 +859,10 @@ struct AuraSet
                 case AuraType.modMeleeRangedHaste, AuraType.hasteAll:
                     apply(amount);
                     break;
+                case AuraType.modCombatSpeed:
+                    static if (isWotlk)
+                        apply(amount);
+                    break;
                 case AuraType.hasteRanged:
                     if (attackType == 2)
                         apply(amount);
@@ -915,7 +919,8 @@ struct AuraSet
             foreach (i; 0 .. 3)
                 // (2.4.3's `HASTE_SPELLS` and `HASTE_ALL` too: Curse of Tongues, Slow)
                 if ((aura.effects & (1 << i)) && (aura.type(i) == AuraType.modCastingSpeed
-                        || aura.type(i) == AuraType.hasteSpells || aura.type(i) == AuraType.hasteAll))
+                        || aura.type(i) == AuraType.hasteSpells || aura.type(i) == AuraType.hasteAll
+                        || (isWotlk && aura.type(i) == AuraType.modCombatSpeed)))
                 {
                     const a = aura.amount[i] * cast(int) aura.stacks;
                     factor *= a > 0 ? 100.0f / (100 + a) : (100.0f - a) / 100;

@@ -1,16 +1,17 @@
-/// Icecrown Citadel (map 631). The lower spire and its first encounter.
+/// Icecrown Citadel (map 631), its lockout, and the Lower Spire.
 module dmangos.content.icecrown;
 
 import dmangos.clientversion : isWotlk;
 import dmangos.scripting;
 import dmangos.scripting.encounter : between, retry;
-import dmangos.scripting.state : appended;
+import dmangos.scripting.state : appended, AppendedSince;
 
 static if (isWotlk)
 {
     package import dmangos.content.icecrowngunship : gunshipState;
     import dmangos.content.icecrowngunship : GunshipBattle, GunshipStep, gunshipDocked, gunshipFreeze, gunshipLaunch,
         gunshipOffering;
+    import dmangos.content.icecrownplagueworks : Plagueworks, PlagueStep;
 
     private enum uint npcMarrowgar = 36_612, npcColdflame = 36_672;
     private enum uint marrowgarEntrance = 201_857, icewallWest = 201_910, icewallEast = 201_911;
@@ -19,8 +20,9 @@ static if (isWotlk)
     private enum uint deathbringer = 37_813, hordeAtTheRise = 37_187, allianceAtTheRise = 37_200;
     private immutable uint[4] deathbringerCaches = [202_239, 202_240, 202_238, 202_241];
     private enum uint lightTransporter = 202_242, rampartTransporter = 202_243, oratoryTransporter = 202_245,
-        riseTransporter = 202_244;
+        riseTransporter = 202_244, spireTransporter = 202_235;
     private enum uint lightTeleport = 70_781, rampartTeleport = 70_857, oratoryTeleport = 70_856, riseTeleport = 70_858;
+    private enum uint spireTeleport = 70_859, frostTrap = 37_744, coldflameJets = 70_460;
     private enum uint transporterLocked = 0x10, transporterText = 15_221;
     private enum uint boneSlice = 69_055, boneSlice25 = 70_814, boneStorm = 69_076, icePulse = 69_147;
     private enum uint spikes = 69_057, spikes25 = 70_826, spikesHeroic = 72_088, spikes25Heroic = 72_089;
@@ -34,6 +36,8 @@ static if (isWotlk)
         saurfangIntroOffered = tag!"icecrown.saurfang_offering";
     private enum Tag
         marrowgarGreeting = tag!"icecrown.marrowgar_greeting", sliceSoak = tag!"icecrown.marrowgar_slice_soak";
+    private enum Tag beginJets = tag!"icecrown.begin_jets", finishJets = tag!"icecrown.finish_jets",
+        jetsLive = tag!"icecrown.jets_live", spireUnlocked = tag!"icecrown.spire_unlocked";
 
     immutable SpellRule[] spellRules = [
         SpellRule(boneStorm, pulsesOnCreature: true),
@@ -57,10 +61,17 @@ static if (isWotlk)
         @transient EntityRef lightPad, rampartPad, oratoryPad, risePad;
         @appended bool gunshipDefeated, armorySpawned;
         @appended bool saurfangDefeated;
+        @AppendedSince(2) ubyte plagueValves;
+        @AppendedSince(2) bool clearedJets;
         @transient GunshipBattle gunship;
         @transient Schedule!GunshipStep gunshipSteps;
         @transient EntityRef saurfang, saurfangDoor, riseEnvoy;
         @transient EncounterState saurfangStatus;
+        @transient Plagueworks plagueworks;
+        @transient Schedule!PlagueStep plagueSteps;
+        @transient EntityRef spirePad;
+        @transient EntityRef[] jetTraps;
+        @transient bool jetsStarted;
 
         void on(ref InstanceContext copy, const ref Restored e)
         {
@@ -73,6 +84,7 @@ static if (isWotlk)
             else if (deathwhisper == EncounterState.inProgress)
                 deathwhisper = EncounterState.notStarted;
             saurfangDefeated |= copy.entryKilled(deathbringer);
+            plagueworks.restored(copy);
             if (armorySpawned)
                 copy.waitForPlayer();
         }
@@ -85,6 +97,9 @@ static if (isWotlk)
                 lady = e.creature;
             if (e.creature.entry == deathbringer && !e.summoned)
                 saurfang = e.creature;
+            plagueworks.loaded(copy, e, plagueValves);
+            if (e.creature.entry == frostTrap && !e.summoned && !clearedJets)
+                rememberTrap(copy, e.creature);
         }
 
         void on(ref InstanceContext copy, const ref PlayerEntered e)
@@ -118,6 +133,7 @@ static if (isWotlk)
 
         void on(ref InstanceContext copy, const ref PlayerDied e)
         {
+            plagueworks.playerDied(copy, plagueValves, plagueSteps);
             if (saurfang && saurfangStatus == EncounterState.inProgress)
                 copy.signal(saurfang, saurfangPlayerDied, cast(int) e.player.guid);
         }
@@ -133,6 +149,7 @@ static if (isWotlk)
 
         void on(ref InstanceContext copy, const ref CreatureDied e)
         {
+            plagueworks.finishWave(copy, plagueValves);
             if (gunship.creatureDied(copy, gunshipSteps, e.creature))
             {
                 gunshipDefeated = true;
@@ -146,8 +163,14 @@ static if (isWotlk)
             gunship.run(copy, gunshipSteps, step);
         }
 
+        void on(ref InstanceContext copy, PlagueStep step)
+        {
+            plagueworks.run(copy, plagueSteps, plagueValves, step);
+        }
+
         void on(ref InstanceContext copy, const ref ObjectLoaded e)
         {
+            plagueworks.loaded(copy, e, plagueValves);
             switch (e.object.entry)
             {
             case marrowgarEntrance: doors[0] = e.object; break;
@@ -160,6 +183,7 @@ static if (isWotlk)
             case rampartTransporter: rampartPad = e.object; break;
             case oratoryTransporter: oratoryPad = e.object; break;
             case riseTransporter: risePad = e.object; break;
+            case spireTransporter: spirePad = e.object; break;
             default: return;
             }
             updateDoors(copy);
@@ -183,6 +207,7 @@ static if (isWotlk)
             updateTransporter(copy, oratoryPad, marrowgar == EncounterState.done);
             updateTransporter(copy, rampartPad, deathwhisper == EncounterState.done);
             updateTransporter(copy, risePad, gunship.finalDock);
+            updateTransporter(copy, spirePad, clearedJets);
         }
 
         private void updateTransporter(ref InstanceContext copy, EntityRef pad, bool available)
@@ -195,6 +220,25 @@ static if (isWotlk)
 
         void on(ref InstanceContext copy, const ref Signal e)
         {
+            if (plagueworks.signaled(copy, e, plagueValves, plagueSteps))
+                return;
+            if (e.id == beginJets && saurfangDefeated && !jetsStarted && !clearedJets)
+            {
+                jetsStarted = true;
+                foreach (trap; jetTraps)
+                    startTrap(copy, trap);
+                return;
+            }
+            if (e.id == finishJets && jetsStarted && !clearedJets)
+            {
+                clearedJets = true;
+                foreach (trap; jetTraps)
+                    copy.signal(trap, finishJets);
+                jetTraps = null;
+                updateTransporter(copy, spirePad, available: true);
+                copy.checkpoint();
+                return;
+            }
             if (e.id == gunshipLaunch)
             {
                 if (deathwhisper == EncounterState.done && !gunshipDefeated)
@@ -275,11 +319,90 @@ static if (isWotlk)
                 copy.answer(saurfangDefeated ? EncounterState.done : saurfangStatus);
             else if (e.id == saurfangIntroOffered)
                 copy.answer(e.from == riseEnvoy && mayStartSaurfang());
+            else if (e.id == jetsLive)
+                copy.answer(jetsStarted && !clearedJets);
+            else if (e.id == spireUnlocked)
+                copy.answer(clearedJets ? EncounterState.done : EncounterState.notStarted);
+            else
+                plagueworks.asked(copy, e, plagueValves);
+        }
+
+        private void rememberTrap(ref InstanceContext copy, EntityRef trap)
+        {
+            import std.algorithm.searching : canFind;
+
+            if (jetTraps.canFind(trap))
+                return;
+            jetTraps ~= trap;
+            if (jetsStarted)
+                startTrap(copy, trap);
+        }
+
+        private void startTrap(ref InstanceContext copy, EntityRef trap)
+        {
+            // The original traps are paired across the hall. Each loaded trap keeps the same side's phase.
+            Location at;
+            if (copy.locationOf(trap, at))
+                copy.signal(trap, beginJets, at.y > 2769.23f ? 1 : 11);
         }
 
         private bool mayStartSaurfang() const
         {
             return gunship.finalDock && saurfang && !saurfangDefeated && saurfangStatus == EncounterState.notStarted;
+        }
+    }
+
+    @areaTrigger("icecrown_rise_portal")
+    struct RisePortal
+    {
+        void on(ref AreaTriggerContext at, const ref TriggerEntered e)
+        {
+            at.consume();
+            if (at.askDungeon(saurfangState) != EncounterState.done || at.inCombat(e.player))
+                return;
+            at.signalDungeon(beginJets);
+            at.teleport(e.player, Location(4126.35f, 2769.23f, 350.963f));
+        }
+    }
+
+    @areaTrigger("icecrown_clear_coldflame_jets")
+    struct ClearColdflameJets
+    {
+        void on(ref AreaTriggerContext at, const ref TriggerEntered e)
+        {
+            at.signalDungeon(finishJets);
+        }
+    }
+
+    @creature("npc_wrath_frost_freeze_trap")
+    struct FrostFreezeTrap
+    {
+        enum Step : ubyte { ignite, extinguish }
+        Schedule!Step steps;
+
+        void on(ref CreatureContext me, const ref Signal e)
+        {
+            if (e.id == beginJets)
+                steps.every(Step.ignite, e.value.seconds, 22.seconds);
+            else if (e.id == finishJets)
+                stop(me);
+        }
+
+        void on(ref CreatureContext me, Step step)
+        {
+            if (step == Step.ignite && me.askDungeon(jetsLive))
+            {
+                me.castSelf(coldflameJets, triggered: true);
+                steps.after(Step.extinguish, 10.seconds);
+            }
+            else
+                me.removeAura(me.self, coldflameJets);
+        }
+
+        private void stop(ref CreatureContext me)
+        {
+            steps.clear();
+            me.removeAura(me.self, coldflameJets);
         }
     }
 
@@ -334,11 +457,12 @@ static if (isWotlk)
             Destination(oratoryTransporter, oratoryTeleport, marrowgarState, "Oratory of the Damned"),
             Destination(rampartTransporter, rampartTeleport, deathwhisperState, "Rampart of Skulls"),
             Destination(riseTransporter, riseTeleport, gunshipDocked, "Deathbringer's Rise", 1),
+            Destination(spireTransporter, spireTeleport, spireUnlocked, "Upper Spire"),
         ];
     }
 
     @spell("spell_icecrown_scourge_transporter")
-    @spellIds(lightTeleport, oratoryTeleport, rampartTeleport, riseTeleport)
+    @spellIds(lightTeleport, oratoryTeleport, rampartTeleport, riseTeleport, spireTeleport)
     struct TransporterSpell
     {
         void on(ref SpellContext s, const ref CastChecked e)

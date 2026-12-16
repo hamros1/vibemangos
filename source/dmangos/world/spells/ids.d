@@ -515,7 +515,7 @@ enum AuraType : uint
     convertRune = 249, // SPELL_AURA_CONVERT_RUNE (3.3.5a's: Blood Tap)
     modIncreaseHealth2 = 250,
     modEnemyDodge = 251,
-    n252 = 252,
+    modCombatSpeed = 252, /// 3.3.5a: a shared cast and attack speed modifier (Malleable Goo).
     modBlockCritChance = 253, /// 3.3.5a: a chance a block stops twice as much (Critical Block)
     modDisarmOffhand = 254, /// 3.3.5a: its off hand (and shield) taken (Dismantle)
     modMechanicDamageTakenPercent = 255, /// 3.3.5a: damage taken from spells of a mechanic (Mangle's bleeds)

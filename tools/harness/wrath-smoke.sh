@@ -9,9 +9,12 @@ mkdir -p "$output"
 with_build_lock make -s -C thirdparty
 mapfile -t sources < <(rg --files source -g '*.d' -g '!**/main.d' -g '!**/world/tests/**' -g '!**/testrunner.d' | sort)
 flags=(-version=Have_dmangos -version=ClientWotlk -Isource)
-test_sources=(source/dmangos/world/tests/{wrathbasics,wrathnaxxramas,wrathicecrown,wrathgunship}.d
-              source/dmangos/world/tests/{realscriptkit_raids,realspelltests,testclient,testdata}.d
+smoke_modules=(wrathbasics wrathnaxxramas wrathicecrown wrathgunship wrathplagueworks)
+test_sources=(source/dmangos/world/tests/{realscriptkit_raids,realspelltests,testclient,testdata}.d
               source/dmangos/testrunner.d)
+for module in "${smoke_modules[@]}"; do
+    test_sources+=("source/dmangos/world/tests/$module.d")
+done
 
 # The older tests embedded in gameplay modules assume Vanilla or TBC packet layouts.
 if ! with_build_lock dmd -c "${flags[@]}" -of="$output/core.o" "${sources[@]}" > "$output/build.log" 2>&1 ||
@@ -23,5 +26,5 @@ if ! with_build_lock dmd -c "${flags[@]}" -of="$output/core.o" "${sources[@]}" >
     exit 1
 fi
 
-DMANGOS_TEST_MODULES=dmangos.world.tests.wrathbasics,dmangos.world.tests.wrathnaxxramas,dmangos.world.tests.wrathicecrown,dmangos.world.tests.wrathgunship \
-    "$output/test"
+printf -v all_modules 'dmangos.world.tests.%s,' "${smoke_modules[@]}"
+DMANGOS_TEST_MODULES="${DMANGOS_TEST_MODULES:-${all_modules%,}}" "$output/test"

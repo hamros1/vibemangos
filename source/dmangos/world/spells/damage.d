@@ -482,7 +482,6 @@ bool isCreatureTargetEffect(const ref SpellInfo spell, size_t i)
 /// The position or area used for a spell selecting creatures by database entry.
 package(dmangos.world) ImplicitTarget namedCreatureShape(const ref SpellInfo spell, size_t i)
 {
-    enum uint castDestination = 87; // 3.3.5a's TARGET_DEST_DEST
     const a = spell.implicitTargetA[i], b = spell.casting.implicitTargetB[i];
     with (ImplicitTarget)
     {
@@ -490,7 +489,7 @@ package(dmangos.world) ImplicitTarget namedCreatureShape(const ref SpellInfo spe
             return a;
         if (a == casterSource && b == enumUnitsScriptAoeAtSrcLoc)
             return b;
-        if ((a == database || a == locationCasterDest || (isWotlk && a == castDestination))
+        if ((a == database || a == locationCasterDest || (isWotlk && a == locationUnitPosition))
             && b == enumUnitsScriptAoeAtDestLoc)
             return b;
         return none;

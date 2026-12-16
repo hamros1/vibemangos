@@ -312,13 +312,14 @@ ulong groundedAt(Caster caster, const(SpellInfo)* spell, ulong target, int lands
  * (`SPELLMOD_RADIUS`: Totemic Mastery, "The radius of your totems that affect friendly targets is increased to 30
  * yards").
  */
-float totemRadius(Creature caster, Map map, const(SpellInfo)* spell, size_t i, const ClientData client)
+float totemRadius(Creature caster, Map map, const(SpellInfo)* spell, size_t i, const ClientData client,
+    bool useRange = false)
 {
     import dmangos.world.combat.unit : UnitKind;
-    import dmangos.world.spells.casting : radius;
+    import dmangos.world.spells.casting : radius, range;
     import dmangos.world.spells.modifiers : SpellModOp;
 
-    const r = radius(*spell, i, client);
+    const r = useRange && !spell.casting.radiusIndex[i] ? range(*spell, client)[1] : radius(*spell, i, client);
     if (caster.totemOwner)
         if (auto player = map.unit(caster.totemOwner))
             if (player.kind == UnitKind.player && player.session !is null)

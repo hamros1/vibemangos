@@ -1700,7 +1700,7 @@ struct SpellContext
     {
         return host.hostAiEventOf(creature, type, invoker);
     }
-    /// A `Signal` from creature `from` for the script of its dungeon or continent (`signalDungeon` as `from`).
+    /// A `Signal` from a local player or creature for the script of its dungeon or continent.
     ActionResult signalDungeon(EntityRef from, uint id, int value = 0) { return host.hostSignalDungeonFrom(from, id, value); }
     /// Who owns or controls a creature (the player possessing a demon); nothing if none or not here.
     EntityRef ownerOf(EntityRef creature) { return host.hostOwnerOf(creature); }

@@ -715,6 +715,9 @@ final class SpellData
                     s.implicitTargetA[i] = ImplicitTarget.enemiesInCone;
                 else if (isWotlk && s.implicitTargetA[i] == 110)
                     s.implicitTargetA[i] = ImplicitTarget.enumUnitsScriptInCone60;
+                else if (isWotlk && s.implicitTargetA[i] == 87 // TARGET_DEST_DEST, this cast's chosen position
+                    && s.casting.implicitTargetB[i] == ImplicitTarget.enumUnitsScriptAoeAtDestLoc)
+                    s.implicitTargetA[i] = ImplicitTarget.locationUnitPosition;
                 else if (s.implicitTargetA[i] == locationChannelTargetDest)
                 {
                     s.implicitTargetA[i] = s.casting.implicitTargetB[i] ? s.casting.implicitTargetB[i]

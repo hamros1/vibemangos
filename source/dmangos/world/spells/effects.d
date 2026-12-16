@@ -144,10 +144,20 @@ private void triggerEffect(ref Caster caster, Character p, const(SpellInfo)* spe
         return;
     if (p !is null)
         p.spells.castTriggeredBy(spell, triggered, targets);
-    else if (spell.effect[i] == SpellEffect.triggerMissile && (targets.mask & TargetFlags.destLocation))
-        caster.castTriggeredAt(triggered, Position(targets.dest[0], targets.dest[1], targets.dest[2]));
     else
+    {
+        if (spell.effect[i] == SpellEffect.triggerMissile)
+        {
+            if (targets.mask & TargetFlags.destLocation)
+                return caster.castTriggeredAt(triggered, Position(targets.dest[0], targets.dest[1], targets.dest[2]));
+            static if (isWotlk)
+                if (spell.implicitTargetA[i] == ImplicitTarget.locationUnitPosition
+                    || spell.implicitTargetA[i] == ImplicitTarget.locationCasterTargetPosition)
+                    if (const aimed = caster.map.unit(target))
+                        return caster.castTriggeredAt(triggered, aimed.position);
+        }
         caster.castTriggered(triggered, target);
+    }
 }
 
 /// A player's `SPELL_EFFECT_SUMMON_WILD`: creatures of its entry, at the destination or near the caster.

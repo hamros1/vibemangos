@@ -987,7 +987,7 @@ mixin template CreatureCasting()
     private ulong[] targetsFor(const(SpellInfo)* spell, size_t i, ulong target)
     {
         import dmangos.world.spells : needsLineOfSight;
-        import dmangos.world.spells.scripttargets : excludedAreaTarget;
+        import dmangos.world.spells.scripttargets : excludedAreaTarget, localScriptDestinationTargets;
 
         const a = spell.implicitTargetA[i], b = spell.casting.implicitTargetB[i];
         if (spell.casting.chainTarget[i] > 1 && nextWeaponSwingEffect(*spell) == i)
@@ -1027,7 +1027,7 @@ mixin template CreatureCasting()
                         center = fixed.at;
             import dmangos.world.spells.scripttargets : mostAffected, unitsInArea;
 
-            const r = totemRadius(me, world_, spell, i, lore.clientData);
+            const r = totemRadius(me, world_, spell, i, lore.clientData, useRange: isWotlk && area);
             // Its enemies there: the players it may attack, and the creatures players control; a player's totem's, pet's or
             // guardian's (Magma Totem, a gorilla's Thunderstomp: audit 2026-12-01, R06) every creature it may fight.
             // Not one creature's area at another of the world's: an escort's fight (Isillien's Mana Burn at Taelan) is
@@ -1122,11 +1122,9 @@ mixin template CreatureCasting()
                     found ~= other.combatGuid;
             return found;
         }
-        // A script's area at a destination this cast does not resolve
-        // (`TARGET_ENUM_UNITS_SCRIPT_AOE_AT_DEST_LOC`, none named) reaches nobody, not its caster: Emi Shortfuse's
-        // Explosion, an instant kill at the tunnel's `spell_target_position`, killed Emi herself.
-        if (b == ImplicitTarget.enumUnitsScriptAoeAtDestLoc && !named.length)
-            return null;
+        if (b == ImplicitTarget.enumUnitsScriptAoeAtDestLoc && (isWotlk || !named.length))
+            return isWotlk ? localScriptDestinationTargets(world_, me.position, lore.clientData, lore.worldData,
+                *spell, i, targetsOf(target), named, cast(bool) lore.spellScript(spell.id)) : null;
         // `TARGET_UNIT_SCRIPT_NEAR_CASTER` is the nearest living creature
         // `spell_script_target` names within the spell's range, as a player's cast has it: a Nightmare
         // Suppressor's Suppression reaches the Shade of Hakkar, not itself. None near, the caster as before.
