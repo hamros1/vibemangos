@@ -1,0 +1,381 @@
+/// The consuming undead, Novos's defenders, King Dred, and Tharon'ja's two forms.
+module dmangos.content.draktharon_fights;
+
+import dmangos.clientversion : isWotlk;
+import dmangos.scripting;
+
+static if (isWotlk)
+{
+    import dmangos.content.draktharonkeep : trollgore, novos, shieldRaised, breakCrystal, crystalsLeft;
+
+    private enum uint invader = 27_709, secondInvader = 27_753, handler = 26_627;
+    private enum uint[3] undead = [27_597, 27_598, 27_600];
+    private enum uint[2] raptors = [26_628, 26_641];
+    private enum uint gift = 52_509, decay = 49_356, returnFlesh = 53_463, fleshDisplay = 27_073;
+    private enum uint consume = 49_380, consumeNormal = 49_381, consumeHeroic = 59_805;
+    private enum Tag consumed = tag!"draktharon.consume_victim";
+    private immutable Location incoming = Location(-379.11, -817.27, 59.78, 1.61);
+    private immutable Location landing = Location(-378.54, -717.40, 28.67, 4.64);
+    private immutable Location[2] entrances = [Location(-252.37, -669.31, 26.72, 2.88),
+        Location(-263.64, -662.14, 26.50, 2.57)];
+
+    immutable SpellRule[] spellRules = [SpellRule(consumeNormal, explicitTargetEffects: 0b11),
+        SpellRule(consumeHeroic, explicitTargetEffects: 0b11)];
+
+    @creature("npc_wrath_trollgore")
+    struct Trollgore
+    {
+        enum Step : ubyte { crush, infected, meal, reinforcements, corpseBurst }
+        Schedule!Step steps;
+        EntityRef[] invaders, bodies;
+        ubyte nextEntrance;
+
+        void on(ref CreatureContext me, const ref EnteredCombat e)
+        {
+            me.zoneCombat();
+            steps.every(Step.crush, 5.seconds, 12.seconds);
+            steps.every(Step.infected, 7.seconds, 14.seconds);
+            steps.every(Step.meal, 10.seconds, 15.seconds);
+            steps.every(Step.reinforcements, 3.seconds, 15.seconds);
+            steps.every(Step.corpseBurst, 13.seconds, 15.seconds);
+        }
+
+        void on(ref CreatureContext me, const ref SummonedDied e)
+        {
+            if (!e.gone)
+                bodies ~= e.summoned;
+        }
+
+        void on(ref CreatureContext me, const ref Signal e)
+        {
+            if (e.id == consumed)
+                me.castSelf(me.heroic ? consumeHeroic : consumeNormal, triggered: true);
+        }
+
+        void on(ref CreatureContext me, Step step)
+        {
+            final switch (step)
+            {
+            case Step.crush: me.castSpell(49_639); break;
+            case Step.infected: me.castSpell(49_637); break;
+            case Step.meal: me.castSelf(consume); break;
+            case Step.reinforcements:
+                if (const actor = me.summon(nextEntrance ? secondInvader : invader, entrances[nextEntrance], 0, me.self))
+                    invaders ~= actor;
+                nextEntrance ^= 1;
+                break;
+            case Step.corpseBurst:
+                if (bodies.length)
+                {
+                    const corpse = bodies[$ - 1];
+                    bodies.length--;
+                    me.castAs(corpse, 49_618, corpse, triggered: true);
+                }
+                break;
+            }
+        }
+
+        private void clear(ref CreatureContext me)
+        {
+            steps.clear();
+            foreach (actor; invaders)
+                me.despawn(actor);
+            invaders = bodies = null;
+            nextEntrance = 0;
+        }
+        void on(ref CreatureContext me, const ref Reset e) { clear(me); }
+        void on(ref CreatureContext me, const ref Died e) { clear(me); }
+    }
+
+    @spell("spell_wrath_trollgore_consume") @spellIds(consume)
+    struct Consume
+    {
+        void on(ref SpellContext spell, const ref EffectHit e)
+        {
+            if (e.effect == 1 && e.caster.entry == trollgore && e.target != e.caster)
+                spell.signal(e.caster, consumed);
+        }
+    }
+
+    @creature("npc_wrath_drak_tharon_crystal_handler")
+    struct CrystalHandler
+    {
+        enum Step : ubyte { misery }
+        Schedule!Step steps;
+        void on(ref CreatureContext me, const ref EnteredCombat e) { steps.every(Step.misery, 3.seconds, 8.seconds); }
+        void on(ref CreatureContext me, Step step) { me.castSpell(50_089); }
+        void on(ref CreatureContext me, const ref Reset e) { steps.clear(); }
+    }
+
+    @creature("npc_wrath_novos_the_summoner")
+    struct Novos
+    {
+        enum Step : ubyte { minions, handler, watch, bolt, blizzard, blast, misery }
+        Schedule!Step steps;
+        EntityRef[] minions;
+        EntityRef conductor;
+        bool shielded;
+        ubyte nextUndead;
+
+        void on(ref CreatureContext me, const ref EnteredCombat e)
+        {
+            me.zoneCombat();
+            me.combatMovement(on: false);
+            me.melee(on: false);
+            me.holdCombat(on: true);
+            me.unitFlags(UnitFlag.immuneToPlayer | UnitFlag.immuneToNpc);
+            me.signalDungeon(shieldRaised, 1);
+            me.castSelf(47_346, triggered: true);
+            shielded = true;
+            steps.every(Step.minions, 3.seconds, 7.seconds);
+            steps.after(Step.handler, 9.seconds);
+            steps.every(Step.watch, 4.seconds);
+        }
+
+        void on(ref CreatureContext me, const ref SummonedDied e)
+        {
+            if (e.summoned != conductor || !shielded)
+                return;
+            conductor = EntityRef.init;
+            if (!e.gone)
+                me.signalDungeon(breakCrystal);
+            if (me.askDungeon(crystalsLeft))
+                steps.after(Step.handler, 8.seconds);
+            else
+                release(me);
+        }
+
+        private void release(ref CreatureContext me)
+        {
+            shielded = false;
+            me.holdCombat(on: false);
+            me.unitFlags(UnitFlag.immuneToPlayer | UnitFlag.immuneToNpc, set: false);
+            me.zoneCombat();
+            me.combatMovement(on: true);
+            me.melee(on: true);
+            me.removeAura(me.self, 47_346);
+            if (!me.heroic)
+                steps.cancel(Step.minions);
+            steps.every(Step.bolt, 2.seconds, 5.seconds);
+            steps.every(Step.blast, 6.seconds, 12.seconds);
+            steps.every(Step.blizzard, 11.seconds, 15.seconds);
+            steps.every(Step.misery, 8.seconds, 13.seconds);
+        }
+
+        private void callMinion(ref CreatureContext me)
+        {
+            const type = undead[nextUndead];
+            nextUndead = cast(ubyte)((nextUndead + 1) % undead.length);
+            const at = shielded ? incoming : landing;
+            if (const actor = me.summon(type, at, 0, me.victim))
+                minions ~= actor;
+        }
+
+        void on(ref CreatureContext me, Step step)
+        {
+            final switch (step)
+            {
+            case Step.minions: callMinion(me); break;
+            case Step.handler:
+                conductor = me.summon(handler, landing, 0, me.victim);
+                if (conductor)
+                    minions ~= conductor;
+                else
+                    steps.after(Step.handler, 3.seconds);
+                break;
+            case Step.watch:
+                EntityRef[1] players;
+                if (!me.playersNear(75, players[]))
+                {
+                    me.holdCombat(on: false);
+                    me.evade();
+                }
+                break;
+            case Step.bolt: me.castSpell(49_037); break;
+            case Step.blast: me.castSelf(49_198); break;
+            case Step.blizzard:
+                if (const player = me.selectTarget(Pick.random, PickFilter.player))
+                    me.castSpell(49_034, player);
+                break;
+            case Step.misery: me.castSpell(50_089); break;
+            }
+        }
+
+        private void clear(ref CreatureContext me)
+        {
+            steps.clear();
+            shielded = false;
+            conductor = EntityRef.init;
+            foreach (actor; minions)
+                me.despawn(actor);
+            minions = null;
+            me.signalDungeon(shieldRaised, 0);
+            me.removeAura(me.self, 47_346);
+            me.unitFlags(UnitFlag.immuneToPlayer | UnitFlag.immuneToNpc, set: false);
+        }
+        void on(ref CreatureContext me, const ref Reset e) { clear(me); }
+        void on(ref CreatureContext me, const ref Died e) { clear(me); }
+    }
+
+    @creature("npc_wrath_king_dred")
+    struct KingDred
+    {
+        enum Step : ubyte { roar, fearsome, bite, slash, call }
+        Schedule!Step steps;
+        EntityRef[] summoned;
+        bool mangling;
+
+        void on(ref CreatureContext me, const ref EnteredCombat e)
+        {
+            me.zoneCombat();
+            steps.every(Step.roar, 15.seconds, 31.seconds);
+            steps.every(Step.fearsome, 9.seconds, 18.seconds);
+            steps.every(Step.bite, 8.seconds, 17.seconds);
+            steps.every(Step.slash, 5.seconds, 8.seconds);
+            steps.every(Step.call, 12.seconds, 16.seconds);
+        }
+
+        private void callRaptor(ref CreatureContext me)
+        {
+            import std.algorithm.searching : canFind;
+
+            me.castSelf(59_416, triggered: true);
+            EntityRef[10] found;
+            foreach (entry; raptors)
+                foreach (animal; found[0 .. me.creaturesNearby(entry, 55, found[])])
+                    if (!summoned.canFind(animal))
+                    {
+                        summoned ~= animal;
+                        me.attack(animal, me.victim);
+                        return;
+                    }
+        }
+
+        void on(ref CreatureContext me, Step step)
+        {
+            final switch (step)
+            {
+            case Step.roar: me.castSelf(22_686); break;
+            case Step.fearsome: me.castSelf(48_849); break;
+            case Step.bite: me.castSpell(48_920); break;
+            case Step.slash:
+                me.castSpell(mangling ? 48_873 : 48_878);
+                mangling = !mangling;
+                break;
+            case Step.call: callRaptor(me); break;
+            }
+        }
+        void on(ref CreatureContext me, const ref Reset e)
+        {
+            steps.clear();
+            foreach (animal; summoned)
+                me.evadeOf(animal);
+            summoned = null;
+            mangling = false;
+        }
+    }
+
+    @creature("npc_wrath_drakkari_scytheclaw", "npc_wrath_drakkari_gutripper")
+    struct Raptor
+    {
+        enum Step : ubyte { bite }
+        Schedule!Step steps;
+        void on(ref CreatureContext me, const ref EnteredCombat e) { steps.every(Step.bite, 4.seconds, 8.seconds); }
+        void on(ref CreatureContext me, Step step) { me.castSpell(me.self.entry == raptors[0] ? 13_738 : 49_710); }
+        void on(ref CreatureContext me, const ref Reset e) { steps.clear(); }
+    }
+
+    @creature("npc_wrath_the_prophet_tharon_ja")
+    struct Tharonja
+    {
+        enum Step : ubyte { curse, fire, shadow, transformation, flesh, gaze, breath, poison, restore, skeletal }
+        Schedule!Step steps;
+        EntityRef[5] afflicted;
+
+        void on(ref CreatureContext me, const ref EnteredCombat e)
+        {
+            me.zoneCombat();
+            skeletal();
+        }
+
+        private void skeletal()
+        {
+            steps.clear();
+            steps.every(Step.curse, 2.seconds, 12.seconds);
+            steps.every(Step.fire, 8.seconds, 13.seconds);
+            steps.every(Step.shadow, 14.seconds, 15.seconds);
+            steps.after(Step.transformation, 25.seconds);
+        }
+
+        private void takeFlesh(ref CreatureContext me)
+        {
+            me.display(fleshDisplay);
+            me.castSelf(52_582, triggered: true);
+            me.castSelf(gift, triggered: true);
+            afflicted = afflicted.init;
+            me.playersNear(80, afflicted[]);
+            steps.every(Step.gaze, 3.seconds, 11.seconds);
+            steps.every(Step.breath, 5.seconds, 12.seconds);
+            steps.every(Step.poison, 8.seconds, 13.seconds);
+            steps.after(Step.restore, 23.seconds);
+        }
+
+        private void removeGift(ref CreatureContext me)
+        {
+            foreach (player; afflicted)
+                if (player)
+                    me.removeAura(player, gift);
+            afflicted = afflicted.init;
+        }
+
+        void on(ref CreatureContext me, Step step)
+        {
+            final switch (step)
+            {
+            case Step.curse: me.castSpell(49_527); break;
+            case Step.fire:
+                if (const target = me.selectTarget(Pick.random, PickFilter.player))
+                    me.castSpell(49_518, target);
+                break;
+            case Step.shadow: me.castSelf(49_528); break;
+            case Step.transformation:
+                steps.clear();
+                me.castSelf(decay, triggered: true);
+                steps.after(Step.flesh, 4.seconds);
+                break;
+            case Step.flesh: takeFlesh(me); break;
+            case Step.gaze:
+                if (const target = me.selectTarget(Pick.random, PickFilter.player))
+                    me.castSpell(49_544, target);
+                break;
+            case Step.breath: me.castSpell(49_537); break;
+            case Step.poison:
+                if (const target = me.selectTarget(Pick.random, PickFilter.player))
+                    me.castSpell(49_548, target);
+                break;
+            case Step.restore:
+                steps.clear();
+                me.castSelf(returnFlesh, triggered: true);
+                steps.after(Step.skeletal, 6.seconds);
+                break;
+            case Step.skeletal:
+                me.display(0);
+                removeGift(me);
+                skeletal();
+                break;
+            }
+        }
+
+        void on(ref CreatureContext me, const ref Died e)
+        {
+            removeGift(me);
+            me.castSelf(61_863, triggered: true);
+        }
+        void on(ref CreatureContext me, const ref Reset e)
+        {
+            steps.clear();
+            me.display(0);
+            removeGift(me);
+        }
+    }
+}

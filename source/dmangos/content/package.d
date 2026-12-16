@@ -179,6 +179,25 @@ static import dmangos.content.nexus;
 static import dmangos.content.nexus_fights;
 static import dmangos.content.oculus;
 static import dmangos.content.oculus_fights;
+static import dmangos.content.culling;
+static import dmangos.content.culling_fights;
+static import dmangos.content.hallsofstone;
+static import dmangos.content.hallsofstone_fights;
+static import dmangos.content.draktharonkeep;
+static import dmangos.content.draktharon_fights;
+static import dmangos.content.azjolnerub;
+static import dmangos.content.azjolnerub_fights;
+static import dmangos.content.hallsoflightning;
+static import dmangos.content.hallsoflightning_fights;
+static import dmangos.content.gundrak;
+static import dmangos.content.gundrak_fights;
+static import dmangos.content.violethold;
+static import dmangos.content.violethold_fights;
+static import dmangos.content.ahnkahet;
+static import dmangos.content.ahnkahet_fights;
+static import dmangos.content.ahnkahet_phases;
+static import dmangos.content.forgeofsouls;
+static import dmangos.content.forgeofsouls_fights;
 static import dmangos.content.professions;
 static import dmangos.content.emeralddragons;
 static import dmangos.content.worldobjects;
@@ -299,6 +318,15 @@ alias scriptModules = AliasSeq!(tbcInstances, dmangos.content.scourgeinvasion, d
     dmangos.content.utgardepinnacle, dmangos.content.utgardepinnacle_fights, dmangos.content.utgardepinnacle_skadi,
     dmangos.content.nexus, dmangos.content.nexus_fights,
     dmangos.content.oculus, dmangos.content.oculus_fights,
+    dmangos.content.culling, dmangos.content.culling_fights,
+    dmangos.content.hallsofstone, dmangos.content.hallsofstone_fights,
+    dmangos.content.draktharonkeep, dmangos.content.draktharon_fights,
+    dmangos.content.azjolnerub, dmangos.content.azjolnerub_fights,
+    dmangos.content.hallsoflightning, dmangos.content.hallsoflightning_fights,
+    dmangos.content.gundrak, dmangos.content.gundrak_fights,
+    dmangos.content.violethold, dmangos.content.violethold_fights,
+    dmangos.content.ahnkahet, dmangos.content.ahnkahet_fights, dmangos.content.ahnkahet_phases,
+    dmangos.content.forgeofsouls, dmangos.content.forgeofsouls_fights,
     dmangos.content.professions, dmangos.content.emeralddragons, dmangos.content.worldobjects,
     dmangos.content.guards, dmangos.content.worldmaps,
     // Spell scripts of items, quests and the world:

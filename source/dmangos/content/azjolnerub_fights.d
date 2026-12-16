@@ -1,0 +1,539 @@
+/// Krik'thir's watchers, Hadronox's climb, and the buried king of Azjol-Nerub.
+module dmangos.content.azjolnerub_fights;
+
+import dmangos.clientversion : isWotlk;
+import dmangos.scripting;
+
+static if (isWotlk)
+{
+    import dmangos.content.azjolnerub : krikthir, hadronox, beginDescent, gatesWebbed;
+
+    private enum uint narjil = 28_729, gashra = 28_730, silthik = 28_731;
+    private enum uint warrior = 28_732, caster = 28_733, skirmisher = 28_734;
+    private enum uint swarmer = 28_735, infector = 28_736;
+    private enum uint wrap = 52_086, enclosed = 52_087;
+    private enum uint impale = 29_184, assassin = 29_214, darter = 29_213, guardian = 29_216, venomancer = 29_217;
+    private enum uint carrion = 29_209, poison = 53_030;
+    private enum Tag wakeWatchers = tag!"azjol.wake_watchers";
+    private struct Placement { uint entry; Location at; }
+    private immutable Placement[9] watchers = [
+        Placement(narjil, Location(511.81, 666.49, 776.28, 0.98)),
+        Placement(warrior, Location(506.52, 664.38, 776.98, 0.93)),
+        Placement(caster, Location(506.18, 669.93, 776.31, 0.86)),
+        Placement(gashra, Location(526.66, 663.61, 775.81, 1.24)),
+        Placement(warrior, Location(531.03, 658.17, 776.24, 1.34)),
+        Placement(skirmisher, Location(521.82, 659.47, 776.31, 1.19)),
+        Placement(silthik, Location(543.83, 665.12, 776.25, 1.55)),
+        Placement(skirmisher, Location(550.05, 668.13, 776.28, 1.66)),
+        Placement(caster, Location(549.69, 662.01, 776.99, 1.64)),
+    ];
+    private immutable Location[3] passage = [Location(532.1, 551.1, 693.7, 0.44),
+        Location(549.4, 578.3, 728.2, 1.15), Location(527.5, 545.8, 731.9, 0.93)];
+    private immutable Location chamber = Location(551.02, 248.28, 223.97, 1.57);
+
+    immutable SpellRule[] spellRules = [SpellRule(enclosed, summonsWildCreature: true),
+        SpellRule(poison, notifiesOnCreatureDeath: true), SpellRule(53_454, areaSeenFromCenter: true),
+        SpellRule(53_467, pulsesOnCreature: true), SpellRule(59_433, effectChances: [100, 100, 0])];
+
+    @creature("npc_wrath_krik_thir_the_gatewatcher")
+    struct Krikthir
+    {
+        enum Step : ubyte { patrol, flay, fatigue, swarm, nextGroup }
+        Schedule!Step steps;
+        EntityRef[9] sentries;
+        EntityRef[] crawling;
+        ubyte group;
+        bool frenzy;
+
+        void on(ref CreatureContext me, const ref Spawned e)
+        {
+            foreach (i, foe; watchers)
+                sentries[i] = me.summon(foe.entry, foe.at, 0);
+            steps.every(Step.patrol, 2.seconds);
+        }
+
+        void on(ref CreatureContext me, const ref EnteredCombat e)
+        {
+            me.zoneCombat();
+            steps.every(Step.flay, 3.seconds, 7.seconds);
+            steps.every(Step.fatigue, 9.seconds, 11.seconds);
+            steps.every(Step.swarm, 13.seconds, 20.seconds);
+            steps.cancel(Step.patrol);
+            steps.every(Step.nextGroup, 4.seconds, 22.seconds);
+        }
+
+        void on(ref CreatureContext me, const ref Damaged e)
+        {
+            if (!frenzy && e.after && e.after <= 12)
+            {
+                frenzy = true;
+                me.castSelf(28_747, triggered: true);
+            }
+        }
+
+        void on(ref CreatureContext me, const ref Signal e)
+        {
+            if (e.id != wakeWatchers)
+                return;
+            foreach (i, actor; sentries)
+                if (e.from == actor)
+                {
+                    const head = i / 3 * 3;
+                    const target = EntityRef(cast(uint)e.value);
+                    foreach (guard; sentries[head .. head + 3])
+                        if (me.alive(guard) && guard != e.from)
+                            me.attack(guard, target);
+                    return;
+                }
+        }
+
+        private void nextGroup(ref CreatureContext me)
+        {
+            if (group == 3)
+            {
+                steps.cancel(Step.nextGroup);
+                return;
+            }
+            const start = group++ * 3;
+            foreach (guard; sentries[start .. start + 3])
+                if (me.alive(guard))
+                    me.attack(guard, me.victim);
+        }
+
+        void on(ref CreatureContext me, Step step)
+        {
+            final switch (step)
+            {
+            case Step.patrol:
+                foreach (i, foe; watchers)
+                    if (!sentries[i])
+                        sentries[i] = me.summon(foe.entry, foe.at);
+                break;
+            case Step.flay: me.castSpell(52_586); break;
+            case Step.fatigue:
+                if (const target = me.selectTarget(Pick.random, PickFilter.player))
+                    me.castSpell(52_592, target);
+                break;
+            case Step.swarm:
+                foreach (i; 0 .. 5)
+                {
+                    Location at = me.location;
+                    at.x += (cast(int)i - 2) * 3;
+                    at.y += 8;
+                    if (const actor = me.summon(i == 0 ? infector : swarmer, at, 25_000, me.victim))
+                        crawling ~= actor;
+                }
+                break;
+            case Step.nextGroup: nextGroup(me); break;
+            }
+        }
+
+        private void clearSwarm(ref CreatureContext me)
+        {
+            foreach (actor; crawling)
+                me.despawn(actor);
+            crawling = null;
+        }
+
+        void on(ref CreatureContext me, const ref Reset e)
+        {
+            steps.clear();
+            clearSwarm(me);
+            steps.every(Step.patrol, 2.seconds);
+            foreach (i, ref actor; sentries)
+            {
+                if (actor)
+                    me.despawn(actor);
+                actor = me.summon(watchers[i].entry, watchers[i].at);
+            }
+            frenzy = false;
+            group = 0;
+        }
+        void on(ref CreatureContext me, const ref Died e) { clearSwarm(me); }
+    }
+
+    @creature("npc_wrath_watcher_narjil", "npc_wrath_watcher_gashra", "npc_wrath_watcher_silthik")
+    struct Watcher
+    {
+        enum Step : ubyte { bite, web, special }
+        Schedule!Step steps;
+
+        void on(ref CreatureContext me, const ref EnteredCombat e)
+        {
+            if (e.enemy.isPlayer && me.owner.entry == krikthir)
+                me.signal(me.owner, wakeWatchers, cast(int)e.enemy.guid);
+            steps.every(Step.bite, 5.seconds, 10.seconds);
+            steps.every(Step.web, 9.seconds, 17.seconds);
+            steps.every(Step.special, 12.seconds, 16.seconds);
+        }
+
+        void on(ref CreatureContext me, Step step)
+        {
+            final switch (step)
+            {
+            case Step.bite: me.castSpell(52_469); break;
+            case Step.web:
+                if (const target = me.selectTarget(Pick.random, PickFilter.player))
+                    me.castSpell(wrap, target);
+                break;
+            case Step.special:
+                if (me.self.entry == gashra)
+                    me.castSelf(52_470);
+                else
+                    me.castSelf(me.self.entry == narjil ? 52_524 : 52_493);
+                break;
+            }
+        }
+        void on(ref CreatureContext me, const ref Reset e) { steps.clear(); }
+    }
+
+    @spell("spell_wrath_azjol_web_wrap") @spellIds(wrap)
+    struct WebWrap
+    {
+        void on(ref SpellContext spell, const ref AuraEnded e)
+        {
+            if (e.expired && e.effect == 0 && e.target.isPlayer && spell.health(e.target))
+                spell.castSpell(e.target, enclosed, e.target);
+        }
+    }
+
+    @creature("npc_wrath_web_wrap")
+    struct Cocoon
+    {
+        void on(ref CreatureContext me, const ref Spawned e) { me.reactState(Reaction.passive); }
+        void on(ref CreatureContext me, const ref Died e) { me.removeAura(me.owner, enclosed); }
+        void on(ref CreatureContext me, const ref Unsummoned e) { me.removeAura(me.owner, enclosed); }
+    }
+
+    @creature("npc_wrath_anub_ar_warrior", "npc_wrath_anub_ar_shadowcaster", "npc_wrath_anub_ar_skirmisher")
+    struct BridgeSoldier
+    {
+        enum Step : ubyte { attack }
+        Schedule!Step steps;
+        void on(ref CreatureContext me, const ref EnteredCombat e) { steps.every(Step.attack, 4.seconds, 9.seconds); }
+        void on(ref CreatureContext me, Step step)
+        {
+            switch (me.self.entry)
+            {
+            case warrior: me.castSpell(52_532); break;
+            case caster: me.castSpell(52_534); break;
+            case skirmisher: me.castSpell(52_540); break;
+            default: break;
+            }
+        }
+        void on(ref CreatureContext me, const ref Reset e) { steps.clear(); }
+    }
+
+    @creature("npc_wrath_hadronox")
+    struct Hadronox
+    {
+        enum Step : ubyte { raid, march, skeletons, poison, cloud, grab, armor }
+        Schedule!Step steps;
+        EntityRef[] attackers;
+        bool active, sealed;
+        ubyte path;
+
+        void on(ref CreatureContext me, const ref Signal e)
+        {
+            if (e.id == beginDescent && !active)
+            {
+                active = true;
+                steps.every(Step.raid, 3.seconds);
+            }
+        }
+
+        void on(ref CreatureContext me, const ref EnteredCombat e)
+        {
+            if (e.enemy.isPlayer)
+                me.zoneCombat();
+            steps.every(Step.armor, 4.seconds, 12.seconds);
+            steps.every(Step.poison, 8.seconds, 14.seconds);
+            steps.every(Step.cloud, 11.seconds, 16.seconds);
+            steps.every(Step.grab, 17.seconds, 22.seconds);
+        }
+
+        void on(ref CreatureContext me, const ref MovementDone e)
+        {
+            if (e.point != 1)
+                return;
+            if (path < passage.length)
+                steps.after(Step.march, 4.seconds);
+            else
+            {
+                sealed = true;
+                me.combatMovement(on: true);
+                me.castSelf(53_177, triggered: true);
+                me.castSelf(53_185, triggered: true);
+                me.signalDungeon(gatesWebbed, 1);
+                steps.cancel(Step.skeletons);
+            }
+        }
+
+        private void sendAttackers(ref CreatureContext me)
+        {
+            enum uint[3] mobs = [29_062, 29_063, 29_064];
+            const at = passage[$ - 1];
+            foreach (i, entry; mobs)
+            {
+                Location spot = at;
+                spot.x += (cast(int)i - 1) * 3;
+                if (const actor = me.summon(entry, spot, 25_000, me.self))
+                    attackers ~= actor;
+            }
+        }
+
+        void on(ref CreatureContext me, Step step)
+        {
+            final switch (step)
+            {
+            case Step.raid:
+                EntityRef[1] players;
+                if (me.playersNear(95, players[]))
+                {
+                    steps.cancel(Step.raid);
+                    me.combatMovement(on: false);
+                    steps.every(Step.skeletons, 2.seconds, 14.seconds);
+                    steps.after(Step.march, 7.seconds);
+                }
+                break;
+            case Step.march:
+                if (!sealed && path < passage.length)
+                    me.moveNow(passage[path++], 1);
+                break;
+            case Step.skeletons: sendAttackers(me); break;
+            case Step.armor: me.castSpell(53_418); break;
+            case Step.poison: me.castSelf(poison); break;
+            case Step.cloud:
+                if (const target = me.selectTarget(Pick.random, PickFilter.player))
+                    me.castSpell(53_400, target);
+                break;
+            case Step.grab: me.castSelf(57_731); break;
+            }
+        }
+
+        private void clear(ref CreatureContext me)
+        {
+            steps.clear();
+            foreach (actor; attackers)
+                me.despawn(actor);
+            attackers = null;
+            path = 0;
+        }
+
+        void on(ref CreatureContext me, const ref Reset e)
+        {
+            clear(me);
+            sealed = false;
+            me.combatMovement(on: true);
+            me.signalDungeon(gatesWebbed, 0);
+            if (active)
+                steps.every(Step.raid, 3.seconds);
+        }
+        void on(ref CreatureContext me, const ref Died e) { clear(me); }
+    }
+
+    @spell("spell_wrath_hadronox_leech_poison") @spellIds(poison)
+    struct LeechPoison
+    {
+        void on(ref SpellContext spell, const ref AuraEnded e)
+        {
+            if (e.effect == 0 && e.caster.entry == hadronox && !spell.health(e.target))
+                spell.castSpell(e.caster, 53_800, e.caster);
+        }
+    }
+
+    @creature("npc_wrath_anub_arak")
+    struct Anubarak
+    {
+        enum Step : ubyte { pound, swarm, beetles, impale, reinforcements, watch, emerge }
+        Schedule!Step steps;
+        EntityRef[] attackers, burrows;
+        ubyte threshold, surviving;
+        bool underground;
+
+        void on(ref CreatureContext me, const ref EnteredCombat e)
+        {
+            threshold = 75;
+            me.zoneCombat();
+            rotations();
+        }
+
+        private void rotations()
+        {
+            steps.every(Step.pound, 8.seconds, 15.seconds);
+            steps.every(Step.swarm, 16.seconds, 25.seconds);
+            steps.every(Step.beetles, 12.seconds, 19.seconds);
+        }
+
+        void on(ref CreatureContext me, const ref Damaged e)
+        {
+            if (underground || !threshold || !e.after || e.after > threshold)
+                return;
+            underground = true;
+            threshold -= 25;
+            steps.clear();
+            me.interrupt();
+            me.holdCombat(on: true);
+            me.combatMovement(on: false);
+            me.melee(on: false);
+            me.unitFlags(UnitFlag.immuneToPlayer | UnitFlag.immuneToNpc | UnitFlag.uninteractible);
+            me.castSelf(53_421, triggered: true);
+            steps.after(Step.reinforcements, 2.seconds);
+            steps.every(Step.impale, 4.seconds, 6.seconds);
+            steps.every(Step.watch, 3.seconds);
+        }
+
+        private void spawnDefenders(ref CreatureContext me)
+        {
+            const entry = threshold == 50 ? guardian : threshold == 25 ? venomancer : darter;
+            surviving = 0;
+            foreach (i; 0 .. 2)
+            {
+                Location at = chamber;
+                at.x += i == 0 ? -13 : 13;
+                at.y += 7;
+                if (const actor = me.summon(entry, at, 0, me.victim))
+                {
+                    burrows ~= actor;
+                    ++surviving;
+                }
+                at.y -= 16;
+                if (const actor = me.summon(assassin, at, 27_000, me.victim))
+                    attackers ~= actor;
+            }
+            if (!surviving)
+                steps.after(Step.emerge, 2.seconds);
+        }
+
+        private void targetImpale(ref CreatureContext me)
+        {
+            EntityRef[5] players;
+            const count = me.playersNear(65, players[]);
+            if (!count)
+                return;
+            Location at;
+            if (me.locationOf(players[me.random(cast(uint)count)], at))
+                if (const mark = me.summon(impale, at, 7_000))
+                    attackers ~= mark;
+        }
+
+        void on(ref CreatureContext me, const ref SummonedDied e)
+        {
+            foreach (ref actor; burrows)
+                if (actor == e.summoned && actor)
+                {
+                    actor = EntityRef.init;
+                    if (surviving && !--surviving)
+                        steps.after(Step.emerge, 2.seconds);
+                    return;
+                }
+        }
+
+        void on(ref CreatureContext me, Step step)
+        {
+            final switch (step)
+            {
+            case Step.pound:
+                me.castSpell(59_433);
+                me.castSpell(59_432, me.victim, triggered: true);
+                break;
+            case Step.swarm: me.castSelf(53_467); break;
+            case Step.beetles:
+                foreach (i; 0 .. 4)
+                {
+                    Location at = me.location;
+                    at.x += (cast(int)i - 2) * 3;
+                    if (const actor = me.summon(carrion, at, 19_000, me.victim))
+                        attackers ~= actor;
+                }
+                break;
+            case Step.impale: targetImpale(me); break;
+            case Step.reinforcements: spawnDefenders(me); break;
+            case Step.watch:
+                EntityRef[1] players;
+                if (!me.playersNear(70, players[]))
+                {
+                    me.holdCombat(on: false);
+                    me.evade();
+                }
+                break;
+            case Step.emerge:
+                underground = false;
+                steps.clear();
+                me.removeAura(me.self, 53_421);
+                me.castSelf(53_500, triggered: true);
+                me.unitFlags(UnitFlag.immuneToPlayer | UnitFlag.immuneToNpc | UnitFlag.uninteractible, set: false);
+                me.holdCombat(on: false);
+                me.melee(on: true);
+                me.combatMovement(on: true);
+                me.zoneCombat();
+                rotations();
+                break;
+            }
+        }
+
+        private void clear(ref CreatureContext me)
+        {
+            steps.clear();
+            foreach (actors; [attackers, burrows])
+                foreach (actor; actors)
+                    if (actor)
+                        me.despawn(actor);
+            attackers = burrows = null;
+            surviving = 0;
+            underground = false;
+            me.removeAura(me.self, 53_421);
+            me.unitFlags(UnitFlag.immuneToPlayer | UnitFlag.immuneToNpc | UnitFlag.uninteractible, set: false);
+        }
+        void on(ref CreatureContext me, const ref Reset e) { clear(me); }
+        void on(ref CreatureContext me, const ref Died e) { clear(me); }
+    }
+
+    @creature("npc_wrath_impale_target")
+    struct ImpaleTarget
+    {
+        enum Step : ubyte { erupt }
+        Schedule!Step steps;
+        void on(ref CreatureContext me, const ref Spawned e)
+        {
+            me.reactState(Reaction.passive);
+            me.unitFlags(UnitFlag.uninteractible | UnitFlag.immuneToPlayer | UnitFlag.immuneToNpc);
+            me.castSelf(53_455, triggered: true);
+            steps.after(Step.erupt, 3.seconds);
+        }
+        void on(ref CreatureContext me, Step step) { me.castSelf(53_454, triggered: true); }
+    }
+
+    @creature("npc_wrath_anub_ar_assassin", "npc_wrath_anub_ar_guardian", "npc_wrath_anub_ar_venomancer",
+        "npc_wrath_anub_ar_darter")
+    struct CryptDefender
+    {
+        enum Step : ubyte { attack }
+        Schedule!Step steps;
+
+        void on(ref CreatureContext me, const ref Spawned e)
+        {
+            if (me.self.entry == assassin)
+                me.castSelf(53_611, triggered: true);
+        }
+
+        void on(ref CreatureContext me, const ref EnteredCombat e)
+        {
+            steps.every(Step.attack, 3.seconds, 7.seconds);
+        }
+
+        void on(ref CreatureContext me, Step step)
+        {
+            switch (me.self.entry)
+            {
+            case assassin: me.castSpell(52_540); break;
+            case guardian: me.castSpell(53_618); break;
+            case venomancer: me.castSpell(53_617); break;
+            case darter: me.castSelf(59_349); break;
+            default: break;
+            }
+        }
+
+        void on(ref CreatureContext me, const ref Reset e) { steps.clear(); }
+    }
+}

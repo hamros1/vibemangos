@@ -11,7 +11,9 @@ mapfile -t sources < <(rg --files source -g '*.d' -g '!**/main.d' -g '!**/world/
 flags=(-version=Have_dmangos -version=ClientWotlk -Isource)
 smoke_modules=(wrathbasics wrathnaxxramas wrathicecrown wrathgunship wrathplagueworks wrathcrimsonhall wrathfrostwing
                wrathfrozenthrone wrathulduar wrathtrial wrathobsidian wratheye wrathvault wrathruby wrathonyxia
-               wrathutgardekeep wrathutgardepinnacle wrathnexus wrathoculus)
+               wrathutgardekeep wrathutgardepinnacle wrathnexus wrathoculus wrathculling wrathhallsofstone
+               wrathdraktharon wrathazjolnerub wrathhallsoflightning wrathgundrak wrathviolethold
+               wrathahnkahet wrathforgeofsouls)
 test_sources=(source/dmangos/world/tests/{realscriptkit_raids,realspelltests,testclient,testdata}.d
               source/dmangos/testrunner.d)
 for module in "${smoke_modules[@]}"; do
