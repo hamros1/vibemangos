@@ -64,6 +64,7 @@ enum GossipOption : uint
     unlearnPetSkills = 17,
     learnDualSpec = 18, /// 3.3.5a
     wintergraspQueue = 19, /// 3.3.5a battlefield registrar
+    wintergraspGraveyard = 20, /// the spirit guide's destination, a WorldSafeLocs entry
     bot = 99,
 }
 

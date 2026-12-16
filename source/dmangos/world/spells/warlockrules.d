@@ -272,15 +272,21 @@ mixin template WarlockRules()
         import std.math : cos, sin;
         import dmangos.world.creatures.creature : TempSpawnType;
         import dmangos.world.spells.casting : duration;
+        import dmangos.world.spells.ids : ImplicitTarget;
 
         const entry = cast(uint) spell.miscValue[i];
         const ms = me.spells.modDuration(spell, duration(*spell, env.clientData, me.state.level));
-        if (!entry || ms <= 0)
+        if (!entry || !ms || (possessedSummon && me.map.creatureAt(possessedSummon) !is null))
             return;
         auto at = me.state.position;
         at.x += 2 * cos(at.orientation);
         at.y += 2 * sin(at.orientation);
-        auto creature = context.summonCreature(me.map, entry, at, TempSpawnType.timedOrCorpse, ms, me.state.guid);
+        if (spell.implicitTargetA[i] == ImplicitTarget.database)
+            if (const destination = spell.id in env.worldData.spellTargets)
+                if (destination.map == me.map.id)
+                    at = destination.at;
+        const lifetime = ms > 0 ? TempSpawnType.timedOrCorpse : TempSpawnType.corpse;
+        auto creature = context.summonCreature(me.map, entry, at, lifetime, ms > 0 ? ms : 0, me.state.guid);
         if (creature is null)
             return;
         possessedSummon = creature.guid;

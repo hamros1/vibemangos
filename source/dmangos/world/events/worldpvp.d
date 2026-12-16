@@ -1744,6 +1744,42 @@ final class WorldPvpFollower
             }
     }
 
+    /// The two fortress pads send a defender's occupied siege vehicle through the wall.
+    private void watchWintergraspVehiclePads()
+    {
+        import dmangos.scripting.api : Location;
+        import dmangos.world.objects.gameobject : GameObject;
+        import dmangos.world.objects.movement : Position;
+        import dmangos.world.vehicles.vehicle : carryPassengers;
+        import std.algorithm.searching : canFind;
+
+        enum uint teleporter = 192_951, teleportAura = 49_759;
+        if (!state.wintergrasp.battling)
+            return;
+        auto map = context.existingMap(mapNorthrend, 0);
+        if (map is null)
+            return;
+        foreach (object; map.objectsNear(Position(5315, 2840, 409), 175))
+        {
+            auto pad = cast(GameObject) object;
+            if (pad is null || pad.spawn.entry != teleporter)
+                continue;
+            const at = pad.position;
+            foreach (vehicle; map.creaturesNear(at, 3))
+            {
+                if (!vehicle.alive || vehicle.seating is null || vehicle.auras.find(teleportAura)
+                        || !wintergraspVehicles[].canFind(vehicle.template_.entry))
+                    continue;
+                auto driver = cast(Character) map.find(vehicle.seating.passengers[0]);
+                if (driver is null || driver.state is null || sideOf(driver) != state.wintergrasp.defender)
+                    continue;
+                keepCreatureStacks(vehicle, teleportAura, 1);
+                vehicle.ai.hostTeleport(Location(at.x - 60, at.y, at.z + 1, vehicle.position.orientation));
+                carryPassengers(vehicle);
+            }
+        }
+    }
+
     /**
      * An honorable kill credited to `player`: in Wintergrasp's battle, one in it moves up its rank's stacks, and the
      * kill past a rank's five promotes it (a Recruit to Corporal, a Corporal to First Lieutenant).
@@ -1906,6 +1942,28 @@ final class WorldPvpFollower
             });
     }
 
+    /// A Wintergrasp spirit guide can take `player` to its own landing camp or a graveyard its side holds.
+    package(dmangos.world) bool canGuideToWintergraspGraveyard(Character player, uint graveyard)
+    {
+        import dmangos.world.data.clientdata : allianceTeamFaction, hordeTeamFaction;
+        immutable uint[2] landingCamps = [1332, 1331];
+
+        const side = sideOf(player);
+        if (graveyard == landingCamps[side])
+            return true;
+        uint[uint] teams;
+        state.wintergrasp.graveyardTeams(teams);
+        return teams.get(graveyard, 0) == (side == PvpTeam.alliance ? allianceTeamFaction : hordeTeamFaction);
+    }
+
+    package(dmangos.world) void guideToWintergraspGraveyard(Character player, uint graveyard)
+    {
+        import dmangos.world.objects.movement : Position;
+
+        if (const where = env.clientData.worldSafeLocs.lookup(graveyard))
+            player.travel.commandTeleport(where.map, Position(where.x, where.y, where.z));
+    }
+
     /// `player` answered its invitation into the battle: in (taken to its side's place if elsewhere), or out of the
     /// queue (and the zone).
     package(dmangos.world) void answerWintergraspEntry(Character player, bool accepted)
@@ -2035,6 +2093,7 @@ final class WorldPvpFollower
         static if (isWotlk)
         {
             watchWintergraspBuildings();
+            watchWintergraspVehiclePads();
             countWintergraspVehicles();
             dressTitanRelic();
         }

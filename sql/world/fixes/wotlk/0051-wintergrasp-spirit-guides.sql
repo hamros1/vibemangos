@@ -1,0 +1,5 @@
+UPDATE gossip_menu_option
+SET option_id = 20, action_menu_id = CASE id
+    WHEN 0 THEN 1285 WHEN 1 THEN 1329 WHEN 2 THEN 1330 WHEN 3 THEN 1334 WHEN 4 THEN 1333
+    WHEN 5 THEN IF(menu_id = 10128,1332,1331) END
+WHERE menu_id IN (10128,10129) AND id BETWEEN 0 AND 5 AND option_id = 1;

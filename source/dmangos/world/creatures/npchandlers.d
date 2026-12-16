@@ -582,7 +582,7 @@ package(dmangos.world):
         {
             if (option.conditionId && !conditionMet(option.conditionId, creature))
                 continue;
-            if (!(option.npcFlag & npcFlags) || !offersOption(creature, option.optionId))
+            if (!(option.npcFlag & npcFlags) || !offersOption(creature, option.optionId, option.actionMenuId))
                 continue;
             string text = option.text, box = option.boxText;
             if (option.broadcastText || option.boxBroadcastText)
@@ -598,7 +598,7 @@ package(dmangos.world):
     }
 
     /// Whether the menu offers an option: its checks, and the services this server has.
-    bool offersOption(Npc creature, uint optionId)
+    bool offersOption(Npc creature, uint optionId, int actionMenu = 0)
     {
         switch (optionId)
         {
@@ -642,6 +642,8 @@ package(dmangos.world):
                 return false;
         case GossipOption.wintergraspQueue:
             return isWotlk && me.state.level >= wintergraspLevel && worldPvp.state.wintergrasp.queueing;
+        case GossipOption.wintergraspGraveyard:
+            return isWotlk && worldPvp.canGuideToWintergraspGraveyard(me, cast(uint) actionMenu);
         default:
             return false; // quests, flight masters, auctions, stables, ... come later
         }
@@ -813,12 +815,8 @@ package(dmangos.world):
             me.battlefield.sendList(creature.guid, type);
             break;
         }
-        case GossipOption.wintergraspQueue:
-            if (isWotlk && creature.gossipMenu == gossipMenuId && offersOption(creature, item.optionId))
-            {
-                closeGossip();
-                worldPvp.queueForWintergrasp(me);
-            }
+        case GossipOption.wintergraspQueue, GossipOption.wintergraspGraveyard:
+            selectWintergrasp(creature, item);
             break;
         case GossipOption.tabardDesigner:
             closeGossip();
@@ -854,6 +852,17 @@ package(dmangos.world):
         default:
             break;
         }
+    }
+
+    private void selectWintergrasp(Npc creature, GossipItem item)
+    {
+        if (!isWotlk || creature.gossipMenu != gossipMenuId || !offersOption(creature, item.optionId, item.actionMenu))
+            return;
+        closeGossip();
+        if (item.optionId == GossipOption.wintergraspQueue)
+            worldPvp.queueForWintergrasp(me);
+        else
+            worldPvp.guideToWintergraspGraveyard(me, cast(uint) item.actionMenu);
     }
 
     /// Closes the gossip window (also `UnitRef`'s, for scripts).

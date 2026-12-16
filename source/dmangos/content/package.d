@@ -215,6 +215,11 @@ static import dmangos.content.zuldrak_alchemist;
 static import dmangos.content.sholazar_taste_test;
 static import dmangos.content.stormpeaks_keystone;
 static import dmangos.content.acherus_prison;
+static import dmangos.content.acherus_duels;
+static import dmangos.content.acherus_eye;
+static import dmangos.content.acherus_koltira;
+static import dmangos.content.icecrown_tournament_training;
+static import dmangos.content.wintergrasp_spirit_guide;
 static import dmangos.content.professions;
 static import dmangos.content.emeralddragons;
 static import dmangos.content.worldobjects;
@@ -353,7 +358,9 @@ alias scriptModules = AliasSeq!(tbcInstances, dmangos.content.scourgeinvasion, d
     dmangos.content.grizzlyhills_emily,
     dmangos.content.zuldrak_recruits,
     dmangos.content.zuldrak_alchemist, dmangos.content.sholazar_taste_test,
-    dmangos.content.stormpeaks_keystone, dmangos.content.acherus_prison,
+    dmangos.content.stormpeaks_keystone, dmangos.content.acherus_prison, dmangos.content.acherus_duels,
+    dmangos.content.acherus_eye, dmangos.content.acherus_koltira,
+    dmangos.content.icecrown_tournament_training, dmangos.content.wintergrasp_spirit_guide,
     dmangos.content.professions, dmangos.content.emeralddragons, dmangos.content.worldobjects,
     dmangos.content.guards, dmangos.content.worldmaps,
     // Spell scripts of items, quests and the world:

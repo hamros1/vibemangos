@@ -15,7 +15,7 @@ static if (isWotlk)
     immutable SpellRule[] spellRules = [SpellRule(66_935, areaSeenFromCenter: true),
         SpellRule(66_867, explicitTargetEffects: 1)];
 
-    @creature("npc_wrath_trial_champion_jousting_mount", "npc_wrath_argent_tournament_riding_mount")
+    @creature("npc_wrath_trial_champion_jousting_mount")
     struct ChampionMount
     {
         enum Step : ubyte { thrust, charge, breakShield, defend }

@@ -193,7 +193,7 @@ final class PlayerMovement
                 return;
             }
         auto creature = cast(Creature) me.map.findObject(me.pets.activeMover);
-        if (creature is null || !creature.alive)
+        if (creature is null || !creature.alive || creature.immobilized || !creature.spline.finalized)
             return;
         const p = movement.position;
         if (!env.clientData.isValidMapCoord(me.state.mapId, p.x, p.y, p.z, p.orientation))

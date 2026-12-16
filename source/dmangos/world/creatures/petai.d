@@ -144,6 +144,8 @@ mixin template PetBehaviour()
     /// The pet's tick: its fight, its spells, following or staying.
     void petUpdate(int diff)
     {
+        import dmangos.scripting.creatureevents : Spawned;
+
         attackTimer = attackTimer > diff ? attackTimer - diff : 0;
         foreach (spell; petCooldowns.keys)
             if ((petCooldowns[spell] -= diff) <= 0)
@@ -156,6 +158,9 @@ mixin template PetBehaviour()
         // Finishing a cast can release possession (the last Black Dragon Egg).
         if (!me.alive || me.petData is null)
             return;
+        // A newly summoned creature can already be possessed when it gets its first tick.
+        if (behaviour && !spawnRaised)
+            raiseScript(Spawned());
         // A creature its script moves while a player charms it (Karazhan's chess pieces): it neither fights nor
         // follows as a pet, and its script goes on (CMaNGOS's `CanHandleCharm`).
         if (scriptedCharm)
