@@ -14,6 +14,9 @@ static if (isWotlk)
     import dmangos.content.ulduarauriaya : auriayaEntry, auriayaState;
     import dmangos.content.ulduarkeepers : KeeperWings;
     import dmangos.content.ulduarvezax : vezaxEntry, vezaxState, vezaxHard;
+    import dmangos.content.ulduardescent : InnerSanctum, InnerStep;
+    import dmangos.content.ulduaryogg : defeatedKeepers;
+    import dmangos.content.ulduarmimiron : mimironState;
 
     package enum uint flameLeviathan = 33_113;
     package enum Tag leviathanState = tag!"ulduar.leviathan", raidMode = tag!"ulduar.mode";
@@ -32,7 +35,7 @@ static if (isWotlk)
     private enum uint[4] generators = [194_663, 194_666, 194_665, 194_664];
     private enum ubyte fullSiege = 0b1111, bothColossi = 0b11;
     private enum uint expeditionBase = 64_014, formationGrounds = 64_032, colossalForge = 64_028, scrapyardPad = 64_031,
-        antechamberPad = 64_030, shatteredWalkway = 64_029, conservatory = 64_024;
+        antechamberPad = 64_030, shatteredWalkway = 64_029, conservatory = 64_024, invention = 64_025, prison = 65_042;
 
     @instance("wrath_ulduar")
     struct Ulduar
@@ -42,6 +45,7 @@ static if (isWotlk)
         private bool heartbreak;
         private bool animusDefeated;
         private KeeperWings keepers;
+        private InnerSanctum inner;
         @transient EncounterState siege, forge, scrapyard, walkway, sanctum, descent;
         @transient EntityRef boss, xt, giant, frontGate, farGate, barrier, antechamber, bridge;
         @transient EntityRef[4] tower, generator;
@@ -49,6 +53,7 @@ static if (isWotlk)
         @transient EntityRef councilEntrance, archivum, descentExit;
         @transient Expedition expedition;
         @transient Schedule!RazorStep repairs;
+        @transient Schedule!InnerStep planetarium;
         @transient Assembly assembly;
 
         void on(ref InstanceContext copy, const ref Restored e)
@@ -63,8 +68,12 @@ static if (isWotlk)
                 walkway = EncounterState.done;
             if (copy.entryKilled(auriayaEntry))
                 sanctum = EncounterState.done;
+            inner.restored(copy, planetarium);
             if (copy.entryKilled(vezaxEntry))
+            {
                 descent = EncounterState.done;
+                inner.descentOpened(copy);
+            }
             expedition.restored(copy);
             assembly.restored(copy);
             keepers.restored();
@@ -75,6 +84,7 @@ static if (isWotlk)
             expedition.loaded(copy, e);
             assembly.loaded(copy, e);
             keepers.loaded(copy, e);
+            inner.loaded(copy, e);
             if (e.summoned)
                 return;
             switch (e.creature.entry)
@@ -104,6 +114,7 @@ static if (isWotlk)
         void on(ref InstanceContext copy, const ref ObjectLoaded e)
         {
             keepers.loaded(copy, e);
+            inner.loaded(copy, e);
             switch (e.object.entry)
             {
             case leviathanGate: frontGate = e.object; break;
@@ -148,7 +159,11 @@ static if (isWotlk)
 
         void on(ref InstanceContext copy, const ref PlayerDied e) { assembly.playerDied(copy); }
 
-        void on(ref InstanceContext copy, const ref PlayerEntered e) { keepers.playerEntered(copy, e); }
+        void on(ref InstanceContext copy, const ref PlayerEntered e)
+        {
+            keepers.playerEntered(copy, e);
+            inner.playerEntered(copy, e);
+        }
 
         void on(ref InstanceContext copy, const ref EventHappened e)
         {
@@ -196,6 +211,7 @@ static if (isWotlk)
             else if (e.creature.entry == vezaxEntry)
             {
                 descent = EncounterState.done;
+                inner.descentOpened(copy);
                 if (descentExit)
                     copy.door(descentExit, open: true);
                 copy.bindPlayers();
@@ -220,7 +236,7 @@ static if (isWotlk)
                 updateArchivum(copy);
                 return;
             }
-            if (keepers.signaled(copy, e))
+            if (keepers.signaled(copy, e) || inner.signaled(copy, planetarium, e, freedForYogg))
                 return;
             if (e.from.entry == vezaxEntry)
             {
@@ -306,14 +322,36 @@ static if (isWotlk)
             case auriayaState: copy.answer(sanctum); break;
             case vezaxState: copy.answer(descent); break;
             case vezaxHard: copy.answer(animusDefeated); break;
+            case defeatedKeepers: copy.answer(freedForYogg); break;
             default:
-                if (!expedition.asked(copy, e) && !assembly.asked(copy, e))
-                    keepers.asked(copy, e);
+                if (!expedition.asked(copy, e) && !assembly.asked(copy, e) && !keepers.asked(copy, e))
+                    inner.asked(copy, e);
                 break;
             }
         }
 
+        void on(ref InstanceContext copy, const ref InstanceCondition e)
+        {
+            switch (e.id)
+            {
+            case 601: copy.answer(towerMask == fullSiege); break;
+            case 602: copy.answer(heartbreak); break;
+            case 603: copy.answer(animusDefeated); break;
+            case 604, 605, 606, 607:
+                copy.answer(inner.keepersHelping <= 607 - e.id);
+                break;
+            default: break;
+            }
+        }
+
         void on(ref InstanceContext copy, RazorStep step) { expedition.repair(copy, repairs); }
+        void on(ref InstanceContext copy, InnerStep step) { inner.updateClock(copy, planetarium); }
+
+        private @property ubyte freedForYogg() const
+        {
+            const cleared = keepers.cleared; // Hodir, Thorim, Freya, Mimiron in the Keeper wings.
+            return cast(ubyte)(((cleared & 4) >> 2) | ((cleared & 1) << 1) | ((cleared & 8) >> 1) | ((cleared & 2) << 2));
+        }
 
         private void updateSiege(ref InstanceContext copy)
         {
@@ -415,6 +453,8 @@ static if (isWotlk)
             Destination(antechamberPad, "Antechamber of Ulduar", xtState),
             Destination(shatteredWalkway, "Shattered Walkway", kologarnState),
             Destination(conservatory, "Conservatory of Life", auriayaState),
+            Destination(invention, "Spark of Imagination", mimironState),
+            Destination(prison, "Prison of Yogg-Saron", vezaxState),
         ];
 
         void on(ref GameObjectContext go, const ref ObjectUsed e)
@@ -441,7 +481,8 @@ static if (isWotlk)
     }
 
     @spell("spell_ulduar_teleporter")
-    @spellIds(expeditionBase, formationGrounds, colossalForge, scrapyardPad, antechamberPad, shatteredWalkway, conservatory)
+    @spellIds(expeditionBase, formationGrounds, colossalForge, scrapyardPad, antechamberPad, shatteredWalkway, conservatory,
+        invention, prison)
     struct TeleporterSpell
     {
         void on(ref SpellContext s, const ref CastChecked e)

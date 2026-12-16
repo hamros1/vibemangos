@@ -157,6 +157,9 @@ static import dmangos.content.ulduarfreya;
 static import dmangos.content.ulduarmimiron;
 static import dmangos.content.ulduarvezax;
 static import dmangos.content.ulduarkeepers;
+static import dmangos.content.ulduaryogg;
+static import dmangos.content.ulduaralgalon;
+static import dmangos.content.ulduardescent;
 static import dmangos.content.professions;
 static import dmangos.content.emeralddragons;
 static import dmangos.content.worldobjects;
@@ -268,6 +271,7 @@ alias scriptModules = AliasSeq!(tbcInstances, dmangos.content.scourgeinvasion, d
     dmangos.content.ulduarassembly, dmangos.content.ulduarauriaya,
     dmangos.content.ulduarhodir, dmangos.content.ulduarthorim, dmangos.content.ulduarfreya,
     dmangos.content.ulduarmimiron, dmangos.content.ulduarvezax, dmangos.content.ulduarkeepers,
+    dmangos.content.ulduaryogg, dmangos.content.ulduaralgalon, dmangos.content.ulduardescent,
     dmangos.content.professions, dmangos.content.emeralddragons, dmangos.content.worldobjects,
     dmangos.content.guards, dmangos.content.worldmaps,
     // Spell scripts of items, quests and the world:

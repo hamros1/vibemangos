@@ -1,0 +1,920 @@
+/// Yogg-Saron's guardians, visions and sanity.
+module dmangos.content.ulduaryogg;
+
+import dmangos.clientversion : isWotlk;
+import dmangos.scripting;
+
+static if (isWotlk)
+{
+    import dmangos.content.ulduar : raidMode;
+    import dmangos.content.ulduarvezax : vezaxState;
+
+    package enum uint saraEntry = 33_134, yoggEntry = 33_288, brainEntry = 33_890;
+    package enum Tag yoggState = tag!"ulduar.yogg", yoggPhase = tag!"ulduar.yogg_phase";
+    package enum Tag chosenKeepers = tag!"ulduar.yogg_keepers", chooseKeeper = tag!"ulduar.yogg_assist";
+    package enum Tag activeVision = tag!"ulduar.yogg_vision", shatteredVision = tag!"ulduar.yogg_vision_open";
+    private enum Tag cloudTouched = tag!"ulduar.yogg_touch_cloud", guardianBurst = tag!"ulduar.yogg_guardian_nova";
+    private enum Tag avatarPhase = tag!"ulduar.yogg_avatar_phase", brainHurt = tag!"ulduar.yogg_brain_hurt";
+    private enum Tag visionKilled = tag!"ulduar.yogg_illusion_killed";
+    package enum Tag visionEntered = tag!"ulduar.yogg_illusion_entered";
+    package enum Tag visionExited = tag!"ulduar.yogg_illusion_exited";
+    package enum Tag defeatedKeepers = tag!"ulduar.keepers_defeated";
+    private enum uint cloud = 33_292, guardian = 33_136, crusher = 33_966, corruptor = 33_985, constrictor = 33_983;
+    private enum uint illusion = 33_943, skull = 33_990, immortal = 33_988, well = 33_991, deathRay = 33_882;
+    package enum uint portal = 34_072;
+    package enum uint[4] observationKeepers = [33_241, 33_213, 33_244, 33_242];
+    private enum uint[4] assistants = [33_410, 33_411, 33_412, 33_413];
+    private enum uint[4] keeperBuffs = [62_670, 62_650, 62_671, 62_702];
+    private enum uint[4] keeperHelp = [64_169, 64_174, 65_210, 64_171];
+    private enum uint restoreSanity = 63_288, lowSanity = 63_752;
+    private immutable Location[4] assistantStations = [
+        Location(1901.47f, -23.64f, 332.39f), Location(1956.34f, -88.19f, 330.07f),
+        Location(2049.67f, -23.87f, 329.34f), Location(1957.32f, 45.11f, 331.13f),
+    ];
+    private enum uint sanity = 63_050, insane = 63_120, loss = 63_804, gazeDamage = 64_164;
+    package enum uint returnToRoom = 63_992, exitPortal = 194_625;
+    private enum uint squeeze = 64_125, grip = 46_598, transform = 65_157, barrier = 63_894;
+    private enum uint[2] psychosis = [63_795, 65_301];
+    private enum uint[3] visionPortal = [63_989, 63_997, 63_998];
+    private immutable Location chamber = Location(1980.14f, -25.7438f, 329.396f);
+    package immutable Location brainHome = Location(1981.62f, -25.8906f, 261.69f);
+    private immutable Location[3] visionArrival = [
+        Location(1954.14f, 21.522f, 239.718f, 2.09439f), Location(2043.12f, -25.6981f, 239.721f),
+        Location(1949.13f, -80.6744f, 239.99f, 4.18879f),
+    ];
+
+    immutable SpellRule[] spellRules = [
+        SpellRule(sanity, explicitTargetEffects: 1), SpellRule(loss, explicitTargetEffects: 1),
+        SpellRule(psychosis[0], explicitTargetEffects: 0b11), SpellRule(psychosis[1], explicitTargetEffects: 0b11),
+        SpellRule(63_830, explicitTargetEffects: 0b111), SpellRule(64_163, pulsesOnCreature: true),
+        SpellRule(64_164, pulsesOnCreature: true), SpellRule(64_168, pulsesOnCreature: true),
+        SpellRule(63_038, pulsesOnCreature: true), SpellRule(63_883, pulsesOnCreature: true),
+        SpellRule(63_884, pulsesOnCreature: true), SpellRule(insane, npcCharmControlsPlayer: true, explicitTargetEffects: 0b111),
+        SpellRule(65_210, explicitTargetEffects: 0b11),
+    ];
+
+    @creature("boss_wrath_sara")
+    struct Sara
+    {
+        enum Phase : ubyte { idle, guardians, visions, madness, done }
+        enum Step : ubyte { recruit, help, mind, fear, link, tendril, portals, shatter, resume, darkness, check, rays }
+        Schedule!(Step, 12) steps;
+        EntityRef avatar;
+        EntityRef[] actors, doors, illusions;
+        EntityRef[2] linked;
+        Phase phase;
+        ubyte hits, broken, vision, availableVisions = 7, mode, assistance;
+        bool openVision, mindOpen;
+
+        void on(ref CreatureContext me, const ref Spawned e)
+        {
+            me.reactState(Reaction.passive);
+            me.melee(on: false);
+            me.unitFlags(UnitFlag.immuneToPlayer | UnitFlag.immuneToNpc);
+            steps.every(Step.check, 500.msecs);
+        }
+
+        private void start(ref CreatureContext me)
+        {
+            phase = Phase.guardians;
+            mode = cast(ubyte)(me.askDungeon(raidMode) & 1);
+            assistance = cast(ubyte)me.askDungeon(chosenKeepers);
+            foreach (i, entry; assistants)
+                if (assistance & (1u << i))
+                    if (const keeper = me.summon(entry, assistantStations[i]))
+                        actors ~= keeper;
+            me.signalDungeon(yoggState, EncounterState.inProgress);
+            me.signalDungeon(yoggPhase, phase);
+            EntityRef[25] nearby;
+            foreach (player; nearby[0 .. me.playersNear(95, nearby[])])
+                admit(me, player);
+            foreach (i; 0 .. 6)
+            {
+                import std.math : cos, sin;
+
+                const angle = 6.283185f * i / 6;
+                Location at = chamber;
+                at.x += 24 * cos(angle);
+                at.y += 24 * sin(angle);
+                if (const mist = me.summon(cloud, at))
+                    actors ~= mist;
+            }
+            steps.every(Step.recruit, 6.seconds, 12.seconds);
+            steps.every(Step.help, 8.seconds, 10.seconds);
+            steps.every(Step.check, 3.seconds);
+            steps.after(Step.darkness, 900.seconds);
+        }
+
+        void on(ref CreatureContext me, const ref Signal e)
+        {
+            if (e.id == cloudTouched && e.from.entry == cloud && phase == Phase.guardians)
+                recruit(me, locationOfCloud(me, e.from));
+            else if (e.id == guardianBurst && e.from.entry == guardian && phase == Phase.guardians)
+            {
+                if (++hits == 8)
+                    steps.after(Step.shatter, 2.seconds);
+            }
+            else if (e.id == visionEntered && !e.from && phase == Phase.visions && openVision && !illusions.length)
+                seedVision(me);
+            else if (e.id == visionKilled && e.from.entry == illusion && phase == Phase.visions)
+            {
+                if (++broken == illusions.length)
+                    revealBrain(me);
+            }
+            else if (e.id == brainHurt && e.from.entry == brainEntry && e.value <= 30 && phase == Phase.visions)
+                steps.after(Step.resume, 1.msecs);
+            else if (e.id == avatarPhase && e.from == avatar && e.value == Phase.done)
+                victory(me);
+        }
+
+        private Location locationOfCloud(ref CreatureContext me, EntityRef mist)
+        {
+            Location at;
+            return me.locationOf(mist, at) ? at : chamber;
+        }
+
+        private void recruit(ref CreatureContext me, Location at)
+        {
+            if (const add = me.summon(guardian, at))
+            {
+                actors ~= add;
+                if (const player = pickRaider(me))
+                    me.attack(add, player);
+            }
+        }
+
+        private EntityRef pickRaider(ref CreatureContext me)
+        {
+            EntityRef[25] nearby;
+            const count = me.playersNear(95, nearby[]);
+            return count ? nearby[me.random(cast(uint)count)] : EntityRef.init;
+        }
+
+        private void beginVisions(ref CreatureContext me)
+        {
+            phase = Phase.visions;
+            steps.cancel(Step.recruit);
+            steps.cancel(Step.help);
+            discard(me, cloud);
+            avatar = me.summon(yoggEntry, chamber);
+            me.signal(avatar, avatarPhase, phase);
+            me.castSelf(transform, triggered: true);
+            me.signalDungeon(yoggPhase, phase);
+            steps.every(Step.mind, 5.seconds, 8.seconds);
+            steps.every(Step.fear, 13.seconds, 21.seconds);
+            steps.every(Step.link, 18.seconds, 25.seconds);
+            steps.every(Step.tendril, 4.seconds, 8.seconds);
+            steps.every(Step.portals, 55.seconds, 85.seconds);
+            steps.every(Step.rays, 17.seconds, 32.seconds);
+        }
+
+        private void seedVision(ref CreatureContext me)
+        {
+            import std.math : cos, sin;
+
+            const count = mode ? 8 : 6;
+            foreach (i; 0 .. count)
+            {
+                Location at = visionArrival[vision];
+                const angle = 6.283185f * i / count;
+                at.x += 11 * cos(angle);
+                at.y += 11 * sin(angle);
+                if (const puppet = me.summon(illusion, at, 60_000))
+                    illusions ~= puppet;
+                if (i % 2 == 0)
+                {
+                    at.x += 3;
+                    if (const watcher = me.summon(skull, at, 60_000))
+                        actors ~= watcher;
+                }
+            }
+        }
+
+        private void openVisions(ref CreatureContext me)
+        {
+            closePortals(me);
+            foreach (add; illusions)
+                me.despawn(add);
+            illusions = null;
+            broken = 0;
+            openVision = true;
+            mindOpen = false;
+            me.signalDungeon(shatteredVision, 0);
+            if (!availableVisions)
+                availableVisions = 7;
+            do
+                vision = cast(ubyte)me.random(3);
+            while (!(availableVisions & (1u << vision)));
+            availableVisions &= cast(ubyte)~(1u << vision);
+            me.signalDungeon(activeVision, vision);
+            const count = mode ? 10 : 4;
+            foreach (i; 0 .. count)
+            {
+                import std.math : cos, sin;
+
+                Location at = chamber;
+                const angle = 6.283185f * i / count;
+                at.x += 27 * cos(angle);
+                at.y += 27 * sin(angle);
+                if (const entry = me.summon(portal, at, 60_000))
+                    doors ~= entry;
+            }
+            steps.after(Step.shatter, 60.seconds);
+        }
+
+        private void revealBrain(ref CreatureContext me)
+        {
+            mindOpen = true;
+            me.signalDungeon(shatteredVision, 1);
+            me.castSelf(64_173, triggered: true);
+            discard(me, crusher);
+            discard(me, corruptor);
+            discard(me, constrictor);
+        }
+
+        private void closePortals(ref CreatureContext me)
+        {
+            foreach (door; doors)
+                if (me.alive(door))
+                    me.despawn(door);
+            doors = null;
+        }
+
+        private void beginMadness(ref CreatureContext me)
+        {
+            phase = Phase.madness;
+            foreach (step; [Step.portals, Step.shatter, Step.tendril, Step.fear, Step.mind, Step.link, Step.rays])
+                steps.cancel(step);
+            discard(me, crusher);
+            discard(me, corruptor);
+            discard(me, constrictor);
+            closePortals(me);
+            me.signalDungeon(shatteredVision, -2);
+            me.signalDungeon(yoggPhase, phase);
+            me.signal(avatar, avatarPhase, phase);
+        }
+
+        void on(ref CreatureContext me, Step step)
+        {
+            final switch (step)
+            {
+            case Step.recruit: recruit(me, chamber); break;
+            case Step.help:
+                if (const player = pickRaider(me))
+                {
+                    enum uint[3] gifts = [63_134, 63_138, 63_147];
+                    me.castSpell(gifts[me.random(3)], player, triggered: true);
+                }
+                break;
+            case Step.mind:
+                if (const player = pickRaider(me))
+                    me.castSpell(psychosis[mode], player, triggered: true);
+                break;
+            case Step.fear:
+                if (const player = pickRaider(me))
+                    me.castSpell(63_830, player, triggered: true);
+                break;
+            case Step.link:
+                EntityRef[25] near;
+                const count = me.playersNear(75, near[]);
+                if (count > 1)
+                {
+                    const first = me.random(cast(uint)count);
+                    uint second = me.random(cast(uint)count - 1);
+                    if (second >= first)
+                        ++second;
+                    linked = [near[first], near[second]];
+                    me.castAs(linked[0], 63_802, linked[0], triggered: true);
+                    me.castAs(linked[1], 63_802, linked[1], triggered: true);
+                }
+                break;
+            case Step.tendril: if (!mindOpen) tentacle(me); break;
+            case Step.portals: openVisions(me); break;
+            case Step.shatter:
+                if (phase == Phase.guardians)
+                    beginVisions(me);
+                else
+                {
+                    closePortals(me);
+                    openVision = mindOpen = false;
+                    me.signalDungeon(shatteredVision, -1);
+                }
+                break;
+            case Step.resume: beginMadness(me); break;
+            case Step.darkness:
+                if (avatar)
+                    me.castAs(avatar, 64_166, avatar, triggered: true);
+                else
+                    me.castSelf(64_166, triggered: true);
+                break;
+            case Step.rays: emitRays(me); break;
+            case Step.check:
+                watchRaid(me);
+                break;
+            }
+        }
+
+        private void watchRaid(ref CreatureContext me)
+        {
+            if (phase == Phase.idle)
+            {
+                EntityRef[1] nearby;
+                if (me.askDungeon(vezaxState) == EncounterState.done && me.askDungeon(yoggState) != EncounterState.done
+                    && me.playersNear(45, nearby[]))
+                    start(me);
+                return;
+            }
+            if (!pickRaider(me))
+            {
+                reset(me);
+                return;
+            }
+            refreshRaid(me);
+            checkLinks(me);
+        }
+
+        private void admit(ref CreatureContext me, EntityRef player)
+        {
+            if (!me.hasAura(player, sanity) && !me.hasAura(player, insane))
+            {
+                me.castAs(player, sanity, player, triggered: true);
+                foreach (i, buff; keeperBuffs)
+                    if (assistance & (1u << i))
+                        me.castAs(player, buff, player, triggered: true);
+            }
+        }
+
+        private void refreshRaid(ref CreatureContext me)
+        {
+            EntityRef[25] nearby;
+            foreach (player; nearby[0 .. me.playersNear(100, nearby[])])
+            {
+                Location at;
+                if (me.locationOf(player, at) && at.z > 310)
+                    admit(me, player);
+            }
+        }
+
+        private void emitRays(ref CreatureContext me)
+        {
+            import std.math : cos, sin;
+
+            foreach (i; 0 .. 4)
+            {
+                const angle = 6.283185f * i / 4;
+                Location at = chamber;
+                at.x += 22 * cos(angle);
+                at.y += 22 * sin(angle);
+                if (const ray = me.summon(deathRay, at, 20_000))
+                    actors ~= ray;
+            }
+        }
+
+        private void checkLinks(ref CreatureContext me)
+        {
+            if (!linked[0] || !me.hasAura(linked[0], 63_802) || !me.hasAura(linked[1], 63_802))
+                return;
+            Location first, second;
+            if (!me.locationOf(linked[0], first) || !me.locationOf(linked[1], second) || first.distanceSq(second) <= 20 * 20)
+                return;
+            foreach (player; linked)
+            {
+                me.castCustom(me.self, 63_803, player, [0, 2, 0], 0b10);
+                me.castCustom(me.self, loss, player, [2, 0, 0]);
+            }
+        }
+
+        private void tentacle(ref CreatureContext me)
+        {
+            enum uint[3] entries = [crusher, corruptor, constrictor];
+            const player = pickRaider(me);
+            Location at;
+            if (player && me.locationOf(player, at))
+            {
+                at.x += 3;
+                if (const add = me.summon(entries[me.random(3)], at))
+                {
+                    actors ~= add;
+                    me.attack(add, player);
+                }
+            }
+        }
+
+        private void discard(ref CreatureContext me, uint entry)
+        {
+            import std.algorithm.mutation : remove;
+
+            foreach (actor; actors)
+                if (actor.entry == entry && me.alive(actor))
+                    me.despawn(actor);
+            actors = actors.remove!(actor => actor.entry == entry);
+        }
+
+        private void clean(ref CreatureContext me)
+        {
+            steps.clear();
+            closePortals(me);
+            foreach (actor; actors)
+                if (me.alive(actor))
+                    me.despawn(actor);
+            foreach (add; illusions)
+                if (me.alive(add))
+                    me.despawn(add);
+            actors = illusions = null;
+            EntityRef[25] nearby;
+            foreach (player; nearby[0 .. me.playersNear(180, nearby[])])
+            {
+                foreach (aura; [sanity, insane, 63_802, lowSanity])
+                    me.removeAura(player, aura);
+                foreach (spell; keeperBuffs)
+                    me.removeAura(player, spell);
+            }
+        }
+
+        private void reset(ref CreatureContext me)
+        {
+            phase = Phase.idle;
+            hits = 0;
+            openVision = mindOpen = false;
+            linked[] = EntityRef.init;
+            availableVisions = 7;
+            if (me.alive(avatar))
+                me.despawn(avatar);
+            avatar = EntityRef.init;
+            clean(me);
+            me.removeAura(me.self, transform);
+            me.signalDungeon(yoggPhase, phase);
+            me.signalDungeon(yoggState, EncounterState.notStarted);
+            steps.every(Step.check, 500.msecs);
+        }
+
+        private void victory(ref CreatureContext me)
+        {
+            phase = Phase.done;
+            clean(me);
+            me.signalDungeon(yoggPhase, phase);
+            me.signalDungeon(yoggState, EncounterState.done);
+            me.despawn(1_000);
+        }
+    }
+
+    @creature("boss_wrath_yogg_saron")
+    struct YoggSaron
+    {
+        enum Step : ubyte { gaze, helpers, shout, shadows }
+        Schedule!Step steps;
+        EntityRef[] guards;
+        EntityRef sara;
+        ubyte assistance;
+
+        void on(ref CreatureContext me, const ref Spawned e)
+        {
+            me.reactState(Reaction.passive);
+            me.melee(on: false);
+            me.unitFlags(UnitFlag.immuneToPlayer | UnitFlag.immuneToNpc);
+            me.castSelf(barrier, triggered: true);
+        }
+
+        void on(ref CreatureContext me, const ref Signal e)
+        {
+            if (e.id != avatarPhase || e.from.entry != saraEntry)
+                return;
+            sara = e.from;
+            if (e.value != 3)
+                return;
+            assistance = cast(ubyte)me.askDungeon(chosenKeepers);
+            me.removeAura(me.self, barrier);
+            me.unitFlags(UnitFlag.immuneToPlayer | UnitFlag.immuneToNpc, set: false);
+            me.setHealthPercent(30);
+            me.reactState(Reaction.aggressive);
+            me.combatMovement(on: false);
+            me.melee(on: true);
+            me.zoneCombat();
+            steps.every(Step.gaze, 11.seconds, 12.seconds);
+            steps.every(Step.helpers, 2.seconds, 10.seconds);
+            steps.every(Step.shadows, 22.seconds, 28.seconds);
+            if ((me.askDungeon(raidMode) & 1) && assistance != 15)
+                steps.every(Step.shout, 20.seconds);
+        }
+
+        void on(ref CreatureContext me, Step step)
+        {
+            final switch (step)
+            {
+            case Step.gaze: me.castSelf(64_163, triggered: true); break;
+            case Step.helpers:
+                Location at = chamber;
+                at.x += cast(int)me.random(71) - 35;
+                at.y += cast(int)me.random(61) - 30;
+                if (const guard = me.summon(immortal, at))
+                {
+                    guards ~= guard;
+                    if (const player = me.selectTarget(Pick.random, PickFilter.player))
+                        me.attack(guard, player);
+                }
+                break;
+            case Step.shout: me.castSelf(64_189); break;
+            case Step.shadows:
+                foreach (guard; guards)
+                    if (me.alive(guard))
+                    {
+                        me.castSpell(64_465, guard, triggered: true);
+                        break;
+                    }
+                break;
+            }
+        }
+
+        void on(ref CreatureContext me, const ref Died e)
+        {
+            foreach (guard; guards)
+                me.despawn(guard);
+            me.signal(sara, avatarPhase, 4);
+        }
+    }
+
+    @creature("npc_wrath_ominous_cloud")
+    struct OminousCloud
+    {
+        enum Step : ubyte { watch }
+        Schedule!Step steps;
+        bool contacted;
+        void on(ref CreatureContext me, const ref Spawned e)
+        {
+            me.reactState(Reaction.passive);
+            me.castSelf(63_084, triggered: true);
+            steps.every(Step.watch, 500.msecs);
+        }
+        void on(ref CreatureContext me, Step step)
+        {
+            EntityRef[1] near;
+            if (!me.playersNear(7, near[]))
+            {
+                contacted = false;
+                return;
+            }
+            if (contacted)
+                return;
+            contacted = true;
+            if (const sara = me.creatureNearby(saraEntry, 100))
+                me.signal(sara, cloudTouched);
+        }
+    }
+
+    @creature("npc_wrath_guardian_of_yogg_saron")
+    struct YoggGuardian
+    {
+        enum Step : ubyte { volley }
+        Schedule!Step steps;
+        void on(ref CreatureContext me, const ref EnteredCombat e) { steps.every(Step.volley, 6.seconds, 9.seconds); }
+        void on(ref CreatureContext me, Step step) { me.castSelf(63_038); }
+        void on(ref CreatureContext me, const ref Died e)
+        {
+            me.castSelf((me.askDungeon(raidMode) & 1) ? 65_719 : 62_714, triggered: true);
+            if (const sara = me.creatureNearby(saraEntry, 17))
+                me.signal(sara, guardianBurst);
+        }
+    }
+
+    @spell("spell_ulduar_sanity")
+    @spellIds(sanity, loss, psychosis[0], psychosis[1], 63_830, gazeDamage, 64_168)
+    struct Sanity
+    {
+        void on(ref SpellContext s, const ref AuraApplied e)
+        {
+            if (s.spellId == sanity && e.target.isPlayer)
+                s.setAuraStacks(e.target, sanity, 100);
+        }
+        void on(ref SpellContext s, const ref TargetChecked e)
+        {
+            import std.math : cos, sin;
+
+            if (s.spellId != gazeDamage && s.spellId != 64_168)
+                return;
+            const player = s.location(e.target);
+            const monster = s.location(e.caster);
+            if (!e.target.isPlayer || (monster.x - player.x) * cos(player.orientation)
+                + (monster.y - player.y) * sin(player.orientation) <= 0)
+                s.exclude();
+        }
+
+        void on(ref SpellContext s, const ref EffectHit e)
+        {
+            if (s.spellId == sanity || !e.target.isPlayer || !s.hasAura(e.target, sanity))
+                return;
+            const stacks = s.auraStacks(e.target, sanity);
+            if (s.spellId == loss && e.caster.entry == well && e.value < 0)
+            {
+                s.consume();
+                const healed = stacks + cast(uint)-e.value;
+                s.setAuraStacks(e.target, sanity, healed > 100 ? 100 : healed);
+                if (healed >= 40)
+                    s.removeAura(e.target, lowSanity);
+                return;
+            }
+            uint amount = e.value > 0 && e.value < 100 ? cast(uint)e.value : 4;
+            if (s.spellId == psychosis[0] || s.spellId == psychosis[1])
+                amount = s.spellId == psychosis[1] ? 12 : 9;
+            else if (s.spellId == 63_830)
+                amount = 3;
+            if (stacks > amount)
+            {
+                s.setAuraStacks(e.target, sanity, stacks - amount);
+                if (stacks - amount < 40 && !s.hasAura(e.target, lowSanity))
+                    s.castSpell(e.target, lowSanity, e.target);
+            }
+            else
+            {
+                s.setAuraStacks(e.target, sanity, 0);
+                s.castSpell(e.caster, insane, e.target);
+            }
+        }
+    }
+
+    @creature("npc_wrath_descend_into_madness")
+    struct Portal
+    {
+        void on(ref CreatureContext me, const ref Spawned e) { me.reactState(Reaction.passive); }
+        void on(ref CreatureContext me, const ref SpellClicked e)
+        {
+            me.consume();
+            if (me.askDungeon(yoggPhase) != 2)
+                return;
+            const room = me.askDungeon(activeVision);
+            if (room >= 0 && room < visionPortal.length)
+            {
+                me.signalDungeon(visionEntered);
+                me.castAs(e.player, visionPortal[room], e.player, triggered: true);
+                me.despawn(1);
+            }
+        }
+    }
+
+    @gameObject("go_wrath_flee_to_the_surface")
+    struct ExitVision
+    {
+        void on(ref GameObjectContext go, const ref ObjectUsed e)
+        {
+            go.consume();
+            go.signalDungeon(visionExited, cast(int)e.player.guid);
+        }
+    }
+
+    @creature("boss_wrath_brain_of_yogg_saron")
+    struct Brain
+    {
+        void on(ref CreatureContext me, const ref Spawned e)
+        {
+            me.reactState(Reaction.passive);
+            me.unitFlags(UnitFlag.immuneToPlayer | UnitFlag.immuneToNpc);
+            me.melee(on: false);
+            me.deathPrevention(on: true);
+        }
+        void on(ref CreatureContext me, const ref Signal e)
+        {
+            if (e.id == shatteredVision)
+            {
+                me.unitFlags(UnitFlag.immuneToPlayer | UnitFlag.immuneToNpc, set: e.value <= 0);
+                if (e.value == -3)
+                    me.setOwnHealth(me.maxHealth);
+                else if (e.value < 0)
+                    expelPlayers(me, e.value == -1);
+            }
+        }
+        private void expelPlayers(ref CreatureContext me, bool madness)
+        {
+            Location exit;
+            if (!me.spellDestination(returnToRoom, exit))
+                return;
+            EntityRef[25] nearby;
+            foreach (player; nearby[0 .. me.playersNear(150, nearby[])])
+            {
+                Location at;
+                if (!me.locationOf(player, at) || at.z >= 300)
+                    continue;
+                if (madness)
+                {
+                    me.removeAura(player, sanity);
+                    me.castSpell(insane, player, triggered: true);
+                }
+                me.teleport(player, exit);
+            }
+        }
+
+        void on(ref CreatureContext me, const ref Damaged e)
+        {
+            if (e.after <= 30)
+                if (const sara = me.creatureNearby(saraEntry, 130))
+                {
+                    me.unitFlags(UnitFlag.immuneToPlayer | UnitFlag.immuneToNpc);
+                    me.signal(sara, brainHurt, e.after);
+                }
+        }
+    }
+
+    @creature("npc_wrath_laughing_skull")
+    struct LaughingSkull
+    {
+        void on(ref CreatureContext me, const ref Spawned e)
+        {
+            me.reactState(Reaction.passive);
+            me.castSelf(64_167, triggered: true);
+        }
+    }
+
+    @creature("npc_wrath_yogg_saron_vision_puppets")
+    struct Illusion
+    {
+        void on(ref CreatureContext me, const ref Died e)
+        {
+            if (const sara = me.creatureNearby(saraEntry, 200))
+                me.signal(sara, visionKilled);
+        }
+    }
+
+    private mixin template Tentacle(uint entry)
+    {
+        enum Step : ubyte { spell }
+        Schedule!Step steps;
+        EntityRef victim;
+        void on(ref CreatureContext me, const ref Spawned e)
+        {
+            me.combatMovement(on: false);
+            me.castSelf(64_144, triggered: true);
+        }
+        void on(ref CreatureContext me, const ref EnteredCombat e)
+        {
+            static if (entry == constrictor)
+            {
+                victim = e.enemy;
+                me.castCustom(victim, grip, me.self, [1, 0, 0]);
+                if (me.vehicleOf(victim) == me.self)
+                    me.castAs(victim, squeeze, victim, triggered: true);
+            }
+            else
+                steps.every(Step.spell, 1.seconds, 7.seconds);
+        }
+        void on(ref CreatureContext me, Step step)
+        {
+            static if (entry == crusher)
+                me.castSelf(64_145, triggered: true);
+            else static if (entry == corruptor)
+            {
+                enum uint[4] spells = [64_152, 64_153, 64_156, 64_157];
+                if (const player = me.selectTarget(Pick.random, PickFilter.player))
+                    me.castSpell(spells[me.random(4)], player);
+            }
+        }
+        void on(ref CreatureContext me, const ref Died e) { release(me); }
+        void on(ref CreatureContext me, const ref Unsummoned e) { release(me); }
+        private void release(ref CreatureContext me)
+        {
+            static if (entry == constrictor)
+            {
+                me.removeAura(victim, squeeze);
+                me.removeAura(me.self, grip);
+            }
+        }
+    }
+
+    @creature("npc_wrath_crusher_tentacle")
+    struct Crusher { mixin Tentacle!crusher; }
+    @creature("npc_wrath_corruptor_tentacle")
+    struct Corruptor { mixin Tentacle!corruptor; }
+    @creature("npc_wrath_constrictor_tentacle")
+    struct Constrictor { mixin Tentacle!constrictor; }
+
+    @creature("npc_wrath_immortal_guardian")
+    struct ImmortalGuardian
+    {
+        void on(ref CreatureContext me, const ref Spawned e)
+        {
+            me.deathPrevention(on: true);
+            me.castSelf(64_161, triggered: true);
+        }
+        void on(ref CreatureContext me, const ref Damaged e)
+        {
+            if (e.after <= 1 && (me.askDungeon(chosenKeepers) & 8))
+            {
+                me.deathPrevention(on: false);
+                me.castSelf(64_172, triggered: true);
+                me.despawn(1_000);
+            }
+        }
+    }
+
+    @creature("boss_wrath_ulduar_observation_ring_keepers")
+    struct ObservationKeeper
+    {
+        private uint bit(ref CreatureContext me)
+        {
+            foreach (i, entry; observationKeepers)
+                if (me.self.entry == entry)
+                    return 1u << i;
+            return 0;
+        }
+
+        private bool canAssist(ref CreatureContext me)
+        {
+            const own = bit(me);
+            return own && (me.askDungeon(defeatedKeepers) & own) && !(me.askDungeon(chosenKeepers) & own)
+                && me.askDungeon(yoggState) == EncounterState.notStarted;
+        }
+
+        void on(ref CreatureContext me, const ref GossipHello e)
+        {
+            me.consume();
+            if (canAssist(me))
+            {
+                GossipMenu menu;
+                menu.add(GossipIcon.chat, "Help us defeat Yogg-Saron.", chooseKeeper);
+                me.sendGossip(e.player, 68, menu, withQuests: false);
+            }
+        }
+
+        void on(ref CreatureContext me, const ref GossipSelect e)
+        {
+            me.consume();
+            if (e.action == chooseKeeper && canAssist(me))
+            {
+                me.closeGossip(e.player);
+                me.signalDungeon(chooseKeeper);
+            }
+        }
+    }
+
+    @creature("boss_wrath_yogg_saron_keeper_assistants")
+    struct AssistingKeeper
+    {
+        enum Step : ubyte { aid }
+        Schedule!Step steps;
+        ubyte kind;
+
+        void on(ref CreatureContext me, const ref Spawned e)
+        {
+            me.reactState(Reaction.passive);
+            me.unitFlags(UnitFlag.immuneToPlayer | UnitFlag.immuneToNpc);
+            foreach (i, entry; assistants)
+                if (me.self.entry == entry)
+                    kind = cast(ubyte)i;
+            if (kind == 1 || kind == 3)
+                me.castSelf(keeperHelp[kind], triggered: true);
+            if (kind == 2)
+                steps.every(Step.aid, 3.seconds, 8.seconds);
+        }
+
+        void on(ref CreatureContext me, Step step)
+        {
+            foreach (entry; [crusher, corruptor, constrictor])
+                if (const tentacle = me.creatureNearby(entry, 130))
+                {
+                    me.castSpell(keeperHelp[2], tentacle, triggered: true);
+                    return;
+                }
+        }
+    }
+
+    @creature("npc_wrath_yogg_saron_sanity_well")
+    struct SanityWell
+    {
+        enum Step : ubyte { refill }
+        Schedule!Step steps;
+
+        void on(ref CreatureContext me, const ref Spawned e)
+        {
+            me.reactState(Reaction.passive);
+            steps.every(Step.refill, 2.seconds);
+        }
+
+        void on(ref CreatureContext me, Step step)
+        {
+            if (me.askDungeon(yoggState) != EncounterState.inProgress || !(me.askDungeon(chosenKeepers) & 1))
+            {
+                me.removeAura(me.self, restoreSanity);
+                return;
+            }
+            if (!me.hasAura(me.self, restoreSanity))
+                me.castSelf(restoreSanity, triggered: true);
+            EntityRef[25] nearby;
+            foreach (player; nearby[0 .. me.playersNear(6, nearby[])])
+                me.castCustom(me.self, loss, player, [-20, 0, 0]);
+        }
+    }
+
+    @creature("npc_wrath_yogg_saron_death_ray")
+    struct DeathRay
+    {
+        enum Step : ubyte { sear }
+        Schedule!Step steps;
+
+        void on(ref CreatureContext me, const ref Spawned e)
+        {
+            me.reactState(Reaction.passive);
+            me.setFaction(16);
+            me.castSelf(63_882, triggered: true);
+            steps.after(Step.sear, 4.seconds);
+        }
+
+        void on(ref CreatureContext me, Step step) { me.castSelf(63_883, triggered: true); }
+    }
+}

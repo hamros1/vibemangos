@@ -317,6 +317,7 @@ final class TestInstance : InstanceHost
         return ActionResult.ok;
     }
     uint hostInstanceId() { return 1; }
+    long hostUnixTime() { return 0; }
     ActionResult hostDoor(EntityRef door, bool open)
     {
         did ~= format("door %s %s", door.entry, open ? "open" : "closed");

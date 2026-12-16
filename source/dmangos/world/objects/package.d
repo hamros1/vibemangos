@@ -663,6 +663,19 @@ struct UpdateValues
     @property ushort overrideSpellBar() const { return cast(ushort) get!PLAYER_FIELD_BYTES2; }
     void setOverrideSpellBar(ushort id) { setHalf!PLAYER_FIELD_BYTES2(0, id); }
 
+    static if (isWotlk)
+    {
+        /// Wrath's client skips prediction for powers in this mask (CGUnit_C::DoPowerRegen).
+        @property ubyte blockedPowerRegen() const { return getByte!PLAYER_FIELD_BYTES2(2); }
+        void setBlockedPowerRegen(ubyte mask) { setByte!PLAYER_FIELD_BYTES2(2, mask); }
+
+        void setPowerRegenModifiers(size_t power, float normal, float interrupted)
+        {
+            set!UNIT_FIELD_POWER_REGEN_FLAT_MODIFIER(power, normal);
+            set!UNIT_FIELD_POWER_REGEN_INTERRUPTED_FLAT_MODIFIER(power, interrupted);
+        }
+    }
+
     // -----------------------------------------------------------------------
     // Raw slots, for the wire format and tests
     // -----------------------------------------------------------------------

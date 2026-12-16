@@ -15,7 +15,7 @@ world/character/loothandlers.d 6
 world/character/mounting.d 1
 world/character/moveorders.d 1
 world/character/package.d 3
-world/character/player.d 90
+world/character/player.d 88
 world/character/professions.d 3
 world/character/questhandlers.d 6
 world/character/reputationhandlers.d 1

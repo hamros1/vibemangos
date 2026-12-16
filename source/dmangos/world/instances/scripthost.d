@@ -87,14 +87,16 @@ final class InstanceScript : InstanceHost
     private import std.typecons : Rebindable;
     private Rebindable!(const ClientData) clientData;
     private uint delegate() shipClock;
+    private long delegate() calendarClock;
 
     /// Map services available to this script once its copy has been opened.
-    void attachTo(Map opened, WorldContext world, const ClientData client, uint delegate() clock)
+    void attachTo(Map opened, WorldContext world, const ClientData client, uint delegate() clock, long delegate() calendar)
     {
         map = opened;
         context = world;
         clientData = client;
         shipClock = clock;
+        calendarClock = calendar;
     }
 
     /// Read-only capture and cold restore of creatures that the encounter opted to checkpoint.
@@ -809,6 +811,8 @@ final class InstanceScript : InstanceHost
     {
         return id;
     }
+
+    long hostUnixTime() { return calendarClock is null ? 0 : calendarClock(); }
 
     ActionResult hostDoor(EntityRef door, bool open)
     {

@@ -72,6 +72,7 @@ interface InstanceHost
     uint hostMapId();
     void hostLoadCell(Location at);
     uint hostInstanceId();
+    long hostUnixTime();
     ActionResult hostDoor(EntityRef door, bool open);
     ActionResult hostBuilding(EntityRef object, DestructionState state);
     ActionResult hostPlayMovie(EntityRef player, uint movie);
@@ -171,6 +172,9 @@ struct InstanceContext
     @property uint mapId() { return host.hostMapId(); }
     /// ditto
     @property uint instanceId() { return host.hostInstanceId(); }
+
+    /// UTC Unix seconds for an instance deadline that continues while the copy is unloaded.
+    @property long unixTime() { return host.hostUnixTime(); }
 
     /// The copy's mode as stored in MapDifficulty.dbc. A Wrath raid uses 0/1 for 10/25 normal and 2/3 for heroic.
     @property ubyte difficulty() const pure nothrow @nogc @safe { return difficulty_; }

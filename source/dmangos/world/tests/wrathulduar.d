@@ -45,6 +45,7 @@ static if (isWotlk)
             return;
         runUlduar(0);
         runUlduar(1);
+        expirePlanetarium();
     }
 
     private void runUlduar(ubyte mode)
@@ -67,6 +68,8 @@ static if (isWotlk)
         freeFreya(raid, mode);
         freeMimiron(raid, mode);
         defeatVezax(raid, mode);
+        defeatYoggSaron(raid, mode);
+        reachAlgalon(raid, mode);
     }
 
     private void freeHodir(Scene raid, ubyte mode)
@@ -207,6 +210,7 @@ static if (isWotlk)
 
     private void defeatVezax(Scene raid, ubyte mode)
     {
+        import std.algorithm.searching : canFind;
         import dmangos.world.core.defines : Power;
 
         raid.moveHeroes(spawnOf(ulduar, vezax));
@@ -242,7 +246,160 @@ static if (isWotlk)
         }
         raid.kill(boss);
         assert(raid.ask(vezaxState) == EncounterState.done && raid.ask(vezaxHard) == (mode != 0) && boss.loot !is null);
+        const uint[] rewards = mode ? [45_498, 45_511, 45_516, 45_517, 45_518, 45_519, 45_520]
+            : [46_032, 46_033, 46_034, 46_035, 46_036];
+        assert(boss.loot.items.canFind!(item => rewards.canFind(item.itemId)) == (mode != 0),
+            "Vezax's extra loot did not match the Animus outcome");
         assert(raid.runUntil(() => !manaUser.powerRegenBlocked(Power.mana), 4.seconds), "Aura of Despair persisted after Vezax");
+    }
+
+    private void defeatYoggSaron(Scene raid, ubyte mode)
+    {
+        import std.algorithm.searching : canFind;
+        import std.format : format;
+        import dmangos.world.session.packets : ClientTeleportAck;
+
+        enum state = tag!"ulduar.yogg", phase = tag!"ulduar.yogg_phase", vision = tag!"ulduar.yogg_vision";
+        enum assistants = tag!"ulduar.yogg_keepers";
+        enum uint saraEntry = 33_134, guardian = 33_136, avatar = 33_288, portalEntry = 34_072, brainEntry = 33_890;
+        enum uint sanity = 63_050;
+        if (!mode)
+        {
+            raid.moveHeroes(spawnOf(ulduar, 33_241));
+            raid.run(400.msecs);
+            auto helper = raid.the(33_241);
+            raid.gossip(helper, [0]);
+            assert(raid.ask(assistants) == 1, "Freya did not join the Yogg-Saron fight");
+        }
+        raid.moveHeroes(spawnOf(ulduar, saraEntry));
+        raid.forget();
+        auto staging = raid.hero().position;
+        assert(raid.runUntil(() => raid.ask(state) == EncounterState.inProgress, 4.seconds), "Yogg-Saron did not start");
+        assert(raid.hero().auras.find(sanity) !is null && raid.hero().auras.find(sanity).stacks == 100);
+        foreach (i; 0 .. 8)
+        {
+            const recruited = raid.runUntil(() => raid.find(guardian) !is null, 15.seconds);
+            assert(recruited, format!"No guardian in wave %s. Phase %s. Sara %s. %s"(
+                i + 1, raid.ask(phase), raid.the(saraEntry).ai.inspectScript(), raid.seen()));
+            auto add = raid.the(guardian);
+            assert(add.position.distanceSq(staging) <= 17 * 17);
+            raid.kill(add);
+        }
+        assert(raid.runUntil(() => raid.ask(phase) == 2 && raid.find(avatar) !is null, 5.seconds), "Sara did not transform");
+        assert(raid.runUntil(() => raid.all(portalEntry).length == (mode ? 10 : 4), 58.seconds),
+            "Yogg-Saron did not open the correct number of vision portals");
+        auto portal = raid.the(portalEntry);
+        raid.placeHero(0, portal.position);
+        click(raid, 0, portal);
+        assert(raid.runUntil(() => raid.hero().position.z < 300 && raid.all(33_943).length != 0, 3.seconds),
+            "clicking the portal did not carry the player into a vision");
+        const ack = ClientTeleportAck(raid.hero().guid, 0, 0);
+        raid.heroes[0].write(ClientTeleportAck.opcode, ack);
+        auto illusions = raid.all(33_943);
+        assert(illusions.length == (mode ? 8 : 6));
+        foreach (add; illusions)
+            raid.kill(add);
+        const uint[3] doors = [194_637, 194_635, 194_636];
+        assert(raid.runUntil(() => raid.doorOpen(doors[raid.ask(vision)]), 3.seconds), "the brain door stayed closed");
+        auto brain = raid.the(brainEntry);
+        raid.placeHero(0, brain.position);
+        raid.forget();
+        raid.hurtTo(brain, 29);
+        const returned = raid.runUntil(() => raid.ask(phase) == 3 && raid.hero().position.z > 310, 5.seconds);
+        assert(returned, format!"Brain HP %.1f%%, unit flags %x, phase %s, player z %.1f. %s"(
+            raid.healthOf(brain), brain.values.unitFlags, raid.ask(phase), raid.hero().position.z, raid.seen()));
+        raid.heroes[0].write(ClientTeleportAck.opcode, ack);
+        auto boss = raid.the(avatar);
+        assert(raid.healthOf(boss) <= 30.1);
+        assert(raid.runUntil(() => raid.cast_(64_163, boss.guid) && raid.find(33_988) !is null, 15.seconds), raid.seen());
+        raid.kill(boss);
+        assert(raid.runUntil(() => raid.ask(state) == EncounterState.done, 3.seconds));
+        assert(boss.loot !is null && (raid.completedEncounters() & (1u << 12)));
+        const uint[] rewards = mode ? [45_533, 45_534, 45_535, 45_536, 45_537] : [46_067, 46_068, 46_095, 46_096, 46_097];
+        assert(boss.loot.items.canFind!(item => rewards.canFind(item.itemId)), "Yogg-Saron did not yield any hard-mode item");
+        if (mode)
+            assert(boss.loot.items.canFind!(item => item.itemId == 45_693), "Alone in the Darkness did not drop its reward");
+        raid.reload();
+        assert(raid.ask(state) == EncounterState.done && !raid.find(saraEntry));
+    }
+
+    private void reachAlgalon(Scene raid, ubyte mode)
+    {
+        enum opened = tag!"ulduar.algalon_opened", time = tag!"ulduar.algalon_time", state = tag!"ulduar.algalon";
+        const uint consoleEntry = mode ? 194_752 : 194_628;
+        raid.moveHeroes(Position(1646.18f, -174.69f, 427.25f));
+        raid.run(500.msecs);
+        auto control = raid.objects(consoleEntry)[0];
+        raid.placeHero(0, control.position);
+        raid.use(control);
+        assert(!raid.ask(opened) && !raid.doorOpen(194_767), "the planetarium opened without its raid key");
+
+        const uint key = mode ? 45_798 : 45_796;
+        give(raid, key);
+        raid.use(control);
+        assert(raid.ask(opened) && raid.doorOpen(194_767), "the planetarium rejected its raid key");
+        const room = Position(1632.668f, -302.7656f, 417.3211f);
+        raid.moveHeroes(room);
+        raid.run(400.msecs);
+        auto boss = raid.the(32_871);
+        raid.forget();
+        assert(raid.ask(time) == 3_600 && raid.ask(state) == EncounterState.notStarted);
+        raid.engage(boss);
+        assert(raid.ask(state) == EncounterState.inProgress);
+        assert(raid.runUntil(() => raid.cast_(mode ? 64_592 : 64_395, boss.guid) && raid.all(32_955).length == 4,
+            20.seconds), raid.seen());
+        auto star = raid.the(32_955);
+        const hiding = star.position;
+        raid.placeHero(1, hiding);
+        raid.kill(star, 1);
+        assert(raid.runUntil(() => raid.hero(1).auras.find(62_168) !is null, 4.seconds), "the black hole did not shelter its player");
+        assert(raid.hero(1).phaseMask == 16);
+        raid.placeHero(1, room);
+        assert(raid.runUntil(() => raid.hero(1).phaseMask == 1, 8.seconds), "leaving the black hole did not return the player");
+        assert(raid.ask(time) < 3_600 && raid.ask(time) > 3_520);
+        assert(raid.runUntil(() => raid.cast_(mode ? 64_584 : 64_443, boss.guid), 100.seconds), raid.seen());
+        raid.hurtTo(boss, 19);
+        assert(raid.runUntil(() => raid.all(34_097).length != 0, 10.seconds), "Algalon's Unleashed Dark Matter did not appear");
+        raid.hurtTo(boss, 1);
+        assert(raid.runUntil(() => raid.ask(state) == EncounterState.done, 5.seconds));
+        assert(raid.objects(mode ? 194_822 : 194_821).length && (raid.completedEncounters() & (1u << 13)));
+        raid.reload();
+        assert(raid.ask(state) == EncounterState.done && !raid.find(32_871), "Algalon respawned after the kill");
+    }
+
+    private void expirePlanetarium()
+    {
+        enum time = tag!"ulduar.algalon_time", state = tag!"ulduar.algalon";
+        const console = Position(1646.18f, -174.69f, 427.25f);
+        const room = Position(1632.668f, -302.7656f, 417.3211f);
+        auto raid = new Scene(ulduar, console, 1, classWarrior, 80);
+        give(raid, 45_796);
+        raid.use(raid.objects(194_628)[0]);
+        raid.moveHeroes(room);
+        raid.run(400.msecs);
+        raid.engage(raid.the(32_871));
+        raid.run(3.seconds);
+        const beforeReload = raid.ask(time);
+        raid.reload();
+        assert(beforeReload < 3_600 && raid.ask(time) <= beforeReload && raid.ask(time) > 3_580,
+            "reloading the instance stopped or reset Algalon's time limit");
+        assert(raid.the(32_871) !is null && raid.ask(state) == EncounterState.notStarted);
+        raid.w.now += 3_600.seconds;
+        assert(raid.runUntil(() => raid.ask(time) == 0 && raid.find(32_871) is null, 4.seconds),
+            "Algalon remained after the one-hour attempt window");
+        raid.reload();
+        assert(raid.find(32_871) is null && raid.ask(time) == 0, "Algalon returned after the time limit expired");
+    }
+
+    private void give(Scene raid, uint item)
+    {
+        import dmangos.world.character.inventory : InventoryResult, ItemPosCount;
+        import dmangos.world.core.defines : nullBag, nullSlot;
+
+        auto inventory = raid.heroes[0].session.character.inventory;
+        ItemPosCount[] destinations;
+        assert(inventory.canStoreNew(nullBag, nullSlot, destinations, item, 1) == InventoryResult.ok);
+        assert(inventory.storeNew(destinations, item) !is null);
     }
 
     private void startSiege(Scene raid)
