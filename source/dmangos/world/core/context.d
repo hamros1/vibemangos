@@ -850,7 +850,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
      * In a dungeon copy, a slave that waits on its master: `cantSpawnIfBossDead` while its master
      * is dead, `cantSpawnIfBossAlive` while it lives.
      */
-    package(dmangos.world) bool cantSpawnWhileBossDead(const ref CreatureSpawn spawn, const(dungeons.InstanceState)* state)
+    package(dmangos.world) bool cantSpawnWhileBossDead(const ref CreatureSpawn spawn, const(Dungeons.InstanceState)* state)
     {
         if (state is null)
             return false;
@@ -952,7 +952,6 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
     int conditionMapWorldState(Map where, uint id) { return conditions.mapWorldState(where, id); } ///
     bool worldStateExpressionMet(Map map, uint expression) { return conditions.worldStateExpressionMet(map, expression); } ///
     bool conditionEncounterCompleted(Map where, uint id) { return conditions.encounterCompleted(where, id); } ///
-    package int conditionRealmState(uint id) { return conditions.realmState(id); } ///
     bool conditionWorldScript(uint id, uint expected) { return conditions.worldScript(id, expected); } ///
 
     // -----------------------------------------------------------------------
@@ -1655,7 +1654,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
     }
 
     /// Instance `id`'s state, or null.
-    const(dungeons.InstanceState)* instanceState(uint id) const
+    const(Dungeons.InstanceState)* instanceState(uint id) const
     {
         return id in dungeons.instances;
     }

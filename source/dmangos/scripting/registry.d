@@ -619,17 +619,22 @@ private void tickSchedules(S, Ctx)(void* state, void* context, int ms)
 // The runtime
 // ---------------------------------------------------------------------------
 
-/// Every `(kind, name)` the scripts of `Modules` serve, checked: a name served twice fails the build.
+/// Every `(kind, name)` the scripts of `Modules` serve. Only for compile time: `if (__ctfe)` keeps its body, every
+/// module's unrolled, out of the program (and from the optimizer).
 private string[] servedNames(Modules...)()
 {
     string[] all;
-    static foreach (M; Modules)
-        static foreach (member; __traits(allMembers, M))
-            static if (is(__traits(getMember, M, member) == struct))
-                static foreach (k; __traits(allMembers, ScriptKind))
-                    static foreach (uda; getUDAs!(__traits(getMember, M, member), KindInfo!(__traits(getMember, ScriptKind, k)).Attribute))
-                        foreach (name; uda.names)
-                            all ~= k ~ ":" ~ name;
+    if (__ctfe)
+    {
+        static foreach (M; Modules)
+            static foreach (member; __traits(allMembers, M))
+                static if (is(__traits(getMember, M, member) == struct))
+                    static foreach (k; __traits(allMembers, ScriptKind))
+                        static foreach (uda; getUDAs!(__traits(getMember, M, member),
+                                KindInfo!(__traits(getMember, ScriptKind, k)).Attribute))
+                            foreach (name; uda.names)
+                                all ~= k ~ ":" ~ name;
+    }
     return all;
 }
 
@@ -703,70 +708,87 @@ final class ScriptRuntime
         return spellsById;
     }
 
-    /// The scripts of `Modules`, found and checked at compile time.
+    /**
+     * The scripts of `Modules`, found and checked at compile time: a name served twice fails the build. Each module
+     * is taken by functions of its own: all of them unrolled into one stalled dmd's optimizer on 3.3.5a (no end after 11 minutes).
+     */
     static ScriptRuntime of(Modules...)()
     {
         enum duplicate = duplicateOf(servedNames!Modules());
         static assert(duplicate is null, "two scripts serve " ~ duplicate);
         auto runtime = new ScriptRuntime;
+        immutable(Tag)[] tags;
         static foreach (M; Modules)
-            static if (__traits(hasMember, M, "spellRules")) // the module's rules for its spells
-                foreach (r; __traits(getMember, M, "spellRules"))
-                {
-                    assert(r.spell !in runtime.rules, "two modules give a rule for one spell");
-                    runtime.rules[r.spell] = r;
-                }
-        static foreach (M; Modules)
-            static if (__traits(hasMember, M, "questRules"))
-                runtime.questRules_ ~= __traits(getMember, M, "questRules");
-        static foreach (M; Modules)
-            static foreach (member; __traits(allMembers, M))
-                static if (is(__traits(getMember, M, member) == struct))
-                    static foreach (k; __traits(allMembers, ScriptKind))
-                    {{
-                        enum kind = __traits(getMember, ScriptKind, k);
-                        alias S = __traits(getMember, M, member);
-                        static if (hasUDA!(S, KindInfo!kind.Attribute))
-                        {
-                            enum problems = problemsOf!(S, kind)();
-                            static assert(problems.length == 0, problems);
-                            static foreach (uda; getUDAs!(S, KindInfo!kind.Attribute))
-                                foreach (name; uda.names)
-                                    runtime.add(describe!(S, kind)(name));
-                            static if (kind == ScriptKind.spell)
-                                static foreach (uda; getUDAs!(S, spellIds))
-                                    foreach (id; uda.ids)
-                                    {
-                                        assert(id !in runtime.spellsById, "two scripts serve a spell by id");
-                                        runtime.spellsById[id] = getUDAs!(S, .spell)[0].names[0];
-                                    }
-                        }
-                    }}
-        static foreach (M; Modules)
-            static foreach (member; __traits(allMembers, M))
-                static if (is(__traits(getMember, M, member) == struct))
-                {
-                    static if (isTunables!(__traits(getMember, M, member)))
-                        runtime.tunables_ ~= describeTunables!(__traits(getMember, M, member))();
-                    static foreach (i; abilityFields!(__traits(getMember, M, member), CreatureContext))
-                        runtime.tunables_ ~= abilityTunables!(typeof(__traits(getMember, M, member).tupleof[i]).abilityTable)(
-                            abilityKey!(__traits(getMember, M, member)));
-                    static foreach (i; areaFields!(__traits(getMember, M, member), void))
-                        runtime.tunables_ ~= areaTunables!(typeof(__traits(getMember, M, member).tupleof[i]).areaTable)(
-                            abilityKey!(__traits(getMember, M, member)));
-                    static foreach (i; sequenceFields!(__traits(getMember, M, member), CreatureContext))
-                        runtime.tunables_ ~= sequenceTunables!(typeof(__traits(getMember, M, member).tupleof[i]))(
-                            abilityKey!(__traits(getMember, M, member)));
-                }
+        {
+            runtime.addRules!M();
+            runtime.addScripts!M();
+            runtime.addTunables!M();
+            tags ~= tagsIn!M;
+        }
         foreach (i, f; runtime.tunables_)
             foreach (g; runtime.tunables_[0 .. i])
                 assert(f.key != g.key, "two @tunables give " ~ f.key);
         declareTunables(runtime.tunables_.idup);
-        immutable(Tag)[] tags;
-        static foreach (M; Modules)
-            tags ~= tagsIn!M;
         declareTags(tags);
         return runtime;
+    }
+
+    /// Module `M`'s rules for its spells and quests.
+    private void addRules(alias M)()
+    {
+        static if (__traits(hasMember, M, "spellRules"))
+            foreach (r; __traits(getMember, M, "spellRules"))
+            {
+                assert(r.spell !in rules, "two modules give a rule for one spell");
+                rules[r.spell] = r;
+            }
+        static if (__traits(hasMember, M, "questRules"))
+            questRules_ ~= __traits(getMember, M, "questRules");
+    }
+
+    /// Module `M`'s scripts.
+    private void addScripts(alias M)()
+    {
+        static foreach (member; __traits(allMembers, M))
+            static if (is(__traits(getMember, M, member) == struct))
+                static foreach (k; __traits(allMembers, ScriptKind))
+                {{
+                    enum kind = __traits(getMember, ScriptKind, k);
+                    alias S = __traits(getMember, M, member);
+                    static if (hasUDA!(S, KindInfo!kind.Attribute))
+                    {
+                        enum problems = problemsOf!(S, kind)();
+                        static assert(problems.length == 0, problems);
+                        static foreach (uda; getUDAs!(S, KindInfo!kind.Attribute))
+                            foreach (name; uda.names)
+                                add(describe!(S, kind)(name));
+                        static if (kind == ScriptKind.spell)
+                            static foreach (uda; getUDAs!(S, spellIds))
+                                foreach (id; uda.ids)
+                                {
+                                    assert(id !in spellsById, "two scripts serve a spell by id");
+                                    spellsById[id] = getUDAs!(S, .spell)[0].names[0];
+                                }
+                    }
+                }}
+    }
+
+    /// The numbers of module `M`'s `@tunables` structs, abilities, areas and sequences.
+    private void addTunables(alias M)()
+    {
+        static foreach (member; __traits(allMembers, M))
+            static if (is(__traits(getMember, M, member) == struct))
+            {{
+                alias S = __traits(getMember, M, member);
+                static if (isTunables!S)
+                    tunables_ ~= describeTunables!S();
+                static foreach (i; abilityFields!(S, CreatureContext))
+                    tunables_ ~= abilityTunables!(typeof(S.tupleof[i]).abilityTable)(abilityKey!S);
+                static foreach (i; areaFields!(S, void))
+                    tunables_ ~= areaTunables!(typeof(S.tupleof[i]).areaTable)(abilityKey!S);
+                static foreach (i; sequenceFields!(S, CreatureContext))
+                    tunables_ ~= sequenceTunables!(typeof(S.tupleof[i]))(abilityKey!S);
+            }}
     }
 
     /// Adds a script (`of` does; tests may too).

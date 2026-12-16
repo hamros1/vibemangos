@@ -33,7 +33,7 @@ M tbcrealmd -e "SELECT 1 FROM realmlist LIMIT 1" >/dev/null 2>&1 || {
 M tbccharacters -e "SELECT 1 FROM characters LIMIT 1" >/dev/null 2>&1 || {
     M tbccharacters < sql/classiccharacters.sql && M tbccharacters < sql/character-innodb.sql; } || exit 1
 files=$(find source -name '*.d' ! -path '*/auth/main.d' ! -path '*/extractor/*' ! -path '*/loadgen/main.d' | sort)
-with_build_lock dmd -release -boundscheck=on -version=Have_dmangos -version=$VFLAG -Isource -of="$T/worldserver-$V" $files \
+with_build_lock dmd -O -release -boundscheck=on -version=Have_dmangos -version=$VFLAG -Isource -of="$T/worldserver-$V" $files \
     thirdparty/build/libdmnav.a -L-lstdc++ > "$T/build.log" 2>&1 || { tail -20 "$T/build.log"; exit 1; }
 with_build_lock dmd -release -boundscheck=on -i=dmangos -version=Have_dmangos -version=$VFLAG -Isource -of="$T/loadgen-$V" \
     source/dmangos/loadgen/main.d thirdparty/build/libdmnav.a -L-lstdc++ >> "$T/build.log" 2>&1 \

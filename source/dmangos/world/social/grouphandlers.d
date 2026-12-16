@@ -37,6 +37,7 @@ final class Grouping
 {
     import dmangos.world.character : Character, PlayerDirectory;
     import dmangos.world.core.context : WorldContext;
+    import dmangos.world.instances.dungeons : Dungeons;
     import dmangos.world.social.group : Groups;
     import dmangos.world.session : Handles, WorldState;
 
@@ -47,12 +48,12 @@ final class Grouping
     private Groups groups;
     private PlayerDirectory players;
     private WorldEnvironment env;
-    private imported!"dmangos.world.instances.dungeons".Dungeons dungeons; /// the binds Raid Info lists
+    private Dungeons dungeons; /// the binds Raid Info lists
 
     ///
     this(Character me, WorldContext context, Groups groups, PlayerDirectory players,
         WorldEnvironment env,
-        imported!"dmangos.world.instances.dungeons".Dungeons dungeons)
+        Dungeons dungeons)
     {
         this.dungeons = dungeons;
         this.env = env;

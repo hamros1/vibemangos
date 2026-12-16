@@ -20,6 +20,7 @@ import dmangos.world.core.map : Map, MapObject;
 import dmangos.world.objects : HighGuid, makeGuid;
 import dmangos.world.data.worlddata : PoolMember;
 import dmangos.world.core.context : WorldContext;
+import dmangos.world.instances.dungeons : Dungeons;
 import dmangos.clientversion : isTbc, isWotlk;
 import std.typecons : No;
 
@@ -124,7 +125,7 @@ final class DeadCreatures
         return env.settings.cluster.enabled;
     }
 
-    package long instanceDeathDeadline(ref context.dungeons.InstanceState state, const Creature creature)
+    package long instanceDeathDeadline(ref Dungeons.InstanceState state, const Creature creature)
     {
         auto until = state.resetAt ? state.resetAt : env.unixTime + 86_400;
         if (moltenCoreTrash(creature.spawn) && creature.respawnAt < until)
