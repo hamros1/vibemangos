@@ -565,3 +565,13 @@ CPU did not change. Alone, on the real 3.3.5a world without players, the longest
 `heapSizeFactor:4` and `initReserve:1G` make collections rarer, each pause as long. Crash recovery with fork was not
 tested. The crowd's tick (19 ms on average, 0.6 ms on 1.12.1 on 2026-11-30) is not the collector's: none ran while
 it was measured.
+
+With fresh characters the crowd's tick was 3.1 ms, not 19 (those of the runs above came from `spread`, where hundreds
+had died). 18% of the server's time was every player's scan of all achievement criteria, at once every 5 seconds.
+Some criteria each update, the cheapest question first (`fdd3e866`), `crowd` 500, 40 s, under the same sampler:
+
+| | Before | After |
+|---|---|---|
+| Tick, average | 3.11 ms | 1.90 ms |
+| Tick, slowest | 74.9 ms | 6.0 ms |
+| Loop busy | 18.1% | 15.2% |
