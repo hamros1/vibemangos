@@ -1,5 +1,9 @@
-/// Visibility and combat phases for database spawns and dungeon summons.
+/// Visibility and combat phases for database spawns and summons.
 module dmangos.world.core.spawnphasing;
+
+import dmangos.world.creatures.creature : Creature;
+import dmangos.world.cluster.replication : Replica;
+import dmangos.world.core.map : MapObject;
 
 package(dmangos.world) mixin template SpawnPhasing()
 {
@@ -21,15 +25,55 @@ package(dmangos.world) mixin template SpawnPhasing()
     const(uint)[ulong] spawnPhaseMasks;
     private uint[ulong] instancePhaseMasks;
 
-    /// Override a creature's phase in this copy until the creature leaves the map.
-    package(dmangos.world) void setInstanceCreaturePhase(ulong guid, uint phases)
+    /// Change the phase of a creature, including those summoned on a continent.
+    package(dmangos.world) void setCreaturePhase(Creature creature, uint phases)
     {
-        if (isWotlk && instanceId)
+        static if (isWotlk)
         {
-            instancePhaseMasks[guid] = phases;
-            if (auto object = findObject(guid))
-                updateObjectVisibility(object);
+            if (creature.phaseOverride == phases)
+                return;
+            creature.phaseOverride = phases;
+            const slot = objectSlot(creature);
+            if (slot == uint.max)
+                return;
+            rememberCreaturePhase(creature.guid, phases);
+            updateObjectVisibility(creature);
+            if (replicator !is null && at(slot).replicatedTo.length)
+            {
+                import dmangos.world.cluster.replication : encodeState;
+
+                const state = encodeState(creature, serverTime());
+                foreach (peer; at(slot).replicatedTo)
+                    replicator.create(peer, id, at(slot).cell, creature.guid, state, 0);
+            }
         }
+    }
+
+    private void rememberCreaturePhase(ulong guid, uint phases)
+    {
+        static if (isWotlk)
+        {
+            if (phases)
+                instancePhaseMasks[guid] = phases;
+            else
+                instancePhaseMasks.remove(guid);
+        }
+    }
+
+    private void holdCreatureHere(MapObject object)
+    {
+        if (auto creature = cast(Creature) object)
+        {
+            creature.heldBy(this);
+            rememberCreaturePhase(creature.guid, creature.phaseOverride);
+        }
+    }
+
+    private Replica phasedReplica(ulong guid, ushort owner, const(ubyte)[] state)
+    {
+        auto replica = new Replica(guid, owner, state);
+        rememberCreaturePhase(guid, replica.phaseOverride);
+        return replica;
     }
 
     /// The world data's spawns that only some players see: by quest stage, and (3.3.5a) by phase.

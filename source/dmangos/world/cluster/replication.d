@@ -173,8 +173,12 @@ const(ubyte)[] encodeState(Replicable object, uint serverTime)
     w.putBytes(motion);
     w.putBytes(encodeSlots(object.fields.publicSlots));
     if (auto creature = cast(Creature) object)
-        if (creature.loot !is null && creature.loot.replicatesLootView)
+    {
+        if (creature.phaseOverride || (creature.loot !is null && creature.loot.replicatesLootView))
             putLooters(w, creature);
+        if (creature.phaseOverride)
+            w.put(creature.phaseOverride);
+    }
     return w.data;
 }
 
@@ -196,6 +200,7 @@ final class Replica : Replicable, Moving, PerViewer
     immutable ulong guid_;
     immutable ushort owner;     /// the node that simulates the real object
     ulong ownership;            /// a player's ownership generation there (`ReplicaCreate.ownership`); 0: none
+    uint phaseOverride;         /// a creature's explicit phase, 0 uses its spawn or summon phase
     private
     {
         UpdateValues values_;
@@ -218,7 +223,11 @@ final class Replica : Replicable, Moving, PerViewer
         if (values_.type == TypeId.player)
             missingHealth_ = r.read!uint;
         else if (!r.empty)
+        {
             readLooters(r);
+            if (!r.empty)
+                phaseOverride = r.read!uint;
+        }
         values_.clearChanges();
     }
 

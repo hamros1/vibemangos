@@ -151,6 +151,8 @@ final class MigrantKeeper
                 context.remoteSpells.writeReplicaImpacts(creature.guid, w, departing);
             else
                 w.put(0u);
+            if (creature.phaseOverride)
+                w.put(creature.phaseOverride);
             if (departing)
                 creature.ai.detachGroundHandoff();
             return Migrant(kind, creature.spawn.guid, 0, w.data);
@@ -240,6 +242,8 @@ final class MigrantKeeper
         creature.loadState(state, now, &env.spellInfo, env.worldData.waypoints);
         creature.factionTemplate = env.clientData.factionTemplates.lookup(creature.values.factionTemplate);
         context.remoteSpells.readReplicaImpacts(creature.guid, creature.spawn.map, instance, reader);
+        if (!reader.empty)
+            creature.phaseOverride = reader.read!uint;
     }
 
     /// A region may bring a saved GM spawn created after this node loaded its world data.

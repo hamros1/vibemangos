@@ -59,8 +59,7 @@ final class Summons
         auto creature = prepareCreatureSummon(map, entry, at, type, durationMs, summoner);
         if (creature !is null)
         {
-            if (phases)
-                map.setInstanceCreaturePhase(creature.guid, phases);
+            creature.phaseOverride = phases;
             publishCreatureSummon(map, creature);
         }
         return creature;

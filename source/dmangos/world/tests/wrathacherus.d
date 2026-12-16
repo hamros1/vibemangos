@@ -21,6 +21,7 @@ static if (isWotlk)
     import std.algorithm.searching : find;
     import std.algorithm.iteration : filter;
     import std.array : array;
+    import std.format : format;
 
     enum ubyte deathKnight = 6;
     enum uint ebonHold = 609;
@@ -180,5 +181,93 @@ static if (isWotlk)
         assert(pupil.runUntil(() => corpse.loot !is null && corpse.loot.items.length, 7.seconds), pupil.seen());
         pupil.heroes[0].write(Opcode.CMSG_AUTOSTORE_LOOT_ITEM, [cast(ubyte) 0]);
         assert(pupil.runUntil(() => pupil.questState(quest) == QuestState.complete, 4.seconds), pupil.seen());
+    }
+
+    unittest
+    {
+        if (!haveRealData())
+            return;
+        enum uint quest = 12_779, chapterThree = 53_107, lichKing = 29_110, horn = 39_700;
+        enum uint vanquisher = 28_670, call = 53_173, flight = 53_112, deathbolt = 53_114, devour = 53_110;
+        auto pupil = new Scene(ebonHold, Position(2310.27, -5742.21, 161.21), [deathKnight], 55, withTerrain: true);
+        pupil.castTriggered(0, chapterThree, pupil.hero.guid);
+        pupil.run(1.seconds);
+        assert(pupil.takeQuest(pupil.the(lichKing), quest, seedQuestItems: false), "the Horn's quest was unavailable");
+        pupil.useCarriedItem(horn, SpellTargets.init, call);
+        assert(pupil.runUntil(() => pupil.hero.movement.transportGuid != 0, 5.seconds), pupil.seen());
+        auto mount = pupil.map.creatureAt(pupil.hero.movement.transportGuid);
+        assert(mount.spawn.entry == vanquisher && pupil.all(vanquisher).length == 1);
+        assert(mount.petData.knows(flight) && mount.petData.knows(deathbolt) && mount.petData.knows(devour));
+
+        const takeOff = ClientPetCastSpell(mount.guid, 1, flight, 0, SpellTargets.init).encode();
+        pupil.heroes[0].write(takeOff.opcode, takeOff.body_);
+        assert(pupil.runUntil(() => mount.auras.find(flight) !is null, 3.seconds), pupil.seen());
+
+        auto movement = mount.movement;
+        movement.position = Position(1507.93, -6018.84, 132, 0);
+        pupil.heroes[0].write(Opcode.MSG_MOVE_HEARTBEAT, ClientMove(mount.guid, movement));
+        pupil.run(2.seconds);
+        const target = SpellTargets(mask: TargetFlags.destLocation, dest: [1507.93f, -6018.84f, 117f]);
+        const bombard = ClientPetCastSpell(mount.guid, 2, deathbolt, 0, target).encode();
+        // A bolt takes about 13,100 of a soldier's 13,495 to 14,355 and 35,000 of a ballista's 83,520: several fall
+        bool bothFell()
+        {
+            const counts = pupil.hero.questStatus[quest].mobCount;
+            return counts[0] != 0 && counts[1] != 0;
+        }
+        foreach (_; 0 .. 6)
+        {
+            pupil.heroes[0].write(bombard.opcode, bombard.body_);
+            if (pupil.runUntil(() => bothFell, 4.seconds))
+                break;
+        }
+        assert(bothFell, format!"%s\n%s"(pupil.hero.questStatus[quest].mobCount, pupil.seen()));
+    }
+
+    unittest
+    {
+        if (!haveRealData())
+            return;
+
+        import dmangos.protocol.quest : ClientQuestgiverChooseReward;
+        import dmangos.world.cluster.replication : encodeState, Replica;
+        import dmangos.world.core.grid : cellKeyAt;
+        import dmangos.world.creatures.creature : Creature;
+        import std.typecons : No;
+
+        enum uint quest = 12_801, darion = 29_173, thalanor = 31_082, abomination = 29_186;
+        enum uint chapterFour = 53_405, chapterTwo = 52_597, deathGate = 50_977, might = 53_642;
+        auto pupil = new Scene(ebonHold, Position(2447.85, -5125.37, 78.66), [deathKnight, deathKnight], 55,
+            withTerrain: true);
+        pupil.castTriggered(0, chapterFour, pupil.hero.guid);
+        pupil.castTriggered(1, chapterTwo, pupil.hero(1).guid);
+        pupil.run(1.seconds);
+        assert(pupil.takeQuest(pupil.the(thalanor), quest), "Thalanor did not offer The Light of Dawn");
+        auto marshal = pupil.the(darion);
+        pupil.moveHero(0, marshal.position);
+        pupil.gossip(marshal, [0]);
+        pupil.run(18.seconds);
+        assert(pupil.questState(quest) == QuestState.incomplete);
+        const chapel = Position(2280.81, -5284.09, 82.61);
+        pupil.moveHeroes(chapel);
+        assert(pupil.runUntil(() => pupil.find(abomination) !is null, 55.seconds), pupil.seen());
+        auto foe = pupil.the(abomination);
+        assert(pupil.map.questSpawnVisible(pupil.hero, foe.guid)
+            && !pupil.map.questSpawnVisible(pupil.hero(1), foe.guid), "the battle's actors leaked into Chapter II");
+        auto reply = new Replica(foe.guid, 2, encodeState(foe, 0));
+        assert(reply.phaseOverride == 128, "a nearby worker's replica lost the summon phase");
+        auto migrants = pupil.w.context.migrants;
+        auto sent = migrants.saveMigratingObject(foe, No.departing);
+        sent.home = cellKeyAt(foe.spawn.x, foe.spawn.y);
+        auto restored = cast(Creature) migrants.restoreWorldMigrant(sent, pupil.map);
+        assert(restored !is null && restored.phaseOverride == 128, "a restored summon lost its phase");
+        assert(pupil.runUntil(() => foe.ai.inCombat, 12.seconds), "the armies did not engage at Light's Hope");
+        assert(pupil.hero.auras.find(might) !is null, "Darion did not strengthen his death knights");
+        assert(pupil.runUntil(() => pupil.questState(quest) == QuestState.complete, 340.seconds), pupil.seen());
+        assert(pupil.runUntil(() => pupil.hero.auras.find(might) is null, 5.seconds), "his might outlasted the battle");
+        pupil.moveHero(0, marshal.position);
+        pupil.heroes[0].write(Opcode.CMSG_QUESTGIVER_CHOOSE_REWARD,
+            ClientQuestgiverChooseReward(marshal.guid, quest, 0));
+        assert(pupil.runUntil(() => pupil.hero.knowsSpell(deathGate), 5.seconds), "Darion did not teach Death Gate");
     }
 }

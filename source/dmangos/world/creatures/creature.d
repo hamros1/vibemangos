@@ -820,6 +820,7 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
     ulong controllerDuelArbiter; /// ditto
     /// The pet's own state (`dmangos.world.creatures.pet`); null for any other creature.
     PetState petData;
+    package(dmangos.world) uint phaseOverride; /// zero uses the phase of its database spawn or summon
 
     /// The player in control of its melee, if it is a pet, charmed creature or guardian.
     package(dmangos.world) @property ulong meleeController() const

@@ -74,6 +74,18 @@ static if (isWotlk)
         assert(aspirant.runUntil(() => credit(aspirant, chargeQuest) == 1, 4.seconds), aspirant.seen());
     }
 
+    unittest
+    {
+        if (!haveRealData())
+            return;
+        enum uint quest = 14_074, narasi = 34_880, exaltedChampion = 3676;
+        auto champion = new Scene(571, Position(8606.21, 661.78, 550.33), [classPaladin], 80, withTerrain: true);
+        assert(!champion.takeQuest(champion.the(narasi), quest), "Narasi offered her daily without its achievement");
+        champion.w.db.saveAchievement(champion.hero.lowGuid, exaltedChampion, cast(uint) champion.w.context.unixTime);
+        champion.restartAfterCrash();
+        assert(champion.takeQuest(champion.the(narasi), quest), "Narasi withheld her daily from the eligible champion");
+    }
+
     private void equipLance(Scene aspirant)
     {
         import dmangos.world.character.inventory : isInventoryPos;

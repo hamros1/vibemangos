@@ -1068,7 +1068,7 @@ final class Map : MotionWorld
             startTicking(slot);
         if (auto go = cast(GameObject) object)
             indexTrap(go.guid, go.template_, go.values);
-        if (auto creature = cast(Creature) object) creature.heldBy(this);
+        holdCreatureHere(object);
         replicate(slot, cell);
         if (world !is null)
             world.objectArrived(this, object);
@@ -1739,7 +1739,7 @@ final class Map : MotionWorld
         }
         if (at(slot).mover !is null)
             startTicking(slot);
-        if (auto creature = cast(Creature) object) creature.heldBy(this);
+        holdCreatureHere(object);
         if (auto creature = cast(Creature) object)
             if (creature.ai !is null)
             {
@@ -1919,7 +1919,7 @@ final class Map : MotionWorld
 
     private Replica makeReplica(ulong guid, ushort owner, const(ubyte)[] state)
     {
-        auto replica = new Replica(guid, owner, state);
+        auto replica = phasedReplica(guid, owner, state);
         if (elevatorPath !is null && elevatorClock !is null && replica.fields.type == TypeId.gameObject)
             replica.setElevator(elevatorPath(guid, replica.fields), elevatorClock);
         return replica;
