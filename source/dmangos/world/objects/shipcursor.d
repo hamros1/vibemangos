@@ -1,6 +1,8 @@
 /// A separate path clock for each raid copy. Both ends of a leg are real stops in TaxiPathNode.dbc.
 module dmangos.world.objects.shipcursor;
 
+import std.typecons : Flag, No;
+
 package(dmangos.world) struct ShipCursor
 {
     private uint period;
@@ -15,9 +17,10 @@ package(dmangos.world) struct ShipCursor
     }
 
     /// Begin from the current stop. The map can keep multiple copies of the same route at different stops.
-    bool depart(uint clock, uint nextStop)
+    /// `round`: to the same stop once around.
+    bool depart(uint clock, uint nextStop, Flag!"round" round = No.round)
     {
-        if (sailing || nextStop >= period || nextStop == destination)
+        if (sailing || nextStop >= period || (nextStop == destination && !round))
             return false;
         from = destination;
         destination = nextStop;

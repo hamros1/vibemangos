@@ -823,6 +823,22 @@ final class Character : OnlinePlayer, Looter, BattlegroundParticipant, Achieveme
     }
 
     /// Its battleground's spirit guides' pulse brought it back.
+    void battlegroundMove(uint map, Position at, Flag!"fresh" fresh)
+    {
+        if (state is null)
+            return;
+        if (fresh)
+        {
+            if (state.deathState != DeathState.alive)
+                death.bringBack(1.0f);
+            melee.leaveCombatNow();
+            state.values.setHealth(state.values.maxHealth);
+            flushPlayerChanges();
+        }
+        travel.teleportTo(map, at);
+    }
+
+    /// ditto
     void battlegroundSpiritHealed()
     {
         if (state !is null)

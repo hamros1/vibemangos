@@ -15,6 +15,7 @@ import dmangos.world.core.map : Map;
 import std.math : cos, sin;
 
 import dmangos.bytes : ByteReader, ByteWriter;
+import dmangos.world.data.clientdata : ClientData;
 import dmangos.world.objects.elevators : ElevatorMotion, ElevatorPath;
 import dmangos.world.character.loot : Loot;
 import dmangos.world.core.map : MapObject, Moving, PerViewer;
@@ -922,6 +923,29 @@ final class GameObject : Replicable, Moving, PerViewer
         return true;
     }
 
+    /**
+     * 3.3.5a: a ship of one voyage (a paused transport: Strand of the Ancients' two) sails: the client runs it to its
+     * pause (`GAMEOBJECT_LEVEL`) and holds it there, and it is where that puts it here too. `since`: the milliseconds
+     * since it sailed.
+     */
+    package(dmangos.world) bool sail(Map map, const ClientData client, uint delegate() since)
+    {
+        import std.algorithm.comparison : min;
+
+        const pause = values.get!GAMEOBJECT_LEVEL;
+        if (type != GameObjectType.transport || elevator.active || !pause)
+            return false;
+        auto path = ElevatorPath.voyage(client.transportFrames(spawn.entry), spawn.worldRotation);
+        if (!path.valid)
+            return false;
+        values.set!GAMEOBJECT_STATE(goStateActive);
+        setElevator(path, () => min(since(), pause));
+        elevator.voyage = true;
+        map.flushGameObject(this);
+        map.wake(guid);
+        return true;
+    }
+
     /// The create block for a game object: a position, no movement.
     UpdateData appearance(uint serverTime) const
     {
@@ -1043,7 +1067,7 @@ final class GameObject : Replicable, Moving, PerViewer
         block.position = stationaryPosition;
         // The transport clock its world gave it as it was made (the fleet's, which ships keep too: the client keeps
         // one transport time); none (a test's), the server time.
-        block.transportTime = elevator.clock !is null ? elevator.clock() : serverTime;
+        block.transportTime = elevator.clock !is null && !elevator.voyage ? elevator.clock() : serverTime;
         return block;
     }
 

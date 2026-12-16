@@ -387,7 +387,11 @@ final class ObjectUse
             if (copy.paused)
                 return me.systemMessage("This battleground is paused.");
             if (copy.rules.objectUsed(copy, me.state.guid, go))
-                return copy.pvpActive(me.state.guid);
+            {
+                if (go.type != GameObjectType.spellCaster) // (a portal is no objective)
+                    copy.pvpActive(me.state.guid);
+                return;
+            }
         }
         // World PvP's (Silithyst, Northpass's shrines).
         if (me.zonePvp.objectUsed(go))

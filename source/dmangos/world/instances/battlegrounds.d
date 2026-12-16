@@ -167,6 +167,21 @@ final class Battlegrounds
         case BattlegroundType.eyeOfTheStorm:
             return new EyeRules;
         }
+        static if (isWotlk)
+        {
+        case BattlegroundType.strandOfTheAncients:
+        {
+            import dmangos.world.instances.strand : StrandRules;
+
+            return new StrandRules;
+        }
+        case BattlegroundType.isleOfConquest:
+        {
+            import dmangos.world.instances.isleofconquest : IsleRules;
+
+            return new IsleRules;
+        }
+        }
         case BattlegroundType.nagrandArena, BattlegroundType.bladesEdgeArena, BattlegroundType.ruinsOfLordaeron,
             BattlegroundType.dalaranSewers, BattlegroundType.ringOfValor:
             return new ArenaRules;

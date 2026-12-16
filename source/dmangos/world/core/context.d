@@ -2482,6 +2482,16 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
 
         if (map is null || event == 0)
             return;
+        if (map.instanceId && battlegroundOfMap(map.id)) // a battleground's objective: its rules
+            if (auto copy = battlegrounds.find(map.instanceId))
+            {
+                import dmangos.world.combat.unit : combatRelations;
+
+                auto who = map.unit(source);
+                const player = who.kind == UnitKind.none ? 0 : combatRelations(who, clientData).controller;
+                if (copy.rules.eventHappened(copy, event, player ? player : source, target))
+                    return;
+            }
         // Its own script (`@scriptedEvent`), around the player who started it (or its creature's owner) or its target.
         if (const handle = eventScript(event))
         {

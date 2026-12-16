@@ -225,6 +225,7 @@ static import dmangos.content.zuldrak_recruits;
 static import dmangos.content.dragonblight_questspells;
 static import dmangos.content.grizzlyhills_questspells;
 static import dmangos.content.icecrown_questspells;
+static import dmangos.content.isleofconquest;
 static import dmangos.content.northrend_questcasts;
 static import dmangos.content.sholazar_questspells;
 static import dmangos.content.stormpeaks_questspells;
@@ -399,7 +400,7 @@ alias scriptModules = AliasSeq!(tbcInstances, dmangos.content.scourgeinvasion, d
     dmangos.content.zuldrak_recruits,
     dmangos.content.dragonblight_questspells,
     dmangos.content.grizzlyhills_questspells,
-    dmangos.content.icecrown_questspells,
+    dmangos.content.icecrown_questspells, dmangos.content.isleofconquest,
     dmangos.content.northrend_questcasts,
     dmangos.content.sholazar_questspells,
     dmangos.content.stormpeaks_questspells,

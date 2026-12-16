@@ -3,7 +3,7 @@ module dmangos.world.objects.instancefleet;
 
 import std.algorithm.comparison : clamp, min;
 import std.math : atan2, sqrt;
-import std.typecons : Yes;
+import std.typecons : No, Yes;
 import dmangos.clientversion : isWotlk;
 import dmangos.world.character : Character;
 import dmangos.world.character.teleport : ShipCrossing;
@@ -100,7 +100,8 @@ package(dmangos.world) final class InstanceVessel
     {
         const now = clock();
         const end = stopFor(arrivalEvent);
-        if (end >= period || !cursor.depart(now, end))
+        // (a route with one stop, the Isle of Conquest's gunships: around to it again)
+        if (end >= period || !cursor.depart(now, end, stops.length == 1 ? Yes.round : No.round))
             return false;
         nextEvent = arrivalEvent;
         ship.setSailing(cursor.phase(now), period);

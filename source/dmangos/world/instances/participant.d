@@ -53,6 +53,9 @@ interface BattlegroundParticipant
     /// Out of the copy, back where it came from if `teleport`.
     void battlegroundLeave(Flag!"teleport" teleport);
 
+    /// Elsewhere on the battle's map (a portal, a new round: `fresh`: alive, whole and out of combat).
+    void battlegroundMove(uint map, imported!"dmangos.world.objects.movement".Position at, Flag!"fresh" fresh);
+
     /// The spirit guides' pulse brought it back.
     void battlegroundSpiritHealed();
 

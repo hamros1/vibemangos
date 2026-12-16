@@ -29,7 +29,11 @@ import dmangos.world.instances.bgqueue;
 import dmangos.world.character.store : NameInfo;
 import dmangos.world.data.database : BattlegroundReward, PvpStatsBattleground, PvpStatsPlayer;
 import dmangos.world.core.context : WorldContext;
+import dmangos.world.creatures.creature : Creature;
 import dmangos.world.objects.gameobject : GameObject;
+import dmangos.world.objects.buildings : BuildingState, setBuildingState;
+import dmangos.world.objects.instancefleet : InstanceVessel;
+import dmangos.world.objects.movement : Position;
 import dmangos.world.core.map : Map, MapObject;
 import dmangos.world.core.online : OnlinePlayer;
 import dmangos.world.session.opcodes : ChatType, Language, Opcode;
@@ -59,7 +63,7 @@ immutable uint[3][battlegroundTypeCount] countdownStrings = () { // (2.4.3's are
     static if (isWotlk) // (and Strand of the Ancients, Dalaran Sewers, Ring of Valor; the Random Battleground no copy's)
         table = [[0, 0, 0], [784, 785, 786], [602, 603, 604],
         [661, 662, 663], [701, 702, 704], [701, 702, 704], [0, 0, 0], [636, 637, 638], [701, 702, 704], [0, 0, 0],
-        [701, 702, 704], [701, 702, 704], [0, 0, 0]];
+        [701, 702, 704], [701, 702, 704], [0, 0, 0], [0, 0, 0]]; // (two have the client's texts: `countdownTexts`)
     else static if (isTbc)
         table = [[0, 0, 0], [784, 785, 786], [602, 603, 604],
         [661, 662, 663], [701, 702, 704], [701, 702, 704], [0, 0, 0], [636, 637, 638], [701, 702, 704]];
@@ -68,6 +72,16 @@ immutable uint[3][battlegroundTypeCount] countdownStrings = () { // (2.4.3's are
         [661, 662, 663]];
     return table;
 }();
+
+/// `broadcast_text`: the same of 3.3.5a's two siege battlegrounds, the last the start.
+uint[3] countdownTexts(BattlegroundType type) pure nothrow @nogc @safe
+{
+    if (type == BattlegroundType.strandOfTheAncients)
+        return [28_845, 28_846, 28_844];
+    if (type == BattlegroundType.isleOfConquest)
+        return [18_194, 18_195, 18_196]; // "The battle begins in 1 minute!"
+    return [0, 0, 0];
+}
 
 /// `mangos_string` 600, 601: "The Alliance wins!", "The Horde wins!"
 enum uint stringAllianceWins = 600, stringHordeWins = 601;
@@ -115,7 +129,7 @@ enum int joinedDeserter = -2;
 immutable uint[battlegroundTypeCount] extraScores = () {
     uint[battlegroundTypeCount] table;
     static if (isTbc)
-        table = [0, 7, 2, 2, 0, 0, 0, 1, 0, 0, 0, 0, 0][0 .. battlegroundTypeCount];
+        table = [0, 7, 2, 2, 0, 0, 0, 1, 0, 2, 0, 0, 0, 2][0 .. battlegroundTypeCount];
     else
         table = [0, 7, 2, 2];
     return table;
@@ -190,6 +204,16 @@ class BattlegroundRules
 
     /// Before the first player comes: events and world states as they start.
     void reset(Battleground copy) {}
+
+    /// Each tick of the countdown, `left` of it to go.
+    void countdown(Battleground copy, Duration left) {}
+
+    /// Whether `o` stays although its event is over (an engine of war someone drives).
+    bool spares(Battleground copy, MapObject o) { return false; }
+
+    /// Event `event` happened to `target` (a wall broken, a relic used), by `player` (0: nobody's doing); true if it
+    /// was the battleground's to handle.
+    bool eventHappened(Battleground copy, uint event, ulong player, ulong target) { return false; }
 
     /// The countdown is over, after the doors opened.
     void started(Battleground copy) {}
@@ -773,6 +797,7 @@ final class Battleground
             if (members.length == 0)
                 break; // the countdown starts with the first player
             startLeft -= elapsed;
+            rules.countdown(this, startLeft);
             if (said < 1 && startLeft <= 1.minutes)
                 sayCountdown(0);
             if (said < 2 && startLeft <= 30.seconds)
@@ -817,7 +842,7 @@ final class Battleground
         startLeft = Duration.zero;
         openDoors();
         rules.started(this);
-        message(countdownStrings[type][2], ChatType.CHAT_MSG_BG_SYSTEM_NEUTRAL);
+        sayCountdown(2);
         playSound(soundStart);
         setStatus(BattlegroundStatus.inProgress);
         info!"battleground: %s (copy %s) begins"(type, instance);
@@ -1138,6 +1163,13 @@ final class Battleground
         }
     }
 
+    /// ditto, to member `guid` alone (a gate broken).
+    void rewardHonorTo(ulong guid, uint units)
+    {
+        if (auto m = guid in members)
+            rewardHonorTo(guid, *m, units);
+    }
+
     /// ditto, `units` to member `guid`.
     private void rewardHonorTo(ulong guid, ref Member m, uint units)
     {
@@ -1441,6 +1473,114 @@ final class Battleground
         return go.guid;
     }
 
+    /// A game object of `entry` put at `at` (a ship); its guid, 0 if it could not be.
+    ulong placeObject(uint entry, Position at, float[4] rotation = [0, 0, 0, 0])
+    {
+        import dmangos.world.objects.gameobject : GameObjectSpawn;
+
+        auto map = maps.existingMap(mapId, instance);
+        const t = entry in env.worldData.gameObjectTemplates;
+        if (map is null || t is null)
+            return 0;
+        GameObjectSpawn spawn = {guid: ids.nextTemporaryCounter(), entry: entry, map: mapId, x: at.x, y: at.y,
+            z: at.z, orientation: at.orientation, rotation: rotation, respawnSeconds: -1};
+        auto go = new GameObject(spawn, t);
+        go.instanceId = instance;
+        map.addObject(go);
+        return go.guid;
+    }
+
+    /// 3.3.5a: the ship `entry` at its stop of `event` (`TaxiPathNode.dbc`), with those of its deck's crew of `crew`.
+    InstanceVessel berthShip(uint entry, uint event, const(uint)[] crew)
+    {
+        import std.algorithm.searching : canFind;
+        import dmangos.world.creatures.creature : TempSpawnType;
+
+        auto map = maps.existingMap(mapId, instance);
+        if (map is null)
+            return null;
+        auto ship = InstanceVessel.create(map, env.clientData, entry in env.worldData.gameObjectTemplates, event,
+            &context.fleet.transportNow);
+        if (ship is null)
+            return null;
+        foreach (indices; env.worldData.creatureCells.get(ship.interior, null))
+            foreach (index; indices)
+            {
+                const ref spawn = env.worldData.creatureSpawns[index];
+                if (!crew.canFind(spawn.entry))
+                    continue;
+                const at = Position(spawn.x, spawn.y, spawn.z, spawn.orientation);
+                if (auto made = context.summon(map, spawn.entry, ship.onDeck(at), TempSpawnType.dead, 0, 0))
+                    ship.attach(made, at);
+            }
+        return ship;
+    }
+
+    /// 3.3.5a: a gate put in `state`, with that state's health.
+    void setBuilding(GameObject go, BuildingState state)
+    {
+        setBuildingState(go, state, env.clientData, setHealth: true);
+    }
+
+    /// The battleground event of `c`'s spawn; `eventNone` first for none.
+    ubyte[2] eventOf(const Creature c)
+    {
+        const ubyte[2] none = [eventNone, 0];
+        return env.worldData.creatureBattleEvents.get(c.spawnId, none);
+    }
+
+    /// The ship `guid` of the copy sails its one voyage (`GameObject.sail`).
+    void sail(ulong guid)
+    {
+        auto map = maps.existingMap(mapId, instance);
+        auto ship = objectAt(guid);
+        if (ship is null)
+            return;
+        const departed = env.now();
+        auto world = env;
+        ship.sail(map, env.clientData, () => cast(uint)(world.now() - departed).total!"msecs");
+    }
+
+    /// The copy's game object `guid` (null: gone).
+    GameObject objectAt(ulong guid)
+    {
+        auto map = maps.existingMap(mapId, instance);
+        return map is null ? null : map.gameObjectAt(guid);
+    }
+
+    /// `act` on every creature and game object of the copy's map; those it changed (true) are shown so.
+    void refit(scope bool delegate(Creature) creature, scope bool delegate(GameObject) object = null)
+    {
+        auto map = maps.existingMap(mapId, instance);
+        if (map is null)
+            return;
+        MapObject[] changed;
+        map.forEachObject((MapObject o) {
+            if (auto c = cast(Creature) o)
+            {
+                if (creature !is null && creature(c))
+                    changed ~= c;
+            }
+            else if (auto go = cast(GameObject) o)
+                if (object !is null && object(go))
+                    changed ~= go;
+        });
+        foreach (o; changed)
+        {
+            if (auto go = cast(GameObject) o)
+                map.flushGameObject(go);
+            else
+                map.flushObjectChanges(o);
+        }
+    }
+
+    /// Member `guid` moved to `at` on the copy's map, alive and out of its fight with `fresh` (a new round).
+    void move(ulong guid, Position at, Flag!"fresh" fresh = No.fresh)
+    {
+        if (auto c = participantOnline(guid))
+            c.battlegroundMove(mapId, at, fresh);
+    }
+
     /// The battleground event a game object of the copy belongs to; null if none.
     const(ubyte[2])* eventOf(GameObject go)
     {
@@ -1631,10 +1771,22 @@ final class Battleground
         import std.algorithm.searching : canFind;
         import std.array : replace;
 
-        const text = id in env.worldData.serverStrings;
-        if (text is null)
-            return;
-        const formatted = formatServerString(*text, args);
+        if (const text = id in env.worldData.serverStrings)
+            say(formatServerString(*text, args), chatType, source);
+    }
+
+    /// `broadcast_text` `id` to everyone in it (`source`: its `$n`).
+    void announce(uint id, ChatType chatType, ulong source = 0)
+    {
+        if (const text = context.broadcastText(id))
+            say(text.text(false), chatType, source);
+    }
+
+    private void say(string formatted, ChatType chatType, ulong source)
+    {
+        import std.algorithm.searching : canFind;
+        import std.array : replace;
+
         const local = chatPacket(chatType, Language.LANG_UNIVERSAL, source, formatted);
         if (context.battlegroup is null || !source || !formatted.canFind("$n"))
             return toAll(local);
@@ -1750,7 +1902,10 @@ private:
     void sayCountdown(ubyte which)
     {
         said = cast(ubyte)(which + 1);
-        message(countdownStrings[type][which], ChatType.CHAT_MSG_BG_SYSTEM_NEUTRAL);
+        if (const text = countdownTexts(type)[which])
+            announce(text, ChatType.CHAT_MSG_BG_SYSTEM_NEUTRAL);
+        else
+            message(countdownStrings[type][which], ChatType.CHAT_MSG_BG_SYSTEM_NEUTRAL);
     }
 
     void setStatus(BattlegroundStatus to)
@@ -1789,7 +1944,8 @@ private:
         if (map is null)
             return;
         foreach (o; objectsOf(event1, event2))
-            map.removeObject(o.guid);
+            if (!rules.spares(this, o))
+                map.removeObject(o.guid);
     }
 
     /// The pair's spawns whose cells are loaded come now; the others when their cells load.

@@ -58,6 +58,26 @@ package(dmangos.world) struct ElevatorPath
         }
     }
 
+    /**
+     * The way of a ship that sails once (3.3.5a's Strand of the Ancients): its frames turned by its parent rotation
+     * (`GAMEOBJECT_PARENTROTATION`), which both sides' docks confirm: 1,077 yards along and 744 across from the south.
+     */
+    static ElevatorPath voyage(const(TransportAnimationEntry*)[] rows, const float[4] rotation)
+    {
+        auto path = ElevatorPath(rows, [0, 0, 0, 1]);
+        const x = rotation[0], y = rotation[1], z = rotation[2], w = rotation[3];
+        foreach (ref frame; path.frames)
+        {
+            const a = Vector3(frame.offset.x, -frame.offset.y, frame.offset.z); // (as the client's file has it)
+            // a + 2 q x (q x a + w a)
+            const t = Vector3(y * a.z - z * a.y + w * a.x, z * a.x - x * a.z + w * a.y, x * a.y - y * a.x + w * a.z);
+            frame.offset = Vector3(a.x + 2 * (y * t.z - z * t.y), a.y + 2 * (z * t.x - x * t.z),
+                a.z + 2 * (x * t.y - y * t.x));
+        }
+        path.stops = null;
+        return path;
+    }
+
     @property bool valid() const
     {
         return frames.length != 0;
@@ -158,6 +178,7 @@ package(dmangos.world) struct ElevatorMotion
     ElevatorPath path;
     uint delegate() clock;
     Position position;
+    bool voyage; /// its clock is its own, not the transport clock (`GameObject.sail`)
 
     @property bool active() const
     {

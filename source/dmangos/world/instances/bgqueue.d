@@ -45,25 +45,28 @@ enum BattlegroundType : ubyte
     allArenas = 6,        /// what an arena battlemaster queues for: a match goes to one of the three
     eyeOfTheStorm = 7,    /// 2.4.3
     ruinsOfLordaeron = 8,
-    strandOfTheAncients = 9, /// 3.3.5a's (not yet played: no map)
+    strandOfTheAncients = 9, /// 3.3.5a's
     dalaranSewers = 10,      /// 3.3.5a's arenas
     ringOfValor = 11,        /// (not yet played: its start is its lifts')
     /// 3.3.5a's Random Battleground (patch 3.3.3; `BattlemasterList.dbc` 32, `randomWireId`): a queue whose matches
     /// go to one of its battlegrounds (`randomPool`), as `allArenas`' to one of the arenas
     randomBattleground = 12,
+    isleOfConquest = 13, /// 3.3.5a's (patch 3.2.0; `BattlemasterList.dbc` 30, `isleWireId`)
 }
 
 /// The types each version knows (an array's length).
-enum uint battlegroundTypeCount = isWotlk ? 13
+enum uint battlegroundTypeCount = isWotlk ? 14
     : isTbc ? 9 : 4;
 
 /// 3.3.5a: the Random Battleground's number in the client (`BattlemasterList.dbc`).
 enum uint randomWireId = 32;
+/// ditto: the Isle of Conquest's
+enum uint isleWireId = 30;
 
-/// 3.3.5a: the battlegrounds a Random Battleground match may go to: `BattlemasterList.dbc` 32's maps played here (Strand
-/// of the Ancients and the Isle of Conquest not yet), and the level it takes ("only available for level 80 characters").
+/// 3.3.5a: the battlegrounds a Random Battleground match may go to: `BattlemasterList.dbc` 32's maps, and the level it takes ("only available for level 80 characters").
 immutable BattlegroundType[] randomPool = [BattlegroundType.alteracValley, BattlegroundType.warsongGulch,
-    BattlegroundType.arathiBasin, BattlegroundType.eyeOfTheStorm];
+    BattlegroundType.arathiBasin, BattlegroundType.eyeOfTheStorm, BattlegroundType.strandOfTheAncients,
+    BattlegroundType.isleOfConquest];
 /// ditto
 enum uint randomLevel = 80;
 
@@ -71,7 +74,7 @@ enum uint randomLevel = 80;
 immutable uint[battlegroundTypeCount] battlegroundMaps = () {
     uint[battlegroundTypeCount] maps;
     static if (isWotlk)
-        maps = [0, 30, 489, 529, 559, 562, 0, 566, 572, 0, 617, 0, 0];
+        maps = [0, 30, 489, 529, 559, 562, 0, 566, 572, 607, 617, 0, 0, 628];
     else static if (isTbc)
         maps = [0, 30, 489, 529, 559, 562, 0, 566, 572];
     else
@@ -107,6 +110,8 @@ uint battlegroundWireId(BattlegroundType type) pure nothrow @nogc @safe
 {
     if (isWotlk && type == BattlegroundType.randomBattleground)
         return randomWireId;
+    if (isWotlk && type == BattlegroundType.isleOfConquest)
+        return isleWireId;
     return isTbc ? type : battlegroundMaps[type];
 }
 
@@ -115,6 +120,10 @@ BattlegroundType battlegroundOfWireId(uint id) pure nothrow @nogc @safe
 {
     if (isWotlk && id == randomWireId)
         return BattlegroundType.randomBattleground;
+    if (isWotlk && id == isleWireId)
+        return BattlegroundType.isleOfConquest;
+    if (isWotlk && id == BattlegroundType.isleOfConquest)
+        return BattlegroundType.none; // (our number, not the client's)
     static if (isTbc)
         return id > 0 && id < battlegroundMaps.length && (battlegroundMaps[id] || id == BattlegroundType.allArenas)
             ? cast(BattlegroundType) id : BattlegroundType.none;
