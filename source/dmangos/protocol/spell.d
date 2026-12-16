@@ -852,6 +852,20 @@ struct ClientUseItem
             request.targets = SpellTargets.read(r, request.destinationTransport);
             return request;
         }
+
+        Packet encode() const
+        {
+            ByteWriter w;
+            w.put(bag);
+            w.put(slot);
+            w.put(castCount);
+            w.put(spellId);
+            w.put(itemGuid);
+            w.put(glyphSlot);
+            w.put(castFlags);
+            targets.write(w, destinationTransport);
+            return Packet(Opcode.CMSG_USE_ITEM, w.data);
+        }
     }
 }
 

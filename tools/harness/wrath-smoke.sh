@@ -9,7 +9,7 @@ mkdir -p "$output"
 with_build_lock make -s -C thirdparty
 mapfile -t sources < <(rg --files source -g '*.d' -g '!**/main.d' -g '!**/world/tests/**' -g '!**/testrunner.d' | sort)
 flags=(-version=Have_dmangos -version=ClientWotlk -Isource)
-smoke_modules=(wrathbasics wrathnaxxramas wrathicecrown wrathgunship wrathplagueworks wrathcrimsonhall)
+smoke_modules=(wrathbasics wrathnaxxramas wrathicecrown wrathgunship wrathplagueworks wrathcrimsonhall wrathfrostwing)
 test_sources=(source/dmangos/world/tests/{realscriptkit_raids,realspelltests,testclient,testdata}.d
               source/dmangos/testrunner.d)
 for module in "${smoke_modules[@]}"; do

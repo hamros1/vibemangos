@@ -13,6 +13,8 @@ static if (isWotlk)
         gunshipOffering;
     import dmangos.content.icecrownplagueworks : Plagueworks, PlagueStep;
     import dmangos.content.icecrowncrimsonhall : CrimsonHall;
+    import dmangos.content.icecrownfrostwing : Frostwing, lairTransporter, lairUnlocked;
+    import dmangos.content.icecrownsvalna : frostwingStart;
 
     private enum uint npcMarrowgar = 36_612, npcColdflame = 36_672;
     private enum uint marrowgarEntrance = 201_857, icewallWest = 201_910, icewallEast = 201_911;
@@ -23,6 +25,7 @@ static if (isWotlk)
     private enum uint lightTransporter = 202_242, rampartTransporter = 202_243, oratoryTransporter = 202_245,
         riseTransporter = 202_244, spireTransporter = 202_235;
     private enum uint lightTeleport = 70_781, rampartTeleport = 70_857, oratoryTeleport = 70_856, riseTeleport = 70_858;
+    private enum uint lairTeleport = 70_861;
     private enum uint spireTeleport = 70_859, frostTrap = 37_744, coldflameJets = 70_460;
     private enum uint transporterLocked = 0x10, transporterText = 15_221;
     private enum uint boneSlice = 69_055, boneSlice25 = 70_814, boneStorm = 69_076, icePulse = 69_147;
@@ -64,12 +67,14 @@ static if (isWotlk)
         @appended bool saurfangDefeated;
         @AppendedSince(2) ubyte plagueValves;
         @AppendedSince(2) bool clearedJets;
+        @AppendedSince(3) ubyte frostwingProgress;
         @transient GunshipBattle gunship;
         @transient Schedule!GunshipStep gunshipSteps;
         @transient EntityRef saurfang, saurfangDoor, riseEnvoy;
         @transient EncounterState saurfangStatus;
         @transient Plagueworks plagueworks;
         @transient CrimsonHall crimsonHall;
+        @transient Frostwing frostwing;
         @transient Schedule!PlagueStep plagueSteps;
         @transient EntityRef spirePad;
         @transient EntityRef[] jetTraps;
@@ -88,6 +93,7 @@ static if (isWotlk)
             saurfangDefeated |= copy.entryKilled(deathbringer);
             plagueworks.restored(copy);
             crimsonHall.restored(copy);
+            frostwing.restored(copy, frostwingProgress);
             if (armorySpawned)
                 copy.waitForPlayer();
         }
@@ -95,6 +101,7 @@ static if (isWotlk)
         void on(ref InstanceContext copy, const ref CreatureLoaded e)
         {
             crimsonHall.loaded(copy, e);
+            frostwing.loaded(copy, e);
             if (e.creature.entry == npcMarrowgar && !e.summoned)
                 boss = e.creature;
             if (e.creature.entry == npcDeathwhisper && !e.summoned)
@@ -108,6 +115,7 @@ static if (isWotlk)
 
         void on(ref InstanceContext copy, const ref PlayerEntered e)
         {
+            frostwing.playerEntered(copy, e.player, frostwingProgress);
             if (deathwhisper == EncounterState.done)
                 gunship.prepare(copy, e.player, gunshipDefeated);
             if (gunshipDefeated && !armorySpawned)
@@ -154,6 +162,7 @@ static if (isWotlk)
         void on(ref InstanceContext copy, const ref CreatureDied e)
         {
             crimsonHall.actorDied(copy, e);
+            frostwing.creatureDied(copy, e);
             plagueworks.finishWave(copy, plagueValves);
             if (gunship.creatureDied(copy, gunshipSteps, e.creature))
             {
@@ -177,6 +186,7 @@ static if (isWotlk)
         {
             plagueworks.loaded(copy, e, plagueValves);
             crimsonHall.loaded(copy, e);
+            frostwing.loaded(copy, e, frostwingProgress);
             switch (e.object.entry)
             {
             case marrowgarEntrance: doors[0] = e.object; break;
@@ -226,7 +236,10 @@ static if (isWotlk)
 
         void on(ref InstanceContext copy, const ref Signal e)
         {
-            if (plagueworks.signaled(copy, e, plagueValves, plagueSteps) || crimsonHall.signaled(copy, e))
+            if (e.id == frostwingStart && !saurfangDefeated)
+                return;
+            if (plagueworks.signaled(copy, e, plagueValves, plagueSteps) || crimsonHall.signaled(copy, e)
+                || frostwing.signaled(copy, e, frostwingProgress))
                 return;
             if (e.id == beginJets && saurfangDefeated && !jetsStarted && !clearedJets)
             {
@@ -329,7 +342,7 @@ static if (isWotlk)
                 copy.answer(jetsStarted && !clearedJets);
             else if (e.id == spireUnlocked)
                 copy.answer(clearedJets ? EncounterState.done : EncounterState.notStarted);
-            else if (!crimsonHall.asked(copy, e))
+            else if (!crimsonHall.asked(copy, e) && !frostwing.asked(copy, e, frostwingProgress))
                 plagueworks.asked(copy, e, plagueValves);
         }
 
@@ -464,11 +477,12 @@ static if (isWotlk)
             Destination(rampartTransporter, rampartTeleport, deathwhisperState, "Rampart of Skulls"),
             Destination(riseTransporter, riseTeleport, gunshipDocked, "Deathbringer's Rise", 1),
             Destination(spireTransporter, spireTeleport, spireUnlocked, "Upper Spire"),
+            Destination(lairTransporter, lairTeleport, lairUnlocked, "Sindragosa's Lair"),
         ];
     }
 
     @spell("spell_icecrown_scourge_transporter")
-    @spellIds(lightTeleport, oratoryTeleport, rampartTeleport, riseTeleport, spireTeleport)
+    @spellIds(lightTeleport, oratoryTeleport, rampartTeleport, riseTeleport, spireTeleport, lairTeleport)
     struct TransporterSpell
     {
         void on(ref SpellContext s, const ref CastChecked e)

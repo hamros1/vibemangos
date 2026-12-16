@@ -255,7 +255,7 @@ private enum SpellEffect[] notDoneByAny = [SpellEffect.portalTeleport, SpellEffe
     // 3.3.5a's not done yet
     SpellEffect.discoverTaxi,
     SpellEffect.allowRenamePet, SpellEffect.forceCast2,
-    SpellEffect.n163, SpellEffect.removeAura, SpellEffect.jump,
+    SpellEffect.n163, SpellEffect.removeAura,
     SpellEffect.untrainTalents, SpellEffect.forceDeselect];
 
 /**
@@ -774,6 +774,11 @@ private void wotlkEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, u
     case SpellEffect.applyAreaAuraEnemy: // SPELL_EFFECT_APPLY_AREA_AURA_ENEMY: a creature's, on its enemies near
         caster.ai.enemyAreas.hold(spell); // (`dmangos.world.spells.enemyareas`)
         break;
+    case SpellEffect.jump: // SPELL_EFFECT_JUMP: the player jumps toward the selected unit (Icy Grip).
+        if (p !is null && target != caster.guid)
+            if (const destination = caster.map.unit(target))
+                p.pulledToward(destination.position, 2, 45);
+        break;
     case SpellEffect.jumpDest: // SPELL_EFFECT_JUMP_DEST: a player's leap behind its target (Feral Charge - Cat), as a charge
         enum targetBehind = 65; // TARGET_DEST_TARGET_BACK
         if (p !is null && spell.implicitTargetA[i] == targetBehind && targets.unit)
@@ -1143,8 +1148,8 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
             SpellEffect.energizePct, SpellEffect.questFail, SpellEffect.prospecting, SpellEffect.leapBack,
             SpellEffect.milling, SpellEffect.createRandomItem, SpellEffect.enchantItemPrismatic, SpellEffect.killCredit,
             SpellEffect.redirectThreat, SpellEffect.applyGlyph, SpellEffect.talentSpecCount, SpellEffect.castButton,
-            SpellEffect.talentSpecSelect, SpellEffect.activateRune, SpellEffect.applyAreaAuraEnemy, SpellEffect.jumpDest,
-            SpellEffect.titanGrip, SpellEffect.unlearnSpecialization, SpellEffect.pullTowardsDest:
+            SpellEffect.talentSpecSelect, SpellEffect.activateRune, SpellEffect.applyAreaAuraEnemy, SpellEffect.jump,
+            SpellEffect.jumpDest, SpellEffect.titanGrip, SpellEffect.unlearnSpecialization, SpellEffect.pullTowardsDest:
         applyTbcEffect(caster, spell, i, target, value, c.targets);
         break;
     case SpellEffect.triggerSpellWithValue, SpellEffect.triggerSpell2: // 2.4.3: as `triggerSpell`
