@@ -184,7 +184,7 @@ private void playerWildSummons(ref Caster caster, Character p, const(SpellInfo)*
                 : TempSpawnType.dead, ms > 0 ? ms : 0, caster.guid))
             made ~= one;
     }
-    toldOfSummons(p, spell, made);
+    toldOfSummons(p, spell, made, value);
 }
 
 private void summonSpellEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, int value, ref SpellCast c)
@@ -200,22 +200,42 @@ private void summonSpellEffect(ref Caster caster, const(SpellInfo)* spell, size_
     else if (p is null)
         caster.creature.ai.summonBySpell(spell, i, value, c.targets);
     else if (caster.lore.scripts.rule(spell.id).summonsWildCreature)
-        playerWildSummons(caster, p, spell, i, 1, c);
+        playerWildSummons(caster, p, spell, i, 1, c); // (its script has the rider mount)
     else if (effect == SpellEffect.summonWild)
         playerWildSummons(caster, p, spell, i, value, c);
     else
         toldOfSummons(p, spell, p.guardians.summonGuardianEffect(spell, i, value, c.targets, c.triggered,
-            c.castItemEntry, effect == SpellEffect.summon));
+            c.castItemEntry, effect == SpellEffect.summon), value);
 }
 
-/// Player `p`'s spell's script hears of each creature it summoned (`SummonMade`: a coaxed marmot, a land mine).
-private void toldOfSummons(C)(Character p, const(SpellInfo)* spell, C[] made)
+/// Player `p`'s spell's script hears of each creature it summoned (`SummonMade`: a coaxed marmot, a land mine); `p` rides
+/// the vehicle it summoned, where its `value` says how (`rideSummoned`).
+private void toldOfSummons(C)(Character p, const(SpellInfo)* spell, C[] made, int value)
 {
     import dmangos.scripting.api : EntityRef, SummonMade;
 
     foreach (one; made)
         if (one.alive)
             p.scriptHooks.spellEvent(spell, SummonMade(EntityRef(p.state.guid), EntityRef(one.guid)));
+    rideSummoned(p, spell, value, made);
+}
+
+/**
+ * Player `p` rides the vehicle `made` its summon brought, where the summon's `value` names the spell it is ridden with
+ * (3.3.5a: a proto-drake's, King Jokkum's: TrinityCore's `SUMMON_CATEGORY_VEHICLE`); a spell with
+ * a script sees to that itself.
+ */
+private void rideSummoned(C)(Character p, const(SpellInfo)* summoning, int value, C[] made)
+{
+    import dmangos.world.vehicles.vehicle : ridesVehicle;
+    import std.algorithm.searching : canFind;
+
+    if (value <= 0 || made.length == 0 || !made[0].vehicleId || p.scripting.spellScript(summoning.id))
+        return;
+    const ride = p.env.worldData.spells.spell(cast(uint) value);
+    if (ride !is null && ride.casting.applyAuraName[].canFind(AuraType.controlVehicle)
+        && made[0].alive && !ridesVehicle(p, made[0].guid))
+        p.spells.castTriggeredAt(ride.id, made[0].guid);
 }
 
 /// Player `p`'s dummy or script effect: a Forever realm's (Lacerate), its class rules', its script's. Whether one did it.

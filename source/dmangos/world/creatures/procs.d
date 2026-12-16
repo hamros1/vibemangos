@@ -126,7 +126,7 @@ mixin template CreatureProcs()
         }
         foreach (aura; procced)
             spellScriptEvent(aura.spell, AuraProcced(EntityRef(aura.caster), EntityRef(me.guid),
-                EntityRef(by ? by.combatGuid : 0)));
+                EntityRef(by ? by.combatGuid : 0), charges: aura.charges));
     }
 
     /// Whether effect `i` of its cast of `spell` fails its chance `percent` (`SpellRule.effectChances`): if so, the

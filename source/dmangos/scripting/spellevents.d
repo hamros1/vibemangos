@@ -201,6 +201,8 @@ struct AuraProcced
     bool healing; /// a heal set it off
     uint spell; /// the spell that did; 0: a swing or a shot
     ubyte hand; /// whose: 0 the main hand, 1 the off hand, 2 ranged
+    uint schoolMask; /// the schools of `spell` (`SpellSchoolMask`: 1 physical, 2 holy, 4 fire, ...); 0 without one
+    uint charges; /// the procs the aura had left, this one too; 0: no end of them
 }
 
 /// Effect `effect` of the cast failed its chance (`SpellRule.effectChances`) and does nothing (Goblin Jumper Cables

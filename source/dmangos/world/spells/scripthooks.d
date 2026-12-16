@@ -111,6 +111,14 @@ ubyte reputationRankOf(Map map, EntityRef player, uint faction)
     return p is null ? 0 : p.state.reputationRank(faction);
 }
 
+/// A player's standing with `faction` becomes `standing` (counted from zero, neutral's start), unless it is higher.
+ActionResult raiseReputation(Map map, EntityRef player, uint faction, int standing)
+{
+    auto p = playerOf(map, player);
+    return p is null ? ActionResult.notHere : p.reputations.raiseTo(faction, standing) ? ActionResult.ok
+        : ActionResult.notAllowed;
+}
+
 /// A player's `/roll` from `low` to `high`; 0 if it is not here.
 uint randomRoll(Map map, EntityRef player, uint low, uint high)
 {
@@ -397,6 +405,10 @@ mixin template SpellScriptHooks()
     ubyte hostReputationRank(EntityRef player, uint faction)
     {
         return dmangos.world.spells.scripthooks.reputationRankOf(scriptWorld(), player, faction);
+    }
+    ActionResult hostRaiseReputation(EntityRef player, uint faction, int standing)
+    {
+        return dmangos.world.spells.scripthooks.raiseReputation(scriptWorld(), player, faction, standing);
     }
     uint hostRandomRoll(EntityRef player, uint low, uint high)
     {

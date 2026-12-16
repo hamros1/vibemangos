@@ -1630,6 +1630,7 @@ interface SpellHost
     bool hostHeroicMap();
     int hostStat(EntityRef player, Stat stat);
     ubyte hostReputationRank(EntityRef player, uint faction);
+    ActionResult hostRaiseReputation(EntityRef player, uint faction, int standing);
     uint hostRandomRoll(EntityRef player, uint low, uint high);
     uint hostGiveItem(EntityRef player, uint item, uint count);
     int hostAuraAmount(EntityRef who, uint spell, ubyte effect);
@@ -2073,6 +2074,12 @@ struct SpellContext
     int stat(EntityRef player, Stat stat) { return host.hostStat(player, stat); }
     /// A player's rank with `faction` (`ReputationRank`: 7 exalted); 0 if it is not here.
     ubyte reputationRank(EntityRef player, uint faction) { return host.hostReputationRank(player, faction); }
+    /// A player's standing with `faction` becomes `standing` (9000: honored), unless it is higher; the factions related
+    /// to it take their share.
+    ActionResult raiseReputation(EntityRef player, uint faction, int standing)
+    {
+        return host.hostRaiseReputation(player, faction, standing);
+    }
     /// A player rolls from `low` to `high`, shown to it and its group as `/roll`'s: the number; 0 if it is not here.
     uint randomRoll(EntityRef player, uint low, uint high) { return host.hostRandomRoll(player, low, high); }
 

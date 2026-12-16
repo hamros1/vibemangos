@@ -1661,7 +1661,8 @@ package(dmangos.world):
 
         if (me.classRules.periodicTrigger(aura, i) || me.classRules.rapidRecuperationTick(aura, i)) // Frenzied
             return;                                                                                 // Regeneration
-        if (aura.caster != me.state.guid && me.scriptHooks.scriptedAuraTick(aura, i)) // Kel'Thuzad's Detonate Mana
+        // Another's (Kel'Thuzad's Detonate Mana), or one that names no spell (the Magic Eater's food): its script's.
+        if ((aura.caster != me.state.guid || !aura.spell.triggerSpell[i]) && me.scriptHooks.scriptedAuraTick(aura, i))
             return;
         if (const spell = forDifficulty(env, me.map, env.worldData.spells.spell(aura.spell.triggerSpell[i])))
         {

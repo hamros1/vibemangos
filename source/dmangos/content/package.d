@@ -271,6 +271,9 @@ static import dmangos.content.tbcspellsc;
 static import dmangos.content.tbcspellsd;
 static import dmangos.content.tbcspellse; // the hooks' second wave, 2.4.3's
 static import dmangos.content.worldspellsd; // ditto, every version's
+static import dmangos.content.wrathworld_effects;
+static import dmangos.content.wrathworld_krolmir;
+static import dmangos.content.wrathworld_quests;
 static import dmangos.content.tbcworldobjects; // 2.4.3's world triggers, objects and special creatures
 static import dmangos.content.tbcguards; // Shattrath's guards of the two orders
 static import dmangos.content.hellfirepeninsula;
@@ -414,7 +417,8 @@ alias scriptModules = AliasSeq!(tbcInstances, holidays, dmangos.content.scourgei
     dmangos.content.dragonblight_questspells,
     dmangos.content.grizzlyhills_questspells,
     dmangos.content.icecrown_questspells, dmangos.content.isleofconquest,
-    dmangos.content.northrend_questcasts,
+    dmangos.content.northrend_questcasts, dmangos.content.wrathworld_effects, dmangos.content.wrathworld_quests,
+    dmangos.content.wrathworld_krolmir,
     dmangos.content.sholazar_questspells,
     dmangos.content.stormpeaks_questspells,
     dmangos.content.zuldrak_questspells,

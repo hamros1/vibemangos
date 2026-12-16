@@ -1058,10 +1058,11 @@ mixin template SpellScriptActions()
 
     ActionResult hostDespawn(EntityRef creature, uint delayMs)
     {
-        auto h = dmangos.world.spells.scriptactions.creatureHost(scriptWorld(), creature);
-        if (h is null)
+        auto map = scriptWorld();
+        auto c = map is null ? null : map.creatureAt(creature.guid);
+        if (c is null || c.ai is null)
             return ActionResult.notHere;
-        h.hostDespawn(delayMs);
+        c.ai.despawnFor(delayMs); // (a corpse too)
         return ActionResult.ok;
     }
 

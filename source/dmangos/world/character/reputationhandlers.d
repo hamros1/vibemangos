@@ -124,6 +124,18 @@ final class Reputations
         reputationChanged(faction);
     }
 
+    /// The standing with `faction` becomes `standing`, unless it is as high already; its related factions share in it.
+    package(dmangos.world) bool raiseTo(uint faction, int standing)
+    {
+        const entry = env.clientData.factions.lookup(faction);
+        if (entry is null || me.state.reputation is null || me.state.reputation.standingWith(entry) >= standing)
+            return false;
+        me.state.reputation.change(entry, standing, incremental: false, env.worldData.spillovers);
+        sendReputationChanges(entry.reputationListId);
+        reputationChanged(faction);
+        return true;
+    }
+
     /// A standing changed: a quest whose objective is this standing completes when it is reached.
     void reputationChanged(uint faction)
     {

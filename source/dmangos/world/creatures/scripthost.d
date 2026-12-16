@@ -951,20 +951,19 @@ mixin template CreatureScripting()
     ActionResult hostDespawnOther(EntityRef creature, uint delayMs)
     {
         if (creature.guid == me.guid)
-        {
             scriptDespawn(delayMs);
-            return ActionResult.ok;
-        }
-        auto other = world_ is null ? null : world_.creatureAt(creature.guid);
-        if (other is null)
+        else if (auto other = world_ is null ? null : world_.creatureAt(creature.guid))
+            other.ai.despawnFor(delayMs);
+        else
             return ActionResult.notHere;
-        other.ai.despawnFor(delayMs);
         return ActionResult.ok;
     }
 
-    /// Another creature's script has it go in `delayMs`.
+    /// Another creature's script has it go in `delayMs`; a dead one's corpse then, if not sooner.
     void despawnFor(uint delayMs)
     {
+        if (!me.alive && me.corpseTimer > delayMs)
+            me.corpseTimer = delayMs;
         scriptDespawn(delayMs);
         me.map.wake(me.guid);
     }

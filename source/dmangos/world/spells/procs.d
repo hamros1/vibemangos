@@ -624,7 +624,8 @@ final class Procs
         bool refused;
         done = me.scriptHooks.auraProcced(aura.spell, AuraProcced(EntityRef(aura.caster), EntityRef(me.state.guid),
             EntityRef(other ? other.combatGuid : 0), cast(ubyte) i, aura.amount[i], hit.damage,
-            (flags & helpful) != 0, hit.spell is null ? 0 : hit.spell.id, hit.hand), refused);
+            (flags & helpful) != 0, hit.spell is null ? 0 : hit.spell.id, hit.hand,
+            hit.spell is null ? 0 : 1 << hit.spell.casting.school, aura.charges), refused);
         return done || refused;
     }
 

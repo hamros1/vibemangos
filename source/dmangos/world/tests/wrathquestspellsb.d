@@ -19,14 +19,17 @@ static if (isWotlk)
     import std.format : format;
     import std.typecons : No, Yes;
 
-    /// A scene in Northrend that gathers its failures.
-    private final class Story
+    /// A scene (in Northrend) that gathers its failures.
+    package final class Story
     {
         Scene party;
         string[] failures;
         alias party this;
 
-        this(Position at, uint level = 80) { party = new Scene(571, at, [classPaladin], level, withTerrain: true); }
+        this(Position at, uint level = 80, uint mapId = 571, ubyte classId = classPaladin)
+        {
+            party = new Scene(mapId, at, [classId], level, withTerrain: true);
+        }
 
         void check(bool held, string what) { if (!held) failures ~= what ~ "\n  " ~ party.seen(); }
 

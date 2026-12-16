@@ -592,9 +592,14 @@ void periodicTick(ref Caster caster, UnitRef victim, Aura aura, size_t i)
     // (an amount is one stack's, as every total of an aura's: Lacerate's, Deadly Poison's tick by their stacks)
     int scripted = aura.amount[i] * cast(int) aura.stacks;
     if (auto p = caster.character)
-        if (aura.period[i] > 0 && aura.maxDuration > 0)
-            scripted = p.scriptHooks.auraTick(aura.spell, i, victim.combatGuid, (aura.maxDuration - aura.duration) / aura.period[i],
-                aura.maxDuration / aura.period[i], aura.amount[i]);
+        if (aura.period[i] > 0)
+        {
+            // (an endless one's, by its count: Absorb Eye of Grillok)
+            const ends = aura.maxDuration > 0;
+            scripted = p.scriptHooks.auraTick(aura.spell, i, victim.combatGuid,
+                ends ? (aura.maxDuration - aura.duration) / aura.period[i] : aura.tickNumber(i),
+                ends ? aura.maxDuration / aura.period[i] : 0, aura.amount[i]);
+        }
     // (a creature's: the Lurker Below's Spout; an endless one's, by its count: Shadow Pulse, Karazhan's chess pieces'
     // attack timer, Nether Vapor Lightning)
     if (auto ai = caster.ai)
