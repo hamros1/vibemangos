@@ -189,6 +189,9 @@ immutable uint[3] tenacityHonor = [58555, 58556, 58557];
 /// tower standing, the defenders' one for each brought down.
 enum uint spellTowerControl = 62064;
 
+/// The zones of its registrars, whose texts count down to the next battle (`$4354k`): Dalaran, Shattrath, the capitals.
+immutable uint[10] registrarZones = [4395, 3703, 1519, 1537, 1657, 3557, 1637, 1638, 1497, 3487];
+
 /// Its world states (WorldStateUI.dbc).
 enum WintergraspWorldState : uint
 {
@@ -457,6 +460,20 @@ struct WintergraspState
     bool mayBuild(PvpTeam team) const pure nothrow @nogc @safe
     {
         return battling && team <= PvpTeam.max && vehicles[team] < vehicleCap(team);
+    }
+
+    /// The world data's questions (`CONDITION_PVP_SCRIPT`): 0 and 1, whether that side may build a vehicle; 2, the
+    /// queue is open and the battle not begun; 3 and 4, a battle for the Alliance's keep, for the Horde's.
+    bool asked(uint question) const pure nothrow @nogc @safe
+    {
+        switch (question)
+        {
+        case 0, 1: return mayBuild(cast(PvpTeam) question);
+        case 2: return queueing && !battling;
+        case 3: return battling && defender == PvpTeam.alliance;
+        case 4: return battling && defender == PvpTeam.horde;
+        default: return false;
+        }
     }
 
     /**

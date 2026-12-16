@@ -332,6 +332,7 @@ final class FakeCreature : CreatureHost
     bool hostGameEventActive(uint, bool) { return false; }
     ubyte hostGender() { return 0; }
     ActionResult hostWhisper(uint, EntityRef) { return ActionResult.ok; }
+    void hostWintergraspKill(EntityRef) {}
 }
 
 unittest

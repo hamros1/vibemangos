@@ -224,6 +224,8 @@ static import dmangos.content.acherus_frostbrood;
 static import dmangos.content.acherus_dawn;
 static import dmangos.content.icecrown_tournament_training;
 static import dmangos.content.wintergrasp_spirit_guide;
+static import dmangos.content.wintergrasp_people;
+static import dmangos.content.childrensweek_northrend;
 static import dmangos.content.professions;
 static import dmangos.content.emeralddragons;
 static import dmangos.content.worldobjects;
@@ -371,6 +373,7 @@ alias scriptModules = AliasSeq!(tbcInstances, dmangos.content.scourgeinvasion, d
     dmangos.content.acherus_eye, dmangos.content.acherus_koltira, dmangos.content.acherus_frostbrood,
     dmangos.content.acherus_dawn,
     dmangos.content.icecrown_tournament_training, dmangos.content.wintergrasp_spirit_guide,
+    dmangos.content.wintergrasp_people, dmangos.content.childrensweek_northrend,
     dmangos.content.professions, dmangos.content.emeralddragons, dmangos.content.worldobjects,
     dmangos.content.guards, dmangos.content.worldmaps,
     // Spell scripts of items, quests and the world:

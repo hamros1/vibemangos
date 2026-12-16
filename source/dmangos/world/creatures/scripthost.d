@@ -2447,6 +2447,19 @@ mixin template CreatureScripting()
         return me.values.getByte!UNIT_FIELD_BYTES_0(2);
     }
 
+    void hostWintergraspKill(EntityRef killer)
+    {
+        enum float nearTheKill = 40;
+
+        auto slayer = playerSession(killer);
+        if (!isWotlk || slayer is null || world_ is null)
+            return;
+        foreach (unit; world_.playersNear(me.position, nearTheKill))
+            if (auto ally = playerSession(EntityRef(unit.combatGuid)))
+                if (ally.zonePvp.team == slayer.zonePvp.team && ally.honor.honorableKilled !is null)
+                    ally.honor.honorableKilled();
+    }
+
     ActionResult hostWhisper(uint text, EntityRef player)
     {
         import dmangos.protocol.chat : monsterChatPacket;

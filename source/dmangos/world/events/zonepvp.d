@@ -305,12 +305,13 @@ final class ZonePvp
     }
 
     /// `CONDITION_PVP_SCRIPT` (world PvP's own: in `zone`, side `team`, 0 the Alliance, 1 the Horde): Zangarmarsh's
-    /// asks whether the side's field scout gives a battle standard; Wintergrasp's whether the side may build a vehicle.
+    /// asks whether the side's field scout gives a battle standard; Wintergrasp's whether the side may build a vehicle,
+    /// or (2, 3, 4: `WintergraspState.asked`) where its battle stands.
     package(dmangos.world) bool conditionPvpScript(uint zone, uint team)
     {
         static if (isWotlk) // Wintergrasp's: whether the side's engineers may build it a vehicle
             if (zone == zoneWintergrasp)
-                return team <= PvpTeam.max && worldPvp.state.wintergrasp.mayBuild(cast(PvpTeam) team);
+                return worldPvp.state.wintergrasp.asked(team);
         return zone == zoneZangarmarsh && team <= PvpTeam.max && worldPvp.state.standardsGiven(cast(PvpTeam) team);
     }
 

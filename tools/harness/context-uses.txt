@@ -74,3 +74,4 @@ world/spells/remotespells.d 15 cluster dbScripts existingMap fleet groups killSh
 world/spells/spawning.d 5 clientData groups placeWildGameObject summonCreature worldData
 world/spells/spellhandlers.d 4 playerRelay spellScriptTargets summonCreature summonWildGameObject | wiring settleWrites
 world/spells/warlockrules.d 1 summonCreature
+world/tests/wrathchildrenweek.d 3 services unixTime worldData

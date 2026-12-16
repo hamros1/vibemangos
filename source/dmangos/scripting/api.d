@@ -427,6 +427,7 @@ interface CreatureHost
     bool hostGameEventActive(uint id, bool holiday);
     ubyte hostGender();
     ActionResult hostWhisper(uint text, EntityRef player);
+    void hostWintergraspKill(EntityRef killer);
 }
 
 /// Where a player stands with a faction (`ReputationRank`).
@@ -1108,6 +1109,8 @@ struct CreatureContext
     @property ubyte gender() { return host.hostGender(); }
     /// Whispers `broadcast_text` row `text` to `player`, whatever the row's own chat type (a companion's words).
     ActionResult whisperText(uint text, EntityRef player) { return host.hostWhisper(text, player); }
+    /// 3.3.5a: its death by `killer` is a kill in Wintergrasp's battle for those of `killer`'s side within 40 yards.
+    void wintergraspKill(EntityRef killer) { host.hostWintergraspKill(killer); }
 }
 
 // ---------------------------------------------------------------------------

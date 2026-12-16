@@ -323,6 +323,7 @@ final class TestCreature : CreatureHost
     bool hostGameEventActive(uint id, bool) { return (id in holidays) !is null; }
     ubyte hostGender() { return sex; }
     ActionResult hostWhisper(uint text, EntityRef) { note("whisper", text); return ActionResult.ok; }
+    void hostWintergraspKill(EntityRef) { note("wintergrasp kill"); }
 }
 
 /// A script under test: the runtime of `Module`, one creature's script, and its host.

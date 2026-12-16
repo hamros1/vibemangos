@@ -650,9 +650,13 @@ struct WorldPvp
      */
     uint[2][] worldStates(uint zone, int near) const pure @safe
     {
+        import std.algorithm.searching : canFind;
+
         uint[2][] states;
         if (isWotlk && zone == zoneWintergrasp)
             states ~= wintergrasp.worldStates() ~ captureBars(zone, near);
+        else if (isWotlk && registrarZones[].canFind(zone))
+            states ~= [WintergraspWorldState.nextBattle, wintergrasp.battling ? 0 : cast(uint) wintergrasp.until];
         else if (zone == zoneEasternPlaguelands)
         {
             states ~= [stateTowersAlliance, held(PvpTeam.alliance)];

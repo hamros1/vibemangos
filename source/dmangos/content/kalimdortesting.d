@@ -363,6 +363,7 @@ final class RecordingCreature : CreatureHost
     bool hostGameEventActive(uint, bool) { return false; }
     ubyte hostGender() { return 0; }
     ActionResult hostWhisper(uint text, EntityRef) { note("whisper " ~ text.to!string); return ActionResult.ok; }
+    void hostWintergraspKill(EntityRef) { note("wintergrasp kill"); }
 }
 
 /// A script of `Module` on a recording creature, and the means to drive it.

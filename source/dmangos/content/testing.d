@@ -324,6 +324,7 @@ final class TestCreature : CreatureHost
     bool hostGameEventActive(uint, bool) { return false; }
     ubyte hostGender() { return 0; }
     ActionResult hostWhisper(uint text, EntityRef) { did ~= format("whisper %s", text); return ActionResult.ok; }
+    void hostWintergraspKill(EntityRef) { did ~= "wintergrasp kill"; }
 }
 
 /// A dungeon copy: see the module documentation.
