@@ -4,7 +4,7 @@ world/character/environment.d 1 terrain
 world/character/exploration.d 3 channelCommand terrain weather
 world/character/itemhandlers.d 1 postOffice
 world/character/loothandlers.d 2 map worldData
-world/character/package.d 4 groupViewerFaction guildWriter npcFor writeGmLog | wiring accounts battlegrounds calendar channelCommand cluster creatureFactory deadCreatures dungeons fleet groupRelay groups invasionHere npcFor postOffice remoteSpells scripts services spawnEditor summonCreature tickets worldPvp
+world/character/package.d 4 groupViewerFaction guildWriter npcFor writeGmLog | wiring accounts battlegrounds calendar channelCommand cluster creatureFactory deadCreatures dungeons fleet groupRelay groups guilds invasionHere npcFor postOffice remoteSpells scripts services spawnEditor summonCreature tickets worldPvp
 world/character/questhandlers.d 5 calendar deliverTo npcFor objectScripts postOffice
 world/character/teleport.d 1 playerRelay
 world/cluster/battlegroup.d 3 battlegrounds config existingMap
@@ -43,7 +43,7 @@ world/instances/alterac.d 4 existingMap map summonWildGameObject worldData
 world/instances/alteracair.d 6 clientData existingMap map summonCreature summonWildGameObject worldData
 world/instances/alteracassaults.d 3 existingMap map worldData
 world/instances/battlefield.d 3 battlegroup settleWrites warEffortHere
-world/instances/battleground.d 11 battlegrounds battlegroup calendar clock gameObjectSpawnOf groups objectFactory services spawner summonCreature worldData | wiring calendar
+world/instances/battleground.d 14 battlegrounds battlegroup broadcastText calendar clock fleet gameObjectSpawnOf groups objectFactory services spawner summon summonCreature worldData | wiring calendar
 world/instances/battlegrounds.d 7 battlegroup closeBattlegroundMap cluster creatureFactory dungeons objectFactory services
 world/instances/bgqueue.d 2 canWrite cluster | wiring battlegroup config
 world/instances/dungeons.d 32 battlegrounds calendar cantSpawnWhileBossDead clientData cluster creatureFactory creatureSpawnOf dbScripts deadCreatures existingMap groups instanceScripts links loans map mapConditionMet maps migrants objectFactory objectGone objectRespawns raise recovery respawnInCopy scripts settleWrites spawnIndex spawner summonsMade takeId worldData worldStateExpressionMet
@@ -59,6 +59,7 @@ world/session/inworld.d 10 channelCommand databaseStalled draining enterWorldMig
 world/session/package.d 10 battlegrounds cluster config onlinePlayer playerRelay relayDisconnect relayToHome relayToOwner remotePlayer sessions
 world/session/scripthost.d 2 respawnObjectsNear summonCreature
 world/social/arenarosters.d 2 guildWriter guilds
+world/social/calendarhandlers.d 3 dungeons nextMailId playerGuid
 world/social/channelservice.d 4 cluster nodeId onlinePlayer remotePlayer
 world/social/chathandlers.d 2 channelCommand remotePlayers
 world/social/grouphandlers.d 4 battlegroup cluster deliverTo groupCommand
@@ -75,5 +76,8 @@ world/spells/spawning.d 5 clientData groups placeWildGameObject summonCreature w
 world/spells/spellhandlers.d 4 playerRelay spellScriptTargets summonCreature summonWildGameObject | wiring settleWrites
 world/spells/warlockrules.d 1 summonCreature
 world/tests/wrathchildrenweek.d 3 services unixTime worldData
+world/tests/wrathdungeonspells.d 1 worldData
+world/tests/wrathholidays.d 2 calendar worldData
 world/tests/wrathitemspells.d 1 worldData
 world/tests/wrathquestspellsa.d 1 worldData
+world/tests/wrathsieges.d 4 battlegrounds map scriptedEvent update

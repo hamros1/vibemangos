@@ -565,7 +565,6 @@ private:
     bool refitCreature(Battleground copy, Creature c)
     {
         import dmangos.world.core.defines : UnitFlags;
-        import dmangos.world.objects.updatefields : UNIT_FIELD_FACTIONTEMPLATE, UNIT_FIELD_FLAGS;
 
         const entry = c.template_.entry;
         ubyte side;
@@ -589,24 +588,19 @@ private:
         else
             return false;
         const held = UnitFlags.immuneToPlayer | UnitFlags.uninteractible;
-        const flags = c.values.get!UNIT_FIELD_FLAGS, want = ready ? flags & ~held : flags | held;
-        if (want == flags && c.values.get!UNIT_FIELD_FACTIONTEMPLATE == siegeFactions[side])
-            return false;
-        c.values.set!UNIT_FIELD_FLAGS(want);
-        c.values.set!UNIT_FIELD_FACTIONTEMPLATE(siegeFactions[side]);
-        return true;
+        const flags = c.values.unitFlags;
+        return c.values.setSide(ready ? flags & ~held : flags | held, siegeFactions[side]);
     }
 
     bool refitObject(Battleground copy, GameObject go, bool on)
     {
         import std.algorithm.searching : canFind;
-        import dmangos.world.objects.updatefields : GAMEOBJECT_FACTION, GAMEOBJECT_STATE;
 
         // The doors shown over the gates as they open for the sortie, the keeps' teleporters and their glow.
         static immutable uint[] leaves = [195_491, 195_703], teleporters = [195_313, 195_314, 195_315, 195_316],
             glows = [195_701, 195_702];
         const entry = go.spawn.entry;
-        const opened = go.values.get!GAMEOBJECT_STATE == goStateActive;
+        const opened = go.goState == goStateActive;
         foreach (ubyte side, ref keep; keepGates)
         {
             foreach (i, ref gate; keep)
@@ -637,13 +631,7 @@ private:
         if (entry == nodes[Node.hordeKeep].flags[NodeState.heldHorde])
             return setSelectable(go, open(Side.horde));
         if (entry == goBombs)
-        {
-            const faction = siegeFactions[copy.activeEvents.get(eventBombs, 0) & 1];
-            if (go.values.get!GAMEOBJECT_FACTION == faction)
-                return false;
-            go.values.set!GAMEOBJECT_FACTION(faction);
-            return true;
-        }
+            return go.values.setObjectFaction(siegeFactions[copy.activeEvents.get(eventBombs, 0) & 1]);
         return false;
     }
 }

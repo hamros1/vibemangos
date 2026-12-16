@@ -112,6 +112,12 @@ struct ClientCalendarGuildFilter
     uint minLevel, maxLevel, lowestRank;
 }
 
+/// `CMSG_CALENDAR_COMPLAIN`: whose invitation is spam, and which.
+struct ClientCalendarComplain
+{
+    ulong player, event, invite;
+}
+
 /// `CMSG_CALENDAR_ARENA_TEAM`
 struct ClientCalendarArenaTeam
 {

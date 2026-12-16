@@ -112,7 +112,7 @@ template partsIf(bool has, parts...)
     static if (has)
         alias partsIf = parts;
     else
-        alias partsIf = imported!"std.meta".AliasSeq!();
+        alias partsIf = parts[0 .. 0];
 }
 
 /**

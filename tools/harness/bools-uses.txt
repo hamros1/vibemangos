@@ -19,6 +19,8 @@ content/easternplaguelands.d 3
 content/felwood.d 4
 content/feralas.d 5
 content/gnomeregan.d 5
+content/headlesshorseman.d 1
+content/isleofconquest.d 1
 content/kalimdortesting.d 3
 content/maraudon.d 4
 content/moltencore.d 6
@@ -67,6 +69,7 @@ testrunner.d 2
 vmap/maptree.d 1
 vmap/model.d 1
 world/character/achievements.d 2
+world/character/death.d 1
 world/character/environment.d 2
 world/character/inventory.d 1
 world/character/itemhandlers.d 2
@@ -114,6 +117,7 @@ world/instances/alterac.d 3
 world/instances/alteracair.d 5
 world/instances/alteracassaults.d 1
 world/instances/battlefield.d 5
+world/instances/battleground.d 1
 world/instances/bgqueue.d 4
 world/instances/dungeons.d 1
 world/instances/scripthost.d 2
@@ -125,6 +129,7 @@ world/session/inworld.d 2
 world/session/package.d 1
 world/session/scripthost.d 1
 world/social/arenahandlers.d 2
+world/social/calendarhandlers.d 3
 world/social/channelservice.d 2
 world/social/group.d 4
 world/social/grouprelay.d 1
@@ -158,3 +163,4 @@ world/tests/realscripts_world.d 8
 world/tests/realspellsweep.d 22
 world/tests/realspelltests.d 1
 world/tests/testdata.d 1
+world/tests/wrathsieges.d 2

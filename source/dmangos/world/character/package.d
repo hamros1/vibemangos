@@ -156,6 +156,7 @@ import dmangos.world.gm.state : GmState;
 import dmangos.world.gm.ticketdesk : TicketDesk;
 import dmangos.world.instances.battleground : Battlegrounds;
 import dmangos.world.instances.dungeons : Dungeons;
+import dmangos.world.social.guild : Guild;
 import dmangos.world.instances.participant : BattlegroundParticipant;
 import dmangos.world.objects.ships : Ships;
 import dmangos.world.social.arenahandlers : ArenaTeaming;
@@ -915,9 +916,8 @@ final class Character : OnlinePlayer, Looter, BattlegroundParticipant, Achieveme
 
     /// A spell its battleground casts on it (a quest's credit).
     /// For the `.guild` GM commands: founds a guild named `name` led by this player (as a charter turned in).
-    package(dmangos.world) imported!"dmangos.world.social.guild".Guild gmFoundGuild(string name)
+    package(dmangos.world) Guild gmFoundGuild(string name)
     {
-        import dmangos.world.social.guild : Guild;
 
         Guild made;
         const saved = context.guildWriter.commit(context, {

@@ -492,7 +492,6 @@ private:
     {
         import dmangos.world.core.defines : UnitFlags;
         import dmangos.world.instances.bgqueue : BattlegroundStatus;
-        import dmangos.world.objects.updatefields : GAMEOBJECT_FACTION, UNIT_FIELD_FACTIONTEMPLATE, UNIT_FIELD_FLAGS;
 
         sinceSweep += elapsed;
         if (sinceSweep < 1.seconds)
@@ -505,13 +504,9 @@ private:
             if ((entry != npcCannon && entry != npcDemolisher) || driven(c))
                 return false;
             const faction = entry == npcDemolisher ? ours : theirs;
-            const flags = c.values.get!UNIT_FIELD_FLAGS, held = UnitFlags.spawning | UnitFlags.uninteractible;
+            const flags = c.values.unitFlags, held = UnitFlags.spawning | UnitFlags.uninteractible;
             const want = entry == npcDemolisher && waiting ? flags | held : flags & ~held;
-            if (c.values.get!UNIT_FIELD_FACTIONTEMPLATE == faction && want == flags)
-                return false;
-            c.values.set!UNIT_FIELD_FACTIONTEMPLATE(faction);
-            c.values.set!UNIT_FIELD_FLAGS(want);
-            return true;
+            return c.values.setSide(want, faction);
         }, (GameObject go) {
             const entry = go.spawn.entry;
             uint faction;
@@ -530,13 +525,8 @@ private:
                 if (!faction)
                     return false;
             }
-            bool changed = touched && setSelectable(go, open);
-            if (go.values.get!GAMEOBJECT_FACTION != faction)
-            {
-                go.values.set!GAMEOBJECT_FACTION(faction);
-                changed = true;
-            }
-            return changed;
+            const changed = touched && setSelectable(go, open);
+            return go.values.setObjectFaction(faction) || changed;
         });
     }
 

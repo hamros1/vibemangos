@@ -635,6 +635,16 @@ struct UpdateValues
         return get!UNIT_FIELD_FLAGS;
     }
 
+    /// The unit's flags and faction template both (an engine of war that changes sides); whether either changed.
+    bool setSide(uint flags, uint faction)
+    {
+        if (unitFlags == flags && factionTemplate == faction)
+            return false;
+        set!UNIT_FIELD_FLAGS(flags);
+        setFactionTemplate(faction);
+        return true;
+    }
+
     /// The unit's aura states (`UNIT_FIELD_AURASTATE`: `dmangos.world.spells.aurastate`), and to set them.
     @property uint auraStates() const
     {
@@ -669,6 +679,15 @@ struct UpdateValues
     @property uint objectFlags() const
     {
         return get!GAMEOBJECT_FLAGS;
+    }
+
+    /// A game object given faction template `faction`; whether it had another.
+    bool setObjectFaction(uint faction)
+    {
+        if (get!GAMEOBJECT_FACTION == faction)
+            return false;
+        set!GAMEOBJECT_FACTION(faction);
+        return true;
     }
 
     /// The low half of the 3.3.5a player's action bar and aura vision field.

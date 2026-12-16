@@ -8,6 +8,7 @@
 module dmangos.world.instances.participant;
 
 import dmangos.world.data.database : BattlegroundReward, PvpStatsBattleground, PvpStatsPlayer;
+import dmangos.world.objects.movement : Position;
 import std.typecons : Flag;
 
 /// A player in a battleground, as the match acts on it. Each does nothing if the player is not in the world.
@@ -54,10 +55,10 @@ interface BattlegroundParticipant
     void battlegroundLeave(Flag!"teleport" teleport);
 
     /// Elsewhere on the battle's map (a portal, a new round: `fresh`: alive, whole and out of combat).
-    void battlegroundMove(uint map, imported!"dmangos.world.objects.movement".Position at, Flag!"fresh" fresh);
+    void battlegroundMove(uint map, Position at, Flag!"fresh" fresh);
 
     /// Thrown from a point, `speed` yards a second along and `vertical` up (a pipe's flush).
-    void battlegroundThrow(imported!"dmangos.world.objects.movement".Position from, float speed, float vertical);
+    void battlegroundThrow(Position from, float speed, float vertical);
 
     /// The spirit guides' pulse brought it back.
     void battlegroundSpiritHealed();

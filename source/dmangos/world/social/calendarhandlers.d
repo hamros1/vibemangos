@@ -373,12 +373,11 @@ final class CalendarBook
 
     /// Someone's invitations reported: logged for the game masters.
     @Handles(Opcode.CMSG_CALENDAR_COMPLAIN, WorldState.inWorld)
-    void handleComplain(ref imported!"dmangos.bytes".ByteReader request)
+    void handleComplain(const ClientCalendarComplain request)
     {
         import dmangos.log : info;
 
-        if (request.remaining >= 8)
-            info!"%s reports calendar spam from guid %s"(me.state.name, request.read!ulong);
+        info!"%s reports calendar spam from guid %s (event %s)"(me.state.name, request.player, request.event);
     }
 
     // -----------------------------------------------------------------------

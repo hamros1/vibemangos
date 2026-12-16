@@ -127,6 +127,7 @@ dmangos.scripting.api.CreatureContext.deathPrevention function FbZv on:b
 dmangos.scripting.api.CreatureContext.despawn function FS7dmangos9scripting3api9EntityRefkZEQBjQBeQx12ActionResult creature:S7dmangos9scripting3api9EntityRef delayMs:k=0u
 dmangos.scripting.api.CreatureContext.despawn function FkZv delayMs:k=0u
 dmangos.scripting.api.CreatureContext.die function FZv
+dmangos.scripting.api.CreatureContext.dieBeaten function FZv
 dmangos.scripting.api.CreatureContext.display function FkZv model:k
 dmangos.scripting.api.CreatureContext.disruptEngineer function FS7dmangos9scripting3api9EntityRefZb player:S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.CreatureContext.distanceTo function FS7dmangos9scripting3api9EntityRefZf who:S7dmangos9scripting3api9EntityRef
@@ -314,6 +315,7 @@ dmangos.scripting.api.CreatureHost.hostDeathPrevention function FbZv on:b
 dmangos.scripting.api.CreatureHost.hostDespawn function FkZv delayMs:k
 dmangos.scripting.api.CreatureHost.hostDespawnOther function FS7dmangos9scripting3api9EntityRefkZEQBjQBeQx12ActionResult creature:S7dmangos9scripting3api9EntityRef delayMs:k
 dmangos.scripting.api.CreatureHost.hostDie function FZv
+dmangos.scripting.api.CreatureHost.hostDieBeaten function FZv
 dmangos.scripting.api.CreatureHost.hostDisplay function FkZv model:k
 dmangos.scripting.api.CreatureHost.hostDistanceTo function FS7dmangos9scripting3api9EntityRefZf who:S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.CreatureHost.hostEmote function FkZv emote:k
@@ -721,6 +723,7 @@ dmangos.scripting.api.SpellContext.exclude function FZv
 dmangos.scripting.api.SpellContext.excluded function xFNdZb
 dmangos.scripting.api.SpellContext.extendAura function FS7dmangos9scripting3api9EntityRefkiZEQBkQBfQy12ActionResult who:S7dmangos9scripting3api9EntityRef spell:k ms:i
 dmangos.scripting.api.SpellContext.fixate function FS7dmangos9scripting3api9EntityRefQBhZEQBlQBgQz12ActionResult creature:S7dmangos9scripting3api9EntityRef who:S7dmangos9scripting3api9EntityRef
+dmangos.scripting.api.SpellContext.fliesMounted function FS7dmangos9scripting3api9EntityRefZb player:S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.SpellContext.followsOwner function FS7dmangos9scripting3api9EntityRefbZEQBjQBeQx12ActionResult creature:S7dmangos9scripting3api9EntityRef on:b
 dmangos.scripting.api.SpellContext.forceReaction function FS7dmangos9scripting3api9EntityRefkhbZEQBlQBgQz12ActionResult player:S7dmangos9scripting3api9EntityRef faction:k rank:h on:b
 dmangos.scripting.api.SpellContext.frozen function FS7dmangos9scripting3api9EntityRefZb who:S7dmangos9scripting3api9EntityRef
@@ -841,6 +844,7 @@ dmangos.scripting.api.SpellHost.hostEnergize function FS7dmangos9scripting3api9E
 dmangos.scripting.api.SpellHost.hostEquippedItem function FS7dmangos9scripting3api9EntityRefhZk player:S7dmangos9scripting3api9EntityRef slot:h
 dmangos.scripting.api.SpellHost.hostExtendAura function FS7dmangos9scripting3api9EntityRefkiZEQBkQBfQy12ActionResult who:S7dmangos9scripting3api9EntityRef spell:k ms:i
 dmangos.scripting.api.SpellHost.hostFixateOn function FS7dmangos9scripting3api9EntityRefQBhZEQBlQBgQz12ActionResult creature:S7dmangos9scripting3api9EntityRef who:S7dmangos9scripting3api9EntityRef
+dmangos.scripting.api.SpellHost.hostFliesMounted function FS7dmangos9scripting3api9EntityRefZb player:S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.SpellHost.hostFollowsOwner function FS7dmangos9scripting3api9EntityRefbZEQBjQBeQx12ActionResult creature:S7dmangos9scripting3api9EntityRef on:b
 dmangos.scripting.api.SpellHost.hostForceReaction function FS7dmangos9scripting3api9EntityRefkhbZEQBlQBgQz12ActionResult player:S7dmangos9scripting3api9EntityRef faction:k rank:h on:b
 dmangos.scripting.api.SpellHost.hostFrozen function FS7dmangos9scripting3api9EntityRefZb who:S7dmangos9scripting3api9EntityRef
@@ -1554,6 +1558,7 @@ dmangos.scripting.spellevents.AuraEnded struct
 dmangos.scripting.spellevents.AuraEnded.caster variable S7dmangos9scripting3api9EntityRef
 dmangos.scripting.spellevents.AuraEnded.effect variable h
 dmangos.scripting.spellevents.AuraEnded.expired variable b
+dmangos.scripting.spellevents.AuraEnded.spent variable b
 dmangos.scripting.spellevents.AuraEnded.target variable S7dmangos9scripting3api9EntityRef
 dmangos.scripting.spellevents.AuraEnded.value variable i
 dmangos.scripting.spellevents.AuraHeartbeat struct
