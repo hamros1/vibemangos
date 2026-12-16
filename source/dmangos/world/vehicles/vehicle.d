@@ -13,6 +13,7 @@ module dmangos.world.vehicles.vehicle;
 import std.typecons : Flag, No, Yes;
 
 import dmangos.clientversion : isWotlk;
+import dmangos.scripting.api : EntityRef, VehiclePassengerChanged;
 import dmangos.world.character : Character;
 import dmangos.world.objects : HighGuid, highGuidOf;
 import dmangos.world.spells.ids : AuraType;
@@ -123,6 +124,7 @@ void switchSeat(Character p, int seat)
             || !(vehicle.seating.seats[seat].flags & switchableSeat) || vehicle.seating.seatFor(seat, goneFrom(vehicle)) != seat)
             return;
         vehicle.seating.passengers[from] = 0;
+        passengerChanged(vehicle, p.state.guid, from, boarded: false);
         if (p.pets.charmed is vehicle && !(vehicle.seating.seats[seat].flags & controlSeat))
             p.pets.endCharm(Yes.keepAura);
         sit(p, vehicle, seat, seatSpell(p, vehicle));
@@ -195,6 +197,7 @@ private void sit(Character p, Creature vehicle, int seat, const(SpellInfo)* spel
             p.serverTime()), Yes.includeSelf);
         if ((vehicle.seating.seats[seat].flags & controlSeat) && p.pets.charmed !is vehicle)
             p.pets.takeCharm(vehicle, spell, possess: true, vehicle: Yes.vehicle);
+        passengerChanged(vehicle, p.state.guid, seat, boarded: true);
     }
 }
 
@@ -210,6 +213,7 @@ void leaveVehicle(Character p)
         if (p.map is null || !movement.has(MovementFlags.onTransport) || highGuidOf(movement.transportGuid) != HighGuid.vehicle)
             return;
         auto vehicle = p.map.creatureAt(movement.transportGuid);
+        const seat = movement.transportSeat;
         if (vehicle !is null && vehicle.seating !is null)
             foreach (ref passenger; vehicle.seating.passengers)
                 if (passenger == p.state.guid)
@@ -224,7 +228,14 @@ void leaveVehicle(Character p)
         p.map.sendToWatchers(p, monsterStop(p.state.guid, at, p.serverTime()), Yes.includeSelf);
         if (vehicle !is null && p.pets.charmed is vehicle) // the driver: the vehicle is its own again
             p.pets.endCharm();
+        passengerChanged(vehicle, p.state.guid, seat, boarded: false);
     }
+}
+
+private void passengerChanged(Creature vehicle, ulong player, int seat, bool boarded)
+{
+    if (vehicle !is null && vehicle.ai !is null && seat >= 0 && seat < Vehicle.seatCount)
+        vehicle.ai.raiseFrom(VehiclePassengerChanged(EntityRef(player), cast(ubyte) seat, boarded));
 }
 
 /**
@@ -313,6 +324,7 @@ void carryPassengers(Creature vehicle)
                 {
                     creature.movement.position = seat;
                     vehicle.map.objectRelocated(creature);
+                    carryPassengers(creature);
                 }
                 continue;
             }
@@ -342,10 +354,7 @@ void seatAccessories(Creature vehicle)
 {
     static if (isWotlk)
     {
-        import dmangos.protocol.movement : monsterStopInSeat;
         import dmangos.world.creatures.creature : TempSpawnType;
-        import dmangos.world.objects.movement : MovementFlags, Position;
-        import dmangos.world.objects.transports : passengerPosition;
 
         vehicle.accessoriesSeated = true;
         auto map = vehicle.map;
@@ -362,23 +371,53 @@ void seatAccessories(Creature vehicle)
                 continue;
             auto passenger = lore.summonCreature(map, accessory.entry, at, cast(TempSpawnType) accessory.summonType,
                 accessory.summonTimerMs, vehicle.guid);
-            if (passenger is null)
-                continue;
-            const offset = vehicle.seating.seats[accessory.seat].offset;
-            vehicle.seating.passengers[accessory.seat] = passenger.guid;
-            passenger.scriptRooted = true;
-            auto movement = &passenger.movement;
-            movement.flags |= MovementFlags.onTransport;
-            movement.transportGuid = vehicle.guid;
-            movement.transportOffset = Position(offset[0], offset[1], offset[2], 0);
-            movement.transportSeat = cast(ubyte) accessory.seat;
-            passengerPosition(at.x, at.y, at.z, at.orientation, offset[0], offset[1], offset[2], 0, movement.position.x,
-                movement.position.y, movement.position.z, movement.position.orientation);
-            map.objectRelocated(passenger);
-            map.sendToObservers(passenger.guid, monsterStopInSeat(passenger.guid, vehicle.guid, cast(ubyte) accessory.seat,
-                movement.transportOffset, lore.serverTime()));
+            if (passenger !is null)
+                sitAccessory(vehicle, passenger, cast(ubyte) accessory.seat);
         }
     }
+}
+
+/// Move a live creature accessory to a free seat on the same vehicle.
+bool moveAccessory(Creature vehicle, ubyte from, ubyte to)
+{
+    static if (isWotlk)
+    {
+        auto seating = vehicle.seating;
+        if (vehicle.map is null || seating is null || from >= Vehicle.seatCount || to >= Vehicle.seatCount || from == to)
+            return false;
+        auto passenger = vehicle.map.creatureAt(seating.passengers[from]);
+        if (passenger is null || !passenger.alive || passenger.movement.transportGuid != vehicle.guid
+            || seating.seatFor(to, goneFrom(vehicle)) != to)
+            return false;
+        seating.passengers[from] = 0;
+        sitAccessory(vehicle, passenger, to);
+        return true;
+    }
+    else
+        return false;
+}
+
+private void sitAccessory(Creature vehicle, Creature passenger, ubyte seat)
+{
+    import dmangos.protocol.movement : monsterStopInSeat;
+    import dmangos.world.objects.movement : MovementFlags, Position;
+    import dmangos.world.objects.transports : passengerPosition;
+
+    const offset = vehicle.seating.seats[seat].offset;
+    vehicle.seating.passengers[seat] = passenger.guid;
+    passenger.scriptRooted = true;
+    auto movement = &passenger.movement;
+    movement.flags |= MovementFlags.onTransport;
+    movement.transportGuid = vehicle.guid;
+    movement.transportOffset = Position(offset[0], offset[1], offset[2], 0);
+    movement.transportSeat = seat;
+    const at = vehicle.position;
+    passengerPosition(at.x, at.y, at.z, at.orientation, offset[0], offset[1], offset[2], 0, movement.position.x,
+        movement.position.y, movement.position.z, movement.position.orientation);
+    auto map = vehicle.map;
+    map.objectRelocated(passenger);
+    map.sendToObservers(passenger.guid, monsterStopInSeat(passenger.guid, vehicle.guid, seat, movement.transportOffset,
+        vehicle.ai.spellCaster().lore.serverTime()));
 }
 
 /// Aura `aura` of `vehicle`'s went: if it seated its caster there, the caster gets out.

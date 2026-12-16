@@ -1398,7 +1398,7 @@ package void prepareBodyLootFor(MapWorld world, Map map, Creature victim, ulong 
 
     enum uint noLoot = 0x4; // the static flag for no loot
     const t = victim.template_;
-    if (t.staticFlags1 & noLoot)
+    if (victim.suppressBodyLoot || (t.staticFlags1 & noLoot))
         return lootedOutNow(world, map, victim);
     auto loot = new Loot(victim.guid, null);
     bindCreatureLoot(world, map, victim, loot);

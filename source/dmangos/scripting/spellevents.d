@@ -15,6 +15,8 @@ struct EffectHit
     int value;
     EntityRef killer; /// The unit that just killed a creature casting at its death.
     bool triggered; /// a triggered copy of the spell (a script's, an aura's), not its caster's own cast
+    bool aimed; /// Whether this cast was aimed at a point in the world.
+    Location aim; /// The point, for an aimed cast.
 }
 
 /// A direct damage effect of a creature's or a player's spell (`effect`; `value`, its amount before the target's

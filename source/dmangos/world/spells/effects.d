@@ -246,7 +246,6 @@ private enum SpellEffect[] notDoneByAny = [SpellEffect.portalTeleport, SpellEffe
     SpellEffect.bindSight, SpellEffect.threatAll, SpellEffect.enchantHeldItem,
     SpellEffect.summonPhantasm,
     SpellEffect.spiritHeal, SpellEffect.skill, SpellEffect.teleportGraveyard, SpellEffect.n122,
-    SpellEffect.applyAreaAuraFriend,
     // 2.4.3's not done yet
     SpellEffect.playSound, SpellEffect.playMusic,
     SpellEffect.callPet, SpellEffect.clearQuest,
@@ -343,7 +342,8 @@ private enum SpellEffect[] creaturesDo = [SpellEffect.none, SpellEffect.schoolDa
     SpellEffect.unlearnSpecialization,
     // 3.3.5a's
     SpellEffect.killCredit, SpellEffect.applyAreaAuraRaid, SpellEffect.createItem2, SpellEffect.applyAreaAuraOwner]
-    ~ (isWotlk ? [SpellEffect.applyAreaAuraEnemy] : []);
+    ~ (isWotlk ? [SpellEffect.applyAreaAuraEnemy, SpellEffect.jump, SpellEffect.forceCast, SpellEffect.gameObjectDamage,
+        SpellEffect.gameObjectRepair, SpellEffect.gameObjectSetDestructionState] : []);
 
 /// What a player's cast does not do yet, though a creature's does (a skill step comes with the learning of a spell).
 private enum SpellEffect[] notDoneByPlayers = [SpellEffect.skillStep]
@@ -357,6 +357,9 @@ bool doneBy(UnitKind kind, const ref SpellInfo spell, size_t i) pure nothrow @no
     const effect = spell.effect[i];
     if (effect == SpellEffect.activateObject)
         return kind != UnitKind.none && namedGameObjectShape(spell, i) != ImplicitTarget.none;
+    if (effect == SpellEffect.applyAreaAuraFriend)
+        return isWotlk && kind != UnitKind.none && spell.implicitTargetA[i] == ImplicitTarget.caster
+            && spell.casting.implicitTargetB[i] == ImplicitTarget.none;
     if (effect > SpellEffect.max || undoneByAny[effect] || (!isWotlk && effect == SpellEffect.pullTowardsDest))
         return false;
     final switch (kind)
@@ -775,9 +778,14 @@ private void wotlkEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, u
         caster.ai.enemyAreas.hold(spell); // (`dmangos.world.spells.enemyareas`)
         break;
     case SpellEffect.jump: // SPELL_EFFECT_JUMP: the player jumps toward the selected unit (Icy Grip).
-        if (p !is null && target != caster.guid)
-            if (const destination = caster.map.unit(target))
-                p.pulledToward(destination.position, 2, 45);
+        if (target != caster.guid)
+            if (auto destination = caster.map.unit(target))
+            {
+                if (p !is null)
+                    p.pulledToward(destination.position, 2, 45);
+                else if (auto ai = caster.ai)
+                    ai.chargeAt(spell, destination);
+            }
         break;
     case SpellEffect.jumpDest: // SPELL_EFFECT_JUMP_DEST: a player's leap behind its target (Feral Charge - Cat), as a charge
         enum targetBehind = 65; // TARGET_DEST_TARGET_BACK
@@ -797,6 +805,25 @@ private void wotlkEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, u
     default:
         break;
     }
+}
+
+private void scriptedEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong target, int value,
+    ref SpellCast cast_)
+{
+    import dmangos.world.creatures.dbscripts : DbScriptType;
+
+    auto context = caster.lore;
+    auto map = caster.map;
+    if (auto player = caster.character)
+    {
+        if (!playerDummy(player, spell, i, target, value, cast_.castItemEntry, cast_.triggered))
+            context.startScript(DbScriptType.spell, spell.id, map, caster.guid, target ? target : cast_.targets.gameObject);
+        return;
+    }
+    if (!healingStreamTick(caster, spell, target, value))
+        caster.ai.spellEffectScript(spell, i, target, value, cast_.triggered, &cast_.targets);
+    if (context.remoteSpells.hasLocalHitScript(map, spell, i, target))
+        context.startScript(DbScriptType.spell, spell.id, map, caster.guid, target);
 }
 
 /**
@@ -860,23 +887,8 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
             context.remoteSpells.activateNamedGameObject(caster.unit, spell, i, target, c.gameObjectOrigin, c.triggered);
         break;
     case SpellEffect.dummy, SpellEffect.scriptEffect: // SPELL_EFFECT_DUMMY, SPELL_EFFECT_SCRIPT_EFFECT: the spell's script, then its database script
-    {
-        import dmangos.world.creatures.dbscripts : DbScriptType;
-
-        if (p !is null)
-        {
-            if (playerDummy(p, spell, i, target, value, c.castItemEntry, c.triggered))
-                break;
-            context.startScript(DbScriptType.spell, spell.id, map, caster.guid, target ? target : c.targets.gameObject);
-        }
-        else
-        {
-            if (!healingStreamTick(caster, spell, target, value)) ai.spellEffectScript(spell, i, target, value, c.triggered);
-            if (context.remoteSpells.hasLocalHitScript(map, spell, i, target))
-                context.startScript(DbScriptType.spell, spell.id, map, caster.guid, target);
-        }
+        scriptedEffect(caster, spell, i, target, value, c);
         break;
-    }
     case SpellEffect.summonWild: // SPELL_EFFECT_SUMMON_WILD: creatures of its entry, at the destination or near the caster
         if (p !is null)
             playerWildSummons(caster, p, spell, i, value, c);
@@ -1166,6 +1178,7 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
     case SpellEffect.applyAreaAuraRaid: // 3.3.5a's SPELL_EFFECT_APPLY_AREA_AURA_RAID: the same, on its whole raid
     case SpellEffect.applyAreaAuraPet: // SPELL_EFFECT_APPLY_AREA_AURA_PET: on the caster, and from it on its pet (`updatePetAreaAuras`)
     case SpellEffect.applyAreaAuraOwner: // 2.4.3's: a pet's, on it and from it on its owner (`updatePetAreaAuras`)
+    case SpellEffect.applyAreaAuraFriend: // 3.3.5a's friendly aura on the caster (Flame Leviathan's towers).
         if (p !is null)
             p.auras.applyAuraEffect(spell, i, caster.guid, c.auraEffects.get(caster.guid, 0));
         else

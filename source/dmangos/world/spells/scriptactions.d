@@ -5,7 +5,7 @@
  */
 module dmangos.world.spells.scriptactions;
 
-import dmangos.scripting.api : ActionResult, CreatureHost, EntityRef, QuestProgress;
+import dmangos.scripting.api : ActionResult, CreatureHost, EntityRef, Location, QuestProgress;
 import dmangos.world.character : Character;
 import dmangos.world.core.map : Map;
 import dmangos.world.spells.auras : Aura;
@@ -18,6 +18,29 @@ CreatureHost creatureHost(Map map, EntityRef who)
         return null;
     auto c = map.creatureAt(who.guid);
     return c is null || c.ai is null ? null : c.ai.hostIn();
+}
+
+/// A player's or an accessory's immediate vehicle.
+EntityRef vehicleOf(Map map, EntityRef rider)
+{
+    import dmangos.world.objects : HighGuid, highGuidOf;
+
+    if (map is null)
+        return EntityRef.init;
+    const who = map.unit(rider.guid);
+    const transport = who.creature !is null ? who.creature.movement.transportGuid
+        : who.session !is null ? who.session.state.movement.transportGuid : 0;
+    return highGuidOf(transport) == HighGuid.vehicle ? EntityRef(transport) : EntityRef.init;
+}
+
+/// A numbered seat's occupant on this map.
+EntityRef passengerIn(Map map, EntityRef vehicle, ubyte seat)
+{
+    if (map !is null)
+        if (const carrier = map.creatureAt(vehicle.guid))
+            if (carrier.seating !is null && seat < carrier.seating.passengers.length)
+                return EntityRef(carrier.seating.passengers[seat]);
+    return EntityRef.init;
 }
 
 /// `creature` hears AI event `type` from itself, caused by `invoker` (a spell script's `aiEvent`), whether or not it
@@ -532,6 +555,32 @@ ActionResult forceReaction(Map map, EntityRef player, uint faction, ubyte rank, 
 
 mixin template SpellScriptActions()
 {
+    EntityRef hostVehicleOf(EntityRef rider)
+    {
+        return dmangos.world.spells.scriptactions.vehicleOf(scriptWorld(), rider);
+    }
+
+    EntityRef hostPassengerIn(EntityRef vehicle, ubyte seat)
+    {
+        return dmangos.world.spells.scriptactions.passengerIn(scriptWorld(), vehicle, seat);
+    }
+
+    ActionResult hostLeapFromVehicle(EntityRef player, Location at, float speed)
+    {
+        import dmangos.world.objects.movement : Position;
+        import dmangos.world.vehicles.vehicle : dismissFromVehicle;
+
+        auto session = dmangos.world.spells.scriptactions.playerOf(scriptWorld(), player);
+        if (session is null || !hostVehicleOf(player))
+            return ActionResult.notHere;
+        const to = Position(at.x, at.y, at.z);
+        if (!to.isFinite || !(speed > 0) || speed > 70)
+            return ActionResult.notAllowed;
+        dismissFromVehicle(session);
+        session.pulledToward(to, 0, speed);
+        return ActionResult.ok;
+    }
+
     bool hostChangeEntryOf(EntityRef creature, uint entry)
     {
         auto h = dmangos.world.spells.scriptactions.creatureHost(scriptWorld(), creature);

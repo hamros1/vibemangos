@@ -35,7 +35,8 @@ bool isAuraEffect(const(SpellInfo)* spell, size_t j, ubyte effects = 0) pure not
     const effect = spell.effect[j];
     return (effect == SpellEffect.applyAura || effect == SpellEffect.applyAreaAuraParty
         || effect == SpellEffect.applyAreaAuraPet || effect == SpellEffect.applyAreaAuraRaid
-        || effect == SpellEffect.applyAreaAuraOwner) && (!effects || (effects & (1 << j)));
+        || effect == SpellEffect.applyAreaAuraOwner || (isWotlk && effect == SpellEffect.applyAreaAuraFriend))
+        && (!effects || (effects & (1 << j)));
 }
 
 /// An aura as its caster casts it: its effects' amounts, and how long it lasts.

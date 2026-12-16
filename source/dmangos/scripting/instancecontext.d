@@ -70,6 +70,7 @@ interface InstanceHost
     ActionResult hostMountCreature(EntityRef creature, uint display);
     ActionResult hostSetFacing(EntityRef creature, float orientation);
     uint hostMapId();
+    void hostLoadCell(Location at);
     uint hostInstanceId();
     ActionResult hostDoor(EntityRef door, bool open);
     ActionResult hostBuilding(EntityRef object, DestructionState state);
@@ -483,6 +484,9 @@ struct InstanceContext
     {
         return host.hostCreaturesNear(at, entry, range, into);
     }
+
+    /// Loads the copy's local cell at `at` so a script can reach placements outside the players' active cells.
+    void loadCell(Location at) { host.hostLoadCell(at); }
 
     /// A creature of the copy walks its entry's waypoint path `pathId` (`creature_movement_template`), its
     /// points' scripts run as it reaches them (`MoveWaypoint`: a suppressor from its door to the shade); `run`: it runs

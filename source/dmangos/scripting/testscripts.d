@@ -125,6 +125,14 @@ final class FakeCreature : CreatureHost
     uint[] casts;
     EntityRef hostSelf() { return EntityRef(0xF130_0000_0100_0001); }
     EntityRef hostVictim() { return EntityRef(7); }
+    EntityRef hostVehicleOf(EntityRef) { return EntityRef.init; }
+    EntityRef hostPassengerIn(EntityRef, ubyte) { return EntityRef.init; }
+    ActionResult hostRefillVehicleAccessories(EntityRef) { return ActionResult.notHere; }
+    ActionResult hostMoveVehicleAccessory(EntityRef, ubyte, ubyte) { return ActionResult.notHere; }
+    bool hostInWater() { return false; }
+    ActionResult hostSetOwnHealth(uint) { return ActionResult.notHere; }
+    uint hostOwnMaxHealth() { return 100; }
+    void hostSuppressBodyLoot() {}
     uint hostHealthPercent() { return 100; }
     bool fighting;
     bool hostInCombat() { return fighting; }

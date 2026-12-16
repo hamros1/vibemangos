@@ -797,6 +797,14 @@ final class InstanceScript : InstanceHost
         return mapId;
     }
 
+    void hostLoadCell(Location at)
+    {
+        import dmangos.world.core.grid : cellKeyAt;
+
+        if (map !is null && clientData !is null && clientData.isValidMapCoord(mapId, at.x, at.y, at.z))
+            map.loadCell(cellKeyAt(at.x, at.y));
+    }
+
     uint hostInstanceId()
     {
         return id;

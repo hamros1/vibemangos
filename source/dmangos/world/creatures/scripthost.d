@@ -18,6 +18,7 @@ mixin template CreatureScripting()
     import dmangos.world.creatures.eventai : castTriggered;
     import dmangos.scripting.api : MenuOption, MovementDone, QuestProgress, SpellHost, Waypoint;
     import dmangos.world.spells : SpellInfo;
+    import dmangos.world.spells.casting : SpellTargets;
     static import dmangos.world.spells.scriptactions;
 
     private
@@ -279,6 +280,58 @@ mixin template CreatureScripting()
         return EntityRef(victim);
     }
 
+    EntityRef hostVehicleOf(EntityRef rider)
+    {
+        return castHost.hostVehicleOf(rider);
+    }
+
+    EntityRef hostPassengerIn(EntityRef vehicle, ubyte seat)
+    {
+        return castHost.hostPassengerIn(vehicle, seat);
+    }
+
+    ActionResult hostRefillVehicleAccessories(EntityRef vehicle)
+    {
+        import dmangos.world.vehicles.vehicle : seatAccessories;
+
+        if (world_ is null)
+            return ActionResult.notHere;
+        if (auto carrier = world_.creatureAt(vehicle.guid))
+            if (carrier.alive && carrier.vehicleId)
+            {
+                seatAccessories(carrier);
+                return ActionResult.ok;
+            }
+        return ActionResult.notHere;
+    }
+
+    ActionResult hostMoveVehicleAccessory(EntityRef vehicle, ubyte from, ubyte to)
+    {
+        import dmangos.world.vehicles.vehicle : moveAccessory;
+
+        auto carrier = world_ is null ? null : world_.creatureAt(vehicle.guid);
+        if (carrier is null)
+            return ActionResult.notHere;
+        return moveAccessory(carrier, from, to) ? ActionResult.ok : ActionResult.notAllowed;
+    }
+
+    bool hostInWater()
+    {
+        import dmangos.vmap.math : Vector3;
+
+        const at = me.position;
+        return world_ !is null && world_.waterSurface(Vector3(at.x, at.y, at.z)) > at.z + 0.1f;
+    }
+
+    ActionResult hostSetOwnHealth(uint health) { return castHost.hostSetHealth(EntityRef(me.guid), health); }
+    uint hostOwnMaxHealth() { return me.values.maxHealth; }
+
+    void hostSuppressBodyLoot()
+    {
+        if (!me.alive)
+            me.suppressBodyLoot = true;
+    }
+
     uint hostHealthPercent()
     {
         return healthPercent();
@@ -509,9 +562,10 @@ mixin template CreatureScripting()
 
     /// A dummy or script effect `i` of its spell hit `target`: the spell's script hears of it.
     package(dmangos.world) void spellEffectScript(const(SpellInfo)* spell, size_t i, ulong target, int value,
-        bool triggered = false)
+        bool triggered = false, const(SpellTargets)* targets = null)
     {
         import dmangos.scripting.api : EffectHit, SpellContext;
+        import dmangos.world.spells.casting : TargetFlags;
 
         if (lore is null)
             return;
@@ -523,8 +577,10 @@ mixin template CreatureScripting()
         scope (exit)
             scriptSpell = outer;
         auto c = SpellContext(castHost);
+        const aimed = targets !is null && (targets.mask & TargetFlags.destLocation) != 0;
+        const aim = aimed ? Location(targets.dest[0], targets.dest[1], targets.dest[2]) : Location.init;
         lore.scriptRuntime.raise(handle, c, EffectHit(EntityRef(me.guid), EntityRef(target), cast(ubyte) i, value,
-            EntityRef(me.deathKiller), triggered));
+            EntityRef(me.deathKiller), triggered, aimed, aim));
     }
 
     /// Its `spell` falls at `at`: where its script puts it instead (`DestinationChosen`); false if it left it.
@@ -752,7 +808,9 @@ mixin template CreatureScripting()
         {
             import dmangos.world.spells.classspells : CustomValues;
 
-            if (world_ is null || lore is null || caster.guid != me.guid || !world_.unit(target.guid))
+            if (caster.guid != me.guid)
+                return this.outer.hostCastCustomBy(caster, spellId, target, values, which);
+            if (world_ is null || lore is null || !world_.unit(target.guid))
                 return ActionResult.notHere;
             return castSpell(lore.spellInfo(spellId), target.guid, castTriggered, CustomValues(values, which))
                 ? ActionResult.ok : ActionResult.notAllowed;

@@ -831,6 +831,7 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
     uint lootGroupRecipient; /// ditto
     /// Dead: what it dropped; null when nothing (or looted).
     Loot loot;
+    package(dmangos.world) bool suppressBodyLoot; /// A death script deferred the encounter's loot.
 
     /// Its auras (`dmangos.world.spells.auras`): what players' spells left on it.
     AuraSet auras;

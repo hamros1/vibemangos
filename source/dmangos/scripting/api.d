@@ -36,7 +36,8 @@ struct EntityRef
     /// ditto
     @property bool isCreature() const pure nothrow @nogc @safe
     {
-        return guid >> 48 == 0xF130;
+        const kind = guid >> 48;
+        return kind == 0xF130 || kind == 0xF150;
     }
 
     /// ditto
@@ -242,6 +243,14 @@ interface CreatureHost
 {
     EntityRef hostSelf();
     EntityRef hostVictim();
+    EntityRef hostVehicleOf(EntityRef rider);
+    EntityRef hostPassengerIn(EntityRef vehicle, ubyte seat);
+    ActionResult hostRefillVehicleAccessories(EntityRef vehicle);
+    ActionResult hostMoveVehicleAccessory(EntityRef vehicle, ubyte from, ubyte to);
+    bool hostInWater();
+    ActionResult hostSetOwnHealth(uint health);
+    uint hostOwnMaxHealth();
+    void hostSuppressBodyLoot();
     uint hostHealthPercent();
     bool hostInCombat();
     bool hostHeroic();
@@ -791,6 +800,33 @@ struct CreatureContext
 
     /// Those it fights (its threat list), most hated first, as many as `into` holds; how many were written.
     size_t threatList(EntityRef[] into) { return host.hostThreatList(into); }
+
+    /// The creature vehicle that carries `rider` on this map.
+    EntityRef vehicleOf(EntityRef rider) { return host.hostVehicleOf(rider); }
+
+    /// The unit occupying `seat` in the creature vehicle, or nothing if the seat is free.
+    EntityRef passengerIn(EntityRef vehicle, ubyte seat) { return host.hostPassengerIn(vehicle, seat); }
+
+    /// Spawn this vehicle's database accessories in any seat that no longer has one.
+    ActionResult refillVehicleAccessories(EntityRef vehicle) { return host.hostRefillVehicleAccessories(vehicle); }
+
+    /// Moves an accessory between two seats of its vehicle, keeping the accessory's health and auras.
+    ActionResult moveVehicleAccessory(EntityRef vehicle, ubyte from, ubyte to)
+    {
+        return host.hostMoveVehicleAccessory(vehicle, from, to);
+    }
+
+    /// The creature is standing below the surface of a body of water on the map.
+    bool inWater() { return host.hostInWater(); }
+
+    /// Set its current health to an amount, such as damage carried over from a separate encounter actor.
+    ActionResult setOwnHealth(uint health) { return host.hostSetOwnHealth(health); }
+
+    /// Its maximum health in points, including applied auras.
+    uint maxHealth() { return host.hostOwnMaxHealth(); }
+
+    /// Skip loot for this death when other members of the encounter are still alive.
+    void suppressBodyLoot() { host.hostSuppressBodyLoot(); }
 
     /// `target`'s threat on it changes by `percent` (-100: none left; it stays on the list).
     ActionResult modifyThreat(EntityRef target, int percent) { return host.hostModifyThreat(target, percent); }
@@ -1450,6 +1486,9 @@ interface SpellHost
     size_t hostEnemiesNear(EntityRef of, float range, EntityRef[] into);
     size_t hostPlayersAround(EntityRef of, float range, EntityRef[] into);
     EntityRef hostCreatureNearby(EntityRef of, uint entry, float range);
+    EntityRef hostVehicleOf(EntityRef rider);
+    EntityRef hostPassengerIn(EntityRef vehicle, ubyte seat);
+    ActionResult hostLeapFromVehicle(EntityRef player, Location at, float speed);
     ActionResult hostAttack(EntityRef creature, EntityRef victim);
     bool hostInCombat(EntityRef who);
     ActionResult hostUnitFlags(EntityRef creature, uint flags, bool set);
@@ -1645,6 +1684,16 @@ struct SpellContext
     /// The nearest living creature of `entry` within `range` yards of creature `of` (a whistle's target, and the
     /// boar that hears it); none if there is none, or `of` is not a creature here.
     EntityRef creatureNearby(EntityRef of, uint entry, float range) { return host.hostCreatureNearby(of, entry, range); }
+
+    /// The vehicle a rider occupies, or nothing if not aboard.
+    EntityRef vehicleOf(EntityRef rider) { return host.hostVehicleOf(rider); }
+    /// The rider in this numbered seat, or nothing if it is empty.
+    EntityRef passengerIn(EntityRef vehicle, ubyte seat) { return host.hostPassengerIn(vehicle, seat); }
+    /// Throws a player off their current vehicle toward a point on the same map.
+    ActionResult leapFromVehicle(EntityRef player, Location at, float speed)
+    {
+        return host.hostLeapFromVehicle(player, at, speed);
+    }
 
     /// A creature attacks `victim` (`AttackStart`).
     ActionResult attack(EntityRef creature, EntityRef victim) { return host.hostAttack(creature, victim); }

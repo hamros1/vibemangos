@@ -1,0 +1,381 @@
+/// Ulduar's opening siege against the 3.3.5a client data and imported world.
+module dmangos.world.tests.wrathulduar;
+
+version (unittest):
+
+import dmangos.clientversion : isWotlk;
+
+static if (isWotlk)
+{
+    import dmangos.protocol.npc : ClientGossipSelectOption, ClientNpcGuid;
+    import dmangos.protocol.packet : ClientGuid;
+    import dmangos.protocol.pet : ClientPetCastSpell;
+    import dmangos.scripting : EncounterState, msecs, seconds, tag;
+    import dmangos.world.creatures.creature : Creature;
+    import dmangos.world.objects.buildings : BuildingState;
+    import dmangos.world.objects.movement : Position;
+    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.world.spells.casting : SpellTargets, TargetFlags;
+    import dmangos.world.tests.realspelltests : haveRealData;
+    import dmangos.world.tests.realscriptkit_raids : Scene, classMage, classPaladin, classPriest, classWarrior, realData,
+        spawnOf;
+
+    private enum uint ulduar = 603, leviathan = 33_113, siegeEngine = 33_060, keeper = 33_686, colossus = 33_237;
+    private enum uint seat = 33_114, turret = 33_142, device = 33_143, gate = 194_630, courtyard = 194_631;
+    private enum uint demolisher = 33_109, mechanic = 33_167, loadCatapult = 64_414, throwPassenger = 62_324;
+    private enum uint towerOfStorms = 194_377, ram = 62_345;
+    private enum uint towers = tag!"ulduar.siege_towers", ready = tag!"ulduar.siege_ready";
+    private enum uint state = tag!"ulduar.leviathan", started = tag!"ulduar.siege_started";
+    private enum uint ignis = 33_118, commander = 33_210, razorscale = 33_186, xt = 33_293, heart = 33_329;
+    private enum uint firstHarpoon = 194_542, secondHarpoon = 194_541;
+    private enum uint forge = tag!"ulduar.ignis", razor = tag!"ulduar.razorscale", phase = tag!"ulduar.razorscale_phase";
+    private enum uint scrapyard = tag!"ulduar.xt_002", heartbreak = tag!"ulduar.xt_002_hard_mode";
+    private enum uint kologarn = 32_930, leftArm = 32_933, rightArm = 32_934, livingStone = 195_046, auriaya = 33_515;
+    private enum uint brundir = 32_857, steelbreaker = 32_867, molgeim = 32_927, defender = 34_035, essence = 34_098;
+    private enum uint walkway = tag!"ulduar.kologarn", assembly = tag!"ulduar.assembly", sanctum = tag!"ulduar.auriaya";
+
+    unittest
+    {
+        if (!haveRealData())
+            return;
+        runOpeningWings(0);
+        runOpeningWings(1);
+    }
+
+    private void runOpeningWings(ubyte mode)
+    {
+        const ubyte[] classes = mode ? [classWarrior, classPaladin, classWarrior, classPriest, classMage]
+            : [classWarrior, classPaladin, classWarrior];
+        auto raid = new Scene(ulduar, spawnOf(ulduar, keeper), classes, 80, raidDifficulty: mode);
+        startSiege(raid);
+        destroyTower(raid);
+        openCourtyard(raid);
+        defeatLeviathan(raid, mode);
+        ventureIntoForge(raid, mode);
+        pinRazorscale(raid, mode);
+        breakTheHeart(raid, mode);
+        crossTheWalkway(raid, mode);
+        defeatTheAssembly(raid, mode);
+        faceAuriaya(raid);
+    }
+
+    private void startSiege(Scene raid)
+    {
+        assert(!raid.ask(started), "the siege started without a raid choice");
+        const allied = raid.the(keeper);
+        raid.placeHero(0, allied.position);
+        raid.heroes[0].write(Opcode.CMSG_GOSSIP_HELLO, ClientNpcGuid(allied.guid));
+        raid.heroes[0].write(Opcode.CMSG_GOSSIP_SELECT_OPTION, ClientGossipSelectOption(guid: allied.guid, option: 0));
+        assert(raid.ask(started) && raid.ask(towers) == 0b1111 && !raid.ask(ready));
+        auto at = spawnOf(ulduar, siegeEngine);
+        raid.placeHero(0, at);
+        raid.run(300.msecs);
+        auto engine = raid.the(siegeEngine);
+        raid.placeHero(0, engine.position);
+        click(raid, 0, engine);
+        assert(raid.hero().movement.transportGuid == engine.guid, "the salvaged siege engine could not be boarded");
+        raid.moveHeroes(allied.position);
+    }
+
+    private void destroyTower(Scene raid)
+    {
+        raid.moveHeroes(Position(337.5f, 317.5f, 407.6f));
+        raid.run(400.msecs);
+        auto target = raid.objects(towerOfStorms)[0];
+        auto at = target.position;
+        at.x -= 7;
+        at.orientation = 0;
+        auto vehicle = raid.summon(siegeEngine, at);
+        raid.placeHero(0, at);
+        click(raid, 0, vehicle);
+        assert(raid.hero().movement.transportGuid == vehicle.guid);
+        target.buildingHealth = 100;
+        SpellTargets aim;
+        aim.mask = TargetFlags.destLocation;
+        aim.dest = [target.position.x, target.position.y, target.position.z];
+        const request = ClientPetCastSpell(vehicle.guid, 1, ram, 0, aim).encode();
+        raid.heroes[0].write(request.opcode, request.body_);
+        assert(raid.runUntil(() => target.buildingState == BuildingState.destroyed, 5.seconds), raid.seen());
+        assert(raid.ask(towers) == 0b1101, "the tower fell without changing the siege's active towers");
+    }
+
+    private void openCourtyard(Scene raid)
+    {
+        import std.format : format;
+
+        raid.moveHeroes(Position(368, -13, 410));
+        raid.run(400.msecs);
+        auto giants = raid.all(colossus);
+        assert(giants.length >= 2 && !raid.doorOpen(gate));
+        uint killed;
+        foreach (giant; giants)
+            if (giant.spawn.x >= 350)
+            {
+                raid.kill(giant);
+                assert(!giant.alive, "a gate colossus survived the final blow");
+                raid.run(200.msecs);
+                if (++killed == 1)
+                    assert(!raid.ask(ready));
+            }
+        assert(killed == 2 && raid.ask(ready) && raid.doorOpen(gate),
+            format!"gate colossi killed: %s, ready: %s, gate open: %s"(killed, raid.ask(ready), raid.doorOpen(gate)));
+        raid.reload();
+        assert(raid.ask(ready) && raid.ask(towers) == 0b1101 && raid.doorOpen(gate));
+    }
+
+    private void defeatLeviathan(Scene raid, ubyte mode)
+    {
+        auto boss = raid.the(leviathan);
+        raid.moveHeroes(boss.position);
+        auto staging = boss.position;
+        staging.x -= 14;
+        auto tank = raid.summon(siegeEngine, staging);
+        raid.placeHero(0, staging);
+        click(raid, 0, tank);
+        raid.engage(boss);
+        assert(raid.runUntil(() => raid.cast_(62_374, boss.guid), 5.seconds), raid.seen());
+        assert(tank.auras.find(62_374) !is null && !raid.doorOpen(gate));
+        assert(raid.cast_(64_482, boss.guid) && raid.cast_(65_075, boss.guid) && raid.cast_(65_077, boss.guid));
+        assert(!raid.cast_(65_076, boss.guid), "the destroyed storm tower still buffed the boss");
+        foreach (buff; [64_482, 65_075, 65_077])
+            assert(boss.auras.find(buff) !is null, "an active tower's aura never reached Flame Leviathan");
+        assert(raid.runUntil(() => raid.all(seat).length == 2, 4.seconds), raid.seen());
+
+        foreach (round; 0 .. (mode ? 2 : 1))
+        {
+            if (round)
+            {
+                assert(!raid.cast_(62_475, boss.guid), "25-player Leviathan shut down with only two circuits");
+                assert(raid.runUntil(() => raid.all(turret).length == 2, 19.seconds), "the two boarding turrets did not rearm");
+            }
+            foreach (i, riderSeat; raid.all(seat))
+            {
+                auto at = boss.position;
+                at.x -= 14;
+                at.y += cast(float)i * 8;
+                auto launcher = raid.summon(demolisher, at);
+                raid.placeHero(0, at);
+                click(raid, 0, launcher);
+                assert(raid.hero().movement.transportGuid == launcher.guid, "the Demolisher driver could not board");
+                raid.run(200.msecs);
+                auto loadingSeat = nearSeat(raid, launcher, mechanic);
+                launchRider(raid, i + 1, launcher, loadingSeat, riderSeat);
+                overloadCircuit(raid, i + 1, riderSeat);
+            }
+        }
+        assert(raid.runUntil(() => raid.cast_(62_475, boss.guid), 6.seconds), raid.seen());
+        assert(raid.ask(state) == EncounterState.inProgress);
+        raid.kill(boss);
+        raid.run(200.msecs);
+        assert(raid.ask(state) == EncounterState.done && boss.loot !is null);
+        const beyond = Position(763.88f, -11.89f, 410.30f);
+        raid.moveHeroes(beyond);
+        raid.run(300.msecs);
+        assert(raid.doorOpen(courtyard));
+        raid.reload();
+        assert(raid.ask(state) == EncounterState.done && raid.doorOpen(courtyard));
+    }
+
+    private void overloadCircuit(Scene raid, size_t i, Creature riderSeat)
+    {
+        auto guard = nearSeat(raid, riderSeat, turret);
+        auto control = nearSeat(raid, riderSeat, device);
+        click(raid, i, control);
+        assert(raid.hero(i).movement.transportGuid == riderSeat.guid, "the device fired while its turret was alive");
+        raid.kill(guard, i);
+        click(raid, i, control);
+        assert(!raid.hero(i).movement.transportGuid, "using the overload device did not release its rider");
+    }
+
+    private void launchRider(Scene raid, size_t i, Creature launcher, Creature loadingSeat, Creature riderSeat)
+    {
+        raid.placeHero(i, loadingSeat.position);
+        click(raid, i, loadingSeat);
+        assert(raid.hero(i).movement.transportGuid == loadingSeat.guid, "the mechanic could not board the Demolisher");
+        const load = ClientPetCastSpell(loadingSeat.guid, 1, loadCatapult, 0, SpellTargets.init).encode();
+        raid.heroes[i].write(load.opcode, load.body_);
+        assert(raid.runUntil(() => raid.hero(i).movement.transportGuid == launcher.guid, 5.seconds), raid.seen());
+        const landing = riderSeat.position;
+        SpellTargets aim;
+        aim.mask = TargetFlags.destLocation;
+        aim.dest = [landing.x, landing.y, landing.z];
+        const fire = ClientPetCastSpell(launcher.guid, cast(ubyte)(i + 1), throwPassenger, 0, aim).encode();
+        raid.heroes[0].write(fire.opcode, fire.body_);
+        assert(raid.runUntil(() => raid.hero(i).movement.transportGuid == riderSeat.guid, 5.seconds), raid.seen());
+    }
+
+    private Creature nearSeat(Scene raid, Creature riderSeat, uint entry)
+    {
+        foreach (actor; raid.all(entry))
+            if (actor.movement.transportGuid == riderSeat.guid)
+                return actor;
+        throw new Exception("Leviathan's seat is missing an accessory");
+    }
+
+    private void ventureIntoForge(Scene raid, ubyte mode)
+    {
+        const at = spawnOf(ulduar, ignis);
+        raid.moveHeroes(at);
+        raid.run(300.msecs);
+        auto boss = raid.the(ignis);
+        raid.engage(boss);
+        assert(raid.ask(forge) == EncounterState.inProgress);
+        assert(raid.runUntil(() => raid.cast_(mode ? 63_472 : 62_680, boss.guid) && raid.cast_(64_473, boss.guid),
+            25.seconds), raid.seen());
+        assert(raid.runUntil(() => raid.cast_(mode ? 65_723 : 65_722, boss.guid), 14.seconds), raid.seen());
+        assert(raid.runUntil(() => raid.cast_(mode ? 63_536 : 62_836), 11.seconds), raid.seen());
+        raid.kill(boss);
+        assert(raid.ask(forge) == EncounterState.done);
+    }
+
+    private void pinRazorscale(Scene raid, ubyte mode)
+    {
+        raid.moveHeroes(spawnOf(ulduar, commander));
+        raid.run(400.msecs);
+        auto ally = raid.the(commander);
+        raid.moveHeroes(ally.position);
+        raid.gossip(ally, [0]);
+        assert(raid.runUntil(() => raid.ask(razor) == EncounterState.inProgress && raid.ask(phase) == 1, 1.seconds),
+            "the Expedition Commander's gossip did not start Razorscale");
+        const guns = mode ? [firstHarpoon, secondHarpoon, 194_543, 194_519] : [firstHarpoon, secondHarpoon];
+        assert(raid.runUntil(() => raid.objects(guns[$ - 1]).length != 0, (mode ? 77 : 40).seconds),
+            "the engineers did not repair the guns");
+        foreach (i, entry; guns)
+        {
+            auto launcher = raid.objects(entry)[0];
+            raid.placeHero(0, launcher.position);
+            raid.use(launcher);
+            if (i + 1 < guns.length)
+                assert(raid.ask(phase) == 1);
+        }
+        auto dragon = raid.the(razorscale);
+        assert(raid.runUntil(() => raid.ask(phase) == 2 && dragon.position.z < 393, 12.seconds), "Razorscale did not land");
+        raid.moveHeroes(dragon.position);
+        raid.hurtTo(dragon, 49);
+        assert(raid.ask(phase) == 3 && !raid.objects(firstHarpoon).length && !raid.objects(secondHarpoon).length);
+        raid.kill(dragon);
+        assert(raid.ask(razor) == EncounterState.done);
+    }
+
+    private void breakTheHeart(Scene raid, ubyte mode)
+    {
+        import std.format : format;
+
+        raid.moveHeroes(spawnOf(ulduar, xt));
+        raid.run(300.msecs);
+        auto boss = raid.the(xt);
+        raid.engage(boss);
+        assert(raid.ask(scrapyard) == EncounterState.inProgress);
+        raid.hurtTo(boss, 74);
+        auto exposed = raid.the(heart);
+        assert(exposed.movement.transportGuid == boss.guid && exposed.movement.transportSeat == 1,
+            "XT did not expose its original heart");
+        const before = boss.values.health;
+        const heartBefore = exposed.values.health;
+        raid.hurtTo(exposed, 91);
+        assert(exposed.values.health < heartBefore, "the exposed heart took no damage");
+        const dealt = heartBefore - exposed.values.health;
+        bool heartClosed()
+        {
+            foreach (scrapbot; raid.all(33_343))
+                raid.kill(scrapbot);
+            return exposed.movement.transportSeat == 0;
+        }
+        assert(raid.runUntil(&heartClosed, 33.seconds), "XT kept its heart exposed");
+        assert(!raid.ask(heartbreak) && boss.values.health == before - dealt,
+            format!"XT had %s health, heart took %s damage, XT finished at %s"(before, dealt, boss.values.health));
+        raid.hurtTo(boss, 49);
+        raid.kill(raid.the(heart));
+        assert(raid.ask(heartbreak) && boss.auras.find(mode ? 64_193 : 65_737) !is null);
+        assert(boss.values.health == boss.values.maxHealth, "Heartbreak did not refill XT's health");
+        assert(raid.runUntil(() => raid.find(34_004) && raid.find(34_001), 35.seconds), raid.seen());
+        raid.kill(boss);
+        assert(raid.ask(scrapyard) == EncounterState.done);
+    }
+
+    private void crossTheWalkway(Scene raid, ubyte mode)
+    {
+        import dmangos.world.spells.caster : Caster;
+        import dmangos.world.spells.damage : spellDamage;
+
+        raid.moveHeroes(spawnOf(ulduar, kologarn));
+        raid.run(300.msecs);
+        auto boss = raid.the(kologarn);
+        raid.engage(boss);
+        assert(raid.ask(walkway) == EncounterState.inProgress);
+        auto arm = raid.the(rightArm);
+        assert(raid.runUntil(() => passengerOf(raid, arm.guid) < raid.heroes.length, 27.seconds), raid.seen());
+        const held = passengerOf(raid, arm.guid);
+        size_t gripping;
+        foreach (i; 0 .. raid.heroes.length)
+            if (raid.hero(i).movement.transportGuid == arm.guid)
+                ++gripping;
+        assert(gripping == (mode ? 3 : 1), "Stone Grip seized the wrong number of players");
+        assert(arm.auras.find(mode ? 64_225 : 64_224) !is null, "Stone Grip did not set its damage threshold");
+        auto caster = Caster.of(raid.heroes[held == 0 ? 1 : 0].session.character);
+        const hit = realData().spells.spell(48801); // Exorcism, with the raid's damage in one blow.
+        assert(hit !is null);
+        spellDamage(caster, hit, raid.map.unitOf(arm), mode ? 381_000 : 81_000, hit.casting.school);
+        assert(raid.runUntil(() => raid.hero(held).movement.transportGuid != arm.guid, 3.seconds),
+            "damage to the arm did not break Stone Grip");
+        assert(passengerOf(raid, arm.guid) == raid.heroes.length, "Stone Grip left a player in the arm");
+        const health = boss.values.health;
+        raid.kill(raid.the(leftArm));
+        assert(boss.values.health < health && raid.find(33_768), "the severed arm did not damage Kologarn and produce rubble");
+        raid.kill(boss);
+        raid.run(200.msecs);
+        assert(raid.ask(walkway) == EncounterState.done);
+        raid.moveHeroes(Position(1836.52f, -36.11f, 448.81f));
+        raid.run(300.msecs);
+        assert(raid.objects(livingStone + mode).length == 1, "Kologarn did not release its raid cache");
+    }
+
+    private void defeatTheAssembly(Scene raid, ubyte mode)
+    {
+        raid.moveHeroes(spawnOf(ulduar, steelbreaker));
+        raid.run(300.msecs);
+        auto finalMember = raid.the(steelbreaker);
+        raid.engage(finalMember);
+        assert(raid.ask(assembly) == EncounterState.inProgress);
+        auto caster = raid.the(brundir), runemaster = raid.the(molgeim);
+        raid.kill(caster);
+        assert(caster.loot is null && finalMember.auras.find(61_920) !is null);
+        raid.kill(runemaster);
+        assert(runemaster.loot is null && finalMember.auras.find(61_920).stacks == 2);
+        assert(raid.runUntil(() => raid.cast_(mode ? 64_637 : 61_888, finalMember.guid), 12.seconds), raid.seen());
+        raid.kill(finalMember);
+        assert(raid.ask(assembly) == EncounterState.done && finalMember.loot !is null);
+        assert(raid.completedEncounters() & (1u << 4), "the Assembly clear did not record its encounter credit");
+    }
+
+    private void faceAuriaya(Scene raid)
+    {
+        raid.moveHeroes(spawnOf(ulduar, auriaya));
+        raid.run(300.msecs);
+        auto boss = raid.the(auriaya);
+        raid.engage(boss);
+        assert(raid.ask(sanctum) == EncounterState.inProgress);
+        assert(raid.runUntil(() => raid.find(defender) !is null, 65.seconds), raid.seen());
+        auto cat = raid.the(defender);
+        raid.kill(cat);
+        assert(raid.runUntil(() => raid.find(essence) !is null, 4.seconds) && cat.alive);
+        assert(raid.runUntil(() => cat.values.health == cat.values.maxHealth, 34.seconds),
+            "the Feral Defender did not return after losing a life");
+        raid.kill(boss);
+        assert(raid.ask(sanctum) == EncounterState.done);
+    }
+
+    private size_t passengerOf(Scene raid, ulong vehicle)
+    {
+        foreach (i; 0 .. raid.heroes.length)
+            if (raid.hero(i).movement.transportGuid == vehicle)
+                return i;
+        return raid.heroes.length;
+    }
+
+    private void click(Scene raid, size_t i, Creature target)
+    {
+        raid.heroes[i].write(Opcode.CMSG_SPELLCLICK, ClientGuid(target.guid));
+        raid.listen();
+    }
+}

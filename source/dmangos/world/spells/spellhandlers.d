@@ -517,22 +517,20 @@ package(dmangos.world):
             return true;
     }
 
-    /**
-     * The player clicked a creature with the spell-click flag (3.3.5a's vehicles, quest creatures): what `spell_click`
-     * names for it is cast, by the player (`cast_flags` 1) or the creature, at the player (2) or the creature
-     * (TrinityCore 3.3.5 `HandleSpellClick`, `SpellClickInfo`: the cores' estimate). A vehicle's (aura 236) the player
-     * casts at it, whatever its flags: the clicker rides the clicked (`dmangos.world.vehicles.vehicle`). (Its conditions
-     * and `user_type` are not checked.)
-     */
+    /// A spell click runs the creature's script, then its `spell_click` row. The clicker casts ride auras.
     @Handles(Opcode.CMSG_SPELLCLICK, WorldState.inWorld)
     void handleSpellClick(const imported!"dmangos.world.session.packets".ClientGuid request)
     {
+        import dmangos.scripting.api : EntityRef, SpellClicked;
         import dmangos.world.creatures.creature : Creature;
 
         enum uint spellClickFlag = 0x0100_0000; // UNIT_NPC_FLAG_SPELLCLICK
         enum uint playerCasts = 1, atPlayer = 2, controlVehicle = 236;
         auto npc = me.npcs.interactable(request.guid, spellClickFlag);
         if (npc is null)
+            return;
+        auto creature = cast(Creature) me.map.findObject(npc.guid);
+        if (creature !is null && creature.ai !is null && creature.ai.raiseFrom(SpellClicked(EntityRef(me.state.guid))))
             return;
         const clicks = npc.npcTemplate.entry in env.worldData.spellClicks;
         if (clicks is null)
@@ -543,8 +541,7 @@ package(dmangos.world):
             if (spell is null)
                 continue;
             bool vehicle;
-            foreach (aura; spell.casting.applyAuraName)
-                vehicle |= aura == controlVehicle;
+            foreach (aura; spell.casting.applyAuraName) vehicle |= aura == controlVehicle;
             const target = click[1] & atPlayer && !vehicle ? me.state.guid : npc.guid;
             if (click[1] & playerCasts || vehicle)
             {
@@ -556,9 +553,8 @@ package(dmangos.world):
                     }
                 castTriggeredAt(spell.id, target);
             }
-            else if (auto creature = cast(Creature) me.map.findObject(npc.guid))
-                if (creature.ai !is null && creature.alive)
-                    creature.ai.scriptCast(spell.id, target, 2 /* triggered */);
+            else if (creature !is null && creature.ai !is null && creature.alive)
+                creature.ai.scriptCast(spell.id, target, 2 /* triggered */);
         }
     }
 
@@ -2187,7 +2183,9 @@ package(dmangos.world):
                 continue; // The channel's aura is installed on its target after the caster starts the channel.
             ulong[] targets;
             bool remoteArea;
-            if (!targetsOf(s, i, targets, remoteArea))
+            if (s.c.triggered && s.c.targets.unit && (rule.explicitTargetEffects & (1u << i)))
+                targets = [s.c.targets.unit];
+            else if (!targetsOf(s, i, targets, remoteArea))
                 continue;
             rollHits(s, i, targets, remoteArea);
             if (cluster.sendPartyHeal !is null)

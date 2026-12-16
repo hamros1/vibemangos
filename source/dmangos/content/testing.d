@@ -81,6 +81,14 @@ final class TestCreature : CreatureHost
 
     EntityRef hostSelf() { return me; }
     EntityRef hostVictim() { return victim; }
+    EntityRef hostVehicleOf(EntityRef) { return EntityRef.init; }
+    EntityRef hostPassengerIn(EntityRef, ubyte) { return EntityRef.init; }
+    ActionResult hostRefillVehicleAccessories(EntityRef) { return ActionResult.notHere; }
+    ActionResult hostMoveVehicleAccessory(EntityRef, ubyte, ubyte) { return ActionResult.notHere; }
+    bool hostInWater() { return false; }
+    ActionResult hostSetOwnHealth(uint) { return ActionResult.notHere; }
+    uint hostOwnMaxHealth() { return 100; }
+    void hostSuppressBodyLoot() {}
     uint hostHealthPercent() { return health; }
     bool hostInCombat() { return fighting; }
     bool heroicCopy; /// `hostHeroic`
@@ -297,6 +305,7 @@ final class TestInstance : InstanceHost
     uint spawned;     /// summons so far (their spawn numbers)
 
     uint hostMapId() { return 0; }
+    void hostLoadCell(Location) {}
     ActionResult hostMountCreature(EntityRef creature, uint display)
     {
         did ~= format("mount %s %s", creature.entry, display);

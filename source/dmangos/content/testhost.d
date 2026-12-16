@@ -52,6 +52,14 @@ final class TestCreature : CreatureHost
 
     EntityRef hostSelf() { return me; }
     EntityRef hostVictim() { return fighting ? player : EntityRef.init; }
+    EntityRef hostVehicleOf(EntityRef) { return EntityRef.init; }
+    EntityRef hostPassengerIn(EntityRef, ubyte) { return EntityRef.init; }
+    ActionResult hostRefillVehicleAccessories(EntityRef) { return ActionResult.notHere; }
+    ActionResult hostMoveVehicleAccessory(EntityRef, ubyte, ubyte) { return ActionResult.notHere; }
+    bool hostInWater() { return false; }
+    ActionResult hostSetOwnHealth(uint) { return ActionResult.notHere; }
+    uint hostOwnMaxHealth() { return 100; }
+    void hostSuppressBodyLoot() {}
     uint hostHealthPercent() { return health; }
     bool hostInCombat() { return fighting; }
     bool heroicCopy; /// `hostHeroic`

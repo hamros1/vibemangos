@@ -22,6 +22,20 @@ struct EnteredCombat
     EntityRef enemy;
 }
 
+/// A player used the creature's spell-click action. Consume it to supply scripted behavior.
+struct SpellClicked
+{
+    EntityRef player;
+}
+
+/// A player entered or left one of this vehicle's seats.
+struct VehiclePassengerChanged
+{
+    EntityRef player;
+    ubyte seat;
+    bool boarded;
+}
+
 /// It was hurt: `amount`, its health going from `before` to `after` percent.
 struct Damaged
 {

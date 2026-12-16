@@ -27,6 +27,8 @@ mixin template CreatureCasting()
 {
     import dmangos.world.creatures.castpower : CreatureCastPower;
     mixin CreatureCastPower;
+    import dmangos.world.creatures.castaim : CreatureCastAim;
+    mixin CreatureCastAim;
     import dmangos.world.creatures.lore : CreatureLore;
     import dmangos.world.core.map : Map;
     import dmangos.world.spells.damage : SpellDamage, creatureAreaShape, creatureTargetInRange, databaseSpellEffect,
@@ -157,17 +159,25 @@ mixin template CreatureCasting()
             writer.put(castTarget);
             writer.put(castTimer);
             writer.put(castAuraMustBeAbsent);
-            writer.put(castAtSelectedChannelTarget);
+            // The old boolean uses bit 0. Bit 1 adds a destination only to an aimed cast.
+            writer.put(cast(ubyte)((castAtSelectedChannelTarget ? 1 : 0) | (castAim.isNull ? 0 : 2)));
             foreach (value; castCustom.values)
                 writer.put(value);
             writer.put(castCustom.which);
             writer.put(castCustom.alwaysHits);
             writer.put(castCustom.by is null ? 0u : castCustom.by.id);
+            if (!castAim.isNull)
+            {
+                writer.put(castAim.get.x);
+                writer.put(castAim.get.y);
+                writer.put(castAim.get.z);
+            }
         }
     }
 
     package void loadCastHandoff(ref imported!"dmangos.bytes".ByteReader reader)
     {
+        castAim.nullify();
         foreach (ref lock; schoolLockMs)
             lock = reader.read!int;
         if (const id = reader.read!uint)
@@ -176,13 +186,16 @@ mixin template CreatureCasting()
             castTarget = reader.read!ulong;
             castTimer = reader.read!int;
             castAuraMustBeAbsent = reader.read!bool;
-            castAtSelectedChannelTarget = reader.read!bool;
+            const flags = reader.read!ubyte;
+            castAtSelectedChannelTarget = (flags & 1) != 0;
             foreach (ref value; castCustom.values)
                 value = reader.read!int;
             castCustom.which = reader.read!ubyte;
             castCustom.alwaysHits = reader.read!bool;
             const by = reader.read!uint;
             castCustom.by = by ? lore.spellInfo(by) : null;
+            if (flags & 2)
+                castAim = Position(reader.read!float, reader.read!float, reader.read!float);
         }
     }
 
@@ -685,7 +698,6 @@ mixin template CreatureCasting()
             }
             else if (auto friend = world_.creatureAt(target))
             {
-                // A friend (to heal, to buff).
                 if (!friend.alive)
                     return refuse(SpellCastResult.targetsDead);
                 if ((flags & castAuraNotPresent) && friend.auras.find(spell.id) !is null)
@@ -740,6 +752,7 @@ mixin template CreatureCasting()
         casting_ = spell;
         castTarget = target;
         castTimer = time;
+        castAim = aimedAt;
         castAuraMustBeAbsent = (flags & castAuraNotPresent) != 0;
         castAtSelectedChannelTarget = selectedChannelTarget;
         castCustom = custom;
@@ -792,6 +805,10 @@ mixin template CreatureCasting()
             return;
         auto spell = casting_;
         casting_ = null;
+        const previousAim = aimedAt;
+        aimedAt = castAim;
+        castAim.nullify();
+        scope (exit) aimedAt = previousAim;
         go(spell, castTarget, true, castAuraMustBeAbsent, null, castCustom, castAtSelectedChannelTarget);
     }
 
@@ -850,6 +867,7 @@ mixin template CreatureCasting()
             foreach (packet; spellFailurePackets(me.guid, casting_.id, SpellCastResult.interrupted))
                 world_.sendToObservers(me.guid, packet);
         casting_ = null;
+        castAim.nullify();
     }
 
     /**
@@ -957,22 +975,6 @@ mixin template CreatureCasting()
                         if (copy.fields.type == TypeId.unit || copy.fields.type == TypeId.player)
                             return UnitRef.observed(copy, map);
         return UnitRef.init;
-    }
-
-    private SpellTargets targetsOf(ulong target)
-    {
-        SpellTargets t;
-        if (target != me.guid)
-        {
-            t.mask = TargetFlags.unit;
-            t.unit = target;
-        }
-        if (!aimedAt.isNull) // Vehicles send and use the same destination.
-        {
-            t.mask |= TargetFlags.destLocation;
-            t.dest = [aimedAt.get.x, aimedAt.get.y, aimedAt.get.z];
-        }
-        return t;
     }
 
     /// The implicit targets the creature resolves: the caster, enemies in an area or cone, or the target.
@@ -1744,36 +1746,6 @@ mixin template CreatureCasting()
                 spellScriptEvent(spell, SpellFinished(EntityRef(me.guid), EntityRef(target)));
             world_.flushCreature(me);
         }
-    }
-
-    // Instant effects of a creature-owned trap originate at the trap, even if its owner moved.
-    private Nullable!Position trapOrigin;
-
-    package(dmangos.world) void springTrap(uint spell, ulong target, Position at)
-    {
-        auto previous = trapOrigin;
-        trapOrigin = at;
-        scope(exit) trapOrigin = previous;
-        castFor(spell,target,Yes.triggered);
-    }
-
-    // A spot its cast is aimed at (a siege vehicle's shot, where it lands): the center of its areas, its destination.
-    private Nullable!Position aimedAt;
-
-    /// It casts `spell` aimed at `at` (its driver's aim, or the spot a missile of its lands): for an instant cast,
-    /// whose areas are about that spot. `triggered`: no cost, no cooldown. Whether it began.
-    package(dmangos.world) bool castAimed(const(SpellInfo)* spell, Position at, bool triggered)
-    {
-        auto previous = aimedAt;
-        aimedAt = at;
-        scope(exit) aimedAt = previous;
-        return castSpell(spell, 0, triggered ? castTriggered : 0);
-    }
-
-    /// Where its cast is about: a trap's place, the spot aimed at, or itself.
-    private Position castCenter()
-    {
-        return !trapOrigin.isNull ? trapOrigin.get : !aimedAt.isNull ? aimedAt.get : me.position;
     }
 
     private bool sendCreatureAreaEffects(const(SpellInfo)* spell, ulong target, bool triggered, bool auraAbsent)
