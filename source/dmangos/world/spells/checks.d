@@ -41,6 +41,13 @@ bool maskAuraOver(A)(A aura, size_t k, AuraType type, const(SpellInfo)* spell)
         && familyFlagsMeet(spell.casting, affectMaskOf(aura.spell, k), affectMask3Of(aura.spell, k));
 }
 
+/// Whether `spell` may be cast at a dead creature: skinning, and (3.3.5a) a quest item's made for corpses.
+bool takesCorpse(const ref SpellInfo spell)
+{
+    enum uint allowDeadTarget = 0x1; // SPELL_ATTR_EX2_ALLOW_DEAD_TARGET
+    return spell.hasEffect(SpellEffect.skinning) || (isWotlk && (spell.attributesEx2 & allowDeadTarget));
+}
+
 /// See the module documentation.
 /**
  * Whether `spell`'s target must face its caster, as the caster faces it: Gouge's, "Target must be facing you" (its
@@ -563,7 +570,7 @@ package(dmangos.world):
         {
             if (playerHandoff)
                 return SpellCastResult.badTargets;
-            if (!creature.alive && !spell.hasEffect(SpellEffect.skinning))
+            if (!creature.alive && !takesCorpse(*spell))
                 return SpellCastResult.targetsDead;
             if (needsEnemy && !canAttack(me.melee.relatingNow(), creature.ai.relatingOf(), env.clientData))
                 return SpellCastResult.targetFriendly;

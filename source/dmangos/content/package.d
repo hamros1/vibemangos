@@ -208,7 +208,12 @@ static import dmangos.content.hallsofreflection_fights;
 static import dmangos.content.boreantundra_rites;
 static import dmangos.content.boreantundra_traps;
 static import dmangos.content.boreantundra_questspells;
+static import dmangos.content.boreantundra_amberledge;
+static import dmangos.content.boreantundra_coldarra;
+static import dmangos.content.boreantundra_wilds;
+static import dmangos.content.northrend_questspells;
 static import dmangos.content.howlingfjord_ring;
+static import dmangos.content.howlingfjord_questspells;
 static import dmangos.content.dragonblight_wyrmrest;
 static import dmangos.content.dragonblight_dragonqueen;
 static import dmangos.content.dragonblight_eligor;
@@ -373,7 +378,10 @@ alias scriptModules = AliasSeq!(tbcInstances, dmangos.content.scourgeinvasion, d
     dmangos.content.pitofsaron, dmangos.content.pitofsaron_fights,
     dmangos.content.hallsofreflection, dmangos.content.hallsofreflection_fights,
     dmangos.content.boreantundra_rites, dmangos.content.boreantundra_traps,
-    dmangos.content.boreantundra_questspells, dmangos.content.howlingfjord_ring,
+    dmangos.content.boreantundra_questspells, dmangos.content.boreantundra_amberledge,
+    dmangos.content.boreantundra_coldarra, dmangos.content.boreantundra_wilds,
+    dmangos.content.northrend_questspells, dmangos.content.howlingfjord_ring,
+    dmangos.content.howlingfjord_questspells,
     dmangos.content.dragonblight_wyrmrest,
     dmangos.content.dragonblight_dragonqueen, dmangos.content.dragonblight_eligor,
     dmangos.content.grizzlyhills_emily, dmangos.content.grizzlyhills_camps,

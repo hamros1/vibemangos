@@ -1593,6 +1593,7 @@ interface SpellHost
     EntityRef hostOwnerOf(EntityRef creature);
     ActionResult hostPossessSpellSet(EntityRef creature, uint set);
     uint hostItemCount(EntityRef player, uint item);
+    uint hostGiveItem(EntityRef player, uint item, uint count);
     bool hostFrozen(EntityRef who);
     EntityRef hostTotemOf(EntityRef player, ubyte slot);
     EntityRef hostSightOf(EntityRef player);
@@ -1827,6 +1828,8 @@ struct SpellContext
     ActionResult possessSpellSet(EntityRef creature, uint set) { return host.hostPossessSpellSet(creature, set); }
     /// How many of `item` player `player` carries.
     uint itemCount(EntityRef player, uint item) { return host.hostItemCount(player, item); }
+    /// Gives a player `count` of `item`, as its bags have room: how many it got (the fish in Anuniaq's Net).
+    uint giveItem(EntityRef player, uint item, uint count = 1) { return host.hostGiveItem(player, item, count); }
     /// Whether a unit is frozen: rooted or stunned by frost (`isFrozen`: the Shivan's Iceblast).
     bool frozen(EntityRef who) { return host.hostFrozen(who); }
     /// A player's totem in `slot` (0 fire, 1 earth, 2 water, 3 air); nothing if none.

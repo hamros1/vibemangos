@@ -640,6 +640,17 @@ mixin template SpellScriptActions()
         return unit.session.state.inventory.count(item);
     }
 
+    uint hostGiveItem(EntityRef player, uint item, uint count)
+    {
+        import dmangos.world.combat.unit : UnitKind;
+
+        auto map = scriptWorld();
+        auto unit = map is null ? typeof(map.unit(0)).init : map.unit(player.guid);
+        if (!unit || unit.kind != UnitKind.player || unit.session.state is null || count == 0)
+            return 0;
+        return unit.session.scriptHooks.giveItem(item, count);
+    }
+
     bool hostFrozen(EntityRef who)
     {
         return dmangos.world.spells.scriptactions.frozen(scriptWorld(), who);

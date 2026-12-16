@@ -147,9 +147,36 @@ static if (isWotlk)
         }
     }
 
+    private enum uint soldierGone = 45_522;
+
+    /// A freed soldier that falls or goes makes room for another.
+    @spell("spell_wrath_borean_soldier_gone") @spellIds(soldierGone)
+    struct SoldierGone
+    {
+        void on(ref SpellContext it, const ref EffectHit e)
+        {
+            it.consume();
+            if (const soldiers = it.auraStacks(e.target, soldierLimit))
+                it.setAuraStacks(e.target, soldierLimit, soldiers - 1);
+        }
+    }
+
     @creature("npc_wrath_borean_freed_warsong_captive")
     struct FreedWarsongCaptive
     {
+        EntityRef followed;
+
+        void on(ref CreatureContext me, const ref Died e) { leave(me); }
+
+        void on(ref CreatureContext me, const ref Unsummoned e) { leave(me); }
+
+        private void leave(ref CreatureContext me)
+        {
+            if (followed)
+                me.castAs(followed, soldierGone, followed, triggered: true);
+            followed = EntityRef.init;
+        }
+
         void on(ref CreatureContext me, const ref Signal e)
         {
             if (e.id != freedSoldier || e.from.entry != cocoon || !e.value)
@@ -166,6 +193,7 @@ static if (isWotlk)
             const greeting = me.self.entry == soldiers[0] ? 24_614u : me.self.entry == soldiers[1] ? 24_624u : 24_622u;
             me.sayText(greeting, player);
             me.follow(player, 4);
+            followed = player;
         }
     }
 }
