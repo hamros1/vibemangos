@@ -1646,6 +1646,8 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
         info!"scripts: %s spells served by id (what CMaNGOS's core scripts by id)"(scripts.spellsServedById.length);
         import std.conv : to;
 
+        foreach (name; scripts.spellsServedById) // its spells named in the code (`@spellIds`), no row needed
+            used["spell:" ~ name] = true;
         foreach (k; [ScriptKind.creature, ScriptKind.instance, ScriptKind.gameObject, ScriptKind.spell,
                 ScriptKind.areaTrigger, ScriptKind.event, ScriptKind.item, ScriptKind.world])
             foreach (name; scripts.names(k))
