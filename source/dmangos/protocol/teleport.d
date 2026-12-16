@@ -89,6 +89,8 @@ struct ClientWorldTeleport
 /// `MSG_MOVE_TELEPORT_ACK` from the client: it has arrived at a near teleport's destination.
 struct ClientTeleportAck
 {
+    enum opcode = Opcode.MSG_MOVE_TELEPORT_ACK;
+
     static if (isWotlk)
         @PackedGuid ulong guid; /// 3.3.5a: packed, as every mover's guid (`CGUnit_C::BuildMovementUpdate`)
     else

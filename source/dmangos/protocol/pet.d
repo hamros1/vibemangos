@@ -213,6 +213,17 @@ struct ClientPetCastSpell
             request.targets = SpellTargets.read(r, request.destinationTransport);
             return request;
         }
+
+        Packet encode() const
+        {
+            ByteWriter w;
+            w.put(guid);
+            w.put(castCount);
+            w.put(spell);
+            w.put(castFlags);
+            targets.write(w, destinationTransport);
+            return Packet(Opcode.CMSG_PET_CAST_SPELL, w.data);
+        }
     }
 }
 

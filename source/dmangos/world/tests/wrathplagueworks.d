@@ -11,7 +11,6 @@ static if (isWotlk)
     import dmangos.protocol.teleport : ClientTeleportAck;
     import dmangos.world.creatures.creature : Creature;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.session.opcodes : Opcode;
     import dmangos.world.tests.realscriptkit_raids : Scene, classWarrior, spawnOf;
     import dmangos.world.tests.realspelltests : haveRealData;
 
@@ -100,7 +99,7 @@ static if (isWotlk)
                 assert(!raid.find(largeOoze) && !raid.find(smallOoze) && raid.doorOpen(oozeEntrance));
                 raid.revive();
                 foreach (i, ref hero; raid.heroes)
-                    hero.write(Opcode.MSG_MOVE_TELEPORT_ACK, ClientTeleportAck(raid.hero(i).guid, 0, 0));
+                    hero.write(ClientTeleportAck.opcode, ClientTeleportAck(raid.hero(i).guid, 0, 0));
                 raid.godlike = true;
                 raid.fill();
                 raid.engage(giant);
@@ -199,20 +198,15 @@ static if (isWotlk)
 
     private void eatPuddle(Scene raid, Creature vehicle)
     {
-        import dmangos.bytes : ByteWriter;
+        import dmangos.protocol.pet : ClientPetCastSpell;
         import dmangos.world.spells.casting : SpellTargets, TargetFlags;
         import std.format : format;
 
         auto puddle = raid.summon(37_690, vehicle.position);
         const energy = vehicle.values.power(3);
-        ByteWriter packet;
-        packet.put(vehicle.guid);
-        packet.put!ubyte(1);
-        packet.put(70_360u);
-        packet.put!ubyte(0);
         const aim = SpellTargets(TargetFlags.self, vehicle.guid);
-        aim.write(packet);
-        raid.heroes[0].write(Opcode.CMSG_PET_CAST_SPELL, packet.data);
+        const request = ClientPetCastSpell(vehicle.guid, 1, 70_360, 0, aim).encode();
+        raid.heroes[0].write(request.opcode, request.body_);
         assert(raid.runUntil(() => vehicle.values.power(3) > energy && raid.map.creatureAt(puddle.guid) is null,
             3.seconds), format!"Eat Ooze energy %s -> %s of %s, planted puddle still there %s, casts %s"(
                 energy, vehicle.values.power(3), vehicle.values.maxPower(3), raid.map.creatureAt(puddle.guid) !is null,
@@ -225,7 +219,7 @@ static if (isWotlk)
         assert(raid.ask(unlocked) == EncounterState.notStarted);
         assert(raid.runUntil(() => !raid.hero().inCombat, 12.seconds), "combat did not end after Saurfang died");
         raid.enterTrigger(5698);
-        raid.heroes[0].write(Opcode.MSG_MOVE_TELEPORT_ACK, ClientTeleportAck(raid.hero().guid, 0, 0));
+        raid.heroes[0].write(ClientTeleportAck.opcode, ClientTeleportAck(raid.hero().guid, 0, 0));
         raid.run(400.msecs);
         assert(raid.hero().position.distanceSq(Position(4126.35f, 2769.23f, 350.963f)) < 1,
             "the Rise portal did not take the raid to the start of the trap hallway");

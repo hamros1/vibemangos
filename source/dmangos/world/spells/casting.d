@@ -329,7 +329,7 @@ struct SpellTargets
     }
 
     /// Writes the targets into a packet.
-    void write(ref ByteWriter w) const
+    void write(ref ByteWriter w, ulong destinationTransport = 0) const
     {
         w.put(mask);
         static if (isWotlk)
@@ -350,7 +350,7 @@ struct SpellTargets
             }
             if (mask & TargetFlags.destLocation)
             {
-                w.putPackedGuid(0);
+                w.putPackedGuid(destinationTransport);
                 foreach (f; dest)
                     w.put(f);
             }
