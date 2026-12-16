@@ -83,6 +83,7 @@ final class NpcServices
     import dmangos.world.core.idsource : IdSource;
     import dmangos.world.core.scriptworld : ScriptWorld;
     import dmangos.world.core.worldenvironment : WorldEnvironment;
+    import dmangos.world.events.worldpvp : WorldPvpFollower;
     import dmangos.world.session : Handles, WorldState;
     import dmangos.bytes;
 
@@ -94,6 +95,7 @@ final class NpcServices
     private WorldEnvironment env;
     private IdSource ids;
     private ScriptWorld scripting;
+    private WorldPvpFollower worldPvp;
     import dmangos.cluster.protocol : GroupOp;
     /// A group command run where the groups change (`Grouping.groupCommand`): the Group Finder board's.
     private void delegate(GroupOp, ulong, string, string, uint, uint, const(uint)[]) sendGroupCommand;
@@ -105,6 +107,7 @@ final class NpcServices
          WorldEnvironment env,
          IdSource ids,
          ScriptWorld scripting,
+         WorldPvpFollower worldPvp,
          void delegate(GroupOp, ulong, string, string, uint, uint, const(uint)[]) groupCommand)
     {
         this.me = me;
@@ -113,6 +116,7 @@ final class NpcServices
         this.env = env;
         this.ids = ids;
         this.scripting = scripting;
+        this.worldPvp = worldPvp;
         this.sendGroupCommand = groupCommand;
     }
 
@@ -123,6 +127,7 @@ final class NpcServices
 
     import dmangos.world.creatures.npchandlers : GossipItem;
     import dmangos.world.instances.bgqueue : BattlegroundType;
+    import dmangos.world.events.wintergrasp : wintergraspLevel;
     import dmangos.world.character.player : DeathState;
     import std.algorithm.comparison : max;
     import std.algorithm.searching : any, canFind;
@@ -635,6 +640,8 @@ package(dmangos.world):
                     && creature.npcTemplate.trainerClass == me.state.classId && me.talents.mayBuyDualSpec();
             else
                 return false;
+        case GossipOption.wintergraspQueue:
+            return isWotlk && me.state.level >= wintergraspLevel && worldPvp.state.wintergrasp.queueing;
         default:
             return false; // quests, flight masters, auctions, stables, ... come later
         }
@@ -806,6 +813,13 @@ package(dmangos.world):
             me.battlefield.sendList(creature.guid, type);
             break;
         }
+        case GossipOption.wintergraspQueue:
+            if (isWotlk && creature.gossipMenu == gossipMenuId && offersOption(creature, item.optionId))
+            {
+                closeGossip();
+                worldPvp.queueForWintergrasp(me);
+            }
+            break;
         case GossipOption.tabardDesigner:
             closeGossip();
             me.guild.handleTabardVendorActivate(ClientGuid(creature.guid));

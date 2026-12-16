@@ -159,6 +159,7 @@ final class TestCreature : CreatureHost
     ActionResult hostRemoveOwnAura(EntityRef who, uint spell) { return hostRemoveAura(who, spell); }
     bool hostHasAuraType(EntityRef, uint, uint) { return false; }
     bool hostHasAura(EntityRef, uint) { return false; }
+    uint hostAuraStacks(EntityRef, uint) { return 0; }
     ActionResult hostSayOther(EntityRef speaker, int entry, EntityRef)
     {
         note("say of", speaker.entry, entry);
@@ -218,6 +219,7 @@ final class TestCreature : CreatureHost
     EntityRef hostOwner() { return owner; }
     uint hostItemCount(EntityRef, uint) { return 0; }
     uint hostGiveItem(EntityRef, uint, uint) { return 0; }
+    uint hostTakeItem(EntityRef, uint, uint) { return 0; }
     // Dungeon scripts:
     EntityRef hostPlayerNearby(float) { return EntityRef.init; }
 

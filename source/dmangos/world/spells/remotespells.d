@@ -294,7 +294,7 @@ final class RemoteSpells
             return false;
         const animation = namedGameObjectAnimation(*spell, effect);
         if (animation >= 0 && context.scripts.rule(spell.id).usesNamedObject)
-            context.objectScripts.gameObjectUsed(object, map_, casterGuid);
+            context.objectScripts.gameObjectUsed(object, map_, casterGuid, spell: spell.id);
         if (animation >= 0 && spell.casting.speed > 0)
         {
             import core.time : msecs;
@@ -306,7 +306,7 @@ final class RemoteSpells
         else if (animation >= 0)
             map_.sendToObservers(object.guid, gameObjectAnimation(object.guid, cast(uint) animation));
         else if (context.scripts.rule(spell.id).usesNamedObject)
-            context.objectScripts.gameObjectUsed(object, map_, casterGuid);
+            context.objectScripts.gameObjectUsed(object, map_, casterGuid, spell: spell.id);
         else if (spell.miscValue[effect] == GameObjectAction.disturb)
         {
             // A trap: its spell; a button (Celebras's staff): used.

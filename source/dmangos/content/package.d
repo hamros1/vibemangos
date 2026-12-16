@@ -204,6 +204,17 @@ static import dmangos.content.pitofsaron;
 static import dmangos.content.pitofsaron_fights;
 static import dmangos.content.hallsofreflection;
 static import dmangos.content.hallsofreflection_fights;
+static import dmangos.content.boreantundra_rites;
+static import dmangos.content.boreantundra_traps;
+static import dmangos.content.boreantundra_questspells;
+static import dmangos.content.howlingfjord_ring;
+static import dmangos.content.dragonblight_wyrmrest;
+static import dmangos.content.grizzlyhills_emily;
+static import dmangos.content.zuldrak_recruits;
+static import dmangos.content.zuldrak_alchemist;
+static import dmangos.content.sholazar_taste_test;
+static import dmangos.content.stormpeaks_keystone;
+static import dmangos.content.acherus_prison;
 static import dmangos.content.professions;
 static import dmangos.content.emeralddragons;
 static import dmangos.content.worldobjects;
@@ -336,6 +347,13 @@ alias scriptModules = AliasSeq!(tbcInstances, dmangos.content.scourgeinvasion, d
     dmangos.content.trialofchampion, dmangos.content.trialofchampion_fights,
     dmangos.content.pitofsaron, dmangos.content.pitofsaron_fights,
     dmangos.content.hallsofreflection, dmangos.content.hallsofreflection_fights,
+    dmangos.content.boreantundra_rites, dmangos.content.boreantundra_traps,
+    dmangos.content.boreantundra_questspells, dmangos.content.howlingfjord_ring,
+    dmangos.content.dragonblight_wyrmrest,
+    dmangos.content.grizzlyhills_emily,
+    dmangos.content.zuldrak_recruits,
+    dmangos.content.zuldrak_alchemist, dmangos.content.sholazar_taste_test,
+    dmangos.content.stormpeaks_keystone, dmangos.content.acherus_prison,
     dmangos.content.professions, dmangos.content.emeralddragons, dmangos.content.worldobjects,
     dmangos.content.guards, dmangos.content.worldmaps,
     // Spell scripts of items, quests and the world:

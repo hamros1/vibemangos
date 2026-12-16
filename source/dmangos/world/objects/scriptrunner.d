@@ -27,6 +27,8 @@ final class ObjectScripts
 
     private WorldContext context;
 
+    /// Places a temporary object for a game object's script. The world supplies its summon service.
+    GameObject delegate(Map, uint, Location, uint) summonObjectAt;
 
     this(WorldContext world)
     {
@@ -37,7 +39,7 @@ final class ObjectScripts
 
     /// A game object's use, for its script: the object's script hears of `player` using it; true if
     /// it handled the use (the usual use does not follow).
-    bool gameObjectUsed(GameObject go, Map map, ulong player, uint castItem = 0)
+    bool gameObjectUsed(GameObject go, Map map, ulong player, uint castItem = 0, uint spell = 0)
     {
         import dmangos.scripting.api : GameObjectContext, ObjectUsed;
 
@@ -54,7 +56,7 @@ final class ObjectScripts
         goHost.go = go;
         goHost.map = map;
         auto script = GameObjectContext(goHost);
-        context.scripts.raise(go.behaviour, script, ObjectUsed(EntityRef(player), castItem));
+        context.scripts.raise(go.behaviour, script, ObjectUsed(EntityRef(player), castItem, spell));
         goHost.go = null;
         goHost.map = null;
         noteTickingObject(go, map);
@@ -483,6 +485,14 @@ final class ObjectScripts
                 if (auto victim = map.unit(attack.guid))
                     summoned.ai.attackedBy(victim);
             return EntityRef(summoned.guid);
+        }
+
+        EntityRef hostSummonObject(uint entry, Location at, uint despawnSeconds)
+        {
+            if (summonObjectAt !is null)
+                if (auto summoned = summonObjectAt(map, entry, at, despawnSeconds))
+                    return EntityRef(summoned.guid);
+            return EntityRef.init;
         }
 
         ActionResult hostSayAs(EntityRef speaker, uint text, EntityRef target)

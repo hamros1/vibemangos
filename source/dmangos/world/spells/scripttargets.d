@@ -54,7 +54,7 @@ package ImplicitTarget namedGameObjectShape(const ref SpellInfo spell, size_t ef
     if (namedGameObjectAnimation(spell, effect) < 0
         && !action.among(GameObjectAction.disturb, GameObjectAction.unlock, GameObjectAction.lock, GameObjectAction.open,
             GameObjectAction.openAndUnlock, GameObjectAction.close, GameObjectAction.destroy, GameObjectAction.rebuild,
-            GameObjectAction.despawn, GameObjectAction.closeAndLock))
+            GameObjectAction.despawn, GameObjectAction.makeInert, GameObjectAction.closeAndLock))
         return ImplicitTarget.none;
     const a = spell.implicitTargetA[effect], b = spell.casting.implicitTargetB[effect];
     if (a == ImplicitTarget.gameobjectScriptNearCaster && b == ImplicitTarget.none)

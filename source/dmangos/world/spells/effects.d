@@ -200,6 +200,8 @@ private void summonSpellEffect(ref Caster caster, const(SpellInfo)* spell, size_
         caster.creature.ai.summonBySpell(spell, i, value, c.targets);
     else if (caster.lore.scripts.rule(spell.id).summonsWildCreature)
         playerWildSummons(caster, p, spell, i, 1, c);
+    else if (effect == SpellEffect.summonWild)
+        playerWildSummons(caster, p, spell, i, value, c);
     else
         toldOfSummons(p, spell, p.guardians.summonGuardianEffect(spell, i, value, c.targets, c.triggered,
             c.castItemEntry, effect == SpellEffect.summon));
@@ -889,12 +891,6 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
     case SpellEffect.dummy, SpellEffect.scriptEffect: // SPELL_EFFECT_DUMMY, SPELL_EFFECT_SCRIPT_EFFECT: the spell's script, then its database script
         scriptedEffect(caster, spell, i, target, value, c);
         break;
-    case SpellEffect.summonWild: // SPELL_EFFECT_SUMMON_WILD: creatures of its entry, at the destination or near the caster
-        if (p !is null)
-            playerWildSummons(caster, p, spell, i, value, c);
-        else if (c.tryMarkEffectDone(i)) // once for the effect, whatever its targets
-            ai.summonBySpell(spell, i, value, c.targets);
-        break;
     case SpellEffect.persistentAreaAura: // SPELL_EFFECT_PERSISTENT_AREA_AURA: a spot that hurts who stands in it, made once a cast
         if (c.tryMarkEffectDone(i))
             p !is null ? p.spells.makePersistentArea(spell, i, c.targets, value)
@@ -1319,8 +1315,8 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
         }
         break;
     }
-    case SpellEffect.summonGuardian, SpellEffect.summon, SpellEffect.summonObjectWild: // SPELL_EFFECT_SUMMON_GUARDIAN,
-        // _SUMMON, _SUMMON_OBJECT_WILD (`dmangos.world.creatures.guardians`): once a cast, whatever its targets
+    case SpellEffect.summonWild, SpellEffect.summonGuardian, SpellEffect.summon, SpellEffect.summonObjectWild:
+        // Once for each effect, whatever its targets (`dmangos.world.creatures.guardians`).
         summonSpellEffect(caster, spell, i, value, c);
         break;
     case SpellEffect.summonPossessed: // SPELL_EFFECT_SUMMON_POSSESSED: a creature the caster becomes (Eye of Kilrogg)

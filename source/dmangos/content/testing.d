@@ -185,6 +185,7 @@ final class TestCreature : CreatureHost
     ActionResult hostUseObject(EntityRef) { return ActionResult.ok; }
     bool hostHasAuraType(EntityRef, uint, uint) { return false; }
     bool hostHasAura(EntityRef, uint) { return false; }
+    uint hostAuraStacks(EntityRef, uint) { return 0; }
     ActionResult hostSayOther(EntityRef speaker, int entry, EntityRef) { did ~= format("say %s %s", speaker.entry, entry); return ActionResult.ok; }
     void hostMovementScript(uint) {}
     void hostRelay(int, EntityRef) {}
@@ -222,6 +223,7 @@ final class TestCreature : CreatureHost
     EntityRef hostOwner() { return EntityRef.init; }
     uint hostItemCount(EntityRef, uint) { return 0; }
     uint hostGiveItem(EntityRef, uint, uint) { return 0; }
+    uint hostTakeItem(EntityRef, uint, uint) { return 0; }
     bool hostChangeEntry(uint entry) { did ~= format("become %s", entry); return true; }
     void hostKillCredit(EntityRef, uint entry) { did ~= format("credit %s", entry); }
 

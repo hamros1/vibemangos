@@ -662,7 +662,6 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
     /// Lines written to the GM command log (tests read them; the file gets them too).
     string[] gmLogLines;
 
-    ///
     this(WorldConfig config, WorldDatabase database, WorldData data, ClientData client,
         LoginDatabase accounts = null, Battlegroup sharedBattles = null)
     in (database !is null && data !is null && client !is null)
@@ -739,6 +738,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
         objectFactory = new GameObjectFactory(data, fleet_, this, scripts_,
             () => worldPvp);
         summons = new Summons(this, this, this, creatureFactory, objectFactory, &spawnRandom, &dbScripts.scriptedGameObjects);
+        objectScripts_.summonObjectAt = &summons.summonGameObjectAt;
         spawner = new Spawner(data, this, this, creatureFactory, objectFactory, loans_,
             deadCreatures_, recovery, objectRespawns_, creaturePools, calendar, dungeons, links_);
         scriptLookup = new ScriptLookup(this, scripts_);

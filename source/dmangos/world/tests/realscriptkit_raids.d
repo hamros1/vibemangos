@@ -789,7 +789,7 @@ final class Scene
      * before it in its chain counted as rewarded first (`PrevQuestId` and those its `prevQuests` name); whether it
      * has it now.
      */
-    bool takeQuest(Creature giver, uint quest)
+    bool takeQuest(Creature giver, uint quest, bool seedQuestItems = true)
     {
         import dmangos.bytes : ByteWriter;
         import dmangos.world.character.quests : QuestState, QuestStatus;
@@ -817,9 +817,10 @@ final class Scene
             if (pp > 0)
                 rewarded(pp, 0);
         // What the quest asks to be handed over (Grark's Thorium Shackles), as the chain before it gave.
-        foreach (k, item; q.reqItemId)
-            if (item && q.reqItemCount[k])
-                me.storeLoot(item, q.reqItemCount[k], 0, No.sendError);
+        if (seedQuestItems)
+            foreach (k, item; q.reqItemId)
+                if (item && q.reqItemCount[k])
+                    me.storeLoot(item, q.reqItemCount[k], 0, No.sendError);
         ByteWriter accept;
         accept.put(giver.guid);
         accept.put(quest);

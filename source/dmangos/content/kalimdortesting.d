@@ -171,6 +171,7 @@ final class RecordingCreature : CreatureHost
     ActionResult hostRemoveOwnAura(EntityRef who, uint spell) { return hostRemoveAura(who, spell); }
     bool hostHasAuraType(EntityRef, uint, uint) { return false; }
     bool hostHasAura(EntityRef, uint spell) { return auras.get(spell, false); }
+    uint hostAuraStacks(EntityRef who, uint spell) { return hostHasAura(who, spell) ? 1 : 0; }
     ActionResult hostSayOther(EntityRef c, int entry, EntityRef)
     {
         note("say as " ~ c.entry.to!string ~ " " ~ entry.to!string);
@@ -244,6 +245,13 @@ final class RecordingCreature : CreatureHost
         note("give " ~ item.to!string);
         items[item] = items.get(item, 0) + count;
         return count;
+    }
+    uint hostTakeItem(EntityRef, uint item, uint count)
+    {
+        const carried = items.get(item, 0);
+        const taken = count < carried ? count : carried;
+        items[item] = carried - taken;
+        return taken;
     }
     // Dungeon scripts:
     EntityRef hostPlayerNearby(float) { return EntityRef.init; }
@@ -428,6 +436,7 @@ final class RecordingObject : GameObjectHost
         did ~= "summon " ~ entry.to!string;
         return creatureRef(entry, 100);
     }
+    EntityRef hostSummonObject(uint, Location, uint) { return EntityRef.init; }
     EntityRef hostCreatureNearby(uint entry, float) { return nearby.get(entry, EntityRef.init); }
     ActionResult hostObjectSignal(EntityRef to, uint id, int)
     {

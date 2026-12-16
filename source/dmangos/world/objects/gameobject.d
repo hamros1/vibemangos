@@ -438,6 +438,7 @@ enum : uint
     goFlagLocked = 0x02,
     goDynFlagActivate = 0x01, // usable (for a quest), and it sparkles
     goFlagTransport = 0x08,
+    goFlagNoInteract = 0x10,
     goFlagNoDespawn = 0x20,
 }
 
@@ -453,6 +454,7 @@ package(dmangos.world) enum GameObjectAction : uint
     destroy = 12,
     rebuild = 13,
     despawn = 15,
+    makeInert = 16,
     closeAndLock = 18,
 }
 
@@ -646,13 +648,16 @@ final class GameObject : Replicable, Moving, PerViewer
         switch (action)
         {
         case GameObjectAction.unlock, GameObjectAction.lock:
-            setLocked(action == GameObjectAction.lock);
+            setSpellFlag(goFlagLocked, action == GameObjectAction.lock);
+            break;
+        case GameObjectAction.makeInert:
+            setSpellFlag(goFlagNoInteract, active: true);
             break;
         case GameObjectAction.openAndUnlock, GameObjectAction.open:
             if (!doorOrButton)
                 return false;
             if (action == GameObjectAction.openAndUnlock)
-                setLocked(locked: false);
+                setSpellFlag(goFlagLocked, active: false);
             useOpenable(map, open: true, 0);
             break;
         case GameObjectAction.destroy:
@@ -670,7 +675,7 @@ final class GameObject : Replicable, Moving, PerViewer
                 restoreTimer = 0;
             }
             if (action == GameObjectAction.closeAndLock)
-                setLocked(locked: true);
+                setSpellFlag(goFlagLocked, active: true);
             break;
         default:
             return false;
@@ -679,10 +684,10 @@ final class GameObject : Replicable, Moving, PerViewer
         return true;
     }
 
-    private void setLocked(bool locked)
+    private void setSpellFlag(uint flag, bool active)
     {
         const flags = values.get!GAMEOBJECT_FLAGS;
-        values.set!GAMEOBJECT_FLAGS(locked ? flags | goFlagLocked : flags & ~goFlagLocked);
+        values.set!GAMEOBJECT_FLAGS(active ? flags | flag : flags & ~flag);
     }
 
     /// Sets or clears the in-use flag, and the state the other way.

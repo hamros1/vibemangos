@@ -323,6 +323,7 @@ interface CreatureHost
     ActionResult hostRemoveAura(EntityRef who, uint spell);
     ActionResult hostRemoveOwnAura(EntityRef who, uint spell);
     bool hostHasAura(EntityRef who, uint spell);
+    uint hostAuraStacks(EntityRef who, uint spell);
     bool hostHasAuraType(EntityRef who, uint type, uint family);
     ActionResult hostSayOther(EntityRef speaker, int entry, EntityRef target);
     void hostMovementScript(uint id);
@@ -351,6 +352,7 @@ interface CreatureHost
     EntityRef hostOwner();
     uint hostItemCount(EntityRef player, uint item);
     uint hostGiveItem(EntityRef player, uint item, uint count);
+    uint hostTakeItem(EntityRef player, uint item, uint count);
     // Dungeon scripts:
     EntityRef hostPlayerNearby(float range);
 
@@ -768,6 +770,9 @@ struct CreatureContext
     /// Whether `who` (itself, another creature or a player here) has `spell`'s aura.
     bool hasAura(EntityRef who, uint spell) { return host.hostHasAura(who, spell); }
 
+    /// The largest stack of `spell` on `who`, or zero.
+    uint auraStacks(EntityRef who, uint spell) { return host.hostAuraStacks(who, spell); }
+
     /// Whether an applied aura effect matches its client type and, optionally, spell family.
     bool hasAuraType(EntityRef who, uint type, uint family = 0) { return host.hostHasAuraType(who, type, family); }
 
@@ -969,6 +974,9 @@ struct CreatureContext
 
     /// Gives a player here `count` of `item`, into its bags as far as they hold; how many it got.
     uint giveItem(EntityRef player, uint item, uint count = 1) { return host.hostGiveItem(player, item, count); }
+
+    /// Takes up to `count` of `item` from the player's carried bags. Returns how many it took.
+    uint takeItem(EntityRef player, uint item, uint count = 1) { return host.hostTakeItem(player, item, count); }
     // Dungeon scripts:
 
     /// The nearest living player within `range` yards that may be attacked; nothing if none.
@@ -1099,6 +1107,7 @@ struct ObjectUsed
 {
     EntityRef player;
     uint castItem; /// item entry when the object was opened by an item's spell
+    uint spell; /// a spell that activated this object by name, or zero for direct use
 }
 
 /// The core's side of a game object script's context.
@@ -1116,6 +1125,7 @@ interface GameObjectHost
     ActionResult hostObjectFlags(EntityRef object, uint flags, bool set);
     EntityRef hostCreatureNearby(uint entry, float range);
     EntityRef hostSummon(uint entry, Location at, uint despawnMs, EntityRef attack);
+    EntityRef hostSummonObject(uint entry, Location at, uint despawnSeconds);
     ActionResult hostSayAs(EntityRef speaker, uint text, EntityRef target);
     void hostKillCredit(EntityRef player, uint entry);
     Location hostObjectLocation();
@@ -1227,6 +1237,12 @@ struct GameObjectContext
     EntityRef summon(uint entry, Location at = Location.init, uint despawnMs = 0, EntityRef attack = EntityRef.init)
     {
         return host.hostSummon(entry, at, despawnMs, attack);
+    }
+
+    /// A temporary game object at `at`, removed after `despawnSeconds`.
+    EntityRef summonObject(uint entry, Location at, uint despawnSeconds)
+    {
+        return host.hostSummonObject(entry, at, despawnSeconds);
     }
 
     /// A creature here says `broadcast_text` row `text`.

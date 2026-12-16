@@ -20,7 +20,7 @@ import std.typecons : Flag;
 
 import dmangos.world.spells.ids;
 import dmangos.world.core.context : WorldContext;
-import dmangos.world.objects.gameobject : GameObject;
+import dmangos.world.objects.gameobject : GameObject, goFlagNoInteract;
 import dmangos.world.character.loot : Loot, Looter;
 import dmangos.world.core.map : Map;
 import dmangos.world.instances.titanrunes : titanRuneDeviceUsed;
@@ -298,7 +298,6 @@ final class ObjectUse
     @Handles(Opcode.CMSG_GAMEOBJ_USE, WorldState.inWorld)
     void handleGameObjectUse(const ClientGuid request)
     {
-        enum uint goFlagNoInteract = 0x10;
         if (me.state.deathState != DeathState.alive || me.transferring || me.crowdControl.charmed
             || !me.map.questSpawnVisible(me.state, request.guid))
             return;

@@ -107,6 +107,7 @@ dmangos.scripting.api.CreatureContext.askDungeon function FkZi id:k
 dmangos.scripting.api.CreatureContext.attack function FS7dmangos9scripting3api9EntityRefQBhZEQBlQBgQz12ActionResult attacker:S7dmangos9scripting3api9EntityRef target:S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.CreatureContext.attack function FS7dmangos9scripting3api9EntityRefZEQBiQBdQw12ActionResult target:S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.CreatureContext.attackTimePercent function FkZv percent:k
+dmangos.scripting.api.CreatureContext.auraStacks function FS7dmangos9scripting3api9EntityRefkZk who:S7dmangos9scripting3api9EntityRef spell:k
 dmangos.scripting.api.CreatureContext.campDefeated function FlkZv campaign:l generation:k
 dmangos.scripting.api.CreatureContext.castAs function FS7dmangos9scripting3api9EntityRefkQBibZEQBnQBiQBb12ActionResult caster:S7dmangos9scripting3api9EntityRef spell:k target:S7dmangos9scripting3api9EntityRef triggered:b=false
 dmangos.scripting.api.CreatureContext.castCustom function FS7dmangos9scripting3api9EntityRefkQBiG3ihZEQBqQBlQBe12ActionResult caster:S7dmangos9scripting3api9EntityRef spell:k target:S7dmangos9scripting3api9EntityRef values:G3i which:h=cast(ubyte)1u
@@ -248,6 +249,7 @@ dmangos.scripting.api.CreatureContext.summon function FkS7dmangos9scripting3api8
 dmangos.scripting.api.CreatureContext.summonObject function FkS7dmangos9scripting3api8LocationkZv entry:k at:S7dmangos9scripting3api8Location seconds:k
 dmangos.scripting.api.CreatureContext.sunsReachHandIn function FkkZv counter:k count:k
 dmangos.scripting.api.CreatureContext.suppressBodyLoot function FZv
+dmangos.scripting.api.CreatureContext.takeItem function FS7dmangos9scripting3api9EntityRefkkZk player:S7dmangos9scripting3api9EntityRef item:k count:k=1u
 dmangos.scripting.api.CreatureContext.takeMoney function FS7dmangos9scripting3api9EntityRefkZb player:S7dmangos9scripting3api9EntityRef copper:k
 dmangos.scripting.api.CreatureContext.tauntImmunity function FbZv on:b
 dmangos.scripting.api.CreatureContext.teleport function FS7dmangos9scripting3api8LocationZv at:S7dmangos9scripting3api8Location
@@ -290,6 +292,7 @@ dmangos.scripting.api.CreatureHost.hostArmor function FkZv armor:k
 dmangos.scripting.api.CreatureHost.hostAskDungeon function FkZi id:k
 dmangos.scripting.api.CreatureHost.hostAttackBy function FS7dmangos9scripting3api9EntityRefQBhZEQBlQBgQz12ActionResult attacker:S7dmangos9scripting3api9EntityRef target:S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.CreatureHost.hostAttackTimePercent function FkZv percent:k
+dmangos.scripting.api.CreatureHost.hostAuraStacks function FS7dmangos9scripting3api9EntityRefkZk who:S7dmangos9scripting3api9EntityRef spell:k
 dmangos.scripting.api.CreatureHost.hostCast function FkS7dmangos9scripting3api9EntityRefbZEQBjQBeQx12ActionResult spell:k target:S7dmangos9scripting3api9EntityRef triggered:b
 dmangos.scripting.api.CreatureHost.hostCastAs function FS7dmangos9scripting3api9EntityRefkQBibZEQBnQBiQBb12ActionResult caster:S7dmangos9scripting3api9EntityRef spell:k target:S7dmangos9scripting3api9EntityRef triggered:b
 dmangos.scripting.api.CreatureHost.hostCastCustomBy function FS7dmangos9scripting3api9EntityRefkQBiG3ihZEQBqQBlQBe12ActionResult caster:S7dmangos9scripting3api9EntityRef spell:k target:S7dmangos9scripting3api9EntityRef values:G3i which:h
@@ -424,6 +427,7 @@ dmangos.scripting.api.CreatureHost.hostSunsReachHandIn function FkkZv counter:k 
 dmangos.scripting.api.CreatureHost.hostSuppressBodyLoot function FZv
 dmangos.scripting.api.CreatureHost.hostTableWaypoint function FkmJS7dmangos9scripting3api8WaypointZb path:k index:m point:S7dmangos9scripting3api8Waypoint
 dmangos.scripting.api.CreatureHost.hostTableWaypointCount function FkZm path:k
+dmangos.scripting.api.CreatureHost.hostTakeItem function FS7dmangos9scripting3api9EntityRefkkZk player:S7dmangos9scripting3api9EntityRef item:k count:k
 dmangos.scripting.api.CreatureHost.hostTakeMoney function FS7dmangos9scripting3api9EntityRefkZb player:S7dmangos9scripting3api9EntityRef copper:k
 dmangos.scripting.api.CreatureHost.hostTauntImmunity function FbZv on:b
 dmangos.scripting.api.CreatureHost.hostTeleport function FS7dmangos9scripting3api8LocationZv at:S7dmangos9scripting3api8Location
@@ -522,6 +526,7 @@ dmangos.scripting.api.GameObjectContext.sendHome function FS7dmangos9scripting3a
 dmangos.scripting.api.GameObjectContext.signal function FS7dmangos9scripting3api9EntityRefkiZEQBkQBfQy12ActionResult to:S7dmangos9scripting3api9EntityRef id:k value:i=0
 dmangos.scripting.api.GameObjectContext.signalDungeon function FkiZv id:k value:i=0
 dmangos.scripting.api.GameObjectContext.summon function FkS7dmangos9scripting3api8LocationkSQBhQBcQv9EntityRefZQu entry:k at:S7dmangos9scripting3api8Location=Location(0.0F, 0.0F, 0.0F, 0.0F) despawnMs:k=0u attack:S7dmangos9scripting3api9EntityRef=EntityRef(0LU)
+dmangos.scripting.api.GameObjectContext.summonObject function FkS7dmangos9scripting3api8LocationkZSQBiQBdQw9EntityRef entry:k at:S7dmangos9scripting3api8Location despawnSeconds:k
 dmangos.scripting.api.GameObjectContext.this constructor FNaNbNcNiNfC7dmangos9scripting3api14GameObjectHostZSQBoQBjQBc17GameObjectContext host:C7dmangos9scripting3api14GameObjectHost
 dmangos.scripting.api.GameObjectContext.usedUp function FZv
 dmangos.scripting.api.GameObjectContext.warEffortGong function FS7dmangos9scripting3api9EntityRefZv player:S7dmangos9scripting3api9EntityRef
@@ -564,6 +569,7 @@ dmangos.scripting.api.GameObjectHost.hostSendGossip function FS7dmangos9scriptin
 dmangos.scripting.api.GameObjectHost.hostSendHome function FS7dmangos9scripting3api9EntityRefZEQBiQBdQw12ActionResult creature:S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.GameObjectHost.hostSignalDungeon function FkiZv id:k value:i
 dmangos.scripting.api.GameObjectHost.hostSummon function FkS7dmangos9scripting3api8LocationkSQBhQBcQv9EntityRefZQu entry:k at:S7dmangos9scripting3api8Location despawnMs:k attack:S7dmangos9scripting3api9EntityRef
+dmangos.scripting.api.GameObjectHost.hostSummonObject function FkS7dmangos9scripting3api8LocationkZSQBiQBdQw9EntityRef entry:k at:S7dmangos9scripting3api8Location despawnSeconds:k
 dmangos.scripting.api.GameObjectHost.hostUsedUp function FZv
 dmangos.scripting.api.GameObjectHost.hostWarEffortGong function FS7dmangos9scripting3api9EntityRefZv player:S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.GameObjectHost.hostWarEffortPhase function FZk
@@ -607,6 +613,7 @@ dmangos.scripting.api.NpcWindow.vendor enum member = cast(ubyte)0u
 dmangos.scripting.api.ObjectUsed struct
 dmangos.scripting.api.ObjectUsed.castItem variable k
 dmangos.scripting.api.ObjectUsed.player variable S7dmangos9scripting3api9EntityRef
+dmangos.scripting.api.ObjectUsed.spell variable k
 dmangos.scripting.api.ObjectUsedHere struct
 dmangos.scripting.api.ObjectUsedHere.object variable S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.ObjectUsedHere.player variable S7dmangos9scripting3api9EntityRef

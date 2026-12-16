@@ -63,6 +63,7 @@ enum GossipOption : uint
     unlearnTalents = 16,
     unlearnPetSkills = 17,
     learnDualSpec = 18, /// 3.3.5a
+    wintergraspQueue = 19, /// 3.3.5a battlefield registrar
     bot = 99,
 }
 

@@ -1354,6 +1354,13 @@ mixin template CreatureScripting()
         return false;
     }
 
+    uint hostAuraStacks(EntityRef who, uint spell)
+    {
+        import dmangos.world.spells.scripthooks : auraStacks;
+
+        return auraStacks(world_, who, spell);
+    }
+
 
     float hostThreatOf(EntityRef who)
     {
@@ -1823,6 +1830,12 @@ mixin template CreatureScripting()
         if (!unit || unit.kind != UnitKind.player || unit.session.state is null || count == 0)
             return 0;
         return unit.session.scriptHooks.giveItem(item, count);
+    }
+
+    uint hostTakeItem(EntityRef player, uint item, uint count)
+    {
+        auto session = playerSession(player);
+        return session is null || !count ? 0 : session.gmActions.takeItem(item, count);
     }
 
     // Dungeon scripts:

@@ -221,6 +221,7 @@ final class FakeCreature : CreatureHost
     ActionResult hostRemoveOwnAura(EntityRef, uint) { return ActionResult.ok; }
     bool hostHasAuraType(EntityRef, uint, uint) { return false; }
     bool hostHasAura(EntityRef, uint) { return false; }
+    uint hostAuraStacks(EntityRef, uint) { return 0; }
     ActionResult hostSayOther(EntityRef, int line, EntityRef) { said ~= line; return ActionResult.ok; }
     void hostMovementScript(uint) {}
     void hostRelay(int, EntityRef) {}
@@ -260,6 +261,7 @@ final class FakeCreature : CreatureHost
     EntityRef hostOwner() { return EntityRef.init; }
     uint hostItemCount(EntityRef, uint) { return 0; }
     uint hostGiveItem(EntityRef, uint, uint) { return 0; }
+    uint hostTakeItem(EntityRef, uint, uint) { return 0; }
 
     int hostAskDungeon(uint) { return 0; }
     EntityRef hostSelectTarget(Pick, uint, uint) { return EntityRef.init; }
