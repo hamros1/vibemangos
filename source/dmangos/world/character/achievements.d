@@ -21,6 +21,8 @@
  */
 module dmangos.world.character.achievements;
 
+import std.algorithm.comparison : max;
+
 import dmangos.world.data.clientdata : AchievementCriteriaEntry, AchievementEntry, ClientData;
 import dmangos.clientversion : isWotlk;
 import dmangos.protocol.packet : Packet;
@@ -270,6 +272,13 @@ final class Achievements
         moved = records.moved;
         loaded = true;
         scan(announce: false);
+    }
+
+    /// Whether this character earned `id`.
+    bool hasEarned(uint id)
+    {
+        load();
+        return (id in earned) !is null;
     }
 
     /// `SMSG_ALL_ACHIEVEMENT_DATA`'s lists (or another's, for the inspect frame).
@@ -621,11 +630,6 @@ final class Achievements
             if (f.reputationListId >= 0 && player.reputation.standingWith(&f) >= exaltedStanding)
                 ++n;
         return n;
-    }
-
-    private static int max(int a, int b) pure nothrow @nogc @safe
-    {
-        return a > b ? a : b;
     }
 }
 

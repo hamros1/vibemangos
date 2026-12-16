@@ -8,6 +8,8 @@
  */
 module dmangos.world.character.quests;
 
+import std.algorithm.searching : count;
+
 import dmangos.clientversion : isTbc;
 import dmangos.clientversion : isWotlk;
 import dmangos.mysql : MySqlConnection;
@@ -320,31 +322,13 @@ struct Quest
     /// How many reward items there are to choose from.
     uint rewChoiceCount() const pure nothrow @nogc @safe
     {
-        uint count;
-        foreach (item; rewChoiceItemId)
-            if (item)
-                ++count;
-        return count;
-    }
-
-    /// How many reward items are given.
-    uint rewItemsCount() const pure nothrow @nogc @safe
-    {
-        uint count;
-        foreach (item; rewItemId)
-            if (item)
-                ++count;
-        return count;
+        return cast(uint) rewChoiceItemId[].count!(id => id != 0);
     }
 
     /// How many items it asks for.
     uint reqItemsCount() const pure nothrow @nogc @safe
     {
-        uint count;
-        foreach (item; reqItemId)
-            if (item)
-                ++count;
-        return count;
+        return cast(uint) reqItemId[].count!(id => id != 0);
     }
 
     /// The quest's level, or (if it has none) the player's.

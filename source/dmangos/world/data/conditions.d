@@ -60,6 +60,10 @@ enum ConditionType : int
     worldScript = 40,
     worldState = 42,
     isInCombat = 43,
+    achievement = 44,
+    dailyQuestDone = 45,
+    difficultyMask = 46,
+    creatureNearPlayer = 47,
 }
 
 /// A `conditions` row.
@@ -98,6 +102,10 @@ struct ConditionSubject
     int delegate(uint id) worldState;
     bool delegate(uint id) completedEncounter;
     bool delegate(uint zone, uint team) pvpScript;
+    bool delegate(uint id) achievementEarned;
+    bool delegate(uint id) dailyQuestDone;
+    bool delegate(uint entry, float range) creatureNearPlayer;
+    ubyte difficulty;
 }
 
 /// Signed comparison shared by condition rows and binary world-state expressions.
@@ -235,26 +243,14 @@ private:
             if (c.value2 == 1)
                 return value[1] == 0;
             return value[1] != 0 && value[0] < c.value2;
-        case questRewarded:
-            return (c.value1 in player.data.rewardedQuests) !is null;
-        case questTaken:
-            // The quest is in the log: 1 incomplete, 2 complete and not rewarded, else either.
-            import dmangos.world.character.quests : QuestState;
-
-            const q = c.value1 in player.questStatus;
-            if (q is null)
-                return false;
-            const incomplete = q.status == QuestState.incomplete,
-                complete = q.status == QuestState.complete && !q.rewarded;
-            return c.value2 == 1 ? incomplete : c.value2 == 2 ? complete : incomplete || complete;
+        case questRewarded, questTaken, questNone, dailyQuestDone:
+            return questMatches(c, subject);
         case reputationRankMin, reputationRankMax:
             const faction = client.factions.lookup(c.value1);
             if (faction is null || player.reputation is null)
                 return false;
             const rank = player.reputation.rankWith(faction);
             return c.type == reputationRankMin ? rank >= c.value2 : rank <= c.value2;
-        case questNone:
-            return (c.value1 in player.data.rewardedQuests) is null;
         case areaFlag:
             const area = client.areas.lookup(player.area);
             return area !is null && (!c.value1 || (area.flags & c.value1)) && (!c.value2 || !(area.flags & c.value2));
@@ -290,6 +286,12 @@ private:
             return (player.values.hasAnyFlag!UNIT_FIELD_FLAGS(UnitFlags.inCombat)) != (c.value1 != 0);
         case creatureInRange:
             return subject.creatureInRange !is null && subject.creatureInRange(c.value1, c.value2);
+        case creatureNearPlayer:
+            return subject.creatureNearPlayer !is null && subject.creatureNearPlayer(c.value1, c.value2);
+        case achievement:
+            return subject.achievementEarned !is null && subject.achievementEarned(c.value1);
+        case difficultyMask:
+            return subject.difficulty < 32 && (c.value1 & (1u << subject.difficulty)) != 0;
         case instanceScript:
             return subject.instanceCondition !is null && subject.instanceCondition(c.value1);
         case completedEncounter:
@@ -318,6 +320,32 @@ private:
             return holidayActive !is null && holidayActive(c.value1);
         default:
             return unsupported(c.type, null);
+        }
+    }
+
+    static bool questMatches(const ref Condition c, const ref ConditionSubject subject)
+    {
+        import dmangos.world.character.quests : QuestState;
+
+        const player = subject.player;
+        with (ConditionType) switch (c.type)
+        {
+        case questRewarded:
+            return (c.value1 in player.data.rewardedQuests) !is null;
+        case questNone:
+            return (c.value1 in player.data.rewardedQuests) is null;
+        case dailyQuestDone:
+            return subject.dailyQuestDone !is null && subject.dailyQuestDone(c.value1);
+        case questTaken:
+            // The quest is in the log: 1 incomplete, 2 complete and not rewarded, else either.
+            const q = c.value1 in player.questStatus;
+            if (q is null)
+                return false;
+            const incomplete = q.status == QuestState.incomplete,
+                complete = q.status == QuestState.complete && !q.rewarded;
+            return c.value2 == 1 ? incomplete : c.value2 == 2 ? complete : incomplete || complete;
+        default:
+            return false;
         }
     }
 

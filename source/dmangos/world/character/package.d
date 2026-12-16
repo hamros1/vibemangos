@@ -407,7 +407,7 @@ final class Character : OnlinePlayer, Looter, BattlegroundParticipant, Achieveme
         homebind = new Homebind(this, context, groups, dungeons);
         professions = new Professions(this, context);
         enchanting = new Enchanting(this, context);
-        contacts = new Contacts(this, context, env, ids, players);
+        contacts = new Contacts(this, cluster, env, ids, players);
         channels = new Channels(this, (op, channel, arg) => context.channelCommand(this, op, channel, arg),
             () => env.settings.gmClientChannel);
         dueling = new Dueling(this, context, context);
@@ -455,7 +455,8 @@ final class Character : OnlinePlayer, Looter, BattlegroundParticipant, Achieveme
         classRules = new ClassRules(this, context, env, groups);
         auras = new PlayerAuras(this, cluster, context, env, fleet, groups, players, scripts);
         quests = new QuestLog(this, context, env, groupRelay, groups, players, scripting, scripts, honor);
-        npcs = new NpcServices(this, cluster, context, env, ids, scripting, worldPvp, &grouping.groupCommand);
+        npcs = new NpcServices(this, cluster, context, env, ids, scripting, worldPvp, &grouping.groupCommand,
+            &achievements.hasEarned);
         effects = new SpellEffects(this, env, fleet, ids, players);
         melee = new Melee(this, context, env, groups, scripting);
         travel = new Travel(this, battlegrounds, cluster, context, dungeons, env, groups, maps);

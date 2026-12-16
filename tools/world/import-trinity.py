@@ -1699,7 +1699,7 @@ class Conditions:
     def quest_none(self, quest):  # (neither taken nor done)
         return self.joined(-1, [self.make(22, quest), self.make(9, quest, 0, flags=1)])
 
-    def term(self, kind, v1, v2, v3):
+    def term(self, kind, v1, v2, v3, *, quest=False):
         if kind == 1:
             return self.make(1, v1, v2)
         if kind == 2:  # an item (in the bank too)
@@ -1740,20 +1740,33 @@ class Conditions:
         if kind == 28:  # complete, not yet rewarded
             return self.make(9, v1, 2)
         if kind == 29 and v3 == 0:  # a living creature of kind v1 within v2 yards
-            return self.make(37, v1, v2)
+            return self.make(47 if quest else 37, v1, v2)
         if kind == 47:  # a quest's state in a mask: none 1, complete 2, taken 8, failed 32, rewarded 64
             parts = (([self.quest_none(v1)] if v2 & 1 else []) + ([self.make(9, v1, 2)] if v2 & 2 else [])
                      + ([self.make(9, v1, 1)] if v2 & 8 else []) + ([self.make(8, v1)] if v2 & 64 else []))
             return self.joined(-2, parts) if parts else None
+        if quest:  # a quest's accept condition always has the player as its target
+            if kind == 17:
+                return self.make(44, v1)
+            if kind == 19:
+                return self.make(46, v1)
+            if kind == 32:
+                # The player's type mask includes object (1), unit (8) and player (16).
+                always = self.make(0)
+                return always if v1 & 0x19 else self.make(-3, always)
+            if kind == 36:
+                return self.make(-3, self.make(36))
+            if kind == 43:
+                return self.make(45, v1)
         return None
 
-    def of(self, groups):
+    def of(self, groups, *, quest=False):
         """Ours of a source's else groups ({group: [(kind, target, v1, v2, v3, negative)]}); None if one has no like."""
         anyof = []
         for _, terms in sorted(groups.items()):
             ids = []
             for kind, target, v1, v2, v3, negative in terms:
-                one = None if target else self.term(kind, v1, v2, v3)
+                one = None if target else self.term(kind, v1, v2, v3, quest=quest)
                 if one is None:
                     return None
                 ids.append(self.make(-3, one) if negative else one)
@@ -1780,6 +1793,10 @@ def conditions(db, source, target, events):
             (int(kind), int(target_), int(v1), int(v2), int(v3), negative != '0'))
     made = Conditions(events)
     ours = {key: made.of(groups) for key, groups in sorted(sources.items())}
+    # Keep the generated IDs used by existing worlds and world fixes. Add newly supported quest rules after them.
+    for key, groups in sorted(sources.items()):
+        if key[0] == 19 and ours[key] is None:
+            ours[key] = made.of(groups, quest=True)
     db.run(f'DROP TABLE IF EXISTS {target}.trinity_condition')
     db.run(f'CREATE TABLE {target}.trinity_condition (source_type int, source_group int, source_entry int, '
            f'condition_id int unsigned NULL, PRIMARY KEY (source_type, source_group, source_entry))')

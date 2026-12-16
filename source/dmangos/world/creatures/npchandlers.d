@@ -99,6 +99,7 @@ final class NpcServices
     import dmangos.cluster.protocol : GroupOp;
     /// A group command run where the groups change (`Grouping.groupCommand`): the Group Finder board's.
     private void delegate(GroupOp, ulong, string, string, uint, uint, const(uint)[]) sendGroupCommand;
+    private bool delegate(uint id) achievementEarned;
 
     ///
     this(Character me,
@@ -108,7 +109,8 @@ final class NpcServices
          IdSource ids,
          ScriptWorld scripting,
          WorldPvpFollower worldPvp,
-         void delegate(GroupOp, ulong, string, string, uint, uint, const(uint)[]) groupCommand)
+         void delegate(GroupOp, ulong, string, string, uint, uint, const(uint)[]) groupCommand,
+         bool delegate(uint id) achievementEarned)
     {
         this.me = me;
         this.cluster = cluster;
@@ -118,6 +120,7 @@ final class NpcServices
         this.scripting = scripting;
         this.worldPvp = worldPvp;
         this.sendGroupCommand = groupCommand;
+        this.achievementEarned = achievementEarned;
     }
 
     private void groupCommand(GroupOp op, ulong target = 0, string text = null, uint number = 0, uint number2 = 0)
@@ -242,6 +245,8 @@ package(dmangos.world):
 
         ConditionSubject subject = { player: me.state };
         subject.worldCondition = &scripting.conditionWorldScript;
+        subject.achievementEarned = achievementEarned;
+        subject.dailyQuestDone = &me.quests.doneToday;
         if (source !is null)
         {
             subject.creatureInRange = &creatureInRange;
@@ -251,6 +256,8 @@ package(dmangos.world):
         }
         if (auto where = me.map)
         {
+            subject.difficulty = where.difficulty;
+            subject.creatureNearPlayer = &livingCreatureNearPlayer;
             subject.worldState = &me.zonePvp.conditionWorldState;
             subject.pvpScript = &me.zonePvp.conditionPvpScript;
             subject.completedEncounter = (uint encounter) => scripting.conditionEncounterCompleted(where, encounter);
@@ -263,6 +270,15 @@ package(dmangos.world):
             }
         }
         return subject;
+    }
+
+    private bool livingCreatureNearPlayer(uint entry, float range)
+    {
+        foreach (object; me.map.objectsNear(me.state.position, range))
+            if (auto npc = context.npcFor(object))
+                if (npc.npcTemplate.entry == entry && npc.npcValues.health && me.map.questSpawnVisible(me.state, npc.guid))
+                    return true;
+        return false;
     }
 
     /// Whether the condition `condition` holds for this player (no source).
