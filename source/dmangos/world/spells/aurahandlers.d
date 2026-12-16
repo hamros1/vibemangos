@@ -30,7 +30,6 @@ import dmangos.world.character.achievements : CountedOn, CriteriaType;
 import dmangos.world.character.quests : AreaSpell;
 import dmangos.world.combat : resilienceReduced;
 import dmangos.world.combat.unit : SwingRetaliationReply, UnitKind;
-import dmangos.world.creatures.ai : assistThreat;
 import dmangos.world.objects : isPlayerGuid;
 import dmangos.world.objects.dynobject : DynamicObject;
 import dmangos.world.objects.updatefields : shapeshiftFormByte, shapeshiftFormField;
@@ -1956,17 +1955,12 @@ package(dmangos.world):
      */
     private void healedOverTime(Aura aura, int effective)
     {
-        import dmangos.world.spells.modifiers : SpellModOp;
+        import dmangos.world.spells.damage : periodicHealThreat;
 
         if (aura.caster != me.state.guid)
             me.classRules.healedByOther(effective);
         if (auto healer = me.map.unit(aura.caster))
-        {
-            int threat = effective;
-            if (healer.kind == UnitKind.player)
-                threat = healer.session.spells.spellMod(SpellModOp.threat, aura.spell, threat);
-            assistThreat(me.map, me.melee.threateners, healer, threat > 0 ? threat : 0, *aura.spell);
-        }
+            periodicHealThreat(healer, me.unit, aura.spell, effective);
     }
 
     /**

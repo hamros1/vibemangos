@@ -198,6 +198,12 @@ static import dmangos.content.ahnkahet_fights;
 static import dmangos.content.ahnkahet_phases;
 static import dmangos.content.forgeofsouls;
 static import dmangos.content.forgeofsouls_fights;
+static import dmangos.content.trialofchampion;
+static import dmangos.content.trialofchampion_fights;
+static import dmangos.content.pitofsaron;
+static import dmangos.content.pitofsaron_fights;
+static import dmangos.content.hallsofreflection;
+static import dmangos.content.hallsofreflection_fights;
 static import dmangos.content.professions;
 static import dmangos.content.emeralddragons;
 static import dmangos.content.worldobjects;
@@ -327,6 +333,9 @@ alias scriptModules = AliasSeq!(tbcInstances, dmangos.content.scourgeinvasion, d
     dmangos.content.violethold, dmangos.content.violethold_fights,
     dmangos.content.ahnkahet, dmangos.content.ahnkahet_fights, dmangos.content.ahnkahet_phases,
     dmangos.content.forgeofsouls, dmangos.content.forgeofsouls_fights,
+    dmangos.content.trialofchampion, dmangos.content.trialofchampion_fights,
+    dmangos.content.pitofsaron, dmangos.content.pitofsaron_fights,
+    dmangos.content.hallsofreflection, dmangos.content.hallsofreflection_fights,
     dmangos.content.professions, dmangos.content.emeralddragons, dmangos.content.worldobjects,
     dmangos.content.guards, dmangos.content.worldmaps,
     // Spell scripts of items, quests and the world:

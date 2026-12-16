@@ -893,6 +893,7 @@ dmangos.scripting.api.SpellRule.harmsFriendsAround variable b
 dmangos.scripting.api.SpellRule.keptThroughCrash variable b
 dmangos.scripting.api.SpellRule.notifiesOnCreatureDeath variable b
 dmangos.scripting.api.SpellRule.npcCharmControlsPlayer variable b
+dmangos.scripting.api.SpellRule.observesCombatOutput variable b
 dmangos.scripting.api.SpellRule.pausesWithFight variable b
 dmangos.scripting.api.SpellRule.paysVehicleEnergy variable b
 dmangos.scripting.api.SpellRule.pulsesOnCreature variable b
@@ -1492,6 +1493,12 @@ dmangos.scripting.spellevents.AuraApplied.target variable S7dmangos9scripting3ap
 dmangos.scripting.spellevents.AuraCancelling struct
 dmangos.scripting.spellevents.AuraCancelling.caster variable S7dmangos9scripting3api9EntityRef
 dmangos.scripting.spellevents.AuraCancelling.target variable S7dmangos9scripting3api9EntityRef
+dmangos.scripting.spellevents.AuraCombatOutput struct
+dmangos.scripting.spellevents.AuraCombatOutput.amount variable k
+dmangos.scripting.spellevents.AuraCombatOutput.bearer variable S7dmangos9scripting3api9EntityRef
+dmangos.scripting.spellevents.AuraCombatOutput.caster variable S7dmangos9scripting3api9EntityRef
+dmangos.scripting.spellevents.AuraCombatOutput.healing variable b
+dmangos.scripting.spellevents.AuraCombatOutput.recipient variable S7dmangos9scripting3api9EntityRef
 dmangos.scripting.spellevents.AuraEnded struct
 dmangos.scripting.spellevents.AuraEnded.caster variable S7dmangos9scripting3api9EntityRef
 dmangos.scripting.spellevents.AuraEnded.effect variable h

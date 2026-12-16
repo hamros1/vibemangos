@@ -796,6 +796,8 @@ void dealDamage(UnitRef attacker, UnitRef victim, uint damage, const Blow blow)
     {
         shareAuraDamage(attacker, victim, damage, blow);
         markOfBlood(attacker, victim, damage);
+        if (!blow.redirected && attacker != victim)
+            reportAuraCombatOutput(attacker, victim, damage, healing: false);
     }
     static if (!isTbc) // a Forever realm's Death Mark stores a share (`foreverrules`; a tick's at `periodicTick`)
         if (blow.kind != BlowKind.periodic)
@@ -814,6 +816,18 @@ void dealDamage(UnitRef attacker, UnitRef victim, uint damage, const Blow blow)
     case UnitKind.creature:
         return creatureDamaged(attacker, victim, damage, blow);
     }
+}
+
+/// Tell a player's scripted auras how much damage or healing that player produced.
+package(dmangos.world) void reportAuraCombatOutput(UnitRef actor, UnitRef recipient, uint amount, bool healing)
+{
+    import dmangos.world.spells.ids : AuraType;
+
+    if (!amount || !recipient || actor.kind != UnitKind.player || !actor.alive)
+        return;
+    if (auto auras = actor.auraSet)
+        if (auras.has(AuraType.dummy))
+            actor.session.scriptHooks.auraCombatOutput(auras.list, recipient.combatGuid, amount, healing);
 }
 
 /// Wrath's share-damage aura copies part of the damage to its caster (Blood Mirror and Invocation of Blood).

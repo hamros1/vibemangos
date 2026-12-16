@@ -31,6 +31,16 @@ struct EffectDamage
     uint targets; /// how many the effect strikes (Meteor Slash's share); 0 if not known
 }
 
+/// The player bearing this aura dealt damage or restored health while it was active.
+struct AuraCombatOutput
+{
+    EntityRef caster; /// Who applied the aura.
+    EntityRef bearer;
+    EntityRef recipient;
+    uint amount;
+    bool healing;
+}
+
 /// An aura of the spell (its effect `effect`, of `amount`) went onto `target`.
 struct AuraApplied
 {

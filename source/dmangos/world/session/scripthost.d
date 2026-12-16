@@ -219,6 +219,21 @@ final class ScriptHooks
         spellEvent(spell, event, refusal);
     }
 
+    /// Combat done by the player bearing a script's aura (for example Overlord's Brand).
+    package(dmangos.world) void auraCombatOutput(scope Aura[] auras, ulong target, uint amount, bool healing)
+    {
+        import dmangos.scripting.api : AuraCombatOutput, EntityRef;
+        import dmangos.world.spells.ids : AuraType;
+
+        Aura[] watching;
+        foreach (aura; auras)
+            if (aura.has(AuraType.dummy) && scripts.rule(aura.spell.id).observesCombatOutput)
+                watching ~= aura;
+        foreach (aura; watching)
+            spellEvent(aura.spell, AuraCombatOutput(EntityRef(aura.caster), EntityRef(me.state.guid),
+                EntityRef(target), amount, healing));
+    }
+
     /// Whether effect `i` of its player's cast of `spell` fails its chance `percent` (`SpellRule.effectChances`): if
     /// so, the spell's script hears `EffectFailed` (Goblin Jumper Cables).
     package(dmangos.world) bool effectFails(const(SpellInfo)* spell, size_t i, ubyte percent)

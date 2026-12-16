@@ -1021,6 +1021,12 @@ uint spellHeal(ref Caster caster, const(SpellInfo)* spell, UnitRef target, int v
     }
     uint healed, absorbed;
     const amount = applyHealAmount(spell, target, rolled, healed, &absorbed);
+    static if (isWotlk)
+    {
+        import dmangos.world.combat.unit : reportAuraCombatOutput;
+
+        reportAuraCombatOutput(caster.unit, target, healed, healing: true);
+    }
     if (healed && target.creature !is null && target.creature.ai !is null)
         target.creature.ai.healedBy(spell.id, healed);
     caster.sendAround(healLog(target: target.combatGuid, caster: caster.guid, spell.id, amount,
@@ -1062,6 +1068,23 @@ uint spellHeal(ref Caster caster, const(SpellInfo)* spell, UnitRef target, int v
             target.session.classRules.healedByOther(healed);
     }
     return healed;
+}
+
+/// A player's heal-over-time tick counts as healing output and assists the recipient against its attackers.
+package(dmangos.world) void periodicHealThreat(UnitRef healer, UnitRef recipient, const(SpellInfo)* spell, int effective)
+{
+    import dmangos.world.spells.modifiers : SpellModOp;
+
+    static if (isWotlk)
+    {
+        import dmangos.world.combat.unit : reportAuraCombatOutput;
+
+        if (effective > 0)
+            reportAuraCombatOutput(healer, recipient, cast(uint)effective, healing: true);
+    }
+    const threat = healer.kind == UnitKind.player
+        ? healer.session.spells.spellMod(SpellModOp.threat, spell, effective) : effective;
+    assistThreat(recipient.map, recipient.session.melee.threateners, healer, threat > 0 ? threat : 0, *spell);
 }
 
 /// What changed in `unit`'s fields, to those who see it (the caster's own wait for the end of its cast).
@@ -1287,6 +1310,13 @@ void healMaxHealth(ref Caster caster, const(SpellInfo)* spell, UnitRef target)
     const amount = caster.fields.maxHealth;
     const health = v.health, maxHealth = v.maxHealth;
     v.setHealth(health + amount > maxHealth ? maxHealth : health + amount);
+    static if (isWotlk)
+    {
+        import dmangos.world.combat.unit : reportAuraCombatOutput;
+
+        if (v.health > health)
+            reportAuraCombatOutput(caster.unit, target, v.health - health, healing: true);
+    }
     auto p = caster.character;
     if (p !is null && target.kind == UnitKind.player && target.combatGuid != caster.guid)
         p.pvp.pvpAssisted(target.session);

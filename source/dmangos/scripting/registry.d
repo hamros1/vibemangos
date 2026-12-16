@@ -198,7 +198,7 @@ template KindInfo(ScriptKind kind)
             // Class spells:
             SpellCast, SpellLanded,
             AuraStacked, AuraCancelling, AuraProcced, EffectFailed, SummonMade, DestinationChosen,
-            SpellFinished);
+            SpellFinished, AuraCombatOutput);
         alias Attribute = .spell;
     }
     else static if (kind == ScriptKind.areaTrigger)

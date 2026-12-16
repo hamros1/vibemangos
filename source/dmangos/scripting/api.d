@@ -1440,6 +1440,9 @@ struct SpellRule
 
     /// Also raise AuraEnded when the spell's bearer is a creature that dies.
     bool notifiesOnCreatureDeath;
+
+    /// A dummy aura on a player sees the damage or healing that player produces.
+    bool observesCombatOutput;
 }
 
 /**
