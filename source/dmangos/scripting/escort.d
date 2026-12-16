@@ -1,8 +1,8 @@
 /**
  * An escort: a creature walking its `script_waypoint` path with a player who must keep it alive and
- * stay near. It is a component, not a base class: a script holds an `Escort` among its fields,
- * starts it, and passes it its `MovementDone`s; the framework
- * ticks it with the script. It is plain data, so a creature handed to another node goes on walking
+ * stay near (or one of the player's group). It is a component, not a base class: a script holds an
+ * `Escort` among its fields, starts it, and passes it its `MovementDone`s; the framework ticks it
+ * with the script. It is plain data, so a creature handed to another node goes on walking
  * there (if its movement did not come along, the escort sends it on again).
  */
 module dmangos.scripting.escort;
@@ -70,20 +70,22 @@ struct Escort
         over(me);
     }
 
-    /// Whether the player is still with it: alive and near.
+    /// Whether the player, or another of their group, is still with it: alive and near.
     bool playerNear(ref CreatureContext me)
     {
-        return me.alive(player) && me.distanceTo(player) <= maxDistance;
+        if (me.alive(player) && me.distanceTo(player) <= maxDistance)
+            return true;
+        return me.groupNear(player, maxDistance);
     }
 
     /// Ticked with its script: waits, goes on, and fails when the player is gone.
     void tick(ref CreatureContext me, int ms)
     {
-        if (!active)
+        if (!active || me.inCombat) // (a fight ends first: one fallen in it may be raised)
             return;
         if (!playerNear(me))
             return fail(me);
-        if (me.inCombat || paused)
+        if (paused)
             return;
         if (waiting)
         {

@@ -25,7 +25,7 @@ import dmangos.world.core.scriptworld : ScriptWorld;
 import dmangos.world.core.writebehind : Writer;
 import dmangos.clientversion : isTbc, isWotlk;
 import dmangos.protocol.packet : Packet;
-import dmangos.scripting.api : Spawned;
+import dmangos.scripting.api : CreatureLoaded, Spawned;
 import dmangos.world.character.corpse : Corpse;
 import dmangos.world.cluster.hooks : ClusterHooks;
 import dmangos.world.cluster.servicecheckpoint : RealmServiceCheckpoint;
@@ -46,6 +46,7 @@ import dmangos.world.objects.factory : GameObjectFactory;
 import dmangos.world.objects.spawnindex : SpawnIndex;
 import dmangos.world.objects.traps : Traps;
 import dmangos.world.social.arenaresults : ArenaResults;
+import dmangos.world.spells.difficulty : eachLargerSpell;
 import dmangos.world.spells.summons : Summons;
 static import dmangos.world.objects.updatefields;
 import core.time : Duration, minutes, MonoTime, msecs, seconds;
@@ -732,6 +733,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
         guilds.load(database.loadGuilds());
         guilds.arenaTeams.load(database.loadArenaTeams());
         scripts_ = ScriptRuntime.of!scriptModules();
+        eachLargerSpell(this, &scripts_.alsoServe);
         loadTunables();
         creatureFactory = new CreatureFactory(data, client, calendar, scripts_,
             this, &spawnRandom, &terrain);
@@ -817,18 +819,14 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
         }
         if (m.findObject(makeGuid(HighGuid.unit, spawn.entry, spawn.guid)) !is null)
             return;
-        auto back = creatureFactory.make(spawn);
+        auto back = creatureFactory.make(spawn, 0, m.difficulty);
         if (back is null)
             return;
         back.instanceId = m.instanceId;
         m.addObject(back);
         links.queueLinked(m.id, m.instanceId, back);
         if (auto script = m.instanceId in instanceScripts)
-        {
-            import dmangos.scripting.api : CreatureLoaded, EntityRef;
-
             script.raise(CreatureLoaded(EntityRef(back.guid)));
-        }
     }
 
     /// Spawn `guid`, dead and waiting, is due now.
@@ -1377,13 +1375,15 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
 
     /**
      * Whether `object` keeps its cell of `map` loaded with nobody near: in a dungeon, a game object its script keeps
-     * in its checkpoint; outdoors on a clustered server, a quest's actor that lasts (a timed summon, one whose
+     * in its checkpoint, a creature called for good; outdoors on a clustered server, a quest's actor that lasts (a timed summon, one whose
      * faction a quest changed) or its game object.
      */
     bool keepsIdleObjectLoaded(Map map, MapObject object)
     {
         if (map.instanceId)
         {
+            if (auto creature = cast(Creature) object)
+                return creature.calledForGood;
             auto script = map.instanceId in instanceScripts;
             return script !is null && cast(GameObject) object !is null
                 && script.keepsCheckpoint(EntityRef(object.guid));
@@ -2539,7 +2539,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
             if (auto state = corpse.instanceId in dungeons.instances)
                 state.dead.remove(corpse.spawn.guid);
             map.corpseExpired(corpse);
-            if (auto back = creatureFactory.make(&corpse.spawn))
+            if (auto back = creatureFactory.make(&corpse.spawn, 0, map.difficulty))
             {
                 back.instanceId = corpse.instanceId;
                 map.addObject(back);

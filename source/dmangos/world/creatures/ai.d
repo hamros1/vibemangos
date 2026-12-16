@@ -105,6 +105,9 @@ enum float leashRadius = 30;
 /// Out of combat a creature gets a third of its health back this often.
 enum int regenInterval = 5000;
 
+/// How long after the last blow a passive creature's health starts to come back, in milliseconds.
+private enum int passiveRecoveryDelay = 10_000;
+
 /// Milliseconds between leash checks.
 enum int combatManagerTick = 1200;
 
@@ -146,6 +149,8 @@ final class CreatureAI : Scripted, CreatureHost, ScourgeCampHost
         float[ulong] threat;       // its threat list: who it fights, and how much each has done to it
         bool chaseWalking;         // its script has it walk after its victim
         bool rootedForFight;       // its script holds it in place until the fight ends
+        bool chasedBefore = true;  // whether it chased when this fight began: it does again after it
+        bool swungBefore = true;   // ditto, whether it swung
         bool calledAssistance;     // `m_AlreadyCallAssistance`: once a fight
         Creature[] assistanceReceivers; // the allies called, until the call arrives
         ulong assistanceEnemy;     // whom they are called against
@@ -168,6 +173,7 @@ final class CreatureAI : Scripted, CreatureHost, ScourgeCampHost
         int restoringThreat;       // allow replicas to arrive after their target's region handoff
         int regenTimer;
         int focusTimer;            // until a hunter pet's focus comes back (`regenerateFocus`)
+        int hurtAgo = int.max;     // since it last took damage, in milliseconds
         int manaUsedAgo = int.max; // since it last spent mana (CMaNGOS's `IsUnderLastManaUseEffect`: five seconds)
         Position lastRefresh;      // where it was when its combat timer last started
         Position combatStart;      // where the fight began: it goes back there
@@ -376,7 +382,10 @@ final class CreatureAI : Scripted, CreatureHost, ScourgeCampHost
         if (damage && channelSpell !is null && (channelSpell.casting.channelInterruptFlags & 0x02))
             finishCreatureChannel(Yes.cancelled);
         if (damage)
+        {
+            hurtAgo = 0;
             triggerCombatTimer();
+        }
         if (behaviour)
         {
             // Told before the damage is taken: its health from now to after it.
@@ -506,6 +515,8 @@ final class CreatureAI : Scripted, CreatureHost, ScourgeCampHost
         }
         if (manaUsedAgo < int.max - diff)
             manaUsedAgo += diff;
+        if (hurtAgo < int.max - diff)
+            hurtAgo += diff;
         regenerate(diff);
     }
 
@@ -1011,6 +1022,8 @@ private:
     void enterCombat()
     {
         inCombat_ = true;
+        chasedBefore = combatMovement_;
+        swungBefore = meleeEnabled;
         if (auto meleeMap = remoteMeleeMap())
             meleeMap.trackCreatureCombat(me, fighting: true);
         combatStart = me.position;
@@ -1797,7 +1810,11 @@ private:
             critterFleeing = false;
             me.values.removeFlags!UNIT_FIELD_FLAGS(UnitFlags.fleeing);
         }
-        combatMovement_ = true;
+        if (wasFighting) // what its script changed for the fight
+        {
+            combatMovement_ = chasedBefore;
+            meleeEnabled = swungBefore;
+        }
         facingHeld = false;
         rangedMode_ = rangedModeSet;
         attackDistance_ = attackAngle_ = 0; // its script's chase distance is for one fight
@@ -1869,6 +1886,7 @@ private:
     {
         evadingHome = false;
         evadingAcrossShore = false;
+        me.renewAddonAuras();
         if (script !is null)
             script.reachedHome(this);
         raiseScript(Reset());
@@ -1906,14 +1924,16 @@ private:
     /**
      * Every five seconds (CMaNGOS's `Creature::RegenerateAll`): out of combat a third of its health and of its mana;
      * in combat no health, and a twentieth of its mana unless it spent mana in the last five seconds (CMaNGOS's
-     * `RegeneratePower` for a creature without intellect: a caster keeps casting through a long fight).
+     * `RegeneratePower` for a creature without intellect: a caster keeps casting through a long fight). A passive one
+     * never fights back, so it is never in combat: its health stays down while it is being hurt.
      */
     void regenerate(int diff)
     {
         const health = me.values.health, maximum = me.values.maxHealth;
         const mana = me.values.mana, maxMana = me.values.maxMana;
         const flags = me.template_.regenerateStats;
-        const healthComes = !inCombat_ && health < maximum && (flags & 2);
+        const beaten = react == ReactState.passive && !evadingHome && hurtAgo < passiveRecoveryDelay;
+        const healthComes = !inCombat_ && !beaten && health < maximum && (flags & 2);
         const manaComes = mana < maxMana && (flags & 8) && (!inCombat_ || manaUsedAgo >= regenInterval);
         if (!healthComes && !manaComes)
             return;

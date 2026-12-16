@@ -884,14 +884,19 @@ final class Dungeons
     {
         static if (isWotlk)
         {
+            import std.algorithm.searching : canFind;
             import dmangos.world.instances.scripthost : scriptedEncountersDone;
 
             if (const state = instance in instances)
             {
                 uint mask = scriptedEncountersDone(state.data);
+                // A heroic raid without rows of its own (Icecrown, the Ruby Sanctum) has those of its size.
+                uint listed = state.difficulty;
+                if (!env.clientData.dungeonEncounters.rows.canFind!(r => r.mapId == state.mapId && r.difficulty == listed))
+                    listed &= 1;
                 if (const bosses = state.mapId in env.worldData.encounterCreatureById)
                     foreach (ref row; env.clientData.dungeonEncounters.rows)
-                        if (row.mapId == state.mapId && row.difficulty == state.difficulty && row.bit < 32)
+                        if (row.mapId == state.mapId && row.difficulty == listed && row.bit < 32)
                             if (const boss = row.id in *bosses)
                                 if (entryKilledInInstance(instance, *boss))
                                     mask |= 1u << row.bit;
@@ -986,7 +991,7 @@ final class Dungeons
                         : context.deadCreatures.awaitingRespawn(spawn.guid) || context.loans.creatureOnLoan(spawn.guid))
                     || !context.calendar.creatureInEvents(spawn.guid) || !context.spawner.upInPool(PoolMember.Kind.creature, spawn.guid))
                     continue;
-                if (auto creature = context.creatureFactory.make(spawn))
+                if (auto creature = context.creatureFactory.make(spawn, 0, where.difficulty))
                 {
                     creature.instanceId = instance;
                     where.addObject(creature);

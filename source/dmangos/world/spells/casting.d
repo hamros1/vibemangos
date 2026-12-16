@@ -17,10 +17,6 @@ import dmangos.world.spells : SpellInfo;
 import dmangos.world.combat : Fighter;
 import dmangos.world.objects.movement : Position;
 
-/// `SpellCastResult` (1.12's values, and 2.4.3's: CMaNGOS-tbc `SpellDefines.h`, which inserted 24); `ok` is never sent as
-/// a failure.
-
-/// (3.3.5a renumbered every reason: its client's `SPELL_FAILED_*`, baaronz/decomp Magic/Types.h; training points and
 /// Arcane Missiles channels used by creature AI and creatures casting the player ranks.
 package(dmangos.world) bool isArcaneMissilesChannel(const ref SpellInfo spell)
 {
@@ -31,7 +27,9 @@ package(dmangos.world) bool isArcaneMissilesChannel(const ref SpellInfo spell)
         && spell.casting.applyAuraName[0] == AuraType.periodicTriggerSpell && spell.casting.amplitude[0] > 0;
 }
 
-/// too many skills are gone, its "unknown" instead.)
+/// `SpellCastResult` (1.12's values, and 2.4.3's: CMaNGOS-tbc `SpellDefines.h`, which inserted 24); `ok` is never sent as
+/// a failure. (3.3.5a renumbered every reason: its client's `SPELL_FAILED_*`, baaronz/decomp Magic/Types.h; training
+/// points and too many skills are gone, its "unknown" instead.)
 enum SpellCastResult : ubyte
 {
     noComboPoints = isWotlk ? 0x4E : isTbc ? 0x49 : 0x46, /// "That ability requires combo points"

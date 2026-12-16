@@ -18,6 +18,8 @@ import dmangos.world.objects.movement : Position;
 import dmangos.world.spells : SpellInfo;
 import dmangos.world.spells.aurastate : AuraState, withAuraState;
 import dmangos.world.spells.casting : radius;
+import dmangos.world.spells.difficulty : auraIds;
+import dmangos.world.spells.scriptactions : auraOf;
 import dmangos.world.spells.ids : ImplicitTarget, SpellEffect;
 import std.algorithm.searching : canFind;
 import std.math : cos, PI, sin, sqrt;
@@ -101,8 +103,7 @@ ActionResult wield(Map map, EntityRef creature, ubyte hand, uint item)
 /// The aura of `spell` on `who` keeps `at` for its script; `notHere` if there is none.
 ActionResult setAuraLocation(Map map, EntityRef who, uint spell, Location at)
 {
-    auto auras = map is null ? null : map.unit(who.guid).auraSet;
-    auto aura = auras is null ? null : auras.find(spell);
+    auto aura = auraOf(map, who, spell);
     if (aura is null)
         return ActionResult.notHere;
     aura.scriptSpot = [at.x, at.y, at.z];
@@ -113,8 +114,7 @@ ActionResult setAuraLocation(Map map, EntityRef who, uint spell, Location at)
 /// ditto: the place it keeps; false if none.
 bool auraLocation(Map map, EntityRef who, uint spell, out Location at)
 {
-    auto auras = map is null ? null : map.unit(who.guid).auraSet;
-    auto aura = auras is null ? null : auras.find(spell);
+    auto aura = auraOf(map, who, spell);
     if (aura is null || !aura.hasScriptSpot)
         return false;
     at = Location(aura.scriptSpot[0], aura.scriptSpot[1], aura.scriptSpot[2]);
@@ -125,10 +125,11 @@ bool auraLocation(Map map, EntityRef who, uint spell, out Location at)
 uint auraStacks(Map map, EntityRef who, uint spell)
 {
     auto auras = map is null ? null : map.unit(who.guid).auraSet;
+    const ids = auraIds(map, spell);
     uint most;
     if (auras !is null)
         foreach (aura; auras.list)
-            if (aura.spell.id == spell && aura.stacks > most)
+            if ((aura.spell.id == ids[0] || aura.spell.id == ids[1]) && aura.stacks > most)
                 most = aura.stacks;
     return most;
 }

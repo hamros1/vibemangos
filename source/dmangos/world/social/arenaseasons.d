@@ -183,6 +183,9 @@ struct ArenaSeasons
             warning!"Arena season payout will retry: %s"(error.msg);
             return;
         }
+        // At once: an online winner's next honor save would write the titles it knew over the new ones.
+        world.honorMaintained();
+        noticedPayout = event;
         foreach (id; changedTeams)
             world.guildReloaded(id, arenaTeam: true);
     }

@@ -9,8 +9,16 @@ module dmangos.scripting.schedule;
 
 import core.time : Duration;
 
+/// How many steps a schedule of `E` holds unless told otherwise: all of them, and never fewer than eight.
+private template scheduleCapacity(E)
+{
+    import std.traits : EnumMembers;
+
+    enum size_t scheduleCapacity = EnumMembers!E.length > 8 ? EnumMembers!E.length : 8;
+}
+
 /// See the module documentation. At most `capacity` steps are pending at once.
-struct Schedule(E, size_t capacity = 8) if (is(E == enum))
+struct Schedule(E, size_t capacity = scheduleCapacity!E) if (is(E == enum))
 {
     private static struct Entry
     {

@@ -822,6 +822,8 @@ abstract class MySqlWorldDatabaseBase : WorldDatabase, WriteLedger
                     if (!canWrite())
                         throw new DatabaseException("the item settlement lost its write lease");
                 });
+                if (saved)
+                    forgetSettlement(token);
                 return saved;
             }
             catch (TransactionLost error)
@@ -830,6 +832,17 @@ abstract class MySqlWorldDatabaseBase : WorldDatabase, WriteLedger
                 throw uncertain is null ? error : uncertain;
         }
         throw uncertain;
+    }
+
+    /// Its outcome is known, so nobody asks for the token again. Left behind by a lost connection, it does no harm.
+    private void forgetSettlement(string token)
+    {
+        import dmangos.log : warning;
+
+        try
+            characterDb.execute!"DELETE FROM dmangos_item_settlement WHERE token = ?"(token);
+        catch (DatabaseException error) // (the settlement itself is saved)
+            warning!"cannot clear item settlement %s: %s"(token, error.msg);
     }
 
     override bool settleTrade(string token, const ref InventorySettlement first, const ref InventorySettlement second,

@@ -384,6 +384,7 @@ struct Immunities
     static Immunities of(A)(const ref A auras, uint mechanicMask = 0, uint schoolMask = 0,
         const Immunities base = Immunities.init)
     {
+        import dmangos.world.spells.auras : immuneMechanics;
         import dmangos.world.spells.ids : AuraType;
 
         Immunities m = base;
@@ -399,11 +400,9 @@ struct Immunities
                 {
                 case AuraType.schoolImmunity: m.schools |= misc; break;
                 case AuraType.damageImmunity: m.damage |= misc; break;
-                case AuraType.mechanicImmunity:
-                    if (misc > 0 && misc <= 32)
-                        m.mechanics |= 1u << (misc - 1);
+                case AuraType.mechanicImmunity, AuraType.mechanicImmunityMask:
+                    m.mechanics |= immuneMechanics(*aura.spell, i);
                     break;
-                case AuraType.mechanicImmunityMask: m.mechanics |= misc; break;
                 case AuraType.dispelImmunity:
                     if (misc >= 0 && misc < 32)
                         m.dispels |= 1u << misc;

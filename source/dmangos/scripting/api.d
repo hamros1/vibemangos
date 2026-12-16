@@ -176,6 +176,9 @@ enum UnitFlag : uint
     uninteractible = 0x0200_0000,
 }
 
+/// Plain factions (`FactionTemplate`): hostile to all players, the same but to each other's kind, friendly to all.
+enum Faction : uint { monster = 14, hostile = 16, friendly = 35 }
+
 /// Factions (`FactionTemplate`) escorted creatures take on their way (`FACTION_ESCORT_*`): the
 /// side (alliance, horde, neutral) whose creatures are friendly, and whether those of the surroundings
 /// hostile to them attack them on sight (active) or not (passive).
@@ -342,6 +345,7 @@ interface CreatureHost
     ActionResult hostObjectUsable(EntityRef object, bool usable);
     uint hostEntryOf(EntityRef who);
     void hostGroupQuestEvent(EntityRef player, uint quest);
+    bool hostGroupNear(EntityRef player, float range);
     bool hostLocationOf(EntityRef who, out Location at);
     bool hostSpellDestination(uint spell, out Location at);
     void hostEmoteState(uint emote);
@@ -350,6 +354,7 @@ interface CreatureHost
     void hostScriptedCharm(bool on);
     size_t hostCreaturesNearby(uint entry, float range, EntityRef[] found);
     EntityRef hostOwner();
+    EntityRef hostOwnerOfUnit(EntityRef who);
     uint hostItemCount(EntityRef player, uint item);
     uint hostGiveItem(EntityRef player, uint item, uint count);
     uint hostTakeItem(EntityRef player, uint item, uint count);
@@ -607,7 +612,8 @@ struct CreatureContext
     /// Yards to another entity on its map (seen here, if another node simulates it); infinity if not.
     float distanceTo(EntityRef who) { return host.hostDistanceTo(who); }
 
-    /// Whether a unit is alive (one not here counts as alive: nothing is known of it).
+    /// Whether a unit is alive. One not here is not in a dungeon (it is gone), but counts as alive on a continent,
+    /// where another node may have it; nobody (an empty reference) never is.
     bool alive(EntityRef who) { return host.hostAlive(who); }
 
     /// `AreaExploredOrEventHappens`: the event quest `quest` waits for happened for `player`.
@@ -942,6 +948,9 @@ struct CreatureContext
     /// near it (within 100 yards of the creature).
     void groupQuestEvent(EntityRef player, uint quest) { host.hostGroupQuestEvent(player, quest); }
 
+    /// Whether a living player of `player`'s group, other than `player`, is within `range` of the creature.
+    bool groupNear(EntityRef player, float range) { return host.hostGroupNear(player, range); }
+
     /// Where another unit or object on its map is; false if it is not seen here.
     bool locationOf(EntityRef who, out Location at) { return host.hostLocationOf(who, at); }
 
@@ -968,6 +977,9 @@ struct CreatureContext
 
     /// Whose it is: the player whose pet it is, or whoever summoned it; nothing for a creature of its own.
     @property EntityRef owner() { return host.hostOwner(); }
+
+    /// ditto, of another creature here (who a killer's blow counts for).
+    EntityRef ownerOf(EntityRef who) { return host.hostOwnerOfUnit(who); }
 
     /// How many of `item` a player here carries (its bank not counted).
     uint itemCount(EntityRef player, uint item) { return host.hostItemCount(player, item); }

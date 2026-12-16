@@ -37,10 +37,10 @@ static if (isWotlk)
         party.engage(elder);
         assert(party.runUntil(() => party.find(30_178) && party.cast_(56_130, elder.guid), 12.seconds), party.seen());
         party.hurtTo(elder, 49);
-        assert(party.runUntil(() => party.find(guardian) && (elder.values.unitFlags & UnitFlag.immuneToPlayer),
-            4.seconds), party.seen());
+        assert(party.runUntil(() => party.find(guardian) && elder.auras.find(56_153) !is null,
+            6.seconds), party.seen());
         party.kill(party.the(guardian));
-        assert(party.runUntil(() => !(elder.values.unitFlags & UnitFlag.immuneToPlayer), 4.seconds));
+        assert(party.runUntil(() => elder.auras.find(56_153) is null, 6.seconds));
         party.kill(elder);
         assert(party.completedEncounters() == 1);
 

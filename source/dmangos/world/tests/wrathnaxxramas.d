@@ -38,7 +38,10 @@ static if (isWotlk)
             assert(raid.ask(NaxxEncounter.patchwerk) == EncounterState.inProgress);
             const strike = difficulty ? 59_192 : 28_308;
             assert(raid.runUntil(() => raid.cast_(strike, boss.guid), 7.seconds), raid.seen());
-            assert(!raid.cast_(difficulty ? 28_308 : 59_192, boss.guid), raid.seen());
+            import std.algorithm.searching : canFind;
+
+            assert(!raid.casts.canFind!(c => c.spell == (difficulty ? 28_308 : 59_192) && c.caster == boss.guid),
+                raid.seen());
         }
 
         static immutable uint[] bosses = [15_956, 15_953, 15_952, 15_954, 15_936, 16_011, 16_061, 16_060,

@@ -461,10 +461,22 @@ final class Scene
     // What was seen
     // -----------------------------------------------------------------------------------------------------------
 
-    /// Whether `caster` (any caster: 0) began or cast `spell`.
+    /// Whether `caster` (any caster: 0) began or cast `spell`, or what it is in this difficulty (3.3.5a).
     bool cast_(uint spell, ulong caster = 0)
     {
-        return casts.canFind!(c => c.spell == spell && (caster == 0 || c.caster == caster));
+        import dmangos.world.spells.difficulty : auraIds;
+
+        const ids = auraIds(w.context, map, spell);
+        return casts.canFind!(c => (c.spell == ids[0] || c.spell == ids[1]) && (caster == 0 || c.caster == caster));
+    }
+
+    /// Whether `who` has `spell`'s aura, by what it is in this difficulty too.
+    bool wears(Creature who, uint spell)
+    {
+        import dmangos.world.spells.difficulty : auraIds;
+
+        const ids = auraIds(w.context, map, spell);
+        return who.auras.find(ids[0]) !is null || who.auras.find(ids[1]) !is null;
     }
 
     /// How many times `spell` was cast (gone off) by `caster` (any: 0).

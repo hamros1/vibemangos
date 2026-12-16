@@ -9,6 +9,7 @@ import dmangos.scripting.api : ActionResult, CreatureHost, EntityRef, Location, 
 import dmangos.world.character : Character;
 import dmangos.world.core.map : Map;
 import dmangos.world.spells.auras : Aura;
+import dmangos.world.spells.difficulty : auraIds, hasScriptAura, removeScriptAura;
 import dmangos.world.objects.updatefields;
 
 /// The creature `who` here as a script's host, acting on `map`; null if it is not here.
@@ -172,8 +173,14 @@ ActionResult removeAura(Map map, EntityRef who, uint spell)
     auto unit = map.unit(who.guid);
     if (unit.kind == UnitKind.none)
         return ActionResult.notHere;
-    unit.auraRemovedBy(spell);
+    unit.removeScriptAura(spell);
     return ActionResult.ok;
+}
+
+/// Whether a unit has an aura of `spell`.
+bool hasAura(Map map, EntityRef who, uint spell)
+{
+    return map !is null && map.unit(who.guid).hasScriptAura(spell);
 }
 
 /// How many auras of `spell` a unit has, one from each caster (Magtheridon's Shadow Grasps); 0 if it is not here.
@@ -182,10 +189,11 @@ uint auraCount(Map map, EntityRef who, uint spell)
     if (map is null)
         return 0;
     auto auras = map.unit(who.guid).auraSet;
+    const ids = auraIds(map, spell);
     uint count;
     if (auras !is null)
         foreach (aura; auras.list)
-            count += aura.spell.id == spell;
+            count += aura.spell.id == ids[0] || aura.spell.id == ids[1];
     return count;
 }
 
@@ -193,7 +201,11 @@ uint auraCount(Map map, EntityRef who, uint spell)
 Aura auraOf(Map map, EntityRef who, uint spell)
 {
     auto auras = map is null ? null : map.unit(who.guid).auraSet;
-    return auras is null ? null : auras.find(spell);
+    if (auras is null)
+        return null;
+    const ids = auraIds(map, spell);
+    auto aura = auras.find(ids[0]);
+    return aura is null && ids[1] != ids[0] ? auras.find(ids[1]) : aura;
 }
 
 /// The player `who` here; null for anyone else.
@@ -925,8 +937,7 @@ mixin template SpellScriptActions()
 
     bool hostHasAura(EntityRef who, uint spell)
     {
-        auto map = scriptWorld();
-        return map !is null && map.unit(who.guid).hasAuraOf(spell);
+        return dmangos.world.spells.scriptactions.hasAura(scriptWorld(), who, spell);
     }
 
     ubyte hostRaceOf(EntityRef who)

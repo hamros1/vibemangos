@@ -18,6 +18,7 @@ mixin template CreatureScripting()
     import dmangos.world.creatures.eventai : castTriggered;
     import dmangos.scripting.api : MenuOption, MovementDone, QuestProgress, SpellHost, Waypoint;
     import dmangos.world.spells : SpellInfo;
+    import dmangos.world.spells.difficulty : auraIds;
     import dmangos.world.spells.casting : SpellTargets;
     static import dmangos.world.spells.scriptactions;
 
@@ -48,6 +49,8 @@ mixin template CreatureScripting()
         spellListPaused = 8,
         tauntImmune = 16,
         combatHeld = 32,
+        stoodBefore = 64,  /// it did not chase when the fight began
+        idleBefore = 128,  /// ditto, nor swing
     }
 
     /// Its script: `name` of `runtime` (no script if none serves it).
@@ -125,6 +128,10 @@ mixin template CreatureScripting()
             held |= HeldFlags.tauntImmune;
         if (combatHeld)
             held |= HeldFlags.combatHeld;
+        if (inCombat_ && !chasedBefore)
+            held |= HeldFlags.stoodBefore;
+        if (inCombat_ && !swungBefore)
+            held |= HeldFlags.idleBefore;
         if (held)
             flags |= BehaviourFlags.held;
         w.put(flags);
@@ -157,6 +164,8 @@ mixin template CreatureScripting()
             spellListPaused = (held & HeldFlags.spellListPaused) != 0;
             me.scriptTauntImmune = (held & HeldFlags.tauntImmune) != 0;
             combatHeld = (held & HeldFlags.combatHeld) != 0;
+            chasedBefore = !(held & HeldFlags.stoodBefore);
+            swungBefore = !(held & HeldFlags.idleBefore);
         }
         auto state = ByteReader(r.readBytes(r.read!uint));
         if (scripts_ !is null && state.remaining && !scripts_.load(behaviour, state))
@@ -1034,7 +1043,8 @@ mixin template CreatureScripting()
             return creature.alive;
         if (auto player = world_.unit(who.guid))
             return player.alive;
-        return true;
+        // A dungeon's copy is whole on this node: what is not here is gone. On a continent it may be on another node.
+        return who && !world_.instanceId;
     }
 
     void hostQuestEvent(EntityRef player, uint quest)
@@ -1317,7 +1327,9 @@ mixin template CreatureScripting()
             return ActionResult.notHere;
         if (who.guid != me.guid && !world_.unit(who.guid))
             return ActionResult.notHere;
-        scriptRemoveAura(who.guid, spell);
+        const ids = auraIds(lore, world_, spell);
+        foreach (id; ids[0 .. ids[0] == ids[1] ? 1 : 2])
+            scriptRemoveAura(who.guid, id);
         return ActionResult.ok;
     }
 
@@ -1327,7 +1339,8 @@ mixin template CreatureScripting()
             return ActionResult.notHere;
         if (auto unit = world_.unit(who.guid))
         {
-            unit.auraRemovedBy(spell, me.guid);
+            foreach (id; auraIds(lore, world_, spell))
+                unit.auraRemovedBy(id, me.guid);
             return ActionResult.ok;
         }
         return ActionResult.notHere;
@@ -1341,6 +1354,12 @@ mixin template CreatureScripting()
     }
 
     bool hostHasAura(EntityRef who, uint spell)
+    {
+        const ids = auraIds(lore, world_, spell);
+        return hasAuraOf(who, ids[0]) || (ids[1] != ids[0] && hasAuraOf(who, ids[1]));
+    }
+
+    private bool hasAuraOf(EntityRef who, uint spell)
     {
         if (who.guid == me.guid)
             return me.auras.find(spell) !is null;
@@ -1738,6 +1757,16 @@ mixin template CreatureScripting()
         return 0;
     }
 
+    bool hostGroupNear(EntityRef player, float range)
+    {
+        if (world_ is null || lore is null)
+            return false;
+        foreach (other; world_.playersNear(me.position, range))
+            if (other.combatGuid != player.guid && other.alive && lore.sameGroup(player.guid, other.combatGuid))
+                return true;
+        return false;
+    }
+
     void hostGroupQuestEvent(EntityRef player, uint quest)
     {
         if (world_ is null || lore is null)
@@ -1810,6 +1839,12 @@ mixin template CreatureScripting()
     EntityRef hostOwner()
     {
         return EntityRef(me.petOwner ? me.petOwner : me.summon.summoner);
+    }
+
+    EntityRef hostOwnerOfUnit(EntityRef who)
+    {
+        auto c = world_ is null ? null : world_.creatureAt(who.guid);
+        return c is null || c.ai is null ? EntityRef.init : c.ai.hostOwner();
     }
 
     uint hostItemCount(EntityRef player, uint item)

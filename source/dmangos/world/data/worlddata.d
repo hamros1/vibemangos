@@ -1,11 +1,7 @@
 /**
- * Static game data from the world (`mangos`) database, which has the
- * CMaNGOS-classic schema.
- *
- * Everything is read into memory once at start-up. The `playercreateinfo_*`
- * rows are filtered (playable races and classes, items, spells, skills and
- * action buttons that exist), so a new character starts with exactly what
- * the data means it to.
+ * Static game data from the world database, read into memory once at start-up. The `playercreateinfo_*` rows are
+ * filtered (playable races and classes, items, spells, skills and action buttons that exist), so a new character
+ * starts with exactly what the data means it to.
  */
 module dmangos.world.data.worlddata;
 
@@ -19,6 +15,7 @@ import dmangos.world.data.clientdata : ClientData, GameTables, maskOf, maxSkillS
 import dmangos.world.creatures.eventai : EventAiData;
 import dmangos.world.creatures.pet : PetData;
 import dmangos.world.creatures.dbscripts : DbScriptData;
+import dmangos.world.data.largerspells : loadLargerSpells;
 import dmangos.world.data.worldstateexpression : WorldStateExpressions;
 import dmangos.world.character.reputation : Spillover;
 import dmangos.world.character.achievements : CriterionCondition, loadCriterionConditions;
@@ -721,6 +718,7 @@ final class WorldData
     WorldStateExpressions worldStateExpressions;
     uint[] annoraScorpidSpawns;
     uint[uint][uint] encounterCreatureById, encounterCreatureByWorldState;
+    uint[uint] largerSpells; /// `dmangos.world.data.largerspells`
 
     Formation[uint] formations;                     /// `spawn_group_formation`, by spawn group
     uint[2][uint] formationSlots;                   /// a formation member's spawn -> (its group, its slot)
@@ -1852,6 +1850,7 @@ final class WorldData
         loadQuestPois(world);
         loadAchievementRewards(world);
         criterionConditions = loadCriterionConditions(world);
+        largerSpells = loadLargerSpells(world);
         foreach (row; world.query!"SELECT creature_def_id, spell_id, cast_flags, user_type FROM spell_click"())
             spellClicks.require(row.get!uint(0), null) ~= [row.get!uint(1), row.get!uint(2), row.get!uint(3)];
     }

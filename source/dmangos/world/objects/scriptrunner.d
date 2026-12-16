@@ -12,6 +12,7 @@ import dmangos.world.objects.movement : Position;
 import dmangos.world.events.wareffort : WarEffort, WarEffortHost;
 import dmangos.world.session.opcodes : ChatType, Language, Opcode;
 import dmangos.world.core.map : Map;
+import dmangos.world.spells.difficulty : hasScriptAura;
 import dmangos.world.creatures.npcdata : BroadcastText;
 import dmangos.scripting.api : ActionResult, EntityRef, GameObjectHost, Location, MenuOption, QuestProgress, Waypoint;
 import dmangos.world.core.context : WorldContext;
@@ -316,7 +317,7 @@ final class ObjectScripts
 
         bool hostHasAura(EntityRef who, uint spell)
         {
-            return map.unit(who.guid).hasAuraOf(spell);
+            return map.unit(who.guid).hasScriptAura(spell);
         }
 
         uint hostRandom(uint below)

@@ -130,9 +130,9 @@ static if (isWotlk)
             assert(party.runUntil(() => findAll(party, [34_942u, 35_045, 35_052]).length == 1, 6.seconds),
                 "Paletress did not summon a memory");
             auto summoned = findAll(party, [34_942u, 35_045, 35_052])[0];
-            assert(argent.values.unitFlags & UnitFlag.immuneToPlayer);
+            assert(argent.auras.find(66_515) !is null && argent.ai.inCombat);
             party.kill(summoned);
-            assert(party.runUntil(() => !(argent.values.unitFlags & UnitFlag.immuneToPlayer), 5.seconds), party.seen());
+            assert(party.runUntil(() => argent.auras.find(66_515) is null, 5.seconds), party.seen());
         }
         party.kill(argent);
         assert(party.runUntil(() => party.ask(standings) == 3, 4.seconds), party.savedData());

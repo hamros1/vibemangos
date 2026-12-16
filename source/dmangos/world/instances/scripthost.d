@@ -18,6 +18,7 @@ import dmangos.world.objects.gameobject : GameObject;
 import dmangos.world.objects.instancefleet : InstanceVessel;
 import dmangos.world.data.clientdata : ClientData;
 import dmangos.world.core.map : Map, MapObject;
+import dmangos.world.spells.difficulty : hasScriptAura, removeScriptAura;
 import dmangos.world.cluster.migration : Migrant, MigrantKind, decodeBundle, encodeBundle;
 
 /// What `instance.data` starts with when a dungeon script wrote it.
@@ -1172,7 +1173,7 @@ final class InstanceScript : InstanceHost
             auto unit = map.unit(creature.guid);
             if (!unit)
                 return ActionResult.notHere;
-            unit.auraRemovedBy(spell);
+            unit.removeScriptAura(spell);
             return ActionResult.ok;
         }
         auto c = creatureOf(creature);
@@ -1399,9 +1400,9 @@ final class InstanceScript : InstanceHost
     {
         if (creature.isPlayer && map !is null)
             if (auto unit = map.unit(creature.guid))
-                return unit.alive && unit.auraSet.find(spell) !is null;
+                return unit.alive && unit.hasScriptAura(spell);
         auto c = creatureOf(creature);
-        return c !is null && c.alive && c.auras.find(spell) !is null;
+        return c !is null && c.alive && c.ai.hostHasAura(creature, spell);
     }
 
     ActionResult hostZoneCombat(EntityRef creature)

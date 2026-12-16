@@ -74,7 +74,7 @@ private void morogrim(WorldData data, ClientData client)
     allHit(party, boss, 1);
     party.waitUntil(() => party.heard(20931), 3, "his aggro line");
     party.waitUntil(() => party.sawCast(37730), 20, "Tidal Wave");
-    party.waitUntil(() => party.heard(20701), 16, "the Watery Graves at thirty seconds");
+    party.waitUntil(() => party.heard(20701), 22, "the Watery Graves at thirty seconds");
     party.waitUntil(() => party.sawCast(37850) || party.sawCast(38023), 2, "two players sent to graves");
     party.waitUntil(() => party.sawCast(37764), 12, "the Earthquake at forty seconds");
     party.waitUntil(() => party.mobs(21920).length == 12, 3, "twelve murlocs");

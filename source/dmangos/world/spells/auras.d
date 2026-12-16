@@ -244,6 +244,74 @@ bool hiddenTargetDebuff(const ref SpellInfo spell)
     }
 }
 
+/**
+ * The mechanics (`1 << (id - 1)`) effect `i` of `spell`'s aura makes immune. An immunity to charm alone that purges is
+ * the PvP trinket's (42292, Every Man for Himself, the Medallion of Immunity, Bullheaded): "removes all movement
+ * impairing effects and all effects which cause loss of control", which its data does not list.
+ */
+uint immuneMechanics(const ref SpellInfo spell, size_t i)
+{
+    enum uint purges = 0x8000; // SPELL_ATTR_EX_IMMUNITY_PURGES_EFFECT
+    enum int charm = 1;
+    // Charm, disorient, fear, root, sleep, snare, stun, freeze, knockout, polymorph, banish, shackle, turn, horror, daze,
+    // sap (SpellMechanic.dbc)
+    enum uint lossOfControl = {
+        uint mask;
+        foreach (id; [1, 2, 5, 7, 10, 11, 12, 13, 14, 17, 18, 20, 23, 24, 27, 30])
+            mask |= 1u << (id - 1);
+        return mask;
+    }();
+
+    const misc = spell.miscValue[i];
+    switch (spell.casting.applyAuraName[i])
+    {
+    case AuraType.mechanicImmunityMask:
+        return cast(uint) misc;
+    case AuraType.mechanicImmunity:
+        bool alone = (spell.attributesEx & purges) && misc == charm;
+        foreach (j; 0 .. 3)
+            alone &= j == i || spell.casting.applyAuraName[j] != AuraType.mechanicImmunity;
+        return alone ? lossOfControl : misc > 0 && misc <= 32 ? 1u << (misc - 1) : 0;
+    default:
+        return 0;
+    }
+}
+
+/// Whether `mine`, an immunity to mechanics just taken, ends `other` on the same unit: it purges, and `other` has one.
+bool purgedBy(const Aura other, const Aura mine)
+{
+    enum uint purges = 0x8000; // SPELL_ATTR_EX_IMMUNITY_PURGES_EFFECT
+    // (and Improved Sprint's, 30918, which is there only to "remove all movement impairing effects")
+    enum uint improvedSprintPurge = 30_918;
+    if (other is mine || other.passive || !((mine.spell.attributesEx & purges) || mine.spell.id == improvedSprintPurge))
+        return false;
+    uint mask;
+    foreach (i; 0 .. 3)
+        if (mine.effects & (1 << i))
+            mask |= immuneMechanics(*mine.spell, i);
+    bool named(uint mechanic) { return mechanic && mechanic <= 32 && (mask & (1u << (mechanic - 1))); }
+    if (named(other.spell.casting.mechanic))
+        return true;
+    foreach (j; 0 .. 3)
+        if ((other.effects & (1 << j)) && named(other.spell.casting.effectMechanic[j]))
+            return true;
+    return false;
+}
+
+unittest
+{
+    SpellInfo trinket;
+    trinket.attributesEx = 0x8000;
+    trinket.casting.applyAuraName[0] = AuraType.mechanicImmunity;
+    trinket.miscValue[0] = 1;
+    const all = immuneMechanics(trinket, 0);
+    assert((all & (1 << 11)) && (all & (1 << 6)) && (all & 1) && !(all & (1 << 14)), "stun, root, charm; not bleeding");
+    // Will of the Forsaken names its own three.
+    trinket.casting.applyAuraName[1] = AuraType.mechanicImmunity;
+    trinket.miscValue[1] = 5;
+    assert(immuneMechanics(trinket, 0) == 1 && immuneMechanics(trinket, 1) == 1 << 4);
+}
+
 /// One spell's aura on a unit, with each of its aura effects.
 final class Aura
 {

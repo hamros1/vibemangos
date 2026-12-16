@@ -855,30 +855,14 @@ package(dmangos.world):
      * server handles.
      */
     /// A mechanic's immunity that purges, applied: the player's auras of that mechanic go (`auraEffects`).
-    private void purgeMechanics(Aura aura, size_t i, bool apply)
+    private void purgeMechanics(Aura aura, bool apply)
     {
-        enum uint immunityPurgesEffect = 0x00008000; // SPELL_ATTR_EX_IMMUNITY_PURGES_EFFECT
-        // (and Improved Sprint's, 30918, which is there only to "remove all movement impairing effects")
-        enum uint improvedSprintPurge = 30918;
-        if (apply && ((aura.spell.attributesEx & immunityPurgesEffect) || aura.spell.id == improvedSprintPurge))
-        {
-            const misc = aura.misc(i);
-            const mask = aura.type(i) == AuraType.mechanicImmunity
-                ? (misc > 0 && misc <= 32 ? 1u << (misc - 1) : 0) : cast(uint) misc;
-            bool hasMechanic(const Aura other)
-            {
-                static bool inMask(uint mechanic, uint mask) { return mechanic && mechanic <= 32 && (mask & (1u << (mechanic - 1))); }
-                if (inMask(other.spell.casting.mechanic, mask))
-                    return true;
-                foreach (j; 0 .. 3)
-                    if ((other.effects & (1 << j)) && inMask(other.spell.casting.effectMechanic[j], mask))
-                        return true;
-                return false;
-            }
+        import dmangos.world.spells.auras : purgedBy;
+
+        if (apply)
             foreach (other; me.state.auras.list.dup)
-                if (other !is aura && !other.passive && hasMechanic(other))
+                if (other.purgedBy(aura))
                     removeAura(other);
-        }
     }
 
     /// 3.3.5a's Intervene on it (aura 231): "reducing their total threat by $59667s1%" (59667's -10), with each
@@ -964,7 +948,7 @@ package(dmangos.world):
             // A mechanic's immunity that purges (Berserker Rage and fear, Blessing of Freedom and roots): the
             // player's auras of that mechanic go (CMaNGOS's `RemoveAurasAtMechanicImmunity`).
             case AuraType.mechanicImmunity, AuraType.mechanicImmunityMask:
-                purgeMechanics(aura, i, apply);
+                purgeMechanics(aura, apply);
                 break;
             case AuraType.retainComboPoints: // Premeditation ran out: its combo points with it
                 if (!apply)

@@ -673,6 +673,22 @@ final class ScriptRuntime
         return SpellRule(id);
     }
 
+    /// Spell `other` is `id` as another difficulty has it: what the modules say of `id`, and the script serving it,
+    /// hold for `other` too, unless something names that one itself.
+    void alsoServe(uint id, uint other)
+    {
+        if (other !in rules)
+            if (const found = id in rules)
+            {
+                SpellRule copied = *found;
+                copied.spell = other;
+                rules[other] = copied;
+            }
+        if (other !in spellsById)
+            if (const name = id in spellsById)
+                spellsById[other] = *name;
+    }
+
     /// The name of the spell script serving spell `id` by id (`spellIds`); null if none.
     string spellScriptById(uint id) const
     {

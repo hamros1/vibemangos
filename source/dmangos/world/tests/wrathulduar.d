@@ -126,7 +126,7 @@ static if (isWotlk)
         raid.engage(boss);
         assert(raid.runUntil(() => boss.position.z < 430, 3.seconds), "Thorim stayed on his balcony");
         raid.moveHeroes(boss.position);
-        assert(raid.runUntil(() => raid.cast_(mode ? 64_215 : 62_131, boss.guid), 16.seconds), raid.seen());
+        assert(raid.runUntil(() => raid.cast_(mode ? 64_390 : 62_131, boss.guid), 16.seconds), raid.seen());
         assert(raid.all(33_196).length == 1, "Sif left during Thorim's hard mode");
         raid.kill(boss);
         assert(raid.runUntil(() => raid.ask(thorimState) == EncounterState.done, 3.seconds));
@@ -685,7 +685,7 @@ static if (isWotlk)
         assert(caster.loot is null && finalMember.auras.find(61_920) !is null);
         raid.kill(runemaster);
         assert(runemaster.loot is null && finalMember.auras.find(61_920).stacks == 2);
-        assert(raid.runUntil(() => raid.cast_(mode ? 64_637 : 61_888, finalMember.guid), 12.seconds), raid.seen());
+        assert(raid.runUntil(() => raid.cast_(mode ? 61_888 : 64_637, finalMember.guid), 12.seconds), raid.seen());
         raid.kill(finalMember);
         assert(raid.ask(assembly) == EncounterState.done && finalMember.loot !is null);
         assert(raid.completedEncounters() & (1u << 4), "the Assembly clear did not record its encounter credit");

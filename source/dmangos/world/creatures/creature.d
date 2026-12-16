@@ -16,7 +16,7 @@ import dmangos.world.creatures.pet : PetState;
 
 import dmangos.world.combat : Fighter;
 import dmangos.world.combat.unit : UnitRef;
-import dmangos.world.spells.auras : AuraSet, AuraTick, Aura, AuraType;
+import dmangos.world.spells.auras : AuraSet, AuraTick, Aura, AuraType, purgedBy;
 import dmangos.world.character.loot : Loot, LootItem;
 import dmangos.world.creatures.ai : CreatureAI;
 import dmangos.world.core.map : Map;
@@ -675,6 +675,9 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
     immutable(uint)[] addonAuras;
     private bool addonAurasDue;
 
+    /// Its addon's auras anew at its next tick: an evade took them (CMaNGOS loads the addon again then).
+    package(dmangos.world) void renewAddonAuras() { addonAurasDue = addonAuras.length > 0; }
+
     private void castAddonAuras()
     {
         addonAurasDue = false;
@@ -800,6 +803,10 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
 
     /// A pet's owner (a player's guid); 0 for any other creature.
     ulong petOwner;
+
+    /// Called by a script or spell with no time limit (a boss, a wave), and alive: nothing would call it again, and
+    /// its cell's spawns do not bring it back, so it stays until it dies or its dungeon copy goes.
+    @property bool calledForGood() const { return alive && summon.type != TempSpawnType.none && !summon.timed; }
     ulong totemOwner;           /// a totem's owner (0: not a totem)
     ulong guardianOwner;        /// a guardian's owner (`dmangos.world.creatures.guardians`; 0: not a guardian)
     ulong charmSequence;        /// replies to swings sent before this charm no longer apply
@@ -1164,6 +1171,10 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
         static if (isWotlk)
             if (isNew && applied.has(AuraType.mirrorImage))
                 mirrorCaster(applied);
+        if (isNew && (applied.has(AuraType.mechanicImmunity) || applied.has(AuraType.mechanicImmunityMask)))
+            foreach (other; auras.list.dup)
+                if (other.purgedBy(applied))
+                    loseAura(other);
         if (isNew && (applied.has(AuraType.transform) || applied.has(AuraType.mirrorImage)))
             refreshLook();
         refreshAuraStats(); // its armor, resistances and attack power at once (Sunder Armor's next blow)

@@ -227,4 +227,12 @@ stage "a 2.4.3 client logs into the 2.4.3 world server (tools/harness/tbc-login.
 sh "$REPO/tools/harness/tbc-login.sh" || exit 1
 stage "a 3.3.5a client logs into the 3.3.5a world server (tools/harness/tbc-login.sh wotlk: groundwork, on the 3.3.5a data)"
 sh "$REPO/tools/harness/tbc-login.sh" wotlk || exit 1
+stage "the 3.3.5a encounters and quests play through (tools/harness/wrath-smoke.sh; skipped without the 3.3.5a data)"
+if [ -d "$WOTLK_CLIENT_DATA/dbc" ]; then
+    # (without the real data its tests return at once)
+    DMANGOS_REAL_DATA="$WOTLK_CLIENT_DATA|$MYSQL_LIB|$(db_info wotlkworld)" \
+        bash "$REPO/tools/harness/wrath-smoke.sh" > "$H/wrath-smoke.log" 2>&1 \
+        || { tail -n 40 "$H/wrath-smoke.log"; echo "FAIL: a 3.3.5a test"; exit 1; }
+    grep "modules passed unittests" "$H/wrath-smoke.log"
+fi
 echo "PASS in $(( $(date +%s) - started )) s"

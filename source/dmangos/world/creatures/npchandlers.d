@@ -163,6 +163,7 @@ package(dmangos.world):
     package(dmangos.world) GossipItem[] gossipItems;
     uint[] scriptGossipActions; // the menu shown is a script's: its options' actions
     package(dmangos.world) bool scriptGossipShown;
+    package(dmangos.world) ulong scriptGossipFrom; // whose menu it is: a choice sent to another one is dropped
     ulong assaultGossipSource;
     enum uint assaultGossipBase = 0x10000;
     /// 1.12's and 2.4.3's dual specialization options (`dual_spec_level`): buy it, switch to the other group.
@@ -358,6 +359,8 @@ package(dmangos.world):
                 // A menu the script built: the option's action is the script's to act on.
                 if (scriptGossipShown)
                 {
+                    if (scriptGossipFrom != request.guid)
+                        return;
                     if (request.option < scriptGossipActions.length)
                         scripted.ai.raiseFrom(GossipSelect(EntityRef(me.state.guid), 0, request.option,
                             scriptGossipActions[request.option]));
@@ -686,6 +689,7 @@ package(dmangos.world):
             scriptGossipActions ~= o.action;
         }
         scriptGossipShown = true;
+        scriptGossipFrom = go !is null ? go.guid : creature.guid;
         me.quests.questMenu = null;
         ServerGossipMessage message;
         if (go !is null) // a game object's: its text, no quests (`go_manaforge_control_console`)

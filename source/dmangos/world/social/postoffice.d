@@ -161,7 +161,14 @@ final class PostOffice
         {
             AuctionSettlement settlement;
             settlement.expected = a;
-            if (a.bid)
+            const lost = a.itemGuid && env.worldDatabase.looseItem(a.itemGuid).isNull;
+            if (lost) // nothing to hand over: the auction closes, a bidder's gold goes back
+            {
+                warning!"expired auction %s: its item %s is missing"(a.id, a.itemGuid);
+                if (a.bid)
+                    prepareAuctionMail(settlement, a.bidder, a, AuctionMail.cancelledToBidder, a.bid, No.withItem);
+            }
+            else if (a.bid)
                 prepareAuctionSale(settlement, a);
             else
                 prepareAuctionMail(settlement, a.owner, a, AuctionMail.expired, 0, Yes.withItem);
@@ -175,7 +182,12 @@ final class PostOffice
                 warning!"cannot settle expired auction %s: %s"(a.id, error.msg);
                 continue;
             }
-            if (a.bid)
+            if (lost)
+            {
+                if (a.bid)
+                    outbidRefundCommitted(a);
+            }
+            else if (a.bid)
                 auctionSoldCommitted(a);
             else
                 players.deliverTo(a.owner, ownerNotification(a, sold: false));

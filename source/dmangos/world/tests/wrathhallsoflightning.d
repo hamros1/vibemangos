@@ -65,11 +65,11 @@ static if (isWotlk)
         waitMask(party, 7);
 
         auto keeper = pull(party, loken);
-        assert(party.runUntil(() => keeper.auras.find(52_961) !is null && party.cast_(52_942, keeper.guid),
+        assert(party.runUntil(() => party.wears(keeper, 52_961) && party.cast_(52_942, keeper.guid),
             8.seconds), party.seen());
-        assert(party.runUntil(() => party.cast_(52_960, keeper.guid) && keeper.auras.find(52_961) is null,
+        assert(party.runUntil(() => party.cast_(52_960, keeper.guid) && !party.wears(keeper, 52_961),
             22.seconds), party.seen());
-        assert(party.runUntil(() => keeper.auras.find(52_961) !is null, 8.seconds),
+        assert(party.runUntil(() => party.wears(keeper, 52_961), 8.seconds),
             "Loken's shockwave did not resume after Lightning Nova");
         party.kill(keeper);
         waitMask(party, 15);

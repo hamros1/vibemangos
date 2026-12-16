@@ -7,7 +7,8 @@ cd "$REPO"
 output="$BUILD/wrath-smoke"
 mkdir -p "$output"
 with_build_lock make -s -C thirdparty
-mapfile -t sources < <(rg --files source -g '*.d' -g '!**/main.d' -g '!**/world/tests/**' -g '!**/testrunner.d' | sort)
+mapfile -t sources < <(find source -name '*.d' ! -name main.d ! -name testrunner.d ! -path '*/world/tests/*' | sort)
+[ "${#sources[@]}" -gt 0 ] || { echo "no sources found" >&2; exit 1; }
 flags=(-version=Have_dmangos -version=ClientWotlk -Isource)
 smoke_modules=(wrathbasics wrathnaxxramas wrathicecrown wrathgunship wrathplagueworks wrathcrimsonhall wrathfrostwing
                wrathfrozenthrone wrathulduar wrathtrial wrathobsidian wratheye wrathvault wrathruby wrathonyxia

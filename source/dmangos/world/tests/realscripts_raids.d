@@ -1876,6 +1876,7 @@ unittest
         return;
     import dmangos.scripting.api : EncounterState;
     import dmangos.content.templeofahnqiraj;
+    import dmangos.content.templeofahnqiraj_ouro;
 
     const b = Boss("Ouro", 531, npcOuroSpawner, Aq40Encounter.ouro, [npcOuroSpawner], null);
     Scene s;

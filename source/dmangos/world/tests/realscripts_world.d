@@ -417,10 +417,18 @@ string runEscort(const EscortCase c, bool leave, out long ms, bool only = false)
         {
             s.run(3.seconds);
             s.stayWith = null;
-            auto far = npc.position;
-            far.x += 80;
-            s.moveHero(0, far);
-            const failed = s.runUntil(() => s.questState(c.quest) == QuestState.failed, 30.seconds);
+            // A fight ends before an escort gives up: what attacks it is slain, and the player keeps away from it (one
+            // that fights the player runs after them, until it gives up).
+            const failed = s.runUntil(() {
+                if (Scene.distance(s.hero.position, npc.position) < 75)
+                {
+                    auto far = npc.position;
+                    far.x += 80;
+                    s.moveHero(0, far);
+                }
+                s.killAttackers(npc);
+                return s.questState(c.quest) == QuestState.failed;
+            }, 60.seconds);
             ms = s.elapsedMs;
             return failed ? "" : format!"left 80 yards behind, the quest is %s"(s.questState(c.quest));
         }

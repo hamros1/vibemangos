@@ -10,6 +10,7 @@ import std.typecons : Flag, No, Yes;
 import dmangos.world.character.player : DeathState;
 import dmangos.world.core.map : Map;
 import dmangos.world.spells.auras : Aura;
+import dmangos.world.spells.difficulty : hasScriptAura, removeScriptAura;
 static import dmangos.world.spells.scriptactions;
 import dmangos.world.spells.modifiers : SpellModOp;
 
@@ -456,7 +457,7 @@ final class ScriptHooks
             auto unit = me.map.unit(who.guid);
             if (!unit)
                 return ActionResult.notHere;
-            unit.auraRemovedBy(spell);
+            unit.removeScriptAura(spell);
             return ActionResult.ok;
         }
 
@@ -788,7 +789,7 @@ final class ScriptHooks
         if (me.map is null)
             return false;
         auto unit = me.map.unit(who.guid);
-        return unit && unit.hasAuraOf(spell);
+        return unit && unit.hasScriptAura(spell);
     }
 
     EntityRef hostCreatureNear(uint entry, Location at, float range)
