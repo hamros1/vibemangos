@@ -270,7 +270,7 @@ Packet periodicAuraLog(ulong target, const Aura aura, size_t i, uint amount, uin
         static if (isWotlk) // overhealing, absorbed; not critical
         {
             w.put(0u);
-            w.put(0u);
+            w.put(absorbed);
             w.put(ubyte(0));
         }
         break;

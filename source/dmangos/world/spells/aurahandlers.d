@@ -1832,16 +1832,16 @@ package(dmangos.world):
             return;
         ref v = me.state.values;
         const amount = aura.amount[i] > 0 ? aura.amount[i] * cast(int) aura.stacks : 0; // (one stack's amount)
-        uint healed;
+        uint healed, healingAbsorbed;
         switch (tickKind(aura, i))
         {
         case AuraType.periodicHeal:
             healed = foreverDecline(aura, i, me.state.auras.healingTaken(amount, aura.spell.casting.school));
             revitalized(aura); // (3.3.5a's)
-            if (isWotlk) // (and its priest's Test of Faith, at this player's health as it ticks)
-                if (auto healer = cast(Character) me.map.find(aura.caster))
-                    if (healer.state !is null)
-                        healed = cast(uint) healer.classRules.testOfFaith(me.unit, cast(int) healed);
+            if (auto healer = isWotlk ? cast(Character) me.map.find(aura.caster) : null) // Test of Faith
+                if (healer.state !is null)
+                    healed = cast(uint) healer.classRules.testOfFaith(me.unit, cast(int) healed);
+            healingAbsorbed = me.unit.absorbHealing(aura.spell.casting.school, healed);
             break;
         case AuraType.modRegen:
             healed = amount;
@@ -1941,11 +1941,11 @@ package(dmangos.world):
                 if (healer.kind == UnitKind.player)
                     healer.session.classRules.classHealed(aura.spell, me.unit);
         const health = v.health, maxHealth = v.maxHealth;
-        if (health >= maxHealth)
+        if (health >= maxHealth && !healingAbsorbed)
             return;
         v.setHealth(health + healed > maxHealth ? maxHealth : health + healed);
         if (aura.type(i) != AuraType.modRegen) // food shows no log
-            periodicLog(me.state.guid, aura, i, healed, 0);
+            periodicLog(me.state.guid, aura, i, healed, 0, healingAbsorbed);
         if (aura.type(i) == AuraType.periodicHeal)
             healedOverTime(aura, health + healed > maxHealth ? maxHealth - health : healed);
     }

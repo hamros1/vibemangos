@@ -410,6 +410,43 @@ struct UnitRef
         return absorbed;
     }
 
+    /// Costs the spell's recipient whatever its healing absorbs can still take.
+    package(dmangos.world) uint absorbHealing(uint school, ref uint healing)
+    {
+        static if (!isWotlk)
+            return 0;
+        else
+        {
+            import std.algorithm.comparison : min;
+            import dmangos.world.spells.auras : AuraType;
+
+            const before = healing;
+            Aura[] spent;
+            foreach (aura; auraSet.list)
+            {
+                foreach (i; 0 .. 3)
+                {
+                    if (!(aura.effects & (1u << i)) || aura.type(i) != AuraType.modHealAbsorb
+                        || !(aura.misc(i) & (1u << school)) || aura.amount[i] <= 0)
+                        continue;
+                    const used = min(healing, cast(uint)aura.amount[i]);
+                    healing -= used;
+                    aura.amount[i] -= cast(int)used;
+                    if (aura.amount[i] == 0)
+                    {
+                        spent ~= aura;
+                        break;
+                    }
+                }
+                if (!healing)
+                    break;
+            }
+            foreach (aura; spent)
+                auraRemovedBy(aura.spell.id, aura.caster);
+            return before - healing;
+        }
+    }
+
     /// 3.3.5a's `SPELL_AURA_MOD_TARGET_ABSORB_SCHOOL` (194: Sanctified Wrath's "bypasses damage reduction effects")
     /// of `attacker`: the part of its `damage` of `school` no shield takes.
     private uint absorbPassedBy(ulong attacker, uint school, uint damage)

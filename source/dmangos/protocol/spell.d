@@ -298,17 +298,17 @@ Packet nonMeleeDamageLog(ulong target, ulong attacker, uint spell, uint damage, 
 }
 
 /// `SMSG_SPELLHEALLOG`
-Packet healLog(ulong target, ulong caster, uint spell, uint amount, bool crit)
+Packet healLog(ulong target, ulong caster, uint spell, uint amount, bool crit, uint absorbed = 0)
 {
     ByteWriter w;
     w.putPackedGuid(target);
     w.putPackedGuid(caster);
     w.put(spell);
     w.put(amount);
-    static if (isWotlk) // overhealing and absorbed, none told (`HandleSpellHealLog`, baaronz/decomp)
+    static if (isWotlk) // overhealing and absorbed (`HandleSpellHealLog`, baaronz/decomp)
     {
         w.put(0u);
-        w.put(0u);
+        w.put(absorbed);
     }
     w.put(ubyte(crit));
     static if (isTbc)

@@ -15,6 +15,7 @@ import dmangos.protocol.combat : periodicAuraLog;
 import dmangos.world.creatures.pet : PetState;
 
 import dmangos.world.combat : Fighter;
+import dmangos.world.combat.unit : UnitRef;
 import dmangos.world.spells.auras : AuraSet, AuraTick, Aura, AuraType;
 import dmangos.world.character.loot : Loot, LootItem;
 import dmangos.world.creatures.ai : CreatureAI;
@@ -1354,7 +1355,7 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
 
         const amount = aura.amount[i] > 0 ? aura.amount[i] : 0;
         const type = aura.type(i);
-        uint power = 0, gained;
+        uint power = 0, gained, healingAbsorbed;
         switch (type)
         {
         case AuraType.periodicHeal, AuraType.obsModHealth:
@@ -1362,9 +1363,10 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
             const health = values.health, top = values.maxHealth;
             uint heal = type == AuraType.obsModHealth ? cast(uint)(ulong(top) * amount / 100)
                 : auras.healingTaken(amount, aura.spell.casting.school);
+            if (type == AuraType.periodicHeal)
+                healingAbsorbed = UnitRef.of(this, map).absorbHealing(aura.spell.casting.school, heal);
             gained = health + heal > top ? top - health : heal;
             values.setHealth(health + gained);
-            heal = gained;
             break;
         }
         case AuraType.obsModMana, AuraType.periodicEnergize:
@@ -1381,7 +1383,7 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
         default:
             return;
         }
-        map.sendToObservers(guid, periodicAuraLog(guid, aura, i, gained, power));
+        map.sendToObservers(guid, periodicAuraLog(guid, aura, i, gained, power, healingAbsorbed));
         map.flushCreature(this);
     }
 

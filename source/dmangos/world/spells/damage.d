@@ -960,12 +960,15 @@ uint rollHealing(ref Caster caster, const(SpellInfo)* spell, int value, out bool
 }
 
 /// Apply the recipient's healing modifiers and health cap. Returns the amount for the heal log.
-uint applyHealAmount(const(SpellInfo)* spell, UnitRef target, uint amount, out uint restored)
+uint applyHealAmount(const(SpellInfo)* spell, UnitRef target, uint amount, out uint restored, uint* absorbed = null)
 {
     import std.algorithm.comparison : min;
     import dmangos.world.objects.updatefields : UNIT_FIELD_HEALTH, UNIT_FIELD_MAXHEALTH;
 
-    const taken = target.auraSet.healingTaken(amount, spell.casting.school);
+    uint taken = target.auraSet.healingTaken(amount, spell.casting.school);
+    const spent = target.absorbHealing(spell.casting.school, taken);
+    if (absorbed !is null)
+        *absorbed = spent;
     auto fields = target.fields;
     const health = fields.health, maxHealth = fields.maxHealth;
     if (health < maxHealth)
@@ -1016,12 +1019,12 @@ uint spellHeal(ref Caster caster, const(SpellInfo)* spell, UnitRef target, int v
                 direct: how.bounce.index == 0));
         }
     }
-    uint healed;
-    const amount = applyHealAmount(spell, target, rolled, healed);
+    uint healed, absorbed;
+    const amount = applyHealAmount(spell, target, rolled, healed, &absorbed);
     if (healed && target.creature !is null && target.creature.ai !is null)
         target.creature.ai.healedBy(spell.id, healed);
     caster.sendAround(healLog(target: target.combatGuid, caster: caster.guid, spell.id, amount,
-        crit));
+        crit, absorbed));
     flushUnit(caster, target);
     if (how.plain)
         return healed;

@@ -564,7 +564,7 @@ enum AuraType : uint
     n298 = 298,
     n299 = 299,
     shareDamagePercent = 300, /// 3.3.5a: its caster takes a share of the holder's damage (Blood Mirror).
-    n301 = 301,
+    modHealAbsorb = 301, /// 3.3.5a: a healing shield that lasts until it absorbs its full amount.
     n302 = 302,
     n303 = 303,
     n304 = 304,
