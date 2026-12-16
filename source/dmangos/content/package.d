@@ -210,7 +210,12 @@ static import dmangos.content.boreantundra_traps;
 static import dmangos.content.boreantundra_questspells;
 static import dmangos.content.howlingfjord_ring;
 static import dmangos.content.dragonblight_wyrmrest;
+static import dmangos.content.dragonblight_dragonqueen;
+static import dmangos.content.dragonblight_eligor;
+static import dmangos.content.grizzlyhills_camps;
 static import dmangos.content.grizzlyhills_emily;
+static import dmangos.content.grizzlyhills_outhouse;
+static import dmangos.content.grizzlyhills_warhead;
 static import dmangos.content.zuldrak_recruits;
 static import dmangos.content.zuldrak_alchemist;
 static import dmangos.content.sholazar_taste_test;
@@ -365,7 +370,9 @@ alias scriptModules = AliasSeq!(tbcInstances, dmangos.content.scourgeinvasion, d
     dmangos.content.boreantundra_rites, dmangos.content.boreantundra_traps,
     dmangos.content.boreantundra_questspells, dmangos.content.howlingfjord_ring,
     dmangos.content.dragonblight_wyrmrest,
-    dmangos.content.grizzlyhills_emily,
+    dmangos.content.dragonblight_dragonqueen, dmangos.content.dragonblight_eligor,
+    dmangos.content.grizzlyhills_emily, dmangos.content.grizzlyhills_camps,
+    dmangos.content.grizzlyhills_outhouse, dmangos.content.grizzlyhills_warhead,
     dmangos.content.zuldrak_recruits,
     dmangos.content.zuldrak_alchemist, dmangos.content.sholazar_taste_test,
     dmangos.content.sholazar_waygate, dmangos.content.stormpeaks_keystone,

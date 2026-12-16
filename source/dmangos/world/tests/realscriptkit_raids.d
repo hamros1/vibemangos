@@ -33,6 +33,7 @@ import dmangos.world.session.opcodes : ChatType, Opcode;
 import dmangos.world.character.player : PlayerState;
 import dmangos.world.tests.realspelltests : RealWorld;
 import dmangos.world.tests.testclient : TestClient;
+import dmangos.world.tests.testdata : raceHuman;
 import dmangos.world.combat.unit : Blow, dealDamage, UnitRef;
 import dmangos.world.objects.updatefields;
 
@@ -89,7 +90,7 @@ final class Scene
 
     /// ditto, a character of each of `classes` (the first a warrior, say, the second a mage: one with mana).
     this(uint mapId, Position at, const(ubyte)[] classes, uint level = 60, uint seed = 20_261_120, bool withTerrain = false,
-        bool cluster = false, ubyte raidDifficulty = 0, ubyte dungeonDifficulty = 0)
+        bool cluster = false, ubyte raidDifficulty = 0, ubyte dungeonDifficulty = 0, ubyte race = raceHuman)
     {
         import dmangos.world.session.packets : ClientTeleportAck;
 
@@ -100,7 +101,8 @@ final class Scene
         this.seed = seed;
         foreach (k, classId; classes)
         {
-            auto hero = w.character(cast(uint)(900 + k), format!"Hero%s"(cast(char)('a' + k)), classId, level, []);
+            auto hero = w.character(cast(uint)(900 + k), format!"Hero%s"(cast(char)('a' + k)), classId, level, [],
+                race);
             auto me = hero.session.character;
             auto to = at;
             to.y += k; // a yard apart
@@ -281,6 +283,8 @@ final class Scene
         }
     }
 
+    private enum size_t longestLine = 1024; // broadcast_text has lines of more than 255 characters
+
     /// What a character was sent: noted (of the others than the first, only the lines none heard yet).
     void note(const(imported!"dmangos.world.tests.testclient".ServerPacketRead)[] packets, bool first = true)
     {
@@ -321,7 +325,7 @@ final class Scene
                             r.readCString();
                         }
                     r.read!uint;
-                    const line = SeenText(type, name.idup, r.readCString().idup, elapsedMs);
+                    const line = SeenText(type, name.idup, r.readCString(longestLine).idup, elapsedMs);
                     if (first || !texts.canFind!(t => t.text == line.text && t.atMs == line.atMs))
                         texts ~= line;
                     break;

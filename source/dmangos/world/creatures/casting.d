@@ -204,9 +204,10 @@ mixin template CreatureCasting()
     void spellHitBy(ulong caster, uint spell, uint schoolMask)
     {
         raiseScript(SpellHit(EntityRef(caster), spell, schoolMask));
-        if (script is null)
-            return;
-        script.spellHit(this, caster, spell, schoolMask);
+        if (behaviour && world_ !is null)
+            world_.wake(me.guid); // (what its script just scheduled, in a creature at rest)
+        if (script !is null)
+            script.spellHit(this, caster, spell, schoolMask);
     }
 
     package(dmangos.world) void healedBy(uint spell, uint amount)
@@ -214,9 +215,7 @@ mixin template CreatureCasting()
         import dmangos.scripting.api : CreatureHealed;
 
         if (behaviour && scripts_.handles!CreatureHealed(behaviour))
-        {
             raiseScript(CreatureHealed(spell, amount));
-        }
     }
 
     /// Its aura of `spell` from `caster` went (`Creature.loseAura`): its script hears of it.
