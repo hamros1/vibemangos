@@ -539,3 +539,29 @@ them outside `@safe` code, so an index out of bounds was memory corruption inste
 | spread | 25.8%, 23.5% | 23.7%, 24.4% | 11.3, 10.3 ms | 10.4, 10.8 ms |
 
 The two builds differ less than two runs of the same build: the checks cost nothing measurable.
+
+## The fork collector (2026-12-16)
+
+druntime's `gcopt=fork:1` marks in a forked copy of the process while the server goes on. The optimized 3.3.5a server
+of `a2578f7b`, 500 bots, `--seed 7`, 60 s, alternated; the longest pause since the start:
+
+| Scenario | fork:0 | fork:1 | fork:0 again |
+|---|---|---|---|
+| spread: longest pause | 104 ms | 36 ms | 89 ms |
+| spread: slowest tick | 118 ms | 43 ms | 98 ms |
+| spread: server memory | 2185 MiB | 2452 MiB | 2488 MiB |
+| crowd: longest pause | 87 ms | 23 ms | 86 ms |
+| crowd: server memory | 1586 MiB | 1845 MiB | 1546 MiB |
+
+CPU did not change. Alone, on the real 3.3.5a world without players, the longest pause by creatures and objects loaded:
+
+| Loaded | parallel:0 | parallel:4 | fork:1 |
+|---|---|---|---|
+| 0 | 47 ms | 74 ms | 24 ms |
+| 30,000 | 70 ms | 81 ms | 34 ms |
+| 100,000 | 121 ms | 101 ms | 44 ms |
+| 300,000 | 257 ms | 150 ms | 57 ms |
+
+`heapSizeFactor:4` and `initReserve:1G` make collections rarer, each pause as long. Crash recovery with fork was not
+tested. The crowd's tick (19 ms on average, 0.6 ms on 1.12.1 on 2026-11-30) is not the collector's: none ran while
+it was measured.

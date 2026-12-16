@@ -48,9 +48,11 @@ Usage:
 /*
  * The collector marks on one thread (docs/DESIGN.md, step 7): with one thread per core (the default),
  * marking the same heap took 57 ms on 32 cores against 20 on one; the threads mostly wait on each other.
- * `--DRT-gcopt=parallel:N` on the command line still overrides it.
+ * A forked copy of the process marks while the server goes on (`fork:1`): the longest pause with 500 players fell
+ * from 89-104 ms to 36 (docs/BENCHMARKS.md, "The fork collector"), for about a tenth more memory.
+ * `--DRT-gcopt=fork:0` on the command line still overrides it.
  */
-extern (C) __gshared string[] rt_options = ["gcopt=parallel:0"];
+extern (C) __gshared string[] rt_options = ["gcopt=parallel:0 fork:1"];
 
 int main(string[] args)
 {

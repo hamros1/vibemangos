@@ -205,7 +205,8 @@ by region already says which node writes what.
   the few a GM command or a test changes.
 * **Large arrays and recycled slots.** Stores are large arrays with recycled slots, so the collector
   sees a few big blocks instead of many small objects and associative-array nodes.
-* **Marking on one thread** (`gcopt=parallel:0`).
+* **Marking on one thread, in a forked copy** (`gcopt=parallel:0 fork:1`, 2026-12-16): the longest pause with 500
+  players 104 to 36 ms.
 * **Planned:** NPC data, quests and the spawn cells off the scanned heap (about 4 ms of marking), and
   `@nogc` on the hot paths (movement relay, the tick's loops, building updates), so the compiler proves
   they do not allocate.
