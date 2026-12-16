@@ -10,6 +10,7 @@ static if (isWotlk)
     import dmangos.content.icecrown : raidMode, saurfangState;
 
     import dmangos.content.icecrownplagueworks : rotfaceState;
+    import dmangos.content.icecrownweeklies : leaveResidue, rotfaceResidue;
 
     private enum Tag shedInfection = tag!"icecrown.rotface_shed_infection",
         recordInfection = tag!"icecrown.rotface_record_infection", preciousDied = tag!"icecrown.rotface_precious",
@@ -99,13 +100,7 @@ static if (isWotlk)
                 break;
             case Step.flood: floodSector(me); break;
             case Step.gas:
-                auto target = me.selectTarget(Pick.random, PickFilter.player | PickFilter.notInMelee);
-                if (!target)
-                    target = me.selectTarget(Pick.random, PickFilter.player | PickFilter.notVictim);
-                Location at;
-                if (target && me.locationOf(target, at))
-                    if (const gas = me.summon(vileGasStalker, at, 20_000))
-                        me.castAs(gas, vileGas, target, triggered: true);
+                releaseGas(me);
                 steps.after(step, between(me, 30_000, 35_000));
                 break;
             }
@@ -120,6 +115,35 @@ static if (isWotlk)
             me.melee(on: false);
             me.combatMovement(on: false);
             steps.every(Step.sprayPulse, 1.seconds);
+        }
+
+        /// Vile Gas rises at three raiders of 25, one of 10: those at range if enough of them keep their distance.
+        private void releaseGas(ref CreatureContext me)
+        {
+            const large = (mode & 1) != 0;
+            EntityRef[25] raid, distant, others;
+            size_t far, rest;
+            foreach (player; raid[0 .. me.playersNear(100, raid[])])
+            {
+                if (me.distanceTo(player) > 8)
+                    distant[far++] = player;
+                if (player != me.victim)
+                    others[rest++] = player;
+            }
+            const ranged = far >= (large ? 8 : 3);
+            auto pool = ranged ? distant[0 .. far] : others[0 .. rest];
+            foreach (_; 0 .. (large ? 3 : 1))
+            {
+                if (!pool.length)
+                    return;
+                const chosen = me.random(cast(uint) pool.length);
+                Location at;
+                if (me.locationOf(pool[chosen], at))
+                    if (const gas = me.summon(vileGasStalker, at, 20_000))
+                        me.castAs(gas, vileGas, pool[chosen], triggered: true);
+                pool[chosen] = pool[$ - 1];
+                pool = pool[0 .. $ - 1];
+            }
         }
 
         private void fireSpray(ref CreatureContext me)
@@ -233,6 +257,7 @@ static if (isWotlk)
         void on(ref CreatureContext me, const ref Died e)
         {
             cleanUp(me);
+            leaveResidue(me, rotfaceResidue);
             me.sayText(37_834);
             me.signalDungeon(rotfaceState, EncounterState.done);
         }

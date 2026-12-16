@@ -587,7 +587,7 @@ struct CreatureContext
     /// Goes away (to come back after its respawn time) in `delayMs`.
     void despawn(uint delayMs = 0) { host.hostDespawn(delayMs); }
 
-    /// A `Signal` for another creature's script.
+    /// A `Signal` for another creature's script, or a game object's.
     ActionResult signal(EntityRef to, uint id, int value = 0) { return host.hostSignal(to, id, value); }
 
     /// A `Signal` for its dungeon's script (outside a dungeon: its continent's world map script, if any).

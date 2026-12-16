@@ -64,6 +64,13 @@ final class ObjectScripts
         return script.consumed;
     }
 
+    /// A `Signal` for the script of the game object `to`, if it is on `map` and has one.
+    ActionResult signalObject(Map map, EntityRef from, EntityRef to, uint id, int value)
+    {
+        auto go = cast(GameObject) map.findObject(to.guid);
+        return go !is null && gameObjectSignalled(go, map, from, id, value) ? ActionResult.ok : ActionResult.notHere;
+    }
+
     /// A `Signal` for game object `go`'s script (from its dungeon's script); false if it has none.
     bool gameObjectSignalled(GameObject go, Map map, EntityRef from, uint id, int value)
     {

@@ -179,11 +179,27 @@ final class ScriptHooks
      */
     package(dmangos.world) bool scriptedAuraTick(Aura aura, size_t i)
     {
+        return raiseTick(aura, i, aura.amount[i]).consumed;
+    }
+
+    /// Ditto, a creature's damage over time on this player: what its spell's script makes of `amount` this tick.
+    /// (A player's reaches here too when its caster is on another node: its amount stands.)
+    package(dmangos.world) int scriptedTickAmount(Aura aura, size_t i, int amount)
+    {
+        import dmangos.world.objects : isPlayerGuid;
+
+        return isPlayerGuid(aura.caster) ? amount : raiseTick(aura, i, amount).amount;
+    }
+
+    private static struct TickOutcome { bool consumed; int amount; }
+
+    private TickOutcome raiseTick(Aura aura, size_t i, int amount)
+    {
         import dmangos.scripting.api : AuraTicked;
 
         auto handle = scripting.spellScript(aura.spell.id);
         if (!handle || aura.period[i] <= 0)
-            return false;
+            return TickOutcome(amount: amount);
         const outer = scriptSpell;
         scriptSpell = aura.spell;
         scope (exit)
@@ -191,8 +207,8 @@ final class ScriptHooks
         auto c = SpellContext(scriptHost);
         const ticks = aura.maxDuration > 0 ? aura.maxDuration / aura.period[i] : 0;
         scripts.raise(handle, c, AuraTicked(EntityRef(aura.caster), EntityRef(me.state.guid), cast(ubyte) i,
-            aura.tickNumber(i), ticks, aura.amount[i]));
-        return c.consumed;
+            aura.tickNumber(i), ticks, amount));
+        return TickOutcome(c.consumed, c.amountChanged ? c.amount : amount);
     }
 
     /**

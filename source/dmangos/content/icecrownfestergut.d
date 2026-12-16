@@ -9,6 +9,7 @@ static if (isWotlk)
 {
     import dmangos.content.icecrown : raidMode, saurfangState;
     import dmangos.content.icecrownplagueworks : festergut, festergutState, festergutStinky;
+    import dmangos.content.icecrownweeklies : festergutResidue, leaveResidue;
 
     private enum Tag sporeBurst = tag!"icecrown.gas_spore_burst";
     private enum uint gasDummy = 36_659, inhale = 69_165, inhaled = 69_166, pungent = 69_195;
@@ -228,6 +229,7 @@ static if (isWotlk)
         void on(ref CreatureContext me, const ref Died e)
         {
             cleanUp(me);
+            leaveResidue(me, festergutResidue);
             me.sayText(37_826);
             me.signalDungeon(festergutState, EncounterState.done);
         }

@@ -10,6 +10,8 @@ static if (isWotlk)
 
     private enum uint controllerEntry = 34_781;
     private enum uint felhunter = 35_465, cat = 35_610;
+    private enum uint bloodlust = 65_980, heroism = 65_983;
+    private enum uint[4] lifebloom = [66_093, 67_957, 67_958, 67_959];
     private enum Tag rosterDeath = tag!"trial.champion_fallen", enlist = tag!"trial.champion_enlist";
     private enum Tag dismiss = tag!"trial.champion_dismiss";
     private immutable Location arena = Location(563.67f, 139.57f, 393.84f, 4.71f);
@@ -143,7 +145,7 @@ static if (isWotlk)
         "boss_wrath_trial_champion_enhancement_shaman", "boss_wrath_trial_champion_retribution_paladin")
     struct Champion
     {
-        enum Step : ubyte { primary, alternate, control, aid, focus, trinket }
+        enum Step : ubyte { primary, alternate, control, aid, focus, trinket, frenzy }
         Schedule!Step steps;
         Class role;
         EntityRef captain, pet;
@@ -185,6 +187,8 @@ static if (isWotlk)
             steps.every(Step.aid, 6.seconds, 11.seconds);
             steps.every(Step.control, 7.seconds + me.random(8).seconds, 20.seconds);
             steps.every(Step.focus, 6.seconds, 7.seconds);
+            if (role == Class.restorationShaman || role == Class.enhancementShaman)
+                steps.after(Step.frenzy, 25.seconds + me.random(11).seconds);
             if (me.askDungeon(trialMode) & 2)
             {
                 me.tauntImmunity(on: true);
@@ -207,7 +211,7 @@ static if (isWotlk)
                 break;
             case Step.alternate:
                 if (healer)
-                    healAlly(me, row.aid);
+                    healAlly(me, role == Class.restorationDruid ? lifebloom[0] : row.aid);
                 else
                     me.castSpell(row.alternate);
                 break;
@@ -223,6 +227,7 @@ static if (isWotlk)
                 break;
             case Step.focus: focus(me); break;
             case Step.trinket: me.castSelf(65_547, triggered: true); break;
+            case Step.frenzy: me.castSelf(row.alliance == me.self.entry ? heroism : bloodlust); break;
             }
         }
 
@@ -300,6 +305,43 @@ static if (isWotlk)
         {
             if (pet)
                 me.despawn(pet);
+        }
+    }
+
+    /// The shamans' fury leaves their team spent, as a player's does: a second one does nothing for them.
+    @spell("spell_trial_champion_fury")
+    @spellIds(bloodlust, heroism)
+    struct ChampionFury
+    {
+        private enum uint exhaustion = 57_723, sated = 57_724;
+
+        void on(ref SpellContext s, const ref TargetChecked e)
+        {
+            if (s.hasAura(e.target, exhaustion) || s.hasAura(e.target, sated))
+                s.exclude();
+        }
+
+        void on(ref SpellContext s, const ref AuraApplied e)
+        {
+            if (e.effect == 0)
+                s.castSpell(e.target, s.spellId == heroism ? exhaustion : sated, e.target);
+        }
+    }
+
+    /// The druid's Lifebloom blooms when it runs out or is dispelled.
+    @spell("spell_trial_champion_lifebloom")
+    @spellIds(lifebloom[0], lifebloom[1], lifebloom[2], lifebloom[3])
+    struct ChampionLifebloom
+    {
+        private enum uint[4] bloom = [66_094, 67_954, 67_955, 67_956];
+
+        void on(ref SpellContext s, const ref AuraEnded e)
+        {
+            if (!s.health(e.target))
+                return;
+            foreach (i, spell; lifebloom)
+                if (spell == s.spellId)
+                    s.castSpell(e.target, bloom[i], e.target);
         }
     }
 

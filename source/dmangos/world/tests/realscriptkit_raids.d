@@ -48,6 +48,13 @@ struct SeenCast
     long atMs;    /// the test's time
 }
 
+/// Direct damage a spell dealt, as the client saw it.
+struct SpellHit
+{
+    ulong victim;
+    uint spell;
+}
+
 /// A line a creature said, yelled, emoted or whispered.
 struct SeenText
 {
@@ -64,6 +71,7 @@ final class Scene
     uint mapId, instance;
     TestClient[] heroes;
     SeenCast[] casts;
+    SpellHit[] spellHits;
     SeenText[] texts;
     uint[] emotes; /// `SMSG_EMOTE`s of creatures
     long elapsedMs;
@@ -306,6 +314,11 @@ final class Scene
                     const spell = r.read!uint;
                     casts ~= SeenCast(caster, spell, p.opcode == Opcode.SMSG_SPELL_START, elapsedMs);
                     break;
+                case Opcode.SMSG_SPELLNONMELEEDAMAGELOG:
+                    const victim = r.readPackedGuid();
+                    r.readPackedGuid();
+                    spellHits ~= SpellHit(victim, r.read!uint);
+                    break;
                 case Opcode.SMSG_MESSAGECHAT:
                     const type = cast(ChatType) r.read!ubyte;
                     if (!isMonsterChat(type))
@@ -350,6 +363,7 @@ final class Scene
     void forget()
     {
         casts = null;
+        spellHits = null;
         texts = null;
         emotes = null;
     }
@@ -472,6 +486,12 @@ final class Scene
 
         const ids = auraIds(w.context, map, spell);
         return casts.canFind!(c => (c.spell == ids[0] || c.spell == ids[1]) && (caster == 0 || c.caster == caster));
+    }
+
+    /// Whether `spell` dealt direct damage to hero `k`, as the first one's client saw it.
+    bool spellHurt(size_t k, uint spell)
+    {
+        return spellHits.canFind(SpellHit(hero(k).guid, spell));
     }
 
     /// Whether `who` has `spell`'s aura, by what it is in this difficulty too.

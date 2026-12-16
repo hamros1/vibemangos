@@ -11,6 +11,7 @@ static if (isWotlk)
     import dmangos.content.icecrowndreamwalker : dragonEntry, dreamwalkerState;
     import dmangos.content.icecrownsindragosa : sindragosaEntry, sindragosaState, rimefang, spinestalker, lairEntered,
         arena;
+    import dmangos.content.icecrownweeklies : essencePreserved;
     import dmangos.content.icecrownsindragosa : iceBlockFormed, iceBlockMelted, iceTomb;
 
     package enum uint lairTransporter = 202_246;
@@ -19,8 +20,9 @@ static if (isWotlk)
     private enum uint sindragosaDoor = 201_373, shortcutIn = 201_369, shortcutOut = 201_379, frostSigil = 202_181;
     private enum uint[4] roosts = [201_380, 201_381, 201_382, 201_383];
     private enum uint[4] cache = [201_959, 202_338, 202_339, 202_340];
-    private enum uint iceBlock = 201_722;
+    private enum uint iceBlock = 201_722, dreamwalkerGiver = 38_589; // Respite for a Tormented Soul
     private immutable Location rewardAt = Location(4203.70f, 2484.83f, 364.956f);
+    private immutable Location giverAt = Location(4203.65f, 2483.89f, 364.961f, 0);
     private enum ubyte healed = 1, killed = 2, rewardPlaced = 4, reached = 8;
     private enum ubyte dreamwalkerEncounterBit = 9, sindragosaEncounterBit = 10; // DungeonEncounter.dbc.
 
@@ -31,6 +33,8 @@ static if (isWotlk)
         private EntityRef entrance, chamber, beyond, lair, shortIn, shortOut, sigil, pad;
         private EntityRef[4] roost;
         private EntityRef[ulong] iceBlocks;
+        private EntityRef giver;
+        private bool preserved;
 
         void restored(ref InstanceContext copy, ubyte saved)
         {
@@ -92,6 +96,9 @@ static if (isWotlk)
 
         @property bool sindragosaDefeated() const { return frostwyrm == EncounterState.done; }
 
+        /// Whether the raid's Life Crystals saved Sindragosa's spirit in this attempt.
+        @property bool spiritSaved() const { return preserved; }
+
         private void update(ref InstanceContext copy, ubyte saved)
         {
             if (entrance)
@@ -125,6 +132,11 @@ static if (isWotlk)
             if (e.from.entry == iceTomb && (e.id == iceBlockFormed || e.id == iceBlockMelted))
             {
                 showIceBlock(copy, e.from, e.id == iceBlockFormed);
+                return true;
+            }
+            if (e.id == essencePreserved)
+            {
+                preserved = true;
                 return true;
             }
             if (e.id == frostwingStart)
@@ -169,6 +181,7 @@ static if (isWotlk)
                     saved |= healed;
                     copy.completeEncounter(dreamwalkerEncounterBit);
                     grantReward(copy, saved);
+                    summonGiver(copy);
                     copy.bindPlayers();
                 }
                 update(copy, saved);
@@ -177,6 +190,8 @@ static if (isWotlk)
             if (e.id == sindragosaState && e.from == sindragosa && frostwyrm != EncounterState.done)
             {
                 frostwyrm = cast(EncounterState) e.value;
+                if (frostwyrm != EncounterState.done)
+                    preserved = false;
                 if (frostwyrm == EncounterState.done)
                 {
                     saved |= killed;
@@ -250,9 +265,17 @@ static if (isWotlk)
         void playerEntered(ref InstanceContext copy, EntityRef player, ref ubyte saved)
         {
             grantReward(copy, saved);
+            if (saved & healed)
+                summonGiver(copy);
             Location at;
             if ((saved & reached) && copy.locationOf(player, at) && at.distanceSq(arena) <= 180 * 180)
                 trySummonSindragosa(copy);
+        }
+
+        private void summonGiver(ref InstanceContext copy)
+        {
+            if (!giver && frostwyrm != EncounterState.done)
+                giver = copy.summon(dreamwalkerGiver, giverAt);
         }
 
         private void grantReward(ref InstanceContext copy, ref ubyte saved)

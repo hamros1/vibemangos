@@ -8,6 +8,7 @@ import dmangos.scripting.encounter : between, retry;
 static if (isWotlk)
 {
     import dmangos.content.icecrown : raidMode;
+    import dmangos.content.icecrownshadowmourne : creditInfusion, unholyQuest;
     import dmangos.content.icecrownplagueworks : laboratoryOpen, mutationPhase, putricideState;
     import dmangos.content.icecrownputricideadds : adhesive, bloat, bomb, gasCloud, ooze, puddle, vehicleEntries;
 
@@ -341,6 +342,7 @@ static if (isWotlk)
         void on(ref CreatureContext me, const ref Died e)
         {
             cleanUp(me);
+            creditInfusion(me, unholyQuest);
             me.sayText(37_841);
             me.signalDungeon(putricideState, EncounterState.done);
         }

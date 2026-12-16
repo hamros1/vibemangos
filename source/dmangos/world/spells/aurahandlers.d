@@ -1877,13 +1877,13 @@ package(dmangos.world):
         {
             if (tickedByPlayer(aura, i, amount)) // a player's, this one's own too (Hellfire's)
                 return;
-            // A creature's damage over time (armor takes off physical, but for a bleed's).
-            if (aura.caster == me.state.guid || amount == 0)
+            // A creature's damage over time (armor takes off physical, not a bleed's), as its script has it (Infest).
+            const scripted = aura.caster == me.state.guid ? 0 : me.scriptHooks.scriptedTickAmount(aura, i, amount);
+            if (scripted <= 0)
                 return;
-            uint damage = creatureTickTaken(aura, amount);
+            uint damage = creatureTickTaken(aura, scripted);
             auto attacker = me.map.unit(aura.caster);
-            if (aura.type(i) == AuraType.periodicLeech && !attacker
-                && isPlayerGuid(aura.caster))
+            if (aura.type(i) == AuraType.periodicLeech && !attacker && isPlayerGuid(aura.caster))
                 return remoteLeechTick(context, me.unit, aura, i, damage);
             if (aura.type(i) == AuraType.periodicLeech)
             {

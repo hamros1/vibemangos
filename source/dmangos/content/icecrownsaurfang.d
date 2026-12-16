@@ -139,9 +139,7 @@ static if (isWotlk)
                     steps.after(step, retry);
                 break;
             case Step.nova:
-                auto target = me.selectTarget(Pick.random, PickFilter.player | PickFilter.notInMelee);
-                if (!target)
-                    target = me.selectTarget(Pick.random, PickFilter.player);
+                const target = novaTarget(me);
                 if (target && me.castSpell(bloodNova, target) == ActionResult.ok)
                     steps.after(step, between(me, 20_000, 25_000));
                 else
@@ -199,6 +197,20 @@ static if (isWotlk)
             import std.algorithm.mutation : remove;
 
             beasts = beasts.remove!(beast => beast == e.summoned);
+        }
+
+        /// Blood Nova seeks out those at range only while enough of them stand there; a raid that stacks up shares it.
+        private EntityRef novaTarget(ref CreatureContext me)
+        {
+            enum float close = 12;
+            EntityRef[25] raid, distant;
+            size_t far;
+            foreach (player; raid[0 .. me.playersNear(100, raid[])])
+                if (me.distanceTo(player) > close)
+                    distant[far++] = player;
+            if (far >= ((mode & 1) ? 10 : 4))
+                return distant[me.random(cast(uint) far)];
+            return me.selectTarget(Pick.random, PickFilter.player);
         }
 
         private bool isMarked(EntityRef player) const

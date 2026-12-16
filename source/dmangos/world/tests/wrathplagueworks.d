@@ -91,6 +91,10 @@ static if (isWotlk)
             assert(raid.runUntil(() => raid.all(smallOoze).length == 1, 2.seconds), raid.seen());
             assert(raid.runUntil(() => raid.cast_(69_508, giant.guid) && raid.cast_(69_788), 16.seconds), raid.seen());
             assert(raid.runUntil(() => raid.cast_(sprayDamage[mode], giant.guid), 6.seconds), raid.seen());
+            enum uint vileGas25Heroic = 73_020;
+            if (mode == 3)
+                assert(raid.runUntil(() => raid.castCount(vileGas25Heroic) >= 3, 25.seconds),
+                    "Vile Gas did not rise at three raiders. " ~ raid.seen());
             if (!mode)
             {
                 checkMerge(raid);
@@ -170,6 +174,7 @@ static if (isWotlk)
             assert(raid.runUntil(() => raid.find(chair) !is null && raid.find(chair).seating !is null
                 && raid.find(chair).seating.passengers[0] == raid.hero().guid, 8.seconds), raid.seen());
             eatPuddle(raid, raid.the(chair));
+            feelDiseases(raid);
         }
         assert(raid.runUntil(() => raid.find(volatileOoze) !is null, 31.seconds), raid.seen());
         assert(raid.runUntil(() => withAura(raid, mode ? 72_838 : 70_447) == 1, 8.seconds), raid.seen());
@@ -194,6 +199,14 @@ static if (isWotlk)
         assert(raid.ask(putricideState) == EncounterState.done && raid.doorOpen(scientist));
         assert(raid.runUntil(() => !raid.find(puddle) && !raid.find(volatileOoze) && !raid.find(gasCloud), 2.seconds),
             "the lab is still active after Putricide died");
+    }
+
+    /// The abomination's presence hurts everyone but its driver.
+    private void feelDiseases(Scene raid)
+    {
+        enum uint diseases = 70_402;
+        assert(raid.runUntil(() => raid.spellHurt(1, diseases), 5.seconds), "the diseases hurt nobody. " ~ raid.seen());
+        assert(!raid.spellHurt(0, diseases), "the abomination's diseases hurt its driver");
     }
 
     private void eatPuddle(Scene raid, Creature vehicle)

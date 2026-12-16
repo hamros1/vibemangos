@@ -10,7 +10,7 @@ import std.typecons : Flag, No, Yes;
 import std.random : Random;
 import dmangos.scripting.registry : ScriptRuntime;
 import dmangos.world.core.terrain : Terrain;
-import dmangos.world.creatures.creature : Creature, CreatureParts, CreatureSpawn, CreatureTemplate;
+import dmangos.world.creatures.creature : Creature, CreatureParts, CreatureSpawn, CreatureTemplate, Npc;
 import dmangos.world.creatures.lore : CreatureLore;
 import dmangos.world.data.clientdata : ClientData;
 import dmangos.world.data.worlddata : EventCreature, SpawnDataTemplate, WorldData;
@@ -280,6 +280,20 @@ final class CreatureFactory
             -1, Yes.positive, amounts), creature.values, isNew);
         creature.values.clearChanges();
     }
+}
+
+/**
+ * The entry the world data knows `npc` by (its quests, its talk): its template's, or the normal one its guid holds
+ * when that template is a difficulty's copy (3.3.5a's 25-player and heroic raids).
+ */
+uint commonEntry(const WorldData data, const Npc npc)
+{
+    const now = npc.npcTemplate.entry;
+    const spawned = cast(uint)(npc.guid >> 24) & 0xFF_FFFF;
+    foreach (copies; data.difficultyEntries)
+        if (copies.get(spawned, 0) == now)
+            return spawned;
+    return now;
 }
 
 /**

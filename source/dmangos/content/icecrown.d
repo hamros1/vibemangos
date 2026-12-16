@@ -13,6 +13,7 @@ static if (isWotlk)
         gunshipOffering;
     import dmangos.content.icecrownplagueworks : Plagueworks, PlagueStep;
     import dmangos.content.icecrowncrimsonhall : CrimsonHall;
+    import dmangos.content.icecrownweeklies : essenceCondition, ExecutionStep;
     import dmangos.content.icecrownthrone : FrozenThrone;
     import dmangos.content.icecrownfrostwing : Frostwing, lairTransporter, lairUnlocked;
     import dmangos.content.icecrownsvalna : frostwingStart;
@@ -79,6 +80,7 @@ static if (isWotlk)
         @transient Frostwing frostwing;
         @transient FrozenThrone throne;
         @transient Schedule!PlagueStep plagueSteps;
+        @transient Schedule!ExecutionStep executionSteps;
         @transient EntityRef spirePad;
         @transient EntityRef[] jetTraps;
         @transient bool jetsStarted;
@@ -190,6 +192,17 @@ static if (isWotlk)
             plagueworks.run(copy, plagueSteps, plagueValves, step);
         }
 
+        void on(ref InstanceContext copy, ExecutionStep step)
+        {
+            crimsonHall.run(copy, executionSteps);
+        }
+
+        void on(ref InstanceContext copy, const ref InstanceCondition e)
+        {
+            if (e.id == essenceCondition)
+                copy.answer(frostwing.spiritSaved);
+        }
+
         void on(ref InstanceContext copy, const ref ObjectLoaded e)
         {
             plagueworks.loaded(copy, e, plagueValves);
@@ -247,7 +260,8 @@ static if (isWotlk)
         {
             if (e.id == frostwingStart && !saurfangDefeated)
                 return;
-            if (plagueworks.signaled(copy, e, plagueValves, plagueSteps) || crimsonHall.signaled(copy, e)
+            if (plagueworks.signaled(copy, e, plagueValves, plagueSteps)
+                || crimsonHall.signaled(copy, e, executionSteps)
                 || frostwing.signaled(copy, e, frostwingProgress)
                 || throne.signaled(copy, e, frostwing.sindragosaDefeated))
                 return;

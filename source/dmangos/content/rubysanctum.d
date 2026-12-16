@@ -7,6 +7,7 @@ import dmangos.scripting;
 static if (isWotlk)
 {
     import dmangos.content.rubysanctumguards : baltharus, saviana, zarithrian, rubyMode;
+    import dmangos.content.rubysanctuminfernos : wardenFell, xerestrasza;
     import std.algorithm.comparison : max;
     import std.math : cos, sin;
 
@@ -17,9 +18,11 @@ static if (isWotlk)
     private enum uint twilightRealm = 74_807, leaveTwilight = 74_812;
     private enum uint flameBreath = 74_525, darkBreath = 74_806, cleave = 74_524, tail = 74_531;
     private enum uint combustion = 74_562, combustionMark = 74_567, combustionBurst = 74_607;
+    private enum uint patchScale = 73_261; // Scale Aura: how far a patch grew, in percent
     private enum uint consumption = 74_792, consumptionMark = 74_795, consumptionBurst = 74_799;
     private enum uint cutterBeam = 74_768, twilightCutter = 74_769, mending = 75_509;
     private enum uint materialAmount = 5049, twilightAmount = 5050, balanceVisible = 5051;
+    private enum float patchRadius = 6, largestPatch = 24;
     private enum uint[11] balanceAura = [74_836, 74_835, 74_834, 74_833, 74_832, 74_826,
         74_827, 74_828, 74_829, 74_830, 74_831];
     private enum Tag presentStage = tag!"ruby.halion_stage", pull = tag!"ruby.halion_pull";
@@ -32,11 +35,17 @@ static if (isWotlk)
     private immutable Location middle = Location(3156.0f, 533.3f, 72.9f, 3.14f);
 
     immutable SpellRule[] spellRules = [
+        SpellRule(combustionBurst, harmsFriendsAround: true), SpellRule(consumptionBurst, harmsFriendsAround: true),
         SpellRule(tail, pulsesOnCreature: true), SpellRule(twilightCutter, explicitTargetEffects: 1),
         SpellRule(77_844, explicitTargetEffects: 1), SpellRule(77_845, explicitTargetEffects: 1),
         SpellRule(77_846, explicitTargetEffects: 1), SpellRule(74_629, pulsesOnCreature: true),
         SpellRule(74_803, pulsesOnCreature: true), SpellRule(75_476, pulsesOnCreature: true),
         SpellRule(78_861, pulsesOnCreature: true), SpellRule(74_641, pulsesOnCreature: true),
+        // Wide enough for the largest patch; `DispelPatch` keeps each to its own size.
+        SpellRule(74_630, effectRadius: [largestPatch, 0, 0]), SpellRule(75_882, effectRadius: [largestPatch, 0, 0]),
+        SpellRule(75_883, effectRadius: [largestPatch, 0, 0]), SpellRule(75_884, effectRadius: [largestPatch, 0, 0]),
+        SpellRule(74_802, effectRadius: [largestPatch, 0, 0]), SpellRule(75_874, effectRadius: [largestPatch, 0, 0]),
+        SpellRule(75_875, effectRadius: [largestPatch, 0, 0]), SpellRule(75_876, effectRadius: [largestPatch, 0, 0]),
     ];
 
     @instance("wrath_ruby_sanctum")
@@ -47,7 +56,7 @@ static if (isWotlk)
         private bool cleared;
         @transient Stage stage;
         @transient Schedule!Step steps;
-        @transient EntityRef body, shadow, general, firstWall, secondWall, outerFlame, outerShadow;
+        @transient EntityRef survivor, body, shadow, general, firstWall, secondWall, outerFlame, outerShadow;
         @transient EntityRef entry, exit, portal;
         @transient ulong[2] recent;
         @transient int corporeality = 5;
@@ -63,6 +72,7 @@ static if (isWotlk)
             {
             case physical: body = e.creature; updateDrakes(copy); break;
             case twilight: shadow = e.creature; updateDrakes(copy); break;
+            case xerestrasza: survivor = e.creature; break;
             case zarithrian:
                 general = e.creature;
                 unlockGeneral(copy);
@@ -92,7 +102,11 @@ static if (isWotlk)
             uint bit;
             switch (e.creature.entry)
             {
-            case baltharus: bit = 1; break;
+            case baltharus:
+                bit = 1;
+                if (survivor)
+                    copy.signal(survivor, wardenFell);
+                break;
             case saviana: bit = 2; break;
             case zarithrian: bit = 3; break;
             case physical: finish(copy); return;
@@ -119,8 +133,12 @@ static if (isWotlk)
                 if (stage >= Stage.physical && stage < Stage.done)
                 {
                     Location at;
-                    if (copy.locationOf(e.from, at))
-                        copy.summonPhased(e.value ? shadowHazard : fireHazard, at, e.value ? 32 : 1, 20_000);
+                    const dark = (e.value & 1) != 0;
+                    if (!copy.locationOf(e.from, at))
+                        return;
+                    const patch = copy.summonPhased(dark ? shadowHazard : fireHazard, at, dark ? 32 : 1, 20_000);
+                    if (patch)
+                        copy.signal(patch, dispelledMark, e.value >> 1);
                 }
                 return;
             }
@@ -560,8 +578,10 @@ static if (isWotlk)
             s.removeAura(e.target, mark);
             if (stacks)
             {
-                s.castSpell(e.target, fire ? combustionBurst : consumptionBurst, e.target);
-                s.signalDungeon(e.target, dispelledMark, fire ? 0 : 1);
+                // The client data holds no damage for the burst; these are TrinityCore's numbers, from memory.
+                s.castCustom(e.target, fire ? combustionBurst : consumptionBurst, e.target,
+                    [1200 + 1290 * cast(int) stacks, 0, 0]);
+                s.signalDungeon(e.target, dispelledMark, cast(int) (stacks << 1) | (fire ? 0 : 1));
             }
         }
     }
@@ -573,6 +593,26 @@ static if (isWotlk)
         {
             me.reactState(Reaction.passive);
             me.castSelf(me.self.entry == fireHazard ? 74_629 : 74_803, triggered: true);
+        }
+
+        // A patch is the larger the more marks went into it: a tenth of its size each (an estimate).
+        void on(ref CreatureContext me, const ref Signal e)
+        {
+            if (e.id == dispelledMark && e.value > 0)
+                me.castCustom(me.self, patchScale, me.self, [10 * e.value, 0, 0]);
+        }
+    }
+
+    /// A patch burns those who stand on it, however far it has grown.
+    @spell("spell_ruby_dispel_patch")
+    @spellIds(74_630, 75_882, 75_883, 75_884, 74_802, 75_874, 75_875, 75_876)
+    struct DispelPatch
+    {
+        void on(ref SpellContext s, const ref TargetChecked e)
+        {
+            const size = patchRadius * (100 + s.auraAmount(e.caster, patchScale)) / 100.0f;
+            if (s.location(e.caster).distanceSq2d(s.location(e.target)) > size * size)
+                s.exclude();
         }
     }
 
@@ -590,9 +630,10 @@ static if (isWotlk)
         void on(ref CreatureContext me, Step step)
         {
             me.castSelf(74_648, triggered: true);
+            const turned = me.random(90) * 0.01745329f; // the cross lies another way each time
             foreach (i; 1 .. 5)
             {
-                foreach (angle; [0f, 1.5707963f, 3.1415926f, 4.712389f])
+                foreach (angle; [turned, turned + 1.5707963f, turned + 3.1415926f, turned + 4.712389f])
                 {
                     Location at = me.location;
                     at.x += (i * 6) * cos(angle);

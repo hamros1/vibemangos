@@ -70,6 +70,7 @@ static if (isWotlk)
             const boardingWave = horde ? 36_950u : 36_957u;
             assert(raid.runUntil(() => raid.find(boardingWave) !is null, 90.seconds),
                 "no crew boarded the friendly ship");
+            auto boarder = raid.the(boardingWave);
             auto hull = raid.the(opposingHull);
             assert(hull.movement.transportGuid == enemy.guid);
             auto cannon = raid.all(horde ? 36_839 : 36_838)[0];
@@ -95,6 +96,7 @@ static if (isWotlk)
             client.write(Opcode.CMSG_PET_CAST_SPELL, castRequest.data);
             raid.listen();
             assert(hull.values.health < hullHealth, "the shot at the enemy ship's local coordinates missed the hull");
+            assert(raid.runUntil(() => boarder.auras.find(71_188) !is null, 25.seconds), "the boarders learn nothing");
             raid.kill(hull);
             raid.run(200.msecs);
             assert(raid.ask(gunship) == EncounterState.done, "destroying the enemy ship did not finish the encounter");

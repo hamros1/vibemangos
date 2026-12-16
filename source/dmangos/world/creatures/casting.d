@@ -1771,8 +1771,7 @@ mixin template CreatureCasting()
         }
         return sent;
     }
-    /// It as a spell's caster (`dmangos.world.spells.caster`): its map is the world's only `Map`, its lore the
-    /// `WorldContext`.
+    /// It as a spell's caster (`dmangos.world.spells.caster`): its map is the world's only `Map`, its lore the context.
     package(dmangos.world) imported!"dmangos.world.spells.caster".Caster spellCaster()
     {
         import dmangos.world.spells.caster : Caster;
@@ -1959,12 +1958,13 @@ mixin template CreatureCasting()
 
     /// `SPELL_EFFECT_APPLY_AURA` by it at `guid` (`dmangos.world.spells.auraapplication.applyAura`).
     package(dmangos.world) void auraOn(const(SpellInfo)* spell, size_t i, ulong guid, ubyte effects = 0,
-        bool detached = false, ubyte vehicleComboPoints = 0)
+        bool detached = false, ubyte vehicleComboPoints = 0, CustomValues custom = CustomValues.init)
     {
         import dmangos.world.spells.auraapplication : applyAura;
 
         auto caster = spellCaster();
         caster.vehicleComboPoints = vehicleComboPoints;
+        caster.custom = custom;
         applyAura(caster, spell, i, guid == me.guid ? world_.unitOf(me) : world_.unit(guid), effects, detached);
     }
 

@@ -2157,7 +2157,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
         }
         auto replica = cast(Replica) map.findObject(to.guid);
         if (replica is null || cluster.signalElsewhere is null)
-            return ActionResult.notHere;
+            return objectScripts.signalObject(map, from, to, id, value);
         ScriptSignal m;
         m.to = to.guid;
         m.from = from.guid;

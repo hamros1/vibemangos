@@ -23,6 +23,7 @@ import dmangos.world.objects.movement : Position;
 import dmangos.world.objects : UpdateValues;
 import dmangos.world.session.opcodes : Opcode;
 import dmangos.world.combat.relations : Relating;
+import dmangos.world.spells.classspells : CustomValues;
 import dmangos.world.spells.ids : DamageClass;
 import dmangos.world.spells : SpellInfo;
 import dmangos.world.combat.unit : UnitKind, UnitRef;
@@ -36,6 +37,8 @@ struct Caster
     UnitRef unit;
     CreatureLore lore; // what it reaches of the world (client data, the groups ...)
     package(dmangos.world) ubyte vehicleComboPoints;
+    /// The amounts a script gave this creature's cast, its auras' too (`castCustom`).
+    package(dmangos.world) CustomValues custom;
 
     /// The player of `character`, on its map; none if it is not in the world.
     static Caster of(Character character)
@@ -529,6 +532,8 @@ struct Caster
         case UnitKind.none: return 0;
         case UnitKind.player: return character.spells.effectAmount(spell, i);
         case UnitKind.creature:
+            if (custom.has(i))
+                return custom.values[i];
             int amount = ai.effectAmount(spell, i);
             if (vehicleComboPoints)
             {

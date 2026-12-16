@@ -11,6 +11,7 @@ static if (isWotlk)
     import dmangos.content.icecrownplagueworks : mutationPhase, putricideState;
     import dmangos.content.icecrownputricide : gasVariable, oozeVariable;
 
+    private enum uint professor = 36_678;
     package enum uint ooze = 37_697, gasCloud = 37_562, puddle = 37_690, bomb = 38_159;
     package enum uint[2] vehicleEntries = [37_672, 38_285];
     package enum uint[4] adhesive = [70_447, 72_836, 72_837, 72_838];
@@ -22,12 +23,19 @@ static if (isWotlk)
     private enum uint[2] transform = [70_311, 71_503], eat = [70_360, 72_527];
     private enum uint[4] regurgitate = [70_539, 72_457, 72_875, 72_876];
     private enum uint[4] abomPulseVersions = [abomPulse, 72_508, 72_509, 72_510];
+    private enum uint[4] abomDamage = [70_402, 72_511, 72_512, 72_513];
     private enum uint[4] puddleDamage = [70_346, 72_456, 72_868, 72_869];
     private enum uint[4] eruption = [oozeEruption, 72_505, 72_624, 72_625];
     private enum uint[4] gas = [71_278, 72_460, 72_619, 72_620];
     private enum uint[4] gasBlast = [gasExplosion, 72_459, 72_621, 72_622];
 
     immutable SpellRule[] spellRules = [
+        SpellRule(abomDamage[0], harmsFriendsAround: true), SpellRule(abomDamage[1], harmsFriendsAround: true),
+        SpellRule(abomDamage[2], harmsFriendsAround: true), SpellRule(abomDamage[3], harmsFriendsAround: true),
+        SpellRule(abomPulseVersions[0], pulsesOnCreature: true),
+        SpellRule(abomPulseVersions[1], pulsesOnCreature: true),
+        SpellRule(abomPulseVersions[2], pulsesOnCreature: true),
+        SpellRule(abomPulseVersions[3], pulsesOnCreature: true),
         SpellRule(puddlePulse, pulsesOnCreature: true), SpellRule(gasPulse, pulsesOnCreature: true),
         SpellRule(transform[0], summonsWildCreature: true), SpellRule(transform[1], summonsWildCreature: true),
         SpellRule(regurgitate[0], paysVehicleEnergy: true), SpellRule(regurgitate[1], paysVehicleEnergy: true),
@@ -131,10 +139,18 @@ static if (isWotlk)
             import std.algorithm.searching : canFind;
 
             const otherVariable = bloat[].canFind(s.spellId) ? oozeVariable : gasVariable;
-            if (!e.target.isPlayer || s.hasAura(e.target, s.spellId) || s.hasAura(e.target, otherVariable))
+            if (!e.target.isPlayer || s.hasAura(e.target, s.spellId) || s.hasAura(e.target, otherVariable)
+                || tanks(s, e.target))
                 s.exclude();
             else
                 s.keepAtMost(1);
+        }
+
+        /// The experiments leave whoever holds the professor alone (Ooze Spell Tank Protection, 71770).
+        private static bool tanks(ref SpellContext s, EntityRef player)
+        {
+            EntityRef[1] boss;
+            return s.creaturesNearby(player, professor, 120, boss[]) && s.victimOf(boss[0]) == player;
         }
 
         void on(ref SpellContext s, const ref AuraApplied e)
@@ -318,6 +334,18 @@ static if (isWotlk)
                 me.despawn();
             else if (!me.hasAura(me.self, abomPulseVersions[mode]))
                 me.castSelf(abomPulse, triggered: true);
+        }
+    }
+
+    /// The abomination's diseases wear down the raid, but not the one who drives it.
+    @spell("spell_icecrown_abomination_diseases")
+    @spellIds(abomDamage[0], abomDamage[1], abomDamage[2], abomDamage[3])
+    struct AbominationDiseases
+    {
+        void on(ref SpellContext s, const ref TargetChecked e)
+        {
+            if (!e.target.isPlayer || e.target == s.ownerOf(e.caster))
+                s.exclude();
         }
     }
 

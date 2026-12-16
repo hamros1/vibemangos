@@ -8,6 +8,7 @@ static if (isWotlk)
 {
     import dmangos.content.icecrowncouncil : councilState, councilIntro, orb, princes, visitor;
     import dmangos.content.icecrownbloodqueen : bloodQueenState, queenEntry;
+    import dmangos.content.icecrownweeklies : BloodQuickening, crimsonHallReached, ExecutionStep;
 
     private enum uint entrance = 201_376, queenDoor = 201_746, bloodSigil = 202_183;
     private enum uint[2] councilExits = [201_377, 201_378];
@@ -19,6 +20,7 @@ static if (isWotlk)
         private EntityRef[3] prince;
         private EntityRef wayIn, queenRoom, sigil;
         private EntityRef[2] passages;
+        private BloodQuickening quickening;
 
         void restored(ref InstanceContext copy)
         {
@@ -80,8 +82,19 @@ static if (isWotlk)
                 copy.unitFlags(queenBoss, UnitFlag.immuneToPlayer, set: council != EncounterState.done);
         }
 
-        bool signaled(ref InstanceContext copy, const ref Signal e)
+        void run(ref InstanceContext copy, ref Schedule!ExecutionStep steps)
         {
+            quickening.pass(copy, steps);
+        }
+
+        bool signaled(ref InstanceContext copy, const ref Signal e, ref Schedule!ExecutionStep steps)
+        {
+            if (e.id == crimsonHallReached)
+            {
+                if (queen != EncounterState.done)
+                    quickening.begin(copy, steps);
+                return true;
+            }
             if (e.id == councilIntro)
             {
                 if (controller && e.from.isPlayer && council != EncounterState.done)
@@ -100,6 +113,7 @@ static if (isWotlk)
                 update(copy);
                 if (queen == EncounterState.done)
                 {
+                    quickening.queenDied(copy, steps);
                     copy.bindPlayers();
                     copy.checkpoint();
                 }

@@ -14,14 +14,14 @@ static if (isWotlk)
     private enum uint muradin = 36_948, saurfang = 36_939, zafod = 37_184;
     private enum uint skybreakerHull = 37_540, hammerHull = 37_215, allianceCannon = 36_838, hordeCannon = 36_839;
     private enum uint belowZero = 69_705, hostile = 14, alliance = 84, horde = 83, nonAttackable = 0x2;
-    private enum uint rocketPack = 49_278;
+    private enum uint rocketPack = 49_278, pitchOnSkybreaker = 70_374, pitchOnHammer = 70_383;
     private enum uint arsenalExplosion = 72_137, wipeExplosion = 72_134;
     private enum uint resetAlliance = 70_446, resetHorde = 71_284;
     private enum uint allianceStartText = 15_101, hordeStartText = 15_219, packText = 15_134;
     private immutable uint[4] allianceArmories = [201_873, 201_874, 201_872, 201_875];
     private immutable uint[4] hordeArmories = [202_178, 202_180, 202_177, 202_179];
 
-    package enum GunshipStep : ubyte { intro, watchDecks, freezeCannons, reinforcement, disengage, reset }
+    package enum GunshipStep : ubyte { intro, watchDecks, freezeCannons, reinforcement, disengage, reset, burningPitch }
 
     /// Ship and crew handles are transient. An unfinished fight starts again at the first dock on reopening the raid.
     package struct GunshipBattle
@@ -130,6 +130,7 @@ static if (isWotlk)
             steps.every(GunshipStep.watchDecks, 500.msecs);
             steps.every(GunshipStep.reinforcement, 30.seconds);
             steps.every(GunshipStep.freezeCannons, 38.seconds);
+            steps.every(GunshipStep.burningPitch, 60.seconds, 30.seconds); // (an estimate)
         }
 
         void run(ref InstanceContext copy, ref Schedule!GunshipStep steps, GunshipStep step)
@@ -157,6 +158,10 @@ static if (isWotlk)
                 break;
             case GunshipStep.reset:
                 reset(copy);
+                break;
+            case GunshipStep.burningPitch:
+                // Thrown at the raid's own hull: time is on the other ship's side.
+                copy.castSpell(opposingHull, hordeRaid ? pitchOnHammer : pitchOnSkybreaker, friendlyHull);
                 break;
             }
         }
@@ -435,14 +440,43 @@ static if (isWotlk)
         }
     }
 
+    /// Crews grow dangerous if left alive: Experienced, Veteran, Elite. The times are estimates.
+    private enum Rank : ubyte { experienced, veteran, elite }
+    private immutable uint[3] rankSpells = [71_188, 71_193, 71_195];
+
+    private void signOn(ref Schedule!Rank ranks)
+    {
+        foreach (i; 0 .. rankSpells.length)
+            ranks.after(cast(Rank) i, (20 * (i + 1)).seconds);
+    }
+
+    private void promote(ref CreatureContext me, Rank rank)
+    {
+        if (rank)
+            me.removeAura(me.self, rankSpells[rank - 1]);
+        me.castSelf(rankSpells[rank], triggered: true);
+    }
+
+    @creature("npc_wrath_icecrown_gunship_boarding_party")
+    struct Marine
+    {
+        Schedule!Rank ranks;
+        void on(ref CreatureContext me, const ref Spawned e) { signOn(ranks); }
+        void on(ref CreatureContext me, Rank rank) { promote(me, rank); }
+    }
+
     @creature("npc_wrath_icecrown_gunship_ranged_crew")
     struct Marksman
     {
         enum Step : ubyte { shoot }
         Schedule!Step steps;
+        Schedule!Rank ranks;
+
+        void on(ref CreatureContext me, Rank rank) { promote(me, rank); }
 
         void on(ref CreatureContext me, const ref Spawned e)
         {
+            signOn(ranks);
             me.melee(on: false);
             me.combatMovement(on: false);
         }
@@ -462,12 +496,17 @@ static if (isWotlk)
     {
         enum Step : ubyte { wound, storm }
         Schedule!Step steps;
+        Schedule!Rank ranks;
+
+        void on(ref CreatureContext me, Rank rank) { promote(me, rank); }
 
         void on(ref CreatureContext me, const ref EnteredCombat e)
         {
             steps.every(Step.wound, 5.seconds);
             steps.every(Step.storm, 15.seconds);
         }
+
+        void on(ref CreatureContext me, const ref Spawned e) { signOn(ranks); }
 
         void on(ref CreatureContext me, const ref Evaded e) { steps.clear(); }
 
@@ -485,9 +524,13 @@ static if (isWotlk)
     {
         enum Step : ubyte { launchRocket }
         Schedule!Step steps;
+        Schedule!Rank ranks;
+
+        void on(ref CreatureContext me, Rank rank) { promote(me, rank); }
 
         void on(ref CreatureContext me, const ref Spawned e)
         {
+            signOn(ranks);
             me.melee(on: false);
             me.combatMovement(on: false);
         }

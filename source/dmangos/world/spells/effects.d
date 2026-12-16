@@ -1188,7 +1188,7 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
         if (p !is null)
             p.auras.applyAuraEffect(spell, i, target, c.auraEffects.get(target, 0));
         else
-            ai.auraOn(spell, i, target, c.auraEffects.get(target, 0), c.triggered, caster.vehicleComboPoints);
+            ai.auraOn(spell, i, target, c.auraEffects.get(target, 0), c.triggered, caster.vehicleComboPoints, c.custom);
         break;
     case SpellEffect.applyAreaAuraParty: // SPELL_EFFECT_APPLY_AREA_AURA_PARTY: on the caster, and from it on its party (`updateAreaAuras`)
     case SpellEffect.applyAreaAuraRaid: // 3.3.5a's SPELL_EFFECT_APPLY_AREA_AURA_RAID: the same, on its whole raid

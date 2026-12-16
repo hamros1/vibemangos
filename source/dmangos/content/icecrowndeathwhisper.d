@@ -8,6 +8,7 @@ import dmangos.scripting.encounter : between, retry, where;
 static if (isWotlk)
 {
     import dmangos.content.icecrown : deathwhisperIntro, deathwhisperState, marrowgarState, raidMode;
+    import dmangos.content.icecrownweeklies : Deprogramming;
 
     private enum uint fanatic = 37_890, adherent = 37_949, reanimatedFanatic = 38_009, reanimatedAdherent = 38_010;
     private enum uint deformedFanatic = 38_135, empoweredAdherent = 38_136;
@@ -46,6 +47,7 @@ static if (isWotlk)
         Schedule!Step steps;
         @transient EntityRef[] summons;
         EntityRef spiritTarget;
+        @transient Deprogramming rescue;
         uint wave, sermonLine;
         ubyte mode;
         bool fighting, phaseTwo;
@@ -87,6 +89,7 @@ static if (isWotlk)
             if (mode)
                 steps.after(Step.dominate, 27.seconds);
             steps.after(Step.berserk, 600.seconds);
+            rescue.begin(me, me.victim);
         }
 
         void on(ref CreatureContext me, const ref AuraRemoved e)
@@ -276,6 +279,7 @@ static if (isWotlk)
         void on(ref CreatureContext me, const ref Reset e)
         {
             endFight(me);
+            rescue.end(me);
             me.tauntImmunity(on: false);
             me.removeAura(me.self, barrier);
             me.setPower(me.self, Power.mana, me.maxPower(me.self, Power.mana));
@@ -286,6 +290,7 @@ static if (isWotlk)
         void on(ref CreatureContext me, const ref Died e)
         {
             endFight(me);
+            rescue.finish(me);
             me.sayText(38_125);
             me.signalDungeon(deathwhisperState, EncounterState.done);
         }

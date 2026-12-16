@@ -794,7 +794,10 @@ package(dmangos.world):
             else if (item.actionMenu < 0)
             {
                 closeGossip();
-                me.quests.talkedToCreature(creature.npcTemplate.entry, creature.guid); // a "speak to" objective (`TalkedToCreature`)
+                import dmangos.world.creatures.factory : commonEntry;
+
+                // a "speak to" objective (`TalkedToCreature`)
+                me.quests.talkedToCreature(commonEntry(env.worldData, creature), creature.guid);
             }
             break;
         case GossipOption.vendor:

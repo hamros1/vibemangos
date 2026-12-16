@@ -117,8 +117,7 @@ static if (isWotlk)
             }
             if (heroic)
             {
-                if (secondsInside % 3 == 0)
-                    addHeroicHazard(king);
+                addHeroicHazards(king);
                 if (secondsInside >= 40)
                     restoreEveryone(king);
             }
@@ -132,19 +131,33 @@ static if (isWotlk)
             return prisoners.length != 0;
         }
 
-        private void addHeroicHazard(ref CreatureContext king)
+        /// A bomb somewhere in the room each second (73581) and one over a prisoner every other (74299), and a
+        /// wicked spirit every third.
+        private void addHeroicHazards(ref CreatureContext king)
         {
-            Location at = spiritRoom;
-            at.x += cast(int) king.random(35) - 17;
-            at.y += cast(int) king.random(27) - 13;
-            if (secondsInside % 6)
+            Location anywhere = spiritRoom;
+            anywhere.x += cast(int) king.random(35) - 17;
+            anywhere.y += cast(int) king.random(27) - 13;
+            dropBomb(king, anywhere);
+            if (secondsInside % 2 == 0)
             {
-                at.z += 11;
-                if (const bomb = king.summon(spiritBomb, at, 10_000))
-                    hazards ~= bomb;
+                Location above;
+                if (king.locationOf(prisoners[king.random(cast(uint) prisoners.length)].player, above))
+                {
+                    above.z = spiritRoom.z;
+                    dropBomb(king, above);
+                }
             }
-            else if (const spirit = king.summon(wickedSpirit, at, 25_000))
-                hazards ~= spirit;
+            if (secondsInside % 3 == 0)
+                if (const spirit = king.summon(wickedSpirit, anywhere, 25_000))
+                    hazards ~= spirit;
+        }
+
+        private void dropBomb(ref CreatureContext king, Location at)
+        {
+            at.z += 11;
+            if (const bomb = king.summon(spiritBomb, at, 10_000))
+                hazards ~= bomb;
         }
 
         void restoreEveryone(ref CreatureContext king)

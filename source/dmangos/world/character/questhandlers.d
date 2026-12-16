@@ -492,7 +492,9 @@ package(dmangos.world):
     /// A creature as a quest giver.
     package(dmangos.world) QuestGiver giverOf(Npc npc)
     {
-        const entry = npc.npcTemplate.entry;
+        import dmangos.world.creatures.factory : commonEntry;
+
+        const entry = commonEntry(env.worldData, npc);
         return QuestGiver(npc.guid, env.worldData.quests.creatureStarts.get(entry, null),
             env.worldData.quests.creatureEnds.get(entry, null));
     }

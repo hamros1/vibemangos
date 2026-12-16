@@ -149,6 +149,9 @@ static import dmangos.content.icecrownthrone;
 static import dmangos.content.icecrownlichking;
 static import dmangos.content.icecrownthroneadds;
 static import dmangos.content.icecrownfrostmourne;
+static import dmangos.content.icecrownweeklies;
+static import dmangos.content.icecrownshadowmourne;
+static import dmangos.content.icecrowntrash;
 static import dmangos.content.ulduar;
 static import dmangos.content.ulduarleviathan;
 static import dmangos.content.ulduarignis;
@@ -177,6 +180,7 @@ static import dmangos.content.eyeofeternity;
 static import dmangos.content.vaultofarchavon;
 static import dmangos.content.rubysanctum;
 static import dmangos.content.rubysanctumguards;
+static import dmangos.content.rubysanctuminfernos;
 static import dmangos.content.utgardekeep;
 static import dmangos.content.utgardepinnacle;
 static import dmangos.content.utgardepinnacle_fights;
@@ -378,7 +382,8 @@ alias scriptModules = AliasSeq!(tbcInstances, holidays, dmangos.content.scourgei
     dmangos.content.icecrowncrimsonhall, dmangos.content.icecrowncouncil, dmangos.content.icecrownbloodqueen,
     dmangos.content.icecrownfrostwing, dmangos.content.icecrownsvalna, dmangos.content.icecrowndreamwalker,
     dmangos.content.icecrownsindragosa, dmangos.content.icecrownthrone, dmangos.content.icecrownlichking,
-    dmangos.content.icecrownthroneadds, dmangos.content.icecrownfrostmourne,
+    dmangos.content.icecrownthroneadds, dmangos.content.icecrownfrostmourne, dmangos.content.icecrownweeklies,
+    dmangos.content.icecrownshadowmourne, dmangos.content.icecrowntrash, dmangos.content.rubysanctuminfernos,
     dmangos.content.ulduar, dmangos.content.ulduarleviathan, dmangos.content.ulduarignis,
     dmangos.content.ulduarrazorscale, dmangos.content.ulduardeconstructor, dmangos.content.ulduarkologarn,
     dmangos.content.ulduarassembly, dmangos.content.ulduarauriaya,

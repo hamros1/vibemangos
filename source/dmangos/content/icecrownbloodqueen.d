@@ -9,6 +9,7 @@ static if (isWotlk)
 {
     import dmangos.content.icecrown : raidMode;
     import dmangos.content.icecrowncouncil : councilState;
+    import dmangos.content.icecrownshadowmourne : bloodQuest, creditInfusion, fedBlade, mirrorFell;
 
     package enum Tag bloodQueenState = tag!"icecrown.blood_queen";
     private enum Tag addVampire = tag!"icecrown.blood_queen_add_vampire", spreadBite = tag!"icecrown.spread_bite";
@@ -19,6 +20,7 @@ static if (isWotlk)
     private enum uint shadowTrail = 71_265, shadowSummon = 71_266, shadowPulse = 71_267, shadowEntry = 38_163;
     private enum uint bloodbolt = 71_446, whirl = 71_772, terror = 73_070, frenzy = 70_923, berserk = 26_662;
     private enum uint darkfallen = 70_995;
+    private enum uint vampireGift = 70_871, vampireHeal = 70_872;
     private enum uint[4] queenEssence = [70_867, 71_473, 71_532, 71_533];
     private enum uint[4] playerEssence = [biteAgain, 71_525, 71_530, 71_531];
     private enum uint[4] bloodthirst = [70_877, 71_474, 70_877, 71_474];
@@ -34,7 +36,7 @@ static if (isWotlk)
         SpellRule(shrouds[0], pulsesOnCreature: true), SpellRule(shrouds[1], pulsesOnCreature: true),
         SpellRule(shrouds[2], pulsesOnCreature: true), SpellRule(shrouds[3], pulsesOnCreature: true),
         SpellRule(shadowPulse, pulsesOnCreature: true), SpellRule(shadowSummon, summonsWildCreature: true),
-        SpellRule(pactPulse, harmsFriendsAround: true),
+        SpellRule(pactPulse, harmsFriendsAround: true), SpellRule(vampireGift, observesCombatOutput: true),
         // All eight bite records trigger the 10-player normal essence. Use the copy's own difficulty instead.
         SpellRule(bites[0], effectChances: [100, 0, 100]), SpellRule(bites[1], effectChances: [100, 0, 100]),
         SpellRule(bites[2], effectChances: [100, 0, 100]), SpellRule(bites[3], effectChances: [100, 0, 100]),
@@ -85,6 +87,7 @@ static if (isWotlk)
                 me.removeAura(e.from, bloodthirst[mode]);
                 me.castAs(e.from, playerEssence[mode], e.from, triggered: true);
                 me.castAs(player, queenEssence[mode], player, triggered: true);
+                fedBlade(me, e.from);
                 return;
             }
             if (e.id == addVampire && player && !vampires.canFind(player))
@@ -213,6 +216,7 @@ static if (isWotlk)
             me.castAs(reflected, mirrorDamage, tank, triggered: true);
             me.castAs(tank, mirrorDummy, reflected, triggered: true);
             me.castSpell(mirrorVisual, tank, triggered: true);
+            mirrorFell(me, reflected);
         }
 
         private void onTargets(ref CreatureContext me, uint count, scope void delegate(EntityRef) use)
@@ -258,7 +262,7 @@ static if (isWotlk)
             EntityRef[25] nearby;
             foreach (player; nearby[0 .. me.playersNear(120, nearby[])])
                 foreach (debuff; [queenEssence[mode], playerEssence[mode], bloodthirst[mode], slashes[mode], pact,
-                    shadowTrail, shadows, frenzy])
+                    shadowTrail, shadows, frenzy, vampireGift])
                     me.removeAura(player, debuff);
             foreach (trail; nearby[0 .. me.creaturesNearby(shadowEntry, 120, nearby[])])
                 me.despawn(trail);
@@ -273,6 +277,7 @@ static if (isWotlk)
         void on(ref CreatureContext me, const ref Died e)
         {
             cleanUp(me);
+            creditInfusion(me, bloodQuest);
             me.sayText(38_069);
             me.signalDungeon(bloodQueenState, EncounterState.done);
         }
@@ -336,7 +341,30 @@ static if (isWotlk)
                 EntityRef[1] queen;
                 if (s.creaturesNearby(e.target, queenEntry, 120, queen[]))
                     s.signal(queen[0], addVampire, cast(int) e.target.guid);
+                s.castSpell(e.target, vampireGift, e.target);
             }
+        }
+
+        // The gift goes with the essence; a fed vampire's next essence brings it back.
+        void on(ref SpellContext s, const ref AuraEnded e)
+        {
+            if (e.effect == 0 && e.target.isPlayer)
+                s.removeAura(e.target, vampireGift);
+        }
+    }
+
+    /// A vampire draws no threat and drinks a share of the damage it deals.
+    @spell("spell_icecrown_vampire_gift")
+    @spellIds(vampireGift)
+    struct VampireGift
+    {
+        void on(ref SpellContext s, const ref AuraCombatOutput e)
+        {
+            if (e.healing || !e.recipient.isCreature)
+                return;
+            const share = s.auraAmount(e.bearer, vampireGift, 1);
+            if (const health = cast(int) (cast(ulong) e.amount * share / 100))
+                s.castCustom(e.bearer, vampireHeal, e.bearer, [health, 0, 0]);
         }
     }
 

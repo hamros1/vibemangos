@@ -9,6 +9,8 @@ static if (isWotlk)
 {
     import dmangos.content.icecrown : raidMode;
     import dmangos.content.icecrowndreamwalker : dreamwalkerState;
+    import dmangos.content.icecrownshadowmourne : creditInfusion, frostQuest;
+    import dmangos.content.icecrownweeklies : countInfusions, infused, lifeInfusion, preservation;
 
     package enum Tag sindragosaState = tag!"icecrown.sindragosa", lairEntered = tag!"icecrown.sindragosa_lair";
     package enum Tag iceBlockFormed = tag!"icecrown.ice_block_formed", iceBlockMelted = tag!"icecrown.ice_block_melted";
@@ -18,7 +20,8 @@ static if (isWotlk)
     private enum uint bombActor = 37_186, berserk = 26_662, cleave = 19_983;
     private enum uint frostAura = 70_084, chill = 70_109, chilled = 70_106, breath = 69_649, tail = 71_077;
     private enum uint grip = 70_117, gripPull = 70_122, cold = 70_123, beacon = 70_126, trappedAura = 69_700;
-    private enum uint tombStun = 71_330, asphyxiation = 71_665, bombDamage = 69_845, bombVisual = 70_022;
+    private enum uint tombBurst = 70_157, tombReach = 10, tombStun = 71_330, asphyxiation = 71_665;
+    private enum uint bombDamage = 69_845, bombVisual = 70_022;
     private enum uint mysticBuffet = 70_128, unchained = 69_762, instability = 69_766, backlash = 69_770;
     private enum uint handler = 37_531, whelp = 37_532, focusFire = 71_350, frostBlast = 71_361;
     private enum uint[4] buffet = [70_127, 72_528, 72_529, 72_530];
@@ -28,7 +31,9 @@ static if (isWotlk)
     private immutable Location air = Location(4475.99f, 2484.43f, 247.934f, 3.141593f);
 
     immutable SpellRule[] spellRules = [SpellRule(mysticBuffet, pulsesOnCreature: true),
-        SpellRule(chill, pulsesOnCreature: true)];
+        SpellRule(chill, pulsesOnCreature: true),
+        // Its stun and suffocation are the tomb's own work.
+        SpellRule(tombBurst, effectChances: [100, 0, 0])];
 
     @areaTrigger("icecrown_sindragosa_lair")
     struct LairEntrance
@@ -341,15 +346,39 @@ static if (isWotlk)
 
         void on(ref CreatureContext me, const ref Signal e)
         {
-            if (e.id != encase || !fighting)
+            if (!fighting)
                 return;
-            const player = EntityRef(cast(uint) e.value);
+            if (e.id == infused)
+                countInfusions(me, e.value);
+            if (e.id != encase)
+                return;
+            const marked = EntityRef(cast(uint) e.value);
+            Location center;
+            if (!me.locationOf(marked, center) || !me.healthOf(marked))
+                return;
+            // The ice takes everyone within ten yards of the beacon.
+            EntityRef[25] nearby, caught;
+            size_t count;
+            foreach (player; nearby[0 .. me.playersNear(150, nearby[])])
+            {
+                Location at;
+                if (!me.hasAura(player, trappedAura) && me.locationOf(player, at)
+                    && (player == marked || at.distanceSq(center) <= tombReach ^^ 2))
+                    caught[count++] = player;
+            }
+            me.castSpell(tombBurst, marked, triggered: true);
+            foreach (player; caught[0 .. count])
+                entomb(me, player);
+        }
+
+        private void entomb(ref CreatureContext me, EntityRef player)
+        {
             Location at;
-            if (!me.locationOf(player, at) || !me.healthOf(player))
+            if (!me.healthOf(player) || !me.locationOf(player, at))
                 return;
             if (auto tomb = me.summon(iceTomb, at))
             {
-                me.signal(tomb, trapped, e.value);
+                me.signal(tomb, trapped, cast(int) player.guid);
                 me.castAs(player, trappedAura, player, triggered: true);
             }
         }
@@ -372,6 +401,8 @@ static if (isWotlk)
             me.removeAura(me.self, mysticBuffet);
             me.removeAura(me.self, chill);
             me.removeAura(me.self, berserk);
+            me.removeAura(me.self, lifeInfusion);
+            me.removeAura(me.self, preservation);
         }
 
         void on(ref CreatureContext me, const ref Reset e)
@@ -383,6 +414,7 @@ static if (isWotlk)
         void on(ref CreatureContext me, const ref Died e)
         {
             cleanUp(me);
+            creditInfusion(me, frostQuest);
             me.sayText(37_139);
             me.signalDungeon(sindragosaState, EncounterState.done);
         }
@@ -480,7 +512,7 @@ static if (isWotlk)
             if (!e.target.isPlayer || e.target == s.victimOf(e.caster) || !s.maxPower(e.target, Power.mana))
                 s.exclude();
             else
-                s.keepAtMost(3);
+                s.keepAtMost(s.hasAura(e.target, frostAuras[1]) || s.hasAura(e.target, frostAuras[3]) ? 6 : 2);
         }
     }
 
