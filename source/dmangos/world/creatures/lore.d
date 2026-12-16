@@ -77,6 +77,8 @@ interface LoreDeeds
     bool changeEntry(Creature creature, uint entry); /// `creature` becomes one of `entry`
     /// The game objects of `entry` within `range` of `near` that are not there come back (for `seconds`); how many.
     uint respawnObjectsNear(Map map, uint entry, Location near, float range, uint seconds);
+    /// A `MailTemplate.dbc` letter from creature `sender` to character `guid`, in `delay` seconds.
+    void templateLetter(uint mailTemplate, uint sender, uint guid, uint money = 0, uint delay = 0);
     void sendCreatureHome(Map map, Creature c); /// `c` goes home (evades)
     void zoneUnderAttack(Map map, Creature defender, ulong attacker); /// `defender`'s zone hears it attacked
     void dungeonFight(uint instance, EntityRef creature, EntityRef enemy); /// a fight in a dungeon copy

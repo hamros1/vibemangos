@@ -35,6 +35,9 @@ static if (isWotlk)
             raid.enterTrigger(5718);
             assert(!raid.ask(wholeThrone) && raid.hero().position.z < 400, "the way through the sigils was open early");
             defeatWardens(raid, mode);
+            raid.moveHeroes(Position(4357, 2760, 356.14f));
+            raid.forget();
+            assert(raid.runUntil(() => raid.cast_(72_585), 8.seconds), "no souls rose about the open spire");
             enterThrone(raid);
             firstPhase(raid, mode);
             secondPhase(raid, mode);

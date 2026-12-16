@@ -83,7 +83,13 @@ static if (isWotlk)
                 raid.placeHero(i, projectile.position);
                 raid.heroes[i].write(Opcode.CMSG_SPELLCLICK, ClientGuid(projectile.guid));
                 assert(raid.runUntil(() => !raid.find(spear), 3.seconds), raid.seen());
-                returnSpear(raid, i, sister.guid);
+                // (again, should the fight have kept the rescuer from throwing: a captain's stun)
+                foreach (attempt; 0 .. 5)
+                {
+                    returnSpear(raid, i, sister.guid);
+                    if (raid.runUntil(() => !sister.auras.find(aetherShield), 1500.msecs))
+                        break;
+                }
                 break;
             }
         foreach (i; 0 .. raid.heroes.length)

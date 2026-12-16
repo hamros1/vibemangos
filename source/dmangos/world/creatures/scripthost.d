@@ -324,6 +324,29 @@ mixin template CreatureScripting()
         return moveAccessory(carrier, from, to) ? ActionResult.ok : ActionResult.notAllowed;
     }
 
+    ActionResult hostBoardVehicle(EntityRef vehicle, int seat)
+    {
+        import dmangos.world.vehicles.vehicle : seatCreature;
+
+        auto carrier = world_ is null ? null : world_.creatureAt(vehicle.guid);
+        if (carrier is null || carrier.ai is null)
+            return ActionResult.notHere;
+        return seatCreature(carrier, me, seat) ? ActionResult.ok : ActionResult.notAllowed;
+    }
+
+    void hostTemplateLetter(EntityRef player, uint mailTemplate, uint delaySeconds)
+    {
+        if (lore !is null)
+            if (auto session = playerSession(player))
+                lore.templateLetter(mailTemplate, me.template_.entry, session.state.lowGuid, 0, delaySeconds);
+    }
+
+    ubyte hostRaceOfPlayer(EntityRef who)
+    {
+        auto session = playerSession(who);
+        return session is null ? 0 : session.state.race;
+    }
+
     bool hostInWater()
     {
         import dmangos.vmap.math : Vector3;

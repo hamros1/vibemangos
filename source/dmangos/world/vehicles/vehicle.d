@@ -423,6 +423,29 @@ bool moveAccessory(Creature vehicle, ubyte from, ubyte to)
         return false;
 }
 
+/// Creature `passenger`, not an accessory, takes seat `wanted` of `vehicle` (negative: any free one) and rides along;
+/// false if it cannot.
+bool seatCreature(Creature vehicle, Creature passenger, int wanted)
+{
+    static if (isWotlk)
+    {
+        if (!vehicle.vehicleId || vehicle.map is null || passenger.map !is vehicle.map || vehicle is passenger
+            || !vehicle.alive || !passenger.alive)
+            return false;
+        if (vehicle.seating is null)
+            vehicle.seating = new Vehicle(vehicle.client, vehicle.vehicleId);
+        if (vehicle.seating.seatOf(passenger.guid) >= 0)
+            return true;
+        const seat = vehicle.seating.seatFor(wanted, goneFrom(vehicle));
+        if (seat < 0)
+            return false;
+        sitAccessory(vehicle, passenger, cast(ubyte) seat);
+        return true;
+    }
+    else
+        return false;
+}
+
 private void sitAccessory(Creature vehicle, Creature passenger, ubyte seat)
 {
     import dmangos.protocol.movement : monsterStopInSeat;

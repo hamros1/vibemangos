@@ -221,6 +221,11 @@ static import dmangos.content.zuldrak_alchemist;
 static import dmangos.content.sholazar_taste_test;
 static import dmangos.content.sholazar_waygate;
 static import dmangos.content.stormpeaks_keystone;
+static import dmangos.content.stormpeaks_wyrm;
+static import dmangos.content.stormpeaks_passengers;
+static import dmangos.content.dalaran_trespassers;
+static import dmangos.content.grizzlyhills_frog;
+static import dmangos.content.icecrown_spire;
 static import dmangos.content.acherus_prison;
 static import dmangos.content.acherus_duels;
 static import dmangos.content.acherus_eye;
@@ -376,6 +381,8 @@ alias scriptModules = AliasSeq!(tbcInstances, dmangos.content.scourgeinvasion, d
     dmangos.content.zuldrak_recruits,
     dmangos.content.zuldrak_alchemist, dmangos.content.sholazar_taste_test,
     dmangos.content.sholazar_waygate, dmangos.content.stormpeaks_keystone,
+    dmangos.content.stormpeaks_wyrm, dmangos.content.stormpeaks_passengers, dmangos.content.dalaran_trespassers,
+    dmangos.content.grizzlyhills_frog, dmangos.content.icecrown_spire,
     dmangos.content.acherus_prison, dmangos.content.acherus_duels,
     dmangos.content.acherus_eye, dmangos.content.acherus_koltira, dmangos.content.acherus_frostbrood,
     dmangos.content.acherus_dawn,

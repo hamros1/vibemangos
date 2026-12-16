@@ -500,10 +500,13 @@ final class Scene
         return false;
     }
 
-    /// The text of `script_texts` entry `id`.
+    /// The text of `script_texts` entry `id`, else of `broadcast_text`'s.
     string textOf(int id)
     {
         auto t = id in w.context.worldData.scriptTexts;
+        if (t is null)
+            if (const broadcast = id in w.context.worldData.npcs.broadcastTexts)
+                return broadcast.text(female: false);
         assert(t !is null, format!"no script text %s"(id));
         return t.text(false);
     }

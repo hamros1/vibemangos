@@ -129,6 +129,9 @@ final class FakeCreature : CreatureHost
     EntityRef hostPassengerIn(EntityRef, ubyte) { return EntityRef.init; }
     ActionResult hostRefillVehicleAccessories(EntityRef) { return ActionResult.notHere; }
     ActionResult hostMoveVehicleAccessory(EntityRef, ubyte, ubyte) { return ActionResult.notHere; }
+    ActionResult hostBoardVehicle(EntityRef, int) { return ActionResult.notHere; }
+    void hostTemplateLetter(EntityRef, uint, uint) {}
+    ubyte hostRaceOfPlayer(EntityRef) { return 0; }
     bool hostInWater() { return false; }
     ActionResult hostSetOwnHealth(uint) { return ActionResult.notHere; }
     uint hostOwnMaxHealth() { return 100; }

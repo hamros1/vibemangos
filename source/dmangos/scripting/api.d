@@ -250,6 +250,9 @@ interface CreatureHost
     EntityRef hostPassengerIn(EntityRef vehicle, ubyte seat);
     ActionResult hostRefillVehicleAccessories(EntityRef vehicle);
     ActionResult hostMoveVehicleAccessory(EntityRef vehicle, ubyte from, ubyte to);
+    ActionResult hostBoardVehicle(EntityRef vehicle, int seat);
+    void hostTemplateLetter(EntityRef player, uint mailTemplate, uint delaySeconds);
+    ubyte hostRaceOfPlayer(EntityRef who);
     bool hostInWater();
     ActionResult hostSetOwnHealth(uint health);
     uint hostOwnMaxHealth();
@@ -827,6 +830,18 @@ struct CreatureContext
     {
         return host.hostMoveVehicleAccessory(vehicle, from, to);
     }
+
+    /// It takes seat `seat` of `vehicle` (negative: any free one) and rides along (a rescued prisoner on a drake).
+    ActionResult boardVehicle(EntityRef vehicle, int seat = -1) { return host.hostBoardVehicle(vehicle, seat); }
+
+    /// `player` gets a letter of `MailTemplate.dbc` from it, with what its mail loot gives, `delaySeconds` from now.
+    void templateLetter(EntityRef player, uint mailTemplate, uint delaySeconds = 0)
+    {
+        host.hostTemplateLetter(player, mailTemplate, delaySeconds);
+    }
+
+    /// A player's race (`Races`: 1 human .. 11 draenei); 0 for anyone else.
+    ubyte raceOf(EntityRef who) { return host.hostRaceOfPlayer(who); }
 
     /// The creature is standing below the surface of a body of water on the map.
     bool inWater() { return host.hostInWater(); }

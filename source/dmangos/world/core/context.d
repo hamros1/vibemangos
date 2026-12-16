@@ -902,9 +902,9 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
 
     /**
      * A letter of `MailTemplate.dbc` from creature `sender` to character `guid` (a `game_event_mail`'s, a
-     * `mail_level_reward`'s): its template's text and the first item its loot gives.
+     * `mail_level_reward`'s): its template's text and the first item its loot gives, `delay` seconds from now.
      */
-    package(dmangos.world) void templateLetter(uint mailTemplate, uint sender, uint guid, uint money = 0)
+    void templateLetter(uint mailTemplate, uint sender, uint guid, uint money = 0, uint delay = 0)
     {
         import std.random : rndGen;
         import dmangos.world.data.database : MailRecord;
@@ -936,7 +936,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
                     mail.items ~= MailItem(record.guid, record.entry);
                 }
         }
-        postOffice.postMail(mail, 0);
+        postOffice.postMail(mail, delay);
     }
 
     import dmangos.world.events.scourgelayout : InvasionLayout;
