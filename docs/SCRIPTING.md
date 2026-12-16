@@ -134,6 +134,16 @@ code) what is not here or not allowed. Nothing a script keeps can dangle.
 Each kind adds a context type, an event list and a host interface; the registry, pools, schedules
 and persistence are shared, so a new kind is a few dozen lines in the framework.
 
+### Where a spell's special case goes
+
+* Nothing special: the general rules, from `Spell.dbc`. Try this first.
+* A class's spell, talent, glyph or set bonus: the server's class rules (`world/spells/classspells.d`,
+  `tbcclassrules.d`, `wotlkclassrules.d` and their like). They change each other's damage, cost and procs, so they
+  run inside those calculations.
+* A quest's, boss's, creature's or item's spell: a `@spell` script in `content/`, with its ids beside it in
+  `@spellIds`. New scripts do not use `spell_script` rows: a missing row turns a script off silently. Older scripts
+  that still do move their ids into the code when they are next edited.
+
 ### Rules the server asks a script module for
 
 The server's own code names no boss, spell or quest of a script. What it must know that the data does
