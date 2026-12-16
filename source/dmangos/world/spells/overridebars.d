@@ -2,6 +2,7 @@
 module dmangos.world.spells.overridebars;
 
 import dmangos.clientversion : isWotlk;
+import dmangos.world.character : Character;
 import dmangos.world.data.clientdata : ClientData;
 import dmangos.world.core.map : Map;
 import dmangos.world.objects : UpdateValues;
@@ -53,8 +54,7 @@ package(dmangos.world) bool overrideAllowsCast(const ClientData client, const re
     return learned;
 }
 
-package(dmangos.world) bool allowsClientCast(imported!"dmangos.world.character".Character player, uint spell,
-    ulong gameObject)
+package(dmangos.world) bool allowsClientCast(Character player, uint spell, ulong gameObject)
 {
     import dmangos.world.vehicles.vehicle : canOpenFromVehicle, openFromVehicle;
 

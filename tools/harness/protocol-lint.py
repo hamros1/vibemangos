@@ -37,7 +37,7 @@ def counts():
         for path in sorted(glob.glob(os.path.join(SOURCE, part, '**', '*.d'), recursive=True)):
             name = os.path.relpath(path, SOURCE)
             base = os.path.basename(path)
-            if name in EXEMPT or base.startswith('real') or 'test' in base:
+            if name in EXEMPT or name.startswith('world/tests/') or base.startswith('real') or 'test' in base:
                 continue
             text = production_lines(open(path).read(), version_blocks=True)  # its tests' helpers too
             raw = len(RAW_HANDLER.findall(text)) if part != 'auth' else 0  # the login server's own protocol

@@ -34,7 +34,7 @@ world/creatures/creature.d 6
 world/creatures/dbscripts.d 8
 world/creatures/motion.d 1
 world/creatures/petai.d 8
-world/creatures/pethandlers.d 4
+world/creatures/pethandlers.d 2
 world/creatures/procs.d 2
 world/creatures/scripthost.d 1
 world/creatures/senses.d 1

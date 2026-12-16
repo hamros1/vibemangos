@@ -34,7 +34,7 @@ content/moltencore.d 44
 content/moonglade.d 25
 content/naxxramas.d 6
 content/npcs.d 13
-content/onyxia.d 14
+content/onyxia.d 12
 content/professions.d 8
 content/ramparts.d 18
 content/razorfendowns.d 1
