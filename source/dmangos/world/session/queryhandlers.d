@@ -6,7 +6,7 @@ module dmangos.world.session.queryhandlers;
 import dmangos.clientversion : isTbc, isWotlk;
 import dmangos.protocol.achievement : ClientQueryInspectAchievements;
 import dmangos.protocol.item : readItemOk;
-import dmangos.protocol.login : calendarDisabled, calendarPendingNone, uiTime;
+import dmangos.protocol.login : uiTime;
 import dmangos.protocol.packet : Packet;
 import dmangos.protocol.query : ClientPlayedTime, itemNameQueryResponse;
 import dmangos.protocol.unit : inspect, inspectTalent;
@@ -98,23 +98,6 @@ final class Queries
         me.send(ServerGameObjectQueryResponse(gameObjectQueryResponse(request.entry,
             request.entry in env.worldData.gameObjectTemplates)));
     }
-
-    static if (isWotlk)
-        /// 3.3.5a's calendar asks how many invitations wait: none (there is no calendar yet).
-        @Handles(Opcode.CMSG_CALENDAR_GET_NUM_PENDING, WorldState.inWorld)
-        void handleCalendarPending()
-        {
-            me.deliver(calendarPendingNone());
-        }
-
-    static if (isWotlk)
-        /// 3.3.5a's calendar: making, copying or inviting to an event is refused, so the client says why.
-        @Handles([Opcode.CMSG_CALENDAR_ADD_EVENT, Opcode.CMSG_CALENDAR_COPY_EVENT, Opcode.CMSG_CALENDAR_EVENT_INVITE],
-            WorldState.inWorld)
-        void handleCalendarCommand()
-        {
-            me.deliver(calendarDisabled());
-        }
 
     static if (isWotlk)
         /// 3.3.5a: a timer world state asks the server's time.

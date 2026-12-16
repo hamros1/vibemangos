@@ -6,7 +6,7 @@ import dmangos.world.data.database.memoryitems : MemoryItemSettlements;
 import dmangos.cluster.protocol : ScriptQuestCredit;
 import dmangos.world.combat.honorweek : HonorWeekEntry;
 import dmangos.cluster.services : ServiceKind;
-import std.algorithm.iteration : filter;
+import std.algorithm.iteration : filter, map;
 import std.array : array;
 import std.typecons : Nullable, nullable;
 import std.uni : sicmp, toLower;
@@ -36,6 +36,7 @@ import dmangos.world.character.player : CharacterData, CharacterProgress, HomeBi
 import dmangos.world.data.worlddata : AreaTriggerTeleport, areaTriggerTeleportQuery, creatureSpawnQuery, GameTele,
     gameObjectSpawnFromRow, gameObjectSpawnQuery, gameTeleQuery;
 import dmangos.world.character.playercreate : NewCharacter;
+import dmangos.world.character.calendarstore : CalendarEventRecord, CalendarInviteRecord;
 
 import dmangos.auth.staffroles : staffAccess, changeStaffRole, defaultRoleGrants;
 
@@ -304,6 +305,71 @@ final class MemoryWorldDatabase : WorldDatabase, WriteLedger
                 if (quest == 0 || (guid in questRows && quest in questRows[guid] && questRows[guid][quest].rewarded))
                     found ~= guid;
         return found;
+    }
+    ubyte characterLevel(uint guid)
+    {
+        return cast(ubyte) loadable.get(guid, CharacterData.init).level;
+    }
+    CalendarEventRecord[uint] calendarRows; /// by id
+    CalendarEventRecord calendarEvent(uint id)
+    {
+        auto e = calendarRows.get(id, CalendarEventRecord.init);
+        e.invites = e.invites.map!(delegate CalendarInviteRecord(i) { // what a join reads of the character
+            if (auto c = i.invitee in loadable)
+                i.level = cast(ubyte) c.level;
+            foreach (guild, ref g; guildRows)
+                foreach (ref m; g.members)
+                    if (m.guid == i.invitee)
+                        i.guild = guild;
+            return i;
+        }).array;
+        return e;
+    }
+    CalendarEventRecord[] calendarEvents(uint player, uint guild)
+    {
+        CalendarEventRecord[] found;
+        foreach (id; calendarRows.keys)
+        {
+            auto e = calendarEvent(id);
+            e.invites = e.invites.filter!(i => i.invitee == player).array;
+            if (e.creator == player || (e.guild && e.guild == guild) || e.invites.length)
+                found ~= e;
+        }
+        return found;
+    }
+    uint addCalendarEvent(const ref CalendarEventRecord event)
+    {
+        CalendarEventRecord e = event.copy;
+        e.id = cast(uint) calendarRows.length + 1;
+        calendarRows[e.id] = e;
+        return e.id;
+    }
+    void saveCalendarEvent(const ref CalendarEventRecord event)
+    {
+        if (auto e = event.id in calendarRows)
+        {
+            auto invites = e.invites;
+            *e = event.copy;
+            e.invites = invites;
+        }
+    }
+    void deleteCalendarEvent(uint id) { calendarRows.remove(id); }
+    void saveCalendarInvite(uint event, const ref CalendarInviteRecord invite)
+    {
+        deleteCalendarInvite(event, invite.invitee);
+        if (auto e = event in calendarRows)
+            e.invites ~= invite;
+    }
+    void deleteCalendarInvite(uint event, uint invitee)
+    {
+        if (auto e = event in calendarRows)
+            e.invites = e.invites.filter!(i => i.invitee != invitee).array;
+    }
+    void purgeCalendar(long before)
+    {
+        foreach (id; calendarRows.keys)
+            if (calendarRows[id].date < before)
+                calendarRows.remove(id);
     }
     TicketRecord[] ticketRows;
     TicketRecord[] tickets(bool all)

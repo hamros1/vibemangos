@@ -17,7 +17,7 @@ import dmangos.world.instances.bgqueue : battlegroundOfMap;
 import dmangos.scripting.api : EntityRef;
 import dmangos.world.instances.scripthost : InstanceScript;
 import dmangos.protocol.instance : instanceSaveCreated;
-import dmangos.protocol.login : CalendarRaidReset, calendarRaidOrigin;
+import dmangos.protocol.calendar : CalendarRaidReset, calendarRaidOrigin;
 import dmangos.world.data.database : DungeonFightCheckpoint, InstanceChestRecord, InstanceCorpseRecord, PickpocketRecord,
     QuestActorCheckpoint, WorldDatabase;
 import dmangos.world.core.map : Map, MapObject;

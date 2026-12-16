@@ -346,7 +346,7 @@ package(dmangos.world):
      * to the reset after next; `withExpired`, those that expired at the last reset too (none of the same map and
      * difficulty bound again).
      */
-    private RaidLockout[] lockouts(bool withExpired = false)
+    RaidLockout[] lockouts(bool withExpired = false)
     {
         import dmangos.world.instances.dungeons : Dungeons;
 
@@ -369,17 +369,6 @@ package(dmangos.world):
                             expired: true);
         return list;
     }
-
-    static if (isWotlk)
-        /// 3.3.5a's calendar opened: no events, but the player's lockouts and the raids' resets, on the server's date.
-        @Handles(Opcode.CMSG_CALENDAR_GET_CALENDAR, WorldState.inWorld)
-        void handleCalendarGet()
-        {
-            import dmangos.protocol.login : calendar;
-            import dmangos.world.session.charscreen : gameTimeBits;
-
-            me.deliver(calendar(cast(uint) env.unixTime, gameTimeBits(), lockouts(), dungeons.raidResetSchedule()));
-        }
 
     /// Logging out: invitations lapse; a party (not a raid) is left
     /// when logging out normally; the others see the player go offline.

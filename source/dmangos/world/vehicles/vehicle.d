@@ -211,8 +211,78 @@ private void sit(Character p, Creature vehicle, int seat, const(SpellInfo)* spel
         map.sendToWatchers(p, monsterStopInSeat(p.state.guid, vehicle.guid, cast(ubyte) seat, movement.transportOffset,
             p.serverTime()), Yes.includeSelf);
         if ((vehicle.seating.seats[seat].flags & controlSeat) && p.pets.charmed !is vehicle)
+        {
             p.pets.takeCharm(vehicle, spell, possess: true, vehicle: Yes.vehicle);
+            scaleToGear(p, vehicle);
+        }
         passengerChanged(vehicle, p.state.guid, seat, boarded: true);
+    }
+}
+
+static if (isWotlk)
+{
+    /**
+     * A siege vehicle's "Gear Scaling" ("Increases the health and damage of the vehicle according to the pilot's
+     * power") as `driver` takes it: a percent for each item level its gear averages over 170 (205 in the Isle of
+     * Conquest, patch 3.2's). The levels are TrinityCore 3.3.5's estimates (`spell_gen_vehicle_scaling`); which of the
+     * spells of that name each vehicle has is recorded nowhere: Ulduar's engines take patch 3.1's first, Wintergrasp's
+     * and the Strand's its second, the Isle's patch 3.2's.
+     */
+    private void scaleToGear(Character driver, Creature vehicle)
+    {
+        import std.typecons : Yes;
+        import dmangos.world.spells.auras : makeAura;
+
+        uint scaling;
+        float from = 170;
+        switch (vehicle.template_.entry)
+        {
+        case 33_060, 33_062, 33_109:
+            scaling = 65_266;
+            break;
+        case 27_881, 28_094, 28_312, 32_627, 28_781:
+            scaling = 65_635;
+            break;
+        case 34_775, 34_776, 34_793, 34_802, 35_069, 35_273:
+            scaling = 66_668;
+            from = 205;
+            break;
+        default:
+            return;
+        }
+        const spell = driver.env.spellInfo(scaling);
+        foreach (aura; vehicle.auras.list.dup)
+            if (aura.spell.id == scaling)
+                vehicle.loseAura(aura); // the last driver's
+        const over = cast(int)(averageItemLevel(driver) - from);
+        if (spell is null || over <= 0)
+            return;
+        bool isNew;
+        auto aura = makeAura(spell, driver.state.guid, driver.state.level, -1, Yes.positive, [over, over, over]);
+        vehicle.receiveAura(aura, isNew);
+    }
+
+    /// What `p`'s equipment averages: no shirt, tabard, off hand or ranged weapon counted, an empty slot as 0, and an
+    /// item under epic as 13 levels lower (TrinityCore 3.3.5 `Player::GetAverageItemLevel`).
+    float averageItemLevel(Character p)
+    {
+        import dmangos.world.core.defines : equipmentSlotBody, equipmentSlotEnd, equipmentSlotOffhand, equipmentSlotRanged,
+            equipmentSlotTabard;
+
+        import std.algorithm.comparison : among;
+
+        float sum = 0;
+        uint counted;
+        foreach (ubyte slot; 0 .. equipmentSlotEnd)
+        {
+            if (slot == equipmentSlotBody || slot == equipmentSlotOffhand || slot == equipmentSlotRanged
+                || slot == equipmentSlotTabard)
+                continue;
+            ++counted;
+            if (const item = p.state.inventory.equipped(slot))
+                sum += item.proto.details.itemLevel - (item.proto.details.quality.among(4, 5) ? 0 : 13);
+        }
+        return sum / counted;
     }
 }
 

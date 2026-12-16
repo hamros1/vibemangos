@@ -34,7 +34,7 @@ import dmangos.auth.accounts : AccountLevel;
 import dmangos.bytes;
 import dmangos.timer : IntervalTimer;
 import dmangos.log;
-import dmangos.net.dispatch : DispatchResult, PacketDispatch;
+import dmangos.net.dispatch : DispatchResult, PacketDispatch, partsIf;
 import dmangos.world.social.channelhandlers : Channels;
 import dmangos.world.session.charscreen : CharacterLogin;
 import dmangos.world.gm.commands : Commands;
@@ -200,7 +200,8 @@ final class Character : OnlinePlayer, Looter, BattlegroundParticipant, Achieveme
         "taxi", "mailbox", "auctioneer", "reputations", "talents", "trading", "dueling", "channels", "contacts",
         "guildBank", "enchanting", "professions", "homebind", "pvp", "rituals", "grouping", "explorer", "moveOrders",
         "death", "looting", "movement", "settings", "queries", "tickets", "chat", "bags", "honor", "spells", "pets",
-        "auras", "quests", "npcs", "melee", "travel", "objects", "guild", "arenaTeams", "battlefield");
+        "auras", "quests", "npcs", "melee", "travel", "objects", "guild", "arenaTeams", "battlefield",
+        partsIf!(isWotlk, "calendarBook"));
 
     Taxi taxi; /// flight masters and the flight under way (`dmangos.world.character.taxihandlers`)
     Surroundings surroundings; /// the player in its surroundings: water, lava and slime, falls, the breath and fatigue bars
@@ -260,6 +261,8 @@ final class Character : OnlinePlayer, Looter, BattlegroundParticipant, Achieveme
     GmActions gmActions; /// what GM commands do to the player who typed them or names: levels, skills, items, spells, saves, world texts (`dmangos.world.gm.actions`)
     GmTargets asGmTarget; /// the player as a GM command's target: kicked, banned, summoned, revived, renamed (`dmangos.world.gm.targets`)
     Chat chat; /// chat: messages, emotes, whispers, being away, the who list (`dmangos.world.social.chathandlers`)
+    static if (isWotlk)
+        imported!"dmangos.world.social.calendarhandlers".CalendarBook calendarBook; /// 3.3.5a's calendar (`dmangos.world.social.calendarhandlers`)
     Tickets tickets; /// GM tickets and bug reports (`dmangos.world.social.tickethandlers`)
     Queries queries; /// queries: creatures, objects, items, pages, the time, played time, inspecting (`dmangos.world.session.queryhandlers`)
     ClientSettings settings; /// the client's settings: account data, tutorials, action buttons and bars, cloak and helm (`dmangos.world.session.settinghandlers`)
@@ -446,6 +449,8 @@ final class Character : OnlinePlayer, Looter, BattlegroundParticipant, Achieveme
         arenaTeams = new ArenaTeaming(env, guild, cluster, ids, players,
             new ArenaRosters(context, env, ids, players, cluster), this);
         guild.arena = arenaTeams;
+        static if (isWotlk)
+            calendarBook = new typeof(calendarBook)(this, context, env, context, context.postOffice, context.guilds);
         bags = new Bags(this, cluster, context, env, honor, guildBank);
         physicalClasses = new PhysicalClasses(this, env);
         spells = new Spells(this, cluster, context, deadCreatures, env, fleet, groups, ids, players, remoteSpells, scripting, scripts);

@@ -8,7 +8,7 @@ module dmangos.world.social.postoffice;
 import core.time : MonoTime;
 import dmangos.world.social.auctionhouse;
 import dmangos.world.data.database : AuctionDelivery, AuctionSettlement, MailRecord;
-import dmangos.clientversion : isTbc;
+import dmangos.clientversion : isTbc, isWotlk;
 import dmangos.protocol.auction : bidderNotification, ownerNotification;
 import dmangos.protocol.mail : receivedMail;
 import dmangos.world.data.database : MailItem;
@@ -215,6 +215,8 @@ final class PostOffice
         {
             lastMailCheck = now;
             settleOldMail();
+            static if (isWotlk) // the calendar's events go a month after their day (TrinityCore 3.3.5, as it starts)
+                env.worldDatabase.purgeCalendar(env.unixTime - 30 * 24 * 60 * 60);
         }
         static if (!isTbc)
             auctionBot.update(now);

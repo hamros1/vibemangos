@@ -10,7 +10,6 @@ import dmangos.serialization;
 import dmangos.world.session.opcodes;
 import dmangos.clientversion : isWotlk;
 import dmangos.protocol.achievement : allAchievementData;
-import dmangos.protocol.instance : RaidLockout;
 
 // ---------------------------------------------------------------------------
 // Entering the world
@@ -125,85 +124,6 @@ Packet[] wotlkLoginExtras(uint cacheVersion, uint raidDifficulty = 0, bool inGro
     if (achievements.opcode != Opcode.SMSG_ALL_ACHIEVEMENT_DATA)
         achievements = allAchievementData(0, null, null);
     return [achievements, .raidDifficulty(raidDifficulty, inGroup), Packet(Opcode.SMSG_CLIENTCACHE_VERSION, cache.data)];
-}
-
-/**
- * 3.3.5a's `SMSG_CALENDAR_COMMAND_RESULT` refusing a calendar command: "This system is currently disabled" (result 24;
- * the command, the event's and a player's names, and the result: baaronz/decomp `Packet_SMSG_CALENDAR_COMMAND_RESULT`).
- */
-Packet calendarDisabled()
-{
-    ByteWriter w;
-    w.put(0u);         // the command
-    w.putCString("");  // the event's name
-    w.putCString("");  // a player's
-    w.put(24u);        // ERR_SYSTEM_DISABLED
-    return Packet(Opcode.SMSG_CALENDAR_COMMAND_RESULT, w.data);
-}
-
-/// 3.3.5a's `SMSG_CALENDAR_SEND_NUM_PENDING`: no calendar invitations wait (there is no calendar yet).
-Packet calendarPendingNone()
-{
-    ByteWriter w;
-    w.put(0u);
-    return Packet(Opcode.SMSG_CALENDAR_SEND_NUM_PENDING, w.data);
-}
-
-/// The calendar's raids' base date: the raid resets are told from it (TrinityCore 3.3.5's constant, the cores' estimate).
-enum uint calendarRaidOrigin = 1_135_753_200; // 2005-12-28 07:00
-
-/// A raid's resets on the calendar: every `periodSeconds`, the first `offsetSeconds` past `calendarRaidOrigin`.
-struct CalendarRaidReset
-{
-    uint map;
-    uint periodSeconds;
-    uint offsetSeconds;
-}
-
-/**
- * 3.3.5a's `SMSG_CALENDAR_SEND_CALENDAR`: no invitations or events; the server's Unix time and its packed date, the
- * player's lockouts (map, difficulty, seconds left, instance id), the raids' base date and their resets (map, period,
- * offset), and no holidays: the client keeps Holidays.dbc's then (the client's `PH_SMSG_CALENDAR_SEND_CALENDAR`,
- * baaronz/decomp Calendar.cpp, clears its holidays only for a list).
- */
-Packet calendar(uint serverNow, uint packedDate, const RaidLockout[] lockouts = null,
-    const CalendarRaidReset[] resets = null)
-{
-    ByteWriter w;
-    w.put(0u); // invitations
-    w.put(0u); // events
-    w.put(serverNow);
-    w.put(packedDate);
-    w.put(cast(uint) lockouts.length);
-    foreach (l; lockouts)
-    {
-        w.put(l.map);
-        w.put(uint(l.difficulty));
-        w.put(l.secondsLeft);
-        w.put(ulong(l.instance));
-    }
-    w.put(calendarRaidOrigin);
-    w.put(cast(uint) resets.length);
-    foreach (r; resets)
-    {
-        w.put(r.map);
-        w.put(r.periodSeconds);
-        w.put(r.offsetSeconds);
-    }
-    w.put(0u); // holidays
-    return Packet(Opcode.SMSG_CALENDAR_SEND_CALENDAR, w.data);
-}
-
-unittest
-{
-    import dmangos.bytes : ByteReader;
-
-    auto p = calendar(1000, 7, [RaidLockout(533, 42, 3600, 1)], [CalendarRaidReset(533, 604_800, 3600)]);
-    auto r = ByteReader(p.body_);
-    assert(r.read!uint == 0 && r.read!uint == 0 && r.read!uint == 1000 && r.read!uint == 7);
-    assert(r.read!uint == 1 && r.read!uint == 533 && r.read!uint == 1 && r.read!uint == 3600 && r.read!ulong == 42);
-    assert(r.read!uint == calendarRaidOrigin && r.read!uint == 1);
-    assert(r.read!uint == 533 && r.read!uint == 604_800 && r.read!uint == 3600 && r.read!uint == 0 && r.empty);
 }
 
 /// 3.3.5a's `SMSG_UI_TIME`: the server's Unix time, which timer world states count from (decomp

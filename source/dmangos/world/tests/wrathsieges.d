@@ -236,6 +236,34 @@ unittest
     assert(rules.node[Node.docks] == NodeState.heldAlliance, "taken back");
     assert(s.copy.members[s.guid(alliance)].extra[0 .. 2] == [1, 1], "one assaulted, one defended");
 
+    // a driver in armour makes the vehicle stronger by it, an unarmed one does not
+    {
+        import std.conv : text;
+        import dmangos.world.character.itempos : itemPos;
+        import dmangos.world.core.defines : inventorySlotBag0;
+        import dmangos.world.vehicles.vehicle : averageItemLevel, boardVehicle, dismissFromVehicle;
+
+        auto engine = s.creatures(npcCatapult)[0];
+        auto driver = s.who(alliance);
+        s.move(alliance, engine.position);
+        const own = engine.values.maxHealth;
+        assert(boardVehicle(driver, engine, 0) && engine.values.maxHealth == own);
+        dismissFromVehicle(driver);
+        static immutable uint[2][] gear = [[0, 49_986], [1, 49_989], [2, 50_059], [5, 50_015], [6, 49_891],
+            [8, 49_960], [9, 50_021], [10, 49_949], [11, 49_949], [12, 49_686], [13, 49_686], [14, 47_545],
+            [15, 49_919]];
+        foreach (g; gear)
+            driver.state.inventory.equipNew(itemPos(inventorySlotBag0, cast(ubyte) g[0]), g[1]);
+        const over = cast(int) averageItemLevel(driver) - 205;
+        assert(over == 26);
+        s.move(alliance, engine.position);
+        assert(boardVehicle(driver, engine, 0));
+        const grown = engine.values.maxHealth, expected = own * (100 + over) / 100;
+        assert(grown + 1 >= expected && grown <= expected + 1 && engine.values.health == grown,
+            text(own, " grew to ", grown, ", ", engine.values.health, " of it left"));
+        dismissFromVehicle(driver);
+    }
+
     const hangar = Position(807, -1000, 133);
     s.use(alliance, nodes[Node.hangar].flags[NodeState.neutral], hangar);
     s.run(contestedTime + 2.seconds);

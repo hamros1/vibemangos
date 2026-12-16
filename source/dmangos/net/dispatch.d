@@ -106,6 +106,15 @@ template routedMembers(T, Attribute)
     alias routedMembers = Filter!(isRoutedIn!(T, Attribute).isRouted, __traits(allMembers, T));
 }
 
+/// `parts` for `PacketDispatch`, if `has` (a part only some client versions have).
+template partsIf(bool has, parts...)
+{
+    static if (has)
+        alias partsIf = parts;
+    else
+        alias partsIf = imported!"std.meta".AliasSeq!();
+}
+
 /**
  * Generates `dispatchPacket(opcode, state, reader)` for the enclosing class
  * from its `@Attribute`-tagged `handle*` methods. `Attribute` is an

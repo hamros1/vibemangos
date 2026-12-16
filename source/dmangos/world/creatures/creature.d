@@ -1497,24 +1497,35 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
             ownArmor = without ? without : 1;
         values.setArmor(armor + added);
     }
+    private float auraHealth = 0;         /// to its maximum health, likewise
     private float[3] auraDamage = 0;      /// to its blows' damage, by attack type, likewise
     private uint statsAuraChanges = uint.max; /// `auras.changes` its stats were last worked out at
+
+    /// The maximum health `without` becomes with its auras.
+    private float healthWithAuras(float without) const
+    {
+        import dmangos.world.spells.ids : AuraType;
+
+        return (without + auras.total(AuraType.modIncreaseHealth) + auras.total(AuraType.modIncreaseMaxHealth))
+            * auras.multiplier(AuraType.modIncreaseHealthPercent);
+    }
 
     /**
      * Its armor, resistances, attack power and damage again from its auras (CMaNGOS's `UpdateResistances`,
      * `UpdateAttackPowerAndDamage`), when they changed: of what it has without them, `MOD_BASE_RESISTANCE_PCT`, the
      * flat `MOD_RESISTANCE` (Sunder Armor, Faerie Fire, Curse of the Elements) and the strongest
      * `MOD_RESISTANCE_EXCLUSIVE`, times `MOD_RESISTANCE_PCT`; `MOD_ATTACK_POWER` and `MOD_RANGED_ATTACK_POWER`
-     * (Demoralizing Shout), and its blows by them (a fourteenth of it a second of its swing). What its auras added
+     * (Demoralizing Shout), and its blows by them (a fourteenth of it a second of its swing); its maximum health from
+     * `MOD_INCREASE_HEALTH` and its percentage, its health kept as the same share of it. What its auras added
      * before is taken off first, so what else set them (a GM's `.modify`, a script) stays. A pet's are its own
-     * (`showPetStats`).
+     * (`showPetStats`); a charmed creature keeps these.
      */
     void refreshAuraStats()
     {
         import std.algorithm.comparison : max;
         import dmangos.world.spells.ids : AuraType;
 
-        if (petData !is null || statsAuraChanges == auras.changes)
+        if ((petData !is null && petData.base.health) || statsAuraChanges == auras.changes)
             return;
         statsAuraChanges = auras.changes;
         foreach (uint school; 0 .. 7)
@@ -1542,6 +1553,15 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
             setMin(max(0.0f, low + more));
             setMax(max(0.0f, high + more));
             auraDamage[type] = max_() - high;
+        }
+        const without = max(1.0f, values.maxHealth - auraHealth), most = max(1.0f, healthWithAuras(without));
+        if (most != values.maxHealth)
+        {
+            const share = values.maxHealth ? cast(double) values.health / values.maxHealth : 0;
+            values.setMaxHealth(cast(uint) most);
+            if (values.health)
+                values.setHealth(max(1u, cast(uint)(share * cast(uint) most + 0.5)));
+            auraHealth = cast(uint) most - without;
         }
         blows(0, () => values.get!UNIT_FIELD_MINDAMAGE, (float v) { values.set!UNIT_FIELD_MINDAMAGE(v); },
             () => values.get!UNIT_FIELD_MAXDAMAGE, (float v) { values.set!UNIT_FIELD_MAXDAMAGE(v); });
@@ -1985,6 +2005,7 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
         }
         auraResistances[] = 0;
         auraDamage[] = 0;
+        auraHealth = 0;
         statsAuraChanges = uint.max;
         values.clearChanges();
         movement = MovementInfo.read(r);
@@ -2009,6 +2030,13 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
         lootGroupRecipient = r.read!uint;
         ai.loadCombat(r, waypoints);
         auras.loadState(r, values, spell);
+        if (petData is null && !petOwner)
+        {
+            // Its maximum health is the saved one (a script or the raid's size may have set it), its auras' part in it.
+            const factor = healthWithAuras(1) - healthWithAuras(0);
+            if (factor > 0)
+                auraHealth = values.maxHealth - (values.maxHealth - healthWithAuras(0)) / factor;
+        }
         auraSpeedFactor = r.read!float;
         auraHeld = r.read!bool;
         corpseTimer = r.read!int;
@@ -2075,6 +2103,7 @@ private:
         // Its fields as it spawns, without its auras' part (`refreshAuraStats`): worked out again at its next update.
         auraResistances[] = 0;
         auraDamage[] = 0;
+        auraHealth = 0;
         statsAuraChanges = uint.max;
         values.setHealth(health);
         values.setMaxHealth(health);

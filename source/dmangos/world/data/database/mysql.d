@@ -14,7 +14,7 @@ import dmangos.auth.accounts : canonicalAccountName, decodeBigNumberHex;
 import dmangos.world.character.store : CharacterOwner, CharacterStatements, DeleteOptions, EquipmentSetRecord,
     GuidCounters, ItemRefundRecord, NameInfo;
 import dmangos.world.character.store : AchievementRecords;
-import dmangos.clientversion : isTbc;
+import dmangos.clientversion : isTbc, isWotlk;
 import dmangos.world.creatures.linking : CreatureLink;
 import dmangos.world.spells : SpellData;
 public import dmangos.world.character.store : GroupMemberRecord, GroupRecord;
@@ -32,6 +32,7 @@ import dmangos.world.character.player : CharacterData, CharacterProgress, HomeBi
 import dmangos.world.data.worlddata : AreaTriggerTeleport, areaTriggerTeleportQuery, creatureSpawnQuery, GameTele,
     gameObjectSpawnFromRow, gameObjectSpawnQuery, gameTeleQuery;
 import dmangos.world.character.playercreate : NewCharacter;
+import dmangos.world.character.calendarstore : CalendarEventRecord, CalendarInviteRecord, CalendarStatements;
 
 import dmangos.auth.staffroles : staffAccess, changeStaffRole, defaultRoleGrants;
 
@@ -48,6 +49,7 @@ abstract class MySqlWorldDatabaseBase : WorldDatabase, WriteLedger
     private MySqlConnection characterDb;
     private MySqlConnection world;
     protected CharacterStatements statements;
+    private CalendarStatements calendarRows;
     private bool temporaryCounterReady;
     private WorldCatalogJournal catalog;
     // In `applying`'s transaction: the writes to the login database held back until it commits (`setMuteTime`).
@@ -102,7 +104,23 @@ abstract class MySqlWorldDatabaseBase : WorldDatabase, WriteLedger
         this.world = world;
         this.statements = new CharacterStatements(characterDb, login);
         this.catalog = WorldCatalogJournal(world);
+        this.calendarRows = new CalendarStatements(characterDb);
     }
+
+    // 3.3.5a's calendar (`dmangos.world.character.calendarstore`).
+    ubyte characterLevel(uint guid)
+    {
+        const rows = characterDb.query!"SELECT level FROM characters WHERE guid = ?"(guid);
+        return rows.length ? rows[0].get!ubyte(0) : 0;
+    }
+    CalendarEventRecord[] calendarEvents(uint player, uint guild) { return calendarRows.events(player, guild); }
+    CalendarEventRecord calendarEvent(uint id) { return calendarRows.event(id); }
+    uint addCalendarEvent(const ref CalendarEventRecord event) { return calendarRows.add(event); }
+    void saveCalendarEvent(const ref CalendarEventRecord event) { calendarRows.save(event); }
+    void deleteCalendarEvent(uint id) { calendarRows.remove(id); }
+    void saveCalendarInvite(uint event, const ref CalendarInviteRecord i) { calendarRows.saveInvite(event, i); }
+    void deleteCalendarInvite(uint event, uint invitee) { calendarRows.removeInvite(event, invitee); }
+    void purgeCalendar(long before) { calendarRows.purge(before); }
 
     /// Transmog's tables (`loadTransmogLooks`, `loadItemLooks`) and the Legacy System's (`loadLegacy`), added at each
     /// start.
@@ -167,6 +185,8 @@ abstract class MySqlWorldDatabaseBase : WorldDatabase, WriteLedger
         statements.prepareSchema();
         prepareTemporaryCounters();
         prepareTransmog();
+        static if (isWotlk)
+            calendarRows.prepare();
         characterDb.execute!("CREATE TABLE IF NOT EXISTS `dmangos_character_owner` ("
             ~ "`guid` INT UNSIGNED NOT NULL, `stream` INT UNSIGNED NOT NULL, PRIMARY KEY (`guid`)"
             ~ ") ENGINE=InnoDB DEFAULT CHARSET=utf8 COMMENT='dmangos: the write stream that plays each character'")();

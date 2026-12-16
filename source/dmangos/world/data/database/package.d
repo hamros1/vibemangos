@@ -50,6 +50,7 @@ import dmangos.crypto.srp6 : sessionKeyLength;
 import dmangos.mysql : DatabaseException, MySqlConnection;
 import dmangos.world.gm.access : GmAccess;
 import dmangos.auth.accounts : canonicalAccountName, decodeBigNumberHex;
+import dmangos.world.character.calendarstore : CalendarEventRecord, CalendarInviteRecord;
 import dmangos.world.character.store : CharacterOwner, CharacterStatements, DeleteOptions, EquipmentSetRecord,
     GuidCounters, ItemRefundRecord, NameInfo;
 import dmangos.world.character.store : AchievementRecords;
@@ -1528,6 +1529,26 @@ interface WorldDatabase
     /// When each type of the client's saved settings was saved (Unix time; 0: none), the account's or the
     /// character's (3.3.5a's `SMSG_ACCOUNT_DATA_TIMES`).
     @DatabaseRead uint[8] accountDataTimes(bool perCharacter, uint owner);
+
+    /// 3.3.5a's calendar (`dmangos.world.character.calendarstore`): the events `player` made or is invited to and
+    /// those of its `guild` (0: none), each with the player's own invitation only.
+    @DatabaseRead CalendarEventRecord[] calendarEvents(uint player, uint guild);
+    /// ditto: one event with all its invitations; its id 0 if there is none
+    @DatabaseRead CalendarEventRecord calendarEvent(uint id);
+    /// The level a character was last saved at; 0 if there is none.
+    @DatabaseRead ubyte characterLevel(uint guid);
+    /// A new event of the calendar with its invitations; returns its id.
+    @Immediate @DatabaseWrite uint addCalendarEvent(const ref CalendarEventRecord event);
+    /// ditto: an event changed (not its invitations)
+    @Queued void saveCalendarEvent(const ref CalendarEventRecord event);
+    /// ditto: an event gone, with its invitations
+    @Queued void deleteCalendarEvent(uint id);
+    /// ditto: an invitation made or changed
+    @Queued void saveCalendarInvite(uint event, const ref CalendarInviteRecord invite);
+    /// ditto: an invitation gone
+    @Queued void deleteCalendarInvite(uint event, uint invitee);
+    /// ditto: the events over `before` gone, and what deleted characters, disbanded guilds and left guilds leave
+    @Queued void purgeCalendar(long before);
 
     /// GM tickets (`gm_tickets`): every ticket, the open ones only (`closed` too with `all`).
     @DatabaseRead TicketRecord[] tickets(bool all);
