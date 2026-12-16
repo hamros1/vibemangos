@@ -22,7 +22,7 @@ import dmangos.scripting;
  * Summon Black Qiraji Battle Tank (26656, the Black Qiraji Resonating Crystal's): in Ahn'Qiraj (zone and area 3428),
  * the mount that may be ridden there (25863); anywhere else, the one that may not (26655).
  */
-@spell("spell_summon_black_qiraji_battle_tank") @spellIds(26656)
+@spell("spell_summon_black_qiraji_battle_tank") @spellIds(26_656)
 struct SummonBlackQirajiBattleTank
 {
     enum uint ahnQiraj = 3428, insideMount = 25_863, outsideMount = 26_655;
@@ -59,7 +59,7 @@ private enum : uint
 }
 
 /// Polarity Shift (28089, Thaddius's): each player it reaches loses its charge and takes one of the two at random.
-@spell("spell_thaddius_polarity_shift") @spellIds(28089)
+@spell("spell_thaddius_polarity_shift") @spellIds(28_089)
 struct ThaddiusPolarityShift
 {
     void on(ref SpellContext it, const ref EffectHit e)
@@ -76,7 +76,7 @@ struct ThaddiusPolarityShift
  * Positive and Negative Charge (28059, 28084): each tick (its pulse, 28062 or 28085, struck about its bearer) the
  * bearer's buff of it (29659, 29660) is one for each other player of the same charge within the pulse's 13 yards.
  */
-@spell("spell_thaddius_charge_buff") @spellIds(28059, 28084)
+@spell("spell_thaddius_charge_buff") @spellIds(28_059, 28_084)
 struct ThaddiusChargeBuff
 {
     enum float pulseRadius = 13;
@@ -105,7 +105,7 @@ struct ThaddiusChargeBuff
 }
 
 /// A charge's pulse (28062, 28085): it strikes only those not of its charge.
-@spell("spell_thaddius_charge_damage") @spellIds(28062, 28085)
+@spell("spell_thaddius_charge_damage") @spellIds(28_062, 28_085)
 struct ThaddiusChargeDamage
 {
     /// The charge whose pulse `pulse` is.
@@ -145,7 +145,7 @@ struct TrueFulfillment
 
 /// Summon Nightmare Illusions (24728, Hazza'rah's): its second effect calls the illusions of its two kin spells
 /// (24681, 24729).
-@spell("spell_summon_nightmare_illusion_hazzarah") @spellIds(24728)
+@spell("spell_summon_nightmare_illusion_hazzarah") @spellIds(24_728)
 struct SummonNightmareIllusionHazzarah
 {
     void on(ref SpellContext it, const ref EffectHit e)
@@ -158,7 +158,7 @@ struct SummonNightmareIllusionHazzarah
 }
 
 /// Wyvern Sting (24335, the Hakkari Shadow Hunters'): its sleep run out, its poison (24336) strikes the sleeper.
-@spell("spell_wyvern_sting_aura") @spellIds(24335)
+@spell("spell_wyvern_sting_aura") @spellIds(24_335)
 struct WyvernStingAura
 {
     enum uint poison = 24_336;
@@ -175,7 +175,7 @@ struct WyvernStingAura
  * touched (`npc_burster_worm`, tbcworld.d). Outland's (2.4.3), here with the scripts of every
  * version for the classic build's engine test of them (worldspelltests.d); never cast in 1.12.1.
  */
-@spell("spell_submerged") @spellIds(37751)
+@spell("spell_submerged") @spellIds(37_751)
 struct Submerged
 {
     void on(ref SpellContext it, const ref EffectHit e)
@@ -188,7 +188,7 @@ struct Submerged
 }
 
 /// Stand (37752): out of the ground, it stands and may be touched again (burster worms, Ahune).
-@spell("spell_stand") @spellIds(37752)
+@spell("spell_stand") @spellIds(37_752)
 struct Stand
 {
     void on(ref SpellContext it, const ref EffectHit e)

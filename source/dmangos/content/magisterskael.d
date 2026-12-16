@@ -1,7 +1,8 @@
 /// Magisters' Terrace: Kael'thas Sunstrider, his phoenixes, Arcane Spheres and Flame Strikes.
 ///
 /// Facts from CMaNGOS-tbc's `boss_felblood_kaelthas` (his timers, phases and lines; its spell code for Gravity
-/// Lapse, Clear Flight, Flame Strike and the beam's end), the world DB (his centre: `spell_target_position`) and 2.4.3's
+/// Lapse, Clear Flight, Flame Strike and the beam's end), the world DB (his centre: `spell_target_position`) and
+/// 2.4.3's
 /// Spell.dbc (each spell cast below is there, and each line in `script_text` or `broadcast_text`).
 /// - His words as a player first comes near, out of reach till they end.
 /// - Above half: Fireball, a Phoenix (his words), Flame Strike at a player (his words); on heroic Shock Barrier each
@@ -21,7 +22,7 @@ module dmangos.content.magisterskael;
 
 import dmangos.scripting;
 
-enum : uint { flameStrikeMark = 24666, phoenix = 24674, phoenixEgg = 24675, arcaneSphere = 24708 }
+enum : uint { flameStrikeMark = 24_666, phoenix = 24_674, phoenixEgg = 24_675, arcaneSphere = 24_708 }
 
 private enum float ownFacing = 4.75f;
 
@@ -30,13 +31,14 @@ struct Kaelthas
 {
     enum Phase : ubyte { fire, lapse }
     static immutable Ability[] abilities = [
-        { label: "fireball", spell: 44189, heroicSpell: 46164, aim: Aim.victim, first: span(0), every: span(2000, 3000),
+        { label: "fireball", spell: 44_189, heroicSpell: 46_164, aim: Aim.victim, first: span(0),
+            every: span(2000, 3000),
           phases: inPhases(Phase.fire) },
-        { label: "phoenix", spell: 44194, aim: Aim.self, first: span(10_000), every: span(45_000), say: 25388,
+        { label: "phoenix", spell: 44_194, aim: Aim.self, first: span(10_000), every: span(45_000), say: 25_388,
           phases: inPhases(Phase.fire) }, // "Vengeance burns!"
-        { label: "flameStrike", spell: 44192, heroicSpell: 46162, aim: Aim.randomPlayer, first: span(25_000),
-          every: span(15_000, 25_000), say: 25389, phases: inPhases(Phase.fire) }, // "Felomin Ashal!"
-        { label: "shockBarrier", spell: 46165, aim: Aim.self, first: span(60_000), every: span(60_000),
+        { label: "flameStrike", spell: 44_192, heroicSpell: 46_162, aim: Aim.randomPlayer, first: span(25_000),
+          every: span(15_000, 25_000), say: 25_389, phases: inPhases(Phase.fire) }, // "Felomin Ashal!"
+        { label: "shockBarrier", spell: 46_165, aim: Aim.self, first: span(60_000), every: span(60_000),
           when: check("heroicMode"), phases: inPhases(Phase.fire) },
     ];
     Abilities!abilities casts;
@@ -98,30 +100,30 @@ struct Kaelthas
     {
         switch (e.spell)
         {
-        case 46165: // Shock Barrier
+        case 46_165: // Shock Barrier
             steps.after(Step.pyroblast, 2.seconds);
             break;
-        case 44192, 46162: // Flame Strike: its mark's five seconds
+        case 44_192, 46_162: // Flame Strike: its mark's five seconds
             EntityRef[8] found;
             foreach (one; found[0 .. me.creaturesNearby(flameStrikeMark, 80, found[])])
-                if (!me.hasAura(one, 44191))
+                if (!me.hasAura(one, 44_191))
                     foreach (ref slot; marks)
                         if (!slot || !me.alive(slot))
                         {
                             slot = one;
-                            me.castAs(one, 44191, one, triggered: true); // (its mark)
+                            me.castAs(one, 44_191, one, triggered: true); // (its mark)
                             break;
                         }
             steps.after(Step.strikeFalls, 5.seconds);
             break;
-        case 44218: // Gravity Lapse - Center Teleport
+        case 44_218: // Gravity Lapse - Center Teleport
             me.combatMovement(on: false);
             me.melee(on: false);
             phase.go(this, me, Phase.lapse);
             steps.after(Step.lapse, 0.seconds);
             break;
-        case 44224: // Gravity Lapse: each player thrown up about him
-            me.say(firstLapse ? -1585026 : -1585028); // "I'll turn your world... upside... down.", "Do not get..."
+        case 44_224: // Gravity Lapse: each player thrown up about him
+            me.say(firstLapse ? -1_585_026 : -1_585_028); // "I'll turn your world... upside... down.", "Do not get..."
             firstLapse = false;
             lapse(me);
             me.faceAngle(ownFacing);
@@ -135,7 +137,7 @@ struct Kaelthas
     /// and hurt each second.
     private void lapse(ref CreatureContext me)
     {
-        static immutable uint[5] places = [44219, 44220, 44221, 44222, 44223];
+        static immutable uint[5] places = [44_219, 44_220, 44_221, 44_222, 44_223];
         EntityRef[40] fighting;
         uint k;
         foreach (who; fighting[0 .. me.threatList(fighting[])])
@@ -143,8 +145,8 @@ struct Kaelthas
             if (!who.isPlayer)
                 continue;
             me.castSpell(places[k++ % 5], who, triggered: true);
-            me.castAs(who, 44227, who, triggered: true); // Gravity Lapse (flight)
-            me.castAs(who, me.heroic ? 44226 : 49887, who, triggered: true); // Gravity Lapse (its harm)
+            me.castAs(who, 44_227, who, triggered: true); // Gravity Lapse (flight)
+            me.castAs(who, me.heroic ? 44_226 : 49_887, who, triggered: true); // Gravity Lapse (its harm)
         }
     }
 
@@ -155,7 +157,17 @@ struct Kaelthas
         if (ulong(e.amount) + 1 >= me.healthOf(me.self))
             return outro(me);
         if (phase.now == Phase.fire && e.crossed(50))
-            me.castSelf(44218, triggered: true); // Gravity Lapse - Center Teleport
+            me.castSelf(44_218, triggered: true); // Gravity Lapse - Center Teleport
+    }
+
+    /// Gravity Lapse over: the players fly no more, nor are hurt by it.
+    private void land(ref CreatureContext me)
+    {
+        me.castSelf(44_232, triggered: true); // Clear Flight
+        EntityRef[40] fighting;
+        foreach (who; fighting[0 .. me.threatList(fighting[])])
+            foreach (aura; [44_227u, 44_226u, 49_887u])
+                me.removeAura(who, aura);
     }
 
     /// His beams' end: the flight cleared, then Power Feedback (his words), then the next Gravity Lapse.
@@ -163,17 +175,13 @@ struct Kaelthas
     {
         if (dying)
             return;
-        if (e.spell == 44251) // Gravity Lapse Beam Visual Periodic
+        if (e.spell == 44_251) // Gravity Lapse Beam Visual Periodic
         {
-            me.castSelf(44232, triggered: true); // Clear Flight
-            EntityRef[40] fighting;
-            foreach (who; fighting[0 .. me.threatList(fighting[])])
-                foreach (aura; [44227u, 44226u, 49887u])
-                    me.removeAura(who, aura);
-            me.say(-1585027); // "Master, grant me strength."
-            me.castSelf(me.heroic ? 47109 : 44233, triggered: true); // Power Feedback
+            land(me);
+            me.say(-1_585_027); // "Master, grant me strength."
+            me.castSelf(me.heroic ? 47_109 : 44_233, triggered: true); // Power Feedback
         }
-        else if (e.spell == 44233 || e.spell == 47109)
+        else if (e.spell == 44_233 || e.spell == 47_109)
             steps.after(Step.lapse, 0.seconds);
     }
 
@@ -183,7 +191,7 @@ struct Kaelthas
         {
         case Step.intro1:
             me.emoteState(1); // (talking)
-            me.say(-1585023); // "Don't look so smug! ..."
+            me.say(-1_585_023); // "Don't look so smug! ..."
             steps.after(Step.intro2, 15.seconds);
             break;
         case Step.intro2:
@@ -191,8 +199,8 @@ struct Kaelthas
             steps.after(Step.intro3, 5.seconds);
             break;
         case Step.intro3:
-            me.say(-1585030); // "Oh no, he was merely an instrument, ..."
-            steps.after(Step.introEnd, 15500.msecs);
+            me.say(-1_585_030); // "Oh no, he was merely an instrument, ..."
+            steps.after(Step.introEnd, 15_500.msecs);
             break;
         case Step.introEnd:
             introDone = true;
@@ -201,30 +209,30 @@ struct Kaelthas
             me.reactState(Reaction.aggressive);
             break;
         case Step.pyroblast:
-            if (me.inCombat && me.castSpell(36819, me.victim) == ActionResult.ok) // Pyroblast
-                me.sayText(20775); // "%s begins to cast Pyroblast!"
+            if (me.inCombat && me.castSpell(36_819, me.victim) == ActionResult.ok) // Pyroblast
+                me.sayText(20_775); // "%s begins to cast Pyroblast!"
             break;
         case Step.lapse:
             if (!me.inCombat || dying)
                 break;
-            if (me.casting || me.castSelf(44224) != ActionResult.ok) // Gravity Lapse
+            if (me.casting || me.castSelf(44_224) != ActionResult.ok) // Gravity Lapse
                 steps.after(Step.lapse, 500.msecs);
             break;
         case Step.spheres:
             me.faceAngle(ownFacing);
             foreach (i; 0 .. 3)
-                me.castSelf(44265, triggered: true); // Summon Arcane Sphere
+                me.castSelf(44_265, triggered: true); // Summon Arcane Sphere
             steps.after(Step.beams, 1500.msecs);
             break;
         case Step.beams:
-            me.castSelf(44251, triggered: true); // Gravity Lapse Beam Visual Periodic
+            me.castSelf(44_251, triggered: true); // Gravity Lapse Beam Visual Periodic
             me.melee(on: true);
             break;
         case Step.strikeFalls:
             foreach (ref one; marks)
-                if (one && me.alive(one) && me.hasAura(one, 44191))
+                if (one && me.alive(one) && me.hasAura(one, 44_191))
                 {
-                    me.castAs(one, me.heroic ? 46163 : 44190, one, triggered: true); // Flame Strike
+                    me.castAs(one, me.heroic ? 46_163 : 44_190, one, triggered: true); // Flame Strike
                     me.despawn(one, 9000);
                     one = EntityRef.init;
                 }
@@ -234,10 +242,10 @@ struct Kaelthas
             if (me.inCombat)
                 steps.after(Step.eggs, 1.seconds);
             break;
-        case Step.outro1: me.castSelf(48348, triggered: true); steps.after(Step.outro2, 2500.msecs); break;
-        case Step.outro2: me.castSelf(48349, triggered: true); steps.after(Step.outro3, 2500.msecs); break;
-        case Step.outro3: me.castSelf(48350, triggered: true); steps.after(Step.outro4, 2500.msecs); break;
-        case Step.outro4: me.castSelf(48350, triggered: true); steps.after(Step.outroEnd, 1500.msecs); break;
+        case Step.outro1: me.castSelf(48_348, triggered: true); steps.after(Step.outro2, 2500.msecs); break;
+        case Step.outro2: me.castSelf(48_349, triggered: true); steps.after(Step.outro3, 2500.msecs); break;
+        case Step.outro3: me.castSelf(48_350, triggered: true); steps.after(Step.outro4, 2500.msecs); break;
+        case Step.outro4: me.castSelf(48_350, triggered: true); steps.after(Step.outroEnd, 1500.msecs); break;
         case Step.outroEnd:
             me.unitFlags(UnitFlag.uninteractible, set: false);
             me.deathPrevention(on: false);
@@ -278,9 +286,9 @@ struct Kaelthas
             if (++eggAge[i] < 15)
                 continue;
             Location at;
-            me.locationOf(egg, at);
-            if (const bird = me.summon(phoenix, at))
-                me.castAs(bird, 44196, bird, triggered: true); // Rebirth
+            if (me.locationOf(egg, at))
+                if (const bird = me.summon(phoenix, at))
+                    me.castAs(bird, 44_196, bird, triggered: true); // Rebirth
             me.despawn(egg);
             egg = EntityRef.init;
         }
@@ -294,11 +302,12 @@ struct Kaelthas
         despawnSummons(me);
         foreach (s; [Step.lapse, Step.spheres, Step.beams, Step.pyroblast, Step.eggs])
             steps.cancel(s);
-        me.removeAura(me.self, 44251);
+        me.removeAura(me.self, 44_251);
+        land(me);
         me.melee(on: false);
         me.reactState(Reaction.passive);
         me.unitFlags(UnitFlag.uninteractible);
-        me.say(-1585029); // "My demise accomplishes nothing! ..."
+        me.say(-1_585_029); // "My demise accomplishes nothing! ..."
         me.faceAngle(ownFacing);
         steps.after(Step.outro1, 1200.msecs);
     }
@@ -321,7 +330,7 @@ struct Phoenix
 {
     void on(ref CreatureContext me, const ref Spawned e)
     {
-        me.castSelf(44197, triggered: true); // Burn
+        me.castSelf(44_197, triggered: true); // Burn
         me.zoneCombat();
         if (const who = me.selectTarget(Pick.random, PickFilter.player))
             me.attack(who);
@@ -329,7 +338,7 @@ struct Phoenix
 
     void on(ref CreatureContext me, const ref Died e)
     {
-        me.castSelf(44199, triggered: true); // Ember Blast
+        me.castSelf(44_199, triggered: true); // Ember Blast
         Location at;
         me.locationOf(me.self, at);
         me.summon(phoenixEgg, at, 16_000);
@@ -338,12 +347,12 @@ struct Phoenix
 }
 
 /// Burn (44197): each tick its fire about the phoenix, and a twentieth of its own health (CMaNGOS-tbc's core).
-@spell("spell_phoenix_burn") @spellIds(44197)
+@spell("spell_phoenix_burn") @spellIds(44_197)
 struct PhoenixBurn
 {
     void on(ref SpellContext s, const ref AuraTicked e)
     {
-        s.castSpell(e.target, 44198, e.target);
+        s.castSpell(e.target, 44_198, e.target);
         s.damage(e.target, s.maxHealth(e.target) / 20);
     }
 }
@@ -358,7 +367,7 @@ struct ArcaneSphere
 
     void on(ref CreatureContext me, const ref Spawned e)
     {
-        me.castSelf(44263, triggered: true); // Arcane Sphere Passive
+        me.castSelf(44_263, triggered: true); // Arcane Sphere Passive
         me.zoneCombat();
         steps.after(Step.chase, (1000 + me.random(1001)).msecs);
         steps.after(Step.end, 30.seconds);
@@ -378,8 +387,8 @@ struct ArcaneSphere
 }
 
 /// Arcane Sphere Passive (44263): each tick its pulse.
-@spell("spell_arcane_sphere_passive") @spellIds(44263)
+@spell("spell_arcane_sphere_passive") @spellIds(44_263)
 struct ArcaneSpherePassive
 {
-    void on(ref SpellContext s, const ref AuraTicked e) { s.castSpell(e.target, 44264, e.target); }
+    void on(ref SpellContext s, const ref AuraTicked e) { s.castSpell(e.target, 44_264, e.target); }
 }

@@ -31,16 +31,16 @@ enum : uint
     bloodkeeper = 8438,
     hakkariMinion = 8437,
     suppressor = 8497,
-    malfurion = 15362,
+    malfurion = 15_362,
 
-    idolOfHakkar = 148838,
-    atalaiLight = 148883,
-    atalaiLightBig = 148937,
-    eternalFlame1 = 148418, // the four flames: 148418 to 148421
-    evilCircle = 148998,
-    hakkarDoor1 = 149432,
-    hakkarDoor2 = 149433,
-    jammalanBarrier = 149431,
+    idolOfHakkar = 148_838,
+    atalaiLight = 148_883,
+    atalaiLightBig = 148_937,
+    eternalFlame1 = 148_418, // the four flames: 148418 to 148421
+    evilCircle = 148_998,
+    hakkarDoor1 = 149_432,
+    hakkarDoor2 = 149_433,
+    jammalanBarrier = 149_431,
 }
 
 /// The statues' events, in their order (event_antalarion_statue_activation), and the egg's.
@@ -62,14 +62,16 @@ struct SunkenTemple
     }
     enum : int
     {
-        sayJammalanIntro = -1109005, sayBrazier1 = -1109006, sayAvatarSpawn = -1109010, saySuppressor1 = -1109011,
-        sayAvatarDespawn = -1109015,
+        sayJammalanIntro = -1_109_005, sayBrazier1 = -1_109_006, sayAvatarSpawn = -1_109_010,
+        saySuppressor1 = -1_109_011,
+        sayAvatarDespawn = -1_109_015,
     }
 
     static immutable Location atalarionPlace = Location(-466.5130f, 95.19820f, -189.646f, 0.0349f);
     static immutable Location shadePlace = Location(-466.8673f, 272.31204f, -90.7441f, 3.5255f);
     static immutable Location malfurionPlace = Location(-660.5277f, -16.7117f, -90.8357f, 1.6055f);
-    static immutable Location[2] doorPlaces = [Location(-420.629f, 276.682f, -90.827f), Location(-512.015f, 276.134f, -90.827f)];
+    static immutable Location[2] doorPlaces = [Location(-420.629f, 276.682f, -90.827f),
+        Location(-512.015f, 276.134f, -90.827f)];
 
     ubyte statuesDone;
     Fight atalarionFight, avatar;
@@ -92,7 +94,7 @@ struct SunkenTemple
     /// What the Shade of Hakkar's EventAI tells the temple when a suppressor's Suppression hits it
     /// (`creature_ai_scripts` 844004: CMaNGOS's `SetData(TYPE_AVATAR, SPECIAL)`).
     enum uint typeAvatar = 4, avatarSpecial = 4;
-    enum uint suppression = 12623;
+    enum uint suppression = 12_623;
 
     void on(ref InstanceContext st, const ref Restored e)
     {
@@ -163,12 +165,12 @@ struct SunkenTemple
         case jammalan, ogom:
             (e.creature.entry == jammalan ? jammalanRef : ogomRef) = e.creature;
             if (barrierDown)
-                st.unitFlags(e.creature, UnitFlag.immuneToPlayer, false);
+                st.unitFlags(e.creature, UnitFlag.immuneToPlayer, set: false);
             break;
         case shadeOfEranikus:
             eranikusRef = e.creature;
             if (jammalanDead)
-                st.unitFlags(e.creature, UnitFlag.immuneToPlayer, false);
+                st.unitFlags(e.creature, UnitFlag.immuneToPlayer, set: false);
             break;
         default:
             break;
@@ -219,7 +221,7 @@ struct SunkenTemple
         case jammalan:
             jammalanDead = true;
             if (eranikusRef)
-                st.unitFlags(eranikusRef, UnitFlag.immuneToPlayer, false);
+                st.unitFlags(eranikusRef, UnitFlag.immuneToPlayer, set: false);
             break;
         case avatarOfHakkar:
             avatar = Fight.done;
@@ -245,7 +247,7 @@ struct SunkenTemple
                     st.say(jammalanRef, sayJammalanIntro);
                 foreach (who; [jammalanRef, ogomRef])
                     if (who)
-                        st.unitFlags(who, UnitFlag.immuneToPlayer, false);
+                        st.unitFlags(who, UnitFlag.immuneToPlayer, set: false);
             }
             break;
         default:
@@ -262,7 +264,7 @@ struct SunkenTemple
                 failAvatar(st);
             break;
         case jammalan, ogom, shadeOfEranikus:
-            st.unitFlags(e.creature, UnitFlag.immuneToPlayer, false);
+            st.unitFlags(e.creature, UnitFlag.immuneToPlayer, set: false);
             break;
         default:
             break;
@@ -438,7 +440,7 @@ struct SunkenTemple
 @spell("spell_hex_of_jammalan")
 struct HexOfJammalan
 {
-    enum uint hexEnd1 = 12480, hexEnd2 = 12483;
+    enum uint hexEnd1 = 12_480, hexEnd2 = 12_483;
 
     void on(ref SpellContext it, const ref AuraEnded e)
     {
@@ -478,8 +480,8 @@ struct AtShadeOfEranikus
 @creature("npc_malfurion_stormrage")
 struct MalfurionStormrage
 {
-    enum : int { emoteWalls = -1109000, say1 = -1109001, say2 = -1109002, say3 = -1109003, say4 = -1109004 }
-    enum : uint { spiritSpawnIn = 17321, questGiver = 2, emoteBow = 2, emoteTalk = 1 }
+    enum : int { emoteWalls = -1_109_000, say1 = -1_109_001, say2 = -1_109_002, say3 = -1_109_003, say4 = -1_109_004 }
+    enum : uint { spiritSpawnIn = 17_321, questGiver = 2, emoteBow = 2, emoteTalk = 1 }
 
     enum Step : ubyte { speech }
     Schedule!Step steps;
@@ -498,7 +500,7 @@ struct MalfurionStormrage
             return;
         begun = true;
         me.say(emoteWalls);
-        me.castSelf(spiritSpawnIn, true);
+        me.castSelf(spiritSpawnIn, triggered: true);
         me.npcFlags(0);
         steps.after(Step.speech, 3.seconds);
     }

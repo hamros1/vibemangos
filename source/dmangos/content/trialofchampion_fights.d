@@ -166,6 +166,7 @@ static if (isWotlk)
             if (!e.after)
             {
                 surrendered = true;
+                me.holdCombat(on: true);
                 steps.clear();
                 me.interrupt();
                 me.melee(on: false);
@@ -184,9 +185,7 @@ static if (isWotlk)
                 Location at = me.location;
                 at.x += 8;
                 memory = me.summon(memories[me.random(cast(uint)memories.length)], at, 0, me.victim);
-                if (memory)
-                    me.unitFlags(UnitFlag.immuneToPlayer | UnitFlag.immuneToNpc);
-                else
+                if (!memory)
                     me.removeAura(me.self, shield);
             }
         }
@@ -197,7 +196,6 @@ static if (isWotlk)
             {
                 memory = EntityRef.init;
                 me.removeAura(me.self, shield);
-                me.unitFlags(UnitFlag.immuneToPlayer | UnitFlag.immuneToNpc, set: false);
             }
         }
 
@@ -206,7 +204,7 @@ static if (isWotlk)
             if (step == Step.concede)
             {
                 me.holdCombat(on: false);
-                me.setFaction(35);
+                me.setFaction(Faction.friendly);
                 me.signalDungeon(yieldMatch);
                 return;
             }

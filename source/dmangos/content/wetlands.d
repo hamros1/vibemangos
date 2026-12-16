@@ -29,7 +29,7 @@ struct Mikhail
         if (!slim)
             return;
         if (!me.hasAura(slim, spellStealth))
-            me.castSpell(spellStealth, slim, true);
+            me.castSpell(spellStealth, slim, triggered: true);
         // A player's guid is its low part only (`EntityRef.isPlayer`): it fits the signal's value.
         me.signal(slim, signalStartEscort, cast(int) cast(uint) e.player.guid);
     }
@@ -47,8 +47,7 @@ struct TapokeSlimJahn
 {
     enum uint spellStealth = 1785, slimsFriend = 4971;
     enum uint factionEnemy = 168;
-    enum : int { sayAggro = -1000977, sayDefeat = -1000978, sayFriendDefeat = -1000979, sayNotes = -1000980 }
-    enum uint immuneToPlayer = 0x100;
+    enum : int { sayAggro = -1_000_977, sayDefeat = -1_000_978, sayFriendDefeat = -1_000_979, sayNotes = -1_000_980 }
     enum : uint { hostilePoint = 3, escapedPoint = 7 }
 
     enum Step : ubyte { notes, done }
@@ -67,7 +66,7 @@ struct TapokeSlimJahn
         if (e.id != signalStartEscort || escort.active || beaten)
             return;
         friend = EntityRef.init;
-        me.deathPrevention(true);
+        me.deathPrevention(on: true);
         escort.start(me, EntityRef(cast(uint) e.value), questMissingDiplomat);
     }
 
@@ -79,7 +78,7 @@ struct TapokeSlimJahn
             escort.run = true;
             me.removeAura(me.self, spellStealth);
             me.setFaction(factionEnemy);
-            me.unitFlags(immuneToPlayer, false);
+            me.unitFlags(UnitFlag.immuneToPlayer, set: false);
             me.reactState(Reaction.aggressive);
             break;
         case escapedPoint:
@@ -117,7 +116,13 @@ struct TapokeSlimJahn
 
     void on(ref CreatureContext me, const ref Reset e)
     {
-        if (!beaten || steps.busy)
+        if (!beaten)
+        {
+            if (!escort.active) // (on his way out he runs on, and may be attacked again)
+                calm(me);
+            return;
+        }
+        if (steps.busy)
             return calm(me);
         // Back where the fight began: he gives up.
         me.face(escort.player);
@@ -134,10 +139,10 @@ struct TapokeSlimJahn
             steps.after(Step.done, 7.seconds);
             break;
         case Step.done:
-            me.questEvent(escort.player, questMissingDiplomat);
+            me.groupQuestEvent(escort.player, questMissingDiplomat);
             escort.active = false; // over: he goes, to be back at the inn
             beaten = false;
-            me.deathPrevention(false);
+            me.deathPrevention(on: false);
             me.despawn(1000);
             break;
         }
@@ -151,7 +156,7 @@ struct TapokeSlimJahn
     /// Hidden at the inn: players cannot touch him, and he touches nobody.
     private void calm(ref CreatureContext me)
     {
-        me.unitFlags(immuneToPlayer);
+        me.unitFlags(UnitFlag.immuneToPlayer);
         me.reactState(Reaction.passive);
     }
 }
@@ -190,11 +195,13 @@ unittest
     slim.host.fighting = true;
     slim.raise(EnteredCombat(slim.host.player));
     assert(slim.host.did("summon 4971") && slim.host.did("say -1000977"));
+    slim.raise(Reset());
+    assert(!slim.host.did("flags on 256"), "unbeaten, he can be attacked again");
     slim.raise(Damaged(slim.host.player, 100, 30, 15));
     assert(slim.host.did("say of 4971 -1000979") && slim.host.did("evade") && slim.host.faction == 0);
     slim.raise(Reset());
     slim.tick(12_000);
-    assert(slim.host.did("say -1000978") && slim.host.did("say -1000980") && slim.host.did("event 1249"));
+    assert(slim.host.did("say -1000978") && slim.host.did("say -1000980") && slim.host.did("group event 1249"));
     assert(!slim.host.did("fail 1249"));
 
     import dmangos.content.kalimdortesting : DrivenObject;

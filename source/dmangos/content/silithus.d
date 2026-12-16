@@ -13,11 +13,11 @@ import dmangos.scripting;
 @creature("npc_solenor")
 struct Solenor
 {
-    enum uint questStaveOfTheAncients = 7636, nelson = 14536, solenor = 14530, theCleaner = 14503, showFace = 1,
+    enum uint questStaveOfTheAncients = 7636, nelson = 14_536, solenor = 14_530, theCleaner = 14_503, showFace = 1,
         gossipFlag = 1, emoteLaugh = 11;
-    enum : uint { spellSoulFlame = 23272, spellDreadfulFright = 23275, spellCreepingDoom = 23589,
-        spellCripplingClip = 23279, spellWingClip3 = 14268, spellFrostTrap = 13810 }
-    enum int emoteImmobilized = -1001252;
+    enum : uint { spellSoulFlame = 23_272, spellDreadfulFright = 23_275, spellCreepingDoom = 23_589,
+        spellCripplingClip = 23_279, spellWingClip3 = 14_268, spellFrostTrap = 13_810 }
+    enum int emoteImmobilized = -1_001_252;
 
     enum Step : ubyte { laugh, transform, soulFlame, creepingDoom, dreadfulFright, leave }
     Schedule!Step steps;
@@ -108,7 +108,7 @@ struct Solenor
 
     void on(ref CreatureContext me, const ref SpellHit e)
     {
-        if (demon && e.spell == spellWingClip3 && me.castSelf(spellCripplingClip, true) == ActionResult.ok)
+        if (demon && e.spell == spellWingClip3 && me.castSelf(spellCripplingClip, triggered: true) == ActionResult.ok)
             me.say(emoteImmobilized);
     }
 
@@ -144,22 +144,24 @@ struct AnachronosTheAncient
 {
     enum : uint
     {
-        npcMerithra = 15378, npcCaelestrasz = 15379, npcArygos = 15380, npcAnachronos = 15381, npcFandral = 15382,
-        npcQuestTrigger = 15454, npcKaldoreiInfantry = 15423, npcQirajiWasp = 15414, npcQirajiDrone = 15421,
-        npcQirajiTank = 15422, npcAnubisathConqueror = 15424,
+        npcMerithra = 15_378, npcCaelestrasz = 15_379, npcArygos = 15_380, npcAnachronos = 15_381, npcFandral = 15_382,
+        npcQuestTrigger = 15_454, npcKaldoreiInfantry = 15_423, npcQirajiWasp = 15_414, npcQirajiDrone = 15_421,
+        npcQirajiTank = 15_422, npcAnubisathConqueror = 15_424,
         questPawnOnTheEternalBoard = 8519,
-        spellGreenDragon = 25105, spellRedDragon = 25106, spellBlueDragon = 25107, spellBronzeDragon = 25108,
-        spellMerithraWake = 25145, spellArygosVengeance = 25149, spellMoltenRain = 25150, spellTimeStop = 25158,
-        spellPrismaticBarrier = 25159, spellGlyphOfWarding = 25166, spellCallAncients = 25167,
-        spellShatterHammer = 25182,
+        spellGreenDragon = 25_105, spellRedDragon = 25_106, spellBlueDragon = 25_107, spellBronzeDragon = 25_108,
+        spellMerithraWake = 25_145, spellArygosVengeance = 25_149, spellMoltenRain = 25_150, spellTimeStop = 25_158,
+        spellPrismaticBarrier = 25_159, spellGlyphOfWarding = 25_166, spellCallAncients = 25_167,
+        spellShatterHammer = 25_182,
         emoteShout = 5,
     }
 
     /// Movement points.
     enum Point : uint { dragonAttack = 1, exit, gate, scepter1, scepter2, epilogue }
 
-    private enum Location flight = Location(-8159.951f, 1525.241f, 74.994f), anachronosGate = Location(-8106.238f, 1525.948f, 2.639f),
-        fandralGate = Location(-8103.861f, 1525.923f, 2.677f), shatteredScepter = Location(-8107.387f, 1523.641f, 2.609f),
+    private enum Location flight = Location(-8159.951f, 1525.241f, 74.994f),
+        anachronosGate = Location(-8106.238f, 1525.948f, 2.639f),
+        fandralGate = Location(-8103.861f, 1525.923f, 2.677f),
+        shatteredScepter = Location(-8107.387f, 1523.641f, 2.609f),
         fandralEpilogue = Location(-8100.921f, 1527.740f, 2.871f), pieces1 = Location(-8115.270f, 1515.926f, 3.305f),
         pieces2 = Location(-8116.879f, 1530.615f, 3.762f), fandralExit = Location(-7997.790f, 1548.664f, 3.738f),
         launch = Location(-8061.933f, 1496.196f, 2.556f), anachronosFlight = Location(-8008.705f, 1446.063f, 44.104f),
@@ -190,59 +192,60 @@ struct AnachronosTheAncient
 
     private static immutable Beat[] scene = [
         Beat(0, Pawn.anachronos, Act.summonPawns, 2000),
-        Beat(-1000740, Pawn.anachronos, Act.none, 3000),
+        Beat(-1_000_740, Pawn.anachronos, Act.none, 3000),
         Beat(0, Pawn.anachronos, Act.summonArmy, 3000),
-        Beat(-1000741, Pawn.fandral, Act.none, 6000),
-        Beat(-1000745, Pawn.merithra, Act.none, 2000),
-        Beat(-1000742, Pawn.merithra, Act.none, 3000),
-        Beat(-1000743, Pawn.arygos, Act.none, 4000),
-        Beat(-1000744, Pawn.caelestrasz, Act.none, 9000),
-        Beat(-1000746, Pawn.merithra, Act.none, 5000),
+        Beat(-1_000_741, Pawn.fandral, Act.none, 6000),
+        Beat(-1_000_745, Pawn.merithra, Act.none, 2000),
+        Beat(-1_000_742, Pawn.merithra, Act.none, 3000),
+        Beat(-1_000_743, Pawn.arygos, Act.none, 4000),
+        Beat(-1_000_744, Pawn.caelestrasz, Act.none, 9000),
+        Beat(-1_000_746, Pawn.merithra, Act.none, 5000),
         Beat(0, Pawn.anachronos, Act.sendMerithra, 0),         // on until she is there
         Beat(0, Pawn.anachronos, Act.none, 5000),
-        Beat(-1000747, Pawn.merithra, Act.none, 1000),
+        Beat(-1_000_747, Pawn.merithra, Act.none, 1000),
         Beat(0, Pawn.anachronos, Act.merithraTransforms, 6000),
-        Beat(-1000748, Pawn.arygos, Act.merithraWakes, 5000),
+        Beat(-1_000_748, Pawn.arygos, Act.merithraWakes, 5000),
         Beat(0, Pawn.anachronos, Act.sendArygos, 1000),
         Beat(0, Pawn.anachronos, Act.merithraLeaves, 4000),
-        Beat(-1000749, Pawn.arygos, Act.none, 4000),
+        Beat(-1_000_749, Pawn.arygos, Act.none, 4000),
         Beat(0, Pawn.anachronos, Act.arygosTransforms, 5000),
         Beat(0, Pawn.anachronos, Act.arygosVengeance, 7000),
         Beat(0, Pawn.anachronos, Act.arygosLeaves, 1000),
-        Beat(-1000750, Pawn.caelestrasz, Act.none, 5000),
+        Beat(-1_000_750, Pawn.caelestrasz, Act.none, 5000),
         Beat(0, Pawn.anachronos, Act.sendCaelestrasz, 0),      // on until he is there
         Beat(0, Pawn.anachronos, Act.none, 3000),
-        Beat(-1000751, Pawn.caelestrasz, Act.none, 5000),
+        Beat(-1_000_751, Pawn.caelestrasz, Act.none, 5000),
         Beat(0, Pawn.anachronos, Act.caelestraszTransforms, 4000),
         Beat(0, Pawn.anachronos, Act.moltenRain, 6000),
-        Beat(-1000752, Pawn.anachronos, Act.caelestraszLeaves, 5000),
-        Beat(-1000753, Pawn.fandral, Act.none, 3000),
-        Beat(-1000754, Pawn.anachronos, Act.none, 1000),
+        Beat(-1_000_752, Pawn.anachronos, Act.caelestraszLeaves, 5000),
+        Beat(-1_000_753, Pawn.fandral, Act.none, 3000),
+        Beat(-1_000_754, Pawn.anachronos, Act.none, 1000),
         Beat(0, Pawn.anachronos, Act.toTheGate, 1000),
         Beat(0, Pawn.anachronos, Act.fandralToTheGate, 0),     // on when Anachronos is at the gate (Time Stop)
         Beat(0, Pawn.anachronos, Act.none, 7000),
         Beat(0, Pawn.anachronos, Act.prismaticBarrier, 15_000),
         Beat(0, Pawn.anachronos, Act.glyphOfWarding, 4000),
-        Beat(-1000756, Pawn.anachronos, Act.none, 3000),
-        Beat(-1000757, Pawn.fandral, Act.callAncients, 9000),
-        Beat(-1000758, Pawn.fandral, Act.fandralKneels, 1000),
-        Beat(-1000759, Pawn.anachronos, Act.none, 6000),
-        Beat(-1000760, Pawn.anachronos, Act.none, 5000),
-        Beat(-1000761, Pawn.anachronos, Act.none, 15_000),
+        Beat(-1_000_756, Pawn.anachronos, Act.none, 3000),
+        Beat(-1_000_757, Pawn.fandral, Act.callAncients, 9000),
+        Beat(-1_000_758, Pawn.fandral, Act.fandralKneels, 1000),
+        Beat(-1_000_759, Pawn.anachronos, Act.none, 6000),
+        Beat(-1_000_760, Pawn.anachronos, Act.none, 5000),
+        Beat(-1_000_761, Pawn.anachronos, Act.none, 15_000),
         Beat(0, Pawn.anachronos, Act.handScepter, 3000),
-        Beat(-1000763, Pawn.fandral, Act.fandralStands, 3000),
+        Beat(-1_000_763, Pawn.fandral, Act.fandralStands, 3000),
         Beat(0, Pawn.anachronos, Act.anachronosStands, 4000),
-        Beat(-1000764, Pawn.fandral, Act.none, 12_000),
-        Beat(-1000765, Pawn.fandral, Act.shatter, 3000),
-        Beat(-1000766, Pawn.anachronos, Act.fandralToScepter, 0), // on when Fandral is back from the pieces
-        Beat(-1000767, Pawn.fandral, Act.none, 8000),
+        Beat(-1_000_764, Pawn.fandral, Act.none, 12_000),
+        Beat(-1_000_765, Pawn.fandral, Act.shatter, 3000),
+        Beat(-1_000_766, Pawn.anachronos, Act.fandralToScepter, 0), // on when Fandral is back from the pieces
+        Beat(-1_000_767, Pawn.fandral, Act.none, 8000),
         Beat(0, Pawn.anachronos, Act.fandralLeaves, 4000),
-        Beat(-1000768, Pawn.anachronos, Act.none, 1000),
+        Beat(-1_000_768, Pawn.anachronos, Act.none, 1000),
         Beat(0, Pawn.anachronos, Act.gatherPieces, 0),
     ];
 
     /// The beats a movement's end resumes the scene at.
-    enum : ubyte { afterMerithraArrives = 10, afterCaelestraszArrives = 22, afterTimeStop = 31, afterFandralReturns = 46 }
+    enum : ubyte { afterMerithraArrives = 10, afterCaelestraszArrives = 22, afterTimeStop = 31,
+        afterFandralReturns = 46 }
 
     enum Step : ubyte { beat, pickUp, credit, toLaunch, takeOff }
     Schedule!Step steps;
@@ -285,7 +288,7 @@ struct AnachronosTheAncient
             steps.after(Step.toLaunch, 4.seconds);
             break;
         case Step.toLaunch:
-            me.moveTo(launch, Point.exit, true);
+            me.moveTo(launch, Point.exit, run: true);
             break;
         case Step.takeOff:
             me.flying(true);
@@ -362,10 +365,10 @@ struct AnachronosTheAncient
             me.face(pawns[Pawn.fandral]);
             break;
         case Act.toTheGate:
-            me.moveTo(anachronosGate, Point.gate, true);
+            me.moveTo(anachronosGate, Point.gate, run: true);
             break;
         case Act.fandralToTheGate:
-            me.moveCreature(pawns[Pawn.fandral], fandralGate, Point.gate, true);
+            me.moveCreature(pawns[Pawn.fandral], fandralGate, Point.gate, run: true);
             break;
         case Act.prismaticBarrier:
             me.castSelf(spellPrismaticBarrier);
@@ -411,12 +414,12 @@ struct AnachronosTheAncient
             resumeAt(afterTimeStop);
             break;
         case Point.scepter1:
-            me.say(-1000769); // picks up the pieces
+            me.say(-1_000_769); // picks up the pieces
             me.standState(StandState.kneel);
             steps.after(Step.pickUp, 2.seconds);
             break;
         case Point.scepter2:
-            me.say(-1000770);
+            me.say(-1_000_770);
             me.standState(StandState.kneel);
             steps.after(Step.credit, 4.seconds);
             break;
@@ -482,13 +485,13 @@ struct AnachronosTheAncient
             if (!trigger || !me.locationOf(trigger, attackPoint))
                 attackPoint = armyAnchor;
         }
-        me.moveCreature(pawns[dragon], attackPoint, Point.dragonAttack, true);
+        me.moveCreature(pawns[dragon], attackPoint, Point.dragonAttack, run: true);
     }
 
     /// A dragon takes to the air and is gone.
     private void leave(ref CreatureContext me, Pawn dragon)
     {
-        me.moveCreature(pawns[dragon], flight, Point.exit, true);
+        me.moveCreature(pawns[dragon], flight, Point.exit, run: true);
         me.despawn(pawns[dragon], 9000);
     }
 
@@ -526,9 +529,9 @@ struct SilithusColossus
     {
         switch (me.self.entry)
         {
-        case 15742: me.warEffortColossusFell(0); break; // Ashi
-        case 15741: me.warEffortColossusFell(1); break; // Regal
-        case 15740: me.warEffortColossusFell(2); break; // Zora
+        case 15_742: me.warEffortColossusFell(0); break; // Ashi
+        case 15_741: me.warEffortColossusFell(1); break; // Regal
+        case 15_740: me.warEffortColossusFell(2); break; // Zora
         default: break;
         }
     }
@@ -537,9 +540,9 @@ struct SilithusColossus
     {
         switch (me.self.entry)
         {
-        case 15740: me.sayText(11425); break; // Zora
-        case 15741: me.sayText(11424); break; // Regal
-        case 15742: me.sayText(11426); break; // Ashi
+        case 15_740: me.sayText(11_425); break; // Zora
+        case 15_741: me.sayText(11_424); break; // Regal
+        case 15_742: me.sayText(11_426); break; // Ashi
         default: break;
         }
     }

@@ -35,7 +35,8 @@ struct LadySylvanasWindrunner
             return;
         singing = true;
         player = e.player;
-        me.say(-1_000_193); // "%s looks down at the discarded necklace. In her sadness, the lady incants a glamour, ..."
+        // "%s looks down at the discarded necklace. In her sadness, the lady incants a glamour, ..."
+        me.say(-1_000_193);
         me.castSelf(36_568); // Lament of the Highborne: Sylvanas Cast
         steps.after(Step.whisper, 3.seconds);
         steps.after(Step.highborne, 10.seconds);
@@ -48,7 +49,8 @@ struct LadySylvanasWindrunner
         {
         case Step.whisper:
             if (const a = me.creatureNearby(ambassador, 50))
-                me.sayOther(a, -1_001_277, player); // "That could have gone better, $n. Come, I have something for you."
+                // "That could have gone better, $n. Come, I have something for you."
+                me.sayOther(a, -1_001_277, player);
             break;
         case Step.highborne:
             const here = me.location;

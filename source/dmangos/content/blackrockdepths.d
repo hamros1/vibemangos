@@ -2,7 +2,8 @@
  * Blackrock Depths (map 230): the Ring of Law (High Justice Grimstone sentences who walks into the
  * arena: two waves of beasts through the east gate, a champion through the north gate, and the way
  * on opens; with the Banner of Provocation planted, before the fight or during the beasts, Theldren and
- * four of his gladiators come instead of the champion, for "The Challenge"), the Tomb of the Seven (Doomrel's challenge: the seven dwarves one after another; then
+ * four of his gladiators come instead of the champion, for "The Challenge"), the Tomb of the Seven (Doomrel's
+ * challenge: the seven dwarves one after another; then
  * their chest and the tomb's far door), the Lyceum's two braziers (lit, the golem rooms open), the
  * Iron Hall (Magmus's fight shuts its doors and wakes the Ironhand Guardians; his death opens the
  * throne room), the Relic Vault (the twelve coffers opened, Watcher Doomgrip and his constructs;
@@ -16,6 +17,7 @@
 module dmangos.content.blackrockdepths;
 
 import dmangos.scripting;
+import dmangos.scripting.state : appended;
 
 /// Creatures of the depths.
 enum : uint
@@ -48,7 +50,7 @@ enum : uint
     rocknot = 9503,
     nagmara = 9500,
     ribbly = 9543,
-    grimstone = 10096,
+    grimstone = 10_096,
     burningSpirit = 9178,
     ironhandGuardian = 8982,
     marshalWindsor = 9023,
@@ -62,30 +64,30 @@ enum : uint
     // Ring of Law: beasts (with how many come in each of the two waves) and champions.
     worm = 8925, stinger = 8926, screecher = 8927, thundersnout = 8928, creeper = 8933, beetle = 8932,
     gorosh = 9027, grizzle = 9028, eviscerator = 9029, okthor = 9030, anubshiah = 9031, hedrum = 9032,
-    theldren = 16059,
-    theldrenCredit = 16166, // "The Challenge"'s kill credit
+    theldren = 16_059,
+    theldrenCredit = 16_166, // "The Challenge"'s kill credit
 }
 
 /// Objects of the depths.
 enum : uint
 {
-    arenaGate1 = 161525, // east (the beasts)
-    arenaGate2 = 161522, // north (the champion)
-    arenaGate3 = 161524, // the way on
-    arenaGate4 = 161523, // the way in
-    barKegShot = 170607,
-    barDoor = 170571,
-    tombEnter = 170576,
-    tombExit = 170577,
-    lyceum = 170558,
-    golemRoomN = 170573,
-    golemRoomS = 170574,
-    throneRoom = 170575,
-    chestSeven = 169243,
-    arenaSpoils = 181074,
-    secretDoor = 174553,
-    secretSafe = 161495,
-    dwarfRuneA = 170578, // the seven runes: 170578 to 170584
+    arenaGate1 = 161_525, // east (the beasts)
+    arenaGate2 = 161_522, // north (the champion)
+    arenaGate3 = 161_524, // the way on
+    arenaGate4 = 161_523, // the way in
+    barKegShot = 170_607,
+    barDoor = 170_571,
+    tombEnter = 170_576,
+    tombExit = 170_577,
+    lyceum = 170_558,
+    golemRoomN = 170_573,
+    golemRoomS = 170_574,
+    throneRoom = 170_575,
+    chestSeven = 169_243,
+    arenaSpoils = 181_074,
+    secretDoor = 174_553,
+    secretSafe = 161_495,
+    dwarfRuneA = 170_578, // the seven runes: 170578 to 170584
 }
 
 /// Which way an encounter has gone.
@@ -116,9 +118,10 @@ struct BlackrockDepths
     }
     enum : int
     {
-        sayStart1 = -1230004, sayStart2 = -1230005, sayEastGate = -1230006, sayBoss1 = -1230007,
-        sayBoss2 = -1230008, sayNorthGate = -1230009, sayDoomrelStart = -1230003, sayMagmusIntro = -1230070,
-        yellSenator1 = -1230060, sayGuardAggro = -1230043, sayPatronPissed1 = -1230037, sayRocknotDespawn = -1230047,
+        sayStart1 = -1_230_004, sayStart2 = -1_230_005, sayEastGate = -1_230_006, sayBoss1 = -1_230_007,
+        sayBoss2 = -1_230_008, sayNorthGate = -1_230_009, sayDoomrelStart = -1_230_003, sayMagmusIntro = -1_230_070,
+        yellSenator1 = -1_230_060, sayGuardAggro = -1_230_043, sayPatronPissed1 = -1_230_037,
+        sayRocknotDespawn = -1_230_047,
     }
     enum uint factionDwarfHostile = 754, factionDarkIron = 54;
 
@@ -127,7 +130,7 @@ struct BlackrockDepths
     static immutable uint[6] champions = [gorosh, grizzle, eviscerator, okthor, anubshiah, hedrum];
     /// Theldren's possible gladiators (four come with him): Lefty, Rotfang, Snokh, Malgen, Korv, Rezznik,
     /// Va'jashni and Volida.
-    static immutable uint[8] gladiators = [16049, 16050, 16051, 16052, 16053, 16054, 16055, 16058];
+    static immutable uint[8] gladiators = [16_049, 16_050, 16_051, 16_052, 16_053, 16_054, 16_055, 16_058];
     static immutable uint[7] tombDwarves = [angerrel, seethrel, doperel, gloomrel, vilerel, haterel, doomrel];
     static immutable Location eastSpawn = Location(608.960f, -235.322f, -53.907f, 1.857f);
     static immutable Location northSpawn = Location(644.300f, -175.989f, -53.739f, 3.418f);
@@ -135,7 +138,8 @@ struct BlackrockDepths
     static immutable Location vaultPlace = Location(821.905f, -338.382f, -50.134f, 3.78736f);
     static immutable Location hurleyPlace = Location(856.0867f, -149.7469f, -49.6719f, 0.05949629f);
     static immutable Location[2] bridgeGuards = [
-        Location(642.3660f, -274.5155f, -43.10918f, 0.4712389f), Location(740.1137f, -283.3448f, -42.75082f, 2.8623400f),
+        Location(642.3660f, -274.5155f, -43.10918f, 0.4712389f),
+        Location(740.1137f, -283.3448f, -42.75082f, 2.8623400f),
     ];
     static immutable Location[7] runes = [
         Location(1029.22f, -257.987f, -61.9462f), Location(1046.23f, -241.007f, -61.9462f),
@@ -182,6 +186,7 @@ struct BlackrockDepths
 
     enum Step : ubyte { ring, nextDwarf, senatorYell }
     Schedule!(Step, 4) steps;
+    @appended ubyte jailDone; /// the prison's cells dealt with (`MarshalWindsor.Cell` bits)
 
     void on(ref InstanceContext brd, const ref ObjectLoaded e)
     {
@@ -242,7 +247,7 @@ struct BlackrockDepths
                 brd.door(e.object, true);
             break;
         case barKegShot: kegShot = e.object; break;
-        case 170561: supplyDoor = e.object; break; // the prison's supply room
+        case 170_561: supplyDoor = e.object; break; // the prison's supply room
         default:
             if (entry >= dwarfRuneA && entry < dwarfRuneA + 7)
                 runeObjects[entry - dwarfRuneA] = e.object;
@@ -256,6 +261,8 @@ struct BlackrockDepths
         // between the two leaves him dead and his doors shut.
         if (ironHall != Fight.done && brd.entryKilled(magmus))
             ironHall = Fight.done;
+        else if (ironHall == Fight.inProgress)
+            ironHall = Fight.failed; // his fight ended with the old world: the golem rooms must not stay shut
         if (vault == Fight.inProgress)
         {
             EntityRef[] lost;
@@ -432,14 +439,13 @@ struct BlackrockDepths
         case Signals.hurleyArrived:
             foreach (crony; cronies)
             {
-                brd.unitFlags(crony, UnitFlag.immuneToPlayer | UnitFlag.immuneToNpc, false);
+                brd.unitFlags(crony, UnitFlag.immuneToPlayer | UnitFlag.immuneToNpc, set: false);
                 if (const target = brd.anyPlayer())
                     brd.attack(crony, target);
             }
             break;
         case Signals.jailPrisoner:
-            if (windsorRef)
-                brd.signal(windsorRef, MarshalWindsor.Signals.prisonerDone);
+            cellDone(brd, e.from.entry);
             break;
         case Signals.barDoorOpened:
             openBarDoor(brd);
@@ -455,12 +461,26 @@ struct BlackrockDepths
                 {
                     Location at;
                     if (e.from && brd.locationOf(e.from, at))
-                        brd.moveTo(spirit, at, 0, true);
+                        brd.moveTo(spirit, at, 0, run: true);
                 }
             break;
         default:
             break;
         }
+    }
+
+    /// Windsor asks which prisoners are dealt with: some may have been before he came to their cells.
+    void on(ref InstanceContext brd, const ref Asked e)
+    {
+        if (e.id == MarshalWindsor.cellsAsked)
+            brd.answer(jailDone);
+    }
+
+    private void cellDone(ref InstanceContext brd, uint prisoner)
+    {
+        jailDone |= MarshalWindsor.cellOf(prisoner);
+        if (windsorRef)
+            brd.signal(windsorRef, MarshalWindsor.Signals.prisonerDone, jailDone);
     }
 
     void on(ref InstanceContext brd, const ref CreatureEngaged e)
@@ -569,14 +589,13 @@ struct BlackrockDepths
             }
             if (nagmaraRef)
             {
-                brd.castSpell(nagmaraRef, 15341); // her vanishing
+                brd.castSpell(nagmaraRef, 15_341); // her vanishing
                 brd.despawn(nagmaraRef, 1000);
             }
             openBarDoor(brd);
             break;
         case ograbisi, shill, crest, jaz:
-            if (windsorRef)
-                brd.signal(windsorRef, MarshalWindsor.Signals.prisonerDone);
+            cellDone(brd, entry);
             break;
         case shadowforgeSenator:
             if (emperorRef && brd.alive(emperorRef) && !senatorYellCooling)
@@ -760,7 +779,7 @@ struct BlackrockDepths
         if (!dwarf || !brd.alive(dwarf))
             return;
         brd.setFaction(dwarf, factionDwarfHostile);
-        brd.unitFlags(dwarf, UnitFlag.immuneToPlayer, false);
+        brd.unitFlags(dwarf, UnitFlag.immuneToPlayer, set: false);
         if (target)
             brd.attack(dwarf, target);
     }
@@ -808,7 +827,7 @@ struct BlackrockDepths
             if (brd.locationOf(construct, at) && at.distanceSq2d(vaultPlace) < 20 * 20)
             {
                 vaultGuards.add(construct);
-                brd.removeAura(construct, 10255);
+                brd.removeAura(construct, 10_255);
                 if (const target = brd.anyPlayer())
                     brd.attack(construct, target);
             }
@@ -879,7 +898,7 @@ struct TheldrenTrigger
     void on(ref CreatureContext me, const ref Spawned e)
     {
         me.reactState(Reaction.passive);
-        me.combatMovement(false);
+        me.combatMovement(on: false);
     }
 
     void on(ref CreatureContext me, const ref SpellHit e)
@@ -1012,8 +1031,9 @@ struct Doomrel
 struct Rocknot
 {
     enum uint questAle = 4295;
-    enum : int { sayGotBeer = -1230000, sayMoreBeer = -1230036, sayBarrel1 = -1230044, sayBarrel2 = -1230045, sayBarrel3 = -1230046 }
-    enum uint drunkenRage = 14872;
+    enum : int { sayGotBeer = -1_230_000, sayMoreBeer = -1_230_036, sayBarrel1 = -1_230_044, sayBarrel2 = -1_230_045,
+        sayBarrel3 = -1_230_046 }
+    enum uint drunkenRage = 14_872;
 
     enum Step : ubyte { cheer, breakKeg, breakDoor, done }
     Schedule!Step steps;
@@ -1116,8 +1136,8 @@ struct MistressNagmara
     }
     enum uint quest = 4201;
     enum uint begin = 1;
-    enum : uint { potionOfLove = 14928, nagmaraRocknot = 15064 }
-    enum : int { say1 = -1230066, say2 = -1230067, emoteKiss = -1230068 }
+    enum : uint { potionOfLove = 14_928, nagmaraRocknot = 15_064 }
+    enum : int { say1 = -1_230_066, say2 = -1_230_067, emoteKiss = -1_230_068 }
     enum Location underTheStairs = Location(878.1779f, -222.0662f, -49.96714f);
 
     enum Step : ubyte { sweetTalk, potion, kiss }
@@ -1207,8 +1227,8 @@ struct Phalanx
     {
         enum Tag toTheDoor = tag!"blackrockdepths.phalanx.to_the_door";
     }
-    enum int yellAggro = -1230040;
-    enum : uint { thunderclap = 15588, mightyBlow = 14099, fireballVolley = 15285 }
+    enum int yellAggro = -1_230_040;
+    enum : uint { thunderclap = 15_588, mightyBlow = 14_099, fireballVolley = 15_285 }
     enum uint factionIronforge = 122, factionDarkIron = 54;
 
     enum Step : ubyte { thunderclap, mightyBlow, volley }
@@ -1285,8 +1305,8 @@ struct Plugger
     {
         enum Tag thief = tag!"blackrockdepths.plugger.thief";
     }
-    enum : int { sayOoc1 = -1230050, yellStolen1 = -1230054, yellAggro1 = -1230057, yellAggro2 = -1230058 }
-    enum : uint { banish = 8994, curseOfTongues = 13338, demonArmor = 13787, immolate = 12742, shadowBolt = 12739 }
+    enum : int { sayOoc1 = -1_230_050, yellStolen1 = -1_230_054, yellAggro1 = -1_230_057, yellAggro2 = -1_230_058 }
+    enum : uint { banish = 8994, curseOfTongues = 13_338, demonArmor = 13_787, immolate = 12_742, shadowBolt = 12_739 }
     enum uint factionDarkIron = 54;
 
     enum Step : ubyte { ooc, banish, immolate, bolt, curse }
@@ -1371,8 +1391,8 @@ struct Plugger
 @creature("npc_hurley_blackbreath")
 struct Hurley
 {
-    enum : int { yellSpawn = -1230041, sayAggro = -1230042 }
-    enum : uint { flameBreath = 9573, drunkenRage = 14872 }
+    enum : int { yellSpawn = -1_230_041, sayAggro = -1_230_042 }
+    enum : uint { flameBreath = 9573, drunkenRage = 14_872 }
 
     enum Step : ubyte { breath, rage }
     Schedule!Step steps;
@@ -1395,7 +1415,7 @@ struct Hurley
             break;
         case 6:
             walk.stop();
-            me.unitFlags(UnitFlag.immuneToPlayer, false);
+            me.unitFlags(UnitFlag.immuneToPlayer, set: false);
             me.signalDungeon(BlackrockDepths.Signals.hurleyArrived);
             if (const enemy = me.playerNearby(40))
                 me.attack(enemy);
@@ -1430,6 +1450,12 @@ struct Hurley
         }
     }
 
+    void on(ref CreatureContext me, const ref Reset e)
+    {
+        steps.clear();
+        enraged = false;
+    }
+
     void on(ref CreatureContext me, const ref Died e)
     {
         steps.clear();
@@ -1444,7 +1470,7 @@ struct IronhandGuardian
     {
         enum Tag wake = tag!"blackrockdepths.ironhand_guardian.wake";
     }
-    enum : uint { stoned = 10255, stonedVisual = 15533, goutOfFlame = 15529 }
+    enum : uint { stoned = 10_255, stonedVisual = 15_533, goutOfFlame = 15_529 }
 
     enum Step : ubyte { gout }
     Schedule!Step steps;
@@ -1452,8 +1478,8 @@ struct IronhandGuardian
 
     void on(ref CreatureContext me, const ref Spawned e)
     {
-        me.combatMovement(false);
-        me.melee(false);
+        me.combatMovement(on: false);
+        me.melee(on: false);
     }
 
     void on(ref CreatureContext me, const ref Signal e)
@@ -1462,7 +1488,7 @@ struct IronhandGuardian
             return;
         awake = true;
         me.removeAura(me.self, stoned);
-        me.castSelf(stonedVisual, true);
+        me.castSelf(stonedVisual, triggered: true);
         steps.after(Step.gout, ((4 + me.random(27)) * 1000).msecs);
     }
 
@@ -1477,8 +1503,8 @@ struct IronhandGuardian
 @creature("boss_emperor_dagran_thaurissan")
 struct EmperorThaurissan
 {
-    enum : int { yellAggro1 = -1230001, yellAggro2 = -1230064, yellAggro3 = -1230065, yellSlay = -1230002 }
-    enum : uint { handOfThaurissan = 17492, avatarOfFlame = 15636 }
+    enum : int { yellAggro1 = -1_230_001, yellAggro2 = -1_230_064, yellAggro3 = -1_230_065, yellSlay = -1_230_002 }
+    enum : uint { handOfThaurissan = 17_492, avatarOfFlame = 15_636 }
     enum uint factionNeutral = 734;
 
     enum Step : ubyte { hand, avatar }
@@ -1535,7 +1561,7 @@ struct Moira
     {
         enum Tag emperorDead = tag!"blackrockdepths.moira.emperor_dead";
     }
-    enum : uint { heal = 15586, mindBlast = 15587, shadowWordPain = 15654, smite = 10934, openPortal = 13912 }
+    enum : uint { heal = 15_586, mindBlast = 15_587, shadowWordPain = 15_654, smite = 10_934, openPortal = 13_912 }
 
     enum Step : ubyte { heal, mindBlast, pain, smite }
     Schedule!Step steps;
@@ -1543,7 +1569,7 @@ struct Moira
 
     void on(ref CreatureContext me, const ref Spawned e)
     {
-        me.melee(false);
+        me.melee(on: false);
     }
 
     void on(ref CreatureContext me, const ref EnteredCombat e)
@@ -1604,14 +1630,14 @@ struct Moira
 @creature("boss_ambassador_flamelash")
 struct Flamelash
 {
-    enum uint fireblast = 15573;
+    enum uint fireblast = 15_573;
     static immutable Location[4] destroyers = [
         Location(919.21f, -231.029f, -50.1755f, 5.65487f), Location(913.883f, -236.914f, -49.8527f, 6.03884f),
         Location(924.225f, -256.302f, -49.8526f, 1.16937f), Location(932.524f, -252.475f, -49.8526f, 1.71042f),
     ];
 
     enum Step : ubyte { rune0, rune1, rune2, rune3, rune4, rune5, rune6 }
-    Schedule!(Step, 7) steps;
+    Schedule!Step steps;
 
     void on(ref CreatureContext me, const ref EnteredCombat e)
     {
@@ -1643,8 +1669,8 @@ struct Flamelash
 @creature("boss_general_angerforge")
 struct Angerforge
 {
-    enum int emoteAlarm = -1230035;
-    enum : uint { flurry = 15088, enrage = 15097, sunderArmor = 15572 }
+    enum int emoteAlarm = -1_230_035;
+    enum : uint { flurry = 15_088, enrage = 15_097, sunderArmor = 15_572 }
     enum Location alarmPoint = Location(717.343f, 22.116f, -45.4321f, 3.1415f);
 
     enum Step : ubyte { sunder, alarm }
@@ -1653,8 +1679,8 @@ struct Angerforge
 
     void on(ref CreatureContext me, const ref EnteredCombat e)
     {
-        me.castSelf(flurry, true);
-        me.castSelf(enrage, true);
+        me.castSelf(flurry, triggered: true);
+        me.castSelf(enrage, triggered: true);
         steps.after(Step.sunder, (5000 + me.random(5000)).msecs);
         steps.every(Step.alarm, 1.seconds);
     }
@@ -1698,7 +1724,7 @@ struct Angerforge
 @creature("boss_high_interrogator_gerstahn")
 struct Gerstahn
 {
-    enum : uint { shadowWordPain = 14032, manaBurn = 14033, psychicScream = 13704, shadowShield = 12040 }
+    enum : uint { shadowWordPain = 14_032, manaBurn = 14_033, psychicScream = 13_704, shadowShield = 12_040 }
 
     enum Step : ubyte { pain, manaBurn, scream, shield }
     Schedule!Step steps;
@@ -1757,29 +1783,78 @@ struct MarshalWindsor
 {
     struct Signals
     {
-        enum Tag prisonerDone = tag!"blackrockdepths.marshal_windsor.prisoner_done";
+        enum Tag prisonerDone = tag!"blackrockdepths.marshal_windsor.prisoner_done"; /// `value`: all those done
     }
+    enum Tag cellsAsked = tag!"blackrockdepths.marshal_windsor.cells_asked"; /// his question to the dungeon
+    /// The prisoners he stops for.
+    enum Cell : ubyte { none = 0, dughal = 1, ograbisi = 2, jaz = 4, shill = 8, crest = 16, tobias = 32 }
     enum uint quest = 4322;
     enum uint factionEscort = 231; // FACTION_ESCORT_A_NEUTRAL_ACTIVE
-    enum uint windsorsFrenzy = 15167;
+    enum uint windsorsFrenzy = 15_167;
     enum : int
     {
-        sayAggro1 = -1230011, sayAggro2 = -1230012, sayAggro3 = -1230013, sayStart = -1230014, sayDughal1 = -1230015,
-        sayDughal3 = -1230016, sayEquipment1 = -1230017, sayEquipment2 = -1230018, sayEquipment3 = -1230019,
-        sayEquipment4 = -1230020, sayJaz1 = -1230021, sayJaz2 = -1230022, sayShill1 = -1230023, sayShill2 = -1230024,
-        sayShill3 = -1230025, sayCrest1 = -1230026, sayCrest2 = -1230027, sayTobias1 = -1230028, sayTobias2 = -1230029,
-        sayFree1 = -1230030, sayFree2 = -1230031,
+        sayAggro1 = -1_230_011, sayAggro2 = -1_230_012, sayAggro3 = -1_230_013, sayStart = -1_230_014,
+        sayDughal1 = -1_230_015,
+        sayDughal3 = -1_230_016, sayEquipment1 = -1_230_017, sayEquipment2 = -1_230_018, sayEquipment3 = -1_230_019,
+        sayEquipment4 = -1_230_020, sayJaz1 = -1_230_021, sayJaz2 = -1_230_022, sayShill1 = -1_230_023,
+        sayShill2 = -1_230_024,
+        sayShill3 = -1_230_025, sayCrest1 = -1_230_026, sayCrest2 = -1_230_027, sayTobias1 = -1_230_028,
+        sayTobias2 = -1_230_029,
+        sayFree1 = -1_230_030, sayFree2 = -1_230_031,
     }
 
+    // own timers: a look each second whether he was left alone.
+    enum Step : ubyte { watch }
+    Schedule!Step steps;
     Escort escort;
-    ubyte awaited; /// prisoners still to be dealt with at the cell he waits at
+    ubyte awaited; /// the prisoners (`Cell` bits) to be dealt with at the cell he waits at
+    bool reginald; /// he has his gear, and his name
+    Location home; /// where he set off from
+
+    /// The `Cell` of prisoner `entry`.
+    static Cell cellOf(uint entry)
+    {
+        switch (entry)
+        {
+        case .dughal: return Cell.dughal;
+        case .ograbisi: return Cell.ograbisi;
+        case .jaz: return Cell.jaz;
+        case .shill: return Cell.shill;
+        case .crest: return Cell.crest;
+        case .tobias: return Cell.tobias;
+        default: return Cell.none;
+        }
+    }
 
     void on(ref CreatureContext me, const ref QuestAccepted e)
     {
-        if (e.quest != quest || escort.active)
+        if (e.quest != quest || escort.active || escort.finished)
             return;
+        home = me.location;
         me.setFaction(factionEscort);
         escort.start(me, e.player, quest);
+        steps.every(Step.watch, 1.seconds);
+    }
+
+    /// Out of the prison he goes; left alone on the way, he is back in his cell, to be asked again.
+    void on(ref CreatureContext me, Step step)
+    {
+        if (escort.active || me.inCombat)
+            return;
+        steps.clear();
+        if (escort.finished)
+            return me.despawn(1000);
+        awaited = 0;
+        if (reginald)
+        {
+            reginald = false;
+            me.changeEntry(marshalWindsor);
+            me.restoreNpcFlags();
+        }
+        me.removeAura(me.self, windsorsFrenzy);
+        me.setFaction(0);
+        me.teleport(home);
+        me.sendHome();
     }
 
     void on(ref CreatureContext me, const ref EnteredCombat e)
@@ -1790,10 +1865,10 @@ struct MarshalWindsor
 
     void on(ref CreatureContext me, const ref Signal e)
     {
-        if (e.id != Signals.prisonerDone || !escort.paused || awaited == 0)
+        if (e.id != Signals.prisonerDone || !escort.paused || awaited == 0 || (e.value & awaited) != awaited)
             return;
-        if (--awaited == 0)
-            escort.paused = false;
+        awaited = 0;
+        escort.paused = false;
     }
 
     void on(ref CreatureContext me, const ref MovementDone e)
@@ -1803,37 +1878,43 @@ struct MarshalWindsor
         switch (escort.reached(me, e) + 1)
         {
         case 1: me.say(sayStart); break;
-        case 7: wait(me, sayDughal1, 1, player); break;
+        case 7: wait(me, sayDughal1, Cell.dughal, player); break;
         case 9: me.say(sayDughal3, player); break;
         case 14: me.say(sayEquipment1, player); break;
         case 16: me.signalDungeon(BlackrockDepths.Signals.jailSupplyDoor); break;
         case 18: me.say(sayEquipment2); break;
-        case 21: me.changeEntry(reginaldWindsor); break;
+        case 21:
+            reginald = true;
+            me.changeEntry(reginaldWindsor);
+            break;
         case 22:
-            me.castSelf(windsorsFrenzy, true);
+            me.castSelf(windsorsFrenzy, triggered: true);
             me.say(sayEquipment3, player);
             break;
         case 23: me.say(sayEquipment4); break;
-        case 30: wait(me, sayJaz1, 2); break; // Jaz and Ograbisi
+        case 30: wait(me, sayJaz1, Cell.jaz | Cell.ograbisi); break;
         case 32: me.say(sayJaz2); break;
-        case 35: wait(me, sayShill1, 1); break;
+        case 35: wait(me, sayShill1, Cell.shill); break;
         case 37: me.say(sayShill2); break;
         case 38: me.say(sayShill3); break;
-        case 45: wait(me, sayCrest1, 1); break;
+        case 45: wait(me, sayCrest1, Cell.crest); break;
         case 47: me.say(sayCrest2); break;
-        case 49: wait(me, sayTobias1, 1); break;
+        case 49: wait(me, sayTobias1, Cell.tobias); break;
         case 51: me.say(sayTobias2, player); break;
         case 57: me.say(sayFree1); break;
         case 58:
             me.say(sayFree2);
-            me.questEvent(player, quest);
+            me.groupQuestEvent(player, quest);
             break;
         default: break;
         }
     }
 
+    /// He waits at a cell until its `prisoners` are dealt with; he passes by if they were before.
     private void wait(ref CreatureContext me, int line, ubyte prisoners, EntityRef player = EntityRef.init)
     {
+        if ((me.askDungeon(cellsAsked) & prisoners) == prisoners)
+            return;
         me.say(line, player);
         escort.paused = true;
         awaited = prisoners;
@@ -1842,6 +1923,7 @@ struct MarshalWindsor
     void on(ref CreatureContext me, const ref Died e)
     {
         escort.fail(me);
+        steps.clear();
     }
 }
 
@@ -1850,7 +1932,7 @@ struct MarshalWindsor
 struct JailPrisoner
 {
     enum uint free = 1;
-    enum : int { sayDughalFree = -1230010, sayTobiasFree1 = -1230032, sayTobiasFree2 = -1230033 }
+    enum : int { sayDughalFree = -1_230_010, sayTobiasFree1 = -1_230_032, sayTobiasFree2 = -1_230_033 }
     bool freed;
 
     void on(ref CreatureContext me, const ref GossipHello e)
@@ -1952,7 +2034,8 @@ unittest
         rock.run(250);
     }
     rock.run(8000);
-    assert(rock.host.done("cast 14872") && rock.host.done("say -1230046") && rock.host.done("dungeon blackrockdepths.blackrock_depths.rocknot_done 0"));
+    assert(rock.host.done("cast 14872") && rock.host.done("say -1230046")
+        && rock.host.done("dungeon blackrockdepths.blackrock_depths.rocknot_done 0"));
     assert(!rock.host.done("move 9"), "home again, he stays");
 }
 
@@ -1977,17 +2060,29 @@ unittest
     }
     walk(7);
     assert(windsor.host.done("say -1230015") && !windsor.host.done("move 7"), "he waits at Dughal's cell");
-    windsor.raise(Signal(EntityRef.init, MarshalWindsor.Signals.prisonerDone));
+    windsor.raise(Signal(EntityRef.init, MarshalWindsor.Signals.prisonerDone, MarshalWindsor.Cell.shill));
+    windsor.run(250);
+    assert(!windsor.host.done("move 7"), "another cell's: he waits on");
+    int dealt = MarshalWindsor.Cell.shill | MarshalWindsor.Cell.dughal;
+    windsor.raise(Signal(EntityRef.init, MarshalWindsor.Signals.prisonerDone, dealt));
     windsor.run(250);
     assert(windsor.host.done("move 7"));
     walk(30);
-    assert(windsor.host.done("become 9682") && windsor.host.done("dungeon blackrockdepths.blackrock_depths.jail_supply_door 0"));
-    windsor.raise(Signal(EntityRef.init, MarshalWindsor.Signals.prisonerDone));
+    assert(windsor.host.done("become 9682")
+        && windsor.host.done("dungeon blackrockdepths.blackrock_depths.jail_supply_door 0"));
+    dealt |= MarshalWindsor.Cell.jaz;
+    windsor.raise(Signal(EntityRef.init, MarshalWindsor.Signals.prisonerDone, dealt));
     windsor.run(250);
     assert(!windsor.host.done("move 30"), "Jaz and Ograbisi both");
-    windsor.raise(Signal(EntityRef.init, MarshalWindsor.Signals.prisonerDone));
+    dealt |= MarshalWindsor.Cell.ograbisi;
+    windsor.raise(Signal(EntityRef.init, MarshalWindsor.Signals.prisonerDone, dealt));
     windsor.run(250);
     assert(windsor.host.done("move 30"));
+    // Left alone, he is Marshal Windsor in his cell again.
+    windsor.host.distance = 200;
+    windsor.run(3000);
+    assert(windsor.host.done("quest failed 4322") && windsor.host.done("become 9023")
+        && windsor.host.done("faction 0"));
 }
 
 unittest
@@ -2010,7 +2105,8 @@ unittest
     assert(her.host.times("move 1") == 1, "the gossip starts the scene once");
     her.raise(MovementDone(1));
     her.run(10_000);
-    assert(her.host.done("cast 14928") && her.host.done("signal blackrockdepths.rocknot.love 0") && her.host.done("follow"));
+    assert(her.host.done("cast 14928") && her.host.done("signal blackrockdepths.rocknot.love 0")
+        && her.host.done("follow"));
 
     auto him = runCreature!self("npc_rocknot", rocknot);
     foreach (i; 0 .. 34)

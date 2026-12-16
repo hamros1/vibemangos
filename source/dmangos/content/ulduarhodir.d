@@ -38,7 +38,7 @@ static if (isWotlk)
         enum Step : ubyte { cold, icicles, freeze, blows, warning, snow, flash, rareExpired, victory, bye, berserk }
         struct Prisoner { EntityRef victim, prison; }
         struct Chill { EntityRef player; Location last; ubyte stacks; }
-        Schedule!(Step, 10) steps;
+        Schedule!Step steps;
         Prisoner[] prisoners;
         Chill[] raidChill;
         EntityRef[] helpers;
@@ -232,7 +232,7 @@ static if (isWotlk)
                     continue;
                 if (snowy)
                     shelters ~= at;
-                if (const piece = me.summon(snowy ? packedIcicle : icicleEntry, at, 7_000))
+                if (const piece = me.summon(snowy ? packedIcicle : icicleEntry, at, 7000))
                     falling ~= piece;
             }
         }

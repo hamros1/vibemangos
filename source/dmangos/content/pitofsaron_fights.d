@@ -175,7 +175,7 @@ static if (isWotlk)
                 {
                     at.x += cast(int)me.random(9) - 4;
                     at.y += cast(int)me.random(9) - 4;
-                    if (const bomb = me.summon(orb, at, 9_000))
+                    if (const bomb = me.summon(orb, at, 9000))
                         bombs ~= bomb;
                 }
             }

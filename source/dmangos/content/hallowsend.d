@@ -52,7 +52,7 @@ struct Village
 static immutable Village[6] villages = [
     { 0, Location(-9430, 56, 57), Location(-9528.89f, -13.00f, 73.86f, 1.03f), 0, 33, 12, 4 },
     { 0, Location(-5622, -473, 397), Location(-5528.38f, -588.79f, 433.17f, 1.65f), 25, 21, 12, 8 },
-    { 530, Location(-4187, -12501, 44), Location(-4086.78f, -12718.13f, 52.91f, 2.02f), 20, 22, 11, 4 },
+    { 530, Location(-4187, -12_501, 44), Location(-4086.78f, -12718.13f, 52.91f, 2.02f), 20, 22, 11, 4 },
     { 0, Location(2240, 283, 35), Location(2345.15f, 255.90f, 64.03f, 3.41f), 15, 25, 18, 4 },
     { 1, Location(356, -4742, 10), Location(143.97f, -4824.72f, 19.11f, 0.52f), 5, 43, 13, 7 },
     { 530, Location(9516, -6815, 17), Location(9358.97f, -6712.82f, 53.87f, 5.64f), 10, 25, 14, 5 },
@@ -184,6 +184,14 @@ struct OrphanMatron
         me.summon(shade, villages[v].shadeAt, 30 * 60_000);
     }
 
+    /// Gone unbeaten (landed and left alone): the village is clear for the next attack.
+    void on(ref CreatureContext me, const ref SummonedDied e)
+    {
+        const phase = phaseHere(me);
+        if (e.gone && (phase == ShadePhase.spawned || phase == ShadePhase.landed))
+            me.signalDungeon(villageClear, cast(int) villageAt(me.location));
+    }
+
     void on(ref CreatureContext me, const ref GossipHello e)
     {
         me.consume();
@@ -258,7 +266,8 @@ struct ShadeOfTheHorseman
 {
     static immutable Ability[] abilities = [
         { label: "cleave", spell: 15_496, first: span(3000, 8000), every: span(5000, 12_000) },
-        { label: "conflagration", spell: 42_869, aim: Aim.random, first: span(5000, 6000), every: span(10_000, 30_000) },
+        { label: "conflagration", spell: 42_869, aim: Aim.random, first: span(5000, 6000),
+            every: span(10_000, 30_000) },
     ];
     Abilities!abilities casts;
 

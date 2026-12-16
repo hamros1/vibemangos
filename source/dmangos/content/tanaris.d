@@ -13,9 +13,10 @@ import dmangos.scripting;
 @creature("mob_aquementas")
 struct Aquementas
 {
-    enum : uint { spellAquaJet = 13586, spellFrostShock = 15089, factionFriendly = 35, factionElemental = 91 }
-    enum : uint { itemSilverTotem = 11522, itemBookAquor = 11169, itemSilveryClaws = 11172, itemIrontreeHeart = 11173 }
-    enum int aggroYell = -1000168;
+    enum : uint { spellAquaJet = 13_586, spellFrostShock = 15_089, factionFriendly = 35, factionElemental = 91 }
+    enum : uint { itemSilverTotem = 11_522, itemBookAquor = 11_169, itemSilveryClaws = 11_172,
+        itemIrontreeHeart = 11_173 }
+    enum int aggroYell = -1_000_168;
 
     enum Step : ubyte { turn, frostShock, aquaJet }
     Schedule!Step steps;
@@ -79,8 +80,8 @@ struct Oox17tn
 {
     enum uint questRescueOox17tn = 648;
     enum : uint { scorpion = 7803, scofflaw = 7805, shadowMage = 5617 }
-    enum : int { sayStart = -1000287, sayAggro1 = -1000288, sayAggro2 = -1000289, sayAmbush = -1000290,
-        sayAmbushReply = -1000291, sayEnd = -1000292 }
+    enum : int { sayStart = -1_000_287, sayAggro1 = -1_000_288, sayAggro2 = -1_000_289, sayAmbush = -1_000_290,
+        sayAmbushReply = -1_000_291, sayEnd = -1_000_292 }
 
     Escort escort = { despawnAfterMs: 1000 };
     EntityRef[3] ambush;
@@ -103,7 +104,7 @@ struct Oox17tn
         me.say(sayStart);
         me.standState(StandState.stand);
         me.setFaction(EscortFaction.neutralFriendActive);
-        me.unitFlags(UnitFlag.immuneToNpc, false);
+        me.unitFlags(UnitFlag.immuneToNpc, set: false);
         escort.start(me, e.player, e.quest);
     }
 
@@ -169,8 +170,9 @@ struct Tooga
     enum uint questTooga = 1560, torta = 6015, pointWater = 1;
     enum : int
     {
-        sayThirst = -1000391, sayWorried = -1000392, sayPost1 = -1000393, sayTortPost2 = -1000394, sayPost3 = -1000395,
-        sayTortPost4 = -1000396, sayPost5 = -1000397, sayTortPost6 = -1000398,
+        sayThirst = -1_000_391, sayWorried = -1_000_392, sayPost1 = -1_000_393, sayTortPost2 = -1_000_394,
+        sayPost3 = -1_000_395,
+        sayTortPost4 = -1_000_396, sayPost5 = -1_000_397, sayTortPost6 = -1_000_398,
     }
 
     enum Step : ubyte { look, talk }

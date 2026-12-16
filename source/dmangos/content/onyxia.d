@@ -14,10 +14,10 @@ import dmangos.scripting.encounter : between, retry, where;
 /// Creatures of the lair.
 enum : uint
 {
-    npcOnyxia = 10184,
-    npcOnyxiaWhelp = 11262,
-    npcOnyxiaTrigger = 12758, /// the middle of her lair
-    npcOnyxianLairGuard = 36561,
+    npcOnyxia = 10_184,
+    npcOnyxiaWhelp = 11_262,
+    npcOnyxiaTrigger = 12_758, /// the middle of her lair
+    npcOnyxianLairGuard = 36_561,
 }
 
 /// The copy's encounters: just hers, and when she took off.
@@ -169,17 +169,17 @@ struct Onyxia
     }
     enum : uint
     {
-        wingBuffet = 18500,
-        flameBreath = 18435,
-        cleave = isWotlk ? 68868 : 19983,
-        tailSweep = isWotlk ? 68867 : 15847,
-        knockAway = 19633,
-        fireball = 18392,
-        dragonHover = 18430,
-        pacifySelf = 19951,
-        breathEntrance = 21131,
-        bellowingRoar = 18431,
-        heatedGround = 22191,
+        wingBuffet = 18_500,
+        flameBreath = 18_435,
+        cleave = isWotlk ? 68_868 : 19_983,
+        tailSweep = isWotlk ? 68_867 : 15_847,
+        knockAway = 19_633,
+        fireball = 18_392,
+        dragonHover = 18_430,
+        pacifySelf = 19_951,
+        breathEntrance = 21_131,
+        bellowingRoar = 18_431,
+        heatedGround = 22_191,
     }
 
     /// Where she flies, and the deep breath she breathes from there (across to the point opposite).
@@ -190,14 +190,14 @@ struct Onyxia
     }
 
     static immutable Spot[8] spots = [
-        Spot(17086, Location(24.16332f, -216.0808f, -58.98009f)),   // north
-        Spot(18617, Location(10.2191f, -247.912f, -60.896f)),       // north-east
-        Spot(18576, Location(-15.00505f, -244.4841f, -60.40087f)),  // east
-        Spot(18564, Location(-63.5156f, -240.096f, -60.477f)),      // south-east
-        Spot(18351, Location(-66.3589f, -215.928f, -64.23904f)),    // south
-        Spot(18596, Location(-58.2509f, -189.020f, -60.790f)),      // south-west
-        Spot(18609, Location(-16.70134f, -181.4501f, -61.98513f)),  // west
-        Spot(18584, Location(12.26687f, -181.1084f, -60.23914f)),   // north-west
+        Spot(17_086, Location(24.16332f, -216.0808f, -58.98009f)),   // north
+        Spot(18_617, Location(10.2191f, -247.912f, -60.896f)),       // north-east
+        Spot(18_576, Location(-15.00505f, -244.4841f, -60.40087f)),  // east
+        Spot(18_564, Location(-63.5156f, -240.096f, -60.477f)),      // south-east
+        Spot(18_351, Location(-66.3589f, -215.928f, -64.23904f)),    // south
+        Spot(18_596, Location(-58.2509f, -189.020f, -60.790f)),      // south-west
+        Spot(18_609, Location(-16.70134f, -181.4501f, -61.98513f)),  // west
+        Spot(18_584, Location(12.26687f, -181.1084f, -60.23914f)),   // north-west
     ];
     enum ubyte north = 0, south = 4;
     static immutable landAt = Location(-1.060547f, -229.9293f, -86.14094f);
@@ -224,7 +224,7 @@ struct Onyxia
         movement, summonWhelps, transition, breathMove, saveFight, summonLairGuard,
     }
 
-    Schedule!(Step, 16) steps;
+    Schedule!Step steps;
     Phase phase = Phase.start;
     ubyte movePoint;
     ubyte whelpsSummoned, whelpsPerWave = 20;
@@ -252,8 +252,8 @@ struct Onyxia
         whelpsPerWave = 20;
         yelledLured = firstWaveDone = false;
         me.flying(false);
-        me.combatMovement(true);
-        me.melee(true);
+        me.combatMovement(on: true);
+        me.melee(on: true);
         me.standState(StandState.sleep);
     }
 
@@ -303,8 +303,8 @@ struct Onyxia
             foreach (s; [Step.checkInLair, Step.flameBreath, Step.cleave, Step.tailSweep, Step.wingBuffet,
                     Step.knockAway, Step.bellowingRoar])
                 steps.cancel(s);
-            me.combatMovement(false);
-            me.melee(false);
+            me.combatMovement(on: false);
+            me.melee(on: false);
             me.moveNow(liftoffAt, pointLiftoff);
             steps.after(Step.saveFight, 0.msecs);
         }
@@ -349,15 +349,15 @@ struct Onyxia
             phase = Phase.breath;
             static if (!isWotlk)
             {
-                me.castSelf(dragonHover, true);
-                me.castSelf(pacifySelf, true);
+                me.castSelf(dragonHover, triggered: true);
+                me.castSelf(pacifySelf, triggered: true);
             }
             steps.after(Step.fireball, 0.msecs);
             steps.after(Step.movement, 25.seconds);
             break;
         default:
             static if (!isWotlk)
-                me.castSelf(dragonHover, true);
+                me.castSelf(dragonHover, triggered: true);
             break;
         }
         if (const middle = me.creatureNearby(npcOnyxiaTrigger, 200))
@@ -483,7 +483,7 @@ struct Onyxia
             break;
         case Step.breathMove:
             me.moveNow(spots[movePoint].at, movePoint);
-            me.castSelf(heatedGround, true);
+            me.castSelf(heatedGround, triggered: true);
             break;
         case Step.summonWhelps:
             summonWhelps(me);

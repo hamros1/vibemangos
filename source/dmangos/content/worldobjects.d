@@ -29,7 +29,7 @@ import dmangos.scripting;
 @gameObject("go_bells")
 struct Bells
 {
-    enum : uint { hordeBell = 175885, allianceBell = 176573 }
+    enum : uint { hordeBell = 175_885, allianceBell = 176_573 }
     enum : uint { tollTribal = 6595, tollHorde = 6675, tollAlliance = 6594, tollNightElf = 6674, tollDwarfGnome = 7234 }
     enum : uint { areaTarrenMill = 272, areaIronforge1 = 809, areaBrill = 2118, areaUndercity = 1497,
         areaIronforge2 = 1537, areaDarnassus = 1657 }
@@ -250,10 +250,10 @@ struct ElementalRift
     {
         switch (rift)
         {
-        case 179664: return 14462; // earth: Thundering Invader
-        case 179665: return 14458; // water: Watery Invader
-        case 179666: return 14460; // fire: Blazing Invader
-        case 179667: return 14455; // air: Whirling Invader
+        case 179_664: return 14_462; // earth: Thundering Invader
+        case 179_665: return 14_458; // water: Watery Invader
+        case 179_666: return 14_460; // fire: Blazing Invader
+        case 179_667: return 14_455; // air: Whirling Invader
         default: return 0;
         }
     }
@@ -285,17 +285,17 @@ struct ElementalRift
 @gameObject("go_dragon_head")
 struct DragonHead
 {
-    enum uint spellRallyingCry = 22888;
+    enum uint spellRallyingCry = 22_888;
 
     void on(ref GameObjectContext it, const ref Spawned e)
     {
         uint leader;
         switch (it.self.entry)
         {
-        case 179556: leader = 14392; break; // Onyxia, Horde: Overlord Runthak
-        case 179558: leader = 14394; break; // Onyxia, Alliance: Major Mattingly
-        case 179881: leader = 14720; break; // Nefarian, Horde: High Overlord Saurfang
-        case 179882: leader = 14721; break; // Nefarian, Alliance: Field Marshal Afrasiabi
+        case 179_556: leader = 14_392; break; // Onyxia, Horde: Overlord Runthak
+        case 179_558: leader = 14_394; break; // Onyxia, Alliance: Major Mattingly
+        case 179_881: leader = 14_720; break; // Nefarian, Horde: High Overlord Saurfang
+        case 179_882: leader = 14_721; break; // Nefarian, Alliance: Field Marshal Afrasiabi
         default: return;
         }
         if (const caster = it.creatureNearby(leader, 30))
@@ -307,7 +307,7 @@ struct DragonHead
 @gameObject("go_unadorned_spike")
 struct UnadornedSpike
 {
-    enum : uint { npcThrall = 4949, spellWarchiefsBlessing = 16609 }
+    enum : uint { npcThrall = 4949, spellWarchiefsBlessing = 16_609 }
 
     void on(ref GameObjectContext it, const ref ObjectUsed e)
     {
@@ -342,7 +342,8 @@ struct Lightning
 @gameObject("go_covert_ops")
 struct CovertOps
 {
-    private static immutable uint[5] ventureCo = [3991, 3989, 3999, 4004, 3988]; // deforester, logger, digger, overlord, operator
+    // deforester, logger, digger, overlord, operator
+    private static immutable uint[5] ventureCo = [3991, 3989, 3999, 4004, 3988];
 
     enum Step : ubyte { call, sendBack }
     Schedule!Step steps;
@@ -413,7 +414,7 @@ struct RuneOfTheDefiler
 @scriptedEvent("event_arcanite_buoy")
 struct ArcaniteBuoy
 {
-    enum : uint { npcMaws = 15571, goTheatricLightning = 183356 }
+    enum : uint { npcMaws = 15_571, goTheatricLightning = 183_356 }
     private enum Location mawsSpawn = Location(3561.73f, -6647.2f, -7.5f, 1.6f);
 
     void on(ref EventContext e, const ref EventStarted ev)
@@ -449,7 +450,7 @@ struct WildhammerMessage
 @item("item_orb_of_draconic_energy")
 struct OrbOfDraconicEnergy
 {
-    enum : uint { spellDominionSoul = 16053, npcEmberstrife = 10321 }
+    enum : uint { spellDominionSoul = 16_053, npcEmberstrife = 10_321 }
 
     void on(ref ItemContext it, const ref ItemUsed e)
     {
@@ -472,8 +473,8 @@ struct OrbOfDraconicEnergy
 @areaTrigger("at_wondervolt")
 struct Wondervolt
 {
-    enum uint spellWondervoltTrap = 26275;
-    static immutable uint[4] transformations = [26272, 26157, 26273, 26274];
+    enum uint spellWondervoltTrap = 26_275;
+    static immutable uint[4] transformations = [26_272, 26_157, 26_273, 26_274];
 
     void on(ref AreaTriggerContext at, const ref TriggerEntered e)
     {
@@ -500,7 +501,7 @@ struct WondervoltTrap
 @areaTrigger("at_hive_tower")
 struct HiveTower
 {
-    enum uint npcHiveAshiDrone = 13136;
+    enum uint npcHiveAshiDrone = 13_136;
     private static immutable Location[3] droneSpawns = [Location(-7185.94f, 443.29f, 26.59f, 4.8458f),
         Location(-7180.59f, 441.33f, 26.68f, 4.1798f), Location(-7176.63f, 437.42f, 26.84f, 3.9348f)];
 
@@ -520,7 +521,7 @@ struct HiveTower
 @areaTrigger("at_stormwind_recruiter")
 struct StormwindRecruiter
 {
-    enum : uint { npcJustineDemalier = 12481, questFirstAndLast = 6182, aiEventCustomA = 5 }
+    enum : uint { npcJustineDemalier = 12_481, questFirstAndLast = 6182, aiEventCustomA = 5 }
 
     void on(ref AreaTriggerContext at, const ref TriggerEntered e)
     {

@@ -35,7 +35,7 @@ static if (isWotlk)
     struct Algalon
     {
         enum Step : ubyte { strike, punch, stars, constellation, smash, bang, matter, fury, victory, leave }
-        Schedule!(Step, 10) steps;
+        Schedule!Step steps;
         EntityRef[] stars, actors;
         ubyte mode;
         bool latePhase, finished;
@@ -43,7 +43,7 @@ static if (isWotlk)
         void on(ref CreatureContext me, const ref Spawned e)
         {
             me.deathPrevention(on: true);
-            me.setFaction(16);
+            me.setFaction(Faction.hostile);
             me.unitFlags(UnitFlag.uninteractible | UnitFlag.immuneToPlayer, set: false);
         }
 
@@ -72,7 +72,7 @@ static if (isWotlk)
             {
                 me.castSelf(ascend, triggered: true);
                 clearSky(me);
-                me.despawn(1_000);
+                me.despawn(1000);
             }
         }
 
@@ -135,7 +135,7 @@ static if (isWotlk)
                 const index = me.random(cast(uint)count);
                 Location at;
                 if (me.locationOf(targets[index], at))
-                    if (const marker = me.summon(smashMarker, at, 8_000))
+                    if (const marker = me.summon(smashMarker, at, 8000))
                         actors ~= marker;
                 targets[index] = targets[--count];
             }
@@ -306,7 +306,7 @@ static if (isWotlk)
         void on(ref CreatureContext me, Step step)
         {
             me.castSelf(smash[me.askDungeon(raidMode) & 1], triggered: true);
-            me.despawn(1_000);
+            me.despawn(1000);
         }
     }
 

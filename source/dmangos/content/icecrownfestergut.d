@@ -160,7 +160,7 @@ static if (isWotlk)
             case Step.goo:
                 auto target = me.selectTarget(Pick.random, PickFilter.player | PickFilter.notVictim);
                 if (target)
-                    if (const thrower = me.summon(gooStalker, balcony, 6_000))
+                    if (const thrower = me.summon(gooStalker, balcony, 6000))
                         me.castAs(thrower, malleableGoo, target, triggered: true);
                 steps.after(step, mode & 1 ? between(me, 10_000, 15_000) : between(me, 30_000, 35_000));
                 break;

@@ -165,7 +165,7 @@ static if (isWotlk)
                 return;
             frozen = false;
             me.removeAura(me.self, 47_543);
-            me.setFaction(16);
+            me.setFaction(Faction.hostile);
             me.reactState(Reaction.aggressive);
             me.attack(e.unit);
         }

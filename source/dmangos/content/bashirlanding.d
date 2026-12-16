@@ -75,24 +75,39 @@ struct BashirRaid
         Location(3956.881f, 5847.137f, 266.8138f, 0.6632251f), Location(3961.659f, 5841.467f, 265.6436f, 0.7679449f)];
     /// The fights' spawn points (CMaNGOS-tbc's, from sniffs): a fight uses its own and the one's before it.
     static immutable SpawnPoint[30] points = [
-        { Location(3954.099f, 5896.103f, 265.4047f, 4.263914f), 2 }, { Location(3954.123f, 5895.753f, 265.333f, 4.513785f), 1 },
-        { Location(3954.14f, 5883.52f, 265.8082f, 3.529384f), 3 }, { Location(3954.405f, 5883.173f, 265.7686f, 3.341078f), 1 },
-        { Location(3956.501f, 5867.157f, 265.7953f, 2.243402f), 2 }, { Location(3956.555f, 5867.063f, 265.7869f, 0.1047198f), 1 },
-        { Location(3960.026f, 5851.23f, 267.0371f, 3.263047f), 1 }, { Location(3960.457f, 5851.486f, 267.0367f, 2.412842f), 3 },
-        { Location(3960.875f, 5901.212f, 266.748f, 3.714837f), 2 }, { Location(3961.224f, 5901.752f, 266.8205f, 0.4712389f), 1 },
-        { Location(3962.268f, 5880.346f, 264.35f, 0.6926048f), 3 }, { Location(3963.943f, 5891.918f, 265.5939f, 3.599896f), 3 },
-        { Location(3964.152f, 5891.268f, 265.5515f, 0.9250245f), 1 }, { Location(3964.454f, 5865.78f, 265.7123f, 4.060629f), 3 },
-        { Location(3965.698f, 5852.543f, 267.077f, 3.417504f), 3 }, { Location(3966.984f, 5837.517f, 265.152f, 0.721127f), 1 },
-        { Location(3967.059f, 5837.698f, 265.1926f, 0.5973462f), 2 }, { Location(3970.29f, 5873.223f, 265.2673f, 0.3797616f), 2 },
-        { Location(3972.134f, 5859.938f, 266.3955f, 5.842862f), 2 }, { Location(3975.669f, 5849.6f, 267.0623f, 6.156796f), 2 },
-        { Location(3980.986f, 5834.263f, 266.3177f, 1.282679f), 1 }, { Location(3981.247f, 5834.633f, 266.3542f, 5.053397f), 3 },
-        { Location(3991.14f, 5839.3f, 266.884f, 1.796547f), 2 }, { Location(3995.316f, 5832.168f, 266.8185f, 4.12309f), 1 },
-        { Location(3995.352f, 5832.272f, 266.8245f, 2.670354f), 2 }, { Location(4006.729f, 5821.15f, 266.9615f, 5.000666f), 1 },
-        { Location(4007.123f, 5821.586f, 267.0208f, 1.544307f), 3 }, { Location(4008.742f, 5831.805f, 267.5115f, 4.939476f), 1 },
-        { Location(4017.789f, 5832.946f, 267.5005f, 4.570905f), 1 }, { Location(4018.153f, 5833.46f, 267.4955f, 6.131096f), 2 },
+        { Location(3954.099f, 5896.103f, 265.4047f, 4.263914f), 2 },
+        { Location(3954.123f, 5895.753f, 265.333f, 4.513785f), 1 },
+        { Location(3954.14f, 5883.52f, 265.8082f, 3.529384f), 3 },
+        { Location(3954.405f, 5883.173f, 265.7686f, 3.341078f), 1 },
+        { Location(3956.501f, 5867.157f, 265.7953f, 2.243402f), 2 },
+        { Location(3956.555f, 5867.063f, 265.7869f, 0.1047198f), 1 },
+        { Location(3960.026f, 5851.23f, 267.0371f, 3.263047f), 1 },
+        { Location(3960.457f, 5851.486f, 267.0367f, 2.412842f), 3 },
+        { Location(3960.875f, 5901.212f, 266.748f, 3.714837f), 2 },
+        { Location(3961.224f, 5901.752f, 266.8205f, 0.4712389f), 1 },
+        { Location(3962.268f, 5880.346f, 264.35f, 0.6926048f), 3 },
+        { Location(3963.943f, 5891.918f, 265.5939f, 3.599896f), 3 },
+        { Location(3964.152f, 5891.268f, 265.5515f, 0.9250245f), 1 },
+        { Location(3964.454f, 5865.78f, 265.7123f, 4.060629f), 3 },
+        { Location(3965.698f, 5852.543f, 267.077f, 3.417504f), 3 },
+        { Location(3966.984f, 5837.517f, 265.152f, 0.721127f), 1 },
+        { Location(3967.059f, 5837.698f, 265.1926f, 0.5973462f), 2 },
+        { Location(3970.29f, 5873.223f, 265.2673f, 0.3797616f), 2 },
+        { Location(3972.134f, 5859.938f, 266.3955f, 5.842862f), 2 },
+        { Location(3975.669f, 5849.6f, 267.0623f, 6.156796f), 2 },
+        { Location(3980.986f, 5834.263f, 266.3177f, 1.282679f), 1 },
+        { Location(3981.247f, 5834.633f, 266.3542f, 5.053397f), 3 },
+        { Location(3991.14f, 5839.3f, 266.884f, 1.796547f), 2 },
+        { Location(3995.316f, 5832.168f, 266.8185f, 4.12309f), 1 },
+        { Location(3995.352f, 5832.272f, 266.8245f, 2.670354f), 2 },
+        { Location(4006.729f, 5821.15f, 266.9615f, 5.000666f), 1 },
+        { Location(4007.123f, 5821.586f, 267.0208f, 1.544307f), 3 },
+        { Location(4008.742f, 5831.805f, 267.5115f, 4.939476f), 1 },
+        { Location(4017.789f, 5832.946f, 267.5005f, 4.570905f), 1 },
+        { Location(4018.153f, 5833.46f, 267.4955f, 6.131096f), 2 },
     ];
     /// The intro's beats: each the time after the one before (CMaNGOS-tbc's, from sniffs).
-    static immutable ushort[16] introDelays = [5000, 14000, 2450, 12000, 14500, 6500, 4300, 2450, 6500, 2400, 2000,
+    static immutable ushort[16] introDelays = [5000, 14_000, 2450, 12_000, 14_500, 6500, 4300, 2450, 6500, 2400, 2000,
         1100, 1300, 1200, 1200, 2600];
     enum ubyte[3] killsForBoss = [15, 15, 40], firstWave = [5, 15, 18];
 
@@ -108,7 +123,7 @@ struct BashirRaid
     EntityRef[3] rangers;
     EntityRef[30] mobs;   /// the living creature at each spawn point
     uint waiting;         /// the spawn points whose creature has not yet been sent at the Aether-Tech (bits)
-    EntityRef[16] others; /// the fights' other creatures: bosses, towers and their defenders, the vendors
+    EntityRef[20] others; /// the fights' other creatures: bosses, towers and their defenders, the vendors
 
     /// Always: it watches the clock.
     @property bool busy() const { return true; }
@@ -304,7 +319,8 @@ struct BashirRaid
         if (!mobs[i])
             return;
         waiting |= 1u << i;
-        w.castSpell(mobs[i], points[i].phase == 3 ? spellEtherealTeleport : spellSpiritSpawnIn, mobs[i], triggered: false);
+        w.castSpell(mobs[i], points[i].phase == 3 ? spellEtherealTeleport : spellSpiritSpawnIn, mobs[i],
+            triggered: false);
     }
 
     /// One waiting creature (in the second fight, a slave and a subprimal) goes at the Aether-Tech.
@@ -565,7 +581,8 @@ struct AetherTechVendor
             switch (me.entryOf(me.self))
             {
             case BashirNpc.assistant:
-                me.say(-1_015_047); // "This forge can make unstable concoctions... to study them, I need Apexis Shards!"
+                // "This forge can make unstable concoctions... to study them, I need Apexis Shards!"
+                me.say(-1_015_047);
                 break;
             case BashirNpc.adept:
                 me.say(-1_015_049); // "I am growing amazing crystals from these waters.  For catalysts, I must ..."
@@ -591,7 +608,8 @@ struct AetherTechVendor
 struct BashirFleshFiend
 {
     static immutable Ability[] abilities = [
-        { label: "poison", spell: 29_939, aim: Aim.self, first: span(15_000), every: span(15_000) }, // Infectious Poison
+        // Infectious Poison
+        { label: "poison", spell: 29_939, aim: Aim.self, first: span(15_000), every: span(15_000) },
         { label: "maw", spell: 29_935, aim: Aim.self, first: span(20_000), every: span(20_000) },    // Gaping Maw
     ];
     Abilities!abilities casts;
@@ -653,7 +671,8 @@ struct DisruptorTower
 struct GrandCollector
 {
     static immutable Ability[] abilities = [
-        { label: "feedback", spell: 40_942, aim: Aim.self, first: span(15_000), every: span(15_000) }, // Resonant Feedback
+        // Resonant Feedback
+        { label: "feedback", spell: 40_942, aim: Aim.self, first: span(15_000), every: span(15_000) },
         { label: "volley", spell: 40_937, aim: Aim.self, first: span(20_000), every: span(20_000) },   // Arcane Volley
     ];
     Abilities!abilities casts;

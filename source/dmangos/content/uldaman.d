@@ -7,6 +7,7 @@
 module dmangos.content.uldaman;
 
 import dmangos.scripting;
+import dmangos.scripting.state : appended;
 
 /// Creatures and objects of Uldaman.
 enum : uint
@@ -15,20 +16,20 @@ enum : uint
     custodian = 7309,
     hallshaper = 7077,
     earthenGuardian = 7076,
-    vaultWarder = 10120,
+    vaultWarder = 10_120,
     stoneKeeper = 4857,
 
-    templeDoorUpper = 124367,
-    templeDoorLower = 141869,
-    ancientVault = 124369,
-    ancientTreasure = 141979,
+    templeDoorUpper = 124_367,
+    templeDoorLower = 141_869,
+    ancientVault = 124_369,
+    ancientTreasure = 141_979,
 }
 
 /// The altars' events (`scripted_event_id`: event_spell_altar_boss_aggro).
 enum : uint { keepersAltar = 2228, archaedasAltar = 2268 }
 
 /// The stone skin that holds the statues still.
-enum uint stoned = 10255;
+enum uint stoned = 10_255;
 
 /// An encounter's state, as Uldaman's script tracks it.
 enum Fight : ubyte { notStarted, inProgress, waking, done, failed }
@@ -58,6 +59,11 @@ struct Uldaman
 
     enum Step : ubyte { wakeKeeper }
     Schedule!Step steps;
+
+    /// Archaedas gave up: the statues he woke turn to stone again, once they are out of the fight.
+    enum Settle : ubyte { restone }
+    @transient Schedule!Settle settling;
+    @appended Pack!64 woken;
 
     void on(ref InstanceContext ulda, const ref Restored e)
     {
@@ -201,6 +207,7 @@ struct Uldaman
         dwarves.died(e.creature);
         guardians.died(e.creature);
         warders.died(e.creature);
+        woken.died(e.creature);
         if (e.creature.entry == stoneKeeper && keeperPack.died(e.creature) && keepers == Fight.inProgress)
         {
             if (keeperPack.allDead)
@@ -231,6 +238,29 @@ struct Uldaman
             resetKeepers(ulda);
     }
 
+    void on(ref InstanceContext ulda, Settle step)
+    {
+        if (archaedasFight == Fight.inProgress || archaedasFight == Fight.done)
+            return; // he fights again: they are his
+        auto statues = woken;
+        woken.clear();
+        foreach (who; statues)
+        {
+            if (!ulda.alive(who))
+                continue;
+            if (ulda.victimOf(who))
+            {
+                woken.add(who);
+                continue;
+            }
+            if (!ulda.hasAura(who, stoned))
+                ulda.castSpell(who, stoned);
+            ulda.releaseCheckpointActor(who);
+        }
+        if (!woken.empty)
+            settling.after(Settle.restone, 5.seconds);
+    }
+
     private void resetKeepers(ref InstanceContext ulda)
     {
         keepers = Fight.failed;
@@ -256,6 +286,7 @@ struct Uldaman
         case Signals.evaded:
             if (archaedasFight != Fight.done)
                 archaedasFight = Fight.failed;
+            settling.after(Settle.restone, 10.seconds); // they walk home first
             break;
         case Signals.wakeGuardians:
             foreach (who; guardians)
@@ -295,6 +326,7 @@ struct Uldaman
     private void wake(ref InstanceContext ulda, EntityRef who)
     {
         ulda.removeAura(who, stoned);
+        woken.add(who);
         const target = archaedasRef ? ulda.victimOf(archaedasRef) : EntityRef.init;
         ulda.attack(who, target ? target : starter);
         ulda.checkpointCreature(who);
@@ -315,10 +347,11 @@ struct Archaedas
     }
     enum : uint
     {
-        awakenVisual = 10347, groundTremor = 6524, awakenGuardians = 10252, awakenWarders = 10258,
-        awakenDwarf = 10259, freezeAnim = 16245,
+        awakenVisual = 10_347, groundTremor = 6524, awakenGuardians = 10_252, awakenWarders = 10_258,
+        awakenDwarf = 10_259, freezeAnim = 16_245,
     }
-    enum : int { sayAggro = -1070001, sayGuardians = -1070002, sayWarders = -1070003, saySlain = -1070004, emoteFree = -1070005 }
+    enum : int { sayAggro = -1_070_001, sayGuardians = -1_070_002, sayWarders = -1_070_003, saySlain = -1_070_004,
+        emoteFree = -1_070_005 }
 
     enum Step : ubyte { visual, breaksFree, attack, tremor, dwarf }
     Schedule!Step steps;
@@ -371,7 +404,7 @@ struct Archaedas
             awake = true;
             me.say(sayAggro);
             me.removeAura(me.self, freezeAnim);
-            me.unitFlags(UnitFlag.uninteractible, false);
+            me.unitFlags(UnitFlag.uninteractible, set: false);
             if (const enemy = me.playerNearby(80))
                 me.attack(enemy);
             break;
@@ -405,7 +438,7 @@ struct Archaedas
         steps.clear();
         hpPhase = 1;
         awake = dwarvesDone = false;
-        me.castSelf(freezeAnim, true);
+        me.castSelf(freezeAnim, triggered: true);
         me.unitFlags(UnitFlag.uninteractible);
     }
 
@@ -454,6 +487,16 @@ unittest
     assert(ulda.host.done("signal 2748 uldaman.archaedas.wake 0"));
     ulda.raise(Signal(creatureRef(archaedas), Uldaman.Signals.wakeGuardians));
     assert(ulda.host.times("attack 7076") == 3);
+    // He gives up: the statues left are stone again.
+    const before = ulda.host.times("cast 7076 10255");
+    ulda.host.dead[creatureRef(earthenGuardian, 1).guid] = true;
+    ulda.raise(CreatureDied(creatureRef(earthenGuardian, 1)));
+    const fought = ulda.host.fought;
+    ulda.host.fought = EntityRef.init; // they are home
+    ulda.raise(Signal(creatureRef(archaedas), Uldaman.Signals.evaded));
+    ulda.run(10_000);
+    assert(ulda.host.times("cast 7076 10255") == before + 2);
+    ulda.host.fought = fought;
     ulda.raise(CreatureDied(creatureRef(archaedas)));
     assert(ulda.host.done("spawn objects 141979"));
 

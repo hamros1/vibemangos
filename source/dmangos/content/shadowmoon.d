@@ -34,7 +34,10 @@ private Location placeOf(ref CreatureContext me, EntityRef who)
 }
 
 /// `at` moved `dx`, `dy` yards.
-private Location offset(Location at, float dx, float dy) { return Location(at.x + dx, at.y + dy, at.z, at.orientation); }
+private Location offset(Location at, float dx, float dy)
+{
+    return Location(at.x + dx, at.y + dy, at.z, at.orientation);
+}
 
 // ---------------------------------------------------------------------------------------------------------------
 // The Battle of the Crimson Watch
@@ -76,7 +79,8 @@ struct LordIllidan
         Location(-4608.3477f, 1386.0076f, 139.9f, 4.108f), Location(-4633.1889f, 1359.8033f, 139.9f, 0.949f),
         Location(-4623.5791f, 1351.4574f, 139.9f, 0.971f), Location(-4607.2988f, 1351.6099f, 139.9f, 2.416f),
         Location(-4633.7764f, 1376.0417f, 139.9f, 5.608f), // the soldiers
-        Location(-4600.2461f, 1369.1240f, 139.9f, 3.056f), Location(-4631.7808f, 1367.9459f, 139.9f, 0.020f), // breakers
+        // breakers
+        Location(-4600.2461f, 1369.1240f, 139.9f, 3.056f), Location(-4631.7808f, 1367.9459f, 139.9f, 0.020f),
         Location(-4600.2461f, 1369.1240f, 139.9f, 3.056f), Location(-4631.7808f, 1367.9459f, 139.9f, 0.020f),
         Location(-4615.5586f, 1353.0031f, 139.9f, 1.540f), Location(-4616.4736f, 1384.2170f, 139.9f, 4.971f), // lords
         Location(-4627.1240f, 1378.8752f, 139.9f, 2.544f), // Torloth
@@ -105,7 +109,8 @@ struct LordIllidan
             end(me);
         else if (e.id == crimsonWon)
         {
-            me.say(-1_000_540, hero); // "So you have defeated the Crimson Sigil. You now seek to challenge my rule? ..."
+            // "So you have defeated the Crimson Sigil. You now seek to challenge my rule? ..."
+            me.say(-1_000_540, hero);
             end(me);
         }
     }
@@ -212,7 +217,7 @@ struct Torloth
     void fight(ref CreatureContext me)
     {
         me.combatMovement(on: true);
-        me.setFaction(14);
+        me.setFaction(Faction.monster);
         me.unitFlags(UnitFlag.immuneToPlayer, set: false);
         if (!hero || me.attack(hero) != ActionResult.ok)
             lose(me);
@@ -604,7 +609,8 @@ struct OronokTornheart
         { at: 16_000, say: -1_000_808 }, // "They are redeemed! Then we have won?"
         { at: 21_000, say: -1_000_809, by: earthSpirit }, // "It is now as it should be, shaman. You have done well."
         { at: 26_000, say: -1_000_810, by: fireSpirit, call: "mark" }, // "Yes... Well enough for the elements ..."
-        { at: 40_000, say: -1_000_811, by: earthSpirit }, // "Farewell, mortals... The earthmender knows what fire feels..."
+        // "Farewell, mortals... The earthmender knows what fire feels..."
+        { at: 40_000, say: -1_000_811, by: earthSpirit },
         { at: 46_000, say: -1_000_812, call: "faceTorlok" }, // "We leave, then, Torlok. I have only one request..."
         { at: 46_000, say: -1_000_813 }, // "The Torn-heart men give their weapons to Earthmender Torlok."
         { at: 52_000, say: -1_000_814 }, // "Give these to the heroes that made this possible."
@@ -669,7 +675,8 @@ struct OronokTornheart
         sons[1] = me.summon(gromtor, offset(here, -2, 2), 300_000);
         go(me, 0);
         if (me.owner.isPlayer)
-            me.say(-1_000_803, me.owner); // "You do not fight alone, $n! Together, we will banish this spawn of hellfire!"
+            // "You do not fight alone, $n! Together, we will banish this spawn of hellfire!"
+            me.say(-1_000_803, me.owner);
     }
 
     void on(ref CreatureContext me, const ref MovementDone e)
@@ -715,9 +722,9 @@ struct OronokTornheart
     {
         if (e.summoned != firelord || e.point != 4)
             return;
-        me.setFaction(495);
+        me.setFaction(EscortFaction.neutralFriendActive);
         foreach (s; sons)
-            me.setFactionOf(s, 495);
+            me.setFactionOf(s, EscortFaction.neutralFriendActive);
         me.unitFlagsOf(firelord, UnitFlag.immuneToPlayer, set: false);
         me.attack(firelord, me.self);
     }
@@ -739,11 +746,11 @@ struct OronokTornheart
         if (!firelordDead || ended)
             return;
         ended = true;
-        me.setFaction(35);
+        me.setFaction(Faction.friendly);
         me.unitFlags(UnitFlag.immuneToNpc);
         foreach (s; sons)
         {
-            me.setFactionOf(s, 35);
+            me.setFactionOf(s, Faction.friendly);
             me.unitFlagsOf(s, UnitFlag.immuneToNpc);
         }
         go(me, 4);
@@ -766,8 +773,10 @@ struct OronokTornheart
     {
         me.faceAngle(4.9f);
         static immutable Location[4] at = [
-            Location(-3587.229f, 1892.889f, 47.32373f, 2.199115f), Location(-3598.681f, 1888.016f, 47.32373f, 1.692969f),
-            Location(-3605.315f, 1884.477f, 47.32373f, 1.308997f), Location(-3591.871f, 1886.822f, 47.32373f, 1.850049f),
+            Location(-3587.229f, 1892.889f, 47.32373f, 2.199115f),
+            Location(-3598.681f, 1888.016f, 47.32373f, 1.692969f),
+            Location(-3605.315f, 1884.477f, 47.32373f, 1.308997f),
+            Location(-3591.871f, 1886.822f, 47.32373f, 1.850049f),
         ];
         static immutable uint[4] redeemed = [21_738, earthSpirit, fireSpirit, 21_741]; // air, earth, fire, water
         foreach (i; 0 .. 4)

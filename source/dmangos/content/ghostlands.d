@@ -70,6 +70,8 @@ struct RangerLilatha
         default: break;
         }
     }
+
+    void on(ref CreatureContext me, const ref Died e) { escort.fail(me); }
 }
 
 unittest
@@ -86,4 +88,11 @@ unittest
     assert(lilatha.host.did("summon 16342") && lilatha.host.did("group event 9212"));
     assert(lilatha.host.did("text 12190") && lilatha.host.did("text 12191"));
     assert(RangerLilatha.pointNumber(28) == 29 && RangerLilatha.pointNumber(29) == 31);
+
+    // Killed on her way, the quest is lost.
+    auto slain = Driven!(dmangos.content.ghostlands).make("npc_ranger_lilatha");
+    slain.host.pathLength = 33;
+    slain.raise(QuestAccepted(slain.host.player, 9212));
+    slain.raise(Died());
+    assert(slain.host.did("fail 9212"));
 }

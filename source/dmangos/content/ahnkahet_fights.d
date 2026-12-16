@@ -10,10 +10,11 @@ static if (isWotlk)
 
     private enum uint guardian = 30_176, swarmer = 30_178, guardianEgg = 30_173;
     private enum uint healthy = 30_391, poisonous = 30_435, mini = 57_055, fungus = 56_648;
+    private enum uint guardianAura = 56_151, guarded = 56_153; // a guardian's shield over those about it
     private enum uint guardImmunity = UnitFlag.immuneToPlayer | UnitFlag.immuneToNpc;
     private immutable Location princeFloor = Location(528.73, -846.00, 13.95, 0.68);
     immutable SpellRule[] spellRules = [SpellRule(55_926, pulsesOnCreature: true),
-        SpellRule(57_061, areaSeenFromCenter: true)];
+        SpellRule(57_061, areaSeenFromCenter: true), SpellRule(guardianAura, pulsesOnCreature: true)];
 
     @creature("npc_wrath_elder_nadox")
     struct ElderNadox
@@ -46,18 +47,13 @@ static if (isWotlk)
             const count = me.creaturesNearby(guardianEgg, 35, eggs[]);
             if (count)
                 me.locationOf(eggs[me.random(cast(uint)count)], at);
-            protector = me.summon(guardian, at, 0, me.victim);
-            if (protector)
-                me.unitFlags(guardImmunity);
+            protector = me.summon(guardian, at, 0, me.victim); // its aura shields him (`guardianAura`)
         }
 
         void on(ref CreatureContext me, const ref SummonedDied e)
         {
-            if (protector && e.summoned == protector)
-            {
+            if (e.summoned == protector)
                 protector = EntityRef.init;
-                me.unitFlags(guardImmunity, set: false);
-            }
         }
 
         void on(ref CreatureContext me, Step step)
@@ -104,16 +100,32 @@ static if (isWotlk)
             if (protector)
                 me.despawn(protector);
             protector = EntityRef.init;
-            me.unitFlags(guardImmunity, set: false);
             called = enraged = false;
         }
         void on(ref CreatureContext me, const ref Reset e) { clear(me); }
         void on(ref CreatureContext me, const ref Died e) { clear(me); }
     }
 
+    /// The guardian's aura shields Nadox and the swarmers, not the guardian itself.
+    @spell("spell_wrath_ahn_kahar_guardian_aura") @spellIds(guarded)
+    struct GuardianAura
+    {
+        void on(ref SpellContext s, const ref TargetChecked e)
+        {
+            if (e.target.entry == guardian)
+                s.exclude();
+        }
+    }
+
     @creature("npc_wrath_ahn_kahar_guardian")
     struct AhnKahar
     {
+        void on(ref CreatureContext me, const ref Spawned e)
+        {
+            if (me.self.entry == guardian)
+                me.castSelf(guardianAura, triggered: true);
+        }
+
         void on(ref CreatureContext me, const ref EnteredCombat e)
         {
             me.castSelf(me.self.entry == swarmer ? 56_354 : 56_281, triggered: true);

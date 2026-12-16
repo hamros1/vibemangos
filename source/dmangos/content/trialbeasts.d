@@ -213,7 +213,8 @@ static if (isWotlk)
                 const target = me.victim;
                 if (target)
                 {
-                    me.castSpell(spellFor(me, acid ? [66_824, 67_612, 67_613, 67_614] : [66_879, 67_624, 67_625, 67_626]), target);
+                    me.castSpell(spellFor(me, acid ? [66_824, 67_612, 67_613, 67_614]
+                        : [66_879, 67_624, 67_625, 67_626]), target);
                     me.castSpell(acid ? toxin : bile, target, triggered: true);
                 }
                 break;
@@ -289,9 +290,9 @@ static if (isWotlk)
     }
 
     @creature("boss_wrath_acidmaw")
-    struct Acidmaw { mixin Jormungar!35144; }
+    struct Acidmaw { mixin Jormungar!35_144; }
     @creature("boss_wrath_dreadscale")
-    struct Dreadscale { mixin Jormungar!34799; }
+    struct Dreadscale { mixin Jormungar!34_799; }
 
     @creature("npc_wrath_slime_pool")
     struct SlimePool
@@ -312,6 +313,9 @@ static if (isWotlk)
             if (e.effect == 1 && e.tick >= 5 && !s.hasAura(e.target, paralysis))
                 s.castSpell(e.target, paralysis, e.target);
         }
+
+        /// The paralysis has no time of its own: it goes with the toxin.
+        void on(ref SpellContext s, const ref AuraEnded e) { s.removeAura(e.target, paralysis); }
     }
 
     @spell("spell_trial_burning_bile")
@@ -334,7 +338,7 @@ static if (isWotlk)
     struct Icehowl
     {
         enum Step : ubyte { butt, breath, whirl, crash, mark, charge, impact, recover }
-        Schedule!(Step, 10) steps;
+        Schedule!Step steps;
         EntityRef marked;
 
         void on(ref CreatureContext me, const ref EnteredCombat e)

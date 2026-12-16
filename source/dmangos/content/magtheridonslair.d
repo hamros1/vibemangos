@@ -21,11 +21,11 @@ import dmangos.scripting;
 
 enum : uint
 {
-    magtheridon = 17257, channeler = 17256, abyssal = 17454, raidTrigger = 17376,
-    cube = 181713, hallDoor = 183847, hallFx = 184653,
+    magtheridon = 17_257, channeler = 17_256, abyssal = 17_454, raidTrigger = 17_376,
+    cube = 181_713, hallDoor = 183_847, hallFx = 184_653,
 }
 /// The six columns that fall as the hall comes down.
-private immutable uint[6] columns = [184634, 184635, 184636, 184637, 184638, 184639];
+private immutable uint[6] columns = [184_634, 184_635, 184_636, 184_637, 184_638, 184_639];
 /// The hall's middle (CMaNGOS's leash: 55 yards from it).
 private immutable Location hallMiddle = Location(-16.683, 2.34519, -0.3);
 
@@ -48,14 +48,24 @@ struct MagtheridonsLair
     @transient ubyte bondsStage;
     @transient EntityRef magtheridonRef, doorRef;
     @transient EntityRef[] cubes, fallen;
+    @transient bool reloaded; // the copy made again from its save
+
+    void on(ref InstanceContext copy, const ref Restored e) { reloaded = true; }
 
     void on(ref InstanceContext copy, const ref CreatureLoaded e)
     {
+        enum uint inCombat = 0x0008_0000; // (UNIT_FLAG_IN_COMBAT)
         if (e.creature.entry != magtheridon)
             return;
         magtheridonRef = e.creature;
-        if (fight != EncounterState.done)
-            steps.after(Step.taunt, 90.seconds);
+        if (fight == EncounterState.done)
+            return;
+        steps.after(Step.taunt, 90.seconds);
+        if (!reloaded || copy.unitFlagsOf(e.creature) & inCombat)
+            return;
+        // The fight cut short by a restart: he is caged again, and needs his channelers for another.
+        reloaded = false;
+        failed(copy);
     }
 
     void on(ref InstanceContext copy, const ref ObjectLoaded e)
@@ -143,7 +153,7 @@ struct MagtheridonsLair
             if (bondsStage++ == 0)
             {
                 if (magtheridonRef)
-                    copy.sayText(magtheridonRef, 13690); // "%s is nearly free of his bonds!"
+                    copy.sayText(magtheridonRef, 13_690); // "%s is nearly free of his bonds!"
                 steps.after(Step.bonds, 60.seconds);
             }
             else
@@ -153,7 +163,7 @@ struct MagtheridonsLair
             if (fight == EncounterState.done || !magtheridonRef || !copy.alive(magtheridonRef))
                 return;
             if (channelers != EncounterState.inProgress && fight != EncounterState.inProgress)
-                copy.sayText(magtheridonRef, 17339 + copy.random(6)); // "Wretched, meddling insects! ..."
+                copy.sayText(magtheridonRef, 17_339 + copy.random(6)); // "Wretched, meddling insects! ..."
             steps.after(Step.taunt, 90.seconds);
             break;
         case Step.channelersBack:
@@ -201,22 +211,22 @@ struct Magtheridon
     enum Phase : ubyte { caged, free, collapse, last }
     Phases!Phase phase;
     static immutable Ability[] abilities = [
-        { label: "berserk", spell: 27680, aim: Aim.self, first: span(1_200_000), every: span(1_200_000), say: 2384,
+        { label: "berserk", spell: 27_680, aim: Aim.self, first: span(1_200_000), every: span(1_200_000), say: 2384,
           when: check("ready") },
-        { label: "blastNova", spell: 30616, aim: Aim.self, first: span(55_000), every: span(55_000), say: 18739,
+        { label: "blastNova", spell: 30_616, aim: Aim.self, first: span(55_000), every: span(55_000), say: 18_739,
           when: check("ready") },
-        { label: "quake", spell: 30657, aim: Aim.victim, first: span(40_000), every: span(50_000),
+        { label: "quake", spell: 30_657, aim: Aim.victim, first: span(40_000), every: span(50_000),
           when: check("ready") },
-        { label: "blaze", spell: 30541, aim: Aim.self, first: span(10_000, 15_000), every: span(10_000, 15_000),
+        { label: "blaze", spell: 30_541, aim: Aim.self, first: span(10_000, 15_000), every: span(10_000, 15_000),
           when: check("ready") },
-        { label: "cleave", spell: 30619, aim: Aim.victim, first: span(8000, 15_000), every: span(8000, 12_000),
+        { label: "cleave", spell: 30_619, aim: Aim.victim, first: span(8000, 15_000), every: span(8000, 12_000),
           when: check("ready") },
     ];
     Abilities!abilities casts;
     // own timers: his attack after breaking free, the quake's stillness, the hall's fall, Debris (its server-side
     // spells: a player's place, a warning there, the fall ten seconds on), the leash.
     enum Step : ubyte { attack, quakeOver, fall, knockdown, debris, debrisFalls0, debrisFalls1, leash }
-    Schedule!(Step, 8) steps;
+    Schedule!Step steps;
     bool quaking;
     EntityRef[2] debrisAt; /// the triggers of the Debris now falling
     ubyte debrisNext;
@@ -233,24 +243,24 @@ struct Magtheridon
         me.melee(on: true);
         me.unitFlags(UnitFlag.immuneToPlayer | UnitFlag.uninteractible, set: true);
         me.reactState(Reaction.passive);
-        if (!me.hasAura(me.self, 30205))
-            me.castSelf(30205, triggered: true); // Shadow Cage (its look, caged)
+        if (!me.hasAura(me.self, 30_205))
+            me.castSelf(30_205, triggered: true); // Shadow Cage (its look, caged)
     }
 
     void on(ref CreatureContext me, const ref Signal e)
     {
         if (e.id == bondsWeaken)
-            me.sayText(13689); // "%s's bonds begin to weaken!"
+            me.sayText(13_689); // "%s's bonds begin to weaken!"
         else if (e.id == breakFree && phase.now == Phase.caged)
         {
             phase.go(this, me, Phase.free);
             me.unitFlags(UnitFlag.immuneToPlayer | UnitFlag.uninteractible, set: false);
-            me.removeAura(me.self, 30205);
+            me.removeAura(me.self, 30_205);
             me.zoneCombat();
             me.resetThreat();
-            me.sayText(13691); // "%s breaks free!"
+            me.sayText(13_691); // "%s breaks free!"
             me.emote(15); // (a roar)
-            me.sayText(17346); // "I... am... unleashed!"
+            me.sayText(17_346); // "I... am... unleashed!"
             steps.after(Step.attack, 3.seconds);
             steps.after(Step.leash, 1.seconds);
         }
@@ -261,7 +271,7 @@ struct Magtheridon
         if (phase.now != Phase.free || e.after >= 30)
             return;
         phase.go(this, me, Phase.collapse);
-        me.sayText(17336); // "I will not be taken so easily! Let the walls of this prison tremble... and fall!"
+        me.sayText(17_336); // "I will not be taken so easily! Let the walls of this prison tremble... and fall!"
         me.emoteState(1); // (talking)
         me.melee(on: false);
         me.combatMovement(on: false);
@@ -270,7 +280,7 @@ struct Magtheridon
 
     void on(ref CreatureContext me, const ref CreatureCastFinished e)
     {
-        if (e.spell != 30657)
+        if (e.spell != 30_657)
             return;
         quaking = true; // still while the ground shakes
         me.combatMovement(on: false);
@@ -281,12 +291,12 @@ struct Magtheridon
     void on(ref CreatureContext me, const ref KilledUnit e)
     {
         if (e.victim.isPlayer)
-            me.sayText(17349); // "Did you think me weak? Soft? Who is the weak one now?"
+            me.sayText(17_349); // "Did you think me weak? Soft? Who is the weak one now?"
     }
 
     void on(ref CreatureContext me, const ref Died e)
     {
-        me.sayText(17347); // "The Legion will consume you all!"
+        me.sayText(17_347); // "The Legion will consume you all!"
         foreach (d; debrisAt)
             if (d)
                 me.despawn(d);
@@ -298,6 +308,7 @@ struct Magtheridon
         {
         case Step.attack:
             me.reactState(Reaction.aggressive);
+            me.zoneCombat(); // (passive since a wipe, he did not hear the first call)
             break;
         case Step.quakeOver:
             quaking = false;
@@ -309,12 +320,12 @@ struct Magtheridon
             break;
         case Step.fall:
             me.emoteState(0);
-            me.castSelf(36455, triggered: true); // Camera Shake
+            me.castSelf(36_455, triggered: true); // Camera Shake
             me.signalDungeon(hallFalls); // the columns fall
             steps.after(Step.knockdown, 8.seconds);
             break;
         case Step.knockdown:
-            me.castSelf(36449, triggered: true); // Debris Knockdown
+            me.castSelf(36_449, triggered: true); // Debris Knockdown
             phase.go(this, me, Phase.last);
             me.melee(on: true);
             me.combatMovement(on: true);
@@ -326,7 +337,7 @@ struct Magtheridon
             break;
         case Step.debrisFalls0, Step.debrisFalls1:
             if (const at = debrisAt[step - Step.debrisFalls0])
-                me.castAs(at, 30631, at, triggered: true); // Debris
+                me.castAs(at, 30_631, at, triggered: true); // Debris
             break;
         case Step.leash:
             if (beyondLeash(me.location))
@@ -349,7 +360,7 @@ struct Magtheridon
         debrisAt[slot] = me.summon(raidTrigger, at, 12_000);
         if (!debrisAt[slot])
             return;
-        me.castAs(debrisAt[slot], 30632, debrisAt[slot], triggered: true);
+        me.castAs(debrisAt[slot], 30_632, debrisAt[slot], triggered: true);
         steps.after(slot ? Step.debrisFalls1 : Step.debrisFalls0, 10.seconds);
     }
 }
@@ -358,15 +369,15 @@ struct Magtheridon
 struct HellfireChanneler
 {
     static immutable Ability[] abilities = [
-        { label: "fear", spell: 30530, aim: Aim.random, first: span(15_000, 40_000), every: span(20_000, 45_000) },
-        { label: "abyssal", spell: 30511, aim: Aim.random, first: span(11_000, 50_000), every: span(60_000, 80_000) },
-        { label: "volley", spell: 30510, aim: Aim.self, first: span(8000, 19_000), every: span(11_000, 22_000) },
+        { label: "fear", spell: 30_530, aim: Aim.random, first: span(15_000, 40_000), every: span(20_000, 45_000) },
+        { label: "abyssal", spell: 30_511, aim: Aim.random, first: span(11_000, 50_000), every: span(60_000, 80_000) },
+        { label: "volley", spell: 30_510, aim: Aim.self, first: span(8000, 19_000), every: span(11_000, 22_000) },
     ];
     Abilities!abilities casts;
     // own timers: its channel at Magtheridon out of a fight; Dark Mending on the most hurt of them (no ability's aim
     // is a friend); the leash.
     enum Step : ubyte { grasp, mending, leash }
-    Schedule!(Step, 3) steps;
+    Schedule!Step steps;
 
     void on(ref CreatureContext me, const ref Reset e)
     {
@@ -385,7 +396,7 @@ struct HellfireChanneler
 
     void on(ref CreatureContext me, const ref Died e)
     {
-        me.castSelf(30531, triggered: true); // Soul Transfer
+        me.castSelf(30_531, triggered: true); // Soul Transfer
     }
 
     void on(ref CreatureContext me, Step step)
@@ -395,7 +406,7 @@ struct HellfireChanneler
         case Step.grasp: // Shadow Grasp, at him while caged
             if (!me.inCombat && !me.casting)
                 if (const him = me.creatureNearby(magtheridon, 60))
-                    me.castSpell(30207, him);
+                    me.castSpell(30_207, him);
             break;
         case Step.mending:
             mending(me);
@@ -424,7 +435,7 @@ struct HellfireChanneler
                 hurt = who;
             }
         }
-        if (hurt && me.castSpell(30528, hurt) == ActionResult.ok)
+        if (hurt && me.castSpell(30_528, hurt) == ActionResult.ok)
             steps.after(Step.mending, (11_000 + me.random(10_001)).msecs);
         else
             steps.after(Step.mending, 2.seconds);
@@ -441,12 +452,13 @@ struct ManticronCube
     void on(ref GameObjectContext it, const ref ObjectUsed e)
     {
         it.consume();
-        if (it.hasAura(e.player, 44032) || lastUser && it.hasAura(lastUser, 30410))
+        if (it.hasAura(e.player, 44_032) || lastUser && it.hasAura(lastUser, 30_410))
             return;
         if (it.askDungeon(magtheridon) != EncounterState.inProgress || !it.creatureNearby(magtheridon, 100))
             return;
-        if (const trigger = it.creatureNearby(raidTrigger, 5))
-            if (it.castSpell(e.player, 30410, trigger, triggered: false) == ActionResult.ok)
+        // (within two yards: Debris falls from a trigger of the same kind, where a player stood)
+        if (const trigger = it.creatureNearby(raidTrigger, 2))
+            if (it.castSpell(e.player, 30_410, trigger, triggered: false) == ActionResult.ok)
                 lastUser = e.player;
     }
 }
@@ -454,7 +466,7 @@ struct ManticronCube
 /// A cube's Shadow Grasp (30410): on the trigger, its own grasp at Magtheridon (30166, a channel kept while the
 /// trigger lives and holds it), the fifth caging him (30168), ending what he channels; it ending, the trigger's grasp
 /// and the cage go, and its user is exhausted (44032).
-@spell("spell_shadow_grasp_cube") @spellIds(30410)
+@spell("spell_shadow_grasp_cube") @spellIds(30_410)
 struct ShadowGraspCube
 {
     void on(ref SpellContext it, const ref AuraApplied e)
@@ -464,12 +476,12 @@ struct ShadowGraspCube
         const him = it.creatureNearby(e.target, magtheridon, 100);
         if (!him)
             return;
-        it.castSpell(e.target, 30166, him);
-        if (it.auraCount(him, 30166) >= 5 && !it.hasAura(him, 30168))
+        it.castSpell(e.target, 30_166, him);
+        if (it.auraCount(him, 30_166) >= 5 && !it.hasAura(him, 30_168))
         {
             it.interrupt(him); // his Blast Nova
-            it.castSpell(him, 30168, him);
-            it.sayBroadcast(him, 17348); // "Not again! Not again..."
+            it.castSpell(him, 30_168, him);
+            it.sayBroadcast(him, 17_348); // "Not again! Not again..."
         }
     }
     void on(ref SpellContext it, const ref AuraEnded e)
@@ -478,41 +490,41 @@ struct ShadowGraspCube
         {
             it.interrupt(e.target);
             if (const him = it.creatureNearby(e.target, magtheridon, 100))
-                it.removeAura(him, 30168);
+                it.removeAura(him, 30_168);
         }
         else if (e.effect == 1)
-            it.castSpell(e.target, 44032, e.target);
+            it.castSpell(e.target, 44_032, e.target);
     }
 }
 
 /// Shadow Cage (30168): ten seconds by its spell; it holds again while the five grasps do.
-@spell("spell_shadow_cage_magtheridon") @spellIds(30168)
+@spell("spell_shadow_cage_magtheridon") @spellIds(30_168)
 struct ShadowCage
 {
     void on(ref SpellContext it, const ref AuraEnded e)
     {
-        if (e.effect == 0 && e.expired && it.auraCount(e.target, 30166) >= 5)
-            it.castSpell(e.target, 30168, e.target);
+        if (e.effect == 0 && e.expired && it.auraCount(e.target, 30_166) >= 5)
+            it.castSpell(e.target, 30_168, e.target);
     }
 }
 
 /// Quake's pulses (30658): one in nine throws those near (30571).
-@spell("spell_quake_magtheridon") @spellIds(30658)
+@spell("spell_quake_magtheridon") @spellIds(30_658)
 struct QuakeMagtheridon
 {
     void on(ref SpellContext it, const ref EffectHit e)
     {
         if (it.random(9) == 0)
-            it.castSpell(e.caster, 30571, EntityRef.init);
+            it.castSpell(e.caster, 30_571, EntityRef.init);
     }
 }
 
 /// Blaze (30541): each Target Trigger it reaches sets a Blaze down where it stands (30542).
-@spell("spell_blaze_magtheridon") @spellIds(30541)
+@spell("spell_blaze_magtheridon") @spellIds(30_541)
 struct BlazeMagtheridon
 {
     void on(ref SpellContext it, const ref EffectHit e)
     {
-        it.castSpell(e.target, 30542, e.target);
+        it.castSpell(e.target, 30_542, e.target);
     }
 }

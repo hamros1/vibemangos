@@ -36,7 +36,8 @@
 /// Direbrew's Disarm's growing is its spell scripts' (`dmangos.content.tbcspellsa`).
 /// Differently: each daughter's coming again is hers (CMaNGOS-tbc's Ursula gone lets Ilsa come again); a greeter is
 /// found by its area trigger near the trigger (40 yards), not from a continent's list; a mount's swiftness is its run
-/// speed, twice its base or more. The mole machines' ports (`spell_mole_machine_port_schedule` and its kin): their console, the wreckage
+/// speed, twice its base or more. The mole machines' ports (`spell_mole_machine_port_schedule` and its kin): their
+/// console, the wreckage
 /// and the Personal Mole Machine are 3.3.5a's, spawned nowhere in 2.4.3's world DB.
 module dmangos.content.brewfest;
 
@@ -59,7 +60,8 @@ private immutable ilsaComes = Location(889.1403, -130.9002, -49.660107, 5.427974
 struct CorenDirebrew
 {
     static immutable Ability[] abilities = [
-        { label: "disarm", spell: 47_310, aim: Aim.self, first: span(10_000), every: span(15_000) }, // Direbrew's Disarm
+        // Direbrew's Disarm
+        { label: "disarm", spell: 47_310, aim: Aim.self, first: span(10_000), every: span(15_000) },
         { label: "moleMachine", spell: 47_690, aim: Aim.randomPlayer, first: span(15_000), every: span(15_000),
           triggered: true }, // Summon Mole Machine Minion Summoner
     ];
@@ -121,6 +123,9 @@ struct CorenDirebrew
             ilsaHere = false;
         else if (e.summoned.entry == ursula)
             ursulaHere = false;
+        foreach (ref slot; summoned)
+            if (slot == e.summoned)
+                slot = EntityRef.init;
     }
 
     /// The mole machine come up: its minion, knocking those near back, at the player.
@@ -163,6 +168,12 @@ struct CorenDirebrew
     {
         me.setFaction(0);
         me.unitFlags(UnitFlag.immuneToPlayer);
+        EntityRef[16] found;
+        foreach (one; found[0 .. me.creaturesNearby(antagonist, 50, found[])])
+        {
+            me.setFactionOf(one, 0);
+            me.unitFlagsOf(one, UnitFlag.immuneToPlayer);
+        }
     }
 
     void on(ref CreatureContext me, const ref Died e)
@@ -224,7 +235,7 @@ struct BrewfestGreeter
 
     void on(ref CreatureContext me, const ref Spawned e)
     {
-        if (me.self.entry == 24710 || me.self.entry == 24711)
+        if (me.self.entry == 24_710 || me.self.entry == 24_711)
             steps.every(Step.tapping, 5.seconds);
     }
 
@@ -263,7 +274,7 @@ struct BrewfestGreeter
         // The two ceremonies are twelve hours apart. The announcers give their warning at 20, 10 and 5 minutes.
         const minute = cast(uint) me.askDungeon(brewfestClock);
         const halfDayMinute = minute % (12 * 60);
-        const horde = me.self.entry == 24711;
+        const horde = me.self.entry == 24_711;
         immutable uint[4] announcements = [355, 365, 370, 375];
         foreach (stage, start; announcements)
             if (start == halfDayMinute && minute != lastAnnouncement)
@@ -271,13 +282,13 @@ struct BrewfestGreeter
                 lastAnnouncement = minute;
                 if (stage == 3)
                 {
-                    if (const leader = me.summon(horde ? 10540 : 7937, me.location, 60_000))
-                        me.castAs(leader, 42138, leader, triggered: true); // Brewfest Enthusiast
+                    if (const leader = me.summon(horde ? 10_540 : 7937, me.location, 60_000))
+                        me.castAs(leader, 42_138, leader, triggered: true); // Brewfest Enthusiast
                 }
                 else
                 {
-                    immutable uint[3] ironforge = [23886, 23887, 23888];
-                    immutable uint[3] orgrimmar = [23882, 23881, 23884];
+                    immutable uint[3] ironforge = [23_886, 23_887, 23_888];
+                    immutable uint[3] orgrimmar = [23_882, 23_881, 23_884];
                     me.yellToZone(me.self, horde ? orgrimmar[stage] : ironforge[stage]);
                 }
                 return;
@@ -286,7 +297,7 @@ struct BrewfestGreeter
 }
 
 /// The toast grants the festival's experience buff to players gathered around the keg.
-@spell("spell_brewfest_enthusiast") @spellIds(42138)
+@spell("spell_brewfest_enthusiast") @spellIds(42_138)
 struct BrewfestEnthusiast
 {
     void on(ref SpellContext it, const ref TargetChecked e)

@@ -23,7 +23,7 @@ private void ambush(ref CreatureContext me, uint entry, const Location[] at, uin
 @creature("npc_kanati")
 struct Kanati
 {
-    enum uint questProtectKanati = 4966, galakAssassin = 10720, sayStart = 6149, factionEscort = 232;
+    enum uint questProtectKanati = 4966, galakAssassin = 10_720, sayStart = 6149, factionEscort = 232;
     Escort escort = { despawnAfterMs: 1000 };
 
     void on(ref CreatureContext me, const ref Died e)
@@ -44,7 +44,7 @@ struct Kanati
         const point = escort.reached(me, e);
         if (point + 1 == 1)
         {
-            me.unitFlags(UnitFlag.immuneToNpc, false);
+            me.unitFlags(UnitFlag.immuneToNpc, set: false);
             me.sayText(sayStart);
             const at = Location(-4867.387695f, -1357.353760f, -48.226f);
             ambush(me, galakAssassin, [at, at, at], 25_000);
@@ -62,8 +62,9 @@ struct Kanati
 @creature("npc_lakota_windsong")
 struct LakotaWindsong
 {
-    enum uint questFreeAtLast = 4904, grimBandit = 10758;
-    enum : int { sayStart = -1000365, sayLookOut = -1000366, sayHereCome = -1000367, sayMore = -1000368, sayEnd = -1000369 }
+    enum uint questFreeAtLast = 4904, grimBandit = 10_758;
+    enum : int { sayStart = -1_000_365, sayLookOut = -1_000_366, sayHereCome = -1_000_367, sayMore = -1_000_368,
+        sayEnd = -1_000_369 }
     private static immutable Location[6] banditAt = [
         Location(-4905.479492f, -2062.732666f, 84.352f), Location(-4915.201172f, -2073.528320f, 84.733f),
         Location(-4878.883301f, -1986.947876f, 91.966f), Location(-4877.503906f, -1966.113403f, 91.859f),
@@ -109,7 +110,7 @@ struct LakotaWindsong
 struct PaokaSwiftmountain
 {
     enum uint questHomeward = 4770, wyvern = 4107;
-    enum : int { sayStart = -1000362, sayWyvern = -1000363, sayComplete = -1000364 }
+    enum : int { sayStart = -1_000_362, sayWyvern = -1_000_363, sayComplete = -1_000_364 }
     Escort escort = { despawnAfterMs: 1000 };
 
     void on(ref CreatureContext me, const ref Died e)
@@ -150,8 +151,10 @@ struct PaokaSwiftmountain
 @creature("npc_plucky_johnson")
 struct PluckyJohnson
 {
-    enum uint questScoop = 1950, factionFriendly = 35, gossipFlag = 1, textHello = 720, textPhrase = 738, tellPhrase = 1;
-    enum : uint { spellPluckyHuman = 9192, spellPluckyChicken = 9220, textEmoteBeckon = 7, textEmoteChicken = 22, emoteWave = 3 }
+    enum uint questScoop = 1950, factionFriendly = 35, gossipFlag = 1, textHello = 720, textPhrase = 738,
+        tellPhrase = 1;
+    enum : uint { spellPluckyHuman = 9192, spellPluckyChicken = 9220, textEmoteBeckon = 7, textEmoteChicken = 22,
+        emoteWave = 3 }
 
     enum Step : ubyte { chicken }
     Schedule!Step steps;

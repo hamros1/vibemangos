@@ -15,7 +15,8 @@ struct Oox22fe
     enum uint questRescueOox22fe = 2767;
     enum : uint { yeti = 7848, gorilla = 5260, woodpawReaver = 5255, woodpawBrute = 5253, woodpawAlpha = 5258,
         woodpawMystic = 5254 }
-    enum : int { sayStart = -1000287, sayAggro1 = -1000288, sayAggro2 = -1000289, sayAmbush = -1000290, sayEnd = -1000292 }
+    enum : int { sayStart = -1_000_287, sayAggro1 = -1_000_288, sayAggro2 = -1_000_289, sayAmbush = -1_000_290,
+        sayEnd = -1_000_292 }
 
     Escort escort = { despawnAfterMs: 1000 };
     EntityRef[4] ambush;
@@ -38,7 +39,7 @@ struct Oox22fe
         me.say(sayStart);
         me.standState(StandState.stand);
         me.setFaction(EscortFaction.neutralFriendActive);
-        me.unitFlags(UnitFlag.immuneToNpc, false);
+        me.unitFlags(UnitFlag.immuneToNpc, set: false);
         escort.start(me, e.player, e.quest);
     }
 
@@ -68,7 +69,8 @@ struct Oox22fe
             break;
         case 31:
             me.say(sayAmbush);
-            send(me, [woodpawReaver, woodpawBrute, woodpawMystic, woodpawAlpha], [Location(-4425.14f, 2075.87f, 47.77f, 3.77f),
+            send(me, [woodpawReaver, woodpawBrute, woodpawMystic, woodpawAlpha],
+                [Location(-4425.14f, 2075.87f, 47.77f, 3.77f),
                 Location(-4426.68f, 2077.98f, 47.57f, 3.77f), Location(-4428.33f, 2080.24f, 47.43f, 3.87f),
                 Location(-4430.04f, 2075.54f, 46.83f, 3.81f)]);
             break;
@@ -107,11 +109,11 @@ struct Oox22fe
 @creature("npc_shay_leafrunner")
 struct ShayLeafrunner
 {
-    enum uint questWanderingShay = 2845, rockbiter = 7765, spellShaysBell = 11402;
+    enum uint questWanderingShay = 2845, rockbiter = 7765, spellShaysBell = 11_402;
     enum : int
     {
-        sayEscortStart = -1001106, sayWander1 = -1001107, sayWanderDone1 = -1001111, emoteWander = -1001114,
-        sayComplete1 = -1001115, sayComplete2 = -1001116,
+        sayEscortStart = -1_001_106, sayWander1 = -1_001_107, sayWanderDone1 = -1_001_111, emoteWander = -1_001_114,
+        sayComplete1 = -1_001_115, sayComplete2 = -1_001_116,
     }
 
     enum Step : ubyte { wander, look }
@@ -124,7 +126,7 @@ struct ShayLeafrunner
         if (e.quest != questWanderingShay || follower.active)
             return;
         me.say(sayEscortStart);
-        me.unitFlags(UnitFlag.immuneToNpc, false);
+        me.unitFlags(UnitFlag.immuneToNpc, set: false);
         follower.start(me, e.player, e.quest);
         wandering = false;
         steps.after(Step.wander, 30.seconds);
@@ -199,7 +201,7 @@ struct Freedom
 @creature("npc_captured_sprite_darter")
 struct CapturedSpriteDarter
 {
-    enum uint manaBurn = 11981;
+    enum uint manaBurn = 11_981;
 
     enum Step : ubyte { manaBurn }
     Schedule!Step steps;
@@ -269,8 +271,9 @@ struct GrimtotemCageDoor
 struct KindalMoonweaver
 {
     enum uint kindal = 7956, questFreedom = 2969, grimtotemRaider = 7725;
-    enum : uint { spellShoot = 14443, spellMultiShot = 6660 }
-    enum : int { sayQuestStart = -1010023, sayInitialAggro = -1010024, sayAggro = -1010025, sayQuestComplete = -1010026 }
+    enum : uint { spellShoot = 14_443, spellMultiShot = 6660 }
+    enum : int { sayQuestStart = -1_010_023, sayInitialAggro = -1_010_024, sayAggro = -1_010_025,
+        sayQuestComplete = -1_010_026 }
 
     enum Step : ubyte { shoot, multiShot, leave }
     Schedule!Step steps;
@@ -284,7 +287,7 @@ struct KindalMoonweaver
         follower.start(me, e.player, e.quest, EscortFaction.allianceNeutralActive);
         me.say(sayQuestStart);
         me.standState(StandState.stand);
-        me.unitFlags(UnitFlag.immuneToNpc, false);
+        me.unitFlags(UnitFlag.immuneToNpc, set: false);
         freed = 0;
     }
 
@@ -371,11 +374,11 @@ struct FeralasCapture
     {
         switch (spell)
         {
-        case 11885: return treant;
-        case 11886: return wildkin;
-        case 11887: return hippogryph;
-        case 11888: return faerieDragon;
-        case 11889: return mountainGiant;
+        case 11_885: return treant;
+        case 11_886: return wildkin;
+        case 11_887: return hippogryph;
+        case 11_888: return faerieDragon;
+        case 11_889: return mountainGiant;
         default: return null;
         }
     }
@@ -434,5 +437,6 @@ unittest
     cage.nearby[7997] = creatureRef(7997);
     cage.nearby[KindalMoonweaver.kindal] = creatureRef(KindalMoonweaver.kindal);
     use!self("go_cage_door", cage);
-    assert(cage.has("signal 7997 feralas.freedom.flee") && cage.has("summon 7725") && cage.has("signal 7956 feralas.freedom.raider"));
+    assert(cage.has("signal 7997 feralas.freedom.flee") && cage.has("summon 7725")
+        && cage.has("signal 7956 feralas.freedom.raider"));
 }

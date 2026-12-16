@@ -86,7 +86,7 @@ static if (isWotlk)
                 return;
             }
             state = SceneState.fight;
-            me.setFactionOf(enemy, 14);
+            me.setFactionOf(enemy, Faction.monster);
             me.attack(enemy, leader);
         }
 

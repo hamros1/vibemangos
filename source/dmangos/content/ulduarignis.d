@@ -236,7 +236,7 @@ static if (isWotlk)
         void on(ref CreatureContext me, const ref Damaged e)
         {
             const shell = me.askDungeon(raidMode) & 1 ? brittleLarge : brittle;
-            if (!breaking && breakable && e.amount >= 5_000 && me.hasAura(me.self, shell))
+            if (!breaking && breakable && e.amount >= 5000 && me.hasAura(me.self, shell))
             {
                 breaking = true;
                 me.deathPrevention(on: true);

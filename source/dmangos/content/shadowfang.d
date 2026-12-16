@@ -18,7 +18,7 @@ enum : uint
     adamant = 3849,
     ashcrombe = 3850,
     arugal = 4275,
-    arugalIntro = 10000, // "Arugal", who speaks to Vincent as the keep is entered
+    arugalIntro = 10_000, // "Arugal", who speaks to Vincent as the keep is entered
     vincent = 4444,
     lupineHorror = 3863,
     wolfguardWorg = 5058,
@@ -27,13 +27,13 @@ enum : uint
 
     voidwalker = 4627,   // Arugal's Voidwalker, of the Fenrus event
 
-    courtyardDoor = 18895,
-    arugalFocus = 18973,  // its lightning, in the Fenrus event
-    sorcerersGate = 18972,
-    arugalsLair = 18971,
-    cellDoor1 = 18934,
-    cellDoor2 = 18935,
-    cellDoor3 = 18936,
+    courtyardDoor = 18_895,
+    arugalFocus = 18_973,  // its lightning, in the Fenrus event
+    sorcerersGate = 18_972,
+    arugalsLair = 18_971,
+    cellDoor1 = 18_934,
+    cellDoor2 = 18_935,
+    cellDoor3 = 18_936,
 }
 
 /// What the keep remembers (saved in `instance.data`).
@@ -59,9 +59,9 @@ struct ShadowfangKeep
 
     enum : int
     {
-        sayBossDieAdamant = -1033007, sayBossDieAshcrombe = -1033008, yellPackDead = -1033020,
-        sayIntro1 = -1033009, sayIntro2 = -1033010, sayIntro3 = -1033011, sayIntro4 = -1033012,
-        yellFenrus = -1033013,
+        sayBossDieAdamant = -1_033_007, sayBossDieAshcrombe = -1_033_008, yellPackDead = -1_033_020,
+        sayIntro1 = -1_033_009, sayIntro2 = -1_033_010, sayIntro3 = -1_033_011, sayIntro4 = -1_033_012,
+        yellFenrus = -1_033_013,
     }
     enum uint spellSpawn = 7741, spellTeleport = 7136, spellFire = 6422;
     enum Location nandosComes = Location(-170.6f, 2182.45f, 151.91f);
@@ -253,7 +253,7 @@ struct ShadowfangKeep
             {
                 packCalled = true;
                 keep.say(nandosRef, yellPackDead);
-                keep.moveTo(nandosRef, nandosComes, 0, true);
+                keep.moveTo(nandosRef, nandosComes, 0, run: true);
             }
             break;
         case rethilgore:
@@ -318,17 +318,19 @@ struct ShadowfangPrisoner
     enum : uint { spellUnlock = 6421, spellFire = 6422 }
     enum : int
     {
-        freeAshcrombe = -1033000, openAshcrombe = -1033001, afterAshcrombe = -1033002, vanishAshcrombe = -1033014,
-        freeAdamant = -1033003, openAdamant = -1033004, afterAdamant = -1033005, leaveAdamant = -1033006,
-        fumbleAdamant = -1033015,
+        freeAshcrombe = -1_033_000, openAshcrombe = -1_033_001, afterAshcrombe = -1_033_002,
+        vanishAshcrombe = -1_033_014,
+        freeAdamant = -1_033_003, openAdamant = -1_033_004, afterAdamant = -1_033_005, leaveAdamant = -1_033_006,
+        fumbleAdamant = -1_033_015,
     }
     /// Points of their paths (from 0: `script_waypoint`'s 11 and 12).
     enum : uint { pointNearDoor = 10, pointDoor = 11 }
 
-    enum Step : ubyte { open, leave, vanish }
+    enum Step : ubyte { open, leave, vanish, watch }
     Schedule!Step steps;
-    Escort escort;
+    Escort escort = { maxDistance: 500 }; // no quest: they do not give up for a player hanging back
     bool free, opened;
+    Location home; /// where they set off from
 
     void on(ref CreatureContext me, const ref Signal e)
     {
@@ -351,7 +353,9 @@ struct ShadowfangPrisoner
             return;
         me.closeGossip(e.player);
         me.say(me.self.entry == adamant ? freeAdamant : freeAshcrombe, e.player);
+        home = me.location;
         escort.start(me, e.player, 0);
+        steps.every(Step.watch, 1.seconds);
     }
 
     void on(ref CreatureContext me, const ref MovementDone e)
@@ -407,6 +411,20 @@ struct ShadowfangPrisoner
             me.say(vanishAshcrombe);
             me.despawn(0);
             break;
+        case Step.watch:
+            // All their company dead: back to the cell, to be asked again; the door open, they go all the same.
+            if (escort.active || me.inCombat || steps.pending(Step.open) || steps.pending(Step.leave)
+                || steps.pending(Step.vanish))
+                break;
+            steps.cancel(Step.watch);
+            if (opened)
+                me.despawn(1000);
+            else
+            {
+                me.teleport(home);
+                me.sendHome();
+            }
+            break;
         }
     }
 }
@@ -423,7 +441,7 @@ struct ShadowfangPrisoner
 @creature("boss_arugal")
 struct ArchmageArugal
 {
-    enum : int { yellAggro = -1033017, yellKill = -1033018, yellCurse = -1033019 }
+    enum : int { yellAggro = -1_033_017, yellKill = -1_033_018, yellCurse = -1_033_019 }
     enum : uint { voidBolt = 7588, arugalsCurse = 7621, thundershock = 7803 }
     enum : uint { portSpawnLedge = 7586, portUpperLedge = 7587, portStairs = 7136 }
     enum float fenrusRoomHeight = 140;
@@ -495,7 +513,7 @@ struct ArchmageArugal
             static immutable uint[3] ports = [portSpawnLedge, portUpperLedge, portStairs];
             auto result = me.castSelf(ports[next]);
             if (result != ActionResult.ok && place == Place.upperLedge)
-                result = me.castSelf(ports[next], true); // out of mana up there: he must come down
+                result = me.castSelf(ports[next], triggered: true); // out of mana up there: he must come down
             if (result != ActionResult.ok)
             {
                 steps.after(Step.port, 1.seconds);
@@ -521,8 +539,8 @@ struct ArchmageArugal
     {
         steps.clear();
         place = Place.spawnLedge;
-        me.melee(true);
-        me.combatMovement(true);
+        me.melee(on: true);
+        me.combatMovement(on: true);
     }
 
     void on(ref CreatureContext me, const ref Died e)
@@ -539,13 +557,13 @@ struct DeathstalkerVincent
     {
         enum Tag fall = tag!"shadowfang.deathstalker_vincent.fall";
     }
-    enum int sayDie = -1033016;
+    enum int sayDie = -1_033_016;
     enum uint factionFriendly = 35;
     bool fallen;
 
     void on(ref CreatureContext me, const ref Spawned e)
     {
-        me.deathPrevention(true);
+        me.deathPrevention(on: true);
     }
 
     void on(ref CreatureContext me, const ref Signal e)
@@ -642,7 +660,8 @@ unittest
     keep.raise(CreatureLoaded(creatureRef(arugalIntro)));
     keep.raise(CreatureLoaded(creatureRef(vincent)));
     keep.run(50_000);
-    assert(keep.host.done("signal 4444 shadowfang.deathstalker_vincent.fall 0") && keep.host.done("say 10000 -1033012") && keep.host.done("despawn 10000"));
+    assert(keep.host.done("signal 4444 shadowfang.deathstalker_vincent.fall 0") && keep.host.done("say 10000 -1033012")
+        && keep.host.done("despawn 10000"));
     assert(keep.state!ShadowfangKeep.introDone);
 
     keep.host.places[creatureRef(bleakWorg, 1).guid] = Location(0, 0, 155);

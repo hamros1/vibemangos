@@ -28,7 +28,7 @@ struct Morokk
 {
     enum uint questChallengeMorokk = 1173;
     enum : uint { factionHostile = 168, factionRunning = 35, factionSpawn = 29 }
-    enum : int { sayChallenge = -1000499, sayScared = -1000500 }
+    enum : int { sayChallenge = -1_000_499, sayScared = -1_000_500 }
 
     Escort escort = { despawnAfterMs: 1000 };
     bool success, challenged;
@@ -55,10 +55,10 @@ struct Morokk
         {
             challenged = true;
             me.say(sayChallenge, escort.player);
-            me.unitFlags(UnitFlag.immuneToPlayer, false);
+            me.unitFlags(UnitFlag.immuneToPlayer, set: false);
             me.reactState(Reaction.aggressive);
             me.setFaction(factionHostile);
-            me.deathPrevention(true);
+            me.deathPrevention(on: true);
             me.attack(escort.player);
         }
         else
@@ -75,7 +75,7 @@ struct Morokk
         me.unitFlags(UnitFlag.immuneToPlayer);
         me.reactState(Reaction.passive);
         me.evade();
-        me.deathPrevention(false);
+        me.deathPrevention(on: false);
         me.say(sayScared);
         escort.paused = false;
     }
@@ -105,11 +105,12 @@ struct Ogron
         factionFriendly = 35, factionTheramoreHostile = 151 }
     enum : int
     {
-        sayStart = -1000452, saySpot = -1000453, sayRetWhat = -1000454, sayRetSwear = -1000455, sayReplyRet = -1000456,
-        sayRetTaken = -1000457, sayTellFire = -1000458, sayRetNoCloser = -1000459, sayRetNoFire = -1000460,
-        sayRetHear = -1000461, sayCalFound = -1000462, sayCalMercy = -1000463, sayHallGlad = -1000464,
-        emoteRetArrow = -1000465, sayRetArrow = -1000466, sayCalCleanup = -1000467, sayNoDie = -1000468,
-        saySurvive = -1000469, sayRetLucky = -1000470, sayThanks = -1000471,
+        sayStart = -1_000_452, saySpot = -1_000_453, sayRetWhat = -1_000_454, sayRetSwear = -1_000_455,
+        sayReplyRet = -1_000_456,
+        sayRetTaken = -1_000_457, sayTellFire = -1_000_458, sayRetNoCloser = -1_000_459, sayRetNoFire = -1_000_460,
+        sayRetHear = -1_000_461, sayCalFound = -1_000_462, sayCalMercy = -1_000_463, sayHallGlad = -1_000_464,
+        emoteRetArrow = -1_000_465, sayRetArrow = -1_000_466, sayCalCleanup = -1_000_467, sayNoDie = -1_000_468,
+        saySurvive = -1_000_469, sayRetLucky = -1_000_470, sayThanks = -1_000_471,
     }
     enum Phase : ubyte { intro, guests, fight, complete }
 
@@ -132,7 +133,7 @@ struct Ogron
         counter = guestsAlive = 0;
         escort.start(me, e.player, e.quest);
         me.setFaction(EscortFaction.neutralFriendPassive);
-        me.unitFlags(UnitFlag.immuneToNpc, false);
+        me.unitFlags(UnitFlag.immuneToNpc, set: false);
         me.say(sayStart, e.player);
     }
 
@@ -261,12 +262,14 @@ struct Ogron
 struct PrivateHendel
 {
     enum uint questMissingDiplo16 = 1324, factionHostile = 168;
-    enum : uint { sentry = 5184, jaina = 4968, tervosh = 4967, pained = 4965, spellTeleportVisual = 12980, spellTeleport = 7079 }
-    enum int emoteSurrender = -1000415;
+    enum : uint { sentry = 5184, jaina = 4968, tervosh = 4967, pained = 4965, spellTeleportVisual = 12_980,
+        spellTeleport = 7079 }
+    enum int emoteSurrender = -1_000_415;
 
     private static immutable uint[3] outroEntries = [tervosh, jaina, pained];
     private static immutable Location[3] outroAt = [Location(-2857.604492f, -3354.784912f, 35.369640f, 3.16604f),
-        Location(-2858.120117f, -3358.469971f, 36.086300f, 3.16604f), Location(-2857.379883f, -3351.370117f, 34.178001f, 3.16604f)];
+        Location(-2858.120117f, -3358.469971f, 36.086300f, 3.16604f),
+        Location(-2857.379883f, -3351.370117f, 34.178001f, 3.16604f)];
     private static immutable Location[3] outroTo = [Location(-2881.546631f, -3346.477539f, 34.143719f),
         Location(-2879.697998f, -3347.789063f, 34.772892f), Location(-2879.959961f, -3344.469971f, 34.670502f)];
     private static immutable sentryFlee = Location(-2917.56f, -3329.90f, 30.37f);
@@ -274,6 +277,7 @@ struct PrivateHendel
     enum Step : ubyte { teleport }
     Schedule!Step steps;
     EntityRef player;
+    EntityRef[4] sentries; /// who fight for him
     bool surrendered;
 
     void on(ref CreatureContext me, const ref QuestAccepted e)
@@ -282,9 +286,9 @@ struct PrivateHendel
             return;
         player = e.player;
         me.setFaction(factionHostile);
-        me.deathPrevention(true);
+        me.deathPrevention(on: true);
         me.attack(e.player);
-        EntityRef[4] sentries;
+        sentries[] = EntityRef.init;
         foreach (s; sentries[0 .. me.creaturesNearby(sentry, 40, sentries[])])
         {
             me.setFactionOf(s, factionHostile);
@@ -294,18 +298,19 @@ struct PrivateHendel
 
     void on(ref CreatureContext me, const ref Damaged e)
     {
-        if (surrendered || player == EntityRef.init || e.after >= 20)
+        if (surrendered || !player || e.after >= 20)
             return;
         surrendered = true;
         me.say(emoteSurrender);
         me.setFaction(0); // friendly again: the fight stops
         me.reactState(Reaction.passive);
         me.evade();
-        EntityRef[4] sentries;
-        foreach (s; sentries[0 .. me.creaturesNearby(sentry, 40, sentries[])])
+        foreach (s; sentries)
         {
+            if (!s)
+                continue;
             me.setFactionOf(s, 0);
-            me.moveCreature(s, sentryFlee, 0, true);
+            me.moveCreature(s, sentryFlee, 0, run: true);
             me.despawn(s, 4000);
         }
         foreach (i, entry; outroEntries)
@@ -321,7 +326,7 @@ struct PrivateHendel
     {
         // Tervosh sends him off.
         if (const t = me.creatureNearby(tervosh, 60))
-            me.castAs(t, spellTeleport, me.self, true);
+            me.castAs(t, spellTeleport, me.self, triggered: true);
         if (me.questStatus(player, questMissingDiplo16) == QuestProgress.incomplete)
             me.groupQuestEvent(player, questMissingDiplo16);
         me.despawn(2000);
@@ -332,8 +337,14 @@ struct PrivateHendel
         if (!surrendered)
         {
             me.setFaction(0);
-            me.deathPrevention(false);
+            me.deathPrevention(on: false);
             player = EntityRef.init;
+            foreach (ref s; sentries)
+            {
+                if (s)
+                    me.setFactionOf(s, 0);
+                s = EntityRef.init;
+            }
         }
     }
 }
@@ -342,12 +353,13 @@ struct PrivateHendel
 @creature("npc_stinky_ignatz")
 struct StinkyIgnatz
 {
-    enum uint questAlliance = 1222, questHorde = 1270, bogbeanPlant = 20939, emoteStateUseStanding = 69;
+    enum uint questAlliance = 1222, questHorde = 1270, bogbeanPlant = 20_939, emoteStateUseStanding = 69;
     enum : int
     {
-        sayBegin = -1000958, sayFirstStop = -1000959, saySecondStop = -1001141, sayThirdStop1 = -1001142,
-        sayThirdStop2 = -1001143, sayThirdStop3 = -1001144, sayPlantGathered = -1001145, sayEnd = -1000962,
-        sayEndEmote = -1010032, sayAggro1 = -1000960, sayAggro2 = -1000961, sayAggro3 = -1001146, sayAggro4 = -1001147,
+        sayBegin = -1_000_958, sayFirstStop = -1_000_959, saySecondStop = -1_001_141, sayThirdStop1 = -1_001_142,
+        sayThirdStop2 = -1_001_143, sayThirdStop3 = -1_001_144, sayPlantGathered = -1_001_145, sayEnd = -1_000_962,
+        sayEndEmote = -1_010_032, sayAggro1 = -1_000_960, sayAggro2 = -1_000_961, sayAggro3 = -1_001_146,
+        sayAggro4 = -1_001_147,
     }
 
     Escort escort = { despawnAfterMs: 1000 };
@@ -802,7 +814,10 @@ struct TheramoreSparController
         steps.after(Step.toPosition, 10.seconds);
     }
 
-    private EntityRef near(ref CreatureContext me, uint entry, float range = 20) { return me.creatureNearby(entry, range); }
+    private EntityRef near(ref CreatureContext me, uint entry, float range = 20)
+    {
+        return me.creatureNearby(entry, range);
+    }
 
     private void gather(ref CreatureContext me)
     {
@@ -870,7 +885,8 @@ struct TheramoreSparController
             steps.after(Step.intro, 3.seconds);
             break;
         case Step.intro:
-            say(me, criton, 1643, 15); // "Ok, I want a good clean spar. Remember to keep your sword up and shield ready."
+            // "Ok, I want a good clean spar. Remember to keep your sword up and shield ready."
+            say(me, criton, 1643, 15);
             steps.after(Step.spar, 3.seconds);
             break;
         case Step.spar:
@@ -883,6 +899,8 @@ struct TheramoreSparController
                 me.attack(blueActive, redActive);
                 steps.after(Step.checkHealth, 1.seconds);
             }
+            else
+                startOver(me);
             break;
         case Step.checkHealth: checkHealth(me); break;
         case Step.decide: decide(me); break;
@@ -900,10 +918,17 @@ struct TheramoreSparController
         }
     }
 
+    /// A fighter missing (killed, or a team all gone): whoever is here begins again in a while.
+    private void startOver(ref CreatureContext me)
+    {
+        gather(me);
+        steps.after(Step.toPosition, 20.seconds);
+    }
+
     private void checkHealth(ref CreatureContext me)
     {
         if (!me.alive(redActive) || !me.alive(blueActive))
-            return;
+            return startOver(me);
         const r = me.healthPercentOf(redActive), b = me.healthPercentOf(blueActive);
         if (r > 30 && b > 30)
         {
@@ -961,8 +986,7 @@ struct TheramoreSparController
             return;
         }
         me.sendHome(winner);
-        gather(me);
-        steps.after(Step.toPosition, 20.seconds);
+        startOver(me);
     }
 }
 

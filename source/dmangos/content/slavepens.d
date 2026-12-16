@@ -9,10 +9,10 @@ module dmangos.content.slavepens;
 
 import dmangos.scripting;
 
-private enum : uint { mennu = 17941, rokmar = 17991, quagmirran = 17942,
-    earthgrab = 18176, stoneskin = 18177, nova = 18179, healingWard = 20208 }
+private enum : uint { mennu = 17_941, rokmar = 17_991, quagmirran = 17_942,
+    earthgrab = 18_176, stoneskin = 18_177, nova = 18_179, healingWard = 20_208 }
 private enum bosses = [mennu, rokmar, quagmirran];
-private enum uint naturalistBite = 17893;
+private enum uint naturalistBite = 17_893;
 private enum Tag naturalistCalls = tag!"slavepens.naturalist_calls";
 
 @instance("instance_slave_pens")
@@ -31,7 +31,8 @@ struct SlavePens
         if (e.id != naturalistCalls || biteCalled || !bite)
             return;
         biteCalled = true;
-        copy.say(bite, -1547000, EntityRef(cast(uint) e.value)); // "Hey! Over here! Yeah, over here... I'm in this cage!!!"
+        // "Hey! Over here! Yeah, over here... I'm in this cage!!!"
+        copy.say(bite, -1_547_000, EntityRef(cast(uint) e.value));
     }
 
     void on(ref InstanceContext copy, const ref Asked e)
@@ -62,16 +63,16 @@ struct SlavePens
         if (step == Step.earthgrabPulse)
         {
             foreach (ward; wards)
-                if (ward.entry == earthgrab && copy.alive(ward)) copy.castSpell(ward, 31983);
+                if (ward.entry == earthgrab && copy.alive(ward)) copy.castSpell(ward, 31_983);
             return;
         }
         foreach (ward; pending)
         {
             switch (ward.entry)
             {
-            case healingWard: copy.castSpell(ward, copy.heroic ? 38799 : 34978); break;
+            case healingWard: copy.castSpell(ward, copy.heroic ? 38_799 : 34_978); break;
             case earthgrab:
-                copy.castSpell(ward, 31983);
+                copy.castSpell(ward, 31_983);
                 // WoWWiki records repeated roots. Their eight-second duration is the repeat estimate.
                 steps.every(Step.earthgrabPulse, 8.seconds);
                 break;
@@ -93,8 +94,8 @@ struct SlavePens
                 living = true;
                 covered |= boss.distanceSq(totem) <= 20 * 20; // SpellRadius.dbc, row 9
             }
-        if (covered && !copy.hasAura(shaman, 31986)) copy.castSpell(shaman, 31986);
-        else if (!covered) copy.removeAura(shaman, 31986);
+        if (covered && !copy.hasAura(shaman, 31_986)) copy.castSpell(shaman, 31_986);
+        else if (!covered) copy.removeAura(shaman, 31_986);
         if (living) steps.after(Step.checkStoneskin, 1.seconds);
     }
 
@@ -109,15 +110,24 @@ struct SlavePens
                 foreach (ward; wards) copy.despawn(ward);
                 wards = pending = null;
                 steps.clear();
-                copy.removeAura(shaman, 31986);
+                copy.removeAura(shaman, 31_986);
             }
             copy.checkpoint();
         }
     }
 
-    void on(ref InstanceContext copy, const ref CreatureEngaged e) { setState(copy, e.creature.entry, EncounterState.inProgress); }
-    void on(ref InstanceContext copy, const ref CreatureEvaded e) { setState(copy, e.creature.entry, EncounterState.failed); }
-    void on(ref InstanceContext copy, const ref CreatureDied e) { setState(copy, e.creature.entry, EncounterState.done); }
+    void on(ref InstanceContext copy, const ref CreatureEngaged e)
+    {
+        setState(copy, e.creature.entry, EncounterState.inProgress);
+    }
+    void on(ref InstanceContext copy, const ref CreatureEvaded e)
+    {
+        setState(copy, e.creature.entry, EncounterState.failed);
+    }
+    void on(ref InstanceContext copy, const ref CreatureDied e)
+    {
+        setState(copy, e.creature.entry, EncounterState.done);
+    }
 
     void on(ref InstanceContext copy, const ref Restored e)
     {
@@ -160,4 +170,4 @@ struct NaturalistBite
 
 // Build 8606: Acid Spray marks the player with effect zero. Effect one triggers
 // the cone from Quagmirran, whose facing can change during the channel.
-immutable SpellRule[] spellRules = [SpellRule(38153, channelPulseEffect: 1, facesTaunter: true)];
+immutable SpellRule[] spellRules = [SpellRule(38_153, channelPulseEffect: 1, facesTaunter: true)];

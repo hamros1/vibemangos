@@ -18,9 +18,10 @@ struct DeathstalkerErland
     /// `script_texts` rows.
     enum : int
     {
-        sayStart1 = -1000306, sayStart2 = -1000307, sayAggro1 = -1000308, sayEnd = -1000312, sayRane = -1000313,
-        sayRaneReply = -1000314, sayCheckNext = -1000315, sayQuinn = -1000316, sayQuinnReply = -1000317,
-        sayBye = -1000318,
+        sayStart1 = -1_000_306, sayStart2 = -1_000_307, sayAggro1 = -1_000_308, sayEnd = -1_000_312,
+        sayRane = -1_000_313,
+        sayRaneReply = -1_000_314, sayCheckNext = -1_000_315, sayQuinn = -1_000_316, sayQuinnReply = -1_000_317,
+        sayBye = -1_000_318,
     }
 
     Escort escort = { despawnAfterMs: 5000 };
@@ -43,7 +44,7 @@ struct DeathstalkerErland
             break;
         case 14:
             me.say(sayEnd, player);
-            me.questEvent(player, escort.quest);
+            me.groupQuestEvent(player, escort.quest);
             break;
         case 15:
             if (const r = me.creatureNearby(rane, 45))
@@ -91,7 +92,7 @@ struct DeathstalkerErland
 struct DeathstalkerFaerleia
 {
     enum uint questPyrewoodAmbush = 452, spellDrinkPotion = 3359;
-    enum : int { sayStart = -1000553, sayCompleted = -1000554 }
+    enum : int { sayStart = -1_000_553, sayCompleted = -1_000_554 }
     enum : uint
     {
         smithers = 2060, thather = 2061, hendricks = 2062, wilhelm = 2063, hartin = 2064, cooper = 2065,
@@ -115,6 +116,8 @@ struct DeathstalkerFaerleia
         [[wilhelm, 1], [hartin, 0], [higarth, 2]],
         [[cooper, 1], [brunswick, 2], [morrison, 0]],
     ];
+    /// How long one of a wave stays with nobody to fight: the player is gone then.
+    enum uint waveStaysMs = 3 * 60_000;
     /// How long after a wave is beaten the next comes (the first: after the quest is taken).
     private static immutable uint[4] pauses = [10_000, 10_000, 10_000, 8000];
 
@@ -135,7 +138,7 @@ struct DeathstalkerFaerleia
         if (!active || wave >= waves.length)
             return;
         foreach (who; waves[wave])
-            if (me.summon(who[0], spawns[who[1]], 0, player))
+            if (me.summon(who[0], spawns[who[1]], waveStaysMs, player))
                 ++alive;
         ++wave;
         if (!alive) // none could come: on to the next
@@ -146,6 +149,11 @@ struct DeathstalkerFaerleia
     {
         if (!active || alive == 0)
             return;
+        if (e.gone) // left unfought: the player ran, or is dead
+        {
+            me.failQuest(player, questPyrewoodAmbush);
+            return finish(me);
+        }
         if (--alive == 0)
             beaten(me);
     }
@@ -164,7 +172,7 @@ struct DeathstalkerFaerleia
         if (wave < waves.length)
             return cast(void) steps.after(Step.wave, pauses[wave].msecs);
         me.say(sayCompleted);
-        me.questEvent(player, questPyrewoodAmbush);
+        me.groupQuestEvent(player, questPyrewoodAmbush);
         finish(me);
     }
 
@@ -187,7 +195,8 @@ unittest
     erland.host.nearby[1950] = creatureRef(1950);
     erland.raise(QuestAccepted(erland.host.player, 435));
     erland.walk();
-    assert(erland.host.did("event 435") && erland.host.did("say of 1950 -1000313") && erland.host.did("say -1000318"));
+    assert(erland.host.did("group event 435")
+        && erland.host.did("say of 1950 -1000313") && erland.host.did("say -1000318"));
 
     auto f = Driven!zone.make("npc_deathstalker_faerleia");
     f.raise(QuestAccepted(f.host.player, 452));
@@ -201,5 +210,13 @@ unittest
         foreach (i; 0 .. size)
             f.raise(SummonedDied(creatureRef(2061)));
     }
-    assert(f.host.did("summon 2068") && f.host.did("say -1000554") && f.host.did("event 452") && f.host.did("npc flags back"));
+    assert(f.host.did("summon 2068") && f.host.did("say -1000554")
+        && f.host.did("group event 452") && f.host.did("npc flags back"));
+
+    // The player gone, the wave goes unfought: she may be asked again.
+    auto left = Driven!zone.make("npc_deathstalker_faerleia");
+    left.raise(QuestAccepted(left.host.player, 452));
+    left.tick(10_000);
+    left.raise(SummonedDied(creatureRef(2060), gone: true));
+    assert(left.host.did("fail 452") && left.host.did("npc flags back"));
 }

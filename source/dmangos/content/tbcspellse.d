@@ -109,7 +109,10 @@ struct CallingRider
 @spell("spell_ethereal_ring_signal_flare")
 struct EtherealRingSignalFlare
 {
-    void on(ref SpellContext it, const ref DestinationChosen e) { raiseDestination(it, e.at, 342.9485f, absolute: true); }
+    void on(ref SpellContext it, const ref DestinationChosen e)
+    {
+        raiseDestination(it, e.at, 342.9485f, absolute: true);
+    }
 }
 
 /// The Coilfang Enchantress's Entangling Roots (32173): its target rooted, she calls a Lightning Cloud at it (32193;

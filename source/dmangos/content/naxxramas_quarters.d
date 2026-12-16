@@ -251,7 +251,8 @@ struct Maexxna
         webSpray = 29_484,
         poisonShock = 28_741,
         necroticPoison = 28_776,
-        frenzy = 28_747,
+        frenzy = isWotlk ? 54_123 : 28_747,
+        frenzy25 = 54_124,
         webWrapStun = 28_622,
     }
     enum Step : ubyte { wrap, spray, shock, necrotic, spiderlings }
@@ -286,13 +287,45 @@ struct Maexxna
 
     void on(ref CreatureContext me, const ref Damaged e)
     {
-        if (!frenzied && e.after < 30 && me.castSelf(frenzy) == ActionResult.ok)
+        if (!frenzied && e.after < 30 && me.castSelf(naxxRaidSpell(me, frenzy, frenzy25)) == ActionResult.ok)
         {
             frenzied = true;
             me.sayText(emoteFrenzy);
         }
     }
 
+    static if (isWotlk)
+    {
+        /// Where she hangs them (3.3.5a has no invisible men there; these are where 1.12's stand).
+        static immutable Location[6] walls = [Location(3489.61f, -3839.83f, 322, 1.539f),
+            Location(3507.45f, -3838.96f, 322, 1.520f), Location(3526.49f, -3842.83f, 322, 1.042f),
+            Location(3541.51f, -3852.34f, 322, 0.602f), Location(3551.26f, -3865.88f, 322, 0.459f),
+            Location(3558.49f, -3883.90f, 321.5f, 0.113f)];
+
+        /// A player (two of twenty-five), not her victim, wrapped on a wall of their own.
+        private void webWrap(ref CreatureContext me)
+        {
+            const first = me.random(cast(uint) walls.length);
+            EntityRef previous;
+            foreach (attempt; 0 .. 8)
+            {
+                const target = me.selectTarget(Pick.random, PickFilter.player | PickFilter.notVictim);
+                if (!target)
+                    return;
+                if (target == previous || me.hasAura(target, webWrapStun))
+                    continue;
+                const wall = walls[(first + (previous ? 1 : 0)) % walls.length];
+                me.teleport(target, wall);
+                me.castSpell(webWrapStun, target, triggered: true);
+                if (const wrap = me.summon(npcWebWrap, wall))
+                    me.signal(wrap, NaxxSignal.webWrapped, cast(int)(target.guid & 0x7FFF_FFFF));
+                if (previous || !me.heroic)
+                    return;
+                previous = target;
+            }
+        }
+    }
+    else
     /// Up to three players (not her victim) thrown to the invisible men on her walls, one each, who wrap them;
     /// with none of them about, a player is wrapped where they stand.
     private void webWrap(ref CreatureContext me)
@@ -456,7 +489,8 @@ struct Noth
     // own timers: the balcony phase pauses ground attacks and runs its own waves.
     static immutable uint[3] aggroLines = [13_061, 13_062, 13_063];
     enum uint slayLine = 13_065, deathLine = 13_064, saySummon = 13_067;
-    enum : uint { blink = 29_208, cripple = 29_212, curse = 29_213, immuneAll = 29_230 }
+    enum : uint { blink = 29_208, cripple = 29_212, cripple25 = 54_814, curse = 29_213, curse25 = 54_835,
+        immuneAll = 29_230 }
     static immutable balcony = Location(2633.49f, -3529.56f, 274.111f, 6.18113f);
     static immutable ground = Location(2685.06f, -3502.37f, 261.315f, 0);
 
@@ -514,12 +548,12 @@ struct Noth
         {
         case Step.warriors:
             me.sayText(saySummon);
-            summonNear(me, npcPlaguedWarrior, 3);
+            summonNear(me, npcPlaguedWarrior, isWotlk && !me.heroic ? 2 : 3);
             steps.after(step, 30.seconds);
             break;
         case Step.blink:
             // Those near him crippled, he blinks away, his hatred forgotten.
-            me.castSelf(cripple);
+            me.castSelf(naxxRaidSpell(me, cripple, cripple25));
             const l = me.location;
             me.castSelf(blink, triggered: true);
             me.teleport(Location(l.x + me.random(30) - 15.0f, l.y + me.random(30) - 15.0f, l.z, l.orientation));
@@ -527,7 +561,8 @@ struct Noth
             steps.after(step, between(me, 25_000, 30_000));
             break;
         case Step.curse:
-            steps.after(step, me.castSelf(curse) == ActionResult.ok ? between(me, 50_000, 60_000) : retry);
+            steps.after(step, me.castSelf(naxxRaidSpell(me, curse, curse25)) == ActionResult.ok
+                ? between(me, 50_000, 60_000) : retry);
             break;
         case Step.balconyPhase:
             // Up to his balcony: untouchable while his skeletons fight.
@@ -548,8 +583,18 @@ struct Noth
         case Step.waves:
             if (!onBalcony)
                 break;
-            summonNear(me, balconyVisits == 1 ? npcPlaguedChampion : npcPlaguedGuardian, 2);
-            summonNear(me, npcPlaguedChampion, 2);
+            static if (isWotlk)
+            {
+                // Champions at first, then guardians among them, then guardians alone: two pairs of twenty-five.
+                const pair = me.heroic ? 2 : 1;
+                summonNear(me, balconyVisits < 3 ? npcPlaguedChampion : npcPlaguedGuardian, pair);
+                summonNear(me, balconyVisits == 1 ? npcPlaguedChampion : npcPlaguedGuardian, pair);
+            }
+            else
+            {
+                summonNear(me, balconyVisits == 1 ? npcPlaguedChampion : npcPlaguedGuardian, 2);
+                summonNear(me, npcPlaguedChampion, 2);
+            }
             steps.after(step, 30.seconds);
             break;
         case Step.groundPhase:
@@ -580,14 +625,14 @@ struct Heigan
     static immutable uint[3] aggroLines = [13_041, 13_042, 13_043];
     enum uint slayLine = 13_045, deathLine = 13_044, sayChanneling = 13_049;
     static immutable uint[4] taunts = [13_046, 13_047, 13_048, 13_050];
-    enum : uint { decrepitFever = 29_998, manaBurn = 29_310, plagueCloud = 29_350 }
+    enum : uint { decrepitFever = 29_998, decrepitFever25 = 55_011, manaBurn = 29_310, plagueCloud = 29_350 }
     static immutable platform = Location(2794.61f, -3707.68f, 276.552f, 2.32f);
 
     enum Step : ubyte { fever, burn, platformPhase, groundPhase, taunt, wave }
     Schedule!Step steps;
     size_t wave;
     bool onPlatform;
-    static immutable uint[6] waves = [30116, 30117, 30118, 30119, 30118, 30117];
+    static immutable uint[6] waves = [30_116, 30_117, 30_118, 30_119, 30_118, 30_117];
 
     mixin(encounterOf!"NaxxEncounter.heigan");
 
@@ -618,13 +663,14 @@ struct Heigan
         final switch (step)
         {
         case Step.wave:
-            if (const controller = me.creatureNearby(17293, 100))
+            if (const controller = me.creatureNearby(17_293, 100))
                 me.castAs(controller, waves[wave], controller, triggered: true);
             wave = (wave + 1) % waves.length;
             steps.after(step, onPlatform ? 3.seconds : 10.seconds);
             break;
         case Step.fever:
-            steps.after(step, me.castSelf(decrepitFever) == ActionResult.ok ? between(me, 20_000, 25_000) : retry);
+            steps.after(step, me.castSelf(naxxRaidSpell(me, decrepitFever, decrepitFever25)) == ActionResult.ok
+                ? between(me, 20_000, 25_000) : retry);
             break;
         case Step.burn:
             steps.after(step, me.castSelf(manaBurn) == ActionResult.ok ? between(me, 10_000, 15_000) : retry);
@@ -1337,6 +1383,19 @@ struct Patchwerk
     }
 }
 
+/// Mutating Injection: run out or dispelled, it bursts and leaves a poison cloud where its bearer stands.
+@spell("spell_grobbulus_mutating_injection") @spellIds(Grobbulus.mutatingInjection)
+struct MutatingInjection
+{
+    void on(ref SpellContext s, const ref AuraEnded e)
+    {
+        if (e.effect != 0 || !e.target.isPlayer || !s.health(e.target) || !s.inCombat(e.caster))
+            return;
+        s.castSpell(e.target, Grobbulus.mutagenExplosion, e.target);
+        s.summon(npcGrobbulusCloud, s.location(e.target), 60_000);
+    }
+}
+
 /// Grobbulus: Mutating Injection (a poison cloud where its bearer stands ten seconds on), Slime Spray (a
 /// fallout slime from it), poison clouds of his own, slime streams at whoever when nobody is in his reach,
 /// berserk after twelve minutes.
@@ -1344,11 +1403,11 @@ struct Patchwerk
 struct Grobbulus
 {
     // own timers: Injection and Slime Spray also control the release of clouds and slimes.
-    enum : uint { slimeStream = 28_137, mutatingInjection = 28_169, poisonCloud = 28_240, slimeSpray = 28_157,
+    enum : uint { slimeStream = 28_137, mutatingInjection = 28_169, mutagenExplosion = 28_206, poisonCloud = 28_240,
+        slimeSpray = 28_157,
         berserk = 26_662 }
-    enum Step : ubyte { injection, cloudAtVictim, spray, ownCloud, berserk, meleeCheck }
-    Schedule!(Step, 10) steps;
-    EntityRef injected;
+    enum Step : ubyte { injection, spray, ownCloud, berserk, meleeCheck }
+    Schedule!Step steps;
 
     mixin(encounterOf!"NaxxEncounter.grobbulus");
 
@@ -1375,18 +1434,10 @@ struct Grobbulus
         {
         case Step.injection:
             const target = me.selectTarget(Pick.random, PickFilter.player);
-            if (target && me.castSpell(mutatingInjection, target) == ActionResult.ok)
-            {
-                injected = target;
-                steps.after(Step.cloudAtVictim, 10.seconds);
-            }
+            if (target)
+                me.castSpell(mutatingInjection, target); // (what comes of it: `MutatingInjection`)
             // Faster as he weakens.
             steps.after(step, (6000 + me.healthPercent * 70).msecs);
-            break;
-        case Step.cloudAtVictim:
-            if (injected && me.alive(injected))
-                me.summon(npcGrobbulusCloud, where(me, injected), 60_000);
-            injected = EntityRef.init;
             break;
         case Step.spray:
             if (me.castSelf(naxxRaidSpell(me, slimeSpray, 54_364)) == ActionResult.ok)
@@ -1441,10 +1492,11 @@ struct Gluth
 {
     // own timers: a successful Decimate moves his chows before restarting their timer.
     enum uint emoteEnraged = 2384, emoteDevours = 12_242;
+    // (25 players: 54427, `spell_difficulty`)
     enum : uint { doubleAttack = 19_818, mortalWound = 25_646, decimate = 28_374, frenzy = 28_371,
         berserk = 26_662, terrifyingRoar = 29_685 }
     enum Step : ubyte { chow, mortalWound, decimate, frenzy, roar, berserk, eat }
-    Schedule!(Step, 10) steps;
+    Schedule!Step steps;
 
     mixin(encounterOf!"NaxxEncounter.gluth");
 
@@ -1751,7 +1803,8 @@ struct Thaddius
                 me.castSelf(spawn, triggered: true); // waiting, stunned, till his coils' masters fall
         }
         else if (!awake && !steps.pending(Step.wake))
-            steps.after(Step.wake, (isWotlk ? 12 : 10).seconds); // they fell before this world (a crash in his ten seconds): he wakes
+            // they fell before this world (a crash in his ten seconds): he wakes
+            steps.after(Step.wake, (isWotlk ? 12 : 10).seconds);
     }
 
     void on(ref CreatureContext me, const ref Signal e)

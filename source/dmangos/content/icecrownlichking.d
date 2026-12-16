@@ -74,7 +74,8 @@ static if (isWotlk)
         enum Phase : ubyte { idle, intro, first, firstWinter, second, secondWinter, third, finale }
         enum Step : ubyte
         {
-            intro, begin, infest, plague, ghouls, horror, trap, pain, spheres, spirit, quakeWarning, quake, valkyrs, reaper,
+            intro, begin, infest, plague, ghouls, horror, trap, pain, spheres, spirit, quakeWarning, quake, valkyrs,
+                reaper,
             defile, vile, harvest, harvestTick, berserk, fury, endSpeech, tirion, terenas, finish,
         }
         Schedule!Step steps;
@@ -82,6 +83,7 @@ static if (isWotlk)
         EntityRef starter;
         Frostmourne inside;
         ubyte mode;
+        Location seat; /// his throne
 
         void on(ref CreatureContext me, const ref Spawned e)
         {
@@ -94,9 +96,15 @@ static if (isWotlk)
         {
             if (e.id == harvestTarget && phase == Phase.third && e.from.isPlayer)
             {
+                const first = !inside.occupied;
                 if (inside.admit(me, e.from, (mode & 2) != 0))
                 {
                     me.holdCombat(on: true);
+                    if (first && (mode & 2)) // the whole raid is inside: nothing falls on the platform meanwhile
+                    {
+                        steps.after(Step.defile, 50.seconds);
+                        steps.after(Step.vile, 50.seconds);
+                    }
                     if (mode & 2)
                     {
                         me.combatMovement(on: false);
@@ -111,6 +119,7 @@ static if (isWotlk)
             starter = EntityRef(cast(uint) e.value);
             mode = cast(ubyte) me.askDungeon(raidMode);
             phase = Phase.intro;
+            seat = me.location;
             me.sayText(38_070);
             me.signalDungeon(lichKingState, EncounterState.special);
             steps.after(Step.intro, 5.seconds);
@@ -231,8 +240,14 @@ static if (isWotlk)
             case Step.begin:
                 if (!me.alive(starter))
                 {
-                    me.evade();
-                    break;
+                    EntityRef[1] other;
+                    if (!me.playersNear(150, other[]))
+                    {
+                        resetFight(me); // (he has not fought yet: no evade, no `Reset`)
+                        me.moveNow(seat, 3);
+                        break;
+                    }
+                    starter = other[0];
                 }
                 phase = Phase.first;
                 me.castSelf(iceLock, triggered: true);
@@ -300,6 +315,15 @@ static if (isWotlk)
             case Step.fury:
                 giveFury(me);
                 break;
+            case Step.endSpeech, Step.tirion, Step.terenas, Step.finish: ending(me, step); break;
+            }
+        }
+
+        /// His end, at a tenth of his health: Tirion breaks free and Frostmourne, Terenas raises the fallen.
+        private void ending(ref CreatureContext me, Step step)
+        {
+            switch (step)
+            {
             case Step.endSpeech:
                 me.sayText(38_077);
                 me.castSelf(71_769, triggered: true);
@@ -331,6 +355,7 @@ static if (isWotlk)
             case Step.finish:
                 me.deathPrevention(on: false);
                 break;
+            default: break;
             }
         }
 
@@ -349,8 +374,15 @@ static if (isWotlk)
 
         private EntityRef otherPlayer(ref CreatureContext me)
         {
-            auto player = me.selectTarget(Pick.random, PickFilter.player | PickFilter.notVictim);
-            return player ? player : me.victim;
+            foreach (attempt; 0 .. 8)
+            {
+                const player = me.selectTarget(Pick.random, PickFilter.player | PickFilter.notVictim);
+                if (!player)
+                    break;
+                if (!inside.holds(player))
+                    return player;
+            }
+            return me.victim;
         }
 
         private EntityRef summonOn(ref CreatureContext me, uint entry, EntityRef target, uint ms)
@@ -404,7 +436,9 @@ static if (isWotlk)
                     me.despawn(add);
         }
 
-        void on(ref CreatureContext me, const ref Reset e)
+        void on(ref CreatureContext me, const ref Reset e) { resetFight(me); }
+
+        private void resetFight(ref CreatureContext me)
         {
             phase = Phase.idle;
             steps.clear();

@@ -19,12 +19,13 @@ private enum : uint { emoteTalk = 1, emoteBow = 2, emoteCheer = 4, emotePoint = 
 @creature("npc_muglash")
 struct Muglash
 {
-    enum uint questVorsha = 6641, spellWaiting = 20861, nagaBrazier = 178247, signalBrazierLit = 1;
+    enum uint questVorsha = 6641, spellWaiting = 20_861, nagaBrazier = 178_247, signalBrazierLit = 1;
     enum : uint { wrathRider = 3713, wrathSorceress = 3717, wrathRazortail = 3712, wrathPriestess = 3944,
-        wrathMyrmidon = 3711, wrathSeawitch = 3715, vorsha = 12940 }
+        wrathMyrmidon = 3711, wrathSeawitch = 3715, vorsha = 12_940 }
     /// `broadcast_text` rows.
     enum : uint { sayAggro = 8412, sayBrazier = 8556, sayFail = 8409, sayEvent1 = 8410, sayEvent2 = 8413,
-        sayEvent3 = 8567, sayEvent4 = 8568, saySuccess = 8569, saySuccess2 = 8558, saySuccess3 = 8564, saySuccess4 = 8565 }
+        sayEvent3 = 8567, sayEvent4 = 8568, saySuccess = 8569, saySuccess2 = 8558, saySuccess3 = 8564,
+        saySuccess4 = 8565 }
 
     private static immutable uint[3] firstWave = [wrathRazortail, wrathRider, wrathSorceress];
     private static immutable Location[3] firstWaveAt = [Location(3629.9194f, 1169.9987f, -3.4472558f),
@@ -232,9 +233,9 @@ struct NagaBrazier
 @creature("npc_ruul_snowhoof")
 struct RuulSnowhoof
 {
-    enum uint questFreedomToRuul = 6482, spellShapechange = 20514;
+    enum uint questFreedomToRuul = 6482, spellShapechange = 20_514;
     enum : uint { thistlefurAvenger = 3925, thistlefurShaman = 3924, thistlefurPathfinder = 3926 }
-    enum int sayComplete = -1010022;
+    enum int sayComplete = -1_010_022;
 
     private static immutable Location[2] ambushAt = [Location(3425.33f, -595.93f, 178.31f),
         Location(3245.34f, -506.66f, 150.05f)];
@@ -243,12 +244,12 @@ struct RuulSnowhoof
 
     void on(ref CreatureContext me, const ref Spawned e)
     {
-        me.castSelf(spellShapechange, true);
+        me.castSelf(spellShapechange, triggered: true);
     }
 
     void on(ref CreatureContext me, const ref Reset e)
     {
-        me.castSelf(spellShapechange, true);
+        me.castSelf(spellShapechange, triggered: true);
     }
 
     void on(ref CreatureContext me, const ref QuestAccepted e)
@@ -285,7 +286,7 @@ struct RuulSnowhoof
             me.castSelf(spellShapechange);
             break;
         case 36:
-            me.unitFlags(UnitFlag.immuneToNpc, false);
+            me.unitFlags(UnitFlag.immuneToNpc, set: false);
             break;
         default:
             break;
@@ -314,9 +315,10 @@ struct RuulSnowhoof
 @creature("npc_torek")
 struct Torek
 {
-    enum uint questTorekAssault = 6544, spellRend = 11977, spellThunderclap = 8078;
-    enum : uint { duriel = 12860, silverwingSentinel = 12896, silverwingWarrior = 12897 }
-    enum : int { sayReady = -1000106, sayMove = -1000107, sayPrepare = -1000108, sayWin = -1000109, sayEnd = -1000110 }
+    enum uint questTorekAssault = 6544, spellRend = 11_977, spellThunderclap = 8078;
+    enum : uint { duriel = 12_860, silverwingSentinel = 12_896, silverwingWarrior = 12_897 }
+    enum : int { sayReady = -1_000_106, sayMove = -1_000_107, sayPrepare = -1_000_108, sayWin = -1_000_109,
+        sayEnd = -1_000_110 }
 
     enum Step : ubyte { rend, thunderclap }
     Schedule!Step steps;
@@ -387,10 +389,10 @@ struct FeeroIronhand
     enum : uint { darkStrandAssassin = 3879, forsakenScout = 3893, aligar = 3898, balizar = 3899, caedakar = 3900 }
     enum : int
     {
-        sayQuestStart = -1000771, sayFirstAmbushStart = -1000772, sayFirstAmbushEnd = -1000773,
-        saySecondAmbushStart = -1000774, sayScoutSecondAmbush = -1000775, saySecondAmbushEnd = -1000776,
-        sayFinalAmbushStart = -1000777, sayBalizarFinalAmbush = -1000778, sayFinalAmbushAttack = -1000779,
-        sayQuestEnd = -1000780,
+        sayQuestStart = -1_000_771, sayFirstAmbushStart = -1_000_772, sayFirstAmbushEnd = -1_000_773,
+        saySecondAmbushStart = -1_000_774, sayScoutSecondAmbush = -1_000_775, saySecondAmbushEnd = -1_000_776,
+        sayFinalAmbushStart = -1_000_777, sayBalizarFinalAmbush = -1_000_778, sayFinalAmbushAttack = -1_000_779,
+        sayQuestEnd = -1_000_780,
     }
 
     Escort escort = { despawnAfterMs: 1000 };
@@ -481,7 +483,8 @@ struct FeeroIronhand
         import std.math : cos, sin;
 
         const at = me.location;
-        const summoned = me.summon(entry, Location(at.x + distance * cos(angle), at.y + distance * sin(angle), at.z), 20_000);
+        const summoned = me.summon(entry, Location(at.x + distance * cos(angle), at.y + distance * sin(angle), at.z),
+            20_000);
         engage(me, summoned);
         return summoned;
     }

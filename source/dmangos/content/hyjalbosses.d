@@ -33,36 +33,36 @@ private void killed(ref CreatureContext me, const ref KilledUnit e, uint[3] word
 struct RageWinterchill
 {
     static immutable Ability[] abilities = [
-        { label: "frostArmor", spell: 31256, aim: Aim.self, first: span(18_000, 24_000), every: span(30_000, 45_000) },
-        { label: "icebolt", spell: 31249, aim: Aim.randomPlayer, first: span(5000, 9000), every: span(9000, 15_000) },
-        { label: "frostNova", spell: 31250, aim: Aim.randomPlayer, first: span(12_000, 17_000),
+        { label: "frostArmor", spell: 31_256, aim: Aim.self, first: span(18_000, 24_000), every: span(30_000, 45_000) },
+        { label: "icebolt", spell: 31_249, aim: Aim.randomPlayer, first: span(5000, 9000), every: span(9000, 15_000) },
+        { label: "frostNova", spell: 31_250, aim: Aim.randomPlayer, first: span(12_000, 17_000),
           every: span(25_000, 30_000) },
-        { label: "deathAndDecay", spell: 31258, aim: Aim.randomPlayer, first: span(21_000, 28_000),
+        { label: "deathAndDecay", spell: 31_258, aim: Aim.randomPlayer, first: span(21_000, 28_000),
           every: span(45_000) },
-        { label: "berserk", spell: 26662, aim: Aim.self, first: span(600_000), every: span(300_000), say: 4428 },
+        { label: "berserk", spell: 26_662, aim: Aim.self, first: span(600_000), every: span(300_000), say: 4428 },
     ];
     Abilities!abilities casts;
 
-    void on(ref CreatureContext me, const ref Spawned e) { comes(me, 18221); }
-    void on(ref CreatureContext me, const ref KilledUnit e) { killed(me, e, [18226, 18227, 18228]); }
-    void on(ref CreatureContext me, const ref Died e) { me.sayText(18220); }
+    void on(ref CreatureContext me, const ref Spawned e) { comes(me, 18_221); }
+    void on(ref CreatureContext me, const ref KilledUnit e) { killed(me, e, [18_226, 18_227, 18_228]); }
+    void on(ref CreatureContext me, const ref Died e) { me.sayText(18_220); }
 
     void on(ref CreatureContext me, const ref CreatureCastFinished e)
     {
-        if (e.spell == 31250) // Frost Nova
-            me.sayText(me.random(2) ? 18225 : 18224);
-        else if (e.spell == 31258) // Death and Decay
-            me.sayText(me.random(2) ? 18223 : 18222);
+        if (e.spell == 31_250) // Frost Nova
+            me.sayText(me.random(2) ? 18_225 : 18_224);
+        else if (e.spell == 31_258) // Death and Decay
+            me.sayText(me.random(2) ? 18_223 : 18_222);
     }
 }
 
 /// Death and Decay (31258): on Jaina, each tick half a percent of her health.
-@spell("spell_winterchill_death_and_decay") @spellIds(31258)
+@spell("spell_winterchill_death_and_decay") @spellIds(31_258)
 struct WinterchillDeathAndDecay
 {
     void on(ref SpellContext it, const ref AuraTicked e)
     {
-        if (e.target.entry == 17772)
+        if (e.target.entry == 17_772)
             it.setAmount(cast(int)(it.maxHealth(e.target) / 200));
     }
 }
@@ -71,12 +71,12 @@ struct WinterchillDeathAndDecay
 struct Anetheron
 {
     static immutable Ability[] abilities = [
-        { label: "carrionSwarm", spell: 31306, aim: Aim.randomPlayer, first: span(20_000, 28_000),
+        { label: "carrionSwarm", spell: 31_306, aim: Aim.randomPlayer, first: span(20_000, 28_000),
           every: span(10_000, 15_000) },
-        { label: "sleep", spell: 31298, aim: Aim.self, first: span(25_000, 32_000), every: span(35_000, 48_000) },
-        { label: "inferno", spell: 31299, aim: Aim.randomPlayer, first: span(30_000, 48_000),
+        { label: "sleep", spell: 31_298, aim: Aim.self, first: span(25_000, 32_000), every: span(35_000, 48_000) },
+        { label: "inferno", spell: 31_299, aim: Aim.randomPlayer, first: span(30_000, 48_000),
           every: span(50_000, 55_000) },
-        { label: "berserk", spell: 26662, aim: Aim.self, first: span(600_000), every: span(300_000) },
+        { label: "berserk", spell: 26_662, aim: Aim.self, first: span(600_000), every: span(300_000) },
     ];
     Abilities!abilities casts;
     // own timers: a look each half second for the Towering Infernal his Inferno brings (still for 1.5 seconds).
@@ -86,13 +86,13 @@ struct Anetheron
     ubyte infernalCount, looks;
     EntityRef waking;
 
-    void on(ref CreatureContext me, const ref Spawned e) { comes(me, 18230); }
-    void on(ref CreatureContext me, const ref KilledUnit e) { killed(me, e, [18237, 18238, 18239]); }
+    void on(ref CreatureContext me, const ref Spawned e) { comes(me, 18_230); }
+    void on(ref CreatureContext me, const ref KilledUnit e) { killed(me, e, [18_237, 18_238, 18_239]); }
 
     void on(ref CreatureContext me, const ref EnteredCombat e)
     {
-        if (!me.hasAura(me.self, 31317))
-            me.castSelf(31317, triggered: true); // Vampiric Aura
+        if (!me.hasAura(me.self, 31_317))
+            me.castSelf(31_317, triggered: true); // Vampiric Aura
     }
 
     void on(ref CreatureContext me, const ref Reset e)
@@ -105,7 +105,7 @@ struct Anetheron
 
     void on(ref CreatureContext me, const ref Died e)
     {
-        me.sayText(18229);
+        me.sayText(18_229);
         foreach (one; infernals[0 .. infernalCount])
             if (me.alive(one))
                 me.castAs(one, 7, one, triggered: true); // Suicide
@@ -113,13 +113,13 @@ struct Anetheron
 
     void on(ref CreatureContext me, const ref CreatureCastFinished e)
     {
-        if (e.spell == 31306) // Carrion Swarm
-            me.sayText(me.random(2) ? 18234 : 18233);
-        else if (e.spell == 31298) // Sleep
-            me.sayText(me.random(2) ? 18232 : 18231);
-        else if (e.spell == 31299) // Inferno: his words, his infernal on its way
+        if (e.spell == 31_306) // Carrion Swarm
+            me.sayText(me.random(2) ? 18_234 : 18_233);
+        else if (e.spell == 31_298) // Sleep
+            me.sayText(me.random(2) ? 18_232 : 18_231);
+        else if (e.spell == 31_299) // Inferno: his words, his infernal on its way
         {
-            me.sayText(me.random(2) ? 18236 : 18235);
+            me.sayText(me.random(2) ? 18_236 : 18_235);
             looks = 0;
             steps.after(Step.infernal, 500.msecs);
         }
@@ -130,6 +130,11 @@ struct Anetheron
         final switch (step)
         {
         case Step.infernal: // a Towering Infernal of his not yet seen: still, burning, at the raid in 1.5 seconds
+            ubyte kept; // (those gone make room for the new)
+            foreach (one; infernals[0 .. infernalCount])
+                if (me.alive(one))
+                    infernals[kept++] = one;
+            infernalCount = kept;
             EntityRef[16] found;
             foreach (one; found[0 .. me.creaturesNearby(toweringInfernal, 150, found[])])
             {
@@ -140,7 +145,7 @@ struct Anetheron
                 if (infernalCount < infernals.length)
                     infernals[infernalCount++] = one;
                 me.unitFlagsOf(one, UnitFlag.pacified | UnitFlag.stunned); // (still: CMaNGOS's combat script status)
-                me.castAs(one, 31304, one, triggered: true); // Infernal Immolation
+                me.castAs(one, 31_304, one, triggered: true); // Infernal Immolation
                 waking = one;
                 steps.after(Step.wake, 1500.msecs);
                 return;
@@ -152,7 +157,7 @@ struct Anetheron
             if (!waking || !me.alive(waking))
                 return;
             me.unitFlagsOf(waking, UnitFlag.pacified | UnitFlag.stunned, set: false);
-            me.castAs(waking, 31302, waking, triggered: true); // Infernal Stun
+            me.castAs(waking, 31_302, waking, triggered: true); // Infernal Stun
             if (const prey = me.selectTarget(Pick.random, PickFilter.player))
                 me.attack(waking, prey);
             break;
@@ -161,7 +166,7 @@ struct Anetheron
 }
 
 /// Sleep (31298): never at Anetheron's victim.
-@spell("spell_anetheron_sleep") @spellIds(31298)
+@spell("spell_anetheron_sleep") @spellIds(31_298)
 struct AnetheronSleep
 {
     void on(ref SpellContext it, const ref TargetChecked e)
@@ -175,31 +180,31 @@ struct AnetheronSleep
 struct Kazrogal
 {
     static immutable Ability[] abilities = [
-        { label: "cleave", spell: 31436, aim: Aim.victim, first: span(6000, 21_000), every: span(6000, 21_000) },
-        { label: "warStomp", spell: 31480, aim: Aim.self, first: span(12_000, 18_000), every: span(15_000, 30_000) },
-        { label: "cripple", spell: 31477, aim: Aim.randomPlayer, first: span(15_000), every: span(12_000, 20_000) },
-        { label: "mark", spell: 31447, aim: Aim.self, first: span(45_000) },
+        { label: "cleave", spell: 31_436, aim: Aim.victim, first: span(6000, 21_000), every: span(6000, 21_000) },
+        { label: "warStomp", spell: 31_480, aim: Aim.self, first: span(12_000, 18_000), every: span(15_000, 30_000) },
+        { label: "cripple", spell: 31_477, aim: Aim.randomPlayer, first: span(15_000), every: span(12_000, 20_000) },
+        { label: "mark", spell: 31_447, aim: Aim.self, first: span(45_000) },
     ];
     Abilities!abilities casts;
     uint marks;
 
-    void on(ref CreatureContext me, const ref Spawned e) { comes(me, 18240); }
-    void on(ref CreatureContext me, const ref KilledUnit e) { killed(me, e, [18243, 18244, 18245]); }
-    void on(ref CreatureContext me, const ref Died e) { me.playSound(11018); }
+    void on(ref CreatureContext me, const ref Spawned e) { comes(me, 18_240); }
+    void on(ref CreatureContext me, const ref KilledUnit e) { killed(me, e, [18_243, 18_244, 18_245]); }
+    void on(ref CreatureContext me, const ref Died e) { me.playSound(11_018); }
     void on(ref CreatureContext me, const ref Reset e) { marks = 0; }
 
     void on(ref CreatureContext me, const ref CreatureCastFinished e)
     {
-        if (e.spell != 31447) // Mark of Kaz'rogal: his words; the next five seconds sooner, down to ten
+        if (e.spell != 31_447) // Mark of Kaz'rogal: his words; the next five seconds sooner, down to ten
             return;
-        me.sayText(me.random(2) ? 18242 : 18241);
+        me.sayText(me.random(2) ? 18_242 : 18_241);
         ++marks;
         casts.reset!"mark"(45_000 - (marks < 7 ? marks : 7) * 5000);
     }
 }
 
 /// Mark of Kaz'rogal (31447): on those with mana; one drained to none bursts (31463), the mark gone.
-@spell("spell_mark_of_kazrogal") @spellIds(31447)
+@spell("spell_mark_of_kazrogal") @spellIds(31_447)
 struct MarkOfKazrogal
 {
     void on(ref SpellContext it, const ref TargetChecked e)
@@ -212,8 +217,8 @@ struct MarkOfKazrogal
     {
         if (e.target.isPlayer && it.power(e.target, Power.mana) == 0)
         {
-            it.castSpell(e.target, 31463, e.target);
-            it.removeAura(e.target, 31447);
+            it.castSpell(e.target, 31_463, e.target);
+            it.removeAura(e.target, 31_447);
         }
     }
 }
@@ -222,27 +227,27 @@ struct MarkOfKazrogal
 struct Azgalor
 {
     static immutable Ability[] abilities = [
-        { label: "cleave", spell: 31345, aim: Aim.victim, first: span(10_000, 16_000), every: span(8000, 16_000) },
-        { label: "rainOfFire", spell: 31340, aim: Aim.randomPlayer, first: span(25_000), every: span(15_000) },
-        { label: "howl", spell: 31344, aim: Aim.self, first: span(30_000), every: span(18_000, 20_000) },
-        { label: "doom", spell: 31347, aim: Aim.self, first: span(45_000, 55_000), every: span(45_000, 55_000) },
-        { label: "berserk", spell: 26662, aim: Aim.self, first: span(600_000), every: span(300_000) },
+        { label: "cleave", spell: 31_345, aim: Aim.victim, first: span(10_000, 16_000), every: span(8000, 16_000) },
+        { label: "rainOfFire", spell: 31_340, aim: Aim.randomPlayer, first: span(25_000), every: span(15_000) },
+        { label: "howl", spell: 31_344, aim: Aim.self, first: span(30_000), every: span(18_000, 20_000) },
+        { label: "doom", spell: 31_347, aim: Aim.self, first: span(45_000, 55_000), every: span(45_000, 55_000) },
+        { label: "berserk", spell: 26_662, aim: Aim.self, first: span(600_000), every: span(300_000) },
     ];
     Abilities!abilities casts;
 
-    void on(ref CreatureContext me, const ref Spawned e) { comes(me, 18247); }
-    void on(ref CreatureContext me, const ref KilledUnit e) { killed(me, e, [18253, 18254, 18255]); }
-    void on(ref CreatureContext me, const ref Died e) { me.sayText(18248); }
+    void on(ref CreatureContext me, const ref Spawned e) { comes(me, 18_247); }
+    void on(ref CreatureContext me, const ref KilledUnit e) { killed(me, e, [18_253, 18_254, 18_255]); }
+    void on(ref CreatureContext me, const ref Died e) { me.sayText(18_248); }
 
     void on(ref CreatureContext me, const ref CreatureCastFinished e)
     {
-        if (e.spell == 31347) // Doom
-            me.sayText(me.random(2) ? 18251 : 18252);
+        if (e.spell == 31_347) // Doom
+            me.sayText(me.random(2) ? 18_251 : 18_252);
     }
 }
 
 /// Doom (31347): never at Azgalor's victim.
-@spell("spell_azgalor_doom") @spellIds(31347)
+@spell("spell_azgalor_doom") @spellIds(31_347)
 struct AzgalorDoom
 {
     void on(ref SpellContext it, const ref TargetChecked e)

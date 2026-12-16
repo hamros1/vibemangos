@@ -37,29 +37,32 @@ import dmangos.scripting.state : appended;
 
 private enum : uint
 {
-    mellichar = 20904, millhouse = 20977, skyriss = 20912,
-    trickster = 20905, phaseHunter = 20906, akkiris = 20908, sulfuron = 20909, twilightDrakonaar = 20910,
-    blackwingDrakonaar = 20911,
-    sealSphere = 184802, podAlpha = 183961, podBeta = 183963, podDelta = 183964, podGamma = 183962, podOmega = 183965,
-    trialOfTenacity = 10886, // heroic: "Trial of the Naaru: Tenacity", done as Skyriss dies
+    mellichar = 20_904, millhouse = 20_977, skyriss = 20_912,
+    trickster = 20_905, phaseHunter = 20_906, akkiris = 20_908, sulfuron = 20_909, twilightDrakonaar = 20_910,
+    blackwingDrakonaar = 20_911,
+    sealSphere = 184_802, podAlpha = 183_961, podBeta = 183_963, podDelta = 183_964, podGamma = 183_962,
+    podOmega = 183_965,
+    trialOfTenacity = 10_886, // heroic: "Trial of the Naaru: Tenacity", done as Skyriss dies
 }
 private enum Tag say = tag!"arcatraz.say", start = tag!"arcatraz.start", slain = tag!"arcatraz.slain",
     introduced = tag!"arcatraz.millhouse_introduced", won = tag!"arcatraz.won";
 private enum : uint
 {
-    targetAlpha = 36856, targetBeta = 36854, targetDelta = 36857, targetGamma = 36858, targetOmega = 36852,
-    simpleTeleport = 12980, mindRend = 36859, bubble = 36849,
+    targetAlpha = 36_856, targetBeta = 36_854, targetDelta = 36_857, targetGamma = 36_858, targetOmega = 36_852,
+    simpleTeleport = 12_980, mindRend = 36_859, bubble = 36_849,
 }
 
 /// Where each pod's prisoner stands (CMaNGOS-tbc `aSummonPosition`).
-private immutable Location[5] cells = [Location(478.326, -148.505, 42.56, 3.19), Location(413.292, -148.378, 42.56, 6.27),
-    Location(420.179, -174.396, 42.58, 0.02), Location(471.795, -174.58, 42.58, 3.06), Location(445.763, -191.639, 44.64, 1.60)];
+private immutable Location[5] cells = [Location(478.326, -148.505, 42.56, 3.19),
+    Location(413.292, -148.378, 42.56, 6.27),
+    Location(420.179, -174.396, 42.58, 0.02), Location(471.795, -174.58, 42.58, 3.06),
+    Location(445.763, -191.639, 44.64, 1.60)];
 private enum roomCenter = Location(445.8804, -158.7055, 43.06898);
 
 private enum : uint
 {
-    dalliah = 20885, soccothrates = 20886, felfire = 20978, chargeTarget = 21030, fieldAlpha = 184318,
-    fieldBeta = 184319,
+    dalliah = 20_885, soccothrates = 20_886, felfire = 20_978, chargeTarget = 21_030, fieldAlpha = 184_318,
+    fieldBeta = 184_319,
 }
 private enum Tag toPlaces = tag!"arcatraz.to_places";
 /// Where Dalliah and Soccothrates fight (CMaNGOS-tbc's `aDalliahStartPos`, `aSoccotharesStartPos`).
@@ -121,9 +124,9 @@ struct Arcatraz
         if (!soccothratesRef || !copy.alive(soccothratesRef))
             return;
         if (taunt == Taunt.afterPull)
-            copy.sayText(soccothratesRef, 19968); // "Have you come to kill Dalliah? Can I watch?"
+            copy.sayText(soccothratesRef, 19_968); // "Have you come to kill Dalliah? Can I watch?"
         else
-            copy.sayText(soccothratesRef, 19977); // "Finally! Well done!"
+            copy.sayText(soccothratesRef, 19_977); // "Finally! Well done!"
     }
 
     void on(ref InstanceContext copy, const ref CreatureEngaged e)
@@ -137,6 +140,11 @@ struct Arcatraz
             prison = EncounterState.done;
         else if (prison == EncounterState.inProgress)
             prison = EncounterState.notStarted;
+        if (prison != EncounterState.done)
+        {
+            steps.clear();
+            copy.respawnKilled(mellichar); // (he dies as Skyriss's fight begins: nobody else can begin it again)
+        }
         foreach (ref fight; fights)
             if (fight == EncounterState.inProgress)
                 fight = EncounterState.notStarted;
@@ -193,12 +201,12 @@ struct Arcatraz
             prison = EncounterState.inProgress;
             pod = 0;
             use(copy, sealSphere);
-            speak(copy, warden, 19103);
+            speak(copy, warden, 19_103);
             steps.after(Step.intro2, 22.seconds);
         }
         else if (e.id == introduced && prison == EncounterState.inProgress && pod == 2)
         {
-            speak(copy, warden, 19109);
+            speak(copy, warden, 19_109);
             steps.after(Step.delta, 7.seconds);
         }
     }
@@ -212,14 +220,14 @@ struct Arcatraz
         final switch (step)
         {
         case Step.intro2:
-            speak(copy, warden, 19104);
+            speak(copy, warden, 19_104);
             steps.after(Step.alpha, 7.seconds);
             break;
         case Step.alpha:
             openPod(copy, 1, targetAlpha, podAlpha, Step.release1);
             break;
         case Step.release1:
-            speak(copy, warden, 19106);
+            speak(copy, warden, 19_106);
             release(copy, copy.random(2) ? trickster : phaseHunter, 0);
             break;
         case Step.beta:
@@ -257,16 +265,16 @@ struct Arcatraz
                 return;
             copy.unitFlags(boss, UnitFlag.immuneToPlayer | UnitFlag.immuneToNpc);
             copy.castSpell(boss, simpleTeleport);
-            speak(copy, boss, 19112);
+            speak(copy, boss, 19_112);
             steps.after(Step.welcome, 25.seconds);
             break;
         case Step.welcome:
-            speak(copy, warden, 19114);
+            speak(copy, warden, 19_114);
             copy.castSpell(boss, mindRend, warden);
             steps.after(Step.aggro, 3.seconds);
             break;
         case Step.aggro:
-            speak(copy, boss, 19113);
+            speak(copy, boss, 19_113);
             copy.unitFlags(boss, UnitFlag.immuneToPlayer | UnitFlag.immuneToNpc, set: false);
             copy.signal(warden, slain); // Quiet Suicide (3617), a spell 2.4.3's client does not have
             use(copy, sealSphere);
@@ -312,15 +320,15 @@ struct Arcatraz
         switch (pod)
         {
         case 1:
-            speak(copy, warden, 19107);
+            speak(copy, warden, 19_107);
             steps.after(Step.beta, 7.seconds);
             break;
         case 3:
-            speak(copy, warden, 19110);
+            speak(copy, warden, 19_110);
             steps.after(Step.gamma, 7.seconds);
             break;
         case 4:
-            speak(copy, warden, 19111);
+            speak(copy, warden, 19_111);
             steps.after(Step.omega, 8.seconds);
             break;
         default:
@@ -391,7 +399,7 @@ struct Millhouse
         intro1, introduced, intro2, water, buffs, iceArmor, drink, ready, center,
         pyroblast, fireball, frostbolt, fireBlast, coneOfCold, arcaneMissiles,
     }
-    Schedule!(Step, 16) steps;
+    Schedule!Step steps;
     bool lowHealth;
 
     void on(ref CreatureContext me, const ref Spawned e)
@@ -406,8 +414,8 @@ struct Millhouse
         steps.after(Step.pyroblast, between(me, 6000, 9000));
         steps.after(Step.fireball, between(me, 2500, 4000));
         steps.after(Step.frostbolt, between(me, 3000, 5000));
-        steps.after(Step.fireBlast, between(me, 6000, 14000));
-        steps.after(Step.coneOfCold, between(me, 7000, 12000));
+        steps.after(Step.fireBlast, between(me, 6000, 14_000));
+        steps.after(Step.coneOfCold, between(me, 7000, 12_000));
         steps.after(Step.arcaneMissiles, between(me, 5000, 8000));
     }
 
@@ -415,8 +423,9 @@ struct Millhouse
     {
         if (step >= Step.pyroblast)
             return fight(me, step);
-        static immutable uint[Step.center] lines = [19108, 0, 19116, 19117, 19119, 0, 19120, 19121];
-        static immutable uint[Step.center] spells = [0, 0, 0, 36879, 36880, 36881, 30024, 0]; // water, intellect, ice armor, drink
+        static immutable uint[Step.center] lines = [19_108, 0, 19_116, 19_117, 19_119, 0, 19_120, 19_121];
+        // water, intellect, ice armor, drink
+        static immutable uint[Step.center] spells = [0, 0, 0, 36_879, 36_880, 36_881, 30_024, 0];
         static immutable uint[Step.center] waits = [10_000, 10_000, 18_000, 7000, 6000, 1000, 7000, 6000];
         if (step == Step.center)
         {
@@ -442,28 +451,28 @@ struct Millhouse
         final switch (step)
         {
         case Step.pyroblast:
-            if (me.castSpell(33975, victim) == ActionResult.ok)
-                me.sayText(19826);
+            if (me.castSpell(33_975, victim) == ActionResult.ok)
+                me.sayText(19_826);
             steps.after(step, 40.seconds);
             break;
         case Step.fireball:
-            me.castSpell(14034, victim);
+            me.castSpell(14_034, victim);
             steps.after(step, 4.seconds);
             break;
         case Step.frostbolt:
-            me.castSpell(15497, victim);
+            me.castSpell(15_497, victim);
             steps.after(step, between(me, 4000, 6000));
             break;
         case Step.fireBlast:
-            me.castSpell(13341, victim);
-            steps.after(step, between(me, 5000, 16000));
+            me.castSpell(13_341, victim);
+            steps.after(step, between(me, 5000, 16_000));
             break;
         case Step.coneOfCold:
-            me.castSelf(12611);
-            steps.after(step, between(me, 7000, 12000));
+            me.castSelf(12_611);
+            steps.after(step, between(me, 7000, 12_000));
             break;
         case Step.arcaneMissiles:
-            me.castSpell(33833, victim);
+            me.castSpell(33_833, victim);
             steps.after(step, between(me, 5000, 8000));
             break;
         case Step.intro1, Step.introduced, Step.intro2, Step.water, Step.buffs, Step.iceArmor, Step.drink,
@@ -477,7 +486,7 @@ struct Millhouse
         if (!lowHealth && e.after < 20)
         {
             lowHealth = true;
-            me.sayText(19828);
+            me.sayText(19_828);
         }
     }
 
@@ -485,7 +494,7 @@ struct Millhouse
     {
         if (e.id != won)
             return;
-        me.sayText(19146); // "Who's bad? Who's bad? That's right: we bad!"
+        me.sayText(19_146); // "Who's bad? Who's bad? That's right: we bad!"
         if (!me.heroic)
             return;
         EntityRef[40] found;
@@ -496,10 +505,10 @@ struct Millhouse
     void on(ref CreatureContext me, const ref KilledUnit e)
     {
         if (e.victim.isPlayer)
-            me.sayText(me.random(2) ? 19824 : 19825);
+            me.sayText(me.random(2) ? 19_824 : 19_825);
     }
 
-    void on(ref CreatureContext me, const ref Died e) { me.sayText(19829); }
+    void on(ref CreatureContext me, const ref Died e) { me.sayText(19_829); }
 }
 
 /// Harbinger Skyriss: his images at two thirds and a third of his health, and his speech, on his imported spell list.
@@ -517,35 +526,35 @@ struct Skyriss
     void on(ref CreatureContext me, const ref Damaged e)
     {
         if (!image66 && e.after <= 66)
-            image66 = image(me, 36931); // summons 21466
+            image66 = image(me, 36_931); // summons 21466
         if (!image33 && e.after <= 33)
-            image33 = image(me, 36932); // summons 21467
+            image33 = image(me, 36_932); // summons 21467
     }
 
     private static bool image(ref CreatureContext me, uint spell)
     {
         me.castSelf(spell, triggered: true);
-        me.castSelf(36937, triggered: true); // the blink's visual
-        me.sayText(19821);
+        me.castSelf(36_937, triggered: true); // the blink's visual
+        me.sayText(19_821);
         return true;
     }
 
     void on(ref CreatureContext me, const ref CreatureCastFinished e)
     {
-        if (e.spell == 39415) // Fear
-            me.sayText(me.random(2) ? 19818 : 19819);
-        else if (e.spell == 37162 || e.spell == 39019) // Domination
-            me.sayText(me.random(2) ? 19816 : 19817);
+        if (e.spell == 39_415) // Fear
+            me.sayText(me.random(2) ? 19_818 : 19_819);
+        else if (e.spell == 37_162 || e.spell == 39_019) // Domination
+            me.sayText(me.random(2) ? 19_816 : 19_817);
     }
 
     void on(ref CreatureContext me, const ref KilledUnit e)
     {
         if (e.victim.isPlayer)
-            me.sayText(me.random(2) ? 19813 : 19814);
+            me.sayText(me.random(2) ? 19_813 : 19_814);
     }
 
     void on(ref CreatureContext me, const ref Reset e) { image66 = image33 = false; }
-    void on(ref CreatureContext me, const ref Died e) { me.sayText(19815); }
+    void on(ref CreatureContext me, const ref Died e) { me.sayText(19_815); }
 }
 
 /// Dalliah the Doomsayer: her words, her Heal after each Whirlwind, Soccothrates's taunt below 25%; her spells are her
@@ -558,20 +567,20 @@ struct Dalliah
 
     private void doubleAttack(ref CreatureContext me)
     {
-        if (!me.hasAura(me.self, 19818))
-            me.castSelf(19818, triggered: true); // Double Attack
+        if (!me.hasAura(me.self, 19_818))
+            me.castSelf(19_818, triggered: true); // Double Attack
     }
 
-    void on(ref CreatureContext me, const ref EnteredCombat e) { me.sayText(19978); } // "It is unwise to anger me!"
+    void on(ref CreatureContext me, const ref EnteredCombat e) { me.sayText(19_978); } // "It is unwise to anger me!"
 
     void on(ref CreatureContext me, const ref Damaged e)
     {
         if (!e.crossed(25))
             return;
         static immutable uint[3] taunts = [
-            19975, // "This may be the end for you, Dalliah. What a shame that would be."
-            19974, // "Having problems, Dalliah? How nice."
-            19976, // "I suggest a new strategy: you draw their attacks while I gather reinforcements."
+            19_975, // "This may be the end for you, Dalliah. What a shame that would be."
+            19_974, // "Having problems, Dalliah? How nice."
+            19_976, // "I suggest a new strategy: you draw their attacks while I gather reinforcements."
         ];
         if (const him = me.creatureNearby(soccothrates, 200))
             me.sayAs(him, taunts[me.random(3)]);
@@ -591,27 +600,28 @@ struct Dalliah
 
     void on(ref CreatureContext me, const ref CreatureCastFinished e)
     {
-        if (e.spell == 36142) // Whirlwind
-            me.sayText(me.random(2) ? 19983 : 19982); // "I'll cut you to pieces!", "Reap the whirlwind!"
-        else if (e.spell == 36144 || e.spell == 39013) // Heal
-            me.sayText(me.random(2) ? 19984 : 19985); // "That is much better.", "Ahh... just what I needed."
+        if (e.spell == 36_142) // Whirlwind
+            me.sayText(me.random(2) ? 19_983 : 19_982); // "I'll cut you to pieces!", "Reap the whirlwind!"
+        else if (e.spell == 36_144 || e.spell == 39_013) // Heal
+            me.sayText(me.random(2) ? 19_984 : 19_985); // "That is much better.", "Ahh... just what I needed."
     }
 
     void on(ref CreatureContext me, const ref AuraRemoved e)
     {
-        if (e.spell != 36142 || !me.inCombat) // her Whirlwind's end: her Heal
+        if (e.spell != 36_142 || !me.inCombat) // her Whirlwind's end: her Heal
             return;
         me.interrupt();
-        me.castSelf(me.heroic ? 39013 : 36144);
+        me.castSelf(me.heroic ? 39_013 : 36_144);
     }
 
     void on(ref CreatureContext me, const ref KilledUnit e)
     {
-        if (e.victim.isPlayer) // "Completely ineffective. Just like someone else I know.", "You chose the wrong opponent."
-            me.sayText(me.random(2) ? 19980 : 19981);
+        // "Completely ineffective. Just like someone else I know.", "You chose the wrong opponent."
+        if (e.victim.isPlayer)
+            me.sayText(me.random(2) ? 19_980 : 19_981);
     }
 
-    void on(ref CreatureContext me, const ref Died e) { me.sayText(19986); } // "Now I'm really angry."
+    void on(ref CreatureContext me, const ref Died e) { me.sayText(19_986); } // "Now I'm really angry."
 }
 
 /// Wrath-Scryer Soccothrates: his quarrel with Dalliah, Fel Immolation, the felfires and his Charge; his other
@@ -622,13 +632,15 @@ struct Soccothrates
     static immutable Area[] areas = [around("intro", 75, once: true, outOfCombat: true)];
     Watched!areas watched;
     static immutable Beat[] quarrel = [
-        { at: 0, text: 20051 }, // "Did you call on me?"
-        { at: 3000, text: 20055, by: dalliah }, // "Why would I call on you?"
-        { at: 5000, text: 20052 }, // "To do your heavy lifting, most likely."
-        { at: 9000, text: 20056, by: dalliah }, // "When I need someone to prance around like an overstuffed peacock, ..."
-        { at: 14_000, text: 20053 }, // "Then I'll commit myself to ignoring you."
-        { at: 17_000, text: 20057, by: dalliah }, // "What would you know about commitment, sheet-sah?"
-        { at: 20_000, text: 20054, call: "toTheirPlaces" }, // "You're the one who should be-- Wait, we have company..."
+        { at: 0, text: 20_051 }, // "Did you call on me?"
+        { at: 3000, text: 20_055, by: dalliah }, // "Why would I call on you?"
+        { at: 5000, text: 20_052 }, // "To do your heavy lifting, most likely."
+        // "When I need someone to prance around like an overstuffed peacock, ..."
+        { at: 9000, text: 20_056, by: dalliah },
+        { at: 14_000, text: 20_053 }, // "Then I'll commit myself to ignoring you."
+        { at: 17_000, text: 20_057, by: dalliah }, // "What would you know about commitment, sheet-sah?"
+        // "You're the one who should be-- Wait, we have company..."
+        { at: 20_000, text: 20_054, call: "toTheirPlaces" },
     ];
     Sequence!(quarrel, "quarrel") scene;
     // own timers: the line-up two seconds after Knock Away (the Charge with it, or a little later if he is busy).
@@ -645,7 +657,7 @@ struct Soccothrates
     {
         steps.clear();
         me.combatMovement(on: true);
-        const spell = me.heroic ? 39007 : 36051; // Fel Immolation
+        const spell = me.heroic ? 39_007 : 36_051; // Fel Immolation
         if (!me.hasAura(me.self, spell))
             me.castSelf(spell, triggered: true);
     }
@@ -667,7 +679,7 @@ struct Soccothrates
 
     void on(ref CreatureContext me, const ref EnteredCombat e)
     {
-        me.sayText(19967); // "At last, a target for my frustrations!"
+        me.sayText(19_967); // "At last, a target for my frustrations!"
         EntityRef[8] fires;
         foreach (one; fires[0 .. me.creaturesNearby(felfire, 150, fires[])])
             me.teleport(one, felfireHome);
@@ -675,17 +687,16 @@ struct Soccothrates
 
     void on(ref CreatureContext me, const ref CreatureCastFinished e)
     {
-        if (e.spell == 36512) // Knock Away
+        if (e.spell == 36_512) // Knock Away
         {
             tries = 0;
             steps.after(Step.lineUp, 2.seconds);
         }
-        else if (e.spell == 35754) // Charge: each felfire on the line lit
+        else if (e.spell == 35_754) // Charge: each felfire on the line lit
         {
-            me.combatMovement(on: true);
             EntityRef[8] fires;
             foreach (one; fires[0 .. me.creaturesNearby(felfire, 150, fires[])])
-                me.castAs(one, 35769, one); // Felfire
+                me.castAs(one, 35_769, one); // Felfire
             if (marked)
                 me.despawn(marked, 1000);
             marked = EntityRef.init;
@@ -710,9 +721,7 @@ struct Soccothrates
             marked = me.summon(chargeTarget, markedAt, 5000);
         if (!marked)
             return;
-        if (me.castSpell(35754, marked) == ActionResult.ok) // Charge
-            me.combatMovement(on: false);
-        else if (++tries < 6) // busy: a little later
+        if (me.castSpell(35_754, marked) != ActionResult.ok && ++tries < 6) // Charge; busy: a little later
             steps.after(Step.charge, 500.msecs);
     }
 
@@ -724,14 +733,15 @@ struct Soccothrates
         Location to;
         if (!target || !me.locationOf(target, to))
             return;
-        if (me.castSpell(36038, target, triggered: true) != ActionResult.ok)
+        if (me.castSpell(36_038, target, triggered: true) != ActionResult.ok)
         {
             if (++tries < 6) // busy: a little later
                 steps.after(Step.lineUp, 500.msecs);
             return;
         }
         tries = 0;
-        me.sayText(me.random(2) ? 19971 : 19972, target); // "On guard!", "Defend yourself, for all the good it will do...."
+        // "On guard!", "Defend yourself, for all the good it will do...."
+        me.sayText(me.random(2) ? 19_971 : 19_972, target);
         const from = me.location;
         EntityRef[8] fires;
         uint k;
@@ -751,10 +761,10 @@ struct Soccothrates
     void on(ref CreatureContext me, const ref KilledUnit e)
     {
         if (e.victim.isPlayer)
-            me.sayText(19969); // "Yes, that was quite satisfying."
+            me.sayText(19_969); // "Yes, that was quite satisfying."
     }
 
-    void on(ref CreatureContext me, const ref Died e) { me.sayText(19973); } // "Knew this was... the only way out."
+    void on(ref CreatureContext me, const ref Died e) { me.sayText(19_973); } // "Knew this was... the only way out."
 }
 
 /// An Arcatraz Defender: Flaming Weapon at its foe, and Protean Subdual at a Protean Horror or Nightmare, never at a
@@ -763,8 +773,9 @@ struct Soccothrates
 struct ArcatrazDefender
 {
     static immutable Ability[] abilities = [
-        { label: "flamingWeapon", spell: 36601, heroicSpell: 38804, first: span(3000, 6000), every: span(3000, 6000) },
-        { label: "subdual", spell: 36288, heroicSpell: 40449, first: span(2000), every: span(2000, 3000),
+        { label: "flamingWeapon", spell: 36_601, heroicSpell: 38_804, first: span(3000, 6000),
+            every: span(3000, 6000) },
+        { label: "subdual", spell: 36_288, heroicSpell: 40_449, first: span(2000), every: span(2000, 3000),
           when: check("victimNotPlayer") },
     ];
     Abilities!abilities casts;

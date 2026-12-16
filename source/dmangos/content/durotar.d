@@ -15,8 +15,8 @@ import dmangos.scripting;
 @creature("npc_lazy_peon")
 struct LazyPeon
 {
-    enum uint sleepingPeon = 10556, lumberpile = 175784, spellPeonSleep = 17743, spellAwakenPeon = 19938;
-    enum int sayAwoken = -1000795;
+    enum uint sleepingPeon = 10_556, lumberpile = 175_784, spellPeonSleep = 17_743, spellAwakenPeon = 19_938;
+    enum int sayAwoken = -1_000_795;
     enum : uint { emoteKneel = 16, emoteStateNone = 0, emoteStateChopwood = 234 }
     enum : uint { pointPile = 1, pointHome = 2 }
 
@@ -104,11 +104,11 @@ struct LazyPeon
 @creature("npc_overlord_runthalak", "npc_high_overlord_saurfang")
 struct OrgrimmarHeadGossip
 {
-    enum uint runthalak = 14392, headOfNefarian = 179881, headOfOnyxia = 179556, menuHead = 6024;
+    enum uint runthalak = 14_392, headOfNefarian = 179_881, headOfOnyxia = 179_556, menuHead = 6024;
 
     void on(ref CreatureContext me, const ref GossipHello e)
     {
-        const head = me.self.entry == runthalak ? headOfNefarian : headOfOnyxia;
+        const head = me.self.entry == runthalak ? headOfOnyxia : headOfNefarian;
         if (!me.objectNearby(head, 100))
             return; // the usual menu
         me.gossipMenu(e.player, menuHead);
@@ -142,6 +142,6 @@ unittest
 
     auto saurfang = Driven!self("npc_high_overlord_saurfang", 14_720);
     assert(!saurfang.raise(GossipHello(hero)));
-    saurfang.host.objects[OrgrimmarHeadGossip.headOfOnyxia] = EntityRef(0xF110_0000_0000_0004);
+    saurfang.host.objects[OrgrimmarHeadGossip.headOfNefarian] = EntityRef(0xF110_0000_0000_0004);
     assert(saurfang.raise(GossipHello(hero)) && saurfang.host.has("menu 6024"));
 }

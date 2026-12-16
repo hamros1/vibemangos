@@ -5,7 +5,8 @@
  *
  * Facts from CMaNGOS-tbc's `nagrand.cpp` and its world map hooks for the Ring of Blood (`world_outland.cpp`), the
  * world DB (the quests' start scripts, menus, paths, texts) and 2.4.3's Spell.dbc. Done here: the Ring of Blood's
- * foes watched by Gurgthock himself (a look each second: his quests again once his foe is gone); Abyssal Toss's dummy (41283), its target's Abyssal Impact;
+ * foes watched by Gurgthock himself (a look each second: his quests again once his foe is gone); Abyssal Toss's dummy
+ * (41283), its target's Abyssal Impact;
  * Reth'hedron's flight by his path's three points (in the fight). Not done: a Ring of Blood foe gone without dying
  * failing its quest (a script cannot tell a despawn from a death).
  */
@@ -30,7 +31,7 @@ struct Lump
     {
         if (!friendly)
             return;
-        me.setFaction(35);
+        me.setFaction(Faction.friendly);
         me.standState(StandState.sit);
     }
 
@@ -69,6 +70,9 @@ struct VisitWithAncestors
     static immutable Area[] areas = [around("visit", 30)];
     Watched!areas watched;
     private static immutable uint[5] whispers = [16_011, 16_010, 16_007, 16_009, 16_008];
+    // own timers: whom it credited, forgotten in five minutes (one may take the quest again).
+    enum Step : ubyte { forget }
+    Schedule!Step steps;
     ulong[32] credited; // players given this marker's credit (once each)
 
     void on(ref CreatureContext me, Arrived!"visit" e)
@@ -86,6 +90,8 @@ struct VisitWithAncestors
                 break;
             }
         }
+        if (!steps.pending(Step.forget))
+            steps.after(Step.forget, 300.seconds);
         me.killCredit(e.unit, marker);
         Location here;
         me.locationOf(me.self, here);
@@ -93,6 +99,8 @@ struct VisitWithAncestors
         if (const v = me.summon(vision, here, 30_000))
             me.sayAs(v, whispers[me.random(whispers.length)], e.unit); // "It is a beacon. ...", ...
     }
+
+    void on(ref CreatureContext me, Step step) { credited[] = 0; }
 }
 
 /// Gurgthock: his quest taken, the fight is on (the world DB's start scripts bring the foe) and he gives no other
@@ -143,14 +151,12 @@ struct Gurgthock
                 return over(me);
             return cast(void) steps.after(Step.watch, 1.seconds);
         }
-        if (me.alive(foe))
-        {
-            Location at;
-            if (me.locationOf(foe, at) && distance(at, ring) > 50)
-                me.despawn(foe); // (it left the ring)
-            return cast(void) steps.after(Step.watch, 1.seconds);
-        }
-        over(me);
+        Location at;
+        if (!me.locationOf(foe, at) || !me.alive(foe)) // (its time up, or slain)
+            return over(me);
+        if (distance(at, ring) > 50)
+            me.despawn(foe); // (it left the ring)
+        steps.after(Step.watch, 1.seconds);
     }
 
     private uint foeOf(uint q) const
@@ -245,11 +251,14 @@ struct Rethhedron
         {
             at.orientation = 0;
             if (const t = me.summon(target, at, 30_000))
+            {
                 if (me.castSpell(41_283, t) == ActionResult.ok) // Abyssal Toss
                 {
                     me.playSound(10_667);
                     return cast(void) steps.after(Step.toss, (500 + me.random(1501)).msecs);
                 }
+                me.despawn(t);
+            }
         }
         steps.after(Step.toss, 1.seconds);
     }

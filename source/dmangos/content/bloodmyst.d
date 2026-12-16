@@ -44,7 +44,8 @@ struct DemolitionistLegoso
     ];
     static immutable Beat[] siphon = [
         { at: 0, say: -1_001_207 }, // "Blessed Light! She's siphoning energy right out of the Vector Coil!"
-        { at: 5000, say: -1_001_208 }, // "Cover me, we have to do this quickly. Once I blow the support on this side, ..."
+        // "Cover me, we have to do this quickly. Once I blow the support on this side, ..."
+        { at: 5000, say: -1_001_208 },
     ];
     static immutable Beat[] secondCharges = [
         { at: 10_000, say: -1_001_209 }, // "I've almost got it! Just a little more time..."
@@ -137,7 +138,11 @@ struct DemolitionistLegoso
         }
     }
 
-    void keepThemOff(ref CreatureContext me) { me.say(-1_001_199, escort.player); } // "It won't be much longer, $n. ..."
+    // "It won't be much longer, $n. ..."
+    void keepThemOff(ref CreatureContext me)
+    {
+        me.say(-1_001_199, escort.player);
+    }
     void beReady(ref CreatureContext me) { me.say(-1_001_206, escort.player); } // "Be ready for anything, $n."
     void takeCover(ref CreatureContext me) { me.say(-1_001_210, escort.player); } // "Take cover and be ready for ..."
 
@@ -214,6 +219,8 @@ struct DemolitionistLegoso
 
     void credit(ref CreatureContext me) { me.groupQuestEvent(escort.player, quest); }
     void onward(ref CreatureContext me) { escort.paused = false; }
+
+    void on(ref CreatureContext me, const ref Died e) { escort.fail(me); }
 }
 
 unittest

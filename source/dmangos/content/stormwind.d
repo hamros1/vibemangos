@@ -23,7 +23,8 @@ struct LadyKatranaPrestor
         if (me.questStatus(e.player, questTrueMasters) != QuestProgress.incomplete)
             return; // her usual menu
         GossipMenu menu;
-        menu.add(GossipIcon.chat, "Pardon the intrusion, Lady Prestor, but Highlord Bolvar suggested that I seek your advice.",
+        menu.add(GossipIcon.chat,
+            "Pardon the intrusion, Lady Prestor, but Highlord Bolvar suggested that I seek your advice.",
             askAdvice);
         me.sendGossip(e.player, textGreeting, menu);
         me.consume();
@@ -63,15 +64,21 @@ private enum uint factionEnemy = 168;
 struct Bartleby
 {
     enum uint questBeat = 1640;
+
+    enum Step : ubyte { mortal }
+    Schedule!Step steps;
     bool fighting;
+    EntityRef player;
 
     void on(ref CreatureContext me, const ref QuestAccepted e)
     {
         if (e.quest != questBeat || fighting)
             return;
         fighting = true;
+        player = e.player;
+        steps.clear();
         me.setFaction(factionEnemy);
-        me.deathPrevention(true);
+        me.deathPrevention(on: true);
         me.attack(e.player);
     }
 
@@ -79,10 +86,16 @@ struct Bartleby
     {
         if (!fighting || e.after >= 15)
             return;
-        if (e.attacker.isPlayer)
-            me.questEvent(e.attacker, questBeat);
-        calm(me);
+        me.questEvent(player, questBeat); // (the blow may be a pet's)
+        fighting = false;
+        me.setFaction(0);
         me.evade();
+        steps.after(Step.mortal, 1.msecs); // this blow is not taken yet: it must not kill him
+    }
+
+    void on(ref CreatureContext me, Step step)
+    {
+        me.deathPrevention(on: false);
     }
 
     void on(ref CreatureContext me, const ref Evaded e)
@@ -94,7 +107,7 @@ struct Bartleby
     private void calm(ref CreatureContext me)
     {
         fighting = false;
-        me.deathPrevention(false);
+        me.deathPrevention(on: false);
         me.setFaction(0);
     }
 }
@@ -109,7 +122,7 @@ struct Bartleby
 struct DashelStonefist
 {
     enum uint questMissingDiplomat8 = 1447, oldTownThug = 4969;
-    enum uint factionNeutral = 189, factionFriendlyToAll = 35, immuneToNpc = 0x200;
+    enum uint factionNeutral = 189, factionFriendlyToAll = 35;
     /// `broadcast_text` rows.
     enum : uint { sayThreat = 1961, sayEnough = 1712, sayBackOff = 1713, sayThugSure = 1716, sayThugOkay = 1715 }
     enum uint emoteBeg = 20;
@@ -145,8 +158,9 @@ struct DashelStonefist
         player = e.player;
         foreach (i, ref thug; thugs)
             if ((thug = me.summon(oldTownThug, thugFrom[i], 120_000)) != EntityRef.init)
-                me.moveCreature(thug, thugTo[i], thugsAtPlayer, true);
+                me.moveCreature(thug, thugTo[i], thugsAtPlayer, run: true);
         fighting = true;
+        me.deathPrevention(on: true);
         steps.after(Step.attack, 2.seconds);
     }
 
@@ -178,20 +192,20 @@ struct DashelStonefist
         me.sayText(sayEnough);
         me.setFaction(factionFriendlyToAll);
         me.emote(emoteBeg);
+        steps.cancel(Step.attack);
+        foreach (thug; thugs)
+            if (thug)
+            {
+                me.setFactionOf(thug, factionFriendlyToAll);
+                me.evadeOf(thug);
+            }
         me.evade();
     }
 
     void on(ref CreatureContext me, const ref Reset e)
     {
         if (fighting)
-        {
-            // He gave up the fight unbeaten: the quest fails.
-            me.failQuest(player, questMissingDiplomat8);
-            foreach (thug; thugs)
-                if (thug)
-                    me.despawn(thug, 0);
-            return over(me);
-        }
+            return unbeaten(me);
         if (!beaten || steps.busy)
             return;
         me.sayText(sayBackOff);
@@ -205,8 +219,8 @@ struct DashelStonefist
         case Step.attack:
             if (!fighting)
                 break;
-            me.deathPrevention(true);
-            me.attack(player);
+            if (me.attack(player) != ActionResult.ok && !me.inCombat)
+                unbeaten(me); // the player is gone already
             break;
         case Step.thugSure:
             if (thugs[0])
@@ -239,13 +253,23 @@ struct DashelStonefist
         over(me);
     }
 
+    /// He gave up the fight unbeaten: the quest fails.
+    private void unbeaten(ref CreatureContext me)
+    {
+        me.failQuest(player, questMissingDiplomat8);
+        foreach (thug; thugs)
+            if (thug)
+                me.despawn(thug, 0);
+        over(me);
+    }
+
     private void over(ref CreatureContext me)
     {
         fighting = beaten = false;
         player = EntityRef.init;
         thugs[] = EntityRef.init;
         steps.clear();
-        me.deathPrevention(false);
+        me.deathPrevention(on: false);
         me.setFaction(0);
         me.restoreNpcFlags();
         me.reactState(Reaction.passive);
@@ -253,7 +277,7 @@ struct DashelStonefist
 }
 
 /// The heads on their pikes in Stormwind: Onyxia's (Major Mattingly's), Nefarian's (Field Marshal Afrasiabi's).
-private enum uint headOfOnyxia = 179558, headOfNefarian = 179882;
+private enum uint headOfOnyxia = 179_558, headOfNefarian = 179_882;
 
 /// Major Mattingly: while Onyxia's head hangs in Stormwind, he talks of it.
 @creature("npc_major_mattingly")
@@ -311,16 +335,25 @@ unittest
     assert(d.host.did("text 1713") && d.host.did("text of 4969 1716") && d.host.did("event 1447"));
     assert(!d.host.did("fail 1447") && d.host.did("npc flags back"));
 
+    // Beaten before he has even struck: the same.
+    auto quick = Driven!zone.make("npc_dashel_stonefist");
+    quick.raise(Spawned());
+    quick.raise(QuestAccepted(quick.host.player, 1447));
+    quick.raise(Damaged(quick.host.player, 10, 30, 20));
+    quick.raise(Reset());
+    quick.tick(10_000);
+    assert(quick.host.did("event 1447") && quick.host.did("npc flags back") && quick.host.did("evade of 4969"));
+
     auto m = Driven!zone.make("npc_major_mattingly");
     m.raise(GossipHello(m.host.player));
     assert(!m.host.did("menu 5754"));
-    m.host.nearby[179558] = EntityRef(0xF110_0000_0000_0000 | (ulong(179558) << 24) | 1);
+    m.host.nearby[179_558] = EntityRef(0xF110_0000_0000_0000 | (ulong(179_558) << 24) | 1);
     m.raise(GossipHello(m.host.player));
     assert(m.host.did("menu 5754"));
 }
 
 /// The "Great Masquerade" quests, and Reginald Windsor.
-enum uint questStormwindRendezvous = 6402, questGreatMasquerade = 6403, reginaldWindsor = 12580;
+enum uint questStormwindRendezvous = 6402, questGreatMasquerade = 6403, reginaldWindsor = 12_580;
 /// `Signal`s from Squire Rowe to Windsor: get off the horse; welcome the player (and give the quest).
 struct WindsorSignal
 {
@@ -336,9 +369,9 @@ struct WindsorSignal
 @creature("npc_squire_rowe")
 struct SquireRowe
 {
-    enum int saySignalSent = -1000822, sayDismount = -1000823, sayWelcome = -1000824;
+    enum int saySignalSent = -1_000_822, sayDismount = -1_000_823, sayWelcome = -1_000_824;
     enum : uint { textDefault = 9063, textInProgress = 9064, textStart = 9065 }
-    enum uint spellBlueFirework = 11540, actionSignal = 1, pointWindsorHere = 1;
+    enum uint spellBlueFirework = 11_540, actionSignal = 1, pointWindsorHere = 1;
 
     enum Step : ubyte { dismount, sayDismount, welcome }
     Schedule!Step steps;
@@ -383,11 +416,11 @@ struct SquireRowe
             me.standState(StandState.kneel);
             break;
         case 4:
-            me.castSelf(spellBlueFirework, true);
+            me.castSelf(spellBlueFirework, triggered: true);
             me.standState(StandState.stand);
             windsor = me.summon(reginaldWindsor, Location(-9145.68f, 373.79f, 90.64f));
             if (windsor)
-                me.moveCreature(windsor, Location(-9050.39f, 443.55f, 93.05f), pointWindsorHere, true);
+                me.moveCreature(windsor, Location(-9050.39f, 443.55f, 93.05f), pointWindsorHere, run: true);
             break;
         case 7:
             me.say(saySignalSent);
@@ -424,10 +457,12 @@ struct SquireRowe
         }
     }
 
-    /// Whether Windsor is about.
+    /// Whether a Windsor is about, at the gate or anywhere on his way to the keep (he may have been called before
+    /// Rowe himself last went and came back).
     private bool inProgress(ref CreatureContext me)
     {
-        return windsor && me.distanceTo(windsor) < float.infinity && me.alive(windsor);
+        enum float toTheKeep = 700;
+        return cast(bool) me.creatureNearby(reginaldWindsor, toTheKeep);
     }
 }
 
@@ -443,10 +478,10 @@ struct SquireRowe
 struct ReginaldWindsor
 {
     enum uint jonathan = 466, wrynn = 1747, bolvar = 1748, prestor = 1749, royalGuard = 1756,
-        onyxiaGuard = 12739;
-    enum uint spellWindsorInspiration = 20273, spellWindsorRead = 20358, spellOnyxiaTransform = 20409,
-        spellDismissHorse = 20000, spellShieldWall = 871, spellHammerOfJustice = 10308, spellStrongCleave = 8255;
-    enum uint npcFlagGossip = 1, npcFlagQuestGiver = 2, uninteractible = 0x0200_0000, actionKeep = 1;
+        onyxiaGuard = 12_739;
+    enum uint spellWindsorInspiration = 20_273, spellWindsorRead = 20_358, spellOnyxiaTransform = 20_409,
+        spellDismissHorse = 20_000, spellShieldWall = 871, spellHammerOfJustice = 10_308, spellStrongCleave = 8255;
+    enum uint npcFlagGossip = 1, npcFlagQuestGiver = 2, actionKeep = 1;
     enum uint textMasquerade = 5633;
     enum uint emoteKneel = 16, emotePoint = 25;
 
@@ -460,32 +495,32 @@ struct ReginaldWindsor
     }
     private static immutable Line[51] lines = [
         // the quest taken
-        Line(Speaker.windsor, -1000825, 7000), Line(Speaker.windsor, -1000826, 6000),
-        Line(Speaker.prestor, -1000827, 0),
+        Line(Speaker.windsor, -1_000_825, 7000), Line(Speaker.windsor, -1_000_826, 6000),
+        Line(Speaker.prestor, -1_000_827, 0),
         // at the gate
-        Line(Speaker.jonathan, -1000828, 5000), Line(Speaker.windsor, -1000829, 6000),
-        Line(Speaker.windsor, -1000830, 5000), Line(Speaker.jonathan, -1000831, 3000),
-        Line(Speaker.jonathan, -1000832, 6000), Line(Speaker.jonathan, -1000833, 7000),
-        Line(Speaker.windsor, -1000834, 8000), Line(Speaker.windsor, -1000835, 6000),
-        Line(Speaker.jonathan, -1000836, 7000), Line(Speaker.jonathan, -1000837, 6000),
-        Line(Speaker.jonathan, -1000838, 5000), Line(Speaker.none, 0, 4000), Line(Speaker.jonathan, -1000839, 3000),
-        Line(Speaker.none, 0, 6000), Line(Speaker.none, 0, 3000), Line(Speaker.windsor, -1000840, 5000),
-        Line(Speaker.windsor, -1000841, 3000), Line(Speaker.none, 0, 3000), Line(Speaker.none, 0, 0),
+        Line(Speaker.jonathan, -1_000_828, 5000), Line(Speaker.windsor, -1_000_829, 6000),
+        Line(Speaker.windsor, -1_000_830, 5000), Line(Speaker.jonathan, -1_000_831, 3000),
+        Line(Speaker.jonathan, -1_000_832, 6000), Line(Speaker.jonathan, -1_000_833, 7000),
+        Line(Speaker.windsor, -1_000_834, 8000), Line(Speaker.windsor, -1_000_835, 6000),
+        Line(Speaker.jonathan, -1_000_836, 7000), Line(Speaker.jonathan, -1_000_837, 6000),
+        Line(Speaker.jonathan, -1_000_838, 5000), Line(Speaker.none, 0, 4000), Line(Speaker.jonathan, -1_000_839, 3000),
+        Line(Speaker.none, 0, 6000), Line(Speaker.none, 0, 3000), Line(Speaker.windsor, -1_000_840, 5000),
+        Line(Speaker.windsor, -1_000_841, 3000), Line(Speaker.none, 0, 3000), Line(Speaker.none, 0, 0),
         // before the keep
-        Line(Speaker.none, 0, 3000), Line(Speaker.windsor, -1000849, 0),
-        Line(Speaker.windsor, -1000850, 4000), Line(Speaker.none, 0, 0),
+        Line(Speaker.none, 0, 3000), Line(Speaker.windsor, -1_000_849, 0),
+        Line(Speaker.windsor, -1_000_850, 4000), Line(Speaker.none, 0, 0),
         // in the keep
-        Line(Speaker.none, 0, 3000), Line(Speaker.windsor, -1000851, 3000), Line(Speaker.bolvar, -1000852, 2000),
-        Line(Speaker.windsor, -1000853, 4000), Line(Speaker.prestor, -1000854, 4000),
-        Line(Speaker.prestor, -1000855, 9000), Line(Speaker.prestor, -1000856, 7000),
-        Line(Speaker.windsor, -1000857, 6000), Line(Speaker.windsor, -1000858, 6000),
-        Line(Speaker.windsor, -1000859, 4000), Line(Speaker.windsor, -1000860, 5000),
-        Line(Speaker.windsor, -1000861, 3000), Line(Speaker.none, 0, 10_000), Line(Speaker.bolvar, -1000862, 3000),
-        Line(Speaker.prestor, -1000863, 4000), Line(Speaker.bolvar, -1000864, 3000),
-        Line(Speaker.prestor, -1000865, 2000), Line(Speaker.none, 0, 1500), Line(Speaker.none, 0, 400),
-        Line(Speaker.windsor, -1000866, 4000), Line(Speaker.prestor, -1000868, 0),
+        Line(Speaker.none, 0, 3000), Line(Speaker.windsor, -1_000_851, 3000), Line(Speaker.bolvar, -1_000_852, 2000),
+        Line(Speaker.windsor, -1_000_853, 4000), Line(Speaker.prestor, -1_000_854, 4000),
+        Line(Speaker.prestor, -1_000_855, 9000), Line(Speaker.prestor, -1_000_856, 7000),
+        Line(Speaker.windsor, -1_000_857, 6000), Line(Speaker.windsor, -1_000_858, 6000),
+        Line(Speaker.windsor, -1_000_859, 4000), Line(Speaker.windsor, -1_000_860, 5000),
+        Line(Speaker.windsor, -1_000_861, 3000), Line(Speaker.none, 0, 10_000), Line(Speaker.bolvar, -1_000_862, 3000),
+        Line(Speaker.prestor, -1_000_863, 4000), Line(Speaker.bolvar, -1_000_864, 3000),
+        Line(Speaker.prestor, -1_000_865, 2000), Line(Speaker.none, 0, 1500), Line(Speaker.none, 0, 400),
+        Line(Speaker.windsor, -1_000_866, 4000), Line(Speaker.prestor, -1_000_868, 0),
         // her guards beaten
-        Line(Speaker.none, 0, 14_000), Line(Speaker.none, 0, 2000), Line(Speaker.bolvar, -1000869, 6000),
+        Line(Speaker.none, 0, 14_000), Line(Speaker.none, 0, 2000), Line(Speaker.bolvar, -1_000_869, 6000),
         Line(Speaker.none, 0, 0),
     ];
     /// Places in `lines` the scene starts at or acts on.
@@ -509,9 +544,9 @@ struct ReginaldWindsor
         bolvarHelp = Location(-8448.690f, 337.074f, 121.330f), bolvarKneel = Location(-8448.279f, 338.398f, 121.329f),
         bolvarHome = Location(-8439.98f, 329.392f, 122.579f);
 
-    enum Step : ubyte { line, hammer, cleave }
+    enum Step : ubyte { line, hammer, cleave, unwelcomed }
     Schedule!Step steps;
-    Escort escort = { despawnAfterMs: 0 };
+    Escort escort = { despawnAfterMs: 1000 }; // failed (he ends the march himself): Squire Rowe can call him again
     EntityRef player;
     ubyte line;
     ubyte guards;     /// Onyxia's guards alive
@@ -520,6 +555,7 @@ struct ReginaldWindsor
     void on(ref CreatureContext me, const ref Spawned e)
     {
         me.npcFlags(0); // his quest is given when Squire Rowe has had him welcome the player
+        steps.after(Step.unwelcomed, 2 * 60.seconds);
     }
 
     void on(ref CreatureContext me, const ref Signal e)
@@ -530,7 +566,10 @@ struct ReginaldWindsor
             me.castSelf(spellDismissHorse);
         }
         else if (e.id == WindsorSignal.welcome)
+        {
+            steps.cancel(Step.unwelcomed);
             me.npcFlags(npcFlagQuestGiver);
+        }
     }
 
     void on(ref CreatureContext me, const ref QuestAccepted e)
@@ -573,14 +612,14 @@ struct ReginaldWindsor
             foreach (at; guardsAt)
                 me.summon(royalGuard, at, 180_000);
             if (const j = me.creatureNearby(jonathan, 80))
-                me.moveCreature(j, jonathanSpots[0], 0, true);
+                me.moveCreature(j, jonathanSpots[0], 0, run: true);
             break;
         case 2:
             escort.paused = true;
             say(me, At.gate);
             break;
         case 4:
-            me.castSelf(spellWindsorInspiration, true);
+            me.castSelf(spellWindsorInspiration, triggered: true);
             break;
         case 12:
             if (const j = me.creatureNearby(jonathan, 200))
@@ -629,6 +668,9 @@ struct ReginaldWindsor
             if (me.inCombat)
                 steps.after(step, me.castSpell(spellStrongCleave) == ActionResult.ok
                     ? (1000 + me.random(4001)).msecs : 1.seconds);
+            break;
+        case Step.unwelcomed:
+            me.despawn(1); // Rowe's own way failed: nobody will bring him on
             break;
         }
     }
@@ -701,7 +743,7 @@ struct ReginaldWindsor
         case At.wrynnFlees:
             if (const w = me.creatureNearby(wrynn, 100))
             {
-                me.moveCreature(w, wrynnSafe, 0, true);
+                me.moveCreature(w, wrynnSafe, 0, run: true);
                 me.despawn(w, 15_000);
             }
             break;
@@ -710,11 +752,11 @@ struct ReginaldWindsor
             break;
         case At.transform:
             if (const p = who(me, Speaker.prestor))
-                me.castSpell(spellOnyxiaTransform, p, true);
+                me.castSpell(spellOnyxiaTransform, p, triggered: true);
             break;
         case At.bolvarHelps:
             if (const b = who(me, Speaker.bolvar))
-                me.moveCreature(b, bolvarHelp, 0, true);
+                me.moveCreature(b, bolvarHelp, 0, run: true);
             break;
         case At.guardsTurn:
             // Her guards show what they are, and go for Bolvar.
@@ -727,7 +769,7 @@ struct ReginaldWindsor
                 {
                     ++guards;
                     if (i == 0)
-                        me.sayOther(g, -1000872);
+                        me.sayOther(g, -1_000_872);
                 }
             }
             break;
@@ -736,11 +778,11 @@ struct ReginaldWindsor
             break;
         case At.windsorFalls:
             if (const p = who(me, Speaker.prestor))
-                me.sayOther(p, -1000867);
+                me.sayOther(p, -1_000_867);
             // He falls, not dead yet.
-            me.deathPrevention(true);
+            me.deathPrevention(on: true);
             me.reactState(Reaction.passive);
-            me.unitFlags(uninteractible);
+            me.unitFlags(UnitFlag.uninteractible);
             me.standState(StandState.dead);
             break;
         case At.prestorFlies:
@@ -751,16 +793,16 @@ struct ReginaldWindsor
             break;
         case At.guardsBeaten:
             if (const b = who(me, Speaker.bolvar))
-                me.moveCreature(b, bolvarHelp, 0, true);
+                me.moveCreature(b, bolvarHelp, 0, run: true);
             break;
         case At.bolvarKneels:
             if (const b = who(me, Speaker.bolvar))
                 me.moveCreature(b, bolvarKneel, 0);
             break;
         case At.death:
-            me.say(-1000870);
-            me.say(-1000871);
-            me.questEvent(player, questGreatMasquerade);
+            me.say(-1_000_870);
+            me.say(-1_000_871);
+            me.groupQuestEvent(player, questGreatMasquerade);
             break;
         case At.end:
             if (const b = who(me, Speaker.bolvar))
@@ -787,13 +829,14 @@ unittest
     rowe.host.pathLength = 7;
     rowe.walk();
     assert(rowe.host.did("summon 12580") && rowe.host.did("move other 12580 1") && rowe.host.did("say -1000822"));
-    rowe.raise(SummonedArrived(creatureRef(12580, 1), 1));
+    rowe.raise(SummonedArrived(creatureRef(12_580, 1), 1));
     rowe.tick(8000);
-    assert(rowe.host.did("signal 12580 stormwind.dismount") && rowe.host.did("say of 12580 -1000824") && rowe.host.did("signal 12580 stormwind.welcome"));
+    assert(rowe.host.did("signal 12580 stormwind.dismount") && rowe.host.did("say of 12580 -1000824")
+        && rowe.host.did("signal 12580 stormwind.welcome"));
 
     auto w = Driven!zone.make("npc_reginald_windsor");
     w.raise(Spawned());
-    w.raise(Signal(creatureRef(17804), WindsorSignal.welcome));
+    w.raise(Signal(creatureRef(17_804), WindsorSignal.welcome));
     assert(w.host.did("npc flags 2"));
     foreach (entry; [466, 1747, 1748, 1749])
         w.host.nearby[entry] = creatureRef(entry);
@@ -815,9 +858,9 @@ unittest
     w.walk(25, 100);
     w.tick(120_000);
     assert(w.host.did("say of 1749 -1000868") && w.host.did("summon 12739"));
-    assert(!w.host.did("event 6403"), "her guards are not beaten yet");
+    assert(!w.host.did("group event 6403"), "her guards are not beaten yet");
     foreach (i; 0 .. 4)
-        w.raise(SummonedDied(creatureRef(12739, i)));
+        w.raise(SummonedDied(creatureRef(12_739, i)));
     w.tick(30_000);
-    assert(w.host.did("say -1000870") && w.host.did("event 6403") && !w.host.did("fail 6403"));
+    assert(w.host.did("say -1000870") && w.host.did("group event 6403") && !w.host.did("fail 6403"));
 }

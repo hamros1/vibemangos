@@ -226,7 +226,7 @@ static if (isWotlk)
             {
                 me.castSelf(chargedBlast, triggered: true);
                 lost(me);
-                me.despawn(1_000);
+                me.despawn(1000);
                 steps.clear();
             }
             else if (!me.hasAura(me.self, overcharged) || stacks > 1)

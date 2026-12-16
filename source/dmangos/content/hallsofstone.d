@@ -16,7 +16,8 @@ static if (isWotlk)
     private enum uint[3] faceSpells = [50_988, 51_012, 51_136];
     private enum uint[13] attacks = [0, 0, 0, 1, 0, 1, 0, 1, 0, 2, 0, 1, 2];
     private enum Tag escort = tag!"halls_of_stone.escort", arrived = tag!"halls_of_stone.brann_arrived";
-    private enum Tag activate = tag!"halls_of_stone.activate_tribunal", grantCredit = tag!"halls_of_stone.tribunal_credit";
+    private enum Tag activate = tag!"halls_of_stone.activate_tribunal",
+        grantCredit = tag!"halls_of_stone.tribunal_credit";
     private enum Tag tribunalState = tag!"halls_of_stone.tribunal_state", round = tag!"halls_of_stone.tribunal_wave";
     private immutable Location brannStart = Location(1077.41, 474.16, 207.80, 3.1);
     private immutable Location controlDesk = Location(894.83, 330.10, 203.71, 2.4);
@@ -193,7 +194,7 @@ static if (isWotlk)
                     {
                     case 0: copy.castSpell(voices[i], faceSpells[i]); break;
                     case 1, 2:
-                        if (const focus = copy.summon(i == 1 ? darkMatter : searingGaze, at, 4_000))
+                        if (const focus = copy.summon(i == 1 ? darkMatter : searingGaze, at, 4000))
                             copy.castSpell(focus, faceSpells[i]);
                         break;
                     default: break;

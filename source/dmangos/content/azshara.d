@@ -16,12 +16,13 @@ module dmangos.content.azshara;
 
 import dmangos.scripting;
 
-/// The Spitelash naga: each kind with its abilities; polymorphed by a player on "Fragmented Magic", the sheep backfires.
+/// The Spitelash naga: each kind with its abilities; polymorphed by a player on "Fragmented Magic", the sheep
+/// backfires.
 @creature("mobs_spitelashes")
 struct Spitelash
 {
     enum : uint { warrior = 6190, screamer = 6193, serpentGuard = 6194, siren = 6195, myrmidon = 6196 }
-    enum uint questFragmentedMagic = 9364, spellPolymorphBackfire = 28406;
+    enum uint questFragmentedMagic = 9364, spellPolymorphBackfire = 28_406;
     /// Whom an ability is cast at.
     enum Target : ubyte { random, victim, self }
     /// An ability of a kind: its spell, first after `firstMs` in a fight, then every `cooldownMs`.
@@ -35,16 +36,17 @@ struct Spitelash
     private static immutable Ability[8] abilities = [
         Ability(warrior, 6713, Target.victim, 4000, 10_000),       // Disarm
         Ability(screamer, 3589, Target.self, 7000, 15_000),        // Screech
-        Ability(serpentGuard, 12548, Target.victim, 7000, 13_000), // Frost Shock
-        Ability(siren, 11640, Target.self, 4000, 7000),            // Renew (on the siren: her friends' health is not known here)
+        Ability(serpentGuard, 12_548, Target.victim, 7000, 13_000), // Frost Shock
+        // Renew (on the siren: her friends' health is not known here)
+        Ability(siren, 11_640, Target.self, 4000, 7000),
         Ability(siren, 6660, Target.random, 3000, 9000),           // Shoot
-        Ability(siren, 12551, Target.random, 7000, 10_000),        // Frost Shot
-        Ability(siren, 11831, Target.self, 10_000, 15_000),        // Frost Nova
-        Ability(myrmidon, 11976, Target.victim, 3000, 7000),       // Strike
+        Ability(siren, 12_551, Target.random, 7000, 10_000),        // Frost Shot
+        Ability(siren, 11_831, Target.self, 10_000, 15_000),        // Frost Nova
+        Ability(myrmidon, 11_976, Target.victim, 3000, 7000),       // Strike
     ];
 
     enum Step : ubyte { a0, a1, a2, a3, a4, a5, a6, a7, backfire }
-    Schedule!(Step, 10) steps;
+    Schedule!Step steps;
     bool polymorphed;
 
     void on(ref CreatureContext me, const ref EnteredCombat e)
@@ -77,7 +79,7 @@ struct Spitelash
     {
         if (step == Step.backfire)
         {
-            me.castSelf(spellPolymorphBackfire, true);
+            me.castSelf(spellPolymorphBackfire, triggered: true);
             me.despawn(1);
             return;
         }
@@ -120,7 +122,7 @@ struct FelhoundTracker
             if (crystal && me.locationOf(crystal, at))
             {
                 steps.cancel(Step.back);
-                me.moveTo(Location(at.x + 2, at.y, at.z), pointCrystal, true);
+                me.moveTo(Location(at.x + 2, at.y, at.z), pointCrystal, run: true);
                 return;
             }
         }
@@ -143,15 +145,15 @@ struct FelhoundTracker
 @creature("boss_maws")
 struct Maws
 {
-    enum : uint { spellThrash = 8876, spellFrenzy = 19812, spellDarkWater = 25743, spellRampage = 25744 }
-    enum : int { emoteFrenzyKill = -1000001, emoteMawsKill = -1010000 }
+    enum : uint { spellThrash = 8876, spellFrenzy = 19_812, spellDarkWater = 25_743, spellRampage = 25_744 }
+    enum : int { emoteFrenzyKill = -1_000_001, emoteMawsKill = -1_010_000 }
 
     enum Step : ubyte { frenzy, rampage, darkWater, leave }
     Schedule!Step steps;
 
     void on(ref CreatureContext me, const ref Spawned e)
     {
-        me.castSelf(spellThrash, true);
+        me.castSelf(spellThrash, triggered: true);
         steps.after(Step.leave, 150 * 60.seconds);
         me.walkPath(); // called up by the Arcanite Buoy, it swims its way (`MoveWaypoint`)
     }
@@ -159,7 +161,7 @@ struct Maws
     void on(ref CreatureContext me, const ref Reset e)
     {
         if (!me.hasAura(me.self, spellThrash))
-            me.castSelf(spellThrash, true);
+            me.castSelf(spellThrash, triggered: true);
     }
 
     void on(ref CreatureContext me, const ref EnteredCombat e)
@@ -215,9 +217,10 @@ struct Maws
 @creature("boss_azuregos")
 struct Azuregos
 {
-    enum : uint { spellArcaneVacuum = 21147, spellMarkOfFrostAura = 23184, spellManaStorm = 21097, spellChill = 21098,
-        spellFrostBreath = 21099, spellReflect = 22067, spellCleave = 19983 }
-    enum int sayTeleport = -1000100;
+    enum : uint { spellArcaneVacuum = 21_147, spellMarkOfFrostAura = 23_184, spellManaStorm = 21_097,
+        spellChill = 21_098,
+        spellFrostBreath = 21_099, spellReflect = 22_067, spellCleave = 19_983 }
+    enum int sayTeleport = -1_000_100;
 
     enum Step : ubyte { manaStorm, chill, frostBreath, teleport, reflect, cleave }
     Schedule!Step steps;
@@ -466,7 +469,7 @@ struct SouthfuryMoonstone
 
     void on(ref GameObjectContext it, const ref ObjectUsed e)
     {
-        if (const r = it.summon(rizzle, it.location))
+        if (const r = it.summon(rizzle, it.location, 10 * 60_000)) // (a swim of some minutes; uncaught, she gets away)
             it.castSpell(r, blackjack, e.player);
     }
 }

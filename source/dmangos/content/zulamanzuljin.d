@@ -39,33 +39,33 @@ private struct Stolen
 /// By class (CMaNGOS-tbc's table; death knights are not of 2.4.3).
 private immutable Stolen[3][12] stolen = [
     [Stolen.init, Stolen.init, Stolen.init],
-    [Stolen(43443, Steal.self, 7000, 15_000), Stolen(43442, Steal.self, 7000, 15_000), // warrior
-     Stolen(43441, Steal.victim, 6000, 15_000)],
-    [Stolen(43429, Steal.self, 13_000, 30_000), Stolen(43451, Steal.friendly, 10_000, 12_000), // paladin
-     Stolen(43430, Steal.self, 13_000, 30_000)],
-    [Stolen(43444, Steal.self, uint.max, 30_000), Stolen(43447, Steal.self, uint.max, 30_000), // hunter
-     Stolen(43449, Steal.self, uint.max, 30_000)],
-    [Stolen(39665, Steal.victim, 6000, 15_000), Stolen(43547, Steal.self, 0, 30_000), // rogue
-     Stolen(43433, Steal.notVictim, 7000, 15_000)],
-    [Stolen(43550, Steal.self, 11_000, 12_000), Stolen(41372, Steal.friendly, 10_000, 12_000), // priest
-     Stolen(43432, Steal.random, 12_000, 12_000)],
+    [Stolen(43_443, Steal.self, 7000, 15_000), Stolen(43_442, Steal.self, 7000, 15_000), // warrior
+     Stolen(43_441, Steal.victim, 6000, 15_000)],
+    [Stolen(43_429, Steal.self, 13_000, 30_000), Stolen(43_451, Steal.friendly, 10_000, 12_000), // paladin
+     Stolen(43_430, Steal.self, 13_000, 30_000)],
+    [Stolen(43_444, Steal.self, uint.max, 30_000), Stolen(43_447, Steal.self, uint.max, 30_000), // hunter
+     Stolen(43_449, Steal.self, uint.max, 30_000)],
+    [Stolen(39_665, Steal.victim, 6000, 15_000), Stolen(43_547, Steal.self, 0, 30_000), // rogue
+     Stolen(43_433, Steal.notVictim, 7000, 15_000)],
+    [Stolen(43_550, Steal.self, 11_000, 12_000), Stolen(41_372, Steal.friendly, 10_000, 12_000), // priest
+     Stolen(43_432, Steal.random, 12_000, 12_000)],
     [Stolen.init, Stolen.init, Stolen.init],
-    [Stolen(43436, Steal.self, 12_000, 30_000), Stolen(43435, Steal.random, 11_000, 12_000), // shaman
-     Stolen(43548, Steal.friendly, 10_000, 12_000)],
-    [Stolen(43426, Steal.self, 2000, 10_000), Stolen(43427, Steal.random, 2000, 10_000), // mage
-     Stolen(43428, Steal.random, 2000, 4000)],
-    [Stolen(43439, Steal.random, 11_000, 11_000), Stolen(43440, Steal.random, 6000, 5000), // warlock
-     Stolen(35183, Steal.random, 10_000, 11_000)],
+    [Stolen(43_436, Steal.self, 12_000, 30_000), Stolen(43_435, Steal.random, 11_000, 12_000), // shaman
+     Stolen(43_548, Steal.friendly, 10_000, 12_000)],
+    [Stolen(43_426, Steal.self, 2000, 10_000), Stolen(43_427, Steal.random, 2000, 10_000), // mage
+     Stolen(43_428, Steal.random, 2000, 4000)],
+    [Stolen(43_439, Steal.random, 11_000, 11_000), Stolen(43_440, Steal.random, 6000, 5000), // warlock
+     Stolen(35_183, Steal.random, 10_000, 11_000)],
     [Stolen.init, Stolen.init, Stolen.init],
-    [Stolen(43421, Steal.friendly, 10_000, 12_000), Stolen(43420, Steal.self, 0, 40_000), // druid
-     Stolen(43545, Steal.random, 4000, 4000)],
+    [Stolen(43_421, Steal.friendly, 10_000, 12_000), Stolen(43_420, Steal.self, 0, 40_000), // druid
+     Stolen(43_545, Steal.random, 4000, 4000)],
 ];
 
 @creature("boss_malacrass")
 struct Malacrass
 {
     static immutable Ability[] abilities = [
-        { label: "drainPower", spell: 44131, aim: Aim.self, first: span(0), every: span(30_000), say: 23596,
+        { label: "drainPower", spell: 44_131, aim: Aim.self, first: span(0), every: span(30_000), say: 23_596,
           when: healthBelow(80) },
     ];
     Abilities!abilities casts;
@@ -76,7 +76,7 @@ struct Malacrass
 
     void on(ref CreatureContext me, const ref EnteredCombat e)
     {
-        me.sayText(23591); // "Da shadow gonna fall on you...."
+        me.sayText(23_591); // "Da shadow gonna fall on you...."
         steps.after(Step.bolts, 30.seconds);
         steps.after(Step.leash, 1.seconds);
     }
@@ -90,26 +90,26 @@ struct Malacrass
     void on(ref CreatureContext me, const ref KilledUnit e)
     {
         if (e.victim.isPlayer)
-            me.sayText(me.random(2) ? 23594 : 23593); // "Dis a nightmare ...", "Azzaga choogo zinn!"
+            me.sayText(me.random(2) ? 23_594 : 23_593); // "Dis a nightmare ...", "Azzaga choogo zinn!"
     }
 
-    void on(ref CreatureContext me, const ref Died e) { me.sayText(23601); } // "Dis not... da end for me!"
+    void on(ref CreatureContext me, const ref Died e) { me.sayText(23_601); } // "Dis not... da end for me!"
 
     void on(ref CreatureContext me, const ref Signal e)
     {
-        static immutable uint[3] words = [23598, 23599, 23600]; // "It not gonna make no difference." ...
+        static immutable uint[3] words = [23_598, 23_599, 23_600]; // "It not gonna make no difference." ...
         if (e.id == addDied)
             me.sayText(words[me.random(3)]);
     }
 
     void on(ref CreatureContext me, const ref CreatureCastFinished e)
     {
-        if (e.spell != 43498) // Siphon Soul: a player's soul, his class's spells
+        if (e.spell != 43_498) // Siphon Soul: a player's soul, his class's spells
             return;
         const who = me.selectTarget(Pick.random, PickFilter.player);
         if (!who)
             return;
-        me.castSpell(43501, who, triggered: true); // Siphon Soul (its channel)
+        me.castSpell(43_501, who, triggered: true); // Siphon Soul (its channel)
         soulClass = me.classOf(who);
         if (soulClass >= stolen.length || !stolen[soulClass][0].spell)
             return;
@@ -126,9 +126,9 @@ struct Malacrass
         final switch (step)
         {
         case Step.bolts:
-            if (me.castSelf(43383) == ActionResult.ok) // Spirit Bolts
+            if (me.castSelf(43_383) == ActionResult.ok) // Spirit Bolts
             {
-                me.sayText(23597); // "Your soul gonna bleed!"
+                me.sayText(23_597); // "Your soul gonna bleed!"
                 foreach (s; Step.steal0 .. Step.leash)
                     steps.cancel(s);
                 steps.after(Step.siphon, 10.seconds);
@@ -137,8 +137,8 @@ struct Malacrass
                 steps.after(Step.bolts, 1.seconds);
             break;
         case Step.siphon:
-            if (me.castSelf(43498, triggered: true) == ActionResult.ok)
-                me.sayText(23595); // "Your will belong ta me now!"
+            if (me.castSelf(43_498, triggered: true) == ActionResult.ok)
+                me.sayText(23_595); // "Your will belong ta me now!"
             steps.after(Step.bolts, 30.seconds);
             break;
         case Step.steal0, Step.steal1, Step.steal2:
@@ -176,7 +176,7 @@ struct Malacrass
     {
         EntityRef best = me.self;
         uint lowest = me.healthPercentOf(me.self);
-        foreach (entry; 24240 .. 24248)
+        foreach (entry; 24_240 .. 24_248)
         {
             EntityRef[2] found;
             foreach (one; found[0 .. me.creaturesNearby(entry, 50, found[])])
@@ -192,7 +192,7 @@ struct Malacrass
 
 // Zul'jin ------------------------------------------------------------------------------------------------------------
 
-private enum uint featherVortex = 24136;
+private enum uint featherVortex = 24_136;
 
 /// His shapes after the troll: their spells, his words, his emote, the spirit he drains.
 private struct Shape
@@ -201,10 +201,10 @@ private struct Shape
 }
 
 private immutable Shape[5] shapes = [Shape.init,
-    Shape(42594, 23175, 22410, 23878), // bear
-    Shape(42606, 23176, 22432, 23880), // eagle
-    Shape(42607, 23177, 22433, 23877), // lynx
-    Shape(42608, 23178, 22435, 23879), // dragonhawk
+    Shape(42_594, 23_175, 22_410, 23_878), // bear
+    Shape(42_606, 23_176, 22_432, 23_880), // eagle
+    Shape(42_607, 23_177, 22_433, 23_877), // lynx
+    Shape(42_608, 23_178, 22_435, 23_879), // dragonhawk
 ];
 private immutable Location zuljinMiddle = Location(120.172f, 706.444f, 45.11137f);
 
@@ -214,23 +214,23 @@ struct Zuljin
     enum Phase : ubyte { troll, bear, eagle, lynx, dragonhawk }
     Phases!Phase phase;
     static immutable Ability[] abilities = [
-        { label: "whirlwind", spell: 17207, aim: Aim.self, first: span(7000), every: span(15_000, 20_000),
+        { label: "whirlwind", spell: 17_207, aim: Aim.self, first: span(7000), every: span(15_000, 20_000),
           phases: inPhases(Phase.troll), when: check("fighting") },
-        { label: "grievousThrow", spell: 43093, aim: Aim.randomPlayer, first: span(8000), every: span(10_000),
+        { label: "grievousThrow", spell: 43_093, aim: Aim.randomPlayer, first: span(8000), every: span(10_000),
           phases: inPhases(Phase.troll), when: check("fighting") },
-        { label: "creepingParalysis", spell: 43095, aim: Aim.self, first: span(0), every: span(27_000),
+        { label: "creepingParalysis", spell: 43_095, aim: Aim.self, first: span(0), every: span(27_000),
           phases: inPhases(Phase.bear), when: check("fighting") },
-        { label: "overpower", spell: 43456, aim: Aim.victim, first: span(5000), every: span(12_000, 16_000),
+        { label: "overpower", spell: 43_456, aim: Aim.victim, first: span(5000), every: span(12_000, 16_000),
           phases: inPhases(Phase.bear), when: check("fighting") },
-        { label: "clawRage", spell: 42583, aim: Aim.randomPlayerNotVictim, first: span(5000),
+        { label: "clawRage", spell: 42_583, aim: Aim.randomPlayerNotVictim, first: span(5000),
           every: span(15_000, 20_000), phases: inPhases(Phase.lynx), when: check("fighting") },
-        { label: "lynxRush", spell: 43152, aim: Aim.self, first: span(15_000), every: span(20_000, 25_000),
+        { label: "lynxRush", spell: 43_152, aim: Aim.self, first: span(15_000), every: span(20_000, 25_000),
           phases: inPhases(Phase.lynx), when: check("fighting") },
-        { label: "flameWhirl", spell: 43213, aim: Aim.self, first: span(7000), every: span(15_000),
+        { label: "flameWhirl", spell: 43_213, aim: Aim.self, first: span(7000), every: span(15_000),
           phases: inPhases(Phase.dragonhawk), when: check("fighting") },
-        { label: "pillarOfFire", spell: 43216, aim: Aim.randomPlayer, first: span(7000), every: span(10_000),
+        { label: "pillarOfFire", spell: 43_216, aim: Aim.randomPlayer, first: span(7000), every: span(10_000),
           phases: inPhases(Phase.dragonhawk), when: check("fighting") },
-        { label: "flameBreath", spell: 43215, aim: Aim.victim, first: span(15_000), every: span(15_000),
+        { label: "flameBreath", spell: 43_215, aim: Aim.victim, first: span(15_000), every: span(15_000),
           phases: inPhases(Phase.dragonhawk), when: check("fighting") },
     ];
     Abilities!abilities casts;
@@ -246,7 +246,7 @@ struct Zuljin
 
     void on(ref CreatureContext me, const ref EnteredCombat e)
     {
-        me.say(-1568057); // "Nobody badduh dan me!"
+        me.say(-1_568_057); // "Nobody badduh dan me!"
         steps.after(Step.leash, 1.seconds);
     }
 
@@ -261,7 +261,7 @@ struct Zuljin
         dropVortices(me);
         foreach (shape; shapes[1 .. $])
             if (const spirit = me.creatureNearby(shape.spirit, 100))
-                me.removeAura(spirit, 42520);
+                me.removeAura(spirit, 42_520);
         steps.clear();
     }
 
@@ -275,18 +275,18 @@ struct Zuljin
     void on(ref CreatureContext me, const ref KilledUnit e)
     {
         if (e.victim.isPlayer)
-            me.sayText(me.random(2) ? 23182 : 23181); // "Da Amani di chuka!", "Lot more going to fall like you."
+            me.sayText(me.random(2) ? 23_182 : 23_181); // "Da Amani di chuka!", "Lot more going to fall like you."
     }
 
     void on(ref CreatureContext me, const ref Died e)
     {
-        me.sayText(23183); // "Mebbe me fall... but da Amani empire... never going to die."
-        me.castSelf(42567, triggered: true); // Cosmetic Incinerate Blue: at the spirits
+        me.sayText(23_183); // "Mebbe me fall... but da Amani empire... never going to die."
+        me.castSelf(42_567, triggered: true); // Cosmetic Incinerate Blue: at the spirits
         foreach (shape; shapes[1 .. $])
             if (const spirit = me.creatureNearby(shape.spirit, 100))
             {
-                me.sayAs(spirit, 23604); // "%s shimmers and begins to fade away..."
-                me.removeAura(spirit, 42520);
+                me.sayAs(spirit, 23_604); // "%s shimmers and begins to fade away..."
+                me.removeAura(spirit, 42_520);
             }
         dropVortices(me);
     }
@@ -295,7 +295,7 @@ struct Zuljin
     {
         if (changing || phase == Phase.dragonhawk || e.after >= nextAt)
             return;
-        if (me.hasAura(me.self, 43152) || me.hasAura(me.self, 43149)) // in Lynx Rush or Claw Rage
+        if (me.hasAura(me.self, 43_152) || me.hasAura(me.self, 43_149)) // in Lynx Rush or Claw Rage
             return;
         change(me);
     }
@@ -307,7 +307,7 @@ struct Zuljin
         nextAt -= 20;
         if (phase == Phase.eagle)
         {
-            me.removeAura(me.self, 43983);
+            me.removeAura(me.self, 43_983);
             dropVortices(me);
             me.unitFlags(UnitFlag.stunned, set: false);
         }
@@ -320,7 +320,7 @@ struct Zuljin
             if (const spirit = me.creatureNearby(shapes[phase.now].spirit, 100))
             {
                 me.interrupt(spirit);
-                me.castAs(spirit, 42520, spirit, triggered: true); // Spirit Drained
+                me.castAs(spirit, 42_520, spirit, triggered: true); // Spirit Drained
             }
         }
         me.moveNow(zuljinMiddle, 1, run: true);
@@ -334,7 +334,7 @@ struct Zuljin
         if (const spirit = me.creatureNearby(shapes[phase.now].spirit, 100))
         {
             me.face(spirit);
-            me.castAs(spirit, 42542, me.self, triggered: true); // Spirit Drain
+            me.castAs(spirit, 42_542, me.self, triggered: true); // Spirit Drain
         }
         else
             steps.after(Step.shape, 3.seconds);
@@ -342,7 +342,7 @@ struct Zuljin
 
     void on(ref CreatureContext me, const ref SpellHit e)
     {
-        if (e.spell == 42542 && changing) // the spirit's essence
+        if (e.spell == 42_542 && changing) // the spirit's essence
         {
             me.sayText(shapes[phase.now].emote);
             steps.after(Step.shape, 3.seconds);
@@ -355,7 +355,7 @@ struct Zuljin
         me.castSelf(shapes[phase.now].spell, triggered: true);
         if (phase == Phase.eagle)
         {
-            me.castSelf(43983, triggered: true); // Energy Storm
+            me.castSelf(43_983, triggered: true); // Energy Storm
             Location at;
             me.locationOf(me.self, at);
             foreach (i, ref one; vortices) // Summon Cyclone: four Feather Vortices about him
@@ -380,7 +380,7 @@ struct Zuljin
 
     void on(ref CreatureContext me, const ref CreatureCastFinished e)
     {
-        if (e.spell == 43152) // Lynx Rush: ten charges in all
+        if (e.spell == 43_152) // Lynx Rush: ten charges in all
         {
             rushes = 0;
             steps.after(Step.rush, 1200.msecs);
@@ -394,10 +394,10 @@ struct Zuljin
         case Step.shape: return takeShape(me);
         case Step.rush:
             if (const who = me.selectTarget(Pick.random, PickFilter.player))
-                me.castSpell(43153, who, triggered: true); // Lynx Rush (a charge)
+                me.castSpell(43_153, who, triggered: true); // Lynx Rush (a charge)
             if (++rushes < 9)
                 return cast(void) steps.after(Step.rush, 1200.msecs);
-            me.removeAura(me.self, 43152);
+            me.removeAura(me.self, 43_152);
             break;
         case Step.leash:
             Location at;
@@ -419,7 +419,7 @@ struct FeatherVortex
     void on(ref CreatureContext me, const ref Spawned e)
     {
         me.melee(on: false);
-        me.castSelf(24780, triggered: true); // Dream Fog
+        me.castSelf(24_780, triggered: true); // Dream Fog
         me.zoneCombat();
         steps.after(Step.cyclone, 1500.msecs);
     }
@@ -428,9 +428,9 @@ struct FeatherVortex
     {
         if (step == Step.cyclone)
         {
-            me.castSelf(43119, triggered: true); // Cyclone Visual
-            me.castSelf(43120, triggered: true); // Cyclone
-            me.castSelf(43457, triggered: true); // Ball of Energy
+            me.castSelf(43_119, triggered: true); // Cyclone Visual
+            me.castSelf(43_120, triggered: true); // Cyclone
+            me.castSelf(43_457, triggered: true); // Ball of Energy
         }
         if (const who = me.selectTarget(Pick.random, PickFilter.player))
         {
@@ -449,7 +449,7 @@ struct ColumnOfFire
     {
         me.combatMovement(on: false);
         me.reactState(Reaction.passive);
-        me.castSelf(43218, triggered: true); // Pillar of Fire (its burning)
-        me.castSelf(40031, triggered: true); // Birth
+        me.castSelf(43_218, triggered: true); // Pillar of Fire (its burning)
+        me.castSelf(40_031, triggered: true); // Birth
     }
 }

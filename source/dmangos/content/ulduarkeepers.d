@@ -7,7 +7,8 @@ import dmangos.scripting;
 static if (isWotlk)
 {
     import dmangos.content.ulduarhodir : hodirEntry, hodirState, hodirRare, prepareHodir;
-    import dmangos.content.ulduarthorim : thorimEntry, colossusEntry, giantEntry, thorimState, corridorState, thorimHard,
+    import dmangos.content.ulduarthorim : thorimEntry, colossusEntry, giantEntry, thorimState, corridorState,
+        thorimHard,
         thorimLever, thorimFaction;
     import dmangos.content.ulduarfreya : freyaEntry, freyaState, killedElders, freyaHard, elders;
     import dmangos.content.ulduarmimiron : mimironEntry, mimironState, mimironHard;
@@ -36,11 +37,16 @@ static if (isWotlk)
         @transient bool leverPulled;
         @transient ubyte gauntletClears;
 
-        void restored()
+        void restored(ref InstanceContext copy)
         {
             foreach (i; 0 .. keeperEntries.length)
                 if (cleared & (1u << i))
                     encounters[i] = EncounterState.done;
+            if (encounters[1] != EncounterState.done) // the way to Thorim is fought from its start
+            {
+                copy.respawnKilled(colossusEntry);
+                copy.respawnKilled(giantEntry);
+            }
         }
 
         void playerEntered(ref InstanceContext copy, const ref PlayerEntered e)

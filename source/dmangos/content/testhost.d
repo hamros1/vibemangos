@@ -92,7 +92,11 @@ final class TestCreature : CreatureHost
         return EntityRef(0xF130_0000_0000_0000 | (ulong(entry) << 24) | ++summons);
     }
     void hostDespawn(uint) { note("despawn"); }
-    ActionResult hostSignal(EntityRef to, uint id, int) { note("signal", to.entry, tagName(id)); return ActionResult.ok; }
+    ActionResult hostSignal(EntityRef to, uint id, int)
+    {
+        note("signal", to.entry, tagName(id));
+        return ActionResult.ok;
+    }
     void hostSignalDungeon(uint, int) {}
     void hostLog(string) {}
     void hostMoveTo(Location, uint point, bool run) { walking = true; lastPoint = point; }
@@ -142,7 +146,11 @@ final class TestCreature : CreatureHost
         note("attack", attacker == me ? 0 : attacker.entry, target == player ? 0 : target.entry);
         return ActionResult.ok;
     }
-    ActionResult hostMoveOther(EntityRef c, Location, uint point, bool) { note("move other", c.entry, point); return ActionResult.ok; }
+    ActionResult hostMoveOther(EntityRef c, Location, uint point, bool)
+    {
+        note("move other", c.entry, point);
+        return ActionResult.ok;
+    }
     void hostFace(EntityRef) { note("face"); }
     void hostSheath(Sheath s) { note("sheath", cast(uint) s); }
     void hostMount(uint display) { note("mount", display); }
@@ -169,10 +177,26 @@ final class TestCreature : CreatureHost
     void hostRelay(int id, EntityRef) { note("relay", id); }
     void hostKillCredit(EntityRef, uint entry) { note("credit", entry); }
     ActionResult hostFactionOf(EntityRef c, uint f) { note("faction of", c.entry, f); return ActionResult.ok; }
-    ActionResult hostUnitFlagsOf(EntityRef c, uint flags, bool) { note("flags of", c.entry, flags); return ActionResult.ok; }
-    ActionResult hostStandStateOf(EntityRef c, StandState s) { note("stand of", c.entry, cast(uint) s); return ActionResult.ok; }
-    ActionResult hostWalkPathOf(EntityRef c, uint path, bool) { note("path of", c.entry, path); return ActionResult.ok; }
-    ActionResult hostFollowOf(EntityRef c, EntityRef, float, float) { note("follow of", c.entry); return ActionResult.ok; }
+    ActionResult hostUnitFlagsOf(EntityRef c, uint flags, bool)
+    {
+        note("flags of", c.entry, flags);
+        return ActionResult.ok;
+    }
+    ActionResult hostStandStateOf(EntityRef c, StandState s)
+    {
+        note("stand of", c.entry, cast(uint) s);
+        return ActionResult.ok;
+    }
+    ActionResult hostWalkPathOf(EntityRef c, uint path, bool)
+    {
+        note("path of", c.entry, path);
+        return ActionResult.ok;
+    }
+    ActionResult hostFollowOf(EntityRef c, EntityRef, float, float)
+    {
+        note("follow of", c.entry);
+        return ActionResult.ok;
+    }
     size_t hostPlayersNearby(float, EntityRef[]) { return 0; }
     void hostWalkTablePath(uint path, bool) { note("table path", path); }
     void hostWalkScriptPath(uint path, bool) { note("script path", path); }
@@ -190,10 +214,16 @@ final class TestCreature : CreatureHost
     }
     ActionResult hostPausePathOf(EntityRef c, bool paused) { note("pause", c.entry, paused); return ActionResult.ok; }
     void hostFollow(EntityRef leader, float, float) { note(leader ? "follow" : "unfollow"); }
-    ActionResult hostCastAs(EntityRef c, uint spell, EntityRef, bool) { note("cast as", c.entry, spell); return ActionResult.ok; }
+    ActionResult hostCastAs(EntityRef c, uint spell, EntityRef, bool)
+    {
+        note("cast as", c.entry, spell);
+        return ActionResult.ok;
+    }
     ActionResult hostObjectUsable(EntityRef, bool) { return ActionResult.ok; }
     uint hostEntryOf(EntityRef who) { return who.entry; }
     void hostGroupQuestEvent(EntityRef, uint quest) { note("group event", quest); }
+    bool hostGroupNear(EntityRef, float) { return false; }
+    EntityRef hostOwnerOfUnit(EntityRef) { return EntityRef.init; }
     bool hostSpellDestination(uint, out Location) { return false; }
     bool hostLocationOf(EntityRef who, out Location at)
     {

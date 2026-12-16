@@ -142,7 +142,7 @@ static if (isWotlk)
             foreach (player; players[0 .. copy.players(players[])])
             {
                 Location at;
-                if (copy.alive(player) && copy.locationOf(player, at) && origin.distanceSq(at) < 3_600
+                if (copy.alive(player) && copy.locationOf(player, at) && origin.distanceSq(at) < 3600
                     && !behindRock(copy, origin, at))
                     copy.castSpell(giant, copy.difficulty ? 70_336 : 68_786, player);
             }

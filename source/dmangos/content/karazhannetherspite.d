@@ -26,8 +26,8 @@ import dmangos.scripting;
 
 enum : uint
 {
-    netherspite = 15689,
-    serenityPortal = 17367, dominancePortal = 17368, perseverencePortal = 17369,
+    netherspite = 15_689,
+    serenityPortal = 17_367, dominancePortal = 17_368, perseverencePortal = 17_369,
 }
 
 /// Each portal's spells, by colour: red (Perseverence), green (Serenity), blue (Dominance).
@@ -37,9 +37,9 @@ private struct Colour
 }
 
 private immutable Colour[3] colours = [
-    Colour(perseverencePortal, 30487, 30421, 30466, 30400, 30465, 38637),
-    Colour(serenityPortal, 30490, 30422, 30467, 30401, 30464, 38638),
-    Colour(dominancePortal, 30491, 30423, 30468, 30402, 30463, 38639),
+    Colour(perseverencePortal, 30_487, 30_421, 30_466, 30_400, 30_465, 38_637),
+    Colour(serenityPortal, 30_490, 30_422, 30_467, 30_401, 30_464, 38_638),
+    Colour(dominancePortal, 30_491, 30_423, 30_468, 30_402, 30_463, 38_639),
 ];
 
 /// Where the portals stand (CMaNGOS's `aPortalCoordinates`).
@@ -57,14 +57,14 @@ struct Netherspite
     ];
     Phases!(Phase, moves) phase;
     static immutable Ability[] abilities = [
-        { label: "empowerment", spell: 38549, aim: Aim.self, first: span(10_000), phases: inPhases(Phase.portals) },
-        { label: "voidZone", spell: 37063, aim: Aim.randomPlayer, first: span(15_000), every: span(15_000),
+        { label: "empowerment", spell: 38_549, aim: Aim.self, first: span(10_000), phases: inPhases(Phase.portals) },
+        { label: "voidZone", spell: 37_063, aim: Aim.randomPlayer, first: span(15_000), every: span(15_000),
           phases: inPhases(Phase.portals) },
-        { label: "netherbreath", spell: 38523, aim: Aim.randomPlayer, first: span(5000), every: span(6000),
+        { label: "netherbreath", spell: 38_523, aim: Aim.randomPlayer, first: span(5000), every: span(6000),
           phases: inPhases(Phase.banished) },
-        { label: "dummyNuke", spell: 21912, aim: Aim.randomPlayer, first: span(6000), every: span(2000),
+        { label: "dummyNuke", spell: 21_912, aim: Aim.randomPlayer, first: span(6000), every: span(2000),
           phases: inPhases(Phase.banished) },
-        { label: "infusion", spell: 38688, aim: Aim.self, first: span(540_000) },
+        { label: "infusion", spell: 38_688, aim: Aim.self, first: span(540_000) },
     ];
     Abilities!abilities casts;
     // own timers: the beams, every second from ten seconds into each minute of portals (no passive aura of the
@@ -85,20 +85,20 @@ struct Netherspite
 
     void on(ref CreatureContext me, const ref EnteredCombat e)
     {
-        me.castSelf(30522, triggered: true); // Nether Burn
+        me.castSelf(30_522, triggered: true); // Nether Burn
         openPortals(me);
     }
 
     void on(ref CreatureContext me, Entered!(Phase.banished) e)
     {
         closePortals(me);
-        me.castSelf(38542, triggered: true); // Shadowform (banished)
-        me.removeAura(me.self, 38549);         // Empowerment
-        me.removeAura(me.self, 30522);         // Nether Burn
-        me.castSelf(38684, triggered: true); // Netherspite Roar
+        me.castSelf(38_542, triggered: true); // Shadowform (banished)
+        me.removeAura(me.self, 38_549);         // Empowerment
+        me.removeAura(me.self, 30_522);         // Nether Burn
+        me.castSelf(38_684, triggered: true); // Netherspite Roar
         me.combatMovement(on: false);
         me.melee(on: false);
-        me.sayText(19877); // "%s goes into a nether-fed rage!"
+        me.sayText(19_877); // "%s goes into a nether-fed rage!"
         me.resetThreat();
     }
 
@@ -106,12 +106,12 @@ struct Netherspite
     {
         if (!me.inCombat)
             return; // (back to the first phase at a fight's end)
-        me.castSelf(30522, triggered: true);
-        me.removeAura(me.self, 38542);
-        me.castSelf(38684, triggered: true);
+        me.castSelf(30_522, triggered: true);
+        me.removeAura(me.self, 38_542);
+        me.castSelf(38_684, triggered: true);
         me.combatMovement(on: true);
         me.melee(on: true);
-        me.sayText(19880); // "%s cries out in withdrawal, opening gates to the nether."
+        me.sayText(19_880); // "%s cries out in withdrawal, opening gates to the nether."
         me.resetThreat();
         openPortals(me);
     }
@@ -217,15 +217,15 @@ struct Netherspite
 }
 
 /// The beams' buffs (Perseverence, Serenity, Dominance on a player): as one ends, its Nether Exhaustion.
-@spell("spell_nether_portal_buff") @spellIds(30421, 30422, 30423)
+@spell("spell_nether_portal_buff") @spellIds(30_421, 30_422, 30_423)
 struct NetherPortalBuff
 {
     void on(ref SpellContext it, const ref AuraEnded e)
     {
         if (e.effect != 0 || !e.expired || !it.health(e.target))
             return;
-        static immutable uint[3] exhaustion = [38637, 38638, 38639];
-        it.castSpell(e.target, exhaustion[it.spellId - 30421], e.target);
+        static immutable uint[3] exhaustion = [38_637, 38_638, 38_639];
+        it.castSpell(e.target, exhaustion[it.spellId - 30_421], e.target);
     }
 }
 

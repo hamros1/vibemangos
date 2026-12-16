@@ -60,7 +60,7 @@ static if (isWotlk)
             case Step.screech: me.castSelf(sonic[mode], triggered: true); break;
             case Step.fear:
                 me.castSelf(terror, triggered: true);
-                steps.after(Step.blast, 1_500.msecs);
+                steps.after(Step.blast, 1500.msecs);
                 break;
             case Step.blast: me.castSelf(sentinelBlast[mode], triggered: true); break;
             case Step.callDefender:

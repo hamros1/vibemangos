@@ -65,7 +65,7 @@ struct AdyenTheLightwarden
         repentAnswer, faith, meet, kaylaanSteps, hate2, hate3, adyen, clear, empower, slay, kaylaanYes,
         kneel, offer1, offer2, refuse, wrath, turn, raise, lifted, sickening, wrath2, fight, watch,
     }
-    Schedule!(Step, 12) steps;
+    Schedule!Step steps;
     EntityRef player, orelis, karja, kaylaan, ishanah;
     ubyte ishanahPoint;
     bool atSeat, started, over;
@@ -211,7 +211,7 @@ struct AdyenTheLightwarden
             break;
         case Step.slay:
             me.sayOther(s, -1_001_264, player); // "Slay these dogs, Kaylaan! Earn your place in the Burning Legion!"
-            me.setFactionOf(kaylaan, 14);
+            me.setFactionOf(kaylaan, Faction.monster);
             Location at;
             me.attack(kaylaan, me.locationOf(player, at) ? player : me.self);
             const EntityRef[3] team = [me.self, orelis, karja];
@@ -328,7 +328,7 @@ struct AdyenTheLightwarden
 
     private void leave(ref CreatureContext me, uint ms)
     {
-        const EntityRef[3] others = [orelis, karja, ishanah];
+        const EntityRef[4] others = [orelis, karja, ishanah, kaylaan];
         foreach (who; others)
             if (who)
                 me.despawn(who, ms);

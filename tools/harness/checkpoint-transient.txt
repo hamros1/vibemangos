@@ -19,7 +19,7 @@ ruinsofahnqiraj.d: npcLarva: Ayamiss's larva, of seconds, for the one sacrificed
 ruinsofahnqiraj.d: npcManaFiend: Moam's fight is not kept across a crash: it starts over, his mana fiends with it
 ruinsofahnqiraj.d: npcSandVortex: Ossirian's fight is not kept across a crash: it starts over, his vortexes with it
 ruinsofahnqiraj.d: npcSwarmer: Ayamiss's swarmers, summoned again on her timer
-templeofahnqiraj.d: npcDirtMound: Ouro's mounds live 30 s, while he is down; a crash then loses those (not covered by aq40-ouro-recovery, which crashes after his rise)
+templeofahnqiraj_ouro.d: npcDirtMound: Ouro's mounds live 30 s, while he is down; a crash then loses those (not covered by aq40-ouro-recovery, which crashes after his rise)
 templeofahnqiraj.d: npcGlobOfViscidus: by design: after a crash Viscidus rises and the lost globs count as come back (aq40-viscidus-recovery)
 templeofahnqiraj.d: npcSkeram: Skeram's images: gone at his next split anyway
 templeofahnqiraj.d: npcSpawnOfFankriss: Fankriss's fight is not kept across a crash: it starts over, his spawn with it

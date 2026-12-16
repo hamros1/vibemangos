@@ -577,7 +577,7 @@ struct MaxxAMillion
         walking = false;
         steps.clear();
         me.follow(EntityRef.init); // (his walk stops)
-        me.setFaction(35);
+        me.setFaction(Faction.friendly);
         me.unitFlags(UnitFlag.immuneToPlayer | UnitFlag.immuneToNpc, set: false);
         me.restoreNpcFlags();
         me.emoteState(64);
@@ -618,7 +618,7 @@ struct Zeppit
 struct ProtectorateDemolitionist
 {
     enum uint quest = 10_406, mark = 35_679;
-    Escort escort;
+    Escort escort = { despawnAfterMs: 1000 };
     static immutable Area[] areas = [around("player", 10)];
     Watched!areas watched;
     // own timers: the disruptor's planting (the archon, the stalkers, done) and his going (CMaNGOS-tbc's).
@@ -727,7 +727,7 @@ struct CapturedVanguard
         { label: "hamstring", spell: 31_553, aim: Aim.victim, first: span(8000, 13_000), every: span(10_000, 16_000) },
     ];
     Abilities!abilities casts;
-    Escort escort;
+    Escort escort = { despawnAfterMs: 1000 };
     bool offerQuest;
 
     void on(ref CreatureContext me, const ref Spawned e)
@@ -919,7 +919,7 @@ struct NexusKingSalhadaar
                 return me.despawn();
             woken = true;
             me.castSelf(overspark, triggered: true);
-            me.setFaction(14);
+            me.setFaction(Faction.monster);
             me.unitFlags(UnitFlag.uninteractible, set: false);
             me.attack(near[0]);
             break;
@@ -1076,8 +1076,8 @@ struct ScrapReaver
 
 /**
  * The Scrapped Fel Reaver: its heart started by the Fel Zapper, it stands and takes its blows while a Zaxxis
- * Ambusher comes every 20 seconds from one of four places (one alive from each at a time), for four minutes and on
- * till its fight ends.
+ * Ambusher comes every 20 seconds from one of four places (one alive from each at a time) at the players about it, for
+ * four minutes and on till its fight ends.
  */
 @creature("npc_scrapped_fel_reaver")
 struct ScrappedFelReaver
@@ -1152,9 +1152,16 @@ struct ScrappedFelReaver
                 continue;
             if (e.point == 1)
                 me.moveCreature(a, to[i], 2, run: true);
-            else if (const target = me.victim ? me.victim : me.selectTarget(Pick.topThreat))
+            else if (const target = me.playerNearby(50)) // (it fights nobody itself: no victim, no threat)
                 me.attack(a, target);
         }
+    }
+
+    void on(ref CreatureContext me, const ref SummonedDied e)
+    {
+        foreach (ref a; ambushers)
+            if (a == e.summoned) // (dead, or its time up)
+                a = EntityRef.init;
     }
 
     void on(ref CreatureContext me, const ref Died e)

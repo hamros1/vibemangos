@@ -6,6 +6,7 @@
  */
 module dmangos.content.worldspells;
 
+import dmangos.clientversion : isTbc;
 import dmangos.scripting;
 
 /// `SpellVisualKit`s of eating and drinking.
@@ -60,7 +61,7 @@ struct HateToHalf
 }
 
 /// Net Guard, triggered by Net (6533), halves the victim's threat on its caster when applied.
-@spell("spell_net_guard") @spellIds(11920)
+@spell("spell_net_guard") @spellIds(11_920)
 struct NetGuard
 {
     void on(ref SpellContext it, const ref AuraApplied e)
@@ -85,7 +86,7 @@ struct RandomAggro
 @spell("spell_arcane_cloaking")
 struct ArcaneCloaking
 {
-    enum uint naxxramasEntryFlagTrigger = 29296;
+    enum uint naxxramasEntryFlagTrigger = 29_296;
 
     void on(ref SpellContext it, const ref EffectHit e)
     {
@@ -101,7 +102,7 @@ struct ArcaneCloaking
 @spell("spell_stoned")
 struct Stoned
 {
-    enum uint awakenVisual = 10254;
+    enum uint awakenVisual = 10_254;
     enum uint flags = UnitFlag.immuneToPlayer | UnitFlag.immuneToNpc | UnitFlag.uninteractible;
 
     void on(ref SpellContext it, const ref AuraApplied e)
@@ -118,7 +119,7 @@ struct Stoned
             return;
         it.castSpell(e.target, awakenVisual, e.target);
         it.rooted(e.target, false);
-        it.unitFlags(e.target, flags, false);
+        it.unitFlags(e.target, flags, set: false);
     }
 }
 
@@ -129,7 +130,7 @@ struct Stoned
 @spell("spell_banish_exile")
 struct BanishExile
 {
-    enum int emoteBanished = -1010004;
+    enum int emoteBanished = -1_010_004;
     enum uint banished = 3617;
 
     static uint exileOf(uint spell)
@@ -173,7 +174,7 @@ struct ScourgeStrike
 @spell("spell_communique_trigger")
 struct CommuniqueTrigger
 {
-    enum uint campToRelay = 28281;
+    enum uint campToRelay = 28_281;
 
     void on(ref SpellContext it, const ref EffectHit e)
     {
@@ -186,7 +187,7 @@ struct CommuniqueTrigger
 @spell("spell_despawner_self")
 struct DespawnerSelf
 {
-    enum uint spiritSpawnOut = 17680;
+    enum uint spiritSpawnOut = 17_680;
 
     void on(ref SpellContext it, const ref EffectHit e)
     {
@@ -205,24 +206,33 @@ struct OrbOfDeception
     /// The bearer's own model, the model it takes.
     static uint modelFor(uint native)
     {
+        static if (isTbc)
+            switch (native)
+            {
+            case 15_476: return 17_829; // blood elf male: a draenei
+            case 15_475: return 17_830; // blood elf female
+            case 16_125: return 17_827; // draenei male: a blood elf
+            case 16_126: return 17_828; // draenei female
+            default: break;
+            }
         switch (native)
         {
-        case 1479: return 10134; // troll female
-        case 1478: return 10135; // troll male
-        case 59: return 10136;   // tauren male
-        case 49: return 10137;   // human male
-        case 50: return 10138;   // human female
-        case 51: return 10139;   // orc male
-        case 52: return 10140;   // orc female
-        case 53: return 10141;   // dwarf male
-        case 54: return 10142;   // dwarf female
-        case 55: return 10143;   // night elf male
-        case 56: return 10144;   // night elf female
-        case 58: return 10145;   // undead female
-        case 57: return 10146;   // undead male
-        case 60: return 10147;   // tauren female
-        case 1563: return 10148; // gnome male
-        case 1564: return 10149; // gnome female
+        case 1479: return 10_134; // troll female
+        case 1478: return 10_135; // troll male
+        case 59: return 10_136;   // tauren male
+        case 49: return 10_137;   // human male
+        case 50: return 10_138;   // human female
+        case 51: return 10_139;   // orc male
+        case 52: return 10_140;   // orc female
+        case 53: return 10_141;   // dwarf male
+        case 54: return 10_142;   // dwarf female
+        case 55: return 10_143;   // night elf male
+        case 56: return 10_144;   // night elf female
+        case 58: return 10_145;   // undead female
+        case 57: return 10_146;   // undead male
+        case 60: return 10_147;   // tauren female
+        case 1563: return 10_148; // gnome male
+        case 1564: return 10_149; // gnome female
         default: return 0;
         }
     }
@@ -242,7 +252,7 @@ struct OrbOfDeception
 @spell("spell_ashbringer_item")
 struct AshbringerItem
 {
-    enum uint effect001 = 28442;
+    enum uint effect001 = 28_442;
 
     void on(ref SpellContext it, const ref AuraApplied e)
     {
@@ -260,7 +270,7 @@ struct AshbringerItem
 /// The surviving avenger of a tribe answers a kinsman's death. The client supplies the death spell
 /// and its area. The recipient, rage and emote mapping is from CMaNGOS, including Stromgarde's use
 /// of Vengeance (8602). Riverpaw Death has no known recipient or rage spell.
-@spell("spell_tribal_death") @spellIds(8603, 8655, 8894, 9144, 15782)
+@spell("spell_tribal_death") @spellIds(8603, 8655, 8894, 9144, 15_782)
 struct TribalDeath
 {
     private struct Response
@@ -276,7 +286,7 @@ struct TribalDeath
         case 8603: return Response(3925, 8602);       // Thistlefur Avenger
         case 8894: return Response(2585, 8602);       // Stromgarde Vindicator
         case 9144: return Response(2287, 8269, true); // Crushridge Warmonger
-        case 15782: return Response(7434, 15716, true); // Frostsaber Pride Watcher
+        case 15_782: return Response(7434, 15_716, true); // Frostsaber Pride Watcher
         default: return Response.init;
         }
     }
@@ -312,8 +322,8 @@ private SpellRule[] worldSpellRules()
     rules ~= SpellRule(17_016, effectRadius: [0, 10, 0]);
 
     // Root rocket spells name and animate a launcher, and spawn the helper that fires the show.
-    foreach (id; [26286u, 26291, 26292, 26294, 26295, 26304, 26325, 26327, 26328, 26329, 26333,
-            26334, 26336, 26337, 26338, 26488, 26490, 26517, 26518, 26519, 26521])
+    foreach (id; [26_286u, 26_291, 26_292, 26_294, 26_295, 26_304, 26_325, 26_327, 26_328, 26_329, 26_333,
+            26_334, 26_336, 26_337, 26_338, 26_488, 26_490, 26_517, 26_518, 26_519, 26_521])
         rules ~= SpellRule(id, usesNamedObject: true, summonAtNamedObject: true);
     addFireworkOffsets(rules);
     return rules;
@@ -328,17 +338,17 @@ private void addFireworkOffsets(ref SpellRule[] rules)
     }
 
     // Child spell names in Spell.dbc identify the direction. CMaNGOS estimates the offsets in yards.
-    offset([26344, 26345, 26346, 26347, 26348, 26349, 26351, 26352, 26353, 26354, 26355, 26356], [0, 0, 3]);
-    offset([26301, 26305, 26309, 26313, 26317, 26321], [0, 0, 2]);
-    offset([26300, 26306, 26310, 26314, 26318, 26322], [0, 2, 5]);
-    offset([26302, 26307, 26311, 26315, 26319, 26323], [3.5f, -1, 5]);
-    offset([26303, 26308, 26312, 26316, 26320, 26324], [-3.5f, -1, 5]);
-    offset([26357, 26358, 26359, 26360, 26361, 26362], [0, 0, 8]);
-    offset([26483, 26491, 26496, 26501, 26506, 26511], [0, 0, 3]);
-    offset([26484, 26492, 26497, 26502, 26507, 26512], [0, 3, 7.5f]);
-    offset([26485, 26493, 26498, 26503, 26508, 26513], [5.5f, -1.5f, 7.5f]);
-    offset([26486, 26494, 26499, 26504, 26509, 26514], [-5.5f, -1.5f, 7.5f]);
-    offset([26487, 26495, 26500, 26505, 26510, 26515], [0, 0, 12]);
+    offset([26_344, 26_345, 26_346, 26_347, 26_348, 26_349, 26_351, 26_352, 26_353, 26_354, 26_355, 26_356], [0, 0, 3]);
+    offset([26_301, 26_305, 26_309, 26_313, 26_317, 26_321], [0, 0, 2]);
+    offset([26_300, 26_306, 26_310, 26_314, 26_318, 26_322], [0, 2, 5]);
+    offset([26_302, 26_307, 26_311, 26_315, 26_319, 26_323], [3.5f, -1, 5]);
+    offset([26_303, 26_308, 26_312, 26_316, 26_320, 26_324], [-3.5f, -1, 5]);
+    offset([26_357, 26_358, 26_359, 26_360, 26_361, 26_362], [0, 0, 8]);
+    offset([26_483, 26_491, 26_496, 26_501, 26_506, 26_511], [0, 0, 3]);
+    offset([26_484, 26_492, 26_497, 26_502, 26_507, 26_512], [0, 3, 7.5f]);
+    offset([26_485, 26_493, 26_498, 26_503, 26_508, 26_513], [5.5f, -1.5f, 7.5f]);
+    offset([26_486, 26_494, 26_499, 26_504, 26_509, 26_514], [-5.5f, -1.5f, 7.5f]);
+    offset([26_487, 26_495, 26_500, 26_505, 26_510, 26_515], [0, 0, 12]);
 }
 
 immutable SpellRule[] spellRules = worldSpellRules();

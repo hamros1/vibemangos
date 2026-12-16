@@ -14,9 +14,11 @@
 ///   Sear, Conflagration at a player not her victim); their shadow and fire marking those struck (Dark Touched,
 ///   Flame Touched), both together their Dark Flame; one dead, the other takes her power (Empower: her sister's
 ///   spell in place of her own) with her words; Enrage at six minutes; their words as a player enters their hall.
-/// (Not done: the fog charm's own healing and speed (45726 is cast: its parts are the spell's), the first twin's lack of
+/// (Not done: the fog charm's own healing and speed (45726 is cast: its parts are the spell's), the first twin's lack
+/// of
 /// loot, Felmyst's landing at her foe's side (at the courtyard's middle). Done in the script, as this engine has it
-/// not: the Demonic Vapors (beside a random player: the forced cast of 45391), the fog's spread from trigger to trigger,
+/// not: the Demonic Vapors (beside a random player: the forced cast of 45391), the fog's spread from trigger to
+/// trigger,
 /// its charm from Felmyst, Encapsulate's stun, the Dark Flame marks
 /// (their proc auras' work: by the spells that land), the Shadow Images.)
 module dmangos.content.sunwellfelmyst;
@@ -44,14 +46,14 @@ struct Felmyst
     enum Phase : ubyte { ground, air }
     Phases!Phase phase;
     static immutable Ability[] abilities = [
-        { label: "berserk", spell: 26662, aim: Aim.self, first: span(600_000), say: 25642 },
-        { label: "encapsulate", spell: 45661, aim: Aim.randomPlayer, first: span(20_000, 30_000),
+        { label: "berserk", spell: 26_662, aim: Aim.self, first: span(600_000), say: 25_642 },
+        { label: "encapsulate", spell: 45_661, aim: Aim.randomPlayer, first: span(20_000, 30_000),
           every: span(30_000, 45_000), phases: inPhases(Phase.ground) },
-        { label: "corrosion", spell: 45866, aim: Aim.victim, first: span(13_000, 16_000), every: span(32_000, 40_000),
-          say: 25638, phases: inPhases(Phase.ground) },
-        { label: "cleave", spell: 19983, aim: Aim.victim, first: span(5000, 14_000), every: span(15_000, 29_000),
+        { label: "corrosion", spell: 45_866, aim: Aim.victim, first: span(13_000, 16_000), every: span(32_000, 40_000),
+          say: 25_638, phases: inPhases(Phase.ground) },
+        { label: "cleave", spell: 19_983, aim: Aim.victim, first: span(5000, 14_000), every: span(15_000, 29_000),
           phases: inPhases(Phase.ground) },
-        { label: "gasNova", spell: 45855, aim: Aim.self, first: span(18_000, 20_000), every: span(22_000, 27_000),
+        { label: "gasNova", spell: 45_855, aim: Aim.self, first: span(18_000, 20_000), every: span(22_000, 27_000),
           phases: inPhases(Phase.ground) },
     ];
     Abilities!abilities casts;
@@ -81,7 +83,7 @@ struct Felmyst
 
     private void prepare(ref CreatureContext me)
     {
-        me.castSelf(45068, triggered: true); // Felblaze Visual
+        me.castSelf(45_068, triggered: true); // Felblaze Visual
         me.combatMovement(on: false);
         me.melee(on: false);
         me.deathPrevention(on: false);
@@ -98,21 +100,23 @@ struct Felmyst
     void on(ref CreatureContext me, const ref EnteredCombat e)
     {
         phase.go(this, me, Phase.ground);
-        me.castSelf(45918, triggered: true); // Soul Sever
+        me.castSelf(45_918, triggered: true); // Soul Sever
         me.moveNow(Location(1483.703f, 623.2387f, 28.17801f), 8, run: true);
     }
 
-    void on(ref CreatureContext me, const ref KilledUnit e) { killed(me, e, 25640, 25641); }
+    void on(ref CreatureContext me, const ref KilledUnit e) { killed(me, e, 25_640, 25_641); }
     void on(ref CreatureContext me, const ref Died e)
     {
-        me.say(-1580042); // "Kil'jaeden will... prevail!"
+        me.say(-1_580_042); // "Kil'jaeden will... prevail!"
         dropFog(me);
+        endVapors(me);
         steps.clear();
     }
 
     void on(ref CreatureContext me, const ref Evaded e)
     {
         dropFog(me);
+        endVapors(me);
         steps.clear();
     }
 
@@ -139,11 +143,11 @@ struct Felmyst
             if (breaths == 3)
                 return me.moveNow(landPlaces[side], 3, run: true);
             ++breaths;
-            me.say(-1580107); // "%s takes a deep breath."
+            me.say(-1_580_107); // "%s takes a deep breath."
             steps.after(Step.breath, 4.seconds);
             break;
         case 7: // across
-            me.removeAura(me.self, 45495);
+            me.removeAura(me.self, 45_495);
             side ^= 1;
             me.moveNow(flightTriggers[side], 5, run: true);
             break;
@@ -166,7 +170,7 @@ struct Felmyst
         case Step.landing:
             me.combatMovement(on: true);
             me.melee(on: true);
-            me.castSelf(47002, triggered: true); // Noxious Fumes
+            me.castSelf(47_002, triggered: true); // Noxious Fumes
             if (const who = me.selectTarget(Pick.nearest, PickFilter.player))
                 me.attack(who);
             steps.after(Step.takeoff, 60.seconds);
@@ -179,7 +183,7 @@ struct Felmyst
             me.combatMovement(on: false);
             me.melee(on: false);
             me.flying(on: true);
-            me.say(-1580040); // "I am stronger than ever before!"
+            me.say(-1_580_040); // "I am stronger than ever before!"
             me.deathPrevention(on: true);
             vapors = breaths = 0;
             steps.after(Step.rise, 5.seconds);
@@ -195,7 +199,7 @@ struct Felmyst
             {
                 Location at;
                 me.locationOf(who, at);
-                me.summon(demonicVapor, Location(at.x + 2, at.y, at.z, at.orientation));
+                me.summon(demonicVapor, Location(at.x + 2, at.y, at.z, at.orientation), 10_000);
             }
             if (++vapors < 2)
                 return cast(void) steps.after(Step.vapor, 11.seconds);
@@ -207,9 +211,9 @@ struct Felmyst
             me.moveNow(breathPlaces[side][lane], 6, run: true);
             break;
         case Step.breath:
-            static immutable uint[3] strafes = [45586, 45622, 45623]; // Trigger Top, Middle, Bottom Strafe
+            static immutable uint[3] strafes = [45_586, 45_622, 45_623]; // Trigger Top, Middle, Bottom Strafe
             dropFog(me);
-            me.castSelf(45495, triggered: true); // Speed Burst
+            me.castSelf(45_495, triggered: true); // Speed Burst
             me.castSelf(strafes[lane], triggered: true);
             me.moveNow(breathPlaces[side ^ 1][lane], 7, run: true);
             break;
@@ -233,7 +237,7 @@ struct Felmyst
             break;
         case 1:
             me.emote(254); // liftoff
-            me.say(-1580036); // "Glory to Kil'jaeden! Death to all who oppose!"
+            me.say(-1_580_036); // "Glory to Kil'jaeden! Death to all who oppose!"
             steps.after(Step.appear, 1.seconds);
             break;
         case 2:
@@ -246,12 +250,20 @@ struct Felmyst
         }
     }
 
+    /// Her vapors go with her.
+    private static void endVapors(ref CreatureContext me)
+    {
+        EntityRef[4] near;
+        foreach (one; near[0 .. me.creaturesNearby(demonicVapor, 250, near[])])
+            me.despawn(one);
+    }
+
     /// The fog goes from the courtyard's triggers.
     private static void dropFog(ref CreatureContext me)
     {
         EntityRef[64] near;
         foreach (one; near[0 .. me.creaturesNearby(largeTrigger, 200, near[])])
-            me.removeAura(one, 45582); // Fog of Corruption
+            me.removeAura(one, 45_582); // Fog of Corruption
     }
 }
 
@@ -269,8 +281,8 @@ struct DemonicVapor
         me.combatMovement(on: false);
         me.melee(on: false);
         me.deathPrevention(on: true);
-        me.castSelf(45411, triggered: true); // Demonic Vapor (its trail, its shadow about)
-        me.castSelf(45388, triggered: true); // Demonic Vapor Beam (to Felmyst)
+        me.castSelf(45_411, triggered: true); // Demonic Vapor (its trail, its shadow about)
+        me.castSelf(45_388, triggered: true); // Demonic Vapor Beam (to Felmyst)
         prey = me.playerNearby(5);
         steps.after(Step.chase, 1500.msecs);
     }
@@ -298,9 +310,9 @@ struct TriggerStrafe
 {
     void on(ref SpellContext s, const ref TargetChecked e)
     {
-        if (e.target == e.caster || s.hasAura(e.target, 45582))
+        if (e.target == e.caster || s.hasAura(e.target, 45_582))
             return s.exclude();
-        if (s.spellId == 45585)
+        if (s.spellId == 45_585)
             s.keepAtMost(3);
     }
 
@@ -308,9 +320,9 @@ struct TriggerStrafe
     {
         if (e.effect != 0 || !s.creatureNearby(e.target, felmyst, 300))
             return;
-        s.castSpell(e.target, 45582, e.target, triggered: true); // Fog of Corruption
-        const next = s.spellId == 45622 || s.spellId == 45633 ? 45633
-            : s.spellId == 45623 || s.spellId == 45635 ? 45635 : 45585;
+        s.castSpell(e.target, 45_582, e.target, triggered: true); // Fog of Corruption
+        const next = s.spellId == 45_622 || s.spellId == 45_633 ? 45_633
+            : s.spellId == 45_623 || s.spellId == 45_635 ? 45_635 : 45_585;
         s.castSpell(e.target, next, e.target, triggered: true);
     }
 }
@@ -322,7 +334,7 @@ struct FogOfCorruption
     void on(ref SpellContext s, const ref EffectHit e)
     {
         if (e.caster.isPlayer && e.target.entry == felmyst)
-            s.castSpell(e.target, 45717, e.caster, triggered: true); // Fog of Corruption (her charm)
+            s.castSpell(e.target, 45_717, e.caster, triggered: true); // Fog of Corruption (her charm)
     }
 }
 
@@ -333,13 +345,13 @@ struct FogCharm
     void on(ref SpellContext s, const ref AuraApplied e)
     {
         if (e.effect == 0)
-            s.castSpell(e.target, 45726, e.target, triggered: true);
+            s.castSpell(e.target, 45_726, e.target, triggered: true);
     }
 
     void on(ref SpellContext s, const ref AuraEnded e)
     {
         if (e.effect == 0)
-            s.removeAura(e.target, 45726);
+            s.removeAura(e.target, 45_726);
     }
 }
 
@@ -349,13 +361,13 @@ struct SoulSever
 {
     void on(ref SpellContext s, const ref TargetChecked e)
     {
-        if (!s.hasAura(e.target, 45717))
+        if (!s.hasAura(e.target, 45_717))
             s.exclude();
     }
 
     void on(ref SpellContext s, const ref EffectHit e)
     {
-        s.castSpell(e.target, 45917, e.target, triggered: true); // Soul Sever (its death)
+        s.castSpell(e.target, 45_917, e.target, triggered: true); // Soul Sever (its death)
     }
 }
 
@@ -366,13 +378,13 @@ struct Encapsulate
     void on(ref SpellContext s, const ref AuraApplied e)
     {
         if (e.effect == 1)
-            s.castSpell(e.target, 45665, e.target, triggered: true);
+            s.castSpell(e.target, 45_665, e.target, triggered: true);
     }
 
     void on(ref SpellContext s, const ref AuraEnded e)
     {
         if (e.effect == 1)
-            s.removeAura(e.target, 45665);
+            s.removeAura(e.target, 45_665);
     }
 }
 
@@ -382,36 +394,36 @@ struct Encapsulate
 /// other's mark both gone into Dark Flame.
 private void touch(ref SpellContext s, EntityRef target, bool shadow)
 {
-    if (!target.isPlayer || s.hasAura(target, 45345)) // Dark Flame
+    if (!target.isPlayer || s.hasAura(target, 45_345)) // Dark Flame
         return;
-    const other = shadow ? 45348 : 45347; // Flame Touched, Dark Touched
+    const other = shadow ? 45_348 : 45_347; // Flame Touched, Dark Touched
     if (s.hasAura(target, other))
     {
         s.removeAura(target, other);
-        s.castSpell(target, 45345, target, triggered: true);
+        s.castSpell(target, 45_345, target, triggered: true);
     }
     else
-        s.castSpell(target, shadow ? 45347 : 45348, target, triggered: true);
+        s.castSpell(target, shadow ? 45_347 : 45_348, target, triggered: true);
 }
 
 /// The twins' shadow (Confounding Blow, Shadow Blades, Shadow Nova, the images' Shadowfury and Dark Strike).
-@spell("spell_dark_flame_shadow_aura") @spellIds(45256, 45248, 45329, 45270, 45271)
+@spell("spell_dark_flame_shadow_aura") @spellIds(45_256, 45_248, 45_329, 45_270, 45_271)
 struct DarkFlameShadow
 {
     void on(ref SpellContext s, const ref SpellLanded e)
     {
-        if (!e.missed && s.spellId != 45343)
+        if (!e.missed && s.spellId != 45_343)
             touch(s, e.target, shadow: true);
     }
 }
 
 /// The twins' fire (Conflagration and its burst, Blaze's fire).
-@spell("spell_dark_flame_fire_aura") @spellIds(45342, 46768, 45246)
+@spell("spell_dark_flame_fire_aura") @spellIds(45_342, 46_768, 45_246)
 struct DarkFlameFire
 {
     void on(ref SpellContext s, const ref SpellLanded e)
     {
-        if (!e.missed && s.spellId != 47300)
+        if (!e.missed && s.spellId != 47_300)
             touch(s, e.target, shadow: false);
     }
 }
@@ -424,13 +436,13 @@ struct BlazeTwins
     {
         if (e.missed)
             return;
-        s.castSpell(e.target, 45236, e.target, triggered: true); // Blaze (its trap)
+        s.castSpell(e.target, 45_236, e.target, triggered: true); // Blaze (its trap)
         touch(s, e.target, shadow: false);
     }
 }
 
 /// Flame Sear (46771): three to five at random, marked.
-@spell("spell_flame_sear") @spellIds(46771)
+@spell("spell_flame_sear") @spellIds(46_771)
 struct FlameSear
 {
     void on(ref SpellContext s, const ref TargetChecked e)
@@ -474,7 +486,7 @@ private void empower(ref CreatureContext me, ref bool empowered, int line)
     empowered = true;
     me.say(line);
     me.interrupt();
-    me.castSelf(45366, triggered: true); // Empower
+    me.castSelf(45_366, triggered: true); // Empower
     me.deathPrevention(on: false);
 }
 
@@ -482,16 +494,16 @@ private void empower(ref CreatureContext me, ref bool empowered, int line)
 struct Alythess
 {
     static immutable Ability[] abilities = [
-        { label: "enrage", spell: 46587, aim: Aim.self, first: span(360_000), every: span(360_000), say: 25517 },
-        { label: "pyrogenics", spell: 45230, aim: Aim.self, first: span(20_000, 27_000), every: span(20_000, 27_000) },
-        { label: "blaze", spell: 45235, aim: Aim.victim, first: span(1000), every: span(3000) },
-        { label: "flameSear", spell: 46771, aim: Aim.self, first: span(10_000), every: span(11_000, 15_000) },
+        { label: "enrage", spell: 46_587, aim: Aim.self, first: span(360_000), every: span(360_000), say: 25_517 },
+        { label: "pyrogenics", spell: 45_230, aim: Aim.self, first: span(20_000, 27_000), every: span(20_000, 27_000) },
+        { label: "blaze", spell: 45_235, aim: Aim.victim, first: span(1000), every: span(3000) },
+        { label: "flameSear", spell: 46_771, aim: Aim.self, first: span(10_000), every: span(11_000, 15_000) },
     ];
     Abilities!abilities casts;
     bool empowered;
     static immutable Beat[] intro = [
-        { at: 0, say: -1580044, by: sacrolash }, // "Misery...confusion...mistrust. These are the hallmarks."
-        { at: 1000, say: -1580045 },              // "Depravity...hatred...chaos. These are the pillars."
+        { at: 0, say: -1_580_044, by: sacrolash }, // "Misery...confusion...mistrust. These are the hallmarks."
+        { at: 1000, say: -1_580_045 },              // "Depravity...hatred...chaos. These are the pillars."
     ];
     Sequence!(intro, "intro") scene;
     // own timers: Conflagration (Shadow Nova, empowered).
@@ -505,34 +517,35 @@ struct Alythess
         me.deathPrevention(on: true);
         me.melee(on: false);
         me.rangedMode(on: true, 30);
-        if (!me.hasAura(me.self, 45457)) // Fireform
-            me.castSelf(45457, triggered: true);
+        if (!me.hasAura(me.self, 45_457)) // Fireform
+            me.castSelf(45_457, triggered: true);
         empowered = false;
         steps.clear();
     }
 
     void on(ref CreatureContext me, const ref EnteredCombat e) { steps.after(Step.conflagration, 15.seconds); }
-    void on(ref CreatureContext me, const ref KilledUnit e) { killed(me, e, 25514, 25515); }
+    void on(ref CreatureContext me, const ref KilledUnit e) { killed(me, e, 25_514, 25_515); }
 
     void on(ref CreatureContext me, const ref Signal e)
     {
         if (e.id == twinsIntro)
             return scene.start();
         if (e.id == sisterDied)
-            empower(me, empowered, -1580059); // "Sacrolash!"
+            empower(me, empowered, -1_580_059); // "Sacrolash!"
     }
 
     void on(ref CreatureContext me, const ref Damaged e) { twinFalls(me, e, empowered, sacrolash); }
-    void on(ref CreatureContext me, const ref Died e) { me.say(-1580062); } // "Der'ek... manul."
+    void on(ref CreatureContext me, const ref Died e) { me.say(-1_580_062); } // "Der'ek... manul."
 
     void on(ref CreatureContext me, Step step)
     {
         const target = novaTarget(me, 1);
-        if (!target || me.casting || me.castSpell(empowered ? 45329 : 45342, target) != ActionResult.ok)
+        if (!target || me.casting || me.castSpell(empowered ? 45_329 : 45_342, target) != ActionResult.ok)
             return cast(void) steps.after(Step.conflagration, 1.seconds); // (again once she may)
-        me.say(empowered ? -1580117 : -1580118, target); // "... directs Shadow Nova at $n.", "... Conflagration ..."
+        // "... directs Shadow Nova at $n.", "... Conflagration ..."
+        me.say(empowered ? -1_580_117 : -1_580_118, target);
         if (!empowered)
-            me.say(-1580058); // "Fire to the aid of shadow!"
+            me.say(-1_580_058); // "Fire to the aid of shadow!"
         steps.after(Step.conflagration, 35.seconds);
     }
 }
@@ -541,10 +554,11 @@ struct Alythess
 struct Sacrolash
 {
     static immutable Ability[] abilities = [
-        { label: "enrage", spell: 46587, aim: Aim.self, first: span(360_000), every: span(360_000), say: 25521 },
-        { label: "confoundingBlow", spell: 45256, aim: Aim.victim, first: span(25_000, 27_000),
+        { label: "enrage", spell: 46_587, aim: Aim.self, first: span(360_000), every: span(360_000), say: 25_521 },
+        { label: "confoundingBlow", spell: 45_256, aim: Aim.victim, first: span(25_000, 27_000),
           every: span(25_000, 27_000) },
-        { label: "shadowBlades", spell: 45248, aim: Aim.self, first: span(10_000, 11_000), every: span(10_000, 11_000) },
+        { label: "shadowBlades", spell: 45_248, aim: Aim.self, first: span(10_000, 11_000),
+            every: span(10_000, 11_000) },
     ];
     Abilities!abilities casts;
     bool empowered;
@@ -557,7 +571,7 @@ struct Sacrolash
     void on(ref CreatureContext me, const ref Reset e)
     {
         me.deathPrevention(on: true);
-        foreach (aura; [42459u, 45455u]) // Dual Wield, Shadowform
+        foreach (aura; [42_459u, 45_455u]) // Dual Wield, Shadowform
             if (!me.hasAura(me.self, aura))
                 me.castSelf(aura, triggered: true);
         empowered = false;
@@ -571,14 +585,14 @@ struct Sacrolash
         steps.after(Step.leash, 1.seconds);
     }
 
-    void on(ref CreatureContext me, const ref KilledUnit e) { killed(me, e, 25519, 25520); }
+    void on(ref CreatureContext me, const ref KilledUnit e) { killed(me, e, 25_519, 25_520); }
     void on(ref CreatureContext me, const ref Damaged e) { twinFalls(me, e, empowered, alythess); }
-    void on(ref CreatureContext me, const ref Died e) { me.say(-1580056); } // "I... fade."
+    void on(ref CreatureContext me, const ref Died e) { me.say(-1_580_056); } // "I... fade."
 
     void on(ref CreatureContext me, const ref Signal e)
     {
         if (e.id == sisterDied)
-            empower(me, empowered, -1580053); // "Alythess! Your fire burns within me!"
+            empower(me, empowered, -1_580_053); // "Alythess! Your fire burns within me!"
     }
 
     void on(ref CreatureContext me, Step step)
@@ -587,11 +601,11 @@ struct Sacrolash
         {
         case Step.nova:
             const target = novaTarget(me, 0);
-            if (!target || me.casting || me.castSpell(empowered ? 45342 : 45329, target) != ActionResult.ok)
+            if (!target || me.casting || me.castSpell(empowered ? 45_342 : 45_329, target) != ActionResult.ok)
                 return cast(void) steps.after(Step.nova, 1.seconds); // (again once she may)
-            me.say(empowered ? -1580118 : -1580117, target);
+            me.say(empowered ? -1_580_118 : -1_580_117, target);
             if (!empowered)
-                me.say(-1580052); // "Shadow to the aid of fire!"
+                me.say(-1_580_052); // "Shadow to the aid of fire!"
             steps.after(Step.nova, 35.seconds);
             break;
         case Step.images: // Summon Shadow Images (45258, not in 2.4.3's Spell.dbc): three, at random players
@@ -626,7 +640,7 @@ struct ShadowImage
     void on(ref CreatureContext me, const ref Spawned e)
     {
         fury = me.random(6) == 0;
-        me.castSelf(45263, triggered: true); // Shadow Image Visual
+        me.castSelf(45_263, triggered: true); // Shadow Image Visual
         me.zoneCombat();
         if (const who = me.selectTarget(Pick.random, PickFilter.player))
         {
@@ -644,14 +658,14 @@ struct ShadowImage
         const victim = me.victim;
         if (fury)
         {
-            if (victim && me.distanceTo(victim) <= 5 && me.castSelf(45270) == ActionResult.ok) // Shadowfury
+            if (victim && me.distanceTo(victim) <= 5 && me.castSelf(45_270) == ActionResult.ok) // Shadowfury
                 return cast(void) steps.after(Step.end, 3.seconds);
         }
-        else if (victim && me.castSpell(45271, victim) == ActionResult.ok) // Dark Strike
+        else if (victim && me.castSpell(45_271, victim) == ActionResult.ok) // Dark Strike
         {
             if (me.random(10) == 0)
                 if (const other = me.selectTarget(Pick.random, PickFilter.player | PickFilter.notVictim))
-                    me.castSpell(45273, other, triggered: true); // Shadowstep
+                    me.castSpell(45_273, other, triggered: true); // Shadowstep
             if (++strikes == 2)
                 return cast(void) steps.after(Step.end, 3.seconds);
         }

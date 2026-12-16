@@ -3,7 +3,8 @@
  * `areatrigger_scripts`, `go_scripts`, `npcs_special` and `quest_scripts`). Area 52's neuralyzer, the waterfall of
  * Coilfang Reservoir, Haramad's teleporter to Shattrath ("Special Delivery to Shattrath City", 10280), the Legion
  * teleporter to the Invasion Point: Cataclysm ("Gaining Access", 10589, 10604); the Ethereum's prisons and stasis
- * chambers and their prisoners, the Jump-a-tron 4000, the Fel Cannonball Stacks' targets, the Imp in a Ball; the commoners of the holidays; Mojo; the
+ * chambers and their prisoners, the Jump-a-tron 4000, the Fel Cannonball Stacks' targets, the Imp in a Ball; the
+ * commoners of the holidays; Mojo; the
  * creatures' Fire Nova Totems, the shamans' greater elementals, the hunters' snakes; the titles of the attunements
  * (Champion of the Naaru, Hand of A'dal).
  *
@@ -15,7 +16,8 @@
  *
  * Done otherwise: a Fel Cannonball Stack has its target bunny itself (a world fix names its script): CMaNGOS has its
  * linked trap (185862, whose Bombing Run: Summon Bombing Run Target Dummy, 40181, is not in 2.4.3) do it, and this
- * server does not set a goober's linked trap beside it; the bunny stays when the stack goes. The imp in the ball comes with its ball's spell (Imp in a Bottle (object), 40527) rather than from
+ * server does not set a goober's linked trap beside it; the bunny stays when the stack goes. The imp in the ball comes
+ * with its ball's spell (Imp in a Bottle (object), 40527) rather than from
  * the ball's spawner, and whispers its fortune (CMaNGOS speaks it in its summoner's party when there is one); a
  * commoner's fidgets and talk are timers of its own, not its periodic auras (33207's trigger 33228 is not in
  * 2.4.3); a commoner keeps its Dark Portal look at Midsummer (the festival's looks, 46248 to 46259, came after 2.4.3)
@@ -247,7 +249,7 @@ struct EthereumPrisoner
         final switch (step)
         {
         case Step.attack:
-            me.setFaction(14);
+            me.setFaction(Faction.monster);
             me.unitFlags(UnitFlag.immuneToPlayer | UnitFlag.immuneToNpc, set: false);
             if (entry == trelopades)
                 me.say(me.random(2) ? -1_015_029 : -1_015_030, player); // "For the Deceiver! ..." / "Only flesh ..."
@@ -414,7 +416,8 @@ struct FireNovaTotem
 struct ShamanFireElemental
 {
     static immutable Ability[] abilities = [
-        { label: "fireNova", spell: 12_470, aim: Aim.self, first: span(0), every: span(15_000), when: enemiesWithin(10) },
+        { label: "fireNova", spell: 12_470, aim: Aim.self, first: span(0), every: span(15_000),
+            when: enemiesWithin(10) },
         { label: "fireBlast", spell: 13_339, first: span(3000), every: span(15_000) },
     ];
     Abilities!abilities casts;
@@ -642,7 +645,8 @@ struct HolidayCommoner
         static immutable uint[4] winterA = [16_422, 24_341, 16_032, 24_342]; // "Greatfather Winter will leave ..."
         static immutable uint[3] winterH = [16_464, 24_324, 24_325];
         static immutable uint[2] winterGoblin = [16_423, 16_463]; // "I hope I have a chance to visit with ..."
-        static immutable uint[2] midsummerA = [24_532, 24_531], midsummerH = [24_533, 24_534]; // "The Alliance fires .."
+        // "The Alliance fires .."
+        static immutable uint[2] midsummerA = [24_532, 24_531], midsummerH = [24_533, 24_534];
         static immutable uint[2] brewfestA = [23_629, 23_630], brewfestH = [23_627, 23_628]; // "Here's to the ...!"
         static immutable uint[8] hallowsA = [24_346, 24_348, 24_338, 24_339, 23_287, 23_293, 24_347, 23_357];
         static immutable uint[8] hallowsH = [23_295, 24_331, 23_298, 24_329, 24_336, 23_351, 24_337, 24_330];

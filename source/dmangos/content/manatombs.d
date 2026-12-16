@@ -20,7 +20,7 @@ import std.algorithm.searching : canFind;
 import dmangos.scripting;
 import dmangos.scripting.encounter : retry;
 
-private enum : uint { pandemonius = 18341, tavarok = 18343, shaffar = 18344, beacon = 18431, apprentice = 18430 }
+private enum : uint { pandemonius = 18_341, tavarok = 18_343, shaffar = 18_344, beacon = 18_431, apprentice = 18_430 }
 private enum bosses = [pandemonius, tavarok, shaffar];
 private enum heroicMode = 100;
 
@@ -64,7 +64,10 @@ struct ManaTombs
             c.checkpoint();
         }
     }
-    void on(ref InstanceContext c, const ref CreatureEngaged e) { state(c, e.creature.entry, EncounterState.inProgress); }
+    void on(ref InstanceContext c, const ref CreatureEngaged e)
+    {
+        state(c, e.creature.entry, EncounterState.inProgress);
+    }
     void on(ref InstanceContext c, const ref CreatureDied e) { state(c, e.creature.entry, EncounterState.done); }
     void on(ref InstanceContext c, const ref CreatureEvaded e) { state(c, e.creature.entry, EncounterState.failed); }
     void on(ref InstanceContext c, const ref Restored e)
@@ -91,8 +94,8 @@ struct Pandemonius
 
     void on(ref CreatureContext me, const ref CreatureCastFinished e)
     {
-        if (e.spell == 32358 || e.spell == 38759) me.sayText(21067);
-        if (repeating || (e.spell != 32325 && e.spell != 38760)) return;
+        if (e.spell == 32_358 || e.spell == 38_759) me.sayText(21_067);
+        if (repeating || (e.spell != 32_325 && e.spell != 38_760)) return;
         spell = e.spell;
         const count = tuned!PandemoniusNumbers.blasts;
         left = count ? count - 1 : 0;
@@ -104,12 +107,15 @@ struct Pandemonius
         auto who = me.selectTarget(Pick.random, PickFilter.player);
         repeating = true;
         scope(exit) repeating = false;
-        if (who) me.castSpell(spell, who, true);
+        if (who) me.castSpell(spell, who, triggered: true);
         if (--left) steps.after(step, tuned!PandemoniusNumbers.blastInterval);
     }
-    void on(ref CreatureContext me, const ref EnteredCombat e) { me.sayText(17771 + me.random(3)); }
-    void on(ref CreatureContext me, const ref KilledUnit e) { if (e.victim.isPlayer) me.sayText(17774 + me.random(2)); }
-    void on(ref CreatureContext me, const ref Died e) { steps.clear(); me.sayText(17776); }
+    void on(ref CreatureContext me, const ref EnteredCombat e) { me.sayText(17_771 + me.random(3)); }
+    void on(ref CreatureContext me, const ref KilledUnit e)
+    {
+        if (e.victim.isPlayer) me.sayText(17_774 + me.random(2));
+    }
+    void on(ref CreatureContext me, const ref Died e) { steps.clear(); me.sayText(17_776); }
     void on(ref CreatureContext me, const ref Evaded e) { steps.clear(); left = 0; }
 }
 
@@ -122,7 +128,8 @@ struct ShaffarNumbers
     @source("estimate from ScriptDev2, 1–2s on heroic") Duration heroicBoltEvery = 1500.msecs;
     @source("estimate from ScriptDev2, 16–25s on normal") Duration novaEvery = 20.seconds;
     @source("estimate from ScriptDev2, 12–20s on heroic") Duration heroicNovaEvery = 16.seconds;
-    @source("2007 dungeon guide lists Frost Nova and Blink; their sequence and delay are estimated") Duration blinkDelay = 1.seconds;
+    @source("2007 dungeon guide lists Frost Nova and Blink; their sequence and delay are estimated")
+    Duration blinkDelay = 1.seconds;
     @source("estimate from ScriptDev2 for the one-time approach line") float greetingDistance = 100;
 }
 
@@ -136,12 +143,12 @@ struct Shaffar
     void on(ref CreatureContext me, const ref UnitInSight e)
     {
         if (!greeted && e.unit.isPlayer && me.distanceTo(e.unit) < tuned!ShaffarNumbers.greetingDistance)
-        { greeted = true; me.sayText(17784); }
+        { greeted = true; me.sayText(17_784); }
     }
     void on(ref CreatureContext me, const ref EnteredCombat e)
     {
         heroic = me.askDungeon(heroicMode) != 0;
-        me.sayText(17780 + me.random(3));
+        me.sayText(17_780 + me.random(3));
         auto n = tuned!ShaffarNumbers;
         steps.after(Step.summon, heroic ? n.heroicBeaconEvery : n.beaconEvery);
         steps.after(Step.bolt, heroic ? n.heroicBoltEvery : n.boltEvery);
@@ -156,31 +163,34 @@ struct Shaffar
         final switch (step)
         {
         case Step.summon:
-            result = me.castSelf(32371);
-            if (result == ActionResult.ok && me.random(4) == 0) me.sayText(17783);
+            result = me.castSelf(32_371);
+            if (result == ActionResult.ok && me.random(4) == 0) me.sayText(17_783);
             delay = heroic ? n.heroicBeaconEvery : n.beaconEvery;
             break;
         case Step.bolt:
-            result = me.castSpell(me.random(2) ? 32363 : 32364, me.victim);
+            result = me.castSpell(me.random(2) ? 32_363 : 32_364, me.victim);
             delay = heroic ? n.heroicBoltEvery : n.boltEvery;
             break;
         case Step.nova:
-            result = me.castSelf(32365);
+            result = me.castSelf(32_365);
             if (result == ActionResult.ok) steps.after(Step.blink, n.blinkDelay);
             delay = heroic ? n.heroicNovaEvery : n.novaEvery;
             break;
         case Step.blink:
-            if (me.castSelf(34605) != ActionResult.ok) steps.after(step, retry);
+            if (me.castSelf(34_605) != ActionResult.ok) steps.after(step, retry);
             return;
         }
         steps.after(step, result == ActionResult.ok ? delay : retry);
     }
-    void on(ref CreatureContext me, const ref KilledUnit e) { if (e.victim.isPlayer) me.sayText(17778 + me.random(2)); }
-    void on(ref CreatureContext me, const ref Died e) { steps.clear(); me.sayText(17777); }
+    void on(ref CreatureContext me, const ref KilledUnit e)
+    {
+        if (e.victim.isPlayer) me.sayText(17_778 + me.random(2));
+    }
+    void on(ref CreatureContext me, const ref Died e) { steps.clear(); me.sayText(17_777); }
     void on(ref CreatureContext me, const ref Evaded e) { steps.clear(); }
 }
 
-private enum : uint { prisoner = 22927, yor = 22930, paxivi = 22928 }
+private enum : uint { prisoner = 22_927, yor = 22_930, paxivi = 22_928 }
 private enum Tag freed = tag!"manatombs.freed";
 
 /// A stasis chamber of the Mana-Tombs or Shaffar's: opened, it frees the prisoner it holds.
@@ -210,8 +220,8 @@ struct EthereumPrisoner
     {
         isYor = me.location.x <= 0;
         isFree = false;
-        me.castSelf(35465, triggered: true); // C_C_D
-        me.castSelf(isYor ? 32566 : 39650, triggered: true); // Purple Banish State, Blue Banish State
+        me.castSelf(35_465, triggered: true); // C_C_D
+        me.castSelf(isYor ? 32_566 : 39_650, triggered: true); // Purple Banish State, Blue Banish State
     }
 
     void on(ref CreatureContext me, const ref Signal e)
@@ -220,8 +230,8 @@ struct EthereumPrisoner
             return;
         isFree = true;
         freer = EntityRef(cast(uint) e.value);
-        me.removeAura(me.self, 35465);
-        me.removeAura(me.self, isYor ? 32566 : 39650);
+        me.removeAura(me.self, 35_465);
+        me.removeAura(me.self, isYor ? 32_566 : 39_650);
         if (isYor)
         {
             me.changeEntry(yor);
@@ -230,7 +240,7 @@ struct EthereumPrisoner
         }
         me.changeEntry(paxivi);
         me.face(freer);
-        me.sayText(20633, freer); // "I... I am free! Ethereum were planning on torturing me ..."
+        me.sayText(20_633, freer); // "I... I am free! Ethereum were planning on torturing me ..."
         steps.after(Step.credit, 500.msecs);
         steps.after(Step.warning, 8500.msecs);
     }
@@ -240,15 +250,15 @@ struct EthereumPrisoner
         final switch (step)
         {
         case Step.credit:
-            me.castAs(freer, 39660, freer); // QID 10977: Stasis Chambers of the Mana-Tombs
+            me.castAs(freer, 39_660, freer); // QID 10977: Stasis Chambers of the Mana-Tombs
             break;
         case Step.warning:
-            me.sayText(20634, freer); // "Know this, $r. Within Shaffar's chambers at the end of these tombs ..."
+            me.sayText(20_634, freer); // "Know this, $r. Within Shaffar's chambers at the end of these tombs ..."
             me.despawn(600_000);
             break;
         case Step.attack:
             me.unitFlags(UnitFlag.immuneToPlayer | UnitFlag.immuneToNpc, set: false);
-            me.setFaction(14);
+            me.setFaction(Faction.monster);
             if (me.alive(freer))
                 me.attack(freer);
             break;
@@ -350,7 +360,8 @@ struct Shaheen
     {
         if (e.summoned == villain && e.point == 1)
         {
-            me.sayAs(villain, 17_243); // "Your plan was a good one, Sha'heen, and you would have gotten away with it ..."
+            // "Your plan was a good one, Sha'heen, and you would have gotten away with it ..."
+            me.sayAs(villain, 17_243);
             steps.after(Step.xiraxis2, 6.seconds);
         }
     }

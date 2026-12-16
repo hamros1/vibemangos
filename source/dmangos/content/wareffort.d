@@ -71,7 +71,7 @@ struct WarEffortOfficer
 @gameObject("go_scarab_gong")
 struct ScarabGong
 {
-    enum uint questBangAGong = 8743, sayBangGong = 11427, sayQirajiBreak = 11432, phaseGongTime = 3;
+    enum uint questBangAGong = 8743, sayBangGong = 11_427, sayQirajiBreak = 11_432, phaseGongTime = 3;
 
     void on(ref GameObjectContext it, const ref QuestRewarded e)
     {

@@ -209,7 +209,6 @@ static if (isWotlk)
             me.castSpell(47_747, charged, triggered: true);
             me.signal(charged, chargedRift);
             me.melee(on: false);
-            me.unitFlags(UnitFlag.immuneToPlayer);
             steps.after(Step.close, 45.seconds);
         }
 
@@ -224,7 +223,6 @@ static if (isWotlk)
             charged = EntityRef.init;
             steps.cancel(Step.close);
             me.removeAura(me.self, shield);
-            me.unitFlags(UnitFlag.immuneToPlayer, set: false);
             me.melee(on: true);
         }
 
@@ -338,7 +336,7 @@ static if (isWotlk)
                 Location at = origin;
                 at.x += distance * cos(angle);
                 at.y += distance * sin(angle);
-                if (const actor = me.summon(spike, at, 7_000))
+                if (const actor = me.summon(spike, at, 7000))
                     spikes ~= actor;
             }
             distance += 5;

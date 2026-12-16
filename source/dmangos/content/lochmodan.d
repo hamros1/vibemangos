@@ -4,6 +4,7 @@
  */
 module dmangos.content.lochmodan;
 
+import dmangos.clientversion : isTbc;
 import dmangos.scripting;
 
 /**
@@ -17,8 +18,9 @@ struct Miran
     enum uint questProtectingTheShipment = 309, darkIronRaider = 2149;
     /// `broadcast_text` rows.
     enum : uint { sayHelp = 510, sayRaidersDead = 511, sayArrived = 498, sayRaider = 512 }
-    /// Points of his path: the cry, the ambush, the end.
-    enum : uint { helpPoint = 18, ambushPoint = 19, endPoint = 23 }
+    /// Points of his path: the cry, the ambush, the end (2.4.3's and 3.3.5a's world databases have a newer path, of
+    /// 21).
+    enum : uint { helpPoint = isTbc ? 15 : 18, ambushPoint = isTbc ? 16 : 19, endPoint = isTbc ? 21 : 23 }
 
     Escort escort = { despawnAfterMs: 15_000 };
     ubyte raiders; /// of the ambush, alive
@@ -53,7 +55,7 @@ struct Miran
             break;
         case endPoint:
             me.sayText(sayArrived);
-            me.questEvent(escort.player, escort.quest);
+            me.groupQuestEvent(escort.player, escort.quest);
             break;
         default:
             break;
@@ -94,5 +96,5 @@ unittest
     assert(m.host.did("text 511"));
     m.tick(100);
     m.walk();
-    assert(m.host.did("text 498") && m.host.did("event 309") && !m.host.did("fail 309"));
+    assert(m.host.did("text 498") && m.host.did("group event 309") && !m.host.did("fail 309"));
 }

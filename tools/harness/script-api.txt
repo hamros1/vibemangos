@@ -151,6 +151,7 @@ dmangos.scripting.api.CreatureContext.giveItem function FS7dmangos9scripting3api
 dmangos.scripting.api.CreatureContext.gossipMenu function FS7dmangos9scripting3api9EntityRefkZv player:S7dmangos9scripting3api9EntityRef menu:k
 dmangos.scripting.api.CreatureContext.groupFailQuest function FS7dmangos9scripting3api9EntityRefkZv player:S7dmangos9scripting3api9EntityRef quest:k
 dmangos.scripting.api.CreatureContext.groupKillCredit function FS7dmangos9scripting3api9EntityRefkZv player:S7dmangos9scripting3api9EntityRef entry:k
+dmangos.scripting.api.CreatureContext.groupNear function FS7dmangos9scripting3api9EntityReffZb player:S7dmangos9scripting3api9EntityRef range:f
 dmangos.scripting.api.CreatureContext.groupQuestEvent function FS7dmangos9scripting3api9EntityRefkZv player:S7dmangos9scripting3api9EntityRef quest:k
 dmangos.scripting.api.CreatureContext.hasAura function FS7dmangos9scripting3api9EntityRefkZb who:S7dmangos9scripting3api9EntityRef spell:k
 dmangos.scripting.api.CreatureContext.hasAuraType function FS7dmangos9scripting3api9EntityRefkkZb who:S7dmangos9scripting3api9EntityRef type:k family:k=0u
@@ -197,6 +198,7 @@ dmangos.scripting.api.CreatureContext.objectsNearby function FkfAS7dmangos9scrip
 dmangos.scripting.api.CreatureContext.opAssign generated function FNaNbNcNiNjNeS7dmangos9scripting3api15CreatureContextZQBp p:S7dmangos9scripting3api15CreatureContext
 dmangos.scripting.api.CreatureContext.openWindow function FS7dmangos9scripting3api9EntityRefEQBhQBcQv9NpcWindowZv player:S7dmangos9scripting3api9EntityRef window:E7dmangos9scripting3api9NpcWindow
 dmangos.scripting.api.CreatureContext.owner function FNdZS7dmangos9scripting3api9EntityRef
+dmangos.scripting.api.CreatureContext.ownerOf function FS7dmangos9scripting3api9EntityRefZQBi who:S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.CreatureContext.passengerIn function FS7dmangos9scripting3api9EntityRefhZQBj vehicle:S7dmangos9scripting3api9EntityRef seat:h
 dmangos.scripting.api.CreatureContext.pausePathOf function FS7dmangos9scripting3api9EntityRefbZEQBjQBeQx12ActionResult creature:S7dmangos9scripting3api9EntityRef paused:b
 dmangos.scripting.api.CreatureContext.pauseSpellList function FbZv on:b
@@ -332,6 +334,7 @@ dmangos.scripting.api.CreatureHost.hostGiveItem function FS7dmangos9scripting3ap
 dmangos.scripting.api.CreatureHost.hostGossipMenu function FS7dmangos9scripting3api9EntityRefkZv player:S7dmangos9scripting3api9EntityRef menu:k
 dmangos.scripting.api.CreatureHost.hostGroupFailQuest function FS7dmangos9scripting3api9EntityRefkZv player:S7dmangos9scripting3api9EntityRef quest:k
 dmangos.scripting.api.CreatureHost.hostGroupKillCredit function FS7dmangos9scripting3api9EntityRefkZv player:S7dmangos9scripting3api9EntityRef entry:k
+dmangos.scripting.api.CreatureHost.hostGroupNear function FS7dmangos9scripting3api9EntityReffZb player:S7dmangos9scripting3api9EntityRef range:f
 dmangos.scripting.api.CreatureHost.hostGroupQuestEvent function FS7dmangos9scripting3api9EntityRefkZv player:S7dmangos9scripting3api9EntityRef quest:k
 dmangos.scripting.api.CreatureHost.hostHasAura function FS7dmangos9scripting3api9EntityRefkZb who:S7dmangos9scripting3api9EntityRef spell:k
 dmangos.scripting.api.CreatureHost.hostHasAuraType function FS7dmangos9scripting3api9EntityRefkkZb who:S7dmangos9scripting3api9EntityRef type:k family:k
@@ -375,6 +378,7 @@ dmangos.scripting.api.CreatureHost.hostObjectsNearby function FkfAS7dmangos9scri
 dmangos.scripting.api.CreatureHost.hostOpenWindow function FS7dmangos9scripting3api9EntityRefEQBhQBcQv9NpcWindowZv player:S7dmangos9scripting3api9EntityRef window:E7dmangos9scripting3api9NpcWindow
 dmangos.scripting.api.CreatureHost.hostOwnMaxHealth function FZk
 dmangos.scripting.api.CreatureHost.hostOwner function FZS7dmangos9scripting3api9EntityRef
+dmangos.scripting.api.CreatureHost.hostOwnerOfUnit function FS7dmangos9scripting3api9EntityRefZQBi who:S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.CreatureHost.hostPassengerIn function FS7dmangos9scripting3api9EntityRefhZQBj vehicle:S7dmangos9scripting3api9EntityRef seat:h
 dmangos.scripting.api.CreatureHost.hostPausePathOf function FS7dmangos9scripting3api9EntityRefbZEQBjQBeQx12ActionResult creature:S7dmangos9scripting3api9EntityRef paused:b
 dmangos.scripting.api.CreatureHost.hostPauseSpellList function FbZv on:b
@@ -486,6 +490,10 @@ dmangos.scripting.api.EscortFaction.neutralFriendActive enum member = 495u
 dmangos.scripting.api.EscortFaction.neutralFriendPassive enum member = 290u
 dmangos.scripting.api.EscortFaction.neutralNeutralActive enum member = 250u
 dmangos.scripting.api.EscortFaction.neutralNeutralPassive enum member = 113u
+dmangos.scripting.api.Faction enum
+dmangos.scripting.api.Faction.friendly enum member = 35u
+dmangos.scripting.api.Faction.hostile enum member = 16u
+dmangos.scripting.api.Faction.monster enum member = 14u
 dmangos.scripting.api.GameObjectContext struct
 dmangos.scripting.api.GameObjectContext.areaId function FNdZk
 dmangos.scripting.api.GameObjectContext.artKit function FkZv kit:k
@@ -1364,6 +1372,7 @@ dmangos.scripting.registry.ScriptKind.spell enum member = 3
 dmangos.scripting.registry.ScriptKind.world enum member = 7
 dmangos.scripting.registry.ScriptRuntime class
 dmangos.scripting.registry.ScriptRuntime.add function FS7dmangos9scripting8registry10ScriptTypeZv type:S7dmangos9scripting8registry10ScriptType
+dmangos.scripting.registry.ScriptRuntime.alsoServe function FkkZv id:k other:k
 dmangos.scripting.registry.ScriptRuntime.busy function FS7dmangos9scripting8registry12ScriptHandleZb h:S7dmangos9scripting8registry12ScriptHandle
 dmangos.scripting.registry.ScriptRuntime.create function FE7dmangos9scripting8registry10ScriptKindAyaZSQBsQBnQBg12ScriptHandle kind:E7dmangos9scripting8registry10ScriptKind name:Aya
 dmangos.scripting.registry.ScriptRuntime.destroy function FKS7dmangos9scripting8registry12ScriptHandleZv h:S7dmangos9scripting8registry12ScriptHandle

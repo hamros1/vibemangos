@@ -30,26 +30,26 @@ enum Encounter : ubyte
 /// Creatures and objects of the copy.
 enum : uint
 {
-    npcLucifron = 12118,
-    npcMagmadar = 11982,
-    npcGehennas = 12259,
-    npcGarr = 12057,
-    npcShazzrah = 12264,
-    npcGeddon = 12056,
-    npcGolemagg = 11988,
-    npcSulfuron = 12098,
-    npcMajordomo = 12018,
-    npcRagnaros = 11502,
-    npcFiresworn = 12099,
-    npcCoreRager = 11672,
-    npcFlamewakerHealer = 11663,
-    npcFlamewakerElite = 11664,
-    npcSonOfFlame = 12143,
+    npcLucifron = 12_118,
+    npcMagmadar = 11_982,
+    npcGehennas = 12_259,
+    npcGarr = 12_057,
+    npcShazzrah = 12_264,
+    npcGeddon = 12_056,
+    npcGolemagg = 11_988,
+    npcSulfuron = 12_098,
+    npcMajordomo = 12_018,
+    npcRagnaros = 11_502,
+    npcFiresworn = 12_099,
+    npcCoreRager = 11_672,
+    npcFlamewakerHealer = 11_663,
+    npcFlamewakerElite = 11_664,
+    npcSonOfFlame = 12_143,
 
-    goLavaSteam = 178107,
-    goLavaSplash = 178108,
-    goLavaBomb = 177704,
-    goCacheOfTheFireLord = 179703,
+    goLavaSteam = 178_107,
+    goLavaSplash = 178_108,
+    goLavaBomb = 177_704,
+    goCacheOfTheFireLord = 179_703,
 }
 
 /// Each rune, the flame circle round it, and the encounter of the boss guarding it.
@@ -60,13 +60,13 @@ private struct Rune
 }
 
 private static immutable Rune[7] runes = [
-    Rune(176956, 178192, Encounter.magmadar), // Kress
-    Rune(176957, 178193, Encounter.gehennas), // Mohn
-    Rune(176955, 178191, Encounter.garr),     // Blaz
-    Rune(176953, 178189, Encounter.shazzrah), // Mazj
-    Rune(176952, 178188, Encounter.geddon),   // Zeth
-    Rune(176954, 178190, Encounter.golemagg), // Theri
-    Rune(176951, 178187, Encounter.sulfuron), // Koro
+    Rune(176_956, 178_192, Encounter.magmadar), // Kress
+    Rune(176_957, 178_193, Encounter.gehennas), // Mohn
+    Rune(176_955, 178_191, Encounter.garr),     // Blaz
+    Rune(176_953, 178_189, Encounter.shazzrah), // Mazj
+    Rune(176_952, 178_188, Encounter.geddon),   // Zeth
+    Rune(176_954, 178_190, Encounter.golemagg), // Theri
+    Rune(176_951, 178_187, Encounter.sulfuron), // Koro
 ];
 
 /// Where Majordomo is summoned: for his fight, and (his fight won) by Ragnaros' lair.
@@ -100,10 +100,12 @@ struct McSignal
     enum Tag enrage = tag!"moltencore.enrage"; /// a Firesworn to Garr, as it dies: enrage
     enum Tag suicide = tag!"moltencore.suicide"; /// Golemagg to his Core Ragers, as he dies
     enum Tag ragnarosSay = tag!"moltencore.ragnaros_say"; /// Majordomo to Ragnaros: say line `value` of the summoning
-    enum Tag majordomoDown = tag!"moltencore.majordomo_down"; /// Majordomo to Ragnaros: killed by his fire; the fight is near
+    /// Majordomo to Ragnaros: killed by his fire; the fight is near
+    enum Tag majordomoDown = tag!"moltencore.majordomo_down";
     enum Tag lavaBomb = tag!"moltencore.lava_bomb"; /// Magmadar's landed bomb, `value`: the target's player GUID
     enum Tag lavaBombMana = tag!"moltencore.lava_bomb_mana";
-    enum Tag saveRagnaros = tag!"moltencore.save_ragnaros"; /// Ragnaros to the copy: a phase or a timer of his fight changed (checkpoint me)
+    /// Ragnaros to the copy: a phase or a timer of his fight changed (checkpoint me)
+    enum Tag saveRagnaros = tag!"moltencore.save_ragnaros";
 }
 
 /**
@@ -291,8 +293,18 @@ struct MoltenCore
             foreach (g; guard)
                 if (g)
                     copy.releaseCheckpointActor(g);
+            if (state == EncounterState.failed && majordomo && copy.alive(majordomo))
+                summonGuard(copy); // the next try meets all eight again
         }
         copy.checkpoint();
+    }
+
+    /// Those of his guard that are not there.
+    private void summonGuard(ref InstanceContext copy)
+    {
+        foreach (i, entry; majordomoAddEntries)
+            if (!guard[i] || !copy.alive(guard[i]))
+                guard[i] = copy.summon(entry, majordomoAddsAt[i], 0);
     }
 
     void on(ref InstanceContext copy, const ref Asked e)
@@ -397,9 +409,11 @@ struct MoltenCore
     /// Majordomo comes once every rune is doused, to fight (or, his fight won, to summon Ragnaros).
     private void summonMajordomo(ref InstanceContext copy, bool byPlayerEnter)
     {
-        if (encounters[Encounter.majordomo] == EncounterState.done && encounters[Encounter.ragnaros] == EncounterState.done)
+        if (encounters[Encounter.majordomo] == EncounterState.done
+            && encounters[Encounter.ragnaros] == EncounterState.done)
             return;
-        if (majordomo || majordomoActive) // his fight under way: the checkpoint brings him and his guard back
+        // (His fight under way: the checkpoint brings him and his guard back.)
+        if (majordomoActive || (majordomo && copy.alive(majordomo)))
             return;
         foreach (i; Encounter.magmadar .. Encounter.majordomo)
             if (encounters[i] != EncounterState.special)
@@ -410,7 +424,7 @@ struct MoltenCore
         // Burnt by his master, he comes no more while Ragnaros is here (his fight resumed, or home after a wipe).
         if (won && (ragnarosActive || (ragnaros && copy.alive(ragnaros))))
             return;
-        majordomo = copy.summon(npcMajordomo, majordomoAt[won ? 1 : 0], 2 * 3600 * 1000);
+        majordomo = copy.summon(npcMajordomo, majordomoAt[won ? 1 : 0], 0); // he waits for the raid however long
         if (!majordomo)
             return;
         copy.log(won ? "Majordomo waits by Ragnaros' lair" : "the runes are doused: Majordomo Executus comes");
@@ -419,8 +433,7 @@ struct MoltenCore
             return;
         if (!byPlayerEnter)
             copy.say(majordomo, Majordomo.sayDoused);
-        foreach (i, entry; majordomoAddEntries)
-            guard[i] = copy.summon(entry, majordomoAddsAt[i], 0);
+        summonGuard(copy);
     }
 }
 
@@ -465,7 +478,7 @@ private enum encounterOf(string which, string onReset = "EncounterState.failed")
 @creature("boss_lucifron")
 struct Lucifron
 {
-    enum : uint { shadowShock = 19460, impendingDoom = 19702, lucifronsCurse = 19703 }
+    enum : uint { shadowShock = 19_460, impendingDoom = 19_702, lucifronsCurse = 19_703 }
     enum Step : ubyte { doom, curse, shock }
     Schedule!Step steps;
 
@@ -500,7 +513,7 @@ struct Lucifron
 @creature("boss_magmadar")
 struct Magmadar
 {
-    enum : uint { frenzy = 19451, magmaSpit = 19449, panic = 19408, lavaBomb = 19411, lavaBombMana = 20474 }
+    enum : uint { frenzy = 19_451, magmaSpit = 19_449, panic = 19_408, lavaBomb = 19_411, lavaBombMana = 20_474 }
     enum int emoteFrenzy = -1_000_001;
     enum Step : ubyte { frenzy, panic, bomb, oldManaBomb }
     Schedule!Step steps;
@@ -515,7 +528,7 @@ struct Magmadar
     void reset(ref CreatureContext me)
     {
         if (!me.hasAura(me.self, magmaSpit))
-            me.castSelf(magmaSpit, true);
+            me.castSelf(magmaSpit, triggered: true);
     }
 
     void on(ref CreatureContext me, const ref EnteredCombat e)
@@ -605,7 +618,7 @@ struct MagmadarLavaBombTrap
 @creature("boss_gehennas")
 struct Gehennas
 {
-    enum : uint { curse = 19716, rainOfFire = 19717, shadowBoltRandom = 19729, shadowBoltTarget = 19728 }
+    enum : uint { curse = 19_716, rainOfFire = 19_717, shadowBoltRandom = 19_729, shadowBoltTarget = 19_728 }
     enum Step : ubyte { curse, rain, boltRandom, boltTarget }
     Schedule!Step steps;
 
@@ -629,7 +642,8 @@ struct Gehennas
             break;
         case Step.rain, Step.boltRandom:
             const target = me.selectTarget(Pick.random, PickFilter.player);
-            const ok = target && me.castSpell(step == Step.rain ? rainOfFire : shadowBoltRandom, target) == ActionResult.ok;
+            const ok = target
+                && me.castSpell(step == Step.rain ? rainOfFire : shadowBoltRandom, target) == ActionResult.ok;
             steps.after(step, !ok ? retry : step == Step.rain ? between(me, 6000, 12_000) : between(me, 3000, 6000));
             break;
         case Step.boltTarget:
@@ -644,7 +658,7 @@ struct Gehennas
 @creature("boss_garr")
 struct Garr
 {
-    enum : uint { antimagicPulse = 19492, magmaShackles = 19496, enrage = 19516, separationAnxiety = 23487 }
+    enum : uint { antimagicPulse = 19_492, magmaShackles = 19_496, enrage = 19_516, separationAnxiety = 23_487 }
     enum int emoteMassiveEruption = -1_409_025;
     enum Step : ubyte { pulse, shackles, eruption }
     Schedule!Step steps;
@@ -655,7 +669,7 @@ struct Garr
     {
         me.signalDungeon(Encounter.garr, EncounterState.inProgress);
         if (!me.hasAura(me.self, separationAnxiety))
-            me.castSelf(separationAnxiety, true);
+            me.castSelf(separationAnxiety, triggered: true);
         steps.after(Step.pulse, between(me, 10_000, 15_000));
         steps.after(Step.shackles, between(me, 5000, 10_000));
         steps.after(Step.eruption, 6 * 60.seconds);
@@ -664,7 +678,7 @@ struct Garr
     void on(ref CreatureContext me, const ref Signal e)
     {
         if (e.id == McSignal.enrage)
-            me.castSelf(enrage, true);
+            me.castSelf(enrage, triggered: true);
     }
 
     void on(ref CreatureContext me, Step step)
@@ -695,7 +709,7 @@ struct Garr
 @creature("mob_firesworn")
 struct Firesworn
 {
-    enum : uint { eruption = 19497, massiveEruption = 20483, thrash = 8876, immolate = 15733 }
+    enum : uint { eruption = 19_497, massiveEruption = 20_483, thrash = 8876, immolate = 15_733 }
     bool erupted;
 
     void on(ref CreatureContext me, const ref Spawned e)
@@ -711,9 +725,9 @@ struct Firesworn
     private void auras(ref CreatureContext me)
     {
         if (!me.hasAura(me.self, thrash))
-            me.castSelf(thrash, true);
+            me.castSelf(thrash, triggered: true);
         if (!me.hasAura(me.self, immolate))
-            me.castSelf(immolate, true);
+            me.castSelf(immolate, triggered: true);
     }
 
     void on(ref CreatureContext me, const ref Damaged e)
@@ -722,7 +736,7 @@ struct Firesworn
             return;
         // The blow that kills it: it erupts as it falls, and Garr feels it.
         erupted = true;
-        me.castSelf(eruption, true);
+        me.castSelf(eruption, triggered: true);
         EntityRef[1] garr;
         if (me.creaturesNearby(npcGarr, 100, garr[]))
             me.signal(garr[0], McSignal.enrage);
@@ -731,7 +745,7 @@ struct Firesworn
     void on(ref CreatureContext me, const ref Signal e)
     {
         if (e.id == McSignal.erupt)
-            me.castSelf(massiveEruption, true);
+            me.castSelf(massiveEruption, triggered: true);
     }
 }
 
@@ -739,7 +753,8 @@ struct Firesworn
 @creature("boss_shazzrah")
 struct Shazzrah
 {
-    enum : uint { arcaneExplosion = 19712, curse = 19713, magicGrounding = 19714, counterspell = 19715, gate = 23138 }
+    enum : uint { arcaneExplosion = 19_712, curse = 19_713, magicGrounding = 19_714, counterspell = 19_715,
+        gate = 23_138 }
     enum Step : ubyte { explosion, curse, counterspell, grounding, gate, explodeAfterGate }
     Schedule!Step steps;
 
@@ -796,7 +811,7 @@ struct Shazzrah
 @creature("boss_baron_geddon")
 struct BaronGeddon
 {
-    enum : uint { inferno = 19695, igniteMana = 19659, livingBomb = 20475, armageddon = 20478 }
+    enum : uint { inferno = 19_695, igniteMana = 19_659, livingBomb = 20_475, armageddon = 20_478 }
     enum int emoteService = -1_409_000;
     enum Step : ubyte { inferno, igniteMana, livingBomb }
     Schedule!Step steps;
@@ -849,7 +864,8 @@ struct BaronGeddon
 @creature("boss_golemagg")
 struct Golemagg
 {
-    enum : uint { magmaSplash = 13879, pyroblast = 20228, earthquake = 19798, golemaggsTrust = 20556, doubleAttack = 18943 }
+    enum : uint { magmaSplash = 13_879, pyroblast = 20_228, earthquake = 19_798, golemaggsTrust = 20_556,
+        doubleAttack = 18_943 }
     enum Step : ubyte { pyroblast, earthquake }
     Schedule!Step steps;
     bool enraged;
@@ -871,7 +887,7 @@ struct Golemagg
     {
         foreach (spell; [magmaSplash, doubleAttack, golemaggsTrust])
             if (!me.hasAura(me.self, spell))
-                me.castSelf(spell, true);
+                me.castSelf(spell, triggered: true);
     }
 
     void on(ref CreatureContext me, const ref EnteredCombat e)
@@ -917,23 +933,23 @@ struct Golemagg
 @creature("mob_core_rager")
 struct CoreRager
 {
-    enum : uint { quietSuicide = 3617, thrash = 12787, fullHeal = 17683, mangle = 19820 }
+    enum : uint { quietSuicide = 3617, thrash = 12_787, fullHeal = 17_683, mangle = 19_820 }
     enum int emoteLowHp = -1_409_002;
     enum Step : ubyte { mangle, heal }
     Schedule!Step steps;
 
     void on(ref CreatureContext me, const ref Spawned e)
     {
-        me.deathPrevention(true);
+        me.deathPrevention(on: true);
         if (!me.hasAura(me.self, thrash))
-            me.castSelf(thrash, true);
+            me.castSelf(thrash, triggered: true);
     }
 
     void on(ref CreatureContext me, const ref Reset e)
     {
         steps.clear();
         if (!me.hasAura(me.self, thrash))
-            me.castSelf(thrash, true);
+            me.castSelf(thrash, triggered: true);
     }
 
     void on(ref CreatureContext me, const ref EnteredCombat e)
@@ -952,8 +968,8 @@ struct CoreRager
         if (e.id != McSignal.suicide)
             return;
         steps.clear();
-        me.deathPrevention(false);
-        me.castSelf(quietSuicide, true);
+        me.deathPrevention(on: false);
+        me.castSelf(quietSuicide, triggered: true);
         me.die();
     }
 
@@ -980,8 +996,8 @@ struct CoreRager
 @creature("boss_sulfuron")
 struct Sulfuron
 {
-    enum : uint { demoralizingShout = 19778, inspire = 19779, handOfRagnaros = 19780, flamespear = 19781 }
-    enum uint npcFlamewakerPriest = 11662;
+    enum : uint { demoralizingShout = 19_778, inspire = 19_779, handOfRagnaros = 19_780, flamespear = 19_781 }
+    enum uint npcFlamewakerPriest = 11_662;
     enum Step : ubyte { shout, inspire, hand, spear }
     Schedule!Step steps;
 
@@ -1031,7 +1047,7 @@ struct Sulfuron
 @creature("mob_flamewaker_priest")
 struct FlamewakerPriest
 {
-    enum : uint { darkStrike = 19777, darkMending = 19775, shadowWordPain = 19776, immolate = 20294 }
+    enum : uint { darkStrike = 19_777, darkMending = 19_775, shadowWordPain = 19_776, immolate = 20_294 }
     enum Step : ubyte { strike, mending, pain, immolate }
     Schedule!Step steps;
 
@@ -1114,18 +1130,18 @@ struct Majordomo
     enum uint slayText = 9425; /// broadcast text
     enum : uint
     {
-        magicReflection = 20619,
-        damageReflection = 21075,
-        aegis = 20620,
-        teleportRandom = 20618,
-        teleportTarget = 20534,
-        hateToZero = 20538,
-        immunePoly = 21087,
-        separationAnxiety = 21094,
-        encouragement = 21086,
-        champion = 21090,
-        summonRagnaros = 19774,
-        elementalFire = 19773,
+        magicReflection = 20_619,
+        damageReflection = 21_075,
+        aegis = 20_620,
+        teleportRandom = 20_618,
+        teleportTarget = 20_534,
+        hateToZero = 20_538,
+        immunePoly = 21_087,
+        separationAnxiety = 21_094,
+        encouragement = 21_086,
+        champion = 21_090,
+        summonRagnaros = 19_774,
+        elementalFire = 19_773,
     }
     enum : uint { textSummon1 = 4995, textSummon2 = 5011, textSummon3 = 5012 }
     enum uint factionFriendly = 1080;
@@ -1135,12 +1151,13 @@ struct Majordomo
     Schedule!Step steps;
 
     bool finished;      /// his guard is down: he submits
+    bool pulled;        /// from his pull until he is home again
     ubyte speech;       /// the stage of his speech (1 .. 5: his surrender; 10 .. 17: Ragnaros summoned)
     EntityRef ragnaros;
 
     void on(ref CreatureContext me, const ref Spawned e)
     {
-        me.deathPrevention(true);
+        me.deathPrevention(on: true);
     }
 
     void on(ref CreatureContext me, const ref Signal e)
@@ -1152,6 +1169,8 @@ struct Majordomo
                 friendly(me);
             break;
         case McSignal.addsLeft:
+            if (!finished && !pulled && e.value == 0) // slain without him: no fight is left to have
+                submit(me);
             if (finished || !me.inCombat)
                 break;
             if (e.value == 1)
@@ -1180,11 +1199,12 @@ struct Majordomo
     {
         if (e.enemy.entry == npcRagnaros)
             return;
+        pulled = true;
         me.say(sayAggro);
         if (!me.hasAura(me.self, separationAnxiety))
-            me.castSelf(separationAnxiety, true);
+            me.castSelf(separationAnxiety, triggered: true);
         if (!me.hasAura(me.self, aegis))
-            me.castSelf(aegis, true);
+            me.castSelf(aegis, triggered: true);
         steps.after(Step.shield, 15.seconds);
         steps.after(Step.teleportRandom, 15.seconds);
         steps.after(Step.teleportTarget, 30.seconds);
@@ -1200,14 +1220,19 @@ struct Majordomo
 
     void on(ref CreatureContext me, const ref Reset e)
     {
+        pulled = false;
         if (!finished)
         {
             steps.clear();
             me.signalDungeon(Encounter.majordomo, EncounterState.failed);
             return;
         }
-        if (speech)
-            return; // his speech goes on
+        if (!speech) // (else his speech goes on)
+            submit(me);
+    }
+
+    private void submit(ref CreatureContext me)
+    {
         friendly(me);
         speech = 1;
         steps.after(Step.speech, 0.msecs);
@@ -1218,7 +1243,7 @@ struct Majordomo
     private void friendly(ref CreatureContext me)
     {
         finished = true;
-        me.unitFlags(UnitFlag.immuneToPlayer, true);
+        me.unitFlags(UnitFlag.immuneToPlayer, set: true);
         me.setFaction(factionFriendly);
         me.npcFlags(npcFlagGossip);
     }
@@ -1290,7 +1315,7 @@ struct Majordomo
                 steps.after(step, retry);
             break;
         case Step.aegis:
-            if (me.hasAura(me.self, aegis) || me.castSelf(aegis, true) == ActionResult.ok)
+            if (me.hasAura(me.self, aegis) || me.castSelf(aegis, triggered: true) == ActionResult.ok)
                 steps.after(step, between(me, 25_000, 30_000));
             else
                 steps.after(step, retry);
@@ -1364,8 +1389,8 @@ struct Majordomo
             break;
         case 17:
             // Burnt by his master: Ragnaros takes it from here.
-            me.deathPrevention(false);
-            me.castAs(ragnaros, elementalFire, me.self, true);
+            me.deathPrevention(on: false);
+            me.castAs(ragnaros, elementalFire, me.self, triggered: true);
             me.signal(ragnaros, McSignal.majordomoDown);
             speech = 0;
             me.die();
@@ -1404,18 +1429,18 @@ struct Ragnaros
     enum uint slayText = 7626;
     enum : uint
     {
-        wrathOfRagnaros = 20566,
-        elementalFireAura = 20563,
-        magmaBlast = 20565,
-        meltWeapon = 21387,
-        submerge = 21107,
-        submergeVisual = 20567,
-        emerge = 20568,
-        submergeEffect = 21859,
-        mightOfRagnaros = 21154,
-        lavaBurst = 21908,
-        doubleAttack = 19818,
-        lavaShield = 21857,
+        wrathOfRagnaros = 20_566,
+        elementalFireAura = 20_563,
+        magmaBlast = 20_565,
+        meltWeapon = 21_387,
+        submerge = 21_107,
+        submergeVisual = 20_567,
+        emerge = 20_568,
+        submergeEffect = 21_859,
+        mightOfRagnaros = 21_154,
+        lavaBurst = 21_908,
+        doubleAttack = 19_818,
+        lavaShield = 21_857,
     }
     enum Phase : ubyte { emerged, submerging, submerged, emerging }
     enum Step : ubyte { intro, transition, wrath, might, magmaBlast, lavaBurst, sonsCheck }
@@ -1427,8 +1452,8 @@ struct Ragnaros
 
     void on(ref CreatureContext me, const ref Spawned e)
     {
-        me.rooted(true);
-        me.combatMovement(false);
+        me.rooted(on: true);
+        me.combatMovement(on: false);
         me.castSelf(emerge);
         auras(me);
     }
@@ -1436,9 +1461,9 @@ struct Ragnaros
     private void auras(ref CreatureContext me)
     {
         if (!me.hasAura(me.self, meltWeapon))
-            me.castSelf(meltWeapon, true);
+            me.castSelf(meltWeapon, triggered: true);
         if (!me.hasAura(me.self, elementalFireAura))
-            me.castSelf(elementalFireAura, true);
+            me.castSelf(elementalFireAura, triggered: true);
     }
 
     void on(ref CreatureContext me, const ref Signal e)
@@ -1487,7 +1512,7 @@ struct Ragnaros
         me.signalDungeon(Encounter.ragnaros, EncounterState.failed);
         if (phase != Phase.emerged)
             me.castSelf(emerge);
-        me.unitFlags(UnitFlag.uninteractible, false);
+        me.unitFlags(UnitFlag.uninteractible, set: false);
     }
 
     void on(ref CreatureContext me, const ref Reset e)
@@ -1496,9 +1521,9 @@ struct Ragnaros
         phase = Phase.emerged;
         rangeChecks = -1;
         submergedOnce = false;
-        me.rooted(true);
-        me.combatMovement(false);
-        me.melee(true);
+        me.rooted(on: true);
+        me.combatMovement(on: false);
+        me.melee(on: true);
         me.standState(StandState.stand);
         me.removeAura(me.self, submerge);
         me.removeAura(me.self, submergeEffect);
@@ -1527,7 +1552,7 @@ struct Ragnaros
                 break;
             }
             // Now he may be fought: everyone in his lair is his foe.
-            me.unitFlags(UnitFlag.immuneToPlayer, false);
+            me.unitFlags(UnitFlag.immuneToPlayer, set: false);
             me.zoneCombat();
             if (const nearest = me.selectTarget(Pick.nearest))
                 me.attack(nearest);
@@ -1604,21 +1629,21 @@ struct Ragnaros
         final switch (phase)
         {
         case Phase.emerged:
-            me.castSelf(submergeVisual, true);
-            me.castSelf(submergeEffect, true);
+            me.castSelf(submergeVisual, triggered: true);
+            me.castSelf(submergeEffect, triggered: true);
             me.standState(cast(StandState) 9); // UNIT_STAND_STATE_CUSTOM: under the lava
-            me.unitFlags(UnitFlag.uninteractible, true);
+            me.unitFlags(UnitFlag.uninteractible, set: true);
             me.say(submergedOnce ? sayReinforcements2 : sayReinforcements1);
             submergedOnce = true;
             summonSons(me);
             foreach (s; [Step.wrath, Step.might, Step.magmaBlast, Step.lavaBurst])
                 steps.cancel(s);
-            me.melee(false);
+            me.melee(on: false);
             phase = Phase.submerging;
             steps.after(Step.transition, 3.seconds);
             break;
         case Phase.submerging:
-            me.castSelf(submerge, true);
+            me.castSelf(submerge, triggered: true);
             phase = Phase.submerged;
             steps.after(Step.transition, 90.seconds);
             steps.after(Step.sonsCheck, 1.seconds);
@@ -1633,14 +1658,14 @@ struct Ragnaros
         case Phase.emerging:
             me.standState(StandState.stand);
             me.castSelf(emerge);
-            me.unitFlags(UnitFlag.uninteractible, false);
+            me.unitFlags(UnitFlag.uninteractible, set: false);
             phase = Phase.emerged;
             steps.after(Step.transition, 3 * 60.seconds);
             steps.after(Step.wrath, 20.seconds);
             steps.after(Step.might, between(me, 11_000, 30_000));
             steps.after(Step.magmaBlast, 3.seconds);
             steps.after(Step.lavaBurst, between(me, 5000, 25_000));
-            me.melee(true);
+            me.melee(on: true);
             break;
         }
         save(me);
@@ -1659,8 +1684,8 @@ struct Ragnaros
             const son = me.summon(npcSonOfFlame, spot, 0, me.selectTarget(Pick.random));
             if (son)
             {
-                me.castAs(son, doubleAttack, son, true);
-                me.castAs(son, lavaShield, son, true);
+                me.castAs(son, doubleAttack, son, triggered: true);
+                me.castAs(son, lavaShield, son, triggered: true);
             }
         }
     }
@@ -1729,7 +1754,7 @@ unittest
     assert(h);
 
     // The circle round Kress loads; Magmadar falls: it goes.
-    const circle = objectRef(178192, 1);
+    const circle = objectRef(178_192, 1);
     runtime.raise(h, c, ObjectLoaded(circle));
     assert(copy.objectsGone.length == 0);
     runtime.raise(h, c, Signal(EntityRef.init, Encounter.magmadar, EncounterState.inProgress));
@@ -1767,6 +1792,11 @@ unittest
         assert(copy.signals[$ - 1] == Signal(copy.summoned[0], McSignal.addsLeft, cast(int)(7 - i)));
     }
 
+    // A wipe brings his slain guard back.
+    runtime.raise(h, c, Signal(copy.summoned[0], Encounter.majordomo, EncounterState.inProgress));
+    runtime.raise(h, c, Signal(copy.summoned[0], Encounter.majordomo, EncounterState.failed));
+    assert(copy.summoned.length == 17, "his guard not back after a wipe");
+
     // He submits: the cache appears; he sends his guard away.
     runtime.raise(h, c, Signal(copy.summoned[0], Encounter.majordomo, EncounterState.done));
     assert(copy.respawned == [goCacheOfTheFireLord]);
@@ -1786,8 +1816,8 @@ unittest
     runtime.raise(again, c2, PlayerEntered(EntityRef(7)));
     assert(copy2.summoned.length == 1 && copy2.signals[$ - 1] == Signal(copy2.summoned[0], McSignal.setUp, 1));
     // A doused rune loads doused.
-    runtime.raise(again, c2, ObjectLoaded(objectRef(176956, 2)));
-    assert(copy2.doorsOpened == [objectRef(176956, 2)]);
+    runtime.raise(again, c2, ObjectLoaded(objectRef(176_956, 2)));
+    assert(copy2.doorsOpened == [objectRef(176_956, 2)]);
 }
 
 /// Ragnaros' fight keeps him and his sons in the copy's checkpoint, and Majordomo away; saved without him (an older

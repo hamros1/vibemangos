@@ -365,7 +365,8 @@ struct BattleSensor
     }
 
     /// A vindicator's (the Aldor's rear) or a magister's (the Scryers') event.
-    private void formationEvent(ref CreatureContext me, uint type, EntityRef from, ref Formation rear, ref ubyte forward)
+    private void formationEvent(ref CreatureContext me, uint type, EntityRef from, ref Formation rear,
+        ref ubyte forward)
     {
         if (type == evDied)
         {

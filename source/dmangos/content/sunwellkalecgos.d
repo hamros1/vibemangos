@@ -41,11 +41,11 @@ package void killed(ref CreatureContext me, const ref KilledUnit e, const(uint)[
 struct Kalecgos
 {
     static immutable Ability[] abilities = [
-        { label: "arcaneBuffet", spell: 45018, aim: Aim.victim, first: span(8000), every: span(10_000) },
-        { label: "frostBreath", spell: 44799, aim: Aim.victim, first: span(24_000), every: span(10_000, 25_000) },
-        { label: "spectralBlast", spell: 44869, aim: Aim.self, first: span(15_000, 18_000),
+        { label: "arcaneBuffet", spell: 45_018, aim: Aim.victim, first: span(8000), every: span(10_000) },
+        { label: "frostBreath", spell: 44_799, aim: Aim.victim, first: span(24_000), every: span(10_000, 25_000) },
+        { label: "spectralBlast", spell: 44_869, aim: Aim.self, first: span(15_000, 18_000),
           every: span(21_000, 26_000), when: { check: "corrupted" } },
-        { label: "tailLash", spell: 45122, aim: Aim.self, first: span(5000), every: span(10_000, 20_000) },
+        { label: "tailLash", spell: 45_122, aim: Aim.self, first: span(5000), every: span(10_000, 20_000) },
     ];
     Abilities!abilities casts;
     bool held = true; // Sathrovarr holds him (not yet banished)
@@ -66,13 +66,13 @@ struct Kalecgos
         me.deathPrevention(on: true);
         held = true;
         banished = raging = false;
-        me.removeAura(me.self, 44807);
+        me.removeAura(me.self, 44_807);
         steps.clear();
     }
 
     void on(ref CreatureContext me, const ref EnteredCombat e)
     {
-        me.say(-1580000); // "Aggh!! No longer will I be a slave to Malygos! ..."
+        me.say(-1_580_000); // "Aggh!! No longer will I be a slave to Malygos! ..."
         me.signalDungeon(realmBegins);
         steps.after(Step.wildMagic, 6.seconds);
         steps.after(Step.leash, 1.seconds);
@@ -82,29 +82,29 @@ struct Kalecgos
     {
         if (me.random(5))
             return;
-        if (e.spell == 45018)
-            me.say(-1580001); // "I will purge you!"
-        else if (e.spell == 44799)
-            me.say(-1580002); // "Your pain has only begun!"
+        if (e.spell == 45_018)
+            me.say(-1_580_001); // "I will purge you!"
+        else if (e.spell == 44_799)
+            me.say(-1_580_002); // "Your pain has only begun!"
     }
 
-    void on(ref CreatureContext me, const ref KilledUnit e) { killed(me, e, 25499, 25500); }
+    void on(ref CreatureContext me, const ref KilledUnit e) { killed(me, e, 25_499, 25_500); }
 
     void on(ref CreatureContext me, const ref Damaged e)
     {
         if (!raging && e.after < 10)
         {
             raging = true;
-            me.castSelf(44807, triggered: true); // Crazed Rage
+            me.castSelf(44_807, triggered: true); // Crazed Rage
         }
         if (banished || !broughtDown(me, e))
             return;
         if (!held)
             return outro(me);
         banished = true;
-        me.castSelf(44836, triggered: true); // Banish
-        me.removeAura(me.self, 44807);
-        me.removeAura(me.self, 44806);
+        me.castSelf(44_836, triggered: true); // Banish
+        me.removeAura(me.self, 44_807);
+        me.removeAura(me.self, 44_806);
     }
 
     void on(ref CreatureContext me, const ref Signal e)
@@ -131,10 +131,10 @@ struct Kalecgos
         if (const kalec = me.creatureNearby(kalecHuman, 250))
             me.despawn(kalec);
         me.signalDungeon(kalecgosWon);
-        me.removeAura(me.self, 44807);
-        me.removeAura(me.self, 44806);
-        me.removeAura(me.self, 44836);
-        me.setFaction(35);
+        me.removeAura(me.self, 44_807);
+        me.removeAura(me.self, 44_806);
+        me.removeAura(me.self, 44_836);
+        me.setFaction(Faction.friendly);
         me.evade();
         exitStage = 0;
         steps.clear();
@@ -152,7 +152,7 @@ struct Kalecgos
         final switch (step)
         {
         case Step.wildMagic:
-            static immutable uint[6] wild = [44978, 45001, 45002, 45004, 45006, 45010]; // Wild Magic
+            static immutable uint[6] wild = [44_978, 45_001, 45_002, 45_004, 45_006, 45_010]; // Wild Magic
             if (const who = me.selectTarget(Pick.random, PickFilter.player))
                 me.castSpell(wild[me.random(6)], who, triggered: true);
             steps.after(Step.wildMagic, 6.seconds);
@@ -172,11 +172,11 @@ struct Kalecgos
                 steps.after(Step.exit, 4.seconds);
                 break;
             case 1:
-                me.say(-1580009); // "I am forever in your debt. ..."
+                me.say(-1_580_009); // "I am forever in your debt. ..."
                 steps.after(Step.exit, 10.seconds);
                 break;
             case 2:
-                me.say(-1580115); // "The fate of the world hangs in the balance!"
+                me.say(-1_580_115); // "The fate of the world hangs in the balance!"
                 me.moveTo(Location(1614.355f, 846.9694f, 119.0971f), 1);
                 break;
             }
@@ -189,10 +189,10 @@ struct Kalecgos
 struct Sathrovarr
 {
     static immutable Ability[] abilities = [
-        { label: "curse", spell: 45032, aim: Aim.randomPlayer, first: span(40_000), every: span(40_000) },
-        { label: "shadowBoltVolley", spell: 45031, aim: Aim.randomPlayerNotVictim, first: span(10_000),
+        { label: "curse", spell: 45_032, aim: Aim.randomPlayer, first: span(40_000), every: span(40_000) },
+        { label: "shadowBoltVolley", spell: 45_031, aim: Aim.randomPlayerNotVictim, first: span(10_000),
           every: span(15_000) },
-        { label: "corruptingStrike", spell: 45029, aim: Aim.victim, first: span(5000), every: span(13_000) },
+        { label: "corruptingStrike", spell: 45_029, aim: Aim.victim, first: span(5000), every: span(13_000) },
     ];
     Abilities!abilities casts;
     bool greeted, banished, raging;
@@ -201,9 +201,9 @@ struct Sathrovarr
 
     void on(ref CreatureContext me, const ref Reset e)
     {
-        if (!me.hasAura(me.self, 44801)) // Spectral Invisibility
-            me.castSelf(44801, triggered: true);
-        me.removeAura(me.self, 44807);
+        if (!me.hasAura(me.self, 44_801)) // Spectral Invisibility
+            me.castSelf(44_801, triggered: true);
+        me.removeAura(me.self, 44_807);
         me.deathPrevention(on: true);
         greeted = banished = raging = false;
     }
@@ -212,28 +212,28 @@ struct Sathrovarr
     {
         if (me.random(5))
             return;
-        if (e.spell == 45031)
-            me.say(-1580012); // "Your misery is my delight!"
-        else if (e.spell == 45029)
-            me.say(-1580013); // "I will watch you bleed!"
+        if (e.spell == 45_031)
+            me.say(-1_580_012); // "Your misery is my delight!"
+        else if (e.spell == 45_029)
+            me.say(-1_580_013); // "I will watch you bleed!"
     }
 
-    void on(ref CreatureContext me, const ref KilledUnit e) { killed(me, e, 25508, 25509); }
-    void on(ref CreatureContext me, const ref Died e) { me.say(-1580011); } // "I'm never on the... losing... side!"
+    void on(ref CreatureContext me, const ref KilledUnit e) { killed(me, e, 25_508, 25_509); }
+    void on(ref CreatureContext me, const ref Died e) { me.say(-1_580_011); } // "I'm never on the... losing... side!"
 
     void on(ref CreatureContext me, const ref Damaged e)
     {
         if (!raging && e.after < 10)
         {
             raging = true;
-            me.castSelf(44807, triggered: true); // Crazed Rage
+            me.castSelf(44_807, triggered: true); // Crazed Rage
         }
         if (banished || !broughtDown(me, e))
             return;
         banished = true;
-        me.castSelf(44836, triggered: true); // Banish
-        me.removeAura(me.self, 44807);
-        me.removeAura(me.self, 44806);
+        me.castSelf(44_836, triggered: true); // Banish
+        me.removeAura(me.self, 44_807);
+        me.removeAura(me.self, 44_806);
         me.signalDungeon(sathBanished);
     }
 
@@ -242,12 +242,12 @@ struct Sathrovarr
         if (e.id == realmEntered && !greeted)
         {
             greeted = true;
-            me.say(-1580010); // "There will be no reprieve! My work here is nearly finished!"
+            me.say(-1_580_010); // "There will be no reprieve! My work here is nearly finished!"
         }
         else if (e.id == sathDies)
         {
-            me.castSelf(45050, triggered: true); // Curse of Boundless Agony Removal
-            me.removeAura(me.self, 44836);
+            me.castSelf(45_050, triggered: true); // Curse of Boundless Agony Removal
+            me.removeAura(me.self, 44_836);
             me.deathPrevention(on: false);
             me.die();
         }
@@ -258,8 +258,8 @@ struct Sathrovarr
 struct KalecHuman
 {
     static immutable Ability[] abilities = [
-        { label: "revitalize", spell: 45027, aim: Aim.self, first: span(30_000), every: span(30_000) },
-        { label: "heroicStrike", spell: 45026, aim: Aim.victim, first: span(8000), every: span(30_000) },
+        { label: "revitalize", spell: 45_027, aim: Aim.self, first: span(30_000), every: span(30_000) },
+        { label: "heroicStrike", spell: 45_026, aim: Aim.victim, first: span(8000), every: span(30_000) },
     ];
     Abilities!abilities casts;
     ubyte said; // his words at 75%, 50%, 25% said
@@ -268,8 +268,8 @@ struct KalecHuman
 
     void on(ref CreatureContext me, const ref Reset e)
     {
-        if (!me.hasAura(me.self, 44801)) // Spectral Invisibility
-            me.castSelf(44801, triggered: true);
+        if (!me.hasAura(me.self, 44_801)) // Spectral Invisibility
+            me.castSelf(44_801, triggered: true);
         said = 0;
     }
 
@@ -283,7 +283,7 @@ struct KalecHuman
     void on(ref CreatureContext me, const ref Damaged e)
     {
         static immutable ubyte[3] at = [75, 50, 25];
-        static immutable int[3] lines = [-1580006, -1580007, -1580008]; // "I need... your help! ...", ...
+        static immutable int[3] lines = [-1_580_006, -1_580_007, -1_580_008]; // "I need... your help! ...", ...
         if (said < 3 && e.after < at[said])
             me.say(lines[said++]);
     }
@@ -304,7 +304,7 @@ struct SpectralBlast
 {
     void on(ref SpellContext s, const ref TargetChecked e)
     {
-        if (!e.target.isPlayer || s.hasAura(e.target, 44867) || s.hasAura(e.target, 46021))
+        if (!e.target.isPlayer || s.hasAura(e.target, 44_867) || s.hasAura(e.target, 46_021))
             return s.exclude();
         if (e.target == s.victimOf(e.caster))
             return s.exclude();
@@ -314,9 +314,9 @@ struct SpectralBlast
     void on(ref SpellContext s, const ref EffectHit e)
     {
         s.modifyThreat(e.caster, e.target, -100);
-        s.castSpell(e.target, 44866, e.target, triggered: true); // Spectral Blast (its portal, its blow)
-        s.castSpell(e.caster, 46648, e.target, triggered: true); // (its beam)
-        s.castSpell(e.caster, 44811, e.target, triggered: true); // Spectral Realm
+        s.castSpell(e.target, 44_866, e.target, triggered: true); // Spectral Blast (its portal, its blow)
+        s.castSpell(e.caster, 46_648, e.target, triggered: true); // (its beam)
+        s.castSpell(e.caster, 44_811, e.target, triggered: true); // Spectral Realm
     }
 }
 
@@ -326,27 +326,27 @@ struct SpectralRealm
 {
     void on(ref SpellContext s, const ref EffectHit e)
     {
-        if (!e.target.isPlayer || s.hasAura(e.target, 44867)) // Spectral Exhaustion
+        if (!e.target.isPlayer || s.hasAura(e.target, 44_867)) // Spectral Exhaustion
             return;
-        s.castSpell(e.target, 46019, e.target, triggered: true); // Teleport: Spectral Realm
-        s.castSpell(e.target, 46021, e.target, triggered: true); // Spectral Realm
-        s.castSpell(e.target, 44852, e.target, triggered: true); // (set against the realm's)
+        s.castSpell(e.target, 46_019, e.target, triggered: true); // Teleport: Spectral Realm
+        s.castSpell(e.target, 46_021, e.target, triggered: true); // Spectral Realm
+        s.castSpell(e.target, 44_852, e.target, triggered: true); // (set against the realm's)
         if (const sath = s.creatureNearby(e.caster, sathrovarr, 250))
             s.signal(sath, realmEntered);
     }
 }
 
 /// Spectral Realm's aura (46021): at its end, back to the world and exhausted for a minute.
-@spell("spell_spectral_realm_aura") @spellIds(46021)
+@spell("spell_spectral_realm_aura") @spellIds(46_021)
 struct SpectralRealmAura
 {
     void on(ref SpellContext s, const ref AuraEnded e)
     {
         if (e.effect != 0)
             return;
-        s.removeAura(e.target, 44852);
-        s.castSpell(e.target, 46020, e.target, triggered: true); // Teleport: Normal Realm
-        s.castSpell(e.target, 44867, e.target, triggered: true); // Spectral Exhaustion
+        s.removeAura(e.target, 44_852);
+        s.castSpell(e.target, 46_020, e.target, triggered: true); // Teleport: Normal Realm
+        s.castSpell(e.target, 44_867, e.target, triggered: true); // Spectral Exhaustion
     }
 }
 
@@ -357,7 +357,7 @@ struct CurseOfBoundlessAgony
 {
     void on(ref SpellContext s, const ref TargetChecked e)
     {
-        if (s.hasAura(e.target, 45032) || s.hasAura(e.target, 45034))
+        if (s.hasAura(e.target, 45_032) || s.hasAura(e.target, 45_034))
             s.exclude();
     }
 
@@ -370,7 +370,7 @@ struct CurseOfBoundlessAgony
     void on(ref SpellContext s, const ref AuraEnded e)
     {
         if (e.effect == 0 && s.health(e.caster) > 0 && s.health(e.target) > 0)
-            s.castSpell(e.target, 45034, e.target, triggered: true);
+            s.castSpell(e.target, 45_034, e.target, triggered: true);
     }
 }
 
@@ -380,18 +380,18 @@ struct CurseRemoval
 {
     void on(ref SpellContext s, const ref EffectHit e)
     {
-        s.removeAura(e.target, 45032);
-        s.removeAura(e.target, 45034);
+        s.removeAura(e.target, 45_032);
+        s.removeAura(e.target, 45_034);
     }
 }
 
 /// Crazed Rage (44807's 44806): only on Kalecgos and Sathrovarr, unless banished.
-@spell("spell_crazed_rage") @spellIds(44806)
+@spell("spell_crazed_rage") @spellIds(44_806)
 struct CrazedRage
 {
     void on(ref SpellContext s, const ref TargetChecked e)
     {
-        if ((e.target.entry != kalecgosDragon && e.target.entry != sathrovarr) || s.hasAura(e.target, 44836))
+        if ((e.target.entry != kalecgosDragon && e.target.entry != sathrovarr) || s.hasAura(e.target, 44_836))
             s.exclude();
     }
 }
@@ -402,12 +402,13 @@ struct CrazedRage
 struct Brutallus
 {
     static immutable Ability[] abilities = [
-        { label: "berserk", spell: 26662, aim: Aim.self, first: span(360_000), say: 25635, when: { check: "fighting" } },
-        { label: "meteorSlash", spell: 45150, aim: Aim.self, first: span(11_000), every: span(11_000),
+        { label: "berserk", spell: 26_662, aim: Aim.self, first: span(360_000), say: 25_635,
+            when: { check: "fighting" } },
+        { label: "meteorSlash", spell: 45_150, aim: Aim.self, first: span(11_000), every: span(11_000),
           when: { check: "fighting" } },
-        { label: "stomp", spell: 45185, aim: Aim.victim, first: span(30_000), every: span(30_000),
+        { label: "stomp", spell: 45_185, aim: Aim.victim, first: span(30_000), every: span(30_000),
           when: { check: "fighting" } },
-        { label: "burn", spell: 45141, aim: Aim.randomPlayerNotVictim, first: span(20_000), every: span(20_000),
+        { label: "burn", spell: 45_141, aim: Aim.randomPlayerNotVictim, first: span(20_000), every: span(20_000),
           when: { check: "fighting" } },
     ];
     Abilities!abilities casts;
@@ -415,22 +416,23 @@ struct Brutallus
         { at: 0, call: "madrigosaComes" },
         { at: 6000, call: "iceBarrier" },
         { at: 13_000, call: "madrigosaAsks" },
-        { at: 20_000, say: -1580017, call: "fightHer" },    // "Puny lizard! Death is the only answer you'll find here!"
+        // "Puny lizard! Death is the only answer you'll find here!"
+        { at: 20_000, say: -1_580_017, call: "fightHer" },
         { at: 26_000, call: "frostBreath" },
         { at: 32_000, call: "iceBlock" },
         { at: 37_000, call: "frostBlast" },
-        { at: 44_000, spell: 34098, call: "flameRing" },    // ClearAllDebuffs
-        { at: 45_000, say: -1580018, call: "ringEnds" },    // "Bagh! Your magic is weak!"
+        { at: 44_000, spell: 34_098, call: "flameRing" },    // ClearAllDebuffs
+        { at: 45_000, say: -1_580_018, call: "ringEnds" },    // "Bagh! Your magic is weak!"
         { at: 49_000, call: "felFireball" },
         { at: 54_000, call: "madrigosaLands" },
         { at: 57_000, call: "encapsulate" },
         { at: 64_000, call: "lifted" },
-        { at: 66_000, say: -1580019, call: "falls" },       // "I will crush you!"
+        { at: 66_000, say: -1_580_019, call: "falls" },       // "I will crush you!"
         { at: 71_000, call: "charge" },
         { at: 72_000, call: "madrigosaDies" },
         { at: 77_000, call: "feignDeath" },
-        { at: 85_000, say: -1580020, spell: 17683 },        // "That was fun, but I still await a true challenge!"
-        { at: 93_000, say: -1580021, call: "breakIce" },    // "Come try your luck!"
+        { at: 85_000, say: -1_580_020, spell: 17_683 },        // "That was fun, but I still await a true challenge!"
+        { at: 93_000, say: -1_580_021, call: "breakIce" },    // "Come try your luck!"
     ];
     Sequence!(intro, "intro") scene;
     EntityRef madrigosaRef;
@@ -446,8 +448,8 @@ struct Brutallus
 
     void on(ref CreatureContext me, const ref Reset e)
     {
-        if (!me.hasAura(me.self, 42459)) // Dual Wield
-            me.castSelf(42459, triggered: true);
+        if (!me.hasAura(me.self, 42_459)) // Dual Wield
+            me.castSelf(42_459, triggered: true);
         steps.cancel(Step.love);
     }
 
@@ -455,16 +457,16 @@ struct Brutallus
     {
         if (e.enemy.entry == madrigosa)
             return;
-        me.say(-1580022); // "Ah, more lambs to the slaughter!"
+        me.say(-1_580_022); // "Ah, more lambs to the slaughter!"
         steps.after(Step.love, (10_000 + me.random(7001)).msecs);
     }
 
-    void on(ref CreatureContext me, const ref KilledUnit e) { killed(me, e, 25629, 25630, 25631); }
+    void on(ref CreatureContext me, const ref KilledUnit e) { killed(me, e, 25_629, 25_630, 25_631); }
 
     void on(ref CreatureContext me, const ref Died e)
     {
-        me.say(-1580030); // "Agghh! Well done! Now this gets... interesting..."
-        me.castSelf(45884, triggered: true); // Summon Brutallus Death Cloud
+        me.say(-1_580_030); // "Agghh! Well done! Now this gets... interesting..."
+        me.castSelf(45_884, triggered: true); // Summon Brutallus Death Cloud
         steps.clear();
     }
 
@@ -482,7 +484,7 @@ struct Brutallus
         final switch (step)
         {
         case Step.love:
-            static immutable int[3] love = [-1580026, -1580027, -1580028]; // "Bring the fight to me!", ...
+            static immutable int[3] love = [-1_580_026, -1_580_027, -1_580_028]; // "Bring the fight to me!", ...
             const roll = me.random(5);
             if (roll < 3)
                 me.say(love[roll]);
@@ -498,7 +500,7 @@ struct Brutallus
             break;
         case Step.frostbolt:
             if (madrigosaRef)
-                me.castAs(madrigosaRef, 44843, me.self, triggered: true); // Frostbolt
+                me.castAs(madrigosaRef, 44_843, me.self, triggered: true); // Frostbolt
             steps.after(Step.frostbolt, (1000 + me.random(1001)).msecs);
             break;
         }
@@ -516,8 +518,8 @@ struct Brutallus
     {
         if (!madrigosaRef)
             return;
-        me.sayOther(madrigosaRef, -1580031); // "Hold, friends! There is information to be had ..."
-        me.castAs(madrigosaRef, 46609, madrigosaRef, triggered: true); // Freeze
+        me.sayOther(madrigosaRef, -1_580_031); // "Hold, friends! There is information to be had ..."
+        me.castAs(madrigosaRef, 46_609, madrigosaRef, triggered: true); // Freeze
         me.signalDungeon(iceBarrierShut, 1);
     }
 
@@ -525,7 +527,7 @@ struct Brutallus
     {
         if (!madrigosaRef)
             return;
-        me.sayOther(madrigosaRef, -1580032); // "Where is Anveena, demon? What has become of Kalec?"
+        me.sayOther(madrigosaRef, -1_580_032); // "Where is Anveena, demon? What has become of Kalec?"
         me.moveCreature(madrigosaRef, felmystAt, 0, run: true);
     }
 
@@ -541,7 +543,7 @@ struct Brutallus
     void frostBreath(ref CreatureContext me)
     {
         if (madrigosaRef)
-            me.castAs(madrigosaRef, 45065, me.self, triggered: true); // Frost Breath
+            me.castAs(madrigosaRef, 45_065, me.self, triggered: true); // Frost Breath
     }
 
     void iceBlock(ref CreatureContext me)
@@ -556,18 +558,18 @@ struct Brutallus
     {
         if (!madrigosaRef)
             return;
-        me.sayOther(madrigosaRef, -1580033); // "You will tell me where they are!"
-        me.castAs(madrigosaRef, 45203, me.self, triggered: true); // Frost Blast
+        me.sayOther(madrigosaRef, -1_580_033); // "You will tell me where they are!"
+        me.castAs(madrigosaRef, 45_203, me.self, triggered: true); // Frost Blast
         steps.after(Step.frostbolt, 2.seconds);
     }
 
-    void flameRing(ref CreatureContext me) { me.castSelf(44874, triggered: true); } // Flame Ring
-    void ringEnds(ref CreatureContext me) { me.removeAura(me.self, 44874); }
+    void flameRing(ref CreatureContext me) { me.castSelf(44_874, triggered: true); } // Flame Ring
+    void ringEnds(ref CreatureContext me) { me.removeAura(me.self, 44_874); }
 
     void felFireball(ref CreatureContext me)
     {
         if (madrigosaRef)
-            me.castSpell(44844, madrigosaRef, triggered: true); // Fel Fireball
+            me.castSpell(44_844, madrigosaRef, triggered: true); // Fel Fireball
     }
 
     void madrigosaLands(ref CreatureContext me)
@@ -583,31 +585,31 @@ struct Brutallus
         me.combatMovement(on: false);
         if (!madrigosaRef)
             return;
-        me.sayOther(madrigosaRef, -1580034); // "Speak! I grow weary of asking!"
-        me.castAs(madrigosaRef, 44883, me.self, triggered: true); // Encapsulate
-        me.removeAura(madrigosaRef, 44844);
+        me.sayOther(madrigosaRef, -1_580_034); // "Speak! I grow weary of asking!"
+        me.castAs(madrigosaRef, 44_883, me.self, triggered: true); // Encapsulate
+        me.removeAura(madrigosaRef, 44_844);
     }
 
     void lifted(ref CreatureContext me) { me.moveNow(Location(1463.13f, 578.7533f, 44.51308f), 3, run: true); }
-    void falls(ref CreatureContext me) { me.removeAura(me.self, 44883); }
+    void falls(ref CreatureContext me) { me.removeAura(me.self, 44_883); }
 
     void charge(ref CreatureContext me)
     {
         me.melee(on: true);
         me.combatMovement(on: true);
         if (madrigosaRef)
-            me.castSpell(44884, madrigosaRef, triggered: true); // Charge
+            me.castSpell(44_884, madrigosaRef, triggered: true); // Charge
     }
 
     void madrigosaDies(ref CreatureContext me)
     {
         if (!madrigosaRef)
             return;
-        me.sayOther(madrigosaRef, -1580035); // "Malygos, my lord... I did my... best."
-        foreach (aura; [44883u, 45203u, 44844u])
+        me.sayOther(madrigosaRef, -1_580_035); // "Malygos, my lord... I did my... best."
+        foreach (aura; [44_883u, 45_203u, 44_844u])
             me.removeAura(madrigosaRef, aura);
         me.unitFlagsOf(madrigosaRef, UnitFlag.uninteractible | UnitFlag.immuneToNpc | UnitFlag.immuneToPlayer);
-        me.castAs(madrigosaRef, 45066, madrigosaRef, triggered: true); // Self Stun
+        me.castAs(madrigosaRef, 45_066, madrigosaRef, triggered: true); // Self Stun
         me.evade();
     }
 
@@ -615,15 +617,15 @@ struct Brutallus
     {
         if (!madrigosaRef)
             return;
-        me.removeAura(madrigosaRef, 45066);
-        me.castAs(madrigosaRef, 29266, madrigosaRef, triggered: true); // Permanent Feign Death
+        me.removeAura(madrigosaRef, 45_066);
+        me.castAs(madrigosaRef, 29_266, madrigosaRef, triggered: true); // Permanent Feign Death
     }
 
     void breakIce(ref CreatureContext me)
     {
         introDone = true;
         me.unitFlags(UnitFlag.immuneToPlayer, set: false);
-        me.castSelf(46637, triggered: true); // Break Ice
+        me.castSelf(46_637, triggered: true); // Break Ice
         me.signalDungeon(iceBarrierShut, 0);
     }
 }
@@ -634,18 +636,18 @@ struct BurnBrutallus
 {
     void on(ref SpellContext s, const ref TargetChecked e)
     {
-        if (s.hasAura(e.target, 46394))
+        if (s.hasAura(e.target, 46_394))
             s.exclude();
     }
 
     void on(ref SpellContext s, const ref EffectHit e)
     {
-        s.castSpell(e.target, 46394, e.target, triggered: true); // Burn
+        s.castSpell(e.target, 46_394, e.target, triggered: true); // Burn
     }
 }
 
 /// Burn's fire (46394): doubling each eleven ticks.
-@spell("spell_burn_damage_brutallus") @spellIds(46394)
+@spell("spell_burn_damage_brutallus") @spellIds(46_394)
 struct BurnDamage
 {
     void on(ref SpellContext s, const ref AuraTicked e)
@@ -659,7 +661,7 @@ struct BurnDamage
 @spell("spell_stomp_brutallus")
 struct StompBrutallus
 {
-    void on(ref SpellContext s, const ref EffectHit e) { s.removeAura(e.target, 46394); }
+    void on(ref SpellContext s, const ref EffectHit e) { s.removeAura(e.target, 46_394); }
 }
 
 /// Meteor Slash (45150; Kaz'rogal's Malevolent Cleave, 31436): its damage shared among those it strikes.

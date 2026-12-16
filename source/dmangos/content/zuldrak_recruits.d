@@ -55,7 +55,7 @@ static if (isWotlk)
             at.x += 10 * cos(heading);
             at.y += 10 * sin(heading);
             me.moveNow(at, 1);
-            me.despawn(5_000);
+            me.despawn(5000);
         }
     }
 }

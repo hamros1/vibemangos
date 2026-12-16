@@ -9,6 +9,9 @@ Scripts are to use the framework's declared parts, not their older hand-made for
   timers    creature scripts that cast spells from a `Schedule` (hand-made timers). Use declared abilities
             (`Ability[]`, `Abilities!`) and phases.
   sight     handlers of `UnitInSight` that measure a distance. Use a watched area (`Watched!`).
+  digits    whole numbers of five digits or more written without `_` between the thousands (`41305`: `41_305`).
+  constants the API's own constants declared again (`enum uint immuneToNpc = 0x200`: `UnitFlag.immuneToNpc`) or their
+            values written out (`setFaction(35)`: `Faction.friendly`).
 
 A script that keeps its own for a reason says so inside it: a comment `// own timers: <reason>` or
 `// own sight: <reason>`; it is not counted. tools/harness/script-style-uses.txt records each module's counts; a
@@ -23,7 +26,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.join(HERE, '..', '..')
 CONTENT = os.path.join(REPO, 'source', 'dmangos', 'content')
 RECORD = os.path.join(HERE, 'script-style-uses.txt')
-KINDS = ('numbered', 'timers', 'sight')
+KINDS = ('numbered', 'timers', 'sight', 'digits', 'constants')
 
 ENUM = re.compile(r'enum\s*(\w+)?\s*(?::\s*\w+)?\s*\{([^}]*)\}', re.S)
 SENDS = re.compile(r'\b(?:signal|signalDungeon|signalObjects|askDungeon)\s*\(')
@@ -137,12 +140,26 @@ def count_sight(text):
     return n
 
 
+# Comments and strings, blanked before counting what the code itself says.
+NOT_CODE = re.compile(r'//[^\n]*|/\*.*?\*/|/\+.*?\+/|`[^`]*`|r"[^"]*"|"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'', re.S)
+UNGROUPED = re.compile(r'(?<![\w.])\d{5,}[uUlL]*(?![\w.])')
+OWN_CONSTANT = re.compile(r'\b(?:uninteractible|immuneToNpc|immuneToPlayers?|notAttackable)\s*=\s*[0x1-9]'
+                          r'|\bsetFaction(?:Of)?\((?:[^(),]+, )?(?:14|16|35)\)')
+
+
+def code_of(text):
+    return NOT_CODE.sub(lambda m: re.sub(r'[^\n]', ' ', m.group(0)), text)
+
+
 def counts():
     out = {}
     for path in sorted(glob.glob(os.path.join(CONTENT, '*.d'))):
         rel = os.path.relpath(path, os.path.join(REPO, 'source', 'dmangos'))
         text = open(path, errors='replace').read()
-        c = dict(numbered=count_numbered(text), timers=count_timers(text), sight=count_sight(text))
+        code = code_of(text)
+        c = dict(numbered=count_numbered(text), timers=count_timers(text), sight=count_sight(text),
+                 digits=len(UNGROUPED.findall(code)),
+                 constants=len(OWN_CONSTANT.findall(code)))
         if any(c.values()):
             out[rel] = c
     return out

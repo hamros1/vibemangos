@@ -281,7 +281,8 @@ struct KaelExplodes
 }
 
 /**
- * The Sun's Reach Shoot (38858, the Shattered Sun's archers at the Dawnblade): a Dawnblade under Dawnblade Attack (45187)
+ * The Sun's Reach Shoot (38858, the Shattered Sun's archers at the Dawnblade): a Dawnblade under Dawnblade Attack
+ * (45187)
  * it strikes shoots back (45189).
  */
 @spell("spell_queldanas_shoot")

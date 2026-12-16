@@ -29,15 +29,15 @@ import dmangos.scripting;
 
 enum : uint
 {
-    nightbane = 17225, restlessSkeleton = 17261,
-    summonNightbaneEvent = 10591,
+    nightbane = 17_225, restlessSkeleton = 17_261,
+    summonNightbaneEvent = 10_591,
 }
 
 /// Where Nightbane flies when called (OregonCore's `IntroWay`): the last point is where he lands.
 private immutable Location[8] introPath = [
     Location(-11053.37, -1794.48, 149), Location(-11141.07, -1841.40, 125), Location(-11187.28, -1890.23, 125),
     Location(-11189.20, -1931.25, 125), Location(-11153.76, -1948.93, 125), Location(-11128.73, -1929.75, 125),
-    Location(-11140, -1915, 122), Location(-11163, -1903, 91.473)];
+    Location(-11_140, -1915, 122), Location(-11_163, -1903, 91.473)];
 /// His air phase's point (CMaNGOS's `POINT_ID_AIR_PHASE`), and where he lands (the Nightbane Helper Targets below
 /// 100 yards up, as the DB places them).
 private immutable airPoint = Location(-11160.13, -1870.683, 97.73876);
@@ -50,8 +50,10 @@ enum Tag journalRead = tag!"karazhan.journal_read"; /// Medivh's image come: its
 
 private enum uint medivhImage = 17_651, arcanagosImage = 17_652, mastersTerrace = 9645;
 /// Where Medivh's image comes and leaves by; where Arcanagos's comes from, hovers and flees (CMaNGOS-tbc's guesses).
-private immutable medivhAt = Location(-11_153.18, -1889.65, 91.47, 2.07), medivhExit = Location(-11_121.81, -1881.24, 91.47);
-private immutable arcanagosFrom = Location(-11_242.66, -1778.55, 125.35, 0), arcanagosAt = Location(-11_170.28, -1865.09,
+private immutable medivhAt = Location(-11_153.18, -1889.65, 91.47, 2.07),
+    medivhExit = Location(-11_121.81, -1881.24, 91.47);
+private immutable arcanagosFrom = Location(-11_242.66, -1778.55, 125.35, 0),
+    arcanagosAt = Location(-11_170.28, -1865.09,
     125.35), arcanagosFlees = Location(-11_003.70, -1760.18, 180.25);
 
 @creature("boss_nightbane")
@@ -60,23 +62,23 @@ struct Nightbane
     enum Phase : ubyte { ground, rising, air, landing }
     Phases!Phase phase;
     static immutable Ability[] abilities = [
-        { label: "cleave", spell: 30131, aim: Aim.victim, first: span(4000, 8000), every: span(6000, 12_000),
+        { label: "cleave", spell: 30_131, aim: Aim.victim, first: span(4000, 8000), every: span(6000, 12_000),
           phases: inPhases(Phase.ground) },
-        { label: "breath", spell: 30210, aim: Aim.victim, first: span(9000, 13_000), every: span(14_000, 20_000),
+        { label: "breath", spell: 30_210, aim: Aim.victim, first: span(9000, 13_000), every: span(14_000, 20_000),
           phases: inPhases(Phase.ground) },
-        { label: "sweep", spell: 25653, aim: Aim.self, first: span(12_000, 15_000), every: span(14_000, 20_000),
+        { label: "sweep", spell: 25_653, aim: Aim.self, first: span(12_000, 15_000), every: span(14_000, 20_000),
           phases: inPhases(Phase.ground) },
-        { label: "charredEarth", spell: 30129, aim: Aim.randomPlayer, first: span(10_000, 15_000),
+        { label: "charredEarth", spell: 30_129, aim: Aim.randomPlayer, first: span(10_000, 15_000),
           every: span(25_000, 35_000), phases: inPhases(Phase.ground) },
-        { label: "roar", spell: 36922, aim: Aim.self, first: span(55_000, 60_000), every: span(38_000, 48_000),
+        { label: "roar", spell: 36_922, aim: Aim.self, first: span(55_000, 60_000), every: span(38_000, 48_000),
           phases: inPhases(Phase.ground) },
-        { label: "rainOfBones", spell: 37098, aim: Aim.randomPlayer, first: span(3000), say: 20021,
+        { label: "rainOfBones", spell: 37_098, aim: Aim.randomPlayer, first: span(3000), say: 20_021,
           phases: inPhases(Phase.air) }, // "%s takes a deep breath."
-        { label: "ash", spell: 30130, aim: Aim.randomPlayer, first: span(10_000, 12_000), every: span(7000, 13_000),
+        { label: "ash", spell: 30_130, aim: Aim.randomPlayer, first: span(10_000, 12_000), every: span(7000, 13_000),
           phases: inPhases(Phase.air) },
-        { label: "smokingBlast", spell: 37057, aim: Aim.topThreat, first: span(10_000, 12_000),
+        { label: "smokingBlast", spell: 37_057, aim: Aim.topThreat, first: span(10_000, 12_000),
           every: span(1000, 3000), phases: inPhases(Phase.air) },
-        { label: "barrage", spell: 30282, aim: Aim.self, first: span(10_000), every: span(3000, 6000),
+        { label: "barrage", spell: 30_282, aim: Aim.self, first: span(10_000), every: span(3000, 6000),
           when: check("farAway"), phases: inPhases(Phase.air) },
     ];
     Abilities!abilities casts;
@@ -101,6 +103,7 @@ struct Nightbane
     {
         flights = 0;
         steps.clear();
+        me.teleport(perch); // (he came back to where the fight began)
         rest(me);
     }
 
@@ -128,7 +131,7 @@ struct Nightbane
 
     void on(ref CreatureContext me, const ref EnteredCombat e)
     {
-        me.sayText(13649); // "What fools! I shall bring a quick end to your suffering!"
+        me.sayText(13_649); // "What fools! I shall bring a quick end to your suffering!"
     }
 
     void on(ref CreatureContext me, const ref MovementDone e)
@@ -166,10 +169,11 @@ struct Nightbane
 
     void on(ref CreatureContext me, const ref Damaged e)
     {
-        if (phase.now != Phase.ground || flights >= 3 || !e.crossed(cast(ubyte) (75 - 25 * flights)))
+        // (not `crossed`: a blow in the air may have taken him past it)
+        if (phase.now != Phase.ground || flights >= 3 || !e.after || e.after > 75 - 25 * flights)
             return;
         ++flights;
-        me.sayText(20023); // "Miserable vermin. I shall exterminate you from the air!"
+        me.sayText(20_023); // "Miserable vermin. I shall exterminate you from the air!"
         me.emote(254);     // EMOTE_ONESHOT_LIFTOFF
         me.interrupt();
         phase.go(this, me, Phase.rising);
@@ -183,7 +187,7 @@ struct Nightbane
 
     void on(ref CreatureContext me, const ref CreatureCastFinished e)
     {
-        if (e.spell != 37098) // Rain of Bones: five skeletons where it falls
+        if (e.spell != 37_098) // Rain of Bones: five skeletons where it falls
             return;
         Location at;
         if (!me.locationOf(e.target, at))
@@ -226,12 +230,12 @@ struct Nightbane
         case Step.land:
             if (phase.now != Phase.air)
                 return;
-            if (me.hasAura(me.self, 37098)) // (not while his Rain of Bones falls)
+            if (me.hasAura(me.self, 37_098)) // (not while his Rain of Bones falls)
             {
                 steps.after(Step.land, 1.seconds);
                 return;
             }
-            me.sayText(me.random(2) ? 13676 : 13677); // "Enough! I shall land...", "Insects! Let me show you..."
+            me.sayText(me.random(2) ? 13_676 : 13_677); // "Enough! I shall land...", "Insects! Let me show you..."
             phase.go(this, me, Phase.landing);
             const here = me.location;
             const nearer = distance(here, landings[0]) <= distance(here, landings[1]) ? landings[0] : landings[1];
@@ -253,7 +257,6 @@ struct Nightbane
             me.despawn(s);
         skeletons = null;
         steps.clear();
-        me.teleport(perch);
         rest(me);
     }
 
@@ -280,7 +283,7 @@ struct SummonNightbane
             return;
         if (const him = it.creatureNear(nightbane, at, 300))
         {
-            it.say(e.source, -1532125); // "An ancient being awakens in the distance..." (an emote)
+            it.say(e.source, -1_532_125); // "An ancient being awakens in the distance..." (an emote)
             it.signal(him, awaken);
         }
     }
@@ -306,7 +309,8 @@ struct ImageOfMedivh
     static immutable Beat[] parley = [
         { at: 10_000, say: -1_532_116 }, // "You've got my attention, dragon. You'll find I'm not as easily scared ..."
         { at: 16_000, say: -1_532_117, by: arcanagosImage }, // "Your dabbling in the arcane has gone too far, ..."
-        { at: 26_000, say: -1_532_118 }, // "You dare challenge me at my own dwelling? Your arrogance is astounding, ..."
+        // "You dare challenge me at my own dwelling? Your arrogance is astounding, ..."
+        { at: 26_000, say: -1_532_118 },
         { at: 32_000, say: -1_532_119, by: arcanagosImage }, // "A dark power seeks to use you, Medivh! ..."
         { at: 40_000, say: -1_532_120 }, // "I do not know what you speak of, dragon... but I will not be bullied ..."
         { at: 47_000, say: -1_532_121, by: arcanagosImage, call: "fireball" }, // "You leave me no alternative. ..."

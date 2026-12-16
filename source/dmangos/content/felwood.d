@@ -15,9 +15,9 @@ import dmangos.scripting;
 @creature("npc_kitten", "npc_corrupt_saber")
 struct Kitten
 {
-    enum uint questCorruptSaber = 4506, winna = 9996, corruptSaber = 10042, spellSaberVisual = 16510, gossipFlag = 1,
+    enum uint questCorruptSaber = 4506, winna = 9996, corruptSaber = 10_042, spellSaberVisual = 16_510, gossipFlag = 1,
         release = 1;
-    enum : int { emoteJump = -1000541, emoteFollow = -1000542 }
+    enum : int { emoteJump = -1_000_541, emoteFollow = -1_000_542 }
 
     enum Step : ubyte { turn, look }
     Schedule!Step steps;
@@ -87,8 +87,8 @@ struct Kitten
 @creature("npc_captured_arkonarin")
 struct CapturedArkonarin
 {
-    enum uint questRescueJaedenar = 5203, spiritTrey = 11141, cage = 176306, sayEscortStart = 6433;
-    enum : uint { spellMortalStrike = 16856, spellCleave = 15496 }
+    enum uint questRescueJaedenar = 5203, spiritTrey = 11_141, cage = 176_306, sayEscortStart = 6433;
+    enum : uint { spellMortalStrike = 16_856, spellCleave = 15_496 }
     private static immutable uint[3] aggroLines = [6801, 6802, 6803];
 
     enum Step : ubyte { mortalStrike, cleave }
@@ -107,7 +107,7 @@ struct CapturedArkonarin
             return;
         me.standState(StandState.stand);
         me.setFaction(EscortFaction.neutralNeutralActive);
-        me.unitFlags(UnitFlag.immuneToNpc, false);
+        me.unitFlags(UnitFlag.immuneToNpc, set: false);
         canAttack = false;
         escort.start(me, e.player, e.quest);
         if (const c = me.objectNearby(cage, 5))
@@ -197,12 +197,13 @@ struct CapturedArkonarin
 struct Arei
 {
     enum uint questAncientSpirit = 4261, toxicHorror = 7132, irontreeWanderer = 7138, irontreeStomper = 7139;
-    enum : uint { spellWitherStrike = 5337, spellAreiTransform = 14888 }
+    enum : uint { spellWitherStrike = 5337, spellAreiTransform = 14_888 }
     enum : int
     {
-        sayEscortStart = -1001159, sayAttackIrontree = -1001160, sayAttackToxicHorror = -1001161, sayExitWoods = -1001162,
-        sayClearPath = -1001163, sayAshenvale = -1001164, sayTransform = -1001165, sayLiftCurse = -1001166,
-        sayEscortComplete = -1001167,
+        sayEscortStart = -1_001_159, sayAttackIrontree = -1_001_160, sayAttackToxicHorror = -1_001_161,
+        sayExitWoods = -1_001_162,
+        sayClearPath = -1_001_163, sayAshenvale = -1_001_164, sayTransform = -1_001_165, sayLiftCurse = -1_001_166,
+        sayEscortComplete = -1_001_167,
     }
 
     enum Step : ubyte { witherStrike, ashenvale, transform, liftCurse, complete }
@@ -257,7 +258,8 @@ struct Arei
     {
         if (e.gone)
             return;
-        if ((e.summoned.entry == irontreeStomper || e.summoned.entry == irontreeWanderer) && irontreeLeft && --irontreeLeft == 0)
+        if ((e.summoned.entry == irontreeStomper || e.summoned.entry == irontreeWanderer) && irontreeLeft
+            && --irontreeLeft == 0)
         {
             me.say(sayClearPath);
             steps.after(Step.ashenvale, 4.seconds);

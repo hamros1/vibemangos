@@ -20,9 +20,9 @@ enum : uint
     herod = 3975,
     scarletTrainee = 6575,
 
-    whitemaneDoor = 104600,
-    chapelDoor = 104591,
-    corruptedAshbringer = 22691,
+    whitemaneDoor = 104_600,
+    chapelDoor = 104_591,
+    corruptedAshbringer = 22_691,
 }
 
 /// The Cathedral's Scarlet, who bow before the Ashbringer.
@@ -43,8 +43,10 @@ struct ScarletMonastery
         enum Tag failed = tag!"scarletmonastery.scarlet_monastery.failed";
         enum Tag ashbringer = tag!"scarletmonastery.scarlet_monastery.ashbringer";
     }
-    enum int sayVorrel = -1189015, sayAshbringer = -1189036;
+    enum int sayVorrel = -1_189_015, sayAshbringer = -1_189_036;
     enum uint factionFriendly = 35;
+    static immutable Location mograinePlace = Location(1153.87f, 1398.39f, 32.61f);
+    static immutable Location whitemanePlace = Location(1202.13f, 1399.07f, 29.09f);
 
     Encounter cathedral;
     bool mograineDead, whitemaneDead, ashbringerCame;
@@ -71,8 +73,16 @@ struct ScarletMonastery
     {
         switch (e.creature.entry)
         {
-        case mograine: mograineRef = e.creature; break;
-        case whitemane: whitemaneRef = e.creature; break;
+        case mograine:
+            mograineRef = e.creature;
+            if (ashbringerCame && !fighting && !sm.victimOf(e.creature))
+                sm.setFaction(e.creature, factionFriendly);
+            break;
+        case whitemane:
+            whitemaneRef = e.creature;
+            if (ashbringerCame && !fighting && !sm.victimOf(e.creature))
+                sm.despawn(e.creature); // she stays away, as when the Ashbringer came
+            break;
         case vorrel: vorrelRef = e.creature; break;
         default: break;
         }
@@ -85,6 +95,11 @@ struct ScarletMonastery
             }
         if (e.creature.entry == mograine)
             scarlet.add(e.creature);
+    }
+
+    private @property bool fighting() const
+    {
+        return cathedral == Encounter.inProgress || cathedral == Encounter.resurrected;
     }
 
     /**
@@ -162,6 +177,9 @@ struct ScarletMonastery
             if (ashbringerCame)
                 break;
             // The Cathedral bows: its Scarlet stand aside, the chapel opens, Mograine speaks.
+            // The two wait far from the entrance: nobody may have been near enough yet to load them.
+            sm.loadCell(mograinePlace);
+            sm.loadCell(whitemanePlace);
             ashbringerCame = true;
             if (chapel)
                 sm.door(chapel, true);
@@ -209,10 +227,10 @@ struct Mograine
     {
         enum Tag reset = tag!"scarletmonastery.mograine.reset";
     }
-    enum : int { sayAggro = -1189005, sayKill = -1189006, sayRaised = -1189007 }
+    enum : int { sayAggro = -1_189_005, sayKill = -1_189_006, sayRaised = -1_189_007 }
     enum : uint
     {
-        crusaderStrike = 14518, hammerOfJustice = 5589, layOnHands = 9257, retributionAura = 8990,
+        crusaderStrike = 14_518, hammerOfJustice = 5589, layOnHands = 9257, retributionAura = 8990,
         divineShield = 642, scarletResurrection = 9232,
     }
     enum uint emoteRoar = 15;
@@ -223,7 +241,7 @@ struct Mograine
 
     void on(ref CreatureContext me, const ref Spawned e)
     {
-        me.deathPrevention(true);
+        me.deathPrevention(on: true);
     }
 
     void on(ref CreatureContext me, const ref EnteredCombat e)
@@ -249,8 +267,8 @@ struct Mograine
         // He falls (as if dead): out of the fight's reach until Whitemane raises him.
         fallen = true;
         steps.clear();
-        me.melee(false);
-        me.combatMovement(false);
+        me.melee(on: false);
+        me.combatMovement(on: false);
         me.unitFlags(UnitFlag.immuneToNpc | UnitFlag.uninteractible);
         me.standState(StandState.dead);
         me.signalDungeon(ScarletMonastery.Signals.mograineFell);
@@ -288,8 +306,8 @@ struct Mograine
             raised = true;
             me.standState(StandState.stand);
             me.say(sayRaised);
-            me.deathPrevention(false);
-            me.castSelf(layOnHands, true);
+            me.deathPrevention(on: false);
+            me.castSelf(layOnHands, triggered: true);
             steps.after(Step.roar, 500.msecs);
             steps.after(Step.revived, 2.seconds);
             break;
@@ -297,9 +315,9 @@ struct Mograine
             me.emote(emoteRoar);
             break;
         case Step.revived:
-            me.unitFlags(UnitFlag.immuneToNpc | UnitFlag.uninteractible, false);
-            me.melee(true);
-            me.combatMovement(true);
+            me.unitFlags(UnitFlag.immuneToNpc | UnitFlag.uninteractible, set: false);
+            me.melee(on: true);
+            me.combatMovement(on: true);
             me.castSelf(retributionAura);
             shielded = false;
             fightSteps();
@@ -333,11 +351,11 @@ struct Mograine
     {
         steps.clear();
         fallen = raised = shielded = false;
-        me.unitFlags(UnitFlag.immuneToNpc | UnitFlag.uninteractible, false);
+        me.unitFlags(UnitFlag.immuneToNpc | UnitFlag.uninteractible, set: false);
         me.standState(StandState.stand);
-        me.melee(true);
-        me.combatMovement(true);
-        me.deathPrevention(true);
+        me.melee(on: true);
+        me.combatMovement(on: true);
+        me.deathPrevention(on: true);
     }
 
     void on(ref CreatureContext me, const ref Died e)
@@ -358,11 +376,11 @@ struct Whitemane
     {
         enum Tag mograineFell = tag!"scarletmonastery.whitemane.mograine_fell";
     }
-    enum : int { sayIntro = -1189008, sayKill = -1189009, sayRaise = -1189010 }
+    enum : int { sayIntro = -1_189_008, sayKill = -1_189_009, sayRaise = -1_189_010 }
     enum : uint
     {
-        deepSleep = 9256, scarletResurrection = 9232, dominateMind = 14515, holySmite = 9481, heal = 12039,
-        powerWordShield = 22187,
+        deepSleep = 9256, scarletResurrection = 9232, dominateMind = 14_515, holySmite = 9481, heal = 12_039,
+        powerWordShield = 22_187,
     }
     enum uint emoteSalute = 66;
     enum Location intoTheRoom = Location(1163.113370f, 1398.856812f, 32.527786f);
@@ -374,7 +392,7 @@ struct Whitemane
 
     void on(ref CreatureContext me, const ref Spawned e)
     {
-        me.deathPrevention(true);
+        me.deathPrevention(on: true);
     }
 
     void on(ref CreatureContext me, const ref Signal e)
@@ -383,7 +401,7 @@ struct Whitemane
         {
             came = true;
             me.say(sayIntro);
-            me.moveTo(intoTheRoom, pointRoom, true);
+            me.moveTo(intoTheRoom, pointRoom, run: true);
         }
         else if (e.id == Mograine.Signals.reset && !me.inCombat)
             reset();
@@ -437,8 +455,8 @@ struct Whitemane
             slept = raising = true;
             steps.cancel(Step.sleep);
             me.castSelf(deepSleep);
-            me.combatMovement(false);
-            me.melee(false);
+            me.combatMovement(on: false);
+            me.melee(on: false);
             Location at;
             const him = me.creatureNearby(mograine, 100);
             if (him && me.locationOf(him, at))
@@ -470,9 +488,9 @@ struct Whitemane
             break;
         case Step.fightAgain:
             raising = false;
-            me.combatMovement(true);
-            me.melee(true);
-            me.deathPrevention(false);
+            me.combatMovement(on: true);
+            me.melee(on: true);
+            me.deathPrevention(on: false);
             steps.after(Step.dominate, (5000 + me.random(5000)).msecs);
             break;
         }
@@ -492,9 +510,9 @@ struct Whitemane
     void on(ref CreatureContext me, const ref Reset e)
     {
         reset();
-        me.combatMovement(true);
-        me.melee(true);
-        me.deathPrevention(true);
+        me.combatMovement(on: true);
+        me.melee(on: true);
+        me.deathPrevention(on: true);
     }
 
     private void reset()
@@ -516,8 +534,9 @@ struct Whitemane
 @creature("boss_herod")
 struct Herod
 {
-    enum : int { sayAggro = -1189000, sayWhirlwind = -1189001, sayEnrage = -1189002, sayKill = -1189003, emoteEnraged = -1000003 }
-    enum : uint { rushingCharge = 8260, cleave = 15496, whirlwind = 8989, frenzy = 8269 }
+    enum : int { sayAggro = -1_189_000, sayWhirlwind = -1_189_001, sayEnrage = -1_189_002, sayKill = -1_189_003,
+        emoteEnraged = -1_000_003 }
+    enum : uint { rushingCharge = 8260, cleave = 15_496, whirlwind = 8989, frenzy = 8269 }
     enum Location trainees = Location(1939.18f, -431.58f, 17.09f, 6.22f);
 
     enum Step : ubyte { cleave, whirlwind }
@@ -586,7 +605,7 @@ struct Herod
 @creature("mob_scarlet_trainee")
 struct ScarletTrainee
 {
-    enum int sayAvenge = -1189035;
+    enum int sayAvenge = -1_189_035;
     enum Step : ubyte { start }
     Schedule!Step steps;
     uint point;
@@ -617,7 +636,7 @@ struct ScarletTrainee
     {
         Waypoint w;
         if (me.waypoint(point, w))
-            me.moveTo(w.at, point, true);
+            me.moveTo(w.at, point, run: true);
         else
             walking = false;
     }
@@ -630,8 +649,8 @@ struct ScarletTrainee
 @creature("boss_arcanist_doan")
 struct ArcanistDoan
 {
-    enum : int { sayAggro = -1189019, saySpecial = -1189020 }
-    enum : uint { polymorph = 13323, silence = 8988, arcaneExplosion = 9433, detonation = 9435, arcaneBubble = 9438 }
+    enum : int { sayAggro = -1_189_019, saySpecial = -1_189_020 }
+    enum : uint { polymorph = 13_323, silence = 8988, arcaneExplosion = 9433, detonation = 9435, arcaneBubble = 9438 }
 
     enum Step : ubyte { polymorph, silence, explosion, detonation, bubble }
     Schedule!Step steps;
@@ -712,7 +731,8 @@ unittest
     sm.raise(CreatureLoaded(creatureRef(mograine)));
     sm.raise(CreatureLoaded(creatureRef(whitemane)));
     sm.raise(Signal(creatureRef(mograine), ScarletMonastery.Signals.mograineFell));
-    assert(sm.host.done("door 104600 open") && sm.host.done("signal 3977 scarletmonastery.whitemane.mograine_fell 0"), "Whitemane comes through her door");
+    assert(sm.host.done("door 104600 open") && sm.host.done("signal 3977 scarletmonastery.whitemane.mograine_fell 0"),
+        "Whitemane comes through her door");
     sm.raise(Signal(creatureRef(whitemane), ScarletMonastery.Signals.failed));
     assert(sm.host.done("door 104600 closed") && sm.host.done("signal 3976 scarletmonastery.mograine.reset 0"));
     sm.raise(Signal(creatureRef(mograine), ScarletMonastery.Signals.mograineFell));
@@ -724,7 +744,8 @@ unittest
     auto mo = runCreature!self("boss_scarlet_commander_mograine", mograine);
     mo.raise(EnteredCombat(playerRef));
     mo.raise(Damaged(playerRef, 500, 5, 0));
-    assert(mo.host.done("stand dead") && mo.host.done("dungeon scarletmonastery.scarlet_monastery.mograine_fell 0") && mo.host.done("melee false"));
+    assert(mo.host.done("stand dead") && mo.host.done("dungeon scarletmonastery.scarlet_monastery.mograine_fell 0")
+        && mo.host.done("melee false"));
     mo.raise(SpellHit(creatureRef(whitemane), Mograine.scarletResurrection));
     mo.run(5000);
     assert(mo.host.done("say -1189007") && mo.host.done("cast 9257") && mo.host.done("death prevention false"));
@@ -758,4 +779,6 @@ unittest
     sm.raise(CreatureLoaded(creatureRef(4302, 5)));
     sm.raise(Signal(playerRef, ScarletMonastery.Signals.ashbringer));
     assert(sm.host.done("door 104591 open") && sm.host.done("faction 4302 35") && sm.host.done("say 3976 -1189036"));
+    sm.raise(CreatureLoaded(creatureRef(whitemane)));
+    assert(sm.host.done("despawn 3977"), "loaded since: she stays away");
 }

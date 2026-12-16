@@ -25,10 +25,11 @@ struct KalimdorSignal
 struct KalimdorMap
 {
     enum : uint { npcGreymistCoastrunner = 2202, npcGreymistWarrior = 2205, npcGreymistHunter = 2206,
-        npcMurkdeep = 10323, npcMinionOfOmen = 15466, npcOmen = 15467, spellOmenMoonlight = 26392, maxRockets = 30 }
+        npcMurkdeep = 10_323, npcMinionOfOmen = 15_466, npcOmen = 15_467, spellOmenMoonlight = 26_392, maxRockets = 30 }
 
     private enum Location murkdeepSpawn = Location(4981.031f, 597.955f, -1.361f, 4.82f),
-        murkdeepMove = Location(4988.970f, 547.002f, 5.379f), omenSpawn = Location(7564.098f, -2835.687f, 447.374f, 3.98f),
+        murkdeepMove = Location(4988.970f, 547.002f, 5.379f),
+        omenSpawn = Location(7564.098f, -2835.687f, 447.374f, 3.98f),
         omenMove = Location(7528.430f, -2889.838f, 459.365f);
     private static immutable Location[7] minionSpawns = [Location(7669.430f, -2869.980f, 464.904f, 2.60f),
         Location(7621.790f, -2861.740f, 459.043f, 4.15f), Location(7597.130f, -2885.880f, 464.898f, 2.88f),
@@ -144,7 +145,7 @@ struct KalimdorMap
     {
         const who = w.summon(entry, near(w, murkdeepSpawn, 5));
         if (who)
-            w.moveTo(who, near(w, murkdeepMove, 5), 0, true);
+            w.moveTo(who, near(w, murkdeepMove, 5), 0, run: true);
     }
 
     private static Location near(ref WorldMapContext w, Location at, uint range)
@@ -173,7 +174,8 @@ struct EasternKingdomsMap
     void on(ref WorldMapContext w, const ref InstanceCondition e) { villages.condition(w, e); }
 }
 
-/// The Darkshore beach of "Wanted: Murkdeep!": one on the quest calls the Greymist ashore, unless they are already there.
+/// The Darkshore beach of "Wanted: Murkdeep!": one on the quest calls the Greymist ashore, unless they are already
+/// there.
 @areaTrigger("at_murkdeep")
 struct MurkdeepBeach
 {
@@ -189,7 +191,8 @@ struct MurkdeepBeach
         at.consume();
         // (Not the warriors: the world database spawns four on the beach, and asking for none of them near kept the
         // event from ever starting; ScriptDev asks only for Murkdeep and the coastrunners.)
-        if (at.creatureNear(KalimdorMap.npcMurkdeep, here, 100) || at.creatureNear(KalimdorMap.npcGreymistCoastrunner, here, 60))
+        if (at.creatureNear(KalimdorMap.npcMurkdeep, here, 100)
+            || at.creatureNear(KalimdorMap.npcGreymistCoastrunner, here, 60))
             return; // the event is on
         at.signalDungeon(KalimdorSignal.murkdeepCalled);
     }

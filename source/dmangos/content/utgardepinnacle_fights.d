@@ -211,7 +211,7 @@ static if (isWotlk)
             else if (e.id == thaw)
             {
                 me.removeAura(me.self, frozen);
-                me.setFaction(16);
+                me.setFaction(Faction.hostile);
                 me.reactState(Reaction.aggressive);
                 me.melee(on: true);
                 me.unitFlags(UnitFlag.immuneToPlayer | UnitFlag.immuneToNpc | UnitFlag.uninteractible, set: false);

@@ -15,48 +15,48 @@ module dmangos.content.stratholme;
 
 import dmangos.clientversion : isTbc;
 import dmangos.scripting;
-import dmangos.scripting.state : appended;
+import dmangos.scripting.state : appended, AppendedSince;
 
 /// Creatures of the city.
 enum : uint
 {
-    timmy = 10808,
-    barthilas = 10435,
-    baroness = 10436,
-    nerubenkan = 10437,
-    maleki = 10438,
-    ramstein = 10439,
-    baron = 10440,
-    balnazzar = 10813,
-    dathrohan = 10812,
-    crystal = 10415,
-    acolyte = 10399,
-    abomBile = 10416,
-    abomVenom = 10417,
-    mindlessUndead = 11030,
-    blackGuard = 10394,
-    ysida = 16031,
-    aurius = 10917,
-    undeadPostman = 11142,
-    postmasterMalown = 11143,
-    crimsonInitiate = 10420, crimsonGallant = 10424, crimsonGuardsman = 10418, crimsonConjurer = 10419,
-    crimsonBattleMage = 10425,
+    timmy = 10_808,
+    barthilas = 10_435,
+    baroness = 10_436,
+    nerubenkan = 10_437,
+    maleki = 10_438,
+    ramstein = 10_439,
+    baron = 10_440,
+    balnazzar = 10_813,
+    dathrohan = 10_812,
+    crystal = 10_415,
+    acolyte = 10_399,
+    abomBile = 10_416,
+    abomVenom = 10_417,
+    mindlessUndead = 11_030,
+    blackGuard = 10_394,
+    ysida = 16_031,
+    aurius = 10_917,
+    undeadPostman = 11_142,
+    postmasterMalown = 11_143,
+    crimsonInitiate = 10_420, crimsonGallant = 10_424, crimsonGuardsman = 10_418, crimsonConjurer = 10_419,
+    crimsonBattleMage = 10_425,
 }
 
 /// Objects of the city.
 enum : uint
 {
-    serviceEntrance = 175368,
-    gauntletGate = 175357,
-    slaughterGate = 175358,
-    zigguratDoor1 = 175380, // Baroness
-    zigguratDoor2 = 175379, // Nerub'enkan
-    zigguratDoor3 = 175381, // Maleki
-    zigguratDoor4 = 175405, // the slaughterhouse (Ramstein)
-    zigguratDoor5 = 175796, // the Baron
-    portGauntlet = 175374,
-    portSlaughter = 175373,
-    ysidaCage = 181071,
+    serviceEntrance = 175_368,
+    gauntletGate = 175_357,
+    slaughterGate = 175_358,
+    zigguratDoor1 = 175_380, // Baroness
+    zigguratDoor2 = 175_379, // Nerub'enkan
+    zigguratDoor3 = 175_381, // Maleki
+    zigguratDoor4 = 175_405, // the slaughterhouse (Ramstein)
+    zigguratDoor5 = 175_796, // the Baron
+    portGauntlet = 175_374,
+    portSlaughter = 175_373,
+    ysidaCage = 181_071,
 }
 
 /// Which way an encounter has gone.
@@ -78,18 +78,22 @@ struct Stratholme
     }
     enum : int
     {
-        sayZiggurat1 = -1329004, sayRivendare = -1329007, sayWarnBaron = -1329008, sayRunStart = -1329009,
-        sayRun10 = -1329010, sayRun5 = -1329011, sayYsida5 = -1329019, sayRunFail = -1329012, sayYsidaFail = -1329020,
-        sayRamstein = -1329013, sayUndeadDefeat = -1329014, sayEpilogue = -1329015, sayAuriusAggro = -1329021,
-        sayAuriusDeath = -1329022,
+        sayZiggurat1 = -1_329_004, sayRivendare = -1_329_007, sayWarnBaron = -1_329_008, sayRunStart = -1_329_009,
+        sayRun10 = -1_329_010, sayRun5 = -1_329_011, sayYsida5 = -1_329_019, sayRunFail = -1_329_012,
+        sayYsidaFail = -1_329_020,
+        sayRamstein = -1_329_013, sayUndeadDefeat = -1_329_014, sayEpilogue = -1_329_015, sayAuriusAggro = -1_329_021,
+        sayAuriusDeath = -1_329_022,
     }
     enum uint factionVictim = 42;
-    enum uint baronSoulDrain = 27640;
+    enum uint baronSoulDrain = 27_640;
 
     static immutable Location[3] zigguratDoors = [
-        Location(3853.47f, -3722.94f, 148.094f), Location(3851.7f, -3522.96f, 144.213f), Location(4038.13f, -3649.91f, 135.658f),
+        Location(3853.47f, -3722.94f, 148.094f), Location(3851.7f, -3522.96f, 144.213f),
+        Location(4038.13f, -3649.91f, 135.658f),
     ];
     static immutable Location barthilasDoor = Location(3725.577f, -3599.484f, 142.367f);
+    static immutable Location barthilasSquare = Location(4068.284f, -3535.678f, 122.771f, 2.5f);
+    static immutable Location baronPlace = Location(4036, -3336, 115);
     static immutable Location ramsteinSpawn = Location(4032.643f, -3378.546f, 119.752f, 4.74f);
     static immutable Location skeletonSpawn = Location(3969.357f, -3391.871f, 119.116f, 5.91f);
     static immutable Location squareCenter = Location(4033.044f, -3431.031f, 119.055f);
@@ -123,8 +127,8 @@ struct Stratholme
     static immutable Location[2] gateTrapPlaces = [
         Location(3612.29f, -3335.39f, 124.077f), Location(3919.88f, -3547.34f, 134.269f),
     ];
-    static immutable uint[2][2] gateTrapGates = [[175351, 175350], [175355, 175354]];
-    static immutable uint[3] plaguedCritters = [10441, 10536, 10461];
+    static immutable uint[2][2] gateTrapGates = [[175_351, 175_350], [175_355, 175_354]];
+    static immutable uint[3] plaguedCritters = [10_441, 10_536, 10_461];
     enum int gateTrapPoll = 500;
     @transient EntityRef[2][2] gateTrapRefs;
     @transient int[2] trapRearmMs, trapReopenMs, trapSwarmMs;
@@ -137,6 +141,12 @@ struct Stratholme
     @appended Location malownPlace; /// where the third postbox called him (0, 0, 0: an older save's)
     @appended bool guardsOut;       /// the Black Guards came out of the slaughterhouse
     @transient bool bringRamstein, bringGuards, bringYsida, bringTimmy, bringMalown;
+
+    // Barthilas warned the Baron: his spawn at the gate goes, and he stands in the square, a summons.
+    enum Barthilas : ubyte { arrives }
+    @AppendedSince(2) Schedule!Barthilas barthilasSteps;
+    @AppendedSince(2) bool barthilasSlain;
+    @transient EntityRef barthilasInSquare;
 
     void on(ref InstanceContext strat, const ref Restored e)
     {
@@ -176,6 +186,7 @@ struct Stratholme
             else
                 bringMalown = true;
         }
+        kept |= barthilasRan && strat.hasSavedCreature(barthilas);
         if (strat.hasSavedCreature(undeadPostman)) // a postbox's postmen, not yet slain
             kept = true;
         if (kept)
@@ -208,7 +219,7 @@ struct Stratholme
             bringYsida = false;
             summonYsida(strat);
             if (run == Fight.done && ysidaRef)
-                strat.unitFlags(ysidaRef, UnitFlag.notAttackable, false);
+                strat.unitFlags(ysidaRef, UnitFlag.notAttackable, set: false);
         }
         if (bringTimmy)
         {
@@ -297,7 +308,16 @@ struct Stratholme
         switch (e.creature.entry)
         {
         case baron: baronRef = e.creature; break;
-        case barthilas: barthilasRef = e.creature; break;
+        case barthilas:
+            if (e.summoned)
+            {
+                barthilasInSquare = e.creature;
+                break;
+            }
+            barthilasRef = e.creature;
+            if (barthilasRan && !barthilasSteps.busy)
+                barthilasSteps.after(Barthilas.arrives, 1.seconds); // his cell loaded anew: he is not at the gate
+            break;
         case aurius: auriusRef = e.creature; break;
         case acolyte, crystal:
             (e.creature.entry == acolyte ? acolyteCandidates : crystalCandidates).add(e.creature);
@@ -321,12 +341,12 @@ struct Stratholme
         switch (e.id)
         {
         case Signals.gauntletGateUsed:
-            if (run != Fight.notStarted || !baronRef)
+            if (run != Fight.notStarted)
                 break;
             run = Fight.inProgress;
             runLeftMs = 45 * 60 * 1000;
             runYells = 0;
-            strat.say(baronRef, sayRunStart);
+            baronSays(strat, sayRunStart);
             summonYsida(strat);
             steps.every(Step.runClock, 1.seconds);
             break;
@@ -335,8 +355,8 @@ struct Stratholme
             {
                 barthilasRan = true;
                 strat.say(barthilasRef, sayWarnBaron);
-                strat.moveTo(barthilasRef, barthilasDoor, 0, true);
-                strat.despawn(barthilasRef, 8000); // gone to warn the Baron
+                strat.moveTo(barthilasRef, barthilasDoor, 0, run: true);
+                barthilasSteps.after(Barthilas.arrives, 8.seconds);
             }
             break;
         case Signals.postboxUsed:
@@ -422,6 +442,10 @@ struct Stratholme
         case timmy:
             bringTimmy = lost && !timmyDead;
             break;
+        case barthilas:
+            if (lost && barthilasRan && !barthilasSlain)
+                barthilasSteps.after(Barthilas.arrives, 1.seconds);
+            break;
         case postmasterMalown:
             bringMalown = lost && !malownDead && malownPlace != Location.init;
             break;
@@ -505,6 +529,11 @@ struct Stratholme
         case postmasterMalown:
             malownDead = true;
             break;
+        case barthilas:
+            barthilasSlain = true;
+            if (e.creature == barthilasInSquare)
+                strat.releaseCheckpointActor(e.creature);
+            break;
         case undeadPostman:
             strat.releaseCheckpointActor(e.creature); // slain, it stays slain
             break;
@@ -540,7 +569,7 @@ struct Stratholme
                 if (const zombie = strat.summon(mindlessUndead, skeletonSpawn))
                 {
                     mindless.add(zombie);
-                    strat.moveTo(zombie, to, 0, true);
+                    strat.moveTo(zombie, to, 0, run: true);
                     strat.checkpointCreature(zombie);
                 }
                 ++mindlessCount;
@@ -554,7 +583,7 @@ struct Stratholme
             openSlaughterhouse(strat, true);
             foreach (guard; guards)
                 if (!strat.victimOf(guard))
-                    strat.moveTo(guard, squareCenter, 0, true);
+                    strat.moveTo(guard, squareCenter, 0, run: true);
             break;
         case Step.slaughterDoorClose:
             openSlaughterhouse(strat, false);
@@ -567,6 +596,24 @@ struct Stratholme
                 strat.attack(auriusRef, baronRef);
             }
             break;
+        }
+    }
+
+    /// Barthilas, his warning given, is in the square; one attacked on the way there fights where he is.
+    void on(ref InstanceContext strat, Barthilas step)
+    {
+        if (barthilasRef && strat.alive(barthilasRef))
+        {
+            if (strat.victimOf(barthilasRef))
+                return;
+            strat.despawn(barthilasRef);
+        }
+        if (barthilasSlain || (barthilasInSquare && strat.alive(barthilasInSquare)))
+            return;
+        if (const him = strat.summon(barthilas, barthilasSquare))
+        {
+            barthilasInSquare = him;
+            strat.checkpointCreature(him);
         }
     }
 
@@ -625,14 +672,12 @@ struct Stratholme
         if (runYells == 0 && runLeftMs <= 10 * 60 * 1000)
         {
             ++runYells;
-            if (baronRef)
-                strat.say(baronRef, sayRun10);
+            baronSays(strat, sayRun10);
         }
         else if (runYells == 1 && runLeftMs <= 5 * 60 * 1000)
         {
             ++runYells;
-            if (baronRef)
-                strat.say(baronRef, sayRun5);
+            baronSays(strat, sayRun5);
         }
         else if (runYells == 2 && runLeftMs <= 5 * 60 * 1000 - 10_000)
         {
@@ -644,18 +689,23 @@ struct Stratholme
         {
             run = Fight.failed;
             steps.cancel(Step.runClock);
-            if (baronRef)
-            {
-                strat.say(baronRef, sayRunFail);
-                if (ysidaRef)
-                    strat.castSpell(baronRef, baronSoulDrain, ysidaRef);
-            }
+            baronSays(strat, sayRunFail);
+            if (baronRef && ysidaRef)
+                strat.castSpell(baronRef, baronSoulDrain, ysidaRef);
             if (ysidaRef)
             {
                 strat.say(ysidaRef, sayYsidaFail);
                 strat.despawn(ysidaRef, 8000);
             }
         }
+    }
+
+    /// The Baron, heard through the city: nobody may have been near enough yet to load him.
+    private void baronSays(ref InstanceContext strat, int text)
+    {
+        strat.loadCell(baronPlace);
+        if (baronRef)
+            strat.say(baronRef, text);
     }
 
     private void saveYsida(ref InstanceContext strat)
@@ -669,7 +719,7 @@ struct Stratholme
         {
             strat.say(ysidaRef, sayEpilogue);
             strat.moveTo(ysidaRef, ysidaFree);
-            strat.unitFlags(ysidaRef, UnitFlag.notAttackable, false);
+            strat.unitFlags(ysidaRef, UnitFlag.notAttackable, set: false);
         }
     }
 
@@ -729,7 +779,7 @@ struct Stratholme
             strat.say(baronRef, sayRamstein);
         if (const him = strat.summon(ramstein, ramsteinSpawn))
         {
-            strat.moveTo(him, squareCenter, 0, false);
+            strat.moveTo(him, squareCenter, 0, run: false);
             strat.checkpointCreature(him);
         }
     }
@@ -825,7 +875,7 @@ struct Aurius
 @creature("boss_baroness_anastari")
 struct BaronessAnastari
 {
-    enum : uint { bansheeWail = 16565, bansheeCurse = 16867, silence = 18327, possess = 17244 }
+    enum : uint { bansheeWail = 16_565, bansheeCurse = 16_867, silence = 18_327, possess = 17_244 }
 
     enum Step : ubyte { wail, curse, silence, possess }
     Schedule!Step steps;
@@ -875,7 +925,7 @@ struct BaronessAnastari
 @creature("boss_cannon_master_willey")
 struct CannonMasterWilley
 {
-    enum : uint { knockAway = 10101, pummel = 15615, shoot = 16496, summonRifleman = 17279 }
+    enum : uint { knockAway = 10_101, pummel = 15_615, shoot = 16_496, summonRifleman = 17_279 }
 
     enum Step : ubyte { shoot, pummel, knock, riflemen }
     Schedule!Step steps;
@@ -923,14 +973,14 @@ struct CannonMasterWilley
 @creature("boss_maleki_the_pallid")
 struct Maleki
 {
-    enum : uint { frostArmor = 12556, frostbolt = 17503, drainLife = 17238, drainMana = 17243, iceTomb = 16869 }
+    enum : uint { frostArmor = 12_556, frostbolt = 17_503, drainLife = 17_238, drainMana = 17_243, iceTomb = 16_869 }
 
     enum Step : ubyte { bolt, tomb, drainLife, drainMana }
     Schedule!Step steps;
 
     void on(ref CreatureContext me, const ref Spawned e)
     {
-        me.castSelf(frostArmor, true);
+        me.castSelf(frostArmor, triggered: true);
     }
 
     void on(ref CreatureContext me, const ref EnteredCombat e)
@@ -972,7 +1022,7 @@ struct Maleki
     void on(ref CreatureContext me, const ref Reset e)
     {
         steps.clear();
-        me.castSelf(frostArmor, true);
+        me.castSelf(frostArmor, triggered: true);
     }
 }
 
@@ -983,11 +1033,12 @@ struct Maleki
 @creature("boss_dathrohan_balnazzar")
 struct Balnazzar
 {
-    enum : int { sayAggro = -1329016, sayTransform = -1329017, sayDeath = -1329018 }
+    enum : int { sayAggro = -1_329_016, sayTransform = -1_329_017, sayDeath = -1_329_018 }
     enum : uint
     {
-        crusadersHammer = 17286, crusaderStrike = 17281, holyStrike = 17284, transform = 17288, shadowShock = 17399,
-        mindBlast = 17287, psychicScream = 13704, sleep = 12098, mindControl = 15690,
+        crusadersHammer = 17_286, crusaderStrike = 17_281, holyStrike = 17_284, transform = 17_288,
+        shadowShock = 17_399,
+        mindBlast = 17_287, psychicScream = 13_704, sleep = 12_098, mindControl = 15_690,
     }
 
     enum Step : ubyte { hammer, strike, mindBlast, holyStrike, shock, scream, sleep, control }
@@ -1077,7 +1128,8 @@ struct Balnazzar
 }
 
 /// The blaster of Egan's quest ("The Restless Souls") and what it does to Stratholme's spirits.
-enum : uint { eganBlaster = 17368, soulFreed = 17370, summonFreedSoul = 17408, restlessSoul = 11122, freedSoul = 11136 }
+enum : uint { eganBlaster = 17_368, soulFreed = 17_370, summonFreedSoul = 17_408, restlessSoul = 11_122,
+    freedSoul = 11_136 }
 
 /**
  * A Restless Soul: struck by Egan's Blaster from one on "The Restless Souls" (quest 5282), it is
@@ -1087,7 +1139,7 @@ enum : uint { eganBlaster = 17368, soulFreed = 17370, summonFreedSoul = 17408, r
 struct RestlessSoul
 {
     enum uint quest = 5282;
-    enum int sayZapped1 = -1329000;
+    enum int sayZapped1 = -1_329_000;
     enum Step : ubyte { free }
     Schedule!Step steps;
     EntityRef tagger;
@@ -1116,14 +1168,14 @@ struct RestlessSoul
 @creature("mobs_spectral_ghostly_citizen")
 struct SpectralCitizen
 {
-    enum uint incorporealDefense = 16331;
+    enum uint incorporealDefense = 16_331;
     enum Step : ubyte { gone }
     Schedule!Step steps;
     bool tagged;
 
     void on(ref CreatureContext me, const ref Spawned e)
     {
-        me.castSelf(incorporealDefense, true);
+        me.castSelf(incorporealDefense, triggered: true);
     }
 
     void on(ref CreatureContext me, const ref SpellHit e)
@@ -1132,14 +1184,14 @@ struct SpectralCitizen
             return;
         tagged = true;
         me.castSelf(soulFreed);
-        me.combatMovement(false);
-        me.melee(false);
+        me.combatMovement(on: false);
+        me.melee(on: false);
         steps.after(Step.gone, 2.seconds);
     }
 
     void on(ref CreatureContext me, Step step)
     {
-        me.castSelf(summonFreedSoul, true);
+        me.castSelf(summonFreedSoul, triggered: true);
         me.despawn();
     }
 }
@@ -1166,7 +1218,8 @@ static if (isTbc)
 @creature("boss_silver_hand_bosses")
 struct SilverHandBosses
 {
-    enum : uint { gregor = 17_910, cathela = 17_911, nemas = 17_912, aelmar = 17_913, vicar = 17_914, questCredit = 17_915 }
+    enum : uint { gregor = 17_910, cathela = 17_911, nemas = 17_912, aelmar = 17_913, vicar = 17_914,
+        questCredit = 17_915 }
     enum : uint { blessingOfLight = 32_770, holyLight = 32_769 }
 
     static immutable Ability[] abilities = [
@@ -1174,10 +1227,14 @@ struct SilverHandBosses
             when: check("isGregor") },
         { label: "hammerOfWrath", spell: 32_772, aim: Aim.random, first: span(10_000), every: span(15_000),
             when: check("isGregor") },
-        { label: "holyShock", spell: 32_771, aim: Aim.random, first: span(4000), every: span(7000), when: check("isGregor") },
-        { label: "holyShield", spell: 32_777, aim: Aim.self, first: span(1000), every: span(60_000), when: check("isCathela") },
-        { label: "redoubt", spell: 32_776, aim: Aim.self, first: span(5000), every: span(15_000), when: check("isCathela") },
-        { label: "judgement", spell: 32_778, aim: Aim.victim, first: span(4000), every: span(9000), when: check("isAelmar") },
+        { label: "holyShock", spell: 32_771, aim: Aim.random, first: span(4000), every: span(7000),
+            when: check("isGregor") },
+        { label: "holyShield", spell: 32_777, aim: Aim.self, first: span(1000), every: span(60_000),
+            when: check("isCathela") },
+        { label: "redoubt", spell: 32_776, aim: Aim.self, first: span(5000), every: span(15_000),
+            when: check("isCathela") },
+        { label: "judgement", spell: 32_778, aim: Aim.victim, first: span(4000), every: span(9000),
+            when: check("isAelmar") },
     ];
     Abilities!abilities casts;
 
@@ -1249,13 +1306,27 @@ unittest
 
     alias self = dmangos.content.stratholme;
     auto strat = runInstance!self("instance_stratholme");
-    foreach (door; [zigguratDoor1, zigguratDoor2, zigguratDoor3, zigguratDoor4, zigguratDoor5, portGauntlet, portSlaughter, ysidaCage])
+    foreach (door; [zigguratDoor1, zigguratDoor2, zigguratDoor3, zigguratDoor4, zigguratDoor5, portGauntlet,
+        portSlaughter, ysidaCage])
         strat.raise(ObjectLoaded(objectRef(door)));
     strat.raise(CreatureLoaded(creatureRef(baron)));
     // The fake places everything at one spot: make it the first ziggurat's door, its acolytes there.
     foreach (spawn; 1 .. 4)
         strat.raise(CreatureLoaded(creatureRef(acolyte, spawn)));
     strat.raise(CreatureLoaded(creatureRef(abomBile, 1)));
+
+    // Barthilas warns the Baron, and waits in the square.
+    strat.raise(CreatureLoaded(creatureRef(barthilas)));
+    const fought = strat.host.fought;
+    strat.host.fought = EntityRef.init; // nobody fights him
+    strat.raise(Signal(objectRef(gauntletGate), Stratholme.Signals.serviceGateUsed));
+    assert(strat.host.done("say 10435 -1329008") && !strat.host.done("summon 10435"));
+    strat.run(9000);
+    assert(strat.host.times("summon 10435") == 1 && strat.host.done("despawn 10435"), "he is in the square");
+    strat.raise(CreatureLoaded(creatureRef(barthilas)));
+    strat.run(2000);
+    assert(strat.host.times("summon 10435") == 1, "his gate loaded again: still the one");
+    strat.host.fought = fought;
 
     // The run.
     strat.raise(Signal(objectRef(gauntletGate), Stratholme.Signals.gauntletGateUsed));
@@ -1271,10 +1342,10 @@ unittest
     strat.raise(CreatureEngaged(creatureRef(abomBile, 1), playerRef));
     strat.raise(CreatureDied(creatureRef(abomBile, 1)));
     assert(strat.host.done("summon 10439") && strat.host.done("door 175405 open"));
-    strat.raise(CreatureDied(creatureRef(ramstein, 1002)));
+    strat.raise(CreatureDied(creatureRef(ramstein, 1003)));
     strat.run(15_000);
     assert(strat.host.times("summon 11030") == 30 && strat.host.times("summon 10394") == 5);
-    foreach (spawn; 1003 .. 1003 + 35)
+    foreach (spawn; 1004 .. 1004 + 35)
     {
         strat.raise(CreatureDied(creatureRef(mindlessUndead, spawn)));
         strat.raise(CreatureDied(creatureRef(blackGuard, spawn)));
@@ -1283,7 +1354,8 @@ unittest
 
     // The Baron dies in time: Ysida is saved.
     strat.raise(CreatureDied(creatureRef(baron)));
-    assert(strat.host.done("credit 16031") && strat.host.done("door 181071 open") && strat.host.done("say 16031 -1329015"));
+    assert(strat.host.done("credit 16031") && strat.host.done("door 181071 open")
+        && strat.host.done("say 16031 -1329015"));
 }
 
 unittest

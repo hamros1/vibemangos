@@ -9,7 +9,6 @@ import std.math : cos, sin;
 import dmangos.scripting;
 
 /// `UnitFlags.immuneToNpc`.
-private enum uint immuneToNpc = 0x200;
 
 /// A spot within `radius` yards of `center`, at random.
 private Location around(ref CreatureContext me, Location center, float radius)
@@ -29,7 +28,8 @@ struct Oox09
 {
     enum uint questRescueOox09 = 836, maraudingOwl = 7808, vileAmbusher = 7809;
     enum uint factionEscortNeutralFriendActive = 495;
-    enum : int { sayStart = -1000287, sayAggro1 = -1000288, sayAggro2 = -1000289, sayAmbush = -1000290, sayEnd = -1000292 }
+    enum : int { sayStart = -1_000_287, sayAggro1 = -1_000_288, sayAggro2 = -1_000_289, sayAmbush = -1_000_290,
+        sayEnd = -1_000_292 }
     enum : uint { owlPoint = 27, ambusherPoint = 44, endPoint = 65 }
 
     Escort escort = { despawnAfterMs: 5000 };
@@ -54,7 +54,7 @@ struct Oox09
         me.say(sayStart, e.player);
         me.standState(StandState.stand);
         me.setFaction(factionEscortNeutralFriendActive);
-        me.unitFlags(immuneToNpc, false);
+        me.unitFlags(UnitFlag.immuneToNpc, set: false);
         summoned = 0;
         ambushers[] = EntityRef.init;
         escort.start(me, e.player, e.quest);
@@ -74,7 +74,7 @@ struct Oox09
             break;
         case endPoint:
             me.say(sayEnd);
-            me.questEvent(escort.player, escort.quest);
+            me.groupQuestEvent(escort.player, escort.quest);
             break;
         default:
             break;
@@ -110,11 +110,11 @@ struct Oox09
 @creature("npc_rinji")
 struct Rinji
 {
-    enum uint questRinjiTrapped = 2742, ranger = 2694, outrunner = 2691, cage = 142036;
+    enum uint questRinjiTrapped = 2742, ranger = 2694, outrunner = 2691, cage = 142_036;
     enum : int
     {
-        sayFree = -1000403, sayByOutrunner = -1000404, sayHelp1 = -1000405, sayHelp2 = -1000406,
-        sayComplete = -1000407, sayProgress1 = -1000408, sayProgress2 = -1000409,
+        sayFree = -1_000_403, sayByOutrunner = -1_000_404, sayHelp1 = -1_000_405, sayHelp2 = -1_000_406,
+        sayComplete = -1_000_407, sayProgress1 = -1_000_408, sayProgress2 = -1_000_409,
     }
     enum : uint { freePoint = 2, firstAmbush = 8, secondAmbush = 14, endPoint = 18 }
 
@@ -136,7 +136,7 @@ struct Rinji
             me.useObject(c);
         byOutrunner = false;
         escort.start(me, e.player, e.quest);
-        me.unitFlags(immuneToNpc, false);
+        me.unitFlags(UnitFlag.immuneToNpc, set: false);
     }
 
     void on(ref CreatureContext me, const ref MovementDone e)
@@ -155,7 +155,7 @@ struct Rinji
             break;
         case endPoint:
             me.say(sayComplete, player);
-            me.questEvent(player, escort.quest);
+            me.groupQuestEvent(player, escort.quest);
             escort.run = true;
             steps.after(Step.progress1, 3.seconds);
             break;
@@ -210,7 +210,7 @@ struct Rinji
         static immutable uint[3] party = [ranger, outrunner, outrunner];
         foreach (entry; party)
             if (const a = me.summon(entry, ambushFrom[spot], 60_000))
-                me.moveCreature(a, ambushTo[spot], 1, true);
+                me.moveCreature(a, ambushTo[spot], 1, run: true);
     }
 }
 
@@ -245,7 +245,7 @@ unittest
 
     auto rinji = Driven!zone.make("npc_rinji");
     rinji.host.pathLength = 24;
-    rinji.host.nearby[142036] = EntityRef(0xF110_0000_0000_0000 | (ulong(142036) << 24) | 1);
+    rinji.host.nearby[142_036] = EntityRef(0xF110_0000_0000_0000 | (ulong(142_036) << 24) | 1);
     rinji.raise(QuestAccepted(rinji.host.player, 2742));
     assert(rinji.host.did("use 142036") && rinji.host.did("flags off 512"));
     rinji.walk(7);
@@ -253,7 +253,7 @@ unittest
     rinji.raise(SummonedArrived(creatureRef(2691), 1));
     assert(rinji.host.did("attack 2691 1"));
     rinji.walk(17);
-    assert(rinji.host.did("event 2742"));
+    assert(rinji.host.did("group event 2742"));
     rinji.tick(6000);
     assert(rinji.host.did("say -1000409"));
 }

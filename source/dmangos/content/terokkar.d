@@ -32,7 +32,7 @@ struct UnkorTheRuthless
     {
         if (friendly)
         {
-            me.setFaction(35);
+            me.setFaction(Faction.friendly);
             me.standState(StandState.sit);
             return;
         }
@@ -323,7 +323,8 @@ private void attackQuester(ref CreatureContext me)
 {
     if (me.inCombat)
         return;
-    if (const p = me.playerNearby(50))
+    EntityRef[40] near;
+    foreach (p; near[0 .. me.playersNearby(50, near[])])
         if (me.questStatus(p, skettisOffensive) == QuestProgress.incomplete)
             return cast(void) me.attack(p);
     Location at;

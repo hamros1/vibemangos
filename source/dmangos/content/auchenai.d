@@ -5,7 +5,7 @@ import core.time : Duration, minutes;
 import dmangos.scripting;
 import dmangos.scripting.encounter : where, retry;
 
-private enum : uint { focus = 18374, stolenSoul = 18441, avatar = 18478, dore = 19412 }
+private enum : uint { focus = 18_374, stolenSoul = 18_441, avatar = 18_478, dore = 19_412 }
 enum Tag copyDisplay = tag!"auchenai.copy_display", releaseSoul = tag!"auchenai.release_soul";
 
 @tunables("boss_shirrak")
@@ -25,7 +25,7 @@ private uint inhibitStacks(float yards)
     return yards > width ? 3 : 4;
 }
 
-immutable SpellRule[] spellRules = [SpellRule(32264, auraStacksAtDistance: &inhibitStacks)];
+immutable SpellRule[] spellRules = [SpellRule(32_264, auraStacksAtDistance: &inhibitStacks)];
 
 @creature("boss_shirrak")
 struct Shirrak
@@ -38,7 +38,8 @@ struct Shirrak
     void on(ref CreatureContext me, const ref EnteredCombat e)
     {
         steps.after(Step.inhibit, 100.msecs);
-        steps.after(Step.focusFire, 15.seconds); // Both database spell lists schedule server spell 32291 every 15 seconds.
+        // Both database spell lists schedule server spell 32291 every 15 seconds.
+        steps.after(Step.focusFire, 15.seconds);
     }
     void on(ref CreatureContext me, Step step)
     {
@@ -47,7 +48,7 @@ struct Shirrak
         final switch (step)
         {
         case Step.inhibit:
-            me.castSelf(32264, true); // SpellRadius.dbc: 55 yards.
+            me.castSelf(32_264, triggered: true); // SpellRadius.dbc: 55 yards.
             steps.after(step, n.inhibitEvery);
             break;
         case Step.focusFire:
@@ -55,16 +56,17 @@ struct Shirrak
             if (!who) who = me.victim;
             if (who)
             {
-                me.sayText(19321, who);
+                me.sayText(19_321, who);
                 marker = me.summon(focus, where(me, who));
                 left = n.blastCount;
-                if (marker && left) steps.after(Step.blast, 5.seconds); // Focus Target Visual (32286) lasts five seconds.
+                // Focus Target Visual (32286) lasts five seconds.
+                if (marker && left) steps.after(Step.blast, 5.seconds);
             }
             steps.after(step, 15.seconds);
             break;
         case Step.blast:
             if (!marker || !me.alive(marker) || !left) return;
-            me.castAs(marker, me.entryOf(me.self) == 20318 ? 38382 : 32302, marker, true);
+            me.castAs(marker, me.entryOf(me.self) == 20_318 ? 38_382 : 32_302, marker, triggered: true);
             if (--left) steps.after(step, n.blastEvery);
             else { me.despawn(marker); marker = EntityRef.init; }
             break;
@@ -94,29 +96,32 @@ struct Maladaar
     enum Step : ubyte { summonAvatar }
     Schedule!Step steps;
     bool called;
-    void on(ref CreatureContext me, const ref EnteredCombat e) { me.sayText(17647 + me.random(3)); }
+    void on(ref CreatureContext me, const ref EnteredCombat e) { me.sayText(17_647 + me.random(3)); }
     void on(ref CreatureContext me, const ref Damaged e)
     {
         auto n = tuned!MaladaarNumbers;
-        const threshold = me.entryOf(me.self) == 20306 ? n.heroicAvatarHealth : n.avatarHealth;
+        const threshold = me.entryOf(me.self) == 20_306 ? n.heroicAvatarHealth : n.avatarHealth;
         if (!called && e.after && e.after <= threshold)
         { called = true; steps.after(Step.summonAvatar, 100.msecs); }
     }
     void on(ref CreatureContext me, Step step)
     {
-        if (me.castSelf(32424) == ActionResult.ok) me.sayText(15466);
+        if (me.castSelf(32_424) == ActionResult.ok) me.sayText(15_466);
         else steps.after(step, retry);
     }
     void on(ref CreatureContext me, const ref CreatureCastFinished e)
     {
-        if (e.spell == 32346) me.sayText(17645);
-        if (e.spell == 32421) me.sayText(17644);
+        if (e.spell == 32_346) me.sayText(17_645);
+        if (e.spell == 32_421) me.sayText(17_644);
     }
-    void on(ref CreatureContext me, const ref KilledUnit e) { if (e.victim.isPlayer) me.sayText(17650 + me.random(2)); }
+    void on(ref CreatureContext me, const ref KilledUnit e)
+    {
+        if (e.victim.isPlayer) me.sayText(17_650 + me.random(2));
+    }
     void on(ref CreatureContext me, const ref Died e)
     {
         steps.clear();
-        me.sayText(17646);
+        me.sayText(17_646);
         me.summon(dore, me.location, cast(uint) tuned!MaladaarNumbers.doreLifetime.total!"msecs");
     }
     void on(ref CreatureContext me, const ref Evaded e)
@@ -129,7 +134,7 @@ struct Maladaar
     }
 }
 
-@spell("spell_maladaar_stolen_soul") @spellIds(32346)
+@spell("spell_maladaar_stolen_soul") @spellIds(32_346)
 struct StealSoul
 {
     void on(ref SpellContext it, const ref EffectDamage e)
@@ -148,8 +153,8 @@ struct StolenSoul
     {
         if (copied || !e.enemy.isPlayer) return;
         copied = e.enemy;
-        me.spellList(1844100 + me.classOf(copied)); // Nine class-specific lists in the world database.
-        me.castSelf(32395, true);
+        me.spellList(1_844_100 + me.classOf(copied)); // Nine class-specific lists in the world database.
+        me.castSelf(32_395, triggered: true);
     }
     void on(ref CreatureContext me, const ref Signal e)
     {
@@ -158,7 +163,7 @@ struct StolenSoul
     }
     private void release(ref CreatureContext me)
     {
-        if (copied) me.removeAura(copied, 32346);
+        if (copied) me.removeAura(copied, 32_346);
     }
     void on(ref CreatureContext me, const ref Died e) { release(me); }
     void on(ref CreatureContext me, const ref Evaded e) { release(me); me.despawn(); }

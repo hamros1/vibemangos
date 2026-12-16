@@ -38,7 +38,8 @@ static if (isWotlk)
     @creature("boss_wrath_flame_leviathan")
     struct FlameLeviathan
     {
-        enum Step : ubyte { pursuit, ram, barrage, vents, accelerate, lifts, shutdown, resume, life, storm, frost, flame }
+        enum Step
+            : ubyte { pursuit, ram, barrage, vents, accelerate, lifts, shutdown, resume, life, storm, frost, flame }
         Schedule!Step steps;
         EntityRef chased;
         ubyte overloads, mode;
@@ -429,7 +430,8 @@ static if (isWotlk)
             if (e.id != reloadPyrite)
                 return;
             const vehicle = e.from.entry == mechanicSeat ? me.vehicleOf(e.from) : e.from;
-            if (vehicle.entry == demolisher && me.castAs(vehicle, reloadAmmo, vehicle, triggered: true) == ActionResult.ok)
+            if (vehicle.entry == demolisher
+                && me.castAs(vehicle, reloadAmmo, vehicle, triggered: true) == ActionResult.ok)
                 me.despawn(1);
         }
     }

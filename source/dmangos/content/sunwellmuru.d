@@ -12,7 +12,8 @@
 /// - Dark Fiends chase a player and burst at its side; Singularities chase one for a while, one at a time.
 /// (The portals' light on him at the end and the Void Sentinels' Shadow Pulse are their spells' scripts, tbcspellsc.d.
 /// Not done: M'uru unseen before his time (he is there, not to be touched); the berserkers' and mages' paths to his
-/// platform (none in the world DB: they run at the raid); a Dark Fiend's end by dispel. Done in the script, as this engine has it
+/// platform (none in the world DB: they run at the raid); a Dark Fiend's end by dispel. Done in the script, as this
+/// engine has it
 /// not: one portal at a time, its Void Sentinel; Darkness and its fiends; Negative Energy's growing count.)
 module dmangos.content.sunwellmuru;
 
@@ -78,8 +79,8 @@ struct Muru
 
     void on(ref CreatureContext me, const ref EnteredCombat e)
     {
-        me.castSelf(45994, triggered: true); // Open Portal Periodic
-        me.castSelf(46009, triggered: true); // Negative Energy Periodic
+        me.castSelf(45_994, triggered: true); // Open Portal Periodic
+        me.castSelf(46_009, triggered: true); // Negative Energy Periodic
         me.holdFacing(on: true);
         steps.after(Step.humanoids, 15.seconds);
         steps.after(Step.darknessWarning, 45.seconds);
@@ -90,8 +91,8 @@ struct Muru
         if (ending || !broughtDown(me, e))
             return;
         ending = true;
-        me.castSelf(46177, triggered: true); // Open All Portals
-        foreach (aura; [46009u, 45994u, 45999u])
+        me.castSelf(46_177, triggered: true); // Open All Portals
+        foreach (aura; [46_009u, 45_994u, 45_999u])
             me.removeAura(me.self, aura);
         foreach (s; [Step.humanoids, Step.darknessWarning, Step.darkness, Step.fiends])
             steps.cancel(s);
@@ -107,25 +108,25 @@ struct Muru
             foreach (i, at; elfPlaces)
             {
                 const who = me.selectTarget(Pick.random, PickFilter.player);
-                me.summon(i < 4 ? 25798 : 25799, at, 0, who); // Shadowsword Berserker, Fury Mage
+                me.summon(i < 4 ? 25_798 : 25_799, at, 0, who); // Shadowsword Berserker, Fury Mage
             }
             steps.after(Step.humanoids, 60.seconds);
             break;
         case Step.darknessWarning:
-            me.castSelf(45999, triggered: true); // Darkness Pre-effect
+            me.castSelf(45_999, triggered: true); // Darkness Pre-effect
             steps.after(Step.darkness, 3.seconds);
             steps.after(Step.darknessWarning, 45.seconds);
             break;
         case Step.darkness:
-            me.castSelf(45996, triggered: true); // Darkness
+            me.castSelf(45_996, triggered: true); // Darkness
             steps.after(Step.fiends, 2.seconds);
             break;
         case Step.fiends: // Summon Dark Fiend (46000-46007): eight about him
             foreach (i; 0 .. 8)
-                me.castSelf(46000 + i, triggered: true);
+                me.castSelf(46_000 + i, triggered: true);
             break;
         case Step.entropius:
-            me.castSelf(46217, triggered: true); // Summon Entropius
+            me.castSelf(46_217, triggered: true); // Summon Entropius
             steps.after(Step.gone, 1.seconds);
             break;
         case Step.gone:
@@ -137,7 +138,7 @@ struct Muru
 }
 
 /// Open Portal (45976): one of the portals about M'uru, at random.
-@spell("spell_open_portal_muru") @spellIds(45976)
+@spell("spell_open_portal_muru") @spellIds(45_976)
 struct OpenPortalMuru
 {
     void on(ref SpellContext s, const ref TargetChecked e)
@@ -149,13 +150,13 @@ struct OpenPortalMuru
 }
 
 /// Open All Portals (46177): each portal's light on M'uru.
-@spell("spell_open_all_portals") @spellIds(46177)
+@spell("spell_open_all_portals") @spellIds(46_177)
 struct OpenAllPortals
 {
     void on(ref SpellContext s, const ref EffectHit e)
     {
         if (e.target.entry == portalTarget)
-            s.castSpell(e.target, 46205, e.target, triggered: true); // Transform Visual Missile Periodic
+            s.castSpell(e.target, 46_205, e.target, triggered: true); // Transform Visual Missile Periodic
     }
 }
 
@@ -174,9 +175,9 @@ struct PortalTarget
 
     void on(ref CreatureContext me, const ref SpellHit e)
     {
-        if (e.spell != 45976)
+        if (e.spell != 45_976)
             return;
-        me.castSelf(45977, triggered: true); // Open Portal
+        me.castSelf(45_977, triggered: true); // Open Portal
         steps.after(Step.sentinel, 5.seconds);
     }
 
@@ -185,10 +186,10 @@ struct PortalTarget
         // Summon Void Sentinel Summoner (45978), and through it the sentinel (45988).
         Location at;
         me.locationOf(me.self, at);
-        if (const summoner = me.summon(25782, Location(at.x, at.y, at.z - 7, at.orientation), 10_000))
+        if (const summoner = me.summon(25_782, Location(at.x, at.y, at.z - 7, at.orientation), 10_000))
         {
-            me.castAs(summoner, 45989, summoner, triggered: true); // Void Sentinel Summoner Visual
-            me.castAs(summoner, 45988, summoner, triggered: true); // Summon Void Sentinel
+            me.castAs(summoner, 45_989, summoner, triggered: true); // Void Sentinel Summoner Visual
+            me.castAs(summoner, 45_988, summoner, triggered: true); // Summon Void Sentinel
         }
     }
 }
@@ -197,8 +198,8 @@ struct PortalTarget
 struct Entropius
 {
     static immutable Ability[] abilities = [
-        { label: "blackHole", spell: 46282, aim: Aim.randomPlayer, first: span(20_000), every: span(15_000, 30_000) },
-        { label: "darkness", spell: 46269, aim: Aim.randomPlayer, first: span(15_000), every: span(11_000, 30_000) },
+        { label: "blackHole", spell: 46_282, aim: Aim.randomPlayer, first: span(20_000), every: span(15_000, 30_000) },
+        { label: "darkness", spell: 46_269, aim: Aim.randomPlayer, first: span(15_000), every: span(11_000, 30_000) },
     ];
     Abilities!abilities casts;
     // own timers: he fights three seconds after he came.
@@ -209,23 +210,25 @@ struct Entropius
     {
         me.reactState(Reaction.passive);
         me.combatMovement(on: false);
-        me.castSelf(46223, triggered: true); // (his coming)
+        me.castSelf(46_223, triggered: true); // (his coming)
         steps.after(Step.attack, 3.seconds);
     }
 
     void on(ref CreatureContext me, Step step)
     {
-        me.castSelf(46284, triggered: true); // Negative Energy Periodic
+        me.castSelf(46_284, triggered: true); // Negative Energy Periodic
         me.reactState(Reaction.aggressive);
         me.combatMovement(on: true);
         me.zoneCombat();
         if (const who = me.selectTarget(Pick.nearest, PickFilter.player))
             me.attack(who);
+        else // (the raid fell as he came: never in combat, he would not evade)
+            me.signalDungeon(muruLost);
     }
 }
 
 /// Entropius's Negative Energy (46284): each tick at one more each 13 ticks (46285 on each).
-@spell("spell_entropius_negative_energy") @spellIds(46284)
+@spell("spell_entropius_negative_energy") @spellIds(46_284)
 struct EntropiusNegativeEnergy
 {
     void on(ref SpellContext s, const ref AuraTicked e)
@@ -238,7 +241,7 @@ struct EntropiusNegativeEnergy
             if (players.length == 0)
                 break;
             const pick = s.random(cast(uint) players.length);
-            s.castSpell(e.target, 46285, players[pick], triggered: true); // Negative Energy
+            s.castSpell(e.target, 46_285, players[pick], triggered: true); // Negative Energy
             players[pick] = players[$ - 1];
             players = players[0 .. $ - 1];
         }
@@ -256,7 +259,7 @@ struct Darkness
     {
         me.reactState(Reaction.passive);
         me.combatMovement(on: false);
-        me.castSelf(46265, triggered: true); // Void Zone Pre-effect Visual
+        me.castSelf(46_265, triggered: true); // Void Zone Pre-effect Visual
         steps.after(Step.zone, 4.seconds);
         steps.after(Step.fiend, 7.seconds);
     }
@@ -266,11 +269,11 @@ struct Darkness
         final switch (step)
         {
         case Step.zone:
-            me.removeAura(me.self, 46265);
-            me.castSelf(46262, triggered: true); // Void Zone Periodic
+            me.removeAura(me.self, 46_265);
+            me.castSelf(46_262, triggered: true); // Void Zone Periodic
             break;
         case Step.fiend:
-            me.castSelf(46263, triggered: true); // Summon Dark Fiend
+            me.castSelf(46_263, triggered: true); // Summon Dark Fiend
             break;
         }
     }
@@ -287,7 +290,7 @@ struct Singularity
     void on(ref CreatureContext me, const ref Spawned e)
     {
         EntityRef[4] others; // one at a time
-        foreach (one; others[0 .. me.creaturesNearby(25855, 200, others[])])
+        foreach (one; others[0 .. me.creaturesNearby(25_855, 200, others[])])
             if (one != me.self)
                 me.despawn(one, 1000);
         me.reactState(Reaction.passive);
@@ -304,12 +307,12 @@ struct Singularity
             static immutable ushort[4] waits = [1200, 1200, 2400, 1200];
             switch (stage++)
             {
-            case 0, 2: me.castSelf(46242, triggered: true); break; // Black Hole Visual
-            case 1: me.castSelf(46247, triggered: true); break;    // Black Hole Visual (its growing)
+            case 0, 2: me.castSelf(46_242, triggered: true); break; // Black Hole Visual
+            case 1: me.castSelf(46_247, triggered: true); break;    // Black Hole Visual (its growing)
             case 3:
-                me.castSelf(46228, triggered: true); // Black Hole Passive
-                me.castSelf(46235, triggered: true); // Black Hole Visual
-                me.removeAura(me.self, 46247);
+                me.castSelf(46_228, triggered: true); // Black Hole Passive
+                me.castSelf(46_235, triggered: true); // Black Hole Visual
+                me.removeAura(me.self, 46_247);
                 break;
             default:
                 me.combatMovement(on: true);
@@ -369,14 +372,14 @@ struct DarkFiend
                 me.attack(prey);
             }
         }
-        else if (me.distanceTo(prey) <= 5 && me.castSpell(45944, prey, triggered: true) == ActionResult.ok)
+        else if (me.distanceTo(prey) <= 5 && me.castSpell(45_944, prey, triggered: true) == ActionResult.ok)
         {
             burst = true; // Dark Fiend (its burst): it is spent
             me.reactState(Reaction.passive);
             me.melee(on: false);
             me.combatMovement(on: false);
             me.unitFlags(UnitFlag.untargetable | UnitFlag.notAttackable);
-            me.removeAura(me.self, 45934);
+            me.removeAura(me.self, 45_934);
             me.despawn(5000);
             return;
         }

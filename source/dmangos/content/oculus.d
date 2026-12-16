@@ -77,7 +77,7 @@ static if (isWotlk)
             case urom:
                 finish(copy, 2);
                 EntityRef[30] whelps;
-                foreach (whelp; whelps[0 .. copy.creaturesNear(rewards, greaterWhelp, 1_000, whelps[])])
+                foreach (whelp; whelps[0 .. copy.creaturesNear(rewards, greaterWhelp, 1000, whelps[])])
                     copy.creaturePhase(whelp, 1);
                 break;
             case eregos:
@@ -203,7 +203,7 @@ static if (isWotlk)
                 {
                     me.castAs(rider, saddles[i], me.self, triggered: true);
                     if (me.vehicleOf(rider) != me.self)
-                        me.despawn(1_000);
+                        me.despawn(1000);
                     return;
                 }
         }
@@ -211,7 +211,7 @@ static if (isWotlk)
         void on(ref CreatureContext me, const ref VehiclePassengerChanged e)
         {
             if (!e.boarded && e.player == rider)
-                me.despawn(5_000);
+                me.despawn(5000);
         }
     }
 }

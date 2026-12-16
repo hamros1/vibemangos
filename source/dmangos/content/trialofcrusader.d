@@ -16,7 +16,7 @@ static if (isWotlk)
     private enum uint mainGate = 195_647, entrance = 195_648, eastGate = 195_649, westGate = 195_650;
     private enum uint floor = 195_527, webDoor = 195_485;
     private enum uint floorKnockup = 68_193, floorNova = 68_198, corpseTeleport = 69_016;
-    private enum uint triesShown = 4_390, triesRemaining = 4_389;
+    private enum uint triesShown = 4390, triesRemaining = 4389;
     private enum uint[4] championsCaches = [195_631, 195_632, 195_633, 195_635];
     private enum uint[8] tribute = [195_668, 195_667, 195_666, 195_665, 195_672, 195_671, 195_670, 195_669];
     private immutable Location arena = Location(563.67f, 139.57f, 393.84f, 4.71f);
@@ -86,7 +86,8 @@ static if (isWotlk)
             case webDoor: web = e.object; break;
             default:
                 const current = e.object.entry;
-                if ((championsCaches[].canFind(current) && (next <= Round.champions || current != championsCaches[copy.difficulty]))
+                if ((championsCaches[].canFind(current)
+                    && (next <= Round.champions || current != championsCaches[copy.difficulty]))
                     || (tribute[].canFind(current) && (next != Round.complete || current != trophy(copy.difficulty))))
                     copy.despawnObject(e.object);
                 return;
@@ -364,7 +365,8 @@ static if (isWotlk)
             me.consume();
             if (me.askDungeon(trialState) != EncounterState.notStarted || !me.askDungeon(trialAttempts))
                 return;
-            enum string[5] round = ["The Northrend Beasts", "Lord Jaraxxus", "The Faction Champions", "The Val'kyr Twins", "The descent"];
+            enum string[5] round = ["The Northrend Beasts", "Lord Jaraxxus", "The Faction Champions",
+                "The Val'kyr Twins", "The descent"];
             const next = me.askDungeon(trialRound);
             if (next < 0 || next >= round.length)
                 return;

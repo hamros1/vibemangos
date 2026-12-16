@@ -43,7 +43,7 @@ static if (isWotlk)
     struct Deathwhisper
     {
         enum Step : ubyte { sermon, bolt, decay, dominate, wave, cultist, volley, touch, shade, berserk }
-        Schedule!(Step, 10) steps;
+        Schedule!Step steps;
         @transient EntityRef[] summons;
         EntityRef spiritTarget;
         uint wave, sermonLine;
@@ -107,7 +107,7 @@ static if (isWotlk)
                 me.tauntImmunity(on: true);
                 steps.after(Step.wave, 1.msecs);
             }
-            steps.after(Step.touch, between(me, 6_000, 9_000));
+            steps.after(Step.touch, between(me, 6000, 9000));
             steps.after(Step.bolt, 12.seconds);
             steps.after(Step.shade, 12.seconds);
             steps.after(Step.volley, 20.seconds);
@@ -133,7 +133,7 @@ static if (isWotlk)
             case Step.bolt:
                 const target = phaseTwo ? me.victim : me.selectTarget(Pick.random, PickFilter.player);
                 if (target && me.castSpell(phaseTwo ? frostbolt : shadowbolt, target) == ActionResult.ok)
-                    steps.after(step, phaseTwo ? 12.seconds : between(me, 2_450, 3_600));
+                    steps.after(step, phaseTwo ? 12.seconds : between(me, 2450, 3600));
                 else
                     steps.after(step, retry);
                 break;

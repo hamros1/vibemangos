@@ -62,7 +62,7 @@ struct CooshCoosh
     ];
     Abilities!abilities casts;
 
-    void on(ref CreatureContext me, const ref Reset e) { me.setFaction(35); } // (his own again)
+    void on(ref CreatureContext me, const ref Reset e) { me.setFaction(Faction.friendly); } // (his own again)
 }
 
 /// Fhwoor: runs with the player for the Ark of Ssslith, through two ambushes (the second with Ssslith, whom he

@@ -19,7 +19,7 @@ static if (isWotlk)
     private enum uint powerRune = 33_705, lightningElemental = 32_958, summoningRune = 33_051;
     private enum uint supercharge = 61_920, berserk = 26_662, highVoltage = 61_890;
     private enum uint[2] fusionPunch = [61_903, 63_493], staticDisruption = [61_911, 63_495];
-    private enum uint[2] overwhelmingPower = [61_888, 64_637], lightningWhirl = [61_915, 63_483];
+    private enum uint[2] overwhelmingPower = [64_637, 61_888], lightningWhirl = [61_915, 63_483];
     private enum uint[2] chainLightning = [61_879, 63_479], overload = [61_878, 63_481];
     private enum uint[2] tendrils = [61_887, 63_486], runeOfDeath = [62_269, 63_490];
     private enum uint shieldOfRunes = 62_274, electricalCharge = 61_902, powerAura = 61_974;
@@ -278,7 +278,7 @@ static if (isWotlk)
             {
             case Step.primary:
                 me.castSpell(chainLightning[mode], me.victim);
-                steps.after(step, between(me, 3_000, 6_000));
+                steps.after(step, between(me, 3000, 6000));
                 break;
             case Step.secondary:
                 me.castSelf(overload[mode]);

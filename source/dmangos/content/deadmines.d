@@ -15,10 +15,10 @@ enum : uint
     gilnid = 1763,
     mrSmite = 646,
 
-    factoryDoor = 13965,  /// behind Rhahk'Zor
-    mastRoomDoor = 16400, /// behind Sneed
-    foundryDoor = 16399,  /// behind Gilnid
-    ironCladDoor = 16397, /// the cannon blows it open
+    factoryDoor = 13_965,  /// behind Rhahk'Zor
+    mastRoomDoor = 16_400, /// behind Sneed
+    foundryDoor = 16_399,  /// behind Gilnid
+    ironCladDoor = 16_397, /// the cannon blows it open
 }
 
 /// What the copy remembers: which guardians have fallen (saved in `instance.data`).
@@ -29,9 +29,9 @@ struct Deadmines
     {
         enum Tag cannonFired = tag!"deadmines.deadmines.cannon_fired";
     }
-    enum : int { sayAlarm1 = -1036000, sayAlarm2 = -1036001 }
+    enum : int { sayAlarm1 = -1_036_000, sayAlarm2 = -1_036_001 }
     /// The guards of the Iron Clad Door (the world database's spawns): two run to it when it is blown, one walks.
-    enum : uint { guardFast1 = 3600148, guardFast2 = 3600149, guardSlow = 3600150 }
+    enum : uint { guardFast1 = 3_600_148, guardFast2 = 3_600_149, guardSlow = 3_600_150 }
 
     bool[3] guardianDead;              /// Rhahk'Zor, Sneed, Gilnid
     bool ironCladOpen;
@@ -127,10 +127,11 @@ struct Deadmines
 @creature("boss_mr_smite")
 struct MrSmite
 {
-    enum : int { sayPhaseTwo = -1036002, sayPhaseThree = -1036003 }
-    enum : uint { smiteStomp = 6432, nimbleReflexes = 6433, smiteSlam = 6435, smitesHammer = 6436, thrash = 12787 }
-    enum : uint { axe = 2183, hammer = 10756 } /// "Monster - Axe, Metal Badass", "Monster - Mace2H, Smite's Mighty Hammer"
-    enum uint smiteChest = 144111;
+    enum : int { sayPhaseTwo = -1_036_002, sayPhaseThree = -1_036_003 }
+    enum : uint { smiteStomp = 6432, nimbleReflexes = 6433, smiteSlam = 6435, smitesHammer = 6436, thrash = 12_787 }
+    /// "Monster - Axe, Metal Badass", "Monster - Mace2H, Smite's Mighty Hammer"
+    enum : uint { axe = 2183, hammer = 10_756 }
+    enum uint smiteChest = 144_111;
     enum uint pointChest = 1;
 
     enum Phase : ubyte { one, two, three, toChest, atChest, rearmed }
@@ -145,16 +146,16 @@ struct MrSmite
         me.restoreEquipment();
         me.standState(StandState.stand);
         me.sheath(Sheath.melee);
-        me.combatMovement(true);
-        me.melee(true);
+        me.combatMovement(on: true);
+        me.melee(on: true);
         if (!me.hasAura(me.self, nimbleReflexes))
-            me.castSelf(nimbleReflexes, true);
+            me.castSelf(nimbleReflexes, triggered: true);
     }
 
     void on(ref CreatureContext me, const ref Spawned e)
     {
         if (!me.hasAura(me.self, nimbleReflexes))
-            me.castSelf(nimbleReflexes, true);
+            me.castSelf(nimbleReflexes, triggered: true);
     }
 
     void on(ref CreatureContext me, const ref Damaged e)
@@ -166,8 +167,8 @@ struct MrSmite
             me.removeAura(me.self, phase == Phase.one ? nimbleReflexes : thrash);
             phase = Phase.toChest;
             steps.clear();
-            me.melee(false);
-            me.combatMovement(false);
+            me.melee(on: false);
+            me.combatMovement(on: false);
             steps.after(Step.toChest, 2500.msecs);
         }
     }
@@ -229,11 +230,11 @@ struct MrSmite
             me.sheath(Sheath.melee);
             phase = me.healthPercent < 33 ? Phase.three : Phase.two;
             if (phase == Phase.two)
-                me.castSelf(thrash, true);
+                me.castSelf(thrash, triggered: true);
             else
                 steps.every(Step.slam, 9.seconds, 11.seconds);
-            me.combatMovement(true);
-            me.melee(true);
+            me.combatMovement(on: true);
+            me.melee(on: true);
             const foe = me.selectTarget(Pick.topThreat);
             if (foe)
                 me.attack(foe);

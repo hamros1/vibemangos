@@ -60,7 +60,8 @@ static if (isWotlk)
             case Step.infected: me.castSpell(49_637); break;
             case Step.meal: me.castSelf(consume); break;
             case Step.reinforcements:
-                if (const actor = me.summon(nextEntrance ? secondInvader : invader, entrances[nextEntrance], 0, me.self))
+                if (const actor = me.summon(nextEntrance ? secondInvader : invader, entrances[nextEntrance], 0,
+                    me.self))
                     invaders ~= actor;
                 nextEntrance ^= 1;
                 break;

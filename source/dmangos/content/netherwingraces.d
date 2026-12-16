@@ -12,12 +12,12 @@ private struct Race
 }
 
 private immutable Race[] races = [
-    Race(23340, 11064, 4, 7, 9, 35, 37, 21362, 21363, 40847, 40850),
-    Race(23342, 11067, 5, 7, 9, 53, 60, 21418, 21419, 40984, 40986, 40909, 23357),
-    Race(23344, 11068, 6, 9, 12, 79, 90, 21421, 21422, 40992, 40994, 40894, 23358),
-    Race(23345, 11069, 4, 4, 12, 107, 111, 21423, 21424, 41006, 41008, 40928, 23359),
-    Race(23346, 11070, 5, 9, 12, 166, 172, 21425, 21426, 41014, 41016, 40930, 23360),
-    Race(23348, 11071, 3, 7, 10, 140, 145, 21430, 21431, 41020, 41023, 40945, 23361),
+    Race(23_340, 11_064, 4, 7, 9, 35, 37, 21_362, 21_363, 40_847, 40_850),
+    Race(23_342, 11_067, 5, 7, 9, 53, 60, 21_418, 21_419, 40_984, 40_986, 40_909, 23_357),
+    Race(23_344, 11_068, 6, 9, 12, 79, 90, 21_421, 21_422, 40_992, 40_994, 40_894, 23_358),
+    Race(23_345, 11_069, 4, 4, 12, 107, 111, 21_423, 21_424, 41_006, 41_008, 40_928, 23_359),
+    Race(23_346, 11_070, 5, 9, 12, 166, 172, 21_425, 21_426, 41_014, 41_016, 40_930, 23_360),
+    Race(23_348, 11_071, 3, 7, 10, 140, 145, 21_430, 21_431, 41_020, 41_023, 40_945, 23_361),
 ];
 
 @creature("npc_dragonmaw_racer_muckjaw", "npc_dragonmaw_racer_trope", "npc_dragonmaw_racer_corlok",
@@ -59,8 +59,8 @@ struct DragonmawRacer
             me.flying(on: true);
         if (e.point == race.start)
         {
-            if (race.quest == 11071)
-                me.sayText(21432, challenger);
+            if (race.quest == 11_071)
+                me.sayText(21_432, challenger);
             me.castSelf(race.check, triggered: true);
             steps.every(Step.check, 1.seconds);
         }
@@ -100,12 +100,12 @@ struct DragonmawRacer
         Location at;
         if (me.locationOf(challenger, at))
         {
-            const radius = race.quest == 11071 ? 5 : 10;
+            const radius = race.quest == 11_071 ? 5 : 10;
             launchHazard(me, race, at, radius);
         }
-        if (race.quest < 11070 && me.locationOf(me.self, at))
+        if (race.quest < 11_070 && me.locationOf(me.self, at))
             launchHazard(me, race, at, 15);
-        const delay = race.quest == 11071 ? 1 + me.random(2) : race.quest == 11070 ? 1 + me.random(4) : 4;
+        const delay = race.quest == 11_071 ? 1 + me.random(2) : race.quest == 11_070 ? 1 + me.random(4) : 4;
         steps.after(Step.attack, delay.seconds);
     }
 

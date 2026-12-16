@@ -40,7 +40,7 @@ struct Sapphiron
         frostBreathDummy = 30_101, frostBreath = 28_524, iceboltImmunity = 31_800,
     }
     enum Step : ubyte { berserk, air, cleave, tail, drain, blizzard, icebolt, land, ground }
-    Schedule!(Step, 12) steps;
+    Schedule!Step steps;
     bool inAir;
     ubyte icebolts;
     EntityRef[] frozen;
@@ -236,9 +236,28 @@ struct Sapphiron
                     me.summon(npcBlizzard, at, 300_000, chased ? chased : target);
                 }
             }
-            again(me, step, casted: true, 20.seconds);
+            again(me, step, casted: true, isWotlk && me.heroic ? 7.seconds : 20.seconds);
             break;
         }
+    }
+}
+
+static if (isWotlk)
+{
+    /// Sapphiron's Blizzard: 3.3.5a has no aura on it, it chills those about it every three seconds.
+    @creature("boss_wrath_blizzard")
+    struct SapphironBlizzard
+    {
+        enum Step : ubyte { chill }
+        Schedule!Step steps;
+
+        void on(ref CreatureContext me, const ref Spawned e)
+        {
+            me.melee(on: false);
+            steps.every(Step.chill, 3.seconds);
+        }
+
+        void on(ref CreatureContext me, Step step) { me.castSelf(naxxRaidSpell(me, 28_547, 55_699), triggered: true); }
     }
 }
 
@@ -384,7 +403,7 @@ struct Kelthuzad
 
     enum Step : ubyte { soldiers, abominations, weavers, phase2, frostBolt, nova, detonation, fissure, blast,
         guardians, lichKing, chains, unchain, introSoldiers, introAbominations, introWeavers, introOver }
-    Schedule!(Step, 17) steps;
+    Schedule!Step steps;
     ubyte phase, guardiansSent;
     EntityRef[] chained;
 
@@ -478,7 +497,7 @@ struct Kelthuzad
             others[i] = others[$ - 1];
             others.length--;
         }
-        me.sayText(13017 + me.random(2));
+        me.sayText(13_017 + me.random(2));
         foreach (who; chosen)
             if (chain(me, who))
                 chained ~= who;

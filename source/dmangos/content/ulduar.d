@@ -76,7 +76,7 @@ static if (isWotlk)
             }
             expedition.restored(copy);
             assembly.restored(copy);
-            keepers.restored();
+            keepers.restored(copy);
         }
 
         void on(ref InstanceContext copy, const ref CreatureLoaded e)
@@ -350,7 +350,8 @@ static if (isWotlk)
         private @property ubyte freedForYogg() const
         {
             const cleared = keepers.cleared; // Hodir, Thorim, Freya, Mimiron in the Keeper wings.
-            return cast(ubyte)(((cleared & 4) >> 2) | ((cleared & 1) << 1) | ((cleared & 8) >> 1) | ((cleared & 2) << 2));
+            return cast(ubyte)(((cleared & 4) >> 2) | ((cleared & 1) << 1)
+                | ((cleared & 8) >> 1) | ((cleared & 2) << 2));
         }
 
         private void updateSiege(ref InstanceContext copy)
@@ -481,7 +482,8 @@ static if (isWotlk)
     }
 
     @spell("spell_ulduar_teleporter")
-    @spellIds(expeditionBase, formationGrounds, colossalForge, scrapyardPad, antechamberPad, shatteredWalkway, conservatory,
+    @spellIds(expeditionBase, formationGrounds, colossalForge, scrapyardPad, antechamberPad, shatteredWalkway,
+        conservatory,
         invention, prison)
     struct TeleporterSpell
     {

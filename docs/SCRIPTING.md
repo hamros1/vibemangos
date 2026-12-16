@@ -305,6 +305,33 @@ A script that must keep its own form says why, inside it: `// own timers: <reaso
 (the Herald's air fireballs follow the rider's mark: hand-timed). When a change lowers a module's count, record it
 (`--write`).
 
+### How a script is written
+
+One way for what can be written several ways. The lints hold what they can (`digits` and `constants` of
+script-style-lint.py; bare booleans: bools-lint.py); the rest is for whoever writes and reviews.
+
+* **Numbers** of five digits or more in groups: `41_305`, `-1_000_268`, `120_000`.
+* **Named arguments** for a boolean: `castSelf(x, triggered: true)`, `melee(on: false)`, `unitFlags(x, set: false)`,
+  `moveTo(at, 1, run: true)`.
+* **Spells and texts** used more than once, or whose number says nothing, as a named constant of the struct; one used
+  once may stand as a number with its name (or the line it says) in a comment.
+* **The API's own constants**: `UnitFlag`, `Faction` (monster, hostile, friendly), `EscortFaction`, `EncounterState`;
+  never their values, nor a second name for them. (The older dungeons keep their own `Fight` enums: their values are in
+  saved copies.)
+* **No creature** is `!who`, some creature is `who`: not a comparison with `EntityRef.init`.
+* **Handlers**: one statement that fits the line may stand on it, `void on(...) { stmt; }`; otherwise the braces have
+  their own lines. Lines are at most 120 characters; a comment too long to follow its code goes above it.
+* **`Schedule!Step`** takes its room from the steps; a number only where a script needs more timers than steps.
+* **A dungeon's context** is `copy`, a creature's `me`, a spell's `it`, in new scripts.
+* **A fight's end** is in `Reset` (he gave up, and is home) and `Died`, and clears what the fight began: timers,
+  summons, flags, immunities, held melee or movement. `Reset` is not raised at spawn: what a creature must be before
+  its first fight goes in `Spawned` too.
+* **`alive(who)`** is false for one that is gone as for one dead. A summon's death or leaving is told by
+  `SummonedDied` (`gone`: it left unslain); a slot it held is freed there.
+* **What a restart takes**: summons and timers' targets are not saved unless kept in a checkpoint. A dungeon's
+  `Restored` turns a fight under way into one not begun, and brings back what that fight needs.
+* **A quest's credit** from an escort or event goes to the group: `groupQuestEvent`.
+
 ### Declared abilities
 
 Most of a boss script is timers: cast X every N seconds at target Y when Z, retry soon if the cast failed, a

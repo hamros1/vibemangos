@@ -14,8 +14,10 @@
  *   then it follows its owner again.
  * Done differently: the Dark Portal's soldier and Auchindoun's adventurer are summoned by the child (their spells'
  * summoning chains, a periodic trigger and a summoning portal, are not followed); some lines CMaNGOS has the child say
- * are its friends' (Jheel's, Gezhe's), and Sporeggar's last is its own last line, not the third again. Not done: the soldier's
- * roars (no script call has another creature emote), Jheel's and Hch'uu's talking and turning; the Farseer's elementals (their spells, 39607 to 39612, are not in 2.4.3's Spell.dbc); the old Silvermoon quest.
+ * are its friends' (Jheel's, Gezhe's), and Sporeggar's last is its own last line, not the third again. Not done: the
+ * soldier's
+ * roars (no script call has another creature emote), Jheel's and Hch'uu's talking and turning; the Farseer's elementals
+ * (their spells, 39607 to 39612, are not in 2.4.3's Spell.dbc); the old Silvermoon quest.
  */
 module dmangos.content.childrensweek;
 
@@ -105,7 +107,8 @@ private static immutable Visit[] visits = [
     // the summon, little one. ..."; "The next person who asks me for a potion ..."; "That was neat!"
     { 22_831, 10_950, 0, 1500, [
         { say: -1_015_187, act: Act.toStone }, { say: -1_015_144, wait: 1500 },
-        { say: -1_015_145, toOwner: true, act: Act.ritual, wait: 1500 }, { say: -1_015_146, by: adventurer, wait: 3500 },
+        { say: -1_015_145, toOwner: true, act: Act.ritual, wait: 1500 },
+            { say: -1_015_146, by: adventurer, wait: 3500 },
         { act: Act.adventurerOut, wait: 2500 }, { say: -1_015_147, by: adventurer, wait: 2000 },
         { say: -1_015_148, toOwner: true, wait: 1000 } ] },
     // Aeris Landing: "Jheel!!!"; "Dornaa!!!"; the hug; "See you soon, big brother!"; "Back to your studies, boy!";
@@ -113,17 +116,20 @@ private static immutable Visit[] visits = [
     { 22_838, 10_954, 0, 1000, [
         { say: -1_015_149, act: Act.run, at: Location(-2080.98f, 8555.51f, 23.48f) },
         { say: -1_015_150, by: jheel, wait: 3000 }, { say: -1_015_151, act: Act.talking, wait: 16_500 },
-        { say: -1_015_152, wait: 2500 }, { say: -1_015_153, by: gezhe, wait: 2500 }, { say: -1_015_154, by: jheel, wait: 2500 },
+        { say: -1_015_152, wait: 2500 }, { say: -1_015_153, by: gezhe, wait: 2500 },
+            { say: -1_015_154, by: jheel, wait: 2500 },
         { say: -1_015_155, toOwner: true, act: Act.quiet, wait: 1000 } ] },
     // The Seat of the Naaru: the blessing by O'ros; "O'ros says that he wants to talk with you."; "Tee hee, ..."
     { 22_851, 10_956, 0, 1000, [
         { say: -1_015_156, act: Act.walk, at: Location(-3895.90f, -11662.84f, -303.94f) },
-        { act: Act.blessing, wait: 5500 }, { say: -1_015_157, toOwner: true, wait: 15_000 }, { say: -1_015_158, wait: 1000 } ] },
+        { act: Act.blessing, wait: 5500 }, { say: -1_015_157, toOwner: true, wait: 15_000 },
+            { say: -1_015_158, wait: 1000 } ] },
     // The Farseer: "You're the man from my dream!"; "Indeed I am, child. ..."; "You mean, I can do it here, too?";
     // "Try."; the elements summoned; "I did it, I did it!!!"; "Amazing, Dornaa.  Truly amazing!"
     { 22_905, 10_968, 0, 1000, [
         { act: Act.toFarseer }, { say: -1_015_159, by: 0, act: Act.faceFriend, wait: 4000 },
-        { say: -1_015_160, by: farseer, wait: 5500 }, { say: -1_015_161, wait: 5500 }, { say: -1_015_162, by: farseer, wait: 5500 },
+        { say: -1_015_160, by: farseer, wait: 5500 }, { say: -1_015_161, wait: 5500 },
+            { say: -1_015_162, by: farseer, wait: 5500 },
         { say: -1_015_163, act: Act.callElements, wait: 3000 }, { say: -1_015_164, wait: 500 },
         { say: -1_015_165, by: farseer, wait: 11_000 }, { act: Act.resumeFarseer } ] },
 ];

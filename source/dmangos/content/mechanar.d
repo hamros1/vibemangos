@@ -34,19 +34,19 @@ import dmangos.scripting.state : appended;
 
 private enum : uint
 {
-    sepethrea = 19221, pathaleon = 19220, astromage = 19168, physician = 20990, centurion = 19510,
-    engineer = 20988, netherbinder = 20059, destroyer = 19735, wraith = 21062,
+    sepethrea = 19_221, pathaleon = 19_220, astromage = 19_168, physician = 20_990, centurion = 19_510,
+    engineer = 20_988, netherbinder = 20_059, destroyer = 19_735, wraith = 21_062,
 }
 private enum Tag pathaleonIntro = tag!"mechanar.pathaleon_intro", suicide = tag!"mechanar.suicide";
 private enum : uint
 {
-    capacitus = 19219, gyroKill = 19218, ironHand = 19710, netherCharge = 20405,
-    moargDoor1 = 184632, moargDoor2 = 184322, nethermancerDoor = 184449,
+    capacitus = 19_219, gyroKill = 19_218, ironHand = 19_710, netherCharge = 20_405,
+    moargDoor1 = 184_632, moargDoor2 = 184_322, nethermancerDoor = 184_449,
 }
 
 /// The copy's saved fights beside the bridge's.
 enum MechanarEncounter : ubyte { gyroKill, ironHand, capacitus, sepethrea }
-private enum uint etherealTeleport = 34427;
+private enum uint etherealTeleport = 34_427;
 
 private struct Arrival
 {
@@ -56,16 +56,22 @@ private struct Arrival
 
 /// The bridge's seven groups (CMaNGOS-tbc `aBridgeEventLocs`): three waves, three more, then Pathaleon.
 private immutable Arrival[][7] bridgeWaves = [
-    [Arrival(astromage, Location(243.9323, -24.53621, 26.3284)), Arrival(astromage, Location(240.5847, -21.25438, 26.3284)),
-        Arrival(physician, Location(238.4178, -25.92982, 26.3284)), Arrival(centurion, Location(237.1122, -19.14261, 26.3284))],
+    [Arrival(astromage, Location(243.9323, -24.53621, 26.3284)),
+    Arrival(astromage, Location(240.5847, -21.25438, 26.3284)),
+        Arrival(physician, Location(238.4178, -25.92982, 26.3284)),
+            Arrival(centurion, Location(237.1122, -19.14261, 26.3284))],
     [Arrival(destroyer, Location(199.945, -22.85885, 24.95783))],
-    [Arrival(engineer, Location(179.8642, -25.84609, 24.8745)), Arrival(engineer, Location(181.9983, -17.56084, 24.8745)),
+    [Arrival(engineer, Location(179.8642, -25.84609, 24.8745)),
+    Arrival(engineer, Location(181.9983, -17.56084, 24.8745)),
         Arrival(physician, Location(183.4078, -22.46612, 24.8745))],
-    [Arrival(engineer, Location(141.0496, 37.86048, 24.87399, 4.65)), Arrival(astromage, Location(137.6626, 34.89631, 24.8742, 4.65)),
+    [Arrival(engineer, Location(141.0496, 37.86048, 24.87399, 4.65)),
+    Arrival(astromage, Location(137.6626, 34.89631, 24.8742, 4.65)),
         Arrival(physician, Location(135.3587, 38.03816, 24.87417, 4.65))],
     [Arrival(destroyer, Location(137.8275, 53.18128, 24.95783, 4.65))],
-    [Arrival(physician, Location(134.3062, 109.1506, 26.45663, 4.65)), Arrival(astromage, Location(135.3307, 99.96439, 26.45663, 4.65)),
-        Arrival(netherbinder, Location(141.3976, 102.7863, 26.45663, 4.65)), Arrival(engineer, Location(140.8281, 112.0363, 26.45663, 4.65))],
+    [Arrival(physician, Location(134.3062, 109.1506, 26.45663, 4.65)),
+    Arrival(astromage, Location(135.3307, 99.96439, 26.45663, 4.65)),
+        Arrival(netherbinder, Location(141.3976, 102.7863, 26.45663, 4.65)),
+            Arrival(engineer, Location(140.8281, 112.0363, 26.45663, 4.65))],
     [Arrival(pathaleon, Location(139.5425, 149.3192, 25.65904, 4.63))],
 ];
 
@@ -254,12 +260,12 @@ struct Pathaleon
     void on(ref CreatureContext me, const ref Signal e)
     {
         if (e.id == pathaleonIntro)
-            me.sayText(19059); // "I have been waiting for you!"
+            me.sayText(19_059); // "I have been waiting for you!"
     }
 
     void on(ref CreatureContext me, const ref EnteredCombat e)
     {
-        me.sayText(20041);
+        me.sayText(20_041);
         steps.after(Step.wraiths, between(me, 12_000, 23_000));
     }
 
@@ -267,40 +273,40 @@ struct Pathaleon
     {
         if (me.healthPercent <= 20)
             return;
-        foreach (spell; [35285u, 35287, 35288])
+        foreach (spell; [35_285u, 35_287, 35_288])
             me.castSelf(spell, triggered: true);
-        me.sayText(18717);
+        me.sayText(18_717);
         steps.after(Step.wraiths, between(me, 45_000, 50_000));
     }
 
     void on(ref CreatureContext me, const ref CreatureCastFinished e)
     {
-        if (e.spell == 35280) // Domination
-            me.sayText(me.random(2) ? 18716 : 20040);
-        else if (e.spell == 36992) // Enrage: the wraiths go
+        if (e.spell == 35_280) // Domination
+            me.sayText(me.random(2) ? 18_716 : 20_040);
+        else if (e.spell == 36_992) // Enrage: the wraiths go
         {
             EntityRef[16] found;
             foreach (w; found[0 .. me.creaturesNearby(wraith, 100, found[])])
                 me.signal(w, suicide); // 35301, an area instakill aimed at them: each dies, and detonates
-            me.sayText(18725);
+            me.sayText(18_725);
         }
     }
 
     void on(ref CreatureContext me, const ref KilledUnit e)
     {
         if (e.victim.isPlayer)
-            me.sayText(me.random(2) ? 20042 : 20043);
+            me.sayText(me.random(2) ? 20_042 : 20_043);
     }
 
     void on(ref CreatureContext me, const ref Evaded e) { steps.clear(); }
-    void on(ref CreatureContext me, const ref Died e) { steps.clear(); me.sayText(20044); }
+    void on(ref CreatureContext me, const ref Died e) { steps.clear(); me.sayText(20_044); }
 }
 
 /// A Nether Wraith: Detonation as it dies (CMaNGOS-tbc's `mob_nether_wraith`); Arcane Bolt is its spell list's.
 @creature("mob_nether_wraith")
 struct NetherWraith
 {
-    void on(ref CreatureContext me, const ref Died e) { me.castSelf(35058, triggered: true); }
+    void on(ref CreatureContext me, const ref Died e) { me.castSelf(35_058, triggered: true); }
 
     void on(ref CreatureContext me, const ref Signal e)
     {
@@ -333,7 +339,7 @@ struct Capacitus
 
     void on(ref CreatureContext me, const ref EnteredCombat e)
     {
-        me.sayText(19952); // "You should split while you can."
+        me.sayText(19_952); // "You should split while you can."
         steps.after(Step.charge, me.heroic ? between(me, 9000, 11_000) : between(me, 2000, 5000));
     }
 
@@ -359,21 +365,22 @@ struct Capacitus
 
     void on(ref CreatureContext me, const ref CreatureCastFinished e)
     {
-        if (e.spell == 35158 || e.spell == 35159) // Reflective Magic Shield, Reflective Damage Shield
-            me.sayText(me.random(2) ? 19955 : 19956); // "Think you can hurt me, huh? ...", "Go ahead, gimme your best shot..."
+        if (e.spell == 35_158 || e.spell == 35_159) // Reflective Magic Shield, Reflective Damage Shield
+            // "Think you can hurt me, huh? ...", "Go ahead, gimme your best shot..."
+            me.sayText(me.random(2) ? 19_955 : 19_956);
     }
 
     void on(ref CreatureContext me, const ref KilledUnit e)
     {
         if (e.victim.isPlayer)
-            me.sayText(me.random(2) ? 19953 : 19954); // "Can't say I didn't warn you!", "Damn, I'm good!"
+            me.sayText(me.random(2) ? 19_953 : 19_954); // "Can't say I didn't warn you!", "Damn, I'm good!"
     }
 
     void on(ref CreatureContext me, const ref Evaded e) { clear(me); }
 
     void on(ref CreatureContext me, const ref Died e)
     {
-        me.sayText(19957); // "Bully!"
+        me.sayText(19_957); // "Bully!"
         clear(me);
     }
 }
@@ -393,7 +400,7 @@ struct NetherCharge
     {
         me.reactState(Reaction.passive);
         me.melee(on: false);
-        me.castSelf(35150, triggered: true); // Nether Charge Passive
+        me.castSelf(35_150, triggered: true); // Nether Charge Passive
         steps.after(Step.wander, 0.seconds);
         steps.after(Step.settle, 10.seconds);
         steps.after(Step.pulse, 10.seconds);
@@ -423,12 +430,12 @@ struct NetherCharge
             me.moveTo(me.location, 2);
             break;
         case Step.pulse:
-            me.castSelf(35151, triggered: true); // Nether Charge Pulse
+            me.castSelf(35_151, triggered: true); // Nether Charge Pulse
             if (++pulses < 3)
                 steps.after(Step.pulse, 2.seconds);
             break;
         case Step.detonate:
-            me.castSelf(35152, triggered: true); // Nether Detonation
+            me.castSelf(35_152, triggered: true); // Nether Detonation
             me.despawn(1000);
             break;
         }
@@ -437,7 +444,7 @@ struct NetherCharge
 
 /// Polarity Shift (heroic Capacitus): each player struck loses his charge and takes a Positive or a Negative one, turn
 /// about (the first of a cast at random in CMaNGOS; here they alternate across hits).
-@spell("spell_polarity_shift_capacitus") @spellIds(39096)
+@spell("spell_polarity_shift_capacitus") @spellIds(39_096)
 struct PolarityShift
 {
     bool positiveNext;
@@ -446,9 +453,9 @@ struct PolarityShift
     {
         if (!e.target.isPlayer)
             return;
-        it.removeAura(e.target, 39088);
-        it.removeAura(e.target, 39091);
-        it.castSpell(e.caster, positiveNext ? 39088 : 39091, e.target); // Positive Charge, Negative Charge
+        it.removeAura(e.target, 39_088);
+        it.removeAura(e.target, 39_091);
+        it.castSpell(e.caster, positiveNext ? 39_088 : 39_091, e.target); // Positive Charge, Negative Charge
         positiveNext = !positiveNext;
     }
 }
@@ -461,27 +468,27 @@ struct Sepethrea
     void on(ref CreatureContext me, const ref EnteredCombat e)
     {
         me.zoneCombat();
-        me.sayText(19959); // "Don't value your life very much, do you?"
-        if (!me.hasAura(me.self, 45195))
-            me.castSelf(45195, triggered: true); // Frost Attack (45196, server-side, casts it)
-        me.castSelf(me.heroic ? 39084 : 35275); // Summon Raging Flames
+        me.sayText(19_959); // "Don't value your life very much, do you?"
+        if (!me.hasAura(me.self, 45_195))
+            me.castSelf(45_195, triggered: true); // Frost Attack (45196, server-side, casts it)
+        me.castSelf(me.heroic ? 39_084 : 35_275); // Summon Raging Flames
     }
 
     void on(ref CreatureContext me, const ref CreatureCastFinished e)
     {
-        if (e.spell == 35314 && e.target) // Arcane Blast: half its target's threat gone
+        if (e.spell == 35_314 && e.target) // Arcane Blast: half its target's threat gone
             me.modifyThreat(e.target, -50);
-        else if (e.spell == 35250 && me.random(2)) // Dragon's Breath
-            me.sayText(me.random(2) ? 19963 : 19964); // "Think you can take the heat?", "Anar'endal dracon!"
+        else if (e.spell == 35_250 && me.random(2)) // Dragon's Breath
+            me.sayText(me.random(2) ? 19_963 : 19_964); // "Think you can take the heat?", "Anar'endal dracon!"
     }
 
     void on(ref CreatureContext me, const ref KilledUnit e)
     {
         if (e.victim.isPlayer)
-            me.sayText(me.random(2) ? 19961 : 19962); // "And don't come back!", "Endala finel endal!"
+            me.sayText(me.random(2) ? 19_961 : 19_962); // "And don't come back!", "Endala finel endal!"
     }
 
-    void on(ref CreatureContext me, const ref Died e) { me.sayText(19966); } // "Anu... bala belore...alon."
+    void on(ref CreatureContext me, const ref Died e) { me.sayText(19_966); } // "Anu... bala belore...alon."
 }
 
 /// A Raging Flame of Sepethrea's: it chases one of her players, and another each time its Inferno ends.
@@ -490,7 +497,7 @@ struct RagingFlames
 {
     void on(ref CreatureContext me, const ref Spawned e)
     {
-        me.castSelf(18950, triggered: true); // Invisibility and Stealth Detection
+        me.castSelf(18_950, triggered: true); // Invisibility and Stealth Detection
         me.zoneCombat();
     }
 
@@ -508,7 +515,7 @@ struct RagingFlames
 
     void on(ref CreatureContext me, const ref AuraRemoved e)
     {
-        if (e.spell == 35268 || e.spell == 39346) // Inferno
+        if (e.spell == 35_268 || e.spell == 39_346) // Inferno
             chase(me);
     }
 }

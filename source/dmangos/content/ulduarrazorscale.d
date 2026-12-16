@@ -74,7 +74,8 @@ static if (isWotlk)
         {
             if (e.id == expeditionStart)
             {
-                if (e.from.entry == commanderEntry && copy.alive(e.from) && courtyardOpen && fight == EncounterState.notStarted)
+                if (e.from.entry == commanderEntry && copy.alive(e.from) && courtyardOpen
+                    && fight == EncounterState.notStarted)
                 {
                     if (!copy.alive(boss))
                     {
@@ -256,7 +257,8 @@ static if (isWotlk)
             {
                 largeRaid = me.askDungeon(raidMode) != 0;
                 me.signalDungeon(razorscaleState, EncounterState.inProgress);
-                me.holdCombat(on: true);
+                me.unitFlags(UnitFlag.immuneToPlayer | UnitFlag.immuneToNpc, set: false);
+                me.reactState(Reaction.defensive);
                 takeFlight(me);
                 me.attack(EntityRef(cast(uint) e.value));
                 me.zoneCombat();
@@ -280,8 +282,7 @@ static if (isWotlk)
             me.flying(on: true);
             me.melee(on: false);
             me.combatMovement(on: false);
-            me.unitFlags(UnitFlag.immuneToPlayer | UnitFlag.immuneToNpc);
-            me.moveNow(flight, 2);
+            me.moveNow(flight, 2); // (out of reach of swords, not of arrows)
             me.signalDungeon(buildHarpoons);
             steps.every(Step.fireball, 3.seconds);
             steps.every(Step.flame, 9.seconds, 12.seconds);
@@ -300,7 +301,6 @@ static if (isWotlk)
             if (e.point != 1 || phase != Phase.restrained)
                 return;
             me.flying(on: false);
-            me.unitFlags(UnitFlag.immuneToPlayer | UnitFlag.immuneToNpc, set: false);
             me.castSelf(stun, triggered: true);
             steps.after(Step.breath, 30.seconds);
             steps.after(Step.buffet, 32.seconds);
@@ -355,10 +355,7 @@ static if (isWotlk)
             case Step.checkRaid:
                 EntityRef[1] nearby;
                 if (!me.playersNear(180, nearby[]))
-                {
-                    me.holdCombat(on: false);
                     me.evade();
-                }
                 break;
             case Step.berserk: me.castSelf(berserk, triggered: true); break;
             }
@@ -386,6 +383,8 @@ static if (isWotlk)
             phase = Phase.idle;
             me.signalDungeon(razorscalePhase, phase);
             me.flying(on: true);
+            me.removeAura(me.self, stun);
+            me.reactState(Reaction.passive);
             me.unitFlags(UnitFlag.immuneToPlayer | UnitFlag.immuneToNpc);
             me.signalDungeon(razorscaleState, EncounterState.notStarted);
         }
@@ -399,7 +398,6 @@ static if (isWotlk)
         private void clearBattle(ref CreatureContext me)
         {
             steps.clear();
-            me.holdCombat(on: false);
             foreach (add; adds)
                 me.despawn(add);
             foreach (fire; fires)

@@ -10,7 +10,7 @@ import dmangos.scripting;
 /// The quest of the mausoleum.
 enum uint questUlag = 1819;
 /// The mausoleum's door and its trigger stone.
-enum uint mausoleumDoor = 176594, mausoleumTrigger = 104593;
+enum uint mausoleumDoor = 176_594, mausoleumTrigger = 104_593;
 
 /// The mausoleum door: opened on the quest, the trigger stone closes and Ulag comes out (the door opens as usual).
 @gameObject("go_mausoleum_door")
@@ -58,8 +58,8 @@ struct MausoleumTrigger
 struct CalvinMontague
 {
     enum uint quest590 = 590, spellDrink = 2639;
-    enum uint factionHostile = 168, immuneToPlayer = 0x100;
-    enum int sayComplete = -1000356;
+    enum uint factionHostile = 168;
+    enum int sayComplete = -1_000_356;
 
     enum Step : ubyte { giveUp, drink }
     Schedule!Step steps;
@@ -81,9 +81,10 @@ struct CalvinMontague
     {
         if (e.quest != quest590 || beaten || me.inCombat)
             return;
-        me.unitFlags(immuneToPlayer, false);
+        player = e.player;
+        me.unitFlags(UnitFlag.immuneToPlayer, set: false);
         me.setFaction(factionHostile);
-        me.deathPrevention(true);
+        me.deathPrevention(on: true);
         me.attack(e.player);
     }
 
@@ -92,8 +93,6 @@ struct CalvinMontague
         if (beaten || e.after >= 15)
             return;
         beaten = true;
-        if (e.attacker.isPlayer)
-            player = e.attacker;
         me.reactState(Reaction.passive);
         me.setFaction(0);
         me.evade();
@@ -111,7 +110,7 @@ struct CalvinMontague
         case Step.drink:
             if (player)
                 me.questEvent(player, quest590);
-            me.castSelf(spellDrink, true);
+            me.castSelf(spellDrink, triggered: true);
             beaten = false;
             player = EntityRef.init;
             calm(me);
@@ -122,9 +121,10 @@ struct CalvinMontague
     /// As he stands at the inn: friendly, players cannot touch him.
     private void calm(ref CreatureContext me)
     {
-        me.deathPrevention(false);
+        me.deathPrevention(on: false);
         me.reactState(Reaction.aggressive);
-        me.unitFlags(immuneToPlayer);
+        me.setFaction(0);
+        me.unitFlags(UnitFlag.immuneToPlayer);
     }
 }
 
@@ -146,4 +146,11 @@ unittest
     assert(c.host.did("say -1000356") && !c.host.did("event 590"));
     c.tick(7500);
     assert(c.host.did("event 590") && c.host.did("cast 2639"));
+
+    // Unbeaten, he is friendly again, to be asked again.
+    c.raise(QuestAccepted(c.host.player, 590));
+    assert(c.host.faction == 168);
+    c.host.fighting = false;
+    c.raise(Reset());
+    assert(c.host.faction == 0);
 }

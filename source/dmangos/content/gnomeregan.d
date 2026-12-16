@@ -24,22 +24,23 @@ enum : uint
     caverndeepAmbusher = 6207,
     kernobee = 7850,
 
-    redRocket = 103820,
-    caveInNorth = 146085,
-    caveInSouth = 146086,
-    explosiveCharge = 144065,
-    finalChamber = 142207,
-    gnomeFace1 = 142211,
-    gnomeFace2 = 142210,
-    gnomeFace3 = 142209,
-    gnomeFace4 = 142208,
-    gnomeFace5 = 142213,
-    gnomeFace6 = 142212,
-    button1 = 142214, // its face is the face of the same number; buttons 1 to 6 are 142214 to 142219
+    redRocket = 103_820,
+    caveInNorth = 146_085,
+    caveInSouth = 146_086,
+    explosiveCharge = 144_065,
+    finalChamber = 142_207,
+    gnomeFace1 = 142_211,
+    gnomeFace2 = 142_210,
+    gnomeFace3 = 142_209,
+    gnomeFace4 = 142_208,
+    gnomeFace5 = 142_213,
+    gnomeFace6 = 142_212,
+    button1 = 142_214, // its face is the face of the same number; buttons 1 to 6 are 142214 to 142219
 }
 
 /// Where the cave-ins are (their spawns).
-enum Location southCaveIn = Location(-541.607f, -105.434f, -151.829f), northCaveIn = Location(-505.096f, -93.973f, -147.814f);
+enum Location southCaveIn = Location(-541.607f, -105.434f, -151.829f),
+    northCaveIn = Location(-505.096f, -93.973f, -147.814f);
 
 /// What the city remembers: Grubbis's and Thermaplugg's fights (`instance.data`).
 @instance("instance_gnomeregan")
@@ -65,11 +66,13 @@ struct Gnomeregan
     @transient EntityRef[2] caveIns; /// south, north
     /// Grubbis slain, Emi's stand not yet over (its northern blast to come): she stays in the checkpoint till it is.
     @transient bool emiFinishing;
+    @transient EntityRef[] emiTroggs; /// what came out of the tunnels for her, as it came into this world
 
     enum Step : ubyte { face0, face1, face2, face3, face4, face5 }
     @transient Schedule!(Step, 6) bombTimers;
 
-    private static immutable uint[6] faceEntries = [gnomeFace1, gnomeFace2, gnomeFace3, gnomeFace4, gnomeFace5, gnomeFace6];
+    private static immutable uint[6] faceEntries = [gnomeFace1, gnomeFace2, gnomeFace3, gnomeFace4, gnomeFace5,
+        gnomeFace6];
     /// Where the faces are (their spawns), and Thermaplugg.
     private static immutable Location[6] facePlaces = [
         Location(-561.236f, 709.881f, -327.485f), Location(-518.904f, 718.472f, -327.505f),
@@ -113,7 +116,10 @@ struct Gnomeregan
         case grubbis, chomper, caverndeepAmbusher, caverndeepBurrower:
             // Her troggs, and Grubbis and Chomper for whose deaths she waits: kept with her in the checkpoint.
             if (e.summoned && grubbisFight == Fight.inProgress)
+            {
+                emiTroggs ~= e.creature;
                 city.checkpointCreature(e.creature);
+            }
             break;
         default:
             break;
@@ -214,7 +220,7 @@ struct Gnomeregan
         if (const bomb = city.summon(walkingBomb, at))
         {
             bombs.add(bomb);
-            city.moveTo(bomb, thermapluggPlace, 1, true);
+            city.moveTo(bomb, thermapluggPlace, 1, run: true);
         }
         bombTimers.after(step, (10_000 + city.random(15_000)).msecs);
     }
@@ -297,6 +303,19 @@ struct Gnomeregan
                 city.say(him, Emi.sayGrubbis);
             city.summon(chomper, Location(-473.1326f, -103.0901f, -146.1155f, 2.042035f), 0, emi);
             break;
+        case Emi.Event.failed:
+            if (grubbisFight != Fight.inProgress)
+                break;
+            grubbisFight = Fight.failed;
+            foreach (trogg; emiTroggs)
+                if (city.alive(trogg))
+                {
+                    city.releaseCheckpointActor(trogg);
+                    city.despawn(trogg);
+                }
+            emiTroggs = null;
+            emiOver(city);
+            break;
         }
     }
 }
@@ -311,18 +330,23 @@ struct Emi
         enum Tag grubbisDead = tag!"gnomeregan.emi.grubbis_dead";
     }
     /// What she tells the city's script.
-    enum Event : int { started, openSouth, closeSouth, openNorth, closeNorth, chargeSouth, chargeNorth, grubbis, finished }
+    enum Event : int
+    {
+        started, openSouth, closeSouth, openNorth, closeNorth, chargeSouth, chargeNorth, grubbis, finished, failed,
+    }
     enum uint begin = 1;
     enum : int
     {
-        sayStart = -1090000, sayIntro1 = -1090001, sayIntro2 = -1090002, sayIntro3 = -1090003, sayIntro4 = -1090004,
-        sayLook1 = -1090005, sayHear1 = -1090006, sayAggro1 = -1090007, sayCharge1 = -1090008, sayCharge2 = -1090009,
-        sayBlow1in10 = -1090010, sayBlow1in5 = -1090011, sayBlow1 = -1090012, sayFinish1 = -1090013,
-        sayLook2 = -1090014, sayHear2 = -1090015, sayCharge3 = -1090016, sayCharge4 = -1090017,
-        sayBlow2in10 = -1090018, sayBlow2in5 = -1090019, sayBlowSoon = -1090020, sayBlow2 = -1090021,
-        sayFinish2 = -1090022, sayGrubbis = -1090023, sayAggro2 = -1090028,
+        sayStart = -1_090_000, sayIntro1 = -1_090_001, sayIntro2 = -1_090_002, sayIntro3 = -1_090_003,
+        sayIntro4 = -1_090_004,
+        sayLook1 = -1_090_005, sayHear1 = -1_090_006, sayAggro1 = -1_090_007, sayCharge1 = -1_090_008,
+        sayCharge2 = -1_090_009,
+        sayBlow1in10 = -1_090_010, sayBlow1in5 = -1_090_011, sayBlow1 = -1_090_012, sayFinish1 = -1_090_013,
+        sayLook2 = -1_090_014, sayHear2 = -1_090_015, sayCharge3 = -1_090_016, sayCharge4 = -1_090_017,
+        sayBlow2in10 = -1_090_018, sayBlow2in5 = -1_090_019, sayBlowSoon = -1_090_020, sayBlow2 = -1_090_021,
+        sayFinish2 = -1_090_022, sayGrubbis = -1_090_023, sayAggro2 = -1_090_028,
     }
-    enum : uint { explosionNorth = 12158, explosionSouth = 12159, fireworksRed = 11542 }
+    enum : uint { explosionNorth = 12_158, explosionSouth = 12_159, fireworksRed = 11_542 }
     enum : uint { emoteUseStanding = 69, emoteNone = 0, emoteCheer = 4, emotePoint = 25 }
 
     /// The troggs, by the pack (1 to 6) they come in (Grubbis, the seventh, the dungeon's script brings).
@@ -361,12 +385,13 @@ struct Emi
         Trogg(6, caverndeepAmbusher, Location(-477.9874f, -92.82047f, -146.6944f, 3.124139f)),
     ];
 
-    enum Step : ubyte { phase, openSouth, sayCharge1 }
+    enum Step : ubyte { phase, openSouth, sayCharge1, watch }
     Schedule!Step steps;
-    Escort escort;
+    Escort escort = { maxDistance: 500 }; // no quest: she does not give up for a player hanging back
     EntityRef player;
     ubyte phase;
     bool started, grubbisDone, spoke;
+    Location home; /// where she set off from
 
     void on(ref CreatureContext me, const ref Signal e)
     {
@@ -464,7 +489,39 @@ struct Emi
         case Step.phase:
             runPhase(me);
             break;
+        case Step.watch:
+            if (escort.active || me.inCombat)
+                break;
+            steps.cancel(Step.watch);
+            // Grubbis dead, the rest of her stand needs nobody.
+            if (phase < grubbisPhase || (phase == grubbisPhase && !steps.pending(Step.phase)))
+                giveUp(me);
+            break;
         }
+    }
+
+    enum ubyte grubbisPhase = 34; /// what she does once Grubbis is dead
+
+    /// All her company dead: the tunnels close, and she is back where she may be asked again.
+    private void giveUp(ref CreatureContext me)
+    {
+        closeTunnels(me);
+        steps.clear();
+        started = spoke = false;
+        phase = 0;
+        me.setFaction(0);
+        me.teleport(home);
+        me.sendHome();
+        me.signalDungeon(Gnomeregan.Signals.emi, Event.failed);
+    }
+
+    /// The tunnels she opened close again.
+    private void closeTunnels(ref CreatureContext me)
+    {
+        if (phase > 9 && phase <= 19)
+            me.signalDungeon(Gnomeregan.Signals.emi, Event.closeSouth);
+        if (phase > 25 && phase <= 39)
+            me.signalDungeon(Gnomeregan.Signals.emi, Event.closeNorth);
     }
 
     /// The next phase after `delay` (phases waiting for a point have none until she reaches it).
@@ -480,7 +537,7 @@ struct Emi
         {
         case 1:
             me.say(sayStart);
-            me.setFaction(113); // FACTION_ESCORT_N_NEUTRAL_PASSIVE
+            me.setFaction(EscortFaction.neutralNeutralPassive); // FACTION_ESCORT_N_NEUTRAL_PASSIVE
             me.npcFlags(0);
             next(5.seconds);
             break;
@@ -489,7 +546,9 @@ struct Emi
             next(3500.msecs);
             break;
         case 3:
+            home = me.location;
             escort.start(me, player, 0);
+            steps.every(Step.watch, 1.seconds);
             break;
         case 4: me.say(sayIntro2); break;
         case 5: me.say(sayIntro3); next(6.seconds); break;
@@ -579,13 +638,7 @@ struct Emi
         steps.clear();
         escort.active = false;
         if (started)
-        {
-            // The tunnels she opened close again.
-            if (phase > 9 && phase <= 19)
-                me.signalDungeon(Gnomeregan.Signals.emi, Event.closeSouth);
-            if (phase > 25 && phase <= 39)
-                me.signalDungeon(Gnomeregan.Signals.emi, Event.closeNorth);
-        }
+            closeTunnels(me);
     }
 }
 
@@ -646,8 +699,8 @@ struct Kernobee
 @creature("boss_thermaplugg")
 struct Thermaplugg
 {
-    enum : int { sayAggro = -1090024, sayPhase = -1090025, sayBomb = -1090026, saySlay = -1090027 }
-    enum : uint { activateBombA = 11511, activateBombB = 11795, knockAway = 10101, knockAwayAoe = 11130 }
+    enum : int { sayAggro = -1_090_024, sayPhase = -1_090_025, sayBomb = -1_090_026, saySlay = -1_090_027 }
+    enum : uint { activateBombA = 11_511, activateBombB = 11_795, knockAway = 10_101, knockAwayAoe = 11_130 }
 
     enum Step : ubyte { knockAway, activateBomb }
     Schedule!Step steps;
@@ -760,5 +813,14 @@ unittest
         emi.run(250);
     }
     emi.run(40_000);
-    assert(emi.host.done("say -1090006") && emi.host.times("summon 6207") == 9 && emi.host.done("dungeon gnomeregan.gnomeregan.emi 1"));
+    assert(emi.host.done("say -1090006") && emi.host.times("summon 6207") == 9
+        && emi.host.done("dungeon gnomeregan.gnomeregan.emi 1"));
+    // Everyone dead: the tunnel closes, and she may be asked again.
+    emi.host.othersAlive = false;
+    emi.run(2000);
+    assert(emi.host.done("dungeon gnomeregan.gnomeregan.emi 2")
+        && emi.host.done("dungeon gnomeregan.gnomeregan.emi 9"));
+    const offered = emi.host.times("gossip 1");
+    emi.raise(GossipHello(playerRef));
+    assert(emi.host.times("gossip 1") == offered + 1);
 }

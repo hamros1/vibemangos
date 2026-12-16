@@ -30,7 +30,7 @@ static if (isWotlk)
             {
                 me.removeAura(e.player, onTournamentMount);
                 if (me.owner == e.player)
-                    me.despawn(5_000);
+                    me.despawn(5000);
             }
         }
     }

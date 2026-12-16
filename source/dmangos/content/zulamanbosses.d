@@ -24,7 +24,7 @@ module dmangos.content.zulamanbosses;
 
 import core.time : Duration;
 import dmangos.scripting;
-import dmangos.content.zulaman : storm, waveCleared, waveReset, bearWave;
+import dmangos.content.zulaman : storm, waveCleared, waveReset, wavesGone, bearWave;
 
 /// It says one of two lines at a player it kills.
 private void killed(ref CreatureContext me, const ref KilledUnit e, uint first, uint second)
@@ -45,13 +45,13 @@ private immutable Location[8] eaglePlaces = [Location(355.3323f, 1410.864f, 91.6
 struct Akilzon
 {
     static immutable Ability[] abilities = [
-        { label: "staticDisruption", spell: 43622, aim: Aim.randomPlayerNotVictim, first: span(7000, 14_000),
+        { label: "staticDisruption", spell: 43_622, aim: Aim.randomPlayerNotVictim, first: span(7000, 14_000),
           every: span(7000, 14_000) },
-        { label: "callLightning", spell: 43661, aim: Aim.victim, first: span(15_000, 25_000),
+        { label: "callLightning", spell: 43_661, aim: Aim.victim, first: span(15_000, 25_000),
           every: span(15_000, 25_000) },
-        { label: "gustOfWind", spell: 43621, aim: Aim.randomPlayerNotVictim, first: span(20_000, 30_000),
+        { label: "gustOfWind", spell: 43_621, aim: Aim.randomPlayerNotVictim, first: span(20_000, 30_000),
           every: span(20_000, 30_000) },
-        { label: "berserk", spell: 45078, aim: Aim.self, first: span(600_000), say: 23236 },
+        { label: "berserk", spell: 45_078, aim: Aim.self, first: span(600_000), say: 23_236 },
     ];
     Abilities!abilities casts;
     EntityRef[8] eagles;
@@ -62,7 +62,7 @@ struct Akilzon
 
     void on(ref CreatureContext me, const ref EnteredCombat e)
     {
-        me.sayText(23235); // "I be da predator! You da prey..."
+        me.sayText(23_235); // "I be da predator! You da prey..."
         steps.after(Step.sky, 42.seconds);
         steps.after(Step.eagles, 62.seconds);
         steps.after(Step.leash, 1.seconds);
@@ -76,18 +76,23 @@ struct Akilzon
                 me.despawn(one);
                 one = EntityRef.init;
             }
-        if (steps.pending(Step.calm))
-            me.signalDungeon(storm, 0);
+        clearSky(me);
         steps.clear();
     }
 
-    void on(ref CreatureContext me, const ref KilledUnit e) { killed(me, e, 23233, 23234); }
+    void on(ref CreatureContext me, const ref KilledUnit e) { killed(me, e, 23_233, 23_234); }
     void on(ref CreatureContext me, const ref Died e)
     {
-        me.sayText(23232); // "You can't... kill... me spirit!"
-        if (steps.pending(Step.calm))
-            me.signalDungeon(storm, 0);
+        me.sayText(23_232); // "You can't... kill... me spirit!"
+        clearSky(me);
         steps.clear();
+    }
+
+    /// The sky clear again, if it darkened for a storm.
+    private void clearSky(ref CreatureContext me)
+    {
+        if (steps.pending(Step.storm) || steps.pending(Step.calm))
+            me.signalDungeon(storm, 0);
     }
 
     void on(ref CreatureContext me, const ref SummonedDied e)
@@ -108,8 +113,8 @@ struct Akilzon
             break;
         case Step.storm:
             if (const who = me.selectTarget(Pick.random, PickFilter.player))
-                if (me.castSpell(43648, who) == ActionResult.ok) // Electrical Storm
-                    me.sayText(23603); // "An electrical storm appears!"
+                if (me.castSpell(43_648, who) == ActionResult.ok) // Electrical Storm
+                    me.sayText(23_603); // "An electrical storm appears!"
             steps.after(Step.calm, 8.seconds);
             break;
         case Step.calm:
@@ -117,12 +122,12 @@ struct Akilzon
             break;
         case Step.eagles:
             if (me.random(2))
-                me.sayText(23931); // "Feed, me bruddahs!"
+                me.sayText(23_931); // "Feed, me bruddahs!"
             else
-                me.say(-1568028); // "Come, and join me bruddahs!"
+                me.say(-1_568_028); // "Come, and join me bruddahs!"
             foreach (i, ref one; eagles)
                 if (!one || !me.alive(one))
-                    one = me.summon(24858, eaglePlaces[i]); // Soaring Eagle
+                    one = me.summon(24_858, eaglePlaces[i]); // Soaring Eagle
             steps.after(Step.eagles, 60.seconds);
             break;
         case Step.leash:
@@ -154,21 +159,21 @@ struct SoaringEagle
     void on(ref CreatureContext me, Step step)
     {
         if (const who = me.selectTarget(Pick.random, PickFilter.player))
-            if (me.castSpell(44732, who) == ActionResult.ok) // Eagle Swoop
-                me.playSound(12196);
+            if (me.castSpell(44_732, who) == ActionResult.ok) // Eagle Swoop
+                me.playSound(12_196);
         steps.after(Step.swoop, (2000 + me.random(10_001)).msecs);
     }
 }
 
 /// Electrical Storm (43648): its eye about the one it lifts (Electrical Storm's area, 44007), and each second the
 /// storm striking all but those in the eye, 800 more each time (CMaNGOS-tbc's periodic trigger).
-@spell("spell_akilzon_electrical_storm") @spellIds(43648)
+@spell("spell_akilzon_electrical_storm") @spellIds(43_648)
 struct ElectricalStorm
 {
     void on(ref SpellContext it, const ref AuraApplied e)
     {
         if (e.effect == 0)
-            it.castSpell(e.target, 44007, e.target);
+            it.castSpell(e.target, 44_007, e.target);
     }
 
     void on(ref SpellContext it, const ref AuraTicked e)
@@ -176,17 +181,17 @@ struct ElectricalStorm
         if (e.effect != 1)
             return;
         it.consume();
-        it.castCustom(e.caster, 43657, e.target, [cast(int)(800 * e.tick), 0, 0]);
+        it.castCustom(e.caster, 43_657, e.target, [cast(int)(800 * e.tick), 0, 0]);
     }
 }
 
 /// Electrical Storm's strike (43657): never at one in its eye.
-@spell("spell_akilzon_electrical_storm_strike") @spellIds(43657)
+@spell("spell_akilzon_electrical_storm_strike") @spellIds(43_657)
 struct ElectricalStormStrike
 {
     void on(ref SpellContext it, const ref TargetChecked e)
     {
-        if (it.hasAura(e.target, 44007) || it.hasAura(e.target, 43648))
+        if (it.hasAura(e.target, 44_007) || it.hasAura(e.target, 43_648))
             it.exclude();
     }
 }
@@ -197,7 +202,7 @@ struct ElectricalStormStrike
 private immutable Location[4] packPlaces = [Location(16.9616f, 1414.6f, 11.9265f, 6.231f),
     Location(-52.46344f, 1419.698f, 27.29911f, 0), Location(-80.22266f, 1375.835f, 40.75975f, 1.570796f),
     Location(-79.59927f, 1300.431f, 48.5325f, 1.570796f)];
-private immutable uint[4] packWords = [22144, 22146, 22151, 22155];
+private immutable uint[4] packWords = [22_144, 22_146, 22_151, 22_155];
 
 @creature("boss_nalorakk")
 struct Nalorakk
@@ -209,19 +214,19 @@ struct Nalorakk
     ];
     Phases!(Phase, moves) phase;
     static immutable Ability[] abilities = [
-        { label: "brutalSwipe", spell: 42384, aim: Aim.victim, first: span(12_000), every: span(7000, 15_000),
+        { label: "brutalSwipe", spell: 42_384, aim: Aim.victim, first: span(12_000), every: span(7000, 15_000),
           phases: inPhases(Phase.troll) },
-        { label: "mangle", spell: 42389, aim: Aim.victim, first: span(15_000), every: span(3000, 15_000),
+        { label: "mangle", spell: 42_389, aim: Aim.victim, first: span(15_000), every: span(3000, 15_000),
           phases: inPhases(Phase.troll) },
-        { label: "surge", spell: 42402, aim: Aim.randomPlayerBeyondReach, first: span(20_000),
-          every: span(15_000, 32_500), say: 23167, phases: inPhases(Phase.troll) },
-        { label: "laceratingSlash", spell: 42395, aim: Aim.victim, first: span(5000, 8000), every: span(20_000),
+        { label: "surge", spell: 42_402, aim: Aim.randomPlayerBeyondReach, first: span(20_000),
+          every: span(15_000, 32_500), say: 23_167, phases: inPhases(Phase.troll) },
+        { label: "laceratingSlash", spell: 42_395, aim: Aim.victim, first: span(5000, 8000), every: span(20_000),
           phases: inPhases(Phase.bear) },
-        { label: "rendFlesh", spell: 42397, aim: Aim.victim, first: span(6000, 10_000), every: span(6000, 10_000),
+        { label: "rendFlesh", spell: 42_397, aim: Aim.victim, first: span(6000, 10_000), every: span(6000, 10_000),
           phases: inPhases(Phase.bear) },
-        { label: "deafeningRoar", spell: 42398, aim: Aim.self, first: span(15_000, 25_000),
+        { label: "deafeningRoar", spell: 42_398, aim: Aim.self, first: span(15_000, 25_000),
           every: span(15_000, 20_000), phases: inPhases(Phase.bear) },
-        { label: "berserk", spell: 45078, aim: Aim.self, first: span(600_000), say: 23170 },
+        { label: "berserk", spell: 45_078, aim: Aim.self, first: span(600_000), say: 23_170 },
     ];
     Abilities!abilities casts;
     static immutable Area[] areas = [around("pack0", 45, outOfCombat: true), around("pack1", 37, outOfCombat: true),
@@ -254,11 +259,18 @@ struct Nalorakk
             packSent = false;
         else if (e.id == waveCleared && e.value < 3)
         {
-            me.sayText(22145); // "Mua-ha-ha!"
+            me.sayText(22_145); // "Mua-ha-ha!"
             me.moveNow(packPlaces[e.value + 1], 1, run: true);
         }
         else if (e.id == waveCleared)
             pack = 4;
+        else if (e.id == wavesGone && !me.inCombat)
+        {
+            pack = cast(ubyte) e.value;
+            me.teleport(packPlaces[pack < 4 ? pack : 3]);
+            if (pack < 4)
+                await(me);
+        }
     }
 
     void on(ref CreatureContext me, const ref MovementDone e)
@@ -266,6 +278,12 @@ struct Nalorakk
         if (e.point != 1 || pack >= 3)
             return;
         ++pack;
+        await(me);
+    }
+
+    /// At his pack's place: a player already there sets it on.
+    private void await(ref CreatureContext me)
+    {
         me.faceAngle(packPlaces[pack].orientation);
         packSent = false;
         static immutable ubyte[4] reach = [45, 37, 35, 60]; // (as his areas)
@@ -275,7 +293,7 @@ struct Nalorakk
 
     void on(ref CreatureContext me, const ref EnteredCombat e)
     {
-        me.sayText(23166); // "You be dead soon enough!"
+        me.sayText(23_166); // "You be dead soon enough!"
         steps.after(Step.leash, 1.seconds);
     }
 
@@ -290,10 +308,10 @@ struct Nalorakk
     void on(ref CreatureContext me, Entered!(Phase.bear) e)
     {
         me.interrupt();
-        if (me.castSelf(42377, triggered: true) == ActionResult.ok) // Shape of the Bear
+        if (me.castSelf(42_377, triggered: true) == ActionResult.ok) // Shape of the Bear
         {
-            me.sayText(24263); // "%s transforms into a bear!"
-            me.sayText(23168); // "You call on da beast, you gonna get more dan you bargain for!"
+            me.sayText(24_263); // "%s transforms into a bear!"
+            me.sayText(23_168); // "You call on da beast, you gonna get more dan you bargain for!"
         }
         me.equip(0);
     }
@@ -302,34 +320,34 @@ struct Nalorakk
     {
         me.restoreEquipment();
         if (me.inCombat)
-            me.sayText(23169); // "Make way for da Nalorakk!"
+            me.sayText(23_169); // "Make way for da Nalorakk!"
     }
 
-    void on(ref CreatureContext me, const ref KilledUnit e) { killed(me, e, 23171, 23172); }
-    void on(ref CreatureContext me, const ref Died e) { me.sayText(23173); } // "I... be waitin' on da udda side...."
+    void on(ref CreatureContext me, const ref KilledUnit e) { killed(me, e, 23_171, 23_172); }
+    void on(ref CreatureContext me, const ref Died e) { me.sayText(23_173); } // "I... be waitin' on da udda side...."
 }
 
 /// Surge (42402): its caster's melee held through the charge (44960).
-@spell("spell_surge_nalorakk") @spellIds(42402)
+@spell("spell_surge_nalorakk") @spellIds(42_402)
 struct SurgeNalorakk
 {
-    void on(ref SpellContext it, const ref SpellCast e) { it.castSpell(e.caster, 44960, e.caster); }
+    void on(ref SpellContext it, const ref SpellCast e) { it.castSpell(e.caster, 44_960, e.caster); }
 }
 
 // Jan'alai -----------------------------------------------------------------------------------------------------------
 
-private enum uint dragonhawkEgg = 23817, fireBomb = 23920, hatcherRight = 23818, hatcherLeft = 24504;
+private enum uint dragonhawkEgg = 23_817, fireBomb = 23_920, hatcherRight = 23_818, hatcherLeft = 24_504;
 private immutable Location janalaiCenter = Location(-34.316f, 1149.64f, 19.155f, 3.119f);
 
 @creature("boss_janalai")
 struct Janalai
 {
     static immutable Ability[] abilities = [
-        { label: "flameBreath", spell: 43140, aim: Aim.randomPlayer, first: span(8000), every: span(8000) },
-        { label: "enrage", spell: 44779, aim: Aim.self, first: span(300_000), when: check("notEnraged") },
-        { label: "lowEnrage", spell: 44779, aim: Aim.self, first: span(0), when: check("lowAndNotEnraged") },
-        { label: "hatchAll", spell: 43144, aim: Aim.self, first: span(0), say: 22838, when: check("hatchAllNow") },
-        { label: "berserk", spell: 47008, aim: Aim.self, first: span(600_000), say: 23588 },
+        { label: "flameBreath", spell: 43_140, aim: Aim.randomPlayer, first: span(8000), every: span(8000) },
+        { label: "enrage", spell: 44_779, aim: Aim.self, first: span(300_000), when: check("notEnraged") },
+        { label: "lowEnrage", spell: 44_779, aim: Aim.self, first: span(0), when: check("lowAndNotEnraged") },
+        { label: "hatchAll", spell: 43_144, aim: Aim.self, first: span(0), say: 22_838, when: check("hatchAllNow") },
+        { label: "berserk", spell: 47_008, aim: Aim.self, first: span(600_000), say: 23_588 },
     ];
     Abilities!abilities casts;
     bool enraged, hatchedAll;
@@ -347,7 +365,7 @@ struct Janalai
 
     void on(ref CreatureContext me, const ref EnteredCombat e)
     {
-        me.sayText(23590); // "Spirits of da wind be your doom!"
+        me.sayText(23_590); // "Spirits of da wind be your doom!"
         steps.after(Step.hatchers, 10.seconds);
         steps.after(Step.bombs, 55.seconds);
         steps.after(Step.leash, 1.seconds);
@@ -368,19 +386,19 @@ struct Janalai
         steps.clear();
     }
 
-    void on(ref CreatureContext me, const ref KilledUnit e) { killed(me, e, 23585, 23586); }
-    void on(ref CreatureContext me, const ref Died e) { me.sayText(23587); } // "Zul'jin... got a surprise for you...."
+    void on(ref CreatureContext me, const ref KilledUnit e) { killed(me, e, 23_585, 23_586); }
+    void on(ref CreatureContext me, const ref Died e) { me.sayText(23_587); } // "Zul'jin... got a surprise for you...."
 
     void on(ref CreatureContext me, const ref CreatureCastFinished e)
     {
-        if (e.spell == 44779)
+        if (e.spell == 44_779)
             enraged = true;
-        else if (e.spell == 43144) // Hatch All Eggs: every egg left
+        else if (e.spell == 43_144) // Hatch All Eggs: every egg left
         {
             hatchedAll = true;
             EntityRef[64] eggs;
             foreach (egg; eggs[0 .. me.creaturesNearby(dragonhawkEgg, 100, eggs[])])
-                me.castAs(egg, 42493, egg, triggered: true); // Summon Dragonhawk Hatchling (the egg gone)
+                me.castAs(egg, 42_493, egg, triggered: true); // Summon Dragonhawk Hatchling (the egg gone)
         }
     }
 
@@ -409,7 +427,7 @@ struct Janalai
         EntityRef[1] egg;
         if (!me.creaturesNearby(dragonhawkEgg, 100, egg[]))
             return;
-        me.sayText(23528); // "Where ma hatcha? Get to work on dem eggs!"
+        me.sayText(23_528); // "Where ma hatcha? Get to work on dem eggs!"
         // Summon Amani'shi Hatcher (43962 right, 45340 left): at the head of its path, from the west stair.
         static immutable uint[2] entries = [hatcherRight, hatcherLeft];
         static immutable Location[2] from = [Location(-57.5f, 1147.6f, 18.71f, 0),
@@ -424,9 +442,9 @@ struct Janalai
     {
         steps.after(Step.bombs, 30.seconds);
         me.teleport(janalaiCenter); // Teleport to Center
-        if (me.castSelf(42621, triggered: true) != ActionResult.ok) // Fire Bomb (its channel)
+        if (me.castSelf(42_621, triggered: true) != ActionResult.ok) // Fire Bomb (its channel)
             return;
-        me.sayText(23589); // "I burn ya now!"
+        me.sayText(23_589); // "I burn ya now!"
         EntityRef[40] players;
         foreach (i, one; players[0 .. me.playersNear(100, players[])]) // Summon All Players
         {
@@ -437,8 +455,8 @@ struct Janalai
                 janalaiCenter.z));
         }
         EntityRef[4] walls;
-        foreach (one; walls[0 .. me.creaturesNearby(21252, 60, walls[])])
-            me.castAs(one, 43113, one, triggered: true); // Fire Wall
+        foreach (one; walls[0 .. me.creaturesNearby(21_252, 60, walls[])])
+            me.castAs(one, 43_113, one, triggered: true); // Fire Wall
         bombCount = bombTicks = 0;
         steps.after(Step.bomb, 100.msecs);
     }
@@ -458,13 +476,13 @@ struct Janalai
         if (bomb && bombCount < bombs.length)
         {
             bombs[bombCount++] = bomb;
-            me.castSpell(42628, bomb, triggered: true); // Fire Bomb (thrown)
-            me.castAs(bomb, 42629, bomb, triggered: true); // its visual
+            me.castSpell(42_628, bomb, triggered: true); // Fire Bomb (thrown)
+            me.castAs(bomb, 42_629, bomb, triggered: true); // its visual
         }
         if (++bombTicks < 50)
             return cast(void) steps.after(Step.bomb, 100.msecs);
         me.interrupt(); // the channel's end
-        me.removeAura(me.self, 42621);
+        me.removeAura(me.self, 42_621);
         steps.after(Step.burst, 3500.msecs);
     }
 
@@ -473,8 +491,8 @@ struct Janalai
         foreach (one; bombs[0 .. bombCount])
             if (me.alive(one))
             {
-                me.removeAura(one, 42629);
-                me.castAs(one, 42630, one, triggered: true); // Fire Bomb (its burst)
+                me.removeAura(one, 42_629);
+                me.castAs(one, 42_630, one, triggered: true); // Fire Bomb (its burst)
                 me.despawn(one, 3000);
             }
         bombCount = 0;
@@ -551,10 +569,10 @@ struct AmanishiHatcher
             rightSide = !rightSide;
             return me.walkPath(rightSide ? 3 : 4, run: true); // to the other side's eggs
         }
-        me.castSelf(42471); // Hatch Eggs
+        me.castSelf(42_471); // Hatch Eggs
         foreach (egg; eggs[0 .. count])
             if (egg)
-                me.castAs(egg, 42493, egg, triggered: true); // Summon Dragonhawk Hatchling (the egg gone)
+                me.castAs(egg, 42_493, egg, triggered: true); // Summon Dragonhawk Hatchling (the egg gone)
         if (count < 5)
             ++count;
         steps.after(Step.hatch, 4500.msecs);
@@ -563,7 +581,7 @@ struct AmanishiHatcher
 
 // Halazzi -----------------------------------------------------------------------------------------------------------
 
-private enum uint spiritOfTheLynx = 24143, halazziTroll = 24144;
+private enum uint spiritOfTheLynx = 24_143, halazziTroll = 24_144;
 private enum Tag reunite = tag!"zulaman.reunite"; /// from his lynx, low
 
 @creature("boss_halazzi")
@@ -572,13 +590,13 @@ struct Halazzi
     enum Phase : ubyte { single, totem, last }
     Phases!Phase phase;
     static immutable Ability[] abilities = [
-        { label: "frenzy", spell: 43139, aim: Aim.self, first: span(16_000), every: span(16_000),
+        { label: "frenzy", spell: 43_139, aim: Aim.self, first: span(16_000), every: span(16_000),
           phases: inPhases(Phase.single, Phase.last) },
-        { label: "saberLash", spell: 43267, aim: Aim.victim, first: span(20_000), every: span(20_000),
+        { label: "saberLash", spell: 43_267, aim: Aim.victim, first: span(20_000), every: span(20_000),
           phases: inPhases(Phase.single, Phase.last) },
-        { label: "totem", spell: 43302, aim: Aim.self, first: span(12_000), every: span(20_000),
+        { label: "totem", spell: 43_302, aim: Aim.self, first: span(12_000), every: span(20_000),
           phases: inPhases(Phase.totem, Phase.last) },
-        { label: "berserk", spell: 45078, aim: Aim.self, first: span(600_000) },
+        { label: "berserk", spell: 45_078, aim: Aim.self, first: span(600_000) },
     ];
     Abilities!abilities casts;
     ubyte splits = 3; // the splits to come
@@ -593,7 +611,7 @@ struct Halazzi
 
     void on(ref CreatureContext me, const ref EnteredCombat e)
     {
-        me.sayText(23612); // "Get on ya knees and bow.... to da fang and claw!"
+        me.sayText(23_612); // "Get on ya knees and bow.... to da fang and claw!"
         steps.after(Step.leash, 1.seconds);
     }
 
@@ -610,12 +628,12 @@ struct Halazzi
 
     void on(ref CreatureContext me, const ref Evaded e)
     {
-        me.castSelf(43311, triggered: true); // Transform (back)
-        me.changeEntry(23577);
+        me.castSelf(43_311, triggered: true); // Transform (back)
+        me.changeEntry(23_577);
     }
 
-    void on(ref CreatureContext me, const ref KilledUnit e) { killed(me, e, 23613, 23614); }
-    void on(ref CreatureContext me, const ref Died e) { me.sayText(23611); } // "Chaga... choka'jinn."
+    void on(ref CreatureContext me, const ref KilledUnit e) { killed(me, e, 23_613, 23_614); }
+    void on(ref CreatureContext me, const ref Died e) { me.sayText(23_611); } // "Chaga... choka'jinn."
 
     void on(ref CreatureContext me, const ref Damaged e)
     {
@@ -627,19 +645,19 @@ struct Halazzi
         else if (!splitting && splits && e.after <= 25 * splits)
         {
             splitting = true; // (before the cast: a triggered one ends in it)
-            me.sayText(22963); // "I fight wit' untamed spirit...."
-            if (me.castSelf(43142, triggered: true) != ActionResult.ok) // Transfigure
+            me.sayText(22_963); // "I fight wit' untamed spirit...."
+            if (me.castSelf(43_142, triggered: true) != ActionResult.ok) // Transfigure
                 splitting = false;
         }
     }
 
     void on(ref CreatureContext me, const ref CreatureCastFinished e)
     {
-        if (e.spell == 43267) // Saber Lash
-            me.sayText(me.random(2) ? 23616 : 23615); // "Me gonna carve ya now!", "You gonna leave in pieces!"
-        else if (e.spell == 45078) // Berserk
-            me.say(-1568039); // "Whatch you be doing? Pissin' yourselves..."
-        if (e.spell != 43142 || !splitting) // Transfigure: his spirit out of him
+        if (e.spell == 43_267) // Saber Lash
+            me.sayText(me.random(2) ? 23_616 : 23_615); // "Me gonna carve ya now!", "You gonna leave in pieces!"
+        else if (e.spell == 45_078) // Berserk
+            me.say(-1_568_039); // "Whatch you be doing? Pissin' yourselves..."
+        if (e.spell != 43_142 || !splitting) // Transfigure: his spirit out of him
             return;
         splitting = false;
         Location at;
@@ -660,11 +678,11 @@ struct Halazzi
     /// He and his lynx one again, at a quarter of his health a split left.
     private void join(ref CreatureContext me)
     {
-        static immutable uint[4] spells = [0, 43272, 43271, 43145]; // Transform to Halazzi, by the splits left
+        static immutable uint[4] spells = [0, 43_272, 43_271, 43_145]; // Transform to Halazzi, by the splits left
         if (me.castSelf(spells[splits], triggered: true) != ActionResult.ok)
             return;
-        me.sayText(22964); // "Spirit, come back to me!"
-        me.changeEntry(23577);
+        me.sayText(22_964); // "Spirit, come back to me!"
+        me.changeEntry(23_577);
         if (lynx)
             me.despawn(lynx);
         lynx = EntityRef.init;
@@ -691,7 +709,7 @@ struct Halazzi
             return cast(void) steps.after(Step.leash, 1.seconds);
         }
         if (const who = me.selectTarget(Pick.random, PickFilter.player))
-            me.castSpell(me.random(2) ? 43305 : 43303, who); // Earth Shock, Flame Shock
+            me.castSpell(me.random(2) ? 43_305 : 43_303, who); // Earth Shock, Flame Shock
         steps.after(Step.shock, (10_000 + me.random(4001)).msecs);
     }
 }
@@ -700,8 +718,8 @@ struct Halazzi
 struct SpiritOfTheLynx
 {
     static immutable Ability[] abilities = [
-        { label: "lynxFlurry", spell: 43290, aim: Aim.self, first: span(10_000, 20_000), every: span(20_000, 30_000) },
-        { label: "shredArmor", spell: 43243, aim: Aim.victim, first: span(4000), every: span(4000) },
+        { label: "lynxFlurry", spell: 43_290, aim: Aim.self, first: span(10_000, 20_000), every: span(20_000, 30_000) },
+        { label: "shredArmor", spell: 43_243, aim: Aim.victim, first: span(4000), every: span(4000) },
     ];
     Abilities!abilities casts;
     EntityRef halazziRef;
@@ -720,7 +738,7 @@ struct SpiritOfTheLynx
         if (e.id != reunite)
             return;
         halazziRef = e.from;
-        me.castSpell(43615, halazziRef, triggered: true); // Halazzi Lynx (its tie to him)
+        me.castSpell(43_615, halazziRef, triggered: true); // Halazzi Lynx (its tie to him)
     }
 
     void on(ref CreatureContext me, const ref Damaged e)
@@ -737,7 +755,7 @@ struct SpiritOfTheLynx
 struct CorruptedLightningTotem
 {
     static immutable Ability[] abilities = [
-        { label: "lightning", spell: 43301, aim: Aim.randomPlayer, first: span(0), every: span(2000) },
+        { label: "lightning", spell: 43_301, aim: Aim.randomPlayer, first: span(0), every: span(2000) },
     ];
     Abilities!abilities casts;
 

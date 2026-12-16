@@ -3,9 +3,9 @@ module dmangos.content.brewfestattack;
 
 import dmangos.scripting;
 
-private enum uint guzzler = 23709, spawnBunny = 23894;
+private enum uint guzzler = 23_709, spawnBunny = 23_894;
 private enum Tag mugHit = tag!"brewfestattack.mug";
-private immutable uint[3][2] campKegs = [[23700, 23702, 23706], [24372, 24373, 23706]];
+private immutable uint[3][2] campKegs = [[23_700, 23_702, 23_706], [24_372, 24_373, 23_706]];
 
 @creature("npc_brewfest_attack")
 struct DarkIronAttack
@@ -20,9 +20,9 @@ struct DarkIronAttack
     {
         const spawn = cast(uint)(me.self.guid & 0xFF_FFFF);
         // The world database has multiple event generators in each camp. One owns each attack.
-        if (spawn != 101311 && spawn != 101375)
+        if (spawn != 101_311 && spawn != 101_375)
             return;
-        horde = spawn == 101375;
+        horde = spawn == 101_375;
         steps.every(Step.watch, 3.seconds);
     }
 
@@ -50,7 +50,7 @@ struct DarkIronAttack
             active = hasLivingKeg(me);
             if (active)
             {
-                me.summonObject(186685, me.location, 12);
+                me.summonObject(186_685, me.location, 12);
                 steps.every(Step.sendWave, 2.seconds, 12.seconds);
                 steps.after(Step.retreat, 5 * 60.seconds);
             }
@@ -105,7 +105,7 @@ struct DarkIronAttack
             attacker = EntityRef.init;
         }
         if (defended)
-            me.summonObject(horde ? 189990 : 189989, me.location, 5 * 60);
+            me.summonObject(horde ? 189_990 : 189_989, me.location, 5 * 60);
     }
 }
 
@@ -130,7 +130,7 @@ struct DarkIronGuzzler
         if (keg && me.alive(keg))
         {
             if (me.distanceTo(keg) < 6)
-                me.castSelf(42393, triggered: true); // Attack Keg, aimed at the nearby festival kegs.
+                me.castSelf(42_393, triggered: true); // Attack Keg, aimed at the nearby festival kegs.
             else if (!me.moving)
                 approachKeg(me);
             return;
@@ -166,13 +166,13 @@ struct DarkIronGuzzler
         knockedOut = true;
         steps.clear();
         me.killCredit(e.from, guzzler);
-        me.castAs(e.from, 42518, e.from, triggered: true); // Complimentary Brewfest Sampler
+        me.castAs(e.from, 42_518, e.from, triggered: true); // Complimentary Brewfest Sampler
         me.emote(64);
         me.despawn(600);
     }
 }
 
-@spell("spell_brewfest_throw_mug") @spellIds(42300)
+@spell("spell_brewfest_throw_mug") @spellIds(42_300)
 struct ThrowBrewfestMug
 {
     void on(ref SpellContext it, const ref DestinationChosen e)

@@ -112,7 +112,7 @@ static if (isWotlk)
                 if (auto queen = me.creatureNearby(visitor, 55))
                 {
                     me.sayAs(queen, 38_079);
-                    me.despawn(queen, 3_000);
+                    me.despawn(queen, 3000);
                 }
                 foreach (prince; council)
                     me.signal(prince, awaken);
@@ -326,7 +326,8 @@ static if (isWotlk)
                 steps.after(step, between(me, 15_000, 20_000));
                 return;
             }
-            auto target = me.selectTarget(Pick.random, PickFilter.player | PickFilter.notVictim | PickFilter.notInMelee);
+            auto target = me.selectTarget(Pick.random,
+                PickFilter.player | PickFilter.notVictim | PickFilter.notInMelee);
             if (!target)
                 target = me.victim;
             me.castSelf(empowered ? empoweredConjure : conjure, triggered: true);
@@ -550,7 +551,7 @@ static if (isWotlk)
                 break;
             case Step.extinguish:
                 me.castSelf(flameDeath, triggered: true);
-                me.despawn(1_000);
+                me.despawn(1000);
                 break;
             }
         }

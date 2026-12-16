@@ -11,8 +11,8 @@ import std.math : cos, PI, sin;
 /// An intact necropolis piece to its damaged self: keep this theme (`value`).
 enum Tag keepTheme = tag!"scourgeinvasion.keep_theme";
 
-private enum uint intact = 16136, damaged = 16172, engineer = 16230, shadow = 16143, finder = 16356;
-private immutable uint[3] spawners = [16306,16336,16338], themes = [28198,28197,28199];
+private enum uint intact = 16_136, damaged = 16_172, engineer = 16_230, shadow = 16_143, finder = 16_356;
+private immutable uint[3] spawners = [16_306,16_336,16_338], themes = [28_198,28_197,28_199];
 
 @gameObject("scourge_invasion_go_circle")
 struct GroundCircle
@@ -30,8 +30,8 @@ struct FloatingNecropolis
     void on(ref GameObjectContext it, const ref Spawned e)
     {
         // The world data places both controllers alongside the model.
-        if (const anchor = it.creatureNearby(16401, 40))
-            it.castSpell(anchor, 28373, anchor);
+        if (const anchor = it.creatureNearby(16_401, 40))
+            it.castSpell(anchor, 28_373, anchor);
     }
 }
 
@@ -51,11 +51,11 @@ struct Shard
     {
         campaign = me.invasionCampaign(generation);
         me.reactState(Reaction.passive);
-        me.combatMovement(false);
-        me.melee(false);
+        me.combatMovement(on: false);
+        me.melee(on: false);
         theme = me.random(3);
-        me.castSelf(themes[theme], true);
-        me.castSelf(28346, true);
+        me.castSelf(themes[theme], triggered: true);
+        me.castSelf(28_346, triggered: true);
         steps.every(Step.wave, 2.seconds, 5.seconds);
         if (me.self.entry == damaged)
         {
@@ -108,7 +108,7 @@ struct Shard
             Location pos;
             if (me.locationOf(anchor, pos))
             {
-                me.summon(spawners[theme], pos, 10000);
+                me.summon(spawners[theme], pos, 10_000);
                 usedFinders ~= UsedFinder(anchor.guid, wave + 30 + me.random(11));
             }
         }
@@ -117,9 +117,9 @@ struct Shard
 
     void on(ref CreatureContext me, const ref SpellHit e)
     {
-        if (e.spell == 28326)
-            me.castSelf(28449, true);
-        if (e.spell == 28056 && me.self.entry == damaged && e.caster.entry == shadow)
+        if (e.spell == 28_326)
+            me.castSelf(28_449, triggered: true);
+        if (e.spell == 28_056 && me.self.entry == damaged && e.caster.entry == shadow)
         {
             if (++shadows >= 4) me.die();
             else me.setHealthPercent(100 - 25 * shadows);
@@ -136,9 +136,9 @@ struct Shard
         else
         {
             foreach (npc; engineers) if (npc) me.despawn(npc);
-            me.castSelf(28681, true);
-            if (const relay = me.creatureNearby(16386, 200))
-                me.castSpell(28351, relay, true);
+            me.castSelf(28_681, triggered: true);
+            if (const relay = me.creatureNearby(16_386, 200))
+                me.castSpell(28_351, relay, triggered: true);
             me.campDefeated(campaign, generation);
         }
     }
@@ -149,7 +149,7 @@ struct Shard
         {
             me.removeAura(me.self, themes[theme]);
             theme = e.value;
-            me.castSelf(themes[theme], true);
+            me.castSelf(themes[theme], triggered: true);
         }
     }
 }
@@ -166,14 +166,14 @@ struct MinionSpawner
     }
     void on(ref CreatureContext me, Step step)
     {
-        static immutable uint[2][3] ordinary = [[16298,16141],[16298,16299],[16141,16299]];
-        static immutable uint[2][3] rare = [[16379,14697],[16379,16380],[14697,16380]];
+        static immutable uint[2][3] ordinary = [[16_298,16_141],[16_298,16_299],[16_141,16_299]];
+        static immutable uint[2][3] rare = [[16_379,14_697],[16_379,16_380],[14_697,16_380]];
         foreach (i, entry; spawners)
             if (entry == me.self.entry)
             {
                 const pool = me.random(100) == 0 ? rare[i] : ordinary[i];
-                me.summon(pool[me.random(2)], me.location, 3600000);
-                me.castSelf(28234, true);
+                me.summon(pool[me.random(2)], me.location, 3_600_000);
+                me.castSelf(28_234, triggered: true);
                 me.despawn(500);
             }
     }
@@ -186,15 +186,15 @@ struct Cultist
     void on(ref CreatureContext me, const ref Spawned e)
     {
         me.reactState(Reaction.passive);
-        me.castSelf(28132, true);
-        me.castSelf(28078, true); // Buttress Channel selects the nearby damaged shard by entry.
+        me.castSelf(28_132, triggered: true);
+        me.castSelf(28_078, triggered: true); // Buttress Channel selects the nearby damaged shard by entry.
     }
     void on(ref CreatureContext me, const ref GossipSelect e)
     {
         if (e.menu != 7166 || e.option != 0) return;
         me.consume();
         me.closeGossip(e.player);
-        if (used || me.itemCount(e.player, 22484) < 8 || !me.creatureNearby(damaged, 12)) return;
+        if (used || me.itemCount(e.player, 22_484) < 8 || !me.creatureNearby(damaged, 12)) return;
         used = true;
         if (!me.disruptEngineer(e.player))
         {
@@ -223,13 +223,13 @@ struct InvasionMinion
     {
         if (me.self.entry == shadow)
         {
-            static immutable uint[] taunts = [12420,12421,12422,12243];
-            me.castSelf(10389, true);
+            static immutable uint[] taunts = [12_420,12_421,12_422,12_243];
+            me.castSelf(10_389, triggered: true);
             me.sayText(taunts[me.random(4)]);
             if (me.owner.isPlayer) me.attack(me.owner);
             else if (const enemy = me.playerNearby(15)) me.attack(enemy);
         }
-        else me.castSelf(28330, true);
+        else me.castSelf(28_330, triggered: true);
     }
     void on(ref CreatureContext me, const ref EnteredCombat e)
     {
@@ -239,15 +239,15 @@ struct InvasionMinion
     void on(ref CreatureContext me, Step step)
     {
         if (me.victim)
-            me.castSpell(step == Step.fear ? 12542 : me.self.entry == shadow ? 16568 : 28314, me.victim);
+            me.castSpell(step == Step.fear ? 12_542 : me.self.entry == shadow ? 16_568 : 28_314, me.victim);
     }
     void on(ref CreatureContext me, const ref Died e)
     {
         if (me.self.entry == shadow)
         {
-            if (const shard = me.creatureNearby(damaged, 120)) me.castSpell(28056, shard, true);
+            if (const shard = me.creatureNearby(damaged, 120)) me.castSpell(28_056, shard, triggered: true);
         }
-        else me.castSpell(28323, e.killer, true);
+        else me.castSpell(28_323, e.killer, triggered: true);
     }
 }
 
@@ -261,10 +261,10 @@ struct Necropolis
         me.flying(true);
         steps.every(Step.pulse, 5.seconds, 35.seconds);
     }
-    void on(ref CreatureContext me, Step step) { me.castSelf(28373, true); }
+    void on(ref CreatureContext me, Step step) { me.castSelf(28_373, triggered: true); }
     void on(ref CreatureContext me, const ref SpellHit e)
     {
-        if (e.spell == 28367) me.castSelf(28395, true);
+        if (e.spell == 28_367) me.castSelf(28_395, triggered: true);
     }
 }
 
@@ -273,10 +273,10 @@ struct Relay
 {
     void on(ref CreatureContext me, const ref SpellHit e)
     {
-        if (e.spell == 28366) me.castSelf(28326, true);
-        else if (e.spell == 28281) me.castSelf(28365, true);
-        else if (e.spell == 28351 && e.caster.entry == damaged)
-            if (const proxy = me.creatureNearby(16398, 200)) me.castSpell(28351, proxy, true);
+        if (e.spell == 28_366) me.castSelf(28_326, triggered: true);
+        else if (e.spell == 28_281) me.castSelf(28_365, triggered: true);
+        else if (e.spell == 28_351 && e.caster.entry == damaged)
+            if (const proxy = me.creatureNearby(16_398, 200)) me.castSpell(28_351, proxy, triggered: true);
     }
 }
 
@@ -285,10 +285,10 @@ struct Proxy
 {
     void on(ref CreatureContext me, const ref SpellHit e)
     {
-        if (e.spell == 28373) me.castSelf(28366, true);
-        else if (e.spell == 28365) me.castSelf(28367, true);
-        else if (e.spell == 28351 && e.caster.entry == 16386)
-            if (const health = me.creatureNearby(16421, 250)) me.castSpell(28351, health, true);
+        if (e.spell == 28_373) me.castSelf(28_366, triggered: true);
+        else if (e.spell == 28_365) me.castSelf(28_367, triggered: true);
+        else if (e.spell == 28_351 && e.caster.entry == 16_386)
+            if (const health = me.creatureNearby(16_421, 250)) me.castSpell(28_351, health, triggered: true);
     }
 }
 
@@ -297,8 +297,8 @@ struct NecropolisHealth
 {
     void on(ref CreatureContext me, const ref SpellHit e)
     {
-        if (e.spell == 28351 && e.caster.entry == 16398)
-            me.castSelf(28386, true);
+        if (e.spell == 28_351 && e.caster.entry == 16_398)
+            me.castSelf(28_386, triggered: true);
     }
 }
 
@@ -313,7 +313,7 @@ struct Mouth
     }
     void on(ref CreatureContext me, Step step)
     {
-        static immutable uint[] cries = [13126,13124,13122,13123];
+        static immutable uint[] cries = [13_126,13_124,13_122,13_123];
         me.sayText(cries[me.random(4)]);
         steps.after(Step.yell, (150 + me.random(3451)).seconds);
     }

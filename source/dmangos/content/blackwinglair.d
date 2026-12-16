@@ -40,31 +40,31 @@ struct BwlQuestion
 /// Creatures and objects of the copy.
 enum : uint
 {
-    npcRazorgore = 12435,
-    npcVaelastrasz = 13020,
-    npcLashlayer = 12017,
-    npcFiremaw = 11983,
-    npcEbonroc = 14601,
-    npcFlamegor = 11981,
-    npcChromaggus = 14020,
-    npcNefarian = 11583,
-    npcVictorNefarius = 10162,
-    npcGrethok = 12557,
-    npcNefariansTroops = 14459,
-    npcMonsterGenerator = 12434,
-    npcLegionnaire = 12416,
-    npcMage = 12420,
-    npcDragonspawn = 12422,
+    npcRazorgore = 12_435,
+    npcVaelastrasz = 13_020,
+    npcLashlayer = 12_017,
+    npcFiremaw = 11_983,
+    npcEbonroc = 14_601,
+    npcFlamegor = 11_981,
+    npcChromaggus = 14_020,
+    npcNefarian = 11_583,
+    npcVictorNefarius = 10_162,
+    npcGrethok = 12_557,
+    npcNefariansTroops = 14_459,
+    npcMonsterGenerator = 12_434,
+    npcLegionnaire = 12_416,
+    npcMage = 12_420,
+    npcDragonspawn = 12_422,
 
-    goDoorRazorgoreEnter = 176964,
-    goDoorRazorgoreExit = 176965,
-    goDoorNefarian = 176966,
-    goDoorChromaggusExit = 179117,
-    goDoorVaelastrasz = 179364,
-    goDoorLashlayer = 179365,
-    goBlackDragonEgg = 177807, goOrbOfDomination = 177808,
-    goSuppressionDevice = 179784,
-    npcOrbTrigger = 14449,
+    goDoorRazorgoreEnter = 176_964,
+    goDoorRazorgoreExit = 176_965,
+    goDoorNefarian = 176_966,
+    goDoorChromaggusExit = 179_117,
+    goDoorVaelastrasz = 179_364,
+    goDoorLashlayer = 179_365,
+    goBlackDragonEgg = 177_807, goOrbOfDomination = 177_808,
+    goSuppressionDevice = 179_784,
+    npcOrbTrigger = 14_449,
 }
 
 /// Native fights that save each completed ability with the boss's combat state, indexed by encounter.
@@ -72,7 +72,7 @@ private immutable uint[BwlEncounter.max + 1] checkpointedBossEntries = [
     0, 0, 0, npcFiremaw, npcEbonroc, npcFlamegor, npcChromaggus, 0,
 ];
 
-private enum uint shadowOfEbonroc = 23340, flameBuffet = 23341, flamegorFrenzy = 23342, ebonrocShadowHeal = 23394;
+private enum uint shadowOfEbonroc = 23_340, flameBuffet = 23_341, flamegorFrenzy = 23_342, ebonrocShadowHeal = 23_394;
 
 /// The auras of the lair's fights a gateway player's checkpoint keeps (`SpellRule`): Shadow of Ebonroc, Flame
 /// Buffet, and Chromaggus' brood afflictions with what five of them make of a player.
@@ -98,11 +98,11 @@ private enum uint leftBreathEvents = 8446, rightBreathEvents = 8451, leftTunnelE
 private enum uint possessEvent = 8302;
 
 /// The drakonid spawners of Nefarian's tunnels, and the drakonids.
-private static immutable uint[5] spawners = [14307, 14309, 14310, 14311, 14312];
-private static immutable uint[6] drakonids = [14261, 14262, 14263, 14264, 14265, 14302];
+private static immutable uint[5] spawners = [14_307, 14_309, 14_310, 14_311, 14_312];
+private static immutable uint[6] drakonids = [14_261, 14_262, 14_263, 14_264, 14_265, 14_302];
 /// Chromaggus' breaths, left and right: Frost Burn, Incinerate, Time Lapse, Corrosive Acid, Ignite Flesh.
-private static immutable uint[5] leftBreaths = [23187, 23308, 23310, 23313, 23315];
-private static immutable uint[5] rightBreaths = [23189, 23309, 23312, 23314, 23316];
+private static immutable uint[5] leftBreaths = [23_187, 23_308, 23_310, 23_313, 23_315];
+private static immutable uint[5] rightBreaths = [23_189, 23_309, 23_312, 23_314, 23_316];
 
 private static immutable Location[3] nefarianLocs = [
     Location(-7599.32f, -1191.72f, 475.545f, 5.0f), // the tunnel openings
@@ -154,7 +154,7 @@ struct BlackwingLair
         sayEggsBroken1 = -1_469_022,
     }
     enum ubyte maxEggDefenders = 4, maxDragonspawn = 12, maxBlackwingDefenders = 40, drakonidsToSlay = 42;
-    enum uint possessVisual = 23014;
+    enum uint possessVisual = 23_014;
 
     EncounterState[BwlEncounter.max + 1] encounters;
     uint leftBreath, rightBreath, leftTunnel, rightTunnel;
@@ -172,6 +172,8 @@ struct BlackwingLair
     @transient EntityRef[] drakonidsSeen;
     @transient EntityRef[] eggsToGo;
     @transient bool recoveringRazorgore, resetOldEggPhase, recoveringNefarian, recoveringVael;
+    /// Vaelastrasz has turned on the raid: after a wipe he is fought at once, his scene not played again.
+    @transient bool vaelTurned;
     @transient bool[checkpointedBossEntries.length] recoveringBosses;
 
     enum Step : ubyte { defense, nefarian, eggsGone }
@@ -181,6 +183,7 @@ struct BlackwingLair
     @AppendedSince(2) EntityRef[2] tunnelSpawners;
     @AppendedSince(2) EntityRef nefarianDragon;
     @AppendedSince(2) ubyte drakonidsSlain;
+    @AppendedSince(3) bool razorgoreIdle; /// his eggs are broken, but nobody fights him: the raid may come back in
 
     void on(ref InstanceContext copy, const ref Restored e)
     {
@@ -230,7 +233,8 @@ struct BlackwingLair
             resetOldEggPhase = true;
             copy.waitForPlayer();
         }
-        else if (state == EncounterState.inProgress || (state == EncounterState.special && copy.hasSavedCreature(npcRazorgore)))
+        else if (state == EncounterState.inProgress
+            || (state == EncounterState.special && copy.hasSavedCreature(npcRazorgore)))
         {
             recoveringRazorgore = true;
             copy.waitForPlayer();
@@ -272,7 +276,11 @@ struct BlackwingLair
             copy.checkpoint();
         }
         if (!recoveringRazorgore)
+        {
+            if (encounters[BwlEncounter.razorgore] == EncounterState.special && !copy.victimOf(razorgore))
+                razorgoreRests(copy);
             return;
+        }
         recoveringRazorgore = false;
         if (encounters[BwlEncounter.razorgore] == EncounterState.special)
             return; // the boss's native combat state resumes when the raid returns
@@ -293,10 +301,24 @@ struct BlackwingLair
      */
     void on(ref InstanceContext copy, const ref CreatureEvaded e)
     {
+        if (e.creature && e.creature == razorgore && encounters[BwlEncounter.razorgore] == EncounterState.special)
+            razorgoreRests(copy);
         const state = encounters[BwlEncounter.nefarian];
         if ((state == EncounterState.inProgress || state == EncounterState.special) && e.creature
             && (e.creature == nefarianDragon || e.creature == tunnelSpawners[0] || e.creature == tunnelSpawners[1]))
             set(copy, BwlEncounter.nefarian, EncounterState.failed);
+    }
+
+    /// Razorgore, his eggs broken, won his fight or has nobody to fight: he stays free, and the gate lets the raid in.
+    private void razorgoreRests(ref InstanceContext copy)
+    {
+        if (razorgoreIdle)
+            return;
+        razorgoreIdle = true;
+        if (razorgore)
+            copy.releaseCheckpointActor(razorgore);
+        updateDoors(copy);
+        copy.checkpoint();
     }
 
     private void restoreNefarian(ref InstanceContext copy)
@@ -372,8 +394,9 @@ struct BlackwingLair
         {
         case 0: // the main gate: shut while any encounter before Nefarian is under way
             foreach (encounter, e; encounters[0 .. BwlEncounter.nefarian])
-                if (e == EncounterState.inProgress
-                    || (e == EncounterState.special && encounter != BwlEncounter.vaelastrasz))
+                if (e == EncounterState.inProgress || (e == EncounterState.special
+                    && encounter != BwlEncounter.vaelastrasz
+                    && (encounter != BwlEncounter.razorgore || !razorgoreIdle)))
                     return false;
             return true;
         case 1:
@@ -421,6 +444,7 @@ struct BlackwingLair
             break;
         case npcVaelastrasz:
             vaelastrasz = e.creature;
+            vaelTurned = encounters[BwlEncounter.vaelastrasz] == EncounterState.inProgress;
             break;
         case npcFiremaw, npcEbonroc, npcFlamegor, npcChromaggus:
             if (!e.summoned)
@@ -521,7 +545,11 @@ struct BlackwingLair
             copy.checkpointCreature(e.creature);
         }
         else if (e.creature.entry == npcRazorgore && state == EncounterState.special)
+        {
+            razorgoreIdle = false;
+            updateDoors(copy);
             copy.checkpointCreature(e.creature);
+        }
     }
 
     void on(ref InstanceContext copy, const ref ObjectUsedHere e)
@@ -533,11 +561,11 @@ struct BlackwingLair
             return;
         if (e.object.entry == goOrbOfDomination && e.player.isPlayer && razorgore)
         {
-            if (!copy.hasAura(e.player, 23958) && !copy.hasAura(razorgore, 19832))
+            if (!copy.hasAura(e.player, 23_958) && !copy.hasAura(razorgore, 19_832))
             {
-                copy.castSpell(e.player, 19832, razorgore);
-                if (copy.hasAura(razorgore, 19832))
-                    copy.castSpell(e.player, 23958, e.player);
+                copy.castSpell(e.player, 19_832, razorgore);
+                if (copy.hasAura(razorgore, 19_832))
+                    copy.castSpell(e.player, 23_958, e.player);
             }
             return;
         }
@@ -555,6 +583,7 @@ struct BlackwingLair
     /// The last egg broken: the orb goes dark, the defenders flee, and Razorgore fights.
     private void allEggsBroken(ref InstanceContext copy)
     {
+        razorgoreIdle = false;
         set(copy, BwlEncounter.razorgore, EncounterState.special);
         steps.cancel(Step.defense);
         if (troops)
@@ -564,7 +593,7 @@ struct BlackwingLair
         }
         if (razorgore)
         {
-            copy.removeAura(razorgore, 19832);
+            copy.removeAura(razorgore, 19_832);
             copy.signal(razorgore, BwlSignal.eggsBroken);
         }
         foreach (ref d; defenders)
@@ -626,7 +655,8 @@ struct BlackwingLair
             if (index >= 0)
             {
                 drakonidsSeen = drakonidsSeen[0 .. index] ~ drakonidsSeen[index + 1 .. $];
-                if (encounters[BwlEncounter.nefarian] == EncounterState.inProgress && ++drakonidsSlain == drakonidsToSlay)
+                if (encounters[BwlEncounter.nefarian] == EncounterState.inProgress
+                    && ++drakonidsSlain == drakonidsToSlay)
                 {
                     set(copy, BwlEncounter.nefarian, EncounterState.special);
                     foreach (ref s; tunnelSpawners)
@@ -663,7 +693,7 @@ struct BlackwingLair
             // After a wipe the scene plays again: Vaelastrasz, back from his spawn (a crash, the copy reloaded), lies
             // at 30% with no one to speak to until Nefarius has corrupted him.
             const vael = encounters[BwlEncounter.vaelastrasz];
-            if ((vael == EncounterState.notStarted || vael == EncounterState.failed) && vaelastrasz)
+            if ((vael == EncounterState.notStarted || vael == EncounterState.failed) && vaelastrasz && !vaelTurned)
             {
                 encounters[BwlEncounter.vaelastrasz] = EncounterState.special;
                 copy.signal(vaelastrasz, BwlSignal.vaelIntro);
@@ -745,12 +775,18 @@ struct BlackwingLair
                         copy.checkpointCreature(spawner);
             }
             if (state == EncounterState.failed)
+            {
                 cleanupNefarian(copy);
+                if (nefarius) // he blinked away alive as Nefarian came: back on his throne for the next try
+                    copy.respawnCreature(nefarius);
+            }
             if (state == EncounterState.done)
                 nefarianDragon = EntityRef.init;
             copy.checkpoint();
             break;
         case BwlEncounter.vaelastrasz:
+            if (state == EncounterState.inProgress)
+                vaelTurned = true;
             checkpointVael(copy);
             break;
         case BwlEncounter.lashlayer:
@@ -909,14 +945,14 @@ struct Razorgore
 {
     enum : uint
     {
-        possessVisual = 23014,
-        cleave = 19632,
-        warStomp = 24375,
-        fireballVolley = 22425,
-        conflagration = 23023,
-        doubleAttack = 18943,
-        warmingFlames = 23040,
-        fireball = 23024,
+        possessVisual = 23_014,
+        cleave = 19_632,
+        warStomp = 24_375,
+        fireballVolley = 22_425,
+        conflagration = 23_023,
+        doubleAttack = 18_943,
+        warmingFlames = 23_040,
+        fireball = 23_024,
     }
     enum Step : ubyte { conflagration, volley, stomp, cleave }
     Schedule!Step steps;
@@ -932,7 +968,7 @@ struct Razorgore
         free = me.askDungeon(BwlEncounter.razorgore) == EncounterState.special;
         me.deathPrevention(!free);
         if (!me.hasAura(me.self, doubleAttack))
-            me.castSelf(doubleAttack, true);
+            me.castSelf(doubleAttack, triggered: true);
     }
 
     void on(ref CreatureContext me, const ref EnteredCombat e)
@@ -949,10 +985,10 @@ struct Razorgore
         if (e.id != BwlSignal.eggsBroken)
             return;
         free = true;
-        me.deathPrevention(false);
-        me.melee(true);
+        me.deathPrevention(on: false);
+        me.melee(on: true);
         me.removeAura(me.self, possessVisual);
-        me.castSelf(warmingFlames, true);
+        me.castSelf(warmingFlames, triggered: true);
         me.setHealthPercent(100);
     }
 
@@ -962,7 +998,7 @@ struct Razorgore
         if (!free && e.after == 0)
         {
             me.signalDungeon(BwlEncounter.razorgore, EncounterState.failed);
-            me.castSelf(fireball, true);
+            me.castSelf(fireball, triggered: true);
             me.evade();
         }
     }
@@ -1004,7 +1040,7 @@ struct Razorgore
 @creature("npc_blackwing_orb")
 struct BlackwingOrb
 {
-    enum uint possessVisual = 23014, controlOrb = 23018;
+    enum uint possessVisual = 23_014, controlOrb = 23_018;
     enum Step : ubyte { visual }
     Schedule!Step steps;
 
@@ -1018,8 +1054,8 @@ struct BlackwingOrb
         EntityRef[1] grethok;
         if (me.creaturesNearby(npcGrethok, 10, grethok[]))
         {
-            me.castSelf(possessVisual, true);
-            me.castAs(grethok[0], controlOrb, grethok[0], true);
+            me.castSelf(possessVisual, triggered: true);
+            me.castAs(grethok[0], controlOrb, grethok[0], triggered: true);
         }
         else
             steps.after(step, 2.seconds);
@@ -1046,15 +1082,15 @@ struct Vaelastrasz
     }
     enum : uint
     {
-        essenceOfTheRed = 23513,
-        flameBreath = 23461,
-        fireNova = 23462,
-        tailSweep = 15847,
-        burningAdrenalineTank = 18173,
-        burningAdrenaline = 23620,
-        cleave = 19983,
-        nefariusCorruption = 23642,
-        redLightning = 19484,
+        essenceOfTheRed = 23_513,
+        flameBreath = 23_461,
+        fireNova = 23_462,
+        tailSweep = 15_847,
+        burningAdrenalineTank = 18_173,
+        burningAdrenaline = 23_620,
+        cleave = 19_983,
+        nefariusCorruption = 23_642,
+        redLightning = 19_484,
     }
     enum : uint { textVael1 = 7156, textVael2 = 7256 }
     enum uint factionHostile = 14;
@@ -1064,6 +1100,7 @@ struct Vaelastrasz
     Schedule!Step steps;
     ubyte introPhase, speechNum;
     bool lowYelled;
+    bool begged; /// one player has heard him out: his speech runs once
     EntityRef nefarius;
 
     void on(ref CreatureContext me, const ref Spawned e)
@@ -1077,6 +1114,7 @@ struct Vaelastrasz
         if (e.id == BwlSignal.vaelIntro)
         {
             introPhase = 0;
+            begged = false;
             steps.after(Step.intro, 1.seconds);
         }
     }
@@ -1101,6 +1139,9 @@ struct Vaelastrasz
         else if (e.action == 2)
         {
             me.closeGossip(e.player);
+            if (begged) // another player's window, still open
+                return;
+            begged = true;
             me.npcFlags(0);
             me.say(sayLine1);
             me.standState(StandState.stand);
@@ -1170,7 +1211,8 @@ struct Vaelastrasz
             break;
         case Step.adrenaline:
             const target = me.selectTarget(Pick.random, PickFilter.player | PickFilter.manaUser);
-            steps.after(step, target && me.castSpell(burningAdrenaline, target) == ActionResult.ok ? 15.seconds : retry);
+            steps.after(step, target && me.castSpell(burningAdrenaline, target) == ActionResult.ok ? 15.seconds
+                : retry);
             break;
         case Step.breath:
             steps.after(step, me.castSpell(flameBreath) == ActionResult.ok ? between(me, 4000, 8000) : retry);
@@ -1201,7 +1243,7 @@ struct Vaelastrasz
         case 1:
             if (nefarius)
             {
-                me.castAs(nefarius, nefariusCorruption, me.self, true);
+                me.castAs(nefarius, nefariusCorruption, me.self, triggered: true);
                 me.signal(nefarius, BwlSignal.nefariusLine, sayNefariusCorrupt1);
             }
             next = 14_000;
@@ -1266,7 +1308,7 @@ struct SuppressionDevice
         if (device.askDungeon(BwlEncounter.lashlayer) == EncounterState.done)
             return shutdown(device);
         if (!steps.busy)
-            steps.every(Step.pulse, (1 + device.random(5_000)).msecs, 5.seconds);
+            steps.every(Step.pulse, (1 + device.random(5000)).msecs, 5.seconds);
     }
 
     void on(ref GameObjectContext device, const ref Signal e)
@@ -1331,7 +1373,7 @@ struct SuppressionDevice
 struct Broodlord
 {
     enum int sayAggro = -1_469_000;
-    enum : uint { cleave = 15284, knockAway = 18670, blastWave = 23331, mortalStrike = 24573 }
+    enum : uint { cleave = 15_284, knockAway = 18_670, blastWave = 23_331, mortalStrike = 24_573 }
     enum Step : ubyte { cleave, knockAway, blastWave, mortalStrike }
     Schedule!Step steps;
 
@@ -1377,7 +1419,7 @@ struct Broodlord
 /// Thrash; each its own on top (`special`, every `first` then `low` .. `high` ms).
 private mixin template Drake(BwlEncounter which, uint special, uint first, uint low, uint high, int emote = 0)
 {
-    enum : uint { shadowFlame = 22539, wingBuffet = 23339, thrash = 3391 }
+    enum : uint { shadowFlame = 22_539, wingBuffet = 23_339, thrash = 3391 }
     enum Step : ubyte { special, shadowFlame, wingBuffet, thrash }
     Schedule!Step steps;
 
@@ -1477,9 +1519,10 @@ struct Flamegor
 struct Chromaggus
 {
     enum : int { emoteFrenzyKill = -1_000_001, emoteFrenzy = -1_000_002, emoteShimmer = -1_469_003 }
-    enum : uint { broodAffliction = 23173, elementalShield = 22276, frenzy = 23128, enrage = 23537 }
-    enum : uint { bronze = 23170, timeStop = 23171, mutation = 23174, mutationStats = 23175, mutationSpeed = 23177 }
-    static immutable uint[5] afflictions = [23153, 23154, 23155, 23169, bronze];
+    enum : uint { broodAffliction = 23_173, elementalShield = 22_276, frenzy = 23_128, enrage = 23_537 }
+    enum : uint { bronze = 23_170, timeStop = 23_171, mutation = 23_174, mutationStats = 23_175,
+        mutationSpeed = 23_177 }
+    static immutable uint[5] afflictions = [23_153, 23_154, 23_155, 23_169, bronze];
     enum Step : ubyte { shield, breathLeft, breathRight, affliction, frenzy }
     Schedule!Step steps;
     bool enraged;
@@ -1505,10 +1548,9 @@ struct Chromaggus
 
     void on(ref CreatureContext me, const ref Damaged e)
     {
-        if (!enraged && e.after < 20)
+        if (!enraged && e.after < 20 && me.castSelf(enrage) == ActionResult.ok) // (refused during a breath)
         {
             enraged = true;
-            me.castSelf(enrage);
             me.say(emoteFrenzy);
             me.signalDungeon(BwlSignal.saveBossCombat);
         }
@@ -1526,14 +1568,14 @@ struct Chromaggus
         {
             if (!target.isPlayer || !me.alive(target) || me.hasAura(target, mutation))
                 continue;
-            me.castSpell(color, target, true);
+            me.castSpell(color, target, triggered: true);
             if (afflictions[].all!(spell => me.hasAura(target, spell)))
-                if (me.castSpell(mutation, target, true) == ActionResult.ok && me.hasAura(target, mutation))
+                if (me.castSpell(mutation, target, triggered: true) == ActionResult.ok && me.hasAura(target, mutation))
                 {
                     foreach (spell; afflictions)
                         me.removeAura(target, spell);
-                    me.castAs(target, mutationStats, target, true);
-                    me.castAs(target, mutationSpeed, target, true);
+                    me.castAs(target, mutationStats, target, triggered: true);
+                    me.castAs(target, mutationSpeed, target, triggered: true);
                 }
             if (++affected == 15)
                 break;
@@ -1542,7 +1584,8 @@ struct Chromaggus
 
     void on(ref CreatureContext me, const ref CreatureCastFinished e)
     {
-        if (e.spell == me.askDungeon(BwlQuestion.chromaLeftBreath) || e.spell == me.askDungeon(BwlQuestion.chromaRightBreath))
+        if (e.spell == me.askDungeon(BwlQuestion.chromaLeftBreath)
+            || e.spell == me.askDungeon(BwlQuestion.chromaRightBreath))
             me.signalDungeon(BwlSignal.saveBossCombat);
     }
 
@@ -1598,16 +1641,16 @@ struct VictorNefarius
     enum : int { sayGamesBegin1 = -1_469_004, sayGamesBegin2 = -1_469_005 }
     enum : uint
     {
-        nefariusBarrier = 22663,
-        shadowblink = 22664,
-        shadowboltVolley = 22665,
-        silence = 22666,
-        shadowCommand = 22667,
-        shadowbolt = 22677,
-        fear = 22678,
+        nefariusBarrier = 22_663,
+        shadowblink = 22_664,
+        shadowboltVolley = 22_665,
+        silence = 22_666,
+        shadowCommand = 22_667,
+        shadowbolt = 22_677,
+        fear = 22_678,
     }
     enum : uint { textNefarius1 = 7134, textNefarius2 = 7198, textNefarius3 = 7199 }
-    enum uint factionBlackDragon = 103, mapBlackwingLair = 469;
+    enum uint factionFriendly = 35, factionBlackDragon = 103;
 
     enum Step : ubyte { dialogue, bolt, fear, volley, silence, command, blink }
     Schedule!Step steps;
@@ -1617,6 +1660,8 @@ struct VictorNefarius
     void on(ref CreatureContext me, const ref Spawned e)
     {
         me.npcFlags(1);
+        if (me.location.x < -7000) // in the lair, not at Blackrock Spire's arena
+            me.setFaction(factionFriendly); // 3.3.5a's own is hostile: its client would not speak to him
     }
 
     void on(ref CreatureContext me, const ref Signal e)
@@ -1624,7 +1669,7 @@ struct VictorNefarius
         if (e.id == BwlSignal.nefariusLine)
         {
             corrupter = true;
-            me.unitFlags(UnitFlag.uninteractible, true);
+            me.unitFlags(UnitFlag.uninteractible, set: true);
             me.say(e.value);
         }
     }
@@ -1658,6 +1703,8 @@ struct VictorNefarius
         case 3:
             me.npcFlags(0);
             me.closeGossip(e.player);
+            if (me.inCombat || steps.pending(Step.dialogue)) // another player's window, still open
+                break;
             dialogueStep = 0;
             steps.after(Step.dialogue, 0.msecs);
             break;
@@ -1697,11 +1744,11 @@ struct VictorNefarius
                 // The games begin.
                 me.standState(StandState.stand);
                 me.setFaction(factionBlackDragon);
-                me.castSelf(nefariusBarrier, true);
+                me.castSelf(nefariusBarrier, triggered: true);
                 me.castSelf(shadowblink);
-                me.unitFlags(UnitFlag.immuneToPlayer, false);
-                me.unitFlags(UnitFlag.uninteractible, true);
-                me.combatMovement(false);
+                me.unitFlags(UnitFlag.immuneToPlayer, set: false);
+                me.unitFlags(UnitFlag.uninteractible, set: true);
+                me.combatMovement(on: false);
                 me.zoneCombat();
             }
             ++dialogueStep;
@@ -1733,9 +1780,10 @@ struct VictorNefarius
         if (corrupter)
             return;
         me.npcFlags(1);
-        me.setFaction(0);
-        me.unitFlags(UnitFlag.uninteractible, false);
-        me.combatMovement(true);
+        me.setFaction(factionFriendly);
+        me.unitFlags(UnitFlag.immuneToPlayer);
+        me.unitFlags(UnitFlag.uninteractible, set: false);
+        me.combatMovement(on: true);
         me.signalDungeon(BwlEncounter.nefarian, EncounterState.failed);
     }
 }
@@ -1758,18 +1806,19 @@ struct Nefarian
     }
     enum : uint
     {
-        shadowFlamePassive = 22992,
-        shadowFlame = 22539,
-        bellowingRoar = 22686,
-        veilOfShadow = 22687,
-        cleave = 19983,
-        tailLash = 23364,
-        raiseDrakonid = 23362,
-        doubleAttack = 19818,
-        speedBurst = 25184,
+        shadowFlamePassive = 22_992,
+        shadowFlame = 22_539,
+        bellowingRoar = 22_686,
+        veilOfShadow = 22_687,
+        cleave = 19_983,
+        tailLash = 23_364,
+        raiseDrakonid = 23_362,
+        doubleAttack = 19_818,
+        speedBurst = 25_184,
     }
     /// Class calls by class (`Classes`): the spell and the line.
-    static immutable uint[12] classSpells = [0, 23397, 23418, 23436, 23414, 23401, 0, 23425, 23410, 23427, 0, 23398];
+    static immutable uint[12] classSpells = [0, 23_397, 23_418, 23_436, 23_414, 23_401, 0, 23_425, 23_410, 23_427, 0,
+        23_398];
     static immutable int[12] classLines = [0, -1_469_014, -1_469_017, -1_469_020, -1_469_021, -1_469_016, 0,
         -1_469_018, -1_469_013, -1_469_019, 0, -1_469_015];
     /// His way down (`creature_movement_template` of his).
@@ -1789,13 +1838,13 @@ struct Nefarian
     {
         foreach (spell; [speedBurst, doubleAttack, shadowFlamePassive])
             if (!me.hasAura(me.self, spell))
-                me.castSelf(spell, true);
+                me.castSelf(spell, triggered: true);
         steps.after(Step.initialYell, 10.seconds);
         me.reactState(Reaction.passive);
-        me.melee(false);
-        me.combatMovement(false);
+        me.melee(on: false);
+        me.combatMovement(on: false);
         me.flying(true);
-        me.moveTo(landing[1], 1, true);
+        me.moveTo(landing[1], 1, run: true);
         me.signalDungeon(BwlSignal.saveNefarian);
     }
 
@@ -1806,7 +1855,7 @@ struct Nefarian
         if (e.point == 1)
             me.say(sayAggro);
         if (e.point + 1 < landing.length)
-            me.moveTo(landing[e.point + 1], e.point + 1, true);
+            me.moveTo(landing[e.point + 1], e.point + 1, run: true);
         else
         {
             landed = true;
@@ -1845,12 +1894,14 @@ struct Nefarian
             me.say(sayShadowFlame);
             break;
         case Step.attackStart:
-            me.melee(true);
+            me.melee(on: true);
             me.reactState(Reaction.aggressive);
             me.removeAura(me.self, speedBurst);
-            me.combatMovement(true);
-            me.unitFlags(UnitFlag.uninteractible, false);
+            me.combatMovement(on: true);
+            me.unitFlags(UnitFlag.uninteractible, set: false);
             me.zoneCombat();
+            if (!me.inCombat) // nobody lived to see him land
+                return giveUp(me);
             if (const target = me.selectTarget(Pick.random))
                 me.attack(target);
             steps.after(Step.shadowFlame, 12.seconds);
@@ -1892,6 +1943,11 @@ struct Nefarian
 
     void on(ref CreatureContext me, const ref Evaded e)
     {
+        giveUp(me);
+    }
+
+    private void giveUp(ref CreatureContext me)
+    {
         steps.clear();
         me.signalDungeon(BwlEncounter.nefarian, EncounterState.failed);
         me.despawn();
@@ -1910,7 +1966,7 @@ struct Nefarian
  * calls a drakonid of its colour (CMaNGOS's `Spell::EffectDummy` case: the spawners' EventAI casts only the chromatic
  * one, once a minute). Without it Nefarian's forty-two came in some twenty minutes.
  */
-@spell("spell_spawn_drakonid") @spellIds(22659)
+@spell("spell_spawn_drakonid") @spellIds(22_659)
 struct SpawnDrakonid
 {
     void on(ref SpellContext it, const ref EffectHit e)
@@ -1919,11 +1975,11 @@ struct SpawnDrakonid
         uint summon;
         switch (e.caster.entry)
         {
-        case 14312: summon = 22658; break; // blue
-        case 14310: summon = 22656; break; // green
-        case 14311: summon = 22657; break; // bronze
-        case 14309: summon = 22655; break; // red
-        case 14307: summon = 22654; break; // black
+        case 14_312: summon = 22_658; break; // blue
+        case 14_310: summon = 22_656; break; // green
+        case 14_311: summon = 22_657; break; // bronze
+        case 14_309: summon = 22_655; break; // red
+        case 14_307: summon = 22_654; break; // black
         default: return;
         }
         it.castSpell(e.caster, summon, e.caster);
@@ -1975,8 +2031,14 @@ version (unittest)
         override ActionResult hostSay(EntityRef, int text, EntityRef) { said ~= text; return ActionResult.ok; }
     }
 
-    EntityRef bwlObject(uint entry, uint spawn) { return EntityRef(0xF110_0000_0000_0000UL | (ulong(entry) << 24) | spawn); }
-    EntityRef bwlCreature(uint entry, uint spawn) { return EntityRef(0xF130_0000_0000_0000UL | (ulong(entry) << 24) | spawn); }
+    EntityRef bwlObject(uint entry, uint spawn)
+    {
+        return EntityRef(0xF110_0000_0000_0000UL | (ulong(entry) << 24) | spawn);
+    }
+    EntityRef bwlCreature(uint entry, uint spawn)
+    {
+        return EntityRef(0xF130_0000_0000_0000UL | (ulong(entry) << 24) | spawn);
+    }
 }
 
 /// Blackwing Lair's copy: Grethok's fight starts Razorgore's room (the main gate shuts, defenders come
@@ -2014,6 +2076,12 @@ unittest
     assert(lair.objectsGone.length == 3);
     assert(lair.signals[$ - 1] == Signal(razorgore, BwlSignal.eggsBroken, 0));
     assert(lair.despawned.length == 4);
+    // The raid falls to him: the gate opens for its return, and shuts as he is pulled again.
+    assert(!lair.opened[gate.guid]);
+    runtime.raise(h, c, CreatureEvaded(razorgore));
+    assert(lair.opened[gate.guid] && !lair.opened[exit.guid]);
+    runtime.raise(h, c, CreatureEngaged(razorgore, EntityRef(7)));
+    assert(!lair.opened[gate.guid]);
     runtime.raise(h, c, CreatureDied(razorgore, EntityRef(7)));
     assert(lair.opened[exit.guid] && lair.opened[gate.guid]);
 
@@ -2023,7 +2091,7 @@ unittest
     assert(before == 6, "the two tunnels' spawners");
     foreach (i; 0 .. 42)
     {
-        const drakonid = bwlCreature(14261, 100 + i);
+        const drakonid = bwlCreature(14_261, 100 + i);
         runtime.raise(h, c, CreatureLoaded(drakonid, true));
         runtime.raise(h, c, CreatureDied(drakonid, EntityRef(7)));
     }
@@ -2063,7 +2131,7 @@ unittest
     runtime.raise(h, me, EnteredCombat(EntityRef(7)));
     foreach (_; 0 .. 460)
         runtime.tick(h, me, 100);
-    assert(host.casts.canFind(23340) && host.casts.canFind(Ebonroc.drake.shadowFlame));
+    assert(host.casts.canFind(23_340) && host.casts.canFind(Ebonroc.drake.shadowFlame));
     runtime.raise(h, me, CreatureCastFinished(Ebonroc.drake.shadowFlame));
     assert(host.dungeon[$ - 1].id == BwlSignal.saveBossCombat);
     runtime.raise(h, me, Died(EntityRef(7)));
@@ -2081,10 +2149,10 @@ unittest
     runtime.raise(h, c, EventHappened(8448, EntityRef.init, EntityRef.init)); // left: Time Lapse
     runtime.raise(h, c, EventHappened(8529, EntityRef.init, EntityRef.init)); // right tunnel: the blue
     runtime.raise(h, c, Asked(EntityRef.init, BwlQuestion.chromaLeftBreath));
-    assert(c.answerGiven == 23310);
+    assert(c.answerGiven == 23_310);
     runtime.raise(h, c, CreatureLoaded(bwlCreature(npcVictorNefarius, 4)));
     runtime.raise(h, c, Signal(EntityRef.init, BwlEncounter.nefarian, EncounterState.inProgress));
-    assert(lair.summoned[1].entry == 14312);
+    assert(lair.summoned[1].entry == 14_312);
 }
 
 /// Vaelastrasz after a wipe and a crash: back from his spawn, he waits for the scene again, and players coming near

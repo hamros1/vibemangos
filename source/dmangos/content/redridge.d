@@ -4,6 +4,7 @@
  */
 module dmangos.content.redridge;
 
+import dmangos.clientversion : isTbc;
 import dmangos.scripting;
 
 /// `FACTION_ESCORT_A_NEUTRAL_ACTIVE`: an Alliance escort that monsters attack and that fights back.
@@ -21,8 +22,9 @@ struct CorporalKeeshan
     enum uint questMissingInAction = 219;
     /// `broadcast_text` rows.
     enum : uint { sayStart = 25, sayRest = 26, sayRested = 27, sayReport = 29, sayThanks = 30 }
-    /// Points of his path.
-    enum : uint { restPoint = 26, onFromRest = 27, reportPoint = 53, goodbyePoint = 54 }
+    /// Points of his path (2.4.3's and 3.3.5a's world databases have a newer one, of 70).
+    enum : uint { restPoint = isTbc ? 25 : 26, onFromRest = isTbc ? 26 : 27, reportPoint = isTbc ? 68 : 53,
+        goodbyePoint = isTbc ? 69 : 54 }
 
     Escort escort = { despawnAfterMs: 5000 };
 
@@ -49,7 +51,7 @@ struct CorporalKeeshan
             break;
         case reportPoint:
             me.sayText(sayReport, escort.player);
-            me.questEvent(escort.player, escort.quest);
+            me.groupQuestEvent(escort.player, escort.quest);
             break;
         case goodbyePoint:
             me.sayText(sayThanks, escort.player);
@@ -70,13 +72,13 @@ unittest
     import dmangos.content.testhost : Driven;
 
     auto k = Driven!(dmangos.content.redridge).make("npc_corporal_keeshan");
-    k.host.pathLength = 54;
+    k.host.pathLength = isTbc ? 70 : 54;
     k.raise(QuestAccepted(k.host.player, 219));
     assert(k.host.did("text 25") && k.host.faction == 231 && k.host.lastPoint == 0);
-    k.walk(25); // the database's point 26
+    k.walk(CorporalKeeshan.restPoint - 1);
     assert(k.host.did("stand 1") && k.host.did("text 26"));
     k.walk();
-    assert(k.host.did("stand 0") && k.host.did("text 27") && k.host.did("event 219") && k.host.did("text 30"));
+    assert(k.host.did("stand 0") && k.host.did("text 27") && k.host.did("group event 219") && k.host.did("text 30"));
     assert(k.host.did("despawn") && !k.host.did("fail 219"));
 
     // Killed on the way: the quest fails.
@@ -84,5 +86,5 @@ unittest
     k2.raise(QuestAccepted(k2.host.player, 219));
     k2.arrive();
     k2.raise(Died());
-    assert(k2.host.did("fail 219") && !k2.host.did("event 219"));
+    assert(k2.host.did("fail 219") && !k2.host.did("group event 219"));
 }

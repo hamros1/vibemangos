@@ -167,7 +167,12 @@ final class RecordingCreature : CreatureHost
     EntityRef hostObjectNearby(uint entry, float) { return objects.get(entry, EntityRef.init); }
     uint hostRespawnObjectsNear(uint, float, uint) { return 0; }
     ActionResult hostUseObject(EntityRef o) { note("use " ~ o.entry.to!string); return ActionResult.ok; }
-    ActionResult hostRemoveAura(EntityRef, uint spell) { note("unaura " ~ spell.to!string); auras.remove(spell); return ActionResult.ok; }
+    ActionResult hostRemoveAura(EntityRef, uint spell)
+    {
+        note("unaura " ~ spell.to!string);
+        auras.remove(spell);
+        return ActionResult.ok;
+    }
     ActionResult hostRemoveOwnAura(EntityRef who, uint spell) { return hostRemoveAura(who, spell); }
     bool hostHasAuraType(EntityRef, uint, uint) { return false; }
     bool hostHasAura(EntityRef, uint spell) { return auras.get(spell, false); }
@@ -216,9 +221,15 @@ final class RecordingCreature : CreatureHost
         note("cast as " ~ (c == hero ? "hero" : c.entry.to!string) ~ " " ~ spell.to!string);
         return ActionResult.ok;
     }
-    ActionResult hostObjectUsable(EntityRef, bool usable) { note(usable ? "usable" : "unusable"); return ActionResult.ok; }
+    ActionResult hostObjectUsable(EntityRef, bool usable)
+    {
+        note(usable ? "usable" : "unusable");
+        return ActionResult.ok;
+    }
     uint hostEntryOf(EntityRef who) { return who.entry; }
     void hostGroupQuestEvent(EntityRef, uint quest) { note("event " ~ quest.to!string); }
+    bool hostGroupNear(EntityRef, float) { return false; }
+    EntityRef hostOwnerOfUnit(EntityRef) { return EntityRef.init; }
     bool hostSpellDestination(uint, out Location) { return false; }
     bool hostLocationOf(EntityRef who, out Location at)
     {
@@ -313,7 +324,10 @@ final class RecordingCreature : CreatureHost
     }
     void hostOpenWindow(EntityRef, NpcWindow window) { note(window == NpcWindow.vendor ? "vendor" : "trainer"); }
     void hostZoneUnderAttack(EntityRef) { note("zone under attack"); }
-    void hostWalkPath(uint pathId, bool run) { note(pathId ? "path " ~ imported!"std.conv".to!string(pathId) : "path"); }
+    void hostWalkPath(uint pathId, bool run)
+    {
+        note(pathId ? "path " ~ imported!"std.conv".to!string(pathId) : "path");
+    }
     ActionResult hostSendHome(EntityRef c)
     {
         note(c == self_ ? "home" : "home " ~ c.entry.to!string);
@@ -338,7 +352,10 @@ final class RecordingCreature : CreatureHost
     ActionResult hostFaceAngleOf(EntityRef, float) { return ActionResult.ok; }
     bool hostTableWaypoint(uint, size_t i, out Waypoint w) { return hostWaypoint(i, w); }
     size_t hostTableWaypointCount(uint) { return path.length; }
-    void hostWalkTablePathFrom(uint path, uint from, bool) { note("table path " ~ path.to!string ~ " from " ~ from.to!string); }
+    void hostWalkTablePathFrom(uint path, uint from, bool)
+    {
+        note("table path " ~ path.to!string ~ " from " ~ from.to!string);
+    }
     size_t hostObjectsNearby(uint, float, EntityRef[]) { return 0; }
     ActionResult hostUseUpObject(EntityRef) { return ActionResult.ok; }
     ActionResult hostEmoteOf(EntityRef, uint) { return ActionResult.ok; }
@@ -477,7 +494,11 @@ final class RecordingObject : GameObjectHost
     uint area;          /// where it stands
     uint randomValue;
     void hostCustomAnim() { did ~= "anim"; }
-    ActionResult hostObjectAttack(EntityRef c, EntityRef) { did ~= "attack " ~ c.entry.to!string; return ActionResult.ok; }
+    ActionResult hostObjectAttack(EntityRef c, EntityRef)
+    {
+        did ~= "attack " ~ c.entry.to!string;
+        return ActionResult.ok;
+    }
     ActionResult hostObjectEmote(EntityRef c, uint e) { did ~= "emote " ~ c.entry.to!string; return ActionResult.ok; }
     void hostPlaySound(uint sound, bool music) { did ~= (music ? "music " : "sound ") ~ sound.to!string; }
     ActionResult hostMoveCreature(EntityRef c, Location, uint, bool)
@@ -503,7 +524,10 @@ final class RecordingObject : GameObjectHost
     bool[uint] holidays; /// the holidays on (`hostGameEventActive`)
     bool hostGameEventActive(uint id, bool) { return (id in holidays) !is null; }
     void hostAuraAround(uint spell) { did ~= "aura around " ~ spell.to!string; }
-    void hostPlayMusicBySide(uint alliance, uint horde) { did ~= "music " ~ alliance.to!string ~ " " ~ horde.to!string; }
+    void hostPlayMusicBySide(uint alliance, uint horde)
+    {
+        did ~= "music " ~ alliance.to!string ~ " " ~ horde.to!string;
+    }
     ActionResult hostZoneNotice(uint text)
     {
         did ~= "notice " ~ text.to!string;

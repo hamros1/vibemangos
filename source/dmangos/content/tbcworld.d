@@ -13,21 +13,21 @@ import dmangos.scripting;
  * in Silvermoon (35376) to the Undercity (25649), and the four pairs of orbs that go up and down a tower, each to
  * the other's height. CMaNGOS-tbc's `EffectScriptEffect` pairs them alike.
  */
-@spell("spell_orb_of_translocation") @spellIds(35727, 35376, 25650, 25652, 25140, 25143, 29128, 29129)
+@spell("spell_orb_of_translocation") @spellIds(35_727, 35_376, 25_650, 25_652, 25_140, 25_143, 29_128, 29_129)
 struct OrbOfTranslocation
 {
     static uint teleportOf(uint orb) pure nothrow @nogc @safe
     {
         switch (orb)
         {
-        case 35727: return 35730; // the Undercity to Silvermoon
-        case 35376: return 25649; // Silvermoon to the Undercity
-        case 25650: return 30140; // down
-        case 25652: return 30141; // up
-        case 25140: return 32568; // up
-        case 29129: return 32569; // down
-        case 29128: return 32571;
-        case 25143: return 32572;
+        case 35_727: return 35_730; // the Undercity to Silvermoon
+        case 35_376: return 25_649; // Silvermoon to the Undercity
+        case 25_650: return 30_140; // down
+        case 25_652: return 30_141; // up
+        case 25_140: return 32_568; // up
+        case 29_129: return 32_569; // down
+        case 29_128: return 32_571;
+        case 25_143: return 32_572;
         default: return 0;
         }
     }
@@ -42,7 +42,7 @@ struct OrbOfTranslocation
 
 unittest
 {
-    assert(OrbOfTranslocation.teleportOf(35727) == 35730 && OrbOfTranslocation.teleportOf(35376) == 25649);
+    assert(OrbOfTranslocation.teleportOf(35_727) == 35_730 && OrbOfTranslocation.teleportOf(35_376) == 25_649);
     assert(OrbOfTranslocation.teleportOf(1) == 0);
 }
 
@@ -142,9 +142,15 @@ struct AirForceBot
         if (!g)
             return;
         if (!me.hasAura(e.unit, guardsMark))
-            me.castAs(g, guardsMark, e.unit, true);
+            me.castAs(g, guardsMark, e.unit, triggered: true);
         marked = e.unit;
         steps.after(Step.check, 25.seconds);
+    }
+
+    void on(ref CreatureContext me, const ref SummonedDied e)
+    {
+        if (e.summoned == guard) // (dead, or its time up)
+            guard = EntityRef.init;
     }
 
     /// Whoever was marked and has not gone: the guard attacks.
@@ -205,7 +211,7 @@ struct DraeneiSurvivor
         saved = true;
         healer = e.caster;
         me.standState(StandState.stand);
-        me.castSelf(healed, true);
+        me.castSelf(healed, triggered: true);
         steps.after(Step.thank, 5.seconds);
     }
 
@@ -216,7 +222,7 @@ struct DraeneiSurvivor
         me.removeAura(me.self, hurt);
         if (const pick = me.random(7)) // (one time in seven, nothing)
             me.say(firstThanks + cast(int) pick - 1, healer);
-        me.moveTo(Location(-4115.054f, -13_754.83f, 73.509f), 1, true);
+        me.moveTo(Location(-4115.054f, -13_754.83f, 73.509f), 1, run: true);
         me.despawn(10_000);
     }
 }
@@ -239,8 +245,9 @@ struct WebbedCreature
         if (me.random(3) == 0)
         {
             me.summon(researcher, me.location, 25_000);
-            if (e.killer.isPlayer)
-                me.killCredit(e.killer, researcher);
+            const by = e.killer.isPlayer ? e.killer : me.ownerOf(e.killer);
+            if (by.isPlayer)
+                me.killCredit(by, researcher);
         }
         else
             me.summon(beasts[me.random(cast(uint) beasts.length)], me.location, 25_000);
@@ -260,12 +267,13 @@ struct NetherwebVictim
 
     void on(ref CreatureContext me, const ref Died e)
     {
-        if (!e.killer.isPlayer || me.questStatus(e.killer, takenInTheNight) != QuestProgress.incomplete)
+        const by = e.killer.isPlayer ? e.killer : me.ownerOf(e.killer);
+        if (!by.isPlayer || me.questStatus(by, takenInTheNight) != QuestProgress.incomplete)
             return;
         if (me.random(4) == 0)
         {
             me.summon(freedWarrior, me.location, 60_000);
-            me.killCredit(e.killer, freedWarrior);
+            me.killCredit(by, freedWarrior);
         }
         else
             me.summon(victims[me.random(cast(uint) victims.length)], me.location, 60_000);
@@ -370,7 +378,7 @@ struct DisobedientDragonmawPeon
         booted = e.caster;
         me.say(firstBooterang + cast(int) me.random(6), booted);
         me.face(booted);
-        me.castSelf(clearAll, true);
+        me.castSelf(clearAll, triggered: true);
         me.setFaction(whacked);
         steps.cancel(Step.angry);
         steps.after(Step.toWork, 3.seconds);
@@ -549,8 +557,8 @@ struct ShatteredSunFighter
         const isMarksman = me.entryOf(me.self) == marksman;
         if (isMarksman)
         {
-            me.combatMovement(false);
-            me.melee(false);
+            me.combatMovement(on: false);
+            me.melee(on: false);
         }
         me.relay((isMarksman ? marksmanLooks : warriorLooks)[me.random(4)]);
     }
@@ -686,7 +694,8 @@ struct BursterWorm
         { label: "bore", spell: 32_738, first: span(5000), every: span(45_000), when: check("bores") },
         { label: "enrage", spell: 32_714, aim: Aim.self, first: span(12_000, 17_000), every: span(12_000, 17_000),
           when: check("enrages") },
-        { label: "sweep", spell: 30_732, first: span(5000, 15_000), every: span(15_000, 25_000), when: check("sweeps") },
+        { label: "sweep", spell: 30_732, first: span(5000, 15_000), every: span(15_000, 25_000),
+            when: check("sweeps") },
         { label: "spit", spell: 31_747, aim: Aim.randomPlayer, first: span(4000), every: span(2500),
           when: check("spitsPoison") },
         { label: "poison spit", spell: 32_330, aim: Aim.randomPlayer, first: span(4000), every: span(2500),
@@ -713,12 +722,12 @@ struct BursterWorm
 
     void submerge(ref CreatureContext me)
     {
-        me.combatMovement(false);
-        me.melee(false);
-        me.castSelf(submerged, true);
+        me.combatMovement(on: false);
+        me.melee(on: false);
+        me.castSelf(submerged, triggered: true);
         const passive = borePassive(me);
         if (!me.hasAura(me.self, passive))
-            me.castSelf(passive, true);
+            me.castSelf(passive, triggered: true);
     }
 
     void on(ref CreatureContext me, const ref Spawned e) { submerge(me); }
@@ -729,15 +738,15 @@ struct BursterWorm
         me.removeAura(me.self, submergeVisual);
         me.removeAura(me.self, borePassive(me));
         me.removeAura(me.self, submerged);
-        me.castSelf(stand, true);
-        me.castSelf(crustBurst, true);
+        me.castSelf(stand, triggered: true);
+        me.castSelf(crustBurst, triggered: true);
         steps.after(Step.emerged, 2.seconds);
     }
 
     void on(ref CreatureContext me, Step step)
     {
-        me.unitFlags(UnitFlag.uninteractible, false);
-        me.melee(true);
+        me.unitFlags(UnitFlag.uninteractible, set: false);
+        me.melee(on: true);
     }
 
     bool outOfReach(ref CreatureContext me) { return me.victim && !me.inMeleeReach(me.victim); }
@@ -782,7 +791,7 @@ struct EvergroveDruid
             return;
         summoner = e.caster;
         me.castSelf(crow);
-        me.unitFlags(UnitFlag.uninteractible, false);
+        me.unitFlags(UnitFlag.uninteractible, set: false);
         me.follow(summoner, 1, 0);
     }
 
@@ -886,7 +895,7 @@ struct MatureNetherwingDrake
                 feeder = EntityRef.init;
             return;
         case Step.eaten:
-            me.castSelf(justEaten, true);
+            me.castSelf(justEaten, triggered: true);
             me.say(thanks, feeder);
             me.face(feeder);
             me.killCredit(feeder, credit);
@@ -936,7 +945,7 @@ struct EnslavedNetherwingDrake
             steps.after(Step.flyOff, 1.seconds);
             return;
         }
-        me.castSpell(freed, freer, true);
+        me.castSpell(freed, freer, triggered: true);
         Location at;
         const point = me.creatureNearby(escape, 50);
         if (!point || !me.locationOf(point, at))
@@ -947,7 +956,7 @@ struct EnslavedNetherwingDrake
             at.z += 25;
         }
         me.flying(true);
-        me.moveTo(at, away, true);
+        me.moveTo(at, away, run: true);
     }
 
     void on(ref CreatureContext me, const ref MovementDone e)
@@ -1077,7 +1086,7 @@ struct Akuno
         { label: "chain lightning", spell: 39_945, first: span(1000), every: span(7000, 14_000) },
     ];
     Abilities!abilities casts;
-    Escort escort;
+    Escort escort = { despawnAfterMs: 5000 };
 
     void on(ref CreatureContext me, const ref QuestAccepted e)
     {
@@ -1205,7 +1214,7 @@ struct NagrandCaptive
         { label: "heal", spell: 12_491, aim: Aim.self, first: span(0), every: span(5000), when: healthBelow(30) },
     ];
     Abilities!abilities casts;
-    Escort escort;
+    Escort escort = { despawnAfterMs: 5000 };
 
     bool isMaghar(ref CreatureContext me) { return me.entryOf(me.self) == maghar; }
 
@@ -1220,7 +1229,7 @@ struct NagrandCaptive
         if ((e.quest != questMaghar && e.quest != questKurenai) || escort.active)
             return;
         me.standState(StandState.stand);
-        me.unitFlags(UnitFlag.immuneToPlayer | UnitFlag.immuneToNpc, false);
+        me.unitFlags(UnitFlag.immuneToPlayer | UnitFlag.immuneToNpc, set: false);
         if (isMaghar(me))
         {
             me.setFaction(EscortFaction.hordeNeutralPassive);
@@ -1306,11 +1315,11 @@ struct IslaStarmane
     ];
     Abilities!abilities casts;
     Schedule!Step steps;
-    Escort escort;
+    Escort escort = { despawnAfterMs: 5000 };
 
     void on(ref CreatureContext me, const ref Spawned e)
     {
-        me.unitFlags(UnitFlag.immuneToNpc, true);
+        me.unitFlags(UnitFlag.immuneToNpc, set: true);
         steps.after(Step.call, (20_000 + me.random(20_001)).msecs);
     }
 
@@ -1327,7 +1336,7 @@ struct IslaStarmane
             return;
         me.setFaction(e.quest == questAlliance ? EscortFaction.allianceNeutralActive
             : EscortFaction.hordeNeutralActive);
-        me.unitFlags(UnitFlag.immuneToNpc, false);
+        me.unitFlags(UnitFlag.immuneToNpc, set: false);
         me.say(letsGo);
         if (const door = me.objectNearby(cage, 10))
             me.useObject(door);
@@ -1378,7 +1387,7 @@ struct EarthmenderWilda
         { label: "heal", spell: 12_491, aim: Aim.self, first: span(0), every: span(15_000), when: healthBelow(30) },
     ];
     Abilities!abilities casts;
-    Escort escort;
+    Escort escort = { despawnAfterMs: 5000 };
 
     void on(ref CreatureContext me, const ref Spawned e) { me.flying(true); }
 
@@ -1451,7 +1460,7 @@ struct Bessy
     enum uint quest = 10_337, spirit = 19_881, thadell = 20_464;
     enum int moo = -1_015_100, longMoo = -1_015_101, home = -1_015_102;
 
-    Escort escort;
+    Escort escort = { despawnAfterMs: 5000 };
 
     void on(ref CreatureContext me, const ref QuestAccepted e)
     {
@@ -1532,7 +1541,7 @@ struct DomesticatedFelboar
             return;
         busy = true;
         me.say(sniff);
-        me.moveTo(at, atNode, true);
+        me.moveTo(at, atNode, run: true);
     }
 
     void on(ref CreatureContext me, const ref MovementDone e)
@@ -1580,13 +1589,13 @@ struct SkyguardPrisoner
     static immutable uint[3] cages = [41_136, 41_138, 41_141];
     static immutable int[4] guardCries = [-1_001_009, -1_001_010, -1_001_011, -1_001_012];
 
-    Escort escort;
+    Escort escort = { despawnAfterMs: 5000 };
 
     void on(ref CreatureContext me, const ref Spawned e)
     {
-        me.castSelf(cages[me.random(3)], true);
-        me.castSelf(cageSummon, true);
-        me.unitFlags(UnitFlag.immuneToNpc, true);
+        me.castSelf(cages[me.random(3)], triggered: true);
+        me.castSelf(cageSummon, triggered: true);
+        me.unitFlags(UnitFlag.immuneToNpc, set: true);
     }
 
     void on(ref CreatureContext me, const ref QuestAccepted e)
@@ -1594,7 +1603,7 @@ struct SkyguardPrisoner
         if (e.quest != quest || escort.active)
             return;
         me.setFaction(EscortFaction.neutralNeutralActive);
-        me.unitFlags(UnitFlag.immuneToNpc, false);
+        me.unitFlags(UnitFlag.immuneToNpc, set: false);
         const z = me.location.z;
         const from = z < 310 ? 19 : z < 320 ? 33 : 0; // (points 20, 34, 1)
         escort.start(me, e.player, e.quest, false, from);
@@ -1610,9 +1619,12 @@ struct SkyguardPrisoner
         switch (point + 1) // (the path's own numbers)
         {
         case 1, 20, 34: me.say(thanksForHelp, escort.player); break;
-        case 13: guards(me, Location(-4179.043, 3081.007, 328.28, 4.51), Location(-4181.61, 3081.289, 328.32, 4.52)); break;
-        case 27: guards(me, Location(-3653.75, 3750.8, 302.101, 2.11185), Location(-3649.91, 3754.08, 303.007, 2.3911)); break;
-        case 38: guards(me, Location(-3680.32, 3318.81, 311.501, 1.55334), Location(-3677.91, 3317.93, 311.573, 1.48353)); break;
+        case 13: guards(me, Location(-4179.043, 3081.007, 328.28, 4.51),
+            Location(-4181.61, 3081.289, 328.32, 4.52)); break;
+        case 27: guards(me, Location(-3653.75, 3750.8, 302.101, 2.11185),
+            Location(-3649.91, 3754.08, 303.007, 2.3911)); break;
+        case 38: guards(me, Location(-3680.32, 3318.81, 311.501, 1.55334),
+            Location(-3677.91, 3317.93, 311.573, 1.48353)); break;
         case 14, 28, 39: me.say(keepMoving); break;
         case 18, 32, 45:
             me.say(thanksAgain, escort.player);
@@ -1651,7 +1663,7 @@ struct Drijya
         pylonOne = -1_000_972, pylonTwo = -1_000_973, thatShouldDoIt = -1_000_974, getOut = -1_000_975,
         thanks = -1_000_976;
 
-    Escort escort;
+    Escort escort = { despawnAfterMs: 5000 };
     Schedule!Step steps;
     uint waveEntry, waveLeft;
     uint waveEveryMs;
@@ -1662,7 +1674,7 @@ struct Drijya
         if (e.quest != quest || escort.active)
             return;
         me.setFaction(EscortFaction.neutralNeutralPassive);
-        me.unitFlags(UnitFlag.immuneToPlayer | UnitFlag.immuneToNpc, true);
+        me.unitFlags(UnitFlag.immuneToPlayer | UnitFlag.immuneToNpc, set: false);
         escort.start(me, e.player, e.quest);
     }
 
@@ -1699,7 +1711,7 @@ struct Drijya
             break;
         case 20:
             if (const at = me.creatureNearby(trigger, 40))
-                me.castSpell(explosion, at, true);
+                me.castSpell(explosion, at, triggered: true);
             me.respawnObjectsNear(fire, 25, 300);
             me.respawnObjectsNear(smoke, 25, 300);
             break;

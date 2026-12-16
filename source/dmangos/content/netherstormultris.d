@@ -34,9 +34,9 @@ struct CaptainSaeed
         { label: "cleave", spell: 15_496, aim: Aim.victim, first: span(4000, 7000), every: span(7000, 11_000) },
     ];
     Abilities!abilities casts;
-    Escort escort;
-    // own timers: his orders' beats, held while he fights (CMaNGOS-tbc's).
-    enum Step : ubyte { roar, onward, charge, ready, laugh, wake, victory, teleport }
+    Escort escort = { despawnAfterMs: 5000 };
+    // own timers: his orders' beats, held while he fights (CMaNGOS-tbc's); a look each second whether he still leads.
+    enum Step : ubyte { roar, onward, charge, ready, laugh, wake, victory, teleport, watch }
     Schedule!Step steps;
     EntityRef[12] men;
     bool atDoor;
@@ -78,6 +78,7 @@ struct CaptainSaeed
             foreach (m; men[0 .. n])
                 me.setFactionOf(m, protectorate);
             steps.after(Step.roar, 3.seconds);
+            steps.after(Step.watch, 1.seconds);
         }
         else if (e.action == finishOrder && atDoor)
         {
@@ -153,7 +154,26 @@ struct CaptainSaeed
                     me.castAs(m, teleportHome, m);
             me.castSelf(teleportHome);
             break;
+        case Step.watch:
+            if (!escort.active)
+            {
+                steps.clear();
+                return standDown(me);
+            }
+            steps.after(Step.watch, 1.seconds);
+            break;
         }
+    }
+
+    /// The charge lost: his men stay, and are as before.
+    private void standDown(ref CreatureContext me)
+    {
+        foreach (ref m; men)
+            if (m)
+            {
+                me.setFactionOf(m, 0);
+                m = EntityRef.init;
+            }
     }
 
     void on(ref CreatureContext me, const ref Signal e)
@@ -162,7 +182,11 @@ struct CaptainSaeed
             steps.after(Step.victory, 3.seconds);
     }
 
-    void on(ref CreatureContext me, const ref Died e) { escort.fail(me); }
+    void on(ref CreatureContext me, const ref Died e)
+    {
+        escort.fail(me);
+        standDown(me);
+    }
 }
 
 /// Teleport (35517): the Protectorate's men go home, a second on.
@@ -245,6 +269,7 @@ struct Dimensius
         if (hungered || !e.crossed(75))
             return;
         hungered = feeding = true;
+        spawnDead = 0;
         me.say(-1_001_171); // "I hunger! Feed me the power of this forge, my children!"
         Location here;
         me.locationOf(me.self, here);
@@ -271,7 +296,8 @@ struct Dimensius
 
     void on(ref CreatureContext me, const ref SummonedDied e)
     {
-        if (e.summoned.entry != spawnOfDimensius || e.gone || ++spawnDead < 4)
+        // (One whose time is up feeds him no more either; those a reset sends away come too late to count.)
+        if (!feeding || e.summoned.entry != spawnOfDimensius || ++spawnDead < 4)
             return;
         feeding = false;
         steps.clear();

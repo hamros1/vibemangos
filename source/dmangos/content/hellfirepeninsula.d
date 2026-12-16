@@ -44,7 +44,7 @@ struct Aeranas
         if (freed || me.healthPercentOf(me.self) >= 30)
             return;
         freed = true; // Avruu's magic broken
-        me.setFaction(35);
+        me.setFaction(Faction.friendly);
         me.evade();
         steps.after(Step.free, 5.seconds);
     }
@@ -54,18 +54,18 @@ struct Aeranas
         final switch (step)
         {
         case Step.speak:
-            me.sayText(13448); // "Avruu's magic... it still controls me. You must fight me, mortal. ..."
+            me.sayText(13_448); // "Avruu's magic... it still controls me. You must fight me, mortal. ..."
             steps.after(Step.turn, 6.seconds);
             break;
         case Step.turn:
             if (!freed)
-                me.setFaction(14);
+                me.setFaction(Faction.monster);
             break;
         case Step.free:
             me.npcFlags(npcQuestGiver);
             steps.after(Step.freeWords, 5.seconds);
             break;
-        case Step.freeWords: me.sayText(13447); break; // "Avruu's magic is broken! I'm free once again!"
+        case Step.freeWords: me.sayText(13_447); break; // "Avruu's magic is broken! I'm free once again!"
         }
     }
 }
@@ -199,7 +199,7 @@ struct WoundedBloodElf
     {
         if (e.quest != quest || escort.active)
             return;
-        me.setFaction(33);
+        me.setFaction(EscortFaction.hordeNeutralPassive);
         me.unitFlags(UnitFlag.immuneToNpc, set: false);
         escort.start(me, e.player, e.quest);
     }
@@ -313,7 +313,8 @@ struct FelGuardHound
 struct MagisterAledis
 {
     static immutable Ability[] abilities = [
-        { label: "pyroblast", spell: 33_975, aim: Aim.victim, first: span(10_000, 14_000), every: span(18_000, 21_000) },
+        { label: "pyroblast", spell: 33_975, aim: Aim.victim, first: span(10_000, 14_000),
+            every: span(18_000, 21_000) },
         { label: "frostNova", spell: 11_831, aim: Aim.self, first: span(3000, 9000), every: span(12_000, 16_000),
           when: check("playerNear") },
         { label: "fireball", spell: 20_823, aim: Aim.victim, first: span(1000), every: span(3000, 4000) },
@@ -347,7 +348,7 @@ struct MagisterAledis
         if (spared || me.healthPercentOf(me.self) > 20)
             return;
         spared = true;
-        me.setFaction(35);
+        me.setFaction(Faction.friendly);
         me.reactState(Reaction.passive);
         me.evade();
         me.npcFlags(npcQuestGiver);

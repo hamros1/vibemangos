@@ -138,7 +138,7 @@ static if (isWotlk)
                 Location at = start;
                 at.x += 18 * i;
                 at.y = right ? -507.0f : -515.0f;
-                if (const cloud = me.summon(worldTrigger, at, 8_000))
+                if (const cloud = me.summon(worldTrigger, at, 8000))
                 {
                     ice ~= cloud;
                     me.castAs(cloud, right ? cloudRight : cloudLeft, cloud, triggered: true);

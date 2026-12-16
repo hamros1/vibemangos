@@ -1,6 +1,7 @@
 /**
  * Western Plaguelands: the Scourge cauldrons, whose lords come out for the players on the cauldron
- * quests; Andorhal's watchtowers; and Highlord Taelan Fordring's story: his men turning on him when "Scarlet Subterfuge"
+ * quests; Andorhal's watchtowers; and Highlord Taelan Fordring's story: his men turning on him when "Scarlet
+ * Subterfuge"
  * (5862) is handed in, and "In Dreams" (5944), his ride out of Hearthglen to the tower where Grand
  * Inquisitor Isillien kills him, and his father Tirion comes too late.
  */
@@ -23,10 +24,10 @@ struct ScourgeCauldron
     }
 
     private static immutable Cauldron[4] cauldrons = [
-        Cauldron(Location(1726.79f, -1179.0f), [5216, 5229], 11075),  // Felstone Field: Bilemaw
-        Cauldron(Location(1867.25f, -1563.51f), [5219, 5231], 11077), // Dalson's Tears: Malvinious
-        Cauldron(Location(1680.6f, -2282.77f), [5225, 5235], 11078),  // Gahrron's Withering: Soulwrath
-        Cauldron(Location(1474.86f, -1867.65f), [5222, 5233], 11076), // The Writhing Haunt: Razarch
+        Cauldron(Location(1726.79f, -1179.0f), [5216, 5229], 11_075),  // Felstone Field: Bilemaw
+        Cauldron(Location(1867.25f, -1563.51f), [5219, 5231], 11_077), // Dalson's Tears: Malvinious
+        Cauldron(Location(1680.6f, -2282.77f), [5225, 5235], 11_078),  // Gahrron's Withering: Soulwrath
+        Cauldron(Location(1474.86f, -1867.65f), [5222, 5233], 11_076), // The Writhing Haunt: Razarch
     ];
 
     void on(ref CreatureContext me, const ref UnitInSight e)
@@ -65,7 +66,7 @@ struct ScourgeCauldron
 struct AndorhalTower
 {
     enum uint questAlliance = 5097, questHorde = 5098;
-    enum uint firstTower = 176094, firstTowerCredit = 10902;
+    enum uint firstTower = 176_094, firstTowerCredit = 10_902;
 
     void on(ref GameObjectContext tower, const ref ObjectUsed e)
     {
@@ -85,8 +86,8 @@ enum : uint
     taelanFordring = 1842,
     scarletCavalier = 1836,
     isillien = 1840,
-    tirionFordring = 12126,
-    crimsonElite = 12128,
+    tirionFordring = 12_126,
+    crimsonElite = 12_128,
 }
 
 /// `Signal`s between the three: Taelan sends the other two off (`value`: the player's guid), Isillien
@@ -102,9 +103,9 @@ struct TaelanSignal
 
 /// `FACTION_ESCORT_N_FRIEND_PASSIVE`.
 private enum uint factionEscortFriendPassive = 290;
-private enum uint spellDevotionAura = 17232, spellCrusaderStrike = 14518, spellHolyStrike = 17143,
-    spellHolyCleave = 18819, spellHolyLight = 15493, spellLayOnHands = 17233, spellTaelanSuffering = 18810,
-    spellTaelanDeath = 18969;
+private enum uint spellDevotionAura = 17_232, spellCrusaderStrike = 14_518, spellHolyStrike = 17_143,
+    spellHolyCleave = 18_819, spellHolyLight = 15_493, spellLayOnHands = 17_233, spellTaelanSuffering = 18_810,
+    spellTaelanDeath = 18_969;
 
 /// A player's guid is its low part only (`EntityRef.isPlayer`): it fits a signal's value.
 private int carry(EntityRef player) { return cast(int) cast(uint) player.guid; }
@@ -123,7 +124,7 @@ private EntityRef carried(int value) { return EntityRef(cast(uint) value); }
 struct TaelanFordring
 {
     enum uint questScarletSubterfuge = 5862, questInDreams = 5944, mountModel = 239;
-    enum uint npcFlagQuestGiver = 2, uninteractible = 0x0200_0000;
+    enum uint npcFlagQuestGiver = 2;
     enum : uint { exitKeepPoint = 26, towerPoint = 56 }
 
     /// Who says a line of the story, and what is done with it.
@@ -137,25 +138,25 @@ struct TaelanFordring
     /// The lines, in order; their places are named by `At`.
     private static immutable Line[38] lines = [
         // "Scarlet Subterfuge" handed in
-        Line(Speaker.none, 0, 3000), Line(Speaker.none, 0, 7000), Line(Speaker.taelan, -1001076, 2000),
-        Line(Speaker.none, 0, 0), Line(Speaker.none, 0, 3000), Line(Speaker.taelan, -1001077, 0),
+        Line(Speaker.none, 0, 3000), Line(Speaker.none, 0, 7000), Line(Speaker.taelan, -1_001_076, 2000),
+        Line(Speaker.none, 0, 0), Line(Speaker.none, 0, 3000), Line(Speaker.taelan, -1_001_077, 0),
         // "In Dreams"
-        Line(Speaker.taelan, -1001079, 6000), Line(Speaker.taelan, -1001080, 4000), Line(Speaker.none, 0, 0),
-        Line(Speaker.taelan, -1001081, 2000), Line(Speaker.isillien, -1001082, 5000),
-        Line(Speaker.taelan, -1001083, 4000), Line(Speaker.taelan, -1001084, 10_000),
-        Line(Speaker.isillien, -1001085, 7000), Line(Speaker.isillien, -1001086, 5000),
-        Line(Speaker.isillien, -1001087, 6000), Line(Speaker.isillien, -1001088, 3000),
-        Line(Speaker.isillien, -1001089, 3000), Line(Speaker.none, 0, 0),
-        Line(Speaker.isillien, -1001090, 1000), Line(Speaker.isillien, -1001091, 4000),
-        Line(Speaker.isillien, -1001092, 10_000), Line(Speaker.isillien, -1001093, 0),
+        Line(Speaker.taelan, -1_001_079, 6000), Line(Speaker.taelan, -1_001_080, 4000), Line(Speaker.none, 0, 0),
+        Line(Speaker.taelan, -1_001_081, 2000), Line(Speaker.isillien, -1_001_082, 5000),
+        Line(Speaker.taelan, -1_001_083, 4000), Line(Speaker.taelan, -1_001_084, 10_000),
+        Line(Speaker.isillien, -1_001_085, 7000), Line(Speaker.isillien, -1_001_086, 5000),
+        Line(Speaker.isillien, -1_001_087, 6000), Line(Speaker.isillien, -1_001_088, 3000),
+        Line(Speaker.isillien, -1_001_089, 3000), Line(Speaker.none, 0, 0),
+        Line(Speaker.isillien, -1_001_090, 1000), Line(Speaker.isillien, -1_001_091, 4000),
+        Line(Speaker.isillien, -1_001_092, 10_000), Line(Speaker.isillien, -1_001_093, 0),
         // Tirion
-        Line(Speaker.none, 0, 0), Line(Speaker.none, 0, 10_000), Line(Speaker.tirion, -1001094, 4000),
-        Line(Speaker.isillien, -1001095, 6000), Line(Speaker.tirion, -1001096, 4000),
-        Line(Speaker.tirion, -1001097, 3000), Line(Speaker.isillien, -1001098, 0),
-        Line(Speaker.tirion, -1001099, 3000), Line(Speaker.none, 0, 3000), Line(Speaker.tirion, -1001100, 4000),
-        Line(Speaker.tirion, -1001101, 5000), Line(Speaker.tirion, -1001102, 5000),
-        Line(Speaker.tirion, -1001103, 6000), Line(Speaker.tirion, -1001104, 7000),
-        Line(Speaker.tirion, -1001105, 0),
+        Line(Speaker.none, 0, 0), Line(Speaker.none, 0, 10_000), Line(Speaker.tirion, -1_001_094, 4000),
+        Line(Speaker.isillien, -1_001_095, 6000), Line(Speaker.tirion, -1_001_096, 4000),
+        Line(Speaker.tirion, -1_001_097, 3000), Line(Speaker.isillien, -1_001_098, 0),
+        Line(Speaker.tirion, -1_001_099, 3000), Line(Speaker.none, 0, 3000), Line(Speaker.tirion, -1_001_100, 4000),
+        Line(Speaker.tirion, -1_001_101, 5000), Line(Speaker.tirion, -1_001_102, 5000),
+        Line(Speaker.tirion, -1_001_103, 6000), Line(Speaker.tirion, -1_001_104, 7000),
+        Line(Speaker.tirion, -1_001_105, 0),
     ];
     /// Places in `lines` the story starts at or acts on.
     enum At : ubyte
@@ -185,9 +186,9 @@ struct TaelanFordring
             return;
         this = TaelanFordring.init;
         escort.start(me, e.player, e.quest);
-        me.say(-1001078); // remove your disguise
+        me.say(-1_001_078); // remove your disguise
         me.setFaction(factionEscortFriendPassive);
-        me.deathPrevention(true);
+        me.deathPrevention(on: true);
     }
 
     void on(ref CreatureContext me, const ref MovementDone e)
@@ -281,7 +282,7 @@ struct TaelanFordring
         {
             // Struck down: he lies there.
             me.reactState(Reaction.passive);
-            me.unitFlags(uninteractible);
+            me.unitFlags(UnitFlag.uninteractible);
             me.standState(StandState.dead);
         }
         else if (scarletComplete)
@@ -361,7 +362,7 @@ struct TaelanFordring
             me.npcFlags(0);
             cavalier = me.creatureNearby(scarletCavalier, 10);
             if (cavalier)
-                me.sayOther(cavalier, -1001072 - cast(int) me.random(4));
+                me.sayOther(cavalier, -1_001_072 - cast(int) me.random(4));
             break;
         case At.completeOne:
             me.standState(StandState.stand);
@@ -426,7 +427,7 @@ struct TaelanFordring
                 me.attack(isillienRef, tirionRef);
             break;
         case At.epilogueEnd:
-            me.questEvent(player, questInDreams);
+            me.groupQuestEvent(player, questInDreams);
             me.despawn(tirionRef, 180_000);
             escort.active = false;
             me.despawn(180_000);
@@ -457,7 +458,7 @@ struct TaelanFordring
 @creature("npc_isillien")
 struct Isillien
 {
-    enum uint spellManaBurn = 15800, spellMindBlast = 17194, spellMindFlay = 17165, spellGreaterHeal = 10965;
+    enum uint spellManaBurn = 15_800, spellMindBlast = 17_194, spellMindFlay = 17_165, spellGreaterHeal = 10_965;
 
     enum Step : ubyte { callTirion, mindBlast, mindFlay, manaBurn, greaterHeal }
     Schedule!Step steps;
@@ -480,7 +481,7 @@ struct Isillien
             escort.start(me, carried(e.value), 0);
             break;
         case TaelanSignal.killTaelan:
-            me.castSpell(spellTaelanDeath, e.from, true);
+            me.castSpell(spellTaelanDeath, e.from, triggered: true);
             steps.after(Step.callTirion, 120.seconds);
             break;
         default:
@@ -517,10 +518,12 @@ struct Isillien
         switch (step)
         {
         case Step.mindBlast:
-            steps.after(step, me.castSpell(spellMindBlast) == ActionResult.ok ? (3000 + me.random(2001)).msecs : 1.seconds);
+            steps.after(step, me.castSpell(spellMindBlast) == ActionResult.ok ? (3000 + me.random(2001)).msecs
+                : 1.seconds);
             break;
         case Step.mindFlay:
-            steps.after(step, me.castSpell(spellMindFlay) == ActionResult.ok ? (9000 + me.random(4001)).msecs : 1.seconds);
+            steps.after(step, me.castSpell(spellMindFlay) == ActionResult.ok ? (9000 + me.random(4001)).msecs
+                : 1.seconds);
             break;
         case Step.manaBurn:
             steps.after(step, me.castSpell(spellManaBurn, me.randomTarget) == ActionResult.ok
@@ -604,13 +607,16 @@ struct TirionFordring
         final switch (step)
         {
         case Step.holyCleave:
-            steps.after(step, me.castSpell(spellHolyCleave) == ActionResult.ok ? (12_000 + me.random(3001)).msecs : 1.seconds);
+            steps.after(step, me.castSpell(spellHolyCleave) == ActionResult.ok ? (12_000 + me.random(3001)).msecs
+                : 1.seconds);
             break;
         case Step.holyStrike:
-            steps.after(step, me.castSpell(spellHolyStrike) == ActionResult.ok ? (8000 + me.random(3001)).msecs : 1.seconds);
+            steps.after(step, me.castSpell(spellHolyStrike) == ActionResult.ok ? (8000 + me.random(3001)).msecs
+                : 1.seconds);
             break;
         case Step.crusaderStrike:
-            steps.after(step, me.castSpell(spellCrusaderStrike) == ActionResult.ok ? (7000 + me.random(2001)).msecs : 1.seconds);
+            steps.after(step, me.castSpell(spellCrusaderStrike) == ActionResult.ok ? (7000 + me.random(2001)).msecs
+                : 1.seconds);
             break;
         }
     }
@@ -624,7 +630,7 @@ unittest
 
     // A cauldron: near Dalson's Tears, the player on its quest calls Malvinious out.
     auto c = Driven!zone.make("npc_the_scourge_cauldron");
-    assert(ScourgeCauldron.nearest(Location(1860, -1560)).lord == 11077);
+    assert(ScourgeCauldron.nearest(Location(1860, -1560)).lord == 11_077);
     c.host.progress = QuestProgress.none;
     c.raise(UnitInSight(c.host.player));
     assert(!c.host.did("die"));
@@ -660,13 +666,13 @@ unittest
     assert(t.host.did("attack 1840 0"));
     t.raise(Signal(creatureRef(1840), TaelanSignal.callTirion));
     assert(t.host.did("summon 12126") && t.host.did("signal 12126 westernplaguelands.start_escort"));
-    t.raise(Signal(creatureRef(12126), TaelanSignal.tirionAtTower));
+    t.raise(Signal(creatureRef(12_126), TaelanSignal.tirionAtTower));
     assert(t.host.did("move other 12126 24"), "Tirion comes to him");
-    t.raise(SummonedArrived(creatureRef(12126, t.host.summons), TaelanFordring.At.tirionArrived));
+    t.raise(SummonedArrived(creatureRef(12_126, t.host.summons), TaelanFordring.At.tirionArrived));
     t.tick(30_000);
     assert(t.host.did("say of 1840 -1001098") && t.host.did("attack 12126 1840"));
-    t.raise(Signal(creatureRef(12126), TaelanSignal.tirionFought));
-    t.raise(SummonedArrived(creatureRef(12126, t.host.summons), TaelanFordring.At.epilogue));
+    t.raise(Signal(creatureRef(12_126), TaelanSignal.tirionFought));
+    t.raise(SummonedArrived(creatureRef(12_126, t.host.summons), TaelanFordring.At.epilogue));
     t.tick(40_000);
-    assert(t.host.did("say of 12126 -1001105") && t.host.did("event 5944") && !t.host.did("fail 5944"));
+    assert(t.host.did("say of 12126 -1001105") && t.host.did("group event 5944") && !t.host.did("fail 5944"));
 }

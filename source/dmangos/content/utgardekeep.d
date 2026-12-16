@@ -84,7 +84,7 @@ static if (isWotlk)
                 firstFallen = EntityRef.init;
                 copy.signal(who, partnerReady);
                 copy.signal(resting, partnerReady);
-                copy.defeatCreature(resting, attacker);
+                copy.defeatCreature(resting, attacker ? attacker : copy.anyPlayer());
                 if (ghost)
                     copy.despawn(ghost);
                 ghost = EntityRef.init;
@@ -93,7 +93,8 @@ static if (isWotlk)
             firstFallen = who;
             Location at;
             if (copy.locationOf(who, at))
-                ghost = copy.summon(who == firstChampion ? skarvaldGhost : dalronnGhost, at, 0, attacker);
+                ghost = copy.summon(who == firstChampion ? skarvaldGhost : dalronnGhost, at, 0, attacker ? attacker
+                    : copy.anyPlayer());
         }
 
         void on(ref InstanceContext copy, const ref CreatureDied e)
@@ -276,7 +277,7 @@ static if (isWotlk)
             if (ghost)
             {
                 me.castSelf(22_650, triggered: true);
-                me.unitFlags(UnitFlag.uninteractible | UnitFlag.immuneToPlayer);
+                me.unitFlags(UnitFlag.uninteractible);
             }
             else
                 me.deathPrevention(on: true);
@@ -304,7 +305,8 @@ static if (isWotlk)
         {
             if (!ghost && !pretending && e.after == 0)
             {
-                me.signalDungeon(partnerLethal, cast(int)e.attacker.guid);
+                // (or a pet's blow)
+                me.signalDungeon(partnerLethal, e.attacker.isPlayer ? cast(int)e.attacker.guid : 0);
                 if (!finishing)
                 {
                     pretending = true;

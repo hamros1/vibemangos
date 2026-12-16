@@ -11,7 +11,8 @@ static if (isWotlk)
     private enum uint fjola = 34_497, eydis = 34_496, lightSource = 34_568, darkSource = 34_567;
     private enum uint lightOrb = 34_630, darkOrb = 34_628, light = 65_686, dark = 65_684;
     private enum uint power = 67_590, empoweredLight = 65_748, empoweredDark = 65_724;
-    private enum Tag mirrorWound = tag!"trial.twins_wound", preparePact = tag!"trial.twins_pact", beginVortex = tag!"trial.twins_vortex";
+    private enum Tag mirrorWound = tag!"trial.twins_wound", preparePact = tag!"trial.twins_pact",
+        beginVortex = tag!"trial.twins_vortex";
     private enum Tag farewell = tag!"trial.twins_farewell";
     private enum uint[4] lightVortex = [66_046, 67_206, 67_207, 67_208], darkVortex = [66_058, 67_182, 67_183, 67_184];
     private enum uint[4] lightPulse = [66_048, 67_203, 67_204, 67_205], darkPulse = [66_059, 67_155, 67_156, 67_157];
@@ -210,7 +211,8 @@ static if (isWotlk)
             if (me.askDungeon(trialState) == EncounterState.inProgress)
             {
                 GossipMenu menu;
-                menu.add(GossipIcon.chat, me.self.entry == lightSource ? "Take the light essence." : "Take the dark essence.", select);
+                menu.add(GossipIcon.chat, me.self.entry == lightSource ? "Take the light essence."
+                    : "Take the dark essence.", select);
                 me.sendGossip(e.player, 68, menu, withQuests: false);
             }
         }
@@ -239,7 +241,7 @@ static if (isWotlk)
         {
             luminous = me.self.entry == lightOrb;
             me.reactState(Reaction.passive);
-            me.setFaction(16);
+            me.setFaction(Faction.hostile);
             me.castSelf(luminous ? 66_312 : 66_314, triggered: true);
             steps.after(Step.move, 200.msecs);
             steps.every(Step.collision, 250.msecs);
@@ -262,7 +264,7 @@ static if (isWotlk)
                 const mode = me.askDungeon(trialMode) & 3;
                 me.castSelf(luminous ? lightBurst[mode] : darkBurst[mode], triggered: true);
                 steps.clear();
-                me.despawn(1_000);
+                me.despawn(1000);
             }
         }
 

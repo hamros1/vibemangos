@@ -102,7 +102,6 @@ enum Tag clintarGrasped = tag!"oldworldtbc.clintar_grasped";
 struct ClintarSpirit
 {
     enum uint entry = 22_916, ravenAspect = 22_915, clintarModel = 21_129, emoteUseStanding = 133;
-    enum uint uninteractible = 0x0200_0000, immuneToNpc = 0x200;
     Escort escort = { despawnAfterMs: 1000 };
 
     void on(ref CreatureContext me, const ref Signal e)
@@ -110,7 +109,7 @@ struct ClintarSpirit
         if (e.id != clintarGrasped || escort.active || !e.from.isPlayer)
             return;
         me.display(clintarModel);
-        me.unitFlags(uninteractible | immuneToNpc, set: false);
+        me.unitFlags(UnitFlag.uninteractible | UnitFlag.immuneToNpc, set: false);
         escort.start(me, e.from, 0); // as CMaNGOS's: the quest stays when the player is lost
     }
 
@@ -131,7 +130,8 @@ struct ClintarSpirit
         case 32: me.summon(ravenAspect, Location(7465.321f, -3088.515f, 429.006f, 5.550f), 10_000, me.self); break;
         case 37:
             me.emoteState(0);
-            me.say(-1_000_285, escort.player); // "We have all three of the relics, but my energy is rapidly fading. ..."
+            // "We have all three of the relics, but my energy is rapidly fading. ..."
+            me.say(-1_000_285, escort.player);
             break;
         case 50:
             me.say(-1_000_286, escort.player); // "Lurosa, I am entrusting the Relics of Aviana to $n, ..."
@@ -284,6 +284,10 @@ struct AgentProudwell
 
     private void leaderComes(ref CreatureContext me)
     {
+        foreach (c; guards) // (a fallen leader's men, if still out)
+            if (c)
+                me.despawn(c, 2000);
+        guards = guards.init;
         leaderKind = cast(ubyte) me.random(3);
         const kind = leaders[leaderKind];
         leader = me.summon(kind.entry, roadAt);

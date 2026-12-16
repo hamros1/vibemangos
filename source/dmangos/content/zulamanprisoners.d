@@ -17,7 +17,7 @@ import dmangos.scripting;
 import dmangos.content.zulaman : Hostage, hostageCalls, hostageFreed, hostageGift, freedMask, toTerrace, vendorFreed,
     invisMan, nalorakk, janalai, halazzi, akilzon;
 
-private enum uint goldCoins = 186633, goldCoins2 = 186634;
+private enum uint goldCoins = 186_633, goldCoins2 = 186_634;
 
 /// What a prisoner is: its captor, cage, texts and calls for help.
 private struct CaptiveData
@@ -170,9 +170,9 @@ private mixin template Scenes()
 @creature("npc_tanzar")
 struct Tanzar
 {
-    static immutable CaptiveData data = CaptiveData(Hostage.tanzar, nalorakk, 187377, 11279, 11283,
-        [23011, 23010, 23012, 23014], 15_000,
-        "Nalorakk is dead, you're free to go.", "You're welcome... Now tell us what's going on here!", 11289);
+    static immutable CaptiveData data = CaptiveData(Hostage.tanzar, nalorakk, 187_377, 11_279, 11_283,
+        [23_011, 23_010, 23_012, 23_014], 15_000,
+        "Nalorakk is dead, you're free to go.", "You're welcome... Now tell us what's going on here!", 11_289);
     Captive captive;
     enum walkDelay = 1000;
     enum runs = false;
@@ -187,19 +187,20 @@ struct Tanzar
         {
         case 20: return next(2000);
         case 21:
-            me.sayText(23027); // "Wahoo! Tanzar be free!"
+            me.sayText(23_027); // "Wahoo! Tanzar be free!"
             return next(6000);
-        case 22: return cast(void) me.sayText(23031); // "What luck! Here be one of Tanzar's things...."
+        case 22: return cast(void) me.sayText(23_031); // "What luck! Here be one of Tanzar's things...."
         case 40: return next(1000);
         case 41:
             me.emoteState(69); // use standing
             return next(7000);
         case 42:
-            me.sayText(me.random(2) ? 23034 : 23035); // "Hrmm... left, right, wiggle, press....", "A little deeper..."
+            // "Hrmm... left, right, wiggle, press....", "A little deeper..."
+            me.sayText(me.random(2) ? 23_034 : 23_035);
             return next(6000);
         case 43:
             me.emoteState(0);
-            me.sayText(23032); // "There now. It be a gift to you, to celebrate Tanzar's great escape!"
+            me.sayText(23_032); // "There now. It be a gift to you, to celebrate Tanzar's great escape!"
             return me.signalDungeon(hostageGift, Hostage.tanzar);
         case 60: return next(1000);
         case 61:
@@ -219,7 +220,7 @@ struct Tanzar
             me.playSound(6402);
             return next(6000);
         case 2132: return me.emote(4);
-        case 2150: return cast(void) me.respawnObjectsNear(186865, 30); // Amani Drum
+        case 2150: return cast(void) me.respawnObjectsNear(186_865, 30); // Amani Drum
         default:
         }
     }
@@ -228,9 +229,9 @@ struct Tanzar
 @creature("npc_kraz")
 struct Kraz
 {
-    static immutable CaptiveData data = CaptiveData(Hostage.kraz, janalai, 187379, 11596, 11602,
-        [23051, 23050, 23049, 0], 15_000,
-        "We've killed your captors. You're free to go.", "What happened to you, orc?", 11604);
+    static immutable CaptiveData data = CaptiveData(Hostage.kraz, janalai, 187_379, 11_596, 11_602,
+        [23_051, 23_050, 23_049, 0], 15_000,
+        "We've killed your captors. You're free to go.", "What happened to you, orc?", 11_604);
     Captive captive;
     enum walkDelay = 2000;
     enum runs = false;
@@ -246,15 +247,15 @@ struct Kraz
         case 20: return next(2000);
         case 21:
             me.faceAngle(3.822271f);
-            me.sayText(23048); // "Kraz lives!"
+            me.sayText(23_048); // "Kraz lives!"
             return next(5000);
-        case 22: return cast(void) me.sayText(23115); // "Now, where have they put Kraz's things?"
+        case 22: return cast(void) me.sayText(23_115); // "Now, where have they put Kraz's things?"
         case 60: return next(1000);
         case 61:
             me.emoteState(69);
             return next(7000);
         case 62:
-            me.sayText(23110); // "Stand clear...."
+            me.sayText(23_110); // "Stand clear...."
             return next(1000);
         case 63: return me.emoteState(0);
         case 80: return next(1000);
@@ -263,7 +264,7 @@ struct Kraz
             return next(6000);
         case 82: // the charge at his chest
             if (const charge = me.creatureNearby(invisMan, 20))
-                me.castAs(charge, 43418, charge, triggered: true); // Explosive Charge
+                me.castAs(charge, 43_418, charge, triggered: true); // Explosive Charge
             coins(me, 25);
             me.signalDungeon(hostageGift, Hostage.kraz);
             return next(1000);
@@ -271,7 +272,7 @@ struct Kraz
         case 120: return next(1000);
         case 121:
             me.faceAngle(3.857178f);
-            me.sayText(23111); // "Please, friends, accept this offering with Kraz's thanks."
+            me.sayText(23_111); // "Please, friends, accept this offering with Kraz's thanks."
             return captive.finish(me);
         default:
         }
@@ -281,10 +282,10 @@ struct Kraz
 @creature("npc_ashli")
 struct Ashli
 {
-    static immutable CaptiveData data = CaptiveData(Hostage.ashli, halazzi, 187380, 11907, 11582,
-        [23156, 23158, 23159, 23160], 10_000,
+    static immutable CaptiveData data = CaptiveData(Hostage.ashli, halazzi, 187_380, 11_907, 11_582,
+        [23_156, 23_158, 23_159, 23_160], 10_000,
         "It's safe, little gnome. You can come out now.",
-        "How'd a perky little gnome like you get caught up in a mess like this?", 11584);
+        "How'd a perky little gnome like you get caught up in a mess like this?", 11_584);
     Captive captive;
     enum walkDelay = 2000;
     enum runs = true;
@@ -314,29 +315,29 @@ struct Ashli
         case 10: return next(2000);
         case 11: return me.emote(11); // laugh
         case 20: return next(1000);
-        case 21: return cast(void) me.sayText(23184); // "Weeee! I'm alive, I'm alive, I'm alive! ..."
+        case 21: return cast(void) me.sayText(23_184); // "Weeee! I'm alive, I'm alive, I'm alive! ..."
         case 80: return next(3000);
         case 81:
-            me.sayText(23185); // "Hmm, maybe it's this one - oh by the way, ..."
+            me.sayText(23_185); // "Hmm, maybe it's this one - oh by the way, ..."
             return next(2000);
         case 82:
-            fireball(me, 43515); // Ashli's Fireball
+            fireball(me, 43_515); // Ashli's Fireball
             return next(7000);
         case 83: return me.emote(11);
         case 140: return next(1000);
         case 141:
             me.faceAngle(0.9773844f);
-            fireball(me, 43520); // Ashli's Fireball 01
+            fireball(me, 43_520); // Ashli's Fireball 01
             return next(7000);
         case 142:
-            me.sayText(23206); // "Nope, not in that one either - ..."
+            me.sayText(23_206); // "Nope, not in that one either - ..."
             return next(4000);
         case 143: return me.emote(11);
         case 220: return next(2000);
         case 221:
-            fireball(me, 43525); // Ashli's Fireball 02
+            fireball(me, 43_525); // Ashli's Fireball 02
             return next(7000);
-        case 222: return cast(void) me.sayText(23207); // "There's my bag! ..."
+        case 222: return cast(void) me.sayText(23_207); // "There's my bag! ..."
         case 240: return next(1000);
         case 241:
             me.faceAngle(6.230825f);
@@ -357,9 +358,9 @@ struct Ashli
 @creature("npc_harkor")
 struct Harkor
 {
-    static immutable CaptiveData data = CaptiveData(Hostage.harkor, akilzon, 187378, 11578, 11851,
-        [22967, 22966, 22968, 22969], 15_000,
-        "The coast is clear. You're free!", "So, how does a dwarf like you end up in a place like this?", 11580);
+    static immutable CaptiveData data = CaptiveData(Hostage.harkor, akilzon, 187_378, 11_578, 11_851,
+        [22_967, 22_966, 22_968, 22_969], 15_000,
+        "The coast is clear. You're free!", "So, how does a dwarf like you end up in a place like this?", 11_580);
     Captive captive;
     enum walkDelay = 2000;
     enum runs = false;
@@ -374,9 +375,9 @@ struct Harkor
         {
         case 10: return next(1000);
         case 11:
-            me.sayText(22994); // "Ahh, freedom!"
+            me.sayText(22_994); // "Ahh, freedom!"
             return next(3000);
-        case 12: return cast(void) me.sayText(22995); // "A'course it only be fair that I reward yeh ..."
+        case 12: return cast(void) me.sayText(22_995); // "A'course it only be fair that I reward yeh ..."
         case 30: return next(1000);
         case 31:
             me.emote(16); // kneel
@@ -386,7 +387,7 @@ struct Harkor
         case 41, 42, 43: // his crates burst, three times
             me.faceAngle(0.9943876f);
             if (const crate = me.creatureNearby(invisMan, 20))
-                me.castSpell(43255, crate, triggered: true); // Crate Burst
+                me.castSpell(43_255, crate, triggered: true); // Crate Burst
             if (stage < 43)
                 return next(1000);
             me.playSound(677);
@@ -395,7 +396,7 @@ struct Harkor
         case 50: return next(1000);
         case 51:
             me.faceAngle(6.073746f);
-            me.sayText(22996); // "Don't be shy, now. Help yerselves. ..."
+            me.sayText(22_996); // "Don't be shy, now. Help yerselves. ..."
             me.sheath(Sheath.unarmed);
             return next(1000);
         case 52: return captive.finish(me);
@@ -412,7 +413,7 @@ struct Harkor
             return next(4000);
         case 2162:
             me.emoteState(0);
-            return cast(void) me.respawnObjectsNear(186748, 30); // Harkor's Brew Keg
+            return cast(void) me.respawnObjectsNear(186_748, 30); // Harkor's Brew Keg
         default:
         }
     }
@@ -428,18 +429,18 @@ private struct Freed
 }
 
 private immutable Freed[12] freedOnes = [
-    Freed(24397, 43756, [23346, 23347, 23369, 23348]), // Mannuth
-    Freed(24403, 43825, [23373, 23374, 23375, 23376]), // Deez
-    Freed(24404, 43824, [23379, 23380, 23381, 23382]), // Galathryn
-    Freed(24405, 43826, [23383, 23384, 23385, 23386]), // Adarrah
-    Freed(24406, 43774, [23391, 23392, 23393, 23394]), // Fudgerick
-    Freed(24407, 43774, [23387, 23388, 23389, 23390]), // Darwen
-    Freed(24445, 43835, [23411, 23412, 23413, 23414]), // Mitzi
-    Freed(24448, 43835, [23417, 23418, 23419, 23420]), // Christian
-    Freed(24453, 43835, [23421, 23422, 23423, 23424]), // Brennan
-    Freed(24455, 43835, [23425, 23426, 23427, 23428]), // Hollee
-    Freed(24408, 0, [23401, 23402, 23403, 23404]),     // Gunter, a vendor
-    Freed(24409, 0, [23405, 23406, 23407, 23408]),     // Kyren, a vendor
+    Freed(24_397, 43_756, [23_346, 23_347, 23_369, 23_348]), // Mannuth
+    Freed(24_403, 43_825, [23_373, 23_374, 23_375, 23_376]), // Deez
+    Freed(24_404, 43_824, [23_379, 23_380, 23_381, 23_382]), // Galathryn
+    Freed(24_405, 43_826, [23_383, 23_384, 23_385, 23_386]), // Adarrah
+    Freed(24_406, 43_774, [23_391, 23_392, 23_393, 23_394]), // Fudgerick
+    Freed(24_407, 43_774, [23_387, 23_388, 23_389, 23_390]), // Darwen
+    Freed(24_445, 43_835, [23_411, 23_412, 23_413, 23_414]), // Mitzi
+    Freed(24_448, 43_835, [23_417, 23_418, 23_419, 23_420]), // Christian
+    Freed(24_453, 43_835, [23_421, 23_422, 23_423, 23_424]), // Brennan
+    Freed(24_455, 43_835, [23_425, 23_426, 23_427, 23_428]), // Hollee
+    Freed(24_408, 0, [23_401, 23_402, 23_403, 23_404]),     // Gunter, a vendor
+    Freed(24_409, 0, [23_405, 23_406, 23_407, 23_408]),     // Kyren, a vendor
 ];
 
 @creature("npc_forest_frog")
@@ -455,7 +456,7 @@ struct ForestFrog
 
     void on(ref CreatureContext me, const ref SpellHit e)
     {
-        if (e.spell != 43732 || who >= 0 || mojo || !e.caster.isPlayer) // Remove Amani Curse
+        if (e.spell != 43_732 || who >= 0 || mojo || !e.caster.isPlayer) // Remove Amani Curse
             return;
         freer = e.caster;
         me.playSound(8353);
@@ -463,8 +464,8 @@ struct ForestFrog
         if (me.random(50) == 0)
         {
             mojo = true;
-            me.sayText(23485, freer); // "Mojo leaps into $n's pocket!"
-            me.castSpell(43923, freer, triggered: true); // Push Mojo
+            me.sayText(23_485, freer); // "Mojo leaps into $n's pocket!"
+            me.castSpell(43_923, freer, triggered: true); // Push Mojo
             Location at;
             if (me.locationOf(freer, at))
                 me.moveNow(at, 1, run: false);
@@ -513,8 +514,8 @@ struct ForestFrog
             me.sayText(one.lines[3], freer);
             return cast(void) steps.after(Step.line, 2.seconds);
         case 4: // away, to the water's edge (by the pond it is at)
-            if (one.entry == 24405)
-                me.castSelf(34189, triggered: true); // Adarrah's Stealth
+            if (one.entry == 24_405)
+                me.castSelf(34_189, triggered: true); // Adarrah's Stealth
             Location at;
             me.locationOf(me.self, at);
             me.moveNow(at.y > 1290 ? Location(118.2742f, 1400.657f, -9.118711f)

@@ -147,11 +147,12 @@ static if (isWotlk)
 
         void on(ref InstanceContext copy, const ref Signal e)
         {
-            if (e.id == foundBlade && stage == Stage.waiting && !bladeActor)
+            const bladeHere = copy.alive(bladeActor); // (unfought, it goes in two minutes)
+            if (e.id == foundBlade && stage == Stage.waiting && !bladeHere)
                 bladeBearer = EntityRef(cast(uint)e.value);
-            else if (e.id == awakenBlade && stage == Stage.waiting && !bladeActor && bladeBearer)
+            else if (e.id == awakenBlade && stage == Stage.waiting && !bladeHere && bladeBearer)
                 summonBlade(copy);
-            else if (e.id == beginWaves && e.from == starter && stage == Stage.waiting && !bladeActor)
+            else if (e.id == beginWaves && e.from == starter && stage == Stage.waiting && !bladeHere)
             {
                 if (introduced || e.value == 2)
                     startSpirits(copy);
@@ -411,6 +412,10 @@ static if (isWotlk)
             }
             else
                 stage = Stage.waiting;
+            wave = 0;
+            foreach (commander; commanders) // they wait for their wave again
+                if (copy.alive(commander))
+                    copy.unitFlags(commander, protectedFlags);
             target = wall = EntityRef.init;
             states(copy);
             doors(copy);
@@ -470,7 +475,7 @@ static if (isWotlk)
             copy.loadCell(extraction);
             if (!copy.alive(leader))
                 leader = copy.summon(companions[faction - 1], extraction);
-            copy.createShip(faction == 2 ? 201_599u : 201_598u, 22714);
+            copy.createShip(faction == 2 ? 201_599u : 201_598u, 22_714);
             Location position = extraction;
             position.x -= 5;
             if (const rewardChest = copy.summonObject(chest[(copy.difficulty & 1) * 2 + faction - 1], position))
@@ -509,7 +514,7 @@ static if (isWotlk)
                     if (bladeMentor)
                     {
                         copy.castSpell(bladeMentor, 73_036);
-                        copy.despawn(bladeMentor, 5_000);
+                        copy.despawn(bladeMentor, 5000);
                     }
                     bladeActor = bladeBearer = EntityRef.init;
                 }

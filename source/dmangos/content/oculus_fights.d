@@ -361,6 +361,7 @@ static if (isWotlk)
                 me.holdCombat(on: false);
                 me.unitFlags(UnitFlag.immuneToPlayer | UnitFlag.immuneToNpc, set: false);
                 me.removeAura(me.self, 51_162);
+                me.melee(on: true);
                 me.zoneCombat();
                 attacks();
                 break;
@@ -373,6 +374,8 @@ static if (isWotlk)
             foreach (actor; hazards)
                 me.despawn(actor);
             hazards = null;
+            if (shifted)
+                me.melee(on: true);
             shifted = false;
         }
         void on(ref CreatureContext me, const ref Died e) { clear(me); }

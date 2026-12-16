@@ -36,10 +36,10 @@ import std.algorithm.searching : canFind;
 import core.time : Duration;
 import dmangos.scripting;
 import dmangos.scripting.encounter : between, retry;
-import dmangos.scripting.state : appended;
+import dmangos.scripting.state : appended, AppendedSince;
 
-private enum : uint { warlock = 16807, ogre = 16809, chief = 16808, convert = 17083,
-    fissure = 17471, leftHead = 19523, rightHead = 19524, marker = 20709, assassin = 17695 }
+private enum : uint { warlock = 16_807, ogre = 16_809, chief = 16_808, convert = 17_083,
+    fissure = 17_471, leftHead = 19_523, rightHead = 19_524, marker = 20_709, assassin = 17_695 }
 enum Tag heroicMode = tag!"shatteredhalls.heroic_mode", peonHit = tag!"shatteredhalls.peon_hit",
     peonDied = tag!"shatteredhalls.peon_died", executeConvert = tag!"shatteredhalls.execute_convert",
     resetConverts = tag!"shatteredhalls.reset_converts";
@@ -52,8 +52,8 @@ enum Tag startIntro = tag!"shatteredhalls.start_intro", executionStart = tag!"sh
     heroicDone = tag!"shatteredhalls.heroic_done";
 private enum : uint
 {
-    legionnaire = 16700, scout = 17693, zealot = 17462, archer = 17427, bloodGuard = 17461, porung = 20923,
-    gladiator = 17464, centurion = 17465, executionerEntry = 17301,
+    legionnaire = 16_700, scout = 17_693, zealot = 17_462, archer = 17_427, bloodGuard = 17_461, porung = 20_923,
+    gladiator = 17_464, centurion = 17_465, executionerEntry = 17_301,
 }
 
 /// The heroic prisoners of each side (CMaNGOS-tbc's `aSoldiersLocs`): the quest giver at the entrance, then the
@@ -64,11 +64,11 @@ private struct Soldier
     Location at;
 }
 private immutable Soldier[5] soldiers = [
-    Soldier(0, 17294, Location(119.609, 256.127, -45.254, 5.133)),       // Drisella
-    Soldier(17288, 0, Location(131.106, 254.520, -45.236, 3.951)),       // Randy Whizzlesprocket
-    Soldier(17289, 17295, Location(151.040, -91.558, 1.936, 1.559)),     // Rifleman Brownbeard, Korag Proudmane
-    Soldier(17292, 17297, Location(150.669, -77.015, 1.933, 4.705)),     // Private Jacint, Scout Orgarr
-    Soldier(17290, 17296, Location(138.241, -84.198, 1.907, 0.055)),     // Captain Alina, Captain Boneshatter
+    Soldier(0, 17_294, Location(119.609, 256.127, -45.254, 5.133)),       // Drisella
+    Soldier(17_288, 0, Location(131.106, 254.520, -45.236, 3.951)),       // Randy Whizzlesprocket
+    Soldier(17_289, 17_295, Location(151.040, -91.558, 1.936, 1.559)),     // Rifleman Brownbeard, Korag Proudmane
+    Soldier(17_292, 17_297, Location(150.669, -77.015, 1.933, 4.705)),     // Private Jacint, Scout Orgarr
+    Soldier(17_290, 17_296, Location(138.241, -84.198, 1.907, 0.055)),     // Captain Alina, Captain Boneshatter
 ];
 private immutable executionerPlace = Location(151.443, -84.439, 1.938, 6.283);
 private immutable zealotGate = Location(520.062, 255.486, 2.033);
@@ -100,6 +100,7 @@ struct ShatteredHalls
     enum Clock : ubyte { count, porungWords, zealots, secondZealot, leftArrow, rightArrow }
     @appended Schedule!(Clock, 8) beats;
     @appended ubyte porungLine;
+    @AppendedSince(2) EntityRef giver; // the heroic quest giver at the entrance
 
     private int index(uint entry)
     {
@@ -134,12 +135,15 @@ struct ShatteredHalls
 
     void on(ref InstanceContext copy, const ref PlayerEntered e)
     {
-        if (!copy.heroic || sideKnown)
+        if (!copy.heroic || (sideKnown && copy.alive(giver)))
             return;
-        sideKnown = true;
-        hordeSide = copy.horde(e.player);
-        const giver = soldiers[hordeSide ? 0 : 1];
-        copy.summon(hordeSide ? giver.horde : giver.alliance, giver.at);
+        if (!sideKnown)
+        {
+            sideKnown = true;
+            hordeSide = copy.horde(e.player);
+        }
+        const one = soldiers[hordeSide ? 0 : 1];
+        giver = copy.summon(hordeSide ? one.horde : one.alliance, one.at); // (again in a copy loaded anew)
         copy.checkpoint();
     }
 
@@ -165,13 +169,18 @@ struct ShatteredHalls
         {
             const one = soldiers[k + 2];
             prisoners[k] = copy.summon(hordeSide ? one.horde : one.alliance, one.at);
+            if (prisoners[k])
+                copy.checkpointCreature(prisoners[k]);
         }
         executioner = copy.summon(executionerEntry, executionerPlace);
         if (executioner)
+        {
             copy.unitFlags(executioner, UnitFlag.uninteractible | UnitFlag.notAttackable, set: true);
-        debuff(copy, 39288); // Kargath's Executioner (55 minutes)
+            copy.checkpointCreature(executioner);
+        }
+        debuff(copy, 39_288); // Kargath's Executioner (55 minutes)
         if (chiefRef) // "The Alliance dares to intrude this far ...", "Thrall's false Horde dares to intrude ..."
-            copy.sayText(chiefRef, hordeSide ? 13722 : 13721);
+            copy.sayText(chiefRef, hordeSide ? 13_722 : 13_721);
         stage = ExecutionEncounter.firstPrisoner;
         countdownMs = 55 * 60_000;
         beats.after(Clock.count, 1.seconds);
@@ -195,20 +204,21 @@ struct ShatteredHalls
         final switch (stage)
         {
         case ExecutionEncounter.firstPrisoner:
-            if (chiefRef) // "Execute one of the prisoners at once! Slay the dwarf first...", "... Slay the tauren first..."
-                copy.sayText(chiefRef, hordeSide ? 13725 : 13724);
-            debuff(copy, 39289); // Kargath's Executioner (10 minutes)
+            // "Execute one of the prisoners at once! Slay the dwarf first...", "... Slay the tauren first..."
+            if (chiefRef)
+                copy.sayText(chiefRef, hordeSide ? 13_725 : 13_724);
+            debuff(copy, 39_289); // Kargath's Executioner (10 minutes)
             countdownMs = 10 * 60_000;
             break;
         case ExecutionEncounter.officer:
             if (chiefRef) // "It looks like we have a ranking officer among our captives... how amusing. ..."
-                copy.sayText(chiefRef, hordeSide ? 13727 : 13726);
-            debuff(copy, 39290); // Kargath's Executioner (15 minutes)
+                copy.sayText(chiefRef, hordeSide ? 13_727 : 13_726);
+            debuff(copy, 39_290); // Kargath's Executioner (15 minutes)
             countdownMs = 15 * 60_000;
             break;
         case ExecutionEncounter.lastPrisoner:
             if (chiefRef) // "Slay the last prisoner. Maybe our intruders will reconsider their foolish actions now!"
-                copy.sayText(chiefRef, 13728);
+                copy.sayText(chiefRef, 13_728);
             execution = EncounterState.failed;
             break;
         case ExecutionEncounter.over:
@@ -265,10 +275,10 @@ struct ShatteredHalls
         case Clock.count: break;
         case Clock.porungWords:
             static immutable int[4] words = [
-                -1540052, // "Archers, form ranks! On my mark!"
-                -1540053, // "Ready!"
-                -1540054, // "Aim!"
-                -1540055, // "Fire!"
+                -1_540_052, // "Archers, form ranks! On my mark!"
+                -1_540_053, // "Ready!"
+                -1_540_054, // "Aim!"
+                -1_540_055, // "Fire!"
             ];
             if (porungRef)
                 copy.say(porungRef, words[porungLine]);
@@ -277,7 +287,7 @@ struct ShatteredHalls
             if (porungLine == 1)
                 foreach (one; archers)
                     if (one)
-                        copy.castSpell(one, 30952); // Shoot Flame Arrow
+                        copy.castSpell(one, 30_952); // Shoot Flame Arrow
             if (++porungLine < words.length)
                 beats.after(Clock.porungWords, porungLine == 1 ? 4.seconds : 1200.msecs);
             else
@@ -294,9 +304,10 @@ struct ShatteredHalls
             break;
         case Clock.secondZealot: sendZealot(copy); break;
         case Clock.leftArrow, Clock.rightArrow:
-            const one = archers[beat == Clock.leftArrow ? 0 : 1] ? archers[beat == Clock.leftArrow ? 0 : 1] : archers[0];
+            const one = archers[beat == Clock.leftArrow ? 0 : 1] ? archers[beat == Clock.leftArrow ? 0 : 1]
+                : archers[0];
             if (one && copy.alive(one))
-                copy.castSpell(one, 30952); // Shoot Flame Arrow
+                copy.castSpell(one, 30_952); // Shoot Flame Arrow
             beats.after(beat, (15_000 + copy.random(2001)).msecs);
             break;
         }
@@ -314,10 +325,11 @@ struct ShatteredHalls
     }
     void on(ref InstanceContext copy, const ref CreatureLoaded e)
     {
-        if (e.creature.entry == 17301 && copy.heroic)
+        if (e.creature.entry == 17_301 && copy.heroic)
         {
             executioner = e.creature;
-            if (fights[2] == EncounterState.done) copy.unitFlags(executioner, UnitFlag.uninteractible | UnitFlag.notAttackable, false);
+            if (fights[2] == EncounterState.done) copy.unitFlags(executioner,
+                UnitFlag.uninteractible | UnitFlag.notAttackable, set: false);
         }
         if (e.creature.entry == fissure && e.summoned)
         {
@@ -350,13 +362,13 @@ struct ShatteredHalls
     }
     void on(ref InstanceContext copy, Step step)
     {
-        foreach (c; fissures) copy.castSpell(c, 30497);
+        foreach (c; fissures) copy.castSpell(c, 30_497);
         fissures = null;
     }
     void on(ref InstanceContext copy, const ref ObjectLoaded e)
     {
-        if (e.object.entry != 182539 && e.object.entry != 182540) return;
-        doors[e.object.entry - 182539] = e.object;
+        if (e.object.entry != 182_539 && e.object.entry != 182_540) return;
+        doors[e.object.entry - 182_539] = e.object;
         // The entrance also opens with its lock or from the sewers before the kill.
         if (fights[0] == EncounterState.done) copy.door(e.object, true);
     }
@@ -397,7 +409,8 @@ struct ShatteredHalls
         {
             fights[i] = EncounterState.done;
             if (i == 0) foreach (d; doors) copy.door(d, true);
-            if (i == 2 && executioner) copy.unitFlags(executioner, UnitFlag.uninteractible | UnitFlag.notAttackable, false);
+            if (i == 2 && executioner) copy.unitFlags(executioner, UnitFlag.uninteractible | UnitFlag.notAttackable,
+                set: false);
         }
         else if (fights[0] != EncounterState.done && converts.canFind(e.creature))
         {
@@ -447,6 +460,12 @@ struct ShatteredHalls
                 if (i == 0 && fights[i] == EncounterState.failed)
                     foreach (c; converts) copy.respawnCreature(c);
             }
+        countHeld = false; // (his fight does not go on)
+        bool saved = copy.hasSavedCreature(executionerEntry);
+        foreach (one; prisoners)
+            saved |= one && copy.hasSavedCreature(one);
+        if (saved) // the prisoners and their Executioner come back with the first player
+            copy.waitForPlayer();
         copy.checkpoint();
     }
 }
@@ -463,12 +482,12 @@ struct Convert
     }
     void on(ref CreatureContext me, const ref EnteredCombat e)
     {
-        if (me.random(5) == 0) me.sayText(16697 + me.random(7));
+        if (me.random(5) == 0) me.sayText(16_697 + me.random(7));
         steps.after(Step.bleed, 3.seconds);
     }
     void on(ref CreatureContext me, Step step)
     {
-        if (me.inCombat) steps.after(step, me.castSpell(30478) == ActionResult.ok ? 15.seconds : retry);
+        if (me.inCombat) steps.after(step, me.castSpell(30_478) == ActionResult.ok ? 15.seconds : retry);
     }
 }
 
@@ -486,9 +505,9 @@ struct Nethekurse
         dead = 0;
         spinning = started = false;
         me.reactState(Reaction.defensive);
-        me.rooted(false);
-        me.melee(true);
-        me.combatMovement(true);
+        me.rooted(on: false);
+        me.melee(on: true);
+        me.combatMovement(on: true);
         // Dark Spin's health condition is part of this encounter's phase transition.
         me.spellList(uint.max);
     }
@@ -514,13 +533,13 @@ struct Nethekurse
         }
         if (e.id == peonHit)
         {
-            enum lines = [15569u, 15575u, 15573u, 15572u];
+            enum lines = [15_569u, 15_575u, 15_573u, 15_572u];
             me.sayText(lines[me.random(4)]);
             if (!steps.pending(Step.execute)) steps.after(Step.execute, 90.seconds);
         }
         if (e.id == peonDied)
         {
-            enum lines = [15579u, 15584u, 15582u];
+            enum lines = [15_579u, 15_584u, 15_582u];
             me.sayText(lines[me.random(3)]);
             dead = 4 - e.value;
             if (dead == 4) me.reactState(Reaction.aggressive);
@@ -528,7 +547,7 @@ struct Nethekurse
     }
     void on(ref CreatureContext me, const ref EnteredCombat e)
     {
-        me.sayText(dead == 4 ? 15589 : dead ? 15595 : 15594);
+        me.sayText(dead == 4 ? 15_589 : dead ? 15_595 : 15_594);
         heroic = me.askDungeon(heroicMode) != 0;
         steps.clear();
         steps.after(Step.cleave, 5.seconds);
@@ -546,12 +565,12 @@ struct Nethekurse
             return;
         }
         const which = me.random(3);
-        me.sayText([14130u,14132u,14148u][which]);
+        me.sayText([14_130u,14_132u,14_148u][which]);
         const target = peers[me.random(cast(uint)count)];
-        if (which == 0) me.castAs(target, 30735, target, true);
-        else if (which == 1) me.castSpell(30741, target, true);
-        else me.castSpell(30744, target, true);
-        steps.after(step, between(me, 30000, 35000));
+        if (which == 0) me.castAs(target, 30_735, target, triggered: true);
+        else if (which == 1) me.castSpell(30_741, target, triggered: true);
+        else me.castSpell(30_744, target, triggered: true);
+        steps.after(step, between(me, 30_000, 35_000));
     }
     void on(ref CreatureContext me, Step step)
     {
@@ -561,13 +580,16 @@ struct Nethekurse
         {
         case Step.taunt, Step.execute: break;
         case Step.cleave:
-            steps.after(step, me.castSpell(heroic ? 35953 : 30495) == ActionResult.ok ? between(me, 6000, 8500) : retry);
+            steps.after(step, me.castSpell(heroic ? 35_953 : 30_495) == ActionResult.ok ? between(me, 6000, 8500)
+                : retry);
             break;
         case Step.coil:
-            steps.after(step, me.castSpell(30500, me.randomTarget()) == ActionResult.ok ? between(me, 15000, 20000) : retry);
+            steps.after(step, me.castSpell(30_500, me.randomTarget()) == ActionResult.ok ? between(me, 15_000, 20_000)
+                : retry);
             break;
         case Step.fissure:
-            steps.after(step, me.castSpell(30496, me.randomTarget()) == ActionResult.ok ? between(me, 7500, 15000) : retry);
+            steps.after(step, me.castSpell(30_496, me.randomTarget()) == ActionResult.ok ? between(me, 7500, 15_000)
+                : retry);
             break;
         }
     }
@@ -576,15 +598,15 @@ struct Nethekurse
         if (spinning || !e.after || !e.crossed(20)) return;
         spinning = true;
         me.interrupt();
-        me.combatMovement(false);
-        me.rooted(true);
-        me.castSelf(30502, true);
+        me.combatMovement(on: false);
+        me.rooted(on: true);
+        me.castSelf(30_502, triggered: true);
     }
     void on(ref CreatureContext me, const ref KilledUnit e)
     {
-        if (e.victim.isPlayer) me.sayText(16863 + me.random(4));
+        if (e.victim.isPlayer) me.sayText(16_863 + me.random(4));
     }
-    void on(ref CreatureContext me, const ref Died e) { me.sayText(16862); }
+    void on(ref CreatureContext me, const ref Died e) { me.sayText(16_862); }
 }
 
 @creature("mob_omrogg_heads")
@@ -595,13 +617,13 @@ struct TalkingHead
     void on(ref CreatureContext me, const ref Spawned e)
     {
         me.reactState(Reaction.passive);
-        me.melee(false);
+        me.melee(on: false);
     }
     void on(ref CreatureContext me, const ref Signal e)
     {
         if (e.id == rightHead) steps.after(Step.lastLine, 2.seconds);
     }
-    void on(ref CreatureContext me, Step step) { me.sayText(16925); me.despawn(3000); }
+    void on(ref CreatureContext me, Step step) { me.sayText(16_925); me.despawn(3000); }
 }
 
 @creature("boss_warbringer_omrogg")
@@ -624,8 +646,8 @@ struct Omrogg
         left = me.summon(leftHead, at);
         right = me.summon(rightHead, at);
         const line = me.random(3);
-        me.sayAs(left, [14046u,14048u,19842u][line]);
-        reply = [14047u,16916u,16919u][line];
+        me.sayAs(left, [14_046u,14_048u,19_842u][line]);
+        reply = [14_047u,16_916u,16_919u][line];
         reversed = false;
         retort = 0;
         steps.after(Step.reply, 2500.msecs);
@@ -643,9 +665,9 @@ struct Omrogg
         me.attack(other);
         const line = me.random(4);
         reversed = line == 1;
-        me.sayAs(reversed ? right : left, [16898u,16901u,16895u,14043u][line]);
-        reply = [16899u,16902u,16896u,14044u][line];
-        retort = [16900u,16903u,16917u,14045u][line];
+        me.sayAs(reversed ? right : left, [16_898u,16_901u,16_895u,14_043u][line]);
+        reply = [16_899u,16_902u,16_896u,14_044u][line];
+        retort = [16_900u,16_903u,16_917u,14_045u][line];
         steps.after(Step.reply, 2500.msecs);
     }
     void on(ref CreatureContext me, Step step)
@@ -654,8 +676,8 @@ struct Omrogg
         final switch (step)
         {
         case Step.maul:
-            if (me.castSelf(heroic ? 36056 : 30598) != ActionResult.ok) { steps.after(step, retry); break; }
-            me.sayText(16402);
+            if (me.castSelf(heroic ? 36_056 : 30_598) != ActionResult.ok) { steps.after(step, retry); break; }
+            me.sayText(16_402);
             secondBlast = false;
             // Build 8606 has an 18-second periodic trigger on Maul. The server-only
             // child 30620 has no client row. Period guides report a second wave shortly after.
@@ -663,34 +685,34 @@ struct Omrogg
             steps.after(step, 40.seconds);
             break;
         case Step.blast:
-            if (me.castSelf(30600) != ActionResult.ok) { steps.after(step, retry); break; }
+            if (me.castSelf(30_600) != ActionResult.ok) { steps.after(step, retry); break; }
             // Five seconds between waves is an OregonCore estimate.
             if (!secondBlast) { secondBlast = true; steps.after(step, 5.seconds); }
             break;
         case Step.change:
-            if (me.castSelf(30618) != ActionResult.ok) { steps.after(step, retry); break; }
+            if (me.castSelf(30_618) != ActionResult.ok) { steps.after(step, retry); break; }
             tradeTargets(me);
-            steps.after(step, between(me, 25000, 40000));
+            steps.after(step, between(me, 25_000, 40_000));
             break;
         case Step.fear:
-            steps.after(step, me.castSelf(30584) == ActionResult.ok ? between(me, 15000, 35000) : retry);
+            steps.after(step, me.castSelf(30_584) == ActionResult.ok ? between(me, 15_000, 35_000) : retry);
             break;
         case Step.clap:
-            steps.after(step, me.castSelf(30633) == ActionResult.ok ? between(me, 15000, 30000) : retry);
+            steps.after(step, me.castSelf(30_633) == ActionResult.ok ? between(me, 15_000, 30_000) : retry);
             break;
         case Step.reply:
             me.sayAs(reversed ? left : right, reply);
             if (retort) steps.after(Step.retort, 2500.msecs);
             break;
         case Step.retort: me.sayAs(reversed ? right : left, retort); break;
-        case Step.slayReply: me.sayAs(right, 16923); break;
+        case Step.slayReply: me.sayAs(right, 16_923); break;
         }
     }
     void on(ref CreatureContext me, const ref KilledUnit e)
     {
         if (!e.victim.isPlayer) return;
-        if (me.random(2)) me.sayAs(right, 16921);
-        else { me.sayAs(left, 16922); steps.after(Step.slayReply, 2500.msecs); }
+        if (me.random(2)) me.sayAs(right, 16_921);
+        else { me.sayAs(left, 16_922); steps.after(Step.slayReply, 2500.msecs); }
     }
     void on(ref CreatureContext me, const ref Evaded e)
     {
@@ -701,7 +723,7 @@ struct Omrogg
     void on(ref CreatureContext me, const ref Died e)
     {
         steps.clear();
-        me.sayAs(left, 16924);
+        me.sayAs(left, 16_924);
         me.despawn(left, 3000);
         me.signal(right, rightHead);
     }
@@ -732,8 +754,8 @@ struct Bladefist
     void on(ref CreatureContext me, const ref EnteredCombat e)
     {
         heroic = me.askDungeon(heroicMode) != 0;
-        me.castSelf(19818, true);
-        me.sayText([17614u,17616u,17617u][me.random(3)]);
+        me.castSelf(19_818, triggered: true);
+        me.sayText([17_614u,17_616u,17_617u][me.random(3)]);
         steps.after(Step.assassins, 5.seconds);
         steps.after(Step.guards, 30.seconds);
         steps.after(Step.dance, tuned!BladefistNumbers.firstDance);
@@ -746,8 +768,8 @@ struct Bladefist
         if (!count) { steps.after(Step.dance, 1.seconds); return; }
         points = targets[0 .. count].dup;
         strikes = 0;
-        me.melee(false);
-        me.combatMovement(false);
+        me.melee(on: false);
+        me.combatMovement(on: false);
         steps.after(Step.charge, 0.msecs);
     }
     private void chargePoint(ref CreatureContext me)
@@ -760,7 +782,7 @@ struct Bladefist
         Location at;
         if (me.locationOf(destination, at))
         {
-            if (me.castSpell(30751, destination, true) != ActionResult.ok)
+            if (me.castSpell(30_751, destination, triggered: true) != ActionResult.ok)
                 me.moveNow(at, 1);
             steps.after(Step.strike, 400.msecs);
         }
@@ -768,20 +790,21 @@ struct Bladefist
     }
     private void nextPoint(ref CreatureContext me)
     {
-        if (++strikes < tuned!BladefistNumbers.dancePoints && points.length) { steps.after(Step.charge, 500.msecs); return; }
-        me.combatMovement(true);
-        me.melee(true);
+        if (++strikes < tuned!BladefistNumbers.dancePoints
+            && points.length) { steps.after(Step.charge, 500.msecs); return; }
+        me.combatMovement(on: true);
+        me.melee(on: true);
         if (heroic)
-            if (auto target = me.selectTarget(Pick.farthest, PickFilter.player)) me.castSpell(25821, target);
+            if (auto target = me.selectTarget(Pick.farthest, PickFilter.player)) me.castSpell(25_821, target);
         steps.after(Step.dance, tuned!BladefistNumbers.danceEvery);
     }
     private void sendGuard(ref CreatureContext me)
     {
-        enum guards = [17621u, 17622u, 17623u];
-        auto portal = me.creatureNearby(17611, 150);
+        enum guards = [17_621u, 17_622u, 17_623u];
+        auto portal = me.creatureNearby(17_611, 150);
         Location at;
         if (!me.locationOf(portal, at)) at = Location(337, -84, 2);
-        if (auto guard = me.summon(guards[me.random(3)], at, 24000, me.randomTarget())) adds ~= guard;
+        if (auto guard = me.summon(guards[me.random(3)], at, 24_000, me.randomTarget())) adds ~= guard;
         steps.after(Step.guards, guardInterval.seconds);
         // Period runs record increasingly frequent guards; the ramp's ends are estimates.
         if (guardInterval > tuned!BladefistNumbers.lastGuardSeconds) --guardInterval;
@@ -795,7 +818,7 @@ struct Bladefist
         case Step.charge: chargePoint(me); break;
         case Step.strike:
             if (me.moving && me.distanceTo(destination) > 5) { steps.after(step, 100.msecs); break; }
-            me.castSelf(30739, true);
+            me.castSelf(30_739, triggered: true);
             nextPoint(me);
             break;
         case Step.guards: sendGuard(me); break;
@@ -817,14 +840,14 @@ struct Bladefist
         const retiring = adds;
         adds = points = null;
         foreach (c; retiring) me.despawn(c);
-        me.combatMovement(true);
-        me.melee(true);
+        me.combatMovement(on: true);
+        me.melee(on: true);
     }
-    void on(ref CreatureContext me, const ref Evaded e) { finish(me); me.sayText(18367); }
-    void on(ref CreatureContext me, const ref Died e) { finish(me); me.sayText(17621); }
+    void on(ref CreatureContext me, const ref Evaded e) { finish(me); me.sayText(18_367); }
+    void on(ref CreatureContext me, const ref Died e) { finish(me); me.sayText(17_621); }
     void on(ref CreatureContext me, const ref KilledUnit e)
     {
-        if (e.victim.isPlayer) me.sayText(17619 + me.random(2));
+        if (e.victim.isPlayer) me.sayText(17_619 + me.random(2));
     }
 }
 
@@ -953,8 +976,8 @@ struct Gladiator
 
     private void doubleAttack(ref CreatureContext me)
     {
-        if (!me.hasAura(me.self, 19818))
-            me.castSelf(19818, triggered: true); // Double Attack
+        if (!me.hasAura(me.self, 19_818))
+            me.castSelf(19_818, triggered: true); // Double Attack
     }
 
     /// Back to its own faction, the partner off its list.
@@ -1009,8 +1032,9 @@ struct Gladiator
 struct Legionnaire
 {
     static immutable Ability[] abilities = [
-        { label: "discipline", spell: 30472, aim: Aim.self, first: span(0, 5000), every: span(240_000) },
-        { label: "pummel", spell: 15615, aim: Aim.randomPlayer, first: span(10_000, 15_000), every: span(10_000, 15_000),
+        { label: "discipline", spell: 30_472, aim: Aim.self, first: span(0, 5000), every: span(240_000) },
+        { label: "pummel", spell: 15_615, aim: Aim.randomPlayer, first: span(10_000, 15_000),
+            every: span(10_000, 15_000),
           when: When(Who.target, UnitTest(33, 5, 0)) }, // a player casting
     ];
     Abilities!abilities casts;
@@ -1040,9 +1064,9 @@ struct Legionnaire
             return;
         if (!waiting && !reinforcement)
             callFelOrc(me);
-        if (me.inCombat && me.victim && !me.hasAura(me.self, 30485))
+        if (me.inCombat && me.victim && !me.hasAura(me.self, 30_485))
         {
-            me.castSelf(30485); // Enrage
+            me.castSelf(30_485); // Enrage
             me.sayText(1151); // "%s goes into a rage after seeing a friend fall in battle!"
         }
     }
@@ -1103,7 +1127,7 @@ struct Scout
         if (running)
             return;
         running = true;
-        me.say(-1540051); // "Invaders have breached the defenses!"
+        me.say(-1_540_051); // "Invaders have breached the defenses!"
         me.combatMovement(on: false);
         next(me, 0);
     }

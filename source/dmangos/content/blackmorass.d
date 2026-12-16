@@ -30,15 +30,15 @@ import dmangos.scripting;
 
 private enum : uint
 {
-    medivh = 15608, saat = 20201, timeRift = 17838, aeonus = 17881, deja = 17879, temporus = 17880,
-    infiniteChronoLord = 21697, infiniteTimereaver = 21698, whelp = 21818,
-    darkPortal = 185103,
-    openingTheDarkPortal = 10297, theMastersTouch = 9836,
+    medivh = 15_608, saat = 20_201, timeRift = 17_838, aeonus = 17_881, deja = 17_879, temporus = 17_880,
+    infiniteChronoLord = 21_697, infiniteTimereaver = 21_698, whelp = 21_818,
+    darkPortal = 185_103,
+    openingTheDarkPortal = 10_297, theMastersTouch = 9836,
     eventShown = 2541, shieldState = 2540, riftState = 2784, // the event's frame (world states)
 }
 private enum : uint
 {
-    medivhChannel = 31556, riftChannel = 31387, corrupt = 31326, corruptAeonus = 37853, demonicRunes = 32570,
+    medivhChannel = 31_556, riftChannel = 31_387, corrupt = 31_326, corruptAeonus = 37_853, demonicRunes = 32_570,
 }
 private enum Tag atMedivh = tag!"blackmorass.at_medivh", atEntrance = tag!"blackmorass.at_entrance",
     credit = tag!"blackmorass.credit", questGiver = tag!"blackmorass.quest_giver", slain = tag!"blackmorass.slain";
@@ -49,8 +49,8 @@ private immutable Location[4] riftPlaces = [Location(-2030.832, 7024.944, 23.071
     Location(-1930.911, 7183.597, 23.00764, 3.595378)];
 
 /// What a rift sends, in turn: before the sixth rift, until the twelfth, after it (0: the cycle is three long).
-private immutable uint[4][3] waveCycles = [[17835, whelp, 17892, 0], [18994, 17892, whelp, 17835],
-    [18994, 18995, 17892, 17835]];
+private immutable uint[4][3] waveCycles = [[17_835, whelp, 17_892, 0], [18_994, 17_892, whelp, 17_835],
+    [18_994, 18_995, 17_892, 17_835]];
 
 /// An open rift: its keeper, which rift it was (1-18), and its next creature.
 private struct OpenRift
@@ -86,6 +86,11 @@ struct BlackMorass
             portal = EncounterState.done;
         else if (portal == EncounterState.inProgress)
             portal = EncounterState.notStarted;
+        if (portal != EncounterState.done)
+        {
+            steps.clear();
+            copy.respawnKilled(medivh); // (lost, he was to come back by a step that knew him)
+        }
     }
 
     void on(ref InstanceContext copy, const ref CreatureLoaded e)
@@ -105,7 +110,7 @@ struct BlackMorass
         if (e.id == atEntrance && !welcomed && sentinel)
         {
             welcomed = true;
-            copy.say(sentinel, -1269019); // "Stop! Do not go any further, mortal."
+            copy.say(sentinel, -1_269_019); // "Stop! Do not go any further, mortal."
         }
         else if (e.id == atMedivh && (portal == EncounterState.notStarted || portal == EncounterState.failed)
                 && keeperOfMedivh && copy.alive(keeperOfMedivh))
@@ -120,7 +125,7 @@ struct BlackMorass
         lastPlace = uint.max;
         open = null;
         corrupters = null;
-        copy.say(keeperOfMedivh, -1269020); // "The time has come! Gul'dan, order your warlocks..."
+        copy.say(keeperOfMedivh, -1_269_020); // "The time has come! Gul'dan, order your warlocks..."
         copy.castSpell(keeperOfMedivh, medivhChannel);
         copy.worldState(eventShown, 1);
         copy.worldState(shieldState, shield);
@@ -142,7 +147,7 @@ struct BlackMorass
                 openRift(copy);
             break;
         case Step.win:
-            copy.say(keeperOfMedivh, -1269026); // "I am grateful for your aid, champions."
+            copy.say(keeperOfMedivh, -1_269_026); // "I am grateful for your aid, champions."
             copy.respawnObject(darkPortal, 7 * 24 * 3600);
             steps.after(Step.questGiver, 16_700.msecs);
             break;
@@ -174,14 +179,14 @@ struct BlackMorass
         auto keeper = copy.summon(keeperEntry, ahead(at, 5));
         if (keeperEntry == aeonus)
         {
-            copy.say(keeper, -1269012); // "The time has come to shatter this clockwork universe forever!"
+            copy.say(keeper, -1_269_012); // "The time has come to shatter this clockwork universe forever!"
             corrupters ~= Corrupter(keeper);
             return; // Aeonus's rift sends nothing; no rift after his
         }
         if (keeperEntry == deja)
-            copy.say(keeper, -1269006);
+            copy.say(keeper, -1_269_006);
         else if (keeperEntry == temporus)
-            copy.say(keeper, -1269000);
+            copy.say(keeper, -1_269_000);
         copy.castSpell(rift, riftChannel, keeper);
         open ~= OpenRift(rift, keeper, cast(ubyte) rifts, 0, 15_000);
         if (rifts != 6 && rifts != 12) // a boss's rift waits for its death
@@ -196,7 +201,7 @@ struct BlackMorass
         case 12: return copy.heroic && temporusDied ? infiniteTimereaver : temporus;
         case 18: return aeonus;
         default:
-            static immutable uint[4] keepers = [17839, 21140, 21104, 21148]; // Rift Lords and Rift Keepers
+            static immutable uint[4] keepers = [17_839, 21_140, 21_104, 21_148]; // Rift Lords and Rift Keepers
             return keepers[copy.random(4)];
         }
     }
@@ -231,10 +236,11 @@ struct BlackMorass
         shield = lost >= shield ? 0 : shield - lost;
         copy.worldState(shieldState, shield);
         while (weakCalls < 3 && shield < 100 - 25 * (weakCalls + 1))
-            copy.say(keeperOfMedivh, -1269022 - cast(int) weakCalls++); // 75, 50, 25: "Champions! My shield grows weak!"
+            // 75, 50, 25: "Champions! My shield grows weak!"
+            copy.say(keeperOfMedivh, -1_269_022 - cast(int) weakCalls++);
         if (shield == 0)
         {
-            copy.say(keeperOfMedivh, -1269025); // "No! Damn this feeble, mortal coil!"
+            copy.say(keeperOfMedivh, -1_269_025); // "No! Damn this feeble, mortal coil!"
             copy.signal(keeperOfMedivh, slain);
         }
     }
@@ -248,14 +254,15 @@ struct BlackMorass
         uint entry = waveCycles[cycle][r.sent++];
         // Each but the whelp has a second kind of the same (CMaNGOS: two summoning spells, at random).
         if (entry != whelp && copy.random(2))
-            entry = entry == 17835 ? 21137 : entry == 17892 ? 21136 : entry == 18994 ? 21138 : 21139;
+            entry = entry == 17_835 ? 21_137 : entry == 17_892 ? 21_136 : entry == 18_994 ? 21_138 : 21_139;
         Location at;
         if (!copy.locationOf(r.rift, at))
             return;
         foreach (i; 0 .. entry == whelp ? 3 : 1)
         {
             const angle = copy.random(628) / 100.0f;
-            auto spawned = copy.summon(entry, Location(at.x + 4 * cos(angle), at.y + 4 * sin(angle), at.z, at.orientation));
+            auto spawned = copy.summon(entry,
+                Location(at.x + 4 * cos(angle), at.y + 4 * sin(angle), at.z, at.orientation));
             if (spawned)
                 corrupters ~= Corrupter(spawned);
         }
@@ -488,7 +495,8 @@ unittest
     copy.raise(CreatureLoaded(creatureRef(medivh)));
     copy.raise(Signal(playerRef, atMedivh));
     assert(copy.host.done("say 15608 -1269020") && copy.host.done("cast 15608 31556"), "Medivh begins");
-    assert(copy.host.done("world state 2541 1") && copy.host.done("world state 2540 100") && copy.host.done("world state 2784 0"));
+    assert(copy.host.done("world state 2541 1") && copy.host.done("world state 2540 100")
+        && copy.host.done("world state 2784 0"));
 
     // Everything stands at the origin, beside Medivh, and fights nobody: what comes corrupts at once.
     copy.host.fought = EntityRef.init;
@@ -500,7 +508,7 @@ unittest
     copy.run(3000);
     assert(copy.host.done("world state 2540 99"), "a point of shield in 3 seconds");
 
-    copy.raise(CreatureDied(creatureRef(17839, 1002)));
+    copy.raise(CreatureDied(creatureRef(17_839, 1002)));
     assert(copy.host.done("despawn 17838"));
     copy.run(3000);
     assert(copy.host.done("world state 2784 2"), "the keeper dead: the next rift in 3 seconds");

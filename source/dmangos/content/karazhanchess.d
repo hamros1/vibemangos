@@ -39,19 +39,19 @@ import dmangos.scripting;
 
 private enum : uint
 {
-    echoOfMedivh = 16816, squareWhite = 17208, squareBlack = 17305, sideStalker = 22519, statusBar = 22520,
-    victoryController = 22524, victoryTool = 22523, furyVisual = 22521, dustCoveredChest = 185119,
-    footman = 17211, charger = 21664, cleric = 21682, conjurer = 21683, chessElemental = 21160, llane = 21684,
-    grunt = 17469, wolf = 21748, necrolyte = 21747, warlock = 21750, daemon = 21726, blackhand = 21752,
+    echoOfMedivh = 16_816, squareWhite = 17_208, squareBlack = 17_305, sideStalker = 22_519, statusBar = 22_520,
+    victoryController = 22_524, victoryTool = 22_523, furyVisual = 22_521, dustCoveredChest = 185_119,
+    footman = 17_211, charger = 21_664, cleric = 21_682, conjurer = 21_683, chessElemental = 21_160, llane = 21_684,
+    grunt = 17_469, wolf = 21_748, necrolyte = 21_747, warlock = 21_750, daemon = 21_726, blackhand = 21_752,
 }
 
 private enum : uint
 {
-    controlPiece = 30019, inGame = 30532, recentlyInGame = 30529, chessMove = 30012, moveToSquare = 30253,
-    moveCooldown = 30543, moveMarker = 32261, disableSquare = 32745, squareUsed = 39400, changeFacing = 30284,
-    faceSquare = 30270, attackTimer = 32226, takeAction = 32225, meleeDamage = 32247, gameOver = 39401,
-    clearBoard = 37366, boardVisual = 39390, victoryVisual = 39395, handOfMedivh = 39339, furyAura = 39383,
-    burningFlames = 39384, furyOnHorde = 39343, furyOnAlliance = 39345,
+    controlPiece = 30_019, inGame = 30_532, recentlyInGame = 30_529, chessMove = 30_012, moveToSquare = 30_253,
+    moveCooldown = 30_543, moveMarker = 32_261, disableSquare = 32_745, squareUsed = 39_400, changeFacing = 30_284,
+    faceSquare = 30_270, attackTimer = 32_226, takeAction = 32_225, meleeDamage = 32_247, gameOver = 39_401,
+    clearBoard = 37_366, boardVisual = 39_390, victoryVisual = 39_395, handOfMedivh = 39_339, furyAura = 39_383,
+    burningFlames = 39_384, furyOnHorde = 39_343, furyOnAlliance = 39_345,
 }
 
 /// The pieces of each side, pawn, knight, bishop, queen, rook, king.
@@ -111,21 +111,24 @@ private struct Ways
 }
 
 private immutable Ways[12] allWays = [
-    { footman, 32227, 39350, 8952, "Control Human Footman", { 37406, 8, narrow: true }, { 37414, 8 } },
-    { charger, 37143, 39352, 10414, "Control Human Charger", { 37453, 8, narrow: true }, { 37498, 10, narrow: true } },
-    { cleric, 37147, 39353, 10416, "Control Human Cleric", { 37455, 25, aimed: true, friendly: true, every: 20000 },
-      { 37459, 18, narrow: true } },
-    { conjurer, 37149, 39355, 10417, "Control Human Conjurer", { 37462, 20, aimed: true },
-      { 37465, 25, aimed: true, every: 15000 } },
-    { chessElemental, 37142, 39354, 10413, "Control Conjured Water Elemental", { 37427, 9 }, { 37432, 9 } },
-    { llane, 37150, 39356, 10418, "Control King Llane", { 37471, 20, every: 15000 }, { 37474, 10 } },
-    { grunt, 32228, 39357, 10425, "Control Orc Grunt", { 37413, 8, narrow: true }, { 37416, 8 } },
-    { wolf, 37339, 39358, 10439, "Control Orc Wolf", { 37454, 8, narrow: true }, { 37502, 10, narrow: true } },
-    { necrolyte, 37337, 39359, 10434, "Control Orc Necrolyte", { 37456, 25, aimed: true, friendly: true },
-      { 37461, 18, narrow: true } },
-    { warlock, 37345, 39361, 10440, "Control Orc Warlock", { 37463, 20, aimed: true }, { 37469, 25, aimed: true } },
-    { daemon, 37220, 39360, 10426, "Control Summoned Daemon", { 37428, 9 }, { 37434, 9 } },
-    { blackhand, 37348, 39362, 10442, "Control Warchief Blackhand", { 37472, 20, every: 15000 }, { 37476, 10 } },
+    { footman, 32_227, 39_350, 8952, "Control Human Footman", { 37_406, 8, narrow: true }, { 37_414, 8 } },
+    { charger, 37_143, 39_352, 10_414, "Control Human Charger", { 37_453, 8, narrow: true },
+        { 37_498, 10, narrow: true } },
+    { cleric, 37_147, 39_353, 10_416, "Control Human Cleric",
+        { 37_455, 25, aimed: true, friendly: true, every: 20_000 },
+      { 37_459, 18, narrow: true } },
+    { conjurer, 37_149, 39_355, 10_417, "Control Human Conjurer", { 37_462, 20, aimed: true },
+      { 37_465, 25, aimed: true, every: 15_000 } },
+    { chessElemental, 37_142, 39_354, 10_413, "Control Conjured Water Elemental", { 37_427, 9 }, { 37_432, 9 } },
+    { llane, 37_150, 39_356, 10_418, "Control King Llane", { 37_471, 20, every: 15_000 }, { 37_474, 10 } },
+    { grunt, 32_228, 39_357, 10_425, "Control Orc Grunt", { 37_413, 8, narrow: true }, { 37_416, 8 } },
+    { wolf, 37_339, 39_358, 10_439, "Control Orc Wolf", { 37_454, 8, narrow: true }, { 37_502, 10, narrow: true } },
+    { necrolyte, 37_337, 39_359, 10_434, "Control Orc Necrolyte", { 37_456, 25, aimed: true, friendly: true },
+      { 37_461, 18, narrow: true } },
+    { warlock, 37_345, 39_361, 10_440, "Control Orc Warlock", { 37_463, 20, aimed: true },
+        { 37_469, 25, aimed: true } },
+    { daemon, 37_220, 39_360, 10_426, "Control Summoned Daemon", { 37_428, 9 }, { 37_434, 9 } },
+    { blackhand, 37_348, 39_362, 10_442, "Control Warchief Blackhand", { 37_472, 20, every: 15_000 }, { 37_476, 10 } },
 ];
 
 private ref immutable(Ways) waysOf(uint entry)
@@ -148,11 +151,11 @@ private bool ahead(Location from, Location at, float arc)
 }
 
 // Medivh's words for a piece lost: the players' (first) or his own; a pawn's are one of three.
-private immutable uint[2][5] lostSounds = [[10339, 10342], [10349, 10350], [10347, 10348], [10351, 10352],
-    [10345, 10346]];
+private immutable uint[2][5] lostSounds = [[10_339, 10_342], [10_349, 10_350], [10_347, 10_348], [10_351, 10_352],
+    [10_345, 10_346]];
 private enum : uint
 {
-    checkPlayers = 10353, checkMedivh = 10354, winPlayers = 10355, winMedivh = 10356, gameBegins = 10338,
+    checkPlayers = 10_353, checkMedivh = 10_354, winPlayers = 10_355, winMedivh = 10_356, gameBegins = 10_338,
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -640,18 +643,23 @@ struct ChessPiece
         me.despawn(10_000);
     }
 
+    /// Whether a player may take it now: a king begins a game, the others follow in it.
+    private bool free(ref CreatureContext me)
+    {
+        const state = me.askDungeon(chessState), mine = me.askDungeon(chessSide) == sideOf(me.self.entry);
+        return kindOf(me.self.entry) == Kind.king
+            ? (state == EncounterState.notStarted && mine) || me.askDungeon(chessFriendly) != 0
+            : (state == EncounterState.inProgress && mine) || state == EncounterState.special;
+    }
+
     void on(ref CreatureContext me, const ref GossipHello e)
     {
         me.consume();
         if (me.hasAura(e.player, recentlyInGame) || me.hasAura(me.self, controlPiece))
             return;
         const ways = waysOf(me.self.entry);
-        const state = me.askDungeon(chessState), mine = me.askDungeon(chessSide) == sideOf(me.self.entry);
-        const may = kindOf(me.self.entry) == Kind.king
-            ? (state == EncounterState.notStarted && mine) || me.askDungeon(chessFriendly) != 0
-            : (state == EncounterState.inProgress && mine) || state == EncounterState.special;
         GossipMenu menu;
-        if (may)
+        if (free(me))
             menu.add(GossipIcon.chat, ways.control, 1);
         me.sendGossip(e.player, ways.text, menu, withQuests: false);
     }
@@ -660,8 +668,8 @@ struct ChessPiece
     {
         me.consume();
         me.closeGossip(e.player);
-        if (e.action != 1 || me.hasAura(me.self, controlPiece))
-            return;
+        if (e.action != 1 || me.hasAura(me.self, controlPiece) || me.hasAura(e.player, recentlyInGame) || !free(me))
+            return; // (the game may have ended with the menu open)
         me.castAs(e.player, inGame, e.player, triggered: true);
         me.castAs(e.player, controlPiece, me.self, triggered: true);
         me.signalDungeon(chessTaken);
@@ -769,7 +777,7 @@ struct EchoOfMedivh
     void on(ref CreatureContext me, Step step)
     {
         me.signalDungeon(chessCheat, me.random(2));
-        static immutable uint[3] cheats = [10357, 10358, 10359];
+        static immutable uint[3] cheats = [10_357, 10_358, 10_359];
         me.playSound(cheats[me.random(3)]);
         me.say(-1_532_132); // "Echo of Medivh cheats!"
     }
@@ -824,7 +832,7 @@ struct ChessMove
 
 /// A player's piece's Move (37144 knight, 37146 pawn, 37148 queen, 37151 rook, 37152 bishop, 37153 king): at the
 /// free square nearest where the player pointed, the piece's Move.
-@spell("spell_chess_player_move") @spellIds(37144, 37146, 37148, 37151, 37152, 37153)
+@spell("spell_chess_player_move") @spellIds(37_144, 37_146, 37_148, 37_151, 37_152, 37_153)
 struct ChessPlayerMove
 {
     void on(ref SpellContext it, const ref TargetChecked e)
@@ -889,8 +897,9 @@ struct ChessTakeAction
 }
 
 /// A piece's melee action (one each): its Melee Attack at the enemy before it.
-@spell("spell_chess_melee_action") @spellIds(32227, 37142, 37143, 37147, 37149, 37150, 32228, 37220, 37337, 37339,
-    37345, 37348)
+@spell("spell_chess_melee_action") @spellIds(32_227, 37_142, 37_143, 37_147, 37_149, 37_150, 32_228, 37_220, 37_337,
+    37_339,
+    37_345, 37_348)
 struct ChessMeleeAction
 {
     void on(ref SpellContext it, const ref EffectHit e) { it.castSpell(e.caster, meleeDamage, e.target); }
@@ -918,7 +927,7 @@ unittest
 {
     assert(sideOf(llane) == 1 && sideOf(blackhand) == 2 && sideOf(sideStalker) == 0);
     assert(kindOf(warlock) == Kind.queen && kindOf(chessElemental) == Kind.rook);
-    assert(waysOf(necrolyte).first.spell == 37456 && waysOf(daemon).melee == 37220);
+    assert(waysOf(necrolyte).first.spell == 37_456 && waysOf(daemon).melee == 37_220);
     const facingEast = Location(0, 0, 0, 0);
     assert(ahead(facingEast, Location(5, 0.3, 0), PI / 12));
     assert(!ahead(facingEast, Location(5, 3, 0), PI / 12));

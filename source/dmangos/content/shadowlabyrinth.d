@@ -9,8 +9,10 @@ import dmangos.scripting;
 import dmangos.scripting.encounter : where, retry;
 import dmangos.scripting.phases : noMoves;
 
-private enum : uint { hellmaw = 18731, blackheart = 18667, vorpil = 18732, ritualist = 18794, portal = 19224, traveler = 19226 }
-private enum uint murmur = 18708;
+private enum
+    : uint { hellmaw = 18_731, blackheart = 18_667, vorpil = 18_732, ritualist = 18_794, portal = 19_224,
+    traveler = 19_226 }
+private enum uint murmur = 18_708;
 private enum bosses = [hellmaw, blackheart, vorpil, murmur];
 private enum Tag released = tag!"shadowlabyrinth.hellmaw_released";
 private enum Tag checkChains = tag!"shadowlabyrinth.check_chains";
@@ -18,7 +20,7 @@ private enum Tag incitePlayer = tag!"shadowlabyrinth.incite_player";
 private enum Tag murmurPlaced = tag!"shadowlabyrinth.murmur_placed";
 private enum Tag murmurHallOpen = tag!"shadowlabyrinth.murmur_hall_open";
 private enum Tag gatherAtTouch = tag!"shadowlabyrinth.gather_at_touch";
-private enum : uint { refectory = 183296, screamingHall = 183295 }
+private enum : uint { refectory = 183_296, screamingHall = 183_295 }
 
 @instance("instance_shadow_labyrinth")
 struct Labyrinth
@@ -71,7 +73,7 @@ struct Labyrinth
         if (e.summoned && (id == portal || id == traveler))
         {
             voids ~= e.creature;
-            if (id == portal) c.castSpell(e.creature, 33569, e.creature, true);
+            if (id == portal) c.castSpell(e.creature, 33_569, e.creature, triggered: true);
         }
     }
     void on(ref InstanceContext c, const ref CreatureDied e)
@@ -103,7 +105,10 @@ struct Labyrinth
             c.checkpoint();
         }
     }
-    void on(ref InstanceContext c, const ref CreatureEngaged e) { state(c, e.creature.entry, EncounterState.inProgress); }
+    void on(ref InstanceContext c, const ref CreatureEngaged e)
+    {
+        state(c, e.creature.entry, EncounterState.inProgress);
+    }
     void on(ref InstanceContext c, const ref CreatureEvaded e) { state(c, e.creature.entry, EncounterState.failed); }
     void on(ref InstanceContext c, const ref Restored e)
     {
@@ -126,7 +131,7 @@ struct Ambassador
     {
         me.reactState(Reaction.passive);
         me.unitFlags(UnitFlag.immuneToPlayer | UnitFlag.immuneToNpc);
-        me.castSelf(30231, true);
+        me.castSelf(30_231, triggered: true);
         steps.after(Step.chains, 100.msecs);
     }
     void on(ref CreatureContext me, const ref Signal e)
@@ -139,17 +144,23 @@ struct Ambassador
     }
     void on(ref CreatureContext me, Entered!(Phase.free) e)
     {
-        me.removeAura(me.self, 30231);
-        me.unitFlags(UnitFlag.immuneToPlayer | UnitFlag.immuneToNpc, false);
+        me.removeAura(me.self, 30_231);
+        me.unitFlags(UnitFlag.immuneToPlayer | UnitFlag.immuneToNpc, set: false);
         me.reactState(Reaction.aggressive);
         me.walkPath(0);
     }
-    void on(ref CreatureContext me, const ref EnteredCombat e) { me.sayText([17860u, 17861u, 17863u][me.random(3)]); }
-    void on(ref CreatureContext me, const ref KilledUnit e) { if (e.victim.isPlayer) me.sayText(17864 + me.random(2)); }
-    void on(ref CreatureContext me, const ref Died e) { me.sayText(17866); }
+    void on(ref CreatureContext me, const ref EnteredCombat e)
+    {
+        me.sayText([17_860u, 17_861u, 17_863u][me.random(3)]);
+    }
+    void on(ref CreatureContext me, const ref KilledUnit e)
+    {
+        if (e.victim.isPlayer) me.sayText(17_864 + me.random(2));
+    }
+    void on(ref CreatureContext me, const ref Died e) { me.sayText(17_866); }
 }
 
-@spell("spell_incite_chaos") @spellIds(33676)
+@spell("spell_incite_chaos") @spellIds(33_676)
 struct InciteChaos
 {
     void on(ref SpellContext it, const ref EffectHit e)
@@ -168,19 +179,20 @@ struct Blackheart
     Schedule!Step steps;
     EntityRef[5] controllers, victims;
 
-    void on(ref CreatureContext me, const ref EnteredCombat e) { me.sayText(me.random(2) ? 17563 : 17565); }
+    void on(ref CreatureContext me, const ref EnteredCombat e) { me.sayText(me.random(2) ? 17_563 : 17_565); }
     void on(ref CreatureContext me, const ref CreatureCastFinished e)
     {
-        if (e.spell == 33707) me.resetThreat();
-        if (e.spell == 33676) phase.go(this, me, Phase.inciting);
+        if (e.spell == 33_707) me.resetThreat();
+        if (e.spell == 33_676) phase.go(this, me, Phase.inciting);
     }
     void on(ref CreatureContext me, Entered!(Phase.inciting) e)
     {
-        me.sayText(16433);
+        me.sayText(16_433);
         me.pauseSpellList(true);
-        me.melee(false);
-        me.combatMovement(false);
+        me.melee(on: false);
+        me.combatMovement(on: false);
         me.resetThreat();
+        me.holdCombat(on: true); // the charmed are no enemies of his: none may be left to fight
         steps.after(Step.release, 15.seconds); // Incite Chaos Charm, SpellDuration.dbc.
     }
     void on(ref CreatureContext me, const ref Signal e)
@@ -192,11 +204,11 @@ struct Blackheart
             if (victims[i] == target) return;
             if (controller) continue;
             // Each invisible Inciter has a different hostile faction in creature_def.
-            controller = me.summon(19300 + cast(uint)i, where(me, target));
+            controller = me.summon(19_300 + cast(uint)i, where(me, target));
             if (controller)
             {
                 victims[i] = target;
-                me.castAs(controller, 33684, target, true);
+                me.castAs(controller, 33_684, target, triggered: true);
             }
             return;
         }
@@ -207,22 +219,30 @@ struct Blackheart
         foreach (i, controller; controllers)
         {
             if (!controller) continue;
-            me.removeAura(victims[i], 33684);
+            me.removeAura(victims[i], 33_684);
             me.despawn(controller);
         }
         controllers[] = EntityRef.init;
         victims[] = EntityRef.init;
         me.pauseSpellList(false);
-        me.melee(true);
-        me.combatMovement(true);
+        me.melee(on: true);
+        me.combatMovement(on: true);
+        me.holdCombat(on: false);
     }
-    void on(ref CreatureContext me, Step step) { phase.go(this, me, Phase.fighting); }
+    void on(ref CreatureContext me, Step step)
+    {
+        phase.go(this, me, Phase.fighting);
+        me.zoneCombat(); // those released are his enemies again
+    }
     void on(ref CreatureContext me, const ref Evaded e) { phase.go(this, me, Phase.fighting); }
-    void on(ref CreatureContext me, const ref KilledUnit e) { if (e.victim.isPlayer) me.sayText(me.random(2) ? 17573 : 19528); }
+    void on(ref CreatureContext me, const ref KilledUnit e)
+    {
+        if (e.victim.isPlayer) me.sayText(me.random(2) ? 17_573 : 19_528);
+    }
     void on(ref CreatureContext me, const ref Died e)
     {
         phase.go(this, me, Phase.fighting);
-        me.sayText(17569);
+        me.sayText(17_569);
     }
 }
 
@@ -262,13 +282,13 @@ struct Vorpil
     Duration interval;
     Location platform;
 
-    void on(ref CreatureContext me, Arrived!"greeting" e) { me.say(-1555028); }
+    void on(ref CreatureContext me, Arrived!"greeting" e) { me.say(-1_555_028); }
     void on(ref CreatureContext me, const ref Spawned e) { platform = me.location; }
     void on(ref CreatureContext me, const ref EnteredCombat e)
     {
-        me.sayText(17868 + me.random(3));
+        me.sayText(17_868 + me.random(3));
         // Build 8606 has the first portal spell. The world records all five portal destinations.
-        foreach (spell; [33566u, 33614u, 33615u, 33567u, 33616u])
+        foreach (spell; [33_566u, 33_614u, 33_615u, 33_567u, 33_616u])
         {
             Location at;
             if (me.spellDestination(spell, at))
@@ -280,12 +300,12 @@ struct Vorpil
     }
     void on(ref CreatureContext me, const ref CreatureCastFinished e)
     {
-        if (e.spell != 33563) return;
+        if (e.spell != 33_563) return;
         phase.go(this, me, Phase.drawingShadows);
     }
     void on(ref CreatureContext me, Entered!(Phase.drawingShadows) e)
     {
-        me.combatMovement(false);
+        me.combatMovement(on: false);
         me.pauseSpellList(true);
         me.teleport(platform); // Vorpil's placement is the centre of the altar.
         EntityRef[40] threats;
@@ -296,7 +316,7 @@ struct Vorpil
     void on(ref CreatureContext me, Left!(Phase.drawingShadows) e)
     {
         me.pauseSpellList(false);
-        me.combatMovement(true);
+        me.combatMovement(on: true);
     }
     void on(ref CreatureContext me, Step step)
     {
@@ -304,14 +324,15 @@ struct Vorpil
         if (me.casting) { steps.after(step, retry); return; }
         if (step == Step.rain)
         {
-            if (me.castSelf(me.heroic ? 39363 : 33617) != ActionResult.ok)
+            if (me.castSelf(me.heroic ? 39_363 : 33_617) != ActionResult.ok)
                 steps.after(step, retry);
             else
                 phase.go(this, me, Phase.fighting);
             return;
         }
-        if (me.castSelf(33582 + me.random(5), true) != ActionResult.ok) { steps.after(step, retry); return; }
-        me.sayText(17867);
+        if (me.castSelf(33_582 + me.random(5), triggered: true) != ActionResult.ok) { steps.after(step,
+            retry); return; }
+        me.sayText(17_867);
         steps.after(step, interval);
         auto n = tuned!VorpilNumbers;
         interval = interval - n.reduction > n.fastest ? interval - n.reduction : n.fastest;
@@ -321,8 +342,11 @@ struct Vorpil
         steps.clear();
         phase.go(this, me, Phase.fighting);
     }
-    void on(ref CreatureContext me, const ref KilledUnit e) { if (e.victim.isPlayer) me.sayText(17871 + me.random(2)); }
-    void on(ref CreatureContext me, const ref Died e) { steps.clear(); me.sayText(17873); }
+    void on(ref CreatureContext me, const ref KilledUnit e)
+    {
+        if (e.victim.isPlayer) me.sayText(17_871 + me.random(2));
+    }
+    void on(ref CreatureContext me, const ref Died e) { steps.clear(); me.sayText(17_873); }
 }
 
 @creature("npc_void_traveler")
@@ -334,8 +358,8 @@ struct Traveler
     void on(ref CreatureContext me, const ref Spawned e)
     {
         me.reactState(Reaction.passive);
-        me.melee(false);
-        me.combatMovement(false);
+        me.melee(on: false);
+        me.combatMovement(on: false);
         steps.after(Step.approach, 100.msecs);
     }
     void on(ref CreatureContext me, Step step)
@@ -344,8 +368,8 @@ struct Traveler
         if (!boss || !me.alive(boss)) { me.despawn(); return; }
         if (me.distanceTo(boss) <= tuned!VorpilNumbers.sacrificeRange)
         {
-            me.castSelf(33846, true);
-            me.castSpell(me.heroic ? 39364 : 33783, boss, true);
+            me.castSelf(33_846, triggered: true);
+            me.castSpell(me.heroic ? 39_364 : 33_783, boss, triggered: true);
             me.despawn();
             return;
         }
@@ -363,7 +387,7 @@ struct Murmur
 
     void on(ref CreatureContext me, const ref Spawned e)
     {
-        me.combatMovement(false);
+        me.combatMovement(on: false);
         me.setHealthPercent(40);
     }
 
@@ -402,14 +426,14 @@ struct Murmur
             return;
         if (step == Step.suppression)
         {
-            me.castSelf(33332, triggered: true);
+            me.castSelf(33_332, triggered: true);
             return;
         }
         // The Cabal troops in the chamber beyond the Screaming Hall Door.
         EntityRef[32] nearby;
         EntityRef victim;
         uint eligible;
-        foreach (entry; [18632u, 18634, 18638, 18639])
+        foreach (entry; [18_632u, 18_634, 18_638, 18_639])
             foreach (target; nearby[0 .. me.creaturesNearby(entry, 98, nearby[])])
             {
                 Location at;
@@ -419,11 +443,11 @@ struct Murmur
                     victim = target;
             }
         if (victim)
-            me.castSpell(33331, victim, triggered: true);
+            me.castSpell(33_331, victim, triggered: true);
     }
 }
 
-@spell("spell_murmur_chamber_attacks") @spellIds(33331, 33332)
+@spell("spell_murmur_chamber_attacks") @spellIds(33_331, 33_332)
 struct MurmurChamberAttacks
 {
     void on(ref SpellContext it, const ref TargetChecked e)
@@ -434,18 +458,18 @@ struct MurmurChamberAttacks
 }
 
 // Cast cadence, including the melee and enemy-count conditions, comes from the spell lists.
-@spell("spell_murmur_sonic_boom_cast") @spellIds(33923, 38796)
+@spell("spell_murmur_sonic_boom_cast") @spellIds(33_923, 38_796)
 struct SonicBoomCast
 {
-    void on(ref SpellContext it, const ref CastStarted e) { it.sayBroadcast(e.caster, 18799); }
+    void on(ref SpellContext it, const ref CastStarted e) { it.sayBroadcast(e.caster, 18_799); }
 
     void on(ref SpellContext it, const ref EffectHit e)
     {
-        it.castSpell(e.caster, it.spellId == 38796 ? 38795 : 33666, e.caster);
+        it.castSpell(e.caster, it.spellId == 38_796 ? 38_795 : 33_666, e.caster);
     }
 }
 
-@spell("spell_murmur_sonic_boom_damage") @spellIds(33666, 38795)
+@spell("spell_murmur_sonic_boom_damage") @spellIds(33_666, 38_795)
 struct SonicBoomDamage
 {
     void on(ref SpellContext it, const ref EffectDamage e)
@@ -456,27 +480,27 @@ struct SonicBoomDamage
 }
 
 immutable SpellRule[] spellRules = [
-    SpellRule(33711, areaOneAtRandom: true), SpellRule(38794, areaOneAtRandom: true),
-    SpellRule(33684, npcCharmControlsPlayer: true), SpellRule(33686, harmsFriendsAround: true),
+    SpellRule(33_711, areaOneAtRandom: true), SpellRule(38_794, areaOneAtRandom: true),
+    SpellRule(33_684, npcCharmControlsPlayer: true), SpellRule(33_686, harmsFriendsAround: true),
 ];
 
-@spell("spell_murmurs_touch") @spellIds(33711, 38794)
+@spell("spell_murmurs_touch") @spellIds(33_711, 38_794)
 struct MurmursTouch
 {
     void on(ref SpellContext it, const ref AuraApplied e)
     {
-        if (it.spellId == 38794 && e.effect == 0 && e.target.isPlayer)
+        if (it.spellId == 38_794 && e.effect == 0 && e.target.isPlayer)
             it.signal(e.caster, gatherAtTouch, cast(int) e.target.guid);
     }
 
     void on(ref SpellContext it, const ref AuraEnded e)
     {
         if (e.expired && e.effect == 0 && it.health(e.target))
-            it.castSpell(e.target, 33686, e.target);
+            it.castSpell(e.target, 33_686, e.target);
     }
 }
 
-@spell("spell_thundering_storm") @spellIds(39365)
+@spell("spell_thundering_storm") @spellIds(39_365)
 struct ThunderingStorm
 {
     void on(ref SpellContext it, const ref TargetChecked e)

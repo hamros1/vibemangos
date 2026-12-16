@@ -16,14 +16,14 @@ struct LordKazzak
     /// `script_texts` rows.
     enum : int
     {
-        sayIntro = -1000147, sayAggro1 = -1000148, sayAggro2 = -1000149, saySupreme1 = -1000150,
-        saySupreme2 = -1000151, sayKill1 = -1000152, sayDeath = -1000155,
+        sayIntro = -1_000_147, sayAggro1 = -1_000_148, sayAggro2 = -1_000_149, saySupreme1 = -1_000_150,
+        saySupreme2 = -1_000_151, sayKill1 = -1_000_152, sayDeath = -1_000_155,
     }
     enum : uint
     {
-        spellShadowVolley = 21341, spellBerserk = 21340, spellCleave = 20691, spellThunderclap = 26554,
-        spellVoidBolt = 21066, spellMarkOfKazzak = 21056, spellCaptureSoul = 21053,
-        spellTwistedReflection = 21063,
+        spellShadowVolley = 21_341, spellBerserk = 21_340, spellCleave = 20_691, spellThunderclap = 26_554,
+        spellVoidBolt = 21_066, spellMarkOfKazzak = 21_056, spellCaptureSoul = 21_053,
+        spellTwistedReflection = 21_063,
     }
 
     enum Step : ubyte { supreme, shadowVolley, cleave, thunderclap, voidBolt, mark, reflection }
@@ -37,7 +37,7 @@ struct LordKazzak
 
     void on(ref CreatureContext me, const ref EnteredCombat e)
     {
-        me.castSelf(spellCaptureSoul, true);
+        me.castSelf(spellCaptureSoul, triggered: true);
         me.say(me.random(2) ? sayAggro1 : sayAggro2);
         berserk = false;
         steps.clear();
@@ -81,6 +81,8 @@ struct LordKazzak
                 berserk = true;
                 steps.after(Step.shadowVolley, 1.seconds);
             }
+            else
+                steps.after(step, 1.seconds); // in the middle of a cast
             break;
         case Step.shadowVolley:
             again(me, step, me.castSelf(spellShadowVolley), berserk ? 1000 : 5000, berserk ? 3000 : 30_000);
@@ -116,7 +118,7 @@ struct LordKazzak
 @spell("spell_mark_of_lord_kazzak")
 struct MarkOfKazzak
 {
-    enum uint markExplosion = 21058;
+    enum uint markExplosion = 21_058;
 
     void on(ref SpellContext it, const ref AuraTickEnded e)
     {
@@ -140,7 +142,7 @@ unittest
     k.tick(40_000);
     import std.conv : to;
 
-    foreach (spell; [21341, 20691, 26554, 21066, 21056, 21063])
+    foreach (spell; [21_341, 20_691, 26_554, 21_066, 21_056, 21_063])
         assert(k.host.did("cast " ~ spell.to!string), spell.to!string);
     assert(!k.host.did("cast 21340"), "not berserk yet");
     k.tick(150_000);

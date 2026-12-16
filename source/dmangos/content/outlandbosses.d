@@ -168,9 +168,14 @@ struct Doomwalker
     /// to the fight.
     private void nextOverrun(ref CreatureContext me)
     {
-        const target = overrunsLeft ? me.selectTarget(Pick.random, PickFilter.player) : EntityRef.init;
+        EntityRef[40] fighting, near;
+        uint n;
+        foreach (who; fighting[0 .. me.threatList(fighting[])])
+            if (who.isPlayer && me.distanceTo(who) <= 30)
+                near[n++] = who;
+        const target = overrunsLeft && n ? near[me.random(n)] : EntityRef.init;
         Location from, to;
-        if (!target || me.distanceTo(target) > 30 || !me.locationOf(me.self, from) || !me.locationOf(target, to))
+        if (!target || !me.locationOf(me.self, from) || !me.locationOf(target, to))
             return endOverrun(me);
         --overrunsLeft;
         const angle = atan2(to.y - from.y, to.x - from.x);

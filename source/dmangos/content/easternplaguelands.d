@@ -10,24 +10,24 @@ import dmangos.scripting;
 
 private enum : uint
 {
-    relicBundle = 177526,
-    worldTrigger = 15384,
+    relicBundle = 177_526,
+    worldTrigger = 15_384,
     questBattleOfDarrowshire = 5721,
-    pamelaRedpath = 10926,
-    josephRedpath = 10936,
-    captainRedpath = 10937,
-    corruptedRedpath = 10938,
-    marduk = 10939,
-    davilLightfire = 10944,
-    davilCrokford = 10945,
-    horgus = 10946,
-    defender = 10948,
-    disciple = 10949,
-    militia = 10950,
-    maraudingCorpse = 10951,
-    maraudingSkeleton = 10952,
-    servant = 10953,
-    bloodletter = 10954,
+    pamelaRedpath = 10_926,
+    josephRedpath = 10_936,
+    captainRedpath = 10_937,
+    corruptedRedpath = 10_938,
+    marduk = 10_939,
+    davilLightfire = 10_944,
+    davilCrokford = 10_945,
+    horgus = 10_946,
+    defender = 10_948,
+    disciple = 10_949,
+    militia = 10_950,
+    maraudingCorpse = 10_951,
+    maraudingSkeleton = 10_952,
+    servant = 10_953,
+    bloodletter = 10_954,
 }
 
 /// Signals between the Redpath scripts.
@@ -92,7 +92,7 @@ struct DarrowshireBattle
         case Step.first:
             const lead = spawn(me, defender, well);
             me.sayAs(lead, 7358);
-            me.moveCreature(lead, defendFrom[0], 0, true);
+            me.moveCreature(lead, defendFrom[0], 0, run: true);
             steps.after(Step.davil, (120_000 + me.random(60_001)).msecs);
             break;
         case Step.corpses, Step.servants:
@@ -115,7 +115,7 @@ struct DarrowshireBattle
         case Step.davil:
             davil = spawn(me, davilLightfire, well, 0);
             me.sayAs(davil, 7343);
-            me.moveCreature(davil, defendFrom[0], 1, true);
+            me.moveCreature(davil, defendFrom[0], 1, run: true);
             steps.every(Step.servants, 4.seconds, 35.seconds);
             steps.every(Step.disciples, 6.seconds, 45.seconds);
             steps.after(Step.horgusArrives, 60.seconds);
@@ -143,7 +143,7 @@ struct DarrowshireBattle
         case Step.redpath:
             captain = spawn(me, captainRedpath, well, 0);
             me.sayAs(captain, 7355);
-            me.moveCreature(captain, defendFrom[0], 1, true);
+            me.moveCreature(captain, defendFrom[0], 1, run: true);
             steps.every(Step.bloodletters, 4.seconds, 35.seconds);
             steps.every(Step.militia, 6.seconds, 45.seconds);
             steps.after(Step.mardukArrives, (300_000 + me.random(50_001)).msecs);
@@ -261,7 +261,7 @@ struct DarrowshireCombatant
             me.setFaction(EscortFaction.neutralFriendActive);
             break;
         case corruptedRedpath, bloodletter:
-            me.setFaction(14);
+            me.setFaction(Faction.monster);
             me.npcFlags(0);
             break;
         case marduk:
@@ -327,7 +327,7 @@ struct DarrowshireJoseph
                 at.x += dx / distance;
                 at.y += dy / distance;
             }
-            me.moveTo(at, 3, true);
+            me.moveTo(at, 3, run: true);
             break;
         }
         case 3:
@@ -353,7 +353,7 @@ struct DarrowshireJoseph
             if (pamela)
             {
                 me.sayAs(pamela, 7399);
-                me.moveCreature(pamela, Location(1450.733f, -3599.974f, 85.621f), 0, true);
+                me.moveCreature(pamela, Location(1450.733f, -3599.974f, 85.621f), 0, run: true);
             }
             break;
         case Step.embraces:
@@ -391,7 +391,7 @@ struct DarrowshirePamela
 
 /// "The Balance of Light and Shadow" is the priest's alone: another player's help is told to Eris (`QuestRule`).
 immutable QuestRule[] questRules = [
-    QuestRule(ErisHavenfire.questBalanceOfLightAndShadow, aidWatcher: 14494, aidSignal: ErisHavenfire.outsideAid),
+    QuestRule(ErisHavenfire.questBalanceOfLightAndShadow, aidWatcher: 14_494, aidSignal: ErisHavenfire.outsideAid),
 ];
 
 /**
@@ -405,16 +405,16 @@ immutable QuestRule[] questRules = [
 struct ErisHavenfire
 {
     enum uint questBalanceOfLightAndShadow = 7622;
-    enum uint injuredPeasant = 14484, plaguedPeasant = 14485, scourgeArcher = 14489, scourgeFootsoldier = 14486;
-    enum uint spellEnterTheLight = 23107, spellBlessingOfNordrassil = 23108;
+    enum uint injuredPeasant = 14_484, plaguedPeasant = 14_485, scourgeArcher = 14_489, scourgeFootsoldier = 14_486;
+    enum uint spellEnterTheLight = 23_107, spellBlessingOfNordrassil = 23_108;
     /// `script_texts` rows.
     enum : int
     {
-        sayPhaseHeal = -1000815, sayEventEnd = -1000816, sayEventFail1 = -1000817, sayEventFail2 = -1000818,
-        sayPeasantAppear1 = -1000819,
+        sayPhaseHeal = -1_000_815, sayEventEnd = -1_000_816, sayEventFail1 = -1_000_817, sayEventFail2 = -1_000_818,
+        sayPeasantAppear1 = -1_000_819,
     }
     enum uint basePeasantsPerWave = 11, maxKilled = 15, maxSaved = 50, waves = 5;
-    enum uint pointSaved = 1, outsideAid = 1, cleaner = 14503;
+    enum uint pointSaved = 1, outsideAid = 1, cleaner = 14_503;
     @transient Location[ulong] lastSeen;
 
 
@@ -547,7 +547,7 @@ struct ErisHavenfire
         if (!active || e.point != pointSaved || !forget(e.summoned))
             return;
         ++saved;
-        me.castSpell(spellEnterTheLight, e.summoned, true);
+        me.castSpell(spellEnterTheLight, e.summoned, triggered: true);
         me.despawn(e.summoned, 10_000);
         if (saved >= maxSaved)
             end(me);
@@ -596,7 +596,7 @@ struct ErisHavenfire
 
     private void waveOver(ref CreatureContext me)
     {
-        me.castSpell(spellBlessingOfNordrassil, player, true);
+        me.castSpell(spellBlessingOfNordrassil, player, triggered: true);
         me.say(sayPhaseHeal);
         if (wave < waves)
             sendWave(me);
@@ -675,7 +675,7 @@ unittest
     eris.tick(10_000);
     assert(eris.host.summons == 8 + 11 && eris.host.did("attack 14489 14484"));
     // Peasants of each wave: those the host made, in order (its summons are numbered).
-    EntityRef peasant(uint n) { return EntityRef(0xF130_0000_0000_0000 | (ulong(14484) << 24) | n); }
+    EntityRef peasant(uint n) { return EntityRef(0xF130_0000_0000_0000 | (ulong(14_484) << 24) | n); }
     foreach (n; 9 .. 9 + 11)
         eris.raise(SummonedArrived(peasant(n), 1));
     assert(eris.host.did("say -1000815") && eris.host.did("cast 23108") && eris.host.summons == 8 + 11 + 12);

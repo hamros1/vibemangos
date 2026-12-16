@@ -393,7 +393,7 @@ static if (isWotlk)
                 return;
             me.castSpell(55_218, player, triggered: true);
             at.x += 8;
-            if (const echo = me.summon(spirit, at, 5_000))
+            if (const echo = me.summon(spirit, at, 5000))
             {
                 rhinoceroses ~= echo;
                 me.castAs(echo, 59_823, player, triggered: true);

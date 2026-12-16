@@ -175,7 +175,6 @@ static if (isWotlk)
 
         void on(ref CreatureContext me, const ref EnteredCombat e)
         {
-            me.zoneCombat();
             regroup(me);
         }
 
@@ -187,6 +186,8 @@ static if (isWotlk)
             me.melee(on: true);
             me.combatMovement(on: true);
             me.unitFlags(UnitFlag.uninteractible | UnitFlag.immuneToPlayer, set: false);
+            me.holdCombat(on: false);
+            me.zoneCombat(); // (the burst lost it its enemies; with none left alive it goes home)
             if (me.healthPercent <= 25)
             {
                 if (!frenzy)
@@ -212,6 +213,7 @@ static if (isWotlk)
                 return;
             }
             separating = true;
+            me.holdCombat(on: true);
             steps.clear();
             me.interrupt();
             me.removeAura(me.self, bubble);

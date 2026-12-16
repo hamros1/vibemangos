@@ -21,15 +21,16 @@
 module dmangos.content.hyjal;
 
 import dmangos.scripting;
+import dmangos.scripting.state : appended;
 import dmangos.content.hyjaldata;
 import core.time : Duration;
 
 enum : uint
 {
-    winterchill = 17767, anetheron = 17808, kazrogal = 17888, azgalor = 17842, archimonde = 17968,
-    jaina = 17772, thrall = 17852, tyrande = 17948, despawnTrigger = 18410, infernalRelay = 18242,
-    infernalTarget = 21075, giantInfernal = 17908, toweringInfernal = 17818, lesserDoomguard = 17864,
-    gemVein = 185557, roaringFlame = 182260, hordePortal = 182060, elfPortal = 182061, buildingTrigger = 18304,
+    winterchill = 17_767, anetheron = 17_808, kazrogal = 17_888, azgalor = 17_842, archimonde = 17_968,
+    jaina = 17_772, thrall = 17_852, tyrande = 17_948, despawnTrigger = 18_410, infernalRelay = 18_242,
+    infernalTarget = 21_075, giantInfernal = 17_908, toweringInfernal = 17_818, lesserDoomguard = 17_864,
+    gemVein = 185_557, roaringFlame = 182_260, hordePortal = 182_060, elfPortal = 182_061, buildingTrigger = 18_304,
 }
 
 /// The bases: the Alliance's, the Horde's, the Night Elves'.
@@ -37,6 +38,9 @@ enum Base : ubyte { alliance, horde, elf }
 
 /// What a leader starts (to the instance, its value).
 enum Begin : ubyte { jainaFirst, jainaSecond, jainaWin, thrallFirst, thrallSecond, thrallWin }
+
+/// Asked of the instance, and the `Begin` after it: whether it may start now.
+private enum uint mayBegin = 1;
 
 enum Tag hyjalBegin = tag!"hyjal.begin"; /// a leader asked (to the instance; value: `Begin`)
 enum Tag hyjalWon = tag!"hyjal.won"; /// a retreat done: its base gone (to the instance)
@@ -67,7 +71,7 @@ bool isWaveEntry(uint entry)
 {
     switch (entry)
     {
-    case 17895, 17899, 17898, 17905, 17897, 17906, 17907, giantInfernal, 17916: return true;
+    case 17_895, 17_899, 17_898, 17_905, 17_897, 17_906, 17_907, giantInfernal, 17_916: return true;
     case winterchill, anetheron, kazrogal, azgalor: return true;
     default: return false;
     }
@@ -78,9 +82,9 @@ int baseOf(uint entry)
 {
     switch (entry)
     {
-    case 18001, 17931, 17920, 17919, 17921, 17928, 17922: return Base.alliance;
-    case 17854, 17934, 17936, 17932, 18036, 17933, 17935, 17937: return Base.horde;
-    case tyrande, 18502, 3794, 3795, 18487, 18486, 18485, 17943, 17945, 17944: return Base.elf;
+    case 18_001, 17_931, 17_920, 17_919, 17_921, 17_928, 17_922: return Base.alliance;
+    case 17_854, 17_934, 17_936, 17_932, 18_036, 17_933, 17_935, 17_937: return Base.horde;
+    case tyrande, 18_502, 3794, 3795, 18_487, 18_486, 18_485, 17_943, 17_945, 17_944: return Base.elf;
     default: return -1;
     }
 }
@@ -131,9 +135,14 @@ struct HyjalSummit
     // missile lands (20 yards a second).
     enum Step : ubyte { wave, invasion, infernal, land, restart, archimondeBack, players }
     Schedule!Step steps;
+    @appended bool[2] left; // the Alliance and the Horde pulled back and gone: their placed people stay away
+    @transient bool[2] leaving; // their retreat asked
 
     void on(ref InstanceContext copy, const ref Restored e)
     {
+        // The waves' and the overruns' creatures went with the map: what was to follow them too.
+        foreach (step; [Step.wave, Step.invasion, Step.infernal, Step.land])
+            steps.cancel(step);
         foreach (ref fight; fights)
             if (fight == EncounterState.inProgress)
                 fight = EncounterState.notStarted;
@@ -142,6 +151,13 @@ struct HyjalSummit
     void on(ref InstanceContext copy, const ref CreatureLoaded e)
     {
         const entry = e.creature.entry;
+        const base = baseOf(entry);
+        if (!e.summoned && ((left[Base.alliance] && (base == Base.alliance || entry == jaina))
+            || (left[Base.horde] && (base == Base.horde || entry == thrall))))
+        {
+            copy.despawn(e.creature);
+            return;
+        }
         if (entry == jaina) jainaOne = e.creature;
         else if (entry == thrall) thrallOne = e.creature;
         else if (entry == archimonde) archimondeOne = e.creature;
@@ -153,7 +169,6 @@ struct HyjalSummit
             additional[additionalCount++] = e.creature;
         else if (entry == giantInfernal && e.summoned && hud && waveCount < waveSpawns.length)
             waveSpawns[waveCount++] = e.creature; // (a main wave's rain)
-        const base = baseOf(entry);
         if (base >= 0 && !e.summoned && baseCount[base] < bases[base].length)
             bases[base][baseCount[base]++] = e.creature;
         if (entry == infernalRelay || entry == infernalTarget)
@@ -212,8 +227,24 @@ struct HyjalSummit
         const fight = fightOf(e.id);
         if (fight >= 0)
             copy.answer(fights[fight]);
-        else if (e.id == 17895) // the waves under way
+        else if (e.id == 17_895) // the waves under way
             copy.answer(waveCount > 0);
+        else if (e.id >= mayBegin && e.id <= mayBegin + Begin.max)
+            copy.answer(canBegin(cast(Begin)(e.id - mayBegin)));
+    }
+
+    /// Whether `what` may start now (a gossip window may have stayed open past its time).
+    private bool canBegin(Begin what) const
+    {
+        final switch (what)
+        {
+        case Begin.jainaFirst: return condition(winterchill);
+        case Begin.jainaSecond: return condition(anetheron);
+        case Begin.jainaWin: return condition(jaina) && !condition(thrall) && !waveCount && !leaving[Base.alliance];
+        case Begin.thrallFirst: return condition(kazrogal);
+        case Begin.thrallSecond: return condition(azgalor);
+        case Begin.thrallWin: return condition(thrall) && !waveCount && !leaving[Base.horde];
+        }
     }
 
     /// CMaNGOS-tbc's instance conditions (the gossips' in the world database).
@@ -239,7 +270,7 @@ struct HyjalSummit
         case thrall: return done(HyjalEncounter.azgalor);
         case archimonde: return done(HyjalEncounter.azgalor) && !done(HyjalEncounter.archimonde);
         case tyrande: return done(HyjalEncounter.archimonde);
-        case 17895: return waveCount > 0;
+        case 17_895: return waveCount > 0;
         default: return false;
         }
     }
@@ -346,6 +377,8 @@ struct HyjalSummit
 
     private void begin(ref InstanceContext copy, Begin what)
     {
+        if (!canBegin(what))
+            return;
         final switch (what)
         {
         case Begin.jainaFirst: return startWaves(copy, Base.alliance, 0);
@@ -385,7 +418,7 @@ struct HyjalSummit
                 continue;
             if (waveCount < waveSpawns.length)
                 waveSpawns[waveCount++] = made;
-            const run = mob.entry == 17907 ? index == 6 : mob.entry != kazrogal && mob.entry != azgalor;
+            const run = mob.entry == 17_907 ? index == 6 : mob.entry != kazrogal && mob.entry != azgalor;
             if (const path = pathOf(mob.path, copy.random(3)))
                 copy.walkPath(made, path, run);
         }
@@ -464,7 +497,7 @@ struct HyjalSummit
             if (rainAt >= rainCount)
                 return;
             const i = rain[rainAt];
-            copy.castSpell(relays[i], 32148, targets[i], triggered: false); // Summon Infernal (its missile)
+            copy.castSpell(relays[i], 32_148, targets[i], triggered: false); // Summon Infernal (its missile)
             steps.after(Step.infernal, (rainAt++ == 0 ? 2000 : 1200).msecs);
             break;
         case Step.land: // where its missile lands, a Giant Infernal (2.4.3 has not the summoning spell, 32151)
@@ -529,6 +562,7 @@ struct HyjalSummit
     /// A base pulls back: its people out of the fight, its leader's words, the ores and the fires, the overrun.
     private void retreat(ref InstanceContext copy, Base base)
     {
+        leaving[base] = true;
         frame(copy, 0, 0);
         foreach (one; bases[base][0 .. baseCount[base]])
             copy.unitFlags(one, UnitFlag.immuneToNpc | UnitFlag.immuneToPlayer);
@@ -544,8 +578,8 @@ struct HyjalSummit
             const jainaCopy = copy.summon(jaina, Location(5486.305, -2777.72, 1496.687, 1.082104), 120_000);
             if (jainaCopy)
                 copy.walkPath(jainaCopy, 2);
-            copy.summon(17920, Location(5489.709, -2781.63, 1497.728, 1.32645), 120_000);
-            copy.summon(17920, Location(5480.393, -2778.908, 1497.069, 1.047198), 120_000);
+            copy.summon(17_920, Location(5489.709, -2781.63, 1497.728, 1.32645), 120_000);
+            copy.summon(17_920, Location(5480.393, -2778.908, 1497.069, 1.047198), 120_000);
         }
         spawnOres(copy, base);
         foreach (at; base == Base.alliance ? allianceFlames[] : hordeFlames[])
@@ -593,6 +627,7 @@ struct HyjalSummit
     {
         if (fights[HyjalEncounter.azgalor] == EncounterState.done)
         {
+            left[] = true;
             despawnBase(copy, Base.horde);
             despawnBase(copy, Base.alliance);
             EntityRef[4] copies;
@@ -600,12 +635,20 @@ struct HyjalSummit
                 copy.despawn(one);
         }
         else if (fights[HyjalEncounter.anetheron] == EncounterState.done)
+        {
+            left[Base.alliance] = true;
             despawnBase(copy, Base.alliance);
+        }
+        copy.checkpoint();
     }
 
     /// The event lost: the bases gone (the Alliance's while its waves came), back five minutes on.
     private void failEvent(ref InstanceContext copy)
     {
+        if (waveAt <= 17 && copy.alive(jainaOne))
+            copy.signal(jainaOne, leaderLost);
+        if (copy.alive(thrallOne))
+            copy.signal(thrallOne, leaderLost);
         if (waveAt <= 17)
             despawnBase(copy, Base.alliance);
         despawnBase(copy, Base.horde);
@@ -666,9 +709,9 @@ private Duration rallyWait(ref CreatureContext me) { return (60_000 + me.random(
 struct JainaProudmoore
 {
     static immutable Ability[] abilities = [
-        { label: "blizzard", spell: 31266, aim: Aim.random, first: span(15_000, 35_000), every: span(15_000, 35_000) },
-        { label: "pyroblast", spell: 31263, aim: Aim.random, first: span(2000, 9000), every: span(2000, 9000) },
-        { label: "elementals", spell: 31264, aim: Aim.self, first: span(15_000, 45_000), every: span(15_000, 45_000),
+        { label: "blizzard", spell: 31_266, aim: Aim.random, first: span(15_000, 35_000), every: span(15_000, 35_000) },
+        { label: "pyroblast", spell: 31_263, aim: Aim.random, first: span(2000, 9000), every: span(2000, 9000) },
+        { label: "elementals", spell: 31_264, aim: Aim.self, first: span(15_000, 45_000), every: span(15_000, 45_000),
           when: check("noElementals") },
     ];
     Abilities!abilities casts;
@@ -676,11 +719,11 @@ struct JainaProudmoore
     // (23 seconds after its last point at the Alliance base, 29 at the Horde's: its database script's length).
     enum Step : ubyte { attacked, rally, won }
     Schedule!Step steps;
-    LeaderTalk talk = LeaderTalk([18537, 18538], [18540, 18541]);
+    LeaderTalk talk = LeaderTalk([18_537, 18_538], [18_540, 18_541]);
 
     bool noElementals(ref CreatureContext me)
     {
-        return !me.creatureNearby(18001, 100);
+        return !me.creatureNearby(18_001, 100);
     }
 
     void on(ref CreatureContext me, const ref Spawned e)
@@ -691,8 +734,8 @@ struct JainaProudmoore
 
     void on(ref CreatureContext me, const ref Reset e)
     {
-        if (!me.hasAura(me.self, 31260))
-            me.castSelf(31260, triggered: true); // Brilliance Aura
+        if (!me.hasAura(me.self, 31_260))
+            me.castSelf(31_260, triggered: true); // Brilliance Aura
     }
 
     void on(ref CreatureContext me, const ref Damaged e)
@@ -703,7 +746,7 @@ struct JainaProudmoore
 
     void on(ref CreatureContext me, const ref Died e)
     {
-        me.sayText(18539);
+        me.sayText(18_539);
     }
 
     void on(ref CreatureContext me, const ref GossipHello e)
@@ -711,7 +754,7 @@ struct JainaProudmoore
         me.consume();
         GossipMenu menu;
         uint text = 9168;
-        if (me.askDungeon(17895))
+        if (me.askDungeon(17_895))
             text = 9170;
         else if (me.askDungeon(anetheron) == EncounterState.done)
         {
@@ -735,7 +778,10 @@ struct JainaProudmoore
         GossipMenu none;
         if (e.action == 100 || e.action == 101)
         {
-            me.signalDungeon(hyjalBegin, e.action == 100 ? Begin.jainaFirst : Begin.jainaSecond);
+            const what = e.action == 100 ? Begin.jainaFirst : Begin.jainaSecond;
+            if (!me.askDungeon(mayBegin + what))
+                return me.closeGossip(e.player);
+            me.signalDungeon(hyjalBegin, what);
             me.unitFlags(UnitFlag.immuneToNpc, set: false);
             talk.rallying = true;
             steps.after(Step.rally, rallyWait(me));
@@ -743,7 +789,7 @@ struct JainaProudmoore
             return;
         }
         me.closeGossip(e.player);
-        if (e.action == 102 && me.askDungeon(azgalor) != EncounterState.done)
+        if (e.action == 102 && me.askDungeon(mayBegin + Begin.jainaWin))
         {
             me.npcFlags(0);
             me.signalDungeon(hyjalBegin, Begin.jainaWin);
@@ -756,12 +802,12 @@ struct JainaProudmoore
         {
             me.reactState(Reaction.passive);
             me.unitFlags(UnitFlag.immuneToNpc | UnitFlag.immuneToPlayer);
-            me.sayText(15309);
+            me.sayText(15_309);
             if (e.value == 1)
                 me.walkPath(1);
         }
         else if (e.id == leaderLost)
-            me.sayText(18543);
+            me.sayText(18_543);
         else if (e.id == leaderBossDead)
         {
             talk.rallying = false;
@@ -803,20 +849,20 @@ struct JainaProudmoore
 struct ThrallHyjal
 {
     static immutable Ability[] abilities = [
-        { label: "feralSpirit", spell: 31331, aim: Aim.self, first: span(60_000), every: span(15_000, 45_000),
+        { label: "feralSpirit", spell: 31_331, aim: Aim.self, first: span(60_000), every: span(15_000, 45_000),
           when: check("noWolves") },
-        { label: "chainLightning", spell: 31330, aim: Aim.random, first: span(6000, 8000),
+        { label: "chainLightning", spell: 31_330, aim: Aim.random, first: span(6000, 8000),
           every: span(13_000, 19_000) },
     ];
     Abilities!abilities casts;
     // own timers: his words struck (each one to three minutes) and rallying (each one to four).
     enum Step : ubyte { attacked, rally }
     Schedule!Step steps;
-    LeaderTalk talk = LeaderTalk([18544, 18545], [18731, 15184]);
+    LeaderTalk talk = LeaderTalk([18_544, 18_545], [18_731, 15_184]);
 
     bool noWolves(ref CreatureContext me)
     {
-        return !me.creatureNearby(17854, 100);
+        return !me.creatureNearby(17_854, 100);
     }
 
     void on(ref CreatureContext me, const ref Damaged e)
@@ -830,7 +876,7 @@ struct ThrallHyjal
         me.consume();
         GossipMenu menu;
         uint text = 9224;
-        if (me.askDungeon(17895))
+        if (me.askDungeon(17_895))
             text = 9230;
         else if (me.askDungeon(azgalor) == EncounterState.done)
         {
@@ -856,7 +902,10 @@ struct ThrallHyjal
         GossipMenu none;
         if (e.action == 100 || e.action == 101)
         {
-            me.signalDungeon(hyjalBegin, e.action == 100 ? Begin.thrallFirst : Begin.thrallSecond);
+            const what = e.action == 100 ? Begin.thrallFirst : Begin.thrallSecond;
+            if (!me.askDungeon(mayBegin + what))
+                return me.closeGossip(e.player);
+            me.signalDungeon(hyjalBegin, what);
             me.unitFlags(UnitFlag.immuneToNpc, set: false);
             talk.rallying = true;
             steps.after(Step.rally, rallyWait(me));
@@ -864,7 +913,7 @@ struct ThrallHyjal
             return;
         }
         me.closeGossip(e.player);
-        if (e.action == 102)
+        if (e.action == 102 && me.askDungeon(mayBegin + Begin.thrallWin))
         {
             me.npcFlags(0);
             me.signalDungeon(hyjalBegin, Begin.thrallWin);
@@ -877,10 +926,10 @@ struct ThrallHyjal
         {
             me.reactState(Reaction.passive);
             me.unitFlags(UnitFlag.immuneToNpc | UnitFlag.immuneToPlayer);
-            me.sayText(15312);
+            me.sayText(15_312);
         }
         else if (e.id == leaderLost)
-            me.sayText(18734);
+            me.sayText(18_734);
         else if (e.id == leaderBossDead)
         {
             talk.rallying = false;
@@ -912,8 +961,8 @@ struct ThrallHyjal
 struct TyrandeWhisperwind
 {
     static immutable Ability[] abilities = [
-        { label: "starfall", spell: 20687, aim: Aim.victim, first: span(60_000, 70_000), every: span(60_000, 70_000) },
-        { label: "trueshotAura", spell: 31519, aim: Aim.self, first: span(4000), every: span(4000) },
+        { label: "starfall", spell: 20_687, aim: Aim.victim, first: span(60_000, 70_000), every: span(60_000, 70_000) },
+        { label: "trueshotAura", spell: 31_519, aim: Aim.self, first: span(4000), every: span(4000) },
     ];
     Abilities!abilities casts;
 
@@ -927,7 +976,7 @@ struct TyrandeWhisperwind
         else if (me.askDungeon(azgalor) == EncounterState.done)
         {
             text = 9410;
-            if (!me.itemCount(e.player, 24494))
+            if (!me.itemCount(e.player, 24_494))
                 menu.add(GossipIcon.chat, "I would be grateful for any aid you can provide, Priestess.", 1);
         }
         else if (me.askDungeon(anetheron) == EncounterState.done)
@@ -938,11 +987,11 @@ struct TyrandeWhisperwind
     void on(ref CreatureContext me, const ref GossipSelect e)
     {
         me.consume();
-        if (e.action != 1 || me.itemCount(e.player, 24494))
+        if (e.action != 1 || me.itemCount(e.player, 24_494))
             return me.closeGossip(e.player);
-        me.giveItem(e.player, 24494); // Tears of the Goddess (2.4.3 has not its summoning spell, 39118)
+        me.giveItem(e.player, 24_494); // Tears of the Goddess (2.4.3 has not its summoning spell, 39118)
         GossipMenu none;
-        me.sendGossip(e.player, 10675, none);
+        me.sendGossip(e.player, 10_675, none);
     }
 }
 
@@ -968,7 +1017,7 @@ struct BuildingTrigger
 
     void on(ref CreatureContext me, const ref Damaged e)
     {
-        if (taken || (e.attacker.entry != 17895 && e.attacker.entry != 17906))
+        if (taken || (e.attacker.entry != 17_895 && e.attacker.entry != 17_906))
             return;
         taken = true;
         me.setFactionOf(e.attacker, 1692); // (spar)

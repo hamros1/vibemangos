@@ -7,7 +7,8 @@ import dmangos.scripting;
 static if (isWotlk)
 {
     import dmangos.content.ulduaryogg : saraEntry, brainEntry, brainHome, portal, yoggState, yoggPhase, activeVision,
-        shatteredVision, visionEntered, visionExited, exitPortal, returnToRoom, chosenKeepers, chooseKeeper, observationKeepers;
+        shatteredVision, visionEntered, visionExited, exitPortal, returnToRoom, chosenKeepers, chooseKeeper,
+            observationKeepers;
     import dmangos.content.ulduaralgalon : algalonEntry, algalonState, planetarium, planetariumOpened, planetariumTime,
         unlockPlanetarium, despawnObserver;
 
@@ -16,7 +17,7 @@ static if (isWotlk)
     private enum uint[3] planetariumDoors = [194_767, 194_911, 194_910];
     private enum uint[3] visionDoors = [194_637, 194_635, 194_636];
     private enum uint[2] keys = [194_628, 194_752], gifts = [194_821, 194_822];
-    private enum uint observerTimer = 4_132, observerMinutes = 4_131;
+    private enum uint observerTimer = 4132, observerMinutes = 4131;
 
     package struct InnerSanctum
     {
@@ -212,7 +213,7 @@ static if (isWotlk)
                 algalon = cast(EncounterState)e.value;
                 if (algalon == EncounterState.inProgress && !deadline)
                 {
-                    deadline = copy.unixTime + 3_600;
+                    deadline = copy.unixTime + 3600;
                     timers.every(InnerStep.clock, 1.seconds);
                     updateClock(copy, timers);
                     copy.checkpoint();
@@ -272,7 +273,7 @@ static if (isWotlk)
             case algalonState: copy.answer(algalon); return true;
             case planetariumOpened: copy.answer(unlocked); return true;
             case planetariumTime:
-                const secondsLeft = deadline ? deadline - copy.unixTime : unlocked ? 3_600 : 0;
+                const secondsLeft = deadline ? deadline - copy.unixTime : unlocked ? 3600 : 0;
                 copy.answer(secondsLeft > 0 ? cast(int)secondsLeft : 0);
                 return true;
             default: return false;

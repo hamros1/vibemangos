@@ -181,7 +181,7 @@ static if (isWotlk)
                 {
                     spentCrystals |= cast(ubyte)(1u << i);
                     refresh(copy);
-                    if (const focus = copy.summon(defense, Location(1888.15, 803.38, 58.60, 3.07), 6_000))
+                    if (const focus = copy.summon(defense, Location(1888.15, 803.38, 58.60, 3.07), 6000))
                         copy.castSpell(focus, 57_930);
                     foreach (actor; attackers.dup)
                         if (copy.alive(actor))
@@ -233,7 +233,7 @@ static if (isWotlk)
             if (intruder)
             {
                 copy.castSpell(intruder, 58_291);
-                copy.despawn(intruder, 1_000);
+                copy.despawn(intruder, 1000);
                 intruder = EntityRef.init;
             }
             lockPrisoner(copy, released, open: true);

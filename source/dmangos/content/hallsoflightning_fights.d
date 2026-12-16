@@ -11,7 +11,8 @@ static if (isWotlk)
 
     private enum uint lieutenant = 29_240, anvil = 28_823, molten = 28_695, brittle = 28_681, spark = 28_926;
     private enum uint moltenStun = 59_123, shockwave = 52_961, shockwaveDamage = 52_942;
-    private enum Tag hammerFall = tag!"halls_of_lightning.shatter_brittle", sparkReturn = tag!"halls_of_lightning.spark_return";
+    private enum Tag hammerFall = tag!"halls_of_lightning.shatter_brittle",
+        sparkReturn = tag!"halls_of_lightning.spark_return";
     private immutable Location forge = Location(1322.23, -89.25, 61.33, 5.83);
     private enum uint[3] stances = [53_792, 53_790, 53_791];
     private enum uint[3] stanceAuras = [41_106, 41_105, 41_107];

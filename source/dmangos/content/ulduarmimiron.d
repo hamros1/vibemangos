@@ -262,8 +262,10 @@ static if (isWotlk)
                 damaged = false;
                 halt(me);
                 me.removeAura(me.self, boosted);
-                me.unitFlags(UnitFlag.immuneToPlayer | UnitFlag.uninteractible, set: false);
+                me.unitFlags(UnitFlag.immuneToPlayer | UnitFlag.immuneToNpc | UnitFlag.uninteractible, set: false);
                 me.evade();
+                me.setOwnHealth(me.maxHealth);
+                me.reactState(Reaction.defensive); // the next pull starts the fight again
                 return;
             }
             configure(me, (e.value & 1) != 0, (e.value & 2) != 0);
@@ -352,7 +354,7 @@ static if (isWotlk)
                 else if (step == Step.secondary)
                     me.castSelf(mode ? 64_533 : 63_677);
                 else if (step == Step.rockets)
-                    summonAtHero(me, rocket, 7_000);
+                    summonAtHero(me, rocket, 7000);
                 else if (step == Step.laser)
                     me.castSelf(63_274);
             }
@@ -459,7 +461,7 @@ static if (isWotlk)
                 return;
             steps.clear();
             me.castSelf(63_009, triggered: true);
-            me.despawn(1_000);
+            me.despawn(1000);
         }
     }
 
@@ -480,12 +482,12 @@ static if (isWotlk)
             me.castSelf(detonate, triggered: true);
             static if (clearRadius)
                 clearNearestFires(me, clearRadius);
-            me.despawn(1_000);
+            me.despawn(1000);
         }
     }
 
     @creature("npc_wrath_mimiron_rocket")
-    struct RocketStrike { mixin TimedMachineHazard!(64_064, 63_041, 4_000); }
+    struct RocketStrike { mixin TimedMachineHazard!(64_064, 63_041, 4000); }
 
     @creature("npc_wrath_frost_bomb")
     struct FrostBomb { mixin TimedMachineHazard!(64_624, 64_626, 10_000, 30); }

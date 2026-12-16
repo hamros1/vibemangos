@@ -236,8 +236,9 @@ struct AnchoriteBarada
 @creature("npc_colonel_jules")
 struct ColonelJules
 {
-    // own timers: his darkness each two seconds of his threat (39305, not in 2.4.3) and its decay each 40.
-    enum Step : ubyte { darkness, decay }
+    // own timers: his darkness each two seconds of his threat (39305, not in 2.4.3) and its decay each 40; his thanks'
+    // half minute.
+    enum Step : ubyte { darkness, decay, thanked }
     Schedule!Step steps;
     ubyte darkness;
     bool looping, home, exorcised;
@@ -260,7 +261,10 @@ struct ColonelJules
         Location here;
         me.locationOf(me.self, here);
         if (e.id == julesGossipOff)
+        {
+            exorcised = false; // (a new rite)
             me.npcFlags(0);
+        }
         else if (e.id == julesLevitates)
         {
             me.flying(on: true);
@@ -294,9 +298,13 @@ struct ColonelJules
             me.moveTo(julesPath[4], 105);
         }
         else if (e.id == julesExorcised)
+        {
             exorcised = true;
+            steps.after(Step.thanked, 30.seconds);
+        }
         else if (e.id == riteAborted)
         {
+            exorcised = false;
             foreach (aura; [39_295u, 39_284u, 39_306u, 39_294u])
                 me.removeAura(me.self, aura);
             reset(me);
@@ -330,6 +338,11 @@ struct ColonelJules
             if (darkness)
                 --darkness;
             steps.after(Step.decay, 40.seconds);
+            return;
+        }
+        if (step == Step.thanked)
+        {
+            exorcised = false;
             return;
         }
         if (!me.hasAura(me.self, 39_284))

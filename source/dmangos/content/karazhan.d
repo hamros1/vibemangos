@@ -35,26 +35,29 @@ import dmangos.content.karazhanopera : operaActors, operaBegin, operaCue, operaD
 
 private enum : uint
 {
-    attumen = 15550, attumenMounted = 16152, midnight = 16151, moroes = 15687, maiden = 16457, curator = 15691,
-    terestian = 15688, aran = 16524, netherspite = 15689, malchezaar = 15690, nightbane = 17225,
-    shadikith = 16180, rokad = 16181, hyakiss = 16179,
+    attumen = 15_550, attumenMounted = 16_152, midnight = 16_151, moroes = 15_687, maiden = 16_457, curator = 15_691,
+    terestian = 15_688, aran = 16_524, netherspite = 15_689, malchezaar = 15_690, nightbane = 17_225,
+    shadikith = 16_180, rokad = 16_181, hyakiss = 16_179,
 }
 /// The copy's encounters (CMaNGOS-tbc `TYPE_*`).
-enum Fight : ubyte { attumen, moroes, maiden, opera, curator, terestian, aran, netherspite, chess, malchezaar, nightbane }
+enum Fight
+    : ubyte { attumen, moroes, maiden, opera, curator, terestian, aran, netherspite, chess, malchezaar, nightbane }
 /// Its doors and gates.
 private enum : uint
 {
-    stageCurtain = 183932, stageDoorLeft = 184278, stageDoorRight = 184279, libraryDoor = 184517, massiveDoor = 185521,
-    gamesmansDoor = 184276, gamesmansExit = 184277, netherspaceDoor = 185134, sideEntrance = 184275,
-    servantsAccess = 184281, terraceDoor1 = 184274, terraceDoor2 = 184280,
+    stageCurtain = 183_932, stageDoorLeft = 184_278, stageDoorRight = 184_279, libraryDoor = 184_517,
+    massiveDoor = 185_521,
+    gamesmansDoor = 184_276, gamesmansExit = 184_277, netherspaceDoor = 185_134, sideEntrance = 184_275,
+    servantsAccess = 184_281, terraceDoor1 = 184_274, terraceDoor2 = 184_280,
 }
 private enum uint goLocked = 0x2; // GO_FLAG_LOCKED
 /// The Servants' Quarters' creatures, whose deaths call a hunter.
-private immutable uint[8] servants = [16173, 16174, 16175, 16178, 16177, 16176, 16170, 16171];
+private immutable uint[8] servants = [16_173, 16_174, 16_175, 16_178, 16_177, 16_176, 16_170, 16_171];
 /// Moroes's six guests, four of whom dine with him.
-private immutable uint[6] guestKinds = [17007, 19872, 19873, 19874, 19875, 19876];
+private immutable uint[6] guestKinds = [17_007, 19_872, 19_873, 19_874, 19_875, 19_876];
 
-enum Tag operaPlay = tag!"karazhan.opera_play", operaChoose = tag!"karazhan.opera_choose", mountAt = tag!"karazhan.mount_at", evadeTogether =
+enum Tag operaPlay = tag!"karazhan.opera_play", operaChoose = tag!"karazhan.opera_choose",
+    mountAt = tag!"karazhan.mount_at", evadeTogether =
     tag!"karazhan.evade_together", mountedHealth = tag!"karazhan.mounted_health";
 
 @instance("instance_karazhan")
@@ -151,6 +154,8 @@ struct Karazhan
     {
         if (fight < 0 || fights[fight] == state)
             return;
+        if (fight != Fight.chess && fights[fight] == EncounterState.done) // (a friendly game follows a won one)
+            return;
         fights[fight] = state;
         doorsFor(copy, cast(Fight) fight);
         copy.checkpoint();
@@ -216,18 +221,18 @@ struct Karazhan
             foreach (i, entry; ozCast)
                 if (const actor = copy.summon(entry, ozPlaces[i]))
                     copy.signal(actor, operaCue);
-            foreach (scenery; [183442u, 183496])
+            foreach (scenery; [183_442u, 183_496])
                 copy.respawnObject(scenery, twelveHours);
             break;
         case 2: // (the Grandmother cues the Wolf herself)
             copy.summon(grandmother, Location(-10892.01, -1758.01, 90.55, 4.73));
-            foreach (scenery; [183491u, 183493, 183492])
+            foreach (scenery; [183_491u, 183_493, 183_492])
                 copy.respawnObject(scenery, twelveHours);
             break;
         default:
             if (const actor = copy.summon(julianne, Location(-10893.56, -1760.43, 90.55, 4.55)))
                 copy.signal(actor, operaCue);
-            foreach (scenery; [183443u, 183494, 183495])
+            foreach (scenery; [183_443u, 183_494, 183_495])
                 copy.respawnObject(scenery, twelveHours);
             break;
         }
@@ -248,7 +253,12 @@ struct Karazhan
     {
         switch (e.creature.entry)
         {
-        case midnight: midnightRef = e.creature; break;
+        case midnight:
+            if (fights[Fight.attumen] == EncounterState.done) // (she went as he mounted her: no death tells it)
+                copy.despawn(e.creature);
+            else
+                midnightRef = e.creature;
+            break;
         case moroes:
             moroesRef = e.creature;
             if (!e.summoned)
@@ -261,7 +271,7 @@ struct Karazhan
                 callKilrek(copy);
             break;
         case teleportCenter: centerRef = e.creature; break;
-        case demonChains: copy.castSpell(e.creature, 30206); break; // Demon Chains Passive
+        case demonChains: copy.castSpell(e.creature, 30_206); break; // Demon Chains Passive
         default:
             chess.loaded(copy, e.creature);
             if (!hunterCalled && !e.summoned && servants[].canFind(e.creature.entry)
@@ -300,7 +310,7 @@ struct Karazhan
         const fight = fightOf(e.creature.entry);
         if (e.creature.entry == kilrek)
         {
-            copy.sayText(e.creature, 13582); // "Kil'rek, you wretched..." (his death)
+            copy.sayText(e.creature, 13_582); // "Kil'rek, you wretched..." (his death)
             if (terestianRef)
                 copy.signal(terestianRef, kilrekDied);
         }
@@ -334,7 +344,7 @@ struct Karazhan
         {
             EntityRef[16] found;
             foreach (kind; operaActors)
-                foreach (actor; found[0 .. copy.creaturesNear(Location(-10893, -1762, 90.55), kind, 60, found[])])
+                foreach (actor; found[0 .. copy.creaturesNear(Location(-10_893, -1762, 90.55), kind, 60, found[])])
                     copy.despawn(actor);
             if (auto curtain = stageCurtain in doors)
                 copy.door(*curtain, open: false);
@@ -366,6 +376,9 @@ struct Karazhan
     }
     void on(ref InstanceContext copy, const ref Restored e)
     {
+        // (pieces fallen in a game cut short stay dead until the board is set again)
+        if (fights[Fight.chess] != EncounterState.notStarted || chess.fallen[] != [0, 0])
+            chessSteps.after(ChessStep.reset, 1.seconds);
         foreach (i, ref state; fights)
             if (state == EncounterState.inProgress)
                 state = EncounterState.notStarted;
@@ -395,13 +408,14 @@ struct Karazhan
     {
         EntityRef[1] found;
         if (terestianRef && !copy.creaturesNear(Location(-11240.6, -1704.27, 179.32), kilrek, 60, found[]))
-            copy.castSpell(terestianRef, 30066); // Summon Imp
+            copy.castSpell(terestianRef, 30_066); // Summon Imp
     }
     /// Aran's elementals go, and his shadow is a Teleport Center again.
     private void aranGone(ref InstanceContext copy)
     {
         EntityRef[8] found;
-        foreach (elemental; found[0 .. copy.creaturesNear(Location(-11164.5, -1909.56, 232), waterElemental, 80, found[])])
+        foreach (elemental; found[0 .. copy.creaturesNear(Location(-11164.5, -1909.56, 232), waterElemental, 80,
+            found[])])
             copy.despawn(elemental);
         if (centerRef && shadowRisen)
             copy.changeEntry(centerRef, teleportCenter);
@@ -434,7 +448,7 @@ struct Karazhan
         static immutable uint[3] hunters = [shadikith, rokad, hyakiss];
         static immutable Location[3] lairs = [Location(-10959.11, -1940.86, 46.19, 3.769),
             Location(-10900.01, -2085.47, 49.55, 1.343), Location(-10939.75, -2041.11, 49.55, 1.361)];
-        static immutable uint[3] emotes = [12322, 12323, 12324];
+        static immutable uint[3] emotes = [12_322, 12_323, 12_324];
         const which = copy.random(3);
         const hunter = copy.summon(hunters[which], lairs[which], 2 * 3600 * 1000);
         if (hunter)
@@ -448,7 +462,7 @@ struct Karazhan
 
 private enum : uint
 {
-    summonAttumen = 29714, summonMounted = 29799, mount = 29770, smokeAttumen = 29802, smokeMounted = 10389,
+    summonAttumen = 29_714, summonMounted = 29_799, mount = 29_770, smokeAttumen = 29_802, smokeMounted = 10_389,
 }
 
 @creature("boss_midnight")
@@ -463,15 +477,16 @@ struct Midnight
         me.deathPrevention(on: true); // she does not die: Attumen mounts her
         me.combatMovement(on: true);
         me.melee(on: true);
-        me.spellList(1615101);
+        me.pauseSpellList(on: false); // (held since she set off to him)
+        me.spellList(1_615_101);
     }
     void on(ref CreatureContext me, const ref CreatureCastFinished e)
     {
         if (e.spell == summonAttumen && !called)
         {
             called = true;
-            me.spellList(1615102); // now Mount, at 25%
-            me.sayText(13439);    // "%s calls for her master!"
+            me.spellList(1_615_102); // now Mount, at 25%
+            me.sayText(13_439);    // "%s calls for her master!"
         }
         else if (e.spell == mount && !mounting)
             mountOn(me, me.creatureNearby(attumen, 100));
@@ -487,7 +502,7 @@ struct Midnight
     {
         if (called && !mounting)
             if (const huntsman = me.creatureNearby(attumen, 100))
-                me.sayAs(huntsman, 15334); // "Well done, Midnight!"
+                me.sayAs(huntsman, 15_334); // "Well done, Midnight!"
     }
     void on(ref CreatureContext me, const ref MovementDone e)
     {
@@ -495,7 +510,7 @@ struct Midnight
             return;
         const huntsman = me.creatureNearby(attumen, 30);
         if (!huntsman)
-            return;
+            return afterHim(me);
         const healthiest = me.healthPercentOf(huntsman) > me.healthPercent ? me.healthPercentOf(huntsman)
             : me.healthPercent;
         me.castAs(huntsman, summonMounted, huntsman, triggered: true);
@@ -503,6 +518,18 @@ struct Midnight
             me.signal(mounted, mountedHealth, healthiest);
         me.despawn(huntsman);
         me.despawn();
+    }
+    /// He moved on before she came: after him, or (he is gone) back to the fight.
+    private void afterHim(ref CreatureContext me)
+    {
+        Location at;
+        const huntsman = me.creatureNearby(attumen, 100);
+        if (huntsman && me.locationOf(huntsman, at))
+            return me.moveNow(at, 1);
+        mounting = false;
+        me.combatMovement(on: true);
+        me.melee(on: true);
+        me.pauseSpellList(on: false);
     }
     private void mountOn(ref CreatureContext me, EntityRef huntsman)
     {
@@ -512,7 +539,7 @@ struct Midnight
         me.combatMovement(on: false);
         me.melee(on: false);
         me.pauseSpellList(on: true);
-        me.sayAs(huntsman, 13456, me.self); // "Come Midnight, let's disperse this petty rabble!"
+        me.sayAs(huntsman, 13_456, me.self); // "Come Midnight, let's disperse this petty rabble!"
         Location at;
         if (me.locationOf(huntsman, at))
             me.moveNow(at, 1);
@@ -538,7 +565,7 @@ struct Attumen
         }
         me.deathPrevention(on: true); // until he mounts
         me.castSelf(smokeAttumen, triggered: true);
-        static immutable uint[3] appear = [13459, 15378, 15379];
+        static immutable uint[3] appear = [13_459, 15_378, 15_379];
         me.sayText(appear[me.random(3)]);
         me.zoneCombat();
     }
@@ -566,15 +593,15 @@ struct Attumen
     {
         enum uint modDisarm = 67; // SPELL_AURA_MOD_DISARM
         if (me.hasAuraType(me.self, modDisarm))
-            me.sayText(13490); // "Weapons are merely a convenience for a warrior of my skill!"
+            me.sayText(13_490); // "Weapons are merely a convenience for a warrior of my skill!"
     }
     void on(ref CreatureContext me, const ref KilledUnit e)
     {
-        me.sayText(me.random(2) ? 13460 : 15333);
+        me.sayText(me.random(2) ? 13_460 : 15_333);
     }
     void on(ref CreatureContext me, const ref Died e)
     {
-        me.sayText(13462); // "Always knew... someday I would become... the hunted."
+        me.sayText(13_462); // "Always knew... someday I would become... the hunted."
     }
 }
 
@@ -593,7 +620,8 @@ struct MidnightMount
 // Moroes
 // ---------------------------------------------------------------------------------------------------------------
 
-private enum : uint { vanish = 29448, garrote = 37066, blind = 34694, gouge = 29425, taunt = 37017, enrage = 37023 }
+private enum
+    : uint { vanish = 29_448, garrote = 37_066, blind = 34_694, gouge = 29_425, taunt = 37_017, enrage = 37_023 }
 
 @creature("boss_moroes")
 struct Moroes
@@ -622,7 +650,7 @@ struct Moroes
     }
     void on(ref CreatureContext me, const ref EnteredCombat e)
     {
-        me.sayText(15021); // "Hm, unannounced visitors. Preparations must be made..."
+        me.sayText(15_021); // "Hm, unannounced visitors. Preparations must be made..."
         steps.after(Step.vanish, 40.seconds);
         foreach (kind; guestKinds)
             if (const guest = me.creatureNearby(kind, 40))
@@ -643,7 +671,7 @@ struct Moroes
         if (e.spell != vanish || !vanished)
             return;
         vanished = false;
-        me.sayText(me.random(2) ? 15339 : 15340); // "Now, where was I? Oh, yes..." / "You rang?"
+        me.sayText(me.random(2) ? 15_339 : 15_340); // "Now, where was I? Oh, yes..." / "You rang?"
         me.melee(on: true);
     }
     void on(ref CreatureContext me, Step step)
@@ -683,12 +711,12 @@ struct Moroes
     }
     void on(ref CreatureContext me, const ref KilledUnit e)
     {
-        static immutable uint[3] kills = [13461, 15085, 15086];
+        static immutable uint[3] kills = [13_461, 15_085, 15_086];
         me.sayText(kills[me.random(3)]);
     }
     void on(ref CreatureContext me, const ref Died e)
     {
-        me.sayText(15022); // "How terribly clumsy of me."
+        me.sayText(15_022); // "How terribly clumsy of me."
         EntityRef[40] near;
         foreach (player; near[0 .. me.playersNear(200, near[])])
             me.removeAura(player, garrote);
@@ -702,16 +730,16 @@ struct Moroes
 @creature("boss_maiden_of_virtue")
 struct MaidenOfVirtue
 {
-    void on(ref CreatureContext me, const ref EnteredCombat e) { me.sayText(15079); }
+    void on(ref CreatureContext me, const ref EnteredCombat e) { me.sayText(15_079); }
     void on(ref CreatureContext me, const ref CreatureCastFinished e)
     {
-        if (e.spell == 29511) // Repentance
-            me.sayText(me.random(2) ? 15080 : 13396);
+        if (e.spell == 29_511) // Repentance
+            me.sayText(me.random(2) ? 15_080 : 13_396);
     }
     void on(ref CreatureContext me, const ref KilledUnit e)
     {
-        static immutable uint[3] kills = [15082, 15083, 15084];
+        static immutable uint[3] kills = [15_082, 15_083, 15_084];
         me.sayText(kills[me.random(3)]);
     }
-    void on(ref CreatureContext me, const ref Died e) { me.sayText(15081); }
+    void on(ref CreatureContext me, const ref Died e) { me.sayText(15_081); }
 }

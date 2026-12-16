@@ -27,39 +27,40 @@ enum Aq20Encounter : ubyte
 /// Creatures and objects of the copy.
 enum : uint
 {
-    npcKurinnaxx = 15348,
-    npcMoam = 15340,
-    npcBuru = 15370,
-    npcAyamiss = 15369,
-    npcOssirian = 15339,
-    npcAndorov = 15471,
-    npcKaldoreiElite = 15473,
-    npcRajaxx = 15341,
-    npcColonelZerran = 15385,
-    npcMajorPakkon = 15388,
-    npcMajorYeggeth = 15386,
-    npcCaptainXurrem = 15390,
-    npcCaptainDrenn = 15389,
-    npcCaptainTuubid = 15392,
-    npcCaptainQeez = 15391,
-    npcQirajiWarrior = 15387,
-    npcSwarmguardNeedler = 15344,
-    npcOssirianTrigger = 15590,
-    npcBuruEgg = 15514,
-    npcHatchling = 15521,
-    npcManaFiend = 15527,
-    npcLarva = 15555,
-    npcSwarmer = 15546,
-    npcSandVortex = 15428,
+    npcKurinnaxx = 15_348,
+    npcMoam = 15_340,
+    npcBuru = 15_370,
+    npcAyamiss = 15_369,
+    npcOssirian = 15_339,
+    npcAndorov = 15_471,
+    npcKaldoreiElite = 15_473,
+    npcRajaxx = 15_341,
+    npcColonelZerran = 15_385,
+    npcMajorPakkon = 15_388,
+    npcMajorYeggeth = 15_386,
+    npcCaptainXurrem = 15_390,
+    npcCaptainDrenn = 15_389,
+    npcCaptainTuubid = 15_392,
+    npcCaptainQeez = 15_391,
+    npcQirajiWarrior = 15_387,
+    npcSwarmguardNeedler = 15_344,
+    npcOssirianTrigger = 15_590,
+    npcBuruEgg = 15_514,
+    npcHatchling = 15_521,
+    npcManaFiend = 15_527,
+    npcLarva = 15_555,
+    npcSwarmer = 15_546,
+    npcSandVortex = 15_428,
 
-    goOssirianCrystal = 180619,
+    goOssirianCrystal = 180_619,
 }
 
 /// What scripts of the copy say to each other, beyond the encounters' states (ids 0 .. 5).
 struct Aq20Signal
 {
     enum Tag rajaxxDone = tag!"ruinsofahnqiraj.rajaxx_done"; /// the copy to Andorov: the army is beaten
-    enum Tag weakened = tag!"ruinsofahnqiraj.weakened"; /// the copy to Ossirian: a crystal weakened him (`value`: the weakness)
+    /// the copy to Ossirian: a crystal weakened him (`value`: the weakness)
+    enum Tag weakened = tag!"ruinsofahnqiraj.weakened";
     enum Tag crystalUsed = tag!"ruinsofahnqiraj.crystal_used"; /// a crystal to the copy
     enum Tag eggBurst = tag!"ruinsofahnqiraj.egg_burst"; /// an egg to Buru: it burst near him
     enum Tag startEvent = tag!"ruinsofahnqiraj.start_event"; /// Andorov to the copy: the army comes (after his words)
@@ -90,7 +91,7 @@ private static immutable Location[5] andorovMoves = [
 ];
 
 /// Ossirian's weaknesses: fire, frost, nature, arcane, shadow.
-private static immutable uint[5] weaknesses = [25177, 25178, 25180, 25181, 25183];
+private static immutable uint[5] weaknesses = [25_177, 25_178, 25_180, 25_181, 25_183];
 
 /// What the copy remembers: its encounters (saved in `instance.data`).
 @instance("instance_ruins_of_ahnqiraj")
@@ -108,6 +109,7 @@ struct RuinsOfAhnQiraj
     @transient EntityRef[6] crystals;
     @transient ubyte wave;
     @transient EntityRef[24] waveMembers;
+    @transient EntityRef[] buruEggs; /// Buru's eggs, as they load
     /// Restored with the army under way: the wave fighting is found again at the next look (`findWave`); Rajaxx's
     /// death landed and the save after it did not (`rajaxxDoneDue`).
     @transient bool findWave, rajaxxDoneDue;
@@ -134,6 +136,12 @@ struct RuinsOfAhnQiraj
             break;
         case npcRajaxx:
             rajaxx = e.creature;
+            break;
+        case npcBuruEgg:
+            import std.algorithm.searching : canFind;
+
+            if (!buruEggs.canFind(e.creature))
+                buruEggs ~= e.creature;
             break;
         case npcAndorov:
             if (!e.summoned)
@@ -176,6 +184,18 @@ struct RuinsOfAhnQiraj
                 if (e.creature.entry == entry)
                     captains[i] = e.creature;
             break;
+        }
+    }
+
+    /// The army's wave (or Rajaxx) gave up its fight with nobody left alive to send the next one at: the raid wiped.
+    void on(ref InstanceContext copy, const ref CreatureEvaded e)
+    {
+        import std.algorithm.searching : canFind;
+
+        if (armyActive && !findWave && (e.creature == rajaxx || waveMembers[].canFind(e.creature)) && !copy.anyPlayer())
+        {
+            set(copy, Aq20Encounter.rajaxx, EncounterState.failed);
+            copy.checkpoint();
         }
     }
 
@@ -428,6 +448,8 @@ struct RuinsOfAhnQiraj
                     if (ally && copy.alive(ally))
                         copy.checkpointCreature(ally);
                 wave = 0;
+                while (wave < waveCaptains.length && copy.entryKilled(waveCaptains[wave]))
+                    ++wave; // beaten before a wipe
                 findWave = false;
                 sendWave(copy);
                 steps.every(Step.waveCheck, 5.seconds);
@@ -447,15 +469,35 @@ struct RuinsOfAhnQiraj
                 }
                 else if (andorov)
                     copy.releaseCheckpointActor(andorov);
+                if (state == EncounterState.failed)
+                    andorovAgain(copy);
             }
             break;
         case Aq20Encounter.ossirian:
             if (state != EncounterState.inProgress)
                 releaseCrystals(copy, state == EncounterState.failed);
             break;
-        case Aq20Encounter.moam, Aq20Encounter.buru, Aq20Encounter.ayamiss:
+        case Aq20Encounter.buru:
+            if (state == EncounterState.failed)
+                foreach (egg; buruEggs)
+                    if (!copy.alive(egg))
+                        copy.respawnCreature(egg);
+            break;
+        case Aq20Encounter.moam, Aq20Encounter.ayamiss:
             break;
         }
+    }
+
+    /// The army won: Andorov and his Kaldorei, slain or not, come anew, to be asked again.
+    private void andorovAgain(ref InstanceContext copy)
+    {
+        foreach (ally; andorov ~ kaldorei[])
+            if (ally && copy.alive(ally))
+                copy.despawn(ally);
+        andorov = EntityRef.init;
+        kaldorei[] = EntityRef.init;
+        if (encounters[Aq20Encounter.kurinnaxx] == EncounterState.done)
+            summonAndorov(copy);
     }
 
     /// Andorov and his Kaldorei come, once (in this run of the server).
@@ -578,7 +620,7 @@ struct RuinsOfAhnQiraj
 struct Kurinnaxx
 {
     enum int sayEnrage = -1_000_002;
-    enum : uint { thrash = 3391, wideSlash = 25814, mortalWound = 25646, sandtrap = 26524, enrage = 26527 }
+    enum : uint { thrash = 3391, wideSlash = 25_814, mortalWound = 25_646, sandtrap = 26_524, enrage = 26_527 }
     enum Step : ubyte { mortalWound, sandTrap, thrash, wideSlash }
     Schedule!Step steps;
     bool enraged;
@@ -649,13 +691,14 @@ struct GeneralAndorov
         sayAttackStart = -1_509_030,
         sayDespawn = -1_509_032,
     }
-    enum : uint { auraOfCommand = 25516, bash = 25515, strike = 22591 }
+    enum : uint { auraOfCommand = 25_516, bash = 25_515, strike = 22_591 }
     enum : uint { textIntro = 7883 }
     enum : uint { npcFlagGossip = 1, npcFlagVendor = NpcFlag.vendor }
 
     enum Step : ubyte { move, dialogue, despawn, command, bash, strike }
     Schedule!Step steps;
     ubyte point, dialogueStep;
+    bool asked; /// on his way to the attack
 
     void on(ref CreatureContext me, const ref Spawned e)
     {
@@ -669,16 +712,17 @@ struct GeneralAndorov
         {
         case 0, 1, 3:
             ++point;
-            me.moveTo(andorovMoves[point], point, true);
+            me.moveTo(andorovMoves[point], point, run: true);
             follow(me);
             break;
         case 2:
-            ++point;
+            point = 3;
+            asked = false;
             if (me.askDungeon(Aq20Encounter.rajaxx) == EncounterState.inProgress)
             {
                 // Come again while the army fights (a worker's crash lost the one who led it): on to the fight.
-                me.unitFlags(UnitFlag.immuneToNpc, false);
-                me.moveTo(andorovMoves[point], point, true);
+                me.unitFlags(UnitFlag.immuneToNpc, set: false);
+                me.moveTo(andorovMoves[point], point, run: true);
                 follow(me);
             }
             else
@@ -728,11 +772,12 @@ struct GeneralAndorov
             return; // the trade: the usual vendor window
         me.consume();
         me.closeGossip(e.player);
-        if (e.action != 1 || point < 3)
+        if (e.action != 1 || point != 3 || asked) // (a menu left open may come back late)
             return;
-        me.moveTo(andorovMoves[point], point, true);
+        asked = true;
+        me.moveTo(andorovMoves[point], point, run: true);
         me.npcFlags(0);
-        me.unitFlags(UnitFlag.immuneToNpc, false);
+        me.unitFlags(UnitFlag.immuneToNpc, set: false);
         follow(me);
         dialogueStep = 0;
         steps.after(Step.dialogue, 0.msecs);
@@ -759,7 +804,7 @@ struct GeneralAndorov
         final switch (step)
         {
         case Step.move:
-            me.moveTo(andorovMoves[point], point, true);
+            me.moveTo(andorovMoves[point], point, run: true);
             follow(me);
             break;
         case Step.dialogue:
@@ -810,7 +855,7 @@ struct GeneralAndorov
         foreach (s; [Step.command, Step.bash, Step.strike])
             steps.cancel(s);
         // Back to where he stands in the event.
-        me.moveTo(andorovMoves[point >= 4 ? 4 : 2], point >= 4 ? 4 : 2, true);
+        me.moveTo(andorovMoves[point >= 4 ? 4 : 2], point >= 4 ? 4 : 2, run: true);
     }
 }
 
@@ -818,7 +863,7 @@ struct GeneralAndorov
 @creature("npc_kaldorei_elite")
 struct KaldoreiElite
 {
-    enum : uint { cleave = 26350, mortalStrike = 16856 }
+    enum : uint { cleave = 26_350, mortalStrike = 16_856 }
     enum Step : ubyte { cleave, strike }
     Schedule!Step steps;
     ubyte point;
@@ -830,7 +875,8 @@ struct KaldoreiElite
         point = cast(ubyte) e.value;
         const l = andorovMoves[point];
         // Beside him, by where it stands now.
-        me.moveTo(Location(l.x + me.random(5) - 2.0f, l.y + me.random(5) - 2.0f, l.z, l.orientation), 100 + point, true);
+        me.moveTo(Location(l.x + me.random(5) - 2.0f, l.y + me.random(5) - 2.0f, l.z, l.orientation), 100 + point,
+            run: true);
     }
 
     void on(ref CreatureContext me, const ref EnteredCombat e)
@@ -862,7 +908,8 @@ struct KaldoreiElite
 struct Moam
 {
     enum : int { emoteAggro = -1_509_000, emoteManaFull = -1_509_001, emoteEnergizing = -1_509_028 }
-    enum : uint { trample = 15550, doubleAttack = 18941, drainMana = 25676, arcaneEruption = 25672, energize = 25685 }
+    enum : uint { trample = 15_550, doubleAttack = 18_941, drainMana = 25_676, arcaneEruption = 25_672,
+        energize = 25_685 }
     enum Step : ubyte { eruption, trample, doubleAttack, drain, fiends, energize, cancelEnergize, fiendCheck }
     Schedule!Step steps;
     EntityRef[3] fiends;
@@ -936,8 +983,7 @@ struct Moam
         }
     }
 
-    /// A fiend slain (or gone) is no longer waited for. (Summoned to go when dead, a slain fiend leaves the map at
-    /// once, and `alive` of a creature not here says yes: without this he stayed stone.)
+    /// A fiend slain (or gone) is no longer waited for.
     void on(ref CreatureContext me, const ref SummonedDied e)
     {
         foreach (ref f; fiends)
@@ -974,12 +1020,12 @@ struct Buru
     enum int emoteTarget = -1_509_002;
     enum : uint
     {
-        creepingPlague = 20512,
+        creepingPlague = 20_512,
         dismember = 96,
         gatheringSpeed = 1834,
         fullSpeed = 1557,
-        thorns = 25640,
-        buruTransform = 24721,
+        thorns = 25_640,
+        buruTransform = 24_721,
     }
     enum Step : ubyte { dismember, plague, gathering, full, transform, newTarget }
     Schedule!Step steps;
@@ -1035,8 +1081,8 @@ struct Buru
             transformed = true;
             steps.clear();
             me.resetThreat();
-            me.melee(false);
-            me.combatMovement(false);
+            me.melee(on: false);
+            me.combatMovement(on: false);
             transformStep = 0;
             steps.after(Step.transform, 2.seconds);
             steps.after(Step.plague, 0.msecs);
@@ -1084,9 +1130,9 @@ struct Buru
             }
             else
             {
-                me.castSelf(fullSpeed, true);
-                me.melee(true);
-                me.combatMovement(true);
+                me.castSelf(fullSpeed, triggered: true);
+                me.melee(on: true);
+                me.combatMovement(on: true);
             }
             break;
         }
@@ -1096,8 +1142,8 @@ struct Buru
     {
         steps.clear();
         transformed = false;
-        me.melee(true);
-        me.combatMovement(true);
+        me.melee(on: true);
+        me.combatMovement(on: true);
         me.signalDungeon(Aq20Encounter.buru, EncounterState.failed);
     }
 
@@ -1112,14 +1158,14 @@ struct Buru
 @creature("npc_buru_egg")
 struct BuruEgg
 {
-    enum uint explode = 19593;
+    enum uint explode = 19_593;
     bool burst;
 
     void on(ref CreatureContext me, const ref Spawned e)
     {
-        me.combatMovement(false);
+        me.combatMovement(on: false);
         me.reactState(Reaction.passive);
-        me.melee(false);
+        me.melee(on: false);
     }
 
     void on(ref CreatureContext me, const ref Damaged e)
@@ -1127,7 +1173,7 @@ struct BuruEgg
         if (burst || e.after > 0)
             return;
         burst = true;
-        me.castSelf(explode, true);
+        me.castSelf(explode, triggered: true);
         EntityRef[1] buru;
         if (me.creaturesNearby(npcBuru, 25, buru[]))
             me.signal(buru[0], Aq20Signal.eggBurst);
@@ -1147,10 +1193,10 @@ struct Ayamiss
     enum int emoteFrenzy = -1_000_002;
     enum : uint
     {
-        stingerSpray = 25749,
-        poisonStinger = 25748,
-        paralyze = 25725,
-        lash = 25852,
+        stingerSpray = 25_749,
+        poisonStinger = 25_748,
+        paralyze = 25_725,
+        lash = 25_852,
         frenzy = 8269,
         thrash = 3391,
     }
@@ -1169,8 +1215,8 @@ struct Ayamiss
 
     void on(ref CreatureContext me, const ref EnteredCombat e)
     {
-        me.combatMovement(false);
-        me.melee(false);
+        me.combatMovement(on: false);
+        me.melee(on: false);
         me.flying(true);
         me.moveNow(airAt, pointAir);
         steps.after(Step.paralyze, 15.seconds);
@@ -1185,12 +1231,12 @@ struct Ayamiss
         if (!me.inCombat)
             return;
         if (e.point == pointAir)
-            me.rooted(true);
+            me.rooted(on: true);
         else if (e.point >= pointLand && e.point < pointLand + landing.length - 1)
             me.moveNow(landing[e.point - pointLand + 1], e.point + 1);
         else if (e.point == pointLand + landing.length - 1)
         {
-            me.combatMovement(true);
+            me.combatMovement(on: true);
             if (const victim = me.selectTarget(Pick.topThreat))
                 me.attack(victim);
         }
@@ -1201,8 +1247,8 @@ struct Ayamiss
         if (!grounded && e.after <= 70)
         {
             grounded = true;
-            me.rooted(false);
-            me.melee(true);
+            me.rooted(on: false);
+            me.melee(on: true);
             me.flying(false);
             me.resetThreat();
             me.moveNow(landing[0], pointLand);
@@ -1274,7 +1320,7 @@ struct Ayamiss
 
     void on(ref CreatureContext me, const ref Evaded e)
     {
-        me.rooted(false);
+        me.rooted(on: false);
         me.flying(false);
     }
 
@@ -1282,14 +1328,13 @@ struct Ayamiss
     {
         steps.clear();
         grounded = frenzied = false;
-        me.combatMovement(false);
-        me.melee(false);
-        foreach (ref s; swarmers)
-            if (s)
-            {
-                me.despawn(s);
-                s = EntityRef.init;
-            }
+        me.combatMovement(on: false);
+        me.melee(on: false);
+        swarmers[] = EntityRef.init;
+        EntityRef[40] left; // those that dived too, and the larvae
+        foreach (entry; [npcSwarmer, npcLarva])
+            foreach (c; left[0 .. me.creaturesNearby(entry, 250, left[])])
+                me.despawn(c);
         me.signalDungeon(Aq20Encounter.ayamiss, EncounterState.failed);
     }
 
@@ -1303,7 +1348,7 @@ struct Ayamiss
 @creature("npc_hive_zara_larva")
 struct HiveZaraLarva
 {
-    enum uint feed = 25721;
+    enum uint feed = 25_721;
     enum Step : ubyte { feed }
     Schedule!Step steps;
 
@@ -1318,7 +1363,7 @@ struct HiveZaraLarva
         const prey = me.victim;
         if (prey && me.distanceTo(prey) < 5)
         {
-            me.castSpell(feed, prey, true);
+            me.castSpell(feed, prey, triggered: true);
             steps.cancel(Step.feed);
         }
     }
@@ -1346,9 +1391,9 @@ struct Ossirian
         sayAggro = -1_509_025,
         sayDeath = -1_509_027,
     }
-    enum uint slayText = 11450;
-    enum : uint { curseOfTongues = 25195, cyclone = 25189, stomp = 25188, supreme = 25176, sandStorm = 25160,
-        doubleAttack = 19818 }
+    enum uint slayText = 11_450;
+    enum : uint { curseOfTongues = 25_195, cyclone = 25_189, stomp = 25_188, supreme = 25_176, sandStorm = 25_160,
+        doubleAttack = 19_818 }
     static immutable Location[2] vortices = [Location(-9523.482f, 1880.435f, 85.645f, 5.08f),
         Location(-9321.39f, 1822.968f, 84.266f, 3.16f)];
 
@@ -1364,9 +1409,9 @@ struct Ossirian
     private void auras(ref CreatureContext me)
     {
         if (!me.hasAura(me.self, doubleAttack))
-            me.castSelf(doubleAttack, true);
+            me.castSelf(doubleAttack, triggered: true);
         if (!me.hasAura(me.self, supreme))
-            me.castSelf(supreme, true);
+            me.castSelf(supreme, triggered: true);
     }
 
     void on(ref CreatureContext me, const ref EnteredCombat e)
@@ -1374,7 +1419,7 @@ struct Ossirian
         me.say(sayAggro);
         foreach (at; vortices)
             if (const vortex = me.summon(npcSandVortex, at))
-                me.castAs(vortex, sandStorm, vortex, true);
+                me.castAs(vortex, sandStorm, vortex, triggered: true);
         steps.after(Step.initialSpawn, 10.seconds);
         steps.after(Step.supreme, 45.seconds);
         steps.after(Step.cyclone, 20.seconds);
@@ -1460,16 +1505,16 @@ struct AnubisathGuardian
     enum int emoteFrenzy = -1_000_002;
     enum : uint
     {
-        meteor = 24340,
-        plague = 22997,
-        shadowStorm = 26546,
-        thunderClap = 26554,
-        reflectArcaneFire = 13022,
-        reflectFrostShadow = 19595,
+        meteor = 24_340,
+        plague = 22_997,
+        shadowStorm = 26_546,
+        thunderClap = 26_554,
+        reflectArcaneFire = 13_022,
+        reflectFrostShadow = 19_595,
         enrage = 8599,
-        explode = 25698,
-        npcAnubWarrior = 15537,
-        npcAnubSwarm = 15538,
+        explode = 25_698,
+        npcAnubWarrior = 15_537,
+        npcAnubSwarm = 15_538,
     }
     enum Step : ubyte { spell1, spell2, summon }
     Schedule!Step steps;
@@ -1635,7 +1680,10 @@ version (unittest)
         }
     }
 
-    EntityRef aqCreature(uint entry, uint spawn) { return EntityRef(0xF130_0000_0000_0000UL | (ulong(entry) << 24) | spawn); }
+    EntityRef aqCreature(uint entry, uint spawn)
+    {
+        return EntityRef(0xF130_0000_0000_0000UL | (ulong(entry) << 24) | spawn);
+    }
 }
 
 /// The Ruins' copy: Kurinnaxx slain brings Andorov and his four; the army's waves charge each in turn
@@ -1684,6 +1732,28 @@ unittest
     runtime.raise(h, c, ObjectUsedHere(ruins.objects[1], EntityRef(7)));
     assert(ruins.signals[$ - 1].from == ossirian && ruins.signals[$ - 1].id == Aq20Signal.weakened);
     assert(ruins.objectsGone == [ruins.objects[1]] && ruins.objects.length == 5);
+}
+
+/// A wave gives up with nobody left alive: the army's event has failed, no other wave comes, and Andorov may be asked
+/// again.
+unittest
+{
+    alias self = dmangos.content.ruinsofahnqiraj;
+    auto runtime = ScriptRuntime.of!self();
+    auto ruins = new FakeRuins;
+    auto c = InstanceContext(ruins);
+    auto h = runtime.create(ScriptKind.instance, "instance_ruins_of_ahnqiraj");
+    runtime.raise(h, c, CreatureLoaded(aqCreature(npcCaptainQeez, 10)));
+    runtime.raise(h, c, PlayerEntered(EntityRef(7)));
+    runtime.raise(h, c, CreatureDied(aqCreature(npcKurinnaxx, 3), EntityRef(7)));
+    runtime.raise(h, c, Signal(ruins.summoned[0], Aq20Signal.startEvent, 0));
+    assert(ruins.zoned.length == 3);
+    runtime.raise(h, c, CreatureEvaded(ruins.zoned[0]));
+    runtime.raise(h, c, Asked(EntityRef.init, Aq20Encounter.rajaxx));
+    assert(c.answerGiven == EncounterState.failed);
+    assert(ruins.summoned.length == 10 && ruins.summoned[5].entry == npcAndorov);
+    runtime.tick(h, c, 180_000);
+    assert(ruins.zoned.length == 3, "a wave sent after the wipe");
 }
 
 /**

@@ -9,12 +9,12 @@ import core.time : Duration;
 import dmangos.scripting;
 import dmangos.scripting.encounter : between, retry, where;
 
-private enum : uint { hungarfen = 17770, ghazan = 18105, muselek = 17826, stalker = 17882,
-    mushroom = 17990, sporeStrider = 22299, levitationTarget = 17992 }
+private enum : uint { hungarfen = 17_770, ghazan = 18_105, muselek = 17_826, stalker = 17_882,
+    mushroom = 17_990, sporeStrider = 22_299, levitationTarget = 17_992 }
 private enum bosses = [hungarfen, ghazan, muselek, stalker];
 enum Tag heroicMode = tag!"underbog.heroic_mode", surface = tag!"underbog.surface";
 private enum Tag raygeWhispers = tag!"underbog.rayge_whispers";
-private enum uint rayge = 17885, lostInAction = 9738;
+private enum uint rayge = 17_885, lostInAction = 9738;
 
 @instance("instance_underbog")
 struct Underbog
@@ -37,7 +37,7 @@ struct Underbog
             hydra = e.creature;
             if (surfaced && fights[1] != EncounterState.done) copy.walkPath(hydra, 1);
         }
-        if (e.creature.entry == 17827) bear = e.creature;
+        if (e.creature.entry == 17_827) bear = e.creature;
         if (e.creature.entry == rayge) earthbinder = e.creature;
         if (!e.summoned) return;
         if (e.creature.entry == mushroom) mushrooms ~= e.creature;
@@ -48,7 +48,8 @@ struct Underbog
         if (e.id == raygeWhispers && !raygeWhispered && earthbinder)
         {
             raygeWhispered = true;
-            copy.sayText(earthbinder, 14_618, EntityRef(cast(uint) e.value)); // "Psst! Hey, $c, over here to your left. ..."
+            // "Psst! Hey, $c, over here to your left. ..."
+            copy.sayText(earthbinder, 14_618, EntityRef(cast(uint) e.value));
         }
         if (e.id == surface && !surfaced && hydra && copy.walkPath(hydra, 1) == ActionResult.ok)
         {
@@ -72,12 +73,15 @@ struct Underbog
                 if (boss == hungarfen) endAdds(copy, mushrooms);
                 if (boss == stalker) endAdds(copy, striders);
                 if (boss == muselek && value == EncounterState.failed && bear)
-                    copy.changeEntry(bear, copy.heroic ? 20165 : 17827);
+                    copy.changeEntry(bear, copy.heroic ? 20_165 : 17_827);
             }
             copy.checkpoint();
         }
     }
-    void on(ref InstanceContext c, const ref CreatureEngaged e) { state(c, e.creature.entry, EncounterState.inProgress); }
+    void on(ref InstanceContext c, const ref CreatureEngaged e)
+    {
+        state(c, e.creature.entry, EncounterState.inProgress);
+    }
     void on(ref InstanceContext c, const ref CreatureEvaded e) { state(c, e.creature.entry, EncounterState.failed); }
     void on(ref InstanceContext c, const ref CreatureDied e) { state(c, e.creature.entry, EncounterState.done); }
     void on(ref InstanceContext c, const ref Restored e)
@@ -134,10 +138,11 @@ struct Hungarfen
             break;
         case Step.geyser:
             auto who = me.selectTarget(Pick.random, PickFilter.player);
-            steps.after(step, who && me.castSpell(38739, who) == ActionResult.ok ? between(me, 10_000, 17_500) : retry);
+            steps.after(step, who && me.castSpell(38_739, who) == ActionResult.ok ? between(me, 10_000, 17_500)
+                : retry);
             break;
         case Step.spores:
-            if (me.castSelf(31673) != ActionResult.ok) steps.after(step, retry);
+            if (me.castSelf(31_673) != ActionResult.ok) steps.after(step, retry);
             break;
         }
     }
@@ -152,9 +157,9 @@ struct UnderbogMushroom
     uint pulses;
     void on(ref CreatureContext me, const ref Spawned e)
     {
-        me.melee(false);
-        me.combatMovement(false);
-        me.rooted(true);
+        me.melee(on: false);
+        me.combatMovement(on: false);
+        me.rooted(on: true);
         steps.after(Step.grow, 1.seconds);
         steps.after(Step.burst, 15.seconds);
         steps.after(Step.wither, 20.seconds);
@@ -164,22 +169,22 @@ struct UnderbogMushroom
         final switch (step)
         {
         case Step.grow:
-            if (!me.hasAura(me.self, 31690)) me.castSelf(31690, true);
-            me.castSelf(31698, true);
+            if (!me.hasAura(me.self, 31_690)) me.castSelf(31_690, triggered: true);
+            me.castSelf(31_698, triggered: true);
             steps.after(step, 3.seconds);
             break;
         case Step.burst:
             steps.cancel(Step.grow);
-            me.castSelf(34168, true);
+            me.castSelf(34_168, triggered: true);
             steps.after(Step.pulse, 3.seconds);
             break;
         case Step.pulse:
             // 34168 lasts 20 seconds and emits 31689 every three seconds.
-            me.castSelf(31689, true);
+            me.castSelf(31_689, triggered: true);
             if (++pulses < 6) steps.after(step, 3.seconds);
             break;
         case Step.wither:
-            me.removeAura(me.self, 31698);
+            me.removeAura(me.self, 31_698);
             me.despawn(15_000);
             break;
         }
@@ -194,7 +199,7 @@ struct BlackStalker
     EntityRef raised;
     void on(ref CreatureContext me, const ref EnteredCombat e)
     {
-        steps.after(Step.chain, between(me, 0, 3_000));
+        steps.after(Step.chain, between(me, 0, 3000));
         steps.after(Step.charge, between(me, 33_200, 39_200));
         steps.after(Step.levitate, 15.seconds);
         if (me.askDungeon(heroicMode)) steps.after(Step.striders, between(me, 10_000, 15_000));
@@ -208,12 +213,12 @@ struct BlackStalker
         {
         case Step.chain, Step.charge:
             auto who = me.selectTarget(Pick.random, PickFilter.player);
-            result = who ? me.castSpell(step == Step.chain ? 31717 : 31715, who) : ActionResult.notHere;
+            result = who ? me.castSpell(step == Step.chain ? 31_717 : 31_715, who) : ActionResult.notHere;
             delay = step == Step.chain ? between(me, 12_000, 29_500) : between(me, 14_000, 16_000);
             break;
         case Step.levitate:
             raised = me.selectTarget(Pick.random, PickFilter.player | PickFilter.notVictim);
-            result = raised ? me.castSpell(31704, raised) : ActionResult.notHere;
+            result = raised ? me.castSpell(31_704, raised) : ActionResult.notHere;
             if (result == ActionResult.ok)
             {
                 // The ten overhead targets are database spawns. Use the closest one
@@ -224,10 +229,10 @@ struct BlackStalker
             delay = 20_500.msecs;
             break;
         case Step.suspend:
-            if (raised && me.alive(raised)) me.castAs(raised, 31719, raised, true);
+            if (raised && me.alive(raised)) me.castAs(raised, 31_719, raised, triggered: true);
             return;
         case Step.striders:
-            foreach (_; 0 .. 3) me.castSelf(38755, true);
+            foreach (_; 0 .. 3) me.castSelf(38_755, triggered: true);
             delay = between(me, 10_000, 15_000);
             break;
         }
@@ -244,7 +249,7 @@ struct BlackStalker
             const squared = from.distanceSq(where(me, c));
             if (squared < nearest) { nearest = squared; best = c; }
         }
-        if (best) me.castAs(best, 31703, raised, true);
+        if (best) me.castAs(best, 31_703, raised, triggered: true);
     }
     void on(ref CreatureContext me, const ref Evaded e) { steps.clear(); raised = EntityRef.init; }
 }
@@ -260,17 +265,17 @@ struct MuselEk
     private EntityRef claw(ref CreatureContext me)
     {
         EntityRef[1] bear;
-        return me.creaturesNearby(17827, 80, bear[]) && me.entryOf(bear[0]) != 17894 ? bear[0] : EntityRef.init;
+        return me.creaturesNearby(17_827, 80, bear[]) && me.entryOf(bear[0]) != 17_894 ? bear[0] : EntityRef.init;
     }
     void on(ref CreatureContext me, const ref EnteredCombat e)
     {
-        me.sayText(17505 + me.random(3));
+        me.sayText(17_505 + me.random(3));
         if (auto c = claw(me)) me.attack(c, e.enemy);
         me.combatMovement(me.distanceTo(e.enemy) > 30);
         steps.after(Step.aimed, 500.msecs);
         steps.after(Step.weapon, between(me, 500, 1250));
-        steps.after(Step.bear, between(me, 8000, 12000));
-        steps.after(Step.knock, between(me, 25000, 30000));
+        steps.after(Step.bear, between(me, 8000, 12_000));
+        steps.after(Step.knock, between(me, 25_000, 30_000));
     }
     void on(ref CreatureContext me, const ref Damaged e)
     {
@@ -286,7 +291,7 @@ struct MuselEk
         at.x += 18 * cos(angle);
         at.y += 18 * sin(angle);
         withdrawing = true;
-        me.combatMovement(false);
+        me.combatMovement(on: false);
         me.moveNow(at, 1);
     }
     void on(ref CreatureContext me, const ref MovementDone e)
@@ -308,7 +313,7 @@ struct MuselEk
             // August 2008 WoWWiki rev. 1574167: an opponent in melee prevents the
             // shot, including a party member other than the hunter's current victim.
             if (withdrawing || me.selectTarget(Pick.nearest, PickFilter.inMelee) || me.casting
-                || me.castSpell(31623, me.victim) != ActionResult.ok)
+                || me.castSpell(31_623, me.victim) != ActionResult.ok)
             {
                 steps.after(step, retry);
                 return;
@@ -323,35 +328,35 @@ struct MuselEk
             if (aiming) steps.after(step, 100.msecs);
             return;
         case Step.trap:
-            if (withdrawing || me.castSpell(31946, me.victim) != ActionResult.ok)
+            if (withdrawing || me.castSpell(31_946, me.victim) != ActionResult.ok)
             { steps.after(step, retry); return; }
-            me.castSelf(31615, true);
+            me.castSelf(31_615, triggered: true);
             retreat(me);
             if (--traps) steps.after(step, 6.seconds);
-            steps.after(Step.defend, between(me, 15000, 20000));
+            steps.after(Step.defend, between(me, 15_000, 20_000));
             return;
         case Step.weapon:
             if (withdrawing || aiming) { steps.after(step, retry); return; }
             me.combatMovement(me.distanceTo(me.victim) > 30);
             if (me.inMeleeReach(me.victim))
             {
-                result = me.castSpell(31566);
+                result = me.castSpell(31_566);
                 delay = between(me, 6000, 9000);
             }
             else
             {
-                result = me.castSpell(me.random(3) ? 22907 : 34974);
+                result = me.castSpell(me.random(3) ? 22_907 : 34_974);
                 delay = between(me, 2000, 4000);
             }
             break;
         case Step.bear:
             auto c = claw(me);
             if (!c) return;
-            result = me.castSpell(34662, c);
+            result = me.castSpell(34_662, c);
             delay = 25.seconds;
             break;
-        case Step.knock: result = me.castSpell(18813); delay = between(me, 16000, 32000); break;
-        case Step.defend: result = me.castSelf(31567); delay = between(me, 18000, 26000); break;
+        case Step.knock: result = me.castSpell(18_813); delay = between(me, 16_000, 32_000); break;
+        case Step.defend: result = me.castSelf(31_567); delay = between(me, 18_000, 26_000); break;
         }
         steps.after(step, result == ActionResult.ok ? delay : retry);
     }
@@ -360,30 +365,33 @@ struct MuselEk
         steps.clear();
         traps = 0;
         withdrawing = aiming = false;
-        me.combatMovement(true);
+        me.combatMovement(on: true);
     }
-    void on(ref CreatureContext me, const ref KilledUnit e) { if (e.victim.isPlayer) me.sayText(17508 + me.random(2)); }
-    void on(ref CreatureContext me, const ref Died e) { me.sayText(17510); }
+    void on(ref CreatureContext me, const ref KilledUnit e)
+    {
+        if (e.victim.isPlayer) me.sayText(17_508 + me.random(2));
+    }
+    void on(ref CreatureContext me, const ref Died e) { me.sayText(17_510); }
 }
 
-@spell("spell_bear_command") @spellIds(34662)
+@spell("spell_bear_command") @spellIds(34_662)
 struct BearCommand
 {
     void on(ref SpellContext it, const ref EffectHit e)
     {
-        if (e.target.entry != 17827) return;
+        if (e.target.entry != 17_827) return;
         // The bear's own spell list drives Maul, Echoing Roar and Feral Charge.
-        it.castSpell(e.target, 34971, e.target);
-        it.sayBroadcast(e.caster, 17511);
+        it.castSpell(e.target, 34_971, e.target);
+        it.sayBroadcast(e.caster, 17_511);
     }
 }
 
 /// Spore Cloud's child affects an area. The mushroom emits it once per pulse,
 /// regardless of how many players acquired the ground aura that tick.
-@spell("spell_spore_cloud_underbog") @spellIds(34168)
+@spell("spell_spore_cloud_underbog") @spellIds(34_168)
 struct SporeCloud
 {
     void on(ref SpellContext it, const ref AuraTicked e) { it.consume(); }
 }
 
-immutable SpellRule[] spellRules = [SpellRule(31716, harmsFriendsAround: true)];
+immutable SpellRule[] spellRules = [SpellRule(31_716, harmsFriendsAround: true)];

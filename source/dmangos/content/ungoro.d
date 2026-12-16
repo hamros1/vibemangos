@@ -33,7 +33,7 @@ struct ScentOfLarkorwi
 struct Ame01
 {
     enum uint questChasingAme = 4245;
-    enum : int { sayStart = -1000446, sayProgress = -1000447, sayEnd = -1000448, sayAggro1 = -1000449 }
+    enum : int { sayStart = -1_000_446, sayProgress = -1_000_447, sayEnd = -1_000_448, sayAggro1 = -1_000_449 }
 
     Escort escort = { despawnAfterMs: 1000 };
 
@@ -48,7 +48,7 @@ struct Ame01
             return;
         me.standState(StandState.stand);
         me.setFaction(EscortFaction.neutralFriendPassive);
-        me.unitFlags(UnitFlag.immuneToNpc, false);
+        me.unitFlags(UnitFlag.immuneToNpc, set: false);
         escort.start(me, e.player, e.quest);
     }
 
@@ -85,12 +85,14 @@ struct Ame01
 @creature("npc_ringo")
 struct Ringo
 {
-    enum uint questALittleHelp = 4491, spraggle = 9997, spellReviveRingo = 15591;
+    enum uint questALittleHelp = 4491, spraggle = 9997, spellReviveRingo = 15_591;
     enum : int
     {
-        sayStart1 = -1000416, sayFaint1 = -1000418, sayWake1 = -1000422, sayEnd1 = -1000426, sayEnd2 = -1000427,
-        sayEnd3 = -1000428, emoteEnd4 = -1000429, emoteEnd5 = -1000430, sayEnd6 = -1000431, sayEnd7 = -1000432,
-        emoteEnd8 = -1000433,
+        sayStart1 = -1_000_416, sayFaint1 = -1_000_418, sayWake1 = -1_000_422, sayEnd1 = -1_000_426,
+        sayEnd2 = -1_000_427,
+        sayEnd3 = -1_000_428, emoteEnd4 = -1_000_429, emoteEnd5 = -1_000_430, sayEnd6 = -1_000_431,
+        sayEnd7 = -1_000_432,
+        emoteEnd8 = -1_000_433,
     }
 
     enum Step : ubyte { faint, look, talk }
@@ -202,11 +204,11 @@ struct Ringo
 /// The Stave of the Ancients' demons of Un'Goro.
 private enum : uint
 {
-    simoneInconspicuous = 14527,
-    simoneSeductress = 14533,
-    precious = 14528,
-    preciousDevourer = 14538,
-    theCleaner = 14503,
+    simoneInconspicuous = 14_527,
+    simoneSeductress = 14_533,
+    precious = 14_528,
+    preciousDevourer = 14_538,
+    theCleaner = 14_503,
     questStaveOfTheAncients = 7636,
 }
 
@@ -283,8 +285,9 @@ struct SimoneTheInconspicuous
 @creature("npc_simone_seductress")
 struct SimoneSeductress
 {
-    enum : uint { spellChainLightning = 23206, spellTemptressKiss = 23205, spellSilence = 23207, spellViperSting3 = 14280 }
-    enum int emoteSilence = -1001250;
+    enum : uint { spellChainLightning = 23_206, spellTemptressKiss = 23_205, spellSilence = 23_207,
+        spellViperSting3 = 14_280 }
+    enum int emoteSilence = -1_001_250;
 
     enum Step : ubyte { kiss, lightning, leave }
     Schedule!Step steps;
@@ -320,7 +323,7 @@ struct SimoneSeductress
 
     void on(ref CreatureContext me, const ref SpellHit e)
     {
-        if (e.spell == spellViperSting3 && me.castSelf(spellSilence, true) == ActionResult.ok)
+        if (e.spell == spellViperSting3 && me.castSelf(spellSilence, triggered: true) == ActionResult.ok)
             me.say(emoteSilence);
     }
 

@@ -35,10 +35,10 @@ enum : uint
     weegliBlastfuse = 7607,
     murtaGrimgut = 7608,
 
-    shallowGrave = 128403,
-    shallowGrave2 = 128308, // the graves' spawns are one or the other (`gameobject_spawn_entry`)
-    endDoor = 146084,
-    trollCageFirst = 141070, // .. 141074, the prisoners' cages
+    shallowGrave = 128_403,
+    shallowGrave2 = 128_308, // the graves' spawns are one or the other (`gameobject_spawn_entry`)
+    endDoor = 146_084,
+    trollCageFirst = 141_070, // .. 141074, the prisoners' cages
 }
 
 /// The gong's event (event_go_zulfarrak_gong) and the cage's (event_spell_unlocking).
@@ -72,6 +72,7 @@ struct ZulFarrak
     @appended bool pyramidKept; /// the siege's steps and actors are in the checkpoint (not in an older lockout's)
     @transient bool bringNekrum, bringSezzziz;
     @transient Pack!5 prisoners;
+    @transient EntityRef gahzrillaRef;
 
     static immutable Location nekrumAt = Location(1882.32f, 1201.45f, 8.96f, 6.05f);
     static immutable Location sezzzizAt = Location(1883.98f, 1201.66f, 8.96f, 1.71f);
@@ -149,6 +150,7 @@ struct ZulFarrak
                 zf.checkpointCreature(e.creature);
             break;
         case gahzrilla:
+            gahzrillaRef = e.creature;
             if (e.summoned && gahzrillaFight == Fight.inProgress)
                 zf.checkpointCreature(e.creature);
             break;
@@ -161,7 +163,9 @@ struct ZulFarrak
     {
         if (e.event == gongEvent)
         {
-            if (gahzrillaFight == Fight.notStarted || gahzrillaFight == Fight.failed)
+            // Having beaten them she is still at her pool: the gong calls no second one.
+            const here = gahzrillaRef && zf.alive(gahzrillaRef);
+            if (gahzrillaFight == Fight.notStarted || (gahzrillaFight == Fight.failed && !here))
                 gahzrillaFight = Fight.inProgress; // the event's database script brings her
             else
                 zf.consume(); // she came already
@@ -208,7 +212,7 @@ struct ZulFarrak
                             at = Location(1882.89f, 1299.27f, 48.38f);
                         at.x += (cast(int) zf.random(9) - 4) * 0.5f;
                         at.y += (cast(int) zf.random(9) - 4) * 0.5f;
-                        zf.moveTo(troll, at, 0, true);
+                        zf.moveTo(troll, at, 0, run: true);
                     }
                     break;
                 }
@@ -258,7 +262,8 @@ struct ZulFarrak
     {
         if (e.id == Signals.antusulTrigger)
         {
-            if ((antusulFight == Fight.notStarted || antusulFight == Fight.failed) && antusulRef && zf.alive(antusulRef))
+            if ((antusulFight == Fight.notStarted || antusulFight == Fight.failed) && antusulRef
+                && zf.alive(antusulRef))
                 zf.attack(antusulRef, e.from);
         }
         else if (e.id == Signals.raiseDead && zumrahRef)
@@ -309,8 +314,8 @@ struct AntusulBasin
 @creature("boss_zumrah")
 struct Zumrah
 {
-    enum : int { sayIntro = -1209000, sayAggro = -1209001, sayKill = -1209002, saySummon = -1209003 }
-    enum : uint { shadowBolt = 12739, shadowBoltVolley = 15245, wardOfZumrah = 11086, healingWave = 12491 }
+    enum : int { sayIntro = -1_209_000, sayAggro = -1_209_001, sayKill = -1_209_002, saySummon = -1_209_003 }
+    enum : uint { shadowBolt = 12_739, shadowBoltVolley = 15_245, wardOfZumrah = 11_086, healingWave = 12_491 }
     enum uint factionHostile = 14;
 
     enum Step : ubyte { watch, bolt, volley, ward, heal, graves }
@@ -345,7 +350,7 @@ struct Zumrah
                 steps.cancel(Step.watch);
                 me.setFaction(factionHostile);
                 // As ScriptDev2's TEMPFACTION_TOGGLE_IMMUNE_TO_PLAYER: his template is immune to players.
-                me.unitFlags(UnitFlag.immuneToPlayer, false);
+                me.unitFlags(UnitFlag.immuneToPlayer, set: false);
                 me.say(sayIntro);
                 me.attack(player);
             }

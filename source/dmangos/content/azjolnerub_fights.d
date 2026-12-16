@@ -413,7 +413,7 @@ static if (isWotlk)
                 return;
             Location at;
             if (me.locationOf(players[me.random(cast(uint)count)], at))
-                if (const mark = me.summon(impale, at, 7_000))
+                if (const mark = me.summon(impale, at, 7000))
                     attackers ~= mark;
         }
 

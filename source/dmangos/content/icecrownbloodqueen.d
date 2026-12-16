@@ -64,7 +64,7 @@ static if (isWotlk)
             me.signalDungeon(bloodQueenState, EncounterState.inProgress);
             me.zoneCombat();
             me.castSelf(shroud, triggered: true);
-            steps.after(Step.mirror, 2_500.msecs);
+            steps.after(Step.mirror, 2500.msecs);
             steps.after(Step.bite, 15.seconds);
             steps.after(Step.slash, 20.seconds);
             steps.after(Step.pact, 15.seconds);
@@ -106,7 +106,7 @@ static if (isWotlk)
             {
             case Step.mirror:
                 mirror(me);
-                steps.after(step, 2_500.msecs);
+                steps.after(step, 2500.msecs);
                 break;
             case Step.bite:
                 onTargets(me, 1, (target) {

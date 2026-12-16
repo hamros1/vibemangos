@@ -8,7 +8,6 @@ module dmangos.content.arathi;
 import dmangos.scripting;
 
 /// `UnitFlags.immuneToNpc`: creatures leave it alone (and it them).
-private enum uint immuneToNpc = 0x200;
 
 /**
  * Professor Phizzlethorpe: he walks to the cave (`script_waypoint`, points counted from 1), talks
@@ -23,9 +22,9 @@ struct ProfessorPhizzlethorpe
     /// `script_texts` rows.
     enum : int
     {
-        sayProgress1 = -1000264, sayProgress2 = -1000265, sayProgress3 = -1000266, emoteProgress4 = -1000267,
-        sayAggro = -1000268, sayProgress5 = -1000269, sayProgress6 = -1000270, sayProgress7 = -1000271,
-        emoteProgress8 = -1000272, sayProgress9 = -1000273,
+        sayProgress1 = -1_000_264, sayProgress2 = -1_000_265, sayProgress3 = -1_000_266, emoteProgress4 = -1_000_267,
+        sayAggro = -1_000_268, sayProgress5 = -1_000_269, sayProgress6 = -1_000_270, sayProgress7 = -1_000_271,
+        emoteProgress8 = -1_000_272, sayProgress9 = -1_000_273,
     }
 
     Escort escort = { despawnAfterMs: 5000 };
@@ -70,7 +69,7 @@ struct ProfessorPhizzlethorpe
         case 21:
             me.say(emoteProgress8);
             me.say(sayProgress9, player);
-            me.questEvent(player, escort.quest);
+            me.groupQuestEvent(player, escort.quest);
             break;
         default:
             break;
@@ -101,9 +100,9 @@ struct Kinelory
     /// `script_texts` rows.
     enum : int
     {
-        sayStart = -1000948, sayReachBottom = -1000949, sayAggro = -1000950, sayWatchBack = -1000952,
-        emoteBelongings = -1000953, sayDataFound = -1000954, sayEscape = -1000955, sayFinish = -1000956,
-        emoteHandPack = -1000957,
+        sayStart = -1_000_948, sayReachBottom = -1_000_949, sayAggro = -1_000_950, sayWatchBack = -1_000_952,
+        emoteBelongings = -1_000_953, sayDataFound = -1_000_954, sayEscape = -1_000_955, sayFinish = -1_000_956,
+        emoteHandPack = -1_000_957,
     }
 
     enum Step : ubyte { bearForm, heal }
@@ -114,7 +113,7 @@ struct Kinelory
     {
         if (e.quest != questHintsOfNewPlague || escort.active)
             return;
-        me.unitFlags(immuneToNpc, false);
+        me.unitFlags(UnitFlag.immuneToNpc, set: false);
         me.say(sayStart);
         escort.start(me, e.player, e.quest);
     }
@@ -140,7 +139,7 @@ struct Kinelory
             break;
         case 34:
             me.say(sayFinish);
-            me.unitFlags(immuneToNpc);
+            me.unitFlags(UnitFlag.immuneToNpc);
             if (const q = me.creatureNearby(quae, 10))
             {
                 me.say(emoteHandPack, q);
@@ -148,7 +147,7 @@ struct Kinelory
             }
             break;
         case 35:
-            me.questEvent(escort.player, escort.quest);
+            me.groupQuestEvent(escort.player, escort.quest);
             break;
         default:
             break;
@@ -211,7 +210,7 @@ unittest
     p.walk(9); // the database's point 10
     assert(p.host.log[$ - 2 .. $] == ["summon 2776", "summon 2776"]);
     p.walk();
-    assert(p.host.did("say -1000273") && p.host.did("event 665") && p.host.did("despawn"));
+    assert(p.host.did("say -1000273") && p.host.did("group event 665") && p.host.did("despawn"));
 
     auto k = Driven!zone.make("npc_kinelory");
     k.host.pathLength = 35;
@@ -226,5 +225,5 @@ unittest
     k.host.fighting = false;
     k.raise(Evaded());
     k.walk();
-    assert(k.host.did("say -1000955") && k.host.did("event 660"));
+    assert(k.host.did("say -1000955") && k.host.did("group event 660"));
 }

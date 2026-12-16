@@ -26,8 +26,8 @@ import dmangos.scripting.encounter : between;
 
 private enum : uint
 {
-    ahune = 25740, frozenCore = 25865, iceSpearBunny = 25985, iceSpear = 188077,
-    bunny1 = 25964, bunny2 = 25965, bunny3 = 25966,
+    ahune = 25_740, frozenCore = 25_865, iceSpearBunny = 25_985, iceSpear = 188_077,
+    bunny1 = 25_964, bunny2 = 25_965, bunny3 = 25_966,
 }
 
 private immutable bunnyPlace = Location(-91.0969, -232.6422, 24.65563);
@@ -42,12 +42,12 @@ struct Ahune
     ];
     Phases!(Phase, moves) phase;
     static immutable Ability[] abilities = [
-        { label: "coldSlap", spell: 46145, aim: Aim.nearest, first: span(2000), every: span(3000),
+        { label: "coldSlap", spell: 46_145, aim: Aim.nearest, first: span(2000), every: span(3000),
           phases: inPhases(Phase.ground) },
-        { label: "hailstone", spell: 45951, aim: Aim.self, first: span(1000), phases: inPhases(Phase.ground) },
-        { label: "coldwave", spell: 45952, aim: Aim.self, first: span(5000, 10_000), every: span(5000, 10_000),
+        { label: "hailstone", spell: 45_951, aim: Aim.self, first: span(1000), phases: inPhases(Phase.ground) },
+        { label: "coldwave", spell: 45_952, aim: Aim.self, first: span(5000, 10_000), every: span(5000, 10_000),
           phases: inPhases(Phase.ground) },
-        { label: "frostwind", spell: 45953, aim: Aim.self, first: span(20_000, 25_000), every: span(5000, 10_000),
+        { label: "frostwind", spell: 45_953, aim: Aim.self, first: span(20_000, 25_000), every: span(5000, 10_000),
           when: check("risenAgain"), phases: inPhases(Phase.ground) },
     ];
     Abilities!abilities casts;
@@ -92,8 +92,8 @@ struct Ahune
     {
         risings = 0;
         dying = false;
-        me.castSelf(37745); // Birth
-        foreach (aura; [45954u, 46146u]) // Ahune's Shield, [PH] Ahune Spanky Hands
+        me.castSelf(37_745); // Birth
+        foreach (aura; [45_954u, 46_146u]) // Ahune's Shield, [PH] Ahune Spanky Hands
             if (!me.hasAura(me.self, aura))
                 me.castSelf(aura, triggered: true);
         bunnies(me);
@@ -102,7 +102,7 @@ struct Ahune
     void on(ref CreatureContext me, Entered!(Phase.submerged) e)
     {
         me.melee(on: false);
-        me.castSelf(37550, triggered: true); // Submerge
+        me.castSelf(37_550, triggered: true); // Submerge
         if (const c = core(me))
             me.unitFlagsOf(c, UnitFlag.uninteractible | UnitFlag.immuneToPlayer, set: false);
     }
@@ -112,8 +112,8 @@ struct Ahune
         if (!me.inCombat)
             return;
         ++risings;
-        me.castSelf(37745); // Birth
-        me.castSelf(37752, triggered: true); // Stand
+        me.castSelf(37_745); // Birth
+        me.castSelf(37_752, triggered: true); // Stand
         bunnies(me);
         if (const c = core(me))
             me.unitFlagsOf(c, UnitFlag.uninteractible | UnitFlag.immuneToPlayer, set: true);
@@ -125,11 +125,11 @@ struct Ahune
         if (secondCast)
             return;
         secondCast = true;
-        if (e.spell == 45952) // Summon Minion 2: a second Coldwave
-            me.castSelf(45952, triggered: true);
-        else if (e.spell == 45953) // Summon Minion 3: a Frostwind for each rising
+        if (e.spell == 45_952) // Summon Minion 2: a second Coldwave
+            me.castSelf(45_952, triggered: true);
+        else if (e.spell == 45_953) // Summon Minion 3: a Frostwind for each rising
             foreach (k; 1 .. risings)
-                me.castSelf(45953, triggered: true);
+                me.castSelf(45_953, triggered: true);
         secondCast = false;
     }
 
@@ -145,13 +145,13 @@ struct Ahune
         if (e.id == coreDied && !dying)
         {
             dying = true;
-            me.castSelf(45254, triggered: true); // Suicide
+            me.castSelf(45_254, triggered: true); // Suicide
         }
     }
 
     void on(ref CreatureContext me, const ref Died e)
     {
-        me.castSelf(me.heroic ? 46623 : 45941, triggered: true); // Summon Ahune's Loot Missile
+        me.castSelf(me.heroic ? 46_623 : 45_941, triggered: true); // Summon Ahune's Loot Missile
         clear(me);
     }
 
@@ -183,7 +183,7 @@ struct FrozenCore
         me.combatMovement(on: false);
         me.melee(on: false);
         me.rooted(on: true);
-        foreach (aura; [46810u, 46371u]) // Frozen Core Gets Hit, Ice Spear Control Aura
+        foreach (aura; [46_810u, 46_371u]) // Frozen Core Gets Hit, Ice Spear Control Aura
             if (!me.hasAura(me.self, aura))
                 me.castSelf(aura, triggered: true);
         steps.every(Step.spear, 6.seconds);
@@ -228,7 +228,7 @@ struct IceSpearBunny
         me.reactState(Reaction.passive);
         me.combatMovement(on: false);
         me.melee(on: false);
-        me.castSelf(46369, triggered: true); // Summon Ice Spear Object
+        me.castSelf(46_369, triggered: true); // Summon Ice Spear Object
         steps.after(Step.knockback, 2.seconds);
         steps.after(Step.gone, 5.seconds);
     }
@@ -237,7 +237,7 @@ struct IceSpearBunny
     {
         if (step == Step.knockback)
         {
-            me.castSelf(46360); // Ice Spear Knockback
+            me.castSelf(46_360); // Ice Spear Knockback
             if (const spear = me.objectNearby(iceSpear, 3))
                 me.useObject(spear);
             return;

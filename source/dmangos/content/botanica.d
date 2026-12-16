@@ -4,7 +4,7 @@
 /// (their timers and lines), the world DB (their spell lists' timers, the places of Sacrifice, Teleport Self, the thorn
 /// summons and the saplings: `spell_target_position`) and 2.4.3's Spell.dbc (each spell cast below is there).
 /// - Freywinn: a seedling about every five seconds (one of four: White, Green, Blue, Red); Tree Form from 30 seconds,
-///   then every 75: his words, three Frayer Protectors and Tranquility; the three dead, his Tree Form ends. His seedlings
+/// then every 75: his words, three Frayer Protectors and Tranquility; the three dead, his Tree Form ends. His seedlings
 ///   again once it ends (CMaNGOS-tbc keeps his tree list till he resets).
 /// - Thorngrin: Hellfire with his words, Sacrifice at a player not his victim, Enrage; his words at 50% and 20%, and
 ///   as a player first comes in his sight.
@@ -23,7 +23,8 @@ import dmangos.scripting;
 
 enum : uint
 {
-    freywinn = 17975, warpSplinter = 17977, thorngrin = 17978, laj = 17980, sapling = 19949, frayerProtector = 19953,
+    freywinn = 17_975, warpSplinter = 17_977, thorngrin = 17_978, laj = 17_980, sapling = 19_949,
+    frayerProtector = 19_953,
 }
 
 private enum Tag moveToPost = tag!"botanica.move_to_post";
@@ -35,11 +36,11 @@ private struct BloodwarderRoute
 }
 
 private immutable BloodwarderRoute[][5] entranceRoutes = [
-    [BloodwarderRoute(5530006, 4), BloodwarderRoute(5530019, 3)],
-    [BloodwarderRoute(5530007, 2), BloodwarderRoute(5530008, 2)],
-    [BloodwarderRoute(5530009, 4), BloodwarderRoute(5530010, 3)],
-    [BloodwarderRoute(5530011, 2), BloodwarderRoute(5530012, 2), BloodwarderRoute(5530036, 2)],
-    [BloodwarderRoute(5530026, 3), BloodwarderRoute(5530027, 2)],
+    [BloodwarderRoute(5_530_006, 4), BloodwarderRoute(5_530_019, 3)],
+    [BloodwarderRoute(5_530_007, 2), BloodwarderRoute(5_530_008, 2)],
+    [BloodwarderRoute(5_530_009, 4), BloodwarderRoute(5_530_010, 3)],
+    [BloodwarderRoute(5_530_011, 2), BloodwarderRoute(5_530_012, 2), BloodwarderRoute(5_530_036, 2)],
+    [BloodwarderRoute(5_530_026, 3), BloodwarderRoute(5_530_027, 2)],
 ];
 
 @instance("instance_botanica")
@@ -83,9 +84,9 @@ struct Botanica
                 {
                     groupMoved[group] = true;
                     EntityRef[40] guards;
-                    foreach (guard; guards[0 .. copy.creaturesNear(at, 17993, 150, guards[])])
+                    foreach (guard; guards[0 .. copy.creaturesNear(at, 17_993, 150, guards[])])
                         sendToPost(copy, guard, entranceRoutes[group]);
-                    foreach (steward; guards[0 .. copy.creaturesNear(at, 18404, 150, guards[])])
+                    foreach (steward; guards[0 .. copy.creaturesNear(at, 18_404, 150, guards[])])
                         sendToPost(copy, steward, entranceRoutes[group]);
                     copy.checkpoint();
                 }
@@ -127,7 +128,7 @@ struct BotanicaBloodwarder
 struct Freywinn
 {
     static immutable Ability[] abilities = [
-        { label: "treeForm", spell: 34551, aim: Aim.self, first: span(30_000), every: span(75_000) },
+        { label: "treeForm", spell: 34_551, aim: Aim.self, first: span(30_000), every: span(75_000) },
     ];
     Abilities!abilities casts;
     // own timers: a seedling of the four every five seconds out of Tree Form (CMaNGOS-tbc's 5-second cooldown on the
@@ -148,16 +149,16 @@ struct Freywinn
 
     void on(ref CreatureContext me, const ref EnteredCombat e)
     {
-        me.sayText(19944); // "What are you doing?  These specimens are very delicate!"
+        me.sayText(19_944); // "What are you doing?  These specimens are very delicate!"
         steps.after(Step.seedling, 5.seconds);
     }
 
     void on(ref CreatureContext me, const ref CreatureCastFinished e)
     {
-        if (e.spell != 34551)
+        if (e.spell != 34_551)
             return;
-        me.sayText(me.random(2) ? 19948 : 19947); // "Nature bends to my will....", "Endorel anuminor!"
-        me.castSelf(34557, triggered: true); // Summon Frayer Protector (three)
+        me.sayText(me.random(2) ? 19_948 : 19_947); // "Nature bends to my will....", "Endorel anuminor!"
+        me.castSelf(34_557, triggered: true); // Summon Frayer Protector (three)
         tree = true;
         frayersUp = false;
         steps.cancel(Step.seedling);
@@ -167,7 +168,7 @@ struct Freywinn
 
     void on(ref CreatureContext me, const ref AuraRemoved e)
     {
-        if (e.spell != 34551 || !tree)
+        if (e.spell != 34_551 || !tree)
             return;
         tree = false;
         steps.cancel(Step.frayers);
@@ -182,12 +183,12 @@ struct Freywinn
         final switch (step)
         {
         case Step.seedling: // Plant White, Green, Blue or Red Seedling
-            static immutable uint[4] seedlings = [34759, 34761, 34762, 34763];
+            static immutable uint[4] seedlings = [34_759, 34_761, 34_762, 34_763];
             const ok = !me.casting && me.castSelf(seedlings[me.random(4)]) == ActionResult.ok;
             steps.after(Step.seedling, ok ? 5.seconds : 1.seconds);
             break;
         case Step.tranquility:
-            if (me.castSelf(34550) != ActionResult.ok) // Tranquility
+            if (me.castSelf(34_550) != ActionResult.ok) // Tranquility
                 steps.after(Step.tranquility, 1.seconds);
             break;
         case Step.frayers:
@@ -200,7 +201,7 @@ struct Freywinn
             if (frayersUp && !alive) // all three dead: his Tree Form ends
             {
                 me.interrupt();
-                me.removeAura(me.self, 34551);
+                me.removeAura(me.self, 34_551);
                 break;
             }
             steps.after(Step.frayers, 1.seconds);
@@ -211,9 +212,9 @@ struct Freywinn
     void on(ref CreatureContext me, const ref KilledUnit e)
     {
         if (e.victim.isPlayer) // "Your life cycle is now concluded.", "You will feed the worms."
-            me.sayText(me.random(2) ? 19946 : 19945);
+            me.sayText(me.random(2) ? 19_946 : 19_945);
     }
-    void on(ref CreatureContext me, const ref Died e) { me.sayText(19949); } // "The specimens... must be preserved."
+    void on(ref CreatureContext me, const ref Died e) { me.sayText(19_949); } // "The specimens... must be preserved."
 }
 
 // Thorngrin the Tender ----------------------------------------------------------------------------------------------
@@ -222,11 +223,11 @@ struct Freywinn
 struct Thorngrin
 {
     static immutable Ability[] abilities = [
-        { label: "hellfire", spell: 34659, heroicSpell: 39131, aim: Aim.self, first: span(4500, 12_500),
+        { label: "hellfire", spell: 34_659, heroicSpell: 39_131, aim: Aim.self, first: span(4500, 12_500),
           every: span(16_000, 24_000) },
-        { label: "sacrifice", spell: 34661, aim: Aim.randomPlayerNotVictim, first: span(7000, 12_000),
-          every: span(22_000, 34_000), say: 20015 }, // "Your life will be mine!"
-        { label: "enrage", spell: 34670, aim: Aim.self, first: span(15_000, 30_000), every: span(22_000, 40_000) },
+        { label: "sacrifice", spell: 34_661, aim: Aim.randomPlayerNotVictim, first: span(7000, 12_000),
+          every: span(22_000, 34_000), say: 20_015 }, // "Your life will be mine!"
+        { label: "enrage", spell: 34_670, aim: Aim.self, first: span(15_000, 30_000), every: span(22_000, 40_000) },
     ];
     Abilities!abilities casts;
     static immutable Area[] areas = [around("greeting", 75, once: true)];
@@ -241,14 +242,18 @@ struct Thorngrin
     void on(ref CreatureContext me, const ref Spawned e) { reset(me); }
     void on(ref CreatureContext me, const ref Reset e) { reset(me); }
 
-    void on(ref CreatureContext me, Arrived!"greeting" e) { me.sayText(16961); } // "Welcome my brothers! ..."
+    void on(ref CreatureContext me, Arrived!"greeting" e) { me.sayText(16_961); } // "Welcome my brothers! ..."
 
-    void on(ref CreatureContext me, const ref EnteredCombat e) { me.sayText(20012); } // "What aggravation is this? ..."
+    // "What aggravation is this? ..."
+    void on(ref CreatureContext me, const ref EnteredCombat e)
+    {
+        me.sayText(20_012);
+    }
 
     void on(ref CreatureContext me, const ref CreatureCastFinished e)
     {
-        if (e.spell == 34659 || e.spell == 39131) // "I'll incinerate you!", "Scream while you burn!"
-            me.sayText(me.random(2) ? 20018 : 20017);
+        if (e.spell == 34_659 || e.spell == 39_131) // "I'll incinerate you!", "Scream while you burn!"
+            me.sayText(me.random(2) ? 20_018 : 20_017);
     }
 
     void on(ref CreatureContext me, const ref Damaged e)
@@ -256,21 +261,21 @@ struct Thorngrin
         if (!half && e.crossed(50))
         {
             half = true;
-            me.sayText(20016); // "I revel in your pain!"
+            me.sayText(20_016); // "I revel in your pain!"
         }
         if (!fifth && e.crossed(20))
         {
             fifth = true;
-            me.sayText(20013); // "You seek a prize, eh? How about death?"
+            me.sayText(20_013); // "You seek a prize, eh? How about death?"
         }
     }
 
     void on(ref CreatureContext me, const ref KilledUnit e)
     {
         if (e.victim.isPlayer)
-            me.sayText(20014); // "I hate to say I told you so..."
+            me.sayText(20_014); // "I hate to say I told you so..."
     }
-    void on(ref CreatureContext me, const ref Died e) { me.sayText(20019); } // "You won't... get far."
+    void on(ref CreatureContext me, const ref Died e) { me.sayText(20_019); } // "You won't... get far."
 }
 
 // Laj ---------------------------------------------------------------------------------------------------------------
@@ -279,9 +284,10 @@ struct Thorngrin
 struct Laj
 {
     static immutable Ability[] abilities = [
-        { label: "allergicReaction", spell: 34697, aim: Aim.victim, first: span(8500, 30_000),
+        { label: "allergicReaction", spell: 34_697, aim: Aim.victim, first: span(8500, 30_000),
           every: span(21_000, 32_000) },
-        { label: "teleportSelf", spell: 34673, aim: Aim.self, first: span(17_000, 26_000), every: span(25_000, 33_000) },
+        { label: "teleportSelf", spell: 34_673, aim: Aim.self, first: span(17_000, 26_000),
+            every: span(25_000, 33_000) },
         { label: "thrash", spell: 3391, aim: Aim.self, first: span(3600, 5000), every: span(10_000, 24_000) },
     ];
     Abilities!abilities casts;
@@ -291,9 +297,9 @@ struct Laj
     uint immune; // the school mask of his colour
 
     /// His colours: model and the school he is immune to (arcane, fire, frost, nature, shadow).
-    private static immutable uint[2][5] colours = [[14213, 1 << 6], [13110, 1 << 2], [14112, 1 << 4],
-        [14214, 1 << 3], [13109, 1 << 5]];
-    private enum uint ownModel = 13109;
+    private static immutable uint[2][5] colours = [[14_213, 1 << 6], [13_110, 1 << 2], [14_112, 1 << 4],
+        [14_214, 1 << 3], [13_109, 1 << 5]];
+    private enum uint ownModel = 13_109;
 
     private void reset(ref CreatureContext me)
     {
@@ -322,7 +328,7 @@ struct Laj
 
     void on(ref CreatureContext me, const ref CreatureCastFinished e)
     {
-        if (e.spell != 34673)
+        if (e.spell != 34_673)
             return;
         me.combatMovement(on: false); // (home, still, till his thorns come)
         me.melee(on: false);
@@ -341,9 +347,9 @@ struct Laj
             steps.after(Step.colour, (25_000 + me.random(15_001)).msecs);
             break;
         case Step.thorns: // a Thorn Lasher or Flayer at each place
-            me.castSelf(me.random(2) ? 34682 : 34681, triggered: true);
-            me.castSelf(me.random(2) ? 34685 : 34684, triggered: true);
-            me.sayText(10755); // "%s emits a strange noise."
+            me.castSelf(me.random(2) ? 34_682 : 34_681, triggered: true);
+            me.castSelf(me.random(2) ? 34_685 : 34_684, triggered: true);
+            me.sayText(10_755); // "%s emits a strange noise."
             me.combatMovement(on: true);
             me.melee(on: true);
             break;
@@ -352,7 +358,7 @@ struct Laj
 
     private void despawnThorns(ref CreatureContext me)
     {
-        static immutable uint[2] thorns = [19919, 19920]; // Thorn Lasher, Thorn Flayer
+        static immutable uint[2] thorns = [19_919, 19_920]; // Thorn Lasher, Thorn Flayer
         EntityRef[8] found;
         foreach (entry; thorns)
             foreach (one; found[0 .. me.creaturesNearby(entry, 100, found[])])
@@ -361,7 +367,7 @@ struct Laj
 }
 
 /// Allergic Reaction's spread (34700): to players only (CMaNGOS-tbc's `spell_allergic_reaction`).
-@spell("spell_allergic_reaction") @spellIds(34700)
+@spell("spell_allergic_reaction") @spellIds(34_700)
 struct AllergicReaction
 {
     void on(ref SpellContext s, const ref TargetChecked e)
@@ -377,10 +383,10 @@ struct AllergicReaction
 struct WarpSplinter
 {
     static immutable Ability[] abilities = [
-        { label: "stomp", spell: 34716, aim: Aim.self, first: span(6000, 7000), every: span(17_000, 38_000) },
-        { label: "arcaneVolley", spell: 36705, heroicSpell: 39133, aim: Aim.self, first: span(12_000, 14_500),
+        { label: "stomp", spell: 34_716, aim: Aim.self, first: span(6000, 7000), every: span(17_000, 38_000) },
+        { label: "arcaneVolley", spell: 36_705, heroicSpell: 39_133, aim: Aim.self, first: span(12_000, 14_500),
           every: span(16_000, 38_000) },
-        { label: "saplings", spell: 34741, aim: Aim.self, first: span(25_000, 35_000), every: span(37_000, 55_000) },
+        { label: "saplings", spell: 34_741, aim: Aim.self, first: span(25_000, 35_000), every: span(37_000, 55_000) },
     ];
     Abilities!abilities casts;
 
@@ -393,16 +399,16 @@ struct WarpSplinter
     void on(ref CreatureContext me, const ref Reset e) { reset(me); }
     void on(ref CreatureContext me, const ref Evaded e) { despawnSaplings(me); }
 
-    void on(ref CreatureContext me, const ref EnteredCombat e) { me.sayText(20024); } // "Who disturbs this sanctuary?"
+    void on(ref CreatureContext me, const ref EnteredCombat e) { me.sayText(20_024); } // "Who disturbs this sanctuary?"
 
     void on(ref CreatureContext me, const ref CreatureCastFinished e)
     {
-        if (e.spell != 34741)
+        if (e.spell != 34_741)
             return;
-        static immutable uint[6] places = [34727, 34731, 34733, 34734, 34736, 34739]; // a sapling at each
+        static immutable uint[6] places = [34_727, 34_731, 34_733, 34_734, 34_736, 34_739]; // a sapling at each
         foreach (spell; places)
             me.castSelf(spell, triggered: true);
-        me.sayText(me.random(2) ? 20022 : 18376); // "Maybe this is not-- No, we fight! ...", "Children, come to me!"
+        me.sayText(me.random(2) ? 20_022 : 18_376); // "Maybe this is not-- No, we fight! ...", "Children, come to me!"
     }
 
     private void despawnSaplings(ref CreatureContext me)
@@ -415,17 +421,21 @@ struct WarpSplinter
     void on(ref CreatureContext me, const ref KilledUnit e)
     {
         if (e.victim.isPlayer) // "You must die! But wait: this does not-- ...", "What am I doing? Why do I..."
-            me.sayText(me.random(2) ? 20026 : 20025);
+            me.sayText(me.random(2) ? 20_026 : 20_025);
     }
-    void on(ref CreatureContext me, const ref Died e) { me.sayText(20028); } // "So... confused. Do not... belong here."
+    // "So... confused. Do not... belong here."
+    void on(ref CreatureContext me, const ref Died e)
+    {
+        me.sayText(20_028);
+    }
 }
 
 /// Summon Saplings (34741): its one tick, at 25 seconds, Ancestral Life (a creature's own periodic trigger, which
 /// this engine pulses only for channels).
-@spell("spell_summon_saplings") @spellIds(34741)
+@spell("spell_summon_saplings") @spellIds(34_741)
 struct SummonSaplings
 {
-    void on(ref SpellContext s, const ref AuraTicked e) { s.castSpell(e.target, 34742, e.target); }
+    void on(ref SpellContext s, const ref AuraTicked e) { s.castSpell(e.target, 34_742, e.target); }
 }
 
 /// A sapling: into the fight at once; Ancestral Life's drain stops it, and it goes four seconds on.
@@ -441,11 +451,11 @@ struct Sapling
 
     void on(ref CreatureContext me, const ref SpellHit e)
     {
-        if (e.spell != 34742) // Ancestral Life
+        if (e.spell != 34_742) // Ancestral Life
             return;
         me.combatMovement(on: false);
         me.melee(on: false);
-        me.castSelf(36704, triggered: true); // Moonfire Visual
+        me.castSelf(36_704, triggered: true); // Moonfire Visual
         me.despawn(4000);
     }
 }
@@ -453,12 +463,12 @@ struct Sapling
 // Commander Sarannis ------------------------------------------------------------------------------------------------
 
 /// Arcane Devastation (34799): Arcane Resonance off the one it hits.
-@spell("spell_arcane_devastation") @spellIds(34799)
+@spell("spell_arcane_devastation") @spellIds(34_799)
 struct ArcaneDevastation
 {
     void on(ref SpellContext s, const ref SpellLanded e)
     {
         if (!e.missed)
-            s.removeAura(e.target, 34794);
+            s.removeAura(e.target, 34_794);
     }
 }

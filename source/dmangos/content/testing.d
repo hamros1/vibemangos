@@ -100,7 +100,11 @@ final class TestCreature : CreatureHost
     uint hostHealthPercentOf(EntityRef) { return 100; }
     uint hostHealthOf(EntityRef) { return 0; }
     bool hostInMeleeReach(EntityRef) { return false; }
-    ActionResult hostCast(uint spell, EntityRef target, bool) { did ~= format("cast %s", spell); return ActionResult.ok; }
+    ActionResult hostCast(uint spell, EntityRef target, bool)
+    {
+        did ~= format("cast %s", spell);
+        return ActionResult.ok;
+    }
     ActionResult hostSay(int entry, EntityRef) { did ~= format("say %s", entry); return ActionResult.ok; }
     void hostEquip(uint a, uint b, uint c) { did ~= format("equip %s %s %s", a, b, c); }
     void hostRestoreEquipment() { did ~= "restore equipment"; }
@@ -120,7 +124,11 @@ final class TestCreature : CreatureHost
         return creatureRef(entry, cast(uint) did.length + 100);
     }
     void hostDespawn(uint) { did ~= "despawn"; }
-    ActionResult hostSignal(EntityRef to, uint id, int value) { did ~= format("signal %s %s", tagName(id), value); return ActionResult.ok; }
+    ActionResult hostSignal(EntityRef to, uint id, int value)
+    {
+        did ~= format("signal %s %s", tagName(id), value);
+        return ActionResult.ok;
+    }
     void hostSignalDungeon(uint id, int value) { did ~= format("dungeon %s %s", tagName(id), value); }
     void hostLog(string) {}
     void hostMoveTo(Location, uint point, bool) { did ~= format("move %s", point); walking = true; }
@@ -144,11 +152,18 @@ final class TestCreature : CreatureHost
     uint hostRandom(uint below) { return below ? randomValue % below : 0; }
     QuestProgress hostQuestStatus(EntityRef, uint) { return progress; }
     EntityRef hostRandomTarget() { return victim; }
-    ActionResult hostSayBroadcast(EntityRef, uint text, EntityRef) { did ~= format("text %s", text); return ActionResult.ok; }
+    ActionResult hostSayBroadcast(EntityRef, uint text, EntityRef)
+    {
+        did ~= format("text %s", text);
+        return ActionResult.ok;
+    }
     void hostEmote(uint emote) { did ~= format("emote %s", emote); }
     EntityRef hostCreatureNearby(uint, float) { return nearby; }
     ActionResult hostDespawnOther(EntityRef c, uint) { did ~= format("despawn %s", c.entry); return ActionResult.ok; }
-    void hostSendGossip(EntityRef, uint, const(MenuOption)[] options, bool) { did ~= format("gossip %s", options.length); }
+    void hostSendGossip(EntityRef, uint, const(MenuOption)[] options, bool)
+    {
+        did ~= format("gossip %s", options.length);
+    }
     void hostSetFaction(uint faction) { did ~= format("faction %s", faction); }
     void hostUnitFlags(uint flags, bool set) { did ~= format("flags +%x -%x", set ? flags : 0, set ? 0 : flags); }
     ActionResult hostAttackBy(EntityRef attacker, EntityRef target)
@@ -164,7 +179,11 @@ final class TestCreature : CreatureHost
     ActionResult hostRemoveOwnAura(EntityRef who, uint spell) { return hostRemoveAura(who, spell); }
     void hostReactState(Reaction) {}
     void hostEvade() { did ~= "evade"; }
-    ActionResult hostMoveOther(EntityRef c, Location, uint point, bool) { did ~= format("move %s %s", c.entry, point); return ActionResult.ok; }
+    ActionResult hostMoveOther(EntityRef c, Location, uint point, bool)
+    {
+        did ~= format("move %s %s", c.entry, point);
+        return ActionResult.ok;
+    }
     void hostFace(EntityRef) {}
     void hostSheath(Sheath) {}
     void hostMount(uint) {}
@@ -186,7 +205,11 @@ final class TestCreature : CreatureHost
     bool hostHasAuraType(EntityRef, uint, uint) { return false; }
     bool hostHasAura(EntityRef, uint) { return false; }
     uint hostAuraStacks(EntityRef, uint) { return 0; }
-    ActionResult hostSayOther(EntityRef speaker, int entry, EntityRef) { did ~= format("say %s %s", speaker.entry, entry); return ActionResult.ok; }
+    ActionResult hostSayOther(EntityRef speaker, int entry, EntityRef)
+    {
+        did ~= format("say %s %s", speaker.entry, entry);
+        return ActionResult.ok;
+    }
     void hostMovementScript(uint) {}
     void hostRelay(int, EntityRef) {}
     void hostFollow(EntityRef, float, float) { did ~= "follow"; }
@@ -194,7 +217,11 @@ final class TestCreature : CreatureHost
     EntityRef hostPlayerNearby(float) { return victim; }
     bool hostSpellDestination(uint, out Location) { return false; }
     bool hostLocationOf(EntityRef, out Location where) { where = at; return true; }
-    ActionResult hostFactionOf(EntityRef c, uint f) { did ~= format("faction %s %s", c.entry, f); return ActionResult.ok; }
+    ActionResult hostFactionOf(EntityRef c, uint f)
+    {
+        did ~= format("faction %s %s", c.entry, f);
+        return ActionResult.ok;
+    }
     ActionResult hostStandStateOf(EntityRef, StandState) { return ActionResult.ok; }
     ActionResult hostWalkPathOf(EntityRef, uint, bool) { return ActionResult.ok; }
     ActionResult hostFollowOf(EntityRef, EntityRef, float, float) { return ActionResult.ok; }
@@ -211,10 +238,16 @@ final class TestCreature : CreatureHost
         did ~= format("flags %s +%x -%x", c.entry, set ? flags : 0, set ? 0 : flags);
         return ActionResult.ok;
     }
-    ActionResult hostCastAs(EntityRef c, uint spell, EntityRef, bool) { did ~= format("cast %s %s", c.entry, spell); return ActionResult.ok; }
+    ActionResult hostCastAs(EntityRef c, uint spell, EntityRef, bool)
+    {
+        did ~= format("cast %s %s", c.entry, spell);
+        return ActionResult.ok;
+    }
     ActionResult hostObjectUsable(EntityRef, bool) { return ActionResult.ok; }
     uint hostEntryOf(EntityRef who) { return who.entry; }
     void hostGroupQuestEvent(EntityRef, uint quest) { did ~= format("quest event %s", quest); }
+    bool hostGroupNear(EntityRef, float) { return false; }
+    EntityRef hostOwnerOfUnit(EntityRef) { return EntityRef.init; }
     void hostEmoteState(uint emote) { did ~= format("emote state %s", emote); }
     void hostPlaySound(uint sound, bool music) { did ~= format("sound %s %s", sound, music); }
     void hostNoThreat(bool on) { did ~= format("no threat %s", on); }
@@ -251,7 +284,11 @@ final class TestCreature : CreatureHost
     void hostSpellList(uint) {}
     ubyte hostClassOf(EntityRef) { return 0; }
 
-    ActionResult hostTeleportPlayer(EntityRef who, Location) { did ~= format("teleport %s", who.guid); return ActionResult.ok; }
+    ActionResult hostTeleportPlayer(EntityRef who, Location)
+    {
+        did ~= format("teleport %s", who.guid);
+        return ActionResult.ok;
+    }
     ActionResult hostMovementScriptOf(EntityRef, uint) { return ActionResult.ok; }
     float hostThreatOf(EntityRef) { return 0; }
 
@@ -300,7 +337,11 @@ final class TestInstance : InstanceHost
     void hostStartDatabaseEvent(uint event, EntityRef, EntityRef) { did ~= format("event %s", event); }
     void hostRespawnKilled(uint) {}
     void hostRespawnCreature(EntityRef) {}
-    ActionResult hostEmote(EntityRef c, uint emote) { did ~= format("emote %s %s", c.entry, emote); return ActionResult.ok; }
+    ActionResult hostEmote(EntityRef c, uint emote)
+    {
+        did ~= format("emote %s %s", c.entry, emote);
+        return ActionResult.ok;
+    }
     mixin Recording;
     bool[ulong] dead; /// creatures that are not alive
     uint players = 1;

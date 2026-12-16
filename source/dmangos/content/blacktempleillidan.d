@@ -31,9 +31,9 @@ import dmangos.scripting.phases : noMoves;
 
 enum : uint
 {
-    illidan = 22917, akamaIllidan = 23089, maiev = 23197, flameOfAzzinoth = 22997, bladeOfAzzinoth = 22996,
-    shadowDemon = 23375, parasiticShadowfiend = 23498, cageTrapTrigger = 23304, flameCrash = 23336,
-    eyeBlastTarget = 23070, blaze = 23259, glaiveTarget = 23448, illidariElite = 23226, worldTrigger = 22515,
+    illidan = 22_917, akamaIllidan = 23_089, maiev = 23_197, flameOfAzzinoth = 22_997, bladeOfAzzinoth = 22_996,
+    shadowDemon = 23_375, parasiticShadowfiend = 23_498, cageTrapTrigger = 23_304, flameCrash = 23_336,
+    eyeBlastTarget = 23_070, blaze = 23_259, glaiveTarget = 23_448, illidariElite = 23_226, worldTrigger = 22_515,
 }
 
 enum Tag illidanBegin = tag!"blacktemple.illidan_begin"; /// Akama before Illidan (to Illidan)
@@ -61,7 +61,7 @@ private static immutable Location[4] eyeBlastAt = [Location(642.7164, 305.2436, 
 
 /// What of the fight is gone when it is lost.
 private static immutable uint[11] fightSummons = [flameCrash, bladeOfAzzinoth, eyeBlastTarget, shadowDemon,
-    illidariElite, parasiticShadowfiend, flameOfAzzinoth, 23069, blaze, cageTrapTrigger, maiev];
+    illidariElite, parasiticShadowfiend, flameOfAzzinoth, 23_069, blaze, cageTrapTrigger, maiev];
 
 @creature("boss_illidan_stormrage")
 struct IllidanStormrage
@@ -69,27 +69,27 @@ struct IllidanStormrage
     enum Phase : ubyte { idle, intro, one, liftoff, flying, flight, landing, three, morph, demon, prison, five, dying }
     Phases!Phase phase;
     static immutable Ability[] abilities = [
-        { label: "berserk", spell: 45078, aim: Aim.self, first: span(1_500_000), say: 22036 },
-        { label: "shear", spell: 41032, aim: Aim.victim, first: span(10_000), every: span(12_000, 15_000),
+        { label: "berserk", spell: 45_078, aim: Aim.self, first: span(1_500_000), say: 22_036 },
+        { label: "shear", spell: 41_032, aim: Aim.victim, first: span(10_000), every: span(12_000, 15_000),
           phases: inPhases(Phase.one, Phase.three, Phase.five) },
-        { label: "flameCrash", spell: 40832, aim: Aim.victim, first: span(25_000, 30_000),
+        { label: "flameCrash", spell: 40_832, aim: Aim.victim, first: span(25_000, 30_000),
           every: span(26_000, 35_000), phases: inPhases(Phase.one, Phase.three, Phase.five) },
-        { label: "drawSoul", spell: 40904, aim: Aim.self, first: span(32_000), every: span(32_000),
+        { label: "drawSoul", spell: 40_904, aim: Aim.self, first: span(32_000), every: span(32_000),
           phases: inPhases(Phase.one, Phase.three, Phase.five) },
-        { label: "shadowfiend", spell: 41917, aim: Aim.randomPlayer, first: span(25_000), every: span(25_000),
+        { label: "shadowfiend", spell: 41_917, aim: Aim.randomPlayer, first: span(25_000), every: span(25_000),
           phases: inPhases(Phase.one, Phase.three, Phase.five) },
-        { label: "agonizingFlames", spell: 40834, aim: Aim.randomPlayerBeyondReach, first: span(25_000),
+        { label: "agonizingFlames", spell: 40_834, aim: Aim.randomPlayerBeyondReach, first: span(25_000),
           every: span(24_000), phases: inPhases(Phase.three, Phase.five) },
-        { label: "fireball", spell: 40598, aim: Aim.randomPlayer, first: span(0), every: span(2500, 3000),
+        { label: "fireball", spell: 40_598, aim: Aim.randomPlayer, first: span(0), every: span(2500, 3000),
           phases: inPhases(Phase.flight) },
-        { label: "darkBarrage", spell: 40585, aim: Aim.randomPlayer, first: span(77_000),
+        { label: "darkBarrage", spell: 40_585, aim: Aim.randomPlayer, first: span(77_000),
           every: span(43_000, 60_000), phases: inPhases(Phase.flight) },
-        { label: "shadowBlast", spell: 41078, aim: Aim.victim, first: span(1000, 2000), every: span(2500),
+        { label: "shadowBlast", spell: 41_078, aim: Aim.victim, first: span(1000, 2000), every: span(2500),
           phases: inPhases(Phase.demon) },
-        { label: "flameBurst", spell: 41126, aim: Aim.self, first: span(7000), every: span(19_500),
+        { label: "flameBurst", spell: 41_126, aim: Aim.self, first: span(7000), every: span(19_500),
           phases: inPhases(Phase.demon) },
-        { label: "shadowDemons", spell: 41117, aim: Aim.self, first: span(20_000), phases: inPhases(Phase.demon) },
-        { label: "frenzy", spell: 40683, aim: Aim.self, first: span(40_000), say: 21501,
+        { label: "shadowDemons", spell: 41_117, aim: Aim.self, first: span(20_000), phases: inPhases(Phase.demon) },
+        { label: "frenzy", spell: 40_683, aim: Aim.self, first: span(40_000), say: 21_501,
           phases: inPhases(Phase.five) },
     ];
     Abilities!abilities casts;
@@ -122,15 +122,15 @@ struct IllidanStormrage
         me.rangedMode(on: false);
         me.combatMovement(on: true);
         me.restoreEquipment();
-        me.removeAura(me.self, 40506);
+        me.removeAura(me.self, 40_506);
         me.unitFlags(UnitFlag.immuneToNpc | UnitFlag.immuneToPlayer);
         me.unitFlags(UnitFlag.uninteractible, set: false);
         me.sheath(Sheath.unarmed);
         me.emoteState(0);
-        if (!me.hasAura(me.self, 39656))
-            me.castSelf(39656, triggered: true); // Kneel Intro
-        if (!me.hasAura(me.self, 43689))
-            me.castSelf(43689, triggered: true); // +20% Hit Chance
+        if (!me.hasAura(me.self, 39_656))
+            me.castSelf(39_656, triggered: true); // Kneel Intro
+        if (!me.hasAura(me.self, 43_689))
+            me.castSelf(43_689, triggered: true); // +20% Hit Chance
         foreach (entry; fightSummons)
         {
             EntityRef[40] found;
@@ -141,18 +141,18 @@ struct IllidanStormrage
 
     void on(ref CreatureContext me, const ref EnteredCombat e)
     {
-        me.playSound(11725, music: true);
+        me.playSound(11_725, music: true);
         EntityRef[2] glaives;
         foreach (glaive; glaives[0 .. me.creaturesNearby(glaiveTarget, 100, glaives[])])
-            if (!me.hasAura(glaive, 41997))
-                me.castAs(glaive, 41997, glaive, triggered: true); // Range Marker
+            if (!me.hasAura(glaive, 41_997))
+                me.castAs(glaive, 41_997, glaive, triggered: true); // Range Marker
         steps.after(Step.watch, 1.seconds);
     }
 
     void on(ref CreatureContext me, const ref KilledUnit e)
     {
         if (e.victim.isPlayer)
-            me.sayText(me.random(2) ? 21499 : 21498);
+            me.sayText(me.random(2) ? 21_499 : 21_498);
     }
 
     void on(ref CreatureContext me, const ref Signal e)
@@ -169,8 +169,8 @@ struct IllidanStormrage
             me.evade();
         else if (e.id == illidanCaged && phase == Phase.five)
         {
-            me.castSelf(40695, triggered: true); // Caged
-            foreach (spell; 40696 .. 40704)
+            me.castSelf(40_695, triggered: true); // Caged
+            foreach (spell; 40_696 .. 40_704)
                 me.castSelf(spell, triggered: true); // (its eight triggers' summons)
         }
         else if (e.id == illidanDies && phase == Phase.dying)
@@ -203,24 +203,24 @@ struct IllidanStormrage
         me.unitFlags(UnitFlag.uninteractible);
         me.melee(on: false);
         me.combatMovement(on: false);
-        me.castSelf(41218, triggered: true); // Death
-        me.castSelf(41221, triggered: true); // Teleport Maiev
+        me.castSelf(41_218, triggered: true); // Death
+        me.castSelf(41_221, triggered: true); // Teleport Maiev
         if (const one = me.creatureNearby(maiev, 200))
             me.signal(one, illidanDown);
     }
 
     void on(ref CreatureContext me, const ref CreatureCastFinished e)
     {
-        if (e.spell == 41126) // Flame Burst: three, and he may go back
+        if (e.spell == 41_126) // Flame Burst: three, and he may go back
             ++bursts;
-        else if (e.spell == 40832) // Flame Crash: its ring on the summon (2.4.3's trigger casts it not)
+        else if (e.spell == 40_832) // Flame Crash: its ring on the summon (2.4.3's trigger casts it not)
         {
             EntityRef[8] found;
             foreach (crash; found[0 .. me.creaturesNearby(flameCrash, 60, found[])])
-                if (!me.hasAura(crash, 40836))
+                if (!me.hasAura(crash, 40_836))
                 {
-                    me.castAs(crash, 40031, crash, triggered: true);
-                    me.castAs(crash, 40836, crash, triggered: true);
+                    me.castAs(crash, 40_031, crash, triggered: true);
+                    me.castAs(crash, 40_836, crash, triggered: true);
                 }
         }
     }
@@ -229,7 +229,7 @@ struct IllidanStormrage
     {
         if (e.point == 0 && phase == Phase.liftoff) // at his anchor
         {
-            me.sayText(21275);
+            me.sayText(21_275);
             me.faceAngle(4.670939);
             stage = 3;
             steps.after(Step.lift, 1200.msecs);
@@ -255,7 +255,7 @@ struct IllidanStormrage
         case Step.minion:
             if (const akama = me.creatureNearby(akamaIllidan, 200))
             {
-                me.sayAs(akama, 21250);
+                me.sayAs(akama, 21_250);
                 me.signal(akama, akamaLeave);
             }
             break;
@@ -277,7 +277,7 @@ struct IllidanStormrage
         case Step.cage: // Cage Trap at Maiev
             if (phase == Phase.five)
                 if (const one = me.creatureNearby(maiev, 100))
-                    if (!me.hasAura(one, 40409) && me.castSpell(40693, one, triggered: true) == ActionResult.ok)
+                    if (!me.hasAura(one, 40_409) && me.castSpell(40_693, one, triggered: true) == ActionResult.ok)
                     {
                         steps.after(Step.cage, 45.seconds);
                         return;
@@ -302,13 +302,13 @@ struct IllidanStormrage
         const akama = me.creatureNearby(akamaIllidan, 200);
         switch (stage)
         {
-        case 0: me.removeAura(me.self, 39656); break;
-        case 1: me.sayText(20867); break;
+        case 0: me.removeAura(me.self, 39_656); break;
+        case 1: me.sayText(20_867); break;
         case 2, 3, 4, 7: me.emote(6); break; // (question)
-        case 5: if (akama) me.sayAs(akama, 20893); break;
-        case 6: me.sayText(20868); break;
-        case 8: if (akama) me.sayAs(akama, 20894); break;
-        case 9: me.sayText(20884); break;
+        case 5: if (akama) me.sayAs(akama, 20_893); break;
+        case 6: me.sayText(20_868); break;
+        case 8: if (akama) me.sayAs(akama, 20_894); break;
+        case 9: me.sayText(20_884); break;
         case 10: me.sheath(Sheath.melee); break;
         default:
             me.unitFlags(UnitFlag.immuneToNpc | UnitFlag.immuneToPlayer, set: false);
@@ -328,26 +328,28 @@ struct IllidanStormrage
     {
         if (me.location.z < 352)
             return me.evade();
+        if (!playerLeft(me)) // (Maiev alone would hold him for ever)
+            return me.evade();
         steps.after(Step.watch, 1.seconds);
         const hp = me.healthPercent;
         if (!minionsCalled && hp <= 90 && phase != Phase.intro)
         {
             minionsCalled = true;
-            me.playSound(11726, music: true);
-            me.sayText(21251);
+            me.playSound(11_726, music: true);
+            me.sayText(21_251);
             steps.after(Step.minion, 8.seconds);
         }
         if (phase == Phase.one && hp <= 65)
         {
-            me.playSound(11727, music: true);
+            me.playSound(11_727, music: true);
             phase.go(this, me, Phase.liftoff);
             stage = 0;
             steps.after(Step.lift, 1.seconds);
         }
         else if (phase == Phase.three && hp <= 30)
         {
-            me.playSound(11729, music: true);
-            me.castSelf(40647, triggered: true); // Shadow Prison
+            me.playSound(11_729, music: true);
+            me.castSelf(40_647, triggered: true); // Shadow Prison
             me.melee(on: false);
             me.unitFlags(UnitFlag.uninteractible);
             me.combatMovement(on: false);
@@ -357,6 +359,16 @@ struct IllidanStormrage
         }
         else if (phase == Phase.demon && hp <= 30)
             morph(me, demon: false);
+    }
+
+    /// Whether a player he fights lives.
+    private static bool playerLeft(ref CreatureContext me)
+    {
+        EntityRef[64] foes;
+        foreach (one; foes[0 .. me.threatList(foes[])])
+            if (one.isPlayer && me.alive(one))
+                return true;
+        return false;
     }
 
     /// Up into the air, to his anchor, his glaives thrown, to his first place.
@@ -375,7 +387,7 @@ struct IllidanStormrage
             steps.after(Step.lift, 3500.msecs);
             break;
         case 1:
-            me.sayText(21252);
+            me.sayText(21_252);
             stage = 2;
             steps.after(Step.lift, 3.seconds);
             break;
@@ -392,12 +404,12 @@ struct IllidanStormrage
             me.moveNow(bestSq < float.max ? best : Location(here.x, here.y, here.z + 15), 0, run: true);
             break;
         case 3:
-            throwGlaive(me, 0, 39849); // Throw Glaive (its visual)
+            throwGlaive(me, 0, 39_849); // Throw Glaive (its visual)
             stage = 4;
             steps.after(Step.lift, 2.seconds);
             break;
         default:
-            throwGlaive(me, 1, 39635); // Throw Glaive
+            throwGlaive(me, 1, 39_635); // Throw Glaive
             me.equip(0, 0, 0);
             at = cast(ubyte) me.random(4);
             phase.go(this, me, Phase.flying);
@@ -417,7 +429,7 @@ struct IllidanStormrage
         if (which >= n)
             return;
         me.castSpell(spell, glaives[which], triggered: which == 1);
-        me.castAs(glaives[which], 41466, glaives[which], triggered: true);
+        me.castAs(glaives[which], 41_466, glaives[which], triggered: true);
     }
 
     /// An Eye Blast: his words, its target on its line, his beam after it.
@@ -428,12 +440,12 @@ struct IllidanStormrage
             steps.after(Step.eyeBlast, 1.seconds);
             return;
         }
-        me.sayText(21497);
+        me.sayText(21_497);
         const target = me.summon(eyeBlastTarget, eyeBlastAt[at], 15_000);
         if (target)
         {
             me.signal(target, walkBlast, at + 1);
-            me.castSpell(39908, target, triggered: true);
+            me.castSpell(39_908, target, triggered: true);
         }
         casts.reset!"fireball"(15_000);
         steps.after(Step.blastEnd, 15.seconds);
@@ -461,7 +473,7 @@ struct IllidanStormrage
             EntityRef[2] blades;
             foreach (blade; blades[0 .. me.creaturesNearby(bladeOfAzzinoth, 200, blades[])])
             {
-                me.castAs(blade, 39873, me.self, triggered: true);
+                me.castAs(blade, 39_873, me.self, triggered: true);
                 me.despawn(blade, 500);
             }
             break;
@@ -512,14 +524,14 @@ struct IllidanStormrage
         bursts = 0;
         phase.go(this, me, Phase.morph);
         me.interrupt();
-        me.castSelf(40511, triggered: true); // Demon Transform 1
+        me.castSelf(40_511, triggered: true); // Demon Transform 1
         me.melee(on: false);
         me.combatMovement(on: false);
         me.resetThreat();
         if (demon)
         {
             me.equip(0, 0, 0);
-            me.removeAura(me.self, 43689);
+            me.removeAura(me.self, 43_689);
         }
         else
             me.rangedMode(on: false);
@@ -536,18 +548,18 @@ struct IllidanStormrage
         if (toDemon)
             final switch (n)
             {
-            case 0: me.castSelf(40398, triggered: true); break;
-            case 1: me.sayText(21066); break;
-            case 2: me.castSelf(40506, triggered: true); break;
-            case 3: me.castSelf(40510, triggered: true); break;
+            case 0: me.castSelf(40_398, triggered: true); break;
+            case 1: me.sayText(21_066); break;
+            case 2: me.castSelf(40_506, triggered: true); break;
+            case 3: me.castSelf(40_510, triggered: true); break;
             case 4: return becomeDemon(me);
             }
         else
             final switch (n)
             {
-            case 0: me.castSelf(40398, triggered: true); break;
-            case 1: me.removeAura(me.self, 40506); break;
-            case 2: me.castSelf(40510, triggered: true); break;
+            case 0: me.castSelf(40_398, triggered: true); break;
+            case 1: me.removeAura(me.self, 40_506); break;
+            case 2: me.castSelf(40_510, triggered: true); break;
             case 3: me.restoreEquipment(); break;
             case 4: return becomeHimself(me);
             }
@@ -556,7 +568,7 @@ struct IllidanStormrage
 
     private void becomeDemon(ref CreatureContext me)
     {
-        me.removeAura(me.self, 40398);
+        me.removeAura(me.self, 40_398);
         phase.go(this, me, Phase.demon);
         me.rangedMode(on: true, 80);
         me.combatMovement(on: true);
@@ -570,8 +582,8 @@ struct IllidanStormrage
 
     private void becomeHimself(ref CreatureContext me)
     {
-        me.removeAura(me.self, 40398);
-        me.castSelf(43689, triggered: true);
+        me.removeAura(me.self, 40_398);
+        me.castSelf(43_689, triggered: true);
         me.combatMovement(on: true);
         me.melee(on: true);
         const five = before == Phase.five;
@@ -589,23 +601,23 @@ struct IllidanStormrage
         switch (stage)
         {
         case 0:
-            me.sayText(21068);
-            me.castSelf(41616); // (a question)
+            me.sayText(21_068);
+            me.castSelf(41_616); // (a question)
             break;
         case 1: // Summon Maiev
-            me.castSelf(40403, triggered: true);
+            me.castSelf(40_403, triggered: true);
             break;
         case 2:
             if (one)
             {
                 me.face(one);
-                me.sayAs(one, 21070);
+                me.sayAs(one, 21_070);
             }
             break;
         case 3: break; // (her exclamation)
-        case 4: me.sayText(21069); break;
+        case 4: me.sayText(21_069); break;
         case 5: me.emote(333); break; // (ready)
-        case 6: if (one) me.sayAs(one, 21071); break;
+        case 6: if (one) me.sayAs(one, 21_071); break;
         case 7, 8: break; // (her yes, her roar)
         case 9:
             me.unitFlags(UnitFlag.uninteractible, set: false);
@@ -631,9 +643,9 @@ struct AkamaIllidan
     private enum wipeResets = false; // (his phase outlasts his fights)
     Phases!(Phase, noMoves!Phase, wipeResets) phase;
     static immutable Ability[] abilities = [
-        { label: "healingPotion", spell: 40535, aim: Aim.self, first: span(0), every: span(30_000),
+        { label: "healingPotion", spell: 40_535, aim: Aim.self, first: span(0), every: span(30_000),
           when: healthBelow(10) },
-        { label: "chainLightning", spell: 40536, aim: Aim.victim, first: span(5000, 10_000),
+        { label: "chainLightning", spell: 40_536, aim: Aim.victim, first: span(5000, 10_000),
           every: span(2000, 4000), phases: inPhases(Phase.minions) },
     ];
     Abilities!abilities casts;
@@ -678,7 +690,7 @@ struct AkamaIllidan
         GossipMenu menu;
         if (phase == Phase.idle && me.askDungeon(illidan) != EncounterState.done && me.location.z >= 300)
             menu.add(GossipIcon.chat, "We're ready to face Illidan.", 1);
-        me.sendGossip(e.player, 10835, menu);
+        me.sendGossip(e.player, 10_835, menu);
     }
 
     void on(ref CreatureContext me, const ref GossipSelect e)
@@ -750,7 +762,11 @@ struct AkamaIllidan
             me.rooted(on: false);
             me.unitFlags(UnitFlag.immuneToNpc, set: false);
             me.setHealthPercent(100);
-            me.evade();
+            if (me.inCombat)
+                return me.evade();
+            me.sendHome(); // (Illidan lost him before he fought: no evade brings him back)
+            Reset nothing;
+            on(me, nothing);
         }
     }
 
@@ -807,7 +823,7 @@ struct AkamaIllidan
         case 0:
             if (const boss = me.creatureNearby(illidan, 100))
                 me.face(boss);
-            me.sayText(21514);
+            me.sayText(21_514);
             steps.after(Step.outro, 3500.msecs);
             break;
         case 1:
@@ -819,7 +835,7 @@ struct AkamaIllidan
             steps.after(Step.outro, 2500.msecs);
             break;
         default:
-            me.castSelf(41242); // Akama Despawn
+            me.castSelf(41_242); // Akama Despawn
             me.despawn(1000);
             break;
         }
@@ -832,9 +848,9 @@ struct AkamaIllidan
 struct MaievShadowsong
 {
     static immutable Ability[] abilities = [
-        { label: "shadowStrike", spell: 40685, aim: Aim.victim, first: span(4000, 8000), every: span(12_000, 16_000),
+        { label: "shadowStrike", spell: 40_685, aim: Aim.victim, first: span(4000, 8000), every: span(12_000, 16_000),
           when: check("close") },
-        { label: "throwDagger", spell: 41152, aim: Aim.victim, first: span(6000, 10_000), every: span(6000, 10_000),
+        { label: "throwDagger", spell: 41_152, aim: Aim.victim, first: span(6000, 10_000), every: span(6000, 10_000),
           when: check("far") },
     ];
     Abilities!abilities casts;
@@ -859,7 +875,7 @@ struct MaievShadowsong
 
     void on(ref CreatureContext me, const ref SpellHit e)
     {
-        if (e.spell != 40693 || outro) // Cage Trap: she goes to set it
+        if (e.spell != 40_693 || outro) // Cage Trap: she goes to set it
             return;
         me.melee(on: false);
         me.combatMovement(on: false);
@@ -889,7 +905,7 @@ struct MaievShadowsong
     void on(ref CreatureContext me, const ref Damaged e)
     {
         if (e.after == 0 && !outro)
-            me.castSelf(40409, triggered: true); // Maiev Down
+            me.castSelf(40_409, triggered: true); // Maiev Down
     }
 
     void on(ref CreatureContext me, Step step)
@@ -900,14 +916,14 @@ struct MaievShadowsong
             if (!trapSaid)
             {
                 trapSaid = true;
-                me.sayText(22208);
+                me.sayText(22_208);
             }
             me.melee(on: true);
             me.combatMovement(on: true);
-            me.castSelf(40694); // Cage Trap Summon
+            me.castSelf(40_694); // Cage Trap Summon
             break;
         case Step.taunt:
-            me.sayText(21489); // (her other two taunts are sound only)
+            me.sayText(21_489); // (her other two taunts are sound only)
             steps.after(Step.taunt, (40_000 + me.random(20_001)).msecs);
             break;
         case Step.epilogue:
@@ -922,13 +938,13 @@ struct MaievShadowsong
         const boss = me.creatureNearby(illidan, 200);
         switch (stage)
         {
-        case 0: me.sayText(21507); break;
-        case 1: if (boss) me.sayAs(boss, 21506); break;
+        case 0: me.sayText(21_507); break;
+        case 1: if (boss) me.sayAs(boss, 21_506); break;
         case 2: if (boss) me.signal(boss, illidanDies); break;
-        case 3: me.sayText(21508); break;
-        case 4: me.sayText(21509); break;
+        case 3: me.sayText(21_508); break;
+        case 4: me.sayText(21_509); break;
         default:
-            me.castSelf(41236); // Teleport Visual
+            me.castSelf(41_236); // Teleport Visual
             me.despawn(500);
             return;
         }
@@ -945,10 +961,10 @@ struct BladeOfAzzinoth
     {
         me.reactState(Reaction.passive);
         me.combatMovement(on: false);
-        me.castSelf(40031, triggered: true); // Instant Blade Birth
+        me.castSelf(40_031, triggered: true); // Instant Blade Birth
         const at = me.location;
         if (const flame = me.summon(flameOfAzzinoth, Location(at.x + 3, at.y, at.z)))
-            me.castSpell(39857, flame, triggered: true); // Azzinoth Channel
+            me.castSpell(39_857, flame, triggered: true); // Azzinoth Channel
     }
 
     void on(ref CreatureContext me, const ref SummonedDied e)
@@ -966,8 +982,8 @@ struct BladeOfAzzinoth
 struct FlameOfAzzinoth
 {
     static immutable Ability[] abilities = [
-        { label: "flameBlast", spell: 40631, aim: Aim.self, first: span(9500, 10_000), every: span(9500, 10_000) },
-        { label: "charge", spell: 42003, aim: Aim.randomPlayerBeyondReach, first: span(10_000), every: span(5000) },
+        { label: "flameBlast", spell: 40_631, aim: Aim.self, first: span(9500, 10_000), every: span(9500, 10_000) },
+        { label: "charge", spell: 42_003, aim: Aim.randomPlayerBeyondReach, first: span(10_000), every: span(5000) },
     ];
     Abilities!abilities casts;
     // own timers: two seconds still; its blade's distance each second; Blaze every 9.5-10 seconds.
@@ -994,7 +1010,7 @@ struct FlameOfAzzinoth
             const blade = me.owner;
             if (blade && me.distanceTo(blade) > 30)
             {
-                me.castSelf(39869, triggered: true); // Uncaged Wrath
+                me.castSelf(39_869, triggered: true); // Uncaged Wrath
                 me.interrupt(blade);
                 return;
             }
@@ -1005,7 +1021,7 @@ struct FlameOfAzzinoth
             if (me.victim && me.locationOf(me.victim, at))
                 if (const fire = me.summon(blaze, at, 60_000))
                 {
-                    me.castAs(fire, 40610, fire, triggered: true);
+                    me.castAs(fire, 40_610, fire, triggered: true);
                     me.unitFlagsOf(fire, UnitFlag.uninteractible);
                 }
             steps.after(Step.blaze, (9500 + me.random(501)).msecs);
@@ -1021,7 +1037,7 @@ struct EyeBlastTarget
     void on(ref CreatureContext me, const ref Spawned e)
     {
         me.reactState(Reaction.passive);
-        me.castSelf(40017, triggered: true); // Eye Blast Trigger
+        me.castSelf(40_017, triggered: true); // Eye Blast Trigger
     }
 
     void on(ref CreatureContext me, const ref Signal e)
@@ -1043,25 +1059,25 @@ struct ShadowDemon
     void on(ref CreatureContext me, const ref Spawned e)
     {
         me.reactState(Reaction.passive);
-        if (!me.hasAura(me.self, 41079))
-            me.castSelf(41079, triggered: true); // Shadow Demon Passive
+        if (!me.hasAura(me.self, 41_079))
+            me.castSelf(41_079, triggered: true); // Shadow Demon Passive
         steps.after(Step.hunt, 0.msecs);
     }
 
     void on(ref CreatureContext me, Step step)
     {
         steps.after(Step.hunt, 1.seconds);
-        if (prey && me.alive(prey) && me.hasAura(prey, 41083))
+        if (prey && me.alive(prey) && me.hasAura(prey, 41_083))
             return;
         EntityRef[40] players, free;
         uint n;
         foreach (player; players[0 .. me.playersNear(100, players[])])
-            if (!me.hasAura(player, 41083))
+            if (!me.hasAura(player, 41_083))
                 free[n++] = player;
         if (!n)
             return;
         prey = free[me.random(n)];
-        me.castSpell(41083, prey, triggered: true); // Paralyze
+        me.castSpell(41_083, prey, triggered: true); // Paralyze
         Location at;
         if (me.locationOf(prey, at))
             me.moveNow(at, 1, run: true);
@@ -1070,13 +1086,13 @@ struct ShadowDemon
     void on(ref CreatureContext me, const ref MovementDone e)
     {
         if (e.point == 1 && prey)
-            me.castSpell(41080, prey); // Consume Soul
+            me.castSpell(41_080, prey); // Consume Soul
     }
 
     void on(ref CreatureContext me, const ref Died e)
     {
         if (prey)
-            me.removeAura(prey, 41083);
+            me.removeAura(prey, 41_083);
     }
 }
 
@@ -1091,7 +1107,7 @@ struct ParasiticShadowfiend
     void on(ref CreatureContext me, const ref Spawned e)
     {
         me.reactState(Reaction.passive);
-        static immutable uint[2] auras = [34429, 41913];
+        static immutable uint[2] auras = [34_429, 41_913];
         foreach (aura; auras)
             if (!me.hasAura(me.self, aura))
                 me.castSelf(aura, triggered: true);
@@ -1135,10 +1151,10 @@ struct CageTrapTrigger
         if (sprung)
             return;
         const boss = me.creatureNearby(illidan, 3);
-        if (boss && !me.hasAura(boss, 40506) && !me.hasAura(boss, 40511))
+        if (boss && !me.hasAura(boss, 40_506) && !me.hasAura(boss, 40_511))
         {
             sprung = true;
-            me.castSpell(40761, boss, triggered: true); // Cage Trap
+            me.castSpell(40_761, boss, triggered: true); // Cage Trap
             me.signal(boss, illidanCaged);
             me.despawn(15_000);
             return;
@@ -1156,7 +1172,7 @@ struct CageTrap
 
 /// Shadow Prison (40647): on the players (and their pets) and Akama only, within 100 yards; their Parasitic
 /// Shadowfiends gone without their parasites.
-@spell("spell_shadow_prison") @spellIds(40647)
+@spell("spell_shadow_prison") @spellIds(40_647)
 struct ShadowPrison
 {
     void on(ref SpellContext it, const ref TargetChecked e)
@@ -1169,19 +1185,19 @@ struct ShadowPrison
     {
         if (e.effect != 2)
             return;
-        it.removeAura(e.target, 41917);
-        it.removeAura(e.target, 41914);
+        it.removeAura(e.target, 41_917);
+        it.removeAura(e.target, 41_914);
     }
 }
 
 /// Parasitic Shadowfiend (41917, the boss's; 41914, the fiends'): run out on its player, two Parasitic
 /// Shadowfiends from it (Summon Parasitics).
-@spell("spell_parasitic_shadowfiend") @spellIds(41917, 41914)
+@spell("spell_parasitic_shadowfiend") @spellIds(41_917, 41_914)
 struct ParasiticShadowfiendAura
 {
     void on(ref SpellContext it, const ref AuraEnded e)
     {
         if (e.effect == 0 && e.expired)
-            it.castSpell(e.target, 41915, e.target);
+            it.castSpell(e.target, 41_915, e.target);
     }
 }

@@ -29,7 +29,7 @@ static if (isWotlk)
     {
         enum Phase : ubyte { ground, below, swarm }
         enum Step : ubyte { slash, cold, burrowers, submerge, pursue, scarabs, emerge, spheres, enrage }
-        Schedule!(Step, 10) steps;
+        Schedule!Step steps;
         EntityRef[] actors, spheres;
         EntityRef hunter;
         Phase phase;
@@ -167,7 +167,8 @@ static if (isWotlk)
             {
             case Step.slash: me.castSpell(66_012); break;
             case Step.cold: castCold(me); break;
-            case Step.burrowers: summonRaidAdds(me, burrower, heroic ? ((mode & 1) ? 4 : 2) : ((mode & 1) ? 2 : 1)); break;
+            case Step.burrowers: summonRaidAdds(me, burrower, heroic ? ((mode & 1) ? 4 : 2)
+                : ((mode & 1) ? 2 : 1)); break;
             case Step.submerge: below(me); break;
             case Step.pursue:
                 if (const target = me.selectTarget(Pick.random, PickFilter.player))

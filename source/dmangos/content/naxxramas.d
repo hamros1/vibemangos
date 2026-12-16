@@ -312,7 +312,8 @@ struct Naxxramas
         copy.checkpoint();
     }
 
-    /// His blizzards while his fight is under way: saved in the checkpoint, not in this layout, each back in the list as
+    /// His blizzards while his fight is under way: saved in the checkpoint, not in this layout, each back in the list
+    /// as
     /// it comes back into the world (`CreatureLoaded`). His fight over, they go.
     @transient EntityRef[] blizzards;
 
@@ -1484,7 +1485,11 @@ unittest
         override EntityRef hostSelf() { return EntityRef(0xF130_0000_0000_0001UL | (ulong(entry) << 24)); }
         override EntityRef hostSelectTarget(Pick, uint, uint) { return EntityRef(7 + picks++ % 4); }
         override ActionResult hostTeleportPlayer(EntityRef who, Location) { teleported ~= who; return ActionResult.ok; }
-        override ActionResult hostSignal(EntityRef to, uint id, int value) { signals ~= Signal(to, id, value); return ActionResult.ok; }
+        override ActionResult hostSignal(EntityRef to, uint id, int value)
+        {
+            signals ~= Signal(to, id, value);
+            return ActionResult.ok;
+        }
         override ActionResult hostCast(uint spell, EntityRef, bool) { casts ~= spell; return ActionResult.ok; }
         override bool hostAlive(EntityRef) { return true; }
         override EntityRef hostSummon(uint e, Location, uint, EntityRef)
@@ -1637,7 +1642,8 @@ unittest
     {
         auto c = InstanceContext(lair2);
         runtime.raise(h2, c, Signal(sap, NaxxSignal.clearIceBlocks));
-        assert(lair2.despawnedObjects == [block] && c.releasedCheckpointActors == [block], "he landed: the block melts");
+        assert(lair2.despawnedObjects == [block] && c.releasedCheckpointActors == [block],
+            "he landed: the block melts");
     }
     {
         auto c = InstanceContext(lair2);
@@ -1794,7 +1800,8 @@ unittest
     assert(host.dungeon[$ - 1].id == NaxxSignal.freezePlayer, "nobody frozen");
     assert(atFreeze.icebolts == 1 && atFreeze.frozen.length == 1 && atFreeze.splashed.length == 2
         && atFreeze.steps.remaining(Sapphiron.Step.icebolt) == 3000,
-        "saved with the block before he counted the Icebolt and timed the next: a crash leaves him in the air for good");
+        "saved with the block before he counted the Icebolt and timed the next: a crash leaves him in the air "
+        ~ "for good");
     host.onSignal = null;
     host.dungeon = null;
     runtime.raise(h, me, CreatureCastFinished(Sapphiron.frostBreath));

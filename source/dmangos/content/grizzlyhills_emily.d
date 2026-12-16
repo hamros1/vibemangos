@@ -47,7 +47,7 @@ static if (isWotlk)
                 break;
             case 24:
                 me.sayText(26_891, escort.player);
-                me.questEvent(escort.player, perilousAdventure);
+                me.groupQuestEvent(escort.player, perilousAdventure);
                 break;
             case 25:
                 me.sayText(26_894, escort.player);

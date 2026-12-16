@@ -17,9 +17,10 @@ import dmangos.scripting;
 @creature("npc_kerlonian")
 struct Kerlonian
 {
-    enum uint questSleeperAwakened = 5321, liladris = 11219;
-    enum : uint { spellBearForm = 18309, spellSleepVisual = 25148, spellAwaken = 17536 }
-    enum : int { sayStart = -1000434, emoteSleep1 = -1000435, saySleep1 = -1000438, emoteAwaken = -1000445, sayEnd = -1000444 }
+    enum uint questSleeperAwakened = 5321, liladris = 11_219;
+    enum : uint { spellBearForm = 18_309, spellSleepVisual = 25_148, spellAwaken = 17_536 }
+    enum : int { sayStart = -1_000_434, emoteSleep1 = -1_000_435, saySleep1 = -1_000_438, emoteAwaken = -1_000_445,
+        sayEnd = -1_000_444 }
 
     enum Step : ubyte { sleep, look }
     Schedule!Step steps;
@@ -43,7 +44,7 @@ struct Kerlonian
             return;
         me.removeAura(me.self, spellBearForm);
         me.standState(StandState.stand);
-        me.unitFlags(UnitFlag.immuneToNpc, false);
+        me.unitFlags(UnitFlag.immuneToNpc, set: false);
         me.say(sayStart, e.player);
         follower.start(me, e.player, e.quest, EscortFaction.neutralFriendPassive);
         asleep = false;
@@ -149,7 +150,7 @@ struct ProspectorRemtravel
 struct Threshwackonator
 {
     enum uint questGyromastRevenge = 2078, gelkak = 6667, factionHostile = 14, textKeyReady = 758, turnKey = 1;
-    enum : int { emoteStart = -1000325, sayAtClose = -1000326 }
+    enum : int { emoteStart = -1_000_325, sayAtClose = -1_000_326 }
 
     enum Step : ubyte { look }
     Schedule!Step steps;
@@ -205,14 +206,15 @@ struct Threshwackonator
 }
 
 /**
- * Volcor: escapes the Blackwood furbolgs with the player, quietly (running; at the third point he is
- * free) or fighting his way out (walking; free at the fifteenth). One path serves both.
+ * Volcor: escapes the Blackwood furbolgs with the player, quietly (running) or fighting his way out (walking). His
+ * path (`script_waypoint` 3692) holds both ways: by force its points 1 to 15, quietly 16 to 24.
  */
 @creature("npc_volcor")
 struct Volcor
 {
     enum uint questThroughForce = 994, questThroughStealth = 995;
     enum uint sayAggro1 = 1250; /// to 1253 (`broadcast_text`)
+    enum uint stealthStart = 15; /// the quiet way's first point, from 0
 
     Escort escort = { despawnAfterMs: 1000 };
 
@@ -232,7 +234,8 @@ struct Volcor
         if ((e.quest != questThroughForce && e.quest != questThroughStealth) || escort.active)
             return;
         me.standState(StandState.stand);
-        escort.start(me, e.player, e.quest, e.quest == questThroughStealth);
+        const quietly = e.quest == questThroughStealth;
+        escort.start(me, e.player, e.quest, quietly, quietly ? stealthStart : 0);
     }
 
     void on(ref CreatureContext me, const ref EnteredCombat e)
@@ -253,7 +256,7 @@ struct Volcor
             if (point == 4 || point == 10 || point == 12)
                 blackwoodAmbush(me, point);
         }
-        if (point + 1 == 3 && escort.quest == questThroughStealth)
+        if (point + 1 == 24 && escort.quest == questThroughStealth)
         {
             me.groupQuestEvent(escort.player, questThroughStealth);
             escort.active = false;
@@ -293,7 +296,7 @@ struct Volcor
 struct Therylune
 {
     enum uint questTheryluneEscape = 945;
-    enum : int { sayStart = -1000905, sayFinish = -1000906 }
+    enum : int { sayStart = -1_000_905, sayFinish = -1_000_906 }
 
     Escort escort = { despawnAfterMs: 1000 };
 
@@ -307,7 +310,7 @@ struct Therylune
         if (e.quest != questTheryluneEscape || escort.active)
             return;
         me.setFaction(EscortFaction.allianceNeutralActive);
-        me.unitFlags(UnitFlag.immuneToNpc, false); // on her way, the creatures may attack her
+        me.unitFlags(UnitFlag.immuneToNpc, set: false); // on her way, the creatures may attack her
         me.say(sayStart, e.player);
         escort.start(me, e.player, e.quest);
     }
@@ -338,7 +341,7 @@ struct Therylune
 @creature("npc_rabid_bear")
 struct RabidBear
 {
-    enum uint questPlaguedLands = 2118, capturedBear = 11836, tharnariun = 3701;
+    enum uint questPlaguedLands = 2118, capturedBear = 11_836, tharnariun = 3701;
     enum : uint { spellRabies = 3150, spellBearCaptured = 9439 }
 
     enum Step : ubyte { rabies, look, leave }
@@ -406,9 +409,10 @@ struct RabidBear
 @creature("npc_blackwood_warrior", "npc_blackwood_totemic")
 struct BlackwoodFurbolg
 {
-    enum : uint { warrior = 2168, totemic = 2169, spellBattleStance = 7165, spellThunderclap = 8078, spellHealingWard = 5605 }
+    enum : uint { warrior = 2168, totemic = 2169, spellBattleStance = 7165, spellThunderclap = 8078,
+        spellHealingWard = 5605 }
     enum : uint { factionBlackwood = 35, seekPurification = 1 }
-    enum : int { emoteLured = -1010027, emotePurified = -1010028 }
+    enum : int { emoteLured = -1_010_027, emotePurified = -1_010_028 }
 
     enum Step : ubyte { thunderclap, healingWard, lured, purified, corruptedAgain }
     Schedule!Step steps;
@@ -473,7 +477,7 @@ struct BlackwoodFurbolg
                 me.say(emoteLured);
             me.reactState(Reaction.passive);
             me.unitFlags(UnitFlag.immuneToPlayer);
-            me.moveTo(bowl, seekPurification, true);
+            me.moveTo(bowl, seekPurification, run: true);
             return;
         case Step.purified:
             if (first)
@@ -516,7 +520,7 @@ private void corruptedAgain(ref CreatureContext me)
 {
     me.setFaction(0);
     me.reactState(Reaction.aggressive);
-    me.unitFlags(UnitFlag.immuneToPlayer, false);
+    me.unitFlags(UnitFlag.immuneToPlayer, set: false);
 }
 
 /**
@@ -579,7 +583,8 @@ unittest
     // Volcor's two ways out of one path.
     auto quiet = Driven!self("npc_volcor", 3692, 24);
     quiet.raise(QuestAccepted(hero, Volcor.questThroughStealth));
-    quiet.walkTo(2);
+    assert(quiet.host.has("move 15") && !quiet.host.has("move 0"));
+    quiet.walkTo(23);
     assert(quiet.host.has("event 995") && quiet.host.has("despawn"));
     auto loud = Driven!self("npc_volcor", 3692, 24);
     loud.raise(QuestAccepted(hero, Volcor.questThroughForce));

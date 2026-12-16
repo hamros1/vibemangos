@@ -34,8 +34,8 @@ enum Tag operaState = tag!"karazhan.opera_state", operaDoor = tag!"karazhan.oper
 
 enum : uint
 {
-    dorothee = 17535, roar = 17546, tinhead = 17547, strawman = 17543, crone = 18168, grandmother = 17603,
-    bigBadWolf = 17521, julianne = 17534, romulo = 17533, tito = 17548, cyclone = 18412, spotlight = 19525,
+    dorothee = 17_535, roar = 17_546, tinhead = 17_547, strawman = 17_543, crone = 18_168, grandmother = 17_603,
+    bigBadWolf = 17_521, julianne = 17_534, romulo = 17_533, tito = 17_548, cyclone = 18_412, spotlight = 19_525,
 }
 /// Every actor of the three plays.
 immutable uint[] operaActors = [dorothee, roar, tinhead, strawman, crone, grandmother, bigBadWolf, julianne, romulo,
@@ -65,10 +65,10 @@ struct Barnes
         Location(-10868.3, -1779.8, 90.5), Location(-10866.8, -1781.0, 90.5)];
     private static immutable uint[10] pauses = [2500, 0, 0, 0, 0, 0, 0, 0, 5000, 2000];
     /// Each play's introduction: its lines and the pause after each (ms).
-    private static immutable uint[4][3] lines = [[14118, 15362, 15363, 15364], [14057, 15359, 15360, 15361],
-        [14118, 15365, 15366, 15367]];
-    private static immutable uint[4][3] linePauses = [[6000, 18000, 9000, 15000], [6000, 10000, 14000, 15000],
-        [5000, 7000, 14000, 14000]];
+    private static immutable uint[4][3] lines = [[14_118, 15_362, 15_363, 15_364], [14_057, 15_359, 15_360, 15_361],
+        [14_118, 15_365, 15_366, 15_367]];
+    private static immutable uint[4][3] linePauses = [[6000, 18_000, 9000, 15_000], [6000, 10_000, 14_000, 15_000],
+        [5000, 7000, 14_000, 14_000]];
 
     void on(ref CreatureContext me, const ref GossipHello e)
     {
@@ -76,12 +76,12 @@ struct Barnes
         if (walking || me.askDungeon(operaState) == EncounterState.inProgress)
             return;
         GossipMenu menu;
-        if (me.askDungeon(15687) != EncounterState.done) // Moroes lives
+        if (me.askDungeon(15_687) != EncounterState.done) // Moroes lives
             return me.sendGossip(e.player, 8969, menu);
         switch (me.askDungeon(operaState))
         {
         case EncounterState.done:
-            return me.sendGossip(e.player, 10471, menu);
+            return me.sendGossip(e.player, 10_471, menu);
         case EncounterState.failed:
             static immutable uint[3] wipeTexts = [8981, 8975, 8982];
             const which = me.askDungeon(operaPlay);
@@ -102,9 +102,10 @@ struct Barnes
             return me.sendGossip(e.player, 8971, menu);
         }
         me.closeGossip(e.player);
-        if (e.action != begin || walking)
+        const state = me.askDungeon(operaState);
+        if (e.action != begin || walking || state == EncounterState.inProgress || state == EncounterState.done)
             return;
-        me.sayText(14056); // "Splendid. I'm going to get the audience ready. Break a leg!"
+        me.sayText(14_056); // "Splendid. I'm going to get the audience ready. Break a leg!"
         walking = true;
         next = 0;
         line = 0;
@@ -120,7 +121,7 @@ struct Barnes
         switch (next)
         {
         case 0:
-            me.castSelf(32616, triggered: true); // Barnes Tuxedo Transform
+            me.castSelf(32_616, triggered: true); // Barnes Tuxedo Transform
             me.signalDungeon(operaDoor, 1);
             break;
         case 4: // the stage: the introduction, under a spotlight
@@ -218,25 +219,25 @@ private mixin template OzActor(uint afterMs, uint aggroLine, uint slayLine, uint
 struct Dorothee
 {
     static immutable Ability[] abilities = [
-        { label: "tito", spell: 31014, aim: Aim.self, first: span(36_500), say: 15066 },
+        { label: "tito", spell: 31_014, aim: Aim.self, first: span(36_500), say: 15_066 },
     ];
     Abilities!abilities casts;
-    mixin OzActor!(12_000, 0, 0, 15068) actor;
+    mixin OzActor!(12_000, 0, 0, 15_068) actor;
     alias on = actor.on;
     private void enteredCombat(ref CreatureContext me) {}
     private void cued(ref CreatureContext me) { steps.after(Step.intro, 2.seconds); }
-    private void introduced(ref CreatureContext me) { me.sayText(15067); }
+    private void introduced(ref CreatureContext me) { me.sayText(15_067); }
     void on(ref CreatureContext me, const ref SummonedDied e)
     {
         if (e.summoned.entry == tito)
-            me.sayText(15069); // Tito's death
+            me.sayText(15_069); // Tito's death
     }
 }
 
 @creature("boss_roar")
 struct Roar
 {
-    mixin OzActor!(17_000, 19276, 15131, 15133) actor;
+    mixin OzActor!(17_000, 19_276, 15_131, 15_133) actor;
     alias on = actor.on;
     private void enteredCombat(ref CreatureContext me) {}
     private void cued(ref CreatureContext me) {}
@@ -246,9 +247,9 @@ struct Roar
 @creature("boss_strawman")
 struct Strawman
 {
-    mixin OzActor!(27_000, 19277, 15136, 15135) actor;
+    mixin OzActor!(27_000, 19_277, 15_136, 15_135) actor;
     alias on = actor.on;
-    private void enteredCombat(ref CreatureContext me) { me.castSelf(31073, triggered: true); } // Conflagrate proc
+    private void enteredCombat(ref CreatureContext me) { me.castSelf(31_073, triggered: true); } // Conflagrate proc
     private void cued(ref CreatureContext me) {}
     private void introduced(ref CreatureContext me) {}
 }
@@ -256,15 +257,15 @@ struct Strawman
 @creature("boss_tinhead")
 struct Tinhead
 {
-    mixin OzActor!(37_000, 19278, 15156, 15155) actor;
+    mixin OzActor!(37_000, 19_278, 15_156, 15_155) actor;
     alias on = actor.on;
     private void enteredCombat(ref CreatureContext me) {}
     private void cued(ref CreatureContext me) {}
     private void introduced(ref CreatureContext me) {}
     void on(ref CreatureContext me, const ref CreatureCastFinished e)
     {
-        if (e.spell == 31086) // Rust
-            me.sayText(14361);
+        if (e.spell == 31_086) // Rust
+            me.sayText(14_361);
     }
 }
 
@@ -278,7 +279,7 @@ struct Crone
     {
         if (e.id != operaCue)
             return;
-        me.castSelf(32339, triggered: true); // Fiery Broom Proc
+        me.castSelf(32_339, triggered: true); // Fiery Broom Proc
         Cue.wait(me);
         steps.after(Step.intro, 6.seconds);
         steps.after(Step.enter, 9.seconds);
@@ -286,7 +287,7 @@ struct Crone
     void on(ref CreatureContext me, Step step)
     {
         if (step == Step.intro)
-            me.sayText(me.random(2) ? 15050 : 15332);
+            me.sayText(me.random(2) ? 15_050 : 15_332);
         else
             Cue.enter(me);
     }
@@ -297,12 +298,12 @@ struct Crone
         foreach (at; places)
             if (const wind = me.summon(cyclone, at))
             {
-                me.castAs(wind, 32334, wind, triggered: true); // Cyclone
-                me.castAs(wind, 32332, wind, triggered: true); // its visual
+                me.castAs(wind, 32_334, wind, triggered: true); // Cyclone
+                me.castAs(wind, 32_332, wind, triggered: true); // its visual
             }
     }
-    void on(ref CreatureContext me, const ref KilledUnit e) { me.sayText(15051); }
-    void on(ref CreatureContext me, const ref Died e) { me.sayText(15052); }
+    void on(ref CreatureContext me, const ref KilledUnit e) { me.sayText(15_051); }
+    void on(ref CreatureContext me, const ref Died e) { me.sayText(15_052); }
 }
 
 // Red Riding Hood -----------------------------------------------------------------------------------------------
@@ -346,7 +347,7 @@ struct BigBadWolf
     {
         if (e.id != operaCue)
             return;
-        me.sayText(14212); // "The better to own you with!"
+        me.sayText(14_212); // "The better to own you with!"
         me.reactState(Reaction.defensive);
         steps.after(Step.enter, 2.seconds);
     }
@@ -354,12 +355,12 @@ struct BigBadWolf
     void on(ref CreatureContext me, const ref KilledUnit e)
     {
         if (e.victim.isPlayer)
-            me.sayText(15153);
+            me.sayText(15_153);
     }
 }
 
 /// Pick Red Riding Hood (30769): Little Red Riding Hood on a random player it fights, and the Wolf's line.
-@spell("spell_pick_red_ridding_hood") @spellIds(30769)
+@spell("spell_pick_red_ridding_hood") @spellIds(30_769)
 struct PickRedRidingHood
 {
     void on(ref SpellContext it, const ref EffectHit e)
@@ -372,8 +373,8 @@ struct PickRedRidingHood
                 players[count++] = unit;
         if (!count)
             return;
-        it.castSpell(e.caster, 30768, players[it.random(cast(uint) count)]);
-        it.sayBroadcast(e.caster, 14213); // "Run away little girl, run away!"
+        it.castSpell(e.caster, 30_768, players[it.random(cast(uint) count)]);
+        it.sayBroadcast(e.caster, 14_213); // "Run away little girl, run away!"
     }
 }
 
@@ -447,8 +448,8 @@ struct Julianne
         {
             love.rise(me, romulo); // she rises, and raises him with Undying Love
             if (const him = me.creatureNearby(romulo, 100))
-                me.castSpell(30951, him, triggered: true);
-            me.sayText(15073);
+                me.castSpell(30_951, him, triggered: true);
+            me.sayText(15_073);
             both = true;
         }
         else if (e.id == dieTogether)
@@ -457,7 +458,7 @@ struct Julianne
             me.die();
         }
     }
-    void on(ref CreatureContext me, const ref EnteredCombat e) { me.sayText(15070); }
+    void on(ref CreatureContext me, const ref EnteredCombat e) { me.sayText(15_070); }
     void on(ref CreatureContext me, const ref Damaged e)
     {
         if (love.seemingDead || !Lover.broughtDown(me, e))
@@ -465,13 +466,13 @@ struct Julianne
         if (!both)
         {
             me.interrupt();
-            me.castSelf(30907, triggered: true); // Drink Poison
-            me.sayText(15072);
+            me.castSelf(30_907, triggered: true); // Drink Poison
+            me.sayText(15_072);
             love.fall(me, romulo);
             steps.after(Step.callRomulo, 12.seconds);
             return;
         }
-        me.sayText(15074);
+        me.sayText(15_074);
         love.fall(me, romulo);
         steps.after(Step.riseAgain, 10.seconds);
     }
@@ -491,7 +492,7 @@ struct Julianne
     void on(ref CreatureContext me, const ref KilledUnit e)
     {
         if (e.victim.isPlayer)
-            me.sayText(15071);
+            me.sayText(15_071);
     }
 }
 
@@ -521,10 +522,10 @@ struct Romulo
     }
     void on(ref CreatureContext me, const ref SpellHit e)
     {
-        if (e.spell == 30951 && love.seemingDead) // Julianne's Undying Love
+        if (e.spell == 30_951 && love.seemingDead) // Julianne's Undying Love
             love.rise(me, julianne);
     }
-    void on(ref CreatureContext me, const ref EnteredCombat e) { me.sayText(15075); }
+    void on(ref CreatureContext me, const ref EnteredCombat e) { me.sayText(15_075); }
     void on(ref CreatureContext me, const ref Damaged e)
     {
         if (love.seemingDead || !Lover.broughtDown(me, e))
@@ -533,7 +534,7 @@ struct Romulo
         if (!both)
         {
             both = true;
-            me.sayText(15078);
+            me.sayText(15_078);
             steps.after(Step.revived, 10.seconds);
         }
         else
@@ -550,12 +551,12 @@ struct Romulo
         if (!love.bothDown(me, julianne))
         {
             love.rise(me, julianne);
-            me.sayText(15077);
+            me.sayText(15_077);
         }
     }
     void on(ref CreatureContext me, const ref KilledUnit e)
     {
         if (e.victim.isPlayer)
-            me.sayText(15076);
+            me.sayText(15_076);
     }
 }

@@ -138,7 +138,7 @@ static if (isWotlk)
             const from = me.location;
             sprayFacing = atan2(at.y - from.y, at.x - from.x);
             me.faceAngle(sprayFacing);
-            auto marker = me.summon(sprayStalker, at, 8_000);
+            auto marker = me.summon(sprayStalker, at, 8000);
             if (marker && me.castSpell(slimeSpray, marker) == ActionResult.ok)
             {
                 me.sayText(38_363);
@@ -338,7 +338,7 @@ static if (isWotlk)
             {
                 Location at;
                 if (me.locationOf(player, at))
-                    landingSpots[i] = me.summon(explosionStalker, at, 8_000);
+                    landingSpots[i] = me.summon(explosionStalker, at, 8000);
             }
             steps.clear();
             steps.after(Step.explosion, 4.seconds);
@@ -356,7 +356,7 @@ static if (isWotlk)
                 foreach (at; landingSpots)
                     if (at)
                         me.castSpell(explodeMissile, at, triggered: true);
-                me.despawn(1_000);
+                me.despawn(1000);
             }
             else if (me.victim)
                 me.castSpell(stickyOoze, me.victim);

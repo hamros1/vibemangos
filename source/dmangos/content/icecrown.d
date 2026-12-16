@@ -684,7 +684,7 @@ static if (isWotlk)
             case Step.stormMove:
                 moveStorm(me);
                 if (--stormMovesLeft)
-                    steps.after(step, (mode & 1) ? 10.seconds : 6_666.msecs);
+                    steps.after(step, (mode & 1) ? 10.seconds : 6666.msecs);
                 break;
             case Step.stormEnd:
                 endStorm(me);

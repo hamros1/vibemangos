@@ -386,6 +386,8 @@ struct Vimgol
         me.combatMovement(on: true);
     }
 
+    void on(ref CreatureContext me, const ref Reset e) { grown = false; }
+
     void on(ref CreatureContext me, const ref Died e) { me.castSelf(39_862, triggered: true); } // the Vile Grimoire
 }
 
@@ -522,13 +524,17 @@ struct Soulgrinder
         foreach (b; bunny[0 .. bunnies])
             me.despawn(b);
         bunnies = 0;
+        foreach (one; spirit)
+            if (one)
+                me.despawn(one);
     }
+
+    /// Its time up with the ritual undone (Skulloc has his own).
+    void on(ref CreatureContext me, const ref Unsummoned e) { clearAway(me); }
 
     void on(ref CreatureContext me, const ref Died e)
     {
         clearAway(me);
-        foreach (one; spirit)
-            me.despawn(one);
         if (me.owner.isPlayer)
             me.failQuest(me.owner, 11_000);
         me.sayOther(sk, -1_015_017); // "Weak, little bugs! Your souls aren't worth eating..."
@@ -553,7 +559,8 @@ struct MogdorgTheWizened
     {
         if (e.quest != 11_000)
             return;
-        me.sayText(20_957, e.player); // "Now all Sons of Gruul dead! Now new $g king : queen; lead all ogres to Ogri'la!"
+        // "Now all Sons of Gruul dead! Now new $g king : queen; lead all ogres to Ogri'la!"
+        me.sayText(20_957, e.player);
         me.relay(10_104, e.player);
     }
 }

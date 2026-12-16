@@ -8,11 +8,11 @@ import std.algorithm.searching : canFind;
 import dmangos.scripting;
 import dmangos.scripting.encounter : between, retry;
 
-private enum : uint { maker = 17381, broggok = 17380, kelidan = 17377, channeler = 17653, cloud = 17662 }
+private enum : uint { maker = 17_381, broggok = 17_380, kelidan = 17_377, channeler = 17_653, cloud = 17_662 }
 enum Tag pullLever = tag!"bloodfurnace.pull_lever", release = tag!"bloodfurnace.release",
     confine = tag!"bloodfurnace.confine", startIntro = tag!"bloodfurnace.start_intro",
     heroicMode = tag!"bloodfurnace.heroic_mode", cellOpen = tag!"bloodfurnace.cell_open";
-private enum cells = [181817u, 181818u, 181820u, 181821u];
+private enum cells = [181_817u, 181_818u, 181_820u, 181_821u];
 private enum centers = [Location(496,84,10), Location(417,84,10), Location(495,115,10), Location(418,115,10)];
 private enum locked = UnitFlag.immuneToPlayer | UnitFlag.immuneToNpc | UnitFlag.uninteractible;
 
@@ -59,11 +59,11 @@ struct BloodFurnace
     {
         switch (entry)
         {
-        case 181811: open = makerState != EncounterState.inProgress; break;
-        case 181812: open = makerState == EncounterState.done; break;
-        case 181822: open = prison != EncounterState.inProgress; break;
-        case 181819: open = wave > 4 || prison == EncounterState.done; break;
-        case 181823, 181766: open = ritual == EncounterState.done; break;
+        case 181_811: open = makerState != EncounterState.inProgress; break;
+        case 181_812: open = makerState == EncounterState.done; break;
+        case 181_822: open = prison != EncounterState.inProgress; break;
+        case 181_819: open = wave > 4 || prison == EncounterState.done; break;
+        case 181_823, 181_766: open = ritual == EncounterState.done; break;
         default:
             foreach (i, door; cells)
                 if (entry == door) { open = i < wave; return true; }
@@ -91,7 +91,7 @@ struct BloodFurnace
 
     void on(ref InstanceContext copy, const ref ObjectLoaded e)
     {
-        if (e.object.entry == 181982)
+        if (e.object.entry == 181_982)
         {
             lever = e.object;
             setLever(copy);
@@ -114,7 +114,7 @@ struct BloodFurnace
         case channeler:
             if (!channels.canFind(e.creature)) channels ~= e.creature;
             break;
-        case 17398, 17429:
+        case 17_398, 17_429:
             Location at;
             if (!copy.locationOf(e.creature, at)) return;
             const i = cellAt(at);
@@ -133,7 +133,8 @@ struct BloodFurnace
 
     void on(ref InstanceContext copy, const ref Signal e)
     {
-        if (e.id == pullLever && e.from.entry == 181982 && prison != EncounterState.inProgress && prison != EncounterState.done)
+        if (e.id == pullLever && e.from.entry == 181_982 && prison != EncounterState.inProgress
+            && prison != EncounterState.done)
         {
             prison = EncounterState.inProgress;
             copy.signal(eye, startIntro);
@@ -166,9 +167,9 @@ struct BloodFurnace
         if (step == Step.wave) { advance(copy); return; }
         foreach (c; clouds)
         {
-            copy.castSpell(c, 25900);
-            copy.castSpell(c, 19951);
-            copy.castSpell(c, copy.heroic ? 38462 : 30914);
+            copy.castSpell(c, 25_900);
+            copy.castSpell(c, 19_951);
+            copy.castSpell(c, copy.heroic ? 38_462 : 30_914);
         }
         clouds = null;
     }
@@ -200,7 +201,7 @@ struct BloodFurnace
             copy.signal(breaker, release);
             copy.attack(breaker, copy.alive(e.killer) ? e.killer : copy.anyPlayer());
             break;
-        case 17398, 17429:
+        case 17_398, 17_429:
             if (prison != EncounterState.inProgress || wave < 1 || wave > 4) return;
             const members = prisoners[wave-1];
             if (!members.canFind(e.creature)) return;
@@ -233,7 +234,7 @@ struct BloodFurnace
         switch (e.creature.entry)
         {
         case maker: makerState = EncounterState.failed; break;
-        case 17398, 17429:
+        case 17_398, 17_429:
             bool belongs;
             foreach (group; prisoners) belongs |= group.canFind(e.creature);
             if (!belongs) return;
@@ -302,7 +303,7 @@ struct Prisoner
     }
     void on(ref CreatureContext me, const ref EnteredCombat e)
     {
-        if (me.random(4) == 0) me.sayText(16697 + me.random(7));
+        if (me.random(4) == 0) me.sayText(16_697 + me.random(7));
     }
 }
 
@@ -312,10 +313,10 @@ struct Broggok
     void on(ref CreatureContext me, const ref Spawned e) { gate(me, true); }
     void on(ref CreatureContext me, const ref Signal e)
     {
-        if (e.id == startIntro) me.sayText(15115);
+        if (e.id == startIntro) me.sayText(15_115);
         else if (e.id == release || e.id == confine) gate(me, e.id == confine);
     }
-    void on(ref CreatureContext me, const ref EnteredCombat e) { me.sayText(14259); }
+    void on(ref CreatureContext me, const ref EnteredCombat e) { me.sayText(14_259); }
 }
 
 @creature("boss_kelidan_the_breaker")
@@ -330,7 +331,7 @@ struct Kelidan
         steps.clear();
         burning = false;
         gate(me, true);
-        me.castSelf(30935, true);
+        me.castSelf(30_935, triggered: true);
     }
     void on(ref CreatureContext me, const ref Spawned e) { meditate(me); }
     void on(ref CreatureContext me, const ref Signal e)
@@ -338,12 +339,12 @@ struct Kelidan
         if (e.id == confine) { meditate(me); return; }
         if (e.id != release) return;
         me.interrupt();
-        me.removeAura(me.self, 30935);
+        me.removeAura(me.self, 30_935);
         gate(me, false);
     }
     void on(ref CreatureContext me, const ref EnteredCombat e)
     {
-        me.sayText(15130);
+        me.sayText(15_130);
         heroic = me.askDungeon(heroicMode) != 0;
         steps.after(Step.volley, 1.seconds);
         steps.after(Step.corruption, 5.seconds);
@@ -357,30 +358,31 @@ struct Kelidan
         {
         case Step.warning:
             me.interrupt();
-            if (heroic) me.castSelf(37370, true);
-            me.sayText(15132);
-            me.castSelf(30940, true);
+            if (heroic) me.castSelf(37_370, triggered: true);
+            me.sayText(15_132);
+            me.castSelf(30_940, triggered: true);
             burning = true;
             steps.after(Step.nova, 5.seconds);
-            steps.after(step, between(me, 20000, 28000));
+            steps.after(step, between(me, 20_000, 28_000));
             break;
         case Step.nova:
             burning = false;
-            me.castSelf(heroic ? 37371 : 33775, true);
+            me.castSelf(heroic ? 37_371 : 33_775, triggered: true);
             break;
         case Step.volley:
-            steps.after(step, me.castSpell(heroic ? 40070 : 17228) == ActionResult.ok ? between(me, 5000, 13000) : retry);
+            steps.after(step, me.castSpell(heroic ? 40_070 : 17_228) == ActionResult.ok ? between(me, 5000, 13_000)
+                : retry);
             break;
         case Step.corruption:
-            steps.after(step, me.castSelf(30938) == ActionResult.ok ? between(me, 30000, 50000) : retry);
+            steps.after(step, me.castSelf(30_938) == ActionResult.ok ? between(me, 30_000, 50_000) : retry);
             break;
         }
     }
     void on(ref CreatureContext me, const ref KilledUnit e)
     {
-        if (e.victim.isPlayer) me.sayText(17670 + me.random(2));
+        if (e.victim.isPlayer) me.sayText(17_670 + me.random(2));
     }
-    void on(ref CreatureContext me, const ref Died e) { steps.clear(); me.sayText(17672); }
+    void on(ref CreatureContext me, const ref Died e) { steps.clear(); me.sayText(17_672); }
 }
 
 @creature("mob_shadowmoon_channeler")
@@ -399,7 +401,7 @@ struct Channeler
     void on(ref CreatureContext me, const ref EnteredCombat e)
     {
         me.interrupt();
-        me.sayText(17673 + me.random(3));
+        me.sayText(17_673 + me.random(3));
         heroic = me.askDungeon(heroicMode) != 0;
         steps.after(Step.bolt, between(me, 1000, 2000));
         steps.after(Step.mark, between(me, 5000, 7000));
@@ -414,7 +416,7 @@ struct Channeler
         auto from = me.location;
         EntityRef[5] peers;
         EntityRef best;
-        float farthest;
+        float farthest = 0;
         foreach (p; peers[0 .. me.creaturesNearby(channeler, 60, peers[])])
         {
             Location at;
@@ -423,7 +425,7 @@ struct Channeler
             const distance = from.distanceSq(at);
             if (distance > farthest) { best = p; farthest = distance; }
         }
-        if (!best || me.castSpell(39123, best) != ActionResult.ok) steps.after(Step.channel, 1.seconds);
+        if (!best || me.castSpell(39_123, best) != ActionResult.ok) steps.after(Step.channel, 1.seconds);
     }
     void on(ref CreatureContext me, Step step)
     {
@@ -434,8 +436,9 @@ struct Channeler
         else if (me.inCombat)
         {
             const mark = step == Step.mark;
-            const result = me.castSpell(mark ? 30937 : heroic ? 15472 : 12739, me.randomTarget());
-            steps.after(step, result != ActionResult.ok ? retry : mark ? between(me, 15000, 20000) : between(me, 5000, 6000));
+            const result = me.castSpell(mark ? 30_937 : heroic ? 15_472 : 12_739, me.randomTarget());
+            steps.after(step, result != ActionResult.ok ? retry : mark ? between(me, 15_000, 20_000)
+                : between(me, 5000, 6000));
         }
     }
 }

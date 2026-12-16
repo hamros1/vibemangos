@@ -17,7 +17,7 @@ module dmangos.content.hyjalarchimonde;
 import dmangos.scripting;
 import dmangos.content.hyjal : soulCharge;
 
-private enum uint ancientWisp = 17946, doomfire = 18095, channelTarget = 22418;
+private enum uint ancientWisp = 17_946, doomfire = 18_095, channelTarget = 22_418;
 
 @creature("boss_archimonde")
 struct Archimonde
@@ -25,15 +25,15 @@ struct Archimonde
     enum Phase : ubyte { one, epilogue }
     Phases!Phase phase;
     static immutable Ability[] abilities = [
-        { label: "grip", spell: 31972, aim: Aim.randomPlayer, first: span(5000, 25_000), every: span(5000, 25_000),
+        { label: "grip", spell: 31_972, aim: Aim.randomPlayer, first: span(5000, 25_000), every: span(5000, 25_000),
           phases: inPhases(Phase.one) },
-        { label: "airBurst", spell: 32014, aim: Aim.randomPlayerNotVictim, first: span(25_000, 40_000),
+        { label: "airBurst", spell: 32_014, aim: Aim.randomPlayerNotVictim, first: span(25_000, 40_000),
           every: span(30_000), phases: inPhases(Phase.one) },
-        { label: "fear", spell: 31970, aim: Aim.self, first: span(42_000, 50_000), every: span(42_000, 50_000),
+        { label: "fear", spell: 31_970, aim: Aim.self, first: span(42_000, 50_000), every: span(42_000, 50_000),
           phases: inPhases(Phase.one) },
-        { label: "doomfire", spell: 31903, aim: Aim.self, first: span(15_000), every: span(10_000, 15_000),
+        { label: "doomfire", spell: 31_903, aim: Aim.self, first: span(15_000), every: span(10_000, 15_000),
           phases: inPhases(Phase.one) },
-        { label: "handOfDeath", spell: 35354, aim: Aim.self, first: span(600_000), every: span(1000),
+        { label: "handOfDeath", spell: 35_354, aim: Aim.self, first: span(600_000), every: span(1000),
           phases: inPhases(Phase.one) },
     ];
     Abilities!abilities casts;
@@ -47,8 +47,8 @@ struct Archimonde
     ubyte[3] charges; // yellow (32045), red (32052), green (32051)
     uint stage;
 
-    private static immutable uint[3] chargeAuras = [32045, 32052, 32051];
-    private static immutable uint[3] chargeSpells = [32054, 32053, 32057];
+    private static immutable uint[3] chargeAuras = [32_045, 32_052, 32_051];
+    private static immutable uint[3] chargeSpells = [32_054, 32_053, 32_057];
 
     void on(ref CreatureContext me, const ref Spawned e)
     {
@@ -68,7 +68,7 @@ struct Archimonde
 
     void on(ref CreatureContext me, const ref EnteredCombat e)
     {
-        me.sayText(18257);
+        me.sayText(18_257);
         start = me.location;
         steps.after(Step.leash, 2.seconds);
         steps.after(Step.finger, 10.seconds);
@@ -77,7 +77,7 @@ struct Archimonde
 
     void on(ref CreatureContext me, const ref KilledUnit e)
     {
-        static immutable uint[3] words = [18264, 18265, 18266];
+        static immutable uint[3] words = [18_264, 18_265, 18_266];
         if (e.victim.isPlayer)
             me.sayText(words[me.random(3)]);
     }
@@ -100,20 +100,20 @@ struct Archimonde
 
     void on(ref CreatureContext me, const ref CreatureCastFinished e)
     {
-        if (e.spell == 32014) // Air Burst
-            me.sayText(me.random(2) ? 18261 : 17636);
-        else if (e.spell == 31903) // Doomfire Strike
-            me.sayText(me.random(2) ? 18263 : 18262);
-        else if (e.spell == 39314) // (Finger of Death's cool-up): Finger of Death if still none is in his reach
+        if (e.spell == 32_014) // Air Burst
+            me.sayText(me.random(2) ? 18_261 : 17_636);
+        else if (e.spell == 31_903) // Doomfire Strike
+            me.sayText(me.random(2) ? 18_263 : 18_262);
+        else if (e.spell == 39_314) // (Finger of Death's cool-up): Finger of Death if still none is in his reach
         {
             if (!nearestInReach(me))
                 if (const prey = me.selectTarget(Pick.random, PickFilter.player))
-                    me.castSpell(31984, prey);
+                    me.castSpell(31_984, prey);
         }
-        else if (e.spell == 35354) // Hand of Death: the fight lost
+        else if (e.spell == 35_354) // Hand of Death: the fight lost
         {
             if (!leashed)
-                me.sayText(14990);
+                me.sayText(14_990);
             me.evade();
         }
         foreach (i, spell; chargeSpells) // a charge spent
@@ -133,8 +133,8 @@ struct Archimonde
             return;
         // The epilogue: his words, to the tree, Protection of Elune.
         phase.go(this, me, Phase.epilogue);
-        me.sayText(14991);
-        me.playSound(10843);
+        me.sayText(14_991);
+        me.playSound(10_843);
         me.interrupt();
         me.melee(on: false);
         me.combatMovement(on: false);
@@ -145,9 +145,9 @@ struct Archimonde
     {
         if (e.point != 0 || phase != Phase.epilogue || stage)
             return;
-        me.castSelf(38528, triggered: true); // Protection of Elune
+        me.castSelf(38_528, triggered: true); // Protection of Elune
         stage = 1;
-        me.playSound(11731, music: true);
+        me.playSound(11_731, music: true);
         me.faceAngle(4.768496);
         steps.after(Step.wisps, 2500.msecs);
         steps.after(Step.strike, 0.msecs);
@@ -159,20 +159,20 @@ struct Archimonde
         final switch (step)
         {
         case Step.drain: // the World Tree drained; his words the first time
-            me.removeAura(me.self, 32045);
-            me.removeAura(me.self, 32052);
-            me.removeAura(me.self, 32051);
+            me.removeAura(me.self, 32_045);
+            me.removeAura(me.self, 32_052);
+            me.removeAura(me.self, 32_051);
             if (const tree = me.creatureNearby(channelTarget, 200))
-                if (me.castSpell(39140, tree, triggered: true) == ActionResult.ok && !introSaid)
+                if (me.castSpell(39_140, tree, triggered: true) == ActionResult.ok && !introSaid)
                 {
                     introSaid = true;
-                    me.sayText(20432);
+                    me.sayText(20_432);
                 }
             break;
         case Step.leash: return leash(me);
         case Step.finger:
             if (phase == Phase.one && !nearestInReach(me))
-                me.castSelf(39314);
+                me.castSelf(39_314);
             steps.after(Step.finger, 10.seconds);
             break;
         case Step.charge:
@@ -196,12 +196,12 @@ struct Archimonde
             steps.after(Step.wisps, 2400.msecs);
             break;
         case Step.strike: // Finger of Death at the wisps
-            me.castSelf(stage++ == 1 || me.random(3) == 0 ? 39369 : 32111);
+            me.castSelf(stage++ == 1 || me.random(3) == 0 ? 39_369 : 32_111);
             steps.after(Step.strike, 1500.msecs);
             break;
         case Step.death: // (2.4.3 has not Suicide)
             steps.clear();
-            me.castSelf(32124, triggered: true); // Denouement Wisp
+            me.castSelf(32_124, triggered: true); // Denouement Wisp
             me.deathPrevention(on: false);
             me.die();
             break;
@@ -220,7 +220,7 @@ struct Archimonde
         {
             leashed = true;
             casts.reset!"handOfDeath"(0);
-            me.sayText(18266);
+            me.sayText(18_266);
             return;
         }
         steps.after(Step.leash, 2.seconds);
@@ -256,8 +256,8 @@ struct DoomfireTargeting
             fire = me.creatureNearby(doomfire, 10);
             if (fire)
             {
-                me.castAs(fire, 32074, fire, triggered: true); // Doomfire Spawn
-                me.castAs(fire, 31945, fire, triggered: true); // Doomfire
+                me.castAs(fire, 32_074, fire, triggered: true); // Doomfire Spawn
+                me.castAs(fire, 31_945, fire, triggered: true); // Doomfire
             }
         }
         facing += (cast(int) me.random(3) - 1) * 0.785402f;

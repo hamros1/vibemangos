@@ -36,14 +36,14 @@ struct ProfessionBlacksmith
 {
     enum : uint
     {
-        spellWeapon = 9787, spellArmor = 9788, spellHammer = 17040, spellAxe = 17041, spellSword = 17039,
-        spellLearnWeapon = 9789, spellLearnArmor = 9790, spellLearnHammer = 17044, spellLearnAxe = 17043,
-        spellLearnSword = 17042,
+        spellWeapon = 9787, spellArmor = 9788, spellHammer = 17_040, spellAxe = 17_041, spellSword = 17_039,
+        spellLearnWeapon = 9789, spellLearnArmor = 9790, spellLearnHammer = 17_044, spellLearnAxe = 17_043,
+        spellLearnSword = 17_042,
         factionArmor = 46, factionWeapon = 289,
-        spellChooseArmor = 17451, spellChooseWeapon = 17452,
+        spellChooseArmor = 17_451, spellChooseWeapon = 17_452,
         // Trainers.
-        omni1 = 11145, omni2 = 11176, weapon1 = 11146, weapon2 = 11178, armor1 = 5164, armor2 = 11177,
-        hammer = 11191, axe = 11192, sword = 11193,
+        omni1 = 11_145, omni2 = 11_176, weapon1 = 11_146, weapon2 = 11_178, armor1 = 5164, armor2 = 11_177,
+        hammer = 11_191, axe = 11_192, sword = 11_193,
     }
 
     /// What an option does.
@@ -74,11 +74,14 @@ struct ProfessionBlacksmith
             {
                 const name = entry == omni1 ? "Myolor" : "Krathok";
                 if (earnedArmor(me, p))
-                    menu.add(GossipIcon.chat, name ~ ", I was once an armorsmith and wish to retake the hammer once more!"
+                    menu.add(GossipIcon.chat, name
+                        ~ ", I was once an armorsmith and wish to retake the hammer once more!"
                         ~ " Teach me the way of the armorsmith.", Action.learnArmor);
                 if (earnedWeapon(me, p))
-                    menu.add(GossipIcon.chat, name ~ ", I was once a weaponsmith and wish to retake the hammer once more!"
-                        ~ (entry == omni1 ? " Teach me the way of the weaponsmith!" : " Teach me the way of the weaponsmith."),
+                    menu.add(GossipIcon.chat, name
+                        ~ ", I was once a weaponsmith and wish to retake the hammer once more!"
+                        ~ (entry == omni1 ? " Teach me the way of the weaponsmith!"
+                            : " Teach me the way of the weaponsmith."),
                         Action.learnWeapon);
             }
         }
@@ -106,12 +109,14 @@ struct ProfessionBlacksmith
         }
         if (me.knowsSpell(p, spellWeapon) && me.levelOf(p) > 49 && me.skillOf(p, skillBlacksmithing) >= 250)
         {
-            const mastered = me.knowsSpell(p, spellHammer) || me.knowsSpell(p, spellAxe) || me.knowsSpell(p, spellSword);
+            const mastered = me.knowsSpell(p, spellHammer) || me.knowsSpell(p, spellAxe)
+                || me.knowsSpell(p, spellSword);
             switch (entry)
             {
             case hammer:
                 if (!mastered)
-                    menu.add(GossipIcon.chat, "Please teach me how to become a Hammersmith, Lilith", Action.askLearnHammer);
+                    menu.add(GossipIcon.chat, "Please teach me how to become a Hammersmith, Lilith",
+                        Action.askLearnHammer);
                 if (me.knowsSpell(p, spellHammer))
                     menu.add(GossipIcon.chat, "I wish to unlearn Hammersmithing", Action.askUnlearnHammer);
                 break;
@@ -123,7 +128,8 @@ struct ProfessionBlacksmith
                 break;
             case sword:
                 if (!mastered)
-                    menu.add(GossipIcon.chat, "Please teach me how to become a Swordsmith, Seril", Action.askLearnSword);
+                    menu.add(GossipIcon.chat, "Please teach me how to become a Swordsmith, Seril",
+                        Action.askLearnSword);
                 if (me.knowsSpell(p, spellSword))
                     menu.add(GossipIcon.chat, "I wish to unlearn Swordsmithing", Action.askUnlearnSword);
                 break;
@@ -145,7 +151,8 @@ struct ProfessionBlacksmith
             return me.openWindow(p, NpcWindow.trainer);
         // The second step: the same words again, now meaning it (and its price, to forget one).
         case Action.askUnlearnWeapon, Action.askUnlearnArmor:
-            return confirm(me, p, "I wish to unlearn my blacksmith specialty", e.action + (Action.unlearnWeapon - Action.askUnlearnWeapon));
+            return confirm(me, p, "I wish to unlearn my blacksmith specialty",
+                e.action + (Action.unlearnWeapon - Action.askUnlearnWeapon));
         case Action.askLearnHammer:
             return confirm(me, p, "Please teach me how to become a Hammersmith, Lilith", Action.learnHammer);
         case Action.askLearnAxe:
@@ -163,26 +170,26 @@ struct ProfessionBlacksmith
             if (isSelector(me.self.entry) && mayStudy(me, p) && mayChoose(me, p))
             {
                 const armor = e.action == Action.chooseArmor;
-                if (me.castAs(p, armor ? spellChooseArmor : spellChooseWeapon, p, true) == ActionResult.ok)
+                if (me.castAs(p, armor ? spellChooseArmor : spellChooseWeapon, p, triggered: true) == ActionResult.ok)
                     me.sayText(me.self.entry == omni1 ? (armor ? 6487 : 6486) : (armor ? 6491 : 6490), p);
             }
             break;
         case Action.learnArmor:
             if (isSelector(me.self.entry) && mayStudy(me, p) && earnedArmor(me, p))
-                me.castAs(p, spellLearnArmor, p, true);
+                me.castAs(p, spellLearnArmor, p, triggered: true);
             break;
         case Action.learnWeapon:
             if (isSelector(me.self.entry) && mayStudy(me, p) && earnedWeapon(me, p))
-                me.castAs(p, spellLearnWeapon, p, true);
+                me.castAs(p, spellLearnWeapon, p, triggered: true);
             break;
         case Action.learnHammer:
-            me.castAs(p, spellLearnHammer, p, true);
+            me.castAs(p, spellLearnHammer, p, triggered: true);
             break;
         case Action.learnAxe:
-            me.castAs(p, spellLearnAxe, p, true);
+            me.castAs(p, spellLearnAxe, p, triggered: true);
             break;
         case Action.learnSword:
-            me.castAs(p, spellLearnSword, p, true);
+            me.castAs(p, spellLearnSword, p, triggered: true);
             break;
         case Action.unlearnWeapon:
             // A master of a weapon forgets it with the art it is part of.
@@ -222,18 +229,21 @@ struct ProfessionBlacksmith
 
     private static bool mayChoose(ref CreatureContext me, EntityRef player)
     {
-        return me.standingOf(player, factionArmor) < Standing.friendly && me.standingOf(player, factionWeapon) < Standing.friendly
+        return me.standingOf(player, factionArmor) < Standing.friendly
+            && me.standingOf(player, factionWeapon) < Standing.friendly
             && !earnedArmor(me, player) && !earnedWeapon(me, player);
     }
 
     private static bool earnedArmor(ref CreatureContext me, EntityRef player)
     {
-        return me.questStatus(player, 5283) == QuestProgress.rewarded || me.questStatus(player, 5301) == QuestProgress.rewarded;
+        return me.questStatus(player, 5283) == QuestProgress.rewarded
+            || me.questStatus(player, 5301) == QuestProgress.rewarded;
     }
 
     private static bool earnedWeapon(ref CreatureContext me, EntityRef player)
     {
-        return me.questStatus(player, 5284) == QuestProgress.rewarded || me.questStatus(player, 5302) == QuestProgress.rewarded;
+        return me.questStatus(player, 5284) == QuestProgress.rewarded
+            || me.questStatus(player, 5302) == QuestProgress.rewarded;
     }
 
     private static void confirm(ref CreatureContext me, EntityRef player, string text, uint action)
@@ -254,8 +264,8 @@ struct ProfessionLeather
 {
     enum : uint
     {
-        spellDragon = 10656, spellElemental = 10658, spellTribal = 10660,
-        spellLearnDragon = 10657, spellLearnElemental = 10659, spellLearnTribal = 10661,
+        spellDragon = 10_656, spellElemental = 10_658, spellTribal = 10_660,
+        spellLearnDragon = 10_657, spellLearnElemental = 10_659, spellLearnTribal = 10_661,
         // Trainers.
         dragon1 = 7866, dragon2 = 7867, elemental1 = 7868, elemental2 = 7869, tribal1 = 7870, tribal2 = 7871,
     }
@@ -312,7 +322,7 @@ struct ProfessionLeather
                 return me.openWindow(p, NpcWindow.trainer);
             case Action.learn:
                 if (mayChoose(me, p))
-                    me.castAs(p, school.learn, p, true);
+                    me.castAs(p, school.learn, p, triggered: true);
                 break;
             case Action.unlearn:
                 if (me.knowsSpell(p, school.spell))
@@ -397,7 +407,8 @@ unittest
     krathok.raise(GossipHello(hero));
     assert(krathok.host.menu.length == 2 && krathok.host.menu[1].action == ProfessionBlacksmith.Action.chooseWeapon);
     krathok.raise(GossipSelect(hero, 0, 1, ProfessionBlacksmith.Action.chooseWeapon));
-    assert(krathok.host.has("cast as hero 17452") && krathok.host.has("text 6490") && !krathok.host.has("cast as hero 9789"));
+    assert(krathok.host.has("cast as hero 17452") && krathok.host.has("text 6490")
+        && !krathok.host.has("cast as hero 9789"));
 
     // Lilith: the hammer, asked twice; then forgotten, for its price.
     auto lilith = Driven!self("npc_prof_blacksmith", ProfessionBlacksmith.hammer);

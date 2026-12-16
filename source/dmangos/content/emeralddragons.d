@@ -11,8 +11,8 @@ module dmangos.content.emeralddragons;
 import dmangos.scripting;
 
 /// The creatures.
-enum : uint { npcYsondre = 14887, npcLethon = 14888, npcEmeriss = 14889, npcTaerar = 14890,
-    npcSpiritShade = 15261, npcDementedDruid = 15260, npcShadeOfTaerar = 15302 }
+enum : uint { npcYsondre = 14_887, npcLethon = 14_888, npcEmeriss = 14_889, npcTaerar = 14_890,
+    npcSpiritShade = 15_261, npcDementedDruid = 15_260, npcShadeOfTaerar = 15_302 }
 
 /**
  * What the four share (`boss_emerald_dragonAI`): Mark of Nature on themselves when the fight begins and
@@ -21,8 +21,8 @@ enum : uint { npcYsondre = 14887, npcLethon = 14888, npcEmeriss = 14889, npcTaer
  */
 struct DreamDragon
 {
-    enum : uint { spellMarkOfNaturePlayer = 25040, spellMarkOfNatureAura = 25041, spellSeepingFogR = 24813,
-        spellSeepingFogL = 24814, spellNoxiousBreath = 24818, spellTailSweep = 15847 }
+    enum : uint { spellMarkOfNaturePlayer = 25_040, spellMarkOfNatureAura = 25_041, spellSeepingFogR = 24_813,
+        spellSeepingFogL = 24_814, spellNoxiousBreath = 24_818, spellTailSweep = 15_847 }
 
     int fogMs, breathMs, sweepMs;
     ubyte abilitiesUsed; /// at 75, 50 and 25 percent: how many it has used
@@ -31,7 +31,7 @@ struct DreamDragon
     /// The fight begins.
     void engage(ref CreatureContext me)
     {
-        me.castSelf(spellMarkOfNatureAura, true);
+        me.castSelf(spellMarkOfNatureAura, triggered: true);
         fogMs = 30_000;
         breathMs = 9000 + me.random(3001);
         sweepMs = 10_000 + me.random(10_001);
@@ -56,7 +56,7 @@ struct DreamDragon
     void killed(ref CreatureContext me, EntityRef victim)
     {
         if (victim.isPlayer)
-            me.castAs(victim, spellMarkOfNaturePlayer, victim, true);
+            me.castAs(victim, spellMarkOfNaturePlayer, victim, triggered: true);
     }
 
     /// Its shared spells, `ms` on.
@@ -66,8 +66,8 @@ struct DreamDragon
             return;
         if ((fogMs -= ms) <= 0)
         {
-            me.castSelf(spellSeepingFogR, true);
-            me.castSelf(spellSeepingFogL, true);
+            me.castSelf(spellSeepingFogR, triggered: true);
+            me.castSelf(spellSeepingFogL, triggered: true);
             fogMs = 60_000;
         }
         if ((breathMs -= ms) <= 0)
@@ -83,6 +83,15 @@ struct DreamDragon
     }
 }
 
+/// Sends away what a fight called, and forgets it.
+private void despawnAll(ref CreatureContext me, ref EntityRef[] called)
+{
+    foreach (one; called)
+        if (one)
+            me.despawn(one);
+    called = null;
+}
+
 /// Casts `spell` at one of those it fights, at random; whether it was cast.
 private bool castAtRandom(ref CreatureContext me, uint spell)
 {
@@ -94,9 +103,9 @@ private bool castAtRandom(ref CreatureContext me, uint spell)
 @creature("boss_emeriss")
 struct Emeriss
 {
-    enum : uint { spellVolatileInfection = 24928, spellCorruptionOfEarth = 24910, spellPutridMushroom = 24904,
-        spellDespawnMushrooms = 24958 }
-    enum : int { sayAggro = -1000401, sayCorruption = -1000402 }
+    enum : uint { spellVolatileInfection = 24_928, spellCorruptionOfEarth = 24_910, spellPutridMushroom = 24_904,
+        spellDespawnMushrooms = 24_958 }
+    enum : int { sayAggro = -1_000_401, sayCorruption = -1_000_402 }
 
     enum Step : ubyte { infection }
     Schedule!Step steps;
@@ -106,7 +115,7 @@ struct Emeriss
     {
         steps.clear();
         dragon.disengage();
-        me.castSelf(spellDespawnMushrooms, true); // what a wipe left
+        me.castSelf(spellDespawnMushrooms, triggered: true); // what a wipe left
     }
 
     void on(ref CreatureContext me, const ref EnteredCombat e)
@@ -119,7 +128,7 @@ struct Emeriss
     void on(ref CreatureContext me, const ref KilledUnit e)
     {
         if (e.victim.isPlayer)
-            me.castAs(e.victim, spellPutridMushroom, e.victim, true);
+            me.castAs(e.victim, spellPutridMushroom, e.victim, triggered: true);
         dragon.killed(me, e.victim);
     }
 
@@ -135,7 +144,8 @@ struct Emeriss
     void on(ref CreatureContext me, Step step)
     {
         if (me.inCombat)
-            steps.after(Step.infection, castAtRandom(me, spellVolatileInfection) ? (7000 + me.random(5001)).msecs : 1.seconds);
+            steps.after(Step.infection, castAtRandom(me, spellVolatileInfection) ? (7000 + me.random(5001)).msecs
+                : 1.seconds);
     }
 }
 
@@ -146,8 +156,8 @@ struct Emeriss
 @creature("boss_lethon")
 struct Lethon
 {
-    enum : uint { spellShadowBoltWhirl = 24834, spellDrawSpirit = 24811 }
-    enum : int { sayAggro = -1000666, sayDrawSpirit = -1000667 }
+    enum : uint { spellShadowBoltWhirl = 24_834, spellDrawSpirit = 24_811 }
+    enum : int { sayAggro = -1_000_666, sayDrawSpirit = -1_000_667 }
     enum float drawRange = 100; /// Draw Spirit's radius
 
     DreamDragon dragon;
@@ -161,7 +171,7 @@ struct Lethon
     {
         dragon.engage(me);
         me.say(sayAggro);
-        me.castSelf(spellShadowBoltWhirl, true);
+        me.castSelf(spellShadowBoltWhirl, triggered: true);
     }
 
     void on(ref CreatureContext me, const ref KilledUnit e)
@@ -190,7 +200,7 @@ struct Lethon
 @creature("npc_spirit_shade")
 struct SpiritShade
 {
-    enum : uint { spellDarkOffering = 24804, spellSpiritShapeVisual = 24809 }
+    enum : uint { spellDarkOffering = 24_804, spellSpiritShapeVisual = 24_809 }
 
     enum Step : ubyte { seek }
     Schedule!Step steps;
@@ -199,7 +209,7 @@ struct SpiritShade
     void on(ref CreatureContext me, const ref Spawned e)
     {
         me.reactState(Reaction.passive);
-        me.castSelf(spellSpiritShapeVisual, true);
+        me.castSelf(spellSpiritShapeVisual, triggered: true);
         steps.after(Step.seek, 3.seconds);
     }
 
@@ -242,22 +252,22 @@ struct SpiritShade
 @creature("boss_taerar")
 struct Taerar
 {
-    enum : uint { spellArcaneBlast = 24857, spellBellowingRoar = 22686, spellSelfStun = 24883,
-        spellDespawnShades = 24886 }
-    enum : int { sayAggro = -1000399, saySummonShades = -1000400 }
+    enum : uint { spellArcaneBlast = 24_857, spellBellowingRoar = 22_686, spellSelfStun = 24_883 }
+    enum : int { sayAggro = -1_000_399, saySummonShades = -1_000_400 }
 
     enum Step : ubyte { arcaneBlast, roar, unbanish }
     Schedule!Step steps;
     DreamDragon dragon;
     ubyte shadesDead;
+    EntityRef[] shades; /// those this fight called
 
     void on(ref CreatureContext me, const ref Reset e)
     {
         steps.clear();
         dragon.disengage();
         shadesDead = 0;
-        me.unitFlags(UnitFlag.uninteractible, false);
-        me.castSelf(spellDespawnShades, true); // what a wipe left
+        me.unitFlags(UnitFlag.uninteractible, set: false);
+        despawnAll(me, shades); // what a wipe left
     }
 
     void on(ref CreatureContext me, const ref EnteredCombat e)
@@ -279,7 +289,7 @@ struct Taerar
             return;
         ++dragon.abilitiesUsed;
         foreach (_; 0 .. 3)
-            me.summon(npcShadeOfTaerar, me.location, 0, me.randomTarget);
+            shades ~= me.summon(npcShadeOfTaerar, me.location, 0, me.randomTarget);
         me.unitFlags(UnitFlag.uninteractible);
         me.say(saySummonShades);
         dragon.held = true;
@@ -319,7 +329,7 @@ struct Taerar
     private void unbanish(ref CreatureContext me)
     {
         me.removeAura(me.self, spellSelfStun);
-        me.unitFlags(UnitFlag.uninteractible, false);
+        me.unitFlags(UnitFlag.uninteractible, set: false);
         dragon.held = false;
         shadesDead = 0;
         steps.cancel(Step.unbanish);
@@ -330,17 +340,19 @@ struct Taerar
 @creature("boss_ysondre")
 struct Ysondre
 {
-    enum : uint { spellLightningWave = 24819, spellSummonDruids = 24796 }
-    enum : int { sayAggro = -1000360, saySummonDruids = -1000361 }
+    enum : uint { spellLightningWave = 24_819, spellSummonDruids = 24_796 }
+    enum : int { sayAggro = -1_000_360, saySummonDruids = -1_000_361 }
 
     enum Step : ubyte { lightningWave }
     Schedule!Step steps;
     DreamDragon dragon;
+    EntityRef[] druids; /// those this fight called
 
     void on(ref CreatureContext me, const ref Reset e)
     {
         steps.clear();
         dragon.disengage();
+        despawnAll(me, druids); // what a wipe left
     }
 
     void on(ref CreatureContext me, const ref EnteredCombat e)
@@ -357,7 +369,7 @@ struct Ysondre
 
     void on(ref CreatureContext me, const ref Damaged e)
     {
-        if (!dragon.abilityDue(e.after) || me.castSelf(spellSummonDruids, true) != ActionResult.ok)
+        if (!dragon.abilityDue(e.after) || me.castSelf(spellSummonDruids, triggered: true) != ActionResult.ok)
             return;
         me.say(saySummonDruids);
         ++dragon.abilitiesUsed;
@@ -367,7 +379,7 @@ struct Ysondre
         {
             Location at;
             if (foe.isPlayer && me.locationOf(foe, at))
-                me.summon(npcDementedDruid, at, 0, foe);
+                druids ~= me.summon(npcDementedDruid, at, 0, foe);
         }
     }
 

@@ -20,8 +20,8 @@ enum : uint
     witheredQuilguard = 7329,
     geomancer = 7335,
     plaguemaw = 7356,
-    gong = 148917,
-    brazier = 152097,
+    gong = 148_917,
+    brazier = 152_097,
 }
 
 /// The gong's event (`scripted_event_id`: event_go_tutenkash_gong).
@@ -144,10 +144,10 @@ struct Belnistrasz
     enum uint quest = 3525;
     enum : int
     {
-        sayReady = -1129005, sayStartRitual = -1129006, sayAggro1 = -1129007, sayAggro2 = -1129008,
-        say3Min = -1129009, say2Min = -1129010, say1Min = -1129011, sayFinish = -1129012,
+        sayReady = -1_129_005, sayStartRitual = -1_129_006, sayAggro1 = -1_129_007, sayAggro2 = -1_129_008,
+        say3Min = -1_129_009, say2Min = -1_129_010, say1Min = -1_129_011, sayFinish = -1_129_012,
     }
-    enum : uint { fireball = 9053, frostNova = 11831, idolShutdown = 12774, idolRoomShake = 12816 }
+    enum : uint { fireball = 9053, frostNova = 11_831, idolShutdown = 12_774, idolRoomShake = 12_816 }
 
     /// Where the quilboar come in.
     static immutable Location[3] spawners = [
@@ -155,19 +155,23 @@ struct Belnistrasz
         Location(2570.62f, 942.393f, 53.7433f, 0.71558f),
     ];
 
-    enum Step : ubyte { ritual, fireball, frostNova }
+    enum Step : ubyte { ritual, fireball, frostNova, watch }
     Schedule!Step steps;
     Escort escort;
     ubyte ritualPhase;
     bool inRitual, spoke;
+    Location home; /// where he set off from
 
     void on(ref CreatureContext me, const ref QuestAccepted e)
     {
         if (e.quest != quest || escort.active)
             return;
+        home = me.location;
+        ritualPhase = 0;
         escort.start(me, e.player, quest, true);
         me.say(sayReady, e.player);
-        me.setFaction(250); // FACTION_ESCORT_N_NEUTRAL_ACTIVE
+        me.setFaction(EscortFaction.neutralNeutralActive); // FACTION_ESCORT_N_NEUTRAL_ACTIVE
+        steps.every(Step.watch, 1.seconds);
     }
 
     void on(ref CreatureContext me, const ref MovementDone e)
@@ -208,15 +212,37 @@ struct Belnistrasz
                 me.castSpell(frostNova);
             break;
         case Step.ritual:
-            ritual(me);
+            if (escort.active)
+                ritual(me);
+            break;
+        case Step.watch:
+            if (escort.active || me.inCombat)
+                break;
+            steps.cancel(Step.watch);
+            if (ritualPhase <= lastPhase) // not done: abandoned
+                giveUp(me);
             break;
         }
     }
 
+    /// Left alone before the idol is shut down: the ritual stops, and he is back where he may be asked again.
+    private void giveUp(ref CreatureContext me)
+    {
+        steps.clear();
+        inRitual = spoke = false;
+        me.removeAura(me.self, idolShutdown);
+        me.setFaction(0);
+        me.teleport(home);
+        me.sendHome();
+    }
+
+    enum ubyte lastPhase = 10;
+
     /// One phase of the ritual; the next follows after its time.
     private void ritual(ref CreatureContext me)
     {
-        static immutable uint[11] waitMs = [1000, 39_000, 20_000, 20_000, 40_000, 40_000, 20_000, 40_000, 20_000, 3000, 0];
+        static immutable uint[11] waitMs = [1000, 39_000, 20_000, 20_000, 40_000, 40_000, 20_000, 40_000, 20_000, 3000,
+            0];
         const phase = ritualPhase++;
         switch (phase)
         {
@@ -239,9 +265,9 @@ struct Belnistrasz
         case 9:
             me.say(sayFinish, me.self);
             break;
-        case 10:
+        case lastPhase:
             inRitual = false;
-            me.questEvent(escort.player, quest);
+            me.groupQuestEvent(escort.player, quest);
             me.signalDungeon(RazorfenDowns.Signals.ritualOver);
             me.removeAura(me.self, idolShutdown);
             me.castSelf(idolRoomShake);
@@ -325,7 +351,8 @@ unittest
     assert(bel.host.done("say -1129006") && !bel.host.done("move 24"), "the ritual holds him at point 24");
     bel.run(250_000);
     assert(bel.host.done("cast 12774") && bel.host.done("say -1129012") && bel.host.done("quest event 3525"));
-    assert(bel.host.done("dungeon razorfendowns.razorfen_downs.ritual_over 0") && bel.host.done("unaura 12774") && bel.host.done("summon 7356"));
+    assert(bel.host.done("dungeon razorfendowns.razorfen_downs.ritual_over 0") && bel.host.done("unaura 12774")
+        && bel.host.done("summon 7356"));
     bel.host.walking = false;
     bel.run(500);
     assert(bel.host.done("move 24"), "and on he goes");

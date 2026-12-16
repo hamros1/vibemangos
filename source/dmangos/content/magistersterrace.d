@@ -9,9 +9,10 @@
 ///   Quel'Danas usable at his death. Selin's fight lost: his crystals back, out of reach, channelling into him.
 /// - Selin: Fel Explosion whenever his mana allows; with too little, Drain Life (and on heroic Drain Mana); from 15-25
 ///   seconds he runs to the nearest Fel Crystal (his words), drains it (Fel Crystal Dummy: the crystal in reach, its
-///   Mana Rage into him); a full Mana Rage empowers him (his words) and the crystal dies, a broken one does not; the next
+/// Mana Rage into him); a full Mana Rage empowers him (his words) and the crystal dies, a broken one does not; the next
 ///   crystal 40-55 seconds on (30-40 on heroic). He leaves the fight west of his chamber.
-/// - Vexallus: Chain Lightning, Arcane Shock; at 85, 70, 55, 40 and 25% Pure Energy (one, two on heroic) with his words;
+/// - Vexallus: Chain Lightning, Arcane Shock; at 85, 70, 55, 40 and 25% Pure Energy (one, two on heroic) with his
+/// words;
 ///   at 20% Overload. Each Pure Energy chases a player, pulsing; struck down it feeds back on its slayer (Energy
 ///   Feedback) and fades. His death clears the feedback.
 /// - Kalecgos: a minute after the Scrying Orb is first used, he flies to the orb's terrace (his words to all), lands,
@@ -25,10 +26,10 @@ import dmangos.scripting;
 
 enum : uint
 {
-    selin = 24723, felCrystal = 24722, vexallus = 24744, pureEnergy = 24745, delrissa = 24560, kaelthas = 24664,
-    kalecgosDragon = 24844, kalecgosHuman = 24848, orbBunny = 25042,
-    assemblyDoor = 188065, selinDoor = 187979, vexallusDoor = 187896, delrissaDoor = 187770, asylumDoor = 188064,
-    escapeOrb = 188173,
+    selin = 24_723, felCrystal = 24_722, vexallus = 24_744, pureEnergy = 24_745, delrissa = 24_560, kaelthas = 24_664,
+    kalecgosDragon = 24_844, kalecgosHuman = 24_848, orbBunny = 25_042,
+    assemblyDoor = 188_065, selinDoor = 187_979, vexallusDoor = 187_896, delrissaDoor = 187_770, asylumDoor = 188_064,
+    escapeOrb = 188_173,
 }
 
 /// The copy's fights, in order.
@@ -72,6 +73,8 @@ struct MagistersCopy
 
     void on(ref InstanceContext copy, const ref Restored e)
     {
+        if (fights[MagistersEncounter.selin] == EncounterState.inProgress)
+            copy.respawnKilled(felCrystal);
         foreach (ref fight; fights)
             if (fight == EncounterState.inProgress)
                 fight = EncounterState.notStarted;
@@ -100,7 +103,7 @@ struct MagistersCopy
             break;
         case kalecgosDragon: // summoned by the Scrying Orb's event
             kalecgosRef = e.creature;
-            copy.say(e.creature, -1585032); // "Be still, mortals, and hearken to my words."
+            copy.say(e.creature, -1_585_032); // "Be still, mortals, and hearken to my words."
             copy.moveTo(e.creature, Location(185.0f, -340.0f, 8.0f, 1.2f), 0, run: true);
             steps.after(Step.kalecgosFlies, 1.seconds);
             break;
@@ -158,7 +161,7 @@ struct MagistersCopy
         if (f == MagistersEncounter.selin)
             foreach (one; crystals) // their channels into him stop
                 if (one && copy.alive(one))
-                    copy.removeAura(one, 44355);
+                    copy.removeAura(one, 44_355);
     }
 
     void on(ref InstanceContext copy, const ref CreatureEvaded e)
@@ -192,14 +195,14 @@ struct MagistersCopy
                 copy.respawnCreature(one);
             copy.unitFlags(one, UnitFlag.uninteractible);
             if (selinRef)
-                copy.castSpell(one, 44355, selinRef); // Fel Crystal Visual
+                copy.castSpell(one, 44_355, selinRef); // Fel Crystal Visual
         }
     }
 
     /// The Scrying Orb's event: its database script (Kalecgos a minute on) once in a copy.
     void on(ref InstanceContext copy, const ref EventHappened e)
     {
-        if (e.event != 16547)
+        if (e.event != 16_547)
             return;
         if (orbUsed)
             copy.consume();
@@ -233,13 +236,13 @@ struct MagistersCopy
             break;
         case Step.land:
             copy.setFacing(kalecgosRef, landing.orientation);
-            copy.castSpell(kalecgosRef, 44762); // Camera Shake - Med
+            copy.castSpell(kalecgosRef, 44_762); // Camera Shake - Med
             steps.after(Step.credit, 1500.msecs);
             break;
         case Step.credit:
             if (bunnyRef)
-                copy.castSpell(bunnyRef, 46307); // Scrying Orb Kill Credit
-            copy.castSpell(kalecgosRef, 24085); // Transform Visual
+                copy.castSpell(bunnyRef, 46_307); // Scrying Orb Kill Credit
+            copy.castSpell(kalecgosRef, 24_085); // Transform Visual
             copy.despawn(kalecgosRef, 1500);
             steps.after(Step.human, 1000.msecs);
             break;
@@ -258,11 +261,11 @@ struct MagistersCopy
 struct Selin
 {
     static immutable Ability[] abilities = [
-        { label: "felExplosion", spell: 44314, aim: Aim.self, first: span(2100), every: span(2000),
+        { label: "felExplosion", spell: 44_314, aim: Aim.self, first: span(2100), every: span(2000),
           when: check("free") },
-        { label: "drainLife", spell: 44294, heroicSpell: 46155, aim: Aim.randomPlayer, first: span(30_000, 45_000),
+        { label: "drainLife", spell: 44_294, heroicSpell: 46_155, aim: Aim.randomPlayer, first: span(30_000, 45_000),
           every: span(12_000, 22_000), when: check("lowOnMana") },
-        { label: "drainMana", spell: 46153, aim: Aim.randomManaUser, first: span(10_000),
+        { label: "drainMana", spell: 46_153, aim: Aim.randomManaUser, first: span(10_000),
           every: span(17_500, 25_000), when: check("lowOnManaHeroic") },
     ];
     Abilities!abilities casts;
@@ -281,7 +284,7 @@ struct Selin
         empowered = draining = false;
         me.melee(on: true);
         me.combatMovement(on: true);
-        me.castSelf(42459, triggered: true); // Dual Wield
+        me.castSelf(42_459, triggered: true); // Dual Wield
         me.emoteState(64); // (slumped, his crystals channelling into him)
     }
     void on(ref CreatureContext me, const ref Spawned e) { reset(me); }
@@ -289,7 +292,7 @@ struct Selin
 
     void on(ref CreatureContext me, const ref EnteredCombat e)
     {
-        me.say(-1585000); // "You only waste my time!"
+        me.say(-1_585_000); // "You only waste my time!"
         me.emoteState(0);
         steps.after(Step.drainCrystal, (15_000 + me.random(10_001)).msecs);
         steps.after(Step.leash, 1.seconds);
@@ -325,7 +328,8 @@ struct Selin
             crystal = nearestCrystal(me);
             if (!crystal)
                 return cast(void) steps.after(Step.drainCrystal, 5.seconds);
-            me.say(me.random(2) ? -1585005 : -1585001); // "No... more, I must have more!!", "My hunger knows no bounds!"
+            // "No... more, I must have more!!", "My hunger knows no bounds!"
+            me.say(me.random(2) ? -1_585_005 : -1_585_001);
             draining = true;
             me.melee(on: false);
             me.combatMovement(on: false); // (his own way, not his victim's)
@@ -358,8 +362,8 @@ struct Selin
             return;
         me.melee(on: true);
         me.combatMovement(on: true);
-        if (crystal && me.castSpell(44329, crystal) == ActionResult.ok) // Fel Crystal Dummy
-            me.say(-1585006); // "%s begins to channel from the nearby Fel Crystal. Destroy it!"
+        if (crystal && me.castSpell(44_329, crystal) == ActionResult.ok) // Fel Crystal Dummy
+            me.say(-1_585_006); // "%s begins to channel from the nearby Fel Crystal. Destroy it!"
         else
             endDrain(me);
     }
@@ -367,11 +371,11 @@ struct Selin
     /// Mana Rage's end: a crystal still alive gave it in full (his words, and the crystal dies); either way, the next.
     void on(ref CreatureContext me, const ref AuraRemoved e)
     {
-        if (e.spell != 44320)
+        if (e.spell != 44_320)
             return;
         if (crystal && me.alive(crystal))
         {
-            me.say(-1585002); // "Yes!! I am a god!"
+            me.say(-1_585_002); // "Yes!! I am a god!"
             empowered = true;
             me.signal(crystal, crystalSpent);
         }
@@ -382,7 +386,8 @@ struct Selin
     {
         draining = false;
         crystal = EntityRef.init;
-        steps.after(Step.drainCrystal, me.heroic ? (30_000 + me.random(10_001)).msecs : (40_000 + me.random(15_001)).msecs);
+        steps.after(Step.drainCrystal, me.heroic ? (30_000 + me.random(10_001)).msecs
+            : (40_000 + me.random(15_001)).msecs);
         if (const victim = me.victim)
             me.attack(victim);
     }
@@ -398,7 +403,7 @@ struct Selin
     void on(ref CreatureContext me, const ref KilledUnit e)
     {
         if (e.victim.isPlayer) // "I am invincible!", "Enough distractions!"
-            me.say(empowered ? -1585004 : -1585003);
+            me.say(empowered ? -1_585_004 : -1_585_003);
     }
 }
 
@@ -412,17 +417,17 @@ struct FelCrystal
         me.combatMovement(on: false);
         me.melee(on: false);
         if (const him = me.creatureNearby(selin, 60))
-            me.castSpell(44355, him, triggered: true); // Fel Crystal Visual
+            me.castSpell(44_355, him, triggered: true); // Fel Crystal Visual
     }
 
     void on(ref CreatureContext me, const ref SpellHit e)
     {
-        if (e.spell != 44329) // Fel Crystal Dummy
+        if (e.spell != 44_329) // Fel Crystal Dummy
             return;
         me.unitFlags(UnitFlag.uninteractible, set: false);
-        me.removeAura(me.self, 44355);
+        me.removeAura(me.self, 44_355);
         if (const him = me.creatureNearby(selin, 30))
-            me.castSpell(44320, him, triggered: true); // Mana Rage
+            me.castSpell(44_320, him, triggered: true); // Mana Rage
     }
 
     void on(ref CreatureContext me, const ref Signal e)
@@ -438,9 +443,9 @@ struct FelCrystal
 struct Vexallus
 {
     static immutable Ability[] abilities = [
-        { label: "chainLightning", spell: 44318, heroicSpell: 46380, aim: Aim.randomPlayer, first: span(8000, 16_000),
+        { label: "chainLightning", spell: 44_318, heroicSpell: 46_380, aim: Aim.randomPlayer, first: span(8000, 16_000),
           every: span(8000) },
-        { label: "arcaneShock", spell: 44319, heroicSpell: 46381, aim: Aim.randomPlayer, first: span(25_000, 30_000),
+        { label: "arcaneShock", spell: 44_319, heroicSpell: 46_381, aim: Aim.randomPlayer, first: span(25_000, 30_000),
           every: span(8000) },
     ];
     Abilities!abilities casts;
@@ -457,41 +462,41 @@ struct Vexallus
     void on(ref CreatureContext me, const ref Spawned e) { reset(me); }
     void on(ref CreatureContext me, const ref Reset e) { reset(me); }
 
-    void on(ref CreatureContext me, const ref EnteredCombat e) { me.say(-1585007); } // "Drain... life!"
+    void on(ref CreatureContext me, const ref EnteredCombat e) { me.say(-1_585_007); } // "Drain... life!"
 
     void on(ref CreatureContext me, const ref Damaged e)
     {
         while (threshold >= 25 && e.crossed(threshold))
         {
             threshold -= 15;
-            me.say(-1585008); // "Un...con...tainable."
-            me.say(-1585011); // "Vexallus discharges pure energy!"
+            me.say(-1_585_008); // "Un...con...tainable."
+            me.say(-1_585_011); // "Vexallus discharges pure energy!"
             if (me.heroic)
             {
-                me.castSelf(46154, triggered: true); // Summon Pure Energy (two)
-                me.castSelf(46159, triggered: true);
+                me.castSelf(46_154, triggered: true); // Summon Pure Energy (two)
+                me.castSelf(46_159, triggered: true);
             }
             else
-                me.castSelf(44322, triggered: true);
+                me.castSelf(44_322, triggered: true);
         }
         if (!overloaded && e.crossed(20))
         {
             overloaded = true;
-            me.castSelf(44352, triggered: true); // Overload
-            me.say(-1585009); // "Un...leash."
-            me.say(-1585031); // "Vexallus overloads!"
+            me.castSelf(44_352, triggered: true); // Overload
+            me.say(-1_585_009); // "Un...leash."
+            me.say(-1_585_031); // "Vexallus overloads!"
         }
     }
 
     void on(ref CreatureContext me, const ref KilledUnit e)
     {
         if (e.victim.isPlayer)
-            me.say(-1585010); // "Con...sume."
+            me.say(-1_585_010); // "Con...sume."
     }
 
     void on(ref CreatureContext me, const ref Died e)
     {
-        me.castSelf(47108, triggered: true); // Clear Energy Feedback
+        me.castSelf(47_108, triggered: true); // Clear Energy Feedback
         despawnSparks(me);
     }
 
@@ -513,8 +518,8 @@ struct PureEnergy
     {
         me.deathPrevention(on: true);
         me.melee(on: false);
-        me.castSelf(46156, triggered: true); // Energy Bolt Periodic
-        me.castSelf(44326, triggered: true); // Pure Energy Passive
+        me.castSelf(46_156, triggered: true); // Energy Bolt Periodic
+        me.castSelf(44_326, triggered: true); // Pure Energy Passive
         me.zoneCombat();
         if (const who = me.selectTarget(Pick.random, PickFilter.player))
         {
@@ -528,29 +533,29 @@ struct PureEnergy
         if (spent || ulong(e.amount) + 1 < me.healthOf(me.self))
             return;
         spent = true; // (its slayer's feedback, and it fades)
-        me.removeAura(me.self, 46156);
+        me.removeAura(me.self, 46_156);
         me.combatMovement(on: false);
         me.reactState(Reaction.passive);
         me.unitFlags(UnitFlag.uninteractible);
         if (e.attacker)
         {
-            me.castSpell(44328, e.attacker, triggered: true); // Energy Feedback (its channel)
-            me.castAs(e.attacker, 44335, e.attacker, triggered: true); // Energy Feedback
+            me.castSpell(44_328, e.attacker, triggered: true); // Energy Feedback (its channel)
+            me.castAs(e.attacker, 44_335, e.attacker, triggered: true); // Energy Feedback
         }
         me.despawn(5000);
     }
 }
 
 /// Energy Feedback's channel (44328): the Pure Energy shrinks each second.
-@spell("spell_energy_feedback_channel") @spellIds(44328)
+@spell("spell_energy_feedback_channel") @spellIds(44_328)
 struct EnergyFeedbackChannel
 {
-    void on(ref SpellContext s, const ref AuraTicked e) { s.castSpell(e.caster, 44339, e.caster); } // (shrink)
+    void on(ref SpellContext s, const ref AuraTicked e) { s.castSpell(e.caster, 44_339, e.caster); } // (shrink)
 }
 
 /// Clear Energy Feedback (47108): Energy Feedback off each it reaches.
-@spell("spell_clear_energy_feedback") @spellIds(47108)
+@spell("spell_clear_energy_feedback") @spellIds(47_108)
 struct ClearEnergyFeedback
 {
-    void on(ref SpellContext s, const ref EffectHit e) { s.removeAura(e.target, 44335); }
+    void on(ref SpellContext s, const ref EffectHit e) { s.removeAura(e.target, 44_335); }
 }

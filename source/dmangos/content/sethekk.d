@@ -5,10 +5,12 @@ import dmangos.scripting;
 import dmangos.scripting.encounter : where, retry;
 import dmangos.scripting.phases : noMoves;
 
-private enum : uint { syth = 18472, ikiss = 18473, anzu = 23035, brood = 23132, claw = 185554, door = 183398, coffer = 187372 }
+private enum
+    : uint { syth = 18_472, ikiss = 18_473, anzu = 23_035, brood = 23_132, claw = 185_554, door = 183_398,
+    coffer = 187_372 }
 private enum bosses = [syth, ikiss, anzu];
-private enum spirits = [23134u, 23135u, 23136u];
-private bool elemental(uint id) { return id >= 19203 && id <= 19206; }
+private enum spirits = [23_134u, 23_135u, 23_136u];
+private bool elemental(uint id) { return id >= 19_203 && id <= 19_206; }
 
 @instance("instance_sethekk_halls")
 struct Sethekk
@@ -36,7 +38,8 @@ struct Sethekk
     }
     void on(ref InstanceContext c, const ref EventHappened e)
     {
-        if (e.event != 14797 || !c.heroic || !ravensClaw || !e.source.isPlayer || raven || fights[2] == EncounterState.done) return;
+        if (e.event != 14_797 || !c.heroic || !ravensClaw || !e.source.isPlayer || raven
+            || fights[2] == EncounterState.done) return;
         Location at;
         if (!c.locationOf(ravensClaw, at)) return;
         raven = c.summon(anzu, at);
@@ -76,7 +79,10 @@ struct Sethekk
             c.checkpoint();
         }
     }
-    void on(ref InstanceContext c, const ref CreatureEngaged e) { state(c, e.creature.entry, EncounterState.inProgress); }
+    void on(ref InstanceContext c, const ref CreatureEngaged e)
+    {
+        state(c, e.creature.entry, EncounterState.inProgress);
+    }
     void on(ref InstanceContext c, const ref CreatureDied e) { state(c, e.creature.entry, EncounterState.done); }
     void on(ref InstanceContext c, const ref CreatureEvaded e) { state(c, e.creature.entry, EncounterState.failed); }
     void on(ref InstanceContext c, const ref Restored e)
@@ -96,7 +102,7 @@ struct SythNumbers
 struct Syth
 {
     uint waves;
-    void on(ref CreatureContext me, const ref EnteredCombat e) { me.sayText(17734 + me.random(3)); }
+    void on(ref CreatureContext me, const ref EnteredCombat e) { me.sayText(17_734 + me.random(3)); }
     void on(ref CreatureContext me, const ref Damaged e)
     {
         const spacing = tuned!SythNumbers.waveHealthStep;
@@ -104,12 +110,15 @@ struct Syth
         while (waves < 3 && (waves + 1) * spacing <= 100 - e.after)
         {
             ++waves;
-            me.sayText(17733);
-            foreach (spell; [33537u, 33538u, 33539u, 33540u]) me.castSelf(spell, true);
+            me.sayText(17_733);
+            foreach (spell; [33_537u, 33_538u, 33_539u, 33_540u]) me.castSelf(spell, triggered: true);
         }
     }
-    void on(ref CreatureContext me, const ref KilledUnit e) { if (e.victim.isPlayer) me.sayText(17737 + me.random(2)); }
-    void on(ref CreatureContext me, const ref Died e) { me.sayText(17739); }
+    void on(ref CreatureContext me, const ref KilledUnit e)
+    {
+        if (e.victim.isPlayer) me.sayText(17_737 + me.random(2));
+    }
+    void on(ref CreatureContext me, const ref Died e) { me.sayText(17_739); }
     void on(ref CreatureContext me, const ref Evaded e) { waves = 0; }
 }
 
@@ -131,13 +140,13 @@ struct Ikiss
     enum Step : ubyte { blink, explosion, resume, followUp }
     static immutable Area[] areas = [around("greeting", 45, once: true)];
     static immutable Ability[] abilities = [
-        { label: "volley", spell: 35059, heroicSpell: 40424, aim: Aim.self,
+        { label: "volley", spell: 35_059, heroicSpell: 40_424, aim: Aim.self,
           first: span(10_000), every: span(10_000), phases: inPhases(Phase.ground) },
-        { label: "polymorph", spell: 38245, heroicSpell: 43309, aim: Aim.randomNotVictim,
+        { label: "polymorph", spell: 38_245, heroicSpell: 43_309, aim: Aim.randomNotVictim,
           first: span(12_000), every: span(12_000), phases: inPhases(Phase.ground) },
-        { label: "slow", spell: 35032, aim: Aim.self, first: span(17_000), every: span(17_000),
+        { label: "slow", spell: 35_032, aim: Aim.self, first: span(17_000), every: span(17_000),
           when: heroicOnly(), phases: inPhases(Phase.ground) },
-        { label: "shield", spell: 38151, aim: Aim.self, when: check("needsShield"),
+        { label: "shield", spell: 38_151, aim: Aim.self, when: check("needsShield"),
           phases: inPhases(Phase.ground) },
     ];
     Watched!areas watched;
@@ -148,10 +157,10 @@ struct Ikiss
     bool shielded;
     EntityRef destination;
 
-    void on(ref CreatureContext me, Arrived!"greeting" e) { me.sayText(17769); }
+    void on(ref CreatureContext me, Arrived!"greeting" e) { me.sayText(17_769); }
     void on(ref CreatureContext me, const ref EnteredCombat e)
     {
-        me.sayText([17765u, 17767u, 17768u][me.random(3)]);
+        me.sayText([17_765u, 17_767u, 17_768u][me.random(3)]);
     }
 
     bool needsShield(ref CreatureContext me)
@@ -173,15 +182,15 @@ struct Ikiss
     void on(ref CreatureContext me, Entered!(Phase.blink) e)
     {
         me.interrupt();
-        me.castSelf(38194, true);
+        me.castSelf(38_194, triggered: true);
         me.teleport(where(me, destination));
-        me.sayText(19738);
-        me.combatMovement(false);
+        me.sayText(19_738);
+        me.combatMovement(on: false);
         ++completed;
         steps.after(Step.explosion, tuned!IkissNumbers.explosionDelay);
     }
 
-    void on(ref CreatureContext me, Left!(Phase.blink) e) { me.combatMovement(true); }
+    void on(ref CreatureContext me, Left!(Phase.blink) e) { me.combatMovement(on: true); }
 
     void on(ref CreatureContext me, Step step)
     {
@@ -194,8 +203,8 @@ struct Ikiss
             phase.go(this, me, Phase.blink);
             return;
         case Step.explosion:
-            me.castSelf(9438, true);
-            if (me.castSelf(me.heroic ? 40425 : 38197) != ActionResult.ok) { steps.after(step, retry); return; }
+            me.castSelf(9438, triggered: true);
+            if (me.castSelf(me.heroic ? 40_425 : 38_197) != ActionResult.ok) { steps.after(step, retry); return; }
             steps.after(Step.resume, retry);
             return;
         case Step.resume:
@@ -203,7 +212,7 @@ struct Ikiss
             finishBlink(me);
             return;
         case Step.followUp:
-            if (phase == Phase.ground && me.castSelf(me.heroic ? 40424 : 35059) != ActionResult.ok)
+            if (phase == Phase.ground && me.castSelf(me.heroic ? 40_424 : 35_059) != ActionResult.ok)
                 steps.after(step, retry);
             return;
         }
@@ -211,20 +220,24 @@ struct Ikiss
 
     void on(ref CreatureContext me, const ref CreatureCastFinished e)
     {
-        if (e.spell == 38151) shielded = true;
-        if (e.spell == 38197 || e.spell == 40425) finishBlink(me);
+        if (e.spell == 38_151) shielded = true;
+        if (e.spell == 38_197 || e.spell == 40_425) finishBlink(me);
     }
 
     private void finishBlink(ref CreatureContext me)
     {
         if (phase != Phase.blink) return;
+        steps.cancel(Step.resume); // (left pending, it would end the next blink)
         phase.go(this, me, Phase.ground);
         steps.after(Step.followUp, 100.msecs);
         if (crossed > completed) steps.after(Step.blink, 100.msecs);
     }
 
-    void on(ref CreatureContext me, const ref KilledUnit e) { if (e.victim.isPlayer) me.sayText(17763 + me.random(2)); }
-    void on(ref CreatureContext me, const ref Died e) { steps.clear(); me.sayText(17762); }
+    void on(ref CreatureContext me, const ref KilledUnit e)
+    {
+        if (e.victim.isPlayer) me.sayText(17_763 + me.random(2));
+    }
+    void on(ref CreatureContext me, const ref Died e) { steps.clear(); me.sayText(17_762); }
     void on(ref CreatureContext me, const ref Evaded e)
     {
         steps.clear();
@@ -234,13 +247,15 @@ struct Ikiss
     }
 }
 
-immutable SpellRule[] spellRules = [SpellRule(38197, areaSeenFromCenter: true), SpellRule(40425, areaSeenFromCenter: true),
-    SpellRule(40305, burnsOwnPowerPerDamage: true)]; // Spell Bomb tooltip: twice the damage in mana.
+immutable SpellRule[] spellRules = [SpellRule(38_197, areaSeenFromCenter: true),
+    SpellRule(40_425, areaSeenFromCenter: true),
+    SpellRule(40_305, burnsOwnPowerPerDamage: true)]; // Spell Bomb tooltip: twice the damage in mana.
 
 @tunables("boss_anzu")
 struct AnzuNumbers
 {
-    @source("Giddy Gamer January 2008 places the brood phases at 66 and 33 percent; ScriptDev2 uses 70 and 30") uint firstBrood = 66;
+    @source("Giddy Gamer January 2008 places the brood phases at 66 and 33 percent; ScriptDev2 uses 70 and 30")
+    uint firstBrood = 66;
     @source("Giddy Gamer January 2008: second brood at 33 percent") uint secondBrood = 33;
     @source("ScriptDev2 cross-check: six brood per wave") uint broodCount = 6;
     @source("estimate for the brood's landing distance from the ritual") float landingRadius = 15;
@@ -256,8 +271,8 @@ struct RavenGod
     ];
     // ScriptDev2 timing estimates for the ritual's second line and materialization.
     static immutable Beat[] introduction = [
-        { text: 20797, spell: 37816 },
-        { at: 5_000, text: 20799 },
+        { text: 20_797, spell: 37_816 },
+        { at: 5000, text: 20_799 },
         { at: 10_000, call: "materialize" },
     ];
     Phases!(Phase, moves, false) phase;
@@ -276,14 +291,14 @@ struct RavenGod
 
     void materialize(ref CreatureContext me)
     {
-        me.unitFlags(UnitFlag.immuneToPlayer | UnitFlag.immuneToNpc, false);
-        me.removeAura(me.self, 37816);
+        me.unitFlags(UnitFlag.immuneToPlayer | UnitFlag.immuneToNpc, set: false);
+        me.removeAura(me.self, 37_816);
         phase.go(this, me, Phase.fighting);
     }
 
     void on(ref CreatureContext me, const ref CreatureCastFinished e)
     {
-        if (e.spell == 40303 && e.target.isPlayer) me.sayText(21015 + me.random(3), e.target);
+        if (e.spell == 40_303 && e.target.isPlayer) me.sayText(21_015 + me.random(3), e.target);
     }
 
     void on(ref CreatureContext me, const ref Damaged e)
@@ -295,14 +310,14 @@ struct RavenGod
     }
 
     bool broodDue(ref CreatureContext me) { return crossed > waves; }
-    bool banishEnded(ref CreatureContext me) { return !me.hasAura(me.self, 42354); }
+    bool banishEnded(ref CreatureContext me) { return !me.hasAura(me.self, 42_354); }
 
     void on(ref CreatureContext me, Entered!(Phase.banished) e)
     {
         import std.math : cos, sin, PI;
 
-        if (me.castSelf(42354, true) != ActionResult.ok) return;
-        me.sayText(20991);
+        if (me.castSelf(42_354, triggered: true) != ActionResult.ok) return;
+        me.sayText(20_991);
         ++waves;
         currentBrood = null;
         auto n = tuned!AnzuNumbers;
@@ -315,7 +330,7 @@ struct RavenGod
             auto bird = me.summon(brood, at, 0, me.selectTarget(Pick.random, PickFilter.player));
             if (bird) currentBrood ~= bird;
         }
-        if (!currentBrood.length) me.removeAura(me.self, 42354);
+        if (!currentBrood.length) me.removeAura(me.self, 42_354);
     }
 
     void on(ref CreatureContext me, const ref SummonedDied e)
@@ -325,7 +340,7 @@ struct RavenGod
             {
                 currentBrood[i] = currentBrood[$-1];
                 --currentBrood.length;
-                if (!currentBrood.length) me.removeAura(me.self, 42354);
+                if (!currentBrood.length) me.removeAura(me.self, 42_354);
                 break;
             }
     }
@@ -348,21 +363,21 @@ struct BirdSpirit
 
     private void petrify(ref CreatureContext me)
     {
-        me.castSelf(40308, true);
-        me.sayText(20980);
+        me.castSelf(40_308, triggered: true);
+        me.sayText(20_980);
     }
 
     void on(ref CreatureContext me, Entered!(Phase.stone) e) { petrify(me); }
-    void on(ref CreatureContext me, Left!(Phase.stone) e) { me.removeAura(me.self, 40308); }
+    void on(ref CreatureContext me, Left!(Phase.stone) e) { me.removeAura(me.self, 40_308); }
 
     void on(ref CreatureContext me, Step step)
     {
         enum periodicHeal = 8, druidFamily = 7; // Effect aura type and spell family in build 8606.
         const healed = me.hasAuraType(me.self, periodicHeal, druidFamily);
         phase.go(this, me, healed ? Phase.awake : Phase.stone);
-        const blessing = [40237u, 40241u, 40240u][me.self.entry - spirits[0]];
+        const blessing = [40_237u, 40_241u, 40_240u][me.self.entry - spirits[0]];
         if (healed)
-            me.castSelf(blessing, true);
+            me.castSelf(blessing, triggered: true);
         steps.after(step, healed ? 6.seconds : retry);
     }
 }

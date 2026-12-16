@@ -173,7 +173,7 @@ static if (isWotlk)
             {
             case Step.roar: steps.after(step, me.castSelf(roar) == ActionResult.ok ? 23.seconds : retry); break;
             case Step.cleave:
-                steps.after(step, me.castSpell(cleave) == ActionResult.ok ? between(me, 6_000, 9_000) : retry);
+                steps.after(step, me.castSpell(cleave) == ActionResult.ok ? between(me, 6000, 9000) : retry);
                 break;
             case Step.tail: steps.after(step, me.castSelf(tail) == ActionResult.ok ? 12.seconds : retry); break;
             }
@@ -185,7 +185,8 @@ static if (isWotlk)
     @creature("npc_wrath_sindragosa")
     struct Sindragosa
     {
-        enum Step : ubyte { cleave, breath, tail, grip, cold, unchained, depart, beacons, bombs, land, resume, tomb, berserk }
+        enum Step
+            : ubyte { cleave, breath, tail, grip, cold, unchained, depart, beacons, bombs, land, resume, tomb, berserk }
         Schedule!Step steps;
         ubyte mode, bombCount;
         bool airborne, finalPhase, fighting;
@@ -212,9 +213,9 @@ static if (isWotlk)
         private void groundTimers(ref CreatureContext me)
         {
             steps.after(Step.cleave, 10.seconds);
-            steps.after(Step.breath, between(me, 8_000, 12_000));
+            steps.after(Step.breath, between(me, 8000, 12_000));
             steps.after(Step.tail, 20.seconds);
-            steps.after(Step.unchained, between(me, 9_000, 14_000));
+            steps.after(Step.unchained, between(me, 9000, 14_000));
             steps.after(Step.grip, 35.seconds);
         }
 
@@ -257,7 +258,7 @@ static if (isWotlk)
             case Step.grip:
                 me.sayText(37_108);
                 me.castSelf(grip, triggered: true);
-                steps.after(Step.cold, 1_000.msecs);
+                steps.after(Step.cold, 1000.msecs);
                 steps.after(step, 67.seconds);
                 break;
             case Step.cold: me.castSelf(cold); break;
@@ -450,12 +451,12 @@ static if (isWotlk)
         {
             me.reactState(Reaction.passive);
             me.castSelf(bombVisual, triggered: true);
-            steps.after(Step.explode, 5_500.msecs);
+            steps.after(Step.explode, 5500.msecs);
         }
         void on(ref CreatureContext me, Step e)
         {
             me.castSelf(bombDamage, triggered: true);
-            me.despawn(1_000);
+            me.despawn(1000);
         }
     }
 
@@ -488,11 +489,14 @@ static if (isWotlk)
     struct Instability
     {
         void on(ref SpellContext s, const ref AuraApplied e) { s.setAuraValue(e.target, instability, 1); }
-        void on(ref SpellContext s, const ref AuraStacked e) { s.setAuraValue(e.target, instability, cast(int)e.stacks); }
+        void on(ref SpellContext s, const ref AuraStacked e)
+        {
+            s.setAuraValue(e.target, instability, cast(int)e.stacks);
+        }
         void on(ref SpellContext s, const ref AuraEnded e)
         {
             if (e.expired && e.value > 0)
-                s.castCustom(e.target, backlash, e.target, [2_000 * e.value, 0, 0]);
+                s.castCustom(e.target, backlash, e.target, [2000 * e.value, 0, 0]);
         }
     }
 

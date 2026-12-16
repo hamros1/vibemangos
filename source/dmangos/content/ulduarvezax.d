@@ -84,7 +84,8 @@ static if (isWotlk)
             foreach (player; nearby[0 .. me.playersNear(75, nearby[])])
                 if (me.distanceTo(player) >= 15)
                     eligible[count++] = player;
-            const player = count ? eligible[me.random(cast(uint)count)] : me.selectTarget(Pick.random, PickFilter.player);
+            const player = count ? eligible[me.random(cast(uint)count)]
+                : me.selectTarget(Pick.random, PickFilter.player);
             if (player)
                 me.castSpell(spell, player);
         }
@@ -257,7 +258,7 @@ static if (isWotlk)
                 return;
             EntityRef[25] nearby;
             foreach (player; nearby[0 .. s.playersNear(e.target, 10, nearby[])])
-                s.castCustom(e.caster, markDrain, player, [0, 5_000, 0], 0b10);
+                s.castCustom(e.caster, markDrain, player, [0, 5000, 0], 0b10);
         }
     }
 }

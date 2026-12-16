@@ -11,15 +11,15 @@ import dmangos.scripting;
 enum : uint
 {
     kelris = 4832,
-    baronAquanis = 12876,
+    baronAquanis = 12_876,
     akumaiServant = 4978,
     akumaiSnapjaw = 4825,
     barbedCrustacean = 4823,
     murkshallowSoftshell = 4977,
 
-    portalDoor = 21117,
-    shrine1 = 21118, // the four fires: 21118 to 21121
-    fathomStone = 177964,
+    portalDoor = 21_117,
+    shrine1 = 21_118, // the four fires: 21118 to 21121
+    fathomStone = 177_964,
 }
 
 /// An encounter's state.
@@ -147,7 +147,7 @@ struct BlackfathomDeeps
                 if (const made = deeps.summon(wave.entry, at))
                 {
                     waves[index].add(made);
-                    deeps.moveTo(made, shrinePlace, 0, true);
+                    deeps.moveTo(made, shrinePlace, 0, run: true);
                 }
             }
     }
@@ -214,7 +214,8 @@ unittest
     deeps.run(5000);
     assert(!deeps.host.done("summon 4825"), "not while Kelris lives");
     deeps.raise(CreatureDied(creatureRef(kelris)));
-    assert(deeps.host.times("signal 21118 blackfathomdeeps.fire_of_akumai.kelris_dead 0") == 1 && deeps.host.times("signal 21121 blackfathomdeeps.fire_of_akumai.kelris_dead 0") == 1);
+    assert(deeps.host.times("signal 21118 blackfathomdeeps.fire_of_akumai.kelris_dead 0") == 1
+        && deeps.host.times("signal 21121 blackfathomdeeps.fire_of_akumai.kelris_dead 0") == 1);
     foreach (i; 0 .. 4)
         deeps.raise(Signal(objectRef(shrine1 + i), BlackfathomDeeps.Signals.fireLit));
     deeps.run(5000);

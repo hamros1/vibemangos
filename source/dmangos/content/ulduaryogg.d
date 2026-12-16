@@ -49,7 +49,8 @@ static if (isWotlk)
         SpellRule(63_830, explicitTargetEffects: 0b111), SpellRule(64_163, pulsesOnCreature: true),
         SpellRule(64_164, pulsesOnCreature: true), SpellRule(64_168, pulsesOnCreature: true),
         SpellRule(63_038, pulsesOnCreature: true), SpellRule(63_883, pulsesOnCreature: true),
-        SpellRule(63_884, pulsesOnCreature: true), SpellRule(insane, npcCharmControlsPlayer: true, explicitTargetEffects: 0b111),
+        SpellRule(63_884, pulsesOnCreature: true),
+            SpellRule(insane, npcCharmControlsPlayer: true, explicitTargetEffects: 0b111),
         SpellRule(65_210, explicitTargetEffects: 0b11),
     ];
 
@@ -58,7 +59,7 @@ static if (isWotlk)
     {
         enum Phase : ubyte { idle, guardians, visions, madness, done }
         enum Step : ubyte { recruit, help, mind, fear, link, tendril, portals, shatter, resume, darkness, check, rays }
-        Schedule!(Step, 12) steps;
+        Schedule!Step steps;
         EntityRef avatar;
         EntityRef[] actors, doors, illusions;
         EntityRef[2] linked;
@@ -375,7 +376,8 @@ static if (isWotlk)
             if (!linked[0] || !me.hasAura(linked[0], 63_802) || !me.hasAura(linked[1], 63_802))
                 return;
             Location first, second;
-            if (!me.locationOf(linked[0], first) || !me.locationOf(linked[1], second) || first.distanceSq(second) <= 20 * 20)
+            if (!me.locationOf(linked[0], first) || !me.locationOf(linked[1], second)
+                || first.distanceSq(second) <= 20 * 20)
                 return;
             foreach (player; linked)
             {
@@ -454,7 +456,7 @@ static if (isWotlk)
             clean(me);
             me.signalDungeon(yoggPhase, phase);
             me.signalDungeon(yoggState, EncounterState.done);
-            me.despawn(1_000);
+            me.despawn(1000);
         }
     }
 
@@ -527,9 +529,17 @@ static if (isWotlk)
 
         void on(ref CreatureContext me, const ref Died e)
         {
+            dismissGuards(me);
+            me.signal(sara, avatarPhase, 4);
+        }
+
+        void on(ref CreatureContext me, const ref Unsummoned e) { dismissGuards(me); } // a wipe
+
+        private void dismissGuards(ref CreatureContext me)
+        {
             foreach (guard; guards)
                 me.despawn(guard);
-            me.signal(sara, avatarPhase, 4);
+            guards = null;
         }
     }
 
@@ -798,7 +808,7 @@ static if (isWotlk)
             {
                 me.deathPrevention(on: false);
                 me.castSelf(64_172, triggered: true);
-                me.despawn(1_000);
+                me.despawn(1000);
             }
         }
     }
@@ -910,7 +920,7 @@ static if (isWotlk)
         void on(ref CreatureContext me, const ref Spawned e)
         {
             me.reactState(Reaction.passive);
-            me.setFaction(16);
+            me.setFaction(Faction.hostile);
             me.castSelf(63_882, triggered: true);
             steps.after(Step.sear, 4.seconds);
         }

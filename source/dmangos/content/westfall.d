@@ -6,6 +6,7 @@
  */
 module dmangos.content.westfall;
 
+import dmangos.clientversion : isTbc;
 import dmangos.scripting;
 
 /**
@@ -19,13 +20,14 @@ struct DefiasTraitor
     enum uint questDefiasBrotherhood = 155;
     enum : int
     {
-        sayStart = -1000101,
-        sayMoonbrook = -1000102,
-        sayHideout = -1000103,
-        sayAggro1 = -1000104,
-        sayAggro2 = -1000105,
+        sayStart = -1_000_101,
+        sayMoonbrook = -1_000_102,
+        sayHideout = -1_000_103,
+        sayAggro1 = -1_000_104,
+        sayAggro2 = -1_000_105,
     }
-    enum uint moonbrookPoint = 36; // the path's point 37; the hideout is its last
+    /// The path's point 37 (2.4.3's and 3.3.5a's newer path of 94: 65), from 0; the hideout is its last.
+    enum uint moonbrookPoint = isTbc ? 64 : 36;
 
     Escort escort = { despawnAfterMs: 3000 }; // over, he goes back to Sentinel Hill
 
@@ -45,7 +47,7 @@ struct DefiasTraitor
         else if (point != uint.max && point + 1 == me.waypointCount)
         {
             me.say(sayHideout, escort.player);
-            me.questEvent(escort.player, escort.quest);
+            me.groupQuestEvent(escort.player, escort.quest);
         }
     }
 
@@ -74,8 +76,8 @@ struct DaphneStilwell
     /// `script_texts` rows.
     enum : int
     {
-        yellDefiasStart = -1000412, yellDaphneStart = -1000413, sayStart = -1000293, sayWaveDown1 = -1000294,
-        sayWaveDown2 = -1000295, sayWaveDown3 = -1000414, sayDown3 = -1000296, sayPrologue = -1000297,
+        yellDefiasStart = -1_000_412, yellDaphneStart = -1_000_413, sayStart = -1_000_293, sayWaveDown1 = -1_000_294,
+        sayWaveDown2 = -1_000_295, sayWaveDown3 = -1_000_414, sayDown3 = -1_000_296, sayPrologue = -1_000_297,
     }
     /// Points of her path.
     enum : uint { wavesPoint = 4, riflePoint = 5, holdPoint = 7, cheerPoint = 8, prologuePoint = 9, rifleBackPoint = 12,
@@ -126,7 +128,7 @@ struct DaphneStilwell
         case holdPoint:
             escort.run = false;
             me.say(yellDaphneStart);
-            me.combatMovement(false);
+            me.combatMovement(on: false);
             escort.paused = !beaten;
             break;
         case cheerPoint:
@@ -135,14 +137,14 @@ struct DaphneStilwell
             break;
         case prologuePoint:
             me.say(sayPrologue);
-            me.combatMovement(true);
+            me.combatMovement(on: true);
             break;
         case rifleBackPoint:
             me.restoreEquipment();
             me.sheath(Sheath.unarmed);
             break;
         case completePoint:
-            me.questEvent(escort.player, escort.quest);
+            me.groupQuestEvent(escort.player, escort.quest);
             break;
         default:
             break;
@@ -161,7 +163,7 @@ struct DaphneStilwell
                 if (const raider = me.summon(defiasRaider, raiderFrom[i], 30_000))
                 {
                     ++raiders;
-                    me.moveCreature(raider, raiderVia[i], i, true);
+                    me.moveCreature(raider, raiderVia[i], i, run: true);
                     if (!yelled)
                     {
                         me.sayOther(raider, yellDefiasStart);
@@ -187,7 +189,7 @@ struct DaphneStilwell
     void on(ref CreatureContext me, const ref SummonedArrived e)
     {
         if (e.point < raiderVia.length) // half way down: on to the farm
-            me.moveCreature(e.summoned, raiderTo[e.point], cast(uint) raiderVia.length, true);
+            me.moveCreature(e.summoned, raiderTo[e.point], cast(uint) raiderVia.length, run: true);
     }
 
     void on(ref CreatureContext me, const ref SummonedDied e)
@@ -205,7 +207,7 @@ struct DaphneStilwell
 
     void on(ref CreatureContext me, const ref EnteredCombat e)
     {
-        me.combatMovement(false);
+        me.combatMovement(on: false);
         steps.after(Step.shoot, 0.msecs);
     }
 
@@ -248,7 +250,8 @@ unittest
         d.raise(SummonedDied(creatureRef(6180, i)));
     d.tick(100);
     d.walk();
-    assert(d.host.did("say -1000296") && d.host.did("equip back") && d.host.did("event 1651") && d.host.did("despawn"));
+    assert(d.host.did("say -1000296") && d.host.did("equip back")
+        && d.host.did("group event 1651") && d.host.did("despawn"));
 }
 
 /// Foreman Klaven Mortwake: calls out a stealthed player he notices.
@@ -257,8 +260,18 @@ struct ForemanKlavenMortwake
 {
     enum uint sayAlert = 3092; // `broadcast_text`
 
+    enum Step : ubyte { alertAgain }
+    Schedule!Step steps;
+
     void on(ref CreatureContext me, const ref StealthAlert e)
     {
+        if (steps.pending(Step.alertAgain)) // raised at each step the player takes
+            return;
         me.sayText(sayAlert, e.unit);
+        steps.after(Step.alertAgain, 30.seconds);
+    }
+
+    void on(ref CreatureContext me, Step step)
+    {
     }
 }

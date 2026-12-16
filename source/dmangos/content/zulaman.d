@@ -37,12 +37,13 @@ import std.algorithm.searching : canFind;
 
 enum : uint
 {
-    akilzon = 23574, nalorakk = 23576, janalai = 23578, halazzi = 23577, halazziTroll = 24144, malacrass = 24239,
-    zuljin = 23863, harrison = 24358, harrisonHat = 24375, lookout = 24175, tempest = 24549, scout = 23586,
-    tanzar = 23790, harkor = 23999, kraz = 24024, ashli = 24001, guardian = 23597, savage = 23889, invisMan = 23746,
-    worldTrigger = 22515, reinforcement = 23587, amaniEagle = 24159, amaniWarrior = 24225,
-    strangeGong = 187359, massiveGate = 186728, windDoor = 186858, lynxEntrance = 186304, lynxExit = 186303,
-    hexlordEntrance = 186305, woodenDoor = 186306, fireDoor = 186859,
+    akilzon = 23_574, nalorakk = 23_576, janalai = 23_578, halazzi = 23_577, halazziTroll = 24_144, malacrass = 24_239,
+    zuljin = 23_863, harrison = 24_358, harrisonHat = 24_375, lookout = 24_175, tempest = 24_549, scout = 23_586,
+    tanzar = 23_790, harkor = 23_999, kraz = 24_024, ashli = 24_001, guardian = 23_597, savage = 23_889,
+    invisMan = 23_746,
+    worldTrigger = 22_515, reinforcement = 23_587, amaniEagle = 24_159, amaniWarrior = 24_225,
+    strangeGong = 187_359, massiveGate = 186_728, windDoor = 186_858, lynxEntrance = 186_304, lynxExit = 186_303,
+    hexlordEntrance = 186_305, woodenDoor = 186_306, fireDoor = 186_859,
 }
 
 /// The saved fights, and the run (the prisoners' timer) first.
@@ -52,9 +53,9 @@ enum ZulAmanEncounter : ubyte { run, akilzon, nalorakk, janalai, halazzi, malacr
 enum Hostage : ubyte { tanzar, kraz, ashli, harkor }
 private immutable uint[4] hostageEntries = [tanzar, kraz, ashli, harkor];
 private immutable uint[4] captors = [nalorakk, janalai, halazzi, akilzon];
-private immutable uint[4] hostageChests = [186648, 186667, 186672, 187021]; // Trunk, Package, Bag, Satchel
-private immutable uint[4] hostageCages = [187377, 187379, 187380, 187378];
-private immutable uint[4] torches = [186860, 187036, 187037, 187035]; // bear, dragonhawk, lynx, eagle
+private immutable uint[4] hostageChests = [186_648, 186_667, 186_672, 187_021]; // Trunk, Package, Bag, Satchel
+private immutable uint[4] hostageCages = [187_377, 187_379, 187_380, 187_378];
+private immutable uint[4] torches = [186_860, 187_036, 187_037, 187_035]; // bear, dragonhawk, lynx, eagle
 
 enum Tag gongReady = tag!"zulaman.gong_ready";       /// Harrison at the gong (to the copy); its seal broken (to him)
 enum Tag runBegins = tag!"zulaman.run_begins";       /// Harrison at the gate
@@ -62,6 +63,7 @@ enum Tag spearThrown = tag!"zulaman.spear_thrown";   /// Harrison at his end
 enum Tag bearWave = tag!"zulaman.bear_wave";         /// Nalorakk's words: his pack at those near
 enum Tag waveCleared = tag!"zulaman.wave_cleared";   /// to Nalorakk: the pack (value) cleared
 enum Tag waveReset = tag!"zulaman.wave_reset";       /// to Nalorakk: the pack fled home
+enum Tag wavesGone = tag!"zulaman.waves_gone";       /// to Nalorakk: the packs cleared before the copy was reloaded
 enum Tag gauntletBegins = tag!"zulaman.gauntlet";    /// the Lookout's run (to the copy; to the Tempest)
 enum Tag gauntletFought = tag!"zulaman.gauntlet_fought"; /// the Tempest fought (to the copy; to it: stop)
 enum Tag storm = tag!"zulaman.storm";                /// Akil'zon's storm weather: 1 on, 0 off
@@ -94,7 +96,7 @@ private immutable Location malacrassAt = Location(117.865f, 923.695f, 33.9725f, 
 private immutable Location[4] addPlaces = [Location(128.4845f, 923.0428f, 33.97255f, 1.58825f),
     Location(122.6053f, 923.2454f, 33.97256f, 1.570796f), Location(111.6928f, 923.1531f, 33.97258f, 1.570796f),
     Location(105.403f, 923.3421f, 33.97259f, 1.553343f)];
-private immutable uint[2][4] addPairs = [[24240, 24241], [24242, 24243], [24244, 24245], [24246, 24247]];
+private immutable uint[2][4] addPairs = [[24_240, 24_241], [24_242, 24_243], [24_244, 24_245], [24_246, 24_247]];
 
 @instance("instance_zulaman")
 struct ZulAmanCopy
@@ -105,6 +107,7 @@ struct ZulAmanCopy
     ubyte freed;      // the prisoners freed, a bit each
     ubyte addChoice;  // the Hex Lord's adds: the second of its pair, a bit each
     bool addsChosen;
+    ubyte wavesCleared; // Nalorakk's packs cleared
 
     @transient EntityRef harrisonRef, nalorakkRef, zuljinRef, lookoutRef, malacrassRef, gongRef, woodenDoorRef;
     @transient EntityRef[4] hostages, chests, malacrassAdds, spirits;
@@ -123,9 +126,9 @@ struct ZulAmanCopy
     @transient byte lootingHostage = -1; // whose chest is being opened (`InstanceCondition` has no source)
     @transient ubyte vendorsFreed;
     // own timers: the run's minutes; Akil'zon's and Zul'jin's doors shut five seconds into their fights; the Hex Lord
-    // back half a minute after a wipe; the gate guardians' alarm two seconds after the spear; a look at Nalorakk's
-    // packs once the copy has loaded; Zul'jin's spirits fading half a minute after his death.
-    enum Step : ubyte { minute, windDoor, fireDoor, malacrassBack, alarm, waves, spiritsFade }
+    // back half a minute after a wipe; the gate guardians' alarm two seconds after the spear; Nalorakk where
+    // his packs left him, the copy reloaded; Zul'jin's spirits fading half a minute after his death; the Lookout back.
+    enum Step : ubyte { minute, windDoor, fireDoor, malacrassBack, alarm, waves, spiritsFade, lookoutBack }
     Schedule!Step steps;
 
     private bool done(ZulAmanEncounter f) const { return fights[f] == EncounterState.done; }
@@ -146,6 +149,8 @@ struct ZulAmanCopy
         foreach (ref fight; fights[ZulAmanEncounter.akilzon .. $])
             if (fight == EncounterState.inProgress)
                 fight = EncounterState.notStarted;
+        if (fights[ZulAmanEncounter.run] == EncounterState.special) // (Harrison is back at his start: the gong again)
+            fights[ZulAmanEncounter.run] = EncounterState.notStarted;
         if (fights[ZulAmanEncounter.run] == EncounterState.inProgress)
         {
             copy.worldState(3104, 1);
@@ -171,11 +176,12 @@ struct ZulAmanCopy
         case harrison: harrisonRef = e.creature; break;
         case nalorakk:
             nalorakkRef = e.creature;
-            steps.after(Step.waves, 5.seconds);
+            if (wavesCleared && !done(ZulAmanEncounter.nalorakk))
+                steps.after(Step.waves, 1.seconds);
             break;
         case zuljin: zuljinRef = e.creature; break;
-        case 23877, 23878, 23879, 23880: // Zul'jin's spirits: lynx, bear, dragonhawk, eagle
-            spirits[entry - 23877] = e.creature;
+        case 23_877, 23_878, 23_879, 23_880: // Zul'jin's spirits: lynx, bear, dragonhawk, eagle
+            spirits[entry - 23_877] = e.creature;
             break;
         case lookout:
             lookoutRef = e.creature;
@@ -185,7 +191,7 @@ struct ZulAmanCopy
             if (at.z > 50)
                 addGauntlet(copy, e.creature);
             break;
-        case 24180, 24179: // Protector, Wind Walker
+        case 24_180, 24_179: // Protector, Wind Walker
             if (at.z > 26)
                 addGauntlet(copy, e.creature);
             break;
@@ -196,7 +202,7 @@ struct ZulAmanCopy
                 copy.unitFlags(e.creature, UnitFlag.immuneToPlayer);
             }
             break;
-        case 23581, 23582, 23580, 23542: // Nalorakk's packs, by their height
+        case 23_581, 23_582, 23_580, 23_542: // Nalorakk's packs, by their height
             addToWave(copy, e.creature, at.z);
             break;
         case reinforcement, amaniEagle, amaniWarrior:
@@ -337,7 +343,7 @@ struct ZulAmanCopy
         copy.consume();
         if (!gongOpen || fights[ZulAmanEncounter.run] != EncounterState.notStarted)
             return;
-        copy.castSpell(player, 45222, gongRef); // Zul'Aman Object Visual: banging it
+        copy.castSpell(player, 45_222, gongRef); // Zul'Aman Object Visual: banging it
         if (!gongUsers[0 .. gongUserCount].canFind(player) && gongUserCount < gongUsers.length)
             gongUsers[gongUserCount++] = player;
         if (gongUserCount < 3)
@@ -356,8 +362,8 @@ struct ZulAmanCopy
     {
         fights[ZulAmanEncounter.zuljin] = EncounterState.special;
         setDoors(copy);
-        if (!zuljinRef || copy.say(zuljinRef, -1568056, player) != ActionResult.ok) // "Everybody always wanna ..."
-            copy.zoneYell(zuljin, -1568056); // (he not yet here)
+        if (!zuljinRef || copy.say(zuljinRef, -1_568_056, player) != ActionResult.ok) // "Everybody always wanna ..."
+            copy.zoneYell(zuljin, -1_568_056); // (he not yet here)
         Location at;
         copy.locationOf(door, at);
         EntityRef[64] found;
@@ -408,7 +414,7 @@ struct ZulAmanCopy
             return;
         fights[ZulAmanEncounter.run] = EncounterState.inProgress;
         minutesLeft = 20;
-        copy.zoneYell(malacrass, 23253); // "Da spirits gonna feast today! ..."
+        copy.zoneYell(malacrass, 23_253); // "Da spirits gonna feast today! ..."
         copy.worldState(3104, 1);
         copy.worldState(3106, minutesLeft);
         steps.after(Step.minute, 60.seconds);
@@ -422,13 +428,14 @@ struct ZulAmanCopy
     {
         if (fights[ZulAmanEncounter.run] != EncounterState.inProgress)
             return;
-        static immutable uint[4] warnings = [23326, 23327, 23328, 23329];
+        static immutable uint[4] warnings = [23_326, 23_327, 23_328, 23_329];
         if (minutesLeft == 5)
             copy.zoneYell(malacrass, warnings[bossesDone() < 4 ? bossesDone() : 3]);
         if (minutesLeft == 0)
         {
             fights[ZulAmanEncounter.run] = EncounterState.failed;
-            copy.zoneYell(malacrass, copy.random(2) ? 23335 : 23333); // "Ya make a good try...", "Ya not do too bad..."
+            // "Ya make a good try...", "Ya not do too bad..."
+            copy.zoneYell(malacrass, copy.random(2) ? 23_335 : 23_333);
             copy.worldState(3104, 0);
             foreach (i, one; hostages)
                 if (one && !rescued[i])
@@ -466,16 +473,22 @@ struct ZulAmanCopy
                 if (one && copy.alive(one))
                     copy.zoneCombat(one);
             if (gongGuardians[1] && copy.alive(gongGuardians[1]))
-                copy.sayText(gongGuardians[1], 23252); // "More intruders! Sound da alarm!"
+                copy.sayText(gongGuardians[1], 23_252); // "More intruders! Sound da alarm!"
             break;
         case Step.spiritsFade:
             foreach (one; spirits)
                 if (one && copy.alive(one))
-                    copy.castSpell(one, 44035, one); // Return to the Spirit Realm
+                    copy.castSpell(one, 44_035, one); // Return to the Spirit Realm
             break;
-        case Step.waves: // Nalorakk's packs all dead (the copy saved so), he can be fought
-            if (nalorakkRef && waveCount[] == [0, 0, 0, 0] && !done(ZulAmanEncounter.nalorakk))
+        case Step.waves: // (at his first place his own leash would end every fight)
+            if (!nalorakkRef || done(ZulAmanEncounter.nalorakk))
+                return;
+            copy.signal(nalorakkRef, wavesGone, wavesCleared);
+            if (wavesCleared >= 4)
                 copy.unitFlags(nalorakkRef, UnitFlag.immuneToPlayer | UnitFlag.immuneToNpc, set: false);
+            break;
+        case Step.lookoutBack:
+            copy.respawnCreature(lookoutRef);
             break;
         }
     }
@@ -487,8 +500,12 @@ struct ZulAmanCopy
     {
         while (waveAt < 4 && !waves[waveAt][0 .. waveCount[waveAt]].canFind!(one => copy.alive(one)))
             ++waveAt;
-        if (waveAt >= 4)
+        if (waveAt >= 4) // (all dead in a copy saved before it counted them)
+        {
+            wavesCleared = 4;
+            steps.after(Step.waves, 1.seconds);
             return;
+        }
         waveSent = true;
         waveKilled = 0;
         foreach (one; waves[waveAt][0 .. waveCount[waveAt]])
@@ -515,6 +532,7 @@ struct ZulAmanCopy
             return;
         waveSent = false;
         const cleared = waveAt++;
+        wavesCleared = waveAt;
         if (nalorakkRef)
         {
             if (waveAt >= 4)
@@ -563,7 +581,13 @@ struct ZulAmanCopy
         gauntletUnderWay = false;
         gauntletSignal(copy, gauntletFought);
         foreach (one; gauntlet[0 .. gauntletCount])
-            if (!copy.alive(one) || one.entry == lookout)
+            if (one.entry == lookout)
+            {
+                if (copy.alive(one)) // (still on his run)
+                    copy.despawn(one);
+                steps.after(Step.lookoutBack, 1.seconds);
+            }
+            else if (!copy.alive(one))
                 copy.respawnCreature(one);
     }
 
@@ -647,7 +671,7 @@ struct ZulAmanCopy
                 copy.worldState(3106, minutesLeft);
             }
             rescued[which] = cast(ubyte) bossesDone();
-            static immutable uint[3] progress = [23316, 23317, 23318];
+            static immutable uint[3] progress = [23_316, 23_317, 23_318];
             if (rescued[which] <= 3)
                 copy.zoneYell(malacrass, progress[rescued[which] - 1]);
             if (hostages[which])
@@ -660,7 +684,7 @@ struct ZulAmanCopy
         if (fights[ZulAmanEncounter.run] == EncounterState.inProgress)
         {
             fights[ZulAmanEncounter.run] = EncounterState.done;
-            copy.zoneYell(malacrass, 23334); // "Watch now. Every offering gonna strengthen our ties ..."
+            copy.zoneYell(malacrass, 23_334); // "Watch now. Every offering gonna strengthen our ties ..."
             copy.worldState(3104, 0);
         }
         spawnMalacrass(copy);
@@ -708,7 +732,7 @@ struct HarrisonJones
         GossipMenu menu;
         if (!walking && at == 0 && me.askDungeon(runState) == EncounterState.notStarted)
             menu.add(GossipIcon.chat, "Thanks for the concern, but we intend to explore Zul'Aman.", 100);
-        me.sendGossip(e.player, 11943, menu);
+        me.sendGossip(e.player, 11_943, menu);
     }
 
     void on(ref CreatureContext me, const ref GossipSelect e)
@@ -719,7 +743,7 @@ struct HarrisonJones
             return;
         walking = true;
         me.npcFlags(0);
-        me.sayText(24294); // "Suit yourself. At least three of you must assist me ..."
+        me.sayText(24_294); // "Suit yourself. At least three of you must assist me ..."
         go(me);
     }
 
@@ -751,22 +775,22 @@ struct HarrisonJones
         switch (point)
         {
         case 1:
-            me.sayText(24295); // "According to my calculations, if enough of us bang the gong ..."
+            me.sayText(24_295); // "According to my calculations, if enough of us bang the gong ..."
             if (const gong = me.objectNearby(strangeGong, 30))
                 me.face(gong);
             break;
         case 2: // he bangs the gong and waits for the seal to break
-            me.castSelf(45225, triggered: true); // Banging the Gong
+            me.castSelf(45_225, triggered: true); // Banging the Gong
             me.equip(5301);
             me.signalDungeon(gongReady);
             waiting = true;
             break;
         case 6:
-            me.sayText(23241); // "I've researched this site extensively ..."
+            me.sayText(23_241); // "I've researched this site extensively ..."
             me.changeEntry(harrisonHat);
             break;
         case 8:
-            me.sayText(23242); // "In fact, it would be best if you just stay here. ..."
+            me.sayText(23_242); // "In fact, it would be best if you just stay here. ..."
             me.emoteState(69); // use standing
             break;
         case 9:
@@ -783,7 +807,7 @@ struct HarrisonJones
             walking = false;
             if (const spear = thrower(me))
             {
-                me.castAs(spear, 43647, me.self, triggered: true); // Cosmetic - Spear Throw
+                me.castAs(spear, 43_647, me.self, triggered: true); // Cosmetic - Spear Throw
                 me.signalDungeon(spearThrown);
             }
             fall(me);
@@ -817,7 +841,7 @@ struct HarrisonJones
         if (e.id != gongReady || !waiting)
             return;
         waiting = false;
-        me.removeAura(me.self, 45225);
+        me.removeAura(me.self, 45_225);
         me.restoreEquipment();
         ++at;
         go(me);
@@ -838,7 +862,7 @@ struct AmanishiLookout
         if (running || me.askDungeon(akilzon) == EncounterState.done)
             return;
         running = true;
-        me.sayText(22971); // "Akil'zon, the invaders approach!"
+        me.sayText(22_971); // "Akil'zon, the invaders approach!"
         me.signalDungeon(gauntletBegins);
         me.walkPath(1, run: true);
     }
@@ -854,7 +878,7 @@ struct AmanishiLookout
 struct AmanishiTempest
 {
     static immutable Ability[] abilities = [
-        { label: "thunderclap", spell: 44033, aim: Aim.self, first: span(9000), every: span(9000, 11_000) },
+        { label: "thunderclap", spell: 44_033, aim: Aim.self, first: span(9000), every: span(9000, 11_000) },
     ];
     Abilities!abilities casts;
     // own timers: its eagles and warriors called while the way is under way, in or out of a fight.
@@ -883,13 +907,13 @@ struct AmanishiTempest
         if (step == Step.eagles)
         {
             foreach (i; 0 .. 5)
-                me.castSelf(43487, triggered: true); // Summon Amani Eagle
+                me.castSelf(43_487, triggered: true); // Summon Amani Eagle
             steps.after(Step.eagles, (29_000 + me.random(24_001)).msecs);
         }
         else
         {
             foreach (i; 0 .. 2)
-                me.castSelf(43486, triggered: true); // Summon Amani'shi Warriors
+                me.castSelf(43_486, triggered: true); // Summon Amani'shi Warriors
             steps.after(Step.warriors, 40.seconds);
         }
     }
@@ -901,9 +925,9 @@ struct AmanishiTempest
 struct AmanishiScout
 {
     static immutable Ability[] abilities = [
-        { label: "shoot", spell: 16496, aim: Aim.victim, first: span(2000), every: span(4000, 5000),
+        { label: "shoot", spell: 16_496, aim: Aim.victim, first: span(2000), every: span(4000, 5000),
           when: check("free") },
-        { label: "multiShot", spell: 43205, aim: Aim.victim, first: span(6000), every: span(20_000, 24_000),
+        { label: "multiShot", spell: 43_205, aim: Aim.victim, first: span(6000), every: span(20_000, 24_000),
           when: check("free") },
     ];
     Abilities!abilities casts;
@@ -930,7 +954,7 @@ struct AmanishiScout
             return;
         alarm = true;
         me.combatMovement(on: false);
-        me.sayText(23109); // "Invaders! Sound the alarm!"
+        me.sayText(23_109); // "Invaders! Sound the alarm!"
         me.moveNow(drum, 1, run: true);
     }
 
@@ -956,7 +980,7 @@ struct AmanishiScout
     {
         if (!alarm || e.point != 1)
             return;
-        me.castSelf(42177); // Alert Drums
+        me.castSelf(42_177); // Alert Drums
         Location unused;
         nearestTrigger(me, drumOne: false, unused, &hut);
         beats = 0;
@@ -975,7 +999,7 @@ struct AmanishiScout
         // Beats 1, 2, 9 and 10 call one each: a hut's trigger summons a reinforcement on one of its sides.
         ++beats;
         if (hut && (beats < 3 || beats > 8))
-            me.castAs(hut, 42180 + me.random(4), hut, triggered: true); // Summon Amani'shi Sentries
+            me.castAs(hut, 42_180 + me.random(4), hut, triggered: true); // Summon Amani'shi Sentries
         if (beats < 10)
             steps.after(Step.beat, 500.msecs);
     }

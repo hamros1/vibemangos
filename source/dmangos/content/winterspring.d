@@ -17,18 +17,22 @@ import dmangos.scripting;
 struct Ranshalla
 {
     enum uint questGuardiansAltar = 4901, signalLit = 1;
-    enum : uint { spellLightTorch = 18953, spellRanshallaDespawn = 18954, spellBindWildkin = 18994 }
-    enum : uint { priestessElune = 12116, voiceElune = 12152, guardianElune = 12140, eluneAltar = 177404, eluneFire = 177417 }
+    enum : uint { spellLightTorch = 18_953, spellRanshallaDespawn = 18_954, spellBindWildkin = 18_994 }
+    enum : uint { priestessElune = 12_116, voiceElune = 12_152, guardianElune = 12_140, eluneAltar = 177_404,
+        eluneFire = 177_417 }
     enum : int
     {
-        sayQuestStart = -1000739, sayEnterOwlThicket = -1000707, sayReachTorch1 = -1000708, sayAfterTorch1 = -1000711,
-        sayReachAltar1 = -1000713, sayReachAltar2 = -1000714, sayAltar1 = -1000715, sayAltar2 = -1000716,
-        sayPriestess3 = -1000717, sayPriestess4 = -1000718, sayAltar5 = -1000719, sayAltar6 = -1000720,
-        sayPriestess7 = -1000721, sayPriestess8 = -1000722, sayPriestess9 = -1000723, sayPriestess10 = -1000724,
-        sayPriestess11 = -1000725, sayPriestess12 = -1000726, sayPriestess13 = -1000727, sayPriestess14 = -1000728,
-        sayVoice15 = -1000729, sayPriestess16 = -1000730, sayPriestess17 = -1000731, sayPriestess18 = -1000732,
-        sayPriestess19 = -1000733, sayPriestess20 = -1000734, sayPriestess21 = -1000735, sayQuestEnd1 = -1000736,
-        sayQuestEnd2 = -1000737, emoteChantSpell = -1000738,
+        sayQuestStart = -1_000_739, sayEnterOwlThicket = -1_000_707, sayReachTorch1 = -1_000_708,
+        sayAfterTorch1 = -1_000_711,
+        sayReachAltar1 = -1_000_713, sayReachAltar2 = -1_000_714, sayAltar1 = -1_000_715, sayAltar2 = -1_000_716,
+        sayPriestess3 = -1_000_717, sayPriestess4 = -1_000_718, sayAltar5 = -1_000_719, sayAltar6 = -1_000_720,
+        sayPriestess7 = -1_000_721, sayPriestess8 = -1_000_722, sayPriestess9 = -1_000_723, sayPriestess10 = -1_000_724,
+        sayPriestess11 = -1_000_725, sayPriestess12 = -1_000_726, sayPriestess13 = -1_000_727,
+        sayPriestess14 = -1_000_728,
+        sayVoice15 = -1_000_729, sayPriestess16 = -1_000_730, sayPriestess17 = -1_000_731, sayPriestess18 = -1_000_732,
+        sayPriestess19 = -1_000_733, sayPriestess20 = -1_000_734, sayPriestess21 = -1_000_735,
+        sayQuestEnd1 = -1_000_736,
+        sayQuestEnd2 = -1_000_737, emoteChantSpell = -1_000_738,
     }
 
     /// Who speaks a line of the scene.
@@ -80,6 +84,8 @@ struct Ranshalla
         Line(sayQuestEnd2, Speaker.ranshalla, Act.kneel, 0),
     ];
     enum size_t priestessesHere = 3;
+    /// The scene's creatures go after this if it breaks off (it takes some two minutes).
+    enum uint sceneMs = 5 * 60_000;
 
     private static immutable Location[8] thicket = [
         Location(5515.98f, -4903.43f, 846.30f, 4.58f), // right priestess comes
@@ -134,9 +140,9 @@ struct Ranshalla
             break;
         case 42:
             escort.paused = true;
-            rightPriestess = me.summon(priestessElune, thicket[0]);
+            rightPriestess = me.summon(priestessElune, thicket[0], sceneMs);
             me.moveCreature(rightPriestess, thicket[3], 0);
-            leftPriestess = me.summon(priestessElune, thicket[1]);
+            leftPriestess = me.summon(priestessElune, thicket[1], sceneMs);
             me.moveCreature(leftPriestess, thicket[4], 0);
             me.say(sayAltar2);
             next = priestessesHere;
@@ -234,7 +240,7 @@ struct Ranshalla
             me.moveCreature(rightPriestess, thicket[6], 0);
             break;
         case Act.guardianAndVoice:
-            guardian = me.summon(guardianElune, thicket[2]);
+            guardian = me.summon(guardianElune, thicket[2], sceneMs);
             me.moveCreature(guardian, thicket[5], 0);
             Location at;
             if (altar && me.locationOf(altar, at))
@@ -313,10 +319,10 @@ struct EluneFire
 @creature("npc_artorius")
 struct Artorius
 {
-    enum uint questStaveOfTheAncients = 7636, doombringer = 14535, theCleaner = 14503, showFace = 1, emoteRoar = 15;
-    enum : uint { spellDemonicFrenzy = 23257, spellDemonicDoom = 23298, spellStingingTrauma = 23299,
-        spellSerpentSting8 = 13555, spellSerpentSting9 = 25295 }
-    enum int emotePoison = -1001251;
+    enum uint questStaveOfTheAncients = 7636, doombringer = 14_535, theCleaner = 14_503, showFace = 1, emoteRoar = 15;
+    enum : uint { spellDemonicFrenzy = 23_257, spellDemonicDoom = 23_298, spellStingingTrauma = 23_299,
+        spellSerpentSting8 = 13_555, spellSerpentSting9 = 25_295 }
+    enum int emotePoison = -1_001_251;
 
     enum Step : ubyte { roar, transform, frenzy, doom, leave }
     Schedule!Step steps;
@@ -366,7 +372,7 @@ struct Artorius
     void on(ref CreatureContext me, const ref SpellHit e)
     {
         if (demon && (e.spell == spellSerpentSting8 || e.spell == spellSerpentSting9)
-            && me.castSelf(spellStingingTrauma, true) == ActionResult.ok)
+            && me.castSelf(spellStingingTrauma, triggered: true) == ActionResult.ok)
             me.say(emotePoison);
     }
 

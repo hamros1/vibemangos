@@ -2,7 +2,8 @@
  * 2.4.3's spell scripts of the world DB's third share (`spell_script` names from `spell_recharging_battery` to
  * `spell_whip_frenzy_horses`) that only a script can do: Outland's quest items (the Battery Recharging Blaster, the
  * Murloc Tagger, the Sparrowhawk Net, the diemetradon's tag, the Ultra Deconsolodation Zapper, the X-52 Rocket Helmet,
- * Toshley's transporter, the Shattrath flasks), its creatures' spells (a sleeper's flavour, Ring of Flame, Shadowy Disguise, Shape of the Beast, Soulbind, Storm Blink, the Dive of Tempest
+ * Toshley's transporter, the Shattrath flasks), its creatures' spells (a sleeper's flavour, Ring of Flame, Shadowy
+ * Disguise, Shape of the Beast, Soulbind, Storm Blink, the Dive of Tempest
  * Keep's hawks, Remote Toy, Spell Fury, Spell Absorption, Soul Scream, Whip Frenzy, the Big Bad Wolf's Little Red
  * Riding Hood), Brewfest's second mug, Teron Gorefiend's mark taken
  * off, M'uru's portals' light and his Void Sentinels' Shadow Pulse, Blade's Edge's Soaring, Hallow's End's Tricky
@@ -29,6 +30,7 @@
  */
 module dmangos.content.tbcspellsc;
 
+import dmangos.clientversion : isWotlk;
 import dmangos.scripting;
 
 // ---------------------------------------------------------------------------
@@ -40,7 +42,7 @@ import dmangos.scripting;
  * Hunter (18879) worn below 35% of its health; its drain run out with the hunter still that low, the hunter is a
  * Drained Phase Hunter (19595).
  */
-@spell("spell_recharging_battery") @spellIds(34219)
+@spell("spell_recharging_battery") @spellIds(34_219)
 struct RechargingBattery
 {
     enum uint phaseHunter = 18_879, drainedPhaseHunter = 19_595;
@@ -72,9 +74,10 @@ unittest
 /**
  * Tag Murloc (30877, the Murloc Tagger's, Bloodmyst Isle): on a Blacksilt Scout (17326) its
  * tagger tags it (the dummy, 30875), and it is a Tagged Blacksilt Scout (17654); the tag run out, the tagged scout is
- * gone.
+ * gone. "Catch and Release" (9629) counts the cast at a Blacksilt Scout in 2.4.3, at a tagged one in 3.3.5a: so it
+ * turns after that credit in the one, before it in the other.
  */
-@spell("spell_tag_murloc") @spellIds(30877)
+@spell("spell_tag_murloc") @spellIds(30_877)
 struct TagMurloc
 {
     enum uint blacksiltScout = 17_326, taggedScout = 17_654, tagDummy = 30_875;
@@ -85,6 +88,13 @@ struct TagMurloc
             it.castSpell(e.caster, tagDummy, e.target);
     }
 
+    /// Told once the cast has given its quest credit.
+    void on(ref SpellContext it, const ref SpellLanded e)
+    {
+        if (!isWotlk && !e.missed && e.target.entry == blacksiltScout)
+            it.changeEntry(e.target, taggedScout);
+    }
+
     void on(ref SpellContext it, const ref AuraEnded e)
     {
         if (e.effect == 0 && e.target.entry == blacksiltScout) // (its guid's entry: the scout it was, tagged since)
@@ -92,13 +102,13 @@ struct TagMurloc
     }
 }
 
-/// Tag Murloc's dummy (30875): the Blacksilt Scout it strikes is a Tagged Blacksilt Scout (17654).
-@spell("spell_tag_murloc_dummy") @spellIds(30875)
+/// Tag Murloc's dummy (30875): the Blacksilt Scout it strikes is a Tagged Blacksilt Scout (17654) at once (3.3.5a).
+@spell("spell_tag_murloc_dummy") @spellIds(30_875)
 struct TagMurlocDummy
 {
     void on(ref SpellContext it, const ref EffectHit e)
     {
-        if (e.target.entry == TagMurloc.blacksiltScout)
+        if (isWotlk && e.target.entry == TagMurloc.blacksiltScout)
             it.changeEntry(e.target, TagMurloc.taggedScout);
     }
 }
@@ -107,7 +117,7 @@ struct TagMurlocDummy
  * The Sparrowhawk Net (39810, Nagrand): only at a Wild Sparrowhawk (22979); netted, the
  * hawk gives itself to its netter (Captured Sparrowhawk, 39812: the item).
  */
-@spell("spell_sparrowhawk_net") @spellIds(39810)
+@spell("spell_sparrowhawk_net") @spellIds(39_810)
 struct SparrowhawkNet
 {
     enum uint wildSparrowhawk = 22_979, captured = 39_812;
@@ -129,7 +139,7 @@ struct SparrowhawkNet
  * Tag Greater Felfire Diemetradon (37851, Shadowmoon Valley): each diemetradon is tagged once: not at a creature that
  * wears the tag already (its two minutes), nor at a player.
  */
-@spell("spell_tag_for_single_use") @spellIds(37851)
+@spell("spell_tag_for_single_use") @spellIds(37_851)
 struct TagForSingleUse
 {
     void on(ref SpellContext it, const ref CastChecked e)
@@ -141,7 +151,7 @@ struct TagForSingleUse
 
 /// The Ultra Deconsolodation Zapper (36460, Netherstorm): each one its third effect reaches teleports away (Ethereal
 /// Teleport, 34427).
-@spell("spell_ultra_deconsolodation_zapper") @spellIds(36460)
+@spell("spell_ultra_deconsolodation_zapper") @spellIds(36_460)
 struct UltraDeconsolodationZapper
 {
     enum uint etherealTeleport = 34_427;
@@ -154,7 +164,7 @@ struct UltraDeconsolodationZapper
 }
 
 /// To Infinity And Above (37896, the X-52 Rocket Helmet's): the flight over, its wearer floats down (Parachute, 37897).
-@spell("spell_to_infinity_and_above") @spellIds(37896)
+@spell("spell_to_infinity_and_above") @spellIds(37_896)
 struct ToInfinityAndAbove
 {
     enum uint parachute = 37_897;
@@ -171,7 +181,7 @@ struct ToInfinityAndAbove
  * at random: the soul split, evil (36900) or good (36901), bigger (36895) or smaller (36893), a goblin or a gnome of
  * the other side (36897 for the Alliance, 36899 for the Horde), a chicken (36940), an evil twin (23445).
  */
-@spell("spell_toshleys_station_transporter") @spellIds(36941)
+@spell("spell_toshleys_station_transporter") @spellIds(36_941)
 struct ToshleysStationTransporter
 {
     static immutable uint[7] mishaps = [36_900, 36_901, 36_895, 36_893, 0, 36_940, 23_445];
@@ -202,7 +212,7 @@ unittest
  * The Shattrath flasks (Fortification 41609, Mighty Restoration 41610, Supreme Power 41611, Relentless Assault 41608):
  * each gives its own buff too (its second effect's); the flask gone, that buff goes with it.
  */
-@spell("spell_shattrath_flasks") @spellIds(41609, 41610, 41611, 41608)
+@spell("spell_shattrath_flasks") @spellIds(41_609, 41_610, 41_611, 41_608)
 struct ShattrathFlasks
 {
     /// The buff the flask `flask` gives (its second effect's trigger spell).
@@ -232,7 +242,7 @@ unittest
 }
 
 /// Tricky Treat (42919, Hallow's End): each tick of its periodic part upsets its eater's tummy (Upset Tummy, 42966).
-@spell("spell_tricky_treat") @spellIds(42919)
+@spell("spell_tricky_treat") @spellIds(42_919)
 struct TrickyTreat
 {
     enum uint upsetTummy = 42_966;
@@ -255,7 +265,7 @@ private immutable uint[3] ribbonChannels = [29_705, 29_726, 29_727];
  * Test Ribbon Pole Channel (29705, 29726, 29727): a dancer at the pole dances (its periodic visual, 45406, while it
  * lasts), and each tick of it gives the Ribbon Dance (29175) if the dancer has it not.
  */
-@spell("spell_test_ribbon_pole_channel") @spellIds(29705, 29726, 29727)
+@spell("spell_test_ribbon_pole_channel") @spellIds(29_705, 29_726, 29_727)
 struct TestRibbonPoleChannel
 {
     enum uint periodicVisual = 45_406, ribbonDance = 29_175;
@@ -284,7 +294,7 @@ struct TestRibbonPoleChannel
  * Check, 45405); with one dancing within its 50 yards, a show of one of four at random: a ring of flowers (46971), a
  * big flame dancer (46827), a fire spiral (45422), fireworks (46830).
  */
-@spell("spell_ribbon_pole_dancer_check_aura") @spellIds(45390)
+@spell("spell_ribbon_pole_dancer_check_aura") @spellIds(45_390)
 struct RibbonPoleDancerCheckAura
 {
     enum uint dancerCheck = 45_405;
@@ -302,7 +312,7 @@ struct RibbonPoleDancerCheckAura
 }
 
 /// Ribbon Pole Dancer Check (45405): it reaches only those dancing at the pole.
-@spell("spell_ribbon_pole_dancer_check") @spellIds(45405)
+@spell("spell_ribbon_pole_dancer_check") @spellIds(45_405)
 struct RibbonPoleDancerCheck
 {
     void on(ref SpellContext it, const ref TargetChecked e)
@@ -318,8 +328,9 @@ struct RibbonPoleDancerCheck
 // Outland's creatures
 // ---------------------------------------------------------------------------
 
-/// Sleep Visual - Flavor (34664, cast on their walks by the world DB's sleepers): asleep while it lasts, standing after.
-@spell("spell_sleep_visual_flavor") @spellIds(34664)
+/// Sleep Visual - Flavor (34664, cast on their walks by the world DB's sleepers): asleep while it lasts, standing
+/// after.
+@spell("spell_sleep_visual_flavor") @spellIds(34_664)
 struct SleepVisualFlavor
 {
     void on(ref SpellContext it, const ref AuraApplied e)
@@ -337,7 +348,7 @@ struct SleepVisualFlavor
 
 /// Ring of Flame (35831, Spellreaver Marathelle's): one who leaves its ring before it fades is set alight
 /// (Immolation, 35995: its second effect's spell).
-@spell("spell_ring_of_flame") @spellIds(35831)
+@spell("spell_ring_of_flame") @spellIds(35_831)
 struct RingOfFlame
 {
     enum uint immolation = 35_995;
@@ -350,7 +361,7 @@ struct RingOfFlame
 }
 
 /// Shadowy Disguise (32756, Terokkar Forest): gone, the look of its sex goes with it (38080 a man's, 38081 a woman's).
-@spell("spell_shadowy_disguise") @spellIds(32756)
+@spell("spell_shadowy_disguise") @spellIds(32_756)
 struct ShadowyDisguise
 {
     enum uint male = 38_080, female = 38_081;
@@ -363,7 +374,7 @@ struct ShadowyDisguise
 }
 
 /// Shape of the Beast (33499, a Cabal Zealot's): while it lasts, the beast's own aura (33949) too.
-@spell("spell_shape_of_the_beast") @spellIds(33499)
+@spell("spell_shape_of_the_beast") @spellIds(33_499)
 struct ShapeOfTheBeast
 {
     enum uint beast = 33_949;
@@ -382,7 +393,7 @@ struct ShapeOfTheBeast
 }
 
 /// Soulbind (36153, Tormented Souls' and Kirin'Var ghosts'): its caster binds the one it strikes (36141, its value).
-@spell("spell_soulbind") @spellIds(36153)
+@spell("spell_soulbind") @spellIds(36_153)
 struct Soulbind
 {
     enum uint bind = 36_141;
@@ -395,7 +406,7 @@ struct Soulbind
 }
 
 /// Storm Blink (39581, a Storm Fury's): its caster blinks to the one its first effect reaches (39582).
-@spell("spell_storm_blink") @spellIds(39581)
+@spell("spell_storm_blink") @spellIds(39_581)
 struct StormBlink
 {
     enum uint blink = 39_582;
@@ -408,7 +419,7 @@ struct StormBlink
 }
 
 /// Dive (37156, Tempest Keep's phoenix-hawks'): the one it strikes is its caster's foe above all (a million threat).
-@spell("spell_tk_dive") @spellIds(37156)
+@spell("spell_tk_dive") @spellIds(37_156)
 struct TkDive
 {
     void on(ref SpellContext it, const ref EffectDamage e)
@@ -420,7 +431,7 @@ struct TkDive
 
 /// Soaring (Blade's Edge's flights: 37910, 37968, 37962, 36812): the cannon's channel (36801) goes as it carries its
 /// flier off; landed, the flier is charged with Zephyrium (37108).
-@spell("spell_soaring") @spellIds(37910, 37968, 37962, 36812)
+@spell("spell_soaring") @spellIds(37_910, 37_968, 37_962, 36_812)
 struct Soaring
 {
     enum uint cannonChannel = 36_801, zephyriumCharged = 37_108;
@@ -444,7 +455,7 @@ struct Soaring
 
 /// Little Red Riding Hood (30753, the Big Bad Wolf's, Karazhan's opera): while it lasts, the Wolf goes only for its
 /// wearer.
-@spell("spell_red_riding_hood_fixate") @spellIds(30753)
+@spell("spell_red_riding_hood_fixate") @spellIds(30_753)
 struct RedRidingHoodFixate
 {
     void on(ref SpellContext it, const ref AuraApplied e)
@@ -461,7 +472,7 @@ struct RedRidingHoodFixate
 }
 
 /// Request Second Mug (47344, Brewfest): the one it asks sends its asker a second mug (Send Second Mug, 47339).
-@spell("spell_request_second_mug") @spellIds(47344)
+@spell("spell_request_second_mug") @spellIds(47_344)
 struct RequestSecondMug
 {
     enum uint sendSecondMug = 47_339;
@@ -475,7 +486,7 @@ struct RequestSecondMug
 
 /// Remote Toy (37027, Master Engineer Telonicus's, the Eye): each tick, one time in five, its bearer is stunned by the
 /// toy (37029).
-@spell("spell_remote_toy_trigger") @spellIds(37027)
+@spell("spell_remote_toy_trigger") @spellIds(37_027)
 struct RemoteToyTrigger
 {
     enum uint toyStun = 37_029;
@@ -488,7 +499,7 @@ struct RemoteToyTrigger
 }
 
 /// Whip Frenzy (29340, Karazhan's stable hands'): a horse whipped already is passed over.
-@spell("spell_whip_frenzy_horses") @spellIds(29340)
+@spell("spell_whip_frenzy_horses") @spellIds(29_340)
 struct WhipFrenzyHorses
 {
     void on(ref SpellContext it, const ref TargetChecked e)
@@ -499,7 +510,7 @@ struct WhipFrenzyHorses
 }
 
 /// Shadow of Death Remove (41999, Teron Gorefiend's at his death): Shadow of Death (40251) goes from each it reaches.
-@spell("spell_shadow_of_death_remove") @spellIds(41999)
+@spell("spell_shadow_of_death_remove") @spellIds(41_999)
 struct ShadowOfDeathRemove
 {
     enum uint shadowOfDeath = 40_251;
@@ -512,7 +523,7 @@ struct ShadowOfDeathRemove
 }
 
 /// Soul Scream (41545, the Essence of Desire's): a player it strikes loses all rage too.
-@spell("spell_soul_scream") @spellIds(41545)
+@spell("spell_soul_scream") @spellIds(41_545)
 struct SoulScream
 {
     void on(ref SpellContext it, const ref EffectDamage e)
@@ -526,7 +537,7 @@ struct SoulScream
  * Spell Absorption (41034, a Shadowmoon Reaver's): its one tick, at its end, burns the mana about it (Chaotic
  * Retribution, 41039) by 2313 for each Chaotic Charge (41033) it took meanwhile; none, nothing.
  */
-@spell("spell_spell_absorption") @spellIds(41034)
+@spell("spell_spell_absorption") @spellIds(41_034)
 struct SpellAbsorption
 {
     enum uint chaoticCharge = 41_033, retribution = 41_039;
@@ -541,7 +552,7 @@ struct SpellAbsorption
 }
 
 /// Spell Fury (46102, a Shadowsword Fury Mage's): its mage casts while it lasts (its DB AI's events 5 and 6).
-@spell("spell_spell_fury") @spellIds(46102)
+@spell("spell_spell_fury") @spellIds(46_102)
 struct SpellFury
 {
     enum uint casterMode = 5, rangeMode = 6;
@@ -559,8 +570,9 @@ struct SpellFury
     }
 }
 
-/// Shadow Pulse Periodic (46086, a Void Sentinel's own): each tick its pulse about it (46087), and 3750 of its own health.
-@spell("spell_shadow_pulse_periodic") @spellIds(46086)
+/// Shadow Pulse Periodic (46086, a Void Sentinel's own): each tick its pulse about it (46087), and 3750 of its own
+/// health.
+@spell("spell_shadow_pulse_periodic") @spellIds(46_086)
 struct ShadowPulsePeriodic
 {
     enum uint pulse = 46_087;
@@ -574,7 +586,7 @@ struct ShadowPulsePeriodic
 
 /// Transform Visual Missile Periodic (46205, M'uru's portals' at his end): each tick one of its two lights at him
 /// (46178, 46208).
-@spell("spell_transform_visual_periodic") @spellIds(46205)
+@spell("spell_transform_visual_periodic") @spellIds(46_205)
 struct TransformVisualPeriodic
 {
     void on(ref SpellContext it, const ref AuraTicked e)

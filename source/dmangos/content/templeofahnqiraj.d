@@ -2,8 +2,8 @@
  * The Temple of Ahn'Qiraj (map 531): the copy's script (its encounters and doors, the Twin Emperors'
  * introduction, Sartura's room, C'Thun's whispers), its area triggers, and the bosses: the Prophet
  * Skeram and his images, the Bug Trio (Lord Kri, Princess Yauj, Vem), Battleguard Sartura, Fankriss the
- * Unyielding, Viscidus and his globs, Princess Huhuran, the Twin Emperors, Ouro and his mounds, the Eye
- * of C'Thun and C'Thun, the Giant Claw Tentacle, and the Anubisath Sentinels and Defenders.
+ * Unyielding, Viscidus and his globs, Princess Huhuran, the Twin Emperors, the Eye of C'Thun and C'Thun (Ouro:
+ * `templeofahnqiraj_ouro`), the Giant Claw Tentacle, and the Anubisath Sentinels and Defenders.
  *
  * In C'Thun's second phase his mouth tentacles seize players and he swallows them: his stomach (its
  * acid, its two Flesh Tentacles whose deaths weaken him, its way out, `at_stomach_cthun`) is here.
@@ -34,57 +34,65 @@ enum Aq40Encounter : ubyte
 /// Creatures and objects of the copy.
 enum : uint
 {
-    npcSkeram = 15263,
-    npcKri = 15511,
-    npcVem = 15544,
-    npcYauj = 15543,
-    npcSartura = 15516,
-    npcVeklor = 15276,
-    npcVeknilash = 15275,
-    npcMastersEye = 15963,
-    npcOuroSpawner = 15957,
-    npcOuro = 15517,
-    npcDirtMound = 15712,
-    npcOuroScarab = 15718,
-    npcViscidus = 15299,
-    npcGlobOfViscidus = 15667,
-    npcEyeOfCthun = 15589,
-    npcCthun = 15727,
-    npcClawTentacle = 15725,
-    npcEyeTentacle = 15726,
-    npcGiantClawTentacle = 15728,
-    npcGiantEyeTentacle = 15334,
-    npcFleshTentacle = 15802,
-    npcWorldTrigger = 15384,
-    npcSpawnOfFankriss = 15630,
-    npcVeknissHatchling = 15962,
-    npcYaujBrood = 15621,
-    npcQirajiScarab = 15316,
-    npcQirajiScorpion = 15317,
+    npcSkeram = 15_263,
+    npcKri = 15_511,
+    npcVem = 15_544,
+    npcYauj = 15_543,
+    npcSartura = 15_516,
+    npcVeklor = 15_276,
+    npcVeknilash = 15_275,
+    npcMastersEye = 15_963,
+    npcOuroSpawner = 15_957,
+    npcOuro = 15_517,
+    npcDirtMound = 15_712,
+    npcOuroScarab = 15_718,
+    npcViscidus = 15_299,
+    npcGlobOfViscidus = 15_667,
+    npcEyeOfCthun = 15_589,
+    npcCthun = 15_727,
+    npcClawTentacle = 15_725,
+    npcEyeTentacle = 15_726,
+    npcGiantClawTentacle = 15_728,
+    npcGiantEyeTentacle = 15_334,
+    npcFleshTentacle = 15_802,
+    npcWorldTrigger = 15_384,
+    npcSpawnOfFankriss = 15_630,
+    npcVeknissHatchling = 15_962,
+    npcYaujBrood = 15_621,
+    npcQirajiScarab = 15_316,
+    npcQirajiScorpion = 15_317,
 
-    goSkeramGate = 180636,
-    goTwinsEnterDoor = 180634,
-    goTwinsExitDoor = 180635,
+    goSkeramGate = 180_636,
+    goTwinsEnterDoor = 180_634,
+    goTwinsExitDoor = 180_635,
 }
 
 /// What scripts of the copy say to each other, beyond the encounters' states (ids 0 .. 9).
 struct Aq40Signal
 {
-    enum Tag royalDown = tag!"templeofahnqiraj.royal_down"; /// the copy to the Bug Trio: one of them fell (`value`: how many have)
-    enum Tag image = tag!"templeofahnqiraj.image"; /// Skeram to an image: you are one (`value`: its health in tenths of a percent)
+    /// the copy to the Bug Trio: one of them fell (`value`: how many have)
+    enum Tag royalDown = tag!"templeofahnqiraj.royal_down";
+    /// Skeram to an image: you are one (`value`: its health in tenths of a percent)
+    enum Tag image = tag!"templeofahnqiraj.image";
     enum Tag teleport = tag!"templeofahnqiraj.teleport"; /// Skeram to an image: blink to place `value`
     enum Tag twinHealth = tag!"templeofahnqiraj.twin_health"; /// a twin to the other: our health is now `value` percent
     enum Tag twinSwap = tag!"templeofahnqiraj.twin_swap"; /// Vek'lor to Vek'nilash: to where I stand
     enum Tag twinDied = tag!"templeofahnqiraj.twin_died"; /// a twin to the other: I die; you too
-    enum Tag sentinelAbility = tag!"templeofahnqiraj.sentinel_ability"; /// a sentinel to another: your ability (`value`), or (dying) one more
+    /// a sentinel to another: your ability (`value`), or (dying) one more
+    enum Tag sentinelAbility = tag!"templeofahnqiraj.sentinel_ability";
     enum Tag eyeDown = tag!"templeofahnqiraj.eye_down"; /// the Eye of C'Thun to C'Thun: the second phase
     enum Tag ouroGone = tag!"templeofahnqiraj.ouro_gone"; /// Ouro to the spawner: wake again (the fight failed)
     enum Tag cthunWhisper = tag!"templeofahnqiraj.cthun_whisper"; /// the copy's tick: C'Thun whispers
-    enum Tag saveCthun = tag!"templeofahnqiraj.save_cthun"; /// the Eye or C'Thun to the copy: a phase, a timer or the stomach changed (checkpoint me)
-    enum Tag resumeCthun = tag!"templeofahnqiraj.resume_cthun"; /// the copy to C'Thun: a player is back after a recovery
-    enum Tag stomachPlayer = tag!"templeofahnqiraj.stomach_player"; /// the copy to C'Thun: a player came back in the stomach (`value`: their guid)
-    enum Tag leftStomach = tag!"templeofahnqiraj.left_stomach"; /// the stomach's way out to the copy: someone climbed out
-    enum Tag saveOuro = tag!"templeofahnqiraj.save_ouro"; /// Ouro to the copy: his phase or timers changed (checkpoint me)
+    /// the Eye or C'Thun to the copy: a phase, a timer or the stomach changed (checkpoint me)
+    enum Tag saveCthun = tag!"templeofahnqiraj.save_cthun";
+    /// the copy to C'Thun: a player is back after a recovery
+    enum Tag resumeCthun = tag!"templeofahnqiraj.resume_cthun";
+    /// the copy to C'Thun: a player came back in the stomach (`value`: their guid)
+    enum Tag stomachPlayer = tag!"templeofahnqiraj.stomach_player";
+    /// the stomach's way out to the copy: someone climbed out
+    enum Tag leftStomach = tag!"templeofahnqiraj.left_stomach";
+    /// Ouro to the copy: his phase or timers changed (checkpoint me)
+    enum Tag saveOuro = tag!"templeofahnqiraj.save_ouro";
 }
 
 private enum uint triggerTwinEmperors = 4047, triggerSartura = 4052;
@@ -93,7 +101,7 @@ private enum uint triggerTwinEmperors = 4047, triggerSartura = 4052;
 private enum uint cthunResetEvent = 9738;
 
 /// What every boss of the copy shares: its encounter under way, failed (home again), done.
-private enum encounterOf(string which) = `
+package enum encounterOf(string which) = `
     void on(ref CreatureContext me, const ref EnteredCombat e)
     {
         me.signalDungeon(` ~ which ~ `, EncounterState.inProgress);
@@ -268,8 +276,8 @@ struct TempleOfAhnQiraj
     /**
      * The Bug Trio's encounter in `state`. While it is under way those of them living are saved with the copy, so that
      * a worker's crash resumes the fight with the same ones (`Restored`): those devoured are not, and stay away. The
-     * fight's count of the fallen starts from those away already (devoured in a fight before a wipe), so that the last
-     * one standing still dies.
+     * fight's count of the fallen starts from those away already, so that the last one standing still dies; after a
+     * wipe those devoured come back for the next try.
      */
     private void setTrio(ref InstanceContext copy, EncounterState state, EntityRef from = EntityRef.init)
     {
@@ -294,7 +302,11 @@ struct TempleOfAhnQiraj
             trioDevoured = 0;
             foreach (royal; trio)
                 if (royal)
+                {
                     copy.releaseCheckpointActor(royal);
+                    if (state == EncounterState.failed && !copy.alive(royal))
+                        copy.respawnCreature(royal);
+                }
             foreach (brood; trioBrood) // the fight over, its brood goes with it
             {
                 copy.releaseCheckpointActor(brood);
@@ -887,12 +899,13 @@ struct Skeram
         const share = e.after < 25 ? 500 : e.after < 50 ? 200 : 100; // of his health, in tenths of a percent
         foreach (ref image; images)
         {
-            image = me.summon(npcSkeram, me.location, 0, me.selectTarget(Pick.random));
-            if (image)
+            image = me.summon(npcSkeram, me.location);
+            if (image) // told before it fights: no line or blinks of its own
                 me.signal(image, Aq40Signal.image, share * e.after / 100);
+            me.attack(image, me.selectTarget(Pick.random));
         }
-        me.melee(false);
-        me.combatMovement(false);
+        me.melee(on: false);
+        me.combatMovement(on: false);
         steps.after(Step.initImages, 1500.msecs);
     }
 
@@ -911,8 +924,8 @@ struct Skeram
     {
         me.teleport(at);
         me.resetThreat();
-        me.melee(false);
-        me.combatMovement(false);
+        me.melee(on: false);
+        me.combatMovement(on: false);
         steps.after(Step.blinkDelay, 2.seconds);
     }
 
@@ -932,8 +945,7 @@ struct Skeram
         {
         case Step.explosion:
             // Only when enough stand beside him (one in ten of the raid, and one more).
-            EntityRef[40] near;
-            EntityRef[40] all;
+            EntityRef[40] near, all;
             const raid = me.playersNear(200, all[]);
             if (me.playersNear(6, near[]) >= raid / 10 + 1 && me.castSelf(arcaneExplosion) == ActionResult.ok)
                 steps.after(step, between(me, 8000, 18_000));
@@ -958,8 +970,8 @@ struct Skeram
             steps.after(step, next.msecs);
             break;
         case Step.blinkDelay:
-            me.melee(true);
-            me.combatMovement(true);
+            me.melee(on: true);
+            me.combatMovement(on: true);
             if (const target = me.selectTarget(Pick.random))
                 me.attack(target);
             break;
@@ -985,7 +997,7 @@ struct Skeram
     {
         steps.clear();
         if (isImage)
-            return me.despawn(1);
+            return me.suppressBodyLoot(); // his loot is his alone
         me.say(sayDeath);
         despawnImages(me);
         me.signalDungeon(Aq40Encounter.skeram, EncounterState.done);
@@ -1010,11 +1022,11 @@ private mixin template Royalty()
         me.signalDungeon(Aq40Encounter.bugTrio, EncounterState.special);
         me.say(emoteConsumed);
         me.standState(StandState.dead);
-        me.melee(false);
-        me.combatMovement(false);
-        me.unitFlags(UnitFlag.uninteractible, true);
+        me.melee(on: false);
+        me.combatMovement(on: false);
+        me.unitFlags(UnitFlag.uninteractible, set: true);
         deathAbility(me);
-        me.castSelf(bloodyDeath, true);
+        me.castSelf(bloodyDeath, triggered: true);
         me.despawn(3000);
     }
 
@@ -1032,9 +1044,9 @@ private mixin template Royalty()
         if (e.value >= 2)
         {
             last = true;
-            me.deathPrevention(false);
+            me.deathPrevention(on: false);
         }
-        me.castSelf(fullHeal, true);
+        me.castSelf(fullHeal, triggered: true);
     }
 
     private void royalDamaged(ref CreatureContext me, const ref Damaged e)
@@ -1046,13 +1058,14 @@ private mixin template Royalty()
 
     private void royalReset(ref CreatureContext me)
     {
+        steps.clear();
         consumed = last = false;
-        me.deathPrevention(true);
+        me.deathPrevention(on: true);
         me.standState(StandState.stand);
-        me.melee(true);
-        me.combatMovement(true);
-        me.unitFlags(UnitFlag.uninteractible, false);
-        me.castSelf(despawnBrood, true);
+        me.melee(on: true);
+        me.combatMovement(on: true);
+        me.unitFlags(UnitFlag.uninteractible, set: false);
+        me.castSelf(despawnBrood, triggered: true);
         me.signalDungeon(Aq40Encounter.bugTrio, EncounterState.failed);
     }
 
@@ -1075,18 +1088,14 @@ struct Kri
     enum Step : ubyte { cleave, volley, thrash }
     Schedule!Step steps;
 
-    void deathAbility(ref CreatureContext me) { me.castSelf(summonCloud, true); }
+    void deathAbility(ref CreatureContext me) { me.castSelf(summonCloud, triggered: true); }
 
-    void on(ref CreatureContext me, const ref Spawned e) { me.deathPrevention(true); }
+    void on(ref CreatureContext me, const ref Spawned e) { me.deathPrevention(on: true); }
     void on(ref CreatureContext me, const ref Signal e) { royalSignal(me, e); }
     void on(ref CreatureContext me, const ref Damaged e) { royalDamaged(me, e); }
     void on(ref CreatureContext me, const ref Died e) { royalDied(me, e); }
 
-    void on(ref CreatureContext me, const ref Reset e)
-    {
-        steps.clear();
-        royalReset(me);
-    }
+    void on(ref CreatureContext me, const ref Reset e) { royalReset(me); }
 
     void on(ref CreatureContext me, const ref EnteredCombat e)
     {
@@ -1122,18 +1131,14 @@ struct Vem
     enum Step : ubyte { charge, knockAway, knockdown }
     Schedule!Step steps;
 
-    void deathAbility(ref CreatureContext me) { me.castSelf(vengeance, true); }
+    void deathAbility(ref CreatureContext me) { me.castSelf(vengeance, triggered: true); }
 
-    void on(ref CreatureContext me, const ref Spawned e) { me.deathPrevention(true); }
+    void on(ref CreatureContext me, const ref Spawned e) { me.deathPrevention(on: true); }
     void on(ref CreatureContext me, const ref Signal e) { royalSignal(me, e); }
     void on(ref CreatureContext me, const ref Damaged e) { royalDamaged(me, e); }
     void on(ref CreatureContext me, const ref Died e) { royalDied(me, e); }
 
-    void on(ref CreatureContext me, const ref Reset e)
-    {
-        steps.clear();
-        royalReset(me);
-    }
+    void on(ref CreatureContext me, const ref Reset e) { royalReset(me); }
 
     void on(ref CreatureContext me, const ref EnteredCombat e)
     {
@@ -1149,7 +1154,8 @@ struct Vem
         {
         case Step.charge:
             const target = me.selectTarget(Pick.random, PickFilter.player | PickFilter.notInMelee);
-            steps.after(step, target && me.castSpell(charge, target) == ActionResult.ok ? between(me, 8000, 16_000) : retry);
+            steps.after(step, target && me.castSpell(charge, target) == ActionResult.ok ? between(me, 8000, 16_000)
+                : retry);
             break;
         case Step.knockAway:
             steps.after(step, me.castSpell(knockAway) == ActionResult.ok ? between(me, 10_000, 20_000) : retry);
@@ -1177,16 +1183,12 @@ struct Yauj
             me.summon(npcYaujBrood, me.location, 0, me.selectTarget(Pick.random, PickFilter.player));
     }
 
-    void on(ref CreatureContext me, const ref Spawned e) { me.deathPrevention(true); }
+    void on(ref CreatureContext me, const ref Spawned e) { me.deathPrevention(on: true); }
     void on(ref CreatureContext me, const ref Signal e) { royalSignal(me, e); }
     void on(ref CreatureContext me, const ref Damaged e) { royalDamaged(me, e); }
     void on(ref CreatureContext me, const ref Died e) { royalDied(me, e); }
 
-    void on(ref CreatureContext me, const ref Reset e)
-    {
-        steps.clear();
-        royalReset(me);
-    }
+    void on(ref CreatureContext me, const ref Reset e) { royalReset(me); }
 
     void on(ref CreatureContext me, const ref EnteredCombat e)
     {
@@ -1327,10 +1329,14 @@ struct Fankriss
     {
         foreach (ref s; spawns)
             if (!s)
-            {
-                s = made;
-                return;
-            }
+                return cast(void)(s = made);
+    }
+
+    void on(ref CreatureContext me, const ref SummonedDied e)
+    {
+        foreach (ref s; spawns)
+            if (s == e.summoned)
+                s = EntityRef.init;
     }
 
     void on(ref CreatureContext me, Step step)
@@ -1396,7 +1402,6 @@ struct Viscidus
         freeze = 25_937,
         explode = 25_938,
         membrane = 25_994,
-        invisSelf = 25_905,
     }
     enum ushort hitsSlow = 100, hitsSlowMore = 150, hitsFreeze = 200, hitsCrack = 50, hitsShatter = 100,
         hitsExplode = 150;
@@ -1415,7 +1420,7 @@ struct Viscidus
     void engaged(ref CreatureContext me, const ref EnteredCombat e)
     {
         if (!me.hasAura(me.self, membrane))
-            me.castSelf(membrane, true);
+            me.castSelf(membrane, triggered: true);
         steps.after(Step.toxin, 30.seconds);
         steps.after(Step.shock, between(me, 7000, 12_000));
         steps.after(Step.volley, between(me, 10_000, 15_000));
@@ -1425,9 +1430,9 @@ struct Viscidus
     {
         phase = Phase.normal;
         hits = 0;
-        me.unitFlags(UnitFlag.uninteractible, false);
-        me.rooted(false);
-        me.melee(true);
+        me.unitFlags(UnitFlag.uninteractible, set: false);
+        me.rooted(on: false);
+        me.melee(on: true);
         foreach (ref g; globs)
             if (g)
             {
@@ -1444,27 +1449,26 @@ struct Viscidus
         if (phase == Phase.normal && hits >= hitsSlow)
         {
             phase = Phase.slowed;
-            me.castSelf(slowed, true);
+            me.castSelf(slowed, triggered: true);
             me.say(emoteSlow);
         }
         else if (phase == Phase.slowed && hits >= hitsSlowMore)
         {
             phase = Phase.slowedMore;
-            me.castSelf(slowedMore, true);
+            me.castSelf(slowedMore, triggered: true);
             me.say(emoteFreeze);
         }
         else if (phase == Phase.slowedMore && hits >= hitsFreeze)
         {
             phase = Phase.frozen;
             hits = 0;
-            me.castSelf(freeze, true);
+            me.castSelf(freeze, triggered: true);
             me.say(emoteFrozen);
             steps.after(Step.thaw, 15.seconds);
         }
     }
 
-    /// A glob slain does not come back to him. (Summoned to go when dead, a slain glob leaves the map at once, and
-    /// `alive` of a creature not here says yes: without this he waited for his slain globs for ever.)
+    /// A glob slain does not come back to him.
     void on(ref CreatureContext me, const ref SummonedDied e)
     {
         foreach (ref g; globs)
@@ -1491,11 +1495,11 @@ struct Viscidus
         phase = Phase.exploded;
         steps.cancel(Step.thaw);
         me.say(emoteExplode);
-        me.castSelf(explode, true);
+        me.castSelf(explode, triggered: true);
         me.removeAura(me.self, freeze);
-        me.unitFlags(UnitFlag.uninteractible, true);
-        me.melee(false);
-        me.rooted(true);
+        me.unitFlags(UnitFlag.uninteractible, set: true);
+        me.melee(on: false);
+        me.rooted(on: true);
         me.resetThreat();
         globsOut = cast(ubyte)(health / 5);
         globsBack = 0;
@@ -1545,14 +1549,8 @@ struct Viscidus
             foreach (ref g; globs)
                 if (g)
                 {
-                    if (!me.alive(g))
-                    {
-                        g = EntityRef.init;
-                        continue;
-                    }
-                    // Not here (and so `alive`): a summon lost with a worker's crash, which he waited on for good. Not
-                    // slain (its death would have freed its place), it rejoins him.
-                    if (me.distanceTo(g) < 4 || me.distanceTo(g) == float.infinity)
+                    // Not here: lost with a worker's crash. Not slain (its death frees its place), it rejoins him.
+                    if (!me.alive(g) || me.distanceTo(g) < 4)
                     {
                         ++globsBack;
                         me.despawn(g);
@@ -1572,9 +1570,9 @@ struct Viscidus
             phase = Phase.normal;
             hits = 0;
             me.setHealthPercent(globsBack * 5);
-            me.unitFlags(UnitFlag.uninteractible, false);
-            me.rooted(false);
-            me.melee(true);
+            me.unitFlags(UnitFlag.uninteractible, set: false);
+            me.rooted(on: false);
+            me.melee(on: true);
             me.removeAura(me.self, slowed);
             me.removeAura(me.self, slowedMore);
             me.zoneCombat();
@@ -1643,7 +1641,8 @@ struct Huhuran
             break;
         case Step.poison:
             const target = me.selectTarget(Pick.random, PickFilter.player);
-            steps.after(step, target && me.castSpell(noxiousPoison, target) == ActionResult.ok ? between(me, 12_000, 24_000) : retry);
+            steps.after(step, target && me.castSpell(noxiousPoison, target) == ActionResult.ok
+                ? between(me, 12_000, 24_000) : retry);
             break;
         case Step.wyvern:
             steps.after(step, me.castSelf(wyvernSting) == ActionResult.ok ? between(me, 25_000, 35_000) : retry);
@@ -1715,10 +1714,10 @@ private mixin template Emperor(uint twin, uint bugSpell)
     private void stunned(ref CreatureContext me)
     {
         me.resetThreat();
-        me.castSelf(twinTeleportVisual, true);
-        me.castSelf(twinTeleportStun, true);
-        me.melee(false);
-        me.combatMovement(false);
+        me.castSelf(twinTeleportVisual, triggered: true);
+        me.castSelf(twinTeleportStun, triggered: true);
+        me.melee(on: false);
+        me.combatMovement(on: false);
         steps.after(Step.teleportDelay, 2.seconds);
     }
 
@@ -1746,7 +1745,7 @@ private mixin template Emperor(uint twin, uint bugSpell)
             break;
         case Step.teleportDelay:
             me.melee(meleeFighter);
-            me.combatMovement(true);
+            me.combatMovement(on: true);
             if (const target = me.selectTarget(Pick.nearest))
                 me.attack(target);
             break;
@@ -1767,7 +1766,7 @@ private mixin template Emperor(uint twin, uint bugSpell)
         steps.clear();
         dying = false;
         me.melee(meleeFighter);
-        me.combatMovement(true);
+        me.combatMovement(on: true);
         me.signalDungeon(Aq40Encounter.twins, EncounterState.failed);
     }
 
@@ -1796,7 +1795,7 @@ struct Veknilash
     void on(ref CreatureContext me, const ref Spawned e)
     {
         if (!me.hasAura(me.self, doubleAttack))
-            me.castSelf(doubleAttack, true);
+            me.castSelf(doubleAttack, triggered: true);
     }
 
     void on(ref CreatureContext me, const ref EnteredCombat e)
@@ -1825,7 +1824,8 @@ struct Veknilash
         {
         case Step.uppercut:
             const target = me.selectTarget(Pick.random, PickFilter.inMelee);
-            steps.after(step, target && me.castSpell(uppercut, target) == ActionResult.ok ? between(me, 15_000, 30_000) : retry);
+            steps.after(step, target && me.castSpell(uppercut, target) == ActionResult.ok ? between(me, 15_000, 30_000)
+                : retry);
             break;
         case Step.unbalancing:
             steps.after(step, me.castSpell(unbalancingStrike) == ActionResult.ok ? between(me, 8000, 20_000) : retry);
@@ -1847,13 +1847,13 @@ struct Veklor
     enum : uint { shadowBolt = 26_006, blizzard = 26_607, arcaneBurst = 568, berserkSpell = 27_897 }
     enum bool meleeFighter = false;
     enum Step : ubyte { berserk, bugAbility, teleportDelay, healCheck, shadowBolt, blizzard, arcaneBurst, swap }
-    Schedule!(Step, 10) steps;
+    Schedule!Step steps;
 
     mixin Emperor!(npcVeknilash, 804);
 
     void on(ref CreatureContext me, const ref Spawned e)
     {
-        me.melee(false);
+        me.melee(on: false);
     }
 
     void on(ref CreatureContext me, const ref EnteredCombat e)
@@ -1887,7 +1887,8 @@ struct Veklor
             break;
         case Step.blizzard:
             const target = me.selectTarget(Pick.random, PickFilter.player);
-            steps.after(step, target && me.castSpell(blizzard, target) == ActionResult.ok ? between(me, 15_000, 30_000) : retry);
+            steps.after(step, target && me.castSpell(blizzard, target) == ActionResult.ok ? between(me, 15_000, 30_000)
+                : retry);
             break;
         case Step.arcaneBurst:
             if (me.selectTarget(Pick.topThreat, PickFilter.player | PickFilter.inMelee)
@@ -1915,311 +1916,6 @@ struct Veklor
 }
 
 /**
- * Ouro: comes out of the sand where his spawner is disturbed; Sweep, Sand Blast (forgetting those hit),
- * boulders at those out of reach; every ninety seconds (or when nobody stands by him) he burrows, mounds
- * of dirt chasing his foes, and surfaces under one of them; berserk below a fifth.
- */
-@creature("boss_ouro")
-struct Ouro
-{
-    enum : uint
-    {
-        doubleAttack = 18_941,
-        sweep = 26_103,
-        sandBlast = 26_102,
-        boulder = 26_616,
-        berserk = 26_615,
-        birth = 26_586,
-        groundRupture = 26_100,
-        submergeVisual = 26_063,
-    }
-    enum Step : ubyte { emerge, attack, submerge, boulder, sandBlast, sweep, doubleAttack, noMelee, resurface }
-    Schedule!(Step, 10) steps;
-    bool enraged, under;
-    byte rangeChecks = -1;
-    ubyte noMeleeCount;
-    EntityRef[5] mounds;
-
-    void on(ref CreatureContext me, const ref Spawned e)
-    {
-        me.rooted(true);
-        me.combatMovement(false);
-        me.melee(false);
-        steps.after(Step.emerge, 300.msecs); // before his fight begins: the copy saves him with it
-        me.zoneCombat();
-    }
-
-    /// The copy saves him with his fight, as his phase or his timers change (a worker's crash resumes him there).
-    private void checkpointMe(ref CreatureContext me)
-    {
-        me.signalDungeon(Aq40Signal.saveOuro);
-    }
-
-    void on(ref CreatureContext me, const ref EnteredCombat e)
-    {
-        me.signalDungeon(Aq40Encounter.ouro, EncounterState.inProgress);
-    }
-
-    private void fightSteps(ref CreatureContext me)
-    {
-        steps.after(Step.submerge, 90.seconds);
-        steps.after(Step.sandBlast, 25.seconds);
-        steps.after(Step.sweep, 20.seconds);
-        steps.after(Step.doubleAttack, between(me, 1000, 10_000));
-        steps.after(Step.noMelee, 2.seconds);
-        steps.after(Step.boulder, 1.seconds);
-    }
-
-    void on(ref CreatureContext me, const ref Damaged e)
-    {
-        if (!enraged && e.after < 20 && me.castSelf(berserk) == ActionResult.ok)
-        {
-            enraged = true;
-            steps.cancel(Step.submerge);
-            steps.cancel(Step.noMelee);
-            checkpointMe(me);
-        }
-    }
-
-    /// Down into the sand: his mounds chase his foes; he comes up under one of them.
-    private void burrow(ref CreatureContext me)
-    {
-        if (me.castSelf(submergeVisual) != ActionResult.ok)
-            return;
-        under = true;
-        me.melee(false);
-        me.unitFlags(UnitFlag.uninteractible, true);
-        foreach (s; [Step.submerge, Step.noMelee, Step.sandBlast, Step.sweep, Step.boulder])
-            steps.cancel(s);
-        foreach (ref m; mounds)
-            m = me.summon(npcDirtMound, me.location, 30_000, me.selectTarget(Pick.random, PickFilter.player));
-        steps.after(Step.resurface, 30.seconds);
-        checkpointMe(me);
-    }
-
-    void on(ref CreatureContext me, Step step)
-    {
-        final switch (step)
-        {
-        case Step.emerge:
-            me.castSelf(birth);
-            steps.after(Step.attack, 4.seconds);
-            checkpointMe(me);
-            break;
-        case Step.attack:
-            me.melee(true);
-            me.unitFlags(UnitFlag.uninteractible, false);
-            if (const target = me.selectTarget(Pick.nearest))
-            {
-                me.attack(target);
-                me.castSpell(groundRupture, target);
-            }
-            fightSteps(me);
-            checkpointMe(me);
-            break;
-        case Step.resurface:
-            // Up under one of those his mounds chased.
-            under = false;
-            foreach (ref m; mounds)
-                if (m)
-                {
-                    me.despawn(m);
-                    m = EntityRef.init;
-                }
-            if (const prey = me.selectTarget(Pick.random, PickFilter.player))
-                me.teleport(where(me, prey));
-            me.resetThreat();
-            steps.after(Step.emerge, 0.msecs);
-            checkpointMe(me);
-            break;
-        case Step.submerge:
-            burrow(me);
-            break;
-        case Step.sandBlast:
-            if (me.castSelf(sandBlast) == ActionResult.ok)
-            {
-                if (const v = me.victim)
-                    me.modifyThreat(v, -100);
-                steps.after(step, 25.seconds);
-            }
-            else
-                steps.after(step, retry);
-            break;
-        case Step.sweep:
-            steps.after(step, me.castSelf(sweep) == ActionResult.ok ? 20.seconds : retry);
-            break;
-        case Step.doubleAttack:
-            steps.after(step, me.castSelf(doubleAttack) == ActionResult.ok ? between(me, 7000, 13_000) : retry);
-            break;
-        case Step.boulder:
-            uint next = 500;
-            if (me.selectTarget(Pick.topThreat, PickFilter.inMelee))
-                rangeChecks = -1;
-            else if (++rangeChecks > 1)
-                if (const target = me.selectTarget(Pick.random, PickFilter.player))
-                    if (me.castSpell(boulder, target) == ActionResult.ok)
-                        next = 2500;
-            steps.after(step, next.msecs);
-            break;
-        case Step.noMelee:
-            if (me.selectTarget(Pick.topThreat, PickFilter.inMelee))
-                noMeleeCount = 0;
-            else if (++noMeleeCount >= 10)
-            {
-                noMeleeCount = 0;
-                burrow(me);
-                break;
-            }
-            steps.after(step, 1.seconds);
-            break;
-        }
-    }
-
-    void on(ref CreatureContext me, const ref Reset e)
-    {
-        steps.clear();
-        foreach (ref m; mounds)
-            if (m)
-            {
-                me.despawn(m);
-                m = EntityRef.init;
-            }
-        me.signalDungeon(Aq40Encounter.ouro, EncounterState.failed);
-        EntityRef[1] spawner;
-        if (me.creaturesNearby(npcOuroSpawner, 100, spawner[]))
-            me.signal(spawner[0], Aq40Signal.ouroGone);
-        me.despawn();
-    }
-
-    void on(ref CreatureContext me, const ref Died e)
-    {
-        steps.clear();
-        me.signalDungeon(Aq40Encounter.ouro, EncounterState.done);
-    }
-}
-
-/// The Ouro Spawner: the sand where Ouro sleeps. Disturbed, it brings him up and is still while he lives.
-@creature("npc_ouro_spawner")
-struct OuroSpawner
-{
-    enum uint dirtmoundPassive = 26_092;
-    bool summoned;
-
-    void on(ref CreatureContext me, const ref Spawned e)
-    {
-        me.combatMovement(false);
-        me.melee(false);
-    }
-
-    /// A living player within 50 yards disturbs the sand (CMaNGOS's `MoveInLineOfSight`): the world data makes
-    /// it one no player can strike, so coming near is the only way to begin his fight.
-    void on(ref CreatureContext me, const ref UnitInSight e)
-    {
-        if (e.unit.isPlayer && me.alive(e.unit) && me.distanceTo(e.unit) <= 50)
-            wake(me);
-    }
-
-    void on(ref CreatureContext me, const ref EnteredCombat e)
-    {
-        wake(me);
-    }
-
-    private void wake(ref CreatureContext me)
-    {
-        if (summoned || me.askDungeon(Aq40Encounter.ouro) == EncounterState.done)
-            return;
-        summoned = true;
-        me.summon(npcOuro, me.location);
-        me.reactState(Reaction.passive);
-        me.unitFlags(UnitFlag.uninteractible, true);
-        me.evade();
-    }
-
-    void on(ref CreatureContext me, const ref Signal e)
-    {
-        if (e.id != Aq40Signal.ouroGone)
-            return;
-        summoned = false;
-        me.reactState(Reaction.aggressive);
-        me.unitFlags(UnitFlag.uninteractible, false);
-    }
-}
-
-/// A Dirt Mound of Ouro's: chases one player after another while he is under the sand.
-@creature("npc_ouro_mound")
-struct OuroMound
-{
-    enum uint dirtmoundPassive = 26_092;
-    enum Step : ubyte { pick }
-    Schedule!Step steps;
-
-    void on(ref CreatureContext me, const ref Spawned e)
-    {
-        if (!me.hasAura(me.self, dirtmoundPassive))
-            me.castSelf(dirtmoundPassive, true);
-        steps.after(Step.pick, 1.seconds);
-    }
-
-    void on(ref CreatureContext me, Step step)
-    {
-        me.zoneCombat();
-        me.resetThreat();
-        if (const target = me.selectTarget(Pick.random, PickFilter.player))
-        {
-            me.addThreat(target, 1_000_000);
-            me.attack(target);
-        }
-        steps.after(step, between(me, 5000, 10_000));
-    }
-
-    void on(ref CreatureContext me, const ref Evaded e)
-    {
-        me.despawn(1000);
-    }
-}
-
-/// An Ouro Scarab: waits a moment, then goes for someone at random.
-@creature("npc_ouro_scarab")
-struct OuroScarab
-{
-    enum Step : ubyte { attack }
-    Schedule!Step steps;
-
-    void on(ref CreatureContext me, const ref Spawned e)
-    {
-        me.reactState(Reaction.defensive);
-        steps.after(Step.attack, 4.seconds);
-    }
-
-    void on(ref CreatureContext me, Step step)
-    {
-        me.reactState(Reaction.aggressive);
-        me.zoneCombat();
-        if (const target = me.selectTarget(Pick.random))
-        {
-            me.addThreat(target, 1_000_000);
-            me.attack(target);
-        }
-    }
-
-    void on(ref CreatureContext me, const ref Evaded e)
-    {
-        me.despawn(1000);
-    }
-}
-
-/// The Ouro Trigger: still and passive (Ouro's resurfacing is his own script's here).
-@creature("npc_ouro_trigger")
-struct OuroTrigger
-{
-    void on(ref CreatureContext me, const ref Spawned e)
-    {
-        me.reactState(Reaction.passive);
-        me.combatMovement(false);
-    }
-}
-
-/**
  * The Eye of C'Thun: Eye Beam at random foes, and every so often it turns red and sweeps its Dark Glare
  * round the room; claw tentacles rise under players and eye tentacles ring the room. When it dies,
  * C'Thun himself rises.
@@ -2236,7 +1932,7 @@ struct EyeOfCthun
     void on(ref CreatureContext me, const ref EnteredCombat e)
     {
         me.signalDungeon(Aq40Encounter.cthun, EncounterState.inProgress);
-        me.combatMovement(false);
+        me.combatMovement(on: false);
         me.zoneCombat();
         initialBeams = 0;
         steps.after(Step.beam, 1.msecs);
@@ -2263,14 +1959,15 @@ struct EyeOfCthun
                 break;
             }
             const target = me.selectTarget(Pick.random, PickFilter.player);
-            steps.after(step, target && me.castSpell(eyeBeam, target) == ActionResult.ok ? between(me, 3000, 5000) : retry);
+            steps.after(step, target && me.castSpell(eyeBeam, target) == ActionResult.ok ? between(me, 3000, 5000)
+                : retry);
             break;
         case Step.glare:
             // Red: it turns to someone and sweeps the room.
             if (const target = me.selectTarget(Pick.random, PickFilter.player))
                 me.face(target);
-            me.castSelf(rotateTrigger, true);
-            me.castSelf(darkGlare, true);
+            me.castSelf(rotateTrigger, triggered: true);
+            me.castSelf(darkGlare, triggered: true);
             glaring = true;
             steps.after(Step.endGlare, 40.seconds);
             steps.after(step, 80.seconds);
@@ -2344,7 +2041,8 @@ private void despawnTentacles(ref CreatureContext me)
 struct Cthun
 {
     enum int emoteWeakened = 11_476; /// broadcast text
-    enum : uint { carapace = 26_156, transform = 26_232, vulnerable = 26_235, mouthTentacle = 26_332, digestiveAcid = 26_476 }
+    enum : uint { carapace = 26_156, transform = 26_232, vulnerable = 26_235, mouthTentacle = 26_332,
+        digestiveAcid = 26_476 }
     /// Where the swallowed land (Digestive Acid's teleport), and where those climbing out come up.
     static immutable Location stomach = Location(-8563.56f, 2040.69f, -97.0f, 4.9426f);
     static immutable Location stomachExit = Location(-8576.06f, 1985.8359f, 100.22033f, 6.108652f);
@@ -2367,9 +2065,9 @@ struct Cthun
 
     void on(ref CreatureContext me, const ref Spawned e)
     {
-        me.combatMovement(false);
+        me.combatMovement(on: false);
         me.reactState(Reaction.passive);
-        me.unitFlags(UnitFlag.uninteractible, true);
+        me.unitFlags(UnitFlag.uninteractible, set: true);
     }
 
     void on(ref CreatureContext me, const ref Signal e)
@@ -2425,11 +2123,18 @@ struct Cthun
         {
         case Step.emerge:
             risen = true;
-            me.castSelf(transform, true);
-            me.castSelf(carapace, true);
-            me.unitFlags(UnitFlag.uninteractible, false);
+            me.castSelf(transform, triggered: true);
+            me.castSelf(carapace, triggered: true);
+            me.unitFlags(UnitFlag.uninteractible, set: false);
             me.reactState(Reaction.aggressive);
             me.zoneCombat();
+            if (!me.selectTarget(Pick.topThreat)) // nobody outlived his Eye
+            {
+                foreach (aura; [transform, carapace])
+                    me.removeAura(me.self, aura);
+                giveUp(me);
+                break;
+            }
             startTentacles(me);
             steps.every(Step.acid, 5.seconds);
             me.signalDungeon(Aq40Signal.saveCthun);
@@ -2437,7 +2142,8 @@ struct Cthun
         case Step.giantClaw, Step.giantEye:
             if (const target = me.selectTarget(Pick.random, PickFilter.player))
                 if (!swallowedAlready(target))
-                    me.summon(step == Step.giantClaw ? npcGiantClawTentacle : npcGiantEyeTentacle, where(me, target), 0, target);
+                    me.summon(step == Step.giantClaw ? npcGiantClawTentacle : npcGiantEyeTentacle, where(me, target), 0,
+                        target);
             steps.after(step, 60.seconds);
             break;
         case Step.eyeTentacles:
@@ -2451,7 +2157,7 @@ struct Cthun
                 const target = me.selectTarget(Pick.random, PickFilter.player);
                 if (!target || swallowedAlready(target) || target == seized)
                     continue;
-                me.castSpell(mouthTentacle, target, true);
+                me.castSpell(mouthTentacle, target, triggered: true);
                 seized = target;
                 steps.after(Step.swallow, 4.seconds);
                 break;
@@ -2492,7 +2198,7 @@ struct Cthun
                     changed = true;
                 }
                 else
-                    me.castSpell(digestiveAcid, who, true);
+                    me.castSpell(digestiveAcid, who, triggered: true);
             }
             if (changed)
                 me.signalDungeon(Aq40Signal.saveCthun);
@@ -2500,14 +2206,16 @@ struct Cthun
         case Step.weakenedEnd:
             weakened = false;
             me.removeAura(me.self, vulnerable);
-            me.castSelf(carapace, true);
+            me.castSelf(carapace, triggered: true);
             startTentacles(me);
             me.signalDungeon(Aq40Signal.saveCthun);
             break;
         }
     }
 
-    void on(ref CreatureContext me, const ref Evaded e)
+    void on(ref CreatureContext me, const ref Evaded e) { giveUp(me); }
+
+    private void giveUp(ref CreatureContext me)
     {
         steps.clear();
         risen = weakened = false;
@@ -2522,7 +2230,7 @@ struct Cthun
         seized = EntityRef.init;
         me.signalDungeon(Aq40Encounter.cthun, EncounterState.failed);
         me.reactState(Reaction.passive);
-        me.unitFlags(UnitFlag.uninteractible, true);
+        me.unitFlags(UnitFlag.uninteractible, set: true);
     }
 
     void on(ref CreatureContext me, const ref Died e)
@@ -2560,7 +2268,7 @@ struct Cthun
         weakened = true;
         me.sayText(emoteWeakened);
         me.removeAura(me.self, carapace);
-        me.castSelf(vulnerable, true);
+        me.castSelf(vulnerable, triggered: true);
         foreach (s; [Step.giantClaw, Step.giantEye, Step.eyeTentacles, Step.mouth])
             steps.cancel(s);
         steps.after(Step.weakenedEnd, 45.seconds);
@@ -2586,7 +2294,7 @@ struct GiantClawTentacle
 
     void on(ref CreatureContext me, const ref Spawned e)
     {
-        me.combatMovement(false);
+        me.combatMovement(on: false);
         steps.after(Step.rupture, 2.seconds);
         steps.after(Step.tremor, 7.seconds);
         steps.after(Step.check, 5.seconds);
@@ -2597,7 +2305,7 @@ struct GiantClawTentacle
         final switch (step)
         {
         case Step.rupture:
-            me.castSelf(giantGroundRupture, true);
+            me.castSelf(giantGroundRupture, triggered: true);
             break;
         case Step.tremor:
             me.castSelf(groundTremor);
@@ -2672,7 +2380,7 @@ struct AnubisathSentinel
     {
         if (!ability)
             ability = spell;
-        me.castSelf(spell, true);
+        me.castSelf(spell, triggered: true);
     }
 
     void on(ref CreatureContext me, const ref Signal e)
@@ -2717,7 +2425,8 @@ struct AnubisathDefender
 {
     enum int emoteFrenzy = -1_000_002;
     enum : uint { shadowStorm = 26_555, meteor = 26_558, enrage = 8269, explode = 25_698, reflectFireArcane = 13_022,
-        reflectShadowFrost = 19_595, thunderclap = 26_554, plague = 26_556, npcWarrior = 15_537, npcSwarmguard = 15_538 }
+        reflectShadowFrost = 19_595, thunderclap = 26_554, plague = 26_556, npcWarrior = 15_537,
+        npcSwarmguard = 15_538 }
     enum Step : ubyte { first, second, summon }
     Schedule!Step steps;
     uint spell1, spell2, reflect, last, summonEntry;
@@ -2766,7 +2475,8 @@ struct AnubisathDefender
         {
         case Step.first:
             const target = spell1 == plague ? me.selectTarget(Pick.random, PickFilter.player) : me.victim;
-            steps.after(step, target && me.castSpell(spell1, target) == ActionResult.ok ? between(me, 10_000, 15_000) : retry);
+            steps.after(step, target && me.castSpell(spell1, target) == ActionResult.ok ? between(me, 10_000, 15_000)
+                : retry);
             break;
         case Step.second:
             steps.after(step, me.castSelf(spell2) == ActionResult.ok ? between(me, 10_000, 15_000) : retry);
@@ -2931,7 +2641,11 @@ unittest
         float z = -97;
         override EntityRef hostSelectTarget(Pick, uint, uint) { return EntityRef(7); }
         override ActionResult hostTeleportPlayer(EntityRef who, Location) { teleported ~= who; return ActionResult.ok; }
-        override bool hostLocationOf(EntityRef, out Location at) { at = Location(Cthun.stomach.x, Cthun.stomach.y, z); return true; }
+        override bool hostLocationOf(EntityRef, out Location at)
+        {
+            at = Location(Cthun.stomach.x, Cthun.stomach.y, z);
+            return true;
+        }
         override ActionResult hostRemoveAura(EntityRef who, uint) { unaura ~= who; return ActionResult.ok; }
     }
 
@@ -3067,7 +2781,10 @@ unittest
         }
         override ActionResult hostDespawn(EntityRef c, uint) { despawned ~= c; return ActionResult.ok; }
     }
-    EntityRef creature(uint entry, uint spawn) { return EntityRef(0xF130_0000_0000_0000UL | (ulong(entry) << 24) | spawn); }
+    EntityRef creature(uint entry, uint spawn)
+    {
+        return EntityRef(0xF130_0000_0000_0000UL | (ulong(entry) << 24) | spawn);
+    }
 
     alias self = dmangos.content.templeofahnqiraj;
     auto runtime = ScriptRuntime.of!self();
@@ -3168,7 +2885,11 @@ unittest
         {
             return pick == Pick.random ? EntityRef(7) : EntityRef.init; // nobody in its reach
         }
-        override bool hostLocationOf(EntityRef, out Location at) { at = Location(Cthun.stomach.x, Cthun.stomach.y, z); return true; }
+        override bool hostLocationOf(EntityRef, out Location at)
+        {
+            at = Location(Cthun.stomach.x, Cthun.stomach.y, z);
+            return true;
+        }
         override void hostTeleport(Location at) { went ~= at; }
     }
 
@@ -3217,7 +2938,10 @@ unittest
             return ActionResult.ok;
         }
     }
-    EntityRef creature(uint entry, uint spawn) { return EntityRef(0xF130_0000_0000_0000UL | (ulong(entry) << 24) | spawn); }
+    EntityRef creature(uint entry, uint spawn)
+    {
+        return EntityRef(0xF130_0000_0000_0000UL | (ulong(entry) << 24) | spawn);
+    }
 
     alias self = dmangos.content.templeofahnqiraj;
     auto runtime = ScriptRuntime.of!self();
@@ -3274,7 +2998,8 @@ unittest
         auto c = InstanceContext(room);
         runtime.raise(h, c, Signal(lor, Aq40Encounter.twins, EncounterState.inProgress));
         runtime.raise(h, c, Signal(nilash, Aq40Encounter.twins, EncounterState.inProgress));
-        assert(c.checkpointSummons == [lor, nilash, nilash], "the twins' pull saves them, the second again as he joins");
+        assert(c.checkpointSummons == [lor, nilash, nilash],
+            "the twins' pull saves them, the second again as he joins");
         runtime.raise(h, c, CreatureLoaded(ouro, true));
         runtime.raise(h, c, Signal(ouro, Aq40Encounter.ouro, EncounterState.inProgress));
         runtime.raise(h, c, Signal(ouro, Aq40Signal.saveOuro));

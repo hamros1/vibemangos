@@ -39,6 +39,17 @@ static if (isWotlk)
         private uint secondsInside;
         private bool heroic, rescued;
 
+        /// Whether anyone is in there.
+        @property bool occupied() const { return prisoners.length != 0; }
+
+        /// Whether `player` is.
+        bool holds(EntityRef player) const
+        {
+            import std.algorithm.searching : canFind;
+
+            return prisoners.canFind!(prisoner => prisoner.player == player);
+        }
+
         bool admit(ref CreatureContext king, EntityRef player, bool heroicMode)
         {
             import std.algorithm.searching : canFind;
@@ -246,7 +257,7 @@ static if (isWotlk)
             }
             else if (me.hasAura(prisoner, soulRip))
             {
-                me.castCustom(me.self, ripDamage, prisoner, [++secondsRipped * 5_000, 0, 0]);
+                me.castCustom(me.self, ripDamage, prisoner, [++secondsRipped * 5000, 0, 0]);
                 steps.after(Step.ripTick, 1.seconds);
             }
         }
@@ -284,7 +295,7 @@ static if (isWotlk)
         void on(ref CreatureContext me, Step step)
         {
             me.castSelf(bombDamage, triggered: true);
-            me.despawn(1_000);
+            me.despawn(1000);
         }
     }
 }

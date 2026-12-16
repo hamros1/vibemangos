@@ -8,11 +8,10 @@ import core.time : Duration;
 import dmangos.scripting;
 import dmangos.scripting.encounter : between, retry;
 
-private enum : uint { npcGargolmar = 17306, npcHerald = 17307, npcOmor = 17308, npcWatcher = 17309,
-    npcSentry = 17517, npcNazan = 17536, npcVazruden = 17537, npcHound = 17540 }
+private enum : uint { npcGargolmar = 17_306, npcHerald = 17_307, npcOmor = 17_308, npcWatcher = 17_309,
+    npcSentry = 17_517, npcNazan = 17_536, npcVazruden = 17_537, npcHound = 17_540 }
 enum Tag startFlight = tag!"ramparts.herald.start_flight", callDragon = tag!"ramparts.call_dragon",
     resetFlight = tag!"ramparts.herald.reset_flight", heroicMode = tag!"ramparts.heroic";
-private enum uint immuneToPlayers = 0x100;
 
 @instance("instance_ramparts")
 struct Ramparts
@@ -154,7 +153,7 @@ struct Ramparts
         if (riderDead && dragonDead && finale == EncounterState.inProgress)
         {
             finale = EncounterState.done;
-            copy.respawnObject(copy.heroic ? 185169 : 185168, 3600);
+            copy.respawnObject(copy.heroic ? 185_169 : 185_168, 3600);
         }
         copy.checkpoint();
     }
@@ -200,13 +199,13 @@ struct Ramparts
 struct Gargolmar
 {
     static immutable Ability[] abilities = [
-        { label: "wound", spell: 30641, heroicSpell: 36814, first: span(0), every: span(6100, 14600),
-          heroicEvery: span(15800) },
-        { label: "surge", spell: 34645, aim: Aim.farthest, first: span(4800), every: span(12100, 25500),
-          heroicEvery: span(12100, 15700), say: 17499 },
-        { label: "overpower", spell: 32154, first: span(3600, 14800), every: span(18100, 33700) },
-        { label: "retaliation", spell: 22857, aim: Aim.self, when: When(Who.self, UnitTest(12, 4, 20)),
-          every: span(30000) }, // at 20% or less
+        { label: "wound", spell: 30_641, heroicSpell: 36_814, first: span(0), every: span(6100, 14_600),
+          heroicEvery: span(15_800) },
+        { label: "surge", spell: 34_645, aim: Aim.farthest, first: span(4800), every: span(12_100, 25_500),
+          heroicEvery: span(12_100, 15_700), say: 17_499 },
+        { label: "overpower", spell: 32_154, first: span(3600, 14_800), every: span(18_100, 33_700) },
+        { label: "retaliation", spell: 22_857, aim: Aim.self, when: When(Who.self, UnitTest(12, 4, 20)),
+          every: span(30_000) }, // at 20% or less
     ];
     Abilities!abilities casts;
     bool warned, called;
@@ -216,24 +215,24 @@ struct Gargolmar
         if (!warned && !me.inCombat && e.unit.isPlayer && me.distanceTo(e.unit) < 60)
         {
             warned = true;
-            me.sayText(13999);
+            me.sayText(13_999);
         }
     }
-    void on(ref CreatureContext me, const ref EnteredCombat e) { me.sayText(17502 + me.random(3)); }
+    void on(ref CreatureContext me, const ref EnteredCombat e) { me.sayText(17_502 + me.random(3)); }
     void on(ref CreatureContext me, const ref Damaged e)
     {
         if (!called && e.after <= 40)
         {
             called = true;
-            me.sayText(17498);
+            me.sayText(17_498);
             EntityRef[2] watchers;
             foreach (watcher; watchers[0 .. me.creaturesNearby(npcWatcher, 40, watchers[])])
-                me.castAs(watcher, 12039, me.self);
+                me.castAs(watcher, 12_039, me.self);
         }
     }
     void on(ref CreatureContext me, const ref KilledUnit e)
     {
-        if (e.victim.isPlayer) me.sayText(17500 + me.random(2));
+        if (e.victim.isPlayer) me.sayText(17_500 + me.random(2));
     }
     void on(ref CreatureContext me, const ref Evaded e) { called = false; }
 }
@@ -246,15 +245,15 @@ struct Omor
     bool heroic;
     EntityRef launched;
     float launchHeight;
-    void on(ref CreatureContext me, const ref Spawned e) { me.combatMovement(false); }
+    void on(ref CreatureContext me, const ref Spawned e) { me.combatMovement(on: false); }
     void on(ref CreatureContext me, const ref EnteredCombat e)
     {
         heroic = me.askDungeon(heroicMode) != 0;
-        me.combatMovement(false);
-        me.sayText(17633 + me.random(3));
+        me.combatMovement(on: false);
+        me.sayText(17_633 + me.random(3));
         steps.after(Step.bolt, 0.msecs);
-        steps.after(Step.curse, heroic ? 10.seconds : between(me, 12300, 23300));
-        steps.after(Step.hound, between(me, 19600, 23100));
+        steps.after(Step.curse, heroic ? 10.seconds : between(me, 12_300, 23_300));
+        steps.after(Step.hound, between(me, 19_600, 23_100));
         steps.after(Step.strike, 25.seconds);
     }
     void on(ref CreatureContext me, const ref Damaged e)
@@ -269,39 +268,39 @@ struct Omor
         final switch (step)
         {
         case Step.bolt:
-            result = me.castSpell(heroic ? 39297 : 30686);
-            delay = me.inMeleeReach(me.victim) ? between(me, 6000, 10000) : between(me, 3000, 4000);
+            result = me.castSpell(heroic ? 39_297 : 30_686);
+            delay = me.inMeleeReach(me.victim) ? between(me, 6000, 10_000) : between(me, 3000, 4000);
             break;
         case Step.curse:
             const target = me.selectTarget(Pick.random, PickFilter.player);
-            result = target ? me.castSpell(heroic ? 37566 : 30695, target) : ActionResult.notHere;
-            if (result == ActionResult.ok) me.sayText(17636);
-            delay = heroic ? 15.seconds : between(me, 8000, 16000);
+            result = target ? me.castSpell(heroic ? 37_566 : 30_695, target) : ActionResult.notHere;
+            if (result == ActionResult.ok) me.sayText(17_636);
+            delay = heroic ? 15.seconds : between(me, 8000, 16_000);
             break;
         case Step.hound:
-            result = me.castSelf(30707);
-            if (result == ActionResult.ok) me.sayText(17637);
-            delay = between(me, 24100, 26900);
+            result = me.castSelf(30_707);
+            if (result == ActionResult.ok) me.sayText(17_637);
+            delay = between(me, 24_100, 26_900);
             break;
         case Step.strike:
             launched = me.selectTarget(Pick.topThreat, PickFilter.inMelee | PickFilter.player);
             Location at;
-            result = launched && me.locationOf(launched, at) ? me.castSpell(30637, launched) : ActionResult.notHere;
+            result = launched && me.locationOf(launched, at) ? me.castSpell(30_637, launched) : ActionResult.notHere;
             if (result == ActionResult.ok)
             {
                 launchHeight = at.z;
                 steps.after(Step.whip, 2500.msecs);
             }
-            delay = between(me, 14000, 16000);
+            delay = between(me, 14_000, 16_000);
             break;
         case Step.whip:
             Location at;
             if (me.locationOf(launched, at) && at.z > launchHeight)
-                me.castSpell(30638, launched);
+                me.castSpell(30_638, launched);
             return;
         case Step.shield:
             if (me.healthPercent > 20) return;
-            result = me.castSelf(31901);
+            result = me.castSelf(31_901);
             delay = 15.seconds;
             break;
         }
@@ -309,10 +308,10 @@ struct Omor
     }
     void on(ref CreatureContext me, const ref KilledUnit e)
     {
-        if (e.victim.isPlayer) me.sayText(17631 + me.random(2));
+        if (e.victim.isPlayer) me.sayText(17_631 + me.random(2));
     }
     void on(ref CreatureContext me, const ref Evaded e) { steps.clear(); }
-    void on(ref CreatureContext me, const ref Died e) { me.sayText(17630); }
+    void on(ref CreatureContext me, const ref Died e) { me.sayText(17_630); }
 }
 
 @creature("boss_vazruden_herald")
@@ -323,12 +322,13 @@ struct Herald
         { from: Phase.air, to: Phase.landing, when: When(Who.self, UnitTest(12, 4, 20)) }, // at 20% or less
     ];
     static immutable Ability[] abilities = [
-        { label: "fireball", spell: 34653, heroicSpell: 36920, aim: Aim.topThreat, phases: inPhases(Phase.ground),
-          first: span(5200, 16500), every: span(7300, 13200) },
-        { label: "breath", spell: 30926, heroicSpell: 36921, phases: inPhases(Phase.ground), first: span(8100, 19700),
-          every: span(7300, 13200), delays: "fireball", delayMs: 3000 },
-        { label: "roar", spell: 39427, aim: Aim.self, phases: inPhases(Phase.ground), when: heroicOnly(),
-          first: span(2000), every: span(40000, 50000) },
+        { label: "fireball", spell: 34_653, heroicSpell: 36_920, aim: Aim.topThreat, phases: inPhases(Phase.ground),
+          first: span(5200, 16_500), every: span(7300, 13_200) },
+        { label: "breath", spell: 30_926, heroicSpell: 36_921, phases: inPhases(Phase.ground),
+            first: span(8100, 19_700),
+          every: span(7300, 13_200), delays: "fireball", delayMs: 3000 },
+        { label: "roar", spell: 39_427, aim: Aim.self, phases: inPhases(Phase.ground), when: heroicOnly(),
+          first: span(2000), every: span(40_000, 50_000) },
     ];
     // In the air: fireballs, guided by the rider's mark, and the circuit of perches.
     // own timers: an air fireball's spell and target follow the rider's mark, which a declared ability cannot say.
@@ -354,7 +354,7 @@ struct Herald
 
     void on(ref CreatureContext me, Entered!(Phase.approach) e)
     {
-        me.sayText(13981);
+        me.sayText(13_981);
         me.moveNow(approach, Point.drop);
     }
 
@@ -364,9 +364,9 @@ struct Herald
         steps.clear();
         me.flying(true);
         me.reactState(Reaction.passive);
-        me.combatMovement(false);
-        me.melee(false);
-        me.unitFlags(immuneToPlayers);
+        me.combatMovement(on: false);
+        me.melee(on: false);
+        me.unitFlags(UnitFlag.immuneToPlayer);
     }
 
     void on(ref CreatureContext me, const ref Signal e)
@@ -377,7 +377,7 @@ struct Herald
             phase.go(this, me, Phase.landing);
         else if (e.id == resetFlight && phase != Phase.patrol)
         {
-            me.changeEntry(me.heroic ? 18435 : npcHerald);
+            me.changeEntry(me.heroic ? 18_435 : npcHerald);
             patrol(me);
             if (me.inCombat) me.evade();
             me.walkPath();
@@ -390,16 +390,16 @@ struct Herald
             dropRider(me);
         else if (phase == Phase.air && e.point == Point.perch)
         {
-            me.castSelf(30700, true);
+            me.castSelf(30_700, triggered: true);
             if (auto target = me.selectTarget(Pick.topThreat)) me.face(target);
-            me.melee(true);
+            me.melee(on: true);
             // The normal rider lists Mark in creature_template_spells. His mark guides
             // the next shots while its 6-second client aura lasts. Its recast clock is unknown.
             if (!me.heroic)
                 if (auto rider = me.creatureNearby(npcVazruden, 150))
                 {
                     airTarget = me.selectTarget(Pick.random, PickFilter.player);
-                    if (airTarget) me.castAs(rider, 30689, airTarget);
+                    if (airTarget) me.castAs(rider, 30_689, airTarget);
                 }
         }
         else if (phase == Phase.landing && e.point == Point.ground)
@@ -415,35 +415,35 @@ struct Herald
             steps.after(Step.drop, 1.seconds);
             return;
         }
-        me.changeEntry(me.heroic ? 18432 : npcNazan);
-        me.unitFlags(immuneToPlayers, false);
-        me.combatMovement(false);
-        me.melee(false);
+        me.changeEntry(me.heroic ? 18_432 : npcNazan);
+        me.unitFlags(UnitFlag.immuneToPlayer, set: false);
+        me.combatMovement(on: false);
+        me.melee(on: false);
         phase.go(this, me, Phase.air);
         me.reactState(Reaction.defensive);
         me.attack(target);
         me.zoneCombat();
         perch = 0;
         me.moveNow(perches[perch], Point.perch);
-        steps.after(Step.circle, between(me, 25000, 35000));
+        steps.after(Step.circle, between(me, 25_000, 35_000));
         steps.after(Step.airFireball, 1.seconds);
     }
 
     void on(ref CreatureContext me, Entered!(Phase.landing) e)
     {
-        me.melee(false);
+        me.melee(on: false);
         steps.clear();
-        me.sayText(20472);
+        me.sayText(20_472);
         me.moveNow(platform, Point.ground);
     }
 
     void on(ref CreatureContext me, Entered!(Phase.ground) e)
     {
         me.flying(false);
-        me.unitFlags(immuneToPlayers, false);
+        me.unitFlags(UnitFlag.immuneToPlayer, set: false);
         me.reactState(Reaction.aggressive);
-        me.combatMovement(true);
-        me.melee(true);
+        me.combatMovement(on: true);
+        me.melee(on: true);
         me.zoneCombat();
         if (auto target = me.playerNearby(150)) me.attack(target);
     }
@@ -454,15 +454,15 @@ struct Herald
         {
         case Step.drop: dropRider(me); return;
         case Step.circle:
-            me.melee(false);
+            me.melee(on: false);
             perch = (perch + 1) % 3;
             me.moveNow(perches[perch], Point.perch);
-            steps.after(step, between(me, 25000, 35000));
+            steps.after(step, between(me, 25_000, 35_000));
             return;
         case Step.airFireball:
-            const marked = airTarget && me.hasAura(airTarget, 30689);
+            const marked = airTarget && me.hasAura(airTarget, 30_689);
             const target = marked ? airTarget : me.selectTarget(Pick.random);
-            const spell = marked ? 30691 : me.heroic ? 33794 : 33793;
+            const spell = marked ? 30_691 : me.heroic ? 33_794 : 33_793;
             const result = target ? me.castSpell(spell, target) : ActionResult.notHere;
             steps.after(step, result != ActionResult.ok ? retry : me.heroic ? 4.seconds : between(me, 2100, 7300));
             return;
@@ -477,15 +477,15 @@ struct Vazruden
     // The normal template lists Shield Slam. No separate period timer is known;
     // space it between the rider's melee specials using the same repeat window.
     static immutable Ability[] abilities = [
-        { label: "revenge", spell: 19130, heroicSpell: 40392, first: span(5500, 8400), every: span(11400, 14300) },
-        { label: "slam", spell: 15655, when: normalOnly(), first: span(11400, 14300), every: span(11400, 14300) },
+        { label: "revenge", spell: 19_130, heroicSpell: 40_392, first: span(5500, 8400), every: span(11_400, 14_300) },
+        { label: "slam", spell: 15_655, when: normalOnly(), first: span(11_400, 14_300), every: span(11_400, 14_300) },
     ];
     Abilities!abilities casts;
     bool called;
     void on(ref CreatureContext me, const ref EnteredCombat e)
     {
-        me.sayText(17492 + me.random(3));
-        me.castSelf(5301, true);
+        me.sayText(17_492 + me.random(3));
+        me.castSelf(5301, triggered: true);
     }
     void on(ref CreatureContext me, const ref Damaged e)
     {
@@ -497,25 +497,25 @@ struct Vazruden
     }
     void on(ref CreatureContext me, const ref KilledUnit e)
     {
-        if (e.victim.isPlayer) me.sayText(17495 + me.random(2));
+        if (e.victim.isPlayer) me.sayText(17_495 + me.random(2));
     }
     void on(ref CreatureContext me, const ref Evaded e)
     {
-        me.sayText(17491);
+        me.sayText(17_491);
         called = false;
     }
-    void on(ref CreatureContext me, const ref Died e) { me.sayText(17497); }
+    void on(ref CreatureContext me, const ref Died e) { me.sayText(17_497); }
 }
 
 /// The airborne fireball's script effect leaves fire where its victim stood. Ground fireballs
 /// use the target-only dbscripts_on_spell rows 34653 and 36920 in the TBC world.
-@spell("spell_vazruden_liquid_fire_script") @spellIds(30691)
+@spell("spell_vazruden_liquid_fire_script") @spellIds(30_691)
 struct LiquidFire
 {
     void on(ref SpellContext it, const ref EffectHit e)
     {
         if (e.effect == 1 && e.target)
-            it.castSpell(e.target, it.spellId == 33794 ? 30928 : 23971, e.target);
+            it.castSpell(e.target, it.spellId == 33_794 ? 30_928 : 23_971, e.target);
     }
 }
 
@@ -523,7 +523,7 @@ struct LiquidFire
 // they start afresh after a crash.
 // Both periodic triggers target raid members around the afflicted player (Spell.dbc target 56).
 immutable SpellRule[] spellRules = [
-    SpellRule(30697, harmsFriendsAround: true), SpellRule(39298, harmsFriendsAround: true)
+    SpellRule(30_697, harmsFriendsAround: true), SpellRule(39_298, harmsFriendsAround: true)
 ];
 
 /// Repeated death notifications count once. Restoring a partial finale starts its sentries over.

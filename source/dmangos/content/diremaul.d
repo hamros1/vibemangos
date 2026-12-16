@@ -22,64 +22,68 @@ import dmangos.scripting.state : appended;
 /// Creatures of Dire Maul.
 enum : uint
 {
-    zevrim = 11490,
-    oldIronbark = 11491,
-    ironbarkRedeemed = 14241,
-    tendris = 11489,
-    prince = 11486,
-    immolthar = 11496,
-    arcaneAberration = 11480,
-    manaRemnant = 11483,
-    highborneSummoner = 11466,
-    kingGordok = 11501,
-    kromcrush = 14325,
-    chorush = 14324,
-    mizzle = 14353,
-    jeevee = 14500,
-    ritualKeeper = 14501,
-    dreadsteed = 14502,
-    dreadsteedSpirit = 14504,
-    xorothianImp = 14482,
-    dreadGuard = 14483,
-    lordHelnurath = 14506,
-    guardSlipkik = 14323,
+    zevrim = 11_490,
+    oldIronbark = 11_491,
+    ironbarkRedeemed = 14_241,
+    tendris = 11_489,
+    prince = 11_486,
+    immolthar = 11_496,
+    arcaneAberration = 11_480,
+    manaRemnant = 11_483,
+    highborneSummoner = 11_466,
+    kingGordok = 11_501,
+    kromcrush = 14_325,
+    chorush = 14_324,
+    mizzle = 14_353,
+    jeevee = 14_500,
+    ritualKeeper = 14_501,
+    dreadsteed = 14_502,
+    dreadsteedSpirit = 14_504,
+    xorothianImp = 14_482,
+    dreadGuard = 14_483,
+    lordHelnurath = 14_506,
+    guardSlipkik = 14_323,
 }
 
 /// Objects of Dire Maul.
 enum : uint
 {
-    crumbleWall = 177220,
-    corruptVine = 179502,
-    felvineShard = 179559,
-    conservatoryDoor = 176907,
-    forcefield = 179503,
-    warpwoodDoor = 177221,
-    bellOfDethmoora = 179674,
-    wheelOfBlackMarch = 179672,
-    doomsdayCandle = 179673,
-    ritualCircle = 179668,
-    dreadsteedPortal = 179681,
-    fixedTrap = 179512,
+    crumbleWall = 177_220,
+    corruptVine = 179_502,
+    felvineShard = 179_559,
+    conservatoryDoor = 176_907,
+    forcefield = 179_503,
+    warpwoodDoor = 177_221,
+    bellOfDethmoora = 179_674,
+    wheelOfBlackMarch = 179_672,
+    doomsdayCandle = 179_673,
+    ritualCircle = 179_668,
+    dreadsteedPortal = 179_681,
+    fixedTrap = 179_512,
 }
 
 /// The ritual's three objects, and what each blesses its user with.
 static immutable uint[3] ritualObjects = [bellOfDethmoora, wheelOfBlackMarch, doomsdayCandle];
-static immutable uint[3] ritualBlessings = [23117, 23120, 23226];
+static immutable uint[3] ritualBlessings = [23_117, 23_120, 23_226];
 /// The nine symbols lit one with each wave (their spawns' order), and their entries.
 static immutable Location[9] ritualSymbols = [
-    Location(-25.8848f, 798.921f, -29.5358f), Location(-28.8647f, 828.021f, -29.5358f), Location(-57.1792f, 812.96f, -29.5358f),
-    Location(-37.3899f, 793.225f, -29.5358f), Location(-21.8534f, 820.043f, -29.5358f), Location(-50.8857f, 826.376f, -29.5358f),
-    Location(-53.5593f, 801.216f, -29.5358f), Location(-20.693f, 807.962f, -29.5358f), Location(-38.9241f, 831.486f, -29.5358f),
+    Location(-25.8848f, 798.921f, -29.5358f), Location(-28.8647f, 828.021f, -29.5358f),
+    Location(-57.1792f, 812.96f, -29.5358f),
+    Location(-37.3899f, 793.225f, -29.5358f), Location(-21.8534f, 820.043f, -29.5358f),
+    Location(-50.8857f, 826.376f, -29.5358f),
+    Location(-53.5593f, 801.216f, -29.5358f), Location(-20.693f, 807.962f, -29.5358f),
+    Location(-38.9241f, 831.486f, -29.5358f),
 ];
-static immutable uint[3] ritualSymbolEntries = [179669, 179670, 179671];
+static immutable uint[3] ritualSymbolEntries = [179_669, 179_670, 179_671];
 /// Where the keeper and J'eevee come, and the pedestal the demons go for.
 static immutable ritualPlace = Location(-37.9392f, 812.805f, -29.4525f, 4.81711f);
 static immutable ritualPedestal = Location(-38.5f, 811.8f, -29.5f);
 
 /// The five crystal generators, and where they stand.
-static immutable uint[5] generators = [177259, 177257, 177258, 179504, 179505];
+static immutable uint[5] generators = [177_259, 177_257, 177_258, 179_504, 179_505];
 static immutable Location[5] generatorPlaces = [
-    Location(12.9412f, 277.931f, -8.93289f), Location(-92.3458f, 442.67f, 28.547f), Location(121.222f, 429.092f, 28.4548f),
+    Location(12.9412f, 277.931f, -8.93289f), Location(-92.3458f, 442.67f, 28.547f),
+    Location(121.222f, 429.092f, 28.4548f),
     Location(78.1384f, 737.402f, -24.6216f), Location(-155.434f, 734.166f, -24.6216f),
 ];
 
@@ -92,17 +96,21 @@ struct DireMaul
     {
         enum Tag alzzin = tag!"diremaul.dire_maul.alzzin";
         enum Tag ritualStart = tag!"diremaul.dire_maul.ritual_start"; /// the keeper: the circle and the portals come
-        enum Tag ritualWave = tag!"diremaul.dire_maul.ritual_wave"; /// the keeper: wave `value` (1 to 9) comes; its symbol lights
-        enum Tag ritualDeactivate = tag!"diremaul.dire_maul.ritual_deactivate"; /// the keeper: one of the three objects goes out
-        enum Tag ritualEnd = tag!"diremaul.dire_maul.ritual_end"; /// the keeper: the waves are over; the circle is ready
+        /// the keeper: wave `value` (1 to 9) comes; its symbol lights
+        enum Tag ritualWave = tag!"diremaul.dire_maul.ritual_wave";
+        /// the keeper: one of the three objects goes out
+        enum Tag ritualDeactivate = tag!"diremaul.dire_maul.ritual_deactivate";
+        /// the keeper: the waves are over; the circle is ready
+        enum Tag ritualEnd = tag!"diremaul.dire_maul.ritual_end";
     }
     /// The ritual's events: J'eevee released, the Dreadsteed summoned.
     enum uint releaseJeeveeEvent = 8420, summonDreadsteedEvent = 8428;
-    enum : int { sayUnsummonDemon = -1429005, saySlipkikTrap = -1429004 }
-    enum uint teleportOut = 29216, iceLock = 22856;
+    enum : int { sayUnsummonDemon = -1_429_005, saySlipkikTrap = -1_429_004 }
+    enum uint teleportOut = 29_216, iceLock = 22_856;
     /// How the Dreadsteed's ritual stands.
     enum Ritual : ubyte { notStarted, inProgress, complete, done, failed }
-    enum : int { sayFreeImmolthar = -1429000, sayKillImmolthar = -1429001, sayIronbarkRedeem = -1429002, sayChorushKingDead = -1429003 }
+    enum : int { sayFreeImmolthar = -1_429_000, sayKillImmolthar = -1_429_001, sayIronbarkRedeem = -1_429_002,
+        sayChorushKingDead = -1_429_003 }
     enum : uint { factionHostile = 14, factionFriendly = 35 }
     static immutable Location mizzleSpawn = Location(683.296f, 484.384f, 29.544f, 0.0174f);
 
@@ -110,7 +118,8 @@ struct DireMaul
     bool[5] pylonDone;
     Pack!12[5] pylonGuards;
     @transient EntityRef[5] generatorRefs;
-    @transient EntityRef wall, vine, conservatory, field, warpDoor, ironbarkRef, princeRef, immoltharRef, kromcrushRef, chorushRef;
+    @transient EntityRef wall, vine, conservatory, field, warpDoor, ironbarkRef, princeRef, immoltharRef, kromcrushRef,
+        chorushRef;
     @transient Pack!48 guardCandidates;
     @transient Pack!24 summoners;
     @transient bool restoreTribute;
@@ -129,10 +138,10 @@ struct DireMaul
     @appended Pack!32 scenery;
 
     static immutable uint[16] ritualDatabaseScripts = [releaseJeeveeEvent, summonDreadsteedEvent,
-        1450004, 1450005, 1450006, 1450007, 1450008,
-        1450101, 1450102, 1450103, 1450104, 1450105, 1450106, 1450107, 1450108, 1450109];
+        1_450_004, 1_450_005, 1_450_006, 1_450_007, 1_450_008,
+        1_450_101, 1_450_102, 1_450_103, 1_450_104, 1_450_105, 1_450_106, 1_450_107, 1_450_108, 1_450_109];
 
-    static immutable uint[6] tributeBosses = [14326, 14321, guardSlipkik, kromcrush, chorush, 14322];
+    static immutable uint[6] tributeBosses = [14_326, 14_321, guardSlipkik, kromcrush, chorush, 14_322];
 
     void on(ref InstanceContext dm, const ref Restored e)
     {
@@ -230,7 +239,7 @@ struct DireMaul
             if (ritual == Ritual.inProgress || ritual == Ritual.complete)
                 dm.checkpointObject(e.object);
             break;
-        case dreadsteedPortal, 179669, 179670, 179671:
+        case dreadsteedPortal, 179_669, 179_670, 179_671:
             if (ritual != Ritual.notStarted && ritual != Ritual.failed)
             {
                 scenery.add(e.object);
@@ -323,7 +332,7 @@ struct DireMaul
                 break;
             dm.say(slipkik[0], saySlipkikTrap);
             dm.castSpell(slipkik[0], iceLock, slipkik[0]);
-            dm.unitFlags(slipkik[0], UnitFlag.immuneToPlayer, true);
+            dm.unitFlags(slipkik[0], UnitFlag.immuneToPlayer, set: true);
             dm.setFaction(slipkik[0], factionHostile);
             dm.despawnObject(trapRef);
             trapRef = EntityRef.init;
@@ -405,7 +414,11 @@ struct DireMaul
                 dm.setFaction(e.creature, factionHostile);
             break;
         case immolthar: immoltharRef = e.creature; break;
-        case arcaneAberration, manaRemnant: guardCandidates.add(e.creature); break;
+        case arcaneAberration, manaRemnant:
+            guardCandidates.add(e.creature);
+            if (guardsSorted)
+                sortPylonGuards(dm); // one loaded since (its cell far from the first fight): its generator's
+            break;
         case highborneSummoner: summoners.add(e.creature); break;
         case kromcrush, chorush:
             (e.creature.entry == kromcrush ? kromcrushRef : chorushRef) = e.creature;
@@ -439,7 +452,8 @@ struct DireMaul
                     demons.add(e.creature);
                     Location at;
                     if (dm.locationOf(e.creature, at))
-                        dm.moveTo(e.creature, Location((at.x + ritualPedestal.x) / 2, (at.y + ritualPedestal.y) / 2, -32.0f));
+                        dm.moveTo(e.creature,
+                            Location((at.x + ritualPedestal.x) / 2, (at.y + ritualPedestal.y) / 2, -32.0f));
                 }
                 dm.checkpointCreature(e.creature);
             }
@@ -451,7 +465,7 @@ struct DireMaul
 
     void on(ref InstanceContext dm, const ref CreatureEngaged e)
     {
-        if (e.creature.entry == arcaneAberration || e.creature.entry == manaRemnant)
+        if (!guardsSorted && (e.creature.entry == arcaneAberration || e.creature.entry == manaRemnant))
             sortPylonGuards(dm);
     }
 
@@ -573,11 +587,10 @@ struct DireMaul
         return true;
     }
 
-    /// The guards of each generator: those within twenty yards of it.
+    /// The guards of each generator: those within twenty yards of it. Sorted at the first fight with one, and again
+    /// as more of them load.
     private void sortPylonGuards(ref InstanceContext dm)
     {
-        if (guardsSorted)
-            return;
         guardsSorted = true;
         Location at;
         foreach (who; guardCandidates)
@@ -673,7 +686,8 @@ struct FixedTrap
 struct WarlockMountRitual
 {
     static immutable Location[5] jeeveePath = [
-        Location(-37.9392f, 812.805f, -29.4525f), Location(-27.001f, 813.741f, -29.5358f), Location(-45.8222f, 821.969f, -29.5358f),
+        Location(-37.9392f, 812.805f, -29.4525f), Location(-27.001f, 813.741f, -29.5358f),
+        Location(-45.8222f, 821.969f, -29.5358f),
         Location(-43.6275f, 802.103f, -29.5358f), Location(-38.7195f, 812.015f, -29.5358f),
     ];
     static immutable uint[5] jeeveeScripts = [1_450_004, 1_450_005, 1_450_006, 1_450_007, 1_450_008];
@@ -691,7 +705,7 @@ struct WarlockMountRitual
         if (e.id != begin)
             return;
         me.reactState(Reaction.passive);
-        me.combatMovement(false);
+        me.combatMovement(on: false);
         jeeveeRef = me.summon(jeevee, ritualPlace);
         if (jeeveeRef)
         {
@@ -768,9 +782,9 @@ unittest
     auto dm = runInstance!self("instance_dire_maul");
     dm.raise(ObjectLoaded(objectRef(crumbleWall)));
     dm.raise(ObjectLoaded(objectRef(corruptVine)));
-    dm.raise(Signal(creatureRef(11492), DireMaul.Signals.alzzin, 4));
+    dm.raise(Signal(creatureRef(11_492), DireMaul.Signals.alzzin, 4));
     assert(dm.host.done("door 177220 open") && !dm.host.done("door 179502 open"));
-    dm.raise(Signal(creatureRef(11492), DireMaul.Signals.alzzin, 3));
+    dm.raise(Signal(creatureRef(11_492), DireMaul.Signals.alzzin, 3));
     assert(dm.host.done("door 179502 open") && dm.host.done("spawn objects 179559"));
 
     dm.raise(CreatureLoaded(creatureRef(oldIronbark)));
@@ -788,9 +802,10 @@ unittest
         {
             const guard = creatureRef(arcaneAberration, cast(uint)(100 + 2 * i + k));
             dm.host.places[guard.guid] = place;
-            dm.raise(CreatureLoaded(guard));
+            dm.raise(CreatureLoaded(guard)); // all but the first generator's load after the first fight
+            if (i == 0 && k == 1)
+                dm.raise(CreatureEngaged(creatureRef(arcaneAberration, 100), playerRef));
         }
-    dm.raise(CreatureEngaged(creatureRef(arcaneAberration, 100), playerRef));
     foreach (spawn; 100 .. 109)
         dm.raise(CreatureDied(creatureRef(arcaneAberration, spawn)));
     assert(dm.host.done("door 177259 open") && !dm.host.done("door 179503 open"));
@@ -810,7 +825,8 @@ unittest
 
     alias self = dmangos.content.diremaul;
     auto dm = runInstance!self("instance_dire_maul");
-    assert(dm.raise(EventHappened(DireMaul.summonDreadsteedEvent, playerRef, EntityRef.init)), "no Dreadsteed before the ritual");
+    assert(dm.raise(EventHappened(DireMaul.summonDreadsteedEvent, playerRef, EntityRef.init)),
+        "no Dreadsteed before the ritual");
     dm.raise(EventHappened(DireMaul.releaseJeeveeEvent, playerRef, EntityRef.init));
     assert(dm.host.done("summon 14501"));
     dm.raise(CreatureLoaded(creatureRef(ritualKeeper)));

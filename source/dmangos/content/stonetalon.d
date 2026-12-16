@@ -11,8 +11,8 @@ import dmangos.scripting;
 struct Kaya
 {
     enum uint questProtectKaya = 6523;
-    enum : uint { grimtotemRuffian = 11910, grimtotemBrute = 11912, grimtotemSorcerer = 11913 }
-    enum : int { sayStart = -1000357, sayAmbush = -1000358, sayEnd = -1000359 }
+    enum : uint { grimtotemRuffian = 11_910, grimtotemBrute = 11_912, grimtotemSorcerer = 11_913 }
+    enum : int { sayStart = -1_000_357, sayAmbush = -1_000_358, sayEnd = -1_000_359 }
 
     Escort escort = { despawnAfterMs: 1000 };
 
@@ -21,7 +21,7 @@ struct Kaya
         if (e.quest != questProtectKaya || escort.active)
             return;
         me.setFaction(EscortFaction.hordePassive);
-        me.unitFlags(UnitFlag.immuneToNpc, false);
+        me.unitFlags(UnitFlag.immuneToNpc, set: false);
         me.say(sayStart);
         escort.start(me, e.player, e.quest);
     }

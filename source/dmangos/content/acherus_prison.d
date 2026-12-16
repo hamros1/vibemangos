@@ -122,7 +122,7 @@ static if (isWotlk)
                     bind(me);
                     break;
                 }
-                me.setFaction(14);
+                me.setFaction(Faction.monster);
                 me.unitFlags(UnitFlag.immuneToPlayer, set: false);
                 me.reactState(Reaction.aggressive);
                 me.attack(opponent);
@@ -201,7 +201,7 @@ static if (isWotlk)
                 if (const executor = me.creatureNearby(29_053, 85))
                     me.sayAs(executor, 29_382, visitor);
                 me.standState(StandState.kneel);
-                me.setFaction(14);
+                me.setFaction(Faction.monster);
                 me.unitFlags(UnitFlag.immuneToPlayer, set: false);
             }
             me.sayText(words[line++], visitor);

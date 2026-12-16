@@ -119,6 +119,7 @@ static import dmangos.content.zulgurub;
 static import dmangos.content.blackwinglair;
 static import dmangos.content.ruinsofahnqiraj;
 static import dmangos.content.templeofahnqiraj;
+static import dmangos.content.templeofahnqiraj_ouro;
 static import dmangos.content.naxxramas;
 static import dmangos.content.naxxramas_quarters;
 static import dmangos.content.naxxramas_frostwyrm;
@@ -279,7 +280,8 @@ version (ClientTbc) private alias tbcInstances = AliasSeq!(
     dmangos.content.karazhannetherspite, dmangos.content.karazhanchess, dmangos.content.gruulslair,
     dmangos.content.magtheridonslair, dmangos.content.serpentshrine, dmangos.content.theeye,
     dmangos.content.blacktemple, dmangos.content.blacktempleillidan, dmangos.content.blacktempletrash,
-    dmangos.content.brewfest, dmangos.content.brewfestattack, dmangos.content.midsummer, dmangos.content.kruul, dmangos.content.hallowsend,
+    dmangos.content.brewfest, dmangos.content.brewfestattack, dmangos.content.midsummer, dmangos.content.kruul,
+        dmangos.content.hallowsend,
     dmangos.content.headlesshorseman, dmangos.content.childrensweek, dmangos.content.hyjal,
     dmangos.content.hyjalbosses, dmangos.content.hyjalarchimonde, dmangos.content.zulaman,
     dmangos.content.zulamanbosses, dmangos.content.zulamanprisoners, dmangos.content.zulamanzuljin,
@@ -289,7 +291,8 @@ version (ClientTbc) private alias tbcInstances = AliasSeq!(
     dmangos.content.hellfirepeninsula, dmangos.content.hellfireexorcism, dmangos.content.zangarmarsh,
     dmangos.content.terokkar, dmangos.content.nagrand, dmangos.content.netherstorm,
     dmangos.content.netherstormultris, dmangos.content.netherstormsocrethar, dmangos.content.bladesedge,
-    dmangos.content.bladesedgeogrila, dmangos.content.shadowmoon, dmangos.content.netherwingraces, dmangos.content.shadowmoonbattle,
+    dmangos.content.bladesedgeogrila, dmangos.content.shadowmoon, dmangos.content.netherwingraces,
+        dmangos.content.shadowmoonbattle,
     dmangos.content.outlandbosses, dmangos.content.shattrath, dmangos.content.tbcspellsa, dmangos.content.tbcspellsb,
     dmangos.content.tbcspellsc, dmangos.content.tbcspellsd, dmangos.content.eversong, dmangos.content.ghostlands,
     dmangos.content.queldanas, dmangos.content.bloodmyst, dmangos.content.mulgore, dmangos.content.undercity,
@@ -297,7 +300,8 @@ version (ClientTbc) private alias tbcInstances = AliasSeq!(
     dmangos.content.tbcguards, dmangos.content.shartuul, dmangos.content.bashirlanding, dmangos.content.outlandmap);
 else private alias tbcInstances = AliasSeq!();
 
-alias scriptModules = AliasSeq!(tbcInstances, dmangos.content.scourgeinvasion, dmangos.content.deadmines, dmangos.content.westfall, dmangos.content.spells,
+alias scriptModules = AliasSeq!(tbcInstances, dmangos.content.scourgeinvasion, dmangos.content.deadmines,
+    dmangos.content.westfall, dmangos.content.spells,
     dmangos.content.stormwind, dmangos.content.ungoro, dmangos.content.shadowfang,
     dmangos.content.wailingcaverns, dmangos.content.worldspellsd,
     dmangos.content.barrens, dmangos.content.ashenvale, dmangos.content.darkshore,
@@ -317,7 +321,8 @@ alias scriptModules = AliasSeq!(tbcInstances, dmangos.content.scourgeinvasion, d
     dmangos.content.blackfathomdeeps, dmangos.content.sunkentemple, dmangos.content.blackrockdepths,
     dmangos.content.blackrockspire, dmangos.content.stratholme, dmangos.content.scholomance, dmangos.content.diremaul,
     dmangos.content.moltencore, dmangos.content.onyxia, dmangos.content.zulgurub, dmangos.content.blackwinglair,
-    dmangos.content.ruinsofahnqiraj, dmangos.content.templeofahnqiraj, dmangos.content.naxxramas,
+    dmangos.content.ruinsofahnqiraj, dmangos.content.templeofahnqiraj,
+    dmangos.content.templeofahnqiraj_ouro, dmangos.content.naxxramas,
     dmangos.content.naxxramas_quarters, dmangos.content.naxxramas_frostwyrm, dmangos.content.icecrown,
     dmangos.content.icecrowndeathwhisper, dmangos.content.icecrowncannons, dmangos.content.icecrowngunship,
     dmangos.content.icecrownsaurfang, dmangos.content.icecrownplagueworks, dmangos.content.icecrownfestergut,

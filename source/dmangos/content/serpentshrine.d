@@ -29,11 +29,11 @@ import dmangos.scripting;
 
 enum : uint
 {
-    hydross = 21216, lurker = 21217, leotheras = 21215, karathress = 21214, morogrim = 21213, vashj = 21212,
-    pureSpawn = 22035, taintedSpawn = 22036, beamHelper = 21933, fieldHelper = 21934, murloc = 21920,
-    strangePool = 184956, spellbinder = 21806, innerDemon = 21857, tinyTrigger = 21987, worldTrigger = 15384,
-    enchantedElemental = 21958, taintedElemental = 22009, coilfangElite = 22055, coilfangStrider = 22056,
-    toxicSporebat = 22140, bridgePart = 184203, generatorFirst = 185051,
+    hydross = 21_216, lurker = 21_217, leotheras = 21_215, karathress = 21_214, morogrim = 21_213, vashj = 21_212,
+    pureSpawn = 22_035, taintedSpawn = 22_036, beamHelper = 21_933, fieldHelper = 21_934, murloc = 21_920,
+    strangePool = 184_956, spellbinder = 21_806, innerDemon = 21_857, tinyTrigger = 21_987, worldTrigger = 15_384,
+    enchantedElemental = 21_958, taintedElemental = 22_009, coilfangElite = 22_055, coilfangStrider = 22_056,
+    toxicSporebat = 22_140, bridgePart = 184_203, generatorFirst = 185_051,
 }
 
 /// The fights, in the order of their states.
@@ -47,7 +47,7 @@ int fightOf(uint entry)
     case hydross: return Fight.hydross;
     case lurker: return Fight.lurker;
     case leotheras: return Fight.leotheras;
-    case karathress, 21964, 21965, 21966: return Fight.karathress; // (and his three guards)
+    case karathress, 21_964, 21_965, 21_966: return Fight.karathress; // (and his three guards)
     case morogrim: return Fight.morogrim;
     case vashj: return Fight.vashj;
     default: return -1;
@@ -66,10 +66,27 @@ struct Serpentshrine
     @transient EntityRef[3] bridge;
     ubyte spellbindersDead; // (Leotheras's: the third frees him)
 
+    void on(ref InstanceContext copy, const ref Restored e)
+    {
+        foreach (ref fight; fights) // (the Lurker can be fished up again)
+            if (fight == EncounterState.inProgress)
+                fight = EncounterState.notStarted;
+    }
+
     void on(ref InstanceContext copy, const ref CreatureLoaded e)
     {
         if (e.creature.entry == leotheras)
+        {
+            enum uint inCombat = 0x0008_0000; // (UNIT_FLAG_IN_COMBAT)
             leo = e.creature;
+            // His fight cut short by a restart: he is banished again, and nobody left to free him.
+            if (spellbindersDead >= 3 && fights[Fight.leotheras] != EncounterState.done
+                && !(copy.unitFlagsOf(leo) & inCombat))
+            {
+                spellbindersDead = 0;
+                copy.respawnKilled(spellbinder);
+            }
+        }
         else if (e.creature.entry == vashj)
             lady = e.creature;
     }
@@ -154,34 +171,34 @@ struct Hydross
     enum Phase : ubyte { pure_, corrupted }
     Phases!Phase phase;
     static immutable Ability[] abilities = [
-        { label: "berserk", spell: 27680, aim: Aim.self, first: span(600_000), every: span(600_000) },
-        { label: "waterTomb", spell: 38235, aim: Aim.randomNotVictim, first: span(7000), every: span(7000),
+        { label: "berserk", spell: 27_680, aim: Aim.self, first: span(600_000), every: span(600_000) },
+        { label: "waterTomb", spell: 38_235, aim: Aim.randomNotVictim, first: span(7000), every: span(7000),
           phases: inPhases(Phase.pure_) },
-        { label: "mark1", spell: 38215, aim: Aim.self, first: span(15_000), every: span(1_200_000),
+        { label: "mark1", spell: 38_215, aim: Aim.self, first: span(15_000), every: span(1_200_000),
           phases: inPhases(Phase.pure_) },
-        { label: "mark2", spell: 38216, aim: Aim.self, first: span(30_000), every: span(1_200_000),
+        { label: "mark2", spell: 38_216, aim: Aim.self, first: span(30_000), every: span(1_200_000),
           phases: inPhases(Phase.pure_) },
-        { label: "mark3", spell: 38217, aim: Aim.self, first: span(45_000), every: span(1_200_000),
+        { label: "mark3", spell: 38_217, aim: Aim.self, first: span(45_000), every: span(1_200_000),
           phases: inPhases(Phase.pure_) },
-        { label: "mark4", spell: 38218, aim: Aim.self, first: span(60_000), every: span(1_200_000),
+        { label: "mark4", spell: 38_218, aim: Aim.self, first: span(60_000), every: span(1_200_000),
           phases: inPhases(Phase.pure_) },
-        { label: "mark5", spell: 38231, aim: Aim.self, first: span(75_000), every: span(1_200_000),
+        { label: "mark5", spell: 38_231, aim: Aim.self, first: span(75_000), every: span(1_200_000),
           phases: inPhases(Phase.pure_) },
-        { label: "mark6", spell: 40584, aim: Aim.self, first: span(90_000), every: span(15_000),
+        { label: "mark6", spell: 40_584, aim: Aim.self, first: span(90_000), every: span(15_000),
           phases: inPhases(Phase.pure_) },
-        { label: "vileSludge", spell: 38246, aim: Aim.randomPlayer, first: span(7000), every: span(15_000),
+        { label: "vileSludge", spell: 38_246, aim: Aim.randomPlayer, first: span(7000), every: span(15_000),
           phases: inPhases(Phase.corrupted) },
-        { label: "corruption1", spell: 38219, aim: Aim.self, first: span(15_000), every: span(1_200_000),
+        { label: "corruption1", spell: 38_219, aim: Aim.self, first: span(15_000), every: span(1_200_000),
           phases: inPhases(Phase.corrupted) },
-        { label: "corruption2", spell: 38220, aim: Aim.self, first: span(30_000), every: span(1_200_000),
+        { label: "corruption2", spell: 38_220, aim: Aim.self, first: span(30_000), every: span(1_200_000),
           phases: inPhases(Phase.corrupted) },
-        { label: "corruption3", spell: 38221, aim: Aim.self, first: span(45_000), every: span(1_200_000),
+        { label: "corruption3", spell: 38_221, aim: Aim.self, first: span(45_000), every: span(1_200_000),
           phases: inPhases(Phase.corrupted) },
-        { label: "corruption4", spell: 38222, aim: Aim.self, first: span(60_000), every: span(1_200_000),
+        { label: "corruption4", spell: 38_222, aim: Aim.self, first: span(60_000), every: span(1_200_000),
           phases: inPhases(Phase.corrupted) },
-        { label: "corruption5", spell: 38230, aim: Aim.self, first: span(75_000), every: span(1_200_000),
+        { label: "corruption5", spell: 38_230, aim: Aim.self, first: span(75_000), every: span(1_200_000),
           phases: inPhases(Phase.corrupted) },
-        { label: "corruption6", spell: 40583, aim: Aim.self, first: span(90_000), every: span(15_000),
+        { label: "corruption6", spell: 40_583, aim: Aim.self, first: span(90_000), every: span(15_000),
           phases: inPhases(Phase.corrupted) },
     ];
     Abilities!abilities casts;
@@ -197,23 +214,27 @@ struct Hydross
         steps.clear();
         steps.after(Step.beams, 5.seconds);
     }
-    void on(ref CreatureContext me, const ref Spawned e) { steps.after(Step.beams, 5.seconds); }
+    void on(ref CreatureContext me, const ref Spawned e)
+    {
+        becomePure(me);
+        steps.after(Step.beams, 5.seconds);
+    }
 
     void on(ref CreatureContext me, const ref EnteredCombat e)
     {
-        me.sayText(20231); // "I cannot allow you to interfere!"
+        me.sayText(20_231); // "I cannot allow you to interfere!"
         steps.after(Step.field, 1.seconds);
     }
 
     void on(ref CreatureContext me, const ref KilledUnit e)
     {
         if (e.victim.isPlayer)
-            me.sayText(phase.now == Phase.corrupted ? 20233 + me.random(2) : 20235 + me.random(2));
+            me.sayText(phase.now == Phase.corrupted ? 20_233 + me.random(2) : 20_235 + me.random(2));
     }
 
     void on(ref CreatureContext me, const ref Died e)
     {
-        me.sayText(phase.now == Phase.corrupted ? 20239 : 20238); // "You... are the disease...", "I am... released."
+        me.sayText(phase.now == Phase.corrupted ? 20_239 : 20_238); // "You... are the disease...", "I am... released."
     }
 
     void on(ref CreatureContext me, Step step)
@@ -244,7 +265,7 @@ struct Hydross
         EntityRef[4] found;
         foreach (helper; found[0 .. me.creaturesNearby(beamHelper, 80, found[])])
             if (on)
-                me.castAs(helper, 38015, me.self);
+                me.castAs(helper, 38_015, me.self);
             else
                 me.interrupt(helper);
     }
@@ -260,9 +281,9 @@ struct Hydross
     /// Out of the field: corrupted.
     private void corrupt(ref CreatureContext me)
     {
-        if (me.castSelf(37961) != ActionResult.ok) // Corruption (his corrupted shape)
+        if (me.castSelf(37_961) != ActionResult.ok) // Corruption (his corrupted shape)
             return;
-        me.sayText(19606); // "Aaghh, the poison..."
+        me.sayText(19_606); // "Aaghh, the poison..."
         phase.go(this, me, Phase.corrupted);
         beams(me, on: false);
         me.resetThreat();
@@ -275,8 +296,8 @@ struct Hydross
     /// Back in the field: pure again.
     private void cleanse(ref CreatureContext me)
     {
-        me.sayText(19607); // "Better, much better."
-        me.removeAura(me.self, 37961);
+        me.sayText(19_607); // "Better, much better."
+        me.removeAura(me.self, 37_961);
         phase.go(this, me, Phase.pure_);
         beams(me, on: true);
         me.resetThreat();
@@ -308,7 +329,7 @@ struct SpawnOfHydross
 
     void on(ref CreatureContext me, const ref Spawned e)
     {
-        me.castSelf(25035, triggered: true); // Elemental Spawn-in
+        me.castSelf(25_035, triggered: true); // Elemental Spawn-in
         me.reactState(Reaction.passive);
         steps.after(Step.fight, 3.seconds);
     }
@@ -337,9 +358,9 @@ private immutable Location[12] murlocPlaces = [
 ];
 
 /// The four Watery Graves, one for each player sent (each its own place).
-private immutable uint[4] graves = [37850, 38023, 38024, 38025];
+private immutable uint[4] graves = [37_850, 38_023, 38_024, 38_025];
 /// The four Water Globules' summoning spells.
-private immutable uint[4] globules = [37854, 37858, 37860, 37861];
+private immutable uint[4] globules = [37_854, 37_858, 37_860, 37_861];
 
 @creature("boss_morogrim_tidewalker")
 struct MorogrimTidewalker
@@ -347,8 +368,8 @@ struct MorogrimTidewalker
     enum Phase : ubyte { graves, globules }
     Phases!Phase phase;
     static immutable Ability[] abilities = [
-        { label: "earthquake", spell: 37764, aim: Aim.self, first: span(40_000), every: span(50_000) },
-        { label: "tidalWave", spell: 37730, aim: Aim.self, first: span(10_000, 15_000), every: span(20_000, 25_000) },
+        { label: "earthquake", spell: 37_764, aim: Aim.self, first: span(40_000), every: span(50_000) },
+        { label: "tidalWave", spell: 37_730, aim: Aim.self, first: span(10_000, 15_000), every: span(20_000, 25_000) },
     ];
     Abilities!abilities casts;
     // own timers: the Watery Graves (four players sent, each to its own grave, not one spell's targets) and the
@@ -360,13 +381,19 @@ struct MorogrimTidewalker
     {
         phase.go(this, me, Phase.graves);
         steps.clear();
-        if (!me.hasAura(me.self, 18943))
-            me.castSelf(18943, triggered: true); // Double Attack
+        doubleAttack(me);
+    }
+    void on(ref CreatureContext me, const ref Spawned e) { doubleAttack(me); }
+
+    private void doubleAttack(ref CreatureContext me)
+    {
+        if (!me.hasAura(me.self, 18_943))
+            me.castSelf(18_943, triggered: true); // Double Attack
     }
 
     void on(ref CreatureContext me, const ref EnteredCombat e)
     {
-        me.sayText(20931); // "Flood of the deep, take you!"
+        me.sayText(20_931); // "Flood of the deep, take you!"
         steps.after(Step.graves, 30.seconds);
         steps.after(Step.leash, 1.seconds);
     }
@@ -374,10 +401,10 @@ struct MorogrimTidewalker
     void on(ref CreatureContext me, const ref KilledUnit e)
     {
         if (e.victim.isPlayer)
-            me.sayText(20937 + me.random(3));
+            me.sayText(20_937 + me.random(3));
     }
 
-    void on(ref CreatureContext me, const ref Died e) { me.sayText(20940); } // "Great currents of... Ageon..."
+    void on(ref CreatureContext me, const ref Died e) { me.sayText(20_940); } // "Great currents of... Ageon..."
 
     void on(ref CreatureContext me, const ref Damaged e)
     {
@@ -391,10 +418,10 @@ struct MorogrimTidewalker
 
     void on(ref CreatureContext me, const ref CreatureCastFinished e)
     {
-        if (e.spell != 37764)
+        if (e.spell != 37_764)
             return;
-        me.sayText(20700); // "The violent earthquake has alerted nearby Murlocs!"
-        me.sayText(20933 + me.random(2));
+        me.sayText(20_700); // "The violent earthquake has alerted nearby Murlocs!"
+        me.sayText(20_933 + me.random(2));
         foreach (at; murlocPlaces)
             me.summon(murloc, at, 0, me.randomTarget());
     }
@@ -408,8 +435,8 @@ struct MorogrimTidewalker
             steps.after(Step.graves, 30.seconds);
             break;
         case Step.globules:
-            me.sayText(20935 + me.random(2));
-            me.sayText(20703); // "%s summons watery globules!"
+            me.sayText(20_935 + me.random(2));
+            me.sayText(20_703); // "%s summons watery globules!"
             foreach (spell; globules)
                 me.castSelf(spell, triggered: true);
             steps.after(Step.globules, 25.seconds);
@@ -422,28 +449,26 @@ struct MorogrimTidewalker
         }
     }
 
-    /// Up to four players, not his victim, each to its own Watery Grave.
+    /// Up to four players at random, not his victim, each to its own Watery Grave.
     private void sendToGraves(ref CreatureContext me)
     {
-        EntityRef[40] near;
-        EntityRef[4] chosen;
+        EntityRef[40] near, others;
         size_t n;
         const victim = me.victim;
         foreach (p; near[0 .. me.playersNear(100, near[])])
-            if (p != victim && n < chosen.length)
-                chosen[n++] = p;
+            if (p != victim)
+                others[n++] = p;
         if (n == 0)
             return;
-        foreach (i; 1 .. n) // (in a random order: each its own grave)
+        me.sayText(20_701); // "%s sends his enemies to their watery graves!"
+        foreach (grave; graves)
         {
-            const j = me.random(cast(uint) i + 1);
-            const swap = chosen[i];
-            chosen[i] = chosen[j];
-            chosen[j] = swap;
+            if (n == 0)
+                return;
+            const i = me.random(cast(uint) n);
+            me.castSpell(grave, others[i], triggered: true);
+            others[i] = others[--n];
         }
-        me.sayText(20701); // "%s sends his enemies to their watery graves!"
-        foreach (i, p; chosen[0 .. n])
-            me.castSpell(graves[i], p, triggered: true);
     }
 }
 
@@ -483,7 +508,7 @@ struct WaterGlobule
             EntityRef[1] near;
             if (me.playersNear(5, near[]) > 0)
             {
-                me.castSpell(37871, near[0], triggered: true); // Freeze
+                me.castSpell(37_871, near[0], triggered: true); // Freeze
                 me.despawn();
                 return;
             }
@@ -513,9 +538,9 @@ private mixin template KarathressLeash()
 struct Karathress
 {
     static immutable Ability[] abilities = [
-        { label: "cataclysmicBolt", spell: 38441, aim: Aim.randomManaUser, first: span(10_000), every: span(10_000) },
-        { label: "searNova", spell: 38445, aim: Aim.self, first: span(20_000, 30_000), every: span(20_000, 30_000) },
-        { label: "enrage", spell: 24318, aim: Aim.self, first: span(600_000) },
+        { label: "cataclysmicBolt", spell: 38_441, aim: Aim.randomManaUser, first: span(10_000), every: span(10_000) },
+        { label: "searNova", spell: 38_445, aim: Aim.self, first: span(20_000, 30_000), every: span(20_000, 30_000) },
+        { label: "enrage", spell: 24_318, aim: Aim.self, first: span(600_000) },
     ];
     Abilities!abilities casts;
     bool blessed;
@@ -531,17 +556,17 @@ struct Karathress
 
     void on(ref CreatureContext me, const ref EnteredCombat e)
     {
-        me.sayText(20000); // "Guards, attention! We have visitors...."
+        me.sayText(20_000); // "Guards, attention! We have visitors...."
         steps.after(Step.leash, 1.seconds);
     }
 
     void on(ref CreatureContext me, const ref KilledUnit e)
     {
         if (e.victim.isPlayer)
-            me.sayText(20001 + me.random(3));
+            me.sayText(20_001 + me.random(3));
     }
 
-    void on(ref CreatureContext me, const ref Died e) { me.sayText(20004); } // "Her... excellency... awaits."
+    void on(ref CreatureContext me, const ref Died e) { me.sayText(20_004); } // "Her... excellency... awaits."
 
     /// Under three quarters each living guard stops and blesses him (Blessing of the Tides).
     void on(ref CreatureContext me, const ref Damaged e)
@@ -553,13 +578,13 @@ struct Karathress
         foreach (guard; karathressGuards)
         {
             const g = me.creatureNearby(guard, 100);
-            if (g == EntityRef.init || !me.alive(g))
+            if (!g || !me.alive(g))
                 continue;
             me.interrupt(g);
-            any |= me.castAs(g, 38449, me.self) == ActionResult.ok;
+            any |= me.castAs(g, 38_449, me.self) == ActionResult.ok;
         }
         if (any)
-            me.sayText(19854); // "Your overconfidence will be your undoing! Guards, lend me your strength!"
+            me.sayText(19_854); // "Your overconfidence will be your undoing! Guards, lend me your strength!"
     }
 
     void on(ref CreatureContext me, Step step)
@@ -570,14 +595,14 @@ struct Karathress
     }
 }
 
-private immutable uint[3] karathressGuards = [21966, 21965, 21964]; // Sharkkis, Tidalvess, Caribdis
+private immutable uint[3] karathressGuards = [21_966, 21_965, 21_964]; // Sharkkis, Tidalvess, Caribdis
 
 /// A guard's death: its power on Karathress (an aura casting one of its spells now and then) and his line.
 private void guardFalls(ref CreatureContext me, uint power, uint line)
 {
     me.castSelf(power, triggered: true);
     const lord = me.creatureNearby(karathress, 100);
-    if (lord != EntityRef.init && me.alive(lord))
+    if (lord && me.alive(lord))
         me.sayAs(lord, line);
 }
 
@@ -585,10 +610,10 @@ private void guardFalls(ref CreatureContext me, uint power, uint line)
 struct Sharkkis
 {
     static immutable Ability[] abilities = [
-        { label: "hurlTrident", spell: 38374, aim: Aim.randomPlayer, first: span(2500), every: span(5000) },
-        { label: "leechingThrow", spell: 29436, aim: Aim.randomManaUser, first: span(20_000), every: span(20_000) },
-        { label: "beastWithin", spell: 38373, aim: Aim.self, first: span(30_000), every: span(30_000) },
-        { label: "multiToss", spell: 38366, aim: Aim.randomPlayer, first: span(7000, 11_000),
+        { label: "hurlTrident", spell: 38_374, aim: Aim.randomPlayer, first: span(2500), every: span(5000) },
+        { label: "leechingThrow", spell: 29_436, aim: Aim.randomManaUser, first: span(20_000), every: span(20_000) },
+        { label: "beastWithin", spell: 38_373, aim: Aim.self, first: span(30_000), every: span(30_000) },
+        { label: "multiToss", spell: 38_366, aim: Aim.randomPlayer, first: span(7000, 11_000),
           every: span(7000, 12_000) },
     ];
     Abilities!abilities casts;
@@ -604,7 +629,7 @@ struct Sharkkis
         steps.after(Step.pet, 10.seconds);
     }
     void on(ref CreatureContext me, const ref Reset e) { steps.clear(); }
-    void on(ref CreatureContext me, const ref Died e) { guardFalls(me, 38455, 19643); }
+    void on(ref CreatureContext me, const ref Died e) { guardFalls(me, 38_455, 19_643); }
     void on(ref CreatureContext me, const ref SummonedDied e) { steps.after(Step.pet, 30.seconds); }
 
     void on(ref CreatureContext me, Step step)
@@ -616,7 +641,7 @@ struct Sharkkis
             steps.after(Step.leash, 1.seconds);
             break;
         case Step.pet:
-            if (me.castSelf(me.random(2) ? 38433 : 38431) != ActionResult.ok)
+            if (me.castSelf(me.random(2) ? 38_433 : 38_431) != ActionResult.ok)
                 steps.after(Step.pet, 1.seconds);
             break;
         }
@@ -627,7 +652,7 @@ struct Sharkkis
 struct Tidalvess
 {
     static immutable Ability[] abilities = [
-        { label: "frostShock", spell: 38234, aim: Aim.victim, first: span(25_000), every: span(25_000, 30_000) },
+        { label: "frostShock", spell: 38_234, aim: Aim.victim, first: span(25_000), every: span(25_000, 30_000) },
     ];
     Abilities!abilities casts;
     // own timers: his room's leash; a totem of one of the three kinds at random.
@@ -641,7 +666,7 @@ struct Tidalvess
         steps.after(Step.totem, (20_000 + me.random(2001)).msecs);
     }
     void on(ref CreatureContext me, const ref Reset e) { steps.clear(); }
-    void on(ref CreatureContext me, const ref Died e) { guardFalls(me, 38452, 19645); }
+    void on(ref CreatureContext me, const ref Died e) { guardFalls(me, 38_452, 19_645); }
 
     void on(ref CreatureContext me, Step step)
     {
@@ -652,7 +677,7 @@ struct Tidalvess
             steps.after(Step.leash, 1.seconds);
             break;
         case Step.totem:
-            static immutable uint[3] totems = [38236, 38304, 38306]; // Spitfire, Earthbind, Poison Cleansing
+            static immutable uint[3] totems = [38_236, 38_304, 38_306]; // Spitfire, Earthbind, Poison Cleansing
             if (me.castSelf(totems[me.random(3)]) == ActionResult.ok)
                 steps.after(Step.totem, (16_000 + me.random(10_001)).msecs);
             else
@@ -666,9 +691,9 @@ struct Tidalvess
 struct Caribdis
 {
     static immutable Ability[] abilities = [
-        { label: "waterBoltVolley", spell: 38335, aim: Aim.self, first: span(35_000), every: span(30_000) },
-        { label: "tidalSurge", spell: 38358, aim: Aim.self, first: span(15_000, 20_000), every: span(15_000, 20_000) },
-        { label: "cyclone", spell: 38337, aim: Aim.randomPlayer, first: span(10_000, 15_000),
+        { label: "waterBoltVolley", spell: 38_335, aim: Aim.self, first: span(35_000), every: span(30_000) },
+        { label: "tidalSurge", spell: 38_358, aim: Aim.self, first: span(15_000, 20_000), every: span(15_000, 20_000) },
+        { label: "cyclone", spell: 38_337, aim: Aim.randomPlayer, first: span(10_000, 15_000),
           every: span(45_000, 60_000) },
     ];
     Abilities!abilities casts;
@@ -683,7 +708,7 @@ struct Caribdis
         steps.after(Step.heal, 20.seconds);
     }
     void on(ref CreatureContext me, const ref Reset e) { steps.clear(); }
-    void on(ref CreatureContext me, const ref Died e) { guardFalls(me, 38451, 19644); }
+    void on(ref CreatureContext me, const ref Died e) { guardFalls(me, 38_451, 19_644); }
 
     void on(ref CreatureContext me, Step step)
     {
@@ -694,12 +719,12 @@ struct Caribdis
             steps.after(Step.leash, 1.seconds);
             break;
         case Step.heal:
-            static immutable uint[4] healed = [karathress, 21964, 21966, 21965];
+            static immutable uint[4] healed = [karathress, 21_964, 21_966, 21_965];
             foreach (entry; healed)
             {
-                const who = entry == 21964 ? me.self : me.creatureNearby(entry, 100);
-                if (who != EntityRef.init && me.alive(who) && me.healthPercentOf(who) < 50
-                        && me.castSpell(38330, who) == ActionResult.ok)
+                const who = entry == 21_964 ? me.self : me.creatureNearby(entry, 100);
+                if (who && me.alive(who) && me.healthPercentOf(who) < 50
+                        && me.castSpell(38_330, who) == ActionResult.ok)
                 {
                     steps.after(Step.heal, (12_000 + me.random(10_001)).msecs);
                     return;
@@ -722,16 +747,16 @@ struct CaribdisCyclone
 
     void on(ref CreatureContext me, const ref Spawned e)
     {
-        me.castSelf(38464, triggered: true);
-        me.castSelf(38497, triggered: true);
-        me.castSelf(38516, triggered: true);
+        me.castSelf(38_464, triggered: true);
+        me.castSelf(38_497, triggered: true);
+        me.castSelf(38_516, triggered: true);
         me.zoneCombat();
         steps.after(Step.pick, 0.seconds);
     }
     void on(ref CreatureContext me, Step step)
     {
         const target = me.selectTarget(Pick.random, PickFilter.player | PickFilter.notVictim);
-        if (target != EntityRef.init)
+        if (target)
         {
             me.addThreat(target, 1_000_000);
             me.attack(target);
@@ -741,13 +766,13 @@ struct CaribdisCyclone
 }
 
 /// Caribdis's Tidal Surge: each it hits is thrown and then frozen (38353's knockback and stuns).
-@spell("spell_tidal_surge_caribdis") @spellIds(38358)
+@spell("spell_tidal_surge_caribdis") @spellIds(38_358)
 struct TidalSurge
 {
     void on(ref SpellContext spell, const ref EffectHit e)
     {
         if (e.effect == 1)
-            spell.castSpell(e.target, 38353, e.target);
+            spell.castSpell(e.target, 38_353, e.target);
     }
 }
 
@@ -787,9 +812,9 @@ struct LurkerBelow
     enum Phase : ubyte { rising, up, submerged }
     Phases!Phase phase;
     static immutable Ability[] abilities = [
-        { label: "whirl", spell: 37660, aim: Aim.self, first: span(18_000), every: span(18_000),
+        { label: "whirl", spell: 37_660, aim: Aim.self, first: span(18_000), every: span(18_000),
           when: check("free"), phases: inPhases(Phase.up) },
-        { label: "geyser", spell: 37478, aim: Aim.randomPlayer, first: span(50_000), every: span(50_000, 60_000),
+        { label: "geyser", spell: 37_478, aim: Aim.randomPlayer, first: span(50_000), every: span(50_000, 60_000),
           when: check("free"), phases: inPhases(Phase.up) },
     ];
     bool spouting; // (his abilities wait, their timers running: CMaNGOS's combat script status)
@@ -833,12 +858,12 @@ struct LurkerBelow
             fightSteps();
             break;
         case Step.spout:
-            if (phase.now != Phase.up || spouting || me.castSelf(37431) != ActionResult.ok)
+            if (phase.now != Phase.up || spouting || me.castSelf(37_431) != ActionResult.ok)
             {
                 steps.after(Step.spout, 1.seconds);
                 return;
             }
-            me.sayText(20774); // "%s takes a deep breath!"
+            me.sayText(20_774); // "%s takes a deep breath!"
             spouting = true;
             me.melee(on: false);
             me.holdFacing(on: true);
@@ -846,8 +871,8 @@ struct LurkerBelow
             steps.after(Step.spout, 45.seconds);
             break;
         case Step.spoutEnd:
-            me.removeAura(me.self, 37429);
-            me.removeAura(me.self, 37430);
+            me.removeAura(me.self, 37_429);
+            me.removeAura(me.self, 37_430);
             spouting = false;
             me.melee(on: true);
             me.holdFacing(on: false);
@@ -859,15 +884,15 @@ struct LurkerBelow
                 steps.after(Step.submerge, 1.seconds);
                 return;
             }
-            if (me.castSelf(28819) != ActionResult.ok) // Submerge Visual
+            if (me.castSelf(28_819) != ActionResult.ok) // Submerge Visual
             {
                 steps.after(Step.submerge, 1.seconds);
                 return;
             }
-            me.castSelf(34098, triggered: true); // ClearAllDebuffs
+            me.castSelf(34_098, triggered: true); // ClearAllDebuffs
             phase.go(this, me, Phase.submerged);
             foreach (i, at; nagaPlaces)
-                me.summon(i < 6 ? 21865 : 21873, at, 0, me.randomTarget());
+                me.summon(i < 6 ? 21_865 : 21_873, at, 0, me.randomTarget());
             me.unitFlags(UnitFlag.uninteractible, set: true);
             me.melee(on: false);
             steps.cancel(Step.spout);
@@ -875,7 +900,7 @@ struct LurkerBelow
             steps.after(Step.surface, 60.seconds);
             break;
         case Step.surface:
-            me.removeAura(me.self, 28819);
+            me.removeAura(me.self, 28_819);
             me.unitFlags(UnitFlag.uninteractible, set: false);
             phase.go(this, me, Phase.up);
             me.melee(on: true);
@@ -889,12 +914,12 @@ struct LurkerBelow
             const victim = me.victim;
             if (spouting)
                 unreached = 0;
-            else if (victim != EntityRef.init && me.inMeleeReach(victim))
+            else if (victim && me.inMeleeReach(victim))
                 unreached = 0;
             else if (++unreached > 1)
             {
                 const target = me.selectTarget(Pick.random, PickFilter.player);
-                if (target != EntityRef.init && me.castSpell(37138, target) == ActionResult.ok)
+                if (target && me.castSpell(37_138, target) == ActionResult.ok)
                 {
                     steps.after(Step.waterBolt, 2500.msecs);
                     return;
@@ -907,26 +932,26 @@ struct LurkerBelow
 }
 
 /// Spout (37431): he turns one way or the other, at random.
-@spell("spell_lurker_spout_initial") @spellIds(37431)
+@spell("spell_lurker_spout_initial") @spellIds(37_431)
 struct SpoutInitial
 {
     void on(ref SpellContext it, const ref EffectHit e)
     {
-        it.castSpell(e.target, it.random(2) ? 37429 : 37430, e.target);
+        it.castSpell(e.target, it.random(2) ? 37_429 : 37_430, e.target);
     }
 }
 
 /// Spout's turning (37429 left, 37430 right): each fifth of a second he turns a 72nd of a circle and spouts before
 /// him (37433).
-@spell("spell_lurker_spout_turning") @spellIds(37429, 37430)
+@spell("spell_lurker_spout_turning") @spellIds(37_429, 37_430)
 struct SpoutTurning
 {
     void on(ref SpellContext it, const ref AuraTicked e)
     {
         import std.math : PI;
 
-        it.turn(e.target, (it.spellId == 37429 ? 2 : -2) * PI / 72);
-        it.castSpell(e.target, 37433, e.target);
+        it.turn(e.target, (it.spellId == 37_429 ? 2 : -2) * PI / 72);
+        it.castSpell(e.target, 37_433, e.target);
     }
 }
 
@@ -942,12 +967,12 @@ struct Leotheras
     enum Phase : ubyte { human, demon, kneeling, last }
     Phases!Phase phase;
     static immutable Ability[] abilities = [
-        { label: "berserk", spell: 27680, aim: Aim.self, first: span(600_000) },
-        { label: "whirlwind", spell: 37640, aim: Aim.self, first: span(18_000), every: span(32_000),
+        { label: "berserk", spell: 27_680, aim: Aim.self, first: span(600_000) },
+        { label: "whirlwind", spell: 37_640, aim: Aim.self, first: span(18_000), every: span(32_000),
           phases: inPhases(Phase.human, Phase.last) },
-        { label: "chaosBlast", spell: 37674, aim: Aim.victim, first: span(100), every: span(2000, 3000),
+        { label: "chaosBlast", spell: 37_674, aim: Aim.victim, first: span(100), every: span(2000, 3000),
           phases: inPhases(Phase.demon) },
-        { label: "insidiousWhisper", spell: 37676, aim: Aim.self, first: span(20_000), say: 19597,
+        { label: "insidiousWhisper", spell: 37_676, aim: Aim.self, first: span(20_000), say: 19_597,
           phases: inPhases(Phase.demon) }, // "We all have our demons...."
     ];
     Abilities!abilities casts;
@@ -964,11 +989,18 @@ struct Leotheras
         awake = false;
         me.reactState(Reaction.passive);
         me.unitFlags(UnitFlag.immuneToPlayer, set: true);
+        me.unitFlags(UnitFlag.uninteractible, set: false); // (given up as his demon left him)
+        me.standState(StandState.kneel);
+        me.melee(on: true);
         me.restoreEquipment();
         me.rangedMode(on: false);
         steps.after(Step.banish, 1.seconds);
     }
-    void on(ref CreatureContext me, const ref Spawned e) { steps.after(Step.banish, 1.seconds); }
+    void on(ref CreatureContext me, const ref Spawned e)
+    {
+        Reset nothing;
+        on(me, nothing);
+    }
 
     /// The third Greyheart Spellbinder dead: his banishment ends. A whirl's: his threat gone, a player at random
     /// much hated.
@@ -978,7 +1010,7 @@ struct Leotheras
         {
             me.resetThreat();
             const target = me.selectTarget(Pick.random, PickFilter.player);
-            if (target != EntityRef.init)
+            if (target)
                 me.addThreat(target, 100_000);
             return;
         }
@@ -986,11 +1018,11 @@ struct Leotheras
             return;
         awake = true;
         steps.cancel(Step.banish);
-        me.removeAura(me.self, 37546);
+        me.removeAura(me.self, 37_546);
         me.standState(StandState.stand);
         me.unitFlags(UnitFlag.immuneToPlayer, set: false);
         me.reactState(Reaction.aggressive);
-        me.sayText(19596); // "Finally, my banishment ends!"
+        me.sayText(19_596); // "Finally, my banishment ends!"
         me.zoneCombat();
         me.resetThreat();
     }
@@ -1004,24 +1036,24 @@ struct Leotheras
     void on(ref CreatureContext me, const ref KilledUnit e)
     {
         if (e.victim.isPlayer)
-            me.sayText((phase.now == Phase.demon ? 19993 : 19996) + me.random(3));
+            me.sayText((phase.now == Phase.demon ? 19_993 : 19_996) + me.random(3));
     }
 
     void on(ref CreatureContext me, const ref Died e)
     {
-        me.sayText(19999); // "You cannot kill me, fools! I'll be back..."
-        me.castSelf(37750, triggered: true); // Clear Consuming Madness
+        me.sayText(19_999); // "You cannot kill me, fools! I'll be back..."
+        me.castSelf(37_750, triggered: true); // Clear Consuming Madness
     }
 
-    void on(ref CreatureContext me, const ref Evaded e) { me.castSelf(37750, triggered: true); }
+    void on(ref CreatureContext me, const ref Evaded e) { me.castSelf(37_750, triggered: true); }
 
     /// Whirlwind: on a player at random, much hated (CMaNGOS's 100000).
     void on(ref CreatureContext me, const ref CreatureCastFinished e)
     {
-        if (e.spell != 37640)
+        if (e.spell != 37_640)
             return;
         const target = me.selectTarget(Pick.random, PickFilter.player);
-        if (target != EntityRef.init)
+        if (target)
             me.addThreat(target, 100_000);
     }
 
@@ -1030,12 +1062,12 @@ struct Leotheras
     {
         if (e.after >= 15 || phase.now == Phase.kneeling || phase.now == Phase.last)
             return;
-        me.removeAura(me.self, 37640);
-        me.sayText(19501); // "No... no! What have you done? I am the master!..."
+        me.removeAura(me.self, 37_640);
+        me.sayText(19_501); // "No... no! What have you done? I am the master!..."
         if (phase.now == Phase.demon)
         {
             me.interrupt();
-            me.removeAura(me.self, 37673);
+            me.removeAura(me.self, 37_673);
             me.restoreEquipment();
             me.rangedMode(on: false);
             me.resetThreat();
@@ -1056,7 +1088,7 @@ struct Leotheras
         {
         case Step.banish:
             if (!me.inCombat && !awake)
-                me.castSelf(37546); // Banish
+                me.castSelf(37_546); // Banish
             break;
         case Step.metamorphosis:
             if (phase.now == Phase.human)
@@ -1066,7 +1098,7 @@ struct Leotheras
             steps.after(Step.metamorphosis, 60.seconds);
             break;
         case Step.rise: // his shadow, and he fights on as himself
-            me.summon(21875, me.location, 0, me.victim); // Shadow of Leotheras
+            me.summon(21_875, me.location, 0, me.victim); // Shadow of Leotheras
             me.unitFlags(UnitFlag.uninteractible, set: false);
             me.standState(StandState.stand);
             me.melee(on: true);
@@ -1088,10 +1120,10 @@ struct Leotheras
 
     private void toDemon(ref CreatureContext me)
     {
-        if (me.castSelf(37673) != ActionResult.ok) // Metamorphosis
+        if (me.castSelf(37_673) != ActionResult.ok) // Metamorphosis
             return;
-        me.removeAura(me.self, 37640);
-        me.sayText(19595); // "Be gone, trifling elf. I am in control now!"
+        me.removeAura(me.self, 37_640);
+        me.sayText(19_595); // "Be gone, trifling elf. I am in control now!"
         me.equip(0, 0, 0);
         me.rangedMode(on: true, 35);
         me.resetThreat();
@@ -1101,7 +1133,7 @@ struct Leotheras
     private void toHuman(ref CreatureContext me)
     {
         me.interrupt();
-        me.removeAura(me.self, 37673);
+        me.removeAura(me.self, 37_673);
         me.restoreEquipment();
         me.rangedMode(on: false);
         me.resetThreat();
@@ -1116,32 +1148,32 @@ struct Leotheras
 struct InnerDemon
 {
     static immutable Ability[] abilities = [
-        { label: "shadowBolt", spell: 39309, aim: Aim.victim, first: span(6100, 8400), every: span(7900, 12_500) },
+        { label: "shadowBolt", spell: 39_309, aim: Aim.victim, first: span(6100, 8400), every: span(7900, 12_500) },
     ];
     Abilities!abilities casts;
     EntityRef player;
 
     void on(ref CreatureContext me, const ref Spawned e)
     {
-        me.castSelf(37716, triggered: true); // Demon Link
+        me.castSelf(37_716, triggered: true); // Demon Link
     }
 
     void on(ref CreatureContext me, const ref EnteredCombat e)
     {
-        if (player == EntityRef.init)
+        if (!player)
             player = me.victim;
     }
 
     void on(ref CreatureContext me, const ref Died e)
     {
-        if (player != EntityRef.init && (e.killer == player || e.killer == me.self))
-            me.removeAura(player, 37676);
+        if (player && (e.killer == player || e.killer == me.self))
+            me.removeAura(player, 37_676);
     }
 }
 
 /// Insidious Whisper (37676): at most four, not his victim, not one he controls; each its inner demon, set against
 /// it alone (its own faction, one of five); its time out, Leotheras takes its mind (Consuming Madness).
-@spell("spell_insidious_whisper") @spellIds(37676)
+@spell("spell_insidious_whisper") @spellIds(37_676)
 struct InsidiousWhisper
 {
     void on(ref SpellContext it, const ref TargetChecked e)
@@ -1163,7 +1195,7 @@ struct InsidiousWhisper
         it.setFaction(demon, 1829 + cast(uint) n);
         it.addThreat(demon, e.target, 50_000);
         it.forceReaction(e.target, 1018 + cast(uint) n, 1, on: true); // (hostile)
-        it.setAuraValue(e.target, 37676, 1018 + cast(int) n);
+        it.setAuraValue(e.target, 37_676, 1018 + cast(int) n);
     }
 
     void on(ref SpellContext it, const ref AuraEnded e)
@@ -1172,34 +1204,34 @@ struct InsidiousWhisper
             it.forceReaction(e.target, e.value, 1, on: false);
         if (e.expired && it.inCombat(e.caster))
         {
-            it.castSpell(e.caster, 37749, e.target); // Consuming Madness
+            it.castSpell(e.caster, 37_749, e.target); // Consuming Madness
             it.modifyThreat(e.caster, e.target, -100);
         }
     }
 }
 
 /// Clear Consuming Madness (37750): the whispers end, those whose minds he took die with him, the demons go.
-@spell("spell_clear_consuming_madness") @spellIds(37750)
+@spell("spell_clear_consuming_madness") @spellIds(37_750)
 struct ClearConsumingMadness
 {
     void on(ref SpellContext it, const ref EffectHit e)
     {
         if (e.effect != 1)
             return;
-        it.removeAura(e.target, 37676);
-        if (it.hasAura(e.target, 37749))
+        it.removeAura(e.target, 37_676);
+        if (it.hasAura(e.target, 37_749))
         {
-            it.removeAura(e.target, 37749);
+            it.removeAura(e.target, 37_749);
             it.damage(e.target, it.health(e.target));
         }
-        if (it.hasAura(e.target, 37716) && !e.target.isPlayer)
+        if (it.hasAura(e.target, 37_716) && !e.target.isPlayer)
             it.despawn(e.target);
     }
 }
 
 /// Leotheras's Whirlwind: as it ends his threat is gone (37640); each whirl one in three his threat is gone and a
 /// player at random much hated (37641).
-@spell("spell_leotheras_whirlwind_aura") @spellIds(37640)
+@spell("spell_leotheras_whirlwind_aura") @spellIds(37_640)
 struct LeotherasWhirlwind
 {
     void on(ref SpellContext it, const ref AuraEnded e)
@@ -1209,12 +1241,12 @@ struct LeotherasWhirlwind
 }
 
 /// ditto
-@spell("spell_leotheras_whirlwind_proc") @spellIds(37641)
+@spell("spell_leotheras_whirlwind_proc") @spellIds(37_641)
 struct LeotherasWhirl
 {
     void on(ref SpellContext it, const ref EffectHit e)
     {
-        if (e.effect != 2 || it.random(3) != 0 || !it.hasAura(e.caster, 37640))
+        if (e.effect != 2 || it.random(3) != 0 || !it.hasAura(e.caster, 37_640))
             return;
         it.signal(e.caster, whirlRetarget);
     }
@@ -1255,13 +1287,13 @@ struct LadyVashj
     enum Phase : ubyte { one, toMiddle, two, three }
     Phases!Phase phase;
     static immutable Ability[] abilities = [
-        { label: "shockBlast", spell: 38509, aim: Aim.victim, first: span(1000, 60_000), every: span(10_000, 20_000),
+        { label: "shockBlast", spell: 38_509, aim: Aim.victim, first: span(1000, 60_000), every: span(10_000, 20_000),
           phases: inPhases(Phase.one, Phase.three) },
-        { label: "staticCharge", spell: 38280, aim: Aim.randomPlayer, first: span(10_000, 25_000),
+        { label: "staticCharge", spell: 38_280, aim: Aim.randomPlayer, first: span(10_000, 25_000),
           every: span(10_000, 30_000), phases: inPhases(Phase.one, Phase.three) },
-        { label: "entangle", spell: 38316, aim: Aim.self, first: span(30_000), every: span(20_000, 30_000),
+        { label: "entangle", spell: 38_316, aim: Aim.self, first: span(30_000), every: span(20_000, 30_000),
           when: check("meleeing"), phases: inPhases(Phase.one, Phase.three) },
-        { label: "forkedLightning", spell: 38145, aim: Aim.randomPlayer, first: span(3000, 5000),
+        { label: "forkedLightning", spell: 38_145, aim: Aim.randomPlayer, first: span(3000, 5000),
           every: span(3000, 6000), phases: inPhases(Phase.two) },
     ];
     Abilities!abilities casts;
@@ -1276,7 +1308,7 @@ struct LadyVashj
     EntityRef[32] ring; // the triggers of the outer ring
     ubyte ringSize;
 
-    bool meleeing(ref CreatureContext me) { return me.victim != EntityRef.init && me.inMeleeReach(me.victim); }
+    bool meleeing(ref CreatureContext me) { return me.victim && me.inMeleeReach(me.victim); }
 
     void on(ref CreatureContext me, const ref Reset e)
     {
@@ -1291,6 +1323,12 @@ struct LadyVashj
         me.unitFlags(UnitFlag.pacified, set: false);
     }
 
+    void on(ref CreatureContext me, const ref Spawned e)
+    {
+        Reset nothing;
+        on(me, nothing);
+    }
+
     void on(ref CreatureContext me, const ref Signal e)
     {
         if (e.id == bridgeRaised)
@@ -1302,19 +1340,19 @@ struct LadyVashj
     void on(ref CreatureContext me, const ref EnteredCombat e)
     {
         me.sayText(vashjAggro[me.random(vashjAggro.length)]);
-        me.castSelf(39495, triggered: true); // Remove Tainted Cores
+        me.castSelf(39_495, triggered: true); // Remove Tainted Cores
         steps.after(Step.bow, 2.seconds);
     }
 
     void on(ref CreatureContext me, const ref KilledUnit e)
     {
         if (e.victim.isPlayer)
-            me.sayText(20093 + me.random(3)); // "Your time ends now!", "You have failed!", "Be'lemer an-delei!"
+            me.sayText(20_093 + me.random(3)); // "Your time ends now!", "You have failed!", "Be'lemer an-delei!"
     }
 
     void on(ref CreatureContext me, const ref Died e)
     {
-        me.sayText(20096); // "Lord Illidan, I... I am... sorry."
+        me.sayText(20_096); // "Lord Illidan, I... I am... sorry."
         clearWaves(me);
     }
 
@@ -1344,16 +1382,16 @@ struct LadyVashj
     {
         if (e.point != 1 || phase.now != Phase.toMiddle)
             return;
-        me.sayText(20092); // "The time is now! Leave none standing!"
+        me.sayText(20_092); // "The time is now! Leave none standing!"
         foreach (i; 0 .. 4)
         {
-            const generator = me.objectNearby(185051 + i, 60);
-            if (generator != EntityRef.init)
+            const generator = me.objectNearby(185_051 + i, 60);
+            if (generator)
                 me.objectUsable(generator, usable: true);
         }
         EntityRef[4] triggers;
         foreach (trigger; triggers[0 .. me.creaturesNearby(tinyTrigger, 60, triggers[])])
-            me.castAs(trigger, 38112, me.self); // Magic Barrier
+            me.castAs(trigger, 38_112, me.self); // Magic Barrier
         if (ringSize == 0)
             findRing(me);
         me.rooted(on: true);
@@ -1384,7 +1422,7 @@ struct LadyVashj
             if (me.playersNear(120, near[]) == 0)
                 steps.after(Step.intro, 5.seconds);
             else
-                me.sayText(20085); // "Water... is life..."
+                me.sayText(20_085); // "Water... is life..."
             break;
         case Step.bow:
             bow(me);
@@ -1401,8 +1439,8 @@ struct LadyVashj
             break;
         case Step.strider:
             const strider = summonAtRing(me, coilfangStrider, -1);
-            if (strider != EntityRef.init)
-                me.castAs(strider, 38257, strider, triggered: true); // Panic Periodic
+            if (strider)
+                me.castAs(strider, 38_257, strider, triggered: true); // Panic Periodic
             steps.after(Step.strider, 60.seconds);
             break;
         case Step.tainted:
@@ -1412,7 +1450,7 @@ struct LadyVashj
         case Step.taintedGone: // gone unkilled, the next in fifty seconds
             const last = tainted;
             tainted = EntityRef.init;
-            if (last != EntityRef.init && me.alive(last))
+            if (last && me.alive(last))
                 me.despawn(last);
             if (phase.now == Phase.two)
                 steps.after(Step.tainted, 50.seconds);
@@ -1429,25 +1467,25 @@ struct LadyVashj
     /// Her bow, the victim beyond her reach: Shoot, or after three a Multi-Shot one in four; her words one in six.
     private void bow(ref CreatureContext me)
     {
-        if (me.victim == EntityRef.init || me.inMeleeReach(me.victim) || me.casting)
+        if (!me.victim || me.inMeleeReach(me.victim) || me.casting)
             return;
         const multi = shots >= 3 && me.random(4) == 0;
-        if (me.castSpell(multi ? 38310 : 38295, me.victim) != ActionResult.ok)
+        if (me.castSpell(multi ? 38_310 : 38_295, me.victim) != ActionResult.ok)
             return;
         shots = multi ? 0 : cast(ubyte)(shots + 1);
         if (me.random(6) == 0)
-            me.sayText(me.random(2) ? 20086 : 20087); // "Straight to the heart!", "Seek your mark!"
+            me.sayText(me.random(2) ? 20_086 : 20_087); // "Straight to the heart!", "Seek your mark!"
     }
 
     /// A generator used: its trigger's barrier ends, she loses a twentieth of her health; the four down (or the
     /// barrier gone), her third phase.
     private void generatorDown(ref CreatureContext me, int entry)
     {
-        const i = entry - 185051;
+        const i = entry - 185_051;
         if (i < 0 || i >= 4)
             return;
         const generator = me.objectNearby(entry, 60);
-        if (generator != EntityRef.init)
+        if (generator)
             me.objectUsable(generator, usable: false);
         EntityRef[4] triggers;
         foreach (trigger; triggers[0 .. me.creaturesNearby(tinyTrigger, 60, triggers[])])
@@ -1458,13 +1496,13 @@ struct LadyVashj
         }
         ++generatorsDown;
         me.setHealthPercent(me.healthPercent > 5 ? me.healthPercent - 5 : 1);
-        if (generatorsDown >= 4 || !me.hasAura(me.self, 38112))
+        if (generatorsDown >= 4 || !me.hasAura(me.self, 38_112))
             toPhaseThree(me);
     }
 
     private void toPhaseThree(ref CreatureContext me)
     {
-        me.sayText(20210); // "You may want to take cover."
+        me.sayText(20_210); // "You may want to take cover."
         me.rooted(on: false);
         me.unitFlags(UnitFlag.pacified, set: false);
         me.combatMovement(on: true);
@@ -1511,7 +1549,7 @@ struct LadyVashj
     }
 }
 
-private immutable uint[5] vashjAggro = [20088, 20089, 20091, 20090, 19679];
+private immutable uint[5] vashjAggro = [20_088, 20_089, 20_091, 20_090, 19_679];
 
 /// The side of `at` from `from`: 0 north (+x), 1 east, 2 south, 3 west, by quarter circles about each.
 private int sideOf(Location from, Location at)
@@ -1542,15 +1580,15 @@ struct EnchantedElemental
     {
         me.reactState(Reaction.passive);
         lady = me.creatureNearby(vashj, 200);
-        if (lady != EntityRef.init)
+        if (lady)
             me.follow(lady, 0, 0);
         steps.after(Step.look, 1.seconds);
     }
 
     void on(ref CreatureContext me, Step step)
     {
-        if (lady != EntityRef.init && me.distanceTo(lady) <= 5)
-            me.castSelf(38044, triggered: true); // Surge
+        if (lady && me.distanceTo(lady) <= 5)
+            me.castSelf(38_044, triggered: true); // Surge
         steps.after(Step.look, 1.seconds);
     }
 }
@@ -1563,7 +1601,7 @@ struct ToxicSporebat
     void on(ref CreatureContext me, const ref Spawned e)
     {
         me.reactState(Reaction.passive);
-        me.castSelf(38571, triggered: true); // Spore Drop
+        me.castSelf(38_571, triggered: true); // Spore Drop
         Location at = me.location;
         uint path = 4;
         foreach (i, from; sporebatFrom)
@@ -1580,10 +1618,10 @@ struct ToxicSporebat
 }
 
 /// Spore Drop's effect (38573): each it reaches sows Toxic Spores (38574).
-@spell("spell_spore_drop_effect") @spellIds(38573)
+@spell("spell_spore_drop_effect") @spellIds(38_573)
 struct SporeDropEffect
 {
-    void on(ref SpellContext it, const ref EffectHit e) { it.castSpell(e.target, 38574, EntityRef.init); }
+    void on(ref SpellContext it, const ref EffectHit e) { it.castSpell(e.target, 38_574, EntityRef.init); }
 }
 
 /// A Serpentshrine Parasite: after one of the players at random; gone once it struck.

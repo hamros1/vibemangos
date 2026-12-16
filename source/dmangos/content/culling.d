@@ -14,6 +14,7 @@ static if (isWotlk)
     private enum uint arthas = 26_499, uther = 26_528, jaina = 26_497;
     private enum uint meathook = 26_529, salramm = 26_530, epoch = 26_532, malganis = 26_533;
     private enum uint corruptor = 32_273, guardian = 32_281, rift = 28_409;
+    private enum uint dispellingIllusions = 13_149; // quest
     private enum uint disruptor = 37_888, disruption = 49_590, crate = 190_094, revealedGrain = 190_095;
     private enum uint townGate = 191_788, passage = 188_686, finalGate = 187_711, finalGateInner = 187_723;
     private enum uint[2] caches = [190_663, 193_597];
@@ -55,7 +56,8 @@ static if (isWotlk)
     @instance("wrath_culling_of_stratholme")
     struct Culling
     {
-        enum Step : ubyte { utherSpeaks, announcePurge, beginWaves, nextWave, enterHall, passage, alleyPack, timer, watch }
+        enum Step
+            : ubyte { utherSpeaks, announcePurge, beginWaves, nextWave, enterHall, passage, alleyPack, timer, watch }
         Stage stage;
         ubyte revealed, wave;
         bool corruptorDefeated, meathookDefeated;
@@ -359,7 +361,7 @@ static if (isWotlk)
                 copy.moveTo(prince, purge, 1);
                 foreach (actor; [mentor, mage])
                     if (actor)
-                        copy.despawn(actor, 3_000);
+                        copy.despawn(actor, 3000);
                 stage = Stage.outside;
                 break;
             case Step.beginWaves:
@@ -488,20 +490,34 @@ static if (isWotlk)
     @creature("npc_wrath_culling_chromie_at_entrance")
     struct EntranceChromie
     {
+        /// Their quest hands over the disruptor: its taker needs no word with them first.
+        void on(ref CreatureContext me, const ref QuestAccepted e)
+        {
+            if (e.quest == dispellingIllusions)
+                me.signalDungeon(investigate);
+        }
+
+        /// Those who took the quest elsewhere, or lost the disruptor, ask for one; somebody must start the search.
+        private bool mayAsk(ref CreatureContext me, EntityRef player)
+        {
+            const stage = me.askDungeon(progress);
+            return stage == Stage.arrival || (stage == Stage.grain && !me.itemCount(player, disruptor));
+        }
+
         void on(ref CreatureContext me, const ref GossipHello e)
         {
             me.consume();
             GossipMenu menu;
-            if (me.askDungeon(progress) <= Stage.grain && !me.itemCount(e.player, disruptor))
+            if (mayAsk(me, e.player))
                 menu.add(GossipIcon.chat, "I need an Arcane Disruptor to investigate the grain.", 1);
             me.sendGossip(e.player, 12_939, menu);
         }
         void on(ref CreatureContext me, const ref GossipSelect e)
         {
             me.consume();
-            if (e.action == 1 && me.askDungeon(progress) <= Stage.grain && !me.itemCount(e.player, disruptor))
-                if (me.giveItem(e.player, disruptor))
-                    me.signalDungeon(investigate);
+            if (e.action == 1 && mayAsk(me, e.player)
+                && (me.itemCount(e.player, disruptor) || me.giveItem(e.player, disruptor)))
+                me.signalDungeon(investigate);
         }
     }
 

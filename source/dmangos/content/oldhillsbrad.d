@@ -23,15 +23,19 @@ module dmangos.content.oldhillsbrad;
 
 import dmangos.scripting;
 import dmangos.scripting.encounter : between;
+import dmangos.scripting.state : appended;
 
 private enum : uint
 {
-    thrall = 17876, taretha = 18887, erozion = 18723, imageOfErozion = 19438, drake = 17848, skarloc = 17862,
-    epochHunter = 18096, armorer = 18764, skarlocsMount = 18798, skarlocsHorse = 18223 /* its model */, warden = 17833, veteran = 17860, mage = 18934,
-    sentry = 17819, millGuardsman = 18092, millProtector = 18093, millLookout = 18094,
-    infiniteSlayer = 18170, infiniteDefiler = 18171, infiniteSaboteur = 18172,
-    prisonDoor = 184393, roaringFlame = 182592, incendiaryBombs = 25853,
-    lodgeCredit = 20155, escortCredit = 20156, barrelEvent = 11111, barrelState = 2436,
+    thrall = 17_876, taretha = 18_887, erozion = 18_723, imageOfErozion = 19_438, drake = 17_848, skarloc = 17_862,
+    epochHunter = 18_096, armorer = 18_764, skarlocsMount = 18_798, skarlocsHorse = 18_223 /* its model */,
+    warden = 17_833, veteran = 17_860, mage = 18_934,
+    sentry = 17_819, millGuardsman = 18_092, millProtector = 18_093, millLookout = 18_094,
+    infiniteSlayer = 18_170, infiniteDefiler = 18_171, infiniteSaboteur = 18_172,
+    // (a changed entry is the one named, as it is)
+    heroicSlayer = 20_534, heroicDefiler = 20_532, heroicSaboteur = 20_533,
+    prisonDoor = 184_393, roaringFlame = 182_592, incendiaryBombs = 25_853,
+    lodgeCredit = 20_155, escortCredit = 20_156, barrelEvent = 11_111, barrelState = 2436,
 }
 private enum Tag progressAsked = tag!"oldhillsbrad.progress", reached = tag!"oldhillsbrad.reached",
     started = tag!"oldhillsbrad.started", partDone = tag!"oldhillsbrad.part_done", resume = tag!"oldhillsbrad.resume",
@@ -44,6 +48,9 @@ private enum uint bartolo = 20_365, beggar = 20_432, mograine = 20_345;
 private immutable Location[4] checkpoints = [Location(2231.51, 119.84, 82.297, 4.15),
     Location(2063.40, 229.512, 64.488, 2.18), Location(2486.91, 626.357, 58.076, 4.66),
     Location(2660.48, 659.409, 61.937, 5.83)];
+
+/// Where Lieutenant Drake comes as the lodges burn.
+private immutable drakePlace = Location(2128.43, 71.01, 64.42, 1.74);
 
 /// A point of Thrall's walks, and how long he waits there.
 private struct Stop
@@ -62,32 +69,42 @@ private struct Foe
 /// The ambushes on the way, by the point (part * 100 + point) that brings them (OregonCore `WaypointReached`).
 private immutable Foe[4][] ambushes = [
     [Foe(mage, Location(2186.909, 139.8108, 88.21628, 5.75)), Foe(warden, Location(2187.943, 141.6124, 88.21628, 5.73)),
-        Foe(veteran, Location(2190.508, 140.4597, 88.21628, 6.04)), Foe(veteran, Location(2189.543, 139.0996, 88.23965, 0.21))],
+        Foe(veteran, Location(2190.508, 140.4597, 88.21628, 6.04)),
+            Foe(veteran, Location(2189.543, 139.0996, 88.23965, 0.21))],
     [Foe(mage, Location(2149.463, 104.9756, 73.63239, 1.71)), Foe(sentry, Location(2147.642, 105.0251, 73.99422, 1.52)),
-        Foe(veteran, Location(2149.212, 107.2005, 74.15676, 1.71)), Foe(warden, Location(2147.328, 106.7235, 74.34447, 1.69))],
+        Foe(veteran, Location(2149.212, 107.2005, 74.15676, 1.71)),
+            Foe(warden, Location(2147.328, 106.7235, 74.34447, 1.69))],
     [Foe(mage, Location(2142.363, 172.4260, 66.30494, 2.54)), Foe(sentry, Location(2138.177, 168.6046, 66.30494, 2.47)),
-        Foe(sentry, Location(2142.372, 174.2907, 66.30494, 2.56)), Foe(veteran, Location(2140.146, 169.2364, 66.30494, 2.49))],
+        Foe(sentry, Location(2142.372, 174.2907, 66.30494, 2.56)),
+            Foe(veteran, Location(2140.146, 169.2364, 66.30494, 2.49))],
     [Foe(mage, Location(2107.938, 192.0753, 66.30494, 2.54)), Foe(mage, Location(2109.852, 195.1403, 66.30493, 2.42)),
-        Foe(veteran, Location(2108.486, 189.9346, 66.30494, 2.68)), Foe(veteran, Location(2112.387, 195.4947, 66.30494, 2.39))],
-    [Foe(millProtector, Location(2510.16, 693.98, 55.50, 2.84)), Foe(millLookout, Location(2510.02, 697.72, 55.51, 3.38)),
-        Foe(millGuardsman, Location(2507.83, 693.76, 55.50, 3.14)), Foe(millGuardsman, Location(2508.22, 698.00, 55.50, 3.14))],
-    [Foe(23179, Location(2627.88, 657.63, 55.98, 4.28)), Foe(23177, Location(2627.27, 655.17, 56.03, 4.50)),
-        Foe(23177, Location(2629.21, 654.81, 56.04, 4.38)), Foe(23175, Location(2629.98, 656.96, 55.96, 4.34))],
-    [Foe(23180, Location(2652.71, 660.31, 61.93, 1.67)), Foe(23178, Location(2648.96, 662.59, 61.93, 0.79)),
-        Foe(23178, Location(2657.36, 662.34, 61.93, 2.68)), Foe(23176, Location(2656.39, 659.77, 61.93, 2.61))],
+        Foe(veteran, Location(2108.486, 189.9346, 66.30494, 2.68)),
+            Foe(veteran, Location(2112.387, 195.4947, 66.30494, 2.39))],
+    [Foe(millProtector, Location(2510.16, 693.98, 55.50, 2.84)),
+    Foe(millLookout, Location(2510.02, 697.72, 55.51, 3.38)),
+        Foe(millGuardsman, Location(2507.83, 693.76, 55.50, 3.14)),
+            Foe(millGuardsman, Location(2508.22, 698.00, 55.50, 3.14))],
+    [Foe(23_179, Location(2627.88, 657.63, 55.98, 4.28)), Foe(23_177, Location(2627.27, 655.17, 56.03, 4.50)),
+        Foe(23_177, Location(2629.21, 654.81, 56.04, 4.38)), Foe(23_175, Location(2629.98, 656.96, 55.96, 4.34))],
+    [Foe(23_180, Location(2652.71, 660.31, 61.93, 1.67)), Foe(23_178, Location(2648.96, 662.59, 61.93, 0.79)),
+        Foe(23_178, Location(2657.36, 662.34, 61.93, 2.68)), Foe(23_176, Location(2656.39, 659.77, 61.93, 2.61))],
 ];
 /// The point bringing each ambush, and the line (`broadcast_text`) its first creature calls (0: none).
 private immutable uint[7] ambushPoints = [117, 120, 123, 125, 309, 325, 335];
-private immutable uint[7] ambushLines = [0, 0, 0, 0, 15968, 15976, 15986];
+private immutable uint[7] ambushLines = [0, 0, 0, 0, 15_968, 15_976, 15_986];
 
 /// The Epoch Hunter's three waves of Tarren Mill's men (OregonCore `boss_epoch_hunterAI::NextWave`).
 private immutable Foe[4][3] epochWaves = [
-    [Foe(millGuardsman, Location(2639.87, 696.65, 55.803, 4.51)), Foe(millLookout, Location(2635.31, 697.35, 56.024, 4.51)),
+    [Foe(millGuardsman, Location(2639.87, 696.65, 55.803, 4.51)),
+    Foe(millLookout, Location(2635.31, 697.35, 56.024, 4.51)),
         Foe(millProtector, Location(2644.64, 697.09, 55.860, 4.51)), Foe(0, Location.init)],
-    [Foe(millGuardsman, Location(2594.84, 683.77, 55.826, 5.92)), Foe(millLookout, Location(2599.79, 686.86, 55.774, 5.92)),
+    [Foe(millGuardsman, Location(2594.84, 683.77, 55.826, 5.92)),
+    Foe(millLookout, Location(2599.79, 686.86, 55.774, 5.92)),
         Foe(millProtector, Location(2596.47, 679.29, 56.177, 5.92)), Foe(0, Location.init)],
-    [Foe(millGuardsman, Location(2639.87, 696.65, 55.803, 4.51)), Foe(millLookout, Location(2635.31, 697.35, 56.024, 4.51)),
-        Foe(millProtector, Location(2644.64, 697.09, 55.860, 4.51)), Foe(millGuardsman, Location(2640.52, 700.75, 55.962, 4.51))],
+    [Foe(millGuardsman, Location(2639.87, 696.65, 55.803, 4.51)),
+    Foe(millLookout, Location(2635.31, 697.35, 56.024, 4.51)),
+        Foe(millProtector, Location(2644.64, 697.09, 55.860, 4.51)),
+            Foe(millGuardsman, Location(2640.52, 700.75, 55.962, 4.51))],
 ];
 
 /// Thrall's four walks (OregonCore `npc_thrall_old_hillsbradAI::StartEscort`): where, and how long he waits there.
@@ -104,7 +121,7 @@ private immutable Stop[][4] thrallPaths = [
         Stop(2142.78, 127.173, 75.5954, 0), Stop(2139.28, 133.952, 73.6386, 0), Stop(2139.54, 155.235, 67.1269, 0),
         Stop(2145.38, 167.551, 64.8974, 0), Stop(2134.28, 175.304, 67.9446, 0), Stop(2118.08, 187.387, 68.8141, 0),
         Stop(2105.88, 195.461, 65.1854, 0), Stop(2096.77, 196.939, 65.2117, 0), Stop(2083.90, 209.395, 64.8736, 0),
-        Stop(2063.40, 229.509, 64.4883, 25000), Stop(2063.40, 229.510, 64.4883, 0),
+        Stop(2063.40, 229.509, 64.4883, 25_000), Stop(2063.40, 229.510, 64.4883, 0),
         Stop(2063.40, 229.512, 64.4883, 0),
     ],
     [ // part 2: 32 points
@@ -164,16 +181,27 @@ struct OldHillsbrad
     // own timers: the beggars' five quiet seconds after one begs (CMaNGOS-tbc's `m_beggarScriptTime`).
     enum Quiet : ubyte { over }
     @transient Schedule!(Quiet, 1) beggarsQuiet;
+    @appended EntityRef drakeNow;
+    @appended EntityRef[2] skarlocsGuards; // the two who ride up with Skarloc
 
     void on(ref InstanceContext copy, const ref Restored e)
     {
         drakeDied = drakeDied || copy.entryKilled(drake);
+        // Whom these would move were not saved: the walk begins again where it last did.
+        with (Step)
+            foreach (step; [skarlocDismounts, skarlocSpeaks, skarlocFights, armorerFalls, epochWave, epochTurn,
+                    epochCheck, ending, imageSpeaks, thrallBack, imageSpeaksAgain, imageGoes])
+                steps.cancel(step);
+        if (!escortDone)
+            copy.respawnKilled(thrall);
     }
 
     void on(ref InstanceContext copy, const ref PlayerEntered e)
     {
         if (barrels < 5)
             copy.worldState(barrelState, barrels);
+        else if (!drakeDied && !copy.alive(drakeNow) && !steps.pending(Step.flames) && !steps.pending(Step.drakeComes))
+            copy.summon(drake, drakePlace); // he came before the copy was last loaded, and was not saved
     }
 
     void on(ref InstanceContext copy, const ref Asked e)
@@ -192,14 +220,16 @@ struct OldHillsbrad
     {
         if (e.creature.entry == taretha)
             prisoner = e.creature;
+        else if (e.creature.entry == drake)
+            drakeNow = e.creature;
         else if (e.creature.entry == thrall)
         {
-            hero = e.creature;
-            // The prison's Thrall, with a walk or the whole escort behind him: gone, or at the walk's beginning.
-            if (!e.summoned && (escortDone || partsDone > 0))
+            if (e.summoned || !(escortDone || partsDone > 0))
+                hero = e.creature;
+            else // the prison's, a walk or the whole escort behind him: gone, or at the walk's beginning
             {
-                copy.despawn(hero);
-                if (!escortDone)
+                copy.despawn(e.creature);
+                if (!escortDone && (hero == e.creature || !copy.alive(hero)))
                     bringBackThrall(copy);
             }
         }
@@ -253,8 +283,10 @@ struct OldHillsbrad
             }
         if (!nearest)
             return;
-        // "Spare a silver, friend?", "Spare a copper? You won't need it soon...", "Got any food?", "Please, $g sir:madam;,
-        // I have three hungry children!...", "Psst... Spare a copper for some grog?", "Will work for food...", "Allow me
+        // "Spare a silver, friend?", "Spare a copper? You won't need it soon...", "Got any food?", "Please, $g
+        // sir:madam;,
+        // I have three hungry children!...", "Psst... Spare a copper for some grog?", "Will work for food...", "Allow
+        // me
         // to shine your shoes!..."
         copy.emote(nearest, 20); // (EMOTE_ONESHOT_BEG)
         copy.sayText(nearest, 18_148 + copy.random(7), player);
@@ -273,31 +305,31 @@ struct OldHillsbrad
         case 107:
             armorerNow = copy.summon(armorer, Location(2180.95, 119.19, 89.456, 5.692), 35_000);
             copy.unitFlags(armorerNow, UnitFlag.notAttackable);
-            copy.sayText(armorerNow, 15891); // "Thrall! Come quickly, guards! Thrall is escaping!"
+            copy.sayText(armorerNow, 15_891); // "Thrall! Come quickly, guards! Thrall is escaping!"
             break;
         case 109:
-            copy.castSpell(hero, 32890, armorerNow); // Knockout
+            copy.castSpell(hero, 32_890, armorerNow); // Knockout
             steps.after(Step.armorerFalls, 1.seconds);
             break;
         case 131: skarlocComes(copy); break;
         case 201: copy.despawn(mount); break; // Thrall rides it now
         case 229: mount = copy.summon(skarlocsMount, Location(2488.64, 625.77, 58.26, 4.71), 10_000); break;
         case 231: copy.moveTo(mount, Location(2517.504, 506.253, 42.329), 1, run: true); break;
-        case 337: copy.sayText(prisoner, 15979); break;
+        case 337: copy.sayText(prisoner, 15_979); break;
         case 400:
             epoch = copy.summon(epochHunter, Location(2639.13, 698.55, 65.43, 4.59));
             copy.unitFlags(epoch, UnitFlag.notAttackable | UnitFlag.immuneToPlayer | UnitFlag.immuneToNpc);
-            copy.sayText(epoch, 16016);
+            copy.sayText(epoch, 16_016);
             wavesBeaten = 0;
             wave = null;
             steps.after(Step.epochWave, 45.seconds);
             break;
         case 401:
-            copy.sayText(epoch, 16019);
-            copy.castSpell(prisoner, 33125); // Shadow Spike: she falls
+            copy.sayText(epoch, 16_019);
+            copy.castSpell(prisoner, 33_125); // Shadow Spike: she falls
             copy.signal(prisoner, spike);
             break;
-        case 409: copy.sayText(epoch, 16021); break;
+        case 409: copy.sayText(epoch, 16_021); break;
         case 411:
             copy.signal(prisoner, escape);
             endingStep = 0;
@@ -315,13 +347,13 @@ struct OldHillsbrad
             if (!c)
                 continue;
             foes ~= c;
-            if (foe.entry >= 23175) // the church's and the inn's men stand immune until they come
+            if (foe.entry >= 23_175) // the church's and the inn's men stand immune until they come
                 copy.unitFlags(c, UnitFlag.immuneToPlayer | UnitFlag.immuneToNpc, set: false);
             copy.attack(c, hero);
             if (i == 0 && ambushLines[which])
                 copy.sayText(c, ambushLines[which]);
             if (which == 4 && i == 1)
-                copy.sayText(c, 15958); // the barn's lookout
+                copy.sayText(c, 15_958); // the barn's lookout
         }
     }
 
@@ -332,12 +364,13 @@ struct OldHillsbrad
         const at = Location(2000.201, 277.9190, 66.4911, 6.11);
         skarlocNow = copy.summon(skarloc, at);
         copy.mount(skarlocNow, skarlocsHorse); // on the horse he leaves when he dismounts
-        foes ~= copy.summon(warden, Location(at.x - 2, at.y - 2, at.z, at.orientation));
-        foes ~= copy.summon(veteran, Location(at.x + 2, at.y + 2, at.z, at.orientation));
+        skarlocsGuards[0] = copy.summon(warden, Location(at.x - 2, at.y - 2, at.z, at.orientation));
+        skarlocsGuards[1] = copy.summon(veteran, Location(at.x + 2, at.y + 2, at.z, at.orientation));
         copy.unitFlags(skarlocNow, guarded);
         copy.moveTo(skarlocNow, Location(2047.90, 254.85, 62.822), 1, run: true);
-        static immutable Location[2] guardPlaces = [Location(2044.12, 253.47, 62.748), Location(2049.22, 258.16, 62.754)];
-        foreach (i, g; foes[$ - 2 .. $])
+        static immutable Location[2] guardPlaces = [Location(2044.12, 253.47, 62.748),
+            Location(2049.22, 258.16, 62.754)];
+        foreach (i, g; skarlocsGuards)
         {
             copy.unitFlags(g, guarded);
             copy.moveTo(g, guardPlaces[i], 1, run: true);
@@ -355,7 +388,7 @@ struct OldHillsbrad
             break;
         case Step.drakeComes:
             if (!drakeDied)
-                copy.sayText(copy.summon(drake, Location(2128.43, 71.01, 64.42, 1.74)), 15737);
+                copy.sayText(copy.summon(drake, drakePlace), 15_737);
             steps.after(Step.lodgesDone, 7.seconds);
             break;
         case Step.lodgesDone:
@@ -379,17 +412,17 @@ struct OldHillsbrad
             copy.mount(skarlocNow, 0);
             mount = copy.summon(skarlocsMount, Location(2049.90, 256.85, 62.822, 6.11));
             copy.moveTo(skarlocNow, walkTo[0], 1);
-            foreach (i, g; foes[$ - 2 .. $])
+            foreach (i, g; skarlocsGuards)
                 copy.moveTo(g, walkTo[i + 1], 1);
             steps.after(Step.skarlocSpeaks, 4.seconds);
         }
         else if (step == Step.skarlocSpeaks)
         {
-            copy.sayText(skarlocNow, 15909);
+            copy.sayText(skarlocNow, 15_909);
             steps.after(Step.skarlocFights, 8.seconds);
         }
         else
-            foreach (c; [skarlocNow, foes[$ - 2], foes[$ - 1]])
+            foreach (c; [skarlocNow, skarlocsGuards[0], skarlocsGuards[1]])
             {
                 copy.unitFlags(c, UnitFlag.notAttackable | UnitFlag.immuneToPlayer | UnitFlag.immuneToNpc, set: false);
                 copy.attack(c, hero);
@@ -418,9 +451,10 @@ struct OldHillsbrad
         {
             foreach (c; wave)
             {
-                copy.castSpell(c, 33133); // the transformation
-                const into = c.entry == millGuardsman ? infiniteSlayer : c.entry == millProtector ? infiniteDefiler
-                    : infiniteSaboteur;
+                copy.castSpell(c, 33_133); // the transformation
+                const into = c.entry == millGuardsman ? (copy.heroic ? heroicSlayer : infiniteSlayer)
+                    : c.entry == millProtector ? (copy.heroic ? heroicDefiler : infiniteDefiler)
+                    : copy.heroic ? heroicSaboteur : infiniteSaboteur;
                 copy.changeEntry(c, into);
                 copy.unitFlags(c, UnitFlag.notAttackable | UnitFlag.immuneToPlayer | UnitFlag.immuneToNpc, set: false);
                 copy.attack(c, hero);
@@ -451,23 +485,23 @@ struct OldHillsbrad
         static immutable uint[11] waits = [10_000, 10_000, 5000, 5000, 5000, 10_000, 5000, 6000, 3000, 0, 0];
         switch (endingStep++)
         {
-        case 0: copy.sayText(hero, 16083); break;
-        case 1: copy.sayText(prisoner, 16085); break;
-        case 2: copy.sayText(hero, 16084); break;
+        case 0: copy.sayText(hero, 16_083); break;
+        case 1: copy.sayText(prisoner, 16_085); break;
+        case 2: copy.sayText(hero, 16_084); break;
         case 3:
             image = copy.summon(erozion, Location(2648.47, 684.43, 55.713, 3.86), 300_000);
             copy.castSpell(image, 7791); // Teleport: he appears
-            copy.sayText(image, 16086); // "I believe I can explain everything to you two..."
+            copy.sayText(image, 16_086); // "I believe I can explain everything to you two..."
             break;
-        case 4: copy.castSpell(image, 33336); break; // Memory Wipe
-        case 5: copy.sayText(image, 16087); break;
-        case 6: copy.sayText(image, 16088); break;
+        case 4: copy.castSpell(image, 33_336); break; // Memory Wipe
+        case 5: copy.sayText(image, 16_087); break;
+        case 6: copy.sayText(image, 16_088); break;
         case 7:
-            copy.castSpell(image, 33337); // Memory Wipe Resume
-            copy.sayText(hero, 16089);
+            copy.castSpell(image, 33_337); // Memory Wipe Resume
+            copy.sayText(hero, 16_089);
             break;
         case 8:
-            copy.sayText(prisoner, 16090);
+            copy.sayText(prisoner, 16_090);
             copy.signal(hero, resume);
             copy.killCreditAll(escortCredit);
             break;
@@ -497,11 +531,12 @@ struct OldHillsbrad
     {
         steps.clear();
         copy.locationOf(hero, fallenAt);
-        foreach (c; foes ~ wave ~ [skarlocNow, epoch, armorerNow])
+        foreach (c; foes ~ wave ~ skarlocsGuards[] ~ [skarlocNow, epoch, armorerNow])
             if (c && copy.alive(c))
                 copy.despawn(c);
         foes = wave = null;
         skarlocNow = epoch = EntityRef.init;
+        skarlocsGuards[] = EntityRef.init;
         if (++wipes > 20)
         {
             escortDone = true; // twenty times: the escort is over
@@ -517,7 +552,7 @@ struct OldHillsbrad
         final switch (step)
         {
         case Step.imageSpeaks: // the last time he can: his own words for it
-            copy.sayText(image, wipes == 20 ? 16731 : 16729);
+            copy.sayText(image, wipes == 20 ? 16_731 : 16_729);
             steps.after(Step.thrallBack, 15.seconds);
             break;
         case Step.thrallBack:
@@ -571,7 +606,7 @@ struct Thrall
 
     private static void armed(ref CreatureContext me)
     {
-        me.display(18165);
+        me.display(18_165);
         me.equip(927, 2129); // a Double Axe and a Large Round Shield: his armory's
     }
 
@@ -595,26 +630,44 @@ struct Thrall
 
     void on(ref CreatureContext me, const ref GossipSelect e)
     {
+        if (!offered(me, actionOf(e)))
+            return me.closeGossip(e.player); // another sent him off while this player's menu was open
         GossipMenu menu;
         switch (actionOf(e))
         {
         case 1:
             me.closeGossip(e.player);
-            me.sayText(17622);
+            me.sayText(17_622);
             return begin(me, 1, e.player);
         case 2:
-            return me.sendGossip(e.player, 9579, menu.add(GossipIcon.chat, "The situation is rather complicated, Thrall. "
+            return me.sendGossip(e.player, 9579,
+                menu.add(GossipIcon.chat, "The situation is rather complicated, Thrall. "
                 ~ "It would be best for you to head into the mountains now, before more of Blackmoore's men show up. "
                 ~ "We'll make sure Taretha is safe.", 20));
         case 20: return me.sendGossip(e.player, 9580, menu.add(GossipIcon.chat, "Tarren Mill.", 22));
         case 22:
             me.closeGossip(e.player);
-            me.sayText(15916);
+            me.sayText(15_916);
             return begin(me, 2, e.player);
         case 3:
             me.closeGossip(e.player);
             return begin(me, 3, e.player);
         default: break;
+        }
+    }
+
+    /// Whether his menu has `action` now.
+    private bool offered(ref CreatureContext me, uint action)
+    {
+        const p = progress(me);
+        if (part || (p & 0x20))
+            return false;
+        switch (p & 0xF)
+        {
+        case 0: return action == 1; // (offered with Drake dead, who stays so)
+        case 1: return action == 2 || action == 20 || action == 22;
+        case 2: return action == 3;
+        default: return false;
         }
     }
 
@@ -687,9 +740,9 @@ struct Thrall
         switch (point)
         {
         case 8: running = false; break;
-        case 9: me.sayText(15892); break;
+        case 9: me.sayText(15_892); break;
         case 10:
-            me.sayText(15893);
+            me.sayText(15_893);
             me.standState(StandState.kneel);
             break;
         case 11:
@@ -700,12 +753,12 @@ struct Thrall
         case 12:
             if (hero)
                 me.face(hero);
-            me.sayText(15894);
+            me.sayText(15_894);
             break;
         case 31:
             me.emoteState(25); // pointing
             steps.after(Step.emoteOff, 2.seconds);
-            me.sayText(15908);
+            me.sayText(15_908);
             break;
         case 33:
             me.npcFlags(1); // gossip: the next walk waits for Skarloc's death and a word
@@ -720,15 +773,15 @@ struct Thrall
         switch (point)
         {
         case 1:
-            me.sayText(15948);
-            me.mount(18223); // Skarloc's horse
+            me.sayText(15_948);
+            me.mount(18_223); // Skarloc's horse
             break;
         case 29:
             me.mount(0);
             running = false;
             break;
         case 30:
-            me.sayText(15969);
+            me.sayText(15_969);
             me.emoteState(5); // exclamation
             steps.after(Step.emoteOff, 2.seconds);
             break;
@@ -742,19 +795,19 @@ struct Thrall
         switch (point)
         {
         case 3, 36: running = false; break;
-        case 6: me.sayText(15970); break;
+        case 6: me.sayText(15_970); break;
         case 13:
-            me.sayText(15974);
+            me.sayText(15_974);
             running = true;
             break;
         case 24:
             if (hero)
                 me.face(hero);
-            me.sayText(15975);
+            me.sayText(15_975);
             break;
-        case 27: me.sayText(15977); break;
+        case 27: me.sayText(15_977); break;
         case 38:
-            me.sayText(15978);
+            me.sayText(15_978);
             done(me, 3);
             break;
         default: break;
@@ -765,8 +818,8 @@ struct Thrall
     {
         switch (point)
         {
-        case 0: me.sayText(16017); break;
-        case 1: me.sayText(16020); break;
+        case 0: me.sayText(16_017); break;
+        case 1: me.sayText(16_020); break;
         case 9, 11: paused = true; break; // the Epoch Hunter; Taretha's freedom and Erozion
         case 13: done(me, 4); break;
         default: break;
@@ -801,13 +854,13 @@ struct Thrall
         case Step.strike:
             if (!me.inCombat)
                 return;
-            me.castSpell(14516, me.victim);
+            me.castSpell(14_516, me.victim);
             steps.after(step, between(me, 4000, 7000));
             break;
         case Step.shieldBlock:
             if (!me.inCombat)
                 return;
-            me.castSelf(12169);
+            me.castSelf(12_169);
             steps.after(step, between(me, 8000, 15_000));
             break;
         case Step.emoteOff: me.emoteState(0); break;
@@ -816,7 +869,7 @@ struct Thrall
 
     void on(ref CreatureContext me, const ref EnteredCombat e)
     {
-        static immutable uint[4] aggro = [17600, 17601, 17602, 17603];
+        static immutable uint[4] aggro = [17_600, 17_601, 17_602, 17_603];
         me.sayText(aggro[me.random(4)]);
         if (part == 2 && point >= 1 && point < 29)
         {
@@ -832,12 +885,12 @@ struct Thrall
         lowHealth = false;
         if (!part)
             return;
-        static immutable uint[3] leave = [17607, 17608, 17609];
+        static immutable uint[3] leave = [17_607, 17_608, 17_609];
         me.sayText(leave[me.random(3)]);
         if (remount)
         {
             remount = false;
-            me.mount(18223);
+            me.mount(18_223);
         }
         if (nextAfterFight)
         {
@@ -855,17 +908,17 @@ struct Thrall
         if (!lowHealth && e.after < 20)
         {
             lowHealth = true;
-            me.sayText(me.random(2) ? 17610 : 17611);
+            me.sayText(me.random(2) ? 17_610 : 17_611);
         }
     }
 
     void on(ref CreatureContext me, const ref KilledUnit e)
     {
-        static immutable uint[3] kills = [17604, 17605, 17606];
+        static immutable uint[3] kills = [17_604, 17_605, 17_606];
         me.sayText(kills[me.random(3)]);
     }
 
-    void on(ref CreatureContext me, const ref Died e) { me.sayText(me.random(2) ? 17612 : 17613); }
+    void on(ref CreatureContext me, const ref Died e) { me.sayText(me.random(2) ? 17_612 : 17_613); }
 }
 
 /// Taretha: in her Shadow Prison at the inn; her word sends Thrall to his last walk, and she walks free.
@@ -875,7 +928,7 @@ struct Taretha
     bool walking;
     uint point;
 
-    void on(ref CreatureContext me, const ref Spawned e) { me.castSelf(33071, triggered: true); } // Shadow Prison
+    void on(ref CreatureContext me, const ref Spawned e) { me.castSelf(33_071, triggered: true); } // Shadow Prison
 
     void on(ref CreatureContext me, const ref GossipHello e)
     {
@@ -926,10 +979,10 @@ struct Taretha
         if (point == 0)
         {
             me.standState(StandState.stand);
-            me.removeAura(me.self, 33071);
+            me.removeAura(me.self, 33_071);
         }
         else if (point == 6)
-            me.sayText(16082);
+            me.sayText(16_082);
         else if (point == 7)
             me.emote(4); // cheer
         if (++point < me.waypointCount)
@@ -1050,9 +1103,9 @@ unittest
 
     // Five barrels: the frame counts them; the lodges burn, Drake comes, the quest's credit.
     foreach (n; 1 .. 6)
-        copy.raise(EventHappened(barrelEvent, playerRef, objectRef(182589, n)));
+        copy.raise(EventHappened(barrelEvent, playerRef, objectRef(182_589, n)));
     assert(copy.host.done("world state 2436 5"));
-    copy.raise(EventHappened(barrelEvent, playerRef, objectRef(182589, 6)));
+    copy.raise(EventHappened(barrelEvent, playerRef, objectRef(182_589, 6)));
     assert(copy.host.times("world state 2436 5") == 1, "no sixth");
     copy.run(5000);
     assert(copy.host.done("summon 17848") && copy.host.done("text 17848 15737"));
@@ -1094,7 +1147,8 @@ unittest
     copy.run(45_000);
     assert(copy.host.done("summon 18092") && copy.host.done("summon 18094") && copy.host.done("summon 18093"));
     copy.run(6000);
-    assert(copy.host.done("become 18092 18170") && copy.host.done("become 18093 18171") && copy.host.done("become 18094 18172"));
+    assert(copy.host.done("become 18092 18170") && copy.host.done("become 18093 18171")
+        && copy.host.done("become 18094 18172"));
 
     // Southshore: a beggar begs of a passing player, then is quiet five seconds; Bartolo boasts once a minute.
     copy.host.forget();

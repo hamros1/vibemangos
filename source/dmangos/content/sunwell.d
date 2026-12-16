@@ -30,20 +30,21 @@ import std.algorithm.searching : canFind;
 
 enum : uint
 {
-    kalecgosDragon = 24850, sathrovarr = 24892, kalecHuman = 24891, brutallus = 24882, madrigosa = 24895,
-    felmyst = 25038, kalecOutro = 24844, alythess = 25166, sacrolash = 25165, muru = 25741, entropius = 25840,
-    kjController = 25608, kiljaeden = 25315, kalecKJ = 25319, anveena = 26046, anveenaMarker = 26057,
-    deceiver = 25588, orbTarget = 25640, flightLeft = 25357, flightRight = 25358, largeTrigger = 23472,
-    worldTrigger = 22515, commander = 25837, impPortal = 25848, deathbringer = 25485, volatileFiend = 25851,
-    portalTarget = 25770, velen = 26246, liadrin = 26247, soldier = 26259, inertPortal = 26254, portalDummy = 26251,
-    riftwalker = 26289, entropiusCore = 26262, shieldOrb = 25502, sinisterReflection = 25708, demonicVapor = 25265,
-    vaporTrail = 25267, unyieldingDead = 25268, shadowImage = 25214, sunbladeProtector = 25507,
-    forcefield = 188421, collision1 = 188523, collision2 = 188524, iceBarrier = 188119, fireBarrier = 188075,
-    muruGate = 187990, muruExit = 188118,
+    kalecgosDragon = 24_850, sathrovarr = 24_892, kalecHuman = 24_891, brutallus = 24_882, madrigosa = 24_895,
+    felmyst = 25_038, kalecOutro = 24_844, alythess = 25_166, sacrolash = 25_165, muru = 25_741, entropius = 25_840,
+    kjController = 25_608, kiljaeden = 25_315, kalecKJ = 25_319, anveena = 26_046, anveenaMarker = 26_057,
+    deceiver = 25_588, orbTarget = 25_640, flightLeft = 25_357, flightRight = 25_358, largeTrigger = 23_472,
+    worldTrigger = 22_515, commander = 25_837, impPortal = 25_848, deathbringer = 25_485, volatileFiend = 25_851,
+    portalTarget = 25_770, velen = 26_246, liadrin = 26_247, soldier = 26_259, inertPortal = 26_254,
+    portalDummy = 26_251,
+    riftwalker = 26_289, entropiusCore = 26_262, shieldOrb = 25_502, sinisterReflection = 25_708, demonicVapor = 25_265,
+    vaporTrail = 25_267, unyieldingDead = 25_268, shadowImage = 25_214, sunbladeProtector = 25_507,
+    forcefield = 188_421, collision1 = 188_523, collision2 = 188_524, iceBarrier = 188_119, fireBarrier = 188_075,
+    muruGate = 187_990, muruExit = 188_118,
 }
 
 /// The four Orbs of the Blue Flight about the Sunwell.
-immutable uint[4] blueOrbs = [188115, 188116, 187869, 188114];
+immutable uint[4] blueOrbs = [188_115, 188_116, 187_869, 188_114];
 
 /// The saved fights, in their order.
 enum SunwellEncounter : ubyte { kalecgos, brutallus, felmyst, twins, muru, kiljaeden }
@@ -60,6 +61,7 @@ enum Tag realmEntered = tag!"sunwell.realm_entered";     /// a player came into 
 enum Tag iceBarrierShut = tag!"sunwell.ice_shut";        /// Madrigosa's Freeze (to the copy: 1 shut, 0 broken)
 enum Tag sisterDied = tag!"sunwell.sister_died";         /// one of the twins died (to the other)
 enum Tag muruComes = tag!"sunwell.muru_comes";           /// the twins died (to M'uru)
+enum Tag muruLost = tag!"sunwell.muru_lost";             /// Entropius came and found no one (to the copy)
 enum Tag kalecReady = tag!"sunwell.kalec_ready";         /// Kalecgos above the Sunwell (to Kil'jaeden)
 enum Tag orbActivate = tag!"sunwell.orb_activate";       /// Kalecgos empowers this many orbs (to the copy)
 enum Tag outroBegins = tag!"sunwell.outro_begins";       /// Kil'jaeden died (to his controller)
@@ -107,17 +109,20 @@ struct SunwellCopy
     @transient EntityRef[10] portalTargets;
     @transient ubyte portalTargetCount;
     // own timers: Kalecgos's door three seconds into his fight; Felmyst from Madrigosa's body (her fel fire a minute
-    // after Brutallus's death, his cloud's time; she ten seconds on); Felmyst's outro; the gauntlet (the commander's words,
+    // after Brutallus's death, his cloud's time; she ten seconds on); Felmyst's outro; the gauntlet (the commander's
+    // words,
     // imps each ten seconds, a Deathbringer each fifty, a look for players near each five); M'uru's gate ten seconds
     // into his fight, his Berserk each ten minutes, his return after a wipe; the Deceiver's words; Kil'jaeden's
     // return after a wipe.
     enum Step : ubyte
     {
-        kalecgosDoor, felmystComes, felmystRises, felmystOutro, gauntletWords, imps, deathbringers, gauntletWatch, muruGateShut, muruBerserk,
+        kalecgosDoor, felmystComes, felmystRises, felmystOutro, gauntletWords, imps, deathbringers, gauntletWatch,
+            muruGateShut, muruBerserk,
         muruBack, deceiverWords, kiljaedenBack, kalecgosBack, twinsBack,
     }
-    Schedule!Step steps;
+    Schedule!(Step, 8) steps; // (its size is part of the saved layout: changed, saved copies start afresh)
     @transient ubyte outroStage;
+    @transient bool handsBack; // the Hands slain before the copy was loaded stand again
 
     private bool done(SunwellEncounter f) const { return fights[f] == EncounterState.done; }
 
@@ -135,6 +140,18 @@ struct SunwellCopy
         // Felmyst again (the copy loaded anew since Brutallus died).
         if (done(SunwellEncounter.brutallus) && !done(SunwellEncounter.felmyst) && !felmystRef && !madrigosaRef)
             felmystRef = copy.summon(felmyst, felmystAt);
+        // Kil'jaeden went with the map, his Hands' deaths did not: without them he would never rise again.
+        if (!handsBack && fights[SunwellEncounter.kiljaeden] != EncounterState.inProgress
+            && !done(SunwellEncounter.kiljaeden))
+            copy.respawnKilled(deceiver);
+        handsBack = true;
+    }
+
+    /// The portals' gossips, by `dungeon_encounter`'s ids (Entropius, summoned, leaves no death to look up).
+    void on(ref InstanceContext copy, const ref InstanceCondition e)
+    {
+        if (e.id >= 724 && e.id < 724 + fights.length)
+            copy.answer(done(cast(SunwellEncounter)(e.id - 724)));
     }
 
     void on(ref InstanceContext copy, const ref Asked e)
@@ -147,6 +164,11 @@ struct SunwellCopy
     {
         Location at;
         copy.locationOf(e.creature, at);
+        if (!e.summoned && leftAlive(e.creature.entry))
+        {
+            copy.despawn(e.creature);
+            return;
+        }
         switch (e.creature.entry)
         {
         case kalecgosDragon: kalecgosRef = e.creature; break;
@@ -209,18 +231,30 @@ struct SunwellCopy
         case vaporTrail: // its shadow, for twenty seconds
             if (e.summoned)
             {
-                copy.castSpell(e.creature, 45399);
+                copy.castSpell(e.creature, 45_399);
                 copy.despawn(e.creature, 20_000);
             }
             break;
-        case 25703: // Brutallus Death Cloud
-            copy.castSpell(e.creature, 45212);
+        case 25_703: // Brutallus Death Cloud
+            copy.castSpell(e.creature, 45_212);
             break;
         case volatileFiend, deathbringer:
             if (e.summoned)
                 gauntletSummoned(copy, e.creature);
             break;
         default:
+        }
+    }
+
+    /// Whether a placed creature of `entry` left without dying as its fight was won: no death keeps it away.
+    private bool leftAlive(uint entry) const
+    {
+        switch (entry)
+        {
+        case kalecgosDragon, kalecHuman: return done(SunwellEncounter.kalecgos);
+        case muru: return done(SunwellEncounter.muru);
+        case anveena: return done(SunwellEncounter.kiljaeden);
+        default: return false;
         }
     }
 
@@ -263,7 +297,7 @@ struct SunwellCopy
                     door(name, open: true);
             if (done(brutallus))
                 door("ice", open: true);
-            door("fire", done(felmyst) && outroStage >= 4);
+            door("fire", done(felmyst) && (outroStage >= 4 || !steps.pending(Step.felmystOutro)));
             if (fights[muru] != EncounterState.inProgress)
                 door("muruGate", open: true);
             door("muruExit", done(muru));
@@ -303,7 +337,7 @@ struct SunwellCopy
             setFight(copy, SunwellEncounter.kalecgos, EncounterState.done);
             if (protectorRef) // the Protector on the bridge below walks its round
             {
-                copy.removeAura(protectorRef, 10255); // Stoned
+                copy.removeAura(protectorRef, 10_255); // Stoned
                 copy.walkPath(protectorRef, 0);
             }
         }
@@ -311,6 +345,11 @@ struct SunwellCopy
         {
             if (auto ice = "ice" in doors)
                 copy.door(*ice, e.value == 0);
+        }
+        else if (e.id == muruLost)
+        {
+            if (fights[SunwellEncounter.muru] == EncounterState.inProgress)
+                failMuru(copy);
         }
         else if (e.id == orbActivate)
             foreach (i; 0 .. e.value)
@@ -320,7 +359,7 @@ struct SunwellCopy
     void on(ref InstanceContext copy, const ref PlayerDied e)
     {
         if (fights[SunwellEncounter.kalecgos] == EncounterState.inProgress)
-            copy.removeAura(e.player, 46021); // out of the spectral realm (its end takes the player back)
+            copy.removeAura(e.player, 46_021); // out of the spectral realm (its end takes the player back)
     }
 
     /// Every player out of the spectral realm.
@@ -328,7 +367,7 @@ struct SunwellCopy
     {
         EntityRef[40] players;
         foreach (who; players[0 .. copy.players(players[])])
-            copy.removeAura(who, 46021);
+            copy.removeAura(who, 46_021);
     }
 
     void on(ref InstanceContext copy, const ref CreatureEngaged e)
@@ -365,6 +404,8 @@ struct SunwellCopy
             return;
         if (fights[f] != EncounterState.inProgress && f != SunwellEncounter.kiljaeden)
             return;
+        if (f == SunwellEncounter.muru)
+            return failMuru(copy);
         setFight(copy, f, EncounterState.failed);
         final switch (f)
         {
@@ -387,20 +428,31 @@ struct SunwellCopy
                     copy.despawn(one);
             steps.after(Step.twinsBack, 30.seconds);
             break;
-        case SunwellEncounter.muru:
-            foreach (one; [muruRef, entropiusRef])
-                if (one)
-                    copy.despawn(one);
-            entropiusRef = EntityRef.init;
-            steps.cancel(Step.muruBerserk);
-            steps.after(Step.muruBack, 30.seconds);
-            break;
         case SunwellEncounter.kiljaeden:
             failKiljaeden(copy);
             break;
-        case SunwellEncounter.brutallus:
+        case SunwellEncounter.brutallus, SunwellEncounter.muru:
             break;
         }
+    }
+
+    /// M'uru's fight lost: he, Entropius and all they called gone, he again half a minute on.
+    private void failMuru(ref InstanceContext copy)
+    {
+        // Shadowsword Berserkers and Fury Mages, Void Sentinels, their summoners and spawn, Dark Fiends, Singularities,
+        // Darkness.
+        static immutable uint[8] called = [25_798, 25_799, 25_772, 25_782, 25_824, 25_744, 25_855, 25_879];
+        setFight(copy, SunwellEncounter.muru, EncounterState.failed);
+        foreach (one; [muruRef, entropiusRef])
+            if (one)
+                copy.despawn(one);
+        entropiusRef = EntityRef.init;
+        EntityRef[64] near;
+        foreach (entry; called)
+            foreach (one; near[0 .. copy.creaturesNear(Location(1816.4f, 625.9f, 69.7f), entry, 200, near[])])
+                copy.despawn(one);
+        steps.cancel(Step.muruBerserk);
+        steps.after(Step.muruBack, 30.seconds);
     }
 
     void on(ref InstanceContext copy, const ref CreatureDied e)
@@ -414,7 +466,7 @@ struct SunwellCopy
             {
                 kiljaedenRef = copy.summon(kiljaeden, Location(1699.5737f, 627.8289f, 28.400253f, 4.049164f));
                 if (markerRef)
-                    copy.removeAura(markerRef, 46410); // Anveena Energy Drain
+                    copy.removeAura(markerRef, 46_410); // Anveena Energy Drain
             }
             return;
         }
@@ -429,15 +481,16 @@ struct SunwellCopy
             return;
         if (f == SunwellEncounter.kiljaeden && entry != kiljaeden)
             return;
+        if (f == SunwellEncounter.felmyst) // (before the doors: the Fire Barrier waits for Kalecgos)
+        {
+            outroStage = 0;
+            steps.after(Step.felmystOutro, 10.seconds);
+        }
         setFight(copy, f, EncounterState.done);
         switch (f)
         {
         case SunwellEncounter.brutallus:
             steps.after(Step.felmystComes, 60.seconds);
-            break;
-        case SunwellEncounter.felmyst:
-            outroStage = 0;
-            steps.after(Step.felmystOutro, 10.seconds);
             break;
         case SunwellEncounter.twins:
             if (muruRef)
@@ -479,7 +532,7 @@ struct SunwellCopy
         case Step.felmystComes:
             if (madrigosaRef && copy.alive(madrigosaRef))
             {
-                copy.castSpell(madrigosaRef, 44885); // Summon Felblaze Pre-visual
+                copy.castSpell(madrigosaRef, 44_885); // Summon Felblaze Pre-visual
                 steps.after(Step.felmystRises, 10.seconds);
             }
             else if (!felmystRef)
@@ -496,7 +549,7 @@ struct SunwellCopy
         case Step.gauntletWords:
             if (gauntletOn && commanderRef)
             {
-                copy.say(commanderRef, -1580116); // "Bring forth the imps!"
+                copy.say(commanderRef, -1_580_116); // "Bring forth the imps!"
                 steps.after(Step.imps, 0.seconds);
                 steps.after(Step.deathbringers, 0.seconds);
             }
@@ -504,14 +557,14 @@ struct SunwellCopy
         case Step.imps:
             if (gauntletOn && impPortalRef)
             {
-                copy.castSpell(impPortalRef, 46214); // Summon Imp
+                copy.castSpell(impPortalRef, 46_214); // Summon Imp
                 steps.after(Step.imps, 10.seconds);
             }
             break;
         case Step.deathbringers:
             if (gauntletOn && commanderRef && copy.alive(commanderRef))
             {
-                copy.castSpell(commanderRef, 46245); // Summon Shadowsword Deathbringer
+                copy.castSpell(commanderRef, 46_245); // Summon Shadowsword Deathbringer
                 steps.after(Step.deathbringers, 50.seconds);
             }
             break;
@@ -532,7 +585,7 @@ struct SunwellCopy
             if (fights[SunwellEncounter.muru] != EncounterState.inProgress)
                 break;
             if (const who = entropiusRef && copy.alive(entropiusRef) ? entropiusRef : muruRef)
-                copy.castSpell(who, 26662); // Berserk
+                copy.castSpell(who, 26_662); // Berserk
             steps.after(Step.muruBerserk, 600.seconds);
             break;
         case Step.muruBack:
@@ -544,7 +597,8 @@ struct SunwellCopy
                 break;
             if (fights[SunwellEncounter.kiljaeden] == EncounterState.notStarted
                 || fights[SunwellEncounter.kiljaeden] == EncounterState.failed)
-                copy.zoneYell(kjController, -1580064 - cast(int) copy.random(5)); // "All my plans have led to this!", ...
+                // "All my plans have led to this!", ...
+                copy.zoneYell(kjController, -1_580_064 - cast(int) copy.random(5));
             steps.after(Step.deceiverWords, 600.seconds);
             break;
         case Step.kiljaedenBack:
@@ -597,7 +651,7 @@ struct SunwellCopy
             break;
         case 1:
             if (kalecOutroRef) // "Madrigosa deserved a far better fate. ..."
-                copy.say(kalecOutroRef, -1580043);
+                copy.say(kalecOutroRef, -1_580_043);
             steps.after(Step.felmystOutro, 5.seconds);
             break;
         case 2:
@@ -607,7 +661,7 @@ struct SunwellCopy
             break;
         case 3:
             if (kalecOutroRef)
-                copy.castSpell(kalecOutroRef, 46650); // Open Brutallus Back Door
+                copy.castSpell(kalecOutroRef, 46_650); // Open Brutallus Back Door
             setDoors(copy);
             steps.after(Step.felmystOutro, 9.seconds);
             break;
@@ -628,10 +682,11 @@ struct SunwellCopy
     /// Whether `creature` is one of those on the commander's ridge (whose pull begins the gauntlet).
     private bool gauntletRidge(ref InstanceContext copy, EntityRef creature)
     {
-        if (done(SunwellEncounter.twins) || !done(SunwellEncounter.felmyst) || gauntletOn || !commanderRef)
+        if (done(SunwellEncounter.twins) || !done(SunwellEncounter.felmyst) || gauntletOn
+            || !copy.alive(commanderRef))
             return false;
         const entry = creature.entry;
-        if (entry != commander && (entry < 25363 || entry > 25373) && entry != 25483 && entry != 25484)
+        if (entry != commander && (entry < 25_363 || entry > 25_373) && entry != 25_483 && entry != 25_484)
             return false;
         Location at, ridge;
         return copy.locationOf(creature, at) && copy.locationOf(commanderRef, ridge) && at.distanceSq(ridge) < 60 * 60;
@@ -649,8 +704,8 @@ struct SunwellCopy
     {
         if (creature.entry == volatileFiend)
         {
-            copy.castSpell(creature, 46308); // Burning Winds
-            copy.castSpell(creature, 45211); // (its fire)
+            copy.castSpell(creature, 46_308); // Burning Winds
+            copy.castSpell(creature, 45_211); // (its fire)
         }
         copy.walkPath(creature, 0, run: true);
         if (gauntletSummonCount < gauntletSummons.length)
@@ -688,7 +743,7 @@ struct SunwellCopy
             if (orbs[i])
                 copy.objectFlags(orbs[i], ObjectFlag.noInteract);
             if (orbTargets[i])
-                copy.removeAura(orbTargets[i], 45825); // Ring of Blue Flame
+                copy.removeAura(orbTargets[i], 45_825); // Ring of Blue Flame
         }
         foreach (one; [kiljaedenRef, kalecKJRef])
             if (one)
@@ -711,7 +766,7 @@ struct SunwellCopy
         orbReady[i] = true;
         copy.objectFlags(orbs[i], 0, ObjectFlag.noInteract);
         if (const target = nearestOrbTarget(copy, i))
-            copy.castSpell(target, 45825); // Ring of Blue Flame
+            copy.castSpell(target, 45_825); // Ring of Blue Flame
     }
 
     /// The Orb Target beside orb `i`.
@@ -738,7 +793,7 @@ struct SunwellCopy
                 orbReady[i] = false;
                 copy.objectFlags(orb, ObjectFlag.noInteract);
                 if (const target = nearestOrbTarget(copy, i))
-                    copy.removeAura(target, 45825);
+                    copy.removeAura(target, 45_825);
             }
     }
 }
@@ -769,7 +824,7 @@ struct AtSunwellPlateau
 struct SunbladeScout
 {
     static immutable Ability[] abilities = [
-        { label: "sinisterStrike", spell: 46558, aim: Aim.victim, first: span(7000, 10_000),
+        { label: "sinisterStrike", spell: 46_558, aim: Aim.victim, first: span(7000, 10_000),
           every: span(10_000, 19_000) },
     ];
     Abilities!abilities casts;
@@ -782,7 +837,7 @@ struct SunbladeScout
     {
         sent = false;
         protector = EntityRef.init;
-        foreach (aura; [18950u, 42459u, 45769u]) // Invisibility and Stealth Detection, Dual Wield, Sunwell Radiance
+        foreach (aura; [18_950u, 42_459u, 45_769u]) // Invisibility and Stealth Detection, Dual Wield, Sunwell Radiance
             if (!me.hasAura(me.self, aura))
                 me.castSelf(aura, triggered: true);
     }
@@ -793,7 +848,7 @@ struct SunbladeScout
         EntityRef[11] near;
         float best = float.infinity;
         foreach (one; near[0 .. me.creaturesNearby(sunbladeProtector, 150, near[])])
-            if (me.hasAura(one, 10255) && me.distanceTo(one) < best) // Stoned
+            if (me.hasAura(one, 10_255) && me.distanceTo(one) < best) // Stoned
             {
                 best = me.distanceTo(one);
                 protector = one;
@@ -801,7 +856,7 @@ struct SunbladeScout
         if (!protector)
             return;
         sent = true;
-        me.say(-1580111); // "Enemies spotted! Attack while I try to activate a Protector!"
+        me.say(-1_580_111); // "Enemies spotted! Attack while I try to activate a Protector!"
         if (best <= 20)
             return wake(me);
         Location at, mine;
@@ -820,7 +875,7 @@ struct SunbladeScout
     private void wake(ref CreatureContext me)
     {
         me.face(protector);
-        me.castSpell(46475, protector); // Activate Sunblade Protector
+        me.castSpell(46_475, protector); // Activate Sunblade Protector
     }
 }
 
@@ -828,7 +883,7 @@ struct SunbladeScout
 struct SunbladeProtector
 {
     static immutable Ability[] abilities = [
-        { label: "felLightning", spell: 46480, aim: Aim.randomPlayer, first: span(4000, 8000),
+        { label: "felLightning", spell: 46_480, aim: Aim.randomPlayer, first: span(4000, 8000),
           every: span(2000, 8000) },
     ];
     Abilities!abilities casts;
@@ -837,33 +892,34 @@ struct SunbladeProtector
 
     void on(ref CreatureContext me, const ref Reset e)
     {
-        foreach (aura; [18943u, 18950u, 45769u]) // Double Attack, Invisibility and Stealth Detection, Sunwell Radiance
+        // Double Attack, Invisibility and Stealth Detection, Sunwell Radiance
+        foreach (aura; [18_943u, 18_950u, 45_769u])
             if (!me.hasAura(me.self, aura))
                 me.castSelf(aura, triggered: true);
     }
 
     void on(ref CreatureContext me, const ref EnteredCombat e)
     {
-        if (me.hasAura(me.self, 10255)) // Stoned: it wakes
+        if (me.hasAura(me.self, 10_255)) // Stoned: it wakes
         {
-            if (me.hasAura(me.self, 46475))
-                me.say(-1580113); // "Unit is now operational and attacking targets."
-            me.say(-1580110); // "Local proximity threat detected. Exiting energy conservation mode."
-            me.removeAura(me.self, 10255);
+            if (me.hasAura(me.self, 46_475))
+                me.say(-1_580_113); // "Unit is now operational and attacking targets."
+            me.say(-1_580_110); // "Local proximity threat detected. Exiting energy conservation mode."
+            me.removeAura(me.self, 10_255);
         }
         else
-            me.say(-1580112); // "Enemy presence detected."
+            me.say(-1_580_112); // "Enemy presence detected."
         me.zoneCombat();
     }
 }
 
 /// Activate Sunblade Protector (46475): at its tick, the Protector fights.
-@spell("spell_activate_sunblade_protector") @spellIds(46475)
+@spell("spell_activate_sunblade_protector") @spellIds(46_475)
 struct ActivateSunbladeProtector
 {
     void on(ref SpellContext s, const ref AuraTickEnded e)
     {
-        s.removeAura(e.target, 10255); // Stoned
+        s.removeAura(e.target, 10_255); // Stoned
         if (const who = s.victimOf(e.caster))
             s.attack(e.target, who);
     }
@@ -871,13 +927,13 @@ struct ActivateSunbladeProtector
 
 /// The portals' teleports (46877 the Apex Point, 46879 the Witch's Sanctum, 46880 the Sunwell Plateau): its own
 /// teleport on the one sent.
-@spell("spell_sunwell_teleport") @spellIds(46877, 46879, 46880)
+@spell("spell_sunwell_teleport") @spellIds(46_877, 46_879, 46_880)
 struct SunwellTeleport
 {
     void on(ref SpellContext s, const ref EffectHit e)
     {
-        static immutable uint[3] spells = [46881, 46883, 46884];
-        const which = s.spellId == 46877 ? 0 : s.spellId == 46879 ? 1 : 2;
+        static immutable uint[3] spells = [46_881, 46_883, 46_884];
+        const which = s.spellId == 46_877 ? 0 : s.spellId == 46_879 ? 1 : 2;
         s.castSpell(e.target, spells[which], e.target, triggered: true);
     }
 }

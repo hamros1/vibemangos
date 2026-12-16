@@ -211,7 +211,8 @@ static if (isWotlk)
                 return;
             }
             Location first, second;
-            if (!me.locationOf(joining[0], first) || !me.locationOf(joining[1], second) || first.distanceSq2d(second) > 16)
+            if (!me.locationOf(joining[0], first) || !me.locationOf(joining[1], second)
+                || first.distanceSq2d(second) > 16)
                 return;
             foreach (actor; joining)
                 me.despawn(actor);

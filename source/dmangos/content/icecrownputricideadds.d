@@ -250,7 +250,7 @@ static if (isWotlk)
             else
             {
                 me.castSelf(gasExplosion, triggered: true);
-                me.despawn(1_000);
+                me.despawn(1000);
             }
         }
     }

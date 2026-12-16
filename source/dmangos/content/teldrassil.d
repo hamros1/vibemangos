@@ -11,7 +11,7 @@ import dmangos.scripting;
 struct Mist
 {
     enum uint questMist = 938, arynia = 3519, factionDarnassus = 79;
-    enum : int { sayAtHome = -1000323, emoteAtHome = -1000324 }
+    enum : int { sayAtHome = -1_000_323, emoteAtHome = -1_000_324 }
 
     enum Step : ubyte { look }
     Schedule!Step steps;

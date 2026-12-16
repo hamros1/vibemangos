@@ -17,39 +17,39 @@ import dmangos.scripting;
 /// Creatures of Scholomance.
 enum : uint
 {
-    necrofiend = 11551,
-    risenAberration = 10485,
-    diseasedGhoul = 10495,
-    reanimatedCorpse = 10481,
-    student = 10475,
-    kirtonos = 10506,
-    rattlegore = 11622,
-    rasFrostwhisper = 10508,
-    theolen = 11261,
-    polkelt = 10901,
-    ravenian = 10507,
-    illucia = 10502,
-    alexei = 10504,
-    malicia = 10505,
-    vectus = 10432,
-    marduk = 10433,
+    necrofiend = 11_551,
+    risenAberration = 10_485,
+    diseasedGhoul = 10_495,
+    reanimatedCorpse = 10_481,
+    student = 10_475,
+    kirtonos = 10_506,
+    rattlegore = 11_622,
+    rasFrostwhisper = 10_508,
+    theolen = 11_261,
+    polkelt = 10_901,
+    ravenian = 10_507,
+    illucia = 10_502,
+    alexei = 10_504,
+    malicia = 10_505,
+    vectus = 10_432,
+    marduk = 10_433,
     gandling = 1853,
-    risenGuardian = 11598,
+    risenGuardian = 11_598,
 }
 
 /// Objects of Scholomance.
 enum : uint
 {
-    gateKirtonos = 175570,
-    viewingRoomDoor = 175167,
-    gateRas = 177370,
-    gateMalicia = 177375,
-    gateTheolen = 177377,
-    gatePolkelt = 177376,
-    gateRavenian = 177372,
-    gateBarov = 177373,
-    gateIllucia = 177371,
-    gateGandling = 177374,
+    gateKirtonos = 175_570,
+    viewingRoomDoor = 175_167,
+    gateRas = 177_370,
+    gateMalicia = 177_375,
+    gateTheolen = 177_377,
+    gatePolkelt = 177_376,
+    gateRavenian = 177_372,
+    gateBarov = 177_373,
+    gateIllucia = 177_371,
+    gateGandling = 177_374,
 }
 
 /// Which way an encounter has gone.
@@ -60,8 +60,8 @@ enum Fight : ubyte { notStarted, inProgress, done, failed }
 struct Scholomance
 {
     enum uint dawnGambitEvent = 5140;
-    enum : int { sayGandlingSpawn = -1289000, yellVectusGambit = -1289001 }
-    enum uint factionScourge = 233, studentTransform = 18115;
+    enum : int { sayGandlingSpawn = -1_289_000, yellVectusGambit = -1_289_001 }
+    enum uint factionScourge = 233, studentTransform = 18_115;
 
     /// The six masters of the rooms, each with its gate.
     static immutable uint[6] roomMasters = [malicia, theolen, polkelt, ravenian, alexei, illucia];
@@ -166,6 +166,7 @@ struct Scholomance
             {
                 // A player sent into a room: its gate shuts; the database script raises the guardians.
                 portalRoom = cast(ubyte)(i + 1);
+                forgetGone(scholo, portalGuardians[i]);
                 shutPortalRoom(scholo, i, true);
                 return;
             }
@@ -262,6 +263,16 @@ struct Scholomance
             }
     }
 
+    /// Guardians of an earlier portal that left without dying: the next ones' gate does not wait for them.
+    private static void forgetGone(P)(ref InstanceContext scholo, ref P guardians)
+    {
+        auto before = guardians;
+        guardians.clear();
+        foreach (who; before)
+            if (scholo.alive(who))
+                guardians.add(who);
+    }
+
     /// A portal room's gate shuts on its guardians, or opens again (unless the room's master is fighting there).
     private void shutPortalRoom(ref InstanceContext scholo, size_t room, bool shut)
     {
@@ -293,7 +304,8 @@ struct Scholomance
         entranceRefilled = true;
         foreach (group; 0 .. 4)
         {
-            uint[4] mobs = [risenAberration, risenAberration, diseasedGhoul, scholo.random(2) ? reanimatedCorpse : diseasedGhoul];
+            uint[4] mobs = [risenAberration, risenAberration, diseasedGhoul, scholo.random(2) ? reanimatedCorpse
+                : diseasedGhoul];
             foreach (j; 0 .. 4)
             {
                 // Shuffled: one swap per place.
@@ -315,9 +327,9 @@ struct Scholomance
 @creature("boss_darkmaster_gandling")
 struct DarkmasterGandling
 {
-    enum : uint { arcaneMissiles = 15790, shadowShield = 12040, curse = 18702, shadowPortal = 17950 }
+    enum : uint { arcaneMissiles = 15_790, shadowShield = 12_040, curse = 18_702, shadowPortal = 17_950 }
     /// The rooms' portal spells (what Shadow Portal's dummy effect picks from).
-    static immutable uint[6] roomPortals = [17863, 17939, 17943, 17944, 17946, 17948];
+    static immutable uint[6] roomPortals = [17_863, 17_939, 17_943, 17_944, 17_946, 17_948];
 
     enum Step : ubyte { missiles, shield, curse, portal, portalDone }
     Schedule!Step steps;
@@ -365,7 +377,7 @@ struct DarkmasterGandling
             // The dummy's work: one of the rooms, and the player is no longer his concern.
             if (portalTarget && me.alive(portalTarget))
             {
-                me.castSpell(roomPortals[me.random(6)], portalTarget, true);
+                me.castSpell(roomPortals[me.random(6)], portalTarget, triggered: true);
                 me.modifyThreat(portalTarget, -100);
             }
             portalTarget = EntityRef.init;
@@ -383,7 +395,7 @@ struct DarkmasterGandling
 @creature("boss_jandice_barov")
 struct JandiceBarov
 {
-    enum : uint { curseOfBlood = 16098, summonIllusions = 17773, spreadJandice = 17774, banish = 8994 }
+    enum : uint { curseOfBlood = 16_098, summonIllusions = 17_773, spreadJandice = 17_774, banish = 8994 }
 
     enum Step : ubyte { curse, illusions, banish }
     Schedule!Step steps;
@@ -427,7 +439,8 @@ struct JandiceBarov
 @creature("npc_spectral_tutor")
 struct SpectralTutor
 {
-    enum : uint { imageProjection = 17651, projectionHeal = 17652, projectionSummon = 17653, manaBurn = 17630, silence = 12528 }
+    enum : uint { imageProjection = 17_651, projectionHeal = 17_652, projectionSummon = 17_653, manaBurn = 17_630,
+        silence = 12_528 }
 
     enum Step : ubyte { manaBurn, silence, projection, projectionEnd }
     Schedule!Step steps;
@@ -454,7 +467,7 @@ struct SpectralTutor
         case Step.projection:
             if (me.castSelf(imageProjection) == ActionResult.ok)
             {
-                me.castSelf(projectionSummon, true);
+                me.castSelf(projectionSummon, triggered: true);
                 steps.after(Step.projectionEnd, 1.seconds);
             }
             steps.after(Step.projection, (18_000 + me.random(7000)).msecs);
@@ -529,4 +542,10 @@ unittest
     scholo.raise(CreatureLoaded(creatureRef(risenGuardian, 4)));
     scholo.raise(CreatureEvaded(creatureRef(risenGuardian, 4)));
     assert(scholo.host.times("door 177376 open") == opened + 2);
+    // They left; the next portal's gate opens with its own guardian slain.
+    scholo.host.dead[creatureRef(risenGuardian, 4).guid] = true;
+    scholo.raise(EventHappened(5618, creatureRef(gandling), playerRef));
+    scholo.raise(CreatureLoaded(creatureRef(risenGuardian, 5)));
+    scholo.raise(CreatureDied(creatureRef(risenGuardian, 5)));
+    assert(scholo.host.times("door 177376 open") == opened + 3);
 }

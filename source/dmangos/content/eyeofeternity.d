@@ -163,7 +163,7 @@ static if (isWotlk)
             land, breath, storm, spark, vortex, afterVortex, reinforcements, bomb, surge, drop, staticField, pulse,
             berserk, checkGround, checkRaid,
         }
-        Schedule!(Step, 15) steps;
+        Schedule!Step steps;
         Phase phase;
         ubyte remaining, large;
         EntityRef[] disks, riders, hazards, vortexSeats;
@@ -429,6 +429,10 @@ static if (isWotlk)
         private void clear(ref CreatureContext me)
         {
             steps.clear();
+            foreach (disk; disks) // (a rider outlives its disk)
+                if (const rider = me.passengerIn(disk, 0))
+                    if (rider.isCreature)
+                        me.despawn(rider);
             foreach (group; [vortexSeats, disks, hazards])
                 foreach (actor; group)
                     me.despawn(actor);
@@ -525,7 +529,7 @@ static if (isWotlk)
         {
             if (e.id != releasedDisk)
                 return;
-            me.setFaction(35);
+            me.setFaction(Faction.friendly);
             me.npcFlags(0x0100_0000);
             me.unitFlags(UnitFlag.uninteractible, set: false);
             Location at = me.location;

@@ -42,7 +42,8 @@ package size_t nearestOf(const Location[] places, Location at)
 /// The squared distance on the ground between two places.
 private float groundSq(Location a, Location b) { return (a.x - b.x) ^^ 2 + (a.y - b.y) ^^ 2; }
 
-enum : uint { netherWhelp = 20_021, adolescentDrake = 21_817, matureDrake = 21_820, protoDrake = 21_821, nihil = 21_823 }
+enum : uint { netherWhelp = 20_021, adolescentDrake = 21_817, matureDrake = 21_820, protoDrake = 21_821,
+    nihil = 21_823 }
 
 /// A nether drake: the Temporal Phase Modulator turns it into another of its age, at random; Nihil the Banished
 /// speaks of his freedom and flies off.
@@ -185,7 +186,8 @@ struct BloodmaulStout
     {
         if (step == Step.look)
             return look(me);
-        if (!me.alive(ogre))
+        Location at;
+        if (!me.locationOf(ogre, at) || !me.alive(ogre)) // (gone, or slain)
         {
             ogre = EntityRef.init;
             return cast(void) steps.after(Step.look, 1.seconds);
@@ -256,7 +258,8 @@ struct LightOrbCollector
                 steps.after(Step.look, 1.seconds);
             break;
         case Step.caught:
-            if (!me.alive(orb))
+            Location at;
+            if (!me.locationOf(orb, at) || !me.alive(orb)) // (gone, another's perhaps)
                 return cast(void) steps.after(Step.look, 1.seconds);
             if (me.distanceTo(orb) > 3.5f)
                 return cast(void) steps.after(Step.caught, 500.msecs);
@@ -551,6 +554,13 @@ struct WarpGate
     EntityRef cannon;
     EntityRef[8] imps;
     ubyte hits;
+
+    void on(ref CreatureContext me, const ref SummonedDied e)
+    {
+        foreach (ref i; imps)
+            if (i == e.summoned) // (dead, or its time up)
+                i = EntityRef.init;
+    }
 
     private uint side(ref CreatureContext me) { return me.entryOf(me.self) == 22_471 ? 0 : 1; }
 

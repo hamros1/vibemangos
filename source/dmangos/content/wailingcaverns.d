@@ -36,6 +36,7 @@ struct WailingCaverns
         enum Tag fanglordsSlain = tag!"wailingcaverns.wailing_caverns.fanglords_slain";
         enum Tag naralexAwake = tag!"wailingcaverns.wailing_caverns.naralex_awake";
         enum Tag summonsLeft = tag!"wailingcaverns.wailing_caverns.summons_left";
+        enum Tag discipleLeft = tag!"wailingcaverns.wailing_caverns.disciple_left"; /// from him: left alone, he gave up
     }
 
     bool[4] fanglordDead;
@@ -139,6 +140,17 @@ struct WailingCaverns
     {
         if (e.id == Signals.naralexAwake)
             naralexAwake = true;
+        else if (e.id == Signals.discipleLeft && !naralexAwake)
+        {
+            foreach (s; discipleSummons)
+            {
+                caverns.releaseCheckpointActor(s);
+                caverns.despawn(s);
+            }
+            discipleSummons = null;
+            caverns.releaseCheckpointActor(e.from);
+            caverns.checkpoint();
+        }
     }
 }
 
@@ -182,15 +194,16 @@ struct DiscipleOfNaralex
     enum Location mutanusAt = Location(150.94276f, 262.79715f, -103.90348f);
     enum uint adder = 5048;
 
-    enum Step : ubyte { event, potion, sleep }
+    enum Step : ubyte { event, potion, sleep, watch }
     Schedule!Step steps;
-    Escort escort;
+    Escort escort = { maxDistance: 500 }; // no quest: he does not give up for a player hanging back
     bool fanglordsSlain, done;
     uint stop;        /// the stop he is at (a point of his path above; 0: none)
     ubyte phase;      /// how far its subevent is
     ubyte alive;      /// what he summoned there, alive
     bool waitingForDead; /// he goes on when they are dead
     bool firstHit;
+    Location home;    /// where he set off from
 
     void on(ref CreatureContext me, const ref Signal e)
     {
@@ -215,7 +228,7 @@ struct DiscipleOfNaralex
 
     void on(ref CreatureContext me, const ref GossipHello e)
     {
-        me.castSpell(spellMark, e.player, true);
+        me.castSpell(spellMark, e.player, triggered: true);
         GossipMenu menu;
         const can = fanglordsSlain && !escort.active && !done;
         if (can)
@@ -230,9 +243,11 @@ struct DiscipleOfNaralex
             return;
         me.closeGossip(e.player);
         escort.runScripts = true; // his lines on the way
+        home = me.location;
         escort.start(me, e.player, 0);
         me.setFaction(EscortFaction.neutralNeutralActive);
         steps.after(Step.potion, 5.seconds);
+        steps.every(Step.watch, 1.seconds);
     }
 
     void on(ref CreatureContext me, const ref MovementDone e)
@@ -302,7 +317,29 @@ struct DiscipleOfNaralex
         case Step.event:
             subevent(me);
             break;
+        case Step.watch:
+            if (escort.active || me.inCombat)
+                break;
+            steps.cancel(Step.watch);
+            if (!done && !(stop == chamber && phase > 7)) // Naralex awake, the rest runs by itself
+                giveUp(me);
+            break;
         }
+    }
+
+    /// All his company dead: what he called goes, and he is back where he may be asked again.
+    private void giveUp(ref CreatureContext me)
+    {
+        steps.clear();
+        stop = phase = alive = 0;
+        waitingForDead = firstHit = false;
+        me.interrupt();
+        me.removeAura(me.self, spellAwakening);
+        me.combatMovement(on: true);
+        me.setFaction(0);
+        me.teleport(home);
+        me.sendHome();
+        me.signalDungeon(WailingCaverns.Signals.discipleLeft);
     }
 
     private void subevent(ref CreatureContext me)
@@ -349,7 +386,7 @@ struct DiscipleOfNaralex
             case 0:
                 me.sayText(beginRitual);
                 me.emote(emoteBeg);
-                me.combatMovement(false);
+                me.combatMovement(on: false);
                 next(5000);
                 break;
             case 1:

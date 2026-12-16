@@ -16,7 +16,7 @@ import dmangos.scripting;
 struct HuldarMiranAmbush
 {
     enum uint questResupplying = 273, saean = 1380, miran = 1379, huldar = 2057, ambusher = 1981;
-    enum int sayAmbush = -1010029;
+    enum int sayAmbush = -1_010_029;
 
     void on(ref AreaTriggerContext road, const ref TriggerEntered e)
     {
@@ -42,7 +42,7 @@ struct HuldarMiranAmbush
 @areaTrigger("at_ravenholdt")
 struct ManorRavenholdt
 {
-    enum uint questManorRavenholdt = 6681, ravenholdt = 13936;
+    enum uint questManorRavenholdt = 6681, ravenholdt = 13_936;
 
     void on(ref AreaTriggerContext manor, const ref TriggerEntered e)
     {
@@ -58,8 +58,8 @@ struct ManorRavenholdt
 @areaTrigger("at_twilight_grove")
 struct TwilightGrove
 {
-    enum uint questNightmareCorruption = 8735, twilightCorrupter = 15625;
-    enum int saySpawn = -1000411;
+    enum uint questNightmareCorruption = 8735, twilightCorrupter = 15_625;
+    enum int saySpawn = -1_000_411;
 
     void on(ref AreaTriggerContext grove, const ref TriggerEntered e)
     {
@@ -83,7 +83,7 @@ struct TwilightGrove
 @areaTrigger("at_ancient_leaf")
 struct AncientLeaf
 {
-    enum uint questAncientLeaf = 7632, vartus = 14524, stoma = 14525, hastat = 14526;
+    enum uint questAncientLeaf = 7632, vartus = 14_524, stoma = 14_525, hastat = 14_526;
 
     void on(ref AreaTriggerContext grove, const ref TriggerEntered e)
     {
@@ -174,7 +174,7 @@ unittest
 @areaTrigger("at_childrens_week_spot")
 struct ChildrensWeekSpot
 {
-    enum uint humanOrphan = 14305, orcOrphan = 14444;
+    enum uint humanOrphan = 14_305, orcOrphan = 14_444;
     private static immutable uint[3][6] spots = [
         [3546, humanOrphan, 1479], // The Bough of the Eternals
         [3547, orcOrphan, 1800],   // Lordaeron Throne Room

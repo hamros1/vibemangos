@@ -19,7 +19,7 @@ static if (isWotlk)
     private enum uint combustion = 74_562, combustionMark = 74_567, combustionBurst = 74_607;
     private enum uint consumption = 74_792, consumptionMark = 74_795, consumptionBurst = 74_799;
     private enum uint cutterBeam = 74_768, twilightCutter = 74_769, mending = 75_509;
-    private enum uint materialAmount = 5_049, twilightAmount = 5_050, balanceVisible = 5_051;
+    private enum uint materialAmount = 5049, twilightAmount = 5050, balanceVisible = 5051;
     private enum uint[11] balanceAura = [74_836, 74_835, 74_834, 74_833, 74_832, 74_826,
         74_827, 74_828, 74_829, 74_830, 74_831];
     private enum Tag presentStage = tag!"ruby.halion_stage", pull = tag!"ruby.halion_pull";

@@ -59,7 +59,19 @@ struct DirtyLarry
     }
 
     void on(ref CreatureContext me, const ref Spawned e) { reset(me); }
-    void on(ref CreatureContext me, const ref Reset e) { reset(me); }
+    void on(ref CreatureContext me, const ref Reset e)
+    {
+        thugs(me, immune: true, home: false); // (he may have won)
+        reset(me);
+    }
+
+    /// Nobody left to fight: all as before.
+    private void callOff(ref CreatureContext me)
+    {
+        thugs(me, immune: true, home: true);
+        reset(me);
+        me.sendHome(); // (facing as he stood)
+    }
 
     void on(ref CreatureContext me, const ref GossipHello e)
     {
@@ -102,11 +114,7 @@ struct DirtyLarry
     {
         Location at;
         if (!me.locationOf(player, at))
-        {
-            thugs(me, immune: true, home: true);
-            me.evade();
-            return;
-        }
+            return callOff(me);
         final switch (step)
         {
         case Step.start:
@@ -140,17 +148,16 @@ struct DirtyLarry
             steps.after(Step.fight, 2.seconds);
             break;
         case Step.fight:
+            if (!me.alive(player))
+                return callOff(me);
             fighting = true;
             me.unitFlags(UnitFlag.immuneToPlayer, set: false);
             me.reactState(Reaction.aggressive);
-            if (me.alive(player))
-            {
-                me.attack(player);
-                thugs(me, immune: false, home: false);
-                foreach (thug; [maloneRef, creepjackRef])
-                    if (thug)
-                        me.attack(thug, player);
-            }
+            me.attack(player);
+            thugs(me, immune: false, home: false);
+            foreach (thug; [maloneRef, creepjackRef])
+                if (thug)
+                    me.attack(thug, player);
             break;
         }
     }

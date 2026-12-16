@@ -16,8 +16,8 @@ struct Gilthares
     enum uint questFreeFromHold = 898;
     enum : int
     {
-        sayStart = -1000370, sayAtLast = -1000371, sayProceed = -1000372, sayFreebooters = -1000373,
-        sayAggro1 = -1000374, sayAlmost = -1000378, saySweet = -1000379, sayFreed = -1000380,
+        sayStart = -1_000_370, sayAtLast = -1_000_371, sayProceed = -1_000_372, sayFreebooters = -1_000_373,
+        sayAggro1 = -1_000_374, sayAlmost = -1_000_378, saySweet = -1_000_379, sayFreed = -1_000_380,
     }
 
     Escort escort = { despawnAfterMs: 1000 };
@@ -78,7 +78,7 @@ struct Gilthares
 @creature("npc_taskmaster_fizzule")
 struct TaskmasterFizzule
 {
-    enum : uint { spellFlare = 10113, spellFolly = 10137, factionFriendly = 35, questGiver = 2 }
+    enum : uint { spellFlare = 10_113, spellFolly = 10_137, factionFriendly = 35, questGiver = 2 }
     enum uint textEmoteSalute = 78, emoteSalute = 66;
 
     enum Step : ubyte { reset }
@@ -105,7 +105,7 @@ struct TaskmasterFizzule
     {
         flares = 0;
         me.restoreNpcFlags();
-        me.unitFlags(UnitFlag.immuneToPlayer, false);
+        me.unitFlags(UnitFlag.immuneToPlayer, set: false);
         me.setFaction(0);
         me.reactState(Reaction.aggressive);
     }
@@ -166,7 +166,8 @@ struct AtTwiggyFlathead
 struct TwiggyFlathead
 {
     enum uint questAffray = 1719, twiggy = 6248, bigWill = 6238, challenger = 6240, signalStart = 1;
-    enum : int { sayBigWillReady = -1000123, sayBegin = -1000124, sayFray = -1000125, sayDown = -1000126, sayOver = -1000127 }
+    enum : int { sayBigWillReady = -1_000_123, sayBegin = -1_000_124, sayFray = -1_000_125, sayDown = -1_000_126,
+        sayOver = -1_000_127 }
     enum : uint { factionFriendly = 35, factionWill = 32, factionChallenger = 14 }
 
     private static immutable Location[6] challengerAt = [
@@ -226,7 +227,7 @@ struct TwiggyFlathead
         case 2:
             will = me.summon(bigWill, willSpawn, 300_000);
             me.setFactionOf(will, factionFriendly);
-            me.moveCreature(will, willArena, 1, true);
+            me.moveCreature(will, willArena, 1, run: true);
             ++stage;
             steps.after(Step.next, 15.seconds);
             break;
@@ -292,8 +293,8 @@ struct WizzlecranksShredder
     enum uint questEscape = 863, factionRatchet = 637, pilotWizz = 3451, mercenary = 3282;
     enum : int
     {
-        sayStart = -1000298, sayStartup1 = -1000299, sayStartup2 = -1000300, sayMercenary = -1000301,
-        sayProgress1 = -1000302, sayProgress2 = -1000303, sayProgress3 = -1000304, sayEnd = -1000305,
+        sayStart = -1_000_298, sayStartup1 = -1_000_299, sayStartup2 = -1_000_300, sayMercenary = -1_000_301,
+        sayProgress1 = -1_000_302, sayProgress2 = -1_000_303, sayProgress3 = -1_000_304, sayEnd = -1_000_305,
     }
 
     enum Step : ubyte { postEvent }
@@ -402,7 +403,7 @@ struct RegtharDeathgate
 {
     enum uint questCounterattack = 4021, warlordKromzar = 9456, hordeDefender = 9457, hordeAxeThrower = 9458,
         kolkarInvader = 9524, kolkarStormseer = 9523, killLimit = 20, askKromzar = 1, textId = 2533;
-    enum : int { sayStart = -1010001, sayDefender = -1010002, yellRetreat = -1010003 }
+    enum : int { sayStart = -1_010_001, sayDefender = -1_010_002, yellRetreat = -1_010_003 }
 
     private static immutable Location[7] hordeAt = [
         Location(-307.23f, -1919.84f, 91.66f, 0.64f), Location(-281.15f, -1906.39f, 91.66f, 1.88f),
@@ -533,6 +534,12 @@ struct RegtharDeathgate
         steps.every(Step.pulse, 1.seconds);
     }
 
+    void on(ref CreatureContext me, const ref Died e)
+    {
+        if (started)
+            finish(me);
+    }
+
     private void finish(ref CreatureContext me)
     {
         me.say(yellRetreat);
@@ -641,10 +648,10 @@ unittest
 @creature("npc_gallywix")
 struct Gallywix
 {
-    enum int sayAlert = -1010005;
-    enum uint spellDecimate = 10268;
+    enum int sayAlert = -1_010_005;
+    enum uint spellDecimate = 10_268;
     /// Ambush, every rank.
-    static immutable uint[] ambush = [8676, 8724, 8725, 11267, 11268, 11269];
+    static immutable uint[] ambush = [8676, 8724, 8725, 11_267, 11_268, 11_269];
 
     void on(ref CreatureContext me, const ref StealthAlert e)
     {
@@ -656,7 +663,7 @@ struct Gallywix
         import std.algorithm.searching : canFind;
 
         if (ambush.canFind(e.spell))
-            me.castSelf(spellDecimate, true);
+            me.castSelf(spellDecimate, triggered: true);
     }
 }
 
@@ -664,10 +671,10 @@ struct Gallywix
 @creature("npc_venture_co_lookout")
 struct VentureCoLookout
 {
-    enum int sayAlert1 = -1010007, sayAlert2 = -1010008;
-    enum uint spellSlush = 10267;
+    enum int sayAlert1 = -1_010_007, sayAlert2 = -1_010_008;
+    enum uint spellSlush = 10_267;
     /// Eviscerate, every rank.
-    static immutable uint[] eviscerate = [2098, 6760, 6761, 6762, 8623, 8624, 11299, 11300];
+    static immutable uint[] eviscerate = [2098, 6760, 6761, 6762, 8623, 8624, 11_299, 11_300];
 
     void on(ref CreatureContext me, const ref StealthAlert e)
     {
@@ -679,7 +686,7 @@ struct VentureCoLookout
         import std.algorithm.searching : canFind;
 
         if (eviscerate.canFind(e.spell))
-            me.castSelf(spellSlush, true);
+            me.castSelf(spellSlush, triggered: true);
     }
 }
 
@@ -687,7 +694,7 @@ struct VentureCoLookout
 @creature("npc_foreman_silixiz")
 struct ForemanSilixiz
 {
-    enum int sayAlert = -1010006;
+    enum int sayAlert = -1_010_006;
 
     void on(ref CreatureContext me, const ref StealthAlert e)
     {

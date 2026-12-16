@@ -2,7 +2,8 @@
  * 2.4.3's spell scripts that the world DB binds (`spell_script`) and no other script served, the first part of the
  * audit of those names: Outland's quest spells (the Helboar's antidote, the Elemental Power Extractor, the Exorcism
  * Feather, the Charm Ravager, the Dragonmaw Illusion, the Area 52 Transporter, the falconers' Call of the Falcon, the
- * Demon Broiled Surprise), creatures' spells of its dungeons and raids (Allergies, the Auchenai's possession, the Arcane Anomaly's Blink,
+ * Demon Broiled Surprise), creatures' spells of its dungeons and raids (Allergies, the Auchenai's possession, the
+ * Arcane Anomaly's Blink,
  * Astral Bite, Fel Infusion, the Black Temple's Assist and Fixate, Al'ar's Dive Bomb, Hyjal's Eternal Silence, the
  * Amani'shi Handlers' Tranquilizing Poison, Curse of Pain), Coren Direbrew's growing disarm, the Isle of Quel'Danas's
  * enraged Shattered Sun and Marksmen, and the Breath: Haste of the Blue Flight.
@@ -26,7 +27,7 @@ import dmangos.scripting;
 @spell("spell_administer_antidote")
 struct AdministerAntidote
 {
-    enum uint helboar = 16880, dreadtusk = 16992;
+    enum uint helboar = 16_880, dreadtusk = 16_992;
 
     void on(ref SpellContext it, const ref EffectHit e)
     {
@@ -42,7 +43,7 @@ struct AdministerAntidote
 @spell("spell_allergies")
 struct Allergies
 {
-    enum uint sneeze = 31428;
+    enum uint sneeze = 31_428;
 
     void on(ref SpellContext it, const ref AuraHeartbeat e)
     {
@@ -55,7 +56,7 @@ struct Allergies
 @spell("spell_apple_trap_friendly")
 struct AppleTrapFriendly
 {
-    enum uint racing = 42146, fatigue = 43052;
+    enum uint racing = 42_146, fatigue = 43_052;
 
     void on(ref SpellContext it, const ref AuraApplied e)
     {
@@ -76,10 +77,10 @@ struct Area52Transporter
     {
         switch (roll)
         {
-        case 0: return 36900; // Soul Split: Evil!
-        case 1: return 36901; // Soul Split: Good
-        case 2: return 36895; // Transporter Malfunction (grown)
-        case 3: return alliance ? 36897 : 36899; // Transporter Malfunction (a look)
+        case 0: return 36_900; // Soul Split: Evil!
+        case 1: return 36_901; // Soul Split: Good
+        case 2: return 36_895; // Transporter Malfunction (grown)
+        case 3: return alliance ? 36_897 : 36_899; // Transporter Malfunction (a look)
         default: return 0;
         }
     }
@@ -101,9 +102,10 @@ struct Area52Transporter
 
 unittest
 {
-    assert(Area52Transporter.malfunctionOf(3, true) == 36897 && Area52Transporter.malfunctionOf(3, false) == 36899);
-    assert(Area52Transporter.malfunctionOf(0, false) == 36900 && Area52Transporter.malfunctionOf(4, true) == 0);
-    assert(Area52Transporter.allianceRace(11) && !Area52Transporter.allianceRace(10) && !Area52Transporter.allianceRace(2));
+    assert(Area52Transporter.malfunctionOf(3, true) == 36_897 && Area52Transporter.malfunctionOf(3, false) == 36_899);
+    assert(Area52Transporter.malfunctionOf(0, false) == 36_900 && Area52Transporter.malfunctionOf(4, true) == 0);
+    assert(Area52Transporter.allianceRace(11) && !Area52Transporter.allianceRace(10)
+        && !Area52Transporter.allianceRace(2));
 }
 
 /**
@@ -113,7 +115,7 @@ unittest
 @spell("spell_assist_bt")
 struct AssistBt
 {
-    enum uint fixate = 40892, fixated = 40893;
+    enum uint fixate = 40_892, fixated = 40_893;
 
     void on(ref SpellContext it, const ref TargetChecked e)
     {
@@ -129,7 +131,8 @@ struct AssistBt
 }
 
 /**
- * The Black Temple's Fixate (40892): its third effect tells the caster's EventAI (AI event 5, `AI_EVENT_CUSTOM_EVENTAI_A`)
+ * The Black Temple's Fixate (40892): its third effect tells the caster's EventAI (AI event 5,
+ * `AI_EVENT_CUSTOM_EVENTAI_A`)
  * of the player it fixed on, who makes it fixate on them (Fixated, 40893: the effect's amount).
  */
 @spell("spell_fixate_bt")
@@ -165,7 +168,7 @@ struct AstralBite
 @spell("spell_auchenai_possess")
 struct AuchenaiPossess
 {
-    enum uint possess = 32830, possessed = 32831, unseen = 32832, knockdown = 13360;
+    enum uint possess = 32_830, possessed = 32_831, unseen = 32_832, knockdown = 13_360;
 
     void on(ref SpellContext it, const ref AuraApplied e)
     {
@@ -199,7 +202,7 @@ struct AuchenaiPossess
 @spell("spell_blink_arcane_anomaly")
 struct BlinkArcaneAnomaly
 {
-    enum uint blink = 29884;
+    enum uint blink = 29_884;
 
     void on(ref SpellContext it, const ref TargetChecked e)
     {
@@ -221,7 +224,7 @@ struct BlinkArcaneAnomaly
 @spell("spell_breath_haste")
 struct BreathHaste
 {
-    enum uint haste = 49725;
+    enum uint haste = 49_725;
 
     void on(ref SpellContext it, const ref SpellCast e)
     {
@@ -236,7 +239,7 @@ struct CallOfTheFalcon
     void on(ref SpellContext it, const ref AuraApplied e)
     {
         if (e.effect == 0 && e.caster.isCreature)
-            it.sayBroadcast(e.caster, 17624, e.target); // "Kill $n!"
+            it.sayBroadcast(e.caster, 17_624, e.target); // "Kill $n!"
     }
 }
 
@@ -269,7 +272,7 @@ struct CurseOfPain
 @spell("spell_dawnblade_attack")
 struct DawnbladeAttack
 {
-    enum uint shoot = 38858;
+    enum uint shoot = 38_858;
 
     void on(ref SpellContext it, const ref TargetChecked e)
     {
@@ -292,7 +295,7 @@ struct DawnbladeAttack
 @spell("spell_demon_broiled_surprise")
 struct DemonBroiledSurprise
 {
-    enum uint flamebringer = 19973, dish = 43753;
+    enum uint flamebringer = 19_973, dish = 43_753;
 
     void on(ref SpellContext it, const ref EffectHit e)
     {
@@ -305,7 +308,7 @@ struct DemonBroiledSurprise
 @spell("spell_direbrew_disarm")
 struct DirebrewDisarm
 {
-    enum uint precast = 47407;
+    enum uint precast = 47_407;
 
     void on(ref SpellContext it, const ref TargetChecked e)
     {
@@ -321,7 +324,7 @@ struct DirebrewDisarm
 @spell("spell_direbrew_disarm_precast")
 struct DirebrewDisarmPrecast
 {
-    enum uint grow = 47409;
+    enum uint grow = 47_409;
 
     void on(ref SpellContext it, const ref AuraApplied e)
     {
@@ -354,7 +357,7 @@ struct DiveBomb
 @spell("spell_dragonmaw_illusion_base")
 struct DragonmawIllusionBase
 {
-    enum uint reaction = 40216, look = 42016;
+    enum uint reaction = 40_216, look = 42_016;
 
     void on(ref SpellContext it, const ref AuraApplied e)
     {
@@ -379,7 +382,7 @@ struct ElementalPowerExtractor
 {
     void on(ref SpellContext it, const ref CastChecked e)
     {
-        if (e.target.entry != 18881 && e.target.entry != 18865)
+        if (e.target.entry != 18_881 && e.target.entry != 18_865)
             it.refuse();
     }
 }
@@ -391,7 +394,7 @@ struct ElementalPowerExtractor
 @spell("spell_enrage_disrupt_the_green_coast")
 struct EnrageDisruptTheGreenCoast
 {
-    enum uint myrmidon = 25060, siren = 25073;
+    enum uint myrmidon = 25_060, siren = 25_073;
 
     void on(ref SpellContext it, const ref AuraApplied e)
     {
@@ -409,7 +412,7 @@ struct EnrageDisruptTheGreenCoast
 @spell("spell_eternal_silence")
 struct EternalSilence
 {
-    enum uint residue = 42205;
+    enum uint residue = 42_205;
 
     void on(ref SpellContext it, const ref AuraEnded e)
     {
@@ -422,7 +425,7 @@ struct EternalSilence
 @spell("spell_exorcism_feather")
 struct ExorcismFeather
 {
-    enum uint leafbeard = 21326;
+    enum uint leafbeard = 21_326;
 
     void on(ref SpellContext it, const ref CastChecked e)
     {
@@ -450,7 +453,7 @@ struct FelInfusion
 @spell("spell_getting_sleepy_aura")
 struct GettingSleepyAura
 {
-    enum uint sleep = 34801;
+    enum uint sleep = 34_801;
 
     void on(ref SpellContext it, const ref AuraEnded e)
     {

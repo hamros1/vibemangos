@@ -114,7 +114,7 @@ static if (isWotlk)
                 if (enemies[i])
                 {
                     me.unitFlagsOf(enemies[i], UnitFlag.immuneToPlayer, set: false);
-                    me.setFactionOf(enemies[i], 14);
+                    me.setFactionOf(enemies[i], Faction.monster);
                     me.attack(enemies[i], player);
                 }
             }

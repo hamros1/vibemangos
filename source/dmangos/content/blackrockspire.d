@@ -10,6 +10,7 @@
 module dmangos.content.blackrockspire;
 
 import dmangos.scripting;
+import dmangos.scripting.state : appended;
 
 /// Creatures of the spire.
 enum : uint
@@ -17,40 +18,40 @@ enum : uint
     blackhandSummoner = 9818,
     blackhandVeteran = 9819,
     emberseer = 9816,
-    solakar = 10264,
-    incarcerator = 10316,
-    blackhandElite = 10317,
-    nefarius = 10162,
-    rend = 10429,
-    gyth = 10339,
-    theBeast = 10430,
-    drakkisath = 10363,
-    chromaticWhelp = 10442,
-    chromaticDragon = 10447,
-    blackhandHandler = 10742,
-    rookeryGuardian = 10258,
-    rookeryHatcher = 10683,
+    solakar = 10_264,
+    incarcerator = 10_316,
+    blackhandElite = 10_317,
+    nefarius = 10_162,
+    rend = 10_429,
+    gyth = 10_339,
+    theBeast = 10_430,
+    drakkisath = 10_363,
+    chromaticWhelp = 10_442,
+    chromaticDragon = 10_447,
+    blackhandHandler = 10_742,
+    rookeryGuardian = 10_258,
+    rookeryHatcher = 10_683,
 }
 
 /// Objects of the spire.
 enum : uint
 {
-    emberseerIn = 175244,
-    emberseerDoors = 175705,
-    emberseerOut = 175153,
-    fatherFlame = 175245,
-    gythEntryDoor = 164726,
-    gythCombatDoor = 175185,
-    gythExitDoor = 175186,
-    drakkisathDoor1 = 175946,
-    drakkisathDoor2 = 175947,
-    dragonspine = 164725,
-    brazier1 = 175528, // six: 175528 to 175533
-    emberseerRune1 = 175266, // seven: 175266 to 175272
+    emberseerIn = 175_244,
+    emberseerDoors = 175_705,
+    emberseerOut = 175_153,
+    fatherFlame = 175_245,
+    gythEntryDoor = 164_726,
+    gythCombatDoor = 175_185,
+    gythExitDoor = 175_186,
+    drakkisathDoor1 = 175_946,
+    drakkisathDoor2 = 175_947,
+    dragonspine = 164_725,
+    brazier1 = 175_528, // six: 175528 to 175533
+    emberseerRune1 = 175_266, // seven: 175266 to 175272
 }
 
 /// The rune rooms' runes, rooms 1 to 7.
-static immutable uint[7] roomRunes = [175197, 175199, 175195, 175200, 175198, 175196, 175194];
+static immutable uint[7] roomRunes = [175_197, 175_199, 175_195, 175_200, 175_198, 175_196, 175_194];
 
 /// Which way an encounter has gone.
 enum Fight : ubyte { notStarted, inProgress, done, failed }
@@ -72,12 +73,13 @@ struct BlackrockSpire
         enum Tag gythHalf = tag!"blackrockspire.blackrock_spire.gyth_half";
     }
     enum uint altarEvent = 4884; /// event_spell_altar_emberseer
-    enum uint sealOfAscension = 12344;
+    enum uint sealOfAscension = 12_344;
     enum : int
     {
-        sayNefIntro1 = -1229004, sayNefIntro2 = -1229005, sayNefLose = -1229014, sayRendAttack = -1229015,
-        sayNefWarchief = -1229016, sayNefVictory = -1229018, sayNefBuffGyth = -1229017, sayRookeryStart = -1229020,
-        sayNefTaunt1 = -1229006,
+        sayNefIntro1 = -1_229_004, sayNefIntro2 = -1_229_005, sayNefLose = -1_229_014, sayRendAttack = -1_229_015,
+        sayNefWarchief = -1_229_016, sayNefVictory = -1_229_018, sayNefBuffGyth = -1_229_017,
+        sayRookeryStart = -1_229_020,
+        sayNefTaunt1 = -1_229_006,
     }
     enum uint factionBlackDragon = 103;
 
@@ -125,6 +127,8 @@ struct BlackrockSpire
     Schedule!(Step, 4) steps;
     @transient bool rookeryRecovering, stadiumRecovering, beastRecovering;
     @transient EntityRef[] recoveredOpponents;
+    @appended Pack!40 stadiumEarlier; /// the living of the stadium's earlier waves (`stadiumMobs` is the last one)
+    @transient EntityRef solakarRef;
 
     void on(ref InstanceContext brs, const ref ObjectLoaded e)
     {
@@ -208,6 +212,8 @@ struct BlackrockSpire
             break;
         case theBeast: beastRef = e.creature; break;
         case solakar, rookeryGuardian, rookeryHatcher:
+            if (e.creature.entry == solakar)
+                solakarRef = e.creature;
             if (rookeryRecovering)
                 recoveredOpponents ~= e.creature;
             break;
@@ -342,7 +348,9 @@ struct BlackrockSpire
             }
             break;
         case Signals.fatherFlameUsed:
-            if (flamewreath == Fight.notStarted || flamewreath == Fight.failed)
+            // Solakar, if he beat them, is still there: no second one is called.
+            if (flamewreath == Fight.notStarted
+                || (flamewreath == Fight.failed && !(solakarRef && brs.alive(solakarRef))))
             {
                 flamewreath = Fight.inProgress;
                 flamewreathWave = 0;
@@ -357,7 +365,7 @@ struct BlackrockSpire
         case Signals.gythHalf:
             if (nefariusRef && gythRef)
             {
-                brs.castSpell(nefariusRef, 16337, gythRef); // Chromatic Chaos
+                brs.castSpell(nefariusRef, 16_337, gythRef); // Chromatic Chaos
                 brs.say(nefariusRef, sayNefBuffGyth);
             }
             break;
@@ -375,7 +383,7 @@ struct BlackrockSpire
             return;
         brs.signal(emberseerRef, Emberseer.Signals.grow);
         foreach (who; incarcerators)
-            brs.unitFlags(who, UnitFlag.immuneToPlayer | UnitFlag.immuneToNpc, false);
+            brs.unitFlags(who, UnitFlag.immuneToPlayer | UnitFlag.immuneToNpc, set: false);
     }
 
     void on(ref InstanceContext brs, const ref CreatureEngaged e)
@@ -429,7 +437,8 @@ struct BlackrockSpire
             brs.checkpoint();
             break;
         case chromaticWhelp, chromaticDragon, blackhandHandler, gyth, rend:
-            if (stadium == Fight.inProgress && (stadiumMobs.has(e.creature) || e.creature == gythRef))
+            if (stadium == Fight.inProgress && (stadiumMobs.has(e.creature)
+                || stadiumEarlier.has(e.creature) || e.creature == gythRef))
                 failStadium(brs);
             break;
         default:
@@ -500,11 +509,12 @@ struct BlackrockSpire
                 brs.checkpoint();
             break;
         case chromaticWhelp, chromaticDragon, blackhandHandler, gyth, rend:
-            if (stadium != Fight.inProgress || !stadiumMobs.died(e.creature))
+            if (stadium != Fight.inProgress
+                || !(stadiumMobs.died(e.creature) || stadiumEarlier.died(e.creature)))
                 break;
             if (brs.random(100) < 5 && nefariusRef)
                 brs.say(nefariusRef, sayNefTaunt1);
-            if (stadiumMobs.allDead)
+            if (stadiumMobs.alive + stadiumEarlier.alive == 0)
             {
                 if (stadiumWave <= 7)
                     steps.after(Step.stadium, 1.msecs);
@@ -611,7 +621,8 @@ struct BlackrockSpire
                 Location at = rookerySpawn;
                 at.x += (cast(int) brs.random(5) - 2);
                 at.y += (cast(int) brs.random(5) - 2);
-                last = brs.summon(brs.random(2) && flamewreathWave ? rookeryGuardian : rookeryHatcher, at, 300_000, target);
+                last = brs.summon(brs.random(2) && flamewreathWave ? rookeryGuardian : rookeryHatcher, at, 300_000,
+                    target);
                 if (last)
                     brs.checkpointCreature(last);
             }
@@ -640,6 +651,7 @@ struct BlackrockSpire
         stadiumWave = 0;
         stadiumDialogue = 0;
         stadiumMobs.clear();
+        stadiumEarlier.clear();
         nefariusRef = brs.summon(nefarius, nefariusSpawn);
         if (nefariusRef)
         {
@@ -688,6 +700,8 @@ struct BlackrockSpire
         }
         if (stadiumWave < 7)
         {
+            foreach (mob; stadiumMobs)
+                stadiumEarlier.add(mob); // a minute passed and they live: they still count
             stadiumMobs.clear();
             foreach (entry; stadiumWaves[stadiumWave])
                 if (entry)
@@ -695,15 +709,17 @@ struct BlackrockSpire
                     Location at = dragonsSpawn;
                     at.x -= brs.random(7);
                     at.y += cast(int) brs.random(15) - 7;
-                    if (const made = brs.summon(entry, at, 0, stadiumPlayer && brs.alive(stadiumPlayer) ? stadiumPlayer : brs.anyPlayer()))
+                    if (const made = brs.summon(entry, at, 0, stadiumPlayer && brs.alive(stadiumPlayer) ? stadiumPlayer
+                        : brs.anyPlayer()))
                     {
                         stadiumMobs.add(made);
                         brs.checkpointCreature(made);
                     }
                 }
             openCombatDoor(brs);
-            ++stadiumWave;
-            steps.after(Step.stadium, 60.seconds);
+            // Gyth does not wait a minute, but for the last of them to fall.
+            if (++stadiumWave < 7 || stadiumMobs.alive + stadiumEarlier.alive == 0)
+                steps.after(Step.stadium, 60.seconds);
             return;
         }
         if (stadiumWave == 7)
@@ -715,14 +731,15 @@ struct BlackrockSpire
             if (rendRef)
             {
                 brs.say(rendRef, sayRendAttack);
-                brs.moveTo(rendRef, rendLeaves, 0, true);
+                brs.moveTo(rendRef, rendLeaves, 0, run: true);
                 brs.despawn(rendRef, 5000);
                 brs.releaseCheckpointActor(rendRef); // gone for good: a crash before he leaves does not bring him back
             }
             if (nefariusRef)
                 brs.say(nefariusRef, sayNefWarchief);
             stadiumMobs.clear();
-            gythRef = brs.summon(gyth, gythSpawn, 0, stadiumPlayer && brs.alive(stadiumPlayer) ? stadiumPlayer : brs.anyPlayer());
+            gythRef = brs.summon(gyth, gythSpawn, 0, stadiumPlayer && brs.alive(stadiumPlayer) ? stadiumPlayer
+                : brs.anyPlayer());
             if (gythRef)
             {
                 stadiumMobs.add(gythRef);
@@ -751,7 +768,10 @@ struct BlackrockSpire
                 brs.despawn(who);
         foreach (mob; stadiumMobs)
             brs.despawn(mob);
+        foreach (mob; stadiumEarlier)
+            brs.despawn(mob);
         stadiumMobs.clear();
+        stadiumEarlier.clear();
         nefariusRef = rendRef = gythRef = EntityRef.init;
         if (gythEntry)
             brs.door(gythEntry, true);
@@ -768,7 +788,8 @@ struct AtBlackrockSpire
         switch (e.trigger)
         {
         case 2046:
-            at.signalDungeon(BlackrockSpire.Signals.enterUpper, at.hasItem(e.player, BlackrockSpire.sealOfAscension) ? 1 : 0);
+            at.signalDungeon(BlackrockSpire.Signals.enterUpper, at.hasItem(e.player, BlackrockSpire.sealOfAscension) ? 1
+                : 0);
             break;
         case 2026: at.signalDungeon(BlackrockSpire.Signals.stadiumTrigger); break;
         case 2067: at.signalDungeon(BlackrockSpire.Signals.beastIntro); break;
@@ -800,11 +821,11 @@ struct Emberseer
         enum Tag grow = tag!"blackrockspire.emberseer.grow";
         enum Tag reset = tag!"blackrockspire.emberseer.reset";
     }
-    enum : int { emoteNear = -1229001, emoteFull = -1229002, sayFree = -1229003, emoteBegin = -1229000 }
+    enum : int { emoteNear = -1_229_001, emoteFull = -1_229_002, sayFree = -1_229_003, emoteBegin = -1_229_000 }
     enum : uint
     {
-        fireShield = 13377, fullStrength = 16047, growing = 16048, bonusDamage = 16534, transform = 16052,
-        fireNova = 23462, flameBuffet = 23341, pyroblast = 20228,
+        fireShield = 13_377, fullStrength = 16_047, growing = 16_048, bonusDamage = 16_534, transform = 16_052,
+        fireNova = 23_462, flameBuffet = 23_341, pyroblast = 20_228,
     }
 
     enum Step : ubyte { grow, nova, buffet, pyroblast }
@@ -823,7 +844,7 @@ struct Emberseer
         {
             growingNow = true;
             me.say(emoteBegin);
-            me.castSelf(growing, true);
+            me.castSelf(growing, triggered: true);
             steps.every(Step.grow, 1500.msecs);
         }
         else if (e.id == Signals.reset && !me.inCombat)
@@ -854,8 +875,8 @@ struct Emberseer
                 me.say(emoteFull);
                 me.say(sayFree);
                 foreach (spell; [fullStrength, bonusDamage, transform])
-                    me.castSelf(spell, true);
-                me.unitFlags(UnitFlag.uninteractible | UnitFlag.immuneToPlayer, false);
+                    me.castSelf(spell, triggered: true);
+                me.unitFlags(UnitFlag.uninteractible | UnitFlag.immuneToPlayer, set: false);
                 me.signalDungeon(BlackrockSpire.Signals.emberseerFree);
                 if (const enemy = me.playerNearby(60))
                     me.attack(enemy);
@@ -888,7 +909,7 @@ struct Emberseer
         stacks = 0;
         growingNow = free = false;
         me.unitFlags(UnitFlag.uninteractible | UnitFlag.immuneToPlayer);
-        me.castSelf(fireShield, true);
+        me.castSelf(fireShield, triggered: true);
     }
 
     void on(ref CreatureContext me, const ref Died e)
@@ -904,8 +925,9 @@ struct Emberseer
 @creature("boss_gyth")
 struct Gyth
 {
-    enum int emoteKnockedOff = -1229019;
-    enum : uint { rendMounts = 16167, corrosiveAcid = 16359, freeze = 16350, flameBreath = 16390, knockAway = 10101 }
+    enum int emoteKnockedOff = -1_229_019;
+    enum : uint { rendMounts = 16_167, corrosiveAcid = 16_359, freeze = 16_350, flameBreath = 16_390,
+        knockAway = 10_101 }
 
     enum Step : ubyte { acid, freeze, breath, knock }
     Schedule!Step steps;
@@ -913,8 +935,8 @@ struct Gyth
 
     void on(ref CreatureContext me, const ref Spawned e)
     {
-        me.deathPrevention(true);
-        me.castSelf(rendMounts, true);
+        me.deathPrevention(on: true);
+        me.castSelf(rendMounts, triggered: true);
     }
 
     void on(ref CreatureContext me, const ref EnteredCombat e)
@@ -935,7 +957,7 @@ struct Gyth
         if (!rendDown && e.after < 11)
         {
             rendDown = true;
-            me.deathPrevention(false);
+            me.deathPrevention(on: false);
             me.removeAura(me.self, rendMounts);
             me.summon(rend, me.location, 0, me.victim);
             me.say(emoteKnockedOff);
@@ -975,9 +997,10 @@ struct Gyth
 @creature("boss_overlord_wyrmthalak")
 struct Wyrmthalak
 {
-    enum : uint { blastWave = 11130, shout = 23511, cleave = 20691, knockAway = 20686 }
+    enum : uint { blastWave = 11_130, shout = 23_511, cleave = 20_691, knockAway = 20_686 }
     static immutable uint[3] guards = [9583, 9268, 9216];
-    static immutable Location[2] guardSpawns = [Location(-51.6805f, -439.831f, 78.2874f, 4.657f), Location(-54.4554f, -439.679f, 78.2884f, 4.657f)];
+    static immutable Location[2] guardSpawns = [Location(-51.6805f, -439.831f, 78.2874f, 4.657f),
+        Location(-54.4554f, -439.679f, 78.2884f, 4.657f)];
 
     enum Step : ubyte { blastWave, shout, cleave, knock }
     Schedule!Step steps;
@@ -1038,7 +1061,7 @@ struct Wyrmthalak
 @creature("npc_rookery_hatcher")
 struct RookeryHatcher
 {
-    enum : uint { strike = 15580, sunderArmor = 15572, disturbEggs = 15746 }
+    enum : uint { strike = 15_580, sunderArmor = 15_572, disturbEggs = 15_746 }
 
     enum Step : ubyte { strike, sunder, eggs }
     Schedule!Step steps;

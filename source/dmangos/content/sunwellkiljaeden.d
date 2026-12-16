@@ -50,31 +50,32 @@ private enum KjAction : ubyte
 private immutable Line[] toDarkness = [
     { action: KjAction.reflection, waitMs: 1000 }, { action: KjAction.sweep1, waitMs: 17_000 },
     { action: KjAction.shadowSpike, waitMs: 6000 },
-    { who: 1, text: -1580081, waitMs: 5000 }, // "Anveena, you must awaken! This world needs you!"
-    { who: 2, text: -1580082, waitMs: 6000 }, // "I serve only the master now."
-    { who: 0, text: -1580077, action: KjAction.phaseDarkness }, // "I will not be denied! This world shall fall!"
-    { who: 1, text: -1580091, action: KjAction.orb }, // "I will channel my powers into the orbs! Be ready!"
+    { who: 1, text: -1_580_081, waitMs: 5000 }, // "Anveena, you must awaken! This world needs you!"
+    { who: 2, text: -1_580_082, waitMs: 6000 }, // "I serve only the master now."
+    { who: 0, text: -1_580_077, action: KjAction.phaseDarkness }, // "I will not be denied! This world shall fall!"
+    { who: 1, text: -1_580_091, action: KjAction.orb }, // "I will channel my powers into the orbs! Be ready!"
 ];
 private immutable Line[] toArmageddon = [
     { action: KjAction.reflection, waitMs: 1000 }, { action: KjAction.sweep2, waitMs: 15_000 },
     { action: KjAction.shadowSpike, waitMs: 6500 },
-    { who: 1, text: -1580083, waitMs: 7000 }, // "You must let go! You must become what you were always meant to be! ..."
-    { who: 2, text: -1580084, waitMs: 6000 }, // "But I'm... lost. I cannot find my way back."
-    { who: 0, text: -1580078, action: KjAction.phaseArmageddon }, // "Do not harbor false hope! You cannot win!"
+    // "You must let go! You must become what you were always meant to be! ..."
+    { who: 1, text: -1_580_083, waitMs: 7000 },
+    { who: 2, text: -1_580_084, waitMs: 6000 }, // "But I'm... lost. I cannot find my way back."
+    { who: 0, text: -1_580_078, action: KjAction.phaseArmageddon }, // "Do not harbor false hope! You cannot win!"
     { action: KjAction.orbFromKalec },
 ];
 private immutable Line[] toSacrifice = [
     { action: KjAction.reflection, waitMs: 1000 }, { action: KjAction.sweep2, waitMs: 6000 },
     { action: KjAction.shadowSpike, waitMs: 10_000 },
-    { who: 1, text: -1580085, waitMs: 2000 }, // "Anveena I love you! Focus on my voice! ..."
-    { who: 2, text: -1580086, waitMs: 7500 }, // "Kalec... Kalec?"
-    { who: 1, text: -1580087, waitMs: 5000 }, // "Yes Anveena! Let fate embrace you now!"
-    { who: 2, text: -1580088, waitMs: 1000 }, // "The nightmare is over! The spell is broken! Goodbye Kalec, my love!"
-    { who: 0, text: -1580079, action: KjAction.sweep3, waitMs: 6000 }, // "Aggghh! The powers of the Sunwell... ..."
+    { who: 1, text: -1_580_085, waitMs: 2000 }, // "Anveena I love you! Focus on my voice! ..."
+    { who: 2, text: -1_580_086, waitMs: 7500 }, // "Kalec... Kalec?"
+    { who: 1, text: -1_580_087, waitMs: 5000 }, // "Yes Anveena! Let fate embrace you now!"
+    { who: 2, text: -1_580_088, waitMs: 1000 }, // "The nightmare is over! The spell is broken! Goodbye Kalec, my love!"
+    { who: 0, text: -1_580_079, action: KjAction.sweep3, waitMs: 6000 }, // "Aggghh! The powers of the Sunwell... ..."
     { action: KjAction.sacrifice, waitMs: 5500 },
     { action: KjAction.phaseSacrifice },
-    { who: 1, text: -1580094, action: KjAction.allOrbs, waitMs: 5000 }, // "I have channeled all I can! ..."
-    { who: 1, text: -1580090 }, // "Strike now heroes, while he is weakened! Vanquish the Deceiver!"
+    { who: 1, text: -1_580_094, action: KjAction.allOrbs, waitMs: 5000 }, // "I have channeled all I can! ..."
+    { who: 1, text: -1_580_090 }, // "Strike now heroes, while he is weakened! Vanquish the Deceiver!"
 ];
 
 @creature("boss_kiljaeden")
@@ -83,30 +84,30 @@ struct Kiljaeden
     enum Phase : ubyte { inferno, darkness, armageddon, sacrifice, transition }
     Phases!Phase phase;
     static immutable Ability[] abilities = [
-        { label: "berserk", spell: 26662, aim: Aim.self, first: span(900_000) },
-        { label: "soulFlay", spell: 45442, aim: Aim.victim, first: span(1000), every: span(3000, 4000),
+        { label: "berserk", spell: 26_662, aim: Aim.self, first: span(900_000) },
+        { label: "soulFlay", spell: 45_442, aim: Aim.victim, first: span(1000), every: span(3000, 4000),
           phases: inPhases(Phase.inferno, Phase.darkness, Phase.armageddon, Phase.sacrifice) },
-        { label: "legionLightning", spell: 45664, aim: Aim.randomPlayer, first: span(2000, 5000),
+        { label: "legionLightning", spell: 45_664, aim: Aim.randomPlayer, first: span(2000, 5000),
           every: span(14_000, 18_000), phases: inPhases(Phase.inferno) },
-        { label: "fireBloom", spell: 45641, aim: Aim.self, first: span(6000, 10_000), every: span(20_000, 23_000),
+        { label: "fireBloom", spell: 45_641, aim: Aim.self, first: span(6000, 10_000), every: span(20_000, 23_000),
           phases: inPhases(Phase.inferno) },
-        { label: "legionLightningLater", spell: 45664, aim: Aim.randomPlayer, first: span(10_000, 14_000),
+        { label: "legionLightningLater", spell: 45_664, aim: Aim.randomPlayer, first: span(10_000, 14_000),
           every: span(14_000, 18_000), phases: inPhases(Phase.darkness, Phase.armageddon, Phase.sacrifice) },
-        { label: "fireBloomLater", spell: 45641, aim: Aim.self, first: span(20_000, 22_000),
+        { label: "fireBloomLater", spell: 45_641, aim: Aim.self, first: span(20_000, 22_000),
           every: span(20_000, 23_000), phases: inPhases(Phase.darkness, Phase.armageddon) },
-        { label: "fireBloomLast", spell: 45641, aim: Aim.self, first: span(6000, 22_000), every: span(20_000, 28_000),
+        { label: "fireBloomLast", spell: 45_641, aim: Aim.self, first: span(6000, 22_000), every: span(20_000, 28_000),
           phases: inPhases(Phase.sacrifice) },
-        { label: "darknessOfSouls", spell: 46605, aim: Aim.self, first: span(45_000), every: span(45_000),
+        { label: "darknessOfSouls", spell: 46_605, aim: Aim.self, first: span(45_000), every: span(45_000),
           phases: inPhases(Phase.darkness, Phase.armageddon) },
-        { label: "darknessOfSoulsLast", spell: 46605, aim: Aim.self, first: span(17_000), every: span(25_000),
+        { label: "darknessOfSoulsLast", spell: 46_605, aim: Aim.self, first: span(17_000), every: span(25_000),
           phases: inPhases(Phase.sacrifice) },
-        { label: "flameDart", spell: 45737, aim: Aim.self, first: span(20_000), every: span(16_000, 26_000),
+        { label: "flameDart", spell: 45_737, aim: Aim.self, first: span(20_000), every: span(16_000, 26_000),
           phases: inPhases(Phase.darkness, Phase.armageddon) },
-        { label: "flameDartLast", spell: 45737, aim: Aim.self, first: span(15_000, 20_000),
+        { label: "flameDartLast", spell: 45_737, aim: Aim.self, first: span(15_000, 20_000),
           every: span(16_000, 26_000), phases: inPhases(Phase.sacrifice) },
-        { label: "armageddon", spell: 45921, aim: Aim.self, first: span(21_000), every: span(25_000),
+        { label: "armageddon", spell: 45_921, aim: Aim.self, first: span(21_000), every: span(25_000),
           phases: inPhases(Phase.armageddon) },
-        { label: "armageddonLast", spell: 45921, aim: Aim.self, first: span(6000), every: span(20_000),
+        { label: "armageddonLast", spell: 45_921, aim: Aim.self, first: span(6000), every: span(20_000),
           phases: inPhases(Phase.sacrifice) },
     ];
     Abilities!abilities casts;
@@ -124,20 +125,23 @@ struct Kiljaeden
         me.combatMovement(on: false);
         me.melee(on: false);
         me.reactState(Reaction.passive);
-        me.castSelf(47113, triggered: true); // Knockback
-        me.castSelf(46548, triggered: true); // Swat
-        me.castSelf(26586, triggered: true); // Birth
+        me.castSelf(47_113, triggered: true); // Knockback
+        me.castSelf(46_548, triggered: true); // Swat
+        me.castSelf(26_586, triggered: true); // Birth
         kalec = me.summon(kalecKJ, Location(1734.465f, 592.5678f, 142.3971f, 4.533074f));
         steps.after(Step.rise, 11.seconds);
         steps.after(Step.kalecWords, 35.seconds);
     }
 
-    void on(ref CreatureContext me, const ref KilledUnit e) { killed(me, e, 25549, 25550); }
+    void on(ref CreatureContext me, const ref KilledUnit e) { killed(me, e, 25_549, 25_550); }
 
     void on(ref CreatureContext me, const ref Evaded e)
     {
         despawnOrbs(me);
-        me.castSelf(46707, triggered: true); // Destroy All Drakes
+        EntityRef[16] reflections;
+        foreach (one; reflections[0 .. me.creaturesNearby(sinisterReflection, 200, reflections[])])
+            me.despawn(one);
+        me.castSelf(46_707, triggered: true); // Destroy All Drakes
         me.despawn();
     }
 
@@ -162,7 +166,7 @@ struct Kiljaeden
             transition(me, Phase.armageddon);
         else if (phase == Phase.armageddon && e.after < 25)
         {
-            me.removeAura(me.self, 45921);
+            me.removeAura(me.self, 45_921);
             transition(me, Phase.sacrifice);
         }
     }
@@ -192,7 +196,7 @@ struct Kiljaeden
             risen = true;
             me.reactState(Reaction.aggressive);
             me.unitFlags(UnitFlag.uninteractible, set: false);
-            me.say(-1580069); // "The expendable have perished. So be it! ..."
+            me.say(-1_580_069); // "The expendable have perished. So be it! ..."
             me.melee(on: true);
             me.zoneCombat();
             if (const who = me.selectTarget(Pick.nearest, PickFilter.player))
@@ -202,8 +206,8 @@ struct Kiljaeden
         case Step.kalecWords:
             if (kalec)
             {
-                me.sayOther(kalec, -1580080); // "You are not alone! The blue dragonflight shall help you ..."
-                me.castAs(kalec, 45670, kalec, triggered: true); // Arcane Bolt
+                me.sayOther(kalec, -1_580_080); // "You are not alone! The blue dragonflight shall help you ..."
+                me.castAs(kalec, 45_670, kalec, triggered: true); // Arcane Bolt
             }
             break;
         case Step.shieldOrb:
@@ -242,14 +246,14 @@ struct Kiljaeden
         {
         case KjAction.none: break;
         case KjAction.reflection: return reflect(me);
-        case KjAction.sweep1: me.castSelf(46625, triggered: true); break; // Wing Sweep 1
-        case KjAction.sweep2: me.castSelf(46626, triggered: true); break; // Wing Sweep 2
-        case KjAction.sweep3: me.castSelf(46627); break;                  // Wing Sweep 3
-        case KjAction.shadowSpike: me.castSelf(46680); break;             // Shadow Spike
+        case KjAction.sweep1: me.castSelf(46_625, triggered: true); break; // Wing Sweep 1
+        case KjAction.sweep2: me.castSelf(46_626, triggered: true); break; // Wing Sweep 2
+        case KjAction.sweep3: me.castSelf(46_627); break;                  // Wing Sweep 3
+        case KjAction.shadowSpike: me.castSelf(46_680); break;             // Shadow Spike
         case KjAction.phaseDarkness, KjAction.phaseArmageddon, KjAction.phaseSacrifice:
             phase.go(this, me, next);
             me.melee(on: true);
-            me.equip(35510); // (his blade)
+            me.equip(35_510); // (his blade)
             if (next != Phase.sacrifice)
             {
                 ++maxOrbs;
@@ -259,14 +263,14 @@ struct Kiljaeden
         case KjAction.orb: me.signalDungeon(orbActivate, 1); break;
         case KjAction.orbFromKalec:
             if (kalec) // "I have empowered another orb! Use it quickly!", "Another orb is ready! Make haste!"
-                me.sayOther(kalec, me.random(2) ? -1580092 : -1580093);
+                me.sayOther(kalec, me.random(2) ? -1_580_092 : -1_580_093);
             me.signalDungeon(orbActivate, 1);
             break;
         case KjAction.sacrifice:
             if (const her = me.creatureNearby(anveena, 100))
             {
-                me.removeAura(her, 46367); // Anveena's Prison
-                me.castAs(her, 46474, me.self, triggered: true); // Sacrifice of Anveena
+                me.removeAura(her, 46_367); // Anveena's Prison
+                me.castAs(her, 46_474, me.self, triggered: true); // Sacrifice of Anveena
                 me.despawn(her, 3000);
             }
             break;
@@ -286,11 +290,11 @@ struct Kiljaeden
             if (const one = me.summon(sinisterReflection, Location(at.x + (i & 1 ? 3 : -3), at.y + (i & 2 ? 3 : -3),
                 at.z, at.orientation)))
                 me.signal(one, me.classOf(who));
-        me.castAs(who, 45785, who, triggered: true); // Sinister Reflection Clone
-        me.say(me.random(2) ? -1580073 : -1580072); // "Who can you trust!", "The enemy is among you!"
-        me.castSelf(next == Phase.darkness ? 46626 : 46625, triggered: true); // Wing Sweep
+        me.castAs(who, 45_785, who, triggered: true); // Sinister Reflection Clone
+        me.say(me.random(2) ? -1_580_073 : -1_580_072); // "Who can you trust!", "The enemy is among you!"
+        me.castSelf(next == Phase.darkness ? 46_626 : 46_625, triggered: true); // Wing Sweep
         if (next != Phase.darkness)
-            me.castSelf(46707, triggered: true); // Destroy All Drakes
+            me.castSelf(46_707, triggered: true); // Destroy All Drakes
     }
 
     private void despawnOrbs(ref CreatureContext me)
@@ -311,7 +315,7 @@ struct ShieldOrb
     {
         me.reactState(Reaction.passive);
         me.combatMovement(on: false);
-        me.castSelf(45679, triggered: true); // Shadow Bolt
+        me.castSelf(45_679, triggered: true); // Shadow Bolt
         me.zoneCombat();
     }
 }
@@ -324,8 +328,8 @@ struct DarknessOfSouls
     {
         if (e.effect != 0 || !e.expired)
             return;
-        s.castSpell(e.target, 45657, e.target, triggered: true); // Darkness of a Thousand Souls
-        s.say(e.target, -1580074 - cast(int) s.random(3)); // "Chaos!", "Destruction!", "Oblivion!"
+        s.castSpell(e.target, 45_657, e.target, triggered: true); // Darkness of a Thousand Souls
+        s.say(e.target, -1_580_074 - cast(int) s.random(3)); // "Chaos!", "Destruction!", "Oblivion!"
     }
 }
 
@@ -335,8 +339,8 @@ struct FlameDartMain
 {
     void on(ref SpellContext s, const ref SpellCast e)
     {
-        s.castSpell(e.caster, 45740, e.caster, triggered: true);
-        s.castSpell(e.caster, 45741, e.caster, triggered: true);
+        s.castSpell(e.caster, 45_740, e.caster, triggered: true);
+        s.castSpell(e.caster, 45_741, e.caster, triggered: true);
     }
 
     void on(ref SpellContext s, const ref EffectHit e) { burst(s, e); }
@@ -352,7 +356,7 @@ struct FlameDart
 private void burst(ref SpellContext s, const ref EffectHit e)
 {
     if (e.effect == 1 && e.target.isPlayer)
-        s.castSpell(e.target, 45746, e.target, triggered: true); // Flame Dart Explosion
+        s.castSpell(e.target, 45_746, e.target, triggered: true); // Flame Dart Explosion
 }
 
 /// Armageddon (45921): each tick, by chance (one in three; one in two at the last), fire falls at a player.
@@ -362,12 +366,12 @@ struct Armageddon
     void on(ref SpellContext s, const ref AuraTicked e)
     {
         s.consume();
-        if (s.random(s.hasAura(e.target, 46474) ? 2 : 3)) // (Anveena's sacrifice on him: the last)
+        if (s.random(s.hasAura(e.target, 46_474) ? 2 : 3)) // (Anveena's sacrifice on him: the last)
             return;
         EntityRef[40] near;
         const count = s.playersNear(e.target, 100, near[]);
         if (count)
-            s.summon(25735, s.location(near[s.random(cast(uint) count)])); // Armageddon Target
+            s.summon(25_735, s.location(near[s.random(cast(uint) count)])); // Armageddon Target
     }
 }
 
@@ -381,7 +385,7 @@ struct ShadowSpike
         EntityRef[40] near;
         const count = s.playersNear(e.target, 100, near[]);
         if (count)
-            s.castSpell(e.target, 46589, near[s.random(cast(uint) count)], triggered: true);
+            s.castSpell(e.target, 46_589, near[s.random(cast(uint) count)], triggered: true);
     }
 }
 
@@ -392,7 +396,7 @@ struct PowerOfTheBlueFlight
     void on(ref SpellContext s, const ref EffectHit e)
     {
         if (e.target.isPlayer)
-            s.castSpell(e.target, 45836, e.target, triggered: true); // Summon Blue Drake
+            s.castSpell(e.target, 45_836, e.target, triggered: true); // Summon Blue Drake
     }
 }
 
@@ -410,8 +414,8 @@ struct PowerOfTheBlueFlightDrake
         const player = me.owner;
         if (!player || !player.isPlayer)
             return me.despawn();
-        me.castAs(player, 45838, player, triggered: true); // Possess Drake Immune
-        me.castAs(player, 45839, me.self, triggered: true); // Vengeance of the Blue Flight
+        me.castAs(player, 45_838, player, triggered: true); // Possess Drake Immune
+        me.castAs(player, 45_839, me.self, triggered: true); // Vengeance of the Blue Flight
     }
 }
 
@@ -423,7 +427,7 @@ struct VengeanceOfTheBlueFlight
     {
         if (e.effect != 0)
             return;
-        s.removeAura(e.caster, 45838);
+        s.removeAura(e.caster, 45_838);
         s.despawn(e.target);
     }
 }
@@ -432,11 +436,11 @@ struct VengeanceOfTheBlueFlight
 @spell("spell_shield_of_the_blue")
 struct ShieldOfTheBlue
 {
-    void on(ref SpellContext s, const ref SpellCast e) { s.castSpell(e.caster, 47314, e.caster, triggered: true); }
+    void on(ref SpellContext s, const ref SpellCast e) { s.castSpell(e.caster, 47_314, e.caster, triggered: true); }
 
     void on(ref SpellContext s, const ref AuraApplied e)
     {
-        foreach (spell; [45737u, 45740u, 45741u, 45641u])
+        foreach (spell; [45_737u, 45_740u, 45_741u, 45_641u])
             s.removeAura(e.target, spell);
     }
 }
@@ -459,19 +463,19 @@ private enum KitAim : ubyte
 
 private immutable Kit[2][12] kits = [
     [Kit.init, Kit.init],
-    [Kit(17207, 10_000, 15_000, 10_000, 15_000), Kit.init],                                   // warrior: Whirlwind
-    [Kit(38921, 10_000, 20_000, 10_000, 15_000), // paladin: Holy Shock, Hammer of Justice
-        Kit(37369, 15_000, 25_000, 10_000, 15_000, KitAim.random)],
-    [Kit(40652, 10_000, 10_000, 10_000, 10_000), Kit.init],                                   // hunter: Wing Clip
-    [Kit(45897, 10_000, 15_000, 10_000, 15_000), Kit.init],                                   // rogue: Hemorrhage
-    [Kit(47077, 5000, 10_000, 10_000, 15_000), Kit(47079, 10_000, 10_000, 10_000, 10_000, KitAim.heal)], // priest
+    [Kit(17_207, 10_000, 15_000, 10_000, 15_000), Kit.init],                                   // warrior: Whirlwind
+    [Kit(38_921, 10_000, 20_000, 10_000, 15_000), // paladin: Holy Shock, Hammer of Justice
+        Kit(37_369, 15_000, 25_000, 10_000, 15_000, KitAim.random)],
+    [Kit(40_652, 10_000, 10_000, 10_000, 10_000), Kit.init],                                   // hunter: Wing Clip
+    [Kit(45_897, 10_000, 15_000, 10_000, 15_000), Kit.init],                                   // rogue: Hemorrhage
+    [Kit(47_077, 5000, 10_000, 10_000, 15_000), Kit(47_079, 10_000, 10_000, 10_000, 10_000, KitAim.heal)], // priest
     [Kit.init, Kit.init],
-    [Kit(47071, 10_000, 15_000, 10_000, 15_000), Kit.init],                                   // shaman: Earth Shock
-    [Kit(47074, 2000, 5000, 3000, 6000), Kit.init],                                           // mage: Fireball
-    [Kit(47076, 10_000, 15_000, 10_000, 15_000), // warlock: Shadow Bolt, Curse of Agony
-        Kit(46190, 15_000, 15_000, 10_000, 10_000, KitAim.random)],
+    [Kit(47_071, 10_000, 15_000, 10_000, 15_000), Kit.init],                                   // shaman: Earth Shock
+    [Kit(47_074, 2000, 5000, 3000, 6000), Kit.init],                                           // mage: Fireball
+    [Kit(47_076, 10_000, 15_000, 10_000, 15_000), // warlock: Shadow Bolt, Curse of Agony
+        Kit(46_190, 15_000, 15_000, 10_000, 10_000, KitAim.random)],
     [Kit.init, Kit.init],
-    [Kit(47072, 10_000, 10_000, 10_000, 10_000, KitAim.random), Kit.init],                   // druid: Moonfire
+    [Kit(47_072, 10_000, 10_000, 10_000, 10_000, KitAim.random), Kit.init],                   // druid: Moonfire
 ];
 
 @creature("npc_sinister_reflection")
@@ -498,7 +502,7 @@ struct SinisterReflection
             if (kit.spell)
                 due[i] = kit.first + me.random(kit.firstMax - kit.first + 1);
         if (klass == 1 || klass == 2 || klass == 3 || klass == 4 || klass == 7)
-            me.castSelf(42459, triggered: true); // Dual Wield
+            me.castSelf(42_459, triggered: true); // Dual Wield
     }
 
     void on(ref CreatureContext me, Step step)
@@ -543,7 +547,7 @@ private enum Outro : ubyte
 }
 private immutable ushort[Outro.max + 1] outroWaits = [35_000, 15_000, 5500, 500, 10_000, 2000, 1500, 15_000, 5000,
     6000, 5000, 11_000, 1000, 5500, 500, 24_000, 15_000, 13_000, 10_000, 20_000, 5000, 10_000, 15_000, 3000, 4000,
-    8000, 5000, 14_000, 20_000, 8000, 4500, 500, 2000, 2000, 3000, 0];
+    8000, 5000, 14_000, 20_000, 8000, 4500, 500, 2000, 2000, 3000, 5000];
 
 @creature("npc_kiljaeden_controller")
 struct KiljaedenController
@@ -571,7 +575,7 @@ struct KiljaedenController
     {
         const beat = cast(Outro) at++;
         play(me, beat);
-        if (at <= Outro.max && outroWaits[at])
+        if (at <= Outro.max)
             steps.after(Step.beat, outroWaits[at].msecs);
     }
 
@@ -579,7 +583,7 @@ struct KiljaedenController
     {
         const one = me.summon(entry, where);
         if (one)
-            me.castAs(one, 12980, one, triggered: true); // Simple Teleport
+            me.castAs(one, 12_980, one, triggered: true); // Simple Teleport
         return one;
     }
 
@@ -589,9 +593,9 @@ struct KiljaedenController
         {
         case Outro.kalecLands:
             if (kalec)
-                me.castAs(kalec, 46473, kalec, triggered: true); // Teleport and Transform
+                me.castAs(kalec, 46_473, kalec, triggered: true); // Teleport and Transform
             break;
-        case Outro.goodbye: say(me, kalec, -1580089); break; // "Goodbye Anveena, my love. ..."
+        case Outro.goodbye: say(me, kalec, -1_580_089); break; // "Goodbye Anveena, my love. ..."
         case Outro.riftwalkers:
             riftwalkers[0] = come(me, riftwalker, Location(1690.75f, 645.534f, 28.0226f));
             riftwalkers[1] = come(me, riftwalker, Location(1716.35f, 619.105f, 28.1467f));
@@ -601,20 +605,20 @@ struct KiljaedenController
         case Outro.portals:
             foreach (i; 0 .. 2)
                 if (riftwalkers[i] && dummies[i])
-                    me.castAs(riftwalkers[i], 46801, dummies[i], triggered: true); // Portal from Shattrath
+                    me.castAs(riftwalkers[i], 46_801, dummies[i], triggered: true); // Portal from Shattrath
             break;
         case Outro.inertPortal: portal = me.summon(inertPortal, Location(1725.47f, 650.94f, 30.3141f)); break;
         case Outro.sound1:
             foreach (ref one; dummies)
                 if (one)
                     me.despawn(one);
-            me.playSound(10824);
+            me.playSound(10_824);
             break;
         case Outro.sound2: me.playSound(9843); break;
         case Outro.arcanePortal:
-            me.playSound(10824);
+            me.playSound(10_824);
             if (portal)
-                me.castAs(portal, 42047, portal, triggered: true); // Boss Arcane Portal State
+                me.castAs(portal, 42_047, portal, triggered: true); // Boss Arcane Portal State
             break;
         case Outro.soldiersLeft, Outro.soldiersRight:
             const side = beat == Outro.soldiersLeft ? 0 : 1;
@@ -647,35 +651,36 @@ struct KiljaedenController
     {
         switch (beat)
         {
-        case Outro.outro1: say(me, velenRef, -1580095); break; // "Mortal heroes - your victory here today ..."
+        case Outro.outro1: say(me, velenRef, -1_580_095); break; // "Mortal heroes - your victory here today ..."
         case Outro.core:
             coreRef = me.summon(entropiusCore, Location(1698.95f, 628.207f, 83.0036f));
             if (coreRef)
-                me.castAs(coreRef, 46819, coreRef, triggered: true); // Entropius Body
+                me.castAs(coreRef, 46_819, coreRef, triggered: true); // Entropius Body
             break;
-        case Outro.outro2: say(me, velenRef, -1580096); break; // "As the Legion's final defeat draws ever-nearer, ..."
-        case Outro.outro3: say(me, velenRef, -1580097); break; // "Just as this day marks an ending, ..."
+        // "As the Legion's final defeat draws ever-nearer, ..."
+        case Outro.outro2: say(me, velenRef, -1_580_096); break;
+        case Outro.outro3: say(me, velenRef, -1_580_097); break; // "Just as this day marks an ending, ..."
         case Outro.callEntropius:
             if (velenRef && coreRef)
             {
-                me.castAs(velenRef, 46818, coreRef, triggered: true); // Call Entropius
+                me.castAs(velenRef, 46_818, coreRef, triggered: true); // Call Entropius
                 me.moveCreature(coreRef, Location(1698.95f, 628.207f, 40.0f), 1);
             }
             break;
-        case Outro.outro4: say(me, velenRef, -1580098); break; // "The creature Entropius, whom you were forced ..."
+        case Outro.outro4: say(me, velenRef, -1_580_098); break; // "The creature Entropius, whom you were forced ..."
         case Outro.liadrinMoves:
             if (liadrinRef)
                 me.moveCreature(liadrinRef, Location(1711.7444f, 636.9298f, 27.313908f), 0);
             break;
-        case Outro.outro5: say(me, liadrinRef, -1580099); break; // "Our arrogance was unpardonable. ..."
-        case Outro.outro6: say(me, velenRef, -1580100); break;   // "Then fortunate it is, ..."
-        case Outro.outro7: say(me, liadrinRef, -1580101); break; // "Can it be?"
-        case Outro.outro8: say(me, velenRef, -1580102); break;   // "Gaze now, mortals - upon the HEART OF M'URU! ..."
+        case Outro.outro5: say(me, liadrinRef, -1_580_099); break; // "Our arrogance was unpardonable. ..."
+        case Outro.outro6: say(me, velenRef, -1_580_100); break;   // "Then fortunate it is, ..."
+        case Outro.outro7: say(me, liadrinRef, -1_580_101); break; // "Can it be?"
+        case Outro.outro8: say(me, velenRef, -1_580_102); break;   // "Gaze now, mortals - upon the HEART OF M'URU! ..."
         case Outro.blazeToLight:
             if (coreRef)
             {
-                me.castAs(coreRef, 46821, coreRef, triggered: true); // Blaze to Light
-                me.removeAura(coreRef, 46819);
+                me.castAs(coreRef, 46_821, coreRef, triggered: true); // Blaze to Light
+                me.removeAura(coreRef, 46_819);
             }
             break;
         case Outro.coreMoves:
@@ -683,17 +688,17 @@ struct KiljaedenController
                 me.moveCreature(coreRef, Location(1698.95f, 628.207f, 30.0f), 2);
             break;
         case Outro.outro9: // "In time, the light and hope held within - will rebirth more than this mere fount ..."
-            say(me, velenRef, -1580103);
+            say(me, velenRef, -1_580_103);
             if (coreRef)
-                me.castAs(coreRef, 46822, coreRef, triggered: true); // Sunwell Ignition!
+                me.castAs(coreRef, 46_822, coreRef, triggered: true); // Sunwell Ignition!
             break;
-        case Outro.outro10: say(me, liadrinRef, -1580104); break; // "Blessed ancestors! I feel it... ..."
+        case Outro.outro10: say(me, liadrinRef, -1_580_104); break; // "Blessed ancestors! I feel it... ..."
         case Outro.outro11: // "Salvation, young one. It waits for us all."
-            say(me, velenRef, -1580105);
+            say(me, velenRef, -1_580_105);
             if (liadrinRef)
                 me.standStateOf(liadrinRef, StandState.kneel);
             break;
-        case Outro.outro12: say(me, velenRef, -1580106); break; // "Farewell..."
+        case Outro.outro12: say(me, velenRef, -1_580_106); break; // "Farewell..."
         case Outro.velenLeaves:
             if (velenRef)
                 me.moveCreature(velenRef, Location(1718.651f, 645.6887f, 28.05021f), 1);
@@ -718,7 +723,7 @@ struct KiljaedenController
         case Outro.velenGone:
             if (velenRef)
             {
-                me.castAs(velenRef, 12980, velenRef, triggered: true);
+                me.castAs(velenRef, 12_980, velenRef, triggered: true);
                 me.despawn(velenRef, 1000);
             }
             if (portal)
@@ -729,6 +734,8 @@ struct KiljaedenController
                 foreach (one; soldiers[side])
                     if (one)
                         me.despawn(one);
+            if (liadrinRef)
+                me.despawn(liadrinRef);
             break;
         default: assert(0, "a beat before Velen's words: `play`'s");
         }

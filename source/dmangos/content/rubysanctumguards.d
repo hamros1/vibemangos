@@ -217,7 +217,11 @@ static if (isWotlk)
             airborne = false;
         }
         void on(ref CreatureContext me, const ref Died e) { clear(me); }
-        void on(ref CreatureContext me, const ref Reset e) { clear(me); }
+        void on(ref CreatureContext me, const ref Reset e)
+        {
+            clear(me);
+            me.flying(on: false);
+        }
     }
 
     @creature("npc_wrath_general_zarithrian")

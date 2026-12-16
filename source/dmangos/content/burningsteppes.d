@@ -17,17 +17,17 @@ import dmangos.scripting;
 @creature("npc_grark_lorkrub")
 struct GrarkLorkrub
 {
-    enum uint questPrecariousPredicament = 4121, spellCaptureGrark = 14250;
+    enum uint questPrecariousPredicament = 4121, spellCaptureGrark = 14_250;
     enum uint ambusher = 9522, raider = 9605, dragonspawn = 7042, drake = 7046, nuzark = 9538, lexlort = 9539;
-    enum uint factionFriendly = 29, npcFlagQuestGiver = 2, uninteractible = 0x0200_0000;
+    enum uint factionFriendly = 29, npcFlagQuestGiver = 2;
     /// `script_texts` rows.
     enum : int
     {
-        sayStart = -1000873, sayPay = -1000874, sayFirstAmbushStart = -1000875, sayFirstAmbushEnd = -1000876,
-        saySecondAmbushStart = -1000877, saySecondAmbushEnd = -1000878, sayThirdAmbushStart = -1000879,
-        sayThirdAmbushEnd = -1000880, emoteLaugh = -1000881, sayLastStand = -1000882, sayLexlort1 = -1000883,
-        sayLexlort2 = -1000884, emoteRaiseAxe = -1000885, emoteLowerHand = -1000886, sayLexlort3 = -1000887,
-        sayLexlort4 = -1000888, emoteSubmit = -1000889, sayAggro = -1000890,
+        sayStart = -1_000_873, sayPay = -1_000_874, sayFirstAmbushStart = -1_000_875, sayFirstAmbushEnd = -1_000_876,
+        saySecondAmbushStart = -1_000_877, saySecondAmbushEnd = -1_000_878, sayThirdAmbushStart = -1_000_879,
+        sayThirdAmbushEnd = -1_000_880, emoteLaugh = -1_000_881, sayLastStand = -1_000_882, sayLexlort1 = -1_000_883,
+        sayLexlort2 = -1_000_884, emoteRaiseAxe = -1_000_885, emoteLowerHand = -1_000_886, sayLexlort3 = -1_000_887,
+        sayLexlort4 = -1_000_888, emoteSubmit = -1_000_889, sayAggro = -1_000_890,
     }
     enum uint emoteAttackTwoHanded = 38;
 
@@ -46,7 +46,7 @@ struct GrarkLorkrub
         if (e.spell == spellCaptureGrark && !submitted)
         {
             shackled = true;
-            me.deathPrevention(true);
+            me.deathPrevention(on: true);
         }
     }
 
@@ -58,7 +58,7 @@ struct GrarkLorkrub
         me.say(emoteSubmit);
         me.setFaction(factionFriendly);
         me.evade();
-        me.deathPrevention(false);
+        me.deathPrevention(on: false);
         me.npcFlags(npcFlagQuestGiver);
     }
 
@@ -188,13 +188,13 @@ struct GrarkLorkrub
             break;
         case Step.axe:
             // The axe falls: he lies as if dead until the scene is over.
-            me.unitFlags(uninteractible);
+            me.unitFlags(UnitFlag.uninteractible);
             me.standState(StandState.dead);
             steps.after(Step.lexlort4, 5.seconds);
             break;
         case Step.lexlort4:
             me.sayOther(lexlortRef, sayLexlort4);
-            me.questEvent(escort.player, escort.quest);
+            me.groupQuestEvent(escort.player, escort.quest);
             escort.active = false;
             me.die();
             break;
@@ -224,9 +224,9 @@ struct GrarkLorkrub
 @creature("npc_klinfran")
 struct Klinfran
 {
-    enum uint questStaveOfTheAncients = 7636, franklin = 14529, klinfranTheCrazed = 14534, theCleaner = 14503;
-    enum uint spellDemonicFrenzy = 23257, spellEntropicSting = 23260, spellScorpidSting4 = 14277;
-    enum int emoteFrenzy = -1000001;
+    enum uint questStaveOfTheAncients = 7636, franklin = 14_529, klinfranTheCrazed = 14_534, theCleaner = 14_503;
+    enum uint spellDemonicFrenzy = 23_257, spellEntropicSting = 23_260, spellScorpidSting4 = 14_277;
+    enum int emoteFrenzy = -1_000_001;
     enum uint emotePoint = 25, actionShowFace = 1;
 
     enum Step : ubyte { point, transform, frenzy, leave }
@@ -276,7 +276,7 @@ struct Klinfran
         if (e.spell != spellScorpidSting4 || !transformed)
             return;
         me.removeAura(me.self, spellDemonicFrenzy);
-        me.castSelf(spellEntropicSting, true);
+        me.castSelf(spellEntropicSting, triggered: true);
     }
 
     void on(ref CreatureContext me, Step step)
@@ -328,7 +328,7 @@ unittest
 
     alias zone = dmangos.content.burningsteppes;
     auto g = Driven!zone.make("npc_grark_lorkrub");
-    g.raise(SpellHit(g.host.player, 14250));
+    g.raise(SpellHit(g.host.player, 14_250));
     assert(g.host.did("death prevention true"));
     g.raise(Damaged(g.host.player, 10, 30, 20));
     assert(g.host.did("say -1000889") && g.host.faction == 29 && g.host.did("evade") && g.host.did("npc flags 2"));
@@ -352,7 +352,7 @@ unittest
     g.walk();
     assert(g.host.did("say -1000882") && g.host.did("summon 9539"));
     g.tick(30_000);
-    assert(g.host.did("say of 9539 -1000888") && g.host.did("event 4121") && g.host.did("die"));
+    assert(g.host.did("say of 9539 -1000888") && g.host.did("group event 4121") && g.host.did("die"));
     assert(!g.host.did("fail 4121"));
 
     auto k = Driven!zone.make("npc_klinfran");

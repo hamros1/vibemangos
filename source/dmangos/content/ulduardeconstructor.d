@@ -200,6 +200,10 @@ static if (isWotlk)
             foreach (bot; bots)
                 me.despawn(bot);
             bots = null;
+            EntityRef[25] nearby;
+            foreach (entry; [lifeSpark, voidZone])
+                foreach (left; nearby[0 .. me.creaturesNearby(entry, 150, nearby[])])
+                    me.despawn(left);
             nextThreshold = 75;
             open = hard = false;
             me.removeAura(me.self, heartbreak[mode]);
@@ -308,7 +312,7 @@ static if (isWotlk)
 
         void on(ref CreatureContext me, Step step)
         {
-            enum uint[3] attacks = [8_374, 5_568, 10_966];
+            enum uint[3] attacks = [8374, 5568, 10_966];
             me.castSpell(attacks[step], me.victim);
         }
     }

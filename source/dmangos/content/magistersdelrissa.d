@@ -2,7 +2,8 @@
 ///
 /// Facts from CMaNGOS-tbc's `boss_priestess_delrissa` (her timers, her companions' and their lines) and 2.4.3's
 /// Spell.dbc (each spell cast below is there, and each line in `script_text`).
-/// - Delrissa: Flash Heal at the most hurt of her side (a quarter down), Renew, Power Word: Shield, Shadow Word: Pain at
+/// - Delrissa: Flash Heal at the most hurt of her side (a quarter down), Renew, Power Word: Shield, Shadow Word: Pain
+/// at
 ///   a player, Dispel Magic, Psychic Scream when one is near. Four of the eight at her side, the same four for her
 ///   life, back at her side after a wipe. Her words as a player dies and as each companion dies; she cannot die
 ///   before all four: brought down, she lies feigning death till the last falls.
@@ -25,8 +26,9 @@ import dmangos.content.magistersterrace : delrissa;
 
 enum : uint
 {
-    kagani = 24557, ellrys = 24558, eramas = 24554, yazzai = 24561, salaris = 24559, garaxxas = 24555, apoko = 24553,
-    zelfan = 24556, sliver = 24552, fizzle = 24656,
+    kagani = 24_557, ellrys = 24_558, eramas = 24_554, yazzai = 24_561, salaris = 24_559, garaxxas = 24_555,
+    apoko = 24_553,
+    zelfan = 24_556, sliver = 24_552, fizzle = 24_656,
 }
 private immutable uint[8] companions = [kagani, ellrys, eramas, yazzai, salaris, garaxxas, apoko, zelfan];
 private immutable Location[4] slots = [Location(123.77f, 17.6007f, -19.921f, 4.98f),
@@ -69,9 +71,10 @@ private bool commonStep(S)(ref CreatureContext me, ref Schedule!S steps, S step)
     }
     if (step == S.medallion)
     {
-        if (held(me))
-            me.castSelf(46227, triggered: true); // Medallion of Immunity
-        steps.after(S.medallion, held(me) ? 60.seconds : 1.seconds);
+        const caught = held(me); // (asked once: the medallion frees it)
+        if (caught)
+            me.castSelf(46_227, triggered: true); // Medallion of Immunity
+        steps.after(S.medallion, caught ? 60.seconds : 1.seconds);
         return true;
     }
     return false;
@@ -90,10 +93,10 @@ private void commonEngaged(S)(ref CreatureContext me, ref Schedule!S steps)
 struct Delrissa
 {
     static immutable Ability[] abilities = [
-        { label: "shadowWordPain", spell: 14032, heroicSpell: 15654, aim: Aim.randomPlayer, first: span(1000, 2000),
+        { label: "shadowWordPain", spell: 14_032, heroicSpell: 15_654, aim: Aim.randomPlayer, first: span(1000, 2000),
           every: span(5000, 14_000) },
-        { label: "dispel", spell: 27609, aim: Aim.topThreat, first: span(0, 1000), every: span(2000, 4000) },
-        { label: "scream", spell: 27610, aim: Aim.self, first: span(30_000, 32_000), every: span(30_000, 32_000),
+        { label: "dispel", spell: 27_609, aim: Aim.topThreat, first: span(0, 1000), every: span(2000, 4000) },
+        { label: "scream", spell: 27_610, aim: Aim.self, first: span(30_000, 32_000), every: span(30_000, 32_000),
           when: check("near") },
     ];
     Abilities!abilities casts;
@@ -113,7 +116,7 @@ struct Delrissa
         feigning = false;
         me.deathPrevention(on: true);
         me.unitFlags(UnitFlag.uninteractible, set: false);
-        me.removeAura(me.self, 29266);
+        me.removeAura(me.self, 29_266);
         me.reactState(Reaction.aggressive);
         me.combatMovement(on: true);
         me.melee(on: true);
@@ -142,7 +145,7 @@ struct Delrissa
 
     void on(ref CreatureContext me, const ref EnteredCombat e)
     {
-        me.say(-1585012); // "Annihilate them."
+        me.say(-1_585_012); // "Annihilate them."
         steps.after(Step.heal, 0.seconds);
         steps.after(Step.renew, 0.seconds);
         steps.after(Step.shield, 0.seconds);
@@ -176,8 +179,8 @@ struct Delrissa
     {
         if (!me.inCombat || feigning || commonStep(me, steps, step))
             return;
-        static immutable uint[3] heals = [17843, 44174, 44175]; // Flash Heal, Renew, Power Word: Shield
-        static immutable uint[3] heroicHeals = [17843, 46192, 46193];
+        static immutable uint[3] heals = [17_843, 44_174, 44_175]; // Flash Heal, Renew, Power Word: Shield
+        static immutable uint[3] heroicHeals = [17_843, 46_192, 46_193];
         static immutable uint[3] missing = [25, 5, 1];
         static immutable uint[2][3] every = [[2000, 4000], [15_000, 17_000], [15_000, 19_000]];
         const i = step == Step.heal ? 0 : step == Step.renew ? 1 : 2;
@@ -196,7 +199,7 @@ struct Delrissa
             return me.deathPrevention(on: false); // (her last: this blow kills her)
         feigning = true; // till the last of her four falls
         me.interrupt();
-        me.castSelf(29266, triggered: true); // Permanent Feign Death
+        me.castSelf(29_266, triggered: true); // Permanent Feign Death
         me.unitFlags(UnitFlag.uninteractible);
         me.reactState(Reaction.passive);
         me.combatMovement(on: false);
@@ -210,7 +213,7 @@ struct Delrissa
             {
                 ++companionsDead;
                 if (!feigning) // "Oh, the horror!", "Well aren't you lucky?", "Now I'm getting annoyed.", ...
-                    me.say(-1585012 - companionsDead);
+                    me.say(-1_585_012 - companionsDead);
                 if (companionsDead >= 4 && feigning)
                 {
                     me.deathPrevention(on: false);
@@ -232,13 +235,13 @@ struct Delrissa
     }
     private void playerDied(ref CreatureContext me)
     {
-        me.say(-1585017 - playersDead); // "I call that a good start.", ... "It's been a kick, really."
+        me.say(-1_585_017 - playersDead); // "I call that a good start.", ... "It's been a kick, really."
         playersDead = (playersDead + 1) % 5;
     }
 
     void on(ref CreatureContext me, const ref Died e)
     {
-        me.say(-1585022); // "Not what I had... planned."
+        me.say(-1_585_022); // "Not what I had... planned."
         me.unitFlags(UnitFlag.uninteractible, set: false);
     }
 }
@@ -249,7 +252,7 @@ private void companionDamaged(ref CreatureContext me, const ref Damaged e, ref b
     if (!potion && e.crossed(20))
     {
         potion = true;
-        me.castSelf(15503, triggered: true); // Drink Healing Potion
+        me.castSelf(15_503, triggered: true); // Drink Healing Potion
     }
 }
 
@@ -289,12 +292,12 @@ private bool playerWithin(ref CreatureContext me, float yards)
 struct Kagani
 {
     static immutable Ability[] abilities = [
-        { label: "gouge", spell: 12540, aim: Aim.victim, first: span(0, 1000), every: span(14_000, 15_000) },
-        { label: "kick", spell: 27613, aim: Aim.victim, first: span(0, 1000), every: span(15_000, 19_000) },
-        { label: "eviscerate", spell: 27611, heroicSpell: 46189, aim: Aim.victim, first: span(12_000, 13_000),
+        { label: "gouge", spell: 12_540, aim: Aim.victim, first: span(0, 1000), every: span(14_000, 15_000) },
+        { label: "kick", spell: 27_613, aim: Aim.victim, first: span(0, 1000), every: span(15_000, 19_000) },
+        { label: "eviscerate", spell: 27_611, heroicSpell: 46_189, aim: Aim.victim, first: span(12_000, 13_000),
           every: span(11_000, 15_000) },
-        { label: "backstab", spell: 15657, aim: Aim.victim, first: span(1000, 2000), every: span(6000, 8000) },
-        { label: "kidneyShot", spell: 27615, aim: Aim.victim, first: span(0, 1000), every: span(23_000) },
+        { label: "backstab", spell: 15_657, aim: Aim.victim, first: span(1000, 2000), every: span(6000, 8000) },
+        { label: "kidneyShot", spell: 27_615, aim: Aim.victim, first: span(0, 1000), every: span(23_000) },
     ];
     Abilities!abilities casts;
     // own timers: the shuffle; the medallion on heroic; ten seconds unseen after Vanish.
@@ -318,7 +321,7 @@ struct Kagani
         if (!vanished && e.crossed(50))
         {
             vanished = true;
-            me.castSelf(44290, triggered: true); // Vanish
+            me.castSelf(44_290, triggered: true); // Vanish
             if (const who = me.selectTarget(Pick.random, PickFilter.player | PickFilter.manaUser)) // then a caster
             {
                 me.resetThreat();
@@ -342,17 +345,17 @@ struct Kagani
 struct Ellrys
 {
     static immutable Ability[] abilities = [
-        { label: "immolate", spell: 44267, heroicSpell: 46191, aim: Aim.victim, first: span(8000, 21_000),
+        { label: "immolate", spell: 44_267, heroicSpell: 46_191, aim: Aim.victim, first: span(8000, 21_000),
           every: span(16_000, 30_000) },
-        { label: "shadowBolt", spell: 12471, heroicSpell: 15232, aim: Aim.victim, first: span(3000),
+        { label: "shadowBolt", spell: 12_471, heroicSpell: 15_232, aim: Aim.victim, first: span(3000),
           every: span(2400, 3600) },
-        { label: "seedOfCorruption", spell: 44141, aim: Aim.randomPlayer, first: span(1000, 10_000),
+        { label: "seedOfCorruption", spell: 44_141, aim: Aim.randomPlayer, first: span(1000, 10_000),
           every: span(16_000, 30_000) },
-        { label: "curseOfAgony", spell: 14875, heroicSpell: 46190, aim: Aim.randomPlayer, first: span(1000, 12_000),
+        { label: "curseOfAgony", spell: 14_875, heroicSpell: 46_190, aim: Aim.randomPlayer, first: span(1000, 12_000),
           every: span(9000, 20_000) },
-        { label: "fear", spell: 38595, aim: Aim.randomPlayerNotVictim, first: span(8000, 23_000),
+        { label: "fear", spell: 38_595, aim: Aim.randomPlayerNotVictim, first: span(8000, 23_000),
           every: span(18_000, 49_000) },
-        { label: "deathCoil", spell: 44142, aim: Aim.randomPlayer, first: span(8000, 16_000),
+        { label: "deathCoil", spell: 44_142, aim: Aim.randomPlayer, first: span(8000, 16_000),
           every: span(10_000, 20_000) },
     ];
     Abilities!abilities casts;
@@ -377,7 +380,7 @@ struct Ellrys
     {
         const him = me.creatureNearby(fizzle, 40);
         if (!him || !me.alive(him))
-            me.castSelf(44163, triggered: true);
+            me.castSelf(44_163, triggered: true);
     }
     void on(ref CreatureContext me, const ref EnteredCombat e) { commonEngaged(me, steps); }
     void on(ref CreatureContext me, const ref Damaged e) { companionDamaged(me, e, potion); }
@@ -389,9 +392,9 @@ struct Ellrys
 struct Eramas
 {
     static immutable Ability[] abilities = [
-        { label: "knockdown", spell: 11428, heroicSpell: 46183, aim: Aim.victim, first: span(15_000, 16_000),
+        { label: "knockdown", spell: 11_428, heroicSpell: 46_183, aim: Aim.victim, first: span(15_000, 16_000),
           every: span(14_000, 18_000) },
-        { label: "snapKick", spell: 46182, aim: Aim.victim, first: span(0, 1000), every: span(12_000, 15_000) },
+        { label: "snapKick", spell: 46_182, aim: Aim.victim, first: span(0, 1000), every: span(12_000, 15_000) },
     ];
     Abilities!abilities casts;
     // own timers: the shuffle; the medallion on heroic.
@@ -402,13 +405,13 @@ struct Eramas
     void on(ref CreatureContext me, const ref Spawned e)
     {
         me.spellList(uint.max);
-        me.castSelf(42459, triggered: true); // Dual Wield
+        me.castSelf(42_459, triggered: true); // Dual Wield
     }
     void on(ref CreatureContext me, const ref Reset e)
     {
         potion = false;
         steps.clear();
-        me.castSelf(42459, triggered: true);
+        me.castSelf(42_459, triggered: true);
     }
     void on(ref CreatureContext me, const ref EnteredCombat e) { commonEngaged(me, steps); }
     void on(ref CreatureContext me, const ref Damaged e) { companionDamaged(me, e, potion); }
@@ -420,17 +423,17 @@ struct Eramas
 struct Yazzai
 {
     static immutable Ability[] abilities = [
-        { label: "polymorph", spell: 13323, aim: Aim.randomPlayerNotVictim, first: span(12_000, 22_000),
+        { label: "polymorph", spell: 13_323, aim: Aim.randomPlayerNotVictim, first: span(12_000, 22_000),
           every: span(28_000, 44_000) },
-        { label: "frostNova", spell: 44177, aim: Aim.self, first: span(4000, 28_000), every: span(26_000, 34_000),
+        { label: "frostNova", spell: 44_177, aim: Aim.self, first: span(4000, 28_000), every: span(26_000, 34_000),
           when: check("near") },
-        { label: "blizzard", spell: 44178, heroicSpell: 46195, aim: Aim.randomPlayer, first: span(7000, 8000),
+        { label: "blizzard", spell: 44_178, heroicSpell: 46_195, aim: Aim.randomPlayer, first: span(7000, 8000),
           every: span(13_000, 16_000), when: check("three") },
-        { label: "coneOfCold", spell: 12611, heroicSpell: 38384, aim: Aim.victim, first: span(1000, 11_000),
+        { label: "coneOfCold", spell: 12_611, heroicSpell: 38_384, aim: Aim.victim, first: span(1000, 11_000),
           every: span(11_000, 17_000), when: check("near") },
-        { label: "frostbolt", spell: 15043, heroicSpell: 15530, aim: Aim.victim, first: span(0),
+        { label: "frostbolt", spell: 15_043, heroicSpell: 15_530, aim: Aim.victim, first: span(0),
           every: span(2400, 3600) },
-        { label: "blink", spell: 14514, aim: Aim.self, first: span(8000, 24_000), every: span(26_000, 40_000),
+        { label: "blink", spell: 14_514, aim: Aim.self, first: span(8000, 24_000), every: span(26_000, 40_000),
           when: check("inReach") },
     ];
     Abilities!abilities casts;
@@ -466,13 +469,13 @@ struct Yazzai
         if (!iceBlock && e.crossed(50))
         {
             iceBlock = true;
-            me.castSelf(27619, triggered: true); // Ice Block
+            me.castSelf(27_619, triggered: true); // Ice Block
         }
     }
 
     void on(ref CreatureContext me, const ref CreatureCastFinished e)
     {
-        if (e.spell == 44177) // Frost Nova
+        if (e.spell == 44_177) // Frost Nova
             steps.after(Step.iceLance, 3.seconds);
     }
 
@@ -481,7 +484,7 @@ struct Yazzai
         if (!me.inCombat || commonStep(me, steps, step))
             return;
         if (const who = me.selectTarget(Pick.random, PickFilter.player))
-            me.castSpell(me.heroic ? 46194 : 44176, who); // Ice Lance
+            me.castSpell(me.heroic ? 46_194 : 44_176, who); // Ice Lance
     }
 }
 
@@ -489,16 +492,16 @@ struct Yazzai
 struct Salaris
 {
     static immutable Ability[] abilities = [
-        { label: "intercept", spell: 27577, aim: Aim.randomPlayerBeyondReach, first: span(500),
+        { label: "intercept", spell: 27_577, aim: Aim.randomPlayerBeyondReach, first: span(500),
           every: span(20_000, 22_000), when: check("noneInReach") },
-        { label: "disarm", spell: 27581, aim: Aim.victim, first: span(4000, 10_000), every: span(60_000, 65_000) },
-        { label: "piercingHowl", spell: 23600, aim: Aim.self, first: span(1000, 5000), every: span(16_000, 24_000),
+        { label: "disarm", spell: 27_581, aim: Aim.victim, first: span(4000, 10_000), every: span(60_000, 65_000) },
+        { label: "piercingHowl", spell: 23_600, aim: Aim.self, first: span(1000, 5000), every: span(16_000, 24_000),
           when: check("near") },
-        { label: "frighteningShout", spell: 19134, aim: Aim.victim, first: span(6000, 50_000),
+        { label: "frighteningShout", spell: 19_134, aim: Aim.victim, first: span(6000, 50_000),
           every: span(120_000, 125_000) },
-        { label: "hamstring", spell: 27584, aim: Aim.victim, first: span(3000, 10_000), every: span(4000, 6000) },
-        { label: "mortalStrike", spell: 44268, aim: Aim.victim, first: span(3000, 9000), every: span(6000, 10_000) },
-        { label: "battleShout", spell: 27578, aim: Aim.self, first: span(0), every: span(60_000, 62_000) },
+        { label: "hamstring", spell: 27_584, aim: Aim.victim, first: span(3000, 10_000), every: span(4000, 6000) },
+        { label: "mortalStrike", spell: 44_268, aim: Aim.victim, first: span(3000, 9000), every: span(6000, 10_000) },
+        { label: "battleShout", spell: 27_578, aim: Aim.self, first: span(0), every: span(60_000, 62_000) },
     ];
     Abilities!abilities casts;
     // own timers: the shuffle; the medallion on heroic.
@@ -524,17 +527,17 @@ struct Salaris
 struct Garaxxas
 {
     static immutable Ability[] abilities = [
-        { label: "aimedShot", spell: 44271, aim: Aim.randomPlayer, first: span(1000, 2000),
+        { label: "aimedShot", spell: 44_271, aim: Aim.randomPlayer, first: span(1000, 2000),
           every: span(15_000, 17_000) },
-        { label: "shoot", spell: 15620, heroicSpell: 22907, aim: Aim.random, first: span(2500), every: span(2500),
+        { label: "shoot", spell: 15_620, heroicSpell: 22_907, aim: Aim.random, first: span(2500), every: span(2500),
           when: check("apart") },
-        { label: "concussiveShot", spell: 27634, aim: Aim.randomPlayer, first: span(6000, 8000),
+        { label: "concussiveShot", spell: 27_634, aim: Aim.randomPlayer, first: span(6000, 8000),
           every: span(14_000, 16_000) },
-        { label: "multiShot", spell: 31942, heroicSpell: 44285, aim: Aim.randomPlayer, first: span(15_000, 30_000),
+        { label: "multiShot", spell: 31_942, heroicSpell: 44_285, aim: Aim.randomPlayer, first: span(15_000, 30_000),
           every: span(13_000, 17_000) },
-        { label: "wingClip", spell: 44286, aim: Aim.victim, first: span(1000, 2000), every: span(11_000, 12_000),
+        { label: "wingClip", spell: 44_286, aim: Aim.victim, first: span(1000, 2000), every: span(11_000, 12_000),
           when: check("inReach") },
-        { label: "freezingTrap", spell: 44136, aim: Aim.self, first: span(15_000), every: span(15_000, 30_000),
+        { label: "freezingTrap", spell: 44_136, aim: Aim.self, first: span(15_000), every: span(15_000, 30_000),
           when: check("inReach") },
     ];
     Abilities!abilities casts;
@@ -576,14 +579,15 @@ struct Garaxxas
 struct Apoko
 {
     static immutable Ability[] abilities = [
-        { label: "earthbindTotem", spell: 15786, aim: Aim.self, first: span(1000, 2000), every: span(32_000, 37_000) },
-        { label: "fireNovaTotem", spell: 44257, aim: Aim.self, first: span(10_000, 20_000),
+        { label: "earthbindTotem", spell: 15_786, aim: Aim.self, first: span(1000, 2000), every: span(32_000, 37_000) },
+        { label: "fireNovaTotem", spell: 44_257, aim: Aim.self, first: span(10_000, 20_000),
           every: span(20_000, 30_000) },
-        { label: "windfuryTotem", spell: 27621, aim: Aim.self, first: span(8000, 17_000), every: span(32_000, 37_000) },
-        { label: "warStomp", spell: 46026, aim: Aim.self, first: span(16_000, 19_000), every: span(120_000, 125_000),
+        { label: "windfuryTotem", spell: 27_621, aim: Aim.self, first: span(8000, 17_000),
+            every: span(32_000, 37_000) },
+        { label: "warStomp", spell: 46_026, aim: Aim.self, first: span(16_000, 19_000), every: span(120_000, 125_000),
           when: check("near") },
-        { label: "purge", spell: 27626, aim: Aim.randomPlayer, first: span(1000, 2000), every: span(7000, 11_000) },
-        { label: "frostShock", spell: 21401, heroicSpell: 46180, aim: Aim.victim, first: span(2000, 3000),
+        { label: "purge", spell: 27_626, aim: Aim.randomPlayer, first: span(1000, 2000), every: span(7000, 11_000) },
+        { label: "frostShock", spell: 21_401, heroicSpell: 46_180, aim: Aim.victim, first: span(2000, 3000),
           every: span(6000, 10_000) },
     ];
     Abilities!abilities casts;
@@ -621,7 +625,7 @@ struct Apoko
                     lowest = percent;
                     hurt = who;
                 }
-        const ok = hurt && !me.casting && me.castSpell(me.heroic ? 46181 : 44256, hurt) == ActionResult.ok;
+        const ok = hurt && !me.casting && me.castSpell(me.heroic ? 46_181 : 44_256, hurt) == ActionResult.ok;
         steps.after(Step.heal, ok ? (4000 + me.random(2001)).msecs : 1.seconds); // Healing Wave
     }
 }
@@ -630,13 +634,13 @@ struct Apoko
 struct Zelfan
 {
     static immutable Ability[] abilities = [
-        { label: "goblinDragonGun", spell: 44272, heroicSpell: 46185, aim: Aim.self, first: span(5000, 6000),
+        { label: "goblinDragonGun", spell: 44_272, heroicSpell: 46_185, aim: Aim.self, first: span(5000, 6000),
           every: span(5000, 7000), when: check("near") },
-        { label: "rocketLaunch", spell: 44137, heroicSpell: 46187, aim: Aim.randomPlayer, first: span(14_000, 17_000),
+        { label: "rocketLaunch", spell: 44_137, heroicSpell: 46_187, aim: Aim.randomPlayer, first: span(14_000, 17_000),
           every: span(43_000, 54_000) },
-        { label: "highExplosiveSheep", spell: 44276, aim: Aim.self, first: span(1000, 2000),
+        { label: "highExplosiveSheep", spell: 44_276, aim: Aim.self, first: span(1000, 2000),
           every: span(17_000, 30_000) },
-        { label: "felIronBomb", spell: 46024, heroicSpell: 46184, aim: Aim.randomPlayer, first: span(11_000, 33_000),
+        { label: "felIronBomb", spell: 46_024, heroicSpell: 46_184, aim: Aim.randomPlayer, first: span(11_000, 33_000),
           every: span(15_000, 48_000) },
     ];
     Abilities!abilities casts;
@@ -666,7 +670,7 @@ struct Zelfan
             return;
         EntityRef[10] side;
         foreach (who; side[0 .. sideOf(me, side[])])
-            if (me.hasAuraType(who, 5) && me.castSpell(44274, who) == ActionResult.ok) // (polymorphed) Recombobulate
+            if (me.hasAuraType(who, 5) && me.castSpell(44_274, who) == ActionResult.ok) // (polymorphed) Recombobulate
                 return cast(void) steps.after(Step.recombobulate, (22_000 + me.random(27_001)).msecs);
         steps.after(Step.recombobulate, 1.seconds);
     }

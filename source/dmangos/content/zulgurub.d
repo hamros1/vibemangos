@@ -30,32 +30,32 @@ enum ZgEncounter : ubyte
 /// Creatures and objects of the copy.
 enum : uint
 {
-    npcLorkhan = 11347,
-    npcZath = 11348,
-    npcThekal = 14509,
-    npcJindo = 11380,
-    npcHakkar = 14834,
-    npcPantherTrigger = 15091,
-    npcMandokir = 11382,
-    npcMarli = 14510,
-    npcArlokk = 14515,
-    npcOhgan = 14988,
-    npcChainedSpirit = 15117,
-    npcZulianProwler = 15101,
-    npcBatRider = 14750,
-    npcFrenziedBat = 14965,
-    npcSpawnOfMarli = 15041,
-    npcShadeOfJindo = 14986,      /// Jin'do's: Delusions bring them, seen only by those it marks
-    npcPowerfulHealingWard = 14987,
-    npcBrainWashTotem = 15112,
-    npcGrilek = 15082,     /// the Edge of Madness's four, the Brazier of Madness's (one a fortnight)
-    npcHazzarah = 15083,
-    npcRenataki = 15084,
-    npcWushoolay = 15085,
-    npcGahzranka = 15114,  /// the Mudskunk Lure's
+    npcLorkhan = 11_347,
+    npcZath = 11_348,
+    npcThekal = 14_509,
+    npcJindo = 11_380,
+    npcHakkar = 14_834,
+    npcPantherTrigger = 15_091,
+    npcMandokir = 11_382,
+    npcMarli = 14_510,
+    npcArlokk = 14_515,
+    npcOhgan = 14_988,
+    npcChainedSpirit = 15_117,
+    npcZulianProwler = 15_101,
+    npcBatRider = 14_750,
+    npcFrenziedBat = 14_965,
+    npcSpawnOfMarli = 15_041,
+    npcShadeOfJindo = 14_986,      /// Jin'do's: Delusions bring them, seen only by those it marks
+    npcPowerfulHealingWard = 14_987,
+    npcBrainWashTotem = 15_112,
+    npcGrilek = 15_082,     /// the Edge of Madness's four, the Brazier of Madness's (one a fortnight)
+    npcHazzarah = 15_083,
+    npcRenataki = 15_084,
+    npcWushoolay = 15_085,
+    npcGahzranka = 15_114,  /// the Mudskunk Lure's
 
-    goGongOfBethekk = 180526,
-    goForcefield = 180497,
+    goGongOfBethekk = 180_526,
+    goForcefield = 180_497,
 }
 
 /// What scripts of the copy say to each other, beyond the encounters' states (ids 0 .. 7).
@@ -65,12 +65,15 @@ struct ZgSignal
     enum Tag comeDown = tag!"zulgurub.come_down"; /// the copy to Mandokir: his raptor's keepers are slain
     enum Tag toAid = tag!"zulgurub.to_aid"; /// the copy to a prowler it summoned: to Arlokk's wall
     enum Tag prowlers = tag!"zulgurub.prowlers"; /// Arlokk to the copy: her prowlers come (value 1) or stop (0)
-    enum Tag vanished = tag!"zulgurub.vanished"; /// a spell script to Arlokk or Renataki: the vanish took hold (`value`: low guid bits of no use)
-    enum Tag preventRevive = tag!"zulgurub.prevent_revive"; /// Thekal to a Zealot: all three are down at once; stay down
+    /// a spell script to Arlokk or Renataki: the vanish took hold (`value`: low guid bits of no use)
+    enum Tag vanished = tag!"zulgurub.vanished";
+    /// Thekal to a Zealot: all three are down at once; stay down
+    enum Tag preventRevive = tag!"zulgurub.prevent_revive";
     enum Tag revive = tag!"zulgurub.revive"; /// a resurrect spell script to its caster
     enum Tag evade = tag!"zulgurub.evade"; /// Thekal to his Zealots: back home with me
     enum Tag gratsJindo = tag!"zulgurub.grats_jindo"; /// Mandokir to the copy: Jin'do congratulates him
-    enum Tag ohganSlain = tag!"zulgurub.ohgan_slain"; /// the copy to Mandokir: his raptor fell (a summon back from the checkpoint tells only it)
+    /// the copy to Mandokir: his raptor fell (a summon back from the checkpoint tells only it)
+    enum Tag ohganSlain = tag!"zulgurub.ohgan_slain";
 }
 
 private static immutable float[3] mandokirDownstairs = [-12196.30f, -1948.37f, 130.31f];
@@ -211,6 +214,11 @@ struct ZulGurub
         case npcJindo:
             jindo = e.creature;
             break;
+        case npcLorkhan, npcZath:
+            // They went with Thekal, not dead: their cell brings them back with the copy, and nothing could end them.
+            if (encounters[ZgEncounter.thekal] == EncounterState.done)
+                copy.despawn(e.creature);
+            break;
         case npcOhgan, npcChainedSpirit, npcBatRider, npcFrenziedBat, npcSpawnOfMarli:
             import std.algorithm.searching : canFind;
 
@@ -294,7 +302,8 @@ struct ZulGurub
     void on(ref InstanceContext copy, const ref Restored e)
     {
         foreach (entry; [npcGrilek, npcHazzarah, npcRenataki, npcWushoolay, npcGahzranka, npcOhgan, npcChainedSpirit,
-                npcBatRider, npcFrenziedBat, npcSpawnOfMarli, npcShadeOfJindo, npcPowerfulHealingWard, npcBrainWashTotem])
+                npcBatRider, npcFrenziedBat, npcSpawnOfMarli, npcShadeOfJindo, npcPowerfulHealingWard,
+                    npcBrainWashTotem])
             if (copy.hasSavedCreature(entry))
                 copy.waitForPlayer(); // a called boss, or a fight's summons, come back with the first player
         if (!arlokkActive)
@@ -383,7 +392,8 @@ struct ZulGurub
 
     /**
      * Arlokk's encounter in `state`: her forcefield shut while it is under way, and she and her prowlers saved with the
-     * copy; a wipe or her death opens it, stops her prowlers and lets them go. Her death weakens Hakkar.
+     * copy; a wipe or her death opens it and stops her prowlers (a wipe sends away those there). Her death weakens
+     * Hakkar.
      */
     private void setArlokk(ref InstanceContext copy, EncounterState state)
     {
@@ -405,7 +415,11 @@ struct ZulGurub
             if (arlokk)
                 copy.releaseCheckpointActor(arlokk);
             foreach (prowler; prowlers)
+            {
                 copy.releaseCheckpointActor(prowler);
+                if (state == EncounterState.failed && copy.alive(prowler))
+                    copy.despawn(prowler); // none waits for the next try
+            }
             prowlers = null;
         }
         copy.checkpoint();
@@ -522,8 +536,8 @@ enum ZgYell : uint { base = 1000 }
 struct Venoxis
 {
     enum int sayTransform = -1_309_000, sayDeath = -1_309_001;
-    enum : uint { snakeForm = 23849, frenzy = 23537, virulentPoisonProc = 22413, poisonCloud = 23861 }
-    enum : uint { listPhase1 = 1450701, listPhase2 = 1450702, listPhase3 = 1450703 }
+    enum : uint { snakeForm = 23_849, frenzy = 23_537, virulentPoisonProc = 22_413, poisonCloud = 23_861 }
+    enum : uint { listPhase1 = 1_450_701, listPhase2 = 1_450_702, listPhase3 = 1_450_703 }
     ubyte phase;
     bool frenzied;
 
@@ -553,7 +567,7 @@ struct Venoxis
             me.say(sayTransform);
             me.castSelf(poisonCloud);
             if (!me.hasAura(me.self, virulentPoisonProc))
-                me.castSelf(virulentPoisonProc, true);
+                me.castSelf(virulentPoisonProc, triggered: true);
             me.resetThreat();
             me.spellList(listPhase2);
         }
@@ -586,8 +600,8 @@ struct Jeklik
         sayRainFire = -1_309_003,
         sayDeath = -1_309_004,
     }
-    enum : uint { greenChanneling = 13540, batForm = 23966, transformVisual = 24085, liquidFire = 23968 }
-    enum : uint { listPhase1 = 1451701, listPhase2 = 1451702 }
+    enum : uint { greenChanneling = 13_540, batForm = 23_966, transformVisual = 24_085, liquidFire = 23_968 }
+    enum : uint { listPhase1 = 1_451_701, listPhase2 = 1_451_702 }
     static immutable flyTo = Location(-12281.58f, -1392.84f, 146.1f);
     static immutable Location[2] ridersAt = [
         Location(-12298.03f, -1368.506f, 145.3976f, 4.799655f),
@@ -610,7 +624,7 @@ struct Jeklik
         landed = ridersCalled = false;
         me.spellList(listPhase1);
         me.castSelf(greenChanneling);
-        me.combatMovement(false);
+        me.combatMovement(on: false);
         me.flying(false);
     }
 
@@ -624,14 +638,14 @@ struct Jeklik
             me.moveNow(flyTo, 1);
         }
         else
-            me.combatMovement(true);
+            me.combatMovement(on: true);
     }
 
     void on(ref CreatureContext me, const ref MovementDone e)
     {
         if (e.point == 1 && me.inCombat)
         {
-            me.combatMovement(true);
+            me.combatMovement(on: true);
             if (const victim = me.selectTarget(Pick.topThreat))
                 me.attack(victim);
         }
@@ -702,13 +716,13 @@ struct Jeklik
 struct GurubashiBatRider
 {
     enum int saySelfDetonate = -1_309_028;
-    enum : uint { thrash = 8876, demoralizingShout = 23511, unstableConcoction = 24024, liquidFire = 23968 }
+    enum : uint { thrash = 8876, demoralizingShout = 23_511, unstableConcoction = 24_024, liquidFire = 23_968 }
     bool bomber, concocted;
 
     void on(ref CreatureContext me, const ref Spawned e)
     {
         if (!me.hasAura(me.self, thrash))
-            me.castSelf(thrash, true);
+            me.castSelf(thrash, triggered: true);
     }
 
     void on(ref CreatureContext me, const ref Signal e)
@@ -719,8 +733,8 @@ struct GurubashiBatRider
         bomber = true;
         me.reactState(Reaction.passive);
         me.flying(true);
-        me.unitFlags(UnitFlag.uninteractible, true);
-        me.castSelf(liquidFire, true);
+        me.unitFlags(UnitFlag.uninteractible, set: true);
+        me.castSelf(liquidFire, triggered: true);
     }
 
     void on(ref CreatureContext me, const ref EnteredCombat e)
@@ -728,7 +742,7 @@ struct GurubashiBatRider
         if (bomber)
             return;
         me.castSelf(demoralizingShout);
-        me.unitFlags(UnitFlag.uninteractible, false);
+        me.unitFlags(UnitFlag.uninteractible, set: false);
     }
 
     void on(ref CreatureContext me, const ref Damaged e)
@@ -744,7 +758,7 @@ struct GurubashiBatRider
     {
         concocted = false;
         if (!me.hasAura(me.self, thrash))
-            me.castSelf(thrash, true);
+            me.castSelf(thrash, triggered: true);
     }
 }
 
@@ -760,8 +774,8 @@ struct Marli
         sayTransformBack = -1_309_025,
         sayDeath = -1_309_008,
     }
-    enum : uint { charge = 22911, spiderForm = 24084, transformBack = 24085, hatchEggs = 24083 }
-    enum : uint { listPhase1 = 1451001, listPhase2 = 1451002 }
+    enum : uint { charge = 22_911, spiderForm = 24_084, transformBack = 24_085, hatchEggs = 24_083 }
+    enum : uint { listPhase1 = 1_451_001, listPhase2 = 1_451_002 }
     enum Step : ubyte { phaseChange, charge }
     Schedule!Step steps;
     bool spider;
@@ -835,17 +849,17 @@ struct Marli
  */
 private mixin template FakeDeath(ZgEncounter which)
 {
-    enum uint pacifySelf = 19951, resurrect = 24173;
+    enum uint pacifySelf = 19_951, resurrect = 24_173;
 
     /// Down, as if dead.
     private void fall(ref CreatureContext me)
     {
         me.interrupt();
-        me.unitFlags(UnitFlag.uninteractible, true);
+        me.unitFlags(UnitFlag.uninteractible, set: true);
         me.standState(StandState.dead);
-        me.castSelf(pacifySelf, true);
-        me.combatMovement(false);
-        me.melee(false);
+        me.castSelf(pacifySelf, triggered: true);
+        me.combatMovement(on: false);
+        me.melee(on: false);
         down = true;
         me.signalDungeon(which, EncounterState.special);
     }
@@ -853,7 +867,7 @@ private mixin template FakeDeath(ZgEncounter which)
     /// Up again (only its look, with `onlyLook`).
     private void rise(ref CreatureContext me, bool onlyLook = false)
     {
-        me.unitFlags(UnitFlag.uninteractible, false);
+        me.unitFlags(UnitFlag.uninteractible, set: false);
         me.standState(StandState.stand);
         me.removeAura(me.self, pacifySelf);
         down = false;
@@ -861,9 +875,9 @@ private mixin template FakeDeath(ZgEncounter which)
             return;
         me.setHealthPercent(100);
         me.resetThreat();
-        me.combatMovement(true);
-        me.melee(true);
-        me.deathPrevention(true);
+        me.combatMovement(on: true);
+        me.melee(on: true);
+        me.deathPrevention(on: true);
         if (const victim = me.selectTarget(Pick.topThreat))
             me.attack(victim);
     }
@@ -881,9 +895,9 @@ private mixin template FakeDeath(ZgEncounter which)
 struct Thekal
 {
     enum int sayAggro = -1_309_009, sayDeath = -1_309_010;
-    enum uint diesEmote = 10453; /// broadcast text
-    enum : uint { tigerForm = 24169, enrage = 8269, resurrectVisual = 24171 }
-    enum : uint { listPhase1 = 1450901, listPhase2 = 1450902 }
+    enum uint diesEmote = 10_453; /// broadcast text
+    enum : uint { tigerForm = 24_169, enrage = 8269, resurrectVisual = 24_171 }
+    enum : uint { listPhase1 = 1_450_901, listPhase2 = 1_450_902 }
     enum Step : ubyte { resurrect, tiger }
     Schedule!Step steps;
     bool down, tiger, enraged;
@@ -892,7 +906,7 @@ struct Thekal
 
     void on(ref CreatureContext me, const ref Spawned e)
     {
-        me.deathPrevention(true);
+        me.deathPrevention(on: true);
         me.spellList(listPhase1);
     }
 
@@ -933,14 +947,14 @@ struct Thekal
         final switch (step)
         {
         case Step.resurrect:
-            me.castSelf(resurrect, true);
+            me.castSelf(resurrect, triggered: true);
             me.signalDungeon(ZgEncounter.thekal, EncounterState.inProgress);
             if (preventAddsRising(me))
             {
                 // The tiger's turn.
                 rise(me, true);
-                me.unitFlags(UnitFlag.uninteractible, true);
-                me.melee(false);
+                me.unitFlags(UnitFlag.uninteractible, set: true);
+                me.melee(on: false);
                 me.castSelf(resurrectVisual);
                 steps.after(Step.tiger, 5.seconds);
             }
@@ -951,10 +965,10 @@ struct Thekal
             me.castSelf(tigerForm);
             tiger = true;
             me.setHealthPercent(100);
-            me.deathPrevention(false);
-            me.melee(true);
-            me.combatMovement(true);
-            me.unitFlags(UnitFlag.uninteractible, false);
+            me.deathPrevention(on: false);
+            me.melee(on: true);
+            me.combatMovement(on: true);
+            me.unitFlags(UnitFlag.uninteractible, set: false);
             me.spellList(listPhase2);
             if (const victim = me.selectTarget(Pick.topThreat))
                 me.attack(victim);
@@ -976,9 +990,9 @@ struct Thekal
         if (down)
             rise(me, true);
         tiger = enraged = false;
-        me.deathPrevention(true);
-        me.combatMovement(true);
-        me.melee(true);
+        me.deathPrevention(on: true);
+        me.combatMovement(on: true);
+        me.melee(on: true);
         me.removeAura(me.self, tigerForm);
         me.spellList(listPhase1);
         me.signalDungeon(ZgEncounter.thekal, EncounterState.failed);
@@ -1014,7 +1028,7 @@ struct Zealot
     void on(ref CreatureContext me, const ref Spawned e)
     {
         which = me.self.entry == npcZath ? ZgEncounter.zath : ZgEncounter.lorkhan;
-        me.deathPrevention(true);
+        me.deathPrevention(on: true);
         me.signalDungeon(which, EncounterState.notStarted);
     }
 
@@ -1029,11 +1043,11 @@ struct Zealot
             return;
         // Down, as its fellows: the copy knows which of them it is.
         me.interrupt();
-        me.unitFlags(UnitFlag.uninteractible, true);
+        me.unitFlags(UnitFlag.uninteractible, set: true);
         me.standState(StandState.dead);
-        me.castSelf(deathOfLorkhan.pacifySelf, true);
-        me.combatMovement(false);
-        me.melee(false);
+        me.castSelf(deathOfLorkhan.pacifySelf, triggered: true);
+        me.combatMovement(on: false);
+        me.melee(on: false);
         down = true;
         me.signalDungeon(which, EncounterState.special);
         steps.after(Step.resurrect, 10.seconds);
@@ -1057,7 +1071,7 @@ struct Zealot
         if (stayDown || (me.askDungeon(ZgEncounter.thekal) == EncounterState.special
                 && me.askDungeon(other) == EncounterState.special))
             return;
-        me.castSelf(deathOfLorkhan.resurrect, true);
+        me.castSelf(deathOfLorkhan.resurrect, triggered: true);
         me.signalDungeon(which, EncounterState.inProgress);
         deathOfLorkhan.rise(me);
     }
@@ -1068,9 +1082,9 @@ struct Zealot
         if (down)
             deathOfLorkhan.rise(me, true);
         stayDown = false;
-        me.deathPrevention(true);
-        me.combatMovement(true);
-        me.melee(true);
+        me.deathPrevention(on: true);
+        me.combatMovement(on: true);
+        me.melee(on: true);
         me.signalDungeon(which, EncounterState.notStarted);
     }
 }
@@ -1082,8 +1096,8 @@ struct Zealot
 struct Arlokk
 {
     enum : int { sayAggro = -1_309_011, sayFeastPanther = -1_309_012, sayDeath = -1_309_013 }
-    enum : uint { pantherTransform = 24190, hateToZero = 20538, transformVisual = 24085, superInvis = 24235 }
-    enum : uint { listPhase1 = 1451501, listPhase2 = 1451502 }
+    enum : uint { pantherTransform = 24_190, hateToZero = 20_538, transformVisual = 24_085, superInvis = 24_235 }
+    enum : uint { listPhase1 = 1_451_501, listPhase2 = 1_451_502 }
     enum Step : ubyte { transition, invisSelect, invisEnd }
     Schedule!Step steps;
     bool panther;
@@ -1107,8 +1121,8 @@ struct Arlokk
             return;
         // Hidden: she forgets everyone, then picks her prey.
         me.resetThreat();
-        me.melee(false);
-        me.unitFlags(UnitFlag.uninteractible, true);
+        me.melee(on: false);
+        me.unitFlags(UnitFlag.uninteractible, set: true);
         steps.after(Step.invisSelect, 10.seconds);
         steps.after(Step.invisEnd, 50.seconds);
     }
@@ -1142,13 +1156,13 @@ struct Arlokk
                 me.attack(prey);
             }
             me.removeAura(me.self, superInvis);
-            me.unitFlags(UnitFlag.uninteractible, false);
-            me.melee(true);
+            me.unitFlags(UnitFlag.uninteractible, set: false);
+            me.melee(on: true);
             break;
         case Step.invisEnd:
             me.removeAura(me.self, superInvis);
-            me.unitFlags(UnitFlag.uninteractible, false);
-            me.melee(true);
+            me.unitFlags(UnitFlag.uninteractible, set: false);
+            me.melee(on: true);
             break;
         }
     }
@@ -1157,8 +1171,8 @@ struct Arlokk
     {
         steps.clear();
         panther = false;
-        me.unitFlags(UnitFlag.uninteractible, false);
-        me.melee(true);
+        me.unitFlags(UnitFlag.uninteractible, set: false);
+        me.melee(on: true);
         me.spellList(listPhase1);
         me.signalDungeon(ZgEncounter.arlokk, EncounterState.failed);
         me.signalDungeon(ZgSignal.prowlers, 0);
@@ -1185,7 +1199,7 @@ struct DelusionsOfJindo
     void on(ref SpellContext it, const ref AuraApplied e)
     {
         if (e.effect == 0 && e.caster.isCreature)
-            it.castSpell(e.caster, summonShade, e.caster, true);
+            it.castSpell(e.caster, summonShade, e.caster, triggered: true);
     }
 }
 
@@ -1213,7 +1227,7 @@ struct ThekalResurrect
 @creature("npc_zulian_prowler")
 struct ZulianProwler
 {
-    enum uint sneak = 22766;
+    enum uint sneak = 22_766;
 
     void on(ref CreatureContext me, const ref Spawned e)
     {
@@ -1227,7 +1241,7 @@ struct ZulianProwler
         EntityRef[41] others;
         if (me.creaturesNearby(npcZulianProwler, 200, others[]) > 40)
             return me.despawn();
-        me.moveTo(Location(arlokkWallShield[0], arlokkWallShield[1], arlokkWallShield[2]), 1, true);
+        me.moveTo(Location(arlokkWallShield[0], arlokkWallShield[1], arlokkWallShield[2]), 1, run: true);
     }
 
     void on(ref CreatureContext me, const ref MovementDone e)
@@ -1255,7 +1269,7 @@ struct Mandokir
         sayWatch = -1_309_018,
         sayWatchWhisper = -1_309_019,
     }
-    enum : uint { enrage = 23537, levelUp = 24312, revive = 24341, threateningGaze = 24314, chargeGaze = 24315 }
+    enum : uint { enrage = 23_537, levelUp = 24_312, revive = 24_341, threateningGaze = 24_314, chargeGaze = 24_315 }
     static immutable Location[19] spirits = [
         Location(-12150.9f, -1956.24f, 133.407f, 2.57835f), Location(-12157.1f, -1972.78f, 133.947f, 2.64903f),
         Location(-12172.3f, -1982.63f, 134.061f, 1.48664f), Location(-12194.0f, -1979.54f, 132.194f, 1.45916f),
@@ -1280,7 +1294,7 @@ struct Mandokir
     void on(ref CreatureContext me, const ref Signal e)
     {
         if (e.id == ZgSignal.comeDown)
-            me.moveTo(Location(mandokirDownstairs[0], mandokirDownstairs[1], mandokirDownstairs[2]), 1, true);
+            me.moveTo(Location(mandokirDownstairs[0], mandokirDownstairs[1], mandokirDownstairs[2]), 1, run: true);
         else if (e.id == ZgSignal.ohganSlain)
             ohganFell(me);
     }
@@ -1289,7 +1303,7 @@ struct Mandokir
     {
         if (e.point != 1)
             return;
-        me.unitFlags(UnitFlag.immuneToPlayer, false);
+        me.unitFlags(UnitFlag.immuneToPlayer, set: false);
         me.zoneCombat();
     }
 
@@ -1313,9 +1327,8 @@ struct Mandokir
         }
     }
 
-    /// Ohgan slain: his master rages. (Told by his death: summoned to go when dead, he is gone from the map at
-    /// once, and `alive` of a creature not here says yes. One back from the copy's checkpoint after a crash has
-    /// no summoner to tell: the copy tells him then, `ZgSignal.ohganSlain`.)
+    /// Ohgan slain: his master rages. (One back from the copy's checkpoint after a crash has no summoner to tell: the
+    /// copy tells him then, `ZgSignal.ohganSlain`.)
     void on(ref CreatureContext me, const ref SummonedDied e)
     {
         if (!e.gone && e.summoned == ohgan)
@@ -1327,7 +1340,7 @@ struct Mandokir
         if (me.hasAura(me.self, enrage))
             return; // told twice (his summoner's word and the copy's)
         ohgan = EntityRef.init;
-        me.castSelf(enrage, true);
+        me.castSelf(enrage, triggered: true);
         me.say(emoteRage);
     }
 
@@ -1339,7 +1352,7 @@ struct Mandokir
             if (me.hasAura(watched, threateningGaze))
                 return;
             if (me.alive(watched) && me.threatOf(watched) > watchedThreat)
-                me.castSpell(chargeGaze, watched, true);
+                me.castSpell(chargeGaze, watched, triggered: true);
             watched = EntityRef.init;
         }
         EntityRef[40] foes;
@@ -1362,7 +1375,7 @@ struct Mandokir
         {
             me.say(sayDingKill);
             me.signalDungeon(ZgSignal.gratsJindo);
-            me.castSelf(levelUp, true);
+            me.castSelf(levelUp, triggered: true);
             kills = 0;
         }
         reviveFallen(me, e.victim);
@@ -1426,7 +1439,7 @@ struct Mandokir
 @creature("mob_ohgan")
 struct Ohgan
 {
-    enum uint sunderArmor = 24317;
+    enum uint sunderArmor = 24_317;
     enum Step : ubyte { sunder }
     Schedule!Step steps;
 
@@ -1459,7 +1472,7 @@ struct Ohgan
 @creature("boss_renataki")
 struct Renataki
 {
-    enum : uint { thrash = 3391, spiritParticles = 18951, redLightning = 24240 }
+    enum : uint { thrash = 3391, spiritParticles = 18_951, redLightning = 24_240 }
     enum Step : ubyte { reappear }
     Schedule!Step steps;
     EntityRef prey;
@@ -1474,8 +1487,8 @@ struct Renataki
     {
         if (e.id != ZgSignal.vanished)
             return;
-        me.melee(false);
-        me.combatMovement(false);
+        me.melee(on: false);
+        me.combatMovement(on: false);
         prey = me.selectTarget(Pick.random, PickFilter.player);
         steps.after(Step.reappear, 5.seconds);
     }
@@ -1486,17 +1499,17 @@ struct Renataki
         {
             me.teleport(where(me, prey));
             me.attack(prey);
-            me.castSelf(thrash, true);
+            me.castSelf(thrash, triggered: true);
         }
-        me.melee(true);
-        me.combatMovement(true);
+        me.melee(on: true);
+        me.combatMovement(on: true);
     }
 
     void on(ref CreatureContext me, const ref Reset e)
     {
         steps.clear();
-        me.melee(true);
-        me.combatMovement(true);
+        me.melee(on: true);
+        me.combatMovement(on: true);
     }
 }
 
@@ -1506,7 +1519,7 @@ struct Renataki
 struct Hakkar
 {
     enum int sayAggro = -1_309_020;
-    enum : uint { doubleAttack = 19818, hakkarsPower = 24692 }
+    enum : uint { doubleAttack = 19_818, hakkarsPower = 24_692 }
 
     void on(ref CreatureContext me, const ref Spawned e)
     {
@@ -1522,11 +1535,11 @@ struct Hakkar
     private void empower(ref CreatureContext me)
     {
         if (!me.hasAura(me.self, doubleAttack))
-            me.castSelf(doubleAttack, true);
+            me.castSelf(doubleAttack, triggered: true);
         me.removeAura(me.self, hakkarsPower);
         foreach (priest; ZgEncounter.jeklik .. ZgEncounter.ohgan)
             if (me.askDungeon(priest) != EncounterState.done)
-                me.castSelf(hakkarsPower, true);
+                me.castSelf(hakkarsPower, triggered: true);
     }
 
     void on(ref CreatureContext me, const ref EnteredCombat e)
@@ -1546,8 +1559,8 @@ struct Hakkar
 @creature("npc_soulflayer")
 struct Soulflayer
 {
-    enum : uint { soulTap = 24619, lightningBreath = 20543, thrash = 8876, knockdown = 20276, fear = 22678,
-        frenzy = 28371, enrage = 8269 }
+    enum : uint { soulTap = 24_619, lightningBreath = 20_543, thrash = 8876, knockdown = 20_276, fear = 22_678,
+        frenzy = 28_371, enrage = 8269 }
     enum Step : ubyte { soulTap, breath, cc }
     Schedule!Step steps;
     uint ccSpell, buffSpell;
@@ -1558,7 +1571,7 @@ struct Soulflayer
         static immutable uint[3] buffs = [enrage, frenzy, thrash];
         buffSpell = buffs[me.random(3)];
         if (buffSpell == thrash && !me.hasAura(me.self, thrash))
-            me.castSelf(thrash, true);
+            me.castSelf(thrash, triggered: true);
     }
 
     void on(ref CreatureContext me, const ref EnteredCombat e)
@@ -1577,7 +1590,8 @@ struct Soulflayer
         {
         case Step.soulTap:
             const target = me.selectTarget(Pick.random);
-            steps.after(step, target && me.castSpell(soulTap, target) == ActionResult.ok ? between(me, 10_000, 15_000) : retry);
+            steps.after(step, target && me.castSpell(soulTap, target) == ActionResult.ok ? between(me, 10_000, 15_000)
+                : retry);
             break;
         case Step.breath:
             steps.after(step, me.castSpell(lightningBreath) == ActionResult.ok ? between(me, 10_000, 15_000) : retry);
@@ -1598,7 +1612,7 @@ struct Soulflayer
     {
         steps.clear();
         if (buffSpell == thrash && !me.hasAura(me.self, thrash))
-            me.castSelf(thrash, true);
+            me.castSelf(thrash, triggered: true);
     }
 }
 
@@ -1721,7 +1735,11 @@ version (unittest)
             opened[door.guid] = open;
             return ActionResult.ok;
         }
-        override bool hostLocationOf(EntityRef who, out Location at) { at = Location(0, (who.guid & 1) ? -1650 : -1605, 41); return true; }
+        override bool hostLocationOf(EntityRef who, out Location at)
+        {
+            at = Location(0, (who.guid & 1) ? -1650 : -1605, 41);
+            return true;
+        }
         override EntityRef hostSummon(uint entry, Location, uint, EntityRef)
         {
             summoned ~= EntityRef(0xF130_0000_0000_0100UL | (ulong(entry) << 24) | summoned.length);
@@ -1792,7 +1810,8 @@ unittest
     const field = EntityRef(0xF110_0000_0000_0003UL | (ulong(goForcefield) << 24));
     runtime.raise(back, restored, ObjectLoaded(field));
     foreach (i; 0 .. 4)
-        runtime.raise(back, restored, CreatureLoaded(EntityRef(0xF130_0000_0000_0010UL | (ulong(npcPantherTrigger) << 24) | i)));
+        runtime.raise(back, restored,
+            CreatureLoaded(EntityRef(0xF130_0000_0000_0010UL | (ulong(npcPantherTrigger) << 24) | i)));
     runtime.tick(back, restored, 10_000);
     assert(again.opened[field.guid], "her forcefield stays shut");
     assert(again.summoned.length == 0, "her prowlers come on without her");
@@ -1810,14 +1829,15 @@ unittest
 @spell("spell_hakkar_blood_siphon")
 struct HakkarBloodSiphon
 {
-    enum uint poisonousBlood = 24321, siphon = 24322, poisonedSiphon = 24323;
+    enum uint poisonousBlood = 24_321, siphon = 24_322, poisonedSiphon = 24_323;
 
     void on(ref SpellContext it, const ref EffectHit e)
     {
         if (e.effect != 0 || !e.target || e.target == e.caster)
             return;
         it.consume();
-        it.castSpell(e.target, it.hasAura(e.target, poisonousBlood) ? poisonedSiphon : siphon, e.caster, true);
+        it.castSpell(e.target, it.hasAura(e.target, poisonousBlood) ? poisonedSiphon : siphon, e.caster,
+            triggered: true);
     }
 }
 
@@ -1835,7 +1855,10 @@ unittest
         int[] said;
         override EntityRef hostSelf() { return EntityRef(0xF130_0000_0000_0001UL | (ulong(11_382) << 24)); }
         override size_t hostThreatList(EntityRef[] into) { into[0] = EntityRef(7); return 1; }
-        override bool hostHasAura(EntityRef who, uint spell) { return who == EntityRef(7) && gazed && spell == Mandokir.threateningGaze; }
+        override bool hostHasAura(EntityRef who, uint spell)
+        {
+            return who == EntityRef(7) && gazed && spell == Mandokir.threateningGaze;
+        }
         override float hostThreatOf(EntityRef) { return threat; }
         override bool hostAlive(EntityRef) { return true; }
         override ActionResult hostCast(uint spell, EntityRef, bool) { casts ~= spell; return ActionResult.ok; }

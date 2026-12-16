@@ -15,9 +15,9 @@ import dmangos.scripting;
 @creature("npc_aged_dying_ancient_kodo")
 struct AgedDyingAncientKodo
 {
-    enum uint questKodoRoundup = 5561, smeed = 11596, tamedKodo = 11627, gossipFlag = 1;
-    enum : uint { spellKombobulator = 18153, spellKomboPlayerBuff = 18172, spellKomboDespawnBuff = 18377 }
-    enum int saySmeedHome1 = -1000348; /// to -1000350, said by Smeed
+    enum uint questKodoRoundup = 5561, smeed = 11_596, tamedKodo = 11_627, gossipFlag = 1;
+    enum : uint { spellKombobulator = 18_153, spellKomboPlayerBuff = 18_172, spellKomboDespawnBuff = 18_377 }
+    enum int saySmeedHome1 = -1_000_348; /// to -1000350, said by Smeed
 
     enum Step : ubyte { look, leave }
     Schedule!Step steps;
@@ -29,11 +29,12 @@ struct AgedDyingAncientKodo
         if (e.spell != spellKombobulator || !e.caster.isPlayer || tamer)
             return;
         tamer = e.caster;
-        me.castSpell(spellKomboPlayerBuff, e.caster, true);
+        me.castSpell(spellKomboPlayerBuff, e.caster, triggered: true);
         me.changeEntry(tamedKodo);
-        me.castSelf(spellKomboDespawnBuff, true);
+        me.castSelf(spellKomboDespawnBuff, triggered: true);
         me.follow(e.caster);
         steps.every(Step.look, 1.seconds);
+        steps.after(Step.leave, 300.seconds); // Kodo Kombobulator Despawn's (18377) time, if never brought home
     }
 
     void on(ref CreatureContext me, Step step)
@@ -90,7 +91,7 @@ struct DalindaMalem
         if (e.quest != questReturnToVahlarriel || escort.active)
             return;
         me.setFaction(EscortFaction.allianceNeutralPassive);
-        me.unitFlags(UnitFlag.immuneToNpc, false);
+        me.unitFlags(UnitFlag.immuneToNpc, set: false);
         me.standState(StandState.stand);
         escort.start(me, e.player, e.quest);
     }
@@ -115,12 +116,12 @@ struct DalindaMalem
 @creature("npc_melizza_brimbuzzle")
 struct MelizzaBrimbuzzle
 {
-    enum uint questGetMeOut = 6132, cage = 177706, hornizz = 6019;
+    enum uint questGetMeOut = 6132, cage = 177_706, hornizz = 6019;
     enum : uint { maraudineMarauder = 4659, maraudineBonepaw = 4660, maraudineWrangler = 4655 }
     enum : int
     {
-        sayStart = -1000784, sayFinish = -1000785, say1 = -1000786, say2 = -1000787, say3 = -1000788,
-        sayHornizz1 = -1010030, sayHornizz2 = -1010031,
+        sayStart = -1_000_784, sayFinish = -1_000_785, say1 = -1_000_786, say2 = -1_000_787, say3 = -1_000_788,
+        sayHornizz1 = -1_010_030, sayHornizz2 = -1_010_031,
     }
 
     private static immutable Location[2] marauderAt = [Location(-1291.492f, 2644.650f, 111.556f),
@@ -133,10 +134,10 @@ struct MelizzaBrimbuzzle
     static immutable Beat[] ending = [
         { at: 2000, say: say1 },
         { at: 6000, say: say2 },
-        { at: 11000, say: say3 },
-        { at: 15000, call: "onward" },
-        { at: 21000, say: sayHornizz1, by: hornizz },
-        { at: 31000, say: sayHornizz2, by: hornizz },
+        { at: 11_000, say: say3 },
+        { at: 15_000, call: "onward" },
+        { at: 21_000, say: sayHornizz1, by: hornizz },
+        { at: 31_000, say: sayHornizz2, by: hornizz },
     ];
     Sequence!(ending, "ending") scene;
     void onward(ref CreatureContext me) { escort.paused = false; }
@@ -235,8 +236,8 @@ enum Tag caravanQuestTaken = tag!"desolace.caravan_quest_taken";
 @creature("npc_cork_gizelton")
 struct CorkGizelton
 {
-    enum uint questBodyguard = 5821, questCaravan = 5943, rigger = 11626, kodo = 11564, roundPath = 19019,
-        northRoad = 11625, southRoad = 11626, roundAfterNorth = 33, roundAfterSouth = 100;
+    enum uint questBodyguard = 5821, questCaravan = 5943, rigger = 11_626, kodo = 11_564, roundPath = 19_019,
+        northRoad = 11_625, southRoad = 11_626, roundAfterNorth = 33, roundAfterSouth = 100;
 
     // own timers: the caravan watched for a death each second; a minute's grace after one.
     enum Step : ubyte { watch, giveUp }
@@ -350,9 +351,9 @@ struct RiggerGizelton
 @creature("npc_magrami_spectre")
 struct MagramiSpectre
 {
-    enum : uint { spellCurse = 18159, spellGhostSpawnIn = 17321, spellBlueAura = 17327, spellGreenAura = 18951,
-        spellChillingTouch = 18146, factionHostile = 16 }
-    enum int sayEmote1 = -1001226;
+    enum : uint { spellCurse = 18_159, spellGhostSpawnIn = 17_321, spellBlueAura = 17_327, spellGreenAura = 18_951,
+        spellChillingTouch = 18_146, factionHostile = 16 }
+    enum int sayEmote1 = -1_001_226;
 
     enum Step : ubyte { curse }
     Schedule!Step steps;

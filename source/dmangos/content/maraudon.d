@@ -10,10 +10,10 @@ import dmangos.scripting;
 /// Creatures and objects of Maraudon.
 enum : uint
 {
-    noxxion = 13282,
-    spewedLarva = 13533,
-    larvaSpewer = 178559,
-    corruptionSpewer = 178570,
+    noxxion = 13_282,
+    spewedLarva = 13_533,
+    larvaSpewer = 178_559,
+    corruptionSpewer = 178_570,
 }
 
 /// What Maraudon remembers (`instance.data`).
@@ -97,7 +97,7 @@ struct LarvaSpewer
 @creature("boss_noxxion")
 struct Noxxion
 {
-    enum : uint { toxicVolley = 21687, uppercut = 22916, spawnsAura = 21708, spawnsSummon = 21707 }
+    enum : uint { toxicVolley = 21_687, uppercut = 22_916, spawnsAura = 21_708, spawnsSummon = 21_707 }
 
     enum Step : ubyte { volley, uppercut, spawns }
     Schedule!Step steps;
@@ -123,7 +123,7 @@ struct Noxxion
             break;
         case Step.spawns:
             if (me.castSelf(spawnsAura) == ActionResult.ok)
-                me.castSelf(spawnsSummon, true);
+                me.castSelf(spawnsSummon, triggered: true);
             steps.after(Step.spawns, 40.seconds);
             break;
         }

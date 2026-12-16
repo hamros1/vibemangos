@@ -19,7 +19,7 @@ module dmangos.content.karazhantop;
 import core.time : Duration;
 import dmangos.scripting;
 
-enum : uint { netherspiteInfernal = 17646, malchezaarsAxes = 17650 }
+enum : uint { netherspiteInfernal = 17_646, malchezaarsAxes = 17_650 }
 
 @creature("boss_malchezaar")
 struct Malchezaar
@@ -31,21 +31,21 @@ struct Malchezaar
     ];
     Phases!(Phase, moves) phase;
     static immutable Ability[] abilities = [
-        { label: "enfeeble", spell: 30843, aim: Aim.self, first: span(30_000), every: span(30_000),
+        { label: "enfeeble", spell: 30_843, aim: Aim.self, first: span(30_000), every: span(30_000),
           phases: inPhases(Phase.first, Phase.axes) },
-        { label: "nova", spell: 30852, aim: Aim.self, first: span(35_500), every: span(30_000),
+        { label: "nova", spell: 30_852, aim: Aim.self, first: span(35_500), every: span(30_000),
           phases: inPhases(Phase.first, Phase.axes) },
-        { label: "pain", spell: 30854, aim: Aim.victim, first: span(20_000), every: span(20_000),
+        { label: "pain", spell: 30_854, aim: Aim.victim, first: span(20_000), every: span(20_000),
           phases: inPhases(Phase.first) },
-        { label: "sunder", spell: 30901, aim: Aim.victim, first: span(5000, 10_000), every: span(10_000, 18_000),
+        { label: "sunder", spell: 30_901, aim: Aim.victim, first: span(5000, 10_000), every: span(10_000, 18_000),
           phases: inPhases(Phase.axes) },
         { label: "thrash", spell: 3391, aim: Aim.victim, first: span(6000, 8000), every: span(6000, 8000),
           phases: inPhases(Phase.axes) },
-        { label: "lastNova", spell: 30852, aim: Aim.self, first: span(10_000), every: span(30_000),
+        { label: "lastNova", spell: 30_852, aim: Aim.self, first: span(10_000), every: span(30_000),
           phases: inPhases(Phase.last) },
-        { label: "amplify", spell: 39095, aim: Aim.randomPlayer, first: span(5000), every: span(20_000, 30_000),
+        { label: "amplify", spell: 39_095, aim: Aim.randomPlayer, first: span(5000), every: span(20_000, 30_000),
           phases: inPhases(Phase.last) },
-        { label: "lastPain", spell: 30898, aim: Aim.randomPlayer, first: span(5000), every: span(20_000),
+        { label: "lastPain", spell: 30_898, aim: Aim.randomPlayer, first: span(5000), every: span(20_000),
           phases: inPhases(Phase.last) },
     ];
     Abilities!abilities casts;
@@ -57,28 +57,29 @@ struct Malchezaar
     {
         me.equip(0, 0, 0); // (his hands empty until his axes)
         me.attackTimePercent(100);
+        steps.clear();
     }
     void on(ref CreatureContext me, const ref EnteredCombat e)
     {
-        me.sayText(15127); // "Madness has brought you here to me..."
+        me.sayText(15_127); // "Madness has brought you here to me..."
         steps.after(Step.infernal, 20.seconds);
     }
     void on(ref CreatureContext me, Entered!(Phase.axes) e)
     {
         me.interrupt();
-        me.castSelf(30857, triggered: true); // Wield Axes
-        me.equip(23996, 23996);               // Malchezaar's axes (CMaNGOS's `EQUIP_ID_AXE`)
+        me.castSelf(30_857, triggered: true); // Wield Axes
+        me.equip(23_996, 23_996);               // Malchezaar's axes (CMaNGOS's `EQUIP_ID_AXE`)
         me.attackTimePercent(67);             // 2400 to 1600 ms (3.3.5a's 2000 to 1333)
-        me.sayText(15341);
+        me.sayText(15_341);
     }
     void on(ref CreatureContext me, Entered!(Phase.last) e)
     {
         me.interrupt();
-        me.castSelf(30891, triggered: true); // Summon Axes
-        me.castSelf(41624, triggered: true); // (Enfeeble's end, for all)
+        me.castSelf(30_891, triggered: true); // Summon Axes
+        me.castSelf(41_624, triggered: true); // (Enfeeble's end, for all)
         me.equip(0, 0, 0);
         me.attackTimePercent(100);
-        me.sayText(15342);
+        me.sayText(15_342);
         steps.cancel(Step.infernal);
         steps.after(Step.infernal, 15.seconds);
     }
@@ -93,19 +94,19 @@ struct Malchezaar
         at.x += reach * cos(angle);
         at.y += reach * sin(angle);
         if (me.summon(netherspiteInfernal, at, 180_000))
-            me.sayText(me.random(2) ? 15343 : 15344);
+            me.sayText(me.random(2) ? 15_343 : 15_344);
     }
     void on(ref CreatureContext me, const ref KilledUnit e)
     {
-        static immutable uint[3] lines = [15124, 15125, 15126];
+        static immutable uint[3] lines = [15_124, 15_125, 15_126];
         me.sayText(lines[me.random(3)]);
     }
-    void on(ref CreatureContext me, const ref Died e) { me.sayText(15123); }
+    void on(ref CreatureContext me, const ref Died e) { me.sayText(15_123); }
 }
 
 /// Enfeeble (30843): five players near, never its caster's victim, each left at one health while it lasts and given
 /// back what it had as it ends.
-@spell("spell_enfeeble") @spellIds(30843)
+@spell("spell_enfeeble") @spellIds(30_843)
 struct Enfeeble
 {
     void on(ref SpellContext it, const ref TargetChecked e)
@@ -118,7 +119,7 @@ struct Enfeeble
     {
         if (e.effect != 0)
             return;
-        it.setAuraValue(e.target, 30843, it.health(e.target));
+        it.setAuraValue(e.target, 30_843, it.health(e.target));
         it.setHealth(e.target, 1);
     }
     void on(ref SpellContext it, const ref AuraEnded e)
@@ -129,8 +130,8 @@ struct Enfeeble
 }
 
 /// Enfeeble's end (41624): its Enfeeble goes.
-@spell("spell_enfeeble_removal") @spellIds(41624)
+@spell("spell_enfeeble_removal") @spellIds(41_624)
 struct EnfeebleRemoval
 {
-    void on(ref SpellContext it, const ref EffectHit e) { it.removeAura(e.target, 30843); }
+    void on(ref SpellContext it, const ref EffectHit e) { it.removeAura(e.target, 30_843); }
 }

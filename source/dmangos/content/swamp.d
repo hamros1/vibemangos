@@ -14,12 +14,12 @@ import dmangos.scripting;
 @creature("npc_galen_goodward")
 struct GalenGoodward
 {
-    enum uint questGalensEscape = 1393, cage = 37118;
+    enum uint questGalensEscape = 1393, cage = 37_118;
     enum uint factionEscortNeutralActive = 250;
     enum : int
     {
-        sayPeriodic = -1000582, sayQuestAccepted = -1000583, sayAttacked1 = -1000584, sayAttacked2 = -1000585,
-        sayQuestComplete = -1000586, emoteWhisper = -1000587, emoteDisappear = -1000588,
+        sayPeriodic = -1_000_582, sayQuestAccepted = -1_000_583, sayAttacked1 = -1_000_584, sayAttacked2 = -1_000_585,
+        sayQuestComplete = -1_000_586, emoteWhisper = -1_000_587, emoteDisappear = -1_000_588,
     }
     enum : uint { runPoint = 20, completePoint = 21, disappearPoint = 22, lastPoint = 23 }
 
@@ -59,7 +59,7 @@ struct GalenGoodward
         case completePoint:
             me.say(sayQuestComplete, escort.player);
             me.say(emoteWhisper, escort.player);
-            me.questEvent(escort.player, escort.quest);
+            me.groupQuestEvent(escort.player, escort.quest);
             break;
         case disappearPoint:
             me.say(emoteDisappear);
@@ -90,9 +90,9 @@ unittest
     g.tick(6000);
     assert(g.host.did("say -1000582"));
     g.host.pathLength = 23;
-    g.host.nearby[37118] = EntityRef(0xF110_0000_0000_0000 | (ulong(37118) << 24) | 1);
+    g.host.nearby[37_118] = EntityRef(0xF110_0000_0000_0000 | (ulong(37_118) << 24) | 1);
     g.raise(QuestAccepted(g.host.player, 1393));
     assert(g.host.did("use 37118") && g.host.faction == 250 && g.host.did("say -1000583"));
     g.walk();
-    assert(g.host.did("event 1393") && g.host.did("say -1000588") && g.host.did("despawn"));
+    assert(g.host.did("group event 1393") && g.host.did("say -1000588") && g.host.did("despawn"));
 }

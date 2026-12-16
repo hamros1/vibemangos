@@ -15,7 +15,7 @@ import dmangos.scripting;
 @spell("spell_life_tap")
 struct LifeTap
 {
-    enum uint manaSpell = 31818;
+    enum uint manaSpell = 31_818;
     enum ubyte auraDummy = 4; // SPELL_AURA_DUMMY
 
     void on(ref SpellContext it, const ref EffectHit e)
@@ -40,7 +40,7 @@ struct LifeTap
 @spell("spell_warrior_execute")
 struct WarriorExecute
 {
-    enum uint damageSpell = 20647;
+    enum uint damageSpell = 20_647;
 
     void on(ref SpellContext it, const ref SpellCast e)
     {
@@ -69,7 +69,7 @@ struct WarriorExecuteDamage
 struct Preparation
 {
     enum uint family = 8; // SPELLFAMILY_ROGUE
-    enum uint self = 14185;
+    enum uint self = 14_185;
 
     void on(ref SpellContext it, const ref EffectHit e)
     {
@@ -77,7 +77,8 @@ struct Preparation
             return;
         it.consume();
         // 2.4.3's tooltip names its six: Evasion, Sprint, Vanish, Cold Blood, Shadowstep and Premeditation (1.12's:
-        // "all other Rogue abilities"); 3.3.5a's five, without Premeditation, and its glyph's "also instantly resets the
+        // "all other Rogue abilities"); 3.3.5a's five, without Premeditation, and its glyph's "also instantly resets
+        // the
         // cooldown of Blade Flurry, Dismantle, and Kick" (56819)
         enum uint glyph = 56_819;
         enum ulong glyphed = 0x4000_0000 | 0x10_0000_0000_0000 | 0x10;

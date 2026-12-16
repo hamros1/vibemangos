@@ -35,14 +35,11 @@ static if (isWotlk)
         EntityRef[] summoned;
         bool largeRaid;
 
-        void on(ref CreatureContext me, const ref Spawned e)
-        {
-            me.rooted(on: true);
-            me.combatMovement(on: false);
-        }
+        void on(ref CreatureContext me, const ref Spawned e) { me.combatMovement(on: false); }
 
         void on(ref CreatureContext me, const ref EnteredCombat e)
         {
+            me.rooted(on: true); // (till the fight ends)
             if (me.askDungeon(xtState) != EncounterState.done)
             {
                 me.evade();

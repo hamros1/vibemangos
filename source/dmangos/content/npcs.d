@@ -8,7 +8,6 @@ module dmangos.content.npcs;
 import dmangos.scripting;
 
 /// Unit flags the scripts here use.
-private enum uint uninteractible = 0x0200_0000;
 /// `NPC_FLAG_QUESTGIVER`.
 private enum uint npcFlagQuestGiver = 2;
 
@@ -21,7 +20,7 @@ struct TriageSignal
 }
 
 /// The Triage quests: the Alliance's Gustaf VanHowzen and the Horde's Gregory Victor.
-enum uint questTriageAlliance = 6624, questTriageHorde = 6622, doctorAlliance = 12939, doctorHorde = 12920;
+enum uint questTriageAlliance = 6624, questTriageHorde = 6622, doctorAlliance = 12_939, doctorHorde = 12_920;
 
 /**
  * A Triage doctor: taken on the quest, wounded soldiers are brought in to his bunks, two or three at a
@@ -41,7 +40,8 @@ struct TriageDoctor
         Location(-1017.72f, -3490.92f, 62.62f, 4.34f), Location(-1015.77f, -3497.15f, 62.82f, 4.34f),
         Location(-1019.51f, -3495.49f, 62.82f, 4.34f), Location(-1017.25f, -3500.85f, 62.98f, 4.34f),
         Location(-1020.95f, -3499.21f, 62.98f, 4.34f)];
-    private static immutable uint[3] allianceSoldiers = [12938, 12936, 12937], hordeSoldiers = [12923, 12924, 12925];
+    private static immutable uint[3] allianceSoldiers = [12_938, 12_936, 12_937],
+        hordeSoldiers = [12_923, 12_924, 12_925];
 
     enum Step : ubyte { bringIn }
     Schedule!Step steps;
@@ -57,7 +57,7 @@ struct TriageDoctor
         reset(me);
         active = true;
         player = e.player;
-        me.unitFlags(uninteractible);
+        me.unitFlags(UnitFlag.uninteractible);
         steps.after(Step.bringIn, 10.seconds);
     }
 
@@ -96,7 +96,8 @@ struct TriageDoctor
 
     void on(ref CreatureContext me, const ref Signal e)
     {
-        if (!active || e.id != TriageSignal.saved || e.value < 0 || e.value >= inBunk.length || inBunk[e.value] != e.from)
+        if (!active || e.id != TriageSignal.saved || e.value < 0 || e.value >= inBunk.length
+            || inBunk[e.value] != e.from)
             return;
         inBunk[e.value] = EntityRef.init;
         if (++saved < saveCount)
@@ -142,7 +143,7 @@ struct TriageDoctor
         inBunk[] = EntityRef.init;
         brought = saved = died = 0;
         steps.clear();
-        me.unitFlags(uninteractible, false);
+        me.unitFlags(UnitFlag.uninteractible, set: false);
     }
 }
 
@@ -154,8 +155,8 @@ struct TriageDoctor
 @creature("npc_injured_patient")
 struct InjuredPatient
 {
-    enum uint spellTriage = 20804;
-    enum : int { sayDoc1 = -1000201 }
+    enum uint spellTriage = 20_804;
+    enum : int { sayDoc1 = -1_000_201 }
     private enum Location allianceExit = Location(-3742.96f, -4531.52f, 11.91f),
         hordeExit = Location(-1016.44f, -3508.48f, 62.96f);
 
@@ -179,10 +180,10 @@ struct InjuredPatient
         // Its health runs out: injured, badly injured, critically injured.
         switch (me.self.entry)
         {
-        case 12923, 12938:
+        case 12_923, 12_938:
             steps.after(Step.bleedOut, 26.seconds);
             break;
-        case 12924, 12936:
+        case 12_924, 12_936:
             steps.after(Step.bleedOut, 18.seconds);
             break;
         default:
@@ -195,16 +196,18 @@ struct InjuredPatient
     {
         if (e.spell != spellTriage || !e.caster.isPlayer || saved)
             return;
-        if (me.questStatus(e.caster, questTriageAlliance) == QuestProgress.incomplete
-                || me.questStatus(e.caster, questTriageHorde) == QuestProgress.incomplete)
-            me.signal(doctor, TriageSignal.saved, bunk);
+        // (By anyone else it would leave its bunk with the doctor none the wiser, and the bunk taken for good.)
+        if (me.questStatus(e.caster, questTriageAlliance) != QuestProgress.incomplete
+                && me.questStatus(e.caster, questTriageHorde) != QuestProgress.incomplete)
+            return;
+        me.signal(doctor, TriageSignal.saved, bunk);
         saved = true;
         steps.clear();
-        me.unitFlags(uninteractible);
+        me.unitFlags(UnitFlag.uninteractible);
         me.standState(StandState.stand);
         me.say(sayDoc1 - cast(int) me.random(3));
-        const alliance = me.self.entry >= 12936;
-        me.moveTo(alliance ? allianceExit : hordeExit, 0, true);
+        const alliance = me.self.entry >= 12_936;
+        me.moveTo(alliance ? allianceExit : hordeExit, 0, run: true);
         me.despawn(8000);
     }
 
@@ -224,7 +227,7 @@ struct InjuredPatient
 struct GarmentsOfQuests
 {
     enum uint spellLesserHeal2 = 2052, spellFortitude1 = 1243;
-    enum int sayHealed = -1000231;
+    enum int sayHealed = -1_000_231;
 
     private static struct Wounded
     {
@@ -232,11 +235,11 @@ struct GarmentsOfQuests
         int thanks, goodbye;
     }
     private static immutable Wounded[5] wounded = [
-        Wounded(12429, 5621, -1000262, -1000263), // Sentinel Shaya: Garments of the Moon
-        Wounded(12423, 5624, -1000256, -1000257), // Guard Roberts: Garments of the Light
-        Wounded(12427, 5625, -1000260, -1000261), // Mountaineer Dolf: Garments of the Light
-        Wounded(12430, 5648, -1000258, -1000259), // Grunt Kor'ja: Garments of Spirit
-        Wounded(12428, 5650, -1000232, -1000233), // Deathguard Kel: Garments of Darkness
+        Wounded(12_429, 5621, -1_000_262, -1_000_263), // Sentinel Shaya: Garments of the Moon
+        Wounded(12_423, 5624, -1_000_256, -1_000_257), // Guard Roberts: Garments of the Light
+        Wounded(12_427, 5625, -1_000_260, -1_000_261), // Mountaineer Dolf: Garments of the Light
+        Wounded(12_430, 5648, -1_000_258, -1_000_259), // Grunt Kor'ja: Garments of Spirit
+        Wounded(12_428, 5650, -1_000_232, -1_000_233), // Deathguard Kel: Garments of Darkness
     ];
 
     enum Step : ubyte { leave }
@@ -306,7 +309,7 @@ struct GarmentsOfQuests
 @creature("npc_redemption_target")
 struct RedemptionTarget
 {
-    enum uint spellSymbolOfLife = 8593, spellQuestSelfHealing = 25155, sayHealed = 2283, emoteKneel = 16;
+    enum uint spellSymbolOfLife = 8593, spellQuestSelfHealing = 25_155, sayHealed = 2283, emoteKneel = 16;
     enum uint spellShimmeringVessel = 31_225, spellReviveSelf = 32_343, furbolgShaman = 17_542, bloodKnight = 17_768;
 
     enum Step : ubyte { face, thank, kneel, lieDown }
@@ -381,7 +384,7 @@ struct RedemptionTarget
 struct ChickenCluck
 {
     enum uint questCluck = 3861, factionFriendly = 35, textEmoteChicken = 22, textEmoteCheer = 21;
-    enum : int { emoteCluck1 = -1000204, emoteCluck2 = -1000205 }
+    enum : int { emoteCluck1 = -1_000_204, emoteCluck2 = -1_000_205 }
 
     enum Step : ubyte { chickenAgain }
     Schedule!Step steps;
@@ -426,15 +429,15 @@ struct ChickenCluck
 @creature("npc_the_cleaner")
 struct TheCleaner
 {
-    enum uint spellImmunity = 29230;
-    enum int sayAggro = -1001253;
+    enum uint spellImmunity = 29_230;
+    enum int sayAggro = -1_001_253;
 
     enum Step : ubyte { check }
     Schedule!Step steps;
 
     void on(ref CreatureContext me, const ref Spawned e)
     {
-        me.castSelf(spellImmunity, true);
+        me.castSelf(spellImmunity, triggered: true);
         steps.after(Step.check, 3.seconds);
     }
 
@@ -465,8 +468,8 @@ struct TheCleaner
 @creature("guard_stormwind")
 struct GuardStormwind
 {
-    enum uint spellWindsorInspirationEffect = 20275;
-    enum int saySalute = -1000842;
+    enum uint spellWindsorInspirationEffect = 20_275;
+    enum int saySalute = -1_000_842;
     enum uint factionStormwind = 72;
 
     void on(ref CreatureContext me, const ref Died e)
@@ -508,27 +511,28 @@ struct GuardStormwind
 @creature("spell_dummy_npc")
 struct SpellDummyNpc
 {
-    enum uint franclornForgewright = 8888, gaeriyan = 9299, deeprunRat = 13016, enthralledDeeprunRat = 13017;
-    enum uint spellShroudOfDeath = 10848, spellSpiritParticles = 17327, spellMelodiousRapture = 21050,
-        spellMelodiousRaptureVisual = 21051;
+    enum uint franclornForgewright = 8888, gaeriyan = 9299, deeprunRat = 13_016, enthralledDeeprunRat = 13_017;
+    enum uint spellShroudOfDeath = 10_848, spellSpiritParticles = 17_327, spellMelodiousRapture = 21_050,
+        spellMelodiousRaptureVisual = 21_051;
 
     void on(ref CreatureContext me, const ref Spawned e)
     {
         const entry = me.self.entry;
         if (entry == franclornForgewright || entry == gaeriyan)
         {
-            me.castSelf(spellShroudOfDeath, true);
-            me.castSelf(spellSpiritParticles, true);
+            me.castSelf(spellShroudOfDeath, triggered: true);
+            me.castSelf(spellSpiritParticles, triggered: true);
         }
     }
 
     void on(ref CreatureContext me, const ref SpellHit e)
     {
-        if (e.spell != spellMelodiousRapture || !e.caster.isPlayer || me.self.entry != deeprunRat)
+        if (e.spell != spellMelodiousRapture || !e.caster.isPlayer
+                || me.entryOf(me.self) != deeprunRat) // (its guid keeps the old entry once it is charmed)
             return;
         if (!me.changeEntry(enthralledDeeprunRat))
             return;
-        me.castSelf(spellMelodiousRaptureVisual, true);
+        me.castSelf(spellMelodiousRaptureVisual, triggered: true);
         me.killCredit(e.caster, enthralledDeeprunRat);
     }
 }
@@ -550,14 +554,14 @@ struct GuardianOfBlizzard
     void on(ref CreatureContext me, const ref EnteredCombat e)
     {
         me.sayText(sayAggro, e.enemy);
-        me.melee(false); // its swing is Deathtouch
+        me.melee(on: false); // its swing is Deathtouch
         steps.every(Step.touch, 0.msecs, 2.seconds);
     }
 
     void on(ref CreatureContext me, const ref Reset e)
     {
         steps.clear();
-        me.melee(true);
+        me.melee(on: true);
     }
 
     void on(ref CreatureContext me, Step step)
@@ -565,7 +569,7 @@ struct GuardianOfBlizzard
         if (!me.inCombat)
             return steps.clear();
         if (const victim = me.victim)
-            me.castSpell(spellDeathtouch, victim, true);
+            me.castSpell(spellDeathtouch, victim, triggered: true);
     }
 }
 
@@ -581,14 +585,14 @@ struct AdvancedTargetDummy
     void on(ref CreatureContext me, const ref Spawned e)
     {
         me.reactState(Reaction.passive);
-        me.castSelf(spellPassive, true); // what its EventAI casts
+        me.castSelf(spellPassive, triggered: true); // what its EventAI casts
         me.castSelf(spellSpawnEffect);
         steps.after(Step.die, 15.seconds);
     }
 
     void on(ref CreatureContext me, Step step)
     {
-        me.castSelf(spellSuicide, true);
+        me.castSelf(spellSuicide, triggered: true);
     }
 }
 
@@ -596,7 +600,7 @@ struct AdvancedTargetDummy
 @creature("npc_aoe_damage_trigger")
 struct AoeDamageTrigger
 {
-    enum uint spellConsumption = 28874;
+    enum uint spellConsumption = 28_874;
 
     enum Step : ubyte { consume }
     Schedule!Step steps;
@@ -610,7 +614,7 @@ struct AoeDamageTrigger
     void on(ref CreatureContext me, Step step)
     {
         if (!me.hasAura(me.self, spellConsumption))
-            me.castSelf(spellConsumption, true);
+            me.castSelf(spellConsumption, triggered: true);
     }
 }
 
@@ -627,12 +631,12 @@ unittest
     doc.tick(10_000);
     assert(doc.host.summons == 2 && doc.host.did("signal 12938 npcs.your_doctor"));
     // Bunks are chosen at random among the free ones; the test host's random gives the first.
-    doc.raise(Signal(creatureRef(12938, 1), TriageSignal.saved, 0));
-    doc.raise(Signal(creatureRef(12938, 2), TriageSignal.saved, 1));
+    doc.raise(Signal(creatureRef(12_938, 1), TriageSignal.saved, 0));
+    doc.raise(Signal(creatureRef(12_938, 2), TriageSignal.saved, 1));
     foreach (_; 0 .. 6)
     {
         doc.tick(10_000);
-        doc.raise(SummonedDied(creatureRef(12938, doc.host.summons)));
+        doc.raise(SummonedDied(creatureRef(12_938, doc.host.summons)));
     }
     assert(doc.host.did("fail 6624") && !doc.host.did("event 6624"));
 
@@ -642,7 +646,7 @@ unittest
     auto lastContext = CreatureContext(lastHost);
     auto lastDoctor = TriageDoctor(active: true, player: lastHost.player, brought: TriageDoctor.mostPatients,
         saved: TriageDoctor.saveCount - 1, died: TriageDoctor.deathCount);
-    const lastPatient = creatureRef(12938, 20);
+    const lastPatient = creatureRef(12_938, 20);
     lastDoctor.inBunk[0] = lastPatient;
     lastDoctor.on(lastContext, TriageDoctor.Step.bringIn);
     assert(lastDoctor.active && lastHost.summons == 0);
@@ -651,16 +655,16 @@ unittest
     assert(lastHost.did("event 6624") && !lastDoctor.active);
 
     auto patient = Driven!zone.make("npc_injured_patient");
-    patient.host.me = creatureRef(12938);
+    patient.host.me = creatureRef(12_938);
     patient.raise(Spawned());
     patient.raise(Signal(creatureRef(doctorAlliance), TriageSignal.yourDoctor, 3));
-    patient.raise(SpellHit(patient.host.player, 20804));
+    patient.raise(SpellHit(patient.host.player, 20_804));
     assert(patient.host.did("signal 12939 npcs.saved") && patient.host.did("stand 0") && patient.host.did("despawn"));
     patient.tick(30_000);
     assert(!patient.host.did("die"), "saved: it does not bleed out");
 
     auto shaya = Driven!zone.make("npc_garments_of_quests");
-    shaya.host.me = creatureRef(12429);
+    shaya.host.me = creatureRef(12_429);
     shaya.host.pathLength = 2;
     shaya.raise(SpellHit(shaya.host.player, 2052));
     shaya.raise(SpellHit(shaya.host.player, 1243));

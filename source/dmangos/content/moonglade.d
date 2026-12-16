@@ -20,13 +20,13 @@ struct Nightmare
 /// Creatures and places of the event.
 private enum : uint
 {
-    remulos = 11832,
-    eranikusTyrant = 15491,
-    eranikusRedeemed = 15628,
-    nightmarePhantasm = 15629,
-    tyrande = 15633,
-    elunePriestess = 15634,
-    nighthavenDefender = 15495,
+    remulos = 11_832,
+    eranikusTyrant = 15_491,
+    eranikusRedeemed = 15_628,
+    nightmarePhantasm = 15_629,
+    tyrande = 15_633,
+    elunePriestess = 15_634,
+    nighthavenDefender = 15_495,
 }
 
 private static immutable Location[4] eranikusAt = [
@@ -51,15 +51,19 @@ struct KeeperRemulos
 {
     enum uint questNightmareManifests = 8736, factionCenarionCircle = 996, maxShadows = 3, maxDefenders = 10,
         maxWaves = 10, pvpFlag = 0x1000;
-    enum : uint { spellHealingTouch = 23381, spellRegrowth = 20665, spellRejuvenation = 20664, spellStarfire = 21668,
-        spellDragonHover = 18430 }
+    enum : uint { spellHealingTouch = 23_381, spellRegrowth = 20_665, spellRejuvenation = 20_664,
+        spellStarfire = 21_668,
+        spellDragonHover = 18_430 }
     enum : int
     {
-        sayIntro1 = -1000669, sayIntro2 = -1000670, sayIntro3 = -1000671, sayIntro4 = -1000672, sayIntro5 = -1000673,
-        emoteSummonEranikus = -1000674, sayEranikusSpawn = -1000675, sayTaunt1 = -1000676, emoteEranikusLaugh = -1000677,
-        sayEranikusTaunt2 = -1000678, sayTaunt3 = -1000679, sayEranikusTaunt4 = -1000680, emoteEranikusAttack = -1000681,
-        sayDefend1 = -1000682, sayDefend2 = -1000683, sayEranikusShadows = -1000684, sayDefend3 = -1000685,
-        sayEranikusAttack1 = -1000686, sayOutro1 = -1000704, sayOutro2 = -1000705,
+        sayIntro1 = -1_000_669, sayIntro2 = -1_000_670, sayIntro3 = -1_000_671, sayIntro4 = -1_000_672,
+        sayIntro5 = -1_000_673,
+        emoteSummonEranikus = -1_000_674, sayEranikusSpawn = -1_000_675, sayTaunt1 = -1_000_676,
+        emoteEranikusLaugh = -1_000_677,
+        sayEranikusTaunt2 = -1_000_678, sayTaunt3 = -1_000_679, sayEranikusTaunt4 = -1_000_680,
+        emoteEranikusAttack = -1_000_681,
+        sayDefend1 = -1_000_682, sayDefend2 = -1_000_683, sayEranikusShadows = -1_000_684, sayDefend3 = -1_000_685,
+        sayEranikusAttack1 = -1_000_686, sayOutro1 = -1_000_704, sayOutro2 = -1_000_705,
     }
 
     /// What a line of the scene does besides being said.
@@ -93,15 +97,17 @@ struct KeeperRemulos
     enum size_t atTheVillage = 12;
 
     private static immutable Location[6] shadowsAt = [
-        Location(7832.78f, -2604.57f, 489.29f), Location(7826.68f, -2538.46f, 489.30f), Location(7811.48f, -2573.20f, 488.49f),
-        Location(7888.32f, -2566.25f, 487.02f), Location(7946.12f, -2577.10f, 489.97f), Location(7963.00f, -2492.03f, 487.84f),
+        Location(7832.78f, -2604.57f, 489.29f), Location(7826.68f, -2538.46f, 489.30f),
+        Location(7811.48f, -2573.20f, 488.49f),
+        Location(7888.32f, -2566.25f, 487.02f), Location(7946.12f, -2577.10f, 489.97f),
+        Location(7963.00f, -2492.03f, 487.84f),
     ];
     private static immutable Location[2] defendersAt = [Location(7868.226f, -2556.95f, 487.07f),
         Location(7867.39f, -2578.96f, 486.95f)];
 
-    enum Step : ubyte { line, wave, heal, starfire, outro }
+    enum Step : ubyte { line, wave, heal, starfire, outro, watch }
     Schedule!Step steps;
-    Escort escort = { despawnAfterMs: 1000 };
+    Escort escort = { despawnAfterMs: 3000 }; // (time for `Step.watch` to send Eranikus off)
     size_t next;
     ubyte waves, outro;
     bool firstWave;
@@ -184,7 +190,15 @@ struct KeeperRemulos
             if (!me.inCombat)
                 return;
             const target = me.randomTarget();
-            steps.after(Step.starfire, target && me.castSpell(spellStarfire, target) == ActionResult.ok ? 20.seconds : 2.seconds);
+            steps.after(Step.starfire, target && me.castSpell(spellStarfire, target) == ActionResult.ok ? 20.seconds
+                : 2.seconds);
+            break;
+        case Step.watch:
+            if (escort.active)
+                break;
+            // The escort failed, and he goes alive: Eranikus is not to stay over the lake.
+            steps.clear();
+            me.signal(eranikus, Nightmare.remulosFell);
             break;
         case Step.outro:
             if (outro++ == 0)
@@ -220,16 +234,15 @@ struct KeeperRemulos
             foreach (d; defenders)
                 if (d && me.alive(d))
                     me.despawn(d);
-            me.unitFlags(pvpFlag, false);
+            me.unitFlags(pvpFlag, set: false);
+            steps.cancel(Step.watch);
             steps.after(Step.outro, 3.seconds);
         }
     }
 
     void on(ref CreatureContext me, const ref SummonedDied e)
     {
-        if (e.gone)
-            return;
-        foreach (ref d; defenders)
+        foreach (ref d; defenders) // (fallen, or its time up: the next wave brings another)
             if (d == e.summoned)
                 d = EntityRef.init;
     }
@@ -238,7 +251,7 @@ struct KeeperRemulos
     {
         if (eranikus)
             me.signal(eranikus, Nightmare.remulosFell);
-        me.unitFlags(pvpFlag, false);
+        me.unitFlags(pvpFlag, set: false);
         escort.fail(me);
         steps.clear();
     }
@@ -256,7 +269,8 @@ struct KeeperRemulos
             // The Conjure Dream Rift: Eranikus comes, hovering.
             eranikus = me.summon(eranikusTyrant, eranikusAt[0]);
             me.unitFlagsOf(eranikus, UnitFlag.immuneToNpc | UnitFlag.immuneToPlayer);
-            me.castAs(eranikus, spellDragonHover, eranikus, true);
+            me.castAs(eranikus, spellDragonHover, eranikus, triggered: true);
+            steps.every(Step.watch, 500.msecs);
             break;
         case Act.eranikusComes:
             me.sayOther(eranikus, emoteSummonEranikus);
@@ -264,7 +278,7 @@ struct KeeperRemulos
         case Act.flyOff:
             me.say(sayDefend1, escort.player);
             me.removeAura(eranikus, spellDragonHover);
-            me.moveCreature(eranikus, eranikusAt[1], 1, true);
+            me.moveCreature(eranikus, eranikusAt[1], 1, run: true);
             escort.paused = false;
             break;
         case Act.faceEranikus:
@@ -307,7 +321,7 @@ struct KeeperRemulos
     private void phantasm(ref CreatureContext me, Location at)
     {
         const p = me.summon(nightmarePhantasm, at, 3 * 60_000);
-        me.setFactionOf(p, 14);
+        me.setFactionOf(p, Faction.monster);
         me.attack(p, me.self);
         // A defender takes it on.
         foreach (d; defenders)
@@ -330,15 +344,16 @@ struct KeeperRemulos
 @creature("boss_eranikus")
 struct Eranikus
 {
-    enum : uint { spellAcidBreath = 24839, spellNoxiousBreath = 24818, spellShadowboltVolley = 25586,
-        spellArcaneChanneling = 23017, spellDragonHover = 18430, spellEranikusRedeemed = 25846, maxPriestesses = 7 }
+    enum : uint { spellAcidBreath = 24_839, spellNoxiousBreath = 24_818, spellShadowboltVolley = 25_586,
+        spellArcaneChanneling = 23_017, spellDragonHover = 18_430, spellEranikusRedeemed = 25_846, maxPriestesses = 7 }
     enum : int
     {
-        sayAttack2 = -1000687, sayAttack3 = -1000688, sayKill = -1000706, sayTyrandeAppear = -1000689,
-        sayTyrandeHeal = -1000690, sayTyrandeForgiven1 = -1000691, sayTyrandeForgiven2 = -1000692,
-        sayTyrandeForgiven3 = -1000693, sayDefeat1 = -1000694, sayDefeat2 = -1000695, sayDefeat3 = -1000696,
-        emoteRedeem = -1000697, emoteTyrandeKneel = -1000698, sayTyrandeRedeemed = -1000699, sayRedeemed1 = -1000700,
-        sayRedeemed2 = -1000701, sayRedeemed3 = -1000702, sayRedeemed4 = -1000703,
+        sayAttack2 = -1_000_687, sayAttack3 = -1_000_688, sayKill = -1_000_706, sayTyrandeAppear = -1_000_689,
+        sayTyrandeHeal = -1_000_690, sayTyrandeForgiven1 = -1_000_691, sayTyrandeForgiven2 = -1_000_692,
+        sayTyrandeForgiven3 = -1_000_693, sayDefeat1 = -1_000_694, sayDefeat2 = -1_000_695, sayDefeat3 = -1_000_696,
+        emoteRedeem = -1_000_697, emoteTyrandeKneel = -1_000_698, sayTyrandeRedeemed = -1_000_699,
+        sayRedeemed1 = -1_000_700,
+        sayRedeemed2 = -1_000_701, sayRedeemed3 = -1_000_702, sayRedeemed4 = -1_000_703,
     }
     enum uint pointLand = 2, pointRedeemed = 3, emoteLand = 293;
 
@@ -351,8 +366,8 @@ struct Eranikus
 
     void on(ref CreatureContext me, const ref Spawned e)
     {
-        me.combatMovement(false);
-        me.deathPrevention(true); // he is redeemed, not killed
+        me.combatMovement(on: false);
+        me.deathPrevention(on: true); // he is redeemed, not killed
         remulosRef = me.owner;
     }
 
@@ -360,7 +375,7 @@ struct Eranikus
     {
         if (e.point == pointLand)
         {
-            me.unitFlags(UnitFlag.immuneToNpc | UnitFlag.immuneToPlayer, false);
+            me.unitFlags(UnitFlag.immuneToNpc | UnitFlag.immuneToPlayer, set: false);
             me.say(sayAttack2);
             me.removeAura(me.self, spellDragonHover);
             me.emote(emoteLand);
@@ -425,7 +440,7 @@ struct Eranikus
             break;
         case Step.tyrandeHeals:
             me.sayOther(tyrandeRef, sayTyrandeHeal);
-            me.moveCreature(tyrandeRef, tyrandeAt[2], 1, true);
+            me.moveCreature(tyrandeRef, tyrandeAt[2], 1, run: true);
             steps.after(Step.tyrandeForgives, 4.seconds);
             break;
         case Step.tyrandeForgives:
@@ -454,7 +469,7 @@ struct Eranikus
             break;
         case 50:
             tyrandeRef = me.summon(tyrande, tyrandeAt[0]);
-            me.moveCreature(tyrandeRef, tyrandeAt[1], 0, true);
+            me.moveCreature(tyrandeRef, tyrandeAt[1], 0, run: true);
             steps.after(Step.tyrandeHeals, 8.seconds);
             nextCheck = 35;
             break;
@@ -462,7 +477,8 @@ struct Eranikus
             foreach (ref p; priestesses)
             {
                 const at = tyrandeAt[0];
-                p = me.summon(elunePriestess, Location(at.x + (cast(int) me.random(21) - 10), at.y + (cast(int) me.random(21) - 10), at.z));
+                p = me.summon(elunePriestess,
+                    Location(at.x + (cast(int) me.random(21) - 10), at.y + (cast(int) me.random(21) - 10), at.z));
                 me.attack(p, me.self); // in the fight, to heal
             }
             me.say(sayDefeat1);
@@ -588,6 +604,16 @@ unittest
     r.raise(Signal(r.host.summoned[0], Nightmare.redeemed));
     r.run(7000);
     assert(r.host.has("event 8736") && r.host.has("say -1000705"));
+
+    // The players gone during the scene: Eranikus is sent off.
+    auto lost = Driven!self("npc_keeper_remulos", remulos, 19);
+    lost.raise(QuestAccepted(hero, KeeperRemulos.questNightmareManifests));
+    lost.walkTo(13);
+    lost.run(60_000);
+    assert(!lost.host.has("signal moonglade.nightmare.remulos_fell"));
+    lost.host.distance = 200;
+    lost.run(2000);
+    assert(lost.host.has("signal moonglade.nightmare.remulos_fell") && lost.host.has("despawn"));
 
     // Eranikus: the fight's turns as his health falls, and his redemption at a fifth.
     auto e = Driven!self("boss_eranikus", eranikusTyrant);

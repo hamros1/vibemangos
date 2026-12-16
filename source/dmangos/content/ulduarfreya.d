@@ -34,14 +34,15 @@ static if (isWotlk)
     @creature("boss_wrath_freya")
     struct Freya
     {
-        enum Step : ubyte { wave, gift, light, beam, tremor, roots, bombs, firstTrio, secondTrio, berserk, victory, leave }
+        enum Step
+            : ubyte { wave, gift, light, beam, tremor, roots, bombs, firstTrio, secondTrio, berserk, victory, leave }
         struct Elementals
         {
             EntityRef[3] members;
             Location at;
             ubyte deadMask;
         }
-        Schedule!(Step, 10) steps;
+        Schedule!Step steps;
         EntityRef[] adds;
         Elementals[] packs;
         ubyte mode, elderMask, waveNumber;
@@ -388,7 +389,7 @@ static if (isWotlk)
             if (const boss = me.creatureNearby(freyaEntry, 110))
                 me.signal(boss, giftHealed);
             me.castSelf(62_584, triggered: true);
-            me.despawn(1_000);
+            me.despawn(1000);
         }
     }
 
@@ -406,7 +407,7 @@ static if (isWotlk)
         void on(ref CreatureContext me, Step step)
         {
             me.castSelf(hit, triggered: true);
-            me.despawn(1_000);
+            me.despawn(1000);
         }
     }
 

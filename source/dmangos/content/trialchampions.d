@@ -72,7 +72,7 @@ static if (isWotlk)
                     if (--remaining == 0)
                     {
                         me.signalDungeon(championWon);
-                        me.despawn(1_000);
+                        me.despawn(1000);
                     }
                     return;
                 }
@@ -135,8 +135,10 @@ static if (isWotlk)
 
     @creature("boss_wrath_trial_champion_restoration_druid", "boss_wrath_trial_champion_restoration_shaman",
         "boss_wrath_trial_champion_holy_paladin", "boss_wrath_trial_champion_discipline_priest",
-        "boss_wrath_trial_champion_shadow_priest", "boss_wrath_trial_champion_warlock", "boss_wrath_trial_champion_mage",
-        "boss_wrath_trial_champion_hunter", "boss_wrath_trial_champion_balance_druid", "boss_wrath_trial_champion_warrior",
+        "boss_wrath_trial_champion_shadow_priest", "boss_wrath_trial_champion_warlock",
+            "boss_wrath_trial_champion_mage",
+        "boss_wrath_trial_champion_hunter", "boss_wrath_trial_champion_balance_druid",
+            "boss_wrath_trial_champion_warrior",
         "boss_wrath_trial_champion_death_knight", "boss_wrath_trial_champion_rogue",
         "boss_wrath_trial_champion_enhancement_shaman", "boss_wrath_trial_champion_retribution_paladin")
     struct Champion

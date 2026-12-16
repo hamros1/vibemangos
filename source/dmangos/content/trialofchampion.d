@@ -198,7 +198,7 @@ static if (isWotlk)
                 opponent = copy.summon(argentChoice == 1 ? eadric : paletress, podium);
                 if (opponent)
                 {
-                    copy.setFaction(opponent, 14);
+                    copy.setFaction(opponent, Faction.monster);
                     copy.attack(opponent, copy.anyPlayer());
                 }
                 break;

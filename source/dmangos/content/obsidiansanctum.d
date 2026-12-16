@@ -27,7 +27,8 @@ static if (isWotlk)
     private immutable Location altar = Location(3246.6f, 551.3f, 58.6f, 0);
     private immutable Location[3] homes = [Location(3239.1f, 657.2f, 86.9f),
         Location(3363.1f, 525.3f, 98.4f), Location(3145.7f, 520.7f, 89.7f)];
-    private immutable Location[4] portalSites = [Location(3246.47f, 515.27f, 58.62f), Location(3216.13f, 648.33f, 87.08f),
+    private immutable Location[4] portalSites = [Location(3246.47f, 515.27f, 58.62f),
+        Location(3216.13f, 648.33f, 87.08f),
         Location(3383.81f, 532.52f, 96.97f), Location(3154.78f, 515.89f, 90.98f)];
     private immutable Location[3] landing = [Location(3246.4f, 565.4f, 60.8f, 4.7f),
         Location(3271.7f, 526.9f, 61.9f, 2.4f), Location(3227.3f, 533.2f, 60.0f, 0.75f)];
@@ -130,7 +131,7 @@ static if (isWotlk)
                 {
                     Location at;
                     if (copy.locationOf(EntityRef(cast(uint)e.value), at))
-                        rememberHazard(copy, fissure, at, 8_000);
+                        rememberHazard(copy, fissure, at, 8000);
                 }
             }
         }
@@ -286,7 +287,8 @@ static if (isWotlk)
                 {
                     const available = i == 0 ? (state == EncounterState.inProgress && open)
                         : (state != EncounterState.inProgress && (open & bitOf(i - 1)));
-                    copy.objectFlags(portal, available ? 0 : ObjectFlag.noInteract, available ? ObjectFlag.noInteract : 0);
+                    copy.objectFlags(portal, available ? 0 : ObjectFlag.noInteract, available ? ObjectFlag.noInteract
+                        : 0);
                 }
         }
 
@@ -473,6 +475,8 @@ static if (isWotlk)
         enum Step : ubyte { breath, shadowFissure, portal }
         Schedule!Step steps;
         int index = -1;
+        Location roost; /// where it was when Sartharion called it
+        bool away;
 
         void on(ref CreatureContext me, const ref Spawned e) { index = drakeIndex(me.self.entry); }
 
@@ -480,11 +484,17 @@ static if (isWotlk)
         {
             if (e.id == regroup)
             {
-                me.evade();
+                if (me.inCombat)
+                    me.evade();
+                else
+                    goHome(me);
                 return;
             }
             if (e.id != awake || index < 0)
                 return;
+            if (!away)
+                roost = me.location;
+            away = true;
             me.flying(on: true);
             me.moveNow(landing[index], 1);
         }
@@ -524,8 +534,23 @@ static if (isWotlk)
             }
         }
 
-        void on(ref CreatureContext me, const ref Reset e) { close(me); }
+        void on(ref CreatureContext me, const ref Reset e)
+        {
+            close(me);
+            goHome(me);
+        }
         void on(ref CreatureContext me, const ref Died e) { close(me); }
+
+        /// Its fight began beside Sartharion, so evading leaves it there: back to its own island.
+        private void goHome(ref CreatureContext me)
+        {
+            if (!away)
+                return;
+            away = false;
+            me.flying(on: false);
+            me.teleport(roost);
+        }
+
         private void close(ref CreatureContext me)
         {
             steps.clear();
@@ -587,7 +612,7 @@ static if (isWotlk)
         void on(ref CreatureContext me, Step step)
         {
             me.castSelf(me.askDungeon(size) != 0 ? 59_128 : 57_581, triggered: true);
-            me.despawn(1_000);
+            me.despawn(1000);
         }
     }
 

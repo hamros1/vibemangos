@@ -233,7 +233,8 @@ struct ShartuulEvent
                 triggered: false); // Cosmetic - Legion Ring Green Matter
         w.unitFlags(degrader, UnitFlag.immuneToPlayer | UnitFlag.immuneToNpc, set: false);
         whisper(w, -1_015_105); // "Traitor! You've struck the shield! Your fate is sealed..."
-        whisper(w, -1_015_106); // "Back to your patrol, worm! That shield is more valuable to me than a hundred of you..."
+        // "Back to your patrol, worm! That shield is more valuable to me than a hundred of you..."
+        whisper(w, -1_015_106);
         steps.after(Step.wave, 1.seconds);
     }
 
@@ -266,7 +267,8 @@ struct ShartuulEvent
         case 3: whisper(w, -1_015_112); break; // "You cannot withstand the power of my forces!"
         case 7:
             shivan = w.summon(ShartuulNpc.shivan, punisherAt, 5 * 60_000);
-            whisper(w, -1_015_113); // "Peer inside the warp-gate if you dare. I've prepared something special for you..."
+            // "Peer inside the warp-gate if you dare. I've prepared something special for you..."
+            whisper(w, -1_015_113);
             break;
         default: break;
         }
@@ -846,10 +848,10 @@ struct EyeOfShartuul
 
     void on(ref CreatureContext me, const ref Damaged e)
     {
-        if (ulong(e.amount) + 1 < me.healthOf(me.self))
+        if (ulong(e.amount) < me.healthOf(me.self))
             return;
+        me.deathPrevention(on: false); // (the blow kills)
         me.signalDungeon(shartuulBossDown);
-        me.die();
     }
 }
 
@@ -871,10 +873,10 @@ struct Dreadmaw
 
     void on(ref CreatureContext me, const ref Damaged e)
     {
-        if (ulong(e.amount) + 1 < me.healthOf(me.self))
+        if (ulong(e.amount) < me.healthOf(me.self))
             return;
+        me.deathPrevention(on: false); // (the blow kills)
         me.signalDungeon(shartuulBossDown);
-        me.die();
     }
 }
 
@@ -946,10 +948,10 @@ struct Shartuul
 
     void on(ref CreatureContext me, const ref Damaged e)
     {
-        if (ulong(e.amount) + 1 < me.healthOf(me.self))
+        if (ulong(e.amount) < me.healthOf(me.self))
             return;
+        me.deathPrevention(on: false); // (the blow kills)
         me.signalDungeon(shartuulBossDown);
-        me.die();
     }
 
     void on(ref CreatureContext me, const ref Evaded e) { me.signalDungeon(shartuulFail); }
@@ -1026,7 +1028,8 @@ unittest
 
     // The platform's corners.
     assert(ShartuulEvent.onPlatform(Location(2720, 7118, 365)));
-    assert(!ShartuulEvent.onPlatform(Location(2600, 7118, 365)) && !ShartuulEvent.onPlatform(Location(2720, 7250, 365)));
+    assert(!ShartuulEvent.onPlatform(Location(2600, 7118, 365))
+        && !ShartuulEvent.onPlatform(Location(2720, 7250, 365)));
 
     // Possessed, eight blows at the shield: the frame, the whispers, the Punisher sent.
     auto host = new TestInstance;

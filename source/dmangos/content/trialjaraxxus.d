@@ -101,6 +101,10 @@ static if (isWotlk)
             foreach (gate; gateways)
                 me.despawn(gate);
             gateways = null;
+            EntityRef[25] nearby;
+            foreach (entry; [infernal, mistress]) // those whose gate was destroyed too
+                foreach (add; nearby[0 .. me.creaturesNearby(entry, 150, nearby[])])
+                    me.despawn(add);
         }
         void on(ref CreatureContext me, const ref Died e) { clean(me); }
         void on(ref CreatureContext me, const ref Reset e) { clean(me); }

@@ -17,7 +17,7 @@ static if (isWotlk)
     private enum uint sifEntry = 33_196, behemoth = 32_882, acolyte = 32_886;
     private enum uint sheath = 62_276, hammer = 62_042, deafening = 62_470, dominion = 62_507, weakened = 62_565;
     private enum uint strike = 62_130, charge = 62_279, overload = 62_392, blast = 64_972;
-    private enum uint[2] lightning = [62_131, 64_215];
+    private enum uint[2] lightning = [62_131, 64_390];
     private immutable Location arena = Location(2134.9f, -263.7f, 419.84f, 1.57f);
     private immutable Location balcony = Location(2148.3f, -297.8f, 438.33f, 2.69f);
     private immutable Location[6] opening = [

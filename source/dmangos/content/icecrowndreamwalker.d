@@ -19,7 +19,8 @@ static if (isWotlk)
     private enum uint cloudGreen = 37_985, cloudRed = 38_421;
     private enum uint portalVisual = 70_763, portalNightmareVisual = 71_994, dreamState = 70_766;
     private enum uint portalWarningVisual = 71_304, nightmareWarningVisual = 71_986;
-    private enum uint emeraldVigor = 70_873, nightmare = 71_941, nightmareDamage = 71_940, dreamSlip = 71_196, rage = 71_189;
+    private enum uint emeraldVigor = 70_873, nightmare = 71_941, nightmareDamage = 71_940, dreamSlip = 71_196,
+        rage = 71_189;
     private enum uint columnVisual = 70_715, columnDamage = 70_702, manaVoidPulse = 71_085;
     private enum uint frostboltVolley = 70_759, layWaste = 69_325, fireball = 70_754;
     private enum uint suppression = 70_588, acidBurst = 70_744, corrosion = 70_749, gutSpray = 70_633;
@@ -139,7 +140,7 @@ static if (isWotlk)
                 break;
             case Step.vanish:
                 me.castSelf(dreamSlip, triggered: true);
-                me.despawn(1_000);
+                me.despawn(1000);
                 break;
             case Step.defeat:
                 fail(me);
@@ -172,7 +173,8 @@ static if (isWotlk)
             import std.math : cos, sin;
 
             const count = mode & 1 ? 8 : 3;
-            const entry = mode & 2 ? (warning ? portalRedBefore : portalRed) : (warning ? portalGreenBefore : portalGreen);
+            const entry = mode & 2 ? (warning ? portalRedBefore : portalRed)
+                : (warning ? portalGreenBefore : portalGreen);
             foreach (i; 0 .. count)
             {
                 const angle = 6.2831853f * i / count;
@@ -280,7 +282,7 @@ static if (isWotlk)
             {
                 Location at;
                 if (me.locationOf(target, at))
-                    me.summon(step == Step.pillar ? column : manaVoid, at, step == Step.pillar ? 5_000 : 25_000);
+                    me.summon(step == Step.pillar ? column : manaVoid, at, step == Step.pillar ? 5000 : 25_000);
             }
         }
 
@@ -314,7 +316,7 @@ static if (isWotlk)
         void on(ref CreatureContext me, const ref EnteredCombat e)
         {
             steps.every(Step.waste, 11.seconds, 25.seconds);
-            steps.every(Step.burn, 2_500.msecs);
+            steps.every(Step.burn, 2500.msecs);
         }
         void on(ref CreatureContext me, Step step)
         {
@@ -459,7 +461,7 @@ static if (isWotlk)
                         me.castSelf(nightmare, triggered: true);
                         me.castSelf(nightmareDamage, triggered: true);
                     }
-                    me.despawn(1_000);
+                    me.despawn(1000);
                     steps.clear();
                     return;
                 }

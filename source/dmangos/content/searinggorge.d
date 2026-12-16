@@ -16,14 +16,17 @@ import dmangos.scripting;
 @creature("npc_dorius_stonetender")
 struct DoriusStonetender
 {
-    enum uint questSuntaraStones = 3367, spellMarksmanHit = 12198, relayFinished = 8284;
+    enum uint questSuntaraStones = 3367, spellMarksmanHit = 12_198, relayFinished = 8284;
     enum uint factionEscortAllianceActive = 231;
     /// `broadcast_text` rows.
     enum : uint { sayAggro1 = 4351, sayToPlayer = 4354 }
     enum : uint { cauldronPoint = 37, facePoint = 53 }
     enum uint emotePoint = 25;
 
-    Escort escort = { despawnAfterMs: 300_000, runScripts: true }; // done, his relay script takes him away
+    /// How long he stays after a failed escort; and at the end of his path, where his relay script takes him away.
+    enum uint failedStaysMs = 1000, finishedStaysMs = 300_000;
+
+    Escort escort = { despawnAfterMs: failedStaysMs, runScripts: true };
     bool shot;
 
     void on(ref CreatureContext me, const ref Spawned e)
@@ -44,12 +47,16 @@ struct DoriusStonetender
         me.standState(StandState.stand);
         me.setFaction(factionEscortAllianceActive);
         shot = false;
+        escort.despawnAfterMs = failedStaysMs;
         escort.start(me, e.player, e.quest);
     }
 
     void on(ref CreatureContext me, const ref MovementDone e)
     {
-        switch (escort.reached(me, e) + 1) // the database's point; 0: not the escort's
+        const point = escort.reached(me, e) + 1; // the database's point; 0: not the escort's
+        if (point == me.waypointCount)
+            escort.despawnAfterMs = finishedStaysMs;
+        switch (point)
         {
         case cauldronPoint:
             me.sayText(sayToPlayer, escort.player);
@@ -97,6 +104,6 @@ unittest
     assert(d.host.did("stand 0") && d.host.faction == 231);
     d.walk(82);
     assert(d.host.did("text 4354") && d.host.did("emote 25") && d.host.did("face"));
-    d.raise(SpellHit(creatureRef(8338), 12198));
+    d.raise(SpellHit(creatureRef(8338), 12_198));
     assert(d.host.did("group event 3367") && d.host.did("relay 8284") && !d.host.did("fail 3367"));
 }

@@ -22,7 +22,7 @@ import dmangos.scripting;
 @spell("spell_anastari_possess")
 struct AnastariPossess
 {
-    enum uint possess = 17244, possessed = 17246, unseen = 17250;
+    enum uint possess = 17_244, possessed = 17_246, unseen = 17_250;
 
     void on(ref SpellContext it, const ref AuraApplied e)
     {
@@ -53,10 +53,10 @@ struct AnastariPossess
  * gone but for that player's; a guard turns one spin in three. The whirlwind over (its aura gone), all the hate is
  * gone, to be won again.
  */
-@spell("spell_aq_whirlwind") @spellIds(26083, 26038)
+@spell("spell_aq_whirlwind") @spellIds(26_083, 26_038)
 struct AqWhirlwind
 {
-    enum uint guardSpin = 26686;
+    enum uint guardSpin = 26_686;
     enum float reach = 30;
 
     void on(ref SpellContext it, const ref EffectHit e)
@@ -86,7 +86,7 @@ struct AqWhirlwind
 @spell("spell_cthun_rotate_trigger")
 struct CthunRotateTrigger
 {
-    enum uint rotateLeft = 26009, rotateRight = 26136;
+    enum uint rotateLeft = 26_009, rotateRight = 26_136;
 
     void on(ref SpellContext it, const ref EffectHit e)
     {
@@ -106,7 +106,7 @@ struct CthunPeriodicRotate
 {
     import std.math : PI;
 
-    enum uint rotateRight = 26136, darkGlare = 26029, glareSeconds = 40;
+    enum uint rotateRight = 26_136, darkGlare = 26_029, glareSeconds = 40;
     enum float step = PI / 35;
 
     void on(ref SpellContext it, const ref AuraTicked e)
@@ -136,7 +136,7 @@ struct DeepSlumber
 @spell("spell_fel_curse")
 struct FelCurse
 {
-    enum uint effect = 12941;
+    enum uint effect = 12_941;
 
     void on(ref SpellContext it, const ref EffectHit e)
     {
@@ -149,7 +149,7 @@ struct FelCurse
 @spell("spell_gadgetzan_transporter")
 struct GadgetzanTransporter
 {
-    enum uint arrival = 23450;
+    enum uint arrival = 23_450;
 
     void on(ref SpellContext it, const ref SpellLanded e)
     {
@@ -163,7 +163,7 @@ struct GadgetzanTransporter
 @spell("spell_everlook_transporter")
 struct EverlookTransporter
 {
-    enum uint arrival = 23450, afire = 23449;
+    enum uint arrival = 23_450, afire = 23_449;
 
     void on(ref SpellContext it, const ref SpellLanded e)
     {

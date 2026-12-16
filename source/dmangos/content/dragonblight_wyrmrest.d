@@ -67,7 +67,7 @@ static if (isWotlk)
             }
             me.castAs(rider, saddle, me.self, triggered: true);
             if (me.vehicleOf(rider) != me.self)
-                me.despawn(1_000);
+                me.despawn(1000);
         }
 
         void on(ref CreatureContext me, const ref VehiclePassengerChanged e)
@@ -80,7 +80,7 @@ static if (isWotlk)
                 me.whisperText(greet, rider);
             }
             else
-                me.despawn(5_000);
+                me.despawn(5000);
         }
 
         void on(ref CreatureContext me, const ref Damaged e)

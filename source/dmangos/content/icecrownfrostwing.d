@@ -9,7 +9,8 @@ static if (isWotlk)
     import dmangos.content.icecrownsvalna : crokEntry, svalnaEntry, frostwingStart, svalnaState, resetFrostwing,
         captains, vrykul;
     import dmangos.content.icecrowndreamwalker : dragonEntry, dreamwalkerState;
-    import dmangos.content.icecrownsindragosa : sindragosaEntry, sindragosaState, rimefang, spinestalker, lairEntered, arena;
+    import dmangos.content.icecrownsindragosa : sindragosaEntry, sindragosaState, rimefang, spinestalker, lairEntered,
+        arena;
     import dmangos.content.icecrownsindragosa : iceBlockFormed, iceBlockMelted, iceTomb;
 
     package enum uint lairTransporter = 202_246;

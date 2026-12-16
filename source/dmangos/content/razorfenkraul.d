@@ -16,8 +16,8 @@ enum : uint
     willix = 4508,
     ragingAgamar = 4514,
     snufflenoseGopher = 4781,
-    agathelosWard = 21099,
-    blueleafTuber = 20920,
+    agathelosWard = 21_099,
+    blueleafTuber = 20_920,
 }
 
 /// What the kraul remembers: whether the ward is down (`instance.data`).
@@ -89,8 +89,8 @@ struct Willix
     enum uint quest = 1144;
     enum : int
     {
-        sayReady = -1047000, say1 = -1047001, say2 = -1047002, say3 = -1047003, say4 = -1047004,
-        say5 = -1047005, say6 = -1047006, say7 = -1047007, sayEnd = -1047008, sayAggro1 = -1047009,
+        sayReady = -1_047_000, say1 = -1_047_001, say2 = -1_047_002, say3 = -1_047_003, say4 = -1_047_004,
+        say5 = -1_047_005, say6 = -1_047_006, say7 = -1_047_007, sayEnd = -1_047_008, sayAggro1 = -1_047_009,
     }
 
     /// Where the boars come from: two on the path, two at its end.
@@ -99,15 +99,35 @@ struct Willix
         Location(1956.433f, 1597.97f, 81.75f), Location(1958.971f, 1599.01f, 81.44f),
     ];
 
+    enum uint restPoint = 45; /// where he rests out of the kraul (from 0)
+
+    enum Step : ubyte { watch }
+    Schedule!Step steps;
     Escort escort;
+    Location home; /// where he set off from
 
     void on(ref CreatureContext me, const ref QuestAccepted e)
     {
         if (e.quest != quest || escort.active)
             return;
+        home = me.location;
         escort.start(me, e.player, quest);
+        steps.every(Step.watch, 1.seconds);
         me.say(sayReady, e.player);
         me.setFaction(escortNeutralPassive);
+    }
+
+    /// Left alone on the way, he is back where he may be asked again.
+    void on(ref CreatureContext me, Step step)
+    {
+        if (escort.active || me.inCombat)
+            return;
+        steps.clear();
+        if (escort.point >= restPoint)
+            return;
+        me.setFaction(0);
+        me.teleport(home);
+        me.sendHome();
     }
 
     void on(ref CreatureContext me, const ref EnteredCombat e)
@@ -139,7 +159,7 @@ struct Willix
             break;
         case 46:
             me.say(sayEnd);
-            me.questEvent(escort.player, quest);
+            me.groupQuestEvent(escort.player, quest);
             escort.paused = true; // he rests here, a quest giver again
             me.restoreNpcFlags();
             break;
@@ -151,6 +171,7 @@ struct Willix
     void on(ref CreatureContext me, const ref Died e)
     {
         escort.fail(me);
+        steps.clear();
     }
 
     void on(ref CreatureContext me, const ref Spawned e)
@@ -214,4 +235,15 @@ unittest
     }
     assert(willix.host.times("summon 4514") == 4 && willix.host.done("quest event 1144"));
     assert(!willix.host.done("move 46"), "he rests at the end");
+    willix.host.distance = 200;
+    willix.run(3000);
+    assert(!willix.host.done("faction 0"), "left there, he stays");
+
+    auto lost = runCreature!self("npc_willix_the_importer", self.willix);
+    foreach (i; 0 .. 47)
+        lost.host.path ~= Waypoint(Location(i, 0, 0));
+    lost.raise(QuestAccepted(playerRef, Willix.quest));
+    lost.host.distance = 200;
+    lost.run(3000);
+    assert(lost.host.done("quest failed 1144") && lost.host.done("faction 0"), "left on the way, he goes back");
 }
