@@ -47,7 +47,7 @@ enum BattlegroundType : ubyte
     ruinsOfLordaeron = 8,
     strandOfTheAncients = 9, /// 3.3.5a's
     dalaranSewers = 10,      /// 3.3.5a's arenas
-    ringOfValor = 11,        /// (not yet played: its start is its lifts')
+    ringOfValor = 11,
     /// 3.3.5a's Random Battleground (patch 3.3.3; `BattlemasterList.dbc` 32, `randomWireId`): a queue whose matches
     /// go to one of its battlegrounds (`randomPool`), as `allArenas`' to one of the arenas
     randomBattleground = 12,
@@ -74,7 +74,7 @@ enum uint randomLevel = 80;
 immutable uint[battlegroundTypeCount] battlegroundMaps = () {
     uint[battlegroundTypeCount] maps;
     static if (isWotlk)
-        maps = [0, 30, 489, 529, 559, 562, 0, 566, 572, 607, 617, 0, 0, 628];
+        maps = [0, 30, 489, 529, 559, 562, 0, 566, 572, 607, 617, 618, 0, 628];
     else static if (isTbc)
         maps = [0, 30, 489, 529, 559, 562, 0, 566, 572];
     else
@@ -83,10 +83,10 @@ immutable uint[battlegroundTypeCount] battlegroundMaps = () {
 }();
 
 /// The arenas a match may go to, one at random (`BattlemasterList.dbc` 6's maps: 2.4.3's three; 3.3.5a's Dalaran
-/// Sewers besides, the Ring of Valor not yet).
+/// Sewers and Ring of Valor besides).
 immutable BattlegroundType[] arenaMaps = [BattlegroundType.nagrandArena, BattlegroundType.bladesEdgeArena,
     BattlegroundType.ruinsOfLordaeron] ~ (isWotlk
-    ? [BattlegroundType.dalaranSewers] : []);
+    ? [BattlegroundType.dalaranSewers, BattlegroundType.ringOfValor] : []);
 
 /// Whether `type` is an arena (or the queue for them).
 bool isArena(BattlegroundType type) pure nothrow @nogc @safe

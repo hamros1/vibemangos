@@ -1541,6 +1541,29 @@ final class Battleground
         ship.sail(map, env.clientData, () => cast(uint)(world.now() - departed).total!"msecs");
     }
 
+    /// `creature` of the copy casts `spell` at itself, at once.
+    void castFrom(Creature creature, uint spell)
+    {
+        import dmangos.world.creatures.eventai : castTriggered;
+
+        if (auto ai = creature.ai)
+            ai.castSpell(env.spellInfo(spell), creature.guid, castTriggered);
+    }
+
+    /// Every living player of the copy that `thrown` says is thrown, with the launch it fills in: from a point,
+    /// `speed` yards a second along and `vertical` up.
+    void throwPlayers(scope bool delegate(Position at, out Position from, out float speed, out float vertical) thrown)
+    {
+        foreach (guid; members.keys)
+            if (auto who = memberAlive(guid) ? participantOnline(guid) : null)
+            {
+                Position from;
+                float speed, vertical;
+                if (thrown(onlinePlayerOf(guid).state.position, from, speed, vertical))
+                    who.battlegroundThrow(from, speed, vertical);
+            }
+    }
+
     /// The copy's game object `guid` (null: gone).
     GameObject objectAt(ulong guid)
     {

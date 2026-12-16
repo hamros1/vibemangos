@@ -33,7 +33,7 @@ enum shadowSightAfter = imported!"core.time".seconds(90);
 enum uint arenaOneMinute = 701, arenaThirtySeconds = 702, arenaFifteenSeconds = 703, arenaBegun = 704;
 
 /// See the module documentation.
-final class ArenaRules : BattlegroundRules
+class ArenaRules : BattlegroundRules
 {
     import dmangos.world.instances.battlegroundstate : BattlegroundState;
 

@@ -56,6 +56,9 @@ interface BattlegroundParticipant
     /// Elsewhere on the battle's map (a portal, a new round: `fresh`: alive, whole and out of combat).
     void battlegroundMove(uint map, imported!"dmangos.world.objects.movement".Position at, Flag!"fresh" fresh);
 
+    /// Thrown from a point, `speed` yards a second along and `vertical` up (a pipe's flush).
+    void battlegroundThrow(imported!"dmangos.world.objects.movement".Position from, float speed, float vertical);
+
     /// The spirit guides' pulse brought it back.
     void battlegroundSpiritHealed();
 

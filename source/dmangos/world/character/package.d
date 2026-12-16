@@ -827,6 +827,9 @@ final class Character : OnlinePlayer, Looter, BattlegroundParticipant, Achieveme
             battlefield.leave(teleport);
     }
 
+    /// A spout of the arena throws it.
+    void battlegroundThrow(Position from, float speed, float vertical) { knockedBack(from, speed, vertical); }
+
     /// Its battleground's spirit guides' pulse brought it back.
     void battlegroundMove(uint map, Position at, Flag!"fresh" fresh)
     {

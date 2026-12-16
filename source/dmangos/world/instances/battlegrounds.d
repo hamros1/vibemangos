@@ -181,9 +181,20 @@ final class Battlegrounds
 
             return new IsleRules;
         }
+        case BattlegroundType.dalaranSewers:
+        {
+            import dmangos.world.instances.wratharenas : SewersRules;
+
+            return new SewersRules;
         }
-        case BattlegroundType.nagrandArena, BattlegroundType.bladesEdgeArena, BattlegroundType.ruinsOfLordaeron,
-            BattlegroundType.dalaranSewers, BattlegroundType.ringOfValor:
+        case BattlegroundType.ringOfValor:
+        {
+            import dmangos.world.instances.wratharenas : RingRules;
+
+            return new RingRules;
+        }
+        }
+        case BattlegroundType.nagrandArena, BattlegroundType.bladesEdgeArena, BattlegroundType.ruinsOfLordaeron:
             return new ArenaRules;
         default:
             return new BattlegroundRules;
