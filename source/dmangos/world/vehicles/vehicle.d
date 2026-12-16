@@ -17,9 +17,10 @@ import dmangos.scripting.api : EntityRef, VehiclePassengerChanged;
 import dmangos.world.character : Character;
 import dmangos.world.objects : HighGuid, highGuidOf;
 import dmangos.world.spells.ids : AuraType;
-import dmangos.world.creatures.creature : Creature;
+import dmangos.world.creatures.creature : Creature, TempSpawnType;
 import dmangos.world.data.clientdata : ClientData, VehicleSeatEntry;
 import dmangos.world.spells : SpellInfo;
+import dmangos.world.spells.auras : Aura;
 
 /// Wrath's client picks this Opening spell for a lock of type Open From Vehicle.
 package(dmangos.world) enum uint openFromVehicle = 61_437;
@@ -28,7 +29,6 @@ package(dmangos.world) bool canOpenFromVehicle(Character player)
 {
     return isWotlk && ridden(player) !is null;
 }
-import dmangos.world.spells.auras : Aura;
 
 // `VehicleSeat.dbc`'s flags (the client's, baaronz/decomp): whoever sits there drives; may leave it; may switch to
 // it; (its second flags) may be put out of it by the driver.
@@ -376,23 +376,27 @@ void seatAccessories(Creature vehicle)
 {
     static if (isWotlk)
     {
-        import dmangos.world.creatures.creature : TempSpawnType;
-
         vehicle.accessoriesSeated = true;
         auto map = vehicle.map;
         auto lore = map is null || vehicle.ai is null ? null : vehicle.ai.spellCaster().lore;
-        const list = lore is null ? null : vehicle.spawn.entry in lore.worldData.npcs.vehicles.accessories;
+        if (lore is null)
+            return;
+        const accessories = lore.worldData.npcs.vehicles.accessories;
+        const selected = vehicle.template_.entry in accessories;
+        const list = selected is null ? vehicle.spawn.entry in accessories : selected;
         if (list is null)
             return;
         if (vehicle.seating is null)
             vehicle.seating = new Vehicle(vehicle.client, vehicle.vehicleId);
         const at = vehicle.position;
+        const ambient = map.spawnPhases(vehicle.guid);
+        const phases = ambient == uint.max ? 0 : ambient;
         foreach (accessory; *list)
         {
             if (vehicle.seating.seatFor(accessory.seat, goneFrom(vehicle)) != accessory.seat)
                 continue;
             auto passenger = lore.summonCreature(map, accessory.entry, at, cast(TempSpawnType) accessory.summonType,
-                accessory.summonTimerMs, vehicle.guid);
+                accessory.summonTimerMs, vehicle.guid, phases);
             if (passenger !is null)
                 sitAccessory(vehicle, passenger, cast(ubyte) accessory.seat);
         }

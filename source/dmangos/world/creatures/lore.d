@@ -64,7 +64,8 @@ interface LorePlayers
 /// What a creature does in the world: it summons, places, changes and sends home. (A part of `CreatureLore`.)
 interface LoreDeeds
 {
-    Creature summonCreature(Map map, uint entry, Position at, TempSpawnType type, uint durationMs, ulong summoner);
+    Creature summonCreature(Map map, uint entry, Position at, TempSpawnType type, uint durationMs, ulong summoner,
+        uint phases = 0);
     Creature summon(Map map, uint entry, Position at, uint type, uint durationMs, ulong summoner, uint phases = 0); /// ditto
     bool summonSpot(uint id, out Position at, out uint seconds); /// a `creature_ai_summons` row
     GameObject summonCreatureTrap(Map map, Creature owner, uint entry, Position at, uint seconds); /// a creature's trap

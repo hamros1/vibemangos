@@ -40,7 +40,7 @@ package(dmangos.world) mixin template SpawnPhasing()
      * world database (so a player only in other phases misses it); every phase for the rest (a summon, a pet, a
      * player; on 2.4.3, whose one phase aura shows its spawns without hiding the world, any unlisted spawn).
      */
-    private uint spawnPhases(ulong guid) const
+    package(dmangos.world) uint spawnPhases(ulong guid) const
     {
         if (const temporary = guid in temporaryPhaseMasks)
             return *temporary;

@@ -169,6 +169,8 @@ static import dmangos.content.trialanubarak;
 static import dmangos.content.obsidiansanctum;
 static import dmangos.content.eyeofeternity;
 static import dmangos.content.vaultofarchavon;
+static import dmangos.content.rubysanctum;
+static import dmangos.content.rubysanctumguards;
 static import dmangos.content.professions;
 static import dmangos.content.emeralddragons;
 static import dmangos.content.worldobjects;
@@ -284,6 +286,7 @@ alias scriptModules = AliasSeq!(tbcInstances, dmangos.content.scourgeinvasion, d
     dmangos.content.trialofcrusader, dmangos.content.trialbeasts, dmangos.content.trialjaraxxus,
     dmangos.content.trialchampions, dmangos.content.trialtwins, dmangos.content.trialanubarak,
     dmangos.content.obsidiansanctum, dmangos.content.eyeofeternity, dmangos.content.vaultofarchavon,
+    dmangos.content.rubysanctum, dmangos.content.rubysanctumguards,
     dmangos.content.professions, dmangos.content.emeralddragons, dmangos.content.worldobjects,
     dmangos.content.guards, dmangos.content.worldmaps,
     // Spell scripts of items, quests and the world:

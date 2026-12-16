@@ -2007,10 +2007,10 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
     /// Summoned creatures and pets' creatures (`dmangos.world.spells.summons`).
     Summons summons;
 
-    /// See `Summons.summonCreature`.
-    Creature summonCreature(Map map, uint entry, Position at, TempSpawnType type, uint durationMs, ulong summoner)
+    Creature summonCreature(Map map, uint entry, Position at, TempSpawnType type, uint durationMs, ulong summoner,
+        uint phases = 0)
     {
-        return summons.summonCreature(map, entry, at, type, durationMs, summoner);
+        return summons.summonCreature(map, entry, at, type, durationMs, summoner, phases);
     }
 
     /// See `Summons.makePetCreature`.

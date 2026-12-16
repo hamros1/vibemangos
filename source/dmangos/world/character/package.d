@@ -401,7 +401,9 @@ final class Character : OnlinePlayer, Looter, BattlegroundParticipant, Achieveme
         pvp = new PvP(this, context, groups);
         mounting = new Mounting(this, context);
         crowdControl = new CrowdControl(this, context);
-        guardians = new Guardians(this, context, &context.summonCreature, &context.creatureFactory.setLevel);
+        guardians = new Guardians(this, context,
+            (map, entry, at, type, durationMs, summoner) => context.summonCreature(map, entry, at, type, durationMs, summoner),
+            &context.creatureFactory.setLevel);
         homebind = new Homebind(this, context, groups, dungeons);
         professions = new Professions(this, context);
         enchanting = new Enchanting(this, context);

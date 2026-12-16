@@ -7,6 +7,7 @@ module dmangos.content.onyxia;
 
 import core.time : Duration;
 
+import dmangos.clientversion : isWotlk;
 import dmangos.scripting;
 import dmangos.scripting.encounter : between, retry, where;
 
@@ -16,6 +17,7 @@ enum : uint
     npcOnyxia = 10184,
     npcOnyxiaWhelp = 11262,
     npcOnyxiaTrigger = 12758, /// the middle of her lair
+    npcOnyxianLairGuard = 36561,
 }
 
 /// The copy's encounters: just hers, and when she took off.
@@ -27,6 +29,7 @@ enum OnyxiaData : uint
 
 /// The copy's own record of the fight: a signal.
 enum Tag saveFight = tag!"onyxia.save_fight";
+private enum Tag raidSize = tag!"onyxia.raid_size";
 
 /// What the copy remembers of Onyxia's fight.
 @instance("instance_onyxias_lair")
@@ -58,7 +61,8 @@ struct OnyxiasLair
     {
         if (e.creature.entry == npcOnyxia)
             dragon = e.creature;
-        else if (e.creature.entry == npcOnyxiaWhelp && onyxia == EncounterState.inProgress)
+        else if ((e.creature.entry == npcOnyxiaWhelp || (isWotlk && e.creature.entry == npcOnyxianLairGuard))
+            && onyxia == EncounterState.inProgress)
             pendingWhelps ~= e.creature;
     }
 
@@ -101,7 +105,14 @@ struct OnyxiasLair
             copy.checkpoint();
         }
         if (onyxia == EncounterState.done)
+        {
             copy.log("Onyxia is slain");
+            static if (isWotlk)
+            {
+                copy.completeEncounter(0);
+                copy.bindPlayers();
+            }
+        }
     }
 
     private void checkpointFight(ref InstanceContext copy, EntityRef boss)
@@ -117,6 +128,8 @@ struct OnyxiasLair
     {
         if (e.id == OnyxiaData.onyxia)
             copy.answer(inAir ? OnyxiaData.liftoff : onyxia);
+        else if (e.id == raidSize)
+            copy.answer(copy.difficulty);
     }
 }
 
@@ -142,8 +155,8 @@ struct Onyxia
     {
         wingBuffet = 18500,
         flameBreath = 18435,
-        cleave = 19983,
-        tailSweep = 15847,
+        cleave = isWotlk ? 68868 : 19983,
+        tailSweep = isWotlk ? 68867 : 15847,
         knockAway = 19633,
         fireball = 18392,
         dragonHover = 18430,
@@ -192,7 +205,7 @@ struct Onyxia
     enum Step : ubyte
     {
         checkInLair, bellowingRoar, flameBreath, cleave, tailSweep, wingBuffet, knockAway, fireball,
-        movement, summonWhelps, transition, breathMove, saveFight,
+        movement, summonWhelps, transition, breathMove, saveFight, summonLairGuard,
     }
 
     Schedule!(Step, 16) steps;
@@ -232,8 +245,11 @@ struct Onyxia
     {
         steps.clear();
         me.flying(false);
-        me.removeAura(me.self, pacifySelf);
-        me.removeAura(me.self, dragonHover);
+        static if (!isWotlk)
+        {
+            me.removeAura(me.self, pacifySelf);
+            me.removeAura(me.self, dragonHover);
+        }
     }
 
     void on(ref CreatureContext me, const ref EnteredCombat e)
@@ -282,10 +298,13 @@ struct Onyxia
             phase = Phase.breathPost;
             me.say(sayPhase3);
             steps.cancel(Step.summonWhelps);
+            static if (isWotlk)
+                steps.cancel(Step.summonLairGuard);
             steps.cancel(Step.fireball);
             steps.cancel(Step.movement);
             steps.cancel(Step.breathMove);
-            me.removeAura(me.self, dragonHover);
+            static if (!isWotlk)
+                me.removeAura(me.self, dragonHover);
             me.moveNow(landAt, pointLand);
             steps.after(Step.saveFight, 0.msecs);
         }
@@ -300,7 +319,8 @@ struct Onyxia
         case pointLand:
             me.emote(293); // EMOTE_ONESHOT_LAND
             me.flying(false);
-            me.removeAura(me.self, pacifySelf);
+            static if (!isWotlk)
+                me.removeAura(me.self, pacifySelf);
             steps.after(Step.transition, 2.seconds);
             me.signalDungeon(saveFight);
             return;
@@ -311,13 +331,17 @@ struct Onyxia
             break;
         case pointInitNorth:
             phase = Phase.breath;
-            me.castSelf(dragonHover, true);
-            me.castSelf(pacifySelf, true);
+            static if (!isWotlk)
+            {
+                me.castSelf(dragonHover, true);
+                me.castSelf(pacifySelf, true);
+            }
             steps.after(Step.fireball, 0.msecs);
             steps.after(Step.movement, 25.seconds);
             break;
         default:
-            me.castSelf(dragonHover, true);
+            static if (!isWotlk)
+                me.castSelf(dragonHover, true);
             break;
         }
         if (const middle = me.creatureNearby(npcOnyxiaTrigger, 200))
@@ -325,34 +349,42 @@ struct Onyxia
         me.signalDungeon(saveFight);
     }
 
+    private void transitionPhase(ref CreatureContext me)
+    {
+        if (phase == Phase.toLiftoff)
+        {
+            phase = Phase.breathPre;
+            steps.after(Step.summonWhelps, 3.seconds);
+            static if (isWotlk)
+            {
+                whelpsPerWave = (me.askDungeon(raidSize) & 1) ? 40 : 20;
+                steps.every(Step.summonLairGuard, 15.seconds, 30.seconds);
+            }
+            me.moveNow(spots[north].at, pointInitNorth);
+            me.signalDungeon(OnyxiaData.onyxia, OnyxiaData.liftoff);
+        }
+        else if (phase == Phase.breathPost)
+        {
+            phase = Phase.end;
+            me.combatMovement(on: true);
+            me.melee(on: true);
+            if (const victim = me.selectTarget(Pick.topThreat))
+                me.attack(victim);
+            steps.after(Step.bellowingRoar, 0.msecs);
+            steps.after(Step.flameBreath, between(me, 10_000, 20_000));
+            steps.after(Step.cleave, between(me, 2000, 5000));
+            steps.after(Step.tailSweep, between(me, 15_000, 20_000));
+            steps.after(Step.knockAway, between(me, 10_000, 20_000));
+            steps.after(Step.checkInLair, 3.seconds);
+            me.signalDungeon(OnyxiaData.onyxia, EncounterState.inProgress);
+        }
+    }
+
     void on(ref CreatureContext me, Step step)
     {
         final switch (step)
         {
-        case Step.transition:
-            if (phase == Phase.toLiftoff)
-            {
-                phase = Phase.breathPre;
-                steps.after(Step.summonWhelps, 3.seconds);
-                me.moveNow(spots[north].at, pointInitNorth);
-                me.signalDungeon(OnyxiaData.onyxia, OnyxiaData.liftoff);
-            }
-            else if (phase == Phase.breathPost)
-            {
-                phase = Phase.end;
-                me.combatMovement(true);
-                me.melee(true);
-                if (const victim = me.selectTarget(Pick.topThreat))
-                    me.attack(victim);
-                steps.after(Step.bellowingRoar, 0.msecs);
-                steps.after(Step.flameBreath, between(me, 10_000, 20_000));
-                steps.after(Step.cleave, between(me, 2000, 5000));
-                steps.after(Step.tailSweep, between(me, 15_000, 20_000));
-                steps.after(Step.knockAway, between(me, 10_000, 20_000));
-                steps.after(Step.checkInLair, 3.seconds);
-                me.signalDungeon(OnyxiaData.onyxia, EncounterState.inProgress);
-            }
-            break;
+        case Step.transition: transitionPhase(me); break;
         case Step.checkInLair:
             if (me.casting)
             {
@@ -429,7 +461,8 @@ struct Onyxia
                 break;
             }
             steps.after(step, between(me, 15_000, 25_000));
-            me.removeAura(me.self, dragonHover);
+            static if (!isWotlk)
+                me.removeAura(me.self, dragonHover);
             me.moveNow(spots[movePoint].at, movePoint);
             break;
         case Step.breathMove:
@@ -440,6 +473,14 @@ struct Onyxia
             summonWhelps(me);
             me.signalDungeon(saveFight);
             break;
+        case Step.summonLairGuard:
+            static if (isWotlk)
+            {
+                enum entrance = Location(-145.95f, -212.83f, -68.66f);
+                if (me.summon(npcOnyxianLairGuard, entrance, 3000, me.selectTarget(Pick.topThreat)))
+                    me.signalDungeon(saveFight);
+            }
+            break;
         case Step.saveFight:
             // Damaged is raised before health changes. Save the new phase after the hit is applied.
             me.signalDungeon(saveFight);
@@ -449,7 +490,7 @@ struct Onyxia
 
     void on(ref CreatureContext me, const ref SummonedDied e)
     {
-        if (e.summoned.entry == npcOnyxiaWhelp)
+        if (e.summoned.entry == npcOnyxiaWhelp || (isWotlk && e.summoned.entry == npcOnyxianLairGuard))
             me.signalDungeon(saveFight);
     }
 
@@ -458,17 +499,46 @@ struct Onyxia
     {
         if (whelpsSummoned >= whelpsPerWave)
         {
-            const pause = 90_000 - whelpsPerWave * (firstWaveDone ? 3000 : 1750);
-            steps.after(Step.summonWhelps, (pause > 0 ? pause : 1000).msecs);
+            static if (isWotlk)
+                steps.after(Step.summonWhelps, 90.seconds);
+            else
+            {
+                const pause = 90_000 - whelpsPerWave * (firstWaveDone ? 3000 : 1750);
+                steps.after(Step.summonWhelps, (pause > 0 ? pause : 1000).msecs);
+                whelpsPerWave = cast(ubyte)(4 + me.random(7));
+            }
             firstWaveDone = true;
-            whelpsPerWave = cast(ubyte)(4 + me.random(7));
             whelpsSummoned = 0;
             return;
         }
         foreach (nest; whelpNests)
             if (me.summon(npcOnyxiaWhelp, nest, 3000, me.selectTarget(Pick.topThreat)))
                 ++whelpsSummoned;
-        steps.after(Step.summonWhelps, firstWaveDone ? between(me, 2000, 4000) : between(me, 1000, 2500));
+        steps.after(Step.summonWhelps, isWotlk ? 500.msecs : firstWaveDone
+            ? between(me, 2000, 4000) : between(me, 1000, 2500));
+    }
+}
+
+static if (isWotlk)
+{
+    @creature("npc_wrath_onyxian_lair_guard")
+    struct OnyxianLairGuard
+    {
+        enum Step : ubyte { ignite, nova }
+        Schedule!Step steps;
+        void on(ref CreatureContext me, const ref EnteredCombat e)
+        {
+            steps.every(Step.ignite, 5.seconds, 17.seconds);
+            steps.every(Step.nova, 10.seconds, 21.seconds);
+        }
+        void on(ref CreatureContext me, Step step)
+        {
+            if (step == Step.ignite)
+                me.castSelf(68_959);
+            else
+                me.castSelf(68_958);
+        }
+        void on(ref CreatureContext me, const ref Reset e) { steps.clear(); }
     }
 }
 
