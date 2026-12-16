@@ -417,10 +417,13 @@ final class PetState
  * `UpdateAttackPowerAndDamage`): 30% of the stamina, a demon's and the elemental's 30% of the intellect, 35% of the
  * armor, 40% of the resistances, a beast's 22% of the ranged attack power, a demon's 57% of the greater of the fire
  * and shadow damage.
+ *
+ * 3.3.5a's (TrinityCore 3.3.5 `Guardian::UpdateStats`): a beast takes 45% of the stamina, a demon 75%; a Death Knight's
+ * ghoul 30% of it, 70% of the strength and 22% of the attack power.
  */
 struct OwnerShare
 {
-    float stamina = 0, intellect = 0, armor = 0, attackPower = 0;
+    float strength = 0, stamina = 0, intellect = 0, armor = 0, attackPower = 0;
     float[6] resistances = 0; /// holy .. arcane
 }
 
@@ -431,6 +434,8 @@ struct OwnerStats
     float stamina = 0, intellect = 0, rangedAttackPower = 0;
     int[7] resistances; /// armor, then holy .. arcane
     int fireDamage, shadowDamage; /// its spell damage done of the school
+    float strength = 0, attackPower = 0;
+    int[2] ghoulBonus; /// 3.3.5a: percents more of both shares, and of the stats themselves (`summonstats.ghoulBonus`)
     int wildHuntStamina, wildHuntAttack; /// 3.3.5a: a beast's Wild Hunt's percents more of each (its `$s1`, `$s2`)
 }
 
@@ -439,13 +444,22 @@ OwnerShare ownerShare(PetType type, const ref OwnerStats o) pure nothrow @nogc @
 {
     import std.algorithm.comparison : max;
 
-    enum ubyte mage = 8, warlock = 9;
+    enum ubyte deathKnight = 6, mage = 8, warlock = 9;
+    enum float beastStamina = isWotlk ? 0.45f : 0.3f, demonStamina = isWotlk ? 0.75f : 0.3f;
     OwnerShare s;
+    if (type == PetType.summon && o.classId == deathKnight)
+    {
+        const more = 1 + o.ghoulBonus[0] / 100.0f, flat = o.ghoulBonus[1] / 100.0f;
+        s.strength = o.strength * (0.7f * more + flat);
+        s.stamina = o.stamina * (0.3f * more + flat);
+        s.attackPower = o.attackPower * 0.22f;
+        return s;
+    }
     const beast = type == PetType.hunter, demon = type == PetType.summon && o.classId == warlock;
     const elemental = type == PetType.summon && o.classId == mage;
     if (beast || demon)
     {
-        s.stamina = o.stamina * 0.3f;
+        s.stamina = o.stamina * (beast ? beastStamina : demonStamina);
         s.armor = o.resistances[0] * 0.35f;
         foreach (i; 0 .. 6)
             s.resistances[i] = o.resistances[i + 1] * 0.4f;
@@ -469,7 +483,7 @@ unittest
     OwnerStats hunter = {classId: 3, stamina: 300, rangedAttackPower: 1000};
     hunter.resistances[0] = 2000;
     const beast = ownerShare(PetType.hunter, hunter);
-    assert(isClose(beast.stamina, 90) && isClose(beast.armor, 700) && isClose(beast.attackPower, 220)
+    assert(isClose(beast.stamina, isWotlk ? 135 : 90) && isClose(beast.armor, 700) && isClose(beast.attackPower, 220)
         && beast.intellect == 0);
     OwnerStats warlock = {classId: 9, intellect: 200, fireDamage: 100, shadowDamage: 500};
     const demon = ownerShare(PetType.summon, warlock);
@@ -478,7 +492,7 @@ unittest
     hunter.wildHuntStamina = 40; // its second rank
     hunter.wildHuntAttack = 30;
     const wild = ownerShare(PetType.hunter, hunter);
-    assert(isClose(wild.stamina, 126) && isClose(wild.attackPower, 286));
+    assert(isClose(wild.stamina, isWotlk ? 189 : 126) && isClose(wild.attackPower, 286));
 }
 
 /// A `pet_levelstats` row.
@@ -488,6 +502,7 @@ struct PetLevelStats
     uint mana;
     uint armor;
     uint[5] stats; /// strength, agility, stamina, intellect, spirit
+    uint minDamage, maxDamage; /// 3.3.5a: a demon's blow, before its attack power's share (0: none recorded)
 }
 
 /// The stats a pet has at a level, without auras (`petStats`), or with them (`withAuras`).
@@ -504,6 +519,7 @@ struct PetStats
     float scale = 0; /// a hunter pet's size by its family and level; 0: its model's own
     float weaponMin = 0, weaponMax = 0; /// its weapon, before its attack power's share
     float apPerStrength = 2, apOffset = -20; /// its attack power by its strength
+    float swing = 1; /// how many fourteenths of its attack power a blow has (3.3.5a: its swing's seconds)
 }
 
 /**
@@ -567,7 +583,14 @@ PetStats petStats(PetType type, const ref CreatureTemplate t, uint level, const(
             weaponMin = mDmg - mDmg / 4;
             weaponMax = (mDmg - mDmg / 4) * 1.5f;
         }
+        if (levelStats.maxDamage)
+        {
+            weaponMin = levelStats.minDamage;
+            weaponMax = levelStats.maxDamage;
+        }
     }
+    static if (isWotlk)
+        s.swing = t.meleeBaseAttackTime / 1000.0f;
     if (t.entry == imp)
     {
         s.apPerStrength = 1;
@@ -585,8 +608,8 @@ PetStats petStats(PetType type, const ref CreatureTemplate t, uint level, const(
 private void setDamage(ref PetStats s, float ap) pure nothrow @nogc @safe
 {
     s.attackPower = cast(int) ap;
-    s.minDamage = s.weaponMin + ap / 14;
-    s.maxDamage = s.weaponMax + ap / 14;
+    s.minDamage = s.weaponMin + ap / 14 * s.swing;
+    s.maxDamage = s.weaponMax + ap / 14 * s.swing;
     if (s.minDamage < 0)
         s.minDamage = 0;
     if (s.maxDamage < s.minDamage)
@@ -617,7 +640,7 @@ PetStats withAuras(A)(const PetStats base, const ref A auras, const OwnerShare s
         float v = base.stats[i] + auras.totalByMisc(AuraType.modStat, i) + auras.totalByMisc(AuraType.modStat, -1);
         v *= 1 + (auras.totalByMisc(AuraType.modPercentStat, i) + auras.totalByMisc(AuraType.modPercentStat, -1)) / 100.0f;
         v *= auras.multiplier(AuraType.modTotalStatPercentage, (int m) => m == i || m == -1);
-        v += i == 2 ? share.stamina : i == 3 ? share.intellect : 0; // (its owner's, after its own percentages)
+        v += i == 0 ? share.strength : i == 2 ? share.stamina : i == 3 ? share.intellect : 0; // (its owner's, after its own percentages)
         stats[i] = v > 0 ? v : 0;
         s.stats[i] = cast(uint) stats[i];
     }
@@ -716,11 +739,18 @@ struct PetData
         return 0;
     }
 
-    /// The stats of entry `entry` at `level`; null if there are none.
+    /// The stats of entry `entry` at `level`; null if there are none. (3.3.5a: the nearest below, for a creature the
+    /// data knows to 70 only.)
     const(PetLevelStats)* statsFor(uint entry, uint level) const
     {
         if (auto byLevel = entry in levelStats)
-            return level in *byLevel;
+            for (uint at = level; at; --at)
+            {
+                if (auto found = at in *byLevel)
+                    return found;
+                if (!isWotlk)
+                    break;
+            }
         return null;
     }
 
@@ -737,7 +767,8 @@ struct PetData
     static PetData load(Db)(Db world)
     {
         PetData d;
-        foreach (row; world.query!"SELECT creature_def_id, level, health, mana, armor, strength, agility, stamina, intellect, spirit FROM pet_level_stats"())
+        foreach (row; world.query!("SELECT creature_def_id, level, health, mana, armor, strength, agility, stamina, "
+            ~ "intellect, spirit, min_damage, max_damage FROM pet_level_stats")())
         {
             PetLevelStats s;
             s.health = row.get!uint(2);
@@ -745,6 +776,8 @@ struct PetData
             s.armor = row.get!uint(4);
             foreach (i; 0 .. 5)
                 s.stats[i] = row.get!uint(5 + i);
+            s.minDamage = row.get!uint(10);
+            s.maxDamage = row.get!uint(11);
             d.levelStats.require(row.get!uint(0), null)[row.get!uint(1)] = s;
         }
         foreach (row; world.query!"SELECT creature_def_id, spell_1, spell_2, spell_3, spell_4 FROM pet_create_spell"())

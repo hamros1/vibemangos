@@ -206,6 +206,11 @@ TABLES = [
         dict(name='base_melee_attack_power', sql='float', key=False, default='0', null=False, src=['BaseMeleeAttackPower']),
         dict(name='base_ranged_attack_power', sql='float', key=False, default='0', null=False, src=['BaseRangedAttackPower']),
         dict(name='base_armor', sql='mediumint(8) unsigned', key=False, default='0', null=False, src=['BaseArmor']),
+        # 3.3.5a's own: Wrath of the Lich King's creatures'.
+        dict(name='base_health_expansion_2', sql='mediumint(8) unsigned', key=False, default='0', null=False,
+             src=['BaseHealthExp2'], since=30),
+        dict(name='base_damage_expansion_2', sql='float', key=False, default='0', null=False, src=['BaseDamageExp2'],
+             since=30),
     ]),
     dict(name='creature_def', upstream='creature_template', columns=[
         dict(name='id', sql='mediumint(8) unsigned', key=True, default='0', null=False, src=['Entry']),
@@ -973,6 +978,11 @@ TABLES = [
         dict(name='stamina', sql='smallint(5) unsigned', key=False, default=None, null=False, src=['sta']),
         dict(name='intellect', sql='smallint(5) unsigned', key=False, default=None, null=False, src=['inte']),
         dict(name='spirit', sql='smallint(5) unsigned', key=False, default=None, null=False, src=['spi']),
+        # 3.3.5a: a demon's blow, before its attack power's share (TrinityCore's `min_dmg`, `max_dmg`).
+        dict(name='min_damage', sql='smallint(5) unsigned', key=False, default='0', null=False, src=['min_dmg'],
+             since=30),
+        dict(name='max_damage', sql='smallint(5) unsigned', key=False, default='0', null=False, src=['max_dmg'],
+             since=30),
     ]),
     dict(name='pet_name_part', upstream='pet_name_generation', columns=[
         dict(name='id', sql='int(11)', key=True, default=None, null=False, src=['id']),

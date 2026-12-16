@@ -305,6 +305,8 @@ struct CreatureClassStats
     float baseArmor = 0;
     uint baseHealthExp1;        /// 2.4.3: `BaseHealthExp1`, The Burning Crusade's
     float baseDamageExp1 = 0;   /// 2.4.3: `BaseDamageExp1`
+    uint baseHealthExp2;        /// 3.3.5a: Wrath of the Lich King's
+    float baseDamageExp2 = 0;   /// ditto
 }
 
 /**

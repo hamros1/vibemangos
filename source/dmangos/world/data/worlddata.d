@@ -1161,11 +1161,12 @@ final class WorldData
     {
         foreach (row; world.query!("SELECT level, class, base_health_expansion_0, base_mana, base_damage_expansion_0, "
             ~ "base_melee_attack_power, base_ranged_attack_power, base_armor, "
-            ~ (isTbc ? "base_health_expansion_1, base_damage_expansion_1" : "0, 0")
+            ~ (isTbc ? "base_health_expansion_1, base_damage_expansion_1, " : "0, 0, ")
+            ~ (isWotlk ? "base_health_expansion_2, base_damage_expansion_2" : "0, 0")
             ~ " FROM creature_class_level_stats")())
             creatureClassStats[classStatsKey(row.get!uint(0), row.get!uint(1))] = CreatureClassStats(row.get!uint(2),
                 row.get!uint(3), row.get!float(4), row.get!float(5), row.get!float(6), row.get!float(7),
-                row.get!uint(8), row.get!float(9));
+                row.get!uint(8), row.get!float(9), row.get!uint(10), row.get!float(11));
     }
 
     /**

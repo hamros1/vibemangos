@@ -279,6 +279,12 @@ final class Guardians
             return null;
         if (level != g.values.level)
             setCreatureLevel(g, level);
+        static if (isWotlk)
+        {
+            import dmangos.world.creatures.summonstats : scaleGuardian;
+
+            scaleGuardian(g, me, level);
+        }
         ref v = g.values;
         const faction = me.state.values.factionTemplate;
         v.setFactionTemplate(faction);

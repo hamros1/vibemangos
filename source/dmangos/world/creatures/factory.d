@@ -15,7 +15,7 @@ import dmangos.world.creatures.lore : CreatureLore;
 import dmangos.world.data.clientdata : ClientData;
 import dmangos.world.data.worlddata : EventCreature, SpawnDataTemplate, WorldData;
 import dmangos.world.events.gameevents : EventCalendar;
-import dmangos.clientversion : isTbc;
+import dmangos.clientversion : isTbc, isWotlk;
 
 /// See the module documentation.
 final class CreatureFactory
@@ -136,6 +136,11 @@ final class CreatureFactory
                     parts.classStats.baseHealth = stats.baseHealthExp1;
                     parts.classStats.baseDamage = stats.baseDamageExp1;
                 }
+                if (isWotlk && t.expansion == 2)
+                {
+                    parts.classStats.baseHealth = stats.baseHealthExp2;
+                    parts.classStats.baseDamage = stats.baseDamageExp2;
+                }
                 parts.hasClassStats = t.expansion >= 0 && parts.classStats.baseHealth != 0
                     && parts.classStats.baseDamage > 0.1f;
             }
@@ -184,7 +189,33 @@ final class CreatureFactory
         creature.values.setLevel(level);
         auto parts = creatureParts(*t, creature.spawn.guid, display, level, t.equipmentTemplateId);
         creature.changeEntry(t, display, parts, client);
+        static if (isWotlk)
+            if (parts.hasClassStats && t.healthMultiplier < 0 && (level < t.minLevel || level > t.maxLevel))
+                scaleTo(creature, parts, display, level < t.minLevel ? t.minLevel : t.maxLevel);
         creature.values.setHealth(creature.values.maxHealth);
+    }
+
+    /// 3.3.5a: a creature whose template has the numbers of its own level `from` alone (its multipliers unused), at
+    /// another level: as much more as its class has there.
+    private void scaleTo(Creature creature, const ref CreatureParts there, uint display, uint from)
+    {
+        const t = creature.template_;
+        const here = creatureParts(*t, creature.spawn.guid, display, from, t.equipmentTemplateId);
+        if (!here.hasClassStats)
+            return;
+        static float ratio(float of, float by) { return of > 0 && by > 0 ? of / by : 1; }
+        auto v = &creature.values;
+        const health = ratio(there.classStats.baseHealth, here.classStats.baseHealth),
+            damage = ratio(there.classStats.baseDamage, here.classStats.baseDamage),
+            power = ratio(there.classStats.baseMeleeAttackPower, here.classStats.baseMeleeAttackPower),
+            mana = ratio(there.classStats.baseMana, here.classStats.baseMana),
+            armor = ratio(there.classStats.baseArmor, here.classStats.baseArmor);
+        v.setMaxHealth(cast(uint)(v.maxHealth * health + 0.5f));
+        v.setMaxPower(0, cast(uint)(v.maxPower(0) * mana + 0.5f));
+        v.setPower(0, v.maxPower(0));
+        v.setArmor(cast(uint)(v.armor * armor));
+        const blows = v.mainHandBlows;
+        v.setMainHand(cast(int)(v.attackPower * power), [blows[0] * damage, blows[1] * damage]);
     }
 
     /// The `creature_spawn_data_template` row spawn `guid` is bound to, if any.

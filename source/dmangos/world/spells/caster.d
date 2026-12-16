@@ -27,7 +27,7 @@ import dmangos.world.spells.classspells : CustomValues;
 import dmangos.world.spells.ids : DamageClass;
 import dmangos.world.spells : SpellInfo;
 import dmangos.world.combat.unit : UnitKind, UnitRef;
-import dmangos.clientversion : isWotlk;
+import dmangos.clientversion : isTbc, isWotlk;
 import dmangos.protocol.packet : Packet;
 
 /// See the module documentation.
@@ -302,7 +302,16 @@ struct Caster
         {
         case UnitKind.none: return 0;
         case UnitKind.player: return character.spells.spellPower(schoolMask);
-        case UnitKind.creature: return creature.auras.totalByMiscMask(AuraType.modDamageDone, cast(int) schoolMask);
+        case UnitKind.creature:
+            const own = creature.auras.totalByMiscMask(AuraType.modDamageDone, cast(int) schoolMask);
+            static if (isTbc)
+            {
+                import dmangos.world.creatures.summonstats : ownerSpellPower;
+
+                if (creature.petOwner || creature.guardianOwner)
+                    return own + ownerSpellPower(creature, summoner(), schoolMask);
+            }
+            return own;
         }
     }
 
@@ -606,18 +615,20 @@ struct Caster
      */
     Character modOwner()
     {
-        final switch (kind)
-        {
-        case UnitKind.none:
+        return kind == UnitKind.creature ? playerOf(creature.petOwner ? creature.petOwner : creature.totemOwner) : character;
+    }
+
+    /// Whose pet, totem or guardian it is, if that player is here.
+    private Character summoner()
+    {
+        return playerOf(creature.petOwner ? creature.petOwner : creature.guardianOwner);
+    }
+
+    private Character playerOf(ulong owner)
+    {
+        if (!owner)
             return null;
-        case UnitKind.player:
-            return character;
-        case UnitKind.creature:
-            const owner = creature.petOwner ? creature.petOwner : creature.totemOwner;
-            if (!owner)
-                return null;
-            auto unit = map.unit(owner);
-            return unit.kind == UnitKind.player && unit.session.state !is null ? unit.session : null;
-        }
+        auto unit = map.unit(owner);
+        return unit.kind == UnitKind.player && unit.session.state !is null ? unit.session : null;
     }
 }

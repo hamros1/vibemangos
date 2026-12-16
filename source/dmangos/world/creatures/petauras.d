@@ -291,11 +291,19 @@ final class PetAuras
             o.stamina = stats.stats[2];
             o.intellect = stats.stats[3];
             o.rangedAttackPower = stats.rangedAttackPower;
+            o.strength = stats.stats[0];
+            o.attackPower = stats.attackPower;
             o.resistances = stats.resistances;
             o.fireDamage = cast(int) v.get!PLAYER_FIELD_MOD_DAMAGE_DONE_POS(fire)
                 - cast(int) v.get!PLAYER_FIELD_MOD_DAMAGE_DONE_NEG(fire);
             o.shadowDamage = cast(int) v.get!PLAYER_FIELD_MOD_DAMAGE_DONE_POS(shadow)
                 - cast(int) v.get!PLAYER_FIELD_MOD_DAMAGE_DONE_NEG(shadow);
+            static if (isWotlk)
+            {
+                import dmangos.world.creatures.summonstats : ghoulBonus;
+
+                o.ghoulBonus = ghoulBonus(me);
+            }
             static if (isWotlk) // (Wild Hunt's ranks, the pet's talent: 62758, 62762)
                 foreach (rank; [62_758u, 62_762u])
                     if (pet.petData.knows(rank))

@@ -476,6 +476,32 @@ struct UpdateValues
         return get!UNIT_FIELD_TARGET;
     }
 
+    /// The unit's attack power, without what auras add.
+    @property int attackPower() const
+    {
+        return get!UNIT_FIELD_ATTACK_POWER;
+    }
+
+    /// The least and the most of the unit's main hand blows, and the seconds between them.
+    @property float[2] mainHandBlows() const
+    {
+        return [get!UNIT_FIELD_MINDAMAGE, get!UNIT_FIELD_MAXDAMAGE];
+    }
+
+    /// ditto
+    @property float mainHandSeconds() const
+    {
+        return get!UNIT_FIELD_BASEATTACKTIME(0) / 1000.0f;
+    }
+
+    /// The unit's attack power and main hand blows.
+    void setMainHand(int power, const float[2] blows)
+    {
+        set!UNIT_FIELD_ATTACK_POWER(power);
+        set!UNIT_FIELD_MINDAMAGE(blows[0]);
+        set!UNIT_FIELD_MAXDAMAGE(blows[1]);
+    }
+
     /// `more` on each of the unit's main hand blows (`UNIT_FIELD_MINDAMAGE`, `_MAXDAMAGE`), by its swing's time.
     void addMainHandBlows(float delegate(uint swingMs) more)
     {
