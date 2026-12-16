@@ -81,11 +81,24 @@ struct Siege
 
     GameObject object(uint entry)
     {
+        return object(entry, Position.init);
+    }
+
+    /// The nearest of `entry` to `at`.
+    GameObject object(uint entry, Position at)
+    {
         GameObject found;
+        float near = float.max;
         map.forEachObject((MapObject o) {
             auto go = cast(GameObject) o;
-            if (go !is null && go.spawn.entry == entry)
+            if (go is null || go.spawn.entry != entry)
+                return;
+            const d = (go.position.x - at.x) ^^ 2 + (go.position.y - at.y) ^^ 2;
+            if (d < near)
+            {
+                near = d;
                 found = go;
+            }
         });
         return found;
     }
@@ -105,7 +118,7 @@ struct Siege
     void use(ubyte side, uint entry, Position near)
     {
         move(side, near);
-        auto go = object(entry);
+        auto go = object(entry, near);
         assert(go !is null, format!"no object %s"(entry));
         who(side).objects.use(go);
         settle(side);
