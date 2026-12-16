@@ -10,6 +10,7 @@ static if (isWotlk)
 
     private enum uint viper = 29_680, constrictor = 29_713, snake = 29_742, spirit = 29_791;
     private enum uint grip = 55_093, wrapped = 55_126, transformation = 55_098, frozen = 16_245;
+    private enum uint mojoFrenzy = 55_163;
     private enum uint rhino = 55_297, impaled = 54_958;
     private enum Tag mergeOnly = tag!"gundrak.first_elemental", merge = tag!"gundrak.elemental_merge";
     private immutable Location[3] snakeHoles = [Location(1783.81, 646.64, 133.95, 3.72),
@@ -120,7 +121,7 @@ static if (isWotlk)
         void on(ref CreatureContext me, const ref EnteredCombat e)
         {
             me.zoneCombat();
-            me.castSelf(55_163, triggered: true);
+            me.castSelf(mojoFrenzy, triggered: true);
             steps.every(Step.stab, 4.seconds, 8.seconds);
             steps.every(Step.tremor, 9.seconds, 13.seconds);
             steps.every(Step.shout, 14.seconds, 19.seconds);
@@ -157,7 +158,26 @@ static if (isWotlk)
             steps.clear();
             mammoth = false;
             me.removeAura(me.self, transformation);
-            me.removeAura(me.self, 55_163);
+            me.removeAura(me.self, mojoFrenzy);
+        }
+    }
+
+    /// Moorabi's Mojo Frenzy "increases the casting speed proportionally with the amount of damage taken": four
+    /// hundredths faster for each hundredth of his health gone, so his Transformation is ever harder to interrupt.
+    @spell("spell_wrath_moorabi_mojo_frenzy") @spellIds(mojoFrenzy)
+    struct MojoFrenzy
+    {
+        enum uint castSpeed = 55_096, perHundredth = 4;
+
+        void on(ref SpellContext s, const ref AuraTicked e)
+        {
+            s.consume();
+            const whole = s.maxHealth(e.target);
+            if (!whole)
+                return;
+            const lost = 100 - cast(int) (ulong(s.health(e.target)) * 100 / whole);
+            if (lost)
+                s.castCustom(e.target, castSpeed, e.target, [lost * perHundredth, 0, 0]);
         }
     }
 

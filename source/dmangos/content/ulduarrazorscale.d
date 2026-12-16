@@ -303,7 +303,7 @@ static if (isWotlk)
             me.flying(on: false);
             me.castSelf(stun, triggered: true);
             steps.after(Step.breath, 30.seconds);
-            steps.after(Step.buffet, 32.seconds);
+            steps.after(Step.buffet, 33.seconds);
             steps.after(Step.lift, 35.seconds);
         }
 
@@ -346,9 +346,9 @@ static if (isWotlk)
                 break;
             case Step.breath:
                 me.removeAura(me.self, stun);
-                me.castSelf(largeRaid ? flameBreathLarge : flameBreath, triggered: true);
+                me.castSelf(largeRaid ? flameBreathLarge : flameBreath);
                 break;
-            case Step.buffet: me.castSelf(wingBuffet, triggered: true); break;
+            case Step.buffet: me.castSelf(wingBuffet); break;
             case Step.lift: takeFlight(me); break;
             case Step.fuse: me.castSpell(fuseArmor, me.victim, triggered: true); break;
             case Step.firebolt: me.castSelf(firebolt, triggered: true); break;

@@ -18,6 +18,9 @@ static if (isWotlk)
     private enum uint sheath = 62_276, hammer = 62_042, deafening = 62_470, dominion = 62_507, weakened = 62_565;
     private enum uint strike = 62_130, charge = 62_279, overload = 62_392, blast = 64_972;
     private enum uint[2] lightning = [62_131, 64_390];
+    private enum uint thunderOrb = 33_378, pillarOfLightning = 62_976, lightningRelease = 62_466;
+    private enum uint[2] berserk = [62_560, 62_555]; // on the balcony, all his allies too; in the arena
+    private enum uint ringGuard = 32_874, honorGuard = 32_875, corridorAcolyte = 33_110;
     private immutable Location arena = Location(2134.9f, -263.7f, 419.84f, 1.57f);
     private immutable Location balcony = Location(2148.3f, -297.8f, 438.33f, 2.69f);
     private immutable Location[6] opening = [
@@ -33,6 +36,7 @@ static if (isWotlk)
     immutable SpellRule[] spellRules = [
         SpellRule(hammer, explicitTargetEffects: 0b111),
         SpellRule(deafening, pulsesOnCreature: true),
+        SpellRule(pillarOfLightning, pulsesOnCreature: true, explicitTargetEffects: 1),
     ];
 
     @creature("boss_wrath_thorim")
@@ -40,10 +44,10 @@ static if (isWotlk)
     {
         enum Phase : ubyte { idle, opening, gauntlet, arena, finished }
         enum Step : ubyte { watch, wave, hammer, pillar, sifChannel, hardExpired, jump, strike, chain, charge,
-            berserk, victory, leave }
+            release, berserk, victory, leave }
         Schedule!Step steps;
         Phase phase;
-        EntityRef sif, challenger;
+        EntityRef sif, challenger, chargedOrb;
         EntityRef[] starters, waves;
         ubyte mode;
         bool hard;
@@ -131,7 +135,57 @@ static if (isWotlk)
                 me.signal(sif, helpSif);
             steps.every(Step.strike, 15.seconds, 20.seconds);
             steps.every(Step.chain, 10.seconds, 8.seconds);
-            steps.every(Step.charge, 14.seconds, 14.seconds);
+            steps.every(Step.charge, 8.seconds, 16.seconds);
+        }
+
+        /// One of the orbs above the arena charges, its pillar of lightning to be seen for eight seconds: where the
+        /// lightning Thorim then draws from it will pass.
+        private void chargeOrb(ref CreatureContext me)
+        {
+            enum float above = 428; // the orbs up on the pillars; each has one at its foot
+
+            EntityRef[16] orbs;
+            EntityRef[16] upper, lower;
+            size_t high, low;
+            foreach (orb; orbs[0 .. me.creaturesNearby(thunderOrb, 90, orbs[])])
+            {
+                Location at;
+                if (!me.locationOf(orb, at))
+                    continue;
+                if (at.z > above)
+                    upper[high++] = orb;
+                else
+                    lower[low++] = orb;
+            }
+            if (!high)
+                return;
+            chargedOrb = upper[me.random(cast(uint) high)];
+            Location top;
+            EntityRef foot;
+            float nearest = float.max;
+            if (me.locationOf(chargedOrb, top))
+                foreach (orb; lower[0 .. low])
+                {
+                    Location at;
+                    if (me.locationOf(orb, at) && at.distanceSq2d(top) < nearest)
+                    {
+                        nearest = at.distanceSq2d(top);
+                        foot = orb;
+                    }
+                }
+            if (foot)
+                me.castAs(chargedOrb, pillarOfLightning, foot, triggered: true);
+            steps.after(Step.release, 8.seconds);
+        }
+
+        private void releaseLightning(ref CreatureContext me)
+        {
+            if (!me.alive(chargedOrb))
+                return;
+            me.interrupt();
+            me.face(chargedOrb);
+            me.castSpell(lightningRelease, chargedOrb, triggered: true);
+            me.castSelf(charge, triggered: true);
         }
 
         private void watchRaid(ref CreatureContext me)
@@ -220,9 +274,10 @@ static if (isWotlk)
                 if (const player = arenaTarget(me))
                     me.castSpell(lightning[mode], player);
                 break;
-            case Step.charge: me.castSelf(charge, triggered: true); break;
+            case Step.charge: chargeOrb(me); break;
+            case Step.release: releaseLightning(me); break;
             case Step.berserk:
-                me.castSelf(47_008, triggered: true);
+                me.castSelf(berserk[phase == Phase.arena], triggered: true);
                 if (phase == Phase.gauntlet)
                     me.castSelf(overload, triggered: true);
                 break;
@@ -268,82 +323,267 @@ static if (isWotlk)
         }
     }
 
-    @creature("npc_wrath_thorim_opening_combatant")
-    struct OpeningCombatant
+    /// Whom a soldier of the arena or the corridor casts at.
+    private enum Whom : ubyte { victim, self, ally }
+
+    private struct SoldierSkill
     {
-        enum Cast : ubyte { first, second }
+        uint spell;
+        Whom whom;
+        ubyte first, every; /// seconds
+    }
+
+    private struct SoldierKit
+    {
+        uint entry;
+        const(SoldierSkill)[] skills;
+    }
+
+    private immutable SoldierKit[] soldierKits = [
+        SoldierKit(behemoth, [SoldierSkill(62_315, Whom.victim, 4, 14), SoldierSkill(62_316, Whom.victim, 9, 12)]),
+        SoldierKit(32_907, [SoldierSkill(62_317, Whom.victim, 3, 6), SoldierSkill(62_444, Whom.victim, 7, 9),
+            SoldierSkill(64_978, Whom.victim, 5, 11)]),
+        SoldierKit(32_908, [SoldierSkill(62_317, Whom.victim, 3, 6), SoldierSkill(62_444, Whom.victim, 7, 9),
+            SoldierSkill(64_978, Whom.victim, 5, 11)]),
+        SoldierKit(32_883, [SoldierSkill(62_318, Whom.victim, 5, 13), SoldierSkill(16_496, Whom.victim, 2, 3)]),
+        SoldierKit(32_885, [SoldierSkill(62_318, Whom.victim, 5, 13), SoldierSkill(16_496, Whom.victim, 2, 3)]),
+        SoldierKit(acolyte, [SoldierSkill(62_333, Whom.ally, 4, 9), SoldierSkill(62_334, Whom.ally, 8, 12)]),
+        // the arena's waves
+        SoldierKit(32_876, [SoldierSkill(35_054, Whom.victim, 4, 9), SoldierSkill(33_500, Whom.self, 8, 14)]),
+        SoldierKit(32_877, [SoldierSkill(62_322, Whom.victim, 3, 7), SoldierSkill(62_320, Whom.self, 1, 250)]),
+        SoldierKit(32_878, [SoldierSkill(62_327, Whom.victim, 3, 5), SoldierSkill(62_321, Whom.self, 6, 35),
+            SoldierSkill(62_328, Whom.ally, 9, 12)]),
+        SoldierKit(32_904, [SoldierSkill(62_326, Whom.victim, 3, 10), SoldierSkill(38_313, Whom.victim, 6, 9)]),
+        // the corridor's guards
+        SoldierKit(ringGuard, [SoldierSkill(64_151, Whom.victim, 4, 10), SoldierSkill(62_331, Whom.victim, 8, 14)]),
+        SoldierKit(honorGuard, [SoldierSkill(42_724, Whom.victim, 3, 8), SoldierSkill(62_332, Whom.victim, 7, 14),
+            SoldierSkill(48_639, Whom.victim, 5, 12)]),
+        SoldierKit(corridorAcolyte, [SoldierSkill(62_333, Whom.ally, 4, 9), SoldierSkill(62_334, Whom.ally, 8, 12)]),
+    ];
+
+    /// The skills of one of Thorim's soldiers, as its entry's kit has them.
+    private mixin template Soldiering(Tag atDeath = Tag.init)
+    {
+        enum Cast : ubyte { first, second, third }
         Schedule!Cast casts;
+
+        private const(SoldierKit)* kit(ref CreatureContext me)
+        {
+            foreach (ref one; soldierKits)
+                if (one.entry == me.self.entry)
+                    return &one;
+            return null;
+        }
 
         void on(ref CreatureContext me, const ref EnteredCombat e)
         {
-            casts.every(Cast.first, 2.seconds, 7.seconds);
-            casts.every(Cast.second, 8.seconds, 11.seconds);
+            if (const own = kit(me))
+                foreach (i, skill; own.skills)
+                    if (skill.spell)
+                        casts.every(cast(Cast) i, skill.first.seconds, skill.every.seconds);
         }
 
         void on(ref CreatureContext me, Cast step)
         {
-            const entry = me.self.entry;
-            if (entry == behemoth)
-                me.castSelf(step == Cast.first ? 62_413 : 62_411);
-            else if (entry == acolyte)
-                me.castSelf(step == Cast.first ? 62_328 : 62_333);
-            else
-                me.castSpell(step == Cast.first ? 62_417 : 64_978);
-        }
-
-        void on(ref CreatureContext me, const ref Died e)
-        {
-            if (const boss = me.creatureNearby(thorimEntry, 110))
-                me.signal(boss, openingKilled);
-        }
-
-        void on(ref CreatureContext me, const ref Reset e) { casts.clear(); }
-    }
-
-    @creature("npc_wrath_thorim_arena_combatant")
-    struct ArenaCombatant
-    {
-        enum Cast : ubyte { attack }
-        Schedule!Cast casts;
-        void on(ref CreatureContext me, const ref EnteredCombat e) { casts.every(Cast.attack, 3.seconds, 7.seconds); }
-        void on(ref CreatureContext me, Cast step)
-        {
-            switch (me.self.entry)
+            const own = kit(me);
+            if (own is null || me.casting)
+                return;
+            const skill = own.skills[step];
+            final switch (skill.whom)
             {
-            case 32_876: me.castSpell(64_151); break;
-            case 32_877: me.castSelf(62_398); break;
-            case 32_878: me.castSpell(62_131); break;
-            case 33_110: me.castSelf(62_334); break;
-            default: me.castSpell(64_978); break;
+            case Whom.victim: me.castSpell(skill.spell); break;
+            case Whom.self: me.castSelf(skill.spell); break;
+            case Whom.ally: me.castSpell(skill.spell, mostWounded(me)); break;
             }
         }
+
+        private EntityRef mostWounded(ref CreatureContext me)
+        {
+            EntityRef chosen = me.self;
+            uint least = me.healthPercent;
+            EntityRef[12] near;
+            foreach (ref one; soldierKits)
+                foreach (friend; near[0 .. me.creaturesNearby(one.entry, 35, near[])])
+                    if (me.alive(friend) && me.healthPercentOf(friend) < least)
+                    {
+                        least = me.healthPercentOf(friend);
+                        chosen = friend;
+                    }
+            return chosen;
+        }
+
         void on(ref CreatureContext me, const ref Reset e) { casts.clear(); }
+
+        static if (atDeath != Tag.init)
+            void on(ref CreatureContext me, const ref Died e)
+            {
+                if (const boss = me.creatureNearby(thorimEntry, 110))
+                    me.signal(boss, atDeath);
+            }
     }
 
-    private mixin template CorridorGuard(uint support, uint offense)
+    @creature("npc_wrath_thorim_opening_combatant")
+    struct OpeningCombatant { mixin Soldiering!openingKilled; }
+
+    @creature("npc_wrath_thorim_arena_combatant")
+    struct ArenaCombatant { mixin Soldiering!(); }
+
+    private struct Post { uint entry; Location at; }
+
+    /// The guards that stand with the Runic Colossus, and with the Ancient Rune Giant.
+    private immutable Post[] colossusGuards = [
+        Post(ringGuard, Location(2218.38f, -297.50f, 412.18f, 1.03f)),
+        Post(ringGuard, Location(2235.07f, -297.98f, 412.18f, 1.61f)),
+        Post(ringGuard, Location(2235.26f, -338.34f, 412.18f, 1.59f)),
+        Post(ringGuard, Location(2217.69f, -337.39f, 412.18f, 1.24f)),
+        Post(corridorAcolyte, Location(2227.58f, -308.30f, 412.18f, 1.59f)),
+        Post(corridorAcolyte, Location(2227.47f, -345.37f, 412.18f, 1.57f)),
+    ];
+    private immutable Post[] giantGuards = [
+        Post(honorGuard, Location(2198.05f, -428.77f, 419.95f, 6.06f)),
+        Post(honorGuard, Location(2220.31f, -436.22f, 412.26f, 1.06f)),
+        Post(honorGuard, Location(2158.88f, -441.73f, 438.25f, 0.13f)),
+        Post(corridorAcolyte, Location(2198.29f, -436.92f, 419.95f, 0.26f)),
+        Post(corridorAcolyte, Location(2230.93f, -434.27f, 412.26f, 1.93f)),
+    ];
+
+    private mixin template CorridorGuard(alias posts)
     {
-        enum Cast : ubyte { defend, attack }
-        Schedule!Cast casts;
+        EntityRef[] company;
+
+        private void muster(ref CreatureContext me)
+        {
+            foreach (guard; company)
+                if (me.alive(guard))
+                    me.despawn(guard);
+            company = null;
+            foreach (post; posts)
+                if (const guard = me.summon(post.entry, post.at))
+                    company ~= guard;
+        }
+    }
+
+    /// The Runic Colossus: he smashes one side of the hall, then the other, until somebody reaches him.
+    @creature("npc_wrath_runic_colossus")
+    struct Colossus
+    {
+        enum Step : ubyte { hall, blast, barrier, smash, rush }
+        enum uint barrier = 62_338, smash = 62_339, rush = 62_613, hallBlast = 62_465;
+        enum uint[2] armRaised = [62_057, 62_058]; // right, left: five seconds' warning
+        enum uint[2] hallSide = [33_140, 33_141];
+        Schedule!Step steps;
+        ubyte side;
+        float reached = 0; // how far down the hall the blasts have come
+
+        mixin CorridorGuard!colossusGuards;
+
+        void on(ref CreatureContext me, const ref Spawned e) { standGuard(me); }
+        void on(ref CreatureContext me, const ref Reset e) { standGuard(me); }
+
+        private void standGuard(ref CreatureContext me)
+        {
+            steps.clear();
+            muster(me);
+            steps.every(Step.hall, 3.seconds, 9.seconds);
+        }
+
         void on(ref CreatureContext me, const ref EnteredCombat e)
         {
-            casts.every(Cast.defend, 9.seconds, 17.seconds);
-            casts.every(Cast.attack, 4.seconds, 13.seconds);
+            steps.clear();
+            me.interrupt();
+            me.zoneCombat();
+            steps.every(Step.barrier, 13.seconds, 40.seconds);
+            steps.every(Step.smash, 16.seconds, 17.seconds);
+            steps.every(Step.rush, 21.seconds, 20.seconds);
         }
-        void on(ref CreatureContext me, Cast step)
+
+        private bool hallEntered(ref CreatureContext me)
         {
-            if (step == Cast.defend)
-                me.castSelf(support);
-            else
-                me.castSpell(offense);
+            if (me.askDungeon(thorimState) != EncounterState.inProgress)
+                return false;
+            EntityRef[25] near;
+            foreach (player; near[0 .. me.playersNear(150, near[])])
+            {
+                Location at;
+                if (me.locationOf(player, at) && at.x > 2195 && at.y < -255 && at.z < 425)
+                    return true;
+            }
+            return false;
         }
-        void on(ref CreatureContext me, const ref Reset e) { casts.clear(); }
+
+        void on(ref CreatureContext me, Step step)
+        {
+            final switch (step)
+            {
+            case Step.hall:
+                if (!hallEntered(me))
+                    break;
+                side ^= 1;
+                reached = 0;
+                me.castSelf(armRaised[side]);
+                steps.every(Step.blast, 5.seconds, 400.msecs);
+                break;
+            case Step.blast: blastOn(me); break;
+            case Step.barrier: me.castSelf(barrier); break;
+            case Step.smash: me.castSpell(smash); break;
+            case Step.rush:
+                if (const player = me.selectTarget(Pick.random, PickFilter.player | PickFilter.notInMelee))
+                    me.castSpell(rush, player);
+                break;
+            }
+        }
+
+        /// The blasts run down the side he struck, away from him.
+        private void blastOn(ref CreatureContext me)
+        {
+            enum float stride = 13, hallLength = 145;
+
+            EntityRef[16] row;
+            foreach (bunny; row[0 .. me.creaturesNearby(hallSide[side], hallLength, row[])])
+            {
+                const away = me.distanceTo(bunny);
+                if (away > reached && away <= reached + stride)
+                    me.castAs(bunny, hallBlast, bunny, triggered: true);
+            }
+            reached += stride;
+            if (reached >= hallLength)
+                steps.cancel(Step.blast);
+        }
     }
 
-    @creature("npc_wrath_runic_colossus")
-    struct Colossus { mixin CorridorGuard!(62_338, 62_465); }
-
     @creature("npc_wrath_ancient_rune_giant")
-    struct Giant { mixin CorridorGuard!(62_321, 62_526); }
+    struct Giant
+    {
+        enum Step : ubyte { stomp, detonation }
+        enum uint fortification = 62_942, stomp = 62_411, detonation = 62_526;
+        Schedule!Step steps;
+
+        mixin CorridorGuard!giantGuards;
+
+        void on(ref CreatureContext me, const ref Spawned e) { muster(me); }
+
+        void on(ref CreatureContext me, const ref Reset e)
+        {
+            steps.clear();
+            muster(me);
+        }
+
+        void on(ref CreatureContext me, const ref EnteredCombat e)
+        {
+            me.zoneCombat();
+            me.castSelf(fortification, triggered: true);
+            steps.every(Step.stomp, 10.seconds, 11.seconds);
+            steps.every(Step.detonation, 25.seconds, 12.seconds);
+        }
+
+        void on(ref CreatureContext me, Step step)
+        {
+            if (step == Step.stomp)
+                me.castSelf(stomp);
+            else if (const player = me.selectTarget(Pick.random, PickFilter.player))
+                me.castSpell(detonation, player);
+        }
+    }
 
     @creature("boss_wrath_sif")
     struct Sif
@@ -379,11 +619,22 @@ static if (isWotlk)
             case Cast.bolt:
                 EntityRef[25] nearby;
                 const count = me.playersNear(40, nearby[]);
-                if (count)
-                    me.castSpell(mode ? 62_601 : 62_583, nearby[me.random(cast(uint)count)], triggered: true);
+                if (count && !me.casting)
+                    me.castSpell(mode ? 62_601 : 62_583, nearby[me.random(cast(uint)count)]);
                 break;
-            case Cast.volley: me.castSelf(mode ? 62_604 : 62_580, triggered: true); break;
-            case Cast.nova: me.castSelf(mode ? 62_605 : 62_597, triggered: true); break;
+            case Cast.volley:
+                me.interrupt();
+                me.castSelf(mode ? 62_604 : 62_580);
+                break;
+            case Cast.nova: // "Teleport near a random enemy", then the nova there
+                me.interrupt();
+                EntityRef[25] foes;
+                const foesNear = me.playersNear(60, foes[]);
+                Location beside;
+                if (foesNear && me.locationOf(foes[me.random(cast(uint) foesNear)], beside))
+                    me.teleport(beside);
+                me.castSelf(mode ? 62_605 : 62_597);
+                break;
             case Cast.storm: me.castSelf(mode ? 62_602 : 62_576, triggered: true); break;
             }
         }

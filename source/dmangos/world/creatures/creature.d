@@ -1285,7 +1285,7 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
         foreach (i; 0 .. 3)
             if (aura.effects & (1 << i))
                 ai.spellScriptEvent(aura.spell, AuraEnded(EntityRef(aura.caster), EntityRef(guid), cast(ubyte) i, expired,
-                    aura.scriptValue));
+                    aura.scriptValue, spent: aura.type(i) == AuraType.schoolAbsorb && aura.amount[i] <= 0));
     }
 
     /// An aura can expire before the caster's completion reaches this creature's owner.

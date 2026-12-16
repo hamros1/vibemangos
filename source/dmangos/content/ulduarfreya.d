@@ -22,6 +22,9 @@ static if (isWotlk)
     private enum uint[3] reduceAttunement = [62_524, 62_521, 62_525];
     private enum uint[2] touch = [62_528, 62_892], sunlight = [62_623, 62_872], tremor = [62_437, 62_859];
     private enum uint[2] fuse = [64_587, 64_650], roots = [62_438, 62_861];
+    private enum uint elderRoots = 62_283, drainedOfPower = 62_467;
+    private enum uint flux = 62_239, changeFlux = 62_262, solarFlare = 62_240, photosynthesis = 62_209;
+    private enum uint[2] rootsSummon = [65_158, 65_160];
 
     immutable SpellRule[] spellRules = [
         SpellRule(sunlight[0], explicitTargetEffects: 1), SpellRule(sunlight[1], explicitTargetEffects: 1),
@@ -29,6 +32,7 @@ static if (isWotlk)
         SpellRule(fuse[0], pulsesOnCreature: true), SpellRule(fuse[1], pulsesOnCreature: true),
         SpellRule(62_521, explicitTargetEffects: 1), SpellRule(62_524, explicitTargetEffects: 1),
         SpellRule(62_525, explicitTargetEffects: 1),
+        SpellRule(rootsSummon[0], summonsWildCreature: true), SpellRule(rootsSummon[1], summonsWildCreature: true),
     ];
 
     @creature("boss_wrath_freya")
@@ -68,6 +72,7 @@ static if (isWotlk)
             foreach (i, spell; essence)
                 if (elderMask & (1u << i))
                     me.castSelf(spell, triggered: true);
+            drainElders(me, lent: true);
             chooseOrder(me);
             me.zoneCombat();
             steps.every(Step.wave, 10.seconds, 60.seconds);
@@ -80,6 +85,19 @@ static if (isWotlk)
             if (elderMask & 4)
                 steps.every(Step.roots, 19.seconds, 24.seconds);
             steps.after(Step.berserk, 600.seconds);
+        }
+
+        /// The elders that lend her their essence stand drained while she fights.
+        private void drainElders(ref CreatureContext me, bool lent)
+        {
+            foreach (entry; elders)
+                if (const elder = me.creatureNearby(entry, 250))
+                {
+                    if (lent)
+                        me.castAs(elder, drainedOfPower, elder, triggered: true);
+                    else
+                        me.removeAura(elder, drainedOfPower);
+                }
         }
 
         private void chooseOrder(ref CreatureContext me)
@@ -270,6 +288,7 @@ static if (isWotlk)
                 return;
             steps.clear();
             clearWave(me);
+            drainElders(me, lent: false);
             foreach (spell; essence)
                 me.removeAura(me.self, spell);
             me.removeAura(me.self, attuned);
@@ -351,7 +370,7 @@ static if (isWotlk)
         alias on = common.on;
         void on(ref CreatureContext me, const ref Spawned e)
         {
-            me.castSelf(grip, triggered: true);
+            me.castSelf(grip); // five seconds to find a spore
             auto at = me.location;
             foreach (i; 0 .. 8)
             {
@@ -418,29 +437,145 @@ static if (isWotlk)
     @creature("npc_wrath_unstable_sun_beam")
     struct UnstableBeam { mixin DelayedGround!(62_211, 62_217, 8); }
 
-    private mixin template Elder(uint first, uint second)
+    /// The roots that hold a player: killed, they let go.
+    @creature("npc_wrath_iron_roots")
+    struct IronRoots
     {
-        enum Step : ubyte { castFirst, castSecond }
+        void on(ref CreatureContext me, const ref Spawned e)
+        {
+            me.setFaction(Faction.hostile);
+            me.reactState(Reaction.passive);
+            me.rooted(on: true);
+            me.melee(on: false);
+        }
+
+        void on(ref CreatureContext me, const ref Died e)
+        {
+            foreach (spell; [roots[0], roots[1], elderRoots, elderRootsLarger])
+                me.removeAura(me.owner, spell);
+            me.despawn(1000);
+        }
+        private enum uint elderRootsLarger = 62_930;
+    }
+
+    private enum Aim : ubyte { self, victim, random, rootRandom }
+
+    private struct ElderSkill
+    {
+        uint spell;
+        Aim aim;
+        ubyte first, every; /// seconds
+    }
+
+    private mixin template Elder(ElderSkill[3] skills)
+    {
+        enum Step : ubyte { first, second, third, special }
         Schedule!Step steps;
+
         void on(ref CreatureContext me, const ref EnteredCombat e)
         {
-            steps.every(Step.castFirst, 6.seconds, 12.seconds);
-            steps.every(Step.castSecond, 13.seconds, 20.seconds);
+            foreach (i, skill; skills)
+                steps.every(cast(Step) i, skill.first.seconds, skill.every.seconds);
+            begin(me);
         }
+
         void on(ref CreatureContext me, Step step)
         {
-            if (step == Step.castFirst)
-                me.castSelf(first);
-            else if (const player = me.selectTarget(Pick.random, PickFilter.player))
-                me.castSpell(second, player);
+            if (step == Step.special)
+            {
+                special(me);
+                return;
+            }
+            if (me.casting)
+                return;
+            const skill = skills[step];
+            const player = skill.aim == Aim.victim ? me.victim : me.selectTarget(Pick.random, PickFilter.player);
+            final switch (skill.aim)
+            {
+            case Aim.self: me.castSelf(skill.spell); break;
+            case Aim.victim: case Aim.random: me.castSpell(skill.spell, player); break;
+            case Aim.rootRandom: me.castAs(player, skill.spell, player, triggered: true); break;
+            }
         }
-        void on(ref CreatureContext me, const ref Reset e) { steps.clear(); }
+
+        void on(ref CreatureContext me, const ref Reset e)
+        {
+            steps.clear();
+            end(me);
+        }
     }
 
     @creature("boss_wrath_elder_brightleaf")
-    struct Brightleaf { mixin Elder!(62_239, 62_207); }
+    struct Brightleaf
+    {
+        mixin Elder!([ElderSkill(solarFlare, Aim.self, 6, 8), ElderSkill(62_207, Aim.self, 8, 13),
+            ElderSkill(changeFlux, Aim.self, 2, 8)]) elder;
+        alias on = elder.on;
+
+        private void begin(ref CreatureContext me) { steps.every(Step.special, 1.seconds); }
+        private void end(ref CreatureContext me)
+        {
+            me.removeAura(me.self, photosynthesis);
+            me.removeAura(me.self, flux);
+        }
+
+        /// The rays of his own beams heal him while he stands in one.
+        private void special(ref CreatureContext me)
+        {
+            const beam = me.creatureNearby(unstableBeam, 4);
+            if (!beam)
+                me.removeAura(me.self, photosynthesis);
+            else if (!me.hasAura(me.self, photosynthesis))
+                me.castSelf(photosynthesis, triggered: true);
+        }
+    }
+
+    /// Brightleaf's flux rises and falls between one and eight, and his flare strikes as many.
+    @spell("spell_wrath_elder_brightleaf_flux") @spellIds(changeFlux, solarFlare, solarFlareLarger)
+    struct BrightleafFlux
+    {
+        enum uint most = 8;
+
+        void on(ref SpellContext s, const ref EffectHit e)
+        {
+            if (s.spellId != changeFlux)
+                return;
+            s.consume();
+            if (!s.hasAura(e.caster, flux))
+                s.castSpell(e.caster, flux, e.caster);
+            s.setAuraStacks(e.caster, flux, 1 + s.random(most));
+        }
+
+        void on(ref SpellContext s, const ref TargetChecked e)
+        {
+            const stacks = s.auraStacks(e.caster, flux);
+            s.keepAtMost(stacks ? stacks : 1);
+        }
+    }
+    private enum uint solarFlareLarger = 62_920;
+
     @creature("boss_wrath_elder_ironbranch")
-    struct Ironbranch { mixin Elder!(62_713, 62_283); }
+    struct Ironbranch
+    {
+        mixin Elder!([ElderSkill(62_310, Aim.victim, 18, 20), ElderSkill(elderRoots, Aim.rootRandom, 12, 15),
+            ElderSkill(62_285, Aim.victim, 5, 10)]) elder;
+        alias on = elder.on;
+        mixin NoSpecial;
+    }
+
     @creature("boss_wrath_elder_stonebark")
-    struct Stonebark { mixin Elder!(62_337, 62_325); }
+    struct Stonebark
+    {
+        mixin Elder!([ElderSkill(62_344, Aim.self, 25, 25), ElderSkill(62_325, Aim.self, 10, 15),
+            ElderSkill(62_337, Aim.self, 37, 40)]) elder;
+        alias on = elder.on;
+        mixin NoSpecial;
+    }
+
+    private mixin template NoSpecial()
+    {
+        private void begin(ref CreatureContext me) {}
+        private void end(ref CreatureContext me) {}
+        private void special(ref CreatureContext me) {}
+    }
 }

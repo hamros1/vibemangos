@@ -68,7 +68,10 @@ static if (isWotlk)
             final switch (step)
             {
             case Step.searing: me.castSelf(searing); break;
-            case Step.surge: me.castSelf(surge, triggered: true); break;
+            case Step.surge:
+                me.interrupt();
+                me.castSelf(surge); // three seconds' warning
+                break;
             case Step.crash: attackRanged(me, crash); break;
             case Step.mark: attackRanged(me, mark); break;
             case Step.vapor: summonVapor(me); break;

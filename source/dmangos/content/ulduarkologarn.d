@@ -84,9 +84,9 @@ static if (isWotlk)
             const victim = me.victim;
             const left = me.alive(me.passengerIn(me.self, 0)), right = me.alive(me.passengerIn(me.self, 1));
             if (!left && !right)
-                me.castSelf(shout[largeRaid], triggered: true);
+                me.castSpell(shout[largeRaid], victim);
             else if (!me.inMeleeReach(victim))
-                me.castSpell(breath[largeRaid], victim, triggered: true);
+                me.castSpell(breath[largeRaid], victim);
             else
                 me.castSpell(left && right ? smash[largeRaid] : singleSmash[largeRaid], victim, triggered: true);
         }

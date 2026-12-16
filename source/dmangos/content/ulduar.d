@@ -15,7 +15,7 @@ static if (isWotlk)
     import dmangos.content.ulduarkeepers : KeeperWings;
     import dmangos.content.ulduarvezax : vezaxEntry, vezaxState, vezaxHard;
     import dmangos.content.ulduardescent : InnerSanctum, InnerStep;
-    import dmangos.content.ulduaryogg : defeatedKeepers;
+    import dmangos.content.ulduaryogg : defeatedKeepers, fragmentsThrown, yoggEntry;
     import dmangos.content.ulduarmimiron : mimironState;
 
     package enum uint flameLeviathan = 33_113;
@@ -52,6 +52,7 @@ static if (isWotlk)
         @transient EntityRef[2] gateColossi;
         @transient EntityRef councilEntrance, archivum, descentExit;
         @transient Expedition expedition;
+        bool valanyrReforged; // the fragments went into Yogg-Saron's maw
         @transient Schedule!RazorStep repairs;
         @transient Schedule!InnerStep planetarium;
         @transient Assembly assembly;
@@ -238,6 +239,12 @@ static if (isWotlk)
             }
             if (keepers.signaled(copy, e) || inner.signaled(copy, planetarium, e, freedForYogg))
                 return;
+            if (e.id == fragmentsThrown && e.from.entry == yoggEntry)
+            {
+                valanyrReforged = e.value != 0;
+                copy.checkpoint();
+                return;
+            }
             if (e.from.entry == vezaxEntry)
             {
                 if (e.id == vezaxState && descent != EncounterState.done)
@@ -340,6 +347,7 @@ static if (isWotlk)
             case 604, 605, 606, 607:
                 copy.answer(inner.keepersHelping <= 607 - e.id);
                 break;
+            case 608: copy.answer(valanyrReforged); break;
             default: break;
             }
         }

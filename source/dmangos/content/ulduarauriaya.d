@@ -3,6 +3,7 @@ module dmangos.content.ulduarauriaya;
 
 import dmangos.clientversion : isWotlk;
 import dmangos.scripting;
+import core.time : Duration;
 
 static if (isWotlk)
 {
@@ -17,6 +18,7 @@ static if (isWotlk)
     private enum uint[2] sonic = [64_422, 64_688], sentinelBlast = [64_389, 64_678];
     private enum uint[2] pounce = [64_666, 64_374], defenderPounce = [64_478, 64_669], rush = [64_496, 64_674];
     private enum uint[2] seeping = [64_458, 64_676];
+    private enum uint ripFlesh = 64_375;
 
     immutable SpellRule[] spellRules = [
         SpellRule(sentinelBlast[0], pulsesOnCreature: true), SpellRule(sentinelBlast[1], pulsesOnCreature: true),
@@ -57,12 +59,12 @@ static if (isWotlk)
         {
             final switch (step)
             {
-            case Step.screech: me.castSelf(sonic[mode], triggered: true); break;
+            case Step.screech: announce(me, step, sonic[mode], 24.seconds); break;
             case Step.fear:
-                me.castSelf(terror, triggered: true);
-                steps.after(Step.blast, 1500.msecs);
+                if (announce(me, step, terror, 35.seconds))
+                    steps.after(Step.blast, 2100.msecs); // as the fear's cast ends: hers to interrupt
                 break;
-            case Step.blast: me.castSelf(sentinelBlast[mode], triggered: true); break;
+            case Step.blast: announce(me, step, sentinelBlast[mode]); break;
             case Step.callDefender:
                 guardian = me.summon(defender, me.location, 0, me.victim);
                 break;
@@ -71,6 +73,17 @@ static if (isWotlk)
                 break;
             case Step.berserk: me.castSelf(berserk, triggered: true); break;
             }
+        }
+
+        /// A cast with its cast bar, half a second later if another is under way; then each `interval`, if it has one.
+        private bool announce(ref CreatureContext me, Step step, uint spell, Duration interval = Duration.zero)
+        {
+            const begun = !me.casting && me.castSelf(spell) == ActionResult.ok;
+            if (!begun && interval > Duration.zero)
+                steps.every(step, 500.msecs, interval);
+            else if (!begun)
+                steps.after(step, 500.msecs);
+            return begun;
         }
 
         private void callSwarm(ref CreatureContext me)
@@ -118,7 +131,7 @@ static if (isWotlk)
     @creature("boss_wrath_sanctum_sentry")
     struct Sentry
     {
-        enum Step : ubyte { pack, pounce }
+        enum Step : ubyte { pack, pounce, rip }
         Schedule!Step steps;
 
         void on(ref CreatureContext me, const ref Signal e)
@@ -135,6 +148,7 @@ static if (isWotlk)
         {
             steps.every(Step.pack, 2.seconds);
             steps.every(Step.pounce, 1.seconds, 21.seconds);
+            steps.every(Step.rip, 5.seconds, 12.seconds);
         }
 
         void on(ref CreatureContext me, Step step)
@@ -144,6 +158,8 @@ static if (isWotlk)
                 if (me.victim && me.distanceTo(me.victim) > 8)
                     me.castSpell(pounce[me.askDungeon(raidMode) != 0], me.victim);
             }
+            else if (step == Step.rip)
+                me.castSpell(ripFlesh);
             else
             {
                 EntityRef[4] nearby;

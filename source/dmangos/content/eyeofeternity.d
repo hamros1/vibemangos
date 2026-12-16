@@ -18,6 +18,7 @@ static if (isWotlk)
     private enum uint sparkBuff = 56_152, vortexSpin = 55_873, surge = 56_505;
     private enum uint arcaneBreath = 56_272, arcaneStorm = 61_693, skyStorm = 57_459;
     private enum uint surgeDrake = 57_407, surgeSky25 = 60_936;
+    private enum uint scionBarrage = 56_397, barrageHit = 63_934;
     private enum Tag challenge = tag!"eye.activate", opened = tag!"eye.iris_opened", wipe = tag!"eye.wipe";
     private enum Tag broken = tag!"eye.platform_broken", releasedDisk = tag!"eye.disk_can_be_taken";
     private enum Tag diskRiderDied = tag!"eye.disk_rider_dead", mode = tag!"eye.difficulty", stage = tag!"eye.stage";
@@ -32,7 +33,8 @@ static if (isWotlk)
         SpellRule(rideVortex, explicitTargetEffects: 1), SpellRule(56_263, explicitTargetEffects: 1),
         SpellRule(55_852, pulsesOnCreature: true), SpellRule(56_432, pulsesOnCreature: true),
         SpellRule(surge, pulsesOnCreature: true, explicitTargetEffects: 1),
-        SpellRule(vortexSpin, pulsesOnCreature: true), SpellRule(surgeSky25, explicitTargetEffects: 1),
+        SpellRule(vortexSpin, pulsesOnCreature: true),
+        SpellRule(barrageHit, explicitTargetEffects: 1 | 2), // (its data aims it at the caster)
         SpellRule(56_091, paysVehicleEnergy: true), SpellRule(56_092, paysVehicleEnergy: true),
         SpellRule(57_090, paysVehicleEnergy: true),
         SpellRule(57_143, paysVehicleEnergy: true, vehicleComboBonusBeyondFirst: [0, 2500, 0]),
@@ -410,7 +412,10 @@ static if (isWotlk)
                             hazards ~= surgeField;
                 }
                 break;
-            case Step.pulse: me.castSelf(57_432); break;
+            case Step.pulse:
+                if (!me.casting) // (a surge takes three seconds to cast)
+                    me.castSelf(57_432);
+                break;
             case Step.berserk: me.castSelf(47_008, triggered: true); break;
             case Step.checkGround:
                 if (phase == Phase.ground && me.healthPercent <= 50)
@@ -452,6 +457,38 @@ static if (isWotlk)
             me.signalDungeon(wipe);
         }
         void on(ref CreatureContext me, const ref Died e) { clear(me); }
+    }
+
+    /// In the larger raid his surge takes three of the drakes (never their riders).
+    @spell("spell_wrath_malygos_surge_of_power") @spellIds(surgeSky25)
+    struct SurgeOfPower
+    {
+        enum uint beams = 3;
+
+        void on(ref SpellContext s, const ref TargetChecked e)
+        {
+            if (e.target.isPlayer)
+                s.exclude();
+            s.keepAtMost(beams);
+        }
+    }
+
+    /// A Scion's barrage goes at one raider who is not under one already, and strikes as it arrives.
+    @spell("spell_wrath_scion_arcane_barrage") @spellIds(scionBarrage)
+    struct ScionBarrage
+    {
+        void on(ref SpellContext s, const ref TargetChecked e)
+        {
+            if (!e.target.isPlayer || s.hasAura(e.target, barrageHit))
+                s.exclude();
+            s.keepAtMost(1);
+        }
+
+        void on(ref SpellContext s, const ref EffectHit e)
+        {
+            s.consume();
+            s.castSpell(e.caster, barrageHit, e.target);
+        }
     }
 
     @creature("npc_wrath_malygos_vortex")
@@ -556,11 +593,14 @@ static if (isWotlk)
                 me.zoneCombat();
                 if (const target = me.selectTarget(Pick.random, PickFilter.player))
                     me.attack(target);
-                steps.every(Step.bolts, 4.seconds, 7.seconds);
+                if (me.self.entry == lord)
+                    steps.every(Step.bolts, 4.seconds, 7.seconds);
+                else
+                    steps.every(Step.bolts, 14.seconds, 9.seconds);
                 if (me.self.entry == lord)
                     steps.every(Step.haste, 11.seconds);
                 break;
-            case Step.bolts: me.castSpell(me.self.entry == lord ? 57_058 : 56_397); break;
+            case Step.bolts: me.castSpell(me.self.entry == lord ? 57_058 : scionBarrage); break;
             case Step.haste: me.castSelf(57_060); break;
             }
         }

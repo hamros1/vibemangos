@@ -19,6 +19,7 @@ static if (isWotlk)
     package enum Tag visionEntered = tag!"ulduar.yogg_illusion_entered";
     package enum Tag visionExited = tag!"ulduar.yogg_illusion_exited";
     package enum Tag defeatedKeepers = tag!"ulduar.keepers_defeated";
+    package enum Tag fragmentsThrown = tag!"ulduar.yogg_fragments_thrown";
     private enum uint cloud = 33_292, guardian = 33_136, crusher = 33_966, corruptor = 33_985, constrictor = 33_983;
     private enum uint illusion = 33_943, skull = 33_990, immortal = 33_988, well = 33_991, deathRay = 33_882;
     package enum uint portal = 34_072;
@@ -35,6 +36,12 @@ static if (isWotlk)
     package enum uint returnToRoom = 63_992, exitPortal = 194_625;
     private enum uint squeeze = 64_125, grip = 46_598, transform = 65_157, barrier = 63_894;
     private enum uint[2] psychosis = [63_795, 65_301];
+    private enum uint malady = 63_830, maladyJump = 63_881, induceMadness = 64_059;
+    private enum uint deafeningRoar = 64_189, inTheMaws = 64_184, shatteredIllusion = 64_173;
+    private enum uint grimReprisal = 63_305, reprisalDamage = 64_039;
+    private enum uint diminishPower = 64_145, crush = 64_146, focusedAnger = 57_688;
+    private enum uint empowered = 64_161, empoweredStacks = 65_294, weakened = 64_162, drainLife = 64_159;
+    private enum uint shadowBeacon = 64_465, empoweringShadows = 64_468;
     private enum uint[3] visionPortal = [63_989, 63_997, 63_998];
     private immutable Location chamber = Location(1980.14f, -25.7438f, 329.396f);
     package immutable Location brainHome = Location(1981.62f, -25.8906f, 261.69f);
@@ -46,7 +53,8 @@ static if (isWotlk)
     immutable SpellRule[] spellRules = [
         SpellRule(sanity, explicitTargetEffects: 1), SpellRule(loss, explicitTargetEffects: 1),
         SpellRule(psychosis[0], explicitTargetEffects: 0b11), SpellRule(psychosis[1], explicitTargetEffects: 0b11),
-        SpellRule(63_830, explicitTargetEffects: 0b111), SpellRule(64_163, pulsesOnCreature: true),
+        SpellRule(malady, explicitTargetEffects: 0b111), SpellRule(maladyJump, explicitTargetEffects: 0b111),
+        SpellRule(shadowBeacon, explicitTargetEffects: 1), SpellRule(64_163, pulsesOnCreature: true),
         SpellRule(64_164, pulsesOnCreature: true), SpellRule(64_168, pulsesOnCreature: true),
         SpellRule(63_038, pulsesOnCreature: true), SpellRule(63_883, pulsesOnCreature: true),
         SpellRule(63_884, pulsesOnCreature: true),
@@ -227,7 +235,7 @@ static if (isWotlk)
         {
             mindOpen = true;
             me.signalDungeon(shatteredVision, 1);
-            me.castSelf(64_173, triggered: true);
+            me.castSelf(shatteredIllusion, triggered: true);
             discard(me, crusher);
             discard(me, corruptor);
             discard(me, constrictor);
@@ -273,7 +281,7 @@ static if (isWotlk)
                 break;
             case Step.fear:
                 if (const player = pickRaider(me))
-                    me.castSpell(63_830, player, triggered: true);
+                    me.castSpell(malady, player, triggered: true);
                 break;
             case Step.link:
                 EntityRef[25] near;
@@ -463,11 +471,12 @@ static if (isWotlk)
     @creature("boss_wrath_yogg_saron")
     struct YoggSaron
     {
-        enum Step : ubyte { gaze, helpers, shout, shadows }
+        enum Step : ubyte { gaze, helpers, shout, shadows, closeMaw }
         Schedule!Step steps;
         EntityRef[] guards;
         EntityRef sara;
         ubyte assistance;
+        bool roaring;
 
         void on(ref CreatureContext me, const ref Spawned e)
         {
@@ -486,8 +495,10 @@ static if (isWotlk)
                 return;
             assistance = cast(ubyte)me.askDungeon(chosenKeepers);
             me.removeAura(me.self, barrier);
+            me.removeAura(me.self, shatteredIllusion); // (its stun has no end of its own)
             me.unitFlags(UnitFlag.immuneToPlayer | UnitFlag.immuneToNpc, set: false);
             me.setHealthPercent(30);
+            me.signalDungeon(fragmentsThrown, 0);
             me.reactState(Reaction.aggressive);
             me.combatMovement(on: false);
             me.melee(on: true);
@@ -496,7 +507,7 @@ static if (isWotlk)
             steps.every(Step.helpers, 2.seconds, 10.seconds);
             steps.every(Step.shadows, 22.seconds, 28.seconds);
             if ((me.askDungeon(raidMode) & 1) && assistance != 15)
-                steps.every(Step.shout, 20.seconds);
+                steps.after(Step.shout, 20.seconds);
         }
 
         void on(ref CreatureContext me, Step step)
@@ -515,16 +526,39 @@ static if (isWotlk)
                         me.attack(guard, player);
                 }
                 break;
-            case Step.shout: me.castSelf(64_189); break;
+            case Step.shout:
+                if (me.castSelf(deafeningRoar) != ActionResult.ok) // (stunned, or at another cast)
+                {
+                    steps.after(Step.shout, 1.seconds);
+                    break;
+                }
+                steps.after(Step.shout, 20.seconds);
+                roaring = true;
+                steps.after(Step.closeMaw, 2300.msecs); // the roar's cast
+                break;
+            case Step.closeMaw: roaring = false; break;
             case Step.shadows:
                 foreach (guard; guards)
                     if (me.alive(guard))
                     {
-                        me.castSpell(64_465, guard, triggered: true);
+                        me.castSpell(shadowBeacon, guard, triggered: true);
                         break;
                     }
                 break;
             }
+        }
+
+        /// Val'anyr's fragments only reach the maw while it is open for the roar; else they fall back.
+        void on(ref CreatureContext me, const ref SpellHit e)
+        {
+            enum float reach = 20;
+
+            if (e.spell != inTheMaws)
+                return;
+            if (roaring && me.distanceTo(e.caster) <= reach)
+                me.signalDungeon(fragmentsThrown, 1);
+            else
+                me.removeAura(me.self, inTheMaws);
         }
 
         void on(ref CreatureContext me, const ref Died e)
@@ -587,13 +621,28 @@ static if (isWotlk)
     }
 
     @spell("spell_ulduar_sanity")
-    @spellIds(sanity, loss, psychosis[0], psychosis[1], 63_830, gazeDamage, 64_168)
+    @spellIds(sanity, loss, psychosis[0], psychosis[1], malady, maladyJump, gazeDamage, 64_168)
     struct Sanity
     {
         void on(ref SpellContext s, const ref AuraApplied e)
         {
             if (s.spellId == sanity && e.target.isPlayer)
                 s.setAuraStacks(e.target, sanity, 100);
+        }
+        /// The malady of one whose fear ran its course goes to another within ten yards.
+        void on(ref SpellContext s, const ref AuraEnded e)
+        {
+            enum float jump = 10;
+
+            if ((s.spellId != malady && s.spellId != maladyJump) || e.effect != 1 || !e.expired)
+                return;
+            EntityRef[25] near;
+            foreach (player; near[0 .. s.playersNear(e.target, jump, near[])])
+                if (player != e.target)
+                {
+                    s.castSpell(e.caster, maladyJump, player);
+                    return;
+                }
         }
         void on(ref SpellContext s, const ref TargetChecked e)
         {
@@ -625,7 +674,7 @@ static if (isWotlk)
             uint amount = e.value > 0 && e.value < 100 ? cast(uint)e.value : 4;
             if (s.spellId == psychosis[0] || s.spellId == psychosis[1])
                 amount = s.spellId == psychosis[1] ? 12 : 9;
-            else if (s.spellId == 63_830)
+            else if (s.spellId == malady || s.spellId == maladyJump)
                 amount = 3;
             if (stacks > amount)
             {
@@ -685,6 +734,10 @@ static if (isWotlk)
             if (e.id == shatteredVision)
             {
                 me.unitFlags(UnitFlag.immuneToPlayer | UnitFlag.immuneToNpc, set: e.value <= 0);
+                if (e.value == 0)
+                    me.castSelf(induceMadness); // a minute's cast bar: the time there is in the vision
+                else if (e.value < 0)
+                    me.interrupt();
                 if (e.value == -3)
                     me.setOwnHealth(me.maxHealth);
                 else if (e.value < 0)
@@ -735,6 +788,17 @@ static if (isWotlk)
     @creature("npc_wrath_yogg_saron_vision_puppets")
     struct Illusion
     {
+        void on(ref CreatureContext me, const ref Spawned e) { me.castSelf(grimReprisal, triggered: true); }
+
+        /// Grim Reprisal: "All attacks against you cause 60% of the damage taken to the attacker as well."
+        void on(ref CreatureContext me, const ref Damaged e)
+        {
+            enum uint percent = 60;
+
+            if (e.attacker && e.amount)
+                me.castCustom(me.self, reprisalDamage, e.attacker, [cast(int) (ulong(e.amount) * percent / 100), 0, 0]);
+        }
+
         void on(ref CreatureContext me, const ref Died e)
         {
             if (const sara = me.creatureNearby(saraEntry, 200))
@@ -751,6 +815,11 @@ static if (isWotlk)
         {
             me.combatMovement(on: false);
             me.castSelf(64_144, triggered: true);
+            static if (entry == crusher)
+            {
+                me.castSelf(crush, triggered: true);
+                me.castSelf(focusedAnger, triggered: true);
+            }
         }
         void on(ref CreatureContext me, const ref EnteredCombat e)
         {
@@ -761,13 +830,27 @@ static if (isWotlk)
                 if (me.vehicleOf(victim) == me.self)
                     me.castAs(victim, squeeze, victim, triggered: true);
             }
+            else static if (entry == crusher)
+                steps.every(Step.spell, 6.seconds, 5.seconds);
             else
                 steps.every(Step.spell, 1.seconds, 7.seconds);
         }
+        static if (entry == crusher)
+            /// A blow in melee breaks its Diminish Power, and it waits before it channels it again.
+            void on(ref CreatureContext me, const ref Damaged e)
+            {
+                if (!me.casting || !me.inMeleeReach(e.attacker))
+                    return;
+                me.interrupt();
+                steps.every(Step.spell, 20.seconds, 5.seconds);
+            }
         void on(ref CreatureContext me, Step step)
         {
             static if (entry == crusher)
-                me.castSelf(64_145, triggered: true);
+            {
+                if (!me.casting)
+                    me.castSelf(diminishPower);
+            }
             else static if (entry == corruptor)
             {
                 enum uint[4] spells = [64_152, 64_153, 64_156, 64_157];
@@ -797,11 +880,18 @@ static if (isWotlk)
     @creature("npc_wrath_immortal_guardian")
     struct ImmortalGuardian
     {
+        enum Step : ubyte { drain }
+        Schedule!Step steps;
         void on(ref CreatureContext me, const ref Spawned e)
         {
             me.deathPrevention(on: true);
-            me.castSelf(64_161, triggered: true);
+            me.castSelf(empowered, triggered: true);
         }
+        void on(ref CreatureContext me, const ref EnteredCombat e)
+        {
+            steps.every(Step.drain, 8.seconds, 25.seconds);
+        }
+        void on(ref CreatureContext me, Step step) { me.castSpell(drainLife); }
         void on(ref CreatureContext me, const ref Damaged e)
         {
             if (e.after <= 1 && (me.askDungeon(chosenKeepers) & 8))
@@ -810,6 +900,49 @@ static if (isWotlk)
                 me.castSelf(64_172, triggered: true);
                 me.despawn(1000);
             }
+        }
+    }
+
+    /// An Immortal Guardian is the stronger the healthier: nine stacks at first, one less for each tenth of its health
+    /// lost, and at a hundredth of it weak enough for Thorim's storm.
+    @spell("spell_wrath_yogg_saron_empowered") @spellIds(empowered)
+    struct GuardianStrength
+    {
+        enum uint most = 9;
+
+        void on(ref SpellContext s, const ref AuraApplied e) { strengthen(s, e.target, most); }
+
+        void on(ref SpellContext s, const ref AuraTicked e)
+        {
+            const health = ulong(s.health(e.target)) * 10, whole = s.maxHealth(e.target);
+            const tenths = whole ? cast(uint) ((health + whole - 1) / whole) : 0;
+            strengthen(s, e.target, tenths ? tenths - 1 : 0);
+        }
+
+        private void strengthen(ref SpellContext s, EntityRef guardian, uint stacks)
+        {
+            if (stacks)
+            {
+                s.removeAura(guardian, weakened);
+                if (!s.hasAura(guardian, empoweredStacks))
+                    s.castSpell(guardian, empoweredStacks, guardian);
+                s.setAuraStacks(guardian, empoweredStacks, stacks);
+                return;
+            }
+            s.removeAura(guardian, empoweredStacks);
+            if (ulong(s.health(guardian)) * 100 <= s.maxHealth(guardian) && !s.hasAura(guardian, weakened))
+                s.castSpell(guardian, weakened, guardian);
+        }
+    }
+
+    /// The beacon's ten seconds over, the shadows heal its bearer and the guardians within twenty yards of it.
+    @spell("spell_wrath_yogg_saron_shadow_beacon") @spellIds(shadowBeacon)
+    struct ShadowBeacon
+    {
+        void on(ref SpellContext s, const ref AuraEnded e)
+        {
+            if (e.expired && s.health(e.target))
+                s.castSpell(e.target, empoweringShadows, e.target);
         }
     }
 

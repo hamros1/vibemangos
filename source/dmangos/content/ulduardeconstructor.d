@@ -17,7 +17,7 @@ static if (isWotlk)
     private enum uint voidZone = 34_001, lifeSpark = 34_004;
     private enum uint exposedHeart = 63_849, heartOverload = 62_789, heartTether = 64_799;
     private enum uint[2] heartbreak = [65_737, 64_193];
-    private enum uint tantrum = 62_776, berserk = 26_662, scrapRepair = 62_832;
+    private enum uint tantrum = 62_776, tantrumTick = 62_775, berserk = 26_662, scrapRepair = 62_832;
     private enum uint[2] light = [63_018, 65_121], gravity = [63_024, 64_234];
     private enum uint voidVisual = 64_469, consumption = 64_208, staticCharged = 64_227, shock = 64_230;
 
@@ -139,7 +139,10 @@ static if (isWotlk)
             {
             case Step.light: castOnRaidMember(me, light[mode]); break;
             case Step.gravity: castOnRaidMember(me, gravity[mode]); break;
-            case Step.tantrum: me.castSelf(tantrum, triggered: true); break;
+            case Step.tantrum:
+                if (me.casting || me.castSelf(tantrum) != ActionResult.ok)
+                    steps.every(Step.tantrum, 500.msecs, 60.seconds);
+                break;
             case Step.toys: launchBots(me); break;
             case Step.closeHeart: close(me); break;
             case Step.berserk: me.castSelf(berserk, triggered: true); break;
@@ -222,6 +225,13 @@ static if (isWotlk)
             }
             heart = EntityRef.init;
         }
+    }
+
+    /// "Deals $s1% damage every $t1 sec": a tenth of all its victim's health, whatever it has left.
+    @spell("spell_wrath_xt_tympanic_tantrum") @spellIds(tantrumTick)
+    struct TympanicTantrum
+    {
+        void on(ref SpellContext s, const ref EffectDamage e) { s.setAmount(s.maxHealth(e.target) / 10); }
     }
 
     @creature("boss_wrath_heart_of_the_deconstructor")

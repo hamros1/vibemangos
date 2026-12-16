@@ -736,7 +736,8 @@ package(dmangos.world):
             foreach (i; 0 .. 3)
                 if (aura.effects & (1 << i))
                     me.scriptHooks.spellEvent(aura.spell, AuraEnded(EntityRef(aura.caster), EntityRef(me.state.guid), cast(ubyte) i,
-                        expired, aura.scriptValue));
+                        expired, aura.scriptValue,
+                        spent: aura.type(i) == AuraType.schoolAbsorb && aura.amount[i] <= 0));
         }
         if (me.battlefield.battleground_.instance)
             if (auto copy = me.battlefield.current())

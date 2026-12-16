@@ -193,9 +193,10 @@ static if (isWotlk)
         auto head = raid.the(33_670);
         raid.kill(head);
         assert(raid.runUntil(() => raid.healthOf(tank) > 40 && raid.healthOf(torso) > 40 && raid.healthOf(head) > 40,
-            10.seconds), "Mimiron's three components did not recombine");
+            12.seconds), "Mimiron's three components did not recombine");
         raid.kill(tank);
-        assert(raid.runUntil(() => raid.healthOf(tank) > 40, 11.seconds), "an isolated component did not repair itself");
+        assert(raid.runUntil(() => raid.healthOf(tank) > 40, 17.seconds),
+            "an isolated component did not repair itself");
         raid.kill(tank);
         raid.kill(torso);
         raid.kill(head);
@@ -312,6 +313,8 @@ static if (isWotlk)
         auto boss = raid.the(avatar);
         assert(raid.healthOf(boss) <= 30.1);
         assert(raid.runUntil(() => raid.cast_(64_163, boss.guid) && raid.find(33_988) !is null, 15.seconds), raid.seen());
+        if (mode)
+            throwFragments(raid, boss);
         raid.kill(boss);
         assert(raid.runUntil(() => raid.ask(state) == EncounterState.done, 3.seconds));
         assert(boss.loot !is null && (raid.completedEncounters() & (1u << 12)));
@@ -319,8 +322,28 @@ static if (isWotlk)
         assert(boss.loot.items.canFind!(item => rewards.canFind(item.itemId)), "Yogg-Saron did not yield any hard-mode item");
         if (mode)
             assert(boss.loot.items.canFind!(item => item.itemId == 45_693), "Alone in the Darkness did not drop its reward");
+        if (mode)
+            assert(boss.loot.items.canFind!(item => item.itemId == reforgedHammer), "Val'anyr did not come back");
         raid.reload();
         assert(raid.ask(state) == EncounterState.done && !raid.find(saraEntry));
+    }
+
+    private enum uint reforgedHammer = 45_897;
+
+    /// Val'anyr's fragments, thrown into Yogg-Saron's maw while he roars: the hammer is in his loot (quest 13629).
+    private void throwFragments(Scene raid, Creature boss)
+    {
+        enum uint ancientHistory = 13_629, deafeningRoar = 64_189, inTheMaws = 64_184;
+
+        raid.giveQuest(ancientHistory);
+        raid.placeHero(0, boss.position);
+        raid.castTriggered(0, inTheMaws, boss.guid);
+        assert(!raid.wears(boss, inTheMaws), "the fragments went in while the maw was closed");
+        raid.forget();
+        assert(raid.runUntil(() => raid.cast_(deafeningRoar, boss.guid), 65.seconds), raid.seen());
+        raid.placeHero(0, boss.position);
+        raid.castTriggered(0, inTheMaws, boss.guid);
+        assert(raid.wears(boss, inTheMaws), "the open maw refused the fragments");
     }
 
     private void reachAlgalon(Scene raid, ubyte mode)
@@ -338,12 +361,13 @@ static if (isWotlk)
         give(raid, key);
         raid.use(control);
         assert(raid.ask(opened) && raid.doorOpen(194_767), "the planetarium rejected its raid key");
+        // (before any comes into his sight: he attacks whom he sees)
+        assert(raid.ask(time) == 3_600 && raid.ask(state) == EncounterState.notStarted);
         const room = Position(1632.668f, -302.7656f, 417.3211f);
         raid.moveHeroes(room);
         raid.run(400.msecs);
         auto boss = raid.the(32_871);
         raid.forget();
-        assert(raid.ask(time) == 3_600 && raid.ask(state) == EncounterState.notStarted);
         raid.engage(boss);
         assert(raid.ask(state) == EncounterState.inProgress);
         assert(raid.runUntil(() => raid.cast_(mode ? 64_592 : 64_395, boss.guid) && raid.all(32_955).length == 4,

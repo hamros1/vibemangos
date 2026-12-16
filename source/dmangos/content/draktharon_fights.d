@@ -25,9 +25,10 @@ static if (isWotlk)
     @creature("npc_wrath_trollgore")
     struct Trollgore
     {
-        enum Step : ubyte { crush, infected, meal, reinforcements, corpseBurst }
+        enum Step : ubyte { crush, infected, meal, reinforcements, corpseBurst, explode }
         Schedule!Step steps;
         EntityRef[] invaders, bodies;
+        EntityRef infested;
         ubyte nextEntrance;
 
         void on(ref CreatureContext me, const ref EnteredCombat e)
@@ -68,11 +69,13 @@ static if (isWotlk)
             case Step.corpseBurst:
                 if (bodies.length)
                 {
-                    const corpse = bodies[$ - 1];
+                    infested = bodies[$ - 1];
                     bodies.length--;
-                    me.castAs(corpse, 49_618, corpse, triggered: true);
+                    me.castSpell(49_555, infested, triggered: true); // three seconds' warning
+                    steps.after(Step.explode, 3.seconds);
                 }
                 break;
+            case Step.explode: me.castAs(infested, 49_618, infested, triggered: true); break;
             }
         }
 

@@ -59,6 +59,8 @@ static if (isWotlk)
 
         auto mammoth = pull(party, moorabi);
         assert(party.runUntil(() => mammoth.auras.find(55_098) !is null, 20.seconds), party.seen());
+        party.hurtTo(mammoth, 50);
+        assert(party.runUntil(() => mammoth.auras.find(55_096) !is null, 4.seconds), "Mojo Frenzy hastened nothing");
         party.kill(mammoth);
         waitMask(party, 7);
         offer(party, 192_519, 7);

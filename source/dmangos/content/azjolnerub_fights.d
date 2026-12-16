@@ -208,11 +208,23 @@ static if (isWotlk)
     @creature("npc_wrath_anub_ar_warrior", "npc_wrath_anub_ar_shadowcaster", "npc_wrath_anub_ar_skirmisher")
     struct BridgeSoldier
     {
-        enum Step : ubyte { attack }
+        enum Step : ubyte { attack, fixate }
         Schedule!Step steps;
-        void on(ref CreatureContext me, const ref EnteredCombat e) { steps.every(Step.attack, 4.seconds, 9.seconds); }
+        void on(ref CreatureContext me, const ref EnteredCombat e)
+        {
+            steps.every(Step.attack, 4.seconds, 9.seconds);
+            if (me.self.entry == skirmisher)
+                steps.every(Step.fixate, 6.seconds, 20.seconds);
+        }
         void on(ref CreatureContext me, Step step)
         {
+            if (step == Step.fixate) // a charge at another of its enemies, whom it then keeps to for ten seconds
+            {
+                const player = me.selectTarget(Pick.random, PickFilter.player | PickFilter.notVictim);
+                if (player && me.castSpell(52_538, player, triggered: true) == ActionResult.ok)
+                    me.castSpell(52_536, player, triggered: true);
+                return;
+            }
             switch (me.self.entry)
             {
             case warrior: me.castSpell(52_532); break;

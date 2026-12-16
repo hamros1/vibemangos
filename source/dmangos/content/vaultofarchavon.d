@@ -113,6 +113,20 @@ static if (isWotlk)
         }
     }
 
+    /// Rock Shards: every tenth of a second a shard from each fist, at the one he faces and any within five yards.
+    @spell("spell_wrath_archavon_rock_shards") @spellIds(shards)
+    struct RockShards
+    {
+        enum uint leftShard = 58_695, rightShard = 58_696;
+
+        void on(ref SpellContext s, const ref AuraTicked e)
+        {
+            s.consume();
+            foreach (shard; [leftShard, rightShard])
+                s.castSpell(e.caster, shard, e.target);
+        }
+    }
+
     @creature("boss_wrath_emalon_the_storm_watcher")
     struct StormWatcher
     {
@@ -281,6 +295,46 @@ static if (isWotlk)
                 break;
             }
         }
+        void on(ref CreatureContext me, const ref Reset e) { steps.clear(); }
+    }
+
+    /// The Flame Warders before Koralon: his fists, for fifteen seconds at a time, and Lava Burst between them.
+    @creature("npc_wrath_flame_warder")
+    struct FlameWarder
+    {
+        enum Step : ubyte { burst, fists, fistHit }
+        enum uint warderFists = 66_808, warderFists25 = 68_160, lavaBurst = 66_813, lavaBurst25 = 67_330;
+        Schedule!Step steps;
+        bool larger, alternate;
+
+        void on(ref CreatureContext me, const ref EnteredCombat e)
+        {
+            larger = me.askDungeon(mode) != 0;
+            steps.every(Step.burst, 5.seconds, 15.seconds);
+            steps.every(Step.fists, 10.seconds, 35.seconds);
+        }
+
+        void on(ref CreatureContext me, Step step)
+        {
+            final switch (step)
+            {
+            case Step.burst:
+                if (const target = me.selectTarget(Pick.random, PickFilter.player))
+                    me.castSpell(larger ? lavaBurst25 : lavaBurst, target);
+                break;
+            case Step.fists:
+                me.castSelf(larger ? warderFists25 : warderFists);
+                steps.every(Step.fistHit, 2500.msecs, 2.seconds);
+                break;
+            case Step.fistHit:
+                if (!me.hasAura(me.self, warderFists) && !me.hasAura(me.self, warderFists25))
+                    return steps.cancel(Step.fistHit);
+                alternate = !alternate;
+                me.castSpell(alternate ? mainFist : offFist);
+                break;
+            }
+        }
+
         void on(ref CreatureContext me, const ref Reset e) { steps.clear(); }
     }
 

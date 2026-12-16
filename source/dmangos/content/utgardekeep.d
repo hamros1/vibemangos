@@ -352,7 +352,7 @@ static if (isWotlk)
     @creature("npc_wrath_ingvar_the_plunderer")
     struct Ingvar
     {
-        enum Step : ubyte { heavy, roar, special, rise, watch }
+        enum Step : ubyte { heavy, roar, special, woe, rise, watch }
         Schedule!Step steps;
         bool undead, fallen, heroic;
         EntityRef caller, target;
@@ -369,6 +369,8 @@ static if (isWotlk)
             steps.every(Step.heavy, 7.seconds, 11.seconds);
             steps.every(Step.roar, 12.seconds, 17.seconds);
             steps.every(Step.special, 15.seconds, 22.seconds);
+            if (undead)
+                steps.every(Step.woe, 10.seconds, 14.seconds);
         }
 
         void on(ref CreatureContext me, const ref Damaged e)
@@ -408,6 +410,7 @@ static if (isWotlk)
                 else
                     me.castSelf(42_705, triggered: true);
                 break;
+            case Step.woe: me.castSpell(heroic ? 59_735 : 42_730); break; // (`spell_wrath_ingvar_woe_strike`)
             case Step.rise:
                 if (caller)
                     me.despawn(caller);

@@ -107,6 +107,7 @@ struct AuraEnded
     ubyte effect;
     bool expired;
     int value; /// what the script kept on the aura (`SpellContext.setAuraValue`); 0 if nothing
+    bool spent; /// its effect was an absorb, and took all it could
 }
 
 /// The spell's effect `effect` is about to reach `target` (CMaNGOS's `OnCheckTarget`): `SpellContext.exclude` passes

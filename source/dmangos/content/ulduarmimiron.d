@@ -17,6 +17,9 @@ static if (isWotlk)
     private enum uint torsoEntry = 33_651, headEntry = 33_670, fire = 34_363, spread = 34_121, fireBot = 34_147;
     private enum uint mine = 34_362, rocket = 34_047, bombBot = 33_836, assaultBot = 34_057, junkBot = 33_855;
     private enum uint frostBomb = 34_149;
+    private enum uint spinningUp = 63_414, laserBarrage = 63_274, rapidBurst = 63_382;
+    private enum uint[2] burstCannons = [63_387, 64_019];
+    private enum uint suppressRoom = 64_570, suppressNear = 65_192, magneticField = 64_668, bombBotBlast = 63_801;
     private enum uint selfRepair = 64_383, boosted = 64_582, visual = 65_084, explosion = 65_085;
     private immutable Location ring = Location(2744.65f, 2569.46f, 364.397f, 3.14f);
     private enum uint[3] machineEntries = [baseEntry, torsoEntry, headEntry];
@@ -26,8 +29,10 @@ static if (isWotlk)
         SpellRule(64_533, pulsesOnCreature: true), SpellRule(65_085, pulsesOnCreature: true),
         SpellRule(63_666, explicitTargetEffects: 0b11), SpellRule(65_026, explicitTargetEffects: 0b11),
         SpellRule(63_387, explicitTargetEffects: 1), SpellRule(64_531, explicitTargetEffects: 1),
+        SpellRule(64_019, explicitTargetEffects: 1), SpellRule(64_532, explicitTargetEffects: 1),
+        SpellRule(rapidBurst, pulsesOnCreature: true),
         SpellRule(64_348, explicitTargetEffects: 0b10), SpellRule(64_536, explicitTargetEffects: 0b10),
-        SpellRule(64_561, pulsesOnCreature: true), SpellRule(63_274, pulsesOnCreature: true),
+        SpellRule(64_561, pulsesOnCreature: true), SpellRule(laserBarrage, pulsesOnCreature: true),
         SpellRule(64_444, summonsWildCreature: true),
     ];
 
@@ -119,7 +124,7 @@ static if (isWotlk)
         private void disablePart(ref CreatureContext me, size_t i)
         {
             if (!broken)
-                steps.after(Step.repair, 10.seconds);
+                steps.after(Step.repair, 15.seconds); // Self Repair's cast
             broken |= cast(ubyte)(1u << i);
             if (broken == 0b111)
             {
@@ -167,7 +172,7 @@ static if (isWotlk)
             case Step.extinguish:
                 Location at;
                 if (me.locationOf(nearestRaider(me), at))
-                    if (const unit = me.summon(phase == Phase.torso ? frostBomb : fireBot, at, 13_000))
+                    if (const unit = me.summon(phase == Phase.head ? fireBot : frostBomb, at, 13_000))
                         hazards ~= unit;
                 break;
             case Step.selfDestruct:
@@ -215,12 +220,13 @@ static if (isWotlk)
 
     private mixin template Machine(uint entry)
     {
-        enum Step : ubyte { primary, secondary, third, lift, rockets, laser, plasma }
+        enum Step : ubyte { primary, secondary, third, lift, rockets, laser, barrage, sweep, plasma, suppress }
         Schedule!Step steps;
         EntityRef engineer;
         EntityRef[] summons;
         bool running, together, damaged;
         ubyte mode;
+        float aimedAt = 0, sweep = 0; // the cannons' facing, and how far each pulse of the barrage turns it
 
         void on(ref CreatureContext me, const ref Spawned e)
         {
@@ -303,8 +309,13 @@ static if (isWotlk)
             static if (entry == torsoEntry)
             {
                 steps.every(Step.rockets, 13.seconds, 21.seconds);
-                steps.every(Step.laser, 30.seconds, 38.seconds);
+                steps.every(Step.laser, 30.seconds, 60.seconds);
+                if (hard && !combined)
+                    steps.every(Step.suppress, 6.seconds, 11.seconds);
             }
+            static if (entry == baseEntry)
+                if (hard && !combined)
+                    steps.after(Step.suppress, 60.seconds);
             static if (entry == headEntry)
                 me.flying(on: true);
         }
@@ -317,7 +328,7 @@ static if (isWotlk)
             halt(me);
             me.unitFlags(UnitFlag.immuneToPlayer | UnitFlag.immuneToNpc);
             if (together)
-                me.castSelf(selfRepair, triggered: true);
+                me.castSelf(selfRepair); // fifteen seconds: all three must be down within them
             me.signal(engineer, machineDown);
         }
 
@@ -346,17 +357,47 @@ static if (isWotlk)
                     dropMines(me);
                 else if (step == Step.plasma)
                     me.castSpell(mode ? 64_529 : 62_997);
+                else if (step == Step.suppress)
+                {
+                    if (me.casting || me.castSelf(suppressRoom) != ActionResult.ok)
+                        steps.after(step, 1.seconds);
+                    else
+                        clearNearestFires(me, 100);
+                }
             }
             else static if (entry == torsoEntry)
             {
-                if (step == Step.primary)
-                    aim(me, together ? (mode ? 64_536 : 64_348) : (mode ? 64_531 : 63_387));
+                if (step == Step.sweep)
+                {
+                    turnCannons(me);
+                    return;
+                }
+                if (step == Step.barrage)
+                {
+                    beginBarrage(me);
+                    return;
+                }
+                if (steps.pending(Step.barrage) || steps.pending(Step.sweep))
+                    return; // the cannons are all it thinks of
+                if (step == Step.primary && !together)
+                    aim(me, rapidBurst);
+                else if (step == Step.primary)
+                    aim(me, mode ? 64_536 : 64_348);
+                else if (step == Step.suppress)
+                {
+                    me.castSelf(suppressNear, triggered: true);
+                    clearNearestFires(me, 10);
+                }
                 else if (step == Step.secondary)
                     me.castSelf(mode ? 64_533 : 63_677);
                 else if (step == Step.rockets)
                     summonAtHero(me, rocket, 7000);
                 else if (step == Step.laser)
-                    me.castSelf(63_274);
+                {
+                    me.interrupt();
+                    me.castSelf(spinningUp);
+                    steps.after(Step.barrage, 4.seconds);
+                }
             }
             else
             {
@@ -374,6 +415,33 @@ static if (isWotlk)
                     me.flying(on: true);
                 }
             }
+        }
+
+        /// The cannons have spun up for four seconds where all could see them point: they fire, turning one way.
+        private void beginBarrage(ref CreatureContext me)
+        {
+            enum float halfCircle = 3.1415927f;
+            enum pulses = 40; // a quarter of a second apart, for ten seconds
+
+            aimedAt = me.location.orientation;
+            sweep = (me.random(2) ? halfCircle : -halfCircle) / pulses;
+            if (!me.hasAura(me.self, laserBarrage))
+            {
+                me.interrupt();
+                me.castSelf(laserBarrage);
+            }
+            steps.every(Step.sweep, 250.msecs);
+        }
+
+        private void turnCannons(ref CreatureContext me)
+        {
+            if (!me.hasAura(me.self, laserBarrage))
+            {
+                steps.cancel(Step.sweep);
+                return;
+            }
+            aimedAt += sweep;
+            me.faceAngle(aimedAt);
         }
 
         private void aim(ref CreatureContext me, uint spell)
@@ -427,6 +495,59 @@ static if (isWotlk)
     struct Torso { mixin Machine!torsoEntry; }
     @creature("boss_wrath_aerial_command_unit")
     struct Head { mixin Machine!headEntry; }
+
+    /// Rapid Burst: each half second one of VX-001's two cannons fires at the one it picked, in turn.
+    @spell("spell_wrath_vx_001_rapid_burst") @spellIds(rapidBurst)
+    struct RapidBurst
+    {
+        void on(ref SpellContext s, const ref AuraTicked e)
+        {
+            if (e.effect == 0 && e.target != e.caster)
+                s.castSpell(e.caster, burstCannons[e.tick & 1], e.target);
+        }
+    }
+
+    /// "If the Bomb Bot reaches its target", or dies on the way, it blows up.
+    @creature("npc_wrath_bomb_bot")
+    struct BombBot
+    {
+        enum Step : ubyte { reach }
+        Schedule!Step steps;
+        bool spent;
+
+        void on(ref CreatureContext me, const ref EnteredCombat e)
+        {
+            me.melee(on: false);
+            steps.every(Step.reach, 1500.msecs, 250.msecs);
+        }
+
+        void on(ref CreatureContext me, Step step)
+        {
+            if (me.victim && me.distanceTo(me.victim) <= 3)
+                me.die();
+        }
+
+        void on(ref CreatureContext me, const ref Died e)
+        {
+            if (spent)
+                return;
+            spent = true;
+            steps.clear();
+            me.castSelf(bombBotBlast, triggered: true);
+            me.despawn(2000);
+        }
+    }
+
+    @creature("npc_wrath_assault_bot")
+    struct AssaultBot
+    {
+        enum Step : ubyte { field }
+        Schedule!Step steps;
+
+        void on(ref CreatureContext me, const ref EnteredCombat e) { steps.every(Step.field, 14.seconds, 30.seconds); }
+        void on(ref CreatureContext me, Step step) { me.castSpell(magneticField); }
+        void on(ref CreatureContext me, const ref Reset e) { steps.clear(); }
+    }
 
     @creature("npc_wrath_magnetic_core")
     struct MagneticCore

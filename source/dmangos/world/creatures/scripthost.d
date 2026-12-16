@@ -761,11 +761,13 @@ mixin template CreatureScripting()
 
     private final class CastHost : SpellHost
     {
+        import dmangos.world.spells.classspells : CustomValues;
+
         uint hostSpellId() { return scriptSpell is null ? 0 : scriptSpell.id; }
         ActionResult hostCastFrom(EntityRef caster, uint spellId, EntityRef target, bool triggered)
         {
             if (caster.guid == me.guid)
-                return hostCast(spellId, target, triggered);
+                return triggered ? castBeside(spellId, target) : hostCast(spellId, target, triggered: false);
             if (world_ !is null)
             {
                 if (auto other = world_.creatureAt(caster.guid))
@@ -783,6 +785,19 @@ mixin template CreatureScripting()
                 }
             }
             return ActionResult.notHere;
+        }
+        /// What one of its spells sets off (an aura's tick, say) leaves the cast it has under way alone.
+        private ActionResult castBeside(uint spellId, EntityRef target, CustomValues custom = CustomValues.init)
+        {
+            import dmangos.world.creatures.eventai : castBesideCurrent;
+
+            if (world_ is null || lore is null || (target.guid != me.guid && !world_.unit(target.guid)))
+                return ActionResult.notHere;
+            const spell = lore.spellInfo(spellId);
+            if (spell is null)
+                return ActionResult.failed;
+            return castSpell(spell, target.guid, castTriggered | castBesideCurrent, custom)
+                ? ActionResult.ok : ActionResult.notAllowed;
         }
         ActionResult hostDamage(EntityRef target, uint amount)
         {
@@ -840,14 +855,9 @@ mixin template CreatureScripting()
         }
         ActionResult hostCastCustom(EntityRef caster, uint spellId, EntityRef target, int[3] values, ubyte which)
         {
-            import dmangos.world.spells.classspells : CustomValues;
-
             if (caster.guid != me.guid)
                 return this.outer.hostCastCustomBy(caster, spellId, target, values, which);
-            if (world_ is null || lore is null || !world_.unit(target.guid))
-                return ActionResult.notHere;
-            return castSpell(lore.spellInfo(spellId), target.guid, castTriggered, CustomValues(values, which))
-                ? ActionResult.ok : ActionResult.notAllowed;
+            return castBeside(spellId, target, CustomValues(values, which));
         }
         ActionResult hostSetPower(EntityRef who, ubyte power, int value)
         {

@@ -20,17 +20,19 @@ static if (isWotlk)
     private enum uint supercharge = 61_920, berserk = 26_662, highVoltage = 61_890;
     private enum uint[2] fusionPunch = [61_903, 63_493], staticDisruption = [61_911, 63_495];
     private enum uint[2] overwhelmingPower = [64_637, 61_888], lightningWhirl = [61_915, 63_483];
-    private enum uint[2] chainLightning = [61_879, 63_479], overload = [61_878, 63_481];
+    private enum uint[2] chainLightning = [61_879, 63_479], overload = [61_869, 63_481];
     private enum uint[2] tendrils = [61_887, 63_486], runeOfDeath = [62_269, 63_490];
     private enum uint shieldOfRunes = 62_274, electricalCharge = 61_902, powerAura = 61_974;
-    private enum uint summonAura = 62_019;
+    private enum uint summonAura = 62_019, shieldOfRunesLarger = 63_489, runicStrength = 62_277;
+    private enum uint meltdown = 61_889;
     private enum uint[2] lightningBlast = [62_054, 63_491];
 
     immutable SpellRule[] spellRules = [
         SpellRule(supercharge, explicitTargetEffects: 0b111),
         SpellRule(lightningWhirl[0], pulsesOnCreature: true), SpellRule(lightningWhirl[1], pulsesOnCreature: true),
         SpellRule(tendrils[0], pulsesOnCreature: true), SpellRule(tendrils[1], pulsesOnCreature: true),
-        SpellRule(powerAura, pulsesOnCreature: true),
+        SpellRule(powerAura, pulsesOnCreature: true), SpellRule(meltdown, harmsFriendsAround: true),
+        SpellRule(overload[0], pulsesOnCreature: true), SpellRule(overload[1], pulsesOnCreature: true),
     ];
 
     package struct Assembly
@@ -364,6 +366,17 @@ static if (isWotlk)
 
     @creature("boss_wrath_stormcaller_brundir")
     struct StormcallerBrundir { mixin CouncilMember!2; }
+
+    /// Shield of Runes: all its absorb used up, the damage it took makes Molgeim the stronger. Stolen or run out: not.
+    @spell("spell_wrath_molgeim_shield_of_runes") @spellIds(shieldOfRunes, shieldOfRunesLarger)
+    struct ShieldOfRunes
+    {
+        void on(ref SpellContext s, const ref AuraEnded e)
+        {
+            if (e.spent && s.health(e.target))
+                s.castSpell(e.target, runicStrength, e.target);
+        }
+    }
 
     @creature("npc_wrath_assembly_rune_of_power")
     struct RuneOfPower

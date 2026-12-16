@@ -16,7 +16,10 @@ static if (isWotlk)
     private enum uint helperPrison = 32_938, raidPrison = 32_926, icicleEntry = 33_169, packedIcicle = 33_173;
     private enum uint snowdrift = 194_173, campfire = 33_342, campfireObject = 194_300;
     private enum uint coldStack = 62_039, bitingDamage = 62_188, frozenPrison = 64_175, freeze = 62_469;
-    private enum uint iceVisual = 63_354, flash = 61_968, flashKill = 62_226, icicleDamage = 62_453;
+    private enum uint iceVisual = 63_354, flash = 61_968, flashKill = 62_226;
+    private enum uint iceShards = 62_457, packedIceShards = 65_370;
+    private enum uint toastyFire = 62_823, starlight = 62_807, stormCloud = 62_797, greatHeal = 62_809;
+    private enum uint meltIce = 64_528, dispelMagic = 63_499;
     private enum uint[2] blows = [62_478, 63_512], storm = [65_123, 65_133];
     private enum uint[8] alliance = [32_897, 33_325, 33_328, 32_893, 33_326, 32_901, 32_900, 33_327];
     private enum uint[8] horde = [32_948, 32_941, 33_332, 33_331, 33_330, 33_333, 32_950, 32_946];
@@ -29,7 +32,7 @@ static if (isWotlk)
 
     immutable SpellRule[] spellRules = [
         SpellRule(blows[0], pulsesOnCreature: true), SpellRule(blows[1], pulsesOnCreature: true),
-        SpellRule(flash, effectChances: [0, 0, 100]),
+        SpellRule(flash, effectChances: [0, 0, 100]), SpellRule(dispelMagic, explicitTargetEffects: 1),
     ];
 
     @creature("boss_wrath_hodir")
@@ -144,6 +147,8 @@ static if (isWotlk)
                 placeIce(me, snowy: true);
                 steps.after(Step.snow, 3.seconds);
                 steps.after(Step.flash, 9.seconds);
+                me.interrupt();
+                me.castSelf(flash); // the nine seconds of its cast
                 break;
             case Step.snow:
                 foreach (at; shelters)
@@ -241,7 +246,18 @@ static if (isWotlk)
         {
             import std.algorithm.searching : canFind;
 
-            me.castSelf(flash, triggered: true);
+            foreach (helper; helpers)
+            {
+                Location at;
+                if (!me.alive(helper) || me.hasAura(helper, frozenPrison) || !me.locationOf(helper, at)
+                    || shelters.canFind!(spot => spot.distanceSq(at) < 6 * 6))
+                    continue;
+                if (const cage = me.summon(helperPrison, at))
+                {
+                    me.castAs(helper, frozenPrison, helper, triggered: true);
+                    prisoners ~= Prisoner(helper, cage);
+                }
+            }
             EntityRef[25] nearby;
             foreach (player; nearby[0 .. me.playersNear(95, nearby[])])
             {
@@ -319,9 +335,10 @@ static if (isWotlk)
     @creature("npc_wrath_hodir_friendly_ice_prison")
     struct HelperPrison { mixin IcePrison; }
 
-    private mixin template Helper(uint spell)
+    /// One of the helpers: `spell` for the raid now and then, and between them `bolt` at Hodir.
+    private mixin template Helper(uint spell, uint bolt)
     {
-        enum Step : ubyte { help }
+        enum Step : ubyte { help, attack }
         Schedule!Step steps;
 
         void on(ref CreatureContext me, const ref Spawned e)
@@ -333,19 +350,29 @@ static if (isWotlk)
         void on(ref CreatureContext me, const ref Signal e)
         {
             if (e.id == awakenHelper && e.from.entry == hodirEntry)
+            {
                 steps.every(Step.help, 1.seconds, 14.seconds);
+                steps.every(Step.attack, 3.seconds, 4.seconds);
+            }
         }
 
         void on(ref CreatureContext me, Step step)
         {
-            if (me.askDungeon(hodirState) != EncounterState.inProgress)
+            if (me.askDungeon(hodirState) != EncounterState.inProgress || me.hasAura(me.self, frozenPrison))
                 return;
             EntityRef[25] nearby;
             const count = me.playersNear(50, nearby[]);
+            if (step == Step.attack)
+            {
+                if (!me.casting && !free(me, nearby[0 .. count]))
+                    if (const boss = me.creatureNearby(hodirEntry, 60))
+                        me.castSpell(bolt, boss);
+                return;
+            }
             if (!count)
                 return;
             const target = nearby[me.random(cast(uint) count)];
-            static if (spell == 62_823)
+            static if (spell == toastyFire)
             {
                 Location at;
                 if (me.locationOf(target, at))
@@ -354,24 +381,41 @@ static if (isWotlk)
                     me.summonObject(campfireObject, at, 24);
                 }
             }
-            else static if (spell == 62_797)
+            else static if (spell == stormCloud)
                 me.castSpell(storm[me.askDungeon(raidMode) & 1], target, triggered: true);
             else
                 me.castSpell(spell, target, triggered: true);
         }
+
+        /// A priest takes Freeze off a player, a mage melts a player's block of ice: whether there was one.
+        private bool free(ref CreatureContext me, const EntityRef[] players)
+        {
+            static if (spell == greatHeal)
+            {
+                foreach (player; players)
+                    if (me.hasAura(player, freeze))
+                        return me.castSpell(dispelMagic, player, triggered: true) == ActionResult.ok;
+            }
+            else static if (spell == toastyFire)
+            {
+                if (const block = me.creatureNearby(raidPrison, 45))
+                    return me.castSpell(meltIce, block) == ActionResult.ok;
+            }
+            return false;
+        }
     }
 
     @creature("npc_wrath_hodir_frozen_mages")
-    struct Mage { mixin Helper!62_823; }
+    struct Mage { mixin Helper!(toastyFire, 61_909); }
 
     @creature("npc_wrath_hodir_frozen_druids")
-    struct Druid { mixin Helper!62_807; }
+    struct Druid { mixin Helper!(starlight, 62_793); }
 
     @creature("npc_wrath_hodir_frozen_shamans")
-    struct Shaman { mixin Helper!62_797; }
+    struct Shaman { mixin Helper!(stormCloud, 61_924); }
 
     @creature("npc_wrath_hodir_frozen_healers")
-    struct Healer { mixin Helper!62_809; }
+    struct Healer { mixin Helper!(greatHeal, 61_923); }
 
     @creature("npc_wrath_icicle")
     struct Icicle
@@ -386,6 +430,9 @@ static if (isWotlk)
             steps.after(Step.impact, 3.seconds);
         }
 
-        void on(ref CreatureContext me, Step step) { me.castSelf(icicleDamage, triggered: true); }
+        void on(ref CreatureContext me, Step step)
+        {
+            me.castSelf(me.self.entry == packedIcicle ? packedIceShards : iceShards, triggered: true);
+        }
     }
 }

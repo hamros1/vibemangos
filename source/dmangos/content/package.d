@@ -183,6 +183,7 @@ static import dmangos.content.utgardepinnacle_fights;
 static import dmangos.content.utgardepinnacle_skadi;
 static import dmangos.content.nexus;
 static import dmangos.content.nexus_fights;
+static import dmangos.content.northrend_dungeonspells;
 static import dmangos.content.oculus;
 static import dmangos.content.oculus_fights;
 static import dmangos.content.culling;
@@ -390,7 +391,7 @@ alias scriptModules = AliasSeq!(tbcInstances, holidays, dmangos.content.scourgei
     dmangos.content.rubysanctum, dmangos.content.rubysanctumguards,
     dmangos.content.utgardekeep,
     dmangos.content.utgardepinnacle, dmangos.content.utgardepinnacle_fights, dmangos.content.utgardepinnacle_skadi,
-    dmangos.content.nexus, dmangos.content.nexus_fights,
+    dmangos.content.nexus, dmangos.content.nexus_fights, dmangos.content.northrend_dungeonspells,
     dmangos.content.oculus, dmangos.content.oculus_fights,
     dmangos.content.culling, dmangos.content.culling_fights,
     dmangos.content.hallsofstone, dmangos.content.hallsofstone_fights,

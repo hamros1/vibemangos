@@ -13,10 +13,12 @@ static if (isWotlk)
     import dmangos.world.creatures.creature : Creature;
     import dmangos.world.objects.gameobject : GameObject;
     import dmangos.world.objects.movement : Position;
+    import dmangos.world.objects.updatefields : UNIT_FIELD_HEALTH;
     import dmangos.world.session.opcodes : Opcode;
     import dmangos.world.spells.casting : SpellTargets, TargetFlags;
     import dmangos.world.tests.realspelltests : haveRealData;
     import dmangos.world.tests.realscriptkit_raids : Scene, classMage, classPaladin, classPriest, classWarrior;
+    import std.algorithm.searching : count;
     import std.format : format;
 
     private enum uint eye = 616, malygos = 28_859, vortex = 30_090, drake = 30_161;
@@ -67,6 +69,12 @@ static if (isWotlk)
                 driver.state.movement.transportGuid, raid.seen()));
         auto dragon = driver.pets.charmed;
         testDrake(raid, boss, dragon);
+        if (mode)
+            assert(raid.runUntil(() {
+                foreach (mount; raid.all(drake)) // (the dragon's pulse would fell those that hover beside it)
+                    mount.values.set!UNIT_FIELD_HEALTH(mount.values.maxHealth);
+                return raid.all(drake).count!(d => d.auras.find(60_936) !is null) == 3;
+            }, 35.seconds), "the larger raid's surge did not take three drakes. " ~ raid.seen());
         raid.kill(boss);
         assert(raid.runUntil(() => raid.ask(state) == EncounterState.done && raid.completedEncounters() == 1,
             4.seconds), raid.savedData());
