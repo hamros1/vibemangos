@@ -105,6 +105,7 @@ static if (isWotlk)
             assert(raid.objects(armory).length == 1, "the winning faction's armory is missing");
             raid.reload();
             assert(raid.ask(gunship) == EncounterState.done, "the raid reload lost the victory");
+            assert(raid.completedEncounters() & (1u << 2), "the saved victory did not credit Gunship");
             assert(raid.objects(armory).length == 1, "the raid reload lost or duplicated the armory");
 
             enum uint deathbringer = 37_813, beast = 38_508, cache = 202_239;

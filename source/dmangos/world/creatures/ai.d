@@ -154,6 +154,7 @@ final class CreatureAI : Scripted, CreatureHost, ScourgeCampHost
         ulong victim;              // `m_attacking`: whom it attacks
         bool meleeAttacking;       // swinging at its victim
         bool inCombat_;
+        bool combatHeld;            /// let a scripted phase run even with nobody on the threat list
         bool evadingHome;          // running back, ignoring everything
         bool evadingAcrossShore;   // another spline is needed after an intermediate leg
         int unreachableTimer;      // ms left before it gives up on its victim
@@ -1160,7 +1161,7 @@ private:
             remoteThreat.remove(guid);
             notifyRemoved(guid);
         }
-        if (threat.length == 0)
+        if (threat.length == 0 && !combatHeld)
             return enterEvadeMode();
         auto target = combatTarget(selectNextVictim());
         if (!target)
@@ -1803,6 +1804,7 @@ private:
         meleeStop();
         foreach (guid, _; threat)
             notifyRemoved(guid);
+        combatHeld = false;
         threat = null;
         remoteThreat = null;
         threatDisplay.show(threat, victim);

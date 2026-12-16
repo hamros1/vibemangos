@@ -46,6 +46,7 @@ mixin template CreatureScripting()
         deathPrevention = 4,
         spellListPaused = 8,
         tauntImmune = 16,
+        combatHeld = 32,
     }
 
     /// Its script: `name` of `runtime` (no script if none serves it).
@@ -121,6 +122,8 @@ mixin template CreatureScripting()
             held |= HeldFlags.spellListPaused;
         if (me.scriptTauntImmune)
             held |= HeldFlags.tauntImmune;
+        if (combatHeld)
+            held |= HeldFlags.combatHeld;
         if (held)
             flags |= BehaviourFlags.held;
         w.put(flags);
@@ -152,6 +155,7 @@ mixin template CreatureScripting()
             deathPrevention = (held & HeldFlags.deathPrevention) != 0;
             spellListPaused = (held & HeldFlags.spellListPaused) != 0;
             me.scriptTauntImmune = (held & HeldFlags.tauntImmune) != 0;
+            combatHeld = (held & HeldFlags.combatHeld) != 0;
         }
         auto state = ByteReader(r.readBytes(r.read!uint));
         if (scripts_ !is null && state.remaining && !scripts_.load(behaviour, state))
@@ -597,6 +601,15 @@ mixin template CreatureScripting()
         lore.scriptRuntime.raise(handle, c, AuraTicked(EntityRef(me.guid), EntityRef(target), cast(ubyte) i, tick,
             ticks, amount));
         return c.amountChanged ? c.amount : amount;
+    }
+
+    /// A spell's script can opt in to an aura end notification when a creature dies.
+    package bool notifiesAuraEndOnDeath(uint spell)
+    {
+        if (lore !is null)
+            if (auto runtime = lore.scriptRuntime)
+                return runtime.rule(spell).notifiesOnCreatureDeath;
+        return false;
     }
 
     /// Spell scripts of items, quests and the world: `event` (an aura's) reaches `spell`'s script, if it has one,
@@ -1093,6 +1106,11 @@ mixin template CreatureScripting()
     void hostDeathPrevention(bool on)
     {
         scriptDeathPrevention(on);
+    }
+
+    void hostHoldCombat(bool on)
+    {
+        combatHeld = on;
     }
 
     void hostEvade()

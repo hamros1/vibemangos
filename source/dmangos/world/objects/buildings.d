@@ -105,7 +105,7 @@ bool buildingRules(const GameObject object, out BuildingRules rules)
         return false;
     const data = object.template_.data;
     rules = BuildingRules(data[0], data[5], data[9], data[14], data[19], data[18]);
-    return rules.health > 0;
+    return true;
 }
 
 /**
@@ -134,7 +134,7 @@ bool withinModel(const ref GameObjectDisplayEntry box, Position at, float scale,
 uint hitBuilding(GameObject object, int change, const ClientData client, out bool changed)
 {
     BuildingRules rules;
-    if (!buildingRules(object, rules) || change == 0 || (change < 0 && object.buildingHealth == 0))
+    if (!buildingRules(object, rules) || !rules.health || change == 0 || (change < 0 && object.buildingHealth == 0))
         return 0;
     const health = cast(long) object.buildingHealth + change;
     object.buildingHealth = health <= 0 ? 0 : health >= rules.health ? rules.health : cast(uint) health;
@@ -175,7 +175,9 @@ uint setBuildingState(GameObject object, BuildingState state, const ClientData c
     {
         object.buildingHealth = state == BuildingState.destroyed ? 0
             : state == BuildingState.damaged ? rules.damagedHits : rules.health;
-        object.values.set!GAMEOBJECT_ANIMPROGRESS(cast(ubyte)(cast(ulong) object.buildingHealth * 255 / rules.health));
+        const progress = rules.health ? cast(ubyte)(cast(ulong) object.buildingHealth * 255 / rules.health)
+            : state == BuildingState.destroyed ? 0 : 255;
+        object.values.set!GAMEOBJECT_ANIMPROGRESS(cast(ubyte) progress);
     }
     return rules.eventOf(state);
 }

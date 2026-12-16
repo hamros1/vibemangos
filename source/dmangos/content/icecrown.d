@@ -13,6 +13,7 @@ static if (isWotlk)
         gunshipOffering;
     import dmangos.content.icecrownplagueworks : Plagueworks, PlagueStep;
     import dmangos.content.icecrowncrimsonhall : CrimsonHall;
+    import dmangos.content.icecrownthrone : FrozenThrone;
     import dmangos.content.icecrownfrostwing : Frostwing, lairTransporter, lairUnlocked;
     import dmangos.content.icecrownsvalna : frostwingStart;
 
@@ -33,6 +34,7 @@ static if (isWotlk)
     private enum uint impaled = 69_065, rideSpike = 46_598, coldflame = 69_140, stormFlame = 72_705;
     private enum uint[3] spikeSummons = [69_062, 72_669, 72_670];
     private enum uint marrowgarWelcome = 38_508;
+    private enum ubyte gunshipEncounterBit = 2; // DungeonEncounter.dbc, map 631.
     package enum Tag raidMode = tag!"icecrown.mode", marrowgarState = tag!"icecrown.marrowgar",
         deathwhisperState = tag!"icecrown.deathwhisper", deathwhisperIntro = tag!"icecrown.deathwhisper_intro";
     package enum Tag saurfangState = tag!"icecrown.saurfang", saurfangStart = tag!"icecrown.saurfang_start",
@@ -75,6 +77,7 @@ static if (isWotlk)
         @transient Plagueworks plagueworks;
         @transient CrimsonHall crimsonHall;
         @transient Frostwing frostwing;
+        @transient FrozenThrone throne;
         @transient Schedule!PlagueStep plagueSteps;
         @transient EntityRef spirePad;
         @transient EntityRef[] jetTraps;
@@ -94,6 +97,9 @@ static if (isWotlk)
             plagueworks.restored(copy);
             crimsonHall.restored(copy);
             frostwing.restored(copy, frostwingProgress);
+            throne.restored(copy);
+            if (gunshipDefeated)
+                copy.completeEncounter(gunshipEncounterBit);
             if (armorySpawned)
                 copy.waitForPlayer();
         }
@@ -102,6 +108,7 @@ static if (isWotlk)
         {
             crimsonHall.loaded(copy, e);
             frostwing.loaded(copy, e);
+            throne.loaded(copy, e);
             if (e.creature.entry == npcMarrowgar && !e.summoned)
                 boss = e.creature;
             if (e.creature.entry == npcDeathwhisper && !e.summoned)
@@ -116,6 +123,7 @@ static if (isWotlk)
         void on(ref InstanceContext copy, const ref PlayerEntered e)
         {
             frostwing.playerEntered(copy, e.player, frostwingProgress);
+            throne.playerEntered(copy, e.player);
             if (deathwhisper == EncounterState.done)
                 gunship.prepare(copy, e.player, gunshipDefeated);
             if (gunshipDefeated && !armorySpawned)
@@ -167,8 +175,8 @@ static if (isWotlk)
             if (gunship.creatureDied(copy, gunshipSteps, e.creature))
             {
                 gunshipDefeated = true;
+                copy.completeEncounter(gunshipEncounterBit);
                 copy.bindPlayers();
-                copy.checkpoint();
             }
         }
 
@@ -187,6 +195,7 @@ static if (isWotlk)
             plagueworks.loaded(copy, e, plagueValves);
             crimsonHall.loaded(copy, e);
             frostwing.loaded(copy, e, frostwingProgress);
+            throne.loaded(copy, e);
             switch (e.object.entry)
             {
             case marrowgarEntrance: doors[0] = e.object; break;
@@ -239,7 +248,8 @@ static if (isWotlk)
             if (e.id == frostwingStart && !saurfangDefeated)
                 return;
             if (plagueworks.signaled(copy, e, plagueValves, plagueSteps) || crimsonHall.signaled(copy, e)
-                || frostwing.signaled(copy, e, frostwingProgress))
+                || frostwing.signaled(copy, e, frostwingProgress)
+                || throne.signaled(copy, e, frostwing.sindragosaDefeated))
                 return;
             if (e.id == beginJets && saurfangDefeated && !jetsStarted && !clearedJets)
             {
@@ -342,7 +352,8 @@ static if (isWotlk)
                 copy.answer(jetsStarted && !clearedJets);
             else if (e.id == spireUnlocked)
                 copy.answer(clearedJets ? EncounterState.done : EncounterState.notStarted);
-            else if (!crimsonHall.asked(copy, e) && !frostwing.asked(copy, e, frostwingProgress))
+            else if (!crimsonHall.asked(copy, e) && !frostwing.asked(copy, e, frostwingProgress)
+                && !throne.asked(copy, e, frostwing.sindragosaDefeated))
                 plagueworks.asked(copy, e, plagueValves);
         }
 

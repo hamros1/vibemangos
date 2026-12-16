@@ -247,6 +247,7 @@ final class RecordingCreature : CreatureHost
     size_t hostPlayersNear(float, EntityRef[]) { return 0; }
     void hostTeleport(Location) {}
     void hostZoneCombat() {}
+    void hostHoldCombat(bool) {}
     bool hostCasting() { return false; }
     void hostInterrupt() {}
     void hostFlying(bool) {}

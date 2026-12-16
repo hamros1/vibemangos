@@ -49,7 +49,7 @@ static if (isWotlk)
         }
     }
 
-    private void runGauntlet(Scene raid)
+    package void runGauntlet(Scene raid)
     {
         auto at = spawnOf(citadel, svalna);
         raid.enterTrigger(5616);
@@ -110,7 +110,7 @@ static if (isWotlk)
         raid.heroes[rescuer].write(request.opcode, request.body_);
     }
 
-    private void rescueDragon(Scene raid, ubyte mode)
+    package void rescueDragon(Scene raid, ubyte mode)
     {
         auto at = spawnOf(citadel, dreamwalker);
         at.x += 12;
@@ -154,11 +154,12 @@ static if (isWotlk)
         raid.run(6.seconds);
         raid.reload();
         assert(raid.ask(dreamState) == EncounterState.done && raid.doorOpen(dreamExit));
+        assert(raid.completedEncounters() & (1u << 9), "the saved heal did not credit Valithria");
         assert(!raid.find(dreamwalker), "the rescued dragon respawned on reload");
         assert(raid.objects(cache[mode]).length == 1, "the completion cache did not survive reload");
     }
 
-    private void killFrostwyrms(Scene raid)
+    package void killFrostwyrms(Scene raid)
     {
         raid.enterTrigger(5604);
         auto handler = raid.the(37_531);
@@ -212,5 +213,6 @@ static if (isWotlk)
         assert(!raid.doorOpen(frostSigil), "Sindragosa's death left the Frostwing sigil up");
         raid.reload();
         assert(raid.ask(sindragosaState) == EncounterState.done && !raid.doorOpen(frostSigil));
+        assert(raid.completedEncounters() & (1u << 10), "the saved kill did not credit Sindragosa");
     }
 }

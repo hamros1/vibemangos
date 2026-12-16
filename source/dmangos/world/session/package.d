@@ -949,6 +949,10 @@ package(dmangos.world):
             addons.length);
     }
 
+    /// The client finished or skipped a 3.3.5a cinematic.
+    @Handles(Opcode.CMSG_COMPLETE_MOVIE, WorldState.inWorld)
+    void handleMovieCompleted() {}
+
     @Handles(Opcode.CMSG_PING, WorldState.characterScreen, WorldState.inWorld)
     void handlePing(const ClientPing ping)
     {

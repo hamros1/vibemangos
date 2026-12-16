@@ -224,6 +224,7 @@ final class TestCreature : CreatureHost
     size_t hostPlayersNear(float, EntityRef[]) { return 0; }
     void hostTeleport(Location) {}
     void hostZoneCombat() {}
+    void hostHoldCombat(bool) {}
     bool hostCasting() { return false; }
     void hostInterrupt() {}
     void hostFlying(bool) {}
@@ -281,6 +282,8 @@ final class TestCreature : CreatureHost
 /// A dungeon copy: see the module documentation.
 final class TestInstance : InstanceHost
 {
+    ActionResult hostBuilding(EntityRef, DestructionState) { return ActionResult.ok; }
+    ActionResult hostPlayMovie(EntityRef, uint) { return ActionResult.ok; }
     bool hostAllPlacementsKilled(uint) { return false; }
     bool hostEntryKilled(uint) { return false; }
     bool hostKilled(EntityRef creature) { return (creature.guid in dead) !is null; }

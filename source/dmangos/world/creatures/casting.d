@@ -1027,9 +1027,9 @@ mixin template CreatureCasting()
                         center = fixed.at;
             import dmangos.world.spells.scripttargets : mostAffected, unitsInArea;
 
-            const r = totemRadius(me, world_, spell, i, lore.clientData, useRange: isWotlk && area);
-            // Its enemies there: the players it may attack, and the creatures players control; a player's totem's, pet's or
-            // guardian's (Magma Totem, a gorilla's Thunderstomp: audit 2026-12-01, R06) every creature it may fight.
+            const r = rule.effectRadius[i] > 0 ? rule.effectRadius[i]
+                : totemRadius(me, world_, spell, i, lore.clientData, useRange: isWotlk && area);
+            // Its enemies there include creatures the caster may fight (Magma Totem, or a gorilla's Thunderstomp).
             // Not one creature's area at another of the world's: an escort's fight (Isillien's Mana Burn at Taelan) is
             // scripted as it is.
             bool enemy(UnitRef u)
@@ -1456,8 +1456,8 @@ mixin template CreatureCasting()
                     s.reached[i] = scriptPicked(spell, i, s.reached[i], all);
                 }
                 else
-                    s.reached[i] = scriptPicked(spell, i, selectedWeaponTargets is null
-                        ? reachedBy(spell, i, target) : selectedWeaponTargets, all);
+                    s.reached[i] = scriptPicked(spell, i, target && (rule.explicitTargetEffects & (1u << i))
+                        ? [target] : selectedWeaponTargets is null ? reachedBy(spell, i, target) : selectedWeaponTargets, all);
                 foreach (guid; s.reached[i])
                     if ((!remotePrimary || guid != target) && guid !in all)
                     {

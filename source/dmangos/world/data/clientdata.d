@@ -368,6 +368,12 @@ struct OverrideSpellEntry
     uint flags;
 }
 
+/// A 3.3.5a cinematic that the server may ask the client to play.
+struct MovieEntry
+{
+    uint id; /// Movie.dbc, 3.3.5a.
+}
+
 /// 3.3.5a's `Vehicle.dbc`: a vehicle's seats (`VehicleSeat.dbc`, 0: none), its turning, and the powers its bar shows
 /// (the client's `VehicleRec`, baaronz/decomp).
 struct VehicleEntry
@@ -1347,6 +1353,8 @@ final class ClientData
         DbcStore!(VehicleSeatEntry, vehicleSeatFormat) vehicleSeats; /// ditto
     @DbcFile(isWotlk ? "OverrideSpellData" : "OverrideSpellData (3.3.5a's only)", required: false)
         DbcStore!(OverrideSpellEntry, "niiiiiiiiiii") overrideSpells; /// ditto
+    @DbcFile(isWotlk ? "Movie" : "Movie (3.3.5a's only)", required: false)
+        DbcStore!(MovieEntry, "nxx") movies; /// ditto
     @DbcFile(isWotlk ? "DestructibleModelData" : "DestructibleModelData (3.3.5a's only)", required: false)
         DbcStore!(DestructibleModelEntry, destructibleModelFormat) destructibleModels; /// ditto
     @DbcFile(isWotlk ? "ScalingStatDistribution" : "ScalingStatDistribution (3.3.5a's only)", required: false)

@@ -1,0 +1,575 @@
+/// The Lich King at the Frozen Throne. Encounter and transition timers live on the raid's boss.
+module dmangos.content.icecrownlichking;
+
+import dmangos.clientversion : isWotlk;
+import dmangos.scripting;
+import dmangos.scripting.encounter : retry;
+
+static if (isWotlk)
+{
+    import core.time : Duration;
+    import dmangos.content.icecrown : raidMode;
+    import dmangos.content.icecrownthroneadds : assigned, carried;
+    import dmangos.content.icecrownfrostmourne : Frostmourne, harvestTarget;
+
+    package enum Tag throneOpen = tag!"icecrown.throne_open", lichKingState = tag!"icecrown.lich_king",
+        throneIntro = tag!"icecrown.throne_intro", throneRim = tag!"icecrown.throne_rim";
+    package enum Tag throneRimWarning = tag!"icecrown.throne_rim_warning",
+        thronePlatform = tag!"icecrown.throne_platform", throneResurrect = tag!"icecrown.throne_resurrection";
+    package enum uint lichKing = 36_597, tirion = 38_995;
+    package enum uint corpseTerenas = 38_579;
+    private enum uint shambler = 37_698, ghoul = 37_695, sphere = 36_633, ragingSpirit = 36_701;
+    private enum uint valkyr = 36_609, vileSpirit = 37_799, defile = 38_757, shadowTrap = 39_137;
+    private enum uint infest = 70_541, plague = 70_337;
+    private enum uint[4] winter = [68_981, 74_270, 74_271, 74_272], winterAgain = [72_259, 74_273, 74_274, 74_275];
+    private enum uint pain = 72_133, quake = 72_262, reaper = 69_409, harvest = 68_980, harvestAll = 73_654;
+    private enum uint berserk = 26_662, fury = 72_350, massResurrection = 72_429;
+    private enum uint[4] infestVersions = [infest, 73_779, 73_780, 73_781];
+    private enum uint[4] plagueVersions = [plague, 73_912, 73_913, 73_914];
+    private enum uint[4] plagueJumps = [70_338, 73_785, 73_786, 73_787];
+    private enum uint plagueSiphon = 74_074;
+    private enum uint[4] reaperVersions = [reaper, 73_797, 73_798, 73_799];
+    private enum uint iceLock = 71_614, brokenFrostmourne = 72_398, shatterIce = 69_299, disarm = 72_405;
+    package immutable Location platform = Location(503.62f, -2124.66f, 840.94f, 3.141593f);
+    package immutable Location tirionAt = Location(481.85f, -2117.23f, 840.94f, 3.141593f);
+
+    immutable SpellRule[] spellRules = [
+        SpellRule(winter[0], pulsesOnCreature: true), SpellRule(winter[1], pulsesOnCreature: true),
+        SpellRule(winter[2], pulsesOnCreature: true), SpellRule(winter[3], pulsesOnCreature: true),
+        SpellRule(winterAgain[0], pulsesOnCreature: true), SpellRule(winterAgain[1], pulsesOnCreature: true),
+        SpellRule(winterAgain[2], pulsesOnCreature: true), SpellRule(winterAgain[3], pulsesOnCreature: true),
+        SpellRule(fury, effectRadius: [100, 100, 0]),
+        SpellRule(plagueJumps[0], explicitTargetEffects: 1, notifiesOnCreatureDeath: true),
+        SpellRule(plagueJumps[1], explicitTargetEffects: 1, notifiesOnCreatureDeath: true),
+        SpellRule(plagueJumps[2], explicitTargetEffects: 1, notifiesOnCreatureDeath: true),
+        SpellRule(plagueJumps[3], explicitTargetEffects: 1, notifiesOnCreatureDeath: true),
+    ];
+
+    @creature("boss_wrath_frozen_throne_scene_tirion")
+    struct Tirion
+    {
+        void on(ref CreatureContext me, const ref GossipHello e)
+        {
+            me.consume();
+            if (me.askDungeon(throneOpen) && me.askDungeon(lichKingState) == EncounterState.notStarted)
+            {
+                GossipMenu menu;
+                menu.add(GossipIcon.chat, "We're ready, Highlord.", throneIntro);
+                me.sendGossip(e.player, 15_290, menu, withQuests: false);
+            }
+        }
+
+        void on(ref CreatureContext me, const ref GossipSelect e)
+        {
+            me.consume();
+            if (e.action == throneIntro && me.askDungeon(throneOpen)
+                && me.askDungeon(lichKingState) == EncounterState.notStarted)
+                me.signalDungeon(throneIntro, cast(int) e.player.guid);
+        }
+    }
+
+    @creature("boss_wrath_icecrown_lich_king")
+    struct TheLichKing
+    {
+        enum Phase : ubyte { idle, intro, first, firstWinter, second, secondWinter, third, finale }
+        enum Step : ubyte
+        {
+            intro, begin, infest, plague, ghouls, horror, trap, pain, spheres, spirit, quakeWarning, quake, valkyrs, reaper,
+            defile, vile, harvest, harvestTick, berserk, fury, endSpeech, tirion, terenas, finish,
+        }
+        Schedule!Step steps;
+        Phase phase;
+        EntityRef starter;
+        Frostmourne inside;
+        ubyte mode;
+
+        void on(ref CreatureContext me, const ref Spawned e)
+        {
+            me.reactState(Reaction.passive);
+            me.deathPrevention(on: true);
+            me.unitFlags(UnitFlag.immuneToPlayer | UnitFlag.immuneToNpc);
+        }
+
+        void on(ref CreatureContext me, const ref Signal e)
+        {
+            if (e.id == harvestTarget && phase == Phase.third && e.from.isPlayer)
+            {
+                if (inside.admit(me, e.from, (mode & 2) != 0))
+                {
+                    me.holdCombat(on: true);
+                    if (mode & 2)
+                    {
+                        me.combatMovement(on: false);
+                        me.melee(on: false);
+                    }
+                    steps.after(Step.harvestTick, 1.seconds);
+                }
+                return;
+            }
+            if (e.id != throneIntro || phase != Phase.idle || !me.askDungeon(throneOpen))
+                return;
+            starter = EntityRef(cast(uint) e.value);
+            mode = cast(ubyte) me.askDungeon(raidMode);
+            phase = Phase.intro;
+            me.sayText(38_070);
+            me.signalDungeon(lichKingState, EncounterState.special);
+            steps.after(Step.intro, 5.seconds);
+        }
+
+        void on(ref CreatureContext me, const ref SummonedDied e)
+        {
+            if (phase == Phase.third && !e.gone)
+                inside.wardenDied(e.summoned);
+        }
+
+        void on(ref CreatureContext me, const ref EnteredCombat e)
+        {
+            if (phase != Phase.first)
+                return;
+            me.sayText(38_073);
+            me.signalDungeon(lichKingState, EncounterState.inProgress);
+            me.zoneCombat();
+            steps.after(Step.infest, 15.seconds);
+            steps.after(Step.plague, 30.seconds);
+            steps.after(Step.ghouls, 10.seconds);
+            steps.after(Step.horror, 20.seconds);
+            steps.after(Step.berserk, 900.seconds);
+            if (mode & 2)
+                steps.after(Step.trap, 15.seconds);
+        }
+
+        void on(ref CreatureContext me, const ref Damaged e)
+        {
+            if (phase == Phase.first && e.after <= 70)
+                transition(me, Phase.firstWinter);
+            else if (phase == Phase.second && e.after <= 40)
+                transition(me, Phase.secondWinter);
+            else if (phase == Phase.third && e.after <= 10)
+                startFinale(me);
+        }
+
+        private void transition(ref CreatureContext me, Phase next)
+        {
+            phase = next;
+            cancelAttackSteps();
+            me.interrupt();
+            me.melee(on: false);
+            me.combatMovement(on: false);
+            me.moveNow(platform, 1);
+            me.signalDungeon(throneRim, 1);
+            me.sayText(38_046);
+            me.castSelf(phase == Phase.firstWinter ? winter[mode] : winterAgain[mode], triggered: true);
+            steps.after(Step.pain, 3.seconds);
+            steps.after(Step.spheres, 6.seconds);
+            steps.after(Step.spirit, 12.seconds);
+            steps.after(Step.quakeWarning, 54.seconds);
+            steps.after(Step.quake, 60.seconds);
+        }
+
+        private void cancelAttackSteps()
+        {
+            foreach (step; [Step.infest, Step.plague, Step.ghouls, Step.horror, Step.trap, Step.pain, Step.spheres,
+                Step.spirit, Step.valkyrs, Step.reaper, Step.defile, Step.vile, Step.harvest])
+                steps.cancel(step);
+        }
+
+        private void quakePlatform(ref CreatureContext me)
+        {
+            cancelAttackSteps();
+            me.sayText(38_047);
+            me.castSelf(quake, triggered: true);
+            me.removeAura(me.self, winter[mode]);
+            me.removeAura(me.self, winterAgain[mode]);
+            me.signalDungeon(throneRim, 0);
+            me.combatMovement(on: true);
+            me.melee(on: true);
+            if (phase == Phase.firstWinter)
+            {
+                phase = Phase.second;
+                steps.after(Step.valkyrs, 10.seconds);
+                steps.after(Step.infest, 6.seconds);
+            }
+            else
+            {
+                phase = Phase.third;
+                steps.after(Step.vile, 15.seconds);
+                steps.after(Step.harvest, 25.seconds);
+            }
+            steps.after(Step.reaper, 18.seconds);
+            steps.after(Step.defile, 20.seconds);
+        }
+
+        private void startFinale(ref CreatureContext me)
+        {
+            phase = Phase.finale;
+            steps.clear();
+            me.deathPrevention(on: true);
+            me.holdCombat(on: true);
+            inside.restoreEveryone(me);
+            me.melee(on: false);
+            me.combatMovement(on: false);
+            me.interrupt();
+            steps.after(Step.fury, 1.seconds);
+        }
+
+        void on(ref CreatureContext me, Step step)
+        {
+            if (step <= Step.harvest && step > Step.begin && me.casting)
+            {
+                steps.after(step, retry);
+                return;
+            }
+            final switch (step)
+            {
+            case Step.intro:
+                if (auto ally = me.creatureNearby(tirion, 100))
+                    me.sayAs(ally, 38_109);
+                me.sayText(38_072);
+                me.moveNow(platform, 2);
+                steps.after(Step.begin, 14.seconds);
+                break;
+            case Step.begin:
+                if (!me.alive(starter))
+                {
+                    me.evade();
+                    break;
+                }
+                phase = Phase.first;
+                me.castSelf(iceLock, triggered: true);
+                me.unitFlags(UnitFlag.immuneToPlayer | UnitFlag.immuneToNpc, set: false);
+                me.reactState(Reaction.defensive);
+                me.attack(starter);
+                break;
+            case Step.infest: castRepeat(me, step, infest, me.self, 21.seconds); break;
+            case Step.plague: castRepeat(me, step, plague, otherPlayer(me), 30.seconds); break;
+            case Step.ghouls:
+                spawnRaidAdds(me, ghoul, 3, 5);
+                steps.after(step, 30.seconds);
+                break;
+            case Step.horror:
+                spawnRaidAdds(me, shambler, 1, 8);
+                steps.after(step, 60.seconds);
+                break;
+            case Step.trap:
+                summonOn(me, shadowTrap, otherPlayer(me), 45_000);
+                steps.after(step, 16.seconds);
+                break;
+            case Step.pain: castRepeat(me, step, pain, otherPlayer(me), 3.seconds); break;
+            case Step.spheres:
+                spawnRaidAdds(me, sphere, 1, 23);
+                steps.after(step, 6.seconds);
+                break;
+            case Step.spirit:
+                const original = otherPlayer(me);
+                if (const reflection = summonOn(me, ragingSpirit, original, 0))
+                    me.signal(reflection, assigned, cast(int) original.guid);
+                steps.after(step, phase == Phase.secondWinter ? 13.seconds : 20.seconds);
+                break;
+            case Step.quakeWarning: me.signalDungeon(throneRimWarning, 1); break;
+            case Step.quake: quakePlatform(me); break;
+            case Step.valkyrs:
+                me.sayText(38_052);
+                callValKyr(me);
+                steps.after(step, 45.seconds);
+                break;
+            case Step.reaper: castRepeat(me, step, reaper, me.victim, 30.seconds); break;
+            case Step.defile:
+                me.sayText(39_688);
+                summonOn(me, defile, otherPlayer(me), 35_000);
+                steps.after(step, 32.seconds);
+                break;
+            case Step.vile:
+                spawnRaidAdds(me, vileSpirit, 10, 12);
+                steps.after(step, 30.seconds);
+                break;
+            case Step.harvest:
+                me.sayText(38_042);
+                castRepeat(me, step, mode & 2 ? harvestAll : harvest, mode & 2 ? me.self : otherPlayer(me), 70.seconds);
+                break;
+            case Step.harvestTick:
+                if (inside.update(me))
+                    steps.after(step, 1.seconds);
+                else
+                {
+                    me.holdCombat(on: false);
+                    me.combatMovement(on: true);
+                    me.melee(on: true);
+                }
+                break;
+            case Step.berserk: me.castSelf(berserk, triggered: true); break;
+            case Step.fury:
+                giveFury(me);
+                break;
+            case Step.endSpeech:
+                me.sayText(38_077);
+                me.castSelf(71_769, triggered: true);
+                steps.after(Step.tirion, 8.seconds);
+                break;
+            case Step.tirion:
+                if (auto ally = me.creatureNearby(tirion, 120))
+                {
+                    me.sayAs(ally, 38_111);
+                    me.removeAura(ally, iceLock);
+                    me.castAs(ally, shatterIce, ally, triggered: true);
+                }
+                me.removeAura(me.self, 71_769);
+                me.castSelf(brokenFrostmourne, triggered: true);
+                me.castSelf(disarm, triggered: true);
+                me.signalDungeon(thronePlatform, 1);
+                me.sayText(38_080);
+                steps.after(Step.terenas, 7.seconds);
+                break;
+            case Step.terenas:
+                if (auto king = me.summon(corpseTerenas, tirionAt, 30_000))
+                {
+                    me.sayAs(king, 38_118);
+                    me.castAs(king, massResurrection, king, triggered: true);
+                    me.signalDungeon(throneResurrect);
+                }
+                steps.after(Step.finish, 2.seconds);
+                break;
+            case Step.finish:
+                me.deathPrevention(on: false);
+                break;
+            }
+        }
+
+        private void giveFury(ref CreatureContext me)
+        {
+            clearAdds(me);
+            me.castSelf(fury, triggered: true);
+            me.sayText(38_074);
+            steps.after(Step.endSpeech, 8.seconds);
+        }
+
+        private void castRepeat(ref CreatureContext me, Step step, uint spell, EntityRef who, Duration period)
+        {
+            steps.after(step, who && me.castSpell(spell, who) == ActionResult.ok ? period : retry);
+        }
+
+        private EntityRef otherPlayer(ref CreatureContext me)
+        {
+            auto player = me.selectTarget(Pick.random, PickFilter.player | PickFilter.notVictim);
+            return player ? player : me.victim;
+        }
+
+        private EntityRef summonOn(ref CreatureContext me, uint entry, EntityRef target, uint ms)
+        {
+            Location at;
+            return me.locationOf(target, at) ? me.summon(entry, at, ms) : EntityRef.init;
+        }
+
+        private void callValKyr(ref CreatureContext me)
+        {
+            EntityRef[25] nearby, eligible;
+            size_t pool;
+            foreach (player; nearby[0 .. me.playersNear(75, nearby[])])
+                if (player != me.victim && !me.hasAura(player, carried))
+                    eligible[pool++] = player;
+            const count = mode & 1 ? 3 : 1;
+            foreach (i; 0 .. count)
+            {
+                if (!pool)
+                    break;
+                const pick = me.random(cast(uint) pool);
+                const player = eligible[pick];
+                eligible[pick] = eligible[--pool];
+                auto at = me.location;
+                at.x += (cast(int) i - 1) * 5;
+                at.z += 7;
+                if (const guard = me.summon(valkyr, at, 45_000))
+                    me.signal(guard, assigned, cast(int) player.guid);
+            }
+        }
+
+        private void spawnRaidAdds(ref CreatureContext me, uint entry, uint count, float radius)
+        {
+            import std.math : cos, sin;
+
+            foreach (i; 0 .. count)
+            {
+                auto at = me.location;
+                at.orientation += (i + me.random(6)) * 1.0471976f;
+                at.x += radius * cos(at.orientation);
+                at.y += radius * sin(at.orientation);
+                me.summon(entry, at, 0, otherPlayer(me));
+            }
+        }
+
+        private void clearAdds(ref CreatureContext me)
+        {
+            EntityRef[35] nearby;
+            foreach (entry; [ghoul, shambler, sphere, ragingSpirit, valkyr, defile, vileSpirit, shadowTrap])
+                foreach (add; nearby[0 .. me.creaturesNearby(entry, 160, nearby[])])
+                    me.despawn(add);
+        }
+
+        void on(ref CreatureContext me, const ref Reset e)
+        {
+            phase = Phase.idle;
+            steps.clear();
+            inside.restoreEveryone(me);
+            me.holdCombat(on: false);
+            me.reactState(Reaction.passive);
+            clearAdds(me);
+            me.removeAura(me.self, winter[mode]);
+            me.removeAura(me.self, winterAgain[mode]);
+            me.removeAura(me.self, berserk);
+            me.melee(on: true);
+            me.combatMovement(on: true);
+            me.deathPrevention(on: true);
+            me.unitFlags(UnitFlag.immuneToPlayer | UnitFlag.immuneToNpc);
+            if (auto ally = me.creatureNearby(tirion, 125))
+                me.removeAura(ally, iceLock);
+            me.signalDungeon(throneRim, 1);
+            me.signalDungeon(thronePlatform, 0);
+            me.signalDungeon(lichKingState, EncounterState.notStarted);
+        }
+
+        void on(ref CreatureContext me, const ref Died e)
+        {
+            inside.restoreEveryone(me);
+            clearAdds(me);
+            me.signalDungeon(throneRim, 1);
+            me.signalDungeon(thronePlatform, 0);
+            me.signalDungeon(lichKingState, EncounterState.done);
+        }
+    }
+
+    @spell("spell_icecrown_fury_of_frostmourne")
+    @spellIds(fury)
+    struct FuryOfFrostmourne
+    {
+        void on(ref SpellContext s, const ref TargetChecked e)
+        {
+            if (e.effect != 2 && !e.target.isPlayer)
+                s.exclude();
+        }
+    }
+
+    @spell("spell_icecrown_necrotic_plague")
+    @spellIds(plagueVersions[0], plagueVersions[1], plagueVersions[2], plagueVersions[3],
+        plagueJumps[0], plagueJumps[1], plagueJumps[2], plagueJumps[3])
+    struct NecroticPlague
+    {
+        void on(ref SpellContext s, const ref AuraStacked e)
+        {
+            s.setAuraValue(e.target, s.spellId, cast(int) e.stacks);
+        }
+
+        void on(ref SpellContext s, const ref AuraEnded e)
+        {
+            if (e.effect != 0 || !s.inCombat(e.caster))
+                return;
+            const mode = modeOf(s.spellId);
+            const first = s.spellId == plagueVersions[mode];
+            const grew = e.expired || !s.health(e.target);
+            const carriedStacks = e.value > 0 ? e.value : 1;
+            const nextStacks = grew ? carriedStacks + 1 : first ? 1 : carriedStacks - 1;
+            if (!nextStacks)
+                return;
+            if (const next = nearbyHost(s, e.target, mode))
+                if (s.castSpell(e.caster, plagueJumps[mode], next) == ActionResult.ok)
+                {
+                    s.setAuraStacks(next, plagueJumps[mode], cast(uint) nextStacks);
+                    s.setAuraValue(next, plagueJumps[mode], nextStacks);
+                    s.castSpell(e.caster, plagueSiphon, e.caster);
+                }
+        }
+
+        private ubyte modeOf(uint spell)
+        {
+            foreach (i; 0 .. 4)
+                if (spell == plagueVersions[i] || spell == plagueJumps[i])
+                    return cast(ubyte) i;
+            return 0;
+        }
+
+        private EntityRef nearbyHost(ref SpellContext s, EntityRef previous, ubyte mode)
+        {
+            EntityRef[25] nearby;
+            EntityRef chosen;
+            uint candidates;
+            foreach (entry; [ghoul, shambler])
+                foreach (unit; nearby[0 .. s.creaturesNearby(previous, entry, 10, nearby[])])
+                    if (eligible(s, previous, unit, mode) && s.random(++candidates) == 0)
+                        chosen = unit;
+            foreach (unit; nearby[0 .. s.playersNear(previous, 10, nearby[])])
+                if (eligible(s, previous, unit, mode) && s.random(++candidates) == 0)
+                    chosen = unit;
+            return chosen;
+        }
+
+        private bool eligible(ref SpellContext s, EntityRef previous, EntityRef who, ubyte mode)
+        {
+            return who != previous && s.health(who) && !s.hasAura(who, plagueJumps[mode])
+                && !s.hasAura(who, plagueVersions[mode]);
+        }
+    }
+
+    @creature("npc_wrath_shambling_horror")
+    struct ShamblingHorror
+    {
+        enum Step : ubyte { shockwave, enrage }
+        Schedule!Step steps;
+        bool frenzied;
+
+        void on(ref CreatureContext me, const ref EnteredCombat e)
+        {
+            steps.every(Step.shockwave, 5.seconds, 12.seconds);
+            steps.every(Step.enrage, 22.seconds, 30.seconds);
+        }
+
+        void on(ref CreatureContext me, Step step)
+        {
+            if (step == Step.shockwave)
+                me.castSelf(72_149);
+            else
+                me.castSelf(72_143, triggered: true);
+        }
+
+        void on(ref CreatureContext me, const ref Damaged e)
+        {
+            if (!frenzied && e.crossed(20) && (me.askDungeon(raidMode) & 2))
+            {
+                frenzied = true;
+                me.castSelf(72_737, triggered: true);
+            }
+        }
+
+        void on(ref CreatureContext me, const ref Reset e)
+        {
+            steps.clear();
+            frenzied = false;
+        }
+    }
+
+    @spell("spell_icecrown_soul_reaper")
+    @spellIds(reaperVersions[0], reaperVersions[1], reaperVersions[2], reaperVersions[3])
+    struct SoulReaper
+    {
+        void on(ref SpellContext s, const ref AuraTickEnded e)
+        {
+            if (e.effect == 1 && e.caster.entry == lichKing && s.health(e.caster))
+                s.castSpell(e.caster, 69_410, e.caster);
+        }
+    }
+
+    @spell("spell_icecrown_infest")
+    @spellIds(infestVersions[0], infestVersions[1], infestVersions[2], infestVersions[3])
+    struct Infest
+    {
+        void on(ref SpellContext s, const ref AuraTicked e)
+        {
+            if (e.effect != 0)
+                return;
+            if (ulong(s.health(e.target)) * 10 > ulong(s.maxHealth(e.target)) * 9)
+            {
+                s.setAmount(0);
+                s.removeAura(e.target, s.spellId);
+            }
+            else
+                s.setAmount(cast(int)(e.amount * (1.15f ^^ (e.tick > 0 ? e.tick - 1 : 0))));
+        }
+    }
+}

@@ -267,6 +267,7 @@ final class FakeCreature : CreatureHost
     }
     void hostTeleport(Location) {}
     void hostZoneCombat() {}
+    void hostHoldCombat(bool) {}
     bool hostCasting() { return false; }
     void hostInterrupt() {}
     void hostFlying(bool) {}

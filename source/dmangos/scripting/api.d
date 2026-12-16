@@ -295,6 +295,7 @@ interface CreatureHost
     void hostUnitFlags(uint flags, bool set);
     void hostReactState(Reaction state);
     void hostDeathPrevention(bool on);
+    void hostHoldCombat(bool on);
     void hostEvade();
     ActionResult hostAttackBy(EntityRef attacker, EntityRef target);
     ActionResult hostMoveOther(EntityRef creature, Location at, uint point, bool run);
@@ -672,6 +673,9 @@ struct CreatureContext
 
     /// While on, a blow that would kill it leaves it at 1 health (`Damaged` still says it).
     void deathPrevention(bool on) { host.hostDeathPrevention(on); }
+
+    /// Keep a scripted fight active while its players are temporarily all dead or away.
+    void holdCombat(bool on) { host.hostHoldCombat(on); }
 
     /// Gives up its fight and goes back where it started it (`Evaded`, then `Reset` there).
     void evade() { host.hostEvade(); }
@@ -1387,6 +1391,12 @@ struct SpellRule
 
     /// A player-driven vehicle pays this spell's energy cost from its own power.
     bool paysVehicleEnergy;
+
+    /// Effects whose explicit unit target was selected by a script, even when the data describes an area.
+    ubyte explicitTargetEffects;
+
+    /// Also raise AuraEnded when the spell's bearer is a creature that dies.
+    bool notifiesOnCreatureDeath;
 }
 
 /**

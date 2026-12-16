@@ -71,6 +71,9 @@ final class Scene
     bool godlike = true;
     uint seed;
 
+    /// The copy's 3.3.5a DungeonEncounter.dbc completion mask.
+    uint completedEncounters() { return w.context.dungeons.encountersDone(instance); }
+
     /**
      * `count` characters of `classId` and `level` at `at` on `mapId`: in a new copy of it if it is a dungeon (all in
      * the same one), on the continent if not. Its creatures load as the characters' sight reaches them.
@@ -437,10 +440,10 @@ final class Scene
         listen();
     }
 
-    /// `c` killed by the first character.
-    void kill(Creature c)
+    /// `c` killed by a character (the first by default).
+    void kill(Creature c, size_t by = 0)
     {
-        dealDamage(heroUnit, map.unitOf(c), c.values.health + 1, Blow.spell());
+        dealDamage(heroUnit(by), map.unitOf(c), c.values.health + 1, Blow.spell());
         listen();
     }
 

@@ -1238,8 +1238,6 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
     /// its spell's, hear of it.
     void loseAura(Aura aura, bool expired = false)
     {
-        import dmangos.scripting.api : AuraEnded, EntityRef;
-
         auras.remove(aura, values);
         refreshAuraStats(); // its stats back as the aura goes
         if (aura.has(AuraType.transform) || aura.has(AuraType.mirrorImage))
@@ -1250,6 +1248,13 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
         if (ai is null)
             return;
         ai.auraLost(aura.caster, aura.spell.id);
+        tellSpellAuraEnded(aura, expired);
+    }
+
+    private void tellSpellAuraEnded(Aura aura, bool expired)
+    {
+        import dmangos.scripting.api : AuraEnded, EntityRef;
+
         foreach (i; 0 .. 3)
             if (aura.effects & (1 << i))
                 ai.spellScriptEvent(aura.spell, AuraEnded(EntityRef(aura.caster), EntityRef(guid), cast(ubyte) i, expired,
@@ -1672,8 +1677,13 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
         {
             auras.remove(aura, values);
             if (map !is null)
+            {
                 if (auto caster = map.unit(aura.caster))
                     caster.auraDiedWith(this, aura);
+                vehicleAuraLost(this, aura);
+                if (ai !is null && ai.notifiesAuraEndOnDeath(aura.spell.id))
+                    tellSpellAuraEnded(aura, expired: false);
+            }
         }
         expiredChannels = null;
         values.set!UNIT_NPC_FLAGS(0u);

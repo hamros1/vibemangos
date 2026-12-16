@@ -878,20 +878,27 @@ final class Dungeons
 
     /**
      * 3.3.5a: the encounters done in copy `instance`, a bit each (`DungeonEncounter.dbc`'s): those credited by a
-     * creature's death whose creature died there.
+     * creature's death or an instance script's completion credit.
      */
     uint encountersDone(uint instance)
     {
-        uint mask;
         static if (isWotlk)
+        {
+            import dmangos.world.instances.scripthost : scriptedEncountersDone;
+
             if (const state = instance in instances)
+            {
+                uint mask = scriptedEncountersDone(state.data);
                 if (const bosses = state.mapId in env.worldData.encounterCreatureById)
                     foreach (ref row; env.clientData.dungeonEncounters.rows)
                         if (row.mapId == state.mapId && row.bit < 32)
                             if (const boss = row.id in *bosses)
                                 if (entryKilledInInstance(instance, *boss))
                                     mask |= 1u << row.bit;
-        return mask;
+                return mask;
+            }
+        }
+        return 0;
     }
 
     /**

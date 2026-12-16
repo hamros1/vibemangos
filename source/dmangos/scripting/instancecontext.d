@@ -72,6 +72,8 @@ interface InstanceHost
     uint hostMapId();
     uint hostInstanceId();
     ActionResult hostDoor(EntityRef door, bool open);
+    ActionResult hostBuilding(EntityRef object, DestructionState state);
+    ActionResult hostPlayMovie(EntityRef player, uint movie);
     ActionResult hostStartElevator(EntityRef object);
     EntityRef hostCreateShip(uint entry, uint arrival);
     bool hostSailShip(EntityRef ship, uint arrival);
@@ -141,6 +143,9 @@ enum ObjectFlag : uint
     noInteract = 0x10, /// nobody can use it (a gong after the waves it called)
 }
 
+/// The state of a 3.3.5a destructible game object, including raid platforms that have no siege health.
+enum DestructionState : ubyte { intact, damaged, destroyed, rebuilding }
+
 /// A dungeon script's handle on its copy, for the length of one handler.
 struct InstanceContext
 {
@@ -148,6 +153,7 @@ struct InstanceContext
     package(dmangos) bool heroic; /// The legacy heroic check used by existing scripts.
     package(dmangos) ubyte difficulty_;
     private bool checkpoint_, waitForPlayer_;
+    private uint completed_;
     package(dmangos) bool bindRequested; /// This event starts the copy's lockout.
     private EntityRef[] summons_, releasedActors_;
     private const(EntityRef)[] savedSummons_;
@@ -225,6 +231,18 @@ struct InstanceContext
 
     /// Begin the raid or heroic lockout for everyone currently in the copy.
     void bindPlayers() { bindRequested = true; }
+
+    /// Mark a DungeonEncounter.dbc bit for a scripted completion without a permanent spawn death.
+    void completeEncounter(ubyte bit)
+    {
+        if (bit < 32)
+        {
+            completed_ |= 1u << bit;
+            checkpoint();
+        }
+    }
+
+    package(dmangos) @property uint completedEncounters() const { return completed_; }
 
     /// On restoration, hold the saved timers until the first player comes back.
     void waitForPlayer() { waitForPlayer_ = true; }
@@ -322,6 +340,12 @@ struct InstanceContext
 
     /// A game object goes (it comes back when its cell loads again).
     ActionResult despawnObject(EntityRef object) { return host.hostDespawnObject(object); }
+
+    /// Set a building's model and collision and fire its database event for the new state.
+    ActionResult building(EntityRef object, DestructionState state) { return host.hostBuilding(object, state); }
+
+    /// Start a cinematic movie named by the 3.3.5a client's Movie.dbc.
+    ActionResult playMovie(EntityRef player, uint movie) { return host.hostPlayMovie(player, movie); }
 
     /// The game object of `entry` the copy's map has a spawn of (one not there by default) appears, for
     /// `seconds` (0: for good); false if there is no such spawn.

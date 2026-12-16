@@ -22,6 +22,7 @@ import dmangos.world.cluster.migration : Migrant, MigrantKind, decodeBundle, enc
 
 /// What `instance.data` starts with when a dungeon script wrote it.
 enum string instanceDataPrefix = "dmangos-script:";
+private enum string encounterMaskPrefix = ":encounters1:";
 private enum string instanceSummonPrefix = ":summons1:";
 private enum string instanceScriptRunsPrefix = ":steps1:";
 
@@ -31,6 +32,21 @@ package(dmangos.world) ubyte[] instanceScriptBytes(string data)
     import std.algorithm.searching : findSplit;
 
     return fromHex(data[instanceDataPrefix.length .. $].findSplit(":")[0]);
+}
+
+/// The completed encounter bits from a saved 3.3.5a instance, before the map has loaded.
+package(dmangos.world) uint scriptedEncountersDone(string data)
+{
+    import std.algorithm.searching : findSplit;
+    import std.conv : ConvException, to;
+
+    const part = data.findSplit(encounterMaskPrefix)[2].findSplit(":")[0];
+    if (!part.length || part.length > 10)
+        return 0;
+    try
+        return to!uint(part);
+    catch (ConvException e)
+        return 0;
 }
 
 /// See the module documentation. It is also the core's side of the script's context.
@@ -69,7 +85,7 @@ final class InstanceScript : InstanceHost
     /// The world's creatures (summons); null in tests without one.
     WorldContext context;
     private import std.typecons : Rebindable;
-    private Rebindable!(const ClientData) shipData;
+    private Rebindable!(const ClientData) clientData;
     private uint delegate() shipClock;
 
     /// Map services available to this script once its copy has been opened.
@@ -77,7 +93,7 @@ final class InstanceScript : InstanceHost
     {
         map = opened;
         context = world;
-        shipData = client;
+        clientData = client;
         shipClock = clock;
     }
 
@@ -126,6 +142,7 @@ final class InstanceScript : InstanceHost
         script.id = id;
         script.mapId = mapId;
         script.saved = data;
+        script.completeMask = scriptedEncountersDone(data);
         if (data.length > instanceDataPrefix.length && data[0 .. instanceDataPrefix.length] == instanceDataPrefix)
         {
             auto bytes = instanceScriptBytes(data);
@@ -441,6 +458,7 @@ final class InstanceScript : InstanceHost
     private bool raising;              // a handler runs
     private void delegate()[] pending; // events its actions caused, for after it
     private bool waitForPlayer;
+    private uint completeMask; /// DungeonEncounter.dbc bits of scripted credits.
     private bool drainingEvents, needsCheckpoint;
 
     /// Its schedules, `ms` milliseconds on (nothing to do when none is pending).
@@ -489,12 +507,12 @@ final class InstanceScript : InstanceHost
         import dmangos.clientversion : isWotlk;
         import dmangos.world.objects : HighGuid, makeGuid;
 
-        if (!isWotlk || shipData is null || shipClock is null || context is null || map is null)
+        if (!isWotlk || clientData is null || shipClock is null || context is null || map is null)
             return EntityRef.init;
         const guid = makeGuid(HighGuid.moTransport, entry);
         if (guid in ships)
             return EntityRef(guid);
-        if (auto ship = InstanceVessel.create(map, shipData, entry in context.worldData.gameObjectTemplates,
+        if (auto ship = InstanceVessel.create(map, clientData, entry in context.worldData.gameObjectTemplates,
             arrival, shipClock))
         {
             ships[guid] = ship;
@@ -610,6 +628,7 @@ final class InstanceScript : InstanceHost
         import std.algorithm.mutation : remove;
         import std.algorithm.searching : countUntil;
 
+        completeMask |= context.completedEncounters;
         foreach (actor; context.checkpointSummons)
             if (!keepsCheckpoint(actor))
                 durableSummons ~= actor;
@@ -657,7 +676,10 @@ final class InstanceScript : InstanceHost
             runs.putBytes(captureScriptRuns(durableScripts));
             summons ~= instanceScriptRunsPrefix ~ toHex(runs.data);
         }
-        const data = instanceDataPrefix ~ toHex(w.data) ~ summons;
+        import std.conv : to;
+
+        const encounters = completeMask ? encounterMaskPrefix ~ to!string(completeMask) : "";
+        const data = instanceDataPrefix ~ toHex(w.data) ~ encounters ~ summons;
         if (data != saved)
         {
             saved = data;
@@ -795,6 +817,58 @@ final class InstanceScript : InstanceHost
         go.setDoorOpen(open);
         map.flushGameObject(go);
         return ActionResult.ok;
+    }
+
+    ActionResult hostBuilding(EntityRef object, DestructionState state)
+    {
+        import dmangos.world.objects.buildings : BuildingState, setBuildingState;
+        import dmangos.world.objects.gameobject : GameObjectType;
+
+        if (map is null || clientData is null)
+            return ActionResult.notHere;
+        auto building = map.gameObjectAt(object.guid);
+        if (building is null)
+            foreach (candidate; loading)
+                if (candidate.guid == object.guid)
+                {
+                    building = cast(GameObject) candidate;
+                    break;
+                }
+        if (building is null)
+            return ActionResult.notHere;
+        if (building.type != GameObjectType.destructibleBuilding)
+            return ActionResult.notAllowed;
+        if (building.buildingState == cast(ubyte) state)
+            return ActionResult.ok;
+        const event = setBuildingState(building, cast(BuildingState) state, clientData, setHealth: true);
+        if (map.gameObjectAt(object.guid) is building)
+        {
+            map.flushGameObject(building);
+            if (event && startDatabaseEvent !is null)
+                startDatabaseEvent(event, EntityRef.init, object);
+        }
+        return ActionResult.ok;
+    }
+
+    ActionResult hostPlayMovie(EntityRef player, uint movie)
+    {
+        import dmangos.clientversion : isWotlk;
+        import dmangos.protocol.cinema : ServerTriggerMovie;
+        import dmangos.protocol.packet : packet;
+
+        static if (isWotlk)
+        {
+            if (map is null || clientData is null || !player.isPlayer)
+                return ActionResult.notHere;
+            if (clientData.movies.lookup(movie) is null)
+                return ActionResult.notAllowed;
+            if (auto character = map.unit(player.guid).session)
+            {
+                character.deliver(packet(ServerTriggerMovie(movie)));
+                return ActionResult.ok;
+            }
+        }
+        return ActionResult.notHere;
     }
 
     ActionResult hostStartElevator(EntityRef object)

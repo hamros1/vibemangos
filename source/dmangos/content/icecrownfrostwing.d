@@ -21,6 +21,7 @@ static if (isWotlk)
     private enum uint iceBlock = 201_722;
     private immutable Location rewardAt = Location(4203.70f, 2484.83f, 364.956f);
     private enum ubyte healed = 1, killed = 2, rewardPlaced = 4, reached = 8;
+    private enum ubyte dreamwalkerEncounterBit = 9, sindragosaEncounterBit = 10; // DungeonEncounter.dbc.
 
     package struct Frostwing
     {
@@ -37,10 +38,14 @@ static if (isWotlk)
             if (saved & healed)
             {
                 dream = EncounterState.done;
+                copy.completeEncounter(dreamwalkerEncounterBit);
                 copy.waitForPlayer();
             }
             if (saved & killed)
+            {
                 frostwyrm = EncounterState.done;
+                copy.completeEncounter(sindragosaEncounterBit);
+            }
         }
 
         void loaded(ref InstanceContext copy, const ref CreatureLoaded e)
@@ -83,6 +88,8 @@ static if (isWotlk)
             }
             update(copy, saved);
         }
+
+        @property bool sindragosaDefeated() const { return frostwyrm == EncounterState.done; }
 
         private void update(ref InstanceContext copy, ubyte saved)
         {
@@ -159,9 +166,9 @@ static if (isWotlk)
                 if (dream == EncounterState.done)
                 {
                     saved |= healed;
+                    copy.completeEncounter(dreamwalkerEncounterBit);
                     grantReward(copy, saved);
                     copy.bindPlayers();
-                    copy.checkpoint();
                 }
                 update(copy, saved);
                 return true;
@@ -172,8 +179,8 @@ static if (isWotlk)
                 if (frostwyrm == EncounterState.done)
                 {
                     saved |= killed;
+                    copy.completeEncounter(sindragosaEncounterBit);
                     copy.bindPlayers();
-                    copy.checkpoint();
                 }
                 update(copy, saved);
                 return true;
