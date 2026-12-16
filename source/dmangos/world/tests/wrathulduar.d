@@ -1,4 +1,4 @@
-/// Ulduar's opening siege against the 3.3.5a client data and imported world.
+/// Ulduar against the 3.3.5a client data and imported world.
 module dmangos.world.tests.wrathulduar;
 
 version (unittest):
@@ -33,16 +33,21 @@ static if (isWotlk)
     private enum uint kologarn = 32_930, leftArm = 32_933, rightArm = 32_934, livingStone = 195_046, auriaya = 33_515;
     private enum uint brundir = 32_857, steelbreaker = 32_867, molgeim = 32_927, defender = 34_035, essence = 34_098;
     private enum uint walkway = tag!"ulduar.kologarn", assembly = tag!"ulduar.assembly", sanctum = tag!"ulduar.auriaya";
+    private enum uint hodir = 32_845, thorim = 32_865, freya = 32_906, mimiron = 33_350, vezax = 33_271;
+    private enum uint hodirState = tag!"ulduar.hodir", thorimState = tag!"ulduar.thorim", freyaState = tag!"ulduar.freya";
+    private enum uint mimironState = tag!"ulduar.mimiron", vezaxState = tag!"ulduar.vezax";
+    private enum uint keepersFreed = tag!"ulduar.keepers_freed", corridorState = tag!"ulduar.thorim_corridor";
+    private enum uint vezaxHard = tag!"ulduar.vezax_hard", keeperGate = 194_255;
 
     unittest
     {
         if (!haveRealData())
             return;
-        runOpeningWings(0);
-        runOpeningWings(1);
+        runUlduar(0);
+        runUlduar(1);
     }
 
-    private void runOpeningWings(ubyte mode)
+    private void runUlduar(ubyte mode)
     {
         const ubyte[] classes = mode ? [classWarrior, classPaladin, classWarrior, classPriest, classMage]
             : [classWarrior, classPaladin, classWarrior];
@@ -57,6 +62,187 @@ static if (isWotlk)
         crossTheWalkway(raid, mode);
         defeatTheAssembly(raid, mode);
         faceAuriaya(raid);
+        freeHodir(raid, mode);
+        freeThorim(raid, mode);
+        freeFreya(raid, mode);
+        freeMimiron(raid, mode);
+        defeatVezax(raid, mode);
+    }
+
+    private void freeHodir(Scene raid, ubyte mode)
+    {
+        raid.moveHeroes(spawnOf(ulduar, hodir));
+        raid.run(400.msecs);
+        auto boss = raid.the(hodir);
+        assert(raid.all(32_938).length == (mode ? 8 : 4), "Hodir's helpers were not frozen");
+        auto prison = raid.the(32_938);
+        raid.placeHero(0, prison.position);
+        raid.kill(prison);
+        assert(raid.runUntil(() => raid.ask(hodirState) == EncounterState.inProgress, 2.seconds),
+            "breaking the helpers out did not start Hodir");
+        assert(raid.runUntil(() => raid.cast_(62_039) && raid.cast_(62_469, boss.guid), 23.seconds), raid.seen());
+        assert(raid.runUntil(() => raid.objects(194_173).length && raid.cast_(61_968, boss.guid), 43.seconds),
+            raid.seen());
+        raid.kill(boss);
+        assert(raid.runUntil(() => raid.ask(hodirState) == EncounterState.done, 3.seconds));
+        raid.moveHeroes(Position(1965.9f, -194.7f, 432.7f));
+        raid.run(400.msecs);
+        assert(raid.objects(mode ? 194_308 : 194_307).length && raid.objects(mode ? 194_201 : 194_200).length,
+            "Hodir's regular and timed caches did not appear");
+    }
+
+    private void freeThorim(Scene raid, ubyte mode)
+    {
+        raid.moveHeroes(Position(2134.9f, -263.7f, 419.84f));
+        assert(raid.runUntil(() => raid.all(32_882).length != 0, 3.seconds), "Thorim's opening soldiers did not spawn");
+        uint killed;
+        foreach (entry; [32_882, 32_907, 32_883, 32_886])
+            foreach (soldier; raid.all(entry))
+            {
+                raid.kill(soldier);
+                ++killed;
+            }
+        assert(killed == (mode ? 6 : 5) && raid.ask(thorimState) == EncounterState.inProgress);
+        auto lever = raid.objects(194_264)[0];
+        raid.placeHero(0, lever.position);
+        raid.use(lever);
+        assert(raid.doorOpen(194_560), "Thorim's lever did not open the gauntlet");
+        foreach (guardian; [32_872, 32_873])
+        {
+            raid.placeHero(0, spawnOf(ulduar, guardian));
+            raid.run(400.msecs);
+            auto guard = raid.the(guardian);
+            raid.kill(guard);
+            assert(!guard.alive, "a Thorim gauntlet guard was immune after its gate opened");
+        }
+        assert(raid.runUntil(() => raid.ask(corridorState) == 2, 1.seconds),
+            "Thorim's gauntlet guards did not unlock the arena. " ~ raid.savedData());
+        auto boss = raid.the(thorim);
+        raid.placeHero(0, boss.position);
+        raid.run(700.msecs);
+        raid.engage(boss);
+        assert(raid.runUntil(() => boss.position.z < 430, 3.seconds), "Thorim stayed on his balcony");
+        raid.moveHeroes(boss.position);
+        assert(raid.runUntil(() => raid.cast_(mode ? 64_215 : 62_131, boss.guid), 16.seconds), raid.seen());
+        assert(raid.all(33_196).length == 1, "Sif left during Thorim's hard mode");
+        raid.kill(boss);
+        assert(raid.runUntil(() => raid.ask(thorimState) == EncounterState.done, 3.seconds));
+        assert(raid.objects(mode ? 194_314 : 194_313).length, "Thorim's hard-mode cache did not appear");
+    }
+
+    private void freeFreya(Scene raid, ubyte mode)
+    {
+        raid.moveHeroes(spawnOf(ulduar, freya));
+        raid.run(400.msecs);
+        auto boss = raid.the(freya);
+        raid.engage(boss);
+        assert(raid.ask(freyaState) == EncounterState.inProgress);
+        auto attunement = boss.auras.find(62_519);
+        assert(attunement !is null && attunement.stacks == 150, "Freya did not start at 150 stacks");
+        const uint[] waves = [32_918, 33_203, 33_202, 32_919, 32_916];
+        foreach (wave; 0 .. 6)
+        {
+            assert(raid.runUntil(() {
+                foreach (entry; waves)
+                    if (raid.find(entry))
+                        return true;
+                return false;
+            }, 63.seconds), "Freya did not summon her next reinforcement wave");
+            foreach (entry; waves)
+                foreach (add; raid.all(entry))
+                    raid.kill(add);
+            raid.run(200.msecs);
+            const aura = boss.auras.find(62_519);
+            if (wave < 5)
+                assert(aura !is null && aura.stacks < 150, "Freya's attunement did not fall after a wave");
+            else
+                assert(aura is null, "Freya retained Attunement after all six waves");
+        }
+        assert(raid.runUntil(() => raid.objects(194_902).length != 0, 10.seconds), "Freya did not start placing bombs");
+        raid.kill(boss);
+        assert(raid.runUntil(() => raid.ask(freyaState) == EncounterState.done, 3.seconds));
+        assert(raid.objects(mode ? 194_331 : 194_327).length, "Freya's three-elder cache did not appear");
+    }
+
+    private void freeMimiron(Scene raid, ubyte mode)
+    {
+        raid.moveHeroes(spawnOf(ulduar, mimiron));
+        raid.run(400.msecs);
+        auto button = raid.objects(194_739)[0];
+        assert(!raid.ask(keepersFreed));
+        raid.placeHero(0, button.position);
+        raid.use(button);
+        assert(raid.ask(mimironState) == EncounterState.inProgress, "Mimiron's Emergency Button did not start the fight");
+        auto tank = raid.the(33_432);
+        raid.moveHeroes(tank.position);
+        assert(raid.runUntil(() => raid.cast_(mode ? 65_026 : 63_666, tank.guid) && raid.all(34_363).length,
+            12.seconds), raid.seen());
+        assert(raid.runUntil(() => raid.find(34_362) !is null && raid.cast_(64_566), 11.seconds),
+            "Mimiron did not drop mines or his emergency flames never burned");
+        auto mine = raid.the(34_362);
+        raid.placeHero(1, mine.position);
+        assert(raid.runUntil(() => raid.cast_(63_009, mine.guid), 4.seconds), "walking over a mine did not detonate it");
+        raid.kill(tank);
+        assert(raid.runUntil(() => raid.find(33_651) !is null, 10.seconds), "Mimiron never activated VX-001");
+        auto torso = raid.the(33_651);
+        raid.kill(torso);
+        assert(raid.runUntil(() => raid.find(33_670) !is null, 10.seconds), "Mimiron never activated the Aerial Command Unit");
+        auto head = raid.the(33_670);
+        raid.kill(head);
+        assert(raid.runUntil(() => raid.healthOf(tank) > 40 && raid.healthOf(torso) > 40 && raid.healthOf(head) > 40,
+            10.seconds), "Mimiron's three components did not recombine");
+        raid.kill(tank);
+        assert(raid.runUntil(() => raid.healthOf(tank) > 40, 11.seconds), "an isolated component did not repair itself");
+        raid.kill(tank);
+        raid.kill(torso);
+        raid.kill(head);
+        assert(raid.runUntil(() => raid.ask(mimironState) == EncounterState.done, 3.seconds));
+        assert(raid.ask(keepersFreed) && raid.objects(mode ? 194_958 : 194_957).length, "Mimiron's emergency cache did not appear");
+        raid.moveHeroes(Position(1903.96f, 252.69f, 418.04f));
+        raid.run(400.msecs);
+        assert(raid.doorOpen(keeperGate) && (raid.completedEncounters() & 0x780) == 0x780);
+        raid.reload();
+        assert(raid.doorOpen(keeperGate) && raid.ask(keepersFreed), "the Keeper gate stopped recognizing the completed wings");
+    }
+
+    private void defeatVezax(Scene raid, ubyte mode)
+    {
+        import dmangos.world.core.defines : Power;
+
+        raid.moveHeroes(spawnOf(ulduar, vezax));
+        raid.run(400.msecs);
+        raid.forget();
+        auto boss = raid.the(vezax);
+        raid.engage(boss);
+        assert(raid.ask(vezaxState) == EncounterState.inProgress);
+        auto manaUser = raid.hero(1);
+        manaUser.values.setPower(Power.mana, 0);
+        assert(raid.runUntil(() => manaUser.powerRegenBlocked(Power.mana), 3.seconds), "Aura of Despair reached no player");
+        const remaining = manaUser.values.power(Power.mana);
+        assert(raid.runUntil(() => raid.cast_(62_661, boss.guid), 12.seconds), raid.seen());
+        assert(manaUser.values.power(Power.mana) == remaining, "the player kept regenerating mana through Aura of Despair");
+        assert(raid.runUntil(() => raid.find(33_488) !is null, 24.seconds), "Vezax did not summon any vapors");
+        if (!mode)
+        {
+            auto vapor = raid.the(33_488);
+            raid.placeHero(1, vapor.position);
+            raid.kill(vapor);
+            assert(raid.runUntil(() => raid.cast_(63_337, vapor.guid) && raid.cast_(63_338, vapor.guid), 4.seconds),
+                "burst Saronite Vapor did not feed and damage the players standing in it");
+            assert(manaUser.values.power(Power.mana) > remaining, "Saronite Vapor did not restore actual mana");
+        }
+        else
+        {
+            assert(raid.runUntil(() => raid.find(33_524) !is null, 157.seconds), "six intact vapors did not become the Animus");
+            auto animus = raid.the(33_524);
+            assert(boss.auras.find(63_364) !is null);
+            assert(raid.runUntil(() => raid.cast_(63_420, animus.guid), 5.seconds), raid.seen());
+            raid.kill(animus);
+            assert(boss.auras.find(63_364) is null, "Saronite Barrier remained after the Animus died");
+        }
+        raid.kill(boss);
+        assert(raid.ask(vezaxState) == EncounterState.done && raid.ask(vezaxHard) == (mode != 0) && boss.loot !is null);
+        assert(raid.runUntil(() => !manaUser.powerRegenBlocked(Power.mana), 4.seconds), "Aura of Despair persisted after Vezax");
     }
 
     private void startSiege(Scene raid)

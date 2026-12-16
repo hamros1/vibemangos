@@ -557,7 +557,7 @@ enum AuraType : uint
     n291 = 291,
     openStable = 292, /// 3.3.5a: the player's own stable, wherever it is (Call Stabled Pet)
     overrideSpells = 293, /// 3.3.5a: a player uses the temporary bar named in OverrideSpellData.dbc.
-    n294 = 294,
+    preventPowerRegen = 294, // SPELL_AURA_PREVENT_REGENERATE_POWER
     n295 = 295,
     setVehicleId = 296, /// 3.3.5a: a player displays vehicle data while the aura is active.
     n297 = 297,

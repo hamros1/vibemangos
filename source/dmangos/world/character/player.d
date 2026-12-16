@@ -946,6 +946,8 @@ final class PlayerState : InventoryOwner
     /// Evocation); while the five-second rule holds, only the share auras keep.
     float manaRegenPerSecond() const
     {
+        if (powerRegenBlocked(Power.mana))
+            return 0;
         const full = spiritManaPerSecond() * powerRegenFactor(Power.mana);
         if (spiritPaused == 0)
             return full;
@@ -1109,23 +1111,25 @@ final class PlayerState : InventoryOwner
     {
         inCombat |= regenInterrupted();
         bool changed;
-        changed |= regenerateFraction(Power.energy, 10.0 * energyRate * powerRegenFactor(Power.energy) * milliseconds
-            / 1000, energyFraction);
+        if (!powerRegenBlocked(Power.energy))
+            changed |= regenerateFraction(Power.energy, 10.0 * energyRate * powerRegenFactor(Power.energy) * milliseconds
+                / 1000, energyFraction);
         if (inCombat) // (3.3.5a's Butchery: "you generate 1 runic power per 5 sec while in combat", its aura 85's)
         {
             rageFraction = 0;
             const butchery = data.classId == deathKnight ? auras.totalByMisc(AuraType.modPowerRegen, runicPower) : 0;
             runicFraction = butchery ? runicFraction : 0;
-            if (butchery)
+            if (butchery && !powerRegenBlocked(cast(Power) runicPower))
                 changed |= regenerateFraction(cast(Power) runicPower, butchery * milliseconds / 5000.0, runicFraction);
         }
         else
         {
-            changed |= regenerateFraction(Power.rage, -12.5 * rageLoss * powerRegenFactor(Power.rage) * milliseconds
-                / 1000, rageFraction);
+            if (!powerRegenBlocked(Power.rage))
+                changed |= regenerateFraction(Power.rage, -12.5 * rageLoss * powerRegenFactor(Power.rage) * milliseconds
+                    / 1000, rageFraction);
             // A Death Knight's runic power: 1.5 a second lost (15 tenths; TrinityCore 3.3.5's 30 each two seconds,
             // the cores' estimate)
-            if (data.classId == deathKnight)
+            if (data.classId == deathKnight && !powerRegenBlocked(cast(Power) runicPower))
                 changed |= regenerateFraction(cast(Power) runicPower,
                     -15.0 * milliseconds / 1000, runicFraction);
         }
@@ -2103,40 +2107,8 @@ private:
             setPowerRegenFields();
     }
 
-    static if (isWotlk)
-    {
-        private float manaRegenRate = 1, energyRegenRate = 1, rageDecayRate = 1;
-
-        package(dmangos.world) void configurePowerPrediction(float manaRate, float energyRate, float rageLoss)
-        {
-            manaRegenRate = manaRate;
-            energyRegenRate = energyRate;
-            rageDecayRate = rageLoss;
-            setPowerRegenFields();
-        }
-
-        /// Wrath adds these modifiers to its base rates (`CGUnit::GetPowerRegen`).
-        private void setPowerRegenFields()
-        {
-            enum uint regeneratePower = 0x800;
-            values.addFlags!UNIT_FIELD_FLAGS_2(regeneratePower);
-            const perFive = (auras.totalByMisc(AuraType.modPowerRegen, Power.mana) + stats.manaPer5) / 5.0f;
-            const spirit = spiritManaPerSecond() * powerRegenFactor(Power.mana);
-            const kept = min(max(auras.total(AuraType.modManaRegenInterrupt), 0), 100);
-            float[7] rates = 0, interrupted = 0;
-            rates[Power.mana] = (perFive + spirit) * manaRegenRate;
-            interrupted[Power.mana] = (perFive + spirit * kept / 100.0f) * manaRegenRate;
-            rates[Power.energy] = interrupted[Power.energy] = 10 * energyRegenRate * powerRegenFactor(Power.energy) - 10;
-            rates[Power.rage] = 12.5f - 12.5f * rageDecayRate * powerRegenFactor(Power.rage);
-            if (data.classId == deathKnight)
-                rates[runicPower] = -15 + 12.5f; // server decay minus the client's base decay, in tenths
-            foreach (i; 0 .. rates.length)
-            {
-                values.set!UNIT_FIELD_POWER_REGEN_FLAT_MODIFIER(i, rates[i]);
-                values.set!UNIT_FIELD_POWER_REGEN_INTERRUPTED_FLAT_MODIFIER(i, interrupted[i]);
-            }
-        }
-    }
+    private import dmangos.world.character.powerprediction : WrathPowerPrediction;
+    mixin WrathPowerPrediction;
 
     /// Write the derived stats and clamp health and powers to the new maxima.
     void setStatFields(uint health, const uint[maxPowers] power)

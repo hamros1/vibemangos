@@ -801,7 +801,8 @@ final class SpellData
                 // Later values include Wrath auras and Forever's Spell Power Percent.
                 const wrathImplemented = isWotlk && (s.casting.applyAuraName[i] == AuraType.overrideSpells
                     || s.casting.applyAuraName[i] == AuraType.shareDamagePercent
-                    || s.casting.applyAuraName[i] == AuraType.setVehicleId);
+                    || s.casting.applyAuraName[i] == AuraType.setVehicleId
+                    || s.casting.applyAuraName[i] == AuraType.preventPowerRegen);
                 if (s.casting.applyAuraName[i] >= 293 && s.casting.applyAuraName[i] <= 331
                     && s.casting.applyAuraName[i] != AuraType.modSpellPowerPercent && !wrathImplemented)
                 {

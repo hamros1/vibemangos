@@ -2337,21 +2337,6 @@ mixin template CreatureCasting()
     }
 
     /// ditto
-    void scriptRemoveAura(ulong target, uint spell)
-    {
-        if (auto creature = target == me.guid ? me : world_.creatureAt(target))
-        {
-            if (auto aura = creature.auras.find(spell))
-            {
-                creature.loseAura(aura);
-                world_.flushCreature(creature);
-            }
-        }
-        else if (auto other = world_.unit(target))
-            other.auraRemovedBy(spell);
-    }
-
-    /// ditto
     void scriptDespawn(uint delay)
     {
         despawnTimer = delay ? delay : 1;

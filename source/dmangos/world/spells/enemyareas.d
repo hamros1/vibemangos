@@ -24,6 +24,17 @@ struct EnemyAreas
         spells ~= spell;
     }
 
+    /// Stop renewing the aura. Enemies lose their copies when the last renewal expires.
+    void release(uint id)
+    {
+        import std.algorithm.mutation : remove;
+        import std.algorithm.searching : countUntil;
+
+        const index = spells.countUntil!(spell => spell.id == id);
+        if (index >= 0)
+            spells = spells.remove(index);
+    }
+
     /// Each second: its enemies in reach have each aura (`dmangos.world.spells.persistentareas.refreshGroundAura`).
     void update(ref Caster caster, int diff)
     {
@@ -48,7 +59,8 @@ struct EnemyAreas
                         values[j] = spell.simpleValue(j);
                     void give(UnitRef unit)
                     {
-                        if (unit && unit.alive && caster.hostileTo(unit))
+                        if (unit && unit.alive && caster.hostileTo(unit)
+                            && unit.position.distanceSq(caster.position) <= reach * reach)
                             refreshGroundAura(unit, spell, i, caster.guid, caster.level, heldMs, values);
                     }
 

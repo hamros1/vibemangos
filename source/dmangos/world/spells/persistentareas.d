@@ -105,8 +105,9 @@ private auto makeGroundAura(const(SpellInfo)* spell, size_t effect, ulong caster
 
     auto aura = makeAura(spell, caster, level, remaining, No.positive, values);
     aura.effects = 0;
+    const area = spell.effect[effect];
     foreach (i, kind; spell.effect)
-        if (kind == SpellEffect.persistentAreaAura && !damagingGroundEffect(*spell, i)
+        if (kind == area && (area == SpellEffect.applyAreaAuraEnemy || !damagingGroundEffect(*spell, i))
             && spell.casting.radiusIndex[i] == spell.casting.radiusIndex[effect])
             enableAuraEffect(aura, i, values[i]);
     aura.detachedChannel = true;

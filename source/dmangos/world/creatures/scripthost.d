@@ -1293,6 +1293,24 @@ mixin template CreatureScripting()
         return lore.objectScripts.useGameObject(world_, object.guid);
     }
 
+    /// Remove a scripted aura, including one the creature has been renewing on nearby enemies.
+    void scriptRemoveAura(ulong target, uint spell)
+    {
+        if (auto creature = target == me.guid ? me : world_.creatureAt(target))
+        {
+            static if (isWotlk)
+                if (creature.ai !is null)
+                    creature.ai.enemyAreas.release(spell);
+            if (auto aura = creature.auras.find(spell))
+            {
+                creature.loseAura(aura);
+                world_.flushCreature(creature);
+            }
+        }
+        else if (auto other = world_.unit(target))
+            other.auraRemovedBy(spell);
+    }
+
     ActionResult hostRemoveAura(EntityRef who, uint spell)
     {
         if (world_ is null)

@@ -12,6 +12,8 @@ static if (isWotlk)
     import dmangos.content.ulduarkologarn : kologarnEntry, kologarnState;
     import dmangos.content.ulduarassembly : Assembly;
     import dmangos.content.ulduarauriaya : auriayaEntry, auriayaState;
+    import dmangos.content.ulduarkeepers : KeeperWings;
+    import dmangos.content.ulduarvezax : vezaxEntry, vezaxState, vezaxHard;
 
     package enum uint flameLeviathan = 33_113;
     package enum Tag leviathanState = tag!"ulduar.leviathan", raidMode = tag!"ulduar.mode";
@@ -23,6 +25,7 @@ static if (isWotlk)
     private enum uint antechamberGate = 194_553;
     private enum uint stoneBridge = 194_232;
     private enum uint councilDoor = 194_554, archivumDoor = 194_556;
+    private enum uint descentDoor = 194_750;
     private enum uint[2] livingStone = [195_046, 195_047];
     private enum uint[4] towers = [194_375, 194_377, 194_370, 194_371];
     private enum uint[4] destroyed = [21_030, 21_031, 21_032, 21_033];
@@ -37,11 +40,13 @@ static if (isWotlk)
         private bool siegeBegun;
         private ubyte towerMask, colossi;
         private bool heartbreak;
-        @transient EncounterState siege, forge, scrapyard, walkway, sanctum;
+        private bool animusDefeated;
+        private KeeperWings keepers;
+        @transient EncounterState siege, forge, scrapyard, walkway, sanctum, descent;
         @transient EntityRef boss, xt, giant, frontGate, farGate, barrier, antechamber, bridge;
         @transient EntityRef[4] tower, generator;
         @transient EntityRef[2] gateColossi;
-        @transient EntityRef councilEntrance, archivum;
+        @transient EntityRef councilEntrance, archivum, descentExit;
         @transient Expedition expedition;
         @transient Schedule!RazorStep repairs;
         @transient Assembly assembly;
@@ -58,14 +63,18 @@ static if (isWotlk)
                 walkway = EncounterState.done;
             if (copy.entryKilled(auriayaEntry))
                 sanctum = EncounterState.done;
+            if (copy.entryKilled(vezaxEntry))
+                descent = EncounterState.done;
             expedition.restored(copy);
             assembly.restored(copy);
+            keepers.restored();
         }
 
         void on(ref InstanceContext copy, const ref CreatureLoaded e)
         {
             expedition.loaded(copy, e);
             assembly.loaded(copy, e);
+            keepers.loaded(copy, e);
             if (e.summoned)
                 return;
             switch (e.creature.entry)
@@ -94,6 +103,7 @@ static if (isWotlk)
 
         void on(ref InstanceContext copy, const ref ObjectLoaded e)
         {
+            keepers.loaded(copy, e);
             switch (e.object.entry)
             {
             case leviathanGate: frontGate = e.object; break;
@@ -103,6 +113,10 @@ static if (isWotlk)
             case stoneBridge: bridge = e.object; break;
             case councilDoor: councilEntrance = e.object; break;
             case archivumDoor: archivum = e.object; break;
+            case descentDoor:
+                descentExit = e.object;
+                copy.door(descentExit, descent == EncounterState.done);
+                return;
             case livingStone[0]:
             case livingStone[1]:
                 if (walkway != EncounterState.done)
@@ -134,6 +148,8 @@ static if (isWotlk)
 
         void on(ref InstanceContext copy, const ref PlayerDied e) { assembly.playerDied(copy); }
 
+        void on(ref InstanceContext copy, const ref PlayerEntered e) { keepers.playerEntered(copy, e); }
+
         void on(ref InstanceContext copy, const ref EventHappened e)
         {
             if (!siegeBegun || siege == EncounterState.done)
@@ -150,6 +166,7 @@ static if (isWotlk)
 
         void on(ref InstanceContext copy, const ref CreatureDied e)
         {
+            keepers.died(copy, e);
             if (e.summoned)
                 return;
             if (e.creature.entry == colossus)
@@ -176,6 +193,14 @@ static if (isWotlk)
                 copy.bindPlayers();
                 copy.checkpoint();
             }
+            else if (e.creature.entry == vezaxEntry)
+            {
+                descent = EncounterState.done;
+                if (descentExit)
+                    copy.door(descentExit, open: true);
+                copy.bindPlayers();
+                copy.checkpoint();
+            }
             else if (e.creature.entry == kologarnEntry)
             {
                 walkway = EncounterState.done;
@@ -194,6 +219,21 @@ static if (isWotlk)
             {
                 updateArchivum(copy);
                 return;
+            }
+            if (keepers.signaled(copy, e))
+                return;
+            if (e.from.entry == vezaxEntry)
+            {
+                if (e.id == vezaxState && descent != EncounterState.done)
+                {
+                    descent = cast(EncounterState)e.value;
+                    return;
+                }
+                if (e.id == vezaxHard)
+                {
+                    animusDefeated = e.value != 0;
+                    return;
+                }
             }
             if (e.id == ignisState && e.from.entry == ignisEntry)
             {
@@ -264,9 +304,11 @@ static if (isWotlk)
             case xtHardMode: copy.answer(heartbreak); break;
             case kologarnState: copy.answer(walkway); break;
             case auriayaState: copy.answer(sanctum); break;
+            case vezaxState: copy.answer(descent); break;
+            case vezaxHard: copy.answer(animusDefeated); break;
             default:
-                if (!expedition.asked(copy, e))
-                    assembly.asked(copy, e);
+                if (!expedition.asked(copy, e) && !assembly.asked(copy, e))
+                    keepers.asked(copy, e);
                 break;
             }
         }

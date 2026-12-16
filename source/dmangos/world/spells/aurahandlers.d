@@ -1630,7 +1630,7 @@ package(dmangos.world):
                     if ((aura.effects & (1 << k)) && aura.type(k) == AuraType.modManaRegenFromStat && aura.misc(k) >= 0
                             && aura.misc(k) < 5)
                         drink += me.state.values.get!UNIT_FIELD_STAT0(aura.misc(k)) * aura.amount[k] / 100.0f;
-        if (drink > 0 && me.state.deathState == DeathState.alive)
+        if (drink > 0 && me.state.deathState == DeathState.alive && !me.state.powerRegenBlocked(Power.mana))
         {
             manaFromDrink += drink * ms / 5000.0f;
             if (manaFromDrink >= 1)
