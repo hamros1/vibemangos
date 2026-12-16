@@ -127,6 +127,29 @@ final class SpellTargeting
             env.worldData.spellScriptDeadTargets.get(spell.id, null));
     }
 
+    /// The creature an effect names near the caster, else the caster; false if only its spell's other effects name one
+    /// (`spellNames`) and none was found.
+    package bool namedNear(const(SpellInfo)* spell, const(uint)[] entries, bool spellNames, out ulong[] targets)
+    {
+        const near = scriptTargetNear(spell, entries, acrossNodes: false).combatGuid;
+        if (!near && spellNames && !entries.length)
+            return false;
+        targets = [near ? near : me.state.guid];
+        return true;
+    }
+
+    /// The creatures of `entries` where a scripted spell falls (the Gift of the Harvester), never its caster; false if
+    /// there are none.
+    package bool namedAtDestination(const(SpellInfo)* spell, size_t i, const ref SpellTargets aim,
+        const(uint)[] entries, out ulong[] targets)
+    {
+        import dmangos.world.spells.scripttargets : localScriptDestinationTargets;
+
+        targets = me.scriptHooks.pickTargets(spell, i, localScriptDestinationTargets(me.map, me.state.position,
+            env.clientData, env.worldData, *spell, i, aim, entries, scripted: true));
+        return targets.length > 0;
+    }
+
     /**
      * The area targets: the enemies (creatures, and players it may fight)
      * within the effect's radius of the caster, of the destination, or in a cone in front (60 degrees

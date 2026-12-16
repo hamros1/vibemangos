@@ -55,7 +55,8 @@ final class ScriptHooks
         this.scripts = scripts;
     }
 
-    import dmangos.scripting.api : ActionResult, AreaTriggerContext, AreaTriggerHost, CastRefusal, EventContext, EventStarted, EffectHit,
+    import dmangos.scripting.api : ActionResult, AreaTriggerContext, AreaTriggerHost, AuraProcced, CastRefusal,
+        EventContext, EventStarted, EffectHit,
         EntityRef, Location, QuestProgress, SpellContext, SpellHost, StandState, TriggerEntered;
     import dmangos.scripting.registry : ScriptHandle;
     import dmangos.world.spells : SpellInfo;
@@ -218,6 +219,52 @@ final class ScriptHooks
     {
         CastRefusal refusal;
         spellEvent(spell, event, refusal);
+    }
+
+    /// The targets of area effect `i` of this player's `spell` its script keeps (`TargetChecked`): all if it has none,
+    /// at random of more than its `keepAtMost`.
+    package(dmangos.world) ulong[] pickTargets(const(SpellInfo)* spell, size_t i, ulong[] targets)
+    {
+        import dmangos.scripting.api : TargetChecked;
+        import std.random : randomShuffle;
+
+        auto handle = scripting.spellScript(spell.id);
+        if (!handle || targets.length == 0)
+            return targets;
+        const outer = scriptSpell;
+        scriptSpell = spell;
+        scope (exit)
+            scriptSpell = outer;
+        ulong[] kept;
+        uint most;
+        foreach (guid; targets)
+        {
+            auto c = SpellContext(scriptHost);
+            scripts.raise(handle, c, TargetChecked(EntityRef(me.state.guid), EntityRef(guid), cast(ubyte) i));
+            if (c.keptAtMost)
+                most = c.keptAtMost;
+            if (!c.excluded)
+                kept ~= guid;
+        }
+        if (most && kept.length > most)
+            kept = randomShuffle(kept, me.map.random)[0 .. most];
+        return kept;
+    }
+
+    /// `spell`'s aura on this player procs: whether its script did what the proc does, or `refused` it.
+    package(dmangos.world) bool auraProcced(const(SpellInfo)* spell, const AuraProcced event, out bool refused)
+    {
+        auto handle = scripting.spellScript(spell.id);
+        if (!handle)
+            return false;
+        const outer = scriptSpell; // (a script's cast runs scripts of its own)
+        scriptSpell = spell;
+        scope (exit)
+            scriptSpell = outer;
+        auto c = SpellContext(scriptHost);
+        scripts.raise(handle, c, event);
+        refused = c.refused;
+        return c.consumed;
     }
 
     /// Combat done by the player bearing a script's aura (for example Overlord's Brand).

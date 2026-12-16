@@ -235,6 +235,7 @@ ActionResult setAuraStacks(Map map, EntityRef who, uint spell, uint stacks)
     if (unit.kind == UnitKind.player)
     {
         set.writeSlot(aura, unit.session.state.values);
+        unit.session.auras.stacksChanged(aura);
         unit.session.moveOrders.refreshSpeeds(); // (a speed's stacks)
         unit.session.flushPlayerChanges();
     }
@@ -821,6 +822,9 @@ mixin template SpellScriptActions()
     {
         auto map = scriptWorld();
         auto c = map is null ? null : map.creatureAt(creature.guid);
+        if (map !is null && c is null)
+            if (auto player = map.find(creature.guid))
+                return EntityRef(player.state.values.target);
         return c is null || c.ai is null ? EntityRef.init : c.ai.hostVictim();
     }
 

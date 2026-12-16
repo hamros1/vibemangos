@@ -44,7 +44,7 @@ import dmangos.world.spells.fishing : Fishing;
 import dmangos.world.spells.autorepeat : AutoRepeat;
 import dmangos.world.spells.targeting : SpellJump, SpellTargeting;
 import dmangos.world.spells.channel : SpellChannel;
-import dmangos.world.spells.checks : reagentsKept, SpellChecks;
+import dmangos.world.spells.checks : reachesTheDead, reagentsKept, SpellChecks;
 import dmangos.world.spells.casting : missileFlightMs, rangeFlags;
 import dmangos.world.spells.effects : AuraIdentity, CastHandoff, FlightHandoff, GlobalCooldownHandoff,
     MissileHandoff, SpellCast;
@@ -1162,6 +1162,7 @@ package(dmangos.world):
         go.values.set!OBJECT_FIELD_CREATED_BY(me.state.guid);
         go.values.set!GAMEOBJECT_LEVEL(me.state.level);
         me.map.flushGameObject(go);
+        me.effects.keepTrap(go, ms);
     }
 
     /// A persistent area aura's spot (`dmangos.world.spells.persistentareas.makePersistentArea`).
@@ -2228,7 +2229,7 @@ package(dmangos.world):
                 }
             }
             else if (area.length || targeting.isAreaTarget(spell, i))
-                targets = area.dup; // an area, a cone, the party
+                targets = me.scriptHooks.pickTargets(spell, i, area.dup); // an area, a cone, the party
             else if (a == ImplicitTarget.none && spell.casting.implicitTargetB[i] == ImplicitTarget.none
                     && c.targets.unit && (spell.casting.targets & unitTargetFlags))
                 targets = [c.targets.unit]; // no implicit target: the one the client named, as its `Targets` let it
@@ -2324,13 +2325,13 @@ package(dmangos.world):
             }
             else if (namedShape != ImplicitTarget.none && namedCreatureShape(*spell, i) == namedShape)
                 targetsByCreatureName(s, i, targets);
+            else if (isWotlk && a == ImplicitTarget.locationUnitPosition && scripting.spellScript(spell.id)
+                && namedCreatureShape(*spell, i) == ImplicitTarget.enumUnitsScriptAoeAtDestLoc)
+                return targeting.namedAtDestination(spell, i, c.targets,
+                    context.spellScriptTargets(spell.id, i), targets);
             else if (a == ImplicitTarget.unitScriptNearCaster)
-            {
-                const near = targeting.scriptTargetNear(spell, context.spellScriptTargets(spell.id, i), acrossNodes: false).combatGuid;
-                if (!near && context.spellScriptTargets(spell.id).length && !context.spellScriptTargets(spell.id, i).length)
-                    return false;
-                targets = [near ? near : me.state.guid];
-            }
+                return targeting.namedNear(spell, context.spellScriptTargets(spell.id, i),
+                    context.spellScriptTargets(spell.id).length > 0, targets);
             else // 61 (the Greater Blessings) its raid of the target's class; others not yet: the caster stands in
                 targets = a == ImplicitTarget.unitRaidAndClass ? targeting.classRaid(spell, i, c.targets.unit) : [me.state.guid];
         }
@@ -2653,7 +2654,7 @@ package(dmangos.world):
             foreach (r; results)
                 if (r.miss == SpellMissInfo.none)
                     if (auto creature = cast(Creature) me.map.findObject(r.guid))
-                        if (creature.alive && creature.ai !is null)
+                        if ((creature.alive || reachesTheDead(*spell)) && creature.ai !is null)
                             creature.ai.spellHitBy(me.state.guid, spell.id, 1u << spell.casting.school);
             // Quest objectives for a spell cast at a creature or game object (`ReqSpellCast`), a channel's when it ends.
             if (!(spell.attributesEx & (channeled | selfChanneled)) && !AutoRepeat.repeats(spell) && !isNextMeleeSwingSpell(*spell))

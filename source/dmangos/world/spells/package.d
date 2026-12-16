@@ -232,6 +232,20 @@ private static immutable AffectMaskFix[] affectMaskFixes = [AffectMaskFix(29192,
     AffectMaskFix(29192, 1, 0x2000000)];
 
 /**
+ * 3.3.5a: whether the class mask of effect `i` of an item's equip aura is a stray one. Its trinkets' and weapons'
+ * ("Each time you cast a spell", "Your melee attacks have a chance": hidden passives) all carry Judgement's flag,
+ * 0x800000, though any class wears them and their tooltips name no spell; only the paladins' own set does mean it.
+ */
+private bool strayItemMask(const ref SpellInfo spell, size_t i) pure nothrow @nogc @safe
+{
+    enum uint judgementGroupHeal = 37_195; // "Each time you cast a Judgement"
+    enum ulong judgement = 0x80_0000;
+    return isWotlk && spell.attributes == (spellAttrPassive | spellAttrDoNotDisplay) && spell.id != judgementGroupHeal
+        && spell.effect[i] == SpellEffect.applyAura && spell.casting.procFlags
+        && spell.casting.affectMask[i] == judgement && !spell.casting.affectMask3[i];
+}
+
+/**
  * `spell_proc_event`: what an aura that procs procs on, beside (or instead of) its spell's own `ProcFlags` and
  * `ProcChance`: a school (`schoolMask`), a family and its spells (`familyMask`, per effect), hit kinds (`procEx`:
  * a crit only, a dodge...), a rate a minute instead of a chance, and a cooldown. One row stands for every rank.
@@ -620,6 +634,7 @@ final class SpellData
                 if (auto spell = data.byId.edit(row.id))
                     spell.casting = row.toInfo();
         }
+        data.clearStrayItemMasks();
         // (3.3.5a's spells carry their own class masks: TBC-DB's rows only where one has none)
         foreach (row; world.query!"SELECT spell_id, effect_id, spell_family_mask FROM spell_affect"())
             if (auto spell = data.byId.edit(row.get!uint(0)))
@@ -682,6 +697,26 @@ final class SpellData
         info!"loaded %s spells, %s spell chain nodes, %s spell-learn links, %s spell-learn skills"(
             data.byId.length, data.chains.length, data.learnSpells.length, data.learnSkills.length);
         return data;
+    }
+
+    /// `strayItemMask`'s masks go: the auras proc on any spell of the kind their flags say.
+    private void clearStrayItemMasks()
+    {
+        uint[] ids;
+        foreach (id, ref const spell; byId)
+            foreach (i; 0 .. 3)
+                if (strayItemMask(spell, i))
+                {
+                    ids ~= id;
+                    break;
+                }
+        foreach (id; ids)
+        {
+            auto spell = byId.edit(id);
+            foreach (i; 0 .. 3)
+                if (strayItemMask(*spell, i))
+                    spell.casting.affectMask[i] = 0;
+        }
     }
 
     /**

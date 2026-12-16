@@ -474,7 +474,11 @@ final class Procs
             const before = casts.length;
             foreach (i; 0 .. 3)
                 if (r.effects & (1 << i))
-                    procced |= procEffect(r.aura, i, hit, other, casts);
+                {
+                    bool done;
+                    procced |= scriptedProc(r.aura, i, flags, hit, other, done) ? done
+                        : procEffect(r.aura, i, hit, other, casts);
+                }
             foreach (ref c; casts[before .. $])
                 c.by = r.aura.spell;
             if (!procced)
@@ -607,6 +611,21 @@ final class Procs
         me.auras.procAuras(ProcFlag.dealHarmfulPeriodic, victim, hit);
         if (victim.alive)
             me.classRules.victimAuraProcs(victim, ProcFlag.dealHarmfulPeriodic, hit);
+    }
+
+    /// Effect `i` of `aura` procs, at what `flags` say happened: whether its spell's script decided (`AuraProcced`),
+    /// and whether it did it (`done`) or refused.
+    private bool scriptedProc(Aura aura, size_t i, uint flags, const ref ProcHit hit, UnitRef other, out bool done)
+    {
+        import dmangos.scripting.api : AuraProcced, EntityRef;
+
+        enum uint helpful = ProcFlag.dealHelpfulAbility | ProcFlag.dealHelpfulSpell | ProcFlag.takeHelpfulAbility
+            | ProcFlag.takeHelpfulSpell;
+        bool refused;
+        done = me.scriptHooks.auraProcced(aura.spell, AuraProcced(EntityRef(aura.caster), EntityRef(me.state.guid),
+            EntityRef(other ? other.combatGuid : 0), cast(ubyte) i, aura.amount[i], hit.damage,
+            (flags & helpful) != 0, hit.spell is null ? 0 : hit.spell.id, hit.hand), refused);
+        return done || refused;
     }
 
     /// What effect `i` of an aura that procced does; true if it did anything (then a charge goes).

@@ -378,31 +378,40 @@ package(dmangos.world):
     package(dmangos.world) bool storeSpellLoot(uint spellId)
     {
         static if (isWotlk)
-        {
-            const template_ = env.worldData.loot.spell[spellId];
-            if (template_ is null)
-                return false;
-            auto self = me;
-            auto loot = new Loot(me.state.guid, (ulong who) => who == self.state.guid ? cast(Looter) self : null);
-            loot.owners[me.state.guid] = true;
-            bool meets(uint condition)
-            {
-                return me.npcs.conditionMet(condition);
-            }
-
-            bool allowed(ulong, const LootItem it)
-            {
-                return it.quest ? me.quests.hasForItem(it.itemId) : it.condition == 0 || me.npcs.conditionMet(it.condition);
-            }
-
-            loot.fill(template_, env.worldData.loot, env.worldData.items, me.map.random, &meets, &allowed);
-            foreach (it; loot.items)
-                if (me.state.guid in it.allowed)
-                    storeLoot(it.itemId, it.count, it.randomPropertyId, Yes.sendError);
-            return true;
-        }
+            return storeOwnLoot(env.worldData.loot.spell[spellId]);
         else
             return false;
+    }
+
+    /// The loot `skinningLootId` of a creature gathered without a corpse (3.3.5a's extracted gas) into the bags.
+    package(dmangos.world) bool storeSkin(uint skinningLootId)
+    {
+        return skinningLootId && storeOwnLoot(env.worldData.loot.skinning[skinningLootId]);
+    }
+
+    /// `template_` rolled for this player alone, straight into the bags, what does not fit lost; false if none.
+    private bool storeOwnLoot(T)(T template_)
+    {
+        if (template_ is null)
+            return false;
+        auto self = me;
+        auto loot = new Loot(me.state.guid, (ulong who) => who == self.state.guid ? cast(Looter) self : null);
+        loot.owners[me.state.guid] = true;
+        bool meets(uint condition)
+        {
+            return me.npcs.conditionMet(condition);
+        }
+
+        bool allowed(ulong, const LootItem it)
+        {
+            return it.quest ? me.quests.hasForItem(it.itemId) : it.condition == 0 || me.npcs.conditionMet(it.condition);
+        }
+
+        loot.fill(template_, env.worldData.loot, env.worldData.items, me.map.random, &meets, &allowed);
+        foreach (it; loot.items)
+            if (me.state.guid in it.allowed)
+                storeLoot(it.itemId, it.count, it.randomPropertyId, Yes.sendError);
+        return true;
     }
 
     /// Pickpockets `target` (`pick`), within the Classic realms' hourly cap (`classic_changes.pickpockets_per_hour`).

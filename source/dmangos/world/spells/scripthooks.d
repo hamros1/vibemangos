@@ -8,6 +8,7 @@ module dmangos.world.spells.scripthooks;
 
 import dmangos.clientversion : isTbc;
 import dmangos.scripting.api : ActionResult, EntityRef, Location;
+import dmangos.world.character : Character;
 import dmangos.world.combat.unit : UnitKind;
 import dmangos.world.core.defines : equipmentSlotEnd;
 import dmangos.world.core.map : Map;
@@ -86,6 +87,59 @@ uint equippedItem(Map map, EntityRef player, ubyte slot)
         return 0;
     auto item = unit.session.state.inventory.equipped(slot);
     return item is null ? 0 : item.entry;
+}
+
+private Character playerOf(Map map, EntityRef who)
+{
+    if (map is null)
+        return null;
+    auto unit = map.unit(who.guid);
+    return unit.kind != UnitKind.player || unit.session.state is null ? null : unit.session;
+}
+
+/// A player's stat `which` as it is now (`UNIT_FIELD_STAT0`); 0 if it is not here.
+int statOf(Map map, EntityRef player, uint which)
+{
+    auto p = playerOf(map, player);
+    return p is null ? 0 : p.state.values.stat(which);
+}
+
+/// A player's rank with `faction` (`ReputationRank`); 0 if it is not here.
+ubyte reputationRankOf(Map map, EntityRef player, uint faction)
+{
+    auto p = playerOf(map, player);
+    return p is null ? 0 : p.state.reputationRank(faction);
+}
+
+/// A player's `/roll` from `low` to `high`; 0 if it is not here.
+uint randomRoll(Map map, EntityRef player, uint low, uint high)
+{
+    auto p = playerOf(map, player);
+    return p is null || low > high ? 0 : p.grouping.roll(low, high);
+}
+
+/// What is left of effect `effect` of `who`'s aura of `spell`; 0 if it has none.
+int auraAmount(Map map, EntityRef who, uint spell, ubyte effect)
+{
+    auto aura = auraOf(map, who, spell);
+    return aura is null || effect > 2 || !(aura.effects & (1 << effect)) ? 0 : aura.amount[effect];
+}
+
+/// A creature's skin goes into a player's bags.
+ActionResult harvest(Map map, EntityRef player, EntityRef creature)
+{
+    auto p = playerOf(map, player);
+    auto c = creatureOf(map, creature);
+    if (p is null || c is null)
+        return ActionResult.notHere;
+    return p.looting.storeSkin(c.npcTemplate.skinningLootId) ? ActionResult.ok : ActionResult.failed;
+}
+
+/// Whether a player may discover a recipe from `spell`; it learns one, if `learn`.
+bool discovers(Map map, EntityRef player, uint spell, bool learn)
+{
+    auto p = playerOf(map, player);
+    return p !is null && (learn ? p.enchanting.discover(spell) : p.enchanting.discoverable(spell).length > 0);
 }
 
 /// A creature shows `item` in `hand` (0 main, 1 off, 2 ranged).
@@ -333,6 +387,32 @@ mixin template SpellScriptHooks()
     {
         auto map = scriptWorld();
         return map !is null && map.heroic;
+    }
+    import dmangos.scripting.api : Stat;
+
+    int hostStat(EntityRef player, Stat stat)
+    {
+        return dmangos.world.spells.scripthooks.statOf(scriptWorld(), player, stat);
+    }
+    ubyte hostReputationRank(EntityRef player, uint faction)
+    {
+        return dmangos.world.spells.scripthooks.reputationRankOf(scriptWorld(), player, faction);
+    }
+    uint hostRandomRoll(EntityRef player, uint low, uint high)
+    {
+        return dmangos.world.spells.scripthooks.randomRoll(scriptWorld(), player, low, high);
+    }
+    int hostAuraAmount(EntityRef who, uint spell, ubyte effect)
+    {
+        return dmangos.world.spells.scripthooks.auraAmount(scriptWorld(), who, spell, effect);
+    }
+    ActionResult hostHarvest(EntityRef player, EntityRef creature)
+    {
+        return dmangos.world.spells.scripthooks.harvest(scriptWorld(), player, creature);
+    }
+    bool hostDiscovers(EntityRef player, bool learn)
+    {
+        return dmangos.world.spells.scripthooks.discovers(scriptWorld(), player, hostSpellId(), learn);
     }
     size_t hostThreatListOf(EntityRef creature, EntityRef[] into)
     {

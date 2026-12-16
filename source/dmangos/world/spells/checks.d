@@ -17,11 +17,17 @@ import dmangos.world.spells.combopoints : ComboPoints;
 import dmangos.world.character.runes : affordsRunes;
 import dmangos.world.data.clientdata : isArenaMap;
 
-/// Whether `spell` may be cast at a dead creature: skinning, or (3.3.5a) by its attribute, as the Ebon Blade Banner is
-/// planted in a dead vrykul.
+/// Whether `spell` may be cast at a dead creature: skinning, or by its attribute.
 private bool reachesDead(const ref SpellInfo spell)
 {
-    return spell.hasEffect(SpellEffect.skinning) || (isWotlk && (spell.attributesEx2 & spellAttrEx2CanTargetDead));
+    return spell.hasEffect(SpellEffect.skinning) || reachesTheDead(spell);
+}
+
+/// 3.3.5a: whether `spell` may be cast at a creature that died (the Greatmother's Soulcatcher, the Ebon Blade Banner),
+/// which hears of it as a living one does.
+bool reachesTheDead(const ref SpellInfo spell) pure nothrow @nogc @safe
+{
+    return isWotlk && (spell.attributesEx2 & spellAttrEx2CanTargetDead) != 0;
 }
 
 /// 3.3.5a: whether an aura in `auras` lets `spell` go without its reagents (`SPELL_AURA_NO_REAGENT_USE`, 256: Decimation:

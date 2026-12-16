@@ -1595,7 +1595,6 @@ interface SpellHost
     EntityRef hostOwnerOf(EntityRef creature);
     ActionResult hostPossessSpellSet(EntityRef creature, uint set);
     uint hostItemCount(EntityRef player, uint item);
-    uint hostGiveItem(EntityRef player, uint item, uint count);
     bool hostFrozen(EntityRef who);
     EntityRef hostTotemOf(EntityRef player, ubyte slot);
     EntityRef hostSightOf(EntityRef player);
@@ -1624,6 +1623,23 @@ interface SpellHost
     ActionResult hostWatchUnseen(EntityRef creature, bool on);
     size_t hostThreatListOf(EntityRef creature, EntityRef[] into);
     bool hostHeroicMap();
+    int hostStat(EntityRef player, Stat stat);
+    ubyte hostReputationRank(EntityRef player, uint faction);
+    uint hostRandomRoll(EntityRef player, uint low, uint high);
+    uint hostGiveItem(EntityRef player, uint item, uint count);
+    int hostAuraAmount(EntityRef who, uint spell, ubyte effect);
+    ActionResult hostHarvest(EntityRef player, EntityRef creature);
+    bool hostDiscovers(EntityRef player, bool learn);
+}
+
+/// `Stats`, as scripts use them.
+enum Stat : ubyte
+{
+    strength = 0,
+    agility = 1,
+    stamina = 2,
+    intellect = 3,
+    spirit = 4,
 }
 
 /// `Powers`, as scripts use them.
@@ -1918,6 +1934,7 @@ struct SpellContext
     void keepAtMost(uint count) { keepAtMost_ = count; }
 
     /// The unit a creature fights now (none if it is not here or fights nobody): Enfeeble passes its caster's over.
+    /// A player's: whom the player has selected.
     EntityRef victimOf(EntityRef creature) { return host.hostVictimOf(creature); }
 
     /// The most targets a handler kept (0: no limit).
@@ -2043,6 +2060,22 @@ struct SpellContext
     uint[2] zoneAndAreaOf(EntityRef who) { return host.hostZoneAndAreaOf(who); }
     /// A creature goes only for `who` (`FixateTarget`: the Big Bad Wolf on Red Riding Hood); nobody: free again.
     ActionResult fixate(EntityRef creature, EntityRef who) { return host.hostFixateOn(creature, who); }
+
+    /// A stat of a player with all that changes it; 0 if it is not here.
+    int stat(EntityRef player, Stat stat) { return host.hostStat(player, stat); }
+    /// A player's rank with `faction` (`ReputationRank`: 7 exalted); 0 if it is not here.
+    ubyte reputationRank(EntityRef player, uint faction) { return host.hostReputationRank(player, faction); }
+    /// A player rolls from `low` to `high`, shown to it and its group as `/roll`'s: the number; 0 if it is not here.
+    uint randomRoll(EntityRef player, uint low, uint high) { return host.hostRandomRoll(player, low, high); }
+
+    /// What is left of effect `effect` of `who`'s aura of `spell` (an absorb's points); 0 if it has none.
+    int auraAmount(EntityRef who, uint spell, ubyte effect = 0) { return host.hostAuraAmount(who, spell, effect); }
+    /// What a skinner would find on `creature` (its `skinning_loot_id`) goes into `player`'s bags: a gas cloud's motes.
+    ActionResult harvest(EntityRef player, EntityRef creature) { return host.hostHarvest(player, creature); }
+    /// Whether the spell has a recipe left for `player` to discover (`skill_discovery`).
+    bool canDiscover(EntityRef player) { return host.hostDiscovers(player, learn: false); }
+    /// `player` learns one of those, at random; false if it knows them all.
+    bool discover(EntityRef player) { return host.hostDiscovers(player, learn: true); }
 
     /// For `AuraTicked`: what this tick does instead.
     void setAmount(int amount)

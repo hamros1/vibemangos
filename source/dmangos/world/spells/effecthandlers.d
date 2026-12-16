@@ -854,6 +854,23 @@ final class SpellEffects
         me.pets.checkpointSummons(Yes.immediate);
     }
 
+    /// 3.3.5a: `go`, put down by a spell of this player for `ms`, springs as a hunter's trap does, if it is one with a
+    /// spell (the Gift of the Harvester's cloud).
+    package void keepTrap(GameObject go, int ms)
+    {
+        import std.algorithm.searching : countUntil;
+        import dmangos.clientversion : isWotlk;
+        import dmangos.world.objects.gameobject : GameObjectType;
+
+        if (!isWotlk || go.template_.type != GameObjectType.trap || !go.template_.trap.spell)
+            return;
+        const free = trapSlots[].countUntil(0);
+        const slot = free < 0 ? trapSlots.length - 1 : free;
+        removeTrap(slot);
+        trapSlots[slot] = go.guid;
+        trapTimes[slot] = ms > 0 ? ms : int.max;
+    }
+
     /// The game object this player put down in `slot` (`SPELL_EFFECT_SUMMON_OBJECT_SLOT1` .. 4: a trap, 3.3.5a's
     /// Demonic Circle); 0 if none.
     package(dmangos.world) ulong slotObject(size_t slot) const

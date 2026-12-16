@@ -379,6 +379,25 @@ final class Enchanting
         return 0;
     }
 
+    /// The recipes `spell` teaches (`skill_discovery`) that the player does not know (the Book of Glyph Mastery's).
+    package(dmangos.world) uint[] discoverable(uint spell)
+    {
+        uint[] found;
+        foreach (ref d; env.worldData.skillDiscoveries)
+            if (d.requiredSpell == spell && !me.state.knowsSpell(d.spell))
+                found ~= d.spell;
+        return found;
+    }
+
+    /// The player learns one of them at random; false if none is left.
+    package(dmangos.world) bool discover(uint spell)
+    {
+        import std.random : choice, rndGen;
+
+        auto found = discoverable(spell);
+        return found.length > 0 && me.spellbook.learn(choice(found, rndGen));
+    }
+
     private bool onSkillLine(uint spell, uint skillLine)
     {
         foreach (ability; env.clientData.abilitiesForSpell(spell))

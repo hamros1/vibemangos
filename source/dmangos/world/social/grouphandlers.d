@@ -160,14 +160,20 @@ package(dmangos.world):
     @Handles(Opcode.MSG_RANDOM_ROLL, WorldState.inWorld)
     void handleRandomRoll(const ClientRandomRoll request)
     {
-        if (request.minimum > request.maximum || request.maximum > 10_000)
-            return;
-        const result = packet(ServerRandomRoll(request.minimum, request.maximum,
-            uniform!"[]"(request.minimum, request.maximum), me.state.guid));
+        if (request.minimum <= request.maximum && request.maximum <= 10_000)
+            roll(request.minimum, request.maximum);
+    }
+
+    /// This player rolls from `low` to `high`: its group sees it, or itself alone. The number.
+    package(dmangos.world) uint roll(uint low, uint high)
+    {
+        const number = uniform!"[]"(low, high);
+        const result = packet(ServerRandomRoll(low, high, number, me.state.guid));
         if (auto group = groups.of(me.state.guid))
             group.broadcast(result);
         else
             me.deliver(result);
+        return number;
     }
 
     /// The icon list (`0xFF`), or an icon put on a target by the leader or an assistant.

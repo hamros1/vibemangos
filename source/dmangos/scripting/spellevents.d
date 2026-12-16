@@ -110,7 +110,7 @@ struct AuraEnded
 }
 
 /// The spell's effect `effect` is about to reach `target` (CMaNGOS's `OnCheckTarget`): `SpellContext.exclude` passes
-/// it over. Asked of a creature's spells.
+/// it over. Asked of a creature's spells, and of a player's that reach an area.
 struct TargetChecked
 {
     EntityRef caster;
@@ -182,13 +182,25 @@ struct SpellLanded
     bool missed;
 }
 
-/// The spell's aura on `target`, a creature, procced: a blow of `by` struck it, of a kind its proc flags name, and its
-/// chance came up (CMaNGOS's `OnProc`: Illusion Passive's illusion gone).
+/**
+ * The spell's aura on `target` procced: what its proc flags name happened and its chance came up (CMaNGOS's `OnProc`).
+ * On a creature, a blow of `by` struck it (Illusion Passive's illusion gone); the other fields are empty.
+ *
+ * On a player, for each effect of the aura that procs, before its own working: `SpellContext.consume` does in its
+ * place (a charge and the cooldown are spent), `SpellContext.refuse` keeps it from proccing (a trinket for those below
+ * 35% health), and with neither the effect does what its data says.
+ */
 struct AuraProcced
 {
     EntityRef caster;
     EntityRef target;
-    EntityRef by;
+    EntityRef by; /// the other side of the blow, or the one healed; nobody at a kill
+    ubyte effect;
+    int amount; /// the effect's
+    uint damage; /// dealt, taken or healed by what set it off
+    bool healing; /// a heal set it off
+    uint spell; /// the spell that did; 0: a swing or a shot
+    ubyte hand; /// whose: 0 the main hand, 1 the off hand, 2 ranged
 }
 
 /// Effect `effect` of the cast failed its chance (`SpellRule.effectChances`) and does nothing (Goblin Jumper Cables

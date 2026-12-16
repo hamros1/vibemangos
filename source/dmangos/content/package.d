@@ -293,6 +293,9 @@ static import dmangos.content.mulgore;
 static import dmangos.content.undercity;
 static import dmangos.content.oldworldtbc; // 2.4.3's old-world scripts
 static import dmangos.content.itemeffects;
+static import dmangos.content.itemeffects_wrath;
+static import dmangos.content.itemprocs_wrath;
+static import dmangos.content.itemquests_wrath;
 static import dmangos.content.scourgeinvasion;
 static import dmangos.content.wareffort; // the war effort
 
@@ -414,6 +417,7 @@ alias scriptModules = AliasSeq!(tbcInstances, dmangos.content.scourgeinvasion, d
     dmangos.content.guards, dmangos.content.worldmaps,
     // Spell scripts of items, quests and the world:
     dmangos.content.worldspells, dmangos.content.worldspellsa, dmangos.content.worldspellsb,
-    dmangos.content.worldspellsc, dmangos.content.itemeffects,
+    dmangos.content.worldspellsc, dmangos.content.itemeffects, dmangos.content.itemeffects_wrath,
+    dmangos.content.itemprocs_wrath, dmangos.content.itemquests_wrath,
     // The war effort:
     dmangos.content.wareffort);

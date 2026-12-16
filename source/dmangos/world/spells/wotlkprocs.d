@@ -95,6 +95,8 @@ bool wotlkProcRule(const(SpellInfo)* spell, uint flags, const ref ProcHit hit, r
     case 51_128: rule.ppm = 3; break;
     case 51_129: rule.ppm = 4; break;
     case 51_130: rule.ppm = 5; break;
+    case 29_601: // the Pendant of the Violet Eye: "abilities with no mana cost" do not count
+        return hit.spell !is null && (hit.spell.casting.manaCost || hit.spell.casting.manaCostPercentage);
     case 56_342, 56_343, 56_344:
         enum ulong freezing = 0x8 | 0x10; // Freezing Trap's and Freezing Arrow's effects, Frost Trap's aura
         enum ulong burning = 0x4 | 0x0800_0000_0000_0000; // Explosive Trap's effect, Black Arrow

@@ -655,6 +655,13 @@ package(dmangos.world):
         me.state.values.set!UNIT_FIELD_DISPLAYID(model > 0 ? cast(uint) model : me.state.values.get!UNIT_FIELD_NATIVEDISPLAYID);
     }
 
+    /// A script set `aura`'s stacks: the stats its amounts count in are worked out again.
+    package void stacksChanged(const Aura aura)
+    {
+        if (changesStats(aura))
+            me.state.refreshEquipmentStats(env.worldData);
+    }
+
     /// The transform aura of `spell` on this player shows `model` (a script's: the Orb of Deception's); false if it
     /// has no such aura.
     package bool transformModel(uint spell, uint model)
