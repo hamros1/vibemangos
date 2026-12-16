@@ -1095,6 +1095,19 @@ final class InstanceScript : InstanceHost
         return ActionResult.ok;
     }
 
+    ActionResult hostCreaturePhase(EntityRef creature, uint phases)
+    {
+        import dmangos.clientversion : isWotlk;
+
+        auto c = creatureOf(creature);
+        if (c is null)
+            return ActionResult.notHere;
+        if (!isWotlk || !phases)
+            return ActionResult.notAllowed;
+        map.setInstanceCreaturePhase(c.guid, phases);
+        return ActionResult.ok;
+    }
+
     ActionResult hostAttack(EntityRef creature, EntityRef target)
     {
         auto c = creatureOf(creature);

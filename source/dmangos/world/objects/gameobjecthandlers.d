@@ -134,6 +134,7 @@ final class ObjectUse
 
 
     import dmangos.world.character : Character, PlayerDirectory;
+    import dmangos.scripting.registry : ScriptRuntime;
     import dmangos.world.cluster.hooks : ClusterHooks;
     import dmangos.world.core.context : WorldContext;
     import dmangos.world.core.idsource : IdSource;
@@ -151,6 +152,7 @@ final class ObjectUse
     private IdSource ids;
     private PlayerDirectory players;
     private ScriptWorld scripting;
+    private ScriptRuntime scripts;
 
     ///
     this(Character me,
@@ -159,7 +161,8 @@ final class ObjectUse
          WorldEnvironment env,
          IdSource ids,
          PlayerDirectory players,
-         ScriptWorld scripting)
+         ScriptWorld scripting,
+         ScriptRuntime scripts)
     {
         this.me = me;
         this.cluster = cluster;
@@ -168,6 +171,7 @@ final class ObjectUse
         this.ids = ids;
         this.players = players;
         this.scripting = scripting;
+        this.scripts = scripts;
     }
 
     import dmangos.world.spells.ids;
@@ -374,7 +378,7 @@ final class ObjectUse
     }
 
     /// This player uses a game object: what happens depends on its type.
-    package(dmangos.world) void use(GameObject go)
+    package(dmangos.world) void use(GameObject go, uint castItem = 0)
     {
         if (go.type == GameObjectType.fishingNode)
             return me.spells.fishing.useBobber(go);
@@ -390,7 +394,7 @@ final class ObjectUse
         if (me.zonePvp.objectUsed(go))
             return;
         // Its script first: it may handle the use itself.
-        if (context.objectScripts.gameObjectUsed(go, me.map, me.state.guid))
+        if (context.objectScripts.gameObjectUsed(go, me.map, me.state.guid, castItem))
             return;
         import dmangos.world.creatures.dbscripts : DbScriptType;
 
@@ -719,6 +723,9 @@ final class ObjectUse
         if (go.type == GameObjectType.trap && ((go.values.get!GAMEOBJECT_FLAGS & ObjectFlag.noInteract)
             || !me.map.seesTrap(me.state, go.guid, go.position)))
             return SpellCastResult.badTargets;
+        if ((go.values.get!GAMEOBJECT_FLAGS & ObjectFlag.noInteract)
+            && scripts.rule(spell.id).requiresUsableObject)
+            return SpellCastResult.badTargets;
         if (!withinInteraction(go, 5))
             return SpellCastResult.outOfRange;
         foreach (i; 0 .. 3)
@@ -765,19 +772,19 @@ final class ObjectUse
                 me.map.gameObjectUsedUp(go);
             return;
         }
-        sendGameObjectLoot(go);
+        sendGameObjectLoot(go, castItem);
     }
 
     /// After its lock opened: doors, buttons and goobers are used; a chest's loot opens.
-    void sendGameObjectLoot(GameObject go)
+    void sendGameObjectLoot(GameObject go, uint castItem = 0)
     {
         switch (go.type)
         {
         case GameObjectType.door, GameObjectType.button, GameObjectType.questGiver, GameObjectType.spellFocus,
                 GameObjectType.goober:
-            return use(go);
+            return use(go, castItem);
         case GameObjectType.chest:
-            use(go);
+            use(go, castItem);
             break;
         default:
             return;

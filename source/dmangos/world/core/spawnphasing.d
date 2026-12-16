@@ -19,13 +19,17 @@ package(dmangos.world) mixin template SpawnPhasing()
 
     /// 3.3.5a: the spawns in phases other than the normal world's alone (world data shared like `questSpawnPhases`).
     const(uint)[ulong] spawnPhaseMasks;
-    private uint[ulong] temporaryPhaseMasks;
+    private uint[ulong] instancePhaseMasks;
 
-    /// Record a summon before it appears. Dungeon summons keep this mask for their lifetime on the map.
-    package(dmangos.world) void setTemporaryCreaturePhase(ulong guid, uint phases)
+    /// Override a creature's phase in this copy until the creature leaves the map.
+    package(dmangos.world) void setInstanceCreaturePhase(ulong guid, uint phases)
     {
         if (isWotlk && instanceId)
-            temporaryPhaseMasks[guid] = phases;
+        {
+            instancePhaseMasks[guid] = phases;
+            if (auto object = findObject(guid))
+                updateObjectVisibility(object);
+        }
     }
 
     /// The world data's spawns that only some players see: by quest stage, and (3.3.5a) by phase.
@@ -42,8 +46,8 @@ package(dmangos.world) mixin template SpawnPhasing()
      */
     package(dmangos.world) uint spawnPhases(ulong guid) const
     {
-        if (const temporary = guid in temporaryPhaseMasks)
-            return *temporary;
+        if (const instancePhase = guid in instancePhaseMasks)
+            return *instancePhase;
         const listed = questSpawnKey(guid) in spawnPhaseMasks;
         if (listed)
             return *listed;
@@ -54,7 +58,7 @@ package(dmangos.world) mixin template SpawnPhasing()
     /// creature does not notice or fight a player in another phase.
     bool sharePhase(ulong creature, ulong unit)
     {
-        if (!spawnPhaseMasks.length && !temporaryPhaseMasks.length)
+        if (!spawnPhaseMasks.length && !instancePhaseMasks.length)
             return true;
         const slot = slotFor(unit);
         if (slot == uint.max || at(slot).player is null)
@@ -74,7 +78,7 @@ package(dmangos.world) mixin template SpawnPhasing()
     {
         return (questSpawnPhases.length && questSpawnKey(guid) in questSpawnPhases)
             || (spawnPhaseMasks.length && questSpawnKey(guid) in spawnPhaseMasks)
-            || (temporaryPhaseMasks.length && guid in temporaryPhaseMasks);
+            || (instancePhaseMasks.length && guid in instancePhaseMasks);
     }
 
     /**
@@ -83,7 +87,7 @@ package(dmangos.world) mixin template SpawnPhasing()
      */
     bool questSpawnVisible(const PlayerState viewer, ulong guid) const
     {
-        if ((spawnPhaseMasks.length || temporaryPhaseMasks.length) && !(spawnPhases(guid) & viewer.phaseMask))
+        if ((spawnPhaseMasks.length || instancePhaseMasks.length) && !(spawnPhases(guid) & viewer.phaseMask))
             return false;
         if (questSpawnPhases.length)
             if (const rules = questSpawnKey(guid) in questSpawnPhases)

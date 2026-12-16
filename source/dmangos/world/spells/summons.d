@@ -60,7 +60,7 @@ final class Summons
         if (creature !is null)
         {
             if (phases)
-                map.setTemporaryCreaturePhase(creature.guid, phases);
+                map.setInstanceCreaturePhase(creature.guid, phases);
             publishCreatureSummon(map, creature);
         }
         return creature;

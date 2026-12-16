@@ -171,6 +171,14 @@ static import dmangos.content.eyeofeternity;
 static import dmangos.content.vaultofarchavon;
 static import dmangos.content.rubysanctum;
 static import dmangos.content.rubysanctumguards;
+static import dmangos.content.utgardekeep;
+static import dmangos.content.utgardepinnacle;
+static import dmangos.content.utgardepinnacle_fights;
+static import dmangos.content.utgardepinnacle_skadi;
+static import dmangos.content.nexus;
+static import dmangos.content.nexus_fights;
+static import dmangos.content.oculus;
+static import dmangos.content.oculus_fights;
 static import dmangos.content.professions;
 static import dmangos.content.emeralddragons;
 static import dmangos.content.worldobjects;
@@ -287,6 +295,10 @@ alias scriptModules = AliasSeq!(tbcInstances, dmangos.content.scourgeinvasion, d
     dmangos.content.trialchampions, dmangos.content.trialtwins, dmangos.content.trialanubarak,
     dmangos.content.obsidiansanctum, dmangos.content.eyeofeternity, dmangos.content.vaultofarchavon,
     dmangos.content.rubysanctum, dmangos.content.rubysanctumguards,
+    dmangos.content.utgardekeep,
+    dmangos.content.utgardepinnacle, dmangos.content.utgardepinnacle_fights, dmangos.content.utgardepinnacle_skadi,
+    dmangos.content.nexus, dmangos.content.nexus_fights,
+    dmangos.content.oculus, dmangos.content.oculus_fights,
     dmangos.content.professions, dmangos.content.emeralddragons, dmangos.content.worldobjects,
     dmangos.content.guards, dmangos.content.worldmaps,
     // Spell scripts of items, quests and the world:

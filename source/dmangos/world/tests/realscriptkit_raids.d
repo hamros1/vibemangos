@@ -89,7 +89,7 @@ final class Scene
 
     /// ditto, a character of each of `classes` (the first a warrior, say, the second a mage: one with mana).
     this(uint mapId, Position at, const(ubyte)[] classes, uint level = 60, uint seed = 20_261_120, bool withTerrain = false,
-        bool cluster = false, ubyte raidDifficulty = 0)
+        bool cluster = false, ubyte raidDifficulty = 0, ubyte dungeonDifficulty = 0)
     {
         import dmangos.world.session.packets : ClientTeleportAck;
 
@@ -105,7 +105,11 @@ final class Scene
             auto to = at;
             to.y += k; // a yard apart
             static if (isWotlk)
+            {
                 w.db.saveRaidDifficulty(cast(uint) me.state.guid, raidDifficulty);
+                if (dungeonDifficulty)
+                    w.db.saveDungeonDifficulty(cast(uint) me.state.guid, dungeonDifficulty);
+            }
             const ok = me.travel.teleportTo(mapId, to, null, k == 0 || instance == 0 ? uint.max : instance, Yes.checked);
             assert(ok, format!"hero %s not let into map %s"(k, mapId));
             if (mapId == 0)
@@ -642,7 +646,7 @@ final class Scene
      * The first character is given an item of `entry` and uses it at `go` (as a player clicks the item, then the
      * object); the cast's result (`SpellCastResult`, 0: it went), 255 if none came.
      */
-    ubyte useItemOn(uint entry, GameObject go)
+    ubyte useItemOn(uint entry, GameObject go, uint spell = 0)
     {
         import dmangos.world.spells.casting : SpellTargets, TargetFlags;
 
@@ -650,11 +654,11 @@ final class Scene
         listen();
         auto targets = SpellTargets(TargetFlags.gameObject);
         targets.gameObject = go.guid;
-        return useCarriedItem(entry, targets);
+        return useCarriedItem(entry, targets, spell);
     }
 
     /// Uses a carried item through the world client's item-use packet.
-    ubyte useCarriedItem(uint entry, const imported!"dmangos.world.spells.casting".SpellTargets targets)
+    ubyte useCarriedItem(uint entry, const imported!"dmangos.world.spells.casting".SpellTargets targets, uint spell = 0)
     {
         import dmangos.bytes : ByteWriter;
         import dmangos.world.character.inventory : Item, isInventoryPos;
@@ -668,20 +672,40 @@ final class Scene
                 break;
             }
         assert(carried !is null, format!"item %s not carried"(entry));
-        ByteWriter w;
-        w.put(carried.bagSlot);
-        w.put(carried.slot);
-        w.put(ubyte(1));
-        targets.write(w);
-        heroes[0].write(Opcode.CMSG_USE_ITEM, w.data);
+        static if (isWotlk)
+        {
+            import dmangos.protocol.spell : ClientUseItem;
+
+            const request = ClientUseItem(carried.bagSlot, carried.slot, 1, spell, carried.fullGuid, 0, 0,
+                targets).encode();
+            heroes[0].write(request.opcode, request.body_);
+        }
+        else
+        {
+            ByteWriter w;
+            w.put(carried.bagSlot);
+            w.put(carried.slot);
+            w.put(ubyte(1));
+            targets.write(w);
+            heroes[0].write(Opcode.CMSG_USE_ITEM, w.data);
+        }
         ubyte result = 255;
         const packets = heroes[0].read();
         foreach (p; packets)
             if (p.opcode == Opcode.SMSG_CAST_RESULT)
             {
                 auto r = ByteReader(p.body_);
-                r.read!uint;
-                result = r.read!ubyte == 0 ? 0 : r.read!ubyte;
+                static if (isWotlk)
+                {
+                    r.read!ubyte;
+                    r.read!uint;
+                    result = r.read!ubyte;
+                }
+                else
+                {
+                    r.read!uint;
+                    result = r.read!ubyte == 0 ? 0 : r.read!ubyte;
+                }
             }
         const before = casts.length;
         note(packets);

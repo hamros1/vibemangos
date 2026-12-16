@@ -373,6 +373,11 @@ final class TestInstance : InstanceHost
         did ~= format("flags %s +%x -%x", c.entry, set ? flags : 0, set ? 0 : flags);
         return ActionResult.ok;
     }
+    ActionResult hostCreaturePhase(EntityRef c, uint phases)
+    {
+        did ~= format("phase %s %s", c.entry, phases);
+        return ActionResult.ok;
+    }
     ActionResult hostAttack(EntityRef c, EntityRef)
     {
         did ~= format("attack %s", c.entry);

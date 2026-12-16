@@ -37,7 +37,7 @@ final class ObjectScripts
 
     /// A game object's use, for its script: the object's script hears of `player` using it; true if
     /// it handled the use (the usual use does not follow).
-    bool gameObjectUsed(GameObject go, Map map, ulong player)
+    bool gameObjectUsed(GameObject go, Map map, ulong player, uint castItem = 0)
     {
         import dmangos.scripting.api : GameObjectContext, ObjectUsed;
 
@@ -54,7 +54,7 @@ final class ObjectScripts
         goHost.go = go;
         goHost.map = map;
         auto script = GameObjectContext(goHost);
-        context.scripts.raise(go.behaviour, script, ObjectUsed(EntityRef(player)));
+        context.scripts.raise(go.behaviour, script, ObjectUsed(EntityRef(player), castItem));
         goHost.go = null;
         goHost.map = null;
         noteTickingObject(go, map);

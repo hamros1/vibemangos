@@ -96,6 +96,7 @@ interface InstanceHost
     ActionResult hostCast(EntityRef caster, uint spell, EntityRef target, bool triggered);
     ActionResult hostSetFaction(EntityRef creature, uint faction);
     ActionResult hostUnitFlags(EntityRef creature, uint flags, bool set);
+    ActionResult hostCreaturePhase(EntityRef creature, uint phases);
     ActionResult hostAttack(EntityRef creature, EntityRef target);
     ActionResult hostMoveTo(EntityRef creature, Location at, uint point, bool run);
     ActionResult hostDespawn(EntityRef creature, uint delayMs);
@@ -399,6 +400,9 @@ struct InstanceContext
     {
         return host.hostUnitFlags(creature, flags, set);
     }
+
+    /// Override which 3.3.5a phases can see and fight this creature in the current copy.
+    ActionResult creaturePhase(EntityRef creature, uint phases) { return host.hostCreaturePhase(creature, phases); }
 
     /// A creature attacks `target`.
     ActionResult attack(EntityRef creature, EntityRef target) { return host.hostAttack(creature, target); }

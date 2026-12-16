@@ -661,7 +661,7 @@ final class Map : MotionWorld
     private void dropEntity(uint slot)
     {
         concealedTraps.remove(at(slot).guid);
-        temporaryPhaseMasks.remove(at(slot).guid);
+        instancePhaseMasks.remove(at(slot).guid);
         casterReplicas.remove(at(slot).guid);
         clearInterest(slot);
         foreach (v; at(slot).viewers.dup)
@@ -3271,7 +3271,7 @@ private:
         updatePlayerSight(who, slot, eye, far, symmetric, time, gone);
         updateObjectSight(who, slot, eye, time, gone);
 
-        if ((questSpawnPhases.length || spawnPhaseMasks.length || temporaryPhaseMasks.length)
+        if ((questSpawnPhases.length || spawnPhaseMasks.length || instancePhaseMasks.length)
             && at(slot).lingering.length)
         {
             import std.algorithm.mutation : SwapStrategy, remove;

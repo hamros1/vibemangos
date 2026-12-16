@@ -1,0 +1,480 @@
+/// Utgarde Keep's prison, paired champions, and two-stage Ingvar encounter.
+module dmangos.content.utgardekeep;
+
+import dmangos.clientversion : isWotlk;
+import dmangos.scripting;
+
+static if (isWotlk)
+{
+    private enum uint keleseth = 23_953, ingvar = 23_954, risen = 23_980, tomb = 23_965, skeleton = 23_970;
+    private enum uint skarvald = 24_200, dalronn = 24_201, skarvaldGhost = 27_390, dalronnGhost = 27_389;
+    private enum uint annhylde = 24_068;
+    private enum uint frostPrison = 42_672, prisonChannel = 48_400;
+    private enum Tag prisoner = tag!"utgarde.tomb_player", engagePair = tag!"utgarde.linked_pull";
+    private enum Tag partnerLethal = tag!"utgarde.linked_first_lethal";
+    private enum Tag partnerReady = tag!"utgarde.linked_death_allowed";
+    private enum Tag partnerReset = tag!"utgarde.linked_reset", wakePartner = tag!"utgarde.linked_wake";
+    private enum Tag mode = tag!"utgarde.difficulty", fallenIngvar = tag!"utgarde.ingvar_fallen";
+    private enum Tag resetIngvar = tag!"utgarde.ingvar_reset";
+
+    immutable SpellRule[] spellRules = [
+        SpellRule(42_708, pulsesOnCreature: true), SpellRule(42_729, pulsesOnCreature: true),
+        SpellRule(42_750, pulsesOnCreature: true),
+        SpellRule(42_857, explicitTargetEffects: 1),
+        SpellRule(prisonChannel, explicitTargetEffects: 0b11),
+    ];
+
+    @instance("wrath_utgarde_keep")
+    struct Keep
+    {
+        private ubyte completed;
+        @transient EntityRef prince, firstChampion, secondChampion, plunderer, firstFallen, ghost;
+
+        void on(ref InstanceContext copy, const ref CreatureLoaded e)
+        {
+            switch (e.creature.entry)
+            {
+            case keleseth: prince = e.creature; break;
+            case skarvald: firstChampion = e.creature; break;
+            case dalronn: secondChampion = e.creature; break;
+            case ingvar:
+                plunderer = e.creature;
+                if (completed & 4)
+                    copy.despawn(plunderer);
+                break;
+            default: break;
+            }
+        }
+
+        void on(ref InstanceContext copy, const ref Signal e)
+        {
+            if (e.id == resetIngvar && e.from.entry == risen && plunderer)
+            {
+                copy.signal(plunderer, resetIngvar);
+                return;
+            }
+            if (e.from != firstChampion && e.from != secondChampion)
+                return;
+            if (e.id == engagePair)
+            {
+                const partner = e.from == firstChampion ? secondChampion : firstChampion;
+                if (const player = copy.victimOf(e.from))
+                    copy.attack(partner, player);
+            }
+            else if (e.id == partnerLethal)
+                championFell(copy, e.from, EntityRef(cast(uint)e.value));
+            else if (e.id == partnerReset && firstFallen)
+            {
+                const resting = firstFallen;
+                firstFallen = EntityRef.init;
+                if (ghost)
+                    copy.despawn(ghost);
+                ghost = EntityRef.init;
+                copy.signal(resting, wakePartner);
+            }
+        }
+
+        private void championFell(ref InstanceContext copy, EntityRef who, EntityRef attacker)
+        {
+            if (firstFallen)
+            {
+                if (firstFallen == who)
+                    return;
+                const resting = firstFallen;
+                firstFallen = EntityRef.init;
+                copy.signal(who, partnerReady);
+                copy.signal(resting, partnerReady);
+                copy.defeatCreature(resting, attacker);
+                if (ghost)
+                    copy.despawn(ghost);
+                ghost = EntityRef.init;
+                return;
+            }
+            firstFallen = who;
+            Location at;
+            if (copy.locationOf(who, at))
+                ghost = copy.summon(who == firstChampion ? skarvaldGhost : dalronnGhost, at, 0, attacker);
+        }
+
+        void on(ref InstanceContext copy, const ref CreatureDied e)
+        {
+            if (e.creature == prince)
+            {
+                completed |= 1;
+                copy.completeEncounter(0);
+            }
+            else if (e.creature == firstChampion || e.creature == secondChampion)
+            {
+                if (firstChampion && secondChampion && !copy.alive(firstChampion) && !copy.alive(secondChampion))
+                {
+                    completed |= 2;
+                    copy.completeEncounter(1);
+                    copy.bindPlayers();
+                }
+            }
+            else if (e.creature.entry == risen)
+            {
+                completed |= 4;
+                if (plunderer)
+                    copy.despawn(plunderer);
+                copy.completeEncounter(2);
+                copy.bindPlayers();
+            }
+        }
+
+        void on(ref InstanceContext copy, const ref Asked e)
+        {
+            if (e.id == mode)
+                copy.answer(copy.difficulty);
+        }
+    }
+
+    @creature("npc_wrath_vrykul_skeleton")
+    struct VrykulSkeleton
+    {
+        enum Step : ubyte { weaken, rise }
+        Schedule!Step steps;
+        bool fallen;
+        EntityRef enemy;
+
+        void on(ref CreatureContext me, const ref Spawned e) { me.deathPrevention(on: true); }
+
+        void on(ref CreatureContext me, const ref EnteredCombat e)
+        {
+            steps.every(Step.weaken, 7.seconds, 12.seconds);
+        }
+
+        void on(ref CreatureContext me, const ref Damaged e)
+        {
+            if (e.after || fallen)
+                return;
+            fallen = true;
+            enemy = e.attacker;
+            me.interrupt();
+            me.holdCombat(on: true);
+            me.combatMovement(on: false);
+            me.melee(on: false);
+            me.unitFlags(UnitFlag.uninteractible | UnitFlag.immuneToPlayer);
+            me.castSelf(29_266, triggered: true);
+            steps.cancel(Step.weaken);
+            steps.after(Step.rise, 7.seconds);
+        }
+
+        void on(ref CreatureContext me, Step step)
+        {
+            if (step == Step.weaken)
+                me.castSpell((me.askDungeon(mode) & 1) ? 59_397 : 42_702);
+            else
+            {
+                fallen = false;
+                me.removeAura(me.self, 29_266);
+                me.unitFlags(UnitFlag.uninteractible | UnitFlag.immuneToPlayer, set: false);
+                me.setOwnHealth(me.maxHealth());
+                me.combatMovement(on: true);
+                me.melee(on: true);
+                me.holdCombat(on: false);
+                if (me.alive(enemy))
+                    me.attack(enemy);
+                steps.every(Step.weaken, 3.seconds, 12.seconds);
+            }
+        }
+    }
+
+    @creature("npc_wrath_prince_keleseth")
+    struct Prince
+    {
+        enum Step : ubyte { bolt, tomb, skeletons }
+        Schedule!Step steps;
+        EntityRef[] servants;
+
+        void on(ref CreatureContext me, const ref EnteredCombat e)
+        {
+            me.zoneCombat();
+            steps.every(Step.bolt, 4.seconds, 7.seconds);
+            steps.every(Step.tomb, 14.seconds, 23.seconds);
+            steps.every(Step.skeletons, 8.seconds, 42.seconds);
+        }
+
+        void on(ref CreatureContext me, Step step)
+        {
+            final switch (step)
+            {
+            case Step.bolt: me.castSpell(43_667); break;
+            case Step.tomb:
+                const farther = me.selectTarget(Pick.random, PickFilter.player | PickFilter.notVictim);
+                const player = farther ? farther : me.victim;
+                Location at;
+                if (player && me.locationOf(player, at))
+                {
+                    me.castSpell(frostPrison, player, triggered: true);
+                    if (const ice = me.summon(tomb, at, 22_000))
+                    {
+                        servants ~= ice;
+                        me.signal(ice, prisoner, cast(int)player.guid);
+                    }
+                }
+                break;
+            case Step.skeletons:
+                foreach (i; 0 .. 5)
+                {
+                    Location at = me.location;
+                    at.x += (i - 2) * 2;
+                    at.y += 12;
+                    if (const undead = me.summon(skeleton, at, 0, me.victim))
+                        servants ~= undead;
+                }
+                break;
+            }
+        }
+
+        private void clear(ref CreatureContext me)
+        {
+            steps.clear();
+            foreach (actor; servants)
+                me.despawn(actor);
+            servants = null;
+        }
+        void on(ref CreatureContext me, const ref Reset e) { clear(me); }
+        void on(ref CreatureContext me, const ref Died e) { clear(me); }
+    }
+
+    @creature("npc_wrath_frost_tomb")
+    struct FrostTomb
+    {
+        EntityRef victim;
+        void on(ref CreatureContext me, const ref Spawned e) { me.reactState(Reaction.passive); }
+        void on(ref CreatureContext me, const ref Signal e)
+        {
+            if (e.id == prisoner && e.from.entry == keleseth)
+            {
+                victim = EntityRef(cast(uint)e.value);
+                me.castSpell(prisonChannel, victim, triggered: true);
+            }
+        }
+        private void free(ref CreatureContext me)
+        {
+            if (victim)
+            {
+                me.removeAura(victim, frostPrison);
+                me.removeAura(victim, prisonChannel);
+            }
+        }
+        void on(ref CreatureContext me, const ref Died e) { free(me); }
+        void on(ref CreatureContext me, const ref Unsummoned e) { free(me); }
+    }
+
+    @creature("npc_wrath_skarvald_the_constructor", "npc_wrath_dalronn_the_controller")
+    struct KeepChampion
+    {
+        enum Step : ubyte { primary, secondary, heroic }
+        Schedule!Step steps;
+        bool caster, ghost, pretending, finishing;
+        void on(ref CreatureContext me, const ref Spawned e)
+        {
+            caster = me.self.entry == dalronn || me.self.entry == dalronnGhost;
+            ghost = me.self.entry == dalronnGhost || me.self.entry == skarvaldGhost;
+            if (ghost)
+            {
+                me.castSelf(22_650, triggered: true);
+                me.unitFlags(UnitFlag.uninteractible | UnitFlag.immuneToPlayer);
+            }
+            else
+                me.deathPrevention(on: true);
+        }
+        void on(ref CreatureContext me, const ref EnteredCombat e)
+        {
+            me.zoneCombat();
+            if (!ghost)
+                me.signalDungeon(engagePair);
+            steps.every(Step.primary, 4.seconds, caster ? 5.seconds : 13.seconds);
+            steps.every(Step.secondary, 11.seconds, 16.seconds);
+            if (caster && (me.askDungeon(mode) & 1))
+                steps.every(Step.heroic, 16.seconds, 22.seconds);
+        }
+        void on(ref CreatureContext me, Step step)
+        {
+            final switch (step)
+            {
+            case Step.primary: me.castSpell(caster ? 43_649 : 43_651); break;
+            case Step.secondary: me.castSpell(caster ? 43_650 : 48_583); break;
+            case Step.heroic: me.castSelf(52_611); break;
+            }
+        }
+        void on(ref CreatureContext me, const ref Damaged e)
+        {
+            if (!ghost && !pretending && e.after == 0)
+            {
+                me.signalDungeon(partnerLethal, cast(int)e.attacker.guid);
+                if (!finishing)
+                {
+                    pretending = true;
+                    me.holdCombat(on: true);
+                    me.unitFlags(UnitFlag.uninteractible | UnitFlag.immuneToPlayer);
+                    me.castSelf(29_266, triggered: true);
+                    me.melee(on: false);
+                    me.combatMovement(on: false);
+                    steps.clear();
+                }
+            }
+        }
+        void on(ref CreatureContext me, const ref Signal e)
+        {
+            if (e.id == partnerReady)
+            {
+                finishing = true;
+                me.holdCombat(on: false);
+                me.removeAura(me.self, 29_266);
+                me.unitFlags(UnitFlag.uninteractible | UnitFlag.immuneToPlayer, set: false);
+                me.deathPrevention(on: false);
+            }
+            else if (e.id == wakePartner)
+            {
+                me.holdCombat(on: false);
+                me.evade();
+            }
+        }
+        void on(ref CreatureContext me, const ref Reset e)
+        {
+            steps.clear();
+            if (!ghost)
+            {
+                pretending = finishing = false;
+                me.removeAura(me.self, 29_266);
+                me.unitFlags(UnitFlag.uninteractible | UnitFlag.immuneToPlayer, set: false);
+                me.deathPrevention(on: true);
+                me.signalDungeon(partnerReset);
+            }
+        }
+    }
+
+    @creature("npc_wrath_ingvar_the_plunderer")
+    struct Ingvar
+    {
+        enum Step : ubyte { heavy, roar, special, rise, watch }
+        Schedule!Step steps;
+        bool undead, fallen, heroic;
+        EntityRef caller, target;
+
+        void on(ref CreatureContext me, const ref Spawned e)
+        {
+            undead = me.self.entry == risen;
+            me.deathPrevention(on: !undead);
+        }
+        void on(ref CreatureContext me, const ref EnteredCombat e)
+        {
+            heroic = (me.askDungeon(mode) & 1) != 0;
+            me.zoneCombat();
+            steps.every(Step.heavy, 7.seconds, 11.seconds);
+            steps.every(Step.roar, 12.seconds, 17.seconds);
+            steps.every(Step.special, 15.seconds, 22.seconds);
+        }
+
+        void on(ref CreatureContext me, const ref Damaged e)
+        {
+            if (undead || fallen || e.after != 0)
+                return;
+            fallen = true;
+            target = me.victim;
+            steps.clear();
+            me.holdCombat(on: true);
+            me.interrupt();
+            me.melee(on: false);
+            me.combatMovement(on: false);
+            me.unitFlags(UnitFlag.uninteractible | UnitFlag.immuneToPlayer | UnitFlag.immuneToNpc);
+            me.castSelf(42_795, triggered: true);
+            Location at = me.location;
+            at.z += 8;
+            caller = me.summon(annhylde, at, 20_000);
+            if (caller)
+                me.signal(caller, fallenIngvar);
+            steps.after(Step.rise, 12.seconds);
+            steps.every(Step.watch, 3.seconds);
+        }
+
+        void on(ref CreatureContext me, Step step)
+        {
+            final switch (step)
+            {
+            case Step.heavy: me.castSpell(undead ? (heroic ? 59_709 : 42_723) : 42_669); break;
+            case Step.roar: me.castSelf(undead ? (heroic ? 59_734 : 42_729) : (heroic ? 59_708 : 42_708)); break;
+            case Step.special:
+                if (undead)
+                {
+                    if (const player = me.selectTarget(Pick.random, PickFilter.player | PickFilter.notVictim))
+                        me.castSpell(42_748, player);
+                }
+                else
+                    me.castSelf(42_705, triggered: true);
+                break;
+            case Step.rise:
+                if (caller)
+                    me.despawn(caller);
+                if (!me.summon(risen, me.location, 0, target))
+                    steps.after(Step.rise, 1.seconds);
+                break;
+            case Step.watch:
+                EntityRef[1] players;
+                if (!me.playersNear(75, players[]))
+                {
+                    me.holdCombat(on: false);
+                    me.evade();
+                }
+                break;
+            }
+        }
+
+        void on(ref CreatureContext me, const ref Signal e)
+        {
+            if (!undead && e.id == resetIngvar && fallen)
+            {
+                me.holdCombat(on: false);
+                me.evade();
+            }
+        }
+
+        void on(ref CreatureContext me, const ref Reset e)
+        {
+            steps.clear();
+            if (undead)
+            {
+                me.signalDungeon(resetIngvar);
+                me.despawn(1);
+                return;
+            }
+            if (caller)
+                me.despawn(caller);
+            caller = target = EntityRef.init;
+            fallen = false;
+            me.removeAura(me.self, 42_795);
+            me.unitFlags(UnitFlag.uninteractible | UnitFlag.immuneToPlayer | UnitFlag.immuneToNpc, set: false);
+            me.deathPrevention(on: true);
+            me.combatMovement(on: true);
+            me.melee(on: true);
+        }
+    }
+
+    @creature("npc_wrath_annhylde_the_caller")
+    struct Annhylde
+    {
+        void on(ref CreatureContext me, const ref Signal e)
+        {
+            if (e.id == fallenIngvar && e.from.entry == ingvar)
+            {
+                me.reactState(Reaction.passive);
+                me.flying(on: true);
+                me.castSpell(42_857, e.from);
+            }
+        }
+    }
+
+    @creature("npc_wrath_ingvar_shadow_axe")
+    struct ShadowAxe
+    {
+        void on(ref CreatureContext me, const ref Spawned e)
+        {
+            me.reactState(Reaction.passive);
+            me.unitFlags(UnitFlag.uninteractible);
+            me.castSelf(42_750, triggered: true);
+        }
+    }
+}

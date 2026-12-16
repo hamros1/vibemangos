@@ -1098,6 +1098,7 @@ struct CreatureContext
 struct ObjectUsed
 {
     EntityRef player;
+    uint castItem; /// item entry when the object was opened by an item's spell
 }
 
 /// The core's side of a game object script's context.
@@ -1430,6 +1431,9 @@ struct SpellRule
 
     /// Amount added to each vehicle finisher effect for each point after the first.
     int[3] vehicleComboBonusBeyondFirst;
+
+    /// An opening spell requires the object to be selectable when it resolves.
+    bool requiresUsableObject;
 
     /// Effects whose explicit unit target was selected by a script, even when the data describes an area.
     ubyte explicitTargetEffects;
