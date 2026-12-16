@@ -838,6 +838,8 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
     /// Who tapped it (its first damage), and that one's group.
     ulong lootRecipient;
     uint lootGroupRecipient; /// ditto
+    /// How much others than players (a guard, an escort) have hurt it since it was tapped (`paysTapper`).
+    package(dmangos.world) uint othersDamage;
     /// Dead: what it dropped; null when nothing (or looted).
     Loot loot;
     package(dmangos.world) bool suppressBodyLoot; /// A death script deferred the encounter's loot.
@@ -864,6 +866,7 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
     {
         lootRecipient = player;
         lootGroupRecipient = player ? group : 0;
+        othersDamage = 0;
         if (!player)
             boostImmuneMask = 0;
         const flags = values.get!UNIT_DYNAMIC_FLAGS & ~(dynLootable | dynTapped);
@@ -874,6 +877,16 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
     bool tappedBy(ulong player, uint group) const
     {
         return lootRecipient && (player == lootRecipient || (lootGroupRecipient && group == lootGroupRecipient));
+    }
+
+    /**
+     * Whether its death by no player's blow (its script's, a guard's, an escort's) is still its tapper's kill: in a
+     * dungeon always (Akama's blow on Illidan, a boss that ends itself), elsewhere unless others dealt more than half
+     * its health (TrinityCore's `IsDamageEnoughForLootingAndReward`).
+     */
+    bool paysTapper() const
+    {
+        return lootRecipient && (instanceId || othersDamage <= values.maxHealth / 2);
     }
 
     /// See `PerViewer.personalized`.

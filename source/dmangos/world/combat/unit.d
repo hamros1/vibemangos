@@ -927,6 +927,9 @@ private uint takenProcFlags(const Blow blow)
 
 private void creatureDamaged(UnitRef attacker, UnitRef victim, uint damage, const Blow blow)
 {
+    import std.algorithm.comparison : min;
+    import dmangos.world.character.loothandlers : rewardCreatureKillFor;
+
     auto creature = victim.creature;
     auto map = victim.map;
     if (!creature.alive || (blow.kind == BlowKind.melee && blow.melee.targetState == VictimState.evades))
@@ -995,6 +998,8 @@ private void creatureDamaged(UnitRef attacker, UnitRef victim, uint damage, cons
     auto credited = creditedPlayer(attacker);
     if (credited !is null && !creature.petOwner)
         credited.looting.tapCreature(creature);
+    else if (attacker && attacker != victim && !blow.remotePlayer)
+        creature.othersDamage += min(damage, creature.values.health);
     const killed = creature.takeDamage(damage);
     // Its auras that proc as it is struck (Frost Armor's chill on the one who strikes it), as a player's do
     // (`Character.sufferDamage`); one from another node's blow procs there (`WorldContext`'s remote spell damage).
@@ -1030,6 +1035,9 @@ private void creatureDamaged(UnitRef attacker, UnitRef victim, uint damage, cons
     if (credited !is null)
         return credited.melee.killedCreature(creature); // the player's kill: its rewards
     map.creatureDeath(creature);
+    // Nobody's blow, but the kill of whoever tapped it. (A remote player's blow is paid by `dealRemoteDamage`.)
+    if (!blow.remotePlayer && map.world !is null && creature.paysTapper)
+        rewardCreatureKillFor(map.world, map, creature, creature.lootRecipient);
 }
 
 /**

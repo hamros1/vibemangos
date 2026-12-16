@@ -93,6 +93,29 @@ unittest
     assert(victim.corpseTimer <= 2 * 60 * 1000, "looted: it goes within two minutes");
 }
 
+// A creature that dies of no player's blow (its script's, an escort's) is still the kill of whoever tapped it, unless
+// others than players did more than half the work.
+unittest
+{
+    import dmangos.world.combat.unit : Blow, dealDamage, UnitRef;
+
+    foreach (mostlyOthers; [false, true])
+    {
+        auto context = newCreationContext(newDatabase());
+        auto anduin = loggedIn(context, newDatabase(), 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f, 1.97f));
+        auto victim = lootableInnkeeper(context);
+        auto map = anduin.session.character.map;
+        auto me = anduin.session.state;
+        dealDamage(map.unit(me.guid), map.unitOf(victim), 1, Blow.spell());
+        assert(victim.alive && victim.lootRecipient == me.guid);
+        if (mostlyOthers)
+            victim.othersDamage = victim.values.maxHealth;
+        dealDamage(UnitRef.init, map.unitOf(victim), victim.values.health, Blow.spell());
+        assert(!victim.alive);
+        assert((victim.loot !is null) == !mostlyOthers && me.values[PLAYER_XP] == (mostlyOthers ? 0 : 50));
+    }
+}
+
 // A spent coin share and item stay spent when the corpse's region changes owners.
 unittest
 {
