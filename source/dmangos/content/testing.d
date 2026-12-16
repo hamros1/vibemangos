@@ -202,6 +202,7 @@ final class TestCreature : CreatureHost
         return ActionResult.ok;
     }
     void hostDie() { did ~= "die"; }
+    void hostDieBeaten() { did ~= "die"; }
     EntityRef hostObjectNearby(uint, float) { return EntityRef.init; }
     uint hostRespawnObjectsNear(uint, float, uint) { return 0; }
     ActionResult hostUseObject(EntityRef) { return ActionResult.ok; }

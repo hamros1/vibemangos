@@ -39,6 +39,11 @@ static import dmangos.content.brewfestattack;
 static import dmangos.content.childrensweek;
 static import dmangos.content.hallowsend;
 static import dmangos.content.headlesshorseman;
+static import dmangos.content.holidays_crownchemical;
+static import dmangos.content.holidays_loveisintheair;
+static import dmangos.content.holidays_pilgrimsbounty;
+static import dmangos.content.holidays_torches;
+static import dmangos.content.holidays_wrath;
 static import dmangos.content.kruul;
 static import dmangos.content.midsummer;
 static import dmangos.content.hyjal;
@@ -303,7 +308,7 @@ static import dmangos.content.wareffort; // the war effort
 /// Every module holding scripts.
 version (ClientTbc) private alias tbcInstances = AliasSeq!(
     dmangos.content.ramparts, dmangos.content.bloodfurnace, dmangos.content.shatteredhalls,
-    dmangos.content.slavepens, dmangos.content.ahune, dmangos.content.underbog, dmangos.content.steamvault,
+    dmangos.content.slavepens, dmangos.content.underbog, dmangos.content.steamvault,
     dmangos.content.manatombs, dmangos.content.auchenai, dmangos.content.sethekk, dmangos.content.shadowlabyrinth,
     dmangos.content.mechanar, dmangos.content.botanica, dmangos.content.arcatraz, dmangos.content.blackmorass,
     dmangos.content.oldhillsbrad, dmangos.content.karazhan, dmangos.content.karazhanopera,
@@ -311,9 +316,7 @@ version (ClientTbc) private alias tbcInstances = AliasSeq!(
     dmangos.content.karazhannetherspite, dmangos.content.karazhanchess, dmangos.content.gruulslair,
     dmangos.content.magtheridonslair, dmangos.content.serpentshrine, dmangos.content.theeye,
     dmangos.content.blacktemple, dmangos.content.blacktempleillidan, dmangos.content.blacktempletrash,
-    dmangos.content.brewfest, dmangos.content.brewfestattack, dmangos.content.midsummer, dmangos.content.kruul,
-        dmangos.content.hallowsend,
-    dmangos.content.headlesshorseman, dmangos.content.childrensweek, dmangos.content.hyjal,
+    dmangos.content.kruul, dmangos.content.hyjal,
     dmangos.content.hyjalbosses, dmangos.content.hyjalarchimonde, dmangos.content.zulaman,
     dmangos.content.zulamanbosses, dmangos.content.zulamanprisoners, dmangos.content.zulamanzuljin,
     dmangos.content.sunwell, dmangos.content.sunwellkalecgos, dmangos.content.sunwellfelmyst,
@@ -331,7 +334,17 @@ version (ClientTbc) private alias tbcInstances = AliasSeq!(
     dmangos.content.tbcguards, dmangos.content.shartuul, dmangos.content.bashirlanding, dmangos.content.outlandmap);
 else private alias tbcInstances = AliasSeq!();
 
-alias scriptModules = AliasSeq!(tbcInstances, dmangos.content.scourgeinvasion, dmangos.content.deadmines,
+/// The holidays, of 2.4.3 and of 3.3.5a alike; and 3.3.5a's own.
+version (ClientTbc) version = WithHolidays;
+version (ClientWotlk) version = WithHolidays;
+version (WithHolidays) private alias holidays = AliasSeq!(
+    dmangos.content.ahune, dmangos.content.brewfest, dmangos.content.brewfestattack, dmangos.content.midsummer,
+    dmangos.content.hallowsend, dmangos.content.headlesshorseman, dmangos.content.childrensweek,
+    dmangos.content.holidays_pilgrimsbounty, dmangos.content.holidays_crownchemical,
+    dmangos.content.holidays_loveisintheair, dmangos.content.holidays_torches, dmangos.content.holidays_wrath);
+else private alias holidays = AliasSeq!();
+
+alias scriptModules = AliasSeq!(tbcInstances, holidays, dmangos.content.scourgeinvasion, dmangos.content.deadmines,
     dmangos.content.westfall, dmangos.content.spells,
     dmangos.content.stormwind, dmangos.content.ungoro, dmangos.content.shadowfang,
     dmangos.content.wailingcaverns, dmangos.content.worldspellsd,

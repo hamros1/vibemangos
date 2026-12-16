@@ -166,6 +166,7 @@ final class RecordingCreature : CreatureHost
     int hostMaxPowerOf(EntityRef, ubyte) { return -1; }
     ActionResult hostSetPowerOf(EntityRef, ubyte, int) { return ActionResult.notHere; }
     void hostDie() { note("die"); }
+    void hostDieBeaten() { note("die"); }
     bool hostChangeEntry(uint entry) { note("entry " ~ entry.to!string); return true; }
     EntityRef hostObjectNearby(uint entry, float) { return objects.get(entry, EntityRef.init); }
     uint hostRespawnObjectsNear(uint, float, uint) { return 0; }

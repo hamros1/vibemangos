@@ -322,6 +322,7 @@ interface CreatureHost
     int hostMaxPowerOf(EntityRef who, ubyte power);
     ActionResult hostSetPowerOf(EntityRef who, ubyte power, int value);
     void hostDie();
+    void hostDieBeaten();
     bool hostChangeEntry(uint entry);
     EntityRef hostObjectNearby(uint entry, float range);
     ActionResult hostUseObject(EntityRef object);
@@ -750,6 +751,9 @@ struct CreatureContext
 
     /// Dies, nobody's kill.
     void die() { host.hostDie(); }
+
+    /// Dies, the kill of those who fought it (whoever tapped it: its loot, their credit); nobody's if none did.
+    void dieBeaten() { host.hostDieBeaten(); }
 
     /// Becomes a creature of `entry` (its name, model, faction, level); false if there is no such entry.
     bool changeEntry(uint entry) { return host.hostChangeEntry(entry); }
@@ -1603,6 +1607,7 @@ interface SpellHost
     ActionResult hostExtendAura(EntityRef who, uint spell, int ms);
     QuestProgress hostQuestOf(EntityRef player, uint quest);
     float hostDismount(EntityRef player);
+    bool hostFliesMounted(EntityRef player);
     ActionResult hostInebriate(EntityRef player, int points);
     ActionResult hostSetDisplay(EntityRef who, uint model);
     ActionResult hostRelayOn(EntityRef creature, int id, EntityRef target);
@@ -1869,6 +1874,9 @@ struct SpellContext
     /// A player leaves its mount (each mounting aura goes): its run speed on it over its base (2: twice as fast); 0 if
     /// it rode nothing.
     float dismount(EntityRef player) { return host.hostDismount(player); }
+
+    /// Whether a player rides a mount that flies (its aura of mounted flight speed, 207).
+    bool fliesMounted(EntityRef player) { return host.hostFliesMounted(player); }
     /// A player more drunk by `points` (`SPELL_EFFECT_INEBRIATE`'s), less if negative, never below sober.
     ActionResult inebriate(EntityRef player, int points) { return host.hostInebriate(player, points); }
     /// A unit shows model `model` (`SetDisplayId`); 0: its own again.

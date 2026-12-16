@@ -911,6 +911,8 @@ package(dmangos.world):
             }
         }
         tapper.looting.rewardAtKill(victim);
+        static if (isWotlk) // (the last boss of a Dungeon Finder group's dungeon: its reward)
+            dungeonFinderKill(context, me.map, victim.template_.entry, tapper.state.guid);
         tapper.looting.prepareBodyLoot(victim);
         me.map.flushObjectChanges(victim);
         me.map.refreshViewers(victim);

@@ -72,13 +72,31 @@ struct CorenDirebrew
     EntityRef insulter;
     EntityRef[16] summoned;
     bool ilsaHere, ursulaHere;
+    private enum uint insultMenu = 11_388;
 
     void on(ref CreatureContext me, const ref QuestRewarded e)
     {
-        if (e.quest != insult || me.inCombat || steps.pending(Step.turn))
+        if (e.quest == insult)
+            turn(me, e.player);
+    }
+
+    /// 3.3.5a: insulted to his face, once he has been handed the quest or not.
+    void on(ref CreatureContext me, const ref GossipSelect e)
+    {
+        if (e.menu != insultMenu)
             return;
-        insulter = e.player;
-        me.sayText(25_921, e.player); // "You'll pay for this insult, $c!"
+        me.consume();
+        me.closeGossip(e.player);
+        if (e.option == 0) // "Fight."; the other is "Apologize."
+            turn(me, e.player);
+    }
+
+    private void turn(ref CreatureContext me, EntityRef player)
+    {
+        if (me.inCombat || steps.pending(Step.turn))
+            return;
+        insulter = player;
+        me.sayText(25_921, player); // "You'll pay for this insult, $c!"
         steps.after(Step.turn, 2.seconds);
     }
 

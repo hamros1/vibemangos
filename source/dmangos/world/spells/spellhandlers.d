@@ -1206,6 +1206,20 @@ package(dmangos.world):
         return missileFlightMs(*spell, me.state.position, to);
     }
 
+    /// ditto, to a spot.
+    private int flightTime(const ref SpellInfo spell, const float[3] to)
+    {
+        return missileFlightMs(spell, me.state.position, Position(to[0], to[1], to[2]));
+    }
+
+    /// Whether effect `i` is 3.3.5a's missile at a spot, whose spell comes where and when it lands (Midsummer's
+    /// torches).
+    private static bool throwsAtSpot(const ref SpellInfo spell, size_t i, const ref SpellTargets targets)
+    {
+        return isWotlk && spell.effect[i] == SpellEffect.triggerMissile && !spell.isChannelled && !targets.unit
+            && (targets.mask & TargetFlags.destLocation);
+    }
+
     /// Moving interrupts a cast that moving interrupts (`SPELL_INTERRUPT_FLAG_MOVEMENT`).
     void spellsOnMovement(uint movementFlags)
     {
@@ -2578,7 +2592,9 @@ package(dmangos.world):
                     if (missOf[target] == SpellMissInfo.none)
                     {
                         const flight = namedDestination && namedCreatureShape(*spell, i) == namedShape
-                            ? missileFlightMs(*spell, me.state.position, namedCenter) : flightTime(spell, target);
+                            ? missileFlightMs(*spell, me.state.position, namedCenter)
+                            : throwsAtSpot(*spell, i, c.targets) ? flightTime(*spell, c.targets.dest)
+                            : flightTime(spell, target);
                         if (flight > 0)
                             pendingHits ~= PendingHit(spell, i, target, c, flight, bounceOf.get(target, 0));
                         else

@@ -84,6 +84,10 @@ bool stacksAcrossCasters(const ref SpellInfo spell, bool positive, bool targetPl
     const c = &spell.casting;
     if (c.attributesEx3 & dotStackingRule)
         return true;
+    // 3.3.5a: whatever stacks and is none of these is one stack for all who cast it (TrinityCore's
+    // `SpellInfo::IsStackableOnOneSlotWithDifferentCasters`: the Turkey Tracker, from each turkey killed).
+    if (isWotlk && c.stackAmount > 1 && !spell.isChannelled)
+        return false;
     if (spell.attributesEx & auraUnique)
         return false;
     if (spell.attributes & noAuraCancel)

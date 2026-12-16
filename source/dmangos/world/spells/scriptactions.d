@@ -274,6 +274,15 @@ float dismount(Map map, EntityRef player)
     return rate;
 }
 
+/// Whether a player rides a mount that flies (`SpellContext.fliesMounted`).
+bool fliesMounted(Map map, EntityRef player)
+{
+    import dmangos.world.spells.ids : AuraType;
+
+    auto p = playerOf(map, player);
+    return p !is null && p.mounting.mounted && p.state.auras.has(AuraType.modFlightSpeedMounted);
+}
+
 /// A player more drunk by `points`, less if negative, never below sober (`SpellContext.inebriate`).
 ActionResult inebriate(Map map, EntityRef player, int points)
 {
@@ -755,6 +764,11 @@ mixin template SpellScriptActions()
     float hostDismount(EntityRef player)
     {
         return dmangos.world.spells.scriptactions.dismount(scriptWorld(), player);
+    }
+
+    bool hostFliesMounted(EntityRef player)
+    {
+        return dmangos.world.spells.scriptactions.fliesMounted(scriptWorld(), player);
     }
 
     ActionResult hostInebriate(EntityRef player, int points)

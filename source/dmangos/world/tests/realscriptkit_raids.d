@@ -584,7 +584,7 @@ final class Scene
         listen();
         foreach (o; options)
         {
-            heroes[0].write(Opcode.CMSG_GOSSIP_SELECT_OPTION, ClientGossipSelectOption(c.guid, o));
+            heroes[0].write(Opcode.CMSG_GOSSIP_SELECT_OPTION, ClientGossipSelectOption(guid: c.guid, option: o));
             listen();
         }
     }

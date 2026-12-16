@@ -8,10 +8,11 @@
  * quest of its `area_trigger_teleport`, as a player walking in is asked: `dmangos.world.character.teleport`), and in
  * heroic difficulty while the player is saved to a heroic copy of it. A random dungeon's reward is its
  * `dungeon_finder_reward` row's quest's for the player's level: the first quest's until one is done today, then the
- * other's.
+ * other's. A seasonal dungeon (`lfgSeasonal`: a holiday's boss) is closed outside its holiday, and rewarded as a
+ * random one, but once a day: the client offers it once the server lists its reward (`IsRandomDungeonUnlocked`).
  *
- * Not yet: an expansion lock (every account has Wrath of the Lich King), item level locks (3.3.5a's data names none
- * this world keeps), and seasonal dungeons (`lfgSeasonal`: offered only during their holiday).
+ * Not yet: an expansion lock (every account has Wrath of the Lich King), and item level locks (3.3.5a's data names
+ * none this world keeps).
  */
 module dmangos.world.social.dungeonfinder;
 
@@ -26,12 +27,42 @@ import dmangos.world.social.dungeonqueue : dungeonDone, spellDungeonCooldown, sp
 /// The `LFGDungeons.dbc` type of a random dungeon.
 enum uint lfgRandomType = 6;
 
+/// A holiday's dungeon: its `LFGDungeons.dbc` id, its holiday (`Holidays.dbc`), and where its party arrives
+/// (TrinityCore's `lfg_dungeon_template`): beside the boss, not at the instance's door.
+private struct HolidayDungeon
+{
+    uint dungeon;
+    uint holiday;
+    float x, y, z, orientation;
+}
+
+private immutable HolidayDungeon[] holidayDungeons = [
+    HolidayDungeon(285, 324, 1797.52, 1347.38, 18.8876, 3.142),     // the Headless Horseman
+    HolidayDungeon(286, 341, -100.396, -95.9996, -4.28423, 4.71239), // the Frost Lord Ahune
+    HolidayDungeon(287, 372, 897.495, -141.976, -49.7563, 2.1255),  // Coren Direbrew
+    HolidayDungeon(288, 335, -238.075, 2166.43, 88.853, 1.13446),   // the Crown Chemical Co.
+];
+
+private immutable(HolidayDungeon)* holidayDungeon(uint dungeon) pure nothrow @nogc @trusted
+{
+    foreach (ref row; holidayDungeons)
+        if (row.dungeon == dungeon)
+            return &row;
+    return null;
+}
+
+/// Whether the dungeon of LFG slot `slot` is rewarded by itself when asked for: a random dungeon, or a holiday's.
+bool rewardsSeeker(uint slot) pure nothrow @nogc @safe
+{
+    return slot >> 24 == lfgRandomType || holidayDungeon(slot & 0xFF_FFFF) !is null;
+}
+
 /// A random dungeon's reward quests up to a level (a `dungeon_finder_reward` row).
 struct DungeonRewardQuests
 {
     uint maxLevel;
     uint firstQuest; /// the first finished one of the day's
-    uint otherQuest; /// each further one's (0: the first quest's again)
+    uint otherQuest; /// each further one's (0: none, once a day)
 }
 
 /// The random dungeons' rewards, by `LFGDungeons.dbc` id, in rising levels; and what finishes each dungeon.
@@ -84,12 +115,13 @@ struct Seeker
     bool delegate(uint quest) questRewarded;
     bool delegate(uint quest) doneToday;         /// a reward quest handed in today
     bool delegate(uint mapId) savedToHeroic;     /// saved to a heroic copy of the map
+    bool delegate(uint holiday) holidayActive;   /// the holiday is on (null: none is)
 }
 
-/// Whether `dungeon` is one the Dungeon Finder offers this player's side (seasonal ones aside).
+/// Whether `dungeon` is one the Dungeon Finder offers this player's side.
 private bool offered(const ref LfgDungeonEntry dungeon, Team team) pure nothrow @nogc @safe
 {
-    if (!(dungeon.flags & lfgListed) || (dungeon.flags & lfgSeasonal))
+    if (!(dungeon.flags & lfgListed) || ((dungeon.flags & lfgSeasonal) && holidayDungeon(dungeon.id) is null))
         return false;
     return dungeon.faction < 0 || dungeon.faction == (team == Team.alliance ? 1 : 0);
 }
@@ -106,7 +138,8 @@ void carryOutDungeonOrder(Character player, const ref DungeonFinderOrder order, 
     final switch (order.order)
     {
     case DungeonOrder.enter:
-        if (order.random)
+        const asked = order.random ? client.lfgDungeons.lookup(order.random) : null;
+        if (asked !is null && asked.type == lfgRandomType)
             castOnSelf(player, spellDungeonCooldown, world);
         enterDungeonFinderDungeon(player, order.dungeon, client, world);
         return;
@@ -185,6 +218,8 @@ void rewardDungeonDone(Character player, uint random, uint actualSlot, uint maxL
     if (row is null || quests is null)
         return;
     const done = player.quests.doneToday(quests.firstQuest);
+    if (done && !quests.otherQuest)
+        return; // a holiday's boss, once a day
     const quest = (done && quests.otherQuest ? quests.otherQuest : quests.firstQuest) in world.quests.quests;
     if (quest is null)
         return;
@@ -224,6 +259,9 @@ bool enterDungeonFinderDungeon(Character player, uint dungeon, const ClientData 
     const row = client.lfgDungeons.lookup(dungeon);
     if (row is null || row.mapId < 0 || !player.state.alive)
         return false;
+    if (const holiday = holidayDungeon(dungeon))
+        return player.travel.teleportTo(row.mapId, Position(holiday.x, holiday.y, holiday.z, holiday.orientation),
+            null, uint.max, Yes.checked);
     const trigger = world.mapEntranceTrigger(row.mapId, client);
     if (trigger is null)
         return false;
@@ -241,6 +279,8 @@ uint lockOf(const ref LfgDungeonEntry dungeon, const ref Seeker seeker, const Cl
         return LockReason.levelTooHigh;
     if (dungeon.type == lfgRandomType || dungeon.mapId < 0)
         return 0;
+    if (const holiday = holidayDungeon(dungeon.id))
+        return seeker.holidayActive !is null && seeker.holidayActive(holiday.holiday) ? 0 : LockReason.notInSeason;
     const heroic = dungeon.difficulty != 0;
     if (heroic && seeker.savedToHeroic(dungeon.mapId))
         return LockReason.raidLocked;
@@ -270,19 +310,24 @@ DungeonLock[] locksOf(const ref Seeker seeker, const ClientData client, const Wo
     return locks;
 }
 
-/// What each random dungeon open to `seeker` gives it now.
+/// What each random dungeon, and each holiday's, open to `seeker` gives it now.
 DungeonReward[] rewardsOf(const ref Seeker seeker, const ClientData client, const WorldData world)
 {
     DungeonReward[] rewards;
     foreach (ref dungeon; client.lfgDungeons.rows)
     {
-        if (dungeon.type != lfgRandomType || !offered(dungeon, seeker.team) || lockOf(dungeon, seeker, client, world))
+        if (!rewardsSeeker(dungeon.slot) || !offered(dungeon, seeker.team) || lockOf(dungeon, seeker, client, world))
             continue;
         const quests = world.quests.dungeonFinder.questsFor(dungeon.id, seeker.level);
         if (quests is null)
             continue;
         const done = seeker.doneToday(quests.firstQuest);
-        const questId = done && quests.otherQuest ? quests.otherQuest : quests.firstQuest;
+        if (done && !quests.otherQuest)
+        {
+            rewards ~= DungeonReward(slot: dungeon.slot, done: true); // a holiday's boss, once a day
+            continue;
+        }
+        const questId = done ? quests.otherQuest : quests.firstQuest;
         const quest = questId in world.quests.quests;
         if (quest is null)
             continue;
@@ -334,7 +379,7 @@ unittest
     auto client = new ClientData;
     client.lfgDungeons = typeof(client.lfgDungeons).parse(buildDbc(lfgDungeonFormat, [
         dungeon(261, 69, 80, 0, 0, 3, lfgRandomType), dungeon(242, 68, 80, 574, 0, 3, 1),
-        dungeon(205, 80, 83, 574, 1, 3, 5), dungeon(285, 78, 83, 36, 0, 0xF, 1), dungeon(228, 68, 72, 571, 0, 0, 4)]),
+        dungeon(205, 80, 83, 574, 1, 3, 5), dungeon(285, 78, 83, 189, 0, 0xF, 1), dungeon(228, 68, 72, 571, 0, 0, 4)]),
         "LFGDungeons.dbc");
     // Its entrance (outside its map), whose heroic difficulty asks for a key.
     client.areaTriggers = typeof(client.areaTriggers).parse(buildDbc(areaTriggerFormat, [[4, 571, 0, 0, 0, 0, 0, 0, 0,
@@ -356,9 +401,14 @@ unittest
     seeker.doneToday = (uint quest) => firstDone && quest == 24790;
     seeker.savedToHeroic = (uint mapId) => saved && mapId == 574;
 
-    // At 75 the heroic is too high; the seasonal one and the zone are not the server's to say.
-    assert(locksOf(seeker, client, world) == [DungeonLock(205 | 5 << 24, LockReason.levelTooLow)]);
+    // At 75 the heroic and the holiday's boss are too high; the zone is not the server's to say. At 80 the holiday's
+    // is closed outside its holiday.
+    assert(locksOf(seeker, client, world) == [DungeonLock(205 | 5 << 24, LockReason.levelTooLow),
+        DungeonLock(285 | 1 << 24, LockReason.levelTooLow)]);
     seeker.level = 80;
+    assert(locksOf(seeker, client, world)[1] == DungeonLock(285 | 1 << 24, LockReason.notInSeason));
+    bool hallowsEnd = true;
+    seeker.holidayActive = (uint holiday) => hallowsEnd && holiday == 324;
     assert(locksOf(seeker, client, world) == [DungeonLock(205 | 5 << 24, LockReason.missingItem)]);
     hasKey = true;
     assert(locksOf(seeker, client, world) == []);
@@ -388,4 +438,15 @@ unittest
     firstDone = true;
     rewards = rewardsOf(seeker, client, world);
     assert(rewards[0].done && rewards[0].money == 74000 && rewards[0].items.length == 0);
+
+    // The holiday's boss: its quest's once a day, then nothing; and not out of its season.
+    world.quests.dungeonFinder.rewards[285] = [DungeonRewardQuests(80, 24790, 0)];
+    firstDone = false;
+    rewards = rewardsOf(seeker, client, world);
+    assert(rewards.length == 2 && rewards[1].slot == (285 | 1 << 24) && rewards[1].items.length == 1);
+    firstDone = true;
+    rewards = rewardsOf(seeker, client, world);
+    assert(rewards.length == 2 && rewards[1] == DungeonReward(slot: 285 | 1 << 24, done: true));
+    hallowsEnd = false;
+    assert(rewardsOf(seeker, client, world).length == 1);
 }

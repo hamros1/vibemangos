@@ -1301,6 +1301,19 @@ mixin template CreatureScripting()
             scriptDie();
     }
 
+    void hostDieBeaten()
+    {
+        import dmangos.world.combat.unit : Blow, dealDamage;
+
+        if (world_ is null || !me.alive)
+            return;
+        auto tapper = me.lootRecipient ? world_.unit(me.lootRecipient) : UnitRef.init;
+        if (tapper)
+            dealDamage(tapper, world_.unitOf(me), me.values.health, Blow.spell());
+        else
+            scriptDie();
+    }
+
     bool hostChangeEntry(uint entry)
     {
         return world_ !is null && scriptUpdateTemplate(entry);

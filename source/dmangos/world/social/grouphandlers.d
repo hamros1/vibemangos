@@ -583,6 +583,7 @@ package(dmangos.world):
             seeker.hasItem = (uint item) => player.state.hasItem(item);
             seeker.questRewarded = (uint quest) => player.quests.questRewarded(quest);
             seeker.doneToday = (uint quest) => player.quests.doneToday(quest);
+            seeker.holidayActive = env.worldData.npcs.conditions.holidayActive;
             // (a group the Dungeon Finder made is not kept out of its own dungeon: asking for more for it)
             const own = ownDungeonMap(player.state.guid);
             seeker.savedToHeroic = (uint mapId) => mapId != own && (dungeons.bindKey(mapId, heroic: true)

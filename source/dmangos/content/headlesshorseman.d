@@ -32,6 +32,7 @@
  */
 module dmangos.content.headlesshorseman;
 
+import dmangos.clientversion : isWotlk;
 import dmangos.scripting;
 
 /// The head's signals: thrown (from Send Head), back with the body (from Head Requests Body), called back by the
@@ -144,7 +145,7 @@ struct HeadlessHorseman
         {
             me.castSelf(43_805, triggered: true); // Body Leaves Combat
             me.deathPrevention(on: false);
-            me.die();
+            me.dieBeaten();
         }
     }
 
@@ -205,6 +206,9 @@ struct HeadlessHorseman
         steps.clear();
         me.say(-1_189_029); // "This end have I reached before.  What new adventure lies in store?"
         me.castSelf(43_034, triggered: true); // Wisp Escape Missile
+        static if (isWotlk) // anybody may call him at his shrine, without a quest, but once
+            if (const shrine = me.objectNearby(186_267, 250))
+                me.objectUsable(shrine, false);
     }
 
     /// Given up: he goes, his head with him.

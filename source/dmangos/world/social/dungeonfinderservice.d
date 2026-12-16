@@ -26,7 +26,7 @@ import dmangos.protocol.dungeonfinder : DungeonLock, JoinResult, lfgJoinResult, 
     ProposalState, QueueState, RoleCheckMember, RoleCheckState, UpdateType;
 import dmangos.protocol.packet : Packet;
 import dmangos.world.data.clientdata : LfgDungeonEntry;
-import dmangos.world.social.dungeonfinder : lfgRandomType;
+import dmangos.world.social.dungeonfinder : lfgRandomType, rewardsSeeker;
 import dmangos.world.social.dungeonmatch : DungeonMatch, findMatch;
 import dmangos.world.social.dungeonqueue;
 import dmangos.world.social.group : Group, GroupDirectory, Groups, RemoveMethod;
@@ -521,8 +521,8 @@ private:
         }
         uint[ulong] randoms;
         foreach (ref t; tickets)
-            foreach (asked; t.asked)
-                if (asked >> 24 == lfgRandomType)
+            foreach (asked; t.asked) // (a holiday's only if that is where they go)
+                if (asked >> 24 == lfgRandomType || (rewardsSeeker(asked) && (asked & 0xFF_FFFF) == proposal.dungeon))
                     foreach (ref m; t.members)
                         randoms[m.guid] = asked & 0xFF_FFFF;
         bool[ulong] inside; // (a backfill's group: there already)

@@ -97,6 +97,7 @@ enum LockReason : uint
     raidLocked = 6,       /// saved to a copy of it (a heroic dungeon's lockout)
     questNotCompleted = 1022,
     missingItem = 1025,
+    notInSeason = 1031,   /// a holiday's dungeon, out of its time (TrinityCore's)
 }
 
 private void putLocks(ref ByteWriter w, const(DungeonLock)[] locks)

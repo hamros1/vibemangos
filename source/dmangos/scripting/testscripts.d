@@ -216,6 +216,7 @@ final class FakeCreature : CreatureHost
     int hostMaxPowerOf(EntityRef, ubyte) { return -1; }
     ActionResult hostSetPowerOf(EntityRef, ubyte, int) { return ActionResult.notHere; }
     void hostDie() {}
+    void hostDieBeaten() {}
     bool hostChangeEntry(uint) { return true; }
     EntityRef hostObjectNearby(uint, float) { return EntityRef.init; }
     uint hostRespawnObjectsNear(uint, float, uint) { return 0; }
