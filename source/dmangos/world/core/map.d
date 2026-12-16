@@ -69,7 +69,7 @@ import dmangos.world.objects : counterOf, HighGuid, highGuidOf, isCreatureGuid, 
 import dmangos.world.session.opcodes : Opcode;
 import dmangos.world.session.packets : ServerDestroyObject;
 import dmangos.world.character.player : DeathState, PlayerState;
-import dmangos.world.character.quests : QuestSpawnPhase;
+import dmangos.world.core.spawnphasing : SpawnPhasing;
 import dmangos.world.objects.updatefields : GAMEOBJECT_FACING, GAMEOBJECT_LEVEL, GAMEOBJECT_STATE, OBJECT_FIELD_CREATED_BY,
     PLAYER_FARSIGHT, TypeId, UNIT_FIELD_FACTIONTEMPLATE, UNIT_FIELD_FLAGS;
 import dmangos.world.cluster.migration : decodeBundle, encodeBundle, Migrant, MigrantKind;
@@ -661,6 +661,7 @@ final class Map : MotionWorld
     private void dropEntity(uint slot)
     {
         concealedTraps.remove(at(slot).guid);
+        temporaryPhaseMasks.remove(at(slot).guid);
         casterReplicas.remove(at(slot).guid);
         clearInterest(slot);
         foreach (v; at(slot).viewers.dup)
@@ -905,80 +906,7 @@ final class Map : MotionWorld
             && entities.at(p).known[o];
     }
 
-    /// World data shared by the map's authoritative spawns and its replicas.
-    const(QuestSpawnPhase[])[ulong] questSpawnPhases;
-
-    private static ulong questSpawnKey(ulong guid) pure nothrow
-    {
-        return makeGuid(highGuidOf(spawnGuid(guid)), counterOf(guid));
-    }
-
-    /// 3.3.5a: the spawns in phases other than the normal world's alone (world data shared like `questSpawnPhases`).
-    const(uint)[ulong] spawnPhaseMasks;
-
-    /// The world data's spawns that only some players see: by quest stage, and (3.3.5a) by phase.
-    void sharePhases(const(QuestSpawnPhase[])[ulong] byQuest, const(uint)[ulong] byPhase)
-    {
-        questSpawnPhases = byQuest;
-        spawnPhaseMasks = byPhase;
-    }
-
-    /**
-     * The phases of the object `guid`: a listed spawn's own; on 3.3.5a the normal world's for any other spawn of the
-     * world database (so a player only in other phases misses it); every phase for the rest (a summon, a pet, a
-     * player; on 2.4.3, whose one phase aura shows its spawns without hiding the world, any unlisted spawn).
-     */
-    private uint spawnPhases(ulong guid) const
-    {
-        const listed = questSpawnKey(guid) in spawnPhaseMasks;
-        if (listed)
-            return *listed;
-        return isWotlk && worldSpawn(guid) ? 1 : uint.max;
-    }
-
-    /// 3.3.5a: whether the creature `creature` and the player `unit` share a phase (anything else always does): a
-    /// creature does not notice or fight a player in another phase.
-    bool sharePhase(ulong creature, ulong unit)
-    {
-        if (!spawnPhaseMasks.length)
-            return true;
-        const slot = slotFor(unit);
-        if (slot == uint.max || at(slot).player is null)
-            return true;
-        return (spawnPhases(creature) & at(slot).player.state.phaseMask) != 0;
-    }
-
-    /// Whether `guid` is a creature or game object of the world database (a game master's too), not a summon or a pet.
-    private static bool worldSpawn(ulong guid) pure nothrow
-    {
-        import dmangos.world.objects : HighGuid, temporaryCounterStart;
-
-        const high = highGuidOf(guid);
-        return (isCreatureGuid(guid) || high == HighGuid.gameObject) && counterOf(guid) < temporaryCounterStart;
-    }
-
-    /// Whether `guid` is a spawn that only some players see (by quest stage or phase).
-    private bool phasedSpawn(ulong guid) const
-    {
-        return (questSpawnPhases.length && questSpawnKey(guid) in questSpawnPhases)
-            || (spawnPhaseMasks.length && questSpawnKey(guid) in spawnPhaseMasks);
-    }
-
-    /**
-     * Whether `viewer` may see and use the spawn `guid`, even before a replica has arrived: its quest stages
-     * (`quest_spawn_phase`) allow it, and (3.3.5a) it shares one of the spawn's phases.
-     */
-    bool questSpawnVisible(const PlayerState viewer, ulong guid) const
-    {
-        if (spawnPhaseMasks.length && !(spawnPhases(guid) & viewer.phaseMask))
-            return false;
-        if (questSpawnPhases.length)
-            if (const rules = questSpawnKey(guid) in questSpawnPhases)
-                foreach (ref const rule; *rules)
-                    if (!rule.allows(rule.quest in viewer.questStatus))
-                        return false;
-        return true;
-    }
+    mixin SpawnPhasing;
 
     /**
      * The slots of the objects within `range` yards of `center`. Only a player's sight loads cells
@@ -3343,7 +3271,8 @@ private:
         updatePlayerSight(who, slot, eye, far, symmetric, time, gone);
         updateObjectSight(who, slot, eye, time, gone);
 
-        if ((questSpawnPhases.length || spawnPhaseMasks.length) && at(slot).lingering.length)
+        if ((questSpawnPhases.length || spawnPhaseMasks.length || temporaryPhaseMasks.length)
+            && at(slot).lingering.length)
         {
             import std.algorithm.mutation : SwapStrategy, remove;
 

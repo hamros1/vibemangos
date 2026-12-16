@@ -2392,7 +2392,7 @@ mixin template CreatureCasting()
         if (!me.instanceId || !me.alive)
             return;
         foreach (p; world_.playersNear(me.position, 10_000))
-            if (p.alive)
+            if (p.alive && world_.sharePhase(me.guid, p.combatGuid))
                 attackedBy(p);
     }
 

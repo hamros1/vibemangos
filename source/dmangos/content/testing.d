@@ -349,6 +349,10 @@ final class TestInstance : InstanceHost
         did ~= format("summon %s", entry);
         return creatureRef(entry, 1000 + ++spawned);
     }
+    EntityRef hostSummonPhased(uint entry, Location at, uint, uint despawnMs, EntityRef attack)
+    {
+        return hostSummon(entry, at, despawnMs, attack);
+    }
     ActionResult hostSay(EntityRef speaker, int entry, EntityRef)
     {
         did ~= format("say %s %s", speaker.entry, entry);

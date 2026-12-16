@@ -967,10 +967,15 @@ final class InstanceScript : InstanceHost
 
     EntityRef hostSummon(uint entry, Location at, uint despawnMs, EntityRef attack)
     {
+        return hostSummonPhased(entry, at, 0, despawnMs, attack);
+    }
+
+    EntityRef hostSummonPhased(uint entry, Location at, uint phases, uint despawnMs, EntityRef attack)
+    {
         if (context is null || map is null)
             return EntityRef.init;
         auto made = context.summon(map, entry, Position(at.x, at.y, at.z, at.orientation),
-            despawnMs ? TempSpawnType.timedOutOfCombatOrDead : TempSpawnType.dead, despawnMs, 0);
+            despawnMs ? TempSpawnType.timedOutOfCombatOrDead : TempSpawnType.dead, despawnMs, 0, phases);
         if (made is null)
             return EntityRef.init;
         if (attack)

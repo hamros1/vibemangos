@@ -52,13 +52,17 @@ final class Summons
      * `at` is all zeros), not saved and never respawned, gone as `type` says after `durationMs`.
      */
     Creature summonCreature(Map map, uint entry, Position at, TempSpawnType type, uint durationMs,
-        ulong summoner)
+        ulong summoner, uint phases = 0)
     {
         if (map is null)
             return null;
         auto creature = prepareCreatureSummon(map, entry, at, type, durationMs, summoner);
         if (creature !is null)
+        {
+            if (phases)
+                map.setTemporaryCreaturePhase(creature.guid, phases);
             publishCreatureSummon(map, creature);
+        }
         return creature;
     }
 
@@ -136,9 +140,9 @@ final class Summons
 
     /// Summons a creature of `entry` at `at` (all zeros: near `summoner`), going as `type`
     /// (`TempSpawnType`) says after `durationMs`; null if it could not be made.
-    Creature summon(Map map, uint entry, Position at, uint type, uint durationMs, ulong summoner)
+    Creature summon(Map map, uint entry, Position at, uint type, uint durationMs, ulong summoner, uint phases = 0)
     {
-        auto summoned = summonCreature(map, entry, at, cast(TempSpawnType) type, durationMs, summoner);
+        auto summoned = summonCreature(map, entry, at, cast(TempSpawnType) type, durationMs, summoner, phases);
         if (summoned !is null && summoner) // its summoner's script hears of it (`EVENT_T_SUMMONED_UNIT`)
             if (auto by = map.creatureAt(summoner))
                 if (by.ai !is null)

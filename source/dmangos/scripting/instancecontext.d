@@ -91,6 +91,7 @@ interface InstanceHost
     // Dungeon scripts:
     void hostSignalObjects(uint entry, uint id, int value);
     EntityRef hostSummon(uint entry, Location at, uint despawnMs, EntityRef attack);
+    EntityRef hostSummonPhased(uint entry, Location at, uint phases, uint despawnMs, EntityRef attack);
     ActionResult hostSay(EntityRef speaker, int textEntry, EntityRef target);
     ActionResult hostCast(EntityRef caster, uint spell, EntityRef target, bool triggered);
     ActionResult hostSetFaction(EntityRef creature, uint faction);
@@ -370,6 +371,12 @@ struct InstanceContext
     EntityRef summon(uint entry, Location at, uint despawnMs = 0, EntityRef attack = EntityRef.init)
     {
         return host.hostSummon(entry, at, despawnMs, attack);
+    }
+
+    /// A temporary creature visible to players in at least one of the given 3.3.5a phases.
+    EntityRef summonPhased(uint entry, Location at, uint phases, uint despawnMs = 0, EntityRef attack = EntityRef.init)
+    {
+        return host.hostSummonPhased(entry, at, phases, despawnMs, attack);
     }
 
     /// A creature of the copy says (yells, emotes) the `script_texts` row `entry` (negative).

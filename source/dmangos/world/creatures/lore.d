@@ -65,7 +65,7 @@ interface LorePlayers
 interface LoreDeeds
 {
     Creature summonCreature(Map map, uint entry, Position at, TempSpawnType type, uint durationMs, ulong summoner);
-    Creature summon(Map map, uint entry, Position at, uint type, uint durationMs, ulong summoner); /// ditto
+    Creature summon(Map map, uint entry, Position at, uint type, uint durationMs, ulong summoner, uint phases = 0); /// ditto
     bool summonSpot(uint id, out Position at, out uint seconds); /// a `creature_ai_summons` row
     GameObject summonCreatureTrap(Map map, Creature owner, uint entry, Position at, uint seconds); /// a creature's trap
     /// A wild game object placed by a spell or script (`DbScripts.placeWildGameObject`).

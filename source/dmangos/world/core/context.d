@@ -2020,9 +2020,9 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
     }
 
     /// See `Summons.summon`.
-    Creature summon(Map map, uint entry, Position at, uint type, uint durationMs, ulong summoner)
+    Creature summon(Map map, uint entry, Position at, uint type, uint durationMs, ulong summoner, uint phases = 0)
     {
-        return summons.summon(map, entry, at, type, durationMs, summoner);
+        return summons.summon(map, entry, at, type, durationMs, summoner, phases);
     }
 
     /// Whether two players are in one group.
