@@ -341,6 +341,7 @@ private enum SpellEffect[] creaturesDo = [SpellEffect.none, SpellEffect.schoolDa
     // A missile's spell at its destination (the Headless Horseman's Summon Pumpkin Missile); 2.4.3's heal of a
     // percent of the target's health (the Head of the Horseman's Heal Body)
     SpellEffect.triggerMissile, SpellEffect.healPct,
+    SpellEffect.killCreditGroup, // a quest's credit, given by the creature it was about
     SpellEffect.unlearnSpecialization,
     // 3.3.5a's
     SpellEffect.killCredit, SpellEffect.applyAreaAuraRaid, SpellEffect.createItem2, SpellEffect.applyAreaAuraOwner]
