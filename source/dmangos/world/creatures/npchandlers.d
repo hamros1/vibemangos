@@ -399,11 +399,10 @@ package(dmangos.world):
                             scriptGossipActions[request.option]));
                     return;
                 }
-                // Its row's id: options before it whose conditions fail are not in the menu shown.
-                if (request.option >= gossipItems.length)
-                    return;
-                const option = gossipItems[request.option].id;
-                if (scripted.ai.raiseFrom(GossipSelect(EntityRef(me.state.guid), gossipMenuId, option)))
+                // Its row's id: options before it whose conditions fail are not in the menu shown. (Past the menu's end: the
+                // Group Finder board's own rows, if anything.)
+                if (request.option < gossipItems.length && scripted.ai.raiseFrom(GossipSelect(EntityRef(me.state.guid),
+                        gossipMenuId, gossipItems[request.option].id)))
                     return;
             }
             onGossipSelect(creature, request.option, codeText(request.code));

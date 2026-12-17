@@ -427,6 +427,10 @@ string runEscort(const EscortCase c, bool leave, out long ms, bool only = false)
                     s.moveHero(0, far);
                 }
                 s.killAttackers(npc);
+                foreach (guid; npc.ai.threatList.keys) // (beside it, out of the player's reach)
+                    if (auto attacker = s.map.creatureAt(guid))
+                        if (attacker.alive)
+                            s.kill(attacker);
                 return s.questState(c.quest) == QuestState.failed;
             }, 60.seconds);
             ms = s.elapsedMs;
