@@ -29,7 +29,7 @@ import dmangos.world.character.enchantments : EnchantmentEffect, EnchantmentType
 import dmangos.world.events.gameevents : GameEvent, ScheduleType;
 import dmangos.world.creatures.linking : CreatureLinks, Formation;
 import dmangos.world.core.grid : cellKeyAt;
-import dmangos.world.creatures.motion : MotionType, WaypointNode, WaypointStore;
+import dmangos.world.creatures.motion : MotionType, pathFacing, WaypointNode, WaypointStore;
 import dmangos.world.character.loot : lootColumns, lootRow, LootStore, LootStores;
 import dmangos.world.creatures.npcdata : BroadcastText, NpcData;
 import dmangos.scripting.api : Location, Waypoint;
@@ -1285,7 +1285,7 @@ final class WorldData
         foreach (row; world.query!("SELECT creature_def_id, x, y, z, orientation, wait_ms, script_id "
                 ~ "FROM script_waypoint WHERE path_id = 0 ORDER BY creature_def_id, point")())
             escortPaths[row.get!uint(0)] ~= Waypoint(Location(row.get!float(1), row.get!float(2), row.get!float(3),
-                row.get!float(4)), row.get!uint(5), row.get!uint(6));
+                pathFacing(row.get!float(4))), row.get!uint(5), row.get!uint(6));
         // Newer escort paths (`waypoint_path`, named "... Escort path"), by the creature entry they are numbered by:
         // sniffed, with their scripts, they replace an older `script_waypoint` path of the creature.
         Waypoint[][uint] named;
@@ -1293,7 +1293,7 @@ final class WorldData
                 ~ "p.script_id FROM waypoint_path p JOIN waypoint_path_name n ON n.path_id = p.path_id "
                 ~ "WHERE n.name LIKE '%Escort%' ORDER BY p.path_id, p.point")())
             named[row.get!uint(0)] ~= Waypoint(Location(row.get!float(1), row.get!float(2), row.get!float(3),
-                row.get!float(4)), row.get!uint(5), row.get!uint(6));
+                pathFacing(row.get!float(4))), row.get!uint(5), row.get!uint(6));
         foreach (entry, path; named)
             escortPaths[entry] = path;
         foreach (row; world.query!"SELECT id, text, type, language, emote, sound FROM script_text"())
@@ -1516,8 +1516,7 @@ final class WorldData
             n.x = row.get!float(first + 1);
             n.y = row.get!float(first + 2);
             n.z = row.get!float(first + 3);
-            const orientation = row.get!float(first + 4);
-            n.orientation = orientation == 100 ? float.nan : orientation; // 100: no facing
+            n.orientation = pathFacing(row.get!float(first + 4));
             n.delay = row.get!uint(first + 5);
             n.scriptId = row.get!uint(first + 6);
             return n;

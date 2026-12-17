@@ -61,6 +61,12 @@ enum WaypointGait : ubyte
     fly,
 }
 
+/// The facing a path's row gives its point: 100 there means none, NaN here (an angle of 100 would turn it somewhere).
+float pathFacing(float stored) pure nothrow @nogc @safe
+{
+    return stored == 100 ? float.nan : stored;
+}
+
 /// A point of a path.
 struct WaypointNode
 {
