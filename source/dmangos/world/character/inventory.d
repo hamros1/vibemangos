@@ -48,7 +48,6 @@ enum : uint
     itemSubclassEnchantingContainer = 3, itemSubclassEngineeringContainer = 4,
     itemSubclassQuiver = 2, itemSubclassAmmoPouch = 3,
     itemSubclassWeaponFist = 13,
-    itemSubclassArmorMisc = 0, itemSubclassArmorLibram = 7, itemSubclassArmorIdol = 8, itemSubclassArmorTotem = 9,
     bagFamilyArrows = 1, bagFamilyBullets = 2, bagFamilySoulShards = 3, bagFamilyHerbs = 6,
     bagFamilyEnchantingSupp = 7, bagFamilyEngineeringSupp = 8, bagFamilyKeys = 9,
     bagFamilyCurrencyTokens = 14, /// 3.3.5a's (0x2000): kept in the currency token slots
@@ -1137,10 +1136,10 @@ final class Inventory
                 viable[i] = cast(ubyte)(inventorySlotBagStart + i);
             break;
         case relic:
-            const relicClass = proto.subClass == itemSubclassArmorLibram ? PlayerClass.paladin
-                : proto.subClass == itemSubclassArmorIdol ? PlayerClass.druid
-                : proto.subClass == itemSubclassArmorTotem ? PlayerClass.shaman
-                : proto.subClass == itemSubclassArmorMisc ? PlayerClass.warlock : 0;
+            // By subclass: miscellaneous, then librams (7), idols, totems and 3.3.5a's sigils.
+            static immutable ubyte[11] wearers = [PlayerClass.warlock, 0, 0, 0, 0, 0, 0, PlayerClass.paladin,
+                PlayerClass.druid, PlayerClass.shaman, deathKnight];
+            const relicClass = proto.subClass < wearers.length ? wearers[proto.subClass] : 0;
             if (relicClass && relicClass == owner.ownerClass)
                 viable[0] = equipmentSlotRanged;
             break;

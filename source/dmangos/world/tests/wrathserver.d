@@ -172,4 +172,13 @@ unittest
     learnAllSpells(other, other.env.worldData);
     foreach (spell; [icyTouch5, plateMail, sigils])
         assert(other.state.knowsSpell(spell), format!"a Death Knight knows %s"(spell));
+
+    import std.typecons : No;
+    import dmangos.world.character.inventory : InventoryResult;
+
+    enum uint sigilOfTheHangedMan = 50_459;
+    enum ubyte relicSlot = 17;
+    ushort dest;
+    assert(other.state.inventory.canEquipNew(relicSlot, dest, sigilOfTheHangedMan, No.swap) == InventoryResult.ok,
+        "a Death Knight wears sigils");
 }
