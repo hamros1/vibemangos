@@ -38,7 +38,7 @@ static if (isWotlk)
         foreach (i, threshold; [78u, 58u, 38u])
         {
             party.hurtTo(smith, threshold);
-            assert(party.runUntil(() => party.all(molten).length == (i + 1) * 2, 8.seconds), party.seen());
+            assert(party.runUntil(() => party.all(molten).length == (i + 1) * 2, (i ? 42 : 20).seconds), party.seen());
             foreach (golem; party.all(molten))
                 if (golem.template_.entry != brittle)
                 {

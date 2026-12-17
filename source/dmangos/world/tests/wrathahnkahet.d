@@ -64,7 +64,14 @@ static if (isWotlk)
         prince = party.the(taldaram);
         party.engage(prince);
         assert(party.runUntil(() => party.find(30_106) !is null, 14.seconds), party.seen());
-        assert(party.runUntil(() => party.cast_(55_959, prince.guid), 25.seconds), party.seen());
+        party.run(20.seconds);
+        assert(!party.cast_(55_959, prince.guid), "Taldaram vanished at full health");
+        foreach (health; [74u, 49u, 24u])
+        {
+            party.forget();
+            party.hurtTo(prince, health);
+            assert(party.runUntil(() => party.cast_(55_959, prince.guid), 22.seconds), party.seen());
+        }
         party.kill(prince);
         assert(party.completedEncounters() == 3);
 
@@ -89,6 +96,13 @@ static if (isWotlk)
         {
             auto fungus = pull(party, amanitar);
             assert(party.runUntil(() => party.find(30_391) && party.cast_(57_055, fungus.guid), 14.seconds), party.seen());
+            auto toadstools = party.all(30_435);
+            assert(toadstools.length && party.all(30_391).length, "only one kind of mushroom grew");
+            auto toadstool = toadstools[$ - 1];
+            party.placeHero(0, toadstool.position);
+            assert(party.runUntil(() => party.castCount(57_061, toadstool.guid) == 1, 3.seconds),
+                "a poisonous mushroom did not burst underfoot");
+            assert(party.runUntil(() => party.map.creatureAt(toadstool.guid) is null, 6.seconds), "the burst mushroom stayed");
             auto mushroom = party.the(30_391);
             party.placeHero(0, mushroom.position);
             party.kill(mushroom);

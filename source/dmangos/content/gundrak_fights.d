@@ -3,6 +3,7 @@ module dmangos.content.gundrak_fights;
 
 import dmangos.clientversion : isWotlk;
 import dmangos.scripting;
+import dmangos.scripting.encounter : between;
 
 static if (isWotlk)
 {
@@ -10,7 +11,7 @@ static if (isWotlk)
 
     private enum uint viper = 29_680, constrictor = 29_713, snake = 29_742, spirit = 29_791;
     private enum uint grip = 55_093, wrapped = 55_126, transformation = 55_098, frozen = 16_245;
-    private enum uint mojoFrenzy = 55_163;
+    private enum uint mojoFrenzy = 55_163, mortalStrikes = 54_715;
     private enum uint altarRises = 31_199; // "As %s falls, the altar set into the floor begins to glow..."
     private enum uint rhino = 55_297, impaled = 54_958;
     private enum Tag mergeOnly = tag!"gundrak.first_elemental", merge = tag!"gundrak.elemental_merge";
@@ -32,10 +33,9 @@ static if (isWotlk)
     @creature("npc_wrath_slad_ran")
     struct SladRan
     {
-        enum Step : ubyte { bite, bolt, nova, snakes }
+        enum Step : ubyte { bite, bolt, nova, vipers, constrictors }
         Schedule!Step steps;
         EntityRef[] serpents;
-        bool undergroundSwarm, calledSnakes;
 
         void on(ref CreatureContext me, const ref EnteredCombat e)
         {
@@ -43,16 +43,21 @@ static if (isWotlk)
             steps.every(Step.bite, 5.seconds, 12.seconds);
             steps.every(Step.bolt, 8.seconds, 11.seconds);
             steps.every(Step.nova, 14.seconds, 17.seconds);
-            steps.every(Step.snakes, 6.seconds, 10.seconds);
         }
 
         void on(ref CreatureContext me, const ref Damaged e)
         {
-            if (e.after && e.after <= 75)
+            if (!e.after)
+                return;
+            if (e.crossed(90))
             {
-                if (!undergroundSwarm)
-                    me.sayText(30_370);
-                undergroundSwarm = true;
+                me.sayText(30_369);
+                steps.every(Step.vipers, 1.seconds, 8.seconds);
+            }
+            if (e.crossed(me.heroic ? 75 : 50))
+            {
+                me.sayText(30_370);
+                steps.after(Step.constrictors, 1.seconds);
             }
         }
 
@@ -69,18 +74,21 @@ static if (isWotlk)
                 me.sayText(30_757); // "%s begins to cast Poison Nova!"
                 me.castSelf(55_081);
                 break;
-            case Step.snakes:
-                if (!calledSnakes)
-                    me.sayText(30_369);
-                calledSnakes = true;
-                foreach (i; 0 .. 2)
-                {
-                    const entry = undergroundSwarm && i == 0 ? constrictor : viper;
-                    if (const add = me.summon(entry, snakeHoles[me.random(3)], 0, me.victim))
-                        serpents ~= add;
-                }
+            case Step.vipers:
+                foreach (_; 0 .. 2)
+                    callSerpent(me, viper);
+                break;
+            case Step.constrictors:
+                callSerpent(me, constrictor);
+                steps.after(step, between(me, 3000, 5000));
                 break;
             }
+        }
+
+        private void callSerpent(ref CreatureContext me, uint entry)
+        {
+            if (const add = me.summon(entry, snakeHoles[me.random(3)], 0, me.victim))
+                serpents ~= add;
         }
 
         private void clear(ref CreatureContext me)
@@ -89,7 +97,6 @@ static if (isWotlk)
             foreach (actor; serpents)
                 me.despawn(actor);
             serpents = null;
-            undergroundSwarm = calledSnakes = false;
         }
         void on(ref CreatureContext me, const ref Reset e) { clear(me); }
         void on(ref CreatureContext me, const ref Died e)
@@ -226,6 +233,7 @@ static if (isWotlk)
         {
             nextHealth = 50;
             me.zoneCombat();
+            me.castSelf(mortalStrikes, triggered: true);
             steps.every(Step.blow, 6.seconds, 11.seconds);
         }
 
@@ -351,7 +359,7 @@ static if (isWotlk)
     @creature("npc_wrath_eck_the_ferocious")
     struct Eck
     {
-        enum Step : ubyte { bite, spit, leap, frenzy }
+        enum Step : ubyte { bite, spit, leap, warning, frenzy }
         Schedule!Step steps;
         bool berserk;
 
@@ -366,7 +374,8 @@ static if (isWotlk)
             steps.every(Step.bite, 5.seconds, 10.seconds);
             steps.every(Step.spit, 9.seconds, 13.seconds);
             steps.every(Step.leap, 15.seconds, 19.seconds);
-            steps.after(Step.frenzy, 75.seconds);
+            steps.after(Step.warning, between(me, 76_000, 78_000));
+            steps.after(Step.frenzy, 90.seconds);
         }
         void on(ref CreatureContext me, const ref Damaged e)
         {
@@ -387,6 +396,7 @@ static if (isWotlk)
                     me.attack(target);
                 }
                 break;
+            case Step.warning: me.sayText(30_727); break; // "%s grows increasingly crazed!"
             case Step.frenzy:
                 berserk = true;
                 me.castSelf(55_816, triggered: true);

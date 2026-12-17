@@ -43,15 +43,16 @@ static if (isWotlk)
     @creature("npc_wrath_krik_thir_the_gatewatcher")
     struct Krikthir
     {
-        enum Step : ubyte { patrol, flay, fatigue, swarm, nextGroup }
+        enum Step : ubyte { patrol, flay, fatigue, swarm, nextGroup, join }
         Schedule!Step steps;
         EntityRef[9] sentries;
         EntityRef[] crawling;
-        ubyte group;
+        ubyte sent, beaten; // the packs that have gone for the party, and those of them all dead: a bit each
         bool frenzy, greeted, challenged;
 
         void on(ref CreatureContext me, const ref Spawned e)
         {
+            me.reactState(Reaction.defensive); // (he sends his watchers, and leaves those he sees to them)
             foreach (i, foe; watchers)
                 sentries[i] = me.summon(foe.entry, foe.at, 0);
             steps.every(Step.patrol, 2.seconds);
@@ -65,6 +66,7 @@ static if (isWotlk)
             steps.every(Step.fatigue, 9.seconds, 11.seconds);
             steps.every(Step.swarm, 13.seconds, 20.seconds);
             steps.cancel(Step.patrol);
+            steps.cancel(Step.join);
             steps.every(Step.nextGroup, 4.seconds, 22.seconds);
         }
 
@@ -86,6 +88,12 @@ static if (isWotlk)
                 {
                     const head = i / 3 * 3;
                     const target = EntityRef(cast(uint)e.value);
+                    sent |= cast(ubyte)(1u << i / 3);
+                    if (!challenged && !me.inCombat)
+                    {
+                        steps.every(Step.nextGroup, 60.seconds);
+                        steps.after(Step.join, me.heroic ? 200.seconds : 180.seconds);
+                    }
                     challenge(me);
                     foreach (guard; sentries[head .. head + 3])
                         if (me.alive(guard) && guard != e.from)
@@ -104,17 +112,68 @@ static if (isWotlk)
 
         private void nextGroup(ref CreatureContext me)
         {
-            if (group == 3)
+            const foe = prey(me);
+            foreach (pack; 0 .. 3)
             {
-                steps.cancel(Step.nextGroup);
+                if (sent & (1u << pack) || !standing(me, pack) || !foe)
+                    continue;
+                sent |= cast(ubyte)(1u << pack);
+                me.sayOneOf(32_275, 32_276, 32_277);
+                foreach (guard; sentries[pack * 3 .. pack * 3 + 3])
+                    if (me.alive(guard))
+                        me.attack(guard, foe);
                 return;
             }
-            const start = group++ * 3;
-            if (me.alive(sentries[start]))
-                me.sayOneOf(32_275, 32_276, 32_277);
-            foreach (guard; sentries[start .. start + 3])
+        }
+
+        private bool standing(ref CreatureContext me, uint pack)
+        {
+            foreach (guard; sentries[pack * 3 .. pack * 3 + 3])
                 if (me.alive(guard))
-                    me.attack(guard, me.victim);
+                    return true;
+            return false;
+        }
+
+        /// Whom he sends them at: his own victim, or one of the party before his gate.
+        private EntityRef prey(ref CreatureContext me)
+        {
+            EntityRef[1] near;
+            if (me.victim)
+                return me.victim;
+            return me.playersNear(120, near[]) ? near[0] : EntityRef.init;
+        }
+
+        /// A pack he sent that is dead brings the next at once; the party gone, all is as it was.
+        private void watchPacks(ref CreatureContext me)
+        {
+            if (!challenged)
+                return;
+            if (!prey(me))
+            {
+                muster(me);
+                return;
+            }
+            foreach (pack; 0 .. 3)
+                if (sent & (1u << pack) && !(beaten & (1u << pack)) && !standing(me, pack))
+                {
+                    beaten |= cast(ubyte)(1u << pack);
+                    nextGroup(me);
+                    steps.every(Step.nextGroup, 60.seconds);
+                }
+        }
+
+        private void muster(ref CreatureContext me)
+        {
+            steps.clear();
+            steps.every(Step.patrol, 2.seconds);
+            foreach (i, ref actor; sentries)
+            {
+                if (actor)
+                    me.despawn(actor);
+                actor = me.summon(watchers[i].entry, watchers[i].at);
+            }
+            frenzy = challenged = false;
+            sent = beaten = 0;
         }
 
         void on(ref CreatureContext me, Step step)
@@ -125,6 +184,7 @@ static if (isWotlk)
                 foreach (i, foe; watchers)
                     if (!sentries[i])
                         sentries[i] = me.summon(foe.entry, foe.at);
+                watchPacks(me);
                 EntityRef[1] near;
                 if (!greeted && !challenged && me.playersNear(60, near[]))
                 {
@@ -149,6 +209,10 @@ static if (isWotlk)
                 }
                 break;
             case Step.nextGroup: nextGroup(me); break;
+            case Step.join:
+                if (const foe = prey(me))
+                    me.attack(foe);
+                break;
             }
         }
 
@@ -161,17 +225,8 @@ static if (isWotlk)
 
         void on(ref CreatureContext me, const ref Reset e)
         {
-            steps.clear();
             clearSwarm(me);
-            steps.every(Step.patrol, 2.seconds);
-            foreach (i, ref actor; sentries)
-            {
-                if (actor)
-                    me.despawn(actor);
-                actor = me.summon(watchers[i].entry, watchers[i].at);
-            }
-            frenzy = challenged = false;
-            group = 0;
+            muster(me);
         }
         void on(ref CreatureContext me, const ref Died e) { clearSwarm(me); }
     }

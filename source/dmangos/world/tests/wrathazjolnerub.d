@@ -9,9 +9,10 @@ static if (isWotlk)
 {
     import dmangos.scripting : UnitFlag, msecs, seconds, tag;
     import dmangos.world.creatures.creature : Creature;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.tests.realspelltests : haveRealData;
     import dmangos.world.tests.realscriptkit_raids : Scene, classMage, classPaladin, classPriest, spawnOf;
-    import std.algorithm.searching : canFind;
+    import std.algorithm.searching : all, canFind;
 
     private enum uint azjol = 601, krikthir = 28_684, hadronox = 28_921, anubarak = 29_120;
     private enum uint gashra = 28_730, webWrap = 28_619, impale = 29_184;
@@ -28,11 +29,11 @@ static if (isWotlk)
 
     private void clearAzjol(ubyte difficulty)
     {
-        auto party = new Scene(azjol, spawnOf(azjol, krikthir), [classPaladin, classPriest, classMage],
-            80, dungeonDifficulty: difficulty);
+        const ledge = Position(531, 694, 776.2f, 4.7f); // (out of the sight of the three packs)
+        auto party = new Scene(azjol, ledge, [classPaladin, classPriest, classMage], 80, dungeonDifficulty: difficulty);
+        party.clear(ledge, 16, [krikthir, 28_729, gashra, 28_731]);
         assert(party.runUntil(() => party.find(gashra) !is null, 5.seconds), "the watcher packs did not spawn");
         auto watch = party.the(gashra);
-        party.moveHeroes(watch.position);
         party.engage(watch);
         assert(party.runUntil(() => party.find(webWrap) !is null && party.cast_(52_086, watch.guid), 21.seconds),
             party.seen());
@@ -41,9 +42,22 @@ static if (isWotlk)
             party.kill(prison);
         assert(party.runUntil(() => !party.heroes.canFind!(hero => hero.session.character.state.auras.find(52_087)),
             3.seconds), "the web wrap did not release its prisoner");
-        auto gatewatcher = pull(party, krikthir);
+        auto gatewatcher = party.the(krikthir);
+        foreach (guard; party.all(28_732) ~ party.all(28_734))
+            if (guard.ai.inCombat)
+                party.kill(guard);
+        assert(!party.the(28_729).ai.inCombat || !party.the(28_731).ai.inCombat, "all three packs came at once");
+        party.kill(watch);
+        static immutable uint[2] others = [28_729, 28_731];
+        assert(party.runUntil(() => others[].canFind!(entry => party.the(entry).ai.inCombat), 6.seconds),
+            "a pack's death did not bring the next one");
+        assert(!gatewatcher.ai.inCombat, "Krik'thir came before his time");
+        assert(party.runUntil(() => others[].all!(entry => party.the(entry).ai.inCombat), 62.seconds),
+            "the last pack was not sent after a minute");
+        assert(party.runUntil(() => gatewatcher.ai.inCombat, 205.seconds), "Krik'thir never came himself");
+        gatewatcher = pull(party, krikthir);
         party.fallTo(gatewatcher, 2);
-        assert(party.runUntil(() => party.cast_(52_586, gatewatcher.guid), 8.seconds), party.seen());
+        assert(party.runUntil(() => party.cast_(52_586, gatewatcher.guid), 9.seconds), party.seen());
         party.kill(gatewatcher);
         waitMask(party, 1);
         assert(party.runUntil(() => party.doorOpen(192_395), 3.seconds), "Krik'thir's gate did not open");

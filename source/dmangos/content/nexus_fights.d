@@ -181,7 +181,7 @@ static if (isWotlk)
         Schedule!Step steps;
         EntityRef[] tears;
         EntityRef charged;
-        bool opened;
+        bool chargeNext = true;
 
         void on(ref CreatureContext me, const ref EnteredCombat e)
         {
@@ -208,11 +208,9 @@ static if (isWotlk)
             return tear;
         }
 
-        void on(ref CreatureContext me, const ref Damaged e)
+        /// Below half his health every second rift, the first among them, is one he feeds from behind a shield.
+        private void openCharged(ref CreatureContext me)
         {
-            if (opened || !e.after || e.after > 50)
-                return;
-            opened = true;
             charged = openRift(me);
             if (!charged)
                 return;
@@ -249,8 +247,18 @@ static if (isWotlk)
                         me.castSpell(47_751, player);
                 break;
             case Step.open:
-                if (!charged)
+                if (charged)
+                    break;
+                if (me.healthPercent > 50)
                     openRift(me);
+                else
+                {
+                    if (chargeNext)
+                        openCharged(me);
+                    else
+                        openRift(me);
+                    chargeNext = !chargeNext;
+                }
                 break;
             case Step.close: endShield(me); break;
             }
@@ -263,7 +271,7 @@ static if (isWotlk)
             foreach (tear; tears)
                 me.despawn(tear);
             tears = null;
-            opened = false;
+            chargeNext = true;
         }
 
         void on(ref CreatureContext me, const ref Reset e) { clear(me); }

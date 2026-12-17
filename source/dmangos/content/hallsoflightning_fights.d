@@ -3,6 +3,7 @@ module dmangos.content.hallsoflightning_fights;
 
 import dmangos.clientversion : isWotlk;
 import dmangos.scripting;
+import dmangos.scripting.encounter : between;
 
 static if (isWotlk)
 {
@@ -127,39 +128,39 @@ static if (isWotlk)
     @creature("npc_wrath_volkhan")
     struct Volkhan
     {
-        enum Step : ubyte { forge, resume, stomp, shatter }
+        enum Step : ubyte { run, forge, resume, stomp, shatter }
         Schedule!Step steps;
         EntityRef[] golems;
-        ubyte nextHealth;
         bool tempering, shattering;
 
         void on(ref CreatureContext me, const ref EnteredCombat e)
         {
-            nextHealth = 80;
             me.zoneCombat();
+            steps.after(Step.run, between(me, 9000, 14_000));
         }
 
         void on(ref CreatureContext me, const ref Damaged e)
         {
             if (!e.after)
                 return;
-            if (nextHealth > 20 && e.after <= nextHealth && !tempering)
-            {
-                nextHealth -= 20;
-                tempering = true;
-                me.interrupt();
-                me.melee(on: false);
-                me.combatMovement(on: false);
-                me.sayText(32_214); // "%s runs to his anvil!"
-                me.sayOneOf(31_416, 31_417);
-                me.moveNow(forge, 1);
-                steps.after(Step.forge, 4.seconds);
-            }
-            else if (!shattering && e.after <= 25 && !tempering)
+            if (!shattering && e.after <= 25 && !tempering)
             {
                 shattering = true;
                 steps.every(Step.stomp, 3.seconds, 10.seconds);
             }
+        }
+
+        private void runToAnvil(ref CreatureContext me)
+        {
+            tempering = true;
+            me.interrupt();
+            me.melee(on: false);
+            me.combatMovement(on: false);
+            me.sayText(32_214); // "%s runs to his anvil!"
+            me.sayOneOf(31_416, 31_417);
+            me.moveNow(forge, 1);
+            steps.after(Step.forge, 4.seconds);
+            steps.after(Step.run, between(me, 30_000, 36_000));
         }
 
         private void makeGolems(ref CreatureContext me)
@@ -181,6 +182,7 @@ static if (isWotlk)
         {
             final switch (step)
             {
+            case Step.run: runToAnvil(me); break;
             case Step.forge: makeGolems(me); break;
             case Step.resume:
                 tempering = false;

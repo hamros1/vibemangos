@@ -3,6 +3,7 @@ module dmangos.content.utgardekeep;
 
 import dmangos.clientversion : isWotlk;
 import dmangos.scripting;
+import dmangos.scripting.encounter : between;
 
 static if (isWotlk)
 {
@@ -166,7 +167,7 @@ static if (isWotlk)
             me.unitFlags(UnitFlag.uninteractible | UnitFlag.immuneToPlayer);
             me.castSelf(29_266, triggered: true);
             steps.cancel(Step.weaken);
-            steps.after(Step.rise, 7.seconds);
+            steps.after(Step.rise, between(me, 17_000, 19_000));
         }
 
         void on(ref CreatureContext me, Step step)
@@ -388,7 +389,7 @@ static if (isWotlk)
             heroic = (me.askDungeon(mode) & 1) != 0;
             me.zoneCombat();
             steps.every(Step.heavy, 7.seconds, 11.seconds);
-            steps.every(Step.roar, 12.seconds, 17.seconds);
+            steps.every(Step.roar, undead ? 1.msecs : 12.seconds, 17.seconds); // (risen, he roars at once)
             steps.every(Step.special, 15.seconds, 22.seconds);
             if (undead)
                 steps.every(Step.woe, 10.seconds, 14.seconds);

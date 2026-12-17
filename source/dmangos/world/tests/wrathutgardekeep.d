@@ -41,7 +41,9 @@ static if (isWotlk)
             3.seconds), "the broken Frost Tomb kept its prisoner");
         auto bones = party.the(skeleton);
         party.kill(bones);
-        assert(party.runUntil(() => bones.alive && party.healthOf(bones) > 90, 10.seconds), "the skeleton did not rise");
+        party.run(15.seconds);
+        assert(party.healthOf(bones) < 90, "the skeleton rose too soon");
+        assert(party.runUntil(() => bones.alive && party.healthOf(bones) > 90, 6.seconds), "the skeleton did not rise");
         party.kill(keleseth);
         waitMask(party, 1);
         assert(keleseth.loot !is null && keleseth.loot.items.length);
@@ -64,7 +66,8 @@ static if (isWotlk)
         assert(plunderer.alive && party.completedEncounters() == 3, "Ingvar counted as cleared before his return");
         assert(party.runUntil(() => party.find(risen) !is null, 14.seconds), party.seen());
         auto scourge = party.the(risen);
-        assert(party.runUntil(() => party.cast_(difficulty ? 59_734 : 42_729, scourge.guid), 19.seconds), party.seen());
+        assert(party.runUntil(() => party.cast_(difficulty ? 59_734 : 42_729, scourge.guid), 6.seconds),
+            "the risen Ingvar did not roar at once " ~ party.seen());
         party.kill(scourge);
         waitMask(party, 7);
         assert(scourge.loot !is null && scourge.loot.items.length, "the risen Ingvar did not yield his loot");

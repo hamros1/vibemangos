@@ -37,13 +37,20 @@ static if (isWotlk)
             80, dungeonDifficulty: difficulty);
         auto snakeLord = pull(party, slad);
         party.fallTo(snakeLord, 2);
+        assert(!party.find(29_680) && !party.find(29_713), "Slad'ran's snakes came before he was hurt");
+        party.hurtTo(snakeLord, 88);
+        assert(party.runUntil(() => party.find(29_680) !is null, 3.seconds) && !party.find(29_713), party.seen());
         party.hurtTo(snakeLord, 72);
+        party.run(3.seconds);
+        assert((party.find(29_713) !is null) == (difficulty != 0), "the constrictors came at the wrong time");
+        party.hurtTo(snakeLord, 48);
         assert(party.runUntil(() => party.find(29_713) && party.cast_(55_081, snakeLord.guid), 19.seconds), party.seen());
         party.kill(snakeLord);
         waitMask(party, 1);
         offer(party, 192_518, 1);
 
         auto stone = pull(party, colossus);
+        assert(stone.auras.find(54_715) !is null, "the Colossus does not wear Mortal Strikes");
         party.hurtTo(stone, 48);
         assert(party.runUntil(() => party.find(elemental) && (stone.values.unitFlags & UnitFlag.immuneToPlayer),
             6.seconds), party.seen());
@@ -86,6 +93,8 @@ static if (isWotlk)
             auto amphibian = party.the(eck);
             party.engage(amphibian);
             assert(party.runUntil(() => party.cast_(55_814, amphibian.guid), 13.seconds), party.seen());
+            assert(party.runUntil(() => party.said(30_727), 79.seconds) && !amphibian.auras.find(55_816), party.seen());
+            assert(party.runUntil(() => amphibian.auras.find(55_816) !is null, 16.seconds), "Eck did not go berserk");
             party.kill(amphibian);
             waitMask(party, 15);
         }

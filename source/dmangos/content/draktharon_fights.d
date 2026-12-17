@@ -3,6 +3,7 @@ module dmangos.content.draktharon_fights;
 
 import dmangos.clientversion : isWotlk;
 import dmangos.scripting;
+import dmangos.scripting.encounter : between;
 
 static if (isWotlk)
 {
@@ -241,19 +242,26 @@ static if (isWotlk)
     @creature("npc_wrath_king_dred")
     struct KingDred
     {
-        enum Step : ubyte { roar, fearsome, bite, slash, call }
+        enum Step : ubyte { roar, fearsome, claw, pierce, mangle, bite, call }
         Schedule!Step steps;
         EntityRef[] summoned;
-        bool mangling;
 
         void on(ref CreatureContext me, const ref EnteredCombat e)
         {
             me.zoneCombat();
             steps.every(Step.roar, 15.seconds, 31.seconds);
             steps.every(Step.fearsome, 9.seconds, 18.seconds);
-            steps.every(Step.bite, 8.seconds, 17.seconds);
-            steps.every(Step.slash, 5.seconds, 8.seconds);
+            steps.after(Step.claw, between(me, 13_000, 18_000));
             steps.every(Step.call, 12.seconds, 16.seconds);
+        }
+
+        /// One blow of the chain, or again in half a second while his victim is out of his reach or he casts.
+        private bool strike(ref CreatureContext me, Step step, uint spell)
+        {
+            if (me.castSpell(spell) == ActionResult.ok)
+                return true;
+            steps.after(step, 500.msecs);
+            return false;
         }
 
         private void callRaptor(ref CreatureContext me)
@@ -278,12 +286,20 @@ static if (isWotlk)
             {
             case Step.roar: me.castSelf(22_686); break;
             case Step.fearsome: me.castSelf(48_849); break;
-            case Step.bite: me.castSpell(48_920); break;
-            case Step.slash:
+            case Step.claw: // his talons up: the two slashes and the bite follow one on another
                 me.sayText(26_745); // "%s raises his talons menacingly!"
-                me.castSpell(mangling ? 48_873 : 48_878);
-                mangling = !mangling;
+                steps.after(Step.pierce, 1500.msecs);
+                steps.after(step, between(me, 18_000, 35_000));
                 break;
+            case Step.pierce:
+                if (strike(me, step, 48_878))
+                    steps.after(Step.mangle, 1500.msecs);
+                break;
+            case Step.mangle:
+                if (strike(me, step, 48_873))
+                    steps.after(Step.bite, 1500.msecs);
+                break;
+            case Step.bite: strike(me, step, 48_920); break;
             case Step.call: callRaptor(me); break;
             }
         }
@@ -293,7 +309,6 @@ static if (isWotlk)
             foreach (animal; summoned)
                 me.evadeOf(animal);
             summoned = null;
-            mangling = false;
         }
     }
 
