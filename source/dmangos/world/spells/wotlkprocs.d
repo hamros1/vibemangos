@@ -134,6 +134,7 @@ bool wotlkProcRule(const(SpellInfo)* spell, uint flags, const ref ProcHit hit, r
     bool bloodRunesCooling) pure nothrow @nogc @safe
 {
     import dmangos.clientversion : isWotlk;
+    import dmangos.world.spells.auras : AuraType;
     import dmangos.world.spells.classspells : ofFamily, SpellFamily;
     import dmangos.world.spells.physicalclasses : procOnTrapActivation;
 
@@ -189,11 +190,14 @@ bool wotlkProcRule(const(SpellInfo)* spell, uint flags, const ref ProcHit hit, r
     case 31_801, 53_736: // Seals of Vengeance and Corruption: "causing attacks to apply" (each; the world database's
         rule.ppm = 0;    // 20 a minute is 2.4.3's estimate)
         break;
+    case 61_257: // "Whenever you are struck by a movement-impairing effect" (its tooltip)
+        return hit.spell !is null && (hit.spell.casting.applyAuraName[].canFind(AuraType.modRoot)
+            || hit.spell.casting.applyAuraName[].canFind(AuraType.modDecreaseSpeed));
     case 49_182, 49_500, 49_501, 55_225, 55_226:
         return bloodRunesCooling;
     case 19_184, 19_387, 19_388:
-        enum ulong frostTrap = 0x10;
-        return hit.spell !is null && ofFamily(hit.spell, SpellFamily.hunter, frostTrap);
+        enum ulong frostTrap = 0x10, snakeTrap = 0x2000_0000_0000; // "When your Frost Trap or Snake Trap are triggered"
+        return hit.spell !is null && ofFamily(hit.spell, SpellFamily.hunter, frostTrap | snakeTrap);
     default:
         break;
     }

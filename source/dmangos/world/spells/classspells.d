@@ -287,6 +287,7 @@ final class ClassRules
     import dmangos.world.spells.glyphs : glyph, glyphed, glyphHeal, glyphHealed, glyphOfCaster;
     import dmangos.world.spells.warlockrules : WarlockRules;
     import dmangos.world.spells.wotlkclassrules : WotlkClassRules;
+    import dmangos.world.spells.setbonuses;
     import dmangos.world.spells.wotlktalents : critOfTalentsAndGlyphs, drainedMore, talentsAndGlyphs;
     mixin WarlockRules;
     mixin WotlkClassRules;
@@ -669,9 +670,9 @@ final class ClassRules
                 import std.algorithm.searching : any;
 
                 enum int dispelAll = 7;
-                const type = spell.miscValue[0];
+                const type = spell.miscValue[0], foe = hostileTo(target); // (a friend's harmful, an enemy's helpful ones)
                 const uint mask = type == dispelAll ? 0b11110 : type >= 0 && type < 32 ? 1u << type : 0;
-                if (!set.list.any!(a => (mask & (1u << a.spell.casting.dispel)) != 0))
+                if (!set.list.any!(a => a.positive == foe && (mask & (1u << a.spell.casting.dispel)) != 0))
                     return SpellCastResult.nothingToDispel;
             }
         // Consume Magic: "Dispels one beneficial Magic effect from the caster ... The dispelled effect must be a priest
@@ -698,7 +699,7 @@ final class ClassRules
      */
     package int schoolDamage(const(SpellInfo)* spell, size_t i, ulong targetGuid, int damage)
     {
-        return schoolDamageByRule(spell, i, targetGuid, damage);
+        return schoolDamageByRule(spell, i, targetGuid, damage) + perComboPoint(me, spell, i, me.spells.combo.spending);
     }
 
     /**
@@ -726,7 +727,7 @@ final class ClassRules
                                 && (aura.misc(k) == 4919 || aura.misc(k) == 4920))
                             factor *= 1 + aura.amount[k] / 100.0f;
             factor *= tormentTheWeak(spell, target) * talentsAndGlyphs(me, spell, target) * druidDamageFactor(spell, target) // (3.3.5a's: wotlkclassrules)
-                * deathKnightFactor(spell, target, diseasesOn(target).length);
+                * deathKnightFactor(spell, target, diseasesOn(target).length) * damageFactor(me, spell, target);
         }
         return factor;
     }
@@ -913,14 +914,10 @@ final class ClassRules
         static if (isTbc && !isWotlk)
             if (spell.id == killCommand)
             {
-                import dmangos.world.creatures.eventai : castTriggered;
-
                 auto pet = me.pets.ownPet;
                 if (pet !is null && pet.alive && pet.ai !is null)
-                {
-                    const victim = pet.ai.currentVictim ? pet.ai.currentVictim : targetGuid;
-                    pet.ai.castSpell(env.worldData.spells.spell(killCommandPetAttack), victim, castTriggered);
-                }
+                    pet.ai.orderStrike(env.worldData.spells.spell(killCommandPetAttack),
+                        pet.ai.currentVictim ? pet.ai.currentVictim : targetGuid);
                 return true;
             }
         static if (isWotlk)
@@ -1054,7 +1051,8 @@ final class ClassRules
             else if (target.kind == UnitKind.creature)
                 if (const jump = env.worldData.spells.spell(deathGripJump))
                 {
-                    target.creature.ai.chargeAt(jump, me.map.unit(me.state.guid), gripping: true);
+                    if (!target.fighter.immune.toMechanic(6)) // (gripped: a boss is taunted, not pulled)
+                        target.creature.ai.chargeAt(jump, me.map.unit(me.state.guid), gripping: true);
                     castCustom(deathGripTaunt, target.combatGuid); // "forcing the enemy to attack the death knight"
                 }
             return true;
@@ -1999,9 +1997,8 @@ final class ClassRules
                 || (isWotlk && wotlkProcTrigger(aura, hit, other, c, casts)))
             return casts;
         const spell = aura.spell;
-        enum uint pyroclasmFirst = 18096;
-        if (chainFirstRank(spell.id) == pyroclasmFirst)
-            return false; // (`pyroclasm`)
+        if (!isWotlk && chainFirstRank(spell.id) == 18_096) // Pyroclasm (`pyroclasm`; on 3.3.5a a plain proc)
+            return false;
         // Deep Wounds (its data names no family flags)
         if (spell.casting.spellFamilyName == SpellFamily.warrior && !spell.casting.spellFamilyFlags
                 && spell.casting.spellIconId == 243)

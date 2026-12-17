@@ -3,89 +3,11 @@
 module dmangos.content.itemeffects_wrath;
 
 import dmangos.clientversion : isWotlk;
+import dmangos.content.itemprocs;
 import dmangos.scripting;
 
 static if (isWotlk)
 {
-    /// `ChrClasses.dbc`
-    private enum : ubyte
-    {
-        warrior = 1, paladin = 2, hunter = 3, rogue = 4, priest = 5, deathKnight = 6, shaman = 7, mage = 8,
-        warlock = 9, druid = 11
-    }
-
-    /// An item's dummy that casts others: one of them, or each.
-    private struct Outcomes
-    {
-        uint spell;
-        uint[] casts;
-        bool all;
-    }
-
-    private immutable Outcomes[] outcomes = [
-        Outcomes(46_203, [46_736, 46_738, 46_739, 46_740]), // the Goblin Weather Machine
-        Outcomes(59_640, [59_645, 59_831, 59_843]), // the Underbelly Elixir: a tuskarr, or worse
-        Outcomes(64_981, [64_982, 64_983, 64_984]), // the Vanquished Clutches of Yogg-Saron: a tentacle
-        Outcomes(23_725, [23_782, 23_783], all: true), // the Lifegiving Gem: the health, and as much healing
-        Outcomes(51_582, [30_452]), // Rocket Boots Engaged
-        Outcomes(55_004, [54_861]), // Nitro Boosts
-    ];
-
-    @spell("spell_wrath_item_outcomes") @spellIds(46_203, 59_640, 64_981, 23_725, 51_582, 55_004)
-    struct ItemOutcomes
-    {
-        void on(ref SpellContext it, const ref EffectHit e)
-        {
-            it.consume();
-            foreach (ref outcome; outcomes)
-                if (outcome.spell == it.spellId)
-                {
-                    if (!outcome.all)
-                        it.castSpell(e.caster, outcome.casts[it.random(cast(uint) outcome.casts.length)], e.caster);
-                    else
-                        foreach (one; outcome.casts)
-                            it.castSpell(e.caster, one, e.caster);
-                }
-        }
-    }
-
-    /// A gadget that does `usual`, or fails with `failure` so many times in a hundred.
-    private struct Gadget
-    {
-        uint spell;
-        uint usual;
-        uint failure;
-        uint failurePercent;
-        bool failsOnUser;
-        bool atSelected; /// its own spell names its user: the opponent is the one selected
-    }
-
-    // (How often each fails is TrinityCore's; no data of the client has it.)
-    private immutable Gadget[] gadgets = [
-        Gadget(30_458, 30_456, 30_457, 14, failsOnUser: true), // the Nigh-Invulnerability Belt
-        Gadget(30_507, 30_501, 30_504, 20), // the Poultryizer: a giant, angry chicken
-        Gadget(13_280, 13_279, 13_493, 15, failsOnUser: true, atSelected: true), // the Gnomish Death Ray
-    ];
-
-    @spell("spell_wrath_item_gadget") @spellIds(30_458, 30_507, 13_280)
-    struct UnreliableGadget
-    {
-        void on(ref SpellContext it, const ref EffectHit e)
-        {
-            it.consume();
-            if (!e.target)
-                return;
-            foreach (ref gadget; gadgets)
-                if (gadget.spell == it.spellId)
-                {
-                    const fails = it.random(100) < gadget.failurePercent;
-                    const at = gadget.atSelected ? it.victimOf(e.caster) : e.target;
-                    it.castSpell(e.caster, fails ? gadget.failure : gadget.usual,
-                        fails && gadget.failsOnUser ? e.caster : at);
-                }
-        }
-    }
-
     /// The Gnomish Army Knife: it fails to revive a third of the time.
     immutable SpellRule[] spellRules = [SpellRule(54_732, effectChances: [67, 100, 100])];
 
@@ -152,36 +74,6 @@ static if (isWotlk)
         }
     }
 
-    /// The Crazy Alchemist's and the Mad Alchemist's Potion: "Sometimes has the effect of an additional random potion."
-    @spell("spell_wrath_item_alchemists_potion") @spellIds(53_750, 45_051)
-    struct AlchemistsPotion
-    {
-        enum uint crazy = 53_750;
-        enum uint nightmareSlumber = 53_753, restoreMana = 43_186, manaRegeneration = 28_509;
-        // Healing, Rejuvenation, Indestructible, Speed, Wild Magic, Arcane to Shadow Protection
-        static immutable uint[] potions = [43_185, 53_761, 53_762, 53_908, 53_909, 53_910, 53_911, 53_913, 53_914,
-            53_915];
-        // Outland's elixirs, from Onslaught to Greater Stealth Detection
-        static immutable uint[] elixirs = [33_720, 54_452, 33_726, 28_490, 28_491, 28_493, 54_494, 28_501, 28_503,
-            38_954, 39_625, 39_626, 39_627, 39_628, 28_502, 28_514, 28_489, 28_496];
-
-        void on(ref SpellContext it, const ref SpellCast e)
-        {
-            const ofCrazy = it.spellId == crazy;
-            uint[24] pool;
-            size_t count;
-            void add(uint spell) { pool[count++] = spell; }
-
-            foreach (spell; ofCrazy ? potions : elixirs)
-                add(spell);
-            if (ofCrazy && !it.inCombat(e.caster)) // (it puts to sleep)
-                add(nightmareSlumber);
-            if (it.maxPower(e.caster, Power.mana) > 0)
-                add(ofCrazy ? restoreMana : manaRegeneration);
-            it.castSpell(e.caster, pool[it.random(cast(uint) count)], e.caster);
-        }
-    }
-
     /// The Decahedral Dwarven Dice roll a hundred; the Worn Troll Dice, twice six.
     @spell("spell_wrath_item_dice") @spellIds(47_770, 47_776)
     struct Dice
@@ -219,20 +111,6 @@ static if (isWotlk)
         }
     }
 
-    /// Mirren's Drinking Hat: a Loch Modan Lager half the time, a Stouthammer Lite, or an Aerie Peak Pale Ale.
-    /// (The spells that made them are the old server's own, in no client: the beers by their items.)
-    @spell("spell_wrath_item_mirrens_hat") @spellIds(29_830)
-    struct MirrensHat
-    {
-        static immutable uint[6] beers = [23_584, 23_584, 23_584, 23_585, 23_585, 23_586];
-
-        void on(ref SpellContext it, const ref EffectHit e)
-        {
-            it.consume();
-            it.giveItem(e.caster, beers[it.random(6)]);
-        }
-    }
-
     /// The Pygmy Oil: one more coat; at five, half the time, a pygmy.
     @spell("spell_wrath_item_pygmy_oil") @spellIds(53_808)
     struct PygmyOil
@@ -262,30 +140,6 @@ static if (isWotlk)
         void on(ref SpellContext it, const ref AuraApplied e) { it.transformModel(e.target, pygmy); }
     }
 
-    /// The Dire Brew: a Dark Iron dwarf's looks, dressed as the class dresses.
-    @spell("spell_wrath_item_dire_brew") @spellIds(51_010)
-    struct DireBrew
-    {
-        enum ubyte female = 1;
-        static immutable uint[2] cloth = [25_229, 25_233], leather = [25_230, 25_234], mail = [25_231, 25_235],
-            plate = [25_232, 25_236];
-
-        void on(ref SpellContext it, const ref AuraApplied e)
-        {
-            const sex = it.genderOf(e.target) == female ? 1 : 0;
-            uint model;
-            switch (it.classOf(e.target))
-            {
-            case priest, mage, warlock: model = cloth[sex]; break;
-            case rogue, druid: model = leather[sex]; break;
-            case hunter, shaman: model = mail[sex]; break;
-            case warrior, paladin, deathKnight: model = plate[sex]; break;
-            default: return;
-            }
-            it.transformModel(e.target, model);
-        }
-    }
-
     /// The Red Rider Air Rifle: mostly the target is hit; one shot in five, its user.
     @spell("spell_wrath_item_air_rifle") @spellIds(67_533)
     struct AirRifle
@@ -303,27 +157,6 @@ static if (isWotlk)
         }
     }
 
-    /// Thrallmar's and Honor Hold's Favor: the buff that raises the reputation and experience, as long as they last.
-    @spell("spell_wrath_item_hellfire_favor") @spellIds(32_096, 32_098)
-    struct HellfireFavor
-    {
-        enum uint buff = 32_172;
-
-        void on(ref SpellContext it, const ref AuraApplied e) { it.castSpell(e.target, buff, e.target); }
-        void on(ref SpellContext it, const ref AuraEnded e) { it.removeAura(e.target, buff); }
-    }
-
-    /// Extract Gas, the Zapthrottle Mote Extractor's: three seconds on, the cloud's motes are the engineer's.
-    @spell("spell_wrath_item_extract_gas") @spellIds(30_427)
-    struct ExtractGas
-    {
-        void on(ref SpellContext it, const ref AuraEnded e)
-        {
-            if (e.expired && e.caster.isPlayer && it.harvest(e.caster, e.target) == ActionResult.ok)
-                it.despawn(e.target);
-        }
-    }
-
     /// The Book of Glyph Mastery: a glyph's recipe found, if one is left to find.
     @spell("spell_wrath_item_glyph_mastery") @spellIds(64_323)
     struct GlyphMastery
@@ -338,6 +171,19 @@ static if (isWotlk)
         {
             it.consume();
             it.discover(e.caster);
+        }
+    }
+
+    /// The drums of The Burning Crusade: "Cannot affect targets level 80 or higher."
+    @spell("spell_wrath_item_old_drums") @spellIds(35_475, 35_476, 35_478)
+    struct OldDrums
+    {
+        enum uint tooHigh = 80;
+
+        void on(ref SpellContext it, const ref TargetChecked e)
+        {
+            if (it.levelOf(e.target) >= tooHigh)
+                it.exclude();
         }
     }
 }

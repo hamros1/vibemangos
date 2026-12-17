@@ -51,6 +51,7 @@ struct ProcHit
     uint damage;
     ubyte hand;            /// the `AttackType` of a swing or weapon ability (a rate a minute is at its speed)
     bool damaging = true;  /// it dealt damage or healing (a debuff that lands deals none)
+    bool healTick;         /// it is a heal over time's tick
 }
 
 /// The proc flags a spell's hit is (CMaNGOS's `Spell::PrepareMasksForProcSystem`): for its caster, and with
@@ -111,7 +112,7 @@ bool procEventMatches(uint auraFlags, const(SpellProcEvent)* event, uint flags, 
     if (auraFlags & flags & ProcFlag.kill)
         return true;
     if ((flags & auraFlags & ProcFlag.dealHarmfulPeriodic) && auraFlags != ProcFlag.dealHarmfulPeriodic
-            && !(auraFlags & (ProcFlag.dealHarmfulSpell | ProcFlag.dealHarmfulAbility)))
+            && !(auraFlags & (hit.healTick ? healingFlags : ProcFlag.dealHarmfulSpell | ProcFlag.dealHarmfulAbility)))
         return false;
     if ((flags & auraFlags & ProcFlag.takeHarmfulPeriodic) && auraFlags != ProcFlag.takeHarmfulPeriodic
             && !(auraFlags & (ProcFlag.takeHarmfulSpell | ProcFlag.takeHarmfulAbility)))
@@ -143,6 +144,9 @@ bool procEventMatches(uint auraFlags, const(SpellProcEvent)* event, uint flags, 
     return (required & hit.procEx) != 0;
 }
 
+/// The proc flags of one's own direct heals and other help.
+private enum uint healingFlags = ProcFlag.dealHelpfulSpell | ProcFlag.dealHelpfulAbility;
+
 /// The spell family mask effect `i` of `spell` affects: `spell_affect`'s, else `EffectItemType`.
 ulong affectMaskOf(const(SpellInfo)* spell, size_t i) pure nothrow @nogc @safe
 {
@@ -172,6 +176,11 @@ bool effectProcsOn(const(SpellInfo)* auraSpell, size_t i, const(SpellProcEvent)*
     const mask = ownMask ? affectMaskOf(auraSpell, i) : 0, mask3 = ownMask ? affectMask3Of(auraSpell, i) : 0;
     if (mask || mask3)
         return familyFlagsMeet(hit.spell.casting, mask, mask3);
+    // "Each time one of your spells deals periodic damage" and "Your healing spells" have the one flag for a tick: an
+    // aura that names no spells hears a heal's if it hears heals.
+    const heard = event !is null && event.procFlags ? event.procFlags : auraSpell.casting.procFlags;
+    if (hit.healTick && !(heard & healingFlags))
+        return false;
     if (required & ProcEx.triggerOnNoDamage)
         return true;
     if (required == ProcEx.none)
@@ -615,6 +624,16 @@ final class Procs
             me.classRules.victimAuraProcs(victim, ProcFlag.dealHarmfulPeriodic, hit);
     }
 
+    /// A tick of this player's heal over time (`spell`) healed `target` for `healed`: its class's rules, and its procs (a
+    /// relic's, Val'anyr's).
+    package void healTicked(UnitRef target, const(SpellInfo)* spell, uint healed)
+    {
+        me.classRules.classHealed(spell, target);
+        auto hit = ProcHit(spell, ProcEx.normalHit, healed, 0, healed != 0);
+        hit.healTick = true;
+        me.auras.procAuras(ProcFlag.dealHarmfulPeriodic, target, hit);
+    }
+
     /// Effect `i` of `aura` procs, at what `flags` say happened: whether its spell's script decided (`AuraProcced`),
     /// and whether it did it (`done`) or refused.
     private bool scriptedProc(Aura aura, size_t i, uint flags, const ref ProcHit hit, UnitRef other, out bool done)
@@ -626,8 +645,9 @@ final class Procs
         bool refused;
         done = me.scriptHooks.auraProcced(aura.spell, AuraProcced(EntityRef(aura.caster), EntityRef(me.state.guid),
             EntityRef(other ? other.combatGuid : 0), cast(ubyte) i, aura.amount[i], hit.damage,
-            (flags & helpful) != 0, hit.spell is null ? 0 : hit.spell.id, hit.hand,
-            hit.spell is null ? 0 : 1 << hit.spell.casting.school, aura.charges), refused);
+            hit.healTick || (flags & helpful) != 0, hit.spell is null ? 0 : hit.spell.id, hit.hand,
+            hit.spell is null ? 0 : 1 << hit.spell.casting.school, aura.charges,
+            (hit.procEx & ProcEx.criticalHit) != 0), refused);
         return done || refused;
     }
 

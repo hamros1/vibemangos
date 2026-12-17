@@ -22,6 +22,7 @@ import dmangos.world.spells.glyphs : devoured, glyphedValues;
 import dmangos.world.spells.wotlktalents : borrowedTime, shadowAffinity;
 import dmangos.world.spells.caster : Caster;
 import dmangos.world.spells.ids;
+import dmangos.world.spells.relics : relicBonus;
 import dmangos.world.spells : SpellInfo;
 import dmangos.world.combat.unit : UnitKind, UnitRef;
 import dmangos.world.spells.wotlkclassrules : flameShockDispelled, shieldGone;
@@ -84,9 +85,9 @@ AuraCast auraCast(ref Caster caster, const(SpellInfo)* spell, ubyte effects, ulo
             const type = cast(AuraType) spell.casting.applyAuraName[j];
             int done;
             if ((type == AuraType.periodicDamage || type == AuraType.periodicLeech) && spell.casting.school != 0)
-                done = caster.spellPower(1 << spell.casting.school);
+                done = caster.spellPower(1 << spell.casting.school) + relicBonus(caster, spell, heal: false, periodic: true);
             else if (type == AuraType.periodicHeal)
-                done = caster.healingPower();
+                done = caster.healingPower() + relicBonus(caster, spell, heal: true, periodic: true);
             if (done > 0)
                 a.values[j] += cast(int)(done * caster.coefficient(spell, j));
         }

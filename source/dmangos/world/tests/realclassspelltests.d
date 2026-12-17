@@ -330,7 +330,7 @@ unittest
 unittest
 {
     import dmangos.world.spells.caster : Caster;
-    import dmangos.world.spells.damage : relicBonus;
+    import dmangos.world.spells.relics : relicBonus;
     enum ubyte raceOrc = 2;
 
     if (!haveRealData())

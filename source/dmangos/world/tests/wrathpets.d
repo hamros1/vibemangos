@@ -274,3 +274,48 @@ unittest
     scene.castTriggered(0, deadlyPoison, poisoned.guid);
     assert(rules.masterPoisoned(poisoned.map.unitOf(poisoned)) == 3, scene.seen());
 }
+
+/// A pet set aside while its owner holds another creature comes back with the charm's end; it leaves its fight when its
+/// owner mounts; Death Grip does not move what cannot be gripped.
+unittest
+{
+    if (!haveRealData())
+        return;
+    enum uint summonImp = 688, imp = 416, horse = 458;
+    auto scene = sceneOf(warlock);
+    auto me = scene.heroes[0].session.character;
+    scene.castTriggered(0, summonImp, scene.hero.guid);
+    scene.run(1.seconds);
+    assert(me.pets.ownPet !is null && me.pets.ownPet.template_.entry == imp, scene.seen());
+    auto prey = preyOf(scene);
+    me.pets.ownPet.ai.petAttack(prey.map.unitOf(prey));
+    scene.run(1.seconds);
+    assert(me.pets.ownPet.ai.currentVictim == prey.guid, scene.seen());
+    scene.castTriggered(0, horse, scene.hero.guid);
+    assert(me.state.values.mountDisplayId != 0, scene.seen());
+    scene.run(1.seconds);
+    assert(me.pets.ownPet.ai.currentVictim == 0, "it fights on while its owner rides");
+    scene.heroUnit().auraRemovedBy(horse);
+
+    me.pets.takeCharm(prey, null, possess: false);
+    assert(me.pets.ownPet is prey, "not held");
+    me.pets.endCharm();
+    scene.run(1.seconds);
+    assert(me.pets.ownPet !is null && me.pets.ownPet.template_.entry == imp, "the imp did not come back");
+
+    enum uint deathGrip = 49_560, roots = 53_308, trainingDummy = 31_146;
+    auto knight = sceneOf(deathKnight);
+    foreach (entry; [koboldVermin, trainingDummy])
+    {
+        const at = Position(arena.x + 20, arena.y, arena.z);
+        auto pulled = knight.summon(entry, at);
+        knight.run(1.seconds);
+        if (entry == trainingDummy) // (taunted, it would walk up by itself)
+            knight.castTriggered(0, roots, pulled.guid);
+        knight.castTriggered(0, deathGrip, pulled.guid);
+        knight.run(2.seconds);
+        const moved = Scene.distance(pulled.position, at) > 5;
+        assert(moved == (entry == koboldVermin), format!"%s: %s from where it stood"(entry,
+            Scene.distance(pulled.position, at)));
+    }
+}

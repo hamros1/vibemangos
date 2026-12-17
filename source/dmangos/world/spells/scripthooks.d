@@ -133,6 +133,63 @@ int auraAmount(Map map, EntityRef who, uint spell, ubyte effect)
     return aura is null || effect > 2 || !(aura.effects & (1 << effect)) ? 0 : aura.amount[effect];
 }
 
+/// What `spell` costs a player; 0 if either is not here.
+int costOf(Map map, EntityRef player, uint spell)
+{
+    auto p = playerOf(map, player);
+    const known = p is null ? null : p.env.worldData.spells.spell(spell);
+    return known is null ? 0 : p.spells.costOf(*known);
+}
+
+/// What the aura of `spell` by `by` on `who` has still to do over its ticks left.
+int periodicLeft(Map map, EntityRef who, uint spell, EntityRef by)
+{
+    auto auras = map is null ? null : map.unit(who.guid).auraSet;
+    if (auras is null)
+        return 0;
+    foreach (aura; auras.list)
+        if (aura.spell.id == spell && aura.caster == by.guid)
+            foreach (i; 0 .. 3)
+                if ((aura.effects & (1 << i)) && aura.period[i] > 0 && aura.duration > 0)
+                    return aura.amount[i] * ((aura.duration + aura.period[i] - 1) / aura.period[i]);
+    return 0;
+}
+
+/// The ticks of `by`'s auras of `family` and `familyMask` on `who` do `percent` more.
+ActionResult strengthenTicks(Map map, EntityRef who, EntityRef by, uint family, ulong familyMask, int percent)
+{
+    auto auras = map is null ? null : map.unit(who.guid).auraSet;
+    if (auras is null)
+        return ActionResult.notHere;
+    auto done = ActionResult.failed;
+    foreach (aura; auras.list)
+        if (aura.caster == by.guid && aura.spell.casting.spellFamilyName == family
+                && (aura.spell.casting.spellFamilyFlags & familyMask))
+            foreach (i; 0 .. 3)
+                if ((aura.effects & (1 << i)) && aura.period[i] > 0)
+                {
+                    aura.amount[i] += cast(int)(cast(long) aura.amount[i] * percent / 100);
+                    done = ActionResult.ok;
+                }
+    return done;
+}
+
+/// A player's cooldown of `spell` ends `ms` sooner.
+ActionResult shortenCooldown(Map map, EntityRef player, uint spell, uint ms)
+{
+    auto p = playerOf(map, player);
+    if (p is null)
+        return ActionResult.notHere;
+    const left = p.spells.cooldowns.left(spell);
+    if (left <= 0)
+        return ActionResult.failed;
+    if (left <= ms)
+        p.spells.cooldowns.clear(spell);
+    else
+        p.spells.cooldowns.set(spell, cast(int)(left - ms));
+    return ActionResult.ok;
+}
+
 /// A creature's skin goes into a player's bags.
 ActionResult harvest(Map map, EntityRef player, EntityRef creature)
 {
@@ -417,6 +474,22 @@ mixin template SpellScriptHooks()
     int hostAuraAmount(EntityRef who, uint spell, ubyte effect)
     {
         return dmangos.world.spells.scripthooks.auraAmount(scriptWorld(), who, spell, effect);
+    }
+    int hostCostOf(EntityRef player, uint spell)
+    {
+        return dmangos.world.spells.scripthooks.costOf(scriptWorld(), player, spell);
+    }
+    int hostPeriodicLeft(EntityRef who, uint spell, EntityRef by)
+    {
+        return dmangos.world.spells.scripthooks.periodicLeft(scriptWorld(), who, spell, by);
+    }
+    ActionResult hostStrengthenTicks(EntityRef who, EntityRef by, uint family, ulong familyMask, int percent)
+    {
+        return dmangos.world.spells.scripthooks.strengthenTicks(scriptWorld(), who, by, family, familyMask, percent);
+    }
+    ActionResult hostShortenCooldown(EntityRef player, uint spell, uint ms)
+    {
+        return dmangos.world.spells.scripthooks.shortenCooldown(scriptWorld(), player, spell, ms);
     }
     ActionResult hostHarvest(EntityRef player, EntityRef creature)
     {

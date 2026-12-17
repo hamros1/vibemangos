@@ -184,7 +184,9 @@ final class Guardians
             }
         }
         // Snake Trap's snakes go for the one who sprang it ("release several venomous snakes to attack the first enemy
-        // to approach": TrinityCore issue 21847); its effect is 45145 on 2.4.3, 57879 on 3.3.5a.
+        // to approach": TrinityCore issue 21847); its effect is 45145 on 2.4.3, 57879 on 3.3.5a. A Death Knight's
+        // gargoyle "bombards the target" (49206's tooltip).
+        enum uint gargoyle = 27_829;
         enum uint snakeTrapEffect = isWotlk ? 57_879 : 45_145;
         const snakes = isTbc && spell.id == snakeTrapEffect;
         Creature[] made;
@@ -196,7 +198,7 @@ final class Guardians
                     runeWeaponComes(g, me, targets.unit);
                 if (hawk)
                     hawkDives(g, targets.unit);
-                if (snakes && targets.unit && g.ai !is null && g.ai.combatTarget(targets.unit).alive)
+                if ((snakes || entry == gargoyle) && targets.unit && g.ai !is null && g.ai.combatTarget(targets.unit).alive)
                     g.ai.attackedBy(g.ai.combatTarget(targets.unit));
             }
         me.pets.checkpointSummons(Yes.immediate);

@@ -55,7 +55,7 @@ bool maskAuraOver(A)(A aura, size_t k, AuraType type, const(SpellInfo)* spell)
         && familyFlagsMeet(spell.casting, affectMaskOf(aura.spell, k), affectMask3Of(aura.spell, k));
 }
 
-/// Whether all `spell` does is disarm (Disarm, Dismantle; not Riposte, which also strikes).
+/// Whether `spell` disarms and does nothing but put auras on (Disarm, Dismantle; not Riposte, which also strikes).
 private bool onlyDisarms(const ref SpellInfo spell) pure nothrow @nogc @safe
 {
     bool any;
@@ -64,10 +64,10 @@ private bool onlyDisarms(const ref SpellInfo spell) pure nothrow @nogc @safe
         if (!spell.effect[i])
             continue;
         const kind = spell.casting.applyAuraName[i];
-        if (spell.effect[i] != SpellEffect.applyAura || (kind != AuraType.modDisarm
-                && !(isWotlk && (kind == AuraType.modDisarmOffhand || kind == AuraType.modDisarmRanged))))
+        if (spell.effect[i] != SpellEffect.applyAura)
             return false;
-        any = true;
+        any |= kind == AuraType.modDisarm
+            || isWotlk && (kind == AuraType.modDisarmOffhand || kind == AuraType.modDisarmRanged);
     }
     return any;
 }

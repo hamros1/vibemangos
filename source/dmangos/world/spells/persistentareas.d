@@ -16,6 +16,7 @@ import dmangos.world.objects.dynobject : DynamicObject;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.spells.casting : SpellTargets;
 import dmangos.world.spells : SpellInfo;
+import dmangos.world.spells.relics : relicBonus;
 import dmangos.world.combat.unit : UnitRef;
 import dmangos.bytes : ByteReader;
 import dmangos.world.core.map : Map;
@@ -247,7 +248,7 @@ private uint areaTick(ref Caster caster, const ref PersistentArea area)
     int tick = area.value;
     const school = area.spell.casting.school;
     if (school != 0)
-        if (const done = caster.spellPower(1 << school))
+        if (const done = caster.spellPower(1 << school) + relicBonus(caster, area.spell, heal: false, periodic: true))
             if (done > 0)
                 tick += cast(int)(done * caster.coefficient(area.spell, area.effect));
     tick = caster.spellMod(SpellModOp.dot, area.spell, tick);

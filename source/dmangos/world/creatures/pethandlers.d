@@ -1367,8 +1367,11 @@ final class Pets
     /// The pet died: a demon lies there for some seconds; a beast longer, a third of its happiness lost (not in a battleground).
     public void ownDied()
     {
+        import dmangos.world.spells.glyphs : shadowfiendFell;
+
         if (pet_ is null)
             return;
+        shadowfiendFell(me, pet_.template_.entry);
         if (petState().type == PetType.guardian)
             return unsummon(PetSlot.notInSlot); // (a charmed creature: let go)
         const beast = petState().type == PetType.hunter;
@@ -2524,15 +2527,11 @@ final class Pets
     @Handles(Opcode.CMSG_PET_CANCEL_AURA, WorldState.inWorld)
     void handlePetCancelAura(const ClientPetCancelAura request)
     {
-        import dmangos.world.spells.auras : spellAttrNoAuraCancel;
+        import dmangos.world.spells.auras : mayCancel;
 
         auto pet = ownNamed(request.guid);
-        const spell = request.spell;
-        if (pet is null)
-            return;
-        auto aura = pet.auras.find(spell);
-        // Only what a player may take off itself: a helpful aura, not a passive one or one that cannot be cancelled.
-        if (aura is null || !aura.positive || aura.spell.isPassive || (aura.spell.attributes & spellAttrNoAuraCancel))
+        auto aura = pet is null ? null : pet.auras.find(request.spell);
+        if (aura is null || !mayCancel(aura)) // (as the player's own)
             return;
         pet.auras.remove(aura, pet.values);
         me.map.flushObjectChanges(pet);

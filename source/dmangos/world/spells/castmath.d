@@ -12,6 +12,7 @@ mixin template CastMath()
     import dmangos.world.combat : resilientAgainst;
     import dmangos.world.spells.foreverdruid : rendAndTearFactor;
     import dmangos.world.spells.foreverrules : spearingStrikeOn;
+    import dmangos.world.spells.relics : relicBonus;
     import dmangos.world.spells.tooltipformula : Binding;
 
     private enum uint standardRecoveryCategory = 133;
@@ -442,6 +443,16 @@ mixin template CastMath()
      */
     private int amountByTooltip(const(SpellInfo)* spell, size_t i, int rolled, bool custom)
     {
+        import dmangos.world.spells.setbonuses : perComboPoint;
+
+        const amount = amountOfTooltip(spell, i, rolled, custom);
+        // (a strike's own is added by the class rules: `ClassRules.schoolDamage`)
+        return spell.effect[i] == SpellEffect.applyAura ? amount + perComboPoint(me, spell, i, combo.spending) : amount;
+    }
+
+    /// ditto, without the sets' and relics' more
+    private int amountOfTooltip(const(SpellInfo)* spell, size_t i, int rolled, bool custom)
+    {
         import std.math : isNaN, lround;
 
         static if (isWotlk)
@@ -510,6 +521,7 @@ mixin template CastMath()
         const weapon = isWeaponDamage(spell.effect[i]);
         const type = spell.casting.applyAuraName[i];
         const heal = spell.effect[i] == SpellEffect.heal || type == AuraType.periodicHeal;
+        const periodic = type == AuraType.periodicDamage || type == AuraType.periodicHeal || type == AuraType.periodicLeech;
         const held = me.state.inventory.equipped(equipmentSlotMainhand);
         const proto = held is null ? null : held.proto;
         const speed = proto is null ? 0 : proto.details.delay / 1000.0;
@@ -522,7 +534,8 @@ mixin template CastMath()
             case Stat.rangedAttackPower: return me.state.stats.rangedAttackPower;
             case Stat.spellPower:
                 return !weapon && spell.casting.bonusMultiplier[i] > 0 ? 0
-                    : heal ? healingPower() : spellPower(1 << spell.casting.school);
+                    : (heal ? healingPower() : spellPower(1 << spell.casting.school))
+                        + relicBonus(me.state.auras, spell, heal: heal, periodic: periodic);
             case Stat.weaponSpeed: return speed;
             case Stat.weaponBaseMax: return weapon || proto is null ? 0 : proto.details.damage[0].max;
             case Stat.weaponBaseMin: return weapon || proto is null ? 0 : proto.details.damage[0].min;
@@ -533,7 +546,6 @@ mixin template CastMath()
             case Stat.comboPoints: return 0;
             }
         }
-        const periodic = type == AuraType.periodicDamage || type == AuraType.periodicHeal || type == AuraType.periodicLeech;
         const amplitude = spell.casting.amplitude[i];
         const ticks = periodic && amplitude ? duration(*spell, client, level) / cast(int) amplitude : 0;
         double percent = 0;

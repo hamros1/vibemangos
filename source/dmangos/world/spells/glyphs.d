@@ -15,6 +15,7 @@ import dmangos.world.core.defines : Power;
 import dmangos.world.spells : SpellInfo;
 import dmangos.world.spells.auras : Aura, AuraType;
 import dmangos.world.spells.classspells : CustomValues, ofFamily, SpellFamily;
+import dmangos.world.spells.setbonuses : healPercent;
 import dmangos.world.spells.wotlktalents : talentsLanded;
 
 /// The amount of `me`'s `glyph` (its effect `i`); 0 without it.
@@ -143,15 +144,18 @@ package int glyphHeal(Character me, const(SpellInfo)* spell, UnitRef target, int
         return value;
     enum ulong rejuvenation = 0x10, regrowth = 0x40, lifebloom = 0x10_0000_0000, wildGrowth = 0x400_0000_0000_0000;
     int percent;
+    uint hots;
     if (ofFamily(spell, SpellFamily.druid, regrowth)) // "if your Regrowth effect is still active on the target"
         percent = auraOn(me, target, SpellFamily.druid, regrowth) ? glyph(me, 54_743) : 0;
     else if (ofFamily(spell, SpellFamily.druid, 0x200_0000_0000_0000)) // Nourish: "for each of your heal over time
     {                                                                   // effects present on the target"
         foreach (hot; [rejuvenation, regrowth, lifebloom, wildGrowth])
-            percent += auraOn(me, target, SpellFamily.druid, hot) ? glyph(me, 62_971) : 0;
+            hots += auraOn(me, target, SpellFamily.druid, hot) ? 1 : 0;
+        percent = hots * glyph(me, 62_971);
     }
     else if (ofFamily(spell, SpellFamily.shaman, 0x80)) // Lesser Healing Wave: "if ... also affected by Earth Shield"
         percent = auraOn(me, target, SpellFamily.shaman, 0x400_0000_0000, own: false) ? glyph(me, 55_438) : 0;
+    percent += healPercent(me, spell, hots);
     return percent ? cast(int)(cast(long) value * (100 + percent) / 100) : value;
 }
 
@@ -512,6 +516,15 @@ void demonGlyphs(Character me, uint entry, out int stamina, out int attack)
         stamina = glyph(me, 56_247);
     else if (entry == felguard)
         attack = glyph(me, 56_246);
+}
+
+/// Glyph of Shadowfiend: "Receive $58227s1% of your maximum mana if your Shadowfiend dies from damage" (`fallen`: the
+/// entry of the pet of `me` that did).
+void shadowfiendFell(Character me, uint fallen)
+{
+    enum uint npcShadowfiend = 19_668, glyphOfShadowfiend = 58_228, mana = 58_227;
+    if (isWotlk && fallen == npcShadowfiend && glyphed(me, glyphOfShadowfiend))
+        me.spells.castTriggeredAt(mana, me.state.guid);
 }
 
 /// Glyph of Succubus: "Your Succubus's Seduction ability also removes all damage over time effects from the target".

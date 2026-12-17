@@ -8,6 +8,8 @@ module dmangos.world.spells.modifiers;
 
 import std.typecons : Flag, No, Yes;
 
+import dmangos.clientversion : isWotlk;
+
 import dmangos.world.spells.ids;
 
 import dmangos.world.spells.auras : Aura, AuraType;
@@ -52,9 +54,19 @@ bool affects(const Aura mod, size_t i, const ref SpellInfo spell)
     // 3.3.5a's class mask, of three words
     import dmangos.world.spells.procs : affectMask3Of, affectMaskOf;
 
+    if (isWotlk && damageSparedBy(mod.spell.id, i, spell))
+        return false;
     const mask = affectMaskOf(mod.spell, i), mask3 = affectMask3Of(mod.spell, i);
     return (mask || mask3) && spell.casting.spellFamilyName == mod.spell.casting.spellFamilyName
         && familyFlagsMeet(spell.casting, mask, mask3);
+}
+
+/// Glyph of Hurricane: "Your Hurricane ability now also slows the movement speed of its victims by $s1%": its
+/// amount is for the channel's slow; the mask names the spell of the damage too.
+private bool damageSparedBy(uint modifier, size_t i, const ref SpellInfo spell) pure nothrow @nogc @safe
+{
+    enum uint glyphOfHurricane = 54_831;
+    return modifier == glyphOfHurricane && i == 0 && spell.effect[0] == SpellEffect.schoolDamage;
 }
 
 /// `value` of `spell`'s property `op`, with the modifiers among `auras`.

@@ -43,6 +43,7 @@ static import dmangos.content.holidays_crownchemical;
 static import dmangos.content.holidays_loveisintheair;
 static import dmangos.content.holidays_pilgrimsbounty;
 static import dmangos.content.holidays_torches;
+static import dmangos.content.holidays_shared;
 static import dmangos.content.holidays_wrath;
 static import dmangos.content.kruul;
 static import dmangos.content.midsummer;
@@ -283,6 +284,7 @@ static import dmangos.content.tbcspellsd;
 static import dmangos.content.tbcspellse; // the hooks' second wave, 2.4.3's
 static import dmangos.content.worldspellsd; // ditto, every version's
 static import dmangos.content.wrathgadgets;
+static import dmangos.content.worldeffects;
 static import dmangos.content.wrathworld_effects;
 static import dmangos.content.wrathworld_krolmir;
 static import dmangos.content.wrathworld_quests;
@@ -315,7 +317,12 @@ static import dmangos.content.undercity;
 static import dmangos.content.oldworldtbc; // 2.4.3's old-world scripts
 static import dmangos.content.itemeffects;
 static import dmangos.content.itemeffects_wrath;
+static import dmangos.content.itemgadgets;
+static import dmangos.content.classprocs_wrath;
+static import dmangos.content.itemprocs;
 static import dmangos.content.itemprocs_wrath;
+static import dmangos.content.setbonuses;
+static import dmangos.content.setbonuses_wrath;
 static import dmangos.content.itemquests_wrath;
 static import dmangos.content.scourgeinvasion;
 static import dmangos.content.wareffort; // the war effort
@@ -356,7 +363,8 @@ version (WithHolidays) private alias holidays = AliasSeq!(
     dmangos.content.ahune, dmangos.content.brewfest, dmangos.content.brewfestattack, dmangos.content.midsummer,
     dmangos.content.hallowsend, dmangos.content.headlesshorseman, dmangos.content.childrensweek,
     dmangos.content.holidays_pilgrimsbounty, dmangos.content.holidays_crownchemical,
-    dmangos.content.holidays_loveisintheair, dmangos.content.holidays_torches, dmangos.content.holidays_wrath);
+    dmangos.content.holidays_loveisintheair, dmangos.content.holidays_torches, dmangos.content.holidays_shared,
+    dmangos.content.holidays_wrath);
 else private alias holidays = AliasSeq!();
 
 alias scriptModules = AliasSeq!(tbcInstances, holidays, dmangos.content.scourgeinvasion, dmangos.content.deadmines,
@@ -452,6 +460,8 @@ alias scriptModules = AliasSeq!(tbcInstances, holidays, dmangos.content.scourgei
     // Spell scripts of items, quests and the world:
     dmangos.content.worldspells, dmangos.content.worldspellsa, dmangos.content.worldspellsb,
     dmangos.content.worldspellsc, dmangos.content.itemeffects, dmangos.content.itemeffects_wrath,
+    dmangos.content.itemgadgets, dmangos.content.itemprocs, dmangos.content.worldeffects,
+    dmangos.content.setbonuses, dmangos.content.setbonuses_wrath, dmangos.content.classprocs_wrath,
     dmangos.content.itemprocs_wrath, dmangos.content.itemquests_wrath,
     // The war effort:
     dmangos.content.wareffort);

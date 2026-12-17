@@ -54,8 +54,6 @@ final class CrowdControl
     package(dmangos.world) ulong playerPossessor;
     private uint factionBeforeCharm;
 
-    /// Whether another (a creature, or a player possessing it) controls this player: its own client's moves, casts and
-    /// attacks are refused.
     /// Whether the player does not command its character: stunned, in fear, confused or another's. (The client then
     /// refuses emotes and sitting down itself.)
     package(dmangos.world) @property bool outOfControl() const
@@ -65,6 +63,8 @@ final class CrowdControl
         return charmed || (me.state.values.unitFlags & (UnitFlags.stunned | UnitFlags.fleeing | UnitFlags.confused)) != 0;
     }
 
+    /// Whether another (a creature, or a player possessing it) controls this player: its own client's moves, casts and
+    /// attacks are refused.
     package(dmangos.world) @property bool charmed() const
     {
         return npcCharmer != 0 || playerPossessor != 0;

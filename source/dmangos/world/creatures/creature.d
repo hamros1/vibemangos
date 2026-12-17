@@ -678,7 +678,6 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
     immutable(uint)[] addonAuras;
     private bool addonAurasDue;
 
-    /// Its addon's auras anew at its next tick: an evade took them (CMaNGOS loads the addon again then).
     private uint emoteAtRest; // the emote state its fight put off
 
     /// It fights: its idle emote (sleeping, working, dancing) ends until it is home again.
@@ -699,6 +698,7 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
         emoteAtRest = 0;
     }
 
+    /// Its addon's auras anew at its next tick: an evade took them (CMaNGOS loads the addon again then).
     package(dmangos.world) void renewAddonAuras() { addonAurasDue = addonAuras.length > 0; }
 
     private void castAddonAuras()

@@ -141,6 +141,41 @@ mixin template PetBehaviour()
         petAttack(enemy);
     }
 
+    private const(SpellInfo)* strike; // what its owner ordered to do at `strikeAt` as soon as it may
+    private ulong strikeAt;
+
+    /// Its owner orders `info` at `enemy` outside of its spells and their costs (2.4.3's Kill Command's): at once in
+    /// reach and in sight of it, else when it gets there.
+    void orderStrike(const(SpellInfo)* info, ulong enemy)
+    {
+        auto target = combatTarget(enemy);
+        if (info is null || !me.alive || !target || !target.alive
+                || !canAttack(relating, target.combatRelations(me.client), me.client))
+            return;
+        if (victim != enemy)
+            petAttack(target);
+        strike = info;
+        strikeAt = enemy;
+        strikeIfNear(target);
+    }
+
+    private void strikeIfNear(UnitRef target)
+    {
+        import dmangos.world.creatures.eventai : castTriggered;
+
+        if (strike is null)
+            return;
+        if (target.combatGuid != strikeAt) // sent at another: the order is gone
+            return cast(void)(strike = null);
+        if (me.auras.has(AuraType.modStun) || me.auras.feared || me.auras.has(AuraType.modConfuse)
+                || !creatureSwingInReach(me.fighter, target.fighter)
+                || !me.map.inLineOfSight(me.position, target.position))
+            return;
+        const ordered = strike;
+        strike = null;
+        castSpell(ordered, strikeAt, castTriggered);
+    }
+
     /// The pet's tick: its fight, its spells, following or staying.
     void petUpdate(int diff)
     {
@@ -225,6 +260,7 @@ mixin template PetBehaviour()
     {
         auto map = me.map;
         missingVictim = 0;
+        strikeIfNear(target);
         if (casting_ !is null)
         {
             me.movement.position.orientation = angleTo(me.position, target.position);

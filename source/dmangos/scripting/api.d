@@ -1682,6 +1682,10 @@ interface SpellHost
     int hostAuraAmount(EntityRef who, uint spell, ubyte effect);
     ActionResult hostHarvest(EntityRef player, EntityRef creature);
     bool hostDiscovers(EntityRef player, bool learn);
+    int hostCostOf(EntityRef player, uint spell);
+    int hostPeriodicLeft(EntityRef who, uint spell, EntityRef by);
+    ActionResult hostStrengthenTicks(EntityRef who, EntityRef by, uint family, ulong familyMask, int percent);
+    ActionResult hostShortenCooldown(EntityRef player, uint spell, uint ms);
 }
 
 /// `Stats`, as scripts use them.
@@ -2145,6 +2149,22 @@ struct SpellContext
 
     /// What is left of effect `effect` of `who`'s aura of `spell` (an absorb's points); 0 if it has none.
     int auraAmount(EntityRef who, uint spell, ubyte effect = 0) { return host.hostAuraAmount(who, spell, effect); }
+    /// What `spell` costs a player to cast now, with all that changes it; 0 if it is not here.
+    int costOf(EntityRef player, uint spell) { return host.hostCostOf(player, spell); }
+    /// What `by`'s aura of `spell` on `who` has still to do over its ticks left: a set bonus's damage over time adds it
+    /// to the next one's. 0 if there is none.
+    int periodicLeft(EntityRef who, uint spell, EntityRef by) { return host.hostPeriodicLeft(who, spell, by); }
+    /// Each tick of `by`'s damage or healing over time on `who`, of the spells of `family` (`SpellFamilyName`) with a flag
+    /// of `familyMask`, does `percent` more from now on; `failed` if it has none there.
+    ActionResult strengthenTicks(EntityRef who, EntityRef by, uint family, ulong familyMask, int percent)
+    {
+        return host.hostStrengthenTicks(who, by, family, familyMask, percent);
+    }
+    /// A player's cooldown of `spell` ends `ms` sooner; `failed` if it has none running.
+    ActionResult shortenCooldown(EntityRef player, uint spell, uint ms)
+    {
+        return host.hostShortenCooldown(player, spell, ms);
+    }
     /// What a skinner would find on `creature` (its `skinning_loot_id`) goes into `player`'s bags: a gas cloud's motes.
     ActionResult harvest(EntityRef player, EntityRef creature) { return host.hostHarvest(player, creature); }
     /// Whether the spell has a recipe left for `player` to discover (`skill_discovery`).

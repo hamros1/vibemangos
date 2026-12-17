@@ -231,7 +231,7 @@ Packet dispelLog(ulong target, ulong caster, const(uint)[] spells, uint dispelli
         w.put(ubyte(0));
     }
     w.put(cast(uint) spells.length);
-    foreach (spell; spells)
+    foreach (i, spell; spells)
     {
         w.put(spell);
         static if (isTbc)

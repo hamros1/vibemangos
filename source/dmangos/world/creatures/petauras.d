@@ -333,6 +333,13 @@ final class PetAuras
                 import dmangos.world.spells.glyphs : demonGlyphs;
 
                 share.crit = demonCritShare();
+                import dmangos.world.creatures.pet : PetType;
+
+                // Hunter vs. Wild: "you and your pet's attack power ... equal to $s1% of your total Stamina"
+                if (pet.petData.type == PetType.hunter)
+                    foreach (rank; [56_339u, 56_340, 56_341])
+                        if (auto talent = me.state.auras.find(rank))
+                            share.attackPower += o.stamina * talent.amount[0] / 100;
                 demonGlyphs(me, pet.template_.entry, share.staminaPercent, share.attackPercent);
                 share.talentPoints = me.state.auras.total(AuraType.modPetTalentPoints); // Beast Mastery
                 if (share.talentPoints != pet.petData.ownerShare.talentPoints)

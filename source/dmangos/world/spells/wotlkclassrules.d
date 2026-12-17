@@ -330,7 +330,7 @@ mixin template WotlkClassRules()
             if (!(hit.procEx & ProcEx.criticalHit) || !hit.damage || !other)
                 return false;
             casts ~= Procs.ProcCast(aegis, other.combatGuid,
-                CustomValues.first(cast(int)(hit.damage * aura.amount[0] / 100)));
+                CustomValues.first(velensShare(me, hit.damage * aura.amount[0] / 100)));
             return true;
         case 49_015, 50_154, 55_136: // Vendetta: "Heals you for up to $s1% of your maximum health whenever you kill a
             enum uint vendettaHeal = 50_181; // target that yields experience or honor" (its proc: such a kill)
@@ -490,7 +490,7 @@ mixin template WotlkClassRules()
     }
 
     /// Sacred Shield's absorb (58597) on this player, by its paladin while it is here (its spell power the
-    /// paladin's), at most once in 6 seconds ($53601s2).
+    /// paladin's), at most once in 6 seconds ($53601s2; `sacredShieldWait`).
     private bool sacredShield(Aura aura, ref Procs.ProcCast[] casts)
     {
         import core.time : seconds;
@@ -498,8 +498,8 @@ mixin template WotlkClassRules()
         enum uint absorb = 58_597;
         if (env.now() < sacredShieldReady)
             return false;
-        sacredShieldReady = env.now() + 6.seconds;
         auto paladin = me.map.unit(aura.caster);
+        sacredShieldReady = env.now() + sacredShieldWait(paladin.kind == UnitKind.player ? paladin.session : null).seconds;
         if (paladin && paladin.kind == UnitKind.player && paladin.session.state !is null)
             paladin.session.classRules.castCustom(absorb, me.state.guid);
         else
@@ -1451,8 +1451,9 @@ mixin template WotlkClassRules()
             if (aura.spell is spell && aura.caster == me.state.guid && aura.period[0] > 0)
             {
                 const total = cast(long) aura.amount[0] * (aura.maxDuration / aura.period[0]);
+                const share = total * talent.amount[1] / 100;
                 castCustom(isRenew ? renewHeal : plagueDamage, target,
-                    CustomValues.first(cast(int)(total * talent.amount[1] / 100)));
+                    CustomValues.first(isRenew ? velensShare(me, share) : cast(int) share));
                 return;
             }
     }
