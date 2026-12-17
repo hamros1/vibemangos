@@ -767,7 +767,7 @@ unittest
 
 /**
  * Belnistrasz (8516): "Extinguishing the Idol" (3525) taken, he runs to the idol, starts his ritual (-1129006, Idol
- * Shutdown 12774) and holds it three minutes while the quilboar come (7333, 7329, 7335, Plaguemaw 7356 last), counting
+ * Shutdown 12774) and holds it four minutes while the quilboar come (7333, 7329, 7335, Plaguemaw 7356 last), counting
  * the minutes (-1129009 .. -1129011); done (-1129012), the quest is complete and his brazier (152097) appears.
  */
 unittest
@@ -787,7 +787,7 @@ unittest
         d.defend(him);
         return d.heard(-1129012);
     }
-    assert(d.runUntil(&over, 400.seconds), format!"the ritual done (he is at %s, alive %s)\n%s"(him.position,
+    assert(d.runUntil(&over, 480.seconds), format!"the ritual done (he is at %s, alive %s)\n%s"(him.position,
         him.alive, d.story));
     assert(d.heard(-1129006) && d.cast_(12774, belnistrasz), "the ritual\n" ~ d.story);
     foreach (line; [-1129009, -1129010, -1129011])
