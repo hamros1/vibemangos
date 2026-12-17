@@ -21,6 +21,8 @@ import dmangos.scripting.encounter : where;
 import dmangos.scripting.state : AppendedSince, appended;
 
 public import dmangos.content.naxxramas_shared;
+import dmangos.content.naxxramas_feats;
+import dmangos.content.raidfeats;
 
 /// The quarters' doors and what opens them, by entry.
 private struct NaxxDoor
@@ -102,6 +104,11 @@ struct Naxxramas
     /// Kel'Thuzad's living minions and guardians while his fight is under way. They are saved in the checkpoint, not
     /// in this layout: each comes back into the list as it comes back into the world (`CreatureLoaded`).
     @transient EntityRef[] kelthuzadAdds;
+    static if (isWotlk)
+    {
+        @AppendedSince(3) bool raidFell; /// someone died in a boss's fight this lockout (The Undying, The Immortal)
+        @transient NaxxFeats feats;
+    }
 
     private bool gothikActive() const
     {
@@ -436,8 +443,32 @@ struct Naxxramas
                 || (thaddiusAddsSlain && encounters[NaxxEncounter.thaddius] == EncounterState.inProgress) ? 1 : 0);
     }
 
+    static if (isWotlk)
+    {
+        void on(ref InstanceContext copy, const ref PlayerDied e)
+        {
+            import std.algorithm.searching : canFind;
+
+            if (encounters[NaxxEncounter.heigan] == EncounterState.inProgress)
+                feats.mark(NaxxFeat.deathAtHeigan);
+            if (raidFell || !(gothikActive || encounters[].canFind(EncounterState.inProgress)))
+                return;
+            raidFell = true;
+            copy.checkpoint();
+        }
+
+        void on(ref InstanceContext copy, const ref InstanceCondition e) { feats.judge(copy, e.id, raidFell); }
+    }
+
     void on(ref InstanceContext copy, const ref Signal e)
     {
+        static if (isWotlk)
+        {
+            if (e.id == featMark)
+                return feats.mark(e.value);
+            if (e.id <= NaxxEncounter.max && e.value == EncounterState.inProgress && encounters[e.id] != e.value)
+                feats.pulled(copy, cast(NaxxEncounter) e.id);
+        }
         if (e.id == NaxxSignal.freezePlayer)
         {
             // The block stands until he lands (`clearIceBlocks`): his breath, held for the raid's return after a
@@ -662,8 +693,14 @@ struct Naxxramas
             if (entry == horseman.entry && horsemenActive && copy.alive(horsemenSpirits[i]))
                 copy.checkpointCreature(horsemenSpirits[i]);
         horsemenKilled = horsemenSlain(copy);
+        static if (isWotlk)
+            feats.horsemanDied(copy);
         if (horsemenKilled >= 4)
+        {
             setHorsemen(copy, EncounterState.done);
+            static if (isWotlk)
+                feats.horsemenDefeated(copy, horseman);
+        }
         else
             copy.checkpoint();
     }
@@ -774,6 +811,8 @@ struct Naxxramas
         import std.algorithm.mutation : remove;
         import std.algorithm.searching : countUntil;
 
+        static if (isWotlk)
+            feats.creatureDied(copy, e.creature, encounters[]);
         if (!e.summoned && isHorseman(e.creature.entry))
             return horsemanDied(copy, e.creature);
         if (e.creature.entry == npcGothik && !e.summoned)

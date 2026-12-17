@@ -7,6 +7,8 @@ import dmangos.scripting.encounter : between, retry;
 
 static if (isWotlk)
 {
+    import dmangos.content.icecrownfeats : CitadelFeat;
+    import dmangos.content.raidfeats : featMark;
     import dmangos.content.icecrown : gunshipState, raidMode, saurfangIntroOffered, saurfangState, saurfangStart,
         saurfangPlayerDied;
 
@@ -289,6 +291,7 @@ static if (isWotlk)
                     picked = player;
             if (!picked || me.castSpell(mark, picked) != ActionResult.ok)
                 return false;
+            me.signalDungeon(featMark, CitadelFeat.championMarked);
             foreach (ref slot; marked)
                 if (!slot)
                 {

@@ -6,6 +6,8 @@ import dmangos.scripting;
 
 static if (isWotlk)
 {
+    import dmangos.content.raidfeats : featMark;
+    import dmangos.content.ulduarfeats : UlduarFeat;
     import dmangos.content.ulduar : raidMode;
 
     package enum uint ignisEntry = 33_118, ironConstruct = 33_121;
@@ -245,6 +247,7 @@ static if (isWotlk)
             if (step == Step.shatterNow)
             {
                 me.castSelf(shatter, triggered: true);
+                me.signalDungeon(featMark, UlduarFeat.constructShattered);
                 me.deathPrevention(on: false);
                 me.die();
             }

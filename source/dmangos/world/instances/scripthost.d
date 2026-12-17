@@ -1035,6 +1035,21 @@ final class InstanceScript : InstanceHost
         return c is null ? EntityRef.init : c.ai.hostOwner();
     }
 
+    EntityRef hostVehicleOf(EntityRef rider)
+    {
+        import dmangos.world.spells.scriptactions : vehicleOf;
+
+        return map is null ? EntityRef.init : vehicleOf(map, rider);
+    }
+
+    int hostResistance(EntityRef who, uint school)
+    {
+        if (map is null)
+            return 0;
+        auto unit = map.unit(who.guid);
+        return unit ? unit.resistance(school) : 0;
+    }
+
     ActionResult hostDefeatCreature(EntityRef creature, EntityRef creditedPlayer)
     {
         import dmangos.world.combat.unit : Blow, dealDamage, UnitKind;

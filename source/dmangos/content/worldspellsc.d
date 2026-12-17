@@ -16,6 +16,7 @@
  */
 module dmangos.content.worldspellsc;
 
+import dmangos.clientversion : isWotlk;
 import dmangos.scripting;
 
 /**
@@ -116,8 +117,18 @@ struct ThaddiusChargeDamage
 
     void on(ref SpellContext it, const ref EffectDamage e)
     {
-        if (e.effect == 0 && it.hasAura(e.target, chargeOf(it.spellId)))
+        if (e.effect != 0)
+            return;
+        if (it.hasAura(e.target, chargeOf(it.spellId)))
             it.setAmount(0);
+        else static if (isWotlk) // ("without anyone in the raid crossing the negative and positive charges")
+        {
+            import dmangos.content.naxxramas_feats : NaxxFeat;
+            import dmangos.content.raidfeats : featMark;
+
+            if (e.target.isPlayer)
+                it.signalDungeon(e.caster, featMark, NaxxFeat.crossedCharges);
+        }
     }
 }
 

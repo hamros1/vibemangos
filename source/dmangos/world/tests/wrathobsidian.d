@@ -85,6 +85,7 @@ static if (isWotlk)
         raid.kill(dragon);
         assert(raid.runUntil(() => raid.ask(state) == EncounterState.done && (raid.completedEncounters() & 8), 3.seconds),
             raid.savedData());
+        assert(!raid.earned(2049), "Twilight Assist without a drake");
         assert(dragon.loot !is null && !dragon.loot.items.canFind!(r => r.itemId == 43_986),
             "Sartharion awarded the drake mount on a zero-drake kill");
     }
@@ -115,6 +116,7 @@ static if (isWotlk)
         raid.kill(dragon);
         assert(raid.runUntil(() => raid.ask(state) == EncounterState.done && raid.completedEncounters() & 8, 3.seconds),
             raid.savedData());
+        assert(raid.earned(2052) && raid.earned(2053) && raid.earned(2054), "three drakes earned no Twilight Zone");
         assert(dragon.loot !is null && dragon.loot.items.canFind!(r => r.itemId == 43_954),
             format!"the 25-player mount was absent. Boss %s, loot table %s, condition %s, items %s."(
                 dragon.template_.entry, dragon.template_.lootId, raid.ask(tier),

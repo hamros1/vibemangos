@@ -139,6 +139,8 @@ interface InstanceHost
     bool hostGameEventActive(uint event);
     uint hostMinuteOfDay();
     EntityRef hostOwnerOf(EntityRef creature);
+    EntityRef hostVehicleOf(EntityRef rider);
+    int hostResistance(EntityRef who, uint school);
     ActionResult hostKeepLoaded(EntityRef creature, bool on);
 }
 
@@ -570,6 +572,10 @@ struct InstanceContext
     @property uint minuteOfDay() { return host.hostMinuteOfDay(); }
     /// Who owns or controls a creature of the copy (the player possessing a demon); nothing if none or not here.
     EntityRef ownerOf(EntityRef creature) { return host.hostOwnerOf(creature); }
+    /// The vehicle `rider` sits in; nothing if none.
+    EntityRef vehicleOf(EntityRef rider) { return host.hostVehicleOf(rider); }
+    /// The resistance of a creature or player to school `school` (an index; 0 is armor).
+    int resistance(EntityRef who, uint school) { return host.hostResistance(who, school); }
     /// A creature keeps its cell loaded with no player near (`SetActiveObjectState`: Bash'ir's apprentice, whose
     /// outpost the Skyguard leave from).
     ActionResult keepLoaded(EntityRef creature, bool on) { return host.hostKeepLoaded(creature, on); }

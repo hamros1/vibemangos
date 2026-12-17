@@ -7,7 +7,7 @@ import dmangos.scripting.encounter : retry;
 
 static if (isWotlk)
 {
-    import dmangos.content.trialofcrusader : trialMode, trialState;
+    import dmangos.content.trialofcrusader : mistressesLeft, trialMode, trialState;
 
     private enum uint jaraxxus = 34_780, volcano = 34_813, portal = 34_825, flame = 34_784;
     private enum uint infernal = 34_815, mistress = 34_826, inferno = 66_242;
@@ -125,7 +125,15 @@ static if (isWotlk)
                 foreach (add; nearby[0 .. me.creaturesNearby(entry, 150, nearby[])])
                     me.despawn(add);
         }
-        void on(ref CreatureContext me, const ref Died e) { clean(me); }
+        void on(ref CreatureContext me, const ref Died e)
+        {
+            EntityRef[25] nearby;
+            int left;
+            foreach (add; nearby[0 .. me.creaturesNearby(mistress, 150, nearby[])])
+                left += me.alive(add);
+            me.signalDungeon(mistressesLeft, left);
+            clean(me);
+        }
         void on(ref CreatureContext me, const ref Reset e) { clean(me); }
         void on(ref CreatureContext me, const ref Unsummoned e) { clean(me); }
     }

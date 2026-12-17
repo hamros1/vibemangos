@@ -127,6 +127,10 @@ static import dmangos.content.ruinsofahnqiraj;
 static import dmangos.content.templeofahnqiraj;
 static import dmangos.content.templeofahnqiraj_ouro;
 static import dmangos.content.naxxramas;
+static import dmangos.content.naxxramas_feats;
+static import dmangos.content.raidfeats;
+static import dmangos.content.ulduarfeats;
+static import dmangos.content.icecrownfeats;
 static import dmangos.content.naxxramas_quarters;
 static import dmangos.content.naxxramas_frostwyrm;
 static import dmangos.content.icecrown;
@@ -161,6 +165,7 @@ static import dmangos.content.ulduardeconstructor;
 static import dmangos.content.ulduarkologarn;
 static import dmangos.content.ulduarassembly;
 static import dmangos.content.ulduarauriaya;
+static import dmangos.content.ulduartrash;
 static import dmangos.content.ulduarhodir;
 static import dmangos.content.ulduarthorim;
 static import dmangos.content.ulduarfreya;
@@ -390,6 +395,8 @@ alias scriptModules = AliasSeq!(tbcInstances, holidays, dmangos.content.scourgei
     dmangos.content.moltencore, dmangos.content.onyxia, dmangos.content.zulgurub, dmangos.content.blackwinglair,
     dmangos.content.ruinsofahnqiraj, dmangos.content.templeofahnqiraj,
     dmangos.content.templeofahnqiraj_ouro, dmangos.content.naxxramas,
+    dmangos.content.naxxramas_feats, dmangos.content.raidfeats, dmangos.content.ulduarfeats,
+    dmangos.content.icecrownfeats,
     dmangos.content.naxxramas_quarters, dmangos.content.naxxramas_frostwyrm, dmangos.content.icecrown,
     dmangos.content.icecrowndeathwhisper, dmangos.content.icecrowncannons, dmangos.content.icecrowngunship,
     dmangos.content.icecrownsaurfang, dmangos.content.icecrownplagueworks, dmangos.content.icecrownfestergut,
@@ -401,7 +408,7 @@ alias scriptModules = AliasSeq!(tbcInstances, holidays, dmangos.content.scourgei
     dmangos.content.icecrownshadowmourne, dmangos.content.icecrowntrash, dmangos.content.rubysanctuminfernos,
     dmangos.content.ulduar, dmangos.content.ulduarleviathan, dmangos.content.ulduarignis,
     dmangos.content.ulduarrazorscale, dmangos.content.ulduardeconstructor, dmangos.content.ulduarkologarn,
-    dmangos.content.ulduarassembly, dmangos.content.ulduarauriaya,
+    dmangos.content.ulduarassembly, dmangos.content.ulduarauriaya, dmangos.content.ulduartrash,
     dmangos.content.ulduarhodir, dmangos.content.ulduarthorim, dmangos.content.ulduarfreya,
     dmangos.content.ulduarmimiron, dmangos.content.ulduarvezax, dmangos.content.ulduarkeepers,
     dmangos.content.ulduaryogg, dmangos.content.ulduaralgalon, dmangos.content.ulduardescent,

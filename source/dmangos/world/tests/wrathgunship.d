@@ -101,6 +101,7 @@ static if (isWotlk)
             raid.kill(hull);
             raid.run(200.msecs);
             assert(raid.ask(gunship) == EncounterState.done, "destroying the enemy ship did not finish the encounter");
+            assert(raid.earned(4536), "nobody left the ship: I'm on a Boat");
             raid.run(5.seconds);
             client.write(Opcode.MSG_MOVE_TELEPORT_ACK, ClientTeleportAck(raid.hero().guid, 0, 0));
             assert(raid.runUntil(() => raid.ask(arrived) == 1, 45.seconds), "the friendly ship did not reach the Rise");
@@ -139,6 +140,7 @@ static if (isWotlk)
             raid.kill(boss);
             raid.run(200.msecs);
             assert(raid.ask(tag!"icecrown.saurfang") == EncounterState.done && raid.doorOpen(201_825));
+            assert(raid.earned(4537), "I've Gone and Made a Mess is not earned");
             assert(raid.objects(cache).length == 1 && !raid.all(beast).length, "Saurfang's loot or cleanup failed");
         }
     }

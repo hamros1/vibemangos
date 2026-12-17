@@ -45,6 +45,7 @@ static if (isWotlk)
     private enum uint diminishPower = 64_145, crush = 64_146, focusedAnger = 57_688;
     private enum uint empowered = 64_161, empoweredStacks = 65_294, weakened = 64_162, drainLife = 64_159;
     private enum uint voice = 33_280; // what he whispers comes from everywhere
+    package enum uint illusionRoom = 63_988; // on whoever is in one of the visions
     private enum uint shadowBeacon = 64_465, empoweringShadows = 64_468;
     private enum uint[3] visionPortal = [63_989, 63_997, 63_998];
     private immutable Location chamber = Location(1980.14f, -25.7438f, 329.396f);
@@ -785,6 +786,7 @@ static if (isWotlk)
             {
                 me.signalDungeon(visionEntered);
                 me.castAs(e.player, visionPortal[room], e.player, triggered: true);
+                me.castAs(e.player, illusionRoom, e.player, triggered: true);
                 me.despawn(1);
             }
         }
@@ -842,6 +844,7 @@ static if (isWotlk)
                     me.castSpell(insane, player, triggered: true);
                 }
                 me.teleport(player, exit);
+                me.removeAura(player, illusionRoom);
             }
         }
 

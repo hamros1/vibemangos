@@ -7,6 +7,8 @@ import dmangos.scripting.encounter : between, retry, where;
 
 static if (isWotlk)
 {
+    import dmangos.content.icecrownfeats : CitadelFeat;
+    import dmangos.content.raidfeats : featMark;
     import dmangos.content.icecrown : deathwhisperIntro, deathwhisperState, marrowgarState, raidMode;
     import dmangos.content.icecrownweeklies : Deprogramming;
 
@@ -276,6 +278,22 @@ static if (isWotlk)
                 me.despawn(summon);
         }
 
+        /// How many of the six sorts of cultist stand with her ("at least five different types of Cultists").
+        private size_t cultistKinds(ref CreatureContext me)
+        {
+            static immutable uint[4][6] forms = [fanatics, adherents, deformedFanatics, empoweredAdherents,
+                reanimatedFanatics, reanimatedAdherents];
+            size_t kinds;
+            foreach (form; forms)
+                foreach (cultist; summons)
+                    if (me.alive(cultist) && me.entryOf(cultist) == form[mode])
+                    {
+                        ++kinds;
+                        break;
+                    }
+            return kinds;
+        }
+
         void on(ref CreatureContext me, const ref Reset e)
         {
             endFight(me);
@@ -289,6 +307,8 @@ static if (isWotlk)
 
         void on(ref CreatureContext me, const ref Died e)
         {
+            if (cultistKinds(me) >= 5)
+                me.signalDungeon(featMark, CitadelFeat.fullHouse);
             endFight(me);
             rescue.finish(me);
             me.sayText(38_125);

@@ -6,6 +6,8 @@ import dmangos.scripting;
 
 static if (isWotlk)
 {
+    import dmangos.content.raidfeats : featMark;
+    import dmangos.content.ulduarfeats : UlduarFeat;
     import dmangos.content.ulduar : raidMode, leviathanState;
 
     package enum uint razorscaleEntry = 33_186;
@@ -302,6 +304,7 @@ static if (isWotlk)
             me.combatMovement(on: false);
             me.moveNow(flight, 2); // (out of reach of swords, not of arrows)
             me.signalDungeon(buildHarpoons);
+            me.signalDungeon(featMark, UlduarFeat.flewAgain);
             steps.every(Step.fireball, 3.seconds);
             steps.every(Step.flame, 9.seconds, 12.seconds);
             steps.every(Step.reinforcements, 1.seconds, 20.seconds);

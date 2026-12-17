@@ -232,6 +232,7 @@ static if (isWotlk)
         static immutable Ability[] abilities = [
             { label: "aura", spell: 71_736, aim: Aim.self, first: span(500), triggered: true },
             { label: "strike", spell: 70_437, first: span(5000), every: span(5000, 9000) },
+            { label: "mirror", spell: 70_450, first: span(8000, 13_000), every: span(8000, 14_000) },
         ];
         Abilities!abilities casts;
 

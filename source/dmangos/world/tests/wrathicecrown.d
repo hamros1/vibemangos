@@ -86,6 +86,8 @@ static if (isWotlk)
             raid.kill(boss);
             raid.run(800.msecs);
             assert(raid.ask(tag!"icecrown.marrowgar") == EncounterState.done);
+            if (mode != 3) // (nobody breaks the spikes of the long fight)
+                assert(raid.earned(mode & 1 ? 4610 : 4534), "all were freed in time, and Boned is not earned");
             assert(raid.doorOpen(entrance) && raid.doorOpen(passageWest) && raid.doorOpen(passageEast));
         }
     }

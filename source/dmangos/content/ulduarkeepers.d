@@ -11,7 +11,7 @@ static if (isWotlk)
         thorimHard,
         thorimLever, thorimFaction;
     import dmangos.content.ulduarfreya : freyaEntry, freyaState, killedElders, freyaHard, elders;
-    import dmangos.content.ulduarmimiron : mimironEntry, mimironState, mimironHard;
+    import dmangos.content.ulduarmimiron : baseEntry, mimironEntry, mimironState, mimironHard;
     import dmangos.content.ulduarvezax : keepersFreed;
 
     private enum uint keeperGate = 194_255, firstCorridorDoor = 194_557, secondCorridorDoor = 194_558;
@@ -19,6 +19,7 @@ static if (isWotlk)
     private enum uint lever = 194_264, emergencyButton = 194_739;
     private enum uint[4] keeperEntries = [hodirEntry, thorimEntry, freyaEntry, mimironEntry];
     private enum uint[4] keeperBits = [7, 8, 9, 10];
+    private enum uint[3] keeperCredits = [64_899, 64_985, 65_074]; // Mimiron's is the death of his Leviathan
     private enum Tag[4] states = [hodirState, thorimState, freyaState, mimironState];
     private enum Tag[4] hardModes = [hodirRare, thorimHard, freyaHard, mimironHard];
     private enum uint[4] winterCaches = [194_307, 194_308, 194_200, 194_201];
@@ -160,6 +161,10 @@ static if (isWotlk)
                 award(copy, i, copy.difficulty & 1);
                 copy.completeEncounter(cast(ubyte)keeperBits[i]);
                 copy.bindPlayers();
+                if (i < keeperCredits.length)
+                    copy.creditSpell(keeperCredits[i], keepers[i]);
+                else
+                    defeatMachine(copy);
             }
             else if (i == 1 && state == EncounterState.notStarted)
             {
@@ -169,6 +174,15 @@ static if (isWotlk)
                 copy.respawnKilled(giantEntry);
             }
             updateDoors(copy);
+        }
+
+        /// Mimiron lives on: the wreck of his Leviathan Mk II is the kill.
+        private void defeatMachine(ref InstanceContext copy)
+        {
+            Location at;
+            EntityRef[1] machine;
+            if (copy.locationOf(keepers[3], at) && copy.creaturesNear(at, baseEntry, 150, machine[]))
+                copy.defeatCreature(machine[0], copy.anyPlayer());
         }
 
         private void updateDoors(ref InstanceContext copy)

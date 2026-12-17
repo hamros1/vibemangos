@@ -865,8 +865,8 @@ struct Razuvious
     // own timers: keep the active strike and shout timers in existing creature handoff state.
     static immutable uint[4] aggroLines = [13_075, 13_076, 13_078, 13_080];
     enum uint slayLine = 13_081, deathLine = 13_079;
-    enum : uint { unbalancingStrike = 26_613, disruptingShout = 29_107, hopeless = 29_125 }
-    enum Step : ubyte { strike, shout }
+    enum : uint { unbalancingStrike = 26_613, disruptingShout = 29_107, hopeless = 29_125, jaggedKnife = 55_550 }
+    enum Step : ubyte { strike, shout, knife }
     Schedule!Step steps;
     @appended EntityRef[4] understudies;
     static immutable Location[4] understudyPlaces = [Location(2757.48f, -3111.52f, 267.768f, 3.927f),
@@ -901,6 +901,8 @@ struct Razuvious
     {
         steps.after(Step.strike, 30.seconds);
         steps.after(Step.shout, 15.seconds);
+        static if (isWotlk)
+            steps.after(Step.knife, 10.seconds);
     }
 
     void died(ref CreatureContext me)
@@ -918,6 +920,11 @@ struct Razuvious
         case Step.shout:
             steps.after(step, me.castSelf(naxxRaidSpell(me, disruptingShout, 55_543)) == ActionResult.ok
                 ? 25.seconds : retry);
+            break;
+        case Step.knife:
+            if (const target = me.selectTarget(Pick.random, PickFilter.player))
+                me.castSpell(jaggedKnife, target);
+            steps.after(step, between(me, 10_000, 15_000));
             break;
         }
     }
@@ -1140,15 +1147,35 @@ unittest
     }
 }
 
+static if (isWotlk)
+{
+    /// A horseman's corner, and for the two who cast from theirs the bolt, the spell on the whole room when nobody is
+    /// near enough for it, and its words.
+    private struct HorsemanCorner
+    {
+        uint entry;
+        Location at;
+        uint bolt, bolt25, punishment, punishmentLine;
+    }
+
+    private immutable HorsemanCorner[4] horsemanCorners = [
+        HorsemanCorner(npcBaronRivendare, Location(2584.3f, -2971.9f, 241.35f, 2.8f)),
+        HorsemanCorner(npcThane, Location(2542.7f, -3014.1f, 241.35f, 1.7f)),
+        HorsemanCorner(npcBlaumeux, Location(2468.3f, -2947.5f, 241.28f, 0.1f), 57_374, 57_464, 57_381, 33_087),
+        HorsemanCorner(npcZeliek, Location(2517.6f, -2897.2f, 241.28f, 4.9f), 57_376, 57_465, 57_377, 33_088),
+    ];
+}
+
 /**
  * What the Four Horsemen share: their mark every twelve seconds, their special every twelve, shield walls
- * at 50% and 20%; each that dies leaves its spirit; the four dead are the encounter.
+ * at 50% and 20%; each that dies leaves its spirit; the four dead are the encounter. In Wrath's raid each first
+ * runs to a corner of the room: Rivendare and Korth'azz fight on from there, Blaumeux and Zeliek stay and cast.
  */
 private mixin template Horseman(uint mark, uint special, uint spirit, uint aggro, uint specialLine, uint slay,
     uint death, uint special25 = special)
 {
     enum uint shieldWall = 29_061;
-    enum Step : ubyte { mark, special, enrage }
+    enum Step : ubyte { mark, special, enrage, settle, bolt }
     Schedule!Step steps;
     ubyte walls;
 
@@ -1165,6 +1192,68 @@ private mixin template Horseman(uint mark, uint special, uint spirit, uint aggro
             EntityRef[1] h;
             if (other != me.self.entry && me.creaturesNearby(other, 200, h[]))
                 me.attack(h[0], e.enemy);
+        }
+        static if (isWotlk)
+        {
+            me.combatMovement(on: false);
+            me.melee(on: false);
+            me.moveNow(corner(me).at, 1);
+            steps.after(Step.settle, 15.seconds); // (should something hold it up on the way)
+        }
+    }
+
+    static if (isWotlk)
+    {
+        private ref immutable(HorsemanCorner) corner(ref CreatureContext me)
+        {
+            foreach (ref one; horsemanCorners)
+                if (one.entry == me.self.entry)
+                    return one;
+            return horsemanCorners[0];
+        }
+
+        /// In its corner: the fight begins there.
+        private void settle(ref CreatureContext me)
+        {
+            steps.cancel(Step.settle);
+            if (corner(me).bolt)
+            {
+                steps.after(Step.bolt, 1.msecs);
+                return;
+            }
+            me.melee(on: true);
+            me.combatMovement(on: true);
+            if (const target = me.selectTarget(Pick.nearest, PickFilter.player))
+                me.attack(target);
+        }
+
+        /// A bolt at the nearest player within 45 yards; with nobody there, the whole room is punished.
+        private void shoot(ref CreatureContext me)
+        {
+            const at = corner(me);
+            const target = me.selectTarget(Pick.nearest, PickFilter.player);
+            if (target && me.distanceTo(target) <= 45)
+                me.castSpell(naxxRaidSpell(me, at.bolt, at.bolt25), target);
+            else if (me.castSelf(at.punishment) == ActionResult.ok)
+                me.sayText(at.punishmentLine);
+        }
+
+        /// Whom the special strikes: Rivendare his victim, Zeliek the nearest, the others anyone in their reach.
+        private EntityRef specialTarget(ref CreatureContext me)
+        {
+            if (me.self.entry == npcBaronRivendare)
+                return me.victim;
+            if (me.self.entry == npcZeliek)
+                return me.selectTarget(Pick.nearest, PickFilter.player);
+            EntityRef[25] near;
+            const count = me.playersNear(me.self.entry == npcThane ? 20 : 45, near[]);
+            return count ? near[me.random(cast(uint) count)] : EntityRef.init;
+        }
+
+        void on(ref CreatureContext me, const ref MovementDone e)
+        {
+            if (e.point == 1 && steps.pending(Step.settle))
+                settle(me);
         }
     }
 
@@ -1190,7 +1279,10 @@ private mixin template Horseman(uint mark, uint special, uint spirit, uint aggro
             steps.after(step, me.castSelf(mark) == ActionResult.ok ? (isWotlk ? 15 : 12).seconds : retry);
             break;
         case Step.special:
-            const target = me.selectTarget(Pick.random, PickFilter.player);
+            static if (isWotlk)
+                const target = me.casting ? EntityRef.init : specialTarget(me);
+            else
+                const target = me.selectTarget(Pick.random, PickFilter.player);
             if (target && me.castSpell(naxxRaidSpell(me, special, special25), target) == ActionResult.ok)
             {
                 if (me.random(10) == 0)
@@ -1203,6 +1295,18 @@ private mixin template Horseman(uint mark, uint special, uint spirit, uint aggro
         case Step.enrage:
             me.castSelf(26_662, triggered: true); // berserk
             break;
+        case Step.settle:
+            static if (isWotlk)
+                settle(me);
+            break;
+        case Step.bolt:
+            static if (isWotlk)
+            {
+                if (!me.casting)
+                    shoot(me);
+                steps.after(step, 500.msecs);
+            }
+            break;
         }
     }
 
@@ -1210,6 +1314,11 @@ private mixin template Horseman(uint mark, uint special, uint spirit, uint aggro
     {
         steps.clear();
         walls = 0;
+        static if (isWotlk)
+        {
+            me.melee(on: true);
+            me.combatMovement(on: true);
+        }
         me.signalDungeon(NaxxEncounter.fourHorsemen, EncounterState.failed);
     }
 
@@ -1761,7 +1870,7 @@ private mixin template ThaddiusAdd(uint other, uint warstompOrPull, uint aggro, 
 @creature("boss_stalagg")
 struct Stalagg
 {
-    mixin ThaddiusAdd!(npcFeugen, 28_134, 13_083, 13_085, 13_084) add;
+    mixin ThaddiusAdd!(npcFeugen, isWotlk ? 54_529 : 28_134, 13_083, 13_085, 13_084) add;
     alias steps = add.steps;
     alias on = add.on;
 }

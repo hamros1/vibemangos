@@ -7,6 +7,8 @@ import dmangos.scripting.encounter : between, retry;
 
 static if (isWotlk)
 {
+    import dmangos.content.icecrownfeats : CitadelFeat;
+    import dmangos.content.raidfeats : featMark;
     import dmangos.content.icecrown : raidMode;
     import dmangos.content.icecrownsvalna : svalnaState;
 
@@ -382,6 +384,8 @@ static if (isWotlk)
     @creature("npc_wrath_dreamwalker_side_portal")
     struct DreamPortal
     {
+        bool used;
+
         void on(ref CreatureContext me, const ref Spawned e)
         {
             switch (me.self.entry)
@@ -408,9 +412,18 @@ static if (isWotlk)
         {
             if (e.id == tag!"icecrown.dream_used_portal")
             {
+                used = true;
                 me.npcFlags(0);
                 me.despawn();
             }
+        }
+
+        /// "Enter every portal spawned by Valithria": one that closes unused.
+        void on(ref CreatureContext me, const ref Unsummoned e)
+        {
+            if (!used && (me.self.entry == portalGreen || me.self.entry == portalRed)
+                && me.askDungeon(dreamwalkerState) == EncounterState.inProgress)
+                me.signalDungeon(featMark, CitadelFeat.missedPortal);
         }
     }
 

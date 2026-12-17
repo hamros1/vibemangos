@@ -436,6 +436,8 @@ final class Achievements
 
         if (!loaded)
             return;
+        if (auto map = holder.currentMap)
+            heroic = (map.difficulty & 1) != 0; // (a heroic raid of 10 players is of the 10-player category)
         bool[uint] touched;
         foreach (c; index.byType.get(CriteriaType.killCreature, null))
         {

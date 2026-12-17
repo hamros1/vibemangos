@@ -810,6 +810,15 @@ final class Scene
         listen();
     }
 
+    static if (imported!"dmangos.clientversion".isWotlk)
+    {
+        /// Whether character `k` has earned an achievement.
+        bool earned(uint achievement, size_t k = 0)
+        {
+            return heroes[k].session.character.achievements.has(achievement);
+        }
+    }
+
     /// What the copy's script answers when asked `id` (its `GetData`); int.min without a script.
     int ask(uint id)
     {

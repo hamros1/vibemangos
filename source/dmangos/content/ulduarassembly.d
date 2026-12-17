@@ -13,11 +13,12 @@ static if (isWotlk)
     package enum uint[3] assemblyMembers = [32_867, 32_927, 32_857];
     package enum Tag assemblyState = tag!"ulduar.assembly", assemblySurvivors = tag!"ulduar.assembly_survivors";
     private enum ubyte assemblyEncounterBit = 4;
+    private enum uint assemblyCredit = 65_195;
     private enum Tag joinAssembly = tag!"ulduar.assembly_join", inspectPower = tag!"ulduar.assembly_supercharge",
         assemblyWipe = tag!"ulduar.assembly_reset", assemblyFallen = tag!"ulduar.assembly_fallen",
         assemblyPlayerDied = tag!"ulduar.assembly_player_died";
     private enum uint powerRune = 33_705, lightningElemental = 32_958, summoningRune = 33_051;
-    private enum uint supercharge = 61_920, berserk = 26_662, highVoltage = 61_890;
+    private enum uint supercharge = 61_920, berserk = 47_008, highVoltage = 61_890;
     private enum uint[2] fusionPunch = [61_903, 63_493], staticDisruption = [61_911, 63_495];
     private enum uint[2] overwhelmingPower = [64_637, 61_888], lightningWhirl = [61_915, 63_483];
     private enum uint[2] chainLightning = [61_879, 63_479], overload = [61_869, 63_481];
@@ -47,6 +48,7 @@ static if (isWotlk)
         private EncounterState fight;
         private ubyte defeated;
         private bool resetting;
+        package ubyte lastStanding = ubyte.max; /// which of the three outlived the others
 
         void restored(ref InstanceContext copy)
         {
@@ -73,6 +75,7 @@ static if (isWotlk)
 
         bool signaled(ref InstanceContext copy, const ref Signal e)
         {
+            import core.bitop : bsf, popcnt;
             import std.algorithm.searching : countUntil;
 
             const i = members[].countUntil(e.from);
@@ -93,10 +96,13 @@ static if (isWotlk)
                 if (fight != EncounterState.inProgress || defeated & (1u << i))
                     return true;
                 defeated |= cast(ubyte)(1u << i);
+                if (popcnt(defeated) == 2)
+                    lastStanding = cast(ubyte) bsf(0b111 & ~defeated);
                 if (defeated == 0b111)
                 {
                     fight = EncounterState.done;
                     copy.completeEncounter(assemblyEncounterBit);
+                    copy.creditSpell(assemblyCredit, e.from);
                     copy.bindPlayers();
                 }
                 else
@@ -115,6 +121,7 @@ static if (isWotlk)
                         else if (member && member != e.from)
                             copy.signal(member, assemblyWipe);
                     defeated = 0;
+                    lastStanding = ubyte.max;
                     resetting = false;
                     copy.checkpoint();
                 }
@@ -166,7 +173,7 @@ static if (isWotlk)
             me.signalDungeon(joinAssembly, cast(int) e.enemy.guid);
             me.zoneCombat();
             scheduleBase(me);
-            steps.after(Step.berserk, 600.seconds);
+            steps.after(Step.berserk, 900.seconds); // (as the client's 62535 counts them)
         }
 
         private void scheduleBase(ref CreatureContext me)

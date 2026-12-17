@@ -916,6 +916,8 @@ private:
             if (script !is null)
                 script.combatStarted(this, guid);
             raiseScript(EnteredCombat(EntityRef(guid)));
+            if (!inCombat_) // (its script sent it home: its pack would only pull it back)
+                return map.flushCreature(me);
             critterFleeAtAggro(who); // after its aggro hooks, which may cast (`casting`)
             if (lore !is null && me.instanceId) // its dungeon's script: an encounter may begin
                 lore.dungeonFight(me.instanceId, EntityRef(me.guid), EntityRef(guid));

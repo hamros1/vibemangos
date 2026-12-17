@@ -7,6 +7,7 @@ import dmangos.scripting.encounter : between, retry;
 
 static if (isWotlk)
 {
+    import dmangos.content.icecrownfeats : vampireMade;
     import dmangos.content.icecrown : raidMode;
     import dmangos.content.icecrowncouncil : councilState;
     import dmangos.content.icecrownshadowmourne : bloodQuest, creditInfusion, fedBlade, mirrorFell;
@@ -96,6 +97,7 @@ static if (isWotlk)
             if (e.id == addVampire && player && !vampires.canFind(player))
             {
                 vampires ~= player;
+                me.signalDungeon(vampireMade, cast(int) player.guid);
                 if (mode & 2)
                     me.castSelf(darkfallen, triggered: true);
             }

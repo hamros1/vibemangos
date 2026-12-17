@@ -56,7 +56,7 @@ static if (isWotlk)
         defeatBeasts(raid, announcer, mode);
         defeatJaraxxus(raid, announcer, mode);
         defeatChampions(raid, announcer, mode);
-        defeatTwins(raid, announcer);
+        defeatTwins(raid, announcer, mode);
         defeatAnubarak(raid, announcer, mode);
         assert(raid.completedEncounters() == 31, raid.savedData());
         raid.reload();
@@ -239,12 +239,13 @@ static if (isWotlk)
         assert(raid.runUntil(() => raid.ask(activeRound) == 3 && raid.objects(cache[mode]).length == 1, 3.seconds),
             "the champions did not release their cache. " ~ raid.savedData());
         assert(raid.completedEncounters() == 7);
+        assert(raid.earned(mode & 1 ? 3814 : 3798), "the champions fell within a minute: Resilience Will Fix It");
         openChest(raid, raid.objects(cache[mode])[0]);
         raid.reload();
         assert(raid.ask(activeRound) == 3 && raid.completedEncounters() == 7, raid.savedData());
     }
 
-    private void defeatTwins(Scene raid, uint announcer)
+    private void defeatTwins(Scene raid, uint announcer, ubyte mode)
     {
         startRound(raid, announcer);
         assert(raid.runUntil(() => raid.find(fjola) && raid.find(eydis) && raid.find(lightSource), 35.seconds), raid.seen());
@@ -264,6 +265,8 @@ static if (isWotlk)
         assert(raid.healthOf(dark) < 75, "the twins did not share damage");
         raid.kill(light);
         assert(raid.runUntil(() => raid.ask(activeRound) == 4 && raid.find(eydis) is null, 2.seconds), raid.savedData());
+        assert(raid.earned(mode & 1 ? 3815 : 3799), "both twins fell within three minutes: Salt and Pepper");
+        assert(light.loot is null || dark.loot is null, "both twins can be looted");
         assert(raid.completedEncounters() == 15 && raid.hero(0).auras.find(lightEssence) is null);
     }
 
@@ -295,6 +298,8 @@ static if (isWotlk)
         raid.run(400.msecs);
         if (mode & 2)
         {
+            assert(raid.earned(mode & 1 ? 3818 : 3809) && !raid.earned(mode & 1 ? 3819 : 3810),
+                "49 attempts left are A Tribute to Mad Skill");
             auto trophies = raid.objects((mode & 1) ? 195_670 : 195_666);
             assert(trophies.length == 1, "49 attempts yielded the wrong tribute chest");
             openChest(raid, trophies[0]);

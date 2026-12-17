@@ -6,7 +6,7 @@ import dmangos.scripting;
 
 static if (isWotlk)
 {
-    import dmangos.content.trialofcrusader : championKilled, championWon, trialMode, trialState, trialTeam;
+    import dmangos.content.trialofcrusader : championFell, championKilled, championWon, trialMode, trialState, trialTeam;
 
     private enum uint controllerEntry = 34_781;
     private enum uint felhunter = 35_465, cat = 35_610;
@@ -47,6 +47,72 @@ static if (isWotlk)
         ChampionClass(34_456, 34_471, 66_003, 66_005, 66_008, 66_006, 66_011),
     ];
 
+    /// Whom a champion's further spell is for.
+    private enum Aim : ubyte { self, victim, raider, hurtAlly, /** himself, with an enemy at his side */ crowded }
+
+    private struct Extra
+    {
+        Class role;
+        uint spell;
+        Aim aim;
+        ubyte least, most; /// seconds between two
+    }
+
+    /// The rest of each class's spells, each in its own time.
+    private immutable Extra[] extras = [
+        Extra(Class.restorationDruid, 66_067, Aim.hurtAlly, 8, 15),  // Regrowth
+        Extra(Class.restorationDruid, 66_086, Aim.self, 60, 120),    // Tranquility
+        Extra(Class.restorationDruid, 66_068, Aim.hurtAlly, 25, 35), // Thorns
+        Extra(Class.restorationShaman, 66_056, Aim.hurtAlly, 15, 35), // Cleanse Spirit
+        Extra(Class.holyPaladin, 66_115, Aim.hurtAlly, 15, 35),      // Hand of Freedom
+        Extra(Class.holyPaladin, 66_116, Aim.hurtAlly, 10, 30),      // Cleanse
+        Extra(Class.holyPaladin, 66_114, Aim.hurtAlly, 10, 15),      // Holy Shock
+        Extra(Class.disciplinePriest, 65_546, Aim.raider, 10, 20),   // Dispel Magic
+        Extra(Class.disciplinePriest, 66_097, Aim.hurtAlly, 10, 20), // Penance
+        Extra(Class.shadowPriest, 65_488, Aim.victim, 8, 14),        // Mind Flay
+        Extra(Class.shadowPriest, 65_545, Aim.victim, 120, 130),     // Psychic Horror
+        Extra(Class.shadowPriest, 65_543, Aim.crowded, 30, 40),      // Psychic Scream
+        Extra(Class.shadowPriest, 65_546, Aim.raider, 10, 20),       // Dispel Magic
+        Extra(Class.warlock, 65_814, Aim.raider, 20, 35),            // Curse of Agony
+        Extra(Class.warlock, 65_815, Aim.raider, 20, 35),            // Curse of Exhaustion
+        Extra(Class.warlock, 65_819, Aim.victim, 10, 25),            // Searing Pain
+        Extra(Class.mage, 65_799, Aim.victim, 5, 7),                 // Arcane Barrage
+        Extra(Class.mage, 65_800, Aim.crowded, 10, 30),              // Arcane Explosion
+        Extra(Class.mage, 65_792, Aim.crowded, 25, 30),              // Frost Nova
+        Extra(Class.mage, 65_793, Aim.crowded, 15, 30),              // Blink
+        Extra(Class.hunter, 65_869, Aim.crowded, 30, 35),            // Disengage
+        Extra(Class.hunter, 65_880, Aim.crowded, 30, 35),            // Frost Trap
+        Extra(Class.balanceDruid, 65_856, Aim.victim, 15, 30),       // Moonfire
+        Extra(Class.balanceDruid, 65_855, Aim.victim, 15, 25),       // Insect Swarm
+        Extra(Class.balanceDruid, 65_863, Aim.victim, 30, 40),       // Faerie Fire
+        Extra(Class.balanceDruid, 65_861, Aim.victim, 180, 190),     // Force of Nature
+        Extra(Class.warrior, 65_936, Aim.victim, 5, 8),              // Sunder Armor
+        Extra(Class.warrior, 68_764, Aim.victim, 10, 20),            // Charge
+        Extra(Class.warrior, 65_930, Aim.victim, 120, 130),          // Intimidating Shout
+        Extra(Class.deathKnight, 66_020, Aim.victim, 15, 25),        // Chains of Ice
+        Extra(Class.deathKnight, 66_019, Aim.victim, 8, 15),         // Death Coil
+        Extra(Class.rogue, 65_955, Aim.crowded, 10, 20),             // Fan of Knives
+        Extra(Class.rogue, 66_178, Aim.raider, 30, 40),              // Shadowstep
+        Extra(Class.rogue, 65_956, Aim.self, 120, 130),              // Blade Flurry
+        Extra(Class.enhancementShaman, 65_976, Aim.victim, 20, 60),  // Windfury
+        Extra(Class.retributionPaladin, 66_007, Aim.victim, 40, 50), // Hammer of Justice
+    ];
+
+    private immutable(Extra)* extraOf(Class role, size_t nth)
+    {
+        foreach (ref one; extras)
+            if (one.role == role && nth-- == 0)
+                return &one;
+        return null;
+    }
+
+    unittest
+    {
+        // The champion's step list has room for four of them.
+        foreach (role; 0 .. roles.length)
+            assert(extraOf(cast(Class) role, 0) !is null && extraOf(cast(Class) role, 4) is null);
+    }
+
     @creature("npc_wrath_champions_controller")
     struct ChampionController
     {
@@ -71,6 +137,7 @@ static if (isWotlk)
                 if (member == e.from)
                 {
                     member = EntityRef.init;
+                    me.signalDungeon(championFell);
                     if (--remaining == 0)
                     {
                         me.signalDungeon(championWon);
@@ -145,7 +212,7 @@ static if (isWotlk)
         "boss_wrath_trial_champion_enhancement_shaman", "boss_wrath_trial_champion_retribution_paladin")
     struct Champion
     {
-        enum Step : ubyte { primary, alternate, control, aid, focus, trinket, frenzy }
+        enum Step : ubyte { primary, alternate, control, aid, focus, trinket, frenzy, extra0, extra1, extra2, extra3 }
         Schedule!Step steps;
         Class role;
         EntityRef captain, pet;
@@ -189,6 +256,9 @@ static if (isWotlk)
             steps.every(Step.focus, 6.seconds, 7.seconds);
             if (role == Class.restorationShaman || role == Class.enhancementShaman)
                 steps.after(Step.frenzy, 25.seconds + me.random(11).seconds);
+            static foreach (nth; 0 .. 4)
+                if (const extra = extraOf(role, nth))
+                    steps.after(cast(Step)(Step.extra0 + nth), (4 + me.random(extra.least)).seconds);
             if (me.askDungeon(trialMode) & 2)
             {
                 me.tauntImmunity(on: true);
@@ -228,7 +298,35 @@ static if (isWotlk)
             case Step.focus: focus(me); break;
             case Step.trinket: me.castSelf(65_547, triggered: true); break;
             case Step.frenzy: me.castSelf(row.alliance == me.self.entry ? heroism : bloodlust); break;
+            case Step.extra0, Step.extra1, Step.extra2, Step.extra3:
+                if (const extra = extraOf(role, step - Step.extra0))
+                {
+                    const cast_ = castExtra(me, *extra);
+                    steps.after(step, cast_ ? (extra.least + me.random(extra.most - extra.least + 1)).seconds
+                        : 2.seconds);
+                }
+                break;
             }
+        }
+
+        private bool castExtra(ref CreatureContext me, const ref Extra extra)
+        {
+            if (me.casting)
+                return false;
+            EntityRef target;
+            final switch (extra.aim)
+            {
+            case Aim.self: target = me.self; break;
+            case Aim.victim: target = me.victim; break;
+            case Aim.raider: target = me.selectTarget(Pick.random, PickFilter.player); break;
+            case Aim.hurtAlly: target = injuredAlly(me); break;
+            case Aim.crowded:
+                EntityRef[1] close;
+                if (me.playersNear(8, close[]))
+                    target = me.self;
+                break;
+            }
+            return target && me.castSpell(extra.spell, target) == ActionResult.ok;
         }
 
         void on(ref CreatureContext me, const ref KilledUnit e)

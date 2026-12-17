@@ -6,6 +6,8 @@ import dmangos.scripting;
 
 static if (isWotlk)
 {
+    import dmangos.content.icecrownfeats : CitadelFeat;
+    import dmangos.content.raidfeats : featMark;
     import dmangos.content.icecrown : raidMode;
 
     package enum Tag assigned = tag!"icecrown.throne_add_target";
@@ -235,6 +237,8 @@ static if (isWotlk)
             {
                 exploding = true;
                 me.castSelf(spiritBlast, triggered: true);
+                if (me.self.entry != 39_190) // (a Wicked Spirit, inside Frostmourne)
+                    me.signalDungeon(featMark, CitadelFeat.spiritBurst);
                 me.despawn(500);
             }
             else

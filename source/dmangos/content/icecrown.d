@@ -11,6 +11,8 @@ static if (isWotlk)
     package import dmangos.content.icecrowngunship : gunshipState;
     import dmangos.content.icecrowngunship : GunshipBattle, GunshipStep, gunshipDocked, gunshipFreeze, gunshipLaunch,
         gunshipOffering;
+    import dmangos.content.icecrownfeats : CitadelFeat, CitadelFeats, gunshipCredit;
+    import dmangos.content.raidfeats : featMark;
     import dmangos.content.icecrownplagueworks : Plagueworks, PlagueStep;
     import dmangos.content.icecrowncrimsonhall : CrimsonHall;
     import dmangos.content.icecrownweeklies : essenceCondition, ExecutionStep;
@@ -84,6 +86,7 @@ static if (isWotlk)
         @transient EntityRef spirePad;
         @transient EntityRef[] jetTraps;
         @transient bool jetsStarted;
+        @transient CitadelFeats feats;
 
         void on(ref InstanceContext copy, const ref Restored e)
         {
@@ -179,6 +182,9 @@ static if (isWotlk)
                 gunshipDefeated = true;
                 copy.completeEncounter(gunshipEncounterBit);
                 copy.bindPlayers();
+                if (gunship.boardedTooOften)
+                    feats.boardedTooOften();
+                copy.creditSpell(gunshipCredit, e.creature);
             }
         }
 
@@ -201,6 +207,8 @@ static if (isWotlk)
         {
             if (e.id == essenceCondition)
                 copy.answer(frostwing.spiritSaved);
+            else
+                feats.judge(copy, e);
         }
 
         void on(ref InstanceContext copy, const ref ObjectLoaded e)
@@ -258,6 +266,7 @@ static if (isWotlk)
 
         void on(ref InstanceContext copy, const ref Signal e)
         {
+            feats.signaled(copy, e);
             if (e.id == frostwingStart && !saurfangDefeated)
                 return;
             if (plagueworks.signaled(copy, e, plagueValves, plagueSteps)
@@ -743,7 +752,7 @@ static if (isWotlk)
     @creature("npc_wrath_bone_spike")
     struct BoneSpike
     {
-        enum Step : ubyte { check }
+        enum Step : ubyte { check, tooLong }
         Schedule!Step steps;
 
         void on(ref CreatureContext me, const ref Spawned e)
@@ -760,11 +769,17 @@ static if (isWotlk)
             me.castSpell(impaled, passenger, triggered: true);
             me.castAs(passenger, rideSpike, me.self, triggered: true);
             steps.every(Step.check, 500.msecs);
+            steps.after(Step.tooLong, 8.seconds);
         }
 
         void on(ref CreatureContext me, Step step)
         {
-            if (me.askDungeon(marrowgarState) != EncounterState.inProgress || !me.healthOf(me.owner)
+            if (step == Step.tooLong)
+            {
+                if (me.hasAura(me.owner, impaled))
+                    me.signalDungeon(featMark, CitadelFeat.impaledLong);
+            }
+            else if (me.askDungeon(marrowgarState) != EncounterState.inProgress || !me.healthOf(me.owner)
                 || !me.hasAura(me.owner, impaled))
             {
                 me.removeAura(me.owner, impaled);

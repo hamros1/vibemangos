@@ -34,6 +34,13 @@ static if (isWotlk)
         { 5000, saurfang, 37_685, 1 }, { 11_000, muradin, 37_683, 1 }, { 11_000, saurfang, 37_698, 2 },
     ];
 
+    private struct Visitor
+    {
+        EntityRef player;
+        uint visits; /// of the other ship's deck
+        bool aboard;
+    }
+
     /// Ship and crew handles are transient. An unfinished fight starts again at the first dock on reopening the raid.
     package struct GunshipBattle
     {
@@ -44,6 +51,15 @@ static if (isWotlk)
         EncounterState state;
         bool hordeRaid, ownShipReady, enemyShipReady, finalDock;
         private Speech speech;
+        private Visitor[] visitors;
+
+        /// "Without any raid member visiting the enemy gunship more than twice".
+        bool boardedTooOften() const
+        {
+            import std.algorithm.searching : any;
+
+            return visitors.any!(who => who.visits > 2);
+        }
 
         void prepare(ref InstanceContext copy, EntityRef player, bool won)
         {
@@ -140,6 +156,7 @@ static if (isWotlk)
             copy.bossFrame(friendlyHull, shown: true, order: 1);
             copy.bossFrame(opposingHull, shown: true, order: 2);
             spawnRangedCrew(copy);
+            visitors = null;
             steps.every(GunshipStep.watchDecks, 500.msecs);
             steps.every(GunshipStep.reinforcement, 30.seconds);
             steps.every(GunshipStep.freezeCannons, 38.seconds);
@@ -187,6 +204,27 @@ static if (isWotlk)
             }
         }
 
+        /// Where one lands on the other ship.
+        private Location opposingLanding() const
+        {
+            return hordeRaid ? Location(-10, 0, 21, 0) : Location(20, 0, 35, 3.14f);
+        }
+
+        /// Counts the raid's leaps to the other ship.
+        private void countVisit(EntityRef player, bool aboard)
+        {
+            foreach (ref who; visitors)
+                if (who.player == player)
+                {
+                    if (aboard && !who.aboard)
+                        ++who.visits;
+                    who.aboard = aboard;
+                    return;
+                }
+            if (aboard)
+                visitors ~= Visitor(player, 1, true);
+        }
+
         private Location landing() const
         {
             return hordeRaid ? Location(20, 0, 35, 3.14f) : Location(-10, 0, 21, 0);
@@ -199,9 +237,10 @@ static if (isWotlk)
 
         private void watchDecks(ref InstanceContext copy, ref Schedule!GunshipStep steps)
         {
-            Location deck;
+            Location deck, across;
             if (!copy.deckPosition(friendly, landing(), deck))
                 return;
+            const beside = copy.deckPosition(opposing, opposingLanding(), across);
             EntityRef[25] players;
             bool livingRaider;
             foreach (player; players[0 .. copy.players(players[])])
@@ -210,6 +249,8 @@ static if (isWotlk)
                 if (!copy.alive(player) || !copy.locationOf(player, at) || !nearDeck(at, deck))
                     continue;
                 livingRaider = true;
+                countVisit(player, beside && at.distanceSq2d(across) < at.distanceSq2d(deck)
+                    && at.z > across.z - 18 && at.z < across.z + 18);
                 if (at.z < deck.z - 18)
                     copy.landOnDeck(friendly, player, landing());
             }

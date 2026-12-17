@@ -3,6 +3,7 @@ module dmangos.content.ulduar;
 
 import dmangos.clientversion : isWotlk;
 import dmangos.scripting;
+import dmangos.scripting.state : appended;
 
 static if (isWotlk)
 {
@@ -17,6 +18,7 @@ static if (isWotlk)
     import dmangos.content.ulduardescent : InnerSanctum, InnerStep;
     import dmangos.content.ulduaryogg : defeatedKeepers, fragmentsThrown, yoggEntry;
     import dmangos.content.ulduarmimiron : mimironState;
+    import dmangos.content.ulduarfeats : judgeWings, UlduarFeats;
 
     package enum uint flameLeviathan = 33_113;
     package enum Tag leviathanState = tag!"ulduar.leviathan", raidMode = tag!"ulduar.mode";
@@ -56,6 +58,7 @@ static if (isWotlk)
         @transient Schedule!RazorStep repairs;
         @transient Schedule!InnerStep planetarium;
         @transient Assembly assembly;
+        @appended UlduarFeats feats;
 
         void on(ref InstanceContext copy, const ref Restored e)
         {
@@ -158,7 +161,11 @@ static if (isWotlk)
             updateArchivum(copy);
         }
 
-        void on(ref InstanceContext copy, const ref PlayerDied e) { assembly.playerDied(copy); }
+        void on(ref InstanceContext copy, const ref PlayerDied e)
+        {
+            assembly.playerDied(copy);
+            feats.playerDied(copy, e.player);
+        }
 
         void on(ref InstanceContext copy, const ref PlayerEntered e)
         {
@@ -183,6 +190,7 @@ static if (isWotlk)
         void on(ref InstanceContext copy, const ref CreatureDied e)
         {
             keepers.died(copy, e);
+            feats.creatureDied(copy, e, keepers.killedElderMask);
             if (e.summoned)
                 return;
             if (e.creature.entry == colossus)
@@ -230,10 +238,12 @@ static if (isWotlk)
 
         void on(ref InstanceContext copy, const ref Signal e)
         {
+            feats.signaled(copy, e);
             if (expedition.signaled(copy, repairs, e, siege == EncounterState.done))
                 return;
             if (assembly.signaled(copy, e))
             {
+                feats.assemblyFights(copy, assembly.engaged);
                 updateArchivum(copy);
                 return;
             }
@@ -342,13 +352,16 @@ static if (isWotlk)
             switch (e.id)
             {
             case 601: copy.answer(towerMask == fullSiege); break;
-            case 602: copy.answer(heartbreak); break;
-            case 603: copy.answer(animusDefeated); break;
+            case 602, 10_221, 10_220: copy.answer(heartbreak); break;
+            case 603, 10_451, 10_462: copy.answer(animusDefeated); break;
             case 604, 605, 606, 607:
                 copy.answer(inner.keepersHelping <= 607 - e.id);
                 break;
             case 608: copy.answer(valanyrReforged); break;
-            default: break;
+            default:
+                if (!judgeWings(copy, e.id, towerMask, assembly, keepers, inner))
+                    feats.judge(copy, e);
+                break;
             }
         }
 
