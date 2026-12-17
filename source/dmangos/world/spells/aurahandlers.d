@@ -20,6 +20,7 @@ module dmangos.world.spells.aurahandlers;
 import std.typecons : Flag, No, Yes;
 
 
+import dmangos.world.spells.setbonuses : bonusOf, finePercent;
 import dmangos.world.spells.ids;
 import dmangos.clientversion : isTbc, isWotlk;
 import dmangos.protocol.movement : MoveOrder;
@@ -1755,12 +1756,13 @@ package(dmangos.world):
         if (!(isTbc && !isWotlk) || aura.spell.id != 34_074)
             return cast(void) me.scriptHooks.scriptedAuraTick(aura, i);
 
+        enum uint beastLord = 38_390; // "by an additional $s1% of your Intellect"
         ref v = me.state.values;
         const maxMana = v.maxPower(Power.mana);
         if (maxMana == 0 || aura.period[i] <= 0)
             return;
         const missing = 1 - float(v.power(Power.mana)) / maxMana;
-        const full = v.get!UNIT_FIELD_STAT0(Stat.intellect) * aura.amount[0] / 100.0f
+        const full = v.get!UNIT_FIELD_STAT0(Stat.intellect) * (aura.amount[0] + bonusOf(me, beastLord)) / 100.0f
             + v.level * aura.spell.simpleValue(1) / 100.0f; // (its second effect a dummy: no aura amount)
         const mana = cast(int)(full * missing * aura.period[i] / 5000);
         if (mana <= 0)
@@ -1846,7 +1848,7 @@ package(dmangos.world):
             healed = amount;
             break;
         case AuraType.obsModHealth:
-            healed = v.maxHealth * amount / 100;
+            healed = cast(uint)(ulong(v.maxHealth) * finePercent(me, aura, i, amount) / 10_000);
             me.scriptHooks.scriptedAuraTick(aura, i); // (a holiday's food: Well Fed)
             break;
         case AuraType.obsModMana:

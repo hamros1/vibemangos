@@ -56,7 +56,8 @@ package(dmangos.world) FormPassive[] formPassivesOf(Character me, WorldEnvironme
     static immutable uint[] predatoryStrikes = [16972, 16974, 16975];
     FormPassive[] passives;
     if (const pack = env.worldData.spells.spell(packAura))
-        passives ~= FormPassive(packAura, me.state.knowsSpell(leaderOfThePack), [pack.simpleValue(0), 0, 0]);
+        passives ~= FormPassive(packAura, me.state.knowsSpell(leaderOfThePack), [pack.simpleValue(0), 0,
+            me.spells.effectMod(pack, 2, 0)]); // (a set's critical strike rating)
     int share;
     foreach (rank; predatoryStrikes)
         if (me.state.knowsSpell(rank))
@@ -126,14 +127,18 @@ package(dmangos.world) FormPassive[] formPassivesOf(Character me, WorldEnvironme
     {
         enum uint treeOfLife = 33891, treeAura = 34123, treeShare = 5420;
         import dmangos.world.core.defines : Stat;
+        import dmangos.world.spells.setbonuses : bonusOf;
+
         if (const tree = env.worldData.spells.spell(treeShare))
             passives ~= FormPassive(treeAura, me.state.knowsSpell(treeOfLife), [cast(int)(me.state.values.get!UNIT_FIELD_STAT0(
-                Stat.spirit) * tree.simpleValue(0) / 100), 0, 0], 1u << (2 - 1));
+                Stat.spirit) * tree.simpleValue(0) / 100) + bonusOf(me, 39_926), 0, 0], 1u << (2 - 1)); // (39926: Improved
+                // Party Auras, "Increases the healing granted by the Tree of Life form aura by $s1")
     }
     // Moonkin Aura (24907: the party's 3% spell crit), which a druid learns with its Balance skill, not passive.
     enum uint moonkinAura = 24907;
     if (const aura = env.worldData.spells.spell(moonkinAura))
-        passives ~= FormPassive(moonkinAura, me.state.knowsSpell(moonkinAura), [aura.simpleValue(0), 0, 0]);
+        passives ~= FormPassive(moonkinAura, me.state.knowsSpell(moonkinAura), [aura.simpleValue(0),
+            me.spells.effectMod(aura, 1, 0), 0]);
     // Bear Form (Passive2)'s 30% more threat, of no `Stances`: the bear forms' (Feral Instinct adds to it).
     if (const threat = env.worldData.spells.spell(bearThreat))
         passives ~= FormPassive(bearThreat, me.state.knowsSpell(bearThreat), [me.spells.effectMod(threat, 0, threat.simpleValue(0)),

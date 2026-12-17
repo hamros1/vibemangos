@@ -15,7 +15,7 @@ import dmangos.world.core.defines : Power;
 import dmangos.world.spells : SpellInfo;
 import dmangos.world.spells.auras : Aura, AuraType;
 import dmangos.world.spells.classspells : CustomValues, ofFamily, SpellFamily;
-import dmangos.world.spells.setbonuses : healPercent;
+import dmangos.world.spells.setbonuses : bonusOf, healPercent;
 import dmangos.world.spells.wotlktalents : talentsLanded;
 
 /// The amount of `me`'s `glyph` (its effect `i`); 0 without it.
@@ -502,7 +502,8 @@ package bool aspectOfTheViper(C)(Character me, const Aura aura, ref C[] casts)
     if (aura.spell.id != viper)
         return false;
     const most = me.state.values.maxPower(Power.mana);
-    const mana = most * (me.state.stats.attackTime[2] / 1000.0f) / 100 * (100 + glyph(me, 56_851)) / 100;
+    const mana = most * (me.state.stats.attackTime[2] / 1000.0f) / 100 * (100 + glyph(me, 56_851)) / 100
+        * (100 + bonusOf(me, 38_390)) / 100; // (38390: "Increases the mana you gain from your Aspect of the Viper by $s1%")
     casts ~= C(regains, me.state.guid, CustomValues.first(cast(int) mana));
     return true;
 }

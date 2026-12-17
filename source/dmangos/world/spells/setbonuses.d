@@ -10,6 +10,7 @@ import dmangos.clientversion : isTbc, isWotlk;
 import dmangos.world.character : Character;
 import dmangos.world.combat.unit : UnitRef;
 import dmangos.world.spells : SpellInfo;
+import dmangos.world.spells.auras : Aura;
 import dmangos.world.spells.classspells : ofFamily, SpellFamily;
 import dmangos.world.spells.ids : AuraType, SpellEffect;
 
@@ -112,4 +113,40 @@ package int windfuryBonus(Character me)
 {
     enum uint astralWinds = 34_244, splintering = 60_764;
     return bonusOf(me, astralWinds) + bonusOf(me, splintering);
+}
+
+/**
+ * What a paladin's Blessing of Light's bonus for the healer `me` grows by: "Increases the benefit your Flash of Light spell
+ * receives from Blessing of Light by ${$m1/2} and Holy Light spell receives from Blessing of Light by $s1" (38320).
+ */
+package int blessingOfLightBonus(Character me, bool flash)
+{
+    enum uint librams = 38_320;
+    const more = bonusOf(me, librams);
+    return flash ? more / 2 : more;
+}
+
+/// The Death Knight's tier 8 damage relic: "Increases the damage done by your Death Coil
+/// ability by $s2" (64962; its Frost Strike is a modifier of its data's).
+package int deathCoilBonus(Character me)
+{
+    enum uint relic = 64_962;
+    return isWotlk ? bonusOf(me, relic, 1) : 0;
+}
+
+/// "Increases the amount healed by your Judgement of Light by $s1" (28775): what `paladin`'s adds, nobody's nothing.
+package int judgementOfLightBonus(Character paladin)
+{
+    enum uint redemption = 28_775;
+    return paladin is null || paladin.state is null ? 0 : bonusOf(paladin, redemption);
+}
+
+/// The `percent` of effect `i` of `aura`, in hundredths: with a fraction where `me`'s own modifiers give one
+/// (Demonic Aegis: "Increases the effectiveness of your ... Fel Armor spells by 30%", 2.6% of a Fel Armor's 2).
+package int finePercent(Character me, const Aura aura, size_t i, int percent)
+{
+    if (!isWotlk || aura.caster != me.state.guid || aura.stacks != 1)
+        return percent * 100;
+    const fine = me.spells.effectMod(aura.spell, i, aura.spell.simpleValue(i) * 100);
+    return fine / 100 == percent ? fine : percent * 100;
 }

@@ -517,9 +517,13 @@ struct UnitRef
                             continue;
                         }
                     }
-                uint take = min(damage, cast(uint) aura.amount[i]);
+                enum uint argussianCompass = 39_228; // "Reduces damage from each attack by $s2, up to a total of $s1"
+                uint take = min(damage, cast(uint) aura.amount[i], aura.spell.id == argussianCompass
+                    ? aura.spell.simpleValue(1) : uint.max);
                 if (type == AuraType.manaShield)
                 {
+                    if (isTbc && kind == UnitKind.player)
+                        session.classRules.manaShieldStruck();
                     auto values = fields;
                     const perPoint = kind == UnitKind.player && aura.caster == combatGuid
                         ? session.spells.spellMod(SpellModOp.multipleValue, aura.spell, aura.spell.casting.multipleValue[i])
