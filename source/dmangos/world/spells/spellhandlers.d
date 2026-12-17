@@ -225,15 +225,7 @@ package(dmangos.world):
         static if (isTbc)
             if (result == SpellCastResult.ok)
                 return;
-        // The reagent the player lacks, not merely the spell's first.
-        uint missing;
-        if (info !is null && result == SpellCastResult.reagents)
-            foreach (i, reagent; info.reagents)
-                if (reagent > 0 && me.state.inventory.count(reagent) < info.casting.reagentCount[i])
-                {
-                    missing = reagent;
-                    break;
-                }
+        const missing = checks.lacking(info, result);
         const number = requestNumber == ushort.max ? castCount : cast(ubyte) requestNumber;
         me.deliver(castResultPacket(spell, result, info, number, missing));
     }
@@ -1940,6 +1932,8 @@ package(dmangos.world):
     /// The power `spell` costs this player.
     package(dmangos.world) int costOf(const ref SpellInfo spell)
     {
+        import dmangos.world.spells.power : costChange;
+
         if (me.gmSession.powerCheat)
             return 0;
         const level = me.state.level;
@@ -1949,12 +1943,9 @@ package(dmangos.world):
         enum uint drainAllPower = 0x2; // SPELL_ATTR_EX_DRAIN_ALL_POWER: Lay on Hands takes all the mana
         if ((spell.attributesEx & drainAllPower) && knownPower(spell.casting.powerType))
             return cast(int) me.state.values.power(cast(Power) spell.casting.powerType);
-        int cost = spellMod(SpellModOp.cost, &spell, powerCost(spell, level, createMana, createHealth, maxPower));
-        // `MOD_POWER_COST_SCHOOL_PCT` of its school (the Spirit of Redemption's holy spells free).
-        if (spell.casting.school < 7)
-            if (const percent = me.state.auras.totalByMiscMask(AuraType.modPowerCostSchoolPct, 1 << spell.casting.school))
-                cost = cost * (100 + percent) / 100;
-        return max(0, cost);
+        const change = costChange(me.state.auras, spell.casting.school, spell.casting.powerType);
+        const flat = powerCost(spell, level, createMana, createHealth, maxPower) + change.flat;
+        return max(0, spellMod(SpellModOp.cost, &spell, flat) * (100 + change.percent) / 100);
     }
 
     /// What a cast keeps between the phases of `go` (each phase's own notes say what it fills).

@@ -23,6 +23,16 @@ private bool reachesDead(const ref SpellInfo spell)
     return spell.hasEffect(SpellEffect.skinning) || reachesTheDead(spell);
 }
 
+/// Whether `spell` takes the weapon of its one target (Disarm).
+private bool disarms(const ref SpellInfo spell) pure nothrow @nogc @safe
+{
+    foreach (i; 0 .. 3)
+        if (spell.effect[i] == SpellEffect.applyAura && spell.casting.applyAuraName[i] == AuraType.modDisarm
+                && spell.implicitTargetA[i] == ImplicitTarget.enemy)
+            return true;
+    return false;
+}
+
 /// 3.3.5a: whether `spell` may be cast at a creature that died (the Greatmother's Soulcatcher, the Ebon Blade Banner),
 /// which hears of it as a living one does.
 bool reachesTheDead(const ref SpellInfo spell) pure nothrow @nogc @safe
@@ -296,10 +306,9 @@ package(dmangos.world):
             if (classResult != SpellCastResult.ok)
                 return classResult;
         }
-        if (spell.hasEffect(SpellEffect.pickpocket))
-            if (auto victim = cast(Creature) me.map.findObject(targets.unit))
-                if (!victim.template_.pickpocketLootId)
-                    return SpellCastResult.targetNoPockets;
+        const carriedResult = checkCarried(spell, targets.unit, triggered: triggered);
+        if (carriedResult != SpellCastResult.ok)
+            return carriedResult;
         if (spell.hasEffect(SpellEffect.skinning))
         {
             const skinResult = checkSkinning(targets.unit);
@@ -503,6 +512,36 @@ package(dmangos.world):
         if ((spell.attributesEx & onlyPeacefulTargets) && (other.unitFlags & UnitFlags.inCombat))
             return SpellCastResult.targetAffectingCombat; // Sap, Distract
         return SpellCastResult.ok;
+    }
+
+    /// What `target` must carry for `spell`: a weapon for Disarm, pockets for Pick Pocket.
+    private SpellCastResult checkCarried(const(SpellInfo)* spell, ulong target, bool triggered)
+    {
+        if (!triggered && disarmsNothing(spell, target))
+            return SpellCastResult.targetNoWeapons;
+        if (spell.hasEffect(SpellEffect.pickpocket))
+            if (auto victim = cast(Creature) me.map.findObject(target))
+                if (!victim.template_.pickpocketLootId)
+                    return SpellCastResult.targetNoPockets;
+        return SpellCastResult.ok;
+    }
+
+    /// What a refused cast of `spell` names as lacking (`dmangos.world.character.professions`).
+    package uint lacking(const(SpellInfo)* spell, SpellCastResult result) { return me.professions.lacking(spell, result); }
+
+    /// Whether `spell` is Disarm at a creature or a player here that holds no weapon (the client's "Your target has no
+    /// weapons equipped").
+    private bool disarmsNothing(const(SpellInfo)* spell, ulong target)
+    {
+        import dmangos.world.core.defines : equipmentSlotMainhand;
+
+        if (!disarms(*spell))
+            return false;
+        if (auto creature = me.map.creatureAt(target))
+            return !creature.hasMainHandWeapon;
+        if (auto other = cast(Character) me.map.find(target))
+            return other.state !is null && other.state.inventory.equipped(equipmentSlotMainhand) is null;
+        return false;
     }
 
     /**

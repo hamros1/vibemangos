@@ -2058,9 +2058,12 @@ private:
             v.set!PLAYER_EXPLORED_ZONES_1(i, n);
     }
 
-    /// Damage by school and healing for the expansion character sheets.
+    /// The spells' costs, and damage by school and healing for the expansion character sheets.
     package(dmangos.world) void setSpellBonusFields()
     {
+        import dmangos.world.spells.power : setCostFields;
+
+        setCostFields(values, auras, powerType);
         static if (isTbc)
         {
             import dmangos.world.spells.power : damagePower, healingPower;

@@ -1812,6 +1812,7 @@ package(dmangos.world):
     private uint foreverDecline(Aura aura, size_t i, uint healed)
     {
         import dmangos.world.spells.foreverdruid : declineFactor, wildGrowthFactor, wotlkWildGrowthRanks;
+        import dmangos.world.spells.setbonuses : wildGrowthShare;
         import std.algorithm.comparison : max, min;
         import std.algorithm.searching : canFind;
 
@@ -1820,7 +1821,8 @@ package(dmangos.world):
             return healed;
         const ticks = aura.maxDuration / aura.period[i];
         const tick = min(ticks, (aura.maxDuration - max(0, aura.duration)) / aura.period[i]);
-        return cast(uint)(healed * (wotlkGrowth ? declineFactor(tick, ticks)
+        return cast(uint)(healed * (wotlkGrowth
+            ? wildGrowthShare(cast(Character) me.map.find(aura.caster), declineFactor(tick, ticks))
             : wildGrowthFactor(env.clientData, aura.spell.id, tick, ticks)));
     }
 
@@ -1846,6 +1848,7 @@ package(dmangos.world):
             break;
         case AuraType.obsModHealth:
             healed = v.maxHealth * amount / 100;
+            me.scriptHooks.scriptedAuraTick(aura, i); // (a holiday's food: Well Fed)
             break;
         case AuraType.obsModMana:
             me.state.modifyPower(Power.mana, cast(int)(v.maxPower(Power.mana) * amount / 100));
@@ -1906,7 +1909,6 @@ package(dmangos.world):
             }
             const absorbed = absorbIncoming(aura.spell.casting.school, damage);
             import dmangos.world.combat.unit : Blow, dealDamage;
-
             if (aura.type(i) != AuraType.periodicLeech)
             {
                 periodicLog(me.state.guid, aura, i, damage, 0, absorbed);
@@ -1937,7 +1939,7 @@ package(dmangos.world):
         if (aura.type(i) == AuraType.periodicHeal) // what the healer's class rules do at its ticks
             if (auto healer = me.map.unit(aura.caster))
                 if (healer.kind == UnitKind.player)
-                    healer.session.classRules.classHealed(aura.spell, me.unit);
+                    healer.session.procs.healTicked(me.unit, aura.spell, healed);
         const health = v.health, maxHealth = v.maxHealth;
         if (health >= maxHealth && !healingAbsorbed)
             return;

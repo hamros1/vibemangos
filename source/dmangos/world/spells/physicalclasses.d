@@ -8,6 +8,7 @@
 module dmangos.world.spells.physicalclasses;
 
 import dmangos.clientversion : isTbc, isWotlk;
+import dmangos.world.spells : SpellInfo;
 import dmangos.world.core.worldenvironment : WorldEnvironment;
 import dmangos.world.spells.procs : Procs;
 import dmangos.world.spells.glyphs : glyph, glyphsLanded;
@@ -131,6 +132,8 @@ final class PhysicalClasses
         import dmangos.world.spells.classspells : ofFamily;
         import dmangos.world.spells.modifiers : SpellModOp;
 
+        if (isTbc)
+            poolShares(spell, me.state.values.maxHealth, me.state.values.maxPower(Power.mana), values);
         enum ulong cheetahAndPack = 0x200000;
         if (ofFamily(spell, SpellFamily.hunter, cheetahAndPack)
                 && spell.casting.applyAuraName[0] == AuraType.modIncreaseSpeed)
@@ -162,7 +165,8 @@ final class PhysicalClasses
 
         // Immolation and Explosive Trap's effects, Frost Trap's; 3.3.5a's also Freezing Trap's and Freezing Arrow's (Lock
         // and Load: `dmangos.world.spells.wotlkprocs`), its Immolation Trap's in the third word
-        enum ulong entrapping = 0x4 | 0x10 | (isWotlk ? 0x8 : 0);
+        // From 2.4.3 on Snake Trap's (45145) too.
+        enum ulong entrapping = 0x4 | 0x10 | (isWotlk ? 0x8 : 0) | (isTbc ? 0x2000_0000_0000 : 0);
         enum uint entrapping3 = isWotlk ? 0x2_0000 : 0;
         if (me.state.classId != PlayerClass.hunter || !ofFamily(spell, SpellFamily.hunter)
                 || !((spell.casting.spellFamilyFlags & entrapping) || (spell.casting.spellFamilyFlags3 & entrapping3)))
@@ -285,4 +289,43 @@ final class PhysicalClasses
         if (rage > kept)
             me.state.modifyPower(Power.rage, kept - rage);
     }
+}
+
+/**
+ * The auras whose tooltip gives a share of the caster's whole health or mana where their data has an amount: the
+ * Pilgrim's Bounty's foods, "Restores 4% of your health and mana every sec" (a regeneration's amount is for five), and
+ * from 2.4.3 on Flee, "damage equal to 60% of your maximum health and drains 60% of your maximum mana over 10 seconds"
+ * (five ticks).
+ */
+private void poolShares(const(SpellInfo)* spell, uint health, uint mana, ref int[3] values) pure nothrow @nogc @safe
+{
+    enum uint flee = 5024, bountifulFood = 66_478, bountifulDrink = 66_041;
+    enum foodPercent = 4 * 5, fleePercent = 60 / 5;
+
+    if (spell.id == flee)
+    {
+        values[1] = cast(int)(health * fleePercent / 100);
+        values[2] = cast(int)(mana * fleePercent / 100);
+    }
+    else if (spell.id == bountifulFood || (spell.id >= 65_418 && spell.id <= 65_422))
+        values[0] = cast(int)(health * foodPercent / 100);
+    else if (spell.id == bountifulDrink)
+        values[0] = cast(int)(mana * foodPercent / 100);
+}
+
+unittest
+{
+    static int[3] shares(uint id)
+    {
+        SpellInfo spell;
+        spell.id = id;
+        int[3] values = [1, 1, 1];
+        poolShares(&spell, 20_000, 10_000, values);
+        return values;
+    }
+
+    assert(shares(5024) == [1, 2400, 1200]); // Flee: 12% of each a tick
+    assert(shares(65_420) == [4000, 1, 1]); // 4% a second for five seconds
+    assert(shares(66_041) == [2000, 1, 1]);
+    assert(shares(1459) == [1, 1, 1]);
 }

@@ -238,11 +238,17 @@ private static immutable AffectMaskFix[] affectMaskFixes = [AffectMaskFix(29192,
  * 3.3.5a: whether the class mask of effect `i` of an item's equip aura is a stray one. Its trinkets' and weapons'
  * ("Each time you cast a spell", "Your melee attacks have a chance": hidden passives) all carry Judgement's flag,
  * 0x800000, though any class wears them and their tooltips name no spell; only the paladins' own set does mean it.
+ * An aura that procs and names no family at all (Trauma, Wrecking Crew, the Charm of the Witch Doctor) has no mask to
+ * speak of either: a mask is a family's flags.
  */
 private bool strayItemMask(const ref SpellInfo spell, size_t i) pure nothrow @nogc @safe
 {
     enum uint judgementGroupHeal = 37_195; // "Each time you cast a Judgement"
     enum ulong judgement = 0x80_0000;
+    if (isWotlk && spell.casting.spellFamilyName == 0 && spell.casting.procFlags
+            && spell.effect[i] == SpellEffect.applyAura && (spell.casting.applyAuraName[i] == AuraType.procTriggerSpell
+                || spell.casting.applyAuraName[i] == AuraType.dummy))
+        return spell.casting.affectMask[i] || spell.casting.affectMask3[i];
     return isWotlk && spell.attributes == (spellAttrPassive | spellAttrDoNotDisplay) && spell.id != judgementGroupHeal
         && spell.effect[i] == SpellEffect.applyAura && spell.casting.procFlags
         && spell.casting.affectMask[i] == judgement && !spell.casting.affectMask3[i];
@@ -737,7 +743,10 @@ final class SpellData
             auto spell = byId.edit(id);
             foreach (i; 0 .. 3)
                 if (strayItemMask(*spell, i))
+                {
                     spell.casting.affectMask[i] = 0;
+                    spell.casting.affectMask3[i] = 0;
+                }
         }
     }
 

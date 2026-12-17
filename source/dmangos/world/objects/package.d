@@ -614,6 +614,13 @@ struct UpdateValues
         set!UNIT_FIELD_MAXPOWER1(which, value);
     }
 
+    /// What its spells of `school` cost more or less: `flat` points, and the `share` (0.1: a tenth more).
+    void setPowerCost(size_t school, int flat, float share)
+    {
+        set!UNIT_FIELD_POWER_COST_MODIFIER(school, flat);
+        set!UNIT_FIELD_POWER_COST_MULTIPLIER(school, share);
+    }
+
     /// The unit's mana (its first power), and its most.
     @property uint mana() const
     {

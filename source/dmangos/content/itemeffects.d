@@ -74,7 +74,8 @@ struct HourglassSand
 
 /**
  * The Six Demon Bag: a fireball (a quarter), a frostbolt (a quarter), chain lightning (a fifth), enveloping
- * winds, a felhound minion, or a polymorph: on the target, or (three in a hundred) on its user.
+ * winds, a felhound minion, or a polymorph: on the target, or (three in a hundred) on its user. Each polymorph is a
+ * spell of its own: 15534 reaches its target, 14621 its caster (their implicit targets in Spell.dbc).
  */
 @spell("spell_six_demon_bag") @spellIds(14_537)
 struct SixDemonBag
@@ -96,7 +97,7 @@ struct SixDemonBag
         else if (roll < 90)
             it.castSpell(e.caster, 14_642, e.caster); // Summon Felhound Minion
         else if (roll < 97)
-            it.castSpell(e.caster, 14_621, e.target); // Polymorph
+            it.castSpell(e.caster, 15_534, e.target); // Polymorph
         else
             it.castSpell(e.caster, 14_621, e.caster); // Polymorph, backfiring
     }

@@ -378,6 +378,12 @@ final class SpellTargeting
         if (!initial)
             return null;
         SpellJump[] chain = [SpellJump(first, initial.position)];
+        // A Grounding Totem takes the whole spell: "will redirect one harmful spell cast on a nearby party member to
+        // itself" (8177's tooltip)
+        enum uint groundingTotem = 5925;
+        if (auto totem = me.map.creatureAt(first))
+            if (totem.template_.entry == groundingTotem)
+                return chain;
         bool[ulong] taken = [first: true];
         const caster = me.melee.relatingNow();
         foreach (_; 0 .. count)

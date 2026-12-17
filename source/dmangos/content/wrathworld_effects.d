@@ -54,36 +54,6 @@ static if (isWotlk)
         }
     }
 
-    /// Outland's herbs, as they are picked: their pollen, one time in so many.
-    private struct Herb { uint spell; uint oneIn; uint first, last; }
-
-    private immutable Herb[] herbs = [
-        { 28_698, 1, 28_694, 28_694 }, // Dreaming Glory
-        { 28_702, 4, 28_703, 28_707 }, // Netherbloom: one of the five attributes
-        { 28_720, 4, 28_721, 28_721 }, // Nightmare Vine
-    ];
-
-    @spell("spell_wrath_herb_pollen") @spellIds(28_698, 28_702, 28_720)
-    struct HerbPollen
-    {
-        void on(ref SpellContext spell, const ref EffectHit e)
-        {
-            spell.consume();
-            foreach (ref herb; herbs)
-                if (herb.spell == spell.spellId && spell.random(herb.oneIn) == 0)
-                    give(spell, e.target, herb);
-        }
-
-        private void give(ref SpellContext spell, EntityRef who, const ref Herb herb)
-        {
-            if (herb.first != herb.last)
-                foreach (pollen; herb.first .. herb.last + 1)
-                    if (spell.hasAura(who, pollen))
-                        return;
-            spell.castSpell(who, herb.first + spell.random(herb.last - herb.first + 1), who);
-        }
-    }
-
     /// The Schools of Arcane Magic - Mastery: up to Archmage Vargoth's Retreat, and down again.
     @spell("spell_wrath_vargoths_retreat") @spellIds(59_317)
     struct VargothsRetreat
@@ -180,177 +150,6 @@ static if (isWotlk)
         }
     }
 
-    /// Auras that answer a spell's school (as Spell.dbc has the answers, by school: holy to arcane; none to holy from
-    /// Adaptive Warding, which only a Mage Armor gives).
-    private struct Warding { uint aura; uint[6] answers; bool needsMageArmor; }
-
-    private immutable Warding[] wardings = [
-        { 27_539, [27_536, 27_533, 27_538, 27_534, 27_535, 27_540] },            // Obsidian Armor
-        { 28_764, [0, 28_765, 28_768, 28_766, 28_769, 28_770], needsMageArmor: true }, // Adaptive Warding
-    ];
-
-    @spell("spell_wrath_school_warding") @spellIds(27_539, 28_764)
-    struct SchoolWarding
-    {
-        private static immutable uint[6] mageArmor = [6117, 22_782, 22_783, 27_125, 43_023, 43_024];
-
-        void on(ref SpellContext spell, const ref AuraProcced e)
-        {
-            spell.refuse();
-            foreach (ref ward; wardings)
-                if (ward.aura == spell.spellId && (!ward.needsMageArmor || wearsMageArmor(spell, e.target)))
-                    foreach (i, answer; ward.answers)
-                        if (answer && (e.schoolMask & (2 << i)))
-                        {
-                            spell.consume();
-                            spell.castSpell(e.target, answer, e.target);
-                            return;
-                        }
-        }
-
-        private bool wearsMageArmor(ref SpellContext spell, EntityRef who)
-        {
-            foreach (rank; mageArmor)
-                if (spell.hasAura(who, rank))
-                    return true;
-            return false;
-        }
-    }
-
-    /// Enchanted Illidari Tabard: a blood elf of Illidan's, as long as it is worn.
-    @spell("spell_wrath_illidari_illusion") @spellIds(38_224)
-    struct IllidariIllusion
-    {
-        private enum uint asMale = 38_225, asFemale = 38_227;
-        private enum ubyte female = 1;
-
-        void on(ref SpellContext spell, const ref AuraApplied e)
-        {
-            spell.castSpell(e.target, spell.genderOf(e.target) == female ? asFemale : asMale, e.target);
-        }
-
-        void on(ref SpellContext spell, const ref AuraEnded e)
-        {
-            spell.removeAura(e.target, asMale);
-            spell.removeAura(e.target, asFemale);
-        }
-    }
-
-    /// Chaos Breath and Cataclysm Breath: each breath three or four of their eight ills.
-    private struct Breath { uint spell; uint first; uint ills; }
-
-    private immutable Breath[] breaths = [
-        { 36_677, 36_693, 3 }, // an Entropic Eye's
-        { 46_292, 46_293, 4 }, // a Cataclysm Hound's
-    ];
-
-    @spell("spell_wrath_breath_of_ills") @spellIds(36_677, 46_292)
-    struct BreathOfIlls
-    {
-        private enum kinds = 8; // ids in a row
-
-        void on(ref SpellContext spell, const ref SpellFinished e)
-        {
-            foreach (ref breath; breaths)
-                if (breath.spell == spell.spellId)
-                {
-                    uint[kinds] ills;
-                    foreach (i, ref ill; ills)
-                        ill = breath.first + cast(uint) i;
-                    foreach (i; 0 .. breath.ills)
-                    {
-                        const pick = i + spell.random(kinds - i);
-                        const ill = ills[pick];
-                        ills[pick] = ills[i];
-                        spell.castSpell(e.caster, ill, e.target);
-                    }
-                }
-        }
-    }
-
-    /// Creatures' spells that are several summons, or one of several.
-    private struct Calls { uint spell; uint[2][2] either; }
-
-    private immutable Calls[] calls = [
-        { 27_695, [[27_696, 27_697], [27_698, 27_699]] }, // Kormok's bone mages, before and behind or at his sides
-        { 32_348, [[32_349, 32_353], [32_349, 32_353]] }, // an Ethereal Sorcerer's two arcane fiends
-        { 49_960, [[49_958, 0], [49_959, 0]] },           // the Drakkari in a Darkweb Victim's cocoon
-    ];
-
-    @spell("spell_wrath_creature_calls") @spellIds(27_695, 32_348, 49_960)
-    struct CreatureCalls
-    {
-        void on(ref SpellContext spell, const ref EffectHit e)
-        {
-            spell.consume();
-            foreach (ref row; calls)
-                if (row.spell == spell.spellId)
-                    foreach (call; row.either[spell.random(2)])
-                        if (call)
-                            spell.castSpell(e.caster, call, e.caster);
-        }
-    }
-
-    /// Kormok's bone minions: the four spells that call them are not in the client's data.
-    @spell("spell_wrath_bone_minions") @spellIds(27_687)
-    struct BoneMinions
-    {
-        private enum uint minion = 16_119, count = 4, stayMs = 600_000; // as a bone mage's
-
-        void on(ref SpellContext spell, const ref EffectHit e)
-        {
-            spell.consume();
-            foreach (_; 0 .. count)
-                spell.summon(minion, Location.init, stayMs, spell.victimOf(e.caster));
-        }
-    }
-
-    /// Auras that become another when their time is up; `byCaster`: cast by whoever put the first one on.
-    private struct Becomes { uint aura, next; bool byCaster; }
-
-    private immutable Becomes[] becoming = [
-        { 35_201, 35_202 },                 // Paralytic Poison: Paralysis
-        { 69_131, 69_133 },                 // Soul Sickness: Lethargy
-        { 25_185, 25_187, byCaster: true }, // a Hive'Zara Wasp's Itch
-        { 26_077, 26_078, byCaster: true }, // a Vekniss Wasp's
-    ];
-
-    @spell("spell_wrath_aura_becomes") @spellIds(35_201, 69_131, 25_185, 26_077)
-    struct AuraBecomes
-    {
-        void on(ref SpellContext spell, const ref AuraEnded e)
-        {
-            if (!e.expired || e.effect != 0)
-                return;
-            foreach (ref row; becoming)
-                if (row.aura == spell.spellId)
-                    spell.castSpell(row.byCaster ? e.caster : e.target, row.next, e.target);
-        }
-    }
-
-    /// Auras that turn into another at their most stacks.
-    private struct Overgrown { uint aura, stacks, into; bool stays; }
-
-    private immutable Overgrown[] overgrown = [
-        { 35_244, 5, 35_247 },              // Choking Vines: the Choking Wound
-        { 53_094, 3, 53_095, stays: true }, // Infected Worgen Bite: a worgen
-    ];
-
-    @spell("spell_wrath_aura_overgrows") @spellIds(35_244, 53_094)
-    struct AuraOvergrows
-    {
-        void on(ref SpellContext spell, const ref AuraStacked e)
-        {
-            foreach (ref row; overgrown)
-                if (row.aura == spell.spellId && e.stacks >= row.stacks)
-                {
-                    if (!row.stays)
-                        spell.removeAura(e.target, row.aura);
-                    spell.castSpell(e.target, row.into, e.target);
-                }
-        }
-    }
-
     /// Wounds that bleed "until healed past" so much of one's health (by their tooltips).
     private struct Wound { uint aura, percent; }
 
@@ -370,77 +169,6 @@ static if (isWotlk)
                 if (wound.aura == spell.spellId
                     && spell.health(e.target) * 100UL >= spell.maxHealth(e.target) * cast(ulong) wound.percent)
                     spell.removeAura(e.target, wound.aura);
-        }
-    }
-
-    /// A Haunted Servitor's curse: a ghost "periodically", each half a minute or minute and a half.
-    @spell("spell_wrath_haunting_spirits") @spellIds(7057)
-    struct HauntingSpirits
-    {
-        private enum uint summonSpirit = 7067, oneIn = 12; // of its bearer's heartbeats, five seconds apart
-
-        void on(ref SpellContext spell, const ref AuraHeartbeat e)
-        {
-            if (e.effect == 0 && spell.random(oneIn) == 0)
-                spell.castSpell(e.target, summonSpirit, e.target);
-        }
-    }
-
-    /// An Illidari Nightlord's inferno: each second hotter than the last.
-    @spell("spell_wrath_shadow_inferno") @spellIds(39_645)
-    struct ShadowInferno
-    {
-        private enum uint burns = 39_646;
-
-        void on(ref SpellContext spell, const ref AuraTicked e)
-        {
-            if (e.effect == 0)
-                spell.castCustom(e.caster, burns, e.caster, [e.amount * cast(int) e.tick, 0, 0]);
-        }
-    }
-
-    /// A Frenzied Geist's Fixate: whom it fixates on holds it, for as long.
-    @spell("spell_wrath_geist_fixate") @spellIds(40_414)
-    struct GeistFixate
-    {
-        private enum uint fixated = 40_415;
-
-        void on(ref SpellContext spell, const ref EffectHit e)
-        {
-            if (e.effect != 2)
-                return;
-            spell.consume();
-            spell.castSpell(e.target, fixated, e.caster);
-        }
-    }
-
-    /// Auras that bring another with them, and take it along as they go.
-    private struct Companion { uint aura; ubyte effect; uint brings, takes; }
-
-    private immutable Companion[] companions = [
-        { 40_623, 0, 0, 40_624 },      // Apexis Vibrations, Emanations, Enlightenment: each a Swiftness
-        { 40_625, 0, 0, 40_627 },      // (which each casts itself)
-        { 40_626, 0, 0, 40_628 },
-        { 49_078, 1, 0, 47_963 },      // Steam Tank Control, Wyrmrest Commander: Siege Tank Control (ditto)
-        { 50_343, 1, 0, 47_963 },
-        { 48_750, 0, 48_770, 48_770 }, // the Burning Depths necrolyte's image: Serinar's Vision
-    ];
-
-    @spell("spell_wrath_aura_companion") @spellIds(40_623, 40_625, 40_626, 49_078, 50_343, 48_750)
-    struct AuraCompanion
-    {
-        void on(ref SpellContext spell, const ref AuraApplied e)
-        {
-            foreach (ref row; companions)
-                if (row.aura == spell.spellId && row.effect == e.effect && row.brings)
-                    spell.castSpell(e.target, row.brings, e.target);
-        }
-
-        void on(ref SpellContext spell, const ref AuraEnded e)
-        {
-            foreach (ref row; companions)
-                if (row.aura == spell.spellId && row.effect == e.effect)
-                    spell.removeAura(e.target, row.takes);
         }
     }
 
@@ -517,49 +245,6 @@ static if (isWotlk)
         void on(ref SpellContext spell, const ref SpellCast e) { spell.castSpell(e.caster, flowerPatch, e.caster); }
     }
 
-    /// Moss Covered Feet: "likely to fall down when hit".
-    @spell("spell_wrath_moss_covered_feet") @spellIds(6870, 31_399)
-    struct MossCoveredFeet
-    {
-        private enum uint fallDown = 6869;
-
-        void on(ref SpellContext spell, const ref AuraProcced e)
-        {
-            spell.consume();
-            spell.castSpell(e.target, fallDown, e.target);
-        }
-    }
-
-    /// A steam tonk's Nitrous Boost: "10 mana per second", as long as it has them.
-    @spell("spell_wrath_nitrous_boost") @spellIds(27_746)
-    struct NitrousBoost
-    {
-        private enum int burns = 10;
-
-        void on(ref SpellContext spell, const ref AuraTicked e)
-        {
-            const mana = spell.power(e.target, Power.mana);
-            if (mana < burns)
-                spell.removeAura(e.target, spell.spellId);
-            else
-                spell.setPower(e.target, Power.mana, mana - burns);
-        }
-    }
-
-    /// Mark of Malice: the weapon's blow that takes the last of its five charges strikes with shadow too.
-    @spell("spell_wrath_mark_of_malice") @spellIds(33_493)
-    struct MarkOfMalice
-    {
-        private enum uint malice = 33_494;
-
-        void on(ref SpellContext spell, const ref AuraProcced e)
-        {
-            spell.consume();
-            if (e.charges == 1)
-                spell.castSpell(e.target, malice, e.target);
-        }
-    }
-
     /// The Argent Tournament's mounts: a challenge to another rider, the rider's own to make.
     @spell("spell_wrath_tournament_duel") @spellIds(62_863)
     struct TournamentDuel
@@ -573,21 +258,6 @@ static if (isWotlk)
             const foe = e.target.isPlayer ? e.target : spell.passengerIn(e.target, 0);
             if (rider && foe.isPlayer && foe != rider && spell.hasAura(foe, onTournamentMount) && spell.vehicleOf(foe))
                 spell.castSpell(rider, mountedDuel, foe);
-        }
-    }
-
-    /// What Witch Doctor Bom'bay's voodoo does: a brew, a ghost's look, growing, a launch, or one of three hexes.
-    @spell("spell_wrath_voodoo") @spellIds(17_009)
-    struct Voodoo
-    {
-        private static immutable uint[5] turns = [16_712, 16_713, 16_711, 16_716, 0];
-        private static immutable uint[3] hexes = [16_707, 16_708, 16_709];
-
-        void on(ref SpellContext spell, const ref EffectHit e)
-        {
-            spell.consume();
-            const turn = turns[spell.random(turns.length)];
-            spell.castSpell(e.caster, turn ? turn : hexes[spell.random(hexes.length)], e.target);
         }
     }
 
@@ -606,46 +276,6 @@ static if (isWotlk)
     }
 
     private enum uint willOfTheForsaken = 7744;
-
-    /// Commander Sarannis's reinforcements: a mender behind her and three reservists, whose summons the client lacks.
-    @spell("spell_wrath_sarannis_reinforcements") @spellIds(34_803)
-    struct SarannisReinforcements
-    {
-        private enum uint mender = 20_083, reservist = 20_078, stayMs = 600_000;
-        private enum float yards = 5;
-
-        void on(ref SpellContext spell, const ref EffectHit e)
-        {
-            import std.math : cos, PI, PI_4, sin;
-
-            static struct Place { uint entry; float angle; }
-            static immutable Place[4] places = [{ mender, PI }, { reservist, 0 }, { reservist, PI_4 },
-                { reservist, -PI_4 }];
-            spell.consume();
-            const here = spell.location(e.caster);
-            const foe = spell.victimOf(e.caster);
-            foreach (ref place; places)
-            {
-                const towards = here.orientation + place.angle;
-                spell.summon(place.entry, Location(here.x + yards * cos(towards), here.y + yards * sin(towards), here.z,
-                    here.orientation), stayMs, foe);
-            }
-        }
-    }
-
-    /// A fire bomb on Halaa: the blaze it leaves, and its flames.
-    @spell("spell_wrath_halaa_fire_bomb") @spellIds(31_961)
-    struct HalaaFireBomb
-    {
-        private static immutable uint[2] fires = [31_963, 34_658];
-
-        void on(ref SpellContext spell, const ref EffectHit e)
-        {
-            spell.consume();
-            foreach (fire; fires)
-                spell.castSpell(e.target, fire, e.target);
-        }
-    }
 
     /// The Ethereal Soul-Trader: from each of its owner's kills it draws the essence, and shares it as a credit.
     @creature("npc_wrath_ethereal_soul_trader")

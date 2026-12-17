@@ -382,11 +382,13 @@ mixin template TbcClassRules()
         static immutable uint[2][] flametongues = [[5, 8026], [4, 8028], [3, 8029], [523, 10445], [1665, 16343],
             [1666, 16344], [2634, 25488]];
         static immutable uint[2][] windfuries = [[283, 33757], [284, 33756], [525, 33755], [1669, 33754], [2636, 33727]];
-        enum uint flametongueAttack = 10_444, windfuryMain = 25_504, windfuryOff = 33_750;
+        enum uint flametongueAttack = 10_444;
         const enchant = item.enchantment(EnchantmentSlot.temporary);
         const speed = item.proto.details.delay / 1000.0f;
-        if (!enchant || !victim || !victim.alive || isWotlk)
+        if (!enchant || !victim || !victim.alive)
             return;
+        if (isWotlk)
+            return windfuryWeapon(enchant, speed, type, victim);
         foreach (ref f; flametongues)
             if (f[0] == enchant)
                 if (const proc = env.worldData.spells.spell(f[1]))
@@ -397,17 +399,46 @@ mixin template TbcClassRules()
         foreach (ref w; windfuries)
             if (w[0] == enchant && uniform01(me.map.random) * 100 < 20)
                 if (const passive = env.worldData.spells.spell(w[1]))
+                    windfuryAttacks(passive.simpleValue(0), speed, type, victim);
+    }
+
+    /// Windfury Weapon's two extra attacks at `victim` with a weapon of `speed` seconds, `power` (and a relic's) more
+    /// attack power behind them.
+    private void windfuryAttacks(int power, float speed, AttackType type, UnitRef victim)
+    {
+        enum uint windfuryMain = 25_504, windfuryOff = 33_750;
+        windfuryAttacking = true;
+        scope (exit)
+            windfuryAttacking = false;
+        const bonus = cast(int)((power + windfuryBonus(me)) / 14.0f * speed);
+        foreach (_; 0 .. 2)
+            if (victim.alive)
+                castCustom(type == AttackType.offHand ? windfuryOff : windfuryMain, victim.combatGuid,
+                    CustomValues.first(bonus));
+    }
+
+    /**
+     * 3.3.5a's Windfury Weapon: "Each hit has a 20% chance of dealing additional damage equal to two extra attacks with
+     * $s2 extra attack power": every rank's enchantment has the one passive (33757), so the rank's own spell gives the
+     * amount. Once in three seconds (TrinityCore 3.3.5's; no data says it).
+     */
+    private void windfuryWeapon(uint enchant, float speed, AttackType type, UnitRef victim)
+    {
+        import core.time : seconds;
+
+        static immutable uint[2][] ranks = [[283, 8232], [284, 8235], [525, 10_486], [1669, 16_362], [2636, 25_505],
+            [3785, 58_801], [3786, 58_803], [3787, 58_804]];
+        foreach (ref rank; ranks)
+            if (rank[0] == enchant && !windfuryAttacking && env.now() >= windfuryReady
+                    && uniform01(me.map.random) * 100 < 20)
+                if (const weapon = env.worldData.spells.spell(rank[1]))
                 {
-                    windfuryAttacking = true;
-                    scope (exit)
-                        windfuryAttacking = false;
-                    const bonus = cast(int)(passive.simpleValue(0) / 14.0f * speed);
-                    foreach (_; 0 .. 2)
-                        if (victim.alive)
-                            castCustom(type == AttackType.offHand ? windfuryOff : windfuryMain, victim.combatGuid,
-                                CustomValues.first(bonus));
+                    windfuryReady = env.now() + 3.seconds;
+                    windfuryAttacks(weapon.simpleValue(1), speed, type, victim);
                 }
     }
+
+    private MonoTime windfuryReady; // (3.3.5a's)
 
     private bool windfuryAttacking; // (its attacks set off none)
 
@@ -854,7 +885,7 @@ mixin template TbcClassRules()
                 return lavaLashFactor(spell) * talents; // (or a shaman's Lava Lash's)
             const third = effectValue(*spell, 2, me.state.level, 0);
             const per = ofFamily(spell, SpellFamily.deathKnight, heartStrikeFlag) ? third : third / 2.0f;
-            return (1 + diseases * per / 100.0f) * talents;
+            return (1 + diseases * per / 100.0f * diseaseShareFactor(me)) * talents;
         }
         else
             return 1;
@@ -887,7 +918,8 @@ mixin template TbcClassRules()
             }
             else if (ofFamily(spell, SpellFamily.deathKnight, scourgeStrikeFlag) && damage)
             {
-                const shadow = cast(int)(damage * effectValue(*spell, 2, me.state.level, 0) / 100.0f * diseases.length);
+                const shadow = cast(int)(damage * effectValue(*spell, 2, me.state.level, 0) / 100.0f * diseases.length
+                    * diseaseShareFactor(me));
                 if (shadow > 0 && victim.alive)
                     castCustom(scourgeStrikeShadow, victim.combatGuid, CustomValues([shadow, 0, 0], 0b1));
             }

@@ -95,6 +95,22 @@ struct spellIds
     }
 }
 
+/// `spellIds` that 1.12's client lacks: the script serves them on 2.4.3 and 3.3.5a.
+spellIds tbcSpellIds(uint[] ids...) pure nothrow @safe
+{
+    import dmangos.clientversion : isTbc;
+
+    return isTbc ? spellIds(ids) : spellIds.init;
+}
+
+/// `spellIds` that only 3.3.5a's client has.
+spellIds wrathSpellIds(uint[] ids...) pure nothrow @safe
+{
+    import dmangos.clientversion : isWotlk;
+
+    return isWotlk ? spellIds(ids) : spellIds.init;
+}
+
 /// An area trigger script, for the `scripted_areatrigger` rows with these `ScriptName`s.
 struct areaTrigger
 {

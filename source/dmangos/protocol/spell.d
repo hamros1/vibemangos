@@ -56,6 +56,12 @@ Packet castResultPacket(uint spell, SpellCastResult result, const SpellInfo* inf
         }
         else if (missingReagent && result == SpellCastResult.reagents)
             w.put(missingReagent); // the one lacking (the 3.3.5a client names it: `Spell_C_HaveSpellReagents`)
+        else if (isWotlk && result == SpellCastResult.needMoreItems)
+        {
+            enum uint used = 5; // (prospecting's and milling's)
+            w.put(missingReagent); // the item, and how many it takes (AzerothCore; the 3.3.5a client reads both)
+            w.put(used);
+        }
         else if (info !is null && result == SpellCastResult.reagents)
         {
             foreach (i, reagent; info.reagents)

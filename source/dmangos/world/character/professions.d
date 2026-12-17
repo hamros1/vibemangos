@@ -260,6 +260,21 @@ final class Professions
     /// The enchanting and jewelcrafting skills (`SkillLine.dbc`).
     private enum uint skillEnchanting = 333, skillJewelcrafting = 755;
 
+    private uint tooFewOf; // the item the last prospecting lacked enough of
+
+    /// What a refused cast of `spell` names as lacking: the reagent this player has too few of, not merely the spell's
+    /// first, or the item to prospect; 0: nothing.
+    package(dmangos.world) uint lacking(const(SpellInfo)* spell, SpellCastResult result)
+    {
+        if (result == SpellCastResult.needMoreItems)
+            return tooFewOf;
+        if (spell !is null && result == SpellCastResult.reagents)
+            foreach (i, reagent; spell.reagents)
+                if (reagent > 0 && me.state.inventory.count(reagent) < spell.casting.reagentCount[i])
+                    return reagent;
+        return 0;
+    }
+
     /**
      * Whether a spell may work on the item aimed at (`targets.item`): disenchanting, prospecting, or picking its lock.
      * `start`: the cast is starting (the chance that the lock resists is rolled as it completes).
@@ -301,7 +316,10 @@ final class Professions
                 if (item is null || !(item.proto.flags & itemFlagProspectable))
                     return SpellCastResult.cantBeProspected;
                 if (item.count < oreUsed)
+                {
+                    tooFewOf = item.entry;
                     return SpellCastResult.needMoreItems;
+                }
                 if (me.state.skillValue(skillJewelcrafting)[0] < item.proto.requiredSkillRank)
                     return SpellCastResult.lowCastLevel;
                 break;

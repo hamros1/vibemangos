@@ -3,7 +3,7 @@ module dmangos.world.spells.power;
 
 import std.typecons : Flag, No, Yes;
 
-import dmangos.clientversion : isTbc;
+import dmangos.clientversion : isTbc, isWotlk;
 import dmangos.world.character.stats : PlayerStats, Stat;
 import dmangos.world.objects : UpdateValues;
 import dmangos.world.objects.updatefields : UNIT_FIELD_STAT0;
@@ -25,6 +25,53 @@ package(dmangos.world) int healingPower(const ref PlayerStats stats, const ref U
         + statShare(values, auras, AuraType.modSpellHealingOfStatPercent, -1)
         + stats.attackPower * auras.total(AuraType.modSpellHealingOfAttackPower) / 100)
         * auras.multiplier(AuraType.modSpellPowerPercent));
+}
+
+/// What auras make of a spell's cost.
+struct CostChange
+{
+    int flat;    /// `SPELL_AURA_MOD_POWER_COST_SCHOOL` (73: Burst of Knowledge's 100 less mana)
+    int percent; /// `SPELL_AURA_MOD_POWER_COST_SCHOOL_PCT` (72: the Spirit of Redemption's free holy spells)
+}
+
+/**
+ * What `auras` change of the cost of a spell of `school` paid with `powerType`. 3.3.5a's auras name the powers they are
+ * about by their second misc value, a bit each (Owl's Focus's 4 is focus, Divine Illumination's 1 mana): the others'
+ * costs stay.
+ */
+CostChange costChange(const ref AuraSet auras, uint school, uint powerType)
+{
+    CostChange change;
+    if (school >= 7)
+        return change;
+    foreach (aura; auras.list)
+        foreach (i; 0 .. 3)
+        {
+            const type = aura.type(i);
+            if ((type != AuraType.modPowerCostSchool && type != AuraType.modPowerCostSchoolPct)
+                    || !(aura.effects & (1 << i)) || !(aura.misc(i) & (1 << school)))
+                continue;
+            static if (isWotlk)
+                if (powerType < 7 && !(aura.spell.casting.miscValueB[i] & (1 << powerType)))
+                    continue;
+            const amount = aura.amount[i] * cast(int) aura.stacks;
+            if (type == AuraType.modPowerCostSchool)
+                change.flat += amount;
+            else
+                change.percent += amount;
+        }
+    return change;
+}
+
+/// The client's own count of what its spells cost, by school (`UNIT_FIELD_POWER_COST_MODIFIER`, `_MULTIPLIER`): without
+/// them it greys a spell out, or lets one be cast that the server refuses.
+package(dmangos.world) void setCostFields(ref UpdateValues values, const ref AuraSet auras, uint powerType)
+{
+    foreach (school; 0 .. 7)
+    {
+        const change = costChange(auras, school, powerType);
+        values.setPowerCost(school, change.flat, change.percent / 100.0f);
+    }
 }
 
 private int statShare(const ref UpdateValues values, const ref AuraSet auras, AuraType type, int schoolMask)
@@ -77,4 +124,21 @@ unittest
     assert(damagePower(stats, values, auras, 4) == 22);
     assert(damagePower(stats, values, auras, 8) == 7);
     assert(healingPower(stats, values, auras) == 17);
+}
+
+/// Burst of Knowledge takes 100 mana off a spell of any school but the physical; on 3.3.5a nothing off an energy cost.
+unittest
+{
+    import dmangos.world.spells : SpellEffect, SpellInfo;
+    import dmangos.world.spells.auras : makeAura;
+
+    auto spell = new SpellInfo;
+    spell.effect[0] = SpellEffect.applyAura;
+    spell.casting.applyAuraName[0] = AuraType.modPowerCostSchool;
+    spell.miscValue[0] = 126;
+    spell.casting.miscValueB[0] = 1;
+    AuraSet auras;
+    auras.list ~= makeAura(spell, 1, 60, -1, Yes.positive, [-100, 0, 0]);
+    assert(costChange(auras, 2, 0) == CostChange(-100, 0) && costChange(auras, 0, 0) == CostChange.init);
+    assert(costChange(auras, 2, 3).flat == (isWotlk ? 0 : -100));
 }

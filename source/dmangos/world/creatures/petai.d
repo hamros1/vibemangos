@@ -134,11 +134,56 @@ mixin template PetBehaviour()
     void petAssist(UnitRef enemy)
     {
         auto map = me.map;
-        if (react == ReactState.passive || scriptedCharm || victim || !me.alive || !enemy)
+        if (react == ReactState.passive || scriptedCharm || victim || !me.alive || !enemy || ownerRides)
             return;
         if (!enemy.alive || !canAttack(relating, enemy.combatRelations(me.client), me.client))
             return;
         petAttack(enemy);
+    }
+
+    /// Whether its owner rides: its bar is greyed out, and it stays out of fights (patch 1.6: "pets are disabled while
+    /// mounted", upstream only).
+    private bool ownerRides()
+    {
+        import dmangos.world.objects.updatefields : UNIT_FIELD_MOUNTDISPLAYID;
+
+        auto owner = me.map.unit(me.petOwner);
+        return owner.session !is null && owner.session.state.values.mountDisplayId != 0;
+    }
+
+    private const(SpellInfo)* strike; // what its owner ordered to do at `strikeAt` as soon as it may
+    private ulong strikeAt;
+
+    /// Its owner orders `info` at `enemy` outside of its spells and their costs (2.4.3's Kill Command's): at once in
+    /// reach and in sight of it, else when it gets there.
+    void orderStrike(const(SpellInfo)* info, ulong enemy)
+    {
+        auto target = combatTarget(enemy);
+        if (info is null || !me.alive || !target || !target.alive
+                || !canAttack(relating, target.combatRelations(me.client), me.client))
+            return;
+        if (victim != enemy)
+            petAttack(target);
+        strike = info;
+        strikeAt = enemy;
+        strikeIfNear(target);
+    }
+
+    private void strikeIfNear(UnitRef target)
+    {
+        import dmangos.world.creatures.eventai : castTriggered;
+
+        if (strike is null)
+            return;
+        if (target.combatGuid != strikeAt) // sent at another: the order is gone
+            return cast(void)(strike = null);
+        if (me.auras.has(AuraType.modStun) || me.auras.feared || me.auras.has(AuraType.modConfuse)
+                || !creatureSwingInReach(me.fighter, target.fighter)
+                || !me.map.inLineOfSight(me.position, target.position))
+            return;
+        const ordered = strike;
+        strike = null;
+        castSpell(ordered, strikeAt, castTriggered);
     }
 
     /// The pet's tick: its fight, its spells, following or staying.
@@ -217,6 +262,7 @@ mixin template PetBehaviour()
     {
         auto map = me.map;
         missingVictim = 0;
+        strikeIfNear(target);
         if (casting_ !is null)
         {
             me.movement.position.orientation = angleTo(me.position, target.position);

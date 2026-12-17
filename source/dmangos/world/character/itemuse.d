@@ -382,7 +382,21 @@ final class ItemUse
             if (left == 0)
             {
                 timedItems.remove(guid);
+                const gone = item.entry;
                 me.state.inventory.destroy(item.bagSlot, item.slot);
+                // The Mysterious Egg: "Probably ready to hatch soon" (39878; what it leaves upstream only)
+                import dmangos.clientversion : isWotlk;
+
+                enum uint mysteriousEgg = 39_878, crackedEgg = 39_883;
+                if (isWotlk && gone == mysteriousEgg)
+                {
+                    import dmangos.world.character.inventory : InventoryResult, ItemPosCount;
+                    import dmangos.world.core.defines : nullBag, nullSlot;
+
+                    ItemPosCount[] place; // (the egg's own, if no other)
+                    if (me.state.inventory.canStoreNew(nullBag, nullSlot, place, crackedEgg, 1) == InventoryResult.ok)
+                        me.state.inventory.storeNew(place, crackedEgg);
+                }
             }
             else
             {

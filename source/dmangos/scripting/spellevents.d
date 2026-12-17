@@ -204,6 +204,7 @@ struct AuraProcced
     ubyte hand; /// whose: 0 the main hand, 1 the off hand, 2 ranged
     uint schoolMask; /// the schools of `spell` (`SpellSchoolMask`: 1 physical, 2 holy, 4 fire, ...); 0 without one
     uint charges; /// the procs the aura had left, this one too; 0: no end of them
+    bool critical; /// a critical hit or heal set it off
 }
 
 /// Effect `effect` of the cast failed its chance (`SpellRule.effectChances`) and does nothing (Goblin Jumper Cables

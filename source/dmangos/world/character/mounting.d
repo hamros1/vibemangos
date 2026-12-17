@@ -162,6 +162,8 @@ final class Mounting
         auto pet = me.pets.ownPet;
         if (pet is null || pet.petData is null || pet.ai is null)
             return;
+        if (apply)
+            pet.ai.petStopAttack();
         me.deliver(petMode(pet.guid,
             apply ? petModeDisableActions : uint(pet.ai.react) | uint(pet.petData.command) * 0x100));
     }

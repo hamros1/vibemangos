@@ -66,6 +66,8 @@ enum SpellCastResult : ubyte
     equippedItemClass = isWotlk ? 0x1D : isTbc ? 0x1B : 0x19,
     error = isWotlk ? 0x20 : isTbc ? 0x1E : 0x1C,
     lowCastLevel = isWotlk ? 0x31 : isTbc ? 0x2E : 0x2C,
+    /// "Your target has no weapons equipped" (TrinityCore 3.3.5's; the older clients' stand as far after the last)
+    targetNoWeapons = isWotlk ? 0x7C : isTbc ? 0x77 : 0x73,
     targetNotDead = isWotlk ? 0x77 : isTbc ? 0x72 : 0x6E,
     targetNotLooted = isWotlk ? 0x79 : isTbc ? 0x74 : 0x70,
     targetNoPockets = isWotlk ? 0x7B : isTbc ? 0x76 : 0x72,

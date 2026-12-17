@@ -219,7 +219,7 @@ Packet dispelFailed(ulong caster, ulong target, uint dispelling, const(uint)[] s
 
 /// `SMSG_SPELLDISPELLOG`: `caster` dispelled `spells`' auras from `target` (2.4.3's names the dispelling spell, and
 /// whether each was dispelled (0) or cleansed: CMaNGOS-tbc and OregonCore `EffectDispel`).
-Packet dispelLog(ulong target, ulong caster, const(uint)[] spells, uint dispelling = 0)
+Packet dispelLog(ulong target, ulong caster, const(uint)[] spells, uint dispelling = 0, const(bool)[] cleansed = null)
 {
     ByteWriter w;
     w.putPackedGuid(target);
@@ -230,11 +230,11 @@ Packet dispelLog(ulong target, ulong caster, const(uint)[] spells, uint dispelli
         w.put(ubyte(0));
     }
     w.put(cast(uint) spells.length);
-    foreach (spell; spells)
+    foreach (i, spell; spells)
     {
         w.put(spell);
         static if (isTbc)
-            w.put(ubyte(0));
+            w.put(ubyte(i < cleansed.length && cleansed[i]));
     }
     return Packet(Opcode.SMSG_SPELLDISPELLOG, w.data);
 }

@@ -962,7 +962,12 @@ package(dmangos.world):
             // Another's pet (a kill by a spell or a GM): dead for its owner, no reward.
             me.map.creatureDeath(victim);
             if (auto owner = cast(typeof(me)) me.map.find(victim.petOwner))
+            {
+                import dmangos.world.spells.glyphs : shadowfiendFell;
+
+                shadowfiendFell(owner, victim.template_.entry);
                 owner.pets.ownDied();
+            }
             return;
         }
         victim.die(me.map, env.unixTime);

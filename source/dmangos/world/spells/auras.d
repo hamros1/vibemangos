@@ -69,6 +69,26 @@ enum ubyte auraFlagCancelable = 0x01, auraFlagPositive = 0x04 /* what the client
 /// A spell attribute: its aura cannot be cancelled by the player.
 enum uint spellAttrNoAuraCancel = 0x80000000;
 
+/// Whether a player may take `aura` off with a click: a helpful one, not passive, not marked to stay.
+bool mayCancel(const Aura aura) pure nothrow @nogc @safe
+{
+    return aura.positive && !aura.passive && !(aura.spell.attributes & spellAttrNoAuraCancel);
+}
+
+unittest
+{
+    SpellInfo spell;
+    auto aura = new Aura;
+    aura.spell = &spell;
+    aura.positive = true;
+    assert(mayCancel(aura));
+    aura.positive = false;
+    assert(!mayCancel(aura), "a debuff stays");
+    aura.positive = true;
+    spell.attributes = spellAttrNoAuraCancel;
+    assert(!mayCancel(aura));
+}
+
 /**
  * Whether the same spell's auras from two casters stand side by side on one unit (CMaNGOS's
  * `SpellStacker::IsSpellStackableWithSpellForDifferentCasters` with the spell itself): damage and healing over time

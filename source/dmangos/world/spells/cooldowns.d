@@ -261,6 +261,13 @@ final class SpellCooldowns
     }
 
 
+    /// How many milliseconds are left of `spell`'s own cooldown; 0 if it is ready.
+    package long left(uint spell)
+    {
+        const at = spell in spellReadyAt;
+        return at is null ? 0 : max((*at - env.now()).total!"msecs", 0);
+    }
+
     /// `spell` is ready `ms` from now, whatever was left of its cooldown, and the client knows.
     package void set(uint spell, int ms)
     {

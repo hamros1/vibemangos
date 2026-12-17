@@ -1359,6 +1359,7 @@ final class Pets
         if (auto aura = keepAura ? null : creature.auras.find(charmSpell))
             if (aura.caster == me.state.guid)
                 creature.loseAura(aura);
+        onArrival(); // the pet set aside for it comes back
     }
 
     private enum uint raiseAllyGhoul = 46_619; /// the summon of 3.3.5a's Raise Ally
@@ -2536,14 +2537,12 @@ final class Pets
     void handlePetCancelAura(const ClientPetCancelAura request)
     {
         auto pet = ownNamed(request.guid);
-        const spell = request.spell;
-        if (pet is null)
+        import dmangos.world.spells.auras : mayCancel;
+        auto aura = pet is null ? null : pet.auras.find(request.spell);
+        if (aura is null || !mayCancel(aura)) // (as the player's own)
             return;
-        if (auto aura = pet.auras.find(spell))
-        {
-            pet.auras.remove(aura, pet.values);
-            me.map.flushObjectChanges(pet);
-        }
+        pet.auras.remove(aura, pet.values);
+        me.map.flushObjectChanges(pet);
     }
 
     // -----------------------------------------------------------------------

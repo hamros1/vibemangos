@@ -25,8 +25,9 @@ final class ScriptLookup
     /// The script of spell `id` (`spell_scripts`); no handle if none serves it. One per spell.
     ScriptHandle spellScript(uint id)
     {
-        // Where `spell_scripts` names none, a script serving the spell by id (what CMaNGOS's core scripts by id).
-        if (id in env.worldData.spellScriptNames)
+        // Where `spell_scripts` names none (or one that no module has), a script serving the spell by id.
+        const name = id in env.worldData.spellScriptNames;
+        if (name !is null && scripts.serves(ScriptKind.spell, *name))
             return statelessScript(ScriptKind.spell, id, env.worldData.spellScriptNames, spellScripts);
         return statelessScript(ScriptKind.spell, id, scripts.spellsServedById, spellScripts);
     }

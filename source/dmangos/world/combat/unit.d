@@ -899,7 +899,7 @@ private void flaggedCreatureAttacked(UnitRef attacker, Creature pet, Map map)
     import dmangos.clientversion : isTbc, isWotlk;
 
     const owner = pet.petOwner;
-    const halaaGarrison = isTbc && !isWotlk && HalaaState.followsCreature(pet.spawn.guid);
+    const halaaGarrison = isTbc && HalaaState.followsCreature(pet.spawn.guid);
     if (!halaaGarrison && (!owner || !(pet.values.unitFlags & UnitFlags.pvp)))
         return;
     auto by = attacker.kind == UnitKind.player ? attacker.session
@@ -1042,7 +1042,12 @@ private void creatureDamaged(UnitRef attacker, UnitRef victim, uint damage, cons
         // A pet: dead for its owner to revive (or to summon again).
         map.creatureDeath(creature);
         if (auto owner = cast(Character) map.find(creature.petOwner))
+        {
+            import dmangos.world.spells.glyphs : shadowfiendFell;
+
+            shadowfiendFell(owner, creature.template_.entry);
             owner.pets.ownDied();
+        }
         return;
     }
     if (credited !is null)

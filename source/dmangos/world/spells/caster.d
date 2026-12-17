@@ -388,6 +388,11 @@ struct Caster
         case UnitKind.player:
             return character.spells.spellCritOf(spell);
         case UnitKind.creature:
+            // A totem's strikes as its shaman's (upstream only: TrinityCore issue 3470)
+            if (creature.totemOwner && creature.map !is null)
+                if (auto owner = cast(Character) creature.map.find(creature.totemOwner))
+                    if (owner.state !is null)
+                        return owner.spells.spellCritOf(spell);
             enum float creatureBase = 5;
             return creatureBase + spellMod(SpellModOp.critChance, spell, 0) + creature.auras.total(AuraType.modSpellCritChance)
                 + creature.auras.totalByMiscMask(AuraType.modSpellCritChanceSchool, 1 << spell.casting.school)

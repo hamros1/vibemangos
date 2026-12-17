@@ -1596,11 +1596,19 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
     /// Whether it swings an off hand: it holds a weapon there (CMaNGOS's `Creature::hasWeapon(OFF_ATTACK)`), or may anyway.
     bool hasOffhandWeapon() const
     {
+        return canDualWield || holdsWeapon(1);
+    }
+
+    /// Whether it holds a weapon in its main hand, for Disarm to take.
+    bool hasMainHandWeapon() const { return holdsWeapon(0); }
+
+    private bool holdsWeapon(size_t slot) const
+    {
         enum uint itemClassWeapon = 2;
         static if (isWotlk)
-            return canDualWield || heldClass[1] == itemClassWeapon;
+            return heldClass[slot] == itemClassWeapon;
         else
-            return canDualWield || (values.get!UNIT_VIRTUAL_ITEM_INFO(2) & 0xFF) == itemClassWeapon;
+            return (values.get!UNIT_VIRTUAL_ITEM_INFO(2 * slot) & 0xFF) == itemClassWeapon;
     }
 
     Fighter fighter() const

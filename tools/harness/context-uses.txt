@@ -80,4 +80,5 @@ world/tests/wrathdungeonspells.d 1 worldData
 world/tests/wrathholidays.d 2 calendar worldData
 world/tests/wrathitemspells.d 1 worldData
 world/tests/wrathquestspellsa.d 1 worldData
+world/tests/wrathsetbonuses.d 1 worldData
 world/tests/wrathsieges.d 4 battlegrounds map scriptedEvent update
