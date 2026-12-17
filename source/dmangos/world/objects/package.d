@@ -560,6 +560,12 @@ struct UpdateValues
     }
 
     /// ditto
+    @property void mainHandAttackTime(uint ms)
+    {
+        set!UNIT_FIELD_BASEATTACKTIME(0, ms);
+    }
+
+    /// ditto
     void setMaxHealth(T)(T value)
     {
         set!UNIT_FIELD_MAXHEALTH(value);

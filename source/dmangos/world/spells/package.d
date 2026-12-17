@@ -263,6 +263,7 @@ struct SpellProcEvent
     float ppmRate = 0;         /// procs a minute at the weapon's speed; 0: by chance
     float customChance = 0;    /// a chance instead of the spell's; 0: the spell's
     uint cooldown;             /// milliseconds between procs (Lightning Shield's 3000, 22648's 120000)
+    uint familyMask3;          /// 3.3.5a: the family's third word, for every effect (`wotlkprocs.familyProcs`)
 }
 
 /// Whether `spell`'s family flags meet `mask` or the words past it, `mask3` (3.3.5a's third; Forever's third and fourth).

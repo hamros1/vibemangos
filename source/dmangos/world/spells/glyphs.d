@@ -164,6 +164,8 @@ package int glyphTick(Character healer, const(SpellInfo)* spell, UnitRef target,
     if (isWotlk && value > 0 && target && target.healthPercent < 50 && ofFamily(spell, SpellFamily.druid, 0x10))
         if (const percent = glyph(healer, 54_754))
             healer.classRules.castCustom(more, target.combatGuid, CustomValues.first(value * percent / 100));
+    if (isWotlk && ofFamily(spell, SpellFamily.priest) && (spell.casting.spellFamilyFlags3 & 0x4000)) // "Increases the
+        value = cast(int)(cast(long) value * (100 + glyph(healer, 55_673)) / 100);         // amount healed by your Lightwell"
     return value;
 }
 
@@ -276,6 +278,9 @@ private void longerOnSelf(Character me, const(SpellInfo)* spell, UnitRef target,
 private void druidGlyphs(Character me, const(SpellInfo)* spell, UnitRef target)
 {
     const flags = spell.casting.spellFamilyFlags;
+    enum uint noFleeing = 54_820;
+    if ((flags & 0x1000) && glyphed(me, 54_821) && target && target.kind == UnitKind.creature) // Rake: "prevents targets
+        me.classRules.castCustom(noFleeing, target.combatGuid);                                // from fleeing"
     if (flags & 0x8000) // Shred: Rip "up to a maximum of $54815s2 sec"
         lengthen(me, target, glyph(me, 54_815), SpellFamily.druid, 0x80_0000);
     else if (flags & 0x4) // Starfire: Moonfire
@@ -299,7 +304,10 @@ private void druidGlyphs(Character me, const(SpellInfo)* spell, UnitRef target)
 
 private void mageGlyphs(Character me, const(SpellInfo)* spell, UnitRef target)
 {
-    enum uint iceBlock = 45_438, icyVeins = 12_472, shadowWordDeath = 32_409;
+    enum uint mirrorImages = 58_832, fourthImage = 65_047;
+    if (spell.id == mirrorImages && glyphed(me, 63_093)) // "now creates a 4th copy"
+        me.classRules.castCustom(fourthImage, me.state.guid);
+    enum uint iceBlock = 45_438, icyVeins = 12_472;
     if (spell.id == iceBlock && glyphed(me, 56_372)) // "Your Frost Nova cooldown is now reset"
         me.classRules.hostResetCooldownsOf(EntityRef(me.state.guid), SpellFamily.mage, 0x40, 0);
     else if (spell.id == icyVeins && glyphed(me, 56_374)) // "removes all movement slowing and cast time slowing effects"
@@ -311,8 +319,7 @@ private void mageGlyphs(Character me, const(SpellInfo)* spell, UnitRef target)
             return false;
         });
     else if (ofFamily(spell, SpellFamily.mage, 0x100_0000) && glyphed(me, 56_375)) // Polymorph: "removes all damage
-        removeAuras(me, target, (aura) => aura.spell.id != shadowWordDeath && (aura.has(AuraType.periodicDamage) // over time"
-            || aura.has(AuraType.periodicDamagePercent) || aura.has(AuraType.periodicLeech)));
+        removeDamageOverTime(me, target); // over time effects"
 }
 
 /// `unit` loses each aura `which` names.
@@ -344,7 +351,7 @@ private void priestGlyphs(Character me, const(SpellInfo)* spell, UnitRef target)
 
 private void warriorGlyphs(Character me, const(SpellInfo)* spell, UnitRef target)
 {
-    enum uint blocking = 58_374, sunderArmor = 7386;
+    enum uint blocking = 58_374, sunderArmor = 58_567;
     if (spell.casting.spellFamilyFlags & 0x200_0000_0000) // Shield Slam: "Increases your block value"
     {
         if (glyphed(me, 58_375))
@@ -399,4 +406,160 @@ package uint guardianSpirit(Character me, uint damage)
     me.auras.removeAura(aura);
     me.classRules.castCustom(heals, me.state.guid, CustomValues.first(healed));
     return 0;
+}
+
+/// Guardian Spirit ran out on `holder`, unspent: "the cooldown is reset to ${$63231m1/60} min" with its priest's glyph.
+package void guardianSpiritRanOut(Character holder, const Aura aura)
+{
+    enum uint spirit = 47_788;
+    if (aura.spell.id != spirit || holder.map is null)
+        return;
+    if (auto priest = cast(Character) holder.map.find(aura.caster))
+        if (priest.state !is null && !priest.spells.cooldowns.ready(spirit))
+            if (const seconds = glyph(priest, 63_231))
+                priest.spells.cooldowns.set(spirit, seconds * 1000);
+}
+
+/// What Glyph of Drain Soul adds to a Soul Shard of `aura`'s: "occasionally creates an additional soul shard" (how often:
+/// its record's misc value, 12 percent).
+int moreSoulShards(Character warlock, const Aura aura)
+{
+    import std.random : uniform01;
+
+    enum ulong drainSoul = 0x4000;
+    if (!isWotlk || !ofFamily(aura.spell, SpellFamily.warlock, drainSoul))
+        return 0;
+    auto worn = warlock.state.auras.find(58_070);
+    return worn !is null && uniform01(warlock.map.random) * 100 < worn.misc(0) ? 1 : 0;
+}
+
+/// Glyph of Sunder Armor: "Your Sunder Armor ability affects a second nearby target": the targets it gives `spell`
+/// (Sunder Armor itself, 7386, which casts its debuff at each).
+package int sunderTargets(Character me, const(SpellInfo)* spell)
+{
+    enum uint sunderArmor = 7386;
+    return isWotlk && spell.id == sunderArmor ? glyph(me, 58_387) : 0;
+}
+
+/// Whether `spell` may be cast stunned only with a glyph `me` lacks: "Allows Pain Suppression to be cast while stunned"
+/// (the spell's own attribute says it may; the glyph's that it needs it).
+package bool needsGlyphStunned(Character me, const(SpellInfo)* spell)
+{
+    enum uint painSuppression = 33_206;
+    return isWotlk && spell.id == painSuppression && !glyphed(me, 63_248);
+}
+
+/// What Glyph of Vigilance adds to the threat `spell` sends to the warrior `target`: "an additional $63326s1%".
+package int glyphOfVigilance(M)(M map, const(SpellInfo)* spell, ulong target)
+{
+    enum uint vigilanceThreat = 59_665;
+    if (!isWotlk || spell.id != vigilanceThreat)
+        return 0;
+    auto warrior = cast(Character) map.find(target);
+    return warrior is null || warrior.state is null ? 0 : glyph(warrior, 63_326);
+}
+
+/// The hunter `me`'s Freezing Trap (or Arrow) went from `target`: Glyph of Freezing Trap's slow, "When your Freezing Trap
+/// breaks, the victim's movement speed is reduced by $61394s1% for $61394d" (on the victim by itself: its target).
+package void freezingTrapBroke(Character me, UnitRef target, const Aura trap)
+{
+    import dmangos.world.spells.auraapplication : applyAura;
+    import dmangos.world.spells.caster : Caster;
+
+    enum uint slow = 61_394;
+    if (!target || !target.alive || !ofFamily(trap.spell, SpellFamily.hunter, 0x8) || !trap.has(AuraType.modStun)
+            || !glyphed(me, 56_845))
+        return;
+    if (const spell = me.env.worldData.spells.spell(slow))
+    {
+        auto caster = Caster.of(me);
+        applyAura(caster, spell, 0, target, 1);
+    }
+}
+
+/// The glyphs' changes of `spell`'s `values` as its auras go on `target`: Glyph of Salvation's "When you cast Hand of
+/// Salvation on yourself, it also reduces damage taken by $63225s1%" (its second effect, 0 without it).
+package void glyphedValues(C)(ref C caster, const(SpellInfo)* spell, ulong target, ref int[3] values)
+{
+    enum uint handOfSalvation = 1038;
+    if (spell.id == handOfSalvation && target == caster.guid)
+        if (auto me = caster.character)
+            values[1] -= glyph(me, 63_225);
+}
+
+/**
+ * Aspect of the Viper: "causing ranged and melee attacks to regenerate mana" (34074's tooltip; "Mana gained is based on
+ * the speed of your ranged weapon", 34075's): a percent of all its mana for each second of that speed (TrinityCore
+ * 3.3.5's share: no client data says), and its glyph's "amount of mana gained from attacks ... by $56851s1%".
+ */
+package bool aspectOfTheViper(C)(Character me, const Aura aura, ref C[] casts)
+{
+    enum uint viper = 34_074, regains = 34_075;
+    if (aura.spell.id != viper)
+        return false;
+    const most = me.state.values.maxPower(Power.mana);
+    const mana = most * (me.state.stats.attackTime[2] / 1000.0f) / 100 * (100 + glyph(me, 56_851)) / 100;
+    casts ~= C(regains, me.state.guid, CustomValues.first(cast(int) mana));
+    return true;
+}
+
+/// What the warlock `me`'s glyphs add to its demon `entry`: "Increases your Voidwalker's total Stamina by $56247s1%",
+/// "Increases the Felguard's total attack power by $56246s1%".
+void demonGlyphs(Character me, uint entry, out int stamina, out int attack)
+{
+    enum uint voidwalker = 1860, felguard = 17_252;
+    if (entry == voidwalker)
+        stamina = glyph(me, 56_247);
+    else if (entry == felguard)
+        attack = glyph(me, 56_246);
+}
+
+/// Glyph of Succubus: "Your Succubus's Seduction ability also removes all damage over time effects from the target".
+void seductionCleanses(Character me, UnitRef target)
+{
+    if (me.state !is null && target && glyphed(me, 56_250))
+        removeDamageOverTime(me, target);
+}
+
+/// `target` loses its damage over time (Glyphs of Polymorph and of Succubus), not Shadow Word: Death's.
+private void removeDamageOverTime(Character me, UnitRef target)
+{
+    enum uint shadowWordDeath = 32_409;
+    removeAuras(me, target, (aura) => aura.spell.id != shadowWordDeath && (aura.has(AuraType.periodicDamage)
+        || aura.has(AuraType.periodicDamagePercent) || aura.has(AuraType.periodicLeech)));
+}
+
+/**
+ * 3.3.5a's Devour Magic devoured an effect: "the Felhunter will be healed for $s2" (its tooltip; by 19658, the rank's
+ * amount), and Glyph of Felhunter's "you will also be healed for that amount".
+ */
+void devoured(C)(ref C caster, const(SpellInfo)* spell)
+{
+    import dmangos.world.creatures.eventai : castTriggered;
+
+    enum uint heals = 19_658;
+    static immutable uint[] ranks = [19_505, 19_731, 19_734, 19_736, 27_276, 27_277, 48_011];
+    auto hunter = caster.creature;
+    bool ofIts;
+    foreach (rank; ranks)
+        ofIts |= rank == spell.id;
+    if (!ofIts || hunter is null || !hunter.alive)
+        return;
+    const amount = CustomValues.first(spell.simpleValue(1));
+    hunter.ai.castSpell(caster.lore.worldData.spells.spell(heals), hunter.guid, castTriggered, amount);
+    if (auto owner = cast(Character) caster.map.find(hunter.petOwner))
+        if (owner.state !is null && glyphed(owner, 56_249))
+            owner.classRules.castCustom(heals, owner.state.guid, amount);
+}
+
+/// The factor on area damage at `victim` by Glyph of Snake Trap: "Snakes from your Snake Trap take $56849s1% reduced
+/// damage from area of effect spells".
+package float snakeTrapFactor(UnitRef victim)
+{
+    enum uint venomousSnake = 19_833, viper = 19_921;
+    if (!isWotlk || victim.kind != UnitKind.creature || !victim.creature.guardianOwner
+            || victim.creature.template_.entry != venomousSnake && victim.creature.template_.entry != viper)
+        return 1;
+    auto hunter = cast(Character) victim.map.find(victim.creature.guardianOwner);
+    return hunter is null || hunter.state is null ? 1 : 1 - glyph(hunter, 56_849) / 100.0f;
 }

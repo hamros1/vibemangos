@@ -46,6 +46,32 @@ package mixin template PetSpellOrders()
         driving = false;
     }
 
+    /// The dead `pet`'s owner orders its `spell`: Heart of the Phoenix, "miraculously return to life with full health", if
+    /// it has it and its cooldown is over. Whether it returned.
+    private bool phoenix(Creature pet, uint spell)
+    {
+        import dmangos.world.creatures.petrules : heartOfThePhoenix;
+
+        const heart = env.worldData.spells.spell(heartOfThePhoenix);
+        if (!isWotlk || spell != heartOfThePhoenix || heart is null || !petState().knows(spell)
+                || !pet.ai.petSpellReady(heart))
+            return false;
+        reviveDead(100);
+        if (pet_ is null || !pet_.alive)
+            return false;
+        pet_.ai.startPetCooldown(heart);
+        return true;
+    }
+
+    /// The player's `totem` stands in its `slot`.
+    private void totemStands(size_t slot, Creature totem)
+    {
+        import dmangos.world.spells.wotlktotems : stoneclawShields;
+
+        totems[slot] = totem.guid;
+        stoneclawShields(me, totem);
+    }
+
     /// A pet's target, or the spot a driver aims its vehicle at.
     private void castOrdered(Creature pet, uint spell, ulong target, Position aimed = Position(float.nan))
     {
@@ -78,7 +104,7 @@ package mixin template PetSpellOrders()
         SpellTargets targets = request.targets;
         auto pet = ownNamed(guid);
         if (pet is null || !pet.alive)
-            return;
+            return pet is null ? cast(void) 0 : cast(void) phoenix(pet, spell);
         static if (isWotlk) // a vehicle's shot aimed at a spot (its missile's trajectory follows: not read)
             if ((targets.mask & TargetFlags.destLocation) && !targets.unit)
             {

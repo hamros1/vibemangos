@@ -29,6 +29,7 @@ import dmangos.clientversion : isTbc, isWotlk;
 import dmangos.world.combat.duelhandlers : Dueling;
 import dmangos.world.combat.relations : mirrorPvpByte;
 import dmangos.world.core.map : MapObject;
+import dmangos.world.creatures.petrules : npcRuneWeapon, runeWeaponComes;
 /// `UNIT_BYTE2_FLAG_SUPPORTABLE | UNIT_BYTE2_FLAG_UNK5`: a guardian's misc flags (healable, its debuffs as a pet's).
 enum ubyte guardianMiscFlags = 0x08 | 0x20;
 
@@ -191,6 +192,8 @@ final class Guardians
             if (auto g = makeGuardian(spell, entry, guardianSpot(at, n, spread), level, ms))
             {
                 made ~= g;
+                if (isWotlk && entry == npcRuneWeapon)
+                    runeWeaponComes(g, me, targets.unit);
                 if (hawk)
                     hawkDives(g, targets.unit);
                 if (snakes && targets.unit && g.ai !is null && g.ai.combatTarget(targets.unit).alive)

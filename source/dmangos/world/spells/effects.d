@@ -11,6 +11,8 @@ module dmangos.world.spells.effects;
 
 import std.typecons : Flag, No, Yes;
 
+import dmangos.world.creatures.petrules : petDummy, petThreat;
+import dmangos.world.spells.glyphs : glyphOfVigilance;
 import dmangos.world.spells.wotlktotems : healingStreamTick; // (3.3.5a's Healing Stream Totem)
 import dmangos.world.spells.caster : Caster;
 import dmangos.world.combat : MeleeDamage;
@@ -584,7 +586,8 @@ private void applyTbcEffect(ref Caster caster, const(SpellInfo)* spell, size_t i
         break;
     case SpellEffect.redirectThreat: // 2.4.3's: Misdirection's (3.3.5a: Tricks of the Trade's) threat to the target
         if (p !is null && target != caster.guid && map.unit(target)) // (a party member, or its pet)
-            p.effects.redirectThreat(spell.id, target, value ? value : 100); // (2.4.3's Misdirection gives none: all)
+            p.effects.redirectThreat(spell.id, target, value ? value + glyphOfVigilance(map, spell, target) : 100);
+        // (2.4.3's Misdirection gives none: all)
         break;
     case SpellEffect.activateRune: // 3.3.5a's: Blood Tap, Empower Rune Weapon
         static if (isWotlk)
@@ -710,7 +713,7 @@ private void threatTotemsAndSteals(ref Caster caster, const(SpellInfo)* spell, s
             if (auto other = map.creatureAt(target))
                 if (other.alive && other.ai !is null)
                 {
-                    other.ai.addThreat(caster.unit, value);
+                    other.ai.addThreat(caster.unit, petThreat(caster.creature, spell, value));
                     map.wake(other.guid);
                 }
         break;
@@ -861,7 +864,7 @@ private void scriptedEffect(ref Caster caster, const(SpellInfo)* spell, size_t i
             context.startScript(DbScriptType.spell, spell.id, map, caster.guid, target ? target : cast_.targets.gameObject);
         return;
     }
-    if (!healingStreamTick(caster, spell, target, value))
+    if (!healingStreamTick(caster, spell, target, value) && !petDummy(caster.creature, spell))
         caster.ai.spellEffectScript(spell, i, target, value, cast_.triggered, &cast_.targets);
     if (context.remoteSpells.hasLocalHitScript(map, spell, i, target))
         context.startScript(DbScriptType.spell, spell.id, map, caster.guid, target);

@@ -434,7 +434,10 @@ final class SpellTargeting
     /// `SPELLMOD_JUMP_TARGETS` (Glyph of Chain Lightning's one more).
     package(dmangos.world) int jumpsOf(const(SpellInfo)* spell, size_t i)
     {
-        return spells.spellMod(SpellModOp.jumpTargets, spell, cast(int) spell.casting.chainTarget[i]);
+        import dmangos.world.spells.glyphs : sunderTargets;
+
+        return spells.spellMod(SpellModOp.jumpTargets, spell, cast(int) spell.casting.chainTarget[i])
+            + sunderTargets(me, spell);
     }
 
     /**

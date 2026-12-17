@@ -482,6 +482,7 @@ mixin template CastMath()
         import dmangos.world.spells.casting : duration, effectValue;
         import dmangos.world.spells.ids : isWeaponDamage;
         import dmangos.world.spells.tooltipformula : formulaAmount, Stat;
+        import dmangos.world.spells.wotlktalents : impurity;
 
         const client = env.clientData;
         const level = me.state.level;
@@ -514,7 +515,7 @@ mixin template CastMath()
         const speed = proto is null ? 0 : proto.details.delay / 1000.0;
         double stats(Stat s)
         {
-            const ap = me.state.stats.attackPower;
+            const ap = me.state.stats.attackPower * impurity(me, spell);
             final switch (s)
             {
             case Stat.attackPower: return ap;

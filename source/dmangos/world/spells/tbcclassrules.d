@@ -322,6 +322,12 @@ mixin template TbcClassRules()
         static if (!isWotlk)
             if (aura.spell.id == invisibility && aura.caster == me.state.guid && me.state.alive)
                 castCustom(invisible, me.state.guid);
+        static if (isWotlk)
+        {
+            import dmangos.world.spells.glyphs : guardianSpiritRanOut;
+
+            guardianSpiritRanOut(me, aura);
+        }
     }
 
     /**
@@ -1174,10 +1180,12 @@ mixin template TbcClassRules()
     {
         static if (isTbc) // (3.3.5a's ranks 3 and 4 too: 48157, 48158)
         {
+            import dmangos.world.spells.wotlktalents : painAndSuffering;
+
             enum uint backlash = 32_409;
             if (damage && (spell.id == 32_379 || spell.id == 32_996 || (isWotlk && (spell.id == 48_157
                     || spell.id == 48_158))))
-                castCustom(backlash, me.state.guid, CustomValues.first(damage));
+                castCustom(backlash, me.state.guid, CustomValues.first(painAndSuffering(me, damage)));
         }
     }
 

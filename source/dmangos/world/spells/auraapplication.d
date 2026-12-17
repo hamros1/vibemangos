@@ -17,6 +17,9 @@ import std.typecons : Flag, No, Yes;
 
 import dmangos.protocol.combat : dispelLog, periodicAuraLog;
 import dmangos.world.spells.auras : Aura, AuraSet, AuraType, tickKind;
+import dmangos.world.creatures.petrules : petAuraValues;
+import dmangos.world.spells.glyphs : devoured, glyphedValues;
+import dmangos.world.spells.wotlktalents : borrowedTime, shadowAffinity;
 import dmangos.world.spells.caster : Caster;
 import dmangos.world.spells.ids;
 import dmangos.world.spells : SpellInfo;
@@ -53,7 +56,7 @@ struct AuraCast
  * power), its spell power over time (each tick its coefficient's share), a shield's, and `SPELLMOD_DOT` on
  * damage over time.
  */
-AuraCast auraCast(ref Caster caster, const(SpellInfo)* spell, ubyte effects)
+AuraCast auraCast(ref Caster caster, const(SpellInfo)* spell, ubyte effects, ulong target = 0)
 {
     import dmangos.world.spells.casting : bonusCoefficient, duration;
     import dmangos.world.spells.modifiers : SpellModOp;
@@ -87,6 +90,11 @@ AuraCast auraCast(ref Caster caster, const(SpellInfo)* spell, ubyte effects)
             if (done > 0)
                 a.values[j] += cast(int)(done * caster.coefficient(spell, j));
         }
+    static if (isWotlk)
+    {
+        glyphedValues(caster, spell, target, a.values);
+        petAuraValues(caster.creature, spell, a.values);
+    }
     static if (isTbc) // Earth Shield: its heals by its shaman's healing power (3.3.5a's share: TrinityCore's of 379)
         if (isAuraEffect(spell, 0, effects) && (spell.id == 974 || spell.id == 32593 || spell.id == 32594
                 || isWotlk && (spell.id == 49_283 || spell.id == 49_284)))
@@ -102,7 +110,7 @@ AuraCast auraCast(ref Caster caster, const(SpellInfo)* spell, ubyte effects)
                 const done = family == priest || family == paladin ? caster.healingPower()
                     : spell.casting.school ? caster.spellPower(1 << spell.casting.school) : 0;
                 if (done > 0)
-                    a.values[j] += cast(int)(done * caster.coefficient(spell, j));
+                    a.values[j] += cast(int)(done * (caster.coefficient(spell, j) + borrowedTime(caster, spell)));
             }
     foreach (j; 0 .. 3)
         if (isAuraEffect(spell, j, effects) && (spell.casting.applyAuraName[j] == AuraType.periodicDamage
@@ -131,7 +139,7 @@ void applyAura(ref Caster caster, const(SpellInfo)* spell, size_t i, UnitRef tar
             return;
     if (!target || !caster || (isWotlk && auraRefused(caster, target, spell))) // (Anti-Magic Shell, Sacred Cleansing)
         return;
-    auto a = auraCast(caster, spell, effects);
+    auto a = auraCast(caster, spell, effects, target.combatGuid);
     const self = target.combatGuid == caster.guid;
     const hostile = !self && caster.hostileTo(target);
     auto map = caster.map;
@@ -970,7 +978,9 @@ void dispel(ref Caster caster, const(SpellInfo)* spell, size_t i, UnitRef target
     // heal on the felhunter
     static immutable uint[2][] devours = [[19_505, 19_658], [19_731, 19_732], [19_734, 19_733], [19_736, 19_735],
         [27_276, 27_278], [27_277, 27_279]];
-    foreach (ref devour; devours)
+    if (isWotlk)
+        devoured(caster, spell);
+    else foreach (ref devour; devours)
         if (devour[0] == spell.id && caster.alive)
             if (const heal = caster.lore.worldData.spells.spell(devour[1]))
                 caster.castTriggered(heal, caster.guid);
@@ -1003,6 +1013,8 @@ private void unstableAfflictionBacklash(ref Caster dispeller, const Aura aura, U
 
     enum uint familyWarlock = 5, backlash = 31117, familyPriest = 6, touchBacklash = 64_085;
     enum ulong unstableAffliction = 0x100_0000_0000, vampiricTouch = 0x400_0000_0000;
+    static if (isWotlk)
+        shadowAffinity(dispeller.map, aura);
     static if (isWotlk)
         if (aura.spell.casting.spellFamilyName == familyPriest && (aura.spell.casting.spellFamilyFlags & vampiricTouch))
         {

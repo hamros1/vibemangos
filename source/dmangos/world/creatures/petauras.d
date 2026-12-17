@@ -330,7 +330,10 @@ final class PetAuras
             auto share = ownerShare(pet.petData.type, o);
             static if (isWotlk)
             {
+                import dmangos.world.spells.glyphs : demonGlyphs;
+
                 share.crit = demonCritShare();
+                demonGlyphs(me, pet.template_.entry, share.staminaPercent, share.attackPercent);
                 share.talentPoints = me.state.auras.total(AuraType.modPetTalentPoints); // Beast Mastery
                 if (share.talentPoints != pet.petData.ownerShare.talentPoints)
                 {

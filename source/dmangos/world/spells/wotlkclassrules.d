@@ -297,6 +297,7 @@ mixin template WotlkClassRules()
     /// A dummy aura of this player's procced (`ClassRules.dummyProc`): 3.3.5a's own; true if it was one.
     private bool wotlkDummyProc(Aura aura, size_t i, const ref ProcHit hit, UnitRef other, ref Procs.ProcCast[] casts)
     {
+        import dmangos.world.creatures.petrules : runeWeaponCopies;
         import dmangos.world.spells.procs : ProcEx;
 
         const id = aura.spell.id;
@@ -312,6 +313,8 @@ mixin template WotlkClassRules()
                 casts ~= Procs.ProcCast(wiseMana, me.state.guid,
                     CustomValues.first(cast(int)(me.state.stats.baseMana * mana.simpleValue(0) / 100)));
             return true;
+        case 49_028: // Dancing Rune Weapon
+            return i == 1 && runeWeaponCopies(me, hit.spell, other);
         case 56_218: // Glyph of Corruption: "a 4% chance to cause you to enter a Shadow Trance state"
             enum uint shadowTrance = 17_941;
             casts ~= Procs.ProcCast(shadowTrance, me.state.guid);
@@ -735,6 +738,8 @@ mixin template WotlkClassRules()
      */
     private void wotlkAuraLost(UnitRef target, Aura aura)
     {
+        import dmangos.world.spells.glyphs : freezingTrapBroke;
+
         enum ulong haunt = 0x4_0000_0000_0000, fear = 0x400_0000_0000;
         enum uint hauntHeal = 48_210;
         static immutable uint[3] livingBomb = [44_457, 55_359, 55_360], explosion = [44_461, 55_361, 55_362];
@@ -749,6 +754,7 @@ mixin template WotlkClassRules()
             if (dealt && me.state.alive)
                 castCustom(hauntHeal, me.state.guid, CustomValues.first(cast(int)(dealt * aura.spell.simpleValue(1) / 100)));
         }
+        freezingTrapBroke(me, target, aura);
         if (target && target.alive && ofFamily(aura.spell, SpellFamily.warlock, fear))
             foreach (ref rank; improvedFear)
                 if (me.state.auras.find(rank[0]) !is null)
@@ -1048,6 +1054,11 @@ mixin template WotlkClassRules()
         foreach (ref c; crusader)
             if (me.state.auras.find(c[0]))
                 castCustom(c[1], target.combatGuid);
+        // Judgements of the Just: "your Judgement spells also reduce the melee attack speed of the target" (its first
+        // effect is 68055's amount)
+        enum uint judgementsOfTheJust = 68_055;
+        if (me.state.auras.find(53_695) || me.state.auras.find(53_696))
+            castCustom(judgementsOfTheJust, target.combatGuid);
         const sp = me.spells.spellPower(1 << 1), ap = me.state.stats.attackPower;
         uint strike = 54_158;
         int amount = cast(int)(1 + 0.25f * sp + 0.16f * ap); // (none: the strike's own formula)

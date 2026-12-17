@@ -701,7 +701,7 @@ final class Character : OnlinePlayer, Looter, BattlegroundParticipant, Achieveme
         {
             import dmangos.world.combat.unit : brokenByDamage;
 
-            foreach (aura; brokenByDamage(state.auras, blow, map.random))
+            foreach (aura; brokenByDamage(state.auras, blow, map.random, damage, unit))
                 auras.removeAura(aura);
             classRules.seedStruck(damage); // (2.4.3's Seed of Corruption on a player)
         }

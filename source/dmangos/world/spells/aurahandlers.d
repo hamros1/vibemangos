@@ -727,7 +727,7 @@ package(dmangos.world):
             if (expired)
             {
                 bloom(aura);
-                me.classRules.ranOut(aura); // (Invisibility's fade)
+                me.classRules.ranOut(aura); // (Invisibility's fade, Guardian Spirit's glyph)
             }
         if (expired) // (a Forever realm's Bloom)
         {

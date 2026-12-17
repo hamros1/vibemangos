@@ -110,3 +110,38 @@ unittest
     const auras = [Aura(other, [5, 5, 5]), Aura(rank2, [12, 30, 0])];
     assert(talentAmount(auras, restorativeTotems, 1) == 30 && talentAmount(auras, stormEarthAndFire, 1) == 0);
 }
+
+/**
+ * Stoneclaw Totem stands, `me`'s: its second spell (55328 at its first rank, 58591 at its last: a script effect at its
+ * shaman) shields each of the shaman's totems by 55277 for its amount; Glyph of Stoneclaw Totem "also places a damage
+ * absorb shield on you, equal to $63298s1 times the strength of the shield it places on your totems".
+ */
+void stoneclawShields(P, T)(P me, T totem)
+{
+    import dmangos.world.spells.classspells : CustomValues;
+    import dmangos.world.spells.ids : SpellEffect;
+
+    enum uint shield = 55_277, glyph = 63_298;
+    static if (isWotlk)
+    {
+        const controls = totem.template_.entry in me.env.worldData.pets.controlSpells;
+        const shields = controls is null ? null : me.env.worldData.spells.spell((*controls)[1]);
+        if (shields is null || !stoneclaws(shields.id) || shields.effect[0] != SpellEffect.scriptEffect)
+            return;
+        const amount = shields.simpleValue(0);
+        foreach (other; me.pets.ownTotems())
+            me.classRules.castCustom(shield, other.guid, CustomValues.first(amount));
+        if (auto worn = me.state.auras.find(glyph))
+            me.classRules.castCustom(shield, me.state.guid, CustomValues.first(amount * worn.amount[0]));
+    }
+}
+
+/// Whether `spell` is Stoneclaw Totem's shields (55278, 55328 on, 58589 on: its ten ranks).
+private bool stoneclaws(uint spell) pure nothrow @nogc @safe
+{
+    switch (spell)
+    {
+    case 55_278, 55_328, 55_329, 55_330, 55_332, 55_333, 55_335, 58_589, 58_590, 58_591: return true;
+    default: return false;
+    }
+}

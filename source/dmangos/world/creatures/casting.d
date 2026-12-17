@@ -1473,7 +1473,7 @@ mixin template CreatureCasting()
                         const f = other.fighter;
                         if (weapon)
                         {
-                            const d = calculateMeleeDamage(me.fighter, f, AttackType.mainHand, world_.random);
+                            const d = calculateMeleeDamage(fighterAt(other, AttackType.mainHand), f, AttackType.mainHand, world_.random);
                             weaponRolls[guid] = d;
                             miss = weaponSpellMiss(d);
                         }

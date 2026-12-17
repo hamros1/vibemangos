@@ -22,6 +22,57 @@ import dmangos.world.spells.procs : ProcEx, ProcHit, ProcRule;
 /// Blessing of Sanctuary's outcomes (`wotlkProcRule`): a block, a parry, a dodge.
 private immutable SpellProcEvent sanctuaryOutcomes = {procEx: ProcEx.block | ProcEx.parry | ProcEx.dodge};
 
+/// Auras that proc on spells of their family alone, by its three words (`familyProcs`).
+private struct FamilyProc
+{
+    uint[] auras; /// its ranks
+    SpellProcEvent event;
+}
+
+/**
+ * The auras that proc on the spells their tooltips name, where the client's data has no mask for them and the world
+ * database's has two words of the family's three (or none): the bits are those spells' (Spell.dbc's
+ * `SpellClassMask`).
+ */
+private immutable FamilyProc[] familyProcs = () {
+    import dmangos.world.spells.classspells : SpellFamily;
+
+    static FamilyProc on(SpellFamily family, ulong mask, uint mask3, uint procEx, uint[] auras...)
+    {
+        SpellProcEvent event;
+        event.family = family;
+        event.familyMask = [mask, mask, mask];
+        event.familyMask3 = mask3;
+        event.procEx = procEx;
+        return FamilyProc(auras.dup, event);
+    }
+
+    enum uint crit = ProcEx.criticalHit;
+    enum ulong word2 = 1UL << 32;
+    with (SpellFamily)
+        return [
+            // Piercing Shots: "Your critical Aimed, Steady and Chimera Shots"
+            on(hunter, 0x2_0000 | 0x1 * word2, 0x1, crit, 53_234, 53_237, 53_238),
+            on(hunter, 0x1000, 0x1, 0, 35_100, 35_102), // Concussive Barrage: "Chimera Shot and Multi-Shot attacks"
+            on(hunter, 0x6_0800 | 0x80_0001 * word2, 0x201, crit, 34_497, 34_498, 34_499), // Thrill of the Hunt: "any shot"
+            on(hunter, 0, 0x1_0000, 0, 63_086), // Glyph of Raptor Strike
+            on(shaman, 0x100, 0x10, 0, 51_562, 51_563, 51_564, 51_565, 51_566), // Tidal Waves: "Chain Heal or Riptide"
+            on(shaman, 0x1C0, 0x10, crit, 16_176, 16_235, 16_240), // Ancestral Healing: "one of your healing spells"
+            on(shaman, 0x981001c3 | 0x1400 * word2, 0x10, 0, 16_246), // Clearcasting: "your next 2 damage or healing spells"
+            on(shaman, 0, 0x4, 0, 67_392), // Lava Lash's relic
+            on(shaman, 0, 0x10, 0, 70_807, 71_217), // Riptide's set bonus and relic
+            // Holy Concentration: "Flash Heal, Greater Heal, Binding Heal or Empowered Renew"
+            on(priest, 0x1800 | 0x4 * word2, 0x1000, crit, 34_753, 34_859, 34_860),
+            // Misery: "Your Shadow Word: Pain, Mind Flay and Vampiric Touch"
+            on(priest, 0x8000 | 0x400 * word2, 0x40, 0, 33_191, 33_192, 33_193),
+            on(priest, 0, 0x40, 0, 47_580, 47_581, 47_582), // Pain and Suffering: "Your Mind Flay"
+            // Blood Frenzy: "critical strikes from Cat Form abilities that add combo points"
+            on(druid, 0x3_9000 | 0x400 * word2, 0x4_0000, crit, 16_952, 16_954),
+            on(druid, 0x1000 | 0x100 * word2, 0x20_0000, 0, 64_752), // "your Rake, Rip, and Lacerate"
+            on(paladin, 0, 0x1, 0, 70_761), // Divine Plea's set bonus
+        ];
+}();
+
 /// Whether `spell` is a chill effect (Fingers of Frost's): a frost spell that slows.
 private bool chills(const(SpellInfo)* spell) pure nothrow @nogc @safe
 {
@@ -88,6 +139,10 @@ bool wotlkProcRule(const(SpellInfo)* spell, uint flags, const ref ProcHit hit, r
 
     if (!isWotlk)
         return true;
+    foreach (ref on; familyProcs)
+        foreach (id; on.auras)
+            if (id == spell.id)
+                rule.event = &on.event;
     switch (spell.id)
     {
     case 51_123: rule.ppm = 1; break;

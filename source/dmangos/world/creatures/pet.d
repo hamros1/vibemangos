@@ -427,6 +427,7 @@ struct OwnerShare
     int talentPoints; /// 3.3.5a: talent points its owner's talents give a beast
     float crit = 0; /// 3.3.5a: percent more crits, of its blows and spells (Improved Demonic Tactics)
     float[6] resistances = 0; /// holy .. arcane
+    int staminaPercent, attackPercent; /// 3.3.5a: more of the whole of each (Glyphs of Voidwalker and of Felguard)
 }
 
 /// The owner's stats `ownerShare` takes its share of.
@@ -652,6 +653,8 @@ PetStats withAuras(A)(const PetStats base, const ref A auras, const OwnerShare s
         v *= 1 + (auras.totalByMisc(AuraType.modPercentStat, i) + auras.totalByMisc(AuraType.modPercentStat, -1)) / 100.0f;
         v *= auras.multiplier(AuraType.modTotalStatPercentage, (int m) => m == i || m == -1);
         v += i == 0 ? share.strength : i == 2 ? share.stamina : i == 3 ? share.intellect : 0; // (its owner's, after its own percentages)
+        if (i == 2)
+            v *= 1 + share.staminaPercent / 100.0f;
         stats[i] = v > 0 ? v : 0;
         s.stats[i] = cast(uint) stats[i];
     }
@@ -677,7 +680,7 @@ PetStats withAuras(A)(const PetStats base, const ref A auras, const OwnerShare s
         s.resistances[school - 1] = cast(int) round(resistance(school, base.resistances[school - 1])
             + share.resistances[school - 1]);
     setDamage(s, (s.apPerStrength * stats[0] + s.apOffset + share.attackPower + auras.total(AuraType.modAttackPower))
-        * auras.multiplier(AuraType.modAttackPowerPct));
+        * auras.multiplier(AuraType.modAttackPowerPct) * (1 + share.attackPercent / 100.0f));
     return s;
 }
 

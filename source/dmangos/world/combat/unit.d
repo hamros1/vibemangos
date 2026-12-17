@@ -33,6 +33,7 @@ import dmangos.world.objects.movement : Position;
 import dmangos.world.spells.auraapplication : periodicTick;
 import dmangos.world.spells.wotlkclassrules : markOfBlood, shieldGone;
 import dmangos.world.spells.classspells : seedBurstOf;
+import dmangos.world.spells.glyphs : moreSoulShards;
 
 /// What a unit is.
 enum UnitKind : ubyte
@@ -925,6 +926,17 @@ private uint takenProcFlags(const Blow blow)
     }
 }
 
+/// Whom the threat of `attacker`'s damage is for: the Death Knight of a Dancing Rune Weapon (nobody can strike the weapon).
+private UnitRef threatens(UnitRef attacker)
+{
+    import dmangos.world.creatures.petrules : npcRuneWeapon;
+
+    if (isWotlk && attacker.kind == UnitKind.creature && attacker.creature.template_.entry == npcRuneWeapon)
+        if (auto owner = attacker.map.unit(attacker.creature.guardianOwner))
+            return owner;
+    return attacker;
+}
+
 private void creatureDamaged(UnitRef attacker, UnitRef victim, uint damage, const Blow blow)
 {
     import std.algorithm.comparison : min;
@@ -936,6 +948,7 @@ private void creatureDamaged(UnitRef attacker, UnitRef victim, uint damage, cons
         return;
     if (attacker)
     {
+        attacker = threatens(attacker);
         creature.ai.attackedBy(attacker);
         flaggedCreatureAttacked(attacker, creature, map);
         // A player's threat by its auras for the school (`MOD_THREAT`: Defiance, Subtlety).
@@ -963,7 +976,7 @@ private void creatureDamaged(UnitRef attacker, UnitRef victim, uint damage, cons
         creature.ai.struckProcs(attacker, takenProcFlags(blow));
     if (damage == 0)
         return;
-    foreach (aura; brokenByDamage(creature.auras, blow, map.random))
+    foreach (aura; brokenByDamage(creature.auras, blow, map.random, damage, victim))
         creature.loseAura(aura);
     // A blow of its school uses a charge of what adds to the damage it takes (Hemorrhage: "30 charges"); what any
     // damage ends ends (`AuraInterruptFlags` damage: Wyvern Sting's "Any damage will cancel the effect", Sap).
@@ -1061,14 +1074,18 @@ bool heldTillDamaged(const AuraSet auras)
  * interrupt the effect": Frost Nova, Fear, Psychic Scream, Howl of Terror; their `ProcFlags` the blows taken, their
  * `ProcChance` the chance, with no proc effect of their own), a root, a fear, a stun or a confusion; and a more
  * damage taken that lasts its charges ("until 4 non-periodic damage sources are applied": Improved Shadow Bolt's
- * Shadow Vulnerability), its last spent.
+ * Shadow Vulnerability), its last spent. 3.3.5a's holds take an amount of damage first (`holdBroken`: `damage` here, on
+ * `holder`).
  */
-Aura[] brokenByDamage(R)(ref AuraSet auras, const Blow blow, ref R random)
+Aura[] brokenByDamage(R)(ref AuraSet auras, const Blow blow, ref R random, uint damage = 0,
+    UnitRef holder = UnitRef.init)
 {
     import std.random : uniform01;
     import dmangos.world.spells.aurahandlers : ProcFlag;
     import dmangos.world.spells.auras : AuraType;
+    import dmangos.world.spells.classspells : SpellFamily;
 
+    enum uint lightwellRenew = 0x4000; // (the third word)
     const uint taken = blow.kind == BlowKind.melee ? ProcFlag.takeMeleeSwing | ProcFlag.takeMeleeAbility
         : blow.kind == BlowKind.periodic ? ProcFlag.takeHarmfulPeriodic
         : ProcFlag.takeHarmfulSpell | ProcFlag.takeHarmfulAbility | ProcFlag.takeRangedAbility | ProcFlag.takeRangedAttack;
@@ -1089,13 +1106,47 @@ Aura[] brokenByDamage(R)(ref AuraSet auras, const Blow blow, ref R random)
                 broken ~= aura;
             continue;
         }
+        const lightwell = isWotlk && spell.casting.spellFamilyName == SpellFamily.priest
+            && (spell.casting.spellFamilyFlags3 & lightwellRenew) && aura.has(AuraType.periodicHeal);
         if (!aura.has(AuraType.modRoot) && !aura.has(AuraType.modFear) && !aura.has(AuraType.modStun)
-                && !aura.has(AuraType.modConfuse))
+                && !aura.has(AuraType.modConfuse) && !(isWotlk && aura.has(AuraType.transform)) && !lightwell) // (Hex)
             continue;
-        if (uniform01(random) * 100 < spell.casting.procChance)
+        if (uniform01(random) * 100 < spell.casting.procChance
+                && (!isWotlk || !holder || holdBroken(aura, damage, holder, lightwell ? 30 : 10)))
             broken ~= aura;
     }
     return broken;
+}
+
+/**
+ * 3.3.5a's holds (their proc chance 100 there, where 1.12's and 2.4.3's is a chance a blow): whether `damage` breaks
+ * `aura` on `holder`. It takes `percent` of the holder's health first (a tenth: TrinityCore 3.3.5's, as no client data
+ * says; Lightwell's Renew: "Attacks done to you equal to 30% of your total health will cancel the effect"), and as much
+ * more as its caster's glyph says ("Increases the damage your Fear target can take before the Fear effect is removed by
+ * $56244s1%": the class script 7801 of Fear's, Frost Nova's, Entangling Roots' and Hex's).
+ */
+private bool holdBroken(Aura aura, uint damage, UnitRef holder, uint percent)
+{
+    import dmangos.world.spells.auras : AuraType;
+    import dmangos.world.spells.modifiers : affects;
+
+    enum int takesMore = 7801;
+    if (!damage)
+        return false;
+    if (aura.holdsThrough <= 0)
+    {
+        int more;
+        if (auto caster = cast(Character) holder.map.find(aura.caster))
+            if (caster.state !is null)
+                foreach (worn; caster.state.auras.list)
+                    foreach (i; 0 .. 3)
+                        if ((worn.effects & (1 << i)) && worn.type(i) == AuraType.overrideClassScripts
+                                && worn.misc(i) == takesMore && affects(worn, i, *aura.spell))
+                            more += worn.amount[i];
+        aura.holdsThrough = cast(long) holder.fields.maxHealth * percent * (100 + more) / 10_000;
+    }
+    aura.holdsThrough -= damage;
+    return aura.holdsThrough <= 0;
 }
 
 /**
@@ -1131,7 +1182,8 @@ package(dmangos.world) void playerDeathAuras(Character victim, Map map)
                     continue;
                 shardGiven[aura.caster] = true;
             }
-            caster.gmActions.giveItem(item, aura.amount[i], Yes.received, Yes.created);
+            caster.gmActions.giveItem(item, aura.amount[i] + (item == soulShard ? moreSoulShards(caster, aura) : 0),
+                Yes.received, Yes.created);
         }
         if ((aura.spell.casting.procFlags & ProcFlag.kill) && aura.has(AuraType.procTriggerSpell)
                 && caster.state.alive)
@@ -1191,7 +1243,8 @@ private void deathItems(Creature creature, Map map)
                     continue;
                 shardGiven[aura.caster] = true;
             }
-            caster.gmActions.giveItem(item, aura.amount[i], Yes.received, Yes.created);
+            caster.gmActions.giveItem(item, aura.amount[i] + (item == soulShard ? moreSoulShards(caster, aura) : 0),
+                Yes.received, Yes.created);
         }
 }
 

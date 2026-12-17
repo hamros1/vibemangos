@@ -1724,7 +1724,7 @@ private:
             return;
         }
         target = intercepted(map, target); // (Intervene)
-        const self = me.fighter, other = target.fighter;
+        const self = fighterAt(target, hand), other = target.fighter;
         auto d = calculateMeleeDamage(self, other, hand, map.random);
         if ((d.absorbed = target.absorb(d.school, d.damage, me.guid)) != 0)
             d.hitInfo |= HitInfo.absorb;

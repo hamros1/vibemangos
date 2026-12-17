@@ -165,8 +165,8 @@ bool effectProcsOn(const(SpellInfo)* auraSpell, size_t i, const(SpellProcEvent)*
 {
     if (hit.spell is null)
         return true;
-    if (event !is null && event.familyMask[i])
-        return (hit.spell.casting.spellFamilyFlags & event.familyMask[i]) != 0;
+    if (event !is null && (event.familyMask[i] || event.familyMask3))
+        return familyFlagsMeet(hit.spell.casting, event.familyMask[i], event.familyMask3);
     const required = event is null ? ProcEx.none : event.procEx;
     const ownMask = event is null || !event.schoolMask;
     const mask = ownMask ? affectMaskOf(auraSpell, i) : 0, mask3 = ownMask ? affectMask3Of(auraSpell, i) : 0;
@@ -389,8 +389,10 @@ final class Procs
     import dmangos.world.spells.aurahandlers : ProcFlag;
     import dmangos.world.spells.procs : effectProcsOn, ppmChance, procEventMatches, ProcHit, ProcRule, procRule, takenProcFlags;
     import dmangos.world.spells.casting : SpellTargets, TargetFlags;
+    import dmangos.world.spells.glyphs : aspectOfTheViper;
     import dmangos.world.spells.ids : SpellEffect;
     import dmangos.world.spells.modifiers : SpellModOp;
+    import dmangos.world.spells.wotlktalents : focusMagic, piercingShots;
     import dmangos.world.spells : SpellProcEvent;
     import dmangos.world.combat.unit : UnitKind, UnitRef;
 
@@ -680,6 +682,8 @@ final class Procs
             auto c = ProcCast(aura.spell.triggerSpell[i], other ? other.combatGuid : me.state.guid);
             if (aura.type(i) == AuraType.procTriggerSpellWithValue)
                 c.custom = CustomValues.first(aura.amount[i]);
+            if (isWotlk && !c.spell && !piercingShots(me, aura, hit, c))
+                return false;
             if (!me.classRules.procTrigger(aura, i, hit, other, c))
                 return false;
             const trigger = env.worldData.spells.spell(c.spell);
@@ -693,6 +697,10 @@ final class Procs
             if (env.settings.forever && foreverDummyProc(aura, i, hit, other, casts, procced))
                 return procced;
             return me.classRules.dummyProc(aura, i, hit, other, casts);
+        case AuraType.modSpellCritChance:
+            return isWotlk && focusMagic(aura, hit, casts);
+        case AuraType.obsModMana:
+            return isWotlk && aspectOfTheViper(me, aura, casts);
         case AuraType.periodicDummy: // 3.3.5a: Reaping, Blood of the North, Death Rune Mastery
             return runeTalentProc(me, aura, hit);
         case AuraType.overrideClassScripts:

@@ -378,12 +378,13 @@ package(dmangos.world):
                             || spell.casting.applyAuraName[i] == AuraType.mechanicImmunityMask)))
                 return SpellCastResult.ok;
         import dmangos.world.spells.casting : preventionPacify, preventionSilence;
+        import dmangos.world.spells.glyphs : needsGlyphStunned;
 
         // 2.4.3's AttributesEx5: usable while stunned (0x8: Barkskin), feared (0x20000), confused (0x40000) (the PvP
         // trinket has all three; CMaNGOS-tbc's names)
         enum uint usableStunned = 0x8, usableFeared = 0x20000, usableConfused = 0x40000;
         const ex5 = spell.casting.attributesEx5;
-        if ((flags & UnitFlags.stunned) && !(ex5 & usableStunned))
+        if ((flags & UnitFlags.stunned) && (!(ex5 & usableStunned) || needsGlyphStunned(me, spell)))
             return SpellCastResult.stunned;
         if ((flags & UnitFlags.silenced) && spell.casting.preventionType == preventionSilence)
             return SpellCastResult.silenced;

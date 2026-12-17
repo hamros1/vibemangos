@@ -261,6 +261,18 @@ final class SpellCooldowns
     }
 
 
+    /// `spell` is ready `ms` from now, whatever was left of its cooldown, and the client knows.
+    package void set(uint spell, int ms)
+    {
+        import dmangos.protocol.spell : spellCooldown, SpellLockout;
+
+        clear(spell);
+        spellReadyAt[spell] = env.now() + ms.msecs;
+        longestStarted = ms;
+        checkpoint();
+        me.deliver(spellCooldown(me.state.guid, [SpellLockout(spell, ms)]));
+    }
+
     /// The longest cooldown, in milliseconds, the last `start` started.
     private int longestStarted;
 

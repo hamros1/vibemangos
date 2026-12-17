@@ -12,6 +12,7 @@ import std.typecons : Flag, No, Yes;
 
 import dmangos.cluster.protocol : AreaDamage, PartyHeal;
 import dmangos.world.spells.caster : Caster;
+import dmangos.world.spells.glyphs : snakeTrapFactor;
 import dmangos.world.combat : Fighter, Immunities;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.spells.ids;
@@ -827,7 +828,7 @@ private float areaTakenFactor(UnitRef victim, uint school, bool fromCreature)
 private float areaFactor(ref Caster caster, const(SpellInfo)* spell, UnitRef victim, uint school)
 {
     const ownCreature = caster.kind == UnitKind.creature && !caster.creature.petOwner; // (no pet, totem, guardian)
-    return areaDamage(spell) ? areaTakenFactor(victim, school, ownCreature) : 1;
+    return areaDamage(spell) ? areaTakenFactor(victim, school, ownCreature) * snakeTrapFactor(victim) : 1;
 }
 
 void rollRemoteAreaDamage(ref AreaDamage hit, const(SpellInfo)* spell, UnitRef victim)

@@ -426,7 +426,7 @@ mixin template PetBehaviour()
      * Its cooldown for `info` begins; its owner's bar shows it (`Creature::AddCooldown`: `SMSG_SPELL_COOLDOWN` with
      * the pet, the spell and its recovery time).
      */
-    private void startPetCooldown(const(SpellInfo)* info)
+    package void startPetCooldown(const(SpellInfo)* info)
     {
 
 

@@ -12,6 +12,7 @@ module dmangos.world.spells.caster;
 import std.typecons : Flag, No, Yes;
 
 import dmangos.world.spells.auras : AuraSet;
+import dmangos.world.creatures.petrules : feedingFrenzy;
 import dmangos.world.character : Character;
 import dmangos.world.combat : Fighter;
 import dmangos.world.core.context : WorldContext;
@@ -364,7 +365,8 @@ struct Caster
         case UnitKind.creature:
             const done = creature.auras.list.length
                 ? creature.auras.multiplier(AuraType.modDamagePercentDone, (int mask) => (mask & (1 << school)) != 0, -1) : 1;
-            const total = (damage * done + victim.damageTakenFlat[school]) * victim.damageTaken[school];
+            const frenzy = creature.petData is null ? 1 : feedingFrenzy(creature, map.unit(victim.guid));
+            const total = (damage * done * frenzy + victim.damageTakenFlat[school]) * victim.damageTaken[school];
             return total > 0 ? cast(uint) total : 0;
         }
     }

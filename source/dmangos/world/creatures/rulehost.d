@@ -57,9 +57,29 @@ mixin template RuleHosting()
 
     private bool healthStays; // out of combat too, its health does not come back
 
+    /// What the world knows, for the rules of its spells elsewhere (`petrules`).
+    package(dmangos.world) inout(CreatureLore) known() inout
+    {
+        return lore;
+    }
+
+    /// Its fighter for a strike at `target` with `hand` (Feeding Frenzy's more at one nearly dead).
+    private auto fighterAt(UnitRef target, AttackType hand)
+    {
+        import dmangos.world.creatures.petrules : feedingFrenzy;
+
+        auto self = me.fighter;
+        self.damageDone[hand] *= feedingFrenzy(me, target);
+        return self;
+    }
+
     /// Its own `spell` hit `target`: its AI events and its script hear of it.
     private void tellSpellHit(ulong target, const(SpellInfo)* spell)
     {
+        import dmangos.world.creatures.petrules : petSpellLanded;
+
+        if (me.petOwner && world_ !is null)
+            petSpellLanded(me, spell, world_.unit(target));
         if (spell.links.length && world_ !is null)
             if (auto unit = world_.unit(target))
                 linkedHits(lore.worldData.spells, world_.unitOf(me), unit, spell);

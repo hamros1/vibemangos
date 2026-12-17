@@ -2109,7 +2109,7 @@ final class Pets
         if (pet is null)
             return;
         if (!pet.alive)
-            return sendFeedback(PetFeedback.dead);
+            return phoenix(pet, buttonAction(request.data)) ? cast(void) 0 : sendFeedback(PetFeedback.dead);
         auto state = petState();
         const action = buttonAction(request.data);
         switch (buttonType(request.data))
@@ -2297,7 +2297,7 @@ final class Pets
             return;
         if (slot != uint.max)
         {
-            totems[slot] = totem.guid;
+            totemStands(slot, totem);
             static if (isTbc) // the totem bar
             {
                 import dmangos.world.spells.casting : duration;
