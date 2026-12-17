@@ -30,7 +30,6 @@ INSERT INTO creature_ai_event (id, creature_def_id, event_type, event_inverse_ph
     (2535151, 25351, 2, 0, 100, 1024, 15, 0, 0, 0, 0, 0, 25, 0, 0, 0, 1, 1150, 0, 0, 0, 0, 0, 0, 'Ghostly Sage: below 15%, flees, a line', 50),
     (3141351, 31413, 27, 0, 100, 1025, 50106, 1, 10000, 10000, 0, 0, 11, 50106, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 'Hulking Horror: when it wears off, Disease Cloud', 50),
     (2711751, 27117, 2, 0, 100, 1024, 15, 0, 0, 0, 0, 0, 25, 0, 0, 0, 1, 1150, 0, 0, 0, 0, 0, 0, 'Amberpine Scout: below 15%, flees, a line', 50),
-    (2403051, 24030, 0, 0, 100, 1025, 9000, 12000, 9000, 16000, 0, 0, 11, 49649, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 'Iron Rune Stonecaller: in a fight, Summon Fissure Effect', 50),
     (2403052, 24030, 0, 0, 100, 1025, 16000, 24000, 19000, 26000, 0, 0, 11, 9053, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 'Iron Rune Stonecaller: in a fight, Fireball', 51),
     (2756451, 27564, 2, 0, 100, 1024, 15, 0, 0, 0, 0, 0, 25, 0, 0, 0, 1, 1150, 0, 0, 0, 0, 0, 0, 'Alliance Conscript: below 15%, flees, a line', 50),
     (2754051, 27540, 2, 0, 100, 1024, 15, 0, 0, 0, 0, 0, 25, 0, 0, 0, 1, 1150, 0, 0, 0, 0, 0, 0, 'Fordragon Marksman: below 15%, flees, a line', 50),
@@ -299,3 +298,8 @@ INSERT INTO creature_rule_text (creature_def_id, text_group, position, broadcast
     (28683, 2, 0, 28675), (28683, 2, 1, 28676), (28683, 2, 2, 28677), (28683, 2, 3, 28678), (28683, 2, 4, 60451),
     (23816, 0, 0, 4561), (26853, 1, 0, 4561), (26876, 1, 0, 4566), (31283, 7, 0, 31959), (28754, 2, 0, 1150),
     (29489, 2, 0, 30163), (23859, 1, 0, 4566);
+
+-- Whom four of these spells may go at: the client leaves it to the server.
+DELETE FROM spell_script_target WHERE spell_id IN (47176, 51152, 58949, 72728);
+INSERT INTO spell_script_target (spell_id, type, target_id, inverse_effect_mask) VALUES
+    (47176, 1, 26570, 0), (51152, 1, 28260, 0), (58949, 1, 30698, 0), (72728, 1, 31306, 0), (72728, 1, 31428, 0);

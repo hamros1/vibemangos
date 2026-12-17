@@ -166,7 +166,6 @@ INSERT INTO creature_ai_event (id, creature_def_id, event_type, event_inverse_ph
     (2803404, 28034, 0, 0, 100, 1025, 3000, 5000, 20000, 30000, 0, 0, 11, 54484, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 'Drakkari Snake Handler: in a fight, Summon Drakkari Snake', 3),
     (2803405, 28034, 9, 0, 100, 1025, 5, 30, 2300, 3900, 0, 0, 11, 6660, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 'Drakkari Snake Handler: at range, Shoot', 4),
     (2761701, 27617, 1, 0, 100, 0, 1000, 1000, 0, 0, 0, 0, 11, 8876, 0, 32, 0, 0, 0, 0, 0, 0, 0, 0, 'River Thresher: idle, Thrash', 0),
-    (2648101, 26481, 1, 0, 100, 1, 9000, 27000, 9000, 27000, 0, 0, 11, 47318, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 'Magnataur Alpha: idle, Summon Injured Mammoth', 0),
     (2611201, 26112, 4, 0, 100, 0, 0, 0, 0, 0, 0, 0, 28, 0, 45787, 0, 0, 0, 0, 0, 0, 0, 0, 0, 'Bor''gorok Peon: at the pull, aura off', 0),
     (2538301, 25383, 9, 0, 100, 1025, 8, 40, 9000, 12000, 0, 0, 11, 50335, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 'En''kilah Abomination: at range, Scourge Hook', 0),
     (2538302, 25383, 9, 0, 100, 1025, 0, 5, 7000, 11000, 0, 0, 11, 40504, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 'En''kilah Abomination: at range, Cleave', 1),

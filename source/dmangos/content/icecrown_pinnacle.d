@@ -50,6 +50,8 @@ static if (isWotlk)
 
         void on(ref CreatureContext me, const ref Spawned e)
         {
+            if (me.creatureNearby(me.self.entry, 30))
+                return me.despawn(); // one stands here already
             me.healthRegeneration(on: false);
             me.reactState(Reaction.passive);
             me.combatMovement(on: false);

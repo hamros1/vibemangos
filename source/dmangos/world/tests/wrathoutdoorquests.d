@@ -19,6 +19,7 @@ static if (isWotlk)
     import dmangos.world.vehicles.vehicle : boardVehicle;
     import dmangos.world.tests.realspelltests : haveRealData;
     import dmangos.world.tests.realscriptkit_raids : Scene, classPaladin;
+    import std.algorithm.searching : canFind, startsWith;
     import std.format : format;
 
     private Scene at(uint map, Position where) { return new Scene(map, where, [classPaladin], 80, withTerrain: true); }
@@ -251,5 +252,20 @@ static if (isWotlk)
             beast.ai.hostAttackBy(EntityRef(beast.guid), EntityRef(prey.hero.guid));
             assert(prey.runUntil(() => prey.castBy(pair[0], pair[1]), 20.seconds), format!"%s: %s"(pair[0], prey.seen()));
         }
+    }
+
+    /// The Scarlet Courier: he goes to the Inconspicuous Tree, finds who hides there, and calls the guards.
+    unittest
+    {
+        if (!haveRealData())
+            return;
+        enum uint courierEntry = 29_076;
+        auto hidden = new Scene(609, Position(1640, -6030, 133), [classPaladin], 55, withTerrain: true);
+        auto courier = hidden.summon(courierEntry, Position(1648, -6030, 133));
+        hidden.run(1.seconds);
+        assert(!courier.ai.inCombat, "he attacked without a tree");
+        courier.ai.hostAttackBy(EntityRef(courier.guid), EntityRef(hidden.hero.guid));
+        hidden.run(400.msecs);
+        assert(courier.values.mountDisplayId == 0 && hidden.texts.canFind!(t => t.text.startsWith("What's this!?")), hidden.seen());
     }
 }
