@@ -1512,8 +1512,9 @@ final class ClassRules
         // Shadow Trance (Nightfall's): "the casting time of your next Shadow Bolt"; its data gives it no charge to be
         // spent by it, as Presence of Mind's has.
         // Backlash's (34936) likewise: "your next Shadow Bolt or Incinerate".
-        enum uint shadowTrance = 17941, backlash = 34_936;
-        if (apply && (aura.spell.id == shadowTrance || aura.spell.id == backlash) && aura.charges == 0)
+        enum uint shadowTrance = 17941, backlash = 34_936, netherwindFocus = 22_008; // ("your next spell")
+        if (apply && (aura.spell.id == shadowTrance || aura.spell.id == backlash || aura.spell.id == netherwindFocus)
+                && aura.charges == 0)
             aura.charges = 1;
         if (!apply)
         {
@@ -1992,7 +1993,7 @@ final class ClassRules
         static if (isTbc && !isWotlk)
             if (!moltenArmorStruck(aura, hit))
                 return false;
-        if (me.physicalClasses.procTrigger(aura, c, casts) || tbcProcTrigger(aura, i, other, c, casts)
+        if (me.physicalClasses.procTrigger(aura, c, casts) || tbcProcTrigger(aura, i, hit, other, c, casts)
                 || (isWotlk && wotlkProcTrigger(aura, hit, other, c, casts)))
             return casts;
         const spell = aura.spell;
@@ -2430,18 +2431,18 @@ final class ClassRules
 
     int classPower(EntityRef who, ubyte power)
     {
-        import dmangos.world.core.defines : Power;
+        import dmangos.world.core.defines : knownPower, Power;
 
-        if (who.guid != me.state.guid || power > Power.happiness)
+        if (who.guid != me.state.guid || !knownPower(power))
             return 0;
         return cast(int) me.state.values.power(cast(Power) power);
     }
 
     ActionResult hostSetPower(EntityRef who, ubyte power, int value)
     {
-        import dmangos.world.core.defines : Power;
+        import dmangos.world.core.defines : knownPower, Power;
 
-        if (who.guid != me.state.guid || power > Power.happiness)
+        if (who.guid != me.state.guid || !knownPower(power))
             return ActionResult.notAllowed;
         me.state.modifyPower(cast(Power) power, value - classPower(who, power));
         me.flushPlayerChanges();

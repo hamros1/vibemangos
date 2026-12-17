@@ -13,6 +13,7 @@ module dmangos.content.blackwinglair;
 
 import core.time : Duration;
 
+import dmangos.clientversion : isWotlk;
 import dmangos.scripting;
 import dmangos.scripting.encounter : between, retry, where;
 import dmangos.scripting.state : appended, AppendedSince;
@@ -1958,6 +1959,23 @@ struct Nefarian
         steps.clear();
         me.say(sayDeath);
         me.signalDungeon(BwlEncounter.nefarian, EncounterState.done);
+    }
+}
+
+// Shadow Flame (the drakes' and Nefarian's): whoever has no Onyxia Scale Cloak on is engulfed ("Protects the wearer from
+// being fully engulfed by Shadow Flame"). 3.3.5a's Shadow Flame has lost the script effect.
+static if (!isWotlk)
+{
+    @spell("spell_shadow_flame_engulfs") @spellIds(22_539)
+    struct ShadowFlameEngulfs
+    {
+        enum uint scaleCloak = 22_683, engulfed = 22_682;
+
+        void on(ref SpellContext it, const ref EffectHit e)
+        {
+            if (e.effect == 1 && !it.hasAura(e.target, scaleCloak))
+                it.castSpell(e.caster, engulfed, e.target);
+        }
     }
 }
 

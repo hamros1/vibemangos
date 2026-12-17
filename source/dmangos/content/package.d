@@ -318,6 +318,9 @@ static import dmangos.content.oldworldtbc; // 2.4.3's old-world scripts
 static import dmangos.content.itemeffects;
 static import dmangos.content.itemeffects_wrath;
 static import dmangos.content.itemgadgets;
+static import dmangos.content.itemtoys;
+static import dmangos.content.tamingrods;
+static import dmangos.content.classscripts_wrath;
 static import dmangos.content.classprocs_wrath;
 static import dmangos.content.itemprocs;
 static import dmangos.content.itemprocs_wrath;
@@ -460,7 +463,8 @@ alias scriptModules = AliasSeq!(tbcInstances, holidays, dmangos.content.scourgei
     // Spell scripts of items, quests and the world:
     dmangos.content.worldspells, dmangos.content.worldspellsa, dmangos.content.worldspellsb,
     dmangos.content.worldspellsc, dmangos.content.itemeffects, dmangos.content.itemeffects_wrath,
-    dmangos.content.itemgadgets, dmangos.content.itemprocs, dmangos.content.worldeffects,
+    dmangos.content.itemgadgets, dmangos.content.itemtoys, dmangos.content.tamingrods, dmangos.content.classscripts_wrath,
+    dmangos.content.itemprocs, dmangos.content.worldeffects,
     dmangos.content.setbonuses, dmangos.content.setbonuses_wrath, dmangos.content.classprocs_wrath,
     dmangos.content.itemprocs_wrath, dmangos.content.itemquests_wrath,
     // The war effort:

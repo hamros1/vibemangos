@@ -79,6 +79,8 @@ final class SpellTargeting
 
         if (spell.casting.implicitTargetB[i] == ImplicitTarget.enumUnitsRaidWithinCasterRange && scripts.rule(spell.id).harmsFriendsAround)
             return true;
+        if (tiredMark(spell.id)) // (Bloodlust: nobody at all, with all of them tired)
+            return true;
         with (ImplicitTarget)
             return spell.implicitTargetA[i].among(enemiesAroundSource, enemiesAroundDest, enemiesInCone, enumUnitsEnemyInCone54,
                 partyAroundSource, partyInRange, friendsAroundSource, friendsAroundDest, party) != 0

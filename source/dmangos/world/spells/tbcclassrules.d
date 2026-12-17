@@ -827,6 +827,7 @@ mixin template TbcClassRules()
         import dmangos.world.spells.casting : SpellTargets, TargetFlags;
 
         enum uint explosion = 50_444;
+        enum attackPowerShare = 0.105f; // (both cores' tables)
         if (i != 0)
             return true;
         auto corpse = corpseToExplode(spell, target);
@@ -836,7 +837,7 @@ mixin template TbcClassRules()
         SpellTargets targets;
         targets.mask = TargetFlags.destLocation;
         targets.dest = [corpse.position.x, corpse.position.y, corpse.position.z];
-        castCustom(blast, targets, CustomValues([value, 0, 0], 0b1));
+        castCustom(blast, targets, CustomValues([value + cast(int)(me.state.stats.attackPower * attackPowerShare), 0, 0], 0b1));
         corpse.ai.despawnFor(0);
         return true;
     }
@@ -1180,8 +1181,12 @@ mixin template TbcClassRules()
 
     /// 2.4.3: Shadowguard's charge, whose trigger (28376) 2.4.3 has not, deals its rank's damage at once (the ranks,
     /// with 2.4.3's seventh: `spell_shadowguard`); true if it was one (`casts`: whether it casts).
-    private bool tbcProcTrigger(Aura aura, size_t i, UnitRef other, ref Procs.ProcCast c, out bool casts)
+    private bool tbcProcTrigger(Aura aura, size_t i, const ref ProcHit hit, UnitRef other, ref Procs.ProcCast c, out bool casts)
     {
+        import dmangos.world.spells.wotlkclassprocs : shamanSet;
+
+        if (isTbc && shamanSet(me, aura, hit, c, casts))
+            return true;
         static if (isTbc && !isWotlk)
             if (aura.spell.triggerSpell[i] == dummyTrigger)
                 return dummyTriggered(aura, c, casts);

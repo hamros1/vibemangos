@@ -190,6 +190,7 @@ mixin template WotlkClassRules()
     import std.random : uniform01;
     import dmangos.cluster.protocol : RemoteSpellBenefit;
     import dmangos.world.spells.wotlkclassprocs;
+    import dmangos.world.spells.wotlklanded : escapeArtist, guardedOtherwise;
     import dmangos.world.spells.wotlkmarks : auraTalents, demonicCircleNear, layOnHandsRefused;
     import dmangos.world.spells.auraapplication : loseAuraOf;
     import dmangos.world.spells.ids : ImplicitTarget;
@@ -941,6 +942,8 @@ mixin template WotlkClassRules()
         enum uint slamStrike = 50_782, shatteringThrow = 64_380, shatteringBlow = 64_382, vigilanceTaunt = 50_725;
         enum uint vigilance = 50_720, invulnerability = 29;
         enum ulong slam = 0x20_0000;
+        if (spell.effect[i] == SpellEffect.scriptEffect && escapeArtist(me, spell))
+            return true;
         static if (isWotlk)
             if (spell.effect[i] == SpellEffect.scriptEffect && scalingMount(spell))
                 return true;
@@ -1447,7 +1450,7 @@ mixin template WotlkClassRules()
     private void periodicUpfront(const(SpellInfo)* spell, ulong target)
     {
         enum ulong renew = 0x40, devouringPlague = 0x200_0000;
-        enum uint renewHeal = 63_544, plagueDamage = 63_675;
+        enum uint renewHeal = 63_544, plagueDamage = 63_675, plagueHeal = 75_999;
         static immutable uint[] renewTalent = [63_534, 63_542, 63_543], plagueTalent = [63_625, 63_626, 63_627];
         const isRenew = ofFamily(spell, SpellFamily.priest, renew);
         if (!isRenew && !ofFamily(spell, SpellFamily.priest, devouringPlague))
@@ -1466,6 +1469,8 @@ mixin template WotlkClassRules()
                 const share = total * talent.amount[1] / 100;
                 castCustom(isRenew ? renewHeal : plagueDamage, target,
                     CustomValues.first(isRenew ? velensShare(me, share) : cast(int) share));
+                if (!isRenew) // (as Devouring Plague heals: 15% of it, by both cores)
+                    castCustom(plagueHeal, me.state.guid, CustomValues.first(cast(int)(share * 15 / 100)));
                 return;
             }
     }
@@ -2220,6 +2225,9 @@ mixin template WotlkClassRules()
         float factor = 1;
         if (spell.id == bloodCakedStrike)
             factor *= 1 + diseases * 0.5f; // (each disease half the strike's weapon share again: 12.5% of 25%)
+        enum ulong bloodBoil = 0x4_0000;
+        if (diseases && ofFamily(spell, SpellFamily.deathKnight, bloodBoil)) // "Deals additional damage to targets
+            factor *= 1.5f; // infected with Blood Plague or Frost Fever" (how much, by TrinityCore)
         const frost = ofFamily(spell, SpellFamily.deathKnight, icyTouch | howlingBlast | frostStrike);
         if (frost && diseases)
             factor *= 1 + rankAmount(glacierRot, 0) / 100.0f;
@@ -2452,10 +2460,12 @@ mixin template WotlkClassRules()
         }
         if (aura.spell.id == vigilance)
         {
-            if (!apply)
-                foreach (guard; me.state.auras.list)
-                    if (guard.spell.id == vigilanceGuard)
-                        return me.auras.removeAura(guard);
+            if (!apply) // (its share of damage, which Blessing of Sanctuary and Renewed Hope give too)
+            {
+                if (auto guard = guardedOtherwise(me) ? null : me.state.auras.find(vigilanceGuard))
+                    me.auras.removeAura(guard);
+                return;
+            }
             if (apply && aura.caster != me.state.guid)
             {
                 castCustom(vigilanceGuard, me.state.guid);

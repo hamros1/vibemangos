@@ -26,6 +26,15 @@ bool ammoKept(Character me, const(SpellInfo)* spell)
     return false;
 }
 
+/// Thori'dal, 2.4.3's and 3.3.5a's bow: "generates magical arrows when the bow string is drawn. Does not use ammo."
+bool ammoless(Character me)
+{
+    import dmangos.clientversion : isTbc;
+
+    enum uint requiresNoAmmo = 46_699;
+    return isTbc && me.state.auras.find(requiresNoAmmo) !is null;
+}
+
 /**
  * What a shot of `spell` (a spell of the ranged slot, `SPELL_ATTR_RANGED`) uses up: with a bow, gun or
  * crossbow, one of the ammunition set (`PLAYER_AMMO_ID`); with a thrown weapon that stacks, one of it.
@@ -34,7 +43,7 @@ bool ammoKept(Character me, const(SpellInfo)* spell)
 bool ammoFor(Character me, const(SpellInfo)* spell, out uint entry)
 {
     enum uint itemClassWeapon = 2, bow = 2, gun = 3, crossbow = 18;
-    if (!spell.usesRangedSlot)
+    if (!spell.usesRangedSlot || ammoless(me))
         return false;
     const weapon = me.state.inventory.equipped(equipmentSlotRanged);
     if (weapon is null || weapon.proto is null)

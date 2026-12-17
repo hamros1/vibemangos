@@ -16,6 +16,7 @@ import dmangos.world.spells : SpellInfo;
 import dmangos.world.spells.auras : Aura, AuraType;
 import dmangos.world.spells.classspells : CustomValues, ofFamily, SpellFamily;
 import dmangos.world.spells.setbonuses : bonusOf, healPercent;
+import dmangos.world.spells.wotlklanded : landedRules;
 import dmangos.world.spells.wotlkmarks : leaveMarks;
 import dmangos.world.spells.wotlktalents : talentsLanded;
 
@@ -230,6 +231,7 @@ package void glyphsLanded(Character me, const(SpellInfo)* spell, const(ulong)[] 
     auto target = me.map.unit(landed[0]);
     talentsLanded(me, spell, target);
     leaveMarks(me, spell, landed);
+    landedRules(me, spell, landed);
     switch (cast(SpellFamily) spell.casting.spellFamilyName)
     {
     case SpellFamily.druid: return druidGlyphs(me, spell, target);

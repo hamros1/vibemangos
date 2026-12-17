@@ -943,6 +943,7 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
     private float auraSpeedFactor = 1; /// what its slows and speed-ups multiply its speeds by now
     private bool auraHeld;              /// rooted or stunned, as last told
 
+    bool thrown; /// in the air by a knockback (3.3.5a): nothing else moves it till it lands
     bool scriptRooted; /// held in place by its script
     uint scriptAttackTimePercent = 100; /// its script's share of its own attack time (Malchezaar's axes); 100 at respawn
     int scriptMeleeSchool = -1;   /// its script's school for its swings (Hydross's frost, then nature); -1: its template's
@@ -1901,7 +1902,9 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
             showPetStats(this);
             world.flushCreature(this);
         }
-        if (!spline.finalized && (spline.flags & SplineFlags.falling))
+        if (spline.finalized)
+            thrown = false;
+        if (!spline.finalized && (thrown || (spline.flags & SplineFlags.falling)))
         {
             followSpline(this, diff);
             if (spline.finalized)

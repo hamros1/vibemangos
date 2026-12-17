@@ -469,6 +469,14 @@ mixin template CastMath()
                             return rolled;
                     }
                 }
+        static if (isWotlk)
+        {
+            import dmangos.world.spells.apshares : attackPowerShare;
+            import dmangos.world.spells.wotlktalents : impurity;
+
+            if (const share = custom || env.worldData.spells.formula(spell.id, i) ? 0 : attackPowerShare(spell, i))
+                rolled += cast(int)(me.state.stats.attackPower * impurity(me, spell) * share);
+        }
         if (!combo.spending)
             return rolled;
         rolled += cast(int)(spell.casting.pointsPerComboPoint[i] * combo.spending);

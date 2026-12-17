@@ -226,8 +226,8 @@ struct AuraMods
     float[5] statTotal = 1;      /// `MOD_TOTAL_STAT_PERCENTAGE`: each stat's total
     float[7] resistanceBase = 1; /// `MOD_BASE_RESISTANCE_PCT`: armor and resistances from items
     float[7] resistanceTotal = 1; /// `MOD_RESISTANCE_PCT`: the totals
+    float healthBase = 1;        /// `MOD_BASE_HEALTH_PCT` (3.3.5a's Endurance)
     float healthTotal = 1;       /// `MOD_INCREASE_HEALTH_PERCENT`
-    float baseHealthPercent = 0; /// 3.3.5a's `MOD_BASE_HEALTH_PCT` (282)
     float[5] powerTotal = 1;     /// `MOD_INCREASE_ENERGY_PERCENT`, by `Power`
     float attackPowerTotal = 1;  /// `MOD_ATTACK_POWER_PCT`
     float offHandDamage = 1;     /// `MOD_OFFHAND_DAMAGE_PCT`
@@ -325,14 +325,14 @@ out (result; result.maxHealth >= 1, "a living character has at least one health 
         if (input.auras.statTotal[i] != 1)
             addStatBonus(result, cast(Stat) i, result.stats[i] * (input.auras.statTotal[i] - 1));
     }
-    healthMod += input.auras.health + result.baseHealth * input.auras.baseHealthPercent / 100;
+    healthMod += input.auras.health;
     manaMod += input.auras.power[Power.mana];
     armor += input.auras.resistances[0];
     foreach (i; 0 .. 6)
         resistance[i] += input.auras.resistances[i + 1];
 
     // Maximum health and power
-    result.maxHealth = cast(uint) max(round((healthMod + result.baseHealth
+    result.maxHealth = cast(uint) max(round((healthMod + result.baseHealth * input.auras.healthBase
         + healthBonusFromStamina(result.stats[Stat.stamina])) * input.auras.healthTotal), 1);
     if (result.baseMana > 0)
         result.maxPower[Power.mana] = cast(uint) max(round((manaMod + result.baseMana
@@ -636,6 +636,9 @@ unittest
     assert(s.maxHealth == cast(uint) round((100 + healthBonusFromStamina(132)) * 1.05f));
     assert(s.maxPower[Power.energy] == 110);
     assert(isClose(s.damage[AttackType.offHand].min, plain.damage[AttackType.offHand].min * 1.1f));
+
+    input.auras.healthBase = 1.05f; // Endurance: the class's own health only
+    assert(computeStats(input).maxHealth == cast(uint) round((105 + healthBonusFromStamina(132)) * 1.05f));
 }
 
 /// 3.3.5a's gear stats: attack power (melee and ranged, before the attack power multiplier, as an aura's), ranged

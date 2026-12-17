@@ -73,9 +73,47 @@ package bool classProc(H, C)(Character me, Aura aura, const ref H hit, ref C c, 
             c = C(aura.spell.triggerSpell[0], me.state.guid,
                 CustomValues.first(cast(int)(me.state.stats.attackPower * aura.amount[0] / 100)));
         return true;
+    case 70_656: // the death knight's set: "Whenever all your runes are on cooldown"
+        static if (isWotlk)
+            casts = me.state.runes.readyMask() == 0;
+        return true;
+    case 67_392: // a relic: "Each time you use your Lava Lash ability"
+        enum uint lavaLash = 60_103;
+        casts = hit.spell !is null && hit.spell.id == lavaLash;
+        return true;
     default:
         return false;
     }
+}
+
+/// The shaman's two bonuses of Earthfury's tier that 2.4.3's client too gives the Dummy Trigger; true if `aura` was one.
+package bool shamanSet(H, C)(Character me, Aura aura, const ref H hit, ref C c, ref bool casts)
+{
+    enum uint freeShield = 23_551, manaBack = 23_572, lightningShield = 23_552, manaSurge = 23_571, share = 35;
+    if (aura.spell.id == freeShield) // "there is a 25% chance the target also receives a free Lightning Shield"
+    {
+        c.spell = lightningShield;
+        casts = true;
+    }
+    else if (aura.spell.id == manaBack) // "gain Mana equal to 35% of the base cost of the spell"
+    {
+        casts = hit.spell !is null;
+        if (casts)
+            c = C(manaSurge, me.state.guid, CustomValues.first(baseCost(me, hit.spell) * share / 100));
+    }
+    else
+        return false;
+    return true;
+}
+
+/// `spell`'s cost in mana for `me` before anything changes it.
+private int baseCost(Character me, const(SpellInfo)* spell)
+{
+    import dmangos.world.core.defines : Power;
+    import dmangos.world.spells.casting : powerCost;
+
+    return powerCost(*spell, me.state.level, me.state.stats.baseMana, me.state.stats.baseHealth,
+        me.state.values.maxPower(Power.mana));
 }
 
 /// A proc of a dummy aura of these rules (`ClassRules.dummyProc`): true if it was one, and then its charge goes.
@@ -132,7 +170,7 @@ package void classAmounts(Character me, const(SpellInfo)* spell, ref int[3] valu
  * times your main hand damage per second as Holy damage"; Shield of Righteousness: "Holy damage based on your block
  * value plus an additional ...".
  */
-package int strikeBonus(Character me, const(SpellInfo)* spell, int damage)
+package(dmangos.world) int strikeBonus(Character me, const(SpellInfo)* spell, int damage)
 {
     enum ulong hammer = 0x4_0000 * word2, shield = 0x10_0000 * word2;
     if (!isWotlk || !ofFamily(spell, SpellFamily.paladin, hammer | shield))
@@ -150,7 +188,7 @@ package int strikeBonus(Character me, const(SpellInfo)* spell, int damage)
  * Infusion of Light: "causes your Flash of Light to heal targets with Sacred Shield for an additional $s3% over
  * $66922d": `me`'s `spell` healed `target` for `amount`.
  */
-package void infusedFlash(Character me, const(SpellInfo)* spell, UnitRef target, uint amount)
+package(dmangos.world) void infusedFlash(Character me, const(SpellInfo)* spell, UnitRef target, uint amount)
 {
     import dmangos.world.spells.glyphs : glyph;
 

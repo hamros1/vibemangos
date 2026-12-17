@@ -39,6 +39,7 @@ import dmangos.world.spells.diminishing : DiminishingReturns;
 import dmangos.world.spells : SpellInfo;
 import dmangos.world.spells.procs : ProcHit;
 import dmangos.world.spells.glyphs : glyphTick, guardianSpirit;
+import dmangos.world.spells.wotlklanded : totemTick, polymorphLook, rejuvenationJumps, roarOfSacrifice;
 import dmangos.world.spells.spelllinks : linkedAuras, linkedEnds;
 
 /// Whether `spell` has an area aura for the whole raid (3.3.5a's `SPELL_EFFECT_APPLY_AREA_AURA_RAID`).
@@ -145,7 +146,7 @@ final class PlayerAuras
     import dmangos.bytes : ByteReader, ByteWriter;
     import dmangos.world.spells.auras;
     import dmangos.world.creatures.creature : Creature;
-    import dmangos.world.core.defines : Power, UnitFlags;
+    import dmangos.world.core.defines : knownPower, Power, UnitFlags;
     import dmangos.world.objects.movement : baseMoveSpeed, MoveType;
     import dmangos.world.session.opcodes;
     import dmangos.world.character.player : DeathState;
@@ -470,6 +471,7 @@ package(dmangos.world):
         const absorbed = me.unit.absorbShields(school, damage, attacker); // (`attacker`: Reflective Shield's)
         me.effects.splitDamage(school, damage); // Blessing of Sacrifice: a share to its paladin
         me.petAuras.splitDamagePct(school, damage); // Soul Link: a share to the demon (`dmangos.world.creatures.petauras`)
+        roarOfSacrifice(me, school, damage);
         static if (isTbc)
             damage = me.classRules.cheatDeath(guardianSpirit(me, damage));
         if (absorbed)
@@ -570,7 +572,8 @@ package(dmangos.world):
         if (const misc = aura.misc(i))
         {
             const t = cast(uint) misc in env.worldData.creatureTemplates;
-            aura.amount[i] = t is null ? pinkPig : cast(int) chooseDisplay(*t, me.map.random);
+            aura.amount[i] = polymorphLook(me.map.unit(aura.caster), aura.spell, misc,
+                t is null ? pinkPig : cast(int) chooseDisplay(*t, me.map.random));
         }
         if (aura.amount[i] > 0 && me.state.deathState == DeathState.alive)
             me.state.values.set!UNIT_FIELD_DISPLAYID(aura.amount[i]);
@@ -842,7 +845,7 @@ package(dmangos.world):
                     AuraType.modTotalStatPercentage, AuraType.modBaseResistancePct, AuraType.modResistancePct,
                     AuraType.modIncreaseHealthPercent, AuraType.modIncreaseEnergyPercent, AuraType.modBaseHealthPct, AuraType.modAttackPowerPct,
                     AuraType.modOffhandDamagePct, AuraType.modSkill, AuraType.modSkillTalent,
-                    AuraType.modDamagePercentDone, AuraType.modDamagePercentTaken, AuraType.modDamageTaken, AuraType.modDamageDoneVersus,
+                    AuraType.modDamagePercentDone, AuraType.modDamagePercentTaken, AuraType.modDamageTaken, AuraType.modDamageDoneVersus, AuraType.modDamageDoneVersusAuraState,
                     AuraType.modCritPercentVersus, AuraType.modThreat, AuraType.modMechanicResistance, AuraType.modShieldBlockvaluePct,
                     AuraType.modShieldBlockvalue, AuraType.modArmorPenetrationPct,
                     AuraType.modMeleeHaste, AuraType.modRangedHaste, AuraType.modAttackSpeed, AuraType.modRangedAmmoHaste,
@@ -1666,8 +1669,8 @@ package(dmangos.world):
     {
         import dmangos.world.spells.difficulty : forDifficulty;
 
-        if (me.classRules.periodicTrigger(aura, i) || me.classRules.rapidRecuperationTick(aura, i)) // Frenzied
-            return;                                                                                 // Regeneration
+        if (totemTick(me, aura) || me.classRules.periodicTrigger(aura, i) || me.classRules.rapidRecuperationTick(aura, i))
+            return;
         // Another's (Kel'Thuzad's Detonate Mana), or one that names no spell (the Magic Eater's food): its script's.
         if ((aura.caster != me.state.guid || !aura.spell.triggerSpell[i]) && me.scriptHooks.scriptedAuraTick(aura, i))
             return;
@@ -1839,6 +1842,7 @@ package(dmangos.world):
         case AuraType.periodicHeal:
             healed = foreverDecline(aura, i, me.state.auras.tickHealingTaken(amount, aura.spell.casting.school));
             revitalized(aura); // (3.3.5a's)
+            rejuvenationJumps(aura, me.unit);
             if (auto healer = isWotlk ? cast(Character) me.map.find(aura.caster) : null) // Test of Faith
                 if (healer.state !is null)
                     healed = cast(uint) glyphTick(healer, aura.spell, me.unit, cast(int) healed);
@@ -1855,7 +1859,7 @@ package(dmangos.world):
             me.state.modifyPower(Power.mana, cast(int)(v.maxPower(Power.mana) * amount / 100));
             return periodicLog(me.state.guid, aura, i, amount, Power.mana);
         case AuraType.periodicEnergize:
-            if (aura.misc(i) >= 0 && aura.misc(i) <= Power.happiness)
+            if (knownPower(aura.misc(i)))
                 me.state.modifyPower(cast(Power) aura.misc(i), amount);
             return periodicLog(me.state.guid, aura, i, amount, cast(uint) aura.misc(i));
         case AuraType.periodicTriggerSpellWithValue: // 3.3.5a: Mind Flay's
