@@ -90,6 +90,61 @@ The `cluster` object of `worldserver.json` (`cluster/config.d`):
 A node in a cluster writes its write-ahead log to `writes-<node_id>.log` unless `write_log` says
 otherwise.
 
+## Setting up several machines
+
+This takes a working realm on one machine ([setup guide](SETUP.md)) to three machines. The addresses are examples:
+nodes at `10.0.0.1` to `10.0.0.3` on a private network, the database at `10.0.0.10`.
+
+**What to expect.** The nodes belong on one local network: every player's action near a border crosses it, and leases
+last seconds. The database is shared and is a single point of failure the cluster does not cover. The automated
+tests run their nodes as separate processes on one machine, so try a spread-out cluster before players rely on it.
+
+1. **Open the database to the nodes.** The local setup lets its user in from `127.0.0.1` only. On the database host,
+   have MariaDB listen on its private address (`bind-address`), and add a user for the nodes. Adjust the database
+   names for a 2.4.3 or 3.3.5a realm:
+
+   ```sql
+   CREATE USER 'mangos'@'10.0.0.%' IDENTIFIED BY 'a long password';
+   GRANT ALL PRIVILEGES ON classicrealmd.* TO 'mangos'@'10.0.0.%';
+   GRANT ALL PRIVILEGES ON classiccharacters.* TO 'mangos'@'10.0.0.%';
+   GRANT ALL PRIVILEGES ON classicworld.* TO 'mangos'@'10.0.0.%';
+   ```
+
+2. **Copy the server.** Every machine needs the same build of `worldserver`, the same client data directory and its
+   own `worldserver.json`. Nodes of different protocol versions refuse each other.
+3. **Make each config.** The same on all: `realm_id`, the three database settings (now with `10.0.0.10`), the game
+   settings, and `cluster.name` and `cluster.voters`. Different on each: `node_id`, `listen_address`,
+   `advertise_address`, `client_address` and `vote_file` (its directory must exist). `advertise_address` is how other nodes reach it;
+   `client_address` is how players do, so on a public realm it is a public address with the world port.
+4. **Choose who leads.** With three or more machines, list three of them as `voters`
+   ([quorum](#quorum-based-failover)): they elect the coordinator, and any one may die. With two machines, leave
+   `voters` empty, give both the same `coordinator` address, and set `"standby": true` on the one it does not name
+   ([limits](#the-single-standby-coordinator)).
+5. **Set the firewall.** Players need TCP 3724 on the login server and the world port (8085) on every node, or on the
+   gateways only, if there are any. Cluster ports (9000) must be open between the nodes and **closed to everyone
+   else**: a link is neither encrypted nor authenticated, and a program that speaks the protocol could join. Likewise
+   the database port.
+6. **Start.** `authserver` once, then `worldserver` on each machine. With voters, the realm starts once a majority is
+   up. Without, start the coordinator first. Each logs a cluster view naming the nodes it sees, and
+   [`.cluster status`](#status-for-game-masters) shows the same in game. Run them under a service manager that
+   restarts them, and keep `write_log` on a local disk that survives a restart: it holds writes the database has not
+   taken yet.
+
+**Adding a node.** Give it an unused `node_id`, the same `voters` or `coordinator`, and start it. It is given parts of
+the world as the load is balanced. Only the voter list is fixed: changing that takes a full stop.
+
+**Gateways.** A node with `"gateway": true` holds players' connections and simulates nothing. Players behind one stay
+connected when the machine simulating them dies. With gateways running, logins go to them, so run at least two. A
+gateway is neither a voter nor the standby.
+
+**Stopping a node.** Stop it with SIGTERM (or Ctrl+C). It first [hands its part of the world](#a-clean-stop-draining)
+to the others. Players connected directly to it are logged out, saved. For an update that changes the cluster protocol
+version, stop all nodes together.
+
+**When a machine dies.** The others take over its part of the world once its lease has run out, about six seconds with
+the default settings. Players connected to it are disconnected and can log in again; players behind a gateway stay
+connected. [Failure handling](#failure-handling) has the details.
+
 ## Nodes and membership
 
 * **Identity.** `node_id` is configured. Each start of the process gets an **incarnation**, the

@@ -16,7 +16,7 @@ A World of Warcraft server written in D, for three clients from one codebase:
   Other emulators are used to cross-check, not copied.
 - **Our own world database.** It has a versioned schema with migrations. Importers bring in CMaNGOS's Classic and
   TBC databases and TrinityCore's for Northrend.
-- **A scripting API for content.** Bosses, dungeons, events and NPCs are D scripts against a stable API of about 1,300
+- **A scripting API for content.** Bosses, dungeons, events and NPCs are D scripts against a stable API of about 2,000
   declarations. [Scripting](docs/SCRIPTING.md)
 - **Checked on every change:**
   - unit tests and tests on real client data;
@@ -52,7 +52,9 @@ A World of Warcraft server written in D, for three clients from one codebase:
 - **Scripted dungeons:**
   - Hellfire Ramparts, the Blood Furnace and the Shattered Halls;
   - the Slave Pens, the Underbog and the Steamvault;
-  - the Mana-Tombs, the Auchenai Crypts, the Sethekk Halls, the Shadow Labyrinth and the Botanica.
+  - the Mana-Tombs, the Auchenai Crypts, the Sethekk Halls and the Shadow Labyrinth;
+  - the Mechanar, the Botanica and the Arcatraz;
+  - Old Hillsbrad, the Black Morass and the Magisters' Terrace.
 - **Scripted raids:** Karazhan, Gruul's Lair, Magtheridon's Lair, Serpentshrine Cavern, the Eye, Hyjal Summit,
   Black Temple, Zul'Aman and Sunwell Plateau.
 - **World PvP:** Hellfire Peninsula, Zangarmarsh, Terokkar Forest and Halaa.
@@ -60,26 +62,21 @@ A World of Warcraft server written in D, for three clients from one codebase:
   beyond the stock 2.4.3 client and the current world import.
 - See the [historical 2.4.3 audit](docs/tbc-survey/audit-2026-12-08.md).
 
-### 3.3.5a: in progress
+### 3.3.5a: playable, in testing
 
-- **Working:**
-  - login, characters, movement and the world from Classic and TBC;
-  - Death Knights' intro, runes and rune talents (the Ebon Hold quest line is not scripted yet);
-  - glyphs and dual talent specs;
-  - heirlooms;
-  - 3.0's buff and debuff stacking;
-  - heroic spell versions;
-  - achievements (many criteria types);
-  - a calendar showing lockouts and raid resets.
-- **Missing:**
-  - Northrend terrain;
-  - vehicles;
+- **Systems in place:**
+  - Northrend, with phasing, vehicles and flying;
+  - Death Knights, from the Ebon Hold quest line to Acherus;
+  - talents, glyphs, dual specs and hunter pet talents;
+  - achievements, the calendar, heirlooms and equipment sets;
   - the Dungeon Finder;
-  - Wintergrasp, Strand of the Ancients and Isle of Conquest;
-  - Wrath dungeon and raid scripts;
-  - hunter pet talents;
-  - most Death Knight ability scripts.
-- Details: [3.3.5a audit](docs/wotlk-survey/audit-2026-12-08.md)
+  - Wintergrasp, Strand of the Ancients and Isle of Conquest.
+- **Scripted dungeons:** all of Northrend's, from Utgarde Keep to the Halls of Reflection.
+- **Scripted raids:** Naxxramas, the Obsidian Sanctum, the Eye of Eternity, the Vault of Archavon, Ulduar, the Trial of
+  the Crusader, Icecrown Citadel and the Ruby Sanctum.
+- **Open:** some Northrend quest and creature scripts, and boss details. Much of it has been tested only by automated
+  tests, not yet in play.
+- Known faults against other emulators' recent fixes: [upstream fixes](docs/upstream-fixes-2026-12-17.md)
 
 ## Getting started
 
@@ -88,6 +85,49 @@ The [setup guide](docs/SETUP.md) takes a fresh checkout to a first login on a 1.
 - the [CMaNGOS Classic-DB](https://github.com/cmangos/classic-db) world database;
 - client data extracted from your own 1.12.x client.
 
+## Running on several machines
+
+One realm can be spread over several machines. Each runs the same `worldserver` program as a **node**. The nodes share
+one realm ID and one database server, and divide the world between them. Players see a single realm.
+
+```text
+ players ──► authserver (3724)
+    │
+    └──────► node 1, 10.0.0.1 ◄──► node 2, 10.0.0.2 ◄──► node 3, 10.0.0.3     (all nodes link to each other)
+                     └───────────────────┴───────────────────┘
+                            MariaDB, 10.0.0.10 (one for all)
+```
+
+1. Put the same build, the same client data (`data_dir`) and a `worldserver.json` on each machine.
+2. In each config, point the three databases at the shared server and keep the same `realm_id`.
+3. Give each node its own place in the `cluster` object. Node 2 of a three-node cluster that survives losing any one
+   node:
+
+   ```json
+   "cluster": {
+       "node_id": 2,
+       "name": "my-realm",
+       "listen_address": "10.0.0.2",
+       "listen_port": 9000,
+       "advertise_address": "10.0.0.2",
+       "client_address": "203.0.113.2:8085",
+       "voters": [
+           {"node_id": 1, "address": "10.0.0.1:9000"},
+           {"node_id": 2, "address": "10.0.0.2:9000"},
+           {"node_id": 3, "address": "10.0.0.3:9000"}
+       ],
+       "vote_file": "run/node2.vote"
+   }
+   ```
+
+4. Create the `run` directory for the vote file, then start `authserver` on one machine and `worldserver` on each. `.cluster status` in game shows the nodes.
+
+New logins go to the node with the fewest players, and busy parts of the world move to idle nodes by themselves.
+
+**Keep the cluster port (9000) and the database on a private network.** Links between nodes are neither encrypted nor
+authenticated. The [full walkthrough](docs/CLUSTER.md#setting-up-several-machines) covers the database user, the
+firewall, gateways, adding and stopping nodes, and what happens when a machine dies.
+
 ## Using the server
 
 | I want to… | Where to look |
@@ -95,7 +135,7 @@ The [setup guide](docs/SETUP.md) takes a fresh checkout to a first login on a 1.
 | Install, start, or fix a local server | [Setup](docs/SETUP.md) |
 | Change a setting or manage accounts | [Configuration](docs/CONFIGURATION.md) |
 | Run in-game admin commands | [GM commands](docs/COMMANDS.md) |
-| Use a gateway, configure failover, or run nodes on separate hosts | [Clustering](docs/CLUSTER.md) |
+| Run nodes on separate machines, use a gateway, or configure failover | [Several machines](docs/CLUSTER.md#setting-up-several-machines) · [Clustering](docs/CLUSTER.md) |
 | Check features, known gaps, and upcoming work | [Gameplay](docs/GAMEPLAY.md) · [Roadmap](docs/ROADMAP.md) |
 | See extraction modes and file formats | [Client data](docs/CLIENT-DATA.md) |
 
