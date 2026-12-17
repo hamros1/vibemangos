@@ -651,11 +651,11 @@ unittest
 }
 
 /// A dispel alone (Dispel Magic, Cleanse) is refused at someone with nothing of its kind on (CMaNGOS's classic
-/// `CheckCast`); with a magic aura on, it is cast. Not a dispel with another effect (Abolish Poison, Shield Slam).
+/// `CheckCast`); with a harmful magic aura on, it is cast. Not a dispel with another effect (Abolish Poison, Shield Slam).
 unittest
 {
     auto a = new Arena(PlayerClass.priest);
-    enum uint dispelMagic = 96101, both = 96102, buff = 96103;
+    enum uint dispelMagic = 96101, both = 96102, buff = 96103, slow = 96104;
     auto d = a.spell(dispelMagic, SpellEffect.dispel, ImplicitTarget.friend, 1);
     d.miscValue[0] = 1; // magic
     auto b = a.spell(both, SpellEffect.dispel, ImplicitTarget.friend, 1);
@@ -672,7 +672,15 @@ unittest
     shield.casting.dispel = 1;
     assert(a.cast_(buff) == SpellCastResult.ok && a.hasAura(buff));
     a.tick(2000);
-    assert(a.cast_(dispelMagic) == SpellCastResult.ok, "something magic on");
+    assert(a.cast_(dispelMagic) == SpellCastResult.nothingToDispel, "a friend keeps the helpful magic on it");
+    auto curse = a.spell(slow, SpellEffect.applyAura, ImplicitTarget.friend);
+    a.auraEffect(curse, 0, AuraType.modDecreaseSpeed, ImplicitTarget.friend, -50, 0);
+    curse.casting.durationIndex = 1;
+    curse.casting.dispel = 1;
+    assert(a.cast_(slow) == SpellCastResult.ok && a.hasAura(slow));
+    a.me.state.auras.find(slow).positive = false; // as if an enemy's
+    a.tick(2000);
+    assert(a.cast_(dispelMagic) == SpellCastResult.ok, "something harmful and magic on");
 }
 
 /// Shield Slam (23922: its second effect's 225, family flags 0x102000000 as Bloodthirst's 0x2000000) adds the

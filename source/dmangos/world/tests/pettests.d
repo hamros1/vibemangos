@@ -409,7 +409,7 @@ unittest
         dealDamage(UnitRef.init, map.unitOf(pet), 10_000, Blow.spell());
     }
     assert(!pet.alive && session.pets.ownPet is pet);
-    foreach (_; 0 .. 70)
+    foreach (_; 0 .. petCorpseMs / 1000 + 10)
         tick(1000);
     assert(session.pets.ownPet is null && db.loadPets(7)[0].slot == PetSlot.notInSlot && db.loadPets(7)[0].health == 0);
     rexxar.read();
