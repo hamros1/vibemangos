@@ -199,10 +199,21 @@ final class CreatureAI : Scripted, CreatureHost, ScourgeCampHost
         threatDisplay = new ThreatDisplay(me);
         react = defaultReaction;
         meleeEnabled = !(me.template_.staticFlags1 & staticFlagNoMeleeFlee); // `CreatureAI::CreatureAI`
+        // (these two a script may take back)
+        deathPrevention = (me.template_.staticFlags1 & staticFlagUnkillable) != 0;
+        me.scriptRooted = sessile;
+    }
+
+    /// Whether its kind never leaves its place.
+    private @property bool sessile() const
+    {
+        return (me.template_.staticFlags1 & staticFlagSessile) != 0;
     }
 
     private ReactState defaultReaction() const
     {
+        if (me.template_.staticFlags1 & staticFlagIgnoreCombat)
+            return ReactState.passive;
         const passive = (me.template_.extraFlags & CreatureExtraFlag.noAggroOnSight) != 0;
         return passive ? ReactState.defensive : ReactState.aggressive;
     }
@@ -233,7 +244,7 @@ final class CreatureAI : Scripted, CreatureHost, ScourgeCampHost
     {
         return inCombat_ || evadingHome || despawnTimer > 0 || me.values.health < me.values.maxHealth
             || me.values.mana < me.values.maxMana || castingNow || fleeTimer > 0 || (script !is null && script.wantsTicks) || behaviourBusy || me.petOwner != 0
-            || persistentAreas_.length || totems_.length || watchUnseen;
+            || persistentAreas_.length || totems_.length || watchUnseen || threat.length;
     }
 
     /// Whether it may attack anyone on sight at all: aggressive, alive, not neutral to all
@@ -360,17 +371,18 @@ final class CreatureAI : Scripted, CreatureHost, ScourgeCampHost
 
     /**
      * The threat of damage taken: what `attacker` did to it, times `threatFactor` (the attacker's threat auras);
-     * direct damage restarts its combat timer.
+     * direct damage (not a periodic aura's) restarts its combat timer.
      */
-    void damageTaken(UnitRef attacker, uint damage, float threatFactor = 1)
+    void damageTaken(UnitRef attacker, uint damage, float threatFactor = 1, bool direct = true)
     {
         if (!me.alive || evadingHome || me.petOwner)
             return;
         addThreat(attacker, damage * threatFactor);
-        reportDamage(attacker.combatGuid, damage);
+        reportDamage(attacker.combatGuid, damage, direct);
     }
 
-    package(dmangos.world) void remoteDamageTaken(ulong attacker, uint damage, float threatFactor)
+    package(dmangos.world) void remoteDamageTaken(ulong attacker, uint damage, float threatFactor,
+        bool direct = true)
     {
         if (!me.alive || evadingHome || me.petOwner)
             return;
@@ -382,17 +394,22 @@ final class CreatureAI : Scripted, CreatureHost, ScourgeCampHost
             raiseScript(EnteredCombat(EntityRef(attacker)));
         }
         addRemoteThreat(attacker, damage * threatFactor);
-        reportDamage(attacker, damage);
+        reportDamage(attacker, damage, direct);
     }
 
-    private void reportDamage(ulong attacker, uint damage)
+    private void reportDamage(ulong attacker, uint damage, bool direct)
     {
         if (damage && channelSpell !is null && (channelSpell.casting.channelInterruptFlags & 0x02))
             finishCreatureChannel(Yes.cancelled);
         if (damage)
         {
             hurtAgo = 0;
-            triggerCombatTimer();
+            if (direct)
+            {
+                triggerCombatTimer();
+                if (react == ReactState.passive)
+                    passiveGrudge[attacker] = passiveGrudgeMs;
+            }
         }
         if (behaviour)
         {
@@ -524,6 +541,8 @@ final class CreatureAI : Scripted, CreatureHost, ScourgeCampHost
                 checkForHelp();
             }
         }
+        else if (react == ReactState.passive && threat.length)
+            forgetAttackers(diff);
         if (manaUsedAgo < int.max - diff)
             manaUsedAgo += diff;
         if (hurtAgo < int.max - diff)
@@ -531,6 +550,27 @@ final class CreatureAI : Scripted, CreatureHost, ScourgeCampHost
         if (boastWait > 0)
             boastWait -= diff;
         regenerate(diff);
+    }
+
+    /// How long a passive creature out of combat keeps its attacker in combat after its last direct blow, in
+    /// milliseconds (TrinityCore's training dummies: 5 s; a guess, as CMaNGOS's 11 to 15 is).
+    enum int passiveGrudgeMs = 5000;
+    private int[ulong] passiveGrudge; // by attacker, what is left of it
+
+    /// It never fights back (a training dummy): each who struck it is let go some seconds after its last blow.
+    private void forgetAttackers(int diff)
+    {
+        foreach (guid; threat.keys)
+        {
+            const left = passiveGrudge.get(guid, passiveGrudgeMs) - diff;
+            passiveGrudge[guid] = left;
+            if (left > 0)
+                continue;
+            passiveGrudge.remove(guid);
+            threat.remove(guid);
+            remoteThreat.remove(guid);
+            notifyRemoved(guid);
+        }
     }
 
     /// Its threat list (`.debug threatList`): who it fights, and how much.
@@ -1821,7 +1861,7 @@ private:
     {
         auto map = me.map;
         const wasFighting = inCombat_;
-        if (wasFighting && me.immobilized && me.alive) // (`ANOMALY`: tools/harness/packetscan.py's kind, in the log)
+        if (wasFighting && me.immobilized && me.alive && !sessile) // (`ANOMALY`: tools/harness/packetscan.py's kind, in the log)
         {
             import dmangos.log : warning;
             warning!"ANOMALY evade-while-held: creature %s (%s) went home while rooted or stunned"(me.template_.entry,
@@ -1836,7 +1876,7 @@ private:
         spellListTimers = null; // its list's timers start again in its next fight
         if (rootedForFight)
         {
-            me.scriptRooted = false;
+            me.scriptRooted = sessile;
             rootedForFight = false;
         }
         scope (exit)

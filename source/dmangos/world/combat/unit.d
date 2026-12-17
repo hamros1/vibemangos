@@ -785,6 +785,7 @@ void dealDamage(UnitRef attacker, UnitRef victim, uint damage, const Blow blow)
                 if (owner.kind == UnitKind.player)
                     owner.session.classRules.petStruck(attacker.creature, damage, (blow.kind == BlowKind.melee
                         && blow.melee.outcome == MeleeHitOutcome.crit) || (blow.kind == BlowKind.spell && blow.crit));
+    if (blow.kind == BlowKind.melee && blow.melee.targetState == VictimState.parry) // (it alone hastens its victim's swing)
         final switch (victim.kind)
         {
         case UnitKind.none:
@@ -971,10 +972,10 @@ private void creatureDamaged(UnitRef attacker, UnitRef victim, uint damage, cons
                 const school = blow.school;
                 threat *= p.auras.multiplier(AuraType.modCriticalThreat, (int mask) => (mask & (1 << school)) != 0);
             }
-        creature.ai.damageTaken(attacker, damage, threat * blow.threat);
+        creature.ai.damageTaken(attacker, damage, threat * blow.threat, direct: blow.kind != BlowKind.periodic);
     }
     else if (blow.remotePlayer && creature.ai !is null)
-        creature.ai.remoteDamageTaken(blow.remotePlayer, damage, blow.threat);
+        creature.ai.remoteDamageTaken(blow.remotePlayer, damage, blow.threat, direct: blow.kind != BlowKind.periodic);
     map.wake(creature.guid);
     if (creature.ai !is null) // (its scripted auras that proc on being struck: an illusion's Illusion Passive)
         creature.ai.struckProcs(attacker, takenProcFlags(blow));

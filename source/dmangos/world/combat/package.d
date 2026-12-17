@@ -791,7 +791,11 @@ float blockChance(const Fighter victim, const Fighter attacker, AttackType type)
     return clamp100(victim.block + gap * 0.04f);
 }
 
-/// The chance of a crushing blow: 15% and 2% a point when the weapon beats the capped defense by 15.
+/// What the weapon must beat the capped defense by for a crushing blow: 15, three levels; 3.3.5a four, so that a raid
+/// boss no longer crushes a tank of the highest level (the cores agree).
+enum int crushDeficit = isWotlk ? 20 : 15;
+
+/// The chance of a crushing blow: 2% a point the weapon beats the capped defense by, less 15%, from `crushDeficit`.
 float crushChance(const Fighter attacker, const Fighter victim, AttackType type) pure nothrow @nogc @safe
 {
     const cap = skillMaxForLevel(victim);
@@ -799,7 +803,7 @@ float crushChance(const Fighter attacker, const Fighter victim, AttackType type)
     if (defense > cap)
         defense = cap;
     const deficit = int(weaponSkillValue(attacker, type, victim)) - int(defense);
-    return deficit >= 15 ? clamp100(2 * deficit - 15) : 0;
+    return deficit >= crushDeficit ? clamp100(2 * deficit - 15) : 0;
 }
 
 /// The chance of a glancing blow: 10%, and 2% a point of defense over the capped skill.
