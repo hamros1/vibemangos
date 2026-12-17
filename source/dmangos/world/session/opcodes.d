@@ -826,6 +826,7 @@ enum Opcode : uint
     CMSG_EJECT_PASSENGER = 0x4A9,             /// ditto: its driver puts a passenger out
     SMSG_TRIGGER_MOVIE = 0x464,             /// 3.3.5a's Movie.dbc selection
     CMSG_COMPLETE_MOVIE = 0x465,            /// 3.3.5a's acknowledgement
+    SMSG_QUESTUPDATE_ADD_PVP_KILL = 0x46F,     /// 3.3.5a's: one more player killed for a quest
     SMSG_ACHIEVEMENT_EARNED = 0x468,           /// 3.3.5a's: a player earned an achievement
     SMSG_CRITERIA_UPDATE = 0x46A,              /// ditto: a criterion's progress
     CMSG_QUERY_INSPECT_ACHIEVEMENTS = 0x46B,   /// ditto: another player's, for the inspect frame

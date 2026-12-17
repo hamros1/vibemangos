@@ -150,7 +150,9 @@ struct CatalogFollower
                     world.worldData.setTeleports(world.database.loadAreaTriggerTeleports(), world.database.loadTeleports(), world.clientData);
                     break;
                 case WorldCatalog.quests:
-                    world.worldData.quests = world.database.loadQuestCatalog();
+                    auto catalog = world.database.loadQuestCatalog();
+                    catalog.payForExperience(world.worldData.questXpTable);
+                    world.worldData.quests = catalog;
                     break;
                 case WorldCatalog.trainer:
                     world.worldData.npcs.trainers[key.entry] = world.database.loadTrainerLessons(key.entry, world.worldData.spells);

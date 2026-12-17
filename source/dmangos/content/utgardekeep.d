@@ -37,7 +37,16 @@ static if (isWotlk)
     struct Keep
     {
         private ubyte completed;
-        @transient EntityRef prince, firstChampion, secondChampion, plunderer, firstFallen, ghost;
+        @transient EntityRef prince, firstChampion, secondChampion, plunderer, firstFallen, ghost, ranger;
+
+        /// To the Horde's first comes Dark Ranger Marrah, who wants Ingvar dead; she walks in by her rules.
+        void on(ref InstanceContext copy, const ref PlayerEntered e)
+        {
+            enum uint marrah = 24_137;
+            if (ranger || !copy.horde(e.player))
+                return;
+            ranger = copy.summon(marrah, Location(207.48, -68.8411, 23.8547, 3.33358));
+        }
 
         void on(ref InstanceContext copy, const ref CreatureLoaded e)
         {

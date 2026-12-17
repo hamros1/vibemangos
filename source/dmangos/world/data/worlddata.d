@@ -1215,6 +1215,8 @@ final class WorldData
         import dmangos.world.instances.alteracair : completeBeaconTemplates, placePrisoner;
         completeBeaconTemplates(gameObjectTemplates);
         quests = QuestData.load(world);
+        static if (isWotlk)
+            quests.payForExperience(questXpTable);
         foreach (row; world.query!("SELECT creature_def_id, faction_1, faction_2, max_standing_1, "
             ~ "is_team_award_1, value_1, max_standing_2, is_team_award_2, value_2, team_dependent "
             ~ "FROM creature_kill_reputation")())
