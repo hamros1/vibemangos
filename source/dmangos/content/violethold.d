@@ -6,6 +6,8 @@ import dmangos.scripting;
 
 static if (isWotlk)
 {
+    import dmangos.content.northrend_feats : Feats;
+
     package enum uint erekem = 29_315, moragg = 29_316, ichoron = 29_313, lavanthor = 29_312;
     package enum uint xevozz = 29_266, zuramat = 29_314, cyanigosa = 31_134, guard = 29_395;
     private enum uint sinclari = 30_658, portal = 30_679, elitePortal = 32_174, saboteur = 31_079;
@@ -41,9 +43,15 @@ static if (isWotlk)
 
     private enum HoldState : ubyte { waiting, defended, secured }
 
+    private enum uint defenseless = 6803; // the criterion: no crystal used, the seal never touched
+
     @instance("wrath_the_violet_hold")
     struct VioletHold
     {
+        @transient Feats feats;
+
+        void on(ref InstanceContext copy, const ref InstanceCondition e) { feats.judge(copy, e); }
+
         enum Step : ubyte { advance, breach, assault, watch }
         ubyte defeated;
         ubyte first = ubyte.max, second = ubyte.max;
@@ -151,6 +159,8 @@ static if (isWotlk)
 
         void on(ref InstanceContext copy, const ref Signal e)
         {
+            if (feats.heard(copy, e))
+                return;
             if (e.id == begin && e.from.entry == sinclari && stage == HoldState.waiting)
                 start(copy);
             else if (e.id == activate && stage == HoldState.defended)
@@ -162,6 +172,7 @@ static if (isWotlk)
             stage = HoldState.defended;
             strength = 100;
             spentCrystals = 0;
+            feats.hold(defenseless);
             wave = defeated & 2 ? 12 : defeated & 1 ? 6 : 0;
             if (first == ubyte.max)
             {
@@ -183,6 +194,7 @@ static if (isWotlk)
                 if (found == button && !(spentCrystals & (1u << i)))
                 {
                     spentCrystals |= cast(ubyte)(1u << i);
+                    feats.lose(defenseless);
                     refresh(copy);
                     if (const focus = copy.summon(defense, Location(1888.15, 803.38, 58.60, 3.07), 6000))
                         copy.castSpell(focus, 57_930);
@@ -303,6 +315,7 @@ static if (isWotlk)
                 if (copy.alive(actor) && copy.locationOf(actor, at) && at.distanceSq2d(seal) < 49)
                 {
                     copy.castSpell(actor, 58_040);
+                    feats.lose(defenseless);
                     strength = strength <= 5 ? 0 : cast(ubyte)(strength - 5);
                     if (!strength)
                     {

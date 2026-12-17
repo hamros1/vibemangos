@@ -6,7 +6,8 @@ import dmangos.scripting;
 
 static if (isWotlk)
 {
-    import dmangos.content.azjolnerub : krikthir, hadronox, beginDescent, gatesWebbed;
+    import dmangos.content.azjolnerub : krikthir, hadronox, beginDescent, gatesWebbed, watchHimDie;
+    import dmangos.content.northrend_feats : featHolds, featLost, timeFeat;
 
     private enum uint narjil = 28_729, gashra = 28_730, silthik = 28_731;
     private enum uint warrior = 28_732, caster = 28_733, skirmisher = 28_734;
@@ -55,7 +56,14 @@ static if (isWotlk)
             me.reactState(Reaction.defensive); // (he sends his watchers, and leaves those he sees to them)
             foreach (i, foe; watchers)
                 sentries[i] = me.summon(foe.entry, foe.at, 0);
+            me.signalDungeon(featHolds, watchHimDie);
             steps.every(Step.patrol, 2.seconds);
+        }
+
+        void on(ref CreatureContext me, const ref SummonedDied e)
+        {
+            if (!e.gone && (e.summoned.entry == narjil || e.summoned.entry == gashra || e.summoned.entry == silthik))
+                me.signalDungeon(featLost, watchHimDie);
         }
 
         void on(ref CreatureContext me, const ref EnteredCombat e)
@@ -172,6 +180,7 @@ static if (isWotlk)
                     me.despawn(actor);
                 actor = me.summon(watchers[i].entry, watchers[i].at);
             }
+            me.signalDungeon(featHolds, watchHimDie);
             frenzy = challenged = false;
             sent = beaten = 0;
         }
@@ -315,22 +324,71 @@ static if (isWotlk)
         void on(ref CreatureContext me, const ref Reset e) { steps.clear(); }
     }
 
+    /// The three packs sent to stop the invaders: a Crusher and two more each. Where each comes from, and where it stands.
+    private struct PackMember { uint entry; Location from, post; }
+    private enum uint crusher = 28_922, champion = 29_117, fiend = 29_118, necromancer = 29_119, packSize = 3;
+    private immutable PackMember[9] packs = [
+        PackMember(crusher, Location(529.69, 547.13, 731.92, 4.80)),
+        PackMember(champion, Location(539.21, 549.75, 732.87, 4.56)),
+        PackMember(fiend, Location(520.39, 548.79, 732.01, 5.01)),
+        PackMember(crusher, Location(493.48, 603.34, 760.56, 5.44), Location(517.51, 561.44, 734.03, 4.52)),
+        PackMember(champion, Location(490.44, 604.34, 763.18, 5.63), Location(527.31, 559.52, 732.94, 4.74)),
+        PackMember(necromancer, Location(488.83, 609.28, 767.59, 5.59), Location(507.69, 563.35, 734.90, 4.52)),
+        PackMember(crusher, Location(566.98, 602.57, 759.64, 3.89), Location(543.41, 551.73, 732.05, 4.00)),
+        PackMember(fiend, Location(569.35, 605.00, 763.21, 4.18), Location(550.96, 545.17, 731.90, 4.00)),
+        PackMember(necromancer, Location(572.47, 607.41, 767.18, 3.94), Location(535.10, 552.90, 732.84, 4.00)),
+    ];
+    private enum Tag packMet = tag!"azjol.crusher_pack_met";
+
+    /// She climbs a third of the way for each Crusher that falls, and at the top webs the doors her attackers come by.
     @creature("npc_wrath_hadronox")
     struct Hadronox
     {
-        enum Step : ubyte { raid, march, skeletons, poison, cloud, grab, armor }
+        enum Step : ubyte { watch, march, attackers, poison, cloud, grab, armor }
         Schedule!Step steps;
+        EntityRef[packs.length] guards;
         EntityRef[] attackers;
-        bool active, sealed;
-        ubyte path;
+        bool active, breached, sealed, climbing;
+        ubyte path, fallen; // how far she is up the tunnel, and how many Crushers have died
 
         void on(ref CreatureContext me, const ref Signal e)
         {
             if (e.id == beginDescent && !active)
             {
                 active = true;
-                steps.every(Step.raid, 3.seconds);
+                post(me, 0);
             }
+            else if (e.id == packMet)
+                foreach (i, guard; guards)
+                    if (guard == e.from)
+                        meet(me, i / packSize, guard, EntityRef(cast(uint)e.value));
+        }
+
+        private void post(ref CreatureContext me, size_t pack)
+        {
+            foreach (i; pack * packSize .. (pack + 1) * packSize)
+            {
+                guards[i] = me.summon(packs[i].entry, packs[i].from);
+                if (pack && guards[i])
+                    me.moveCreature(guards[i], packs[i].post, 1, run: true);
+            }
+        }
+
+        /// The party and a pack have met: all of it fights, and the first time the alarm is raised.
+        private void meet(ref CreatureContext me, size_t pack, EntityRef first, EntityRef foe)
+        {
+            foreach (guard; guards[pack * packSize .. (pack + 1) * packSize])
+                if (guard != first && me.alive(guard))
+                    me.attack(guard, foe);
+            if (breached)
+                return;
+            breached = true;
+            me.sayAs(guards[0], 29_473); // "The gate has been breached! Quickly, divert forces ..."
+            post(me, 1);
+            post(me, 2);
+            me.holdCombat(on: true);
+            steps.every(Step.attackers, 15.seconds, 15.seconds);
+            steps.every(Step.watch, 3.seconds);
         }
 
         void on(ref CreatureContext me, const ref EnteredCombat e)
@@ -343,20 +401,31 @@ static if (isWotlk)
             steps.every(Step.grab, 17.seconds, 22.seconds);
         }
 
+        void on(ref CreatureContext me, const ref SummonedDied e)
+        {
+            if (e.gone || e.summoned.entry != crusher || fallen == passage.length)
+                return;
+            ++fallen;
+            if (!climbing)
+                steps.after(Step.march, 1.seconds);
+        }
+
         void on(ref CreatureContext me, const ref MovementDone e)
         {
             if (e.point != 1)
                 return;
-            if (path < passage.length)
-                steps.after(Step.march, 4.seconds);
-            else
+            climbing = false;
+            me.combatMovement(on: true);
+            if (path < fallen)
+                steps.after(Step.march, 1.seconds);
+            else if (path == passage.length)
             {
                 sealed = true;
-                me.combatMovement(on: true);
                 me.castSelf(53_177, triggered: true);
                 me.castSelf(53_185, triggered: true);
                 me.signalDungeon(gatesWebbed, 1);
-                steps.cancel(Step.skeletons);
+                steps.cancel(Step.attackers);
+                me.zoneCombat();
             }
         }
 
@@ -377,24 +446,29 @@ static if (isWotlk)
         {
             final switch (step)
             {
-            case Step.raid:
+            case Step.watch:
                 EntityRef[1] players;
-                if (me.playersNear(95, players[]))
+                if (!me.playersNear(150, players[]))
                 {
-                    steps.cancel(Step.raid);
-                    me.combatMovement(on: false);
-                    steps.every(Step.skeletons, 2.seconds, 14.seconds);
-                    steps.after(Step.march, 7.seconds);
+                    const fighting = me.inCombat;
+                    me.holdCombat(on: false);
+                    me.evade();
+                    if (!fighting) // (no fight of hers ends: she only goes back)
+                        begin(me);
                 }
                 break;
             case Step.march:
-                if (!sealed && path < passage.length)
+                if (me.victim.isPlayer) // (she is kept from the doors)
                 {
-                    me.sayText(29_852); // "%s moves up the tunnel!"
-                    me.moveNow(passage[path++], 1);
+                    steps.after(Step.march, 3.seconds);
+                    break;
                 }
+                climbing = true;
+                me.sayText(29_852); // "%s moves up the tunnel!"
+                me.combatMovement(on: false);
+                me.moveNow(passage[path++], 1);
                 break;
-            case Step.skeletons: sendAttackers(me); break;
+            case Step.attackers: sendAttackers(me); break;
             case Step.armor: me.castSpell(53_418); break;
             case Step.poison: me.castSelf(poison); break;
             case Step.cloud:
@@ -411,19 +485,91 @@ static if (isWotlk)
             foreach (actor; attackers)
                 me.despawn(actor);
             attackers = null;
-            path = 0;
+        }
+
+        /// As it was before the party came: the first pack alone at the top of the tunnel, and she at its foot.
+        private void begin(ref CreatureContext me)
+        {
+            clear(me);
+            foreach (ref guard; guards)
+            {
+                if (guard)
+                    me.despawn(guard);
+                guard = EntityRef.init;
+            }
+            breached = sealed = climbing = false;
+            path = fallen = 0;
+            me.combatMovement(on: true);
+            me.signalDungeon(gatesWebbed, 0);
+            if (active)
+                post(me, 0);
         }
 
         void on(ref CreatureContext me, const ref Reset e)
         {
-            clear(me);
-            sealed = false;
-            me.combatMovement(on: true);
-            me.signalDungeon(gatesWebbed, 0);
-            if (active)
-                steps.every(Step.raid, 3.seconds);
+            me.holdCombat(on: false);
+            begin(me);
         }
+
         void on(ref CreatureContext me, const ref Died e) { clear(me); }
+    }
+
+    /// One of a Crusher's pack met the party: she who calls the packs is told.
+    private void tellOfInvaders(ref CreatureContext me, EntityRef enemy)
+    {
+        if (enemy.isPlayer && me.owner.entry == hadronox)
+            me.signal(me.owner, packMet, cast(int)enemy.guid);
+    }
+
+    @creature("npc_wrath_anub_ar_crusher")
+    struct Crusher
+    {
+        static immutable Ability[] abilities = [
+            { label: "smash", spell: 53_318, heroicSpell: 59_346, first: span(6000, 10_000), every: span(12_000, 18_000),
+              heroicEvery: span(9000, 12_000) },
+            { label: "frenzy", spell: 53_801, aim: Aim.self, when: healthBelow(30), say: 10_645 },
+        ];
+        Abilities!abilities casts;
+        void on(ref CreatureContext me, const ref EnteredCombat e) { tellOfInvaders(me, e.enemy); }
+    }
+
+    @creature("npc_wrath_anub_ar_champion_29117", "npc_wrath_anub_ar_champion_29062")
+    struct Champion
+    {
+        static immutable Ability[] abilities = [
+            { label: "rend", spell: 53_317, heroicSpell: 59_343, first: span(4000, 8000), every: span(15_000, 18_000) },
+            { label: "pummel", spell: 53_394, heroicSpell: 59_344, when: When(Who.target, UnitTest(33, 5, 0)),
+              first: span(9000, 12_000), every: span(12_000, 17_000) },
+        ];
+        Abilities!abilities casts;
+        void on(ref CreatureContext me, const ref EnteredCombat e) { tellOfInvaders(me, e.enemy); }
+    }
+
+    @creature("npc_wrath_anub_ar_crypt_fiend_29118", "npc_wrath_anub_ar_crypt_fiend_29063")
+    struct CryptFiend
+    {
+        static immutable Ability[] abilities = [
+            { label: "wound", spell: 53_330, heroicSpell: 59_348, first: span(4000, 7000), every: span(9000, 12_000) },
+            { label: "webs", spell: 53_322, heroicSpell: 59_347, aim: Aim.random, first: span(9000, 12_000),
+              every: span(13_000, 17_000), heroicEvery: span(10_000, 13_000) },
+        ];
+        Abilities!abilities casts;
+        void on(ref CreatureContext me, const ref EnteredCombat e) { tellOfInvaders(me, e.enemy); }
+    }
+
+    @creature("npc_wrath_anub_ar_necromancer_29119", "npc_wrath_anub_ar_necromancer_29064")
+    struct Necromancer
+    {
+        static immutable Ability[] abilities = [
+            { label: "bones", spell: 53_334, aim: Aim.self, first: span(14_000, 17_000), every: span(23_000, 27_000) },
+            { label: "bolt", spell: 53_333, heroicSpell: 59_357, first: span(1000), every: span(4000, 6000) },
+        ];
+        Abilities!abilities casts;
+        void on(ref CreatureContext me, const ref EnteredCombat e)
+        {
+            me.rangedMode(on: true, distance: 15);
+            tellOfInvaders(me, e.enemy);
+        }
     }
 
     @spell("spell_wrath_hadronox_leech_poison") @spellIds(poison)
@@ -449,6 +595,7 @@ static if (isWotlk)
         {
             threshold = 75;
             me.zoneCombat();
+            me.signalDungeon(timeFeat, 20_381); // Gotta Go!
             rotations();
         }
 

@@ -6,6 +6,7 @@ import dmangos.scripting;
 
 static if (isWotlk)
 {
+    import dmangos.content.northrend_feats : featHolds, featLost, timeFeat;
     import dmangos.content.nexus : anomalus, openSphere, usedSpheres;
     import std.math : cos, sin;
 
@@ -31,17 +32,20 @@ static if (isWotlk)
     @creature("npc_wrath_grand_magus_telestra")
     struct Telestra
     {
-        enum Step : ubyte { ice, fire, lift, divide, watch }
+        enum uint splitPersonality = 7577; // the criterion: her images dead within five seconds, both times
+        enum Step : ubyte { ice, fire, lift, divide, watch, tooLate }
         Schedule!Step steps;
         EntityRef[3] copies;
-        ubyte nextHealth, aliveCopies;
+        ubyte nextHealth, aliveCopies, quickKills;
         bool split, heroic;
 
         void on(ref CreatureContext me, const ref EnteredCombat e)
         {
             heroic = me.heroic;
-            nextHealth = heroic ? 75 : 50;
+            nextHealth = 50; // and on heroic again at fifteen
             me.zoneCombat();
+            quickKills = 0;
+            me.signalDungeon(featLost, splitPersonality);
             rotations();
         }
 
@@ -64,7 +68,7 @@ static if (isWotlk)
         private void divide(ref CreatureContext me)
         {
             me.sayOneOf(29_594, 29_595);
-            nextHealth = nextHealth == 75 ? 25 : 0;
+            nextHealth = heroic && nextHealth == 50 ? 15 : 0;
             steps.clear();
             me.interrupt();
             me.holdCombat(on: true);
@@ -107,8 +111,15 @@ static if (isWotlk)
                 if (actor == e.summoned && actor)
                 {
                     actor = EntityRef.init;
+                    if (aliveCopies == copies.length && !e.gone)
+                        steps.after(Step.tooLate, 5.seconds);
                     if (--aliveCopies == 0)
+                    {
+                        if (steps.pending(Step.tooLate) && ++quickKills == 2)
+                            me.signalDungeon(featHolds, splitPersonality);
+                        steps.cancel(Step.tooLate);
                         reunite(me);
+                    }
                     return;
                 }
         }
@@ -124,6 +135,7 @@ static if (isWotlk)
                 break;
             case Step.lift: me.castSelf(gravity); break;
             case Step.divide: divide(me); break;
+            case Step.tooLate: break;
             case Step.watch:
                 EntityRef[1] players;
                 if (!me.playersNear(75, players[]))
@@ -177,6 +189,7 @@ static if (isWotlk)
     @creature("npc_wrath_anomalus")
     struct Anomalus
     {
+        enum uint chaosTheory = 7316; // the criterion: no rift destroyed
         enum Step : ubyte { spark, open, close }
         Schedule!Step steps;
         EntityRef[] tears;
@@ -186,6 +199,7 @@ static if (isWotlk)
         void on(ref CreatureContext me, const ref EnteredCombat e)
         {
             me.zoneCombat();
+            me.signalDungeon(featHolds, chaosTheory);
             steps.every(Step.spark, 4.seconds, 8.seconds);
             steps.every(Step.open, 13.seconds, 21.seconds);
         }
@@ -225,6 +239,8 @@ static if (isWotlk)
 
         void on(ref CreatureContext me, const ref SummonedDied e)
         {
+            if (!e.gone && e.summoned.entry == rift)
+                me.signalDungeon(featLost, chaosTheory);
             if (e.summoned == charged)
                 endShield(me);
         }
@@ -419,6 +435,7 @@ static if (isWotlk)
     @creature("npc_wrath_keristrasza")
     struct Keristrasza
     {
+        enum uint intenseCold = 7315; // the criterion: no one with more than two stacks of it
         enum Step : ubyte { breath, tails, prison, freezing }
         Schedule!Step steps;
         @transient Location[ulong] last;
@@ -439,6 +456,8 @@ static if (isWotlk)
         void on(ref CreatureContext me, const ref EnteredCombat e)
         {
             me.zoneCombat();
+            me.signalDungeon(featHolds, intenseCold);
+            me.signalDungeon(timeFeat, 20_542); // Intense Cold: failed by its third stack
             me.castSelf(48_094, triggered: true);
             steps.every(Step.freezing, 1.seconds);
             steps.every(Step.breath, 7.seconds, 14.seconds);
@@ -460,6 +479,8 @@ static if (isWotlk)
                         me.removeAura(player, cold);
                     else
                         me.castSpell(cold, player, triggered: true);
+                    if (me.auraStacks(player, cold) > 2)
+                        me.signalDungeon(featLost, intenseCold);
                 }
                 last[player.guid] = at;
             }

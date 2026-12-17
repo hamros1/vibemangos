@@ -6,6 +6,8 @@ import dmangos.scripting;
 
 static if (isWotlk)
 {
+    import dmangos.content.northrend_feats : featLost, Feats;
+
     private enum uint krystallus = 27_977, maiden = 27_975, sjonnir = 27_978, brann = 28_070;
     private enum uint protector = 27_983, stormcaller = 27_984, custodian = 27_985;
     private enum uint maidenDoor = 191_292, brannDoor = 191_295, forgeDoor = 191_296;
@@ -42,9 +44,16 @@ static if (isWotlk)
 
     immutable SpellRule[] spellRules = [SpellRule(51_136, pulsesOnCreature: true)];
 
+    private enum uint tribunalCredit = 59_046; // (not in the client's Spell.dbc: the achievements name it)
+    private enum uint brannSpankin = 7590; // the criterion: Brann unharmed
+
     @instance("wrath_halls_of_stone")
     struct Stone
     {
+        @transient Feats feats;
+
+        void on(ref InstanceContext copy, const ref InstanceCondition e) { feats.judge(copy, e); }
+
         enum Step : ubyte { wave, faces, watch }
         ubyte defeated;
         @transient Tribunal stage;
@@ -119,6 +128,8 @@ static if (isWotlk)
 
         void on(ref InstanceContext copy, const ref Signal e)
         {
+            if (feats.heard(copy, e))
+                return;
             if (e.id == escort && e.from == guide && stage == Tribunal.waiting)
             {
                 begunBy = EntityRef(cast(uint)e.value);
@@ -144,6 +155,7 @@ static if (isWotlk)
             else if (e.id == activate && e.from == guide && stage == Tribunal.ready)
             {
                 stage = Tribunal.defending;
+                feats.hold(brannSpankin);
                 copy.signal(guide, converse, Talk.opening);
                 if (control)
                     copy.door(control, open: true);
@@ -224,6 +236,7 @@ static if (isWotlk)
             sequence.clear();
             refreshDoors(copy);
             copy.completeEncounter(2);
+            copy.creditSpell(tribunalCredit, guide);
             copy.bindPlayers();
             copy.loadCell(rewards);
             copy.respawnObject(caches[copy.difficulty & 1], 604_800);
@@ -374,6 +387,8 @@ static if (isWotlk)
 
         void on(ref CreatureContext me, const ref Damaged e)
         {
+            if (e.amount)
+                me.signalDungeon(featLost, brannSpankin);
             if (e.after && e.crossed(30))
                 me.sayText(28_121); // "I'm all kinds of busted up... might not... make it."
         }

@@ -6,6 +6,7 @@ import dmangos.scripting;
 
 static if (isWotlk)
 {
+    import dmangos.content.northrend_feats : featHolds, featLost;
     import dmangos.content.utgardepinnacle : svala, palehoof, image, frozen, beasts, beginSvala, thaw, freeze, raidSize;
 
     private enum uint ritualChanneler = 27_281, worm = 27_228;
@@ -299,6 +300,7 @@ static if (isWotlk)
     @creature("npc_wrath_king_ymiron")
     struct KingYmiron
     {
+        enum uint kingsBane = 7598; // the criterion: no one struck while his Bane stood
         enum Step : ubyte { bane, rot, slash, invoke, recover, gift }
         Schedule!Step steps;
         EntityRef spirit;
@@ -312,7 +314,14 @@ static if (isWotlk)
             span = heroic ? 20 : 33;
             nextHealth = heroic ? 80 : 66;
             me.zoneCombat();
+            me.signalDungeon(featHolds, kingsBane);
             prepareAttacks();
+        }
+
+        void on(ref CreatureContext me, const ref SpellHitTarget e)
+        {
+            if ((e.spell == 48_295 || e.spell == 59_302) && e.target.isPlayer)
+                me.signalDungeon(featLost, kingsBane);
         }
 
         private void prepareAttacks()

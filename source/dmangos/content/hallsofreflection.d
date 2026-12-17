@@ -125,7 +125,6 @@ static if (isWotlk)
 
     private enum Stage : ubyte { waiting, introduction, spirits, corridor, chase, rescued }
 
-    immutable SpellRule[] spellRules = [SpellRule(rescueCredit, explicitTargetEffects: 1)];
 
     @instance("wrath_halls_of_reflection")
     struct Reflection
@@ -431,6 +430,7 @@ static if (isWotlk)
 
         private void startChase(ref InstanceContext copy)
         {
+            copy.startTimedAchievements(22_615); // the escape in six minutes
             if (!king)
                 return;
             stage = Stage.chase;
@@ -600,11 +600,9 @@ static if (isWotlk)
             sequence.clear();
             if (king)
                 copy.despawn(king);
+            copy.creditSpell(rescueCredit, leader);
             if (leader)
             {
-                EntityRef[5] players;
-                foreach (player; players[0 .. copy.players(players[])])
-                    copy.castSpell(leader, rescueCredit, player);
                 // "We are safe... for now. ..." or "Forgive me, heroes. I should have listened to Uther. ..."
                 copy.sayText(leader, faction == 2 ? 37_171 : 36_990);
                 if (faction == 1)

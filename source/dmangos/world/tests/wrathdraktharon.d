@@ -66,6 +66,9 @@ static if (isWotlk)
         assert(party.runUntil(() => party.hero(0).auras.find(gift) !is null, 34.seconds), party.seen());
         party.kill(seer);
         waitMask(party, 15);
+        foreach (k; 0 .. party.heroes.length) // (the achievement of the keep, of this difficulty: his part)
+            assert(party.criterion(k, difficulty ? 9099 : 9098) == 1,
+                "Tharon'ja's end did not count for a player");
         assert(!party.hero(0).auras.find(gift) && seer.loot !is null && seer.loot.items.length);
         party.reload();
         assert(party.completedEncounters() == 15, party.savedData());

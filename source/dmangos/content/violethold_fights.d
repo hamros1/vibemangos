@@ -6,6 +6,7 @@ import dmangos.scripting;
 
 static if (isWotlk)
 {
+    import dmangos.content.northrend_feats : featHolds, featLost;
     import dmangos.content.violethold : erekem, guard, resetPrisoner;
 
     private enum uint globule = 29_321, sphere = 29_271, sentry = 29_364, bubble = 54_306, drained = 59_820;
@@ -44,7 +45,7 @@ static if (isWotlk)
                 me.sayText(guardsLost++ ? 30_124 : 31_893);
         }
 
-        enum Step : ubyte { bloodlust, shield, heal, shock, strike }
+        enum Step : ubyte { bloodlust, shield, heal, shock, strike, freeGuards }
         Schedule!Step steps;
 
         void on(ref CreatureContext me, const ref EnteredCombat e)
@@ -59,6 +60,8 @@ static if (isWotlk)
             steps.every(Step.heal, 7.seconds, 13.seconds);
             steps.every(Step.shock, 10.seconds, 12.seconds);
             steps.every(Step.strike, 15.seconds, 7.seconds);
+            if (me.heroic)
+                steps.every(Step.freeGuards, 12.seconds, 18.seconds);
         }
 
         void on(ref CreatureContext me, Step step)
@@ -77,6 +80,10 @@ static if (isWotlk)
                 if (me.healthPercentOf(target) < 90)
                     me.castSpell(54_481, target);
                 break;
+            case Step.freeGuards: // Break Bonds
+                if (count)
+                    me.castSelf(59_463);
+                break;
             case Step.shock: me.castSpell(54_511); break;
             case Step.strike: me.castSpell(count ? 53_044 : 51_876); break;
             }
@@ -89,7 +96,7 @@ static if (isWotlk)
     struct ErekemGuard
     {
         mixin Prisoner;
-        enum Step : ubyte { hit, shriek }
+        enum Step : ubyte { hit, shriek, gush }
         Schedule!Step steps;
 
         void on(ref CreatureContext me, const ref EnteredCombat e)
@@ -99,6 +106,7 @@ static if (isWotlk)
                 me.attack(shaman[0], e.enemy);
             steps.every(Step.hit, 3.seconds, 9.seconds);
             steps.every(Step.shriek, 7.seconds, 12.seconds);
+            steps.every(Step.gush, 11.seconds, 27.seconds);
         }
 
         void on(ref CreatureContext me, Step step)
@@ -106,7 +114,7 @@ static if (isWotlk)
             if (step == Step.hit)
                 me.castSelf(54_462);
             else
-                me.castSpell(14_516);
+                me.castSpell(step == Step.shriek ? 14_516 : 39_215);
         }
         void on(ref CreatureContext me, const ref Died e)
         {
@@ -191,6 +199,7 @@ static if (isWotlk)
     @creature("npc_wrath_ichoron")
     struct Ichoron
     {
+        enum uint dehydration = 7320; // the criterion: no globule back with her
         enum Step : ubyte { blast, volley, rejoin }
         Schedule!Step steps;
         EntityRef[10] drops;
@@ -200,6 +209,7 @@ static if (isWotlk)
 
         void on(ref CreatureContext me, const ref EnteredCombat e)
         {
+            me.signalDungeon(featHolds, dehydration);
             regroup(me);
         }
 
@@ -276,6 +286,7 @@ static if (isWotlk)
         {
             if (separating && e.point == 1 && e.summoned.entry == globule)
             {
+                me.signalDungeon(featLost, dehydration);
                 me.castAs(e.summoned, 54_269, me.self, triggered: true);
                 const maximum = me.maxHealth();
                 const healed = me.healthOf(me.self) + maximum * 3 / 100;
@@ -449,6 +460,7 @@ static if (isWotlk)
     struct Zuramat
     {
         mixin Prisoner;
+        enum uint voidDance = 7587; // the criterion: no sentry killed
         enum Step : ubyte { shroud, shift, create }
         Schedule!Step steps;
         EntityRef[] sentries;
@@ -456,6 +468,7 @@ static if (isWotlk)
         void on(ref CreatureContext me, const ref EnteredCombat e)
         {
             me.zoneCombat();
+            me.signalDungeon(featHolds, voidDance);
             steps.every(Step.shroud, 8.seconds, 17.seconds);
             steps.every(Step.shift, 6.seconds, 14.seconds);
             steps.every(Step.create, 3.seconds, 10.seconds);
@@ -481,6 +494,12 @@ static if (isWotlk)
                     sentries ~= add;
                 break;
             }
+        }
+
+        void on(ref CreatureContext me, const ref SummonedDied e)
+        {
+            if (!e.gone && e.summoned.entry == sentry)
+                me.signalDungeon(featLost, voidDance);
         }
 
         private void clear(ref CreatureContext me)

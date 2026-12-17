@@ -6,6 +6,7 @@ import dmangos.scripting;
 
 static if (isWotlk)
 {
+    import dmangos.content.northrend_feats : featHolds, featLost;
     private enum uint fragment = 36_535, storm = 68_872, soul = 68_839, reflect = 69_051;
     private enum uint mirrorDamage = 69_034, well = 68_820, sweep = 68_873;
     private enum Tag bringSoul = tag!"forge_of_souls.make_fragment";
@@ -19,6 +20,7 @@ static if (isWotlk)
     @creature("npc_wrath_bronjahm")
     struct Bronjahm
     {
+        enum uint soulPower = 12_752; // the criterion: four fragments alive at his death
         enum Step : ubyte { bane, bolt, corrupt, fear, center, collect }
         Schedule!Step steps;
         EntityRef[] fragments;
@@ -64,6 +66,8 @@ static if (isWotlk)
 
         private void collect(ref CreatureContext me)
         {
+            uint living;
+            scope (exit) me.signalDungeon(living >= 4 ? featHolds : featLost, soulPower);
             foreach (ref shade; fragments)
             {
                 Location at;
@@ -80,7 +84,10 @@ static if (isWotlk)
                     me.despawn(spent);
                 }
                 else
+                {
+                    ++living;
                     me.moveCreature(shade, me.location, 1);
+                }
             }
         }
 
@@ -194,6 +201,7 @@ static if (isWotlk)
     @creature("npc_wrath_devourer_of_souls")
     struct Devourer
     {
+        enum uint threeFaced = 12_976; // the criterion: no Phantom Blast cast to its end
         enum Step : ubyte { blast, mirror, unlink, abyss, unleash, calm, wail, beam }
         Schedule!Step steps;
         EntityRef twin;
@@ -203,6 +211,7 @@ static if (isWotlk)
         void on(ref CreatureContext me, const ref EnteredCombat e)
         {
             me.zoneCombat();
+            me.signalDungeon(featHolds, threeFaced);
             rotations();
             steps.after(Step.wail, 60.seconds);
         }
@@ -219,6 +228,12 @@ static if (isWotlk)
         {
             if (twin && e.amount && me.alive(twin))
                 me.castCustom(me.self, mirrorDamage, twin, [cast(int)(e.amount * 45 / 100), 0, 0]);
+        }
+
+        void on(ref CreatureContext me, const ref CreatureCastFinished e)
+        {
+            if (e.spell == 68_982 || e.spell == 70_322)
+                me.signalDungeon(featLost, threeFaced);
         }
 
         private void unlink(ref CreatureContext me)

@@ -6,6 +6,8 @@ import dmangos.scripting;
 
 static if (isWotlk)
 {
+    import dmangos.content.northrend_feats : Feats;
+
     package enum uint bjarngrim = 28_586, volkhan = 28_587, ionar = 28_546, loken = 28_923;
     package enum Tag ionarVisibility = tag!"halls_of_lightning.ionar_visibility";
     private enum uint[4] gates = [191_416, 191_325, 191_326, 191_324];
@@ -15,6 +17,10 @@ static if (isWotlk)
     @instance("wrath_halls_of_lightning")
     struct LightningHalls
     {
+        @transient Feats feats;
+
+        void on(ref InstanceContext copy, const ref InstanceCondition e) { feats.judge(copy, e); }
+
         ubyte defeated;
         @transient EntityRef[4] doors;
         @transient EntityRef throneGlobe;
@@ -53,6 +59,8 @@ static if (isWotlk)
 
         void on(ref InstanceContext copy, const ref Signal e)
         {
+            if (feats.heard(copy, e))
+                return;
             if (e.id == ionarVisibility && e.from.entry == ionar)
                 copy.creaturePhase(e.from, e.value ? 1 : 2);
         }

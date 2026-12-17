@@ -6,7 +6,8 @@ import dmangos.scripting;
 
 static if (isWotlk)
 {
-    import dmangos.content.oculus : drakos, varos, urom, eregos, oculusProgress;
+    import dmangos.content.northrend_feats : featHolds, featLost;
+    import dmangos.content.oculus : drakos, varos, urom, eregos, oculusProgress, drakes, voids;
     import std.math : atan2, cos, sin;
 
     private enum uint sphere = 28_166, anomaly = 30_879, centrifugeCore = 28_183;
@@ -14,6 +15,14 @@ static if (isWotlk)
         [27_649, 27_648, 27_647]];
     private immutable Location[3] pads = [Location(968.66f, 1042.53f, 527.32f, 0),
         Location(1164.02f, 1170.85f, 527.321f, 0), Location(1118.31f, 1080.38f, 508.361f, 0)];
+    private enum uint captain = 28_236, summonBeam = 51_014, beamPulse = 51_019, leyWhelp = 28_276;
+    /// Where each captain Varos calls flies in, and where over the ring he stops.
+    private immutable Location[2][4] flights = [
+        [Location(1205.74, 1060.24, 480.08, 1.15), Location(1239.20, 1064.54, 455.59, 0)],
+        [Location(1273.78, 1159.37, 480.08, 4.79), Location(1278.49, 1119.48, 455.63, 0)],
+        [Location(1356.85, 1077.12, 480.08, 3.28), Location(1331.33, 1076.38, 455.69, 0)],
+        [Location(1296.89, 1002.76, 480.08, 1.71), Location(1291.95, 1024.35, 455.74, 0)]];
+    private enum uint[4] calls = [51_008, 51_002, 51_006, 51_007]; // in the same order
     private immutable Location focus = Location(1103.69f, 1048.76f, 512.279f, 0);
 
     immutable SpellRule[] spellRules = [
@@ -97,9 +106,10 @@ static if (isWotlk)
     @creature("npc_wrath_varos_cloudstrider")
     struct Varos
     {
-        enum Step : ubyte { warn, energize, amplify, watch }
+        enum Step : ubyte { warn, energize, amplify, call, watch }
         Schedule!Step steps;
         float facing;
+        EntityRef[] captains;
 
         void on(ref CreatureContext me, const ref EnteredCombat e)
         {
@@ -109,6 +119,7 @@ static if (isWotlk)
             facing = me.location.orientation;
             steps.every(Step.warn, 6.seconds, 13.seconds);
             steps.every(Step.amplify, 11.seconds, 16.seconds);
+            steps.every(Step.call, 14.seconds, 18.seconds);
             steps.every(Step.watch, 3.seconds);
         }
 
@@ -119,8 +130,6 @@ static if (isWotlk)
             case Step.warn:
                 facing += 1.5707963f;
                 me.faceAngle(facing);
-                me.sayText(31_814);
-                me.sayText(33_077); // "%s calls an Azure Ring Captain!"
                 warnPlayers(me);
                 steps.after(Step.energize, 3.seconds);
                 break;
@@ -137,6 +146,7 @@ static if (isWotlk)
                         me.castSpell(50_785, player, triggered: true);
                 }
                 break;
+            case Step.call: callCaptain(me); break;
             case Step.amplify: me.castSpell(51_054); break;
             case Step.watch:
                 EntityRef[1] players;
@@ -148,6 +158,38 @@ static if (isWotlk)
                 break;
             }
         }
+
+        private void callCaptain(ref CreatureContext me)
+        {
+            const i = me.random(cast(uint)calls.length);
+            me.sayOneOf(31_814, 31_815, 31_816);
+            me.sayText(33_077); // "%s calls an Azure Ring Captain!"
+            me.castSelf(calls[i]);
+            if (const flier = me.summon(captain, flights[i][0], 30_000))
+            {
+                captains ~= flier;
+                me.moveCreature(flier, flights[i][1], 1, run: true);
+            }
+        }
+
+        /// In his place, a captain has an arcane beam follow each of the party for ten seconds, and flies off.
+        void on(ref CreatureContext me, const ref SummonedArrived e)
+        {
+            if (e.point != 1 || e.summoned.entry != captain)
+                return;
+            me.castAs(e.summoned, summonBeam, e.summoned, triggered: true);
+            me.despawn(e.summoned, 11_000);
+        }
+
+        private void dismiss(ref CreatureContext me)
+        {
+            steps.clear();
+            foreach (flier; captains)
+                me.despawn(flier);
+            captains = null;
+        }
+
+        void on(ref CreatureContext me, const ref Died e) { dismiss(me); }
 
         private void warnPlayers(ref CreatureContext me)
         {
@@ -161,7 +203,39 @@ static if (isWotlk)
             }
         }
 
-        void on(ref CreatureContext me, const ref Reset e) { steps.clear(); }
+        void on(ref CreatureContext me, const ref Reset e) { dismiss(me); }
+    }
+
+    @creature("npc_wrath_azure_ring_captain")
+    struct RingCaptain
+    {
+        void on(ref CreatureContext me, const ref Spawned e)
+        {
+            me.reactState(Reaction.passive);
+            me.flying(on: true);
+        }
+    }
+
+    @creature("npc_wrath_oculus_arcane_beam")
+    struct ArcaneBeam
+    {
+        enum Step : ubyte { follow }
+        Schedule!Step steps;
+
+        void on(ref CreatureContext me, const ref Spawned e)
+        {
+            me.reactState(Reaction.passive);
+            me.unitFlags(UnitFlag.uninteractible);
+            me.castSelf(beamPulse, triggered: true);
+            steps.every(Step.follow, 500.msecs);
+        }
+
+        void on(ref CreatureContext me, Step step)
+        {
+            Location at;
+            if (me.locationOf(me.owner, at))
+                me.moveTo(at, 1, run: false);
+        }
     }
 
     @creature("npc_wrath_mage_lord_urom")
@@ -304,7 +378,7 @@ static if (isWotlk)
     @creature("npc_wrath_ley_guardian_eregos")
     struct Eregos
     {
-        enum Step : ubyte { barrage, volley, rage, anomalies, returnToFlight }
+        enum Step : ubyte { barrage, volley, rage, whelps, anomalies, returnToFlight }
         Schedule!Step steps;
         EntityRef[] hazards;
         ubyte nextHealth;
@@ -315,6 +389,15 @@ static if (isWotlk)
         {
             nextHealth = me.heroic ? 60 : 0;
             me.zoneCombat();
+            EntityRef[5] players;
+            const count = me.playersNear(250, players[]);
+            foreach (i, criterion; voids)
+            {
+                me.signalDungeon(featHolds, criterion);
+                foreach (player; players[0 .. count])
+                    if (me.vehicleOf(player).entry == drakes[i])
+                        me.signalDungeon(featLost, criterion);
+            }
             me.combatMovement(on: false);
             attacks();
         }
@@ -323,7 +406,8 @@ static if (isWotlk)
         {
             steps.every(Step.barrage, 3.seconds, 7.seconds);
             steps.every(Step.volley, 9.seconds, 13.seconds);
-            steps.every(Step.rage, 20.seconds, 27.seconds);
+            steps.every(Step.rage, 35.seconds, 40.seconds);
+            steps.every(Step.whelps, 17.seconds, 20.seconds);
         }
 
         void on(ref CreatureContext me, const ref Damaged e)
@@ -379,6 +463,16 @@ static if (isWotlk)
             case Step.rage:
                 me.sayText(31_874);
                 me.castSelf(51_170);
+                break;
+            case Step.whelps:
+                foreach (i; 0 .. 4)
+                {
+                    Location at = me.location;
+                    at.x += 12 * cos(i * 1.5707963f);
+                    at.y += 12 * sin(i * 1.5707963f);
+                    if (const whelp = me.summon(leyWhelp, at, 300_000, me.victim))
+                        hazards ~= whelp;
+                }
                 break;
             case Step.anomalies: summonAnomalies(me); break;
             case Step.returnToFlight:

@@ -7,6 +7,7 @@ import dmangos.scripting.encounter : between;
 
 static if (isWotlk)
 {
+    import dmangos.content.northrend_feats : featHolds, featLost;
     import dmangos.content.ahnkahet : prisonOpen, unlockPrince;
 
     private enum uint guardian = 30_176, swarmer = 30_178, guardianEgg = 30_173;
@@ -25,6 +26,7 @@ static if (isWotlk)
     @creature("npc_wrath_elder_nadox")
     struct ElderNadox
     {
+        enum uint respectElders = 7317; // the criterion: no guardian killed
         enum Step : ubyte { plague, hatch, rage, checkRoom }
         Schedule!Step steps;
         EntityRef[] brood;
@@ -36,6 +38,7 @@ static if (isWotlk)
         {
             home = me.location;
             me.zoneCombat();
+            me.signalDungeon(featHolds, respectElders);
             steps.every(Step.plague, 5.seconds, 12.seconds);
             steps.every(Step.hatch, 9.seconds, 10.seconds);
             steps.every(Step.checkRoom, 4.seconds);
@@ -59,6 +62,8 @@ static if (isWotlk)
 
         void on(ref CreatureContext me, const ref SummonedDied e)
         {
+            if (!e.gone && e.summoned.entry == guardian)
+                me.signalDungeon(featLost, respectElders);
             if (e.summoned == protector)
                 protector = EntityRef.init;
         }
@@ -176,7 +181,7 @@ static if (isWotlk)
         {
             me.zoneCombat();
             steps.every(Step.thirst, 3.seconds, 9.seconds);
-            steps.every(Step.lights, 8.seconds, 17.seconds);
+            steps.every(Step.lights, 10.seconds, 30.seconds);
         }
 
         private void conjure(ref CreatureContext me)

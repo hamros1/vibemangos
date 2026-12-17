@@ -18,7 +18,7 @@ smoke_modules=(wrathbasics wrathnaxxramas wrathicecrown wrathgunship wrathplague
                wrathboreantundra wrathhowlingfjord wrathdragonblight wrathgrizzlyhills wrathgrizzly wrathzuldrak
                wrathsholazar wrathstormpeaks wrathacherus wrathwintergrasp wrathargenttournament wrathchildrenweek
                wrathquestspellsa wrathquestspellsb wrathitemspells wratholdworld wrathsieges wrathcalendar wrathholidays
-               wrathworldspells wrathdungeonspells wrathraidmechanics wrathraiseally
+               wrathworldspells wrathdungeonspells wrathdungeonfeats wrathraidmechanics wrathraiseally
                wratharenatests wrathsummons wrathrewards wrathseats wrathrules wrathspelllinks
                wrathgadgets wrathplaces wrathglyphs wrathpets wrathsetbonuses wrathserver wrathvalues wrathcombat
                wrathachievements)

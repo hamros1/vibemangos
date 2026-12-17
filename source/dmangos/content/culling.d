@@ -440,6 +440,7 @@ static if (isWotlk)
         {
             if (e.creature == dragon && copy.unixTime < deadline)
             {
+                copy.bindPlayers();
                 corruptorDefeated = true;
                 steps.cancel(Step.timer);
                 if (prisoner)
@@ -464,6 +465,8 @@ static if (isWotlk)
                     case epoch: copy.completeEncounter(2); break;
                     default: break;
                     }
+                    if (e.creature.entry == meathook || e.creature.entry == salramm || e.creature.entry == epoch)
+                        copy.bindPlayers();
                     if (!enemies.length)
                         cleared(copy);
                     return;
@@ -523,6 +526,7 @@ static if (isWotlk)
             steps.cancel(Step.watch);
             doors(copy);
             copy.completeEncounter(3);
+            copy.creditSpell(58_630, prince); // (not in the client's Spell.dbc: the achievements name it)
             copy.killCreditAll(31_006);
             copy.bindPlayers();
             copy.sayText(prince, 28_529); // "I'll hunt you to the ends of the earth if I have to! ..."

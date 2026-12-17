@@ -6,7 +6,11 @@ import dmangos.scripting;
 
 static if (isWotlk)
 {
+    import dmangos.content.northrend_feats : Feats;
+
     package enum uint krikthir = 28_684, hadronox = 28_921, anubarak = 29_120;
+    package enum uint watchHimDie = 4240;
+    private enum uint hadronoxDenied = 4244; // the criteria of two achievements
     package enum Tag beginDescent = tag!"azjol.hadronox_ready", gatesWebbed = tag!"azjol.hadronox_gates_webbed";
     private enum uint krikGate = 192_395;
     private enum uint[3] finalGates = [192_396, 192_397, 192_398];
@@ -19,6 +23,7 @@ static if (isWotlk)
         @transient EntityRef spider, gate;
         @transient EntityRef[3] chamber;
         @transient bool finalFight, doorsWebbed;
+        @transient Feats feats;
 
         void on(ref InstanceContext copy, const ref CreatureLoaded e)
         {
@@ -91,8 +96,18 @@ static if (isWotlk)
 
         void on(ref InstanceContext copy, const ref Signal e)
         {
+            if (feats.heard(copy, e))
+                return;
             if (e.id == gatesWebbed && e.from == spider)
                 doorsWebbed = e.value != 0;
+        }
+
+        void on(ref InstanceContext copy, const ref InstanceCondition e)
+        {
+            if (e.id == hadronoxDenied)
+                copy.answer(!doorsWebbed);
+            else
+                feats.judge(copy, e);
         }
 
         void on(ref InstanceContext copy, const ref Asked e)

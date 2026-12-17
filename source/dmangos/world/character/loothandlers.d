@@ -19,6 +19,7 @@ import dmangos.world.core.mapworld : MapWorld;
 import dmangos.world.instances.titanrunes : titanRuneDrop;
 import dmangos.world.social.dungeonfinder : dungeonFinderKill;
 import dmangos.world.creatures.creature : Creature;
+import dmangos.world.creatures.factory : commonEntry;
 import dmangos.world.character.loot : Loot, LootRule;
 import dmangos.world.character.achievements : CountedOn;
 import dmangos.world.combat.unit : UnitRef;
@@ -912,7 +913,7 @@ package(dmangos.world):
         }
         tapper.looting.rewardAtKill(victim);
         static if (isWotlk) // (the last boss of a Dungeon Finder group's dungeon: its reward)
-            dungeonFinderKill(context, me.map, victim.template_.entry, tapper.state.guid);
+            dungeonFinderKill(context, me.map, commonEntry(context.worldData, victim), tapper.state.guid);
         tapper.looting.prepareBodyLoot(victim);
         me.map.flushObjectChanges(victim);
         me.map.refreshViewers(victim);
@@ -1205,19 +1206,21 @@ package(dmangos.world) void rewardCreatureKillFor(MapWorld world, Map map, Creat
 {
     rewardCreatureExperience(world, map, victim, tapper);
     static if (isWotlk) // (the last boss of a Dungeon Finder group's dungeon: its reward)
-        dungeonFinderKill(world, map, victim.template_.entry, tapper);
+        dungeonFinderKill(world, map, commonEntry(world.worldData, victim), tapper);
     prepareBodyLootFor(world, map, victim, tapper);
     map.flushObjectChanges(victim);
     map.refreshViewers(victim);
 }
 
 /// A kill's credit to a player: its quests', and 3.3.5a's achievements'.
-private void creditKill(imported!"dmangos.world.character".Character player, uint entry, ulong victim, bool heroic)
+private void creditKill(imported!"dmangos.world.character".Character player, uint entry, const Creature victim,
+    bool heroic)
 {
-    player.quests.killedMonster(entry, victim);
+    player.quests.killedMonster(entry, victim.guid, victim.template_.entry);
     legacyKill(player, entry); // (a Forever realm's Legacy Challenges)
     static if (isWotlk)
-        player.achievements.killed(entry, heroic, CountedOn(player.map is null ? UnitRef.init : player.map.unit(victim)));
+        player.achievements.killed(entry, heroic,
+            CountedOn(player.map is null ? UnitRef.init : player.map.unit(victim.guid)));
 }
 
 /// The Classic realms' dungeon boosting (`classic_changes.boost_xp_level_gap`): the share of a kill's experience on
@@ -1271,7 +1274,7 @@ package void rewardCreatureExperience(MapWorld world, Map map, Creature victim, 
         {
             local.reputations.rewardKillReputation(victim, 1);
             local.honor.rewardForCreature(victim);
-            creditKill(local, victim.template_.entry, victim.guid, map.heroic);
+            creditKill(local, commonEntry(world.worldData, victim), victim, map.heroic);
             const xp = killGain(local.state.level, value);
             // The pet's, of its level, before its owner perhaps passes its level; only for a kill that gives its
             // owner experience: "the Hunter must still kill creatures from which he/she will gain experience"
@@ -1363,13 +1366,13 @@ package void rewardCreatureExperience(MapWorld world, Map map, Creature victim, 
             m.share = share;
         }
     }
-    const entry = victim.template_.entry, level = victim.values.level;
+    const entry = commonEntry(world.worldData, victim), level = victim.values.level;
     // Every member near the kill gets the kill's quest credit, its reputation, its experience.
     foreach (ref m; members)
     {
         if (m.here !is null)
         {
-            creditKill(m.here, entry, victim.guid, map.heroic);
+            creditKill(m.here, entry, victim, map.heroic);
             if (m.alive)
                 m.here.honor.rewardForCreature(victim);
             if (m.reputationRate > 0)
@@ -1384,7 +1387,8 @@ package void rewardCreatureExperience(MapWorld world, Map map, Creature victim, 
         }
         else
         {
-            KillShare share = {target: m.guid, victim: victim.guid, entry: entry, level: level, xp: m.xp,
+            KillShare share = {target: m.guid, victim: victim.guid, entry: victim.template_.entry,
+                level: level, xp: m.xp,
                 rate: m.rate, reputationRate: m.reputationRate};
             if (m.xp)
                 share.withPetValue(value, m.share, highest !is highestNotGray);

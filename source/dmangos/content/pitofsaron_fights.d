@@ -6,7 +6,8 @@ import dmangos.scripting;
 
 static if (isWotlk)
 {
-    import dmangos.content.pitofsaron : jaina, krick, sylvanas, dropRock, clearRocks, permafrost,
+    import dmangos.content.northrend_feats : featHolds, featLost;
+    import dmangos.content.pitofsaron : icicleStruck, jaina, krick, sylvanas, dropRock, clearRocks, permafrost,
         krickSlain, ruleRimefang, markRimefang, readyTyrannus, tauntPlayers;
 
     private enum uint thrown = 68_788, coldBlade = 68_774, heroicBlade = 70_334, frozenMace = 68_785;
@@ -35,6 +36,8 @@ static if (isWotlk)
     @creature("npc_wrath_forgemaster_garfrost")
     struct Garfrost
     {
+        enum uint notToEleven = 12_993; // the criterion: no one with eleven stacks of Permafrost
+        enum uint[2] chill = [68_786, 70_336];
         enum Step : ubyte { cold, throwRock, wave, freeze, forge }
         Schedule!Step steps;
         ubyte nextHealth, phase;
@@ -44,6 +47,7 @@ static if (isWotlk)
         {
             nextHealth = 66;
             me.zoneCombat();
+            me.signalDungeon(featHolds, notToEleven);
             steps.every(Step.cold, 2.seconds, 3.seconds);
             steps.every(Step.throwRock, 8.seconds, 15.seconds);
         }
@@ -102,7 +106,14 @@ static if (isWotlk)
         {
             final switch (step)
             {
-            case Step.cold: me.signalDungeon(permafrost); break;
+            case Step.cold:
+                me.signalDungeon(permafrost);
+                EntityRef[5] players;
+                foreach (player; players[0 .. me.playersNear(200, players[])])
+                    foreach (spell; chill)
+                        if (me.auraStacks(player, spell) >= 11)
+                            me.signalDungeon(featLost, notToEleven);
+                break;
             case Step.throwRock:
                 if (!reforging)
                     if (const target = me.selectTarget(Pick.random, PickFilter.player))
@@ -384,6 +395,12 @@ static if (isWotlk)
         }
 
         void on(ref CreatureContext me, Step step) { me.castSelf(69_425, triggered: true); }
+
+        void on(ref CreatureContext me, const ref SpellHitTarget e)
+        {
+            if ((e.spell == 69_425 || e.spell == 70_827) && e.target.isPlayer)
+                me.signalDungeon(icicleStruck);
+        }
     }
 
     @creature("npc_wrath_scourgelord_tyrannus")

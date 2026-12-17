@@ -15,6 +15,8 @@ static if (isWotlk)
     import std.algorithm.searching : all, canFind;
 
     private enum uint azjol = 601, krikthir = 28_684, hadronox = 28_921, anubarak = 29_120;
+    private enum uint crusher = 28_922;
+    private immutable Position crusherPost = Position(529.69, 547.13, 731.92);
     private enum uint gashra = 28_730, webWrap = 28_619, impale = 29_184;
     private enum uint webbed = tag!"azjol.hadronox_gates_webbed";
     private enum uint[3] defenders = [29_216, 29_217, 29_213];
@@ -62,12 +64,19 @@ static if (isWotlk)
         waitMask(party, 1);
         assert(party.runUntil(() => party.doorOpen(192_395), 3.seconds), "Krik'thir's gate did not open");
 
-        auto spider = pull(party, hadronox);
-        party.stayWith = spider;
+        auto spider = party.the(hadronox);
+        party.moveHeroes(crusherPost);
+        assert(party.runUntil(() => party.all(crusher).length == 1, 5.seconds), "no Crusher guards the doors");
+        party.engage(party.the(crusher));
+        assert(party.runUntil(() => party.all(crusher).length == 3, 5.seconds), "the other two packs did not come");
         party.pressing = false;
+        while (party.all(crusher).length)
+            party.kill(party.all(crusher)[0]);
         assert(party.runUntil(() => party.ask(webbed) != 0 && party.cast_(53_177, spider.guid), 70.seconds),
             party.seen());
-        assert(party.cast_(53_030, spider.guid));
+        party.engage(spider);
+        party.stayWith = spider;
+        assert(party.runUntil(() => party.cast_(difficulty ? 59_417 : 53_030, spider.guid), 16.seconds), party.seen());
         party.kill(spider);
         party.stayWith = null;
         party.pressing = true;

@@ -113,6 +113,7 @@ interface InstanceHost
     bool hostLocationOf(EntityRef who, out Location at);
     EntityRef hostAnyPlayer();
     void hostKillCreditAll(uint entry);
+    void hostCreditSpell(uint spell, EntityRef from);
     void hostWorldState(uint state, uint value);
     ActionResult hostSayText(EntityRef speaker, uint text, EntityRef target);
     bool hostChangeEntry(EntityRef creature, uint entry);
@@ -487,6 +488,13 @@ struct InstanceContext
 
     /// `KilledMonsterCredit` of `entry` for every player of the copy (whose quests want it).
     void killCreditAll(uint entry) { host.hostKillCreditAll(entry); }
+
+    /**
+     * 3.3.5a: every player of the copy, dead or far off too, counts as struck by `spell`, cast by `from`: the spells by
+     * which an encounter's end is told to achievements and the Dungeon Finder, which only the client's achievement
+     * data names (most are not in its Spell.dbc). Nothing is cast.
+     */
+    void creditSpell(uint spell, EntityRef from = EntityRef.init) { host.hostCreditSpell(spell, from); }
 
     /// World state `state` of the copy is `value` (`DoUpdateWorldState`: an event's frame, its counters), for
     /// its players now and those who come in.

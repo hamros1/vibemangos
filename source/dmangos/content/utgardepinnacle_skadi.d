@@ -6,6 +6,7 @@ import dmangos.scripting;
 
 static if (isWotlk)
 {
+    import dmangos.content.northrend_feats : featHolds, featLost, timeFeat;
     import dmangos.content.utgardepinnacle : skadi, harpoonWindow, launch, raidSize;
 
     private enum uint warrior = 26_690, doctor = 26_691, harpooner = 26_692, worldTrigger = 22_515;
@@ -28,12 +29,13 @@ static if (isWotlk)
     @creature("npc_wrath_skadi_the_ruthless")
     struct Skadi
     {
+        enum uint lovesToSkadi = 7595; // the criterion: Grauf brought down in one pass
         enum Phase : ubyte { idle, flight, launcher, landing, ground }
         enum Step : ubyte { pass, leave, wave, frost, land, watch, throwSpear, crush, spin }
         Schedule!Step steps;
         Phase phase;
         EntityRef[] troops, ice;
-        ubyte hits, waves, frostTicks;
+        ubyte hits, passHits, waves, frostTicks;
         bool right, heroic;
 
         void on(ref CreatureContext me, const ref EnteredCombat e)
@@ -41,6 +43,8 @@ static if (isWotlk)
             if (phase != Phase.idle)
                 return;
             heroic = me.askDungeon(raidSize) != 0;
+            me.signalDungeon(featLost, lovesToSkadi);
+            me.signalDungeon(timeFeat, 17_726); // Lodi Dodi We Loves the Skadi
             phase = Phase.flight;
             me.sayText(31_454);
             me.mount(graufDisplay);
@@ -60,6 +64,7 @@ static if (isWotlk)
             if (e.point == 1 && phase == Phase.flight)
             {
                 phase = Phase.launcher;
+                passHits = 0;
                 me.signalDungeon(harpoonWindow, 1);
                 me.sayText(27_809); // "Skadi the Ruthless is within range of the harpoon launchers!"
                 steps.after(Step.leave, 10.seconds);
@@ -72,8 +77,14 @@ static if (isWotlk)
 
         void on(ref CreatureContext me, const ref Signal e)
         {
-            if (e.id == launch && phase == Phase.launcher && ++hits >= 3)
-                fall(me);
+            if (e.id != launch || phase != Phase.launcher)
+                return;
+            ++passHits;
+            if (++hits < 3)
+                return;
+            if (passHits == hits)
+                me.signalDungeon(featHolds, lovesToSkadi);
+            fall(me);
         }
 
         private void fall(ref CreatureContext me)
@@ -248,7 +259,9 @@ static if (isWotlk)
         }
         void on(ref CreatureContext me, Step step)
         {
-            if (me.self.entry == doctor)
+            if (me.self.entry == harpooner)
+                me.castSpell(step == Step.strike && !me.inMeleeReach(me.victim) ? 49_091 : 49_092);
+            else if (me.self.entry == doctor)
                 me.castSpell(step == Step.strike ? 49_084 : 49_089);
             else
                 me.castSpell(step == Step.strike ? 48_640 : 48_639);
