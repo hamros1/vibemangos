@@ -35,6 +35,11 @@ static if (isWotlk)
         SpellRule(poison, notifiesOnCreatureDeath: true), SpellRule(53_454, areaSeenFromCenter: true),
         SpellRule(53_467, pulsesOnCreature: true), SpellRule(59_433, effectChances: [100, 100, 0])];
 
+    immutable VoiceRule[] voiceRules = [
+        VoiceRule(krikthir, kill: [32_273, 32_274], death: [32_283]),
+        VoiceRule(29_120, aggro: [32_308], kill: [32_311, 32_310, 32_309], death: [32_317]), // Anub'arak
+    ];
+
     @creature("npc_wrath_krik_thir_the_gatewatcher")
     struct Krikthir
     {
@@ -43,7 +48,7 @@ static if (isWotlk)
         EntityRef[9] sentries;
         EntityRef[] crawling;
         ubyte group;
-        bool frenzy;
+        bool frenzy, greeted, challenged;
 
         void on(ref CreatureContext me, const ref Spawned e)
         {
@@ -54,6 +59,7 @@ static if (isWotlk)
 
         void on(ref CreatureContext me, const ref EnteredCombat e)
         {
+            challenge(me);
             me.zoneCombat();
             steps.every(Step.flay, 3.seconds, 7.seconds);
             steps.every(Step.fatigue, 9.seconds, 11.seconds);
@@ -80,11 +86,20 @@ static if (isWotlk)
                 {
                     const head = i / 3 * 3;
                     const target = EntityRef(cast(uint)e.value);
+                    challenge(me);
                     foreach (guard; sentries[head .. head + 3])
                         if (me.alive(guard) && guard != e.from)
                             me.attack(guard, target);
                     return;
                 }
+        }
+
+        /// "This kingdom belongs to the Scourge!", as the first of them, or he himself, meets the party.
+        private void challenge(ref CreatureContext me)
+        {
+            if (!challenged)
+                me.sayText(32_271);
+            challenged = true;
         }
 
         private void nextGroup(ref CreatureContext me)
@@ -95,6 +110,8 @@ static if (isWotlk)
                 return;
             }
             const start = group++ * 3;
+            if (me.alive(sentries[start]))
+                me.sayOneOf(32_275, 32_276, 32_277);
             foreach (guard; sentries[start .. start + 3])
                 if (me.alive(guard))
                     me.attack(guard, me.victim);
@@ -108,6 +125,12 @@ static if (isWotlk)
                 foreach (i, foe; watchers)
                     if (!sentries[i])
                         sentries[i] = me.summon(foe.entry, foe.at);
+                EntityRef[1] near;
+                if (!greeted && !challenged && me.playersNear(60, near[]))
+                {
+                    greeted = true;
+                    me.sayOneOf(32_278, 32_279, 32_280); // to his watchers: "I sense the living. Be ready."
+                }
                 break;
             case Step.flay: me.castSpell(52_586); break;
             case Step.fatigue:
@@ -115,6 +138,7 @@ static if (isWotlk)
                     me.castSpell(52_592, target);
                 break;
             case Step.swarm:
+                me.sayOneOf(32_281, 32_282);
                 foreach (i; 0 .. 5)
                 {
                     Location at = me.location;
@@ -146,7 +170,7 @@ static if (isWotlk)
                     me.despawn(actor);
                 actor = me.summon(watchers[i].entry, watchers[i].at);
             }
-            frenzy = false;
+            frenzy = challenged = false;
             group = 0;
         }
         void on(ref CreatureContext me, const ref Died e) { clearSwarm(me); }
@@ -310,7 +334,10 @@ static if (isWotlk)
                 break;
             case Step.march:
                 if (!sealed && path < passage.length)
+                {
+                    me.sayText(29_852); // "%s moves up the tunnel!"
                     me.moveNow(passage[path++], 1);
+                }
                 break;
             case Step.skeletons: sendAttackers(me); break;
             case Step.armor: me.castSpell(53_418); break;
@@ -390,6 +417,7 @@ static if (isWotlk)
             me.melee(on: false);
             me.unitFlags(UnitFlag.immuneToPlayer | UnitFlag.immuneToNpc | UnitFlag.uninteractible);
             me.castSelf(53_421, triggered: true);
+            me.sayOneOf(32_312, 32_313);
             steps.after(Step.reinforcements, 2.seconds);
             steps.every(Step.impale, 4.seconds, 6.seconds);
             steps.every(Step.watch, 3.seconds);
@@ -449,7 +477,10 @@ static if (isWotlk)
                 me.castSpell(59_433);
                 me.castSpell(59_432, me.victim, triggered: true);
                 break;
-            case Step.swarm: me.castSelf(53_467); break;
+            case Step.swarm:
+                me.sayOneOf(32_314, 32_315, 32_316);
+                me.castSelf(53_467);
+                break;
             case Step.beetles:
                 foreach (i; 0 .. 4)
                 {

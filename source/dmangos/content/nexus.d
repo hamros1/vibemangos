@@ -146,6 +146,11 @@ static if (isWotlk)
         }
     }
 
+    immutable VoiceRule[] voiceRules = [
+        VoiceRule(stoutbeard, aggro: [29_627], kill: [29_628], death: [29_629]),
+        VoiceRule(kolurg, aggro: [29_622], kill: [29_623], death: [29_624]),
+    ];
+
     @creature("npc_wrath_nexus_frozen_commander")
     struct Commander
     {

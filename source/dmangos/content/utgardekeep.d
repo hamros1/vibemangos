@@ -24,6 +24,14 @@ static if (isWotlk)
         SpellRule(prisonChannel, explicitTargetEffects: 0b11),
     ];
 
+    immutable VoiceRule[] voiceRules = [
+        VoiceRule(keleseth, aggro: [22_736], kill: [29_591], death: [29_592]),
+        VoiceRule(skarvald, aggro: [29_531], kill: [29_532]),
+        VoiceRule(dalronn, kill: [29_526]), // (he answers his brother's challenge a little later)
+        VoiceRule(ingvar, aggro: [29_974], kill: [29_978]),
+        VoiceRule(risen, aggro: [29_977], kill: [29_975], death: [29_979]),
+    ];
+
     @instance("wrath_utgarde_keep")
     struct Keep
     {
@@ -168,6 +176,7 @@ static if (isWotlk)
             else
             {
                 fallen = false;
+                me.sayText(26_607); // "%s rises from the floor!"
                 me.removeAura(me.self, 29_266);
                 me.unitFlags(UnitFlag.uninteractible | UnitFlag.immuneToPlayer, set: false);
                 me.setOwnHealth(me.maxHealth());
@@ -207,6 +216,8 @@ static if (isWotlk)
                 Location at;
                 if (player && me.locationOf(player, at))
                 {
+                    me.sayText(22_734);
+                    me.sayText(27_152, player); // "%s casts Frost Tomb on $n."
                     me.castSpell(frostPrison, player, triggered: true);
                     if (const ice = me.summon(tomb, at, 22_000))
                     {
@@ -216,6 +227,7 @@ static if (isWotlk)
                 }
                 break;
             case Step.skeletons:
+                me.sayText(22_729);
                 foreach (i; 0 .. 5)
                 {
                     Location at = me.location;
@@ -267,7 +279,7 @@ static if (isWotlk)
     @creature("npc_wrath_skarvald_the_constructor", "npc_wrath_dalronn_the_controller")
     struct KeepChampion
     {
-        enum Step : ubyte { primary, secondary, heroic }
+        enum Step : ubyte { primary, secondary, heroic, retort }
         Schedule!Step steps;
         bool caster, ghost, pretending, finishing;
         void on(ref CreatureContext me, const ref Spawned e)
@@ -287,6 +299,8 @@ static if (isWotlk)
             me.zoneCombat();
             if (!ghost)
                 me.signalDungeon(engagePair);
+            if (caster && !ghost)
+                steps.after(Step.retort, 5.seconds);
             steps.every(Step.primary, 4.seconds, caster ? 5.seconds : 13.seconds);
             steps.every(Step.secondary, 11.seconds, 16.seconds);
             if (caster && (me.askDungeon(mode) & 1))
@@ -299,6 +313,7 @@ static if (isWotlk)
             case Step.primary: me.castSpell(caster ? 43_649 : 43_651); break;
             case Step.secondary: me.castSpell(caster ? 43_650 : 48_583); break;
             case Step.heroic: me.castSelf(52_611); break;
+            case Step.retort: me.sayText(29_527); break;
             }
         }
         void on(ref CreatureContext me, const ref Damaged e)
@@ -310,6 +325,10 @@ static if (isWotlk)
                 if (!finishing)
                 {
                     pretending = true;
+                    me.sayText(caster ? 29_530 : 29_535); // he who falls first
+                    const other = me.creatureNearby(caster ? skarvald : dalronn, 100);
+                    if (other)
+                        me.sayAs(other, caster ? 29_533 : 29_528); // and what the other thinks of it
                     me.holdCombat(on: true);
                     me.unitFlags(UnitFlag.uninteractible | UnitFlag.immuneToPlayer);
                     me.castSelf(29_266, triggered: true);
@@ -323,6 +342,8 @@ static if (isWotlk)
         {
             if (e.id == partnerReady)
             {
+                if (!pretending)
+                    me.sayText(caster ? 29_529 : 29_534); // he who falls last
                 finishing = true;
                 me.holdCombat(on: false);
                 me.removeAura(me.self, 29_266);
@@ -385,6 +406,7 @@ static if (isWotlk)
             me.melee(on: false);
             me.combatMovement(on: false);
             me.unitFlags(UnitFlag.uninteractible | UnitFlag.immuneToPlayer | UnitFlag.immuneToNpc);
+            me.sayText(29_976);
             me.castSelf(42_795, triggered: true);
             Location at = me.location;
             at.z += 8;
@@ -400,7 +422,9 @@ static if (isWotlk)
             final switch (step)
             {
             case Step.heavy: me.castSpell(undead ? (heroic ? 59_709 : 42_723) : 42_669); break;
-            case Step.roar: me.castSelf(undead ? (heroic ? 59_734 : 42_729) : (heroic ? 59_708 : 42_708)); break;
+            case Step.roar:
+                me.sayText(14_029); // "%s roars!"
+                me.castSelf(undead ? (heroic ? 59_734 : 42_729) : (heroic ? 59_708 : 42_708)); break;
             case Step.special:
                 if (undead)
                 {
@@ -468,6 +492,7 @@ static if (isWotlk)
                 me.reactState(Reaction.passive);
                 me.flying(on: true);
                 me.castSpell(42_857, e.from);
+                me.sayText(29_980);
             }
         }
     }

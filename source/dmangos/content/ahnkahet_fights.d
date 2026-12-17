@@ -16,6 +16,11 @@ static if (isWotlk)
     immutable SpellRule[] spellRules = [SpellRule(55_926, pulsesOnCreature: true),
         SpellRule(57_061, areaSeenFromCenter: true), SpellRule(guardianAura, pulsesOnCreature: true)];
 
+    immutable VoiceRule[] voiceRules = [
+        VoiceRule(29_309, aggro: [31_884], kill: [31_888, 31_889, 31_890], death: [31_891]), // Elder Nadox
+        VoiceRule(29_308, aggro: [31_895], kill: [31_900, 31_901, 31_902], death: [31_903]), // Prince Taldaram
+    ];
+
     @creature("npc_wrath_elder_nadox")
     struct ElderNadox
     {
@@ -47,6 +52,7 @@ static if (isWotlk)
             const count = me.creaturesNearby(guardianEgg, 35, eggs[]);
             if (count)
                 me.locationOf(eggs[me.random(cast(uint)count)], at);
+            me.sayText(31_894); // "An Ahn'kahar Guardian hatches!"
             protector = me.summon(guardian, at, 0, me.victim); // its aura shields him (`guardianAura`)
         }
 
@@ -65,6 +71,8 @@ static if (isWotlk)
                     me.castSpell(56_130, target);
                 break;
             case Step.hatch:
+                if (me.random(3) == 0)
+                    me.sayOneOf(31_886, 31_887);
                 foreach (i; 0 .. 2)
                 {
                     Location at = home;
@@ -157,6 +165,7 @@ static if (isWotlk)
             if (e.id != unlockPrince || descending)
                 return;
             descending = true;
+            me.sayText(32_350);
             me.removeAura(me.self, 60_342);
             me.castSelf(60_425, triggered: true);
             steps.after(Step.land, 850.msecs);
@@ -239,6 +248,7 @@ static if (isWotlk)
                     hostage = me.victim;
                 if (hostage)
                 {
+                    me.sayOneOf(31_896, 31_897);
                     me.castSelf(55_964, triggered: true);
                     me.combatMovement(on: false);
                     me.melee(on: false);
@@ -251,6 +261,7 @@ static if (isWotlk)
                     me.removeAura(me.self, 55_964);
                     me.castSpell(55_966, hostage, triggered: true);
                     me.castSpell(55_959, hostage, triggered: true);
+                    me.sayOneOf(31_898, 31_899);
                     steps.after(Step.release, 15.seconds);
                 }
                 else

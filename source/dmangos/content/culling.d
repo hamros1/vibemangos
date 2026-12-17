@@ -48,6 +48,11 @@ static if (isWotlk)
         [meathook], [ghoul, necromancer, cryptFiend, stalker], [ghoul, enraged, enraged, abomination],
         [ghoul, enraged, necromancer, abomination], [ghoul, necromancer, cryptFiend, abomination], [salramm]];
 
+    /// The scenes Arthas's script speaks, and the points in them at which the dungeon moves people.
+    private enum Tag playScene = tag!"culling.play_scene", cue = tag!"culling.cue";
+    private enum Scenes : int { parting, gates }
+    private enum Cue : int { heraldComes = 1, utherLeaves, jainaLeaves, toGates, heraldLeaves, wavesBegin }
+
     private enum Stage : ubyte { arrival, grain, meeting, outside, streets, hallDoor, hall, bookcase, shortcut,
         alley, market, lastBattle, finished }
 
@@ -57,12 +62,12 @@ static if (isWotlk)
     struct Culling
     {
         enum Step
-            : ubyte { utherSpeaks, announcePurge, beginWaves, nextWave, enterHall, passage, alleyPack, timer, watch }
+            : ubyte { nextWave, enterHall, retort, passage, alleyPack, vow, farewell, timer, watch }
         Stage stage;
         ubyte revealed, wave;
         bool corruptorDefeated, meathookDefeated;
         long deadline;
-        @transient EntityRef prince, mentor, mage, captain, dragon, prisoner, timeRift, archenemy;
+        @transient EntityRef prince, mentor, mage, captain, dragon, prisoner, timeRift, archenemy, herald;
         @transient EntityRef[] enemies;
         @transient EntityRef[5] crates;
         @transient EntityRef cityGate, shelf, squareGate, insideGate;
@@ -212,6 +217,8 @@ static if (isWotlk)
                 captain = EntityRef(cast(uint)e.value);
                 continueEscort(copy);
             }
+            else if (e.id == cue && e.from == prince)
+                stageScene(copy, cast(Cue)e.value);
             else if (e.id == malganisDeparted && e.from == archenemy && stage == Stage.lastBattle)
                 finish(copy);
         }
@@ -222,9 +229,36 @@ static if (isWotlk)
             summonArthas(copy, initial);
             mentor = copy.summon(uther, Location(1971.2, 1288.6, 145.6, 0.1));
             mage = copy.summon(jaina, Location(1978.0, 1292.0, 145.6, 5.7));
-            steps.after(Step.utherSpeaks, 2.seconds);
-            steps.after(Step.announcePurge, 9.seconds);
+            copy.signal(prince, playScene, Scenes.parting);
             states(copy);
+        }
+
+        private void stageScene(ref InstanceContext copy, Cue at)
+        {
+            // (a wipe may have moved the escort on from the scene that still plays)
+            if (stage != (at >= Cue.utherLeaves && at <= Cue.toGates ? Stage.meeting : Stage.streets))
+                return;
+            final switch (at)
+            {
+            case Cue.utherLeaves:
+                if (mentor)
+                    copy.despawn(mentor, 2000);
+                break;
+            case Cue.jainaLeaves:
+                if (mage)
+                    copy.despawn(mage, 2000);
+                break;
+            case Cue.toGates:
+                copy.moveTo(prince, purge, 1);
+                stage = Stage.outside;
+                break;
+            case Cue.heraldComes: herald = copy.summon(malganis, Location(2113.45, 1287.99, 136.38, 3.07), 40_000); break;
+            case Cue.heraldLeaves:
+                if (herald)
+                    copy.despawn(herald);
+                break;
+            case Cue.wavesBegin: spawnWave(copy); break;
+            }
         }
 
         private void continueEscort(ref InstanceContext copy)
@@ -240,26 +274,29 @@ static if (isWotlk)
                     deadline = copy.unixTime + 25 * 60;
                     startGuardian(copy);
                 }
-                steps.after(Step.beginWaves, 9.seconds);
+                copy.signal(prince, playScene, Scenes.gates);
                 break;
             case Stage.hallDoor:
                 stage = Stage.hall;
                 hallway = 0;
+                copy.sayText(prince, 27_800); // "Follow me, I know the way through."
                 steps.after(Step.enterHall, 1.seconds);
                 break;
             case Stage.bookcase:
-                copy.sayText(prince, 27_906);
+                copy.sayText(prince, 28_040); // "This will only take a moment."
                 stage = Stage.shortcut;
                 steps.after(Step.passage, 2.seconds);
                 break;
             case Stage.shortcut:
                 stage = Stage.alley;
+                copy.sayText(prince, 28_562); // "Let's move through here as quickly as possible. ..."
                 steps.after(Step.alleyPack, 2.seconds);
                 break;
             case Stage.market:
                 stage = Stage.lastBattle;
                 copy.moveTo(prince, finalSquare, 1);
-                copy.sayText(prince, 28_563);
+                copy.sayText(prince, 28_563); // "Justice will be done."
+                steps.after(Step.vow, 4.seconds);
                 archenemy = copy.summon(malganis, dreadlord, 0, captain);
                 if (archenemy)
                 {
@@ -292,7 +329,9 @@ static if (isWotlk)
                 steps.cancel(Step.timer);
                 foreach (actor; [dragon, prisoner, timeRift])
                     if (actor)
-                        copy.despawn(actor);
+                        copy.despawn(actor, actor == dragon ? 2000 : 0);
+                if (dragon)
+                    copy.sayText(dragon, 32_666); // "The process is finally complete! My work here is done."
             }
             states(copy);
         }
@@ -321,6 +360,7 @@ static if (isWotlk)
                 stage = Stage.hallDoor;
                 steps.cancel(Step.watch);
                 marker = 0;
+                copy.sayText(prince, 28_890); // "Champions, meet me at the Town Hall at once. ..."
                 copy.moveTo(prince, townHall, 1, run: true);
             }
             else
@@ -338,13 +378,26 @@ static if (isWotlk)
             {
                 stage = Stage.bookcase;
                 steps.cancel(Step.watch);
+                copy.sayText(prince, 27_906); // "The quickest path to Mal'Ganis lies behind that bookshelf ahead."
                 copy.moveTo(prince, bookcase, 1);
                 return;
             }
+            // "What is this sorcery?", "More vile sorcery! ..." and "Watch your backs: they have us surrounded ..."
+            enum uint[3] alarms = [27_814, 27_882, 27_901];
+            if (hallway < alarms.length)
+                copy.sayText(prince, alarms[hallway]);
             const at = hallStops[hallway++];
             copy.moveTo(prince, at, 1);
             if (hallway == hallStops.length)
+            {
                 spawnEnemies(copy, at, [epoch]);
+                if (enemies.length)
+                {
+                    // "Prince Arthas Menethil, on this day, a powerful darkness has taken hold of your soul. ..."
+                    copy.sayText(enemies[$ - 1], 27_911);
+                    steps.after(Step.retort, 16.seconds);
+                }
+            }
             else if (copy.difficulty)
                 spawnEnemies(copy, at, [adversary, agent, hunter, agent]);
             else
@@ -355,24 +408,22 @@ static if (isWotlk)
         {
             final switch (step)
             {
-            case Step.utherSpeaks: copy.sayText(mentor, 27_328, prince); break;
-            case Step.announcePurge:
-                copy.sayText(prince, 27_466);
-                copy.moveTo(prince, purge, 1);
-                foreach (actor; [mentor, mage])
-                    if (actor)
-                        copy.despawn(actor, 3000);
-                stage = Stage.outside;
-                break;
-            case Step.beginWaves:
-                const herald = copy.summon(malganis, Location(2113.45, 1287.99, 136.38, 3.07), 11_000);
-                if (herald)
-                    copy.sayText(herald, 27_574, prince);
-                steps.after(Step.nextWave, 5.seconds);
-                break;
             case Step.nextWave: spawnWave(copy); break;
             case Step.enterHall: spawnHall(copy); break;
+            case Step.retort: // "I do what I must for Lordaeron, and neither your words nor your actions will stop me."
+                if (prince)
+                    copy.sayText(prince, 27_916);
+                break;
+            case Step.vow: // "We're going to finish this right now, Mal'Ganis. Just you... and me."
+                if (prince)
+                    copy.sayText(prince, 28_520);
+                break;
+            case Step.farewell: // "You performed well this day. Anything that Mal'Ganis has left behind is yours. ..."
+                if (prince)
+                    copy.sayText(prince, 28_530);
+                break;
             case Step.passage:
+                copy.sayText(prince, 28_041); // "I'm relieved this secret passage still works."
                 doors(copy);
                 copy.moveTo(prince, gauntlet, 1);
                 break;
@@ -424,8 +475,15 @@ static if (isWotlk)
             switch (stage)
             {
             case Stage.streets: steps.after(Step.nextWave, 5.seconds); break;
-            case Stage.hall: steps.after(Step.enterHall, 4.seconds); break;
+            case Stage.hall:
+                // "Mal'Ganis appears to have more than Scourge in his arsenal. ...", "Let's move on.", "Mal'Ganis is not ..."
+                enum uint[3] relief = [27_840, 27_889, 27_902];
+                if (prince && hallway && hallway <= relief.length)
+                    copy.sayText(prince, relief[hallway - 1]);
+                steps.after(Step.enterHall, 4.seconds);
+                break;
             case Stage.alley:
+                copy.sayText(prince, 28_048); // "At last some good luck. Market Row has not caught fire yet. ..."
                 copy.moveTo(prince, marketRow, 1, run: true);
                 stage = Stage.market;
                 steps.cancel(Step.watch);
@@ -440,7 +498,7 @@ static if (isWotlk)
             foreach (player; players[0 .. copy.players(players[])])
                 if (copy.alive(player))
                     return;
-            foreach (step; [Step.watch, Step.beginWaves, Step.nextWave, Step.enterHall, Step.alleyPack])
+            foreach (step; [Step.watch, Step.nextWave, Step.enterHall, Step.retort, Step.alleyPack, Step.vow])
                 steps.cancel(step);
             foreach (actor; enemies)
                 copy.despawn(actor);
@@ -467,7 +525,8 @@ static if (isWotlk)
             copy.completeEncounter(3);
             copy.killCreditAll(31_006);
             copy.bindPlayers();
-            copy.sayText(prince, 28_530);
+            copy.sayText(prince, 28_529); // "I'll hunt you to the ends of the earth if I have to! ..."
+            steps.after(Step.farewell, 8.seconds);
             copy.loadCell(rewards);
             copy.respawnObject(caches[copy.difficulty & 1], 604_800);
         }
@@ -553,6 +612,51 @@ static if (isWotlk)
     @creature("npc_wrath_arthas")
     struct Arthas
     {
+        /// Uther and Jaina leave him outside the city.
+        static immutable Beat[] parting = [
+            { at: 2000, text: 27_314 },                // "Glad you could make it, Uther."
+            { at: 6000, text: 27_315, by: uther },     // "Watch your tone with me, boy. ..."
+            { at: 13_000, text: 27_316 },              // "As if I could forget. Listen, Uther, ..."
+            { at: 22_000, text: 27_317 },              // "Oh, no. We're too late. These people have all been infected! ..."
+            { at: 33_000, text: 27_318, by: uther },   // "What?"
+            { at: 35_000, text: 27_319 },              // "This entire city must be purged."
+            { at: 39_000, text: 27_320, by: uther },   // "How can you even consider that? ..."
+            { at: 45_000, text: 27_321 },              // "Damn it, Uther! As your future king, ..."
+            { at: 51_000, text: 27_322, by: uther },   // "You are not my king yet, boy! ..."
+            { at: 57_000, text: 27_323 },              // "Then I must consider this an act of treason."
+            { at: 60_000, text: 27_324, by: uther },   // "Treason? Have you lost your mind, Arthas?"
+            { at: 65_000, text: 27_325 },              // "Have I? Lord Uther, by my right of succession ..."
+            { at: 78_000, text: 27_326, by: jaina },   // "Arthas! You can't just--"
+            { at: 80_000, text: 27_327 },              // "It's done! ..."
+            { at: 92_000, text: 27_328, by: uther },   // "You've just crossed a terrible threshold, Arthas."
+            { at: 95_000, signal: cue, value: Cue.utherLeaves },
+            { at: 97_000, text: 27_329 },              // "Jaina?"
+            { at: 99_000, text: 27_330, by: jaina },   // "I'm sorry, Arthas. I can't watch you do this."
+            { at: 102_000, signal: cue, value: Cue.jainaLeaves },
+            { at: 108_000, text: 27_466, signal: cue, value: Cue.toGates }, // "Take position here, ..."
+        ];
+        /// Mal'Ganis meets him inside the gates.
+        static immutable Beat[] gates = [
+            { at: 9000, signal: cue, value: Cue.heraldComes },
+            { at: 10_000, text: 27_574, by: malganis }, // "Yes, this is the beginning. ..."
+            { at: 22_000, text: 27_575, by: malganis }, // "As you can see, your people are now mine. ..."
+            { at: 35_000, text: 27_577, signal: cue, value: Cue.heraldLeaves }, // "I won't allow it, Mal'Ganis! ..."
+            { at: 45_000, text: 27_584 },              // "Mal'Ganis will send out some of his Scourge minions ..."
+            { at: 50_000, signal: cue, value: Cue.wavesBegin },
+        ];
+        Sequence!(parting, "parting") farewell;
+        Sequence!(gates, "gates") welcome;
+
+        void on(ref CreatureContext me, const ref Signal e)
+        {
+            if (e.id != playScene)
+                return;
+            if (e.value == Scenes.parting)
+                farewell.start();
+            else
+                welcome.start();
+        }
+
         void on(ref CreatureContext me, const ref Spawned e)
         {
             me.npcFlags(1);

@@ -11,6 +11,7 @@ static if (isWotlk)
     private enum uint ritualChanneler = 27_281, worm = 27_228;
     private enum uint fount = 27_339, avengingSpirit = 27_386;
     private enum uint[4] boatKings = [27_303, 27_307, 27_308, 27_309];
+    private enum uint[4] invocations = [31_465, 31_466, 31_467, 31_468];
     private enum uint paralyze = 48_278, sword = 48_277, swordHeroic = 59_930;
     private enum Tag taken = tag!"pinnacle.ritual_taken";
     private immutable Location altar = Location(296.65f, -346.29f, 91.35f, 4.71f);
@@ -23,10 +24,16 @@ static if (isWotlk)
         SpellRule(59_320, pulsesOnCreature: true), SpellRule(paralyze, explicitTargetEffects: 1),
     ];
 
+    immutable VoiceRule[] voiceRules = [
+        VoiceRule(svala, aggro: [29_672], kill: [29_675, 29_676, 29_677], death: [29_683]),
+        VoiceRule(palehoof, aggro: [31_447], kill: [31_452, 31_453]),
+        VoiceRule(26_861, aggro: [31_464], kill: [31_469, 31_470, 31_471, 31_472], death: [31_473]), // King Ymiron
+    ];
+
     @creature("npc_wrath_svala")
     struct SvalaPrelude
     {
-        enum Step : ubyte { watch, rise, appear }
+        enum Step : ubyte { watch, pledge, answer, rise, appear }
         Schedule!Step steps;
         EntityRef apparition;
         bool started;
@@ -45,10 +52,13 @@ static if (isWotlk)
             started = true;
             steps.cancel(Step.watch);
             me.signalDungeon(beginSvala);
+            me.sayText(29_684); // "My liege! I have done as you asked..."
             apparition = me.summon(image, mirror, 15_000);
             if (apparition)
                 me.castAs(apparition, 54_142, me.self, triggered: true);
+            steps.after(Step.answer, 2.seconds);
             steps.after(Step.rise, 4.seconds);
+            steps.after(Step.pledge, 8.seconds);
             steps.after(Step.appear, 10.seconds);
         }
 
@@ -60,6 +70,13 @@ static if (isWotlk)
                 if (me.playersNear(24, players[]))
                     start(me);
             }
+            else if (step == Step.answer)
+            {
+                if (apparition)
+                    me.sayAs(apparition, 29_688); // "Your sacrifice is a testament to your obedience."
+            }
+            else if (step == Step.pledge)
+                me.sayText(29_686);
             else if (step == Step.rise)
             {
                 me.castSelf(54_140, triggered: true);
@@ -72,7 +89,11 @@ static if (isWotlk)
             {
                 me.castAs(boss, 54_205, boss, triggered: true);
                 if (apparition)
+                {
+                    me.sayAs(apparition, 29_689); // "Your first test awaits you."
                     me.despawn(apparition);
+                }
+                me.sayAs(boss, 29_687);
                 me.despawn(1);
             }
         }
@@ -115,6 +136,7 @@ static if (isWotlk)
             me.melee(on: false);
             me.combatMovement(on: false);
             me.castSelf(48_267, triggered: true);
+            me.sayOneOf(29_678, 29_679, 29_680, 29_681, 29_682);
             me.castAs(captive, 48_276, captive, triggered: true);
             foreach (i, ref assistant; attendants)
             {
@@ -342,6 +364,7 @@ static if (isWotlk)
         {
             if (spirit)
             {
+                me.sayText(invocations[blessing]);
                 me.face(spirit);
                 me.castSpell(48_307, spirit, triggered: true);
                 me.castAs(spirit, 48_316, me.self, triggered: true);

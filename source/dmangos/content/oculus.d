@@ -69,6 +69,8 @@ static if (isWotlk)
             {
             case drakos:
                 finish(copy, 0);
+                if (cloudstrider)
+                    copy.sayText(cloudstrider, 31_812); // "Intruders, your victory will be short-lived..."
                 foreach (door; cells)
                     copy.despawnObject(door);
                 cells = null;
@@ -79,6 +81,8 @@ static if (isWotlk)
                 EntityRef[30] whelps;
                 foreach (whelp; whelps[0 .. copy.creaturesNear(rewards, greaterWhelp, 1000, whelps[])])
                     copy.creaturePhase(whelp, 1);
+                if (guardian)
+                    copy.sayText(guardian, 31_841); // "Simpletons! You cannot comprehend the forces..."
                 break;
             case eregos:
                 finish(copy, 3);
@@ -174,10 +178,14 @@ static if (isWotlk)
         }
     }
 
+    /// The drakes' hints to their rider, whispered: what each has for the fights before Urom's death, and after it.
+    private enum uint[3] abilityHints = [28_255, 28_254, 28_256], powerHints = [28_259, 28_260, 28_258];
+    private enum uint welcome = 28_136, badlyHurt = 28_257, fliesAway = 25_992;
+
     @creature("npc_wrath_oculus_rider_drake")
     struct OculusDrake
     {
-        enum Step : ubyte { board }
+        enum Step : ubyte { board, greet, abilities, power, calm }
         Schedule!Step steps;
         EntityRef rider;
 
@@ -196,8 +204,44 @@ static if (isWotlk)
             steps.after(Step.board, 500.msecs);
         }
 
+        private uint hintOf(ref CreatureContext me, const uint[3] hints)
+        {
+            foreach (i, entry; drakes)
+                if (entry == me.self.entry)
+                    return hints[i];
+            return hints[0];
+        }
+
+        void on(ref CreatureContext me, const ref Damaged e)
+        {
+            if (!e.after || e.after > 40 || steps.pending(Step.calm))
+                return;
+            me.sayText(badlyHurt, rider);
+            steps.after(Step.calm, 25.seconds); // before it complains again
+        }
+
         void on(ref CreatureContext me, Step step)
         {
+            final switch (step)
+            {
+            case Step.board: board(me); break;
+            case Step.greet:
+                me.sayText(welcome, rider);
+                steps.after(Step.abilities, 5.seconds);
+                break;
+            case Step.abilities: me.sayText(hintOf(me, abilityHints), rider); break;
+            case Step.power: me.sayText(hintOf(me, powerHints), rider); break;
+            case Step.calm: break;
+            }
+        }
+
+        private void board(ref CreatureContext me)
+        {
+            const progress = me.askDungeon(oculusProgress);
+            if (!(progress & 2))
+                steps.after(Step.greet, 10.seconds);
+            else if (progress & 4)
+                steps.after(Step.power, 10.seconds);
             foreach (i, entry; drakes)
                 if (entry == me.self.entry)
                 {
@@ -210,8 +254,11 @@ static if (isWotlk)
 
         void on(ref CreatureContext me, const ref VehiclePassengerChanged e)
         {
-            if (!e.boarded && e.player == rider)
-                me.despawn(5000);
+            if (e.boarded || e.player != rider)
+                return;
+            steps.clear();
+            me.sayText(fliesAway);
+            me.despawn(5000);
         }
     }
 }

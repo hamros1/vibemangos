@@ -58,10 +58,14 @@ static if (isWotlk)
             {
             case Step.strike: me.castSpell(72_422); break;
             case Step.despair:
+                me.sayText(37_945); // "Despair... so delicious..."
                 if (const target = me.selectTarget(Pick.random, PickFilter.player))
                     me.castSpell(72_426, target);
                 break;
-            case Step.horror: me.castSelf(72_435); break;
+            case Step.horror:
+                me.sayText(37_946); // "Fear... so exhilarating..."
+                me.castSelf(72_435);
+                break;
             }
         }
 
@@ -104,7 +108,10 @@ static if (isWotlk)
                 if (const target = me.selectTarget(Pick.random, PickFilter.player))
                     me.castSpell(72_362, target);
                 break;
-            case Step.corruption: me.castSelf(72_363); break;
+            case Step.corruption:
+                me.sayOneOf(37_954, 37_955); // "Your flesh shall decay before your very eyes!", "Waste away into nothingness!"
+                me.castSelf(72_363);
+                break;
             case Step.share:
                 if (const target = me.selectTarget(Pick.random, PickFilter.player))
                     me.castSpell(suffering, target);

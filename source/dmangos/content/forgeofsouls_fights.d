@@ -54,6 +54,7 @@ static if (isWotlk)
             me.interrupt();
             me.combatMovement(on: false);
             me.melee(on: false);
+            me.sayText(38_488); // "The vortex of the harvested calls to you!"
             me.castSelf(68_988, triggered: true);
             me.teleport(eye);
             steps.cancel(Step.corrupt);
@@ -94,7 +95,10 @@ static if (isWotlk)
                 break;
             case Step.corrupt:
                 if (const target = me.selectTarget(Pick.random, PickFilter.player | PickFilter.notVictim))
+                {
+                    me.sayText(38_489); // "I will sever your soul from your body!"
                     me.castSpell(soul, target);
+                }
                 break;
             case Step.fear:
                 if (const target = me.selectTarget(Pick.random, PickFilter.player))
@@ -234,6 +238,8 @@ static if (isWotlk)
             me.melee(on: false);
             me.combatMovement(on: false);
             me.display(30_150);
+            me.sayText(38_020); // "Stare into the abyss, and see your end!"
+            me.sayText(36_658); // "%s begins to cast Wailing Souls!"
             if (const target = me.selectTarget(Pick.random, PickFilter.player))
                 me.face(target);
             heading = me.location.orientation;
@@ -262,6 +268,7 @@ static if (isWotlk)
                 twin = me.selectTarget(Pick.random, PickFilter.player);
                 if (twin)
                 {
+                    me.sayText(37_368); // "%s casts Mirrored Soul!"
                     me.castSpell(reflect, twin, triggered: true);
                     steps.after(Step.unlink, 8.seconds);
                 }
@@ -273,6 +280,8 @@ static if (isWotlk)
                 break;
             case Step.unleash:
                 me.display(30_149);
+                me.sayText(38_019); // "SUFFERING! ANGUISH! CHAOS! RISE AND FEED!"
+                me.sayText(36_659); // "%s begins to Unleash Souls!"
                 me.castSelf(68_939);
                 steps.after(Step.calm, 5.seconds);
                 break;

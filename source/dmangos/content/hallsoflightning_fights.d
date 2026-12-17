@@ -16,11 +16,19 @@ static if (isWotlk)
     private immutable Location forge = Location(1322.23, -89.25, 61.33, 5.83);
     private enum uint[3] stances = [53_792, 53_790, 53_791];
     private enum uint[3] stanceAuras = [41_106, 41_105, 41_107];
+    private enum uint[3] stanceNamed = [29_832, 29_834, 29_833], stanceLines = [31_409, 31_408, 31_410];
 
     immutable SpellRule[] spellRules = [SpellRule(52_027, pulsesOnCreature: true),
         SpellRule(52_092, pulsesOnCreature: true), SpellRule(52_774, explicitTargetEffects: 1),
         SpellRule(52_238, explicitTargetEffects: 1), SpellRule(52_387, explicitTargetEffects: 1),
         SpellRule(52_667, pulsesOnCreature: true), SpellRule(shockwave, pulsesOnCreature: true)];
+
+    immutable VoiceRule[] voiceRules = [
+        VoiceRule(bjarngrim, aggro: [31_407], kill: [31_411, 31_412, 31_413], death: [31_414]),
+        VoiceRule(28_587, aggro: [31_415], kill: [31_420, 31_421, 31_422], death: [31_423]), // Volkhan
+        VoiceRule(ionar, aggro: [30_528], kill: [30_531, 30_532, 30_533], death: [30_534]),
+        VoiceRule(28_923, aggro: [30_535], kill: [30_541, 30_542, 30_543], death: [30_544]), // Loken
+    ];
 
     @creature("npc_wrath_general_bjarngrim")
     struct Bjarngrim
@@ -65,7 +73,11 @@ static if (isWotlk)
                 me.castSelf(52_098, triggered: true);
                 me.castSelf(52_092, triggered: true);
                 break;
-            case Step.stance: changeStance(me, cast(ubyte)((stance + 1) % stances.length)); break;
+            case Step.stance:
+                changeStance(me, cast(ubyte)((stance + 1) % stances.length));
+                me.sayText(stanceNamed[stance]);
+                me.sayText(stanceLines[stance]);
+                break;
             case Step.primary:
                 if (stance == 0)
                     me.castSpell(16_856);
@@ -138,6 +150,8 @@ static if (isWotlk)
                 me.interrupt();
                 me.melee(on: false);
                 me.combatMovement(on: false);
+                me.sayText(32_214); // "%s runs to his anvil!"
+                me.sayOneOf(31_416, 31_417);
                 me.moveNow(forge, 1);
                 steps.after(Step.forge, 4.seconds);
             }
@@ -179,6 +193,8 @@ static if (isWotlk)
             case Step.stomp:
                 me.interrupt();
                 me.castSelf(me.heroic ? 59_529 : 52_237);
+                me.sayOneOf(31_418, 31_419);
+                me.sayText(29_823); // "%s prepares to shatter his Brittle Golems!"
                 steps.after(Step.shatter, 2.seconds);
                 break;
             case Step.shatter:
@@ -271,6 +287,7 @@ static if (isWotlk)
             me.melee(on: false);
             me.unitFlags(UnitFlag.immuneToPlayer | UnitFlag.immuneToNpc | UnitFlag.uninteractible);
             me.castSelf(52_770, triggered: true);
+            me.sayOneOf(30_529, 30_530);
             me.signalDungeon(ionarVisibility, 0);
             foreach (i; 0 .. 5)
             {
@@ -382,12 +399,26 @@ static if (isWotlk)
     @creature("npc_wrath_loken")
     struct Loken
     {
-        enum Step : ubyte { shockwave, arc, nova }
+        enum Step : ubyte { shockwave, arc, nova, look, prologue }
         Schedule!Step steps;
+
+        void on(ref CreatureContext me, const ref Spawned e) { steps.every(Step.look, 1.seconds); }
+
+        void on(ref CreatureContext me, const ref Damaged e)
+        {
+            if (e.crossed(75))
+                me.sayText(30_545);
+            if (e.crossed(50))
+                me.sayText(30_546);
+            if (e.crossed(25) && e.after)
+                me.sayText(30_547);
+        }
 
         void on(ref CreatureContext me, const ref EnteredCombat e)
         {
             me.zoneCombat();
+            steps.cancel(Step.look);
+            steps.cancel(Step.prologue);
             steps.after(Step.shockwave, 1.seconds);
             steps.every(Step.arc, 8.seconds, 15.seconds);
             steps.every(Step.nova, 19.seconds, 21.seconds);
@@ -408,10 +439,22 @@ static if (isWotlk)
             case Step.nova:
                 if (me.castSelf(52_960) == ActionResult.ok)
                 {
+                    me.sayOneOf(30_538, 30_539, 30_540);
+                    me.sayText(29_865); // "%s begins to cast Lightning Nova!"
                     me.removeAura(me.self, shockwave);
                     steps.after(Step.shockwave, (me.heroic ? 4 : 5).seconds);
                 }
                 break;
+            case Step.look: // the first who come within forty yards hear what he has seen
+                EntityRef[1] visitor;
+                if (me.playersNear(40, visitor[]))
+                {
+                    steps.cancel(Step.look);
+                    me.sayText(30_536);
+                    steps.after(Step.prologue, 20.seconds);
+                }
+                break;
+            case Step.prologue: me.sayText(30_537); break;
             }
         }
 

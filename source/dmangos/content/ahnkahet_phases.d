@@ -16,10 +16,17 @@ static if (isWotlk)
     private immutable Location[3] volunteers = [Location(365.95, -719.12, -16.18, 0.9),
         Location(389.86, -710.70, -16.18, 2.6), Location(381.71, -730.07, -16.00, 1.8)];
 
+    immutable VoiceRule[] voiceRules = [
+        VoiceRule(29_310, aggro: [30_789], kill: [31_702, 31_703, 31_704], death: [31_705]), // Jedoga Shadowseeker
+        VoiceRule(29_311, aggro: [32_596], kill: [32_598, 32_599, 32_600], death: [32_601, 32_602], // Herald Volazj
+            meanings: [[32_596, 32_597], [32_598, 32_605], [32_599, 32_606], [32_600, 32_607], [32_601, 32_608],
+                [32_602, 32_609]]),
+    ];
+
     @creature("npc_wrath_jedoga_shadowseeker")
     struct Jedoga
     {
-        enum Step : ubyte { lightning, cyclone, thunder, choose, land }
+        enum Step : ubyte { lightning, cyclone, thunder, choose, land, preach }
         Schedule!Step steps;
         EntityRef[6] congregation;
         EntityRef chosen;
@@ -48,10 +55,12 @@ static if (isWotlk)
             }
             if (!standing)
                 steps.after(Step.land, 500.msecs);
+            steps.every(Step.preach, 2.seconds, 120.seconds);
         }
 
         void on(ref CreatureContext me, const ref EnteredCombat e)
         {
+            steps.cancel(Step.preach);
             me.zoneCombat();
             combat();
         }
@@ -82,8 +91,12 @@ static if (isWotlk)
         private void choose(ref CreatureContext me)
         {
             chosen = me.summon(volunteer, volunteers[me.random(cast(uint)volunteers.length)], 16_000);
+            me.sayOneOf(30_862, 31_699);
             if (chosen)
+            {
+                me.sayAs(chosen, 31_179); // "I have been chosen!"
                 me.moveCreature(chosen, altar, 1);
+            }
             steps.after(Step.land, chosen ? 14.seconds : 1.seconds);
         }
 
@@ -91,6 +104,8 @@ static if (isWotlk)
         {
             if (!airborne || !chosen || e.summoned != chosen || e.point != 1)
                 return;
+            me.sayAs(chosen, 30_863); // "I give myself to the master!"
+            me.sayOneOf(31_700, 31_701);
             me.castAs(chosen, 56_133, chosen, triggered: true);
             me.castSelf(56_150, triggered: true);
             const spent = chosen;
@@ -147,6 +162,11 @@ static if (isWotlk)
                     me.castSpell(56_926, target);
                 break;
             case Step.choose: choose(me); break;
+            case Step.preach: // to her congregation, in the hearing of those who come for her
+                EntityRef[1] listener;
+                if (!me.inCombat && standing && me.playersNear(70, listener[]))
+                    me.sayOneOf(31_706, 31_707, 31_708, 31_709, 31_710);
+                break;
             case Step.land:
                 me.removeAura(me.self, 56_327);
                 me.castSelf(56_157, triggered: true);
@@ -216,6 +236,9 @@ static if (isWotlk)
             if (count < 2)
                 return;
             insane = true;
+            me.sayText(32_603);
+            foreach (observer; observers[0 .. count])
+                me.sayText(32_604, observer); // its meaning, whispered
             steps.clear();
             me.interrupt();
             me.holdCombat(on: true);

@@ -14,11 +14,21 @@ static if (isWotlk)
     immutable SpellRule[] spellRules = [SpellRule(52_480, explicitTargetEffects: 0b011),
         SpellRule(60_422, explicitTargetEffects: 1)];
 
+    immutable VoiceRule[] voiceRules = [
+        VoiceRule(26_529, aggro: [27_716], kill: [29_943, 29_944, 29_945], death: [29_941]),
+        VoiceRule(26_530, aggro: [29_947], kill: [29_948, 29_949, 29_950], death: [29_946]),
+        VoiceRule(26_532, aggro: [27_920], kill: [30_454, 30_455, 30_456]),
+        VoiceRule(26_533, aggro: [31_344], kill: [31_347, 31_348, 31_349]),
+        VoiceRule(32_273, aggro: [32_639], death: [32_642]),
+    ];
+
     @creature("npc_wrath_meathook")
     struct Meathook
     {
         enum Step : ubyte { chains, disease, frenzy }
         Schedule!Step steps;
+
+        void on(ref CreatureContext me, const ref Spawned e) { me.sayText(29_942); } // "New toys!"
 
         void on(ref CreatureContext me, const ref EnteredCombat e)
         {
@@ -52,6 +62,9 @@ static if (isWotlk)
         Schedule!Step steps;
         EntityRef[] minions;
 
+        /// "You are too late, champion of Lordaeron! The dead shall have their day."
+        void on(ref CreatureContext me, const ref Spawned e) { me.sayText(27_717); }
+
         void on(ref CreatureContext me, const ref EnteredCombat e)
         {
             me.zoneCombat();
@@ -69,10 +82,16 @@ static if (isWotlk)
             case Step.shadow: me.castSpell(57_725); break;
             case Step.flesh:
                 if (const target = me.selectTarget(Pick.random, PickFilter.player))
+                {
+                    // "I want a sample...", "Such strength... it must be mine!" and "Your flesh betrays you."
+                    me.sayOneOf(29_955, 29_956, 29_957);
                     me.castSpell(stealingFlesh, target);
+                }
                 break;
             case Step.curse: me.castSpell(58_845); break;
             case Step.raiseGhouls:
+                // "Say hello to some friends of mine." and "Come, citizens of Stratholme! Meet your saviors."
+                me.sayOneOf(29_951, 29_952);
                 foreach (i; 0 .. 2)
                 {
                     Location at = me.location;
@@ -86,6 +105,8 @@ static if (isWotlk)
                 foreach (actor; minions)
                     if (me.alive(actor))
                     {
+                        // "BOOM! Hahahahah..." and "Blood... destruction... EXHILARATING!"
+                        me.sayOneOf(29_953, 29_954);
                         me.castSpell(52_480, actor, triggered: true);
                         break;
                     }
@@ -146,6 +167,8 @@ static if (isWotlk)
                     me.castSpell(52_772, target);
                 break;
             case Step.timeWarp:
+                // "Tick tock, tick tock...", "Not quick enough!" and "Let's get this over with."
+                me.sayOneOf(30_451, 30_452, 30_453);
                 me.castSelf(52_766, triggered: true);
                 me.castSelf(52_736, triggered: true);
                 remaining = cast(ubyte)me.playersNear(55, candidates[]);
@@ -217,6 +240,7 @@ static if (isWotlk)
             case Step.swarm: me.castSpell(52_720); break;
             case Step.mindBlast: me.castSpell(52_722); break;
             case Step.sleep:
+                me.sayOneOf(31_345, 31_346); // "Time out." and "You seem tired."
                 const target = me.selectTarget(Pick.random, PickFilter.player | PickFilter.notVictim);
                 me.castSpell(52_721, target ? target : me.victim);
                 break;

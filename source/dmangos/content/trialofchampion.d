@@ -27,12 +27,35 @@ static if (isWotlk)
     private immutable Location podium = Location(746.64, 631.02, 411.57, 4.71);
     private immutable Location flight = Location(746.26, 654.42, 419.28, 4.71);
 
+    private enum uint tirion = 34_996;
+
+    immutable VoiceRule[] voiceRules = [
+        VoiceRule(eadric, aggro: [35_758], kill: [35_759, 35_760]),
+        VoiceRule(paletress, aggro: [35_229], kill: [35_765, 35_766]),
+        VoiceRule(knight, aggro: [35_767], kill: [35_768, 35_769], death: [35_770]),
+    ];
+
+    /// How the herald calls each rider in, in the order of the rider tables.
+    private enum uint[5] hordeNames = [35_334, 35_338, 35_336, 35_335, 35_337];
+    private enum uint[5] allianceNames = [35_245, 35_248, 35_247, 35_249, 35_246];
+
+    /// The Black Knight breaks in on the victory.
+    private immutable SpokenLine[] intrusion = [
+        SpokenLine(0, tirion, 35_544),      // "Well done. You have proven yourself today-"
+        SpokenLine(3000, jaeren, 35_545),   // "What's that, up near the rafters?"
+        SpokenLine(3000, arelas, 35_545),
+        SpokenLine(9000, knight, 35_546),   // "You spoiled my grand entrance, rat."
+        SpokenLine(13_000, tirion, 35_547), // "What is the meaning of this?"
+        SpokenLine(16_000, knight, 35_548), // "Did you honestly think an agent of the Lich King would be bested ..."
+        SpokenLine(25_000, knight, 35_549), // "I've come to finish my task."
+    ];
+
     private enum Round : ubyte { ready, escorts, mounted, foot, guards, contestant, arrival, blackKnight }
 
     @instance("wrath_trial_of_the_champion")
     struct TrialOfChampion
     {
-        enum Step : ubyte { next, watch }
+        enum Step : ubyte { next, watch, speak, challenge, farewell }
         ubyte victories, faction, argentChoice;
         ubyte[3] lineup;
         @transient Round round;
@@ -40,6 +63,8 @@ static if (isWotlk)
         @transient EntityRef door, herald, mount, opponent;
         @transient EntityRef[3] riders;
         @transient EntityRef[] enemies;
+        @transient EntityRef[] company; // who speaks
+        @transient Speech speech;
         @transient Schedule!Step sequence;
 
         void on(ref InstanceContext copy, const ref PlayerEntered e)
@@ -76,6 +101,8 @@ static if (isWotlk)
         void on(ref InstanceContext copy, const ref CreatureLoaded e)
         {
             const entry = e.creature.entry;
+            if (entry == tirion || entry == jaeren || entry == arelas || entry == knight)
+                company ~= e.creature;
             if (entry == jaeren && faction == 2)
                 copy.creaturePhase(e.creature, 2);
             else if (entry == jaeren || entry == arelas)
@@ -127,11 +154,24 @@ static if (isWotlk)
                 joust = 0;
                 round = !(victories & 1) ? Round.escorts : !(victories & 2) ? Round.guards : Round.arrival;
                 setGate(copy);
-                sequence.after(Step.next, 3.seconds);
+                if (round == Round.escorts) // "The Sunreavers are proud to present ..." or "The Silver Covenant is pleased ..."
+                    copy.sayText(herald, faction == 2 ? 35_259 : 35_260);
+                else if (round == Round.guards) // "Well fought! Your next challenge comes from the Crusade's own ranks. ..."
+                    announce(copy, 35_541);
+                else
+                    sequence.after(Step.speak, speech.begin(intrusion));
+                sequence.after(Step.next, round == Round.escorts ? 7.seconds : 3.seconds);
                 sequence.every(Step.watch, 3.seconds);
             }
             else if (e.id == yieldMatch && round == Round.contestant && e.from == opponent)
                 complete(copy, 1);
+        }
+
+        private void announce(ref InstanceContext copy, uint text)
+        {
+            foreach (one; company)
+                if (one.entry == tirion)
+                    copy.sayText(one, text);
         }
 
         private void addEnemy(ref InstanceContext copy, uint entry, Location at)
@@ -147,6 +187,7 @@ static if (isWotlk)
 
         private void escorts(ref InstanceContext copy)
         {
+            copy.sayText(herald, faction == 2 ? allianceNames[lineup[joust]] : hordeNames[lineup[joust]]);
             foreach (i; 0 .. 3)
             {
                 Location at = entryway;
@@ -199,7 +240,9 @@ static if (isWotlk)
                 if (opponent)
                 {
                     copy.setFaction(opponent, Faction.monster);
-                    copy.attack(opponent, copy.anyPlayer());
+                    // "Are you up to the challenge? I will not hold back." or "Thank you, good herald. ..."
+                    copy.sayText(opponent, argentChoice == 1 ? 35_347 : 35_762);
+                    sequence.after(Step.challenge, 5.seconds);
                 }
                 break;
             case Round.arrival:
@@ -208,11 +251,10 @@ static if (isWotlk)
                     mount = copy.summon(gryphon, flight, 12_000);
                     if (mount)
                         copy.moveTo(mount, podium, 1);
-                    sequence.after(Step.next, 6.seconds);
+                    sequence.after(Step.next, 5.seconds);
                 }
                 else
                 {
-                    round = Round.blackKnight;
                     EntityRef[1] arrivals;
                     if (copy.creaturesNear(podium, knight, 28, arrivals[]))
                         opponent = arrivals[0];
@@ -222,23 +264,40 @@ static if (isWotlk)
                     if (!opponent || !copy.alive(opponent))
                         opponent = copy.summon(knight, ring);
                     if (opponent)
-                    {
-                        copy.unitFlags(opponent, protectedFlags, set: false);
-                        copy.signal(opponent, enterRing);
-                        copy.attack(opponent, copy.anyPlayer());
-                    }
+                        copy.unitFlags(opponent, protectedFlags);
+                    sequence.after(Step.challenge, 22.seconds);
                 }
                 break;
             case Round.blackKnight: break;
             }
         }
 
+        /// The one opponent of the round has said his piece and fights.
+        private void challenge(ref InstanceContext copy)
+        {
+            if (!opponent)
+                return;
+            if (round == Round.arrival)
+            {
+                round = Round.blackKnight;
+                copy.unitFlags(opponent, protectedFlags, set: false);
+                copy.signal(opponent, enterRing);
+            }
+            copy.attack(opponent, copy.anyPlayer());
+        }
+
         void on(ref InstanceContext copy, Step step)
         {
-            if (step == Step.next)
+            final switch (step)
             {
-                next(copy);
+            case Step.next: next(copy); return;
+            case Step.challenge: challenge(copy); return;
+            case Step.speak:
+                if (const pause = speech.speak(copy, company))
+                    sequence.after(Step.speak, pause.msecs);
                 return;
+            case Step.farewell: announce(copy, 35_797); return; // "Go now and rest; you've earned it."
+            case Step.watch: break;
             }
             EntityRef[5] players;
             foreach (player; players[0 .. copy.players(players[])])
@@ -292,7 +351,11 @@ static if (isWotlk)
                 break;
             case Round.mounted: round = Round.foot; break;
             case Round.foot: complete(copy, 0); return;
-            case Round.guards: round = Round.contestant; break;
+            case Round.guards:
+                round = Round.contestant;
+                // "Entering the arena, a paladin who is no stranger ..." or "The next combatant is second to none ..."
+                copy.sayText(herald, argentChoice == 1 ? 35_542 : 35_543);
+                break;
             default: return;
             }
             sequence.after(Step.next, 5.seconds);
@@ -310,7 +373,11 @@ static if (isWotlk)
                 copy.respawnObject(cache, 604_800);
             }
             else
+            {
                 copy.bindPlayers();
+                announce(copy, 35_796); // "My congratulations, champions. ..."
+                sequence.after(Step.farewell, 9.seconds);
+            }
             mount = opponent = EntityRef.init;
             riders = riders.init;
             round = Round.ready;

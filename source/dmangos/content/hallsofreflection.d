@@ -45,6 +45,84 @@ static if (isWotlk)
         Location(5503.21, 1969.55, 737.02, 1.27), Location(5439.98, 1879.01, 752.70, 1.06),
         Location(5318.29, 1749.18, 771.94, 0.87)];
 
+    immutable VoiceRule[] voiceRules = [
+        VoiceRule(falric, aggro: [37_931], kill: [37_941, 37_942], death: [37_943]),
+        VoiceRule(marwyn, aggro: [37_948], kill: [37_949, 37_950], death: [37_951]),
+        VoiceRule(general, aggro: [38_664], death: [36_921]),
+    ];
+
+    /// The scene at Frostmourne: the leader's script speaks it, and the dungeon moves its people at these points.
+    private enum Tag playScene = tag!"reflection.play_scene", cue = tag!"reflection.cue";
+    private enum Cue : int { walk = 1, mentorComes, kingComes, mentorFades, swordTaken, kingLeaves, fight }
+    private enum uint mentorEntry = 37_225, kingEntry = 37_226;
+
+    /// Alliance: Jaina and Uther, then the Lich King.
+    private immutable Beat[] jainaScene = [
+        { at: 0, text: 37_591 },                        // "The chill of this place... I can feel my blood freezing..."
+        { at: 7000, text: 37_592, signal: cue, value: Cue.walk }, // "What is that! Up ahead! Could it be? ..."
+        { at: 17_000, text: 37_593 },                   // "Frostmourne: the blade that destroyed our kingdom!"
+        { at: 24_000, text: 37_594 },                   // "Stand back! Touch that blade and your soul will be scarred ..."
+        { at: 44_000, signal: cue, value: Cue.mentorComes },
+        { at: 46_000, text: 37_603, by: mentorEntry },  // "Jaina! Could it truly be you?"
+        { at: 49_000, text: 37_595 },                   // "Uther! Dear Uther! I... I'm so sorry."
+        { at: 56_000, text: 37_604, by: mentorEntry },  // "Jaina, you haven't much time. ..."
+        { at: 63_000, text: 37_596 },                   // "Arthas is here? Maybe I..."
+        { at: 64_200, text: 37_605, by: mentorEntry },  // "No, girl. Arthas is not here. ..."
+        { at: 75_200, text: 37_597 },                   // "But Uther, if there's any hope of reaching Arthas. ..."
+        { at: 81_200, text: 37_606, by: mentorEntry },  // "Jaina, listen to me. You must destroy the Lich King. ..."
+        { at: 93_200, text: 37_598 },                   // "Tell me how, Uther? How do I destroy my prince? ..."
+        { at: 99_200, text: 37_607, by: mentorEntry },  // "Snap out of it, girl. ..."
+        { at: 112_200, text: 37_599 },                  // "You're right, Uther. Forgive me. ..."
+        { at: 124_200, text: 37_608, by: mentorEntry }, // "There is... something else that you should know ..."
+        { at: 149_200, text: 37_609, by: mentorEntry }, // "A grand sacrifice by a noble soul..."
+        { at: 155_200, text: 37_600 },                  // "Who could bear such a burden?"
+        { at: 160_200, text: 37_610, by: mentorEntry }, // "I do not know, Jaina. ..."
+        { at: 172_200, text: 37_601 },                  // "Then maybe there is still hope..."
+        { at: 175_200, text: 37_611, by: mentorEntry, signal: cue, value: Cue.kingComes }, // "No, Jaina! ARRRRRRGHHHH..."
+        { at: 185_200, text: 37_613, by: kingEntry },   // "SILENCE, PALADIN!"
+        { at: 186_200, signal: cue, value: Cue.mentorFades },
+        { at: 195_200, signal: cue, value: Cue.swordTaken },
+        { at: 203_200, text: 37_614, by: kingEntry },   // "So you wish to commune with the dead? ..."
+        { at: 213_200, text: 37_615, by: kingEntry },   // "Falric. Marwyn. Bring their corpses to my chamber ..."
+        { at: 223_200, text: 37_953, by: marwyn },      // "As you wish, my lord."
+        { at: 224_200, text: 37_953, by: falric },
+        { at: 229_200, text: 37_944, by: falric },      // "Soldiers of Lordaeron, rise to meet your master's call!"
+        { at: 233_200, text: 37_602, signal: cue, value: Cue.kingLeaves }, // "You won't deny me this, Arthas! ..."
+        { at: 238_200, text: 37_617, by: kingEntry },   // "Foolish girl. You seek that which I killed long ago. ..."
+        { at: 243_200, signal: cue, value: Cue.fight },
+    ];
+
+    /// Horde: Sylvanas and Uther, then the Lich King.
+    private immutable Beat[] sylvanasScene = [
+        { at: 0, text: 37_568 },                        // "I... I don't believe it! Frostmourne stands before us, ..."
+        { at: 9000, text: 37_569, signal: cue, value: Cue.walk }, // "Standing this close to the blade that ended my life..."
+        { at: 19_000, text: 37_570 },                   // "I dare not touch it. Stand back! ..."
+        { at: 25_000, signal: cue, value: Cue.mentorComes },
+        { at: 27_000, text: 37_583, by: mentorEntry },  // "Careful, girl. I've heard talk of that cursed blade before. ..."
+        { at: 38_000, text: 37_571 },                   // "Uther... Uther the Lightbringer. How..."
+        { at: 41_000, text: 37_584, by: mentorEntry },  // "You haven't much time. ..."
+        { at: 47_000, text: 37_572 },                   // "The Lich King is here? Then my destiny shall be fulfilled ..."
+        { at: 52_000, text: 37_585, by: mentorEntry },  // "You cannot defeat the Lich King. Not here. ..."
+        { at: 71_000, text: 37_573 },                   // "There must be a way..."
+        { at: 72_500, text: 37_586, by: mentorEntry },  // "Perhaps, but know this: there must always be a Lich King. ..."
+        { at: 92_000, text: 37_600 },                   // "Who could bear such a burden?"
+        { at: 94_000, text: 37_587, by: mentorEntry },  // "I do not know, Banshee Queen. ..."
+        { at: 106_000, text: 37_588, by: mentorEntry }, // "Alas, the only way to defeat the Lich King ..."
+        { at: 114_000, text: 37_575 },                  // "The Frozen Throne..."
+        { at: 116_000, text: 37_589, by: mentorEntry, signal: cue, value: Cue.kingComes }, // "Aye. ARRRRRRGHHHH..."
+        { at: 126_000, text: 37_613, by: kingEntry },
+        { at: 127_000, signal: cue, value: Cue.mentorFades },
+        { at: 136_000, signal: cue, value: Cue.swordTaken },
+        { at: 144_000, text: 37_614, by: kingEntry },
+        { at: 154_000, text: 37_615, by: kingEntry },
+        { at: 164_000, text: 37_953, by: marwyn },
+        { at: 165_000, text: 37_953, by: falric },
+        { at: 170_000, text: 37_944, by: falric },
+        { at: 174_000, text: 37_576, signal: cue, value: Cue.kingLeaves }, // "You will not escape me that easily, Arthas! ..."
+        { at: 179_000, text: 37_616, by: kingEntry },   // "I will not make the same mistake again, Sylvanas. ..."
+        { at: 184_000, signal: cue, value: Cue.fight },
+    ];
+
     private enum Stage : ubyte { waiting, introduction, spirits, corridor, chase, rescued }
 
     immutable SpellRule[] spellRules = [SpellRule(rescueCredit, explicitTargetEffects: 1)];
@@ -52,7 +130,8 @@ static if (isWotlk)
     @instance("wrath_halls_of_reflection")
     struct Reflection
     {
-        enum Step : ubyte { uther, loseSword, nextWave, watch, walk, breach, deadline, rescue, swordFight }
+        enum Step : ubyte { nextWave, watch, walk, breach, deadline, rescue, farewell, leaderSpeaks, kingOrders, swordFight,
+            mourner }
         ubyte fallen, faction;
         bool introduced;
         @transient Stage stage;
@@ -64,6 +143,7 @@ static if (isWotlk)
         @transient EntityRef[] attackers;
         @transient Schedule!Step sequence;
         @transient bool relieved;
+        @transient ubyte mourned; // how many of Uther's lines over Quel'Delar are said
 
         void on(ref InstanceContext copy, const ref Restored e)
         {
@@ -159,11 +239,12 @@ static if (isWotlk)
                 else
                 {
                     stage = Stage.introduction;
-                    copy.moveTo(starter, altar, 1, run: true);
                     copy.keepLoaded(starter, on: true);
-                    sequence.after(Step.uther, 7.seconds);
+                    copy.signal(starter, playScene);
                 }
             }
+            else if (e.id == cue && e.from == starter && stage == Stage.introduction)
+                stageScene(copy, cast(Cue)e.value);
             else if (e.id == restartSpirits && stage == Stage.waiting && introduced)
                 startSpirits(copy);
             else if (e.id == reachThrone && (fallen & 7) == 7 && stage == Stage.corridor)
@@ -181,7 +262,9 @@ static if (isWotlk)
                 bladeBearer = EntityRef.init;
                 return;
             }
-            bladeMentor = copy.summon(37_225, Location(5302.00, 1988.70, 707.78, 3.70), 70_000);
+            bladeMentor = copy.summon(37_225, Location(5302.00, 1988.70, 707.78, 3.70), 180_000);
+            if (bladeMentor)
+                copy.sayText(bladeMentor, 37_201); // "Halt! Do not carry that blade any further!"
             bladeActor = copy.summon(quelDelar, Location(5298.47, 1994.85, 709.42, 3.98), 115_000);
             if (!bladeActor)
                 return;
@@ -201,33 +284,61 @@ static if (isWotlk)
                 return;
             }
             copy.unitFlags(bladeActor, protectedFlags, set: false);
+            copy.sayText(bladeActor, 37_211); // "%s prepares to attack!"
             copy.attack(bladeActor, bladeBearer);
         }
 
-        private void atAltar(ref InstanceContext copy)
+        /// Uther over the beaten sword, and then he is gone.
+        private void mourn(ref InstanceContext copy)
         {
-            mentor = copy.summon(37_225, Location(5307.81, 2003.17, 709.42, 4.54));
-            apparition = copy.summon(37_226, Location(5362.46, 2062.69, 707.78, 3.94));
-            if (apparition)
+            // "You have forged this blade from saronite, ...", "Each moment you tarry here, ...", "There is only one
+            // way to cleanse this sword. ..." and "I can resist Frostmourne's call no more..."
+            enum uint[4] laments = [37_204, 38_442, 37_205, 37_206];
+            enum uint[4] pauses = [12, 7, 10, 5];
+            if (!bladeMentor)
+                return;
+            if (mourned == laments.length)
             {
-                copy.unitFlags(apparition, protectedFlags);
-                copy.moveTo(apparition, Location(5312.93, 2010.24, 709.34, 3.81), 1, run: true);
+                copy.despawn(bladeMentor);
+                bladeMentor = EntityRef.init;
+                return;
             }
-            sequence.after(Step.loseSword, 11.seconds);
+            copy.sayText(bladeMentor, laments[mourned]);
+            sequence.after(Step.mourner, pauses[mourned++].seconds);
         }
 
-        private void takeSword(ref InstanceContext copy)
+        private void stageScene(ref InstanceContext copy, Cue at)
         {
-            if (mentor)
-                copy.despawn(mentor);
-            if (apparition)
+            final switch (at)
             {
-                copy.castSpell(apparition, 72_729);
-                copy.sayText(apparition, 37_615);
-                copy.moveTo(apparition, Location(5355.49, 2055.15, 707.69, 0.0), 2, run: true);
-                copy.despawn(apparition, 10_000);
+            case Cue.walk: copy.moveTo(starter, altar, 1, run: true); break;
+            case Cue.mentorComes: mentor = copy.summon(mentorEntry, Location(5307.81, 2003.17, 709.42, 4.54)); break;
+            case Cue.kingComes:
+                apparition = copy.summon(kingEntry, Location(5362.46, 2062.69, 707.78, 3.94));
+                if (apparition)
+                {
+                    copy.unitFlags(apparition, protectedFlags);
+                    copy.moveTo(apparition, Location(5312.93, 2010.24, 709.34, 3.81), 1);
+                }
+                break;
+            case Cue.mentorFades:
+                if (mentor)
+                    copy.despawn(mentor);
+                mentor = EntityRef.init;
+                break;
+            case Cue.swordTaken:
+                if (apparition)
+                    copy.castSpell(apparition, 72_729);
+                break;
+            case Cue.kingLeaves:
+                if (apparition)
+                {
+                    copy.moveTo(apparition, Location(5355.49, 2055.15, 707.69, 0.0), 2, run: true);
+                    copy.despawn(apparition, 12_000);
+                }
+                break;
+            case Cue.fight: startSpirits(copy); break;
             }
-            startSpirits(copy);
         }
 
         private void startSpirits(ref InstanceContext copy)
@@ -297,6 +408,9 @@ static if (isWotlk)
                 king = copy.summon(pursuer, prison);
                 if (leader && king)
                     copy.castSpell(leader, faction == 2 ? 70_194 : 69_708, king);
+                // "I will not make the same mistake again, Sylvanas. ..." or "Your allies have arrived, Jaina, ..."
+                if (king)
+                    copy.sayText(king, faction == 2 ? 37_173 : 37_172);
             }
             if (leader)
                 copy.killCreditAll(leader.entry);
@@ -324,6 +438,8 @@ static if (isWotlk)
             copy.removeAura(king, faction == 2 ? 70_194 : 69_708);
             copy.castSpell(king, 69_780);
             copy.castSpell(leader, faction == 2 ? 70_188 : 69_787);
+            // "He's... too powerful. Heroes, quickly... come to me! ..." or "He is too powerful. We must leave ..."
+            copy.sayText(leader, faction == 2 ? 37_168 : 36_821);
             sequence.after(Step.walk, 500.msecs);
             sequence.every(Step.watch, 3.seconds);
         }
@@ -347,7 +463,11 @@ static if (isWotlk)
                 sequence.after(Step.walk, 300.msecs);
             }
             else if (path == escapeRoute.length - 1)
+            {
+                // "BLASTED DEAD END! So this is how it ends. ..." or "It... It's a dead end. ..."
+                copy.sayText(leader, faction == 2 ? 37_170 : 36_992);
                 sequence.after(Step.rescue, 5.seconds);
+            }
             else
                 raiseBarrier(copy);
         }
@@ -373,9 +493,22 @@ static if (isWotlk)
                 if (const foe = copy.summon(entry, spot, 0, copy.anyPlayer()))
                     attackers ~= foe;
             }
+            enum uint[4] gloating = [37_177, 37_175, 37_176, 38_668]; // "There is no escape!" to "How long can you fight it?"
+            if (king)
+                copy.sayText(king, gloating[barrier - 1]);
+            sequence.after(Step.leaderSpeaks, 3.seconds);
+            sequence.after(Step.kingOrders, 8.seconds);
             sequence.after(Step.deadline, 48.seconds);
             if (!attackers.length)
                 sequence.after(Step.breach, 2.seconds);
+        }
+
+        /// The leader at an ice wall: "I will destroy this barrier. ..." and on to "Your barriers can't hold us back ..."
+        private void leaderSpeaks(ref InstanceContext copy)
+        {
+            enum int[4][2] walls = [[38_536, 38_537, -3_900_005, 38_539], [38_540, 38_541, 38_542, 38_543]];
+            if (leader && barrier)
+                copy.say(leader, walls[faction - 1][barrier - 1]);
         }
 
         private void breach(ref InstanceContext copy)
@@ -387,6 +520,8 @@ static if (isWotlk)
                 copy.despawn(target);
             wall = target = EntityRef.init;
             ++path;
+            if (path == escapeRoute.length - 1 && leader)
+                copy.sayText(leader, 38_551); // "There's an opening up ahead. GO NOW!"
             sequence.after(Step.walk, 1.seconds);
         }
 
@@ -425,8 +560,6 @@ static if (isWotlk)
         {
             final switch (step)
             {
-            case Step.uther: atAltar(copy); break;
-            case Step.loseSword: takeSword(copy); break;
             case Step.nextWave: nextWave(copy); break;
             case Step.watch:
                 EntityRef[5] players;
@@ -439,11 +572,24 @@ static if (isWotlk)
             case Step.breach: breach(copy); break;
             case Step.deadline:
                 if (king)
+                {
+                    copy.sayText(king, 37_174); // "Death's cold embrace awaits."
                     copy.castSpell(king, 70_063);
+                }
                 stopped(copy);
                 break;
             case Step.rescue: rescued(copy); break;
             case Step.swordFight: looseBlade(copy); break;
+            case Step.mourner: mourn(copy); break;
+            case Step.leaderSpeaks: leaderSpeaks(copy); break;
+            case Step.kingOrders:
+                if (king) // "Minions, seize them. Bring their corpses back to me." and "Arise, minions. ..."
+                    copy.sayText(king, barrier > 1 ? 38_670 : 38_669);
+                break;
+            case Step.farewell: // "We now know what must be done. I will deliver this news to King Varian ..."
+                if (leader)
+                    copy.sayText(leader, 36_991);
+                break;
             }
         }
 
@@ -459,6 +605,10 @@ static if (isWotlk)
                 EntityRef[5] players;
                 foreach (player; players[0 .. copy.players(players[])])
                     copy.castSpell(leader, rescueCredit, player);
+                // "We are safe... for now. ..." or "Forgive me, heroes. I should have listened to Uther. ..."
+                copy.sayText(leader, faction == 2 ? 37_171 : 36_990);
+                if (faction == 1)
+                    sequence.after(Step.farewell, 10.seconds);
             }
             copy.killCreditAll(escapeCredit);
             copy.completeEncounter(2);
@@ -514,7 +664,9 @@ static if (isWotlk)
                     if (bladeMentor)
                     {
                         copy.castSpell(bladeMentor, 73_036);
-                        copy.despawn(bladeMentor, 5000);
+                        copy.sayText(bladeMentor, 37_202); // "Do you realize what you've done?"
+                        mourned = 0;
+                        sequence.after(Step.mourner, 5.seconds);
                     }
                     bladeActor = bladeBearer = EntityRef.init;
                 }
@@ -553,6 +705,19 @@ static if (isWotlk)
     @creature("npc_wrath_reflection_intro_companion", "npc_wrath_reflection_escape_companion")
     struct Companion
     {
+        Sequence!(jainaScene, "jaina") alliance;
+        Sequence!(sylvanasScene, "sylvanas") horde;
+
+        void on(ref CreatureContext me, const ref Signal e)
+        {
+            if (e.id != playScene)
+                return;
+            if (me.self.entry == introduction[1])
+                horde.start();
+            else
+                alliance.start();
+        }
+
         void on(ref CreatureContext me, const ref Spawned e)
         {
             me.reactState(Reaction.passive);
