@@ -573,7 +573,7 @@ final class Achievements
             return questRewarded(player, c.asset) ? 1 : 0;
         case CriteriaType.learnSpell:
             return player.knowsSpell(c.asset) ? 1 : 0;
-        case CriteriaType.ownItem:
+        case CriteriaType.ownItem: // (each received is counted too, and the counter never falls as they are spent)
             return owned(player, c.asset);
         case CriteriaType.gainReputation:
             return player.reputation is null ? 0 : cast(ulong) max(0, player.reputation.standingWith(c.asset));
