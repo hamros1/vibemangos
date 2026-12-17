@@ -679,6 +679,26 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
     private bool addonAurasDue;
 
     /// Its addon's auras anew at its next tick: an evade took them (CMaNGOS loads the addon again then).
+    private uint emoteAtRest; // the emote state its fight put off
+
+    /// It fights: its idle emote (sleeping, working, dancing) ends until it is home again.
+    package void stopIdleEmote()
+    {
+        if (const emote = values.emoteState)
+        {
+            emoteAtRest = emote;
+            values.setEmoteState(0);
+        }
+    }
+
+    /// It is at rest again: its idle emote too, unless a script gave it another.
+    package void resumeIdleEmote()
+    {
+        if (emoteAtRest && !values.emoteState)
+            values.setEmoteState(emoteAtRest);
+        emoteAtRest = 0;
+    }
+
     package(dmangos.world) void renewAddonAuras() { addonAurasDue = addonAuras.length > 0; }
 
     private void castAddonAuras()
@@ -1171,7 +1191,8 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
     {
         const maxHealth = values.maxHealth;
         const share = maxHealth ? float(values.health) / maxHealth : 1.0f;
-        enum uint kept = UnitFlags.inCombat | UnitFlags.pvp | UnitFlags.stunned | UnitFlags.swimming;
+        enum uint kept = UnitFlags.inCombat | UnitFlags.pvp | UnitFlags.stunned | UnitFlags.swimming
+            | UnitFlags.playerControlled;
         const flags = values.unitFlags & kept;
         const level = values.level;
         template_ = t;
@@ -1593,14 +1614,20 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
      */
     bool canDualWield;
 
-    /// Whether it swings an off hand: it holds a weapon there (CMaNGOS's `Creature::hasWeapon(OFF_ATTACK)`), or may anyway.
-    bool hasOffhandWeapon() const
+    /// Whether it holds a weapon in `hand` (0 the main hand, 1 the off hand, 2 the ranged slot).
+    bool holdsWeapon(size_t hand) const
     {
         enum uint itemClassWeapon = 2;
         static if (isWotlk)
-            return canDualWield || heldClass[1] == itemClassWeapon;
+            return heldClass[hand] == itemClassWeapon;
         else
-            return canDualWield || (values.get!UNIT_VIRTUAL_ITEM_INFO(2) & 0xFF) == itemClassWeapon;
+            return (values.get!UNIT_VIRTUAL_ITEM_INFO(2 * hand) & 0xFF) == itemClassWeapon;
+    }
+
+    /// Whether it swings an off hand: it holds a weapon there (CMaNGOS's `Creature::hasWeapon(OFF_ATTACK)`), or may anyway.
+    bool hasOffhandWeapon() const
+    {
+        return canDualWield || holdsWeapon(1);
     }
 
     Fighter fighter() const

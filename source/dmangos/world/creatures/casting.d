@@ -499,7 +499,7 @@ mixin template CreatureCasting()
         import dmangos.world.spells.scripttargets : namedCreatureRange;
         import dmangos.world.spells : needsLineOfSight;
         const at = target.position, from = me.position;
-        if (!target.alive || (!me.spline.finalized && (spell.casting.channelInterruptFlags & 0x08))
+        if ((!target.alive && !(spell.attributesEx2 & 1)) || (!me.spline.finalized && (spell.casting.channelInterruptFlags & 0x08))
             || (needsLineOfSight(*spell) && !world_.inLineOfSight(from, at)))
             return false;
         if (!named)
@@ -629,7 +629,7 @@ mixin template CreatureCasting()
         if (spell is null || lore is null || world_ is null)
             return refuse(SpellCastResult.error);
         const triggered = (flags & castTriggered) != 0;
-        if (evadingHome && !triggered)
+        if ((evadingHome || (gripped && gripped == me.spline.id && !me.spline.finalized)) && !triggered)
             return refuse(SpellCastResult.dontReport);
         if (!triggered && refusedByCrowdControl(spell))
             return refuse(SpellCastResult.dontReport);
@@ -1813,12 +1813,11 @@ mixin template CreatureCasting()
      * `SPELL_EFFECT_CHARGE` by it: it rushes to `victim` at the spell's speed (27 yards a second if it has none),
      * stopping at its reach and facing it, and fights it (CMaNGOS's `EffectCharge`).
      */
-    package(dmangos.world) void chargeAt(const(SpellInfo)* spell, UnitRef victim)
+    package(dmangos.world) void chargeAt(const(SpellInfo)* spell, UnitRef victim, bool gripping = false)
     {
         import dmangos.vmap.math : Vector3;
         import dmangos.world.spells.effecthandlers : baseChargeSpeed;
         import dmangos.world.spells.landing : chargeEnd;
-
         if (!victim || !victim.alive || !me.alive)
             return;
         static if (!imported!"dmangos.clientversion".isTbc)
@@ -1829,6 +1828,7 @@ mixin template CreatureCasting()
         if (end.distanceSq2d(me.position) >= 0.01f)
             launch(me, world_, [Vector3(me.position.x, me.position.y, me.position.z), Vector3(end.x, end.y, end.z)],
                 No.walk, end.orientation, Yes.generatePath, speed);
+        gripped = gripping ? me.spline.id : 0;
         attackStart(victim);
         world_.wake(me.guid);
     }

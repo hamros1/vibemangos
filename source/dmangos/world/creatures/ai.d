@@ -1025,6 +1025,8 @@ private:
     /// Combat starts where it stands; its way of moving waits until it is home.
     void enterCombat()
     {
+        if (!inCombat_)
+            me.stopIdleEmote();
         inCombat_ = true;
         chasedBefore = combatMovement_;
         swungBefore = meleeEnabled;
@@ -1241,6 +1243,23 @@ private:
             if (auto copy = meleeReplica(guid))
                 return UnitRef.observed(copy, meleeMap);
         return UnitRef.init;
+    }
+
+    /// The most hated of those within reach of its swing; none if there is none.
+    private UnitRef mostHatedInReach()
+    {
+        UnitRef best;
+        float most = -1;
+        const self = me.fighter;
+        foreach (guid, hate; threat)
+            if (hate > most && guid !in remoteThreat)
+                if (auto who = combatTarget(guid))
+                    if (who.alive && creatureSwingInReach(self, who.fighter))
+                    {
+                        best = who;
+                        most = hate;
+                    }
+        return best;
     }
 
     /**
@@ -1667,6 +1686,10 @@ private:
         const offHand = me.hasOffhandWeapon;
         if (attackTimer && !(offHand && !offAttackTimer))
             return;
+        // Held fast, it strikes the most hated of those within its reach, until it can go for its victim again.
+        if (me.immobilized && !creatureSwingInReach(me.fighter, target.fighter))
+            if (auto near = mostHatedInReach())
+                target = near;
         if (!creatureSwingInReach(me.fighter, target.fighter))
         {
             // Delaying a weapon that is not ready would make it ready sooner.
@@ -1703,6 +1726,8 @@ private:
             swing(target, AttackType.offHand);
         }
     }
+
+    private uint gripped; // the spline Death Grip pulls it along: no cast of its own until it lands
 
     package(dmangos.world) ubyte extraAttacks; /// swings owed (`SPELL_EFFECT_ADD_EXTRA_ATTACKS`)
     private bool extraSwing;    /// one of them being swung
@@ -1897,6 +1922,7 @@ private:
         evadingHome = false;
         evadingAcrossShore = false;
         me.renewAddonAuras();
+        me.resumeIdleEmote();
         if (script !is null)
             script.reachedHome(this);
         raiseScript(Reset());
