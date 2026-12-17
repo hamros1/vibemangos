@@ -78,6 +78,13 @@ struct SpellHit
     uint schoolMask; /// the schools it struck with (`SpellSchoolMask`: 1 physical, 4 fire, 8 nature, 16 frost, ...)
 }
 
+/// A spell of this creature's own hit `target`, its effects done.
+struct SpellHitTarget
+{
+    EntityRef target;
+    uint spell;
+}
+
 /// This creature finished a cast and resolved its spell effects.
 struct CreatureCastFinished
 {

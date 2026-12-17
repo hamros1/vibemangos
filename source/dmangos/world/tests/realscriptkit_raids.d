@@ -823,6 +823,18 @@ final class Scene
         return imported!"dmangos.world.character.quests".QuestState.none;
     }
 
+    /// A quest of a daily or weekly rotation is given whatever the day.
+    private void offerToday(uint quest)
+    {
+        import std.algorithm.searching : any, canFind;
+        import dmangos.world.events.gameevents : rotationGroup;
+
+        auto data = w.context.worldData;
+        if (const events = quest in data.questGameEvents)
+            if (data.gameEvents.any!(e => (*events).canFind(e.id) && rotationGroup(e.description).length))
+                data.questGameEvents.remove(quest);
+    }
+
     /**
      * The first character takes `quest` from `giver` (`CMSG_QUESTGIVER_ACCEPT_QUEST`, as its client does), the quests
      * before it in its chain counted as rewarded first (`PrevQuestId` and those its `prevQuests` name); whether it
@@ -836,6 +848,7 @@ final class Scene
         auto me = heroes[0].session.character;
         const q = w.context.worldData.quests.quest(quest);
         assert(q !is null, format!"no quest %s"(quest));
+        offerToday(quest);
         void rewarded(int prev, int depth)
         {
             if (prev == 0 || depth > 20)

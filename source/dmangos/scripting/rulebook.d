@@ -37,6 +37,7 @@ enum RuleEvent : ubyte
     unboarded = 28,       /// ditto
     damaged = 32,         /// (least, most, again from, again to)
     movementDone = 34,    /// (kind of movement, point)
+    spellHitOther = 31,   /// its own spell hit someone (spell, school mask, again from, again to)
     summonGone = 35,      /// (creature)
     started = 37,
     dataSet = 38,         /// (field, value, again from, again to)
@@ -162,6 +163,9 @@ enum RuleAction : ubyte
     equipment = 124,      /// (number)
     fireRandomTimer = 125, /// (from, to)
     pauseMovement = 127,  /// (slot, ms)
+    phases = 44,          /// 3.3.5a's (phase mask)
+    healthRegeneration = 102, /// (on)
+    corpseTime = 116,     /// (seconds)
     invokerCasts = 134,   /// (spell, flags)
     healthPercent = 142,  /// (percent)
     immuneToPlayers = 144, /// (on)

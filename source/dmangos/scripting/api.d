@@ -440,6 +440,9 @@ interface CreatureHost
     void hostCallForHelp(float range);
     bool hostFlee();
     void hostNoticePlayers(EntityRef creature);
+    void hostPhasesOf(EntityRef creature, uint phases);
+    void hostHealthRegeneration(bool on);
+    void hostCorpseSeconds(uint seconds);
 }
 
 /// Where a player stands with a faction (`ReputationRank`).
@@ -1157,6 +1160,12 @@ struct CreatureContext
     bool flee() { return host.hostFlee(); }
     /// A creature here looks about it, as one just come does: it attacks a player near whom it would on sight.
     void noticePlayers(EntityRef creature) { host.hostNoticePlayers(creature); }
+    /// 3.3.5a: a creature here is in `phases` from now on.
+    void phasesOf(EntityRef creature, uint phases) { host.hostPhasesOf(creature, phases); }
+    /// Whether its health comes back out of combat.
+    void healthRegeneration(bool on) { host.hostHealthRegeneration(on); }
+    /// Its corpse stays `seconds` rather than what its rank gives (at most nine tenths of its respawn time still).
+    void corpseSeconds(uint seconds) { host.hostCorpseSeconds(seconds); }
 }
 
 // ---------------------------------------------------------------------------

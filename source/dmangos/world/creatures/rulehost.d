@@ -7,6 +7,7 @@ mixin template RuleHosting()
 {
     import dmangos.scripting.api : EntityRef;
     import dmangos.scripting.rulebook : RuleBook;
+    import dmangos.world.spells : SpellInfo;
 
     RuleBook hostRules()
     {
@@ -35,6 +36,36 @@ mixin template RuleHosting()
     bool hostFlee()
     {
         return world_ !is null && scriptFlee();
+    }
+
+    void hostPhasesOf(EntityRef creature, uint phases)
+    {
+        if (auto who = world_ is null ? null : world_.creatureAt(creature.guid))
+            who.map.setCreaturePhase(who, phases);
+    }
+
+    void hostHealthRegeneration(bool on)
+    {
+        healthStays = !on;
+    }
+
+    void hostCorpseSeconds(uint seconds)
+    {
+        me.corpseSeconds = seconds;
+    }
+
+    private bool healthStays; // out of combat too, its health does not come back
+
+    /// Its own `spell` hit `target`: its AI events and its script hear of it.
+    private void tellSpellHit(ulong target, const(SpellInfo)* spell)
+    {
+        import dmangos.scripting.api : SpellHitTarget;
+
+        if (!me.alive)
+            return;
+        if (script !is null)
+            script.spellHitTarget(this, target, spell.id, 1u << spell.casting.school);
+        raiseScript(SpellHitTarget(EntityRef(target), spell.id));
     }
 
     void hostNoticePlayers(EntityRef creature)

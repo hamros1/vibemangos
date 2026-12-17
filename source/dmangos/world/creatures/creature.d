@@ -1762,8 +1762,12 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
         }
     }
 
+    uint corpseSeconds; /// how long a script has its corpse stay; 0: as its rank gives
+
     private uint corpseLifetime() const
     {
+        if (corpseSeconds)
+            return corpseSeconds;
         static immutable uint[5] decayByRank = [60, 300, 300, 3600, 300]; // normal, elite, rare elite, boss, rare
         return decayByRank[template_.rank < decayByRank.length ? template_.rank : 0];
     }

@@ -1704,8 +1704,8 @@ mixin template CreatureCasting()
         with (s)
         {
             foreach (r; results) // its script hears whom it hit, once the effects are done (`SpellHitTarget`)
-                if (r.miss == SpellMissInfo.none && script !is null && me.alive)
-                    script.spellHitTarget(this, r.guid, spell.id, 1u << spell.casting.school);
+                if (r.miss == SpellMissInfo.none)
+                    tellSpellHit(r.guid, spell);
             if (channelTarget.creature !is null)
             {
                 if (auto aura = channelTarget.creature.auras.find(spell.id, me.guid))
@@ -1903,8 +1903,7 @@ mixin template CreatureCasting()
     {
         remoteSpellDamageDealt(spell, target, crit: false, damage, killed);
         weaponSpellProcs(spell, target, outcome, damage);
-        if (script !is null && me.alive)
-            script.spellHitTarget(this, target.combatGuid, spell.id, 1u << spell.casting.school);
+        tellSpellHit(target.combatGuid, spell);
     }
 
     /// A school's damage to `guid` (`dmangos.world.spells.damage.spellDamage`); -1: a weapon's, its roll made already.
@@ -1945,8 +1944,7 @@ mixin template CreatureCasting()
 
     package(dmangos.world) void remoteNamedSpellHit(ulong victim, const(SpellInfo)* spell)
     {
-        if (script !is null && me.alive)
-            script.spellHitTarget(this, victim, spell.id, 1u << spell.casting.school);
+        tellSpellHit(victim, spell);
     }
 
     private void spellKilled(ulong guid)

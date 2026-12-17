@@ -336,6 +336,9 @@ final class TestCreature : CreatureHost
     void hostCallForHelp(float) {}
     bool hostFlee() { return false; }
     void hostNoticePlayers(EntityRef) {}
+    void hostPhasesOf(EntityRef, uint) {}
+    void hostHealthRegeneration(bool) {}
+    void hostCorpseSeconds(uint) {}
 }
 
 /// A script under test: the runtime of `Module`, one creature's script, and its host.

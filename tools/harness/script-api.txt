@@ -122,6 +122,7 @@ dmangos.scripting.api.CreatureContext.closeGossip function FS7dmangos9scripting3
 dmangos.scripting.api.CreatureContext.combatMovement function FbZv on:b
 dmangos.scripting.api.CreatureContext.consume function FZv
 dmangos.scripting.api.CreatureContext.consumed function xFNdZb
+dmangos.scripting.api.CreatureContext.corpseSeconds function FkZv seconds:k
 dmangos.scripting.api.CreatureContext.creatureNearby function FkfZS7dmangos9scripting3api9EntityRef entry:k range:f
 dmangos.scripting.api.CreatureContext.creaturesNearby function FkfAS7dmangos9scripting3api9EntityRefZm entry:k range:f found:AS7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.CreatureContext.deathPrevention function FbZv on:b
@@ -162,6 +163,7 @@ dmangos.scripting.api.CreatureContext.hasAuraType function FS7dmangos9scripting3
 dmangos.scripting.api.CreatureContext.healthOf function FS7dmangos9scripting3api9EntityRefZk who:S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.CreatureContext.healthPercent function FNdZk
 dmangos.scripting.api.CreatureContext.healthPercentOf function FS7dmangos9scripting3api9EntityRefZk who:S7dmangos9scripting3api9EntityRef
+dmangos.scripting.api.CreatureContext.healthRegeneration function FbZv on:b
 dmangos.scripting.api.CreatureContext.heroic function FNdZb
 dmangos.scripting.api.CreatureContext.holdCombat function FbZv on:b
 dmangos.scripting.api.CreatureContext.holdFacing function FbZv on:b
@@ -208,6 +210,7 @@ dmangos.scripting.api.CreatureContext.ownerOf function FS7dmangos9scripting3api9
 dmangos.scripting.api.CreatureContext.passengerIn function FS7dmangos9scripting3api9EntityRefhZQBj vehicle:S7dmangos9scripting3api9EntityRef seat:h
 dmangos.scripting.api.CreatureContext.pausePathOf function FS7dmangos9scripting3api9EntityRefbZEQBjQBeQx12ActionResult creature:S7dmangos9scripting3api9EntityRef paused:b
 dmangos.scripting.api.CreatureContext.pauseSpellList function FbZv on:b
+dmangos.scripting.api.CreatureContext.phasesOf function FS7dmangos9scripting3api9EntityRefkZv creature:S7dmangos9scripting3api9EntityRef phases:k
 dmangos.scripting.api.CreatureContext.playSound function FkbZv sound:k music:b=false
 dmangos.scripting.api.CreatureContext.playerNearby function FfZS7dmangos9scripting3api9EntityRef range:f
 dmangos.scripting.api.CreatureContext.playersNear function FfAS7dmangos9scripting3api9EntityRefZm range:f into:AS7dmangos9scripting3api9EntityRef
@@ -317,6 +320,7 @@ dmangos.scripting.api.CreatureHost.hostChangeEntry function FkZb entry:k
 dmangos.scripting.api.CreatureHost.hostClassOf function FS7dmangos9scripting3api9EntityRefZh who:S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.CreatureHost.hostCloseGossip function FS7dmangos9scripting3api9EntityRefZv player:S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.CreatureHost.hostCombatMovement function FbZv on:b
+dmangos.scripting.api.CreatureHost.hostCorpseSeconds function FkZv seconds:k
 dmangos.scripting.api.CreatureHost.hostCreatureNearby function FkfZS7dmangos9scripting3api9EntityRef entry:k range:f
 dmangos.scripting.api.CreatureHost.hostCreaturesNearby function FkfAS7dmangos9scripting3api9EntityRefZm entry:k range:f found:AS7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.CreatureHost.hostDeathPrevention function FbZv on:b
@@ -357,6 +361,7 @@ dmangos.scripting.api.CreatureHost.hostHasAuraType function FS7dmangos9scripting
 dmangos.scripting.api.CreatureHost.hostHealthOf function FS7dmangos9scripting3api9EntityRefZk who:S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.CreatureHost.hostHealthPercent function FZk
 dmangos.scripting.api.CreatureHost.hostHealthPercentOf function FS7dmangos9scripting3api9EntityRefZk who:S7dmangos9scripting3api9EntityRef
+dmangos.scripting.api.CreatureHost.hostHealthRegeneration function FbZv on:b
 dmangos.scripting.api.CreatureHost.hostHeroic function FZb
 dmangos.scripting.api.CreatureHost.hostHoldCombat function FbZv on:b
 dmangos.scripting.api.CreatureHost.hostHoldFacing function FbZv on:b
@@ -400,6 +405,7 @@ dmangos.scripting.api.CreatureHost.hostOwnerOfUnit function FS7dmangos9scripting
 dmangos.scripting.api.CreatureHost.hostPassengerIn function FS7dmangos9scripting3api9EntityRefhZQBj vehicle:S7dmangos9scripting3api9EntityRef seat:h
 dmangos.scripting.api.CreatureHost.hostPausePathOf function FS7dmangos9scripting3api9EntityRefbZEQBjQBeQx12ActionResult creature:S7dmangos9scripting3api9EntityRef paused:b
 dmangos.scripting.api.CreatureHost.hostPauseSpellList function FbZv on:b
+dmangos.scripting.api.CreatureHost.hostPhasesOf function FS7dmangos9scripting3api9EntityRefkZv creature:S7dmangos9scripting3api9EntityRef phases:k
 dmangos.scripting.api.CreatureHost.hostPlaceObject function FkS7dmangos9scripting3api8LocationkZv entry:k at:S7dmangos9scripting3api8Location seconds:k
 dmangos.scripting.api.CreatureHost.hostPlaySound function FkbZv sound:k music:b
 dmangos.scripting.api.CreatureHost.hostPlayerNearby function FfZS7dmangos9scripting3api9EntityRef range:f
@@ -1121,6 +1127,9 @@ dmangos.scripting.creatureevents.SpellHit struct
 dmangos.scripting.creatureevents.SpellHit.caster variable S7dmangos9scripting3api9EntityRef
 dmangos.scripting.creatureevents.SpellHit.schoolMask variable k
 dmangos.scripting.creatureevents.SpellHit.spell variable k
+dmangos.scripting.creatureevents.SpellHitTarget struct
+dmangos.scripting.creatureevents.SpellHitTarget.spell variable k
+dmangos.scripting.creatureevents.SpellHitTarget.target variable S7dmangos9scripting3api9EntityRef
 dmangos.scripting.creatureevents.SpellSummoned struct
 dmangos.scripting.creatureevents.SpellSummoned.spell variable k
 dmangos.scripting.creatureevents.SpellSummoned.summoned variable S7dmangos9scripting3api9EntityRef
@@ -1464,7 +1473,7 @@ dmangos.scripting.registry.ScriptRuntime.tick.tick function h:ScriptHandle conte
 dmangos.scripting.registry.ScriptRuntime.tunableFields function xFNdZAxS7dmangos9scripting8tunables12TunableField
 dmangos.scripting.registry.ScriptType struct
 dmangos.scripting.registry.ScriptType.busy variable PFPxvZb
-dmangos.scripting.registry.ScriptType.handlers variable G29Pv
+dmangos.scripting.registry.ScriptType.handlers variable G30Pv
 dmangos.scripting.registry.ScriptType.inspect variable PFPxvZAAya
 dmangos.scripting.registry.ScriptType.kind variable E7dmangos9scripting8registry10ScriptKind
 dmangos.scripting.registry.ScriptType.load variable PFPvKS7dmangos5bytes10ByteReaderZb
@@ -1552,6 +1561,7 @@ dmangos.scripting.rulebook.RuleAction.castSpell enum member = cast(ubyte)11u
 dmangos.scripting.rulebook.RuleAction.changeEntry enum member = cast(ubyte)36u
 dmangos.scripting.rulebook.RuleAction.closeGossip enum member = cast(ubyte)72u
 dmangos.scripting.rulebook.RuleAction.combatMovement enum member = cast(ubyte)21u
+dmangos.scripting.rulebook.RuleAction.corpseTime enum member = cast(ubyte)116u
 dmangos.scripting.rulebook.RuleAction.counter enum member = cast(ubyte)63u
 dmangos.scripting.rulebook.RuleAction.despawn enum member = cast(ubyte)41u
 dmangos.scripting.rulebook.RuleAction.die enum member = cast(ubyte)37u
@@ -1574,6 +1584,7 @@ dmangos.scripting.rulebook.RuleAction.follow enum member = cast(ubyte)29u
 dmangos.scripting.rulebook.RuleAction.giveItem enum member = cast(ubyte)56u
 dmangos.scripting.rulebook.RuleAction.groupQuestEvent enum member = cast(ubyte)26u
 dmangos.scripting.rulebook.RuleAction.healthPercent enum member = cast(ubyte)142u
+dmangos.scripting.rulebook.RuleAction.healthRegeneration enum member = cast(ubyte)102u
 dmangos.scripting.rulebook.RuleAction.immuneToNpcs enum member = cast(ubyte)145u
 dmangos.scripting.rulebook.RuleAction.immuneToPlayers enum member = cast(ubyte)144u
 dmangos.scripting.rulebook.RuleAction.interrupt enum member = cast(ubyte)92u
@@ -1593,6 +1604,7 @@ dmangos.scripting.rulebook.RuleAction.npcFlags enum member = cast(ubyte)81u
 dmangos.scripting.rulebook.RuleAction.openMenu enum member = cast(ubyte)98u
 dmangos.scripting.rulebook.RuleAction.pauseMovement enum member = cast(ubyte)127u
 dmangos.scripting.rulebook.RuleAction.pausePath enum member = cast(ubyte)54u
+dmangos.scripting.rulebook.RuleAction.phases enum member = cast(ubyte)44u
 dmangos.scripting.rulebook.RuleAction.questEvent enum member = cast(ubyte)15u
 dmangos.scripting.rulebook.RuleAction.randomEmote enum member = cast(ubyte)10u
 dmangos.scripting.rulebook.RuleAction.randomPhase enum member = cast(ubyte)30u
@@ -1690,6 +1702,7 @@ dmangos.scripting.rulebook.RuleEvent.reset enum member = cast(ubyte)25u
 dmangos.scripting.rulebook.RuleEvent.respawned enum member = cast(ubyte)11u
 dmangos.scripting.rulebook.RuleEvent.seenInCombat enum member = cast(ubyte)26u
 dmangos.scripting.rulebook.RuleEvent.spellHit enum member = cast(ubyte)8u
+dmangos.scripting.rulebook.RuleEvent.spellHitOther enum member = cast(ubyte)31u
 dmangos.scripting.rulebook.RuleEvent.started enum member = cast(ubyte)37u
 dmangos.scripting.rulebook.RuleEvent.summonDied enum member = cast(ubyte)82u
 dmangos.scripting.rulebook.RuleEvent.summonGone enum member = cast(ubyte)35u

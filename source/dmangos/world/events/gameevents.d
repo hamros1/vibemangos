@@ -171,14 +171,14 @@ final class EventCalendar
         // Yearly and Easter dates move to the new year once it comes.
         // The daily rotations turn over at the daily reset.
         import std.algorithm.searching : canFind;
-        import dmangos.world.character.quests : dailyDay, dailyDayStart;
+        import dmangos.world.character.quests : dailyDay, dailyDayStart, weeklyWeek;
 
         const day = env.unixTime / 86_400, daily = dailyDay(env.unixTime);
         if (day != scheduledDay || daily != scheduledDailyDay)
         {
             scheduledDay = day;
             scheduledDailyDay = daily;
-            const today = dailyRotation(env.worldData.gameEvents, daily);
+            const today = dailyRotation(env.worldData.gameEvents, daily, weeklyWeek(env.unixTime));
             foreach (e; env.worldData.gameEvents)
             {
                 scheduleFor(e, env.unixTime);
@@ -497,26 +497,28 @@ unittest
 
 /**
  * The daily rotation an event belongs to, from its description ("Random Daily Heroic - Wanted: ..." is in "Random Daily
- * Heroic"); none (null) for another. Each rotation has one of its events on each daily day (`dailyRotation`).
+ * Heroic"); none (null) for another. Each rotation has one of its events on each daily day, a "Random Weekly" one
+ * each week (`dailyRotation`).
  */
 string rotationGroup(string description) pure @safe
 {
     import std.algorithm.searching : findSplitBefore, startsWith;
 
-    if (!description.startsWith("Random Daily "))
+    if (!description.startsWith("Random Daily ") && !description.startsWith("Random Weekly "))
         return null;
     auto parts = description.findSplitBefore(" - ");
     return parts ? parts[0] : null;
 }
 
 /**
- * The events of the daily rotations on during daily day `day`: one of each rotation's server-side events (the
+ * The events of the rotations on during daily day `day` of week `week`: one of each rotation's server-side events (the
  * dungeon, heroic and battleground dailies: one random quest a day from Nether-Stalker Mah'duun and Wind Trader
  * Zhareem from patch 2.3.0, warcraft.wiki.gg; and the battlemasters' "Call to Arms"). Drawn from the day and the
  * rotation alone, so every node, and the server after a restart, has the same.
  */
-ushort[] dailyRotation(const(GameEvent)[] events, long day) pure @safe
+ushort[] dailyRotation(const(GameEvent)[] events, long day, long week) pure @safe
 {
+    import std.algorithm.searching : startsWith;
     import std.algorithm.sorting : sort;
 
     ushort[][string] rotations;
@@ -530,7 +532,7 @@ ushort[] dailyRotation(const(GameEvent)[] events, long day) pure @safe
         ulong h = 0xcbf2_9ce4_8422_2325; // FNV-1a over the rotation's name, then the day
         foreach (c; group)
             h = (h ^ c) * 0x100_0000_01b3;
-        h ^= cast(ulong) day;
+        h ^= cast(ulong)(group.startsWith("Random Weekly ") ? week : day);
         h ^= h >> 33; // a SplitMix finish, so neighbouring days differ
         h *= 0xff51_afd7_ed55_8ccd;
         h ^= h >> 33;
@@ -556,9 +558,9 @@ unittest
     bool[ushort] seen;
     foreach (day; 20_000 .. 20_060)
     {
-        const on = dailyRotation(events, day);
+        const on = dailyRotation(events, day, day / 7);
         assert(on.length == 2 && on.count!(id => id < 1008) == 1 && on.count!(id => id >= 1025) == 1, "one of each");
-        assert(on == dailyRotation(events, day), "the same for every node");
+        assert(on == dailyRotation(events, day, day / 7), "the same for every node");
         foreach (id; on)
             seen[id] = true;
     }

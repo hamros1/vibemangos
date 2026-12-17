@@ -1943,7 +1943,7 @@ private:
         const mana = me.values.mana, maxMana = me.values.maxMana;
         const flags = me.template_.regenerateStats;
         const beaten = react == ReactState.passive && !evadingHome && hurtAgo < passiveRecoveryDelay;
-        const healthComes = !inCombat_ && !beaten && health < maximum && (flags & 2);
+        const healthComes = !inCombat_ && !beaten && !healthStays && health < maximum && (flags & 2);
         const manaComes = mana < maxMana && (flags & 8) && (!inCombat_ || manaUsedAgo >= regenInterval);
         if (!healthComes && !manaComes)
             return;

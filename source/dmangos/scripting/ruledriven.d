@@ -113,6 +113,7 @@ struct RuleRunner
     /// It came into the world.
     void begin(ref CreatureContext me)
     {
+        me.healthRegeneration(on: true);
         creature = me.entryOf(me.self);
         spawn = cast(uint) (me.self.guid & 0xFF_FFFF);
         home = me.location;
@@ -190,6 +191,7 @@ struct RuleRunner
         with (RuleEvent) switch (r.event)
         {
         case spellHit: return any(r.when[0], a) && (!r.when[1] || (r.when[1] & b));
+        case spellHitOther: return any(r.when[0], a);
         case questAccepted, questRewarded, emote, castDone, auraRemoved, summonGone, summonDied, summonedOne:
             return any(r.when[0], a);
         case dataSet, counterSet, gossipChosen, timer: return r.when[0] == a && (r.event == timer || r.when[1] == b);
@@ -208,7 +210,7 @@ struct RuleRunner
     {
         with (RuleEvent) switch (r.event)
         {
-        case spellHit, dataSet, counterSet, damaged: return [r.when[2], r.when[3]];
+        case spellHit, spellHitOther, dataSet, counterSet, damaged: return [r.when[2], r.when[3]];
         case killed, boarded, unboarded: return [r.when[0], r.when[1]];
         case questAccepted, questRewarded, emote, summonedOne, castDone, auraRemoved, summonGone, summonDied:
             return [r.when[1], r.when[2]];
@@ -929,6 +931,12 @@ struct RuleRunner
         case RuleAction.stopAttack: me.resetThreat(); return true;
         case RuleAction.zoneCombat: me.zoneCombat(); return true;
         case RuleAction.callForHelp: me.callForHelp(r.what[0]); return true;
+        case RuleAction.healthRegeneration: me.healthRegeneration(r.what[0] != 0); return true;
+        case RuleAction.corpseTime: me.corpseSeconds(r.what[0]); return true;
+        case RuleAction.phases:
+            foreach (one; targets)
+                me.phasesOf(one, r.what[0]);
+            return true;
         case RuleAction.flee: me.flee(); return true;
         case RuleAction.keepAlive:
             mortalAt = r.what[0] | r.what[1];

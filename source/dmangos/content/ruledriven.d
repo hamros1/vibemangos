@@ -32,6 +32,11 @@ struct RuleDriven
         rules.raise(me, RuleEvent.spellHit, e.caster, e.spell, e.schoolMask);
     }
 
+    void on(ref CreatureContext me, const ref SpellHitTarget e)
+    {
+        rules.raise(me, RuleEvent.spellHitOther, e.target, e.spell);
+    }
+
     void on(ref CreatureContext me, const ref CreatureCastFinished e)
     {
         rules.raise(me, RuleEvent.castDone, e.target, e.spell);

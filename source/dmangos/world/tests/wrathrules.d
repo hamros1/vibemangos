@@ -10,7 +10,7 @@ static if (isWotlk):
 
 import std.format : format;
 
-import dmangos.scripting : seconds;
+import dmangos.scripting : EntityRef, seconds;
 import dmangos.world.character.quests : QuestState;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.tests.realscriptkit_raids : classPaladin, Scene;
@@ -132,4 +132,54 @@ unittest
     party.heroes[0].write(Opcode.CMSG_SPELLCLICK, ClientGuid(hopper.guid));
     party.run(1.seconds);
     assert(bag.count(carriedFrog) == 1, format!"%s frogs picked up\n%s"(bag.count(carriedFrog), party.seen()));
+}
+
+/// A rule may have a corpse go sooner than its rank says, and a phase put a creature out of sight.
+unittest
+{
+    if (!haveRealData())
+        return;
+    enum uint shortLived = 28_006, corpseSeconds = 10, otherPhase = 4;
+    auto party = new Scene(northrend, Position(5792.4, -3015.4, 286.4), [classPaladin], 80, withTerrain: true);
+    auto one = party.summon(shortLived, party.hero.position);
+    party.run(1.seconds);
+    assert(one.corpseSeconds == corpseSeconds, format!"its corpse stays %s s"(one.corpseSeconds));
+    one.ai.hostPhasesOf(EntityRef(one.guid), otherPhase);
+    party.run(1.seconds);
+    assert(!party.map.seesObject(party.hero.guid, one.guid), "seen in another phase");
+}
+
+/// A tabard vendor makes a Blood Knight Tabard again for who earned and lost it.
+unittest
+{
+    if (!haveRealData())
+        return;
+    enum uint garyl = 5188, trueMasters = 9737, tabard = 25_549;
+    auto party = new Scene(northrend, Position(5792.4, -3015.4, 286.4), [classPaladin], 80, withTerrain: true);
+    party.hero.data.rewardedQuests[trueMasters] = true;
+    auto vendor = party.summon(garyl, party.hero.position);
+    party.run(1.seconds);
+    party.gossip(vendor, [1]);
+    party.run(1.seconds);
+    assert(party.hero.inventory.count(tabard) == 1, "no tabard\n" ~ party.seen());
+}
+
+/// Archmage Lan'dalock gives one of his raid quests a week, and it can be taken.
+unittest
+{
+    if (!haveRealData())
+        return;
+    enum uint landalock = 20_735, firstRaid = 24_579, lastRaid = 24_590;
+    auto party = new Scene(northrend, Position(5792.4, -3015.4, 286.4), [classPaladin], 80, withTerrain: true);
+    auto archmage = party.summon(landalock, party.hero.position);
+    party.run(1.seconds);
+    uint offered, choices;
+    foreach (uint quest; firstRaid .. lastRaid + 1)
+        if (party.heroes[0].session.character.quests.inSeason(*party.w.context.worldData.quests.quest(quest)))
+        {
+            offered = quest;
+            ++choices;
+        }
+    assert(choices == 1, format!"%s raids this week"(choices));
+    assert(party.takeQuest(archmage, offered), "he offered nothing\n" ~ party.seen());
 }

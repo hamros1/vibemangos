@@ -376,6 +376,9 @@ final class RecordingCreature : CreatureHost
     void hostCallForHelp(float) {}
     bool hostFlee() { return false; }
     void hostNoticePlayers(EntityRef) {}
+    void hostPhasesOf(EntityRef, uint) {}
+    void hostHealthRegeneration(bool) {}
+    void hostCorpseSeconds(uint) {}
 }
 
 /// A script of `Module` on a recording creature, and the means to drive it.
