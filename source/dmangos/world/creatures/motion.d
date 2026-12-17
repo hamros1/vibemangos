@@ -659,8 +659,8 @@ private:
         }
 
         const timingWalk = gait == WaypointGait.default_ ? creature.movement.has(MovementFlags.walkMode) : walk;
-        const speed = creature.speeds[timingWalk ? MoveType.walk : MoveType.run];
-        const dockSpeed = creature.speeds[walk ? MoveType.walk : MoveType.run];
+        const speed = creature.pace(timingWalk);
+        const dockSpeed = creature.pace(walk);
         const at = creature.spline.finalized ? creature.position : creature.spline.position;
         const from = Vector3(at.x, at.y, at.z);
         Vector3[] dock;
@@ -1151,7 +1151,7 @@ in (points.length > 1)
     }
     bool swimming;
     const riding = creature.ridingPlatform && !creature.flyingMovement;
-    const groundSpeed = isNaN(speed) ? creature.speeds[walk ? MoveType.walk : MoveType.run] : speed;
+    const groundSpeed = isNaN(speed) ? creature.pace(walk) : speed;
     if (riding && (!generatePath || points.length != 2))
     {
         Vector3[] dock;
@@ -1218,8 +1218,7 @@ private int launchSpline(Creature creature, MotionWorld world, const(Vector3)[] 
         flags |= SplineFlags.finalAngle;
         angle = wrapAngle(facing);
     }
-    const moveType = swimming ? MoveType.swim : walk ? MoveType.walk : MoveType.run;
-    const velocity = isNaN(speed) ? creature.speeds[moveType] : speed;
+    const velocity = !isNaN(speed) ? speed : swimming ? creature.speeds[MoveType.swim] : creature.pace(walk);
     if (!(velocity > 0) || creature.immobilized)
         return 0; // it cannot move (rooted or stunned)
     creature.leavePlatform(world);

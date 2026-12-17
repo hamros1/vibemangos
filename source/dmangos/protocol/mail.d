@@ -5,7 +5,7 @@ module dmangos.protocol.mail;
 
 import dmangos.serialization;
 import dmangos.bytes : ByteWriter;
-import dmangos.protocol.packet : Packet;
+import dmangos.protocol.packet : Packet, ServerPacket;
 import dmangos.world.social.mailhandlers : MailAction, MailError;
 import dmangos.world.session.opcodes : Opcode;
 import dmangos.clientversion : isTbc, isWotlk;
@@ -27,6 +27,14 @@ Packet sendMailResult(uint mailId, MailAction action, MailError error, uint equi
     }
     return Packet(Opcode.SMSG_SEND_MAIL_RESULT, w.data);
 }
+
+/// `SMSG_SHOW_MAILBOX` (3.3.5a): the client opens the mailbox window, its letters those of `mailbox` (a squire's).
+static if (isWotlk)
+    struct ServerShowMailbox
+    {
+        mixin ServerPacket!(Opcode.SMSG_SHOW_MAILBOX);
+        ulong mailbox;
+    }
 
 /// A letter as the mailbox lists it.
 struct MailShown

@@ -346,6 +346,40 @@ Row[] spellDbcRows(const(ubyte)[] data, string query, const(ubyte)[] summonPrope
     return rows;
 }
 
+/**
+ * 3.3.5a: a summon of SummonProperties.dbc's vehicle group seats its summoner. Where its value names no spell to ride
+ * with (Stampy's, the Skybreaker Cloudbuster's: 1), that is Ride Vehicle Hardcoded, as in TrinityCore and CMaNGOS.
+ */
+void nameVehicleRides(Spells)(Spells spells, const(ubyte)[] summonProperties)
+{
+    import dmangos.world.spells.ids : AuraType, SpellEffect;
+    import std.algorithm.searching : canFind;
+
+    enum uint groupVehicle = 4, rideHardcoded = 46_598;
+    uint word(size_t at) { return *cast(const uint*) &summonProperties[at]; }
+    bool[uint] vehicles;
+    foreach (p; 0 .. word(4))
+        if (word(20 + cast(size_t) p * word(12) + 4) == groupVehicle)
+            vehicles[word(20 + cast(size_t) p * word(12))] = true;
+    uint[2][] unnamed;
+    foreach (id, ref const spell; spells.byId)
+        foreach (uint i; 0 .. 3)
+            if ((spell.effect[i] == SpellEffect.summonWild || spell.effect[i] == SpellEffect.summon)
+                && cast(uint) spell.casting.miscValueB[i] in vehicles)
+            {
+                const ride = cast(uint) spell.simpleValue(i) in spells.byId;
+                if (ride is null || !ride.casting.applyAuraName[].canFind(AuraType.controlVehicle))
+                    unnamed ~= [id, i];
+            }
+    foreach (u; unnamed)
+    {
+        auto spell = spells.byId.edit(u[0]);
+        spell.basePoints[u[1]] = rideHardcoded - 1;
+        spell.baseDice[u[1]] = 1;
+        spell.casting.dieSides[u[1]] = 1;
+    }
+}
+
 unittest
 {
     assert(queryColumns("SELECT id, spell_name, school_mask FROM spell_override") == ["id", "spell_name", "school_mask"]);

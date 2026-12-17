@@ -2303,18 +2303,8 @@ mixin template CreatureScripting()
 
     void hostOpenWindow(EntityRef player, NpcWindow window)
     {
-        auto session = playerSession(player);
-        if (session is null)
-            return;
-        final switch (window)
-        {
-        case NpcWindow.vendor:
-            session.scriptHooks.openWindow(me.guid, false);
-            break;
-        case NpcWindow.trainer:
-            session.scriptHooks.openWindow(me.guid, true);
-            break;
-        }
+        if (auto session = playerSession(player))
+            session.scriptHooks.openWindow(me.guid, window);
     }
 
     void hostWalkPath(uint pathId, bool run) { scriptWalkPath(pathId, run, 0, byEntry: false); }

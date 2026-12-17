@@ -1,4 +1,4 @@
-/// Creatures that ride: Brunnhildar's prisoners, the Hyldsmeet Drakeriders and Gymer's storm clouds.
+/// Creatures that ride or carry: Brunnhildar's prisoners and the drakes that bring them home, the Hyldsmeet Drakeriders and Gymer's storm clouds.
 module dmangos.content.stormpeaks_passengers;
 
 import dmangos.clientversion : isWotlk;
@@ -38,6 +38,81 @@ static if (isWotlk)
                 return;
             timers.clear();
             me.despawn();
+        }
+    }
+
+    /// Cold Hearted: over the Valley of Ancient Winters the Freed Proto-Drake turns for home by itself, sets its riders
+    /// down in Brunnhildar Village and is free.
+    @creature("npc_wrath_freed_proto_drake")
+    struct FreedProtoDrake
+    {
+        private enum uint flight = 55_034, summonLiberated = 55_073, liberated = 29_734;
+        private enum uint valley = 4437, homeward = 29_709_001; // `AreaTable`; `waypoint_path`
+        private enum uint smellsFreedom = 32_956; // The proto-drake smells freedom and flies homeward!
+        enum Step : ubyte { look, setDown }
+        Schedule!Step steps;
+        private bool flyingHome;
+        private uint point;
+
+        void on(ref CreatureContext me, const ref Spawned e)
+        {
+            me.reactState(Reaction.passive);
+            me.scriptedCharm(on: true); // (its script goes on while the rider steers)
+            me.castSelf(flight, triggered: true);
+            steps.every(Step.look, 2.seconds);
+        }
+
+        void on(ref CreatureContext me, Step step)
+        {
+            const rider = me.passengerIn(me.self, 0);
+            if (step == Step.setDown)
+                return setDown(me, rider);
+            if (!rider.isPlayer || me.areaId != valley)
+                return;
+            steps.cancel(Step.look);
+            me.sayText(smellsFreedom, rider);
+            flyingHome = true;
+            flyOn(me);
+        }
+
+        void on(ref CreatureContext me, const ref MovementDone e)
+        {
+            if (!flyingHome || e.point != point)
+                return;
+            ++point;
+            flyOn(me);
+        }
+
+        void on(ref CreatureContext me, const ref VehiclePassengerChanged e)
+        {
+            if (!e.boarded && e.seat == 0)
+                me.despawn(5_000);
+        }
+
+        private void flyOn(ref CreatureContext me)
+        {
+            Waypoint next;
+            if (me.waypointOf(homeward, point, next))
+                return me.moveNow(next.at, point, run: true);
+            flyingHome = false;
+            steps.after(Step.setDown, 2.seconds);
+        }
+
+        private void setDown(ref CreatureContext me, EntityRef rider)
+        {
+            if (!rider.isPlayer)
+                return;
+            foreach (ubyte seat; 1 .. 4)
+            {
+                const prisoner = me.passengerIn(me.self, seat);
+                if (!prisoner)
+                    continue;
+                me.killCredit(rider, liberated);
+                me.castAs(prisoner, summonLiberated, prisoner, triggered: true);
+                me.leaveVehicle(prisoner);
+            }
+            me.killCredit(rider, me.self.entry);
+            me.leaveVehicle(rider);
         }
     }
 

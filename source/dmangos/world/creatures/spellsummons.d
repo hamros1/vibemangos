@@ -17,6 +17,8 @@ mixin template CreatureSpellSummons()
     import dmangos.world.spells : SpellInfo;
     import dmangos.world.spells.casting : duration, radius, SpellTargets, TargetFlags;
     import dmangos.world.spells.ids : ImplicitTarget, SpellEffect;
+    import dmangos.world.spells.spawning : summonCount;
+    import std.algorithm.comparison : min;
     import std.math : cos, PI, sin;
     import std.random : uniform01;
 
@@ -38,7 +40,8 @@ mixin template CreatureSpellSummons()
         const demon = spell.effect[i] == SpellEffect.summonDemon;
         if (demon && value <= 0)
             return;
-        const count = (spell.effect[i] == SpellEffect.summonWild || demon) && value > 1 ? (value > 5 ? 5 : value) : 1;
+        const count = (spell.effect[i] == SpellEffect.summonWild || demon) && value > 1
+            ? min(summonCount(value), 5) : 1; // (a value that names a ride is one)
         const ms = demon ? 3_600_000 : duration(*spell, lore.clientData, me.values.level);
         auto victim = world_.unit(currentVictim);
         bool placed;
