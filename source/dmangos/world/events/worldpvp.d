@@ -107,10 +107,10 @@ enum Tower : ubyte
     wintergraspBrokenTemple,
 }
 
-/// How many (1.12: the Eastern Plaguelands' four).
-enum towerCount = isWotlk ? 18 : isTbc ? 15 : 4;
-package enum halaaEnabled = isTbc && !isWotlk;
-private enum halaaTower = cast(Tower) 14;
+/// How many (1.12: the Eastern Plaguelands' four), Halaa the last from 2.4.3 on.
+enum towerCount = isWotlk ? 19 : isTbc ? 15 : 4;
+package enum halaaEnabled = isTbc;
+private enum halaaTower = cast(Tower)(towerCount - 1);
 
 /// What the zone map shows of a tower: one of its seven world states (`AreaPOI.dbc`'s descriptions) is 1.
 enum TowerLook : ubyte
@@ -435,7 +435,7 @@ struct WorldPvp
     bool wintergraspWorkshops(Flag!"anew" anew) pure nothrow @safe
     {
         static if (isWotlk)
-            return wintergrasp.followWorkshopBanners(towers[Tower.wintergraspEastspark .. $], anew);
+            return wintergrasp.followWorkshopBanners(towers[Tower.wintergraspEastspark .. halaaTower], anew);
         else
             return false;
     }

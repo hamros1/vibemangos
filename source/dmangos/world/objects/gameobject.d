@@ -414,10 +414,10 @@ struct GameObjectSpawn
     int respawnSeconds;
     ubyte spawnMask = 1; /// 2.4.3's `spawnMask`: the difficulties it is in (1 normal, 2 heroic)
 
-    /// The static speed, restoration and berserking pickups in the two battlegrounds.
+    /// The static speed, restoration and berserking pickups in Warsong Gulch, Arathi Basin and the Eye of the Storm.
     package(dmangos.world) @property bool battlegroundPowerUp() const
     {
-        return (map == 489 || map == 529) && (entry == 179871 || entry == 179904 || entry == 179905);
+        return (map == 489 || map == 529 || map == 566) && (entry == 179871 || entry == 179904 || entry == 179905);
     }
 
     /// The world rotation, deriving a quaternion from the facing when the spawn has none.

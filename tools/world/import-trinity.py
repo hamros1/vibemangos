@@ -2,12 +2,14 @@
 """Adds to one of our world databases what TrinityCore's 3.3.5 one has and it lacks: Northrend and what stands there
 (docs/WORLD-DB-PROPOSAL.md, step G).
 
-    tools/world/import-trinity.py SOURCE TARGET -- MARIADB [CONNECTION OPTIONS ...]
+    tools/world/import-trinity.py SOURCE TARGET [CMANGOS] -- MARIADB [CONNECTION OPTIONS ...]
     tools/world/import-trinity.py --behavior-only [--dry-run] TBCDB SOURCE TARGET -- MARIADB ...  (see behavior_only)
     tools/world/import-trinity.py --travel-only SOURCE TARGET -- MARIADB ...  (see travel)
     tools/world/import-trinity.py --fill-only SOURCE TARGET -- MARIADB ...  (see fill_only)
 
-SOURCE is a TrinityCore 3.3.5 world database, only read. TARGET is ours, made from TBC-DB (import.py). In a creature
+SOURCE is a TrinityCore 3.3.5 world database, only read. TARGET is ours, made from TBC-DB (import.py). CMANGOS is a
+CMaNGOS 3.3.5a world database, only read: what of ours it has too stays where TrinityCore places none, which can be
+because its code makes them (see match_spawns). Without it those go, and are listed. In a creature
 kind, item or quest it has already, TrinityCore's values win but not what points elsewhere (KEPT); other rows it has
 are left as they are. So far: the kinds of creatures, game objects and items TARGET lacks, what those drop, sell and
 teach, the quests it lacks, and the placements on the maps where TARGET has none, in every phase (each with its phases),
@@ -24,6 +26,7 @@ import glob
 import importlib
 import math
 import os
+import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -1352,8 +1355,8 @@ def essence_of_wintergrasp(db, target):
     rows = [
         (4197001, 42, 3803, 1, 1, 'Wintergrasp held by the Alliance, no battle'),
         (4197002, 42, 3802, 1, 1, 'Wintergrasp held by the Horde, no battle'),
-        (4197003, -1, 4, 4197001, 0, 'Alliance Player AND Wintergrasp the Alliance\'s'),
-        (4197004, -1, 3, 4197002, 0, 'Horde Player AND Wintergrasp the Horde\'s'),
+        (4197003, -1, 4, 4197001, 0, 'Alliance Player AND Wintergrasp the Alliance\'\'s'),
+        (4197004, -1, 3, 4197002, 0, 'Horde Player AND Wintergrasp the Horde\'\'s'),
         (4197005, -2, 4197003, 4197004, 0, 'Essence of Wintergrasp: the side that holds it'),
     ]
     for id, type, v1, v2, v3, comment in rows:
@@ -1610,6 +1613,11 @@ SPAWNS = {
                ('game_event_creature', 'creature_spawn_id'), ('game_event_creature_data', 'creature_spawn_id'),
                ('pool_creature', 'creature_spawn_id')),
         near='5 + 2 * GREATEST(o.wander_distance, t.wander_distance)',
+        same=12,
+        # Not where one of TrinityCore's stands (it may number the same creature otherwise: Darkwater Crocolisk), nor
+        # what is over on 3.3.5a: the Scourge Invasion's necropolises, the war effort's Qiraji, 2.4.3's daily images.
+        stays='o.def_id NOT IN (16356, 16386, 16398, 16401, 16421, 15743, 15744, 24412) AND NOT EXISTS (SELECT 1 FROM {source}.creature x WHERE x.map = o.map AND x.phaseMask & 1 '
+              'AND ABS(x.position_x - o.x) < 2 AND ABS(x.position_y - o.y) < 2)',
         # A buddy named by number (ScriptFlag.buddyByGuid).
         named='o.id IN (SELECT search_radius FROM {target}.db_script WHERE data_flags & 16)',
         sets='x.wander_distance = t.wander_distance, '
@@ -1619,6 +1627,7 @@ SPAWNS = {
                ('gameobject_spawn_battleground', 'gameobject_spawn_id'), ('gameobject_spawn_entry', 'gameobject_spawn_id'),
                ('pool_gameobject', 'gameobject_spawn_id')),
         near='5',
+        same=5, stays='o.def_id NOT IN (SELECT id FROM {target}.gameobject_def WHERE type IN (3, 25))',
         # A buddy named by number, or the object of a respawn, open door, close door or despawn step (9, 11, 12, 40).
         named='(o.id IN (SELECT search_radius FROM {target}.db_script WHERE data_flags & 16) '
               'OR o.id IN (SELECT data_long_1 FROM {target}.db_script WHERE command IN (9, 11, 12, 40)))',
@@ -1851,7 +1860,7 @@ def conditioned(src, group, entry):
             f'AND k.source_entry = t.{entry}', '(k.source_type IS NULL OR k.condition_id IS NOT NULL)')
 
 
-def match_spawns(db, source, target, kind, maps):
+def match_spawns(db, source, target, kind, maps, cmangos=None):
     """On the maps both have (`maps`), TrinityCore's placements of `kind` over ours (3.3.5a's sources before
     TBC-DB's).
 
@@ -1861,7 +1870,13 @@ def match_spawns(db, source, target, kind, maps):
     our path if it walks one). Ours left unpaired go, with what points to them; TrinityCore's left unpaired are added
     later, as on its new maps (`matched_{kind}` says which not to add). A game master's placements (FIRST and past)
     are not touched. One a database script names by its number is paired with one of its kind anywhere on the map, or
-    else kept as it is, so the script still finds it."""
+    else kept as it is, so the script still finds it.
+
+    That TrinityCore lacks a placement does not mean that 3.3.5a does: it makes many in its code (a battleground's
+    banners and gates, world PvP's capture points) and never had others. So a battleground's (`..._spawn_battleground`)
+    always stay, and so do those of which `cmangos` has one of the kind as near (SPAWNS' `same`) if TrinityCore places
+    none of the kind on the map (and no creature on that spot); not an event's (3.3.5a's holidays are TrinityCore's), nor a chest, herb or ore, nor old
+    Naxxramas's. Kinds that a map loses altogether are listed: look whether the code here searches for them."""
     spec = SPAWNS[kind]
     named = spec['named'].format(target=target)
 
@@ -1896,7 +1911,22 @@ def match_spawns(db, source, target, kind, maps):
            f'x.respawn_max_seconds = ABS(t.spawntimesecs), {spec["sets"]}')
     db.run(f'DROP TABLE IF EXISTS {target}.gone_spawn')
     db.run(f'CREATE TABLE {target}.gone_spawn (id int unsigned PRIMARY KEY) SELECT id FROM {target}.{kind}_spawn o '
-           f'WHERE map IN ({maps}) AND id < {FIRST} AND id NOT IN (SELECT id FROM {matched}) AND NOT {named}')
+           f'WHERE map IN ({maps}) AND id < {FIRST} AND id NOT IN (SELECT id FROM {matched}) AND NOT {named} '
+           f'AND id NOT IN (SELECT {kind}_spawn_id FROM {target}.{kind}_spawn_battleground)')
+    absent = f'NOT EXISTS (SELECT 1 FROM {source}.{kind} t WHERE t.map = o.map AND t.id = o.def_id)'
+    if cmangos:
+        stay = db.value(
+            f'DELETE FROM {target}.gone_spawn WHERE id IN (SELECT o.id FROM {target}.{kind}_spawn o '
+            f'WHERE o.map IN ({maps}) AND o.id < {FIRST} AND o.def_id <> 0 AND o.map <> 533 AND {absent} AND {spec["stays"].format(source=source, target=target)} '
+            f'AND o.id NOT IN (SELECT {kind}_spawn_id FROM {target}.game_event_{kind}) '
+            f'AND EXISTS (SELECT 1 FROM {cmangos}.{kind} c WHERE c.map = o.map AND c.id = o.def_id '
+            f'AND ABS(c.position_x - o.x) < {spec["same"]} AND ABS(c.position_y - o.y) < {spec["same"]})); '
+            'SELECT ROW_COUNT()')
+        print(f'{kind}_spawn: {stay} of ours that TrinityCore lacks kept, CMaNGOS having them')
+    for at, entry, name, n in db.run(
+            f'SELECT o.map, o.def_id, d.name, COUNT(*) FROM {target}.gone_spawn g JOIN {target}.{kind}_spawn o '
+            f'ON o.id = g.id JOIN {target}.{kind}_def d ON d.id = o.def_id WHERE {absent} GROUP BY o.map, o.def_id'):
+        print(f'{kind}_spawn: map {at} loses its {n} of {entry} ({name})')
     # The groups that lose members: one left with none goes too, and so on up (a group that picked it would show none).
     db.run(f'DROP TABLE IF EXISTS {target}.touched_pool')
     db.run(f'CREATE TABLE {target}.touched_pool (id int unsigned PRIMARY KEY) SELECT DISTINCT pool_id AS id '
@@ -2197,10 +2227,11 @@ def behavior_only(args):
 
 def fixes(db, target):
     """What neither database has right, applied last: sql/world/fixes/wotlk/*.sql, in order (each safe to run again,
-    and each row with its source)."""
+    and each row with its source). A placement one brings back may have stayed (match_spawns): then it is left."""
+    placed = re.compile(r'^INSERT INTO (?=(creature_spawn|gameobject_spawn|pool_|game_event_)\w* ?\()', re.M)
     repo = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     for path in sorted(glob.glob(os.path.join(repo, 'sql', 'world', 'fixes', 'wotlk', '*.sql'))):
-        db.run(open(path).read(), target)
+        db.run(placed.sub('INSERT IGNORE INTO ', open(path).read()), target)
 
 
 def main():
@@ -2210,9 +2241,11 @@ def main():
         return fill_only(sys.argv[2:])
     if len(sys.argv) > 1 and sys.argv[1] == '--travel-only':
         return travel_only(sys.argv[2:])
-    if len(sys.argv) < 5 or sys.argv[3] != '--':
+    split = sys.argv.index('--') if '--' in sys.argv else 0
+    if split not in (3, 4) or len(sys.argv) == split + 1:
         sys.exit(__doc__)
-    source, target, client = sys.argv[1], sys.argv[2], sys.argv[4:]
+    source, target, client = sys.argv[1], sys.argv[2], sys.argv[split + 1:]
+    cmangos = sys.argv[3] if split == 4 else None
     db = importlib.import_module('import').Db(client)
     if db.value(f'SELECT COUNT(*) FROM {target}.creature_spawn WHERE id BETWEEN {FIRST} AND 9999999') != '0':
         sys.exit(f'FAIL: {target} has TrinityCore\'s placements already')
@@ -2250,7 +2283,7 @@ def main():
         old = ', '.join(m[0] for m in db.run(f'SELECT DISTINCT map FROM {source}.{kind} WHERE map IN '
                                              f'(SELECT map FROM {target}.{kind}_spawn)'))
         if old:
-            match_spawns(db, source, target, kind, old)
+            match_spawns(db, source, target, kind, old, cmangos)
             where[kind] = ', '.join(m for m in (where[kind], old) if m)
             only[kind] = (usual.format(where[kind], target, kind)
                           + f' AND t.guid NOT IN (SELECT guid FROM {target}.matched_{kind})')
