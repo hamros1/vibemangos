@@ -174,6 +174,33 @@ One `[Peer]` for each other machine, the database host included. Start it with `
 then use the `10.8.0.…` addresses for `listen_address`, `advertise_address`, the voters or the coordinator, and the
 database. `client_address` stays the public one. Between machines, open UDP 51820 only.
 
+## A cluster on one computer
+
+`tools/cluster-lab/lab.sh` runs a 3.3.5a cluster on one Linux computer to try all this without more hardware: three
+world servers that elect their coordinator, a login server and a database, each in a Docker container with its own
+address on a private network. It shares one processor and one disk, so it shows how the cluster behaves, not how fast
+several machines are.
+
+It needs Docker, the 3.3.5a client data and a database server to copy from (the test harness's by default; the
+script's heading names the settings). The copies are the lab's own: nothing done in the lab reaches the originals.
+
+```sh
+tools/cluster-lab/lab.sh build     # the servers and the machines' image
+tools/cluster-lab/lab.sh create    # copies of the databases, and the configs
+tools/cluster-lab/lab.sh up
+tools/cluster-lab/lab.sh windows   # a terminal for each machine, in kitty
+```
+
+| Machine | Address |
+|---|---|
+| `db` | `10.77.0.10` |
+| `login` | `10.77.0.11` (the client's `set realmlist`) |
+| `node1` to `node3` | `10.77.0.21` to `10.77.0.23` |
+
+Then break it: `lab.sh kill 2` is a power cut, `unplug 2` a pulled cable, `lag 2 50` a slow network, `stop 2` a clean
+stop; `start 2`, `plug 2` and `lag 2 off` undo them. With no gateway in the lab, a player connected to a lost node is
+disconnected, and losing the leading node disconnects everyone for a moment. `lab.sh destroy` removes it all.
+
 ## Nodes and membership
 
 * **Identity.** `node_id` is configured. Each start of the process gets an **incarnation**, the

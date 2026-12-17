@@ -138,6 +138,7 @@ stopping nodes, and what happens when a machine dies.
 | Install, start, or fix a local server | [Setup](docs/SETUP.md) |
 | Change a setting or manage accounts | [Configuration](docs/CONFIGURATION.md) |
 | Run in-game admin commands | [GM commands](docs/COMMANDS.md) |
+| Try a cluster on one computer, with a terminal for each machine | [Cluster lab](docs/CLUSTER.md#a-cluster-on-one-computer) |
 | Run nodes on separate machines, use a gateway, or configure failover | [Several machines](docs/CLUSTER.md#setting-up-several-machines) · [Clustering](docs/CLUSTER.md) |
 | Check features, known gaps, and upcoming work | [Gameplay](docs/GAMEPLAY.md) · [Roadmap](docs/ROADMAP.md) |
 | See extraction modes and file formats | [Client data](docs/CLIENT-DATA.md) |
