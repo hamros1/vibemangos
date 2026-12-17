@@ -15,6 +15,7 @@ import dmangos.world.core.map : Map;
 import std.math : cos, sin;
 
 import dmangos.bytes : ByteReader, ByteWriter;
+import dmangos.clientversion : isWotlk;
 import dmangos.world.data.clientdata : ClientData;
 import dmangos.world.objects.elevators : ElevatorMotion, ElevatorPath;
 import dmangos.world.character.loot : Loot;
@@ -197,7 +198,7 @@ struct TrapData
     uint spell;         /// data3: cast at who springs it
     int charges;        /// data4: 0 never used up
     int cooldown;       /// data5: seconds (0: `trapDefaultCooldown`)
-    int autoClose;      /// data6
+    int autoClose;      /// data6: in `autoCloseSecond`s
     int startDelay;     /// data7
     bool serverOnly;    /// data8
     bool stealthed;     /// data9: seen only by who detects it
@@ -212,6 +213,9 @@ struct TrapData
     }
 }
 
+/// A second in a template's time until it closes: a fixed-point number of seconds, since 3.0.3 milliseconds.
+enum int autoCloseSecond = isWotlk ? 1000 : 0x10000;
+
 // The other types' data by name, as far as the server reads them: the members of CMaNGOS's `GameObjectInfo` union, in
 // order (mangos-classic `GameObject.h`; design audit B7).
 
@@ -220,7 +224,7 @@ struct DoorData
 {
     bool startOpen;     /// data0
     uint lock;          /// data1: `lockId`
-    uint autoClose;     /// data2: seconds times 0x10000
+    uint autoClose;     /// data2: in `autoCloseSecond`s
 
     /// From the template's data.
     static DoorData of(const(int)[] data) pure nothrow @nogc @safe
@@ -234,7 +238,7 @@ struct ButtonData
 {
     bool startOpen;     /// data0
     uint lock;          /// data1: `lockId`
-    uint autoClose;     /// data2: seconds times 0x10000
+    uint autoClose;     /// data2: in `autoCloseSecond`s
     uint linkedTrap;    /// data3: the trap sprung as it is used
 
     /// From the template's data.
@@ -292,7 +296,7 @@ struct GooberData
     uint lock;          /// data0: `lockId`
     int quest;          /// data1: `questId`, the quest it is used for
     uint event;         /// data2: `eventId`
-    uint autoClose;     /// data3: seconds times 0x10000
+    uint autoClose;     /// data3: in `autoCloseSecond`s
     uint customAnim;    /// data4
     bool consumable;    /// data5: goes once used
     int cooldown;       /// data6
@@ -317,7 +321,7 @@ struct TransportData
 {
     uint pause;         /// data0: shown as its level (`GAMEOBJECT_LEVEL`); one that pauses stays put
     bool startOpen;     /// data1
-    uint autoClose;     /// data2: seconds times 0x10000
+    uint autoClose;     /// data2: in `autoCloseSecond`s
 
     /// From the template's data.
     static TransportData of(const(int)[] data) pure nothrow @nogc @safe
@@ -571,7 +575,7 @@ final class GameObject : Replicable, Moving, PerViewer
             : type == GameObjectType.fishingHole ? template_.fishingHole.loot : 0;
     }
 
-    /// How long it stays open or in use, in milliseconds (the template's value is seconds times 0x10000).
+    /// How long it stays open or in use, in milliseconds.
     @property int autoCloseMs() const
     {
         int raw;
@@ -592,7 +596,10 @@ final class GameObject : Replicable, Moving, PerViewer
         default:
             return 0;
         }
-        return cast(int)(cast(long) cast(uint) raw * 1000 / 0x10000);
+        static if (isWotlk)
+            return raw;
+        else
+            return cast(int)(cast(long) cast(uint) raw * 1000 / autoCloseSecond);
     }
 
     /// Whether it goes once used: a consumable chest or goober goes once used.
@@ -1136,7 +1143,7 @@ unittest
 
     enum uint sent = 0xFFFF_FF00, received = 0x100; // 512 ms of transit across the clock wrap
     GameObjectTemplate door = {entry: 4, type: GameObjectType.door};
-    door.data[2] = 65536; // a second until the door closes
+    door.data[2] = autoCloseSecond; // until the door closes
     GameObjectTemplate trap = {entry: 5, type: GameObjectType.trap};
     const doorSpawn = GameObjectSpawn(guid: 19, entry: door.entry, x: 100, y: 100);
     const trapSpawn = GameObjectSpawn(guid: 20, entry: trap.entry, x: 101, y: 100);
