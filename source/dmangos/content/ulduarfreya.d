@@ -58,6 +58,7 @@ static if (isWotlk)
         Elementals[] packs;
         ubyte mode, elderMask, waveNumber;
         ubyte[3] order;
+        size_t waveStart; // the first of `adds` that came with the last wave
         uint doses;
         bool finished;
 
@@ -132,8 +133,7 @@ static if (isWotlk)
 
         private void nextWave(ref CreatureContext me)
         {
-            if (waveNumber == 3)
-                chooseOrder(me);
+            waveStart = adds.length;
             me.sayText(33_427); // "Allies of Nature have appeared!"
             final switch (cast(Wave)order[waveNumber % 3])
             {
@@ -199,7 +199,25 @@ static if (isWotlk)
             }
             if (e.id != addKilled || !adds.canFind(e.from))
                 return;
-            switch (e.from.entry)
+            countDeath(me, e.from);
+            if (steps.pending(Step.wave) && waveDead(me, e.from))
+                steps.every(Step.wave, 5.seconds, 60.seconds); // (her next allies do not wait out the minute)
+        }
+
+        /// Whether all her last allies are dead, `fallen` the one who just died.
+        private bool waveDead(ref CreatureContext me, EntityRef fallen)
+        {
+            if (!waveNumber)
+                return false;
+            foreach (add; adds[waveStart .. $])
+                if (add != fallen && add.entry != tree && me.alive(add))
+                    return false;
+            return true;
+        }
+
+        private void countDeath(ref CreatureContext me, EntityRef fallen)
+        {
+            switch (fallen.entry)
             {
             case lasher: removeDoses(me, 0, 2); return;
             case conservator: removeDoses(me, 1, 25); return;
@@ -207,7 +225,7 @@ static if (isWotlk)
             }
             foreach (wave, ref pack; packs)
                 foreach (i, add; pack.members)
-                    if (add == e.from && !(pack.deadMask & (1u << i)))
+                    if (add == fallen && !(pack.deadMask & (1u << i)))
                     {
                         if (!pack.deadMask)
                             steps.after(wave == 0 ? Step.firstTrio : Step.secondTrio, 12.seconds);
@@ -265,8 +283,16 @@ static if (isWotlk)
                 break;
             case Step.roots:
                 me.sayText(33_991); // "Freya casts Strengthened Iron Roots!"
-                if (const player = me.selectTarget(Pick.random, PickFilter.player))
-                    me.castAs(player, roots[mode], player, triggered: true);
+                EntityRef[25] near;
+                auto count = me.playersNear(75, near[]);
+                foreach (_; 0 .. (mode ? 3 : 1))
+                {
+                    if (!count)
+                        break;
+                    const pick = me.random(cast(uint) count);
+                    me.castAs(near[pick], roots[mode], near[pick], triggered: true);
+                    near[pick] = near[--count];
+                }
                 break;
             case Step.bombs: placeBombs(me); break;
             case Step.firstTrio: restoreTrio(me, 0); break;
@@ -324,6 +350,7 @@ static if (isWotlk)
                 me.despawn(add);
             adds = null;
             packs = null;
+            waveStart = 0;
         }
     }
 

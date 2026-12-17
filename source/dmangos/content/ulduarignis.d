@@ -11,11 +11,13 @@ static if (isWotlk)
     package enum uint ignisEntry = 33_118, ironConstruct = 33_121;
     package enum Tag ignisState = tag!"ulduar.ignis";
     private enum Tag awaken = tag!"ulduar.ignite_construct", cooling = tag!"ulduar.construct_reset",
-        heated = tag!"ulduar.construct_heat", shattered = tag!"ulduar.construct_shattered";
+        heated = tag!"ulduar.construct_heat", shattered = tag!"ulduar.construct_shattered",
+        unmade = tag!"ulduar.construct_unmade";
     private enum uint scorchPatch = 33_221, scorch = 62_546, jets = 62_680, jetsLarge = 63_472, awakenVisual = 62_488;
     private enum uint slagPot = 62_717, slagPotLarge = 63_477, grab = 62_711, slagImbued = 62_836;
     private enum uint slagBurn = 65_722, slagBurnLarge = 65_723, slagImbuedLarge = 63_536;
     private enum uint heat = 65_667, molten = 62_373, brittle = 62_382, brittleLarge = 67_114, shatter = 62_383;
+    private enum uint killConstructs = 65_109;
     private enum uint strength = 64_473, berserk = 47_008;
 
     immutable VoiceRule[] voiceRules = [
@@ -184,6 +186,10 @@ static if (isWotlk)
 
         void on(ref CreatureContext me, const ref Died e)
         {
+            me.castSelf(killConstructs, triggered: true);
+            EntityRef[24] near;
+            foreach (actor; near[0 .. me.creaturesNearby(ironConstruct, 300, near[])])
+                me.signal(actor, unmade);
             clearForge(me);
             me.signalDungeon(ignisState, EncounterState.done);
         }
@@ -220,6 +226,12 @@ static if (isWotlk)
                     me.castSelf(molten, triggered: true);
                     steps.every(Step.cool, 400.msecs);
                 }
+            }
+            else if (e.id == unmade && e.from.entry == ignisEntry)
+            {
+                steps.clear();
+                me.deathPrevention(on: false);
+                me.die();
             }
             else if (e.id == cooling && e.from == forge)
             {
@@ -281,6 +293,17 @@ static if (isWotlk)
             me.removeAura(me.self, brittleLarge);
             me.unitFlags(UnitFlag.notAttackable | UnitFlag.immuneToPlayer | UnitFlag.immuneToNpc);
             me.reactState(Reaction.passive);
+        }
+    }
+
+    /// Scorch, the cone's and the burning ground's: not for the one in the Slag Pot.
+    @spell("spell_wrath_ignis_scorch") @spellIds(62_553, 63_473, 62_549, 63_475)
+    struct ScorchBlast
+    {
+        void on(ref SpellContext s, const ref TargetChecked e)
+        {
+            if (s.hasAura(e.target, slagPot) || s.hasAura(e.target, slagPotLarge))
+                s.exclude();
         }
     }
 

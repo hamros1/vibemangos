@@ -8,6 +8,7 @@ static if (isWotlk)
 {
     import dmangos.content.ulduar : raidMode;
     import dmangos.content.ulduarvezax : vezaxState;
+    import dmangos.scripting.encounter : between;
 
     package enum uint saraEntry = 33_134, yoggEntry = 33_288, brainEntry = 33_890;
     package enum Tag yoggState = tag!"ulduar.yogg", yoggPhase = tag!"ulduar.yogg_phase";
@@ -21,7 +22,8 @@ static if (isWotlk)
     package enum Tag defeatedKeepers = tag!"ulduar.keepers_defeated";
     package enum Tag fragmentsThrown = tag!"ulduar.yogg_fragments_thrown";
     private enum uint cloud = 33_292, guardian = 33_136, crusher = 33_966, corruptor = 33_985, constrictor = 33_983;
-    private enum uint illusion = 33_943, skull = 33_990, immortal = 33_988, well = 33_991, deathRay = 33_882;
+    private enum uint illusion = 33_943, skull = 33_990, immortal = 33_988, well = 33_991;
+    private enum uint deathRay = 33_881, deathOrb = 33_882, summonOrb = 63_891;
     package enum uint portal = 34_072;
     package enum uint[4] observationKeepers = [33_241, 33_213, 33_244, 33_242];
     private enum uint[4] assistants = [33_410, 33_411, 33_412, 33_413];
@@ -34,7 +36,8 @@ static if (isWotlk)
     ];
     private enum uint sanity = 63_050, insane = 63_120, loss = 63_804, gazeDamage = 64_164;
     package enum uint returnToRoom = 63_992, exitPortal = 194_625;
-    private enum uint squeeze = 64_125, grip = 46_598, transform = 65_157, barrier = 63_894;
+    private enum uint[2] squeeze = [64_125, 64_126];
+    private enum uint grip = 46_598, transform = 65_157, barrier = 63_894;
     private enum uint[2] psychosis = [63_795, 65_301];
     private enum uint malady = 63_830, maladyJump = 63_881, induceMadness = 64_059;
     private enum uint deafeningRoar = 64_189, inTheMaws = 64_184, shatteredIllusion = 64_173;
@@ -86,7 +89,7 @@ static if (isWotlk)
         EntityRef[] actors, doors, illusions;
         EntityRef[2] linked;
         Phase phase;
-        ubyte hits, broken, vision, availableVisions = 7, mode, assistance;
+        ubyte hits, broken, vision, availableVisions = 7, mode, assistance, orbs;
         bool openVision, mindOpen;
 
         void on(ref CreatureContext me, const ref Spawned e)
@@ -124,7 +127,7 @@ static if (isWotlk)
                     actors ~= mist;
             }
             steps.every(Step.recruit, 6.seconds, 12.seconds);
-            steps.every(Step.help, 8.seconds, 10.seconds);
+            steps.every(Step.help, 4900.msecs, 4900.msecs);
             steps.every(Step.check, 3.seconds);
             steps.after(Step.darkness, 900.seconds);
         }
@@ -167,17 +170,26 @@ static if (isWotlk)
             if (hits >= 8)
                 return; // (her guise is falling)
             if (const add = me.summon(guardian, at))
-            {
-                actors ~= add;
-                if (const player = pickRaider(me))
-                    me.attack(add, player);
-            }
+                actors ~= add; // (it stands a second, then goes for one of them)
         }
 
         private EntityRef pickRaider(ref CreatureContext me)
         {
             EntityRef[25] nearby;
             const count = me.playersNear(95, nearby[]);
+            return count ? nearby[me.random(cast(uint)count)] : EntityRef.init;
+        }
+
+        /// One of those with the Sanity to bear it: Psychosis and Malady of the Mind pass over those at forty or less.
+        private EntityRef pickSane(ref CreatureContext me)
+        {
+            enum uint floor = 40;
+
+            EntityRef[25] nearby;
+            size_t count;
+            foreach (player; nearby[0 .. me.playersNear(95, nearby[])])
+                if (me.auraStacks(player, sanity) > floor)
+                    nearby[count++] = player;
             return count ? nearby[me.random(cast(uint)count)] : EntityRef.init;
         }
 
@@ -191,12 +203,13 @@ static if (isWotlk)
             me.signal(avatar, avatarPhase, phase);
             me.castSelf(transform, triggered: true);
             me.signalDungeon(yoggPhase, phase);
-            steps.every(Step.mind, 5.seconds, 8.seconds);
-            steps.every(Step.fear, 13.seconds, 21.seconds);
+            steps.every(Step.mind, 1.msecs, 8.seconds);
+            steps.every(Step.fear, 12.seconds, 21.seconds);
             steps.every(Step.link, 18.seconds, 25.seconds);
             steps.every(Step.tendril, 4.seconds, 8.seconds);
             steps.every(Step.portals, 55.seconds, 85.seconds);
-            steps.every(Step.rays, 17.seconds, 32.seconds);
+            steps.every(Step.rays, 20.seconds, 22.seconds);
+            orbs = 0;
         }
 
         private void seedVision(ref CreatureContext me)
@@ -283,6 +296,8 @@ static if (isWotlk)
             discard(me, crusher);
             discard(me, corruptor);
             discard(me, constrictor);
+            if (const orb = me.creatureNearby(deathOrb, 60))
+                me.despawn(orb);
             closePortals(me);
             me.signalDungeon(shatteredVision, -2);
             me.signalDungeon(yoggPhase, phase);
@@ -305,14 +320,14 @@ static if (isWotlk)
                 }
                 break;
             case Step.mind:
-                if (const player = pickRaider(me))
+                if (const player = pickSane(me))
                 {
                     me.castSpell(psychosis[mode], player, triggered: true);
                     me.sayText(34_347); // "Suffocate upon your own hate!"
                 }
                 break;
             case Step.fear:
-                if (const player = pickRaider(me))
+                if (const player = pickSane(me))
                     me.castSpell(malady, player, triggered: true);
                 break;
             case Step.link:
@@ -352,8 +367,9 @@ static if (isWotlk)
                     me.castSelf(64_166, triggered: true);
                 break;
             case Step.rays:
-                me.sayText(34_348); // "Tremble, mortals, before the coming of the end!"
-                emitRays(me);
+                if (orbs++ % 2 == 0) // (her cry goes with every other orb)
+                    me.sayText(34_348); // "Tremble, mortals, before the coming of the end!"
+                me.castSelf(summonOrb, triggered: true);
                 break;
             case Step.check:
                 watchRaid(me);
@@ -402,21 +418,6 @@ static if (isWotlk)
             }
         }
 
-        private void emitRays(ref CreatureContext me)
-        {
-            import std.math : cos, sin;
-
-            foreach (i; 0 .. 4)
-            {
-                const angle = 6.283185f * i / 4;
-                Location at = chamber;
-                at.x += 22 * cos(angle);
-                at.y += 22 * sin(angle);
-                if (const ray = me.summon(deathRay, at, 20_000))
-                    actors ~= ray;
-            }
-        }
-
         private void checkLinks(ref CreatureContext me)
         {
             if (!linked[0] || !me.hasAura(linked[0], 63_802) || !me.hasAura(linked[1], 63_802))
@@ -461,6 +462,8 @@ static if (isWotlk)
         private void clean(ref CreatureContext me)
         {
             steps.clear();
+            if (const orb = me.creatureNearby(deathOrb, 60))
+                me.despawn(orb);
             closePortals(me);
             foreach (actor; actors)
                 if (me.alive(actor))
@@ -550,9 +553,9 @@ static if (isWotlk)
             me.combatMovement(on: false);
             me.melee(on: true);
             me.zoneCombat();
-            steps.every(Step.gaze, 11.seconds, 12.seconds);
+            steps.after(Step.gaze, 11.seconds);
             steps.every(Step.helpers, 2.seconds, 10.seconds);
-            steps.every(Step.shadows, 22.seconds, 28.seconds);
+            steps.every(Step.shadows, 45.seconds, 45.seconds);
             if ((me.askDungeon(raidMode) & 1) && assistance != 15)
                 steps.after(Step.shout, 20.seconds);
         }
@@ -562,7 +565,10 @@ static if (isWotlk)
             final switch (step)
             {
             case Step.rise: me.sayText(34_357); break; // "BOW DOWN BEFORE THE GOD OF DEATH!"
-            case Step.gaze: me.castSelf(64_163, triggered: true); break;
+            case Step.gaze:
+                me.castSelf(64_163, triggered: true);
+                steps.after(step, between(me, 13_000, 22_000));
+                break;
             case Step.helpers:
                 Location at = chamber;
                 at.x += cast(int)me.random(71) - 35;
@@ -660,10 +666,31 @@ static if (isWotlk)
     @creature("npc_wrath_guardian_of_yogg_saron")
     struct YoggGuardian
     {
-        enum Step : ubyte { volley }
+        enum Step : ubyte { stir, volley }
         Schedule!Step steps;
+
+        void on(ref CreatureContext me, const ref Spawned e)
+        {
+            me.reactState(Reaction.passive);
+            steps.after(Step.stir, 1.seconds);
+        }
+
         void on(ref CreatureContext me, const ref EnteredCombat e) { steps.every(Step.volley, 6.seconds, 9.seconds); }
-        void on(ref CreatureContext me, Step step) { me.castSelf(63_038); }
+
+        void on(ref CreatureContext me, Step step)
+        {
+            if (step == Step.volley)
+            {
+                me.castSelf(63_038);
+                return;
+            }
+            me.reactState(Reaction.aggressive);
+            EntityRef[25] nearby;
+            const count = me.playersNear(95, nearby[]);
+            if (count && !me.inCombat)
+                me.attack(nearby[me.random(cast(uint) count)]);
+        }
+
         void on(ref CreatureContext me, const ref Died e)
         {
             me.castSelf((me.askDungeon(raidMode) & 1) ? 65_719 : 62_714, triggered: true);
@@ -862,7 +889,7 @@ static if (isWotlk)
 
     private mixin template Tentacle(uint entry)
     {
-        enum Step : ubyte { spell }
+        enum Step : ubyte { spell, hold }
         Schedule!Step steps;
         EntityRef victim;
         void on(ref CreatureContext me, const ref Spawned e)
@@ -882,7 +909,10 @@ static if (isWotlk)
                 victim = e.enemy;
                 me.castCustom(victim, grip, me.self, [1, 0, 0]);
                 if (me.vehicleOf(victim) == me.self)
-                    me.castAs(victim, squeeze, victim, triggered: true);
+                {
+                    me.castAs(victim, squeeze[me.askDungeon(raidMode) & 1], victim, triggered: true);
+                    steps.every(Step.hold, 500.msecs);
+                }
             }
             else static if (entry == crusher)
                 steps.every(Step.spell, 6.seconds, 5.seconds);
@@ -911,14 +941,24 @@ static if (isWotlk)
                 if (const player = me.selectTarget(Pick.random, PickFilter.player))
                     me.castSpell(spells[me.random(4)], player);
             }
+            else if (step == Step.hold && !squeezed(me))
+                me.die(); // (Divine Shield, Ice Block and the like take its grip away, and that is its end)
         }
+
+        static if (entry == constrictor)
+            private bool squeezed(ref CreatureContext me)
+            {
+                return me.hasAura(victim, squeeze[0]) || me.hasAura(victim, squeeze[1]);
+            }
+
         void on(ref CreatureContext me, const ref Died e) { release(me); }
         void on(ref CreatureContext me, const ref Unsummoned e) { release(me); }
         private void release(ref CreatureContext me)
         {
             static if (entry == constrictor)
             {
-                me.removeAura(victim, squeeze);
+                foreach (spell; squeeze)
+                    me.removeAura(victim, spell);
                 me.removeAura(me.self, grip);
             }
         }
@@ -1104,20 +1144,84 @@ static if (isWotlk)
         }
     }
 
+    /// The Death Orb over Sara's head. Four rays fall from it: five seconds they only show where they strike, then they
+    /// burn and wander, nine yards at a time along one axis or the other, eight times.
     @creature("npc_wrath_yogg_saron_death_ray")
-    struct DeathRay
+    struct DeathOrb
     {
-        enum Step : ubyte { sear }
+        enum uint originVisual = 63_893, warningVisual = 63_882, searing = 63_883, searingVisual = 63_886;
+        enum float stride = 9;
+        enum ubyte strides = 8;
+        enum Step : ubyte { warn, sear, wander }
         Schedule!Step steps;
+        EntityRef[4] rays;
+        ubyte walked;
 
         void on(ref CreatureContext me, const ref Spawned e)
         {
             me.reactState(Reaction.passive);
             me.setFaction(Faction.hostile);
-            me.castSelf(63_882, triggered: true);
-            steps.after(Step.sear, 4.seconds);
+            if (me.self.entry != deathOrb)
+                return;
+            me.flying(on: true);
+            me.castSelf(originVisual, triggered: true);
+            foreach (i, ref ray; rays)
+            {
+                import std.math : cos, sin;
+
+                const angle = 6.283185f * (i + me.random(100) / 100.0f) / rays.length;
+                Location at = chamber;
+                at.x += (14 + me.random(12)) * cos(angle);
+                at.y += (14 + me.random(12)) * sin(angle);
+                ray = me.summon(deathRay, at, 19_000);
+                me.unitFlagsOf(ray, UnitFlag.immuneToPlayer | UnitFlag.immuneToNpc);
+            }
+            steps.after(Step.warn, 1200.msecs);
         }
 
-        void on(ref CreatureContext me, Step step) { me.castSelf(63_883, triggered: true); }
+        void on(ref CreatureContext me, Step step)
+        {
+            final switch (step)
+            {
+            case Step.warn:
+                foreach (ray; rays)
+                    me.castAs(ray, warningVisual, me.self, triggered: true);
+                steps.after(Step.sear, 5.seconds);
+                break;
+            case Step.sear:
+                foreach (ray; rays)
+                {
+                    me.castAs(ray, searing, ray, triggered: true);
+                    me.castAs(ray, searingVisual, me.self, triggered: true);
+                }
+                steps.every(Step.wander, 1.msecs, 1625.msecs);
+                break;
+            case Step.wander:
+                foreach (ray; rays)
+                    stroll(me, ray);
+                if (++walked == strides)
+                    steps.cancel(step);
+                break;
+            }
+        }
+
+        private void stroll(ref CreatureContext me, EntityRef ray)
+        {
+            Location at;
+            if (!me.locationOf(ray, at))
+                return;
+            const way = me.random(2) ? stride : -stride;
+            if (me.random(2))
+                at.x += way;
+            else
+                at.y += way;
+            me.moveCreature(ray, at, 1);
+        }
+
+        void on(ref CreatureContext me, const ref Unsummoned e)
+        {
+            foreach (ray; rays)
+                me.despawn(ray);
+        }
     }
 }

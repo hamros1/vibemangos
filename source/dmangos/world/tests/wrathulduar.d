@@ -19,6 +19,7 @@ static if (isWotlk)
     import dmangos.world.tests.realspelltests : haveRealData;
     import dmangos.world.tests.realscriptkit_raids : Scene, classMage, classPaladin, classPriest, classWarrior, realData,
         spawnOf;
+    import std.algorithm.searching : all, any;
 
     private enum uint ulduar = 603, leviathan = 33_113, siegeEngine = 33_060, keeper = 33_686, colossus = 33_237;
     private enum uint seat = 33_114, turret = 33_142, device = 33_143, gate = 194_630, courtyard = 194_631;
@@ -142,7 +143,13 @@ static if (isWotlk)
         assert(raid.ask(freyaState) == EncounterState.inProgress);
         auto attunement = boss.auras.find(62_519);
         assert(attunement !is null && attunement.stacks == 150, "Freya did not start at 150 stacks");
+        if (mode)
+        {
+            assert(raid.runUntil(() => raid.castCount(62_861) != 0, 20.seconds), raid.seen());
+            assert(raid.castCount(62_861) == 3, "the Strengthened Iron Roots took hold of other than three");
+        }
         const uint[] waves = [32_918, 33_203, 33_202, 32_919, 32_916];
+        uint[6] order;
         foreach (wave; 0 .. 6)
         {
             assert(raid.runUntil(() {
@@ -150,7 +157,8 @@ static if (isWotlk)
                     if (raid.find(entry))
                         return true;
                 return false;
-            }, 63.seconds), "Freya did not summon her next reinforcement wave");
+            }, 12.seconds), "Freya's next allies did not come soon after the last were dead");
+            order[wave] = raid.find(32_918) ? 0 : raid.find(33_203) ? 1 : 2;
             foreach (entry; waves)
                 foreach (add; raid.all(entry))
                     raid.kill(add);
@@ -161,6 +169,7 @@ static if (isWotlk)
             else
                 assert(aura is null, "Freya retained Attunement after all six waves");
         }
+        assert(order[0 .. 3] == order[3 .. 6], "Freya's allies changed their order");
         assert(raid.runUntil(() => raid.objects(194_902).length != 0, 10.seconds), "Freya did not start placing bombs");
         raid.kill(boss);
         assert(raid.runUntil(() => raid.ask(freyaState) == EncounterState.done, 3.seconds));
@@ -191,6 +200,7 @@ static if (isWotlk)
         raid.kill(torso);
         assert(raid.runUntil(() => raid.find(33_670) !is null, 10.seconds), "Mimiron never activated the Aerial Command Unit");
         auto head = raid.the(33_670);
+        pullDown(raid, head);
         raid.kill(head);
         assert(raid.runUntil(() => raid.healthOf(tank) > 40 && raid.healthOf(torso) > 40 && raid.healthOf(head) > 40,
             12.seconds), "Mimiron's three components did not recombine");
@@ -207,6 +217,28 @@ static if (isWotlk)
         assert(raid.doorOpen(keeperGate) && (raid.completedEncounters() & 0x780) == 0x780);
         raid.reload();
         assert(raid.doorOpen(keeperGate) && raid.ask(keepersFreed), "the Keeper gate stopped recognizing the completed wings");
+    }
+
+    /// The Aerial Command Unit follows its foe in the air; a Magnetic Core holds it on the ground, the weaker, for twenty
+    /// seconds.
+    private void pullDown(Scene raid, Creature head)
+    {
+        auto at = head.position;
+        at.x += 14;
+        at.z = raid.hero.position.z;
+        raid.moveHeroes(at);
+        assert(raid.runUntil(() => Scene.distance(Position(head.position.x, head.position.y, at.z), raid.hero.position) < 8,
+            10.seconds), "the Aerial Command Unit hung where it was");
+        const height = head.position.z;
+        assert(height > at.z + 6, "the Aerial Command Unit came down by itself");
+        auto below = head.position;
+        below.z = at.z;
+        raid.summon(34_068, below);
+        assert(raid.runUntil(() => raid.wears(head, 64_436) && head.position.z < at.z + 3, 2.seconds),
+            "the Magnetic Core did not pull the Aerial Command Unit down");
+        raid.run(17.seconds);
+        assert(head.position.z < at.z + 3, "the Magnetic Core let go early");
+        assert(raid.runUntil(() => head.position.z > at.z + 6, 5.seconds), "the Aerial Command Unit did not rise again");
     }
 
     private void defeatVezax(Scene raid, ubyte mode)
@@ -273,6 +305,7 @@ static if (isWotlk)
             raid.gossip(helper, [0]);
             assert(raid.ask(assistants) == 1, "Freya did not join the Yogg-Saron fight");
         }
+        breakFree(raid);
         raid.moveHeroes(spawnOf(ulduar, saraEntry));
         raid.forget();
         auto staging = raid.hero().position;
@@ -288,6 +321,7 @@ static if (isWotlk)
             raid.kill(add);
         }
         assert(raid.runUntil(() => raid.ask(phase) == 2 && raid.find(avatar) !is null, 18.seconds), "Sara did not transform");
+        watchDeathRays(raid);
         assert(raid.runUntil(() => raid.all(portalEntry).length == (mode ? 10 : 4), 58.seconds),
             "Yogg-Saron did not open the correct number of vision portals");
         auto portal = raid.the(portalEntry);
@@ -327,6 +361,46 @@ static if (isWotlk)
             assert(boss.loot.items.canFind!(item => item.itemId == reforgedHammer), "Val'anyr did not come back");
         raid.reload();
         assert(raid.ask(state) == EncounterState.done && !raid.find(saraEntry));
+    }
+
+    /// Four rays fall from the orb over Sara, warn, then burn and wander; those near madness are spared her Psychosis.
+    private void watchDeathRays(Scene raid)
+    {
+        import dmangos.scripting : EntityRef;
+        import dmangos.world.spells.scriptactions : setAuraStacks;
+
+        enum uint orb = 33_882, ray = 33_881, searing = 63_883, psychosis = 63_795, sanity = 63_050;
+        assert(raid.runUntil(() => raid.cast_(psychosis), 9.seconds), raid.seen());
+        foreach (k; 0 .. raid.heroes.length)
+            setAuraStacks(raid.map, EntityRef(raid.hero(k).guid), sanity, 30);
+        raid.forget();
+        assert(raid.runUntil(() => raid.find(orb) !is null, 22.seconds), "no Death Orb came");
+        assert(!raid.cast_(psychosis), "Psychosis fell on one with little Sanity left");
+        foreach (k; 0 .. raid.heroes.length)
+            setAuraStacks(raid.map, EntityRef(raid.hero(k).guid), sanity, 100);
+        assert(raid.runUntil(() => raid.said(34_348) && raid.all(ray).length == 4, 1.seconds), raid.seen());
+        assert(!raid.castBy(ray, searing), "the Death Rays burned without warning");
+        assert(raid.runUntil(() => raid.castBy(ray, searing), 8.seconds), raid.seen());
+        auto first = raid.the(ray);
+        const before = first.position;
+        assert(raid.runUntil(() => Scene.distance(first.position, before) > 4, 5.seconds), "the Death Rays stood still");
+    }
+
+    /// Whoever loses a Constrictor Tentacle's Squeeze (Divine Shield, Ice Block) is free of it.
+    private void breakFree(Scene raid)
+    {
+        enum uint constrictor = 33_983;
+        enum uint[2] squeeze = [64_125, 64_126];
+        auto tentacle = raid.summon(constrictor, raid.hero.position);
+        raid.engage(tentacle);
+        assert(raid.runUntil(() => raid.hero.movement.transportGuid == tentacle.guid, 3.seconds), "nobody was seized");
+        raid.run(1.seconds);
+        assert(tentacle.alive);
+        foreach (spell; squeeze)
+            if (auto aura = raid.hero.auras.find(spell))
+                raid.heroes[0].session.character.auras.removeAura(aura);
+        assert(raid.runUntil(() => !tentacle.alive && !raid.hero.movement.transportGuid, 2.seconds),
+            "the tentacle held on without its Squeeze");
     }
 
     private enum uint reforgedHammer = 45_897;
@@ -383,6 +457,18 @@ static if (isWotlk)
         assert(raid.runUntil(() => raid.hero(1).phaseMask == 1, 8.seconds), "leaving the black hole did not return the player");
         assert(raid.ask(time) < 3_600 && raid.ask(time) > 3_520);
         assert(raid.runUntil(() => raid.cast_(mode ? 64_584 : 64_443, boss.guid), 100.seconds), raid.seen());
+        const stood = boss.position;
+        Position away = stood;
+        away.y -= 25;
+        raid.moveHeroes(away);
+        raid.run(6.seconds);
+        assert(Scene.distance(boss.position, stood) < 2, "Algalon walked about in the midst of his Big Bang");
+        assert(raid.all(32_955).length <= 4, "more than four Collapsing Stars shone");
+        if (!mode)
+        {
+            assert(raid.runUntil(() => raid.wears(boss, 47_008), 280.seconds), "Algalon did not go berserk after six minutes");
+            assert(!raid.cast_(64_487, boss.guid), "Algalon ended the raid two minutes early");
+        }
         raid.hurtTo(boss, 19);
         assert(raid.runUntil(() => raid.all(34_097).length != 0, 10.seconds), "Algalon's Unleashed Dark Matter did not appear");
         raid.hurtTo(boss, 1);
@@ -592,8 +678,10 @@ static if (isWotlk)
             25.seconds), raid.seen());
         assert(raid.runUntil(() => raid.cast_(mode ? 65_723 : 65_722, boss.guid), 14.seconds), raid.seen());
         assert(raid.runUntil(() => raid.cast_(mode ? 63_536 : 62_836), 11.seconds), raid.seen());
+        auto constructs = raid.all(33_121);
         raid.kill(boss);
         assert(raid.ask(forge) == EncounterState.done);
+        assert(constructs.length && constructs.all!(c => !c.alive), "an Iron Construct outlived Ignis");
     }
 
     private void pinRazorscale(Scene raid, ubyte mode)
@@ -621,6 +709,7 @@ static if (isWotlk)
         raid.moveHeroes(dragon.position);
         raid.hurtTo(dragon, 49);
         assert(raid.ask(phase) == 3 && !raid.objects(firstHarpoon).length && !raid.objects(secondHarpoon).length);
+        assert(raid.runUntil(() => raid.cast_(mode ? 64_023 : 64_016, dragon.guid), 11.seconds), "no Flame Buffet");
         raid.kill(dragon);
         assert(raid.ask(razor) == EncounterState.done);
     }
@@ -706,8 +795,17 @@ static if (isWotlk)
         raid.engage(finalMember);
         assert(raid.ask(assembly) == EncounterState.inProgress);
         auto caster = raid.the(brundir), runemaster = raid.the(molgeim);
+        assert(raid.runUntil(() => raid.find(33_705) !is null, 19.seconds), "Molgeim drew no Rune of Power");
+        const rune = raid.the(33_705).position;
+        assert([finalMember, caster, runemaster].any!(c => Scene.distance(c.position, rune) < 12),
+            "the Rune of Power lay under none of the council");
+        raid.forget();
+        assert(raid.runUntil(() => raid.cast_(mode ? 63_481 : 61_869, caster.guid), 40.seconds), raid.seen());
         raid.kill(caster);
-        assert(caster.loot is null && finalMember.auras.find(61_920) !is null);
+        assert(caster.alive, "Brundir died in the midst of his Overload");
+        raid.run(8.seconds);
+        raid.kill(caster);
+        assert(!caster.alive && caster.loot is null && finalMember.auras.find(61_920) !is null);
         raid.kill(runemaster);
         assert(runemaster.loot is null && finalMember.auras.find(61_920).stacks == 2);
         assert(raid.runUntil(() => raid.cast_(mode ? 61_888 : 64_637, finalMember.guid), 12.seconds), raid.seen());

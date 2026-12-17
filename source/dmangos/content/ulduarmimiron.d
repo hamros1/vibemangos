@@ -21,11 +21,13 @@ static if (isWotlk)
     private enum uint spinningUp = 63_414, laserBarrage = 63_274, rapidBurst = 63_382;
     private enum uint[2] burstCannons = [63_387, 64_019];
     private enum uint suppressRoom = 64_570, suppressNear = 65_192, magneticField = 64_668, bombBotBlast = 63_801;
+    private enum uint magneticCore = 64_436;
     private enum uint selfRepair = 64_383, boosted = 64_582, visual = 65_084, explosion = 65_085;
     private immutable Location ring = Location(2744.65f, 2569.46f, 364.397f, 3.14f);
     private enum uint[3] machineEntries = [baseEntry, torsoEntry, headEntry];
 
     immutable SpellRule[] spellRules = [
+        SpellRule(magneticCore, explicitTargetEffects: 0b10),
         SpellRule(63_631, pulsesOnCreature: true), SpellRule(63_677, pulsesOnCreature: true),
         SpellRule(64_533, pulsesOnCreature: true), SpellRule(65_085, pulsesOnCreature: true),
         SpellRule(63_666, explicitTargetEffects: 0b11), SpellRule(65_026, explicitTargetEffects: 0b11),
@@ -183,7 +185,7 @@ static if (isWotlk)
                     break;
                 const pick = me.random(cast(uint)count);
                 Location at;
-                if (me.locationOf(nearby[pick], at))
+                if (!tooManyFlames(me) && me.locationOf(nearby[pick], at))
                     if (const flame = me.summon(fire, at, 120_000))
                         hazards ~= flame;
                 nearby[pick] = nearby[--count];
@@ -270,7 +272,7 @@ static if (isWotlk)
 
     private mixin template Machine(uint entry)
     {
-        enum Step : ubyte { primary, secondary, third, lift, rockets, laser, barrage, sweep, plasma, suppress }
+        enum Step : ubyte { primary, secondary, third, lift, rockets, laser, barrage, sweep, plasma, suppress, follow }
         Schedule!Step steps;
         EntityRef engineer;
         EntityRef[] summons;
@@ -310,10 +312,13 @@ static if (isWotlk)
         {
             if (e.id == magnet && entry == headEntry && running && !together)
             {
+                Location at = me.location;
+                at.z = ring.z;
+                me.interrupt();
                 me.flying(on: false);
-                me.teleport(ring);
+                me.teleport(at);
                 me.castSelf(64_438, triggered: true);
-                steps.after(Step.lift, 10.seconds);
+                steps.after(Step.lift, 20.seconds); // (the core's own time)
                 return;
             }
             if (e.id != activate || e.from.entry != mimironEntry)
@@ -373,7 +378,11 @@ static if (isWotlk)
                 if (hard && !combined)
                     steps.after(Step.suppress, 60.seconds);
             static if (entry == headEntry)
+            {
                 me.flying(on: true);
+                if (!combined)
+                    steps.every(Step.follow, 2.seconds);
+            }
         }
 
         void on(ref CreatureContext me, const ref Damaged e)
@@ -447,7 +456,7 @@ static if (isWotlk)
                 else if (step == Step.secondary)
                     me.castSelf(mode ? 64_533 : 63_677);
                 else if (step == Step.rockets)
-                    summonAtHero(me, rocket, 7000);
+                    launchRocket(me);
                 else if (step == Step.laser)
                 {
                     me.interrupt();
@@ -457,7 +466,11 @@ static if (isWotlk)
             }
             else
             {
-                if (step == Step.primary)
+                if (step != Step.lift && steps.pending(Step.lift))
+                    return; // (a Magnetic Core holds it down)
+                if (step == Step.follow)
+                    hoverOver(me);
+                else if (step == Step.primary)
                     aim(me, mode ? 64_535 : 63_689);
                 else if (step == Step.secondary)
                     spawnBot(me, me.random(2) ? assaultBot : junkBot);
@@ -465,8 +478,8 @@ static if (isWotlk)
                     spawnBot(me, bombBot);
                 else if (step == Step.lift)
                 {
-                    Location at = ring;
-                    at.z += 12;
+                    Location at = me.location;
+                    at.z = ring.z + 12;
                     me.teleport(at);
                     me.flying(on: true);
                 }
@@ -506,13 +519,28 @@ static if (isWotlk)
                 me.castSpell(spell, target);
         }
 
-        private void summonAtHero(ref CreatureContext me, uint add, uint duration)
+        /// A Rocket Strike at one who stands away from it, if there is any.
+        private void launchRocket(ref CreatureContext me)
         {
             Location at;
-            if (const player = me.selectTarget(Pick.random, PickFilter.player))
-                if (me.locationOf(player, at))
-                    if (const spawned = me.summon(add, at, duration))
-                        summons ~= spawned;
+            auto player = me.selectTarget(Pick.random, PickFilter.player | PickFilter.notInMelee);
+            if (!player)
+                player = me.selectTarget(Pick.random, PickFilter.player);
+            if (player && me.locationOf(player, at))
+                if (const spawned = me.summon(rocket, at, 7000))
+                    summons ~= spawned;
+        }
+
+        /// The Aerial Command Unit goes after the one it is angry with, keeping its height.
+        private void hoverOver(ref CreatureContext me)
+        {
+            enum float close = 5;
+
+            Location at;
+            if (me.casting || !me.locationOf(me.victim, at) || at.distanceSq2d(me.location) <= close * close)
+                return;
+            at.z = ring.z + 12;
+            me.moveNow(at, 1);
         }
 
         private void spawnBot(ref CreatureContext me, uint entry)
@@ -611,10 +639,12 @@ static if (isWotlk)
         void on(ref CreatureContext me, const ref Spawned e)
         {
             me.reactState(Reaction.passive);
-            me.castSelf(64_436, triggered: true);
             if (const head = me.creatureNearby(headEntry, 50))
+            {
+                me.castSpell(magneticCore, head, triggered: true); // half as much again of all damage to it
                 me.signal(head, magnet);
-            me.despawn(10_000);
+            }
+            me.despawn(20_000);
         }
     }
 
@@ -669,6 +699,14 @@ static if (isWotlk)
     @creature("npc_wrath_frost_bomb")
     struct FrostBomb { mixin TimedMachineHazard!(64_624, 64_626, 10_000, 30); }
 
+    /// No more than seventy-five flames burn at a time.
+    private bool tooManyFlames(ref CreatureContext me)
+    {
+        EntityRef[75] flames;
+        const seeds = me.creaturesNearby(fire, 120, flames[]);
+        return seeds + me.creaturesNearby(spread, 120, flames[]) >= flames.length;
+    }
+
     private void clearNearestFires(ref CreatureContext me, float radius)
     {
         EntityRef[30] flames;
@@ -720,7 +758,7 @@ static if (isWotlk)
             const here = me.location;
             import std.math : sqrt;
             const distance = sqrt(here.distanceSq2d(at));
-            if (distance < 3)
+            if (distance < 3 || tooManyFlames(me))
                 return;
             const portion = 3.5f / distance;
             at = Location(here.x + (at.x - here.x) * portion, here.y + (at.y - here.y) * portion, here.z);

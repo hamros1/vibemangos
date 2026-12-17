@@ -39,7 +39,8 @@ static if (isWotlk)
     @creature("boss_wrath_algalon_the_observer")
     struct Algalon
     {
-        enum Step : ubyte { strike, punch, stars, constellation, smash, bang, matter, fury, victory }
+        enum Step : ubyte { strike, punch, stars, constellation, smash, bang, matter, berserk, fury, resume, victory }
+        enum uint starCount = 4;
 
         /// He comes down to Azeroth.
         static immutable Beat[] arrival = [
@@ -109,7 +110,8 @@ static if (isWotlk)
             steps.every(Step.constellation, 24.seconds, 45.seconds);
             steps.every(Step.smash, 26.seconds);
             steps.every(Step.bang, 90.seconds);
-            steps.after(Step.fury, 360.seconds);
+            steps.after(Step.berserk, 360.seconds);
+            steps.after(Step.fury, 480.seconds);
         }
 
         void on(ref CreatureContext me, const ref Signal e)
@@ -148,11 +150,27 @@ static if (isWotlk)
             }
         }
 
-        private void spawnRing(ref CreatureContext me, uint entry, uint count, float radius)
+        /// Collapsing Stars in the places of those that are gone.
+        private void topUpStars(ref CreatureContext me)
+        {
+            EntityRef[] left;
+            foreach (body; stars)
+                if (me.alive(body))
+                    left ~= body;
+            stars = left;
+            if (stars.length >= starCount)
+                return;
+            me.sayText(33_245); // "The stars come to my aid!"
+            me.sayText(33_244); // "%s begins to Summon Collapsing Stars!"
+            spawnRing(me, star, starCount, 18, cast(uint) stars.length);
+        }
+
+        /// `count` of them round the planetarium, the first `there` of their places taken already.
+        private void spawnRing(ref CreatureContext me, uint entry, uint count, float radius, uint there = 0)
         {
             import std.math : cos, sin;
 
-            foreach (i; 0 .. count)
+            foreach (i; there .. count)
             {
                 Location at = planetarium;
                 const angle = 6.283185f * i / count;
@@ -190,17 +208,35 @@ static if (isWotlk)
             }
         }
 
+        /// Through his Big Bang and for three seconds after he does nothing else: what falls due waits for its end.
+        private bool holdsBack(Step step)
+        {
+            if (!steps.pending(Step.resume))
+                return false;
+            switch (step)
+            {
+            case Step.strike: steps.every(step, 1.seconds, 7.seconds); return true;
+            case Step.punch: steps.every(step, 1.seconds, 15.seconds); return true;
+            case Step.smash: steps.every(step, 1.seconds, 26.seconds); return true;
+            default: return false;
+            }
+        }
+
+        private void stand(ref CreatureContext me, bool still)
+        {
+            me.melee(on: !still);
+            me.combatMovement(on: !still);
+        }
+
         void on(ref CreatureContext me, Step step)
         {
+            if (holdsBack(step))
+                return;
             final switch (step)
             {
             case Step.strike: me.castSpell(quantum[mode]); break;
             case Step.punch: me.castSpell(phasePunch); break;
-            case Step.stars:
-                me.sayText(33_245); // "The stars come to my aid!"
-                me.sayText(33_244); // "%s begins to Summon Collapsing Stars!"
-                spawnRing(me, star, 4, 18);
-                break;
+            case Step.stars: topUpStars(me); break;
             case Step.constellation: spawnRing(me, constellation, 3, 25); break;
             case Step.smash:
                 me.sayText(34_500); // "%s begins to cast Cosmic Smash!"
@@ -210,10 +246,16 @@ static if (isWotlk)
                 me.sayText(33_269); // "Witness the fury of the cosmos!"
                 me.sayText(34_465); // "%s begins to cast Big Bang!"
                 me.castSelf(bang[mode]);
+                stand(me, still: true);
+                steps.after(Step.resume, 11.seconds); // (eight of them its cast)
                 break;
+            case Step.resume: stand(me, still: false); break;
             case Step.matter: spawnRing(me, darkMatter, 4, 17); break;
-            case Step.fury:
+            case Step.berserk:
                 me.sayText(34_001); // "You are out of time."
+                me.castSelf(47_008, triggered: true);
+                break;
+            case Step.fury:
                 me.castSelf(ascend, triggered: true);
                 break;
             case Step.victory:
@@ -239,6 +281,7 @@ static if (isWotlk)
         private void clearSky(ref CreatureContext me)
         {
             steps.clear();
+            stand(me, still: false);
             foreach (starRef; stars)
                 me.despawn(starRef);
             foreach (actor; actors)
@@ -298,7 +341,7 @@ static if (isWotlk)
                 me.despawn(1);
                 return;
             }
-            if (const nearby = me.creatureNearby(constellation, 5))
+            if (const nearby = constellationAbove(me))
             {
                 releasePlayers(me, []);
                 me.despawn(nearby);
@@ -316,6 +359,22 @@ static if (isWotlk)
         }
 
         void on(ref CreatureContext me, const ref Unsummoned e) { releasePlayers(me, []); }
+
+        /// A Living Constellation that has come down to within five yards of it, whatever is between them in height.
+        private EntityRef constellationAbove(ref CreatureContext me)
+        {
+            enum float reach = 5;
+
+            EntityRef[8] flying;
+            const here = me.location;
+            foreach (body; flying[0 .. me.creaturesNearby(constellation, 2 * reach, flying[])])
+            {
+                Location at;
+                if (me.locationOf(body, at) && at.distanceSq2d(here) <= reach * reach && at.z - here.z <= reach)
+                    return body;
+            }
+            return EntityRef.init;
+        }
 
         private void releasePlayers(ref CreatureContext me, const(EntityRef)[] staying)
         {
@@ -349,7 +408,7 @@ static if (isWotlk)
         enum Step : ubyte { barrage }
         Schedule!Step steps;
         void on(ref CreatureContext me, const ref Spawned e) { me.flying(on: true); }
-        void on(ref CreatureContext me, const ref EnteredCombat e) { steps.every(Step.barrage, 3.seconds, 4.seconds); }
+        void on(ref CreatureContext me, const ref EnteredCombat e) { steps.every(Step.barrage, 5.seconds, 5.seconds); }
         void on(ref CreatureContext me, Step step) { me.castSpell(65_799); }
         void on(ref CreatureContext me, const ref Reset e) { steps.clear(); }
     }

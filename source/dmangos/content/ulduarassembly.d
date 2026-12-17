@@ -149,7 +149,7 @@ static if (isWotlk)
 
     private mixin template CouncilMember(size_t index)
     {
-        enum Step : ubyte { primary, secondary, third, tendrilsEnd, berserk }
+        enum Step : ubyte { primary, secondary, third, tendrilsEnd, berserk, overloadEnd }
         Schedule!Step steps;
         EntityRef[] summons;
         ubyte empowered, mode;
@@ -173,7 +173,7 @@ static if (isWotlk)
         {
             static if (index == 0)
                 me.castSelf(highVoltage, triggered: true);
-            steps.after(Step.primary, 4.seconds);
+            steps.after(Step.primary, index == 1 ? between(me, 16_000, 18_000) : 4.seconds);
             static if (index != 0)
                 steps.after(Step.secondary, 11.seconds);
         }
@@ -251,9 +251,8 @@ static if (isWotlk)
             switch (step)
             {
             case Step.primary:
-                if (const target = me.selectTarget(Pick.random, PickFilter.player))
-                    dropRune(me, powerRune, target, 45_000);
-                steps.after(step, 26.seconds);
+                dropRune(me, powerRune, comrade(me), 37_000);
+                steps.after(step, between(me, 32_000, 40_000));
                 break;
             case Step.secondary:
                 me.castSelf(shieldOfRunes);
@@ -273,6 +272,20 @@ static if (isWotlk)
             default:
                 break;
             }
+        }
+
+        /// One of the council still standing, himself among them.
+        private EntityRef comrade(ref CreatureContext me)
+        {
+            EntityRef[3] standing;
+            size_t count;
+            foreach (entry; assemblyMembers)
+            {
+                const member = entry == me.self.entry ? me.self : me.creatureNearby(entry, 100);
+                if (me.alive(member))
+                    standing[count++] = member;
+            }
+            return count ? standing[me.random(cast(uint) count)] : me.self;
         }
 
         private void dropRune(ref CreatureContext me, uint entry, EntityRef target, uint ms)
@@ -295,8 +308,14 @@ static if (isWotlk)
                 me.sayText(34_004); // "%s begins to Overload!"
                 me.sayText(33_962); // "Stand still and stare into the light!"
                 me.castSelf(overload[mode]);
+                if (me.askDungeon(assemblySurvivors) > 1)
+                {
+                    me.deathPrevention(on: true); // (while it gathers, and another of them lives)
+                    steps.after(Step.overloadEnd, 500.msecs);
+                }
                 steps.after(step, 34.seconds);
                 break;
+            case Step.overloadEnd: me.deathPrevention(on: false); break;
             case Step.third:
                 if (empowered == 1)
                 {
@@ -361,6 +380,7 @@ static if (isWotlk)
             foreach (rune; summons)
                 me.despawn(rune);
             summons = null;
+            me.deathPrevention(on: false);
             empowered = 0;
             if (flying)
             {

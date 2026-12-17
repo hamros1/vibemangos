@@ -21,6 +21,7 @@ static if (isWotlk)
     private enum uint guardian = 33_388, watcher = 33_453, sentinel = 33_846, devouringFlame = 34_188;
     private enum uint fireball = 63_815, flameGround = 64_709, flameGroundLarge = 64_734;
     private enum uint wingBuffet = 62_666, firebolt = 62_669, fuseArmor = 64_821, fusedArmor = 64_774;
+    private enum uint[2] flameBuffet = [64_016, 64_023];
     private enum uint stun = 62_794, flameBreath = 63_317, flameBreathLarge = 64_021, berserk = 47_008;
     private immutable Location dragonHome = Location(587.073f, -203.205f, 441.237f);
     private immutable Location[3] engineersAt = [
@@ -254,7 +255,8 @@ static if (isWotlk)
     struct Razorscale
     {
         enum Phase : ubyte { idle, air, restrained, ground }
-        enum Step : ubyte { fireball, flame, reinforcements, breath, buffet, lift, fuse, firebolt, checkRaid, berserk }
+        enum Step : ubyte { fireball, flame, reinforcements, breath, buffet, lift, fuse, firebolt, checkRaid, berserk,
+            flameBuffet }
         Schedule!Step steps;
         Phase phase;
         bool largeRaid;
@@ -340,6 +342,7 @@ static if (isWotlk)
             steps.every(Step.firebolt, 3.seconds, 12.seconds);
             steps.every(Step.fuse, 15.seconds, 13.seconds);
             steps.every(Step.flame, 22.seconds, 12.seconds);
+            steps.every(Step.flameBuffet, 10.seconds, 8.seconds);
         }
 
         void on(ref CreatureContext me, Step step)
@@ -370,6 +373,7 @@ static if (isWotlk)
             case Step.buffet: me.castSelf(wingBuffet); break;
             case Step.lift: takeFlight(me); break;
             case Step.fuse: me.castSpell(fuseArmor, me.victim, triggered: true); break;
+            case Step.flameBuffet: me.castSelf(flameBuffet[largeRaid], triggered: true); break;
             case Step.firebolt: me.castSelf(firebolt, triggered: true); break;
             case Step.checkRaid:
                 EntityRef[1] nearby;
