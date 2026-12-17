@@ -26,7 +26,7 @@ static if (isWotlk)
     private immutable Location focus = Location(1103.69f, 1048.76f, 512.279f, 0);
 
     immutable SpellRule[] spellRules = [
-        SpellRule(50_758, pulsesOnCreature: true),
+        SpellRule(50_758, pulsesOnCreature: true), SpellRule(beamPulse, pulsesOnCreature: true),
         SpellRule(50_785, effectChances: [100, 0, 0], explicitTargetEffects: 1),
         SpellRule(62_136, explicitTargetEffects: 1),
         SpellRule(50_476, effectChances: [0, 0, 0]), SpellRule(50_495, effectChances: [0, 0, 0]),

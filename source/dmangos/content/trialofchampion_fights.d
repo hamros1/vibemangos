@@ -21,7 +21,8 @@ static if (isWotlk)
     private enum Tag burst = tag!"trial_of_the_champion.ghoul_burst";
 
     immutable SpellRule[] spellRules = [SpellRule(66_935, areaSeenFromCenter: true),
-        SpellRule(66_867, explicitTargetEffects: 1), SpellRule(ghoulExplode, explicitTargetEffects: 7)];
+        SpellRule(66_867, explicitTargetEffects: 1), SpellRule(ghoulExplode, explicitTargetEffects: 7),
+        SpellRule(67_761, pulsesOnCreature: true), SpellRule(63_784, pulsesOnCreature: true)];
 
     @creature("npc_wrath_trial_champion_jousting_mount")
     struct ChampionMount
@@ -385,10 +386,10 @@ static if (isWotlk)
     @creature("npc_wrath_the_black_knight")
     struct BlackKnight
     {
-        enum Step : ubyte { ice, plague, strike, respite, deathBite, mark, reform, explode, desecrate, army }
+        enum Step : ubyte { ice, plague, strike, respite, deathBite, mark, reform, explode, desecrate, advance }
         Schedule!Step steps;
-        EntityRef[] risen;
-        ubyte form, armyLeft;
+        EntityRef risen; // the herald
+        ubyte form;
         bool changing;
 
         void on(ref CreatureContext me, const ref Spawned e) { me.deathPrevention(on: true); }
@@ -398,17 +399,10 @@ static if (isWotlk)
             me.zoneCombat();
             me.signalDungeon(featHolds, hadWorse);
             // The herald who called him a rat is the first he raises.
-            raise(me, me.creatureNearby(arelas, 100) ? risenArelas : risenJaeren, 0);
-            rotate();
-        }
-
-        private void raise(ref CreatureContext me, uint entry, int aside)
-        {
             Location at = me.location;
-            at.x += aside;
             at.y += 7;
-            if (const ghoul = me.summon(entry, at, 0, me.victim))
-                risen ~= ghoul;
+            risen = me.summon(me.creatureNearby(arelas, 100) ? risenArelas : risenJaeren, at, 0, me.victim);
+            rotate();
         }
 
         private void rotate()
@@ -422,10 +416,10 @@ static if (isWotlk)
             }
             else if (form == 1)
             {
-                steps.every(Step.ice, 4.seconds, 9.seconds);
-                steps.every(Step.plague, 7.seconds, 12.seconds);
+                steps.every(Step.ice, 7.seconds, 9.seconds);
+                steps.every(Step.plague, 9.seconds, 12.seconds);
                 steps.every(Step.strike, 11.seconds, 13.seconds);
-                steps.every(Step.desecrate, 6.seconds);
+                steps.every(Step.desecrate, 6500.msecs, 6.seconds);
                 steps.every(Step.explode, 10.seconds, 12.seconds);
             }
             else
@@ -448,9 +442,11 @@ static if (isWotlk)
             me.melee(on: false);
             me.holdCombat(on: true);
             me.standState(StandState.dead);
-            foreach (ghoul; risen) // what is left of them goes with his form
-                if (me.alive(ghoul))
-                    me.signal(ghoul, burst);
+            EntityRef[16] army; // what is left of them goes with his form
+            foreach (ghoul; army[0 .. me.creaturesNearby(risenChampion, 60, army[])])
+                me.signal(ghoul, burst);
+            if (risen && me.alive(risen))
+                me.signal(risen, burst);
             steps.after(Step.reform, 3200.msecs);
         }
 
@@ -463,17 +459,20 @@ static if (isWotlk)
             me.sayText(form == 1 ? 35_771 : 35_772);
             me.display(form == 1 ? 29_846 : 21_300);
             me.unitFlags(guarded, set: false);
-            me.combatMovement(on: true);
-            me.melee(on: true);
+            if (form == 2)
+            {
+                me.combatMovement(on: true);
+                me.melee(on: true);
+            }
             me.standState(StandState.stand);
             me.zoneCombat();
             me.holdCombat(on: false);
             me.deathPrevention(on: form < 2);
             if (form == 1)
             {
+                // Army of the Dead: for six seconds, while he stands and channels it, Risen Champions
                 me.castSelf(67_761, triggered: true);
-                armyLeft = 8; // six seconds of it, one every 750 milliseconds
-                steps.every(Step.army, 750.msecs);
+                steps.after(Step.advance, 6200.msecs);
             }
             rotate();
         }
@@ -495,20 +494,17 @@ static if (isWotlk)
                     me.castSpell(67_823, target);
                 break;
             case Step.reform: reform(me); break;
-            case Step.desecrate: me.castSpell(67_778); break;
-            case Step.army:
-                raise(me, risenChampion, cast(int)me.random(15) - 7);
-                if (!--armyLeft)
-                    steps.cancel(Step.army);
+            case Step.advance:
+                me.combatMovement(on: true);
+                me.melee(on: true);
                 break;
+            case Step.desecrate: me.castSpell(67_778); break;
             case Step.explode:
-                foreach (ghoul; risen)
-                    if (me.alive(ghoul))
-                    {
-                        me.castSpell(ghoulExplode, ghoul);
-                        me.signal(ghoul, burst);
-                        break;
-                    }
+                if (const ghoul = me.creatureNearby(risenChampion, 50))
+                {
+                    me.castSpell(ghoulExplode, ghoul);
+                    me.signal(ghoul, burst);
+                }
                 break;
             }
         }
@@ -516,10 +512,12 @@ static if (isWotlk)
         private void clear(ref CreatureContext me)
         {
             steps.clear();
-            foreach (ghoul; risen)
-                if (ghoul)
-                    me.despawn(ghoul);
-            risen = null;
+            EntityRef[16] army;
+            foreach (ghoul; army[0 .. me.creaturesNearby(risenChampion, 100, army[])])
+                me.despawn(ghoul);
+            if (risen)
+                me.despawn(risen);
+            risen = EntityRef.init;
         }
 
         void on(ref CreatureContext me, const ref Reset e)
@@ -527,6 +525,8 @@ static if (isWotlk)
             clear(me);
             changing = false;
             form = 0;
+            me.combatMovement(on: true);
+            me.melee(on: true);
             me.deathPrevention(on: true);
             me.unitFlags(guarded, set: false);
             me.display(0);
@@ -545,6 +545,8 @@ static if (isWotlk)
         enum Step : ubyte { strike }
         Schedule!Step steps;
         bool bursting;
+
+        void on(ref CreatureContext me, const ref Spawned e) { me.zoneCombat(); }
 
         void on(ref CreatureContext me, const ref EnteredCombat e)
         {

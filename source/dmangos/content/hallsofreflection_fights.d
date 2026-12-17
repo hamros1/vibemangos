@@ -19,7 +19,8 @@ static if (isWotlk)
         SpellRule(70_145, areaSeenFromCenter: true),
         SpellRule(69_184, explicitTargetEffects: 3), SpellRule(70_399, explicitTargetEffects: 3),
         SpellRule(70_063, areaSeenFromCenter: true), SpellRule(69_784, explicitTargetEffects: 1),
-        SpellRule(70_224, explicitTargetEffects: 1),
+        SpellRule(70_224, explicitTargetEffects: 1), SpellRule(67_541, pulsesOnCreature: true),
+        SpellRule(69_780, pulsesOnCreature: true),
     ];
 
     @creature("npc_wrath_falric")

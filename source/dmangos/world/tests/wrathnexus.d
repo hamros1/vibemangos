@@ -44,9 +44,9 @@ static if (isWotlk)
 
         auto magus = pull(party, telestra);
         party.fallTo(magus, 3);
-        breakSplit(party, magus, difficulty ? 72 : 48);
+        breakSplit(party, magus, 48);
         if (difficulty)
-            breakSplit(party, magus, 23);
+            breakSplit(party, magus, 13);
         party.kill(magus);
         waitMask(party, difficulty ? 3 : 1);
 

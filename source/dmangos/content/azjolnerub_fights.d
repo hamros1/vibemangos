@@ -34,7 +34,8 @@ static if (isWotlk)
 
     immutable SpellRule[] spellRules = [SpellRule(enclosed, summonsWildCreature: true),
         SpellRule(poison, notifiesOnCreatureDeath: true), SpellRule(53_454, areaSeenFromCenter: true),
-        SpellRule(53_467, pulsesOnCreature: true), SpellRule(59_433, effectChances: [100, 100, 0])];
+        SpellRule(53_467, pulsesOnCreature: true), SpellRule(53_334, pulsesOnCreature: true),
+        SpellRule(59_433, effectChances: [100, 100, 0])];
 
     immutable VoiceRule[] voiceRules = [
         VoiceRule(krikthir, kill: [32_273, 32_274], death: [32_283]),
@@ -415,6 +416,7 @@ static if (isWotlk)
             if (e.point != 1)
                 return;
             climbing = false;
+            steps.cancel(Step.march);
             me.combatMovement(on: true);
             if (path < fallen)
                 steps.after(Step.march, 1.seconds);
@@ -463,10 +465,15 @@ static if (isWotlk)
                     steps.after(Step.march, 3.seconds);
                     break;
                 }
-                climbing = true;
-                me.sayText(29_852); // "%s moves up the tunnel!"
+                if (!climbing)
+                {
+                    climbing = true;
+                    ++path;
+                    me.sayText(29_852); // "%s moves up the tunnel!"
+                }
                 me.combatMovement(on: false);
-                me.moveNow(passage[path++], 1);
+                me.moveNow(passage[path - 1], 1);
+                steps.after(Step.march, 8.seconds); // (again, if webs or a blow stopped her)
                 break;
             case Step.attackers: sendAttackers(me); break;
             case Step.armor: me.castSpell(53_418); break;

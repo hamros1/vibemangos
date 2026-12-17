@@ -2,7 +2,7 @@
 -- client's Spell.dbc; the heroic version follows by itself, from SpellDifficulty.dbc), and Shill Dinger's and Jaz's in
 -- Blackrock Depths, which the older clients' worlds have. Safe to run twice.
 DELETE FROM creature_ai_event WHERE id IN (3688601, 3689101, 3689301, 3689302, 3689303, 2743101, 2743102, 2743103,
-    2992001, 2992002, 2939501);
+    2992001, 2992002, 2764103);
 INSERT INTO creature_ai_event (id, creature_def_id, event_type, event_flags, event_param_1, event_param_2,
     event_param_3, event_param_4, action_1_type, action_1_param_1, action_1_param_2, comment) VALUES
     (3688601, 36886, 9, 1030, 5, 30, 0, 0, 11, 69504, 1, 'Geist Ambusher - Leaping Face Maul, once'),
@@ -14,7 +14,8 @@ INSERT INTO creature_ai_event (id, creature_def_id, event_type, event_flags, eve
     (2743102, 27431, 0, 1031, 9000, 16000, 18000, 32000, 11, 49807, 0, 'Drakkari Commander - Whirlwind'),
     (2743103, 27431, 2, 1030, 20, 0, 0, 0, 11, 8269, 0, 'Drakkari Commander - Frenzy'),
     (2992001, 29920, 9, 1030, 5, 30, 0, 0, 11, 55652, 1, 'Ruins Dweller - Spring, once'),
-    (2992002, 29920, 0, 1031, 7000, 14000, 60000, 65000, 11, 55643, 1, 'Ruins Dweller - Regurgitate');
+    (2992002, 29920, 0, 1031, 7000, 14000, 60000, 65000, 11, 55643, 1, 'Ruins Dweller - Regurgitate'),
+    (2764103, 27641, 4, 0, 0, 0, 0, 0, 11, 50044, 0, 'Centrifuge Construct - Empowering Blows');
 DELETE FROM creature_rule WHERE kind = 'creature' AND owner = 26626 AND id = 3;
 INSERT INTO creature_rule (kind, owner, id, event, chance, flags, when_1, when_2, when_3, when_4, action, what_1,
     target) VALUES ('creature', 26626, 3, 0, 100, 6, 4000, 8000, 10000, 15000, 11, 50379, 5); -- Scourge Reanimator: Cripple

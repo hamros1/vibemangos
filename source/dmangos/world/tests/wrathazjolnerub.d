@@ -12,6 +12,7 @@ static if (isWotlk)
     import dmangos.world.objects.movement : Position;
     import dmangos.world.tests.realspelltests : haveRealData;
     import dmangos.world.tests.realscriptkit_raids : Scene, classMage, classPaladin, classPriest, spawnOf;
+    import std.format : format;
     import std.algorithm.searching : all, canFind;
 
     private enum uint azjol = 601, krikthir = 28_684, hadronox = 28_921, anubarak = 29_120;
@@ -65,8 +66,8 @@ static if (isWotlk)
         assert(party.runUntil(() => party.doorOpen(192_395), 3.seconds), "Krik'thir's gate did not open");
 
         auto spider = party.the(hadronox);
+        assert(party.all(crusher).length == 1, format!"%s Crushers guard the doors"(party.all(crusher).length));
         party.moveHeroes(crusherPost);
-        assert(party.runUntil(() => party.all(crusher).length == 1, 5.seconds), "no Crusher guards the doors");
         party.engage(party.the(crusher));
         assert(party.runUntil(() => party.all(crusher).length == 3, 5.seconds), "the other two packs did not come");
         party.pressing = false;

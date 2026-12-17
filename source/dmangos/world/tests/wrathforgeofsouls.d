@@ -53,6 +53,7 @@ static if (isWotlk)
         party.engage(souls);
         party.fallTo(souls, 2);
         assert(party.runUntil(() => party.cast_(69_051, souls.guid), 19.seconds), party.seen());
+        assert(party.runUntil(() => party.find(36_595) !is null, 45.seconds), "Unleash Souls unleashed none");
         party.hurtTo(souls, 90);
         assert(party.runUntil(() => party.cast_(69_034, souls.guid), 4.seconds), party.seen());
         const beam = difficulty ? 70_324 : 68_873;
