@@ -1219,7 +1219,8 @@ private int launchSpline(Creature creature, MotionWorld world, const(Vector3)[] 
         angle = wrapAngle(facing);
     }
     const velocity = !isNaN(speed) ? speed : swimming ? creature.speeds[MoveType.swim] : creature.pace(walk);
-    if (!(velocity > 0) || creature.immobilized)
+    const turns = !isNaN(facing) && points.length == 2 && points[0] == points[1]; // (on the spot: the rooted may)
+    if (!(velocity > 0) || (turns ? creature.heldStill : creature.immobilized))
         return 0; // it cannot move (rooted or stunned)
     creature.leavePlatform(world);
     auto move = &creature.movement;

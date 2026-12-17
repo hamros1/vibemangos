@@ -1077,7 +1077,15 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
     {
         import dmangos.world.spells.auras : AuraType;
 
-        return scriptRooted || seated || auras.has(AuraType.modRoot) || auras.has(AuraType.modStun);
+        return scriptRooted || heldStill || auras.has(AuraType.modRoot);
+    }
+
+    /// Stunned or in a vehicle's seat: it does not even turn, as a rooted one may.
+    @property bool heldStill() const
+    {
+        import dmangos.world.spells.auras : AuraType;
+
+        return seated || auras.has(AuraType.modStun);
     }
 
     private static bool flightAuraOf(const Aura aura)
