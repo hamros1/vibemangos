@@ -447,6 +447,14 @@ ActionResult setAuraValue(Map map, EntityRef who, uint spell, int value)
     return ActionResult.ok;
 }
 
+/// What the aura of `spell` on `who` keeps for its script (`SpellContext.auraValue`); 0 if nothing.
+int auraValue(Map map, EntityRef who, uint spell)
+{
+    auto auras = map is null ? null : map.unit(who.guid).auraSet;
+    const aura = auras is null ? null : auras.find(spell);
+    return aura is null ? 0 : aura.scriptValue;
+}
+
 /// A unit's own model; 0 if it is not here.
 uint nativeDisplay(Map map, EntityRef who)
 {
@@ -917,6 +925,11 @@ mixin template SpellScriptActions()
     ActionResult hostSetAuraValue(EntityRef who, uint spell, int value)
     {
         return dmangos.world.spells.scriptactions.setAuraValue(scriptWorld(), who, spell, value);
+    }
+
+    int hostAuraValue(EntityRef who, uint spell)
+    {
+        return dmangos.world.spells.scriptactions.auraValue(scriptWorld(), who, spell);
     }
 
     uint hostMaxHealth(EntityRef who)

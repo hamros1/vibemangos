@@ -105,14 +105,64 @@ static if (isWotlk)
         auto fire = raid.the(dreadscale);
         assert(raid.runUntil(() => raid.cast_(66_845, acid.guid) && raid.cast_(66_845, fire.guid), 62.seconds), raid.seen());
         assert(raid.runUntil(() => raid.cast_(66_947, acid.guid) && raid.cast_(66_947, fire.guid), 7.seconds));
-        raid.kill(acid);
-        assert(raid.cast_(68_335, fire.guid), "the other worm did not enrage");
         raid.kill(fire);
+        assert(raid.cast_(68_335, acid.guid), "the other worm did not enrage");
+        sufferToxin(raid, mode);
+        raid.kill(acid);
         assert(raid.runUntil(() => raid.find(icehowl) !is null, 11.seconds));
         boss = raid.the(icehowl);
-        assert(raid.runUntil(() => raid.cast_(66_734, boss.guid), 58.seconds), raid.seen());
+        meetCharge(raid, boss, mode);
         raid.kill(boss);
         awaitRound(raid, 1, 1);
+    }
+
+    /// Acidmaw's Paralytic Toxin takes a tenth more of its victim's speed with each tick, till there is none left.
+    private void sufferToxin(Scene raid, ubyte mode)
+    {
+        import std.math : abs;
+
+        enum uint paralysis = 66_830, bile = 66_869;
+        const toxin = [66_823u, 67_618, 67_619, 67_620][mode];
+        foreach (k; 0 .. raid.heroes.length) // (an older one gone, and what is left of Dreadscale's bile: it cures)
+            foreach (old; [toxin, bile])
+                if (auto coat = raid.hero(k).auras.find(old))
+                    raid.heroes[k].session.character.auras.removeAura(coat);
+        size_t sick = size_t.max;
+        assert(raid.runUntil(() {
+            foreach (k; 0 .. raid.heroes.length)
+                if (raid.hero(k).auras.find(toxin) !is null)
+                    sick = k;
+            return sick != size_t.max;
+        }, 50.seconds), "Acidmaw poisoned nobody. " ~ raid.seen());
+        auto slow = raid.hero(sick).auras.find(toxin);
+        const first = abs(slow.amount[0]);
+        assert(first < 30, "the toxin began with too much of its slow");
+        assert(raid.hero(sick).auras.find(paralysis) is null, "the toxin paralysed at once");
+        raid.run(4200.msecs);
+        assert(abs(slow.amount[0]) == first + 20, format!"two ticks took the slow from %s to %s"(first, slow.amount[0]));
+        assert(raid.runUntil(() => raid.hero(sick).auras.find(paralysis) !is null, 17.seconds),
+            "the toxin never paralysed its victim");
+        assert(abs(slow.amount[0]) == 100);
+    }
+
+    /// Icehowl charges the way he glared, to the wall: those in his way are trampled and he rages (10-man here: all of
+    /// them step aside, and the wall dazes him).
+    private void meetCharge(Scene raid, Creature boss, ubyte mode)
+    {
+        const rage = [66_759u, 67_657, 67_658, 67_659][mode];
+        const crash = [66_683u, 67_660, 67_661, 67_662][mode];
+        assert(raid.runUntil(() => raid.cast_(crash, boss.guid), 58.seconds), "Icehowl never leapt. " ~ raid.seen());
+        Position way = arena;
+        way.x += 18; // (in earshot of his glare)
+        raid.moveHeroes(way);
+        assert(raid.runUntil(() => raid.said(35_675), 5.seconds), "Icehowl never glared. " ~ raid.seen());
+        way.x -= 38;
+        if (mode == 0)
+            raid.moveHeroes(way);
+        const daze = 66_758;
+        assert(raid.runUntil(() => raid.cast_(mode ? rage : daze, boss.guid), 14.seconds), raid.seen());
+        assert(raid.cast_(66_734, boss.guid) == (mode != 0) && !raid.cast_(mode ? daze : rage, boss.guid), raid.seen());
+        assert(Scene.distance(boss.position, arena) > 38, "the charge stopped short of the wall");
     }
 
     private void defeatJaraxxus(Scene raid, uint announcer, ubyte mode)
@@ -152,6 +202,17 @@ static if (isWotlk)
             auto gateway = raid.the(portal);
             raid.kill(gateway);
             assert(!gateway.alive, "heroic Nether Portal was unattackable");
+            const kiss = [66_334u, 67_905, 67_906, 67_907][mode]; // (three of the four have mana)
+            uint kissed()
+            {
+                uint count;
+                foreach (k; 0 .. raid.heroes.length)
+                    count += raid.hero(k).auras.find(kiss) !is null;
+                return count;
+            }
+            assert(raid.runUntil(() => kissed() != 0, 20.seconds), "the Mistress kissed nobody");
+            assert(kissed() == (mode & 1 ? 3 : 2), format!"%s were kissed at once"(kissed()));
+            assert(raid.hero(0).auras.find(kiss) is null, "the Mistress kissed a warrior");
         }
         assert(raid.runUntil(() => raid.cast_(inferno[mode], demon.guid), 57.seconds),
             "an uncleared Incinerate Flesh did not trigger Burning Inferno");
@@ -217,6 +278,9 @@ static if (isWotlk)
         raid.engage(boss);
         raid.fallTo(boss, 3);
         assert(raid.runUntil(() => raid.all(sphere).length == 6, 3.seconds), "Anub'arak did not create its six frost spheres");
+        foreach (one; raid.all(sphere))
+            foreach (other; raid.all(sphere))
+                assert(one is other || Scene.distance(one.position, other.position) > 20, "the spheres hang together");
         auto ice = raid.the(sphere);
         raid.kill(ice);
         assert(raid.runUntil(() => raid.cast_(65_882, ice.guid), 3.seconds), "a shot-down sphere left no permafrost");
@@ -264,6 +328,9 @@ static if (isWotlk)
         raid.moveHeroes(ice.position);
         assert(raid.runUntil(() => raid.cast_(submerged, boss.guid) && raid.find(pursuer), 85.seconds),
             "Anub'arak did not submerge and send a pursuing spike");
+        raid.forget();
+        assert(raid.runUntil(() => raid.cast_(cold[3], boss.guid), 24.seconds) && !raid.cast_(emerged, boss.guid),
+            "Penetrating Cold stopped while he was under the ground");
         assert(raid.runUntil(() => raid.map.findObject(ice.guid) is null && raid.find(scarab), 18.seconds),
             "the pursuing spike did not break on permafrost or the scarabs did not arrive");
         assert(raid.runUntil(() => raid.cast_(emerged, boss.guid), 70.seconds), "Anub'arak did not resurface");

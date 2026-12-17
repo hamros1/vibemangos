@@ -316,9 +316,12 @@ static if (isWotlk)
             // Each tick slows by a tenth more; when nothing is left of the victim's speed it is paralysed.
             if (e.effect != 1)
                 return;
-            const slow = s.auraAmount(e.target, s.spellId, 0) - 10;
-            s.setAuraAmount(e.target, s.spellId, 0, slow > -100 ? slow : -100);
-            if (slow <= -100 && !s.hasAura(e.target, paralysis))
+            enum int bySpell = 10, perTick = 10, all = 100;
+            const grown = s.auraValue(e.target, s.spellId) + perTick; // (another bite leaves him no faster)
+            const slow = bySpell + grown < all ? bySpell + grown : all;
+            s.setAuraValue(e.target, s.spellId, grown);
+            s.setAuraAmount(e.target, s.spellId, 0, -slow);
+            if (slow == all && !s.hasAura(e.target, paralysis))
                 s.castSpell(e.target, paralysis, e.target);
         }
 

@@ -1627,6 +1627,7 @@ interface SpellHost
     ActionResult hostCastHighestRank(EntityRef who, uint firstRank, bool resetCooldown);
     ActionResult hostSetHealth(EntityRef who, uint health);
     ActionResult hostSetAuraValue(EntityRef who, uint spell, int value);
+    int hostAuraValue(EntityRef who, uint spell);
     EntityRef hostVictimOf(EntityRef creature);
     ActionResult hostKnockBack(EntityRef who, float angle, float speed, float vertical);
     ActionResult hostTurn(EntityRef who, float by);
@@ -2032,6 +2033,8 @@ struct SpellContext
     /// The aura of `spell` on `who` keeps `value` for the spell's script, given back by `AuraEnded.value` (not
     /// saved: an aura of seconds; Enfeeble's health before it).
     ActionResult setAuraValue(EntityRef who, uint spell, int value) { return host.hostSetAuraValue(who, spell, value); }
+    /// ditto: what it keeps, through a new cast of the spell on `who` as well; 0 if nothing.
+    int auraValue(EntityRef who, uint spell) { return host.hostAuraValue(who, spell); }
 
     /// `who`, a player, is thrown along `angle` (radians), `speed` yards a second and `vertical` up (Gruul's Ground
     /// Slam: each its own way); `notAllowed` for any other.
