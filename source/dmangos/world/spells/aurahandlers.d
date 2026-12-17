@@ -1532,7 +1532,7 @@ package(dmangos.world):
     void handleCancelAura(const ClientCancelAura request)
     {
         if (auto aura = me.state.auras.find(request.spell))
-            if (aura.positive && !(aura.spell.attributes & spellAttrNoAuraCancel))
+            if (mayCancel(aura))
             {
                 import dmangos.scripting.api : AuraCancelling, CastRefusal, EntityRef;
                 import dmangos.world.spells.classspells : ofFamily, SpellFamily;
@@ -1559,8 +1559,7 @@ package(dmangos.world):
         {
             Aura[] growths;
             foreach (aura; me.state.auras.list)
-                if (aura.has(AuraType.modScale) && aura.positive && !aura.spell.isPassive
-                        && !(aura.spell.attributes & spellAttrNoAuraCancel))
+                if (aura.has(AuraType.modScale) && mayCancel(aura))
                     growths ~= aura;
             foreach (aura; growths)
                 removeAura(aura);

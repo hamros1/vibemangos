@@ -151,22 +151,27 @@ final class Reputations
     {
         import std.algorithm.comparison : max;
 
-        // The auras' share (`MOD_REPUTATION_GAIN`: Diplomacy; for kills `MOD_FACTION_REPUTATION_GAIN` by faction), up for
-        // a gain and down for a loss (CMaNGOS's `Player::CalculateReputationGain`).
+        import std.math : lround;
+        // The auras' share (`MOD_REPUTATION_GAIN`: Diplomacy; for kills `MOD_FACTION_REPUTATION_GAIN` by faction) and
+        // the cut for low levels are of gains only: the tooltips speak of "reputation gains", and a loss on Classic is
+        // the plain amount (measured by VMaNGOS).
         import dmangos.world.spells.ids : AuraType;
 
-        float bonus = me.state.auras.total(AuraType.modReputationGain);
-        if (source == ReputationSource.kill)
-            bonus += me.state.auras.totalByMisc(AuraType.modFactionReputationGain, cast(int) faction);
-        float percent = 100 + (rep > 0 ? bonus : -bonus);
+        float percent = 100;
+        if (rep > 0)
+        {
+            percent += me.state.auras.total(AuraType.modReputationGain);
+            if (source == ReputationSource.kill)
+                percent += me.state.auras.totalByMisc(AuraType.modFactionReputationGain, cast(int) faction);
+        }
         const current = me.state.level;
-        if (level > 0)
+        if (level > 0 && rep > 0)
         {
             // A grey kill: a fifth (Wowpedia "Reputation": "Grey mobs used to give 20% of the normal reputation
             // until the release of Patch 3.0.8").
             if (source == ReputationSource.kill && isGray(current, level))
                 percent *= env.settings.rateReputationLowLevelKill;
-            else if (source == ReputationSource.quest && rep > 0 && current > level + 5)
+            else if (source == ReputationSource.quest && current > level + 5)
                 percent *= max(env.settings.rateReputationLowLevelQuest, 1.0f - 0.2f * (current - (level + 5)));
         }
         if (percent <= 0)
@@ -178,7 +183,8 @@ final class Reputations
                 return 0;
             percent *= rate;
         }
-        return cast(int)(env.settings.rateReputationGain * rep * percent / 100.0f);
+        // To the nearest: Diplomacy makes 8 of 7 (TrinityCore issue 16213, measured on retail).
+        return cast(int) lround(env.settings.rateReputationGain * rep * percent / 100.0f);
     }
 
     static if (isWotlk)
@@ -209,6 +215,7 @@ final class Reputations
     /// ditto, by the creature's entry and level (a kill on another node)
     package(dmangos.world) void rewardKillReputation(uint creatureEntry, uint level, float rate)
     {
+        import std.math : lround;
         import dmangos.world.data.clientdata : Team;
 
         const onKill = creatureEntry in env.worldData.onKillReputation;
@@ -224,7 +231,7 @@ final class Reputations
             if (!onKill.faction[i] || (onKill.teamDependent && team != (i == 0 ? Team.alliance : Team.horde)))
                 continue;
             const faction = championed ? championed : onKill.faction[i];
-            const amount = cast(int)(reputationGain(ReputationSource.kill, onKill.value[i], faction, level) * rate);
+            const amount = cast(int) lround(reputationGain(ReputationSource.kill, onKill.value[i], faction, level) * rate);
             const entry = env.clientData.factions.lookup(faction);
             if (entry is null || me.state.reputation.rankWith(entry) > onKill.maxStanding[i])
                 continue;

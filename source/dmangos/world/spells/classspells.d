@@ -1052,7 +1052,7 @@ final class ClassRules
                 if (const jump = env.worldData.spells.spell(deathGripJump))
                 {
                     if (!target.fighter.immune.toMechanic(6)) // (gripped: a boss is taunted, not pulled)
-                        target.creature.ai.chargeAt(jump, me.map.unit(me.state.guid));
+                        target.creature.ai.chargeAt(jump, me.map.unit(me.state.guid), gripping: true);
                     castCustom(deathGripTaunt, target.combatGuid); // "forcing the enemy to attack the death knight"
                 }
             return true;

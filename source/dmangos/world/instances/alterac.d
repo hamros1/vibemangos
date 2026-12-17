@@ -604,9 +604,14 @@ private:
         {
             const defenders = cast(ubyte)(eventGraveDefenders + n);
             if (node.state == stateHeld)
+            {
+                foreach (ubyte kind; 0 .. 4) // (the other side's still standing)
+                    copy.despawnPair(defenders, cast(ubyte)((1 - node.owner) * 4 + kind));
                 copy.spawnEvent(defenders, defendersOf(node.owner), Yes.spawn);
+            }
             else if (node.previousOwner != ownerNeutral)
-                copy.spawnEvent(defenders, defendersOf(node.previousOwner), No.spawn);
+                // Assaulted: the living fight on until killed or the graveyard changes hands; none come again.
+                copy.stopEvent(defenders, defendersOf(node.previousOwner));
         }
         copy.spawnEvent(n, eventOf(node.owner, node.state), Yes.spawn);
     }

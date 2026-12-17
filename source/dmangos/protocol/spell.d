@@ -56,11 +56,12 @@ Packet castResultPacket(uint spell, SpellCastResult result, const SpellInfo* inf
         }
         else if (missingReagent && result == SpellCastResult.reagents)
             w.put(missingReagent); // the one lacking (the 3.3.5a client names it: `Spell_C_HaveSpellReagents`)
-        else if (isWotlk && result == SpellCastResult.needMoreItems)
+        else if (isTbc && missingReagent && result == SpellCastResult.needMoreItems)
         {
-            enum uint used = 5; // (prospecting's and milling's)
-            w.put(missingReagent); // the item, and how many it takes (AzerothCore; the 3.3.5a client reads both)
-            w.put(used);
+            // what to prospect or mill, and how many it takes (the 3.3.5a client's `Spell_C_SpellFailed`: the item,
+            // then the count)
+            w.put(missingReagent);
+            w.put(5u);
         }
         else if (info !is null && result == SpellCastResult.reagents)
         {
@@ -87,6 +88,13 @@ Packet castResultPacket(uint spell, SpellCastResult result, const SpellInfo* inf
                     }
     }
     return Packet(Opcode.SMSG_CAST_RESULT, w.data.dup);
+}
+
+static if (isWotlk)
+unittest
+{
+    assert(castResultPacket(31_252, SpellCastResult.needMoreItems, null, 3, 2770).body_
+        == [3, 0x14, 0x7A, 0, 0, 0x37, 0xD2, 0x0A, 0, 0, 5, 0, 0, 0]);
 }
 
 /// A pet's cast refused, to its owner: `castResultPacket`'s, or 2.4.3's `SMSG_PET_CAST_FAILED` (the same without the

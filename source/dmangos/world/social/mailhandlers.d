@@ -319,6 +319,9 @@ package(dmangos.world):
         auto mail = deliveredMail(request.id);
         if (mail is null || fromPlayerToSelfFound(*mail))
             return sendMailResult(request.id, MailAction.moneyTaken, MailError.internalError);
+        if (ulong(me.state.money.amount) + mail.money > Copper.max.amount) // the purse cannot hold it: it stays in the letter
+            return isTbc ? sendMailResult(request.id, MailAction.moneyTaken, MailError.equipError, InventoryResult.tooMuchGold)
+                : sendMailResult(request.id, MailAction.moneyTaken, MailError.internalError);
         sendMailResult(request.id, MailAction.moneyTaken, MailError.ok);
         me.state.receive(Copper(mail.money));
         mail.money = 0;
@@ -495,7 +498,9 @@ package(dmangos.world):
         const now = env.unixTime;
         bool unread;
         foreach (ref m; env.worldDatabase.loadMail(me.state.lowGuid))
-            if (m.deliverTime <= now && !(m.checked & mailRead))
+            if (m.deliverTime > now)
+                postOffice.awaitMail(me.state.lowGuid, m.deliverTime); // (it was sent while the player was away)
+            else if (!(m.checked & mailRead))
                 unread = true;
         me.deliver(queryNextMailTime(unread));
     }

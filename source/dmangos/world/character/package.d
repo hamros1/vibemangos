@@ -116,7 +116,7 @@ import dmangos.scripting.registry : ScriptRuntime;
 import dmangos.world.character.achievements : AchievementHolder, Achievements, CriteriaType;
 import dmangos.world.character.durability : Durability;
 import dmangos.world.character.corpse : Corpse;
-import dmangos.world.character.inventory : Inventory;
+import dmangos.world.character.inventory : Inventory, InventoryResult;
 import dmangos.world.character.records : SavedRecords;
 import dmangos.world.character.spellbook : Spellbook;
 import dmangos.world.cluster.hooks : ClusterHooks;
@@ -308,6 +308,12 @@ final class Character : OnlinePlayer, Looter, BattlegroundParticipant, Achieveme
     }
 
     /// ditto
+    bool mayHoldMore(uint item)
+    {
+        return looting.lootItemFits(item, 1, sendError: false) != InventoryResult.cantCarryMoreOfThis;
+    }
+
+    /// ditto
     bool mayNeedItem(uint item)
     {
         return looting.mayNeedItem(item);
@@ -426,18 +432,18 @@ final class Character : OnlinePlayer, Looter, BattlegroundParticipant, Achieveme
             () => env.settings.classicChanges.ridingSkillMountSpeed
                 ? ridingSkillFloor(state.skillValue(ridingSkill)[0]) : [0, 0]);
         procs = new Procs(this, context);
-        itemUse = new ItemUse(this, context);
+        itemUse = new ItemUse(this, context, (entry) { gmActions.giveItem(entry, 1, Yes.received, No.created); });
         durability = new Durability(this);
-        explorer = new Explorer(this, context, context, groups, () => auras.updateAreaSpells(&npcs.conditionMet));
+        explorer = new Explorer(this, context, context, groups, contacts, () => auras.updateAreaSpells(&npcs.conditionMet));
         grouping = new Grouping(this, context, groups, players, env, dungeons);
         death = new Death(this, context, dungeons, env, groups, ids, maps);
         looting = new Looting(this, cluster, context, deadCreatures, env, groups, maps, players);
         gmSession = new GmSession(this, env);
-        movement = new PlayerMovement(this, env, fleet, groups);
+        movement = new PlayerMovement(this, env, fleet, groups, trading);
         settings = new ClientSettings(this, env);
         queries = new Queries(this, env, players);
         tickets = new Tickets(this, context, env, ticketDesk);
-        chat = new Chat(this, cluster, context, env, groups, players);
+        chat = new Chat(this, cluster, context, env, groups, players, contacts, crowdControl);
         asGmTarget = new GmTargets(this, cluster, context, players);
         gmActions = new GmActions(this, context, env, groups, talents);
         spellbook = new Spellbook(this, () => state, env, ids, () => flushPlayerChanges());
@@ -452,9 +458,10 @@ final class Character : OnlinePlayer, Looter, BattlegroundParticipant, Achieveme
         guild.arena = arenaTeams;
         static if (isWotlk)
             calendarBook = new typeof(calendarBook)(this, context, env, context, context.postOffice, context.guilds);
-        bags = new Bags(this, cluster, context, env, honor, guildBank);
+        bags = new Bags(this, cluster, context, env, honor, guildBank, (entry) { quests.boughtItem = entry; });
         physicalClasses = new PhysicalClasses(this, env);
-        spells = new Spells(this, cluster, context, deadCreatures, env, fleet, groups, ids, players, remoteSpells, scripting, scripts);
+        spells = new Spells(this, cluster, context, deadCreatures, env, fleet, groups, ids, players, remoteSpells, scripting, scripts,
+            professions);
         petAuras = new PetAuras(this, env);
         pets = new Pets(this, cluster, context, env, fleet, groups, ids, players, remoteSpells);
         scriptHooks = new ScriptHooks(this, context, env, players, remoteSpells, scripting, scripts);
@@ -699,10 +706,13 @@ final class Character : OnlinePlayer, Looter, BattlegroundParticipant, Achieveme
         melee.takeBlow(attacker, damage, blow);
         if (damage && state !is null && state.alive) // a hold the damage breaks (a fear, a root)
         {
-            import dmangos.world.combat.unit : brokenByDamage;
+            import dmangos.world.combat.unit : brokenByDamage, tellBroken;
 
             foreach (aura; brokenByDamage(state.auras, blow, map.random, damage, unit))
+            {
+                tellBroken(unit, attacker, aura, blow);
                 auras.removeAura(aura);
+            }
             classRules.seedStruck(damage); // (2.4.3's Seed of Corruption on a player)
         }
         if (damage && state !is null && state.alive) // a cast under way pushed back, a channel cut short

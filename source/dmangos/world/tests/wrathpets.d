@@ -300,6 +300,7 @@ unittest
     me.pets.takeCharm(prey, null, possess: false);
     assert(me.pets.ownPet is prey, "not held");
     me.pets.endCharm();
+    scene.run(1.seconds);
     assert(me.pets.ownPet !is null && me.pets.ownPet.template_.entry == imp, "the imp did not come back");
 
     enum uint deathGrip = 49_560, roots = 53_308, trainingDummy = 31_146;
@@ -309,7 +310,8 @@ unittest
         const at = Position(arena.x + 20, arena.y, arena.z);
         auto pulled = knight.summon(entry, at);
         knight.run(1.seconds);
-        knight.castTriggered(0, roots, pulled.guid); // (taunted, it would walk up by itself)
+        if (entry == trainingDummy) // (taunted, it would walk up by itself)
+            knight.castTriggered(0, roots, pulled.guid);
         knight.castTriggered(0, deathGrip, pulled.guid);
         knight.run(2.seconds);
         const moved = Scene.distance(pulled.position, at) > 5;

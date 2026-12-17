@@ -896,7 +896,7 @@ private void flaggedCreatureAttacked(UnitRef attacker, Creature pet, Map map)
     import dmangos.world.core.defines : UnitFlags;
     import dmangos.world.objects.updatefields : UNIT_FIELD_FLAGS;
     import dmangos.world.events.halaa : HalaaState;
-    import dmangos.clientversion : isTbc, isWotlk;
+    import dmangos.clientversion : isTbc;
 
     const owner = pet.petOwner;
     const halaaGarrison = isTbc && HalaaState.followsCreature(pet.spawn.guid);
@@ -977,7 +977,10 @@ private void creatureDamaged(UnitRef attacker, UnitRef victim, uint damage, cons
     if (damage == 0)
         return;
     foreach (aura; brokenByDamage(creature.auras, blow, map.random, damage, victim))
+    {
+        tellBroken(victim, attacker, aura, blow);
         creature.loseAura(aura);
+    }
     // A blow of its school uses a charge of what adds to the damage it takes (Hemorrhage: "30 charges"); what any
     // damage ends ends (`AuraInterruptFlags` damage: Wyvern Sting's "Any damage will cancel the effect", Sap).
     {
@@ -986,7 +989,10 @@ private void creatureDamaged(UnitRef attacker, UnitRef victim, uint damage, cons
 
         foreach (aura; creature.auras.interruptedBy(AuraInterrupt.damage))
             if (creature.auras.list.canFind!(a => a is aura))
+            {
+                tellBroken(victim, attacker, aura, blow);
                 creature.loseAura(aura);
+            }
         static if (isTbc) // a player's Seed of Corruption, its damage counted
             foreach (aura; creature.auras.list.dup)
                 if (seedBurstOf(aura.spell.id))
@@ -1042,12 +1048,7 @@ private void creatureDamaged(UnitRef attacker, UnitRef victim, uint damage, cons
         // A pet: dead for its owner to revive (or to summon again).
         map.creatureDeath(creature);
         if (auto owner = cast(Character) map.find(creature.petOwner))
-        {
-            import dmangos.world.spells.glyphs : shadowfiendFell;
-
-            shadowfiendFell(owner, creature.template_.entry);
             owner.pets.ownDied();
-        }
         return;
     }
     if (credited !is null)
@@ -1121,6 +1122,23 @@ Aura[] brokenByDamage(R)(ref AuraSet auras, const Blow blow, ref R random, uint 
             broken ~= aura;
     }
     return broken;
+}
+
+/// 3.3.5a: the combat log tells that `attacker`'s `blow` broke the hold `aura` on `victim` (`SMSG_SPELLBREAKLOG`).
+void tellBroken(UnitRef victim, UnitRef attacker, const Aura aura, const Blow blow)
+{
+    static if (isWotlk)
+    {
+        import dmangos.protocol.combat : breakLog;
+        import dmangos.world.spells.auras : AuraType;
+        import dmangos.world.spells.caster : Caster;
+
+        if (!attacker || aura.positive || !(aura.has(AuraType.modStun) || aura.has(AuraType.modRoot)
+                || aura.has(AuraType.modFear) || aura.has(AuraType.modConfuse)))
+            return;
+        Caster(victim).sendAround(breakLog(victim.combatGuid, attacker.combatGuid, [aura.spell.id],
+            blow.by is null ? 0 : blow.by.id));
+    }
 }
 
 /**

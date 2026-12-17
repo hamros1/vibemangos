@@ -313,6 +313,31 @@ final class Guardians
         return g;
     }
 
+    /// The totem (its guid) that called forth the elemental `entry`, if it stands: it stays by it, not by the shaman.
+    package(dmangos.world) ulong elementalsTotem(uint entry)
+    {
+        enum uint earthElemental = 15_352, fireElemental = 15_438, earthTotem = 15_430, fireTotem = 15_439;
+        if (entry != earthElemental && entry != fireElemental)
+            return 0;
+        foreach (totem; me.pets.ownTotems())
+            if (totem.template_.entry == (entry == earthElemental ? earthTotem : fireTotem))
+                return totem.guid;
+        return 0;
+    }
+
+    /// 2.4.3: "This pet will now leash back to its totem when pulled beyond 50 yards away" (patch 2.4.3's Earth and Fire
+    /// Elemental Totem).
+    package void leashElementals()
+    {
+        enum float leash = 50;
+        static if (isTbc)
+            foreach (g; ownGuardians())
+                if (g.ai !is null && g.ai.inCombat)
+                    if (auto totem = cast(Creature) me.map.findObject(elementalsTotem(g.template_.entry)))
+                        if (totem.position.distanceSq(g.position) > leash ^^ 2)
+                            g.ai.evadeWithLinked();
+    }
+
     /// The ghoul that Raise Ally's `spell` makes of a dead ally at `at`, at this Death Knight's level; null if none.
     package Creature risenAlly(const(SpellInfo)* spell, Position at)
     {

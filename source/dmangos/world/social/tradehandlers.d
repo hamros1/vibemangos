@@ -21,7 +21,7 @@ import dmangos.world.social.chatstyle : redSystemLine;
 
 import dmangos.protocol.packet : ClientGuid;
 
-import dmangos.protocol.trade : ClientClearTradeItem, ClientSetTradeGold, ClientSetTradeItem;
+import dmangos.protocol.trade : ClientAcceptTrade, ClientClearTradeItem, ClientSetTradeGold, ClientSetTradeItem;
 
 import dmangos.world.core.money : Copper;
 import dmangos.clientversion : isTbc, isWotlk;
@@ -71,6 +71,8 @@ final class TradeSide
     uint spell;             /// cast at the other's "will not be traded" item when the trade goes through; 0: none
     ulong spellItem;        /// ... from this item of the caster's (a scroll); 0: none
     uint spellItemEntry;    /// ... its entry
+    uint changesAsked = 1;  /// how often its client asked to change it, as that client counts
+    uint offerVersion = 1;  /// how often it changed: the other side accepts the offer of this number only
 }
 
 /// See the module documentation.
@@ -197,12 +199,14 @@ package(dmangos.world):
                             EnchantmentSlot.socket0 + g);
             }
         // the spell to be cast on the non-traded slot's item
-        me.deliver(tradeStatusExtended(traderSide, tradeSlotCount, side.money, side.spell, shown[]));
+        me.deliver(tradeStatusExtended(traderSide, side.changesAsked, side.offerVersion, side.money, side.spell,
+            shown[]));
     }
 
-    /// Both sides' acceptance taken back: something changed, so both look again.
+    /// Both sides' acceptance taken back: something of this side's changed, so both look again.
     void tradeChanged()
     {
+        tradeSide.offerVersion++;
         auto partner = tradePartner();
         if (partner is null)
             return;
@@ -228,6 +232,15 @@ package(dmangos.world):
         if (tellMe)
             sendTradeStatus(status);
         tradeSide = null;
+    }
+
+    /// This player moved: a trade with one no longer in reach is cancelled for both.
+    package(dmangos.world) void cancelTradeOutOfReach()
+    {
+        auto partner = tradePartner();
+        if (partner !is null && (partner.me.map !is me.map
+                || me.state.position.distanceSq(partner.me.state.position) > tradeDistance ^^ 2))
+            cancelTrade(Yes.tellMe);
     }
 
     /// This player asks another to trade.
@@ -337,6 +350,7 @@ package(dmangos.world):
     {
         if (tradeSide is null)
             return;
+        tradeSide.changesAsked++;
         auto item = request.tradeSlot < tradeSlotCount ? me.state.inventory[request.bag, request.slot] : null;
         if (item is null || (request.tradeSlot != tradeSlotTradedCount
                 && !canBeTradedTo(item, tradePartner() is null ? 0 : tradePartner().me.state.guid)))
@@ -355,7 +369,10 @@ package(dmangos.world):
     @Handles(Opcode.CMSG_CLEAR_TRADE_ITEM, WorldState.inWorld)
     void handleClearTradeItem(const ClientClearTradeItem request)
     {
-        if (tradeSide is null || request.tradeSlot >= tradeSlotCount)
+        if (tradeSide is null)
+            return;
+        tradeSide.changesAsked++;
+        if (request.tradeSlot >= tradeSlotCount)
             return;
         tradeSide.items[request.tradeSlot] = 0;
         if (request.tradeSlot == tradeSlotTradedCount)
@@ -368,7 +385,10 @@ package(dmangos.world):
     @Handles(Opcode.CMSG_SET_TRADE_GOLD, WorldState.inWorld)
     void handleSetTradeGold(const ClientSetTradeGold request)
     {
-        if (tradeSide is null || tradeSide.money == request.money)
+        if (tradeSide is null)
+            return;
+        tradeSide.changesAsked++;
+        if (tradeSide.money == request.money)
             return;
         tradeSide.money = request.money;
         tradeChanged();
@@ -387,12 +407,14 @@ package(dmangos.world):
 
     /// This side accepts; when both have, the trade goes through.
     @Handles(Opcode.CMSG_ACCEPT_TRADE, WorldState.inWorld)
-    void handleAcceptTrade()
+    void handleAcceptTrade(const ClientAcceptTrade request)
     {
         auto partner = tradePartner();
         if (partner is null)
             return;
         auto mine = tradeSide, his = partner.tradeSide;
+        if (request.offerVersion != his.offerVersion) // the other changed the offer while this one accepted it
+            return sendTradeStatus(TradeStatus.backToTrade);
         mine.accepted = true;
         const a = me.state.position, b = partner.me.state.position;
         if (a.distanceSq(b) > tradeDistance ^^ 2)
@@ -512,6 +534,7 @@ package(dmangos.world):
         tradeSide.spell = spell;
         tradeSide.spellItem = fromItem;
         tradeSide.spellItemEntry = fromEntry;
+        tradeSide.offerVersion++;
         tradeSide.accepted = false;
         partner.tradeSide.accepted = false;
         partner.sendUpdateTrade(traderSide: true);
@@ -706,9 +729,10 @@ package(dmangos.world):
 
     private void rejectReceipt(Trading partner, InventoryResult error)
     {
-        tradeSide.accepted = partner.tradeSide.accepted = false;
+        // The client closes both windows on this status: the trade ends here.
         sendTradeStatus(TradeStatus.closeWindow, 0, error);
         partner.sendTradeStatus(TradeStatus.closeWindow, 0, error, targetResult: true);
+        tradeSide = partner.tradeSide = null;
     }
 }
 
@@ -774,11 +798,15 @@ unittest
     assert(opcodesOf(jaina.read()).canFind(Opcode.SMSG_TRADE_STATUS_EXTENDED), "she sees what he puts up");
     anduin.read();
 
-    ByteWriter accept;
-    accept.put(1u);
+    ByteWriter outdated, accept, acceptHis;
+    outdated.put(1u);
+    anduin.write(Opcode.CMSG_ACCEPT_TRADE, outdated.data);
+    assert(!anduin.session.character.trading.tradeSide.accepted, "Jaina's money came after what he accepts");
+    accept.put(2u);
     anduin.write(Opcode.CMSG_ACCEPT_TRADE, accept.data);
     assert(a.inventory[jerky.bagSlot, jerky.slot] is jerky, "not before both accept");
-    jaina.write(Opcode.CMSG_ACCEPT_TRADE, accept.data);
+    acceptHis.put(4u); // two items and the money
+    jaina.write(Opcode.CMSG_ACCEPT_TRADE, acceptHis.data);
     assert(a.inventory[jerky.bagSlot, jerky.slot] is null, "gone from Anduin");
     assert(a.inventory.count(itemJerky) == 0 && j.inventory.count(itemJerky) == 5, "now Jaina's");
     assert(a.money == Copper(70) && j.money == Copper(130));
@@ -828,7 +856,7 @@ unittest
     ByteWriter target, gold, accept;
     target.put(b.guid);
     gold.put(10u);
-    accept.put(1u);
+    accept.put(2u); // each side changes its offer once
     giver.write(Opcode.CMSG_INITIATE_TRADE, target.data);
     taker.write(Opcode.CMSG_BEGIN_TRADE, null);
     giver.write(Opcode.CMSG_SET_TRADE_ITEM, [ubyte(0), offered.bagSlot, offered.slot]);
@@ -845,10 +873,20 @@ unittest
     assert(db.itemOwners[offered.guid] == a.lowGuid && db.itemOwners[held.guid] == b.lowGuid);
     assert(db.moneySaves[a.lowGuid][0] == 100 && db.moneySaves[b.lowGuid][0] == 100);
 
-    // When the second shirt is also offered, the outgoing shirt frees the limit and its slot.
+    // The error closed both windows, so the trade is over. When the second shirt is also offered in a new one, the
+    // outgoing shirt frees the limit and its slot.
+    assert(giver.session.character.trading.tradeSide is null && taker.session.character.trading.tradeSide is null);
+    giver.write(Opcode.CMSG_INITIATE_TRADE, target.data);
+    taker.write(Opcode.CMSG_BEGIN_TRADE, null);
+    giver.write(Opcode.CMSG_SET_TRADE_ITEM, [ubyte(0), offered.bagSlot, offered.slot]);
+    taker.write(Opcode.CMSG_SET_TRADE_GOLD, gold.data);
     taker.write(Opcode.CMSG_SET_TRADE_ITEM, [ubyte(0), held.bagSlot, held.slot]);
+    accept = ByteWriter.init;
+    accept.put(3u); // the taker changed the offer twice
     giver.write(Opcode.CMSG_ACCEPT_TRADE, accept.data);
-    taker.write(Opcode.CMSG_ACCEPT_TRADE, accept.data);
+    ByteWriter acceptOnce;
+    acceptOnce.put(2u);
+    taker.write(Opcode.CMSG_ACCEPT_TRADE, acceptOnce.data);
     assert(db.itemOwners[offered.guid] == b.lowGuid && db.itemOwners[held.guid] == a.lowGuid);
     assert(a.money == Copper(110) && b.money == Copper(90));
 }
@@ -938,8 +976,11 @@ unittest
     anduin.write(Opcode.CMSG_SET_TRADE_ITEM, [ubyte(0), inventorySlotBag0, ubyte(23)]);
     anduin.write(Opcode.CMSG_SET_TRADE_GOLD, fifty.data);
     jaina.write(Opcode.CMSG_SET_TRADE_GOLD, twenty.data);
-    anduin.write(Opcode.CMSG_ACCEPT_TRADE, accept.data);
-    jaina.write(Opcode.CMSG_ACCEPT_TRADE, accept.data);
+    ByteWriter acceptHers, acceptHis;
+    acceptHers.put(2u); // her money
+    acceptHis.put(3u); // his item and his money
+    anduin.write(Opcode.CMSG_ACCEPT_TRADE, acceptHers.data);
+    jaina.write(Opcode.CMSG_ACCEPT_TRADE, acceptHis.data);
     assert(received(anduin, TradeStatus.tradeComplete) && received(jaina, TradeStatus.tradeComplete));
     assert(a.inventory.count(itemJerky) == 0 && j.inventory.count(itemJerky) == 5);
     assert(a.money == Copper(70) && j.money == Copper(130));
@@ -1043,7 +1084,7 @@ unittest
 
     // Both accept: cast now, the jerky taken, the shirt still hers and enchanted.
     ByteWriter accept;
-    accept.put(1u);
+    accept.put(2u); // the shirt put up; the spell at it
     anduin.write(Opcode.CMSG_ACCEPT_TRADE, accept.data);
     jaina.write(Opcode.CMSG_ACCEPT_TRADE, accept.data);
     assert(opcodesOf(anduin.read()).canFind(Opcode.SMSG_SPELL_GO));

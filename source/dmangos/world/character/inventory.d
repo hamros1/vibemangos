@@ -156,7 +156,7 @@ enum InventoryResult : ubyte
     // 2.4.3's (CMaNGOS-tbc `InventoryResult`)
     vendorMissingTurnins = 68,       /// the items the price asks are not in the bags
     notEnoughHonorPoints = 69, notEnoughArenaPoints = 70,
-    notDuringArenaMatch = 78,        /// "You can't do that while in an arena match"
+    tooMuchGold = 77, notDuringArenaMatch = 78, /// "You can't do that while in an arena match"
     itemUniqueEquipable = 67,          /// 2.4.3's: a unique item worn twice
     itemUniqueEquippableSocketed = 76, /// a unique gem twice in one item, or worn twice
     personalArenaRatingTooLow = 80,
@@ -2090,19 +2090,19 @@ final class Inventory
         ubyte slot = currentBuybackSlot;
         if (slots[slot] !is null)
         {
-            // Stop at the first free slot; the slot taken is the oldest seen before it, not the free one.
+            // The first free slot, else the oldest item's.
             uint oldestTime = fields.get!PLAYER_FIELD_BUYBACK_TIMESTAMP_1(0);
             ubyte oldestSlot = buybackSlotStart;
             foreach (ubyte i; buybackSlotStart + 1 .. buybackSlotEnd)
             {
-                if (slots[i] is null)
-                    break;
-                const time = fields.get!PLAYER_FIELD_BUYBACK_TIMESTAMP_1(i - buybackSlotStart);
-                if (oldestTime > time)
+                const time = slots[i] is null ? 0 : fields.get!PLAYER_FIELD_BUYBACK_TIMESTAMP_1(i - buybackSlotStart);
+                if (time == 0 || oldestTime > time)
                 {
                     oldestTime = time;
                     oldestSlot = i;
                 }
+                if (time == 0)
+                    break;
             }
             slot = oldestSlot;
         }

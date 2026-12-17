@@ -11,7 +11,9 @@
 module dmangos.world.social.calendarhandlers;
 
 import dmangos.clientversion : isWotlk;
+import std.typecons : Yes;
 import dmangos.protocol.calendar;
+import dmangos.protocol.ticket : complainResult;
 import dmangos.world.character.calendarstore : CalendarEventRecord, CalendarInviteRecord;
 
 static if (isWotlk):
@@ -371,13 +373,14 @@ final class CalendarBook
             removeInvite(e, invitee);
     }
 
-    /// Someone's invitations reported: logged for the game masters.
+    /// Someone's invitations reported: logged for the game masters, and answered (the client's calendar waits for it).
     @Handles(Opcode.CMSG_CALENDAR_COMPLAIN, WorldState.inWorld)
     void handleComplain(const ClientCalendarComplain request)
     {
         import dmangos.log : info;
 
         info!"%s reports calendar spam from guid %s (event %s)"(me.state.name, request.player, request.event);
+        me.deliver(complainResult(Yes.ofCalendar));
     }
 
     // -----------------------------------------------------------------------

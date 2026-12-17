@@ -966,13 +966,10 @@ void dispel(ref Caster caster, const(SpellInfo)* spell, size_t i, UnitRef target
     if (removed.length == 0)
         return;
     uint[] spells;
-    bool[] cleansed; // (a harmful one off a friend)
     foreach (aura; removed)
-    {
         spells ~= aura.spell.id;
-        cleansed ~= !aura.positive;
-    }
-    caster.sendAround(dispelLog(target.combatGuid, caster.guid, spells, spell.id, cleansed));
+    caster.sendAround(dispelLog(target.combatGuid, caster.guid, spells, spell.id,
+        friendly ? Yes.cleansed : No.cleansed));
     {
         import dmangos.world.spells.foreverhooks : foreverAuraEnded;
 

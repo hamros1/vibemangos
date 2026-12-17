@@ -313,7 +313,7 @@ package(dmangos.world):
     void handleSetSheathed(const ClientSetSheathed request)
     {
         enum maxSheathState = 3;
-        if (request.sheathed >= maxSheathState)
+        if (request.sheathed >= maxSheathState || !me.state.alive || me.crowdControl.outOfControl)
             return;
         me.state.values.setByte!UNIT_FIELD_BYTES_2(0, cast(ubyte) request.sheathed);
         me.flushPlayerChanges();
@@ -962,12 +962,7 @@ package(dmangos.world):
             // Another's pet (a kill by a spell or a GM): dead for its owner, no reward.
             me.map.creatureDeath(victim);
             if (auto owner = cast(typeof(me)) me.map.find(victim.petOwner))
-            {
-                import dmangos.world.spells.glyphs : shadowfiendFell;
-
-                shadowfiendFell(owner, victim.template_.entry);
                 owner.pets.ownDied();
-            }
             return;
         }
         victim.die(me.map, env.unixTime);

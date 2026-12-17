@@ -26,6 +26,7 @@
  */
 module dmangos.world.character.itemuse;
 
+import dmangos.clientversion : isWotlk;
 import dmangos.world.data.clientdata : isArenaMap;
 import dmangos.protocol.item : itemCooldown, itemTimeUpdate;
 
@@ -94,9 +95,12 @@ final class ItemUse
 
     private WorldEnvironment env;
 
+    private void delegate(uint entry) give; // puts one of the item into the bags
+
     ///
-    this(Character me, WorldEnvironment env)
+    this(Character me, WorldEnvironment env, void delegate(uint entry) give)
     {
+        this.give = give;
         this.me = me;
         this.env = env;
     }
@@ -382,21 +386,10 @@ final class ItemUse
             if (left == 0)
             {
                 timedItems.remove(guid);
-                const gone = item.entry;
+                const became = isWotlk ? hatchedFrom(item.entry) : 0;
                 me.state.inventory.destroy(item.bagSlot, item.slot);
-                // The Mysterious Egg: "Probably ready to hatch soon" (39878; what it leaves upstream only)
-                import dmangos.clientversion : isWotlk;
-
-                enum uint mysteriousEgg = 39_878, crackedEgg = 39_883;
-                if (isWotlk && gone == mysteriousEgg)
-                {
-                    import dmangos.world.character.inventory : InventoryResult, ItemPosCount;
-                    import dmangos.world.core.defines : nullBag, nullSlot;
-
-                    ItemPosCount[] place; // (the egg's own, if no other)
-                    if (me.state.inventory.canStoreNew(nullBag, nullSlot, place, crackedEgg, 1) == InventoryResult.ok)
-                        me.state.inventory.storeNew(place, crackedEgg);
-                }
+                if (became) // (in the place it leaves)
+                    give(became);
             }
             else
             {
@@ -408,6 +401,13 @@ final class ItemUse
         }
         if (changed)
             me.flushInventory();
+    }
+
+    /// 3.3.5a: what item `entry` becomes when its time is up (0: nothing, it goes): the Mysterious Egg (39878) hatches
+    /// into a Cracked Egg (39883), the Disgusting Jar (44717) ripens (44718).
+    private static uint hatchedFrom(uint entry) pure nothrow @nogc @safe
+    {
+        return entry == 39_878 ? 39_883 : entry == 44_717 ? 44_718 : 0;
     }
 
     /// Before a save: each timed item's time left goes into the database with it.

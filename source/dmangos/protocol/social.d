@@ -27,6 +27,10 @@ Packet friendStatus(FriendsResult result, ulong guid, const FriendInfo info = Fr
         w.put(info.level);
         w.put(info.classId);
     }
+    else if (result == FriendsResult.flagsChanged)
+        w.put(cast(ubyte) info.status);
+    else if (result == FriendsResult.areaChanged)
+        w.put(info.area);
     return Packet(Opcode.SMSG_FRIEND_STATUS, w.data);
 }
 
@@ -70,6 +74,9 @@ Packet ignoreList(const(ulong)[] ignored)
 unittest
 {
     assert(friendStatus(FriendsResult.removed, 5).body_ == [cast(ubyte) FriendsResult.removed, 5, 0, 0, 0, 0, 0, 0, 0]);
+    const away = FriendInfo(FriendStatus.afk, 1519, 80, 1);
+    assert(friendStatus(FriendsResult.flagsChanged, 5, away).body_ == [0x1A, 5, 0, 0, 0, 0, 0, 0, 0, 2]);
+    assert(friendStatus(FriendsResult.areaChanged, 5, away).body_ == [0x1B, 5, 0, 0, 0, 0, 0, 0, 0, 0xEF, 5, 0, 0]);
     assert(ignoreList([1]).body_ == [1, 1, 0, 0, 0, 0, 0, 0, 0]);
 }
 

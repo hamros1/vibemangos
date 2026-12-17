@@ -153,7 +153,8 @@ final class Mounting
             dismount();
     }
 
-    /// The mount's aura began (`apply`) or ended: the pet's bar greyed out, or its own mode back (`SMSG_PET_MODE`).
+    /// The mount's aura began (`apply`) or ended: the pet's bar greyed out, or its own mode back (`SMSG_PET_MODE`). The
+    /// pet stops fighting and follows (patch 1.6: "pets will now enter passive/follow mode when their masters mount").
     package(dmangos.world) void petModeAtMount(bool apply)
     {
         import dmangos.bytes : ByteWriter;
@@ -162,7 +163,7 @@ final class Mounting
         auto pet = me.pets.ownPet;
         if (pet is null || pet.petData is null || pet.ai is null)
             return;
-        if (apply)
+        if (apply && pet.alive && pet.ai.currentVictim)
             pet.ai.petStopAttack();
         me.deliver(petMode(pet.guid,
             apply ? petModeDisableActions : uint(pet.ai.react) | uint(pet.petData.command) * 0x100));

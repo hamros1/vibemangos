@@ -937,28 +937,27 @@ final class SpellEffects
         }
     }
 
-    /// The first enemy of this player within `radius` of `at`: a creature, else a player; 0 if none.
+    /// The first enemy of this player within `radius` of `at`: a creature, else a player; 0 if none. A stealthed one only
+    /// as near the trap as this player would see it from there (CMaNGOS's estimate: no source gives the distance).
     private ulong trapVictim(Position at, float radius)
     {
+        import dmangos.world.combat : Fighter, stealthDetectRange;
+
+        const self = me.state.fighter;
+        bool noticed(const Fighter other)
+        {
+            return !other.stealthed || other.position.distanceSq2d(at) < stealthDetectRange(self, other) ^^ 2;
+        }
+
         foreach (creature; me.map.creaturesNear(at, radius))
             if (creature.alive && creature.ai !is null && !creature.ai.evading && me.spells.spellEnemy(creature)
-                    && creature.position.distanceSq2d(at) <= radius * radius && trapSees(creature.fighter, at))
+                    && creature.position.distanceSq2d(at) <= radius * radius && noticed(creature.fighter))
                 return creature.guid;
         foreach (who; me.map.near(at, radius))
             if (auto other = me.spells.enemyPlayer(who.state.guid))
-                if (other.state !is null && other.state.alive && trapSees(other.state.fighter, at))
+                if (other.state !is null && other.state.alive && noticed(other.state.fighter))
                     return other.state.guid;
         return 0;
-    }
-
-    /// Whether the trap at `at` notices `who`: one stealthed only as near as this player, its owner, would (upstream
-    /// only: CMaNGOS issue 3134's evidence is that Stealth shortens a trap's reach, by level).
-    private bool trapSees(Fighter)(const Fighter who, Position at)
-    {
-        import dmangos.world.combat : stealthDetectRange;
-
-        const range = who.stealthed ? stealthDetectRange(me.state.fighter, who) : 0;
-        return !who.stealthed || who.position.distanceSq2d(at) <= range * range;
     }
 
     /// The trap's spell, cast by its owner at `victim` from the trap's place.

@@ -337,9 +337,8 @@ final class EyeRules : BattlegroundRules
                 if (auto who = copy.onlinePlayerOf(guid))
                     shown.team ~= PositionMark(guid, who.state.position.x, who.state.position.y);
         auto held = carrier && flag == FlagState.carried ? copy.onlinePlayerOf(carrier) : null;
-        shown.hasCarrier = held !is null;
         if (held !is null)
-            shown.carrier = PositionMark(carrier, held.state.position.x, held.state.position.y);
+            shown.carriers ~= PositionMark(carrier, held.state.position.x, held.state.position.y);
         return shown;
     }
 

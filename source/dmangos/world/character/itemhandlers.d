@@ -22,6 +22,7 @@ import dmangos.protocol.item : ClientEquipmentSetDelete, ClientEquipmentSetSave,
 import dmangos.protocol.packet : ClientGuid;
 import dmangos.world.character.store : ItemRefundRecord;
 import dmangos.world.combat.honor : Honor;
+import dmangos.world.character.achievements : CriteriaType;
 import dmangos.world.data.clientdata : ItemExtendedCostEntry;
 import dmangos.world.data.database : MailItem;
 import dmangos.world.social.guildbank : GuildBanking;
@@ -42,13 +43,15 @@ final class Bags
     private ClusterHooks cluster;
     private WorldContext context;
     private WorldEnvironment env;
+    private void delegate(uint entry) boughtItem; // tells the quests which item is being bought (0: none)
     private Honor honor; /// 2.4.3's currencies, for extended costs
     private GuildBanking guildBank; /// 2.4.3's repairs from it
 
     ///
     this(Character me, ClusterHooks cluster, WorldContext context, WorldEnvironment env,
-        Honor honor, GuildBanking guildBank)
+        Honor honor, GuildBanking guildBank, void delegate(uint entry) boughtItem)
     {
+        this.boughtItem = boughtItem;
         this.guildBank = guildBank;
         this.me = me;
         this.cluster = cluster;
@@ -126,6 +129,8 @@ package(dmangos.world):
         static if (isTbc)
             pushed.countHeld = me.state.inventory.count(item.entry);
         me.send(pushed);
+        static if (isWotlk) // ("Obtain 100 Dalaran Cooking Awards": those spent since count too)
+            me.state.countAchievement(CriteriaType.ownItem, item.entry, count);
     }
 
     /**
@@ -862,6 +867,9 @@ package(dmangos.world):
             : vendor.takeVendorItems(entry, ware.maxCount, ware.incrTime, proto.buyCount, totalCount, now);
         me.send(ServerBuyItem(vendor.guid, cast(uint) vendorSlot + 1, ware.maxCount > 0 ? left : uint.max, totalCount));
         sendNewItem(item, totalCount, Yes.received, No.created);
+        boughtItem(entry);
+        scope (exit)
+            boughtItem(0);
         me.flushInventory(Yes.moneyChanged);
     }
 

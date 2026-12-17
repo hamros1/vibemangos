@@ -177,12 +177,12 @@ final class AuctionBot
             postOffice.prepareAuctionMail(settlement, old.bidder, old, AuctionMail.outbidded, old.bid, No.withItem);
         if (!postOffice.commitAuction(settlement))
             return false;
-        if (old.bidder)
-            postOffice.outbidRefundCommitted(old);
-        postOffice.auctionMailCommitted(settlement);
         AuctionRecord latest = old;
         latest.bidder = bidder;
         latest.bid = price;
+        if (old.bidder)
+            postOffice.outbidRefundCommitted(old.bidder, latest);
+        postOffice.auctionMailCommitted(settlement);
         announceAuctionBid(players, latest);
         return true;
     }

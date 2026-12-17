@@ -26,6 +26,8 @@ import dmangos.protocol.pet : noPetSpellsPacket, petActionFeedback, petBroken, p
 import dmangos.world.combat.duelhandlers : Dueling;
 import dmangos.world.combat.relations : mirrorPvpByte;
 import dmangos.world.creatures.creature : CreatureTemplate;
+public import dmangos.world.creatures.pet : foodBenefit, Happiness, happinessLevel, loyaltyAtLevelStart, loyaltyToLevelUp,
+    moodDamageFactor, moodOf;
 import dmangos.world.creatures.petabilities : PetAbilities;
 import dmangos.world.session : GatewayRecoveryCheckpoints;
 static if (isWotlk)
@@ -60,62 +62,12 @@ enum uint maxHappiness = 1_050_000, tamedHappiness = 166_500;
 /// A newly tamed pet's loyalty points (rebellious, the lowest level).
 enum int tamedLoyaltyPoints = 1000;
 
-/// A third of the happiness bar: below one third a pet is unhappy, from two thirds happy.
-enum uint happinessLevel = 333_000;
-
-/// A hunter pet's mood, by its happiness.
-enum Happiness : ubyte { unhappy = 1, content = 2, happy = 3 }
-
-/// The mood `happiness` is.
-Happiness moodOf(uint happiness) pure nothrow @nogc @safe
-{
-    return happiness < happinessLevel ? Happiness.unhappy : happiness >= 2 * happinessLevel ? Happiness.happy
-        : Happiness.content;
-}
-
-/// The loyalty points that take a pet to the next loyalty level, and those it starts a level with (levels 1 to 6).
-immutable int[6] loyaltyToLevelUp = [5500, 11500, 17000, 23500, 31000, 39500];
-/// ditto
-immutable int[6] loyaltyAtLevelStart = [2000, 4500, 7000, 10000, 13500, 17500];
-
-/// What a hunter pet's melee damage is multiplied by: a happy pet hits a quarter harder, an unhappy one a quarter softer.
-float moodDamageFactor(uint happiness) pure nothrow @nogc @safe
-{
-    final switch (moodOf(happiness))
-    {
-    case Happiness.happy:
-        return 1.25f;
-    case Happiness.content:
-        return 1;
-    case Happiness.unhappy:
-        return 0.75f;
-    }
-}
-
-/// How much happiness food of `itemLevel` gives a pet of `petLevel` (0: too poor to eat).
-uint foodBenefit(uint petLevel, uint itemLevel) pure nothrow @nogc @safe
-{
-    if (petLevel <= itemLevel + 5)
-        return 35_000;
-    if (petLevel <= itemLevel + 10)
-        return 17_000;
-    if (petLevel <= itemLevel + 14)
-        return 8000;
-    return 0;
-}
-
-unittest
-{
-    assert(moodOf(0) == Happiness.unhappy && moodOf(333_000) == Happiness.content && moodOf(666_000) == Happiness.happy);
-    assert(moodDamageFactor(700_000) == 1.25f && moodDamageFactor(100_000) == 0.75f);
-    assert(foodBenefit(20, 18) == 35_000 && foodBenefit(30, 18) == 8000 && foodBenefit(40, 18) == 0);
-}
-
 /// A hunter pet's focus.
 enum uint maxFocus = 100;
 
-/// How long a hunter pet's corpse lies before it is set aside.
-enum int petCorpseMs = 60_000;
+/// How long a hunter pet's corpse lies before it is set aside (1.12: an hour, VMaNGOS's; the later versions' not known),
+/// and a demon's or another summoned pet's (12 to 16 s, measured on Classic by VMaNGOS).
+enum int petCorpseMs = isTbc ? 60_000 : 3_600_000, summonedPetCorpseMs = 15_000;
 
 /// The longest and shortest pet names, in letters.
 enum size_t maxPetName = 12, minPetName = 2;
@@ -229,6 +181,7 @@ final class Pets
 
     private Creature pet_;          // the pet out, alive or dead; null if none
     private int timedLeftMs;        // 2.4.3: a timed pet's time left (Water Elemental, Shadowfiend); 0: not timed
+    private bool awaitsCharmEnd;    // its own pet was set aside for a charmed creature, and comes back after it
     private uint stableSlots_;      // the stable slots bought
     private bool stableSlotsRead;
 
@@ -959,7 +912,7 @@ final class Pets
                         return SpellCastResult.dontReport;
                     }
                 }
-                else if (pet_ !is null && !(spell.attributesEx & spellAttrExDismissPetFirst))
+                else if (pet_ !is null && pet_.alive && !(spell.attributesEx & spellAttrExDismissPetFirst))
                     return SpellCastResult.alreadyHaveSummon;
             }
             else if (spell.effect[i] == summonDeadPetEffect)
@@ -1131,6 +1084,12 @@ final class Pets
     {
         if (playsGhoul && me.map.findObject(charmed_.guid) !is charmed_)
             endCharm();
+        if (awaitsCharmEnd && charmed_ is null && possessedPlayer is null)
+        {
+            awaitsCharmEnd = false;
+            onArrival();
+        }
+        me.guardians.leashElementals();
         if (timedLeftMs <= 0)
             return;
         if (pet_ is null)
@@ -1208,7 +1167,7 @@ final class Pets
             return;
         endCharm();
         if (pet_ !is null)
-            unsummon(PetSlot.current);
+            setAsideForCharm();
         charmSpell = spell is null ? 0 : spell.id;
         possessing = true;
         possessedPlayer = victim;
@@ -1279,7 +1238,7 @@ final class Pets
             endCharm();
         const ownPet = creature is pet_; // Eyes of the Beast: one's own pet, possessed
         if (pet_ !is null && !ownPet)
-            unsummon(PetSlot.current); // set aside, as CMaNGOS's `UnsummonPetTemporaryIfAny`
+            setAsideForCharm();
         charmSpell = spell is null ? 0 : spell.id; // GM possession creates no spell aura
         possessing = possess;
         driving = vehicle;
@@ -1318,6 +1277,13 @@ final class Pets
         sendSpells();
         if (possess)
             possessBegins(creature);
+    }
+
+    /// The player's own pet goes for as long as it has a charmed creature or drives a vehicle.
+    private void setAsideForCharm()
+    {
+        awaitsCharmEnd = pet_.alive && petState().type != PetType.guardian;
+        unsummon(PetSlot.current);
     }
 
     /// The charm ends (its aura went, the creature died, the player left): the creature is its own again and,
@@ -1359,7 +1325,6 @@ final class Pets
         if (auto aura = keepAura ? null : creature.auras.find(charmSpell))
             if (aura.caster == me.state.guid)
                 creature.loseAura(aura);
-        onArrival(); // the pet set aside for it comes back
     }
 
     private enum uint raiseAllyGhoul = 46_619; /// the summon of 3.3.5a's Raise Ally
@@ -1399,21 +1364,26 @@ final class Pets
         endCharm();
     }
 
-    /// The pet died: a demon goes back at once; a beast lies dead a while, a third of its happiness lost (not in a battleground).
+    /// The pet died: a demon lies there for some seconds; a beast longer, a third of its happiness lost (not in a battleground).
     public void ownDied()
     {
+        import dmangos.world.spells.glyphs : shadowfiendFell;
+
         if (pet_ is null)
             return;
-        if (petState().type != PetType.hunter)
-            return unsummon(PetSlot.notInSlot);
-        if (const entry = env.clientData.maps.lookup(me.map.id))
+        shadowfiendFell(me, pet_.template_.entry);
+        if (petState().type == PetType.guardian)
+            return unsummon(PetSlot.notInSlot); // (a charmed creature: let go)
+        const beast = petState().type == PetType.hunter;
+        if (const entry = beast ? env.clientData.maps.lookup(me.map.id) : null)
             if (!entry.isBattleground)
             {
                 const now = pet_.values.power(4);
                 pet_.values.setPower(4, now > happinessLevel ? now - happinessLevel : 0u);
             }
-        pet_.corpseTimer = petCorpseMs;
+        pet_.corpseTimer = beast ? petCorpseMs : summonedPetCorpseMs;
         write(PetSlot.notInSlot);
+        me.petAuras.updatePetAreaAuras(); // what it gave its owner goes
     }
 
     /// The pet's corpse went: it is set aside, dead.
@@ -1691,6 +1661,27 @@ final class Pets
         }
         if (pet_ !is null)
             unsummon(PetSlot.current);
+    }
+
+    /// The player jumped to `at` on its map: its pet, its guardians and its companion come along. (Its totems stay where
+    /// they are, and the elementals with them.)
+    package(dmangos.world) void onNearTeleport(Position at)
+    {
+        import dmangos.scripting.api : Location;
+
+        if (pet_ !is null && pet_.alive)
+        {
+            endCharm();
+            if (pet_ !is null)
+                unsummon(PetSlot.current);
+            onArrival();
+        }
+        auto followers = me.guardians.ownGuardians();
+        if (auto critter = cast(Creature) me.map.findObject(me.spells.companion))
+            followers ~= critter;
+        foreach (follower; followers)
+            if (!me.guardians.elementalsTotem(follower.template_.entry) && follower.ai !is null && !follower.ai.inCombat)
+                follower.ai.hostTeleport(Location(at.x, at.y, at.z, at.orientation));
     }
 
     package(dmangos.world) PetPossessionHandoff prepareHandoff(bool sameMap)
@@ -2536,8 +2527,9 @@ final class Pets
     @Handles(Opcode.CMSG_PET_CANCEL_AURA, WorldState.inWorld)
     void handlePetCancelAura(const ClientPetCancelAura request)
     {
-        auto pet = ownNamed(request.guid);
         import dmangos.world.spells.auras : mayCancel;
+
+        auto pet = ownNamed(request.guid);
         auto aura = pet is null ? null : pet.auras.find(request.spell);
         if (aura is null || !mayCancel(aura)) // (as the player's own)
             return;

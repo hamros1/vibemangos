@@ -16,21 +16,12 @@ import dmangos.world.spells : SpellInfo, spellAttrEx2CanTargetDead;
 import dmangos.world.spells.combopoints : ComboPoints;
 import dmangos.world.character.runes : affordsRunes;
 import dmangos.world.data.clientdata : isArenaMap;
+import dmangos.world.combat.unit : UnitKind, UnitRef;
 
 /// Whether `spell` may be cast at a dead creature: skinning, or by its attribute.
 private bool reachesDead(const ref SpellInfo spell)
 {
     return spell.hasEffect(SpellEffect.skinning) || reachesTheDead(spell);
-}
-
-/// Whether `spell` takes the weapon of its one target (Disarm).
-private bool disarms(const ref SpellInfo spell) pure nothrow @nogc @safe
-{
-    foreach (i; 0 .. 3)
-        if (spell.effect[i] == SpellEffect.applyAura && spell.casting.applyAuraName[i] == AuraType.modDisarm
-                && spell.implicitTargetA[i] == ImplicitTarget.enemy)
-            return true;
-    return false;
 }
 
 /// 3.3.5a: whether `spell` may be cast at a creature that died (the Greatmother's Soulcatcher, the Ebon Blade Banner),
@@ -62,6 +53,23 @@ bool maskAuraOver(A)(A aura, size_t k, AuraType type, const(SpellInfo)* spell)
     return (aura.effects & (1 << k)) && aura.type(k) == type
         && aura.spell.casting.spellFamilyName == spell.casting.spellFamilyName
         && familyFlagsMeet(spell.casting, affectMaskOf(aura.spell, k), affectMask3Of(aura.spell, k));
+}
+
+/// Whether `spell` disarms and does nothing but put auras on (Disarm, Dismantle; not Riposte, which also strikes).
+private bool onlyDisarms(const ref SpellInfo spell) pure nothrow @nogc @safe
+{
+    bool any;
+    foreach (i; 0 .. 3)
+    {
+        if (!spell.effect[i])
+            continue;
+        const kind = spell.casting.applyAuraName[i];
+        if (spell.effect[i] != SpellEffect.applyAura)
+            return false;
+        any |= kind == AuraType.modDisarm
+            || isWotlk && (kind == AuraType.modDisarmOffhand || kind == AuraType.modDisarmRanged);
+    }
+    return any;
 }
 
 /// See the module documentation.
@@ -157,6 +165,10 @@ package(dmangos.world):
      */
     SpellCastResult auraSpellRefusal(const(SpellInfo)* spell, const ref SpellTargets targets, bool triggered)
     {
+        if (!triggered && targets.unit && onlyDisarms(*spell))
+            if (auto armed = me.map.unit(targets.unit))
+                if (!holdsWeapon(armed))
+                    return SpellCastResult.targetNoWeapons;
         const needs = spell.casting.auraSpells;
         if (!needs[0] && !needs[1] && !needs[2] && !needs[3])
             return SpellCastResult.ok;
@@ -174,6 +186,24 @@ package(dmangos.world):
                     return SpellCastResult.targetAuraState;
             }
         return SpellCastResult.ok;
+    }
+
+    /// Whether `other` has a weapon to lose: in its main hand, and in 3.3.5a, whose Disarm and Dismantle take the others
+    /// too, in any. (Before, the client's own words for the refusal, "Target has no weapons equipped", are all there is.)
+    private static bool holdsWeapon(UnitRef other)
+    {
+        import dmangos.world.core.defines : equipmentSlotMainhand;
+
+        foreach (ubyte hand; 0 .. isWotlk ? 3 : 1)
+        {
+            if (other.kind == UnitKind.creature && other.creature.holdsWeapon(hand))
+                return true;
+            if (other.kind == UnitKind.player)
+                if (const item = other.session.state.inventory.equipped(cast(ubyte)(equipmentSlotMainhand + hand)))
+                    if (item.proto !is null && item.proto.itemClass == ItemClass.weapon)
+                        return true;
+        }
+        return false;
     }
 
     /**
@@ -306,9 +336,10 @@ package(dmangos.world):
             if (classResult != SpellCastResult.ok)
                 return classResult;
         }
-        const carriedResult = checkCarried(spell, targets.unit, triggered: triggered);
-        if (carriedResult != SpellCastResult.ok)
-            return carriedResult;
+        if (spell.hasEffect(SpellEffect.pickpocket))
+            if (auto victim = cast(Creature) me.map.findObject(targets.unit))
+                if (!victim.template_.pickpocketLootId)
+                    return SpellCastResult.targetNoPockets;
         if (spell.hasEffect(SpellEffect.skinning))
         {
             const skinResult = checkSkinning(targets.unit);
@@ -512,36 +543,6 @@ package(dmangos.world):
         if ((spell.attributesEx & onlyPeacefulTargets) && (other.unitFlags & UnitFlags.inCombat))
             return SpellCastResult.targetAffectingCombat; // Sap, Distract
         return SpellCastResult.ok;
-    }
-
-    /// What `target` must carry for `spell`: a weapon for Disarm, pockets for Pick Pocket.
-    private SpellCastResult checkCarried(const(SpellInfo)* spell, ulong target, bool triggered)
-    {
-        if (!triggered && disarmsNothing(spell, target))
-            return SpellCastResult.targetNoWeapons;
-        if (spell.hasEffect(SpellEffect.pickpocket))
-            if (auto victim = cast(Creature) me.map.findObject(target))
-                if (!victim.template_.pickpocketLootId)
-                    return SpellCastResult.targetNoPockets;
-        return SpellCastResult.ok;
-    }
-
-    /// What a refused cast of `spell` names as lacking (`dmangos.world.character.professions`).
-    package uint lacking(const(SpellInfo)* spell, SpellCastResult result) { return me.professions.lacking(spell, result); }
-
-    /// Whether `spell` is Disarm at a creature or a player here that holds no weapon (the client's "Your target has no
-    /// weapons equipped").
-    private bool disarmsNothing(const(SpellInfo)* spell, ulong target)
-    {
-        import dmangos.world.core.defines : equipmentSlotMainhand;
-
-        if (!disarms(*spell))
-            return false;
-        if (auto creature = me.map.creatureAt(target))
-            return !creature.hasMainHandWeapon;
-        if (auto other = cast(Character) me.map.find(target))
-            return other.state !is null && other.state.inventory.equipped(equipmentSlotMainhand) is null;
-        return false;
     }
 
     /**

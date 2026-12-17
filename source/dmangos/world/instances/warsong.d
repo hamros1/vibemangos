@@ -78,6 +78,8 @@ enum uint spellRecentlyDropped = 42_792;
 enum uint spellFocusedAssault = 46_392, spellBrutalAssault = 46_393;
 /// ditto
 enum Duration focusedAfter = 10.minutes, brutalAfter = 15.minutes;
+/// 2.4.3: both flags carried this long, each side sees the enemy's carrier too (CMaNGOS-tbc's)
+enum Duration enemyShownAfter = 45.seconds;
 
 /// The world states: each flag's state, the captures, their maximum, and the HUD's "holds the flag".
 enum uint stateFlagAlliance = 1545, stateFlagHorde = 1546, stateCapturesAlliance = 1581, stateCapturesHorde = 1582,
@@ -282,7 +284,10 @@ final class WarsongRules : BattlegroundRules
                 copy.rewardHonorToTeam(weekendEndKills, sideOf(side));
     }
 
-    /// The side's players, and the carrier of its own flag (the enemy who holds it).
+    /**
+     * The side's players, and the one of them who carries the enemy's flag (patch 1.6: "friendly flag carriers" on the
+     * map); in 2.4.3 the enemy who holds its own too, once both flags have been carried for `enemyShownAfter`.
+     */
     override PlayerPositions playerPositions(Battleground copy, Side team)
     {
         import dmangos.protocol.battleground : PositionMark;
@@ -292,11 +297,16 @@ final class WarsongRules : BattlegroundRules
             if (m.team == team)
                 if (auto who = copy.onlinePlayerOf(guid))
                     shown.team ~= PositionMark(guid, who.state.position.x, who.state.position.y);
-        const holder = carrier[team];
-        auto held = holder ? copy.onlinePlayerOf(holder) : null;
-        shown.hasCarrier = held !is null;
-        if (held !is null)
-            shown.carrier = PositionMark(holder, held.state.position.x, held.state.position.y);
+        void show(ulong holder)
+        {
+            if (auto held = holder ? copy.onlinePlayerOf(holder) : null)
+                shown.carriers ~= PositionMark(holder, held.state.position.x, held.state.position.y);
+        }
+
+        show(carrier[1 - team]);
+        static if (isTbc)
+            if (bothCarried >= enemyShownAfter)
+                show(carrier[team]);
         return shown;
     }
 
@@ -636,6 +646,9 @@ unittest
     assert(rules.objectUsed(copy, 8, flag(goSilverwingFlag)));
     assert(rules.carrier[0] == 8 && copy.worldStates[stateFlagAlliance] == flagOnPlayer);
     assert(flag(goSilverwingFlag) is null, "gone from its base");
+    const hordes = rules.playerPositions(copy, Side.horde), alliances = rules.playerPositions(copy, Side.alliance);
+    assert(hordes.carriers.length == 1 && hordes.carriers[0].guid == 8, "the Horde sees its own carrier");
+    assert(alliances.carriers.length == 0, "the Alliance does not see the enemy's");
     // Killed carrying it: it falls; Anduin returns it.
     copy.playerKilled(victim: 8, killer: 7);
     assert(rules.carrier[0] == 0 && copy.worldStates[stateFlagAlliance] == flagOnGround);

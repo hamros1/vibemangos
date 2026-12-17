@@ -227,6 +227,17 @@ final class Rituals
         ritualPortal = 0;
     }
 
+    /// The caster's channel is over, and its portal goes. With too few joined, the spell is ready again (Ritual of Souls,
+    /// Ritual of Refreshment; after TrinityCore 8ed6d06, no other source).
+    package(dmangos.world) void ritualOver()
+    {
+        if (isTbc && ritualPortal && me.map !is null)
+            if (const go = me.map.gameObjectAt(ritualPortal))
+                if (go.ritualUsers.length < RitualData.of(go.template_.data[]).participants)
+                    me.spells.cooldowns.clear(go.ritualSpell);
+        closeRitualPortal();
+    }
+
     /// Only a player-owned ritual follows its caster. An altar belongs to its own map.
     package(dmangos.world) bool carriesRitualChannel()
     {

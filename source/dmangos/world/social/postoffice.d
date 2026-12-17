@@ -64,6 +64,43 @@ final class PostOffice
     {
         if (mail.deliverTime <= env.unixTime)
             players.deliverTo(mail.receiver, receivedMail());
+        else
+            awaitMail(mail.receiver, mail.deliverTime);
+    }
+
+    /// Letters on their way to players who may be online when they come (by `long` time, then the receiver).
+    private bool[uint][long] awaited;
+    private long nextAwaited = long.max;
+
+    /// A letter to `receiver` comes at `when`: it hears of it then, if it is online.
+    package void awaitMail(uint receiver, long when)
+    {
+        import std.algorithm.comparison : min;
+
+        awaited[when][receiver] = true;
+        nextAwaited = min(nextAwaited, when);
+    }
+
+    /// The receivers of the letters that have come by now hear of them.
+    private void announceMailDue()
+    {
+        import std.algorithm.comparison : min;
+
+        const now = env.unixTime;
+        if (now < nextAwaited)
+            return;
+        nextAwaited = long.max;
+        foreach (when; awaited.keys)
+        {
+            if (when > now)
+            {
+                nextAwaited = min(nextAwaited, when);
+                continue;
+            }
+            foreach (receiver; awaited[when].byKey)
+                players.deliverTo(receiver, receivedMail());
+            awaited.remove(when);
+        }
     }
 
     /**
@@ -140,9 +177,10 @@ final class PostOffice
         players.deliverTo(a.bidder, bidderNotification(a, won: true));
     }
 
-    package void outbidRefundCommitted(const ref AuctionRecord old)
+    /// `bidder` lost his bid: told how the auction stands `now` (the new bid, or the old if the auction is gone).
+    package void outbidRefundCommitted(uint bidder, const ref AuctionRecord now)
     {
-        players.deliverTo(old.bidder, bidderNotification(old, won: false));
+        players.deliverTo(bidder, bidderNotification(now, won: false));
     }
 
     package void auctionMailCommitted(const ref AuctionSettlement settlement)
@@ -185,7 +223,7 @@ final class PostOffice
             if (lost)
             {
                 if (a.bid)
-                    outbidRefundCommitted(a);
+                    outbidRefundCommitted(a.bidder, a);
             }
             else if (a.bid)
                 auctionSoldCommitted(a);
@@ -198,14 +236,17 @@ final class PostOffice
     package MonoTime lastAuctionCheck, lastMailCheck;
 
     /**
-     * Each tick, on one node: auctions over are settled once a minute, first at the first tick, and old mail once an
+     * Each tick, on every node: letters that come due are announced. On one node (`settles`): auctions over are settled once a minute, first at the first tick, and old mail once an
      * hour. (Not `now - init`: MonoTime counts from the machine's start, so that is its uptime, and an hour's check
      * would wait for the first hour after a reboot.)
      */
-    void update(MonoTime now)
+    void update(MonoTime now, Flag!"settles" settles = Yes.settles)
     {
         import core.time : minutes, seconds;
 
+        announceMailDue();
+        if (!settles)
+            return;
         if (lastAuctionCheck == MonoTime.init || now - lastAuctionCheck >= 60.seconds)
         {
             lastAuctionCheck = now;
