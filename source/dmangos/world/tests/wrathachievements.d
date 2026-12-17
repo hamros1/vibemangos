@@ -151,3 +151,21 @@ unittest
     luckOfTheDraw(party.heroes[0].session.character, null, context.clientData, context.worldData);
     assert(hero.auras.find(spellLuckOfTheDraw) is null, "kept outside its dungeon");
 }
+
+/// A book counts as read by the client's report of it (it opens the pages itself), from near it only.
+unittest
+{
+    import dmangos.protocol.packet : ClientGuid;
+
+    if (!haveRealData())
+        return;
+    enum uint book = 175_738, criterion = 3762; // "Aegwynn and the Dragon Hunt", of "Well Read"
+    auto party = openPlain();
+    auto hero = party.hero;
+    auto client = party.heroes[0];
+    auto context = party.w.context;
+    auto go = context.summonWildGameObject(client.session.character.map, book, hero.position, 60);
+    assert(go !is null, "no book");
+    client.write(Opcode.CMSG_GAMEOBJ_REPORT_USE, ClientGuid(go.guid));
+    assert(client.session.character.achievements.progressOf(criterion) == 1, "reported, not counted");
+}

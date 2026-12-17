@@ -390,6 +390,12 @@ final class Achievements
         return (id in earned) !is null;
     }
 
+    /// How far criterion `id` has come.
+    ulong progressOf(uint id) const
+    {
+        return counters.get(id, 0);
+    }
+
     /// `SMSG_ALL_ACHIEVEMENT_DATA`'s lists (or another's, for the inspect frame).
     void lists(out EarnedAchievement[] achievements, out CriterionProgress[] progress) const
     {

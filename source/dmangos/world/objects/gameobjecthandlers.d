@@ -321,8 +321,6 @@ final class ObjectUse
             return;
         if (!clientWouldUse(go))
             return;
-        static if (isWotlk)
-            me.state.countAchievement(CriteriaType.useGameObject, go.template_.entry);
         me.mounting.dismountToUse(go); // by hand, off the mount unless usable mounted (`dmangos.world.character.mounting`)
         import dmangos.world.instances.alterac : AlteracRules;
         if (auto copy = me.battlefield.current())
@@ -331,6 +329,16 @@ final class ObjectUse
                     return;
         use(go);
     }
+
+    /// 3.3.5a: the client tells of each object used, also of one it opens itself (a book: "Well Read").
+    static if (isWotlk)
+        @Handles(Opcode.CMSG_GAMEOBJ_REPORT_USE, WorldState.inWorld)
+        void handleGameObjectReportUse(const ClientGuid request)
+        {
+            auto go = cast(GameObject) me.map.findObject(request.guid);
+            if (go !is null && !me.crowdControl.charmed && withinInteraction(go, 2))
+                me.state.countAchievement(CriteriaType.useGameObject, go.template_.entry);
+        }
 
     /// At a meeting stone: this player, or its party, waits for the stone's dungeon (`dmangos.world.social.meetingstone`).
     /// (3.3.5a's client has no meeting stone queue: its number is `CMSG_SET_SAVED_INSTANCE_EXTEND` there.)

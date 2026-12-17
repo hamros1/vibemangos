@@ -1694,6 +1694,8 @@ private:
         static if (isTbc)
             if (auras.find(5229) !is null && (input.form == 5 || input.form == 8))
                 input.auras.resistanceBase[0] *= input.form == 5 ? 0.73f : 0.84f;
+        static if (isWotlk)
+            input.auras.healthBase = auras.multiplier(AuraType.modBaseHealthPct);
         input.auras.healthTotal = auras.multiplier(AuraType.modIncreaseHealthPercent);
         input.auras.attackPowerTotal = auras.multiplier(AuraType.modAttackPowerPct);
         input.auras.offHandDamage = auras.multiplier(AuraType.modOffhandDamagePct);

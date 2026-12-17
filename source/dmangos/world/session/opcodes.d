@@ -827,6 +827,9 @@ enum Opcode : uint
     SMSG_TRIGGER_MOVIE = 0x464,             /// 3.3.5a's Movie.dbc selection
     CMSG_COMPLETE_MOVIE = 0x465,            /// 3.3.5a's acknowledgement
     SMSG_ACHIEVEMENT_EARNED = 0x468,           /// 3.3.5a's: a player earned an achievement
+    CMSG_GAMEOBJ_REPORT_USE = 0x481,           /// 3.3.5a's: an object used, for the achievements (a book read)
+    CMSG_HEARTH_AND_RESURRECT = 0x49C,         /// 3.3.5a's: out of Wintergrasp, alive
+    SMSG_SOCKET_GEMS_RESULT = 0x50B,           /// 3.3.5a's: what an item's sockets hold now
     SMSG_CRITERIA_DELETED = 0x49D,             /// 3.3.5a's: a criterion's progress is none again
     SMSG_CRITERIA_UPDATE = 0x46A,              /// ditto: a criterion's progress
     CMSG_QUERY_INSPECT_ACHIEVEMENTS = 0x46B,   /// ditto: another player's, for the inspect frame

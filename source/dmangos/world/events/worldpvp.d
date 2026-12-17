@@ -1806,7 +1806,8 @@ final class WorldPvpFollower
 
     /**
      * An honorable kill credited to `player`: in Wintergrasp's battle, one in it moves up its rank's stacks, and the
-     * kill past a rank's five promotes it (a Recruit to Corporal, a Corporal to First Lieutenant).
+     * kill past a rank's five promotes it (a Recruit to Corporal, a Corporal to First Lieutenant); and it counts for
+     * "Slay them all!" and "No Mercy for the Merciless" (an enemy of the Alliance's, of the Horde's).
      */
     package(dmangos.world) void wintergraspKill(Character player)
     {
@@ -1814,6 +1815,8 @@ final class WorldPvpFollower
         if (!state.wintergrasp.battling || player.state.zone != zoneWintergrasp
             || !state.wintergrasp.isQueued(player.state.guid, side))
             return;
+        enum uint creditAlliance = 31_086, creditHorde = 39_019;
+        player.killCreditFrom(side == PvpTeam.alliance ? creditHorde : creditAlliance, 0);
         foreach (rank, next; [spellRecruit: spellCorporal, spellCorporal: spellFirstLieutenant])
             if (auto held = player.state.auras.find(rank))
             {

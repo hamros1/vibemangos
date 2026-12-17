@@ -546,7 +546,7 @@ enum AuraType : uint
     n279 = 279,
     modArmorPenetrationPct = 280, // 3.3.5a's SPELL_AURA_MOD_ARMOR_PENETRATION_PCT
     modHonorGainPct = 281, // SPELL_AURA_MOD_HONOR_GAIN_PCT: 3.3.5a's Honorable Defender
-    n282 = 282,
+    modBaseHealthPct = 282, /// 3.3.5a: more of the health its class and level give (Endurance)
     modHealingFromCaster = 283, /// 3.3.5a: more healing from its caster (Grace)
     modDiseaseDamageTaken = 284, /// 3.3.5a: more damage from diseases (Crypt Fever: "increases disease damage taken")
     modAttackPowerOfArmor = 285, /// 3.3.5a: a point of attack power for so much armor (Bladed Armor)
