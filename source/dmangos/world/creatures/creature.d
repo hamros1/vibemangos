@@ -10,7 +10,7 @@
  */
 module dmangos.world.creatures.creature;
 
-import dmangos.world.vehicles.vehicle : carryPassengers, seatAccessories, Vehicle, vehicleAuraLost;
+import dmangos.world.vehicles.vehicle : carryPassengers, emptySeats, passengerDied, seatAccessories, Vehicle, vehicleAuraLost;
 import dmangos.protocol.combat : periodicAuraLog;
 import dmangos.world.creatures.pet : PetState;
 
@@ -1023,12 +1023,21 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
         }
     }
 
-    /// Rooted or stunned (or held by its script): it does not move.
+    /// 3.3.5a: whether it sits in a vehicle's seat (`dmangos.world.vehicles.vehicle`).
+    @property bool seated() const
+    {
+        import dmangos.world.objects : HighGuid, highGuidOf;
+
+        return isWotlk && movement.has(MovementFlags.onTransport)
+            && highGuidOf(movement.transportGuid) == HighGuid.vehicle;
+    }
+
+    /// Rooted or stunned (or held by its script, or in a vehicle's seat): it does not move.
     @property bool immobilized() const
     {
         import dmangos.world.spells.auras : AuraType;
 
-        return scriptRooted || auras.has(AuraType.modRoot) || auras.has(AuraType.modStun);
+        return scriptRooted || seated || auras.has(AuraType.modRoot) || auras.has(AuraType.modStun);
     }
 
     /**
@@ -1746,6 +1755,11 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
         values.removeFlags!UNIT_FIELD_FLAGS(UnitFlags.inCombat);
         if (ai !is null)
             ai.died();
+        if (map !is null)
+        {
+            passengerDied(this);
+            emptySeats(this, gone: false);
+        }
     }
 
     private uint corpseLifetime() const

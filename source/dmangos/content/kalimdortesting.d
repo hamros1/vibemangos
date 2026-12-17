@@ -65,6 +65,7 @@ final class RecordingCreature : CreatureHost
     ActionResult hostRefillVehicleAccessories(EntityRef) { return ActionResult.notHere; }
     ActionResult hostMoveVehicleAccessory(EntityRef, ubyte, ubyte) { return ActionResult.notHere; }
     ActionResult hostBoardVehicle(EntityRef, int) { return ActionResult.notHere; }
+    ActionResult hostLeaveVehicle(EntityRef) { return ActionResult.notHere; }
     void hostTemplateLetter(EntityRef, uint, uint) {}
     ubyte hostRaceOfPlayer(EntityRef) { return 0; }
     bool hostInWater() { return false; }

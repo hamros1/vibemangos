@@ -239,6 +239,20 @@ database script IDs with `checkpointDatabaseScripts()`. `checkpointEvent()` queu
 database steps before the script saves its new phase, so recovery can resume its remaining steps.
 During a planned move to another node, the copy keeps its creatures and fights and skips `Restored`.
 
+### Vehicles' seats (3.3.5a)
+
+A creature rides a vehicle creature as a player does: it is held in its seat, goes where the vehicle goes, and gets out
+when it dies, or the vehicle dies or leaves (a vehicle's own accessory, its `minion`, goes with it). It boards
+
+* by its own spell: an aura 236 (control vehicle) it casts on the vehicle seats it, in the seat the aura's amount less
+  one names, or in any free one; the aura ends with the ride, the ride with the aura;
+* by its script: `me.boardVehicle(vehicle, seat)`;
+* by a spell's script: `spell.boardVehicle(rider, vehicle, seat)` (a giant's catch).
+
+`me.leaveVehicle()` and `spell.leaveVehicle(rider)` let a rider out, player or creature; `leapFromVehicle(rider, at,
+speed)` throws it to a point, in an arc. `vehicleOf` and `passengerIn` tell who rides what. `VehiclePassengerChanged` is
+raised for players alone.
+
 ### Gossip menus of a script's own
 
 A creature script builds a menu on the stack (`GossipMenu`, up to 16 options, each with an icon, its

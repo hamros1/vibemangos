@@ -1860,18 +1860,8 @@ private:
         map.flushCreature(me);
         evadingHome = true;
         regenTimer = 0;
-        if (seatedAboard || !launchEvadePath()) // (a vehicle's passenger keeps its seat)
+        if (me.seated || !launchEvadePath()) // (a vehicle's passenger keeps its seat)
             reachedHome();
-    }
-
-    // Whether it is held in a vehicle's seat (`dmangos.world.vehicles.vehicle.sitAccessory`).
-    private @property bool seatedAboard() const
-    {
-        import dmangos.world.objects : HighGuid, highGuidOf;
-        import dmangos.world.objects.movement : MovementFlags;
-
-        return isWotlk && me.movement.has(MovementFlags.onTransport)
-            && highGuidOf(me.movement.transportGuid) == HighGuid.vehicle;
     }
 
     private bool launchEvadePath()

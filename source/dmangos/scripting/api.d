@@ -251,6 +251,7 @@ interface CreatureHost
     ActionResult hostRefillVehicleAccessories(EntityRef vehicle);
     ActionResult hostMoveVehicleAccessory(EntityRef vehicle, ubyte from, ubyte to);
     ActionResult hostBoardVehicle(EntityRef vehicle, int seat);
+    ActionResult hostLeaveVehicle(EntityRef rider);
     void hostTemplateLetter(EntityRef player, uint mailTemplate, uint delaySeconds);
     ubyte hostRaceOfPlayer(EntityRef who);
     bool hostInWater();
@@ -837,6 +838,13 @@ struct CreatureContext
 
     /// It takes seat `seat` of `vehicle` (negative: any free one) and rides along (a rescued prisoner on a drake).
     ActionResult boardVehicle(EntityRef vehicle, int seat = -1) { return host.hostBoardVehicle(vehicle, seat); }
+
+    /// `rider` (it itself by default; a player or a creature) gets out of the vehicle it rides; a creature falls to the
+    /// ground from a flying one.
+    ActionResult leaveVehicle(EntityRef rider = EntityRef.init)
+    {
+        return host.hostLeaveVehicle(rider ? rider : host.hostSelf());
+    }
 
     /// `player` gets a letter of `MailTemplate.dbc` from it, with what its mail loot gives, `delaySeconds` from now.
     void templateLetter(EntityRef player, uint mailTemplate, uint delaySeconds = 0)
@@ -1549,6 +1557,8 @@ interface SpellHost
     EntityRef hostVehicleOf(EntityRef rider);
     EntityRef hostPassengerIn(EntityRef vehicle, ubyte seat);
     ActionResult hostLeapFromVehicle(EntityRef player, Location at, float speed);
+    ActionResult hostSeatCreature(EntityRef rider, EntityRef vehicle, int seat);
+    ActionResult hostLeaveVehicle(EntityRef rider);
     ActionResult hostAttack(EntityRef creature, EntityRef victim);
     bool hostInCombat(EntityRef who);
     ActionResult hostUnitFlags(EntityRef creature, uint flags, bool set);
@@ -1633,6 +1643,7 @@ interface SpellHost
     ActionResult hostRaiseReputation(EntityRef player, uint faction, int standing);
     uint hostRandomRoll(EntityRef player, uint low, uint high);
     uint hostGiveItem(EntityRef player, uint item, uint count);
+    uint hostTakeItem(EntityRef player, uint item, uint count);
     int hostAuraAmount(EntityRef who, uint spell, ubyte effect);
     ActionResult hostHarvest(EntityRef player, EntityRef creature);
     bool hostDiscovers(EntityRef player, bool learn);
@@ -1770,7 +1781,16 @@ struct SpellContext
     EntityRef vehicleOf(EntityRef rider) { return host.hostVehicleOf(rider); }
     /// The rider in this numbered seat, or nothing if it is empty.
     EntityRef passengerIn(EntityRef vehicle, ubyte seat) { return host.hostPassengerIn(vehicle, seat); }
-    /// Throws a player off their current vehicle toward a point on the same map.
+    /// Creature `rider` takes seat `seat` of `vehicle` (negative: any free one) and rides along (a giant's catch).
+    ActionResult boardVehicle(EntityRef rider, EntityRef vehicle, int seat = -1)
+    {
+        return host.hostSeatCreature(rider, vehicle, seat);
+    }
+    /// `rider` (a player or a creature) gets out of the vehicle it rides; a creature falls to the ground from a flying
+    /// one.
+    ActionResult leaveVehicle(EntityRef rider) { return host.hostLeaveVehicle(rider); }
+    /// Throws `player` (or a creature) off their current vehicle toward a point on the same map, at `speed` yards a
+    /// second along the ground.
     ActionResult leapFromVehicle(EntityRef player, Location at, float speed)
     {
         return host.hostLeapFromVehicle(player, at, speed);
@@ -1854,6 +1874,8 @@ struct SpellContext
     uint itemCount(EntityRef player, uint item) { return host.hostItemCount(player, item); }
     /// Gives a player `count` of `item`, as its bags have room: how many it got (the fish in Anuniaq's Net).
     uint giveItem(EntityRef player, uint item, uint count = 1) { return host.hostGiveItem(player, item, count); }
+    /// Takes up to `count` of an item from a player's bags; how many it had (a bomb gone off in its pack).
+    uint takeItem(EntityRef player, uint item, uint count = 1) { return host.hostTakeItem(player, item, count); }
     /// Whether a unit is frozen: rooted or stunned by frost (`isFrozen`: the Shivan's Iceblast).
     bool frozen(EntityRef who) { return host.hostFrozen(who); }
     /// A player's totem in `slot` (0 fire, 1 earth, 2 water, 3 air); nothing if none.

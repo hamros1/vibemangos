@@ -636,16 +636,46 @@ mixin template SpellScriptActions()
     ActionResult hostLeapFromVehicle(EntityRef player, Location at, float speed)
     {
         import dmangos.world.objects.movement : Position;
-        import dmangos.world.vehicles.vehicle : dismissFromVehicle;
+        import dmangos.world.vehicles.vehicle : dismissFromVehicle, throwCreature;
 
         auto session = dmangos.world.spells.scriptactions.playerOf(scriptWorld(), player);
-        if (session is null || !hostVehicleOf(player))
+        auto creature = session is null && scriptWorld() !is null ? scriptWorld().creatureAt(player.guid) : null;
+        if ((session is null && creature is null) || !hostVehicleOf(player))
             return ActionResult.notHere;
         const to = Position(at.x, at.y, at.z);
         if (!to.isFinite || !(speed > 0) || speed > 70)
             return ActionResult.notAllowed;
+        if (creature !is null)
+            return throwCreature(creature, to, speed) ? ActionResult.ok : ActionResult.notHere;
         dismissFromVehicle(session);
         session.pulledToward(to, 0, speed);
+        return ActionResult.ok;
+    }
+
+    ActionResult hostSeatCreature(EntityRef rider, EntityRef vehicle, int seat)
+    {
+        import dmangos.world.vehicles.vehicle : seatCreature;
+
+        auto map = scriptWorld();
+        auto passenger = map is null ? null : map.creatureAt(rider.guid);
+        auto carrier = map is null ? null : map.creatureAt(vehicle.guid);
+        if (passenger is null || carrier is null)
+            return ActionResult.notHere;
+        return seatCreature(carrier, passenger, seat) ? ActionResult.ok : ActionResult.notAllowed;
+    }
+
+    ActionResult hostLeaveVehicle(EntityRef rider)
+    {
+        import dmangos.world.vehicles.vehicle : dismissCreature, dismissFromVehicle;
+
+        if (!hostVehicleOf(rider))
+            return ActionResult.notHere;
+        if (auto session = dmangos.world.spells.scriptactions.playerOf(scriptWorld(), rider))
+            dismissFromVehicle(session);
+        else if (auto creature = scriptWorld().creatureAt(rider.guid))
+            dismissCreature(creature);
+        else
+            return ActionResult.notHere;
         return ActionResult.ok;
     }
 
@@ -705,6 +735,12 @@ mixin template SpellScriptActions()
         if (!unit || unit.kind != UnitKind.player || unit.session.state is null || count == 0)
             return 0;
         return unit.session.scriptHooks.giveItem(item, count);
+    }
+
+    uint hostTakeItem(EntityRef player, uint item, uint count)
+    {
+        auto session = dmangos.world.spells.scriptactions.playerOf(scriptWorld(), player);
+        return session is null || !count ? 0 : session.gmActions.takeItem(item, count);
     }
 
     bool hostFrozen(EntityRef who)

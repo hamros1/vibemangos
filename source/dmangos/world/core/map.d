@@ -1041,7 +1041,17 @@ final class Map : MotionWorld
         foreach (cell, _; due)
         {
             if (auto gone = cell in homed)
+            {
+                static if (isWotlk)
+                    foreach (guid; *gone)
+                        if (auto creature = creatureAt(guid))
+                        {
+                            import dmangos.world.vehicles.vehicle : emptySeats;
+
+                            emptySeats(creature, gone: true); // (its summoned riders have no cell of their own)
+                        }
                 forget(*gone);
+            }
             loadedCells.remove(cell);
             idleMs.remove(cell);
             ++count;
@@ -1138,8 +1148,17 @@ final class Map : MotionWorld
     void removeObject(ulong guid)
     {
         const slot = slotFor(guid);
-        if (slot != uint.max && at(slot).object !is null)
-            forget([guid]);
+        if (slot == uint.max || at(slot).object is null)
+            return;
+        static if (isWotlk)
+            if (auto creature = cast(Creature) at(slot).object) // out of its seat, and its passengers out of theirs
+            {
+                import dmangos.world.vehicles.vehicle : emptySeats, vacateSeat;
+
+                vacateSeat(creature);
+                emptySeats(creature, gone: true);
+            }
+        forget([guid]);
     }
 
     private void indexTrap(ulong guid, const(GameObjectTemplate)* object, const ref UpdateValues fields)

@@ -1235,7 +1235,7 @@ private int launchSpline(Creature creature, MotionWorld world, const(Vector3)[] 
 }
 
 /// Start gravity from the creature's current position. Supported and swimming units stay put.
-package bool fallToGround(Creature creature, MotionWorld world, bool replaceFall = false)
+package(dmangos.world) bool fallToGround(Creature creature, MotionWorld world, bool replaceFall = false)
 {
     import dmangos.world.core.terrain : invalidHeightValue;
 
@@ -1262,6 +1262,47 @@ package bool fallToGround(Creature creature, MotionWorld world, bool replaceFall
     creature.positionTimer = 0;
     world.sendToObservers(creature.guid, monsterMove(creature.guid, creature.spline));
     return true;
+}
+
+/// Throws the creature to `to`, at `speed` yards a second along the ground, in an arc of gravity's (eight straight
+/// pieces, which the clients smooth as a flight).
+package(dmangos.world) void toss(Creature creature, MotionWorld world, Position to, float speed)
+in (speed > 0)
+{
+    import std.math : atan2, sqrt;
+    import dmangos.world.objects.movement : jumpGravity;
+
+    enum pieces = 8;
+    const from = Vector3(creature.position.x, creature.position.y, creature.position.z);
+    const way = Vector3(to.x, to.y, to.z) - from;
+    const seconds = sqrt(way.x * way.x + way.y * way.y) / speed;
+    Vector3[pieces + 1] arc;
+    foreach (i, ref point; arc)
+    {
+        const u = cast(float) i / pieces;
+        point = from + way * u;
+        point.z += jumpGravity * seconds * seconds / 2 * u * (1 - u);
+    }
+    float length = 0;
+    foreach (i; 1 .. arc.length)
+        length += (arc[i] - arc[i - 1]).magnitude;
+    if (!(seconds > 0) || !(length > 0))
+        return stopMoving(creature, world);
+    creature.movement.flags |= MovementFlags.splineEnabled | MovementFlags.forward;
+    creature.spline = MoveSpline(arc[], SplineFlags.flying | SplineFlags.finalAngle, length / seconds, nextSplineId(),
+        wrapAngle(atan2(way.y, way.x)));
+    creature.positionTimer = 0;
+    world.sendToObservers(creature.guid, monsterMove(creature.guid, creature.spline));
+}
+
+/// It stands where it has come to; the clients are told by whoever asks (it sits down in a vehicle).
+package(dmangos.world) void haltInPlace(Creature creature)
+{
+    if (creature.spline.finalized)
+        return;
+    creature.movement.position = creature.spline.position;
+    creature.spline = MoveSpline.stopped(nextSplineId());
+    creature.movement.flags &= ~(MovementFlags.forward | MovementFlags.splineEnabled);
 }
 
 /// Stands where it is, and tells the clients.

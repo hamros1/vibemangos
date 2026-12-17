@@ -334,6 +334,8 @@ mixin template CreatureScripting()
         return seatCreature(carrier, me, seat) ? ActionResult.ok : ActionResult.notAllowed;
     }
 
+    ActionResult hostLeaveVehicle(EntityRef rider) { return castHost.hostLeaveVehicle(rider); }
+
     void hostTemplateLetter(EntityRef player, uint mailTemplate, uint delaySeconds)
     {
         if (lore !is null)

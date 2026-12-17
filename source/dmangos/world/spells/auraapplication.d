@@ -10,7 +10,7 @@
  */
 module dmangos.world.spells.auraapplication;
 
-import dmangos.world.vehicles.vehicle : boardVehicle;
+import dmangos.world.vehicles.vehicle : boardVehicle, rideByAura;
 import std.algorithm.searching : canFind;
 import std.typecons : Flag, No, Yes;
 
@@ -206,6 +206,7 @@ void applyAura(ref Caster caster, const(SpellInfo)* spell, size_t i, UnitRef tar
                         caster.ai.spellScriptEvent(spell, AuraApplied(EntityRef(caster.guid), EntityRef(creature.guid),
                             cast(ubyte) j, a.values[j]));
             }
+            rideByAura(caster.creature, creature, spell, applied.effects, a.values, applied);
         }
         if (hostile && creature.alive) // an enemy's aura is an attack (it fights back)
         {
