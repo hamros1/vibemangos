@@ -223,12 +223,11 @@ struct PositionMark
     float x = 0, y = 0;
 }
 
-/// What one side sees on the minimap: its players, and the carrier of its flag (if any).
+/// What one side sees on the minimap: its players, and the flag carriers shown to it (the 3.3.5a client holds two).
 struct PlayerPositions
 {
     PositionMark[] team;
-    bool hasCarrier;
-    PositionMark carrier;
+    PositionMark[] carriers;
 }
 
 /// `MSG_BATTLEGROUND_PLAYER_POSITIONS`
@@ -240,7 +239,7 @@ Packet battlegroundPlayerPositions(const PlayerPositions p)
     static if (isTbc)
     {
         w.put(0u);
-        w.put(uint(p.hasCarrier));
+        w.put(cast(uint) p.carriers.length);
     }
     else
     {
@@ -251,13 +250,13 @@ Packet battlegroundPlayerPositions(const PlayerPositions p)
             w.put(m.x);
             w.put(m.y);
         }
-        w.put(ubyte(p.hasCarrier));
+        w.put(cast(ubyte) p.carriers.length);
     }
-    if (p.hasCarrier)
+    foreach (ref m; p.carriers)
     {
-        w.put(p.carrier.guid);
-        w.put(p.carrier.x);
-        w.put(p.carrier.y);
+        w.put(m.guid);
+        w.put(m.x);
+        w.put(m.y);
     }
     return Packet(Opcode.MSG_BATTLEGROUND_PLAYER_POSITIONS, w.data);
 }
@@ -285,7 +284,11 @@ unittest
 {
     assert(battlefieldStatus(1, BattlegroundType.none, 0, BattlegroundStatus.none).body_ == [1, 0, 0, 0, 0, 0, 0, 0]);
     PlayerPositions none;
-    assert(battlegroundPlayerPositions(none).body_ == [0, 0, 0, 0, 0]);
+    assert(battlegroundPlayerPositions(none).body_ == (isTbc ? new ubyte[8] : new ubyte[5]));
+    PlayerPositions two;
+    two.carriers = [PositionMark(7), PositionMark(8)];
+    const shown = battlegroundPlayerPositions(two).body_;
+    assert(shown[4] == 2 /* after the count of players, none */ && shown.length == (isTbc ? 8 : 5) + 2 * 16 && shown[$ - 16] == 8);
 }
 
 /// `MSG_INSPECT_HONOR_STATS`: player `guid`'s honor, from its fields `v`, and its highest rank's `visualRank`.

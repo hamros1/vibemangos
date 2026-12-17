@@ -1749,6 +1749,15 @@ final class Battleground
         checkpointDirty = true;
     }
 
+    /// The pair's event is over, but its living creatures stay (they come no more once killed).
+    void stopEvent(ubyte event1, ubyte event2)
+    {
+        if (activeEvents.get(event1, eventNone) != event2)
+            return;
+        activeEvents.remove(event1);
+        checkpointDirty = true;
+    }
+
     /// The doors (`eventDoors`) open for good.
     void openDoors()
     {
@@ -1961,7 +1970,7 @@ private:
         return found;
     }
 
-    void despawnPair(ubyte event1, ubyte event2)
+    package void despawnPair(ubyte event1, ubyte event2)
     {
         auto map = maps.existingMap(mapId, instance);
         if (map is null)
