@@ -8,16 +8,23 @@
  *
  * Statistics (the client's category 1 and below, and counters, flag 0x1: `IsRealAchievement` false) are never
  * earned; their criteria of the types tracked count on past their quantity, as the Statistics tab shows them.
- * Not here yet: realm firsts (flags 0x100, 0x200); criteria with a start, fail or timer event; the other types.
+ * Not here yet: realm firsts (flags 0x100, 0x200); the types left out of `CriteriaType`.
+ *
+ * A criterion may ask for a start, and may fail (`CriterionGuard`): on one map only, without dying, without losing,
+ * without being struck by a spell, not in a group. What fails loses its count (until its achievement is earned). A
+ * timed one counts while its time runs (`TimerStart`): from an event that its battleground or its dungeon's script
+ * names (`InstanceContext.startTimedAchievements`), from its quest taken, or from its own first count.
+ *
  * A dungeon's or raid's kill counts in its heroic or 25-player category only there, in the others only not there
  * (the categories' names: "Lich King Heroic", "... 25-Player Raid").
  *
  * A criterion counts only while its conditions hold (TrinityCore's `achievement_criteria_data`, our
  * `achievement_criterion_condition`, read as its `AchievementCriteriaData::Meets` reads them): the unit counted on
  * (a creature's entry, a player's class, race, team, gender, health; its level, its auras), the player's auras, zone
- * or area, map, class and race, the value counted (a rating), the map's difficulty and players. A condition of a
- * kind not judged here (a script, a holiday, an instance's script, a battleground's score) leaves its criterion
- * uncounted.
+ * or area, map, class and race, the value counted (a rating, the loser's score), the map's difficulty and players, the
+ * holiday, how drunk the player is, the item worn, a title known. One for a script (kinds 11 and 18) asks, in a
+ * dungeon's copy, its script: `InstanceCondition` with the criterion's id; it holds only if that answers 1. One of a
+ * kind not judged here leaves its criterion uncounted.
  */
 module dmangos.world.character.achievements;
 
@@ -55,6 +62,7 @@ struct CountedOn
 {
     UnitRef target; ///
     uint value;     ///
+    uint itemLevel, itemQuality; /// of the item worn
 }
 
 /// The criteria types tracked (the client's data's descriptions; see the module documentation).
@@ -100,6 +108,40 @@ enum CriteriaType : uint
     loseDuel = 77,             /// a duel lost
 }
 
+/// What a criterion's start or failure is about (`startEvent`, `failEvent`), each with its asset.
+enum CriterionGuard : uint
+{
+    none = 0,
+    death = 1,       /// fails as the player dies
+    day = 2,         /// a day missed ("every day for five consecutive days"; its count sees to it)
+    map = 3,         /// only on this map, and anew each time there ("in a single battle")
+    arenaLoss = 4,   /// fails with a ranked match lost
+    spellHit = 9,    /// fails as this spell lands on the player
+    group = 10,      /// not in a group
+    event = 13,      /// counts only after this event (a fight's begin)
+}
+
+/// What starts a timed criterion's time (`timerStartEvent`), each with its asset.
+enum TimerStart : uint
+{
+    event = 1,       /// an event a script or a battleground names
+    quest = 2,       /// the quest taken
+    // The others start with the first count itself: a spell cast (5), one landed on the player (6), a kill (7), an
+    // item used (9).
+}
+
+/// What happened to a player that starts or fails criteria (`Achievements.marked`).
+enum AchievementMark : ubyte
+{
+    event,      /// the event of this id (`TimerStart.event`, `CriterionGuard.event`)
+    questTaken, /// this quest taken
+    died,       ///
+    arenaLost,  /// a ranked arena match lost
+}
+
+/// A window (not a fight's time) is shorter than this, in seconds: its event named again does not start it anew.
+enum uint shortestFight = 60;
+
 /// Whether criteria of `type` count as things happen (a kill, an item used), not from the player's state at a scan.
 bool countedAsTheyHappen(uint type) pure nothrow @nogc @safe
 {
@@ -115,8 +157,9 @@ bool countedAsTheyHappen(uint type) pure nothrow @nogc @safe
         }
 }
 
-/// The achievement's flags (Achievement.dbc): a counter (statistic), realm firsts.
-enum uint achievementCounter = 0x1, realmFirstReach = 0x100, realmFirstKill = 0x200;
+/// The achievement's flags (Achievement.dbc): a counter (statistic), its criteria counted together ("50 in any of the
+/// cities"), realm firsts.
+enum uint achievementCounter = 0x1, achievementSum = 0x8, realmFirstReach = 0x100, realmFirstKill = 0x200;
 
 /// The categories whose kills need a heroic (or 25-player) instance, and those that need a normal one
 /// (Achievement_Category.dbc: "Lich King Heroic", "... 25-Player Raid"; "Lich King Dungeon", "... 10-Player Raid").
@@ -132,6 +175,8 @@ final class AchievementIndex
 {
     const(AchievementCriteriaEntry)*[][uint] byType;  /// tracked criteria, by type
     const(AchievementCriteriaEntry)*[] byState; /// those the player's state decides, a type's together
+    const(AchievementCriteriaEntry)*[][uint] byStart; /// those an event or a quest starts, by its id
+    const(AchievementCriteriaEntry)*[][uint] byFailure; /// those that may fail, by their `CriterionGuard`
     const(AchievementCriteriaEntry)*[][uint] ofAchievement; /// every criterion, by its achievement
     const(AchievementEntry)*[] earnable; /// the achievements that may be earned here
     bool[uint] statistics; /// the statistics (achievements never earned, whose criteria count on)
@@ -166,15 +211,21 @@ final class AchievementIndex
         foreach (ref c; client.achievementCriteria.rows)
         {
             ofAchievement[c.achievement] ~= &c;
-            if (c.achievement in realmFirst || c.startEvent || c.failEvent || c.timerTime)
-                continue;
-            if (![EnumMembers!CriteriaType].canFind(c.type))
+            if (c.achievement in realmFirst || ![EnumMembers!CriteriaType].canFind(c.type))
                 continue;
             byType[c.type] ~= &c;
+            if (c.startEvent == CriterionGuard.event)
+                byStart[c.startAsset] ~= &c;
+            if (c.timerTime && (c.timerStartEvent == TimerStart.event || c.timerStartEvent == TimerStart.quest))
+                byStart[c.timerAsset] ~= &c;
+            if (c.failEvent)
+                byFailure[c.failEvent] ~= &c;
         }
         foreach (type, list; byType)
             if (!countedAsTheyHappen(type))
-                byState ~= list;
+                foreach (c; list)
+                    if (!c.timerTime) // (a timed quest counts as it is handed in)
+                        byState ~= c;
     }
 
     /// The criteria an achievement counts: its own, or those of the one it shares.
@@ -219,6 +270,12 @@ interface AchievementHolder
 
     /// The map the player is on (null when not in the world).
     @property Map currentMap();
+
+    /// Whether the player is in a group.
+    @property bool inGroup();
+
+    /// Whether the player knows the title of bit `bit`.
+    bool knowsTitle(uint bit);
 }
 
 /// A player's achievements; see the module documentation.
@@ -242,6 +299,11 @@ final class Achievements
     private ulong[uint] skillLineSpells; // (a scan's: spells known by skill line)
     private ulong[int] questsByZone; // (a scan's: quests done, by their zone; null till counted)
     private uint[uint] itemsOwned; // (a scan's: the items carried and banked, by entry; null till counted)
+
+    private long clock;            // milliseconds of play since it was loaded
+    private long[uint] runningTill; // timed criterion → when its time is up, by `clock`
+    private bool[uint] begun;      // criteria whose start event came
+    private uint lastMap = uint.max;
 
     /// The criteria the player's state decides are all scanned once in this time, some of them each update.
     enum uint scanMs = 5000;
@@ -301,6 +363,7 @@ final class Achievements
     {
         if (!loaded)
             return;
+        watchFailures(elapsedMs);
         const all = index.byState;
         scanDebt += ulong(elapsedMs) * all.length;
         const due = min(scanDebt / scanMs, all.length);
@@ -328,7 +391,7 @@ final class Achievements
         bool[uint] touched;
         foreach (c; index.byType.get(CriteriaType.killCreature, null))
         {
-            if (c.asset != entry || !mayCount(c.achievement) || !meets(c, on))
+            if (c.asset != entry || !mayCount(c.achievement) || !meets(c, on) || !open(c))
                 continue;
             const a = env.clientData.achievements.lookup(c.achievement);
             if (a is null || (heroic && normalCategories.canFind(a.category))
@@ -349,13 +412,130 @@ final class Achievements
     {
         if (!loaded)
             return;
+        if (type == CriteriaType.beSpellTarget)
+            failed(CriterionGuard.spellHit, asset);
         bool[uint] touched;
         foreach (c; index.byType.get(type, null))
-            if (c.asset == asset && mayCount(c.achievement) && meets(c, on)
+            if (c.asset == asset && mayCount(c.achievement) && meets(c, on) && open(c)
                     && progress(c, counters.get(c.id, 0) + amount, announce: true))
                 touched[c.achievement] = true;
         if (touched.length)
             settle(touched, announce: true);
+    }
+
+    /// Something that starts or fails criteria happened (`AchievementMark`).
+    void marked(AchievementMark mark, uint asset)
+    {
+        if (!loaded)
+            return;
+        final switch (mark)
+        {
+        case AchievementMark.event:
+            return started(asset, TimerStart.event);
+        case AchievementMark.questTaken:
+            return started(asset, TimerStart.quest);
+        case AchievementMark.died:
+            return failed(CriterionGuard.death, 0);
+        case AchievementMark.arenaLost:
+            return failed(CriterionGuard.arenaLoss, 0);
+        }
+    }
+
+    // Event (or quest) `asset` came: the criteria it starts begin, the timed ones' time from now.
+    private void started(uint asset, TimerStart by)
+    {
+        foreach (c; index.byStart.get(asset, null))
+        {
+            if (!mayCount(c.achievement))
+                continue;
+            if (by == TimerStart.event && c.startEvent == CriterionGuard.event && c.startAsset == asset)
+                begun[c.id] = true;
+            if (c.timerTime && c.timerStartEvent == by && c.timerAsset == asset && counters.get(c.id, 0) < needed(c)
+                    && (c.id !in runningTill || c.timerTime >= shortestFight)
+                    && !(c.failEvent == CriterionGuard.group && holder.inGroup))
+                startTimer(c);
+        }
+    }
+
+    // `c`'s time runs from now, its count from none; the client shows it.
+    private void startTimer(const(AchievementCriteriaEntry)* c)
+    {
+        import dmangos.protocol.achievement : criteriaUpdate;
+
+        runningTill[c.id] = clock + c.timerTime * 1000L;
+        const now = cast(uint) env.unixTime;
+        if (counters.get(c.id, 0))
+            env.worldDatabase.saveCriterion(holder.state.lowGuid, c.id, 0, now);
+        counters[c.id] = 0;
+        moved[c.id] = now;
+        holder.deliver(criteriaUpdate(holder.state.guid, CriterionProgress(c.id, 0, packedTime(now))));
+    }
+
+    // Whether `c` counts now, by its start, its place and its time; a first count may start its time.
+    private bool open(const(AchievementCriteriaEntry)* c)
+    {
+        if (c.startEvent == CriterionGuard.event && c.id !in begun)
+            return false;
+        if (c.startEvent == CriterionGuard.map && holder.state.mapId != c.startAsset)
+            return false;
+        if (c.failEvent == CriterionGuard.group && holder.inGroup)
+            return false;
+        if (c.timerTime && c.id !in runningTill)
+        {
+            if (c.timerStartEvent == TimerStart.event || c.timerStartEvent == TimerStart.quest
+                    || counters.get(c.id, 0) >= needed(c))
+                return false;
+            startTimer(c);
+        }
+        return true;
+    }
+
+    // The criteria that fail by `guard` of `asset` lose their count.
+    private void failed(CriterionGuard guard, uint asset)
+    {
+        foreach (c; index.byFailure.get(guard, null))
+            if (c.failAsset == asset)
+                forget(c);
+    }
+
+    // `c` failed: no count and no time, unless its achievement is earned.
+    private void forget(const(AchievementCriteriaEntry)* c)
+    {
+        import dmangos.protocol.achievement : criteriaDeleted;
+
+        begun.remove(c.id);
+        const ran = runningTill.remove(c.id);
+        if (c.achievement in earned || (!ran && !counters.get(c.id, 0)))
+            return;
+        if (counters.get(c.id, 0))
+            env.worldDatabase.saveCriterion(holder.state.lowGuid, c.id, 0, cast(uint) env.unixTime);
+        counters.remove(c.id);
+        moved.remove(c.id);
+        holder.deliver(criteriaDeleted(c.id));
+    }
+
+    // Each update: times run out, another map come to, a group joined.
+    private void watchFailures(uint elapsedMs)
+    {
+        clock += elapsedMs;
+        if (runningTill.length)
+        {
+            const(AchievementCriteriaEntry)*[] late;
+            foreach (id, till; runningTill)
+                if (const c = env.clientData.achievementCriteria.lookup(id))
+                    if (till <= clock || (c.failEvent == CriterionGuard.group && holder.inGroup))
+                        late ~= c;
+            foreach (c; late)
+                forget(c);
+        }
+        const map = holder.state is null ? lastMap : holder.state.mapId;
+        if (map == lastMap)
+            return;
+        lastMap = map;
+        begun = null;
+        foreach (c; index.byFailure.get(CriterionGuard.map, null))
+            if (c.failAsset != map)
+                forget(c);
     }
 
     /// Whether the player has earned `achievement`.
@@ -383,9 +563,22 @@ final class Achievements
     {
         if (const conditions = c.id in env.worldData.criterionConditions)
             foreach (k; *conditions)
-                if (!meets(k, on))
+                if (!(k.type == 11 || k.type == 18 ? scripted(c.id) : meets(k, on)))
                     return false;
         return true;
+    }
+
+    // A condition for a script (kinds 11 and 18) of criterion `criterion`: a dungeon copy's script answers it.
+    private bool scripted(uint criterion)
+    {
+        auto map = holder.currentMap;
+        if (map is null || map.world is null)
+            return false;
+        const entry = env.clientData.maps.lookup(map.id);
+        if (entry is null || !entry.isDungeon)
+            return false;
+        auto script = map.world.instanceScript(map.instanceId);
+        return script !is null && script.conditionFor(criterion, holder.state.guid);
     }
 
     // ditto, one condition (TrinityCore's `AchievementCriteriaData::Meets`); a kind not judged here: false.
@@ -407,6 +600,9 @@ final class Achievements
             return who !is null && (!k.value1 || who.classId == k.value1) && (!k.value2 || who.race == k.value2);
         case 3: // the target a player at no more than this share of its health
             return other !is null && target.healthPercent <= k.value1;
+        case 4: // the target a dead player, of the player's side or (0) not
+            return other !is null && !target.alive && (env.clientData.teamForRace(other.race)
+                == env.clientData.teamForRace(player.race)) == (k.value1 != 0);
         case 5, 7: // the player's (the target's) aura of this spell, with this effect
             auto set = k.type == 5 ? &player.auras : (target ? target.auraSet : null);
             if (set !is null)
@@ -437,9 +633,21 @@ final class Achievements
             return map !is null && map.playersNow().length <= k.value1;
         case 14: // the target a player of this team (67 the Horde, 469 the Alliance)
             return other !is null && (env.clientData.teamForRace(other.race) == Team.horde ? 67 : 469) == k.value1;
+        case 15: // the player at least this drunk
+            return player.drunkenState >= k.value1;
+        case 16: // this holiday is on
+            const active = env.worldData.npcs.conditions.holidayActive;
+            return active !is null && active(k.value1);
+        case 17: // the value counted (the losers' score) between these two
+            return on.value >= k.value1 && on.value <= k.value2;
+        case 19: // an item of this level and quality or above
+            return on.itemLevel >= k.value1 && on.itemQuality >= k.value2;
         case 20: // the player on this map
             return player.mapId == k.value1;
-        default: // a script, a holiday, an instance's script, a battleground's score...: not judged
+        case 23: // this title known
+            const title = env.clientData.charTitles.lookup(k.value1);
+            return title !is null && holder.knowsTitle(title.bitIndex);
+        default: // a birthday...: not judged
             return false;
         }
     }
@@ -460,8 +668,13 @@ final class Achievements
         moved[c.id] = cast(uint) now;
         auto player = holder.state;
         env.worldDatabase.saveCriterion(player.lowGuid, c.id, value, cast(uint) now);
+        const timed = c.id in runningTill;
+        const elapsed = timed is null ? 0 : cast(uint)(c.timerTime - max(0, *timed - clock) / 1000);
         if (announce)
-            holder.deliver(criteriaUpdate(player.guid, CriterionProgress(c.id, value, packedTime(now))));
+            holder.deliver(criteriaUpdate(player.guid, CriterionProgress(c.id, value, packedTime(now), elapsed,
+                timed && value >= needed(c))));
+        if (timed && value >= needed(c))
+            runningTill.remove(c.id);
         return true;
     }
 
@@ -499,6 +712,13 @@ final class Achievements
         const criteria = index.criteriaOf(a);
         if (criteria.length == 0)
             return false;
+        if (a.flags & achievementSum) // (each of its criteria names the whole number)
+        {
+            ulong sum;
+            foreach (c; criteria)
+                sum += counters.get(c.id, 0);
+            return sum >= needed(criteria[0]);
+        }
         size_t done;
         foreach (c; criteria)
             if (counters.get(c.id, 0) >= needed(c))

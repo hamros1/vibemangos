@@ -73,6 +73,7 @@ interface InstanceHost
     void hostLoadCell(Location at);
     uint hostInstanceId();
     long hostUnixTime();
+    void hostStartTimedAchievements(uint event);
     ActionResult hostDoor(EntityRef door, bool open);
     ActionResult hostBuilding(EntityRef object, DestructionState state);
     ActionResult hostPlayMovie(EntityRef player, uint movie);
@@ -239,6 +240,13 @@ struct InstanceContext
 
     /// Begin the raid or heroic lockout for everyone currently in the copy.
     void bindPlayers() { bindRequested = true; }
+
+    /**
+     * Achievement event `event` for every player in the copy: the timed criteria it starts (their timer's start event,
+     * kind 1) count from now, and those that count only after it (a fight's begin, kind 13) may. Named again, a fight's
+     * time (a minute or more) starts anew, and a shorter window that still runs goes on.
+     */
+    void startTimedAchievements(uint event) { host.hostStartTimedAchievements(event); }
 
     /// Mark a DungeonEncounter.dbc bit for a scripted completion without a permanent spawn death.
     void completeEncounter(ubyte bit)
