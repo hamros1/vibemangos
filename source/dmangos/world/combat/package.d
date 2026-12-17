@@ -127,6 +127,7 @@ struct Fighter
     float rangedHitRating = 0; /// 2.4.3: percent less often missed at range (ranged hit rating)
     float[3] resilience = 0;   /// 2.4.3: percent less often crit, melee, ranged, spell (resilience: crits taken)
     bool queuedMeleeSpell;     /// off-hand white swings ignore the dual-wield miss penalty while queued
+    bool neverCrushes;         /// a creature whose blows do not crush (Illidan, Brutallus)
     bool dualWield;            /// it has an off-hand weapon to attack with
     float[3] damageDone = 1;   /// by attack type: what its auras multiply its blows by (`MOD_DAMAGE_PERCENT_DONE`)
     float[creatureTypes] damageVersus = 1; /// by the victim's creature type (`MOD_DAMAGE_DONE_VERSUS`)
@@ -153,6 +154,7 @@ struct Fighter
     /// What its auras do to its attackers' chances (melee, ranged, spell): crits against it (`MOD_ATTACKER_*_CRIT_CHANCE`:
     /// Winter's Chill, Sleight of Hand), hits on it (`MOD_ATTACKER_*_HIT_CHANCE`: Heightened Senses).
     float[3] attackerCrit = 0, attackerHit = 0;
+    int noticedFrom;           /// `MOD_DETECTED_RANGE`: creatures notice it from so many yards further off (Lurk: nearer)
     int rangedTakenFlat;       /// `MOD_RANGED_DAMAGE_TAKEN` (Elune's Grace): added to each ranged blow against it
     int meleeTakenFlat;        /// `MOD_MELEE_DAMAGE_TAKEN` (Stoneskin): added to each melee blow against it
     /// The attack power its attackers have against it, melee and ranged (`MELEE_ATTACK_POWER_ATTACKER_BONUS`,
@@ -211,6 +213,7 @@ struct Fighter
         attackerHit = [auras.total(AuraType.modAttackerMeleeHitChance), auras.total(AuraType.modAttackerRangedHitChance),
             auras.total(AuraType.modAttackerSpellHitChance)];
         rangedTakenFlat = auras.total(AuraType.modRangedDamageTaken);
+        noticedFrom = auras.total(AuraType.modDetectedRange);
         meleeTakenFlat = auras.total(AuraType.modMeleeDamageTaken);
         attackPowerTaken = [auras.total(AuraType.meleeAttackPowerAttackerBonus),
             auras.total(AuraType.rangedAttackPowerAttackerBonus)];
@@ -1008,7 +1011,7 @@ MeleeHitOutcome rollMeleeOutcome(const Fighter attacker, const Fighter victim, A
             without.resilience[] = 0;
             saved = hundredths(critChance(attacker, without, type)) - chance[5];
         }
-        if (!attacker.playerControlled && victim.playerControlled)
+        if (!attacker.playerControlled && victim.playerControlled && !attacker.neverCrushes)
             chance[6] = hundredths(crushChance(attacker, victim, type));
     }
     static immutable MeleeHitOutcome[7] sides = [MeleeHitOutcome.miss, MeleeHitOutcome.dodge, MeleeHitOutcome.parry,

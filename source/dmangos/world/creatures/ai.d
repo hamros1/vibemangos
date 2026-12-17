@@ -645,7 +645,7 @@ private:
      * Its aggro radius (docs/FORMULAS.md, "Aggro radius"): its detection range at its target's level, a yard more
      * for each level its target is below it and a yard less for each above, never under melee range (5 yards)
      * and never over 45 yards (reached 25 levels below it). A template whose own range is wider keeps it.
-     * Mind Soothe and Soothe Animal (`MOD_DETECT_RANGE`) shorten it.
+     * Mind Soothe and Soothe Animal (`MOD_DETECT_RANGE`) shorten it; so do the target's own auras, or lengthen it.
      */
     float attackDistance(const Fighter target) const
     {
@@ -654,7 +654,8 @@ private:
         if (detection == 0)
             return 0;
         const levelDiff = int(levelFor(target, self)) - int(levelFor(self, target));
-        const distance = aggroRadius(detection, levelDiff) + me.auras.total(AuraType.modDetectRange);
+        const distance = aggroRadius(detection, levelDiff) + me.auras.total(AuraType.modDetectRange)
+            + target.noticedFrom;
         return distance < minAggroRadius ? minAggroRadius : distance;
     }
 

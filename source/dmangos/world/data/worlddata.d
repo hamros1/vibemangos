@@ -1210,7 +1210,10 @@ final class WorldData
         import std.random : unpredictableSeed;
 
         foreach (row; world.queryAs!(CreatureTemplate, creatureTemplateQuery)())
+        {
+            row.unseenModel = client.unseenModel(row.modelIds[]);
             creatureTemplates[row.entry] = row;
+        }
         loadGameObjectTemplates(world);
         import dmangos.world.instances.alteracair : completeBeaconTemplates, placePrisoner;
         completeBeaconTemplates(gameObjectTemplates);

@@ -148,13 +148,14 @@ struct CreatureModelDataEntry
 {
     uint id;
     uint flags;
+    string model;       /// its file
     float scale = 0;
     float collisionWidth = 0;
     float collisionHeight = 0;
 }
 
-enum creatureModelDataFormat = isWotlk ? "nixxfxxxxxxxxxffxxxxxxxxxxxx"
-    : isTbc ? "nixxfxxxxxxxxxffxxxxxxxx" : "nixxfxxxxxxxxxff"; ///
+enum creatureModelDataFormat = isWotlk ? "nisxfxxxxxxxxxffxxxxxxxxxxxx"
+    : isTbc ? "nisxfxxxxxxxxxffxxxxxxxx" : "nisxfxxxxxxxxxff"; ///
 
 /// `EmotesText.dbc`: what a text emote (/wave) animates.
 struct EmotesTextEntry
@@ -1957,6 +1958,29 @@ final class ClientData
             if (const model = creatureModels.lookup(display.modelId))
                 return model.collisionHeight;
         return 0;
+    }
+
+    /**
+     * The invisible one of a creature's `models` if it has a visible one beside it; 0 if not. Such a creature marks a
+     * place or casts unseen: the visible model (an infernal, an imp, a rabbit) was for the designers.
+     */
+    uint unseenModel(const uint[] models) const
+    {
+        import std.algorithm.searching : canFind;
+        import std.uni : toLower;
+
+        uint unseen;
+        bool visible;
+        foreach (id; models)
+            if (const display = creatureDisplays.lookup(id))
+                if (const model = creatureModels.lookup(display.modelId))
+                {
+                    if (model.model.toLower.canFind("invisiblestalker", "invisibleman", "invisibilitytotem"))
+                        unseen = id;
+                    else
+                        visible = true;
+                }
+        return visible ? unseen : 0;
     }
 
         /// The talent and rank of a spell, or null if it is no talent's.

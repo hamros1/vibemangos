@@ -1088,6 +1088,7 @@ final class ObjectUse
  */
 unittest
 {
+    import dmangos.world.objects.gameobject : autoCloseSecond;
     import core.time : MonoTime, msecs, seconds;
     import std.algorithm.searching : canFind;
     import dmangos.bytes : ByteWriter;
@@ -1144,13 +1145,13 @@ unittest
     context.worldData.loot.gameObject.add(herbLoot, lootRow(itemJerky, 100, 0, 1, 1, 0));
 
     GameObjectTemplate door = {entry: 9001, type: GameObjectType.door, displayId: 1, name: "Door"};
-    door.data[2] = 2 * 0x10000; // closes after 2 s
+    door.data[2] = 2 * autoCloseSecond; // closes after 2 s
     GameObjectTemplate herb = {entry: 9002, type: GameObjectType.chest, displayId: 2, name: "Peacebloom"};
     herb.data[0] = herbLock;
     herb.data[1] = herbLoot;
     herb.data[3] = 1; // consumable
     GameObjectTemplate idol = {entry: 9003, type: GameObjectType.goober, displayId: 3, name: "Idol"};
-    idol.data[3] = 1 * 0x10000;
+    idol.data[3] = autoCloseSecond;
     context.worldData.gameObjectTemplates[9001] = door;
     context.worldData.gameObjectTemplates[9002] = herb;
     context.worldData.gameObjectTemplates[9003] = idol;
