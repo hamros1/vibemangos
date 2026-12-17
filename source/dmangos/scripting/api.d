@@ -670,6 +670,12 @@ struct CreatureContext
         return host.hostSayBroadcast(host.hostSelf(), text, target);
     }
 
+    /// Says one of these `broadcast_text` rows, at random.
+    ActionResult sayOneOf(const uint[] texts...)
+    {
+        return sayText(texts[random(cast(uint) texts.length)]);
+    }
+
     /// Another creature here says `broadcast_text` row `text` (a scene with two speakers).
     ActionResult sayAs(EntityRef speaker, uint text, EntityRef target = EntityRef.init)
     {
@@ -1649,6 +1655,7 @@ interface SpellHost
     EntityRef hostSightOf(EntityRef player);
     ActionResult hostSeeFrom(EntityRef player, EntityRef eye);
     ActionResult hostSetAuraStacks(EntityRef who, uint spell, uint stacks);
+    ActionResult hostSetAuraAmount(EntityRef who, uint spell, ubyte effect, int amount);
     ActionResult hostExtendAura(EntityRef who, uint spell, int ms);
     QuestProgress hostQuestOf(EntityRef player, uint quest);
     float hostDismount(EntityRef player);
@@ -2015,6 +2022,12 @@ struct SpellContext
     /// A creature's most health becomes `health` (at least 1), its health no more than it: Empyreal Balance's quarter
     /// of the Illidari Council's.
     ActionResult setMaxHealth(EntityRef creature, uint health) { return host.hostSetMaxHealth(creature, health); }
+
+    /// Effect `effect` of `who`'s aura of `spell` takes `amount` from now on (a slow that grows with each tick).
+    ActionResult setAuraAmount(EntityRef who, uint spell, ubyte effect, int amount)
+    {
+        return host.hostSetAuraAmount(who, spell, effect, amount);
+    }
 
     /// The aura of `spell` on `who` keeps `value` for the spell's script, given back by `AuraEnded.value` (not
     /// saved: an aura of seconds; Enfeeble's health before it).

@@ -29,6 +29,8 @@ public import dmangos.scripting.api;
 public import dmangos.scripting.escort : Escort;
 public import dmangos.scripting.follower : Follower; // Kalimdor scripts
 public import dmangos.scripting.pack : Pack;
+public import dmangos.scripting.speech : Speech, SpokenLine;
+public import dmangos.scripting.voices : VoiceRule;
 public import dmangos.scripting.walk : Walk;
 public import dmangos.scripting.registry : areaTrigger, creature, gameObject, instance, item, scriptedEvent, spell, spellIds,
     world;

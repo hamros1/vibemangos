@@ -133,6 +133,9 @@ final class CreatureAI : Scripted, CreatureHost, ScourgeCampHost
 
     mixin CreatureSpellSummons;
     mixin CreatureScripting;
+    import dmangos.world.creatures.voice : CreatureVoice;
+
+    mixin CreatureVoice;
     mixin RuleHosting;
     mixin CreatureEvents;
     import dmangos.world.creatures.petai : PetBehaviour;
@@ -525,6 +528,8 @@ final class CreatureAI : Scripted, CreatureHost, ScourgeCampHost
             manaUsedAgo += diff;
         if (hurtAgo < int.max - diff)
             hurtAgo += diff;
+        if (boastWait > 0)
+            boastWait -= diff;
         regenerate(diff);
     }
 

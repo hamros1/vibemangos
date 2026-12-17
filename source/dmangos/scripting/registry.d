@@ -26,6 +26,7 @@ import dmangos.scripting.phases : Phases;
 import dmangos.scripting.areas : areaTunables, Watched;
 import dmangos.scripting.sequences : Sequence, sequenceTunables;
 import dmangos.scripting.tags : declareTags, Tag;
+import dmangos.scripting.voices : VoiceRule;
 
 // ---------------------------------------------------------------------------
 // Kinds of scripts: their UDA, their context and their events
@@ -656,6 +657,7 @@ final class ScriptRuntime
     private string[uint] spellsById; // `spellIds`: the names of the scripts serving spells by id
     private SpellRule[uint] rules;   // the modules' `spellRules`, by spell
     private QuestRule[] questRules_; // the modules' `questRules`
+    private VoiceRule[uint] voices;  // the modules' `voiceRules`, by creature
     private TunableField[] tunables_; // the modules' `@tunables` structs' numbers
 
     /// The numbers of the modules' `@tunables` structs, by key (`dmangos.scripting.tunables`).
@@ -676,6 +678,12 @@ final class ScriptRuntime
         if (const found = id in rules)
             return *found;
         return SpellRule(id);
+    }
+
+    /// What creature `entry` says at its pull, its kills and its death; null if no module gives it lines.
+    const(VoiceRule)* voice(uint entry) const
+    {
+        return entry in voices;
     }
 
     /// Spell `other` is `id` as another difficulty has it: what the modules say of `id`, and the script serving it,
@@ -733,7 +741,7 @@ final class ScriptRuntime
         return runtime;
     }
 
-    /// Module `M`'s rules for its spells and quests.
+    /// Module `M`'s rules for its spells, quests and creatures' lines.
     private void addRules(alias M)()
     {
         static if (__traits(hasMember, M, "spellRules"))
@@ -744,6 +752,12 @@ final class ScriptRuntime
             }
         static if (__traits(hasMember, M, "questRules"))
             questRules_ ~= __traits(getMember, M, "questRules");
+        static if (__traits(hasMember, M, "voiceRules"))
+            foreach (r; __traits(getMember, M, "voiceRules"))
+            {
+                assert(r.creature !in voices, "two modules give one creature its lines");
+                voices[r.creature] = r;
+            }
     }
 
     /// Module `M`'s scripts.

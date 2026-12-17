@@ -235,8 +235,6 @@ Character playerOf(Map map, EntityRef who)
 /// `who`'s aura of `spell` takes `stacks`, at most its spell's most (`SpellContext.setAuraStacks`); none: it goes.
 ActionResult setAuraStacks(Map map, EntityRef who, uint spell, uint stacks)
 {
-    import dmangos.world.combat.unit : UnitKind;
-
     auto aura = auraOf(map, who, spell);
     if (aura is null)
         return ActionResult.notHere;
@@ -244,6 +242,24 @@ ActionResult setAuraStacks(Map map, EntityRef who, uint spell, uint stacks)
         return removeAura(map, who, spell);
     const most = aura.spell.casting.stackAmount ? aura.spell.casting.stackAmount : 1;
     aura.stacks = stacks < most ? stacks : most;
+    return strengthChanged(map, who, aura);
+}
+
+/// Effect `effect` of `who`'s aura of `spell` takes `amount` from now on (`SpellContext.setAuraAmount`).
+ActionResult setAuraAmount(Map map, EntityRef who, uint spell, ubyte effect, int amount)
+{
+    auto aura = auraOf(map, who, spell);
+    if (aura is null || effect >= aura.amount.length)
+        return ActionResult.notHere;
+    aura.amount[effect] = amount;
+    return strengthChanged(map, who, aura);
+}
+
+/// An aura on `who` acts with other numbers than before: the client's slot, and what is worked out from it.
+private ActionResult strengthChanged(Map map, EntityRef who, Aura aura)
+{
+    import dmangos.world.combat.unit : UnitKind;
+
     auto unit = map.unit(who.guid);
     auto set = unit.auraSet;
     ++set.changes;
@@ -891,6 +907,11 @@ mixin template SpellScriptActions()
             if (auto player = map.find(creature.guid))
                 return EntityRef(player.state.values.target);
         return c is null || c.ai is null ? EntityRef.init : c.ai.hostVictim();
+    }
+
+    ActionResult hostSetAuraAmount(EntityRef who, uint spell, ubyte effect, int amount)
+    {
+        return dmangos.world.spells.scriptactions.setAuraAmount(scriptWorld(), who, spell, effect, amount);
     }
 
     ActionResult hostSetAuraValue(EntityRef who, uint spell, int value)
