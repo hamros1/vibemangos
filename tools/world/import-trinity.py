@@ -1614,8 +1614,9 @@ SPAWNS = {
                ('pool_creature', 'creature_spawn_id')),
         near='5 + 2 * GREATEST(o.wander_distance, t.wander_distance)',
         same=12,
-        # Not where one of TrinityCore's stands (it may number the same creature otherwise: Darkwater Crocolisk).
-        stays='NOT EXISTS (SELECT 1 FROM {source}.creature x WHERE x.map = o.map AND x.phaseMask & 1 '
+        # Not where one of TrinityCore's stands (it may number the same creature otherwise: Darkwater Crocolisk), nor
+        # what is over on 3.3.5a: the Scourge Invasion's necropolises, the war effort's Qiraji, 2.4.3's daily images.
+        stays='o.def_id NOT IN (16356, 16386, 16398, 16401, 16421, 15743, 15744, 24412) AND NOT EXISTS (SELECT 1 FROM {source}.creature x WHERE x.map = o.map AND x.phaseMask & 1 '
               'AND ABS(x.position_x - o.x) < 2 AND ABS(x.position_y - o.y) < 2)',
         # A buddy named by number (ScriptFlag.buddyByGuid).
         named='o.id IN (SELECT search_radius FROM {target}.db_script WHERE data_flags & 16)',
