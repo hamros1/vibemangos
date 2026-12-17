@@ -109,9 +109,10 @@ unittest
 {
     if (!haveRealData())
         return;
-    enum uint quickCap = 202, warsongFlagTaken = 61_266, flagCaptured = 42;
+    enum uint quickCap = 202, warsongFlagTaken = 61_266, warsongFlagCarried = 23_333, flagCaptured = 42;
     auto party = openPlain();
     auto mine = party.heroes[0].session.character.achievements;
+    party.hero.countAchievement(CriteriaType.gainAura, warsongFlagCarried); // (its other half: the flag taken)
     party.hero.countAchievement(CriteriaType.battlegroundObjective, flagCaptured);
     assert(!mine.has(quickCap), "captured without its time");
     party.hero.markAchievement(AchievementMark.landed, warsongFlagTaken);

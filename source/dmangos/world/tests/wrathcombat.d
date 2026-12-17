@@ -46,6 +46,7 @@ unittest
     Fighter tank, boss;
     tank.player = true;
     tank.level = 80;
+    tank.defenseSkill = tank.defenseSkillMax = 400;
     boss.level = 83;
     assert(crushChance(boss, tank, AttackType.mainHand) == 0);
     boss.level = 84;
