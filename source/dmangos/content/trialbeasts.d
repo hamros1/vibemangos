@@ -3,6 +3,7 @@ module dmangos.content.trialbeasts;
 
 import dmangos.clientversion : isWotlk;
 import dmangos.scripting;
+import core.time : Duration;
 
 static if (isWotlk)
 {
@@ -74,6 +75,7 @@ static if (isWotlk)
                     vassals ~= rider;
                     riders ~= target.guid;
                     me.signal(rider, rideRaider, cast(int)target.guid);
+                    me.say(-3_900_006); // "My slaves! Destroy the enemy!"
                     me.castSelf(anger, triggered: true);
                 }
             const limit = (me.askDungeon(trialMode) & 1) ? 5 : 4;
@@ -271,6 +273,7 @@ static if (isWotlk)
             if (e.id == otherWormDied && e.from.entry == (acid ? dreadscale : acidmaw))
             {
                 alone = true;
+                me.sayText(36_147); // "Upon seeing its companion perish, %s becomes enraged!"
                 me.castSelf(68_335, triggered: true);
                 if (submerged)
                     steps.after(Step.emerge, 1.msecs);
@@ -310,9 +313,17 @@ static if (isWotlk)
     {
         void on(ref SpellContext s, const ref AuraTicked e)
         {
-            if (e.effect == 1 && e.tick >= 5 && !s.hasAura(e.target, paralysis))
+            // Each tick slows by a tenth more; when nothing is left of the victim's speed it is paralysed.
+            if (e.effect != 1)
+                return;
+            const slow = s.auraAmount(e.target, s.spellId, 0) - 10;
+            s.setAuraAmount(e.target, s.spellId, 0, slow > -100 ? slow : -100);
+            if (slow <= -100 && !s.hasAura(e.target, paralysis))
                 s.castSpell(e.target, paralysis, e.target);
         }
+
+        /// "You have been infected with a Paralytic Toxin! ..."
+        void on(ref SpellContext s, const ref AuraApplied e) { s.sayBroadcast(e.caster, 36_323, e.target); }
 
         /// The paralysis has no time of its own: it goes with the toxin.
         void on(ref SpellContext s, const ref AuraEnded e) { s.removeAura(e.target, paralysis); }
@@ -337,22 +348,86 @@ static if (isWotlk)
     @creature("boss_wrath_icehowl")
     struct Icehowl
     {
-        enum Step : ubyte { butt, breath, whirl, crash, mark, charge, impact, recover }
+        enum Step : ubyte { butt, breath, whirl, crash, mark, roar, charge, trample, impact, recover }
         Schedule!Step steps;
-        EntityRef marked;
+        Location wall;       // where his charge ends
+        bool charging, trampled;
 
         void on(ref CreatureContext me, const ref EnteredCombat e)
         {
             me.zoneCombat();
-            scheduleNormal();
+            scheduleNormal(35.seconds);
         }
 
-        private void scheduleNormal()
+        private void scheduleNormal(Duration untilCrash)
         {
-            steps.every(Step.butt, 8.seconds, 11.seconds);
+            steps.every(Step.butt, 8500.msecs, 15_500.msecs);
             steps.every(Step.breath, 16.seconds, 20.seconds);
-            steps.every(Step.whirl, 22.seconds, 20.seconds);
-            steps.after(Step.crash, 45.seconds);
+            steps.every(Step.whirl, 16.seconds, 16.seconds);
+            steps.after(Step.crash, untilCrash);
+        }
+
+        /// Through the place the marked raider stood at when he glared, and on to the arena's wall.
+        private void aim(ref CreatureContext me)
+        {
+            import std.math : atan2, cos, sin;
+
+            const target = me.selectTarget(Pick.random, PickFilter.player);
+            Location at;
+            if (!target || !me.locationOf(target, at))
+            {
+                at = arena;
+                at.x += 1;
+            }
+            const angle = atan2(at.y - arena.y, at.x - arena.x);
+            const reach = angle > 1 && angle < 2 ? 46 : 50; // (the main gate is nearer)
+            wall = arena;
+            wall.x += reach * cos(angle);
+            wall.y += reach * sin(angle);
+            wall.z += 1;
+            if (target)
+            {
+                me.sayText(35_675, target); // "%s glares at $n and lets out a bellowing roar!"
+                me.face(target);
+            }
+        }
+
+        /// Whoever stands in the way of the charge is trampled.
+        private void sweepPath(ref CreatureContext me)
+        {
+            EntityRef[25] struck;
+            if (trampled || !me.playersNear(10, struck[]))
+                return;
+            trampled = true;
+            me.castSelf(66_734, triggered: true);
+        }
+
+        private void impact(ref CreatureContext me)
+        {
+            if (!charging)
+                return;
+            sweepPath(me);
+            charging = false;
+            steps.cancel(Step.trample);
+            steps.cancel(Step.impact);
+            if (trampled)
+            {
+                me.sayText(35_318); // "Trampling combatants underfoot, %s goes into a frothing rage!"
+                me.castSelf(spellFor(me, [66_759, 67_657, 67_658, 67_659]), triggered: true);
+                steps.after(Step.recover, 1.seconds);
+            }
+            else
+            {
+                me.sayText(35_317); // "%s crashes into the Coliseum wall and is stunned!"
+                me.castSelf(66_758, triggered: true);
+                steps.after(Step.recover, 15.seconds);
+            }
+        }
+
+        void on(ref CreatureContext me, const ref MovementDone e)
+        {
+            if (e.point == 2)
+                impact(me);
         }
 
         void on(ref CreatureContext me, Step step)
@@ -371,39 +446,37 @@ static if (isWotlk)
                 me.melee(on: false);
                 me.teleport(arena);
                 me.castSelf(spellFor(me, [66_683, 67_660, 67_661, 67_662]), triggered: true);
-                steps.after(Step.mark, 2.seconds);
+                steps.after(Step.mark, 3900.msecs);
                 break;
             case Step.mark:
-                marked = me.selectTarget(Pick.random, PickFilter.player);
-                if (marked)
-                    me.castSpell(66_735, marked, triggered: true);
-                steps.after(Step.charge, 4.seconds);
+                aim(me);
+                steps.after(Step.roar, 1800.msecs);
+                break;
+            case Step.roar:
+                me.emote(15);
+                steps.after(Step.charge, 3.seconds);
                 break;
             case Step.charge:
-                Location at;
-                if (marked && me.locationOf(marked, at))
-                    me.moveNow(at, 2);
-                steps.after(Step.impact, 3.seconds);
+                charging = true;
+                trampled = false;
+                me.moveNow(wall, 2);
+                steps.every(Step.trample, 100.msecs);
+                steps.after(Step.impact, 8.seconds); // (should he not get there)
                 break;
-            case Step.impact:
-                EntityRef[25] struck;
-                if (me.playersNear(10, struck[]))
-                {
-                    me.castSelf(66_734, triggered: true);
-                    me.castSelf(spellFor(me, [66_759, 67_657, 67_658, 67_659]), triggered: true);
-                }
-                else
-                    me.castSelf(66_758, triggered: true);
-                steps.after(Step.recover, 4.seconds);
-                break;
+            case Step.trample: sweepPath(me); break;
+            case Step.impact: impact(me); break;
             case Step.recover:
                 me.combatMovement(on: true);
                 me.melee(on: true);
-                scheduleNormal();
+                scheduleNormal(45.seconds);
                 break;
             }
         }
 
-        void on(ref CreatureContext me, const ref Reset e) { steps.clear(); }
+        void on(ref CreatureContext me, const ref Reset e)
+        {
+            steps.clear();
+            charging = trampled = false;
+        }
     }
 }

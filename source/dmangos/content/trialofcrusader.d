@@ -22,16 +22,79 @@ static if (isWotlk)
     private immutable Location arena = Location(563.67f, 139.57f, 393.84f, 4.71f);
     private immutable Location mainEntrance = Location(563.55f, 193.0f, 395.08f, 4.71f);
 
+    private enum uint tirion = 34_996, varian = 34_990, garrosh = 34_995;
+
+    immutable VoiceRule[] voiceRules = [
+        VoiceRule(jaraxxus, aggro: [35_731], kill: [35_732, 35_733], death: [35_734]),
+        VoiceRule(darkbane, aggro: [35_738], kill: [35_739, 35_740], death: [35_741]),
+        VoiceRule(lightbane, aggro: [35_738], kill: [35_739, 35_740], death: [35_741]),
+        VoiceRule(anubarak, aggro: [35_751], kill: [35_752, 35_753], death: [35_754]),
+    ];
+
+    /// Before the first fight of each round; a raid that comes back to it waits no more. The leaders speak for their
+    /// side: the raid's own of the beasts, the other side's of the champions he sends.
+    private immutable SpokenLine[] beastsCalled = [
+        SpokenLine(0, tirion, 35_708),          // "Welcome, champions! You have heard the call of the Argent Crusade ..."
+        SpokenLine(24_000, tirion, 35_710),     // "Hailing from the deepest, darkest caverns of the Storm Peaks, ..."
+        SpokenLine(34_000, varian, 35_693, 1),  // "Your beasts will be no match for my champions, Tirion!"
+        SpokenLine(34_000, garrosh, 35_707, 2), // "I've seen more worthy challenges in the Ring of Blood. ..."
+    ];
+    private immutable SpokenLine[] demonCalled = [
+        SpokenLine(0, tirion, 35_715),          // "Grand Warlock Wilfred Fizzlebang will summon forth ..."
+        SpokenLine(12_000, wilfred, 35_726),    // "Thank you, Highlord. Now, challengers, I will begin the ritual ..."
+        SpokenLine(23_000, wilfred, 35_727),    // "Prepare for oblivion!"
+        SpokenLine(34_000, wilfred, 35_728),    // "A-HA! I've done it! Behold the absolute power ..."
+        SpokenLine(44_000, jaraxxus, 35_730),   // "Trifling gnome! Your arrogance will be your undoing!"
+        SpokenLine(50_000, wilfred, 35_729),    // "But I'm in charge here..."
+        SpokenLine(56_000, tirion, 35_716),     // "Quickly, heroes, destroy the demon lord ..."
+    ];
+    private immutable SpokenLine[] championsCalled = [
+        SpokenLine(0, tirion, 35_719),          // "The next battle will be against the Argent Crusade's most powerful ..."
+        SpokenLine(9000, garrosh, 35_703, 1),   // "The Horde demands justice! We challenge the Alliance. ..."
+        SpokenLine(9000, varian, 35_690, 2),    // "Our honor has been besmirched! ..."
+        SpokenLine(26_000, tirion, 35_720),     // "Very well. I will allow it. Fight with honor!"
+        SpokenLine(30_000, garrosh, 35_701, 1), // "Show them no mercy, Horde champions! LOK'TAR OGAR!"
+        SpokenLine(30_000, varian, 35_689, 2),  // "Fight for the glory of the Alliance, heroes! ..."
+    ];
+    private immutable SpokenLine[] twinsCalled = [
+        SpokenLine(0, tirion, 35_722),          // "Only by working together will you overcome the final challenge. ..."
+        SpokenLine(17_000, tirion, 35_709),     // "Let the games begin!"
+    ];
+    private immutable SpokenLine[] kingCalls = [
+        SpokenLine(0, tirion, 35_723),          // "A mighty blow has been dealt to the Lich King! ..."
+        SpokenLine(19_000, lichKing, 35_747),   // "You will have your challenge, Fordring."
+        SpokenLine(26_000, tirion, 35_724),     // "Arthas! You are hopelessly outnumbered! ..."
+        SpokenLine(33_000, lichKing, 35_748),   // "The Nerubians built an empire beneath the frozen wastes ..."
+        SpokenLine(49_000, lichKing, 35_749),   // "The souls of your fallen champions will be mine, Fordring."
+    ];
+    private immutable SpokenLine[] beastsWon = [SpokenLine(0, tirion, 35_713)]; // "The monstrous menagerie ..."
+    private immutable SpokenLine[] beastsLost = [SpokenLine(0, tirion, 35_714)]; // "Tragic... They fought valiantly, ..."
+    private immutable SpokenLine[] demonWon = [
+        SpokenLine(7000, tirion, 35_717),       // "The loss of Wilfred Fizzlebang, while unfortunate, ..."
+        SpokenLine(21_000, garrosh, 35_699),    // "Treacherous Alliance dogs! You summon a demon lord ..."
+        SpokenLine(31_000, varian, 35_688),     // "The Alliance doesn't need the help of a demon lord ..."
+        SpokenLine(40_000, tirion, 35_718),     // "Everyone calm down! Compose yourselves! ..."
+    ];
+    private immutable SpokenLine[] championsWon = [
+        SpokenLine(0, varian, 35_691, 1),       // "GLORY TO THE ALLIANCE!"
+        SpokenLine(0, garrosh, 35_705, 2),      // "That was just a taste of what the future brings. FOR THE HORDE!"
+        SpokenLine(7000, tirion, 35_721),       // "A shallow and tragic victory. ..."
+    ];
+    private immutable SpokenLine[] twinsFell = [
+        SpokenLine(5000, varian, 35_692, 1),    // "Not even the Lich King's most powerful minions can stand ..."
+        SpokenLine(5000, garrosh, 35_706, 2),   // "Do you still question the might of the Horde, paladin? ..."
+    ];
+
     package enum Round : ubyte { beasts, demon, champions, twins, anubarak, complete }
     package enum Tag championWon = tag!"trial.champions_win", championWiped = tag!"trial.champions_wipe";
     package enum Tag beastsDefeated = tag!"trial.beasts_defeated", berserkBeasts = tag!"trial.beasts_berserk";
     package enum Tag twinsWon = tag!"trial.twins_win", anubEngaged = tag!"trial.anub_engaged";
-    package enum Tag anubReset = tag!"trial.anub_reset";
+    package enum Tag anubReset = tag!"trial.anub_reset", championKilled = tag!"trial.champion_killed";
 
     @instance("wrath_trial_of_the_crusader")
     struct Trial
     {
-        enum Step : ubyte { wave, worms, icehowl, watch, beginDemon, openFloor }
+        enum Step : ubyte { wave, worms, icehowl, watch, summonDemon, beginDemon, openFloor, speak }
         private Round next;
         private ubyte attempts = 50;
         private bool teamChosen, horde;
@@ -39,7 +102,10 @@ static if (isWotlk)
         @transient Schedule!Step steps;
         @transient EncounterState state;
         @transient EntityRef ramsey, main, north, east, west, ground, web, anub, vision;
-        @transient EntityRef[] opponents;
+        @transient EntityRef[] opponents, company; // company: who speaks
+        @transient EntityRef demon, summoner;
+        @transient Speech speech;
+        @transient ubyte called; // the rounds whose opening has been spoken
         @transient ubyte released, fallen;
         @transient bool below;
 
@@ -61,8 +127,20 @@ static if (isWotlk)
             updateDisplay(copy);
         }
 
+        private void speak(immutable(SpokenLine)[] scene)
+        {
+            steps.after(Step.speak, speech.begin(scene, horde ? 2 : 1));
+        }
+
         void on(ref InstanceContext copy, const ref CreatureLoaded e)
         {
+            if ([tirion, varian, garrosh, wilfred, jaraxxus, lichKing].canFind(e.creature.entry))
+            {
+                foreach (ref one; company)
+                    if (one.entry == e.creature.entry)
+                        one = EntityRef.init;
+                company ~= e.creature;
+            }
             if (e.creature.entry == hostEntry || e.creature.entry == heroicHost)
                 ramsey = e.creature;
             else if (e.creature.entry == lichKing)
@@ -104,6 +182,8 @@ static if (isWotlk)
             }
             else if (e.id == championWon && e.from.entry == champions && next == Round.champions)
                 victory(copy);
+            else if (e.id == championKilled && state == EncounterState.inProgress)
+                mock(copy);
             else if (e.id == championWiped && e.from.entry == champions && next == Round.champions)
                 reset(copy);
             else if (e.id == twinsWon && (e.from.entry == lightbane || e.from.entry == darkbane) && next == Round.twins)
@@ -115,6 +195,16 @@ static if (isWotlk)
                 updateDoors(copy);
                 steps.every(Step.watch, 2.seconds);
             }
+        }
+
+        /// The other side's leader enjoys a raider's fall: "Hardly a challenge." and the like.
+        private void mock(ref InstanceContext copy)
+        {
+            enum uint[4] varianScoffs = [35_685, 35_684, 35_687, 35_686], garroshScoffs = [35_694, 35_696, 35_697, 35_698];
+            const pick = copy.random(4);
+            foreach (one; company)
+                if (one.entry == (horde ? varian : garrosh))
+                    copy.sayText(one, horde ? varianScoffs[pick] : garroshScoffs[pick]);
         }
 
         void on(ref InstanceContext copy, const ref CreatureDied e)
@@ -159,13 +249,30 @@ static if (isWotlk)
             if (next == Round.anubarak)
             {
                 if (!floorOpen && !steps.pending(Step.openFloor))
-                    steps.after(Step.openFloor, 7.seconds);
+                {
+                    speak(kingCalls);
+                    steps.after(Step.openFloor, 47.seconds);
+                }
                 return;
             }
             state = EncounterState.inProgress;
             updateDoors(copy);
-            steps.after(Step.wave, 4.seconds);
             steps.every(Step.watch, 2.seconds);
+            const first = !(called & (1u << next));
+            called |= cast(ubyte)(1u << next);
+            if (!first)
+            {
+                steps.after(Step.wave, 4.seconds);
+                return;
+            }
+            final switch (next)
+            {
+            case Round.beasts: speak(beastsCalled); steps.after(Step.wave, 36.seconds); break;
+            case Round.demon: speak(demonCalled); steps.after(Step.wave, 7.seconds); break;
+            case Round.champions: speak(championsCalled); steps.after(Step.wave, 33.seconds); break;
+            case Round.twins: speak(twinsCalled); steps.after(Step.wave, 20.seconds); break;
+            case Round.anubarak, Round.complete: break;
+            }
         }
 
         private EntityRef summonOpponent(ref InstanceContext copy, uint entry, Location at)
@@ -201,9 +308,19 @@ static if (isWotlk)
                 }
                 else if (next == Round.demon)
                 {
-                    if (const summoner = copy.summon(wilfred, mainEntrance, 30_000))
+                    if (!speech.busy) // he has been called before
+                    {
+                        send(copy, jaraxxus, mainEntrance);
+                        break;
+                    }
+                    summoner = copy.summon(wilfred, mainEntrance, 60_000);
+                    if (summoner)
+                    {
                         opponents ~= summoner;
-                    steps.after(Step.beginDemon, 10.seconds);
+                        copy.moveTo(summoner, arena, 1);
+                    }
+                    steps.after(Step.summonDemon, 27.seconds);
+                    steps.after(Step.beginDemon, 50.seconds);
                 }
                 else if (next == Round.champions)
                 {
@@ -224,6 +341,7 @@ static if (isWotlk)
                 break;
             case Step.worms:
                 released |= 2;
+                announce(copy, 35_711); // "Steel yourselves, heroes, for the twin terrors, Acidmaw and Dreadscale, ..."
                 send(copy, dreadscale, mainEntrance);
                 Location at = arena;
                 at.x -= 17;
@@ -233,18 +351,42 @@ static if (isWotlk)
                 break;
             case Step.icehowl:
                 released |= 4;
+                announce(copy, 35_712); // "The air itself freezes with the introduction of our next combatant, Icehowl! ..."
                 send(copy, icehowl, mainEntrance);
                 break;
             case Step.watch:
                 watch(copy);
                 break;
+            case Step.summonDemon:
+                demon = summonOpponent(copy, jaraxxus, mainEntrance);
+                if (demon)
+                    copy.unitFlags(demon, UnitFlag.immuneToPlayer | UnitFlag.immuneToNpc);
+                break;
             case Step.beginDemon:
-                send(copy, jaraxxus, mainEntrance);
+                if (summoner)
+                    copy.despawn(summoner);
+                summoner = EntityRef.init;
+                if (!demon)
+                    demon = summonOpponent(copy, jaraxxus, mainEntrance);
+                copy.unitFlags(demon, UnitFlag.immuneToPlayer | UnitFlag.immuneToNpc, set: false);
+                copy.attack(demon, copy.anyPlayer());
+                demon = EntityRef.init;
+                break;
+            case Step.speak:
+                if (const pause = speech.speak(copy, company))
+                    steps.after(Step.speak, pause.msecs);
                 break;
             case Step.openFloor:
                 breakFloor(copy);
                 break;
             }
+        }
+
+        private void announce(ref InstanceContext copy, uint text)
+        {
+            foreach (one; company)
+                if (one.entry == tirion)
+                    copy.sayText(one, text);
         }
 
         private void breakFloor(ref InstanceContext copy)
@@ -295,7 +437,10 @@ static if (isWotlk)
                 copy.unitFlags(anub, UnitFlag.immuneToPlayer, set: attempts == 0);
             }
             below = false;
+            demon = summoner = EntityRef.init;
             steps.clear();
+            if (next == Round.beasts)
+                speak(beastsLost);
             updateDisplay(copy);
             updateDoors(copy);
             copy.checkpoint();
@@ -306,6 +451,14 @@ static if (isWotlk)
             steps.clear();
             const cleared = next;
             next = cast(Round)(next + 1);
+            final switch (cleared)
+            {
+            case Round.beasts: speak(beastsWon); break;
+            case Round.demon: speak(demonWon); break;
+            case Round.champions: speak(championsWon); break;
+            case Round.twins: speak(twinsFell); break;
+            case Round.anubarak, Round.complete: break;
+            }
             copy.completeEncounter(cast(ubyte)cleared);
             copy.bindPlayers();
             state = next == Round.complete ? EncounterState.done : EncounterState.notStarted;

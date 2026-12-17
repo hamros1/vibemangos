@@ -49,7 +49,7 @@ static if (isWotlk)
             sister = me.creatureNearby(sibling, 125);
             me.zoneCombat();
             me.castSelf(luminous ? lightSurge[mode] : darkSurge[mode], triggered: true);
-            steps.every(Step.spike, 7.seconds, 12.seconds);
+            steps.every(Step.spike, (11 + me.random(6)).seconds, 21.seconds);
             steps.after(Step.berserk, (mode & 2) ? 360.seconds : 480.seconds);
             if (mode & 2)
                 steps.every(Step.touch, 14.seconds, 17.seconds);
@@ -112,7 +112,10 @@ static if (isWotlk)
                 if (const player = me.selectTarget(Pick.random, PickFilter.player | PickFilter.notVictim))
                     me.castSpell(luminous ? 65_950 : 66_001, player);
                 break;
-            case Step.berserk: me.castSelf(64_238, triggered: true); break;
+            case Step.berserk:
+                me.sayText(35_743); // "You are finished!"
+                me.castSelf(64_238, triggered: true);
+                break;
             }
         }
 
@@ -138,6 +141,8 @@ static if (isWotlk)
         private void pact(ref CreatureContext me)
         {
             me.interrupt();
+            me.sayText(luminous ? 34_975 : 34_974); // "%s begins to cast Twin's Pact!"
+            me.sayText(29_058);                     // "CHAOS!"
             me.castSelf(luminous ? lightShield[mode] : darkShield[mode], triggered: true);
             if (sister)
                 me.castAs(sister, 65_879, sister, triggered: true);
@@ -147,6 +152,8 @@ static if (isWotlk)
         private void vortex(ref CreatureContext me)
         {
             me.interrupt();
+            me.sayText(luminous ? 34_967 : 34_968); // "%s begins to cast Light Vortex!" or "... Dark Vortex!"
+            me.sayText(luminous ? 35_746 : 35_745); // "Let the light consume you!" or "Let the dark consume you!"
             me.castSelf(luminous ? lightVortex[mode] : darkVortex[mode]);
         }
 
