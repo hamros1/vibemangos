@@ -13,7 +13,8 @@ static if (isWotlk)
     package enum Tag mimironState = tag!"ulduar.mimiron", mimironHard = tag!"ulduar.mimiron_hard";
     private enum Tag activate = tag!"ulduar.mimiron_activate", machineDown = tag!"ulduar.mimiron_machine_down";
     private enum Tag emergency = tag!"ulduar.mimiron_emergency", magnet = tag!"ulduar.mimiron_magnet";
-    private enum Tag spreadFlame = tag!"ulduar.mimiron_spread";
+    private enum Tag spreadFlame = tag!"ulduar.mimiron_spread", raiderFell = tag!"ulduar.mimiron_raider_fell";
+    private enum uint computer = 34_143;
     private enum uint torsoEntry = 33_651, headEntry = 33_670, fire = 34_363, spread = 34_121, fireBot = 34_147;
     private enum uint mine = 34_362, rocket = 34_047, bombBot = 33_836, assaultBot = 34_057, junkBot = 33_855;
     private enum uint frostBomb = 34_149;
@@ -40,13 +41,24 @@ static if (isWotlk)
     struct Mimiron
     {
         enum Phase : ubyte { idle, tank, torso, head, combined, won }
-        enum Step : ubyte { next, repair, flames, extinguish, selfDestruct, watch, award }
+        enum Step : ubyte { next, repair, flames, extinguish, selfDestruct, watch, award, explain, introduce, countdown, quiet }
         Schedule!Step steps;
         EntityRef[3] machines;
         EntityRef[] hazards;
         Phase phase;
-        ubyte broken;
+        ubyte broken, minutes; // minutes: what the Computer says is left
         bool hard;
+
+        /// Of a player's death, in each phase from the first machine on.
+        private enum uint[2][4] boasts = [[34_299, 34_300], [34_301, 34_302], [34_303, 34_304], [34_448, 34_449]];
+        /// As each machine fails, and as the next goes into service.
+        private enum uint[3] results = [33_638, 33_668, 33_966], services = [33_639, 33_669, 34_033];
+
+        private void computerSays(ref CreatureContext me, uint text)
+        {
+            if (const voice = me.creatureNearby(computer, 100))
+                me.sayAs(voice, text);
+        }
 
         void on(ref CreatureContext me, const ref Spawned e)
         {
@@ -69,6 +81,12 @@ static if (isWotlk)
                     start(me);
                 return;
             }
+            if (e.id == raiderFell && phase >= Phase.tank && phase <= Phase.combined && !steps.pending(Step.quiet))
+            {
+                me.sayOneOf(boasts[phase - Phase.tank]);
+                steps.after(Step.quiet, 6.seconds);
+                return;
+            }
             if (e.id != machineDown || phase == Phase.won)
                 return;
             if (phase == Phase.idle && e.from.entry == baseEntry)
@@ -83,7 +101,10 @@ static if (isWotlk)
                     if (phase == Phase.combined)
                         disablePart(me, i);
                     else if (i + 1 == phase)
+                    {
+                        steps.after(Step.introduce, 2.seconds);
                         steps.after(Step.next, 8.seconds);
+                    }
                     return;
                 }
         }
@@ -99,12 +120,24 @@ static if (isWotlk)
             steps.every(Step.watch, 1.seconds);
             steps.after(Step.selfDestruct, hard ? 600.seconds : 900.seconds);
             if (hard)
+            {
                 steps.every(Step.flames, 7.seconds, 24.seconds);
+                computerSays(me, 34_268); // "Self-destruct sequence initiated."
+                minutes = 10;
+                steps.every(Step.countdown, 3.seconds, 60.seconds);
+                me.sayText(34_244); // "Now, why would you go and do something like that? ..."
+            }
+            else
+            {
+                me.sayText(34_298); // "Oh, my! I wasn't expecting company! The workshop is such a mess! How embarrassing!"
+                steps.after(Step.explain, 8.seconds);
+            }
         }
 
         private void nextPhase(ref CreatureContext me)
         {
             phase = cast(Phase)(phase + 1);
+            me.sayText(services[phase - Phase.torso]);
             if (phase == Phase.combined)
             {
                 foreach (part; machines)
@@ -162,6 +195,19 @@ static if (isWotlk)
             final switch (step)
             {
             case Step.next: nextPhase(me); break;
+            case Step.explain: me.sayText(33_636); break; // "We haven't much time, friends! You're going to help me ..."
+            case Step.introduce: me.sayText(results[phase - Phase.tank]); break;
+            case Step.countdown:
+                // "This area will self-destruct in ten minutes." and so on to one, then "Self-destruct sequence finalized."
+                enum uint[11] left = [34_279, 34_278, 34_277, 34_276, 34_275, 34_274, 34_273, 34_280, 34_281, 34_282,
+                    34_283];
+                computerSays(me, left[minutes]);
+                if (minutes == 0)
+                    steps.cancel(Step.countdown);
+                else
+                    --minutes;
+                break;
+            case Step.quiet: break;
             case Step.repair:
                 foreach (i, part; machines)
                     if (broken & (1u << i))
@@ -176,6 +222,7 @@ static if (isWotlk)
                         hazards ~= unit;
                 break;
             case Step.selfDestruct:
+                me.sayText(34_305); // "Oh, my! It would seem that we are out of time, my friends!"
                 me.castSelf(visual, triggered: true);
                 me.castSelf(explosion, triggered: true);
                 break;
@@ -184,6 +231,9 @@ static if (isWotlk)
                     resetFight(me);
                 break;
             case Step.award:
+                me.sayText(34_086); // "It would appear that I've made a slight miscalculation. ..."
+                if (hard)
+                    computerSays(me, 34_284); // "Self-destruct sequence terminated. Override code A905."
                 me.signalDungeon(mimironHard, hard ? 1 : 0);
                 me.signalDungeon(mimironState, EncounterState.done);
                 foreach (part; machines)
@@ -248,6 +298,12 @@ static if (isWotlk)
                 if (!running && !damaged && me.askDungeon(mimironState) == EncounterState.notStarted)
                     if (const director = me.creatureNearby(mimironEntry, 100))
                         me.signal(director, machineDown);
+        }
+
+        void on(ref CreatureContext me, const ref KilledUnit e)
+        {
+            if (e.victim.isPlayer && engineer)
+                me.signal(engineer, raiderFell);
         }
 
         void on(ref CreatureContext me, const ref Signal e)

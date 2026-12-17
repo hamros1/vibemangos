@@ -17,9 +17,14 @@ static if (isWotlk)
     private enum uint blackHole = 32_953, star = 32_955, constellation = 33_052, darkMatter = 34_097;
     private enum uint smashMarker = 33_104, phasePunch = 64_412, shifted = 64_417, hiding = 62_168;
     private enum uint ascend = 64_487, blackHoleVisual = 64_135;
+    private enum uint brann = 34_064;
     private enum uint normalKey = 45_796, heroicKey = 45_798, heroicConsole = 194_752;
     private enum uint[2] quantum = [64_395, 64_592], bang = [64_443, 64_584];
     private enum uint[2] smash = [62_311, 64_596], starExplosion = [64_122, 65_108];
+
+    immutable VoiceRule[] voiceRules = [
+        VoiceRule(algalonEntry, kill: [33_996, 33_997]),
+    ];
 
     immutable SpellRule[] spellRules = [
         SpellRule(bang[0], pulsesOnCreature: true, effectChances: [100, 0, 0]),
@@ -34,14 +39,50 @@ static if (isWotlk)
     @creature("boss_wrath_algalon_the_observer")
     struct Algalon
     {
-        enum Step : ubyte { strike, punch, stars, constellation, smash, bang, matter, fury, victory, leave }
+        enum Step : ubyte { strike, punch, stars, constellation, smash, bang, matter, fury, victory }
+
+        /// He comes down to Azeroth.
+        static immutable Beat[] arrival = [
+            { at: 3500, text: 34_026 },    // "Translocation complete. Commencing planetary analysis of Azeroth."
+            { at: 7500, text: 34_027 },    // "Stand back, mortals. I'm not here to fight you."
+            { at: 16_000, text: 34_028 },  // "It is in the universe's best interest to re-originate this planet ..."
+        ];
+        /// Beaten, he looks at Azeroth anew.
+        static immutable Beat[] reflection = [
+            { at: 12_000, text: 34_000 },  // "I have seen worlds bathed in the Makers' flames. ..."
+            { at: 51_000, text: 34_012 },  // "Perhaps it is your imperfections... that which grants you free will... ..."
+            { at: 69_000, text: 34_013 },  // "I've rearranged the reply code - your planet will be spared. ..."
+            { at: 81_000, text: 34_016 },  // "I lack the strength to transmit the signal. You must... hurry... ..."
+            { at: 96_000, call: "brannArrives" },
+            { at: 98_000, text: 34_017, by: brann }, // "I know just the place. Will you be all right?"
+            { at: 105_000, text: 34_018 }, // "Do not worry about my fate, Bronzen. ..."
+            { at: 120_000, call: "depart" },
+        ];
+        /// The hour over, he gives his report.
+        static immutable Beat[] report = [
+            { at: 0, text: 34_006 },       // "Analysis complete. There is partial corruption in the planet's life-support ..."
+            { at: 17_000, text: 34_014 },  // "Begin uplink: Reply Code: 'Omega.' Planetary re-origination requested."
+            { at: 26_000, text: 34_015 },  // "Farewell, mortals. Your bravery is admirable, for such flawed creatures."
+            { at: 32_000, spell: ascend, call: "depart" },
+        ];
+        Sequence!(arrival, "arrival") arriving;
+        Sequence!(reflection, "reflection") reflecting;
+        Sequence!(report, "report") reporting;
         Schedule!Step steps;
         EntityRef[] stars, actors;
         ubyte mode;
-        bool latePhase, finished;
+        bool latePhase, finished, judged;
+
+        void brannArrives(ref CreatureContext me)
+        {
+            me.summon(brann, Location(1631.989f, -221.5439f, 418.4091f, 4.714909f), 60_000);
+        }
+
+        void depart(ref CreatureContext me) { me.despawn(1200); }
 
         void on(ref CreatureContext me, const ref Spawned e)
         {
+            arriving.start();
             me.deathPrevention(on: true);
             me.setFaction(Faction.hostile);
             me.unitFlags(UnitFlag.uninteractible | UnitFlag.immuneToPlayer, set: false);
@@ -55,6 +96,11 @@ static if (isWotlk)
                 return;
             }
             mode = cast(ubyte)(me.askDungeon(raidMode) & 1);
+            arriving.stop();
+            // "Your actions are illogical. All possible results for this encounter have been calculated. ..." at the
+            // first attempt, then "See your world through my eyes: ..."
+            me.sayText(judged ? 33_998 : 33_995);
+            judged = true;
             me.signalDungeon(algalonState, EncounterState.inProgress);
             me.zoneCombat();
             steps.every(Step.strike, 4.seconds, 7.seconds);
@@ -70,9 +116,11 @@ static if (isWotlk)
         {
             if (e.id == despawnObserver && !finished)
             {
-                me.castSelf(ascend, triggered: true);
+                finished = true;
                 clearSky(me);
-                me.despawn(1000);
+                me.unitFlags(UnitFlag.immuneToPlayer | UnitFlag.immuneToNpc);
+                me.evade();
+                reporting.start();
             }
         }
 
@@ -89,6 +137,7 @@ static if (isWotlk)
             else if (!latePhase && e.after <= 20)
             {
                 latePhase = true;
+                me.sayText(33_994); // "Behold the tools of creation!"
                 steps.cancel(Step.stars);
                 steps.cancel(Step.constellation);
                 foreach (starRef; stars)
@@ -147,20 +196,33 @@ static if (isWotlk)
             {
             case Step.strike: me.castSpell(quantum[mode]); break;
             case Step.punch: me.castSpell(phasePunch); break;
-            case Step.stars: spawnRing(me, star, 4, 18); break;
+            case Step.stars:
+                me.sayText(33_245); // "The stars come to my aid!"
+                me.sayText(33_244); // "%s begins to Summon Collapsing Stars!"
+                spawnRing(me, star, 4, 18);
+                break;
             case Step.constellation: spawnRing(me, constellation, 3, 25); break;
-            case Step.smash: callSmash(me); break;
-            case Step.bang: me.castSelf(bang[mode]); break;
+            case Step.smash:
+                me.sayText(34_500); // "%s begins to cast Cosmic Smash!"
+                callSmash(me);
+                break;
+            case Step.bang:
+                me.sayText(33_269); // "Witness the fury of the cosmos!"
+                me.sayText(34_465); // "%s begins to cast Big Bang!"
+                me.castSelf(bang[mode]);
+                break;
             case Step.matter: spawnRing(me, darkMatter, 4, 17); break;
-            case Step.fury: me.castSelf(ascend, triggered: true); break;
+            case Step.fury:
+                me.sayText(34_001); // "You are out of time."
+                me.castSelf(ascend, triggered: true);
+                break;
             case Step.victory:
                 clearSky(me);
                 me.signalDungeon(algalonState, EncounterState.done);
                 me.unitFlags(UnitFlag.immuneToPlayer | UnitFlag.immuneToNpc);
                 me.evade();
-                steps.after(Step.leave, 15.seconds);
+                reflecting.start();
                 break;
-            case Step.leave: me.despawn(); break;
             }
         }
 

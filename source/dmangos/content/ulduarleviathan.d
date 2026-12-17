@@ -25,6 +25,10 @@ static if (isWotlk)
     private enum Tag turretDestroyed = tag!"ulduar.defense_turret_destroyed";
     private enum Tag reloadPyrite = tag!"ulduar.reload_pyrite";
 
+    immutable VoiceRule[] voiceRules = [
+        VoiceRule(flameLeviathan, kill: [33_507], death: [33_506]),
+    ];
+
     immutable SpellRule[] spellRules = [
         SpellRule(pursued, explicitTargetEffects: 0b11),
         SpellRule(batteringRam, explicitTargetEffects: 0b111),
@@ -61,6 +65,7 @@ static if (isWotlk)
             steps.after(Step.shutdown, 150.seconds);
             steps.every(Step.lifts, 3.seconds, 12.seconds);
             const mask = me.askDungeon(siegeTowers);
+            me.sayText(mask ? 33_491 : 33_487); // "Orbital countermeasures enabled." or "Hostile entities detected. ..."
             foreach (i, time; [140, 35, 105, 70])
                 if (mask & (1u << i))
                 {
@@ -153,6 +158,10 @@ static if (isWotlk)
             me.fixate(chased);
             me.attack(chased);
             me.castSpell(pursued, chased, triggered: true);
+            me.sayOneOf(33_488, 33_489, 33_490); // "Threat re-evaluated. ..." and the like
+            const driver = chased.isPlayer ? chased : me.passengerIn(chased, 0);
+            if (driver.isPlayer)
+                me.sayText(33_502, driver); // "%s pursues $n."
         }
 
         private void stopWeapons(ref CreatureContext me)
@@ -165,6 +174,8 @@ static if (isWotlk)
             me.removeAura(me.self, gatheringSpeed);
             me.removeAura(me.self, overload);
             me.castSelf(shutdown, triggered: true);
+            me.sayOneOf(33_503, 33_504, 33_505); // "System malfunction. Diverting power to support systems." and the like
+            me.sayText(33_304);                  // "%s's circuits overloaded."
             me.rooted(on: true);
             me.melee(on: false);
             me.combatMovement(on: false);
@@ -174,6 +185,7 @@ static if (isWotlk)
         private void resumeWeapons(ref CreatureContext me)
         {
             disabled = false;
+            me.sayText(33_538); // "Automatic repair sequence initiated."
             me.rooted(on: false);
             me.removeAura(me.self, shutdown);
             me.melee(on: true);
@@ -206,6 +218,8 @@ static if (isWotlk)
         private void callTower(ref CreatureContext me, size_t i)
         {
             enum uint[4] count = [4, 7, 7, 1];
+            enum uint[4] online = [33_497, 33_499, 33_493, 33_495]; // "Freya's Ward online. Acquiring target." ...
+            me.sayText(online[i]);
             auto center = me.location;
             foreach (j; 0 .. count[i])
             {
@@ -271,6 +285,7 @@ static if (isWotlk)
             if (e.boarded)
             {
                 me.unitFlags(UnitFlag.uninteractible);
+                me.sayAs(me.vehicleOf(me.self), 33_501); // "Unauthorized entity attempting circuit overload. ..."
                 if (turret && me.alive(turret))
                 {
                     me.unitFlagsOf(turret, UnitFlag.immuneToPlayer | UnitFlag.immuneToNpc, set: false);

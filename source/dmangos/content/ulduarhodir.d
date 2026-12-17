@@ -30,6 +30,10 @@ static if (isWotlk)
         Location(1992.90f, -237.54f, 432.767f, 1.57f), Location(1976.60f, -233.53f, 432.767f, 1.57f),
     ];
 
+    immutable VoiceRule[] voiceRules = [
+        VoiceRule(hodirEntry, aggro: [34_336], kill: [34_337, 34_338]),
+    ];
+
     immutable SpellRule[] spellRules = [
         SpellRule(blows[0], pulsesOnCreature: true), SpellRule(blows[1], pulsesOnCreature: true),
         SpellRule(flash, effectChances: [0, 0, 100]), SpellRule(dispelMagic, explicitTargetEffects: 1),
@@ -38,7 +42,7 @@ static if (isWotlk)
     @creature("boss_wrath_hodir")
     struct Hodir
     {
-        enum Step : ubyte { cold, icicles, freeze, blows, warning, snow, flash, rareExpired, victory, bye, berserk }
+        enum Step : ubyte { cold, icicles, freeze, blows, warning, snow, flash, rareExpired, victory, thanks, bye, berserk }
         struct Prisoner { EntityRef victim, prison; }
         struct Chill { EntityRef player; Location last; ubyte stacks; }
         Schedule!Step steps;
@@ -141,13 +145,18 @@ static if (isWotlk)
                 if (const player = me.selectTarget(Pick.random, PickFilter.player))
                     me.castSpell(freeze, player);
                 break;
-            case Step.blows: me.castSelf(blows[mode], triggered: true); break;
+            case Step.blows:
+                me.sayText(33_313); // "%s gains Frozen Blows!"
+                me.castSelf(blows[mode], triggered: true);
+                break;
             case Step.warning:
                 shelters = null;
                 placeIce(me, snowy: true);
                 steps.after(Step.snow, 3.seconds);
                 steps.after(Step.flash, 9.seconds);
                 me.interrupt();
+                me.sayText(34_339); // "Winds of the north consume you!"
+                me.sayText(33_314); // "%s begins to cast Flash Freeze!"
                 me.castSelf(flash); // the nine seconds of its cast
                 break;
             case Step.snow:
@@ -155,7 +164,10 @@ static if (isWotlk)
                     me.summonObject(snowdrift, at, 13);
                 break;
             case Step.flash: freezeExposed(me); break;
-            case Step.rareExpired: rare = false; break;
+            case Step.rareExpired:
+                rare = false;
+                me.sayText(33_323); // "%s shatters the Rare Cache of Hodir!"
+                break;
             case Step.victory:
                 freeEveryone(me);
                 me.signalDungeon(hodirRare, rare ? 1 : 0);
@@ -163,10 +175,15 @@ static if (isWotlk)
                 me.unitFlags(UnitFlag.immuneToPlayer | UnitFlag.immuneToNpc);
                 me.reactState(Reaction.passive);
                 me.evade();
+                steps.after(Step.thanks, 7.seconds);
                 steps.after(Step.bye, 20.seconds);
                 break;
+            case Step.thanks: me.sayText(33_484); break; // "I... I am released from his grasp... at last."
             case Step.bye: me.despawn(); break;
-            case Step.berserk: me.castSelf(47_008, triggered: true); break;
+            case Step.berserk:
+                me.sayText(34_340); // "ENOUGH! This ends now!"
+                me.castSelf(47_008, triggered: true);
+                break;
             }
         }
 

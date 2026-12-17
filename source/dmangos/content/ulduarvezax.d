@@ -15,6 +15,10 @@ static if (isWotlk)
     private enum uint restoreMana = 63_337, vaporDamage = 63_338, profoundDarkness = 63_420;
     private enum uint markDrain = 63_278;
 
+    immutable VoiceRule[] voiceRules = [
+        VoiceRule(vezaxEntry, aggro: [34_053], kill: [34_050, 34_051], death: [34_054]),
+    ];
+
     immutable SpellRule[] spellRules = [
         SpellRule(searing, pulsesOnCreature: true), SpellRule(despair, effectRadius: [100, 100, 100]),
         SpellRule(surge, pulsesOnCreature: true), SpellRule(profoundDarkness, pulsesOnCreature: true),
@@ -70,13 +74,18 @@ static if (isWotlk)
             case Step.searing: me.castSelf(searing); break;
             case Step.surge:
                 me.interrupt();
+                me.sayText(33_471); // "General Vezax roars and surges with dark might!"
+                me.sayText(34_055); // "The black blood of Yogg-Saron courses through me! I. AM. UNSTOPPABLE!"
                 me.castSelf(surge); // three seconds' warning
                 break;
             case Step.crash: attackRanged(me, crash); break;
             case Step.mark: attackRanged(me, mark); break;
             case Step.vapor: summonVapor(me); break;
             case Step.combine: summonAnimus(me); break;
-            case Step.berserk: me.castSelf(47_008, triggered: true); break;
+            case Step.berserk:
+                me.sayText(34_052); // "Your defeat was inevitable."
+                me.castSelf(47_008, triggered: true);
+                break;
             }
         }
 
@@ -122,9 +131,12 @@ static if (isWotlk)
             foreach (cloud; vapors)
                 me.despawn(cloud);
             vapors = null;
+            me.sayText(33_594); // "The saronite vapors mass and swirl violently, merging into a monstrous form!"
             animus = me.summon(animusEntry, me.location);
             if (animus)
             {
+                me.sayText(34_056); // "Behold now: terror absolute!"
+                me.sayText(33_646); // "A saronite barrier appears around General Vezax!"
                 me.castSelf(barrier, triggered: true);
                 steps.cancel(Step.searing);
                 if (me.victim)
@@ -175,6 +187,7 @@ static if (isWotlk)
             me.melee(on: false);
             me.deathPrevention(on: true);
             me.castSelf(fog, triggered: true);
+            me.sayText(33_587); // "A cloud of saronite vapors coalesces nearby!"
             steps.every(Step.move, 1.seconds, 6.seconds);
         }
 

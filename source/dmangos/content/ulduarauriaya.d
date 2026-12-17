@@ -20,6 +20,10 @@ static if (isWotlk)
     private enum uint[2] seeping = [64_458, 64_676];
     private enum uint ripFlesh = 64_375;
 
+    immutable VoiceRule[] voiceRules = [
+        VoiceRule(auriayaEntry, aggro: [34_341], kill: [34_354, 34_355]),
+    ];
+
     immutable SpellRule[] spellRules = [
         SpellRule(sentinelBlast[0], pulsesOnCreature: true), SpellRule(sentinelBlast[1], pulsesOnCreature: true),
         SpellRule(seeping[0], pulsesOnCreature: true), SpellRule(seeping[1], pulsesOnCreature: true),
@@ -62,16 +66,23 @@ static if (isWotlk)
             case Step.screech: announce(me, step, sonic[mode], 24.seconds); break;
             case Step.fear:
                 if (announce(me, step, terror, 35.seconds))
+                {
+                    me.sayText(34_450); // "%s begins to cast Terrifying Screech."
                     steps.after(Step.blast, 2100.msecs); // as the fear's cast ends: hers to interrupt
+                }
                 break;
             case Step.blast: announce(me, step, sentinelBlast[mode]); break;
             case Step.callDefender:
+                me.sayText(34_162); // "%s begins to activate the Feral Defender!"
                 guardian = me.summon(defender, me.location, 0, me.victim);
                 break;
             case Step.swarm:
                 callSwarm(me);
                 break;
-            case Step.berserk: me.castSelf(berserk, triggered: true); break;
+            case Step.berserk:
+                me.sayText(34_358); // "You waste my time!"
+                me.castSelf(berserk, triggered: true);
+                break;
             }
         }
 

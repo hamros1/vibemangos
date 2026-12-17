@@ -18,6 +18,10 @@ static if (isWotlk)
     private enum uint heat = 65_667, molten = 62_373, brittle = 62_382, brittleLarge = 67_114, shatter = 62_383;
     private enum uint strength = 64_473, berserk = 47_008;
 
+    immutable VoiceRule[] voiceRules = [
+        VoiceRule(ignisEntry, aggro: [34_306], kill: [34_311, 34_312], death: [34_313]),
+    ];
+
     immutable SpellRule[] spellRules = [
         SpellRule(slagPot, effectChances: [0, 100, 0]),
         SpellRule(slagPotLarge, effectChances: [0, 100, 0]),
@@ -58,13 +62,17 @@ static if (isWotlk)
             }
             final switch (step)
             {
-            case Step.jets: me.castSelf(largeRaid ? jetsLarge : jets); break;
+            case Step.jets:
+                me.sayText(33_465); // "%s begins to cast Flame Jets!"
+                me.castSelf(largeRaid ? jetsLarge : jets);
+                break;
             case Step.scorch:
                 Location at;
                 if (me.locationOf(me.victim, at))
                 {
                     if (const patch = me.summon(scorchPatch, at, 45_000))
                         fires ~= patch;
+                    me.sayOneOf(34_309, 34_310); // "Let the inferno consume you!" and "BURN! ..."
                     me.castSpell(scorch, me.victim);
                 }
                 break;
@@ -78,6 +86,7 @@ static if (isWotlk)
                 {
                     prisoner = target;
                     potTicks = 0;
+                    me.sayText(34_308); // "I will burn away your impurities!"
                     me.castSpell(largeRaid ? slagPotLarge : slagPot, prisoner, triggered: true);
                     steps.every(Step.burn, 1.seconds);
                     steps.after(Step.spill, 10.seconds);
@@ -93,7 +102,10 @@ static if (isWotlk)
                 }
                 break;
             case Step.spill: emptyPot(me, survived: potTicks >= 9); break;
-            case Step.berserk: me.castSelf(berserk, triggered: true); break;
+            case Step.berserk:
+                me.sayText(33_871); // "LET IT BE FINISHED!"
+                me.castSelf(berserk, triggered: true);
+                break;
             }
         }
 
@@ -113,6 +125,7 @@ static if (isWotlk)
             if (target)
             {
                 constructs ~= actor;
+                me.sayText(34_307); // "Arise, soldiers of the iron crucible! The Makers' will be done!"
                 me.castSpell(awakenVisual, actor, triggered: true);
                 me.signal(actor, awaken, cast(int) target.guid);
                 me.castSelf(strength, triggered: true);

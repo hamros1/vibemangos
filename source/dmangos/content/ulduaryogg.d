@@ -41,6 +41,7 @@ static if (isWotlk)
     private enum uint grimReprisal = 63_305, reprisalDamage = 64_039;
     private enum uint diminishPower = 64_145, crush = 64_146, focusedAnger = 57_688;
     private enum uint empowered = 64_161, empoweredStacks = 65_294, weakened = 64_162, drainLife = 64_159;
+    private enum uint voice = 33_280; // what he whispers comes from everywhere
     private enum uint shadowBeacon = 64_465, empoweringShadows = 64_468;
     private enum uint[3] visionPortal = [63_989, 63_997, 63_998];
     private immutable Location chamber = Location(1980.14f, -25.7438f, 329.396f);
@@ -48,6 +49,11 @@ static if (isWotlk)
     private immutable Location[3] visionArrival = [
         Location(1954.14f, 21.522f, 239.718f, 2.09439f), Location(2043.12f, -25.6981f, 239.721f),
         Location(1949.13f, -80.6744f, 239.99f, 4.18879f),
+    ];
+
+    immutable VoiceRule[] voiceRules = [
+        VoiceRule(saraEntry, kill: [34_350, 34_349]),
+        VoiceRule(yoggEntry, death: [34_365]),
     ];
 
     immutable SpellRule[] spellRules = [
@@ -68,6 +74,14 @@ static if (isWotlk)
         enum Phase : ubyte { idle, guardians, visions, madness, done }
         enum Step : ubyte { recruit, help, mind, fear, link, tendril, portals, shatter, resume, darkness, check, rays }
         Schedule!Step steps;
+        /// Her guise falls.
+        static immutable Beat[] unmasking = [
+            { at: 0, text: 34_351 },      // "I am the lucid dream."
+            { at: 4700, text: 34_352 },   // "The monster in your nightmares."
+            { at: 9500, text: 34_353 },   // "The fiend of a thousand faces."
+            { at: 14_300, text: 34_356 }, // "Cower before my true form."
+        ];
+        Sequence!(unmasking, "unmasking") unmask;
         EntityRef avatar;
         EntityRef[] actors, doors, illusions;
         EntityRef[2] linked;
@@ -92,6 +106,7 @@ static if (isWotlk)
                 if (assistance & (1u << i))
                     if (const keeper = me.summon(entry, assistantStations[i]))
                         actors ~= keeper;
+            me.sayText(34_346); // "The time to strike at the head of the beast will soon be upon us! ..."
             me.signalDungeon(yoggState, EncounterState.inProgress);
             me.signalDungeon(yoggPhase, phase);
             EntityRef[25] nearby;
@@ -121,7 +136,12 @@ static if (isWotlk)
             else if (e.id == guardianBurst && e.from.entry == guardian && phase == Phase.guardians)
             {
                 if (++hits == 8)
-                    steps.after(Step.shatter, 2.seconds);
+                {
+                    steps.cancel(Step.recruit);
+                    steps.cancel(Step.help);
+                    unmask.start();
+                    steps.after(Step.shatter, 14_500.msecs);
+                }
             }
             else if (e.id == visionEntered && !e.from && phase == Phase.visions && openVision && !illusions.length)
                 seedVision(me);
@@ -144,6 +164,8 @@ static if (isWotlk)
 
         private void recruit(ref CreatureContext me, Location at)
         {
+            if (hits >= 8)
+                return; // (her guise is falling)
             if (const add = me.summon(guardian, at))
             {
                 actors ~= add;
@@ -201,6 +223,8 @@ static if (isWotlk)
 
         private void openVisions(ref CreatureContext me)
         {
+            me.sayAs(avatar, 34_037); // "Portals open into %s's mind!"
+            me.sayAs(avatar, 34_361); // "MADNESS WILL CONSUME YOU!"
             closePortals(me);
             foreach (add; illusions)
                 me.despawn(add);
@@ -234,6 +258,8 @@ static if (isWotlk)
         private void revealBrain(ref CreatureContext me)
         {
             mindOpen = true;
+            if (const brain = me.creatureNearby(brainEntry, 130))
+                me.sayAs(brain, 34_294); // "The illusion shatters and a path to the central chamber opens!"
             me.signalDungeon(shatteredVision, 1);
             me.castSelf(shatteredIllusion, triggered: true);
             discard(me, crusher);
@@ -271,13 +297,19 @@ static if (isWotlk)
             case Step.help:
                 if (const player = pickRaider(me))
                 {
-                    enum uint[3] gifts = [63_134, 63_138, 63_147];
-                    me.castSpell(gifts[me.random(3)], player, triggered: true);
+                    enum uint[3] gifts = [63_134, 63_138, 63_147]; // Sara's Blessing, Fervor and Anger
+                    const gift = me.random(3);
+                    me.castSpell(gifts[gift], player, triggered: true);
+                    if (gift < 2) // "Let hatred and rage guide your blows!" and "Yes! YES! Show them no mercy! ..."
+                        me.sayText(gift == 0 ? 34_345 : 34_344);
                 }
                 break;
             case Step.mind:
                 if (const player = pickRaider(me))
+                {
                     me.castSpell(psychosis[mode], player, triggered: true);
+                    me.sayText(34_347); // "Suffocate upon your own hate!"
+                }
                 break;
             case Step.fear:
                 if (const player = pickRaider(me))
@@ -312,11 +344,17 @@ static if (isWotlk)
             case Step.resume: beginMadness(me); break;
             case Step.darkness:
                 if (avatar)
+                {
+                    me.sayAs(avatar, 33_993); // "%s goes berserk, extinguishing all life!"
                     me.castAs(avatar, 64_166, avatar, triggered: true);
+                }
                 else
                     me.castSelf(64_166, triggered: true);
                 break;
-            case Step.rays: emitRays(me); break;
+            case Step.rays:
+                me.sayText(34_348); // "Tremble, mortals, before the coming of the end!"
+                emitRays(me);
+                break;
             case Step.check:
                 watchRaid(me);
                 break;
@@ -443,6 +481,13 @@ static if (isWotlk)
 
         private void reset(ref CreatureContext me)
         {
+            if (phase == Phase.guardians)
+            {
+                EntityRef[25] fallen;
+                foreach (player; fallen[0 .. me.playersNear(180, fallen[])])
+                    me.sayAs(me.creatureNearby(voice, 50), 34_359, player); // "Weak-minded fool!"
+            }
+            unmask.stop();
             phase = Phase.idle;
             hits = 0;
             openVision = mindOpen = false;
@@ -471,7 +516,7 @@ static if (isWotlk)
     @creature("boss_wrath_yogg_saron")
     struct YoggSaron
     {
-        enum Step : ubyte { gaze, helpers, shout, shadows, closeMaw }
+        enum Step : ubyte { gaze, helpers, shout, shadows, closeMaw, rise }
         Schedule!Step steps;
         EntityRef[] guards;
         EntityRef sara;
@@ -484,6 +529,7 @@ static if (isWotlk)
             me.melee(on: false);
             me.unitFlags(UnitFlag.immuneToPlayer | UnitFlag.immuneToNpc);
             me.castSelf(barrier, triggered: true);
+            steps.after(Step.rise, 3.seconds);
         }
 
         void on(ref CreatureContext me, const ref Signal e)
@@ -494,6 +540,7 @@ static if (isWotlk)
             if (e.value != 3)
                 return;
             assistance = cast(ubyte)me.askDungeon(chosenKeepers);
+            me.sayText(34_360); // "Look upon the true face of death, and know that your end comes soon!"
             me.removeAura(me.self, barrier);
             me.removeAura(me.self, shatteredIllusion); // (its stun has no end of its own)
             me.unitFlags(UnitFlag.immuneToPlayer | UnitFlag.immuneToNpc, set: false);
@@ -514,6 +561,7 @@ static if (isWotlk)
         {
             final switch (step)
             {
+            case Step.rise: me.sayText(34_357); break; // "BOW DOWN BEFORE THE GOD OF DEATH!"
             case Step.gaze: me.castSelf(64_163, triggered: true); break;
             case Step.helpers:
                 Location at = chamber;
@@ -533,6 +581,8 @@ static if (isWotlk)
                     break;
                 }
                 steps.after(Step.shout, 20.seconds);
+                me.sayText(34_362); // "Eternal suffering awaits!"
+                me.sayText(34_022); // "%s opens his mouth wide!"
                 roaring = true;
                 steps.after(Step.closeMaw, 2300.msecs); // the roar's cast
                 break;
@@ -541,6 +591,7 @@ static if (isWotlk)
                 foreach (guard; guards)
                     if (me.alive(guard))
                     {
+                        me.sayText(34_170); // "%s prepares to unleash Empowering Shadows!"
                         me.castSpell(shadowBeacon, guard, triggered: true);
                         break;
                     }
@@ -600,6 +651,7 @@ static if (isWotlk)
             if (contacted)
                 return;
             contacted = true;
+            me.sayText(35_163, near[0]); // "%s begins to boil upon touching $n!"
             if (const sara = me.creatureNearby(saraEntry, 100))
                 me.signal(sara, cloudTouched);
         }
@@ -686,6 +738,8 @@ static if (isWotlk)
             {
                 s.setAuraStacks(e.target, sanity, 0);
                 s.castSpell(e.caster, insane, e.target);
+                if (const speaker = s.creatureNearby(e.target, voice, 200))
+                    s.sayBroadcast(speaker, s.random(2) ? 34_363 : 34_364, e.target); // "Your will is no longer your own."
             }
         }
     }
@@ -949,6 +1003,8 @@ static if (isWotlk)
     @creature("boss_wrath_ulduar_observation_ring_keepers")
     struct ObservationKeeper
     {
+        private enum uint[4] blessings = [34_367, 34_366, 34_368, 34_369];
+
         private uint bit(ref CreatureContext me)
         {
             foreach (i, entry; observationKeepers)
@@ -981,6 +1037,10 @@ static if (isWotlk)
             if (e.action == chooseKeeper && canAssist(me))
             {
                 me.closeGossip(e.player);
+                me.sayText(34_417, e.player); // "As you wish, $n."
+                foreach (i, entry; observationKeepers) // "Eonar, your servant calls for your blessing!" and the like
+                    if (me.self.entry == entry)
+                        me.sayText(blessings[i]);
                 me.signalDungeon(chooseKeeper);
             }
         }
