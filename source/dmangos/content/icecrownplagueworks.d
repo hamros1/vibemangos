@@ -25,7 +25,7 @@ static if (isWotlk)
         Location(4356.73f, 3133.53f, 382.31f),
     ];
 
-    package enum PlagueStep : ubyte { insects }
+    package enum PlagueStep : ubyte { insects, festergutMourned, rotfaceMourned }
 
     package struct Plagueworks
     {
@@ -189,6 +189,8 @@ static if (isWotlk)
                     update(copy, released);
                     if (state[i] == EncounterState.done)
                     {
+                        if (i < 2) // the professor has a word for each of his creations, from his balcony
+                            steps.after(i ? PlagueStep.rotfaceMourned : PlagueStep.festergutMourned, 4.seconds);
                         copy.bindPlayers();
                         copy.checkpoint();
                     }
@@ -199,6 +201,11 @@ static if (isWotlk)
 
         void run(ref InstanceContext copy, ref Schedule!PlagueStep steps, ref ubyte released, PlagueStep step)
         {
+            if (step != PlagueStep.insects)
+            {
+                copy.sayText(boss[2], step == PlagueStep.rotfaceMourned ? 37_847 : 37_848);
+                return;
+            }
             const player = copy.anyPlayer();
             if (!player)
             {

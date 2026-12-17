@@ -250,6 +250,7 @@ static if (isWotlk)
         enum needed10 = 30, needed25 = 75;
         if (infusions < (dragon.askDungeon(raidMode) & 1 ? needed25 : needed10))
             return;
+        dragon.sayText(38_550);
         dragon.castSelf(preservation, triggered: true);
         dragon.removeAura(dragon.self, lifeInfusion);
         dragon.signalDungeon(essencePreserved);

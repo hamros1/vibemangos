@@ -35,6 +35,10 @@ static if (isWotlk)
         // Its stun and suffocation are the tomb's own work.
         SpellRule(tombBurst, effectChances: [100, 0, 0])];
 
+    immutable VoiceRule[] voiceRules = [
+        VoiceRule(sindragosaEntry, kill: [37_133, 37_134]),
+    ];
+
     @areaTrigger("icecrown_sindragosa_lair")
     struct LairEntrance
     {
@@ -266,7 +270,10 @@ static if (isWotlk)
                 steps.after(Step.cold, 1000.msecs);
                 steps.after(step, 67.seconds);
                 break;
-            case Step.cold: me.castSelf(cold); break;
+            case Step.cold:
+                me.sayText(37_137);
+                me.castSelf(cold);
+                break;
             case Step.unchained:
                 me.sayText(37_138);
                 me.castSelf(unchained);
@@ -338,7 +345,8 @@ static if (isWotlk)
             while (wanted-- && pool)
             {
                 const selected = me.random(cast(uint) pool);
-                me.sayText(38_672, eligible[selected]);
+                if (finalPhase) // (in the air it is plain to see whom she marks)
+                    me.sayText(38_672, eligible[selected]);
                 me.castSpell(beacon, eligible[selected], triggered: true);
                 eligible[selected] = eligible[--pool];
             }

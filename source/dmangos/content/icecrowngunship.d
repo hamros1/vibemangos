@@ -21,7 +21,18 @@ static if (isWotlk)
     private immutable uint[4] allianceArmories = [201_873, 201_874, 201_872, 201_875];
     private immutable uint[4] hordeArmories = [202_178, 202_180, 202_177, 202_179];
 
-    package enum GunshipStep : ubyte { intro, watchDecks, freezeCannons, reinforcement, disengage, reset, burningPitch }
+    package enum GunshipStep : ubyte { intro, watchDecks, freezeCannons, reinforcement, disengage, reset, burningPitch, speak, boarded }
+
+    /// What the captains say while the raid's ship is under way, and as the other comes alongside.
+    private static immutable SpokenLine[] voyage = [
+        { 5000, muradin, 37_677, 1 }, { 5000, saurfang, 37_689, 2 }, { 10_000, muradin, 37_678, 1 },
+        { 16_000, saurfang, 37_691, 2 }, { 29_600, saurfang, 37_692, 2 }, { 33_000, muradin, 37_679, 1 },
+        { 39_000, muradin, 37_680, 1 }, { 39_200, saurfang, 37_694, 2 }, { 45_000, muradin, 37_681, 1 },
+    ];
+    private static immutable SpokenLine[] broadsides = [
+        { 100, muradin, 37_682, 1 }, { 100, saurfang, 37_697, 2 }, { 4000, muradin, 37_699, 2 },
+        { 5000, saurfang, 37_685, 1 }, { 11_000, muradin, 37_683, 1 }, { 11_000, saurfang, 37_698, 2 },
+    ];
 
     /// Ship and crew handles are transient. An unfinished fight starts again at the first dock on reopening the raid.
     package struct GunshipBattle
@@ -32,6 +43,7 @@ static if (isWotlk)
         EntityRef[] boarders;
         EncounterState state;
         bool hordeRaid, ownShipReady, enemyShipReady, finalDock;
+        private Speech speech;
 
         void prepare(ref InstanceContext copy, EntityRef player, bool won)
         {
@@ -94,8 +106,8 @@ static if (isWotlk)
             }
             state = EncounterState.inProgress;
             ownShipReady = enemyShipReady = false;
-            copy.sayText(captain, hordeRaid ? 37_055 : 37_043);
-            steps.after(GunshipStep.intro, 10.seconds);
+            steps.after(GunshipStep.speak, speech.begin(voyage, hordeRaid ? 2 : 1));
+            steps.after(GunshipStep.intro, hordeRaid ? 24_600.msecs : 28.seconds);
         }
 
         bool staged() const { return ownShipReady && enemyShipReady && state == EncounterState.inProgress; }
@@ -121,8 +133,7 @@ static if (isWotlk)
 
         private void startFight(ref InstanceContext copy, ref Schedule!GunshipStep steps)
         {
-            copy.sayText(opponent, hordeRaid ? 37_699 : 37_698);
-            copy.sayText(captain, hordeRaid ? 37_694 : 37_702);
+            steps.after(GunshipStep.speak, speech.begin(broadsides, hordeRaid ? 2 : 1));
             copy.unitFlags(friendlyHull, nonAttackable, set: false);
             copy.unitFlags(opposingHull, nonAttackable, set: false);
             copy.setFaction(opponent, hostile);
@@ -150,8 +161,16 @@ static if (isWotlk)
                 callMage(copy);
                 break;
             case GunshipStep.reinforcement:
-                sendBoarders(copy);
+                if (sendBoarders(copy))
+                    steps.after(GunshipStep.boarded, 6.seconds);
                 spawnRangedCrew(copy);
+                break;
+            case GunshipStep.boarded:
+                copy.sayText(captain, hordeRaid ? 37_712 : 37_704);
+                break;
+            case GunshipStep.speak:
+                if (const pause = speech.speak(copy, [captain, opponent]))
+                    steps.after(step, pause.msecs);
                 break;
             case GunshipStep.disengage:
                 recoverRaid(copy, won: true);
@@ -222,15 +241,27 @@ static if (isWotlk)
             const wide = (copy.difficulty & 1) != 0;
             const rifles = wide ? 8 : 4;
             const rockets = wide ? 4 : 2;
-            if (!crew.length)
+            const replacing = crew.length != 0;
+            bool newRifles, newRockets;
+            if (!replacing)
                 crew.length = rifles + rockets;
             auto target = deckTarget(copy);
             foreach (i; 0 .. rifles)
                 if (!copy.alive(crew[i]))
+                {
+                    newRifles = replacing;
                     crew[i] = spawnAtStation(copy, hordeRaid ? 36_969 : 36_968, i, 19, target);
+                }
             foreach (i; 0 .. rockets)
                 if (!copy.alive(crew[rifles + i]))
+                {
+                    newRockets = replacing;
                     crew[rifles + i] = spawnAtStation(copy, hordeRaid ? 36_978 : 36_982, i, 10, target);
+                }
+            if (newRifles)
+                copy.sayText(opponent, hordeRaid ? 37_700 : 37_708);
+            if (newRockets)
+                copy.sayText(opponent, hordeRaid ? 37_701 : 37_709);
         }
 
         private EntityRef spawnAtStation(ref InstanceContext copy, uint entry, int station, float across,
@@ -244,14 +275,14 @@ static if (isWotlk)
             return actor;
         }
 
-        private void sendBoarders(ref InstanceContext copy)
+        private bool sendBoarders(ref InstanceContext copy)
         {
             if (!staged())
-                return;
+                return false;
             const large = copy.difficulty & 1;
             auto target = deckTarget(copy);
             if (!target)
-                return;
+                return false;
             copy.sayText(opponent, hordeRaid ? 37_702 : 37_710);
             const marine = hordeRaid ? 36_950u : 36_957u, sergeant = hordeRaid ? 36_961u : 36_960u;
             foreach (i; 0 .. (large ? 6 : 3))
@@ -265,6 +296,7 @@ static if (isWotlk)
                     copy.attack(boarder, target);
                 }
             }
+            return true;
         }
 
         void callMage(ref InstanceContext copy)

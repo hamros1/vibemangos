@@ -274,6 +274,7 @@ static if (isWotlk)
         void on(ref CreatureContext me, const ref Reset e)
         {
             cleanUp(me);
+            me.sayText(38_064);
             me.signalDungeon(bloodQueenState, EncounterState.failed);
         }
 
@@ -375,6 +376,13 @@ static if (isWotlk)
     @spellIds(bloodthirst[0], bloodthirst[1])
     struct Bloodthirst
     {
+        void on(ref SpellContext s, const ref AuraApplied e)
+        {
+            if (e.effect == 0 && e.target.isPlayer)
+                if (const queen = s.creatureNearby(e.target, queenEntry, 120))
+                    s.sayBroadcast(queen, 38_515, e.target);
+        }
+
         void on(ref SpellContext s, const ref AuraEnded e)
         {
             if (e.expired && e.effect == 0 && e.target.isPlayer)

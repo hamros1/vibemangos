@@ -66,6 +66,7 @@ static if (isWotlk)
             mode = cast(ubyte) me.askDungeon(raidMode);
             fighting = true;
             gas = me.creatureNearby(gasDummy, 80);
+            professorsGas(me);
             me.sayText(37_823);
             me.signalDungeon(festergutState, EncounterState.inProgress);
             me.zoneCombat();
@@ -99,7 +100,16 @@ static if (isWotlk)
                 breaths = 0;
                 removeInhaled(me);
                 replaceGas(me, 0);
+                me.say(-3_900_011);
+                professorsGas(me);
             }
+        }
+
+        /// The professor lets the gas into the room, with a word about it from his balcony.
+        private void professorsGas(ref CreatureContext me)
+        {
+            if (auto professor = me.creatureNearby(36_678, 180))
+                me.sayAs(professor, 37_843);
         }
 
         private void replaceGas(ref CreatureContext me, uint level)
@@ -142,6 +152,7 @@ static if (isWotlk)
                 break;
             case Step.spores:
                 me.sayText(36_706);
+                me.say(-3_900_010);
                 withTargets(me, mode & 1 ? 3 : 2, favorRanged: false, use: (player) {
                     me.castAs(player, gasSpore, player, triggered: true);
                 });

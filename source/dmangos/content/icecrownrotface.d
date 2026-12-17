@@ -193,7 +193,7 @@ static if (isWotlk)
                 recentFloods ~= actor;
             }
             if (professorOnBalcony)
-                me.sayAs(professorOnBalcony, 37_049);
+                me.sayAs(professorOnBalcony, me.random(2) ? 37_049 : 38_120);
         }
 
         private void clearFlood(ref CreatureContext me)
@@ -213,7 +213,7 @@ static if (isWotlk)
             if (e.id == preciousDied)
                 me.sayText(37_837);
             else if (e.id == oozeBurst && fighting)
-                me.sayText(37_832);
+                me.sayText(37_063);
             else if (fighting && (e.id == recordInfection || e.id == shedInfection))
             {
                 const player = EntityRef(cast(uint) e.value);
@@ -221,6 +221,7 @@ static if (isWotlk)
                 {
                     if (!infected.canFind(player))
                         infected ~= player;
+                    me.sayText(37_872, player);
                 }
                 else
                 {
@@ -265,7 +266,7 @@ static if (isWotlk)
         void on(ref CreatureContext me, const ref KilledUnit e)
         {
             if (e.victim.isPlayer)
-                me.sayText(me.random(2) ? 37_833 : 37_835);
+                me.sayText(me.random(2) ? 37_833 : 37_832);
         }
     }
 
@@ -345,6 +346,9 @@ static if (isWotlk)
             stacks += added;
             if (stacks < 5)
             {
+                static immutable uint[3] warnings = [36_950, 36_952, 36_956];
+                if (stacks >= 2)
+                    me.sayText(warnings[stacks - 2]);
                 foreach (_; 0 .. added)
                     me.castSelf(unstableOoze, triggered: true);
                 return;

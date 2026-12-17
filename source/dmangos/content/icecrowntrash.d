@@ -135,7 +135,10 @@ static if (isWotlk)
             {
             case Step.plague:
                 if (const host = me.selectTarget(Pick.random, PickFilter.player | PickFilter.notVictim))
+                {
+                    me.sayText(38_679, host);
                     me.castSpell(deathPlague, host);
+                }
                 steps.after(step, 15.seconds);
                 break;
             case Step.stomp:

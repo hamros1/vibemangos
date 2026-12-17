@@ -29,7 +29,7 @@ static if (isWotlk)
     private enum uint[4] plagueJumps = [70_338, 73_785, 73_786, 73_787];
     private enum uint plagueSiphon = 74_074;
     private enum uint[4] reaperVersions = [reaper, 73_797, 73_798, 73_799];
-    private enum uint iceLock = 71_614, brokenFrostmourne = 72_398, shatterIce = 69_299, disarm = 72_405;
+    private enum uint raiseDead = 71_769, iceLock = 71_614, brokenFrostmourne = 72_398, shatterIce = 69_299, disarm = 72_405;
     package immutable Location platform = Location(503.62f, -2124.66f, 840.94f, 3.141593f);
     package immutable Location tirionAt = Location(481.85f, -2117.23f, 840.94f, 3.141593f);
 
@@ -43,6 +43,10 @@ static if (isWotlk)
         SpellRule(plagueJumps[1], explicitTargetEffects: 1, notifiesOnCreatureDeath: true),
         SpellRule(plagueJumps[2], explicitTargetEffects: 1, notifiesOnCreatureDeath: true),
         SpellRule(plagueJumps[3], explicitTargetEffects: 1, notifiesOnCreatureDeath: true),
+    ];
+
+    immutable VoiceRule[] voiceRules = [
+        VoiceRule(lichKing, kill: [38_038, 38_040]),
     ];
 
     @creature("boss_wrath_frozen_throne_scene_tirion")
@@ -68,17 +72,53 @@ static if (isWotlk)
         }
     }
 
+    /// What he and Tirion say before the fight.
+    private static immutable Beat[] challenge = [
+        { at: 0, text: 38_070 },
+        { at: 5000, call: "comeForward" },
+        { at: 14_000, text: 38_109, by: tirion },
+        { at: 23_000, text: 38_071 },
+        { at: 48_000, text: 38_110, by: tirion },
+        { at: 54_000, text: 38_072 },
+        { at: 55_000, call: "beginFight" },
+    ];
+
+    /// His end, at a tenth of his health: the raid falls, Tirion breaks free and Frostmourne, and Terenas raises the
+    /// fallen.
+    private static immutable Beat[] lastWords = [
+        { at: 1000, call: "giveFury" },
+        { at: 3600, text: 38_074 },
+        { at: 35_600, text: 38_075 },
+        { at: 44_600, text: 38_076 },
+        { at: 70_600, call: "takeTheCentre" },
+        { at: 73_600, text: 38_077 },
+        { at: 74_600, spell: raiseDead },
+        { at: 102_600, text: 38_078 },
+        { at: 109_600, text: 38_111, by: tirion },
+        { at: 125_600, call: "freeTirion" },
+        { at: 129_600, call: "breakFrostmourne" },
+        { at: 132_100, text: 38_080 },
+        { at: 137_100, text: 38_112, by: tirion },
+        { at: 143_100, call: "summonTerenas" },
+        { at: 145_100, text: 38_117, by: corpseTerenas },
+        { at: 157_100, call: "raiseTheFallen" },
+        { at: 159_100, call: "mayDie" },
+        { at: 164_100, text: 39_003 },
+        { at: 174_100, text: 39_004 },
+    ];
+
     @creature("boss_wrath_icecrown_lich_king")
     struct TheLichKing
     {
         enum Phase : ubyte { idle, intro, first, firstWinter, second, secondWinter, third, finale }
         enum Step : ubyte
         {
-            intro, begin, infest, plague, ghouls, horror, trap, pain, spheres, spirit, quakeWarning, quake, valkyrs,
-                reaper,
-            defile, vile, harvest, harvestTick, berserk, fury, endSpeech, tirion, terenas, finish,
+            infest, plague, ghouls, horror, trap, pain, spheres, spirit, quakeWarning, quake, valkyrs, reaper,
+            defile, vile, harvest, harvestTick, berserk,
         }
         Schedule!Step steps;
+        Sequence!(challenge, "challenge") beforeFight;
+        Sequence!(lastWords, "last_words") ending;
         Phase phase;
         EntityRef starter;
         Frostmourne inside;
@@ -120,9 +160,8 @@ static if (isWotlk)
             mode = cast(ubyte) me.askDungeon(raidMode);
             phase = Phase.intro;
             seat = me.location;
-            me.sayText(38_070);
             me.signalDungeon(lichKingState, EncounterState.special);
-            steps.after(Step.intro, 5.seconds);
+            beforeFight.start();
         }
 
         void on(ref CreatureContext me, const ref SummonedDied e)
@@ -218,45 +257,25 @@ static if (isWotlk)
             me.melee(on: false);
             me.combatMovement(on: false);
             me.interrupt();
-            steps.after(Step.fury, 1.seconds);
+            ending.start();
         }
 
         void on(ref CreatureContext me, Step step)
         {
-            if (step <= Step.harvest && step > Step.begin && me.casting)
+            if (step <= Step.harvest && me.casting)
             {
                 steps.after(step, retry);
                 return;
             }
             final switch (step)
             {
-            case Step.intro:
-                if (auto ally = me.creatureNearby(tirion, 100))
-                    me.sayAs(ally, 38_109);
-                me.sayText(38_072);
-                me.moveNow(platform, 2);
-                steps.after(Step.begin, 14.seconds);
-                break;
-            case Step.begin:
-                if (!me.alive(starter))
-                {
-                    EntityRef[1] other;
-                    if (!me.playersNear(150, other[]))
-                    {
-                        resetFight(me); // (he has not fought yet: no evade, no `Reset`)
-                        me.moveNow(seat, 3);
-                        break;
-                    }
-                    starter = other[0];
-                }
-                phase = Phase.first;
-                me.castSelf(iceLock, triggered: true);
-                me.unitFlags(UnitFlag.immuneToPlayer | UnitFlag.immuneToNpc, set: false);
-                me.reactState(Reaction.defensive);
-                me.attack(starter);
-                break;
             case Step.infest: castRepeat(me, step, infest, me.self, 21.seconds); break;
-            case Step.plague: castRepeat(me, step, plague, otherPlayer(me), 30.seconds); break;
+            case Step.plague:
+                const sick = otherPlayer(me);
+                castRepeat(me, step, plague, sick, 30.seconds);
+                if (me.hasAura(sick, plagueVersions[mode]))
+                    me.sayText(39_695, sick);
+                break;
             case Step.ghouls:
                 spawnRaidAdds(me, ghoul, 3, 5);
                 steps.after(step, 30.seconds);
@@ -311,60 +330,72 @@ static if (isWotlk)
                     me.melee(on: true);
                 }
                 break;
-            case Step.berserk: me.castSelf(berserk, triggered: true); break;
-            case Step.fury:
-                giveFury(me);
+            case Step.berserk:
+                me.sayText(38_041);
+                me.castSelf(berserk, triggered: true);
                 break;
-            case Step.endSpeech, Step.tirion, Step.terenas, Step.finish: ending(me, step); break;
             }
         }
 
-        /// His end, at a tenth of his health: Tirion breaks free and Frostmourne, Terenas raises the fallen.
-        private void ending(ref CreatureContext me, Step step)
+        void comeForward(ref CreatureContext me) { me.moveNow(platform, 2); }
+
+        void beginFight(ref CreatureContext me)
         {
-            switch (step)
+            if (!me.alive(starter))
             {
-            case Step.endSpeech:
-                me.sayText(38_077);
-                me.castSelf(71_769, triggered: true);
-                steps.after(Step.tirion, 8.seconds);
-                break;
-            case Step.tirion:
-                if (auto ally = me.creatureNearby(tirion, 120))
+                EntityRef[1] other;
+                if (!me.playersNear(150, other[]))
                 {
-                    me.sayAs(ally, 38_111);
-                    me.removeAura(ally, iceLock);
-                    me.castAs(ally, shatterIce, ally, triggered: true);
+                    resetFight(me); // (he has not fought yet: no evade, no `Reset`)
+                    me.moveNow(seat, 3);
+                    return;
                 }
-                me.removeAura(me.self, 71_769);
-                me.castSelf(brokenFrostmourne, triggered: true);
-                me.castSelf(disarm, triggered: true);
-                me.signalDungeon(thronePlatform, 1);
-                me.sayText(38_080);
-                steps.after(Step.terenas, 7.seconds);
-                break;
-            case Step.terenas:
-                if (auto king = me.summon(corpseTerenas, tirionAt, 30_000))
-                {
-                    me.sayAs(king, 38_118);
-                    me.castAs(king, massResurrection, king, triggered: true);
-                    me.signalDungeon(throneResurrect);
-                }
-                steps.after(Step.finish, 2.seconds);
-                break;
-            case Step.finish:
-                me.deathPrevention(on: false);
-                break;
-            default: break;
+                starter = other[0];
+            }
+            phase = Phase.first;
+            me.castSelf(iceLock, triggered: true);
+            me.unitFlags(UnitFlag.immuneToPlayer | UnitFlag.immuneToNpc, set: false);
+            me.reactState(Reaction.defensive);
+            me.attack(starter);
+        }
+
+        void takeTheCentre(ref CreatureContext me) { me.moveNow(platform, 4); }
+
+        void freeTirion(ref CreatureContext me)
+        {
+            if (auto ally = me.creatureNearby(tirion, 120))
+            {
+                me.removeAura(ally, iceLock);
+                me.castAs(ally, shatterIce, ally, triggered: true);
             }
         }
 
-        private void giveFury(ref CreatureContext me)
+        void breakFrostmourne(ref CreatureContext me)
+        {
+            me.removeAura(me.self, raiseDead);
+            me.castSelf(brokenFrostmourne, triggered: true);
+            me.castSelf(disarm, triggered: true);
+            me.signalDungeon(thronePlatform, 1);
+        }
+
+        void summonTerenas(ref CreatureContext me) { me.summon(corpseTerenas, tirionAt, 30_000); }
+
+        void raiseTheFallen(ref CreatureContext me)
+        {
+            auto king = me.creatureNearby(corpseTerenas, 120);
+            if (!king)
+                king = me.summon(corpseTerenas, tirionAt, 30_000);
+            me.sayAs(king, 38_118);
+            me.castAs(king, massResurrection, king, triggered: true);
+            me.signalDungeon(throneResurrect);
+        }
+
+        void mayDie(ref CreatureContext me) { me.deathPrevention(on: false); }
+
+        void giveFury(ref CreatureContext me)
         {
             clearAdds(me);
             me.castSelf(fury, triggered: true);
-            me.sayText(38_074);
-            steps.after(Step.endSpeech, 8.seconds);
         }
 
         private void castRepeat(ref CreatureContext me, Step step, uint spell, EntityRef who, Duration period)
@@ -442,6 +473,8 @@ static if (isWotlk)
         {
             phase = Phase.idle;
             steps.clear();
+            beforeFight.stop();
+            ending.stop();
             inside.restoreEveryone(me);
             me.holdCombat(on: false);
             me.reactState(Reaction.passive);

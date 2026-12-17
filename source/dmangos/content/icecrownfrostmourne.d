@@ -123,6 +123,7 @@ static if (isWotlk)
             }
             else if (rescued || !king.alive(ally) || secondsInside >= 60)
             {
+                king.sayText(38_043);
                 if (!rescued && warden)
                     foreach (prisoner; prisoners)
                         king.castAs(warden, destroySoul, prisoner.player, triggered: true);
