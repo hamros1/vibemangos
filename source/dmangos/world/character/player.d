@@ -1669,9 +1669,9 @@ private:
             input.auras.resistanceTotal[school] = auras.multiplier(AuraType.modResistancePct,
                 (int m) => (m & (1 << school)) != 0);
         }
-        // 2.4.3's Enrage (5229): "reduces base armor by 27% in Bear Form and 16% in Dire Bear Form" (its tooltip; the
-        // spell its cores cast for it, 25503, is in no 2.4.3 Spell.dbc): the items' armor
-        static if (isTbc && !isWotlk)
+        // 2.4.3's and 3.3.5a's Enrage (5229): "reduces base armor by 27% in Bear Form and 16% in Dire Bear Form" (its tooltip; the
+        // spell its cores cast for it, 25503, is in neither's Spell.dbc): the items' armor
+        static if (isTbc)
             if (auras.find(5229) !is null && (input.form == 5 || input.form == 8))
                 input.auras.resistanceBase[0] *= input.form == 5 ? 0.73f : 0.84f;
         input.auras.healthTotal = auras.multiplier(AuraType.modIncreaseHealthPercent);

@@ -16,6 +16,9 @@ import dmangos.world.data.worlddata : QuestPoi;
 import dmangos.clientversion : isTbc;
 import dmangos.clientversion : isWotlk;
 
+/// The honor a quest's packets name: 3.3.5a's client takes it in tenths (TrinityCore 3.3.5 `BuildQuestRewards`).
+private enum uint honorTenths = isWotlk ? 10 : 1;
+
 /// The display id of an item, for the reward and request lists (0 if unknown).
 alias DisplayOf = uint delegate(uint item);
 
@@ -191,7 +194,7 @@ static if (isWotlk)
             w.put(cast(uint) quest.rewOrReqMoney);
         }
         w.put(xp);
-        w.put(honor);
+        w.put(honor * honorTenths);
         w.put(0.0f); // the honor multiplier (ours is in `honor`)
         w.put(quest.rewSpell);
         w.put(quest.rewSpellCast);
@@ -238,7 +241,7 @@ static if (isWotlk)
         putRewardItems(w, quest.rewItemId[], quest.rewItemCount[], displayOf);
         w.put(cast(uint) quest.rewOrReqMoney);
         w.put(xp);
-        w.put(honor);
+        w.put(honor * honorTenths);
         w.put(0.0f); // the honor multiplier (ours is in `honor`)
         w.put(0u);   // (read, not used)
         w.put(quest.rewSpell);
@@ -273,7 +276,7 @@ static if (isWotlk)
         w.put(quest.rewSpell);
         w.put(quest.rewSpellCast);
         w.put(0u);   // honor
-        w.put(0.0f); // the honor multiplier
+        w.put(cast(float) quest.rewHonorableKills); // the honor multiplier
         w.put(quest.srcItemId);
         w.put(quest.questFlags);
         w.put(quest.charTitleId);
@@ -563,7 +566,7 @@ Packet questComplete(uint quest, uint xp, uint money, const(uint)[] itemIds = nu
         // `OnQuestGiverQuestComplete`, baaronz/decomp)
         w.put(xp);
         w.put(money);
-        w.put(0u);
+        w.put(honor * honorTenths);
         w.put(0u);
         w.put(0u);
     }

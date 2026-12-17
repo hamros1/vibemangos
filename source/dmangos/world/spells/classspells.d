@@ -2274,9 +2274,9 @@ final class ClassRules
             casts ~= Procs.ProcCast(shadowTrance, me.state.guid);
             return true;
         }
-        // 2.4.3's Improved Blizzard (scripts 836, 988, 989, procced by Blizzard's hits): "Adds a chill effect to your
+        // 2.4.3's and 3.3.5a's Improved Blizzard (scripts 836, 988, 989, procced by Blizzard's hits): "Adds a chill effect to your
         // Blizzard spell" (its tooltip: 12484, 12485, 12486 by rank)
-        static if (isTbc && !isWotlk)
+        static if (isTbc)
             foreach (k, script; [836, 988, 989])
                 if (aura.misc(i) == script)
                 {

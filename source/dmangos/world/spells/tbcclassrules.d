@@ -895,11 +895,12 @@ mixin template TbcClassRules()
     package(dmangos.world) void petStruck(Creature pet, uint damage, bool crit)
     {
         // The Shadowfiend: "Caster receives mana when the Shadowfiend deals damage" (its tooltip, which gives no
-        // share): two and a half times the damage (41967, its proc, is in no Spell.dbc; the share is the cores')
+        // share): two and a half times the damage (41967, its proc, is in no Spell.dbc; the share is the cores').
+        // 3.3.5a: "Caster receives $34650s1% mana when the Shadowfiend attacks", a share of all its mana
         enum uint shadowfiend = 19_668, manaLeech = 34_650;
         if (pet.spawn.entry == shadowfiend)
-            castCustom(manaLeech, me.state.guid, CustomValues.first(cast(int)(damage * 5 / 2)));
-        if (crit)
+            castCustom(manaLeech, me.state.guid, isWotlk ? CustomValues.init : CustomValues.first(cast(int)(damage * 5 / 2)));
+        if (crit && !isWotlk) // (3.3.5a's Ferocious Inspiration is an aura of the hunter's)
             ferociousInspiration(pet);
     }
 

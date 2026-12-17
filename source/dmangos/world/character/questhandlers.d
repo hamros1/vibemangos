@@ -758,12 +758,12 @@ package(dmangos.world):
         return proto is null ? 0u : proto.displayId;
     }
 
-    /// 2.4.3: the honor `quest` gives the player: its honorable kills' worth at the player's level.
+    /// 2.4.3's and 3.3.5a's: the honor `quest` gives the player: its honorable kills' worth at the player's level.
     private uint honorOf(const ref Quest quest)
     {
         import dmangos.world.combat.honor : killsWorthOfHonor;
 
-        static if (isTbc && !isWotlk)
+        static if (isTbc)
             return quest.rewHonorableKills ? killsWorthOfHonor(quest.rewHonorableKills, me.state.level) : 0;
         else
             return 0;

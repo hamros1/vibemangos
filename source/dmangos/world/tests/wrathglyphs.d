@@ -230,3 +230,52 @@ unittest
         scene.castTriggered(0, hemorrhage, prey.guid);
     assert(scene.heroes[0].session.character.spells.combo.points > 0, scene.seen());
 }
+
+/// The Shadowfiend's blows give its priest mana: 5% of all its mana each.
+unittest
+{
+    if (!haveRealData())
+        return;
+    enum uint shadowfiend = 34_433;
+    enum mana = Power.mana;
+    auto scene = sceneOf(priest);
+    scene.run(1.seconds);
+    auto character = scene.heroes[0].session.character;
+    scene.castTriggered(0, shadowfiend, scene.hero.guid);
+    auto fiend = character.pets.ownPet;
+    assert(fiend !is null, scene.seen());
+    scene.hero.values.setPower(mana, 0);
+    character.classRules.petStruck(fiend, 100, false);
+    assert(scene.hero.values.power(mana) >= scene.hero.values.maxPower(mana) * 4 / 100,
+        format!"%s mana"(scene.hero.values.power(mana)));
+}
+
+/// Blizzard's hits chill with Improved Blizzard.
+unittest
+{
+    if (!haveRealData())
+        return;
+    import std.typecons : Yes;
+    import dmangos.world.spells.casting : SpellTargets, TargetFlags;
+
+    enum uint improved = 12_488, blizzard = 42_940, chilled = 12_486;
+    auto scene = sceneOf(mage);
+    const spot = Position(arena.x + 10, arena.y, arena.z);
+    auto prey = scene.summon(jormungar, spot);
+    prey.values.setMaxHealth(10_000_000);
+    prey.values.setHealth(10_000_000);
+    scene.castTriggered(0, improved, scene.hero.guid);
+    scene.run(1.seconds);
+    SpellTargets targets;
+    targets.mask = TargetFlags.destLocation;
+    targets.dest = [spot.x, spot.y, spot.z];
+    auto spells = scene.heroes[0].session.character.spells;
+    spells.castSpell(scene.w.context.worldData.spells.spell(blizzard), targets, Yes.triggered, 0);
+    bool chills;
+    foreach (_; 0 .. 8) // (a wave may be resisted)
+    {
+        scene.run(1.seconds);
+        chills |= prey.auras.find(chilled) !is null;
+    }
+    assert(chills, scene.seen());
+}

@@ -12,6 +12,7 @@ import std.format : format;
 
 import dmangos.world.tests.realspelltests : haveRealData, RealWorld;
 import dmangos.world.objects.movement : Position;
+import dmangos.world.objects.updatefields : PLAYER_FIELD_HONOR_CURRENCY;
 import dmangos.world.tests.realscriptkit_raids : classPaladin, Scene;
 
 /// A heroic dungeon's creature earns the Alliance Vanguard's reputation, or the champion's faction's.
@@ -52,4 +53,20 @@ unittest
     auto w = RealWorld.make(20_261_219, true);
     const row = boldBloodstone in w.context.worldData.skillExtraItems;
     assert(row !is null && row.perfect == perfectBold && row.specialization == perfection && row.chance == 20);
+}
+
+/// A battleground daily (Call to Arms: Warsong Gulch) pays its twenty kills' worth of honor.
+unittest
+{
+    if (!haveRealData())
+        return;
+    enum uint northrend = 571, callToArms = 11_338;
+    auto party = new Scene(northrend, Position(5792.4, -3015.4, 286.4), [classPaladin], 80);
+    auto hero = party.heroes[0].session.character;
+    const quest = party.w.context.worldData.quests.quest(callToArms);
+    assert(quest !is null && quest.rewHonorableKills, "the quest pays no honor");
+    const before = hero.state.values.get!PLAYER_FIELD_HONOR_CURRENCY;
+    hero.quests.rewardQuest(*quest, 0);
+    const gained = hero.state.values.get!PLAYER_FIELD_HONOR_CURRENCY - before;
+    assert(gained == cast(uint)(quest.rewHonorableKills * 80 * 1.55f), format!"%s honor"(gained));
 }
