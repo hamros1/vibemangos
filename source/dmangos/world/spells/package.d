@@ -9,6 +9,7 @@
 module dmangos.world.spells;
 
 import dmangos.clientversion : isTbc, isWotlk;
+import dmangos.world.spells.spelllinks : loadLinks, SpellLink;
 import dmangos.world.spells.tooltipmasks : fixAffectMasks;
 import dmangos.world.spells.tooltipformula : Binding;
 
@@ -69,6 +70,7 @@ struct SpellInfo
     int equippedItemSubClassMask;
     uint spellLevel;            /// `SpellLevel`: the level a trainer teaches it from
     SpellCastInfo casting;      /// what casting it needs (`dmangos.world.spells.casting`)
+    const(SpellLink)[] links;   /// 3.3.5a: the spells that come with it (`spell_link`)
     bool serverSide;            /// the client does not know it (`dmangos.world.spells.serverspells`): never shown as an aura
     ubyte circleSummons;        /// 2.4.3 summon effects placed on the circumference of their radius.
     /// 3.3.5a: each effect's spell group of which only the highest counts on a unit (TrinityCore's stack rules 3, the
@@ -647,6 +649,8 @@ final class SpellData
                 if (auto spell = data.byId.edit(row.id))
                     spell.casting = row.toInfo();
         }
+        static if (isWotlk)
+            loadLinks(data, world);
         data.clearStrayItemMasks();
         // (3.3.5a's spells carry their own class masks: TBC-DB's rows only where one has none)
         foreach (row; world.query!"SELECT spell_id, effect_id, spell_family_mask FROM spell_affect"())

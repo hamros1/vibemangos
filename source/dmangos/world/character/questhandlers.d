@@ -117,7 +117,8 @@ package(dmangos.world):
     package(dmangos.world) QuestState questState(uint id)
     {
         if (auto q = id in me.state.questStatus)
-            return q.status;
+            return q.status == QuestState.complete && q.rewarded && lastYears(*q) && questSlot(id) == maxQuestLogSize
+                ? QuestState.none : q.status;
         return QuestState.none;
     }
 
@@ -125,7 +126,28 @@ package(dmangos.world):
     bool questRewarded(uint id)
     {
         if (auto q = id in me.state.questStatus)
-            return q.rewarded;
+            return q.rewarded && !lastYears(*q);
+        return false;
+    }
+
+    /// 3.3.5a: whether `q`, turned in, is a holiday's and was done at another year's (`festivalYear`, in its timer).
+    private bool lastYears(const ref QuestStatus q)
+    {
+        return isWotlk && holidayQuest(q.quest) && q.timer != festivalYear(env.unixTime);
+    }
+
+    /// 3.3.5a: whether quest `id` is a yearly event's, done once a year; not a daily or a repeatable one.
+    private bool holidayQuest(uint id)
+    {
+        enum uint year = 525_600; // (minutes)
+        const events = id in env.worldData.questGameEvents;
+        const quest = events is null ? null : env.worldData.quests.quest(id);
+        if (quest is null || quest.daily || quest.weekly || quest.repeatable)
+            return false;
+        foreach (e; *events)
+            if (const event = e in context.calendar.gameEvents.events)
+                if (event.occurence == year)
+                    return true;
         return false;
     }
 
@@ -1219,6 +1241,8 @@ package(dmangos.world):
         }
         else if (quest.weekly) // (3.3.5a: its week)
             q.timer = imported!"dmangos.world.character.quests".weeklyWeek(env.unixTime);
+        else if (isWotlk && holidayQuest(quest.id)) // (its year)
+            q.timer = festivalYear(env.unixTime);
         if (quest.charTitleId) // (2.4.3: a title, `CharTitles.dbc`'s)
             if (const title = env.clientData.charTitles.lookup(quest.charTitleId))
                 honor.learnTitle(title.bitIndex);

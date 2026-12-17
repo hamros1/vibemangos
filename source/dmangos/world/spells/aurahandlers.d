@@ -37,6 +37,7 @@ import dmangos.world.spells.auraapplication : leechTick, manaLeechTick, remoteLe
 import dmangos.world.spells.diminishing : DiminishingReturns;
 import dmangos.world.spells : SpellInfo;
 import dmangos.world.spells.procs : ProcHit;
+import dmangos.world.spells.spelllinks : linkedAuras, linkedEnds;
 
 /// Whether `spell` has an area aura for the whole raid (3.3.5a's `SPELL_EFFECT_APPLY_AREA_AURA_RAID`).
 bool raidAreaAura(const(imported!"dmangos.world.spells".SpellInfo)* spell)
@@ -608,6 +609,8 @@ package(dmangos.world):
             me.state.refreshEquipmentStats(env.worldData);
         checkpointEncounterAura(applied);
         sendDuration(applied);
+        if (applied.spell.links.length && (isNew || applied.stacks > stacksBefore) && me.map !is null)
+            linkedAuras(me.unit, applied);
         me.flushPlayerChanges();
         if (isNew) // its spell's script hears of each of its effects (whoever cast it)
         {
@@ -717,6 +720,8 @@ package(dmangos.world):
                     me.spells.castSpell(down, SpellTargets(TargetFlags.self, me.state.guid), Yes.triggered, 0);
                 }
         checkpointEncounterAura(aura);
+        if (aura.spell.links.length && me.map !is null)
+            linkedEnds(me.unit, aura);
         static if (isTbc)
             if (expired)
             {

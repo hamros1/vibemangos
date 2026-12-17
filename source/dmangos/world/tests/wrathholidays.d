@@ -543,3 +543,30 @@ static if (isWotlk)
         assert(carried(party, reward) == 1, "no reward");
     }
 }
+
+static if (isWotlk)
+/// A flame warden of Northrend has the fire honored during Midsummer alone, and once each year.
+unittest
+{
+    if (!haveRealData())
+        return;
+    import dmangos.world.character.quests : QuestStatus;
+
+    enum uint honor = 13_485;
+    auto scene = new Scene(571, Position(3791.78, 4811.03, -13.05), [warrior], 80, withTerrain: true);
+    auto quests = scene.heroes[0].session.character.quests;
+    const quest = scene.w.context.worldData.quests.quest(honor);
+    scene.w.context.calendar.gameEvents.start(midsummer, on: false);
+    scene.run(11.seconds);
+    assert(!quests.canTake(*quest), "the fire is honored out of its season");
+    celebrate(scene, midsummer);
+    assert(quests.canTake(*quest), "the fire is not honored in its season");
+    QuestStatus done = QuestStatus(honor, QuestState.complete, true);
+    done.timer = 2020; // (a year gone by)
+    scene.hero.questStatus[honor] = done;
+    assert(quests.canTake(*quest) && !quests.questRewarded(honor), "honored once, it is never again");
+    scene.hero.questStatus.remove(honor);
+    scene.giveQuest(honor, complete: true);
+    quests.rewardQuest(*quest, 0);
+    assert(quests.questRewarded(honor) && !quests.canTake(*quest), "it is honored twice a year");
+}

@@ -44,6 +44,7 @@ mixin template CreatureCasting()
     import std.typecons : Nullable;
     import dmangos.world.spells.casting : isArcaneMissilesChannel;
     import dmangos.world.spells.enemyareas : EnemyAreas;
+    import dmangos.world.spells.spelllinks : linkedCasts;
     import dmangos.world.spells.persistentareas : detachGroundAreas, endPersistentAreas, readGroundAreas,
         updatePersistentAreas, writeGroundAreas;
     import dmangos.world.spells.damage : creatureWeaponSpellDamage, nextWeaponSwingEffect, weaponSpellMiss;
@@ -1720,6 +1721,7 @@ mixin template CreatureCasting()
                 else
                     finishCreatureChannel(Yes.cancelled);
             }
+            linkedCasts(world_.unitOf(me), spell, target);
             if (me.alive && behaviour && scripts_.handles!CreatureCastFinished(behaviour))
                 raiseScript(CreatureCastFinished(spell.id, EntityRef(target)));
             import dmangos.scripting.api : SpellFinished;

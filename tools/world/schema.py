@@ -1711,6 +1711,14 @@ TABLES = [
         dict(name='field', sql='tinyint(3) unsigned', key=True, default=None, null=False, src=[]),
         dict(name='value', sql='int(10) unsigned', key=False, default=None, null=False, src=[]),
     ]),
+    # 3.3.5a's spells that come with another: filled by sql/world/fixes/.
+    dict(name='spell_link', upstream='spell_link', since=33, columns=[
+        dict(name='spell_id', sql='mediumint(8) unsigned', key=True, default=None, null=False, src=[]),
+        dict(name='happens', sql='tinyint(3) unsigned', key=True, default=None, null=False, src=[]),
+        dict(name='linked_spell_id', sql='mediumint(8) unsigned', key=True, default=None, null=False, src=[]),
+        dict(name='removes', sql='tinyint(1)', key=False, default='0', null=False, src=[]),
+        dict(name='comment', sql='varchar(255)', key=False, default="''", null=False, src=[]),
+    ]),
     dict(name='waypoint_path_name', upstream='waypoint_path_name', columns=[
         dict(name='path_id', sql='int(10) unsigned', key=True, default='0', null=False, src=['PathId']),
         dict(name='name', sql='varchar(300)', key=False, default=None, null=False, src=['Name']),

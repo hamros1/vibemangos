@@ -177,6 +177,26 @@ long weeklyWeek(long unixTime) pure nothrow @nogc @safe
     return (dailyDay(unixTime) + 1) / 7;
 }
 
+/**
+ * 3.3.5a: the year a holiday's quest done at `unixTime` counts for: it is given again at the next year's holiday. The
+ * years turn on 10 January, when no holiday is on (the Feast of Winter Veil is over, the Lunar Festival to come).
+ */
+long festivalYear(long unixTime) @safe
+{
+    import std.datetime.systime : SysTime;
+    import std.datetime.timezone : UTC;
+
+    enum long daysPastNewYear = 9 * 86_400;
+    return SysTime.fromUnixTime(unixTime - daysPastNewYear, UTC()).year;
+}
+
+unittest
+{
+    enum long christmas = 1_797_120_000 + 8 * 86_400, newYear = christmas + 12 * 86_400; // (2026-12-21, 2027-01-02)
+    assert(festivalYear(christmas) == 2026 && festivalYear(newYear) == 2026);
+    assert(festivalYear(newYear + 30 * 86_400) == 2027, "the Lunar Festival is the new year's");
+}
+
 unittest
 {
     enum long wednesday = 20_000L * 86_400 + 6 * 3600 + 5 * 86_400; // (day 20,000 is a Friday)

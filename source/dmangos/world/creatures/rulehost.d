@@ -8,6 +8,7 @@ mixin template RuleHosting()
     import dmangos.scripting.api : EntityRef;
     import dmangos.scripting.rulebook : RuleBook;
     import dmangos.world.spells : SpellInfo;
+    import dmangos.world.spells.spelllinks : linkedHits;
 
     RuleBook hostRules()
     {
@@ -59,6 +60,9 @@ mixin template RuleHosting()
     /// Its own `spell` hit `target`: its AI events and its script hear of it.
     private void tellSpellHit(ulong target, const(SpellInfo)* spell)
     {
+        if (spell.links.length && world_ !is null)
+            if (auto unit = world_.unit(target))
+                linkedHits(lore.worldData.spells, world_.unitOf(me), unit, spell);
         import dmangos.scripting.api : SpellHitTarget;
 
         if (!me.alive)

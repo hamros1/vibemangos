@@ -183,3 +183,19 @@ unittest
     assert(choices == 1, format!"%s raids this week"(choices));
     assert(party.takeQuest(archmage, offered), "he offered nothing\n" ~ party.seen());
 }
+
+/// The fallen of Northrend's battlefields cannot be fought: their placement's own flags.
+unittest
+{
+    if (!haveRealData())
+        return;
+    enum uint evacuee = 26_159, immuneToPlayers = 0x100;
+    auto party = new Scene(northrend, Position(5792.4, -3015.4, 286.4), [classPaladin], 80, withTerrain: true);
+    auto data = party.w.context.worldData;
+    uint fallen;
+    foreach (ref spawn; data.creatureSpawns)
+        if (spawn.entry == evacuee)
+            if (const id = spawn.guid in data.spawnDataOf)
+                fallen += (data.spawnDataTemplates[*id].unitFlags & immuneToPlayers) != 0;
+    assert(fallen >= 20, format!"%s of the evacuees lie untouchable"(fallen));
+}

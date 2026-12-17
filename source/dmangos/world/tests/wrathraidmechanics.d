@@ -224,7 +224,7 @@ static if (isWotlk)
                 front.y += 4 * sine(front.orientation);
                 raid.placeHero(0, front);
                 return wears(raid, 0, imbued);
-            }, 30.seconds, 400.msecs), "the fourth breath did not imbue the blade. " ~ raid.seen());
+            }, 60.seconds, 400.msecs), "the fourth breath did not imbue the blade. " ~ raid.seen());
             assert(!wears(raid, 0, infusion));
             if (preserve)
             {

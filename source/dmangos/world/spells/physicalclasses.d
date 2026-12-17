@@ -10,6 +10,7 @@ module dmangos.world.spells.physicalclasses;
 import dmangos.clientversion : isTbc, isWotlk;
 import dmangos.world.core.worldenvironment : WorldEnvironment;
 import dmangos.world.spells.procs : Procs;
+import dmangos.world.spells.spelllinks : linkedLandings;
 
 /// Unbridled Wrath's and Mace Specialization's ranks (warrior and rogue): their 1.12 tooltips give a flat chance on a
 /// hit ("a 40% chance", "a 6% chance"), which their spells' `ProcChance` has; not a rate a minute. From 2.0.1 the
@@ -137,9 +138,12 @@ final class PhysicalClasses
      * A spell of this player's reached `landed`: a hunter's trap effect (`spell`, cast by its trap: Immolation,
      * Explosive and Frost Trap's) sets off what procs on a trap going off (Entrapment), at each target; on a Forever
      * realm, a warrior's listed ability gives Gore Drinker's buff (`foreverrules.goreDrinkerBuff`).
+     * 3.3.5a: so come the spells linked to it, cast at `aimedAt` (a unit, or 0): `dmangos.world.spells.spelllinks`.
      */
-    package void effectsLanded(const(SpellInfo)* spell, const(ulong)[] landed)
+    package void effectsLanded(const(SpellInfo)* spell, const(ulong)[] landed, ulong aimedAt)
     {
+        if (spell.links.length)
+            linkedLandings(me, spell, landed, aimedAt);
         static if (!isTbc)
             if (env.settings.forever && landed.length)
             {

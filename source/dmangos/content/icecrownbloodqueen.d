@@ -20,6 +20,7 @@ static if (isWotlk)
     private enum uint shadowTrail = 71_265, shadowSummon = 71_266, shadowPulse = 71_267, shadowEntry = 38_163;
     private enum uint bloodbolt = 71_446, whirl = 71_772, terror = 73_070, frenzy = 70_923, berserk = 26_662;
     private enum uint darkfallen = 70_995;
+    private enum uint[4] boltSplash = [71_447, 71_481, 71_482, 71_483]; // what each bloodbolt does about whom it hits
     private enum uint vampireGift = 70_871, vampireHeal = 70_872;
     private enum uint[4] queenEssence = [70_867, 71_473, 71_532, 71_533];
     private enum uint[4] playerEssence = [biteAgain, 71_525, 71_530, 71_531];
@@ -36,6 +37,8 @@ static if (isWotlk)
         SpellRule(shrouds[0], pulsesOnCreature: true), SpellRule(shrouds[1], pulsesOnCreature: true),
         SpellRule(shrouds[2], pulsesOnCreature: true), SpellRule(shrouds[3], pulsesOnCreature: true),
         SpellRule(shadowPulse, pulsesOnCreature: true), SpellRule(shadowSummon, summonsWildCreature: true),
+        SpellRule(boltSplash[0], harmsFriendsAround: true), SpellRule(boltSplash[1], harmsFriendsAround: true),
+        SpellRule(boltSplash[2], harmsFriendsAround: true), SpellRule(boltSplash[3], harmsFriendsAround: true),
         SpellRule(pactPulse, harmsFriendsAround: true), SpellRule(vampireGift, observesCombatOutput: true),
         // All eight bite records trigger the 10-player normal essence. Use the copy's own difficulty instead.
         SpellRule(bites[0], effectChances: [100, 0, 100]), SpellRule(bites[1], effectChances: [100, 0, 100]),

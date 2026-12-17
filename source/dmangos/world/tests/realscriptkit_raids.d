@@ -823,16 +823,10 @@ final class Scene
         return imported!"dmangos.world.character.quests".QuestState.none;
     }
 
-    /// A quest of a daily or weekly rotation is given whatever the day.
+    /// A quest of a daily or weekly rotation, or of a holiday, is given whatever the day.
     private void offerToday(uint quest)
     {
-        import std.algorithm.searching : any, canFind;
-        import dmangos.world.events.gameevents : rotationGroup;
-
-        auto data = w.context.worldData;
-        if (const events = quest in data.questGameEvents)
-            if (data.gameEvents.any!(e => (*events).canFind(e.id) && rotationGroup(e.description).length))
-                data.questGameEvents.remove(quest);
+        w.context.worldData.questGameEvents.remove(quest);
     }
 
     /**
@@ -854,6 +848,7 @@ final class Scene
             if (prev == 0 || depth > 20)
                 return;
             const id = prev < 0 ? -prev : prev;
+            offerToday(id);
             if (prev > 0)
                 me.state.questStatus[id] = QuestStatus(id, QuestState.none, true);
             if (const p = w.context.worldData.quests.quest(id))

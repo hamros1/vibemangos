@@ -10,6 +10,7 @@
  */
 module dmangos.world.creatures.creature;
 
+import dmangos.world.spells.spelllinks : linkedAuras, linkedEnds;
 import dmangos.world.vehicles.vehicle : carryPassengers, emptySeats, passengerDied, seatAccessories, Vehicle, vehicleAuraLost;
 import dmangos.protocol.combat : periodicAuraLog;
 import dmangos.world.creatures.pet : PetState;
@@ -1215,6 +1216,8 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
                     || applied.has(modSpeedAlways) || applied.has(modSpeedNotStack)))
                 if (auto motion = cast(MotionWorld) map)
                     refreshAuraMovement(motion);
+        if (isNew && applied.spell.links.length && map !is null)
+            linkedAuras(map.unitOf(this), applied);
         return applied;
     }
 
@@ -1285,6 +1288,8 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
         vehicleAuraLost(this, aura); // (3.3.5a) the aura that seated its caster in it
         if (ai is null)
             return;
+        if (aura.spell.links.length)
+            linkedEnds(map.unitOf(this), aura);
         ai.auraLost(aura.caster, aura.spell.id);
         tellSpellAuraEnded(aura, expired);
     }
