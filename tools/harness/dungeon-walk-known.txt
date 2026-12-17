@@ -1,0 +1,49 @@
+# Findings of the dungeon walk (source/dmangos/world/tests/wrathdungeonwalk.d) that are known: what the walk cannot
+# play itself, each played by its dungeon's own test, or a question still open. One line a finding, as the walk words it.
+
+# Utgarde Pinnacle: Skadi is brought down with harpoons from the launchers while his drake flies (wrathutgardepinnacle.d plays it); the walk cannot load and fire them, and Ymiron's door waits for Skadi.
+575 26693 Skadi the Ruthless does not fall
+575 no way to 26861 King Ymiron: door 192173 Doodad_VR_Portcullis01 is closed
+575 no way to 26861 King Ymiron: no way on foot past 393 -300 106
+
+# The Oculus: every boss past Drakos is reached on a drake (wrathoculus.d); the walk goes on foot, and the drakes' platforms put it out of the dungeon.
+578 broke off: only a player on the map can leave it
+578 no way to 27654 Drakos the Interrogator: no way on foot past 3876 6984 106
+
+# The Culling of Stratholme: Arthas sets off after the crates are found with the Arcane Disruptor (wrathculling.d plays it); the walk carries no items.
+595 26529 Meathook is never recorded
+595 26530 Salramm the Fleshcrafter is never recorded
+595 26532 Chrono-Lord Epoch is never recorded
+595 encounter 296 is never recorded
+
+# Azjol-Nerub: Anub'arak is reached by jumping down the shaft; the movement maps hold no way down.
+601 29120 Anub'arak is never recorded
+
+# Halls of Lightning: no way on foot to Loken past the hall below his terrace (movement maps); to look into.
+602 no way to 28923 Loken: no way on foot past 1258 27 34
+
+# Gundrak: the Drakkari Colossus (credited as its elemental) and the bridge to Gal'darah, raised by the four altars (wrathgundrak.d plays them).
+604 29573 Drakkari Elemental is never recorded
+604 no way to 29306 Gal'darah: no way on foot past 1866 771 106
+
+# The Violet Hold: eighteen waves defended at the doors, the prisoners let out on the way (wrathviolethold.d plays it).
+608 31134 Cyanigosa is never recorded
+608 encounter 541 is never recorded
+608 encounter 543 is never recorded
+
+# Ahn'kahet: the movement maps hold no way between the halls; to look into. The bosses are reached all the same.
+619 no way to 29308 Prince Taldaram: no way on foot past 653 -879 20
+619 no way to 29309 Elder Nadox: no way on foot past 655 -957 23
+619 no way to 29310 Jedoga Shadowseeker: no way on foot past 529 -846 42
+619 no way to 29311 Herald Volazj: no way on foot past 372 -705 -1
+
+# Trial of the Champion: the mounted grand champions come first (wrathtrialofchampion.d plays it).
+650 encounter 334 is never recorded
+650 encounter 338 is never recorded
+650 encounter 340 is never recorded
+
+# Pit of Saron: Tyrannus comes down from Rimefang at the end of the gauntlet (wrathpitofsaron.d plays it).
+658 36658 Scourgelord Tyrannus is never recorded
+
+# Halls of Reflection: the escape from the Lich King (wrathhallsofreflection.d plays it).
+668 encounter 843 is never recorded
