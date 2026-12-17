@@ -75,6 +75,7 @@ static if (isWotlk)
             {
                 auto boss = ward.the(dragon);
                 ward.engage(boss);
+                ward.fallTo(boss, 2);
                 assert(ward.runUntil(() => ward.cast_(58_688, boss.guid) && ward.cast_(58_694, boss.guid),
                     32.seconds), ward.seen());
                 if (difficulty)

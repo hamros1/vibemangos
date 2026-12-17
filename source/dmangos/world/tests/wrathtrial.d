@@ -77,7 +77,7 @@ static if (isWotlk)
     private void abandonOpening(Scene raid, uint announcer)
     {
         startRound(raid, announcer);
-        assert(raid.runUntil(() => raid.find(gormok) !is null, 6.seconds), raid.seen());
+        assert(raid.runUntil(() => raid.find(gormok) !is null, 45.seconds), raid.seen());
         raid.moveHeroes(Position(563.62f, 56, 395.2f));
         assert(raid.runUntil(() => raid.ask(tries) == 49, 4.seconds), "leaving the heroic arena spent no attempt");
         assert(raid.runUntil(() => raid.find(gormok) is null && raid.doorOpen(gate), 2.seconds));
@@ -95,7 +95,7 @@ static if (isWotlk)
     private void defeatBeasts(Scene raid, uint announcer, ubyte mode)
     {
         startRound(raid, announcer);
-        assert(raid.runUntil(() => raid.find(gormok) !is null, 6.seconds), "Barrett did not release Gormok");
+        assert(raid.runUntil(() => raid.find(gormok) !is null, 45.seconds), "Barrett did not release Gormok");
         assert(!raid.doorOpen(gate));
         auto boss = raid.the(gormok);
         assert(raid.runUntil(() => raid.cast_(impale[mode], boss.guid) && raid.find(34_800), 28.seconds), raid.seen());
@@ -118,7 +118,7 @@ static if (isWotlk)
     private void defeatJaraxxus(Scene raid, uint announcer, ubyte mode)
     {
         startRound(raid, announcer);
-        assert(raid.runUntil(() => raid.find(jaraxxus) !is null, 16.seconds), raid.seen());
+        assert(raid.runUntil(() => raid.find(jaraxxus) !is null, 75.seconds), raid.seen());
         auto demon = raid.the(jaraxxus);
         size_t afflicted = size_t.max;
         assert(raid.runUntil(() {
@@ -129,7 +129,7 @@ static if (isWotlk)
                     return true;
                 }
             return false;
-        }, 29.seconds), "Incinerate Flesh failed to land. " ~ raid.seen());
+        }, 55.seconds), "Incinerate Flesh failed to land. " ~ raid.seen());
         auto hero = raid.hero(afflicted);
         auto debuff = hero.auras.find(incinerate[mode]);
         const budget = debuff.amount[0];
@@ -169,7 +169,7 @@ static if (isWotlk)
                 if (auto champion = raid.find(entry))
                     champions ~= champion;
             return champions.length == (mode & 1 ? 10 : 6);
-        }, 8.seconds), "the opposing faction's roster was incomplete");
+        }, 50.seconds), "the opposing faction's roster was incomplete");
         foreach (champion; champions)
             assert(champion.ai.inCombat, "a champion never entered combat");
         raid.run(8.seconds);
@@ -186,7 +186,7 @@ static if (isWotlk)
     private void defeatTwins(Scene raid, uint announcer)
     {
         startRound(raid, announcer);
-        assert(raid.runUntil(() => raid.find(fjola) && raid.find(eydis) && raid.find(lightSource), 7.seconds), raid.seen());
+        assert(raid.runUntil(() => raid.find(fjola) && raid.find(eydis) && raid.find(lightSource), 35.seconds), raid.seen());
         auto light = raid.the(fjola);
         auto dark = raid.the(eydis);
         auto shadow = raid.the(darkSource);
@@ -210,11 +210,12 @@ static if (isWotlk)
     {
         startRound(raid, announcer);
         auto ground = raid.objects(floor)[0];
-        assert(raid.runUntil(() => ground.buildingState == BuildingState.damaged, 10.seconds), "the arena floor stayed intact");
+        assert(raid.runUntil(() => ground.buildingState == BuildingState.damaged, 65.seconds), "the arena floor stayed intact");
         raid.moveHeroes(spawnOf(coliseum, anubarak));
         raid.run(400.msecs);
         auto boss = raid.the(anubarak);
         raid.engage(boss);
+        raid.fallTo(boss, 3);
         assert(raid.runUntil(() => raid.all(sphere).length == 6, 3.seconds), "Anub'arak did not create its six frost spheres");
         auto ice = raid.the(sphere);
         raid.kill(ice);

@@ -32,6 +32,7 @@ static if (isWotlk)
         assert(party.map.difficulty == difficulty, "the Headless client entered the wrong Keep difficulty");
         auto keleseth = party.the(prince);
         party.engage(keleseth);
+        party.fallTo(keleseth, 3);
         assert(party.runUntil(() => party.find(tomb) !is null && party.cast_(42_672), 22.seconds), party.seen());
         assert(party.runUntil(() => party.heroes.canFind!(h => h.session.character.state.auras.find(48_400)),
             4.seconds), "no player was imprisoned. " ~ party.seen());

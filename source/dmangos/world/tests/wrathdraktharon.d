@@ -29,6 +29,7 @@ static if (isWotlk)
         auto party = new Scene(keep, spawnOf(keep, trollgore), [classPaladin, classPriest, classMage],
             80, dungeonDifficulty: difficulty);
         auto eater = pull(party, trollgore);
+        party.fallTo(eater, 2);
         assert(party.runUntil(() => party.cast_(49_380, eater.guid) && eater.auras.find(difficulty ? 59_805 : 49_381),
             15.seconds), party.seen());
         party.kill(eater);

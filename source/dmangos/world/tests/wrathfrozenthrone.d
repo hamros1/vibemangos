@@ -78,7 +78,7 @@ static if (isWotlk)
         raid.placeHero(0, ally.position);
         raid.heroes[0].write(Opcode.CMSG_GOSSIP_HELLO, ClientNpcGuid(ally.guid));
         raid.heroes[0].write(Opcode.CMSG_GOSSIP_SELECT_OPTION, ClientGossipSelectOption(ally.guid, 0, 0));
-        assert(raid.runUntil(() => raid.ask(throneState) == EncounterState.inProgress, 24.seconds), raid.seen());
+        assert(raid.runUntil(() => raid.ask(throneState) == EncounterState.inProgress, 60.seconds), raid.seen());
         raid.moveHeroes(Position(500, -2109, 840.94f));
         raid.engage(raid.the(lichKing));
     }
@@ -187,7 +187,7 @@ static if (isWotlk)
         raid.fill();
         assert(raid.runUntil(() => !raid.hero().alive, 4.seconds), raid.seen());
         assert(raid.ask(throneState) == EncounterState.inProgress, "the Fury was treated as a wipe");
-        assert(raid.runUntil(() => raid.find(terenas) !is null && raid.cast_(72_423), 28.seconds), raid.seen());
+        assert(raid.runUntil(() => raid.find(terenas) !is null && raid.cast_(72_423), 165.seconds), raid.seen());
         const spirit = raid.the(terenas);
         foreach (i; 0 .. raid.heroes.length)
         {

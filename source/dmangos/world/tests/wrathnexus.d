@@ -43,6 +43,7 @@ static if (isWotlk)
         }
 
         auto magus = pull(party, telestra);
+        party.fallTo(magus, 3);
         breakSplit(party, magus, difficulty ? 72 : 48);
         if (difficulty)
             breakSplit(party, magus, 23);

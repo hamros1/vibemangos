@@ -35,6 +35,7 @@ static if (isWotlk)
         auto party = new Scene(halls, spawnOf(halls, krystallus), [classPaladin, classPriest, classMage],
             80, dungeonDifficulty: difficulty);
         auto giant = pull(party, krystallus);
+        party.fallTo(giant, 2);
         assert(party.runUntil(() => party.cast_(50_827, giant.guid), 27.seconds), party.seen());
         assert(party.runUntil(() => party.hero(0).auras.find(50_812) !is null, 4.seconds), party.seen());
         assert(party.runUntil(() => party.cast_(50_811) && !party.hero(0).auras.find(50_812), 6.seconds), party.seen());

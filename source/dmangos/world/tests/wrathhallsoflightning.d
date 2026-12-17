@@ -28,6 +28,7 @@ static if (isWotlk)
         auto party = new Scene(halls, spawnOf(halls, bjarngrim), [classPaladin, classPriest, classMage],
             80, dungeonDifficulty: difficulty);
         auto general = pull(party, bjarngrim);
+        party.fallTo(general, 2);
         foreach (stance; [53_792u, 53_790, 53_791])
             assert(party.runUntil(() => general.auras.find(stance) !is null, 22.seconds), party.seen());
         party.kill(general);

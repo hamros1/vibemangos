@@ -35,6 +35,7 @@ static if (isWotlk)
             80, dungeonDifficulty: difficulty);
         auto elder = party.the(nadox);
         party.engage(elder);
+        party.fallTo(elder, 2);
         assert(party.runUntil(() => party.find(30_178) && party.cast_(56_130, elder.guid), 12.seconds), party.seen());
         party.hurtTo(elder, 49);
         assert(party.runUntil(() => party.find(guardian) && elder.auras.find(56_153) !is null,

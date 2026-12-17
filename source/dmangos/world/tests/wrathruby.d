@@ -36,6 +36,7 @@ static if (isWotlk)
             80, raidDifficulty: mode);
         auto breaker = raid.the(baltharus);
         raid.engage(breaker);
+        raid.fallTo(breaker, 3);
         raid.hurtTo(breaker, mode & 1 ? 60 : 48);
         assert(raid.runUntil(() => raid.all(clone).length == 1, 4.seconds), raid.seen());
         if (mode & 1)

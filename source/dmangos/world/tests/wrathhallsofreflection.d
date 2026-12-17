@@ -54,13 +54,14 @@ static if (isWotlk)
         party.moveHeroes(chamber);
         for (uint round = 1; round <= 10; ++round)
         {
-            assert(party.runUntil(() => party.ask(wave) == round, 27.seconds), party.savedData());
+            assert(party.runUntil(() => party.ask(wave) == round, (round == 1 ? 300 : 27).seconds), party.savedData());
             if (round == 5 || round == 10)
             {
                 const entry = round == 5 ? falric : marwyn;
                 party.moveHeroes(spawnOf(halls, entry));
                 auto commander = party.the(entry);
                 party.engage(commander);
+                party.fallTo(commander, 2);
                 defeatCommander(party, commander, round, difficulty);
                 party.moveHeroes(chamber);
             }

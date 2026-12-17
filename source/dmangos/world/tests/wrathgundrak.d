@@ -36,6 +36,7 @@ static if (isWotlk)
         auto party = new Scene(mapId, spawnOf(mapId, slad), [classPaladin, classPriest, classMage],
             80, dungeonDifficulty: difficulty);
         auto snakeLord = pull(party, slad);
+        party.fallTo(snakeLord, 2);
         party.hurtTo(snakeLord, 72);
         assert(party.runUntil(() => party.find(29_713) && party.cast_(55_081, snakeLord.guid), 19.seconds), party.seen());
         party.kill(snakeLord);

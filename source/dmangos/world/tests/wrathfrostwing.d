@@ -53,14 +53,16 @@ static if (isWotlk)
     {
         auto at = spawnOf(citadel, svalna);
         raid.enterTrigger(5616);
+        raid.run(36.seconds); // (what the party and Svalna have to say comes first)
+        assert(raid.said(36_945) && raid.said(36_946), raid.seen());
         assert(raid.ask(svalnaState) == EncounterState.special);
-        static immutable float[4] edges = [2655, 2615, 2550, 2498];
+        static immutable float[4] edges = [2655, 2615, 2550, 2470];
         foreach (pack, y; [2636.39f, 2576.20f, 2524.27f])
         {
             raid.moveHeroes(Position(4356.8f, y, 351.10f, 4.712389f));
             foreach (entry; [37_127, 37_132, 37_133, 37_134, 38_125])
                 foreach (foe; raid.all(entry))
-                    if (foe.position.y >= edges[pack + 1] && foe.position.y < edges[pack])
+                    if (foe.position.y >= edges[pack + 1]) // (some come up the hall to meet the party)
                         raid.kill(foe);
             raid.run(15.seconds);
         }

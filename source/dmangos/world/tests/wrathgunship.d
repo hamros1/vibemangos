@@ -126,7 +126,9 @@ static if (isWotlk)
             client.write(Opcode.CMSG_GOSSIP_SELECT_OPTION, ClientGossipSelectOption(guid: envoy.guid, option: 0));
             raid.listen();
             assert(raid.ask(tag!"icecrown.saurfang") == EncounterState.special);
-            raid.run((horde ? 46 : 33).seconds);
+            raid.placeHero(0, Position(-514, 2211, 539.37f, 0)); // (in earshot of where the Deathbringer stops)
+            raid.run((horde ? 81 : 44).seconds);
+            assert(raid.said(horde ? 37_644 : 37_471), raid.seen());
             auto combat = boss.position;
             combat.x -= 4;
             raid.placeHero(0, combat);

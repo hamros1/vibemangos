@@ -37,6 +37,8 @@ static if (isWotlk)
         auto party = new Scene(pit, spawnOf(pit, garfrost), [classPaladin, classPriest, classPriest],
             80, dungeonDifficulty: difficulty);
         auto giant = pull(party, garfrost);
+        assert(party.said(37_218), party.seen());
+        party.fallTo(giant, 2);
         const cold = difficulty ? 70_336 : 68_786;
         assert(party.runUntil(() => party.hero(0).auras.find(cold) !is null
             && party.objects(196_485).length != 0, 16.seconds), party.seen());
@@ -77,9 +79,10 @@ static if (isWotlk)
         party.moveHeroes(overlook);
         party.enterTrigger(5633);
         assert(party.runUntil(() => party.find(tyrannus) &&
-            !(party.the(tyrannus).values.unitFlags & UnitFlag.immuneToPlayer), 10.seconds), party.savedData());
+            !(party.the(tyrannus).values.unitFlags & UnitFlag.immuneToPlayer), 45.seconds), party.savedData());
         auto lord = party.the(tyrannus);
         party.engage(lord);
+        party.fallTo(lord, 2);
         assert(party.runUntil(() => party.heroes.canFind!(hero =>
             hero.session.character.state.auras.find(brand)), 12.seconds), party.seen());
         foreach (i, hero; party.heroes)

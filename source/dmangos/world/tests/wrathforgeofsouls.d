@@ -51,6 +51,7 @@ static if (isWotlk)
         party.run(400.msecs);
         auto souls = party.the(devourer);
         party.engage(souls);
+        party.fallTo(souls, 2);
         assert(party.runUntil(() => party.cast_(69_051, souls.guid), 19.seconds), party.seen());
         party.hurtTo(souls, 90);
         assert(party.runUntil(() => party.cast_(69_034, souls.guid), 4.seconds), party.seen());

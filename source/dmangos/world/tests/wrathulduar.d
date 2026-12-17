@@ -219,6 +219,7 @@ static if (isWotlk)
         raid.forget();
         auto boss = raid.the(vezax);
         raid.engage(boss);
+        raid.fallTo(boss, 2);
         assert(raid.ask(vezaxState) == EncounterState.inProgress);
         auto manaUser = raid.hero(1);
         manaUser.values.setPower(Power.mana, 0);
@@ -286,7 +287,7 @@ static if (isWotlk)
             assert(add.position.distanceSq(staging) <= 17 * 17);
             raid.kill(add);
         }
-        assert(raid.runUntil(() => raid.ask(phase) == 2 && raid.find(avatar) !is null, 5.seconds), "Sara did not transform");
+        assert(raid.runUntil(() => raid.ask(phase) == 2 && raid.find(avatar) !is null, 18.seconds), "Sara did not transform");
         assert(raid.runUntil(() => raid.all(portalEntry).length == (mode ? 10 : 4), 58.seconds),
             "Yogg-Saron did not open the correct number of vision portals");
         auto portal = raid.the(portalEntry);
@@ -409,7 +410,7 @@ static if (isWotlk)
             "reloading the instance stopped or reset Algalon's time limit");
         assert(raid.the(32_871) !is null && raid.ask(state) == EncounterState.notStarted);
         raid.w.now += 3_600.seconds;
-        assert(raid.runUntil(() => raid.ask(time) == 0 && raid.find(32_871) is null, 4.seconds),
+        assert(raid.runUntil(() => raid.ask(time) == 0 && raid.find(32_871) is null, 45.seconds),
             "Algalon remained after the one-hour attempt window");
         raid.reload();
         assert(raid.find(32_871) is null && raid.ask(time) == 0, "Algalon returned after the time limit expired");

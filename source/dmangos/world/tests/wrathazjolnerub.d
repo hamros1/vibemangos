@@ -42,6 +42,7 @@ static if (isWotlk)
         assert(party.runUntil(() => !party.heroes.canFind!(hero => hero.session.character.state.auras.find(52_087)),
             3.seconds), "the web wrap did not release its prisoner");
         auto gatewatcher = pull(party, krikthir);
+        party.fallTo(gatewatcher, 2);
         assert(party.runUntil(() => party.cast_(52_586, gatewatcher.guid), 8.seconds), party.seen());
         party.kill(gatewatcher);
         waitMask(party, 1);
