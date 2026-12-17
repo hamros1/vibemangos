@@ -12,7 +12,8 @@ import std.algorithm.searching : canFind;
 import std.conv : text;
 
 import dmangos.scripting : seconds;
-import dmangos.world.core.defines : Power;
+import dmangos.world.character.inventory : itemPos, ItemPosCount;
+import dmangos.world.core.defines : inventorySlotBag0, Power;
 import dmangos.world.creatures.creature : Creature;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.spells.aurahandlers : ProcFlag;
@@ -281,4 +282,39 @@ private void heldNothing(Creature who)
     import dmangos.world.creatures.creature : VirtualItem;
 
     who.setVirtualItem(0, VirtualItem.init);
+}
+
+/// Windfury Weapon strikes by its enchantment, and Glyph of Shadowfiend pays when the fiend is slain.
+unittest
+{
+    if (!haveRealData())
+        return;
+    import dmangos.world.character.enchantments : EnchantmentSlot;
+    import dmangos.world.combat : AttackType;
+    import dmangos.world.combat.unit : Blow, dealDamage;
+    import dmangos.world.core.defines : equipmentSlotMainhand;
+
+    enum uint windfuryRank8 = 3787, attack = 25_504, glyph = 58_228, shadowfiend = 34_433, axe = 49_623;
+    auto scene = sceneOf(shaman);
+    auto prey = preyOf(scene);
+    auto me = scene.heroes[0].session.character;
+    auto weapon = me.state.inventory.storeNew([ItemPosCount(itemPos(inventorySlotBag0, equipmentSlotMainhand), 1)], axe);
+    me.enchanting.setEnchantment(weapon, EnchantmentSlot.temporary, windfuryRank8, 1_800_000);
+    foreach (swing; 0 .. 60)
+        me.classRules.imbueStruck(weapon, AttackType.mainHand, scene.map.unit(prey.guid));
+    scene.listen();
+    assert(scene.castCount(attack, scene.hero.guid) == 2, text(scene.castCount(attack, scene.hero.guid),
+        " extra attacks in three seconds"));
+
+    auto cloister = sceneOf(priest);
+    auto foe = preyOf(cloister);
+    cloister.putOn(glyph);
+    cloister.castTriggered(0, shadowfiend, foe.guid);
+    auto fiend = cloister.heroes[0].session.character.pets.ownPet;
+    assert(fiend !is null, cloister.seen());
+    cloister.godlike = false;
+    cloister.hero.values.setPower(Power.mana, 100);
+    dealDamage(cloister.map.unit(foe.guid), cloister.map.unit(fiend.guid), fiend.values.maxHealth, Blow.spell());
+    assert(cloister.hero.values.power(Power.mana) >= 100 + cloister.hero.values.maxPower(Power.mana) / 25,
+        text(cloister.hero.values.power(Power.mana)));
 }
