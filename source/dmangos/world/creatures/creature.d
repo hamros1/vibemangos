@@ -54,6 +54,7 @@ enum CreatureExtraFlag : uint
     noParryHasten = 0x08,       /// its parries do not hasten its next swing
     noBlock = 0x10,
     runDuringWander = 0x20,     /// it runs while wandering
+    neverCrushes = 0x40,        /// its blows never crush (ours: CMaNGOS and TrinityCore each name such bosses)
     aggroZone = 0x200,          /// in a dungeon, a player's attack puts it in combat with everyone there
     noCallAssist = 0x800,       /// it does not call for help when it starts fighting
     walkInWater = 0x8000,       /// it walks on a water bed, not swims
@@ -138,6 +139,7 @@ struct CreatureTemplate
     uint regenerateStats = 14;   /// RegenerateStats: out-of-combat health (2) and power (8).
     int expansion;              /// 2.4.3's `Expansion`: whose class-level stats it takes (-1: none, its own range)
     string iconName;            /// 2.4.3's `IconName`: the cursor over it (migration 20)
+    uint unseenModel;           /// the invisible one of its models, if it has others too (`ClientData.unseenModel`)
 
     /// Its resistance to `school` (1 holy .. 6 arcane).
     int resistance(uint school) const pure nothrow @nogc @safe
@@ -176,7 +178,7 @@ enum creatureTemplateQuery = "SELECT id, name, IFNULL(subname, ''), min_level, m
     ~ "loot_id, loot_min_copper, loot_max_copper, skinning_loot_id, pickpocket_loot_id, static_flags_1, call_for_help, "
     ~ "resistance_holy, resistance_fire, resistance_nature, resistance_frost, resistance_shadow, resistance_arcane, "
     ~ "spell_list, mechanic_immune_mask, school_immune_mask, regenerate_stats"
-    ~ (isTbc ? ", expansion" : ", 0") ~ ", icon_name FROM creature_def";
+    ~ (isTbc ? ", expansion" : ", 0") ~ ", icon_name, 0 FROM creature_def";
 
 /// When a summoned creature goes (`none`: not a summon).
 enum TempSpawnType : ubyte
@@ -1715,6 +1717,7 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
         }
         f.canParry = !(template_.extraFlags & CreatureExtraFlag.noParry);
         f.canBlock = !(template_.extraFlags & CreatureExtraFlag.noBlock);
+        f.neverCrushes = (template_.extraFlags & CreatureExtraFlag.neverCrushes) != 0;
         f.armor = values.get!UNIT_FIELD_RESISTANCES(0);
         f.evading = ai !is null && ai.evading;
         return f;
@@ -2199,9 +2202,11 @@ private:
     }
 }
 
-/// One of the template's models, each as likely.
+/// One of the template's models, each as likely; an invisible one before all others.
 uint chooseDisplay(const ref CreatureTemplate t, ref Random rng)
 {
+    if (t.unseenModel)
+        return t.unseenModel;
     uint[4] models;
     size_t count;
     foreach (model; t.modelIds)
@@ -2233,6 +2238,9 @@ unittest
     hogger.npcFlags = 2;
     hogger.speedRun = 1.14286f;
     auto rng = Random(1);
+    auto marker = hogger;
+    marker.unseenModel = 11_686;
+    assert(chooseDisplay(marker, rng) == 11_686);
     assert(chooseDisplay(hogger, rng) == 384 && chooseLevel(hogger, rng) == 11);
 
     CreatureParts parts;
