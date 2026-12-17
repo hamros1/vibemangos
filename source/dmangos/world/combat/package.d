@@ -130,6 +130,8 @@ struct Fighter
     bool neverCrushes;         /// a creature whose blows do not crush (Illidan, Brutallus)
     bool dualWield;            /// it has an off-hand weapon to attack with
     float[3] damageDone = 1;   /// by attack type: what its auras multiply its blows by (`MOD_DAMAGE_PERCENT_DONE`)
+    float[2] damageVersusState = 1; /// by the victim's `trait` (3.3.5a's `MOD_DAMAGE_DONE_VERSUS_AURASTATE`)
+    ubyte trait;               /// a creature's, of `traitStates` (1 and on; 0: none): `traitOf`
     float[creatureTypes] damageVersus = 1; /// by the victim's creature type (`MOD_DAMAGE_DONE_VERSUS`)
     /// by attack type and the victim's creature type: damage more a blow (`MOD_MELEE_ATTACK_POWER_VERSUS`,
     /// `MOD_RANGED_ATTACK_POWER_VERSUS` as attack power: the Elixir of Demonslaying, the Holy Mightstone;
@@ -176,7 +178,12 @@ struct Fighter
         if (stealthed)
             stealth = auras.total(AuraType.modStealth) + auras.total(AuraType.modStealthLevel);
         stealthDetect = auras.totalByMisc(AuraType.modStealthDetect, 0);
+        static if (isTbc) // (Shadow Sight: "Stealth Detection", of no amount)
+            if (auras.has(AuraType.detectStealth))
+                stealthDetect = seesAllStealth;
     }
+
+    private enum int seesAllStealth = 10_000;
 
     /// Fills `invisibility` and `invisibilityDetect` from `auras`.
     void invisibilityFrom(A)(const ref A auras)
@@ -282,6 +289,7 @@ struct DamageMods
     float[creatureTypes] versus = 1;
     float[creatureTypes] critVersus = 0;
     float critDamage = 1;      /// `MOD_CRIT_DAMAGE_BONUS` of physical damage
+    float[2] versusState = 1;  /// by `traitStates`
     float[7] taken = 1;
     int[7] takenFlat;          /// `MOD_DAMAGE_TAKEN`, by school
     float[7] threat = 1;       /// by school: what its damage is worth in threat (`MOD_THREAT`)
@@ -322,6 +330,9 @@ struct DamageMods
             m.critVersus[t] = auras.totalByMiscMask(AuraType.modCritPercentVersus, 1 << (t - 1));
         }
         m.critDamage = auras.multiplier(AuraType.modCritDamageBonus, (int mask) => (mask & 1) != 0);
+        static if (isWotlk)
+            foreach (i, state; traitStates)
+                m.versusState[i] = auras.multiplier(AuraType.modDamageDoneVersusAuraState, (int s) => s == state);
         return m;
     }
 
@@ -330,6 +341,7 @@ struct DamageMods
     {
         f.damageDone = swing;
         f.damageVersus = versus;
+        f.damageVersusState = versusState;
         f.critVersus = critVersus;
         f.critDamage = critDamage;
         f.damageTaken = taken;
@@ -519,12 +531,39 @@ enum size_t creatureTypes = 12;
 /// ditto: a humanoid, as players are.
 enum uint creatureTypeHumanoid = 7;
 
+/// The aura states by which 3.3.5a's fights tell foes apart: what its auras of `MOD_DAMAGE_DONE_VERSUS_AURASTATE` name.
+immutable uint[2] traitStates = [19, 22];
+
+/// The trait of creature `entry`, 1 and on of `traitStates` (0: none): Eydis Darkbane and the Volatile Ooze, Fjola
+/// Lightbane and the Gas Cloud (what their foes' auras say: "Increases damage dealt to Light targets", "unable to harm
+/// Gaseous creatures"; no spell of theirs gives it).
+ubyte traitOf(uint entry) pure nothrow @nogc @safe
+{
+    enum uint eydis = 34_496, fjola = 34_497, gasCloud = 37_562, volatileOoze = 37_697;
+    return entry == eydis || entry == volatileOoze ? 1 : entry == fjola || entry == gasCloud ? 2 : 0;
+}
+
+/// What `attacker`'s auras make of its damage by `victim`'s trait.
+float versusTrait(const ref Fighter attacker, const ref Fighter victim) pure nothrow @nogc @safe
+{
+    return victim.trait ? attacker.damageVersusState[victim.trait - 1] : 1;
+}
+
+unittest
+{
+    Fighter light, dark;
+    light.damageVersusState = [1.5f, 0.5f];
+    dark.trait = traitOf(34_496);
+    assert(dark.trait == 1 && versusTrait(light, dark) == 1.5f && versusTrait(dark, light) == 1);
+    assert(traitOf(34_497) == 2 && traitOf(6) == 0);
+}
+
 /// What `type` of a victim of `creatureType` takes from the attacker's auras and its own (by the blow's school).
 float damageFactor(const Fighter attacker, const Fighter victim, AttackType type, uint school)
     pure nothrow @nogc @safe
 {
     const versus = victim.creatureType < creatureTypes ? attacker.damageVersus[victim.creatureType] : 1;
-    return attacker.damageDone[type] * versus
+    return attacker.damageDone[type] * versus * versusTrait(attacker, victim)
         * (school < 7 ? takenAfterIgnored(victim.damageTaken[school], attacker.reductionIgnored) : 1);
 }
 

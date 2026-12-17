@@ -1115,11 +1115,11 @@ void changeUnitPower(ref Caster caster, UnitRef who, Power power, int amount)
 /// `SPELL_EFFECT_ENERGIZE`: `value` of the effect's power (`EffectMiscValue`) to `target`, logged.
 void energize(ref Caster caster, const(SpellInfo)* spell, size_t i, UnitRef target, int value)
 {
-    import dmangos.world.core.defines : Power;
+    import dmangos.world.core.defines : knownPower, Power;
     import dmangos.world.session.opcodes : Opcode;
     import dmangos.protocol.spell : energizeLog;
 
-    if (value <= 0 || !target || !target.alive || spell.miscValue[i] < 0 || spell.miscValue[i] > Power.happiness)
+    if (value <= 0 || !target || !target.alive || !knownPower(spell.miscValue[i])) // (runic power too: Chill of the Grave, Dirge)
         return;
     const power = cast(Power) spell.miscValue[i];
     changeUnitPower(caster, target, power, value);

@@ -948,6 +948,7 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
     private float auraSpeedFactor = 1; /// what its slows and speed-ups multiply its speeds by now
     private bool auraHeld;              /// rooted or stunned, as last told
 
+    bool thrown; /// in the air by a knockback (3.3.5a): nothing else moves it till it lands
     bool scriptRooted; /// held in place by its script
     uint scriptAttackTimePercent = 100; /// its script's share of its own attack time (Malchezaar's axes); 100 at respawn
     int scriptMeleeSchool = -1;   /// its script's school for its swings (Hydross's frost, then nature); -1: its template's
@@ -1667,6 +1668,12 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
         const school = scriptMeleeSchool >= 0 ? uint(scriptMeleeSchool) : template_.damageSchool;
         f.damageSchool[] = school;
         f.creatureType = template_.creatureType;
+        static if (isWotlk)
+        {
+            import dmangos.world.combat : traitOf;
+
+            f.trait = traitOf(template_.entry);
+        }
         f.dualWield = hasOffhandWeapon; // its swings miss more, as a player's do with two weapons
         {
             import dmangos.world.combat : AttackType, DamageMods;
@@ -1677,6 +1684,8 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
 
                 DamageMods.of(auras, (ubyte) => -1, (AttackType) => school).into(f);
                 f.stealthFrom(auras);
+                static if (isTbc) // (Sunwell Radiance: "reducing the enemies' chance to dodge by $s2%")
+                    f.dodgedLess = -auras.total(AuraType.modEnemyDodge);
             }
             import dmangos.world.combat : Immunities;
 
@@ -1899,7 +1908,9 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
             showPetStats(this);
             world.flushCreature(this);
         }
-        if (!spline.finalized && (spline.flags & SplineFlags.falling))
+        if (spline.finalized)
+            thrown = false;
+        if (!spline.finalized && (thrown || (spline.flags & SplineFlags.falling)))
         {
             followSpline(this, diff);
             if (spline.finalized)

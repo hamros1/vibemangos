@@ -33,7 +33,12 @@ mixin template CreatureProcs()
         import dmangos.world.spells.ids : ImplicitTarget;
         import dmangos.world.spells.modifiers : SpellModOp;
 
-        if (inCreatureProc || !me.alive || world_ is null || me.auras.list.length == 0)
+        if (inCreatureProc || !me.alive || world_ is null)
+            return;
+        static if (isWotlk)
+            if (hit.damage || hit.spell !is null)
+                masterGains(flags, hit);
+        if (me.auras.list.length == 0)
             return;
         auto context = lore;
         if (context is null)
@@ -98,6 +103,45 @@ mixin template CreatureProcs()
             }
         if (spent.length || casts.length)
             world_.flushCreature(me);
+    }
+
+    static if (isWotlk)
+    /**
+     * What a player's creature's blow gives beside its damage: the Spirit Wolves' "attacks heal them and their master for
+     * $58877s1% of damage done" (Spirit Hunt, 58879), the Bloodworms' "siphon blood from the target, converting it into
+     * health for its master" (Health Leech, 50454; how much no data says: one and a half times the damage, as the
+     * cores have it). A pet's special attack spends one of its hunter's Cobra Strikes.
+     */
+    private void masterGains(uint flags, const ref ProcHit hit)
+    {
+        import dmangos.world.spells.aurahandlers : ProcFlag;
+        import dmangos.world.spells.classspells : CustomValues, ofFamily, SpellFamily;
+        import dmangos.world.spells.wotlkclassprocs : spendCobraStrike;
+
+        enum uint spiritWolf = 29_264, bloodworm = 28_017, spiritHunt = 58_877, huntHeal = 58_879, leechHeal = 50_454;
+        enum ulong petSpecial = 0x1000_0000_0000_0000;
+        if (hit.spell !is null)
+        {
+            if (me.petOwner && ofFamily(hit.spell, SpellFamily.hunter, petSpecial))
+                if (auto hunter = petModOwner())
+                    spendCobraStrike(hunter);
+            return;
+        }
+        const entry = me.template_.entry;
+        if (!(flags & ProcFlag.dealMeleeSwing) || !hit.damage || (entry != spiritWolf && entry != bloodworm)
+                || !me.meleeController || lore is null)
+            return;
+        inCreatureProc = true;
+        scope (exit)
+            inCreatureProc = false;
+        const hunt = lore.spellInfo(spiritHunt), heal = lore.spellInfo(entry == spiritWolf ? huntHeal : leechHeal);
+        if (heal is null)
+            return;
+        const percent = entry == spiritWolf && hunt !is null ? hunt.simpleValue(0) : 150;
+        const amount = CustomValues.first(cast(int)(cast(long) hit.damage * percent / 100));
+        castSpell(heal, me.meleeController, castTriggered, amount);
+        if (entry == spiritWolf)
+            castSpell(heal, me.guid, castTriggered, amount);
     }
 
     /**

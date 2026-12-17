@@ -21,7 +21,7 @@ smoke_modules=(wrathbasics wrathnaxxramas wrathicecrown wrathgunship wrathplague
                wrathworldspells wrathdungeonspells wrathdungeonfeats wrathraidmechanics wrathraiseally
                wratharenatests wrathsummons wrathrewards wrathseats wrathrules wrathspelllinks
                wrathgadgets wrathplaces wrathglyphs wrathpets wrathsetbonuses wrathserver wrathvalues wrathcombat
-               wrathachievements)
+               wrathachievements wrathclassrules wrathclassextras)
 test_sources=(source/dmangos/world/tests/{realscriptkit_raids,realspelltests,testclient,testdata}.d
               source/dmangos/testrunner.d)
 for module in "${smoke_modules[@]}"; do

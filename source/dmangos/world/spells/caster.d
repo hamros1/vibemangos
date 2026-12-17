@@ -14,7 +14,7 @@ import std.typecons : Flag, No, Yes;
 import dmangos.world.spells.auras : AuraSet;
 import dmangos.world.creatures.petrules : feedingFrenzy;
 import dmangos.world.character : Character;
-import dmangos.world.combat : Fighter;
+import dmangos.world.combat : Fighter, traitStates;
 import dmangos.world.core.context : WorldContext;
 import dmangos.world.creatures.lore : CreatureLore;
 import dmangos.world.creatures.creature : Creature;
@@ -350,6 +350,11 @@ struct Caster
                     + all.totalByMiscMask(AuraType.modDamageDoneCreature, typeMask);
                 damage = versus < 0 && -versus >= damage ? 0 : cast(uint)(damage + versus);
             }
+        static if (isWotlk)
+            if (victim.trait) // (Dark and Light Essence, the Ooze Variable: `traitStates`)
+                if (const all = auras)
+                    damage = cast(uint)(damage * all.multiplier(AuraType.modDamageDoneVersusAuraState,
+                        (int state) => state == traitStates[victim.trait - 1]));
         final switch (kind)
         {
         case UnitKind.none:

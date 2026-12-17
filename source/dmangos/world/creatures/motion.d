@@ -1125,7 +1125,7 @@ private int launchPath(Creature creature, MotionWorld world, Vector3[] points, b
     bool generatePath, float speed, out bool continues)
 in (points.length > 1)
 {
-    if (!creature.spline.finalized && (creature.spline.flags & SplineFlags.falling))
+    if (!creature.spline.finalized && (creature.thrown || (creature.spline.flags & SplineFlags.falling)))
         return 0;
     const at = creature.spline.finalized ? creature.position : creature.spline.position;
     points[0] = Vector3(at.x, at.y, at.z);

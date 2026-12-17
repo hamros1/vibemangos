@@ -727,7 +727,8 @@ struct AuraSet
                 : vis & ~visUntrackable));
         }
         foreach (i; 0 .. 3)
-            if ((aura.effects & (1 << i)) && aura.type(i) == AuraType.modScale && aura.amount[i] > -100)
+            if ((aura.effects & (1 << i)) && (aura.type(i) == AuraType.modScale || aura.type(i) == AuraType.modScale2)
+                    && aura.amount[i] > -100)
             {
                 const factor = (100.0f + aura.amount[i]) / 100;
                 const scale = values.get!OBJECT_FIELD_SCALE_X;
@@ -1095,6 +1096,17 @@ struct AuraSet
         const flat = cast(long) amount + totalByMiscMask(AuraType.modHealing, 1 << school);
         const total = flat * multiplier(AuraType.modHealingPct);
         return total > 0 ? cast(uint) total : 0;
+    }
+
+    /// ditto, for a tick of healing over time: 3.3.5a's `MOD_PERIODIC_HEALING_TAKEN_PCT` too (Shadow Embrace's: "reduces
+    /// all periodic healing done to the target").
+    uint tickHealingTaken(uint amount, uint school) const
+    {
+        const taken = healingTaken(amount, school);
+        static if (isWotlk)
+            return cast(uint)(taken * multiplier(AuraType.modPeriodicHealingTakenPct));
+        else
+            return taken;
     }
 
     /// The greatest of those whose misc value has a bit of `mask` (0 if none): `MOD_RESISTANCE_EXCLUSIVE`'s, of

@@ -740,12 +740,12 @@ final class ScriptHooks
     ActionResult hostEnergize(EntityRef target, ubyte power, int amount)
     {
         import dmangos.protocol.spell : energizeLog;
-        import dmangos.world.core.defines : Power;
+        import dmangos.world.core.defines : knownPower, Power;
 
         auto who = sessionHere(target);
         if (who is null)
             return ActionResult.notHere;
-        if (power > Power.happiness)
+        if (!knownPower(power))
             return ActionResult.failed;
         who.state.modifyPower(cast(Power) power, amount);
         if (amount > 0)

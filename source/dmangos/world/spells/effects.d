@@ -13,6 +13,7 @@ import std.typecons : Flag, No, Yes;
 
 import dmangos.world.creatures.petrules : petDummy, petThreat;
 import dmangos.world.spells.glyphs : glyphOfVigilance;
+import dmangos.world.spells.wotlklanded : glyphedAway, injected, stoppedByImmunity, thrownBack;
 import dmangos.world.spells.wotlktotems : healingStreamTick; // (3.3.5a's Healing Stream Totem)
 import dmangos.world.spells.caster : Caster;
 import dmangos.world.combat : MeleeDamage;
@@ -892,9 +893,15 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
             const immune = other.fighter.immune;
             if (immune.any && !spell.ignoresImmunities && immune.toEffect(effect,
                     spell.casting.effectMechanic[i], spell.casting.applyAuraName[i]))
+                {
+                if (caster.character !is null)
+                    stoppedByImmunity(caster.character, spell, i, other);
                 return;
+            }
         }
     auto p = caster.character; // a player's cast: what is its own
+    if (p !is null && glyphedAway(p, spell, i))
+        return;
     // An online player by its guid (here, or a session this node holds).
     typeof(p) playerAt(ulong guid) { return cast(typeof(p)) context.onlinePlayer(guid); }
     auto ai = caster.ai;       // a creature's
@@ -903,7 +910,7 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
     scope (exit)
         if (p !is null)
             p.classRules.effectCustom = outerCustom;
-    const value = p !is null ? p.spells.effectAmount(spell, i)
+    const value = p !is null ? injected(p, spell, p.spells.effectAmount(spell, i))
         : c.custom.has(i) ? c.custom.values[i] : caster.effectAmount(spell, i);
     final switch (effect) // every effect decided: done, or listed as not done below
     {
@@ -1234,6 +1241,9 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
             && victim.ai.currentVictim != caster.guid)
         {
             victim.ai.taunt(caster.unit);
+            enum uint handOfReckoning = 62_124, reckoning = 67_485; // "... If the target is not targeting you, it takes
+            if (isWotlk && p !is null && spell.id == handOfReckoning) // ${1+0.5*$AP} Holy damage" (its tooltip)
+                p.classRules.castCustom(reckoning, target, CustomValues.first(1 + p.state.stats.attackPower / 2));
             logExecute(caster, spell, i, executeTarget(target));
         }
         break;
@@ -1377,11 +1387,13 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
                 effect == SpellEffect.durabilityDamagePct ? Yes.percent : No.percent, caster.guid);
         break;
     }
-    case SpellEffect.knockBack: // SPELL_EFFECT_KNOCK_BACK: a player thrown from the caster
-        if (target != caster.guid)
-            if (auto other = map.unit(target))
-                if (other.kind == UnitKind.player)
-                    other.session.knockedBack(caster.position, spell.miscValue[i] / 10.0f, value / 10.0f);
+    case SpellEffect.knockBack: // SPELL_EFFECT_KNOCK_BACK: thrown from the caster
+        auto other = target == caster.guid ? UnitRef.init : map.unit(target);
+        const along = spell.miscValue[i] / 10.0f, up = value / 10.0f;
+        if (other.kind == UnitKind.player)
+            other.session.knockedBack(caster.position, along, up);
+        else if (other.kind == UnitKind.creature)
+            thrownBack(other.creature, map, caster.position, along, up);
         break;
     case SpellEffect.pullTowards:
         pullTowards(caster, spell, i, target);

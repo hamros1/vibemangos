@@ -518,8 +518,10 @@ struct UnitRef
                         }
                     }
                 enum uint argussianCompass = 39_228; // "Reduces damage from each attack by $s2, up to a total of $s1"
-                uint take = min(damage, cast(uint) aura.amount[i], aura.spell.id == argussianCompass
-                    ? aura.spell.simpleValue(1) : uint.max);
+                // Essence of Gossamer's and The General's Heart's likewise ("by $s2, up to a total of $s1")
+                const capped = aura.spell.id == argussianCompass
+                    || (isWotlk && (aura.spell.id == 60_218 || aura.spell.id == 64_765));
+                uint take = min(damage, cast(uint) aura.amount[i], capped ? aura.spell.simpleValue(1) : uint.max);
                 if (type == AuraType.manaShield)
                 {
                     if (isTbc && kind == UnitKind.player)

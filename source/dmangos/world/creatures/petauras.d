@@ -28,6 +28,7 @@ import std.typecons : Flag, No, Yes;
 
 import dmangos.world.data.clientdata : ClientData;
 import dmangos.world.spells.wotlkclassrules : talentPetAuras;
+import dmangos.world.spells.wotlklanded : sacrificeTaken, sacrificeTakes;
 import dmangos.clientversion : isTbc, isWotlk;
 
 /// The passive spells of a family's pets (`CreatureFamily.dbc`'s skill lines, the spells `SkillLineAbility.dbc` has a
@@ -342,6 +343,7 @@ final class PetAuras
                             o.wildHuntAttack = talent.basePoints[1] + 1;
                         }
             auto share = ownerShare(pet.petData.type, o);
+            itemShare(share);
             static if (isWotlk)
             {
                 import dmangos.world.spells.glyphs : demonGlyphs;
@@ -476,6 +478,22 @@ final class PetAuras
             me.map.flushObjectChanges(pet);
     }
 
+    /// What two items' auras add to the pet's stats, by their tooltips alone: "Increases your pet's attack power by 70, armor
+    /// by 490 and Stamina by 52" (38297), "your pet's resistances by $s1" (37386).
+    private void itemShare(OwnerShare)(ref OwnerShare share)
+    {
+        enum uint beastTamer = 38_297, voidStar = 37_386;
+        if (me.state.auras.find(beastTamer) !is null)
+        {
+            share.attackPower += 70;
+            share.armor += 490;
+            share.stamina += 52;
+        }
+        if (auto star = me.state.auras.find(voidStar))
+            foreach (ref resistance; share.resistances)
+                resistance += star.amount[0];
+    }
+
     /**
      * `SPELL_AURA_SPLIT_DAMAGE_PCT` on this player: of `damage` of school `school` about to hit it, each such aura's
      * share goes to the aura's caster instead, if that is another unit here and alive (Soul Link's copy: its demon),
@@ -496,7 +514,8 @@ final class PetAuras
                 auto caster = me.map.unit(aura.caster);
                 if (!caster || !caster.alive)
                     continue;
-                const take = cast(uint)(ulong(damage) * aura.amount[i] / 100);
+                const share = cast(uint)(ulong(damage) * aura.amount[i] / 100);
+                const take = sacrificeTakes(aura, caster, share); // (Divine Sacrifice's most)
                 if (take == 0)
                     continue;
                 damage -= take;
@@ -504,6 +523,7 @@ final class PetAuras
                 me.auras.tellAround(aura.caster, nonMeleeDamageLog(aura.caster,
                     me.state.guid, aura.spell.id, take, school, 0, 0, No.periodic, 0, No.crit));
                 dealDamage(UnitRef.init, caster, take, Blow.spell(school));
+                sacrificeTaken(aura, caster, take, all: take < share);
             }
         return split;
     }

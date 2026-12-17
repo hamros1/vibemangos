@@ -189,6 +189,9 @@ mixin template WotlkClassRules()
 {
     import std.random : uniform01;
     import dmangos.cluster.protocol : RemoteSpellBenefit;
+    import dmangos.world.spells.wotlkclassprocs;
+    import dmangos.world.spells.wotlklanded : escapeArtist, guardedOtherwise;
+    import dmangos.world.spells.wotlkmarks : auraTalents, demonicCircleNear, layOnHandsRefused;
     import dmangos.world.spells.auraapplication : loseAuraOf;
     import dmangos.world.spells.ids : ImplicitTarget;
 
@@ -197,6 +200,7 @@ mixin template WotlkClassRules()
     private MonoTime sacredShieldReady; /// Sacred Shield's absorb on this player: once in 6 seconds
     private MonoTime raptureReady; /// Rapture: "once every $63853d"
     private MonoTime[2] eclipseReady; /// Eclipse's Solar, Lunar: "each has a separate $s1 sec cooldown"
+    private Standing standing; /// Sniper Training's "while standing still"
     private MonoTime pactReady; /// Demonic Pact: "This effect has a $53646s2 sec cooldown"
     private long stormDealt; /// Divine Storm's damage of the cast under way (`divineStormHeal`)
     private MonoTime chimeraDisarmReady; /// Chimera Shot's Scorpid disarm: "cannot occur more than once per 1 minute"
@@ -485,7 +489,7 @@ mixin template WotlkClassRules()
             return true;
         }
         default:
-            return false;
+            return classDummyProc(aura);
         }
     }
 
@@ -518,6 +522,7 @@ mixin template WotlkClassRules()
         if (crit)
             tidalForceSpent(spell);
         glyphHealed(me, spell, target, amount);
+        infusedFlash(me, spell, target, amount);
         if (crit && amount && target)
         {
             sheathOfLight(target, amount);
@@ -937,6 +942,8 @@ mixin template WotlkClassRules()
         enum uint slamStrike = 50_782, shatteringThrow = 64_380, shatteringBlow = 64_382, vigilanceTaunt = 50_725;
         enum uint vigilance = 50_720, invulnerability = 29;
         enum ulong slam = 0x20_0000;
+        if (spell.effect[i] == SpellEffect.scriptEffect && escapeArtist(me, spell))
+            return true;
         static if (isWotlk)
             if (spell.effect[i] == SpellEffect.scriptEffect && scalingMount(spell))
                 return true;
@@ -1353,6 +1360,8 @@ mixin template WotlkClassRules()
     {
         import dmangos.world.character.experience : grayLevel;
 
+        if (classProc(me, aura, hit, c, casts)) // (wotlkclassprocs)
+            return true;
         enum uint bloodPresence = 63_611, bloodHeal = 50_475, bloodthirstAura = 23_885, bloodthirst = 23_881;
         if (aura.spell.id == bloodthirstAura) // Bloodthirst: "will restore $m2% of max health" (its proc's own: 30)
         {
@@ -1441,7 +1450,7 @@ mixin template WotlkClassRules()
     private void periodicUpfront(const(SpellInfo)* spell, ulong target)
     {
         enum ulong renew = 0x40, devouringPlague = 0x200_0000;
-        enum uint renewHeal = 63_544, plagueDamage = 63_675;
+        enum uint renewHeal = 63_544, plagueDamage = 63_675, plagueHeal = 75_999;
         static immutable uint[] renewTalent = [63_534, 63_542, 63_543], plagueTalent = [63_625, 63_626, 63_627];
         const isRenew = ofFamily(spell, SpellFamily.priest, renew);
         if (!isRenew && !ofFamily(spell, SpellFamily.priest, devouringPlague))
@@ -1460,6 +1469,8 @@ mixin template WotlkClassRules()
                 const share = total * talent.amount[1] / 100;
                 castCustom(isRenew ? renewHeal : plagueDamage, target,
                     CustomValues.first(isRenew ? velensShare(me, share) : cast(int) share));
+                if (!isRenew) // (as Devouring Plague heals: 15% of it, by both cores)
+                    castCustom(plagueHeal, me.state.guid, CustomValues.first(cast(int)(share * 15 / 100)));
                 return;
             }
     }
@@ -1819,6 +1830,8 @@ mixin template WotlkClassRules()
             return SpellCastResult.badTargets;
         if (spell.id == hungerForBlood && !bleedingOn(target))
             return SpellCastResult.targetAuraState;
+        if (layOnHandsRefused(me, spell, target)) // (wotlkmarks)
+            return SpellCastResult.targetAuraState;
         if (spell.id == circleTeleport && me.map.findObject(me.effects.slotObject(0)) is null)
             return SpellCastResult.badImplicitTargets;
         return SpellCastResult.ok;
@@ -1843,7 +1856,9 @@ mixin template WotlkClassRules()
             return true;
         foreach (ref d; byDemon)
             if (d[0] == pet.template_.entry)
-                pet.ai.castSpell(env.worldData.spells.spell(d[1]), pet.guid, castTriggered);
+                pet.ai.castSpell(env.worldData.spells.spell(d[1]), pet.guid, castTriggered, d[0] == 1860 // "Increases the
+                    ? CustomValues.first(cast(int)(pet.values.maxHealth / 5)) : CustomValues.init); // Voidwalker's health
+                                                                                                    // by 20%"
         return true;
     }
 
@@ -2052,6 +2067,13 @@ mixin template WotlkClassRules()
         return true;
     }
 
+    /// The amounts of 3.3.5a's own auras about to go on (`auraValues`).
+    package void wotlkAuraValues(const(SpellInfo)* spell, ref int[3] values)
+    {
+        values[2] = iceboundReduction(spell, values[2]);
+        classAmounts(me, spell, values); // (wotlkclassprocs)
+    }
+
     /**
      * Icebound Fortitude: "reduce all damage taken by $s3% plus additional damage reduction based on Defense" (its
      * tooltip), and its glyph: "now always grants at least $58625s1% damage reduction, regardless of your defense
@@ -2083,6 +2105,10 @@ mixin template WotlkClassRules()
     package(dmangos.world) void healthStatePassives()
     {
         static immutable uint[] passives = [44_440, 44_441];
+        if (isWotlk && me.state !is null && me.state.classId == PlayerClass.warlock)
+            demonicCircleNear(me);
+        else if (isWotlk && me.state !is null && me.state.classId == PlayerClass.paladin)
+            auraTalents(me);
         if (me.state is null || me.state.classId != PlayerClass.mage)
             return;
         const values = &me.state.values;
@@ -2124,6 +2150,8 @@ mixin template WotlkClassRules()
         import dmangos.world.core.defines : Power;
 
         enum uint manaGain = 58_883;
+        if (sniperTraining(me, aura, i, standing)) // (wotlkclassprocs)
+            return true;
         if (!isWotlk || (aura.spell.id != 56_654 && aura.spell.id != 58_882))
             return false;
         castCustom(manaGain, me.state.guid,
@@ -2197,6 +2225,9 @@ mixin template WotlkClassRules()
         float factor = 1;
         if (spell.id == bloodCakedStrike)
             factor *= 1 + diseases * 0.5f; // (each disease half the strike's weapon share again: 12.5% of 25%)
+        enum ulong bloodBoil = 0x4_0000;
+        if (diseases && ofFamily(spell, SpellFamily.deathKnight, bloodBoil)) // "Deals additional damage to targets
+            factor *= 1.5f; // infected with Blood Plague or Frost Fever" (how much, by TrinityCore)
         const frost = ofFamily(spell, SpellFamily.deathKnight, icyTouch | howlingBlast | frostStrike);
         if (frost && diseases)
             factor *= 1 + rankAmount(glacierRot, 0) / 100.0f;
@@ -2429,10 +2460,12 @@ mixin template WotlkClassRules()
         }
         if (aura.spell.id == vigilance)
         {
-            if (!apply)
-                foreach (guard; me.state.auras.list)
-                    if (guard.spell.id == vigilanceGuard)
-                        return me.auras.removeAura(guard);
+            if (!apply) // (its share of damage, which Blessing of Sanctuary and Renewed Hope give too)
+            {
+                if (auto guard = guardedOtherwise(me) ? null : me.state.auras.find(vigilanceGuard))
+                    me.auras.removeAura(guard);
+                return;
+            }
             if (apply && aura.caster != me.state.guid)
             {
                 castCustom(vigilanceGuard, me.state.guid);

@@ -694,7 +694,8 @@ final class SpellData
                 spell.casting.threatApBonus = row.get!float(3);
                 spell.casting.threatRow = true;
             }
-        data.applyMeasuredThreat();
+        if (!isWotlk) // (its ranks at 3.3.5a have their own)
+            data.applyMeasuredThreat();
         // Marksman Hit is a scripted event delivered to the unit the DB relay selects.
         if (auto shot = data.byId.edit(12198))
             if (shot.effect[0] == SpellEffect.dummy && shot.implicitTargetA[0] == ImplicitTarget.caster)
@@ -869,7 +870,10 @@ final class SpellData
                     || s.casting.applyAuraName[i] == AuraType.shareDamagePercent
                     || s.casting.applyAuraName[i] == AuraType.setVehicleId
                     || s.casting.applyAuraName[i] == AuraType.preventPowerRegen
-                    || s.casting.applyAuraName[i] == AuraType.modHealAbsorb);
+                    || s.casting.applyAuraName[i] == AuraType.modHealAbsorb
+                    || s.casting.applyAuraName[i] == AuraType.modDamageDoneVersusAuraState
+                    || s.casting.applyAuraName[i] == AuraType.modMinimumSpeed
+                    || s.casting.applyAuraName[i] == AuraType.periodicHaste);
                 if (s.casting.applyAuraName[i] >= 293 && s.casting.applyAuraName[i] <= 331
                     && s.casting.applyAuraName[i] != AuraType.modSpellPowerPercent && !wrathImplemented)
                 {

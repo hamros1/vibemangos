@@ -19,6 +19,7 @@ import dmangos.protocol.combat : dispelLog, periodicAuraLog;
 import dmangos.world.spells.auras : Aura, AuraSet, AuraType, tickKind;
 import dmangos.world.creatures.petrules : petAuraValues;
 import dmangos.world.spells.glyphs : devoured, glyphedValues;
+import dmangos.world.spells.wotlklanded : polymorphLook;
 import dmangos.world.spells.wotlktalents : borrowedTime, shadowAffinity;
 import dmangos.world.spells.caster : Caster;
 import dmangos.world.spells.ids;
@@ -374,7 +375,8 @@ private void transformLook(ref Caster caster, Aura aura, Map map)
             if (const misc = aura.misc(j))
             {
                 const t = cast(uint) misc in caster.lore.worldData.creatureTemplates;
-                aura.amount[j] = t is null ? pinkPig : cast(int) chooseDisplay(*t, map.random);
+                aura.amount[j] = polymorphLook(caster.unit, aura.spell, misc,
+                    t is null ? pinkPig : cast(int) chooseDisplay(*t, map.random));
             }
         }
 }
