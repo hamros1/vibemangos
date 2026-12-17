@@ -139,6 +139,11 @@ python3 -B "$REPO/tools/world/schema-sql.py" --check \
         > "$H/world-schema.log" 2>&1 \
     && python3 -B "$REPO/tools/world/schema-check.py" "$MARIADB_ROOT/usr/bin/mariadb" -S "$SOCK" -u root dmangos_schema_check \
     || { cat "$H/world-schema.log" 2>/dev/null | tail -5; echo "FAIL: our world schema does not build as schema.py says"; kill $servers_pid $unit_pid 2>/dev/null; exit 1; }
+if [ -d "$H/mariadb-data/wotlkworld" ] && [ -d "$H/mariadb-data/tdb335" ] && [ -d "$H/mariadb-data/cmwotlk" ]; then
+    stage "the 3.3.5a world against TrinityCore's and CMaNGOS's, and its scripts (tools/world/wrath-audit.py; known findings in tools/world/wrath-audit-known.txt)"
+    python3 -B "$REPO/tools/world/wrath-audit.py" wotlkworld tdb335 cmwotlk -- "$MARIADB_ROOT/usr/bin/mariadb" -S "$SOCK" -u root \
+        || { echo "FAIL: the 3.3.5a world lost something, or has a script's name without its script"; kill $servers_pid $unit_pid 2>/dev/null; exit 1; }
+fi
 stage "every world statement the server can make, accepted by our database (tools/world/sql-check.py)"
 [ -d "$H/mariadb-data/tbcmangos" ] && { db_world tbcworld tbcmangos tbc || exit 1; }
 tbc_test_world=${TBC_TEST_WORLD:-tbcworld}

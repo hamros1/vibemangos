@@ -47,6 +47,17 @@ def served_names():
     return names
 
 
+def served_by_id():
+    """The spell scripts that name their spells themselves (`@spellIds`)."""
+    attributes = re.compile(r"(?:@\w+(?:\([^()]*\))?\s*)+")
+    names = set()
+    for path in SOURCE.rglob("*.d"):
+        for found in attributes.finditer(path.read_text()):
+            if "@spellIds(" in found[0]:
+                names |= set(re.findall(r'"(\w+)"', found[0]))
+    return names
+
+
 def unserved(ours):
     """Creatures that stand in the world, whose script nobody wrote and whom no rows move either."""
     served = served_names()
@@ -58,18 +69,37 @@ def unserved(ours):
             yield entry, f"{name} ({script})"
 
 
-def on_one_spot(ours):
-    """Two of the same creature on one spot, neither an event's, a pool's nor a group's."""
+def unused(ours):
+    """3.3.5a scripts of the server's that no row of the world names: nothing ever runs them."""
+    named = set()
+    for table in ("creature_def", "gameobject_def", "item_def", "instance_template", "world_template", "spell_script",
+                  "event_script", "area_trigger_script", "achievement_criterion_condition"):
+        named |= ours.names(f"SELECT DISTINCT script_name FROM {table}")
+    for name in sorted(served_names() - served_by_id()):
+        if "_wrath_" in name and name.lower() not in named:
+            yield name, ""
+
+
+def on_one_spot(ours, cmangos):
+    """Two of the same creature on one spot, neither an event's nor a group's, nor wandering apart, where CMaNGOS has fewer."""
+    theirs = collections.defaultdict(list)
+    for entry, where, x, y, z in cmangos.rows("SELECT id, map, position_x, position_y, position_z FROM creature"):
+        theirs[where, entry].append((float(x), float(y), float(z)))
+
+    def both_have(where, entry, spot):
+        return sum(max(abs(a - b) for a, b in zip(spot, other)) < NEAR for other in theirs[where, entry]) > 1
+
     cells = collections.defaultdict(list)
     for guid, entry, where, x, y, z, mask, phase, name in ours.rows(
             "SELECT s.id, s.def_id, s.map, s.x, s.y, s.z, s.spawn_mask, s.phase_mask, d.name FROM creature_spawn s "
-            "JOIN creature_def d ON d.id = s.def_id WHERE s.id NOT IN (SELECT creature_spawn_id FROM game_event_creature) "
+            "JOIN creature_def d ON d.id = s.def_id WHERE s.movement_type <> 1 AND s.id NOT IN (SELECT creature_spawn_id FROM game_event_creature) "
             "AND s.id NOT IN (SELECT spawn_id FROM spawn_group_spawn)"):
         x, y, z = float(x), float(y), float(z)
         for other, ox, oy, oz, omask, ophase in [
                 o for dx in (-1, 0, 1) for dy in (-1, 0, 1)
                 for o in cells.get((where, entry, int(x // NEAR) + dx, int(y // NEAR) + dy), ())]:
-            if max(abs(x - ox), abs(y - oy), abs(z - oz)) < NEAR and int(mask) & omask and int(phase) & ophase:
+            if max(abs(x - ox), abs(y - oy), abs(z - oz)) < NEAR and int(mask) & omask and int(phase) & ophase \
+                    and not both_have(where, entry, (x, y, z)):
                 yield f"{other}+{guid}", f"{name} ({entry}) on map {where} at {x:.0f} {y:.0f}"
         cells[where, entry, int(x // NEAR), int(y // NEAR)].append((guid, x, y, z, int(mask), int(phase)))
 
@@ -82,21 +112,27 @@ def missing(ours, trinity, cmangos, own_sql, trinity_sql, cmangos_sql):
 
 
 def checks(ours, trinity, cmangos):
-    def placed(ours_table, their_table):
-        return lambda: missing(ours, trinity, cmangos, f"SELECT DISTINCT map, def_id FROM {ours_table}",
+    def placed(ours_table, their_table, also=""):
+        return lambda: missing(ours, trinity, cmangos, f"SELECT DISTINCT map, def_id FROM {ours_table}{also}",
                                *[f"SELECT DISTINCT map, id FROM {their_table}"] * 2)
+
+    one_of_several = (" UNION SELECT s.map, e.creature_def_id FROM creature_spawn_entry e "
+                      "JOIN creature_spawn s ON s.id = e.creature_spawn_id")
 
     def quest_table(own, trinitys, mangos):
         return lambda: missing(ours, trinity, cmangos, f"SELECT DISTINCT {own[1]}, {own[2]} FROM {own[0]}",
-                               f"SELECT DISTINCT id, quest FROM {trinitys}", f"SELECT DISTINCT id, quest FROM {mangos}")
+                               f"SELECT DISTINCT id, quest FROM {trinitys} WHERE quest NOT IN "
+                               "(SELECT entry FROM disables WHERE sourceType = 1)",
+                               f"SELECT DISTINCT id, quest FROM {mangos}")
 
     places = lambda: ((name.replace(" ", "_"), "") for name in sorted(
         trinity.names("SELECT name FROM game_tele") & cmangos.names("SELECT name FROM game_tele")
         - ours.names("SELECT name FROM teleport_location")))
     return {
         "unserved-script": lambda: unserved(ours),
-        "two-on-one-spot": lambda: on_one_spot(ours),
-        "creature-not-on-map": placed("creature_spawn", "creature"),
+        "unused-script": lambda: unused(ours),
+        "two-on-one-spot": lambda: on_one_spot(ours, cmangos),
+        "creature-not-on-map": placed("creature_spawn", "creature", one_of_several),
         "object-not-on-map": placed("gameobject_spawn", "gameobject"),
         "quest-giver": quest_table(QUEST_TABLES[0], "creature_queststarter", "creature_questrelation"),
         "quest-finisher": quest_table(QUEST_TABLES[1], "creature_questender", "creature_involvedrelation"),
