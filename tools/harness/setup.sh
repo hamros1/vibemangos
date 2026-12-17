@@ -46,7 +46,7 @@ base = {
 json.dump(base, open(h + "/world.json", "w"), indent=2)
 for n in (1, 2):
     c = dict(base, port=38084 + n, metrics_interval_seconds=10, write_log="%s/writes-%d.log" % (h, n))
-    c["cluster"] = {"node_id": n, "name": "harness", "listen_address": "127.0.0.1", "listen_port": 38999 + n, "coordinator": "127.0.0.1:39000",
+    c["cluster"] = {"node_id": n, "name": "harness", "key": "the harness cluster's key", "listen_address": "127.0.0.1", "listen_port": 38999 + n, "coordinator": "127.0.0.1:39000",
                     "balance_interval_seconds": 10, "region_cooldown_seconds": 30}
     json.dump(c, open("%s/node%d.json" % (h, n), "w"), indent=2)
 PY

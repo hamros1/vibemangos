@@ -55,7 +55,8 @@ The `cluster` object of `worldserver.json` (`cluster/config.d`):
 "cluster": {
     "node_id": 2,
     "name": "dmangos",
-    "listen_address": "0.0.0.0",
+    "key": "<the same long random secret on every node>",
+    "listen_address": "10.0.0.2",
     "listen_port": 9001,
     "advertise_address": "10.0.0.2",
     "client_address": "10.0.0.2:8085",
@@ -69,7 +70,8 @@ The `cluster` object of `worldserver.json` (`cluster/config.d`):
 |---|---|---|
 | `node_id` | This node's id, unique in the cluster; 0 means standalone | `0` |
 | `name` | The cluster's name; nodes of another cluster are refused | `"dmangos"` |
-| `listen_address`, `listen_port` | Where other nodes connect to this one | `0.0.0.0`, `9000` |
+| `key` | The cluster's secret, the same on every node, at least 16 characters; a node without it is refused. Required unless `listen_address` is this machine's own (`127.…`) | empty |
+| `listen_address`, `listen_port` | Where other nodes connect to this one | `127.0.0.1`, `9000` |
 | `advertise_address` | The address other nodes reach this one at | `127.0.0.1` |
 | `client_address` | `host:port` clients reach this node's world port at; empty for 127.0.0.1 and the world port | empty |
 | `coordinator` | The coordinator's `host:port`; a node whose own advertised address this is, is the coordinator | `127.0.0.1:9000` |
@@ -113,25 +115,27 @@ tests run their nodes as separate processes on one machine, so try a spread-out 
 2. **Copy the server.** Every machine needs the same build of `worldserver`, the same client data directory and its
    own `worldserver.json`. Nodes of different protocol versions refuse each other.
 3. **Make each config.** The same on all: `realm_id`, the three database settings (now with `10.0.0.10`), the game
-   settings, and `cluster.name` and `cluster.voters`. Different on each: `node_id`, `listen_address`,
-   `advertise_address`, `client_address` and `vote_file` (its directory must exist). `advertise_address` is how other nodes reach it;
-   `client_address` is how players do, so on a public realm it is a public address with the world port.
+   settings, and `cluster.name`, `cluster.key` and `cluster.voters`. Make the key with `openssl rand -hex 32`.
+   Different on each: `node_id`, `listen_address`, `advertise_address`, `client_address` and `vote_file` (its
+   directory must exist). `advertise_address` is how other nodes reach it; `client_address` is how players do, so on a
+   public realm it is a public address with the world port.
 4. **Choose who leads.** With three or more machines, list three of them as `voters`
    ([quorum](#quorum-based-failover)): they elect the coordinator, and any one may die. With two machines, leave
    `voters` empty, give both the same `coordinator` address, and set `"standby": true` on the one it does not name
    ([limits](#the-single-standby-coordinator)).
 5. **Set the firewall.** Players need TCP 3724 on the login server and the world port (8085) on every node, or on the
    gateways only, if there are any. Cluster ports (9000) must be open between the nodes and **closed to everyone
-   else**: a link is neither encrypted nor authenticated, and a program that speaks the protocol could join. Likewise
-   the database port.
+   else**, and the same goes for the database port. `cluster.key` keeps strangers from joining, but what nodes send
+   each other is neither encrypted nor sealed: someone between them could read or change it. On a network that is not
+   yours alone, join the machines with [WireGuard](#nodes-over-wireguard).
 6. **Start.** `authserver` once, then `worldserver` on each machine. With voters, the realm starts once a majority is
    up. Without, start the coordinator first. Each logs a cluster view naming the nodes it sees, and
    [`.cluster status`](#status-for-game-masters) shows the same in game. Run them under a service manager that
    restarts them, and keep `write_log` on a local disk that survives a restart: it holds writes the database has not
    taken yet.
 
-**Adding a node.** Give it an unused `node_id`, the same `voters` or `coordinator`, and start it. It is given parts of
-the world as the load is balanced. Only the voter list is fixed: changing that takes a full stop.
+**Adding a node.** Give it an unused `node_id`, the same `key` and `voters` or `coordinator`, and start it. It is
+given parts of the world as the load is balanced. Only the voter list is fixed: changing that takes a full stop.
 
 **Gateways.** A node with `"gateway": true` holds players' connections and simulates nothing. Players behind one stay
 connected when the machine simulating them dies. With gateways running, logins go to them, so run at least two. A
@@ -144,6 +148,31 @@ version, stop all nodes together.
 **When a machine dies.** The others take over its part of the world once its lease has run out, about six seconds with
 the default settings. Players connected to it are disconnected and can log in again; players behind a gateway stay
 connected. [Failure handling](#failure-handling) has the details.
+
+**Changing the key.** Stop every node, change it in every config, and start them again. Keep the configs readable by the
+server's user only (`chmod 600 worldserver.json`): they hold the key and the database password.
+
+### Nodes over WireGuard
+
+WireGuard encrypts and seals everything between the machines, the database's traffic too, and dmangos needs to know
+nothing of it. On each machine, with keys from `wg genkey | tee private.key | wg pubkey`, `/etc/wireguard/wg0.conf`:
+
+```ini
+[Interface]
+Address = 10.8.0.2/24
+PrivateKey = <this machine's private key>
+ListenPort = 51820
+
+[Peer]
+PublicKey = <machine 1's public key>
+Endpoint = 203.0.113.1:51820
+AllowedIPs = 10.8.0.1/32
+PersistentKeepalive = 25
+```
+
+One `[Peer]` for each other machine, the database host included. Start it with `systemctl enable --now wg-quick@wg0`,
+then use the `10.8.0.…` addresses for `listen_address`, `advertise_address`, the voters or the coordinator, and the
+database. `client_address` stays the public one. Between machines, open UDP 51820 only.
 
 ## Nodes and membership
 
@@ -171,6 +200,11 @@ connected. [Failure handling](#failure-handling) has the details.
   and answers with its own or with a `Reject` giving the reason: another cluster, another protocol
   version, a stale incarnation, a duplicate node id, not the node that was dialed, or a member the
   coordinator has not admitted.
+* **The key.** With a `cluster.key` (`cluster/linkkey.d`) the dialed side answers the hello with a random number, and
+  looks at nothing the dialer says until it returns a proof of the key: an HMAC-SHA256 over that number, one of its own
+  and its hello. The dialed side then proves the same with its own hello. Neither ever sends the key, and a recorded
+  proof fits no other link. The other side is refused as `wrongKey` without it. This costs one more round trip when a
+  link opens, and nothing after.
 * **The view.** The coordinator keeps the members and a view version that increases with every
   change, and sends every member each new view. Members connect to each other (the lower id dials the
   higher, so each pair has one link) and to the coordinator. A link that fails is dialed again, backing

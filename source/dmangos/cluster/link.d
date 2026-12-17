@@ -3,7 +3,8 @@
  * event loop: no thread, no lock.
  *
  * The dialer speaks first with its `Hello`; the other side checks it, through its `LinkOwner`, and
- * answers with its own or with a `Reject`. Once open, every message carries a sequence number from the
+ * answers with its own or with a `Reject`. With a `cluster.key` both first prove that they know it
+ * (`cluster/linkkey.d`). Once open, every message carries a sequence number from the
  * sender's `PeerSequences`, which outlive the link: after a reconnect to the same incarnation of a
  * peer the numbers continue, so a message received twice is recognized and dropped.
  *
@@ -26,6 +27,7 @@ module dmangos.cluster.link;
 import core.time : Duration, MonoTime, usecs;
 
 import dmangos.bytes : ByteReader, ByteWriter;
+import dmangos.cluster.linkkey : LinkSide, linkProof;
 import dmangos.cluster.protocol;
 import dmangos.net.server : BulkInput, NetSession;
 
@@ -147,6 +149,9 @@ final class PeerSequences
     }
 }
 
+/// How many bytes may wait unread before the peer has said who it is.
+private enum size_t handshakeLimit = 64 * 1024;
+
 /// The load a node reports in its heartbeats.
 struct LoadReport
 {
@@ -197,6 +202,11 @@ final class Link : NetSession, BulkInput
         immutable bool dialed_;
         string address_;
         Duration heartbeat, failureTimeout;
+        string key;              // the cluster's; empty: nobody proves anything
+
+        ubyte[32] nonce, peerNonce; // the two sides' random numbers, with a key
+        ubyte[32] peerMac;       // the dialed side's proof, which its hello must bear out
+        const(ubyte)[] pendingHello; // the dialer's hello, until it has proved the key
 
         State state_;
         Hello peer_;
@@ -219,10 +229,10 @@ final class Link : NetSession, BulkInput
 
     /**
      * A link that dialed `address` (it sends `own` at once), or that was accepted from it (it waits
-     * for the peer's hello).
+     * for the peer's hello). With a `key`, both prove that they know it before either counts as the other's peer.
      */
     this(LinkOwner owner, MonoTime delegate() clock, const Hello own, bool dialed, string address,
-        Duration heartbeat, Duration failureTimeout)
+        Duration heartbeat, Duration failureTimeout, string key = null)
     {
         this.owner = owner;
         this.clock = clock;
@@ -231,6 +241,7 @@ final class Link : NetSession, BulkInput
         this.address_ = address;
         this.heartbeat = heartbeat;
         this.failureTimeout = failureTimeout;
+        this.key = key;
         lastReceived = lastHeartbeat = clock();
         if (dialed)
             write(own, 0);
@@ -376,6 +387,8 @@ final class Link : NetSession, BulkInput
         }
         catch (Exception e)
             close("protocol error: " ~ e.msg);
+        if (state_ == State.handshaking && input.length > handshakeLimit) // nobody has said who this is yet
+            close("handshake too large");
         // Keep the incomplete frame at the front of the same memory.
         const rest = input.length;
         if (rest && input.ptr !is inbox.ptr)
@@ -527,12 +540,88 @@ private:
 
         if (header.type == MessageType.reject)
             return close("refused: " ~ decode!Reject(payload).reason.to!string);
+        if (header.type == MessageType.linkChallenge && dialed_)
+            return answerChallenge(decode!LinkChallenge(payload));
+        if (header.type == MessageType.linkProof && key.length)
+            return proofReceived(decode!LinkProof(payload));
         if (header.type != MessageType.hello)
             return close("expected a hello");
         // The version comes first in every Hello layout, including older builds.
         auto versionReader = ByteReader(payload);
         if (versionReader.read!ushort != protocolVersion)
             return refuseHello(RejectReason.wrongProtocol, address_);
+        if (key.length && !dialed_)
+            return challenge(payload);
+        if (key.length && !proven(LinkSide.dialed, peerMac, payload))
+            return refuseHello(RejectReason.wrongKey, address_);
+        meetPeer(payload);
+    }
+
+    /// The dialed side, with a key: the hello waits until the dialer has proved it.
+    void challenge(const(ubyte)[] hello)
+    {
+        import dmangos.crypto.random : secureRandom;
+
+        if (pendingHello.length)
+            return close("a second hello");
+        pendingHello = hello.dup;
+        nonce = secureRandom!32;
+        write(LinkChallenge(nonce), 0);
+    }
+
+    /// The dialer's answer.
+    void answerChallenge(const LinkChallenge asked)
+    {
+        import dmangos.crypto.random : secureRandom;
+
+        if (!key.length)
+            return close("refused: the other node asks for a cluster.key and this one has none");
+        if (peerNonce != ubyte[32].init)
+            return close("a second challenge");
+        peerNonce = asked.nonce;
+        nonce = secureRandom!32;
+        write(LinkProof(nonce, linkProof(key, LinkSide.dialer, nonce, peerNonce, ownHello)), 0);
+    }
+
+    /// The peer's proof: the dialer's lets its hello through, the dialed side's comes just before its own hello.
+    void proofReceived(const LinkProof proof)
+    {
+        if (dialed_)
+        {
+            peerMac = proof.mac;
+            return;
+        }
+        if (!pendingHello.length)
+            return close("a proof before the hello");
+        peerNonce = proof.nonce;
+        if (!proven(LinkSide.dialer, proof.mac, pendingHello))
+            return refuseHello(RejectReason.wrongKey, address_);
+        meetPeer(pendingHello);
+    }
+
+    /// Whether `mac` is what the peer, the link's `side`, makes of `hello` with this cluster's key.
+    bool proven(LinkSide side, ref const ubyte[32] mac, const(ubyte)[] hello)
+    {
+        import dmangos.crypto.hash : constantTimeEqual;
+
+        if (peerNonce == ubyte[32].init) // it never asked, or sent no number of its own
+            return false;
+        const expected = dialed_ ? linkProof(key, side, nonce, peerNonce, hello)
+            : linkProof(key, side, peerNonce, nonce, hello);
+        return constantTimeEqual(expected[], mac[]);
+    }
+
+    /// This side's hello as it goes over the wire.
+    const(ubyte)[] ownHello()
+    {
+        ByteWriter written;
+        putMessage(written, 0, own);
+        return written.data[frameHeaderSize .. $].dup;
+    }
+
+    /// The peer has said who it is (and, with a key, proved that it belongs here).
+    void meetPeer(const(ubyte)[] payload)
+    {
         const hello = decode!Hello(payload);
 
         RejectReason reason;
@@ -549,7 +638,11 @@ private:
         peer_ = hello;
         sequences.meet(hello.incarnation);
         if (!dialed_)
+        {
+            if (key.length)
+                write(LinkProof(ubyte[32].init, linkProof(key, LinkSide.dialed, peerNonce, nonce, ownHello)), 0);
             write(own, 0);
+        }
         state_ = State.open;
         // What the peer has of ours is not known yet: new messages wait for its acknowledgement, which
         // a heartbeat right away asks for (it answers with its own).
@@ -674,4 +767,81 @@ unittest
     second[1].tick(now, LoadReport.init);
     pump(second[1], second[0]);
     assert(a.sequences.retainedCount == 0);
+}
+
+// With a key, a link opens only between two nodes that both have it, and nobody is admitted before.
+unittest
+{
+    import core.time : seconds;
+
+    static final class Owner : LinkOwner
+    {
+        uint admitted, openedLinks;
+        PeerSequences sequences;
+
+        this() { sequences = new PeerSequences; }
+        RejectReason admit(Link, const ref Hello, out PeerSequences s)
+        {
+            ++admitted;
+            s = sequences;
+            return RejectReason.none;
+        }
+        void opened(Link) { ++openedLinks; }
+        ulong messageTerm() { return 0; }
+        void received(Link, MessageType, ulong, const(ubyte)[]) {}
+        void closed(Link) {}
+    }
+
+    auto now = MonoTime.currTime;
+    auto clock = () => now;
+    const coordinator = Hello(protocolVersion, "test", 1, 11, "a:1", "", true, 0);
+    const member = Hello(protocolVersion, "test", 2, 22, "b:2", "", false, 0);
+    enum right = "the key of this cluster";
+    ubyte[][] dialerSaid;
+
+    /// Dials with one key a node that has the other: the dialer, the dialed, and their links.
+    auto meeting(string dialerKey, string dialedKey)
+    {
+        static struct Met { Owner dialerOwner, dialedOwner; Link dialer, dialed; }
+        auto m = Met(new Owner, new Owner);
+        m.dialer = new Link(m.dialerOwner, clock, member, true, "a:1", 1.seconds, 10.seconds, dialerKey);
+        m.dialed = new Link(m.dialedOwner, clock, coordinator, false, "b:2", 1.seconds, 10.seconds, dialedKey);
+        dialerSaid = null;
+        foreach (_; 0 .. 4)
+        {
+            dialerSaid ~= m.dialer.takeOutput().dup;
+            m.dialed.receive(dialerSaid[$ - 1]);
+            m.dialer.receive(m.dialed.takeOutput());
+        }
+        return m;
+    }
+
+    auto same = meeting(right, right);
+    assert(same.dialer.state == Link.State.open && same.dialed.state == Link.State.open);
+    assert(same.dialerOwner.openedLinks == 1 && same.dialedOwner.openedLinks == 1);
+
+    // What the dialer said, said again by somebody else: the new link has another random number.
+    auto tricked = new Owner;
+    auto replayed = new Link(tricked, clock, coordinator, false, "c:3", 1.seconds, 10.seconds, right);
+    foreach (said; dialerSaid)
+        replayed.receive(said);
+    assert(replayed.wantsClose && replayed.closeReason == "refused c:3: wrongKey" && tricked.admitted == 0);
+
+    auto wrong = meeting("the key of another one", right);
+    assert(wrong.dialer.closeReason == "refused: wrongKey" && wrong.dialed.closeReason == "refused b:2: wrongKey");
+    assert(wrong.dialedOwner.admitted == 0 && wrong.dialerOwner.admitted == 0);
+
+    auto none = meeting(null, right);
+    assert(none.dialer.wantsClose && none.dialedOwner.admitted == 0 && none.dialerOwner.admitted == 0);
+
+    // A node without the key that answers at the coordinator's address is no coordinator.
+    auto impostor = meeting(right, null);
+    assert(impostor.dialer.closeReason == "refused a:1: wrongKey" && impostor.dialerOwner.admitted == 0);
+
+    // Neither a message nor a flood gets in ahead of the proof.
+    auto eager = new Link(tricked, clock, coordinator, false, "c:3", 1.seconds, 10.seconds, right);
+    ByteWriter early;
+    putMessage(early, 1, ServiceCall(1, 1, 1, 1, null));
+    eager.receive(early.data);
+    assert(eager.wantsClose && tricked.admitted == 0);
 }
