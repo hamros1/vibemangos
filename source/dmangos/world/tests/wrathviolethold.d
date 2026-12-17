@@ -127,5 +127,8 @@ static if (isWotlk)
         default: assert(false, "unknown prisoner");
         }
         assert(ward.runUntil(() => ward.cast_(spell, guid), 18.seconds), ward.seen());
+        if (entry == 29_316)
+            assert(ward.runUntil(() => ward.cast_(54_416, guid) && ward.cast_(54_417, guid), 12.seconds),
+                "Moragg's rays struck no one");
     }
 }

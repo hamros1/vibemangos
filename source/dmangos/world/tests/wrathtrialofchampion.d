@@ -8,6 +8,7 @@ import dmangos.clientversion : isWotlk;
 static if (isWotlk)
 {
     import std.conv : to;
+    import std.format : format;
     import dmangos.protocol.pet : ClientPetCastSpell;
     import dmangos.protocol.spell : ClientCastSpell;
     import dmangos.scripting : UnitFlag, msecs, seconds, tag;
@@ -115,9 +116,12 @@ static if (isWotlk)
             assert(party.runUntil(() => knight.alive && party.healthOf(knight) > 90
                 && knight.values.displayId == (form == 0 ? 29_846 : 21_300)
                 && !(knight.values.unitFlags & UnitFlag.immuneToPlayer), 6.seconds), party.seen());
+            const calling = knight.auras.find(difficulty ? 67_874 : 67_761) !is null;
             if (form == 0)
-                assert(party.runUntil(() => party.find(35_590) !is null && party.castBy(35_590, 67_774), 12.seconds),
-                    "no army clawed at the party. " ~ party.seen());
+                assert(party.runUntil(() => party.all(35_590).length >= 4
+                    && party.castBy(35_590, difficulty ? 67_879 : 67_774), 12.seconds),
+                    format!"no army clawed at the party (calling %s, %s, %s dead). %s"(calling, party.all(35_590).length,
+                        party.all(35_590, dead: true).length, party.seen()));
         }
         assert(party.runUntil(() => party.cast_(difficulty ? 67_875 : 67_808, knight.guid), 9.seconds), party.seen());
         party.kill(knight);

@@ -50,7 +50,7 @@ static if (isWotlk)
         offer(party, 192_518, 1);
 
         auto stone = pull(party, colossus);
-        assert(stone.auras.find(54_715) !is null, "the Colossus does not wear Mortal Strikes");
+        assert(stone.auras.find(difficulty ? 59_454 : 54_715) !is null, "the Colossus does not wear Mortal Strikes");
         party.hurtTo(stone, 48);
         assert(party.runUntil(() => party.find(elemental) && (stone.values.unitFlags & UnitFlag.immuneToPlayer),
             6.seconds), party.seen());

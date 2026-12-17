@@ -154,7 +154,7 @@ static if (isWotlk)
             case Step.ray:
                 if (const target = me.selectTarget(Pick.random, PickFilter.player))
                 {
-                    me.castSpell(pain ? 54_438 : 54_442, target, triggered: true);
+                    me.castSpell(pain ? 54_416 : 54_417, target, triggered: true);
                     pain = !pain;
                 }
                 break;

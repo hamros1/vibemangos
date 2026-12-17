@@ -14,6 +14,7 @@ static if (isWotlk)
 
     immutable SpellRule[] spellRules = [SpellRule(68_921, areaSeenFromCenter: true),
         SpellRule(69_049, areaSeenFromCenter: true), SpellRule(storm, pulsesOnCreature: true),
+        SpellRule(68_939, pulsesOnCreature: true),
         SpellRule(68_870, pulsesOnCreature: true), SpellRule(well, explicitTargetEffects: 3),
         SpellRule(mirrorDamage, explicitTargetEffects: 1), SpellRule(reflect, explicitTargetEffects: 3)];
 

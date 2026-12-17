@@ -118,6 +118,9 @@ static if (isWotlk)
         assert(party.runUntil(() => party.hero(0).values.health < healthBefore, 14.seconds),
             "Varos's charged sector did no damage. " ~ party.seen());
         party.godlike = true;
+        assert(party.runUntil(() => party.find(28_236) !is null, 20.seconds), "Varos called no Azure Ring Captain");
+        assert(party.runUntil(() => party.find(28_239) !is null, 15.seconds), "the captain sent no arcane beam");
+        assert(party.runUntil(() => party.castBy(28_239, 51_021), 8.seconds), "the arcane beam does nothing");
         party.kill(warden);
         waitMask(party, 3);
 
@@ -155,6 +158,9 @@ static if (isWotlk)
         assert(party.map.questSpawnVisible(party.hero(0), guardian.guid), "Urom's death did not reveal Eregos");
         party.engage(guardian);
         assert(party.runUntil(() => party.cast_(50_804, guardian.guid), 9.seconds), party.seen());
+        assert(party.runUntil(() => party.all(28_276).length >= 4, 21.seconds), "Eregos brought no Ley-Whelps");
+        foreach (whelp; party.all(28_276))
+            party.kill(whelp);
         if (difficulty)
             foreach (health; [58u, 18u])
             {
