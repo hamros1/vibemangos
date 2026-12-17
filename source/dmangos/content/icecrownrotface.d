@@ -61,7 +61,8 @@ static if (isWotlk)
             infectionDelay = 14;
             lastQuadrant = 4;
             steps.after(Step.infection, infectionDelay.seconds);
-            steps.every(Step.speedUp, 90.seconds);
+            if (mode & 1) // (with ten it keeps its pace)
+                steps.every(Step.speedUp, 90.seconds);
             steps.after(Step.spray, 20.seconds);
             steps.every(Step.flood, 18.seconds, 24.seconds);
             if (mode & 2)

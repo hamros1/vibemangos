@@ -649,9 +649,10 @@ static if (isWotlk)
 
         private void moveStorm(ref CreatureContext me)
         {
-            auto target = me.selectTarget(Pick.random, PickFilter.player | PickFilter.notVictim);
+            // One of the two farthest from him.
+            auto target = me.selectTarget(Pick.farthest, PickFilter.player, me.random(2));
             if (!target)
-                target = me.victim;
+                target = me.selectTarget(Pick.farthest, PickFilter.player);
             Location at;
             if (target && me.locationOf(target, at))
                 me.moveNow(at, 1);
