@@ -922,6 +922,16 @@ package(dmangos.world):
                 worldPvp.answerWintergraspEntry(me, answer.accepted != 0);
         }
 
+        /// ditto: the way out the map's button asks for, dead or alive.
+        @Handles(Opcode.CMSG_HEARTH_AND_RESURRECT, WorldState.inWorld)
+        void handleHearthAndResurrect()
+        {
+            import dmangos.world.events.wintergrasp : zoneWintergrasp;
+
+            if (me.state.zone == zoneWintergrasp && !me.taxi.flying)
+                worldPvp.leaveWintergrasp(me);
+        }
+
         /// ditto, out of the queue (or the battle).
         @Handles(Opcode.CMSG_BATTLEFIELD_MGR_EXIT_REQUEST, WorldState.inWorld)
         void handleBattlefieldMgrExitRequest(const ClientBattlefieldMgrBattle request)

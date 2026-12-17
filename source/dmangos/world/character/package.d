@@ -113,7 +113,7 @@ import dmangos.cluster.services : ServiceHost;
 import dmangos.protocol.packet : Packet;
 import dmangos.protocol.worldstate : notification;
 import dmangos.scripting.registry : ScriptRuntime;
-import dmangos.world.character.achievements : AchievementHolder, Achievements, CriteriaType;
+import dmangos.world.character.achievements : AchievementHolder, Achievements, CountedOn, CriteriaType, lootFished;
 import dmangos.world.character.durability : Durability;
 import dmangos.world.character.corpse : Corpse;
 import dmangos.world.character.inventory : Inventory, InventoryResult;
@@ -279,7 +279,11 @@ final class Character : OnlinePlayer, Looter, BattlegroundParticipant, Achieveme
             collectLooted(this, item);
         static if (isWotlk) // achievements: an item looted, by the stack
             if (result == 0)
+            {
                 state.countAchievement(CriteriaType.lootItem, item, count);
+                if (spells.fishing.bobberLooted)
+                    state.countAchievement(CriteriaType.lootFrom, lootFished, count);
+            }
         return result;
     }
 
@@ -287,6 +291,20 @@ final class Character : OnlinePlayer, Looter, BattlegroundParticipant, Achieveme
     void receiveMoney(uint copper)
     {
         looting.receiveMoney(copper);
+        static if (isWotlk)
+            state.countAchievement(CriteriaType.lootMoney, 0, copper);
+    }
+
+    /// ditto
+    void rolled(uint item, bool need, uint number)
+    {
+        static if (isWotlk)
+            if (const proto = item in env.worldData.items)
+            {
+                CountedOn on;
+                on.value = proto.details.itemLevel;
+                state.countAchievement(need ? CriteriaType.rollNeed : CriteriaType.rollGreed, number, 1, on);
+            }
     }
 
     /// ditto
@@ -685,6 +703,18 @@ final class Character : OnlinePlayer, Looter, BattlegroundParticipant, Achieveme
         return state is null ? null : map;
     }
 
+    /// ditto
+    @property bool inGroup()
+    {
+        return state !is null && groups.of(state.guid) !is null;
+    }
+
+    /// ditto
+    bool knowsTitle(uint bit)
+    {
+        return honor.knowsTitle(bit);
+    }
+
     /// The player as a unit on its map.
     @property UnitRef unit()
     {
@@ -869,15 +899,17 @@ final class Character : OnlinePlayer, Looter, BattlegroundParticipant, Achieveme
      * achievements' (TrinityCore's `WIN_BG` and `COMPLETE_BATTLEGROUND`, by the map, arenas too). See
      * `Battleground.end`.
      */
-    void battlegroundEnded(uint markSpell, uint map, bool won)
+    void battlegroundEnded(uint markSpell, uint map, bool won, uint losingScore)
     {
         if (state is null)
             return;
         battlefield.battlegroundEndedHere(markSpell);
         static if (isWotlk)
         {
+            CountedOn on;
+            on.value = losingScore;
             if (won)
-                state.countAchievement(CriteriaType.winBattleground, map);
+                state.countAchievement(CriteriaType.winBattleground, map, 1, on);
             state.countAchievement(CriteriaType.completeBattleground, map);
         }
     }

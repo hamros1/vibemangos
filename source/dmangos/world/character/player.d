@@ -38,7 +38,7 @@ import dmangos.world.objects.updatefields : shapeshiftFormByte, shapeshiftFormFi
 public import dmangos.world.character.inventory : ItemRecord, parseNumbers;
 import dmangos.world.character.inventory : Inventory, InventoryOwner, Item;
 import dmangos.world.character.runes : Runes;
-import dmangos.world.character.achievements : CountedOn, CriteriaType;
+import dmangos.world.character.achievements : AchievementMark, CountedOn, CriteriaType;
 public import dmangos.world.core.money : Copper; // the purse is Copper
 import dmangos.world.character.playercreate : KnownAbilities, KnownSkill, NewSkill, NewSpell;
 import dmangos.world.spells : SpellEffect;
@@ -229,6 +229,22 @@ final class PlayerState : InventoryOwner
             if (achievementCounted !is null)
                 achievementCounted(type, asset, amount, on);
         }
+
+        /// ditto: something that starts or fails criteria (`Achievements.marked`).
+        void delegate(AchievementMark mark, uint asset) achievementMarked;
+
+        /// ditto
+        void markAchievement(AchievementMark mark, uint asset = 0)
+        {
+            if (achievementMarked !is null)
+                achievementMarked(mark, asset);
+        }
+
+        /// ditto: damage and healing done (`Achievements.produced`).
+        void delegate(uint damage, uint healing) achievementProduced;
+
+        /// ditto: a daily quest done (`Achievements.dailyDone`).
+        void delegate() achievementDaily;
 
         /// ditto: a spell cast, from item `item` (0: none; TrinityCore's `Spell::_cast`).
         void countCast(uint spell, uint item)
@@ -1678,6 +1694,8 @@ private:
         static if (isTbc)
             if (auras.find(5229) !is null && (input.form == 5 || input.form == 8))
                 input.auras.resistanceBase[0] *= input.form == 5 ? 0.73f : 0.84f;
+        static if (isWotlk)
+            input.auras.healthBase = auras.multiplier(AuraType.modBaseHealthPct);
         input.auras.healthTotal = auras.multiplier(AuraType.modIncreaseHealthPercent);
         input.auras.attackPowerTotal = auras.multiplier(AuraType.modAttackPowerPct);
         input.auras.offHandDamage = auras.multiplier(AuraType.modOffhandDamagePct);

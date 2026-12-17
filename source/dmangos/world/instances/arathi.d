@@ -123,6 +123,7 @@ final class ArathiRules : BattlegroundRules
     Duration[2] sinceTick;          /// each side's time towards its next resources
     uint[2] towardsHonor, towardsReputation;
     bool warned;                    /// near victory said
+    bool[2] wasFarBehind;           /// whether each side was once 500 resources behind ("Resilient Victory")
     /// Whether a player may open a banner (`CanUseBattleGroundObject`): alive; tests stand in for it.
     bool delegate(ulong) alive;
 
@@ -161,6 +162,25 @@ final class ArathiRules : BattlegroundRules
         copy.graveyardTeams[startGraveyards[0]] = teamInvalidLink;
         copy.graveyardTeams[startGraveyards[1]] = teamInvalidLink;
     }
+
+    override uint scoreOf(Battleground copy, ubyte side)
+    {
+        return copy.worldStates.get(resourceStates[side], 0);
+    }
+
+    static if (isWotlk)
+        override bool achievementHolds(Battleground copy, uint criterion, ulong player)
+        {
+            import std.algorithm.searching : all;
+
+            const m = player in copy.members;
+            if (m is null)
+                return false;
+            enum uint allBases = 1234; // "Territorial Dominance"
+            if (criterion == allBases)
+                return status[].all!(s => s == statusOccupied + m.team);
+            return criterion >= 3804 && criterion <= 3813 && wasFarBehind[m.team];
+        }
 
     override void tick(Battleground copy, Duration elapsed)
     {
@@ -228,6 +248,8 @@ final class ArathiRules : BattlegroundRules
                 warned = true;
             }
             copy.setWorldState(resourceStates[side], value);
+            if (value >= scoreOf(copy, cast(ubyte)(1 - side)) + 500)
+                wasFarBehind[1 - side] = true;
         }
         if (copy.worldStates.get(stateResourcesAlliance, 0) >= maxResources)
             copy.end(Winner.alliance);

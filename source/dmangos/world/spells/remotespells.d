@@ -8,6 +8,7 @@ module dmangos.world.spells.remotespells;
 
 import std.typecons : Flag, No, Yes;
 
+import dmangos.clientversion : isWotlk;
 import dmangos.protocol.combat : attackerStateUpdate, damageShieldLog;
 import dmangos.bytes : ByteReader, ByteWriter;
 import core.time : Duration, minutes, MonoTime, msecs, seconds;
@@ -489,8 +490,12 @@ final class RemoteSpells
             const player = caster.kind == UnitKind.none ? 0 : combatRelations(caster, env.clientData).controller;
             auto who = player ? map_.unit(player) : UnitRef.init;
             if (who.kind == UnitKind.player && who.replica is null && who.session !is null)
+            {
                 who.session.deliver(destructibleBuildingDamage(object.guid, casterGuid, player,
                     repair ? -amount : amount, spell.id));
+                static if (isWotlk)
+                    imported!"dmangos.world.instances.battlefeats".chargeStruck(who.session, spell.id);
+            }
         }
         map_.flushGameObject(object);
         if (event) // the battle's script, the event's database script

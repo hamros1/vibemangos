@@ -20,7 +20,9 @@ import dmangos.protocol.dungeonfinder : DungeonLock, DungeonReward, DungeonRewar
 import dmangos.world.character.quests : Quest, questXp;
 import dmangos.world.data.clientdata : ClientData, LfgDungeonEntry, lfgListed, lfgSeasonal, Team;
 import dmangos.world.data.worlddata : WorldData;
+import dmangos.clientversion : isWotlk;
 import dmangos.world.character : Character;
+import dmangos.world.social.group : Group;
 import dmangos.cluster.protocol : DungeonFinderOrder, DungeonOrder;
 import dmangos.world.social.dungeonqueue : dungeonDone, spellDungeonCooldown, spellDungeonDeserter;
 
@@ -195,6 +197,11 @@ private void dungeonFinished(MapWorld, Map)(MapWorld world, Map map, const(uint)
             if (player.map is map)
             {
                 here = m.guid;
+                static if (isWotlk) // "finish random heroic dungeons until you have grouped with 10 random players"
+                    if (m.dungeonRandom && map.difficulty)
+                        if (const strangers = group.strangersTo(m.guid))
+                            player.state.countAchievement(
+                                imported!"dmangos.world.character.achievements".CriteriaType.dungeonStrangers, 0, strangers);
                 if (m.dungeonRandom)
                     rewardDungeonDone(player, m.dungeonRandom, group.dungeonSlot, world.settings.maxPlayerLevel,
                         world.clientData, world.worldData);
@@ -229,6 +236,28 @@ void rewardDungeonDone(Character player, uint random, uint actualSlot, uint maxL
     const reward = rewardOf(row.slot, done, *quest, seeker, world);
     player.quests.rewardQuest(*quest, 0, Yes.dungeonFinder);
     player.deliver(lfgPlayerReward(row.slot, actualSlot, reward));
+}
+
+/// "Luck of the Draw" (patch 3.3.0): 5% more health, damage and healing in a random dungeon.
+enum uint spellLuckOfTheDraw = 72_221;
+
+/**
+ * 3.3.5a: `player` came to a map, in `group` (null: none): in the dungeon the Dungeon Finder made the group for, if it
+ * queued for a random one, it has Luck of the Draw; anywhere else it has not.
+ */
+void luckOfTheDraw(Character player, const Group group, const ClientData client, const WorldData world)
+{
+    bool lucky;
+    if (group !is null && group.dungeonSlot)
+        if (const row = client.lfgDungeons.lookup(group.dungeonSlot & 0xFF_FFFF))
+            if (row.mapId == player.state.mapId)
+                foreach (ref m; group.members)
+                    lucky |= m.guid == player.state.guid && m.dungeonRandom != 0;
+    auto aura = player.state.auras.find(spellLuckOfTheDraw);
+    if (lucky && aura is null)
+        castOnSelf(player, spellLuckOfTheDraw, world);
+    else if (!lucky && aura !is null)
+        player.auras.removeAura(aura);
 }
 
 /// 3.3.5a: `player` out of the Dungeon Finder's dungeon (as it went in, or else home).

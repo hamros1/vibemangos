@@ -47,6 +47,8 @@ interface MapQuestions
     /// Waits for this node's writes to reach its database; false if one was refused or they do not get through soon.
     bool settleWrites();
     bool battlegroundPaused(Map map); /// whether `map`'s battleground is paused.
+    /// 3.3.5a: whether `player`'s battle on `map` gives it achievement criterion `criterion`.
+    bool battlegroundFeat(Map map, uint criterion, ulong player);
     bool keepsIdleObjectLoaded(Map map, MapObject object); /// whether `object` stays loaded with no one near.
     bool lendsCreatures(const Map map) const; /// whether `map`'s creatures may be lent to another node.
     bool swingsRemotely(const Map map) const; /// whether swings on `map` may be resolved on another node.

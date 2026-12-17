@@ -1265,6 +1265,20 @@ final class InstanceScript : InstanceHost
                     unit.killCreditFrom(entry, 0);
     }
 
+    void hostStartTimedAchievements(uint event)
+    {
+        static if (imported!"dmangos.clientversion".isWotlk)
+        {
+            import dmangos.world.character.achievements : AchievementMark;
+
+            if (map !is null)
+                foreach (who; map.playersNow())
+                    if (who.state !is null)
+                        if (auto unit = map.unit(who.state.guid))
+                            unit.session.state.markAchievement(AchievementMark.event, event);
+        }
+    }
+
     bool hostChangeEntry(EntityRef creature, uint entry)
     {
         auto c = creatureOf(creature);

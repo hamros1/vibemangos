@@ -146,7 +146,7 @@ class ArenaRules : BattlegroundRules
         static if (isWotlk) // the winners' achievements: TrinityCore's `WIN_ARENA`, by the arena's map, `WIN_RATED_ARENA`
         {
             import dmangos.world.character : Character;
-            import dmangos.world.character.achievements : CountedOn, CriteriaType;
+            import dmangos.world.character.achievements : AchievementMark, CountedOn, CriteriaType;
             import dmangos.world.combat.unit : UnitRef;
 
             foreach (guid, ref m; copy.members)
@@ -158,6 +158,10 @@ class ArenaRules : BattlegroundRules
                         who.state.countAchievement(CriteriaType.winRatedArena, 0, 1, CountedOn(UnitRef.init,
                             match.ratings[w] ? match.ratings[w] : 1));
                     }
+            foreach (guid, ref m; copy.members)
+                if (m.team == l)
+                    if (auto who = cast(Character) copy.participant(guid)) // (a row of wins ends)
+                        who.state.markAchievement(AchievementMark.arenaLost);
         }
     }
 

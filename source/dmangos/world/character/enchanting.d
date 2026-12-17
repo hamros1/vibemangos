@@ -151,6 +151,14 @@ final class Enchanting
         const fits = gemsFitSockets(target);
         if (fits != fitted) // (the client works out itself whether the bonus shows)
             setEnchantment(target, EnchantmentSlot.socketBonus, fits ? target.proto.details.socketBonus : 0, 0);
+        static if (isWotlk)
+        {
+            import dmangos.protocol.item : socketGemsResult;
+
+            me.deliver(socketGemsResult(target.fullGuid, [target.enchantment(EnchantmentSlot.socket0),
+                target.enchantment(EnchantmentSlot.socket0 + 1), target.enchantment(EnchantmentSlot.socket0 + 2),
+                target.enchantment(EnchantmentSlot.socketBonus)]));
+        }
         me.flushInventory(Yes.moneyChanged);
     }
 

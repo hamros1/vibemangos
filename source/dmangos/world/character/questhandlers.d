@@ -947,6 +947,8 @@ package(dmangos.world):
                 const have = me.state.inventory.count(quest.reqItemId[i]);
                 q.itemCount[i] = have < quest.reqItemCount[i] ? have : quest.reqItemCount[i];
             }
+        static if (isWotlk)
+            me.state.markAchievement(imported!"dmangos.world.character.achievements".AchievementMark.questTaken, quest.id);
         info!"%s: '%s' took quest %s (%s)"(me.remoteAddress, me.state.name, quest.id, quest.title);
     }
 
@@ -1235,6 +1237,13 @@ package(dmangos.world):
         context.postOffice.postMail(m, quest.rewMailDelaySecs);
     }
 
+    // 3.3.5a: a quest done against an achievement's clock counts as it is handed in (the others by the scan).
+    static if (isWotlk)
+        private void countTimedQuest(const ref Quest quest)
+        {
+            me.state.countAchievement(imported!"dmangos.world.character.achievements".CriteriaType.completeQuest, quest.id);
+        }
+
     /// Quest `quest` handed in, for its reward `reward` (of those to choose from). 3.3.5a: a Dungeon Finder's reward
     /// quest (`dungeonFinder`) is handed in once a day (as a daily), and its reward told by the Dungeon Finder.
     void rewardQuest(const ref Quest quest, uint reward, Flag!"dungeonFinder" dungeonFinder = No.dungeonFinder)
@@ -1281,6 +1290,15 @@ package(dmangos.world):
         q.status = quest.repeatable || quest.daily || quest.weekly ? QuestState.none : QuestState.complete;
         q.rewarded = true;
         q.changed = true;
+        static if (isWotlk)
+        {
+            if (quest.daily && me.state.achievementDaily !is null)
+                me.state.achievementDaily();
+            if (const money = (quest.rewOrReqMoney > 0 ? quest.rewOrReqMoney : 0) + maxLevelMoney)
+                me.state.countAchievement(imported!"dmangos.world.character.achievements".CriteriaType.questMoney, 0,
+                    money);
+            countTimedQuest(quest);
+        }
         if (quest.daily || dungeonFinder) // (2.4.3: its day, `dailyDay`)
         {
             q.timer = dailyDay(env.unixTime);

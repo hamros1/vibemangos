@@ -2703,6 +2703,8 @@ mixin template CreatureCasting()
 
     /// `CreatureStaticFlags::NO_MELEE_FLEE` (`StaticFlags1`): no melee, and it runs from a player that attacks it.
     enum uint staticFlagNoMeleeFlee = 0x00100000;
+    /// Others of `StaticFlags1`: damage leaves it at 1 health; it never leaves its place; it takes no part in a fight.
+    enum uint staticFlagUnkillable = 0x8, staticFlagSessile = 0x100, staticFlagIgnoreCombat = 0x0200_0000;
 
     /**
      * Entering a fight with `enemy`: a creature that does not melee (`NO_MELEE_FLEE`: a critter) runs from a player's

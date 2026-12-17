@@ -217,6 +217,7 @@ final class Group
     ubyte raidDifficulty;         /// 3.3.5a: its raid difficulty (0 ten players, 1 twenty-five), ditto
     uint dungeonSlot;             /// 3.3.5a: the dungeon the Dungeon Finder made it for (its slot; 0: none)
     ubyte dungeonFlags;           /// ... and how that stands (0x2: done)
+    uint[ulong] queuedIn;         /// ... the queue ticket each member came by (not saved: none known, all strangers)
     /// Each member's frame as its out-of-range members were last told (`updateFramesOutOfRange`).
     private FrameTold[ulong] framesTold;
 
@@ -548,6 +549,16 @@ final class Group
         }
         save();
         sendUpdate();
+    }
+
+    /// 3.3.5a: how many of the group the Dungeon Finder put with `guid`: who did not queue with it.
+    uint strangersTo(ulong guid) const
+    {
+        const own = queuedIn.get(guid, 0);
+        uint n;
+        foreach (ref member; slots)
+            n += member.guid != guid && (!own || queuedIn.get(member.guid, 0) != own);
+        return n;
     }
 
     /// 3.3.5a: dungeon `dungeon` (its id), the one the Dungeon Finder made the group for, is done: saved, and told.

@@ -17,6 +17,7 @@
  */
 module dmangos.world.instances.strand;
 
+import dmangos.world.instances.battlefeats;
 import core.time : Duration, minutes, MonoTime, seconds;
 import std.typecons : Flag, No, Yes;
 
@@ -171,6 +172,7 @@ bool wayOpen(const ref GateState[gateCount] gate, bool south, bool relic) pure n
 final class StrandRules : BattlegroundRules
 {
     Side attackers;
+    bool[2] demolisherLost;         /// whether a side lost one of its demolishers
     Side firstAttackers;
     ubyte round;          /// 0 and 1
     bool resting;         /// between the rounds
@@ -292,8 +294,25 @@ final class StrandRules : BattlegroundRules
         return false;
     }
 
+    static if (isWotlk)
+        override bool achievementHolds(Battleground copy, uint criterion, ulong player)
+        {
+            import std.algorithm.searching : canFind;
+
+            const m = player in copy.members;
+            if (m is null)
+                return false;
+            if (criterion == 7626 || criterion == 7634) // "Not Even a Scratch"
+                return !demolisherLost[m.team];
+            if (criterion == 7636 || criterion == 7740) // "Defense of the Ancients": "without losing any walls"
+                return m.team != attackers && !gate[].canFind(GateState.destroyed);
+            return false;
+        }
+
     override void creatureKilled(Battleground copy, uint entry, ulong killer)
     {
+        if (entry == npcDemolisher)
+            demolisherLost[attackers] = true;
         if (entry == npcDemolisher && killer in copy.members)
             copy.addScore(killer, scoreDemolishers);
     }
@@ -402,6 +421,8 @@ private:
         copy.setWorldState(stateClock, 1);
         showClock(copy);
         sweep(copy, 1.seconds);
+        static if (isWotlk) // (its relic against the clock: "Storm the Beach")
+            battleEvent(copy, attackers == Side.alliance ? 23_748 : 21_702);
         foreach (guid, ref m; copy.members)
             if (m.team == attackers)
                 if (auto who = copy.onlinePlayerOf(guid))
@@ -461,6 +482,9 @@ private:
     {
         times[round] = taken ? (round ? times[0] : roundLength) - left : roundLength;
         copy.setWorldState(stateClock, 0);
+        static if (isWotlk)
+            if (taken)
+                relicTaken(copy, attackers);
         if (taken)
             copy.announce(textRelicTaken[attackers], attackers == Side.alliance
                 ? ChatType.CHAT_MSG_BG_SYSTEM_ALLIANCE : ChatType.CHAT_MSG_BG_SYSTEM_HORDE);

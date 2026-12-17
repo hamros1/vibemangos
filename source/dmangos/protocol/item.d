@@ -393,6 +393,16 @@ Packet debugItemPushResult(ulong player, uint type, uint count, uint unk1, uint 
     return Packet(Opcode.SMSG_ITEM_PUSH_RESULT, w.data);
 }
 
+/// `SMSG_SOCKET_GEMS_RESULT` (3.3.5a): the enchantments in item `item`'s sockets, and its bonus's.
+Packet socketGemsResult(ulong item, const uint[4] enchantments)
+{
+    ByteWriter w;
+    w.put(item);
+    foreach (enchantment; enchantments)
+        w.put(enchantment);
+    return Packet(Opcode.SMSG_SOCKET_GEMS_RESULT, w.data);
+}
+
 /// `CMSG_SOCKET_GEMS` (2.4.3): the item, and the gem for each of its three sockets (0: none put in).
 struct ClientSocketGems
 {

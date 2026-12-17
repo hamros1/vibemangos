@@ -785,6 +785,7 @@ void dealDamage(UnitRef attacker, UnitRef victim, uint damage, const Blow blow)
                 if (owner.kind == UnitKind.player)
                     owner.session.classRules.petStruck(attacker.creature, damage, (blow.kind == BlowKind.melee
                         && blow.melee.outcome == MeleeHitOutcome.crit) || (blow.kind == BlowKind.spell && blow.crit));
+    if (blow.kind == BlowKind.melee && blow.melee.targetState == VictimState.parry) // (it alone hastens its victim's swing)
         final switch (victim.kind)
         {
         case UnitKind.none:
@@ -830,6 +831,9 @@ package(dmangos.world) void reportAuraCombatOutput(UnitRef actor, UnitRef recipi
 
     if (!amount || !recipient || actor.kind != UnitKind.player || !actor.alive)
         return;
+    static if (isWotlk)
+        if (actor.session.state !is null && actor.session.state.achievementProduced !is null)
+            actor.session.state.achievementProduced(healing ? 0 : amount, healing ? amount : 0);
     if (auto auras = actor.auraSet)
         if (auras.has(AuraType.dummy))
             actor.session.scriptHooks.auraCombatOutput(auras.list, recipient.combatGuid, amount, healing);
@@ -887,8 +891,37 @@ private void countKillingBlow(UnitRef attacker, UnitRef victim, uint damage)
         if (victim.kind == UnitKind.player && by.session.dueling.duelingWith(victim.combatGuid))
             return;
         by.session.state.countAchievement(CriteriaType.killingBlows, 0, 1, CountedOn(victim));
+        if (victim.kind == UnitKind.player)
+            countSpecialKill(by, victim);
     }
 }
+
+/// 3.3.5a: player `victim` falls to player `by`: a special kill for it and those of its group near enough to share the
+/// kill, while the victim's flag and its other auras are still on.
+static if (isWotlk)
+    private void countSpecialKill(UnitRef by, UnitRef victim)
+    {
+        import dmangos.world.character.achievements : CountedOn, CriteriaType;
+        import dmangos.world.character.experience : groupXpDistance;
+
+        auto map = victim.map;
+        auto client = map is null || map.world is null ? null : by.session.env.clientData;
+        if (client is null
+            || client.teamForRace(by.session.state.race) == client.teamForRace(victim.session.state.race))
+            return;
+        const group = map.world.groupIdOf(by.combatGuid);
+        const at = victim.session.state.position;
+        foreach (who; map.playersNow())
+        {
+            const guid = who.state.guid;
+            if (guid != by.combatGuid && (!group || map.world.groupIdOf(guid) != group
+                    || who.state.position.distanceSq(at) > groupXpDistance ^^ 2))
+                continue;
+            auto unit = map.unit(guid);
+            if (unit && unit.kind == UnitKind.player && unit.alive)
+                unit.session.state.countAchievement(CriteriaType.specialKill, 0, 1, CountedOn(victim));
+        }
+    }
 
 /**
  * A flagged player's pet attacked (its PvP unit flag, its owner's): the player behind `attacker` (itself, or a pet's
@@ -971,10 +1004,10 @@ private void creatureDamaged(UnitRef attacker, UnitRef victim, uint damage, cons
                 const school = blow.school;
                 threat *= p.auras.multiplier(AuraType.modCriticalThreat, (int mask) => (mask & (1 << school)) != 0);
             }
-        creature.ai.damageTaken(attacker, damage, threat * blow.threat);
+        creature.ai.damageTaken(attacker, damage, threat * blow.threat, direct: blow.kind != BlowKind.periodic);
     }
     else if (blow.remotePlayer && creature.ai !is null)
-        creature.ai.remoteDamageTaken(blow.remotePlayer, damage, blow.threat);
+        creature.ai.remoteDamageTaken(blow.remotePlayer, damage, blow.threat, direct: blow.kind != BlowKind.periodic);
     map.wake(creature.guid);
     if (creature.ai !is null) // (its scripted auras that proc on being struck: an illusion's Illusion Passive)
         creature.ai.struckProcs(attacker, takenProcFlags(blow));

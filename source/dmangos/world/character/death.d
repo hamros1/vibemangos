@@ -23,7 +23,7 @@ import std.typecons : Flag, No, Yes;
 import dmangos.world.data.clientdata : ClientData, Team, WorldSafeLocsEntry;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.data.worlddata : graveyardLinkKey, WorldData;
-import dmangos.clientversion : isTbc;
+import dmangos.clientversion : isTbc, isWotlk;
 import dmangos.world.character : tellDrunkenState;
 import dmangos.protocol.death : corpseQuery, deathReleaseLocation, noCorpse, playerSkinned, resurrectRequest;
 import dmangos.protocol.item : durabilityDamageDeath;
@@ -292,6 +292,8 @@ package(dmangos.world):
             me.durability.lossAll(0.10, No.inventory);
             me.deliver(durabilityDamageDeath());
         }
+        static if (isWotlk)
+            me.state.markAchievement(imported!"dmangos.world.character.achievements".AchievementMark.died);
         me.state.values.setHealth(0u);
         me.state.deathState = DeathState.corpse;
         me.gmActions.sendMovementOrder(MoveOrder.root);

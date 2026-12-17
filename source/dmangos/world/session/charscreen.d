@@ -692,6 +692,9 @@ mixin template CharacterLogin()
             talents.sendTalentsInfo(); // 3.3.5a's talent frame takes its ranks only from it
             achievements.load();
             state.achievementCounted = &achievements.counted;
+            state.achievementMarked = &achievements.marked;
+            state.achievementProduced = &achievements.produced;
+            state.achievementDaily = &achievements.dailyDone;
             {
                 import dmangos.protocol.achievement : allAchievementData, CriterionProgress, EarnedAchievement;
 
