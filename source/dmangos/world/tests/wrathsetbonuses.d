@@ -11,9 +11,9 @@ static if (isWotlk):
 import std.algorithm.searching : canFind;
 import std.conv : text;
 
-import dmangos.scripting : seconds;
+import dmangos.scripting : msecs, seconds;
 import dmangos.world.character.inventory : itemPos, ItemPosCount;
-import dmangos.world.core.defines : inventorySlotBag0, Power;
+import dmangos.world.core.defines : inventorySlotBag0, Power, runicPower;
 import dmangos.world.creatures.creature : Creature;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.spells.aurahandlers : ProcFlag;
@@ -317,4 +317,190 @@ unittest
     dealDamage(cloister.map.unit(foe.guid), cloister.map.unit(fiend.guid), fiend.values.maxHealth, Blow.spell());
     assert(cloister.hero.values.power(Power.mana) >= 100 + cloister.hero.values.maxPower(Power.mana) / 25,
         text(cloister.hero.values.power(Power.mana)));
+}
+
+private auto charactersOf(Scene scene) { return scene.heroes[0].session.character; }
+
+private auto castByHand(Scene scene, uint spell, ulong target)
+{
+    import dmangos.world.spells.casting : SpellTargets, TargetFlags;
+    import std.typecons : No;
+
+    return charactersOf(scene).spells.castSpell(scene.w.context.worldData.spells.spell(spell),
+        SpellTargets(mask: TargetFlags.unit, unit: target), No.triggered, 0);
+}
+
+/// Corpse Explosion needs a corpse; Death Coil takes its relic's share.
+unittest
+{
+    if (!haveRealData())
+        return;
+    import dmangos.world.spells.casting : SpellCastResult;
+
+    enum uint explosion = 51_328, blast = 50_444, relic = 64_962, coil = 49_895;
+    auto scene = sceneOf(deathKnight);
+    auto prey = preyOf(scene);
+    scene.hero.values.setPower(cast(Power) runicPower, 1000);
+    const refused = scene.castByHand(explosion, prey.guid);
+    assert(refused == SpellCastResult.badTargets, text(refused));
+    auto corpse = scene.summon(koboldVermin, Position(arena.x + 4, arena.y, arena.z));
+    scene.map.unit(corpse.guid).creature.takeDamage(corpse.values.health);
+    scene.map.creatureDeath(corpse);
+    const went = scene.castByHand(explosion, prey.guid);
+    assert(went == SpellCastResult.ok, text(went));
+    assert(scene.runUntil(() => scene.castCount(blast, scene.hero.guid) > 0, 2.seconds), scene.seen());
+
+    uint struck()
+    {
+        const before = prey.values.health;
+        uint most;
+        foreach (_; 0 .. 12)
+        {
+            const was = prey.values.health;
+            scene.castTriggered(0, coil, prey.guid);
+            scene.run(1.seconds);
+            if (was - prey.values.health > most)
+                most = was - prey.values.health;
+        }
+        return most;
+    }
+    const plain = struck();
+    scene.putOn(relic);
+    assert(struck() > plain + 250, text(plain));
+}
+
+/// Demonic Aegis on a Fel Armor: 2.6% of all health each tick, not 2%; Demonic Knowledge follows the demon's stats.
+unittest
+{
+    if (!haveRealData())
+        return;
+    import dmangos.world.core.defines : Stat;
+
+    enum uint aegis = 30_145, felArmor = 47_893;
+    auto scene = sceneOf(warlock);
+    scene.godlike = false;
+    scene.putOn(aegis, felArmor);
+    auto aura = scene.hero.auras.find(felArmor);
+    assert(aura.amount[1] == 2, text(aura.amount));
+    scene.hero.values.setHealth(1);
+    scene.run(5500.msecs);
+    const most = scene.hero.values.maxHealth, healed = scene.hero.values.health - 1;
+    assert(healed >= most * 26 / 1000 - 1, text(healed, " of ", most));
+
+    enum uint knowledge = 35_693, fromDemon = 35_696, imp = 688, fortitude = 48_161;
+    auto me = charactersOf(scene);
+    me.spellbook.learn(knowledge);
+    if (scene.hero.auras.find(knowledge) is null)
+        scene.castTriggered(0, knowledge, scene.hero.guid);
+    scene.castTriggered(0, imp, scene.hero.guid);
+    scene.run(3.seconds);
+    auto pet = me.pets.ownPet;
+    assert(pet !is null, scene.seen());
+    assert(pet.auras.find(fromDemon) !is null, text(scene.hero.auras.find(knowledge) !is null, " ", me.state.knowsSpell(knowledge),
+        scene.seen()));
+    int share() { return (pet.values.stat(Stat.stamina) + pet.values.stat(Stat.intellect)) * 12 / 100; }
+    assert(pet.auras.find(fromDemon).amount[0] == share(), text(pet.auras.find(fromDemon).amount[0], " ", share()));
+    const before = share();
+    scene.castTriggered(0, fortitude, pet.guid);
+    scene.run(2.seconds);
+    assert(share() > before);
+    assert(pet.auras.find(fromDemon).amount[0] == share(), text(pet.auras.find(fromDemon).amount[0], " ", share()));
+}
+
+/// An alchemist's elixir: two hours and more of it, if it can make it.
+unittest
+{
+    if (!haveRealData())
+        return;
+    enum uint mixology = 53_042, frostWyrm = 53_755, maker = 53_901;
+    auto scene = sceneOf(mage);
+    scene.putOn(mixology, frostWyrm);
+    assert(scene.hero.auras.find(frostWyrm).amount[0] == 125);
+    scene.takeOff(frostWyrm);
+    charactersOf(scene).spellbook.learn(maker);
+    scene.putOn(frostWyrm);
+    const aura = scene.hero.auras.find(frostWyrm);
+    assert(aura.amount[0] == 172 && aura.maxDuration == 7_200_000, text(aura.amount, " ", aura.maxDuration));
+}
+
+/// The rank a low level gets of a helpful spell.
+unittest
+{
+    if (!haveRealData())
+        return;
+    import dmangos.world.spells.auraapplication : rankForLevel;
+
+    enum uint fortitude = 25_389, firstRank = 1243, secondRank = 1244;
+    auto scene = sceneOf(priest);
+    auto spells = scene.w.context.worldData.spells;
+    const best = spells.spell(fortitude);
+    assert(rankForLevel(spells, best, 80).id == fortitude && rankForLevel(spells, best, best.spellLevel - 10).id == fortitude);
+    assert(rankForLevel(spells, best, 1).id == firstRank && rankForLevel(spells, best, 2).id == secondRank);
+}
+
+/// The Argussian Compass takes 68 of each blow; a healing critical quickens the next Healing Wave; the witch doctor's charm.
+unittest
+{
+    if (!haveRealData())
+        return;
+    import dmangos.world.spells.casting : castTime;
+
+    enum uint compass = 39_228, raiment = 37_227, trance = 39_950, healingWave = 49_273, charm = 43_820,
+        replenishment = 43_821;
+    auto scene = sceneOf(shaman);
+    scene.putOn(compass);
+    uint blow = 1000;
+    assert(scene.heroUnit().absorb(0, blow) == 68 && blow == 932, text(blow));
+    blow = 1000;
+    assert(scene.heroUnit().absorb(0, blow) == 68, "each attack");
+
+    scene.putOn(raiment);
+    scene.proc(ProcFlag.dealHelpfulSpell, null, healingWave);
+    assert(scene.hero.auras.find(trance) is null, "without a critical heal");
+    scene.proc(ProcFlag.dealHelpfulSpell, null, healingWave, 1000, ProcEx.criticalHit);
+    assert(scene.hero.auras.find(trance) !is null, scene.seen());
+
+    scene.putOn(charm);
+    foreach (_; 0 .. 600)
+        scene.proc(ProcFlag.dealHelpfulSpell, null, healingWave);
+    const aura = scene.hero.auras.find(replenishment);
+    assert(aura !is null && aura.amount[0] >= cast(int) scene.hero.values.baseHealth / 10, scene.seen());
+}
+
+/// Fresh hops: the mount is the holiday's, the rider's own side's.
+unittest
+{
+    if (!haveRealData())
+        return;
+    enum uint hops = 66_052, goblin = 66_051, horse = 23_229, swiftRam = 43_900, greatKodo = 49_379;
+    foreach (pair; [[hops, swiftRam], [goblin, greatKodo]])
+    {
+        auto scene = sceneOf(warrior);
+        scene.putOn(pair[0]);
+        scene.castTriggered(0, horse, scene.hero.guid);
+        scene.run(6.seconds);
+        assert(scene.hero.auras.find(pair[1]) !is null, text(pair, scene.seen()));
+        assert(scene.hero.auras.find(horse) is null);
+    }
+}
+
+/// A spell for a creature that is not there fails before it costs anything.
+unittest
+{
+    if (!haveRealData())
+        return;
+    import dmangos.world.spells.ids : ImplicitTarget;
+    import dmangos.world.spells.scripttargets : namedCreatureRange;
+
+    auto scene = sceneOf(warrior);
+    auto me = charactersOf(scene);
+    auto data = scene.w.context.worldData;
+    size_t asked;
+    foreach (id; data.spells.byId.byKey)
+    {
+        const spell = data.spells.spell(id);
+        if (spell.implicitTargetA[0] == ImplicitTarget.unitScriptNearCaster && me.spells.targeting.namedIsMissing(spell))
+            ++asked;
+    }
+    assert(asked > 50, text(asked, " spells have a creature to look for"));
 }
