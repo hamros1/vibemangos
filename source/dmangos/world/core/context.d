@@ -2941,8 +2941,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
         links.linkFollowers();
         dbScripts.scriptedGameObjectsDue();
         deadCreatures.respawnDue(now);
-        if (cluster.forwardGroup is null) // by one node
-            postOffice.update(now);
+        postOffice.update(now, cluster.forwardGroup is null ? Yes.settles : No.settles);
     }
 
     private bool[ulong] updatedPlayers; // the players the maps phase has updated this tick

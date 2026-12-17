@@ -23,7 +23,11 @@ import dmangos.world.core.money : Copper;
 import dmangos.world.character.inventory : Item, ItemChange, ItemRecord, ItemState;
 import dmangos.world.data.database : AuctionSettlement, InventorySettlement;
 import dmangos.world.social.auctionhouse : AuctionRecord;
-import dmangos.clientversion : isWotlk;
+import dmangos.world.core.defines : ItemClass;
+import dmangos.world.data.worlddata : ItemTemplate;
+import dmangos.clientversion : isTbc, isWotlk;
+static if (isTbc)
+    import dmangos.protocol.auction : AuctionColumn, AuctionSort;
 import dmangos.protocol.auction : AuctionList, auctionCommandResult, auctionHello, auctionListResult, auctionPendingSales,
     ownerNotification, removedNotification;
 import dmangos.world.social.group : GroupDirectory;
@@ -266,7 +270,7 @@ final class Auctioneer
             return sendAuctionResult(0, AuctionAction.bidPlaced, AuctionError.bidOwn);
         if (price <= a.bid)
             return sendAuctionResult(a.id, AuctionAction.bidPlaced, AuctionError.higherBid, 0, &a);
-        if ((price < a.buyout || a.buyout == 0) && price < a.bid + a.outBid)
+        if ((price < a.buyout || a.buyout == 0) && price < ulong(a.bid) + a.outBid)
             return sendAuctionResult(a.id, AuctionAction.bidPlaced, AuctionError.bidIncrement);
         if (price < a.startBid)
             return;
@@ -302,7 +306,7 @@ final class Auctioneer
         }
         sendAuctionResult(a.id, AuctionAction.bidPlaced, AuctionError.ok, 0, &after);
         if (outbid)
-            postOffice.outbidRefundCommitted(a);
+            postOffice.outbidRefundCommitted(a.bidder, after);
         if (buyout)
         {
             postOffice.auctionSoldCommitted(after);
@@ -462,15 +466,107 @@ final class Auctioneer
                 continue;
             if (quality != any && proto.details.quality < quality)
                 continue;
-            if (levelMin && (proto.requiredLevel < levelMin || (levelMax && proto.requiredLevel > levelMax)))
+            if ((levelMin && proto.requiredLevel < levelMin) || (levelMax && proto.requiredLevel > levelMax))
                 continue;
-            if (usable && !me.canUseItem(a.itemEntry))
+            if (usable && (!me.canUseItem(a.itemEntry) || knowsRecipe(*proto)))
                 continue;
             if (name.length && !proto.details.name.toLower.canFind(name))
                 continue;
             found ~= a;
         }
+        static if (isTbc)
+            sortAuctions(found, request.sort);
         sendAuctionList(AuctionList.search, found, listFrom);
+    }
+
+    /// Whether the player knows what recipe `proto` teaches already (not "usable": there is nothing to learn).
+    private bool knowsRecipe(const ref ItemTemplate proto)
+    {
+        import dmangos.world.spells.ids : SpellEffect;
+
+        enum uint triggerLearnt = 6; // the item's spell is the one its "Learning" spell (483) teaches, from 2.0 on
+        if (proto.itemClass != ItemClass.recipe)
+            return false;
+        foreach (ref of; proto.details.spells)
+        {
+            if (of.id && of.trigger == triggerLearnt)
+                return me.state.hasSpell(of.id);
+            if (const spell = env.worldData.spells.spell(of.id))
+                foreach (i, effect; spell.effect)
+                    if (effect == SpellEffect.learnSpell && spell.triggerSpell[i])
+                        return me.state.hasSpell(spell.triggerSpell[i]);
+        }
+        return false;
+    }
+
+    static if (isTbc)
+    /// Puts what a search found into the order of the client's columns, the first the most weighty.
+    private void sortAuctions(AuctionRecord[] found, const(AuctionSort)[] columns)
+    {
+        import std.algorithm.comparison : cmp;
+        import std.algorithm.sorting : sort;
+        import std.algorithm.mutation : SwapStrategy;
+
+        string[uint] sellers;
+        foreach (ref column; columns)
+            if (column.by == AuctionColumn.seller)
+                foreach (ref a; found)
+                    if (a.owner !in sellers)
+                    {
+                        const named = env.worldDatabase.nameInfo(a.owner);
+                        sellers[a.owner] = named.isNull ? null : named.get.name;
+                    }
+        int compare(const ref AuctionRecord a, const ref AuctionRecord b)
+        {
+            foreach (ref column; columns)
+                if (const way = column.by == AuctionColumn.seller ? cmp(sellers[a.owner], sellers[b.owner])
+                        : compareAuctions(column.by, a, b, *(a.itemEntry in env.worldData.items),
+                            *(b.itemEntry in env.worldData.items), me.state.lowGuid))
+                    return column.reversed ? -way : way;
+            return 0;
+        }
+        if (columns.length)
+            found.sort!((ref a, ref b) => compare(a, b) < 0, SwapStrategy.stable);
+    }
+}
+
+static if (isTbc)
+/**
+ * How `a` (an item `itemA`) and `b` stand to each other in column `by` of `viewer`'s search: below 0 if `a` comes first,
+ * 0 if they are equal there. The client's own order of a page (baaronz/decomp, `CheckSortCriteria`): best quality first, the
+ * viewer's own bids first, no level counting as level 1, names without case.
+ */
+private int compareAuctions(AuctionColumn by, const ref AuctionRecord a, const ref AuctionRecord b,
+    const ref ItemTemplate itemA, const ref ItemTemplate itemB, uint viewer)
+{
+    import std.algorithm.comparison : max;
+    import std.uni : icmp;
+
+    static int order(T)(T x, T y)
+    {
+        return (x > y) - (x < y);
+    }
+
+    uint status(const ref AuctionRecord of)
+    {
+        return !of.bidder ? 0 : of.bidder == viewer ? 2 : 1;
+    }
+
+    switch (by)
+    {
+    case AuctionColumn.level: return order(max(itemA.requiredLevel, 1), max(itemB.requiredLevel, 1));
+    case AuctionColumn.quality: return order(itemB.details.quality, itemA.details.quality);
+    case AuctionColumn.buyoutThenBid:
+        const byBuyout = order(a.buyoutOrPrice, b.buyoutOrPrice);
+        return byBuyout ? byBuyout : order(a.price, b.price);
+    case AuctionColumn.duration: return order(a.expireTime, b.expireTime);
+    case AuctionColumn.status: return order(status(b), status(a));
+    case AuctionColumn.name: return icmp(itemA.details.name, itemB.details.name);
+    case AuctionColumn.minimumBidBuyout: return order(a.buyoutOrPrice, b.buyoutOrPrice);
+    case AuctionColumn.bid: return order(a.price, b.price);
+    case AuctionColumn.quantity: return order(a.itemCount, b.itemCount);
+    case AuctionColumn.buyout: return order(a.buyout, b.buyout);
+    default: return 0;
     }
 }
 
@@ -618,6 +714,9 @@ unittest
     foreach (_; 0 .. 4)
         search.put(uint.max);
     search.put(ubyte(0));
+    static if (isTbc)
+        foreach (ubyte field; [0, 1, 8, 1]) // not the whole house; one column, the bids', the highest first
+            search.put(field);
     jaina.read();
     jaina.write(Opcode.CMSG_AUCTION_LIST_ITEMS, search.data);
     auto got = jaina.read();
