@@ -1663,11 +1663,12 @@ final class Pets
             unsummon(PetSlot.current);
     }
 
-    /// The player jumped to `at` on its map: its pet, its guardians and its companion come along. (Its totems stay where
-    /// they are, and the elementals with them.)
+    /// The player jumped to `at` on its map: its pet, its companion and the guardians that follow it come along. (One told
+    /// to stay does, as a Goblin Land Mine, and so do totems and the elementals by them.)
     package(dmangos.world) void onNearTeleport(Position at)
     {
         import dmangos.scripting.api : Location;
+        import dmangos.world.creatures.motion : FollowMovement;
 
         if (pet_ !is null && pet_.alive)
         {
@@ -1676,12 +1677,11 @@ final class Pets
                 unsummon(PetSlot.current);
             onArrival();
         }
-        auto followers = me.guardians.ownGuardians();
-        if (auto critter = cast(Creature) me.map.findObject(me.spells.companion))
-            followers ~= critter;
-        foreach (follower; followers)
-            if (!me.guardians.elementalsTotem(follower.template_.entry) && follower.ai !is null && !follower.ai.inCombat)
-                follower.ai.hostTeleport(Location(at.x, at.y, at.z, at.orientation));
+        auto critter = cast(Creature) me.map.findObject(me.spells.companion);
+        foreach (follower; me.guardians.ownGuardians() ~ (critter is null ? null : [critter]))
+            if (const following = cast(FollowMovement) follower.generator)
+                if (following.leader == me.state.guid && follower.ai !is null && !follower.ai.inCombat)
+                    follower.ai.hostTeleport(Location(at.x, at.y, at.z, at.orientation));
     }
 
     package(dmangos.world) PetPossessionHandoff prepareHandoff(bool sameMap)

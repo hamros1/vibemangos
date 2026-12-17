@@ -69,7 +69,7 @@ private void horsemanFight(WorldData d, ClientData c)
     assert(rider.has(42_548) && !rider.has(42_403), "his second stage, horsed");
     assert(rider.values.health == rider.values.maxHealth, format!"the head heals him: %s of %s, Heal Body cast %s"(
         rider.values.health, rider.values.maxHealth, p.sawCast(43_306)));
-    p.waitUntil(() => p.sawCast(45_342), 30, "Conflagration");
+    p.waitUntil(() => p.sawCast(42_380), 30, "Conflagration");
 
     // Thrown again: Horseman's Whirlwind; the head below a third: his third stage, the pumpkins.
     throwAndStrike(p, rider, 30, "second");
