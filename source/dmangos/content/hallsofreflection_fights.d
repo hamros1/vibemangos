@@ -6,6 +6,7 @@ import dmangos.scripting;
 
 static if (isWotlk)
 {
+    private enum uint phantom = 38_567; // a mage's hallucination
     private enum uint suffering = 72_368, sufferingHeroic = 72_369;
     private enum uint scourge = 38_173, priest = 38_175, mage = 38_172, rifleman = 38_176;
     private enum uint ghoul = 36_940, witch = 36_941, reflection = 37_068;
@@ -139,7 +140,7 @@ static if (isWotlk)
     }
 
     @creature("npc_wrath_spectral_footman", "npc_wrath_tortured_rifleman", "npc_wrath_phantom_mage",
-        "npc_wrath_ghostly_priest", "npc_wrath_shadowy_mercenary")
+        "npc_wrath_ghostly_priest", "npc_wrath_shadowy_mercenary", "npc_wrath_phantom_hallucination")
     struct RestlessSpirit
     {
         enum Step : ubyte { strike, special, defense, finishing }
@@ -154,6 +155,10 @@ static if (isWotlk)
             case scourge: role = 0; break;
             case rifleman: role = 1; break;
             case mage: role = 2; break;
+            case phantom:
+                role = 2;
+                mirrored = true;
+                break;
             case priest: role = 3; break;
             default: role = 4; break;
             }
@@ -163,6 +168,12 @@ static if (isWotlk)
             steps.every(Step.special, 7.seconds, 11.seconds);
             steps.every(Step.defense, 9.seconds, 14.seconds);
             steps.every(Step.finishing, 13.seconds, 17.seconds);
+        }
+
+        void on(ref CreatureContext me, const ref Died e)
+        {
+            if (me.self.entry == phantom)
+                me.castSelf(72_344, triggered: true); // it bursts
         }
 
         private void mend(ref CreatureContext me)
@@ -208,7 +219,7 @@ static if (isWotlk)
                 }
                 else if (role)
                 {
-                    enum uint[5] finisher = [0, 72_268, 72_121, 72_321, 72_333];
+                    enum uint[5] finisher = [0, 72_268, 72_171, 72_321, 72_333];
                     if (const target = me.selectTarget(Pick.random, PickFilter.player))
                         me.castSpell(finisher[role], target);
                 }
@@ -244,7 +255,8 @@ static if (isWotlk)
             {
             case Step.shield:
                 if (const target = me.selectTarget(Pick.farthest, PickFilter.player | PickFilter.notInMelee))
-                    me.castSpell(69_222, target);
+                    if (me.castSpell(69_222, target) == ActionResult.ok)
+                        me.castSelf(69_241, triggered: true); // (without it till it comes back)
                 break;
             case Step.spikes:
                 if (const target = me.selectTarget(Pick.random, PickFilter.player))

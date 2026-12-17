@@ -6,6 +6,8 @@ import dmangos.scripting;
 
 static if (isWotlk)
 {
+    import dmangos.content.northrend_feats : Feats;
+
     package enum uint bronjahm = 36_497, devourer = 36_502;
     private enum uint sylvanas = 37_596, jaina = 37_597, kalira = 37_583, loralen = 37_779;
     private enum uint elandra = 37_774, koreln = 37_582;
@@ -25,6 +27,10 @@ static if (isWotlk)
     @instance("wrath_the_forge_of_souls")
     struct ForgeOfSouls
     {
+        @transient Feats feats;
+
+        void on(ref InstanceContext copy, const ref InstanceCondition e) { feats.judge(copy, e); }
+
         ubyte faction;
         bool briefed, won;
         @transient bool introduced, assembled;
@@ -96,6 +102,8 @@ static if (isWotlk)
 
         void on(ref InstanceContext copy, const ref Signal e)
         {
+            if (feats.heard(copy, e))
+                return;
             if (e.id != begin || briefed || e.from.entry != (faction == 2 ? sylvanas : jaina))
                 return;
             briefed = true;

@@ -6,6 +6,8 @@ import dmangos.scripting;
 
 static if (isWotlk)
 {
+    import dmangos.content.northrend_feats : Feats;
+
     package enum uint telestra = 26_731, anomalus = 26_763, ormorok = 26_794, keristrasza = 26_723;
     private enum uint stoutbeard = 26_796, kolurg = 26_798, prison = 47_854;
     private enum uint[3] spheres = [188_526, 188_527, 188_528];
@@ -15,6 +17,10 @@ static if (isWotlk)
     @instance("wrath_the_nexus")
     struct Nexus
     {
+        @transient Feats feats;
+
+        void on(ref InstanceContext copy, const ref InstanceCondition e) { feats.judge(copy, e); }
+
         ubyte guards, activated;
         bool commanderChosen, chooseKolurg;
         @transient EntityRef frozenDragon, commander;
@@ -115,6 +121,8 @@ static if (isWotlk)
 
         void on(ref InstanceContext copy, const ref Signal e)
         {
+            if (feats.heard(copy, e))
+                return;
             if (e.id != openSphere)
                 return;
             foreach (i, orb; orbs)

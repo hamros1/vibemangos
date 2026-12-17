@@ -6,6 +6,8 @@ import dmangos.scripting;
 
 static if (isWotlk)
 {
+    import dmangos.content.northrend_feats : Feats;
+
     package enum uint eadric = 35_119, paletress = 34_928, knight = 35_451, jaeren = 35_004, arelas = 35_005;
     package enum Tag standings = tag!"trial_of_the_champion.standings", yieldMatch = tag!"trial_of_the_champion.yield";
     package enum Tag enterRing = tag!"trial_of_the_champion.enter";
@@ -52,9 +54,17 @@ static if (isWotlk)
 
     private enum Round : ubyte { ready, escorts, mounted, foot, guards, contestant, arrival, blackKnight }
 
+    /// What tells the achievements of each victory (not in the client's Spell.dbc).
+    private enum uint championsCredit = 68_572, paletressCredit = 68_574, eadricCredit = 68_575, knightCredit = 68_663;
+    package enum Tag creditFor = tag!"trial_of_the_champion.credit";
+
     @instance("wrath_trial_of_the_champion")
     struct TrialOfChampion
     {
+        @transient Feats feats;
+
+        void on(ref InstanceContext copy, const ref InstanceCondition e) { feats.judge(copy, e); }
+
         enum Step : ubyte { next, watch, speak, challenge, farewell }
         ubyte victories, faction, argentChoice;
         ubyte[3] lineup;
@@ -149,6 +159,8 @@ static if (isWotlk)
 
         void on(ref InstanceContext copy, const ref Signal e)
         {
+            if (feats.heard(copy, e))
+                return;
             if (e.id == startMatch && e.from == herald && round == Round.ready && !(victories & 4))
             {
                 joust = 0;
@@ -163,6 +175,8 @@ static if (isWotlk)
                 sequence.after(Step.next, round == Round.escorts ? 7.seconds : 3.seconds);
                 sequence.every(Step.watch, 3.seconds);
             }
+            else if (e.id == creditFor)
+                copy.creditSpell(e.value, e.from);
             else if (e.id == yieldMatch && round == Round.contestant && e.from == opponent)
                 complete(copy, 1);
         }
@@ -366,6 +380,9 @@ static if (isWotlk)
             victories |= cast(ubyte)(1u << segment);
             sequence.clear();
             copy.completeEncounter(segment);
+            copy.creditSpell(segment == 0 ? championsCredit : segment == 2 ? knightCredit
+                : argentChoice == 1 ? eadricCredit : paletressCredit, opponent);
+            copy.bindPlayers();
             if (segment < 2)
             {
                 const cache = chests[segment == 0 ? 0 : argentChoice][copy.difficulty & 1];
@@ -374,7 +391,6 @@ static if (isWotlk)
             }
             else
             {
-                copy.bindPlayers();
                 announce(copy, 35_796); // "My congratulations, champions. ..."
                 sequence.after(Step.farewell, 9.seconds);
             }

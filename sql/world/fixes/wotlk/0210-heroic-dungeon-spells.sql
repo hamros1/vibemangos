@@ -1,0 +1,26 @@
+-- Northrend's heroic dungeons: the spells whose heroic version the client's SpellDifficulty.dbc does not name (the same
+-- spell by name and effects in Spell.dbc, with the larger amounts or the heroic spell they set off). Without these rows
+-- a heroic dungeon's creature casts the normal one. Safe to run twice.
+REPLACE INTO spell_difficulty (spell_id, larger_spell_id) VALUES
+    (43650, 59577), -- Debilitate (Dalronn the Controller)
+    (48698, 59081), -- Lightning Bolt (Dragonflayer Seer)
+    (48699, 59082), -- Chain Lightning (ditto)
+    (48700, 59083), -- Healing Wave (ditto)
+    (56785, 59228), -- Volatile Infection (Scourge Hulk)
+    (50785, 59372), -- Energize Cores (Varos Cloudstrider)
+    (51054, 59371), -- Amplify Magic (ditto)
+    (50804, 59381), -- Arcane Barrage (Ley-Guardian Eregos)
+    (51153, 59382), -- Arcane Volley (ditto)
+    (53317, 59343), -- Rend (Anub'ar Champion)
+    (53394, 59344), -- Pummel (ditto)
+    (53318, 59346), -- Smash (Anub'ar Crusher)
+    (53322, 59347), -- Crushing Webs (Anub'ar Crypt Fiend)
+    (53330, 59348), -- Infected Wound (ditto)
+    (53333, 59357), -- Shadow Bolt (Anub'ar Necromancer)
+    (57731, 59421), -- Web Grab (Hadronox)
+    (53467, 59430), -- Leeching Swarm (Anub'arak)
+    (53602, 59349), -- Dart (Anub'ar Darter)
+    (53618, 59350), -- Sunder Armor (Anub'ar Guardian)
+    (53617, 59359), -- Poison Bolt (Anub'ar Venomancer)
+    (53616, 59360), -- Poison Bolt Volley (ditto)
+    (54715, 59454); -- Mortal Strikes (Drakkari Colossus)

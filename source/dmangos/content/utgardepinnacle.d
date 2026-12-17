@@ -6,6 +6,8 @@ import dmangos.scripting;
 
 static if (isWotlk)
 {
+    import dmangos.content.northrend_feats : Feats;
+
     package enum uint svala = 26_668, palehoof = 26_687, skadi = 26_693, ymiron = 26_861;
     package enum uint image = 29_280, frozen = 16_245, generator = 188_593, harpoon = 37_372;
     package enum uint[4] beasts = [26_683, 26_684, 26_685, 26_686];
@@ -26,6 +28,10 @@ static if (isWotlk)
     @instance("wrath_utgarde_pinnacle")
     struct Pinnacle
     {
+        @transient Feats feats;
+
+        void on(ref InstanceContext copy, const ref InstanceCondition e) { feats.judge(copy, e); }
+
         enum Step : ubyte { releaseBeast, watch }
         ubyte defeated;
         @transient EntityRef frozenKeeper, skadiBoss, sphereObject, mirrorObject, skyDoor, kingDoor;
@@ -99,6 +105,8 @@ static if (isWotlk)
 
         void on(ref InstanceContext copy, const ref Signal e)
         {
+            if (feats.heard(copy, e))
+                return;
             if (e.id == beginSvala && e.from.entry == 29_281 && !procession && !(defeated & 1))
             {
                 procession = true;
@@ -238,6 +246,7 @@ static if (isWotlk)
         {
             defeated |= cast(ubyte)(1u << bit);
             copy.completeEncounter(bit);
+            copy.bindPlayers();
         }
 
         void on(ref InstanceContext copy, const ref Asked e)

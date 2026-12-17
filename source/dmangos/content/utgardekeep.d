@@ -7,9 +7,12 @@ import dmangos.scripting.encounter : between;
 
 static if (isWotlk)
 {
+    import dmangos.content.northrend_feats : featHolds, featLost, Feats;
+
     private enum uint keleseth = 23_953, ingvar = 23_954, risen = 23_980, tomb = 23_965, skeleton = 23_970;
     private enum uint skarvald = 24_200, dalronn = 24_201, skarvaldGhost = 27_390, dalronnGhost = 27_389;
     private enum uint annhylde = 24_068;
+    private enum uint boneArmor = 59_386;
     private enum uint frostPrison = 42_672, prisonChannel = 48_400;
     private enum Tag prisoner = tag!"utgarde.tomb_player", engagePair = tag!"utgarde.linked_pull";
     private enum Tag partnerLethal = tag!"utgarde.linked_first_lethal";
@@ -21,7 +24,7 @@ static if (isWotlk)
     immutable SpellRule[] spellRules = [
         SpellRule(42_708, pulsesOnCreature: true), SpellRule(42_729, pulsesOnCreature: true),
         SpellRule(42_750, pulsesOnCreature: true),
-        SpellRule(42_857, explicitTargetEffects: 1),
+        SpellRule(42_857, explicitTargetEffects: 1), SpellRule(boneArmor, explicitTargetEffects: 1),
         SpellRule(prisonChannel, explicitTargetEffects: 0b11),
     ];
 
@@ -36,6 +39,10 @@ static if (isWotlk)
     @instance("wrath_utgarde_keep")
     struct Keep
     {
+        @transient Feats feats;
+
+        void on(ref InstanceContext copy, const ref InstanceCondition e) { feats.judge(copy, e); }
+
         private ubyte completed;
         @transient EntityRef prince, firstChampion, secondChampion, plunderer, firstFallen, ghost;
 
@@ -57,6 +64,8 @@ static if (isWotlk)
 
         void on(ref InstanceContext copy, const ref Signal e)
         {
+            if (feats.heard(copy, e))
+                return;
             if (e.id == resetIngvar && e.from.entry == risen && plunderer)
             {
                 copy.signal(plunderer, resetIngvar);
@@ -173,7 +182,13 @@ static if (isWotlk)
         void on(ref CreatureContext me, Step step)
         {
             if (step == Step.weaken)
-                me.castSpell((me.askDungeon(mode) & 1) ? 59_397 : 42_702);
+            {
+                const heroic = (me.askDungeon(mode) & 1) != 0;
+                me.castSpell(heroic ? 59_397 : 42_702);
+                if (heroic && me.random(2))
+                    if (const master = me.creatureNearby(keleseth, 30))
+                        me.castSpell(boneArmor, master, triggered: true);
+            }
             else
             {
                 fallen = false;
@@ -194,6 +209,7 @@ static if (isWotlk)
     @creature("npc_wrath_prince_keleseth")
     struct Prince
     {
+        enum uint onTheRocks = 7231; // the criterion: no frost tomb shattered
         enum Step : ubyte { bolt, tomb, skeletons }
         Schedule!Step steps;
         EntityRef[] servants;
@@ -201,9 +217,10 @@ static if (isWotlk)
         void on(ref CreatureContext me, const ref EnteredCombat e)
         {
             me.zoneCombat();
+            me.signalDungeon(featHolds, onTheRocks);
             steps.every(Step.bolt, 4.seconds, 7.seconds);
             steps.every(Step.tomb, 14.seconds, 23.seconds);
-            steps.every(Step.skeletons, 8.seconds, 42.seconds);
+            steps.after(Step.skeletons, 5.seconds); // once: they rise again by themselves
         }
 
         void on(ref CreatureContext me, Step step)
@@ -239,6 +256,12 @@ static if (isWotlk)
                 }
                 break;
             }
+        }
+
+        void on(ref CreatureContext me, const ref SummonedDied e)
+        {
+            if (!e.gone && e.summoned.entry == tomb)
+                me.signalDungeon(featLost, onTheRocks);
         }
 
         private void clear(ref CreatureContext me)
@@ -280,7 +303,7 @@ static if (isWotlk)
     @creature("npc_wrath_skarvald_the_constructor", "npc_wrath_dalronn_the_controller")
     struct KeepChampion
     {
-        enum Step : ubyte { primary, secondary, heroic, retort }
+        enum Step : ubyte { primary, secondary, heroic, retort, enrage }
         Schedule!Step steps;
         bool caster, ghost, pretending, finishing;
         void on(ref CreatureContext me, const ref Spawned e)
@@ -306,6 +329,8 @@ static if (isWotlk)
             steps.every(Step.secondary, 11.seconds, 16.seconds);
             if (caster && (me.askDungeon(mode) & 1))
                 steps.every(Step.heroic, 16.seconds, 22.seconds);
+            if (!caster && !ghost)
+                steps.every(Step.enrage, 15.seconds, 20.seconds);
         }
         void on(ref CreatureContext me, Step step)
         {
@@ -314,6 +339,7 @@ static if (isWotlk)
             case Step.primary: me.castSpell(caster ? 43_649 : 43_651); break;
             case Step.secondary: me.castSpell(caster ? 43_650 : 48_583); break;
             case Step.heroic: me.castSelf(52_611); break;
+            case Step.enrage: me.castSelf(48_193); break;
             case Step.retort: me.sayText(29_527); break;
             }
         }

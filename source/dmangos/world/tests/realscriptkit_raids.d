@@ -819,6 +819,21 @@ final class Scene
         return s is null ? int.min : s.ask(EntityRef.init, id);
     }
 
+    /// How far hero `k` has come with an achievement's criterion (3.3.5a).
+    static if (imported!"dmangos.clientversion".isWotlk)
+    ulong criterion(size_t k, uint id)
+    {
+        import dmangos.protocol.achievement : CriterionProgress, EarnedAchievement;
+
+        EarnedAchievement[] earned;
+        CriterionProgress[] progress;
+        heroes[k].session.character.achievements.lists(earned, progress);
+        foreach (row; progress)
+            if (row.id == id)
+                return row.counter;
+        return 0;
+    }
+
     /// The copy's saved state (`instance.data`).
     string savedData()
     {

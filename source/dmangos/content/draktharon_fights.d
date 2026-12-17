@@ -7,6 +7,7 @@ import dmangos.scripting.encounter : between;
 
 static if (isWotlk)
 {
+    import dmangos.content.northrend_feats : featHolds, featLost;
     import dmangos.content.draktharonkeep : trollgore, novos, shieldRaised, breakCrystal, crystalsLeft;
 
     private enum uint invader = 27_709, secondInvader = 27_753, handler = 26_627;
@@ -32,6 +33,7 @@ static if (isWotlk)
     @creature("npc_wrath_trollgore")
     struct Trollgore
     {
+        enum uint consumption = 7579; // the criterion: Consume below ten stacks
         enum Step : ubyte { crush, infected, meal, reinforcements, corpseBurst, explode }
         Schedule!Step steps;
         EntityRef[] invaders, bodies;
@@ -41,6 +43,7 @@ static if (isWotlk)
         void on(ref CreatureContext me, const ref EnteredCombat e)
         {
             me.zoneCombat();
+            me.signalDungeon(featHolds, consumption);
             steps.every(Step.crush, 5.seconds, 12.seconds);
             steps.every(Step.infected, 7.seconds, 14.seconds);
             steps.every(Step.meal, 10.seconds, 15.seconds);
@@ -56,8 +59,12 @@ static if (isWotlk)
 
         void on(ref CreatureContext me, const ref Signal e)
         {
-            if (e.id == consumed)
-                me.castSelf(me.heroic ? consumeHeroic : consumeNormal, triggered: true);
+            if (e.id != consumed)
+                return;
+            const meal = me.heroic ? consumeHeroic : consumeNormal;
+            me.castSelf(meal, triggered: true);
+            if (me.auraStacks(me.self, meal) >= 10)
+                me.signalDungeon(featLost, consumption);
         }
 
         void on(ref CreatureContext me, Step step)
@@ -125,7 +132,8 @@ static if (isWotlk)
     @creature("npc_wrath_novos_the_summoner")
     struct Novos
     {
-        enum Step : ubyte { minions, handler, watch, bolt, blizzard, blast, misery }
+        enum uint ohNovos = 7361; // the criterion: no minion off the stairs while his shield holds
+        enum Step : ubyte { minions, handler, watch, stairs, bolt, blizzard, blast, misery }
         Schedule!Step steps;
         EntityRef[] minions;
         EntityRef conductor;
@@ -135,6 +143,7 @@ static if (isWotlk)
         void on(ref CreatureContext me, const ref EnteredCombat e)
         {
             me.zoneCombat();
+            me.signalDungeon(featHolds, ohNovos);
             me.combatMovement(on: false);
             me.melee(on: false);
             me.holdCombat(on: true);
@@ -145,6 +154,7 @@ static if (isWotlk)
             steps.every(Step.minions, 3.seconds, 7.seconds);
             steps.after(Step.handler, 9.seconds);
             steps.every(Step.watch, 4.seconds);
+            steps.every(Step.stairs, 500.msecs);
         }
 
         void on(ref CreatureContext me, const ref SummonedDied e)
@@ -166,6 +176,7 @@ static if (isWotlk)
         private void release(ref CreatureContext me)
         {
             shielded = false;
+            steps.cancel(Step.stairs);
             me.holdCombat(on: false);
             me.unitFlags(UnitFlag.immuneToPlayer | UnitFlag.immuneToNpc, set: false);
             me.zoneCombat();
@@ -178,6 +189,19 @@ static if (isWotlk)
             steps.every(Step.blast, 6.seconds, 12.seconds);
             steps.every(Step.blizzard, 11.seconds, 15.seconds);
             steps.every(Step.misery, 8.seconds, 13.seconds);
+        }
+
+        private void watchStairs(ref CreatureContext me)
+        {
+            foreach (minion; minions)
+            {
+                Location at;
+                if (minion.entry == handler || !me.alive(minion) || !me.locationOf(minion, at) || at.z > landing.z + 1)
+                    continue;
+                me.signalDungeon(featLost, ohNovos);
+                steps.cancel(Step.stairs);
+                return;
+            }
         }
 
         private void callMinion(ref CreatureContext me)
@@ -194,6 +218,7 @@ static if (isWotlk)
             final switch (step)
             {
             case Step.minions: callMinion(me); break;
+            case Step.stairs: watchStairs(me); break;
             case Step.handler:
                 conductor = me.summon(handler, landing, 0, me.victim);
                 if (conductor)

@@ -6,6 +6,7 @@ import dmangos.scripting;
 
 static if (isWotlk)
 {
+    import dmangos.content.northrend_feats : featHolds, featLost, timeFeat;
     import dmangos.content.ahnkahet : visage, firstPhaseSpell, setVisagePhase, cloneClass;
 
     private enum uint initiate = 30_114, volunteer = 30_385;
@@ -26,6 +27,7 @@ static if (isWotlk)
     @creature("npc_wrath_jedoga_shadowseeker")
     struct Jedoga
     {
+        enum uint volunteerWork = 7359; // the criterion: no volunteer killed
         enum Step : ubyte { lightning, cyclone, thunder, choose, land, preach }
         Schedule!Step steps;
         EntityRef[6] congregation;
@@ -62,6 +64,7 @@ static if (isWotlk)
         {
             steps.cancel(Step.preach);
             me.zoneCombat();
+            me.signalDungeon(featHolds, volunteerWork);
             combat();
         }
 
@@ -118,6 +121,8 @@ static if (isWotlk)
         {
             if (chosen && chosen == e.summoned)
             {
+                if (!e.gone)
+                    me.signalDungeon(featLost, volunteerWork);
                 chosen = EntityRef.init;
                 steps.after(Step.land, 1.seconds);
                 return;
@@ -212,6 +217,7 @@ static if (isWotlk)
         {
             nextThreshold = 66;
             me.zoneCombat();
+            me.signalDungeon(timeFeat, 20_382); // Volazj's Quick Demise
             fight();
         }
 

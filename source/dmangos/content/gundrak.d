@@ -6,6 +6,8 @@ import dmangos.scripting;
 
 static if (isWotlk)
 {
+    import dmangos.content.northrend_feats : Feats;
+
     package enum uint slad = 29_304, moorabi = 29_305, galdarah = 29_306, colossus = 29_307;
     package enum uint elemental = 29_573, eck = 29_932;
     private enum uint dweller = 29_920, eckDoor = 192_632, eckExit = 192_569, finalDoor = 192_568;
@@ -22,6 +24,10 @@ static if (isWotlk)
     @instance("wrath_gundrak")
     struct Gundrak
     {
+        @transient Feats feats;
+
+        void on(ref InstanceContext copy, const ref InstanceCondition e) { feats.judge(copy, e); }
+
         enum Step : ubyte { checkDen }
         @transient Schedule!Step sequence;
         ubyte defeated, offered;
@@ -106,6 +112,8 @@ static if (isWotlk)
 
         void on(ref InstanceContext copy, const ref Signal e)
         {
+            if (feats.heard(copy, e))
+                return;
             if (e.id != offer)
                 return;
             foreach (i, shrine; altar)
@@ -152,7 +160,6 @@ static if (isWotlk)
             case galdarah:
                 finalFight = false;
                 defeat(copy, 4, copy.difficulty ? 4 : 3);
-                copy.bindPlayers();
                 break;
             default: break;
             }
@@ -181,6 +188,7 @@ static if (isWotlk)
         {
             defeated |= cast(ubyte)(1u << flag);
             copy.completeEncounter(encounter);
+            copy.bindPlayers();
             access(copy);
         }
 

@@ -4,15 +4,19 @@ module dmangos.content.gundrak_fights;
 import dmangos.clientversion : isWotlk;
 import dmangos.scripting;
 import dmangos.scripting.encounter : between;
+import std.algorithm.searching : canFind;
 
 static if (isWotlk)
 {
+    import dmangos.content.northrend_feats : featHolds, featLost, timeFeat;
     import dmangos.content.gundrak : colossus, elemental;
 
     private enum uint viper = 29_680, constrictor = 29_713, snake = 29_742, spirit = 29_791;
     private enum uint grip = 55_093, wrapped = 55_126, transformation = 55_098, frozen = 16_245;
     private enum uint mojoFrenzy = 55_163, mortalStrikes = 54_715;
     private enum uint altarRises = 31_199; // "As %s falls, the altar set into the floor begins to glow..."
+    // The criteria: five impaled by Gal'darah, no Moorabi turned mammoth, no one wrapped by Slad'ran's snakes.
+    private enum uint shareTheLove = 7583, lessRabi = 7319, whySnakes = 7363;
     private enum uint rhino = 55_297, impaled = 54_958;
     private enum Tag mergeOnly = tag!"gundrak.first_elemental", merge = tag!"gundrak.elemental_merge";
     private immutable Location[3] snakeHoles = [Location(1783.81, 646.64, 133.95, 3.72),
@@ -40,6 +44,8 @@ static if (isWotlk)
         void on(ref CreatureContext me, const ref EnteredCombat e)
         {
             me.zoneCombat();
+            me.signalDungeon(featHolds, whySnakes);
+            me.signalDungeon(timeFeat, 20_573); // failed by a snake wrap
             steps.every(Step.bite, 5.seconds, 12.seconds);
             steps.every(Step.bolt, 8.seconds, 11.seconds);
             steps.every(Step.nova, 14.seconds, 17.seconds);
@@ -135,7 +141,11 @@ static if (isWotlk)
     @creature("npc_wrath_gundrak_snake_wrap")
     struct SnakeWrap
     {
-        void on(ref CreatureContext me, const ref Spawned e) { me.reactState(Reaction.passive); }
+        void on(ref CreatureContext me, const ref Spawned e)
+        {
+            me.reactState(Reaction.passive);
+            me.signalDungeon(featLost, whySnakes);
+        }
         void on(ref CreatureContext me, const ref Died e) { me.removeAura(me.owner, wrapped); }
         void on(ref CreatureContext me, const ref Unsummoned e) { me.removeAura(me.owner, wrapped); }
     }
@@ -150,6 +160,7 @@ static if (isWotlk)
         void on(ref CreatureContext me, const ref EnteredCombat e)
         {
             me.zoneCombat();
+            me.signalDungeon(featHolds, lessRabi);
             me.castSelf(mojoFrenzy, triggered: true);
             steps.every(Step.stab, 4.seconds, 8.seconds);
             steps.every(Step.tremor, 9.seconds, 13.seconds);
@@ -187,6 +198,7 @@ static if (isWotlk)
             if (e.spell == transformation)
             {
                 mammoth = true;
+                me.signalDungeon(featLost, lessRabi);
                 me.sayText(30_388); // "%s transforms into a Mammoth!"
                 steps.cancel(Step.attempt);
             }
@@ -421,12 +433,14 @@ static if (isWotlk)
     {
         enum Step : ubyte { change, whirlwind, stampede, stomp, puncture, charge, release }
         Schedule!Step steps;
-        EntityRef[] rhinoceroses;
+        EntityRef[] rhinoceroses, victims;
         bool transformed;
 
         void on(ref CreatureContext me, const ref EnteredCombat e)
         {
             me.zoneCombat();
+            victims = null;
+            me.signalDungeon(featLost, shareTheLove);
             trollForm(me);
         }
 
@@ -491,6 +505,10 @@ static if (isWotlk)
                     me.sayText(30_718, player); // "$n is impaled!"
                     me.castAs(player, impaled, me.self, triggered: true);
                     steps.after(Step.release, 4.seconds);
+                    if (!victims.canFind(player))
+                        victims ~= player;
+                    if (victims.length == 5)
+                        me.signalDungeon(featHolds, shareTheLove);
                 }
                 break;
             case Step.release: me.removeAura(me.self, impaled); break;

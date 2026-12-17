@@ -25,6 +25,9 @@ static if (isWotlk)
     private enum uint[5] escorts = [33_320, 33_323, 33_322, 33_321, 33_324];
     private enum uint[5] mounts = [35_638, 35_635, 35_640, 35_641, 35_634];
     private enum uint[5] riders = [35_572, 35_569, 35_571, 35_570, 35_617];
+    private enum uint[25] memories = [34_942, 35_028, 35_029, 35_030, 35_031, 35_032, 35_033, 35_034, 35_036, 35_037,
+        35_038, 35_039, 35_040, 35_041, 35_042, 35_043, 35_044, 35_045, 35_046, 35_047, 35_048, 35_049, 35_050, 35_051,
+        35_052];
     private immutable Position leftCorral = Position(722.36, 660.74, 412.47);
     private immutable Position ring = Position(746.65, 618.05, 411.09);
 
@@ -104,13 +107,17 @@ static if (isWotlk)
         assert(party.runUntil(() => !(knight.values.unitFlags & UnitFlag.immuneToPlayer), 40.seconds), party.seen());
         party.moveHeroes(knight.position);
         party.engage(knight);
+        assert(party.runUntil(() => party.find(35_545) !is null, 3.seconds), "he did not raise the herald");
         party.fallTo(knight, 2);
         foreach (form; 0 .. 2)
         {
             party.kill(knight);
             assert(party.runUntil(() => knight.alive && party.healthOf(knight) > 90
-                && knight.values.displayId == (form == 0 ? 29_806 : 29_807)
+                && knight.values.displayId == (form == 0 ? 29_846 : 21_300)
                 && !(knight.values.unitFlags & UnitFlag.immuneToPlayer), 6.seconds), party.seen());
+            if (form == 0)
+                assert(party.runUntil(() => party.find(35_590) !is null && party.castBy(35_590, 67_774), 12.seconds),
+                    "no army clawed at the party. " ~ party.seen());
         }
         assert(party.runUntil(() => party.cast_(difficulty ? 67_875 : 67_808, knight.guid), 9.seconds), party.seen());
         party.kill(knight);
@@ -118,6 +125,8 @@ static if (isWotlk)
         assert(party.runUntil(() => party.completedEncounters() == 7 && party.ask(standings) == 7,
             5.seconds), party.savedData());
         assert(knight.loot !is null && knight.loot.items.length);
+        assert(party.criterion(0, difficulty ? 12_439 : 12_309) + party.criterion(0, difficulty ? 12_317 : 11_561) >= 1,
+            "the Black Knight's end did not count");
         party.reload();
         assert(party.completedEncounters() == 7 && party.ask(standings) == 7, party.savedData());
     }
@@ -130,9 +139,9 @@ static if (isWotlk)
         else
         {
             party.hurtTo(argent, 24);
-            assert(party.runUntil(() => findAll(party, [34_942u, 35_045, 35_052]).length == 1, 6.seconds),
+            assert(party.runUntil(() => findAll(party, memories).length == 1, 6.seconds),
                 "Paletress did not summon a memory");
-            auto summoned = findAll(party, [34_942u, 35_045, 35_052])[0];
+            auto summoned = findAll(party, memories)[0];
             assert(argent.auras.find(66_515) !is null && argent.ai.inCombat);
             party.kill(summoned);
             assert(party.runUntil(() => argent.auras.find(66_515) is null, 5.seconds), party.seen());

@@ -6,6 +6,8 @@ import dmangos.scripting;
 
 static if (isWotlk)
 {
+    import dmangos.content.northrend_feats : Feats;
+
     package enum uint garfrost = 36_494, ick = 36_476, krick = 36_477, tyrannus = 36_658, rimefang = 36_661;
     package enum Tag permafrost = tag!"pit_of_saron.permafrost", clearRocks = tag!"pit_of_saron.clear_rocks";
     package enum Tag dropRock = tag!"pit_of_saron.drop_rock";
@@ -24,6 +26,9 @@ static if (isWotlk)
     private immutable Location prisoners = Location(631.14, 111.81, 510.58, 2.60);
     private immutable Location exit = Location(1100.46, 247.40, 628.01, 2.38);
 
+    /// Don't Look Up: the tunnel passed with no one struck, at the first try. Its credit is not in the client's Spell.dbc.
+    private enum uint dontLookUp = 72_845;
+    package enum Tag icicleStruck = tag!"pit_of_saron.icicle_struck";
     package enum Tag krickSlain = tag!"pit_of_saron.krick_slain", tauntPlayers = tag!"pit_of_saron.taunt";
 
     immutable VoiceRule[] voiceRules = [
@@ -34,12 +39,16 @@ static if (isWotlk)
     @instance("wrath_pit_of_saron")
     struct PitOfSaron
     {
+        @transient Feats feats;
+
+        void on(ref InstanceContext copy, const ref InstanceCondition e) { feats.judge(copy, e); }
+
         enum Step : ubyte { collapse, taunt, arrive, dismissal, verdict, ambush }
         ubyte defeated, team;
         @transient EntityRef frozenGate, reflectionGate, giant, dragon, airborne, scourgelord;
         @transient EntityRef entryLeader, localForeman, witness;
         @transient EntityRef[] stones;
-        @transient bool collapsing, reached, greeted, concluded;
+        @transient bool collapsing, reached, greeted, concluded, struck;
         @transient Schedule!Step sequence;
 
         void on(ref InstanceContext copy, const ref PlayerEntered e)
@@ -158,6 +167,8 @@ static if (isWotlk)
 
         void on(ref InstanceContext copy, const ref Signal e)
         {
+            if (feats.heard(copy, e))
+                return;
             if (e.from == giant)
             {
                 if (e.id == permafrost)
@@ -179,6 +190,8 @@ static if (isWotlk)
                 else if (e.id == krickSlain)
                     sequence.after(Step.dismissal, 3.seconds);
             }
+            if (e.id == icicleStruck)
+                struck = true;
             if ((defeated & 3) != 3 || (defeated & 4))
                 return;
             if (e.id == enterTunnel && !collapsing)
@@ -196,6 +209,9 @@ static if (isWotlk)
             else if (e.id == platformReached && !reached)
             {
                 reached = true;
+                if (!struck)
+                    copy.creditSpell(dontLookUp, airborne);
+                struck = true; // (the first try only)
                 copy.loadCell(landing);
                 if (dragon)
                     copy.signal(dragon, ruleRimefang, 1);

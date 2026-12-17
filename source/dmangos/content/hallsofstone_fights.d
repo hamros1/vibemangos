@@ -6,6 +6,7 @@ import dmangos.scripting;
 
 static if (isWotlk)
 {
+    import dmangos.content.northrend_feats : featHolds, featLost, timeFeat;
     private enum uint ironDwarf = 27_982, trogg = 27_979, ooze = 27_981, earthen = 27_980, sludge = 28_165;
     private enum Tag approachForge = tag!"halls_of_stone.ooze_approach";
     private enum uint stone = 50_812, shatter = 50_810, shatterBurst = 50_811;
@@ -105,6 +106,7 @@ static if (isWotlk)
         void on(ref CreatureContext me, const ref EnteredCombat e)
         {
             me.zoneCombat();
+            me.signalDungeon(timeFeat, 20_383); // Good Grief
             steps.every(Step.storm, 6.seconds, 17.seconds);
             steps.every(Step.shock, 12.seconds, 21.seconds);
             steps.every(Step.pillar, 8.seconds, 11.seconds);
@@ -153,16 +155,19 @@ static if (isWotlk)
     @creature("npc_wrath_sjonnir_the_ironshaper")
     struct Sjonnir
     {
+        enum uint abuseTheOoze = 7593; // the criterion: five iron sludges killed
         enum Step : ubyte { lightning, ring, shield, charge, forge, meet }
         Schedule!Step steps;
         EntityRef[] inventions;
         EntityRef[2] joining;
-        ubyte stage;
+        ubyte stage, sludges;
         bool frenzy;
 
         void on(ref CreatureContext me, const ref EnteredCombat e)
         {
             me.zoneCombat();
+            sludges = 0;
+            me.signalDungeon(featLost, abuseTheOoze);
             steps.every(Step.lightning, 3.seconds, 8.seconds);
             steps.every(Step.ring, 11.seconds, 17.seconds);
             steps.every(Step.shield, 1.seconds, 29.seconds);
@@ -181,6 +186,12 @@ static if (isWotlk)
                 me.sayText(1191); // "%s goes into a frenzy!"
                 me.castSelf(28_747, triggered: true);
             }
+        }
+
+        void on(ref CreatureContext me, const ref SummonedDied e)
+        {
+            if (!e.gone && e.summoned.entry == sludge && ++sludges == 5)
+                me.signalDungeon(featHolds, abuseTheOoze);
         }
 
         private void produce(ref CreatureContext me)

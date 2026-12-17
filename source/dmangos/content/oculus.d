@@ -6,17 +6,22 @@ import dmangos.scripting;
 
 static if (isWotlk)
 {
+    import dmangos.content.northrend_feats : featLost, Feats;
+
     package enum uint drakos = 27_654, varos = 27_447, urom = 27_655, eregos = 27_656;
     private enum uint construct = 27_641, cage = 193_995, planarShield = 53_813;
     private enum uint greaterWhelp = 28_276;
     private enum uint[3] keepers = [27_657, 27_658, 27_659];
     private enum uint[3] essences = [37_815, 37_860, 37_859];
-    private enum uint[3] drakes = [27_692, 27_756, 27_755];
+    package enum uint[3] drakes = [27_692, 27_756, 27_755];
     private enum uint[3] saddles = [49_346, 49_464, 49_460];
     private enum uint[2] caches = [191_349, 193_603];
     private immutable Location rewards = Location(1015.06f, 1051.09f, 605.62f, 0);
     package enum Tag oculusProgress = tag!"oculus.encounters", constructShield = tag!"oculus.construct_barrier";
     package enum Tag oculusCopy = tag!"oculus.copy";
+
+    /// The criteria of the three Voids: Eregos defeated without an emerald, a ruby or an amber drake (`drakes`' order).
+    package enum uint[3] voids = [7324, 7323, 7325];
 
     immutable SpellRule[] spellRules = [
         SpellRule(49_345, effectChances: [100, 0, 100], summonsWildCreature: true),
@@ -29,6 +34,12 @@ static if (isWotlk)
     @instance("wrath_the_oculus")
     struct Oculus
     {
+        @transient Feats feats;
+
+        void on(ref InstanceContext copy, const ref InstanceCondition e) { feats.judge(copy, e); }
+
+        void on(ref InstanceContext copy, const ref Signal e) { feats.heard(copy, e); }
+
         ubyte defeated;
         @transient EntityRef cloudstrider, mage, guardian;
         @transient EntityRef[] cells;
@@ -69,6 +80,7 @@ static if (isWotlk)
             {
             case drakos:
                 finish(copy, 0);
+                copy.startTimedAchievements(18_153); // Make It Count
                 if (cloudstrider)
                     copy.sayText(cloudstrider, 31_812); // "Intruders, your victory will be short-lived..."
                 foreach (door; cells)
@@ -98,6 +110,7 @@ static if (isWotlk)
         {
             defeated |= cast(ubyte)(1u << bit);
             copy.completeEncounter(bit);
+            copy.bindPlayers();
             checkAccess(copy);
         }
 
@@ -246,6 +259,7 @@ static if (isWotlk)
                 if (entry == me.self.entry)
                 {
                     me.castAs(rider, saddles[i], me.self, triggered: true);
+                    me.signalDungeon(featLost, voids[i]);
                     if (me.vehicleOf(rider) != me.self)
                         me.despawn(1000);
                     return;

@@ -7,11 +7,13 @@ import dmangos.scripting.encounter : between;
 
 static if (isWotlk)
 {
+    import dmangos.content.northrend_feats : featHolds, featLost, timeFeat;
     import dmangos.content.hallsoflightning : bjarngrim, ionar, ionarVisibility;
     import std.math : cos, sin;
 
     private enum uint lieutenant = 29_240, anvil = 28_823, molten = 28_695, brittle = 28_681, spark = 28_926;
     private enum uint moltenStun = 59_123, shockwave = 52_961, shockwaveDamage = 52_942;
+    private enum Tag golemBroke = tag!"halls_of_lightning.golem_broke";
     private enum Tag hammerFall = tag!"halls_of_lightning.shatter_brittle",
         sparkReturn = tag!"halls_of_lightning.spark_return";
     private immutable Location forge = Location(1322.23, -89.25, 61.33, 5.83);
@@ -128,14 +130,18 @@ static if (isWotlk)
     @creature("npc_wrath_volkhan")
     struct Volkhan
     {
+        enum uint shatterResistant = 7321; // the criterion: no more than four golems shattered
         enum Step : ubyte { run, forge, resume, stomp, shatter }
         Schedule!Step steps;
         EntityRef[] golems;
         bool tempering, shattering;
+        ubyte broken;
 
         void on(ref CreatureContext me, const ref EnteredCombat e)
         {
             me.zoneCombat();
+            broken = 0;
+            me.signalDungeon(featHolds, shatterResistant);
             steps.after(Step.run, between(me, 9000, 14_000));
         }
 
@@ -148,6 +154,12 @@ static if (isWotlk)
                 shattering = true;
                 steps.every(Step.stomp, 3.seconds, 10.seconds);
             }
+        }
+
+        void on(ref CreatureContext me, const ref Signal e)
+        {
+            if (e.id == golemBroke && ++broken == 5)
+                me.signalDungeon(featLost, shatterResistant);
         }
 
         private void runToAnvil(ref CreatureContext me)
@@ -249,6 +261,7 @@ static if (isWotlk)
         {
             if (e.id != hammerFall || !cooled)
                 return;
+            me.signal(me.owner, golemBroke);
             me.removeAura(me.self, moltenStun);
             me.deathPrevention(on: false);
             me.unitFlags(UnitFlag.immuneToPlayer | UnitFlag.immuneToNpc, set: false);
@@ -419,6 +432,7 @@ static if (isWotlk)
         void on(ref CreatureContext me, const ref EnteredCombat e)
         {
             me.zoneCombat();
+            me.signalDungeon(timeFeat, 20_384); // Timely Death
             steps.cancel(Step.look);
             steps.cancel(Step.prologue);
             steps.after(Step.shockwave, 1.seconds);

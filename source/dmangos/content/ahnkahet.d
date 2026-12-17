@@ -6,6 +6,8 @@ import dmangos.scripting;
 
 static if (isWotlk)
 {
+    import dmangos.content.northrend_feats : Feats;
+
     package enum uint taldaram = 29_308, herald = 29_311, visage = 30_625, firstPhaseSpell = 57_508;
     package enum Tag prisonOpen = tag!"ahnkahet.prison_open", unlockPrince = tag!"ahnkahet.unlock_prince";
     package enum Tag setVisagePhase = tag!"ahnkahet.set_visage_phase", cloneClass = tag!"ahnkahet.clone_class";
@@ -16,6 +18,10 @@ static if (isWotlk)
     @instance("wrath_ahnkahet")
     struct Ahnkahet
     {
+        @transient Feats feats;
+
+        void on(ref InstanceContext copy, const ref InstanceCondition e) { feats.judge(copy, e); }
+
         ubyte switches;
         bool princeDefeated;
         @transient EntityRef prince, exit, floor;
@@ -61,6 +67,8 @@ static if (isWotlk)
 
         void on(ref InstanceContext copy, const ref Signal e)
         {
+            if (feats.heard(copy, e))
+                return;
             if (e.id == setVisagePhase && (e.from.entry == visage || e.from.entry == herald))
             {
                 copy.creaturePhase(e.from, cast(uint)e.value);
