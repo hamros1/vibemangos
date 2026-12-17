@@ -102,7 +102,7 @@ static if (isWotlk)
             return;
         enum uint quest = 13_418, rossem = 31_081, mount = 30_470;
         auto rider = at(571, Position(5805, 489, 657.5));
-        rider.giveQuest(quest);
+        rider.giveQuest(quest, complete: true);
         rider.gossip(rider.the(rossem), [0]);
         assert(rider.runUntil(() => rider.find(mount) !is null, 3.seconds), "no mount came");
         auto flier = rider.the(mount);
@@ -125,7 +125,7 @@ static if (isWotlk)
         assert(boardVehicle(rescuer.heroes[0].session.character, drake, 0));
         auto prisoner = rescuer.summon(prisonerEntry, rescuer.hero.position);
         prisoner.ai.hostBoardVehicle(EntityRef(drake.guid), 1);
-        assert(rescuer.runUntil(() => done(rescuer, quest, 1) == 1, 120.seconds), rescuer.seen());
+        assert(rescuer.runUntil(() => done(rescuer, quest, 1) == 1, 80.seconds), rescuer.seen());
         assert(done(rescuer, quest, 0) == 1, "the freed prisoner did not count");
         rescuer.run(1.seconds);
         assert(rescuer.hero.movement.transportGuid == 0, "the rider was not set down");
@@ -239,13 +239,13 @@ static if (isWotlk)
         assert(tester.runUntil(() => done(tester, quest, 0) == 1, 2.seconds), tester.seen());
     }
 
-    /// Creatures that only swung: one with its claw, one that shoots from where it stands, one run by rules.
+    /// Creatures that only swung: one with its claw, one that casts from where it stands, one run by rules.
     unittest
     {
         if (!haveRealData())
             return;
-        enum uint crawler = 24_478, clawGrasp = 49_978, crossbowman = 23_840, shoot = 6660, slayer = 26_606, bite = 32_739;
-        foreach (pair; [[crawler, clawGrasp], [crossbowman, shoot], [slayer, bite]])
+        enum uint crawler = 24_478, clawGrasp = 49_978, overseer = 23_993, frostbolt = 12_737, slayer = 26_606, bite = 32_739;
+        foreach (pair; [[crawler, clawGrasp], [overseer, frostbolt], [slayer, bite]])
         {
             auto prey = at(571, Position(5804, 624, 647));
             auto beast = prey.summon(pair[0], Position(5810, 624, 647));

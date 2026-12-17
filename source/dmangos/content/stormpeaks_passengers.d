@@ -57,6 +57,7 @@ static if (isWotlk)
         void on(ref CreatureContext me, const ref Spawned e)
         {
             me.reactState(Reaction.passive);
+            me.scriptedCharm(on: true); // (its script goes on while the rider steers)
             me.castSelf(flight, triggered: true);
             steps.every(Step.look, 2.seconds);
         }
@@ -70,7 +71,6 @@ static if (isWotlk)
                 return;
             steps.cancel(Step.look);
             me.sayText(smellsFreedom, rider);
-            me.scriptedCharm(on: true);
             flyingHome = true;
             flyOn(me);
         }

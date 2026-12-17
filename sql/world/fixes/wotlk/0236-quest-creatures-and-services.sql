@@ -123,3 +123,6 @@ INSERT IGNORE INTO gossip_menu_option (menu_id, id, option_icon, option_text, op
     (10317, 0, 0, 'Visit a bank', 1, 1, 2350005), (10317, 1, 0, 'Visit a trader', 1, 1, 2350005),
     (10317, 2, 0, 'Visit a mailbox', 1, 1, 2350005), (10318, 0, 0, 'Visit a bank', 1, 1, 2350005),
     (10318, 1, 0, 'Visit a trader', 1, 1, 2350005), (10318, 2, 0, 'Visit a mailbox', 1, 1, 2350005);
+
+-- The Skybreaker Cloudbuster flies as fast as the Horde's Hammerhead: its way to Icecrown is the same length.
+UPDATE creature_def SET speed_walk = 12, speed_run = 4.28571 WHERE id = 30470;

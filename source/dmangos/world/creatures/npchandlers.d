@@ -399,7 +399,9 @@ package(dmangos.world):
                     return;
                 }
                 // Its row's id: options before it whose conditions fail are not in the menu shown.
-                const option = request.option < gossipItems.length ? gossipItems[request.option].id : request.option;
+                if (request.option >= gossipItems.length)
+                    return;
+                const option = gossipItems[request.option].id;
                 if (scripted.ai.raiseFrom(GossipSelect(EntityRef(me.state.guid), gossipMenuId, option)))
                     return;
             }

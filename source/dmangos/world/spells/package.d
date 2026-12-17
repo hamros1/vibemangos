@@ -620,7 +620,7 @@ final class SpellData
             // 2.4.3's spells are the client's (`dmangos.world.spells.tbcspells`): the same rows, from Spell.dbc.
             import std.file : read;
             import std.path : buildPath;
-            import dmangos.world.spells.tbcspells : spellDbcRows;
+            import dmangos.world.spells.tbcspells : nameVehicleRides, spellDbcRows;
 
             const dbc = cast(const(ubyte)[]) read(buildPath(client.directory, "Spell.dbc"));
             const summons = cast(const(ubyte)[]) read(buildPath(client.directory, "SummonProperties.dbc"));
@@ -646,6 +646,7 @@ final class SpellData
                 import dmangos.world.spells.serverspells : serverSpells;
 
                 take(serverSpells(world, (uint id) => data.spell(id) !is null), serverSide: true);
+                nameVehicleRides(data, summons);
             }
         }
         else

@@ -1101,6 +1101,19 @@ mixin template CreatureCasting()
                     found ~= other.combatGuid;
             return found;
         }
+        // Aimed at a place, the area around it alone (a vehicle's Fiery Harpoon, and what lands of it).
+        if (isWotlk && a == ImplicitTarget.enumUnitsScriptAoeAtDestLoc && b == ImplicitTarget.none && named.length
+            && !aimedAt.isNull)
+        {
+            import std.algorithm.searching : canFind;
+
+            const dead = lore.worldData.spellScriptDeadTargets.get(spell.id, null);
+            ulong[] found;
+            foreach (other; world_.creaturesNear(aimedAt.get, radius(*spell, i, lore.clientData)))
+                if (named.canFind(other.spawn.entry) && other.alive == !(other.spawn.entry in dead))
+                    found ~= other.guid;
+            return found;
+        }
         if (b == ImplicitTarget.enumUnitsScriptAoeAtDestLoc && (isWotlk || !named.length))
             return isWotlk ? localScriptDestinationTargets(world_, me.position, lore.clientData, lore.worldData,
                 *spell, i, targetsOf(target), named, cast(bool) lore.spellScript(spell.id)) : null;

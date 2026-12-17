@@ -1061,6 +1061,46 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
         return scriptRooted || seated || auras.has(AuraType.modRoot) || auras.has(AuraType.modStun);
     }
 
+    private static bool flightAuraOf(const Aura aura)
+    {
+        static if (isTbc)
+            return aura.has(AuraType.modFlightSpeed) || aura.has(AuraType.modFlightSpeedNotStacking);
+        else
+            return false;
+    }
+
+    /// Whether its flight speed is not its own now.
+    private bool flightChanged() const
+    {
+        static if (isTbc)
+            return speeds[MoveType.flight] != baseMoveSpeed[MoveType.flight];
+        else
+            return false;
+    }
+
+    /// What its auras of flight speed multiply it by (2.4.3's; the strongest alone counts).
+    static if (isTbc)
+    private float flightAuraFactor() const
+    {
+        import dmangos.world.spells.auras : AuraType;
+        import std.algorithm.comparison : max;
+
+        return 1 + max(auras.strongestIncrease(AuraType.modFlightSpeed),
+            auras.strongestIncrease(AuraType.modFlightSpeedNotStacking)) / 100.0f;
+    }
+
+    /// How fast its script or its path moves it: at a walk, at a run, or on wings its auras make faster than that.
+    float pace(bool walk) const
+    {
+        import std.algorithm.comparison : max;
+
+        const ground = speeds[walk ? MoveType.walk : MoveType.run];
+        static if (isTbc)
+            if (!walk && flightAuraFactor > 1)
+                return max(ground, speeds[MoveType.flight]);
+        return ground;
+    }
+
     /**
      * After its auras may have changed: its walk and run speeds by its strongest speed-up and slow, and held
      * where it is while rooted or stunned (a walk under way stops; stunned shows on its flags). The clients
@@ -1087,6 +1127,15 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
             auraSpeedFactor = factor;
             foreach (type; types)
                 world.sendToObservers(guid, splineSpeed(type, guid, speeds[type]));
+        }
+        static if (isTbc) // its wings besides: a ridden gryphon's, a proto-drake's Flight
+        {
+            const flight = baseMoveSpeed[MoveType.flight] * auraSpeedFactor * flightAuraFactor;
+            if (flight != speeds[MoveType.flight])
+            {
+                speeds[MoveType.flight] = flight;
+                world.sendToObservers(guid, splineSpeed(MoveType.flight, guid, flight));
+            }
         }
         // Its attack times by its haste and slows (Thunder Clap, Chilled): the template's, scaled; its casts too.
         {
@@ -1234,7 +1283,7 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
                     || applied.has(modPacify) || applied.has(modDisarm) || applied.has(modRoot)
                     || applied.has(modMeleeHaste) || applied.has(modAttackSpeed) || applied.has(modRangedHaste)
                     || applied.has(modCastingSpeed) || applied.has(modDecreaseSpeed) || applied.has(modIncreaseSpeed)
-                    || applied.has(modSpeedAlways) || applied.has(modSpeedNotStack)))
+                    || applied.has(modSpeedAlways) || applied.has(modSpeedNotStack) || flightAuraOf(applied)))
                 if (auto motion = cast(MotionWorld) map)
                     refreshAuraMovement(motion);
         if (isNew && applied.spell.links.length && map !is null)
@@ -1882,7 +1931,8 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
         enum uint crowdControlFlags = UnitFlags.stunned | UnitFlags.fleeing | UnitFlags.confused | UnitFlags.silenced
             | UnitFlags.pacified | UnitFlags.disarmed;
         enum movementAuraFlags = MovementFlags.waterWalking | MovementFlags.safeFall | MovementFlags.hover;
-        if (auras.list.length || auraHeld || auraSpeedFactor != 1 || (movement.flags & movementAuraFlags)
+        if (auras.list.length || auraHeld || auraSpeedFactor != 1
+            || flightChanged || (movement.flags & movementAuraFlags)
             || (values.unitFlags & crowdControlFlags))
             refreshAuraMovement(world);
         refreshAuraStats(); // (an aura gone since: its stats back)
