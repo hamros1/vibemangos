@@ -1603,7 +1603,9 @@ final class WorldData
             byId[cast(ushort) id] = GameEvent(cast(ushort) id, schedule, 0, 0, row.get!uint(2),
                 row.get!uint(3), row.get!uint(4), row.get!string(5), cast(ushort) row.get!uint(6));
         }
-        foreach (row; world.query!"SELECT game_event_id, UNIX_TIMESTAMP(start_time), UNIX_TIMESTAMP(end_time) FROM game_event_time"())
+        // An end past January 2038, where `UNIX_TIMESTAMP` of older databases ends (NULL), is as late as it can say.
+        foreach (row; world.query!("SELECT game_event_id, UNIX_TIMESTAMP(start_time), "
+            ~ "IF(end_time >= '2038-01-19', 2147483647, UNIX_TIMESTAMP(end_time)) FROM game_event_time")())
             if (auto e = cast(ushort) row.get!uint(0) in byId)
             {
                 e.start = row.get!long(1);
