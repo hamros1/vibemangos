@@ -380,25 +380,35 @@ private void visitNamedCreatures(Map map, Position center, float reach, const(ui
                         consider(UnitRef.observed(copy, map), copy.fields.get!OBJECT_FIELD_ENTRY);
 }
 
+/// How far `creature`'s body reaches towards an area: its combat reach; nothing for a player's pet, guardian or totem.
+private float bodyOf(C)(const C creature)
+{
+    const fighter = creature.fighter;
+    return fighter.playerControlled ? 0 : fighter.combatReach;
+}
+
 /**
  * The units of an area, any caster's: the players and then the creatures on `map` within `r` yards of `center` (and,
  * for a cone, in the cone of `coneDegrees` the caster at `coneFrom` faces), not `excluded`, that `takes` (who the
- * caster's spell is for: its enemies, its friends). The caller limits them (`mostAffected`).
+ * caster's spell is for: its enemies, its friends). The caller limits them (`mostAffected`). A creature no player owns is
+ * reached at the edge of its body, a player at its middle (VMaNGOS's measure on Classic: an area reaches further to a
+ * creature than to a player).
  */
 package(dmangos.world) ulong[] unitsInArea(Map map, Position center, float r, bool cone, int coneDegrees, Position coneFrom,
     ulong excluded, scope bool delegate(UnitRef) takes)
 {
-    bool inside(Position p)
+    enum float widest = 20; // (no creature's combat reach is looked for beyond it)
+    bool inside(Position p, float body_ = 0)
     {
-        return p.distanceSq(center) <= r * r
+        return p.distanceSq(center) <= (r + body_) ^^ 2
             && (!cone || inSpellCone(coneFrom, p, coneDegrees));
     }
     ulong[] found;
     foreach (unit; map.playersNear(center, r))
         if (unit.combatGuid != excluded && inside(unit.position) && takes(unit))
             found ~= unit.combatGuid;
-    foreach (creature; map.creaturesNear(center, r))
-        if (creature.guid != excluded && inside(creature.position) && takes(map.unitOf(creature)))
+    foreach (creature; map.creaturesNear(center, r + widest))
+        if (creature.guid != excluded && inside(creature.position, bodyOf(creature)) && takes(map.unitOf(creature)))
             found ~= creature.guid;
     return found;
 }

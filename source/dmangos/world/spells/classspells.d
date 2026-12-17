@@ -1023,7 +1023,7 @@ final class ClassRules
             castCustom(hungeringColdIce, me.state.guid);
             return true;
         }
-        if (spell.id == 49_158 || (spell.id >= 51_325 && spell.id <= 51_328)) // Corpse Explosion's ranks
+        if (isCorpseExplosion(spell.id))
             return corpseExplosion(spell, i, target, value);
         if (spell.id == raiseAlly)
         {
@@ -1060,7 +1060,7 @@ final class ClassRules
         if (!(spell.casting.spellFamilyFlags & deathCoilFlag))
             return false;
         if (hostileTo(target))
-            castCustom(deathCoilDamage, target.combatGuid, CustomValues([value, 0, 0], 0b1));
+            castCustom(deathCoilDamage, target.combatGuid, CustomValues([value + deathCoilBonus(me), 0, 0], 0b1));
         else
         {
             auto auras = aurasOf(target);
@@ -1706,7 +1706,7 @@ final class ClassRules
                 {
                     import dmangos.world.spells.casting : bonusCoefficient;
 
-                    value += cast(int)(aura.amount[which] * bonusCoefficient(*spell, 0, env.clientData, me.state.level));
+                    value += cast(int)((aura.amount[which] + blessingOfLightBonus(me, flash: which == 1)) * bonusCoefficient(*spell, 0, env.clientData, me.state.level));
                 }
             }
             else if (aura.spell.id == healingWay && ofFamily(spell, SpellFamily.shaman, 0x40)) // by its stacks (3 at most)
@@ -2328,10 +2328,11 @@ final class ClassRules
             if (aura.has(AuraType.procTriggerSpell))
             {
                 auto heal = rankSpell(judgementOfLightHeal, aura.spell.id);
+                const more = heal ? judgementOfLightBonus(cast(Character) victim.map.find(aura.caster)) : 0;
                 if (!heal)
                     heal = rankSpell(judgementOfWisdomMana, aura.spell.id);
                 if (heal && uniform01(victim.map.random) * 100 < aura.spell.casting.procChance)
-                    casts ~= RemoteSpellBenefit(heal);
+                    casts ~= RemoteSpellBenefit(heal, more);
             }
             if (aura.spell.id == vampiricEmbrace && aura.caster == caster && hit.spell !is null
                     && hit.spell.casting.school == 5 && hit.damage)
@@ -2346,7 +2347,7 @@ final class ClassRules
         if (isWotlk && judgementBenefit(benefit)) // (dmangos.world.spells.wotlkclassrules)
             return;
         castCustom(benefit.spell, me.state.guid, benefit.spell == vampiricHeal || benefit.spell == vampiricTouchMana
-            ? CustomValues.first(benefit.amount) : CustomValues.init);
+            ? CustomValues.first(benefit.amount) : judgedMore(benefit));
     }
 
     /// Lightning Overload's second spells: each Lightning Bolt and Chain Lightning rank's (the same rank, half its

@@ -146,7 +146,7 @@ final class Melee
         }
         if (!blow.suppressCombat)
             enterCombatFor(combatLinger);
-        if (swing && attacker.kind == UnitKind.creature)
+        if (swing && attacker.kind == UnitKind.creature && !teachesNothing(attacker.creature.template_.entry))
             updateCombatSkills(attacker.creature.template_.creatureType, AttackType.mainHand, defence: true);
         else if (swing && attacker.replica !is null)
             if (const template_ = attacker.replica.fields.get!OBJECT_FIELD_ENTRY in env.worldData.creatureTemplates)
@@ -751,7 +751,8 @@ package(dmangos.world):
 
         if (d.targetState == VictimState.evades)
             return me.flushPlayerChanges();
-        updateCombatSkills(victim.template_.creatureType, type, defence: false);
+        if (!teachesNothing(victim.template_.entry))
+            updateCombatSkills(victim.template_.creatureType, type, defence: false);
         if (d.hitInfo & HitInfo.criticalHit)
         {
             enum uint emoteWoundCritical = 34; // EMOTE_ONESHOT_WOUNDCRITICAL
@@ -890,6 +891,13 @@ package(dmangos.world):
         else
             item.values.clearEnchantment(EnchantmentSlot.temporary);
         me.state.inventory.setState(item, ItemState.changed);
+    }
+
+    /// 3.3.5a: the demons of the Blasted Lands whom only a quest's item kills (7668 to 7671) raise no skill, struck or
+    /// striking (TrinityCore 3.3.5's data: no skill gain).
+    private static bool teachesNothing(uint entry) pure nothrow @nogc @safe
+    {
+        return isWotlk && entry >= 7668 && entry <= 7671;
     }
 
     /**

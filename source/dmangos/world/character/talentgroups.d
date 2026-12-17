@@ -91,6 +91,7 @@ mixin template TalentGroups()
 
         if (group >= talentGroupCount || group == activeGroup || me.state is null)
             return;
+        const strengths = strengthsOfOwnAuras();
         // Out: the talents, their auras with them, and the glyphs' auras.
         uint[] spells;
         foreach (id; 0 .. env.clientData.talents.idLimit)
@@ -135,11 +136,33 @@ mixin template TalentGroups()
             spent += r.rank + 1;
         const earned = me.state.talentPointsEarned(me.state.level, env.worldData);
         me.state.values.set!PLAYER_CHARACTER_POINTS1(earned > spent ? earned - spent : 0);
+        dropChangedAuras(strengths);
         refreshEquipBoundPassives();
         refreshFormBoundPassives();
         saveTalentGroups();
         me.flushPlayerChanges();
         talentGroupsChanged();
+    }
+
+    /// What this player's modifiers make of a thousand, for each effect of each aura it has of its own casting (no passive).
+    private int[3][Aura] strengthsOfOwnAuras()
+    {
+        int[3][Aura] found;
+        foreach (aura; me.state.auras.list)
+            if (aura.caster == me.state.guid && !aura.passive)
+                foreach (i; 0 .. 3)
+                    found.require(aura)[i] = aura.effects & (1 << i) ? me.spells.effectMod(aura.spell, i, 1000) : 0;
+        return found;
+    }
+
+    /// The talents changed: the auras they made stronger or weaker than they would be now go (a Fel Armor of Demonic Aegis),
+    /// to be cast anew. `before`: `strengthsOfOwnAuras` then.
+    private void dropChangedAuras(const int[3][Aura] before)
+    {
+        foreach (aura, now; strengthsOfOwnAuras())
+            if (const was = aura in before)
+                if (*was != now && me.state.auras.find(aura.spell.id, me.state.guid) is aura)
+                    me.auras.removeAura(aura);
     }
 
     /// The client told: 3.3.5a's talent frame by `SMSG_TALENTS_INFO`; before, the spells learned and unlearned did.

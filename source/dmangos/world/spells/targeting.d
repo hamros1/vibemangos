@@ -130,6 +130,32 @@ final class SpellTargeting
             env.worldData.spellScriptDeadTargets.get(spell.id, null));
     }
 
+    /// Whether `spell` is for a creature or an object near the caster that its `spell_script_target` rows name, and none is
+    /// there: it fails before it costs anything (Orwin's Shovel away from the mound, a troll's corpse out of reach).
+    package(dmangos.world) bool namedIsMissing(const(SpellInfo)* spell)
+    {
+        import dmangos.world.spells.damage : namedCreatureShape;
+
+        const effect = spells.remoteSpells.namedCreatureRouting(spell);
+        if (effect < 3 && namedCreatureShape(*spell, effect) == ImplicitTarget.unitScriptNearCaster)
+        {
+            const entries = spells.remoteSpells.namedCreatureEntries(spell, effect);
+            return entries.length && !scriptTargetNear(spell, entries, acrossNodes: true);
+        }
+        bool named;
+        foreach (i; 0 .. 3)
+        {
+            if (spells.remoteSpells.namedGameObjectRouting(spell, i) != ImplicitTarget.gameobjectScriptNearCaster)
+                continue;
+            named = true;
+            Position center;
+            if (spells.remoteSpells.namedGameObjectTargets(me.map, spell, i, ImplicitTarget.gameobjectScriptNearCaster,
+                    me.state.position, center, (ulong guid) => me.map.questSpawnVisible(me.state, guid)).length)
+                return false;
+        }
+        return named;
+    }
+
     /// The creature an effect names near the caster, else the caster; false if only its spell's other effects name one
     /// (`spellNames`) and none was found.
     package bool namedNear(const(SpellInfo)* spell, const(uint)[] entries, bool spellNames, out ulong[] targets)

@@ -17,6 +17,31 @@ import dmangos.world.creatures.motion : FollowMovement;
 import dmangos.world.core.map : Map;
 import dmangos.world.data.clientdata : ClientData;
 
+/// `creature` begins to cast `spell` on `map`: it stands still, and one it spawns in with (Birth) keeps it out of every
+/// fight until it has (`SpellEffect.spawn` ends that).
+package(dmangos.world) void castBegins(Creature creature, Map map, const(SpellInfo)* spell)
+{
+    import dmangos.world.core.defines : UnitFlags;
+    import dmangos.world.creatures.motion : stopMoving;
+    import dmangos.world.objects.updatefields : UNIT_FIELD_FLAGS;
+
+    map.wake(creature.guid);
+    if (!creature.spline.finalized)
+        stopMoving(creature, map);
+    if (spell.hasEffect(SpellEffect.spawn))
+        creature.values.addFlags!UNIT_FIELD_FLAGS(UnitFlags.spawning);
+}
+
+/// `creature`'s cast of `spell` was cut short: if it was its spawning in, it may be fought now.
+package(dmangos.world) void spawnGivenUp(Creature creature, const(SpellInfo)* spell)
+{
+    import dmangos.world.core.defines : UnitFlags;
+    import dmangos.world.objects.updatefields : UNIT_FIELD_FLAGS;
+
+    if (spell.hasEffect(SpellEffect.spawn))
+        creature.values.removeFlags!UNIT_FIELD_FLAGS(UnitFlags.spawning);
+}
+
 /**
  * How many creatures a summon of `value` makes. No spell makes more than 18 (Summon Vekniss Borer); a greater value is
  * something else of the one summoned: 3.3.5a's vehicles have there the spell they are ridden with (Arthas 2: 61,623),

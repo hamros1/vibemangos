@@ -357,9 +357,16 @@ mixin template TbcClassRules()
     {
         import dmangos.world.combat.unit : combatRelations;
 
-        enum uint shadowfiend = 34_433;
+        enum uint shadowfiend = 34_433, avoidance = 63_623; // (3.3.5a: 90% less from creatures' areas)
         if (spell.id != shadowfiend || pet is null || pet.ai is null)
             return;
+        static if (isWotlk)
+        {
+            import dmangos.world.creatures.eventai : castTriggered;
+
+            if (const avoids = env.worldData.spells.spell(avoidance))
+                pet.ai.castSpell(avoids, pet.guid, castTriggered);
+        }
         auto target = pet.ai.combatTarget(me.state.values.target);
         if (target && target.alive && canAttack(pet.ai.relatingOf, target.combatRelations(env.clientData), env.clientData))
             pet.ai.petAttack(target);
@@ -759,20 +766,35 @@ mixin template TbcClassRules()
         return true;
     }
 
-    /**
-     * Corpse Explosion (3.3.5a's talent, its five ranks): "Cause a corpse to explode for $s1 Shadow damage to all
-     * enemies within $50444A1 yards. Will use a nearby corpse if the target is not a corpse. Does not affect mechanical
-     * or elemental corpses": the target's, or the nearest within its second effect's radius; the explosion (50444) at
-     * it for its first amount, and the corpse gone.
-     */
-    private bool corpseExplosion(const(SpellInfo)* spell, size_t i, UnitRef target, int value)
+    /// This player was struck with its Mana Shield on: "you have a chance to gain up to $37436s1 spell damage" (37424), the
+    /// chance its first effect adds to the shield's own, which is none.
+    package(dmangos.world) void manaShieldStruck()
     {
-        import dmangos.world.creatures.creature : Creature;
-        import dmangos.world.spells.casting : radius, SpellTargets, TargetFlags;
+        enum uint improved = 37_424, arcaneSurge = 37_436;
+        const chance = bonusOf(me, improved);
+        if (chance > 0 && uniform01(me.map.random) * 100 < chance)
+            castCustom(arcaneSurge, me.state.guid);
+    }
 
-        enum uint explosion = 50_444, mechanical = 9, elemental = 4;
-        if (i != 0)
-            return true;
+    /// What a judgement's `benefit` gives more than its spell's own amount; nothing if it names none.
+    private CustomValues judgedMore(B)(const ref B benefit)
+    {
+        const judged = benefit.amount ? env.worldData.spells.spell(benefit.spell) : null;
+        return judged is null ? CustomValues.init : CustomValues.first(judged.simpleValue(0) + benefit.amount);
+    }
+
+    /// Corpse Explosion's ranks.
+    private static bool isCorpseExplosion(uint id) pure nothrow @nogc @safe
+    {
+        return id == 49_158 || (id >= 51_325 && id <= 51_328);
+    }
+
+    /// The corpse Corpse Explosion's `spell` at `target` takes: the target's, or the nearest to it; null if there is none.
+    private Creature corpseToExplode(const(SpellInfo)* spell, UnitRef target)
+    {
+        import dmangos.world.spells.casting : radius;
+
+        enum uint mechanical = 9, elemental = 4;
         bool usable(Creature c)
         {
             const type = me.map.unitOf(c).fighter.creatureType;
@@ -791,6 +813,23 @@ mixin template TbcClassRules()
                     best = c.position.distanceSq(center);
                 }
         }
+        return corpse;
+    }
+
+    /**
+     * Corpse Explosion (3.3.5a's talent, its five ranks): "Cause a corpse to explode for $s1 Shadow damage to all
+     * enemies within $50444A1 yards. Will use a nearby corpse if the target is not a corpse. Does not affect mechanical
+     * or elemental corpses": the target's, or the nearest within its second effect's radius; the explosion (50444) at
+     * it for its first amount, and the corpse gone.
+     */
+    private bool corpseExplosion(const(SpellInfo)* spell, size_t i, UnitRef target, int value)
+    {
+        import dmangos.world.spells.casting : SpellTargets, TargetFlags;
+
+        enum uint explosion = 50_444;
+        if (i != 0)
+            return true;
+        auto corpse = corpseToExplode(spell, target);
         const blast = env.worldData.spells.spell(explosion);
         if (corpse is null || blast is null)
             return true;

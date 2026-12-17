@@ -57,7 +57,7 @@ mixin template CreatureCasting()
         SpellMissInfo, SpellTargets, TargetFlags, TargetResult, preventionPacify, preventionSilence;
     import dmangos.protocol.spell : healLog, spellMissLog, nonMeleeDamageLog, spellGoPacket, spellStartPacket;
     import dmangos.world.spells : SpellInfo;
-    import dmangos.world.spells.spawning : groundedAt, ownersParty, totemRadius;
+    import dmangos.world.spells.spawning : castBegins, groundedAt, ownersParty, spawnGivenUp, totemRadius;
     import dmangos.world.spells.effects : countLanded, rollHit;
     import dmangos.world.spells.combopoints : ComboPoints;
     import dmangos.world.combat.unit : combatRelations;
@@ -742,9 +742,7 @@ mixin template CreatureCasting()
     {
         import dmangos.scripting.api : CastStarted, EntityRef;
 
-        world_.wake(me.guid);
-        if (!me.spline.finalized)
-            stopMoving(me, world_);
+        castBegins(me, world_, spell);
         auto targets = targetsOf(target);
         world_.sendToObservers(me.guid, spellStartPacket(me.guid, spell.id, time, targets));
         spellScriptEvent(spell, CastStarted(EntityRef(me.guid), EntityRef(target)));
@@ -844,6 +842,7 @@ mixin template CreatureCasting()
         if (world_ !is null)
             foreach (packet; spellFailurePackets(me.guid, casting_.id, SpellCastResult.interrupted))
                 world_.sendToObservers(me.guid, packet);
+        spawnGivenUp(me, casting_);
         casting_ = null;
         castAim.nullify();
     }

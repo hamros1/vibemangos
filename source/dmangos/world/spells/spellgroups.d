@@ -56,7 +56,9 @@ struct SpellGroups
  * Whether `other` goes for `aura`, just on, by the groups they share (`SpellGroups.ruleBetween`; `firstRank` gives a
  * spell's first rank, 0 for none): any caster's for a group of one a unit (rule 1), the same caster's for one from
  * each (rule 2), and (rule 4) one no stronger than it (the greater amount of an aura type both have). Not two of the
- * same spell (a refresh). Rule 3 replaces nothing: both stay, and only the highest counts.
+ * same spell (a refresh). Rule 3 replaces nothing: both stay, and only the highest counts. So do two helpful ones of rule
+ * 4 when the one before does something the new one does not (Mark of the Wild under a Scroll of Agility), and two as
+ * strong as each other when the one before lasts longer.
  */
 bool groupReplaces(const ref SpellGroups groups, const Aura aura, const Aura other, scope uint delegate(uint) firstRank)
 {
@@ -74,10 +76,36 @@ bool groupReplaces(const ref SpellGroups groups, const Aura aura, const Aura oth
     case 2:
         return other.caster == aura.caster;
     case 4:
-        return strength(aura, other) >= strength(other, aura);
+        const ours = strength(aura, other), theirs = strength(other, aura);
+        if (aura.positive && other.positive && !doesAllOf(aura, other))
+            return false;
+        return ours > theirs || (ours == theirs && !(aura.positive && lastsLonger(other, aura)));
     default:
         return false;
     }
+}
+
+/// Whether `aura` has an effect for each of `other`'s: of its type, and for all it is for (a stat: all of them are -1).
+private bool doesAllOf(const Aura aura, const Aura other)
+{
+    foreach (j; 0 .. 3)
+    {
+        if (!(other.effects & (1 << j)) || other.type(j) == AuraType.dummy)
+            continue;
+        bool has;
+        foreach (i; 0 .. 3)
+            has |= (aura.effects & (1 << i)) && aura.type(i) == other.type(j)
+                && (other.type(j) != AuraType.modStat || aura.misc(i) < 0 || aura.misc(i) == other.misc(j));
+        if (!has)
+            return false;
+    }
+    return true;
+}
+
+/// Whether `a` has more time left than `b` (-1: for good).
+private bool lastsLonger(const Aura a, const Aura b)
+{
+    return b.duration >= 0 && (a.duration < 0 || a.duration > b.duration);
 }
 
 /// The greatest amount of `aura`'s effects of an aura type `other` has too (TrinityCore's comparison, by type).
@@ -258,4 +286,39 @@ unittest
     assert(g.ruleBetween(3, 3, 4, 4) == 0);
     assert(g.ruleBetween(5, 5, 1, 1) == 0, "a spell of no group");
     assert(g.ruleBetween(9, 1, 3, 3) == 2, "a higher rank, by its first");
+}
+
+// Rule 4: a stronger Scroll of Agility does not take the Mark of the Wild away, whose armor and other stats it lacks; the
+// Mark takes a scroll; of two as strong, the one that lasts longer stays.
+unittest
+{
+    SpellInfo markSpell, scrollSpell, giftSpell;
+    markSpell.id = 1, scrollSpell.id = 2, giftSpell.id = 3;
+    Aura made(return ref SpellInfo spell, AuraType[2] types, int[2] misc, int amount, int duration)
+    {
+        auto aura = new Aura;
+        foreach (i; 0 .. 2)
+        {
+            spell.casting.applyAuraName[i] = types[i];
+            spell.miscValue[i] = misc[i];
+            if (types[i] != AuraType.none)
+                aura.effects |= 1 << i;
+        }
+        aura.spell = &spell;
+        aura.positive = true;
+        aura.amount = [amount, amount, 0];
+        aura.duration = duration;
+        return aura;
+    }
+    SpellGroups g;
+    g.rules = [10: 4];
+    g.groupsOf = [1: [10u], 2: [10u], 3: [10u]];
+    auto mark = made(markSpell, [AuraType.modStat, AuraType.modResistance], [-1, 1], 37, 1000);
+    auto scroll = made(scrollSpell, [AuraType.modStat, AuraType.none], [1, 0], 50, 1000);
+    auto gift = made(giftSpell, [AuraType.modStat, AuraType.modResistance], [-1, 1], 37, 2000);
+    bool replaces(Aura a, Aura b) { return groupReplaces(g, a, b, (uint id) => 0); }
+    assert(!replaces(scroll, mark));
+    scroll.amount[0] = 20;
+    assert(replaces(mark, scroll));
+    assert(replaces(gift, mark) && !replaces(mark, gift));
 }

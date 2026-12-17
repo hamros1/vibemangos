@@ -1117,8 +1117,14 @@ mixin template WotlkClassRules()
             ? attacker.session.state.stats.attackTime[0] : 2000;
         if (uniform01(victim.map.random) * 100 >= perMinute * swing / 600.0f) // (its chance in percent)
             return true;
-        casts ~= aura.spell.id == light ? RemoteSpellBenefit(lightHeal, aura.amount[0] ? aura.amount[0] : 2)
-            : RemoteSpellBenefit(wisdomMana, 2); // ($20268s1)
+        if (aura.spell.id == wisdom)
+            casts ~= RemoteSpellBenefit(wisdomMana, 2); // ($20268s1)
+        else if (attacker && attacker.fields !is null)
+        {
+            const percent = aura.amount[0] ? aura.amount[0] : 2;
+            casts ~= RemoteSpellBenefit(lightHeal, cast(int)(attacker.fields.maxHealth * percent / 100)
+                + judgementOfLightBonus(cast(Character) victim.map.find(aura.caster)));
+        }
         return true;
     }
 
@@ -1130,7 +1136,7 @@ mixin template WotlkClassRules()
 
         enum uint lightHeal = 20_267, wisdomMana = 20_268;
         if (benefit.spell == lightHeal)
-            castCustom(lightHeal, me.state.guid, CustomValues.first(healthOf(me.unit)[1] * benefit.amount / 100));
+            castCustom(lightHeal, me.state.guid, CustomValues.first(benefit.amount));
         else if (benefit.spell == wisdomMana)
         {
             if (me.state.values.maxPower(Power.mana))
@@ -1809,6 +1815,8 @@ mixin template WotlkClassRules()
         enum uint hungerForBlood = 51_662, circleTeleport = 48_020;
         if (!raiseDeadReady(spell))
             return SpellCastResult.reagents;
+        if (isCorpseExplosion(spell.id) && corpseToExplode(spell, target) is null)
+            return SpellCastResult.badTargets;
         if (spell.id == hungerForBlood && !bleedingOn(target))
             return SpellCastResult.targetAuraState;
         if (spell.id == circleTeleport && me.map.findObject(me.effects.slotObject(0)) is null)

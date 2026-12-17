@@ -23,7 +23,7 @@ import dmangos.world.spells.wotlktalents : borrowedTime, shadowAffinity;
 import dmangos.world.spells.caster : Caster;
 import dmangos.world.spells.ids;
 import dmangos.world.spells.relics : relicBonus;
-import dmangos.world.spells : SpellInfo;
+import dmangos.world.spells : SpellData, SpellInfo;
 import dmangos.world.combat.unit : UnitKind, UnitRef;
 import dmangos.world.spells.wotlkclassrules : flameShockDispelled, shieldGone;
 import dmangos.clientversion : isTbc, isWotlk;
@@ -44,6 +44,44 @@ bool isAuraEffect(const(SpellInfo)* spell, size_t j, ubyte effects = 0) pure not
         && (!effects || (effects & (1 << j)));
 }
 
+/**
+ * The rank of the helpful aura spell `spell` that one of `level` gets: itself, or the highest below it whose level is at
+ * most ten above its own; null if even the first is too high (every core's rule, 1.12's as well: "You cannot cast this on
+ * a target of that level" is the client's).
+ */
+package(dmangos.world) const(SpellInfo)* rankForLevel(const SpellData spells, const(SpellInfo)* spell, uint level)
+{
+    enum uint above = 10;
+    if (spell.isPassive || !spell.casting.spellFamilyName || spell.spellLevel <= level + above)
+        return spell;
+    if (!spells.rank(spell.id)) // (no ranks: whoever it is cast on)
+        return spell;
+    for (uint id = spells.prevInChain(spell.id); id; id = spells.prevInChain(id))
+        if (const lower = spells.spell(id))
+            if (lower.spellLevel <= level + above)
+                return lower;
+    return null;
+}
+
+/// A player's helpful aura `spell` on a player too low for its rank: the rank it gets is put on it instead (none if every
+/// one is too high). True if that was so.
+private bool lowerRankApplied(ref Caster caster, const(SpellInfo)* spell, UnitRef target, ubyte effects, bool detached)
+{
+    if (caster.kind != UnitKind.player || target.kind != UnitKind.player || target.combatGuid == caster.guid
+            || caster.hostileTo(target))
+        return false;
+    const fit = rankForLevel(caster.character.env.worldData.spells, spell, target.fighter.level);
+    if (fit is spell)
+        return false;
+    foreach (j; 0 .. 3)
+        if (fit !is null && isAuraEffect(fit, j, effects)) // (a lower rank may have fewer effects)
+        {
+            applyAura(caster, fit, j, target, effects, detached);
+            break;
+        }
+    return true;
+}
+
 /// An aura as its caster casts it: its effects' amounts, and how long it lasts.
 struct AuraCast
 {
@@ -60,6 +98,7 @@ struct AuraCast
 AuraCast auraCast(ref Caster caster, const(SpellInfo)* spell, ubyte effects, ulong target = 0)
 {
     import dmangos.world.spells.casting : bonusCoefficient, duration;
+    import dmangos.world.spells.mixology : mixed;
     import dmangos.world.spells.modifiers : SpellModOp;
 
     AuraCast a;
@@ -79,6 +118,8 @@ AuraCast auraCast(ref Caster caster, const(SpellInfo)* spell, ubyte effects, ulo
             }
     }
     a.ms = caster.modDuration(spell, duration(*spell, caster.lore.clientData, caster.level));
+    if (auto p = caster.character)
+        mixed(p, spell, a.values, a.ms); // (3.3.5a's Mixology)
     foreach (j; 0 .. 3)
         if (isAuraEffect(spell, j, effects) && spell.casting.amplitude[j] > 0 && a.ms > 0)
         {
@@ -138,11 +179,12 @@ void applyAura(ref Caster caster, const(SpellInfo)* spell, size_t i, UnitRef tar
     foreach (j; 0 .. i)
         if (isAuraEffect(spell, j, effects))
             return;
-    if (!target || !caster || (isWotlk && auraRefused(caster, target, spell))) // (Anti-Magic Shell, Sacred Cleansing)
+    if (!target || !caster || (isWotlk && auraRefused(caster, target, spell)) // (Anti-Magic Shell, Sacred Cleansing)
+            || lowerRankApplied(caster, spell, target, effects, detached))
         return;
-    auto a = auraCast(caster, spell, effects, target.combatGuid);
     const self = target.combatGuid == caster.guid;
     const hostile = !self && caster.hostileTo(target);
+    auto a = auraCast(caster, spell, effects, target.combatGuid);
     auto map = caster.map;
     auto p = caster.character;
 
@@ -167,7 +209,6 @@ void applyAura(ref Caster caster, const(SpellInfo)* spell, size_t i, UnitRef tar
                 caster.hitBonus(spell)), a.ms);
         return aura;
     }
-
     final switch (target.kind)
     {
     case UnitKind.none:

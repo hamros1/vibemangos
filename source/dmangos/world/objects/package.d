@@ -541,6 +541,12 @@ struct UpdateValues
         set!UNIT_FIELD_HEALTH(value);
     }
 
+    /// The health its class and level give alone (`UNIT_FIELD_BASE_HEALTH`).
+    @property uint baseHealth() const
+    {
+        return get!UNIT_FIELD_BASE_HEALTH;
+    }
+
     /// ditto
     @property uint maxHealth() const
     {

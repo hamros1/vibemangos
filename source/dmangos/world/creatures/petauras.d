@@ -236,6 +236,20 @@ final class PetAuras
         return 0;
     }
 
+    /// The demon `pet`'s stats are others than they were: Demonic Knowledge's share of them follows.
+    private void statsShown(Creature pet)
+    {
+        static if (isTbc)
+        {
+            auto aura = pet is null || pet is me.pets.charmed_ ? null : pet.auras.find(demonicKnowledge);
+            const spell = aura is null ? null : env.worldData.spells.spell(demonicKnowledge);
+            if (spell is null || aura.amount[0] == demonicKnowledgeShare(pet))
+                return;
+            pet.auras.remove(aura, pet.values);
+            castOnPet(pet, spell, pet.values.level);
+        }
+    }
+
     /// `pet` casts the aura of `spell` on itself at `level`, its owner's modifiers on its values.
     private Aura castOnPet(Creature pet, const(SpellInfo)* spell, uint level)
     {
@@ -397,7 +411,7 @@ final class PetAuras
         if (petHere && pet.petData !is null && petOutdoors(pet) != outdoorsWas)
             return refreshPassives(pet); // (which comes back here)
         if (petHere && pet.petData !is null)
-            refreshOwnerShare(pet);
+            refreshOwnerShare(pet), statsShown(pet);
         bool near(const(SpellInfo)* spell)
         {
             const r = areaRadius(spell);
