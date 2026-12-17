@@ -113,11 +113,11 @@ PY
     echo "ready: lab.sh up, then lab.sh windows"
 }
 
-# machine NAME IP STATE-DIRECTORY PROGRAM...
+# machine NAME IP STATE-DIRECTORY PROGRAM... (with a terminal, -t: the servers colour their log only on one)
 machine() {
     local name=$1 ip=$2 state=$3; shift 3
     if exists "lab-$name"; then docker start "lab-$name" >/dev/null; else
-        docker run -d --init --name "lab-$name" --hostname "$name" --network "$net" --ip "$ip" --cap-add NET_ADMIN \
+        docker run -dt --init --name "lab-$name" --hostname "$name" --network "$net" --ip "$ip" --cap-add NET_ADMIN \
             --user "$(id -u):$(id -g)" -v "$lab/bin:/server:ro" -v "$data:/data:ro" -v "$state:/state" -v /etc/localtime:/etc/localtime:ro -w /state \
             --stop-timeout 60 --memory 3g --memory-swap 3g "$image" "$@" >/dev/null
     fi
