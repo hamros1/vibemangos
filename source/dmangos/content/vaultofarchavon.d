@@ -82,7 +82,10 @@ static if (isWotlk)
                 break;
             case Step.leap:
                 if (const target = me.selectTarget(Pick.random, PickFilter.player | PickFilter.notVictim))
+                {
+                    me.sayText(33_085, target); // "%s lunges for $n!"
                     me.castSpell(leap, target);
+                }
                 break;
             case Step.stomp:
                 gripped = me.victim;
@@ -97,7 +100,10 @@ static if (isWotlk)
                     me.castSpell(large ? impale25 : impale, gripped);
                 break;
             case Step.release: release(me); break;
-            case Step.berserk: me.castSelf(47_008, triggered: true); break;
+            case Step.berserk:
+                me.sayText(34_057); // "%s goes into a berserker rage!"
+                me.castSelf(47_008, triggered: true);
+                break;
             }
         }
         void on(ref CreatureContext me, const ref Reset e)
@@ -159,6 +165,8 @@ static if (isWotlk)
                     at.x += (i & 1) ? 9 : -9;
                     at.y += (i & 2) ? 7 : -7;
                     minion = me.summon(tempest, at, 0, me.victim);
+                    if (me.inCombat && minion)
+                        me.sayText(34_043); // "A Tempest Minion appears to defend Emalon!"
                 }
         }
 
@@ -179,6 +187,7 @@ static if (isWotlk)
             if (n)
             {
                 const target = ready[me.random(n)];
+                me.sayText(34_511); // "%s overcharges a Tempest Minion!"
                 me.castSpell(overcharge, target, triggered: true);
                 me.signal(target, chargeMinion);
             }
@@ -195,7 +204,10 @@ static if (isWotlk)
                 break;
             case Step.nova: me.castSelf(large ? nova25 : nova); break;
             case Step.charge: charge(me); break;
-            case Step.berserk: me.castSelf(26_662, triggered: true); break;
+            case Step.berserk:
+                me.sayText(34_057); // "%s goes into a berserker rage!"
+                me.castSelf(26_662, triggered: true);
+                break;
             }
         }
 

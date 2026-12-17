@@ -34,6 +34,11 @@ static if (isWotlk)
     private enum Stage : ubyte { locked, ready, physical, twilight, both, done }
     private immutable Location middle = Location(3156.0f, 533.3f, 72.9f, 3.14f);
 
+    immutable VoiceRule[] voiceRules = [
+        VoiceRule(physical, aggro: [40_064], kill: [40_066], death: [40_065]),
+        VoiceRule(twilight, kill: [40_066]),
+    ];
+
     immutable SpellRule[] spellRules = [
         SpellRule(combustionBurst, harmsFriendsAround: true), SpellRule(consumptionBurst, harmsFriendsAround: true),
         SpellRule(tail, pulsesOnCreature: true), SpellRule(twilightCutter, explicitTargetEffects: 1),
@@ -120,7 +125,11 @@ static if (isWotlk)
             copy.completeEncounter(cast(ubyte)bit);
             copy.bindPlayers();
             if (defeated == 7)
+            {
                 stage = Stage.ready;
+                if (body)
+                    copy.sayText(body, 39_942); // "Meddlesome insects! You are too late. The Ruby Sanctum is lost!"
+            }
             unlockGeneral(copy);
             updateDrakes(copy);
             updateRoom(copy);
@@ -152,6 +161,7 @@ static if (isWotlk)
             else if (e.id == toTwilight && stage == Stage.physical)
             {
                 stage = Stage.twilight;
+                copy.sayText(body, 40_067); // "You will find only suffering within the realm of twilight! Enter if you dare!"
                 if (!shadow)
                     copy.loadCell(middle);
             }
@@ -159,6 +169,7 @@ static if (isWotlk)
             {
                 stage = Stage.both;
                 recent = recent.init;
+                copy.sayText(shadow, 40_072); // "I am the light and the darkness! Cower, mortals, before the herald ..."
                 if (body)
                     copy.castSpell(body, 75_063);
                 copy.worldState(balanceVisible, 1);
@@ -258,10 +269,12 @@ static if (isWotlk)
             const total = recent[0] + recent[1];
             if (total == 0)
             {
-                if (body)
-                    copy.castSpell(body, mending);
-                if (shadow)
-                    copy.castSpell(shadow, mending);
+                foreach (form; [body, shadow])
+                    if (form)
+                    {
+                        copy.sayText(form, 40_476); // "Without pressure in both realms, %s begins to regenerate."
+                        copy.castSpell(form, mending);
+                    }
                 return;
             }
             foreach (drake; [body, shadow])
@@ -269,10 +282,19 @@ static if (isWotlk)
                     foreach (aura; balanceAura)
                         copy.removeAura(drake, aura);
             const ratio = (recent[0] * 100) / total;
+            const before = corporeality;
             if (ratio > 55)
                 corporeality = max(0, corporeality - 1);
             else if (ratio < 45 && corporeality < 10)
                 ++corporeality;
+            if (corporeality != before)
+            {
+                // "Your efforts force %s further out of the physical realm!" where the raid pressed the harder, and
+                // "Your companions' efforts force %s further into the twilight realm!" to the others.
+                const driven = corporeality < before;
+                copy.sayText(body, driven ? 40_228 : 40_079);
+                copy.sayText(shadow, driven ? 40_080 : 40_227);
+            }
             recent = recent.init;
             displayBalance(copy);
         }
@@ -439,7 +461,10 @@ static if (isWotlk)
             Location at;
             if (player && me.locationOf(player, at))
                 if (const target = me.summon(meteorMarker, at, 20_000))
+                {
                     scenery ~= target;
+                    me.sayText(40_068); // "The heavens burn!"
+                }
         }
 
         private void rotateCutter(ref CreatureContext me)
@@ -475,6 +500,7 @@ static if (isWotlk)
         private void lightBeams(ref CreatureContext me)
         {
             channelTicks = 20;
+            me.sayText(40_069); // "Beware the shadow!"
             for (ubyte seat = 0; seat < (heroic ? 4 : 2); seat += 2)
             {
                 const source = me.passengerIn(carrier, seat), target = me.passengerIn(carrier, cast(ubyte)(seat + 1));

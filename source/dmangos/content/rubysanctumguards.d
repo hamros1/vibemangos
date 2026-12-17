@@ -15,6 +15,12 @@ static if (isWotlk)
     private enum uint roar = 74_384, cleaveArmor = 74_367, blastNova = 74_392, lavaGout = 74_394;
     private enum Tag cloneFights = tag!"ruby.copy_attack";
 
+    immutable VoiceRule[] voiceRules = [
+        VoiceRule(baltharus, aggro: [39_935], kill: [39_937, 39_938], death: [39_936]),
+        VoiceRule(saviana, aggro: [39_932], kill: [39_934, 39_933]),
+        VoiceRule(zarithrian, aggro: [39_781], kill: [39_782, 39_783], death: [39_784]),
+    ];
+
     immutable SpellRule[] spellRules = [
         SpellRule(tempest, pulsesOnCreature: true), SpellRule(repel, pulsesOnCreature: true),
         SpellRule(beacon, explicitTargetEffects: 1), SpellRule(conflagration, explicitTargetEffects: 1),
@@ -24,14 +30,18 @@ static if (isWotlk)
     @creature("npc_wrath_ruby_sanctum_baltharus")
     struct Baltharus
     {
-        enum Step : ubyte { cleave, cyclone, brand, clone }
+        enum Step : ubyte { cleave, cyclone, brand, clone, watch, gloat }
+        enum uint xerestrasza = 40_429;
         Schedule!Step steps;
         EntityRef[] copies;
         ubyte nextThreshold;
-        bool large;
+        bool large, gloated;
+
+        void on(ref CreatureContext me, const ref Spawned e) { steps.every(Step.watch, 2.seconds); }
 
         void on(ref CreatureContext me, const ref EnteredCombat e)
         {
+            steps.clear();
             large = (me.askDungeon(rubyMode) & 1) != 0;
             nextThreshold = large ? 66 : 50;
             me.zoneCombat();
@@ -54,6 +64,17 @@ static if (isWotlk)
             case Step.cyclone: me.castSelf(tempest); break;
             case Step.brand: castBrand(me); break;
             case Step.clone: split(me); break;
+            case Step.watch:
+                EntityRef[1] near;
+                if (gloated || !me.playersNear(75, near[]))
+                    break;
+                gloated = true;
+                steps.cancel(Step.watch);
+                if (const guardian = me.creatureNearby(xerestrasza, 100))
+                    me.sayAs(guardian, 40_598); // "Help! I am trapped within this tree! I require aid!"
+                steps.after(Step.gloat, 7.seconds);
+                break;
+            case Step.gloat: me.sayText(40_614); break; // "Your power wanes, ancient one.... Soon you will join your ..."
             }
         }
 
@@ -68,6 +89,7 @@ static if (isWotlk)
         private void split(ref CreatureContext me)
         {
             nextThreshold = nextThreshold == 66 ? 33 : 0;
+            me.sayText(39_939); // "Twice the pain and half the fun."
             me.castSelf(repel, triggered: true);
             if (const copy = me.summon(clone, me.location, 0, me.victim))
             {
@@ -184,9 +206,13 @@ static if (isWotlk)
             final switch (step)
             {
             case Step.breath: me.castSpell(breath); break;
-            case Step.rage: me.castSelf(enrage, triggered: true); break;
+            case Step.rage:
+                me.sayText(24_144); // "%s becomes enraged!"
+                me.castSelf(enrage, triggered: true);
+                break;
             case Step.lift: air(me); break;
             case Step.torch:
+                me.sayText(39_925); // "Burn in the master's flame!"
                 foreach (player; marked)
                     me.castSpell(conflagration, player, triggered: true);
                 break;
@@ -244,6 +270,7 @@ static if (isWotlk)
             case Step.roar: me.castSelf(roar); break;
             case Step.cleave: me.castSpell(cleaveArmor); break;
             case Step.adds:
+                me.sayText(39_785); // "Turn them to ash, minions!"
                 foreach (i; 0 .. ((me.askDungeon(rubyMode) & 1) ? 4 : 2))
                 {
                     Location at = me.location;
