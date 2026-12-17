@@ -1183,7 +1183,12 @@ SELECT n.x, n.y, n.z, n.orientation, n.map, n.name FROM new_place n
 WHERE NOT EXISTS (SELECT 1 FROM teleport_location t WHERE t.name = n.name);
 DROP TEMPORARY TABLE new_place;
 -- Dalaran flies over Crystalsong Forest now; what it left in the Alterac Mountains is its crater.
-UPDATE teleport_location SET name = 'DalaranCrater' WHERE name = 'Dalaran' AND map = 0;
+DELETE FROM teleport_location WHERE name = 'Dalaran' AND map = 0;
 INSERT INTO teleport_location (x, y, z, orientation, map, name)
 SELECT 5804.15, 624.771, 647.767, 1.64, 571, 'Dalaran' FROM DUAL
 WHERE NOT EXISTS (SELECT 1 FROM teleport_location WHERE name = 'Dalaran' AND map = 571);
+-- Naxxramas moved to the Dragonblight.
+UPDATE teleport_location SET name = 'NaxxramasPlaguelands' WHERE name = 'Naxxramas' AND map = 0;
+INSERT INTO teleport_location (x, y, z, orientation, map, name)
+SELECT 3668.72, -1262.46, 243.622, 4.785, 571, 'Naxxramas' FROM DUAL
+WHERE NOT EXISTS (SELECT 1 FROM teleport_location WHERE name = 'Naxxramas' AND map = 571);
