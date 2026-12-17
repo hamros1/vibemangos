@@ -654,6 +654,18 @@ final class PlayerState : InventoryOwner
         values.set!PLAYER_FLAGS(on ? flags | flag : flags & ~flag);
     }
 
+    /// Whether it gains experience: 3.3.5a's players may stop it (`stopExperience`).
+    @property bool gainsExperience() const
+    {
+        return !hasFlag(PlayerFlags.noExperience);
+    }
+
+    /// ditto
+    void stopExperience(bool stopped)
+    {
+        setFlag(PlayerFlags.noExperience, stopped);
+    }
+
     /// The tag shown with the player's chat: GM, then AFK, then DND, else none.
     @property ChatTag chatTag() const
     {

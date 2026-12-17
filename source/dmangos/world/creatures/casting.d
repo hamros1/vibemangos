@@ -1082,6 +1082,8 @@ mixin template CreatureCasting()
         // A script's area around the caster (`TARGET_ENUM_UNITS_SCRIPT_AOE_AT_SRC_LOC`): the creatures there that
         // `spell_script_target` names, living or (type 2) dead, or (it names none) every unit there, the caster too,
         // which its script picks from (CMaNGOS's `SPELL_TARGETS_ALL`). Without either, its target as before.
+        import dmangos.world.spells.scripttargets : namedOrAll;
+
         const named = lore.spellScriptTargets(spell.id, i);
         if (!named.length && lore.spellScriptTargets(spell.id).length
             && namedCreatureShape(*spell, i) != ImplicitTarget.none)
@@ -1089,31 +1091,13 @@ mixin template CreatureCasting()
         if ((a == ImplicitTarget.enumUnitsScriptAoeAtSrcLoc || b == ImplicitTarget.enumUnitsScriptAoeAtSrcLoc)
             && (named.length || lore.spellScript(spell.id)))
         {
-            import std.algorithm.searching : canFind;
-
-            const r = radius(*spell, i, lore.clientData), dead = lore.worldData.spellScriptDeadTargets.get(spell.id, null);
-            ulong[] found;
-            foreach (other; world_.creaturesNear(me.position, r))
-                if (!named.length || (named.canFind(other.spawn.entry) && other.alive == !(other.spawn.entry in dead)))
-                    found ~= other.guid;
-            if (!named.length)
-                foreach (other; world_.playersNear(me.position, r))
-                    found ~= other.combatGuid;
-            return found;
+            return namedOrAll(world_, me.position, radius(*spell, i, lore.clientData), named, lore.worldData, spell.id);
         }
         // Aimed at a place, the area around it alone (a vehicle's Fiery Harpoon, and what lands of it).
         if (isWotlk && a == ImplicitTarget.enumUnitsScriptAoeAtDestLoc && b == ImplicitTarget.none && named.length
             && !aimedAt.isNull)
-        {
-            import std.algorithm.searching : canFind;
-
-            const dead = lore.worldData.spellScriptDeadTargets.get(spell.id, null);
-            ulong[] found;
-            foreach (other; world_.creaturesNear(aimedAt.get, radius(*spell, i, lore.clientData)))
-                if (named.canFind(other.spawn.entry) && other.alive == !(other.spawn.entry in dead))
-                    found ~= other.guid;
-            return found;
-        }
+            return namedOrAll(world_, aimedAt.get,
+                radius(*spell, i, lore.clientData), named, lore.worldData, spell.id);
         if (b == ImplicitTarget.enumUnitsScriptAoeAtDestLoc && (isWotlk || !named.length))
             return isWotlk ? localScriptDestinationTargets(world_, me.position, lore.clientData, lore.worldData,
                 *spell, i, targetsOf(target), named, cast(bool) lore.spellScript(spell.id)) : null;

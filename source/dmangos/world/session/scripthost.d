@@ -58,7 +58,7 @@ final class ScriptHooks
 
     import dmangos.scripting.api : ActionResult, AreaTriggerContext, AreaTriggerHost, AuraProcced, CastRefusal,
         EventContext, EventStarted, EffectHit,
-        EntityRef, Location, QuestProgress, SpellContext, SpellHost, StandState, TriggerEntered;
+        EntityRef, Location, NpcWindow, QuestProgress, SpellContext, SpellHost, StandState, TriggerEntered;
     import dmangos.scripting.registry : ScriptHandle;
     import dmangos.world.spells : SpellInfo;
     import dmangos.world.spells.casting : SpellTargets, TargetFlags;
@@ -563,22 +563,7 @@ final class ScriptHooks
     /// A creature's script opens its goods, its training, the bank or the letters for this player.
     public void openWindow(ulong npc, NpcWindow window)
     {
-        import dmangos.protocol.mail : ServerShowMailbox;
-        import dmangos.protocol.npc : ServerShowBank;
-
-        final switch (window) with (NpcWindow)
-        {
-        case vendor:
-            return me.npcs.sendListInventory(npc);
-        case trainer:
-            return me.npcs.sendTrainerList(npc);
-        case bank:
-            return me.send(ServerShowBank(npc));
-        case mailbox:
-            static if (isWotlk)
-                me.send(ServerShowMailbox(npc));
-            return;
-        }
+        me.npcs.openWindow(npc, window);
     }
 
     /// This player casts `spell` at `target` (itself if nothing) for a creature's script.

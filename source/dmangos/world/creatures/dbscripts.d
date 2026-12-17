@@ -88,8 +88,7 @@ enum ScriptCommand : uint
     terminateCondition = 34, /// stops if condition `datalong` holds (`commandAdditional`: if not), failing quest
                              /// `datalong2` for the player (CMaNGOS's group members too)
     sendAiEvent = 35,
-    stopExperience = 33,   /// the player gains no more experience (`datalong` 1), or does again (0)
-    pauseWaypoints = 32,
+    pauseWaypoints = 32, stopExperience = 33, /// (`datalong` 1: the player gains no more, 0: again)
     setFacing = 36,
     despawnGameObject = 40,
     startRelayScript = 45,
@@ -2612,10 +2611,8 @@ final class DbScripts
         switch (step.command)
         {
         case ScriptCommand.teleportTo:
-            afterCommitOrNow(call.planned, () {
-                who.travel.teleportTo(step.datalong2, Position(step.x, step.y, step.z, step.o));
-            });
-            return;
+            const to = Position(step.x, step.y, step.z, step.o);
+            return afterCommitOrNow(call.planned, () { who.travel.teleportTo(step.datalong2, to); });
         case ScriptCommand.sendMail: // (`dataint[0]`'s delay: at once)
         {
             const sender = step.datalong2 ? step.datalong2
@@ -2627,17 +2624,11 @@ final class DbScripts
         }
         case ScriptCommand.createItem:
             if (step.datalong)
-                afterCommitOrNow(call.planned, () {
-                    who.gmActions.giveItem(step.datalong, step.datalong2 ? step.datalong2 : 1, Yes.received);
-                });
+                afterCommitOrNow(call.planned,
+                    () { who.gmActions.giveItem(step.datalong, step.datalong2 ? step.datalong2 : 1, Yes.received); });
             return;
         case ScriptCommand.stopExperience:
-            import dmangos.world.character.player : PlayerFlags;
-
-            afterCommitOrNow(call.planned, () {
-                who.state.setFlag(PlayerFlags.noExperience, step.datalong != 0);
-            });
-            return;
+            return afterCommitOrNow(call.planned, () { who.state.stopExperience(step.datalong != 0); });
         default: // sendTaxiPath
             if (step.datalong)
                 afterCommitOrNow(call.planned, () { who.taxi.flyTaxiPath(step.datalong); });

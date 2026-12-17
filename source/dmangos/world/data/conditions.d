@@ -276,9 +276,7 @@ private:
         case gender:
             return player.gender == c.value1;
         case experience:
-            import dmangos.world.character.player : PlayerFlags;
-
-            return player.hasFlag(PlayerFlags.noExperience) == (c.value1 == 0);
+            return player.gainsExperience == (c.value1 != 0);
         case deadOrAway:
             // The player dead (its distance from the source is not part of the subject; groups not yet).
             import dmangos.world.character.player : DeathState;
@@ -314,11 +312,9 @@ private:
             return compareConditionOperands(c.value2, value, operand);
         }
         case lastWaypoint:
-            if (c.value2 == 0)
-                return subject.waypoint != 0 && subject.waypoint == c.value1;
-            if (c.value2 == 1)
-                return subject.waypoint != 0 && subject.waypoint <= c.value1;
-            return c.value2 == 2 && subject.waypoint != 0 && subject.waypoint >= c.value1;
+            const at = subject.waypoint; // value2: 0 equal, 1 at most, 2 at least
+            return at != 0 && (c.value2 == 0 ? at == c.value1 : c.value2 == 1 ? at <= c.value1
+                : c.value2 == 2 && at >= c.value1);
         case activeGameEvent:
             return eventActive !is null && eventActive(c.value1);
         case activeHoliday:

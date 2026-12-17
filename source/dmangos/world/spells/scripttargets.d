@@ -387,6 +387,22 @@ private float bodyOf(C)(const C creature)
     return fighter.playerControlled ? 0 : fighter.combatReach;
 }
 
+/// The creatures within `reach` of `center` that spell `spell` names (`named`: living, or dead where its row says so); every
+/// unit there if it names none.
+package(dmangos.world) ulong[] namedOrAll(Map map, Position center, float reach, const(uint)[] named,
+    const WorldData data, uint spell)
+{
+    const dead = data.spellScriptDeadTargets.get(spell, null);
+    ulong[] found;
+    foreach (other; map.creaturesNear(center, reach))
+        if (!named.length || (named.canFind(other.spawn.entry) && other.alive == !(other.spawn.entry in dead)))
+            found ~= other.guid;
+    if (!named.length)
+        foreach (other; map.playersNear(center, reach))
+            found ~= other.combatGuid;
+    return found;
+}
+
 /**
  * The units of an area, any caster's: the players and then the creatures on `map` within `r` yards of `center` (and,
  * for a cone, in the cone of `coneDegrees` the caster at `coneFrom` faces), not `excluded`, that `takes` (who the

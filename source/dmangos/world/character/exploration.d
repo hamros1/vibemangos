@@ -12,7 +12,6 @@
 module dmangos.world.character.exploration;
 
 import dmangos.clientversion : isTbc, isWotlk;
-import dmangos.world.character.player : PlayerFlags;
 import dmangos.world.social : Contacts, FriendsResult;
 import dmangos.world.social.channel : servicesChannelName;
 import dmangos.protocol.experience : killXpGain;
@@ -294,9 +293,7 @@ package(dmangos.world):
      */
     package(dmangos.world) void giveXP(uint xp, ulong victim = 0, float groupRate = 1)
     {
-        if (xp < 1 || !me.state.alive)
-            return;
-        if (me.state.hasFlag(PlayerFlags.noExperience)) // 3.3.5a: it stopped gaining any
+        if (xp < 1 || !me.state.alive || !me.state.gainsExperience)
             return;
         const maxLevel = env.settings.maxPlayerLevel;
         uint level = me.state.level;

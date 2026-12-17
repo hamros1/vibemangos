@@ -19,6 +19,7 @@ module dmangos.world.creatures.npchandlers;
 import dmangos.clientversion : isTbc;
 import dmangos.clientversion : isWotlk;
 import dmangos.protocol.npc : capEntries, GossipMessageItem, spiritHealerConfirm;
+import dmangos.scripting.api : NpcWindow;
 import dmangos.world.character.player : PlayerFlags;
 import dmangos.world.combat.relations : Relating;
 import dmangos.world.data.clientdata : Team;
@@ -1287,6 +1288,29 @@ package(dmangos.world):
     }
 
     private ulong vendorListRequest;
+
+    /// Opens a window of `npc`'s as its script asks: its goods, its training, the bank or (3.3.5a) the letters.
+    void openWindow(ulong npc, NpcWindow window)
+    {
+        import dmangos.protocol.npc : ServerShowBank;
+
+        static if (isWotlk)
+            import dmangos.protocol.mail : ServerShowMailbox;
+
+        final switch (window) with (typeof(window))
+        {
+        case vendor:
+            return sendListInventory(npc);
+        case trainer:
+            return sendTrainerList(npc);
+        case bank:
+            return me.send(ServerShowBank(npc));
+        case mailbox:
+            static if (isWotlk)
+                me.send(ServerShowMailbox(npc));
+            return;
+        }
+    }
 
     /// Sends the vendor's list of items, with limited stock read from its current owner.
     void sendListInventory(ulong guid, bool retry = true)

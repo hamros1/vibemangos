@@ -1120,6 +1120,17 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
         return ground;
     }
 
+    /// After its auras may have changed: how fast its wings carry it (a ridden gryphon's, a proto-drake's Flight).
+    static if (isTbc)
+    private void refreshFlight(MotionWorld world)
+    {
+        const flight = baseMoveSpeed[MoveType.flight] * auraSpeedFactor * flightAuraFactor;
+        if (flight == speeds[MoveType.flight])
+            return;
+        speeds[MoveType.flight] = flight;
+        world.sendToObservers(guid, splineSpeed(MoveType.flight, guid, flight));
+    }
+
     /**
      * After its auras may have changed: its walk and run speeds by its strongest speed-up and slow, and held
      * where it is while rooted or stunned (a walk under way stops; stunned shows on its flags). The clients
@@ -1147,15 +1158,8 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
             foreach (type; types)
                 world.sendToObservers(guid, splineSpeed(type, guid, speeds[type]));
         }
-        static if (isTbc) // its wings besides: a ridden gryphon's, a proto-drake's Flight
-        {
-            const flight = baseMoveSpeed[MoveType.flight] * auraSpeedFactor * flightAuraFactor;
-            if (flight != speeds[MoveType.flight])
-            {
-                speeds[MoveType.flight] = flight;
-                world.sendToObservers(guid, splineSpeed(MoveType.flight, guid, flight));
-            }
-        }
+        static if (isTbc)
+            refreshFlight(world);
         // Its attack times by its haste and slows (Thunder Clap, Chilled): the template's, scaled; its casts too.
         {
             const castSpeed = auras.castTimeFactor();
