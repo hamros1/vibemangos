@@ -26,6 +26,7 @@ import glob
 import importlib
 import math
 import os
+import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -1354,8 +1355,8 @@ def essence_of_wintergrasp(db, target):
     rows = [
         (4197001, 42, 3803, 1, 1, 'Wintergrasp held by the Alliance, no battle'),
         (4197002, 42, 3802, 1, 1, 'Wintergrasp held by the Horde, no battle'),
-        (4197003, -1, 4, 4197001, 0, 'Alliance Player AND Wintergrasp the Alliance\'s'),
-        (4197004, -1, 3, 4197002, 0, 'Horde Player AND Wintergrasp the Horde\'s'),
+        (4197003, -1, 4, 4197001, 0, 'Alliance Player AND Wintergrasp the Alliance\'\'s'),
+        (4197004, -1, 3, 4197002, 0, 'Horde Player AND Wintergrasp the Horde\'\'s'),
         (4197005, -2, 4197003, 4197004, 0, 'Essence of Wintergrasp: the side that holds it'),
     ]
     for id, type, v1, v2, v3, comment in rows:
@@ -2225,10 +2226,11 @@ def behavior_only(args):
 
 def fixes(db, target):
     """What neither database has right, applied last: sql/world/fixes/wotlk/*.sql, in order (each safe to run again,
-    and each row with its source)."""
+    and each row with its source). A placement one brings back may have stayed (match_spawns): then it is left."""
+    placed = re.compile(r'^INSERT INTO (?=(creature_spawn|gameobject_spawn|pool_|game_event_)\w* ?\()', re.M)
     repo = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     for path in sorted(glob.glob(os.path.join(repo, 'sql', 'world', 'fixes', 'wotlk', '*.sql'))):
-        db.run(open(path).read(), target)
+        db.run(placed.sub('INSERT IGNORE INTO ', open(path).read()), target)
 
 
 def main():
