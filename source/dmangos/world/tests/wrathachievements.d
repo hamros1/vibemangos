@@ -170,3 +170,26 @@ unittest
     client.write(Opcode.CMSG_GAMEOBJ_REPORT_USE, ClientGuid(go.guid));
     assert(client.session.character.achievements.progressOf(criterion) == 1, "reported, not counted");
 }
+
+/// A condition on a creature names its normal kind: it holds for the heroic copy's kind too, and not for another's.
+unittest
+{
+    import dmangos.world.character.achievements : CriterionCondition;
+
+    if (!haveRealData())
+        return;
+    enum uint utgardeKeep = 574, keleseth = 23_953, skarvald = 24_200, landed = 68_574, paletress = 12_307;
+    auto party = new Scene(utgardeKeep, Position(153.8, -86.5, 12.6), [classPaladin], 80, dungeonDifficulty: 1);
+    auto context = party.w.context;
+    auto prince = party.summon(keleseth, party.hero.position), other = party.summon(skarvald, party.hero.position);
+    assert(prince.template_.entry != keleseth, "a heroic copy has the normal kind");
+    const before = context.worldData.criterionConditions.get(paletress, null);
+    auto mine = party.heroes[0].session.character.achievements;
+    (cast() context.worldData).criterionConditions[paletress] = [CriterionCondition(1, keleseth)];
+    scope (exit)
+        (cast() context.worldData).criterionConditions[paletress] = before.dup;
+    party.hero.countAchievement(CriteriaType.beSpellTarget, landed, 1, CountedOn(party.map.unitOf(other)));
+    assert(mine.progressOf(paletress) == 0, "another creature counted");
+    party.hero.countAchievement(CriteriaType.beSpellTarget, landed, 1, CountedOn(party.map.unitOf(prince)));
+    assert(mine.progressOf(paletress) == 1, "the heroic kind was not taken for its own");
+}

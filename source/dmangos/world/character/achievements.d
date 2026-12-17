@@ -697,8 +697,11 @@ final class Achievements
         {
         case 0: // none
             return true;
-        case 1: // the target a creature of this entry
-            return target && target.kind == UnitKind.creature && target.creature.template_.entry == k.value1;
+        case 1: // the target a creature of this entry (in a heroic or 25-player copy its normal one is named)
+            import dmangos.world.creatures.factory : commonEntry;
+
+            return target && target.kind == UnitKind.creature && (target.creature.template_.entry == k.value1
+                || commonEntry(env.worldData, target.creature) == k.value1);
         case 2, 21: // the target's (the player's) class and race (0: any)
             auto who = k.type == 2 ? other : player;
             return who !is null && (!k.value1 || who.classId == k.value1) && (!k.value2 || who.race == k.value2);
