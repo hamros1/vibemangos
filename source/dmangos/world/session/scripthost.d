@@ -563,7 +563,6 @@ final class ScriptHooks
     /// A creature's script opens its goods, its training, the bank or the letters for this player.
     public void openWindow(ulong npc, imported!"dmangos.scripting.api".NpcWindow window)
     {
-        import dmangos.protocol.mail : ServerShowMailbox;
         import dmangos.protocol.npc : ServerShowBank;
 
         final switch (window) with (imported!"dmangos.scripting.api".NpcWindow)
@@ -576,7 +575,7 @@ final class ScriptHooks
             return me.send(ServerShowBank(npc));
         case mailbox:
             static if (imported!"dmangos.clientversion".isWotlk)
-                me.send(ServerShowMailbox(npc));
+                me.send(imported!"dmangos.protocol.mail".ServerShowMailbox(npc));
             return;
         }
     }
