@@ -10,7 +10,7 @@ static if (isWotlk)
     package enum Tag shieldRaised = tag!"draktharon.ritual_shield", breakCrystal = tag!"draktharon.break_crystal";
     package enum Tag crystalsLeft = tag!"draktharon.crystals_left";
     private enum uint firstCrystal = 189_299, crystalFocus = 26_712;
-    private enum uint crystalBeam = 52_106;
+    private enum uint crystalBeam = 52_106, tharonjaCredit = 61_863;
     private enum Tag beam = tag!"draktharon.set_crystal_beam";
     private immutable Location[4] corners = [Location(-392.42, -724.86, 29.42, 0),
         Location(-365.28, -751.09, 29.42, 0), Location(-365.41, -724.86, 29.42, 0),
@@ -99,7 +99,11 @@ static if (isWotlk)
                     updateCrystal(copy, i);
                 break;
             case dred: copy.completeEncounter(2); break;
-            case prophet: copy.completeEncounter(3); copy.bindPlayers(); break;
+            case prophet:
+                copy.completeEncounter(3);
+                copy.creditSpell(tharonjaCredit, e.creature);
+                copy.bindPlayers();
+                break;
             default: break;
             }
         }
