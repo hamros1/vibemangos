@@ -87,14 +87,15 @@ static if (isWotlk)
 
     package enum Round : ubyte { beasts, demon, champions, twins, anubarak, complete }
     package enum Tag championWon = tag!"trial.champions_win", championWiped = tag!"trial.champions_wipe";
-    package enum Tag beastsDefeated = tag!"trial.beasts_defeated", berserkBeasts = tag!"trial.beasts_berserk";
+    package enum Tag beastsDefeated = tag!"trial.beasts_defeated";
+    private enum uint berserk = 26_662;
     package enum Tag twinsWon = tag!"trial.twins_win", anubEngaged = tag!"trial.anub_engaged";
     package enum Tag anubReset = tag!"trial.anub_reset", championKilled = tag!"trial.champion_killed";
 
     @instance("wrath_trial_of_the_crusader")
     struct Trial
     {
-        enum Step : ubyte { wave, worms, icehowl, watch, summonDemon, beginDemon, openFloor, speak }
+        enum Step : ubyte { wave, worms, icehowl, watch, summonDemon, beginDemon, openFloor, speak, berserk }
         private Round next;
         private ubyte attempts = 50;
         private bool teamChosen, horde;
@@ -107,7 +108,7 @@ static if (isWotlk)
         @transient Speech speech;
         @transient ubyte called; // the rounds whose opening has been spoken
         @transient ubyte released, fallen;
-        @transient bool below;
+        @transient bool below, beastsRage; // beastsRage: the round has lasted too long
 
         void on(ref InstanceContext copy, const ref Restored e)
         {
@@ -290,8 +291,12 @@ static if (isWotlk)
         private void send(ref InstanceContext copy, uint entry, Location at)
         {
             if (const creature = summonOpponent(copy, entry, at))
+            {
                 if (const target = copy.anyPlayer())
                     copy.attack(creature, target);
+                if (beastsRage)
+                    copy.castSpell(creature, berserk, creature);
+            }
         }
 
         void on(ref InstanceContext copy, Step step)
@@ -302,7 +307,9 @@ static if (isWotlk)
                 if (next == Round.beasts)
                 {
                     released = 1;
+                    beastsRage = false;
                     send(copy, gormok, mainEntrance);
+                    steps.after(Step.berserk, (copy.difficulty & 2) ? 9 * 60.seconds : 15 * 60.seconds);
                     if (copy.difficulty & 2)
                         steps.after(Step.worms, 150.seconds);
                 }
@@ -379,6 +386,13 @@ static if (isWotlk)
             case Step.openFloor:
                 breakFloor(copy);
                 break;
+            case Step.berserk:
+                // All the beasts at once, and those still to come.
+                beastsRage = true;
+                foreach (beast; opponents)
+                    if (copy.alive(beast))
+                        copy.castSpell(beast, berserk, beast);
+                break;
             }
         }
 
@@ -436,7 +450,7 @@ static if (isWotlk)
                 copy.signal(anub, anubReset);
                 copy.unitFlags(anub, UnitFlag.immuneToPlayer, set: attempts == 0);
             }
-            below = false;
+            below = beastsRage = false;
             demon = summoner = EntityRef.init;
             steps.clear();
             if (next == Round.beasts)
@@ -449,6 +463,7 @@ static if (isWotlk)
         private void victory(ref InstanceContext copy)
         {
             steps.clear();
+            beastsRage = false;
             const cleared = next;
             next = cast(Round)(next + 1);
             final switch (cleared)

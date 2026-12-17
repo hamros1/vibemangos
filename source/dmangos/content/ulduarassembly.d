@@ -17,7 +17,7 @@ static if (isWotlk)
         assemblyWipe = tag!"ulduar.assembly_reset", assemblyFallen = tag!"ulduar.assembly_fallen",
         assemblyPlayerDied = tag!"ulduar.assembly_player_died";
     private enum uint powerRune = 33_705, lightningElemental = 32_958, summoningRune = 33_051;
-    private enum uint supercharge = 61_920, berserk = 26_662, highVoltage = 61_890;
+    private enum uint supercharge = 61_920, berserk = 47_008, highVoltage = 61_890;
     private enum uint[2] fusionPunch = [61_903, 63_493], staticDisruption = [61_911, 63_495];
     private enum uint[2] overwhelmingPower = [64_637, 61_888], lightningWhirl = [61_915, 63_483];
     private enum uint[2] chainLightning = [61_879, 63_479], overload = [61_869, 63_481];
@@ -166,7 +166,7 @@ static if (isWotlk)
             me.signalDungeon(joinAssembly, cast(int) e.enemy.guid);
             me.zoneCombat();
             scheduleBase(me);
-            steps.after(Step.berserk, 600.seconds);
+            steps.after(Step.berserk, 900.seconds); // (as the client's 62535 counts them)
         }
 
         private void scheduleBase(ref CreatureContext me)

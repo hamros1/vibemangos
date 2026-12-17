@@ -31,7 +31,7 @@ static if (isWotlk)
     @creature("boss_wrath_gormok_the_impaler")
     struct Gormok
     {
-        enum Step : ubyte { impale, stomp, throwVassal, frenzy }
+        enum Step : ubyte { impale, stomp, throwVassal }
         Schedule!Step steps;
         EntityRef[] vassals;
         ulong[] riders;
@@ -42,7 +42,6 @@ static if (isWotlk)
             steps.every(Step.impale, 8.seconds, 10.seconds);
             steps.every(Step.stomp, 14.seconds, 22.seconds);
             steps.every(Step.throwVassal, 15.seconds, 20.seconds);
-            steps.after(Step.frenzy, 600.seconds);
         }
 
         void on(ref CreatureContext me, Step step)
@@ -52,7 +51,6 @@ static if (isWotlk)
             case Step.impale: me.castSpell(spellFor(me, [impale, 67_477, 67_478, 67_479])); break;
             case Step.stomp: me.castSelf(spellFor(me, [stomp, 67_647, 67_648, 67_649])); break;
             case Step.throwVassal: throwVassal(me); break;
-            case Step.frenzy: me.castSelf(47_008, triggered: true); break;
             }
         }
 
@@ -174,7 +172,7 @@ static if (isWotlk)
     private mixin template Jormungar(uint entry)
     {
         enum acid = entry == acidmaw;
-        enum Step : ubyte { bite, breath, spray, sweep, pool, swap, emerge }
+        enum Step : ubyte { bite, breath, spit, spray, sweep, pool, swap, emerge }
         Schedule!Step steps;
         bool mobile = !acid, submerged, alone;
         EntityRef[] hazards;
@@ -202,6 +200,7 @@ static if (isWotlk)
             }
             else
             {
+                steps.every(Step.spit, 2.seconds, 2500.msecs); // in place of its blows
                 steps.every(Step.spray, 10.seconds, 15.seconds);
                 steps.every(Step.sweep, 14.seconds, 17.seconds);
             }
@@ -221,6 +220,10 @@ static if (isWotlk)
                 }
                 break;
             case Step.breath: me.castSelf(acid ? 66_818 : 66_821); break;
+            case Step.spit:
+                if (me.victim && !me.casting)
+                    me.castSpell(acid ? 66_880 : 66_796, me.victim);
+                break;
             case Step.spray:
                 if (const target = me.selectTarget(Pick.random, PickFilter.player))
                 {
@@ -255,7 +258,7 @@ static if (isWotlk)
         private void swap(ref CreatureContext me)
         {
             submerged = true;
-            foreach (step; [Step.bite, Step.breath, Step.spray, Step.sweep, Step.pool])
+            foreach (step; [Step.bite, Step.breath, Step.spit, Step.spray, Step.sweep, Step.pool])
                 steps.cancel(step);
             me.combatMovement(on: false);
             me.melee(on: false);
@@ -442,7 +445,7 @@ static if (isWotlk)
                 if (const target = me.selectTarget(Pick.random, PickFilter.player))
                     me.castSpell(spellFor(me, [66_689, 67_650, 67_651, 67_652]), target);
                 break;
-            case Step.whirl: me.castSelf(67_037); break;
+            case Step.whirl: me.castSelf(67_345); break;
             case Step.crash:
                 steps.clear();
                 me.combatMovement(on: false);
