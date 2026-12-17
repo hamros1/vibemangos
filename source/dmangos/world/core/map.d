@@ -54,6 +54,7 @@ import dmangos.clientversion : isWotlk;
 import dmangos.protocol.packet : Packet;
 import dmangos.world.creatures.npchandlers : NpcFlag;
 import dmangos.world.objects.movement : Position;
+import dmangos.world.vehicles.vehicle : seatsVacated;
 public import dmangos.world.core.grid : cellSize;
 import dmangos.world.core.grid : cellCoordinate, cellKey, cellKeyAt, noCell;
 import dmangos.world.creatures.ai : LinkEvent;
@@ -1041,17 +1042,7 @@ final class Map : MotionWorld
         foreach (cell, _; due)
         {
             if (auto gone = cell in homed)
-            {
-                static if (isWotlk)
-                    foreach (guid; *gone)
-                        if (auto creature = creatureAt(guid))
-                        {
-                            import dmangos.world.vehicles.vehicle : emptySeats;
-
-                            emptySeats(creature, gone: true); // (its summoned riders have no cell of their own)
-                        }
-                forget(*gone);
-            }
+                forget(seatsVacated(this, *gone)); // (a vehicle's summoned riders have no cell of their own)
             loadedCells.remove(cell);
             idleMs.remove(cell);
             ++count;
@@ -1147,18 +1138,7 @@ final class Map : MotionWorld
     /// Takes an object off the map (a corpse gone, a creature despawned); those who saw it are told.
     void removeObject(ulong guid)
     {
-        const slot = slotFor(guid);
-        if (slot == uint.max || at(slot).object is null)
-            return;
-        static if (isWotlk)
-            if (auto creature = cast(Creature) at(slot).object) // out of its seat, and its passengers out of theirs
-            {
-                import dmangos.world.vehicles.vehicle : emptySeats, vacateSeat;
-
-                vacateSeat(creature);
-                emptySeats(creature, gone: true);
-            }
-        forget([guid]);
+        forget(seatsVacated(this, [guid]));
     }
 
     private void indexTrap(ulong guid, const(GameObjectTemplate)* object, const ref UpdateValues fields)

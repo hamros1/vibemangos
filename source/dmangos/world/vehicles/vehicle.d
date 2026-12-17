@@ -19,6 +19,7 @@ import dmangos.clientversion : isWotlk;
 import dmangos.scripting.api : EntityRef, VehiclePassengerChanged;
 import dmangos.world.character : Character;
 import dmangos.world.objects : HighGuid, highGuidOf;
+import dmangos.world.core.map : Map;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.spells.ids : AuraType;
 import dmangos.world.creatures.creature : Creature, TempSpawnType;
@@ -558,6 +559,20 @@ void vacateSeat(Creature rider)
 {
     static if (isWotlk)
         leaveSeat(rider);
+}
+
+/// The objects `gone` are about to leave `map`: the creatures among them out of their seats, their passengers out of
+/// theirs. `gone` again.
+const(ulong)[] seatsVacated(Map map, const(ulong)[] gone)
+{
+    static if (isWotlk)
+        foreach (guid; gone)
+            if (auto creature = map.creatureAt(guid))
+            {
+                vacateSeat(creature);
+                emptySeats(creature, gone: true);
+            }
+    return gone;
 }
 
 /// Creature `rider` gets out of the vehicle it rides, if it rides one: the auras that seat it end, and it comes down

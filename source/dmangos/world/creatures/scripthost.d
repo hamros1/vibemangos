@@ -301,8 +301,6 @@ mixin template CreatureScripting()
 
     ActionResult hostRefillVehicleAccessories(EntityRef vehicle)
     {
-        import dmangos.world.vehicles.vehicle : seatAccessories;
-
         if (world_ is null)
             return ActionResult.notHere;
         if (auto carrier = world_.creatureAt(vehicle.guid))
@@ -316,18 +314,16 @@ mixin template CreatureScripting()
 
     ActionResult hostMoveVehicleAccessory(EntityRef vehicle, ubyte from, ubyte to)
     {
-        import dmangos.world.vehicles.vehicle : moveAccessory;
-
         auto carrier = world_ is null ? null : world_.creatureAt(vehicle.guid);
         if (carrier is null)
             return ActionResult.notHere;
         return moveAccessory(carrier, from, to) ? ActionResult.ok : ActionResult.notAllowed;
     }
 
+    import dmangos.world.vehicles.vehicle : moveAccessory, seatAccessories, seatCreature;
+
     ActionResult hostBoardVehicle(EntityRef vehicle, int seat)
     {
-        import dmangos.world.vehicles.vehicle : seatCreature;
-
         auto carrier = world_ is null ? null : world_.creatureAt(vehicle.guid);
         if (carrier is null || carrier.ai is null)
             return ActionResult.notHere;

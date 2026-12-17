@@ -160,6 +160,16 @@ private void triggerEffect(ref Caster caster, Character p, const(SpellInfo)* spe
     }
 }
 
+/// A player's `SPELL_EFFECT_SUMMON_PET`: its pet; or, on 3.3.5a, several guardians at once (Feral Spirit's wolves, Force
+/// of Nature's treants).
+private void playerPets(Character p, const(SpellInfo)* spell, size_t i, int value, ref SpellCast c)
+{
+    if (isWotlk && value > 1)
+        p.guardians.summonGuardianEffect(spell, i, value, c.targets, triggered: true, castItemEntry: 0, summonOne: false);
+    else
+        p.pets.summonEffect(spell, i);
+}
+
 /// A player's `SPELL_EFFECT_SUMMON_WILD`: creatures of its entry, at the destination or near the caster.
 private void playerWildSummons(ref Caster caster, Character p, const(SpellInfo)* spell, size_t i, int value,
     ref SpellCast c)
@@ -954,10 +964,8 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
         p.pets.tameCreature(spell, target ? target : c.targets.unit);
         break;
     case SpellEffect.summonPet: // SPELL_EFFECT_SUMMON_PET
-        if (isWotlk && p !is null && value > 1) // several at once: Feral Spirit's wolves, Force of Nature's treants
-            p.guardians.summonGuardianEffect(spell, i, value, c.targets, triggered: true, castItemEntry: 0, summonOne: false);
-        else if (p !is null)
-            p.pets.summonEffect(spell, i);
+        if (p !is null)
+            playerPets(p, spell, i, value, c);
         else if (c.tryMarkEffectDone(i)) // a creature's (a cultist's imp): beside it, on its victim (`EffectSummonPet`)
             ai.summonBySpell(spell, i, 1);
         break;

@@ -10,6 +10,7 @@
  */
 module dmangos.world.spells.auraapplication;
 
+import dmangos.scripting.api : AuraApplied, EntityRef;
 import dmangos.world.vehicles.vehicle : boardVehicle, rideByAura;
 import std.algorithm.searching : canFind;
 import std.typecons : Flag, No, Yes;
@@ -199,8 +200,6 @@ void applyAura(ref Caster caster, const(SpellInfo)* spell, size_t i, UnitRef tar
             map.wake(creature.guid);
             if (isNew) // its spell's script hears of each of its effects (Stoned's statue, a woodcutter's empty hands)
             {
-                import dmangos.scripting.api : AuraApplied, EntityRef;
-
                 foreach (j; 0 .. 3)
                     if (applied.effects & (1 << j))
                         caster.ai.spellScriptEvent(spell, AuraApplied(EntityRef(caster.guid), EntityRef(creature.guid),
