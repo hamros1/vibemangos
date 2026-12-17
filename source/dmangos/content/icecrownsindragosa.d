@@ -52,13 +52,16 @@ static if (isWotlk)
     @creature("npc_wrath_frostwarden_handler")
     struct Frostwarden
     {
-        enum Step : ubyte { focus, blast }
+        enum Step : ubyte { focus, blast, shock }
         Schedule!Step steps;
 
         void on(ref CreatureContext me, const ref EnteredCombat e)
         {
             if (me.self.entry == handler)
+            {
                 steps.every(Step.focus, 3.seconds, 12.seconds);
+                steps.every(Step.shock, 8.seconds, 14.seconds);
+            }
             else
                 steps.every(Step.blast, 4.seconds, 8.seconds);
         }
@@ -70,6 +73,8 @@ static if (isWotlk)
                 if (auto marked = me.selectTarget(Pick.random, PickFilter.player | PickFilter.notVictim))
                     me.castSpell(focusFire, marked);
             }
+            else if (step == Step.shock)
+                me.castSelf(71_337); // Concussive Shock
             else
                 me.castSpell(frostBlast);
         }

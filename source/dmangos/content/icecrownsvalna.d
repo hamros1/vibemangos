@@ -3,6 +3,7 @@ module dmangos.content.icecrownsvalna;
 
 import dmangos.clientversion : isWotlk;
 import dmangos.scripting;
+import dmangos.scripting.encounter : between;
 
 static if (isWotlk)
 {
@@ -63,7 +64,7 @@ static if (isWotlk)
     @creature("npc_wrath_crok_scourgebane")
     struct CrokScourgebane
     {
-        enum Step : ubyte { move, check, scourgeStrike, deathStrike }
+        enum Step : ubyte { move, check, scourgeStrike, deathStrike, deathCoil }
         Schedule!Step steps;
         Sequence!(musterLines, "muster") muster;
         EntityRef starter;
@@ -123,6 +124,8 @@ static if (isWotlk)
         {
             steps.every(Step.scourgeStrike, 5.seconds, 12.seconds);
             steps.every(Step.deathStrike, 18.seconds, 29.seconds);
+            if (me.heroic)
+                steps.every(Step.deathCoil, 10.seconds, 15.seconds);
         }
 
         void on(ref CreatureContext me, Step step)
@@ -130,6 +133,11 @@ static if (isWotlk)
             if (step == Step.scourgeStrike)
             {
                 me.castSpell(71_488);
+                return;
+            }
+            if (step == Step.deathCoil)
+            {
+                me.castSpell(71_490);
                 return;
             }
             if (step == Step.deathStrike)
@@ -245,7 +253,7 @@ static if (isWotlk)
 
     private mixin template Captain(size_t index)
     {
-        enum Step : ubyte { strike, support, special, farewell }
+        enum Step : ubyte { strike, support, special, farewell, charge }
         Schedule!Step steps;
         bool undead, usedShield;
 
@@ -281,6 +289,8 @@ static if (isWotlk)
             steps.every(Step.support, (7 + index).seconds, 12.seconds);
             if (undead)
                 steps.every(Step.special, 15.seconds, 22.seconds);
+            static if (index == 2)
+                steps.after(Step.charge, 1.seconds);
         }
 
         void on(ref CreatureContext me, const ref Damaged e)
@@ -321,6 +331,12 @@ static if (isWotlk)
                 static immutable uint[4] farewells = [37_534, 37_533, 37_535, 37_536];
                 me.sayText(farewells[index]);
                 break;
+            case Step.charge:
+                // Captain Grondel, at a victim out of his reach.
+                const far = me.victim ? me.distanceTo(me.victim) : 0;
+                const charged = far >= 8 && far <= 25 && me.castSpell(71_553) == ActionResult.ok;
+                steps.after(step, charged ? between(me, 15_000, 19_000) : 1.seconds);
+                break;
             }
         }
 
@@ -338,7 +354,7 @@ static if (isWotlk)
         void on(ref CreatureContext me, const ref Reset e)
         {
             usedShield = false;
-            foreach (step; [Step.strike, Step.support, Step.special])
+            foreach (step; [Step.strike, Step.support, Step.special, Step.charge])
                 steps.cancel(step);
         }
 
@@ -361,11 +377,66 @@ static if (isWotlk)
     @creature("npc_wrath_captain_rupert")
     struct Rupert { mixin Captain!3; }
 
+    /// Whom a vrykul's spell is for.
+    private enum Aim : ubyte { self, victim, other /** someone else than his victim, if there is one */ }
+
+    private struct VrykulSpell
+    {
+        uint entry, spell;
+        Aim aim;
+        ubyte firstLeast, firstMost, least, most; /// seconds (`most` 0: once)
+    }
+
+    private enum uint frostbinder = 37_127, battleMaiden = 37_132, warlord = 37_133, huntress = 37_134,
+        deathbringer = 38_125;
+
+    /// What each of the hall's vrykul casts.
+    private immutable VrykulSpell[] vrykulSpells = [
+        VrykulSpell(frostbinder, 71_270, Aim.self, 0, 0, 0, 0),          // Arctic Chill
+        VrykulSpell(frostbinder, 71_306, Aim.other, 7, 14, 12, 17),      // Twisted Winds
+        VrykulSpell(frostbinder, 71_274, Aim.self, 15, 20, 15, 20),      // Frozen Orb
+        VrykulSpell(battleMaiden, 71_257, Aim.victim, 2, 4, 5, 8),       // Barbaric Strike
+        VrykulSpell(battleMaiden, 71_258, Aim.self, 14, 21, 17, 24),     // Adrenaline Rush
+        VrykulSpell(warlord, 71_244, Aim.self, 0, 0, 12, 15),            // Warlord's Presence
+        VrykulSpell(warlord, 41_056, Aim.self, 8, 13, 8, 13),            // Whirlwind
+        VrykulSpell(huntress, 71_253, Aim.other, 1, 3, 2, 4),            // Shoot
+        VrykulSpell(huntress, 71_249, Aim.self, 5, 10, 7, 14),           // Ice Trap
+        VrykulSpell(huntress, 71_252, Aim.other, 9, 14, 9, 14),          // Volley
+        VrykulSpell(huntress, 71_251, Aim.self, 12, 16, 14, 18),         // Rapid Shot
+        VrykulSpell(deathbringer, 71_296, Aim.victim, 1, 2, 3, 5),       // Shadow Bolt
+        VrykulSpell(deathbringer, 71_298, Aim.other, 4, 6, 6, 8),        // Banish
+    ];
+
+    private immutable(VrykulSpell)* spellOf(uint entry, size_t nth)
+    {
+        foreach (ref one; vrykulSpells)
+            if (one.entry == entry && nth-- == 0)
+                return &one;
+        return null;
+    }
+
+    unittest
+    {
+        foreach (entry; vrykul) // the step list has room for four of them
+            assert(spellOf(entry, 1) !is null && spellOf(entry, 4) is null);
+    }
+
     @creature("npc_wrath_icecrown_frostwing_vrykul")
     struct FrostwingVrykul
     {
-        enum Step : ubyte { strike, skill }
+        // own timers: which spells he has goes by his entry.
+        enum Step : ubyte { first, second, third, fourth, embrace }
+        private enum uint summonWarhawk = 71_705, summonYmirjar = 71_303, deathsEmbrace = 71_299;
         Schedule!Step steps;
+        bool calledHelp;
+
+        void on(ref CreatureContext me, const ref Spawned e)
+        {
+            if (me.self.entry == huntress)
+                me.castSelf(summonWarhawk, triggered: true);
+            if (me.self.entry == huntress || me.self.entry == deathbringer)
+                me.rangedMode(on: true, 25);
+        }
 
         void on(ref CreatureContext me, const ref Signal e)
         {
@@ -375,48 +446,56 @@ static if (isWotlk)
 
         void on(ref CreatureContext me, const ref EnteredCombat e)
         {
-            steps.every(Step.strike, 4.seconds, 5.seconds);
-            steps.every(Step.skill, 12.seconds, 15.seconds);
+            static foreach (nth; 0 .. 4)
+                if (const spell = spellOf(me.self.entry, nth))
+                    steps.after(cast(Step) nth, between(me, spell.firstLeast * 1000, spell.firstMost * 1000 + 1));
+        }
+
+        /// The Deathbringer at half health: more Ymirjar to his side, and death's embrace about him.
+        void on(ref CreatureContext me, const ref Damaged e)
+        {
+            if (me.self.entry != deathbringer || calledHelp || e.after > 50 || e.after == 0)
+                return;
+            calledHelp = true;
+            steps.after(Step.embrace, 1.msecs);
+            me.castSelf(summonYmirjar, triggered: true);
         }
 
         void on(ref CreatureContext me, Step step)
         {
             if (me.casting)
-                return;
-            switch (me.self.entry)
             {
-            case 37_127:
-                me.castSelf(step == Step.strike ? 71_270 : 71_274);
-                break;
-            case 37_132:
-                if (step == Step.strike)
-                    me.castSpell(71_257);
-                else
-                    me.castSelf(41_056);
-                break;
-            case 37_133:
-                if (step == Step.strike)
-                    me.castSpell(71_257);
-                else
-                    me.castSelf(71_244);
-                break;
-            case 37_134:
-                me.castSpell(step == Step.strike ? 71_253 : 71_252);
-                break;
-            case 38_125:
-                me.castSpell(step == Step.strike ? 71_296 : 71_298);
-                break;
-            default: break;
+                steps.after(step, 500.msecs);
+                return;
             }
+            if (step == Step.embrace)
+            {
+                me.castSelf(deathsEmbrace);
+                steps.after(step, between(me, 18_000, 25_000));
+                return;
+            }
+            const spell = spellOf(me.self.entry, step);
+            EntityRef target = spell.aim == Aim.self ? me.self : me.victim;
+            if (spell.aim == Aim.other)
+                if (const someone = me.selectTarget(Pick.random, PickFilter.player | PickFilter.notVictim))
+                    target = someone;
+            if (target)
+                me.castSpell(spell.spell, target);
+            if (spell.most)
+                steps.after(step, between(me, spell.least * 1000, spell.most * 1000));
         }
 
-        void on(ref CreatureContext me, const ref Reset e) { steps.clear(); }
+        void on(ref CreatureContext me, const ref Reset e)
+        {
+            steps.clear();
+            calledHelp = false;
+        }
     }
 
     @creature("npc_wrath_sister_svalna")
     struct SisterSvalna
     {
-        enum Step : ubyte { spear, surge }
+        enum Step : ubyte { spear, surge, burst }
         Schedule!Step steps;
         ubyte fallen;
         bool available;
@@ -487,12 +566,18 @@ static if (isWotlk)
             me.zoneCombat();
             steps.every(Step.spear, 18.seconds, 26.seconds);
             steps.every(Step.surge, 8.seconds, 22.seconds);
+            steps.after(Step.burst, between(me, 15_000, 20_000));
         }
 
         void on(ref CreatureContext me, Step step)
         {
             if (step == Step.surge)
                 me.castSelf(surge, triggered: true);
+            else if (step == Step.burst)
+            {
+                me.castSelf(71_468); // Aether Burst
+                steps.after(step, between(me, 20_000, 25_000));
+            }
             else if (auto target = me.selectTarget(Pick.random, PickFilter.player | PickFilter.notVictim))
             {
                 Location at;
