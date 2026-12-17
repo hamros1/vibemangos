@@ -304,12 +304,11 @@ static if (isWotlk)
     /// What might keep the first hero from opening `chest`.
     private string opener(Scene raid, GameObject chest)
     {
-        import dmangos.world.objects.updatefields : UNIT_FIELD_FLAGS;
         import std.math : sqrt;
 
         auto me = raid.hero(0);
-        string told = format!"The hero (%s, flags %x, %s yards away) has auras"(me.alive ? "alive" : "dead",
-            me.values.get!UNIT_FIELD_FLAGS, sqrt(me.position.distanceSq(chest.position)));
+        string told = format!"The hero (%s, %s yards away) has auras"(me.alive ? "alive" : "dead",
+            sqrt(me.position.distanceSq(chest.position)));
         foreach (aura; me.auras.list)
             told ~= format!" %s"(aura.spell.id);
         return told ~ ". ";
