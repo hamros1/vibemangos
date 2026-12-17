@@ -67,7 +67,7 @@ static if (isWotlk)
     {
         void on(ref SpellContext spell, const ref EffectHit e)
         {
-            if (e.effect == 0 && (e.target.entry == rangedTarget || e.target.entry == chargeTarget))
+            if (e.effect == 0)
             {
                 spell.consume();
                 spell.castSpell(e.caster, shieldImpact, e.target);
@@ -80,7 +80,7 @@ static if (isWotlk)
     {
         void on(ref SpellContext spell, const ref EffectHit e)
         {
-            if (e.effect == 0 && e.target.entry == chargeTarget)
+            if (e.effect == 0)
             {
                 spell.consume();
                 spell.castSpell(e.caster, chargeImpact, e.target);

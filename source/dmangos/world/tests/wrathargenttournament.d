@@ -12,12 +12,14 @@ static if (isWotlk)
     import dmangos.scripting : seconds;
     import dmangos.world.creatures.creature : Creature;
     import dmangos.world.objects.movement : Position;
+    import dmangos.world.objects.updatefields : UNIT_FIELD_FACTIONTEMPLATE;
     import dmangos.world.session.opcodes : Opcode;
     import dmangos.world.session.packets : ClientGuid, ClientItemPos;
     import dmangos.world.spells.casting : SpellTargets, TargetFlags;
     import dmangos.world.tests.realspelltests : haveRealData;
     import dmangos.world.tests.realscriptkit_raids : Scene, classPaladin;
     import std.algorithm.searching : find;
+    import std.format : format;
     import std.typecons : No;
 
     private enum uint stabledSteed = 33_843, ridingSteed = 33_845, lance = 46_106;
@@ -84,6 +86,99 @@ static if (isWotlk)
         champion.w.db.saveAchievement(champion.hero.lowGuid, exaltedChampion, cast(uint) champion.w.context.unixTime);
         champion.restartAfterCrash();
         assert(champion.takeQuest(champion.the(narasi), quest), "Narasi withheld her daily from the eligible champion");
+    }
+
+    /// The Grand Melee: a valiant is challenged, loses his shield and his duel, and pays with a mark, once a day. The
+    /// Aspirant's Challenge: the squire calls a rider, who comes, fights and gives in.
+    unittest
+    {
+        if (!haveRealData())
+            return;
+        enum uint grandMelee = 13_665, valiantEntry = 33_561, mark = 45_127, bested = 64_814, friendly = 35;
+        enum uint aspirantsChallenge = 13_679, squireEntry = 33_447, riderEntry = 33_448;
+        auto jouster = new Scene(571, Position(8597.34, 938.71, 548.83), [classPaladin], 80, withTerrain: true);
+        auto stable = jouster.the(stabledSteed);
+        jouster.placeHero(0, stable.position);
+        equipLance(jouster);
+        jouster.heroes[0].write(Opcode.CMSG_SPELLCLICK, ClientGuid(stable.guid));
+        assert(jouster.runUntil(() => jouster.hero.movement.transportGuid != 0, 4.seconds), jouster.seen());
+        auto steed = jouster.map.creatureAt(jouster.hero.movement.transportGuid);
+
+        rideTo(jouster, steed, Position(8625.0, 725.4, 548.1));
+        auto valiant = jouster.the(valiantEntry);
+        rideTo(jouster, steed, valiant.position);
+        jouster.gossip(valiant, [0]);
+        jouster.run(5.seconds);
+        assert(!valiant.ai.hostInCombat(), "he fights whoever rides by");
+        jouster.giveQuest(grandMelee);
+        duel(jouster, steed, valiant, [0]);
+        assert(jouster.hero.inventory.count(mark) == 1, "no Mark of the Valiant: " ~ jouster.seen());
+        assert(jouster.hero.auras.find(bested) !is null, "he may be fought again today");
+        assert(jouster.runUntil(() => valiant.values.get!UNIT_FIELD_FACTIONTEMPLATE == friendly && !valiant.ai.hostInCombat(), 3.seconds));
+        jouster.run(10.seconds);
+        jouster.gossip(valiant, [0]);
+        jouster.run(5.seconds);
+        assert(!valiant.ai.hostInCombat(), "he was fought twice in a day");
+
+        jouster.giveQuest(aspirantsChallenge);
+        rideTo(jouster, steed, Position(8606.5, 963.8, 548.3));
+        jouster.gossip(jouster.the(squireEntry), [0]);
+        assert(jouster.runUntil(() => jouster.find(riderEntry) !is null, 3.seconds), "the squire called nobody");
+        auto rider = jouster.the(riderEntry);
+        duel(jouster, steed, rider, null);
+        assert(jouster.hero.questStatus[aspirantsChallenge].mobCount[0] == 1, jouster.seen());
+        assert(jouster.runUntil(() => jouster.find(riderEntry) is null, 10.seconds), "the rider stayed");
+
+        enum uint valiantsChallenge = 13_699, dannyEntry = 33_518, championEntry = 33_707;
+        jouster.giveQuest(valiantsChallenge);
+        rideTo(jouster, steed, Position(8549.6, 1140.0, 557.5));
+        jouster.gossip(jouster.the(dannyEntry), [0]);
+        assert(jouster.runUntil(() => jouster.find(championEntry) !is null, 3.seconds), "Danny called nobody");
+        duel(jouster, steed, jouster.the(championEntry), null);
+        assert(jouster.hero.questStatus[valiantsChallenge].mobCount[0] == 1, jouster.seen());
+    }
+
+    private void rideTo(Scene scene, Creature steed, Position at)
+    {
+        auto movement = steed.movement;
+        movement.position = Position(at.x - 2, at.y, at.z, 0);
+        scene.heroes[0].write(Opcode.MSG_MOVE_HEARTBEAT, ClientMove(steed.guid, movement));
+        scene.run(1.seconds);
+    }
+
+    // The duel with `foe` (challenged by `options` of its menu), to its end.
+    private void duel(Scene scene, Creature steed, Creature foe, const(uint)[] options)
+    {
+        enum uint npcCharge = 63_010;
+
+        if (options)
+            scene.gossip(foe, options);
+        assert(scene.runUntil(() => foe.ai.hostInCombat(), 25.seconds), "no duel began: " ~ scene.seen());
+        assert(foe.auras.find(rangedDefend).stacks >= 3, "he fights without his shield");
+        const health = steed.values.health;
+        assert(scene.runUntil(() => scene.cast_(npcCharge), 15.seconds), format!"he did not charge from %s at %s: %s"(foe.position, steed.position,
+            scene.seen()));
+        scene.run(4.seconds);
+        assert(steed.values.health < health, "his lance hurts nobody");
+        ubyte casts = 1;
+        auto away = steed.movement; // (it takes five yards: out of his reach, before he follows)
+        away.position = Position(foe.position.x - 15, foe.position.y, foe.position.z, 0);
+        scene.heroes[0].write(Opcode.MSG_MOVE_HEARTBEAT, ClientMove(steed.guid, away));
+        mountedSpell(scene, steed, shieldBreaker, foe, casts++);
+        scene.run(2.seconds);
+        auto shield = foe.auras.find(rangedDefend);
+        assert(shield is null || shield.stacks < 3, "Shield-Breaker took no layer: " ~ scene.seen());
+        foe.values.setHealth(foe.values.maxHealth / 100 * 8);
+        foreach (round; 0 .. 20)
+        {
+            steed.values.setHealth(steed.values.maxHealth);
+            if (!foe.ai.hostInCombat())
+                break;
+            rideTo(scene, steed, foe.position);
+            mountedSpell(scene, steed, thrust, foe, casts++);
+            scene.run(1.seconds);
+        }
+        assert(foe.alive && !foe.ai.hostInCombat(), "he fights on: " ~ scene.seen());
     }
 
     private void equipLance(Scene aspirant)

@@ -11,6 +11,16 @@ UPDATE creature_def SET script_name = 'npc_wrath_lich_king_voltarus' WHERE id = 
 UPDATE creature_def SET script_name = 'npc_wrath_engineer_helice' WHERE id = 28787 AND script_name = '';
 DELETE FROM creature_ai_event WHERE creature_def_id = 28998;
 
+-- The Argent Tournament's duels: the cities' valiants and champions, the squires' riders.
+UPDATE creature_def SET script_name = 'npc_wrath_tournament_duelist' WHERE script_name = '' AND id IN
+    (33285, 33306, 33382, 33383, 33384, 33558, 33559, 33561, 33562, 33564,
+     33738, 33739, 33740, 33743, 33744, 33745, 33746, 33747, 33748, 33749);
+UPDATE creature_def SET script_name = 'npc_wrath_argent_valiant' WHERE id = 33707 AND script_name = '';
+UPDATE creature_def SET script_name = 'npc_wrath_tournament_squire' WHERE id IN (33447, 33518) AND script_name = '';
+DELETE FROM creature_ai_event WHERE creature_def_id IN
+    (33285, 33306, 33382, 33383, 33384, 33558, 33559, 33561, 33562, 33564,
+     33738, 33739, 33740, 33743, 33744, 33745, 33746, 33747, 33748, 33749, 33707, 33448);
+
 -- The Lich King's Touch of Death is for Drakuru, whose Despawn Blightblood is for his trolls.
 INSERT IGNORE INTO spell_script_target (spell_id, type, target_id, inverse_effect_mask) VALUES
     (54236, 1, 28998, 0),
