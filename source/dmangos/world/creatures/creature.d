@@ -949,6 +949,19 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
     private bool auraHeld;              /// rooted or stunned, as last told
 
     bool thrown; /// in the air by a knockback (3.3.5a): nothing else moves it till it lands
+
+    /// 3.3.5a: what its attack power adds to effect `i` of its `spell` (a hunter's pet's abilities, a Spirit Wolf's bite).
+    package(dmangos.world) int attackPowerIn(const(SpellInfo)* spell, size_t i) const
+    {
+        static if (isWotlk)
+        {
+            import dmangos.world.spells.apshares : attackPowerShare;
+
+            if (petData !is null || guardianOwner)
+                return cast(int)(values.totalAttackPower * attackPowerShare(spell, i));
+        }
+        return 0;
+    }
     bool scriptRooted; /// held in place by its script
     uint scriptAttackTimePercent = 100; /// its script's share of its own attack time (Malchezaar's axes); 100 at respawn
     int scriptMeleeSchool = -1;   /// its script's school for its swings (Hydross's frost, then nature); -1: its template's

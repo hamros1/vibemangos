@@ -182,6 +182,16 @@ final class SpellTargeting
         return targets.length > 0;
     }
 
+    /// Whether Bloodlust or Heroism (`spell`) takes `other`: not one Sated or Exhausted.
+    private bool fresh(Target)(Target other, uint spell)
+    {
+        static if (isWotlk)
+            if (const tired = tiredMark(spell))
+                return other.state is null || other.state.auras.find(tired) is null;
+        return !other.spells.cooldowns.isSated()
+            || other.state.auras.find(spell, me.state.guid) !is null; // (this cast's other effects)
+    }
+
     /**
      * The area targets: the enemies (creatures, and players it may fight)
      * within the effect's radius of the caster, of the destination, or in a cone in front (60 degrees
@@ -294,11 +304,7 @@ final class SpellTargeting
             if (!raidWide)
                 return true;
             auto other = players.onlinePlayer(guid);
-            static if (isWotlk)
-                if (const tired = tiredMark(spell.id)) // (Sated's, Exhaustion's)
-                    return other is null || other.state is null || other.state.auras.find(tired) is null;
-            return other is null || !other.spells.cooldowns.isSated()
-                || other.state.auras.find(spell.id, me.state.guid) !is null; // (this cast's other effects)
+            return other is null || fresh(other, spell.id);
         }
         if (takes(partyOf))
             found ~= partyOf;

@@ -1848,9 +1848,7 @@ package(dmangos.world):
                     healed = cast(uint) glyphTick(healer, aura.spell, me.unit, cast(int) healed);
             healingAbsorbed = me.unit.absorbHealing(aura.spell.casting.school, healed);
             break;
-        case AuraType.modRegen:
-            healed = amount;
-            break;
+        case AuraType.modRegen: healed = amount; break;
         case AuraType.obsModHealth:
             healed = cast(uint)(ulong(v.maxHealth) * finePercent(me, aura, i, amount) / 10_000);
             me.scriptHooks.scriptedAuraTick(aura, i); // (a holiday's food: Well Fed)

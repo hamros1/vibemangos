@@ -77,7 +77,22 @@ final class Scene
     long elapsedMs;
     size_t[ushort] opcodes; /// how many of each the first character was sent
     long[2][] deaths; /// the characters who died (a god-like one should not): its guid, when
-    bool godlike = true;
+    private bool godlike_ = true;
+
+    /// Whether no blow hurts the characters; from where it is taken from them, at once.
+    @property bool godlike() const
+    {
+        return godlike_;
+    }
+
+    /// ditto
+    @property void godlike(bool on)
+    {
+        godlike_ = on;
+        foreach (ref h; heroes)
+            h.session.character.gmSession.godModeCheat = on;
+    }
+
     uint seed;
 
     /// The copy's 3.3.5a DungeonEncounter.dbc completion mask.
@@ -802,11 +817,8 @@ final class Scene
     void wipe(Creature by)
     {
         godlike = false;
-        foreach (k, ref h; heroes)
-        {
-            h.session.character.gmSession.godModeCheat = false;
+        foreach (k; 0 .. heroes.length)
             dealDamage(map.unitOf(by), heroUnit(k), hero(k).values.health + 1, Blow.spell());
-        }
         listen();
     }
 

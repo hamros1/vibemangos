@@ -496,6 +496,13 @@ struct UpdateValues
         return get!UNIT_FIELD_ATTACK_POWER;
     }
 
+    /// ditto, with it
+    @property int totalAttackPower() const
+    {
+        const mods = get!UNIT_FIELD_ATTACK_POWER_MODS;
+        return get!UNIT_FIELD_ATTACK_POWER + cast(short)(mods & 0xFFFF) + cast(short)(mods >> 16);
+    }
+
     /// The least and the most of the unit's main hand blows, and the seconds between them.
     @property float[2] mainHandBlows() const
     {

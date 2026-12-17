@@ -61,9 +61,18 @@ package bool glyphedAway(Character me, const(SpellInfo)* spell, size_t i)
 package void stoppedByImmunity(Character me, const(SpellInfo)* spell, size_t i, UnitRef target)
 {
     enum uint deepFreeze = 44_572, freezeDamage = 71_757;
-    if (isWotlk && spell.id == deepFreeze && i == 0 && target.kind == UnitKind.creature && target.alive
+    if (isWotlk && me !is null && spell.id == deepFreeze && i == 0 && target.kind == UnitKind.creature && target.alive
             && !target.creature.guardianOwner && target.creature.petData is null)
         me.classRules.castCustom(freezeDamage, target.combatGuid);
+}
+
+/// `me` (if a player) taunted `target`, who fought another, by `spell`: Hand of Reckoning's "If the target is not targeting
+/// you, it takes ${1+0.5*$AP} Holy damage" (its tooltip).
+package void taunted(Character me, const(SpellInfo)* spell, ulong target)
+{
+    enum uint handOfReckoning = 62_124, reckoning = 67_485;
+    if (isWotlk && me !is null && spell.id == handOfReckoning)
+        me.classRules.castCustom(reckoning, target, CustomValues.first(1 + me.state.stats.attackPower / 2));
 }
 
 /// Escape Artist (3.3.5a's is a script effect): "Escape the effects of any immobilization or movement speed reduction
@@ -219,11 +228,11 @@ private Aura sacrificeOf(const Aura aura, UnitRef paladin)
 }
 
 /**
- * A creature is thrown from `from` by a knockback of `horizontal` and `vertical` yards a second, as a player is: to where
- * its flight ends, or as far on the way as it can see. Not a boss, nor one that its script, a seat, a root or a totem's
+ * `unit` is thrown from `from` by a knockback of `horizontal` and `vertical` yards a second: a player by its client, a
+ * creature (3.3.5a) to where its flight ends, or as far on the way as it can see. Not a boss, nor one that its script, a seat, a root or a totem's
  * post holds (one immune to the effect: `applyEffect`).
  */
-package void thrownBack(Creature creature, Map map, Position from, float horizontal, float vertical)
+package void thrownBack(UnitRef unit, Map map, Position from, float horizontal, float vertical)
 {
     import std.math : atan2, cos, sin;
     import dmangos.world.core.terrain : invalidHeight;
@@ -231,8 +240,13 @@ package void thrownBack(Creature creature, Map map, Position from, float horizon
     import dmangos.world.objects.movement : jumpGravity;
     import std.typecons : No;
 
+    if (unit.kind == UnitKind.player)
+        unit.session.knockedBack(from, horizontal, vertical);
+    if (!isWotlk || unit.kind != UnitKind.creature)
+        return;
+    auto creature = unit.creature;
     enum uint worldBoss = 3;
-    if (!isWotlk || !creature.alive || creature.template_.rank == worldBoss || creature.scriptRooted || creature.seated
+    if (!creature.alive || creature.template_.rank == worldBoss || creature.scriptRooted || creature.seated
             || creature.ridingPlatform || creature.totemOwner || creature.auras.has(AuraType.modRoot)
             || creature.flyingMovement || horizontal <= 0 || vertical <= 0)
         return;

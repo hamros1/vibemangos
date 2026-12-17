@@ -1788,19 +1788,7 @@ mixin template CreatureCasting()
      */
     package(dmangos.world) int effectAmount(const(SpellInfo)* spell, size_t i)
     {
-        int value = levelScaled(spell, i, effectValue(*spell, i, me.values.level, uniform01(world_.random)));
-        static if (isWotlk)
-            if (me.petData !is null || me.guardianOwner) // (a hunter's pet's abilities, a Spirit Wolf's bite)
-            {
-                import dmangos.world.spells.apshares : attackPowerShare;
-
-                if (const share = attackPowerShare(spell, i))
-                {
-                    const mods = me.values.get!UNIT_FIELD_ATTACK_POWER_MODS;
-                    value += cast(int)((me.values.get!UNIT_FIELD_ATTACK_POWER + cast(short)(mods & 0xFFFF)
-                        + cast(short)(mods >> 16)) * share);
-                }
-            }
+        int value = levelScaled(spell, i, effectValue(*spell, i, me.values.level, uniform01(world_.random))) + me.attackPowerIn(spell, i);
         if (auto owner = petModOwner())
             value = owner.petAuras.effectMod(spell, i, value, me);
         else if (me.totemOwner)

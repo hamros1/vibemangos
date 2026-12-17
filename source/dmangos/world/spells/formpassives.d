@@ -144,7 +144,7 @@ package(dmangos.world) FormPassive[] formPassivesOf(Character me, WorldEnvironme
         enum uint barkskin = 66_530;
         if (const p = env.worldData.spells.spell(barkskin))
             passives ~= FormPassive(barkskin, me.state.knowsSpell(63_410) || me.state.knowsSpell(63_411),
-                [me.spells.effectMod(p, 0, 0), 0, 0], 1u << (3 - 1), true);
+                [me.spells.effectMod(p, 0, 0), 0, 0], 1u << (3 - 1), unshifted: true);
         enum uint treeOfLife = 33_891;
         foreach (passive; [34_123u, 5420])
             if (const p = env.worldData.spells.spell(passive))

@@ -3038,8 +3038,7 @@ package(dmangos.world):
 
     /**
      * 2.x: what spell haste makes of the duration and tick period of `spell` (1: nothing): a spell with
-     * `SPELL_ATTR_EX5_SPELL_HASTE_AFFECTS_PERIODIC` (0x2000; every channel's in 2.4.3's Spell.dbc: Mind Flay, Arcane
-     * Missiles, Drain Life, Blizzard) lasts and ticks faster, its ticks as many (patch 2.1.0).
+     * `SPELL_ATTR_EX5_SPELL_HASTE_AFFECTS_PERIODIC` (every channel's) lasts and ticks faster, its ticks as many (2.1.0).
      */
     package(dmangos.world) float hasteOnDuration(const(SpellInfo)* spell)
     {
