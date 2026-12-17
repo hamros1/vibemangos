@@ -23,3 +23,7 @@ DELETE FROM loot WHERE item_id = 23198 AND NOT (source = 'creature' AND loot_id 
 -- The calls to the concerts begin 12 minutes before them and end as they start (CMaNGOS issue 1669): at 24 minutes they
 -- went on into the show.
 UPDATE game_event SET length = 12 WHERE id IN (57, 59, 61) AND length = 24;
+
+-- Festival Dumplings (Dim Sum) go together with other food and drink, as in 1.12, whose table has them in neither group
+-- (AzerothCore issue 26350).
+DELETE FROM spell_group_spell WHERE spell_id = 26263 AND spell_group_id IN (1, 2);
