@@ -12,6 +12,8 @@ import dmangos.world.objects.movement : Position;
 import dmangos.world.spells.casting : SpellTargets;
 import dmangos.world.spells : SpellEffect, SpellInfo;
 import dmangos.world.creatures.creature : Creature;
+import dmangos.world.creatures.guardians : guardianFollowAngle, guardianFollowDistance;
+import dmangos.world.creatures.motion : FollowMovement;
 import dmangos.world.core.map : Map;
 import dmangos.world.data.clientdata : ClientData;
 
@@ -186,7 +188,8 @@ Creature summonTotem(ref Caster caster, const(SpellInfo)* spell, size_t i,
         {
             totem.totemSpell = (*s)[0];
             totem.totemActive = castTime(*info, context.clientData, level) > 0;
-            if (!totem.totemActive && !info.hasEffect(SpellEffect.summon))
+            // (from 2.4.3 on the elemental's summon is read as a guardian's: `legacySummonEffect`)
+            if (!totem.totemActive && !info.hasEffect(SpellEffect.summon) && !info.hasEffect(SpellEffect.summonGuardian))
             {
                 // Its aura on itself, whence it reaches the party.
                 int[3] amounts;
@@ -209,11 +212,15 @@ Creature summonTotem(ref Caster caster, const(SpellInfo)* spell, size_t i,
             import dmangos.world.spells.casting : TargetFlags;
 
             foreach (j; 0 .. 3)
-                if (info.effect[j] == SpellEffect.summon && caster.character !is null)
+                if ((info.effect[j] == SpellEffect.summon || info.effect[j] == SpellEffect.summonGuardian)
+                    && caster.character !is null)
                 {
                     auto there = SpellTargets(TargetFlags.destLocation, 0);
                     there.dest = [totem.position.x, totem.position.y, totem.position.z];
-                    caster.character.guardians.summonGuardianEffect(info, j, 1, there, triggered: true, 0, summonOne: false);
+                    auto called = caster.character.guardians.summonGuardianEffect(info, j, 1, there, triggered: true, 0,
+                        summonOne: false);
+                    foreach (elemental; called) // (it stays by the totem, not by the shaman)
+                        elemental.generator = new FollowMovement(totem.guid, guardianFollowDistance, guardianFollowAngle);
                 }
         }
     map.flushObjectChanges(totem);

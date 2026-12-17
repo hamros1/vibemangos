@@ -134,7 +134,7 @@ mixin template PetBehaviour()
     void petAssist(UnitRef enemy)
     {
         auto map = me.map;
-        if (react == ReactState.passive || scriptedCharm || victim || !me.alive || !enemy)
+        if (react == ReactState.passive || scriptedCharm || victim || !me.alive || !enemy || ownerRides())
             return;
         if (!enemy.alive || !canAttack(relating, enemy.combatRelations(me.client), me.client))
             return;
@@ -192,7 +192,7 @@ mixin template PetBehaviour()
         if (petCharging())
             return;
         regenerate(diff);
-        if (react == ReactState.aggressive && pet.command != CommandState.stay && (lookTimer -= diff) <= 0)
+        if (react == ReactState.aggressive && pet.command != CommandState.stay && (lookTimer -= diff) <= 0 && !ownerRides())
         {
             lookTimer = 1000;
             if (petLookAround())
@@ -204,6 +204,14 @@ mixin template PetBehaviour()
         if (pet.command == CommandState.stay)
             return petHoldStay();
         petFollow(owner);
+    }
+
+    /// Whether its owner is mounted: it keeps out of every fight so long (patch 1.6).
+    private bool ownerRides()
+    {
+        if (auto owner = me.map.unit(me.petOwner))
+            return owner.session !is null && owner.session.mounting.mounted;
+        return false;
     }
 
     private bool petDirectlyControlled()
@@ -422,6 +430,17 @@ mixin template PetBehaviour()
         return true;
     }
 
+    /// The shortest pause its creature's spell list gives `spell`, in milliseconds (0: none, or a true pet).
+    private int listedPause(uint spell)
+    {
+        if (lore is null || me.petData !is null)
+            return 0;
+        foreach (const ref entry; lore.spellList(spellListChosen ? spellListChosen : me.template_.spellList))
+            if (entry.spell == spell)
+                return cast(int) entry.repeatMin;
+        return 0;
+    }
+
     /**
      * Its cooldown for `info` begins; its owner's bar shows it (`Creature::AddCooldown`: `SMSG_SPELL_COOLDOWN` with
      * the pet, the spell and its recovery time).
@@ -438,6 +457,9 @@ mixin template PetBehaviour()
             recovery = modOwner.petAuras.spellMod(SpellModOp.cooldown, info, recovery, me);
             categoryRecovery = modOwner.petAuras.spellMod(SpellModOp.cooldown, info, categoryRecovery, me);
         }
+        // A charmed creature's spell has often no cooldown of its own, only the pause of its spell list.
+        if (recovery <= 0 && categoryRecovery <= 0)
+            recovery = listedPause(info.id);
         const cooldown = recovery > categoryRecovery ? recovery : categoryRecovery;
         if (cooldown <= 0)
             return;
@@ -554,7 +576,9 @@ mixin template PetBehaviour()
         if (!me.spline.finalized && moved(followedTo, owner, vertical) < 1)
             return;
         followedTo = owner;
-        // As fast as its owner runs, to keep up.
-        launchFollowPath(me, map, destination, underwater, walk: false, owner.orientation);
+        // As fast as its owner runs, to keep up; a creature's walks beside it when it walks (TrinityCore issue 12817).
+        auto leader = cast(const(Creature)) map.findObject(me.petOwner);
+        const strolls = leader !is null && leader.movement.has(MovementFlags.walkMode) && moved(me.position, owner, vertical) < 15;
+        launchFollowPath(me, map, destination, underwater, walk: strolls, owner.orientation);
     }
 }

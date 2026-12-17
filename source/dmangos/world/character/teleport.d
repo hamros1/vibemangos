@@ -413,12 +413,23 @@ package(dmangos.world):
         // The others see the jump; then visibility at the new place.
         me.map.sendToWatchers(me, teleportSeen(me.state.guid, order));
         me.map.relocated(me);
-        // The pet comes along.
-        if (me.pets.ownPet !is null && me.pets.ownPet.alive)
-        {
-            me.pets.onLeave();
-            me.pets.onArrival();
-        }
+        // Its pet, its guardians and its companion come along.
+        me.pets.onNearTeleport(destination);
+    }
+
+    /// 3.3.5a: whether the player is on its way to purify Quel'Delar: the Sunwell then takes it alone, without a raid
+    /// (patch 3.3.0's quest "Halls of Reflection" line; TrinityCore issue 29806).
+    private bool purifiesQuelDelar(uint mapId)
+    {
+        import dmangos.world.character.quests : QuestState;
+
+        enum uint mapSunwell = 580;
+        if (!isWotlk || mapId != mapSunwell)
+            return false;
+        foreach (uint quest; [24_553, 24_564, 24_594, 24_595, 24_596, 24_598])
+            if (me.quests.questState(quest) == QuestState.incomplete)
+                return true;
+        return false;
     }
 
     /// A teleport to another map or copy: the player leaves its map, and the client loads the new world.
@@ -541,7 +552,7 @@ package(dmangos.world):
         if (mapEntry.isRaid && !env.settings.instanceIgnoreRaid)
         {
             auto group = groups.of(me.state.guid);
-            if (group is null || !group.isRaid)
+            if ((group is null || !group.isRaid) && !purifiesQuelDelar(trigger.targetMap))
                 return AreaLockStatus.raidLocked;
         }
         // Either of the two items will do; the first missing one is reported.
