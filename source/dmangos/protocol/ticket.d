@@ -4,6 +4,7 @@
  */
 module dmangos.protocol.ticket;
 
+import std.typecons : Flag, No, Yes;
 import dmangos.bytes : ByteWriter;
 import dmangos.protocol.packet : Packet;
 import dmangos.serialization : CString;
@@ -20,10 +21,20 @@ enum TicketAnswer : ubyte
     systemStatus,
 }
 
-/// 2.4.3's `SMSG_COMPLAIN_RESULT`: the spam report received (0).
-Packet complainResult()
+/// 2.4.3's `SMSG_COMPLAIN_RESULT`: the spam report received (0). 3.3.5a's client reads a second byte: 12 for a calendar
+/// invitation's report, whose answer ends the wait of its calendar (`Player_C.cpp`, `CGCalendar::CalendarError`).
+Packet complainResult(Flag!"ofCalendar" ofCalendar = No.ofCalendar)
 {
-    return Packet(Opcode.SMSG_COMPLAIN_RESULT, [ubyte(0)]);
+    static if (isWotlk)
+        return Packet(Opcode.SMSG_COMPLAIN_RESULT, [ubyte(0), ubyte(ofCalendar ? 12 : 0)]);
+    else
+        return Packet(Opcode.SMSG_COMPLAIN_RESULT, [ubyte(0)]);
+}
+
+static if (isWotlk)
+unittest
+{
+    assert(complainResult().body_ == [0, 0] && complainResult(Yes.ofCalendar).body_ == [0, 12]);
 }
 
 /// A ticket answer that is only its result code (`SMSG_GMTICKET_CREATE`, `_UPDATETEXT`, `_DELETETICKET`,
