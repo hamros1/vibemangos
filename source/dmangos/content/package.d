@@ -161,6 +161,7 @@ static import dmangos.content.ulduardeconstructor;
 static import dmangos.content.ulduarkologarn;
 static import dmangos.content.ulduarassembly;
 static import dmangos.content.ulduarauriaya;
+static import dmangos.content.ulduartrash;
 static import dmangos.content.ulduarhodir;
 static import dmangos.content.ulduarthorim;
 static import dmangos.content.ulduarfreya;
@@ -401,7 +402,7 @@ alias scriptModules = AliasSeq!(tbcInstances, holidays, dmangos.content.scourgei
     dmangos.content.icecrownshadowmourne, dmangos.content.icecrowntrash, dmangos.content.rubysanctuminfernos,
     dmangos.content.ulduar, dmangos.content.ulduarleviathan, dmangos.content.ulduarignis,
     dmangos.content.ulduarrazorscale, dmangos.content.ulduardeconstructor, dmangos.content.ulduarkologarn,
-    dmangos.content.ulduarassembly, dmangos.content.ulduarauriaya,
+    dmangos.content.ulduarassembly, dmangos.content.ulduarauriaya, dmangos.content.ulduartrash,
     dmangos.content.ulduarhodir, dmangos.content.ulduarthorim, dmangos.content.ulduarfreya,
     dmangos.content.ulduarmimiron, dmangos.content.ulduarvezax, dmangos.content.ulduarkeepers,
     dmangos.content.ulduaryogg, dmangos.content.ulduaralgalon, dmangos.content.ulduardescent,
