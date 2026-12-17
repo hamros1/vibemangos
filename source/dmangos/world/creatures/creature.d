@@ -1662,6 +1662,12 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
         const school = scriptMeleeSchool >= 0 ? uint(scriptMeleeSchool) : template_.damageSchool;
         f.damageSchool[] = school;
         f.creatureType = template_.creatureType;
+        static if (isWotlk)
+        {
+            import dmangos.world.combat : traitOf;
+
+            f.trait = traitOf(template_.entry);
+        }
         f.dualWield = hasOffhandWeapon; // its swings miss more, as a player's do with two weapons
         {
             import dmangos.world.combat : AttackType, DamageMods;
@@ -1672,6 +1678,8 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
 
                 DamageMods.of(auras, (ubyte) => -1, (AttackType) => school).into(f);
                 f.stealthFrom(auras);
+                static if (isTbc) // (Sunwell Radiance: "reducing the enemies' chance to dodge by $s2%")
+                    f.dodgedLess = -auras.total(AuraType.modEnemyDodge);
             }
             import dmangos.world.combat : Immunities;
 

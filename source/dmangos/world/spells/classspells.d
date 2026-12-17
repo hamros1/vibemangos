@@ -148,8 +148,9 @@ ExclusiveKind exclusiveKind(const(SpellInfo)* spell) pure nothrow @safe
             return ExclusiveKind.seal;
         // (2.4.3's Blessing of Salvation has 0x100, its others 0x10000000: TBC-DB's `spell_group` 7)
         if (spell.casting.spellFamilyFlags & (0x10000000 | (isTbc ? 0x100 : 0)))
-            return ExclusiveKind.blessing;
-        if (spell.hasEffect(SpellEffect.applyAreaAuraParty) || spell.hasEffect(SpellEffect.applyAreaAuraRaid))
+            return ExclusiveKind.blessing; // (hidden ones are its talents': `wotlkmarks.auraTalents`)
+        if ((spell.hasEffect(SpellEffect.applyAreaAuraParty) || spell.hasEffect(SpellEffect.applyAreaAuraRaid))
+                && !(isWotlk && (spell.attributes & 0x80)))
             return ExclusiveKind.paladinAura;
         // (2.4.3's judgements' debuffs: of Justice 0x100000, of Light and of Wisdom 0x80000, of the Crusader 0x20000000)
         static if (isTbc && !isWotlk)
@@ -288,6 +289,7 @@ final class ClassRules
     import dmangos.world.spells.warlockrules : WarlockRules;
     import dmangos.world.spells.wotlkclassrules : WotlkClassRules;
     import dmangos.world.spells.setbonuses;
+    import dmangos.world.spells.wotlkclassprocs : strikeBonus;
     import dmangos.world.spells.wotlktalents : critOfTalentsAndGlyphs, drainedMore, talentsAndGlyphs;
     mixin WarlockRules;
     mixin WotlkClassRules;
@@ -789,7 +791,7 @@ final class ClassRules
                     && familyAuraOn(me.map.unit(targetGuid), SpellFamily.warlock, 0x4, AuraType.periodicDamage) !is null)
                 return damage + damage / 4;
         }
-        return isConflagrate(spell) ? conflagrate(spell, targetGuid, damage) : damage; // (warlockrules)
+        return isConflagrate(spell) ? conflagrate(spell, targetGuid, damage) : strikeBonus(me, spell, damage); // (warlockrules)
     }
 
     /**
@@ -1339,13 +1341,11 @@ final class ClassRules
                         me.state.modifyPower(spell.id == arcaneTorrentMana ? Power.mana : Power.energy, each * charges);
                 }
         }
-        uint precast;
-        if (ofFamily(spell, SpellFamily.priest, 0x1)) // Power Word: Shield
-            precast = spellWeakenedSoul;
-        else if (spell.casting.mechanic == mechanicInvulnerability && spell.id != spellForbearance
+        uint precast = ofFamily(spell, SpellFamily.priest, 0x1) ? spellWeakenedSoul : 0; // Power Word: Shield
+        if (!precast && spell.casting.mechanic == mechanicInvulnerability && spell.id != spellForbearance
                 && (spell.casting.spellFamilyName == SpellFamily.generic || spell.casting.spellFamilyName == SpellFamily.paladin))
             precast = spellForbearance; // Divine Shield, Divine Protection, Blessing of Protection
-        else if (isTbc && spell.id == avengingWrath) // "Causes Forebearance" (its tooltip)
+        else if (isTbc && !isWotlk && spell.id == avengingWrath) // 2.4.3: "Causes Forebearance" (its tooltip)
             precast = spellForbearance;
         else if (isTbc && spell.id == iceBlock) // 2.4.3: Hypothermia, which Ice Block may not be cast under (its
             precast = spellHypothermia;          // `CasterAuraStateNot` 19)
@@ -1468,14 +1468,13 @@ final class ClassRules
     package void auraValues(const(SpellInfo)* spell, ref int[3] values)
     {
         me.physicalClasses.auraValues(spell, values); // Pathfinding (dmangos.world.spells.physicalclasses)
-        // 3.3.5a's Anti-Magic Shell: "up to a maximum of $s2% of the Death Knight's health" (`percentshields`)
         static if (isWotlk)
         {
             import dmangos.world.spells.percentshields : PercentShield, antiMagicShellCap, percentShieldOf;
 
             if (percentShieldOf(spell) == PercentShield.antiMagicShell)
                 values[1] = antiMagicShellCap(me.state.values.maxHealth, values[1]);
-            values[2] = iceboundReduction(spell, values[2]); // (wotlkclassrules)
+            wotlkAuraValues(spell, values); // (wotlkclassrules)
         }
         conflagrateValues(spell, values); // (warlockrules)
         foreach (i; 0 .. 3)

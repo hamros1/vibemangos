@@ -3045,7 +3045,8 @@ package(dmangos.world):
     {
         enum uint hasteAffectsPeriodic = 0x2000;
         static if (isTbc)
-            if (spell.casting.attributesEx5 & hasteAffectsPeriodic)
+            if ((spell.casting.attributesEx5 & hasteAffectsPeriodic)
+                    || (isWotlk && me.state.auras.affecting(AuraType.periodicHaste, *spell))) // (Shadowform's, two glyphs')
                 return me.state.castSpeedFactor();
         return 1;
     }

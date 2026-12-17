@@ -35,6 +35,20 @@ struct FormPassive
     bool known;
     int[3] values;
     uint forms;
+    bool unshifted; /// out of every form too
+}
+
+static if (isWotlk)
+/// 3.3.5a's: Shadowform's (49868: "reduces all damage ... threat", a tick's crits; 71167: haste for its periodic
+/// spells), Ghost Wolf's (67116).
+private FormPassive[] shiftedPassives(Character me, WorldEnvironment env, uint shifts, uint form, const(uint)[] passives...)
+{
+    FormPassive[] all;
+    foreach (id; passives)
+        if (const p = env.worldData.spells.spell(id))
+            all ~= FormPassive(id, me.state.knowsSpell(shifts), [p.simpleValue(0), p.simpleValue(1), p.simpleValue(2)],
+                1u << (form - 1));
+    return all;
 }
 
 /**
@@ -49,6 +63,13 @@ package(dmangos.world) FormPassive[] formPassivesOf(Character me, WorldEnvironme
     static if (isTbc)
         if (me.state.classId == PlayerClass.warrior)
             return stancePassives(me, env);
+    static if (isWotlk)
+    {
+        if (me.state.classId == PlayerClass.priest)
+            return shiftedPassives(me, env, 15_473, 28, 49_868, 71_167);
+        if (me.state.classId == PlayerClass.shaman)
+            return shiftedPassives(me, env, 2645, 16, 67_116);
+    }
     if (me.state.classId != PlayerClass.druid)
         return null;
     enum uint leaderOfThePack = 17007, packAura = 24932, predatoryStrikesAttackPower = 24868, bearThreat = 21178;
@@ -117,6 +138,13 @@ package(dmangos.world) FormPassive[] formPassivesOf(Character me, WorldEnvironme
             if (const p = env.worldData.spells.spell(rank[1]))
                 passives ~= FormPassive(rank[1], me.state.knowsSpell(rank[0]),
                     [p.simpleValue(0), p.simpleValue(1), p.simpleValue(2)], 1u << (31 - 1));
+        passives ~= shiftedPassives(me, env, 24_858, 31, 69_366); // Moonkin Form's own (Passive)
+        // Improved Barkskin: "$s2% additional armor contribution from cloth and leather items while in Travel Form or
+        // while not shapeshifted" (66530, its amount the talent's)
+        enum uint barkskin = 66_530;
+        if (const p = env.worldData.spells.spell(barkskin))
+            passives ~= FormPassive(barkskin, me.state.knowsSpell(63_410) || me.state.knowsSpell(63_411),
+                [me.spells.effectMod(p, 0, 0), 0, 0], 1u << (3 - 1), true);
         enum uint treeOfLife = 33_891;
         foreach (passive; [34_123u, 5420])
             if (const p = env.worldData.spells.spell(passive))

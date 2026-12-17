@@ -523,7 +523,7 @@ enum AuraType : uint
     noReagentUse = 256, /// 3.3.5a: its class mask's spells take no reagent (Decimation's Soul Fire, glyphs)
     n257 = 257,
     n258 = 258,
-    n259 = 259,
+    modPeriodicHealingTakenPct = 259,
     n260 = 260,
     phase = 261,
     ignoreAuraState = 262, /// 3.3.5a: its class mask's spells need no aura state (Sudden Death; misc 1: nor to be out of combat)
@@ -546,7 +546,7 @@ enum AuraType : uint
     n279 = 279,
     modArmorPenetrationPct = 280, // 3.3.5a's SPELL_AURA_MOD_ARMOR_PENETRATION_PCT
     modHonorGainPct = 281, // SPELL_AURA_MOD_HONOR_GAIN_PCT: 3.3.5a's Honorable Defender
-    n282 = 282,
+    modBaseHealthPct = 282,
     modHealingFromCaster = 283, /// 3.3.5a: more healing from its caster (Grace)
     modDiseaseDamageTaken = 284, /// 3.3.5a: more damage from diseases (Crypt Fever: "increases disease damage taken")
     modAttackPowerOfArmor = 285, /// 3.3.5a: a point of attack power for so much armor (Bladed Armor)
@@ -567,9 +567,9 @@ enum AuraType : uint
     shareDamagePercent = 300, /// 3.3.5a: its caster takes a share of the holder's damage (Blood Mirror).
     modHealAbsorb = 301, /// 3.3.5a: a healing shield that lasts until it absorbs its full amount.
     n302 = 302,
-    n303 = 303,
+    modDamageDoneVersusAuraState = 303,
     n304 = 304,
-    n305 = 305,
+    modMinimumSpeed = 305,
     n306 = 306,
     n307 = 307,
     n308 = 308,
@@ -580,7 +580,7 @@ enum AuraType : uint
     n313 = 313,
     n314 = 314,
     n315 = 315,
-    n316 = 316,
+    periodicHaste = 316,
     modSpellPowerPercent = 317, /// WoW Forever's (a modern aura no client's server had): spell power more (Blood Fury)
     n318 = 318,
     n319 = 319,

@@ -22,6 +22,7 @@ import dmangos.world.spells : SpellInfo;
 import dmangos.world.spells.casting;
 import dmangos.world.combat.relations : canAttack, isEnemy, isFriend;
 import dmangos.world.spells.spellhandlers : Spells;
+import dmangos.world.spells.wotlkmarks : tiredMark;
 import dmangos.world.spells.tbcclassrules : deathPactMinion, isDeathPact;
 
 /// One jump of a chained spell: its target, where it stands, and the node it is on (0: this one).
@@ -291,6 +292,9 @@ final class SpellTargeting
             if (!raidWide)
                 return true;
             auto other = players.onlinePlayer(guid);
+            static if (isWotlk)
+                if (const tired = tiredMark(spell.id)) // (Sated's, Exhaustion's)
+                    return other is null || other.state is null || other.state.auras.find(tired) is null;
             return other is null || !other.spells.cooldowns.isSated()
                 || other.state.auras.find(spell.id, me.state.guid) !is null; // (this cast's other effects)
         }

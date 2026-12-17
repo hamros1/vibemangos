@@ -840,7 +840,7 @@ package(dmangos.world):
                 case AuraType.modStat, AuraType.modPercentStat, AuraType.modResistance, AuraType.modAttackPower,
                     AuraType.modRangedAttackPower, AuraType.modIncreaseHealth, AuraType.modIncreaseEnergy,
                     AuraType.modTotalStatPercentage, AuraType.modBaseResistancePct, AuraType.modResistancePct,
-                    AuraType.modIncreaseHealthPercent, AuraType.modIncreaseEnergyPercent, AuraType.modAttackPowerPct,
+                    AuraType.modIncreaseHealthPercent, AuraType.modIncreaseEnergyPercent, AuraType.modBaseHealthPct, AuraType.modAttackPowerPct,
                     AuraType.modOffhandDamagePct, AuraType.modSkill, AuraType.modSkillTalent,
                     AuraType.modDamagePercentDone, AuraType.modDamagePercentTaken, AuraType.modDamageTaken, AuraType.modDamageDoneVersus,
                     AuraType.modCritPercentVersus, AuraType.modThreat, AuraType.modMechanicResistance, AuraType.modShieldBlockvaluePct,
@@ -1083,12 +1083,12 @@ package(dmangos.world):
     {
         // The health Last Stand's aura grants (12976, `MOD_INCREASE_HEALTH`: "grants you 30% of your maximum hit
         // points... After the effect expires, the hit points are lost"): the health itself, not only its maximum.
-        // 3.3.5a's Survival Instincts' (50322) alike.
+        // 3.3.5a's Survival Instincts' (50322) and Vampiric Blood's (55233) alike.
         enum uint lastStandHealth = 12976, instinctsHealth = 50_322;
         int granted;
         foreach (i; 0 .. 3)
             if ((aura.effects & (1 << i)) && aura.type(i) == AuraType.modIncreaseHealth && me.map !is null
-                    && (aura.spell.id == lastStandHealth || (isWotlk && aura.spell.id == instinctsHealth)))
+                    && (aura.spell.id == lastStandHealth || (isWotlk && (aura.spell.id == instinctsHealth || aura.spell.id == 55_233))))
                 granted += aura.amount[i];
         const healthBefore = cast(int) me.state.values.health;
         if (stats)
@@ -1837,7 +1837,7 @@ package(dmangos.world):
         switch (tickKind(aura, i))
         {
         case AuraType.periodicHeal:
-            healed = foreverDecline(aura, i, me.state.auras.healingTaken(amount, aura.spell.casting.school));
+            healed = foreverDecline(aura, i, me.state.auras.tickHealingTaken(amount, aura.spell.casting.school));
             revitalized(aura); // (3.3.5a's)
             if (auto healer = isWotlk ? cast(Character) me.map.find(aura.caster) : null) // Test of Faith
                 if (healer.state !is null)

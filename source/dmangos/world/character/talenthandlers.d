@@ -484,8 +484,8 @@ package(dmangos.world):
         }
         foreach (ref granted; me.classRules.formPassives())
             if (const spell = env.worldData.spells.spell(granted.spell))
-                set(spell, form && ((granted.forms ? granted.forms : spell.stances) & (1u << (form - 1))) && granted.known,
-                    granted.values);
+                set(spell, granted.known && (form ? ((granted.forms ? granted.forms : spell.stances) & (1u << (form - 1))) != 0
+                    : granted.unshifted), granted.values);
     }
     /**
      * The passive spells bound to a kind of weapon or armour (their `EquippedItemClass`: Redoubt to a shield, One-Handed
@@ -536,7 +536,12 @@ package(dmangos.world):
             }
         }
         static if (isWotlk)
+        {
+            import dmangos.world.spells.wotlkmarks : titansGripPenalty;
+
             dropUnfitAuras();
+            titansGripPenalty(me);
+        }
     }
 
     /**

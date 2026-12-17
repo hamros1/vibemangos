@@ -551,8 +551,8 @@ package(dmangos.world):
         import std.random : uniform;
         import dmangos.world.spells.auras : AuraType;
 
-        static immutable uint[2][6] soulstones = [[20707, 3026], [20762, 20758], [20763, 20759], [20764, 20760],
-            [20765, 20761], [27239, 27240]];
+        static immutable uint[2][7] soulstones = [[20707, 3026], [20762, 20758], [20763, 20759], [20764, 20760],
+            [20765, 20761], [27239, 27240], [47_883, 47_882]];
         enum uint twistingNether = 23701, twistingNetherSpell = 23700;
         enum uint reincarnationPassive = 20608, reincarnation = 21169, ankh = 17030;
         uint spell;

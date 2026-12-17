@@ -401,6 +401,7 @@ final class Procs
     import dmangos.world.spells.glyphs : aspectOfTheViper;
     import dmangos.world.spells.ids : SpellEffect;
     import dmangos.world.spells.modifiers : SpellModOp;
+    import dmangos.world.spells.wotlkclassprocs : empoweredFire;
     import dmangos.world.spells.wotlktalents : focusMagic, piercingShots;
     import dmangos.world.spells : SpellProcEvent;
     import dmangos.world.combat.unit : UnitKind, UnitRef;
@@ -726,7 +727,7 @@ final class Procs
         case AuraType.overrideClassScripts:
             return me.classRules.scriptProc(aura, i, hit, other, casts);
         case AuraType.addFlatModifier, AuraType.addPctModifier: // their charges go as the spells they change are cast
-            return false;
+            return empoweredFire(me, aura, i, casts); // (Empowered Fire's mana too)
         case AuraType.modMeleeHaste: // Blade Flurry, Flurry
             return me.classRules.hasteProc(aura, i, hit, other, casts);
         case AuraType.reflectSpells: // Spell Reflection: its charge goes as it sends a spell back (`reflectsSpell`)

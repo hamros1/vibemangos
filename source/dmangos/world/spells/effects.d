@@ -1234,6 +1234,9 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
             && victim.ai.currentVictim != caster.guid)
         {
             victim.ai.taunt(caster.unit);
+            enum uint handOfReckoning = 62_124, reckoning = 67_485; // "... If the target is not targeting you, it takes
+            if (isWotlk && p !is null && spell.id == handOfReckoning) // ${1+0.5*$AP} Holy damage" (its tooltip)
+                p.classRules.castCustom(reckoning, target, CustomValues.first(1 + p.state.stats.attackPower / 2));
             logExecute(caster, spell, i, executeTarget(target));
         }
         break;

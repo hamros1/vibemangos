@@ -105,6 +105,9 @@ float speedRate(MoveType type, const ref AuraSet auras, bool mounted, int[2] rid
         }
     if (const slow = auras.strongestDecrease(AuraType.modDecreaseSpeed))
         rate *= (100.0f + slow) / 100.0f;
+    static if (isWotlk) // (Ghost Wolf: "may not bring you below your normal movement speed")
+        if (type == MoveType.run)
+            rate = max(rate, auras.strongestIncrease(AuraType.modMinimumSpeed) / 100.0f);
     return max(rate, 0.01f);
 }
 

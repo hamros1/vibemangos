@@ -137,6 +137,7 @@ bool wotlkProcRule(const(SpellInfo)* spell, uint flags, const ref ProcHit hit, r
     import dmangos.world.spells.auras : AuraType;
     import dmangos.world.spells.classspells : ofFamily, SpellFamily;
     import dmangos.world.spells.physicalclasses : procOnTrapActivation;
+    import dmangos.world.spells.wotlkclassprocs : silencesOrInterrupts;
 
     if (!isWotlk)
         return true;
@@ -193,6 +194,8 @@ bool wotlkProcRule(const(SpellInfo)* spell, uint flags, const ref ProcHit hit, r
     case 61_257: // "Whenever you are struck by a movement-impairing effect" (its tooltip)
         return hit.spell !is null && (hit.spell.casting.applyAuraName[].canFind(AuraType.modRoot)
             || hit.spell.casting.applyAuraName[].canFind(AuraType.modDecreaseSpeed));
+    case 54_747, 54_749: // Burning Determination: "When Interrupted or Silenced"
+        return hit.spell !is null && silencesOrInterrupts(hit.spell);
     case 49_182, 49_500, 49_501, 55_225, 55_226:
         return bloodRunesCooling;
     case 19_184, 19_387, 19_388:

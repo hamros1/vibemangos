@@ -849,7 +849,8 @@ final class PlayerState : InventoryOwner
             // Weapon Mastery: "Reduces the chance for your attacks to be dodged by $s1%" (its tooltip; its
             // `MOD_COMBAT_RESULT_CHANCE` of a dodge, 2: -1 and -2)
             enum int victimDodged = 2;
-            f.dodgedLess = -auras.totalByMisc(AuraType.modCombatResultChance, victimDodged);
+            f.dodgedLess = -auras.totalByMisc(AuraType.modCombatResultChance, victimDodged)
+                - auras.total(AuraType.modEnemyDodge);
             static if (!isWotlk)
                 foreach (talent; auras.list) // Blessed Life's ranks: their proc chance (its 31934 is in no Spell.dbc)
                     if (talent.spell.id >= 31828 && talent.spell.id <= 31830)
@@ -1679,6 +1680,8 @@ private:
             if (auras.find(5229) !is null && (input.form == 5 || input.form == 8))
                 input.auras.resistanceBase[0] *= input.form == 5 ? 0.73f : 0.84f;
         input.auras.healthTotal = auras.multiplier(AuraType.modIncreaseHealthPercent);
+        static if (isWotlk) // (Endurance: "Base Health increased by $s1%")
+            input.auras.baseHealthPercent = auras.total(AuraType.modBaseHealthPct);
         input.auras.attackPowerTotal = auras.multiplier(AuraType.modAttackPowerPct);
         input.auras.offHandDamage = auras.multiplier(AuraType.modOffhandDamagePct);
         foreach (uint type; 0 .. 3)
@@ -2119,8 +2122,9 @@ private:
                 v.setMaxPower(runes, 8);
                 v.setPower(runes, 8);
                 v.setRuneRefreshRate(1000.0f / Runes.refreshMs); // (the client's own timer)
-                v.setMaxPower(runicPower, 1000);
-                v.setPower(runicPower, min(v.power(runicPower), 1000));
+                const most = 1000 + auras.totalByMisc(AuraType.modIncreaseEnergy, runicPower); // (Runic Power Mastery)
+                v.setMaxPower(runicPower, most);
+                v.setPower(runicPower, min(v.power(runicPower), most));
             }
         v.set!UNIT_FIELD_BASE_HEALTH(stats.baseHealth);
         v.set!UNIT_FIELD_BASE_MANA(stats.baseMana);

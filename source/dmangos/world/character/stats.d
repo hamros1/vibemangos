@@ -227,6 +227,7 @@ struct AuraMods
     float[7] resistanceBase = 1; /// `MOD_BASE_RESISTANCE_PCT`: armor and resistances from items
     float[7] resistanceTotal = 1; /// `MOD_RESISTANCE_PCT`: the totals
     float healthTotal = 1;       /// `MOD_INCREASE_HEALTH_PERCENT`
+    float baseHealthPercent = 0; /// 3.3.5a's `MOD_BASE_HEALTH_PCT` (282)
     float[5] powerTotal = 1;     /// `MOD_INCREASE_ENERGY_PERCENT`, by `Power`
     float attackPowerTotal = 1;  /// `MOD_ATTACK_POWER_PCT`
     float offHandDamage = 1;     /// `MOD_OFFHAND_DAMAGE_PCT`
@@ -324,7 +325,7 @@ out (result; result.maxHealth >= 1, "a living character has at least one health 
         if (input.auras.statTotal[i] != 1)
             addStatBonus(result, cast(Stat) i, result.stats[i] * (input.auras.statTotal[i] - 1));
     }
-    healthMod += input.auras.health;
+    healthMod += input.auras.health + result.baseHealth * input.auras.baseHealthPercent / 100;
     manaMod += input.auras.power[Power.mana];
     armor += input.auras.resistances[0];
     foreach (i; 0 .. 6)
