@@ -26,7 +26,6 @@ import dmangos.world.combat.unit : Blow, dealDamage;
 import dmangos.world.creatures.creature : Creature, TempSpawnType;
 import dmangos.world.objects.gameobject : GameObject, GameObjectType, goFlagLocked, goFlagNoInteract, goStateReady;
 import dmangos.world.objects.movement : Position;
-import dmangos.world.objects.updatefields : UNIT_NPC_FLAGS;
 import dmangos.world.tests.realscriptkit_raids : classPaladin, Scene;
 import dmangos.world.tests.realspelltests : haveRealData;
 
@@ -161,7 +160,7 @@ private final class DungeonWalk
     {
         Boss[] still;
         foreach (boss; bosses)
-            if (!recorded(boss) && !given.get(boss.encounter, false))
+            if (!recorded(boss) && (boss.encounter !in given))
                 still ~= boss;
         return still;
     }
@@ -219,7 +218,7 @@ private final class DungeonWalk
     {
         foreach (c; scene.map.creaturesNear(scene.hero.position, 100_000))
         {
-            if (!c.alive || tried.get(c.guid, 0) >= 3 || !(c.npcValues.get!UNIT_NPC_FLAGS & gossipFlag) || enemy(c))
+            if (!c.alive || tried.get(c.guid, 0) >= 3 || !(c.npcValues.npcFlags & gossipFlag) || enemy(c))
                 continue;
             if (walkTo(c.position) != Way.there)
                 continue;
@@ -262,11 +261,9 @@ private final class DungeonWalk
 
     private static bool usable(GameObject thing)
     {
-        import dmangos.world.objects.updatefields : GAMEOBJECT_FLAGS;
-
         return (thing.type == GameObjectType.button || thing.type == GameObjectType.goober
                 || thing.type == GameObjectType.summoningRitual || thing.type == GameObjectType.spellCaster)
-            && !(thing.values.get!GAMEOBJECT_FLAGS & (goFlagNoInteract | goFlagLocked));
+            && !(thing.values.objectFlags & (goFlagNoInteract | goFlagLocked));
     }
 
     /// What was set going goes on (waves, an escort, a herald's fights): it waits up to ten minutes for a boss to

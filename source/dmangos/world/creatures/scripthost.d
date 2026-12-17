@@ -279,15 +279,9 @@ mixin template CreatureScripting()
     // `CreatureHost`
     // -----------------------------------------------------------------------
 
-    EntityRef hostSelf()
-    {
-        return EntityRef(me.guid);
-    }
+    EntityRef hostSelf() { return EntityRef(me.guid); }
 
-    EntityRef hostVictim()
-    {
-        return EntityRef(victim);
-    }
+    EntityRef hostVictim() { return EntityRef(victim); }
 
     EntityRef hostVehicleOf(EntityRef rider)
     {

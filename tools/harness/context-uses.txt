@@ -79,8 +79,10 @@ world/tests/wrathchildrenweek.d 3 services unixTime worldData
 world/tests/wrathclassrules.d 1 worldData
 world/tests/wrathdungeonfeats.d 3 changeEntry dungeons worldData
 world/tests/wrathdungeonspells.d 1 worldData
+world/tests/wrathdungeonwalk.d 2 clientData worldData | wiring clientData worldData
 world/tests/wrathholidays.d 2 calendar worldData
 world/tests/wrathitemspells.d 1 worldData
 world/tests/wrathquestspellsa.d 1 worldData
+world/tests/wrathquestwalk.d 1 clientData | wiring worldData
 world/tests/wrathsetbonuses.d 1 worldData
 world/tests/wrathsieges.d 4 battlegrounds map scriptedEvent update

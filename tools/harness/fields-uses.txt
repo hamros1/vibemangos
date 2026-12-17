@@ -69,7 +69,6 @@ world/social/guildhandlers.d 3
 world/social/mailhandlers.d 1
 world/social/tradehandlers.d 5
 world/spells/ammo.d 1
-world/spells/auraapplication.d 2
 world/spells/aurahandlers.d 9
 world/spells/auras.d 9
 world/spells/autorepeat.d 2

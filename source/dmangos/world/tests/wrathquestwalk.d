@@ -215,7 +215,7 @@ private final class Walk
                     leaveBehind(id);
                 }
                 if (under && me.state.questStatus.get(under, QuestStatus.init).status == QuestState.incomplete)
-                    me.state.questStatus[under] = QuestStatus(under, QuestState.none, true);
+                    me.state.questStatus[under] = QuestStatus(under, QuestState.none, rewarded: true);
             }
             if (any)
                 continue;
@@ -241,7 +241,7 @@ private final class Walk
         const quest = data.quests.quest(id);
         if (quest is null || me.quests.questRewarded(id))
             return;
-        me.state.questStatus[id] = QuestStatus(id, QuestState.none, true);
+        me.state.questStatus[id] = QuestStatus(id, QuestState.none, rewarded: true);
         bool given = id in sources.itemGivers || id in sources.named;
         foreach (entry, quests; data.quests.creatureStarts)
             given |= quests.canFind(id) && (entry in sources.creatures || entry in sources.named);
@@ -276,7 +276,7 @@ private final class Walk
         const slot = me.quests.questSlot(id);
         if (slot < 25)
             me.quests.setSlot(slot, 0);
-        me.state.questStatus[id] = QuestStatus(id, QuestState.none, true); // (a daily's day forgotten: 25 a day)
+        me.state.questStatus[id] = QuestStatus(id, QuestState.none, rewarded: true); // (a daily's day forgotten: 25 a day)
         foreach (item; me.state.inventory.all())
             if (!item.isEquipped && !item.isBag)
                 me.state.inventory.destroy(item.bagSlot, item.slot);
@@ -378,7 +378,6 @@ private final class Walk
         if (!environment.get("DMANGOS_QUEST_WALK_DETAIL").length)
             return "";
         import dmangos.world.creatures.creature : Creature;
-        import dmangos.world.objects.updatefields : UNIT_FIELD_FLAGS, UNIT_NPC_FLAGS;
 
         auto c = cast(Creature) scene.map.findObject(guid);
         if (c is null)
@@ -389,8 +388,8 @@ private final class Walk
         const may = canAttack(c.ai.relatingOf, scene.heroUnit.relating, scene.w.context.clientData);
         auto against = foe ? cast(Creature) scene.map.findObject(foe) : null;
         return format!" (quest giver flag %s, %.1f yards, %s, unit flags %x, %s, fights %s; may attack the character: %s, its faction %s)"(
-            (c.npcValues.get!UNIT_NPC_FLAGS & 2) != 0, Scene.distance(c.position, scene.hero.position),
-            scene.map.questSpawnVisible(me.state, guid) ? "seen" : "not seen", c.values.get!UNIT_FIELD_FLAGS,
+            (c.npcValues.npcFlags & 2) != 0, Scene.distance(c.position, scene.hero.position),
+            scene.map.questSpawnVisible(me.state, guid) ? "seen" : "not seen", c.values.unitFlags,
             c.alive ? "alive" : "dead", foe == me.state.guid ? "the character" : against is null ? format!"%x"(foe)
                 : format!"%s %s"(against.spawn.entry, against.template_.name), may, me.state.values.factionTemplate);
     }
@@ -477,7 +476,6 @@ private final class Walk
     /// Every objective is met.
     private void meet(const ref Quest quest)
     {
-        import dmangos.world.objects.updatefields : PLAYER_FIELD_COINAGE;
         import std.typecons : No;
 
         auto status = &me.quests.statusOf(quest.id);
@@ -490,7 +488,11 @@ private final class Walk
         }
         status.explored = true;
         if (quest.rewOrReqMoney < 0)
-            me.state.values.set!PLAYER_FIELD_COINAGE(1_000_000_000);
+        {
+            import dmangos.world.core.money : Copper;
+
+            me.state.receive(Copper(1_000_000_000 - me.state.money.amount));
+        }
         status.status = QuestState.complete;
         scene.run(200.msecs);
     }

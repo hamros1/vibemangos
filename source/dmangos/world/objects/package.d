@@ -707,6 +707,24 @@ struct UpdateValues
         set!UNIT_NPC_EMOTESTATE(emote);
     }
 
+    /// The NPC's flags (`NpcFlags`: gossip, quest giver, vendor, ...).
+    @property uint npcFlags() const
+    {
+        return get!UNIT_NPC_FLAGS;
+    }
+
+    /// The spell the unit channels (0: none), and at whom or what.
+    @property uint channelSpell() const
+    {
+        return get!UNIT_CHANNEL_SPELL;
+    }
+
+    /// ditto
+    @property ulong channelObject() const
+    {
+        return get!UNIT_FIELD_CHANNEL_OBJECT;
+    }
+
     /// The unit's flags (`UnitFlags`): see `hasAnyFlag`, `addFlags` and `removeFlags` to change some.
     @property uint unitFlags() const
     {

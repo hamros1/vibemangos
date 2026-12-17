@@ -493,7 +493,7 @@ package(dmangos.world) bool channelAuraActive(UnitRef victim, Aura aura, bool al
 {
     import dmangos.world.objects : UpdateValues;
     import dmangos.world.cluster.replication : Replica;
-    import dmangos.world.objects.updatefields : TypeId, UNIT_CHANNEL_SPELL, UNIT_FIELD_CHANNEL_OBJECT, UNIT_FIELD_HEALTH;
+    import dmangos.world.objects.updatefields : TypeId, UNIT_FIELD_HEALTH;
     import dmangos.world.combat.unit : UnitKind;
 
     if (!aura.spell.isChannelled || aura.detachedChannel)
@@ -502,8 +502,8 @@ package(dmangos.world) bool channelAuraActive(UnitRef victim, Aura aura, bool al
         return false;
     bool channelMatches(const UpdateValues* fields)
     {
-        const active = fields.get!UNIT_CHANNEL_SPELL;
-        return (active == aura.spell.id && fields.get!UNIT_FIELD_CHANNEL_OBJECT == victim.combatGuid)
+        const active = fields.channelSpell;
+        return (active == aura.spell.id && fields.channelObject == victim.combatGuid)
             || (allowFinalTick && aura.duration <= 0 && !active);
     }
     if (auto caster = victim.map.unit(aura.caster))
@@ -601,7 +601,6 @@ private uint tickFactors(ref Caster caster, UnitRef victim, const(SpellInfo)* sp
 private void creatureAuraPulse(ref Caster caster, Creature bearer, Aura aura, size_t i)
 {
     import dmangos.world.creatures.eventai : EventTarget, castBesideCurrent, castTriggered;
-    import dmangos.world.objects.updatefields : UNIT_CHANNEL_SPELL, UNIT_FIELD_CHANNEL_OBJECT;
     import dmangos.world.spells.casting : isArcaneMissilesChannel;
 
     enum uint fireBlossom = 19636, darkSpin = 30502, darkSpinBolt = 30505;
@@ -621,7 +620,7 @@ private void creatureAuraPulse(ref Caster caster, Creature bearer, Aura aura, si
         target = caster.ai.moreTargetFor(EventTarget.hostileRandomPlayer, 0, child.id, castTriggered);
     else if (atEnemy)
     {
-        const channelled = bearer.values.get!UNIT_CHANNEL_SPELL == id ? bearer.values.get!UNIT_FIELD_CHANNEL_OBJECT : 0;
+        const channelled = bearer.values.channelSpell == id ? bearer.values.channelObject : 0;
         target = channelled && channelled != bearer.guid ? channelled : caster.ai.targetFor(EventTarget.hostile, 0);
     }
     if (target)
