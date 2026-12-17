@@ -17,6 +17,7 @@ import std.typecons : Flag, No, Yes;
 
 import dmangos.protocol.taxi : ClientActivateTaxi, ClientActivateTaxiExpress;
 
+import dmangos.clientversion : isTbc;
 import dmangos.world.creatures.creature : Npc;
 import dmangos.world.core.map : MapObject;
 import dmangos.world.core.money : Copper;
@@ -390,7 +391,8 @@ final class Taxi
     /// The flight ends: unmounted, unflagged, at the destination node.
     void landTaxi()
     {
-        const destination = env.clientData.taxiNodes.lookup(taxiDestination);
+        const arrivedAt = taxiDestination;
+        const destination = env.clientData.taxiNodes.lookup(arrivedAt);
         taxiDestination = 0;
         me.state.data.taxiPath = null;
         me.state.values.set!UNIT_FIELD_MOUNTDISPLAYID(0u);
@@ -400,6 +402,17 @@ final class Taxi
         if (destination !is null)
             me.travel.teleportTo(me.map.id, Position(destination.x, destination.y, destination.z, me.state.position.orientation));
         me.pets.onArrival(); // the pet comes back (`Player::Unmount`: `ResummonPetTemporaryUnSummonedIfAny`)
+        static if (isTbc)
+        {
+            // Into the Soulgrinder's vision guide: the end of its flight is the quest's event, and it is itself again.
+            enum uint visionNode = 158, questVision = 10_525, asGuide = 36_573;
+            if (destination !is null && arrivedAt == visionNode)
+            {
+                if (auto shape = me.state.auras.find(asGuide))
+                    me.auras.removeAura(shape);
+                me.quests.areaExploredOrEventHappens(questVision);
+            }
+        }
     }
 
     /**

@@ -45,6 +45,7 @@ Result handleQuestLoadCommand(GmCall gm, WorldData worldData, WorldDatabase data
             gm.fail("The quest catalog could not be reloaded.");
             return Result.done;
         }
+        catalog.payForExperience(worldData.questXpTable);
         worldData.quests = catalog;
         gm.log(format!"reloaded %s quest definitions"(catalog.quests.length));
         gm.ok(format!"Reloaded %s quests. Other workers will refresh automatically."

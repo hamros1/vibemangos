@@ -211,7 +211,8 @@ unittest
     assert(dailyDay(six) == dailyDay(six - 1) + 1);
 }
 
-enum uint questFlagStayAlive = 0x01, questFlagPartyAccept = 0x02, questFlagSharable = 0x08, questFlagHiddenRewards = 0x200,
+enum uint questFlagStayAlive = 0x01, questFlagPartyAccept = 0x02, questFlagSharable = 0x08,
+    questFlagNoMoneyForXp = 0x100 /* 3.3.5a */, questFlagHiddenRewards = 0x200,
     questFlagAutoRewarded = 0x400, questFlagAutoAccept = 0x80000;
 
 /// Bits of the `SpecialFlags` column (some worked out at load).
@@ -302,6 +303,9 @@ struct Quest
 
     // What loading works out (`QuestData.link`).
     int[] prevQuests;         /// quests that must be done first (negative: be on), from `PrevQuestId` and others' `NextQuestId`
+    uint playersToKill;       /// 3.3.5a: players of the other side to kill in its zone (`quest_player_kills`), counted in `mobCount[0]`
+    uint leadsTo;             /// 3.3.5a: the quest it only leads the way to (`quest_breadcrumb`), 0 if none
+    uint[] leadIns;           /// 3.3.5a: the quests that only lead the way to it
 
     /// Whether it completes itself (`Method` 0).
     @property bool autoComplete() const pure nothrow @nogc @safe
@@ -358,6 +362,29 @@ struct Quest
     }
 }
 
+
+/**
+ * What the highest level adds to the quest's own money, its experience (`rewMoneyMaxLevel`) turned to money. 2.4.3 adds it
+ * all: Fires Over Skettis, 4g 40s and 7g 59s, paid "11g 99s" at 70. 3.3.5a pays the larger of the two: Slaves to Saronite,
+ * 7g 40s, paid 13g 23s at 80, its 22,050 experience alone (Wowpedia's "Experience point" and quest pages).
+ */
+uint moneyAddedAtCap(const ref Quest quest) pure nothrow @nogc @safe
+{
+    static if (isWotlk)
+        if (quest.rewOrReqMoney > 0)
+            return quest.rewMoneyMaxLevel > quest.rewOrReqMoney ? quest.rewMoneyMaxLevel - quest.rewOrReqMoney : 0;
+    return quest.rewMoneyMaxLevel;
+}
+
+unittest
+{
+    Quest q = {rewOrReqMoney: 74_000, rewMoneyMaxLevel: 132_300};
+    assert(q.rewOrReqMoney + moneyAddedAtCap(q) == (isWotlk ? 132_300 : 206_300));
+    q.rewMoneyMaxLevel = 60_000;
+    assert(q.rewOrReqMoney + moneyAddedAtCap(q) == (isWotlk ? 74_000 : 134_000));
+    q.rewOrReqMoney = -500;
+    assert(moneyAddedAtCap(q) == 60_000, "what a quest costs is paid apart");
+}
 
 /**
  * 3.3.5a: `base` experience at `playerLevel`: a tenth of it lost for each half level past five above the quest, down
@@ -480,6 +507,14 @@ final class QuestData
                 row.get!uint(3), row.get!uint(4));
         foreach (row; world.query!"SELECT area_trigger_id, quest_id FROM quest_area_trigger"())
             data.triggerQuests[row.get!uint(0)] = row.get!uint(1);
+        static if (isWotlk)
+            foreach (row; world.query!"SELECT quest_id, leads_to_quest_id FROM quest_breadcrumb"())
+                if (auto lead = row.get!uint(0) in data.quests)
+                    lead.leadsTo = row.get!uint(1);
+        static if (isWotlk)
+            foreach (row; world.query!"SELECT quest_id, kills FROM quest_player_kills"())
+                if (auto hunt = row.get!uint(0) in data.quests)
+                    hunt.playersToKill = row.get!uint(1);
         data.link();
         return data;
     }
@@ -524,6 +559,30 @@ final class QuestData
                     next.prevQuests ~= q.nextQuestId < 0 ? -cast(int) id : cast(int) id;
             if (q.exclusiveGroup)
                 exclusiveGroups[q.exclusiveGroup] ~= id;
+            if (q.leadsTo)
+                if (auto target = q.leadsTo in quests)
+                    target.leadIns ~= id;
+        }
+    }
+
+    /**
+     * 3.3.5a: a quest's money for its experience at the highest level is six copper for each point (`questXpTable`, the
+     * client's QuestXP.dbc), of a quest of no level level 80's; none for a quest so marked. The world's own column has the
+     * right amount for the newest quests only.
+     */
+    void payForExperience(const(uint[10])[] questXpTable)
+    {
+        enum uint copperPerPoint = 6, highestLevel = 80;
+        foreach (ref q; quests)
+        {
+            if (q.questFlags & questFlagNoMoneyForXp)
+                q.rewMoneyMaxLevel = 0;
+            else if (q.rewXpDifficulty && q.rewXpDifficulty < 10)
+            {
+                const level = q.questLevel > 0 ? q.questLevel : highestLevel;
+                if (level < questXpTable.length)
+                    q.rewMoneyMaxLevel = copperPerPoint * questXpTable[level][q.rewXpDifficulty];
+            }
         }
     }
 }

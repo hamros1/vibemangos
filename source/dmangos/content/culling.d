@@ -421,6 +421,9 @@ static if (isWotlk)
             case Step.farewell: // "You performed well this day. Anything that Mal'Ganis has left behind is yours. ..."
                 if (prince)
                     copy.sayText(prince, 28_530);
+                // Chromie comes for them: A Royal Escort ends with her.
+                enum uint chromieAtTheEnd = 30_997;
+                copy.summon(chromieAtTheEnd, Location(2311.61, 1497.85, 128.01, 4.14));
                 break;
             case Step.passage:
                 copy.sayText(prince, 28_041); // "I'm relieved this secret passage still works."

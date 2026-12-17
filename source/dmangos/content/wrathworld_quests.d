@@ -298,6 +298,29 @@ static if (isWotlk)
         }
     }
 
+    /// The Motivate-a-Tron (A Few Good Gnomes) and Vol'jin's War Drums (Trollin' For Volunteers): the citizen goes, and
+    /// a volunteer comes in its place, which follows; that is one for the quest.
+    @spell("spell_wrath_recruits_citizen") @spellIds(74_035, 75_102)
+    struct RecruitsCitizen
+    {
+        private static struct Recruit { uint quest, citizen, motivate; }
+        private static immutable Recruit[4] recruits = [
+            Recruit(25_229, 39_623, 73_943), Recruit(25_229, 39_253, 74_080),
+            Recruit(25_461, 40_257, 75_086), Recruit(25_461, 40_256, 75_088)];
+
+        void on(ref SpellContext spell, const ref EffectHit e)
+        {
+            spell.consume();
+            foreach (ref const r; recruits)
+                if (e.target.entry == r.citizen && spell.questStatus(e.caster, r.quest) == QuestProgress.incomplete)
+                {
+                    spell.castSpell(e.caster, r.motivate, e.target);
+                    spell.despawn(e.target);
+                    return;
+                }
+        }
+    }
+
     /// Socrethar's Stone: from the Invasion Point to Socrethar's Seat, and back.
     @spell("spell_wrath_socrethars_stone") @spellIds(35_745)
     struct SocretharsStone

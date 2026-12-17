@@ -17,7 +17,8 @@
 module dmangos.world.social.dungeonfinder;
 
 import dmangos.protocol.dungeonfinder : DungeonLock, DungeonReward, DungeonRewardItem, LockReason, lfgPlayerReward;
-import dmangos.world.character.quests : Quest, questXp;
+import dmangos.clientversion : isWotlk;
+import dmangos.world.character.quests : moneyAddedAtCap, Quest, questXp;
 import dmangos.world.data.clientdata : ClientData, LfgDungeonEntry, lfgListed, lfgSeasonal, Team;
 import dmangos.world.data.worlddata : WorldData;
 import dmangos.clientversion : isWotlk;
@@ -374,7 +375,7 @@ private DungeonReward rewardOf(uint slot, bool done, const ref Quest quest, cons
     reward.done = done;
     // As handing the quest in pays: its money, and at the highest level its experience as money.
     const atCap = seeker.level >= seeker.maxLevel;
-    reward.money = (quest.rewOrReqMoney > 0 ? quest.rewOrReqMoney : 0) + (atCap ? quest.rewMoneyMaxLevel : 0);
+    reward.money = (quest.rewOrReqMoney > 0 ? quest.rewOrReqMoney : 0) + (atCap ? moneyAddedAtCap(quest) : 0);
     reward.xp = atCap ? 0 : questXp(quest, seeker.level, world.questXpTable);
     DungeonRewardItem[] items;
     foreach (i, item; quest.rewItemId)
@@ -462,7 +463,7 @@ unittest
     world.items[47241] = emblem;
     auto rewards = rewardsOf(seeker, client, world);
     assert(rewards.length == 1 && rewards[0].slot == (261 | 6 << 24) && !rewards[0].done);
-    assert(rewards[0].money == 148000 + 198600 && rewards[0].xp == 0); // at the highest level, experience as money
+    assert(rewards[0].money == (isWotlk ? 198600 : 148000 + 198600) && rewards[0].xp == 0); // at the highest level, experience as money
     assert(rewards[0].items == [DungeonRewardItem(47241, 62992, 2)]);
     firstDone = true;
     rewards = rewardsOf(seeker, client, world);

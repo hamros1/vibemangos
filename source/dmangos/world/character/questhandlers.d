@@ -287,8 +287,28 @@ package(dmangos.world):
     {
         if (quest.prevQuests.length == 0)
             return true;
+        static if (isWotlk)
+        {
+            // 3.3.5a's data (TrinityCore's) has in `prevQuestId` the one quest that must come first, whatever others lead here.
+            const first = quest.prevQuestId < 0 ? -quest.prevQuestId : quest.prevQuestId;
+            if (first && env.worldData.quests.quest(first) !is null)
+            {
+                if (!(quest.prevQuestId > 0 ? questRewarded(first) : isCurrent(first)))
+                    return false;
+                if (quest.prevQuests.length == 1)
+                    return true;
+            }
+            bool othersLead;
+            foreach (prev; quest.prevQuests)
+                othersLead |= leadsByItsNext(prev, quest.id);
+            if (!othersLead)
+                return true;
+        }
         foreach (prev; quest.prevQuests)
         {
+            static if (isWotlk)
+                if (!leadsByItsNext(prev, quest.id))
+                    continue;
             const prevId = prev < 0 ? -prev : prev;
             const prevQuest = env.worldData.quests.quest(prevId);
             if (prevQuest is null)
@@ -307,6 +327,33 @@ package(dmangos.world):
             return true;
         }
         return false;
+    }
+
+    /// Whether `prev` (of a quest's `prevQuests`) itself names `quest` as the next.
+    private bool leadsByItsNext(int prev, uint quest)
+    {
+        const before = env.worldData.quests.quest(prev < 0 ? -prev : prev);
+        return before !is null && (before.nextQuestId < 0 ? -before.nextQuestId : before.nextQuestId) == quest;
+    }
+
+    /**
+     * 3.3.5a: a quest that only leads the way to another is offered no more once that one is taken or done, or cannot be had
+     * (but for its level); and the other waits while one that leads to it is in the log.
+     */
+    bool satisfyLeadIns(const ref Quest quest)
+    {
+        static if (isWotlk)
+        {
+            foreach (lead; quest.leadIns)
+                if (questState(lead) != QuestState.none && !questRewarded(lead))
+                    return false;
+            if (quest.leadsTo)
+                if (const target = env.worldData.quests.quest(quest.leadsTo))
+                    return satisfyStatus(*target) && satisfyExclusiveGroup(*target) && satisfyPrevious(*target)
+                        && satisfyClassRaceLevel(*target, levelToo: false) && satisfyLeadIns(*target)
+                        && me.reputations.satisfyQuestReputation(*target);
+        }
+        return true;
     }
 
     /// None of its exclusive group taken or (unless repeatable) done.
@@ -393,7 +440,8 @@ package(dmangos.world):
         }
 
         return satisfyStatus(quest) && satisfyExclusiveGroup(quest) && satisfyClassRaceLevel(quest, levelToo: true)
-            && satisfyPrevious(quest) && me.reputations.satisfyQuestReputation(quest) && satisfyQuestTimed(quest)
+            && satisfyPrevious(quest) && satisfyLeadIns(quest) && me.reputations.satisfyQuestReputation(quest)
+            && satisfyQuestTimed(quest)
             && inSeason(quest);
     }
 
@@ -453,7 +501,7 @@ package(dmangos.world):
     {
         enum int highLevelHideDiff = 7; // levels above the player a quest is still shown
         return satisfyClassRaceLevel(quest, levelToo: false) && satisfyExclusiveGroup(quest) && satisfyPrevious(quest)
-            && me.reputations.satisfyQuestReputation(quest) && me.state.level + highLevelHideDiff >= quest.minLevel
+            && satisfyLeadIns(quest) && me.reputations.satisfyQuestReputation(quest) && me.state.level + highLevelHideDiff >= quest.minLevel
             && me.state.level <= quest.maxLevel && inSeason(quest);
     }
 
@@ -478,6 +526,8 @@ package(dmangos.world):
             if (quest.reqCreatureOrGoId[i] && quest.reqCreatureOrGoCount[i] && q.mobCount[i] < quest.reqCreatureOrGoCount[i])
                 return false;
         }
+        if (q.mobCount[0] < quest.playersToKill)
+            return false;
         if ((quest.specialFlags & specialExplorationOrEvent) && !q.explored)
             return false;
         if ((quest.specialFlags & specialTimed) && q.timer == 0)
@@ -788,6 +838,13 @@ package(dmangos.world):
         return me.state.level < env.settings.maxPlayerLevel ? questXp(quest, me.state.level, env.worldData.questXpTable) : 0;
     }
 
+    /// The money its window shows: 3.3.5a's client shows what it is told, so at the cap what the quest pays there.
+    private int moneyShown(const ref Quest quest)
+    {
+        const atCap = isWotlk && me.state.level >= env.settings.maxPlayerLevel;
+        return quest.rewOrReqMoney >= 0 && atCap ? quest.rewOrReqMoney + moneyAddedAtCap(quest) : quest.rewOrReqMoney;
+    }
+
     /// A quest's details, with the accept button if `activateAccept`.
     void sendDetails(const ref Quest quest, ulong giver, bool activateAccept, bool isOffer = false)
     {
@@ -799,7 +856,8 @@ package(dmangos.world):
                 if (!autoAccepted)
                     return;
             }
-        me.deliver(questDetails(quest, giver, activateAccept, &itemDisplay, honorOf(quest), xpShown(quest), autoAccepted));
+        me.deliver(questDetails(quest, giver, activateAccept, &itemDisplay, moneyShown(quest), honorOf(quest),
+            xpShown(quest), autoAccepted));
     }
 
     /// What the ender asks for (or, with nothing to ask for, the reward at once).
@@ -813,7 +871,8 @@ package(dmangos.world):
     /// The reward the ender offers.
     void sendOfferReward(const ref Quest quest, ulong giver, bool enableNext)
     {
-        me.deliver(questOfferReward(quest, giver, enableNext, &itemDisplay, honorOf(quest), xpShown(quest)));
+        me.deliver(questOfferReward(quest, giver, enableNext, &itemDisplay, moneyShown(quest), honorOf(quest),
+            xpShown(quest)));
     }
 
     /// The client asks for a quest's details from a giver that has it.
@@ -1276,7 +1335,7 @@ package(dmangos.world):
         if (me.state.level < env.settings.maxPlayerLevel)
             me.explorer.giveXP(xp);
         else
-            maxLevelMoney = quest.rewMoneyMaxLevel;
+            maxLevelMoney = moneyAddedAtCap(quest);
         // A quest pays (rewOrReqMoney > 0), or costs what canReward saw the purse hold (< 0).
         if (quest.rewOrReqMoney >= 0)
             me.state.receive(Copper(quest.rewOrReqMoney) + Copper(maxLevelMoney));
@@ -1737,6 +1796,27 @@ package(dmangos.world):
         }
         if (proposed is null)
             me.flushPlayerChanges();
+    }
+
+    /// 3.3.5a: an honorable kill, for the quests that ask for players killed in their zone (No Mercy!, Make Them Pay!).
+    package(dmangos.world) void killedPlayer()
+    {
+        foreach (slot; 0 .. maxQuestLogSize)
+        {
+            const id = me.state.values[questLogField(slot, questSlotQuest)];
+            const quest = id ? env.worldData.quests.quest(id) : null;
+            auto q = id in me.state.questStatus;
+            if (quest is null || q is null || q.status != QuestState.incomplete || q.mobCount[0] >= quest.playersToKill
+                || quest.zoneOrSort != me.state.zone || !allowedHere(*quest))
+                continue;
+            ++q.mobCount[0];
+            q.changed = true;
+            me.deliver(questUpdateAddPlayerKill(id, q.mobCount[0], quest.playersToKill));
+            setSlotCounter(slot, 0, q.mobCount[0]);
+            if (canComplete(id))
+                completeQuest(id);
+            me.flushPlayerChanges();
+        }
     }
 
     /// The quest objects the client has may sparkle otherwise now: set when the quests or their items change.

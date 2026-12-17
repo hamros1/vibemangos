@@ -168,7 +168,7 @@ static if (isWotlk)
      * bounds its arrays by, so a short packet is a crash.
      */
     private Packet wotlkQuestDetails(const ref Quest quest, ulong giver, bool autoLaunched, scope DisplayOf displayOf,
-        uint honor, uint xp, bool autoAccepted)
+        int money, uint honor, uint xp, bool autoAccepted)
     {
         ByteWriter w;
         w.put(giver);
@@ -191,7 +191,7 @@ static if (isWotlk)
         {
             putRewardItems(w, quest.rewChoiceItemId[], quest.rewChoiceItemCount[], displayOf);
             putRewardItems(w, quest.rewItemId[], quest.rewItemCount[], displayOf);
-            w.put(cast(uint) quest.rewOrReqMoney);
+            w.put(cast(uint) money);
         }
         w.put(xp);
         w.put(honor * honorTenths);
@@ -214,7 +214,7 @@ static if (isWotlk)
 
     /// ditto
     private Packet wotlkOfferReward(const ref Quest quest, ulong giver, bool autoLaunched, scope DisplayOf displayOf,
-        uint honor, uint xp)
+        int money, uint honor, uint xp)
     {
         ByteWriter w;
         w.put(giver);
@@ -239,7 +239,7 @@ static if (isWotlk)
         }
         putRewardItems(w, quest.rewChoiceItemId[], quest.rewChoiceItemCount[], displayOf);
         putRewardItems(w, quest.rewItemId[], quest.rewItemCount[], displayOf);
-        w.put(cast(uint) quest.rewOrReqMoney);
+        w.put(cast(uint) money);
         w.put(xp);
         w.put(honor * honorTenths);
         w.put(0.0f); // the honor multiplier (ours is in `honor`)
@@ -280,7 +280,7 @@ static if (isWotlk)
         w.put(quest.srcItemId);
         w.put(quest.questFlags);
         w.put(quest.charTitleId);
-        w.put(0u); // the players to kill
+        w.put(quest.playersToKill);
         w.put(quest.rewTalents);
         w.put(0u); // arena points
         w.put(0u); // the reputation flags
@@ -325,12 +325,12 @@ static if (isWotlk)
 }
 
 /// `SMSG_QUESTGIVER_QUEST_DETAILS`: a quest's details, with the accept button if `activateAccept`.
-/// (`honor`, `xp`: what it gives this player; 1.12's window shows neither, 2.4.3's honor alone.)
+/// (`money`, `honor`, `xp`: what it gives this player; 1.12's window shows neither, 2.4.3's honor alone.)
 Packet questDetails(const ref Quest quest, ulong giver, bool activateAccept, scope DisplayOf displayOf,
-    uint honor = 0, uint xp = 0, bool autoAccepted = false)
+    int money, uint honor = 0, uint xp = 0, bool autoAccepted = false)
 {
     static if (isWotlk)
-        return wotlkQuestDetails(quest, giver, activateAccept, displayOf, honor, xp, autoAccepted);
+        return wotlkQuestDetails(quest, giver, activateAccept, displayOf, money, honor, xp, autoAccepted);
     else
     {
     ByteWriter w;
@@ -352,7 +352,7 @@ Packet questDetails(const ref Quest quest, ulong giver, bool activateAccept, sco
     {
         putRewardItems(w, quest.rewChoiceItemId[], quest.rewChoiceItemCount[], displayOf);
         putRewardItems(w, quest.rewItemId[], quest.rewItemCount[], displayOf);
-        w.put(cast(uint) quest.rewOrReqMoney);
+        w.put(cast(uint) money);
     }
     static if (isTbc)
         w.put(honor * 10); // 2.4.3: the honor rewarded, times 10 (CMaNGOS-tbc, OregonCore)
@@ -413,10 +413,10 @@ Packet questRequestItems(const ref Quest quest, ulong giver, bool completable, b
 /// `SMSG_QUESTGIVER_OFFER_REWARD`: the reward the ender offers.
 /// (`honor`, `xp`: as `questDetails`'s.)
 Packet questOfferReward(const ref Quest quest, ulong giver, bool enableNext, scope DisplayOf displayOf,
-    uint honor = 0, uint xp = 0)
+    int money, uint honor = 0, uint xp = 0)
 {
     static if (isWotlk)
-        return wotlkOfferReward(quest, giver, enableNext, displayOf, honor, xp);
+        return wotlkOfferReward(quest, giver, enableNext, displayOf, money, honor, xp);
     else
     {
     ByteWriter w;
@@ -442,7 +442,7 @@ Packet questOfferReward(const ref Quest quest, ulong giver, bool enableNext, sco
     }
     putRewardItems(w, quest.rewChoiceItemId[], quest.rewChoiceItemCount[], displayOf);
     putRewardItems(w, quest.rewItemId[], quest.rewItemCount[], displayOf);
-    w.put(cast(uint) quest.rewOrReqMoney);
+    w.put(cast(uint) money);
     static if (isTbc)
     {
         w.put(honor * 10); // the honor rewarded, times 10
@@ -616,6 +616,16 @@ Packet questUpdateAddKill(uint quest, int target, uint count, uint required, ulo
     w.put(required);
     w.put(guid);
     return Packet(Opcode.SMSG_QUESTUPDATE_ADD_KILL, w.data);
+}
+
+/// `SMSG_QUESTUPDATE_ADD_PVP_KILL` (3.3.5a): `count` of the `required` players are killed.
+Packet questUpdateAddPlayerKill(uint quest, uint count, uint required)
+{
+    ByteWriter w;
+    w.put(quest);
+    w.put(count);
+    w.put(required);
+    return Packet(Opcode.SMSG_QUESTUPDATE_ADD_PVP_KILL, w.data);
 }
 
 /// `SMSG_QUESTUPDATE_ADD_ITEM`: `added` more of the quest item `item`.
