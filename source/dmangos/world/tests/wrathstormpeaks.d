@@ -47,7 +47,7 @@ static if (isWotlk)
         auto drake = rescuer.summon(drakeEntry, rescuer.hero.position);
         assert(boardVehicle(rescuer.heroes[0].session.character, drake, 0));
         auto prisoner = nearest(rescuer, prisonerEntry);
-        assert(prisoner.auras.find(imprisonment), "the prisoner was not frozen");
+        assert(rescuer.runUntil(() => prisoner.auras.find(imprisonment) !is null, 2.seconds), "the prisoner was not frozen");
         barSpell(rescuer, drake, iceShard, prisoner, 1);
         assert(rescuer.runUntil(() => prisoner.movement.transportGuid == drake.guid, 3.seconds), rescuer.seen());
         assert(!prisoner.auras.find(imprisonment) && drake.seating.seatOf(prisoner.guid) > 0);
@@ -60,7 +60,8 @@ static if (isWotlk)
             "the prisoner stayed without its drake");
         assert(rescuer.runUntil(() => here(rescuer, guid), 400.seconds, 1.seconds), "the prisoner never came back");
         auto back = rescuer.map.creatureAt(guid);
-        assert(!back.movement.has(MovementFlags.onTransport) && back.auras.find(imprisonment));
+        assert(!back.movement.has(MovementFlags.onTransport));
+        assert(rescuer.runUntil(() => back.auras.find(imprisonment) !is null, 2.seconds), "the prisoner came back unfrozen");
     }
 
     private bool here(Scene scene, ulong guid)

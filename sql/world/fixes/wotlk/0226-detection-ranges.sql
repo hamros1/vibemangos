@@ -1,6 +1,7 @@
 -- From how far a creature notices a foe: those with a distance of their own. The import from TrinityCore's data, which has
 -- no such column, gave all of them the usual 18. The young beasts of the starting zones notice at 10 yards, hyenas at 24,
--- Black Temple's packs at 30 to 40, raid bosses at 40 to 100. These are our 2.4.3 data's.
+-- Black Temple's packs at 30 to 40, raid bosses at 40 to 100. These are our 2.4.3 data's. Left at 18: the Azure Dragons
+-- and Drakes (27608, 27682), which CMaNGOS alone lets notice at 70, from where they reach the visitors of Wyrmrest Temple.
 UPDATE creature_def SET detection = 30 WHERE id IN (
     2270, 3794, 3795, 11673, 12129, 15262, 15320, 15323, 15335, 15336, 15338, 15343, 15690, 15751, 16485, 16504,
     17308, 17723, 17772, 17852, 17854, 17895, 17897, 17898, 17899, 17905, 17908, 17916, 17919, 17920, 17921, 17922,
@@ -99,8 +100,6 @@ UPDATE creature_def SET detection = 60 WHERE id IN (
     23667, 23668, 23669);
 UPDATE creature_def SET detection = 40 WHERE id IN (
     27417, 28667, 28668);
-UPDATE creature_def SET detection = 70 WHERE id IN (
-    27608, 27682);
 UPDATE creature_def SET detection = 3 WHERE id IN (
     28782);
 UPDATE creature_def SET detection = 50 WHERE id IN (
