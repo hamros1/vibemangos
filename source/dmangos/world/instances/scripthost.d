@@ -1298,7 +1298,8 @@ final class InstanceScript : InstanceHost
                 auto unit = who.state is null ? map.unit(0) : map.unit(who.state.guid);
                 if (!unit || unit.session is null)
                     continue;
-                unit.session.state.countAchievement(CriteriaType.beSpellTarget, spell, 1, caster);
+                foreach (kind; [CriteriaType.beSpellTarget, CriteriaType.gainAura]) // (a criterion may be of either)
+                    unit.session.state.countAchievement(kind, spell, 1, caster);
                 if (!grouped && map.world !is null && map.world.groups.of(unit.session.state.guid) !is null)
                     grouped = unit.session.state.guid;
             }
