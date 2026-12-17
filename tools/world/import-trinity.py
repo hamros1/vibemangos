@@ -465,6 +465,41 @@ def text_columns():
     return columns
 
 
+def old_conditions(db, source, target):
+    """TrinityCore's conditions on the quests and menus TARGET has already (TBC-DB's), which `preferred` and `gossip`
+    leave: without them a quest whose quest before is a condition ("after either of two") is open to all, and a menu's
+    options and texts are everyone's. An option is the same if it has the same words (the broadcast text), or the same
+    number and service (a trainer's, a vendor's); texts it lacks come with their condition. Ours with one keep it.
+    (sql/world/fixes/wotlk/0120 to 0122 say the same for a world made before this, and pair the options by their
+    written words too.)"""
+    db.run(f'UPDATE {target}.quest q JOIN {target}.trinity_condition k ON k.source_type = 19 AND k.source_entry = q.id '
+           'SET q.required_condition = k.condition_id WHERE q.required_condition = 0 AND k.condition_id IS NOT NULL')
+    db.run(f'UPDATE {target}.gossip_menu_option o JOIN {source}.gossip_menu_option t ON t.MenuID = o.menu_id '
+           'AND (t.OptionBroadcastTextID <> 0 AND t.OptionBroadcastTextID = o.option_broadcast_text_id '
+           'OR t.OptionID = o.id AND t.OptionType = o.option_id AND o.option_id <> 1) '
+           f'JOIN {target}.trinity_condition k ON k.source_type = 15 AND k.source_group = t.MenuID '
+           'AND k.source_entry = t.OptionID SET o.condition_id = k.condition_id '
+           'WHERE o.condition_id = 0 AND k.condition_id IS NOT NULL')
+    db.run(f'UPDATE {target}.gossip_menu g JOIN {target}.trinity_condition k ON k.source_type = 14 '
+           'AND k.source_group = g.menu_id AND k.source_entry = g.npc_text_id SET g.condition_id = k.condition_id '
+           'WHERE g.condition_id = 0 AND k.condition_id IS NOT NULL')
+    menus = f'SELECT menu_id FROM (SELECT DISTINCT menu_id FROM {target}.gossip_menu) m'
+    add(db, source, target, 'gossip_menu', {'menu_id': 't.MenuID', 'npc_text_id': 't.TextID', 'condition_id': 'k.condition_id'},
+        f'{source}.gossip_menu t JOIN {target}.trinity_condition k ON k.source_type = 14 AND k.source_group = t.MenuID '
+        'AND k.source_entry = t.TextID AND k.condition_id IS NOT NULL',
+        f't.MenuID IN ({menus}) AND NOT EXISTS (SELECT 1 FROM {target}.gossip_menu g WHERE g.menu_id = t.MenuID '
+        'AND g.npc_text_id = t.TextID)', 'gossip_menu (conditioned texts of old menus)')
+    npc_texts(db, source, target, f'SELECT npc_text_id FROM {target}.gossip_menu')
+
+
+def npc_texts(db, source, target, used):
+    """The texts of `used` (a query) that TARGET lacks."""
+    broadcast = ' '.join(f'LEFT JOIN {source}.broadcast_text b{i} ON b{i}.ID = t.BroadcastTextID{i}' for i in range(8))
+    add(db, source, target, 'npc_text', text_columns(), f'{source}.npc_text t {broadcast}',
+        f't.ID IN ({used}) AND t.ID NOT IN (SELECT id FROM {target}.npc_text) '
+        f'AND t.ID NOT IN (SELECT id FROM {target}.npc_text_broadcast)')
+
+
 def gossip(db, source, target):
     """The menus the added creatures open, and those that these lead to, where TARGET has none of that number (the two
     sources number them alike). Texts and options with a condition are left out, and options TARGET has no meaning for."""
@@ -496,10 +531,7 @@ def gossip(db, source, target):
         'box_text': 't.BoxText', 'condition_id': 'IFNULL(k.condition_id, 0)'},
         f'{source}.gossip_menu_option t' + join.format(target=target),
         f'MenuID IN ({new}) AND OptionType BETWEEN 1 AND 17 AND ActionMenuID <= 65535 AND {free}')
-    broadcast = ' '.join(f'LEFT JOIN {source}.broadcast_text b{i} ON b{i}.ID = t.BroadcastTextID{i}' for i in range(8))
-    add(db, source, target, 'npc_text', text_columns(), f'{source}.npc_text t {broadcast}',
-        f't.ID IN (SELECT npc_text_id FROM {target}.gossip_menu WHERE menu_id IN ({new})) AND t.ID NOT IN (SELECT id '
-        f'FROM {target}.npc_text) AND t.ID NOT IN (SELECT id FROM {target}.npc_text_broadcast)')
+    npc_texts(db, source, target, f'SELECT npc_text_id FROM {target}.gossip_menu WHERE menu_id IN ({new})')
     add(db, source, target, 'point_of_interest', {'id': 't.ID', 'x': 't.PositionX', 'y': 't.PositionY', 'icon': 't.Icon',
         'flags': 't.Flags', 'data': 't.Importance', 'icon_name': 't.Name'}, f'{source}.points_of_interest t',
         f't.ID IN (SELECT action_point_of_interest_id FROM {target}.gossip_menu_option WHERE menu_id IN ({new})) '
@@ -1558,7 +1590,7 @@ def preferred(db, source, target):
     prefer(db, target, 'item_def', item_columns(db, source), f'{source}.item_template t',
            f't.entry IN (SELECT id FROM {target}.item_def)', 't.entry')
     columns = quest_columns()
-    del columns['required_condition']  # (ours stays: TrinityCore's conditions are made later, for added quests)
+    del columns['required_condition']  # (ours stays: TrinityCore's conditions are made later, see `old_conditions`)
     # Ours may have special flags of its own past TrinityCore's two (repeatable, explore or event).
     columns['special_flags'] = f"(SELECT y.special_flags & ~3 FROM {target}.quest y WHERE y.id = q.ID) | ({columns['special_flags']})"
     prefer(db, target, 'quest', columns, quest_rows(source),
@@ -2252,6 +2284,7 @@ def main():
     old_loot(db, source, target)
     old_trainers(db, source, target)
     quests(db, source, target)
+    old_conditions(db, source, target)
     gossip(db, source, target)
     area_spells(db, source, target)
     spell_clicks(db, source, target)
