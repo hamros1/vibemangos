@@ -23,15 +23,17 @@ struct CriterionProgress
     uint id;
     ulong counter;
     uint date;
+    uint elapsed;   /// of a timed one: seconds since its time began
+    bool inTime;    /// ditto: done in time, its clock stops
 }
 
 private void putCriterion(ref ByteWriter w, ulong player, const ref CriterionProgress c)
 {
     w.putPackedGuid(c.counter);
     w.putPackedGuid(player);
-    w.put(0u);      // flags (1: delete it)
+    w.put(uint(c.inTime)); // flags (1: a timed one done, TrinityCore 3.3.5's `SendCriteriaUpdate`)
     w.put(c.date);
-    w.put(0u);      // its timers' seconds since they started (no timed criteria)
+    w.put(c.elapsed);
     w.put(0u);
 }
 
@@ -87,6 +89,14 @@ Packet criteriaUpdate(ulong player, const CriterionProgress c)
     w.put(c.id);
     putCriterion(w, player, c);
     return Packet(Opcode.SMSG_CRITERIA_UPDATE, w.data);
+}
+
+/// `SMSG_CRITERIA_DELETED`: a criterion's progress is none again (it failed, or its time is up).
+Packet criteriaDeleted(uint id)
+{
+    ByteWriter w;
+    w.put(id);
+    return Packet(Opcode.SMSG_CRITERIA_DELETED, w.data);
 }
 
 unittest
