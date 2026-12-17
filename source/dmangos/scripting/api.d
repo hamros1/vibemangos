@@ -1570,6 +1570,7 @@ interface SpellHost
     ActionResult hostEnergize(EntityRef target, ubyte power, int amount);
     uint hostHealth(EntityRef who);
     uint hostMaxHealth(EntityRef who);
+    uint hostBaseHealth(EntityRef who);
     bool hostPlayerControlled(EntityRef who);
     void hostQuestEvent(EntityRef player, uint quest);
     void hostKillCredit(EntityRef player, uint entry);
@@ -1652,6 +1653,7 @@ interface SpellHost
     ActionResult hostExtendAura(EntityRef who, uint spell, int ms);
     QuestProgress hostQuestOf(EntityRef player, uint quest);
     float hostDismount(EntityRef player);
+    bool hostMounted(EntityRef player);
     bool hostFliesMounted(EntityRef player);
     ActionResult hostInebriate(EntityRef player, int points);
     ActionResult hostSetDisplay(EntityRef who, uint model);
@@ -1747,6 +1749,9 @@ struct SpellContext
     /// A unit's health; 0 if it is not here.
     uint health(EntityRef who) { return host.hostHealth(who); }
     uint maxHealth(EntityRef who) { return host.hostMaxHealth(who); }
+
+    /// The health `who` has by its class and level alone, without stamina and gear; 0 if it is not here.
+    uint baseHealth(EntityRef who) { return host.hostBaseHealth(who); }
     bool playerControlled(EntityRef who) { return host.hostPlayerControlled(who); }
 
     /// `AreaExploredOrEventHappens` for `player`.
@@ -1939,6 +1944,9 @@ struct SpellContext
     /// A player leaves its mount (each mounting aura goes): its run speed on it over its base (2: twice as fast); 0 if
     /// it rode nothing.
     float dismount(EntityRef player) { return host.hostDismount(player); }
+
+    /// Whether a player rides a mount.
+    bool mounted(EntityRef player) { return host.hostMounted(player); }
 
     /// Whether a player rides a mount that flies (its aura of mounted flight speed, 207).
     bool fliesMounted(EntityRef player) { return host.hostFliesMounted(player); }

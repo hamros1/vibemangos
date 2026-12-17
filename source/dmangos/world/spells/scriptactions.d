@@ -817,6 +817,12 @@ mixin template SpellScriptActions()
         return dmangos.world.spells.scriptactions.dismount(scriptWorld(), player);
     }
 
+    bool hostMounted(EntityRef player)
+    {
+        auto p = dmangos.world.spells.scriptactions.playerOf(scriptWorld(), player);
+        return p !is null && p.mounting.mounted;
+    }
+
     bool hostFliesMounted(EntityRef player)
     {
         return dmangos.world.spells.scriptactions.fliesMounted(scriptWorld(), player);
@@ -896,6 +902,13 @@ mixin template SpellScriptActions()
     ActionResult hostSetAuraValue(EntityRef who, uint spell, int value)
     {
         return dmangos.world.spells.scriptactions.setAuraValue(scriptWorld(), who, spell, value);
+    }
+
+    uint hostBaseHealth(EntityRef who)
+    {
+        auto map = scriptWorld();
+        auto fields = map is null ? null : map.unit(who.guid).fields;
+        return fields is null ? 0 : fields.baseHealth;
     }
 
     uint hostMaxHealth(EntityRef who)

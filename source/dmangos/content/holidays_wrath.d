@@ -75,4 +75,31 @@ static if (isWotlk)
             beaten = beaten || !e.gone;
         }
     }
+
+    /// The hops of the Brewfest (Fresh Brewfest Hops, Goblin, Dwarven): "Your mount will be more festive." For their hour any
+    /// mount of the ground is the holiday's: the rider's own faction's, the Horde's kodo, the Alliance's ram.
+    @spell("spell_wrath_brewfest_hops") @spellIds(66_050, 66_051, 66_052)
+    struct BrewfestHops
+    {
+        private enum uint dwarven = 66_050, goblin = 66_051, own = 49_357, other = 52_845;
+        private static immutable uint[] festive = [43_900, 43_899, 49_379, 49_378];
+
+        void on(ref SpellContext it, const ref AuraApplied e) { dress(it, e.target); }
+
+        void on(ref SpellContext it, const ref AuraHeartbeat e) { dress(it, e.target); }
+
+        private void dress(ref SpellContext it, EntityRef rider)
+        {
+            import dmangos.content.brewfest : BrewfestMountTransformation;
+
+            if (!it.mounted(rider) || it.fliesMounted(rider))
+                return;
+            foreach (mount; festive)
+                if (it.hasAura(rider, mount))
+                    return;
+            const alliance = BrewfestMountTransformation.allianceRace(it.raceOf(rider));
+            const swaps = it.spellId == goblin && alliance || it.spellId == dwarven && !alliance;
+            it.castSpell(rider, swaps ? other : own, rider);
+        }
+    }
 }

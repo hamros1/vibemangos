@@ -333,3 +333,19 @@ struct Dementia
             it.castCustom(e.target, reduced, e.target, [-5, -5, -5], 0b111);
     }
 }
+
+/// Charm of the Witch Doctor: "Your healing spells have a $h% chance to place a healing effect on your target, healing $s2%
+/// of the target's base health every $43821t sec. for $43821d."
+@spell("spell_shared_witch_doctor") @tbcSpellIds(43_820)
+struct WitchDoctor
+{
+    enum uint replenishment = 43_821;
+    enum uint percent = 10; // 43820's $s2
+
+    void on(ref SpellContext it, const ref AuraProcced e)
+    {
+        it.consume();
+        if (e.by)
+            it.castCustom(e.target, replenishment, e.by, [cast(int)(it.baseHealth(e.by) * percent / 100), 0, 0]);
+    }
+}
