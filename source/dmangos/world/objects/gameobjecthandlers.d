@@ -778,6 +778,37 @@ final class ObjectUse
         sendGameObjectLoot(go, castItem);
     }
 
+    /// A treasure chest (the "Treasure" faction, a lock of the treasure type) opened: the hostile creatures within 10 yards
+    /// that see the player and are free to act attack it (vmangos 2ba8c25 and 033b4dc; no other source).
+    private void alarmGuards(GameObject go)
+    {
+        import dmangos.world.combat.relations : canAttack, isEnemy;
+        import dmangos.world.core.defines : UnitFlags;
+
+        enum uint treasureFaction = 77, lockTreasure = 6;
+        enum float earshot = 10;
+        const lock = env.clientData.locks.lookup(go.lockId);
+        if (go.template_.faction != treasureFaction || lock is null)
+            return;
+        bool treasure;
+        foreach (j, kind; lock.type)
+            treasure |= kind == lockKeySkill && lock.index[j] == lockTreasure;
+        if (!treasure)
+            return;
+        enum uint helpless = UnitFlags.stunned | UnitFlags.confused | UnitFlags.fleeing | UnitFlags.pacified;
+        auto thief = me.map.unit(me.state.guid);
+        foreach (guard; me.map.creaturesNear(go.position, earshot))
+        {
+            if (!guard.alive || guard.ai is null || guard.ai.evading || guard.ai.inCombat || guard.petOwner
+                    || (guard.values.unitFlags & helpless) || guard.position.distanceSq(go.position) > earshot ^^ 2)
+                continue;
+            const self = guard.ai.relatingOf, other = thief.relating;
+            if (canAttack(self, other, env.clientData) && isEnemy(self, other, env.clientData)
+                    && me.map.inLineOfSight(guard.position, me.state.position))
+                guard.ai.attackedBy(thief);
+        }
+    }
+
     /// After its lock opened: doors, buttons and goobers are used; a chest's loot opens.
     void sendGameObjectLoot(GameObject go, uint castItem = 0)
     {
@@ -798,6 +829,7 @@ final class ObjectUse
                 return;
             go.loot = makeLoot(go);
             go.lootState = GoLootState.activated;
+            alarmGuards(go);
             context.objectRespawns.saveOpenedChest(me.map, go);
             me.map.wake(go.guid);
             go.loot.beginQuestLootChecks(me.map.id, &ids.nextGameplaySequence, cluster.sendQuestLootCheck);

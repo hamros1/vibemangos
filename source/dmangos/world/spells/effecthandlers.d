@@ -937,16 +937,25 @@ final class SpellEffects
         }
     }
 
-    /// The first enemy of this player within `radius` of `at`: a creature, else a player; 0 if none.
+    /// The first enemy of this player within `radius` of `at`: a creature, else a player; 0 if none. A stealthed one only
+    /// as near the trap as this player would see it from there (CMaNGOS's estimate: no source gives the distance).
     private ulong trapVictim(Position at, float radius)
     {
+        import dmangos.world.combat : Fighter, stealthDetectRange;
+
+        const self = me.state.fighter;
+        bool noticed(const Fighter other)
+        {
+            return !other.stealthed || other.position.distanceSq2d(at) < stealthDetectRange(self, other) ^^ 2;
+        }
+
         foreach (creature; me.map.creaturesNear(at, radius))
             if (creature.alive && creature.ai !is null && !creature.ai.evading && me.spells.spellEnemy(creature)
-                    && creature.position.distanceSq2d(at) <= radius * radius)
+                    && creature.position.distanceSq2d(at) <= radius * radius && noticed(creature.fighter))
                 return creature.guid;
         foreach (who; me.map.near(at, radius))
             if (auto other = me.spells.enemyPlayer(who.state.guid))
-                if (other.state !is null && other.state.alive)
+                if (other.state !is null && other.state.alive && noticed(other.state.fighter))
                     return other.state.guid;
         return 0;
     }

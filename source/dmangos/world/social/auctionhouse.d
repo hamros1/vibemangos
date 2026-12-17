@@ -83,11 +83,30 @@ struct AuctionRecord
     uint deposit;
     string enchantments; /// Item-instance enchantments, loaded with the auction listings.
 
-    /// The least a new bid adds, 5% of the bid (1 copper at least).
+    /// The least a new bid adds (none before the first): 5% of the bid, rounded down to 5 copper below 1 silver and to
+    /// two significant digits above, and 1 copper at least (measured on retail by CMaNGOS, classic 91df1d54).
     uint outBid() const pure nothrow @nogc @safe
     {
-        const outbid = (bid / 100) * 5;
-        return outbid ? outbid : 1;
+        if (!bid)
+            return 0;
+        const share = bid / 20;
+        uint step = 5;
+        if (share >= 100)
+            for (step = 1; share / step >= 100; step *= 10) {}
+        const rounded = share - share % step;
+        return rounded ? rounded : 1;
+    }
+
+    /// What it goes for now: the highest bid, or the start bid before the first.
+    uint price() const pure nothrow @nogc @safe
+    {
+        return bid ? bid : startBid;
+    }
+
+    /// Its buyout, or what it goes for now if it has none.
+    uint buyoutOrPrice() const pure nothrow @nogc @safe
+    {
+        return buyout ? buyout : price;
     }
 
     /// The minimum accepted without buying out. Use a wide sum for items near the price cap.
@@ -191,6 +210,14 @@ unittest
     assert(a.outBid == 50 && a.cut(stormwind) == 50);
     a.bid = 10;
     assert(a.outBid == 1, "a copper at least");
+    a.bid = 0;
+    assert(a.outBid == 0, "the first bid is the start bid");
+    static immutable uint[2][] steps = [[99, 1], [199, 5], [1999, 95], [2000, 100], [12_345, 610], [987_654, 49_000]];
+    foreach (step; steps)
+    {
+        a.bid = step[0];
+        assert(a.outBid == step[1]);
+    }
     // 5% of 260 is 13 copper. Vanilla charges it per 2 hours and TBC charges triple per 12 hours.
     enum linenDuration = (isTbc ? 24 : 8) * 60 * 60, longestDuration = (isTbc ? 48 : 24) * 60 * 60;
     assert(auctionDeposit(stormwind, linenDuration, 13, 20) == (isTbc ? 78 : 52));

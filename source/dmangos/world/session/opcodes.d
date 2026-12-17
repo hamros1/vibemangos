@@ -377,6 +377,7 @@ enum Opcode : uint
     SMSG_UPDATE_AURA_DURATION = 0x137,
     SMSG_AURA_UPDATE_ALL = 0x495, /// 3.3.5a
     SMSG_AURA_UPDATE = 0x496, /// ditto
+    SMSG_SPELLBREAKLOG = 0x14F, /// (2.4.3's) a hold broken by a blow
     SMSG_SPELLHEALLOG = 0x150,
     SMSG_SPELLENERGIZELOG = 0x151,
     SMSG_SPELLLOGMISS = 0x24B,

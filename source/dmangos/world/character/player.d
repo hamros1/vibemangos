@@ -1283,8 +1283,12 @@ final class PlayerState : InventoryOwner
             afterStats = world.levelStats(data.race, data.classId, level);
         ServerLevelUpInfo info;
         info.level = level;
-        info.health = after.baseHealth - before.baseHealth;
-        info.powers[0] = after.baseMana - before.baseMana;
+        // (with what the level's stamina and intellect give, as the bars show)
+        info.health = after.baseHealth - before.baseHealth + cast(int) (healthBonusFromStamina(
+            afterStats.stats[Stat.stamina]) - healthBonusFromStamina(beforeStats.stats[Stat.stamina]));
+        if (after.baseMana)
+            info.powers[0] = after.baseMana - before.baseMana + cast(int) (manaBonusFromIntellect(
+                afterStats.stats[Stat.intellect]) - manaBonusFromIntellect(beforeStats.stats[Stat.intellect]));
         foreach (i; 0 .. 5)
             info.stats[i] = afterStats.stats[i] - beforeStats.stats[i];
         return info;

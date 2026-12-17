@@ -122,6 +122,19 @@ package(dmangos.world):
         return QuestState.none;
     }
 
+    /// Whether quest `id` is not in hand: never taken, or failed (its giver offers it again, without abandoning it).
+    private bool mayTake(uint id)
+    {
+        const state = questState(id);
+        return state == QuestState.none || state == QuestState.failed;
+    }
+
+    /// Whether the log has room for `quest`: its own line (it failed), or a free one.
+    private bool hasSlotFor(const ref Quest quest)
+    {
+        return questSlot(quest.id) < maxQuestLogSize || questSlot(0) < maxQuestLogSize;
+    }
+
     /// Whether this player has turned quest `id` in.
     bool questRewarded(uint id)
     {
@@ -318,10 +331,10 @@ package(dmangos.world):
     bool satisfyStatus(const ref Quest quest)
     {
         if (quest.daily)
-            return questState(quest.id) == QuestState.none && !doneToday(quest.id) && dailiesToday() < maxDailyQuests;
+            return mayTake(quest.id) && !doneToday(quest.id) && dailiesToday() < maxDailyQuests;
         if (quest.weekly)
-            return questState(quest.id) == QuestState.none && !doneThisWeek(quest.id);
-        return questState(quest.id) == QuestState.none && (quest.repeatable || !questRewarded(quest.id));
+            return mayTake(quest.id) && !doneThisWeek(quest.id);
+        return mayTake(quest.id) && (quest.repeatable || !questRewarded(quest.id));
     }
 
     /// 3.3.5a: whether weekly quest `id` was done this week (its week in its status's timer: `weeklyWeek`).
@@ -387,7 +400,7 @@ package(dmangos.world):
     /// Why `quest` may not be taken (`canTake` says it may not), as the client can say it (`invalidAlreadyOn` ...).
     uint whyNotTaken(const ref Quest quest)
     {
-        if (questState(quest.id) != QuestState.none)
+        if (!mayTake(quest.id))
             return invalidAlreadyOn;
         if (!quest.daily && !quest.weekly && !quest.repeatable && questRewarded(quest.id))
             return invalidAlreadyDone;
@@ -577,7 +590,7 @@ package(dmangos.world):
         foreach (id; giver.starts)
         {
             const quest = env.worldData.quests.quest(id);
-            if (quest is null || questState(id) != QuestState.none || !canSeeStartQuest(*quest))
+            if (quest is null || !mayTake(id) || !canSeeStartQuest(*quest))
                 continue;
             if (!satisfyStatus(*quest))
                 continue;
@@ -856,7 +869,7 @@ package(dmangos.world):
             me.deliver(questInvalid(whyNotTaken(*quest)));
             return false;
         }
-        if (questSlot(0) >= maxQuestLogSize)
+        if (!hasSlotFor(*quest))
         {
             me.deliver(questLogFull());
             return false;
@@ -913,7 +926,8 @@ package(dmangos.world):
     package(dmangos.world) void add(const ref Quest quest, long sharedDeadline = 0)
     {
         objectsStale = true;
-        const slot = questSlot(0);
+        const failedSlot = questSlot(quest.id);
+        const slot = failedSlot < maxQuestLogSize ? failedSlot : questSlot(0);
         auto q = &statusOf(quest.id);
         q.status = QuestState.incomplete;
         q.explored = false;
@@ -925,8 +939,8 @@ package(dmangos.world):
         if (quest.specialFlags & specialTimed)
             q.timer = sharedDeadline ? sharedDeadline : env.unixTime + quest.limitTime;
         setSlot(slot, quest.id, cast(uint) q.timer);
-        if (quest.srcItemId && me.state.inventory.count(quest.srcItemId) == 0)
-            me.gmActions.giveItem(quest.srcItemId, quest.srcItemCount ? quest.srcItemCount : 1, Yes.received, No.created); // "You receive"
+        if (const missing = missingSourceItems(quest))
+            me.gmActions.giveItem(quest.srcItemId, missing, Yes.received, No.created); // "You receive"
         foreach (i; 0 .. questObjectives)
             if (quest.reqItemId[i])
             {
@@ -934,6 +948,40 @@ package(dmangos.world):
                 q.itemCount[i] = have < quest.reqItemCount[i] ? have : quest.reqItemCount[i];
             }
         info!"%s: '%s' took quest %s (%s)"(me.remoteAddress, me.state.name, quest.id, quest.title);
+    }
+
+    /// How many of its starting item `quest` (just taken) still has to give: every quest in the log that begins with the
+    /// item needs its own (the four Beached Sea Creatures' bones), but of one the player may have once only, one does.
+    private uint missingSourceItems(const ref Quest quest)
+    {
+        import std.algorithm.comparison : min;
+
+        if (!quest.srcItemId)
+            return 0;
+        const own = quest.srcItemCount ? quest.srcItemCount : 1;
+        const have = me.state.inventory.count(quest.srcItemId);
+        const proto = quest.srcItemId in env.worldData.items;
+        if (have && (proto is null || proto.maxCount > 0))
+            return 0;
+        uint needed;
+        foreach (slot; 0 .. maxQuestLogSize)
+            if (const taken = env.worldData.quests.quest(me.state.values[questLogField(slot, questSlotQuest)]))
+                if (taken.srcItemId == quest.srcItemId)
+                    needed += taken.srcItemCount ? taken.srcItemCount : 1;
+        return needed > have ? min(own, needed - have) : 0;
+    }
+
+    /// Whether the player earned `item` as a quest's reward: no other quest takes it back.
+    private bool earned(uint item)
+    {
+        import std.algorithm.searching : canFind;
+
+        foreach (id, ref q; me.state.questStatus)
+            if (q.rewarded)
+                if (const done = env.worldData.quests.quest(id))
+                    if (done.rewItemId[].canFind(item) || done.rewChoiceItemId[].canFind(item))
+                        return true;
+        return false;
     }
 
     /// The quest's objectives met; the log shows it complete.
@@ -961,7 +1009,7 @@ package(dmangos.world):
         {
             auto q = (*proposed).get(id, me.state.questStatus.get(id, QuestStatus(id)));
             const previous = q;
-            if (slot < maxQuestLogSize)
+            if (slot < maxQuestLogSize && q.status != QuestState.failed)
                 q.explored = true;
             if (canComplete(id, &q))
                 q.status = QuestState.complete;
@@ -972,7 +1020,7 @@ package(dmangos.world):
         if (slot < maxQuestLogSize)
         {
             auto q = &statusOf(id);
-            if (!q.explored)
+            if (!q.explored && q.status != QuestState.failed) // (a failed quest gets no further)
             {
                 setSlotState(slot, 1, on: true);
                 me.deliver(questUpdateComplete(id));
@@ -1060,7 +1108,7 @@ package(dmangos.world):
         q.status = QuestState.incomplete;
         q.changed = true;
         const slot = questSlot(id);
-        if (slot < maxQuestLogSize)
+        if (slot < maxQuestLogSize && !q.explored) // (the event or place it asks for stays done)
             setSlotState(slot, 1, on: false);
     }
 
@@ -1377,7 +1425,7 @@ package(dmangos.world):
                 return questShareResponse(message.sharer, QuestShare.finished);
             if (!canTake(*quest))
                 return questShareResponse(message.sharer, QuestShare.cantTake);
-            if (questSlot(0) >= maxQuestLogSize)
+            if (!hasSlotFor(*quest))
                 return questShareResponse(message.sharer, QuestShare.logFull);
             if (pending.sharer)
                 return questShareResponse(message.sharer, QuestShare.busy);
@@ -1490,7 +1538,7 @@ package(dmangos.world):
         {
             // The item the quest gave to start it (`SrcItemId`) is taken back (CMaNGOS `TakeQuestSourceItem`).
             if (const quest = env.worldData.quests.quest(id))
-                if (quest.srcItemId)
+                if (quest.srcItemId && !earned(quest.srcItemId))
                 {
                     me.state.inventory.destroyCount(quest.srcItemId, quest.srcItemCount ? quest.srcItemCount : 1, true);
                     me.flushInventory();
@@ -1737,10 +1785,8 @@ package(dmangos.world):
                 const counted = have < quest.reqItemCount[i] ? have : quest.reqItemCount[i];
                 if (counted == q.itemCount[i])
                     continue;
-                if (counted > q.itemCount[i])
-                {
+                if (counted > q.itemCount[i] && quest.reqItemId[i] != boughtItem)
                     me.deliver(questUpdateAddItem(quest.reqItemId[i], counted - q.itemCount[i]));
-                }
                 q.itemCount[i] = counted;
                 q.changed = true;
                 objectsStale = true; // a chest that holds it may stop (or start) sparkling
@@ -1756,6 +1802,9 @@ package(dmangos.world):
                     }
         }
     }
+
+    /// The item being bought from a vendor, whose progress the client tells from the purchase itself (0: none).
+    package uint boughtItem;
 
     /// Whether a quest taken still asks for the item (a quest drop it may loot).
     package(dmangos.world) bool hasForItem(uint item)

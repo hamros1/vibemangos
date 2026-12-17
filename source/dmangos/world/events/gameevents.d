@@ -74,12 +74,16 @@ struct GameEvent
     string description;
     ushort linkedTo;     /// an event it belongs to: active only inside that one's windows
 
-    /// Whether the event is active at `now` (Unix time).
-    bool activeAt(long now) const pure nothrow @nogc @safe
+    /// Whether the event is active at `now` (Unix time). `clockAhead`: by how many seconds the realm's clock is further
+    /// from UTC now than it was at the event's start; one that comes by whole days keeps its hour on that clock.
+    bool activeAt(long now, long clockAhead = 0) const pure nothrow @nogc @safe
     {
         if (occurence == 0 || length == 0 || occurence < length || !(start < now && now < end))
             return false;
-        return (now - start) % (cast(long) occurence * 60) < cast(long) length * 60;
+        long since = now - start;
+        if (occurence % (24 * 60) == 0 && since + clockAhead >= 0)
+            since += clockAhead;
+        return since % (cast(long) occurence * 60) < cast(long) length * 60;
     }
 }
 
@@ -334,6 +338,13 @@ unittest
     assert(e.activeAt(1_577_880_000 + 60) && !e.activeAt(1_577_880_000 + 3 * 3600));
     assert(e.activeAt(1_577_880_000 + 86_400 + 30 * 60), "the next day too");
     assert(!e.activeAt(1_924_948_800 + 60), "not after its end");
+
+    // In summer the clock is an hour ahead: it begins at noon by the clock, an hour sooner by UTC.
+    enum long june = 1_577_880_000 + 160 * 86_400;
+    assert(e.activeAt(june - 1800, 3600) && !e.activeAt(june + 90 * 60, 3600) && !e.activeAt(june - 1800));
+    e.occurence = 90; // (one that comes every hour and a half keeps its beat)
+    e.length = 10;
+    assert(e.activeAt(june + 60, 3600) == e.activeAt(june + 60));
 }
 
 /// Easter Sunday of `year` (the anonymous Gregorian algorithm).
@@ -680,15 +691,22 @@ final class GameEvents
         return active_.keys;
     }
 
+    /// How far ahead of UTC the realm's clock is at `time` (Unix time), in seconds.
+    private static long utcOffset(long time)
+    {
+        return SysTime.fromUnixTime(time, LocalTime()).utcOffset.total!"seconds";
+    }
+
     /// Works out which are active at `now`: returns those that started and those that stopped.
     void update(long now, out ushort[] started, out ushort[] stopped)
     {
+        const here = utcOffset(now);
         foreach (id, ref e; events)
         {
-            bool on = e.activeAt(now);
+            bool on = e.activeAt(now, here - utcOffset(e.start));
             if (on && e.linkedTo)
                 if (const parent = e.linkedTo in events)
-                    on = parent.activeAt(now);
+                    on = parent.activeAt(now, here - utcOffset(parent.start));
             on = on || (id in started_) !is null;
             const was = (id in active_) !is null;
             if (on && !was)

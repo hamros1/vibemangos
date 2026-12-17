@@ -313,7 +313,7 @@ package(dmangos.world):
     void handleSetSheathed(const ClientSetSheathed request)
     {
         enum maxSheathState = 3;
-        if (request.sheathed >= maxSheathState)
+        if (request.sheathed >= maxSheathState || !me.state.alive || me.crowdControl.outOfControl)
             return;
         me.state.values.setByte!UNIT_FIELD_BYTES_2(0, cast(ubyte) request.sheathed);
         me.flushPlayerChanges();

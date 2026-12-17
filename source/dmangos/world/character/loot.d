@@ -213,7 +213,8 @@ enum LootSlotType : ubyte
     view = 1,
     master = 2,
     reqs = 3,
-    none = 4,
+    owner = 4, /// 3.3.5a: the looter's alone: no question of binding first (the client's `CGLootInfo`, LootFrame.cpp)
+    none = 0xFF,
 }
 
 /// A blocked item's slot (locked, or under a roll): 2.4.3's `LOOT_SLOT_LOCKED` is 3, 1.12's 1 (CMaNGOS-tbc and
@@ -302,6 +303,9 @@ interface Looter
 
     /// 2.4.3: whether it passes on every roll ("Pass on Loot": `CMSG_OPT_OUT_OF_LOOT`).
     bool passesOnLoot();
+
+    /// Whether it may have one more of the item (not of a unique one it has).
+    bool mayHoldMore(uint item);
 
     /// 3.3.5a: whether it may roll to disenchant the item (it disenchants, and its enchanting is high enough).
     bool mayDisenchant(uint item);
@@ -1126,7 +1130,9 @@ final class Loot
         LootShown[] shown;
         foreach (item; items)
         {
-            const type = item.slotTypeFor(player, this);
+            auto type = item.slotTypeFor(player, this);
+            if (isWotlk && rule == LootRule.notGroup && type == LootSlotType.normal)
+                type = LootSlotType.owner;
             if (type != LootSlotType.none)
                 shown ~= LootShown(item.slot, item.itemId, item.count, item.displayId, item.randomPropertyId, type,
                     item.suffixFactor);
@@ -1635,7 +1641,8 @@ final class LootRoll
             foreach (guid, ref v; votes) // 2.4.3: those who pass on all loot pass (CMaNGOS-tbc `Group::StartLootRoll`)
                 if (v.vote == RollVote.notEmittedYet)
                     if (auto local = loot.find(guid))
-                        if (local.passesOnLoot())
+                        // (3.3.5a: and those who may have no more of it: AzerothCore issue 16261's video)
+                        if (local.passesOnLoot() || (isWotlk && !local.mayHoldMore(item.itemId)))
                             v.vote = RollVote.pass;
             // Need before greed: "'Pass' is automatically selected for party members who can't use an item"
             // (WoWWiki "Loot", 2006-10): they get no roll window, only their pass (docs/FORMULAS.md "Group loot").
@@ -1795,26 +1802,35 @@ final class LootRoll
         uint notVoted;
         bool someoneNeeds;
         ubyte best;
+        uint tied; // (those with the best number so far: each as likely to win)
+        void consider(ulong guid, ubyte number)
+        {
+            if (!any || number > best)
+            {
+                winner = guid;
+                best = number;
+                tied = 1;
+                any = true;
+            }
+            else if (number == best && uniform(0, ++tied) == 0)
+                winner = guid;
+        }
+
         foreach (guid, v; votes)
             switch (v.vote)
             {
             case RollVote.need:
-                if (!someoneNeeds || !any || v.number > best)
+                if (!someoneNeeds) // (the greedy are out)
                 {
                     someoneNeeds = true;
-                    winner = guid;
-                    best = v.number;
-                    any = true;
+                    any = false;
                 }
+                consider(guid, v.number);
                 break;
             case RollVote.greed:
             case RollVote.disenchant:
-                if (!someoneNeeds && (!any || v.number > best))
-                {
-                    winner = guid;
-                    best = v.number;
-                    any = true;
-                }
+                if (!someoneNeeds)
+                    consider(guid, v.number);
                 break;
             case RollVote.notEmittedYet:
                 ++notVoted;
@@ -2020,6 +2036,11 @@ version (unittest)
         bool passesOnLoot()
         {
             return false;
+        }
+
+        bool mayHoldMore(uint item)
+        {
+            return true;
         }
 
         void lootWindow(ulong target, bool open)

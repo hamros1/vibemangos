@@ -25,6 +25,57 @@ import dmangos.world.data.database : PetRecord, PetSpellRecord;
 import dmangos.world.objects.movement : Position;
 import dmangos.clientversion : isWotlk;
 
+/// A third of the happiness bar: below one third a pet is unhappy, from two thirds happy.
+enum uint happinessLevel = 333_000;
+
+/// A hunter pet's mood, by its happiness.
+enum Happiness : ubyte { unhappy = 1, content = 2, happy = 3 }
+
+/// The mood `happiness` is.
+Happiness moodOf(uint happiness) pure nothrow @nogc @safe
+{
+    return happiness < happinessLevel ? Happiness.unhappy : happiness >= 2 * happinessLevel ? Happiness.happy
+        : Happiness.content;
+}
+
+/// The loyalty points that take a pet to the next loyalty level, and those it starts a level with (levels 1 to 6).
+immutable int[6] loyaltyToLevelUp = [5500, 11500, 17000, 23500, 31000, 39500];
+/// ditto
+immutable int[6] loyaltyAtLevelStart = [2000, 4500, 7000, 10000, 13500, 17500];
+
+/// What a hunter pet's melee damage is multiplied by: a happy pet hits a quarter harder, an unhappy one a quarter softer.
+float moodDamageFactor(uint happiness) pure nothrow @nogc @safe
+{
+    final switch (moodOf(happiness))
+    {
+    case Happiness.happy:
+        return 1.25f;
+    case Happiness.content:
+        return 1;
+    case Happiness.unhappy:
+        return 0.75f;
+    }
+}
+
+/// How much happiness food of `itemLevel` gives a pet of `petLevel` (0: too poor to eat).
+uint foodBenefit(uint petLevel, uint itemLevel) pure nothrow @nogc @safe
+{
+    if (petLevel <= itemLevel + 5)
+        return 35_000;
+    if (petLevel <= itemLevel + 10)
+        return 17_000;
+    if (petLevel <= itemLevel + 14)
+        return 8000;
+    return 0;
+}
+
+unittest
+{
+    assert(moodOf(0) == Happiness.unhappy && moodOf(333_000) == Happiness.content && moodOf(666_000) == Happiness.happy);
+    assert(moodDamageFactor(700_000) == 1.25f && moodDamageFactor(100_000) == 0.75f);
+    assert(foodBenefit(20, 18) == 35_000 && foodBenefit(30, 18) == 8000 && foodBenefit(40, 18) == 0);
+}
+
 /// What kind of pet a creature is.
 enum PetType : ubyte
 {

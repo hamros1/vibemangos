@@ -20,6 +20,7 @@ module dmangos.world.spells.spellhandlers;
 
 import std.typecons : Flag, No, Yes;
 
+import dmangos.world.character.professions : Professions;
 import dmangos.world.spells.ids;
 import dmangos.clientversion : isTbc, isWotlk;
 import dmangos.cluster.protocol : QuestLootCheck;
@@ -87,6 +88,7 @@ final class Spells
     package(dmangos.world.spells) RemoteSpells remoteSpells;
     private ScriptWorld scripting;
     package(dmangos.world.spells) ScriptRuntime scripts;
+    private Professions professions;
 
     ///
     this(Character me,
@@ -100,7 +102,7 @@ final class Spells
          PlayerDirectory players,
          RemoteSpells remoteSpells,
          ScriptWorld scripting,
-         ScriptRuntime scripts)
+         ScriptRuntime scripts, Professions professions)
     {
         this.me = me;
         this.cluster = cluster;
@@ -114,6 +116,7 @@ final class Spells
         this.remoteSpells = remoteSpells;
         this.scripting = scripting;
         this.scripts = scripts;
+        this.professions = professions;
         this.combo = new ComboPoints(me);
         this.cooldowns = new SpellCooldowns(me, this, env, &context.settleWrites);
         this.autoRepeat = new AutoRepeat(me, this);
@@ -226,14 +229,11 @@ package(dmangos.world):
             if (result == SpellCastResult.ok)
                 return;
         // The reagent the player lacks, not merely the spell's first.
-        uint missing;
+        uint missing = result == SpellCastResult.needMoreItems ? professions.tooFew : 0;
         if (info !is null && result == SpellCastResult.reagents)
-            foreach (i, reagent; info.reagents)
+            foreach_reverse (i, reagent; info.reagents)
                 if (reagent > 0 && me.state.inventory.count(reagent) < info.casting.reagentCount[i])
-                {
                     missing = reagent;
-                    break;
-                }
         const number = requestNumber == ushort.max ? castCount : cast(ubyte) requestNumber;
         me.deliver(castResultPacket(spell, result, info, number, missing));
     }

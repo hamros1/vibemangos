@@ -1054,7 +1054,7 @@ final class ClassRules
             else if (target.kind == UnitKind.creature)
                 if (const jump = env.worldData.spells.spell(deathGripJump))
                 {
-                    target.creature.ai.chargeAt(jump, me.map.unit(me.state.guid));
+                    target.creature.ai.chargeAt(jump, me.map.unit(me.state.guid), gripping: true);
                     castCustom(deathGripTaunt, target.combatGuid); // "forcing the enemy to attack the death knight"
                 }
             return true;

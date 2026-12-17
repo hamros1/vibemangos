@@ -9,6 +9,7 @@ module dmangos.world.spells.channel;
 
 import std.typecons : Flag, No, Yes;
 
+import dmangos.world.spells : spellAttrEx2CanTargetDead;
 import dmangos.world.spells.ids;
 
 /// See the module documentation.
@@ -239,7 +240,7 @@ package(dmangos.world):
         }
         if (spells.fishing.bobber && !spells.fishing.bobberLooted)
             spells.fishing.removeBobber();
-        me.rituals.closeRitualPortal(); // a ritual's portal goes with its caster's channel
+        me.rituals.ritualOver(); // a ritual's portal goes with its caster's channel
         // Tame Beast's twenty seconds are up: the beast is tamed.
         if (!cancelled && ended.id == spellTameBeast)
             me.pets.tameBeastChannelDone(target);
@@ -288,7 +289,8 @@ package(dmangos.world):
         const at = unit.position, from = me.state.position;
         const reach = namedCreatureRange(*spell, env.clientData) + me.state.fighter.combatReach
             + unit.fighter.combatReach;
-        if (!unit.alive || at.distanceSq(from) > reach * reach || !me.map.inLineOfSight(from, at))
+        const mayBeDead = (spell.attributesEx2 & spellAttrEx2CanTargetDead) != 0;
+        if ((!unit.alive && !mayBeDead) || at.distanceSq(from) > reach * reach || !me.map.inLineOfSight(from, at))
             return end(Yes.cancelled);
         const ushort peer = unit.replica is null ? 0 : unit.replica.owner;
         if (peer == namedPeer)

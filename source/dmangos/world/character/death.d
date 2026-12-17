@@ -368,6 +368,14 @@ package(dmangos.world):
         me.deliver(imported!"dmangos.protocol.death".corpseReclaimDelay(cast(uint)((ready - now) * 1000)));
     }
 
+    /// Where a ghost comes to graveyard `grave`, facing its spirit healer (patch 1.8: "all graveyards adjusted so that the
+    /// spirit faces the Spirit Healer").
+    private Position ghostArrival(const ref WorldSafeLocsEntry grave)
+    {
+        const place = grave.id in env.worldData.safeLocations;
+        return Position(grave.x, grave.y, grave.z, place is null ? 0 : place.orientation);
+    }
+
     /// The ghost goes to the nearest graveyard of the player's team; where it is if there is none.
     package(dmangos.world) void repopAtGraveyard()
     {
@@ -381,7 +389,7 @@ package(dmangos.world):
         deathTimer = 0;
         if (grave !is null)
         {
-            me.travel.commandTeleport(grave.map, Position(grave.x, grave.y, grave.z, 0));
+            me.travel.commandTeleport(grave.map, ghostArrival(*grave));
             static if (isTbc)
                 if (me.state.deathState != DeathState.alive)
                     me.deliver(deathReleaseLocation(grave.map, grave.x, grave.y,
@@ -483,7 +491,7 @@ package(dmangos.world):
         }
         spawnCorpseBones();
         if (corpseGrave !is null && corpseGrave !is ghostGrave)
-            me.travel.commandTeleport(corpseGrave.map, Position(corpseGrave.x, corpseGrave.y, corpseGrave.z, 0));
+            me.travel.commandTeleport(corpseGrave.map, ghostArrival(*corpseGrave));
     }
 
     /**
@@ -884,7 +892,7 @@ package(dmangos.world):
             // No teleport while leaving: the save puts the ghost at its graveyard.
             me.state.data.map = grave.map;
             me.instanceId_ = 0; // graveyards are outside
-            me.state.movement.position = Position(grave.x, grave.y, grave.z, 0);
+            me.state.movement.position = ghostArrival(*grave);
         }
     }
 }

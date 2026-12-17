@@ -1532,7 +1532,7 @@ package(dmangos.world):
     void handleCancelAura(const ClientCancelAura request)
     {
         if (auto aura = me.state.auras.find(request.spell))
-            if (aura.positive && !(aura.spell.attributes & spellAttrNoAuraCancel))
+            if (aura.positive && !aura.spell.isPassive && !(aura.spell.attributes & spellAttrNoAuraCancel))
             {
                 import dmangos.scripting.api : AuraCancelling, CastRefusal, EntityRef;
                 import dmangos.world.spells.classspells : ofFamily, SpellFamily;

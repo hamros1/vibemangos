@@ -668,6 +668,18 @@ struct UpdateValues
         set!UNIT_FIELD_FACTIONTEMPLATE(value);
     }
 
+    /// The emote it keeps up (`Emotes.dbc`; 0: none).
+    @property uint emoteState() const
+    {
+        return get!UNIT_NPC_EMOTESTATE;
+    }
+
+    /// ditto: `emote` from now on
+    void setEmoteState(uint emote)
+    {
+        set!UNIT_NPC_EMOTESTATE(emote);
+    }
+
     /// The unit's flags (`UnitFlags`): see `hasAnyFlag`, `addFlags` and `removeFlags` to change some.
     @property uint unitFlags() const
     {

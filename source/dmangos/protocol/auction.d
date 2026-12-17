@@ -72,7 +72,7 @@ private void writeAuctionLine(ref ByteWriter w, const ref AuctionRecord a, long 
         w.put(0u); // flags
     w.put(ulong(a.owner));
     w.put(a.startBid);
-    w.put(a.bid ? a.outBid : 0u);
+    w.put(a.outBid);
     w.put(a.buyout);
     w.put(cast(uint)((a.expireTime > now ? a.expireTime - now : 0) * 1000));
     w.put(ulong(a.bidder));
@@ -104,7 +104,7 @@ Packet bidderNotification(const ref AuctionRecord a, bool won)
     w.put(a.id);
     w.put(ulong(a.bidder));
     w.put(won ? 0u : a.bid);
-    w.put(a.outBid);
+    w.put(won ? 0u : a.outBid);
     w.put(a.itemEntry);
     w.put(a.randomPropertyId);
     return Packet(Opcode.SMSG_AUCTION_BIDDER_NOTIFICATION, w.data);
@@ -116,7 +116,7 @@ Packet ownerNotification(const ref AuctionRecord a, bool sold, float mailDelay =
     ByteWriter w;
     w.put(a.id);
     w.put(a.bid);
-    w.put(a.outBid);
+    w.put(sold ? 0u : a.outBid);
     w.put(sold ? 0UL : ulong(a.bidder));
     w.put(a.itemEntry);
     w.put(a.randomPropertyId);
@@ -228,6 +228,19 @@ struct ClientAuctionListBidderItems
     @LengthPrefix!uint uint[] outbid;
 }
 
+/// The columns a search is sorted by (the client's `CGAuctionHouse::SortTypeToName`).
+enum AuctionColumn : ubyte
+{
+    level, quality, buyoutThenBid, duration, status, name, minimumBidBuyout, seller, bid, quantity, buyout
+}
+
+/// One of the columns of a search, the first the most weighty.
+struct AuctionSort
+{
+    AuctionColumn by;
+    bool reversed;
+}
+
 /// `CMSG_AUCTION_LIST_ITEMS`: the search.
 struct ClientAuctionListItems
 {
@@ -237,4 +250,33 @@ struct ClientAuctionListItems
     ubyte levelMin, levelMax;
     uint slot, itemClass, subClass, quality; /// `uint.max`: any
     ubyte usable;
+    static if (isTbc)
+    {
+        ubyte getAll; /// 2.3.0's: the whole house at once (not given: the first page is)
+        @LengthPrefix!ubyte AuctionSort[] sort; /// 2.0's columns (`Script_QueryAuctionItems`)
+    }
+}
+
+/// A search: from 2.4.3 on, the whole house asked for at once and the columns it is sorted by stand at its end.
+static if (isTbc)
+unittest
+{
+    import dmangos.bytes : ByteWriter;
+    import dmangos.serialization : deserialize;
+
+    ByteWriter w;
+    w.put(7UL); // the auctioneer
+    w.put(50u);
+    w.putCString("Copper");
+    foreach (ubyte level; [10, 20])
+        w.put(level);
+    foreach (_; 0 .. 4)
+        w.put(uint.max);
+    foreach (ubyte field; [1, 0, 2, 8, 1, 5, 0])
+        w.put(field);
+    auto reader = ByteReader(w.data);
+    const search = deserialize!ClientAuctionListItems(reader);
+    assert(search.listFrom == 50 && search.name == "Copper" && search.levelMax == 20 && search.usable == 1);
+    assert(!search.getAll && search.sort == [AuctionSort(AuctionColumn.bid, true), AuctionSort(AuctionColumn.name, false)]);
+    assert(reader.empty);
 }
