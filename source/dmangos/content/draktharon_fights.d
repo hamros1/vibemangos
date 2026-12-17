@@ -204,12 +204,22 @@ static if (isWotlk)
             }
         }
 
+        /// Whom his minions go for: his victim; while his shield holds (none: no player may touch him, so none is on
+        /// his threat list) a player in his hall.
+        private static EntityRef foe(ref CreatureContext me)
+        {
+            if (me.victim)
+                return me.victim;
+            EntityRef[1] players;
+            return me.playersNear(75, players[]) ? players[0] : me.randomTarget();
+        }
+
         private void callMinion(ref CreatureContext me)
         {
             const type = undead[nextUndead];
             nextUndead = cast(ubyte)((nextUndead + 1) % undead.length);
             const at = shielded ? incoming : landing;
-            if (const actor = me.summon(type, at, 0, me.victim))
+            if (const actor = me.summon(type, at, 0, foe(me)))
                 minions ~= actor;
         }
 
@@ -220,7 +230,7 @@ static if (isWotlk)
             case Step.minions: callMinion(me); break;
             case Step.stairs: watchStairs(me); break;
             case Step.handler:
-                conductor = me.summon(handler, landing, 0, me.victim);
+                conductor = me.summon(handler, landing, 0, foe(me));
                 if (conductor)
                 {
                     me.sayText(26_933);

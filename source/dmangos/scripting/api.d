@@ -436,6 +436,7 @@ interface CreatureHost
     void hostWintergraspKill(EntityRef killer);
     RuleBook hostRules();
     EntityRef hostWoundedFriend(float range, uint percent);
+    EntityRef hostNearestUnit(float range, bool enemy, bool playersOnly);
     uint hostTemplateNpcFlags();
     void hostCallForHelp(float range);
     bool hostFlee();
@@ -1161,6 +1162,10 @@ struct CreatureContext
     @property RuleBook rules() { return host.hostRules(); }
     /// The creature it is friends with and fights beside, within `range`, with the least health: `percent` or less.
     EntityRef woundedFriend(float range, uint percent) { return host.hostWoundedFriend(range, percent); }
+    /// The nearest it is hostile to and may attack within `range` (players only, or creatures too), fighting yet or not.
+    EntityRef nearestEnemy(float range, bool playersOnly = false) { return host.hostNearestUnit(range, true, playersOnly); }
+    /// The nearest friendly to it within `range` (players only, or creatures too), itself left out.
+    EntityRef nearestFriend(float range, bool playersOnly = false) { return host.hostNearestUnit(range, false, playersOnly); }
     /// The NPC flags its template gives it.
     @property uint templateNpcFlags() { return host.hostTemplateNpcFlags(); }
     /// Those within `range` that would fight beside it join its fight.

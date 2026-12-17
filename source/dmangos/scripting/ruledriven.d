@@ -645,11 +645,10 @@ struct RuleRunner
         case RuleTarget.closestObject: found.add(me.objectNearby(whom[0], whom[1] ? whom[1] : 100)); break;
         case RuleTarget.playersInRange: within(me.playersNearby(whom[1], near[]), whom[0], whom[1]); break;
         case RuleTarget.playersNear: within(me.playersNearby(whom[0], near[]), 0, whom[0]); break;
-        case RuleTarget.closestPlayer, RuleTarget.closestFriend: found.add(closestPlayer(me, whom[0])); break;
-        case RuleTarget.closestEnemy:
-            const enemy = me.selectTarget(Pick.nearest);
-            found.add(enemy ? enemy : closestPlayer(me, whom[0]));
-            break;
+        case RuleTarget.closestPlayer: found.add(closestPlayer(me, whom[0])); break;
+        // (TrinityCore's: the nearest it may attack, or that is friendly to it, within the range; players only if asked)
+        case RuleTarget.closestEnemy: found.add(me.nearestEnemy(whom[0] ? whom[0] : 100, whom[1] != 0)); break;
+        case RuleTarget.closestFriend: found.add(me.nearestFriend(whom[0] ? whom[0] : 100, whom[1] != 0)); break;
         case RuleTarget.enemies: found.count = cast(ubyte) me.threatList(found.who[]); break;
         case RuleTarget.passengers:
             foreach (ubyte seat; 0 .. 8)

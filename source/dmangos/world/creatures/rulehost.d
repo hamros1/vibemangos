@@ -23,6 +23,40 @@ mixin template RuleHosting()
         return EntityRef(lowestHpFriendly(range, 99 - percent, percent: true, null, selectedChannelTarget));
     }
 
+    EntityRef hostNearestUnit(float range, bool enemy, bool playersOnly)
+    {
+        import dmangos.world.combat.relations : canAttack, isEnemy, isFriend;
+        import dmangos.world.combat.unit : UnitRef;
+
+        if (world_ is null)
+            return EntityRef.init;
+        ulong best;
+        float least = range * range;
+        void consider(UnitRef unit)
+        {
+            if (!unit || unit.combatGuid == me.guid)
+                return;
+            // (an enemy is one it is hostile to, as TrinityCore's NearestHostileUnitCheck has it: not a neutral player it
+            // merely could attack: Zaza and the other Cenarion Expedition druids in the Borean Tundra)
+            const related = enemy ? isEnemy(relating, unit.relating, me.client) && canAttack(relating, unit.relating, me.client)
+                : isFriend(relating, unit.relating, me.client);
+            const d = me.position.distanceSq(unit.position);
+            if (related && d <= least)
+            {
+                least = d;
+                best = unit.combatGuid;
+            }
+        }
+        foreach (player; world_.playersNear(me.position, range))
+            if (player.alive && !player.untouchable)
+                consider(player);
+        if (!playersOnly)
+            foreach (other; world_.creaturesNear(me.position, range))
+                if (other.alive)
+                    consider(world_.unitOf(other));
+        return EntityRef(best);
+    }
+
     uint hostTemplateNpcFlags()
     {
         return me.template_.npcFlags;

@@ -197,6 +197,8 @@ dmangos.scripting.api.CreatureContext.moveVehicleAccessory function FS7dmangos9s
 dmangos.scripting.api.CreatureContext.movementScript function FS7dmangos9scripting3api9EntityRefkZEQBjQBeQx12ActionResult creature:S7dmangos9scripting3api9EntityRef id:k
 dmangos.scripting.api.CreatureContext.movementScript function FkZv id:k
 dmangos.scripting.api.CreatureContext.moving function FNdZb
+dmangos.scripting.api.CreatureContext.nearestEnemy function FfbZS7dmangos9scripting3api9EntityRef range:f playersOnly:b=false
+dmangos.scripting.api.CreatureContext.nearestFriend function FfbZS7dmangos9scripting3api9EntityRef range:f playersOnly:b=false
 dmangos.scripting.api.CreatureContext.noThreat function FbZv on:b
 dmangos.scripting.api.CreatureContext.noticePlayers function FS7dmangos9scripting3api9EntityRefZv creature:S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.CreatureContext.npcFlags function FkZv flags:k
@@ -394,6 +396,7 @@ dmangos.scripting.api.CreatureHost.hostMoveVehicleAccessory function FS7dmangos9
 dmangos.scripting.api.CreatureHost.hostMovementScript function FkZv id:k
 dmangos.scripting.api.CreatureHost.hostMovementScriptOf function FS7dmangos9scripting3api9EntityRefkZEQBjQBeQx12ActionResult creature:S7dmangos9scripting3api9EntityRef id:k
 dmangos.scripting.api.CreatureHost.hostMoving function FZb
+dmangos.scripting.api.CreatureHost.hostNearestUnit function FfbbZS7dmangos9scripting3api9EntityRef range:f enemy:b playersOnly:b
 dmangos.scripting.api.CreatureHost.hostNoThreat function FbZv on:b
 dmangos.scripting.api.CreatureHost.hostNoticePlayers function FS7dmangos9scripting3api9EntityRefZv creature:S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.CreatureHost.hostNpcFlags function FkZv flags:k
