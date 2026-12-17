@@ -97,8 +97,8 @@ final class ZonePvp
 
         static if (isWotlk) // Wintergrasp's ranks: told of the player's kills
             if (me.honor.honorableKilled is null)
-                me.honor.honorableKilled = () { worldPvp.wintergraspKill(me); };
-        static if (halaaEnabled)
+                me.honor.honorableKilled = () { worldPvp.wintergraspKill(me); halaaHonorableKill(); };
+        static if (halaaEnabled && !isWotlk)
             if (me.honor.honorableKilled is null)
                 me.honor.honorableKilled = &halaaHonorableKill;
         if (me.state is null)
