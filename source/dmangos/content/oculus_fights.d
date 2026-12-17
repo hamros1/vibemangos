@@ -25,6 +25,13 @@ static if (isWotlk)
         SpellRule(51_110, areaSeenFromCenter: true),
     ];
 
+    immutable VoiceRule[] voiceRules = [
+        VoiceRule(drakos, aggro: [31_793], kill: [31_801, 31_802, 31_803], death: [31_804]),
+        VoiceRule(varos, aggro: [31_813], death: [31_819]),
+        VoiceRule(urom, kill: [31_831, 31_832, 31_833], death: [31_834]),
+        VoiceRule(eregos, aggro: [31_873], kill: [31_878, 31_879, 31_880], death: [31_881]),
+    ];
+
     @creature("npc_wrath_drakos_the_interrogator")
     struct Drakos
     {
@@ -42,8 +49,16 @@ static if (isWotlk)
         {
             final switch (step)
             {
-            case Step.stomp: me.castSelf(50_774); break;
-            case Step.pull: me.castSelf(51_336); break;
+            case Step.stomp:
+                if (me.random(2))
+                    me.sayOneOf(31_794, 31_795, 31_796);
+                me.castSelf(50_774);
+                break;
+            case Step.pull:
+                me.sayOneOf(31_797, 31_798, 31_799, 31_800);
+                me.sayText(27_550); // "%s begins to cast Magic Pull!"
+                me.castSelf(51_336);
+                break;
             case Step.balls:
                 foreach (i; 0 .. 3)
                 {
@@ -104,6 +119,8 @@ static if (isWotlk)
             case Step.warn:
                 facing += 1.5707963f;
                 me.faceAngle(facing);
+                me.sayText(31_814);
+                me.sayText(33_077); // "%s calls an Azure Ring Captain!"
                 warnPlayers(me);
                 steps.after(Step.energize, 3.seconds);
                 break;
@@ -171,7 +188,8 @@ static if (isWotlk)
 
         private void makeWave(ref CreatureContext me)
         {
-            enum uint[3] spells = [50_476, 50_495, 50_496];
+            enum uint[3] spells = [50_476, 50_495, 50_496], taunts = [27_411, 27_413, 27_414];
+            me.sayText(taunts[nextWave]);
             const landing = me.location;
             me.melee(on: false);
             me.combatMovement(on: false);
@@ -206,6 +224,7 @@ static if (isWotlk)
         private void startFight(ref CreatureContext me)
         {
             fighting = true;
+            me.sayText(27_412);
             me.unitFlags(UnitFlag.immuneToPlayer | UnitFlag.immuneToNpc, set: false);
             me.melee(on: true);
             me.combatMovement(on: true);
@@ -247,6 +266,8 @@ static if (isWotlk)
                 me.melee(on: false);
                 me.combatMovement(on: false);
                 me.teleport(focus);
+                me.sayText(27_903); // "%s begins to cast Empowered Arcane Explosion!"
+                me.sayOneOf(31_829, 31_830);
                 steps.after(Step.blast, 2.seconds);
                 break;
             case Step.blast:
@@ -317,6 +338,7 @@ static if (isWotlk)
             me.melee(on: false);
             me.unitFlags(UnitFlag.immuneToPlayer | UnitFlag.immuneToNpc);
             me.castSelf(51_162, triggered: true);
+            me.sayOneOf(31_875, 31_876, 31_877);
             steps.after(Step.anomalies, 1.seconds);
             steps.after(Step.returnToFlight, 18.seconds);
         }
@@ -354,7 +376,10 @@ static if (isWotlk)
                     me.castSpell(50_804, target);
                 break;
             case Step.volley: me.castSelf(51_153); break;
-            case Step.rage: me.castSelf(51_170); break;
+            case Step.rage:
+                me.sayText(31_874);
+                me.castSelf(51_170);
+                break;
             case Step.anomalies: summonAnomalies(me); break;
             case Step.returnToFlight:
                 shifted = false;

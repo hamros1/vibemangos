@@ -6,7 +6,7 @@ import dmangos.scripting;
 
 static if (isWotlk)
 {
-    import dmangos.content.trialofcrusader : trialMode, trialTeam, trialState, championWon;
+    import dmangos.content.trialofcrusader : championKilled, championWon, trialMode, trialState, trialTeam;
 
     private enum uint controllerEntry = 34_781;
     private enum uint felhunter = 35_465, cat = 35_610;
@@ -229,6 +229,12 @@ static if (isWotlk)
             case Step.trinket: me.castSelf(65_547, triggered: true); break;
             case Step.frenzy: me.castSelf(row.alliance == me.self.entry ? heroism : bloodlust); break;
             }
+        }
+
+        void on(ref CreatureContext me, const ref KilledUnit e)
+        {
+            if (e.victim.isPlayer)
+                me.signalDungeon(championKilled);
         }
 
         void on(ref CreatureContext me, const ref Damaged e)

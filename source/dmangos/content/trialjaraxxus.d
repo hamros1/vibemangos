@@ -44,7 +44,7 @@ static if (isWotlk)
             steps.after(Step.lightning, 11.seconds);
             steps.after(Step.incinerate, 19.seconds);
             steps.after(Step.legion, 25.seconds);
-            steps.every(Step.power, 37.seconds, 40.seconds);
+            steps.every(Step.power, (13 + me.random(14)).seconds, 47.seconds);
             steps.every(Step.portal, 20.seconds, 120.seconds);
             steps.every(Step.eruption, 80.seconds, 120.seconds);
             steps.after(Step.berserk, 600.seconds);
@@ -61,26 +61,45 @@ static if (isWotlk)
                 steps.after(step, castAtRaider(me, lightning[mode]) ? 12.seconds : retry);
                 break;
             case Step.incinerate:
-                steps.after(step, castAtRaider(me, incinerate[mode]) ? 22.seconds : retry);
+                // "$n has Incinerate Flesh! Heal $g him:her;!" and "FLESH FROM BONE!"
+                const burnt = castAtRaider(me, incinerate[mode], 35_195);
+                if (burnt)
+                    me.sayText(35_735);
+                steps.after(step, burnt ? 22.seconds : retry);
                 break;
-            case Step.legion:
-                steps.after(step, castAtRaider(me, legion[mode]) ? 27.seconds : retry);
+            case Step.legion: // "$n has Legion Flames!"
+                steps.after(step, castAtRaider(me, legion[mode], 35_194) ? 27.seconds : retry);
                 break;
             case Step.power:
                 foreach (_; 0 .. ((mode & 1) ? 10 : 5))
                     me.castSelf(power[mode], triggered: true);
                 break;
-            case Step.portal: openGate(me, portal); break;
-            case Step.eruption: openGate(me, volcano); break;
-            case Step.berserk: me.castSelf(47_008, triggered: true); break;
+            case Step.portal:
+                me.sayText(35_190); // "%s creates a Nether Portal!"
+                me.sayText(35_736); // "Come forth, sister! Your master calls!"
+                openGate(me, portal);
+                break;
+            case Step.eruption:
+                me.sayText(35_191); // "%s creates an Infernal Volcano!"
+                me.sayText(35_737); // "IN-FER-NO!"
+                openGate(me, volcano);
+                break;
+            case Step.berserk:
+                me.sayText(34_057); // "%s goes into a berserker rage!"
+                me.castSelf(47_008, triggered: true);
+                break;
             }
         }
 
-        private bool castAtRaider(ref CreatureContext me, uint spell)
+        private bool castAtRaider(ref CreatureContext me, uint spell, uint warning = 0)
         {
             const ranged = me.selectTarget(Pick.random, PickFilter.player | PickFilter.notVictim);
             const player = ranged ? ranged : me.victim;
-            return player && me.castSpell(spell, player) == ActionResult.ok;
+            if (!player || me.castSpell(spell, player) != ActionResult.ok)
+                return false;
+            if (warning)
+                me.sayText(warning, player);
+            return true;
         }
 
         private void openGate(ref CreatureContext me, uint entry)
@@ -229,10 +248,28 @@ static if (isWotlk)
                 if (const victim = me.selectTarget(Pick.random, PickFilter.player))
                     me.castSpell(66_316, victim);
                 break;
-            case Step.kiss:
-                if (const victim = me.selectTarget(Pick.random, PickFilter.player | PickFilter.manaUser))
-                    me.castSpell(kisses[me.askDungeon(trialMode) & 3], victim, triggered: true);
-                break;
+            case Step.kiss: kiss(me); break;
+            }
+        }
+
+        /// Two casters at a time with ten raiders, five with twenty-five.
+        private void kiss(ref CreatureContext me)
+        {
+            const mode = me.askDungeon(trialMode) & 3;
+            EntityRef[25] nearby;
+            auto count = me.playersNear(100, nearby[]);
+            for (size_t i; i < count;)
+                if (me.power(nearby[i], Power.mana) > 0)
+                    ++i;
+                else
+                    nearby[i] = nearby[--count];
+            foreach (_; 0 .. (mode & 1) ? 5 : 2)
+            {
+                if (!count)
+                    return;
+                const index = me.random(cast(uint)count);
+                me.castSpell(kisses[mode], nearby[index], triggered: true);
+                nearby[index] = nearby[--count];
             }
         }
 

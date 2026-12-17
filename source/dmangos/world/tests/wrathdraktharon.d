@@ -29,6 +29,7 @@ static if (isWotlk)
         auto party = new Scene(keep, spawnOf(keep, trollgore), [classPaladin, classPriest, classMage],
             80, dungeonDifficulty: difficulty);
         auto eater = pull(party, trollgore);
+        party.fallTo(eater, 2);
         assert(party.runUntil(() => party.cast_(49_380, eater.guid) && eater.auras.find(difficulty ? 59_805 : 49_381),
             15.seconds), party.seen());
         party.kill(eater);
@@ -50,6 +51,9 @@ static if (isWotlk)
 
         auto raptor = pull(party, dred);
         assert(party.runUntil(() => party.cast_(59_416, raptor.guid), 17.seconds), party.seen());
+        assert(party.runUntil(() => party.cast_(48_920, raptor.guid), 24.seconds), party.seen());
+        assert(party.cast_(48_878, raptor.guid) && party.cast_(48_873, raptor.guid),
+            "King Dred bit before both his slashes");
         party.kill(raptor);
         waitMask(party, 7);
 

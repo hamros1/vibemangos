@@ -26,6 +26,13 @@ static if (isWotlk)
     private enum uint flux = 62_239, changeFlux = 62_262, solarFlare = 62_240, photosynthesis = 62_209;
     private enum uint[2] rootsSummon = [65_158, 65_160];
 
+    immutable VoiceRule[] voiceRules = [
+        VoiceRule(freyaEntry, kill: [34_106, 34_107]),
+        VoiceRule(elders[0], aggro: [34_115], kill: [34_118, 34_119], death: [34_121]),
+        VoiceRule(elders[1], aggro: [34_129], kill: [34_130], death: [34_132]),
+        VoiceRule(elders[2], aggro: [34_123], kill: [34_124, 34_125], death: [34_126]),
+    ];
+
     immutable SpellRule[] spellRules = [
         SpellRule(sunlight[0], explicitTargetEffects: 1), SpellRule(sunlight[1], explicitTargetEffects: 1),
         SpellRule(tremor[0], pulsesOnCreature: true), SpellRule(tremor[1], pulsesOnCreature: true),
@@ -51,6 +58,7 @@ static if (isWotlk)
         Elementals[] packs;
         ubyte mode, elderMask, waveNumber;
         ubyte[3] order;
+        size_t waveStart; // the first of `adds` that came with the last wave
         uint doses;
         bool finished;
 
@@ -73,6 +81,7 @@ static if (isWotlk)
                 if (elderMask & (1u << i))
                     me.castSelf(spell, triggered: true);
             drainElders(me, lent: true);
+            me.sayText(elderMask ? 33_520 : 33_303); // "Elders grant me your strength!" or "The Conservatory must be protected!"
             chooseOrder(me);
             me.zoneCombat();
             steps.every(Step.wave, 10.seconds, 60.seconds);
@@ -124,18 +133,21 @@ static if (isWotlk)
 
         private void nextWave(ref CreatureContext me)
         {
-            if (waveNumber == 3)
-                chooseOrder(me);
+            waveStart = adds.length;
+            me.sayText(33_427); // "Allies of Nature have appeared!"
             final switch (cast(Wave)order[waveNumber % 3])
             {
             case Wave.lashers:
+                me.sayText(33_518); // "The swarm of the elements shall overtake you!"
                 foreach (i; 0 .. 10)
                     bringAdd(me, lasher, nearby(me, 12));
                 break;
             case Wave.conservator:
+                me.sayText(33_517); // "Eonar, your servant requires aid!"
                 bringAdd(me, conservator, nearby(me, 12));
                 break;
             case Wave.trio:
+                me.sayText(33_519); // "Children, assist me!"
                 auto pack = Elementals(at: nearby(me, 12));
                 foreach (i, entry; trio)
                 {
@@ -187,7 +199,25 @@ static if (isWotlk)
             }
             if (e.id != addKilled || !adds.canFind(e.from))
                 return;
-            switch (e.from.entry)
+            countDeath(me, e.from);
+            if (steps.pending(Step.wave) && waveDead(me, e.from))
+                steps.every(Step.wave, 5.seconds, 60.seconds); // (her next allies do not wait out the minute)
+        }
+
+        /// Whether all her last allies are dead, `fallen` the one who just died.
+        private bool waveDead(ref CreatureContext me, EntityRef fallen)
+        {
+            if (!waveNumber)
+                return false;
+            foreach (add; adds[waveStart .. $])
+                if (add != fallen && add.entry != tree && me.alive(add))
+                    return false;
+            return true;
+        }
+
+        private void countDeath(ref CreatureContext me, EntityRef fallen)
+        {
+            switch (fallen.entry)
             {
             case lasher: removeDoses(me, 0, 2); return;
             case conservator: removeDoses(me, 1, 25); return;
@@ -195,7 +225,7 @@ static if (isWotlk)
             }
             foreach (wave, ref pack; packs)
                 foreach (i, add; pack.members)
-                    if (add == e.from && !(pack.deadMask & (1u << i)))
+                    if (add == fallen && !(pack.deadMask & (1u << i)))
                     {
                         if (!pack.deadMask)
                             steps.after(wave == 0 ? Step.firstTrio : Step.secondTrio, 12.seconds);
@@ -233,6 +263,7 @@ static if (isWotlk)
             {
             case Step.wave: nextWave(me); break;
             case Step.gift:
+                me.sayText(33_370); // "A Lifebinder's Gift begins to grow!"
                 if (const gift = me.summon(tree, nearby(me, 20), 16_000))
                     adds ~= gift;
                 break;
@@ -246,17 +277,33 @@ static if (isWotlk)
                     if (me.locationOf(player, at))
                         me.summon(sunBeam, at, 10_000);
                 break;
-            case Step.tremor: me.castSelf(tremor[mode]); break;
+            case Step.tremor:
+                me.sayText(33_312); // "Freya begins to cast Ground Tremor!"
+                me.castSelf(tremor[mode]);
+                break;
             case Step.roots:
-                if (const player = me.selectTarget(Pick.random, PickFilter.player))
-                    me.castAs(player, roots[mode], player, triggered: true);
+                me.sayText(33_991); // "Freya casts Strengthened Iron Roots!"
+                EntityRef[25] near;
+                auto count = me.playersNear(75, near[]);
+                foreach (_; 0 .. (mode ? 3 : 1))
+                {
+                    if (!count)
+                        break;
+                    const pick = me.random(cast(uint) count);
+                    me.castAs(near[pick], roots[mode], near[pick], triggered: true);
+                    near[pick] = near[--count];
+                }
                 break;
             case Step.bombs: placeBombs(me); break;
             case Step.firstTrio: restoreTrio(me, 0); break;
             case Step.secondTrio: restoreTrio(me, 1); break;
-            case Step.berserk: me.castSelf(47_008, triggered: true); break;
+            case Step.berserk:
+                me.sayText(33_605); // "You have strayed too far. Wasted too much time!"
+                me.castSelf(47_008, triggered: true);
+                break;
             case Step.victory:
                 clearWave(me);
+                me.sayText(33_524); // "His hold on me dissipates. I can see clearly once more. Thank you, heroes."
                 me.signalDungeon(freyaHard, elderMask);
                 me.signalDungeon(freyaState, EncounterState.done);
                 me.unitFlags(UnitFlag.immuneToPlayer | UnitFlag.immuneToNpc);
@@ -303,6 +350,7 @@ static if (isWotlk)
                 me.despawn(add);
             adds = null;
             packs = null;
+            waveStart = 0;
         }
     }
 

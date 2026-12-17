@@ -443,6 +443,17 @@ struct ShadeOfTheHorseman
     }
 }
 
+/// The Horseman's Conflagration: its tick is a share of the burning one's health, its value in hundredths.
+@spell("spell_headless_horseman_conflagration") @spellIds(42_380)
+struct HorsemanConflagration
+{
+    void on(ref SpellContext s, const ref AuraTicked e)
+    {
+        if (e.effect == 0)
+            s.setAmount(cast(int) (ulong(s.maxHealth(e.target)) * e.amount / 100));
+    }
+}
+
 /// A Headless Horseman fire (see the module's comment). It cannot die.
 @creature("npc_headless_horseman_fire")
 struct HorsemanFire

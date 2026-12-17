@@ -374,7 +374,7 @@ struct Onyxia
             static if (isWotlk)
             {
                 whelpsPerWave = (me.askDungeon(raidSize) & 1) ? 40 : 20;
-                steps.every(Step.summonLairGuard, 15.seconds, 30.seconds);
+                steps.every(Step.summonLairGuard, 46.seconds, 46.seconds);
             }
             me.moveNow(spots[north].at, pointInitNorth);
             me.signalDungeon(OnyxiaData.onyxia, OnyxiaData.liftoff);

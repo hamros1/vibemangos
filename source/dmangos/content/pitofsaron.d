@@ -12,7 +12,8 @@ static if (isWotlk)
     package enum Tag ruleRimefang = tag!"pit_of_saron.rimefang", markRimefang = tag!"pit_of_saron.rimefang_mark";
     package enum Tag readyTyrannus = tag!"pit_of_saron.ready_tyrannus";
     private enum uint iceWall = 201_885, portcullis = 201_848, rock = 196_485, icicle = 36_847;
-    private enum uint jaina = 36_993, sylvanas = 36_990, martin = 37_591, gorkun = 37_592;
+    package enum uint jaina = 36_993, sylvanas = 36_990;
+    private enum uint martin = 37_591, gorkun = 37_592;
     private enum Tag enterTunnel = tag!"pit_of_saron.enter_tunnel", leaveTunnel = tag!"pit_of_saron.leave_tunnel";
     private enum Tag platformReached = tag!"pit_of_saron.platform", quarryProgress = tag!"pit_of_saron.progress";
     private enum Tag rescuers = tag!"pit_of_saron.rescuers", cavernState = tag!"pit_of_saron.cavern";
@@ -23,13 +24,20 @@ static if (isWotlk)
     private immutable Location prisoners = Location(631.14, 111.81, 510.58, 2.60);
     private immutable Location exit = Location(1100.46, 247.40, 628.01, 2.38);
 
+    package enum Tag krickSlain = tag!"pit_of_saron.krick_slain", tauntPlayers = tag!"pit_of_saron.taunt";
+
+    immutable VoiceRule[] voiceRules = [
+        VoiceRule(garfrost, aggro: [37_218], kill: [37_219, 37_220], death: [37_221]),
+        VoiceRule(tyrannus, aggro: [38_718], kill: [38_715, 38_716], death: [38_714]),
+    ];
+
     @instance("wrath_pit_of_saron")
     struct PitOfSaron
     {
-        enum Step : ubyte { collapse, arrive, ambush }
+        enum Step : ubyte { collapse, taunt, arrive, dismissal, verdict, ambush }
         ubyte defeated, team;
         @transient EntityRef frozenGate, reflectionGate, giant, dragon, airborne, scourgelord;
-        @transient EntityRef entryLeader, localForeman;
+        @transient EntityRef entryLeader, localForeman, witness;
         @transient EntityRef[] stones;
         @transient bool collapsing, reached, greeted, concluded;
         @transient Schedule!Step sequence;
@@ -164,11 +172,20 @@ static if (isWotlk)
                             stones ~= thrown;
                 }
             }
+            if (e.from.entry == krick)
+            {
+                if (e.id == tauntPlayers && airborne)
+                    copy.sayText(airborne, 36_852); // "Worthless gnat! Death is all that awaits you!"
+                else if (e.id == krickSlain)
+                    sequence.after(Step.dismissal, 3.seconds);
+            }
             if ((defeated & 3) != 3 || (defeated & 4))
                 return;
             if (e.id == enterTunnel && !collapsing)
             {
                 collapsing = true;
+                if (airborne)
+                    copy.sayText(airborne, 36_714); // "Rimefang, trap them within the tunnel! BURY THEM ALIVE!"
                 sequence.every(Step.collapse, 1.seconds, 3.seconds);
             }
             else if (e.id == leaveTunnel)
@@ -182,7 +199,10 @@ static if (isWotlk)
                 copy.loadCell(landing);
                 if (dragon)
                     copy.signal(dragon, ruleRimefang, 1);
-                sequence.after(Step.arrive, 3.seconds);
+                if (airborne) // "Alas, brave, brave adventurers, your meddling has reached its end. ..."
+                    copy.sayText(airborne, 37_233);
+                sequence.after(Step.taunt, 22.seconds);
+                sequence.after(Step.arrive, 34.seconds);
             }
             else if (e.id == markRimefang && e.from == scourgelord && dragon)
                 copy.signal(dragon, markRimefang, e.value);
@@ -238,8 +258,29 @@ static if (isWotlk)
             final switch (step)
             {
             case Step.collapse: collapse(copy); break;
+            case Step.taunt:
+                if (airborne) // "Ha, such an amusing gesture from the rabble. ..."
+                    copy.sayText(airborne, 37_234);
+                break;
             case Step.arrive: arrive(copy); break;
+            case Step.dismissal:
+                if (airborne) // "Do not think that I shall permit you entry into my master's sanctum so easily. ..."
+                    copy.sayText(airborne, 36_853);
+                sequence.after(Step.verdict, 2.seconds);
+                break;
+            case Step.verdict:
+                if (witness)
+                {
+                    // "A fitting end for a traitor. ..." or "What a cruel end. Come, heroes. ..."
+                    copy.sayText(witness, team == 2 ? 36_847 : 36_855);
+                    copy.despawn(witness, 8000);
+                }
+                witness = EntityRef.init;
+                sequence.after(Step.ambush, 6.seconds);
+                break;
             case Step.ambush:
+                if (airborne) // "Your pursuit shall be in vain, intruders, ..."
+                    copy.sayText(airborne, 36_708);
                 if (const player = copy.anyPlayer())
                 {
                     Location at;
@@ -265,11 +306,18 @@ static if (isWotlk)
                 defeated |= 1;
                 copy.completeEncounter(0);
                 clearCover(copy);
+                if (airborne)
+                    copy.sayText(airborne, 36_765); // "Another shall take his place. You waste your time."
                 break;
             case ick:
                 defeated |= 2;
                 copy.completeEncounter(1);
-                sequence.after(Step.ambush, 14.seconds);
+                Location beside;
+                if (copy.locationOf(e.creature, beside))
+                {
+                    beside.x += 5;
+                    witness = copy.summon(team == 2 ? sylvanas : jaina, beside, 90_000);
+                }
                 break;
             case tyrannus:
                 if (e.creature != scourgelord)

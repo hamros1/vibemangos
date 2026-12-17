@@ -62,7 +62,7 @@ static if (isWotlk)
         party.moveHeroes(spawnOf(culling, bridge));
         party.run(400.msecs);
         party.gossip(party.the(bridge), [0]);
-        assert(party.runUntil(() => party.ask(stage) == 3, 12.seconds), party.savedData());
+        assert(party.runUntil(() => party.ask(stage) == 3, 125.seconds), party.savedData());
         useArthas(party, Position(2047.95, 1287.60, 142.86));
         if (difficulty)
         {
@@ -79,11 +79,12 @@ static if (isWotlk)
         {
             const at = streets[(i + (i >= 5 ? 2 : 0)) % streets.length];
             party.moveHeroes(at);
-            assert(party.runUntil(() => party.ask(wave) == i + 1, 18.seconds), party.savedData());
+            assert(party.runUntil(() => party.ask(wave) == i + 1, (i ? 18 : 70).seconds), party.savedData());
             if (i == 4 || i == 9)
             {
                 auto boss = party.the(i == 4 ? meathook : salramm);
                 party.engage(boss);
+                party.fallTo(boss, 2);
                 assert(party.runUntil(() => party.cast_(i == 4 ? 52_696 : 57_725, boss.guid), 11.seconds), party.seen());
                 party.kill(boss);
             }

@@ -27,6 +27,12 @@ static if (isWotlk)
     private enum uint meltdown = 61_889;
     private enum uint[2] lightningBlast = [62_054, 63_491];
 
+    immutable VoiceRule[] voiceRules = [
+        VoiceRule(assemblyMembers[0], aggro: [34_321], kill: [34_322, 34_323]),
+        VoiceRule(assemblyMembers[1], aggro: [34_328], kill: [34_329, 34_330]),
+        VoiceRule(assemblyMembers[2], aggro: [34_314], kill: [34_315, 34_316]),
+    ];
+
     immutable SpellRule[] spellRules = [
         SpellRule(supercharge, explicitTargetEffects: 0b111),
         SpellRule(lightningWhirl[0], pulsesOnCreature: true), SpellRule(lightningWhirl[1], pulsesOnCreature: true),
@@ -143,7 +149,7 @@ static if (isWotlk)
 
     private mixin template CouncilMember(size_t index)
     {
-        enum Step : ubyte { primary, secondary, third, tendrilsEnd, berserk }
+        enum Step : ubyte { primary, secondary, third, tendrilsEnd, berserk, overloadEnd }
         Schedule!Step steps;
         EntityRef[] summons;
         ubyte empowered, mode;
@@ -167,7 +173,7 @@ static if (isWotlk)
         {
             static if (index == 0)
                 me.castSelf(highVoltage, triggered: true);
-            steps.after(Step.primary, 4.seconds);
+            steps.after(Step.primary, index == 1 ? between(me, 16_000, 18_000) : 4.seconds);
             static if (index != 0)
                 steps.after(Step.secondary, 11.seconds);
         }
@@ -200,6 +206,7 @@ static if (isWotlk)
         {
             if (step == Step.berserk)
             {
+                me.sayText(34_335); // "This meeting of the Assembly of Iron is adjourned!"
                 me.castSelf(berserk, triggered: true);
                 return;
             }
@@ -230,6 +237,7 @@ static if (isWotlk)
                 steps.after(step, 20.seconds);
                 break;
             case Step.third:
+                me.sayText(34_324); // "You seek the secrets of Ulduar? Then take them!"
                 me.castSpell(overwhelmingPower[mode], me.victim, triggered: true);
                 steps.after(step, mode ? 35.seconds : 60.seconds);
                 break;
@@ -243,9 +251,8 @@ static if (isWotlk)
             switch (step)
             {
             case Step.primary:
-                if (const target = me.selectTarget(Pick.random, PickFilter.player))
-                    dropRune(me, powerRune, target, 45_000);
-                steps.after(step, 26.seconds);
+                dropRune(me, powerRune, comrade(me), 37_000);
+                steps.after(step, between(me, 32_000, 40_000));
                 break;
             case Step.secondary:
                 me.castSelf(shieldOfRunes);
@@ -254,6 +261,7 @@ static if (isWotlk)
             case Step.third:
                 if (const target = me.selectTarget(Pick.random, PickFilter.player | PickFilter.notVictim))
                 {
+                    me.sayText(empowered == 1 ? 34_331 : 34_332); // "Decipher this!" or "Face the lightning's surge!"
                     if (empowered == 1)
                         me.castSpell(runeOfDeath[mode], target);
                     else
@@ -264,6 +272,20 @@ static if (isWotlk)
             default:
                 break;
             }
+        }
+
+        /// One of the council still standing, himself among them.
+        private EntityRef comrade(ref CreatureContext me)
+        {
+            EntityRef[3] standing;
+            size_t count;
+            foreach (entry; assemblyMembers)
+            {
+                const member = entry == me.self.entry ? me.self : me.creatureNearby(entry, 100);
+                if (me.alive(member))
+                    standing[count++] = member;
+            }
+            return count ? standing[me.random(cast(uint) count)] : me.self;
         }
 
         private void dropRune(ref CreatureContext me, uint entry, EntityRef target, uint ms)
@@ -283,9 +305,17 @@ static if (isWotlk)
                 steps.after(step, between(me, 3000, 6000));
                 break;
             case Step.secondary:
+                me.sayText(34_004); // "%s begins to Overload!"
+                me.sayText(33_962); // "Stand still and stare into the light!"
                 me.castSelf(overload[mode]);
+                if (me.askDungeon(assemblySurvivors) > 1)
+                {
+                    me.deathPrevention(on: true); // (while it gathers, and another of them lives)
+                    steps.after(Step.overloadEnd, 500.msecs);
+                }
                 steps.after(step, 34.seconds);
                 break;
+            case Step.overloadEnd: me.deathPrevention(on: false); break;
             case Step.third:
                 if (empowered == 1)
                 {
@@ -314,6 +344,7 @@ static if (isWotlk)
         private void startTendrils(ref CreatureContext me)
         {
             flying = true;
+            me.sayText(34_317); // "Let the storm clouds rise and rain down death from above!"
             me.flying(on: true);
             me.melee(on: false);
             me.tauntImmunity(on: true);
@@ -333,7 +364,11 @@ static if (isWotlk)
 
         void on(ref CreatureContext me, const ref Died e)
         {
-            if (me.askDungeon(assemblySurvivors) > 1)
+            // What each says with others to carry on, and as the last of the three.
+            enum uint[2][3] farewells = [[34_325, 34_326], [34_333, 34_334], [34_318, 34_319]];
+            const last = me.askDungeon(assemblySurvivors) <= 1;
+            me.sayText(farewells[index][last]);
+            if (!last)
                 me.suppressBodyLoot();
             reset(me);
             me.signalDungeon(assemblyFallen);
@@ -345,6 +380,7 @@ static if (isWotlk)
             foreach (rune; summons)
                 me.despawn(rune);
             summons = null;
+            me.deathPrevention(on: false);
             empowered = 0;
             if (flying)
             {

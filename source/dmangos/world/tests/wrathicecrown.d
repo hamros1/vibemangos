@@ -11,6 +11,8 @@ static if (isWotlk)
     import dmangos.world.combat.relations : canAttack;
     import dmangos.world.tests.realscriptkit_raids : Scene, classMage, classWarrior, realData, spawnOf;
     import dmangos.world.tests.realspelltests : haveRealData;
+    import std.algorithm.comparison : min;
+    import std.conv : text;
 
     private enum uint citadel = 631, marrowgar = 36_612, coldflame = 36_672, boneStorm = 69_076, impaled = 69_065;
     private enum uint entrance = 201_857, passageWest = 201_910, passageEast = 201_911;
@@ -68,7 +70,19 @@ static if (isWotlk)
             assert(raid.runUntil(() => !impaledPlayers(raid), 2.seconds), "a destroyed spike still holds its player");
 
             if (mode == 3)
+            {
                 assert(raid.runUntil(() => raid.cast_(boneStorm, boss.guid), 40.seconds), raid.seen());
+                auto corner = spawnOf(citadel, marrowgar);
+                corner.x += 30;
+                raid.placeHero(4, corner);
+                raid.placeHero(5, corner);
+                foreach (i; 0 .. 4)
+                    raid.placeHero(i, boss.position);
+                assert(raid.runUntil(() => min(Scene.distance(boss.position, raid.hero(4).position),
+                    Scene.distance(boss.position, raid.hero(5).position)) < 5, 14.seconds),
+                    text("Marrowgar's storm did not go for one of the two farthest: he is at ", boss.position,
+                        ", they at ", raid.hero(4).position, " and ", raid.hero(5).position, ". ", raid.seen()));
+            }
             raid.kill(boss);
             raid.run(800.msecs);
             assert(raid.ask(tag!"icecrown.marrowgar") == EncounterState.done);

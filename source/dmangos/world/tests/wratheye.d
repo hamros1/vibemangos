@@ -52,6 +52,8 @@ static if (isWotlk)
         const whirlwind = raid.map.creatureAt(driver.state.movement.transportGuid);
         assert(whirlwind !is null && whirlwind.spawn.entry == vortex);
         assert(raid.runUntil(() => !driver.state.movement.transportGuid, 13.seconds), "Vortex kept its passengers");
+        raid.moveHeroes(boss.position); // (he speaks to those in earshot)
+        raid.fallTo(boss, 3, [31_767, 31_768, 31_769]);
         raid.moveHeroes(center);
         raid.hurtTo(boss, 49);
         const lords = mode ? 4 : 2, scions = mode ? 8 : 4;

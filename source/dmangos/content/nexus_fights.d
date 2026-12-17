@@ -21,6 +21,13 @@ static if (isWotlk)
         SpellRule(48_094, effectChances: [0, 0, 0]),
     ];
 
+    immutable VoiceRule[] voiceRules = [
+        VoiceRule(26_731, aggro: [29_593], kill: [29_597], death: [29_598]), // Grand Magus Telestra
+        VoiceRule(anomalus, aggro: [29_599], death: [29_604]),
+        VoiceRule(26_794, aggro: [29_605], kill: [29_607], death: [29_608]), // Ormorok the Tree-Shaper
+        VoiceRule(26_723, aggro: [26_176], kill: [29_620], death: [29_621]), // Keristrasza
+    ];
+
     @creature("npc_wrath_grand_magus_telestra")
     struct Telestra
     {
@@ -56,6 +63,7 @@ static if (isWotlk)
 
         private void divide(ref CreatureContext me)
         {
+            me.sayOneOf(29_594, 29_595);
             nextHealth = nextHealth == 75 ? 25 : 0;
             steps.clear();
             me.interrupt();
@@ -87,6 +95,7 @@ static if (isWotlk)
             me.melee(on: true);
             me.combatMovement(on: true);
             me.castSelf(47_714, triggered: true);
+            me.sayText(29_596);
             me.zoneCombat();
             split = false;
             rotations();
@@ -172,7 +181,7 @@ static if (isWotlk)
         Schedule!Step steps;
         EntityRef[] tears;
         EntityRef charged;
-        bool opened;
+        bool chargeNext = true;
 
         void on(ref CreatureContext me, const ref EnteredCombat e)
         {
@@ -191,21 +200,23 @@ static if (isWotlk)
             if (tear)
             {
                 tears ~= tear;
+                me.sayText(29_601);
+                me.sayText(27_362); // "%s opens a Chaotic Rift!"
                 if (const target = me.selectTarget(Pick.random, PickFilter.player))
                     me.attack(tear, target);
             }
             return tear;
         }
 
-        void on(ref CreatureContext me, const ref Damaged e)
+        /// Below half his health every second rift, the first among them, is one he feeds from behind a shield.
+        private void openCharged(ref CreatureContext me)
         {
-            if (opened || !e.after || e.after > 50)
-                return;
-            opened = true;
             charged = openRift(me);
             if (!charged)
                 return;
             me.castSelf(shield, triggered: true);
+            me.sayText(29_602);
+            me.sayText(27_363); // "%s shields himself and diverts his power to the rifts!"
             me.castSpell(47_747, charged, triggered: true);
             me.signal(charged, chargedRift);
             me.melee(on: false);
@@ -236,8 +247,18 @@ static if (isWotlk)
                         me.castSpell(47_751, player);
                 break;
             case Step.open:
-                if (!charged)
+                if (charged)
+                    break;
+                if (me.healthPercent > 50)
                     openRift(me);
+                else
+                {
+                    if (chargeNext)
+                        openCharged(me);
+                    else
+                        openRift(me);
+                    chargeNext = !chargeNext;
+                }
                 break;
             case Step.close: endShield(me); break;
             }
@@ -250,7 +271,7 @@ static if (isWotlk)
             foreach (tear; tears)
                 me.despawn(tear);
             tears = null;
-            opened = false;
+            chargeNext = true;
         }
 
         void on(ref CreatureContext me, const ref Reset e) { clear(me); }
@@ -326,6 +347,7 @@ static if (isWotlk)
             {
                 frenzied = true;
                 me.castSelf(48_017, triggered: true);
+                me.sayText(38_630); // "%s goes into a frenzy!"
             }
         }
         private void extend(ref CreatureContext me)
@@ -348,11 +370,15 @@ static if (isWotlk)
             final switch (step)
             {
             case Step.trample: me.castSelf(48_016); break;
-            case Step.reflection: me.castSelf(47_981); break;
+            case Step.reflection:
+                me.sayText(29_609);
+                me.castSelf(47_981);
+                break;
             case Step.beginSpikes:
                 foreach (actor; spikes)
                     me.despawn(actor);
                 spikes = null;
+                me.sayText(29_610);
                 origin = me.location;
                 distance = 4;
                 steps.every(Step.extend, 350.msecs);
@@ -446,6 +472,7 @@ static if (isWotlk)
             case Step.breath: me.castSpell(48_096); break;
             case Step.tails: me.castSelf(50_155); break;
             case Step.prison:
+                me.sayText(29_618);
                 if (me.heroic)
                     me.castSelf(48_179);
                 else if (const player = me.selectTarget(Pick.random, PickFilter.player))
@@ -460,6 +487,8 @@ static if (isWotlk)
             {
                 enraged = true;
                 me.castSelf(8599, triggered: true);
+                me.sayText(29_619);
+                me.sayText(38_630); // "%s goes into a frenzy!"
             }
         }
 

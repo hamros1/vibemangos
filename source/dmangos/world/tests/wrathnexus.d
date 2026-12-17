@@ -43,6 +43,7 @@ static if (isWotlk)
         }
 
         auto magus = pull(party, telestra);
+        party.fallTo(magus, 3);
         breakSplit(party, magus, difficulty ? 72 : 48);
         if (difficulty)
             breakSplit(party, magus, 23);
@@ -51,7 +52,7 @@ static if (isWotlk)
 
         auto anomaly = pull(party, anomalus);
         party.hurtTo(anomaly, 48);
-        assert(party.runUntil(() => anomaly.auras.find(47_748) !is null, 5.seconds), party.seen());
+        assert(party.runUntil(() => anomaly.auras.find(47_748) !is null, 22.seconds), party.seen());
         Creature charged;
         foreach (candidate; party.all(rift))
             if (candidate.summon.summoner == anomaly.guid)
@@ -60,6 +61,11 @@ static if (isWotlk)
         party.kill(charged);
         assert(party.runUntil(() => anomaly.auras.find(47_748) is null, 3.seconds),
             "Anomalus retained his rift shield");
+        const rifts = party.all(rift).length;
+        assert(party.runUntil(() => party.all(rift).length > rifts, 22.seconds), party.seen());
+        party.run(1.seconds);
+        assert(anomaly.auras.find(47_748) is null, "two rifts on end were charged ones");
+        assert(party.runUntil(() => anomaly.auras.find(47_748) !is null, 22.seconds), "the next rift was no charged one");
         party.kill(anomaly);
         waitMask(party, difficulty ? 7 : 3);
 

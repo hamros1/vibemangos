@@ -6,8 +6,8 @@ import dmangos.scripting;
 
 static if (isWotlk)
 {
-    import dmangos.content.pitofsaron : krick, dropRock, clearRocks, permafrost,
-        ruleRimefang, markRimefang, readyTyrannus;
+    import dmangos.content.pitofsaron : jaina, krick, sylvanas, dropRock, clearRocks, permafrost,
+        krickSlain, ruleRimefang, markRimefang, readyTyrannus, tauntPlayers;
 
     private enum uint thrown = 68_788, coldBlade = 68_774, heroicBlade = 70_334, frozenMace = 68_785;
     private enum uint orb = 36_610, brand = 69_172, mark = 69_275;
@@ -56,6 +56,8 @@ static if (isWotlk)
             nextHealth -= 33;
             ++phase;
             me.interrupt();
+            // "Axe too weak. Garfrost make better and crush you!" and "Garfrost tired of puny mortals. ..."
+            me.sayText(phase == 1 ? 36_445 : 36_444);
             me.castSelf(68_771, triggered: true);
             me.melee(on: false);
             me.combatMovement(on: false);
@@ -104,12 +106,18 @@ static if (isWotlk)
             case Step.throwRock:
                 if (!reforging)
                     if (const target = me.selectTarget(Pick.random, PickFilter.player))
+                    {
+                        me.sayText(37_438, target); // "%s hurls a massive saronite boulder at you!"
                         me.castSpell(thrown, target);
+                    }
                 break;
             case Step.wave: me.castSpell(68_778); break;
             case Step.freeze:
                 if (const target = me.selectTarget(Pick.random, PickFilter.player))
+                {
+                    me.sayText(37_260, target); // "%s casts Deep Freeze at $n."
                     me.castSpell(70_381, target);
+                }
                 break;
             case Step.forge: forgeWeapon(me); break;
             }
@@ -143,6 +151,7 @@ static if (isWotlk)
         {
             rider = me.creatureNearby(krick, 45);
             me.zoneCombat();
+            riderSays(me, 37_222); // "Our work must not be interrupted! Ick, take care of them!"
             steps.every(Step.kick, 5.seconds, 9.seconds);
             steps.every(Step.poison, 18.seconds, 29.seconds);
             steps.every(Step.pursuit, 30.seconds, 49.seconds);
@@ -151,8 +160,22 @@ static if (isWotlk)
                 me.attack(rider, e.enemy);
         }
 
+        private void riderSays(ref CreatureContext me, const uint[] texts...)
+        {
+            if (rider)
+                me.sayAs(rider, texts[me.random(cast(uint)texts.length)]);
+        }
+
+        void on(ref CreatureContext me, const ref KilledUnit e)
+        {
+            if (e.victim.isPlayer) // "We could probably use these parts." and "Arms and legs are in short supply! ..."
+                riderSays(me, 37_223, 37_224);
+        }
+
         private void beginBarrage(ref CreatureContext me)
         {
+            riderSays(me, 36_538); // "Enough moving around! Hold still while I blow them all up!"
+            riderSays(me, 36_550); // "%s begins rapidly conjuring explosive mines!"
             me.fixate(EntityRef.init);
             me.interrupt();
             me.melee(on: false);
@@ -193,12 +216,19 @@ static if (isWotlk)
                 break;
             case Step.poison:
                 if (!bursts)
+                {
+                    riderSays(me, 36_537); // "Quickly! Poison them all while they're still close!"
+                    me.sayText(36_531);    // "%s begins to unleash a toxic poison cloud!"
                     me.castSelf(68_989);
+                }
                 break;
             case Step.pursuit:
                 runner = me.selectTarget(Pick.random, PickFilter.player | PickFilter.notVictim);
                 if (runner)
                 {
+                    // "No, that one! That one! Get that one!", "I've changed my mind, ..." and "What are you attacking ..."
+                    riderSays(me, 36_536, 37_225, 37_226);
+                    me.sayText(36_529, runner); // "%s is chasing you. Run!"
                     me.castSpell(68_987, runner, triggered: true);
                     me.fixate(runner);
                     steps.after(Step.endPursuit, 10.seconds);
@@ -251,9 +281,30 @@ static if (isWotlk)
     @creature("npc_wrath_krick")
     struct Krick
     {
-        enum Step : ubyte { bolt, waste, finish }
+        enum Step : ubyte { bolt, waste }
         Schedule!Step steps;
         bool throwing;
+        /// He pleads for his life; the leader who questions him is the one of the party's side, the other not there.
+        static immutable Beat[] plea = [
+            { at: 0, text: 36_841 },                    // "Wait! Stop! Don't kill me, please! I'll tell you everything!"
+            { at: 7000, text: 36_845, by: sylvanas },   // "Why should the Banshee Queen spare your miserable life?"
+            { at: 7000, text: 36_854, by: jaina },      // "I'm not so naive as to believe your appeal for clemency, ..."
+            { at: 12_000, text: 36_842 },               // "What you seek is in the master's lair, ..."
+            { at: 30_000, text: 36_846, by: sylvanas }, // "Frostmourne? The Lich King is never without his blade. ..."
+            { at: 30_000, text: 36_856, by: jaina },    // "Frostmourne lies unguarded? Impossible!"
+            { at: 35_000, text: 36_843 },               // "I swear it is true! Please, don't kill me!!"
+            { at: 41_000, signal: tauntPlayers },
+            { at: 46_000, spell: 69_413 },
+            { at: 48_000, text: 36_844 },               // "Urg... no!!"
+            { at: 51_000, signal: krickSlain, call: "perish" },
+        ];
+        Sequence!(plea, "plea") confession;
+
+        void perish(ref CreatureContext me)
+        {
+            me.castSelf(71_308, triggered: true);
+            me.despawn();
+        }
 
         void on(ref CreatureContext me, const ref EnteredCombat e)
         {
@@ -277,19 +328,17 @@ static if (isWotlk)
             {
                 steps.clear();
                 me.interrupt();
-                me.castSelf(69_413, triggered: true);
-                steps.after(Step.finish, 7.seconds);
+                me.unitFlags(UnitFlag.immuneToPlayer | UnitFlag.immuneToNpc);
+                me.reactState(Reaction.passive);
+                me.melee(on: false);
+                me.combatMovement(on: false);
+                confession.start();
             }
         }
 
         void on(ref CreatureContext me, Step step)
         {
-            if (step == Step.finish)
-            {
-                me.castSelf(71_308, triggered: true);
-                me.despawn();
-            }
-            else if (!throwing)
+            if (!throwing)
             {
                 if (const target = me.selectTarget(Pick.random, PickFilter.player))
                     me.castSpell(step == Step.bolt ? 69_028 : 69_024, target);
@@ -369,7 +418,11 @@ static if (isWotlk)
             final switch (step)
             {
             case Step.smash: me.castSpell(69_155); break;
-            case Step.unholy: me.castSelf(69_167); break;
+            case Step.unholy:
+                me.sayText(38_717); // "Power... overwhelming!"
+                me.sayText(36_628); // "%s roars and swells with dark might!"
+                me.castSelf(69_167);
+                break;
             case Step.brandPlayer:
                 branded = me.selectTarget(Pick.random, PickFilter.player | PickFilter.notVictim);
                 if (branded)
@@ -386,6 +439,8 @@ static if (isWotlk)
             case Step.marked:
                 if (const target = me.selectTarget(Pick.random, PickFilter.player))
                 {
+                    me.sayText(36_648);         // "Rimefang, destroy this fool!"
+                    me.sayText(36_649, target); // "The frostwyrm Rimefang gazes at $n and readies an icy attack!"
                     me.castSpell(mark, target, triggered: true);
                     me.signalDungeon(markRimefang, cast(int)target.guid);
                 }

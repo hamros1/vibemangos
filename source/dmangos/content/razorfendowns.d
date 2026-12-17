@@ -2,7 +2,7 @@
  * Razorfen Downs (map 129): the gong that calls Tuten'kash (three rings: eight Tomb Fiends, four
  * Tomb Reavers, then Tuten'kash himself, each wave to be slain before the gong rings again), and
  * Belnistrasz, who is escorted to the idol for "Extinguishing the Idol" (quest 3525) and holds a
- * ritual there for three minutes while the quilboar come in waves; his brazier, to which the quest
+ * ritual there for four minutes while the quilboar come in waves; his brazier, to which the quest
  * is turned in, appears when it is over.
  */
 module dmangos.content.razorfendowns;
@@ -155,10 +155,10 @@ struct Belnistrasz
         Location(2570.62f, 942.393f, 53.7433f, 0.71558f),
     ];
 
-    enum Step : ubyte { ritual, fireball, frostNova, watch }
+    enum Step : ubyte { ritual, fireball, frostNova, watch, wave }
     Schedule!Step steps;
     Escort escort;
-    ubyte ritualPhase;
+    ubyte ritualPhase, wavesCalled;
     bool inRitual, spoke;
     Location home; /// where he set off from
 
@@ -178,7 +178,6 @@ struct Belnistrasz
     {
         if (escort.reached(me, e) + 1 == 24) // the database's points count from 1
         {
-            me.say(sayStartRitual);
             escort.paused = true;
             inRitual = true;
             ritualPhase = 0;
@@ -215,6 +214,10 @@ struct Belnistrasz
             if (escort.active)
                 ritual(me);
             break;
+        case Step.wave:
+            if (inRitual && escort.active)
+                wave(me);
+            break;
         case Step.watch:
             if (escort.active || me.inCombat)
                 break;
@@ -236,60 +239,52 @@ struct Belnistrasz
         me.sendHome();
     }
 
-    enum ubyte lastPhase = 10;
+    enum ubyte lastPhase = 5;
 
-    /// One phase of the ritual; the next follows after its time.
+    /// One phase of the ritual; the next follows after its time (its times as seen on Classic).
     private void ritual(ref CreatureContext me)
     {
-        static immutable uint[11] waitMs = [1000, 39_000, 20_000, 20_000, 40_000, 40_000, 20_000, 40_000, 20_000, 3000,
-            0];
+        static immutable uint[lastPhase] waitMs = [60_000, 62_000, 62_000, 61_000, 3000];
+        static immutable int[lastPhase] lines = [sayStartRitual, say3Min, say2Min, say1Min, sayFinish];
         const phase = ritualPhase++;
-        switch (phase)
+        if (phase < lastPhase)
         {
-        case 0:
-            me.castSelf(idolShutdown);
-            break;
-        case 1, 2, 4, 6, 8:
-            wave(me, phase);
-            break;
-        case 3:
-            me.say(say3Min, me.self);
-            break;
-        case 5:
-            wave(me, phase);
-            me.say(say2Min, me.self);
-            break;
-        case 7:
-            me.say(say1Min, me.self);
-            break;
-        case 9:
-            me.say(sayFinish, me.self);
-            break;
-        case lastPhase:
+            if (phase == 0)
+            {
+                me.castSelf(idolShutdown);
+                wavesCalled = 0;
+                wave(me);
+            }
+            me.say(lines[phase], phase ? me.self : EntityRef.init);
+            steps.after(Step.ritual, waitMs[phase].msecs);
+        }
+        else if (phase == lastPhase)
+        {
             inRitual = false;
             me.groupQuestEvent(escort.player, quest);
             me.signalDungeon(RazorfenDowns.Signals.ritualOver);
             me.removeAura(me.self, idolShutdown);
             me.castSelf(idolRoomShake);
             escort.paused = false;
-            return;
-        default:
-            return;
         }
-        steps.after(Step.ritual, waitMs[phase].msecs);
     }
 
-    /// Quilboar at one of the spawners (after the first minute's waves, Plaguemaw the Rotting).
-    private void wave(ref CreatureContext me, uint phase)
+    /// Quilboar at one of the spawners: seven waves 36 seconds apart, and Plaguemaw the Rotting 11 seconds after the
+    /// last.
+    private void wave(ref CreatureContext me)
     {
+        enum ubyte waves = 7;
         const at = spawners[me.random(3)];
-        if (phase > 7)
+        if (wavesCalled++ == waves)
         {
             me.summon(plaguemaw, at, 60_000, me.self);
             return;
         }
-        foreach (entry; [witheredBattleBoar, witheredBattleBoar, witheredQuilguard, geomancer])
-            me.summon(entry, at, 60_000, me.self);
+        foreach (_; 0 .. 1 + me.random(2))
+            me.summon(witheredBattleBoar, at, 60_000, me.self);
+        me.summon(witheredQuilguard, at, 60_000, me.self);
+        me.summon(geomancer, at, 60_000, me.self);
+        steps.after(Step.wave, wavesCalled < waves ? 36.seconds : 11.seconds);
     }
 
     void on(ref CreatureContext me, const ref Died e)
@@ -348,8 +343,9 @@ unittest
         bel.raise(MovementDone(point));
         bel.run(250);
     }
-    assert(bel.host.done("say -1129006") && !bel.host.done("move 24"), "the ritual holds him at point 24");
-    bel.run(250_000);
+    assert(!bel.host.done("move 24"), "the ritual holds him at point 24");
+    bel.run(252_000);
+    assert(bel.host.done("say -1129006") && bel.host.times("summon 7329") == 7, "seven waves");
     assert(bel.host.done("cast 12774") && bel.host.done("say -1129012") && bel.host.done("quest event 3525"));
     assert(bel.host.done("dungeon razorfendowns.razorfen_downs.ritual_over 0") && bel.host.done("unaura 12774")
         && bel.host.done("summon 7356"));

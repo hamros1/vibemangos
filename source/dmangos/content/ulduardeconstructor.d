@@ -21,6 +21,10 @@ static if (isWotlk)
     private enum uint[2] light = [63_018, 65_121], gravity = [63_024, 64_234];
     private enum uint voidVisual = 64_469, consumption = 64_208, staticCharged = 64_227, shock = 64_230;
 
+    immutable VoiceRule[] voiceRules = [
+        VoiceRule(xtEntry, aggro: [33_508], kill: [33_509, 33_510], death: [33_511]),
+    ];
+
     immutable SpellRule[] spellRules = [
         SpellRule(tantrum, pulsesOnCreature: true),
         SpellRule(light[0], explicitTargetEffects: 0b11), SpellRule(light[1], explicitTargetEffects: 0b11),
@@ -37,7 +41,7 @@ static if (isWotlk)
         EntityRef[] bots;
         uint injury;
         ubyte nextThreshold = 75, mode;
-        bool open, hard;
+        bool open, hard, toysCalled;
 
         void on(ref CreatureContext me, const ref EnteredCombat e)
         {
@@ -77,6 +81,7 @@ static if (isWotlk)
             heart = actor;
             open = true;
             injury = 0;
+            toysCalled = false;
             nextThreshold -= 25;
             me.interrupt();
             me.unitFlags(UnitFlag.notAttackable | UnitFlag.uninteractible);
@@ -86,6 +91,8 @@ static if (isWotlk)
             foreach (step; [Step.light, Step.gravity, Step.tantrum])
                 steps.cancel(step);
             me.signal(heart, heartOpened);
+            me.sayText(33_446); // "So tired. I will rest for just a moment!"
+            me.sayText(33_447); // "%s's heart is exposed and leaking energy."
             steps.every(Step.toys, 2.seconds, 12.seconds);
             steps.after(Step.closeHeart, 30.seconds);
         }
@@ -95,7 +102,10 @@ static if (isWotlk)
             if (e.id == heartDamage && open && e.from == heart)
                 injury += cast(uint) e.value;
             else if (e.id == repairXT && e.from.entry == scrapbot && me.inCombat)
+            {
+                me.sayText(33_856); // "%s consumes a scrap bot to repair himself!"
                 me.castSelf(scrapRepair, triggered: true);
+            }
         }
 
         void on(ref CreatureContext me, const ref SummonedDied e)
@@ -108,6 +118,7 @@ static if (isWotlk)
             {
                 hard = true;
                 nextThreshold = 0;
+                me.sayText(34_023); // "%s's heart is severed from his body."
                 close(me);
                 me.castSelf(heartbreak[mode], triggered: true);
                 me.setHealthPercent(100);
@@ -125,6 +136,8 @@ static if (isWotlk)
             me.rooted(on: false);
             me.melee(on: true);
             me.combatMovement(on: true);
+            if (!hard)
+                me.sayText(33_448); // "I'm ready to play!"
             if (!hard && injury)
             {
                 const remaining = me.healthOf(me.self);
@@ -142,10 +155,23 @@ static if (isWotlk)
             case Step.tantrum:
                 if (me.casting || me.castSelf(tantrum) != ActionResult.ok)
                     steps.every(Step.tantrum, 500.msecs, 60.seconds);
+                else
+                {
+                    me.sayText(33_453); // "NO! NO! NO! NO! NO!"
+                    me.sayText(33_454); // "%s begins to cause the earth to quake."
+                }
                 break;
-            case Step.toys: launchBots(me); break;
+            case Step.toys:
+                if (!toysCalled)
+                    me.say(-3_900_007); // "Time for a new game! My old toys will fight my new toys!"
+                toysCalled = true;
+                launchBots(me);
+                break;
             case Step.closeHeart: close(me); break;
-            case Step.berserk: me.castSelf(berserk, triggered: true); break;
+            case Step.berserk:
+                me.sayText(33_512); // "I'm tired of these toys. I don't want to play anymore!"
+                me.castSelf(berserk, triggered: true);
+                break;
             }
         }
 

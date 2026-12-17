@@ -447,9 +447,12 @@ final class Scene
     /// Each character strikes `c` (a little): it fights them.
     void engage(Creature c)
     {
+        const peaceful = !c.ai.inCombat;
         foreach (k; 0 .. heroes.length)
             dealDamage(heroUnit(k), map.unitOf(c), 1, Blow.spell());
         listen();
+        if (const voice = peaceful && c.ai.inCombat ? voiceOf(c) : null)
+            assert(saidOneOf(voice.aggro), format!"%s began the fight in silence. %s"(c.template_.name, seen()));
     }
 
     /// `c` hurt by the first character down to `percent` of its health (no lower than 1 point).
@@ -467,6 +470,40 @@ final class Scene
     {
         dealDamage(heroUnit(by), map.unitOf(c), c.values.health + 1, Blow.spell());
         listen();
+        if (const voice = c.alive ? null : voiceOf(c))
+            assert(saidOneOf(voice.death), format!"%s died in silence. %s"(c.template_.name, seen()));
+    }
+
+    /// Character `k` killed by `by`, who has a word for it (one of `lines`, else of its voice rule's), and brought
+    /// back to life where it fell.
+    void fallTo(Creature by, size_t k, const(int)[] lines = null)
+    {
+        import dmangos.protocol.death : ClientResurrectResponse;
+
+        auto me = heroes[k].session.character;
+        me.gmSession.godModeCheat = false;
+        dealDamage(map.unitOf(by), heroUnit(k), me.state.values.health + 1, Blow.spell());
+        listen();
+        assert(!me.state.alive, "the blow did not kill");
+        by.ai.killedBySpell(me.state.guid); // (its script hears of its swing's or its spell's kill)
+        listen();
+        if (!lines.length)
+            if (const voice = voiceOf(by))
+                lines = voice.kill;
+        assert(lines.length && saidOneOf(lines),
+            format!"%s killed in silence. %s"(by.template_.name, seen()));
+        me.death.resurrectRequested(me.state.guid, mapId, me.state.position, me.state.values.maxHealth, 0,
+            waitForTimer: false);
+        heroes[k].write(Opcode.CMSG_RESURRECT_RESPONSE, ClientResurrectResponse(me.state.guid, 1));
+        listen();
+        assert(me.state.alive, "the fallen did not come back");
+    }
+
+    /// What a creature near enough to be heard says at its pull, its kills and its death; null: nothing of its own.
+    private auto voiceOf(Creature c)
+    {
+        enum float earshot = 20; // (a line whose kind of chat the world's data does not give is said, not yelled)
+        return distance(hero.position, c.position) > earshot ? null : w.context.scripts.voice(c.spawn.entry);
     }
 
     /// `c`'s health in percent.
@@ -540,6 +577,14 @@ final class Scene
         const t = textOf(id);
         const dollar = t.indexOf('$'); // a name put in ($n): the text up to it
         return dollar < 0 ? texts.canFind!(s => s.text == t) : texts.canFind!(s => s.text.startsWith(t[0 .. dollar]));
+    }
+
+    /// Whether one of `lines` was said, or there is none to say: no line, or a `script_text` row of
+    /// sql/world/fixes/wotlk/0100 the world being read does not have yet.
+    bool saidOneOf(const(int)[] lines)
+    {
+        const texts = w.context.worldData.scriptTexts;
+        return !lines.length || lines.canFind!(line => (line < 0 && line !in texts) || said(line));
     }
 
     /// When the line `id` was first said (the test's milliseconds), -1 if it was not.

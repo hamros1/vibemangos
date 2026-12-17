@@ -133,8 +133,12 @@ static if (isWotlk)
                 checkPrison(me);
                 break;
             case Step.enrage:
-                foreach (prince; council)
+                static immutable uint[3] madness = [38_000, 13_022, 37_127];
+                foreach (i, prince; council)
+                {
+                    me.sayAs(prince, madness[i]);
                     me.castAs(prince, berserk, prince, triggered: true);
+                }
                 break;
             }
         }
@@ -194,6 +198,12 @@ static if (isWotlk)
                 }
         }
     }
+
+    immutable VoiceRule[] voiceRules = [
+        VoiceRule(37_970, kill: [37_998, 37_999], death: [-3_900_008]),
+        VoiceRule(37_972, kill: [38_003, 38_004], death: [38_005]),
+        VoiceRule(37_973, kill: [38_008, 38_009], death: [-3_900_009]),
+    ];
 
     private mixin template PrinceFight(size_t position)
     {
@@ -288,6 +298,7 @@ static if (isWotlk)
             if (step == Step.main && me.locationOf(target, at))
             {
                 at.z += 18;
+                me.sayText(38_002);
                 me.summon(bomb, at, 45_000);
                 steps.after(step, between(me, 18_000, 22_000));
             }
@@ -313,6 +324,7 @@ static if (isWotlk)
             }
             else
             {
+                me.sayText(38_007);
                 me.castSelf(resonance, triggered: true);
                 steps.after(step, between(me, 10_000, 15_000));
             }
@@ -330,6 +342,9 @@ static if (isWotlk)
                 PickFilter.player | PickFilter.notVictim | PickFilter.notInMelee);
             if (!target)
                 target = me.victim;
+            me.sayText(38_011);
+            if (empowered)
+                me.sayText(38_624, target);
             me.castSelf(empowered ? empoweredConjure : conjure, triggered: true);
             if (auto ball = me.summon(empowered ? inferno : flame, me.location, 25_000))
                 me.signal(ball, flamesTarget, cast(int) target.guid);

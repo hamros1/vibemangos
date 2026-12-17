@@ -12,7 +12,7 @@ static if (isWotlk)
     package enum Tag razorscaleState = tag!"ulduar.razorscale", razorscalePhase = tag!"ulduar.razorscale_phase";
     private enum Tag expeditionStart = tag!"ulduar.razorscale_start", buildHarpoons = tag!"ulduar.harpoon_build",
         firedHarpoon = tag!"ulduar.harpoon_fired", leadRazorscale = tag!"ulduar.harpoon_land",
-        destroyHarpoons = tag!"ulduar.harpoon_destroy";
+        destroyHarpoons = tag!"ulduar.harpoon_destroy", razorscaleLanded = tag!"ulduar.razorscale_landed";
     private enum uint commanderEntry = 33_210, engineerEntry = 33_287, harpoonTrigger = 33_282;
     private enum uint brokenHarpoon = 194_565, moleMachine = 194_316;
     private enum uint[4] harpoon = [194_542, 194_541, 194_543, 194_519];
@@ -21,6 +21,7 @@ static if (isWotlk)
     private enum uint guardian = 33_388, watcher = 33_453, sentinel = 33_846, devouringFlame = 34_188;
     private enum uint fireball = 63_815, flameGround = 64_709, flameGroundLarge = 64_734;
     private enum uint wingBuffet = 62_666, firebolt = 62_669, fuseArmor = 64_821, fusedArmor = 64_774;
+    private enum uint[2] flameBuffet = [64_016, 64_023];
     private enum uint stun = 62_794, flameBreath = 63_317, flameBreathLarge = 64_021, berserk = 47_008;
     private immutable Location dragonHome = Location(587.073f, -203.205f, 441.237f);
     private immutable Location[3] engineersAt = [
@@ -39,7 +40,7 @@ static if (isWotlk)
     package struct Expedition
     {
         private EncounterState fight;
-        private EntityRef boss;
+        private EntityRef boss, commander;
         private EntityRef[4] broken, launcher, tether;
         private EntityRef[3] engineers;
         private ubyte repaired, fired, phase;
@@ -54,8 +55,12 @@ static if (isWotlk)
         {
             if (e.creature.entry == razorscaleEntry)
                 boss = e.creature;
-            else if (e.creature.entry == commanderEntry && fight == EncounterState.notStarted)
-                setBroken(copy);
+            else if (e.creature.entry == commanderEntry)
+            {
+                commander = e.creature;
+                if (fight == EncounterState.notStarted)
+                    setBroken(copy);
+            }
         }
 
         private void setBroken(ref InstanceContext copy)
@@ -85,7 +90,10 @@ static if (isWotlk)
                             boss = nearby[0];
                     }
                     if (copy.alive(boss))
+                    {
                         copy.signal(boss, expeditionStart, e.value);
+                        copy.sayText(e.from, 33_607); // "Be on the lookout! Mole machines will be surfacing soon ..."
+                    }
                 }
                 return true;
             }
@@ -115,12 +123,19 @@ static if (isWotlk)
             case razorscalePhase:
                 phase = cast(ubyte) e.value;
                 return true;
+            case razorscaleLanded:
+                if (copy.alive(commander))
+                    copy.sayText(commander, 33_606); // "Move quickly! She won't remain grounded for long!"
+                return true;
             case buildHarpoons:
                 clearBatteries(copy, steps);
                 setBroken(copy);
+                const again = copy.alive(engineers[0]);
                 foreach (i, ref engineer; engineers)
                     if (!copy.alive(engineer))
                         engineer = copy.summon(engineerEntry, engineersAt[i]);
+                // "Give us a moment to prepare to build the turrets." or "Fires out! Let's rebuild those turrets!"
+                copy.sayText(engineers[0], again ? 33_821 : 33_820);
                 steps.after(RazorStep.repair, 18.seconds);
                 return true;
             case destroyHarpoons:
@@ -145,6 +160,8 @@ static if (isWotlk)
                     copy.despawnObject(broken[index]);
                 broken[index] = EntityRef.init;
                 const engineer = engineers[repaired % engineers.length];
+                if (repaired == 0 && copy.alive(engineers[0]))
+                    copy.sayText(engineers[0], 33_816); // "Ready to move out, keep those dwarves off of our backs!"
                 if (copy.alive(engineer))
                     copy.moveTo(engineer, batteries[index], cast(uint) repaired + 1, run: true);
                 ++repaired;
@@ -238,7 +255,8 @@ static if (isWotlk)
     struct Razorscale
     {
         enum Phase : ubyte { idle, air, restrained, ground }
-        enum Step : ubyte { fireball, flame, reinforcements, breath, buffet, lift, fuse, firebolt, checkRaid, berserk }
+        enum Step : ubyte { fireball, flame, reinforcements, breath, buffet, lift, fuse, firebolt, checkRaid, berserk,
+            flameBuffet }
         Schedule!Step steps;
         Phase phase;
         bool largeRaid;
@@ -302,6 +320,7 @@ static if (isWotlk)
                 return;
             me.flying(on: false);
             me.castSelf(stun, triggered: true);
+            me.signalDungeon(razorscaleLanded);
             steps.after(Step.breath, 30.seconds);
             steps.after(Step.buffet, 33.seconds);
             steps.after(Step.lift, 35.seconds);
@@ -313,6 +332,7 @@ static if (isWotlk)
                 return;
             phase = Phase.ground;
             me.signalDungeon(razorscalePhase, phase);
+            me.sayText(33_931); // "%s is grounded permanently!"
             stopAttacks();
             me.removeAura(me.self, stun);
             me.melee(on: true);
@@ -322,6 +342,7 @@ static if (isWotlk)
             steps.every(Step.firebolt, 3.seconds, 12.seconds);
             steps.every(Step.fuse, 15.seconds, 13.seconds);
             steps.every(Step.flame, 22.seconds, 12.seconds);
+            steps.every(Step.flameBuffet, 10.seconds, 8.seconds);
         }
 
         void on(ref CreatureContext me, Step step)
@@ -346,18 +367,23 @@ static if (isWotlk)
                 break;
             case Step.breath:
                 me.removeAura(me.self, stun);
+                me.sayText(33_657); // "%s takes a deep breath..."
                 me.castSelf(largeRaid ? flameBreathLarge : flameBreath);
                 break;
             case Step.buffet: me.castSelf(wingBuffet); break;
             case Step.lift: takeFlight(me); break;
             case Step.fuse: me.castSpell(fuseArmor, me.victim, triggered: true); break;
+            case Step.flameBuffet: me.castSelf(flameBuffet[largeRaid], triggered: true); break;
             case Step.firebolt: me.castSelf(firebolt, triggered: true); break;
             case Step.checkRaid:
                 EntityRef[1] nearby;
                 if (!me.playersNear(180, nearby[]))
                     me.evade();
                 break;
-            case Step.berserk: me.castSelf(berserk, triggered: true); break;
+            case Step.berserk:
+                me.sayText(34_057); // "%s goes into a berserker rage!"
+                me.castSelf(berserk, triggered: true);
+                break;
             }
         }
 

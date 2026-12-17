@@ -15,6 +15,10 @@ static if (isWotlk)
     private enum uint[4] swarm = [66_118, 67_630, 68_646, 68_647];
     private enum Tag chase = tag!"trial.anub_pursuit", spikeThwarted = tag!"trial.anub_spike_thwarted";
     private enum Tag sphereGrounded = tag!"trial.anub_sphere_grounded";
+    /// Where the frost spheres hang, spread over the cavern.
+    private immutable Location[6] iceSpots = [Location(779.80f, 150.66f, 158.14f, 0), Location(736.02f, 113.42f, 158.02f, 0),
+        Location(712.57f, 160.99f, 158.44f, 0), Location(701.43f, 126.47f, 158.02f, 0),
+        Location(747.92f, 155.09f, 158.06f, 0), Location(769.63f, 121.10f, 158.05f, 0)];
     private immutable Location burrow = Location(783.93f, 132.97f, 142.67f, 3.14f);
 
     immutable SpellRule[] spellRules = [
@@ -28,13 +32,15 @@ static if (isWotlk)
     struct Anubarak
     {
         enum Phase : ubyte { ground, below, swarm }
-        enum Step : ubyte { slash, cold, burrowers, submerge, pursue, scarabs, emerge, spheres, enrage }
+        enum Step : ubyte { slash, cold, burrowers, submerge, pursue, scarabs, emerge, spheres, enrage, greet }
         Schedule!Step steps;
         EntityRef[] actors, spheres;
         EntityRef hunter;
         Phase phase;
-        bool heroic;
+        bool heroic, greeted;
         ubyte mode;
+
+        void on(ref CreatureContext me, const ref Spawned e) { steps.every(Step.greet, 2.seconds); }
 
         void on(ref CreatureContext me, const ref EnteredCombat e)
         {
@@ -59,7 +65,8 @@ static if (isWotlk)
         {
             phase = Phase.ground;
             steps.every(Step.slash, 9.seconds, 16.seconds);
-            steps.every(Step.cold, 12.seconds, 18.seconds);
+            if (!steps.pending(Step.cold)) // (it goes on while he is under the ground)
+                steps.every(Step.cold, 12.seconds, 19.seconds);
             steps.every(Step.burrowers, 10.seconds, 45.seconds);
             steps.after(Step.submerge, 80.seconds);
         }
@@ -68,11 +75,11 @@ static if (isWotlk)
         {
             phase = Phase.below;
             steps.cancel(Step.slash);
-            steps.cancel(Step.cold);
             steps.cancel(Step.burrowers);
             me.melee(on: false);
             me.combatMovement(on: false);
             me.unitFlags(UnitFlag.uninteractible | UnitFlag.immuneToPlayer | UnitFlag.immuneToNpc);
+            me.sayText(35_071); // "%s burrows into the ground!"
             me.castSelf(submerge, triggered: true);
             steps.after(Step.pursue, 2.seconds);
             steps.every(Step.scarabs, 5.seconds, 7.seconds);
@@ -87,6 +94,7 @@ static if (isWotlk)
                 me.despawn(hunter);
             hunter = EntityRef.init;
             me.removeAura(me.self, submerge);
+            me.sayText(35_968); // "%s emerges from the ground!"
             me.castSelf(emerge, triggered: true);
             me.unitFlags(UnitFlag.uninteractible | UnitFlag.immuneToPlayer | UnitFlag.immuneToNpc, set: false);
             me.combatMovement(on: true);
@@ -96,14 +104,7 @@ static if (isWotlk)
 
         private void spawnSphere(ref CreatureContext me, uint number)
         {
-            import std.math : cos, sin;
-
-            Location at = burrow;
-            const angle = 6.283185f * number / 6;
-            at.x += 21 * cos(angle);
-            at.y += 21 * sin(angle);
-            at.z += 11;
-            if (const ice = me.summon(sphere, at))
+            if (const ice = me.summon(sphere, iceSpots[number]))
                 spheres ~= ice;
         }
 
@@ -145,6 +146,8 @@ static if (isWotlk)
             steps.cancel(Step.submerge);
             if (!heroic)
                 steps.cancel(Step.burrowers);
+            me.sayText(35_070); // "%s unleashes a Leeching Swarm to heal himself!"
+            me.sayText(35_757); // "The swarm shall overtake you!"
             me.castSelf(swarm[mode], triggered: true);
         }
 
@@ -175,6 +178,7 @@ static if (isWotlk)
                     if (const pursuer = me.summon(spike, me.location))
                     {
                         hunter = pursuer;
+                        me.sayAs(pursuer, 35_676, target); // "%s's spikes pursue $n!"
                         me.signal(pursuer, chase, cast(int)target.guid);
                     }
                 break;
@@ -189,6 +193,15 @@ static if (isWotlk)
                     spawnSphere(me, me.random(6));
                 break;
             case Step.enrage: me.castSelf(47_008, triggered: true); break;
+            case Step.greet:
+                EntityRef[1] near;
+                if (me.playersNear(80, near[]))
+                {
+                    greeted = true;
+                    steps.cancel(Step.greet);
+                    me.sayText(35_750); // "Ahhh, our guests have arrived, just as the master promised."
+                }
+                break;
             }
         }
 
@@ -207,7 +220,12 @@ static if (isWotlk)
             me.removeAura(me.self, swarm[mode]);
             me.unitFlags(UnitFlag.uninteractible | UnitFlag.immuneToPlayer | UnitFlag.immuneToNpc, set: false);
         }
-        void on(ref CreatureContext me, const ref Reset e) { clean(me); }
+        void on(ref CreatureContext me, const ref Reset e)
+        {
+            clean(me);
+            if (!greeted)
+                steps.every(Step.greet, 2.seconds);
+        }
         void on(ref CreatureContext me, const ref Died e) { clean(me); }
     }
 

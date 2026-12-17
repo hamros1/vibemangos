@@ -20,6 +20,10 @@ static if (isWotlk)
     private enum uint[2] beams = [63_347, 63_977];
     private enum uint[2] beamVisual = [63_352, 63_702];
 
+    immutable VoiceRule[] voiceRules = [
+        VoiceRule(kologarnEntry, aggro: [34_133], kill: [34_135, 34_137], death: [34_141]),
+    ];
+
     immutable SpellRule[] spellRules = [
         SpellRule(beams[0], pulsesOnCreature: true), SpellRule(beams[1], pulsesOnCreature: true),
         SpellRule(shout[0], explicitTargetEffects: 1, pulsesOnCreature: true),
@@ -62,12 +66,19 @@ static if (isWotlk)
             case Step.smash: strike(me); break;
             case Step.sweep:
                 if (const arm = me.passengerIn(me.self, 0))
+                {
+                    me.sayText(34_140); // "OBLIVION!"
                     me.castAs(arm, sweep[largeRaid], arm, triggered: true);
+                }
                 break;
             case Step.grasp:
                 if (const arm = me.passengerIn(me.self, 1))
                     if (me.alive(arm))
+                    {
+                        me.sayText(34_138); // "I will squeeze the life from you!"
+                        me.sayText(33_864); // "Kologarn casts Stone Grip!"
                         me.signal(arm, gripRaid, cast(int) me.victim.guid);
+                    }
                 break;
             case Step.eyes: aimEyes(me); break;
             case Step.leftReturn:
@@ -75,7 +86,10 @@ static if (isWotlk)
                 me.refillVehicleAccessories(me.self);
                 me.removeAura(me.self, shout[largeRaid]);
                 break;
-            case Step.berserk: me.castSelf(26_662, triggered: true); break;
+            case Step.berserk:
+                me.sayText(34_142); // "I am invincible!"
+                me.castSelf(26_662, triggered: true);
+                break;
             }
         }
 
@@ -123,6 +137,7 @@ static if (isWotlk)
                     return;
                 }
                 me.setOwnHealth(remaining - loss);
+                me.sayText(entry == leftArm ? 34_143 : 34_144); // "Just a scratch!" or "Only a flesh wound!"
                 Location at;
                 if (me.locationOf(e.summoned, at))
                     foreach (i; 0 .. 5)

@@ -17,9 +17,14 @@ static if (isWotlk)
     private enum uint blackHole = 32_953, star = 32_955, constellation = 33_052, darkMatter = 34_097;
     private enum uint smashMarker = 33_104, phasePunch = 64_412, shifted = 64_417, hiding = 62_168;
     private enum uint ascend = 64_487, blackHoleVisual = 64_135;
+    private enum uint brann = 34_064;
     private enum uint normalKey = 45_796, heroicKey = 45_798, heroicConsole = 194_752;
     private enum uint[2] quantum = [64_395, 64_592], bang = [64_443, 64_584];
     private enum uint[2] smash = [62_311, 64_596], starExplosion = [64_122, 65_108];
+
+    immutable VoiceRule[] voiceRules = [
+        VoiceRule(algalonEntry, kill: [33_996, 33_997]),
+    ];
 
     immutable SpellRule[] spellRules = [
         SpellRule(bang[0], pulsesOnCreature: true, effectChances: [100, 0, 0]),
@@ -34,14 +39,51 @@ static if (isWotlk)
     @creature("boss_wrath_algalon_the_observer")
     struct Algalon
     {
-        enum Step : ubyte { strike, punch, stars, constellation, smash, bang, matter, fury, victory, leave }
+        enum Step : ubyte { strike, punch, stars, constellation, smash, bang, matter, berserk, fury, resume, victory }
+        enum uint starCount = 4;
+
+        /// He comes down to Azeroth.
+        static immutable Beat[] arrival = [
+            { at: 3500, text: 34_026 },    // "Translocation complete. Commencing planetary analysis of Azeroth."
+            { at: 7500, text: 34_027 },    // "Stand back, mortals. I'm not here to fight you."
+            { at: 16_000, text: 34_028 },  // "It is in the universe's best interest to re-originate this planet ..."
+        ];
+        /// Beaten, he looks at Azeroth anew.
+        static immutable Beat[] reflection = [
+            { at: 12_000, text: 34_000 },  // "I have seen worlds bathed in the Makers' flames. ..."
+            { at: 51_000, text: 34_012 },  // "Perhaps it is your imperfections... that which grants you free will... ..."
+            { at: 69_000, text: 34_013 },  // "I've rearranged the reply code - your planet will be spared. ..."
+            { at: 81_000, text: 34_016 },  // "I lack the strength to transmit the signal. You must... hurry... ..."
+            { at: 96_000, call: "brannArrives" },
+            { at: 98_000, text: 34_017, by: brann }, // "I know just the place. Will you be all right?"
+            { at: 105_000, text: 34_018 }, // "Do not worry about my fate, Bronzen. ..."
+            { at: 120_000, call: "depart" },
+        ];
+        /// The hour over, he gives his report.
+        static immutable Beat[] report = [
+            { at: 0, text: 34_006 },       // "Analysis complete. There is partial corruption in the planet's life-support ..."
+            { at: 17_000, text: 34_014 },  // "Begin uplink: Reply Code: 'Omega.' Planetary re-origination requested."
+            { at: 26_000, text: 34_015 },  // "Farewell, mortals. Your bravery is admirable, for such flawed creatures."
+            { at: 32_000, spell: ascend, call: "depart" },
+        ];
+        Sequence!(arrival, "arrival") arriving;
+        Sequence!(reflection, "reflection") reflecting;
+        Sequence!(report, "report") reporting;
         Schedule!Step steps;
         EntityRef[] stars, actors;
         ubyte mode;
-        bool latePhase, finished;
+        bool latePhase, finished, judged;
+
+        void brannArrives(ref CreatureContext me)
+        {
+            me.summon(brann, Location(1631.989f, -221.5439f, 418.4091f, 4.714909f), 60_000);
+        }
+
+        void depart(ref CreatureContext me) { me.despawn(1200); }
 
         void on(ref CreatureContext me, const ref Spawned e)
         {
+            arriving.start();
             me.deathPrevention(on: true);
             me.setFaction(Faction.hostile);
             me.unitFlags(UnitFlag.uninteractible | UnitFlag.immuneToPlayer, set: false);
@@ -55,6 +97,11 @@ static if (isWotlk)
                 return;
             }
             mode = cast(ubyte)(me.askDungeon(raidMode) & 1);
+            arriving.stop();
+            // "Your actions are illogical. All possible results for this encounter have been calculated. ..." at the
+            // first attempt, then "See your world through my eyes: ..."
+            me.sayText(judged ? 33_998 : 33_995);
+            judged = true;
             me.signalDungeon(algalonState, EncounterState.inProgress);
             me.zoneCombat();
             steps.every(Step.strike, 4.seconds, 7.seconds);
@@ -63,16 +110,19 @@ static if (isWotlk)
             steps.every(Step.constellation, 24.seconds, 45.seconds);
             steps.every(Step.smash, 26.seconds);
             steps.every(Step.bang, 90.seconds);
-            steps.after(Step.fury, 360.seconds);
+            steps.after(Step.berserk, 360.seconds);
+            steps.after(Step.fury, 480.seconds);
         }
 
         void on(ref CreatureContext me, const ref Signal e)
         {
             if (e.id == despawnObserver && !finished)
             {
-                me.castSelf(ascend, triggered: true);
+                finished = true;
                 clearSky(me);
-                me.despawn(1000);
+                me.unitFlags(UnitFlag.immuneToPlayer | UnitFlag.immuneToNpc);
+                me.evade();
+                reporting.start();
             }
         }
 
@@ -89,6 +139,7 @@ static if (isWotlk)
             else if (!latePhase && e.after <= 20)
             {
                 latePhase = true;
+                me.sayText(33_994); // "Behold the tools of creation!"
                 steps.cancel(Step.stars);
                 steps.cancel(Step.constellation);
                 foreach (starRef; stars)
@@ -99,11 +150,27 @@ static if (isWotlk)
             }
         }
 
-        private void spawnRing(ref CreatureContext me, uint entry, uint count, float radius)
+        /// Collapsing Stars in the places of those that are gone.
+        private void topUpStars(ref CreatureContext me)
+        {
+            EntityRef[] left;
+            foreach (body; stars)
+                if (me.alive(body))
+                    left ~= body;
+            stars = left;
+            if (stars.length >= starCount)
+                return;
+            me.sayText(33_245); // "The stars come to my aid!"
+            me.sayText(33_244); // "%s begins to Summon Collapsing Stars!"
+            spawnRing(me, star, starCount, 18, cast(uint) stars.length);
+        }
+
+        /// `count` of them round the planetarium, the first `there` of their places taken already.
+        private void spawnRing(ref CreatureContext me, uint entry, uint count, float radius, uint there = 0)
         {
             import std.math : cos, sin;
 
-            foreach (i; 0 .. count)
+            foreach (i; there .. count)
             {
                 Location at = planetarium;
                 const angle = 6.283185f * i / count;
@@ -141,26 +208,63 @@ static if (isWotlk)
             }
         }
 
+        /// Through his Big Bang and for three seconds after he does nothing else: what falls due waits for its end.
+        private bool holdsBack(Step step)
+        {
+            if (!steps.pending(Step.resume))
+                return false;
+            switch (step)
+            {
+            case Step.strike: steps.every(step, 1.seconds, 7.seconds); return true;
+            case Step.punch: steps.every(step, 1.seconds, 15.seconds); return true;
+            case Step.smash: steps.every(step, 1.seconds, 26.seconds); return true;
+            default: return false;
+            }
+        }
+
+        private void stand(ref CreatureContext me, bool still)
+        {
+            me.melee(on: !still);
+            me.combatMovement(on: !still);
+        }
+
         void on(ref CreatureContext me, Step step)
         {
+            if (holdsBack(step))
+                return;
             final switch (step)
             {
             case Step.strike: me.castSpell(quantum[mode]); break;
             case Step.punch: me.castSpell(phasePunch); break;
-            case Step.stars: spawnRing(me, star, 4, 18); break;
+            case Step.stars: topUpStars(me); break;
             case Step.constellation: spawnRing(me, constellation, 3, 25); break;
-            case Step.smash: callSmash(me); break;
-            case Step.bang: me.castSelf(bang[mode]); break;
+            case Step.smash:
+                me.sayText(34_500); // "%s begins to cast Cosmic Smash!"
+                callSmash(me);
+                break;
+            case Step.bang:
+                me.sayText(33_269); // "Witness the fury of the cosmos!"
+                me.sayText(34_465); // "%s begins to cast Big Bang!"
+                me.castSelf(bang[mode]);
+                stand(me, still: true);
+                steps.after(Step.resume, 11.seconds); // (eight of them its cast)
+                break;
+            case Step.resume: stand(me, still: false); break;
             case Step.matter: spawnRing(me, darkMatter, 4, 17); break;
-            case Step.fury: me.castSelf(ascend, triggered: true); break;
+            case Step.berserk:
+                me.sayText(34_001); // "You are out of time."
+                me.castSelf(47_008, triggered: true);
+                break;
+            case Step.fury:
+                me.castSelf(ascend, triggered: true);
+                break;
             case Step.victory:
                 clearSky(me);
                 me.signalDungeon(algalonState, EncounterState.done);
                 me.unitFlags(UnitFlag.immuneToPlayer | UnitFlag.immuneToNpc);
                 me.evade();
-                steps.after(Step.leave, 15.seconds);
+                reflecting.start();
                 break;
-            case Step.leave: me.despawn(); break;
             }
         }
 
@@ -177,6 +281,7 @@ static if (isWotlk)
         private void clearSky(ref CreatureContext me)
         {
             steps.clear();
+            stand(me, still: false);
             foreach (starRef; stars)
                 me.despawn(starRef);
             foreach (actor; actors)
@@ -236,7 +341,7 @@ static if (isWotlk)
                 me.despawn(1);
                 return;
             }
-            if (const nearby = me.creatureNearby(constellation, 5))
+            if (const nearby = constellationAbove(me))
             {
                 releasePlayers(me, []);
                 me.despawn(nearby);
@@ -254,6 +359,22 @@ static if (isWotlk)
         }
 
         void on(ref CreatureContext me, const ref Unsummoned e) { releasePlayers(me, []); }
+
+        /// A Living Constellation that has come down to within five yards of it, whatever is between them in height.
+        private EntityRef constellationAbove(ref CreatureContext me)
+        {
+            enum float reach = 5;
+
+            EntityRef[8] flying;
+            const here = me.location;
+            foreach (body; flying[0 .. me.creaturesNearby(constellation, 2 * reach, flying[])])
+            {
+                Location at;
+                if (me.locationOf(body, at) && at.distanceSq2d(here) <= reach * reach && at.z - here.z <= reach)
+                    return body;
+            }
+            return EntityRef.init;
+        }
 
         private void releasePlayers(ref CreatureContext me, const(EntityRef)[] staying)
         {
@@ -287,7 +408,7 @@ static if (isWotlk)
         enum Step : ubyte { barrage }
         Schedule!Step steps;
         void on(ref CreatureContext me, const ref Spawned e) { me.flying(on: true); }
-        void on(ref CreatureContext me, const ref EnteredCombat e) { steps.every(Step.barrage, 3.seconds, 4.seconds); }
+        void on(ref CreatureContext me, const ref EnteredCombat e) { steps.every(Step.barrage, 5.seconds, 5.seconds); }
         void on(ref CreatureContext me, Step step) { me.castSpell(65_799); }
         void on(ref CreatureContext me, const ref Reset e) { steps.clear(); }
     }

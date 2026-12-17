@@ -3,6 +3,7 @@ module dmangos.content.draktharon_fights;
 
 import dmangos.clientversion : isWotlk;
 import dmangos.scripting;
+import dmangos.scripting.encounter : between;
 
 static if (isWotlk)
 {
@@ -21,6 +22,12 @@ static if (isWotlk)
 
     immutable SpellRule[] spellRules = [SpellRule(consumeNormal, explicitTargetEffects: 0b11),
         SpellRule(consumeHeroic, explicitTargetEffects: 0b11)];
+
+    immutable VoiceRule[] voiceRules = [
+        VoiceRule(trollgore, aggro: [30_041], kill: [30_042], death: [-3_900_001]),
+        VoiceRule(novos, aggro: [26_932], kill: [28_035], death: [28_034]),
+        VoiceRule(26_632, aggro: [29_606], kill: [29_611, 29_612], death: [29_617]), // The Prophet Tharon'ja
+    ];
 
     @creature("npc_wrath_trollgore")
     struct Trollgore
@@ -59,7 +66,10 @@ static if (isWotlk)
             {
             case Step.crush: me.castSpell(49_639); break;
             case Step.infected: me.castSpell(49_637); break;
-            case Step.meal: me.castSelf(consume); break;
+            case Step.meal:
+                me.sayText(30_043);
+                me.castSelf(consume);
+                break;
             case Step.reinforcements:
                 if (const actor = me.summon(nextEntrance ? secondInvader : invader, entrances[nextEntrance], 0,
                     me.self))
@@ -69,6 +79,7 @@ static if (isWotlk)
             case Step.corpseBurst:
                 if (bodies.length)
                 {
+                    me.sayText(30_044);
                     infested = bodies[$ - 1];
                     bodies.length--;
                     me.castSpell(49_555, infested, triggered: true); // three seconds' warning
@@ -142,7 +153,10 @@ static if (isWotlk)
                 return;
             conductor = EntityRef.init;
             if (!e.gone)
+            {
                 me.signalDungeon(breakCrystal);
+                me.sayOneOf(27_777, 30_036);
+            }
             if (me.askDungeon(crystalsLeft))
                 steps.after(Step.handler, 8.seconds);
             else
@@ -183,7 +197,11 @@ static if (isWotlk)
             case Step.handler:
                 conductor = me.summon(handler, landing, 0, me.victim);
                 if (conductor)
+                {
+                    me.sayText(26_933);
+                    me.sayText(29_588); // "%s calls for assistance!"
                     minions ~= conductor;
+                }
                 else
                     steps.after(Step.handler, 3.seconds);
                 break;
@@ -224,19 +242,26 @@ static if (isWotlk)
     @creature("npc_wrath_king_dred")
     struct KingDred
     {
-        enum Step : ubyte { roar, fearsome, bite, slash, call }
+        enum Step : ubyte { roar, fearsome, claw, pierce, mangle, bite, call }
         Schedule!Step steps;
         EntityRef[] summoned;
-        bool mangling;
 
         void on(ref CreatureContext me, const ref EnteredCombat e)
         {
             me.zoneCombat();
             steps.every(Step.roar, 15.seconds, 31.seconds);
             steps.every(Step.fearsome, 9.seconds, 18.seconds);
-            steps.every(Step.bite, 8.seconds, 17.seconds);
-            steps.every(Step.slash, 5.seconds, 8.seconds);
+            steps.after(Step.claw, between(me, 13_000, 18_000));
             steps.every(Step.call, 12.seconds, 16.seconds);
+        }
+
+        /// One blow of the chain, or again in half a second while his victim is out of his reach or he casts.
+        private bool strike(ref CreatureContext me, Step step, uint spell)
+        {
+            if (me.castSpell(spell) == ActionResult.ok)
+                return true;
+            steps.after(step, 500.msecs);
+            return false;
         }
 
         private void callRaptor(ref CreatureContext me)
@@ -261,11 +286,20 @@ static if (isWotlk)
             {
             case Step.roar: me.castSelf(22_686); break;
             case Step.fearsome: me.castSelf(48_849); break;
-            case Step.bite: me.castSpell(48_920); break;
-            case Step.slash:
-                me.castSpell(mangling ? 48_873 : 48_878);
-                mangling = !mangling;
+            case Step.claw: // his talons up: the two slashes and the bite follow one on another
+                me.sayText(26_745); // "%s raises his talons menacingly!"
+                steps.after(Step.pierce, 1500.msecs);
+                steps.after(step, between(me, 18_000, 35_000));
                 break;
+            case Step.pierce:
+                if (strike(me, step, 48_878))
+                    steps.after(Step.mangle, 1500.msecs);
+                break;
+            case Step.mangle:
+                if (strike(me, step, 48_873))
+                    steps.after(Step.bite, 1500.msecs);
+                break;
+            case Step.bite: strike(me, step, 48_920); break;
             case Step.call: callRaptor(me); break;
             }
         }
@@ -275,7 +309,6 @@ static if (isWotlk)
             foreach (animal; summoned)
                 me.evadeOf(animal);
             summoned = null;
-            mangling = false;
         }
     }
 
@@ -316,6 +349,7 @@ static if (isWotlk)
             me.display(fleshDisplay);
             me.castSelf(52_582, triggered: true);
             me.castSelf(gift, triggered: true);
+            me.sayOneOf(29_613, 29_614);
             afflicted = afflicted.init;
             me.playersNear(80, afflicted[]);
             steps.every(Step.gaze, 3.seconds, 11.seconds);
@@ -360,6 +394,7 @@ static if (isWotlk)
             case Step.restore:
                 steps.clear();
                 me.castSelf(returnFlesh, triggered: true);
+                me.sayOneOf(29_615, 29_616);
                 steps.after(Step.skeletal, 6.seconds);
                 break;
             case Step.skeletal:

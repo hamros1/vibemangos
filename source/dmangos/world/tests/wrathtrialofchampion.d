@@ -72,7 +72,7 @@ static if (isWotlk)
         foreach (mount; findAll(party, mounts))
             party.kill(mount);
         assert(party.runUntil(() => party.ask(currentRound) == 3 && findAll(party, riders).length == 3,
-            10.seconds), party.savedData());
+            16.seconds), party.savedData());
         foreach (rider; findAll(party, riders))
         {
             assert(!(rider.values.unitFlags & UnitFlag.immuneToPlayer));
@@ -85,7 +85,7 @@ static if (isWotlk)
         speakToHerald(party);
         party.moveHeroes(ring);
         enum uint[3] guards = [35_309, 35_305, 35_307];
-        assert(party.runUntil(() => findAll(party, guards).length == 9, 8.seconds), party.savedData());
+        assert(party.runUntil(() => findAll(party, guards).length == 9, 16.seconds), party.savedData());
         foreach (guard; findAll(party, guards))
             party.kill(guard);
         assert(party.runUntil(() => findAll(party, [35_119u, 34_928]).length == 1, 9.seconds), party.savedData());
@@ -98,10 +98,13 @@ static if (isWotlk)
         speakToHerald(party);
         party.moveHeroes(ring);
         assert(party.runUntil(() => party.ask(currentRound) == 7 && party.find(blackKnight) !is null,
-            15.seconds), party.savedData());
+            40.seconds), party.savedData());
         auto knight = party.the(blackKnight);
         party.stayWith = knight;
+        assert(party.runUntil(() => !(knight.values.unitFlags & UnitFlag.immuneToPlayer), 40.seconds), party.seen());
+        party.moveHeroes(knight.position);
         party.engage(knight);
+        party.fallTo(knight, 2);
         foreach (form; 0 .. 2)
         {
             party.kill(knight);

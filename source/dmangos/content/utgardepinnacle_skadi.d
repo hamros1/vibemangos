@@ -11,6 +11,7 @@ static if (isWotlk)
     private enum uint warrior = 26_690, doctor = 26_691, harpooner = 26_692, worldTrigger = 22_515;
     private enum uint graufDisplay = 27_043, cloudRight = 47_592, cloudLeft = 47_590;
     private enum uint frostRight = 47_594, frostLeft = 47_574;
+    private immutable int[3] breathLines = [-3_900_002, -3_900_003, -3_900_004]; // (no broadcast texts: `script_text`)
     private immutable Location start = Location(343.02f, -507.32f, 104.57f, 0);
     private immutable Location launchEnd = Location(481.39f, -511.04f, 107.75f, 3.14f);
     private immutable Location waveDoor = Location(477.66f, -484.56f, 104.82f, 4.67f);
@@ -18,6 +19,10 @@ static if (isWotlk)
     immutable SpellRule[] spellRules = [
         SpellRule(48_642, explicitTargetEffects: 1), SpellRule(frostRight, explicitTargetEffects: 1),
         SpellRule(frostLeft, explicitTargetEffects: 1), SpellRule(50_228, pulsesOnCreature: true),
+    ];
+
+    immutable VoiceRule[] voiceRules = [
+        VoiceRule(skadi, kill: [31_461, 31_462], death: [31_463]),
     ];
 
     @creature("npc_wrath_skadi_the_ruthless")
@@ -37,6 +42,7 @@ static if (isWotlk)
                 return;
             heroic = me.askDungeon(raidSize) != 0;
             phase = Phase.flight;
+            me.sayText(31_454);
             me.mount(graufDisplay);
             me.flying(on: true);
             me.holdCombat(on: true);
@@ -55,6 +61,7 @@ static if (isWotlk)
             {
                 phase = Phase.launcher;
                 me.signalDungeon(harpoonWindow, 1);
+                me.sayText(27_809); // "Skadi the Ruthless is within range of the harpoon launchers!"
                 steps.after(Step.leave, 10.seconds);
             }
             else if (e.point == 2 && phase == Phase.flight)
@@ -72,6 +79,7 @@ static if (isWotlk)
         private void fall(ref CreatureContext me)
         {
             phase = Phase.landing;
+            me.sayText(31_459);
             me.signalDungeon(harpoonWindow, 0);
             foreach (step; [Step.pass, Step.leave, Step.wave, Step.frost])
                 steps.cancel(step);
@@ -175,6 +183,8 @@ static if (isWotlk)
             case Step.leave:
                 phase = Phase.flight;
                 me.signalDungeon(harpoonWindow, 0);
+                me.sayText(20_774); // "%s takes a deep breath!"
+                me.say(breathLines[me.random(breathLines.length)]);
                 beginBreath(me);
                 me.moveNow(start, 2);
                 break;

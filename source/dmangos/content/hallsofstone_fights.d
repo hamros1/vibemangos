@@ -57,6 +57,7 @@ static if (isWotlk)
                         me.castSpell(stone, player, triggered: true);
                 break;
             case Step.shatter:
+                me.sayText(29_559); // "Break.... you...."
                 me.castSelf(shatter, triggered: true);
                 foreach (player; caught)
                     if (me.alive(player) && me.hasAura(player, stone))
@@ -114,7 +115,10 @@ static if (isWotlk)
         void on(ref CreatureContext me, Step step)
         {
             if (step == Step.shock)
+            {
+                me.sayText(29_570); // "So much lost time... that you'll never get back!"
                 me.castSelf(50_760);
+            }
             else if (const player = me.selectTarget(Pick.random, PickFilter.player))
             {
                 final switch (step)
@@ -174,6 +178,7 @@ static if (isWotlk)
             if (!frenzy && e.after <= 20)
             {
                 frenzy = true;
+                me.sayText(1191); // "%s goes into a frenzy!"
                 me.castSelf(28_747, triggered: true);
             }
         }

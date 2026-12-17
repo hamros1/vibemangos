@@ -50,6 +50,17 @@ static if (isWotlk)
         return -1;
     }
 
+    immutable VoiceRule[] voiceRules = [
+        VoiceRule(sartharion, aggro: [31_400], kill: [31_908, 31_909, 31_910], death: [31_341]),
+        VoiceRule(tenebron, aggro: [31_993], kill: [31_994, 31_995], death: [32_000]),
+        VoiceRule(shadron, aggro: [31_985], kill: [31_986, 31_987], death: [31_984]),
+        VoiceRule(vesperon, aggro: [32_002], kill: [32_003, 32_004], death: [32_009]),
+    ];
+
+    /// What each drake answers Sartharion's call with, says of its breath, and the sign of its work in the twilight.
+    private immutable uint[3] answers = [31_999, 31_991, 32_008], breathLines = [31_996, 31_988, 32_005];
+    private immutable uint[3] twilightSigns = [32_959, 32_958, 32_960];
+
     @instance("wrath_obsidian_sanctum")
     struct Sanctum
     {
@@ -166,6 +177,9 @@ static if (isWotlk)
                 return;
             called |= bit;
             joined[index] = drake;
+            // "Tenebron! The eggs are yours to protect as well!" "Shadron! Come to me! ..." "Vesperon, the clutch ..."
+            enum uint[3] summons = [31_319, 31_318, 31_320];
+            copy.sayText(dragon, summons[index]);
             copy.castSpell(dragon, willOfSartharion, drake);
             copy.signal(drake, awake, index);
         }
@@ -444,15 +458,26 @@ static if (isWotlk)
         {
             final switch (step)
             {
-            case Step.breath: me.castSpell(large ? 58_956 : 56_908); break;
+            case Step.breath:
+                me.sayText(31_907); // "Burn, you miserable wretches!"
+                me.castSpell(large ? 58_956 : 56_908);
+                break;
             case Step.cleave: me.castSpell(56_909); break;
             case Step.tail: me.castSelf(large ? 58_957 : 56_910); break;
-            case Step.flameWall: me.signalDungeon(flameWave, cast(int)me.random(2)); break;
+            case Step.flameWall:
+                me.sayText(31_362); // "The lava surrounding %s churns!"
+                me.signalDungeon(flameWave, cast(int)me.random(2));
+                break;
             case Step.lavaStrike:
+                if (me.random(6) == 0)
+                    me.sayOneOf(31_363, 31_904, 31_905, 31_906); // "Such flammable little insects...." and the like
                 if (const target = me.selectTarget(Pick.random, PickFilter.player))
                     me.castSpell(57_571, target, triggered: true);
                 break;
-            case Step.enrage: me.castSelf(56_916, triggered: true); break;
+            case Step.enrage:
+                me.sayText(31_368); // "This pathetic siege ends NOW!"
+                me.castSelf(56_916, triggered: true);
+                break;
             }
         }
 
@@ -495,6 +520,7 @@ static if (isWotlk)
             if (!away)
                 roost = me.location;
             away = true;
+            me.sayText(answers[index]);
             me.flying(on: true);
             me.moveNow(landing[index], 1);
         }
@@ -525,12 +551,21 @@ static if (isWotlk)
         {
             final switch (step)
             {
-            case Step.breath: me.castSpell(me.askDungeon(size) != 0 ? 59_126 : 57_570); break;
+            case Step.breath:
+                if (index >= 0)
+                    me.sayText(breathLines[index]);
+                me.castSpell(me.askDungeon(size) != 0 ? 59_126 : 57_570);
+                break;
             case Step.shadowFissure:
                 if (const target = me.selectTarget(Pick.random, PickFilter.player))
                     me.signalDungeon(createFissure, cast(int)target.guid);
                 break;
-            case Step.portal: me.signalDungeon(openRift); break;
+            case Step.portal:
+                me.sayText(32_554); // "%s begins to open a Twilight Portal!"
+                if (index >= 0)
+                    me.sayText(twilightSigns[index]);
+                me.signalDungeon(openRift);
+                break;
             }
         }
 

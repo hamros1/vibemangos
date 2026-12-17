@@ -13,18 +13,21 @@ static if (isWotlk)
     package enum Tag mimironState = tag!"ulduar.mimiron", mimironHard = tag!"ulduar.mimiron_hard";
     private enum Tag activate = tag!"ulduar.mimiron_activate", machineDown = tag!"ulduar.mimiron_machine_down";
     private enum Tag emergency = tag!"ulduar.mimiron_emergency", magnet = tag!"ulduar.mimiron_magnet";
-    private enum Tag spreadFlame = tag!"ulduar.mimiron_spread";
+    private enum Tag spreadFlame = tag!"ulduar.mimiron_spread", raiderFell = tag!"ulduar.mimiron_raider_fell";
+    private enum uint computer = 34_143;
     private enum uint torsoEntry = 33_651, headEntry = 33_670, fire = 34_363, spread = 34_121, fireBot = 34_147;
     private enum uint mine = 34_362, rocket = 34_047, bombBot = 33_836, assaultBot = 34_057, junkBot = 33_855;
     private enum uint frostBomb = 34_149;
     private enum uint spinningUp = 63_414, laserBarrage = 63_274, rapidBurst = 63_382;
     private enum uint[2] burstCannons = [63_387, 64_019];
     private enum uint suppressRoom = 64_570, suppressNear = 65_192, magneticField = 64_668, bombBotBlast = 63_801;
+    private enum uint magneticCore = 64_436;
     private enum uint selfRepair = 64_383, boosted = 64_582, visual = 65_084, explosion = 65_085;
     private immutable Location ring = Location(2744.65f, 2569.46f, 364.397f, 3.14f);
     private enum uint[3] machineEntries = [baseEntry, torsoEntry, headEntry];
 
     immutable SpellRule[] spellRules = [
+        SpellRule(magneticCore, explicitTargetEffects: 0b10),
         SpellRule(63_631, pulsesOnCreature: true), SpellRule(63_677, pulsesOnCreature: true),
         SpellRule(64_533, pulsesOnCreature: true), SpellRule(65_085, pulsesOnCreature: true),
         SpellRule(63_666, explicitTargetEffects: 0b11), SpellRule(65_026, explicitTargetEffects: 0b11),
@@ -40,13 +43,24 @@ static if (isWotlk)
     struct Mimiron
     {
         enum Phase : ubyte { idle, tank, torso, head, combined, won }
-        enum Step : ubyte { next, repair, flames, extinguish, selfDestruct, watch, award }
+        enum Step : ubyte { next, repair, flames, extinguish, selfDestruct, watch, award, explain, introduce, countdown, quiet }
         Schedule!Step steps;
         EntityRef[3] machines;
         EntityRef[] hazards;
         Phase phase;
-        ubyte broken;
+        ubyte broken, minutes; // minutes: what the Computer says is left
         bool hard;
+
+        /// Of a player's death, in each phase from the first machine on.
+        private enum uint[2][4] boasts = [[34_299, 34_300], [34_301, 34_302], [34_303, 34_304], [34_448, 34_449]];
+        /// As each machine fails, and as the next goes into service.
+        private enum uint[3] results = [33_638, 33_668, 33_966], services = [33_639, 33_669, 34_033];
+
+        private void computerSays(ref CreatureContext me, uint text)
+        {
+            if (const voice = me.creatureNearby(computer, 100))
+                me.sayAs(voice, text);
+        }
 
         void on(ref CreatureContext me, const ref Spawned e)
         {
@@ -69,6 +83,12 @@ static if (isWotlk)
                     start(me);
                 return;
             }
+            if (e.id == raiderFell && phase >= Phase.tank && phase <= Phase.combined && !steps.pending(Step.quiet))
+            {
+                me.sayOneOf(boasts[phase - Phase.tank]);
+                steps.after(Step.quiet, 6.seconds);
+                return;
+            }
             if (e.id != machineDown || phase == Phase.won)
                 return;
             if (phase == Phase.idle && e.from.entry == baseEntry)
@@ -83,7 +103,10 @@ static if (isWotlk)
                     if (phase == Phase.combined)
                         disablePart(me, i);
                     else if (i + 1 == phase)
+                    {
+                        steps.after(Step.introduce, 2.seconds);
                         steps.after(Step.next, 8.seconds);
+                    }
                     return;
                 }
         }
@@ -99,12 +122,24 @@ static if (isWotlk)
             steps.every(Step.watch, 1.seconds);
             steps.after(Step.selfDestruct, hard ? 600.seconds : 900.seconds);
             if (hard)
+            {
                 steps.every(Step.flames, 7.seconds, 24.seconds);
+                computerSays(me, 34_268); // "Self-destruct sequence initiated."
+                minutes = 10;
+                steps.every(Step.countdown, 3.seconds, 60.seconds);
+                me.sayText(34_244); // "Now, why would you go and do something like that? ..."
+            }
+            else
+            {
+                me.sayText(34_298); // "Oh, my! I wasn't expecting company! The workshop is such a mess! How embarrassing!"
+                steps.after(Step.explain, 8.seconds);
+            }
         }
 
         private void nextPhase(ref CreatureContext me)
         {
             phase = cast(Phase)(phase + 1);
+            me.sayText(services[phase - Phase.torso]);
             if (phase == Phase.combined)
             {
                 foreach (part; machines)
@@ -150,7 +185,7 @@ static if (isWotlk)
                     break;
                 const pick = me.random(cast(uint)count);
                 Location at;
-                if (me.locationOf(nearby[pick], at))
+                if (!tooManyFlames(me) && me.locationOf(nearby[pick], at))
                     if (const flame = me.summon(fire, at, 120_000))
                         hazards ~= flame;
                 nearby[pick] = nearby[--count];
@@ -162,6 +197,19 @@ static if (isWotlk)
             final switch (step)
             {
             case Step.next: nextPhase(me); break;
+            case Step.explain: me.sayText(33_636); break; // "We haven't much time, friends! You're going to help me ..."
+            case Step.introduce: me.sayText(results[phase - Phase.tank]); break;
+            case Step.countdown:
+                // "This area will self-destruct in ten minutes." and so on to one, then "Self-destruct sequence finalized."
+                enum uint[11] left = [34_279, 34_278, 34_277, 34_276, 34_275, 34_274, 34_273, 34_280, 34_281, 34_282,
+                    34_283];
+                computerSays(me, left[minutes]);
+                if (minutes == 0)
+                    steps.cancel(Step.countdown);
+                else
+                    --minutes;
+                break;
+            case Step.quiet: break;
             case Step.repair:
                 foreach (i, part; machines)
                     if (broken & (1u << i))
@@ -176,6 +224,7 @@ static if (isWotlk)
                         hazards ~= unit;
                 break;
             case Step.selfDestruct:
+                me.sayText(34_305); // "Oh, my! It would seem that we are out of time, my friends!"
                 me.castSelf(visual, triggered: true);
                 me.castSelf(explosion, triggered: true);
                 break;
@@ -184,6 +233,9 @@ static if (isWotlk)
                     resetFight(me);
                 break;
             case Step.award:
+                me.sayText(34_086); // "It would appear that I've made a slight miscalculation. ..."
+                if (hard)
+                    computerSays(me, 34_284); // "Self-destruct sequence terminated. Override code A905."
                 me.signalDungeon(mimironHard, hard ? 1 : 0);
                 me.signalDungeon(mimironState, EncounterState.done);
                 foreach (part; machines)
@@ -220,7 +272,7 @@ static if (isWotlk)
 
     private mixin template Machine(uint entry)
     {
-        enum Step : ubyte { primary, secondary, third, lift, rockets, laser, barrage, sweep, plasma, suppress }
+        enum Step : ubyte { primary, secondary, third, lift, rockets, laser, barrage, sweep, plasma, suppress, follow }
         Schedule!Step steps;
         EntityRef engineer;
         EntityRef[] summons;
@@ -250,14 +302,23 @@ static if (isWotlk)
                         me.signal(director, machineDown);
         }
 
+        void on(ref CreatureContext me, const ref KilledUnit e)
+        {
+            if (e.victim.isPlayer && engineer)
+                me.signal(engineer, raiderFell);
+        }
+
         void on(ref CreatureContext me, const ref Signal e)
         {
             if (e.id == magnet && entry == headEntry && running && !together)
             {
+                Location at = me.location;
+                at.z = ring.z;
+                me.interrupt();
                 me.flying(on: false);
-                me.teleport(ring);
+                me.teleport(at);
                 me.castSelf(64_438, triggered: true);
-                steps.after(Step.lift, 10.seconds);
+                steps.after(Step.lift, 20.seconds); // (the core's own time)
                 return;
             }
             if (e.id != activate || e.from.entry != mimironEntry)
@@ -317,7 +378,11 @@ static if (isWotlk)
                 if (hard && !combined)
                     steps.after(Step.suppress, 60.seconds);
             static if (entry == headEntry)
+            {
                 me.flying(on: true);
+                if (!combined)
+                    steps.every(Step.follow, 2.seconds);
+            }
         }
 
         void on(ref CreatureContext me, const ref Damaged e)
@@ -391,7 +456,7 @@ static if (isWotlk)
                 else if (step == Step.secondary)
                     me.castSelf(mode ? 64_533 : 63_677);
                 else if (step == Step.rockets)
-                    summonAtHero(me, rocket, 7000);
+                    launchRocket(me);
                 else if (step == Step.laser)
                 {
                     me.interrupt();
@@ -401,7 +466,11 @@ static if (isWotlk)
             }
             else
             {
-                if (step == Step.primary)
+                if (step != Step.lift && steps.pending(Step.lift))
+                    return; // (a Magnetic Core holds it down)
+                if (step == Step.follow)
+                    hoverOver(me);
+                else if (step == Step.primary)
                     aim(me, mode ? 64_535 : 63_689);
                 else if (step == Step.secondary)
                     spawnBot(me, me.random(2) ? assaultBot : junkBot);
@@ -409,8 +478,8 @@ static if (isWotlk)
                     spawnBot(me, bombBot);
                 else if (step == Step.lift)
                 {
-                    Location at = ring;
-                    at.z += 12;
+                    Location at = me.location;
+                    at.z = ring.z + 12;
                     me.teleport(at);
                     me.flying(on: true);
                 }
@@ -450,13 +519,28 @@ static if (isWotlk)
                 me.castSpell(spell, target);
         }
 
-        private void summonAtHero(ref CreatureContext me, uint add, uint duration)
+        /// A Rocket Strike at one who stands away from it, if there is any.
+        private void launchRocket(ref CreatureContext me)
         {
             Location at;
-            if (const player = me.selectTarget(Pick.random, PickFilter.player))
-                if (me.locationOf(player, at))
-                    if (const spawned = me.summon(add, at, duration))
-                        summons ~= spawned;
+            auto player = me.selectTarget(Pick.random, PickFilter.player | PickFilter.notInMelee);
+            if (!player)
+                player = me.selectTarget(Pick.random, PickFilter.player);
+            if (player && me.locationOf(player, at))
+                if (const spawned = me.summon(rocket, at, 7000))
+                    summons ~= spawned;
+        }
+
+        /// The Aerial Command Unit goes after the one it is angry with, keeping its height.
+        private void hoverOver(ref CreatureContext me)
+        {
+            enum float close = 5;
+
+            Location at;
+            if (me.casting || !me.locationOf(me.victim, at) || at.distanceSq2d(me.location) <= close * close)
+                return;
+            at.z = ring.z + 12;
+            me.moveNow(at, 1);
         }
 
         private void spawnBot(ref CreatureContext me, uint entry)
@@ -555,10 +639,12 @@ static if (isWotlk)
         void on(ref CreatureContext me, const ref Spawned e)
         {
             me.reactState(Reaction.passive);
-            me.castSelf(64_436, triggered: true);
             if (const head = me.creatureNearby(headEntry, 50))
+            {
+                me.castSpell(magneticCore, head, triggered: true); // half as much again of all damage to it
                 me.signal(head, magnet);
-            me.despawn(10_000);
+            }
+            me.despawn(20_000);
         }
     }
 
@@ -613,6 +699,14 @@ static if (isWotlk)
     @creature("npc_wrath_frost_bomb")
     struct FrostBomb { mixin TimedMachineHazard!(64_624, 64_626, 10_000, 30); }
 
+    /// No more than seventy-five flames burn at a time.
+    private bool tooManyFlames(ref CreatureContext me)
+    {
+        EntityRef[75] flames;
+        const seeds = me.creaturesNearby(fire, 120, flames[]);
+        return seeds + me.creaturesNearby(spread, 120, flames[]) >= flames.length;
+    }
+
     private void clearNearestFires(ref CreatureContext me, float radius)
     {
         EntityRef[30] flames;
@@ -664,7 +758,7 @@ static if (isWotlk)
             const here = me.location;
             import std.math : sqrt;
             const distance = sqrt(here.distanceSq2d(at));
-            if (distance < 3)
+            if (distance < 3 || tooManyFlames(me))
                 return;
             const portion = 3.5f / distance;
             at = Location(here.x + (at.x - here.x) * portion, here.y + (at.y - here.y) * portion, here.z);

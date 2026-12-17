@@ -17,6 +17,11 @@ static if (isWotlk)
     private immutable Location rally = Location(5618.14, 2451.87, 705.85, 0.65);
     private immutable Location nextPortal = Location(5673.67, 2525.24, 712.98, 2.15);
 
+    immutable VoiceRule[] voiceRules = [
+        VoiceRule(bronjahm, aggro: [38_486], kill: [38_490, 38_491], death: [38_487]),
+        VoiceRule(devourer, aggro: [38_012], kill: [38_548, 38_549], death: [38_547]),
+    ];
+
     @instance("wrath_the_forge_of_souls")
     struct ForgeOfSouls
     {
@@ -79,6 +84,8 @@ static if (isWotlk)
                 if (const actor = copy.summon(entry, at))
                 {
                     outriders ~= actor;
+                    if (i == 0) // "Excellent work, champions! We shall set up our base camp in these chambers. ..."
+                        copy.sayText(actor, horde ? 37_387 : 37_369);
                     at = nextPortal;
                     at.x -= cast(int)i * 2;
                     at.y -= cast(int)i * 2;
@@ -120,6 +127,27 @@ static if (isWotlk)
     @creature("npc_wrath_forge_of_souls_jaina", "boss_wrath_lady_sylvanas_windrunner")
     struct ExpeditionLeader
     {
+        static immutable Beat[] jainaSpeaks = [
+            { at: 1000, text: 37_370 },   // "Thank the Light for seeing you here safely. ..."
+            { at: 9000, text: 37_371 },   // "Our allies within the Argent Crusade and the Knights of the Ebon Blade ..."
+            { at: 17_500, text: 37_372 }, // "Their success hinges upon what we discover in these dreadful halls. ..."
+            { at: 25_500, text: 37_373 }, // "With the attention of the Lich King drawn toward the front lines, ..."
+            { at: 35_500, text: 37_374 }, // "King Varian's SI:7 agents have gathered information ..."
+            { at: 43_500, text: 37_375 }, // "We will carve a path through this wretched place ..."
+            { at: 55_500, text: 37_376 }, // "Your first mission is to destroy the machinery of death ..."
+            { at: 63_500, text: 37_377 }, // "Make haste, champions! I will prepare the troops ..."
+        ];
+        static immutable Beat[] sylvanasSpeaks = [
+            { at: 1000, text: 37_380 },   // "The Argent Crusade and the Knights of the Ebon Blade have assaulted ..."
+            { at: 12_500, text: 37_381 }, // "With the attention of the Lich King turned toward the front lines, ..."
+            { at: 23_000, text: 37_382 }, // "Our scouts have reported that the Lich King has a personal chamber ..."
+            { at: 32_500, text: 37_383 }, // "We will cut a swath of destruction through this cursed place ..."
+            { at: 43_000, text: 37_376 }, // "Your first mission is to destroy the machinery of death ..."
+            { at: 52_500, text: 37_384 }, // "The Dark Lady watches over you. Make haste ..."
+        ];
+        Sequence!(jainaSpeaks, "jaina") alliance;
+        Sequence!(sylvanasSpeaks, "sylvanas") horde;
+
         void on(ref CreatureContext me, const ref GossipHello e)
         {
             const stage = me.askDungeon(present);
@@ -138,6 +166,10 @@ static if (isWotlk)
             {
                 me.consume();
                 me.signalDungeon(begin);
+                if (me.self.entry == sylvanas)
+                    horde.start();
+                else
+                    alliance.start();
             }
         }
     }

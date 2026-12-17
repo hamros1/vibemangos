@@ -156,6 +156,7 @@ static if (isWotlk)
                 steps.after(step, 35.seconds);
                 break;
             case Step.experiment:
+                me.sayText(38_500);
                 if (me.castSelf(experiment) != ActionResult.ok)
                 {
                     steps.after(step, retry);
@@ -166,6 +167,7 @@ static if (isWotlk)
                 steps.after(step, between(me, 35_000, 40_000));
                 break;
             case Step.goo:
+                me.sayText(38_499);
                 throwAtRaid(me, malleableGoo, mode & 1 ? ((mode & 2) ? 3 : 2) : 1, ranged: true);
                 steps.after(step, between(me, 24_000, 30_000));
                 break;
@@ -200,14 +202,13 @@ static if (isWotlk)
         private void release(ref CreatureContext me, bool green)
         {
             me.summon(green ? ooze : gasCloud, green ? greenTank : orangeTank);
-            if (!green)
-                me.sayText(37_843);
         }
 
         private void gasBombs(ref CreatureContext me)
         {
             import std.math : cos, sin;
 
+            me.sayText(38_498);
             me.castSelf(chokingGas, triggered: true);
             const first = me.random(3);
             foreach (i; 0 .. 2)
@@ -350,7 +351,7 @@ static if (isWotlk)
         void on(ref CreatureContext me, const ref KilledUnit e)
         {
             if (e.victim.isPlayer)
-                me.sayText(me.random(2) ? 37_839 : 37_840);
+                me.sayText(me.random(2) ? 37_839 : 38_545);
         }
     }
 

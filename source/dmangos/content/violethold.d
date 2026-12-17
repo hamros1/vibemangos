@@ -36,6 +36,9 @@ static if (isWotlk)
         Location(1862.17, 773.23, 38.75, 0.82), Location(1899.45, 832.53, 38.71, 4.85),
         Location(1923.23, 847.33, 47.16, 3.98)];
 
+    /// What each says as its cell opens; Moragg and Lavanthor have no words.
+    private enum uint[6] freedomLines = [31_328, 0, 31_330, 0, 31_337, 31_339];
+
     private enum HoldState : ubyte { waiting, defended, secured }
 
     @instance("wrath_the_violet_hold")
@@ -238,6 +241,8 @@ static if (isWotlk)
             }
             lockPrisoner(copy, released, open: true);
             copy.moveTo(released, arrivals[slot], 1, run: true);
+            if (freedomLines[slot])
+                copy.sayText(released, freedomLines[slot]);
             if (slot == 0)
                 foreach (i, aide; aides)
                     if (aide)
@@ -281,6 +286,7 @@ static if (isWotlk)
             {
                 lockPrisoner(copy, released, open: true);
                 copy.castSpell(released, 58_668);
+                copy.sayText(released, 31_718);
             }
             else
             {

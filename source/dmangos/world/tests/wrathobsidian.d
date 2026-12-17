@@ -54,6 +54,7 @@ static if (isWotlk)
         auto raid = new Scene(mapId, spawnOf(mapId, shadron), [classWarrior, classPaladin, classMage], 80);
         auto guard = raid.the(shadron);
         raid.engage(guard);
+        raid.fallTo(guard, 2);
         assert(raid.runUntil(() => raid.find(disciple) && raid.cast_(57_835, guard.guid), 26.seconds), raid.seen());
         auto acolyte = raid.the(disciple);
         assert(!raid.map.seesObject(raid.hero(0).guid, acolyte.guid), "the disciple was visible from the physical realm");

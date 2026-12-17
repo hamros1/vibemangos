@@ -61,7 +61,7 @@ struct HeadlessHorseman
         { label: "cleave", spell: 42_587, first: span(3000), every: span(5000),
           phases: inPhases(Phase.one, Phase.two, Phase.three) },
         // "Harken, cur! Tis you I spurn! Now feel... the burn!"
-        { label: "conflagration", spell: 45_342, aim: Aim.randomPlayerNotVictim, first: span(20_000, 25_000),
+        { label: "conflagration", spell: 42_380, aim: Aim.randomPlayerNotVictim, first: span(20_000, 25_000),
           every: span(15_000, 20_000), say: 40_545, phases: inPhases(Phase.two) },
         { label: "pumpkins", spell: 52_236, aim: Aim.self, first: span(35_000, 40_000), every: span(35_000, 40_000),
           triggered: true, phases: inPhases(Phase.three) },

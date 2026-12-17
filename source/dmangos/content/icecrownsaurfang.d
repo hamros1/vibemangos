@@ -15,19 +15,57 @@ static if (isWotlk)
     private enum uint boilingBlood = 72_385, bloodNova = 72_380, rune = 72_410, runeProc = 72_408;
     private enum uint mark = 72_293, markProc = 72_256, healOnMarkDeath = 72_260, frenzy = 72_737, berserk = 26_662;
     private enum uint immuneBeforeIntro = 0x300, cannotSelect = 0x0200_0000, scourge = 21;
-    private enum Tag bloodHit = tag!"icecrown.saurfang_blood_hit";
+    private enum Tag bloodHit = tag!"icecrown.saurfang_blood_hit", deathbringerFell = tag!"icecrown.saurfang_fell";
+    private enum uint highOverlord = 37_187, envoyMuradin = 37_200;
     immutable SpellRule[] spellRules = [SpellRule(72_172, summonsWildCreature: true),
         SpellRule(72_173, summonsWildCreature: true), SpellRule(72_356, summonsWildCreature: true),
         SpellRule(72_357, summonsWildCreature: true), SpellRule(72_358, summonsWildCreature: true)];
 
+    /// What father and son say before the fight, and Muradin in his stead.
+    private static immutable Beat[] hordeMeeting = [
+        { at: 5000, text: 37_635 },
+        { at: 24_000, text: 37_638, by: highOverlord },
+        { at: 30_500, text: 37_639 },
+        { at: 39_500, text: 37_640, by: highOverlord },
+        { at: 53_500, text: 37_641, by: highOverlord },
+        { at: 67_800, text: 37_642, by: highOverlord },
+        { at: 72_200, text: 37_644 },
+        { at: 79_700, call: "rise" },
+    ];
+    private static immutable Beat[] allianceMeeting = [
+        { at: 2500, text: 37_458 },
+        { at: 20_000, text: 37_459 },
+        { at: 34_500, text: 37_460, by: envoyMuradin },
+        { at: 39_500, text: 37_461, by: envoyMuradin },
+        { at: 41_500, text: 37_471 },
+        { at: 42_500, call: "rise" },
+    ];
+
+    /// And over his body.
+    private static immutable Beat[] overlordMourns = [
+        { at: 1000, text: 37_646 },
+        { at: 10_000, text: 37_647 },
+        { at: 18_000, text: 37_648 },
+        { at: 35_000, text: 37_649 },
+    ];
+    private static immutable Beat[] muradinMourns = [{ at: 1000, text: 37_502 }, { at: 6000, text: 37_503 }];
+
     @creature("boss_wrath_high_overlord_saurfang")
-    struct HighOverlordAtTheRise { mixin RiseEnvoy!(15_218, 37_634); }
+    struct HighOverlordAtTheRise { mixin RiseEnvoy!(15_218, 37_634, overlordMourns); }
 
     @creature("boss_wrath_muradin_bronzebeard")
-    struct MuradinAtTheRise { mixin RiseEnvoy!(15_195, 37_470); }
+    struct MuradinAtTheRise { mixin RiseEnvoy!(15_195, 37_457, muradinMourns); }
 
-    private mixin template RiseEnvoy(uint text, uint approachLine)
+    private mixin template RiseEnvoy(uint text, uint approachLine, alias mourning)
     {
+        Sequence!(mourning, "mourning") mourn;
+
+        void on(ref CreatureContext me, const ref Signal e)
+        {
+            if (e.id == deathbringerFell)
+                mourn.start();
+        }
+
         void on(ref CreatureContext me, const ref Spawned e)
         {
             if (me.location.z >= 500)
@@ -58,8 +96,10 @@ static if (isWotlk)
     @creature("boss_wrath_deathbringer_saurfang")
     struct Deathbringer
     {
-        enum Step : ubyte { intro, boil, nova, rune, beasts, scent, mark, berserk }
+        enum Step : ubyte { boil, nova, rune, beasts, scent, mark, berserk }
         Schedule!Step steps;
+        Sequence!(hordeMeeting, "horde_meeting") meetFather;
+        Sequence!(allianceMeeting, "alliance_meeting") meetMuradin;
         EntityRef[25] marked;
         @transient EntityRef[] beasts;
         bool ready, fighting, frenzied;
@@ -75,12 +115,14 @@ static if (isWotlk)
 
         void on(ref CreatureContext me, const ref Signal e)
         {
-            if (e.id == saurfangStart && !ready && !steps.pending(Step.intro)
+            if (e.id == saurfangStart && !ready && !meetFather.busy && !meetMuradin.busy
                 && me.askDungeon(gunshipState) == EncounterState.done)
             {
-                me.sayText(37_458);
                 me.moveTo(Location(-496.35f, 2211.33f, 541.11f, 0), 1);
-                steps.after(Step.intro, (e.value ? 45 : 32).seconds);
+                if (e.value)
+                    meetFather.start();
+                else
+                    meetMuradin.start();
             }
             else if (e.id == bloodHit && fighting && e.value > 0)
                 gainPower(me, e.value);
@@ -125,13 +167,6 @@ static if (isWotlk)
         {
             final switch (step)
             {
-            case Step.intro:
-                ready = true;
-                me.sayText(37_459);
-                me.setFaction(scourge);
-                me.unitFlags(immuneBeforeIntro | cannotSelect, set: false);
-                me.reactState(Reaction.aggressive);
-                break;
             case Step.boil:
                 if (me.castSelf(boilingBlood) == ActionResult.ok)
                     steps.after(step, between(me, 15_000, 20_000));
@@ -176,6 +211,14 @@ static if (isWotlk)
                 me.castSelf(berserk, triggered: true);
                 break;
             }
+        }
+
+        void rise(ref CreatureContext me)
+        {
+            ready = true;
+            me.setFaction(scourge);
+            me.unitFlags(immuneBeforeIntro | cannotSelect, set: false);
+            me.reactState(Reaction.aggressive);
         }
 
         void on(ref CreatureContext me, const ref SpellSummoned e)
@@ -289,6 +332,9 @@ static if (isWotlk)
         {
             cleanUp(me);
             me.sayText(37_477);
+            foreach (entry; [highOverlord, envoyMuradin])
+                if (auto envoy = me.creatureNearby(entry, 150))
+                    me.signal(envoy, deathbringerFell);
             me.signalDungeon(saurfangState, EncounterState.done);
         }
 

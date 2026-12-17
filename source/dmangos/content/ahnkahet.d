@@ -72,6 +72,8 @@ static if (isWotlk)
                 if (device && device == e.from && !(switches & (1u << i)))
                 {
                     switches |= cast(ubyte)(1u << i);
+                    if (prince)
+                        copy.sayText(prince, 32_345); // "The hum of magic energy in the air diminishes..."
                     if (switches == 3 && prince)
                     {
                         copy.unitFlags(prince, locked, set: false);

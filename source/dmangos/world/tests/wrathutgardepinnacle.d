@@ -36,6 +36,7 @@ static if (isWotlk)
         assert(party.runUntil(() => party.find(svala) && party.cast_(54_140), 14.seconds), party.seen());
         auto sword = party.the(svala);
         party.engage(sword);
+        party.fallTo(sword, 3);
         party.hurtTo(sword, 47);
         assert(party.runUntil(() => party.all(novices).length == 3 && party.cast_(48_278), 5.seconds), party.seen());
         foreach (priest; party.all(novices))

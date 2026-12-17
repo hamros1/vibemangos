@@ -3,6 +3,7 @@ module dmangos.content.gundrak_fights;
 
 import dmangos.clientversion : isWotlk;
 import dmangos.scripting;
+import dmangos.scripting.encounter : between;
 
 static if (isWotlk)
 {
@@ -10,7 +11,8 @@ static if (isWotlk)
 
     private enum uint viper = 29_680, constrictor = 29_713, snake = 29_742, spirit = 29_791;
     private enum uint grip = 55_093, wrapped = 55_126, transformation = 55_098, frozen = 16_245;
-    private enum uint mojoFrenzy = 55_163;
+    private enum uint mojoFrenzy = 55_163, mortalStrikes = 54_715;
+    private enum uint altarRises = 31_199; // "As %s falls, the altar set into the floor begins to glow..."
     private enum uint rhino = 55_297, impaled = 54_958;
     private enum Tag mergeOnly = tag!"gundrak.first_elemental", merge = tag!"gundrak.elemental_merge";
     private immutable Location[3] snakeHoles = [Location(1783.81, 646.64, 133.95, 3.72),
@@ -21,13 +23,19 @@ static if (isWotlk)
         SpellRule(55_250, pulsesOnCreature: true), SpellRule(impaled, explicitTargetEffects: 1),
         SpellRule(55_218, effectChances: [100, 0, 100])];
 
+    immutable VoiceRule[] voiceRules = [
+        VoiceRule(29_304, aggro: [31_711], kill: [31_712, 31_713, 31_714], death: [31_715]), // Slad'ran
+        VoiceRule(29_305, aggro: [31_427], kill: [31_430, 31_431, 31_432], death: [31_433]), // Moorabi
+        VoiceRule(29_306, aggro: [32_534], kill: [32_540, 32_541, 32_542], death: [32_543]), // Gal'darah
+        VoiceRule(elemental, death: [31_226]),
+    ];
+
     @creature("npc_wrath_slad_ran")
     struct SladRan
     {
-        enum Step : ubyte { bite, bolt, nova, snakes }
+        enum Step : ubyte { bite, bolt, nova, vipers, constrictors }
         Schedule!Step steps;
         EntityRef[] serpents;
-        bool undergroundSwarm;
 
         void on(ref CreatureContext me, const ref EnteredCombat e)
         {
@@ -35,13 +43,22 @@ static if (isWotlk)
             steps.every(Step.bite, 5.seconds, 12.seconds);
             steps.every(Step.bolt, 8.seconds, 11.seconds);
             steps.every(Step.nova, 14.seconds, 17.seconds);
-            steps.every(Step.snakes, 6.seconds, 10.seconds);
         }
 
         void on(ref CreatureContext me, const ref Damaged e)
         {
-            if (e.after && e.after <= 75)
-                undergroundSwarm = true;
+            if (!e.after)
+                return;
+            if (e.crossed(90))
+            {
+                me.sayText(30_369);
+                steps.every(Step.vipers, 1.seconds, 8.seconds);
+            }
+            if (e.crossed(me.heroic ? 75 : 50))
+            {
+                me.sayText(30_370);
+                steps.after(Step.constrictors, 1.seconds);
+            }
         }
 
         void on(ref CreatureContext me, Step step)
@@ -53,16 +70,25 @@ static if (isWotlk)
                 if (const player = me.selectTarget(Pick.random, PickFilter.player))
                     me.castSpell(54_970, player);
                 break;
-            case Step.nova: me.castSelf(55_081); break;
-            case Step.snakes:
-                foreach (i; 0 .. 2)
-                {
-                    const entry = undergroundSwarm && i == 0 ? constrictor : viper;
-                    if (const add = me.summon(entry, snakeHoles[me.random(3)], 0, me.victim))
-                        serpents ~= add;
-                }
+            case Step.nova:
+                me.sayText(30_757); // "%s begins to cast Poison Nova!"
+                me.castSelf(55_081);
+                break;
+            case Step.vipers:
+                foreach (_; 0 .. 2)
+                    callSerpent(me, viper);
+                break;
+            case Step.constrictors:
+                callSerpent(me, constrictor);
+                steps.after(step, between(me, 3000, 5000));
                 break;
             }
+        }
+
+        private void callSerpent(ref CreatureContext me, uint entry)
+        {
+            if (const add = me.summon(entry, snakeHoles[me.random(3)], 0, me.victim))
+                serpents ~= add;
         }
 
         private void clear(ref CreatureContext me)
@@ -71,10 +97,13 @@ static if (isWotlk)
             foreach (actor; serpents)
                 me.despawn(actor);
             serpents = null;
-            undergroundSwarm = false;
         }
         void on(ref CreatureContext me, const ref Reset e) { clear(me); }
-        void on(ref CreatureContext me, const ref Died e) { clear(me); }
+        void on(ref CreatureContext me, const ref Died e)
+        {
+            me.sayText(altarRises);
+            clear(me);
+        }
     }
 
     @creature("npc_wrath_slad_ran_viper", "npc_wrath_slad_ran_constrictor")
@@ -133,13 +162,21 @@ static if (isWotlk)
             final switch (step)
             {
             case Step.stab: me.castSpell(mammoth ? 55_102 : 55_104); break;
-            case Step.tremor: me.castSelf(mammoth ? 55_101 : 55_142); break;
+            case Step.tremor:
+                if (me.random(2))
+                    me.sayText(31_429);
+                me.castSelf(mammoth ? 55_101 : 55_142);
+                break;
             case Step.shout: me.castSelf(mammoth ? 55_100 : 55_106); break;
             case Step.attempt:
                 if (mammoth)
                     break;
                 const percent = me.healthPercent;
-                me.castSelf(transformation);
+                if (me.castSelf(transformation) == ActionResult.ok)
+                {
+                    me.sayText(30_385); // "%s begins to transform!"
+                    me.sayText(31_428);
+                }
                 steps.after(Step.attempt, (percent < 50 ? 6 : 10).seconds);
                 break;
             }
@@ -150,6 +187,7 @@ static if (isWotlk)
             if (e.spell == transformation)
             {
                 mammoth = true;
+                me.sayText(30_388); // "%s transforms into a Mammoth!"
                 steps.cancel(Step.attempt);
             }
         }
@@ -160,6 +198,7 @@ static if (isWotlk)
             me.removeAura(me.self, transformation);
             me.removeAura(me.self, mojoFrenzy);
         }
+        void on(ref CreatureContext me, const ref Died e) { me.sayText(altarRises); }
     }
 
     /// Moorabi's Mojo Frenzy "increases the casting speed proportionally with the amount of damage taken": four
@@ -194,6 +233,7 @@ static if (isWotlk)
         {
             nextHealth = 50;
             me.zoneCombat();
+            me.castSelf(mortalStrikes, triggered: true);
             steps.every(Step.blow, 6.seconds, 11.seconds);
         }
 
@@ -296,6 +336,7 @@ static if (isWotlk)
             me.melee(on: false);
             me.combatMovement(on: false);
             steps.clear();
+            me.sayText(30_717); // "%s gathers its mojo and surges forward..."
             me.castSpell(54_878, me.owner, triggered: true);
             steps.after(Step.melt, 2.seconds);
         }
@@ -318,9 +359,14 @@ static if (isWotlk)
     @creature("npc_wrath_eck_the_ferocious")
     struct Eck
     {
-        enum Step : ubyte { bite, spit, leap, frenzy }
+        enum Step : ubyte { bite, spit, leap, warning, frenzy }
         Schedule!Step steps;
         bool berserk;
+
+        void on(ref CreatureContext me, const ref Spawned e)
+        {
+            me.sayText(30_740); // "Something stirs in the pool of mojo..."
+        }
 
         void on(ref CreatureContext me, const ref EnteredCombat e)
         {
@@ -328,7 +374,8 @@ static if (isWotlk)
             steps.every(Step.bite, 5.seconds, 10.seconds);
             steps.every(Step.spit, 9.seconds, 13.seconds);
             steps.every(Step.leap, 15.seconds, 19.seconds);
-            steps.after(Step.frenzy, 75.seconds);
+            steps.after(Step.warning, between(me, 76_000, 78_000));
+            steps.after(Step.frenzy, 90.seconds);
         }
         void on(ref CreatureContext me, const ref Damaged e)
         {
@@ -349,6 +396,7 @@ static if (isWotlk)
                     me.attack(target);
                 }
                 break;
+            case Step.warning: me.sayText(30_727); break; // "%s grows increasingly crazed!"
             case Step.frenzy:
                 berserk = true;
                 me.castSelf(55_816, triggered: true);
@@ -399,6 +447,7 @@ static if (isWotlk)
             transformed = true;
             me.castSelf(rhino, triggered: true);
             me.castSelf(55_285, triggered: true);
+            me.sayOneOf(32_535, 32_536);
             steps.every(Step.stomp, 5.seconds, 12.seconds);
             steps.every(Step.puncture, 8.seconds, 11.seconds);
             steps.every(Step.charge, 11.seconds, 13.seconds);
@@ -411,6 +460,7 @@ static if (isWotlk)
             Location at;
             if (!player || !me.locationOf(player, at))
                 return;
+            me.sayOneOf(32_537, 32_538, 32_539);
             me.castSpell(55_218, player, triggered: true);
             at.x += 8;
             if (const echo = me.summon(spirit, at, 5000))
@@ -438,6 +488,7 @@ static if (isWotlk)
                 if (const player = me.selectTarget(Pick.random, PickFilter.player | PickFilter.notVictim))
                 {
                     me.castSpell(54_956, player, triggered: true);
+                    me.sayText(30_718, player); // "$n is impaled!"
                     me.castAs(player, impaled, me.self, triggered: true);
                     steps.after(Step.release, 4.seconds);
                 }

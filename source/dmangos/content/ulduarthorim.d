@@ -33,6 +33,10 @@ static if (isWotlk)
         Location(2155.0f, -247.1f, 419.84f, 3.52f), Location(2115.0f, -245.9f, 419.84f, 5.58f),
     ];
 
+    immutable VoiceRule[] voiceRules = [
+        VoiceRule(thorimEntry, kill: [34_239, 34_240]),
+    ];
+
     immutable SpellRule[] spellRules = [
         SpellRule(hammer, explicitTargetEffects: 0b111),
         SpellRule(deafening, pulsesOnCreature: true),
@@ -44,7 +48,7 @@ static if (isWotlk)
     {
         enum Phase : ubyte { idle, opening, gauntlet, arena, finished }
         enum Step : ubyte { watch, wave, hammer, pillar, sifChannel, hardExpired, jump, strike, chain, charge,
-            release, berserk, victory, leave }
+            release, berserk, victory, leave, remember, sifSpeaks, outroFirst, outroSecond, outroThird }
         Schedule!Step steps;
         Phase phase;
         EntityRef sif, challenger, chargedOrb;
@@ -88,6 +92,9 @@ static if (isWotlk)
             me.holdCombat(on: true);
             me.signalDungeon(thorimState, EncounterState.inProgress);
             me.castSelf(sheath, triggered: true);
+            me.sayText(33_145); // "Interlopers! You mortals who dare to interfere with my sport will pay.... Wait--you...."
+            steps.after(Step.remember, 9.seconds);
+            steps.after(Step.sifSpeaks, 16_500.msecs);
             sif = me.summon(sifEntry, balcony);
             steps.every(Step.wave, 12.seconds, 12.seconds);
             steps.every(Step.hammer, 25.seconds, 16.seconds);
@@ -123,6 +130,7 @@ static if (isWotlk)
             phase = Phase.arena;
             foreach (step; [Step.wave, Step.hammer, Step.pillar, Step.sifChannel, Step.hardExpired])
                 steps.cancel(step);
+            me.sayText(33_148); // "Impertinent whelps, you dare challenge me atop my pedestal? ..."
             me.removeAura(me.self, sheath);
             me.teleport(arena);
             me.resetThreat();
@@ -265,7 +273,8 @@ static if (isWotlk)
                 break;
             case Step.hardExpired:
                 hard = false;
-                me.despawn(sif);
+                me.sayAs(sif, 33_368); // "These pathetic mortals are harmless, beneath my station. Dispose of them!"
+                me.despawn(sif, 5000);
                 me.castSelf(weakened, triggered: true);
                 break;
             case Step.jump: jumpIntoArena(me); break;
@@ -277,20 +286,33 @@ static if (isWotlk)
             case Step.charge: chargeOrb(me); break;
             case Step.release: releaseLightning(me); break;
             case Step.berserk:
+                // "My patience has reached its limit!" or "Failures! Weaklings!"
+                me.sayText(phase == Phase.arena ? 33_365 : 33_274);
                 me.castSelf(berserk[phase == Phase.arena], triggered: true);
                 if (phase == Phase.gauntlet)
                     me.castSelf(overload, triggered: true);
                 break;
             case Step.victory:
+                me.sayText(33_948); // "Stay your arms! I yield!"
+                steps.after(Step.outroFirst, 4.seconds);
+                steps.after(Step.outroSecond, hard ? 8.seconds : 11.seconds);
+                steps.after(Step.outroThird, hard ? 19.seconds : 21.seconds);
                 me.signalDungeon(thorimHard, hard ? 1 : 0);
                 me.signalDungeon(thorimState, EncounterState.done);
                 clearWave(me);
                 me.holdCombat(on: false);
                 me.unitFlags(UnitFlag.immuneToPlayer | UnitFlag.immuneToNpc);
                 me.evade();
-                steps.after(Step.leave, 15.seconds);
+                steps.after(Step.leave, 34.seconds);
                 break;
             case Step.leave: me.despawn(); break;
+            case Step.remember: me.sayText(33_270); break; // "I remember you... in the mountains...."
+            case Step.sifSpeaks: me.sayAs(sif, 33_325); break; // "Thorim, my lord! Why else would these invaders ..."
+            // "I feel as though I am awakening from a nightmare ...", "Sif... was Sif here? ...", "I need time to
+            // reflect...."; after Sif fought at his side "You! Fiend, you are not my beloved! Be gone!" and so on.
+            case Step.outroFirst: me.sayText(hard ? 33_952 : 33_949); break;
+            case Step.outroSecond: me.sayText(hard ? 33_953 : 33_950); break;
+            case Step.outroThird: me.sayText(hard ? 33_954 : 33_951); break;
             }
         }
 
@@ -479,6 +501,11 @@ static if (isWotlk)
 
         void on(ref CreatureContext me, const ref Spawned e) { standGuard(me); }
         void on(ref CreatureContext me, const ref Reset e) { standGuard(me); }
+        void on(ref CreatureContext me, const ref Died e)
+        {
+            if (const boss = me.creatureNearby(thorimEntry, 200))
+                me.sayAs(boss, 34_241); // "Do not hold back! Destroy them!"
+        }
 
         private void standGuard(ref CreatureContext me)
         {
@@ -524,7 +551,10 @@ static if (isWotlk)
                 steps.every(Step.blast, 5.seconds, 400.msecs);
                 break;
             case Step.blast: blastOn(me); break;
-            case Step.barrier: me.castSelf(barrier); break;
+            case Step.barrier:
+                me.sayText(33_267); // "%s surrounds itself with a crackling Runic Barrier!"
+                me.castSelf(barrier);
+                break;
             case Step.smash: me.castSpell(smash); break;
             case Step.rush:
                 if (const player = me.selectTarget(Pick.random, PickFilter.player | PickFilter.notInMelee))
@@ -571,6 +601,7 @@ static if (isWotlk)
         void on(ref CreatureContext me, const ref EnteredCombat e)
         {
             me.zoneCombat();
+            me.sayText(33_523); // "%s fortifies nearby allies with runic might!"
             me.castSelf(fortification, triggered: true);
             steps.every(Step.stomp, 10.seconds, 11.seconds);
             steps.every(Step.detonation, 25.seconds, 12.seconds);
@@ -602,6 +633,7 @@ static if (isWotlk)
         {
             if (e.id != helpSif || e.from.entry != thorimEntry)
                 return;
+            me.sayText(33_369); // "Impossible! Lord Thorim, I will bring your foes a frigid death!"
             Location at = arena;
             at.x += 8;
             me.teleport(at);

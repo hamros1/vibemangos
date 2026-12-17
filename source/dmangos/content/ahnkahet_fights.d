@@ -3,6 +3,7 @@ module dmangos.content.ahnkahet_fights;
 
 import dmangos.clientversion : isWotlk;
 import dmangos.scripting;
+import dmangos.scripting.encounter : between;
 
 static if (isWotlk)
 {
@@ -15,6 +16,11 @@ static if (isWotlk)
     private immutable Location princeFloor = Location(528.73, -846.00, 13.95, 0.68);
     immutable SpellRule[] spellRules = [SpellRule(55_926, pulsesOnCreature: true),
         SpellRule(57_061, areaSeenFromCenter: true), SpellRule(guardianAura, pulsesOnCreature: true)];
+
+    immutable VoiceRule[] voiceRules = [
+        VoiceRule(29_309, aggro: [31_884], kill: [31_888, 31_889, 31_890], death: [31_891]), // Elder Nadox
+        VoiceRule(29_308, aggro: [31_895], kill: [31_900, 31_901, 31_902], death: [31_903]), // Prince Taldaram
+    ];
 
     @creature("npc_wrath_elder_nadox")
     struct ElderNadox
@@ -47,6 +53,7 @@ static if (isWotlk)
             const count = me.creaturesNearby(guardianEgg, 35, eggs[]);
             if (count)
                 me.locationOf(eggs[me.random(cast(uint)count)], at);
+            me.sayText(31_894); // "An Ahn'kahar Guardian hatches!"
             protector = me.summon(guardian, at, 0, me.victim); // its aura shields him (`guardianAura`)
         }
 
@@ -65,6 +72,8 @@ static if (isWotlk)
                     me.castSpell(56_130, target);
                 break;
             case Step.hatch:
+                if (me.random(3) == 0)
+                    me.sayOneOf(31_886, 31_887);
                 foreach (i; 0 .. 2)
                 {
                     Location at = home;
@@ -157,6 +166,7 @@ static if (isWotlk)
             if (e.id != unlockPrince || descending)
                 return;
             descending = true;
+            me.sayText(32_350);
             me.removeAura(me.self, 60_342);
             me.castSelf(60_425, triggered: true);
             steps.after(Step.land, 850.msecs);
@@ -167,7 +177,6 @@ static if (isWotlk)
             me.zoneCombat();
             steps.every(Step.thirst, 3.seconds, 9.seconds);
             steps.every(Step.lights, 8.seconds, 17.seconds);
-            steps.every(Step.vanish, 22.seconds, 37.seconds);
         }
 
         private void conjure(ref CreatureContext me)
@@ -207,6 +216,8 @@ static if (isWotlk)
 
         void on(ref CreatureContext me, const ref Damaged e)
         {
+            if (e.crossed(75) || e.crossed(50) || e.crossed(25))
+                steps.after(Step.vanish, 1.seconds);
             if (hostage && (harm += e.amount) >= (me.heroic ? 40_000u : 20_000u))
             {
                 steps.cancel(Step.embrace);
@@ -234,11 +245,17 @@ static if (isWotlk)
                     conjure(me);
                 break;
             case Step.vanish:
+                if (hostage) // (still at the last one)
+                {
+                    steps.after(step, 1.seconds);
+                    break;
+                }
                 hostage = me.selectTarget(Pick.random, PickFilter.player | PickFilter.notVictim);
                 if (!hostage)
                     hostage = me.victim;
                 if (hostage)
                 {
+                    me.sayOneOf(31_896, 31_897);
                     me.castSelf(55_964, triggered: true);
                     me.combatMovement(on: false);
                     me.melee(on: false);
@@ -251,6 +268,7 @@ static if (isWotlk)
                     me.removeAura(me.self, 55_964);
                     me.castSpell(55_966, hostage, triggered: true);
                     me.castSpell(55_959, hostage, triggered: true);
+                    me.sayOneOf(31_898, 31_899);
                     steps.after(Step.release, 15.seconds);
                 }
                 else
@@ -310,41 +328,60 @@ static if (isWotlk)
         }
     }
 
+    /// Where the mushrooms of Amanitar's cavern grow.
+    private immutable Location[32] mushroomBeds = [
+        Location(373.48f, -856.53f, -74.31f, 0.21f), Location(358.48f, -879.32f, -75.95f, 5.17f),
+        Location(356.55f, -846.30f, -72.18f, 3.19f), Location(332.37f, -846.08f, -74.31f, 4.83f),
+        Location(360.22f, -862.05f, -75.23f, 1.66f), Location(351.72f, -890.96f, -76.55f, 1.06f),
+        Location(345.81f, -869.18f, -77.18f, 1.36f), Location(367.52f, -884.01f, -77.33f, 4.28f),
+        Location(370.60f, -868.43f, -74.20f, 0.89f), Location(381.32f, -873.24f, -74.83f, 1.10f),
+        Location(371.59f, -873.81f, -74.72f, 1.08f), Location(340.41f, -891.64f, -74.99f, 1.13f),
+        Location(368.21f, -851.60f, -74.00f, 4.69f), Location(328.70f, -853.98f, -75.51f, 0.58f),
+        Location(366.41f, -876.39f, -75.53f, 5.25f), Location(380.14f, -861.43f, -73.46f, 3.79f),
+        Location(373.30f, -888.81f, -79.04f, 5.60f), Location(348.36f, -848.08f, -73.54f, 1.75f),
+        Location(352.56f, -882.66f, -75.68f, 3.82f), Location(357.90f, -871.18f, -75.78f, 2.44f),
+        Location(360.10f, -842.34f, -71.09f, 4.35f), Location(348.13f, -861.52f, -74.61f, 2.57f),
+        Location(401.49f, -866.71f, -73.22f, 0.89f), Location(360.17f, -889.15f, -76.75f, 3.61f),
+        Location(350.18f, -907.73f, -74.95f, 5.04f), Location(340.63f, -856.60f, -74.24f, 4.42f),
+        Location(366.48f, -859.76f, -74.83f, 1.50f), Location(359.15f, -853.33f, -74.48f, 5.65f),
+        Location(375.00f, -879.09f, -75.56f, 1.87f), Location(339.53f, -850.46f, -74.45f, 4.76f),
+        Location(337.05f, -864.00f, -75.73f, 4.64f), Location(398.28f, -851.87f, -68.84f, 0.58f),
+    ];
+
     @creature("npc_wrath_amanitar")
     struct Amanitar
     {
         enum Step : ubyte { shrink, bolt, bash, root, grow }
         Schedule!Step steps;
-        EntityRef[] mushrooms;
+        EntityRef[mushroomBeds.length] mushrooms;
 
         void on(ref CreatureContext me, const ref EnteredCombat e)
         {
             me.zoneCombat();
-            steps.every(Step.grow, 500.msecs, 22.seconds);
+            foreach (i; 0 .. mushroomBeds.length)
+                grow(me, i);
+            steps.after(Step.grow, between(me, 55_000, 61_000));
             steps.every(Step.shrink, 9.seconds, 28.seconds);
             steps.every(Step.bolt, 5.seconds, 13.seconds);
             steps.every(Step.bash, 11.seconds, 14.seconds);
             steps.every(Step.root, 15.seconds, 17.seconds);
         }
 
-        private void grow(ref CreatureContext me)
+        private void grow(ref CreatureContext me, size_t bed)
         {
-            const center = me.location;
-            foreach (i; 0 .. 8)
-            {
-                Location at = center;
-                at.x += (i < 4 ? -1 : 1) * (8 + 4 * cast(int)(i % 4));
-                at.y += 7 * (cast(int)(i % 4) - 2);
-                if (const spawn = me.summon(i % 3 == 0 ? healthy : poisonous, at, 25_000))
-                    mushrooms ~= spawn;
-            }
+            mushrooms[bed] = me.summon(me.random(2) ? healthy : poisonous, mushroomBeds[bed]);
         }
 
         void on(ref CreatureContext me, Step step)
         {
             final switch (step)
             {
-            case Step.grow: grow(me); break;
+            case Step.grow: // where one was used up another comes
+                foreach (i, mushroom; mushrooms)
+                    if (!me.alive(mushroom))
+                        grow(me, i);
+                steps.after(step, between(me, 55_000, 61_000));
+                break;
             case Step.shrink: me.castSelf(mini); break;
             case Step.bolt: me.castSelf(57_088); break;
             case Step.bash: me.castSpell(57_094); break;
@@ -360,7 +397,7 @@ static if (isWotlk)
             steps.clear();
             foreach (spawn; mushrooms)
                 me.despawn(spawn);
-            mushrooms = null;
+            mushrooms[] = EntityRef.init;
             EntityRef[5] players;
             foreach (player; players[0 .. me.playersNear(75, players[])])
             {
@@ -376,18 +413,46 @@ static if (isWotlk)
     @creature("npc_wrath_ahnkahet_mushroom")
     struct Mushroom
     {
-        enum Step : ubyte { poison }
+        enum Step : ubyte { feel, wither }
         Schedule!Step steps;
+        bool burst;
 
         void on(ref CreatureContext me, const ref Spawned e)
         {
             me.reactState(Reaction.passive);
             me.castSelf(me.self.entry == healthy ? 56_740 : 56_741, triggered: true);
             if (me.self.entry == poisonous)
-                steps.every(Step.poison, 3.seconds, 4.seconds);
+                steps.every(Step.feel, 2400.msecs, 500.msecs); // (once it has grown)
         }
 
-        void on(ref CreatureContext me, Step step) { me.castSelf(57_061, triggered: true); }
+        void on(ref CreatureContext me, Step step)
+        {
+            if (step == Step.wither)
+            {
+                me.despawn();
+                return;
+            }
+            EntityRef[1] players;
+            if (me.playersNear(3, players[]))
+                release(me);
+        }
+
+        void on(ref CreatureContext me, const ref Damaged e)
+        {
+            if (e.after && me.self.entry == poisonous)
+                release(me);
+        }
+
+        /// Trodden on or struck, a poisonous one gives off its cloud, once, and shrivels.
+        private void release(ref CreatureContext me)
+        {
+            if (burst)
+                return;
+            burst = true;
+            steps.cancel(Step.feel);
+            me.castSelf(57_061, triggered: true);
+            steps.after(Step.wither, 4850.msecs);
+        }
 
         void on(ref CreatureContext me, const ref Died e)
         {

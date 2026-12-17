@@ -159,6 +159,9 @@ not say, the module that owns the spell or quest declares, and the server asks t
   theirs.
 * `immutable QuestRule[] questRules` (`ScriptRuntime.questRules`): a quest whose creature is told when
   another player helps (`aidWatcher`, `aidSignal`: Eris Havenfire's).
+* `immutable VoiceRule[] voiceRules` (`ScriptRuntime.voice(creature)`): what a boss says at its pull, at a
+  player it kills (with a pause between two) and at its death, as `broadcast_text` ids. A line of an ability,
+  a phase or a scene is said by the script where that happens.
 * A spell's own formula is its `@spell` script's: `EffectDamage` is raised before a creature's direct
   damage strikes, and `SpellContext.setAmount` sets it (General Rajaxx's Thundercrash, half the target's
   health).

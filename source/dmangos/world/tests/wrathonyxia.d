@@ -34,7 +34,7 @@ static if (isWotlk)
         raid.hurtTo(dragon, 63);
         const whelps = mode ? 40 : 20;
         assert(raid.runUntil(() => raid.ask(OnyxiaData.onyxia) == OnyxiaData.liftoff
-            && raid.all(npcOnyxiaWhelp).length >= whelps && raid.find(npcOnyxianLairGuard), 32.seconds),
+            && raid.all(npcOnyxiaWhelp).length >= whelps && raid.find(npcOnyxianLairGuard), 75.seconds),
             format!"expected %s whelps, saw %s. %s"(whelps, raid.all(npcOnyxiaWhelp).length, raid.seen()));
         auto guard = raid.the(npcOnyxianLairGuard);
         raid.engage(guard);

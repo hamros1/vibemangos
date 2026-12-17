@@ -28,6 +28,7 @@ static if (isWotlk)
         auto party = new Scene(halls, spawnOf(halls, bjarngrim), [classPaladin, classPriest, classMage],
             80, dungeonDifficulty: difficulty);
         auto general = pull(party, bjarngrim);
+        party.fallTo(general, 2);
         foreach (stance; [53_792u, 53_790, 53_791])
             assert(party.runUntil(() => general.auras.find(stance) !is null, 22.seconds), party.seen());
         party.kill(general);
@@ -37,7 +38,7 @@ static if (isWotlk)
         foreach (i, threshold; [78u, 58u, 38u])
         {
             party.hurtTo(smith, threshold);
-            assert(party.runUntil(() => party.all(molten).length == (i + 1) * 2, 8.seconds), party.seen());
+            assert(party.runUntil(() => party.all(molten).length == (i + 1) * 2, (i ? 42 : 20).seconds), party.seen());
             foreach (golem; party.all(molten))
                 if (golem.template_.entry != brittle)
                 {

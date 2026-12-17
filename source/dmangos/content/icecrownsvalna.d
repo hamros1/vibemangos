@@ -12,7 +12,8 @@ static if (isWotlk)
         shieldBroken = tag!"icecrown.svalna_shield_broken";
     package enum uint crokEntry = 37_129, svalnaEntry = 37_126;
     package enum Tag resetFrostwing = tag!"icecrown.frostwing_reset";
-    private enum Tag captainFell = tag!"icecrown.frostwing_captain_fell";
+    private enum Tag captainFell = tag!"icecrown.frostwing_captain_fell",
+        svalnaFell = tag!"icecrown.svalna_fell";
     private enum uint impalingSpear = 71_443, spear = 38_248, hurlSpear = 71_466, removeSpear = 71_462;
     private enum uint caress = 70_078, revive = 70_053, aetherShield = 71_463, surge = 71_465;
     package enum uint[4] captains = [37_122, 37_123, 37_124, 37_125];
@@ -28,6 +29,28 @@ static if (isWotlk)
     immutable SpellRule[] spellRules = [SpellRule(surge, pulsesOnCreature: true),
         SpellRule(dominate, npcCharmControlsPlayer: true), SpellRule(71_274, pulsesOnCreature: true)];
 
+    immutable VoiceRule[] voiceRules = [
+        VoiceRule(svalnaEntry, kill: [37_654]),
+        VoiceRule(crokEntry, death: [-3_900_012]),
+        VoiceRule(captains[0], kill: [37_075], death: [37_074]),
+        VoiceRule(captains[1], kill: [37_658], death: [37_665]),
+        VoiceRule(captains[2], kill: [37_660], death: [37_666]),
+        VoiceRule(captains[3], kill: [37_662], death: [37_668]),
+        VoiceRule(risen[0], kill: [37_075], death: [37_077]),
+        VoiceRule(risen[1], kill: [37_658], death: [37_659]),
+        VoiceRule(risen[2], kill: [37_660], death: [37_661]),
+        VoiceRule(risen[3], kill: [37_662], death: [37_663]),
+    ];
+
+    /// What the Argent party and Sister Svalna say at the mouth of the hall.
+    private static immutable Beat[] musterLines = [
+        { at: 0, text: 36_945 },
+        { at: 7000, text: 36_948, by: captains[0] },
+        { at: 14_000, text: 36_946 },
+        { at: 25_000, call: "svalnaTaunts" },
+        { at: 35_000, call: "setOff" },
+    ];
+
     @areaTrigger("icecrown_begin_frostwing")
     struct FrostwingEntrance
     {
@@ -42,12 +65,13 @@ static if (isWotlk)
     {
         enum Step : ubyte { move, check, scourgeStrike, deathStrike }
         Schedule!Step steps;
+        Sequence!(musterLines, "muster") muster;
         EntityRef starter;
         EntityRef[4] party;
         @transient EntityRef[] enemies;
         uint waypoint;
         ubyte fallen;
-        bool walking, atPack;
+        bool walking, atPack, weakened;
 
         void on(ref CreatureContext me, const ref Signal e)
         {
@@ -55,7 +79,6 @@ static if (isWotlk)
             {
                 starter = EntityRef(cast(uint) e.value);
                 walking = true;
-                me.sayText(36_945);
                 me.signalDungeon(svalnaState, EncounterState.special);
                 me.combatMovement(on: false);
                 foreach (i, entry; captains)
@@ -64,17 +87,35 @@ static if (isWotlk)
                     if (party[i])
                         me.signal(party[i], advance);
                 }
-                steps.after(Step.move, 4.seconds);
+                muster.start();
             }
             else if (e.id == resetFrostwing)
             {
-                walking = atPack = false;
+                walking = atPack = weakened = false;
+                muster.stop();
                 waypoint = 0;
                 fallen = 0;
                 enemies = null;
                 steps.clear();
                 me.combatMovement(on: true);
                 me.evade();
+            }
+        }
+
+        void svalnaTaunts(ref CreatureContext me)
+        {
+            if (auto mistress = me.creatureNearby(svalnaEntry, 250))
+                me.sayAs(mistress, 37_024);
+        }
+
+        void setOff(ref CreatureContext me) { steps.after(Step.move, 1.msecs); }
+
+        void on(ref CreatureContext me, const ref Damaged e)
+        {
+            if (!weakened && e.after <= 10)
+            {
+                weakened = true;
+                me.sayText(walking ? 37_164 : 37_165);
             }
         }
 
@@ -121,6 +162,8 @@ static if (isWotlk)
                     return;
                 }
                 atPack = true;
+                if (waypoint == 0)
+                    me.sayText(37_013);
                 collectPack(me);
             }
             foreach (foe; enemies)
@@ -202,7 +245,7 @@ static if (isWotlk)
 
     private mixin template Captain(size_t index)
     {
-        enum Step : ubyte { strike, support, special }
+        enum Step : ubyte { strike, support, special, farewell }
         Schedule!Step steps;
         bool undead, usedShield;
 
@@ -210,7 +253,11 @@ static if (isWotlk)
         {
             undead = me.self.entry == risen[index];
             if (undead)
+            {
                 me.castSelf(70_089, triggered: true);
+                static immutable uint[4] awakened = [37_076, 37_664, 37_667, 37_669];
+                me.sayText(awakened[index]);
+            }
         }
 
         void on(ref CreatureContext me, const ref Signal e)
@@ -219,6 +266,8 @@ static if (isWotlk)
                 me.follow(e.from, 3.5f + index, 1.25f + 0.9f * index);
             else if (e.id == endEscort)
                 me.die();
+            else if (e.id == svalnaFell)
+                steps.after(Step.farewell, e.value.seconds);
             else if (e.id == resetFrostwing)
             {
                 me.follow(EntityRef.init);
@@ -268,6 +317,10 @@ static if (isWotlk)
                 if (auto player = me.selectTarget(Pick.random, PickFilter.player | PickFilter.notVictim))
                     me.castSpell(specials[index], player);
                 break;
+            case Step.farewell:
+                static immutable uint[4] farewells = [37_534, 37_533, 37_535, 37_536];
+                me.sayText(farewells[index]);
+                break;
             }
         }
 
@@ -285,7 +338,17 @@ static if (isWotlk)
         void on(ref CreatureContext me, const ref Reset e)
         {
             usedShield = false;
-            steps.clear();
+            foreach (step; [Step.strike, Step.support, Step.special])
+                steps.cancel(step);
+        }
+
+        void on(ref CreatureContext me, const ref Died e)
+        {
+            import std.algorithm.searching : canFind;
+
+            if (vrykul[].canFind(e.killer.entry))
+                if (auto mistress = me.creatureNearby(svalnaEntry, 250))
+                    me.sayAs(mistress, 37_163);
         }
     }
 
@@ -472,6 +535,14 @@ static if (isWotlk)
         {
             cleanUp(me);
             me.sayText(37_135);
+            int wait = 5;
+            foreach (entry; captains)
+                if (auto captain = me.creatureNearby(entry, 100))
+                    if (me.healthOf(captain))
+                    {
+                        me.signal(captain, svalnaFell, wait);
+                        wait += 6;
+                    }
             me.signalDungeon(svalnaState, EncounterState.done);
         }
     }

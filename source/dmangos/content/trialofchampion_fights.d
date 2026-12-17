@@ -173,11 +173,14 @@ static if (isWotlk)
                 me.combatMovement(on: false);
                 me.unitFlags(guarded);
                 me.standState(StandState.kneel);
+                // "I yield! I submit. Excellent work. May I run away now?" or "Excellent work!"
+                me.sayText(me.self.entry == eadric ? 35_761 : 35_232);
                 steps.after(Step.concede, 1.seconds);
             }
             else if (me.self.entry == paletress && !called && e.crossed(25))
             {
                 called = true;
+                me.sayText(35_764); // "Take this time to consider your past deeds."
                 me.interrupt();
                 me.castSelf(66_546, triggered: true);
                 me.castSelf(shield, triggered: true);
@@ -196,6 +199,7 @@ static if (isWotlk)
             {
                 memory = EntityRef.init;
                 me.removeAura(me.self, shield);
+                me.sayText(35_231); // "Even the darkest memory fades when confronted!"
             }
         }
 
@@ -213,11 +217,16 @@ static if (isWotlk)
                 final switch (step)
                 {
                 case Step.primary: me.castSelf(66_865); break;
-                case Step.secondary: me.castSelf(66_935); break;
+                case Step.secondary:
+                    me.sayText(35_415); // "%s begins to radiate light. Shield your eyes!"
+                    me.castSelf(66_935);
+                    break;
                 case Step.third:
                     marked = me.selectTarget(Pick.random, PickFilter.player);
                     if (marked)
                     {
+                        me.sayText(35_408, marked); // "%s targets $n with the Hammer of the Righteous!"
+                        me.sayText(35_442);         // "Hammer of the Righteous!"
                         me.castSpell(66_863, marked, triggered: true);
                         steps.after(Step.throwHammer, 1300.msecs);
                     }
@@ -291,7 +300,10 @@ static if (isWotlk)
                 if (const target = me.selectTarget(Pick.random, PickFilter.player))
                     me.castSpell(66_619, target);
                 break;
-            case Step.fear: me.castSelf(66_552); break;
+            case Step.fear:
+                me.sayText(35_491); // "%s begins to invoke the Waking Nightmare!"
+                me.castSelf(66_552);
+                break;
             }
         }
 
@@ -354,6 +366,8 @@ static if (isWotlk)
             changing = false;
             me.setOwnHealth(me.maxHealth());
             me.castSelf(67_693, triggered: true);
+            // "My rotting flesh was just getting in the way!" and "I have no need for bones to best you!"
+            me.sayText(form == 1 ? 35_771 : 35_772);
             me.display(form == 1 ? 29_806 : 29_807);
             me.unitFlags(guarded, set: false);
             me.combatMovement(on: true);

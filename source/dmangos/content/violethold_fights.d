@@ -9,9 +9,18 @@ static if (isWotlk)
     import dmangos.content.violethold : erekem, guard, resetPrisoner;
 
     private enum uint globule = 29_321, sphere = 29_271, sentry = 29_364, bubble = 54_306, drained = 59_820;
+    private enum Tag guardFell = tag!"violet_hold.erekem_guard_fell";
     private enum uint opticLink = 54_396, voidShift = 54_361, voidPhase = 54_343;
     immutable SpellRule[] spellRules = [SpellRule(54_379, areaSeenFromCenter: true),
         SpellRule(58_693, areaSeenFromCenter: true), SpellRule(58_694, areaSeenFromCenter: true)];
+
+    immutable VoiceRule[] voiceRules = [
+        VoiceRule(erekem, aggro: [31_821], kill: [31_822, 31_823, 31_824], death: [31_825]),
+        VoiceRule(29_313, aggro: [32_056], kill: [32_050, 32_051, 32_052], death: [32_049]), // Ichoron
+        VoiceRule(29_266, aggro: [31_805], kill: [31_808, 31_809, 31_810], death: [31_811]), // Xevozz
+        VoiceRule(29_314, aggro: [31_572], kill: [31_576, 31_577, 31_578], death: [31_579]), // Zuramat
+        VoiceRule(31_134, aggro: [31_723], kill: [31_725, 31_726, 31_727], death: [31_728]), // Cyanigosa
+    ];
 
     private mixin template Prisoner()
     {
@@ -25,7 +34,16 @@ static if (isWotlk)
     @creature("npc_wrath_erekem")
     struct Erekem
     {
-        mixin Prisoner;
+        ubyte guardsLost;
+
+        void on(ref CreatureContext me, const ref Signal e)
+        {
+            if (e.id == resetPrisoner)
+                me.evade();
+            else if (e.id == guardFell)
+                me.sayText(guardsLost++ ? 30_124 : 31_893);
+        }
+
         enum Step : ubyte { bloodlust, shield, heal, shock, strike }
         Schedule!Step steps;
 
@@ -35,6 +53,7 @@ static if (isWotlk)
             EntityRef[2] escort;
             foreach (foe; escort[0 .. me.creaturesNearby(guard, 33, escort[])])
                 me.attack(foe, e.enemy);
+            guardsLost = 0;
             steps.every(Step.bloodlust, 5.seconds, 45.seconds);
             steps.every(Step.shield, 2.seconds, 24.seconds);
             steps.every(Step.heal, 7.seconds, 13.seconds);
@@ -88,6 +107,12 @@ static if (isWotlk)
                 me.castSelf(54_462);
             else
                 me.castSpell(14_516);
+        }
+        void on(ref CreatureContext me, const ref Died e)
+        {
+            EntityRef[1] shaman;
+            if (me.creaturesNearby(erekem, 60, shaman[]))
+                me.signal(shaman[0], guardFell);
         }
 
         void on(ref CreatureContext me, const ref Reset e) { steps.clear(); }
@@ -178,7 +203,7 @@ static if (isWotlk)
             regroup(me);
         }
 
-        private void regroup(ref CreatureContext me)
+        private void regroup(ref CreatureContext me, bool rejoined = false)
         {
             separating = false;
             landed = 0;
@@ -191,11 +216,18 @@ static if (isWotlk)
             if (me.healthPercent <= 25)
             {
                 if (!frenzy)
+                {
                     me.castSelf(54_312, triggered: true);
+                    me.sayText(32_054);
+                }
                 frenzy = true;
             }
             else
+            {
                 me.castSelf(bubble, triggered: true);
+                if (rejoined)
+                    me.sayText(32_055);
+            }
             steps.every(Step.blast, 4.seconds, 8.seconds);
             steps.every(Step.volley, 7.seconds, 12.seconds);
         }
@@ -217,6 +249,8 @@ static if (isWotlk)
             steps.clear();
             me.interrupt();
             me.removeAura(me.self, bubble);
+            me.sayText(32_053);
+            me.sayText(30_086); // "%s's Protective Bubble shatters!"
             me.castSelf(54_379, triggered: true);
             me.castSelf(drained, triggered: true);
             const current = me.healthOf(me.self);
@@ -295,7 +329,7 @@ static if (isWotlk)
             case Step.blast: me.castSpell(54_237); break;
             case Step.volley: me.castSelf(54_241); break;
             case Step.rejoin:
-                regroup(me);
+                regroup(me, rejoined: true);
                 clearDrops(me);
                 break;
             }
@@ -350,12 +384,16 @@ static if (isWotlk)
                     me.castSpell(54_226, target);
                 break;
             case Step.callSphere:
+                me.sayOneOf(29_931, 31_806);
                 foreach (i; 0 .. (me.heroic ? 2 : 1))
                 {
                     Location at = me.location;
                     at.x += i == 0 ? 20 : -20;
                     if (const orb = me.summon(sphere, at, 34_000))
+                    {
                         spheres ~= orb;
+                        me.sayAs(orb, 30_087); // "%s begins to summon!"
+                    }
                 }
                 break;
             case Step.watch:
@@ -367,6 +405,7 @@ static if (isWotlk)
                     if (at.distanceSq2d(me.location) <= 16)
                     {
                         me.castSelf(54_160, triggered: true);
+                        me.sayOneOf(29_981, 31_807);
                         const reached = orb;
                         orb = EntityRef.init;
                         me.despawn(reached);
@@ -426,7 +465,10 @@ static if (isWotlk)
         {
             final switch (step)
             {
-            case Step.shroud: me.castSelf(54_524); break;
+            case Step.shroud:
+                me.castSelf(54_524);
+                me.sayText(31_574);
+                break;
             case Step.shift:
                 if (const target = me.selectTarget(Pick.random, PickFilter.player))
                     me.castSpell(voidShift, target);
@@ -496,7 +538,10 @@ static if (isWotlk)
         {
             final switch (step)
             {
-            case Step.vacuum: me.castSelf(58_694); break;
+            case Step.vacuum:
+                me.sayText(31_740);
+                me.castSelf(58_694);
+                break;
             case Step.storm:
                 if (const target = me.selectTarget(Pick.random, PickFilter.player))
                     me.castSpell(58_693, target);

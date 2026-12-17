@@ -190,6 +190,7 @@ mixin template CreatureScripting()
         }
         static if (!is(E == Spawned))
             scripts_.raise(behaviour, context, event);
+        speakAt(event);
         checkpointQuestActor(is(E == MovementDone) || is(E == Died) || is(E == SummonedDied));
     }
 
@@ -221,7 +222,6 @@ mixin template CreatureScripting()
 
     private void checkpointQuestActor(bool immediate)
     {
-
         if (auto map = world_)
             if (map.world !is null)
                 map.world.questActorChanged(map, me, questActorPlayer(), immediate);
