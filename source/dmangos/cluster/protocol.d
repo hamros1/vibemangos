@@ -26,7 +26,7 @@ import dmangos.serialization : deserialize, LengthPrefix, serialize;
 @safe: // the compiler checks every function here
 
 /// Changes whenever a message changes; nodes speaking another version are turned away.
-enum ushort protocolVersion = 151; // the Group Finder board's browse and pick (`GroupOp.boardBrowse`, `boardPick`)
+enum ushort protocolVersion = 152; // the cluster key's `LinkChallenge` and `LinkProof`
 
 /// Size of a frame header.
 enum frameHeaderSize = 16;
@@ -108,6 +108,8 @@ enum MessageType : ushort
     scriptQuestCredit = 69,
     lookingForGroupListed = 70,
     dungeonFinderOrder = 71,
+    linkChallenge = 72,
+    linkProof = 73,
 }
 
 /**
@@ -522,6 +524,7 @@ enum RejectReason : ubyte
     notInView = 6,        /// a member the coordinator has not admitted
     wrongRealm = 7,       /// a different realm on the login server
     retiredIncarnation = 8, /// a process the coordinator fenced out of its lease: it may join again as a new one
+    wrongKey = 9,         /// no proof of the same `cluster.key`
 }
 
 /// A frame's header.
@@ -551,6 +554,23 @@ struct Hello
     bool gateway;           /// a gateway (docs/SERVICES.md): clients' connections, no regions or services
     ulong quorum;           /// fixed voter roster and lease identity, or zero for the original mode
     uint realmId = 1;       /// the login server's realm ID, shared by all nodes in this cluster
+}
+
+/// The dialed side's answer to a hello where a `cluster.key` is set: prove that you know it.
+struct LinkChallenge
+{
+    enum type = MessageType.linkChallenge;
+
+    ubyte[32] nonce; /// random, for this link alone
+}
+
+/// A side's proof that it knows the `cluster.key` (`cluster/linkkey.d`); the key itself is never sent.
+struct LinkProof
+{
+    enum type = MessageType.linkProof;
+
+    ubyte[32] nonce; /// the dialer's own random number; empty from the dialed side, which has sent its own
+    ubyte[32] mac;
 }
 
 /// The reply to a hello that is refused; the link closes after it.
@@ -1536,7 +1556,7 @@ private enum ulong protocolFingerprint = () {
 }();
 
 /// The protocol version whose messages `protocolFingerprint` was recorded for, and the fingerprint.
-private enum recordedVersion = 151, recordedFingerprint = 0xad2a3d02c76cde64UL;
+private enum recordedVersion = 152, recordedFingerprint = 0x9892e7f7c95f17bfUL;
 
 static assert(protocolVersion == recordedVersion && protocolFingerprint == recordedFingerprint,
     "the cluster messages (or protocolVersion) changed: if the messages changed, raise protocolVersion; then record "

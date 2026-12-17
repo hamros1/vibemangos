@@ -2238,7 +2238,7 @@ private:
     {
         auto hello = own;
         hello.expected = expected;
-        return new Link(this, clock, hello, dialed, address, config.heartbeatMs.msecs, config.failureTimeoutMs.msecs);
+        return new Link(this, clock, hello, dialed, address, config.heartbeatMs.msecs, config.failureTimeoutMs.msecs, config.key);
     }
 
     const(ViewMember)* find(ushort node) const

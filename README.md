@@ -107,6 +107,7 @@ one realm ID and one database server, and divide the world between them. Players
    "cluster": {
        "node_id": 2,
        "name": "my-realm",
+       "key": "<the same long random secret on every node>",
        "listen_address": "10.0.0.2",
        "listen_port": 9000,
        "advertise_address": "10.0.0.2",
@@ -120,13 +121,15 @@ one realm ID and one database server, and divide the world between them. Players
    }
    ```
 
-4. Create the `run` directory for the vote file, then start `authserver` on one machine and `worldserver` on each. `.cluster status` in game shows the nodes.
+4. Create the `run` directory for the vote file, then start `authserver` on one machine and `worldserver` on each.
+   `.cluster status` in game shows the nodes.
 
 New logins go to the node with the fewest players, and busy parts of the world move to idle nodes by themselves.
 
-**Keep the cluster port (9000) and the database on a private network.** Links between nodes are neither encrypted nor
-authenticated. The [full walkthrough](docs/CLUSTER.md#setting-up-several-machines) covers the database user, the
-firewall, gateways, adding and stopping nodes, and what happens when a machine dies.
+Nodes prove to each other that they know the `key`; `openssl rand -hex 32` makes a good one. Their traffic is not
+encrypted, so **keep the cluster port (9000) and the database on a private network** or a WireGuard one. The [full
+walkthrough](docs/CLUSTER.md#setting-up-several-machines) covers the database user, the firewall, gateways, adding and
+stopping nodes, and what happens when a machine dies.
 
 ## Using the server
 

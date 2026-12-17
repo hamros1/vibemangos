@@ -7,6 +7,9 @@ module dmangos.cluster.config;
 import std.exception : enforce;
 import std.format : format;
 
+import std.algorithm.searching : startsWith;
+
+import dmangos.cluster.linkkey : minKeyLength;
 import dmangos.json : JsonName;
 
 struct ClusterVoter
@@ -22,8 +25,13 @@ struct ClusterConfig
     @JsonName("node_id") ushort nodeId;
     /// The cluster's name: nodes of another cluster are turned away.
     string name = "dmangos";
-    /// Where to accept other nodes' connections.
-    @JsonName("listen_address") string listenAddress = "0.0.0.0";
+    /**
+     * The cluster's secret, the same on every node (docs/CLUSTER.md): a node without it is turned away. Needed
+     * wherever other machines can reach `listen_address`.
+     */
+    string key;
+    /// Where to accept other nodes' connections: this machine's alone, unless set.
+    @JsonName("listen_address") string listenAddress = "127.0.0.1";
     @JsonName("listen_port") ushort listenPort = 9000; /// ditto
     /// The address other nodes reach this one at (the listen address, if that is not 0.0.0.0).
     @JsonName("advertise_address") string advertiseAddress = "127.0.0.1";
@@ -139,6 +147,10 @@ struct ClusterConfig
             return;
         enforce(name.length > 0 && name.length < 64, "cluster.name must have 1 to 63 characters");
         enforce(listenPort != 0, "cluster.listen_port must be set");
+        enforce(key.length == 0 || key.length >= minKeyLength,
+            format!"cluster.key must have at least %s characters"(minKeyLength));
+        enforce(key.length || listenAddress.startsWith("127."), "other machines can reach cluster.listen_address "
+            ~ listenAddress ~ ": set the same cluster.key on every node, or listen on 127.0.0.1");
         enforce(advertiseAddress.length > 0 && advertiseAddress != "0.0.0.0",
             "cluster.advertise_address must be an address other nodes can reach");
         splitAddress(coordinator);
@@ -210,6 +222,12 @@ unittest
     assert(c.isCoordinator && c.advertised == "127.0.0.1:9000");
     c.listenPort = 9001;
     assert(!c.isCoordinator);
+    c.listenAddress = "10.0.0.1";
+    assertThrown(c.validate(), "other machines can reach it and nothing asks who they are");
+    c.key = "short";
+    assertThrown(c.validate());
+    c.key = "a key long enough to keep";
+    c.validate();
     c.coordinator = "nonsense";
     assertThrown(c.validate());
     c.coordinator = "10.0.0.1:9000";
