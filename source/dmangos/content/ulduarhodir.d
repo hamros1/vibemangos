@@ -6,6 +6,8 @@ import dmangos.scripting;
 
 static if (isWotlk)
 {
+    import dmangos.content.raidfeats : featMark;
+    import dmangos.content.ulduarfeats : UlduarFeat;
     import dmangos.content.ulduar : raidMode;
     import dmangos.content.ulduarkologarn : kologarnState;
 
@@ -218,6 +220,8 @@ static if (isWotlk)
                     {
                         ++chill.stacks;
                         me.castAs(player, coldStack, player, triggered: true);
+                        if (chill.stacks == 3)
+                            me.signalDungeon(featMark, UlduarFeat.chilled);
                     }
                     me.castCustom(player, bitingDamage, player, [200 << chill.stacks, 0, 0]);
                 }
@@ -281,6 +285,7 @@ static if (isWotlk)
                 Location at;
                 if (!me.locationOf(player, at) || shelters.canFind!(spot => spot.distanceSq(at) < 6 * 6))
                     continue;
+                me.signalDungeon(featMark, UlduarFeat.frozenRaider);
                 if (me.hasAura(player, frozenPrison))
                     me.castAs(player, flashKill, player, triggered: true);
                 else if (const cage = me.summon(raidPrison, at, 30_000))
@@ -363,6 +368,8 @@ static if (isWotlk)
             me.reactState(Reaction.passive);
             me.melee(on: false);
         }
+
+        void on(ref CreatureContext me, const ref Died e) { me.signalDungeon(featMark, UlduarFeat.helperDied); }
 
         void on(ref CreatureContext me, const ref Signal e)
         {

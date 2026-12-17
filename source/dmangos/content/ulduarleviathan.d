@@ -6,6 +6,8 @@ import dmangos.scripting;
 
 static if (isWotlk)
 {
+    import dmangos.content.raidfeats : featMark;
+    import dmangos.content.ulduarfeats : UlduarFeat;
     import dmangos.content.ulduar : flameLeviathan, leviathanState, raidMode, siegeTowers, siegeReady;
 
     private enum uint siegeEngine = 33_060, chopper = 33_062, demolisher = 33_109;
@@ -174,6 +176,7 @@ static if (isWotlk)
             me.removeAura(me.self, gatheringSpeed);
             me.removeAura(me.self, overload);
             me.castSelf(shutdown, triggered: true);
+            me.signalDungeon(featMark, UlduarFeat.shutdown);
             me.sayOneOf(33_503, 33_504, 33_505); // "System malfunction. Diverting power to support systems." and the like
             me.sayText(33_304);                  // "%s's circuits overloaded."
             me.rooted(on: true);

@@ -6,6 +6,8 @@ import dmangos.scripting;
 
 static if (isWotlk)
 {
+    import dmangos.content.raidfeats : featMark;
+    import dmangos.content.ulduarfeats : UlduarFeat;
     import dmangos.content.ulduar : leviathanState, raidMode;
 
     package enum uint xtEntry = 33_293;
@@ -105,6 +107,7 @@ static if (isWotlk)
             {
                 me.sayText(33_856); // "%s consumes a scrap bot to repair himself!"
                 me.castSelf(scrapRepair, triggered: true);
+                me.signalDungeon(featMark, UlduarFeat.repairedXT);
             }
         }
 
@@ -372,6 +375,7 @@ static if (isWotlk)
 
         void on(ref CreatureContext me, Step step)
         {
+            me.signalDungeon(featMark, UlduarFeat.boombotBurst);
             me.castSelf(62_834, triggered: true);
             me.deathPrevention(on: false);
             me.die();

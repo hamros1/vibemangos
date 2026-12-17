@@ -540,6 +540,8 @@ final class TestInstance : InstanceHost
     uint hostMinuteOfDay() { return minute; }
     EntityRef[ulong] owners; /// who `ownerOf` says owns a creature
     EntityRef hostOwnerOf(EntityRef c) { return owners.get(c.guid, EntityRef.init); }
+    EntityRef hostVehicleOf(EntityRef) { return EntityRef.init; }
+    int hostResistance(EntityRef, uint) { return 0; }
     ActionResult hostKeepLoaded(EntityRef c, bool on)
     {
         did ~= format("keep loaded %s %s", c.entry, on);

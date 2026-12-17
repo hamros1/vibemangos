@@ -6,6 +6,8 @@ import dmangos.scripting;
 
 static if (isWotlk)
 {
+    import dmangos.content.raidfeats : featMark;
+    import dmangos.content.ulduarfeats : UlduarFeat;
     import dmangos.content.ulduar : raidMode;
     import dmangos.content.ulduarkologarn : kologarnState;
 
@@ -123,9 +125,11 @@ static if (isWotlk)
 
         void on(ref CreatureContext me, const ref Damaged e)
         {
-            if (!finished && !doses && e.after == 0 && me.inCombat)
+            if (!finished && e.after == 0 && me.inCombat)
             {
                 finished = true;
+                if (doses >= 25)
+                    me.signalDungeon(featMark, UlduarFeat.attuned);
                 steps.clear();
                 steps.after(Step.victory, 1.msecs);
             }

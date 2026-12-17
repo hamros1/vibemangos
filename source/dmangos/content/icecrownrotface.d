@@ -7,6 +7,8 @@ import dmangos.scripting.encounter : between, retry;
 
 static if (isWotlk)
 {
+    import dmangos.content.icecrownfeats : CitadelFeat;
+    import dmangos.content.raidfeats : featMark;
     import dmangos.content.icecrown : raidMode, saurfangState;
 
     import dmangos.content.icecrownplagueworks : rotfaceState;
@@ -383,6 +385,7 @@ static if (isWotlk)
             }
             if (step == Step.explosion)
             {
+                me.signalDungeon(featMark, CitadelFeat.oozeBurst);
                 foreach (at; landingSpots)
                     if (at)
                         me.castSpell(explodeMissile, at, triggered: true);

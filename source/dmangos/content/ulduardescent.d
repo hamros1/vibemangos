@@ -8,7 +8,7 @@ static if (isWotlk)
 {
     import dmangos.content.ulduaryogg : saraEntry, brainEntry, brainHome, portal, yoggState, yoggPhase, activeVision,
         shatteredVision, visionEntered, visionExited, exitPortal, returnToRoom, chosenKeepers, chooseKeeper,
-            observationKeepers;
+            observationKeepers, illusionRoom;
     import dmangos.content.ulduaralgalon : algalonEntry, algalonState, planetarium, planetariumOpened, planetariumTime,
         unlockPlanetarium, despawnObserver;
 
@@ -17,6 +17,7 @@ static if (isWotlk)
     private enum uint[3] planetariumDoors = [194_767, 194_911, 194_910];
     private enum uint[3] visionDoors = [194_637, 194_635, 194_636];
     private enum uint[2] keys = [194_628, 194_752], gifts = [194_821, 194_822];
+    private enum uint algalonCredit = 65_184;
     private enum uint observerTimer = 4132, observerMinutes = 4131;
 
     package struct InnerSanctum
@@ -38,6 +39,9 @@ static if (isWotlk)
 
             return popcnt(assistance);
         }
+
+        /// The vision the brain shows now (a room of `visionPortal`; none: -1).
+        package @property int visionShown() const { return vision; }
 
         void playerEntered(ref InstanceContext copy, const ref PlayerEntered e)
         {
@@ -185,6 +189,7 @@ static if (isWotlk)
             if (e.from.entry == exitPortal && e.id == visionExited)
             {
                 copy.teleportToSpellDestination(EntityRef(cast(uint)e.value), returnToRoom);
+                copy.removeAura(EntityRef(cast(uint)e.value), illusionRoom);
                 return true;
             }
             if (e.id == chooseKeeper && yogg == EncounterState.notStarted)
@@ -225,6 +230,7 @@ static if (isWotlk)
                     copy.worldState(observerTimer, 0);
                     copy.respawnObject(gifts[copy.difficulty & 1], 604_800);
                     copy.completeEncounter(13);
+                    copy.creditSpell(algalonCredit, e.from);
                     copy.bindPlayers();
                 }
                 return true;

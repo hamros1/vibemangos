@@ -6,6 +6,8 @@ import dmangos.scripting;
 
 static if (isWotlk)
 {
+    import dmangos.content.raidfeats : featMark;
+    import dmangos.content.ulduarfeats : UlduarFeat;
     import dmangos.content.ulduar : raidMode;
     import dmangos.content.ulduarkologarn : kologarnState;
 
@@ -140,7 +142,10 @@ static if (isWotlk)
             const player = arenaTarget(me);
             me.attack(player ? player : challenger);
             if (hard && sif)
+            {
                 me.signal(sif, helpSif);
+                me.signalDungeon(featMark, UlduarFeat.siffed);
+            }
             steps.every(Step.strike, 15.seconds, 20.seconds);
             steps.every(Step.chain, 10.seconds, 8.seconds);
             steps.every(Step.charge, 8.seconds, 16.seconds);

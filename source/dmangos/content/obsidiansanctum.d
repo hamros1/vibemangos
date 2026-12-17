@@ -23,6 +23,7 @@ static if (isWotlk)
     private enum Tag closeRift = tag!"obsidian.drake_closes_rift", riftOpen = tag!"obsidian.rift_open";
     private enum Tag flameWave = tag!"obsidian.flame_wave", createFissure = tag!"obsidian.fissure";
     private enum Tag regroup = tag!"obsidian.regroup";
+    private enum uint sanctumTimed = 19_800;
     private enum Tag encounter = tag!"obsidian.sartharion", tier = tag!"obsidian.drakes", size = tag!"obsidian.mode";
     private immutable Location altar = Location(3246.6f, 551.3f, 58.6f, 0);
     private immutable Location[3] homes = [Location(3239.1f, 657.2f, 86.9f),
@@ -150,6 +151,7 @@ static if (isWotlk)
         private void start(ref InstanceContext copy)
         {
             state = EncounterState.inProgress;
+            copy.startTimedAchievements(sanctumTimed); // ("Less Is More" and the Volcano's: the engine judges them)
             foreach (i, entry; drakes)
                 if (!copy.entryKilled(entry))
                 {
@@ -413,10 +415,13 @@ static if (isWotlk)
 
         void on(ref InstanceContext copy, const ref InstanceCondition e)
         {
-            if (e.id >= 6151 && e.id <= 6153)
+            // "With at least one", two, "all three Twilight Drakes still alive, engage and defeat ...": 10, 25 players.
+            const asked = e.id == 7328 || e.id == 7331 ? 1 : e.id == 7329 || e.id == 7332 ? 2
+                : e.id == 7330 || e.id == 7333 ? 3 : e.id >= 6151 && e.id <= 6153 ? e.id - 6150 : 0;
+            if (asked)
             {
                 const lootTier = state == EncounterState.inProgress ? popcnt(cast(uint)atPull) : survivingLoot;
-                copy.answer(lootTier >= e.id - 6150);
+                copy.answer(lootTier >= asked);
             }
         }
     }

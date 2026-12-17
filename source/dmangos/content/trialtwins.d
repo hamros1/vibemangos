@@ -6,14 +6,13 @@ import dmangos.scripting;
 
 static if (isWotlk)
 {
-    import dmangos.content.trialofcrusader : trialMode, trialState, twinsWon;
+    import dmangos.content.trialofcrusader : trialMode, trialState, twinFell, twinsWon;
 
     private enum uint fjola = 34_497, eydis = 34_496, lightSource = 34_568, darkSource = 34_567;
     private enum uint lightOrb = 34_630, darkOrb = 34_628, light = 65_686, dark = 65_684;
     private enum uint power = 67_590, empoweredLight = 65_748, empoweredDark = 65_724;
     private enum Tag mirrorWound = tag!"trial.twins_wound", preparePact = tag!"trial.twins_pact",
         beginVortex = tag!"trial.twins_vortex";
-    private enum Tag farewell = tag!"trial.twins_farewell";
     private enum uint[4] lightVortex = [66_046, 67_206, 67_207, 67_208], darkVortex = [66_058, 67_182, 67_183, 67_184];
     private enum uint[4] lightPulse = [66_048, 67_203, 67_204, 67_205], darkPulse = [66_059, 67_155, 67_156, 67_157];
     private enum uint[4] lightBurst = [65_795, 67_238, 67_239, 67_240], darkBurst = [65_808, 67_172, 67_173, 67_174];
@@ -92,10 +91,6 @@ static if (isWotlk)
                 break;
             case preparePact: pact(me); break;
             case beginVortex: vortex(me); break;
-            case farewell:
-                clearRoom(me);
-                me.despawn(1);
-                break;
             default: break;
             }
         }
@@ -187,10 +182,14 @@ static if (isWotlk)
 
         void on(ref CreatureContext me, const ref Died e)
         {
-            if (sister)
-                me.signal(sister, farewell);
             clearRoom(me);
-            me.signalDungeon(twinsWon);
+            if (me.alive(sister))
+            {
+                me.suppressBodyLoot(); // (the sister, who dies of it too, has theirs)
+                me.signalDungeon(twinFell);
+            }
+            else
+                me.signalDungeon(twinsWon);
         }
 
         void on(ref CreatureContext me, const ref Reset e) { clearRoom(me); }

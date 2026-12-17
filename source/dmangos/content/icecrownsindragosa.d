@@ -7,6 +7,8 @@ import dmangos.scripting.encounter : between, retry;
 
 static if (isWotlk)
 {
+    import dmangos.content.icecrownfeats : CitadelFeat;
+    import dmangos.content.raidfeats : featMark;
     import dmangos.content.icecrown : raidMode;
     import dmangos.content.icecrowndreamwalker : dreamwalkerState;
     import dmangos.content.icecrownshadowmourne : creditInfusion, frostQuest;
@@ -549,6 +551,15 @@ static if (isWotlk)
     @spellIds(bombs[0], bombs[1], bombs[2], bombs[3], buffet[0], buffet[1], buffet[2], buffet[3])
     struct IceTombCover
     {
+        /// "Without any member of your raid receiving more than 5 stacks of Mystic Buffet".
+        void on(ref SpellContext s, const ref AuraStacked e)
+        {
+            import std.algorithm.searching : canFind;
+
+            if (e.stacks > 5 && e.target.isPlayer && buffet[].canFind(s.spellId))
+                s.signalDungeon(e.target, featMark, CitadelFeat.buffeted);
+        }
+
         void on(ref SpellContext s, const ref TargetChecked e)
         {
             if (!e.target.isPlayer)

@@ -9,6 +9,7 @@ static if (isWotlk)
     import std.math : cos, sin;
 
     private enum uint malygos = 28_859, spark = 30_084, vortex = 30_090, redDrake = 30_161;
+    private enum uint eyeTimed = 20_387;
     private enum uint lordDisk = 30_234, scionDisk = 30_248, lord = 30_245, scion = 30_249;
     private enum uint bubble = 30_282, field = 30_592;
     private enum uint platform = 193_070, iris10 = 193_958, iris25 = 193_960, exitPortal = 193_908;
@@ -83,6 +84,16 @@ static if (isWotlk)
             }
         }
 
+        /// "Deliver a killing blow to a Scion of Eternity while riding on a hover disk" (10 and 25 players).
+        void on(ref InstanceContext copy, const ref InstanceCondition e)
+        {
+            if (e.id == 7573 || e.id == 7574)
+            {
+                const disk = copy.vehicleOf(e.player).entry;
+                copy.answer(disk == lordDisk || disk == scionDisk);
+            }
+        }
+
         void on(ref InstanceContext copy, const ref Signal e)
         {
             if (e.id == challenge && e.from == iris && state == EncounterState.notStarted)
@@ -93,6 +104,7 @@ static if (isWotlk)
                     return;
                 state = EncounterState.inProgress;
                 updateIris(copy);
+                copy.startTimedAchievements(eyeTimed);
                 copy.signal(dragon, opened);
             }
             else if (e.from == dragon && e.id == broken)

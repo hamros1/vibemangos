@@ -6,7 +6,7 @@ import dmangos.scripting;
 
 static if (isWotlk)
 {
-    import dmangos.content.trialofcrusader : championKilled, championWon, trialMode, trialState, trialTeam;
+    import dmangos.content.trialofcrusader : championFell, championKilled, championWon, trialMode, trialState, trialTeam;
 
     private enum uint controllerEntry = 34_781;
     private enum uint felhunter = 35_465, cat = 35_610;
@@ -137,6 +137,7 @@ static if (isWotlk)
                 if (member == e.from)
                 {
                     member = EntityRef.init;
+                    me.signalDungeon(championFell);
                     if (--remaining == 0)
                     {
                         me.signalDungeon(championWon);

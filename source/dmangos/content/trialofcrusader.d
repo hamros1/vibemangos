@@ -3,6 +3,7 @@ module dmangos.content.trialofcrusader;
 
 import dmangos.clientversion : isWotlk;
 import dmangos.scripting;
+import dmangos.scripting.state : appended;
 import std.algorithm.searching : canFind;
 
 static if (isWotlk)
@@ -91,11 +92,16 @@ static if (isWotlk)
     private enum uint berserk = 26_662;
     package enum Tag twinsWon = tag!"trial.twins_win", anubEngaged = tag!"trial.anub_engaged";
     package enum Tag anubReset = tag!"trial.anub_reset", championKilled = tag!"trial.champion_killed";
+    package enum Tag championFell = tag!"trial.champion_fell", twinFell = tag!"trial.twin_fell",
+        mistressesLeft = tag!"trial.mistresses_left"; // (as their lord dies)
+    private enum uint snobold = 34_800, scarab = 34_605;
+    private enum uint championsCredit = 68_184, swiftCredit = 68_620, wormsCredit = 68_523, twinsTimed = 21_853;
+    private enum uint[2] scarabCredit = [68_186, 68_515];
 
     @instance("wrath_trial_of_the_crusader")
     struct Trial
     {
-        enum Step : ubyte { wave, worms, icehowl, watch, summonDemon, beginDemon, openFloor, speak, berserk }
+        enum Step : ubyte { wave, worms, icehowl, watch, summonDemon, beginDemon, openFloor, speak, berserk, tooLate }
         private Round next;
         private ubyte attempts = 50;
         private bool teamChosen, horde;
@@ -108,6 +114,10 @@ static if (isWotlk)
         @transient Speech speech;
         @transient ubyte called; // the rounds whose opening has been spoken
         @transient ubyte released, fallen;
+        @appended bool raiderFell; // in a boss's fight
+        @transient EntityRef[] snobolds;
+        @transient bool firstFell, inTime; // the first champion, or worm; and the others are in time
+        @transient int sparedMinions; // snobolds at Icehowl's death, mistresses at Jaraxxus'
         @transient bool below, beastsRage; // beastsRage: the round has lasted too long
 
         void on(ref InstanceContext copy, const ref Restored e)
@@ -142,6 +152,8 @@ static if (isWotlk)
                         one = EntityRef.init;
                 company ~= e.creature;
             }
+            if (e.creature.entry == snobold && state == EncounterState.inProgress)
+                snobolds ~= e.creature;
             if (e.creature.entry == hostEntry || e.creature.entry == heroicHost)
                 ramsey = e.creature;
             else if (e.creature.entry == lichKing)
@@ -183,6 +195,18 @@ static if (isWotlk)
             }
             else if (e.id == championWon && e.from.entry == champions && next == Round.champions)
                 victory(copy);
+            else if (e.id == championFell && next == Round.champions)
+            {
+                if (!firstFell)
+                {
+                    firstFell = inTime = true;
+                    steps.after(Step.tooLate, 60.seconds);
+                }
+            }
+            else if (e.id == mistressesLeft && next == Round.demon)
+                sparedMinions = e.value;
+            else if (e.id == twinFell && next == Round.twins)
+                copy.defeatCreature(sisterOf(e.from), copy.anyPlayer());
             else if (e.id == championKilled && state == EncounterState.inProgress)
                 mock(copy);
             else if (e.id == championWiped && e.from.entry == champions && next == Round.champions)
@@ -221,7 +245,9 @@ static if (isWotlk)
                     victory(copy);
                 break;
             case Round.anubarak:
-                if (e.creature == anub)
+                if (entry == scarab)
+                    copy.creditSpell(scarabCredit[copy.difficulty & 1], e.creature);
+                else if (e.creature == anub)
                     victory(copy);
                 break;
             default:
@@ -237,12 +263,37 @@ static if (isWotlk)
                     fallen |= cast(ubyte)(1u << i);
                     if (i == 0 && !(released & 2))
                         steps.after(Step.worms, 8.seconds);
+                    if (i == 1 || i == 2)
+                        wormDied(copy);
+                    if (i == 3)
+                        foreach (one; snobolds)
+                            sparedMinions += copy.alive(one);
                     if ((fallen & 6) == 6 && !(released & 4))
                         steps.after(Step.icehowl, 8.seconds);
                     if (fallen == 15)
                         victory(copy);
                     return;
                 }
+        }
+
+        /// "Defeat Acidmaw and Dreadscale within 10 seconds of each other".
+        private void wormDied(ref InstanceContext copy)
+        {
+            if (!firstFell)
+            {
+                firstFell = inTime = true;
+                steps.after(Step.tooLate, 10.seconds);
+            }
+            else if (inTime)
+                copy.creditSpell(wormsCredit, copy.anyPlayer());
+        }
+
+        private EntityRef sisterOf(EntityRef twin) const
+        {
+            foreach (one; opponents)
+                if (one != twin && (one.entry == lightbane || one.entry == darkbane))
+                    return one;
+            return EntityRef.init;
         }
 
         private void begin(ref InstanceContext copy)
@@ -259,6 +310,9 @@ static if (isWotlk)
             state = EncounterState.inProgress;
             updateDoors(copy);
             steps.every(Step.watch, 2.seconds);
+            snobolds = null;
+            sparedMinions = 0;
+            firstFell = inTime = false;
             const first = !(called & (1u << next));
             called |= cast(ubyte)(1u << next);
             if (!first)
@@ -338,6 +392,7 @@ static if (isWotlk)
                 {
                     const light = summonOpponent(copy, lightbane, arena);
                     const dark = summonOpponent(copy, darkbane, mainEntrance);
+                    copy.startTimedAchievements(twinsTimed);
                     if (const target = copy.anyPlayer())
                     {
                         copy.attack(light, target);
@@ -393,6 +448,7 @@ static if (isWotlk)
                     if (copy.alive(beast))
                         copy.castSpell(beast, berserk, beast);
                 break;
+            case Step.tooLate: inTime = false; break;
             }
         }
 
@@ -479,10 +535,41 @@ static if (isWotlk)
             state = next == Round.complete ? EncounterState.done : EncounterState.notStarted;
             opponents = null;
             if (cleared == Round.champions)
+            {
+                copy.creditSpell(championsCredit, copy.anyPlayer());
+                if (inTime)
+                    copy.creditSpell(swiftCredit, copy.anyPlayer());
                 copy.respawnObject(championsCaches[copy.difficulty], 604_800);
+            }
             if (cleared == Round.anubarak && (copy.difficulty & 2))
                 copy.respawnObject(trophy(copy.difficulty), 604_800);
             updateDoors(copy);
+        }
+
+        void on(ref InstanceContext copy, const ref PlayerDied e)
+        {
+            if (state == EncounterState.inProgress && !raiderFell)
+            {
+                raiderFell = true;
+                copy.checkpoint();
+            }
+        }
+
+        /// Minions left alive at a boss's death, and the attempts left at the end. (12360 asks for a raid without
+        /// better items: unanswered.)
+        void on(ref InstanceContext copy, const ref InstanceCondition e)
+        {
+            switch (e.id)
+            {
+            case 11_779, 11_802: copy.answer(sparedMinions >= 2); break;             // Upper Back Pain, 10 players
+            case 11_780, 11_801: copy.answer(sparedMinions >= 4); break;             // and 25
+            case 11_838, 11_839, 11_861, 11_862: copy.answer(sparedMinions >= 2); break; // Three Sixty Pain Spike
+            case 12_338, 12_339, 12_340, 12_344, 12_345, 12_346: copy.answer(attempts >= 25); break; // ... to Skill
+            case 12_341, 12_342, 12_347, 12_348: copy.answer(attempts >= 45); break; // ... to Mad Skill
+            case 12_343, 12_349, 12_350: copy.answer(attempts >= 50); break;         // ... to Insanity, realm first
+            case 12_358, 12_359: copy.answer(attempts >= 50 && !raiderFell); break;  // ... to Immortality
+            default: break;
+            }
         }
 
         private uint trophy(uint mode) const

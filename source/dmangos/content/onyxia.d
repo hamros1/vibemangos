@@ -30,6 +30,7 @@ enum OnyxiaData : uint
 /// The copy's own record of the fight: a signal.
 enum Tag saveFight = tag!"onyxia.save_fight";
 private enum Tag raidSize = tag!"onyxia.raid_size";
+private enum Tag breathHit = tag!"onyxia.breath_hit"; /// her deep breath hurt a player
 
 /// What the copy remembers of Onyxia's fight.
 @instance("instance_onyxias_lair")
@@ -40,6 +41,13 @@ struct OnyxiasLair
     @transient EntityRef dragon;
     @transient EntityRef[] pendingAdds;
     @transient bool recovering;
+    static if (isWotlk)
+    {
+        enum LairStep : ubyte { hatched }
+        @transient Schedule!LairStep steps;
+        @transient uint whelps, whelpsInTime; /// since she took off; within ten seconds
+        @transient bool breathedOn;           /// a player was hurt by a deep breath
+    }
 
     void on(ref InstanceContext copy, const ref Restored e)
     {
@@ -66,6 +74,9 @@ struct OnyxiasLair
         }
         if (onyxia != EncounterState.inProgress)
             return;
+        static if (isWotlk)
+            if (e.creature.entry == npcOnyxiaWhelp)
+                ++whelps;
         switch (e.creature.entry)
         {
         case npcOnyxianLairGuard:
@@ -103,8 +114,25 @@ struct OnyxiasLair
                 checkpointFight(copy, e.from);
             return;
         }
+        static if (isWotlk)
+            if (e.id == breathHit)
+                breathedOn = true;
         if (e.id != OnyxiaData.onyxia)
             return;
+        static if (isWotlk)
+        {
+            if (e.value == EncounterState.inProgress)
+            {
+                copy.startTimedAchievements(6601);
+                whelpsInTime = 0;
+                breathedOn = false;
+            }
+            else if (e.value == OnyxiaData.liftoff)
+            {
+                whelps = 0;
+                steps.after(LairStep.hatched, 10.seconds);
+            }
+        }
         if (e.value == OnyxiaData.liftoff)
         {
             inAir = true;
@@ -128,6 +156,19 @@ struct OnyxiasLair
                 copy.completeEncounter(0);
                 copy.bindPlayers();
             }
+        }
+    }
+
+    static if (isWotlk)
+    {
+        void on(ref InstanceContext copy, LairStep step) { whelpsInTime = whelps; }
+
+        void on(ref InstanceContext copy, const ref InstanceCondition e)
+        {
+            if (e.id == 12_565 || e.id == 12_568) // Many Whelps! Handle It!, with 10 and 25 players
+                copy.answer(whelpsInTime >= 50);
+            else if (e.id == 12_566 || e.id == 12_569) // She Deep Breaths More
+                copy.answer(!breathedOn);
         }
     }
 
@@ -663,4 +704,27 @@ unittest
     runtime.raise(h, me, Reset());
     assert(host.stand == StandState.sleep && !host.flies);
     assert(host.dungeon[$ - 1] == Signal(EntityRef.init, OnyxiaData.onyxia, EncounterState.failed));
+}
+
+static if (isWotlk)
+{
+    /// Her deep breath, on its way across the lair ("without anyone taking damage from a Deep Breath").
+    @spell("spell_onyxia_deep_breath")
+    @spellIds(
+        17_086, 17_087, 17_088, 17_089, 17_090, 17_091, 17_092, 17_093, 17_094, 17_095, 17_097, 18_351, 18_352,
+        18_353, 18_354, 18_355, 18_356, 18_357, 18_358, 18_359, 18_360, 18_361, 18_564, 18_565, 18_566, 18_567,
+        18_568, 18_569, 18_570, 18_571, 18_572, 18_573, 18_574, 18_575, 18_576, 18_578, 18_579, 18_580, 18_581,
+        18_582, 18_583, 18_584, 18_585, 18_586, 18_587, 18_588, 18_589, 18_590, 18_591, 18_592, 18_593, 18_594,
+        18_595, 18_596, 18_597, 18_598, 18_599, 18_600, 18_601, 18_602, 18_603, 18_604, 18_605, 18_606, 18_607,
+        18_609, 18_611, 18_612, 18_613, 18_614, 18_615, 18_616, 18_617, 18_618, 18_619, 18_620, 18_621, 18_622,
+        18_623, 18_624, 18_625, 18_626, 18_627, 18_628, 21_132, 21_133, 21_135, 21_136, 21_137, 21_138, 21_139,
+        22_267, 22_268)
+    struct DeepBreath
+    {
+        void on(ref SpellContext s, const ref EffectDamage e)
+        {
+            if (e.target.isPlayer && e.value > 0)
+                s.signalDungeon(e.target, breathHit);
+        }
+    }
 }

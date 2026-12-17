@@ -6,6 +6,8 @@ import dmangos.scripting;
 
 static if (isWotlk)
 {
+    import dmangos.content.raidfeats : featMark;
+    import dmangos.content.ulduarfeats : UlduarFeat;
     import dmangos.content.ulduar : raidMode;
 
     package enum uint algalonEntry = 32_871;
@@ -344,6 +346,7 @@ static if (isWotlk)
             if (const nearby = constellationAbove(me))
             {
                 releasePlayers(me, []);
+                me.signalDungeon(featMark, UlduarFeat.blackHoleClosed);
                 me.despawn(nearby);
                 me.despawn(1);
                 return;

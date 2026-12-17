@@ -7,6 +7,8 @@ import dmangos.scripting.encounter : retry;
 
 static if (isWotlk)
 {
+    import dmangos.content.icecrownfeats : CitadelFeat;
+    import dmangos.content.raidfeats : featMark;
     import core.time : Duration;
     import dmangos.content.icecrown : raidMode;
     import dmangos.content.icecrownthroneadds : assigned, carried;
@@ -540,6 +542,8 @@ static if (isWotlk)
                 {
                     s.setAuraStacks(next, plagueJumps[mode], cast(uint) nextStacks);
                     s.setAuraValue(next, plagueJumps[mode], nextStacks);
+                    if (nextStacks >= 30)
+                        s.signalDungeon(e.caster, featMark, CitadelFeat.greatPlague);
                     s.castSpell(e.caster, plagueSiphon, e.caster);
                 }
         }
