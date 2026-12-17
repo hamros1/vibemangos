@@ -282,6 +282,7 @@ static import dmangos.content.tbcspellsc;
 static import dmangos.content.tbcspellsd;
 static import dmangos.content.tbcspellse; // the hooks' second wave, 2.4.3's
 static import dmangos.content.worldspellsd; // ditto, every version's
+static import dmangos.content.wrathgadgets;
 static import dmangos.content.wrathworld_effects;
 static import dmangos.content.wrathworld_krolmir;
 static import dmangos.content.wrathworld_quests;
@@ -431,7 +432,8 @@ alias scriptModules = AliasSeq!(tbcInstances, holidays, dmangos.content.scourgei
     dmangos.content.dragonblight_questspells,
     dmangos.content.grizzlyhills_questspells,
     dmangos.content.icecrown_questspells, dmangos.content.isleofconquest,
-    dmangos.content.northrend_questcasts, dmangos.content.wrathworld_effects, dmangos.content.wrathworld_quests,
+    dmangos.content.northrend_questcasts, dmangos.content.wrathgadgets, dmangos.content.wrathworld_effects,
+    dmangos.content.wrathworld_quests,
     dmangos.content.wrathworld_krolmir,
     dmangos.content.sholazar_questspells,
     dmangos.content.stormpeaks_questspells,

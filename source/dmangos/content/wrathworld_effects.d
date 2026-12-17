@@ -355,13 +355,13 @@ static if (isWotlk)
     private struct Wound { uint aura, percent; }
 
     private immutable Wound[] wounds = [
-        { 38_772, 90 }, { 43_937, 90 },                  // Grievous Wound
+        { 43_937, 90 }, { 58_517, 100 }, { 59_262, 100 }, // Grievous Wound
         { 62_331, 90 }, { 62_418, 90 },                  // Impale
         { 70_292, 100 }, { 71_316, 100 }, { 71_317, 100 } // Glacial Strike: "until fully healed"
     ];
 
     @spell("spell_wrath_bleeds_until_healed")
-    @spellIds(38_772, 43_937, 62_331, 62_418, 70_292, 71_316, 71_317)
+    @spellIds(43_937, 58_517, 59_262, 62_331, 62_418, 70_292, 71_316, 71_317)
     struct BleedsUntilHealed
     {
         void on(ref SpellContext spell, const ref AuraHeartbeat e)

@@ -258,6 +258,13 @@ private bool playerDummy(Character p, const(SpellInfo)* spell, size_t i, ulong t
         || p.scriptHooks.spellEffect(spell, i, target, value, triggered);
 }
 
+/// Player `p`'s teleport, unless its spell's script has another way for it (a Scroll of Recall gone astray).
+private void playerTeleport(Character p, const(SpellInfo)* spell, size_t i, ref SpellCast c)
+{
+    if (!p.scriptHooks.spellEffect(spell, i, p.state.guid, 0, c.triggered))
+        p.spells.teleportUnits(spell, i, c);
+}
+
 /// Player `p`'s totem: and a Forever realm's Earthbound as it comes.
 private void playerTotem(Character p, const(SpellInfo)* spell, size_t i, int value)
 {
@@ -1111,7 +1118,7 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
 
         const facesCaster = effect == SpellEffect.teleportUnitsFaceCaster;
         if (!facesCaster && p !is null)
-            return p.spells.teleportUnits(spell, i, c);
+            return playerTeleport(p, spell, i, c);
         auto who = map.unit(target);
         if (who.kind == UnitKind.creature && !facesCaster)
             return teleportCreature(map, target, spell.id in context.worldData.spellTargets);

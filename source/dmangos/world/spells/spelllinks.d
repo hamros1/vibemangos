@@ -11,23 +11,7 @@ import dmangos.world.character : Character;
 import dmangos.world.combat.unit : UnitKind, UnitRef;
 import dmangos.world.spells : SpellData, SpellInfo;
 import dmangos.world.spells.auras : Aura;
-
-/// When a spell's link is done (`spell_link.happens`).
-enum LinkWhen : ubyte
-{
-    casting = 1, /// as the spell is cast: by its caster, at its target
-    hit,         /// on each unit it hits: by that unit, on itself; one aimed at an enemy by the spell's caster, at it
-    aura,        /// with its aura: on who has it, for as long as it has it
-    ended,       /// as its aura ends: by who had it, on itself, if alive
-}
-
-/// One link: `spell` is cast, or its aura taken away (`removes`).
-struct SpellLink
-{
-    LinkWhen when;
-    bool removes;
-    uint spell;
-}
+import dmangos.world.spells.linktypes : LinkWhen, SpellLink;
 
 /// The world database's links, each to its spell.
 package(dmangos.world) void loadLinks(SpellData data, MySqlConnection world)

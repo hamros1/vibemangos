@@ -30,7 +30,6 @@
  * begins. Each shows on the map by a world state (AreaPOI.dbc: nine icons each, a side's intact, damaged and
  * destroyed, the value 1 to 9). Should the defenders bring down all three southern towers, ten minutes come off the
  * battle; once the vault's gate is down the attackers may take the Titan Relic inside, and the keep with it.
- * Not yet: the workshops and their vehicles, ranks and Tenacity.
  */
 module dmangos.world.events.wintergrasp;
 

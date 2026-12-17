@@ -90,6 +90,21 @@ ActionResult playVisual(Map map, EntityRef who, uint kit)
     return ActionResult.ok;
 }
 
+/// `SMSG_EMOTE`: emote `emote` on `who`, for all who see it and a player itself.
+ActionResult playEmote(Map map, EntityRef who, uint emote)
+{
+    import dmangos.protocol.chat : ServerEmote;
+    import dmangos.protocol.packet : packet;
+
+    auto unit = map is null ? typeof(map.unit(0)).init : map.unit(who.guid);
+    if (!unit)
+        return ActionResult.notHere;
+    const shown = packet(ServerEmote(emote, who.guid));
+    map.sendToObservers(who.guid, shown);
+    unit.tell(shown);
+    return ActionResult.ok;
+}
+
 /// The living players within `range` yards of `of` (CMaNGOS's `AnyPlayerInObjectRangeCheck`), as many as `into` holds.
 size_t playersNear(Map map, EntityRef of, float range, EntityRef[] into)
 {
@@ -933,6 +948,11 @@ mixin template SpellScriptActions()
     ActionResult hostPlayVisual(EntityRef who, uint kit)
     {
         return dmangos.world.spells.scriptactions.playVisual(scriptWorld(), who, kit);
+    }
+
+    ActionResult hostPlayEmote(EntityRef who, uint emote)
+    {
+        return dmangos.world.spells.scriptactions.playEmote(scriptWorld(), who, emote);
     }
 
     size_t hostPlayersAround(EntityRef of, float range, EntityRef[] into)

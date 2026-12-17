@@ -1582,6 +1582,7 @@ interface SpellHost
     ActionResult hostAddThreat(EntityRef creature, EntityRef target, float amount);
     ActionResult hostSay(EntityRef speaker, int textEntry, EntityRef target);
     ActionResult hostPlayVisual(EntityRef who, uint kit);
+    ActionResult hostPlayEmote(EntityRef who, uint emote);
     size_t hostEnemiesNear(EntityRef of, float range, EntityRef[] into);
     size_t hostPlayersAround(EntityRef of, float range, EntityRef[] into);
     EntityRef hostCreatureNearby(EntityRef of, uint entry, float range);
@@ -1795,6 +1796,9 @@ struct SpellContext
 
     /// `SMSG_PLAY_SPELL_VISUAL`: visual kit `kit` (`SpellVisualKit.dbc`) on a unit, for all who see it.
     ActionResult playVisual(EntityRef who, uint kit) { return host.hostPlayVisual(who, kit); }
+
+    /// Emote `emote` (`Emotes.dbc`) on a unit, a player too, for all who see it.
+    ActionResult playEmote(EntityRef who, uint emote) { return host.hostPlayEmote(who, emote); }
 
     /// The living creatures within `range` yards of `of` that are its enemies (critters not), as many as
     /// `into` holds.

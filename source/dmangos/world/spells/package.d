@@ -9,7 +9,7 @@
 module dmangos.world.spells;
 
 import dmangos.clientversion : isTbc, isWotlk;
-import dmangos.world.spells.spelllinks : loadLinks, SpellLink;
+import dmangos.world.spells.linktypes : SpellLink;
 import dmangos.world.spells.tooltipmasks : fixAffectMasks;
 import dmangos.world.spells.tooltipformula : Binding;
 
@@ -650,7 +650,11 @@ final class SpellData
                     spell.casting = row.toInfo();
         }
         static if (isWotlk)
+        {
+            import dmangos.world.spells.spelllinks : loadLinks;
+
             loadLinks(data, world);
+        }
         data.clearStrayItemMasks();
         // (3.3.5a's spells carry their own class masks: TBC-DB's rows only where one has none)
         foreach (row; world.query!"SELECT spell_id, effect_id, spell_family_mask FROM spell_affect"())

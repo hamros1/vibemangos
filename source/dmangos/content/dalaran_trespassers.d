@@ -6,7 +6,7 @@ import dmangos.scripting;
 
 static if (isWotlk)
 {
-    private bool isAlliance(ubyte race) pure nothrow @nogc @safe
+    package bool isAlliance(ubyte race) pure nothrow @nogc @safe
     {
         // human, dwarf, night elf, gnome, draenei
         enum uint allianceRaces = 1 << 1 | 1 << 3 | 1 << 4 | 1 << 7 | 1 << 11;
