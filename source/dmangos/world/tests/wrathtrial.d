@@ -301,6 +301,20 @@ static if (isWotlk)
         }
     }
 
+    /// What might keep the first hero from opening `chest`.
+    private string opener(Scene raid, GameObject chest)
+    {
+        import dmangos.world.objects.updatefields : UNIT_FIELD_FLAGS;
+        import std.math : sqrt;
+
+        auto me = raid.hero(0);
+        string told = format!"The hero (%s, flags %x, %s yards away) has auras"(me.alive ? "alive" : "dead",
+            me.values.get!UNIT_FIELD_FLAGS, sqrt(me.position.distanceSq(chest.position)));
+        foreach (aura; me.auras.list)
+            told ~= format!" %s"(aura.spell.id);
+        return told ~ ". ";
+    }
+
     private void openChest(Scene raid, GameObject chest)
     {
         raid.placeHero(0, chest.position);
@@ -312,14 +326,16 @@ static if (isWotlk)
             return chest.loot !is null && raid.opcodes.get(Opcode.SMSG_LOOT_RESPONSE, 0) > responses;
         }
         uint tries;
-        while (!opened && tries++ < 3) // what is left of the fight can interrupt the opening: the player clicks again
+        // What is left of the fight can keep the player from opening it (a champion's last Repentance lasts ten seconds): it
+        // clicks again.
+        while (!opened && tries++ < 5)
         {
             raid.heroes[0].write(opening.opcode, opening.body_);
             raid.runUntil(() => opened, 4.seconds);
         }
         if (tries > 1)
             info!"the reward chest opened at try %s"(tries);
-        assert(opened, "the reward chest did not open. " ~ raid.seen());
+        assert(opened, "the reward chest did not open. " ~ opener(raid, chest) ~ raid.seen());
         assert(chest.loot.items.length, "the reward chest contained no items");
     }
 
