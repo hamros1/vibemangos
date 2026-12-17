@@ -103,3 +103,33 @@ unittest
 
     assert(party.hero(0).questStatus[tunnels].mobCount[].any!(n => n == 1), "no credit for the north building");
 }
+
+/// Spells the server alone knows (`server_spell`) give quest items: the dead caravan's outfits when searched, the
+/// frog when picked up, once each; and none of them is an aura the client is shown.
+unittest
+{
+    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.world.session.packets : ClientGuid;
+
+    if (!haveRealData())
+        return;
+    enum uint deadGuard = 25_342, outfit = 34_842, planB = 11_658, searchMenu = 9155;
+    enum uint frog = 26_503, carriedFrog = 35_803, croaker = 11_476;
+    auto party = new Scene(northrend, Position(3647, -700, 215), [classPaladin], 80, withTerrain: true);
+    auto bag = party.hero.inventory;
+    assert(party.w.context.worldData.spells.spell(45_701).serverSide);
+
+    party.giveQuest(planB);
+    auto guard = party.summon(deadGuard, party.hero.position);
+    party.run(1.seconds);
+    party.gossip(guard, [0]);
+    party.run(1.seconds);
+    assert(bag.count(outfit) == 1, format!"%s outfits from the dead guard\n%s"(bag.count(outfit), party.seen()));
+
+    party.giveQuest(croaker);
+    auto hopper = party.summon(frog, party.hero.position);
+    party.run(1.seconds);
+    party.heroes[0].write(Opcode.CMSG_SPELLCLICK, ClientGuid(hopper.guid));
+    party.run(1.seconds);
+    assert(bag.count(carriedFrog) == 1, format!"%s frogs picked up\n%s"(bag.count(carriedFrog), party.seen()));
+}

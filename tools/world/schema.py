@@ -1705,6 +1705,12 @@ TABLES = [
         dict(name='position', sql='tinyint(3) unsigned', key=True, default=None, null=False, src=[]),
         dict(name='broadcast_text_id', sql='int(10) unsigned', key=False, default=None, null=False, src=[]),
     ]),
+    # The spells 3.3.5a's server knows and its client does not: no upstream has them so; filled by sql/world/fixes/.
+    dict(name='server_spell', upstream='server_spell', since=32, columns=[
+        dict(name='spell_id', sql='mediumint(8) unsigned', key=True, default=None, null=False, src=[]),
+        dict(name='field', sql='tinyint(3) unsigned', key=True, default=None, null=False, src=[]),
+        dict(name='value', sql='int(10) unsigned', key=False, default=None, null=False, src=[]),
+    ]),
     dict(name='waypoint_path_name', upstream='waypoint_path_name', columns=[
         dict(name='path_id', sql='int(10) unsigned', key=True, default='0', null=False, src=['PathId']),
         dict(name='name', sql='varchar(300)', key=False, default=None, null=False, src=['Name']),

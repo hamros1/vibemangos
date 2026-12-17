@@ -69,6 +69,7 @@ struct SpellInfo
     int equippedItemSubClassMask;
     uint spellLevel;            /// `SpellLevel`: the level a trainer teaches it from
     SpellCastInfo casting;      /// what casting it needs (`dmangos.world.spells.casting`)
+    bool serverSide;            /// the client does not know it (`dmangos.world.spells.serverspells`): never shown as an aura
     ubyte circleSummons;        /// 2.4.3 summon effects placed on the circumference of their radius.
     /// 3.3.5a: each effect's spell group of which only the highest counts on a unit (TrinityCore's stack rules 3, the
     /// same effect, and 4), 0 for none; and its part of that group (an inner group), 0 for its own
@@ -614,16 +615,28 @@ final class SpellData
 
             const dbc = cast(const(ubyte)[]) read(buildPath(client.directory, "Spell.dbc"));
             const summons = cast(const(ubyte)[]) read(buildPath(client.directory, "SummonProperties.dbc"));
-            foreach (row; spellDbcRows(dbc, spellQuery, summons))
+            void take(const(ubyte)[] file, bool serverSide)
             {
-                const spell = row.as!SpellRow;
-                data.byId[spell.id] = spell.toInfo();
+                foreach (row; spellDbcRows(file, spellQuery, summons))
+                {
+                    const spell = row.as!SpellRow;
+                    data.byId[spell.id] = spell.toInfo();
+                    data.byId.edit(spell.id).serverSide = serverSide;
+                }
+                foreach (row; spellDbcRows(file, spellCastQuery))
+                {
+                    const cast_ = row.as!SpellCastRow;
+                    if (auto spell = data.byId.edit(cast_.id))
+                        spell.casting = cast_.toInfo();
+                }
             }
-            foreach (row; spellDbcRows(dbc, spellCastQuery))
+
+            take(dbc, serverSide: false);
+            static if (isWotlk)
             {
-                const cast_ = row.as!SpellCastRow;
-                if (auto spell = data.byId.edit(cast_.id))
-                    spell.casting = cast_.toInfo();
+                import dmangos.world.spells.serverspells : serverSpells;
+
+                take(serverSpells(world, (uint id) => data.spell(id) !is null), serverSide: true);
             }
         }
         else

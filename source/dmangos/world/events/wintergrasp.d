@@ -158,6 +158,28 @@ uint[] wintergraspTexts(const ref WintergraspState before, const ref Wintergrasp
     return texts;
 }
 
+/**
+ * What bringing a building down counts for (3.3.5a quests' creature credits): a southern tower "Southern Tower Kill"
+ * (35074), to every defender in the battle; a wall, gate or tower of the keep "Vehicle Protected" (31284), to the
+ * attackers within `siegeCreditReach` of it.
+ */
+enum uint southTowerCredit = 35_074, siegeCredit = 31_284;
+/// ditto
+enum float siegeCreditReach = 50;
+
+/// The buildings (by `wintergraspBuildings`) brought down from `before` to `now`, in battle.
+size_t[] wintergraspFallen(const ref WintergraspState before, const ref WintergraspState now) pure nothrow @safe
+{
+    import dmangos.world.objects.buildings : BuildingState;
+
+    size_t[] fallen;
+    if (now.battling && before.battling)
+        foreach (i; 0 .. wintergraspBuildings.length)
+            if (now.building(i) == BuildingState.destroyed && before.building(i) != BuildingState.destroyed)
+                fallen ~= i;
+    return fallen;
+}
+
 /// Its graveyards (`WorldSafeLocs.dbc`): the workshops', in the order of `workshopStates` ("Siege Factory (SE)",
 /// "(SW)", "(Defense NE)", "(Defense NW)"), and the fortress's (East, West). The starting areas' keep their factions.
 immutable uint[4] workshopGraveyards = [1333, 1334, 1329, 1330];
@@ -836,6 +858,7 @@ unittest
     foreach (i, b; wintergraspBuildings)
         if (b.entry == 190_357) // Winter's Edge
             now.buildingChanged(i, BuildingState.damaged, peaceSeconds);
+    assert(!wintergraspFallen(before, now).length, "only damaged");
     now.setWorkshop(2, Holder.none); // the Sunken Ring, the Horde's: the Alliance attacks
     assert(wintergraspTexts(before, now) == [31_247, 33_059]);
     before = now.dup;

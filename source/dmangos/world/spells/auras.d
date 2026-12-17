@@ -532,7 +532,7 @@ struct AuraSet
                 isNew = false;
                 return existing;
             }
-        const hidden = !aura.positive && hiddenTargetDebuff(*aura.spell);
+        const hidden = aura.spell.serverSide || (!aura.positive && hiddenTargetDebuff(*aura.spell));
         if (!aura.positive && !aura.passive)
         {
             uint debuffs;

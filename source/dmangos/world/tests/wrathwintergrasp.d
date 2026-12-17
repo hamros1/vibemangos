@@ -73,6 +73,46 @@ static if (isWotlk)
             traveller.seen());
     }
 
+    // A southern tower down counts for the defenders ("Southern Sabotage"), a wall for the attackers near it.
+    unittest
+    {
+        import dmangos.world.events.wintergrasp : wintergraspBuildings, WintergraspBuildingReport;
+        import dmangos.world.objects.buildings : BuildingState;
+
+        if (!haveRealData())
+            return;
+        enum uint sabotage = 13_538, defendTheSiege = 13_222, flamewatch = 190_358, wall = 190_219;
+
+        int credited(PvpTeam defender, uint quest, uint fallen, bool near)
+        {
+            auto fighter = new Scene(571, Position(5314.51, 2703.69, 408.55), [classPaladin], 80, withTerrain: true);
+            foreach (ref spawn; fighter.w.context.worldData.gameObjectSpawns)
+                if (near && spawn.entry == fallen && spawn.map == 571)
+                    fighter.moveHeroes(Position(spawn.x, spawn.y, spawn.z));
+            auto host = fighter.w.context.services.local!WorldPvpHost();
+            host.state.wintergrasp.battling = host.state.wintergrasp.queueing = true;
+            host.state.wintergrasp.until = fighter.w.context.unixTime + 1200;
+            host.state.wintergrasp.defender = defender;
+            host.state.wintergrasp.join(fighter.hero.guid, PvpTeam.alliance);
+            host.start();
+            fighter.giveQuest(quest);
+            fighter.run(2.seconds);
+            foreach (i, b; wintergraspBuildings)
+                if (b.entry == fallen)
+                {
+                    const report = WintergraspBuildingReport(cast(uint) i, BuildingState.destroyed);
+                    host.wintergraspBuilding(report);
+                }
+            fighter.run(1.seconds);
+            return fighter.hero.questStatus[quest].mobCount[0];
+        }
+
+        assert(credited(PvpTeam.alliance, sabotage, flamewatch, near: false) == 1, "no credit for the tower");
+        assert(credited(PvpTeam.horde, sabotage, flamewatch, near: false) == 0, "an attacker's own tower counted");
+        assert(credited(PvpTeam.horde, defendTheSiege, wall, near: true) == 1, "no credit for the wall");
+        assert(credited(PvpTeam.horde, defendTheSiege, wall, near: false) == 0, "a wall far off counted");
+    }
+
     unittest
     {
         if (!haveRealData())

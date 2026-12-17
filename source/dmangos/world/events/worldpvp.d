@@ -1499,6 +1499,8 @@ final class WorldPvpFollower
             foreach (player; players)
                 if (player.state.zone == zoneWintergrasp)
                     wintergraspNotice(player, text, ChatType.CHAT_MSG_RAID_BOSS_EMOTE);
+        foreach (i; wintergraspFallen(before, now))
+            creditFallen(now, i);
         const control = before.battling != now.battling || before.defender != now.defender;
         const began = now.battling && !before.battling, ended = before.battling && !now.battling;
         foreach (player; players)
@@ -1536,6 +1538,24 @@ final class WorldPvpFollower
             rebuildWintergrasp();
         if (ended)
             dismissSiegeVehicles();
+    }
+
+    /// Building `i` fell: its credit to the players here it counts for.
+    private void creditFallen(const ref WintergraspState now, size_t i)
+    {
+        const south = wintergraspBuildings[i].kind == BuildingKind.southTower;
+        const building = wintergraspBuildingsHere()[i];
+        foreach (player; players)
+        {
+            PvpTeam side;
+            if (player.state.zone != zoneWintergrasp || !now.isQueued(player.state.guid, side)
+                || (side == now.defender) != south)
+                continue;
+            if (!south && (building is null
+                || player.state.position.distanceSq2d(building.position) > siegeCreditReach * siegeCreditReach))
+                continue;
+            player.killCreditFrom(south ? southTowerCredit : siegeCredit, 0);
+        }
     }
 
     /// The siege vehicles here, about the lake (and the battle's cannons).

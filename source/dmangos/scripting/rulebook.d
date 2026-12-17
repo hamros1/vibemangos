@@ -56,6 +56,7 @@ enum RuleEvent : ubyte
     gossipOpened = 64,
     followDone = 65,
     objectState = 70,     /// a game object's (2: it was used, 3: its loot is taken)
+    clicked = 73,         /// a player used its spell click
     friendHealth = 74,    /// a friend's health between (percent, percent, again from, again to)
     creatureNear = 75,    /// (-, creature, distance, again)
     objectNear = 76,      /// (-, object, distance, again)

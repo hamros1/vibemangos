@@ -37,7 +37,6 @@ struct RuleDriven
         rules.raise(me, RuleEvent.castDone, e.target, e.spell);
     }
 
-
     void on(ref CreatureContext me, const ref AuraRemoved e)
     {
         rules.raise(me, RuleEvent.auraRemoved, e.caster, e.spell);
@@ -65,13 +64,20 @@ struct RuleDriven
     {
         rules.raise(me, RuleEvent.emote, e.player, e.textEmote);
     }
+
+    void on(ref CreatureContext me, const ref SpellClicked e)
+    {
+        if (rules.castsWhenClicked(me))
+            me.consume(); // (the rule casts what `spell_click` would again)
+        rules.raise(me, RuleEvent.clicked, e.player);
+    }
+
     void on(ref CreatureContext me, const ref GossipHello e) { rules.raise(me, RuleEvent.gossipOpened, e.player); }
 
     void on(ref CreatureContext me, const ref GossipSelect e)
     {
         rules.raise(me, RuleEvent.gossipChosen, e.player, e.menu, e.option);
     }
-
 
     void on(ref CreatureContext me, const ref QuestAccepted e)
     {

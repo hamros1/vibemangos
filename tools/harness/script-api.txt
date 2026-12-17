@@ -1655,6 +1655,7 @@ dmangos.scripting.rulebook.RuleEvent.always enum member = cast(ubyte)60u
 dmangos.scripting.rulebook.RuleEvent.auraRemoved enum member = cast(ubyte)90u
 dmangos.scripting.rulebook.RuleEvent.boarded enum member = cast(ubyte)27u
 dmangos.scripting.rulebook.RuleEvent.castDone enum member = cast(ubyte)83u
+dmangos.scripting.rulebook.RuleEvent.clicked enum member = cast(ubyte)73u
 dmangos.scripting.rulebook.RuleEvent.counterSet enum member = cast(ubyte)77u
 dmangos.scripting.rulebook.RuleEvent.created enum member = cast(ubyte)63u
 dmangos.scripting.rulebook.RuleEvent.creatureNear enum member = cast(ubyte)75u
@@ -1738,6 +1739,7 @@ dmangos.scripting.ruledriven.RuleRunner struct
 dmangos.scripting.ruledriven.RuleRunner.arrived function FKS7dmangos9scripting3api15CreatureContextkZv me:S7dmangos9scripting3api15CreatureContext point:k
 dmangos.scripting.ruledriven.RuleRunner.begin function FKS7dmangos9scripting3api15CreatureContextZv me:S7dmangos9scripting3api15CreatureContext
 dmangos.scripting.ruledriven.RuleRunner.busy function xFNaNbNdNiNfZb
+dmangos.scripting.ruledriven.RuleRunner.castsWhenClicked function FKS7dmangos9scripting3api15CreatureContextZb me:S7dmangos9scripting3api15CreatureContext
 dmangos.scripting.ruledriven.RuleRunner.died function FKS7dmangos9scripting3api15CreatureContextSQBoQBjQBc9EntityRefZv me:S7dmangos9scripting3api15CreatureContext killer:S7dmangos9scripting3api9EntityRef
 dmangos.scripting.ruledriven.RuleRunner.raise function FKS7dmangos9scripting3api15CreatureContextEQBoQBj8rulebook9RuleEventSQCoQCjQCc9EntityRefkkZv me:S7dmangos9scripting3api15CreatureContext event:E7dmangos9scripting8rulebook9RuleEvent invoker:S7dmangos9scripting3api9EntityRef=EntityRef(0LU) a:k=0u b:k=0u
 dmangos.scripting.ruledriven.RuleRunner.signalled function FKS7dmangos9scripting3api15CreatureContextKxSQBqQBl14creatureevents6SignalZb me:S7dmangos9scripting3api15CreatureContext e:xS7dmangos9scripting14creatureevents6Signal

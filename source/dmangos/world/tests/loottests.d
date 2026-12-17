@@ -101,8 +101,9 @@ unittest
 
     foreach (mostlyOthers; [false, true])
     {
-        auto context = newCreationContext(newDatabase());
-        auto anduin = loggedIn(context, newDatabase(), 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f, 1.97f));
+        auto db = newDatabase();
+        auto context = newCreationContext(db);
+        auto anduin = loggedIn(context, db, 7, "Anduin", Position(-8949.95f, -132.49f, 83.53f, 1.97f));
         auto victim = lootableInnkeeper(context);
         auto map = anduin.session.character.map;
         auto me = anduin.session.state;

@@ -173,6 +173,16 @@ struct RuleRunner
             }
     }
 
+    /// Whether a rule of its answers a spell click with a spell.
+    bool castsWhenClicked(ref CreatureContext me)
+    {
+        foreach (ref r; rules(me))
+            if (r.event == RuleEvent.clicked
+                && (r.action == RuleAction.invokerCasts || r.action == RuleAction.castOnSelf))
+                return true;
+        return false;
+    }
+
     private static bool fits(ref CreatureContext me, const ref CreatureRule r, EntityRef invoker, uint a, uint b)
     {
         static bool any(uint wanted, uint given) { return !wanted || wanted == given; }
