@@ -47,6 +47,22 @@ static if (isWotlk)
         runUlduar(0);
         runUlduar(1);
         expirePlanetarium();
+        partKeepers();
+    }
+
+    /// A Storm Tempered Keeper whose fellow dies grows strong for good.
+    private void partKeepers()
+    {
+        enum uint first = 33_699, second = 33_722, vengefulSurge = 63_630;
+        auto raid = new Scene(ulduar, spawnOf(ulduar, first), [classWarrior, classPaladin], 80);
+        raid.run(400.msecs);
+        auto one = raid.the(first), other = raid.the(second);
+        raid.clear(one.position, 80, [first, second]);
+        raid.engage(one);
+        raid.run(1.seconds);
+        assert(other.ai.inCombat, "the keepers did not fight as one");
+        raid.kill(other);
+        assert(raid.runUntil(() => one.auras.find(vengefulSurge) !is null, 5.seconds), raid.seen());
     }
 
     private void runUlduar(ubyte mode)
@@ -131,6 +147,7 @@ static if (isWotlk)
         assert(raid.all(33_196).length == 1, "Sif left during Thorim's hard mode");
         raid.kill(boss);
         assert(raid.runUntil(() => raid.ask(thorimState) == EncounterState.done, 3.seconds));
+        assert(raid.earned(mode ? 3183 : 3176), "Sif stayed: Lose Your Illusion");
         assert(raid.objects(mode ? 194_314 : 194_313).length, "Thorim's hard-mode cache did not appear");
     }
 
@@ -173,6 +190,7 @@ static if (isWotlk)
         assert(raid.runUntil(() => raid.objects(194_902).length != 0, 10.seconds), "Freya did not start placing bombs");
         raid.kill(boss);
         assert(raid.runUntil(() => raid.ask(freyaState) == EncounterState.done, 3.seconds));
+        assert(raid.earned(mode ? 3187 : 3179), "three elders stood: Knock, Knock, Knock on Wood");
         assert(raid.objects(mode ? 194_331 : 194_327).length, "Freya's three-elder cache did not appear");
     }
 
@@ -211,6 +229,7 @@ static if (isWotlk)
         raid.kill(torso);
         raid.kill(head);
         assert(raid.runUntil(() => raid.ask(mimironState) == EncounterState.done, 3.seconds));
+        assert(raid.earned(mode ? 3189 : 3180), "Mimiron's button was pushed: Firefighter");
         assert(raid.ask(keepersFreed) && raid.objects(mode ? 194_958 : 194_957).length, "Mimiron's emergency cache did not appear");
         raid.moveHeroes(Position(1903.96f, 252.69f, 418.04f));
         raid.run(400.msecs);
@@ -811,6 +830,7 @@ static if (isWotlk)
         assert(raid.runUntil(() => raid.cast_(mode ? 61_888 : 64_637, finalMember.guid), 12.seconds), raid.seen());
         raid.kill(finalMember);
         assert(raid.ask(assembly) == EncounterState.done && finalMember.loot !is null);
+        assert(raid.earned(mode ? 2944 : 2941) && !raid.earned(mode ? 2942 : 2939), "I Choose You, Steelbreaker");
         assert(raid.completedEncounters() & (1u << 4), "the Assembly clear did not record its encounter credit");
     }
 

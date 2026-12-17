@@ -54,6 +54,8 @@ static if (isWotlk)
             == EncounterState.inProgress, 24.seconds), raid.seen());
         raid.kill(dragon);
         assert(raid.runUntil(() => raid.completedEncounters() == 1, 4.seconds), raid.savedData());
+        if (!mode) // (the other raid's server crashed in between)
+            assert(raid.earned(4402) && !raid.earned(4403), "More Dots!, and not Many Whelps!, was to be earned");
         assert(dragon.loot !is null && dragon.loot.items.length, "Onyxia did not yield her level-80 loot");
         raid.reload();
         assert(raid.ask(OnyxiaData.onyxia) == EncounterState.done && raid.completedEncounters() == 1, raid.savedData());

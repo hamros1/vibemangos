@@ -12,6 +12,7 @@ static if (isWotlk)
     import dmangos.content.naxxramas : goChestHorsemen, goChestHorsemen25, NaxxEncounter, npcBlaumeux,
         npcSapphiron, npcThane, npcZeliek;
     import dmangos.scripting.api : EncounterState;
+    import dmangos.world.objects.movement : Position;
     import dmangos.world.tests.realscriptkit_raids : Scene, classWarrior, realData, spawnOf;
     import dmangos.world.tests.realspelltests : haveRealData;
 
@@ -76,6 +77,13 @@ static if (isWotlk)
             assert(raid.ask(NaxxEncounter.fourHorsemen) == EncounterState.inProgress);
             const shadow = difficulty ? 57_369 : 28_882;
             assert(raid.runUntil(() => raid.cast_(shadow, baron.guid), 25.seconds), raid.seen());
+            // Blaumeux and Zeliek stay in their corners and cast from there.
+            auto lady = raid.the(npcBlaumeux), knight = raid.the(npcZeliek);
+            assert(Scene.distance(lady.position, Position(2468.3, -2947.5, 241.28)) < 5
+                && Scene.distance(knight.position, Position(2517.6, -2897.2, 241.28)) < 5,
+                format!"Blaumeux is at %s, Zeliek at %s"(lady.position, knight.position));
+            raid.placeHero(0, lady.position);
+            assert(raid.runUntil(() => raid.cast_(difficulty ? 57_464 : 57_374, lady.guid), 8.seconds), raid.seen());
             foreach (entry; horsemen)
             {
                 auto horseman = raid.the(entry);
@@ -87,6 +95,7 @@ static if (isWotlk)
                     format!"The lockout missed Horseman %s in difficulty %s"(entry, difficulty));
             }
             assert(raid.ask(NaxxEncounter.fourHorsemen) == EncounterState.done, raid.seen());
+            assert(raid.earned(difficulty ? 2177 : 2176), "the Horsemen fell together, and nobody is told");
             const chest = difficulty ? goChestHorsemen25 : goChestHorsemen;
             assert(raid.runUntil(() => raid.objects(chest).length == 1, 3.seconds), "no Four Horsemen reward");
         }
@@ -227,4 +236,22 @@ static if (isWotlk)
             4.seconds), "Thaddius did not wake after the shock");
     }
 
+
+    /// The raid's trash casts the spells of its size: the Dread Creeper's Veil of Shadow.
+    unittest
+    {
+        if (!haveRealData())
+            return;
+
+        enum uint creeper = 15_974;
+        foreach (ubyte difficulty; 0 .. 2)
+        {
+            auto raid = new Scene(naxxramas, spawnOf(naxxramas, creeper), [classWarrior], 80, raidDifficulty: difficulty);
+            raid.run(400.msecs);
+            auto spider = raid.the(creeper);
+            raid.clear(spider.position, 80, [creeper]);
+            raid.engage(spider);
+            assert(raid.runUntil(() => raid.cast_(difficulty ? 53_803 : 28_440, spider.guid), 14.seconds), raid.seen());
+        }
+    }
 }
