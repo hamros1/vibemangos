@@ -314,8 +314,8 @@ final class CreatureFactory
 }
 
 /**
- * The entry the world data knows `npc` by (its quests, its talk): its template's, or the normal one its guid holds
- * when that template is a difficulty's copy (3.3.5a's 25-player and heroic raids).
+ * The entry the world data knows `npc` by (its quests, its talk, its kill): its template's, or the normal one its guid
+ * holds when that template is a difficulty's copy (a heroic dungeon's, 3.3.5a's 25-player and heroic raids').
  */
 uint commonEntry(const WorldData data, const Npc npc)
 {

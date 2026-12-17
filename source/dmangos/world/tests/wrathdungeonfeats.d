@@ -16,6 +16,7 @@ static if (isWotlk)
     {
         if (!haveRealData())
             return;
+        heroicKillsCount();
         watchHimDie();
         elders();
         oculusLock();
@@ -36,6 +37,30 @@ static if (isWotlk)
     private bool locked(Scene party)
     {
         return party.w.context.dungeons.instances[party.instance].resetAt != 0;
+    }
+
+    /// A heroic copy's creature counts for quests as its normal kind, once, and as what a script made of it.
+    private void heroicKillsCount()
+    {
+        enum uint kahet = 619, facelessOnes = 13_187, forgottenOne = 30_414, heroicOne = 31_459;
+        auto at = spawnOf(kahet, forgottenOne);
+        auto party = new Scene(kahet, at, [classPaladin, classPriest, classMage], 80, dungeonDifficulty: 1);
+        party.giveQuest(facelessOnes);
+        uint killed() { return party.hero(0).questStatus[facelessOnes].mobCount[0]; }
+
+        auto first = party.summon(forgottenOne, at);
+        assert(first.template_.entry == heroicOne && first.spawn.entry == forgottenOne);
+        party.kill(first);
+        assert(killed() == 1, "a heroic kill did not count");
+        // (as the rows of Alterac Valley's later brackets: the difficulty's kind credits the normal one)
+        party.w.context.worldData.killCredits[heroicOne] = [forgottenOne, forgottenOne];
+        party.kill(party.summon(forgottenOne, at));
+        assert(killed() == 2, "a kill counted twice");
+        party.w.context.worldData.killCredits.remove(heroicOne);
+        auto turned = party.summon(29_309, at);
+        assert(party.w.context.changeEntry(turned, forgottenOne));
+        party.kill(turned);
+        assert(killed() == 3, "a creature turned into that kind did not count");
     }
 
     /// Krik'thir dead with his three watchers alive, and dead after one of them.
