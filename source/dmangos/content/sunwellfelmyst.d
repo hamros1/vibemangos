@@ -441,13 +441,15 @@ struct BlazeTwins
     }
 }
 
-/// Flame Sear (46771): three to five at random, marked.
+/// Flame Sear (46771): five at random, never the one she fights; marked.
 @spell("spell_flame_sear") @spellIds(46_771)
 struct FlameSear
 {
     void on(ref SpellContext s, const ref TargetChecked e)
     {
-        s.keepAtMost(3 + s.random(3));
+        if (e.target == s.victimOf(e.caster))
+            s.exclude();
+        s.keepAtMost(5);
     }
 
     void on(ref SpellContext s, const ref SpellLanded e)

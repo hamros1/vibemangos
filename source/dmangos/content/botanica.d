@@ -366,13 +366,13 @@ struct Laj
     }
 }
 
-/// Allergic Reaction's spread (34700): to players only (CMaNGOS-tbc's `spell_allergic_reaction`).
+/// Allergic Reaction's spread (34700): to other players only, who do not have it yet.
 @spell("spell_allergic_reaction") @spellIds(34_700)
 struct AllergicReaction
 {
     void on(ref SpellContext s, const ref TargetChecked e)
     {
-        if (!e.target.isPlayer)
+        if (!e.target.isPlayer || e.target == e.caster || s.hasAura(e.target, 34_700))
             s.exclude();
     }
 }

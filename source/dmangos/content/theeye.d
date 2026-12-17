@@ -42,6 +42,7 @@ enum Tag emberBurst = tag!"theeye.ember_burst";
 enum Tag advisorWake = tag!"theeye.advisor_wake";     /// Kael'thas sends an advisor in
 enum Tag advisorDown = tag!"theeye.advisor_down";     /// an advisor's first death, prevented (its entry)
 enum Tag advisorDied = tag!"theeye.advisor_died";     /// an advisor died for good (its entry)
+private enum Tag surrenderWeapons = tag!"theeye.surrender_weapons"; /// whose enchanted weapons go (its guid)
 enum Tag advisorEvaded = tag!"theeye.advisor_evaded"; /// an advisor gave up the fight
 
 enum Fight : ubyte { alar, solarian, voidReaver, kaelthas }
@@ -102,9 +103,14 @@ struct TheEye
 
     void on(ref InstanceContext copy, const ref CreatureEvaded e)
     {
-        if (e.creature.entry == kaelthas) // his advisors back for the next try
-            foreach (entry; Kaelthas.advisors)
+        if (e.creature.entry == kaelthas)
+        {
+            foreach (entry; Kaelthas.advisors) // his advisors back for the next try
                 copy.respawnKilled(entry);
+            EntityRef[40] raid;
+            foreach (player; raid[0 .. copy.players(raid[])]) // and the weapons they brought out of the raid's bags
+                copy.signal(kaelRef, surrenderWeapons, cast(int) player.guid);
+        }
         set(copy, fightOf(e.creature.entry), EncounterState.failed);
     }
 
@@ -931,7 +937,19 @@ struct Kaelthas
     void on(ref CreatureContext me, const ref Died e)
     {
         me.sayText(20_207);
+        EntityRef[40] raid;
+        foreach (player; raid[0 .. me.playersNear(200, raid[])])
+            disarm(me, player);
         clearSummons(me);
+    }
+
+    /// The weapons his advisors' arms left (Warp Slicer to the Bundle of Nether Spikes) vanish with the fight.
+    private void disarm(ref CreatureContext me, EntityRef player)
+    {
+        static immutable uint[9] enchanted = [30_311, 30_312, 30_313, 30_314, 30_316, 30_317, 30_318, 30_319, 30_320];
+        foreach (item; enchanted)
+            if (const count = me.itemCount(player, item))
+                me.takeItem(player, item, count);
     }
 
     void on(ref CreatureContext me, const ref Signal e)
@@ -942,6 +960,8 @@ struct Kaelthas
             steps.after(Step.solo, 3.seconds);
         else if (e.id == advisorEvaded)
             me.evade();
+        else if (e.id == surrenderWeapons)
+            disarm(me, EntityRef(cast(uint) e.value));
     }
 
     void on(ref CreatureContext me, const ref Damaged e)
