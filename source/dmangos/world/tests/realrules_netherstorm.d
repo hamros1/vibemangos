@@ -312,9 +312,15 @@ private void deathblow(WorldData d, ClientData c)
     talk(p, adyen.guid);
     talk(p, adyen.guid, 0); // "I'm ready, Adyen."
     // Both escorts have to reach their dialogue positions before Socrethar's timed exchange begins.
+    enum uint socretharKind = 20_132, kaylaanKind = 20_794;
     foreach (second; 0 .. 240)
     {
         keepNear(p, adyen);
+        // A demon that wanders into their way would hold them up, or kill one: not what this looks at.
+        foreach (m; p.map.creaturesNear(adyen.position, 60))
+            if (m.alive && m.ai.inCombat && !m.petOwner && m.spawn.entry != socretharKind
+                && m.spawn.entry != kaylaanKind && m.summon.summoner == 0)
+                p.hit(m, m.values.maxHealth);
         foreach (k; 0 .. 10)
             p.tick();
         if (p.mobs(20_794).length && p.mobs(20_794)[0].values.factionTemplate == 14)

@@ -15,7 +15,9 @@ import dmangos.world.data.clientdata : ClientData, GameTables, maskOf, maxSkillS
 import dmangos.world.creatures.eventai : EventAiData;
 import dmangos.world.creatures.pet : PetData;
 import dmangos.world.creatures.dbscripts : DbScriptData;
+import dmangos.world.data.creaturerules : CreatureRules;
 import dmangos.world.data.largerspells : loadLargerSpells;
+import dmangos.world.data.spawnphases : loadSpawnPhaseMasks;
 import dmangos.world.data.worldstateexpression : WorldStateExpressions;
 import dmangos.world.character.reputation : Spillover;
 import dmangos.world.character.achievements : CriterionCondition, loadCriterionConditions;
@@ -31,6 +33,7 @@ import dmangos.world.creatures.motion : MotionType, WaypointNode, WaypointStore;
 import dmangos.world.character.loot : lootColumns, lootRow, LootStore, LootStores;
 import dmangos.world.creatures.npcdata : BroadcastText, NpcData;
 import dmangos.scripting.api : Location, Waypoint;
+import dmangos.scripting.rulebook : RuleBook;
 import dmangos.world.objects : HighGuid, makeGuid, temporaryCounterStart;
 import dmangos.world.character.quests : AreaSpell, QuestData, QuestPhaseState, QuestSpawnPhase;
 import dmangos.world.spells : SpellData;
@@ -693,6 +696,7 @@ final class WorldData
     SkillExtraItem[uint] skillExtraItems;            /// 2.4.3's specialists' extra yields, by craft (`skill_extra_item`)
     bool[uint] areaBoundSpells;                       /// the spells with `area_spell` rows: elsewhere their auras end
     QuestSpawnPhase[][ulong] questSpawnPhases;        /// spawn GUID without its template entry -> all required quest stages
+    RuleBook creatureRules; /// what 3.3.5a's creatures do by rules; or null
     uint[ulong] spawnPhaseMasks;                      /// spawn GUID without its entry -> its phases, if not just 1
     GraveyardLink[][uint] graveyards;               /// `game_graveyard_zone`, by `graveyardLinkKey`
     BattlegroundTemplate[ubyte] battlegroundTemplates;  /// `battleground_template`, by type
@@ -1067,23 +1071,10 @@ final class WorldData
     private void loadPhases(MySqlConnection world)
     {
         loadQuestSpawnPhases(world);
-        loadSpawnPhaseMasks(world);
+        spawnPhaseMasks = loadSpawnPhaseMasks(world);
         loadAreaSpells(world);
-    }
-
-    private void loadSpawnPhaseMasks(MySqlConnection world)
-    {
-        // (3.3.5a's phases; 2.4.3's one, the Bash'ir Phasing Device's mana cells)
-        void load(string table)(HighGuid high)
-        {
-            foreach (row; world.query!("SELECT id, phase_mask FROM " ~ table ~ " WHERE phase_mask NOT IN (0, 1)")())
-                spawnPhaseMasks[makeGuid(high, row.get!uint(0))] = row.get!uint(1);
-        }
-
-        load!"creature_spawn"(HighGuid.unit);
-        load!"gameobject_spawn"(HighGuid.gameObject);
-        if (spawnPhaseMasks.length)
-            info!"loaded %s placements in other phases"(spawnPhaseMasks.length);
+        static if (isWotlk)
+            creatureRules = CreatureRules.load(world);
     }
 
     private void loadSkillDiscoveries(MySqlConnection world)

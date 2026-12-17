@@ -123,6 +123,7 @@ import dmangos.scripting.api : ScourgeCampHost;
 final class CreatureAI : Scripted, CreatureHost, ScourgeCampHost
 {
     import dmangos.world.creatures.casting : CreatureCasting;
+    import dmangos.world.creatures.rulehost : RuleHosting;
     import dmangos.world.creatures.scripthost : CreatureScripting;
 
     import dmangos.world.creatures.senses : CreatureEvents;
@@ -132,6 +133,7 @@ final class CreatureAI : Scripted, CreatureHost, ScourgeCampHost
 
     mixin CreatureSpellSummons;
     mixin CreatureScripting;
+    mixin RuleHosting;
     mixin CreatureEvents;
     import dmangos.world.creatures.petai : PetBehaviour;
 
@@ -814,14 +816,10 @@ private:
     /// `watchUnseen`'s look: each living player near, as if it came into sight.
     private void watchForUnseen(int diff)
     {
-        import dmangos.world.core.map : Map;
-
         if (inCombat_ || evadingHome || (unseenWatchIn -= diff) > 0)
             return;
         unseenWatchIn = 1000;
-        foreach (player; me.map.playersNear(me.position, Map.noticeDistance))
-            if (me.alive && !inCombat_ && player.alive)
-                moveInLineOfSight(player);
+        noticePlayersNear();
     }
 
     /// Forgets everyone it fought, each told it no longer threatens them (a beast tamed, gone from the world).

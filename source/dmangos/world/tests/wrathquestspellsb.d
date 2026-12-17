@@ -227,7 +227,7 @@ static if (isWotlk)
         s.giveQuest(cocooned);
         foreach (_; 0 .. 30)
         {
-            if (s.count(cocooned) >= 1)
+            if (s.count(cocooned) >= 1 && s.find(28_414) !is null)
                 break;
             s.kill(s.beside(cocoon));
             s.run(400.msecs);

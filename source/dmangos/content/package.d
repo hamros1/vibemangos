@@ -235,6 +235,7 @@ static import dmangos.content.zuldrak_recruits;
 static import dmangos.content.frostbrood_skytalons;
 static import dmangos.content.sholazar_helice;
 static import dmangos.content.zuldrak_betrayal;
+static import dmangos.content.ruledriven;
 static import dmangos.content.zuldrak_gymer;
 static import dmangos.content.tournament_duels;
 static import dmangos.content.dragonblight_questspells;
@@ -426,7 +427,7 @@ alias scriptModules = AliasSeq!(tbcInstances, holidays, dmangos.content.scourgei
     dmangos.content.grizzlyhills_outhouse, dmangos.content.grizzlyhills_warhead,
     dmangos.content.zuldrak_recruits,
     dmangos.content.frostbrood_skytalons, dmangos.content.sholazar_helice,
-    dmangos.content.zuldrak_betrayal, dmangos.content.zuldrak_gymer, dmangos.content.tournament_duels,
+    dmangos.content.ruledriven, dmangos.content.zuldrak_betrayal, dmangos.content.zuldrak_gymer, dmangos.content.tournament_duels,
     dmangos.content.dragonblight_questspells,
     dmangos.content.grizzlyhills_questspells,
     dmangos.content.icecrown_questspells, dmangos.content.isleofconquest,

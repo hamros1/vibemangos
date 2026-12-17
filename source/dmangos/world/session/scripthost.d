@@ -19,6 +19,7 @@ final class ScriptHooks
 {
     import dmangos.world.character : Character;
     import dmangos.scripting.registry : ScriptRuntime;
+    import dmangos.scripting.rulebook : RuleBook;
     import dmangos.world.character : PlayerDirectory;
     import dmangos.world.core.context : WorldContext;
     import dmangos.world.core.scriptworld : ScriptWorld;
@@ -397,6 +398,7 @@ final class ScriptHooks
             return remoteSpells.placeFusedTrap(me.map, entry, Position(at.x, at.y, at.z, at.orientation), seconds, fuseMs)
                 ? ActionResult.ok : ActionResult.failed;
         }
+        RuleBook hostTriggerRules() { return env.worldData.creatureRules; }
         ActionResult hostSignalCreature(EntityRef to, uint id, int value) { return this.outer.hostSignalCreature(to, id, value); }
         QuestProgress hostQuestStatusOf(EntityRef who, uint quest) { return this.outer.hostQuestStatusOf(who, quest); }
         EntityRef hostCreatureNear(uint entry, Location at, float range) { return this.outer.hostCreatureNear(entry, at, range); }

@@ -11,6 +11,7 @@ import std.algorithm.searching : canFind;
 import std.format : format;
 
 import dmangos.scripting;
+import dmangos.scripting.rulebook : RuleBook;
 import dmangos.scripting.registry : ScriptHandle, ScriptKind, ScriptRuntime;
 
 /// A creature of `entry` (spawn `spawn`), as a guid names it.
@@ -330,6 +331,12 @@ final class TestCreature : CreatureHost
     ubyte hostGender() { return 0; }
     ActionResult hostWhisper(uint text, EntityRef) { did ~= format("whisper %s", text); return ActionResult.ok; }
     void hostWintergraspKill(EntityRef) { did ~= "wintergrasp kill"; }
+    RuleBook hostRules() { return null; }
+    EntityRef hostWoundedFriend(float, uint) { return EntityRef.init; }
+    uint hostTemplateNpcFlags() { return 0; }
+    void hostCallForHelp(float) {}
+    bool hostFlee() { return false; }
+    void hostNoticePlayers(EntityRef) {}
 }
 
 /// A dungeon copy: see the module documentation.

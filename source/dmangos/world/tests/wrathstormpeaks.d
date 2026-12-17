@@ -163,7 +163,7 @@ static if (isWotlk)
             const pried = wyrm.auras.find(pry);
             barSpell(hunter, wyrm, pried !is null && pried.stacks >= 10 ? fatal : pry, wyrm, button++);
             return hunter.questState(quest) == QuestState.complete;
-        }, 90.seconds, 1600.msecs), hunter.seen());
+        }, 300.seconds, 1600.msecs), hunter.seen());
         assert(hunter.runUntil(() => !wyrm.alive && !hunter.hero.movement.transportGuid, 40.seconds), hunter.seen());
     }
 

@@ -109,6 +109,7 @@ dmangos.scripting.api.CreatureContext.attack function FS7dmangos9scripting3api9E
 dmangos.scripting.api.CreatureContext.attackTimePercent function FkZv percent:k
 dmangos.scripting.api.CreatureContext.auraStacks function FS7dmangos9scripting3api9EntityRefkZk who:S7dmangos9scripting3api9EntityRef spell:k
 dmangos.scripting.api.CreatureContext.boardVehicle function FS7dmangos9scripting3api9EntityRefiZEQBjQBeQx12ActionResult vehicle:S7dmangos9scripting3api9EntityRef seat:i=-1
+dmangos.scripting.api.CreatureContext.callForHelp function FfZv range:f
 dmangos.scripting.api.CreatureContext.campDefeated function FlkZv campaign:l generation:k
 dmangos.scripting.api.CreatureContext.castAs function FS7dmangos9scripting3api9EntityRefkQBibZEQBnQBiQBb12ActionResult caster:S7dmangos9scripting3api9EntityRef spell:k target:S7dmangos9scripting3api9EntityRef triggered:b=false
 dmangos.scripting.api.CreatureContext.castCustom function FS7dmangos9scripting3api9EntityRefkQBiG3ihZEQBqQBlQBe12ActionResult caster:S7dmangos9scripting3api9EntityRef spell:k target:S7dmangos9scripting3api9EntityRef values:G3i which:h=cast(ubyte)1u
@@ -144,6 +145,7 @@ dmangos.scripting.api.CreatureContext.faceAngle function FfZv facing:f
 dmangos.scripting.api.CreatureContext.faceAngleOf function FS7dmangos9scripting3api9EntityReffZEQBjQBeQx12ActionResult creature:S7dmangos9scripting3api9EntityRef facing:f
 dmangos.scripting.api.CreatureContext.failQuest function FS7dmangos9scripting3api9EntityRefkZv player:S7dmangos9scripting3api9EntityRef quest:k
 dmangos.scripting.api.CreatureContext.fixate function FS7dmangos9scripting3api9EntityRefZv who:S7dmangos9scripting3api9EntityRef
+dmangos.scripting.api.CreatureContext.flee function FZb
 dmangos.scripting.api.CreatureContext.flying function FbZv on:b
 dmangos.scripting.api.CreatureContext.follow function FS7dmangos9scripting3api9EntityRefffZv leader:S7dmangos9scripting3api9EntityRef distance:f=2.5F angle:f=1.5708F
 dmangos.scripting.api.CreatureContext.followOf function FS7dmangos9scripting3api9EntityRefQBhffZEQBnQBiQBb12ActionResult c:S7dmangos9scripting3api9EntityRef leader:S7dmangos9scripting3api9EntityRef distance:f=2.5F angle:f=1.5708F
@@ -193,6 +195,7 @@ dmangos.scripting.api.CreatureContext.movementScript function FS7dmangos9scripti
 dmangos.scripting.api.CreatureContext.movementScript function FkZv id:k
 dmangos.scripting.api.CreatureContext.moving function FNdZb
 dmangos.scripting.api.CreatureContext.noThreat function FbZv on:b
+dmangos.scripting.api.CreatureContext.noticePlayers function FS7dmangos9scripting3api9EntityRefZv creature:S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.CreatureContext.npcFlags function FkZv flags:k
 dmangos.scripting.api.CreatureContext.objectActive function FS7dmangos9scripting3api9EntityRefZb object:S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.CreatureContext.objectNearby function FkfZS7dmangos9scripting3api9EntityRef entry:k range:f
@@ -227,6 +230,7 @@ dmangos.scripting.api.CreatureContext.respawnObjectsNear function FkfkZk entry:k
 dmangos.scripting.api.CreatureContext.restoreEquipment function FZv
 dmangos.scripting.api.CreatureContext.restoreNpcFlags function FZv
 dmangos.scripting.api.CreatureContext.rooted function FbZv on:b
+dmangos.scripting.api.CreatureContext.rules function FNdZC7dmangos9scripting8rulebook8RuleBook
 dmangos.scripting.api.CreatureContext.say function FiS7dmangos9scripting3api9EntityRefZEQBiQBdQw12ActionResult entry:i target:S7dmangos9scripting3api9EntityRef=EntityRef(0LU)
 dmangos.scripting.api.CreatureContext.sayAs function FS7dmangos9scripting3api9EntityRefkQBiZEQBmQBhQBa12ActionResult speaker:S7dmangos9scripting3api9EntityRef text:k target:S7dmangos9scripting3api9EntityRef=EntityRef(0LU)
 dmangos.scripting.api.CreatureContext.sayOther function FS7dmangos9scripting3api9EntityRefiQBiZEQBmQBhQBa12ActionResult speaker:S7dmangos9scripting3api9EntityRef entry:i target:S7dmangos9scripting3api9EntityRef=EntityRef(0LU)
@@ -261,6 +265,7 @@ dmangos.scripting.api.CreatureContext.tauntImmunity function FbZv on:b
 dmangos.scripting.api.CreatureContext.teleport function FS7dmangos9scripting3api8LocationZv at:S7dmangos9scripting3api8Location
 dmangos.scripting.api.CreatureContext.teleport function FS7dmangos9scripting3api9EntityRefSQBhQBcQv8LocationZEQCaQBvQBo12ActionResult player:S7dmangos9scripting3api9EntityRef at:S7dmangos9scripting3api8Location
 dmangos.scripting.api.CreatureContext.templateLetter function FS7dmangos9scripting3api9EntityRefkkZv player:S7dmangos9scripting3api9EntityRef mailTemplate:k delaySeconds:k=0u
+dmangos.scripting.api.CreatureContext.templateNpcFlags function FNdZk
 dmangos.scripting.api.CreatureContext.this constructor FNaNbNcNiNfC7dmangos9scripting3api12CreatureHostZSQBmQBhQBa15CreatureContext host:C7dmangos9scripting3api12CreatureHost
 dmangos.scripting.api.CreatureContext.threatList function FAS7dmangos9scripting3api9EntityRefZm into:AS7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.CreatureContext.threatOf function FS7dmangos9scripting3api9EntityRefZf who:S7dmangos9scripting3api9EntityRef
@@ -288,6 +293,7 @@ dmangos.scripting.api.CreatureContext.waypointOf function FkmJS7dmangos9scriptin
 dmangos.scripting.api.CreatureContext.wearsItemNeeding function FS7dmangos9scripting3api9EntityRefkZb player:S7dmangos9scripting3api9EntityRef spell:k
 dmangos.scripting.api.CreatureContext.whisperText function FkS7dmangos9scripting3api9EntityRefZEQBiQBdQw12ActionResult text:k player:S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.CreatureContext.wintergraspKill function FS7dmangos9scripting3api9EntityRefZv killer:S7dmangos9scripting3api9EntityRef
+dmangos.scripting.api.CreatureContext.woundedFriend function FfkZS7dmangos9scripting3api9EntityRef range:f percent:k
 dmangos.scripting.api.CreatureContext.yellToZone function FS7dmangos9scripting3api9EntityRefkZEQBjQBeQx12ActionResult speaker:S7dmangos9scripting3api9EntityRef text:k
 dmangos.scripting.api.CreatureContext.zoneCombat function FZv
 dmangos.scripting.api.CreatureContext.zoneUnderAttack function FS7dmangos9scripting3api9EntityRefZv attacker:S7dmangos9scripting3api9EntityRef
@@ -302,6 +308,7 @@ dmangos.scripting.api.CreatureHost.hostAttackBy function FS7dmangos9scripting3ap
 dmangos.scripting.api.CreatureHost.hostAttackTimePercent function FkZv percent:k
 dmangos.scripting.api.CreatureHost.hostAuraStacks function FS7dmangos9scripting3api9EntityRefkZk who:S7dmangos9scripting3api9EntityRef spell:k
 dmangos.scripting.api.CreatureHost.hostBoardVehicle function FS7dmangos9scripting3api9EntityRefiZEQBjQBeQx12ActionResult vehicle:S7dmangos9scripting3api9EntityRef seat:i
+dmangos.scripting.api.CreatureHost.hostCallForHelp function FfZv range:f
 dmangos.scripting.api.CreatureHost.hostCast function FkS7dmangos9scripting3api9EntityRefbZEQBjQBeQx12ActionResult spell:k target:S7dmangos9scripting3api9EntityRef triggered:b
 dmangos.scripting.api.CreatureHost.hostCastAs function FS7dmangos9scripting3api9EntityRefkQBibZEQBnQBiQBb12ActionResult caster:S7dmangos9scripting3api9EntityRef spell:k target:S7dmangos9scripting3api9EntityRef triggered:b
 dmangos.scripting.api.CreatureHost.hostCastCustomBy function FS7dmangos9scripting3api9EntityRefkQBiG3ihZEQBqQBlQBe12ActionResult caster:S7dmangos9scripting3api9EntityRef spell:k target:S7dmangos9scripting3api9EntityRef values:G3i which:h
@@ -333,6 +340,7 @@ dmangos.scripting.api.CreatureHost.hostFaceAngleOf function FS7dmangos9scripting
 dmangos.scripting.api.CreatureHost.hostFactionOf function FS7dmangos9scripting3api9EntityRefkZEQBjQBeQx12ActionResult creature:S7dmangos9scripting3api9EntityRef faction:k
 dmangos.scripting.api.CreatureHost.hostFailQuest function FS7dmangos9scripting3api9EntityRefkZv player:S7dmangos9scripting3api9EntityRef quest:k
 dmangos.scripting.api.CreatureHost.hostFixate function FS7dmangos9scripting3api9EntityRefZv who:S7dmangos9scripting3api9EntityRef
+dmangos.scripting.api.CreatureHost.hostFlee function FZb
 dmangos.scripting.api.CreatureHost.hostFlying function FbZv on:b
 dmangos.scripting.api.CreatureHost.hostFollow function FS7dmangos9scripting3api9EntityRefffZv leader:S7dmangos9scripting3api9EntityRef distance:f angle:f
 dmangos.scripting.api.CreatureHost.hostFollowOf function FS7dmangos9scripting3api9EntityRefQBhffZEQBnQBiQBb12ActionResult creature:S7dmangos9scripting3api9EntityRef leader:S7dmangos9scripting3api9EntityRef distance:f angle:f
@@ -379,6 +387,7 @@ dmangos.scripting.api.CreatureHost.hostMovementScript function FkZv id:k
 dmangos.scripting.api.CreatureHost.hostMovementScriptOf function FS7dmangos9scripting3api9EntityRefkZEQBjQBeQx12ActionResult creature:S7dmangos9scripting3api9EntityRef id:k
 dmangos.scripting.api.CreatureHost.hostMoving function FZb
 dmangos.scripting.api.CreatureHost.hostNoThreat function FbZv on:b
+dmangos.scripting.api.CreatureHost.hostNoticePlayers function FS7dmangos9scripting3api9EntityRefZv creature:S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.CreatureHost.hostNpcFlags function FkZv flags:k
 dmangos.scripting.api.CreatureHost.hostObjectActive function FS7dmangos9scripting3api9EntityRefZb object:S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.CreatureHost.hostObjectNearby function FkfZS7dmangos9scripting3api9EntityRef entry:k range:f
@@ -413,6 +422,7 @@ dmangos.scripting.api.CreatureHost.hostRespawnObjectsNear function FkfkZk entry:
 dmangos.scripting.api.CreatureHost.hostRestoreEquipment function FZv
 dmangos.scripting.api.CreatureHost.hostRestoreNpcFlags function FZv
 dmangos.scripting.api.CreatureHost.hostRooted function FbZv on:b
+dmangos.scripting.api.CreatureHost.hostRules function FZC7dmangos9scripting8rulebook8RuleBook
 dmangos.scripting.api.CreatureHost.hostSay function FiS7dmangos9scripting3api9EntityRefZEQBiQBdQw12ActionResult textEntry:i target:S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.CreatureHost.hostSayBroadcast function FS7dmangos9scripting3api9EntityRefkQBiZEQBmQBhQBa12ActionResult speaker:S7dmangos9scripting3api9EntityRef text:k target:S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.CreatureHost.hostSayOther function FS7dmangos9scripting3api9EntityRefiQBiZEQBmQBhQBa12ActionResult speaker:S7dmangos9scripting3api9EntityRef entry:i target:S7dmangos9scripting3api9EntityRef
@@ -447,6 +457,7 @@ dmangos.scripting.api.CreatureHost.hostTauntImmunity function FbZv on:b
 dmangos.scripting.api.CreatureHost.hostTeleport function FS7dmangos9scripting3api8LocationZv at:S7dmangos9scripting3api8Location
 dmangos.scripting.api.CreatureHost.hostTeleportPlayer function FS7dmangos9scripting3api9EntityRefSQBhQBcQv8LocationZEQCaQBvQBo12ActionResult player:S7dmangos9scripting3api9EntityRef at:S7dmangos9scripting3api8Location
 dmangos.scripting.api.CreatureHost.hostTemplateLetter function FS7dmangos9scripting3api9EntityRefkkZv player:S7dmangos9scripting3api9EntityRef mailTemplate:k delaySeconds:k
+dmangos.scripting.api.CreatureHost.hostTemplateNpcFlags function FZk
 dmangos.scripting.api.CreatureHost.hostThreatList function FAS7dmangos9scripting3api9EntityRefZm into:AS7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.CreatureHost.hostThreatOf function FS7dmangos9scripting3api9EntityRefZf who:S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.CreatureHost.hostUnitFlags function FkbZv flags:k set:b
@@ -471,6 +482,7 @@ dmangos.scripting.api.CreatureHost.hostWaypointCount function FZm
 dmangos.scripting.api.CreatureHost.hostWearsItemNeeding function FS7dmangos9scripting3api9EntityRefkZb player:S7dmangos9scripting3api9EntityRef spell:k
 dmangos.scripting.api.CreatureHost.hostWhisper function FkS7dmangos9scripting3api9EntityRefZEQBiQBdQw12ActionResult text:k player:S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.CreatureHost.hostWintergraspKill function FS7dmangos9scripting3api9EntityRefZv killer:S7dmangos9scripting3api9EntityRef
+dmangos.scripting.api.CreatureHost.hostWoundedFriend function FfkZS7dmangos9scripting3api9EntityRef range:f percent:k
 dmangos.scripting.api.CreatureHost.hostYellToZone function FS7dmangos9scripting3api9EntityRefkZEQBjQBeQx12ActionResult speaker:S7dmangos9scripting3api9EntityRef text:k
 dmangos.scripting.api.CreatureHost.hostZoneCombat function FZv
 dmangos.scripting.api.CreatureHost.hostZoneUnderAttack function FS7dmangos9scripting3api9EntityRefZv attacker:S7dmangos9scripting3api9EntityRef
@@ -539,6 +551,7 @@ dmangos.scripting.api.GameObjectContext.pulseTrap function FZv
 dmangos.scripting.api.GameObjectContext.questEvent function FS7dmangos9scripting3api9EntityRefkZv player:S7dmangos9scripting3api9EntityRef quest:k
 dmangos.scripting.api.GameObjectContext.questStatus function FS7dmangos9scripting3api9EntityRefkZEQBjQBeQx13QuestProgress player:S7dmangos9scripting3api9EntityRef quest:k
 dmangos.scripting.api.GameObjectContext.random function FkZk below:k
+dmangos.scripting.api.GameObjectContext.rules function FNdZC7dmangos9scripting8rulebook8RuleBook
 dmangos.scripting.api.GameObjectContext.sayAs function FS7dmangos9scripting3api9EntityRefkQBiZEQBmQBhQBa12ActionResult speaker:S7dmangos9scripting3api9EntityRef text:k target:S7dmangos9scripting3api9EntityRef=EntityRef(0LU)
 dmangos.scripting.api.GameObjectContext.self function FNdZS7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.GameObjectContext.sendGossip function FS7dmangos9scripting3api9EntityRefkKxSQBkQBfQy10GossipMenuZv player:S7dmangos9scripting3api9EntityRef textId:k menu:xS7dmangos9scripting3api10GossipMenu
@@ -576,6 +589,7 @@ dmangos.scripting.api.GameObjectHost.hostObjectFlags function FS7dmangos9scripti
 dmangos.scripting.api.GameObjectHost.hostObjectLocation function FZS7dmangos9scripting3api8Location
 dmangos.scripting.api.GameObjectHost.hostObjectNearby function FkfZS7dmangos9scripting3api9EntityRef entry:k range:f
 dmangos.scripting.api.GameObjectHost.hostObjectOpen function FS7dmangos9scripting3api9EntityRefbZEQBjQBeQx12ActionResult object:S7dmangos9scripting3api9EntityRef open:b
+dmangos.scripting.api.GameObjectHost.hostObjectRules function FZC7dmangos9scripting8rulebook8RuleBook
 dmangos.scripting.api.GameObjectHost.hostObjectSignal function FS7dmangos9scripting3api9EntityRefkiZEQBkQBfQy12ActionResult to:S7dmangos9scripting3api9EntityRef id:k value:i
 dmangos.scripting.api.GameObjectHost.hostPlayMusicBySide function FkkZv alliance:k horde:k
 dmangos.scripting.api.GameObjectHost.hostPlaySound function FkbZv sound:k music:b
@@ -1344,6 +1358,11 @@ dmangos.scripting.instancecontext.ObjectFlag.noInteract enum member = 16u
 dmangos.scripting.instancecontext.ObjectLoaded struct
 dmangos.scripting.instancecontext.ObjectLoaded.object variable S7dmangos9scripting3api9EntityRef
 dmangos.scripting.instancecontext.Restored struct
+dmangos.scripting.objectrules.ObjectRules struct
+dmangos.scripting.objectrules.ObjectRules.busy function xFNaNbNdNiNfZb
+dmangos.scripting.objectrules.ObjectRules.raise function FKS7dmangos9scripting3api17GameObjectContextEQBqQBl8rulebook9RuleEventSQCqQClQCe9EntityRefkkZv it:S7dmangos9scripting3api17GameObjectContext event:E7dmangos9scripting8rulebook9RuleEvent player:S7dmangos9scripting3api9EntityRef a:k=0u b:k=0u
+dmangos.scripting.objectrules.ObjectRules.tick function FKS7dmangos9scripting3api17GameObjectContextiZv it:S7dmangos9scripting3api17GameObjectContext ms:i
+dmangos.scripting.objectrules.runTrigger function FKS7dmangos9scripting14triggercontext18AreaTriggerContextKxSQCfQCaQBt14TriggerEnteredZv c:S7dmangos9scripting14triggercontext18AreaTriggerContext e:xS7dmangos9scripting14triggercontext14TriggerEntered
 dmangos.scripting.pack.Pack template capacity:m
 dmangos.scripting.pack.Pack.Pack struct
 dmangos.scripting.pack.Pack.Pack.add function who:EntityRef
@@ -1501,6 +1520,232 @@ dmangos.scripting.registry.spellIds.this constructor FNaNbNcNfAkXS7dmangos9scrip
 dmangos.scripting.registry.world struct
 dmangos.scripting.registry.world.names variable AAya
 dmangos.scripting.registry.world.this constructor FNaNbNcNfAAyaXS7dmangos9scripting8registry5world names:AAya
+dmangos.scripting.rulebook.CreatureRule struct
+dmangos.scripting.rulebook.CreatureRule.action variable E7dmangos9scripting8rulebook10RuleAction
+dmangos.scripting.rulebook.CreatureRule.at variable S7dmangos9scripting3api8Location
+dmangos.scripting.rulebook.CreatureRule.chance variable h
+dmangos.scripting.rulebook.CreatureRule.conditions variable AxS7dmangos9scripting8rulebook13RuleCondition
+dmangos.scripting.rulebook.CreatureRule.event variable E7dmangos9scripting8rulebook9RuleEvent
+dmangos.scripting.rulebook.CreatureRule.flags variable k
+dmangos.scripting.rulebook.CreatureRule.id variable k
+dmangos.scripting.rulebook.CreatureRule.keptThroughReset variable k
+dmangos.scripting.rulebook.CreatureRule.link variable k
+dmangos.scripting.rulebook.CreatureRule.once variable k
+dmangos.scripting.rulebook.CreatureRule.phases variable k
+dmangos.scripting.rulebook.CreatureRule.target variable E7dmangos9scripting8rulebook10RuleTarget
+dmangos.scripting.rulebook.CreatureRule.what variable G6k
+dmangos.scripting.rulebook.CreatureRule.when variable G5k
+dmangos.scripting.rulebook.CreatureRule.whom variable G4k
+dmangos.scripting.rulebook.RuleAction enum
+dmangos.scripting.rulebook.RuleAction.activateObject enum member = cast(ubyte)147u
+dmangos.scripting.rulebook.RuleAction.addNpcFlags enum member = cast(ubyte)82u
+dmangos.scripting.rulebook.RuleAction.addPhase enum member = cast(ubyte)23u
+dmangos.scripting.rulebook.RuleAction.addThreat enum member = cast(ubyte)123u
+dmangos.scripting.rulebook.RuleAction.attack enum member = cast(ubyte)49u
+dmangos.scripting.rulebook.RuleAction.autoAttack enum member = cast(ubyte)20u
+dmangos.scripting.rulebook.RuleAction.bytesOff enum member = cast(ubyte)91u
+dmangos.scripting.rulebook.RuleAction.bytesOn enum member = cast(ubyte)90u
+dmangos.scripting.rulebook.RuleAction.callForHelp enum member = cast(ubyte)39u
+dmangos.scripting.rulebook.RuleAction.castByOthers enum member = cast(ubyte)86u
+dmangos.scripting.rulebook.RuleAction.castOnSelf enum member = cast(ubyte)85u
+dmangos.scripting.rulebook.RuleAction.castSpell enum member = cast(ubyte)11u
+dmangos.scripting.rulebook.RuleAction.changeEntry enum member = cast(ubyte)36u
+dmangos.scripting.rulebook.RuleAction.closeGossip enum member = cast(ubyte)72u
+dmangos.scripting.rulebook.RuleAction.combatMovement enum member = cast(ubyte)21u
+dmangos.scripting.rulebook.RuleAction.counter enum member = cast(ubyte)63u
+dmangos.scripting.rulebook.RuleAction.despawn enum member = cast(ubyte)41u
+dmangos.scripting.rulebook.RuleAction.die enum member = cast(ubyte)37u
+dmangos.scripting.rulebook.RuleAction.dropNpcFlags enum member = cast(ubyte)83u
+dmangos.scripting.rulebook.RuleAction.dropTimer enum member = cast(ubyte)74u
+dmangos.scripting.rulebook.RuleAction.dungeonData enum member = cast(ubyte)34u
+dmangos.scripting.rulebook.RuleAction.emote enum member = cast(ubyte)5u
+dmangos.scripting.rulebook.RuleAction.emoteState enum member = cast(ubyte)17u
+dmangos.scripting.rulebook.RuleAction.equip enum member = cast(ubyte)71u
+dmangos.scripting.rulebook.RuleAction.equipment enum member = cast(ubyte)124u
+dmangos.scripting.rulebook.RuleAction.evade enum member = cast(ubyte)24u
+dmangos.scripting.rulebook.RuleAction.face enum member = cast(ubyte)66u
+dmangos.scripting.rulebook.RuleAction.faction enum member = cast(ubyte)2u
+dmangos.scripting.rulebook.RuleAction.failQuest enum member = cast(ubyte)6u
+dmangos.scripting.rulebook.RuleAction.fireRandomTimer enum member = cast(ubyte)125u
+dmangos.scripting.rulebook.RuleAction.fireTimer enum member = cast(ubyte)73u
+dmangos.scripting.rulebook.RuleAction.flee enum member = cast(ubyte)25u
+dmangos.scripting.rulebook.RuleAction.fly enum member = cast(ubyte)60u
+dmangos.scripting.rulebook.RuleAction.follow enum member = cast(ubyte)29u
+dmangos.scripting.rulebook.RuleAction.giveItem enum member = cast(ubyte)56u
+dmangos.scripting.rulebook.RuleAction.groupQuestEvent enum member = cast(ubyte)26u
+dmangos.scripting.rulebook.RuleAction.healthPercent enum member = cast(ubyte)142u
+dmangos.scripting.rulebook.RuleAction.immuneToNpcs enum member = cast(ubyte)145u
+dmangos.scripting.rulebook.RuleAction.immuneToPlayers enum member = cast(ubyte)144u
+dmangos.scripting.rulebook.RuleAction.interrupt enum member = cast(ubyte)92u
+dmangos.scripting.rulebook.RuleAction.invokerCasts enum member = cast(ubyte)134u
+dmangos.scripting.rulebook.RuleAction.jump enum member = cast(ubyte)97u
+dmangos.scripting.rulebook.RuleAction.keepAlive enum member = cast(ubyte)42u
+dmangos.scripting.rulebook.RuleAction.keepTargets enum member = cast(ubyte)64u
+dmangos.scripting.rulebook.RuleAction.kill enum member = cast(ubyte)51u
+dmangos.scripting.rulebook.RuleAction.killCredit enum member = cast(ubyte)33u
+dmangos.scripting.rulebook.RuleAction.morph enum member = cast(ubyte)3u
+dmangos.scripting.rulebook.RuleAction.mount enum member = cast(ubyte)43u
+dmangos.scripting.rulebook.RuleAction.moveBy enum member = cast(ubyte)114u
+dmangos.scripting.rulebook.RuleAction.moveTo enum member = cast(ubyte)69u
+dmangos.scripting.rulebook.RuleAction.noEvade enum member = cast(ubyte)117u
+dmangos.scripting.rulebook.RuleAction.none enum member = cast(ubyte)0u
+dmangos.scripting.rulebook.RuleAction.npcFlags enum member = cast(ubyte)81u
+dmangos.scripting.rulebook.RuleAction.openMenu enum member = cast(ubyte)98u
+dmangos.scripting.rulebook.RuleAction.pauseMovement enum member = cast(ubyte)127u
+dmangos.scripting.rulebook.RuleAction.pausePath enum member = cast(ubyte)54u
+dmangos.scripting.rulebook.RuleAction.questEvent enum member = cast(ubyte)15u
+dmangos.scripting.rulebook.RuleAction.randomEmote enum member = cast(ubyte)10u
+dmangos.scripting.rulebook.RuleAction.randomPhase enum member = cast(ubyte)30u
+dmangos.scripting.rulebook.RuleAction.randomPhaseRange enum member = cast(ubyte)31u
+dmangos.scripting.rulebook.RuleAction.randomSound enum member = cast(ubyte)115u
+dmangos.scripting.rulebook.RuleAction.rangedMode enum member = cast(ubyte)79u
+dmangos.scripting.rulebook.RuleAction.react enum member = cast(ubyte)8u
+dmangos.scripting.rulebook.RuleAction.removeAura enum member = cast(ubyte)28u
+dmangos.scripting.rulebook.RuleAction.resetObject enum member = cast(ubyte)32u
+dmangos.scripting.rulebook.RuleAction.respawnObject enum member = cast(ubyte)70u
+dmangos.scripting.rulebook.RuleAction.resumePath enum member = cast(ubyte)65u
+dmangos.scripting.rulebook.RuleAction.root enum member = cast(ubyte)103u
+dmangos.scripting.rulebook.RuleAction.run enum member = cast(ubyte)59u
+dmangos.scripting.rulebook.RuleAction.runList enum member = cast(ubyte)80u
+dmangos.scripting.rulebook.RuleAction.runListInRange enum member = cast(ubyte)88u
+dmangos.scripting.rulebook.RuleAction.runRandomList enum member = cast(ubyte)87u
+dmangos.scripting.rulebook.RuleAction.setData enum member = cast(ubyte)45u
+dmangos.scripting.rulebook.RuleAction.setHome enum member = cast(ubyte)101u
+dmangos.scripting.rulebook.RuleAction.setPhase enum member = cast(ubyte)22u
+dmangos.scripting.rulebook.RuleAction.setPower enum member = cast(ubyte)108u
+dmangos.scripting.rulebook.RuleAction.setTimer enum member = cast(ubyte)67u
+dmangos.scripting.rulebook.RuleAction.shareTargets enum member = cast(ubyte)100u
+dmangos.scripting.rulebook.RuleAction.sheath enum member = cast(ubyte)40u
+dmangos.scripting.rulebook.RuleAction.simpleTalk enum member = cast(ubyte)84u
+dmangos.scripting.rulebook.RuleAction.sound enum member = cast(ubyte)4u
+dmangos.scripting.rulebook.RuleAction.startOver enum member = cast(ubyte)78u
+dmangos.scripting.rulebook.RuleAction.stopAttack enum member = cast(ubyte)46u
+dmangos.scripting.rulebook.RuleAction.stopCombat enum member = cast(ubyte)27u
+dmangos.scripting.rulebook.RuleAction.stopPath enum member = cast(ubyte)55u
+dmangos.scripting.rulebook.RuleAction.summon enum member = cast(ubyte)12u
+dmangos.scripting.rulebook.RuleAction.summonGroup enum member = cast(ubyte)107u
+dmangos.scripting.rulebook.RuleAction.summonObject enum member = cast(ubyte)50u
+dmangos.scripting.rulebook.RuleAction.takeItem enum member = cast(ubyte)57u
+dmangos.scripting.rulebook.RuleAction.talk enum member = cast(ubyte)1u
+dmangos.scripting.rulebook.RuleAction.teleport enum member = cast(ubyte)62u
+dmangos.scripting.rulebook.RuleAction.threat enum member = cast(ubyte)13u
+dmangos.scripting.rulebook.RuleAction.threatAll enum member = cast(ubyte)14u
+dmangos.scripting.rulebook.RuleAction.uninteractible enum member = cast(ubyte)146u
+dmangos.scripting.rulebook.RuleAction.useObject enum member = cast(ubyte)9u
+dmangos.scripting.rulebook.RuleAction.visible enum member = cast(ubyte)47u
+dmangos.scripting.rulebook.RuleAction.walkPath enum member = cast(ubyte)53u
+dmangos.scripting.rulebook.RuleAction.wander enum member = cast(ubyte)89u
+dmangos.scripting.rulebook.RuleAction.zoneCombat enum member = cast(ubyte)38u
+dmangos.scripting.rulebook.RuleBook interface
+dmangos.scripting.rulebook.RuleBook.group function FkkZAxS7dmangos9scripting8rulebook12CreatureRule creature:k group:k
+dmangos.scripting.rulebook.RuleBook.lines function FkkZAxk creature:k group:k
+dmangos.scripting.rulebook.RuleBook.list function FkZAxS7dmangos9scripting8rulebook12CreatureRule id:k
+dmangos.scripting.rulebook.RuleBook.object function FkZAxS7dmangos9scripting8rulebook12CreatureRule entry:k
+dmangos.scripting.rulebook.RuleBook.rulesOf function FkkZAxS7dmangos9scripting8rulebook12CreatureRule creature:k spawn:k
+dmangos.scripting.rulebook.RuleBook.trigger function FkZAxS7dmangos9scripting8rulebook12CreatureRule id:k
+dmangos.scripting.rulebook.RuleCondition struct
+dmangos.scripting.rulebook.RuleCondition.alternative variable h
+dmangos.scripting.rulebook.RuleCondition.kind variable h
+dmangos.scripting.rulebook.RuleCondition.negative variable b
+dmangos.scripting.rulebook.RuleCondition.ofSelf variable b
+dmangos.scripting.rulebook.RuleCondition.values variable G3k
+dmangos.scripting.rulebook.RuleEvent enum
+dmangos.scripting.rulebook.RuleEvent.aggro enum member = cast(ubyte)4u
+dmangos.scripting.rulebook.RuleEvent.always enum member = cast(ubyte)60u
+dmangos.scripting.rulebook.RuleEvent.auraRemoved enum member = cast(ubyte)90u
+dmangos.scripting.rulebook.RuleEvent.boarded enum member = cast(ubyte)27u
+dmangos.scripting.rulebook.RuleEvent.castDone enum member = cast(ubyte)83u
+dmangos.scripting.rulebook.RuleEvent.counterSet enum member = cast(ubyte)77u
+dmangos.scripting.rulebook.RuleEvent.created enum member = cast(ubyte)63u
+dmangos.scripting.rulebook.RuleEvent.creatureNear enum member = cast(ubyte)75u
+dmangos.scripting.rulebook.RuleEvent.damaged enum member = cast(ubyte)32u
+dmangos.scripting.rulebook.RuleEvent.dataSet enum member = cast(ubyte)38u
+dmangos.scripting.rulebook.RuleEvent.died enum member = cast(ubyte)6u
+dmangos.scripting.rulebook.RuleEvent.emote enum member = cast(ubyte)22u
+dmangos.scripting.rulebook.RuleEvent.evaded enum member = cast(ubyte)7u
+dmangos.scripting.rulebook.RuleEvent.followDone enum member = cast(ubyte)65u
+dmangos.scripting.rulebook.RuleEvent.friendHealth enum member = cast(ubyte)74u
+dmangos.scripting.rulebook.RuleEvent.friendLacksBuff enum member = cast(ubyte)16u
+dmangos.scripting.rulebook.RuleEvent.gossipChosen enum member = cast(ubyte)62u
+dmangos.scripting.rulebook.RuleEvent.gossipOpened enum member = cast(ubyte)64u
+dmangos.scripting.rulebook.RuleEvent.hasAura enum member = cast(ubyte)23u
+dmangos.scripting.rulebook.RuleEvent.health enum member = cast(ubyte)2u
+dmangos.scripting.rulebook.RuleEvent.inCombat enum member = cast(ubyte)0u
+dmangos.scripting.rulebook.RuleEvent.killed enum member = cast(ubyte)5u
+dmangos.scripting.rulebook.RuleEvent.link enum member = cast(ubyte)61u
+dmangos.scripting.rulebook.RuleEvent.mana enum member = cast(ubyte)3u
+dmangos.scripting.rulebook.RuleEvent.movementDone enum member = cast(ubyte)34u
+dmangos.scripting.rulebook.RuleEvent.objectNear enum member = cast(ubyte)76u
+dmangos.scripting.rulebook.RuleEvent.objectState enum member = cast(ubyte)70u
+dmangos.scripting.rulebook.RuleEvent.outOfCombat enum member = cast(ubyte)1u
+dmangos.scripting.rulebook.RuleEvent.pathEnded enum member = cast(ubyte)58u
+dmangos.scripting.rulebook.RuleEvent.pathPaused enum member = cast(ubyte)55u
+dmangos.scripting.rulebook.RuleEvent.pathResumed enum member = cast(ubyte)56u
+dmangos.scripting.rulebook.RuleEvent.pathStopped enum member = cast(ubyte)57u
+dmangos.scripting.rulebook.RuleEvent.questAccepted enum member = cast(ubyte)19u
+dmangos.scripting.rulebook.RuleEvent.questRewarded enum member = cast(ubyte)20u
+dmangos.scripting.rulebook.RuleEvent.reachedHome enum member = cast(ubyte)21u
+dmangos.scripting.rulebook.RuleEvent.reset enum member = cast(ubyte)25u
+dmangos.scripting.rulebook.RuleEvent.respawned enum member = cast(ubyte)11u
+dmangos.scripting.rulebook.RuleEvent.seenInCombat enum member = cast(ubyte)26u
+dmangos.scripting.rulebook.RuleEvent.spellHit enum member = cast(ubyte)8u
+dmangos.scripting.rulebook.RuleEvent.started enum member = cast(ubyte)37u
+dmangos.scripting.rulebook.RuleEvent.summonDied enum member = cast(ubyte)82u
+dmangos.scripting.rulebook.RuleEvent.summonGone enum member = cast(ubyte)35u
+dmangos.scripting.rulebook.RuleEvent.summoned enum member = cast(ubyte)54u
+dmangos.scripting.rulebook.RuleEvent.summonedOne enum member = cast(ubyte)17u
+dmangos.scripting.rulebook.RuleEvent.textOver enum member = cast(ubyte)52u
+dmangos.scripting.rulebook.RuleEvent.timer enum member = cast(ubyte)59u
+dmangos.scripting.rulebook.RuleEvent.triggerEntered enum member = cast(ubyte)46u
+dmangos.scripting.rulebook.RuleEvent.unboarded enum member = cast(ubyte)28u
+dmangos.scripting.rulebook.RuleEvent.unitSeen enum member = cast(ubyte)10u
+dmangos.scripting.rulebook.RuleEvent.victimCasting enum member = cast(ubyte)13u
+dmangos.scripting.rulebook.RuleEvent.victimDistance enum member = cast(ubyte)9u
+dmangos.scripting.rulebook.RuleEvent.victimHasAura enum member = cast(ubyte)24u
+dmangos.scripting.rulebook.RuleEvent.waypoint enum member = cast(ubyte)40u
+dmangos.scripting.rulebook.RuleTarget enum
+dmangos.scripting.rulebook.RuleTarget.closestCreature enum member = cast(ubyte)19u
+dmangos.scripting.rulebook.RuleTarget.closestEnemy enum member = cast(ubyte)25u
+dmangos.scripting.rulebook.RuleTarget.closestFriend enum member = cast(ubyte)26u
+dmangos.scripting.rulebook.RuleTarget.closestObject enum member = cast(ubyte)20u
+dmangos.scripting.rulebook.RuleTarget.closestPlayer enum member = cast(ubyte)21u
+dmangos.scripting.rulebook.RuleTarget.creature enum member = cast(ubyte)10u
+dmangos.scripting.rulebook.RuleTarget.creaturesInRange enum member = cast(ubyte)9u
+dmangos.scripting.rulebook.RuleTarget.creaturesNear enum member = cast(ubyte)11u
+dmangos.scripting.rulebook.RuleTarget.enemies enum member = cast(ubyte)24u
+dmangos.scripting.rulebook.RuleTarget.farthest enum member = cast(ubyte)28u
+dmangos.scripting.rulebook.RuleTarget.invoker enum member = cast(ubyte)7u
+dmangos.scripting.rulebook.RuleTarget.invokerGroup enum member = cast(ubyte)16u
+dmangos.scripting.rulebook.RuleTarget.invokersVehicle enum member = cast(ubyte)22u
+dmangos.scripting.rulebook.RuleTarget.kept enum member = cast(ubyte)12u
+dmangos.scripting.rulebook.RuleTarget.lastAggro enum member = cast(ubyte)4u
+dmangos.scripting.rulebook.RuleTarget.none enum member = cast(ubyte)0u
+dmangos.scripting.rulebook.RuleTarget.object enum member = cast(ubyte)14u
+dmangos.scripting.rulebook.RuleTarget.objectsInRange enum member = cast(ubyte)13u
+dmangos.scripting.rulebook.RuleTarget.objectsNear enum member = cast(ubyte)15u
+dmangos.scripting.rulebook.RuleTarget.owner enum member = cast(ubyte)23u
+dmangos.scripting.rulebook.RuleTarget.passengers enum member = cast(ubyte)29u
+dmangos.scripting.rulebook.RuleTarget.place enum member = cast(ubyte)8u
+dmangos.scripting.rulebook.RuleTarget.playersInRange enum member = cast(ubyte)17u
+dmangos.scripting.rulebook.RuleTarget.playersNear enum member = cast(ubyte)18u
+dmangos.scripting.rulebook.RuleTarget.random enum member = cast(ubyte)5u
+dmangos.scripting.rulebook.RuleTarget.randomNotVictim enum member = cast(ubyte)6u
+dmangos.scripting.rulebook.RuleTarget.secondAggro enum member = cast(ubyte)3u
+dmangos.scripting.rulebook.RuleTarget.self enum member = cast(ubyte)1u
+dmangos.scripting.rulebook.RuleTarget.tappers enum member = cast(ubyte)27u
+dmangos.scripting.rulebook.RuleTarget.victim enum member = cast(ubyte)2u
+dmangos.scripting.ruledriven.RuleRunner struct
+dmangos.scripting.ruledriven.RuleRunner.arrived function FKS7dmangos9scripting3api15CreatureContextkZv me:S7dmangos9scripting3api15CreatureContext point:k
+dmangos.scripting.ruledriven.RuleRunner.begin function FKS7dmangos9scripting3api15CreatureContextZv me:S7dmangos9scripting3api15CreatureContext
+dmangos.scripting.ruledriven.RuleRunner.busy function xFNaNbNdNiNfZb
+dmangos.scripting.ruledriven.RuleRunner.died function FKS7dmangos9scripting3api15CreatureContextSQBoQBjQBc9EntityRefZv me:S7dmangos9scripting3api15CreatureContext killer:S7dmangos9scripting3api9EntityRef
+dmangos.scripting.ruledriven.RuleRunner.raise function FKS7dmangos9scripting3api15CreatureContextEQBoQBj8rulebook9RuleEventSQCoQCjQCc9EntityRefkkZv me:S7dmangos9scripting3api15CreatureContext event:E7dmangos9scripting8rulebook9RuleEvent invoker:S7dmangos9scripting3api9EntityRef=EntityRef(0LU) a:k=0u b:k=0u
+dmangos.scripting.ruledriven.RuleRunner.signalled function FKS7dmangos9scripting3api15CreatureContextKxSQBqQBl14creatureevents6SignalZb me:S7dmangos9scripting3api15CreatureContext e:xS7dmangos9scripting14creatureevents6Signal
+dmangos.scripting.ruledriven.RuleRunner.startOver function FKS7dmangos9scripting3api15CreatureContextbZv me:S7dmangos9scripting3api15CreatureContext first:b=false
+dmangos.scripting.ruledriven.RuleRunner.tick function FKS7dmangos9scripting3api15CreatureContextiZv me:S7dmangos9scripting3api15CreatureContext ms:i
+dmangos.scripting.ruledriven.dataSignal variable k
+dmangos.scripting.ruledriven.listSignal variable k
+dmangos.scripting.ruledriven.shareSignal variable k
 dmangos.scripting.schedule.Schedule template E:type capacity:m
 dmangos.scripting.schedule.Schedule.Schedule struct
 dmangos.scripting.schedule.Schedule.Schedule.Entry struct
@@ -1689,6 +1934,7 @@ dmangos.scripting.triggercontext.AreaTriggerContext.questEvent function FS7dmang
 dmangos.scripting.triggercontext.AreaTriggerContext.questStatus function FS7dmangos9scripting3api9EntityRefkZEQBjQBeQx13QuestProgress player:S7dmangos9scripting3api9EntityRef quest:k
 dmangos.scripting.triggercontext.AreaTriggerContext.removeAura function FS7dmangos9scripting3api9EntityRefkZEQBjQBeQx12ActionResult who:S7dmangos9scripting3api9EntityRef spell:k
 dmangos.scripting.triggercontext.AreaTriggerContext.respawnObjectsNear function FkS7dmangos9scripting3api8LocationfkZk entry:k at:S7dmangos9scripting3api8Location range:f seconds:k=0u
+dmangos.scripting.triggercontext.AreaTriggerContext.rules function FNdZC7dmangos9scripting8rulebook8RuleBook
 dmangos.scripting.triggercontext.AreaTriggerContext.say function FS7dmangos9scripting3api9EntityRefiQBiZEQBmQBhQBa12ActionResult speaker:S7dmangos9scripting3api9EntityRef entry:i target:S7dmangos9scripting3api9EntityRef=EntityRef(0LU)
 dmangos.scripting.triggercontext.AreaTriggerContext.setDisplay function FS7dmangos9scripting3api9EntityRefkZEQBjQBeQx12ActionResult who:S7dmangos9scripting3api9EntityRef model:k
 dmangos.scripting.triggercontext.AreaTriggerContext.signal function FS7dmangos9scripting3api9EntityRefkiZEQBkQBfQy12ActionResult to:S7dmangos9scripting3api9EntityRef id:k value:i=0
@@ -1723,6 +1969,7 @@ dmangos.scripting.triggercontext.AreaTriggerHost.hostSignalCreature function FS7
 dmangos.scripting.triggercontext.AreaTriggerHost.hostSignalDungeon function FkiZv id:k value:i
 dmangos.scripting.triggercontext.AreaTriggerHost.hostSummonAt function FkS7dmangos9scripting3api8LocationkSQBhQBcQv9EntityRefZQu entry:k at:S7dmangos9scripting3api8Location despawnMs:k attack:S7dmangos9scripting3api9EntityRef
 dmangos.scripting.triggercontext.AreaTriggerHost.hostTeleportPlayer function FS7dmangos9scripting3api9EntityRefSQBhQBcQv8LocationZEQCaQBvQBo12ActionResult player:S7dmangos9scripting3api9EntityRef at:S7dmangos9scripting3api8Location
+dmangos.scripting.triggercontext.AreaTriggerHost.hostTriggerRules function FZC7dmangos9scripting8rulebook8RuleBook
 dmangos.scripting.triggercontext.AreaTriggerHost.hostUseObjectNear function FkS7dmangos9scripting3api8LocationfZb entry:k at:S7dmangos9scripting3api8Location range:f
 dmangos.scripting.triggercontext.EventContext struct
 dmangos.scripting.triggercontext.EventContext.inner variable S7dmangos9scripting14triggercontext18AreaTriggerContext

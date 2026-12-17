@@ -11,6 +11,7 @@
 module dmangos.scripting.api;
 
 import dmangos.clientversion : isTbc;
+import dmangos.scripting.rulebook : RuleBook;
 
 // ---------------------------------------------------------------------------
 // Handles and values
@@ -433,6 +434,12 @@ interface CreatureHost
     ubyte hostGender();
     ActionResult hostWhisper(uint text, EntityRef player);
     void hostWintergraspKill(EntityRef killer);
+    RuleBook hostRules();
+    EntityRef hostWoundedFriend(float range, uint percent);
+    uint hostTemplateNpcFlags();
+    void hostCallForHelp(float range);
+    bool hostFlee();
+    void hostNoticePlayers(EntityRef creature);
 }
 
 /// Where a player stands with a faction (`ReputationRank`).
@@ -1138,6 +1145,18 @@ struct CreatureContext
     ActionResult whisperText(uint text, EntityRef player) { return host.hostWhisper(text, player); }
     /// 3.3.5a: its death by `killer` is a kill in Wintergrasp's battle for those of `killer`'s side within 40 yards.
     void wintergraspKill(EntityRef killer) { host.hostWintergraspKill(killer); }
+    /// The database's creature rules (`dmangos.scripting.rulebook`); null where there are none.
+    @property RuleBook rules() { return host.hostRules(); }
+    /// The creature it is friends with and fights beside, within `range`, with the least health: `percent` or less.
+    EntityRef woundedFriend(float range, uint percent) { return host.hostWoundedFriend(range, percent); }
+    /// The NPC flags its template gives it.
+    @property uint templateNpcFlags() { return host.hostTemplateNpcFlags(); }
+    /// Those within `range` that would fight beside it join its fight.
+    void callForHelp(float range) { host.hostCallForHelp(range); }
+    /// It runs from its fight to fetch help; whether it could.
+    bool flee() { return host.hostFlee(); }
+    /// A creature here looks about it, as one just come does: it attacks a player near whom it would on sight.
+    void noticePlayers(EntityRef creature) { host.hostNoticePlayers(creature); }
 }
 
 // ---------------------------------------------------------------------------
@@ -1201,6 +1220,7 @@ interface GameObjectHost
     bool hostGameEventActive(uint id, bool holiday);
     void hostAuraAround(uint spell);
     void hostPlayMusicBySide(uint alliance, uint horde);
+    RuleBook hostObjectRules();
 }
 
 
@@ -1389,6 +1409,8 @@ struct GameObjectContext
     void auraAround(uint spell) { host.hostAuraAround(spell); }
     /// Plays music `alliance` to the Alliance's players who see it, and `horde` to the Horde's.
     void playMusicBySide(uint alliance, uint horde) { host.hostPlayMusicBySide(alliance, horde); }
+    /// The database's rules (`dmangos.scripting.rulebook`); null where there are none.
+    @property RuleBook rules() { return host.hostObjectRules(); }
 }
 
 public import dmangos.scripting.instancecontext;

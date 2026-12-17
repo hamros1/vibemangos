@@ -5,6 +5,7 @@
 module dmangos.scripting.triggercontext;
 
 import dmangos.scripting.api;
+import dmangos.scripting.rulebook : RuleBook;
 
 // ---------------------------------------------------------------------------
 // Area trigger scripts (`@areaTrigger`, bound by `scripted_areatrigger`), one per trigger
@@ -80,6 +81,7 @@ interface AreaTriggerHost
     ActionResult hostRemoveAuraOf(EntityRef who, uint spell);
     ActionResult hostAttack(EntityRef creature, EntityRef victim);
     ActionResult hostSetDisplay(EntityRef who, uint model);
+    RuleBook hostTriggerRules();
 }
 
 /// An area trigger script's handle, for the length of one handler.
@@ -199,4 +201,7 @@ struct AreaTriggerContext
 
     /// Whether `who` (a player or a creature here) is fighting.
     bool inCombat(EntityRef who) { return host.hostInCombat(who); }
+
+    /// The database's rules (`dmangos.scripting.rulebook`); null where there are none.
+    @property RuleBook rules() { return host.hostTriggerRules(); }
 }

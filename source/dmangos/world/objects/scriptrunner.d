@@ -15,6 +15,7 @@ import dmangos.world.core.map : Map;
 import dmangos.world.spells.difficulty : hasScriptAura;
 import dmangos.world.creatures.npcdata : BroadcastText;
 import dmangos.scripting.api : ActionResult, EntityRef, GameObjectHost, Location, MenuOption, QuestProgress, Waypoint;
+import dmangos.scripting.rulebook : RuleBook;
 import dmangos.world.core.context : WorldContext;
 import dmangos.world.core.map : GameObjectOnMap;
 import dmangos.world.core.scriptworld : ScriptWorld;
@@ -384,6 +385,8 @@ final class ObjectScripts
             auto active = holiday ? conditions.holidayActive : conditions.eventActive;
             return active !is null && active(id);
         }
+
+        RuleBook hostObjectRules() { return env.worldData.creatureRules; }
 
         void hostPlayMusicBySide(uint alliance, uint horde)
         {

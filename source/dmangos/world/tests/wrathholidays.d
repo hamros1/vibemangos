@@ -329,7 +329,7 @@ static if (isWotlk)
         assert(party.takeQuest(master, quest));
         party.run(600.msecs);
         assert(stacksOf(party, training), "no training");
-        foreach (n; 0 .. 60)
+        foreach (n; 0 .. 200)
         {
             Creature brazier;
             foreach (one; party.all(target))

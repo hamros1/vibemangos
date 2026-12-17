@@ -9,6 +9,7 @@ version (unittest):
 
 import std.conv : to;
 import dmangos.scripting;
+import dmangos.scripting.rulebook : RuleBook;
 import dmangos.scripting.registry : ScriptHandle, ScriptKind, ScriptRuntime;
 
 /// See the module documentation.
@@ -329,6 +330,12 @@ final class TestCreature : CreatureHost
     ubyte hostGender() { return sex; }
     ActionResult hostWhisper(uint text, EntityRef) { note("whisper", text); return ActionResult.ok; }
     void hostWintergraspKill(EntityRef) { note("wintergrasp kill"); }
+    RuleBook hostRules() { return null; }
+    EntityRef hostWoundedFriend(float, uint) { return EntityRef.init; }
+    uint hostTemplateNpcFlags() { return 0; }
+    void hostCallForHelp(float) {}
+    bool hostFlee() { return false; }
+    void hostNoticePlayers(EntityRef) {}
 }
 
 /// A script under test: the runtime of `Module`, one creature's script, and its host.

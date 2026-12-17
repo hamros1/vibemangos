@@ -6564,3 +6564,7 @@ REPLACE INTO creature_ai_event (`id`, `creature_def_id`, `event_type`, `event_in
     (2100013859, 27169, 11, 0, 100, 1, 0, 0, 0, 0, 11, 48033, 0, 0, 0, 0, 0, 0, 0, 0, 0, 13859),
     (2100013860, 27169, 0, 0, 100, 1, 0, 0, 5000, 5000, 11, 48208, 1, 0, 0, 0, 0, 0, 0, 0, 0, 13860);
 COMMIT;
+
+-- These four torch quests carry the same spell as their source spell: cast once, at the quest's start.
+DELETE FROM `db_script` WHERE `kind` = 'quest_start' AND `id` IN (8511731, 8511921, 8511922, 8511926);
+UPDATE `quest` SET `start_script` = 0 WHERE `start_script` IN (8511731, 8511921, 8511922, 8511926);

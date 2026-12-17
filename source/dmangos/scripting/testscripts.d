@@ -338,6 +338,12 @@ final class FakeCreature : CreatureHost
     ubyte hostGender() { return 0; }
     ActionResult hostWhisper(uint, EntityRef) { return ActionResult.ok; }
     void hostWintergraspKill(EntityRef) {}
+    RuleBook hostRules() { return null; }
+    EntityRef hostWoundedFriend(float, uint) { return EntityRef.init; }
+    uint hostTemplateNpcFlags() { return 0; }
+    void hostCallForHelp(float) {}
+    bool hostFlee() { return false; }
+    void hostNoticePlayers(EntityRef) {}
 }
 
 unittest

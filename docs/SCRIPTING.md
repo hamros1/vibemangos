@@ -511,6 +511,25 @@ Sequence!(ending, "ending") scene;
 
 Creature scripts only, for now. Melizza Brimbuzzle's escort ending (Desolace) is the example.
 
+### Creatures that live by rules (3.3.5a)
+
+Much of what Northrend's creatures do is a few plain rules: when this happens, do that to them. Those are rows, not
+scripts: `creature_rule` (schema 31), with the terms a rule also needs in `creature_rule_condition` and the lines it
+picks from in `creature_rule_text`. Their numbers and meanings are those of TrinityCore's `smart_scripts`, where the rows
+come from; `dmangos.scripting.rulebook` names each one. A row's `kind` says whose it is: a `creature`'s, one `spawn`'s
+(instead of its kind's), a game `object`'s, an area `trigger`'s, a `list` (steps one after another, begun by a rule) or a
+`group` (creatures summoned together).
+
+* A creature, object or trigger lives by its rules when its script is `rule_driven` (`dmangos.content.ruledriven`). Its
+  `creature_ai_event` rows are then gone: it does one or the other.
+* `dmangos.scripting.ruledriven.RuleRunner` runs a creature's rules; all its state is plain data, so it moves between
+  nodes as any script's. `dmangos.scripting.objectrules` runs those of objects and area triggers.
+* A rule's `setData` reaches another creature as a `Signal` whose id is `dataSignal` plus the field; a script of its own
+  may listen for it.
+* `tools/world/creature-rules.py` made `sql/world/fixes/wotlk/0082-creature-rules.sql`, from a list of creatures whose
+  rules `creature_ai_event` could not say. To change one creature, add a later fix; what needs more than rules gets a
+  script, as any other.
+
 ### Looking at a script in game
 
 `.debug script` shows the selected creature's script and, in a dungeon, the dungeon's: the script's name

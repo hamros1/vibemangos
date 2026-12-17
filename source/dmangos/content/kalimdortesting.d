@@ -10,6 +10,7 @@ version (unittest):
 import std.conv : to;
 
 import dmangos.scripting;
+import dmangos.scripting.rulebook : RuleBook;
 import dmangos.scripting.registry : ScriptHandle, ScriptKind, ScriptRuntime;
 
 /// A player for the tests.
@@ -369,6 +370,12 @@ final class RecordingCreature : CreatureHost
     ubyte hostGender() { return 0; }
     ActionResult hostWhisper(uint text, EntityRef) { note("whisper " ~ text.to!string); return ActionResult.ok; }
     void hostWintergraspKill(EntityRef) { note("wintergrasp kill"); }
+    RuleBook hostRules() { return null; }
+    EntityRef hostWoundedFriend(float, uint) { return EntityRef.init; }
+    uint hostTemplateNpcFlags() { return 0; }
+    void hostCallForHelp(float) {}
+    bool hostFlee() { return false; }
+    void hostNoticePlayers(EntityRef) {}
 }
 
 /// A script of `Module` on a recording creature, and the means to drive it.
@@ -530,6 +537,8 @@ final class RecordingObject : GameObjectHost
     bool[uint] holidays; /// the holidays on (`hostGameEventActive`)
     bool hostGameEventActive(uint id, bool) { return (id in holidays) !is null; }
     void hostAuraAround(uint spell) { did ~= "aura around " ~ spell.to!string; }
+    RuleBook hostObjectRules() { return null; }
+
     void hostPlayMusicBySide(uint alliance, uint horde)
     {
         did ~= "music " ~ alliance.to!string ~ " " ~ horde.to!string;
