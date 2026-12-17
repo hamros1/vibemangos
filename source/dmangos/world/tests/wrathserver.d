@@ -8,6 +8,7 @@ import dmangos.clientversion : isWotlk;
 
 static if (isWotlk):
 
+import std.format : format;
 import std.math : isNaN;
 
 import dmangos.bytes : ByteReader, ByteWriter;
@@ -145,4 +146,30 @@ unittest
             assert(guardian.position.distanceSq(place) < 15 ^^ 2, "by its totem");
         }
     assert(found, "the elemental stayed");
+}
+
+/// `.learn all` at level 80: the trainers' last ranks and the class's weapons and armor, not another's.
+unittest
+{
+    import dmangos.world.gm.learn : learnAllSpells;
+
+    if (!haveRealData())
+        return;
+    enum ubyte warrior = 1, deathKnight = 6;
+    enum uint heroicStrike13 = 47_450, mortalStrike8 = 47_486, plateMail = 750, polearms = 200, wands = 5009,
+        sigils = 52_665, icyTouch5 = 49_909, swords = 43;
+    auto scene = new Scene(northrend, arena, Race(1), warrior, 80);
+    auto me = scene.heroes[0].session.character;
+    learnAllSpells(me, me.env.worldData);
+    foreach (spell; [heroicStrike13, plateMail, polearms])
+        assert(me.state.knowsSpell(spell), format!"a warrior knows %s"(spell));
+    assert(!me.state.knowsSpell(mortalStrike8) && !me.state.knowsSpell(wands), "without the talent; no wands");
+    assert(me.state.skillValue(swords)[0] == 400);
+
+    auto other = new Scene(northrend, arena, Race(1), deathKnight, 80).heroes[0].session.character;
+    enum uint icyTouch = 45_477; // (every Death Knight's from the start)
+    other.spellbook.learn(icyTouch);
+    learnAllSpells(other, other.env.worldData);
+    foreach (spell; [icyTouch5, plateMail, sigils])
+        assert(other.state.knowsSpell(spell), format!"a Death Knight knows %s"(spell));
 }

@@ -9,6 +9,7 @@
 module dmangos.world.gm.learn;
 
 import dmangos.world.character : Character;
+import dmangos.world.creatures.npcdata : TrainerSpell;
 import dmangos.world.data.worlddata : WorldData;
 import dmangos.world.gm.call;
 import dmangos.world.gm.commands : Rest;
@@ -171,7 +172,7 @@ Result handleLearnCommand(GmCall gm, WorldData worldData, string spellOrAll)
     if (sicmp(spellOrAll, "all") == 0)
     {
         gm.log(format!"taught %s all spells."(target.state.name));
-        learnAllSpells(target);
+        learnAllSpells(target, worldData);
         return Result.done;
     }
     uint spell;
@@ -203,8 +204,11 @@ Result handleLearnCommand(GmCall gm, WorldData worldData, string spellOrAll)
     return Result.done;
 }
 
-/// `.learn all`: the spells of `target`'s class, and those its race adds to some classes.
-void learnAllSpells(Character target)
+/**
+ * `.learn all`: the spells of `target`'s class, and those its race adds to some classes; what the class's trainers
+ * teach in this world; and every kind of weapon and armor the class may use. Levels are not looked at.
+ */
+void learnAllSpells(Character target, const WorldData data)
 {
     const classId = target.state.classId, race = target.state.race;
     foreach (spell; classId < classSpells.length ? classSpells[classId] : null)
@@ -217,8 +221,76 @@ void learnAllSpells(Character target)
     if (race < raceSpells.length)
         foreach (spell; raceSpells[race])
             target.spellbook.learn(spell);
+    learnProficiencies(target, data);
+    learnFromTrainers(target, data);
 }
 
+/// Every weapon and armor skill `target`'s race and class may have (`SkillRaceClassInfo.dbc`), by the spell that gives
+/// its proficiency; a weapon's at the most for the level.
+private void learnProficiencies(Character target, const WorldData data)
+{
+    import dmangos.world.core.defines : SkillCategory;
+
+    const client = target.env.clientData;
+    const raceBit = 1u << (target.state.race - 1), classBit = 1u << (target.state.classId - 1);
+    foreach (ref ability; client.skillLineAbilities.rows)
+    {
+        const spell = data.spells.spell(ability.spellId);
+        if (spell is null || !spell.effect[].canFind(SpellEffect.proficiency)
+                || (ability.raceMask && !(ability.raceMask & raceBit))
+                || (ability.classMask && !(ability.classMask & classBit))
+                || !client.raceClassInfo(ability.skillId).canFind!(e => (e.raceMask & raceBit) && (e.classMask & classBit)))
+            continue;
+        target.spellbook.learn(ability.spellId);
+        const line = client.skillLines.lookup(ability.skillId);
+        const weapon = line !is null && line.categoryId == SkillCategory.weapon;
+        const most = cast(ushort) (weapon ? target.state.level * 5 : 1);
+        if (target.state.skillValue(ability.skillId)[0] < most)
+            target.gmActions.applySkill(ability.skillId, most, most);
+    }
+}
+
+/// What the trainers of `target`'s class teach its race, each after what it needs: a talent's higher ranks only to one
+/// who has the talent.
+private void learnFromTrainers(Character target, const WorldData data)
+{
+    enum uint classTrainer = 0;
+    const client = target.env.clientData;
+    bool[uint] lessons; // by the spell learned: taught
+    const(TrainerSpell)*[] rows;
+    void add(const TrainerSpell[] list)
+    {
+        foreach (ref row; list)
+            if (row.learnedSpell && !row.reqSkill && row.learnedSpell !in lessons)
+            {
+                lessons[row.learnedSpell] = false;
+                rows ~= &row;
+            }
+    }
+    foreach (entry, ref npc; data.creatureTemplates)
+        if (npc.trainerType == classTrainer && npc.trainerClass == target.state.classId)
+        {
+            add(data.npcs.trainers.get(entry, null));
+            add(data.npcs.trainerTemplates.get(npc.trainerTemplateId, null));
+        }
+    bool may(const TrainerSpell* row)
+    {
+        uint level;
+        if (!target.npcs.spellFitsClassAndRace(row.learnedSpell, level))
+            return false;
+        if (const chain = row.learnedSpell in data.spells.chains)
+            if (client.talentSpellPos(chain.first) !is null && !target.state.hasSpell(chain.first))
+                return false;
+        return !row.reqAbility[].canFind!(needed => needed && !target.state.hasSpell(needed));
+    }
+    for (bool again = true; again;)
+    {
+        again = false;
+        foreach (row; rows)
+            if (!lessons[row.learnedSpell] && may(row))
+                again = lessons[row.learnedSpell] = true, target.spellbook.learn(row.learnedSpell);
+    }
+}
 
 // -----------------------------------------------------------------------
 // The skill lines taught whole: languages, professions and their recipes, talents

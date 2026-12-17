@@ -206,6 +206,27 @@ private void characterBoost(WorldData data, ClientData client)
     assert(me.state.inventory[255, 4].proto.itemClass == plate && me.state.inventory[255, 4].proto.subClass == plate);
 }
 
+/// `.learn all` for a level 70 human warrior: plate, the weapons warriors may use (no wands), the trainers' highest
+/// ranks, and Mortal Strike's only with the talent.
+private void learnAll(WorldData data, ClientData client)
+{
+    import std.format : format;
+    import dmangos.world.gm.learn : learnAllSpells;
+
+    enum uint polearms = 200, plateMail = 750, wands = 5009, heroicStrike = 29_707, mortalStrike = 12_294,
+        mortalStrike6 = 30_330, swords = 43;
+    auto party = new Party(data, client, 543, Position(-1181, 1453, 68));
+    auto me = party.players[0].character;
+    learnAllSpells(me, data);
+    foreach (spell; [polearms, plateMail, heroicStrike])
+        assert(me.state.knowsSpell(spell), format!"knows %s"(spell));
+    assert(!me.state.knowsSpell(wands) && !me.state.knowsSpell(mortalStrike6), "no wands; no talent, no ranks of it");
+    assert(me.state.skillValue(swords)[0] == me.state.level * 5);
+    me.spellbook.learn(mortalStrike);
+    learnAllSpells(me, data);
+    assert(me.state.knowsSpell(mortalStrike6), "with the talent, its ranks");
+}
+
 /// An enchanter's ring enchant (`profession_ring_enchants`): +4 Stats (2931) works for a non-enchanter only
 /// without the rule, and for an enchanter with it.
 private void ringEnchants(WorldData data, ClientData client)
@@ -337,6 +358,7 @@ void checkClassicChanges(WorldData data, ClientData client)
 {
     arenaBans(client);
     characterBoost(data, client);
+    learnAll(data, client);
     boostedCreature(data, client);
     ringEnchants(data, client);
     boostedExperience(data, client);
