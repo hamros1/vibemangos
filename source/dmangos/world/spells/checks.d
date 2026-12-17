@@ -355,7 +355,7 @@ package(dmangos.world):
         if (itemResult != SpellCastResult.ok)
             return itemResult;
         // Its spell focus near (an anvil, a forge, a fire), then reagents, then tools in the bags.
-        const focusResult = checkSpellFocusAndNamedObject(spell);
+        const focusResult = checkSpellFocusAndNamedObject(spell, triggered: triggered);
         if (focusResult != SpellCastResult.ok)
             return focusResult;
         if (!triggered && itemEntry == 0)
@@ -697,10 +697,14 @@ package(dmangos.world):
         return SpellCastResult.ok;
     }
 
-    SpellCastResult checkSpellFocusAndNamedObject(const(SpellInfo)* spell)
+    SpellCastResult checkSpellFocusAndNamedObject(const(SpellInfo)* spell, bool triggered)
     {
         const result = me.professions.checkSpellFocus(spell);
-        if (result != SpellCastResult.ok || !spells.scripts.rule(spell.id).summonAtNamedObject)
+        if (result != SpellCastResult.ok)
+            return result;
+        if (!triggered && spells.targeting.namedIsMissing(spell))
+            return SpellCastResult.badTargets;
+        if (!spells.scripts.rule(spell.id).summonAtNamedObject)
             return result;
         Position at;
         return spells.namedSummonDestination(spell, at) ? SpellCastResult.ok : SpellCastResult.requiresSpellFocus;
