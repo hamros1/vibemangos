@@ -7,6 +7,7 @@
 module dmangos.world.instances.scripthost;
 
 import dmangos.bytes : ByteReader, ByteWriter;
+import dmangos.clientversion : isWotlk;
 import dmangos.log : info;
 import dmangos.scripting.api;
 import dmangos.scripting.registry : KindInfo, ScriptHandle, ScriptKind, ScriptRuntime;
@@ -1119,8 +1120,6 @@ final class InstanceScript : InstanceHost
 
     ActionResult hostCreaturePhase(EntityRef creature, uint phases)
     {
-        import dmangos.clientversion : isWotlk;
-
         auto c = creatureOf(creature);
         if (c is null)
             return ActionResult.notHere;
@@ -1282,8 +1281,6 @@ final class InstanceScript : InstanceHost
 
     void hostCreditSpell(uint spell, EntityRef from)
     {
-        import dmangos.clientversion : isWotlk;
-
         static if (isWotlk)
         {
             import dmangos.world.character.achievements : CountedOn, CriteriaType;
@@ -1310,7 +1307,7 @@ final class InstanceScript : InstanceHost
 
     void hostStartTimedAchievements(uint event)
     {
-        static if (imported!"dmangos.clientversion".isWotlk)
+        static if (isWotlk)
         {
             import dmangos.world.character.achievements : AchievementMark;
 

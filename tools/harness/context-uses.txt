@@ -76,6 +76,7 @@ world/spells/spawning.d 5 clientData groups placeWildGameObject summonCreature w
 world/spells/spellhandlers.d 4 playerRelay spellScriptTargets summonCreature summonWildGameObject | wiring settleWrites
 world/spells/warlockrules.d 1 summonCreature
 world/tests/wrathchildrenweek.d 3 services unixTime worldData
+world/tests/wrathdungeonfeats.d 3 changeEntry dungeons worldData
 world/tests/wrathdungeonspells.d 1 worldData
 world/tests/wrathholidays.d 2 calendar worldData
 world/tests/wrathitemspells.d 1 worldData

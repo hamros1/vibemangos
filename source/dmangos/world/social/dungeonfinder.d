@@ -18,6 +18,7 @@ module dmangos.world.social.dungeonfinder;
 
 import dmangos.protocol.dungeonfinder : DungeonLock, DungeonReward, DungeonRewardItem, LockReason, lfgPlayerReward;
 import dmangos.clientversion : isWotlk;
+import dmangos.world.character.achievements : CriteriaType;
 import dmangos.world.character.quests : moneyAddedAtCap, Quest, questXp;
 import dmangos.world.data.clientdata : ClientData, LfgDungeonEntry, lfgListed, lfgSeasonal, Team;
 import dmangos.world.data.worlddata : WorldData;
@@ -201,7 +202,7 @@ private void dungeonFinished(MapWorld, Map)(MapWorld world, Map map, const(uint)
                     if (m.dungeonRandom && map.difficulty)
                         if (const strangers = group.strangersTo(m.guid))
                             player.state.countAchievement(
-                                imported!"dmangos.world.character.achievements".CriteriaType.dungeonStrangers, 0, strangers);
+                                CriteriaType.dungeonStrangers, 0, strangers);
                 if (m.dungeonRandom)
                     rewardDungeonDone(player, m.dungeonRandom, group.dungeonSlot, world.settings.maxPlayerLevel,
                         world.clientData, world.worldData);

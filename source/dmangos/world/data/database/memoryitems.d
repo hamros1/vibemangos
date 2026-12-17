@@ -97,3 +97,17 @@ package mixin template MemoryItemSettlements()
         return true;
     }
 }
+
+/// `WorldDatabase.markOfflineOf` in memory.
+package mixin template MemoryOnlineMarks()
+{
+    void markOfflineOf(uint stream, uint realmId)
+    {
+        foreach (guid; online.keys)
+        {
+            const owner = characterOwners.get(guid, realmId << 16);
+            if (owner == stream || owner == realmId << 16)
+                online.remove(guid);
+        }
+    }
+}

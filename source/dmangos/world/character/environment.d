@@ -39,6 +39,7 @@ import std.typecons : Flag, No, Yes;
 
 import dmangos.bytes : ByteWriter;
 import dmangos.clientversion : isWotlk;
+import dmangos.world.character.achievements : CriteriaType;
 import dmangos.world.objects.movement : MovementInfo;
 import dmangos.world.session.opcodes : Opcode;
 import dmangos.world.core.terrain : LiquidData, LiquidStatus;
@@ -948,7 +949,7 @@ final class Surroundings
             environmentalDamage(EnvironmentalDamage.fall, damage);
         static if (isWotlk) // ("Fall 65 yards without dying")
             if (damage && me.state !is null && me.state.alive)
-                me.state.countAchievement(imported!"dmangos.world.character.achievements".CriteriaType.surviveFall, 0,
+                me.state.countAchievement(CriteriaType.surviveFall, 0,
                     cast(uint)(height * 100));
     }
 

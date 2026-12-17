@@ -45,6 +45,9 @@ import dmangos.world.objects : isPlayerGuid;
 
 import dmangos.world.spells.auraapplication : remotePeriodicCreatureTick;
 
+/// Of `StaticFlags1`: damage leaves it at 1 health; it never leaves its place; it takes no part in a fight.
+enum uint staticFlagUnkillable = 0x8, staticFlagSessile = 0x100, staticFlagIgnoreCombat = 0x0200_0000;
+
 /// `creature_template.ExtraFlags` (CMaNGOS's own column, `CREATURE_EXTRA_FLAG_*`): the bits the server reads.
 enum CreatureExtraFlag : uint
 {

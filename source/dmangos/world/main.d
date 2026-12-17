@@ -321,11 +321,8 @@ private int run(WorldConfig config, string configPath, Battlegroup pool = null, 
             && (sharedLease is null || !sharedLease.fenced);
     }
     context.keepsHonorWeek = speaksForRealm; // the honor week is reckoned once, by the realm's speaker
-    // Nobody is online after a restart: here, or (a cluster's other nodes may have players) of those this node played.
-    if (config.cluster.enabled)
-        context.database.markOfflineOf(writeStream, config.realmId);
-    else
-        context.database.markAllOffline(config.realmId);
+    config.cluster.enabled ? context.database.markOfflineOf(writeStream, config.realmId) // (others' may have players on)
+        : context.database.markAllOffline(config.realmId); // nobody is online after a restart
     if (config.cluster.enabled && config.cluster.clientAddress.length == 0)
         config.cluster.clientAddress = "127.0.0.1:" ~ to!string(config.port);
     info!"next ids: character %s, item %s, mail %s"(context.next.character, context.next.item, context.next.mail);

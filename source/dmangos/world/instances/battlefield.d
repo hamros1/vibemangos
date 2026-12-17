@@ -926,9 +926,10 @@ package(dmangos.world):
         @Handles(Opcode.CMSG_HEARTH_AND_RESURRECT, WorldState.inWorld)
         void handleHearthAndResurrect()
         {
+            import dmangos.world.core.defines : UnitFlags;
             import dmangos.world.events.wintergrasp : zoneWintergrasp;
 
-            if (me.state.zone == zoneWintergrasp && !me.taxi.flying)
+            if (me.state.zone == zoneWintergrasp && !(me.state.values.unitFlags & UnitFlags.taxiFlight))
                 worldPvp.leaveWintergrasp(me);
         }
 

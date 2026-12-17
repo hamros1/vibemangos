@@ -20,6 +20,8 @@ import std.typecons : Flag, No, Yes;
 
 import dmangos.world.core.money : Copper;
 import dmangos.clientversion : isTbc, isWotlk;
+import dmangos.world.character.achievements : AchievementMark, CriteriaType;
+import dmangos.world.character.taxihandlers : Taxi;
 import dmangos.protocol.quest : ClientQuestPoiQuery, questPoiResponse, questPushResult, questsCompleted;
 import dmangos.protocol.spell : talentsInfo;
 import dmangos.world.combat.honor : Honor, HonorType;
@@ -1007,7 +1009,7 @@ package(dmangos.world):
                 q.itemCount[i] = have < quest.reqItemCount[i] ? have : quest.reqItemCount[i];
             }
         static if (isWotlk)
-            me.state.markAchievement(imported!"dmangos.world.character.achievements".AchievementMark.questTaken, quest.id);
+            me.state.markAchievement(AchievementMark.questTaken, quest.id);
         info!"%s: '%s' took quest %s (%s)"(me.remoteAddress, me.state.name, quest.id, quest.title);
     }
 
@@ -1300,7 +1302,7 @@ package(dmangos.world):
     static if (isWotlk)
         private void countTimedQuest(const ref Quest quest)
         {
-            me.state.countAchievement(imported!"dmangos.world.character.achievements".CriteriaType.completeQuest, quest.id);
+            me.state.countAchievement(CriteriaType.completeQuest, quest.id);
         }
 
     /// Quest `quest` handed in, for its reward `reward` (of those to choose from). 3.3.5a: a Dungeon Finder's reward
@@ -1354,7 +1356,7 @@ package(dmangos.world):
             if (quest.daily && me.state.achievementDaily !is null)
                 me.state.achievementDaily();
             if (const money = (quest.rewOrReqMoney > 0 ? quest.rewOrReqMoney : 0) + maxLevelMoney)
-                me.state.countAchievement(imported!"dmangos.world.character.achievements".CriteriaType.questMoney, 0,
+                me.state.countAchievement(CriteriaType.questMoney, 0,
                     money);
             countTimedQuest(quest);
         }
@@ -1796,6 +1798,14 @@ package(dmangos.world):
         }
         if (proposed is null)
             me.flushPlayerChanges();
+    }
+
+    /// A flight ended at taxi node `node`. Into the Soulgrinder's vision guide: that is its event.
+    package void flightEnded(uint node)
+    {
+        enum uint questVision = 10_525;
+        if (isTbc && node == Taxi.visionNode)
+            areaExploredOrEventHappens(questVision);
     }
 
     /// 3.3.5a: an honorable kill, for the quests that ask for players killed in their zone (No Mercy!, Make Them Pay!).

@@ -452,6 +452,13 @@ struct UpdateValues
         set!UNIT_FIELD_RESISTANCES(0, value);
     }
 
+    /// Field `at` of a player's arena teams (`dmangos.world.social.arenateam.ArenaTeamInfo`, team after team).
+    static if (isWotlk)
+        @property uint arenaTeamInfo(size_t at) const
+        {
+            return get!PLAYER_FIELD_ARENA_TEAM_INFO_1_1(at);
+        }
+
     /// The model of the mount a unit rides; 0 if it rides none.
     @property uint mountDisplayId() const
     {

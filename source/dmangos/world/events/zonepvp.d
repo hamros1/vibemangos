@@ -95,9 +95,9 @@ final class ZonePvp
         import dmangos.world.spells.ids : AuraType;
         import dmangos.world.objects.updatefields : UNIT_FIELD_FLAGS;
 
-        static if (isWotlk) // Wintergrasp's ranks: told of the player's kills
+        static if (isWotlk) // Wintergrasp's ranks, Halaa and the quests that ask for players: told of the player's kills
             if (me.honor.honorableKilled is null)
-                me.honor.honorableKilled = () { worldPvp.wintergraspKill(me); halaaHonorableKill(); };
+                me.honor.honorableKilled = () { worldPvp.wintergraspKill(me); halaaHonorableKill(); me.quests.killedPlayer(); };
         static if (halaaEnabled && !isWotlk)
             if (me.honor.honorableKilled is null)
                 me.honor.honorableKilled = &halaaHonorableKill;

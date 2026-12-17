@@ -26,7 +26,7 @@ import dmangos.world.creatures.creature : CreatureAddon, CreatureClassStats, Cre
 import dmangos.world.objects.gameobject : GameObjectSpawn, GameObjectTemplate, GameObjectType;
 import dmangos.world.instances.bgqueue : BattlegroundTemplate, BattlegroundType;
 import dmangos.world.character.enchantments : EnchantmentEffect, EnchantmentType, RandomEnchantment;
-import dmangos.world.events.gameevents : GameEvent, ScheduleType;
+import dmangos.world.events.gameevents : GameEvent, gameEventTimes, ScheduleType;
 import dmangos.world.creatures.linking : CreatureLinks, Formation;
 import dmangos.world.core.grid : cellKeyAt;
 import dmangos.world.creatures.motion : MotionType, pathFacing, WaypointNode, WaypointStore;
@@ -1210,16 +1210,11 @@ final class WorldData
         import std.random : unpredictableSeed;
 
         foreach (row; world.queryAs!(CreatureTemplate, creatureTemplateQuery)())
-        {
-            row.unseenModel = client.unseenModel(row.modelIds[]);
-            creatureTemplates[row.entry] = row;
-        }
+            creatureTemplates[row.entry] = client.withUnseenModel(row);
         loadGameObjectTemplates(world);
         import dmangos.world.instances.alteracair : completeBeaconTemplates, placePrisoner;
         completeBeaconTemplates(gameObjectTemplates);
-        quests = QuestData.load(world);
-        static if (isWotlk)
-            quests.payForExperience(questXpTable);
+        quests = QuestData.load(world, questXpTable);
         foreach (row; world.query!("SELECT creature_def_id, faction_1, faction_2, max_standing_1, "
             ~ "is_team_award_1, value_1, max_standing_2, is_team_award_2, value_2, team_dependent "
             ~ "FROM creature_kill_reputation")())
@@ -1608,9 +1603,7 @@ final class WorldData
             byId[cast(ushort) id] = GameEvent(cast(ushort) id, schedule, 0, 0, row.get!uint(2),
                 row.get!uint(3), row.get!uint(4), row.get!string(5), cast(ushort) row.get!uint(6));
         }
-        // An end past January 2038, where `UNIX_TIMESTAMP` of older databases ends (NULL), is as late as it can say.
-        foreach (row; world.query!("SELECT game_event_id, UNIX_TIMESTAMP(start_time), "
-            ~ "IF(end_time >= '2038-01-19', 2147483647, UNIX_TIMESTAMP(end_time)) FROM game_event_time")())
+        foreach (row; world.query!gameEventTimes())
             if (auto e = cast(ushort) row.get!uint(0) in byId)
             {
                 e.start = row.get!long(1);

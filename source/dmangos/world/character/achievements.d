@@ -1016,12 +1016,11 @@ final class Achievements
     {
         static if (isWotlk)
         {
-            import dmangos.world.objects.updatefields : PLAYER_FIELD_ARENA_TEAM_INFO_1_1;
             import dmangos.world.social.arenateam : ArenaTeamInfo, arenaTeamInfoFields;
 
             const at = (size == 2 ? 0 : size == 3 ? 1 : 2) * arenaTeamInfoFields;
-            if (player.values.get!PLAYER_FIELD_ARENA_TEAM_INFO_1_1(at + ArenaTeamInfo.id))
-                return player.values.get!PLAYER_FIELD_ARENA_TEAM_INFO_1_1(at + ArenaTeamInfo.personalRating);
+            if (player.values.arenaTeamInfo(at + ArenaTeamInfo.id))
+                return player.values.arenaTeamInfo(at + ArenaTeamInfo.personalRating);
         }
         return 0;
     }

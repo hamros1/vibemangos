@@ -45,6 +45,11 @@ import dmangos.world.events.sunsreach : SunsReachFollower;
 import std.datetime : Date, DateTime, SysTime, UTC, LocalTime, dur;
 import std.typecons : Flag, No, Nullable;
 
+/// The events' times. An end past January 2038, where `UNIX_TIMESTAMP` of older databases ends (NULL), is as late as it
+/// can say.
+enum gameEventTimes = "SELECT game_event_id, UNIX_TIMESTAMP(start_time), "
+    ~ "IF(end_time >= '2038-01-19', 2147483647, UNIX_TIMESTAMP(end_time)) FROM game_event_time";
+
 /// `game_event.schedule_type`
 enum ScheduleType : uint
 {

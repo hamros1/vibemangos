@@ -696,8 +696,6 @@ final class Honor
         addPoints(gained, HonorType.honorable, 4, cast(uint) victim.guid, victim.guid, victim.rank);
         if (honorableKilled !is null)
             honorableKilled();
-        static if (isWotlk)
-            me.quests.killedPlayer();
         static if (isWotlk) // achievements: TrinityCore's `HK_CLASS`, `HK_RACE`, `HONORABLE_KILL_AT_AREA`, `HONORABLE_KILL`
         {
             import dmangos.world.character.achievements : CountedOn, CriteriaType;

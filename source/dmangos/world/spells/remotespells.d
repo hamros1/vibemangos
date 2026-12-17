@@ -9,6 +9,8 @@ module dmangos.world.spells.remotespells;
 import std.typecons : Flag, No, Yes;
 
 import dmangos.clientversion : isWotlk;
+static if (isWotlk)
+    import dmangos.world.instances.battlefeats : chargeStruck;
 import dmangos.protocol.combat : attackerStateUpdate, damageShieldLog;
 import dmangos.bytes : ByteReader, ByteWriter;
 import core.time : Duration, minutes, MonoTime, msecs, seconds;
@@ -494,7 +496,7 @@ final class RemoteSpells
                 who.session.deliver(destructibleBuildingDamage(object.guid, casterGuid, player,
                     repair ? -amount : amount, spell.id));
                 static if (isWotlk)
-                    imported!"dmangos.world.instances.battlefeats".chargeStruck(who.session, spell.id);
+                    chargeStruck(who.session, spell.id);
             }
         }
         map_.flushGameObject(object);

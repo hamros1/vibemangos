@@ -1960,6 +1960,13 @@ final class ClientData
         return 0;
     }
 
+    /// `creature`, told which of its models is the unseen one.
+    Creature withUnseenModel(Creature)(Creature creature) const
+    {
+        creature.unseenModel = unseenModel(creature.modelIds[]);
+        return creature;
+    }
+
     /**
      * The invisible one of a creature's `models` if it has a visible one beside it; 0 if not. Such a creature marks a
      * place or casts unseen: the visible model (an infernal, an imp, a rabbit) was for the designers.

@@ -25,7 +25,8 @@ import std.math : atan2, cos, sin, sqrt;
 
 import dmangos.world.combat;
 import dmangos.clientversion : isWotlk;
-import dmangos.world.creatures.creature : Creature, CreatureExtraFlag, VirtualItem;
+import dmangos.world.creatures.creature : Creature, CreatureExtraFlag, staticFlagIgnoreCombat, staticFlagSessile,
+    staticFlagUnkillable, VirtualItem;
 import dmangos.world.objects.gameobject : GameObject;
 import dmangos.world.core.defines : UnitFlags;
 import dmangos.world.creatures.motion : habitatDestination, IdleMovement, idleMovement, launch, launchHabitatPath, launchShoreLeg,

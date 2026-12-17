@@ -2,7 +2,7 @@
 module dmangos.world.data.database.memory;
 
 import dmangos.world.data.database;
-import dmangos.world.data.database.memoryitems : MemoryItemSettlements;
+import dmangos.world.data.database.memoryitems : MemoryItemSettlements, MemoryOnlineMarks;
 import dmangos.cluster.protocol : ScriptQuestCredit;
 import dmangos.world.combat.honorweek : HonorWeekEntry;
 import dmangos.cluster.services : ServiceKind;
@@ -517,6 +517,7 @@ final class MemoryWorldDatabase : WorldDatabase, WriteLedger
     }
 
     mixin MemoryItemSettlements;
+    mixin MemoryOnlineMarks;
 
     void saveCorpseAward(uint owner, uint money, uint playerBytes2, const(ItemChange)[] changes,
         const InstanceCorpseRecord corpse)
@@ -805,16 +806,6 @@ final class MemoryWorldDatabase : WorldDatabase, WriteLedger
     void markAllOffline(uint realmId)
     {
         online = null;
-    }
-
-    void markOfflineOf(uint stream, uint realmId)
-    {
-        foreach (guid; online.keys)
-        {
-            const owner = characterOwners.get(guid, realmId << 16);
-            if (owner == stream || owner == realmId << 16)
-                online.remove(guid);
-        }
     }
 
     void saveProgress(const ref CharacterProgress progress)

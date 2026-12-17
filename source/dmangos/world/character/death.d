@@ -24,6 +24,7 @@ import dmangos.world.data.clientdata : ClientData, Team, WorldSafeLocsEntry;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.data.worlddata : graveyardLinkKey, WorldData;
 import dmangos.clientversion : isTbc, isWotlk;
+import dmangos.world.character.achievements : AchievementMark;
 import dmangos.world.character : tellDrunkenState;
 import dmangos.protocol.death : corpseQuery, deathReleaseLocation, noCorpse, playerSkinned, resurrectRequest;
 import dmangos.protocol.item : durabilityDamageDeath;
@@ -293,7 +294,7 @@ package(dmangos.world):
             me.deliver(durabilityDamageDeath());
         }
         static if (isWotlk)
-            me.state.markAchievement(imported!"dmangos.world.character.achievements".AchievementMark.died);
+            me.state.markAchievement(AchievementMark.died);
         me.state.values.setHealth(0u);
         me.state.deathState = DeathState.corpse;
         me.gmActions.sendMovementOrder(MoveOrder.root);

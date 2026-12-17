@@ -26,6 +26,7 @@ import dmangos.world.vehicles.vehicle : dismissFromVehicle;
 import std.typecons : Flag, No, Yes;
 
 import dmangos.clientversion : isTbc, isWotlk;
+import dmangos.world.social.dungeonfinder : luckOfTheDraw;
 import dmangos.protocol.instance : instanceLockWarning, instanceSaveCreated, raidInstanceMessage;
 import dmangos.protocol.packet : ClientByte;
 import dmangos.protocol.movement : teleportAck, teleportSeen;
@@ -683,7 +684,7 @@ package(dmangos.world):
         me.battlefield.battlegroundArrived();
         raidArrived();
         static if (isWotlk)
-            imported!"dmangos.world.social.dungeonfinder".luckOfTheDraw(me, groups.of(me.state.guid), env.clientData,
+            luckOfTheDraw(me, groups.of(me.state.guid), env.clientData,
                 env.worldData);
         if (auto group = groups.of(me.state.guid))
             group.updatePlayerOutOfRange(me, GroupUpdate.full);

@@ -222,7 +222,7 @@ static if (isWotlk)
                     return;
                 }
             if (aboard)
-                visitors ~= Visitor(player, 1, true);
+                visitors ~= Visitor(player, 1, aboard: true);
         }
 
         private Location landing() const

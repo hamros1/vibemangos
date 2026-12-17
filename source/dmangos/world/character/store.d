@@ -6,6 +6,7 @@
  */
 module dmangos.world.character.store;
 
+import dmangos.world.character.onlinemarks : OnlineMarks;
 import dmangos.cluster.protocol : ScriptQuestCredit;
 import dmangos.world.combat.honorweek : HonorWeekEntry;
 import dmangos.cluster.services : ServiceKind;
@@ -411,34 +412,7 @@ final class CharacterStatements
             ~ "VALUES (?, ?, ?, ?, ?, ?)")(guid, bind.map, bind.zone, bind.x, bind.y, bind.z);
     }
 
-    /// `characters.online`, and `account.active_realm_id` on the login database.
-    void setOnline(uint guid, uint accountId, bool online, uint realmId)
-    {
-        characters.execute!"UPDATE characters SET online = ? WHERE guid = ?"(online ? 1 : 0, guid);
-        if (online)
-            login.execute!"UPDATE account SET active_realm_id = ? WHERE id = ?"(realmId, accountId);
-        else // handing this account off or leaving this realm must preserve a newer login to another realm
-            login.execute!"UPDATE account SET active_realm_id = 0 WHERE id = ? AND active_realm_id = ?"(accountId, realmId);
-    }
-
-    /// At start-up: nobody is online on this realm (`clearOnlineAccounts`).
-    void markAllOffline(uint realmId)
-    {
-        characters.execute!"UPDATE characters SET online = 0 WHERE online <> 0"();
-        login.execute!"UPDATE account SET active_realm_id = 0 WHERE active_realm_id = ?"(realmId);
-    }
-
-    /// At a cluster node's start-up: nobody it played last is online (`WorldDatabase.markOfflineOf`).
-    void markOfflineOf(uint stream, uint realmId)
-    {
-        const alone = realmId << 16;
-        uint[2][] left; // guid, account
-        foreach (row; characters.query!("SELECT c.guid, c.account FROM characters c LEFT JOIN dmangos_character_owner o "
-                ~ "ON o.guid = c.guid WHERE c.online <> 0 AND COALESCE(o.stream, ?) IN (?, ?)")(alone, stream, alone))
-            left ~= [row.get!uint(0), row.get!uint(1)];
-        foreach (character; left)
-            setOnline(character[0], character[1], false, realmId);
-    }
+    mixin OnlineMarks;
 
     /// Saves the part of a character that changes in the world so far.
     void saveProgress(const ref CharacterProgress p)

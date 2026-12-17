@@ -810,7 +810,7 @@ final class Scene
         listen();
     }
 
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
     {
         /// Whether character `k` has earned an achievement.
         bool earned(uint achievement, size_t k = 0)
@@ -829,7 +829,7 @@ final class Scene
     }
 
     /// How far hero `k` has come with an achievement's criterion (3.3.5a).
-    static if (imported!"dmangos.clientversion".isWotlk)
+    static if (isWotlk)
     ulong criterion(size_t k, uint id)
     {
         import dmangos.protocol.achievement : CriterionProgress, EarnedAchievement;

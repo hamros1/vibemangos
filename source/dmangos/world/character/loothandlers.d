@@ -1388,8 +1388,7 @@ package void rewardCreatureExperience(MapWorld world, Map map, Creature victim, 
         else
         {
             KillShare share = {target: m.guid, victim: victim.guid, entry: victim.template_.entry,
-                level: level, xp: m.xp,
-                rate: m.rate, reputationRate: m.reputationRate};
+                level: level, xp: m.xp, rate: m.rate, reputationRate: m.reputationRate};
             if (m.xp)
                 share.withPetValue(value, m.share, highest !is highestNotGray);
             world.cluster.killShareElsewhere(m.node, share);

@@ -262,9 +262,8 @@ final class DbScriptData
         {{
             DbScriptStep[][uint] byId;
             enum query = "SELECT id, delay, priority, command, data_long_1, data_long_2, data_long_3, "
-                ~ "buddy_creature_def_id, search_radius, data_flags, data_int_1, data_int_2, data_int_3, data_int_4, x, y, "
-                ~ "z, orientation, condition_id FROM db_script WHERE kind = '" ~ dbScriptKinds[type]
-                ~ "' ORDER BY id, delay, step"; // (a pause is two steps: those that come before it ends go between)
+                ~ "buddy_creature_def_id, search_radius, data_flags, data_int_1, data_int_2, data_int_3, data_int_4, x, y, z, "
+                ~ "orientation, condition_id FROM db_script WHERE kind = '" ~ dbScriptKinds[type] ~ "' ORDER BY id, delay, step";
             foreach (row; world.query!query())
             {
                 DbScriptStep s;

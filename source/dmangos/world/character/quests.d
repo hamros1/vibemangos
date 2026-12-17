@@ -488,7 +488,7 @@ final class QuestData
     uint[][int] exclusiveGroups;   /// `ExclusiveGroup` -> its quests
 
     /// Loads a complete quest catalog before it replaces the version workers currently use.
-    static QuestData load(MySqlConnection world)
+    static QuestData load(MySqlConnection world, const(uint[10])[] questXpTable = null)
     {
         auto data = new QuestData;
         data.dungeonFinder = DungeonFinderData.load(world);
@@ -516,6 +516,8 @@ final class QuestData
                 if (auto hunt = row.get!uint(0) in data.quests)
                     hunt.playersToKill = row.get!uint(1);
         data.link();
+        static if (isWotlk)
+            data.payForExperience(questXpTable);
         return data;
     }
 
@@ -573,6 +575,8 @@ final class QuestData
     void payForExperience(const(uint[10])[] questXpTable)
     {
         enum uint copperPerPoint = 6, highestLevel = 80;
+        if (questXpTable is null)
+            return;
         foreach (ref q; quests)
         {
             if (q.questFlags & questFlagNoMoneyForXp)

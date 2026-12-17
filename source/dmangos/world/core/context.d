@@ -1525,29 +1525,21 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
         return viewer.values.factionTemplate;
     }
 
-    bool battlegroundFeat(Map map, uint criterion, ulong player)
+    private auto battlegroundOf(Map map) // the battleground or arena it is a copy of; null if none
     {
-        if (map.instanceId)
-            if (auto copy = battlegrounds.find(map.instanceId))
-                return copy.mapId == map.id && copy.rules.achievementHolds(copy, criterion, player);
-        return false;
+        auto copy = map.instanceId ? battlegrounds.find(map.instanceId) : null;
+        return copy !is null && copy.mapId == map.id ? copy : null;
     }
 
-    bool battlegroundPaused(Map map)
-    {
-        if (map.instanceId)
-            if (auto copy = battlegrounds.find(map.instanceId))
-                return copy.mapId == map.id && copy.paused;
-        return false;
-    }
+    bool battlegroundFeat(Map map, uint criterion, ulong player) => battlegroundOf(map) !is null
+        && battlegroundOf(map).rules.achievementHolds(battlegroundOf(map), criterion, player);
+    bool battlegroundPaused(Map map) => battlegroundOf(map) !is null && battlegroundOf(map).paused;
 
     /// Battleground objectives use the player credited with the killing blow, independently of the loot tap.
     package(dmangos.world) void battlegroundCreatureKilled(Map map, uint entry, ulong killer)
     {
-        if (map.instanceId)
-            if (auto copy = battlegrounds.find(map.instanceId))
-                if (copy.mapId == map.id && !copy.paused)
-                    copy.rules.creatureKilled(copy, entry, killer);
+        if (auto copy = battlegroundPaused(map) ? null : battlegroundOf(map))
+            copy.rules.creatureKilled(copy, entry, killer);
     }
 
     /// The map `id` if it exists; null otherwise.

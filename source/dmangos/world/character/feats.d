@@ -61,10 +61,9 @@ bool featHolds(uint criterion, PlayerState player, Map map, CountedOn on)
 // Whether what is counted is a player on its mount.
 private bool mounted(CountedOn on)
 {
-    import dmangos.world.objects.updatefields : UNIT_FIELD_MOUNTDISPLAYID;
 
     return on.target && on.target.kind == UnitKind.player
-        && on.target.session.state.values.get!UNIT_FIELD_MOUNTDISPLAYID != 0;
+        && on.target.session.state.values.mountDisplayId != 0;
 }
 
 // The entry of the vehicle `player` sits in (0: none).

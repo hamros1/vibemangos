@@ -17,7 +17,6 @@ import std.typecons : Flag, No, Yes;
 
 import dmangos.protocol.taxi : ClientActivateTaxi, ClientActivateTaxiExpress;
 
-import dmangos.clientversion : isTbc;
 import dmangos.world.creatures.creature : Npc;
 import dmangos.world.core.map : MapObject;
 import dmangos.world.core.money : Copper;
@@ -41,6 +40,12 @@ final class Taxi
     private WorldEnvironment env;
 
     private NpcLookup npcFor;
+
+    /// 2.4.3: where the flight into the Soulgrinder's vision ends, and the shape of its guide the player has till then.
+    enum uint visionNode = 158, asVisionGuide = 36_573;
+
+    /// Told of each flight's end, with its last node (the quests that are a flight).
+    package void delegate(uint node) landed;
 
     ///
     this(Character me, WorldEnvironment env, NpcLookup npcFor)
@@ -402,17 +407,11 @@ final class Taxi
         if (destination !is null)
             me.travel.teleportTo(me.map.id, Position(destination.x, destination.y, destination.z, me.state.position.orientation));
         me.pets.onArrival(); // the pet comes back (`Player::Unmount`: `ResummonPetTemporaryUnSummonedIfAny`)
-        static if (isTbc)
-        {
-            // Into the Soulgrinder's vision guide: the end of its flight is the quest's event, and it is itself again.
-            enum uint visionNode = 158, questVision = 10_525, asGuide = 36_573;
-            if (destination !is null && arrivedAt == visionNode)
-            {
-                if (auto shape = me.state.auras.find(asGuide))
-                    me.auras.removeAura(shape);
-                me.quests.areaExploredOrEventHappens(questVision);
-            }
-        }
+        if (arrivedAt == visionNode)
+            if (auto shape = me.state.auras.find(asVisionGuide))
+                me.auras.removeAura(shape);
+        if (destination !is null && landed !is null)
+            landed(arrivedAt);
     }
 
     /**
