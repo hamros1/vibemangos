@@ -8,6 +8,7 @@ version (unittest):
 
 import dmangos.scripting;
 import dmangos.scripting.registry : problemsOf, ScriptHandle, ScriptKind, ScriptRuntime;
+import dmangos.scripting.rulebook : RuleBook;
 
 /// A creature that counts what happens to it.
 @creature("npc_counter", "npc_counter_alias")
