@@ -405,11 +405,7 @@ static if (isWotlk)
             }
         }
 
-        void on(ref CreatureContext me, const ref Died e)
-        {
-            removeGift(me);
-            me.castSelf(61_863, triggered: true);
-        }
+        void on(ref CreatureContext me, const ref Died e) { removeGift(me); }
         void on(ref CreatureContext me, const ref Reset e)
         {
             steps.clear();

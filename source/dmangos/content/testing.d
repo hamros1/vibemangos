@@ -489,6 +489,7 @@ final class TestInstance : InstanceHost
     }
     EntityRef hostAnyPlayer() { return players ? EntityRef(7) : EntityRef.init; }
     void hostKillCreditAll(uint entry) { did ~= format("credit %s", entry); }
+    void hostCreditSpell(uint spell, EntityRef) { did ~= format("credit spell %s", spell); }
     void hostWorldState(uint state, uint value) { did ~= format("world state %s %s", state, value); }
     ActionResult hostSayText(EntityRef speaker, uint text, EntityRef)
     {

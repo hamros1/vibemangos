@@ -66,9 +66,25 @@ static if (isWotlk)
         assert(party.runUntil(() => party.hero(0).auras.find(gift) !is null, 34.seconds), party.seen());
         party.kill(seer);
         waitMask(party, 15);
+        foreach (k; 0 .. party.heroes.length) // (the achievement of the keep, of this difficulty: his part)
+            assert(criterion(party, k, difficulty ? 9099 : 9098) == 1,
+                "Tharon'ja's end did not count for a player");
         assert(!party.hero(0).auras.find(gift) && seer.loot !is null && seer.loot.items.length);
         party.reload();
         assert(party.completedEncounters() == 15, party.savedData());
+    }
+
+    private ulong criterion(Scene party, size_t hero, uint id)
+    {
+        import dmangos.protocol.achievement : CriterionProgress, EarnedAchievement;
+
+        EarnedAchievement[] earned;
+        CriterionProgress[] progress;
+        party.heroes[hero].session.character.achievements.lists(earned, progress);
+        foreach (row; progress)
+            if (row.id == id)
+                return row.counter;
+        return 0;
     }
 
     private Creature pull(Scene party, uint entry)

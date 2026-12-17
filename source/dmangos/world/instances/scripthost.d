@@ -1265,6 +1265,33 @@ final class InstanceScript : InstanceHost
                     unit.killCreditFrom(entry, 0);
     }
 
+    void hostCreditSpell(uint spell, EntityRef from)
+    {
+        import dmangos.clientversion : isWotlk;
+
+        static if (isWotlk)
+        {
+            import dmangos.world.character.achievements : CountedOn, CriteriaType;
+            import dmangos.world.social.dungeonfinder : dungeonFinderSpell;
+
+            if (map is null)
+                return;
+            auto caster = CountedOn(map.unit(from.guid));
+            ulong grouped; // (the Dungeon Finder's group is told once: it picks the spells that end a dungeon)
+            foreach (who; map.playersNow())
+            {
+                auto unit = who.state is null ? map.unit(0) : map.unit(who.state.guid);
+                if (!unit || unit.session is null)
+                    continue;
+                unit.session.state.countAchievement(CriteriaType.beSpellTarget, spell, 1, caster);
+                if (!grouped && map.world !is null && map.world.groups.of(unit.session.state.guid) !is null)
+                    grouped = unit.session.state.guid;
+            }
+            if (grouped)
+                dungeonFinderSpell(map.world, map, spell, grouped);
+        }
+    }
+
     bool hostChangeEntry(EntityRef creature, uint entry)
     {
         auto c = creatureOf(creature);
