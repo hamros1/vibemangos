@@ -560,13 +560,25 @@ final class ScriptHooks
         }
     }
 
-    /// A creature's script opens its goods (or its training) for this player.
-    public void openWindow(ulong npc, bool training)
+    /// A creature's script opens its goods, its training, the bank or the letters for this player.
+    public void openWindow(ulong npc, imported!"dmangos.scripting.api".NpcWindow window)
     {
-        if (training)
-            me.npcs.sendTrainerList(npc);
-        else
-            me.npcs.sendListInventory(npc);
+        import dmangos.protocol.mail : ServerShowMailbox;
+        import dmangos.protocol.npc : ServerShowBank;
+
+        final switch (window) with (imported!"dmangos.scripting.api".NpcWindow)
+        {
+        case vendor:
+            return me.npcs.sendListInventory(npc);
+        case trainer:
+            return me.npcs.sendTrainerList(npc);
+        case bank:
+            return me.send(ServerShowBank(npc));
+        case mailbox:
+            static if (imported!"dmangos.clientversion".isWotlk)
+                me.send(ServerShowMailbox(npc));
+            return;
+        }
     }
 
     /// This player casts `spell` at `target` (itself if nothing) for a creature's script.

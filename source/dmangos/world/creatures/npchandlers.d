@@ -18,7 +18,7 @@ module dmangos.world.creatures.npchandlers;
 /// Bits of `UNIT_NPC_FLAGS`: the services an NPC offers (2.4.3 moved 12 of them: CMaNGOS-tbc and OregonCore `NPCFlags`).
 import dmangos.clientversion : isTbc;
 import dmangos.clientversion : isWotlk;
-import dmangos.protocol.npc : capEntries, spiritHealerConfirm;
+import dmangos.protocol.npc : capEntries, GossipMessageItem, spiritHealerConfirm;
 import dmangos.world.character.player : PlayerFlags;
 import dmangos.world.combat.relations : Relating;
 import dmangos.world.data.clientdata : Team;
@@ -71,6 +71,20 @@ struct GossipItem
     int actionMenu;
     uint actionPoi;
     uint actionScript;
+    uint boxMoney; /// 2.4.3: what it costs
+    uint id;       /// its row's `gossip_menu_option.id`
+
+    /// The option as the client gets it, line `index` of its menu; its box and price since 2.4.3.
+    GossipMessageItem line(size_t index) const
+    {
+        GossipMessageItem message = { index: cast(uint) index, icon: cast(ubyte) icon, coded: coded, message: this.message };
+        static if (isTbc)
+        {
+            message.boxMoney = boxMoney;
+            message.boxMessage = boxMessage;
+        }
+        return message;
+    }
 }
 
 /// See the module documentation.
@@ -354,6 +368,8 @@ package(dmangos.world):
     {
         if (!me.map.questSpawnVisible(me.state, request.guid))
             return;
+        if (!payBox(request.option))
+            return;
         // A game object's menu (one within reach).
         {
             import dmangos.world.objects.gameobject : GameObject;
@@ -382,11 +398,32 @@ package(dmangos.world):
                             scriptGossipActions[request.option]));
                     return;
                 }
-                if (scripted.ai.raiseFrom(GossipSelect(EntityRef(me.state.guid), gossipMenuId, request.option)))
+                // Its row's id: options before it whose conditions fail are not in the menu shown.
+                const option = request.option < gossipItems.length ? gossipItems[request.option].id : request.option;
+                if (scripted.ai.raiseFrom(GossipSelect(EntityRef(me.state.guid), gossipMenuId, option)))
                     return;
             }
             onGossipSelect(creature, request.option, codeText(request.code));
         }
+    }
+
+    /// 2.4.3: takes the price option `index` asks in its box; false if the player cannot pay it.
+    private bool payBox(uint index)
+    {
+        static if (isTbc)
+        {
+            import dmangos.world.core.money : Copper;
+
+            if (scriptGossipShown || index >= gossipItems.length)
+                return true;
+            const item = gossipItems[index];
+            if (!item.boxMoney || item.optionId == GossipOption.learnDualSpec) // (that one takes its own)
+                return true;
+            if (!me.state.canAfford(Copper(item.boxMoney)))
+                return false;
+            me.state.pay(Copper(item.boxMoney));
+        }
+        return true;
     }
 
     /// The text typed in a gossip option's box, without the client's terminating zero.
@@ -612,7 +649,7 @@ package(dmangos.world):
                     box = broadcast.text(female);
             }
             gossipItems ~= GossipItem(option.icon, text, option.optionId, box, option.boxCoded, option.actionMenuId,
-                option.actionPoiId, option.actionScriptId);
+                option.actionPoiId, option.actionScriptId, option.boxMoney, option.id);
         }
     }
 
@@ -676,7 +713,7 @@ package(dmangos.world):
         message.textId = gossipMenuId ? gossipTextId(gossipMenuId, creature)
             : env.worldData.npcs.npcGossip.get(creature.spawnId, defaultGossipMessage);
         foreach (i, ref item; gossipItems)
-            message.items ~= GossipMessageItem(index: cast(uint) i, icon: cast(ubyte) item.icon, coded: item.coded, message: item.message);
+            message.items ~= item.line(i);
         message.quests = me.quests.questMenu.dup;
         capEntries(message);
         me.send(message);
@@ -723,7 +760,7 @@ package(dmangos.world):
             ? gossipTextId(creature.gossipMenu, creature)
             : env.worldData.npcs.npcGossip.get(creature.spawnId, defaultGossipMessage);
         foreach (i, ref item; gossipItems)
-            message.items ~= GossipMessageItem(index: cast(uint) i, icon: cast(ubyte) item.icon, coded: item.coded, message: item.message);
+            message.items ~= item.line(i);
         message.quests = me.quests.questMenu.dup;
         capEntries(message);
         me.send(message);

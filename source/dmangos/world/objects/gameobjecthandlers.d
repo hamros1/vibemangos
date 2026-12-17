@@ -851,7 +851,7 @@ final class ObjectUse
     private void sendGameObjectGossip(GameObject go, uint menuId, const(QuestGiver)* giver)
     {
         import dmangos.world.creatures.npcdata : GossipOption;
-        import dmangos.world.session.packets : GossipMessageItem, ServerGossipMessage;
+        import dmangos.world.session.packets : ServerGossipMessage;
 
         const npcs = env.worldData.npcs;
         me.npcs.gossipMenuId = menuId;
@@ -869,7 +869,7 @@ final class ObjectUse
             if (const broadcast = option.boxBroadcastText in npcs.broadcastTexts)
                 box = broadcast.text(false);
             me.npcs.gossipItems ~= GossipItem(option.icon, text, option.optionId, box, option.boxCoded, option.actionMenuId,
-                option.actionPoiId, option.actionScriptId);
+                option.actionPoiId, option.actionScriptId, option.boxMoney, option.id);
         }
         me.quests.questMenu = null;
         if (giver !is null)
@@ -878,7 +878,7 @@ final class ObjectUse
         message.guid = go.guid;
         message.textId = me.npcs.gossipTextId(menuId, null, go.guid);
         foreach (i, ref item; me.npcs.gossipItems)
-            message.items ~= GossipMessageItem(index: cast(uint) i, icon: cast(ubyte) item.icon, coded: item.coded, message: item.message);
+            message.items ~= item.line(i);
         message.quests = me.quests.questMenu.dup;
         capEntries(message);
         me.send(message);

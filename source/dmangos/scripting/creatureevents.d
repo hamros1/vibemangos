@@ -147,7 +147,7 @@ struct GossipSelect
 {
     EntityRef player;
     uint menu;   /// the `gossip_menu` shown; 0 for a menu the script built
-    uint option; /// the option's place in the menu
+    uint option; /// the option's `gossip_menu_option.id`; a script's menu: its place
     uint action; /// a script's menu: the option's action
 }
 

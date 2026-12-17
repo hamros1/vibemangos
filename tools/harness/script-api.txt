@@ -651,6 +651,8 @@ dmangos.scripting.api.MenuOption.action variable k
 dmangos.scripting.api.MenuOption.icon variable E7dmangos9scripting3api10GossipIcon
 dmangos.scripting.api.MenuOption.text variable Aya
 dmangos.scripting.api.NpcWindow enum
+dmangos.scripting.api.NpcWindow.bank enum member = 2
+dmangos.scripting.api.NpcWindow.mailbox enum member = 3
 dmangos.scripting.api.NpcWindow.trainer enum member = 1
 dmangos.scripting.api.NpcWindow.vendor enum member = cast(ubyte)0u
 dmangos.scripting.api.ObjectUsed struct

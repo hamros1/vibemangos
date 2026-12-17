@@ -52,6 +52,7 @@ enum ConditionType : int
     reputationRankMax = 30,
     completedEncounter = 31,
     lastWaypoint = 33,
+    experience = 34, /// value1: 1 while the player gains experience, 0 while it has stopped
     gender = 35,
     deadOrAway = 36,
     creatureInRange = 37,
@@ -274,6 +275,10 @@ private:
             return learnable(c, player, client);
         case gender:
             return player.gender == c.value1;
+        case experience:
+            import dmangos.world.character.player : PlayerFlags;
+
+            return player.hasFlag(PlayerFlags.noExperience) == (c.value1 == 0);
         case deadOrAway:
             // The player dead (its distance from the source is not part of the subject; groups not yet).
             import dmangos.world.character.player : DeathState;

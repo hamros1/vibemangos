@@ -464,6 +464,8 @@ enum NpcWindow : ubyte
 {
     vendor,  /// its goods (`SEND_VENDORLIST`)
     trainer, /// its training (`SEND_TRAINERLIST`)
+    bank,    /// the player's bank (it must be a banker)
+    mailbox, /// 3.3.5a: the player's letters
 }
 
 /**

@@ -35,7 +35,7 @@ struct GossipMenuOption
     uint actionPoiId;        /// a `points_of_interest` flag it shows
     uint actionScriptId;
     bool boxCoded;
-    uint boxMoney;        /// unused: the 1.12 menu has no price to confirm (TBC's; CMaNGOS classic leaves it unread)
+    uint boxMoney;           /// its price, asked in a box (TBC's: the 1.12 menu has none, and takes none)
     string boxText;
     uint boxBroadcastText;
     uint conditionId;

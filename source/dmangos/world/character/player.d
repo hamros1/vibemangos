@@ -179,6 +179,7 @@ enum PlayerFlags : uint
     resting = 0x20,
     hideHelm = 0x400,
     hideCloak = 0x800,
+    noExperience = 0x2000000, /// 3.3.5a's `PLAYER_FLAGS_NO_XP_GAIN`: it stopped its experience (Slahtz, Behsten)
 }
 
 /// `DeathState`, for a player: alive, dead where it fell (`CORPSE`), or released (`DEAD`, a ghost).

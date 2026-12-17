@@ -88,6 +88,7 @@ enum ScriptCommand : uint
     terminateCondition = 34, /// stops if condition `datalong` holds (`commandAdditional`: if not), failing quest
                              /// `datalong2` for the player (CMaNGOS's group members too)
     sendAiEvent = 35,
+    stopExperience = 33,   /// the player gains no more experience (`datalong` 1), or does again (0)
     pauseWaypoints = 32,
     setFacing = 36,
     despawnGameObject = 40,
@@ -2481,7 +2482,8 @@ final class DbScripts
             ScriptCommand.setSheathe, ScriptCommand.setHover, ScriptCommand.setGossipMenu, ScriptCommand.updateTemplate:
             creatureLookCommand(call);
             break;
-        case ScriptCommand.teleportTo, ScriptCommand.createItem, ScriptCommand.sendTaxiPath, ScriptCommand.sendMail:
+        case ScriptCommand.teleportTo, ScriptCommand.createItem, ScriptCommand.sendTaxiPath, ScriptCommand.sendMail,
+            ScriptCommand.stopExperience:
             playerCommand(call);
             break;
         case ScriptCommand.goLockState, ScriptCommand.respawn, ScriptCommand.interruptSpell, ScriptCommand.activateObject,
@@ -2628,6 +2630,13 @@ final class DbScripts
                 afterCommitOrNow(call.planned, () {
                     who.gmActions.giveItem(step.datalong, step.datalong2 ? step.datalong2 : 1, Yes.received);
                 });
+            return;
+        case ScriptCommand.stopExperience:
+            import dmangos.world.character.player : PlayerFlags;
+
+            afterCommitOrNow(call.planned, () {
+                who.state.setFlag(PlayerFlags.noExperience, step.datalong != 0);
+            });
             return;
         default: // sendTaxiPath
             if (step.datalong)
