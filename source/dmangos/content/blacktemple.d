@@ -811,6 +811,7 @@ struct ShahrazBeamPeriodic
 {
     void on(ref SpellContext it, const ref AuraTicked e)
     {
+        it.consume();
         static immutable uint[4] beamOf = [40_827, 40_859, 40_860, 40_861];
         EntityRef[40] players;
         const n = cast(uint) it.playersNear(e.target, 100, players[]);
@@ -2335,6 +2336,7 @@ struct VerasDeadlyStrike
 {
     void on(ref SpellContext it, const ref AuraTicked e)
     {
+        it.consume();
         EntityRef[40] players;
         if (const n = cast(uint) it.playersNear(e.target, 100, players[]))
             it.castSpell(e.target, 41_485, players[it.random(n)]);

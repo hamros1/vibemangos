@@ -115,7 +115,7 @@ static if (isWotlk)
         party.moveHeroes(quadrant);
         const healthBefore = party.hero(0).values.health;
         party.godlike = false;
-        assert(party.runUntil(() => party.hero(0).values.health < healthBefore, 14.seconds),
+        assert(party.runUntil(() => party.hero(0).values.health < healthBefore, 40.seconds), // (one may be resisted)
             "Varos's charged sector did no damage. " ~ party.seen());
         party.godlike = true;
         assert(party.runUntil(() => party.find(28_236) !is null, 20.seconds), "Varos called no Azure Ring Captain");

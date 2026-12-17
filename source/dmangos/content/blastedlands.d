@@ -5,6 +5,9 @@ module dmangos.content.blastedlands;
 
 import dmangos.scripting;
 
+/// Berserk (21340), Kazzak's and Kruul's: their scripts cast its volleys.
+immutable SpellRule[] spellRules = [SpellRule(21_340, pulsesOnCreature: false)];
+
 /**
  * Lord Kazzak: he announces himself when he comes; in a fight he binds the souls of those who die
  * near him, casts shadow volleys, cleaves, thunderclaps, void bolts, marks and twists his enemies;

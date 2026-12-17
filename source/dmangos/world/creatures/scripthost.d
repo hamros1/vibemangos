@@ -670,9 +670,9 @@ mixin template CreatureScripting()
     }
 
     /// A periodic effect `i` of its `spell`'s aura on `target` ticks, the `tick`th of `ticks`: what its script makes
-    /// of the amount (`AuraTicked`: the Lurker Below's Spout turning him), or `amount` as it is.
+    /// of the amount (`AuraTicked`: the Lurker's Spout turning him), or `amount`; `consumed`: it did the tick itself.
     package(dmangos.world) int auraTickScript(const(SpellInfo)* spell, size_t i, ulong target, uint tick, uint ticks,
-        int amount)
+        int amount, out bool consumed)
     {
         import dmangos.scripting.api : AuraTicked, SpellContext;
 
@@ -686,6 +686,7 @@ mixin template CreatureScripting()
         auto c = SpellContext(castHost);
         lore.scriptRuntime.raise(handle, c, AuraTicked(EntityRef(me.guid), EntityRef(target), cast(ubyte) i, tick,
             ticks, amount));
+        consumed = c.consumed;
         return c.amountChanged ? c.amount : amount;
     }
 

@@ -89,6 +89,7 @@ static if (isWotlk)
 
         void on(ref SpellContext spell, const ref AuraTicked e)
         {
+            spell.consume();
             EntityRef[40] caught;
 
             spell.playVisual(e.target, blastKit);

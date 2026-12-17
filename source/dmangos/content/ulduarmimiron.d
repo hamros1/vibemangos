@@ -37,6 +37,8 @@ static if (isWotlk)
         SpellRule(64_348, explicitTargetEffects: 0b10), SpellRule(64_536, explicitTargetEffects: 0b10),
         SpellRule(64_561, pulsesOnCreature: true), SpellRule(laserBarrage, pulsesOnCreature: true),
         SpellRule(64_444, summonsWildCreature: true),
+        SpellRule(spinningUp, pulsesOnCreature: false), SpellRule(visual, pulsesOnCreature: false),
+        SpellRule(64_064, pulsesOnCreature: false),
     ];
 
     @creature("boss_wrath_mimiron")

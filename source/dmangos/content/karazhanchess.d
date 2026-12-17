@@ -882,7 +882,11 @@ struct ChessFaceSquare
 @spell("spell_chess_attack_timer") @spellIds(attackTimer)
 struct ChessAttackTimer
 {
-    void on(ref SpellContext it, const ref AuraTicked e) { it.castSpell(e.target, takeAction, e.target); }
+    void on(ref SpellContext it, const ref AuraTicked e)
+    {
+        it.consume();
+        it.castSpell(e.target, takeAction, e.target);
+    }
 }
 
 /// Karazhan - Chess NPC AI, Take action (melee) (32225): the piece's own melee action.
@@ -909,7 +913,11 @@ struct ChessMeleeAction
 @spell("spell_chess_fury_of_medivh") @spellIds(furyAura)
 struct ChessFuryOfMedivh
 {
-    void on(ref SpellContext it, const ref AuraTicked e) { it.castSpell(e.target, burningFlames, e.target); }
+    void on(ref SpellContext it, const ref AuraTicked e)
+    {
+        it.consume();
+        it.castSpell(e.target, burningFlames, e.target);
+    }
 }
 
 /// Burning Flames (39384): it burns the pieces in the fire, once each.

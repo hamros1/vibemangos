@@ -8,6 +8,9 @@ module dmangos.content.scourgeinvasion;
 import dmangos.scripting;
 import std.math : cos, PI, sin;
 
+/// A necropolis's communique: its script sends it on.
+immutable SpellRule[] spellRules = [SpellRule(28_395, pulsesOnCreature: false)];
+
 /// An intact necropolis piece to its damaged self: keep this theme (`value`).
 enum Tag keepTheme = tag!"scourgeinvasion.keep_theme";
 

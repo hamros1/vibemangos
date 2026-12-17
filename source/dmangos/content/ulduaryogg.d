@@ -70,6 +70,7 @@ static if (isWotlk)
         SpellRule(63_884, pulsesOnCreature: true),
             SpellRule(insane, npcCharmControlsPlayer: true, explicitTargetEffects: 0b111),
         SpellRule(65_210, explicitTargetEffects: 0b11),
+        SpellRule(64_171, pulsesOnCreature: false), // (a guardian near death asks for it)
     ];
 
     @creature("boss_wrath_sara")

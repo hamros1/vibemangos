@@ -12,7 +12,10 @@ static if (isWotlk)
     private enum uint greet = 29_966, warning = 28_879;
 
     // The summon encodes its riding spell in the base points. It places one defender.
-    immutable SpellRule[] spellRules = [SpellRule(summonDrake, summonsWildCreature: true)];
+    immutable SpellRule[] spellRules = [
+        SpellRule(summonDrake, summonsWildCreature: true),
+        SpellRule(destabilize, pulsesOnCreature: false), // (`shrinePulse`)
+    ];
 
     @creature("npc_wrath_wyrmrest_defender")
     struct WyrmrestDefender

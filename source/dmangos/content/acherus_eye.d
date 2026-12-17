@@ -10,6 +10,10 @@ static if (isWotlk)
     private enum uint siphon = 51_859, scan = 51_858, recall = 52_694, sendGhouls = 51_904;
     private enum uint flyingEye = 51_890, eyeVisual = 51_892, quickFlight = 51_923, ghoul = 28_528;
     private enum float surveyRange = 45;
+
+    /// The survey is cast by the script, its landmark chosen.
+    immutable SpellRule[] spellRules = [SpellRule(siphon, pulsesOnCreature: false)];
+
     private immutable uint[4] landmarks = [28_525, 28_543, 28_542, 28_544];
     private immutable Location[3] approach = [Location(2341.57, -5672.80, 538.39, 3.70),
         Location(1957.40, -5844.10, 273.87, 3.45), Location(1758.01, -5876.79, 166.87, 3.30)];

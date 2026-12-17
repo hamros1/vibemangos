@@ -33,6 +33,9 @@ static if (isWotlk)
     immutable SpellRule[] spellRules = [
         SpellRule(mutantDamage[0], harmsFriendsAround: true), SpellRule(mutantDamage[1], harmsFriendsAround: true),
         SpellRule(mutantDamage[2], harmsFriendsAround: true), SpellRule(mutantDamage[3], harmsFriendsAround: true),
+        // (`finishTransition` gives him Mutated Strength)
+        SpellRule(guzzle[0], pulsesOnCreature: false), SpellRule(guzzle[1], pulsesOnCreature: false),
+        SpellRule(guzzle[2], pulsesOnCreature: false), SpellRule(guzzle[3], pulsesOnCreature: false),
     ];
 
     @creature("npc_wrath_professor_putricide")
