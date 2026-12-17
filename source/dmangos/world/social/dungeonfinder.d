@@ -21,7 +21,6 @@ import dmangos.clientversion : isWotlk;
 import dmangos.world.character.quests : moneyAddedAtCap, Quest, questXp;
 import dmangos.world.data.clientdata : ClientData, LfgDungeonEntry, lfgListed, lfgSeasonal, Team;
 import dmangos.world.data.worlddata : WorldData;
-import dmangos.clientversion : isWotlk;
 import dmangos.world.character : Character;
 import dmangos.world.social.group : Group;
 import dmangos.cluster.protocol : DungeonFinderOrder, DungeonOrder;
