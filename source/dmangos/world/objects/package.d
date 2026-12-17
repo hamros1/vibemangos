@@ -476,6 +476,13 @@ struct UpdateValues
         return get!UNIT_FIELD_TARGET;
     }
 
+    static if (isWotlk)
+    /// A hunter's pet's free talent points (1.12's and 2.4.3's loyalty byte).
+    void setPetTalentPoints(ubyte points)
+    {
+        setByte!UNIT_FIELD_BYTES_1(1, points);
+    }
+
     /// The unit's attack power, without what auras add.
     @property int attackPower() const
     {

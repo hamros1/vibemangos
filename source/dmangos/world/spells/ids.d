@@ -408,6 +408,7 @@ enum AuraType : uint
     modResistanceExclusive = 143, // SPELL_AURA_MOD_RESISTANCE_EXCLUSIVE
     safeFall = 144, // SPELL_AURA_SAFE_FALL
     charisma = 145, // SPELL_AURA_CHARISMA
+    modPetTalentPoints = 145, // (3.3.5a's of the number) SPELL_AURA_MOD_PET_TALENT_POINTS
     persuaded = 146, // SPELL_AURA_PERSUADED
     mechanicImmunityMask = 147, // SPELL_AURA_MECHANIC_IMMUNITY_MASK
     retainComboPoints = 148, // SPELL_AURA_RETAIN_COMBO_POINTS

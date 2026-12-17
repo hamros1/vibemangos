@@ -9,6 +9,19 @@ import dmangos.serialization;
 import dmangos.world.session.opcodes;
 import dmangos.clientversion : isTbc, isWotlk;
 
+static if (isWotlk)
+/// `SMSG_UPDATE_INSTANCE_ENCOUNTER_UNIT` (3.3.5a, patch 3.3.0): `boss` takes a boss frame, the lowest `order` on top, or
+/// (`engaged` false) leaves it.
+Packet bossFrame(ulong boss, bool engaged, ubyte order)
+{
+    enum uint engage = 0, disengage = 1;
+    ByteWriter w;
+    w.put(engaged ? engage : disengage);
+    w.putPackedGuid(boss);
+    w.put(engaged ? order : ubyte(0));
+    return Packet(Opcode.SMSG_UPDATE_INSTANCE_ENCOUNTER_UNIT, w.data);
+}
+
 /// One lockout in the Raid Info panel: a raid's, or (2.4.3) a heroic copy's.
 struct RaidLockout
 {

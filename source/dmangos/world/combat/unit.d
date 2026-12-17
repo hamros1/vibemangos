@@ -1040,6 +1040,22 @@ private void creatureDamaged(UnitRef attacker, UnitRef victim, uint damage, cons
         rewardCreatureKillFor(map.world, map, creature, creature.lootRecipient);
 }
 
+/// Whether a hold is on it that damage ends (Polymorph, Sap, Freezing Trap, Fear, Entangling Roots).
+bool heldTillDamaged(const AuraSet auras)
+{
+    import dmangos.world.spells.aurahandlers : ProcFlag;
+    import dmangos.world.spells.auras : AuraType;
+
+    enum uint endsWithDamage = 0x2; // AURA_INTERRUPT_FLAG_DAMAGE
+    enum uint taken = ProcFlag.takeHarmfulSpell | ProcFlag.takeHarmfulAbility;
+    foreach (aura; auras.list)
+        if (((aura.spell.casting.auraInterruptFlags & endsWithDamage) || (aura.spell.casting.procFlags & taken))
+                && (aura.has(AuraType.modRoot) || aura.has(AuraType.modFear) || aura.has(AuraType.modStun)
+                    || aura.has(AuraType.modConfuse)))
+            return true;
+    return false;
+}
+
 /**
  * The auras that `blow`'s damage breaks: a hold whose spell's proc flags take such a blow ("Damage caused may
  * interrupt the effect": Frost Nova, Fear, Psychic Scream, Howl of Terror; their `ProcFlags` the blows taken, their

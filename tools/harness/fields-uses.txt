@@ -41,9 +41,10 @@ world/creatures/guardians.d 7
 world/creatures/motion.d 1
 world/creatures/npchandlers.d 10
 world/creatures/pet.d 10
+world/creatures/petabilities.d 1
 world/creatures/petai.d 2
 world/creatures/petauras.d 4
-world/creatures/pethandlers.d 46
+world/creatures/pethandlers.d 45
 world/creatures/scripthost.d 4
 world/events/worldpvp.d 2
 world/gm/admin.d 19

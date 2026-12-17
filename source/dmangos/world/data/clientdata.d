@@ -937,10 +937,12 @@ struct TalentTabEntry
 {
     uint tabId;
     uint classMask;
+    static if (isWotlk)
+        uint petTalentMask; /// the kinds of pets (`CreatureFamilyEntry.petTalentType`) whose tree it is
     uint tabPage;
 }
 
-enum talentTabFormat = isWotlk ? "nxxxxxxxxxxxxxxxxxxxixix" // (3.3.5a: a pet talent category before the order)
+enum talentTabFormat = isWotlk ? "nxxxxxxxxxxxxxxxxxxxiiix" // (3.3.5a: a pet talent category before the order)
     : isTbc ? "nxxxxxxxxxxxxxxxxxxxiix" : "nxxxxxxxxxxxiix"; ///
 
 /// A test's `TalentTab.dbc` row: tab `id`, the warriors' (class mask 1), in this build's layout.
@@ -1098,10 +1100,12 @@ struct CreatureFamilyEntry
     uint maxScaleLevel;
     uint[2] skillLines; /// "Pet - Wolf", "Pet - Generic" (0: none)
     uint petFoodMask;
+    static if (isWotlk)
+        int petTalentType; /// its pets' talent tree: 0 Ferocity, 1 Tenacity, 2 Cunning; -1 none
     string name;
 }
 
-enum creatureFamilyFormat = isWotlk ? "nfifiiiixxsxxxxxxxxxxxxxxxxx" // (3.3.5a: the pet talent type and category before the name)
+enum creatureFamilyFormat = isWotlk ? "nfifiiiiixsxxxxxxxxxxxxxxxxx" // (3.3.5a: the pet talent type and category before the name)
     : isTbc ? "nfifiiiisxxxxxxxxxxxxxxxxx" : "nfifiiiisxxxxxxxxx"; ///
 
 ///

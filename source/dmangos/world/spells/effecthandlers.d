@@ -11,7 +11,7 @@
 module dmangos.world.spells.effecthandlers;
 
 import std.typecons : Flag, No, Yes;
-import dmangos.clientversion : isTbc;
+import dmangos.clientversion : isTbc, isWotlk;
 
 import dmangos.world.objects.movement : Position;
 import dmangos.protocol.gameobject : gameObjectSpawnAnim;
@@ -847,7 +847,8 @@ final class SpellEffects
         go.values.set!OBJECT_FIELD_CREATED_BY(me.state.guid);
         go.values.set!GAMEOBJECT_LEVEL(me.state.level);
         me.map.addObject(go);
-        me.map.sendToObservers(go.guid, gameObjectSpawnAnim(go.guid));
+        static if (!isWotlk) // (3.3.5a gave its number to the boss frames)
+            me.map.sendToObservers(go.guid, gameObjectSpawnAnim(go.guid));
         const ms = me.spells.modDuration(spell, duration(*spell, env.clientData, me.state.level));
         trapSlots[slot] = go.guid;
         trapTimes[slot] = ms > 0 ? ms : int.max;

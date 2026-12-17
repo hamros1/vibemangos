@@ -12,7 +12,7 @@ import dmangos.world.cluster.hooks : ClusterHooks;
 import dmangos.world.objects.updatefields : TypeId;
 import dmangos.world.spells.modifiers : SpellModOp;
 import dmangos.world.cluster.replication : Replica;
-import dmangos.world.combat.unit : UnitKind, UnitRef;
+import dmangos.world.combat.unit : heldTillDamaged, UnitKind, UnitRef;
 import dmangos.world.creatures.creature : Creature;
 import dmangos.world.objects.movement : Position;
 import dmangos.scripting.registry : ScriptRuntime;
@@ -31,6 +31,9 @@ struct SpellJump
     Position position;
     ushort peer;
 }
+
+/// 3.3.5a's Wandering Plague: "Ignores any target under the effect of a spell that is cancelled by taking damage."
+private enum uint wanderingPlague = isWotlk ? 50_526 : uint.max;
 
 /// See the module documentation.
 final class SpellTargeting
@@ -230,7 +233,8 @@ final class SpellTargeting
             // Its enemies there: the creatures it may hurt, and the players it may fight (a duel's, an enemy faction's).
             bool enemy(UnitRef u)
             {
-                if (seen && !me.map.inLineOfSight(center, u.position))
+                if ((seen && !me.map.inLineOfSight(center, u.position))
+                        || (spell.id == wanderingPlague && heldTillDamaged(*u.auraSet)))
                     return false;
                 if (u.kind == UnitKind.creature)
                     return spellEnemy(u.creature);

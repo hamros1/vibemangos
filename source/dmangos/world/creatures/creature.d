@@ -1654,6 +1654,8 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
         // Crit, dodge, parry and block chances: 5% each for creatures, and what its auras add (a hunter pet's
         // Ferocity, an enrage's crit, a Forever Intimidation's 100 on its stunning blow: 290, all crit).
         f.crit = f.dodge = f.parry = f.block = 5;
+        if (petData !is null)
+            f.crit += petData.ownerShare.crit;
         if (auras.list.length)
         {
             import dmangos.world.spells.ids : AuraType;

@@ -91,6 +91,9 @@ TABLES = [
              src=['requiredSpecialization']),
         dict(name='chance', sql='float', key=False, default='0', null=False, src=['additionalCreateChance']),
         dict(name='max_count', sql='int(10) unsigned', key=False, default='0', null=False, src=['additionalMaxNum']),
+        # 3.3.5a's perfect gem in the item's place (TrinityCore's `skill_perfect_item_template`).
+        dict(name='perfect_item_id', sql='mediumint(8) unsigned', key=False, default='0', null=False,
+             src=['perfectItemType'], since=30),
     ]),
     # What clicking a creature casts (3.3.5a's spell click): who casts at whom (`cast_flags`), who may (`user_type`).
     # Only TrinityCore's (import-trinity.py): the CMaNGOS databases' `npc_spellclick_spells` are later expansions'

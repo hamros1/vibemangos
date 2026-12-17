@@ -275,6 +275,21 @@ final class PetAuras
             refreshPassives(pet);
     }
 
+    static if (isWotlk)
+    /// 3.3.5a's Improved Demonic Tactics: "Increases your summoned demon's critical strike chance equal to $s1% of your
+    /// critical strike chance" (its spells').
+    private float demonCritShare()
+    {
+        static immutable uint[] improvedDemonicTactics = [54_347, 54_348, 54_349];
+        import dmangos.world.spells.auras : AuraType;
+
+        foreach (rank; improvedDemonicTactics)
+            if (auto talent = me.state.auras.find(rank))
+                return (me.state.spellCritFromIntellect() + me.state.auras.total(AuraType.modSpellCritChance)
+                    + me.state.auras.total(AuraType.modCritChanceAll)) * talent.amount[0] / 100;
+        return 0;
+    }
+
     /// 2.4.3: the pet's share of this player's stats (`dmangos.world.creatures.pet.ownerShare`), shown again if it changed.
     private void refreshOwnerShare(Creature pet)
     {
@@ -312,7 +327,17 @@ final class PetAuras
                             o.wildHuntStamina = talent.basePoints[0] + 1;
                             o.wildHuntAttack = talent.basePoints[1] + 1;
                         }
-            const share = ownerShare(pet.petData.type, o);
+            auto share = ownerShare(pet.petData.type, o);
+            static if (isWotlk)
+            {
+                share.crit = demonCritShare();
+                share.talentPoints = me.state.auras.total(AuraType.modPetTalentPoints); // Beast Mastery
+                if (share.talentPoints != pet.petData.ownerShare.talentPoints)
+                {
+                    pet.petData.ownerShare.talentPoints = share.talentPoints;
+                    me.pets.showTalentPoints();
+                }
+            }
             if (share != pet.petData.ownerShare)
             {
                 pet.petData.ownerShare = share;

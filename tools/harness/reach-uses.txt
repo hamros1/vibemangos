@@ -26,7 +26,7 @@ world/creatures/dbscripts.d 4 deliver npcs quests state
 world/creatures/guardians.d 4 map pets spells state
 world/creatures/npchandlers.d 17 auctioneer auras battlefield deliver guild map objects pets quests reputations send spellbook state talents taxi transferring zonePvp
 world/creatures/petauras.d 4 auras map pets state
-world/creatures/pethandlers.d 24 auras bags classRules connection crowdControl deliver effects enchanting flushInventory flushPlayerChanges guardians map melee npcs petAuras remoteAddress rituals secondsInWorld spellbook spells state surroundings taxi unit
+world/creatures/pethandlers.d 23 auras classRules connection crowdControl deliver effects enchanting flushInventory flushPlayerChanges guardians map melee npcs petAuras remoteAddress rituals secondsInWorld spellbook spells state surroundings taxi unit
 world/events/zonepvp.d 9 battlefield deliver flushPlayerChanges honor map pvp quests reputations state
 world/gm/actions.d 18 bags deliver flushInventory flushPlayerChanges gmSession map moveOrders movement pets progressSaveTimer saveRecords saveTimer savedUnread secondsInWorld send serverTime state transferring
 world/gm/call.d 31 allowsStaff asGmTarget blueSystemMessage calendar cluster colorSystemMessage context deliver env gmActions gmLog gmState greenSystemMessage groups guild ids logins map players redSystemMessage selectedCharacter selectedCreature sendMultilineMessage sendNotification services spawnEditor state systemMessage ticketDesk tickets travel

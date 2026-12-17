@@ -7,6 +7,7 @@ module dmangos.protocol.pet;
 import dmangos.serialization;
 import dmangos.bytes : ByteReader, ByteWriter;
 import dmangos.protocol.packet : Packet;
+import dmangos.protocol.spell : ClientLearnTalent;
 import dmangos.world.session.opcodes : Opcode;
 import dmangos.world.spells.casting : SpellTargets;
 import dmangos.world.creatures.ai : ReactState;
@@ -20,12 +21,12 @@ import dmangos.clientversion : isTbc, isWotlk;
  * guid) takes the bar away.
  */
 Packet petSpellsPacket(ulong pet, ReactState react, CommandState command, const ref ActionBar bar,
-    const(PetSpellRecord)[] spells, const(PetCooldown)[] cooldowns)
+    const(PetSpellRecord)[] spells, const(PetCooldown)[] cooldowns, uint family = 0)
 {
     ByteWriter w;
     w.put(pet);
     static if (isWotlk)
-        w.put(ushort(0)); // 3.3.5a: the pet's family (for its talents: none told) (the client's `Packet_SMSG_PET_SPELLS`)
+        w.put(cast(ushort) family); // 3.3.5a: the pet's family, for its talents (the client's `Packet_SMSG_PET_SPELLS`)
     w.put(0u);
     w.put(cast(ubyte) react);
     w.put(cast(ubyte) command);
@@ -47,6 +48,20 @@ Packet petSpellsPacket(ulong pet, ReactState react, CommandState command, const 
         w.put(c.categoryMs);
     }
     return Packet(Opcode.SMSG_PET_SPELLS, w.data);
+}
+
+/// `CMSG_PET_LEARN_TALENT` (3.3.5a): a rank (0 the first) of a talent for a hunter's pet.
+struct ClientPetLearnTalent
+{
+    ulong pet;
+    ClientLearnTalent talent;
+}
+
+/// `CMSG_LEARN_PREVIEW_TALENTS_PET` (3.3.5a): those chosen in the pet frame's preview.
+struct ClientPetLearnPreviewTalents
+{
+    ulong pet;
+    @LengthPrefix!uint ClientLearnTalent[] talents;
 }
 
 /// `SMSG_PET_SPELLS` with only a zero guid: the owner has no pet bar any more.

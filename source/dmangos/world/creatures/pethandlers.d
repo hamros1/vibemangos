@@ -26,7 +26,13 @@ import dmangos.protocol.pet : noPetSpellsPacket, petActionFeedback, petBroken, p
 import dmangos.world.combat.duelhandlers : Dueling;
 import dmangos.world.combat.relations : mirrorPvpByte;
 import dmangos.world.creatures.creature : CreatureTemplate;
+import dmangos.world.creatures.petabilities : PetAbilities;
 import dmangos.world.session : GatewayRecoveryCheckpoints;
+static if (isWotlk)
+{
+    import dmangos.world.creatures.pet : armedWith;
+    import dmangos.world.creatures.summonstats : npcShadowfiend, shadowfiendBlows;
+}
 
 /// `CLASS_HUNTER`, `CLASS_WARLOCK`
 enum ubyte classHunter = 3, classWarlock = 9;
@@ -320,8 +326,14 @@ final class Pets
                 minScaleLevel = family.minScaleLevel;
                 maxScaleLevel = family.maxScaleLevel;
             }
-        const s = petStats(state.type, *t, level, env.worldData.pets.statsFor(statsEntry, level), classStats,
+        auto s = petStats(state.type, *t, level, env.worldData.pets.statsFor(statsEntry, level), classStats,
             minScale, minScaleLevel, maxScale, maxScaleLevel);
+        static if (isWotlk)
+            if (t.entry == npcShadowfiend)
+            {
+                const blows = shadowfiendBlows(me, level);
+                s = armedWith(s, blows[0], blows[1]);
+            }
         ref v = creature.values;
         v.setLevel(level);
         state.base = s;
@@ -334,6 +346,8 @@ final class Pets
         v.setPower(1, 0u);
         if (s.scale > 0)
             v.set!OBJECT_FIELD_SCALE_X(s.scale);
+        static if (isWotlk)
+            learnAbilitiesByLevel(creature, level);
         me.petAuras.refreshPassives(creature); // its family's passive auras and its owner's talents' (`dmangos.world.creatures.petauras`)
         showPetStats(creature, full);
     }
@@ -396,7 +410,7 @@ final class Pets
             v.setPower(2, focus > maxFocus ? maxFocus : focus);
             v.setMaxPower(4, maxHappiness);
             v.setPower(4, state.happiness > maxHappiness ? maxHappiness : state.happiness);
-            v.setByte!UNIT_FIELD_BYTES_1(1, cast(ubyte) state.loyalty);
+            v.setByte!UNIT_FIELD_BYTES_1(1, cast(ubyte)(isWotlk ? 0 : state.loyalty)); // (3.3.5a: `showTalentPoints`)
         }
         else
             v.setByte!UNIT_FIELD_BYTES_0(3, cast(ubyte) 0);
@@ -625,7 +639,9 @@ final class Pets
         foreach (spell, ms; pet_.ai.petCooldowns)
             cooldowns ~= PetCooldown(spell, ms > 0 ? ms : 0, 0, 0);
         me.deliver(petSpellsPacket(pet_.guid, pet_.ai.react, state.command, state.bar,
-            state.spells, cooldowns));
+            state.spells, cooldowns, pet_.template_.family));
+        static if (isWotlk)
+            showTalentPoints();
     }
 
     /// `SMSG_PET_TAME_FAILURE`
@@ -638,21 +654,6 @@ final class Pets
     private void sendFeedback(PetFeedback feedback)
     {
         me.deliver(petActionFeedback(cast(ubyte) feedback));
-    }
-
-    /// The pet out learns (or forgets) `spell` (a game master's doing); its bar is sent again and it is saved.
-    package(dmangos.world) void learnsSpell(uint spell, bool learns)
-    {
-        auto state = petState();
-        const info = env.worldData.spells.spell(spell);
-        if (state is null || info is null)
-            return;
-        if (learns)
-            state.learn(spell, info.isPassive, isAutocastable(*info));
-        else
-            state.unlearn(spell);
-        sendSpells();
-        write(PetSlot.current);
     }
 
     /// The pet out is named `name` (a game master's doing, without the client's name rules).
@@ -2169,6 +2170,7 @@ final class Pets
 
     import dmangos.world.creatures.petspellorders : PetSpellOrders;
     mixin PetSpellOrders;
+    mixin PetAbilities;
 
     /// The client moves a button, or a spell put on or taken off the bar.
     @Handles(Opcode.CMSG_PET_SET_ACTION, WorldState.inWorld)
@@ -2498,74 +2500,6 @@ final class Pets
     }
 
     package(dmangos.world) ulong[4] totems; /// the totem in each slot (fire, earth, water, air); 0 if none
-
-    /**
-     * What untraining the pet costs: 10 silver the first time (or a day after the last), then 50 silver, then
-     * a gold, then a gold more each time, at most 10 gold.
-     */
-    private uint untrainCost()
-    {
-        auto state = petState();
-        if (state is null)
-            return 0;
-        enum uint silver = 100, gold = 10_000;
-        const days = (env.unixTime - state.resetTime) / 86_400;
-        if (state.resetCost < 10 * silver || days > 0)
-            return 10 * silver;
-        if (state.resetCost < 50 * silver)
-            return 50 * silver;
-        if (state.resetCost < gold)
-            return gold;
-        return state.resetCost + gold > 10 * gold ? 10 * gold : state.resetCost + gold;
-    }
-
-    /// Whether a pet trainer would untrain the pet: a hunter's, knowing more than one spell.
-    package bool mayUntrain()
-    {
-        auto state = petState();
-        return state !is null && state.type == PetType.hunter && state.spells.length > 1;
-    }
-
-    /// The pet trainer offers to untrain the pet: `SMSG_PET_UNLEARN_CONFIRM` with its cost.
-    package void offerUntrain()
-    {
-        if (!mayUntrain())
-            return;
-        me.deliver(petUnlearnConfirm(pet_.guid, untrainCost()));
-    }
-
-    /**
-     * The player has the pet untrained: for its cost, the pet forgets the spells it was taught (its passive
-     * ones stay), and its training points are its level times its loyalty level less one.
-     */
-    @Handles(Opcode.CMSG_PET_UNLEARN, WorldState.inWorld)
-    void handlePetUnlearn(const ClientGuid request)
-    {
-        import dmangos.world.character.inventory : BuyResult;
-
-        auto pet = ownNamed(request.guid);
-        if (pet is null || !mayUntrain())
-            return;
-        const cost = Copper(untrainCost());
-        if (!me.state.canAfford(cost))
-            return me.bags.sendBuyError(BuyResult.notEnoughMoney, null, 0);
-        auto state = petState();
-        foreach (s; state.spells.dup)
-            if (const info = env.worldData.spells.spell(s.spell))
-                if (!info.isPassive)
-                    state.unlearn(s.spell);
-        state.trainingPoints = cast(int)(pet.values.level * (state.loyalty > 0 ? state.loyalty - 1 : 0));
-        static if (!isWotlk) // (3.3.5a has no training points)
-
-            pet.values.set!UNIT_TRAINING_POINTS(shownTrainingPoints(state));
-        me.map.flushObjectChanges(pet);
-        state.resetCost = cost.amount;
-        state.resetTime = env.unixTime;
-        me.state.pay(cost);
-        me.flushPlayerChanges();
-        sendSpells();
-        write(PetSlot.current);
-    }
 
     /// The client tells the pet to stop attacking.
     @Handles(Opcode.CMSG_PET_STOP_ATTACK, WorldState.inWorld)

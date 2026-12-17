@@ -139,8 +139,9 @@ final class Guardians
         const entry = cast(uint) spell.miscValue[i];
         const t = entry in env.worldData.creatureTemplates;
         // (one summoned as a pet is, while none is out; not a vehicle: 3.3.5a's are summoned as vehicles,
-        // `SummonProperties.dbc` title 9, a siege engine built beside a hunter's pet)
-        const vehicle = env.worldData.npcs !is null && env.worldData.npcs.vehicles.vehicleOf.get(entry, 0);
+        // `SummonProperties.dbc` title 9, a siege engine built beside a hunter's pet; nor any other there: a Death
+        // Knight's gargoyle and rune weapon come beside its ghoul)
+        const vehicle = isWotlk || env.worldData.npcs !is null && env.worldData.npcs.vehicles.vehicleOf.get(entry, 0);
         if (t is null || (summonOne && !vehicle && me.pets.ownPet !is null))
             return null;
         // Cast again: the ones of its entry go, and unless it may summon anew, that is all.
@@ -163,7 +164,8 @@ final class Guardians
             const item = castItemEntry ? castItemEntry in env.worldData.items : null;
             const trinket = item !is null && item.requiredSkill == skillEngineering
                 && item.inventoryType == InventoryType.trinket;
-            level = guardianLevel(me.state.level, t.minLevel, t.maxLevel, trinket,
+            // (3.3.5a: every guardian at its owner's level: TrinityCore 3.3.5 `Spell::SummonGuardian`)
+            level = guardianLevel(me.state.level, isWotlk ? 1 : t.minLevel, isWotlk ? uint.max : t.maxLevel, trinket,
                 trinket ? me.state.skillRank(skillEngineering) : 0);
         }
         const ms = me.spells.modDuration(spell, duration(*spell, env.clientData, me.state.level));

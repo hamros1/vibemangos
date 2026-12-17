@@ -410,7 +410,7 @@ final class Enchanting
     /// teach a discovery, and its skill may rise.
     package(dmangos.world) void craft(uint spell, uint item, int value, GmActions actions)
     {
-        if (!actions.giveItem(item, craftedCount(spell, value), Yes.received, Yes.created, creator: me.state.guid))
+        if (!actions.giveItem(craftedItem(spell, item), craftedCount(spell, value), Yes.received, Yes.created, creator: me.state.guid))
             return;
         if (const recipe = discovered(spell))
             me.spellbook.learn(recipe);
@@ -434,5 +434,19 @@ final class Enchanting
                     count += uniform!"[]"(1u, extra.maxCount, rndGen);
         }
         return count;
+    }
+
+    /// What a craft `spell` of `item` makes: 3.3.5a's Gem Perfection (55534) may cut a perfect gem instead
+    /// (`skill_extra_item`).
+    private uint craftedItem(uint spell, uint item)
+    {
+        import std.random : rndGen, uniform01;
+
+        static if (isWotlk)
+            if (auto extra = spell in env.worldData.skillExtraItems)
+                if (extra.perfect && me.state.knowsSpell(extra.specialization)
+                        && uniform01(rndGen) * 100 < extra.chance)
+                    return extra.perfect;
+        return item;
     }
 }

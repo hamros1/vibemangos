@@ -57,8 +57,8 @@ def members(block):
         depth += line.count('{') - line.count('}')
     return set(DECL.findall('\n'.join(flat))) - KEYWORDS
 
-# Not names: what the declaration pattern can catch in `const(T)* f(` or `void delegate(...) field`.
-KEYWORDS = {'const', 'immutable', 'shared', 'inout', 'scope', 'delegate', 'function', 'ref', 'auto'}
+# Not names: what the declaration pattern can catch in `const(T)* f(`, `void delegate(...) field` or `static if (`.
+KEYWORDS = {'if', 'const', 'immutable', 'shared', 'inout', 'scope', 'delegate', 'function', 'ref', 'auto'}
 # Defined twice on purpose: overloads with different parameters, which D merges into one overload set.
 OVERLOADS = {'conditionMet'}  # (uint) in LootHandlers, (uint, Npc) in NpcHandlers
 

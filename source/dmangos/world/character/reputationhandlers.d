@@ -14,7 +14,7 @@ module dmangos.world.character.reputationhandlers;
 import std.typecons : Flag, No, Yes;
 
 import dmangos.protocol.reputation : ClientFactionFlag, ClientSetWatchedFaction;
-import dmangos.clientversion : isTbc;
+import dmangos.clientversion : isTbc, isWotlk;
 import dmangos.protocol.packet : Packet;
 
 /// See the module documentation.
@@ -181,14 +181,33 @@ final class Reputations
         return cast(int)(env.settings.rateReputationGain * rep * percent / 100.0f);
     }
 
+    static if (isWotlk)
+    /**
+     * Whom this player champions here, 0 nobody: 3.3.5a's tabards of the Argent Crusade, the Knights of the Ebon Blade,
+     * the Kirin Tor and the Wyrmrest Accord have it earn their reputation in the dungeons of level 80 (the tooltips;
+     * TrinityCore 3.3.5 `Player::RewardReputation`).
+     */
+    private uint championedHere()
+    {
+        static immutable uint[2][] champions = [[57_819, 1106], [57_820, 1098], [57_821, 1090], [57_822, 1091]];
+        enum uint championLevel = 80, raidType = 2;
+        foreach (champion; champions)
+            if (me.state.auras.find(champion[0]) !is null && me.map !is null)
+                foreach (ref dungeon; env.clientData.lfgDungeons.rows)
+                    if (dungeon.mapId == me.map.id && dungeon.difficulty == me.map.difficulty
+                            && dungeon.targetLevel == championLevel && dungeon.type != raidType)
+                        return champion[1];
+        return 0;
+    }
+
     /// What a kill does to the factions it concerns.
-    package void rewardKillReputation(Creature victim, float rate)
+    package(dmangos.world) void rewardKillReputation(Creature victim, float rate)
     {
         rewardKillReputation(victim.template_.entry, victim.values.level, rate);
     }
 
     /// ditto, by the creature's entry and level (a kill on another node)
-    package void rewardKillReputation(uint creatureEntry, uint level, float rate)
+    package(dmangos.world) void rewardKillReputation(uint creatureEntry, uint level, float rate)
     {
         import dmangos.world.data.clientdata : Team;
 
@@ -196,16 +215,20 @@ final class Reputations
         if (onKill is null || me.state.reputation is null)
             return;
         const team = env.clientData.teamForRace(me.state.race);
+        static if (isWotlk)
+            const championed = championedHere();
+        else
+            enum uint championed = 0;
         foreach (i; 0 .. 2)
         {
             if (!onKill.faction[i] || (onKill.teamDependent && team != (i == 0 ? Team.alliance : Team.horde)))
                 continue;
-            const amount = cast(int)(reputationGain(ReputationSource.kill, onKill.value[i], onKill.faction[i], level)
-                * rate);
-            const entry = env.clientData.factions.lookup(onKill.faction[i]);
+            const faction = championed ? championed : onKill.faction[i];
+            const amount = cast(int)(reputationGain(ReputationSource.kill, onKill.value[i], faction, level) * rate);
+            const entry = env.clientData.factions.lookup(faction);
             if (entry is null || me.state.reputation.rankWith(entry) > onKill.maxStanding[i])
                 continue;
-            modifyReputation(onKill.faction[i], amount);
+            modifyReputation(faction, amount);
             // Team factions get half (Wiki).
             if (onKill.teamAward[i] && entry.team)
                 modifyReputation(entry.team, amount / 2);

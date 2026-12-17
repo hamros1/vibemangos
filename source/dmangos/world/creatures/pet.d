@@ -329,12 +329,12 @@ final class PetState
         bar.removeSpell(spell);
     }
 
-    /// Learns a spell, and puts it on the bar unless passive.
-    void learn(uint spell, bool passive, bool autocastable, uint replaces = 0)
+    /// Learns a spell, and puts it on the bar unless passive; `off`: not casting it by itself yet.
+    void learn(uint spell, bool passive, bool autocastable, uint replaces = 0, Flag!"off" off = No.off)
     {
         if (knows(spell))
             return;
-        ubyte state = passive ? ActiveState.passive : autocastable ? ActiveState.enabled : ActiveState.passive;
+        ubyte state = passive || !autocastable ? ActiveState.passive : off ? ActiveState.disabled : ActiveState.enabled;
         if (replaces)
         {
             foreach (known; spells)
@@ -424,6 +424,8 @@ final class PetState
 struct OwnerShare
 {
     float strength = 0, stamina = 0, intellect = 0, armor = 0, attackPower = 0;
+    int talentPoints; /// 3.3.5a: talent points its owner's talents give a beast
+    float crit = 0; /// 3.3.5a: percent more crits, of its blows and spells (Improved Demonic Tactics)
     float[6] resistances = 0; /// holy .. arcane
 }
 
@@ -601,6 +603,15 @@ PetStats petStats(PetType type, const ref CreatureTemplate t, uint level, const(
     setDamage(s, s.apPerStrength * s.stats[0] + s.apOffset);
     if (s.health < 1)
         s.health = 1;
+    return s;
+}
+
+/// `s` with a weapon of `low` to `high`.
+PetStats armedWith(PetStats s, float low, float high) pure nothrow @nogc @safe
+{
+    s.weaponMin = low;
+    s.weaponMax = high;
+    setDamage(s, s.attackPower);
     return s;
 }
 

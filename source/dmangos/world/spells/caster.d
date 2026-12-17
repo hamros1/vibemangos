@@ -388,7 +388,8 @@ struct Caster
         case UnitKind.creature:
             enum float creatureBase = 5;
             return creatureBase + spellMod(SpellModOp.critChance, spell, 0) + creature.auras.total(AuraType.modSpellCritChance)
-                + creature.auras.totalByMiscMask(AuraType.modSpellCritChanceSchool, 1 << spell.casting.school);
+                + creature.auras.totalByMiscMask(AuraType.modSpellCritChanceSchool, 1 << spell.casting.school)
+                + (creature.petData is null ? 0 : creature.petData.ownerShare.crit);
         }
     }
 

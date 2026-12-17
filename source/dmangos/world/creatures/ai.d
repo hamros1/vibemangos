@@ -24,6 +24,7 @@ enum LinkEvent : ubyte { aggro, evade, despawn }
 import std.math : atan2, cos, sin, sqrt;
 
 import dmangos.world.combat;
+import dmangos.clientversion : isWotlk;
 import dmangos.world.creatures.creature : Creature, CreatureExtraFlag, VirtualItem;
 import dmangos.world.objects.gameobject : GameObject;
 import dmangos.world.core.defines : UnitFlags;
@@ -39,6 +40,8 @@ import dmangos.world.session.opcodes : ChatType;
 import dmangos.world.spells : SpellInfo;
 import dmangos.world.data.worlddata : SpellListEntry;
 import dmangos.world.creatures.eventai : Scripted;
+static if (isWotlk)
+    import dmangos.world.creatures.bossframes : showBossFrame;
 import dmangos.scripting.registry : ScriptHandle, ScriptRuntime;
 import dmangos.scripting.api : ActionResult, MenuOption, QuestProgress, Waypoint, CreatureHost, Damaged, Died, EnteredCombat, EntityRef, Evaded, KilledUnit, Reset, UnitInSight;
 import dmangos.world.objects.updatefields;
@@ -405,9 +408,12 @@ final class CreatureAI : Scripted, CreatureHost, ScourgeCampHost
         runningDeathEvent = true;
         scope (exit) runningDeathEvent = false;
         if (map !is null)
+        {
             map.trackCreatureCombat(me, fighting: false);
-        if (map !is null)
+            static if (isWotlk)
+                showBossFrame(me, fighting: false);
             interruptCast();
+        }
         casting_ = nextSwing = null;
         fleeTimer = 0;
         critterFleeing = false;
@@ -1029,6 +1035,8 @@ private:
         combatStart = me.position;
         combatStartZone = 0; // (found at its first leash check: a creature handed over from another node too)
         triggerCombatTimer();
+        static if (isWotlk)
+            showBossFrame(me, fighting: true);
         if (lore !is null) // (3.3.5a: a Titan Rune dungeon's protocol)
             titanRuneFight(me.map, me, &lore.spellInfo);
         combatTick = combatManagerTick;
@@ -1792,7 +1800,11 @@ private:
                 me.guid);
         }
         if (map !is null)
+        {
             map.trackCreatureCombat(me, fighting: false);
+            static if (isWotlk)
+                showBossFrame(me, fighting: false);
+        }
         spellListTimers = null; // its list's timers start again in its next fight
         if (rootedForFight)
         {

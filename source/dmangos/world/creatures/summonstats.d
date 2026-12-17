@@ -16,8 +16,10 @@ import dmangos.world.character : Character;
 import dmangos.world.creatures.creature : Creature;
 
 private enum uint npcWaterElemental = 510, npcLastingElemental = 37_994, npcTreant = 1964, npcEarthElemental = 15_352,
-    npcFireElemental = 15_438, npcShadowfiend = 19_668, npcVenomousSnake = 19_833, npcViper = 19_921,
+    npcFireElemental = 15_438, npcVenomousSnake = 19_833, npcViper = 19_921,
     npcBloodworm = 28_017, npcSpiritWolf = 29_264, npcMirrorImage = 31_216, npcGargoyle = 27_829;
+/// A priest's Shadowfiend.
+enum uint npcShadowfiend = 19_668;
 /// A Death Knight's ghoul, and the one Raise Ally makes of a dead ally.
 enum uint npcGhoul = 26_125, npcRisenAlly = 30_230;
 
@@ -72,10 +74,18 @@ int[2] ghoulBonus(Character owner)
     return bonus;
 }
 
+/// The blows of `owner`'s Shadowfiend at `level`, without its attack power: with 30% of its shadow spell power.
+float[2] shadowfiendBlows(Character owner, uint level)
+{
+    enum uint shadow = 1 << 5;
+    const more = owner.spells.spellPower(shadow) * 0.3f;
+    return [3 * level + more, 5 * level + more];
+}
+
 /// Guardian `g` of `owner`, at `level`: its health, armor, attack power and blows, by what it is.
 void scaleGuardian(Creature g, Character owner, uint level)
 {
-    enum uint nature = 1 << 3, shadow = 1 << 5, glyphOfFeralSpirit = 63_271;
+    enum uint nature = 1 << 3, glyphOfFeralSpirit = 63_271;
     enum float fakeStrength = 22, fakeStamina = 25; // (one with no stats of its own)
     const entry = g.template_.entry;
     const own = owner.env.worldData.pets.statsFor(entry, level);
@@ -107,9 +117,9 @@ void scaleGuardian(Creature g, Character owner, uint level)
         high = 5 * L;
         break;
     case npcShadowfiend:
-        const more = owner.spells.spellPower(shadow) * 0.3f;
-        low = 3 * L + more;
-        high = 5 * L + more;
+        const blows = shadowfiendBlows(owner, level);
+        low = blows[0];
+        high = blows[1];
         break;
     case npcVenomousSnake:
         low = L / 2 - 25;

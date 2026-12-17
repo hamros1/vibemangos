@@ -657,6 +657,21 @@ Packet talentsInfo(uint unspent, const(TalentRank)[] ranks, const ushort[6] glyp
     return Packet(Opcode.SMSG_TALENTS_INFO, w.data);
 }
 
+/// `SMSG_TALENTS_INFO` (3.3.5a) of the player's pet: the points left and its ranks.
+Packet petTalentsInfo(uint unspent, const(TalentRank)[] ranks)
+{
+    ByteWriter w;
+    w.put(ubyte(1)); // a pet's
+    w.put(unspent);
+    w.put(cast(ubyte) ranks.length);
+    foreach (r; ranks)
+    {
+        w.put(r.talentId);
+        w.put(r.rank);
+    }
+    return Packet(Opcode.SMSG_TALENTS_INFO, w.data);
+}
+
 /// The points left and the talent groups, as `talentsInfo` and 3.3.5a's inspect send them (the client's
 /// `ReadTalentGroups`).
 void putTalentGroups(ref ByteWriter w, uint unspent, const(TalentRank)[] ranks,

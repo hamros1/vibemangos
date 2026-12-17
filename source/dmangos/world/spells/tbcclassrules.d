@@ -562,7 +562,7 @@ mixin template TbcClassRules()
         auto at = raiseDeadCorpse(spell);
         if (at.x.isNaN)
         {
-            if (me.state.inventory.destroyCount(corpseDust, 1) == 0)
+            if (me.state.inventory.destroyCount(corpseDust, 1) != 0) // (none to use: what is left to take)
                 return true;
             at = me.state.position;
         }

@@ -248,13 +248,13 @@ struct SkillDiscovery
     uint requiredSkillValue; /// 3.3.5a's: the craft's skill at least this (0: any)
 }
 
-/// A `skill_extra_item` row: up to `maxCount` more of a craft's item, by `chance` percent, for one who knows
-/// `specialization`.
+/// A `skill_extra_item` row: up to `maxCount` more of a craft's item, or `perfect` in its place (3.3.5a's gems), by
+/// `chance` percent, for one who knows `specialization`.
 struct SkillExtraItem
 {
     uint specialization;
     float chance;
-    uint maxCount;
+    uint maxCount, perfect;
 }
 
 /// `creature_model_info`: a model's size.
@@ -1088,13 +1088,11 @@ final class WorldData
 
     private void loadSkillDiscoveries(MySqlConnection world)
     {
-        if (!world.query!("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() "
-                ~ "AND table_name = 'skill_discovery'")()[0].get!uint(0))
-            return; // (a world database from before migration 0012)
         foreach (row; world.query!"SELECT spell_id, required_spell, chance, required_skill_value FROM skill_discovery"())
             skillDiscoveries ~= SkillDiscovery(row.get!uint(0), row.get!uint(1), row.get!float(2), row.get!uint(3));
-        foreach (row; world.query!"SELECT spell_id, required_specialization, chance, max_count FROM skill_extra_item"())
-            skillExtraItems[row.get!uint(0)] = SkillExtraItem(row.get!uint(1), row.get!float(2), row.get!uint(3));
+        foreach (row; world.query!("SELECT spell_id, required_specialization, chance, max_count, perfect_item_id "
+            ~ "FROM skill_extra_item")())
+            skillExtraItems[row.get!uint(0)] = SkillExtraItem(row.get!uint(1), row.get!float(2), row.get!uint(3), row.get!uint(4));
         if (skillDiscoveries.length || skillExtraItems.length)
             info!"loaded %s discoveries and %s extra yields"(skillDiscoveries.length, skillExtraItems.length);
     }
@@ -1160,10 +1158,9 @@ final class WorldData
     private void loadCreatureClassStats(MySqlConnection world)
     {
         foreach (row; world.query!("SELECT level, class, base_health_expansion_0, base_mana, base_damage_expansion_0, "
-            ~ "base_melee_attack_power, base_ranged_attack_power, base_armor, "
-            ~ (isTbc ? "base_health_expansion_1, base_damage_expansion_1, " : "0, 0, ")
-            ~ (isWotlk ? "base_health_expansion_2, base_damage_expansion_2" : "0, 0")
-            ~ " FROM creature_class_level_stats")())
+            ~ "base_melee_attack_power, base_ranged_attack_power, base_armor, " ~ (isTbc
+            ? "base_health_expansion_1, base_damage_expansion_1, " : "0, 0, ") ~ (isWotlk
+            ? "base_health_expansion_2, base_damage_expansion_2" : "0, 0") ~ " FROM creature_class_level_stats")())
             creatureClassStats[classStatsKey(row.get!uint(0), row.get!uint(1))] = CreatureClassStats(row.get!uint(2),
                 row.get!uint(3), row.get!float(4), row.get!float(5), row.get!float(6), row.get!float(7),
                 row.get!uint(8), row.get!float(9), row.get!uint(10), row.get!float(11));
