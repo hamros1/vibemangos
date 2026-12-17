@@ -436,6 +436,8 @@ package(dmangos.world):
             other = warrior; // (Intervene: the warrior takes it)
         auto attacker = me.state.fighter;
         attacker.queuedMeleeSpell = me.spells.nextSwing.active;
+        if (isWotlk)
+            attacker.crit += me.classRules.masterPoisoned(UnitRef.of(other));
         auto d = calculateMeleeDamage(attacker, other.state.fighter, type, me.map.random);
         if ((d.absorbed = other.auras.absorbIncoming(d.school, d.damage, me.state.guid)) != 0)
             d.hitInfo |= HitInfo.absorb;
@@ -737,6 +739,8 @@ package(dmangos.world):
         auto attacker = me.state.fighter;
         attacker.queuedMeleeSpell = me.spells.nextSwing.active;
         auto target = me.map.unitOf(victim);
+        if (isWotlk)
+            attacker.crit += me.classRules.masterPoisoned(target);
         auto d = calculateMeleeDamage(attacker, target.fighter, type, me.map.random);
         if ((d.absorbed = target.absorb(d.school, d.damage, me.state.guid)) != 0)
             d.hitInfo |= HitInfo.absorb;

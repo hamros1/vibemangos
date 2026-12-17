@@ -339,6 +339,7 @@ final class TestCreature : CreatureHost
     void hostPhasesOf(EntityRef, uint) {}
     void hostHealthRegeneration(bool) {}
     void hostCorpseSeconds(uint) {}
+    void hostBossFrame(bool, ubyte) {}
 }
 
 /// A script under test: the runtime of `Module`, one creature's script, and its host.

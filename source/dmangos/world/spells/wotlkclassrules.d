@@ -1970,7 +1970,7 @@ mixin template WotlkClassRules()
      * $s1%" (its tooltip; its proc's debuff, 45176, is in no 3.3.5a Spell.dbc): the most a rogue's poison on `target`
      * gives, its rank's, to anyone's attack there.
      */
-    private float masterPoisoned(UnitRef target)
+    package(dmangos.world) float masterPoisoned(UnitRef target)
     {
         enum uint dispelPoison = 4;
         static immutable uint[] ranks = [31_226, 31_227, 58_410];

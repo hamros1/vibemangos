@@ -443,6 +443,7 @@ interface CreatureHost
     void hostPhasesOf(EntityRef creature, uint phases);
     void hostHealthRegeneration(bool on);
     void hostCorpseSeconds(uint seconds);
+    void hostBossFrame(bool shown, ubyte order);
 }
 
 /// Where a player stands with a faction (`ReputationRank`).
@@ -1166,6 +1167,8 @@ struct CreatureContext
     void healthRegeneration(bool on) { host.hostHealthRegeneration(on); }
     /// Its corpse stays `seconds` rather than what its rank gives (at most nine tenths of its respawn time still).
     void corpseSeconds(uint seconds) { host.hostCorpseSeconds(seconds); }
+    /// 3.3.5a: its boss frame, the `order`th, comes up beside the screen of those who see it, or goes.
+    void bossFrame(bool shown, ubyte order = 0) { host.hostBossFrame(shown, order); }
 }
 
 // ---------------------------------------------------------------------------

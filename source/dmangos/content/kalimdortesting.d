@@ -379,6 +379,7 @@ final class RecordingCreature : CreatureHost
     void hostPhasesOf(EntityRef, uint) {}
     void hostHealthRegeneration(bool) {}
     void hostCorpseSeconds(uint) {}
+    void hostBossFrame(bool, ubyte) {}
 }
 
 /// A script of `Module` on a recording creature, and the means to drive it.

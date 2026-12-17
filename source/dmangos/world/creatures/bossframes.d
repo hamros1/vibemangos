@@ -1,8 +1,8 @@
 /**
  * 3.3.5a's boss frames (patch 3.3.0): the health bars at the side of the screen, which a client shows for the creatures
  * the server names (`SMSG_UPDATE_INSTANCE_ENCOUNTER_UNIT`). Only some fights have them; which, and their order, as
- * TrinityCore 3.3.5's encounter scripts have it. (Not told here: Valithria Dreamwalker and the gunships, which do not
- * fight themselves.)
+ * TrinityCore 3.3.5's encounter scripts have it. (Valithria Dreamwalker and the gunships do not fight themselves: their
+ * scripts show theirs, `bossFrame`.)
  */
 module dmangos.world.creatures.bossframes;
 
@@ -36,11 +36,18 @@ bool hasBossFrame(uint entry, out ubyte order) pure nothrow @nogc @safe
 /// `creature` began or ended a fight: its frame, if it has one, for those who see it.
 void showBossFrame(Creature creature, bool fighting)
 {
+    ubyte order;
+    if (hasBossFrame(creature.spawn.entry, order))
+        sendBossFrame(creature, fighting, order);
+}
+
+/// `creature`'s frame comes up, the `order`th, or goes.
+void sendBossFrame(Creature creature, bool shown, ubyte order)
+{
     import dmangos.protocol.instance : bossFrame;
 
-    ubyte order;
-    if (creature.map !is null && hasBossFrame(creature.spawn.entry, order))
-        creature.map.sendToObservers(creature.guid, bossFrame(creature.guid, fighting, order));
+    if (creature.map !is null)
+        creature.map.sendToObservers(creature.guid, bossFrame(creature.guid, shown, order));
 }
 
 unittest

@@ -348,6 +348,7 @@ final class FakeCreature : CreatureHost
     void hostPhasesOf(EntityRef, uint) {}
     void hostHealthRegeneration(bool) {}
     void hostCorpseSeconds(uint) {}
+    void hostBossFrame(bool, ubyte) {}
 }
 
 unittest

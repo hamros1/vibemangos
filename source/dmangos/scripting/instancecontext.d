@@ -96,6 +96,7 @@ interface InstanceHost
     ActionResult hostCast(EntityRef caster, uint spell, EntityRef target, bool triggered);
     ActionResult hostSetFaction(EntityRef creature, uint faction);
     ActionResult hostUnitFlags(EntityRef creature, uint flags, bool set);
+    void hostBossFrame(EntityRef creature, bool shown, ubyte order);
     ActionResult hostCreaturePhase(EntityRef creature, uint phases);
     ActionResult hostAttack(EntityRef creature, EntityRef target);
     ActionResult hostMoveTo(EntityRef creature, Location at, uint point, bool run);
@@ -467,6 +468,8 @@ struct InstanceContext
 
     /// A creature's current `UnitFlag`s, or zero if it is not here.
     uint unitFlagsOf(EntityRef creature) { return host.hostUnitFlagsOf(creature); }
+    /// 3.3.5a: `creature`'s boss frame, the `order`th, comes up beside the screen of those who see it, or goes.
+    void bossFrame(EntityRef creature, bool shown, ubyte order = 0) { host.hostBossFrame(creature, shown, order); }
 
     /// Where an entity of the copy is; false if it is not here.
     bool locationOf(EntityRef who, out Location at) { return host.hostLocationOf(who, at); }

@@ -50,6 +50,18 @@ mixin template RuleHosting()
         healthStays = !on;
     }
 
+    void hostBossFrame(bool shown, ubyte order)
+    {
+        import dmangos.clientversion : isWotlk;
+
+        static if (isWotlk)
+        {
+            import dmangos.world.creatures.bossframes : sendBossFrame;
+
+            sendBossFrame(me, shown, order);
+        }
+    }
+
     void hostCorpseSeconds(uint seconds)
     {
         me.corpseSeconds = seconds;
@@ -63,13 +75,13 @@ mixin template RuleHosting()
         return lore;
     }
 
-    /// Its fighter for a strike at `target` with `hand` (Feeding Frenzy's more at one nearly dead).
+    /// Its fighter for a strike at `target` with `hand` (`strikeFactor`).
     private auto fighterAt(UnitRef target, AttackType hand)
     {
-        import dmangos.world.creatures.petrules : feedingFrenzy;
+        import dmangos.world.creatures.petrules : strikeFactor;
 
         auto self = me.fighter;
-        self.damageDone[hand] *= feedingFrenzy(me, target);
+        self.damageDone[hand] *= strikeFactor(me, target);
         return self;
     }
 

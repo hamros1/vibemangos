@@ -18,11 +18,11 @@ import dmangos.world.tests.realspelltests : haveRealData;
 
 private enum uint northrend = 571, koboldVermin = 6;
 private immutable Position arena = Position(5792.4, -3015.4, 286.4);
-private enum ubyte hunter = 3, deathKnight = 6, shaman = 7, warlock = 9;
+private enum ubyte hunter = 3, deathKnight = 6, shaman = 7, warlock = 9, druid = 11;
 
 private Scene sceneOf(ubyte classId)
 {
-    return new Scene(northrend, arena, Race(classId == shaman || classId == hunter ? 2 : 1), classId, 80);
+    return new Scene(northrend, arena, Race(classId == druid ? 6 : classId == shaman || classId == hunter ? 2 : 1), classId, 80);
 }
 
 /// An enemy of `scene`'s that takes much.
@@ -229,4 +229,48 @@ unittest
     knight.castTriggered(0, seal, knight.hero.guid);
     knight.castTriggered(0, judgement, foe.guid);
     assert(foe.auras.find(slower) !is null && foe.auras.find(slower).amount[1] == -20, knight.seen());
+}
+
+/// Sentry Totem: its shaman sees from it, and from itself again once another air totem takes its place.
+unittest
+{
+    if (!haveRealData())
+        return;
+    enum uint sentry = 6495, wrathOfAir = 3738;
+    auto scene = sceneOf(shaman);
+    scene.run(1.seconds);
+    auto pets = scene.heroes[0].session.character.pets;
+    scene.castTriggered(0, sentry, scene.hero.guid);
+    assert(pets.totems[3] && scene.hero.values.farSight == pets.totems[3],
+        format!"totems %(%x %), sight %x"(pets.totems[], scene.hero.values.farSight));
+    scene.castTriggered(0, wrathOfAir, scene.hero.guid);
+    scene.run(200.msecs);
+    assert(scene.hero.values.farSight == 0 && scene.hero.auras.find(sentry) is null);
+}
+
+/// Brambles: "damage done by your Treants increased"; Master Poisoner: every player's swing at one its rogue has poisoned.
+unittest
+{
+    if (!haveRealData())
+        return;
+    import dmangos.world.creatures.petrules : strikeFactor;
+
+    enum ubyte rogue = 4;
+    enum uint forceOfNature = 33_831, brambles = 16_840, masterPoisoner = 58_410, deadlyPoison = 57_970;
+    auto grove = sceneOf(druid);
+    auto prey = preyOf(grove);
+    grove.castTriggered(0, brambles, grove.hero.guid);
+    grove.castTriggered(0, forceOfNature, prey.guid);
+    auto treants = grove.heroes[0].session.character.guardians.ownGuardians();
+    assert(treants.length == 3, format!"%s treants"(treants.length));
+    const factor = strikeFactor(treants[0], prey.map.unitOf(prey));
+    assert(factor > 1.149 && factor < 1.151, format!"%s"(factor));
+
+    auto scene = sceneOf(rogue);
+    auto poisoned = preyOf(scene);
+    scene.castTriggered(0, masterPoisoner, scene.hero.guid);
+    auto rules = scene.heroes[0].session.character.classRules;
+    assert(rules.masterPoisoned(poisoned.map.unitOf(poisoned)) == 0);
+    scene.castTriggered(0, deadlyPoison, poisoned.guid);
+    assert(rules.masterPoisoned(poisoned.map.unitOf(poisoned)) == 3, scene.seen());
 }

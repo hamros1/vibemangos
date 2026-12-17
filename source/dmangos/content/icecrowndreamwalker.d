@@ -64,6 +64,7 @@ static if (isWotlk)
                 return;
             fought = true;
             me.sayText(37_875);
+            me.bossFrame(shown: true);
             me.signalDungeon(dreamwalkerState, EncounterState.inProgress);
             steps.after(Step.reinforcements, 10.seconds);
             steps.after(Step.portalWarning, 30.seconds);
@@ -92,6 +93,7 @@ static if (isWotlk)
                 fought = false;
                 clearWave(me);
                 me.sayText(37_852);
+                me.bossFrame(shown: false);
                 me.castSelf(rage, triggered: true);
                 me.signalDungeon(dreamwalkerState, EncounterState.done);
                 steps.after(Step.vanish, 4.seconds);
@@ -209,6 +211,7 @@ static if (isWotlk)
             fought = false;
             hopeful = warned = false;
             wave = 0;
+            me.bossFrame(shown: false);
             clearWave(me);
             me.setHealthPercent(50);
             me.signalDungeon(dreamwalkerState, EncounterState.failed);

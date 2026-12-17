@@ -126,6 +126,8 @@ static if (isWotlk)
             copy.unitFlags(friendlyHull, nonAttackable, set: false);
             copy.unitFlags(opposingHull, nonAttackable, set: false);
             copy.setFaction(opponent, hostile);
+            copy.bossFrame(friendlyHull, shown: true, order: 1);
+            copy.bossFrame(opposingHull, shown: true, order: 2);
             spawnRangedCrew(copy);
             steps.every(GunshipStep.watchDecks, 500.msecs);
             steps.every(GunshipStep.reinforcement, 30.seconds);
@@ -304,6 +306,8 @@ static if (isWotlk)
         {
             steps.clear();
             clearFreeze(copy);
+            copy.bossFrame(friendlyHull, shown: false);
+            copy.bossFrame(opposingHull, shown: false);
             if (copy.alive(mage))
                 copy.despawn(mage);
             mage = EntityRef.init;

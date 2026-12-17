@@ -127,6 +127,8 @@ static if (isWotlk)
         assert(dragon.values.health == dragon.values.maxHealth / 2);
         raid.castTriggered(0, holyLight, dragon.guid);
         assert(raid.ask(dreamState) == EncounterState.inProgress && !raid.doorOpen(dreamGate));
+        raid.listen();
+        assert(raid.opcodes.get(Opcode.SMSG_UPDATE_INSTANCE_ENCOUNTER_UNIT, 0), "no frame for Valithria");
         if (!mode)
         {
             dealDamage(raid.map.unitOf(raid.the(archmage)), raid.map.unitOf(dragon), dragon.values.health, Blow.spell());

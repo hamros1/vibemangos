@@ -70,6 +70,7 @@ static if (isWotlk)
             const boardingWave = horde ? 36_950u : 36_957u;
             assert(raid.runUntil(() => raid.find(boardingWave) !is null, 90.seconds),
                 "no crew boarded the friendly ship");
+            assert(raid.opcodes.get(Opcode.SMSG_UPDATE_INSTANCE_ENCOUNTER_UNIT, 0) >= 2, "no frames for the ships");
             auto boarder = raid.the(boardingWave);
             auto hull = raid.the(opposingHull);
             assert(hull.movement.transportGuid == enemy.guid);

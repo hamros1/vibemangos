@@ -137,7 +137,7 @@ private void putRewardItems(ref ByteWriter w, const(uint)[] ids, const(uint)[] c
 private void putWotlkRewardTail(ref ByteWriter w, const ref Quest quest)
 {
     w.put(quest.charTitleId);
-    w.put(0u); // talents
+    w.put(quest.rewTalents);
     w.put(0u); // arena points
     w.put(0u); // the reputation flags
     putWotlkReputations(w, quest);
@@ -281,7 +281,7 @@ static if (isWotlk)
         w.put(quest.questFlags);
         w.put(quest.charTitleId);
         w.put(0u); // the players to kill
-        w.put(0u); // talents
+        w.put(quest.rewTalents);
         w.put(0u); // arena points
         w.put(0u); // the reputation flags
         foreach (i; 0 .. questRewards)

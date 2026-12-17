@@ -340,6 +340,7 @@ final class TestCreature : CreatureHost
     void hostPhasesOf(EntityRef, uint) {}
     void hostHealthRegeneration(bool) {}
     void hostCorpseSeconds(uint) {}
+    void hostBossFrame(bool, ubyte) {}
 }
 
 /// A dungeon copy: see the module documentation.
@@ -427,6 +428,7 @@ final class TestInstance : InstanceHost
         did ~= format("faction %s %s", c.entry, faction);
         return ActionResult.ok;
     }
+    void hostBossFrame(EntityRef, bool, ubyte) {}
     ActionResult hostUnitFlags(EntityRef c, uint flags, bool set)
     {
         did ~= format("flags %s +%x -%x", c.entry, set ? flags : 0, set ? 0 : flags);

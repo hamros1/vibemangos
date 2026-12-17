@@ -53,6 +53,21 @@ float feedingFrenzy(Creature pet, UnitRef victim)
     return 1 + rankOf(pet, 53_511, 53_512) / 100.0f;
 }
 
+/// The factor on the blows of `pet` at `victim`: Feeding Frenzy's, and Brambles' "damage done by your Treants increased by
+/// $s3%".
+float strikeFactor(Creature pet, UnitRef victim)
+{
+    enum uint treant = 1964;
+    float factor = feedingFrenzy(pet, victim);
+    if (isWotlk && pet.template_.entry == treant && pet.guardianOwner && pet.map !is null)
+        if (auto druid = cast(Character) pet.map.find(pet.guardianOwner))
+            if (druid.state !is null)
+                foreach (rank; [16_836u, 16_839, 16_840])
+                    if (auto brambles = druid.state.auras.find(rank))
+                        factor *= 1 + brambles.amount[2] / 100.0f;
+    return factor;
+}
+
 /// The amounts of `pet`'s own `spell` with its talents: Improved Cower's "The movement speed penalty of your pet's Cower
 /// is reduced by $s1%".
 void petAuraValues(Creature pet, const(SpellInfo)* spell, ref int[3] values)

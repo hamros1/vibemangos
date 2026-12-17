@@ -1087,6 +1087,12 @@ final class InstanceScript : InstanceHost
         return ActionResult.ok;
     }
 
+    void hostBossFrame(EntityRef creature, bool shown, ubyte order)
+    {
+        if (auto c = creatureOf(creature))
+            c.ai.hostBossFrame(shown, order);
+    }
+
     ActionResult hostUnitFlags(EntityRef creature, uint flags, bool set)
     {
         auto c = creatureOf(creature);
