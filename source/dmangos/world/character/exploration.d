@@ -11,7 +11,8 @@
  */
 module dmangos.world.character.exploration;
 
-import dmangos.clientversion : isTbc;
+import dmangos.clientversion : isTbc, isWotlk;
+import dmangos.world.social : Contacts, FriendsResult;
 import dmangos.world.social.channel : servicesChannelName;
 import dmangos.protocol.experience : killXpGain;
 
@@ -42,15 +43,18 @@ final class Explorer
     package(dmangos.world) bool zoneUpdatePending;
     package(dmangos.world) uint pendingZone;
     private uint lastPositionCheck; // server time
+    private Contacts contacts;
 
     ///
-    this(Character me, WorldEnvironment env, WorldContext context, Groups groups, void delegate() areaSpells = null)
+    this(Character me, WorldEnvironment env, WorldContext context, Groups groups, Contacts contacts,
+        void delegate() areaSpells = null)
     {
         this.areaSpells = areaSpells;
         this.me = me;
         this.env = env;
         this.context = context;
         this.groups = groups;
+        this.contacts = contacts;
     }
 
     import dmangos.world.social.channelservice : ChannelOp;
@@ -175,6 +179,8 @@ package(dmangos.world):
         if (zone != me.state.zone)
         {
             me.state.data.zone = zone;
+            static if (isWotlk)
+                contacts.tellFriends(FriendsResult.areaChanged);
             me.battlefield.sendInitWorldStates(zone);
             me.deliver(context.weather.packetFor(zone)); // the zone's weather
             if (const zoneName = env.clientData.areaName(zone))

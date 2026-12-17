@@ -160,7 +160,8 @@ package(dmangos.world):
     @Handles(Opcode.MSG_RANDOM_ROLL, WorldState.inWorld)
     void handleRandomRoll(const ClientRandomRoll request)
     {
-        if (request.minimum <= request.maximum && request.maximum <= 10_000)
+        enum uint highestRoll = 1_000_000; // the client's own limit (baaronz/decomp `Script_RandomRoll`)
+        if (request.minimum <= request.maximum && request.maximum <= highestRoll)
             roll(request.minimum, request.maximum);
     }
 

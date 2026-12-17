@@ -44,16 +44,21 @@ struct TradeItemShown
     uint suffixFactor;    /// its random suffix's factor (`ITEM_FIELD_PROPERTY_SEED`)
 }
 
-/// `SMSG_TRADE_STATUS_EXTENDED`: one side's window (`traderSide`: the other's), its money, the spell to be cast on
-/// the slot not traded, and its slots.
-Packet tradeStatusExtended(bool traderSide, uint slots, uint money, uint spell, const(TradeItemShown)[] items)
+/**
+ * `SMSG_TRADE_STATUS_EXTENDED`: one side's window (`traderSide`: the other's), its money, the spell to be cast on the slot
+ * not traded, and its slots. `changesAsked` counts what that side's client asked to change: the client drops a view of its
+ * own side older than its last change. `offerVersion` is the number of the offer, which the other client names when
+ * it accepts (baaronz/decomp, `Packet_SMSG_TRADE_STATUS_EXTENDED` and `Trade_C_AcceptTrade`). Both start at 1.
+ */
+Packet tradeStatusExtended(bool traderSide, uint changesAsked, uint offerVersion, uint money, uint spell,
+    const(TradeItemShown)[] items)
 {
     ByteWriter w;
     w.put(ubyte(traderSide));
     static if (isTbc)
         w.put(0u); // 2.4.3: the trade's id (CMaNGOS-tbc and OregonCore `SendUpdateTrade`)
-    w.put(slots);
-    w.put(slots);
+    w.put(changesAsked);
+    w.put(offerVersion);
     w.put(money);
     w.put(spell);
     foreach (i, ref item; items)
@@ -85,6 +90,12 @@ struct ClientSetTradeItem
     ubyte tradeSlot;
     ubyte bag;
     ubyte slot;
+}
+
+/// `CMSG_ACCEPT_TRADE`
+struct ClientAcceptTrade
+{
+    uint offerVersion; /// the other side's offer as this client last saw it
 }
 
 /// `CMSG_CLEAR_TRADE_ITEM`

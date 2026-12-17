@@ -9,7 +9,7 @@
 module dmangos.world.social;
 
 import dmangos.protocol.social : ClientPlayerName;
-import dmangos.clientversion : isTbc;
+import dmangos.clientversion : isTbc, isWotlk;
 import dmangos.protocol.social : ClientAddFriend, contactList;
 
 
@@ -43,6 +43,8 @@ enum FriendsResult : ubyte
     ignoreAlready = 0x0E,
     ignoreAdded = 0x0F,
     ignoreRemoved = 0x10,
+    flagsChanged = 0x1A, /// 3.3.5a: the friend's AFK or DND (the client's `FriendList::HandleStatus`)
+    areaChanged = 0x1B,  /// 3.3.5a: where it is now
 }
 
 /// `FriendStatus`
@@ -299,6 +301,20 @@ final class Contacts
                 session.contacts.friendNews(me.state.guid, online, info);
         if (cluster.announceFriendElsewhere !is null)
             cluster.announceFriendElsewhere(me.state.guid, online, info.status, info.area, info.level, info.classId);
+    }
+
+    static if (isWotlk)
+    {
+        /// 3.3.5a: tells those on this node who have this player as a friend of its AFK or DND, or its new zone. (The
+        /// older clients have no such news: they read it as they open the list, as do those on other nodes.)
+        package(dmangos.world) void tellFriends(FriendsResult what)
+        {
+            if (me.state is null || me.state.gmTagOn)
+                return;
+            foreach (session; players.onlinePlayers)
+                if (session !is me && session.state !is null && session.contacts.befriends(me.state.guid))
+                    session.deliver(friendStatus(what, me.state.guid, friendInfoOfSelf()));
+        }
     }
 
     /// A player came online or went offline: told if it is a friend of this one.

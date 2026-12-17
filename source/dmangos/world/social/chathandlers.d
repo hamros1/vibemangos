@@ -5,8 +5,10 @@ module dmangos.world.social.chathandlers;
 
 import std.typecons : Flag, No, Yes;
 import dmangos.clientversion : isWotlk;
-import dmangos.world.character.achievements : CriteriaType;
+import dmangos.world.character.achievements : CountedOn, CriteriaType;
 import dmangos.protocol.packet : packet;
+import dmangos.world.social : Contacts, FriendsResult;
+import dmangos.world.spells.crowdcontrol : CrowdControl;
 
 final class Chat
 {
@@ -44,6 +46,8 @@ final class Chat
     private WorldEnvironment env;
     private Groups groups;
     private PlayerDirectory players;
+    private Contacts contacts;
+    private CrowdControl crowdControl;
 
     package(dmangos.world) uint floodLines;          // flood protection: chat lines counted until `floodTime`
     package(dmangos.world) long floodTime;
@@ -54,8 +58,12 @@ final class Chat
          WorldContext context,
          WorldEnvironment env,
          Groups groups,
-         PlayerDirectory players)
+         PlayerDirectory players,
+         Contacts contacts,
+         CrowdControl crowdControl)
     {
+        this.contacts = contacts;
+        this.crowdControl = crowdControl;
         this.me = me;
         this.cluster = cluster;
         this.context = context;
@@ -391,6 +399,8 @@ final class Chat
             me.state.setFlag(flag, on: true);
         }
         me.flushPlayerChanges();
+        static if (isWotlk)
+            contacts.tellFriends(FriendsResult.flagsChanged);
         if (auto group = groups.of(me.state.guid))
             group.updatePlayerOutOfRange(me, GroupUpdate.status);
     }
@@ -399,14 +409,15 @@ final class Chat
     @Handles(Opcode.CMSG_TEXT_EMOTE, WorldState.inWorld)
     void handleTextEmote(const ClientTextEmote request)
     {
-        if (me.travel.teleporting == Teleport.far)
+        if (me.travel.teleporting == Teleport.far || crowdControl.outOfControl)
             return;
         enum : uint { oneshotNone = 0, stateSleep = 12, stateSit = 13, stateKneel = 68 }
         const textEntry = env.clientData.emotesText.lookup(request.textEmote);
         if (textEntry is null)
             return;
         static if (isWotlk)
-            me.state.countAchievement(CriteriaType.doEmote, request.textEmote);
+            me.state.countAchievement(CriteriaType.doEmote, request.textEmote, 1,
+                CountedOn(me.map.unit(request.target)));
 
         // A one-shot animation, or a state that lasts until the player moves.
         const emote = textEntry.emote;

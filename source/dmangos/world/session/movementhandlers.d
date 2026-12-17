@@ -7,6 +7,7 @@ import dmangos.world.vehicles.vehicle : carryPassengers, dismissFromVehicle, eje
 import dmangos.clientversion : isTbc, isWotlk;
 import dmangos.protocol.movement : ClientMove, ClientNotActiveMover, heartbeat, movementRelay;
 import dmangos.protocol.packet : ClientGuid;
+import dmangos.world.social.tradehandlers : Trading;
 import std.typecons : Yes;
 import dmangos.protocol.unit : mountSpecialAnim;
 
@@ -48,13 +49,15 @@ final class PlayerMovement
     // The movement check: where the player was, and when.
     package(dmangos.world) Position checkpoint;
     package(dmangos.world) MonoTime checkpointTime;
+    private Trading trading;
     /// Where a root or stun found the player (NaN: none holds it): a client moving on from there is put back.
     private Position heldAt = Position(float.nan, float.nan, float.nan);
     private Position groupPositionAt; // where group members out of sight last heard the player was
 
     ///
-    this(Character me, WorldEnvironment env, Ships fleet, Groups groups)
+    this(Character me, WorldEnvironment env, Ships fleet, Groups groups, Trading trading)
     {
+        this.trading = trading;
         this.me = me;
         this.env = env;
         this.fleet = fleet;
@@ -367,6 +370,7 @@ final class PlayerMovement
                 group.updatePlayerOutOfRange(me, GroupUpdate.position);
             }
         me.explorer.afterMove();
+        trading.cancelTradeOutOfReach();
         me.surroundings.trackFall(movement, opcode);
         if (p.z < -500)
             me.surroundings.fellUnderMap();
@@ -468,7 +472,7 @@ final class PlayerMovement
 
         enum uint taxiFlight = 0x100000;
         const v = &me.state.values;
-        if (!me.state.alive || v.get!UNIT_FIELD_MOUNTDISPLAYID || (v.unitFlags & taxiFlight))
+        if (!me.state.alive || v.get!UNIT_FIELD_MOUNTDISPLAYID || (v.unitFlags & taxiFlight) || me.crowdControl.outOfControl)
             return;
         me.auras.interrupt(AuraInterrupt.animCancels);
         me.state.setStandState(cast(ubyte) request.state);
