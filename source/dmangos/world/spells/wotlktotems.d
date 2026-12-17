@@ -18,9 +18,11 @@ import dmangos.world.spells.caster : Caster;
 import dmangos.world.spells.classspells : ofFamily, SpellFamily;
 
 private enum ulong healingStream = 0x2000, earthbind = 0x1_0000_0000;
+private enum uint tidePulse = 39_610, tideMana = 39_609;
 private enum uint streamHeal = 52_042, earthgrab = 64_695, earthenPower = 59_566;
 private immutable uint[] restorativeTotems = [16_187, 16_205, 16_206], stormEarthAndFire = [51_483, 51_485, 51_486],
-    earthenPowerRanks = [51_523, 51_524];
+    earthenPowerRanks = [51_523, 51_524], glyphOfHealingStream = [55_456], glyphOfManaTide = [55_441],
+    manaTideTotem = [16_191];
 
 /// The amount of the first of `auras` whose spell is one of `ranks`, effect `i` (0: none).
 private int talentAmount(A)(const A[] auras, const uint[] ranks, size_t i)
@@ -33,6 +35,28 @@ private int talentAmount(A)(const A[] auras, const uint[] ranks, size_t i)
     return 0;
 }
 
+/// Mana Tide Totem's pulse (39610, a dummy at each of its party): "restores $16191s1% of total mana" (the totem's own
+/// aura's amount, 6), and its glyph's "additional $55441s1%", by 39609. Always one.
+private bool manaTide(ref Caster caster, ulong target)
+{
+    import dmangos.world.core.defines : Power;
+    import dmangos.world.creatures.eventai : castTriggered;
+    import dmangos.world.spells.classspells : CustomValues;
+
+    auto totem = caster.creature;
+    auto who = caster.map.unit(target);
+    const mana = caster.lore.worldData.spells.spell(tideMana), tide = caster.lore.worldData.spells.spell(manaTideTotem[0]);
+    if (mana is null || tide is null || !who || !who.fields.maxPower(Power.mana))
+        return true;
+    int percent = tide.simpleValue(0);
+    if (auto owner = caster.map.unit(totem.totemOwner))
+        if (owner.session !is null && owner.session.state !is null)
+            percent += talentAmount(owner.session.state.auras.list, glyphOfManaTide, 0);
+    totem.ai.castSpell(mana, target, castTriggered,
+        CustomValues.first(cast(int)(cast(long) who.fields.maxPower(Power.mana) * percent / 100)));
+    return true;
+}
+
 /// A totem's dummy effect `i` of `spell` at `target` for `value`: Healing Stream's heal, by its owner's Restorative
 /// Totems. Whether it was one.
 bool healingStreamTick(ref Caster caster, const(SpellInfo)* spell, ulong target, int value)
@@ -41,6 +65,8 @@ bool healingStreamTick(ref Caster caster, const(SpellInfo)* spell, ulong target,
     import dmangos.world.spells.classspells : CustomValues;
 
     auto totem = caster.creature;
+    if (isWotlk && totem !is null && totem.totemOwner && spell.id == tidePulse)
+        return manaTide(caster, target);
     if (!isWotlk || totem is null || !totem.totemOwner || !ofFamily(spell, SpellFamily.shaman, healingStream))
         return false;
     const heal = caster.lore.worldData.spells.spell(streamHeal);
@@ -49,7 +75,10 @@ bool healingStreamTick(ref Caster caster, const(SpellInfo)* spell, ulong target,
     int more;
     if (auto owner = caster.map.unit(totem.totemOwner))
         if (owner.session !is null && owner.session.state !is null)
+        {
             more = talentAmount(owner.session.state.auras.list, restorativeTotems, 1);
+            more += talentAmount(owner.session.state.auras.list, glyphOfHealingStream, 0);
+        }
     totem.ai.castSpell(heal, target, castTriggered, CustomValues.first(value * (100 + more) / 100));
     return true;
 }

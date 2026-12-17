@@ -479,10 +479,11 @@ float bonusCoefficient(const ref SpellInfo spell, size_t i, const ClientData cli
     else
         enum downrank = 1.0f;
     const penalty = spell.spellLevel > 0 && spell.spellLevel < 20 ? 1.0f - (20.0f - spell.spellLevel) * 0.0375f : 1.0f;
-    static if (isTbc && !isWotlk)
-    {
+    static if (isTbc)
         if (spell.id == 379) // Earth Shield's own aura snapshots its shaman's healing power.
             return 0;
+    static if (isTbc && !isWotlk)
+    {
         const shield = tbcShieldCoefficient(spell, i, downrank, penalty);
         if (shield > 0)
             return shield;

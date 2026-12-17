@@ -17,18 +17,26 @@
  *   based on defense). This healing effect cannot occur more often than once every $66233d": the part of the blow
  *   below 35% (all of it once below); a killing blow taken whole and the paladin healed (66235) by its share times
  *   the defense over the level's most plus 140 (TrinityCore 3.3.5's reading of "based on defense"), 66233 its
- *   wait.))
+ *   wait.)
+ * $(LI Astral Shift (51474, 51478, 51479): "When stunned, feared or silenced you shift into the Astral Plane reducing all
+ *   damage taken by $s1%"; Nerves of Steel (31130, 31131), so while stunned
+ *   or feared; Primal Tenacity (33851, 33852, 33957): "reduces all damage taken while stunned by $s2% while in
+ *   cat form"; a moonkin's (69366): as much while stunned; Spell Deflection (49145, 49495, 49497): "a chance equal to your
+ *   Parry chance of taking $s1% less damage from a direct damage spell" (here from its ticks too).)
+ * $(LI Guardian Spirit (47788): nothing of a blow but a killing one: `dmangos.world.spells.glyphs.guardianSpirit`.))
  */
 module dmangos.world.spells.percentshields;
 
 import dmangos.world.combat.unit : UnitKind, UnitRef;
+import dmangos.world.core.defines : UnitFlags;
 import dmangos.world.spells.auras : Aura;
 import dmangos.world.spells : SpellInfo;
 
 /// The kinds.
 enum PercentShield : ubyte
 {
-    none, antiMagicShell, antiMagicZone, willOfTheNecropolis, ardentDefender,
+    none, antiMagicShell, antiMagicZone, willOfTheNecropolis, ardentDefender, astralShift, nervesOfSteel, whileStunned,
+    spellDeflection, guardianSpirit,
 }
 
 /// A school absorb's kind (none: it absorbs points).
@@ -44,8 +52,20 @@ PercentShield percentShieldOf(const(SpellInfo)* spell) pure nothrow @nogc @safe
     case 50_461: return PercentShield.antiMagicZone;
     case 52_284, 52_285, 52_286: return PercentShield.willOfTheNecropolis;
     case 31_850, 31_851, 31_852: return PercentShield.ardentDefender;
+    case 51_474, 51_478, 51_479: return PercentShield.astralShift;
+    case 31_130, 31_131: return PercentShield.nervesOfSteel;
+    case 33_851, 33_852, 33_957, 69_366: return PercentShield.whileStunned;
+    case 49_145, 49_495, 49_497: return PercentShield.spellDeflection;
+    case 47_788: return PercentShield.guardianSpirit;
     default: return PercentShield.none;
     }
+}
+
+/// Whether `unit` is a druid in cat form.
+private bool inCatForm(UnitRef unit)
+{
+    enum uint catForm = 768;
+    return unit.kind == UnitKind.player && unit.session.state.auras.find(catForm) !is null;
 }
 
 /// Anti-Magic Shell's cap as it goes on: its second effect's share (`percent`) of the Death Knight's health.
@@ -69,8 +89,25 @@ uint percentShieldTake(PercentShield kind, UnitRef unit, Aura aura, size_t i, ui
     const share = aura.amount[i];
     final switch (kind)
     {
-    case PercentShield.none:
+    case PercentShield.none, PercentShield.guardianSpirit:
         return 0;
+    case PercentShield.astralShift:
+        enum shifting = UnitFlags.stunned | UnitFlags.fleeing | UnitFlags.silenced;
+        return values.unitFlags & shifting ? cast(uint)(cast(long) damage * share / 100) : 0;
+    case PercentShield.nervesOfSteel:
+        return values.unitFlags & (UnitFlags.stunned | UnitFlags.fleeing)
+            ? cast(uint)(cast(long) damage * share / 100) : 0;
+    case PercentShield.whileStunned: // (a talent in cat form only; the moonkin's passive goes with its form)
+        enum uint moonkin = 69_366;
+        return (values.unitFlags & UnitFlags.stunned) && (aura.spell.id == moonkin || inCatForm(unit))
+            ? cast(uint)(cast(long) damage * share / 100) : 0;
+    case PercentShield.spellDeflection:
+    {
+        import std.random : uniform01;
+
+        return unit.kind == UnitKind.player && uniform01(unit.map.random) * 100 < unit.session.state.chances.parry
+            ? cast(uint)(cast(long) damage * share / 100) : 0;
+    }
     case PercentShield.antiMagicShell, PercentShield.antiMagicZone:
         enum cap = 1; // (the effect whose amount holds what is left: Anti-Magic Shell's second; the zone has one)
         if (kind == PercentShield.antiMagicZone && aura.amount[cap] == 0)

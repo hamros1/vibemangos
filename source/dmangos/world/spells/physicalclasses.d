@@ -10,6 +10,7 @@ module dmangos.world.spells.physicalclasses;
 import dmangos.clientversion : isTbc, isWotlk;
 import dmangos.world.core.worldenvironment : WorldEnvironment;
 import dmangos.world.spells.procs : Procs;
+import dmangos.world.spells.glyphs : glyph, glyphsLanded;
 import dmangos.world.spells.spelllinks : linkedLandings;
 
 /// Unbridled Wrath's and Mace Specialization's ranks (warrior and rogue): their 1.12 tooltips give a flat chance on a
@@ -89,7 +90,9 @@ final class PhysicalClasses
             return false;
         const rage = cast(int) me.state.values.power(Power.rage); // (in tenths)
         const extra = rage < 300 ? rage : 300;
-        const damage = value + me.state.stats.attackPower / 5 + cast(int)(extra * spell.casting.dmgMultiplier[i]);
+        // Glyph of Execution: "deals damage as if you had $58367s1 additional rage"
+        const counted = extra + (isTbc ? glyph(me, 58_367) * 10 : 0);
+        const damage = value + me.state.stats.attackPower / 5 + cast(int)(counted * spell.casting.dmgMultiplier[i]);
         int keep;
         foreach (id; suddenDeath)
             if (auto talent = me.state.auras.find(id))
@@ -144,6 +147,7 @@ final class PhysicalClasses
     {
         if (spell.links.length)
             linkedLandings(me, spell, landed, aimedAt);
+        glyphsLanded(me, spell, landed);
         static if (!isTbc)
             if (env.settings.forever && landed.length)
             {

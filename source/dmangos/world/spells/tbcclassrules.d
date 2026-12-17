@@ -108,7 +108,7 @@ mixin template TbcClassRules()
      */
     private int envenom(ulong targetGuid, int perDose, float apPerDose)
     {
-        enum uint deadlyPoisonVisual = 5100;
+        enum uint deadlyPoisonVisual = 5100, glyphOfEnvenom = 64_199;
         auto target = me.map.unit(targetGuid);
         auto set = aurasOf(target);
         if (set is null)
@@ -125,7 +125,9 @@ mixin template TbcClassRules()
             return 0;
         const combo = me.spells.combo.spending;
         const doses = poison.stacks < combo ? poison.stacks : combo;
-        if (doses >= poison.stacks)
+        if (isWotlk && me.state.auras.find(glyphOfEnvenom) !is null) // ("no longer consumes" it)
+            {}
+        else if (doses >= poison.stacks)
             takeAuraFrom(target, poison);
         else
         {
@@ -496,25 +498,37 @@ mixin template TbcClassRules()
                 me.auras.removeAura(aura);
     }
 
+    /// Devastate on `target`: "Sunder the target's armor causing the Sunder Armor effect" (its tooltip; its first effect
+    /// none): the warrior's best Sunder Armor, after its damage counted those on.
+    private void devastated(const(SpellInfo)* spell, ulong target)
+    {
+        static immutable uint[] devastate = [20243, 30016, 30022], sunderArmor = [25225, 11597, 11596, 8380, 7405, 7386];
+        if (!devastate.canFind(spell.id) && !(isWotlk && ofFamily(spell, SpellFamily.warrior, 0x40_0000_0000)))
+            return;
+        foreach (rank; sunderArmor)
+            if (me.state.knowsSpell(rank) || rank == sunderArmor[$ - 1])
+            {
+                castCustom(rank, target);
+                return;
+            }
+    }
+
     /**
      * Dirty Deeds (override scripts 6427, 6428): "your special abilities cause 10% more damage against targets below
      * 35% health" (its first rank's tooltip; 20% its second's): its factor on an ability's blow at `victim`.
      */
     package(dmangos.world) float dirtyDeedsFactor(UnitRef victim)
     {
-        static if (!isWotlk)
-        {
-            if (!victim)
-                return 1;
-            const health = healthOf(victim);
-            if (ulong(health[0]) * 100 >= ulong(health[1]) * 35)
-                return 1;
-            foreach (aura; me.state.auras.list)
-                foreach (k; 0 .. 3)
-                    if ((aura.effects & (1 << k)) && aura.type(k) == AuraType.overrideClassScripts)
-                        if (aura.misc(k) == 6427 || aura.misc(k) == 6428)
-                            return aura.misc(k) == 6427 ? 1.1f : 1.2f;
-        }
+        if (!victim)
+            return 1;
+        const health = healthOf(victim);
+        if (ulong(health[0]) * 100 >= ulong(health[1]) * 35)
+            return 1;
+        foreach (aura; me.state.auras.list)
+            foreach (k; 0 .. 3)
+                if ((aura.effects & (1 << k)) && aura.type(k) == AuraType.overrideClassScripts)
+                    if (aura.misc(k) == 6427 || aura.misc(k) == 6428)
+                        return aura.misc(k) == 6427 ? 1.1f : 1.2f;
         return 1;
     }
 
@@ -692,6 +706,9 @@ mixin template TbcClassRules()
         foreach (aura; auras.list)
             if (aura.caster == me.state.guid && (aura.spell.id == bloodPlague || aura.spell.id == frostFever))
                 spread ~= aura.spell.id;
+        if (glyphed(me, 63_334)) // Glyph of Disease: "refreshes disease durations ... on your primary target"
+            foreach (disease; spread)
+                castCustom(disease, target.combatGuid);
         const reach = radius(*spell, 2, env.clientData);
         if (spread.length == 0 || reach <= 0)
             return true;
@@ -825,7 +842,8 @@ mixin template TbcClassRules()
             if (!victim)
                 return lavaLashFactor(spell);
             const diseases = diseasesOn(victim).length;
-            const talents = druidDamageFactor(spell, victim) * deathKnightFactor(spell, victim, diseases); // (Rend and
+            const talents = talentsAndGlyphs(me, spell, victim)
+                * druidDamageFactor(spell, victim) * deathKnightFactor(spell, victim, diseases); // (Rend and
             if (!ofFamily(spell, SpellFamily.deathKnight, bloodStrikeFlag | obliterateFlag | heartStrikeFlag)) // Tear's)
                 return lavaLashFactor(spell) * talents; // (or a shaman's Lava Lash's)
             const third = effectValue(*spell, 2, me.state.level, 0);
@@ -1074,7 +1092,8 @@ mixin template TbcClassRules()
             enum uint earthShieldHeal = 379;
             if (earthShield.canFind(aura.spell.id))
             {
-                casts ~= Procs.ProcCast(earthShieldHeal, me.state.guid, CustomValues.first(aura.amount[0]));
+                casts ~= Procs.ProcCast(earthShieldHeal, me.state.guid, CustomValues.first(aura.amount[0]
+                    * (100 + glyphOfCaster(me, aura, 63_279)) / 100));
                 return true;
             }
         }

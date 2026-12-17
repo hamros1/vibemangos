@@ -312,6 +312,10 @@ mixin template WotlkClassRules()
                 casts ~= Procs.ProcCast(wiseMana, me.state.guid,
                     CustomValues.first(cast(int)(me.state.stats.baseMana * mana.simpleValue(0) / 100)));
             return true;
+        case 56_218: // Glyph of Corruption: "a 4% chance to cause you to enter a Shadow Trance state"
+            enum uint shadowTrance = 17_941;
+            casts ~= Procs.ProcCast(shadowTrance, me.state.guid);
+            return true;
         case 24_932: // Leader of the Pack: Improved Leader of the Pack's heal, by the druid's talent
             if (i != 1 || !(hit.procEx & ProcEx.criticalHit) || env.now() < packHealReady)
                 return false;
@@ -510,6 +514,7 @@ mixin template WotlkClassRules()
     {
         if (crit)
             tidalForceSpent(spell);
+        glyphHealed(me, spell, target, amount);
         if (crit && amount && target)
         {
             sheathOfLight(target, amount);
@@ -707,7 +712,8 @@ mixin template WotlkClassRules()
             hauntDealt[victim.combatGuid] = hit.damage;
         if (ofFamily(hit.spell, SpellFamily.warlock, corruption))
             if (auto talent = me.state.auras.find(siphonLife))
-                castCustom(siphonHeal, me.state.guid, CustomValues.first(cast(int)(hit.damage * talent.amount[0] / 100)));
+                castCustom(siphonHeal, me.state.guid, CustomValues.first(cast(int)(hit.damage * talent.amount[0] / 100
+                    * (100 + glyph(me, 56_216)) / 100)));
         auto pet = me.pets.ownPet;
         if (pet is null || !pet.alive)
             return;
@@ -1936,7 +1942,7 @@ mixin template WotlkClassRules()
             improvedFaerieFire = [33_600, 33_601, 33_602], improvedInsectSwarm = [57_849, 57_850, 57_851];
         if (!isWotlk || !target)
             return 0;
-        float bonus = masterPoisoned(target);
+        float bonus = masterPoisoned(target) + critOfTalentsAndGlyphs(me, spell, target);
         if (!ofFamily(spell, SpellFamily.druid))
             return bonus;
         if (ofFamily(spell, SpellFamily.druid, ferociousBite) && bleedingOn(target))
@@ -2235,7 +2241,7 @@ mixin template WotlkClassRules()
         if (ofFamily(hit.spell, SpellFamily.deathKnight, deathCoil))
             if (auto talent = me.state.auras.find(unholyBlight))
                 castCustom(blightDamage, victim.combatGuid, CustomValues.first(cast(int)(hit.damage
-                    * talent.amount[0] / 100 / ticksOf(blightDamage))));
+                    * talent.amount[0] / 100 * (100 + glyph(me, 63_332)) / 100 / ticksOf(blightDamage))));
     }
 
     /// The amount of effect `i` of this player's rank of a talent of `ranks` (0: none).

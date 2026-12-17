@@ -284,10 +284,10 @@ final class ClassRules
     import dmangos.world.spells.tbcclassrules : TbcClassRules, isDeathPact;
 
     mixin TbcClassRules;
-
+    import dmangos.world.spells.glyphs : glyph, glyphed, glyphHeal, glyphHealed, glyphOfCaster;
     import dmangos.world.spells.warlockrules : WarlockRules;
     import dmangos.world.spells.wotlkclassrules : WotlkClassRules;
-
+    import dmangos.world.spells.wotlktalents : critOfTalentsAndGlyphs, drainedMore, talentsAndGlyphs;
     mixin WarlockRules;
     mixin WotlkClassRules;
 
@@ -725,7 +725,7 @@ final class ClassRules
                         if ((aura.effects & (1 << k)) && aura.type(k) == AuraType.overrideClassScripts
                                 && (aura.misc(k) == 4919 || aura.misc(k) == 4920))
                             factor *= 1 + aura.amount[k] / 100.0f;
-            factor *= tormentTheWeak(spell, target) * druidDamageFactor(spell, target) // (3.3.5a's: wotlkclassrules)
+            factor *= tormentTheWeak(spell, target) * talentsAndGlyphs(me, spell, target) * druidDamageFactor(spell, target) // (3.3.5a's: wotlkclassrules)
                 * deathKnightFactor(spell, target, diseasesOn(target).length);
         }
         return factor;
@@ -1292,8 +1292,14 @@ final class ClassRules
             if (spell.id == consumeMagic) // (the magic it consumes)
                 if (auto consumed = consumableMagic())
                     me.auras.removeAura(consumed);
+            enum uint crusaderStrike = 35_395;
+            if (hit.length && spell.id == crusaderStrike) // (the judgements on the target refreshed)
+                refreshJudgements(hit[0]);
+        }
+        static if (isTbc)
+        {
             // Cloak of Shadows: "Instantly removes all existing harmful spell effects" (its tooltip; its trigger, 35729,
-            // is in no 2.4.3 Spell.dbc): the rogue's harmful auras of a magic school
+            // is in no Spell.dbc): the rogue's harmful auras of a magic school
             enum uint cloakOfShadows = 31_224;
             if (spell.id == cloakOfShadows)
                 foreach (harmful; me.state.auras.list.dup)
@@ -1301,23 +1307,13 @@ final class ClassRules
                         me.auras.removeAura(harmful);
             // Hemorrhage and Mangle (Cat): "Awards 1 combo point" (their tooltips), which no effect of theirs does
             // (Mangle's names 34071, a Combo Point spell, nowhere)
-            static immutable uint[] awardingOne = [16511, 17347, 17348, 26864, 33876, 33982, 33983];
+            static immutable uint[] awardingOne = [16511u, 17347, 17348, 26864, 33876, 33982, 33983]
+                ~ (isWotlk ? [48_660u, 48_565, 48_566] : null);
             if (hit.length && awardingOne.canFind(spell.id))
                 me.spells.combo.add(hit[0], 1);
-            enum uint crusaderStrike = 35_395;
-            if (hit.length && spell.id == crusaderStrike) // (the judgements on the target refreshed)
-                refreshJudgements(hit[0]);
             petBrought(spell, me.pets.ownPet); // (the Shadowfiend's attack)
-            // Devastate: "Sunder the target's armor causing the Sunder Armor effect" (its tooltip; its first effect
-            // none): the warrior's best Sunder Armor, after its damage counted those on.
-            static immutable uint[] devastate = [20243, 30016, 30022], sunderArmor = [25225, 11597, 11596, 8380, 7405, 7386];
-            if (hit.length && devastate.canFind(spell.id))
-                foreach (rank; sunderArmor)
-                    if (me.state.knowsSpell(rank) || rank == sunderArmor[$ - 1])
-                    {
-                        castCustom(rank, hit[0]);
-                        break;
-                    }
+            if (hit.length)
+                devastated(spell, hit[0]);
         }
         if (hit.length)
         {
@@ -1673,7 +1669,7 @@ final class ClassRules
     {
         import dmangos.world.spells.casting : castTime, duration;
 
-        enum uint swiftmend = 18562, healingWay = 29203;
+        enum uint swiftmend = 18562, glyphOfSwiftmend = 54_824, healingWay = 29203;
         auto set = aurasOf(target);
         if (set is null)
             return value;
@@ -1692,7 +1688,8 @@ final class ClassRules
             const consumed = ofFamily(shortest.spell, SpellFamily.druid, 0x40) ? 18_000 : 12_000;
             const ticks = period ? consumed / period : 0;
             value += shortest.amount[i] * ticks;
-            takeAuraFrom(target, shortest);
+            if (!me.state.auras.find(glyphOfSwiftmend))
+                takeAuraFrom(target, shortest);
             return value;
         }
         if (spell.hasEffect(imported!"dmangos.world.spells.ids".SpellEffect.heal))
@@ -1717,8 +1714,7 @@ final class ClassRules
             else if (aura.spell.id == healingWay && ofFamily(spell, SpellFamily.shaman, 0x40)) // by its stacks (3 at most)
                 value = value * (aura.amount[0] * cast(int) aura.stacks + 100) / 100;
         }
-        value = nourished(spell, target, testOfFaith(target, value)); // (3.3.5a's: wotlkclassrules)
-        return value;
+        return glyphHeal(me, spell, target, nourished(spell, target, testOfFaith(target, value))); // (3.3.5a's)
     }
 
     /**

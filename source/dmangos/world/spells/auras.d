@@ -330,6 +330,7 @@ final class Aura
     ubyte slot = noSlot;
     int duration;             /// milliseconds left; -1: until cancelled
     int maxDuration;
+    int lengthened, lengthenedTo; /// 3.3.5a: what glyphs added to it, and its `maxDuration` then (`spells.glyphs`)
     bool positive;
     bool passive;
     uint stacks = 1;

@@ -87,9 +87,10 @@ AuraCast auraCast(ref Caster caster, const(SpellInfo)* spell, ubyte effects)
             if (done > 0)
                 a.values[j] += cast(int)(done * caster.coefficient(spell, j));
         }
-    static if (isTbc && !isWotlk)
-        if (isAuraEffect(spell, 0, effects) && (spell.id == 974 || spell.id == 32593 || spell.id == 32594))
-            a.values[0] += cast(int)(caster.healingPower() * caster.coefficient(spell, 0));
+    static if (isTbc) // Earth Shield: its heals by its shaman's healing power (3.3.5a's share: TrinityCore's of 379)
+        if (isAuraEffect(spell, 0, effects) && (spell.id == 974 || spell.id == 32593 || spell.id == 32594
+                || isWotlk && (spell.id == 49_283 || spell.id == 49_284)))
+            a.values[0] += cast(int)(caster.healingPower() * (isWotlk ? 0.4762f : caster.coefficient(spell, 0)));
     // A priest's or paladin's absorb uses healing power. A mage's or warlock's uses the spell's school.
     static if (isTbc)
         foreach (j; 0 .. 3)

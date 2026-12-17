@@ -114,8 +114,9 @@ mixin template WarlockRules()
                     each = aura.spell.simpleValue(0);
                     most = aura.amount[k];
                 }
+        const embraced = drainedMore(me, spell); // (Death's Embrace, 3.3.5a's)
         if (!each)
-            return 1;
+            return embraced;
         int afflictions;
         if (auto set = aurasOf(victim))
             foreach (aura; set.list)
@@ -123,7 +124,7 @@ mixin template WarlockRules()
                         && aura.spell.casting.spellFamilyName == SpellFamily.warlock)
                     ++afflictions;
         const percent = afflictions * each < most ? afflictions * each : most;
-        return 1 + percent / 100.0f;
+        return embraced * (1 + percent / 100.0f);
     }
 
     /**

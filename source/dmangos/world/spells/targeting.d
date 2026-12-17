@@ -279,7 +279,7 @@ final class SpellTargeting
                         if (within(member.state.position) && takes(slot.guid))
                             found ~= slot.guid;
         }
-        return isWildGrowth(spell) ? wildGrowthTargets(spell, found, targets.unit) : found;
+        return neediest(spell, found, targets.unit, mostHelped(spell));
     }
 
     /// 3.3.5a's Wild Growth (the druid family's second word's 0x400_0000): "Heals up to $s3 friendly party or raid
@@ -291,20 +291,42 @@ final class SpellTargeting
         return isWotlk && spell.casting.spellFamilyName == druid && (spell.casting.spellFamilyFlags & wildGrowth);
     }
 
-    /// Of Wild Growth's `found`, at most $s3: its `target`, then the lowest shares of health (TrinityCore's script
-    /// picks so too; the tooltip says only "up to").
-    private ulong[] wildGrowthTargets(const(SpellInfo)* spell, ulong[] found, ulong target)
+    /// How many friends 3.3.5a's `spell` helps at most (its tooltip; 0: as many as it reaches): Wild Growth $s3 (and its
+    /// glyph's); Circle of Healing five, six with its glyph; Divine Hymn (64844) and Hymn of Hope (64904) three.
+    private uint mostHelped(const(SpellInfo)* spell)
+    {
+        import dmangos.world.spells.classspells : ofFamily, SpellFamily;
+        import dmangos.world.spells.glyphs : glyph;
+
+        enum uint divineHymn = 64_844, hymnOfHope = 64_904;
+        if (!isWotlk)
+            return 0;
+        if (isWildGrowth(spell))
+            return spell.simpleValue(2) + (me.state.auras.find(62_970) !is null);
+        if (ofFamily(spell, SpellFamily.priest, 0x1000_0000)) // (Circle of Healing)
+            return 5 + glyph(me, 55_675);
+        return spell.id == divineHymn || spell.id == hymnOfHope ? 3 : 0;
+    }
+
+    /// Of `found`, the `most` (0: all) that need `spell` most: its `target`, then the lowest shares of health (of mana for Hymn
+    /// of Hope's "low mana friendly party or raid targets"). (TrinityCore's scripts pick so too.)
+    private ulong[] neediest(const(SpellInfo)* spell, ulong[] found, ulong target, uint most)
     {
         import std.algorithm.sorting : sort;
 
-        const most = spell.simpleValue(2);
-        if (most <= 0 || found.length <= most)
+        import dmangos.world.core.defines : Power;
+
+        enum uint hymnOfHope = 64_904;
+        if (!most || found.length <= most)
             return found;
         float share(ulong guid)
         {
             if (guid == target)
                 return -1;
             auto unit = me.map.unit(guid);
+            if (spell.id == hymnOfHope)
+                return unit && unit.fields.maxPower(Power.mana)
+                    ? float(unit.fields.power(Power.mana)) / unit.fields.maxPower(Power.mana) : 2;
             return unit && unit.fields.maxHealth ? float(unit.fields.health) / unit.fields.maxHealth : 2;
         }
         found.sort!((a, b) => share(a) < share(b));

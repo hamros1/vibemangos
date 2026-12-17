@@ -37,6 +37,7 @@ import dmangos.world.spells.auraapplication : leechTick, manaLeechTick, remoteLe
 import dmangos.world.spells.diminishing : DiminishingReturns;
 import dmangos.world.spells : SpellInfo;
 import dmangos.world.spells.procs : ProcHit;
+import dmangos.world.spells.glyphs : glyphTick, guardianSpirit;
 import dmangos.world.spells.spelllinks : linkedAuras, linkedEnds;
 
 /// Whether `spell` has an area aura for the whole raid (3.3.5a's `SPELL_EFFECT_APPLY_AREA_AURA_RAID`).
@@ -463,13 +464,13 @@ package(dmangos.world):
     {
         if (me.state is null || damage == 0)
             return 0;
-        static if (isTbc && !isWotlk)
+        static if (isTbc)
             damage = me.classRules.cheatDeathProtection(damage);
         const absorbed = me.unit.absorbShields(school, damage, attacker); // (`attacker`: Reflective Shield's)
         me.effects.splitDamage(school, damage); // Blessing of Sacrifice: a share to its paladin
         me.petAuras.splitDamagePct(school, damage); // Soul Link: a share to the demon (`dmangos.world.creatures.petauras`)
-        static if (isTbc && !isWotlk)
-            damage = me.classRules.cheatDeath(damage);
+        static if (isTbc)
+            damage = me.classRules.cheatDeath(guardianSpirit(me, damage));
         if (absorbed)
             me.flushPlayerChanges();
         return absorbed;
@@ -1837,7 +1838,7 @@ package(dmangos.world):
             revitalized(aura); // (3.3.5a's)
             if (auto healer = isWotlk ? cast(Character) me.map.find(aura.caster) : null) // Test of Faith
                 if (healer.state !is null)
-                    healed = cast(uint) healer.classRules.testOfFaith(me.unit, cast(int) healed);
+                    healed = cast(uint) glyphTick(healer, aura.spell, me.unit, cast(int) healed);
             healingAbsorbed = me.unit.absorbHealing(aura.spell.casting.school, healed);
             break;
         case AuraType.modRegen:
