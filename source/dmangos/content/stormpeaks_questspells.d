@@ -162,4 +162,20 @@ static if (isWotlk)
                 spell.say(e.caster, spell.spellId == playerScout ? noTraceOfThem : yourJournal);
         }
     }
+
+    /// Unstable Explosive Detonation: a U.D.E.D. kept too long goes off in its bearer's bags, and is gone.
+    @spell("spell_wrath_unstable_explosive_detonation") @spellIds(54_892)
+    struct UnstableExplosiveDetonation
+    {
+        void on(ref SpellContext spell, const ref EffectHit e)
+        {
+            enum uint explosiveDevice = 40_686, fireDamage = 2701; // (the first effect's, which harms no caster)
+
+            spell.consume();
+            if (!e.caster.isPlayer)
+                return;
+            spell.takeItem(e.caster, explosiveDevice);
+            spell.damage(e.caster, fireDamage);
+        }
+    }
 }
