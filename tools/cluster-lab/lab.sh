@@ -33,6 +33,9 @@ exists() { docker container inspect "$1" >/dev/null 2>&1; }
 in_db() { docker exec -i lab-db mariadb -uroot "$@"; }
 
 build() {
+    local free # (the optimized world server takes about 20 GB to compile: short of that it freezes the computer)
+    free=$(awk '/^MemAvailable/ {print int($2 / 1048576)}' /proc/meminfo)
+    [ "$free" -ge 24 ] || die "compiling takes about 20 GB of memory and $free GB are free: lab.sh down, or close something"
     mkdir -p "$lab/bin"
     docker build -q -t "$image" "$repo/tools/cluster-lab" >/dev/null
     . "$repo/tools/harness/common.sh"
@@ -116,7 +119,7 @@ machine() {
     if exists "lab-$name"; then docker start "lab-$name" >/dev/null; else
         docker run -d --init --name "lab-$name" --hostname "$name" --network "$net" --ip "$ip" --cap-add NET_ADMIN \
             --user "$(id -u):$(id -g)" -v "$lab/bin:/server:ro" -v "$data:/data:ro" -v "$state:/state" -v /etc/localtime:/etc/localtime:ro -w /state \
-            --stop-timeout 60 "$image" "$@" >/dev/null
+            --stop-timeout 60 --memory 3g --memory-swap 3g "$image" "$@" >/dev/null
     fi
 }
 start_node() { machine "node$1" "$(node_ip "$1")" "$lab/node$1" /server/worldserver -c /state/worldserver.json; }

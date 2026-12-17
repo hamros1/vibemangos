@@ -181,7 +181,7 @@ world servers that elect their coordinator, a login server and a database, each 
 address on a private network. It shares one processor and one disk, so it shows how the cluster behaves, not how fast
 several machines are.
 
-It needs Docker, the 3.3.5a client data and a database server to copy from (the test harness's by default; the
+It needs Docker, about 5 GB of memory while it runs (and about 20 GB free for `build`), the 3.3.5a client data and a database server to copy from (the test harness's by default; the
 script's heading names the settings). The copies are the lab's own: nothing done in the lab reaches the originals.
 
 ```sh
