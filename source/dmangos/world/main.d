@@ -312,7 +312,7 @@ private int run(WorldConfig config, string configPath, Battlegroup pool = null, 
     context.writer = writer;
     context.configPath = configPath;
     // Every node serves clients (docs/CLUSTER.md); only a standalone server or a cluster's coordinator speaks
-    // for the realm: its row in the realm list, and marking everyone offline at start.
+    // for the realm: its row in the realm list.
     bool speaksForRealm = !config.cluster.enabled || config.cluster.isCoordinator; // the standby may take it over
     ClusterNode cluster;
     bool ownsRealm()
@@ -321,8 +321,11 @@ private int run(WorldConfig config, string configPath, Battlegroup pool = null, 
             && (sharedLease is null || !sharedLease.fenced);
     }
     context.keepsHonorWeek = speaksForRealm; // the honor week is reckoned once, by the realm's speaker
-    if (speaksForRealm)
-        context.database.markAllOffline(config.realmId); // nobody is online after a restart
+    // Nobody is online after a restart: here, or (a cluster's other nodes may have players) of those this node played.
+    if (config.cluster.enabled)
+        context.database.markOfflineOf(writeStream, config.realmId);
+    else
+        context.database.markAllOffline(config.realmId);
     if (config.cluster.enabled && config.cluster.clientAddress.length == 0)
         config.cluster.clientAddress = "127.0.0.1:" ~ to!string(config.port);
     info!"next ids: character %s, item %s, mail %s"(context.next.character, context.next.item, context.next.mail);

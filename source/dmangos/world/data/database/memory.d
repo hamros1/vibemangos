@@ -807,6 +807,16 @@ final class MemoryWorldDatabase : WorldDatabase, WriteLedger
         online = null;
     }
 
+    void markOfflineOf(uint stream, uint realmId)
+    {
+        foreach (guid; online.keys)
+        {
+            const owner = characterOwners.get(guid, realmId << 16);
+            if (owner == stream || owner == realmId << 16)
+                online.remove(guid);
+        }
+    }
+
     void saveProgress(const ref CharacterProgress progress)
     {
         progressSaves ~= progress;

@@ -938,6 +938,12 @@ interface WorldDatabase
     /// At start-up: marks every character and account of this realm as offline.
     @Queued void markAllOffline(uint realmId);
 
+    /**
+     * ditto, for a cluster's node, as others may have players on already: those this node, writing as `stream`, played
+     * last (`claimCharacter`), or the server alone before the realm was a cluster (stream `realmId << 16`).
+     */
+    @Queued void markOfflineOf(uint stream, uint realmId);
+
     /// Saves where a character is and what changed while it played.
     @Queued @OwnedBy("progress.guid") @Replaces void saveProgress(const ref CharacterProgress progress);
 

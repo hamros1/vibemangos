@@ -1443,6 +1443,20 @@ unittest
     assert(db.findAccount("PLAYER").get.muteTime == 5);
 }
 
+// A cluster node that starts again leaves the players of the other nodes online (`markOfflineOf`).
+unittest
+{
+    enum uint realm = 4, first = realm << 16 | 1, second = realm << 16 | 2;
+    auto db = newDatabase();
+    foreach (guid; 1 .. 5)
+        db.setOnline(guid, 1, true, realm);
+    db.claimCharacter(1, first);
+    db.claimCharacter(2, second);
+    db.claimCharacter(3, realm << 16); // played before the realm was a cluster; 4 by no known node
+    db.markOfflineOf(first, realm);
+    assert(db.online.keys == [2]);
+}
+
 // A write reached after the lease lapsed is dropped.
 unittest
 {
