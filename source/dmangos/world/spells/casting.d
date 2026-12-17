@@ -69,6 +69,7 @@ enum SpellCastResult : ubyte
     targetNotDead = isWotlk ? 0x77 : isTbc ? 0x72 : 0x6E,
     targetNotLooted = isWotlk ? 0x79 : isTbc ? 0x74 : 0x70,
     targetNoPockets = isWotlk ? 0x7B : isTbc ? 0x76 : 0x72,
+    targetNoWeapons = isWotlk ? 0x7C : isTbc ? 0x77 : 0x73, /// "Target has no weapons equipped"
     targetUnskinnable = isWotlk ? 0x7E : isTbc ? 0x78 : 0x74,
     highLevel = isWotlk ? 0x24 : isTbc ? 0x22 : 0x20,
     interrupted = isWotlk ? 0x28 : isTbc ? 0x25 : 0x23,
@@ -97,6 +98,7 @@ enum SpellCastResult : ubyte
     totemCategory = isWotlk ? 0x82 : isTbc ? 0x7C : 0x78,
     cantBeDisenchanted = isWotlk ? 0x0E : isTbc ? 0x0D : 0x0C,
     /// 2.4.3's (CMaNGOS-tbc `SpellDefines.h`; TrinityCore 3.3.5's for 3.3.5a); 1.12 has none: its nearest
+    cantBeMilled = isWotlk ? 0x10 : 0x0C, /// 3.3.5a
     cantBeProspected = isWotlk ? 0x11 : isTbc ? 0x0F : 0x0C,
     needMoreItems = isWotlk ? 0x37 : isTbc ? 0x89 : 0x0C, /// ditto
     /// "You can only use this on an object you own" (CMaNGOS's per version; TrinityCore 3.3.5's)
@@ -666,7 +668,8 @@ int powerCost(const ref SpellInfo spell, uint level, uint createMana, uint creat
 /**
  * The chance a magic spell misses: 4%, and the level difference (1% a level up to
  * two above; then 11% a level against creatures, 7% against players), 1% at least (`bounded`; else not yet: the
- * caster's hit comes off first).
+ * caster's hit comes off first). Against a player it stops at 77%: 93 of 121 resisted from level 1 to 60 (measured
+ * in Classic, vmangos 077294b; creatures were not measured).
  */
 float spellMissChance(uint casterLevel, uint victimLevel, bool victimIsPlayer, bool bounded = true) pure nothrow @nogc @safe
 {
@@ -676,6 +679,8 @@ float spellMissChance(uint casterLevel, uint victimLevel, bool victimIsPlayer, b
         chance += 2 + (difference - 2) * (victimIsPlayer ? 7 : 11);
     else
         chance += difference;
+    if (victimIsPlayer && chance > 77)
+        chance = 77;
     if (!bounded)
         return chance;
     if (chance < 1)
@@ -688,6 +693,7 @@ unittest
     assert(spellMissChance(10, 10, false) == 4 && spellMissChance(10, 12, false) == 6);
     assert(spellMissChance(10, 13, false) == 17 && spellMissChance(10, 13, true) == 13);
     assert(spellMissChance(20, 10, false) == 1, "never below 1%");
+    assert(spellMissChance(1, 60, true) == 77 && spellMissChance(1, 60, false) == 100);
 
     SpellInfo fireball;
     fireball.basePoints[0] = 13;
@@ -938,11 +944,15 @@ SpellMissInfo rollSpellHit(Rng)(const Fighter caster, const Fighter victim, cons
     if ((spell.casting.attributesEx3 & spellAttrEx3AlwaysHit) || spell.casting.dmgClass == DamageClass.none)
         return SpellMissInfo.none;
     const roll = uniform01(rng) * 100;
-    if (spell.casting.dmgClass == DamageClass.melee || spell.casting.dmgClass == DamageClass.ranged)
+    // A wand's shot, a magic spell before 3.3.5a, is a ranged attack all the same: missed by the skill with wands, never
+    // resisted whole (its attribute, `SPELL_ATTR_EX3_NORMAL_RANGED_ATTACK`).
+    enum uint wandShot = 0x0040_0000;
+    const wand = !isWotlk && (spell.casting.attributesEx3 & wandShot) != 0;
+    if (spell.casting.dmgClass == DamageClass.melee || spell.casting.dmgClass == DamageClass.ranged || wand)
     {
         import dmangos.world.combat : Fighter, levelFor;
 
-        const type = spell.casting.dmgClass == DamageClass.ranged ? AttackType.ranged : AttackType.mainHand;
+        const type = spell.casting.dmgClass == DamageClass.ranged || wand ? AttackType.ranged : AttackType.mainHand;
         // An ability that is no weapon's (Blind: ranged, but not from the ranged slot) is rolled at the most skill
         // the caster's level allows, not at a weapon's it may not hold (CMaNGOS's `IsSpellUseWeaponSkill`).
         Fighter attacker = caster;

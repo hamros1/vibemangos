@@ -4,7 +4,7 @@
  */
 module dmangos.protocol.combat;
 
-import std.typecons : Flag, Nullable, Yes;
+import std.typecons : Flag, No, Nullable, Yes;
 import dmangos.serialization;
 import dmangos.bytes;
 import dmangos.protocol.packet : Packet;
@@ -219,7 +219,8 @@ Packet dispelFailed(ulong caster, ulong target, uint dispelling, const(uint)[] s
 
 /// `SMSG_SPELLDISPELLOG`: `caster` dispelled `spells`' auras from `target` (2.4.3's names the dispelling spell, and
 /// whether each was dispelled (0) or cleansed: CMaNGOS-tbc and OregonCore `EffectDispel`).
-Packet dispelLog(ulong target, ulong caster, const(uint)[] spells, uint dispelling = 0)
+Packet dispelLog(ulong target, ulong caster, const(uint)[] spells, uint dispelling = 0,
+    Flag!"cleansed" cleansed = No.cleansed)
 {
     ByteWriter w;
     w.putPackedGuid(target);
@@ -234,9 +235,24 @@ Packet dispelLog(ulong target, ulong caster, const(uint)[] spells, uint dispelli
     {
         w.put(spell);
         static if (isTbc)
-            w.put(ubyte(0));
+            w.put(ubyte(cleansed ? 1 : 0));
     }
     return Packet(Opcode.SMSG_SPELLDISPELLOG, w.data);
+}
+
+/// 3.3.5a's `SMSG_SPELLBREAKLOG`: `attacker`'s `by` (0: a swing) broke the harmful `spells` on `target` (the client's
+/// `CombatLog::HandleSpellRemoveLog`, which adds SPELL_AURA_BROKEN or SPELL_AURA_BROKEN_SPELL).
+static if (isWotlk)
+Packet breakLog(ulong target, ulong attacker, const(uint)[] spells, uint by)
+{
+    return Packet(Opcode.SMSG_SPELLBREAKLOG, dispelLog(target, attacker, spells, by, Yes.cleansed).body_);
+}
+
+static if (isWotlk)
+unittest
+{
+    assert(breakLog(5, 7, [118], 133).body_ == [1, 5, 1, 7, 133, 0, 0, 0, 0, 1, 0, 0, 0, 118, 0, 0, 0, 1]);
+    assert(dispelLog(5, 7, [118], 527).body_[$ - 1] == 0);
 }
 
 /**

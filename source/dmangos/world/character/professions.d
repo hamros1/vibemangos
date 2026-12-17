@@ -258,7 +258,12 @@ final class Professions
     }
 
     /// The enchanting and jewelcrafting skills (`SkillLine.dbc`).
-    private enum uint skillEnchanting = 333, skillJewelcrafting = 755;
+    private enum uint skillEnchanting = 333, skillJewelcrafting = 755, skillInscription = 773;
+
+    /// The item the last cast refused with `needMoreItems` has too few of: the refusal names it and how many it takes.
+    package(dmangos.world) uint tooFew;
+    /// So many ores or herbs a prospecting or milling takes.
+    package(dmangos.world) enum uint pileUsed = 5;
 
     /**
      * Whether a spell may work on the item aimed at (`targets.item`): disenchanting, prospecting, or picking its lock.
@@ -296,14 +301,16 @@ final class Professions
             {
                 // An ore that may be prospected, five of it, its `RequiredSkillRank` in jewelcrafting (CMaNGOS-tbc
                 // `CheckItems`)
-                enum uint itemFlagProspectable = 0x40000, oreUsed = 5;
-                const item = me.trading.itemByGuid(targets.item);
-                if (item is null || !(item.proto.flags & itemFlagProspectable))
-                    return SpellCastResult.cantBeProspected;
-                if (item.count < oreUsed)
-                    return SpellCastResult.needMoreItems;
-                if (me.state.skillValue(skillJewelcrafting)[0] < item.proto.requiredSkillRank)
-                    return SpellCastResult.lowCastLevel;
+                if (const refused = checkPile(targets.item, 0x40000, SpellCastResult.cantBeProspected, skillJewelcrafting))
+                    return refused;
+                break;
+            }
+            case SpellEffect.milling:
+            {
+                // 3.3.5a: a herb that may be milled, likewise, its skill rank in inscription (TrinityCore 3.3.5
+                // `Spell::CheckItems`; the client's `SPELL_FAILED_CANT_BE_MILLED`)
+                if (const refused = checkPile(targets.item, 0x2000_0000, SpellCastResult.cantBeMilled, skillInscription))
+                    return refused;
                 break;
             }
             case SpellEffect.openLock, SpellEffect.openLockItem:
@@ -330,6 +337,22 @@ final class Professions
                 break;
             }
         return SpellCastResult.ok;
+    }
+
+    /// Whether the pile `guid` may be prospected or milled: `flag` among its item's, enough of it, and its
+    /// `RequiredSkillRank` in `skill`.
+    private SpellCastResult checkPile(ulong guid, uint flag, SpellCastResult unfit, uint skill)
+    {
+        const item = me.trading.itemByGuid(guid);
+        if (item is null || !(item.proto.flags & flag))
+            return unfit;
+        if (item.count < pileUsed)
+        {
+            tooFew = item.entry;
+            return SpellCastResult.needMoreItems;
+        }
+        return me.state.skillValue(skill)[0] < item.proto.requiredSkillRank ? SpellCastResult.lowCastLevel
+            : SpellCastResult.ok;
     }
 
     /// `SPELL_EFFECT_DISENCHANT` on the player's item `itemGuid`: see the module documentation.
