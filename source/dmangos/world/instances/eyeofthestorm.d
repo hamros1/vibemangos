@@ -342,6 +342,19 @@ final class EyeRules : BattlegroundRules
         return shown;
     }
 
+    override uint scoreOf(Battleground copy, ubyte side)
+    {
+        return copy.worldStates.get(resourceStates[side], 0);
+    }
+
+    static if (isWotlk)
+        override bool achievementHolds(Battleground copy, uint criterion, ulong player)
+        {
+            // "Eye of the Storm Domination" and "Storm Glory": all four towers.
+            const m = player in copy.members;
+            return m !is null && (criterion == 1239 || criterion == 3693) && heldBy(cast(ubyte) m.team) == owner.length;
+        }
+
 private:
     uint heldBy(ubyte side) const
     {

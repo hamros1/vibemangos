@@ -19,6 +19,7 @@ module dmangos.world.instances.isleofconquest;
 import core.time : Duration, minutes, seconds;
 import std.typecons : No, Yes;
 
+import dmangos.clientversion : isWotlk;
 import dmangos.world.core.map : MapObject;
 import dmangos.world.creatures.creature : Creature;
 import dmangos.world.instances.battleground;
@@ -249,6 +250,23 @@ final class IsleRules : BattlegroundRules
         parachutes(copy);
         sweep(copy, elapsed);
     }
+
+    static if (isWotlk)
+        override bool achievementHolds(Battleground copy, uint criterion, ulong player)
+        {
+            const m = player in copy.members;
+            if (m is null)
+                return false;
+            const side = cast(ubyte) m.team;
+            if (criterion == 12_060 || criterion == 12_061) // "Resource Glut"
+                return holds(Node.refinery, side) && holds(Node.quarry, side);
+            if (criterion < 12_062 || criterion > 12_065) // "Mine"
+                return false;
+            foreach (ubyte n; Node.refinery .. Node.allianceKeep)
+                if (!holds(n, side))
+                    return false;
+            return true;
+        }
 
     override void playerKilled(Battleground copy, ulong victim, ulong killer)
     {

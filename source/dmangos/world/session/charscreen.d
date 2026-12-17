@@ -693,6 +693,8 @@ mixin template CharacterLogin()
             achievements.load();
             state.achievementCounted = &achievements.counted;
             state.achievementMarked = &achievements.marked;
+            state.achievementProduced = &achievements.produced;
+            state.achievementDaily = &achievements.dailyDone;
             {
                 import dmangos.protocol.achievement : allAchievementData, CriterionProgress, EarnedAchievement;
 

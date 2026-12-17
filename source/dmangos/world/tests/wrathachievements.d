@@ -79,3 +79,75 @@ unittest
     party.run(1.seconds);
     assert(mine.has(twentyFive), "the kinds were not added up");
 }
+
+/// The longest fall counts, not their sum; bank slots, daily quests and a battleground's objectives count.
+unittest
+{
+    if (!haveRealData())
+        return;
+    enum uint fell = 964, deposit = 546, fiveDailies = 973, defender = 200, flagReturned = 44;
+    auto party = openPlain();
+    auto mine = party.heroes[0].session.character.achievements;
+    auto hero = party.hero;
+    hero.countAchievement(CriteriaType.surviveFall, 0, 4000);
+    hero.countAchievement(CriteriaType.surviveFall, 0, 4000);
+    assert(!mine.has(fell), "two falls added up");
+    hero.countAchievement(CriteriaType.surviveFall, 0, 6500);
+    assert(mine.has(fell));
+    hero.inventory.bankBagSlots = 7;
+    party.run(6.seconds);
+    assert(mine.has(deposit));
+    foreach (_; 0 .. 5)
+        hero.achievementDaily();
+    assert(mine.has(fiveDailies) && !mine.has(31), "five in a day are not five days");
+    hero.countAchievement(CriteriaType.battlegroundObjective, flagReturned, 50);
+    assert(mine.has(defender));
+}
+
+/// "Quick Cap": the time runs from the flag taken up, not from the capture itself.
+unittest
+{
+    if (!haveRealData())
+        return;
+    enum uint quickCap = 202, warsongFlagTaken = 61_266, flagCaptured = 42;
+    auto party = openPlain();
+    auto mine = party.heroes[0].session.character.achievements;
+    party.hero.countAchievement(CriteriaType.battlegroundObjective, flagCaptured);
+    assert(!mine.has(quickCap), "captured without its time");
+    party.hero.markAchievement(AchievementMark.landed, warsongFlagTaken);
+    party.run(80.seconds);
+    party.hero.countAchievement(CriteriaType.battlegroundObjective, flagCaptured);
+    assert(!mine.has(quickCap), "captured too late");
+    party.hero.markAchievement(AchievementMark.landed, warsongFlagTaken);
+    party.run(60.seconds);
+    party.hero.countAchievement(CriteriaType.battlegroundObjective, flagCaptured);
+    assert(mine.has(quickCap));
+}
+
+/// Luck of the Draw for who queued for a random dungeon, in it only; the strangers of its group are counted.
+unittest
+{
+    import dmangos.world.social.dungeonfinder : luckOfTheDraw, spellLuckOfTheDraw;
+
+    if (!haveRealData())
+        return;
+    enum uint utgardeKeep = 574, utgardeHeroic = 242 | 5 << 24, randomHeroic = 262;
+    auto party = new Scene(utgardeKeep, Position(153.8, -86.5, 12.6), 2, classPaladin, 80);
+    auto context = party.w.context;
+    auto hero = party.hero;
+    const friend = party.heroes[1].session.character.state.guid;
+    auto group = context.groups.newGroup();
+    assert(group.addLeaderInvite(hero.guid, hero.name));
+    group.create();
+    group.addMember(friend, "Herob");
+    group.formedForDungeon(utgardeHeroic, [hero.guid: ubyte(2), friend: ubyte(8)], [hero.guid: randomHeroic]);
+    foreach (member; party.heroes)
+        luckOfTheDraw(member.session.character, group, context.clientData, context.worldData);
+    assert(hero.auras.find(spellLuckOfTheDraw) !is null);
+    assert(party.heroes[1].session.character.state.auras.find(spellLuckOfTheDraw) is null, "it chose its dungeon");
+    assert(group.strangersTo(hero.guid) == 1);
+    group.queuedIn = [hero.guid: 4, friend: 4];
+    assert(group.strangersTo(hero.guid) == 0, "queued together");
+    luckOfTheDraw(party.heroes[0].session.character, null, context.clientData, context.worldData);
+    assert(hero.auras.find(spellLuckOfTheDraw) is null, "kept outside its dungeon");
+}

@@ -650,6 +650,7 @@ final class ObjectUse
             me.state.data.playerBytes = newBytes;
             env.worldDatabase.saveAppearance(p.data.guid, newBytes, newBytes2);
             me.deliver(barberShopResult(resultBought));
+            me.state.countAchievement(CriteriaType.visitBarber, 0);
             me.state.values.setByte!UNIT_FIELD_BYTES_1(0, standStateStand);
             me.deliver(packet(ServerStandStateUpdate(standStateStand)));
             barberChair = 0;

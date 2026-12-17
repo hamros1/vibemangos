@@ -682,6 +682,9 @@ package(dmangos.world):
         me.pvp.pvpArrived();
         me.battlefield.battlegroundArrived();
         raidArrived();
+        static if (isWotlk)
+            imported!"dmangos.world.social.dungeonfinder".luckOfTheDraw(me, groups.of(me.state.guid), env.clientData,
+                env.worldData);
         if (auto group = groups.of(me.state.guid))
             group.updatePlayerOutOfRange(me, GroupUpdate.full);
     }

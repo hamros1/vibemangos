@@ -572,6 +572,10 @@ private:
         }
         if (kept.difficulty != row.difficulty)
             kept.setDifficulty(cast(ubyte) row.difficulty);
+        foreach (ref t; tickets)
+            if (!t.backfill)
+                foreach (ref m; t.members)
+                    kept.queuedIn[m.guid] = t.id;
         kept.formedForDungeon(row.slot, roles, randoms);
         return kept;
     }

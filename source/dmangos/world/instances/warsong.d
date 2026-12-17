@@ -15,6 +15,7 @@
  */
 module dmangos.world.instances.warsong;
 
+import dmangos.world.instances.battlefeats;
 import std.typecons : Flag, No, Yes;
 
 import core.time : Duration, minutes, seconds;
@@ -224,6 +225,20 @@ final class WarsongRules : BattlegroundRules
         return false;
     }
 
+    override uint scoreOf(Battleground copy, ubyte side)
+    {
+        return copy.worldStates.get(captureStates[side], 0);
+    }
+
+    static if (isWotlk)
+        override bool achievementHolds(Battleground copy, uint criterion, ulong player)
+        {
+            // "Save The Day": "while the opposing team's flag is at their base"
+            const m = player in copy.members;
+            return m !is null && (criterion == 5605 || criterion == 5606)
+                && copy.worldStates.get(flagStates[1 - m.team], 0) == flagOnBase;
+        }
+
     override void playerKilled(Battleground copy, ulong victim, ulong killer)
     {
         dropFlagOf(copy, victim);
@@ -325,6 +340,8 @@ private:
         copy.setWorldState(flagStates[other], flagOnPlayer);
         copy.setWorldState(hudStates[team], iconVisible);
         copy.castOn(who, carriedFlagSpells[other]);
+        static if (isWotlk) // ("Grab the flag and capture it in under 75 seconds")
+            flagGrabbed(copy, who, team);
         copy.playSound(soundPickedUp[other]);
         copy.message(stringPickedUp[other], sideChat(team), who);
     }

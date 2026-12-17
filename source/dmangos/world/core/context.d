@@ -1525,6 +1525,14 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
         return viewer.values.factionTemplate;
     }
 
+    bool battlegroundFeat(Map map, uint criterion, ulong player)
+    {
+        if (map.instanceId)
+            if (auto copy = battlegrounds.find(map.instanceId))
+                return copy.mapId == map.id && copy.rules.achievementHolds(copy, criterion, player);
+        return false;
+    }
+
     bool battlegroundPaused(Map map)
     {
         if (map.instanceId)

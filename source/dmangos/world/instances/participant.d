@@ -18,8 +18,8 @@ interface BattlegroundParticipant
     bool battlegroundHasAura(uint spell);
 
     /// The battle on `map` ended, `won` or not: alive again, its marks (`markSpell`; 0: paid with the published
-    /// result).
-    void battlegroundEnded(uint markSpell, uint map, bool won);
+    /// result); the losers had `losingScore`.
+    void battlegroundEnded(uint markSpell, uint map, bool won, uint losingScore);
 
     /// Bonus honor; whether it counted.
     bool battlegroundBonusHonor(uint honor);

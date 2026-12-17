@@ -240,6 +240,12 @@ final class PlayerState : InventoryOwner
                 achievementMarked(mark, asset);
         }
 
+        /// ditto: damage and healing done (`Achievements.produced`).
+        void delegate(uint damage, uint healing) achievementProduced;
+
+        /// ditto: a daily quest done (`Achievements.dailyDone`).
+        void delegate() achievementDaily;
+
         /// ditto: a spell cast, from item `item` (0: none; TrinityCore's `Spell::_cast`).
         void countCast(uint spell, uint item)
         {

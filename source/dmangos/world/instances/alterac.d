@@ -45,7 +45,7 @@ import dmangos.world.creatures.creature : Creature;
 import dmangos.world.character : Character;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.session.opcodes : ChatType;
-import dmangos.clientversion : isTbc;
+import dmangos.clientversion : isTbc, isWotlk;
 import dmangos.world.instances.battlegroundstate : BattlegroundState;
 
 /// The nodes (`AVNodeIds`): graveyards 0 to 6, towers 7 to 14.
@@ -335,6 +335,36 @@ final class AlteracRules : BattlegroundRules
                 copy.playSound(soundNearLoss);
             }
         }
+    }
+
+    static if (isWotlk)
+        override bool achievementHolds(Battleground copy, uint criterion, ulong player)
+        {
+            const m = player in copy.members;
+            if (m is null)
+                return false;
+            const side = cast(ubyte) m.team;
+            switch (criterion)
+            {
+            case 1242, 1825, 1826: // "Stormpike Perfection" and "Frostwolf Perfection" (a criterion for each thing
+            case 1803: .. case 1819: // held, and each true only with all of them)
+                return perfect(side);
+            case 3386: .. case 3389: // "Everything Counts"
+                return mineOwner[0] == side && mineOwner[1] == side;
+            default:
+                return false;
+            }
+        }
+
+    // `side` lost neither a tower nor its captain, and the enemy's towers are all down.
+    private bool perfect(ubyte side) const
+    {
+        if (captainDead[side] || homeTowers[side] != homeTowers.init[side] || homeTowers[1 - side])
+            return false;
+        foreach (n, ref node; nodes)
+            if (isTower(n) && node.owner == side && node.state != stateHeld)
+                return false;
+        return true;
     }
 
     /// 2.4.3: a death costs its side one reinforcement.

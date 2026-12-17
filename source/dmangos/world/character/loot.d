@@ -295,6 +295,9 @@ interface Looter
     /// Money it took or was given its share of.
     void receiveMoney(uint copper);
 
+    /// Its roll for item `item` came to `number`, on need or on greed (told as the roll ends).
+    void rolled(uint item, bool need, uint number);
+
     /// The item of `entry` it just stored may go to `eligible` (raid loot trading: those who could have looted it).
     void lootTradeable(uint entry, const(ulong)[] eligible);
 
@@ -1868,6 +1871,8 @@ final class LootRoll
                     goto default;
                 default:
                     sendRoll(guid, v.number, v.vote);
+                    if (auto looter = loot.find(guid))
+                        looter.rolled(item.itemId, v.vote == RollVote.need, v.number);
                     break;
                 }
             toVoters(lootRollWon(loot.target, item.slot, item.itemId, item.randomPropertyId, winner, won.number,
@@ -2007,6 +2012,8 @@ version (unittest)
         }
 
         void lootTradeable(uint entry, const(ulong)[] eligible) {}
+
+        void rolled(uint item, bool need, uint number) {}
 
         void receiveMoney(uint copper)
         {

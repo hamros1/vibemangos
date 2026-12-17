@@ -17,6 +17,7 @@ module dmangos.world.instances.battleground;
 public import dmangos.world.instances.battlefield : Battlefield;
 public import dmangos.world.instances.battlegrounds : Battlegrounds;
 
+import dmangos.world.instances.battlefeats;
 import std.typecons : Flag, No, Yes;
 
 
@@ -217,6 +218,13 @@ class BattlegroundRules
 
     /// The countdown is over, after the doors opened.
     void started(Battleground copy) {}
+
+    /// What `side` has come to, for "by 1600 to 0" (resources, flags captured; 0: no such score).
+    uint scoreOf(Battleground copy, ubyte side) { return 0; }
+
+    /// 3.3.5a: whether what only the battle knows about achievement criterion `criterion` holds for `player`
+    /// (TrinityCore's `BattlegroundXX::CheckAchievementCriteriaMeet`: all bases held, no tower lost).
+    bool achievementHolds(Battleground copy, uint criterion, ulong player) { return false; }
 
     /// Each tick while the battle is on.
     void tick(Battleground copy, Duration elapsed) {}
@@ -842,6 +850,8 @@ final class Battleground
         startLeft = Duration.zero;
         openDoors();
         rules.started(this);
+        static if (isWotlk)
+            battleBegins(this);
         sayCountdown(2);
         playSound(soundStart);
         setStatus(BattlegroundStatus.inProgress);
@@ -890,7 +900,8 @@ final class Battleground
             if (auto c = participant(guid))
             {
                 const won = winner != Winner.none && teamWins(m.team, winner);
-                c.battlegroundEnded(managed ? 0 : markSpells[type][won ? 0 : 1], mapId, won);
+                c.battlegroundEnded(managed ? 0 : markSpells[type][won ? 0 : 1], mapId, won,
+                    winner == Winner.none ? 0 : rules.scoreOf(this, winner == Winner.alliance ? 1 : 0));
             }
         if (winner == Winner.alliance)
             message(stringAllianceWins, ChatType.CHAT_MSG_BG_SYSTEM_NEUTRAL);
@@ -1304,6 +1315,8 @@ final class Battleground
             {
                 m.extra[column] += by;
                 checkpointDirty = true;
+                static if (isWotlk)
+                    objectiveTaken(this, guid, column, by);
             }
     }
 

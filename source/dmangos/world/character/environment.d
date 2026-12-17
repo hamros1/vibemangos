@@ -38,6 +38,7 @@ module dmangos.world.character.environment;
 import std.typecons : Flag, No, Yes;
 
 import dmangos.bytes : ByteWriter;
+import dmangos.clientversion : isWotlk;
 import dmangos.world.objects.movement : MovementInfo;
 import dmangos.world.session.opcodes : Opcode;
 import dmangos.world.core.terrain : LiquidData, LiquidStatus;
@@ -945,6 +946,10 @@ final class Surroundings
             env.settings.rateDamageFall);
         if (damage)
             environmentalDamage(EnvironmentalDamage.fall, damage);
+        static if (isWotlk) // ("Fall 65 yards without dying")
+            if (damage && me.state !is null && me.state.alive)
+                me.state.countAchievement(imported!"dmangos.world.character.achievements".CriteriaType.surviveFall, 0,
+                    cast(uint)(height * 100));
     }
 
     /// After a movement packet: the fall's start (not after a knockback's acknowledgement).
