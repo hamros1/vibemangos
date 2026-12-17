@@ -472,7 +472,11 @@ struct OscillationField
 @spell("spell_top_bunny_beam") @spellIds(37_418)
 struct TopBunnyBeam
 {
-    void on(ref SpellContext s, const ref AuraTicked e) { s.castSpell(e.target, 37_697, e.target); }
+    void on(ref SpellContext s, const ref AuraTicked e)
+    {
+        s.consume();
+        s.castSpell(e.target, 37_697, e.target);
+    }
 }
 
 enum Tag gateStruck = tag!"bladesedge.gate_struck";

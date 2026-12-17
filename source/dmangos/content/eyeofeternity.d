@@ -37,6 +37,7 @@ static if (isWotlk)
         SpellRule(sparkBuff, explicitTargetEffects: 1), SpellRule(rideDrake, explicitTargetEffects: 0b11),
         SpellRule(rideVortex, explicitTargetEffects: 1), SpellRule(56_263, explicitTargetEffects: 1),
         SpellRule(55_852, pulsesOnCreature: true), SpellRule(56_432, pulsesOnCreature: true),
+        SpellRule(57_428, pulsesOnCreature: false), // (a Static Field's bursts come by its script)
         SpellRule(surge, pulsesOnCreature: true, explicitTargetEffects: 1),
         SpellRule(vortexSpin, pulsesOnCreature: true),
         SpellRule(barrageHit, explicitTargetEffects: 1 | 2), // (its data aims it at the caster)

@@ -165,9 +165,13 @@ static if (isWotlk)
         away.position = Position(foe.position.x - 15, foe.position.y, foe.position.z, 0);
         scene.heroes[0].write(Opcode.MSG_MOVE_HEARTBEAT, ClientMove(steed.guid, away));
         mountedSpell(scene, steed, shieldBreaker, foe, casts++);
-        scene.run(2.seconds);
-        auto shield = foe.auras.find(rangedDefend);
-        assert(shield is null || shield.stacks < 3, "Shield-Breaker took no layer: " ~ scene.seen());
+        // (a layer comes back every ten seconds)
+        bool broken()
+        {
+            const shield = foe.auras.find(rangedDefend);
+            return shield is null || shield.stacks < 3;
+        }
+        assert(scene.runUntil(&broken, 2.seconds), "Shield-Breaker took no layer: " ~ scene.seen());
         foe.values.setHealth(foe.values.maxHealth / 100 * 8);
         foreach (round; 0 .. 20)
         {

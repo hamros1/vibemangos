@@ -21,6 +21,9 @@ import core.time : Duration;
 import dmangos.scripting;
 import dmangos.content.sunwell;
 
+/// Darkness's warning (45999): his script brings the Darkness after it.
+immutable SpellRule[] spellRules = [SpellRule(45_999, pulsesOnCreature: false)];
+
 /// The berserkers' (46037, 46040) and the mages' (46038, 46039) places, at both sides (their spells' places).
 private immutable Location[6] elfPlaces = [Location(1726.47f, 709.432f, 71.2737f, 5.58505f),
     Location(1726.47f, 709.432f, 71.2737f, 5.58505f), Location(1908.77f, 550.668f, 71.3737f, 5.58505f),

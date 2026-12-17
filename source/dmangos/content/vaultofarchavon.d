@@ -22,7 +22,8 @@ static if (isWotlk)
     immutable SpellRule[] spellRules = [
         SpellRule(stomp, effectChances: [0, 100, 100]), SpellRule(stomp25, effectChances: [0, 100, 100]),
         SpellRule(grip, explicitTargetEffects: 1), SpellRule(nova, pulsesOnCreature: true),
-        SpellRule(chargedBlast, pulsesOnCreature: true), SpellRule(overcharge, explicitTargetEffects: 0b111),
+        SpellRule(chargedBlast, pulsesOnCreature: true),
+        SpellRule(overcharge, pulsesOnCreature: false, explicitTargetEffects: 0b111),
         SpellRule(breath, pulsesOnCreature: true, explicitTargetEffects: 1),
         SpellRule(67_328, pulsesOnCreature: true, explicitTargetEffects: 1),
         SpellRule(66_681, pulsesOnCreature: true),

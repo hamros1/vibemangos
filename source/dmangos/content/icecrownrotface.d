@@ -32,7 +32,7 @@ static if (isWotlk)
         SpellRule(absorbAura, pulsesOnCreature: true), SpellRule(radiatingOoze, pulsesOnCreature: true),
         SpellRule(weakRadiation, pulsesOnCreature: true), SpellRule(floodAura, pulsesOnCreature: true),
         SpellRule(stickyAura, pulsesOnCreature: true), SpellRule(stickySummon, summonsWildCreature: true),
-        SpellRule(awaken, summonsWildCreature: true),
+        SpellRule(awaken, summonsWildCreature: true), SpellRule(slimeSpray, pulsesOnCreature: false), // (`sprayPulse`)
     ];
 
     @creature("boss_wrath_rotface")

@@ -352,6 +352,7 @@ struct PhoenixBurn
 {
     void on(ref SpellContext s, const ref AuraTicked e)
     {
+        s.consume();
         s.castSpell(e.target, 44_198, e.target);
         s.damage(e.target, s.maxHealth(e.target) / 20);
     }
@@ -390,5 +391,9 @@ struct ArcaneSphere
 @spell("spell_arcane_sphere_passive") @spellIds(44_263)
 struct ArcaneSpherePassive
 {
-    void on(ref SpellContext s, const ref AuraTicked e) { s.castSpell(e.target, 44_264, e.target); }
+    void on(ref SpellContext s, const ref AuraTicked e)
+    {
+        s.consume();
+        s.castSpell(e.target, 44_264, e.target);
+    }
 }

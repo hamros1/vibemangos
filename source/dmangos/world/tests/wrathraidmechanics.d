@@ -380,4 +380,95 @@ static if (isWotlk)
         assert(raid.runUntil(() => raid.cast_(65_980, caller.guid), 40.seconds), raid.seen());
         assert(caller.auras.find(57_724) !is null && healer.auras.find(57_724) !is null, "nobody is sated");
     }
+
+    /// `entry` on `map`, alone with one hero within its auras' reach.
+    private Scene beside(uint map, uint entry, out Creature one, ubyte mode = 0)
+    {
+        auto at = spawnOf(map, entry);
+        assert(at.x != 0, format!"no %s on map %s"(entry, map));
+        auto scene = new Scene(map, at, [classWarrior], 80, raidDifficulty: mode);
+        scene.run(400.msecs);
+        scene.clear(at, 100, null);
+        one = scene.summon(entry, Position(at.x + 3, at.y, at.z));
+        return scene;
+    }
+
+    /// A creature's periodic aura that names a spell casts it each tick, whoever gave it: a raid's data (the Sludge
+    /// Belcher's Disease Cloud), its rules (the Deathspeaker's Aura of Darkness), a quest field's (the Vengeful Kvaldir
+    /// Spirit's Disease Cloud).
+    unittest
+    {
+        if (!haveRealData())
+            return;
+        static struct Cloud { uint map, entry, pulse; }
+        foreach (c; [Cloud(533, 16_029, 28_361), Cloud(citadel, 36_829, 69_490), Cloud(571, 25_224, 50_107)])
+        {
+            Creature one;
+            auto scene = beside(c.map, c.entry, one);
+            scene.engage(one); // (the Deathspeaker takes up his aura when struck)
+            assert(scene.runUntil(() => scene.castBy(c.entry, c.pulse), 12.seconds),
+                format!"%s never cast %s\n"(c.entry, c.pulse) ~ scene.seen());
+            // (one may be resisted)
+            assert(scene.runUntil(() => scene.spellHurt(0, c.pulse), 20.seconds),
+                format!"%s hurt nobody\n"(c.pulse) ~ scene.seen());
+        }
+    }
+
+    /// Magtheridon's Blast Nova, a channel on himself, is five novas about him, one every two seconds.
+    unittest
+    {
+        import dmangos.scripting : ActionResult;
+        import std.typecons : Yes;
+
+        if (!haveRealData())
+            return;
+        enum uint magtheridon = 17_257, channel = 30_616, nova = 30_613;
+        Creature boss;
+        auto scene = beside(544, magtheridon, boss);
+        assert(boss.ai.castFor(channel, boss.guid, Yes.triggered) == ActionResult.ok);
+        scene.run(5.seconds);
+        const novas = scene.castCount(nova, boss.guid);
+        assert(novas == 2, format!"%s novas in five seconds\n"(novas) ~ scene.seen());
+    }
+
+    /// A dead guard's gift to Fathom-Lord Karathress, another creature's aura on him: he casts its Tidal Surge.
+    unittest
+    {
+        import dmangos.scripting : ActionResult;
+        import std.typecons : Yes;
+
+        if (!haveRealData())
+            return;
+        enum uint karathress = 21_214, caribdis = 21_964, gift = 38_451, surge = 38_358;
+        Creature lord;
+        auto scene = beside(548, karathress, lord);
+        auto guard = scene.summon(caribdis, lord.position);
+        assert(guard.ai.castFor(gift, lord.guid, Yes.triggered) == ActionResult.ok);
+        assert(scene.wears(lord, gift), scene.seen());
+        scene.run(23.seconds);
+        assert(scene.castCount(surge, lord.guid) == 1, scene.seen());
+    }
+
+    /// What a creature's script casts at its own times its aura does not cast too: Berserk's volleys, Rotface's Slime
+    /// Spray, Malygos's Static Field, Titanic Storm, a necropolis's communique.
+    unittest
+    {
+        import dmangos.scripting : ActionResult;
+        import std.typecons : Yes;
+
+        if (!haveRealData())
+            return;
+        static immutable uint[2][5] pairs = [[21_340, 21_341], [69_508, 69_507], [57_428, 57_429], [64_171, 64_172],
+            [28_395, 28_373]];
+        Creature one;
+        auto scene = beside(571, 25_224, one);
+        foreach (ref pair; pairs)
+        {
+            assert(one.ai.castFor(pair[0], one.guid, Yes.triggered) == ActionResult.ok, format!"%s"(pair[0]));
+            assert(scene.wears(one, pair[0]), format!"%s is not on it\n"(pair[0]) ~ scene.seen());
+        }
+        scene.run(16.seconds);
+        foreach (ref pair; pairs)
+            assert(!scene.castCount(pair[1], one.guid), format!"%s cast %s\n"(pair[0], pair[1]) ~ scene.seen());
+    }
 }

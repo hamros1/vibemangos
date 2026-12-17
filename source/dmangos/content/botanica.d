@@ -435,7 +435,11 @@ struct WarpSplinter
 @spell("spell_summon_saplings") @spellIds(34_741)
 struct SummonSaplings
 {
-    void on(ref SpellContext s, const ref AuraTicked e) { s.castSpell(e.target, 34_742, e.target); }
+    void on(ref SpellContext s, const ref AuraTicked e)
+    {
+        s.consume();
+        s.castSpell(e.target, 34_742, e.target);
+    }
 }
 
 /// A sapling: into the fight at once; Ancestral Life's drain stops it, and it goes four seconds on.

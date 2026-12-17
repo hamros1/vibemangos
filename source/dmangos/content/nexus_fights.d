@@ -20,6 +20,8 @@ static if (isWotlk)
         SpellRule(gravity, pulsesOnCreature: true), SpellRule(47_747, explicitTargetEffects: 1),
         SpellRule(47_941, pulsesOnCreature: true), SpellRule(cold, explicitTargetEffects: 1),
         SpellRule(48_094, effectChances: [0, 0, 0]),
+        // (a rift's bursts and wraiths come by its script)
+        SpellRule(47_687, pulsesOnCreature: false), SpellRule(47_732, pulsesOnCreature: false),
     ];
 
     immutable VoiceRule[] voiceRules = [

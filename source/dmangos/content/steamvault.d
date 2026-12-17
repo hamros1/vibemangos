@@ -7,6 +7,11 @@ import std.algorithm.searching : canFind;
 import dmangos.scripting;
 import dmangos.scripting.encounter : between, retry, where;
 
+/// Warlord's Rage, the distiller's and Kalithresh's: his script casts its pulses and its end.
+immutable SpellRule[] spellRules = [
+    SpellRule(31_543, pulsesOnCreature: false), SpellRule(37_081, pulsesOnCreature: false),
+];
+
 private enum : uint { thespia = 17_797, steamrigger = 17_796, kalithresh = 17_798,
     waterElemental = 17_917, mechanic = 17_951, distiller = 17_954, mainDoor = 183_049 }
 private enum bosses = [thespia, steamrigger, kalithresh];

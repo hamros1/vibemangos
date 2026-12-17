@@ -1633,8 +1633,8 @@ unittest
     assert(hurt.values.health > most / 2 - 2 && hurt.values.health < most, "half its health back");
 }
 
-/// A creature's own periodic trigger aura whose spell a module's rule says pulses (`pulsesOnCreature`): each tick casts
-/// its trigger spell at the creature (here a summon of a trainer); another such aura of it does not.
+/// A creature's own periodic trigger aura casts its trigger spell at the creature each tick (here a summon of a
+/// trainer); not one whose spell a module's rule leaves to a script (`pulsesOnCreature: false`).
 unittest
 {
     import dmangos.world.core.map : MapObject;

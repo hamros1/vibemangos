@@ -26,6 +26,9 @@ static if (isWotlk)
         SpellRule(cold[2], explicitTargetEffects: 1), SpellRule(cold[3], explicitTargetEffects: 1),
         SpellRule(65_882, pulsesOnCreature: true), SpellRule(66_128, pulsesOnCreature: true),
         SpellRule(swarmDamage, explicitTargetEffects: 1), SpellRule(swarmHeal, explicitTargetEffects: 1),
+        // (the spikes impale whom they reach)
+        SpellRule(65_920, pulsesOnCreature: false), SpellRule(65_922, pulsesOnCreature: false),
+        SpellRule(65_923, pulsesOnCreature: false),
     ];
 
     @creature("boss_wrath_crusaders_coliseum_anub_arak")

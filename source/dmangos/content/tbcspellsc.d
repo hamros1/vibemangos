@@ -509,6 +509,7 @@ struct ShadowPulsePeriodic
 
     void on(ref SpellContext it, const ref AuraTicked e)
     {
+        it.consume();
         it.castSpell(e.target, pulse, EntityRef.init);
         it.damage(e.target, 3750);
     }

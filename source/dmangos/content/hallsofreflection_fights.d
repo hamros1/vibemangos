@@ -21,6 +21,7 @@ static if (isWotlk)
         SpellRule(70_063, areaSeenFromCenter: true), SpellRule(69_784, explicitTargetEffects: 1),
         SpellRule(70_224, explicitTargetEffects: 1), SpellRule(67_541, pulsesOnCreature: true),
         SpellRule(69_780, pulsesOnCreature: true),
+        SpellRule(69_768, pulsesOnCreature: false), // (the walls of ice are the copy's script's)
     ];
 
     @creature("npc_wrath_falric")

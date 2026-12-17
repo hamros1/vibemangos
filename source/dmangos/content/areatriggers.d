@@ -121,8 +121,8 @@ version (unittest)
         }
     }
 
-    /// A rule for the tests of `pulsesOnCreature`: a creature's own aura of spell 99_005 pulses.
-    immutable SpellRule[] spellRules = [SpellRule(99_005, pulsesOnCreature: true)];
+    /// A rule for the tests of `pulsesOnCreature`: a creature's aura of spell 99_007 leaves its ticks to a script.
+    immutable SpellRule[] spellRules = [SpellRule(99_007, pulsesOnCreature: false)];
 
     /// A creature script for the tests of `SpellSummoned`: another of what its spell 99_003 summons, beside it.
     @creature("npc_test_spell_summoned")

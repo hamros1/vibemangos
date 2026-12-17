@@ -589,32 +589,43 @@ private uint tickFactors(ref Caster caster, UnitRef victim, const(SpellInfo)* sp
 }
 
 /**
- * A creature's periodic trigger aura of its own pulsed: most are the client record's child cast at the caster's
- * target (`arcaneMissilesTick`). Those listed cast their child beside a cast under way, not cutting it short: Fire
- * Blossom and Dark Spin's shadow bolt at a random hostile player; Unholy Aura, Drakonid Spawner, Kel'Thuzad's channel
- * (the effect its clients see pulse), the Blizzard's Chill (its patch of cold where it is), Broggok's poison clouds
- * and Nethekurse's Consumption and Dark Spin's other pulse at the caster itself.
+ * A creature's periodic trigger aura on a creature (itself, mostly) ticked: its child spell is cast, beside a cast
+ * under way, not cutting it short. Not if a script does that tick itself: its spell's, by `SpellContext.consume`, or
+ * its creature's, by a rule (`SpellRule.pulsesOnCreature: false`). A channel at a hostile target pulses there while
+ * it holds (`arcaneMissilesTick`).
+ *
+ * Its bearer casts the child, as both reference cores have it; at an enemy of its choosing by a child that asks for
+ * one (Deadly Strike's poison): the channel's target, or its victim. A child asking for one from another's aura is
+ * that other's to cast, at the bearer. Fire Blossom's and one of Dark Spin's go at a random hostile player.
  */
-private void creatureAuraPulse(ref Caster caster, Aura aura, size_t i)
+private void creatureAuraPulse(ref Caster caster, Creature bearer, Aura aura, size_t i)
 {
     import dmangos.world.creatures.eventai : EventTarget, castBesideCurrent, castTriggered;
-    import std.algorithm.comparison : among;
+    import dmangos.world.objects.updatefields : UNIT_CHANNEL_SPELL, UNIT_FIELD_CHANNEL_OBJECT;
+    import dmangos.world.spells.casting : isArcaneMissilesChannel;
 
-    enum uint fireBlossom = 19636, unholyAura = 17467, drakonidSpawner = 22653, kelThuzadChannel = 29423,
-        chill = 28534, poison = 30914, heroicPoison = 38462, darkSpin = 30502, darkSpinBolt = 30505, consumption = 30497,
-        healingWard = 34978, heroicHealingWard = 38799, foulSpores = 31673;
+    enum uint fireBlossom = 19636, darkSpin = 30502, darkSpinBolt = 30505;
+    enum flags = castTriggered | castBesideCurrent;
     const id = aura.spell.id;
-    if (!id.among(fireBlossom, unholyAura, drakonidSpawner, kelThuzadChannel, chill, poison, heroicPoison, darkSpin, consumption,
-            healingWard, heroicHealingWard, foulSpores) && !caster.lore.scripts.rule(id).pulsesOnCreature)
-    {
-        caster.ai.arcaneMissilesTick(aura.spell, i);
-        return;
-    }
+    const rule = caster.lore.scripts.rule(id);
+    if (caster.creature is bearer && (isArcaneMissilesChannel(*aura.spell) || rule.channelPulseEffect >= 0))
+        return caster.ai.arcaneMissilesTick(aura.spell, i);
     const child = caster.lore.worldData.spells.spell(aura.spell.triggerSpell[i]);
-    if (child is null) return;
-    const randomTarget = id == fireBlossom || (id == darkSpin && child.id == darkSpinBolt);
-    const target = randomTarget ? caster.ai.moreTargetFor(EventTarget.hostileRandomPlayer, 0, child.id, castTriggered) : caster.guid;
-    if (target) caster.ai.castSpell(child, target, castTriggered | castBesideCurrent);
+    if (!rule.pulsesOnCreature || child is null || bearer.ai is null)
+        return;
+    const atEnemy = child.implicitTargetA[0] == ImplicitTarget.enemy;
+    if (caster.creature !is bearer)
+        return cast(void)(atEnemy ? caster.ai : bearer.ai).castSpell(child, bearer.guid, flags);
+    ulong target = caster.guid;
+    if (id == fireBlossom || (id == darkSpin && child.id == darkSpinBolt))
+        target = caster.ai.moreTargetFor(EventTarget.hostileRandomPlayer, 0, child.id, castTriggered);
+    else if (atEnemy)
+    {
+        const channelled = bearer.values.get!UNIT_CHANNEL_SPELL == id ? bearer.values.get!UNIT_FIELD_CHANNEL_OBJECT : 0;
+        target = channelled && channelled != bearer.guid ? channelled : caster.ai.targetFor(EventTarget.hostile, 0);
+    }
+    if (target)
+        caster.ai.castSpell(child, target, flags);
 }
 
 /**
@@ -655,11 +666,13 @@ void periodicTick(ref Caster caster, UnitRef victim, Aura aura, size_t i)
         }
     // (a creature's: the Lurker Below's Spout; an endless one's, by its count: Shadow Pulse, Karazhan's chess pieces'
     // attack timer, Nether Vapor Lightning)
+    bool consumed; // (its script did the tick itself)
     if (auto ai = caster.ai)
         if (aura.period[i] > 0)
         {
             const ticks = aura.maxDuration > 0 ? aura.maxDuration / aura.period[i] : 0;
-            scripted = ai.auraTickScript(aura.spell, i, victim.combatGuid, aura.tickNumber(i), ticks, scripted);
+            scripted = ai.auraTickScript(aura.spell, i, victim.combatGuid, aura.tickNumber(i), ticks, scripted,
+                consumed);
         }
     const amount = scripted > 0 ? cast(uint) scripted : 0;
     switch (tickKind(aura, i))
@@ -725,10 +738,8 @@ void periodicTick(ref Caster caster, UnitRef victim, Aura aura, size_t i)
     case AuraType.periodicHealthFunnel:
         return funnelTick(caster, victim, aura, i, amount);
     case AuraType.periodicTriggerSpell:
-        if (caster.kind == UnitKind.creature && caster.creature is victim.creature)
-        {
-            creatureAuraPulse(caster, aura, i);
-        }
+        if (!consumed && caster.kind == UnitKind.creature && victim.creature !is null)
+            creatureAuraPulse(caster, victim.creature, aura, i);
         break;
     case AuraType.periodicTriggerSpellWithValue: // 3.3.5a's Mind Flay: its tick a spell of the aura's value
         triggerWithValue(caster, victim, aura, i, amount);

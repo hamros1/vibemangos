@@ -46,6 +46,7 @@ static if (isWotlk)
         SpellRule(77_846, explicitTargetEffects: 1), SpellRule(74_629, pulsesOnCreature: true),
         SpellRule(74_803, pulsesOnCreature: true), SpellRule(75_476, pulsesOnCreature: true),
         SpellRule(78_861, pulsesOnCreature: true), SpellRule(74_641, pulsesOnCreature: true),
+        SpellRule(cutterBeam, pulsesOnCreature: false), // (its line of players: `twilightCutter`)
         // Wide enough for the largest patch; `DispelPatch` keeps each to its own size.
         SpellRule(74_630, effectRadius: [largestPatch, 0, 0]), SpellRule(75_882, effectRadius: [largestPatch, 0, 0]),
         SpellRule(75_883, effectRadius: [largestPatch, 0, 0]), SpellRule(75_884, effectRadius: [largestPatch, 0, 0]),

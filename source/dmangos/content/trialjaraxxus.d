@@ -22,6 +22,11 @@ static if (isWotlk)
         SpellRule(legion[2], explicitTargetEffects: 1), SpellRule(legion[3], explicitTargetEffects: 1),
         SpellRule(incinerate[0], effectChances: [100, 100, 0]), SpellRule(incinerate[1], effectChances: [100, 100, 0]),
         SpellRule(incinerate[2], effectChances: [100, 100, 0]), SpellRule(incinerate[3], effectChances: [100, 100, 0]),
+        // (a volcano's infernals and a portal's mistresses come by its script)
+        SpellRule(66_252, pulsesOnCreature: false), SpellRule(67_067, pulsesOnCreature: false),
+        SpellRule(67_068, pulsesOnCreature: false), SpellRule(67_069, pulsesOnCreature: false),
+        SpellRule(66_263, pulsesOnCreature: false), SpellRule(67_103, pulsesOnCreature: false),
+        SpellRule(67_104, pulsesOnCreature: false), SpellRule(67_105, pulsesOnCreature: false),
         SpellRule(inferno, pulsesOnCreature: true), SpellRule(67_059, pulsesOnCreature: true),
         SpellRule(67_060, pulsesOnCreature: true), SpellRule(67_061, pulsesOnCreature: true),
         SpellRule(66_495, pulsesOnCreature: true), SpellRule(67_045, pulsesOnCreature: true),
