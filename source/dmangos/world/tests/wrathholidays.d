@@ -452,6 +452,23 @@ static if (isWotlk)
         assert(party.all(horseman).length == 1, "two of him");
     }
 
+    /// The Horseman's Conflagration burns away a twentieth of its victim's health each second.
+    unittest
+    {
+        if (!haveRealData())
+            return;
+        enum uint conflagration = 42_380, warrior = 28_732;
+        auto scene = new Scene(230, Position(893, -131, -49.6), [paladin], 80, withTerrain: true);
+        scene.godlike = scene.heroes[0].session.character.gmSession.godModeCheat = false;
+        auto foe = scene.summon(warrior, Position(897, -131, -49.6));
+        const whole = scene.hero.values.health;
+        foe.ai.castFor(conflagration, scene.hero.guid, Yes.triggered);
+        assert(scene.hero.auras.find(conflagration) !is null, text(foe.ai.castRefusal));
+        scene.run(1200.msecs);
+        const lost = 100.0 * (whole - scene.hero.values.health) / scene.hero.values.maxHealth;
+        assert(lost > 4 && lost < 7, text("a tick took ", lost, " percent")); // (and a blow of the foe's, at most)
+    }
+
     /// Coren Direbrew insulted to his face fights; an apology is no insult.
     unittest
     {
