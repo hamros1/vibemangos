@@ -827,6 +827,7 @@ enum Opcode : uint
     SMSG_TRIGGER_MOVIE = 0x464,             /// 3.3.5a's Movie.dbc selection
     CMSG_COMPLETE_MOVIE = 0x465,            /// 3.3.5a's acknowledgement
     SMSG_ACHIEVEMENT_EARNED = 0x468,           /// 3.3.5a's: a player earned an achievement
+    SMSG_CRITERIA_DELETED = 0x49D,             /// 3.3.5a's: a criterion's progress is none again
     SMSG_CRITERIA_UPDATE = 0x46A,              /// ditto: a criterion's progress
     CMSG_QUERY_INSPECT_ACHIEVEMENTS = 0x46B,   /// ditto: another player's, for the inspect frame
     SMSG_RESPOND_INSPECT_ACHIEVEMENTS = 0x46C, /// ditto: the answer

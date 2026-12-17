@@ -685,6 +685,18 @@ final class Character : OnlinePlayer, Looter, BattlegroundParticipant, Achieveme
         return state is null ? null : map;
     }
 
+    /// ditto
+    @property bool inGroup()
+    {
+        return state !is null && groups.of(state.guid) !is null;
+    }
+
+    /// ditto
+    bool knowsTitle(uint bit)
+    {
+        return honor.knowsTitle(bit);
+    }
+
     /// The player as a unit on its map.
     @property UnitRef unit()
     {
