@@ -33,12 +33,19 @@ unittest
 /// See the module documentation.
 final class Homebind
 {
+    import dmangos.world.character.teleport : Travel;
+    import dmangos.world.character.roles : peer, PlayerSelf;
     import dmangos.world.character : Character;
     import dmangos.world.session : Handles, WorldState;
 
     import dmangos.world.core.worldenvironment : WorldEnvironment;
 
-    private Character me;
+    private PlayerSelf me;
+    // The player's other parts it calls (`handPeers`).
+    @peer private
+    {
+        Travel travel;
+    }
 
     private WorldEnvironment env;
 
@@ -141,7 +148,7 @@ final class Homebind
     /// Each tick (`Player::UpdateHomebindTime`): the countdown started, run, or cancelled.
     package void update(int ms)
     {
-        if (me.state is null || me.travel.teleporting != Teleport.none)
+        if (me.state is null || travel.teleporting != Teleport.none)
             return;
         if (instanceValid || me.state.hasFlag(PlayerFlags.gm))
         {
@@ -158,7 +165,7 @@ final class Homebind
                 homebindTimer = 0;
                 instanceValid = true;
                 const home = me.state.data.homeBind;
-                me.travel.teleportTo(home.map, Position(home.x, home.y, home.z, me.state.position.orientation));
+                travel.teleportTo(home.map, Position(home.x, home.y, home.z, me.state.position.orientation));
             }
             return;
         }

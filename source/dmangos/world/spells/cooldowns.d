@@ -20,7 +20,17 @@ import dmangos.world.spells.spellhandlers : Spells;
 /// See the module documentation.
 final class SpellCooldowns
 {
-    private Character me;
+    import dmangos.world.gm.gmsession : GmSession;
+    import dmangos.world.character.itemuse : ItemUse;
+    import dmangos.world.character.roles : peer, PlayerSelf;
+    private PlayerSelf me;
+    private Character character; // the whole player, for what takes it
+    // The player's other parts it calls (`handPeers`).
+    @peer private
+    {
+        GmSession gmSession;
+        ItemUse itemUse;
+    }
     private Spells spells;
     private WorldEnvironment env;
     private bool delegate() settleWrites; // the context's: wait until the database has what was written
@@ -29,6 +39,7 @@ final class SpellCooldowns
     this(Character me, Spells spells, WorldEnvironment env, bool delegate() settleWrites)
     {
         this.me = me;
+        this.character = me;
         this.spells = spells;
         this.env = env;
         this.settleWrites = settleWrites;
@@ -119,7 +130,7 @@ final class SpellCooldowns
             entry.spell = cast(ushort) spellId;
             entry.item = cast(ushort) item;
             if (const info = env.worldData.spells.spell(spellId))
-                entry.category = cast(ushort) me.itemUse.cooldownCategoryOf(info, item);
+                entry.category = cast(ushort) itemUse.cooldownCategoryOf(info, item);
             entry.spellMs = 1;
             entry.categoryMs = 0x80000000;
             list ~= entry;
@@ -234,7 +245,7 @@ final class SpellCooldowns
     package(dmangos.world) bool start(const(SpellInfo)* spell, uint itemEntry, MonoTime now)
     {
         int recovery = spell.recoveryTime, categoryRecovery = spell.categoryRecoveryTime;
-        const category = me.itemUse.cooldownCategoryOf(spell, itemEntry);
+        const category = itemUse.cooldownCategoryOf(spell, itemEntry);
         if (itemEntry)
             if (const proto = itemEntry in env.worldData.items)
                 foreach (i, ref use; proto.details.spells)
@@ -248,7 +259,7 @@ final class SpellCooldowns
                     }
         recovery = spells.spellMod(SpellModOp.cooldown, spell, recovery);
         categoryRecovery = spells.spellMod(SpellModOp.cooldown, spell, categoryRecovery);
-        if (me.gmSession.cooldownCheat || (recovery <= 0 && (!category || categoryRecovery <= 0)))
+        if (gmSession.cooldownCheat || (recovery <= 0 && (!category || categoryRecovery <= 0)))
             return false;
         if (recovery > 0)
             spellReadyAt[spell.id] = now + recovery.msecs;
@@ -294,9 +305,9 @@ final class SpellCooldowns
      */
     package(dmangos.world) void checkpoint()
     {
-        if (!env.canWrite() || me.savedUnread)
+        if (!env.canWrite() || character.savedUnread)
             return;
-        if (me.connection.gatewayHome.node)
+        if (me.gatewayHome.node)
         {
             save();
             settleWrites();

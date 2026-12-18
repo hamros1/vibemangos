@@ -85,6 +85,16 @@ bool targetFacesCaster(const ref SpellInfo spell) pure nothrow @nogc @safe
 
 final class SpellChecks
 {
+    import dmangos.world.spells.classspells : ClassRules;
+    import dmangos.world.gm.gmsession : GmSession;
+    import dmangos.world.character.itemuse : ItemUse;
+    import dmangos.world.combat.combathandlers : Melee;
+    import dmangos.world.objects.gameobjecthandlers : ObjectUse;
+    import dmangos.world.creatures.pethandlers : Pets;
+    import dmangos.world.character.professions : Professions;
+    import dmangos.world.session.scripthost : ScriptHooks;
+    import dmangos.world.social.tradehandlers : Trading;
+    import dmangos.world.character.roles : peer, PlayerPresence;
     import dmangos.world.core.defines : UnitFlags;
     import dmangos.world.character : Character;
     import dmangos.world.core.worldenvironment : WorldEnvironment;
@@ -100,7 +110,21 @@ final class SpellChecks
     import dmangos.protocol.updatefields;
     import dmangos.world.spells.spellhandlers : Spells;
 
-    private Character me;
+    private PlayerPresence me;
+    private Character character; // the whole player, for what takes it
+    // The player's other parts it calls (`handPeers`).
+    @peer private
+    {
+        ClassRules classRules;
+        GmSession gmSession;
+        ItemUse itemUse;
+        Melee melee;
+        ObjectUse objects;
+        Pets pets;
+        Professions professions;
+        ScriptHooks scriptHooks;
+        Trading trading;
+    }
     private Spells spells;
     private WorldEnvironment env;
 
@@ -118,6 +142,7 @@ final class SpellChecks
     this(Character me, Spells spells, WorldEnvironment env)
     {
         this.me = me;
+        this.character = me;
         this.spells = spells;
         this.env = env;
     }
@@ -140,18 +165,18 @@ package(dmangos.world):
         if (!offHandFor(spell)) // (as needed by a triggered cast too)
             return SpellCastResult.equippedItemClass;
         const stateFree = isWotlk && freeing(spell, AuraType.ignoreAuraState) >= 0;
-        if (!triggered && spell.casterAuraState && !stateFree && !me.classRules.hasAuraState(cast(AuraState) spell.casterAuraState))
+        if (!triggered && spell.casterAuraState && !stateFree && !classRules.hasAuraState(cast(AuraState) spell.casterAuraState))
             return SpellCastResult.casterAuraState;
-        if (spell.casting.casterAuraStateNot && me.classRules.hasAuraState(cast(AuraState) spell.casting.casterAuraStateNot))
+        if (spell.casting.casterAuraStateNot && classRules.hasAuraState(cast(AuraState) spell.casting.casterAuraStateNot))
             return SpellCastResult.casterAuraState;
         if (targets.unit && (spell.casting.targetAuraState || spell.casting.targetAuraStateNot))
             if (auto other = targets.unit == me.state.guid ? me.unit : me.map.unit(targets.unit))
             {
                 if (!triggered && spell.casting.targetAuraState && targets.unit != me.state.guid && !stateFree
-                        && !me.classRules.unitHoldsAuraState(other, cast(AuraState) spell.casting.targetAuraState))
+                        && !classRules.unitHoldsAuraState(other, cast(AuraState) spell.casting.targetAuraState))
                     return SpellCastResult.targetAuraState;
                 if (spell.casting.targetAuraStateNot
-                        && me.classRules.unitHoldsAuraState(other, cast(AuraState) spell.casting.targetAuraStateNot))
+                        && classRules.unitHoldsAuraState(other, cast(AuraState) spell.casting.targetAuraStateNot))
                     return SpellCastResult.targetAuraState;
             }
         return auraSpellRefusal(spell, targets, triggered);
@@ -292,22 +317,22 @@ package(dmangos.world):
         {
             if (spells.generic.active)
                 return SpellCastResult.spellInProgress;
-            if (!me.gmSession.cooldownCheat)
+            if (!gmSession.cooldownCheat)
                 if (const at = spell.id in spells.cooldowns.spellReadyAt)
                     if (*at > now)
                         return SpellCastResult.notReady;
             // The category of a cast from an item is the item's if it names one (a Swiftness Potion's is the
             // healing potions' 4, though its spell has none: `Player::IsSpellReady` with the item).
-            if (const category = me.itemUse.cooldownCategoryOf(spell, itemEntry))
+            if (const category = itemUse.cooldownCategoryOf(spell, itemEntry))
                 if (const at = category in spells.cooldowns.categoryReadyAt)
-                    if (*at > now && !me.gmSession.cooldownCheat)
+                    if (*at > now && !gmSession.cooldownCheat)
                         return SpellCastResult.notReady;
-            if (!me.gmSession.cooldownCheat && spells.onGlobalCooldown(spell.casting.startRecoveryCategory, now))
+            if (!gmSession.cooldownCheat && spells.onGlobalCooldown(spell.casting.startRecoveryCategory, now))
                 return SpellCastResult.notReady;
             // Its school locked out by an interrupt: only a spell that silence stops (`PreventionType`), not
             // Arcane Shot or a Serpent Sting (`WorldObject::IsSpellReady`).
             if (spell.casting.preventionType == 1 && spell.casting.school < spells.cooldowns.schoolLockedUntil.length
-                    && spells.cooldowns.schoolLockedUntil[spell.casting.school] > now && !me.gmSession.cooldownCheat)
+                    && spells.cooldowns.schoolLockedUntil[spell.casting.school] > now && !gmSession.cooldownCheat)
                 return SpellCastResult.notReady;
             if (combatForbids(spell))
                 return SpellCastResult.affectingCombat;
@@ -322,7 +347,7 @@ package(dmangos.world):
         }
         if (starting && !triggered)
         {
-            const petResult = me.pets.castCheck(spell, targets);
+            const petResult = pets.castCheck(spell, targets);
             if (petResult != SpellCastResult.ok)
                 return petResult;
         }
@@ -332,7 +357,7 @@ package(dmangos.world):
             return result;
         if (!triggered && !preflight)
         {
-            const classResult = me.classRules.castCheck(spell, targets); // `dmangos.world.spells.classspells`
+            const classResult = classRules.castCheck(spell, targets); // `dmangos.world.spells.classspells`
             if (classResult != SpellCastResult.ok)
                 return classResult;
         }
@@ -347,11 +372,11 @@ package(dmangos.world):
                 return skinResult;
         }
         // A game object: near, free, its lock opened.
-        const goResult = me.objects.checkTarget(spell, targets, itemEntry);
+        const goResult = objects.checkTarget(spell, targets, itemEntry);
         if (goResult != SpellCastResult.ok)
             return goResult;
         // An item: disenchanted, its lock picked (`dmangos.world.character.professions`).
-        const itemResult = me.professions.checkItemTarget(spell, targets, itemEntry, starting);
+        const itemResult = professions.checkItemTarget(spell, targets, itemEntry, starting);
         if (itemResult != SpellCastResult.ok)
             return itemResult;
         // Its spell focus near (an anvil, a forge, a fire), then reagents, then tools in the bags.
@@ -378,7 +403,7 @@ package(dmangos.world):
         }
         if (!triggered)
         {
-            const toolResult = me.professions.checkTools(spell);
+            const toolResult = professions.checkTools(spell);
             if (toolResult != SpellCastResult.ok)
                 return toolResult;
         }
@@ -390,12 +415,12 @@ package(dmangos.world):
             import dmangos.scripting.api : CastChecked, CastRefusal, EntityRef;
 
             CastRefusal refusal;
-            if (me.scriptHooks.spellEvent(spell, CastChecked(EntityRef(me.state.guid), EntityRef(targets.unit)), refusal))
+            if (scriptHooks.spellEvent(spell, CastChecked(EntityRef(me.state.guid), EntityRef(targets.unit)), refusal))
                 return cast(SpellCastResult) refusal;
         }
         // At the trade window's "will not be traded" item: kept for the trade's end (`dmangos.world.social.tradehandlers`).
         if (targets.mask & TargetFlags.tradeItem)
-            return me.trading.tradeSpellCheck(spell, targets, itemEntry);
+            return trading.tradeSpellCheck(spell, targets, itemEntry);
         return SpellCastResult.ok;
     }
 
@@ -424,7 +449,7 @@ package(dmangos.world):
         // trinket has all three; CMaNGOS-tbc's names)
         enum uint usableStunned = 0x8, usableFeared = 0x20000, usableConfused = 0x40000;
         const ex5 = spell.casting.attributesEx5;
-        if ((flags & UnitFlags.stunned) && (!(ex5 & usableStunned) || needsGlyphStunned(me, spell)))
+        if ((flags & UnitFlags.stunned) && (!(ex5 & usableStunned) || needsGlyphStunned(character, spell)))
             return SpellCastResult.stunned;
         if ((flags & UnitFlags.silenced) && spell.casting.preventionType == preventionSilence)
             return SpellCastResult.silenced;
@@ -441,7 +466,7 @@ package(dmangos.world):
     /// `SPELL_AURA_ABILITY_IGNORE_AURASTATE` of misc 1 over it, Juggernaut's and Warbringer's).
     private bool combatForbids(const(SpellInfo)* spell)
     {
-        return (spell.attributes & spellAttrNotInCombat) && me.melee.inCombat
+        return (spell.attributes & spellAttrNotInCombat) && melee.inCombat
             && !(isWotlk && freeing(spell, AuraType.ignoreAuraState) == 1);
     }
 
@@ -621,23 +646,23 @@ package(dmangos.world):
                 return SpellCastResult.badTargets;
             if (!creature.alive && !reachesDead(*spell))
                 return SpellCastResult.targetsDead;
-            if (needsEnemy && !canAttack(me.melee.relatingNow(), creature.ai.relatingOf(), env.clientData))
+            if (needsEnemy && !canAttack(melee.relatingNow(), creature.ai.relatingOf(), env.clientData))
                 return SpellCastResult.targetFriendly;
             at = creature.position;
             reach = creature.values.get!UNIT_FIELD_COMBATREACH;
             targetMoves = creature.movement.flags;
         }
-        else if (auto other = me.melee.playerOnMap(guid))
+        else if (auto other = melee.playerOnMap(guid))
         {
             if (playerHandoff)
             {
                 if (other.transferring)
                     return SpellCastResult.badTargets;
-                if (!needsEnemy && !isFriend(me.melee.relatingNow(), other.melee.relatingNow(), env.clientData,
+                if (!needsEnemy && !isFriend(melee.relatingNow(), other.melee.relatingNow(), env.clientData,
                     spells.groups.sameGroup(me.state.guid, other.state.guid)))
                     return SpellCastResult.targetEnemy;
             }
-            if (needsEnemy && !canAttack(me.melee.relatingNow(), other.melee.relatingNow(), env.clientData,
+            if (needsEnemy && !canAttack(melee.relatingNow(), other.melee.relatingNow(), env.clientData,
                 spells.groups.sameGroup(me.state.guid, other.state.guid)))
                 return SpellCastResult.targetFriendly;
             // Not a friend's spell on one dueling another (TrinityCore issue 19518, Devour Magic).
@@ -660,10 +685,10 @@ package(dmangos.world):
             if (playerHandoff)
             {
                 const other = targetReplica.playerRelations(env.clientData);
-                if (needsEnemy && !canAttack(me.melee.relatingNow(), other, env.clientData,
+                if (needsEnemy && !canAttack(melee.relatingNow(), other, env.clientData,
                     spells.groups.sameGroup(me.state.guid, targetReplica.guid)))
                     return SpellCastResult.targetFriendly;
-                if (!needsEnemy && !isFriend(me.melee.relatingNow(), other, env.clientData,
+                if (!needsEnemy && !isFriend(melee.relatingNow(), other, env.clientData,
                     spells.groups.sameGroup(me.state.guid, guid)))
                     return SpellCastResult.targetEnemy;
             }
@@ -699,7 +724,7 @@ package(dmangos.world):
 
     SpellCastResult checkSpellFocusAndNamedObject(const(SpellInfo)* spell, bool triggered)
     {
-        const result = me.professions.checkSpellFocus(spell);
+        const result = professions.checkSpellFocus(spell);
         if (result != SpellCastResult.ok)
             return result;
         if (!triggered && spells.targeting.namedIsMissing(spell))

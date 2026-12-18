@@ -40,6 +40,9 @@ enum : uint
 /// See the module documentation.
 final class Guilding
 {
+    import dmangos.world.creatures.npchandlers : NpcServices;
+    import dmangos.world.social.tradehandlers : Trading;
+    import dmangos.world.character.roles : peer, PlayerSelf;
     import dmangos.log : info;
     import dmangos.world.character : Character, PlayerDirectory;
     import dmangos.world.cluster.hooks : ClusterHooks;
@@ -49,7 +52,13 @@ final class Guilding
     import dmangos.world.session : Handles, WorldState;
     import dmangos.bytes;
 
-    private Character me;
+    private PlayerSelf me;
+    // The player's other parts it calls (`handPeers`).
+    @peer private
+    {
+        NpcServices npcs;
+        Trading trading;
+    }
 
     // What it uses of the world, handed at construction.
     private ClusterHooks cluster;
@@ -429,7 +438,7 @@ final class Guilding
     {
         import dmangos.world.creatures.npchandlers : NpcFlag;
 
-        auto npc = me.npcs.interactable(request.guid, NpcFlag.petitioner);
+        auto npc = npcs.interactable(request.guid, NpcFlag.petitioner);
         if (npc is null)
             return;
         if (sellsArenaCharters(npc))
@@ -456,7 +465,7 @@ final class Guilding
     {
         import dmangos.world.creatures.npchandlers : NpcFlag;
 
-        auto npc = me.npcs.interactable(request.npc, NpcFlag.petitioner);
+        auto npc = npcs.interactable(request.npc, NpcFlag.petitioner);
         if (npc is null)
             return;
         if (sellsArenaCharters(npc))
@@ -516,7 +525,7 @@ final class Guilding
         import dmangos.world.objects : lowGuid;
         import dmangos.world.social.arenateam : isArenaType;
 
-        if (me.trading.itemByGuid(request.charter) is null)
+        if (trading.itemByGuid(request.charter) is null)
             return;
         const p = env.worldDatabase.loadPetition(lowGuid(request.charter));
         if (p.isNull || p.get.owner != me.state.lowGuid)
@@ -676,7 +685,7 @@ final class Guilding
                 return turnResult(petitionTurnNeedMoreSignatures);
             if (!arena.mayTurnIn(p.get))
                 return;
-            auto charter = me.trading.itemByGuid(request.guid);
+            auto charter = trading.itemByGuid(request.guid);
             if (charter is null)
                 return;
             me.state.inventory.destroy(charter.bagSlot, charter.slot);
@@ -693,7 +702,7 @@ final class Guilding
             return turnResult(petitionTurnNeedMoreSignatures);
         if (mirror.named(p.get.name) !is null)
             return result(GuildCommand.create, p.get.name, GuildError.nameExistsS);
-        auto item = me.trading.itemByGuid(request.guid);
+        auto item = trading.itemByGuid(request.guid);
         if (item is null)
             return;
         me.state.inventory.destroy(item.bagSlot, item.slot);
@@ -1129,7 +1138,7 @@ final class Guilding
     {
         import dmangos.world.creatures.npchandlers : NpcFlag;
 
-        if (me.npcs.interactable(request.guid, NpcFlag.tabardDesigner) is null)
+        if (npcs.interactable(request.guid, NpcFlag.tabardDesigner) is null)
             return;
         me.deliver(tabardVendorActivate(request.guid));
     }
@@ -1148,7 +1157,7 @@ final class Guilding
 
         const vendor = request.vendor;
         const uint[5] emblem = request.emblem;
-        if (me.npcs.interactable(vendor, NpcFlag.tabardDesigner) is null)
+        if (npcs.interactable(vendor, NpcFlag.tabardDesigner) is null)
             return emblemResult(invalidVendor);
         auto g = current();
         if (g is null)

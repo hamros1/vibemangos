@@ -123,7 +123,7 @@ mixin template TbcClassRules()
             }
         if (poison is null)
             return 0;
-        const combo = me.spells.combo.spending;
+        const combo = spells.combo.spending;
         const doses = poison.stacks < combo ? poison.stacks : combo;
         if (isWotlk && me.state.auras.find(glyphOfEnvenom) !is null) // ("no longer consumes" it)
             {}
@@ -288,7 +288,7 @@ mixin template TbcClassRules()
             if (!env.settings.forever)
                 return;
             const back = sanctifiedMana(env.clientData, me.state.auras.list, cost, uniform(0, 100, me.map.random));
-            auto caster = Caster.of(me);
+            auto caster = Caster.of(character);
             if (back > 0)
                 energizeBy(caster, seal, me.map.unit(me.state.guid), Power.mana, back);
         }
@@ -308,7 +308,7 @@ mixin template TbcClassRules()
                     aura.duration = aura.maxDuration;
                     if (unit.kind == UnitKind.player) // its bearer's buff bar, and this paladin's target frame
                         unit.session.auras.sendDuration(aura);
-                    me.auras.sendExtraAuraInfo(aura.spell, target);
+                    auras.sendExtraAuraInfo(aura.spell, target);
                 }
     }
 
@@ -326,7 +326,7 @@ mixin template TbcClassRules()
         {
             import dmangos.world.spells.glyphs : guardianSpiritRanOut;
 
-            guardianSpiritRanOut(me, aura);
+            guardianSpiritRanOut(character, aura);
         }
     }
 
@@ -341,7 +341,7 @@ mixin template TbcClassRules()
             foreach (rank; [30328u, 30327, 30326])
                 if (me.state.knowsSpell(rank))
                 {
-                    auto pet = me.pets.ownPet;
+                    auto pet = pets.ownPet;
                     const talent = env.worldData.spells.spell(rank);
                     if (pet !is null && pet.alive && talent !is null && gained > 0)
                         castCustom(petMana, pet.guid, CustomValues.first(gained * talent.simpleValue(0) / 100));
@@ -417,7 +417,7 @@ mixin template TbcClassRules()
         windfuryAttacking = true;
         scope (exit)
             windfuryAttacking = false;
-        const bonus = cast(int)((power + windfuryBonus(me)) / 14.0f * speed);
+        const bonus = cast(int)((power + windfuryBonus(character)) / 14.0f * speed);
         foreach (_; 0 .. 2)
             if (victim.alive)
                 castCustom(type == AttackType.offHand ? windfuryOff : windfuryMain, victim.combatGuid,
@@ -539,7 +539,7 @@ mixin template TbcClassRules()
     {
         foreach (aura; me.state.auras.list.dup)
             if (aura.has(AuraType.modRoot) || (!aura.positive && aura.has(AuraType.modDecreaseSpeed)))
-                me.auras.removeAura(aura);
+                auras.removeAura(aura);
     }
 
     /// Devastate on `target`: "Sunder the target's armor causing the Sunder Armor effect" (its tooltip; its first effect
@@ -681,7 +681,7 @@ mixin template TbcClassRules()
             if (weaker && bonus is null)
                 castCustom(preyBonus, me.state.guid, CustomValues.first(aura.amount[0]));
             else if (!weaker && bonus !is null)
-                me.auras.removeAura(bonus);
+                auras.removeAura(bonus);
             break;
         }
         case hysteria:
@@ -750,7 +750,7 @@ mixin template TbcClassRules()
         foreach (aura; auras.list)
             if (aura.caster == me.state.guid && (aura.spell.id == bloodPlague || aura.spell.id == frostFever))
                 spread ~= aura.spell.id;
-        if (glyphed(me, 63_334)) // Glyph of Disease: "refreshes disease durations ... on your primary target"
+        if (glyphed(character, 63_334)) // Glyph of Disease: "refreshes disease durations ... on your primary target"
             foreach (disease; spread)
                 castCustom(disease, target.combatGuid);
         const reach = radius(*spell, 2, env.clientData);
@@ -771,7 +771,7 @@ mixin template TbcClassRules()
     package(dmangos.world) void manaShieldStruck()
     {
         enum uint improved = 37_424, arcaneSurge = 37_436;
-        const chance = bonusOf(me, improved);
+        const chance = bonusOf(character, improved);
         if (chance > 0 && uniform01(me.map.random) * 100 < chance)
             castCustom(arcaneSurge, me.state.guid);
     }
@@ -919,13 +919,13 @@ mixin template TbcClassRules()
             if (!victim)
                 return lavaLashFactor(spell);
             const diseases = diseasesOn(victim).length;
-            const talents = talentsAndGlyphs(me, spell, victim)
+            const talents = talentsAndGlyphs(character, spell, victim)
                 * druidDamageFactor(spell, victim) * deathKnightFactor(spell, victim, diseases); // (Rend and
             if (!ofFamily(spell, SpellFamily.deathKnight, bloodStrikeFlag | obliterateFlag | heartStrikeFlag)) // Tear's)
                 return lavaLashFactor(spell) * talents; // (or a shaman's Lava Lash's)
             const third = effectValue(*spell, 2, me.state.level, 0);
             const per = ofFamily(spell, SpellFamily.deathKnight, heartStrikeFlag) ? third : third / 2.0f;
-            return (1 + diseases * per / 100.0f * diseaseShareFactor(me)) * talents;
+            return (1 + diseases * per / 100.0f * diseaseShareFactor(character)) * talents;
         }
         else
             return 1;
@@ -959,7 +959,7 @@ mixin template TbcClassRules()
             else if (ofFamily(spell, SpellFamily.deathKnight, scourgeStrikeFlag) && damage)
             {
                 const shadow = cast(int)(damage * effectValue(*spell, 2, me.state.level, 0) / 100.0f * diseases.length
-                    * diseaseShareFactor(me));
+                    * diseaseShareFactor(character));
                 if (shadow > 0 && victim.alive)
                     castCustom(scourgeStrikeShadow, victim.combatGuid, CustomValues([shadow, 0, 0], 0b1));
             }
@@ -1159,7 +1159,7 @@ mixin template TbcClassRules()
             {
                 if (hit.spell is null || !(hit.procEx & ProcEx.criticalHit))
                     return false;
-                const cost = me.spells.costOf(*hit.spell);
+                const cost = spells.costOf(*hit.spell);
                 if (cost <= 0)
                     return false;
                 casts ~= Procs.ProcCast(thrillMana, me.state.guid, CustomValues.first(cost * 40 / 100));
@@ -1172,7 +1172,7 @@ mixin template TbcClassRules()
             if (earthShield.canFind(aura.spell.id))
             {
                 casts ~= Procs.ProcCast(earthShieldHeal, me.state.guid, CustomValues.first(aura.amount[0]
-                    * (100 + glyphOfCaster(me, aura, 63_279)) / 100));
+                    * (100 + glyphOfCaster(character, aura, 63_279)) / 100));
                 return true;
             }
         }
@@ -1185,7 +1185,7 @@ mixin template TbcClassRules()
     {
         import dmangos.world.spells.wotlkclassprocs : shamanSet;
 
-        if (isTbc && shamanSet(me, aura, hit, c, casts))
+        if (isTbc && shamanSet(character, aura, hit, c, casts))
             return true;
         static if (isTbc && !isWotlk)
             if (aura.spell.triggerSpell[i] == dummyTrigger)
@@ -1261,7 +1261,7 @@ mixin template TbcClassRules()
             enum uint backlash = 32_409;
             if (damage && (spell.id == 32_379 || spell.id == 32_996 || (isWotlk && (spell.id == 48_157
                     || spell.id == 48_158))))
-                castCustom(backlash, me.state.guid, CustomValues.first(painAndSuffering(me, damage)));
+                castCustom(backlash, me.state.guid, CustomValues.first(painAndSuffering(character, damage)));
         }
     }
 
@@ -1344,8 +1344,8 @@ mixin template TbcClassRules()
                 if (auto by = me.map.unit(aura.caster))
                     if (by.kind == UnitKind.player && (aura.amount[1] -= damage) <= 0)
                     {
-                        me.auras.removeAura(aura);
-                        by.session.classRules.seedBurst(UnitRef.of(me), aura.spell.id, died: false);
+                        auras.removeAura(aura);
+                        by.session.classRules.seedBurst(UnitRef.of(character), aura.spell.id, died: false);
                     }
     }
 
@@ -1382,9 +1382,9 @@ mixin template TbcClassRules()
         enum uint mendingHeal = 33_110, mending = 41_635;
         const heal = aura.amount[0], left = aura.charges, by = aura.spell, priest = aura.caster;
         if (me.state.auras.list.canFind!(a => a is aura))
-            me.auras.removeAura(aura);
+            auras.removeAura(aura);
         // The heal is the priest's, with the priest's healing (the struck one's own: only with the priest away)
-        auto healer = priest == me.state.guid ? UnitRef.of(me) : me.map.unit(priest);
+        auto healer = priest == me.state.guid ? UnitRef.of(character) : me.map.unit(priest);
         if (healer && healer.kind == UnitKind.player && healer.session.state !is null)
             healer.session.classRules.castCustom(mendingHeal, me.state.guid, CustomValues.first(heal));
         else
@@ -1452,6 +1452,37 @@ mixin template TbcClassRules()
             }
         if (embrace !is null)
             takeAuraFrom(target, embrace);
+    }
+
+    /// Lightning Overload's second spells: each Lightning Bolt and Chain Lightning rank's (the same rank, half its
+    /// amount, of 45284-45302; 3.3.5a's new ranks' 49239, 49240, 49268, 49269: Spell.dbc's, those without a cost).
+    private static immutable uint[2][] overloadSpells = cast(uint[2][]) [[403, 45_284], [529, 45_286], [548, 45_287],
+        [915, 45_288], [943, 45_289], [6041, 45_290], [10_391, 45_291], [10_392, 45_292], [15_207, 45_293],
+        [15_208, 45_294], [25_448, 45_295], [25_449, 45_296], [421, 45_297], [930, 45_298], [2860, 45_299],
+        [10_605, 45_300], [25_439, 45_301], [25_442, 45_302]]
+        ~ (isWotlk ? cast(uint[2][]) [[49_237, 49_239], [49_238, 49_240], [49_270, 49_268], [49_271, 49_269]] : null);
+
+    /**
+     * 2.4.3's Lightning Overload: "Gives your Lightning Bolt and Chain Lightning spells a $s1% chance to cast a
+     * second, similar spell on the same target at no additional cost that causes half damage and no threat" (its
+     * tooltip): a roll at each cast, the second at its first target. 3.3.5a's chance is the talent's proc chance
+     * ("$h%"), 2.4.3's its amount.
+     */
+    private void lightningOverload(const(SpellInfo)* spell, ulong target)
+    {
+        import std.random : uniform01;
+
+        const second = rankSpell(overloadSpells, spell.id);
+        if (!second)
+            return;
+        static immutable uint[] talent = [30_675, 30_678, 30_679, 30_680, 30_681];
+        foreach (rank; talent)
+            if (auto aura = me.state.auras.find(rank))
+            {
+                if (uniform01(me.map.random) * 100 < (isWotlk ? aura.spell.casting.procChance : aura.amount[0]))
+                    castCustom(second, target);
+                return;
+            }
     }
 }
 

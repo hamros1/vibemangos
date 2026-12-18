@@ -79,12 +79,22 @@ private alias LevelSetter = void delegate(Creature, uint); /// ditto
 
 final class Guardians
 {
+    import dmangos.world.creatures.pethandlers : Pets;
+    import dmangos.world.spells.spellhandlers : Spells;
+    import dmangos.world.character.roles : peer, PlayerPresence;
     import dmangos.world.character : Character;
     import dmangos.world.session : Handles, WorldState;
 
     import dmangos.world.core.worldenvironment : WorldEnvironment;
 
-    private Character me;
+    private PlayerPresence me;
+    private Character character; // the whole player, for what takes it
+    // The player's other parts it calls (`handPeers`).
+    @peer private
+    {
+        Pets pets;
+        Spells spells;
+    }
 
     private WorldEnvironment env;
 
@@ -96,6 +106,7 @@ final class Guardians
     this(Character me, WorldEnvironment env, Summoner summonCreature, LevelSetter setCreatureLevel)
     {
         this.me = me;
+        this.character = me;
         this.env = env;
         this.summonCreature = summonCreature;
         this.setCreatureLevel = setCreatureLevel;
@@ -143,7 +154,7 @@ final class Guardians
         // `SummonProperties.dbc` title 9, a siege engine built beside a hunter's pet; nor any other there: a Death
         // Knight's gargoyle and rune weapon come beside its ghoul)
         const vehicle = isWotlk || env.worldData.npcs !is null && env.worldData.npcs.vehicles.vehicleOf.get(entry, 0);
-        if (t is null || (summonOne && !vehicle && me.pets.ownPet !is null))
+        if (t is null || (summonOne && !vehicle && pets.ownPet !is null))
             return null;
         // Cast again: the ones of its entry go, and unless it may summon anew, that is all.
         if (!summonOne && !triggered)
@@ -169,7 +180,7 @@ final class Guardians
             level = guardianLevel(me.state.level, isWotlk ? 1 : t.minLevel, isWotlk ? uint.max : t.maxLevel, trinket,
                 trinket ? me.state.skillRank(skillEngineering) : 0);
         }
-        const ms = me.spells.modDuration(spell, duration(*spell, env.clientData, me.state.level));
+        const ms = spells.modDuration(spell, duration(*spell, env.clientData, me.state.level));
         const count = summonOne ? 1 : summonCount(value);
         const spread = radius(*spell, i, env.clientData);
         const hawk = entry == hawkCreature; // (a Forever realm's Summon Hawk: tools/forever/worlddb.py)
@@ -195,13 +206,13 @@ final class Guardians
             {
                 made ~= g;
                 if (isWotlk && entry == npcRuneWeapon)
-                    runeWeaponComes(g, me, targets.unit);
+                    runeWeaponComes(g, character, targets.unit);
                 if (hawk)
                     hawkDives(g, targets.unit);
                 if ((snakes || entry == gargoyle) && targets.unit && g.ai !is null && g.ai.combatTarget(targets.unit).alive)
                     g.ai.attackedBy(g.ai.combatTarget(targets.unit));
             }
-        me.pets.checkpointSummons(Yes.immediate);
+        pets.checkpointSummons(Yes.immediate);
         return made;
     }
 
@@ -273,7 +284,7 @@ final class Guardians
         if (!makeGuardian(null, entry, guardianSpot(targets, 0, 0), me.state.level,
             cast(int) seconds * 1000))
             return false;
-        me.pets.checkpointSummons(Yes.immediate);
+        pets.checkpointSummons(Yes.immediate);
         return true;
     }
 
@@ -290,7 +301,7 @@ final class Guardians
         {
             import dmangos.world.creatures.summonstats : scaleGuardian;
 
-            scaleGuardian(g, me, level);
+            scaleGuardian(g, character, level);
         }
         ref v = g.values;
         const faction = me.state.values.factionTemplate;
@@ -309,7 +320,7 @@ final class Guardians
         g.generator = new FollowMovement(me.state.guid, guardianFollowDistance, guardianFollowAngle);
         me.map.flushObjectChanges(g);
         guardians_ ~= g.guid;
-        Dueling.duelToCreatures(me); // its owner's duel, if one is on
+        Dueling.duelToCreatures(character); // its owner's duel, if one is on
         return g;
     }
 
@@ -319,7 +330,7 @@ final class Guardians
         enum uint earthElemental = 15_352, fireElemental = 15_438, earthTotem = 15_430, fireTotem = 15_439;
         if (entry != earthElemental && entry != fireElemental)
             return 0;
-        foreach (totem; me.pets.ownTotems())
+        foreach (totem; pets.ownTotems())
             if (totem.template_.entry == (entry == earthElemental ? earthTotem : fireTotem))
                 return totem.guid;
         return 0;

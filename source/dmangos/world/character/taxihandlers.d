@@ -29,13 +29,37 @@ private alias NpcLookup = Npc delegate(MapObject);
 
 final class Taxi
 {
+    import dmangos.world.spells.aurahandlers : PlayerAuras;
+    import dmangos.world.combat.combathandlers : Melee;
+    import dmangos.world.creatures.npchandlers : NpcServices;
+    import dmangos.world.creatures.pethandlers : Pets;
+    import dmangos.world.combat.pvp : PvP;
+    import dmangos.world.character.reputationhandlers : Reputations;
+    import dmangos.world.spells.spellhandlers : Spells;
+    import dmangos.world.social.tradehandlers : Trading;
+    import dmangos.world.character.teleport : Travel;
+    import dmangos.world.character.roles : peer, PlayerSelf;
     import dmangos.world.character : Character;
     import dmangos.world.session : Handles, WorldState;
     import dmangos.world.spells.casting : SpellCastResult;
 
     import dmangos.world.core.worldenvironment : WorldEnvironment;
 
-    private Character me;
+    private PlayerSelf me;
+    private Character character; // the whole player, for what takes it
+    // The player's other parts it calls (`handPeers`).
+    @peer private
+    {
+        PlayerAuras auras;
+        Melee melee;
+        NpcServices npcs;
+        Pets pets;
+        PvP pvp;
+        Reputations reputations;
+        Spells spells;
+        Trading trading;
+        Travel travel;
+    }
 
     private WorldEnvironment env;
 
@@ -51,6 +75,7 @@ final class Taxi
     this(Character me, WorldEnvironment env, NpcLookup npcFor)
     {
         this.me = me;
+        this.character = me;
         this.env = env;
         this.npcFor = npcFor;
     }
@@ -111,7 +136,7 @@ final class Taxi
     @Handles(Opcode.CMSG_TAXIQUERYAVAILABLENODES, WorldState.inWorld)
     void handleTaxiQueryAvailableNodes(const ClientGuid request)
     {
-        auto npc = me.npcs.interactable(request.guid, NpcFlag.flightMaster);
+        auto npc = npcs.interactable(request.guid, NpcFlag.flightMaster);
         if (npc is null)
             return;
         const node = taxiNodeOf(npc);
@@ -141,7 +166,7 @@ final class Taxi
     {
         const guid = request.flightMaster;
         const uint[2] nodes = request.nodes;
-        auto npc = me.npcs.interactable(guid, NpcFlag.flightMaster);
+        auto npc = npcs.interactable(guid, NpcFlag.flightMaster);
         if (npc is null)
             return;
         if (!knowsNode(me.state.data.taxiMask, nodes[0]) || !knowsNode(me.state.data.taxiMask, nodes[1]))
@@ -155,7 +180,7 @@ final class Taxi
     {
         const guid = request.flightMaster;
         const count = request.nodes.length;
-        auto npc = me.npcs.interactable(guid, NpcFlag.flightMaster);
+        auto npc = npcs.interactable(guid, NpcFlag.flightMaster);
         if (npc is null || count > 64)
             return;
         uint[] nodes;
@@ -180,7 +205,7 @@ final class Taxi
         enum float interactionDistance = 5;
         if (nodes.length < 2 || flying)
             return;
-        if (me.loggingOut || me.melee.inCombat)
+        if (character.loggingOut || melee.inCombat)
             return sendTaxiReply(TaxiReply.playerBusy);
         if (me.state.values.get!UNIT_FIELD_MOUNTDISPLAYID)
             return sendTaxiReply(TaxiReply.alreadyMounted);
@@ -190,7 +215,7 @@ final class Taxi
         if (form && form != battleStance && form != defensiveStance && form != berserkerStance && form != shadow
             && form != stealth)
             return sendTaxiReply(TaxiReply.shapeshifted);
-        if (me.spells.generic.active)
+        if (spells.generic.active)
             return sendTaxiReply(TaxiReply.playerBusy);
         const start = env.clientData.taxiNodes.lookup(nodes[0]);
         if (start is null)
@@ -202,7 +227,7 @@ final class Taxi
             > (2 * interactionDistance) ^^ 2)
             return sendTaxiReply(TaxiReply.tooFarAway);
         TaxiFlight flight;
-        if (!planFlight(env.clientData, nodes, me.reputations.reputationPriceDiscount(npc.npcValues.factionTemplate),
+        if (!planFlight(env.clientData, nodes, reputations.reputationPriceDiscount(npc.npcValues.factionTemplate),
                 flight))
             return sendTaxiReply(TaxiReply.unspecified);
         // The mount: the first node's, for the player's team.
@@ -214,8 +239,8 @@ final class Taxi
         if (!me.state.canAfford(Copper(flight.cost)))
             return sendTaxiReply(TaxiReply.notEnoughMoney);
 
-        me.melee.stop(No.clientInitiated);
-        me.trading.cancelTrade(Yes.tellMe);
+        melee.stop(No.clientInitiated);
+        trading.cancelTrade(Yes.tellMe);
         me.state.pay(Copper(flight.cost));
         sendTaxiReply(TaxiReply.ok);
         takeOff(flight, display);
@@ -236,7 +261,7 @@ final class Taxi
         const entry = env.clientData.taxiPaths.lookup(pathId);
         if (entry is null || flying || me.state is null)
             return false;
-        if (me.loggingOut || me.melee.inCombat)
+        if (character.loggingOut || melee.inCombat)
         {
             sendTaxiReply(TaxiReply.playerBusy);
             return false;
@@ -266,15 +291,15 @@ final class Taxi
             || form == shadow || form == stealth;
         foreach (aura; me.state.auras.list.dup)
             if (aura.has(AuraType.mounted) || (!keepsForm && aura.has(AuraType.modShapeshift)))
-                me.auras.removeAura(aura);
+                auras.removeAura(aura);
         if (me.state is null)
             return false;
-        me.spells.interruptCast(SpellCastResult.interrupted);
+        spells.interruptCast(SpellCastResult.interrupted);
         const mountCreature = taxiMountCreature(start, env.clientData.teamForRace(me.state.race));
         const mountTemplate = mountCreature in env.worldData.creatureTemplates;
         const display = mountTemplate is null ? 0 : chooseDisplay(*mountTemplate, me.map.random);
-        me.melee.stop(No.clientInitiated);
-        me.trading.cancelTrade(Yes.tellMe);
+        melee.stop(No.clientInitiated);
+        trading.cancelTrade(Yes.tellMe);
         sendTaxiReply(TaxiReply.ok);
         takeOff(flight, display);
         info!"%s: '%s' flies by a spell along path %s from node %s to %s (%s ms)"(me.remoteAddress, me.state.name,
@@ -288,8 +313,8 @@ final class Taxi
         import dmangos.world.creatures.pet : PetSlot;
 
         // The pet stays behind until the landing (`Player::Mount` without an aura: `UnsummonPetTemporaryIfAny`).
-        if (me.pets.ownPet !is null)
-            me.pets.unsummon(PetSlot.current);
+        if (pets.ownPet !is null)
+            pets.unsummon(PetSlot.current);
         const at = me.state.position;
         me.state.values.set!UNIT_FIELD_MOUNTDISPLAYID(display);
         me.state.values.addFlags!UNIT_FIELD_FLAGS(UnitFlags.taxiFlight);
@@ -301,7 +326,7 @@ final class Taxi
         taxiRelocate = 0;
         taxiSavedPoint = -1;
         noteFlightPoint();
-        me.map.sendToWatchers(me, monsterMove(me.state.guid, taxiSpline), Yes.includeSelf);
+        me.map.sendToWatchers(character, monsterMove(me.state.guid, taxiSpline), Yes.includeSelf);
     }
 
     // `player.data.taxiPath`, what a save writes, follows the flight: the path point ahead of the player.
@@ -333,7 +358,7 @@ final class Taxi
         case SavedFlight.node:
             if (const n = env.clientData.taxiNodes.lookup(node))
             {
-                me.travel.teleportTo(n.mapId, Position(n.x, n.y, n.z, me.state.position.orientation));
+                travel.teleportTo(n.mapId, Position(n.x, n.y, n.z, me.state.position.orientation));
                 return;
             }
             goto case SavedFlight.invalid;
@@ -370,7 +395,7 @@ final class Taxi
     private void teleportHome()
     {
         const home = me.state.data.homeBind;
-        me.travel.teleportTo(home.map, Position(home.x, home.y, home.z, me.state.position.orientation));
+        travel.teleportTo(home.map, Position(home.x, home.y, home.z, me.state.position.orientation));
     }
 
     private uint taxiSplineId;
@@ -387,7 +412,7 @@ final class Taxi
         if (taxiRelocate <= 0)
         {
             taxiRelocate = 1000;
-            me.map.relocated(me);
+            me.map.relocated(character);
         }
         if (taxiSpline.finalized)
             landTaxi();
@@ -403,13 +428,13 @@ final class Taxi
         me.state.values.set!UNIT_FIELD_MOUNTDISPLAYID(0u);
         me.state.values.removeFlags!UNIT_FIELD_FLAGS(UnitFlags.taxiFlight);
         me.flushPlayerChanges();
-        me.pvp.pvpArrived();
+        pvp.pvpArrived();
         if (destination !is null)
-            me.travel.teleportTo(me.map.id, Position(destination.x, destination.y, destination.z, me.state.position.orientation));
-        me.pets.onArrival(); // the pet comes back (`Player::Unmount`: `ResummonPetTemporaryUnSummonedIfAny`)
+            travel.teleportTo(me.map.id, Position(destination.x, destination.y, destination.z, me.state.position.orientation));
+        pets.onArrival(); // the pet comes back (`Player::Unmount`: `ResummonPetTemporaryUnSummonedIfAny`)
         if (arrivedAt == visionNode)
             if (auto shape = me.state.auras.find(asVisionGuide))
-                me.auras.removeAura(shape);
+                auras.removeAura(shape);
         if (destination !is null && landed !is null)
             landed(arrivedAt);
     }

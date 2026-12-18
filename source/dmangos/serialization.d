@@ -81,6 +81,14 @@ struct SizePrefixed
 {
 }
 
+/// The bytes of `value`, serialized.
+const(ubyte)[] serialized(T)(auto ref const T value) if (is(T == struct))
+{
+    ByteWriter writer;
+    serialize(writer, value);
+    return writer.data;
+}
+
 /// Appends `value` to `writer`.
 void serialize(T)(ref ByteWriter writer, auto ref const T value) if (is(T == struct))
 {

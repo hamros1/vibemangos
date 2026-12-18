@@ -101,18 +101,18 @@ mixin template TalentGroups()
                     {
                         spells ~= spell;
                         if (auto aura = me.state.auras.find(spell))
-                            me.auras.removeAura(aura);
-                        me.spellbook.unlearn(spell);
+                            auras.removeAura(aura);
+                        spellbook.unlearn(spell);
                     }
         ushort[6] glyphs = glyphsOf(me.state); // (3.3.5a's; none before)
         foreach (slot, glyph; glyphs)
             if (const properties = env.clientData.glyphProperties.lookup(glyph))
                 if (auto aura = me.state.auras.find(properties.spellId))
-                    me.auras.removeAura(aura);
+                    auras.removeAura(aura);
         // In: the other group's.
         foreach (spell; otherSpells)
         {
-            me.spellbook.learn(spell);
+            spellbook.learn(spell);
             if (const info = env.worldData.spells.spell(spell))
                 applyPassive(info);
         }
@@ -151,7 +151,7 @@ mixin template TalentGroups()
         foreach (aura; me.state.auras.list)
             if (aura.caster == me.state.guid && !aura.passive)
                 foreach (i; 0 .. 3)
-                    found.require(aura)[i] = aura.effects & (1 << i) ? me.spells.effectMod(aura.spell, i, 1000) : 0;
+                    found.require(aura)[i] = aura.effects & (1 << i) ? spells.effectMod(aura.spell, i, 1000) : 0;
         return found;
     }
 
@@ -162,7 +162,7 @@ mixin template TalentGroups()
         foreach (aura, now; strengthsOfOwnAuras())
             if (const was = aura in before)
                 if (*was != now && me.state.auras.find(aura.spell.id, me.state.guid) is aura)
-                    me.auras.removeAura(aura);
+                    auras.removeAura(aura);
     }
 
     /// The client told: 3.3.5a's talent frame by `SMSG_TALENTS_INFO`; before, the spells learned and unlearned did.

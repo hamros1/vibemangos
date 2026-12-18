@@ -40,6 +40,17 @@ struct QuestGiver
 /// See the module documentation.
 final class QuestLog
 {
+    import dmangos.world.character.itemhandlers : Bags;
+    import dmangos.world.instances.battlefield : Battlefield;
+    import dmangos.world.character.exploration : Explorer;
+    import dmangos.world.gm.actions : GmActions;
+    import dmangos.world.character.homebind : Homebind;
+    import dmangos.world.creatures.npchandlers : NpcServices;
+    import dmangos.world.objects.gameobjecthandlers : ObjectUse;
+    import dmangos.world.character.reputationhandlers : Reputations;
+    import dmangos.world.spells.spellhandlers : Spells;
+    import dmangos.world.social.tradehandlers : Trading;
+    import dmangos.world.character.roles : peer, PlayerSelf;
     import dmangos.protocol.npc : ServerGossipComplete;
     import dmangos.world.creatures.creature : Creature;
     import dmangos.world.character.player : DeathState;
@@ -56,7 +67,22 @@ final class QuestLog
     import dmangos.world.session : Handles, WorldState;
     import dmangos.bytes;
 
-    private Character me;
+    private PlayerSelf me;
+    private Character character; // the whole player, for what takes it
+    // The player's other parts it calls (`handPeers`).
+    @peer private
+    {
+        Bags bags;
+        Battlefield battlefield;
+        Explorer explorer;
+        GmActions gmActions;
+        Homebind homebind;
+        NpcServices npcs;
+        ObjectUse objects;
+        Reputations reputations;
+        Spells spells;
+        Trading trading;
+    }
 
     // What it uses of the world, handed at construction.
     private WorldContext context;
@@ -82,6 +108,7 @@ final class QuestLog
     {
         this.honor = honor;
         this.me = me;
+        this.character = me;
         this.context = context;
         this.env = env;
         this.groupRelay = groupRelay;
@@ -267,7 +294,7 @@ package(dmangos.world):
             return false;
         if (quest.requiredSkill && me.state.skillValue(quest.requiredSkill)[0] < quest.requiredSkillValue)
             return false;
-        if (quest.requiredCondition && !me.npcs.conditionMet(quest.requiredCondition))
+        if (quest.requiredCondition && !npcs.conditionMet(quest.requiredCondition))
             return false;
         return true;
     }
@@ -353,7 +380,7 @@ package(dmangos.world):
                 if (const target = env.worldData.quests.quest(quest.leadsTo))
                     return satisfyStatus(*target) && satisfyExclusiveGroup(*target) && satisfyPrevious(*target)
                         && satisfyClassRaceLevel(*target, levelToo: false) && satisfyLeadIns(*target)
-                        && me.reputations.satisfyQuestReputation(*target);
+                        && reputations.satisfyQuestReputation(*target);
         }
         return true;
     }
@@ -433,7 +460,7 @@ package(dmangos.world):
     /// Whether this player may take `quest` now: every requirement met.
     package(dmangos.world) bool canTake(const ref Quest quest)
     {
-        if (auto bg = me.battlefield.current())
+        if (auto bg = battlefield.current())
         {
             import dmangos.world.instances.alterac : AlteracRules;
             if (auto rules = cast(AlteracRules) bg.rules)
@@ -442,7 +469,7 @@ package(dmangos.world):
         }
 
         return satisfyStatus(quest) && satisfyExclusiveGroup(quest) && satisfyClassRaceLevel(quest, levelToo: true)
-            && satisfyPrevious(quest) && satisfyLeadIns(quest) && me.reputations.satisfyQuestReputation(quest)
+            && satisfyPrevious(quest) && satisfyLeadIns(quest) && reputations.satisfyQuestReputation(quest)
             && satisfyQuestTimed(quest)
             && inSeason(quest);
     }
@@ -503,7 +530,7 @@ package(dmangos.world):
     {
         enum int highLevelHideDiff = 7; // levels above the player a quest is still shown
         return satisfyClassRaceLevel(quest, levelToo: false) && satisfyExclusiveGroup(quest) && satisfyPrevious(quest)
-            && satisfyLeadIns(quest) && me.reputations.satisfyQuestReputation(quest) && me.state.level + highLevelHideDiff >= quest.minLevel
+            && satisfyLeadIns(quest) && reputations.satisfyQuestReputation(quest) && me.state.level + highLevelHideDiff >= quest.minLevel
             && me.state.level <= quest.maxLevel && inSeason(quest);
     }
 
@@ -547,13 +574,13 @@ package(dmangos.world):
     {
         import dmangos.world.instances.alterac : AlteracRules;
         import dmangos.world.instances.alteracassaults : groundQuest;
-        if (auto bg = me.battlefield.current())
+        if (auto bg = battlefield.current())
             if (auto rules = cast(AlteracRules) bg.rules)
                 if (me.state.guid in bg.members && !rules.airQuestAllowed(quest.id, bg.members[me.state.guid].team))
                     return false;
         if (quest.id == groundQuest[0] || quest.id == groundQuest[1])
         {
-            auto bg = me.battlefield.current();
+            auto bg = battlefield.current();
             if (bg is null || me.state.guid !in bg.members)
                 return false;
             const side = bg.members[me.state.guid].team;
@@ -596,13 +623,13 @@ package(dmangos.world):
 
         if (!me.map.questSpawnVisible(me.state, guid))
             return false;
-        if (auto npc = me.npcs.interactable(guid, npcFlags))
+        if (auto npc = npcs.interactable(guid, npcFlags))
         {
             giver = giverOf(npc);
             return true;
         }
         // An item in the bags that begins a quest.
-        if (auto item = me.trading.itemByGuid(guid))
+        if (auto item = trading.itemByGuid(guid))
         {
             const proto = item.entry in env.worldData.items;
             if (proto is null || !proto.details.startQuest)
@@ -611,7 +638,7 @@ package(dmangos.world):
             return true;
         }
         auto go = cast(GameObject) me.map.findObject(guid);
-        if (go is null || me.transferring || me.state.deathState != DeathState.alive || !me.objects.withinInteraction(go, 2))
+        if (go is null || me.transferring || me.state.deathState != DeathState.alive || !objects.withinInteraction(go, 2))
             return false;
         const entry = go.template_.entry;
         giver = QuestGiver(go.guid, env.worldData.quests.gameObjectStarts.get(entry, null),
@@ -728,7 +755,7 @@ package(dmangos.world):
         import dmangos.protocol.quest : QuestMark, questgiverStatusMultiple;
 
         QuestMark[] marks;
-        foreach (guid; me.map.objectsKnownTo(me))
+        foreach (guid; me.map.objectsKnownTo(character))
         {
             QuestGiver giver;
             if (markedGiver(guid, giver) && (giver.starts.length || giver.ends.length))
@@ -741,7 +768,7 @@ package(dmangos.world):
     @Handles(Opcode.CMSG_QUESTGIVER_HELLO, WorldState.inWorld)
     void handleQuestgiverHello(const ClientNpcGuid request)
     {
-        me.npcs.handleGossipHello(request);
+        npcs.handleGossipHello(request);
     }
 
     /// The quests the giver takes back or gives, for this player.
@@ -968,7 +995,7 @@ package(dmangos.world):
             import std.algorithm.searching : canFind;
 
             if (!quest.reqItemId[].canFind(giver.itemEntry))
-                if (auto item = me.trading.itemByGuid(guid))
+                if (auto item = trading.itemByGuid(guid))
                 {
                     me.state.inventory.destroy(item.bagSlot, item.slot);
                     me.flushInventory(Yes.moneyChanged);
@@ -978,7 +1005,7 @@ package(dmangos.world):
             completeQuest(id);
         if (quest.srcSpell)
             if (const spell = env.worldData.spells.spell(quest.srcSpell))
-                me.spells.castSpell(spell, SpellTargets(TargetFlags.self, me.state.guid), Yes.triggered, 0);
+                spells.castSpell(spell, SpellTargets(TargetFlags.self, me.state.guid), Yes.triggered, 0);
         me.flushPlayerChanges();
         return true;
     }
@@ -1001,7 +1028,7 @@ package(dmangos.world):
             q.timer = sharedDeadline ? sharedDeadline : env.unixTime + quest.limitTime;
         setSlot(slot, quest.id, cast(uint) q.timer);
         if (const missing = missingSourceItems(quest))
-            me.gmActions.giveItem(quest.srcItemId, missing, Yes.received, No.created); // "You receive"
+            gmActions.giveItem(quest.srcItemId, missing, Yes.received, No.created); // "You receive"
         foreach (i; 0 .. questObjectives)
             if (quest.reqItemId[i])
             {
@@ -1110,7 +1137,7 @@ package(dmangos.world):
         if (auto group = groups.of(me.state.guid))
             foreach (ref slot; group.members)
                 if (slot.guid != me.state.guid)
-                    if (auto other = cast(typeof(me)) players.onlinePlayer(slot.guid))
+                    if (auto other = cast(typeof(character)) players.onlinePlayer(slot.guid))
                         if (other.map is me.map)
                             other.quests.scriptKillCredit(entry, 0);
     }
@@ -1257,7 +1284,7 @@ package(dmangos.world):
                 full |= me.state.inventory.canStoreNew(nullBag, nullSlot, dest, quest.rewItemId[i], quest.rewItemCount[i])
                     != InventoryResult.ok;
         if (full)
-            me.bags.sendEquipError(InventoryResult.inventoryFull);
+            bags.sendEquipError(InventoryResult.inventoryFull);
         return !full;
     }
 
@@ -1285,7 +1312,7 @@ package(dmangos.world):
         {
             auto loot = new Loot(0, null);
             loot.owners[me.state.guid] = true;
-            loot.fill(template_, env.worldData.loot, env.worldData.items, me.map.random, (uint c) => me.npcs.conditionMet(c), null);
+            loot.fill(template_, env.worldData.loot, env.worldData.items, me.map.random, (uint c) => npcs.conditionMet(c), null);
             foreach (lootItem; loot.items)
                 if (auto item = me.state.inventory.create(lootItem.itemId, lootItem.count, lootItem.randomPropertyId))
                 {
@@ -1309,11 +1336,11 @@ package(dmangos.world):
     /// quest (`dungeonFinder`) is handed in once a day (as a daily), and its reward told by the Dungeon Finder.
     void rewardQuest(const ref Quest quest, uint reward, Flag!"dungeonFinder" dungeonFinder = No.dungeonFinder)
     {
-        if (auto copy = me.battlefield.current())
+        if (auto copy = battlefield.current())
             if (copy.paused)
                 return me.systemMessage("This battleground is paused.");
         scope (success) // a battleground's turn-ins (Alterac Valley's armor scraps, its offerings)
-            if (auto copy = me.battlefield.current())
+            if (auto copy = battlefield.current())
             {
                 copy.rules.questRewarded(copy, me.state.guid, quest.id);
                 copy.objectiveChanged();
@@ -1323,19 +1350,19 @@ package(dmangos.world):
             if (quest.reqItemId[i])
                 me.state.inventory.destroyCount(quest.reqItemId[i], quest.reqItemCount[i]);
         if (quest.rewChoiceCount && quest.rewChoiceItemId[reward])
-            me.gmActions.giveItem(quest.rewChoiceItemId[reward], quest.rewChoiceItemCount[reward], Yes.received, No.created, No.showInChat);
+            gmActions.giveItem(quest.rewChoiceItemId[reward], quest.rewChoiceItemCount[reward], Yes.received, No.created, No.showInChat);
         // Received from the quest, not made, and no chat line of its own: the reward window lists them
         // (CMaNGOS `RewardQuest`).
         foreach (i; 0 .. questRewards)
             if (quest.rewItemId[i])
-                me.gmActions.giveItem(quest.rewItemId[i], quest.rewItemCount[i], Yes.received, No.created, No.showInChat);
+                gmActions.giveItem(quest.rewItemId[i], quest.rewItemCount[i], Yes.received, No.created, No.showInChat);
         const slot = questSlot(quest.id);
         if (slot < maxQuestLogSize)
             setSlot(slot, 0);
         const xp = questXp(quest, me.state.level, env.worldData.questXpTable);
         uint maxLevelMoney;
         if (me.state.level < env.settings.maxPlayerLevel)
-            me.explorer.giveXP(xp);
+            explorer.giveXP(xp);
         else
             maxLevelMoney = moneyAddedAtCap(quest);
         // A quest pays (rewOrReqMoney > 0), or costs what canReward saw the purse hold (< 0).
@@ -1346,7 +1373,7 @@ package(dmangos.world):
             me.state.pay(Copper(-quest.rewOrReqMoney));
             me.state.receive(Copper(maxLevelMoney));
         }
-        me.reputations.rewardQuestReputation(quest);
+        reputations.rewardQuestReputation(quest);
         auto q = &statusOf(quest.id);
         q.status = quest.repeatable || quest.daily || quest.weekly ? QuestState.none : QuestState.complete;
         q.rewarded = true;
@@ -1395,7 +1422,7 @@ package(dmangos.world):
         const spellId = quest.rewSpellCast ? quest.rewSpellCast : quest.rewSpell;
         if (spellId)
             if (const spell = env.worldData.spells.spell(spellId))
-                me.spells.castSpell(spell, SpellTargets(TargetFlags.self, me.state.guid), Yes.triggered, 0);
+                spells.castSpell(spell, SpellTargets(TargetFlags.self, me.state.guid), Yes.triggered, 0);
         me.flushInventory(Yes.moneyChanged);
         save();
         info!"%s: '%s' turned in quest %s (%s xp)"(me.remoteAddress, me.state.name, quest.id, xp);
@@ -1433,7 +1460,7 @@ package(dmangos.world):
         foreach (ref slot; group.members)
             if (slot.guid != me.state.guid)
             {
-                auto offer = PartyQuest(action, me.state.guid, slot.guid, group.id, quest.id, me.map.id, me.instanceId_,
+                auto offer = PartyQuest(action, me.state.guid, slot.guid, group.id, quest.id, me.map.id, me.instanceId,
                     at.x, at.y, at.z, status.timer);
                 groupRelay.routePartyQuest(offer);
             }
@@ -1452,7 +1479,7 @@ package(dmangos.world):
             return battlegroundOfMap(message.map) == BattlegroundType.none
                 && battlegroundOfMap(me.map.id) == BattlegroundType.none;
         else
-            return message.map == me.map.id && message.instance == me.instanceId_;
+            return message.map == me.map.id && message.instance == me.instanceId;
     }
 
     package(dmangos.world) void receivePartyQuest(const ref PartyQuest message)
@@ -1488,7 +1515,7 @@ package(dmangos.world):
                 || (pending.sharer && pending.quest != quest.id))
                 return;
             pending = message;
-            me.npcs.closeGossip();
+            npcs.closeGossip();
             me.deliver(questConfirmAccept(quest.id, quest.title, message.sharer));
             return;
         case PartyQuest.Action.offer:
@@ -1672,7 +1699,7 @@ package(dmangos.world):
     bool allowedHere(const ref Quest quest)
     {
         enum uint questTypeRaid = 62;
-        if (!me.homebind.welcomeHere)
+        if (!homebind.welcomeHere)
             return false;
         if (quest.type == questTypeRaid)
             return true;
@@ -1746,7 +1773,7 @@ package(dmangos.world):
         foreach (ref slot; group.members)
             if (auto member = players.onlinePlayer(slot.guid))
                 if (member.state !is null && member.state.deathState != DeathState.ghost
-                        && (member is me || member.looting.atGroupRewardDistance(me.map, at)))
+                        && (member is character || member.looting.atGroupRewardDistance(me.map, at)))
                     member.quests.creditCreatureOrGo(target, spell, guid);
     }
 
@@ -1843,9 +1870,9 @@ package(dmangos.world):
         if (!objectsStale || me.map is null || me.state is null)
             return;
         objectsStale = false;
-        me.explorer.updateAreaSpells(); // (a quest's phase, among others)
+        explorer.updateAreaSpells(); // (a quest's phase, among others)
         if (me.map.questSpawnPhases.length)
-            me.map.refreshVisibility(me);
+            me.map.refreshVisibility(character);
         foreach (o; me.map.objectsNear(me.state.position, env.settings.visibilityDistance))
             if (auto go = cast(GameObject) o)
                 if (go.activatesFor !is null)

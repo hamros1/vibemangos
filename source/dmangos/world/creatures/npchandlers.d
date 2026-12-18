@@ -91,6 +91,19 @@ struct GossipItem
 /// See the module documentation.
 final class NpcServices
 {
+    import dmangos.world.social.auctionhandlers : Auctioneer;
+    import dmangos.world.spells.aurahandlers : PlayerAuras;
+    import dmangos.world.instances.battlefield : Battlefield;
+    import dmangos.world.social.guildhandlers : Guilding;
+    import dmangos.world.objects.gameobjecthandlers : ObjectUse;
+    import dmangos.world.creatures.pethandlers : Pets;
+    import dmangos.world.character.questhandlers : QuestLog;
+    import dmangos.world.character.reputationhandlers : Reputations;
+    import dmangos.world.character.spellbook : Spellbook;
+    import dmangos.world.character.talenthandlers : Talents;
+    import dmangos.world.character.taxihandlers : Taxi;
+    import dmangos.world.events.zonepvp : ZonePvp;
+    import dmangos.world.character.roles : peer, PlayerSelf;
     import dmangos.world.spells.auras : AuraInterrupt;
     import dmangos.world.character : Character;
     import dmangos.world.cluster.hooks : ClusterHooks;
@@ -102,7 +115,24 @@ final class NpcServices
     import dmangos.world.session : Handles, WorldState;
     import dmangos.bytes;
 
-    private Character me;
+    private PlayerSelf me;
+    private Character character; // the whole player, for what takes it
+    // The player's other parts it calls (`handPeers`).
+    @peer private
+    {
+        Auctioneer auctioneer;
+        PlayerAuras auras;
+        Battlefield battlefield;
+        Guilding guild;
+        ObjectUse objects;
+        Pets pets;
+        QuestLog quests;
+        Reputations reputations;
+        Spellbook spellbook;
+        Talents talents;
+        Taxi taxi;
+        ZonePvp zonePvp;
+    }
 
     // What it uses of the world, handed at construction.
     private ClusterHooks cluster;
@@ -128,6 +158,7 @@ final class NpcServices
          bool delegate(uint id) achievementEarned)
     {
         this.me = me;
+        this.character = me;
         this.cluster = cluster;
         this.context = context;
         this.env = env;
@@ -205,13 +236,13 @@ package(dmangos.world):
     /// How a unit or object of `factionTemplate` and the player regard each other (`Reputations.reactionsWith`).
     package(dmangos.world) auto reactionsWith(uint factionTemplate, uint unitFlags = 0)
     {
-        return me.reputations.reactionsWith(factionTemplate, unitFlags);
+        return reputations.reactionsWith(factionTemplate, unitFlags);
     }
 
     /// ditto, for a unit as the relations see it.
     package(dmangos.world) auto reactionsWith(const Relating other)
     {
-        return me.reputations.reactionsWith(other);
+        return reputations.reactionsWith(other);
     }
 
     /// The creature `guid` on the player's map, if it has one of `npcFlags` (0: any) and is close enough.
@@ -222,7 +253,7 @@ package(dmangos.world):
         auto creature = context.npcFor(me.map.findObject(guid)); // a creature, or another node's
         if (creature is null)
             return null;
-        me.auras.interrupt(AuraInterrupt.interacting); // talking to it (CMaNGOS's `DoInteraction`), even if it fails
+        auras.interrupt(AuraInterrupt.interacting); // talking to it (CMaNGOS's `DoInteraction`), even if it fails
         if (npcFlags && !(creature.npcValues.get!UNIT_NPC_FLAGS & npcFlags))
             return null;
         // The dead talk only to spirit healers and guides.
@@ -261,7 +292,7 @@ package(dmangos.world):
         ConditionSubject subject = { player: me.state };
         subject.worldCondition = &scripting.conditionWorldScript;
         subject.achievementEarned = achievementEarned;
-        subject.dailyQuestDone = &me.quests.doneToday;
+        subject.dailyQuestDone = &quests.doneToday;
         if (source !is null)
         {
             subject.creatureInRange = &creatureInRange;
@@ -273,8 +304,8 @@ package(dmangos.world):
         {
             subject.difficulty = where.difficulty;
             subject.creatureNearPlayer = &livingCreatureNearPlayer;
-            subject.worldState = &me.zonePvp.conditionWorldState;
-            subject.pvpScript = &me.zonePvp.conditionPvpScript;
+            subject.worldState = &zonePvp.conditionWorldState;
+            subject.pvpScript = &zonePvp.conditionPvpScript;
             subject.completedEncounter = (uint encounter) => scripting.conditionEncounterCompleted(where, encounter);
             if (auto copy = scripting.instanceScript(where.instanceId))
                 subject.instanceCondition = &copy.condition;
@@ -325,8 +356,8 @@ package(dmangos.world):
         if (creature is null)
             return;
         // A battleground's spirit guide (`npc_spirit_guide`): the dead queue at it, and see its time.
-        if ((creature.npcValues.get!UNIT_NPC_FLAGS & NpcFlag.spiritGuide) && me.battlefield.current() !is null)
-            return me.battlefield.queueAtSpiritGuide(request.guid);
+        if ((creature.npcValues.get!UNIT_NPC_FLAGS & NpcFlag.spiritGuide) && battlefield.current() !is null)
+            return battlefield.queueAtSpiritGuide(request.guid);
         scriptGossipShown = false;
         assaultGossipSource = 0;
         // Its script first (`GossipHello`): it may show its own menu.
@@ -338,12 +369,12 @@ package(dmangos.world):
                 return;
         }
         prepareGossipMenu(creature, creature.gossipMenu);
-        if (auto copy = me.battlefield.current())
+        if (auto copy = battlefield.current())
         {
             import dmangos.world.instances.alterac : AlteracRules;
             if (auto rules = cast(AlteracRules) copy.rules)
                 if (auto npc = cast(Creature) me.map.findObject(request.guid))
-                    foreach (choice; rules.orderChoices(copy, me, npc))
+                    foreach (choice; rules.orderChoices(copy, character, npc))
                     {
                         assaultGossipSource = npc.guid;
                         gossipItems ~= GossipItem(0, choice.text, assaultGossipBase + choice.order);
@@ -355,12 +386,12 @@ package(dmangos.world):
         addBoardOptions(creature);
         // The menu's quests; without gossip of its own a quest giver shows them alone.
         enum uint gossipFlag = 0x1;
-        me.quests.questMenu = null;
+        quests.questMenu = null;
         const flags = creature.npcValues.get!UNIT_NPC_FLAGS;
         if (flags & NpcFlag.questGiver)
-            me.quests.prepareMenu(me.quests.giverOf(creature));
-        if (!(flags & gossipFlag) && me.quests.questMenu.length && !assaultGossipSource)
-            return me.quests.sendPreparedQuest(me.quests.giverOf(creature));
+            quests.prepareMenu(quests.giverOf(creature));
+        if (!(flags & gossipFlag) && quests.questMenu.length && !assaultGossipSource)
+            return quests.sendPreparedQuest(quests.giverOf(creature));
         sendPreparedGossip(creature);
     }
 
@@ -379,7 +410,7 @@ package(dmangos.world):
             {
                 const p = go.position, here = me.state.position;
                 if (p.distanceSq(here) <= 10.0f * 10.0f)
-                    me.objects.onGossipSelect(go, request.option);
+                    objects.onGossipSelect(go, request.option);
                 return;
             }
         }
@@ -445,12 +476,12 @@ package(dmangos.world):
             || creature.npcTemplate.trainerClass != me.state.classId)
             return;
         enum uint trainerIcon = 3;
-        if (me.talents.mayBuyDualSpec())
+        if (talents.mayBuyDualSpec())
             gossipItems ~= GossipItem(trainerIcon, "I wish to purchase a Dual Talent Specialization.",
                 buyDualSpecGossip,
-                format!"Purchase a second talent specialization for %s gold?"(me.talents.dualSpecCost() / 10_000));
-        else if (me.talents.hasDualSpec())
-            gossipItems ~= GossipItem(trainerIcon, me.talents.activeTalentGroup() == 0
+                format!"Purchase a second talent specialization for %s gold?"(talents.dualSpecCost() / 10_000));
+        else if (talents.hasDualSpec())
+            gossipItems ~= GossipItem(trainerIcon, talents.activeTalentGroup() == 0
                 ? "Activate my secondary talent specialization." : "Activate my primary talent specialization.",
                 switchSpecGossip);
     }
@@ -463,9 +494,9 @@ package(dmangos.world):
 
         if (!transmogrifiers[].canFind(creature.npcTemplate.entry) || !transmogRealm(env))
             return;
-        if (transmogOn(me))
+        if (transmogOn(character))
             gossipItems ~= GossipItem(0, "I want to change how my equipment looks.", transmogGossip);
-        gossipItems ~= GossipItem(0, transmogOn(me) ? "Show my equipment as it is (transmogrification off)."
+        gossipItems ~= GossipItem(0, transmogOn(character) ? "Show my equipment as it is (transmogrification off)."
             : "Show my chosen looks again (transmogrification on).", transmogGossip + transmogSwitch);
     }
 
@@ -480,7 +511,7 @@ package(dmangos.world):
         if (option == transmogSwitch)
         {
             closeGossip();
-            return switchTransmog(me, on: !transmogOn(me));
+            return switchTransmog(character, on: !transmogOn(character));
         }
         const level = me.state.level, maxLevel = env.settings.maxPlayerLevel;
         gossipItems = null;
@@ -515,7 +546,7 @@ package(dmangos.world):
             if (worn is null || (option >= looksAt && (pick >= transmogChoices.length
                 || !mayShow(worn.proto, transmogChoices[pick] in env.worldData.items, level, maxLevel))))
                 return;
-            return giveLook(me, worn, option == ownLook ? 0 : transmogChoices[pick]);
+            return giveLook(character, worn, option == ownLook ? 0 : transmogChoices[pick]);
         }
         sendPreparedGossip(creature);
     }
@@ -616,11 +647,11 @@ package(dmangos.world):
 
         closeGossip();
         if (option == buyDualSpecGossip)
-            return me.talents.buyDualSpec();
+            return talents.buyDualSpec();
         // Out of combat and outside battlegrounds, as 3.1.0's switch (its cast refused there).
-        if (me.state.inCombat || me.battlefield.current() !is null)
+        if (me.state.inCombat || battlefield.current() !is null)
             return me.deliver(redSystemLine("You cannot change talent specialization now."));
-        me.talents.activateTalentGroup(1 - me.talents.activeTalentGroup());
+        talents.activateTalentGroup(1 - talents.activeTalentGroup());
     }
 
     /// Prepares menu `menuId` of `creature`: the options whose conditions are met and whose services exist.
@@ -679,8 +710,8 @@ package(dmangos.world):
         case GossipOption.battlefield:
             // Whether the battlemaster would talk to the player, without telling why not.
         {
-            const type = me.battlefield.battlemasterType(creature);
-            return type != BattlegroundType.none && me.battlefield.canTalkToBattlemaster(type, tell: false);
+            const type = battlefield.battlemasterType(creature);
+            return type != BattlegroundType.none && battlefield.canTalkToBattlemaster(type, tell: false);
         }
         case GossipOption.stablePet:
             // The stable master's option: for hunters.
@@ -689,7 +720,7 @@ package(dmangos.world):
             // A hunters' pet trainer, for a hunter whose pet knows more than one spell.
             enum uint trainerTypePets = 3, hunter = 3;
             return creature.npcTemplate.trainerType == trainerTypePets && creature.npcTemplate.trainerClass == hunter
-                && me.pets.mayUntrain();
+                && pets.mayUntrain();
         case GossipOption.unlearnTalents:
             // A class trainer of the player's own class, from the level talents begin.
             return creature.npcTemplate.trainerType == TrainerType.classes
@@ -697,13 +728,13 @@ package(dmangos.world):
         case GossipOption.learnDualSpec: // 3.3.5a: and a second talent group, not had yet
             static if (isWotlk)
                 return creature.npcTemplate.trainerType == TrainerType.classes
-                    && creature.npcTemplate.trainerClass == me.state.classId && me.talents.mayBuyDualSpec();
+                    && creature.npcTemplate.trainerClass == me.state.classId && talents.mayBuyDualSpec();
             else
                 return false;
         case GossipOption.wintergraspQueue:
             return isWotlk && me.state.level >= wintergraspLevel && worldPvp.state.wintergrasp.queueing;
         case GossipOption.wintergraspGraveyard:
-            return isWotlk && worldPvp.canGuideToWintergraspGraveyard(me, cast(uint) actionMenu);
+            return isWotlk && worldPvp.canGuideToWintergraspGraveyard(character, cast(uint) actionMenu);
         default:
             return false; // quests, flight masters, auctions, stables, ... come later
         }
@@ -718,7 +749,7 @@ package(dmangos.world):
             : env.worldData.npcs.npcGossip.get(creature.spawnId, defaultGossipMessage);
         foreach (i, ref item; gossipItems)
             message.items ~= item.line(i);
-        message.quests = me.quests.questMenu.dup;
+        message.quests = quests.questMenu.dup;
         capEntries(message);
         me.send(message);
     }
@@ -747,7 +778,7 @@ package(dmangos.world):
         }
         scriptGossipShown = true;
         scriptGossipFrom = go !is null ? go.guid : creature.guid;
-        me.quests.questMenu = null;
+        quests.questMenu = null;
         ServerGossipMessage message;
         if (go !is null) // a game object's: its text, no quests (`go_manaforge_control_console`)
         {
@@ -758,14 +789,14 @@ package(dmangos.world):
             return me.send(message);
         }
         if (withQuests && (creature.npcValues.get!UNIT_NPC_FLAGS & NpcFlag.questGiver))
-            me.quests.prepareMenu(me.quests.giverOf(creature));
+            quests.prepareMenu(quests.giverOf(creature));
         message.guid = creature.guid;
         message.textId = textId ? textId : creature.gossipMenu
             ? gossipTextId(creature.gossipMenu, creature)
             : env.worldData.npcs.npcGossip.get(creature.spawnId, defaultGossipMessage);
         foreach (i, ref item; gossipItems)
             message.items ~= item.line(i);
-        message.quests = me.quests.questMenu.dup;
+        message.quests = quests.questMenu.dup;
         capEntries(message);
         me.send(message);
     }
@@ -807,10 +838,10 @@ package(dmangos.world):
             import dmangos.world.instances.alterac : AlteracRules;
             import dmangos.world.instances.alteracassaults : ValleyOrder;
             if (creature.guid == assaultGossipSource)
-                if (auto copy = me.battlefield.current())
+                if (auto copy = battlefield.current())
                     if (auto rules = cast(AlteracRules) copy.rules)
                         if (auto npc = cast(Creature) me.map.findObject(creature.guid))
-                            rules.order(copy, me, npc, cast(ValleyOrder)(item.optionId - assaultGossipBase));
+                            rules.order(copy, character, npc, cast(ValleyOrder)(item.optionId - assaultGossipBase));
             assaultGossipSource = 0;
             return closeGossip();
         }
@@ -838,7 +869,7 @@ package(dmangos.world):
                 import dmangos.world.creatures.factory : commonEntry;
 
                 // a "speak to" objective (`TalkedToCreature`)
-                me.quests.talkedToCreature(commonEntry(env.worldData, creature), creature.guid);
+                quests.talkedToCreature(commonEntry(env.worldData, creature), creature.guid);
             }
             break;
         case GossipOption.vendor:
@@ -849,34 +880,34 @@ package(dmangos.world):
             break;
         case GossipOption.unlearnTalents:
             closeGossip();
-            me.talents.offerTalentWipe(creature.guid);
+            talents.offerTalentWipe(creature.guid);
             break;
         case GossipOption.unlearnPetSkills:
             closeGossip();
-            me.pets.offerUntrain();
+            pets.offerUntrain();
             break;
         case GossipOption.learnDualSpec:
             closeGossip();
             static if (isWotlk)
-                me.talents.buyDualSpec();
+                talents.buyDualSpec();
             break;
         case GossipOption.petitioner:
             closeGossip();
-            me.guild.handlePetitionShowList(ClientGuid(creature.guid));
+            guild.handlePetitionShowList(ClientGuid(creature.guid));
             break;
         case GossipOption.stablePet:
             closeGossip();
-            me.pets.sendStableList(creature.guid);
+            pets.sendStableList(creature.guid);
             break;
         case GossipOption.battlefield:
         {
-            const type = me.battlefield.battlemasterType(creature);
-            if (type == BattlegroundType.none || !me.battlefield.canTalkToBattlemaster(type, tell: true))
+            const type = battlefield.battlemasterType(creature);
+            if (type == BattlegroundType.none || !battlefield.canTalkToBattlemaster(type, tell: true))
             {
                 closeGossip();
                 break;
             }
-            me.battlefield.sendList(creature.guid, type);
+            battlefield.sendList(creature.guid, type);
             break;
         }
         case GossipOption.wintergraspQueue, GossipOption.wintergraspGraveyard:
@@ -884,7 +915,7 @@ package(dmangos.world):
             break;
         case GossipOption.tabardDesigner:
             closeGossip();
-            me.guild.handleTabardVendorActivate(ClientGuid(creature.guid));
+            guild.handleTabardVendorActivate(ClientGuid(creature.guid));
             break;
         case GossipOption.innkeeper:
             closeGossip();
@@ -892,11 +923,11 @@ package(dmangos.world):
             break;
         case GossipOption.taxiVendor:
             closeGossip();
-            me.taxi.handleTaxiQueryAvailableNodes(ClientGuid(creature.guid)); // a new node learned, or the map
+            taxi.handleTaxiQueryAvailableNodes(ClientGuid(creature.guid)); // a new node learned, or the map
             break;
         case GossipOption.auctioneer:
             closeGossip();
-            me.auctioneer.sendAuctionHello(creature.guid);
+            auctioneer.sendAuctionHello(creature.guid);
             break;
         case GossipOption.spiritHealer:
         {
@@ -908,7 +939,7 @@ package(dmangos.world):
         }
         case GossipOption.spiritGuide:
             closeGossip();
-            me.battlefield.queueAtSpiritGuide(creature.guid);
+            battlefield.queueAtSpiritGuide(creature.guid);
             break;
         case GossipOption.banker:
             me.send(ServerShowBank(creature.guid));
@@ -924,9 +955,9 @@ package(dmangos.world):
             return;
         closeGossip();
         if (item.optionId == GossipOption.wintergraspQueue)
-            worldPvp.queueForWintergrasp(me);
+            worldPvp.queueForWintergrasp(character);
         else
-            worldPvp.guideToWintergraspGraveyard(me, cast(uint) item.actionMenu);
+            worldPvp.guideToWintergraspGraveyard(character, cast(uint) item.actionMenu);
     }
 
     /// Closes the gossip window (also `UnitRef`'s, for scripts).
@@ -1167,7 +1198,7 @@ package(dmangos.world):
             return;
         ServerTrainerList list;
         list.trainer = guid;
-        const discount = me.reputations.reputationPriceDiscount(trainer.npcValues.factionTemplate);
+        const discount = reputations.reputationPriceDiscount(trainer.npcValues.factionTemplate);
         const spellData = env.worldData.spells;
         foreach (ref trainerSpell; trainerSpells(trainer))
         {
@@ -1241,7 +1272,7 @@ package(dmangos.world):
             return;
         import dmangos.world.core.money : Copper;
 
-        const cost = Copper(cast(uint) floor(found.cost * me.reputations.reputationPriceDiscount(trainer.npcValues.factionTemplate)));
+        const cost = Copper(cast(uint) floor(found.cost * reputations.reputationPriceDiscount(trainer.npcValues.factionTemplate)));
         if (!me.state.canAfford(cost))
             return;
         me.state.pay(cost);
@@ -1249,7 +1280,7 @@ package(dmangos.world):
         me.send(ServerPlaySpellImpact(me.state.guid, 0x016A));     // on the player
         me.send(ServerTrainerBuySucceeded(trainer.guid, request.spell));
         // The trainer casts its spell on the player, whose effect teaches the spell.
-        me.spellbook.learnInWorld(found.learnedSpell);
+        spellbook.learnInWorld(found.learnedSpell);
     }
 
     // -----------------------------------------------------------------------
@@ -1333,7 +1364,7 @@ package(dmangos.world):
         StockRead[] reads;
         ServerListInventory list;
         list.vendor = guid;
-        const discount = me.reputations.reputationPriceDiscount(vendor.npcValues.factionTemplate);
+        const discount = reputations.reputationPriceDiscount(vendor.npcValues.factionTemplate);
         foreach (i, ref vendorItem; vendorItems(vendor))
         {
             const proto = vendorItem.item in env.worldData.items;

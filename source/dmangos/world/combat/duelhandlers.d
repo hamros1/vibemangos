@@ -45,12 +45,22 @@ final class DuelState
 /// See the module documentation.
 final class Dueling
 {
+    import dmangos.world.combat.combathandlers : Melee;
+    import dmangos.world.spells.aurahandlers : PlayerAuras;
+    import dmangos.world.character.roles : peer, PlayerSelf;
     import dmangos.world.character : Character, PlayerDirectory;
     import dmangos.world.session : Handles, WorldState;
 
     import dmangos.world.core.worldenvironment : WorldEnvironment;
 
-    private Character me;
+    private PlayerSelf me;
+    private Character character; // the whole player, for what takes it
+    // The player's other parts it calls (`handPeers`).
+    @peer private
+    {
+        PlayerAuras auras;
+        Melee melee;
+    }
 
     private WorldEnvironment env;
 
@@ -60,6 +70,7 @@ final class Dueling
     this(Character me, WorldEnvironment env, PlayerDirectory players)
     {
         this.me = me;
+        this.character = me;
         this.env = env;
         this.players = players;
     }
@@ -132,7 +143,7 @@ package(dmangos.world):
     package(dmangos.world) void startDuel(ulong target, bool toTheDeath = false)
     {
         auto other = players.onlinePlayer(target);
-        if (other is null || other is me || other.state is null || other.map !is me.map)
+        if (other is null || other is character || other.state is null || other.map !is me.map)
             return;
         if (duel !is null || other.dueling.duel !is null)
             return;
@@ -157,7 +168,7 @@ package(dmangos.world):
         const requested = duelRequested(arbiter, me.state.guid);
         me.deliver(requested);
         other.deliver(requested);
-        foreach (pair; [[me, other], [other, me]])
+        foreach (pair; [[character, other], [other, character]])
         {
             auto side = pair[0], against = pair[1];
             auto state = new DuelState;
@@ -206,8 +217,8 @@ package(dmangos.world):
             return;
         if (duel.startTime)
         {
-            me.melee.stop(No.clientInitiated);
-            other.me.melee.stop(No.clientInitiated);
+            melee.stop(No.clientInitiated);
+            other.melee.stop(No.clientInitiated);
             beg();
             return end(DuelEnd.won);
         }
@@ -226,8 +237,8 @@ package(dmangos.world):
             {
                 me.state.values.set!PLAYER_DUEL_TEAM(1u);
                 other.me.state.values.set!PLAYER_DUEL_TEAM(2u);
-                duelToCreatures(me);
-                duelToCreatures(other.me);
+                duelToCreatures(character);
+                duelToCreatures(other.character);
                 duel.startTimer = other.duel.startTimer = 0;
                 duel.startTime = other.duel.startTime = now;
                 me.flushPlayerChanges();
@@ -259,7 +270,7 @@ package(dmangos.world):
     void beg()
     {
         enum uint emoteBeg = 20;
-        me.map.sendToWatchers(me, packet(ServerEmote(emoteBeg, me.state.guid)), Yes.includeSelf);
+        me.map.sendToWatchers(character, packet(ServerEmote(emoteBeg, me.state.guid)), Yes.includeSelf);
     }
 
     /**
@@ -270,9 +281,9 @@ package(dmangos.world):
     {
         auto other = opponent();
         me.state.values.setHealth(1u);
-        me.melee.stop(No.clientInitiated);
+        melee.stop(No.clientInitiated);
         if (other !is null)
-            other.me.melee.stop(No.clientInitiated);
+            other.melee.stop(No.clientInitiated);
         beg();
         end(DuelEnd.won);
     }
@@ -293,7 +304,7 @@ package(dmangos.world):
             other.me.deliver(complete);
         if (how != DuelEnd.interrupted && other !is null)
         {
-            me.map.sendToWatchers(me, duelWinner(how != DuelEnd.won, other.me.state.name,
+            me.map.sendToWatchers(character, duelWinner(how != DuelEnd.won, other.me.state.name,
                 me.state.name), Yes.includeSelf);
             info!"%s: '%s' %s a duel with '%s'"(me.remoteAddress, me.state.name, how == DuelEnd.won ? "lost" : "fled",
                 other.me.state.name);
@@ -311,10 +322,10 @@ package(dmangos.world):
             const enemy = side is this ? (other is null ? 0 : other.me.state.guid) : me.state.guid;
             foreach (aura; side.me.state.auras.list.dup)
                 if (!aura.positive && aura.caster == enemy)
-                    side.me.auras.removeAura(aura);
+                    side.auras.removeAura(aura);
             side.me.state.values.set!PLAYER_DUEL_ARBITER(0UL);
             side.me.state.values.set!PLAYER_DUEL_TEAM(0u);
-            duelToCreatures(side.me);
+            duelToCreatures(side.character);
             side.duel = null;
             side.me.flushPlayerChanges();
         }

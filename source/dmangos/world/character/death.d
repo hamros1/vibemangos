@@ -146,6 +146,21 @@ unittest
 /// See the module documentation: a part of `Character` (design audit C1), its state its own.
 final class Death
 {
+    import dmangos.world.spells.aurahandlers : PlayerAuras;
+    import dmangos.world.instances.battlefield : Battlefield;
+    import dmangos.world.character.durability : Durability;
+    import dmangos.world.character.exploration : Explorer;
+    import dmangos.world.gm.actions : GmActions;
+    import dmangos.world.combat.combathandlers : Melee;
+    import dmangos.world.character.moveorders : MoveOrders;
+    import dmangos.world.creatures.npchandlers : NpcServices;
+    import dmangos.world.creatures.pethandlers : Pets;
+    import dmangos.world.character.questhandlers : QuestLog;
+    import dmangos.world.spells.spellhandlers : Spells;
+    import dmangos.world.social.tradehandlers : Trading;
+    import dmangos.world.character.teleport : Travel;
+    import dmangos.world.events.zonepvp : ZonePvp;
+    import dmangos.world.character.roles : peer, PlayerSelf;
     import dmangos.world.character : Character;
     import dmangos.world.core.context : WorldContext;
     import dmangos.world.core.idsource : IdSource;
@@ -158,7 +173,26 @@ final class Death
     import dmangos.world.spells : SpellInfo;
     import dmangos.world.social.group : GroupUpdate;
 
-    private Character me;
+    private PlayerSelf me;
+    private Character character; // the whole player, for what takes it
+    // The player's other parts it calls (`handPeers`).
+    @peer private
+    {
+        PlayerAuras auras;
+        Battlefield battlefield;
+        Durability durability;
+        Explorer explorer;
+        GmActions gmActions;
+        Melee melee;
+        MoveOrders moveOrders;
+        NpcServices npcs;
+        Pets pets;
+        QuestLog quests;
+        Spells spells;
+        Trading trading;
+        Travel travel;
+        ZonePvp zonePvp;
+    }
 
     // What it uses of the world, handed at construction.
     private WorldContext context;
@@ -178,6 +212,7 @@ final class Death
          MapDirectory maps)
     {
         this.me = me;
+        this.character = me;
         this.context = context;
         this.dungeons = dungeons;
         this.env = env;
@@ -278,26 +313,26 @@ package(dmangos.world):
         info!"%s: '%s' died"(me.remoteAddress, me.state.name);
         // A way back of its own (a Soulstone, Reincarnation): the client offers it while it lies dead.
         me.state.values.set!PLAYER_SELF_RES_SPELL(env.settings.hardcore ? 0 : selfResurrectionSpell());
-        me.pets.onLeave(); // the pet goes with its owner's death, and comes back with its life
-        me.spells.spellsOnLeave(leavingMap: false);
-        me.zonePvp.died(); // Silithyst falls where its carrier does
-        dismissFromVehicle(me); // 3.3.5a: out of its vehicle
-        me.auras.removeOnDeath();
+        pets.onLeave(); // the pet goes with its owner's death, and comes back with its life
+        spells.spellsOnLeave(leavingMap: false);
+        zonePvp.died(); // Silithyst falls where its carrier does
+        dismissFromVehicle(character); // 3.3.5a: out of its vehicle
+        auras.removeOnDeath();
         const drunkenBefore = me.state.drunkenState;
         me.state.setDrunk(0); // death sobers (`SetDeathState`)
-        tellDrunkenState(me, drunkenBefore);
-        me.trading.cancelTrade(Yes.tellMe);
-        me.melee.stop(No.clientInitiated);
+        tellDrunkenState(character, drunkenBefore);
+        trading.cancelTrade(Yes.tellMe);
+        melee.stop(No.clientInitiated);
         if (byCreature)
         {
-            me.durability.lossAll(0.10, No.inventory);
+            durability.lossAll(0.10, No.inventory);
             me.deliver(durabilityDamageDeath());
         }
         static if (isWotlk)
             me.state.markAchievement(AchievementMark.died);
         me.state.values.setHealth(0u);
         me.state.deathState = DeathState.corpse;
-        me.gmActions.sendMovementOrder(MoveOrder.root);
+        gmActions.sendMovementOrder(MoveOrder.root);
         me.state.values.set!UNIT_DYNAMIC_FLAGS(0u);
         // Released anyway after six minutes, but in a dungeon, a raid or a battleground: patch 1.11 "removed" the
         // release timers "from instances"; the 1.12.1 client counts down only with the release-timer bit
@@ -314,7 +349,7 @@ package(dmangos.world):
         foreach (listener; died)
             listener();
         if (auto group = groups.of(me.state.guid))
-            group.updatePlayerOutOfRange(me, GroupUpdate.status | GroupUpdate.currentHealth);
+            group.updatePlayerOutOfRange(character, GroupUpdate.status | GroupUpdate.currentHealth);
     }
 
     /// The player releases its spirit.
@@ -323,7 +358,7 @@ package(dmangos.world):
     {
         if (me.state.deathState != DeathState.corpse)
             return;
-        me.pets.leaveGhoul();
+        pets.leaveGhoul();
         buildPlayerRepop();
         repopAtGraveyard();
     }
@@ -338,7 +373,7 @@ package(dmangos.world):
         me.state.deathState = DeathState.ghost;
         setGhost(on: true);
         corpse = new Corpse(me.state, CorpseType.resurrectablePve, env.unixTime);
-        corpse.instanceId = me.instanceId_;
+        corpse.instanceId = me.instanceId;
         // In a battleground the body's insignia may be taken (`removedInsignia`), from the corpse now.
         if (me.state.values.hasAnyFlag!UNIT_FIELD_FLAGS(UnitFlags.skinnable))
         {
@@ -353,10 +388,10 @@ package(dmangos.world):
             corpse.map, corpse.ghostTime, cast(ubyte) corpse.type);
         env.worldDatabase.saveCorpse(record);
         me.state.values.setHealth(1u);
-        me.gmActions.sendMovementOrder(MoveOrder.unroot);
+        gmActions.sendMovementOrder(MoveOrder.unroot);
         sendReclaimDelay();
         me.flushPlayerChanges();
-        me.quests.failOnDeath(); // on release, as CMaNGOS confirms
+        quests.failOnDeath(); // on release, as CMaNGOS confirms
     }
 
     /// Tells the client how long until the ghost may take its body back, in milliseconds.
@@ -384,22 +419,22 @@ package(dmangos.world):
     {
         const at = me.state.position;
         uint[2] zoneAndArea = [me.state.zone, me.state.area];
-        me.explorer.serverZoneAndArea(zoneAndArea);
-        auto grave = me.zonePvp.graveyard(zoneAndArea[1]);
+        explorer.serverZoneAndArea(zoneAndArea);
+        auto grave = zonePvp.graveyard(zoneAndArea[1]);
         if (grave is null)
             grave = closestGraveyard(env.worldData, env.clientData, me.state.mapId, at, teamId,
-                zoneAndArea[0], zoneAndArea[1], me.battlefield.battlegroundGraveyards());
+                zoneAndArea[0], zoneAndArea[1], battlefield.battlegroundGraveyards());
         deathTimer = 0;
         if (grave !is null)
         {
-            me.travel.commandTeleport(grave.map, ghostArrival(*grave));
+            travel.commandTeleport(grave.map, ghostArrival(*grave));
             static if (isTbc)
                 if (me.state.deathState != DeathState.alive)
                     me.deliver(deathReleaseLocation(grave.map, grave.x, grave.y,
                         grave.z));
         }
         else
-            me.map.refreshVisibility(me); // the spirit healers here, now that it is dead
+            me.map.refreshVisibility(character); // the spirit healers here, now that it is dead
     }
 
     /// The player's team as `game_graveyard_zone` knows it.
@@ -416,8 +451,8 @@ package(dmangos.world):
     void setGhost(bool on)
     {
         setGhostAppearance(on);
-        me.moveOrders.refreshSpeeds();
-        me.moveOrders.refreshMovementAuras();
+        moveOrders.refreshSpeeds();
+        moveOrders.refreshMovementAuras();
     }
 
     void setGhostAppearance(bool on)
@@ -428,7 +463,7 @@ package(dmangos.world):
         const flags = me.state.values.get!PLAYER_FLAGS;
         me.state.values.set!PLAYER_FLAGS(on ? flags | PlayerFlags.ghost : flags & ~PlayerFlags.ghost);
         if (on)
-            me.moveOrders.ghostSpeeds = ghostSpeeds(env.worldData.spells.spell(wisp ? 20_584 : 8_326));
+            moveOrders.ghostSpeeds = ghostSpeeds(env.worldData.spells.spell(wisp ? 20_584 : 8_326));
         if (wisp)
             me.state.values.set!UNIT_FIELD_DISPLAYID(on ? wispDisplay : me.state.values.get!UNIT_FIELD_NATIVEDISPLAYID);
     }
@@ -463,7 +498,7 @@ package(dmangos.world):
         const now = env.unixTime;
         if (corpse.ghostTime + corpseReclaimDelay(me.state.data.deathExpireTime, corpse.ghostTime) > now)
             return;
-        if (corpse.map != me.state.mapId || corpse.instanceId != me.instanceId_)
+        if (corpse.map != me.state.mapId || corpse.instanceId != me.instanceId)
             return;
         const d = corpse.at, p = me.state.position;
         if (d.distanceSq(p) > corpseReclaimRadius ^^ 2)
@@ -479,10 +514,10 @@ package(dmangos.world):
         enum uint spiritHealer = NpcFlag.spiritHealer;
         if (me.state.deathState != DeathState.ghost || env.settings.hardcore)
             return;
-        if (me.npcs.interactable(request.guid, spiritHealer) is null)
+        if (npcs.interactable(request.guid, spiritHealer) is null)
             return;
         bringBack(0.5f);
-        me.durability.lossAll(0.25, Yes.inventory);
+        durability.lossAll(0.25, Yes.inventory);
         applyResurrectionSickness();
         // To the graveyard nearest the corpse, if that is another than the one nearest the ghost.
         const(WorldSafeLocsEntry)* corpseGrave, ghostGrave;
@@ -490,11 +525,11 @@ package(dmangos.world):
         {
             corpseGrave = closestGraveyard(env.worldData, env.clientData, corpse.map, corpse.at, teamId, 0, 0);
             ghostGrave = closestGraveyard(env.worldData, env.clientData, me.state.mapId, me.state.position, teamId, 0, 0,
-                me.battlefield.battlegroundGraveyards());
+                battlefield.battlegroundGraveyards());
         }
         spawnCorpseBones();
         if (corpseGrave !is null && corpseGrave !is ghostGrave)
-            me.travel.commandTeleport(corpseGrave.map, ghostArrival(*corpseGrave));
+            travel.commandTeleport(corpseGrave.map, ghostArrival(*corpseGrave));
     }
 
     /**
@@ -514,12 +549,12 @@ package(dmangos.world):
         const spell = env.worldData.spells.spell(resurrectionSickness);
         if (spell is null)
             return;
-        me.spells.castSpell(spell, SpellTargets(TargetFlags.self, me.state.guid), Yes.triggered, 0);
+        spells.castSpell(spell, SpellTargets(TargetFlags.self, me.state.guid), Yes.triggered, 0);
         if (level < start + 9)
             if (auto aura = me.state.auras.find(resurrectionSickness))
             {
                 aura.duration = aura.maxDuration = cast(int)((level - start + 1).minutes.total!"msecs");
-                me.auras.sendDuration(aura);
+                auras.sendDuration(aura);
             }
     }
 
@@ -574,7 +609,7 @@ package(dmangos.world):
         }
         if (spell)
             return spell;
-        if (me.state.knowsSpell(reincarnationPassive) && me.spells.cooldowns.ready(reincarnation)
+        if (me.state.knowsSpell(reincarnationPassive) && spells.cooldowns.ready(reincarnation)
                 && me.state.inventory.count(ankh) > 0)
             return reincarnation;
         return 0;
@@ -595,7 +630,7 @@ package(dmangos.world):
             if (reagent > 0 && spell.casting.reagentCount[i])
                 me.state.inventory.destroyCount(reagent, spell.casting.reagentCount[i]);
         me.flushInventory();
-        me.spells.cooldowns.start(spell);
+        spells.cooldowns.start(spell);
         // Its effect at once: the dead cannot cast, and the spell is nothing but the way back.
         import std.random : uniform01;
         import dmangos.world.spells.casting : effectValue;
@@ -603,7 +638,7 @@ package(dmangos.world):
         enum uint selfResurrectEffect = 94;
         foreach (i; 0 .. 3)
             if (spell.effect[i] == selfResurrectEffect)
-                selfResurrect(spell, i, me.spells.effectMod(spell, i, effectValue(*spell, i, me.state.level, uniform01(me.map.random)))); // (Improved Reincarnation)
+                selfResurrect(spell, i, spells.effectMod(spell, i, effectValue(*spell, i, me.state.level, uniform01(me.map.random)))); // (Improved Reincarnation)
     }
 
     /// Spell effect 94: the player comes back by itself, with the effect's share (or, negative, amount) of health and mana.
@@ -662,7 +697,7 @@ package(dmangos.world):
     /// 3.3.5a's Raise Ally of Death Knight `caster` at this player, dead where it fell: if it accepts, it plays a ghoul.
     package(dmangos.world) void ghoulOffered(ulong caster)
     {
-        if (me.state is null || me.state.deathState != DeathState.corpse || resurrectBy || me.pets.playsGhoul)
+        if (me.state is null || me.state.deathState != DeathState.corpse || resurrectBy || pets.playsGhoul)
             return;
         resurrectRequested(caster, me.state.mapId, me.state.position, 0, 0, false);
         resurrectAsGhoul = resurrectBy == caster;
@@ -719,10 +754,10 @@ package(dmangos.world):
             return;
         resurrectBy = 0;
         if (resurrectAsGhoul)
-            return me.pets.playGhoulOf(from);
+            return pets.playGhoulOf(from);
         const health = resurrectHealth, mana = resurrectMana;
         if (resurrectMap == me.state.mapId)
-            me.travel.teleportTo(resurrectMap, Position(resurrectAt.x, resurrectAt.y, resurrectAt.z, me.state.position.orientation));
+            travel.teleportTo(resurrectMap, Position(resurrectAt.x, resurrectAt.y, resurrectAt.z, me.state.position.orientation));
         bringBack(0);
         ref v = me.state.values;
         const maxHealth = v.maxHealth, maxMana = v.maxPower(Power.mana);
@@ -737,12 +772,12 @@ package(dmangos.world):
     /// Resurrects the player: alive, the ghost aura gone, with `restore` of its health, mana and energy (no rage).
     public void bringBack(float restore)
     {
-        me.pets.leaveGhoul();
+        pets.leaveGhoul();
         me.state.deathState = DeathState.alive;
         me.state.values.set!PLAYER_SELF_RES_SPELL(0u);
         deathTimer = 0;
         setGhost(on: false);
-        me.gmActions.sendMovementOrder(MoveOrder.unroot);
+        gmActions.sendMovementOrder(MoveOrder.unroot);
         enum ubyte releaseTimer = 0x08;
         me.state.values.setByte!PLAYER_FIELD_BYTES(0, me.state.values.getByte!PLAYER_FIELD_BYTES(0) & ~releaseTimer);
         ref v = me.state.values;
@@ -754,10 +789,10 @@ package(dmangos.world):
             v.setPower(Power.energy, cast(uint)(v.maxPower(Power.energy) * restore));
         }
         me.flushPlayerChanges();
-        me.map.refreshVisibility(me); // the spirit healers go
-        me.pets.onArrival();
+        me.map.refreshVisibility(character); // the spirit healers go
+        pets.onArrival();
         if (auto group = groups.of(me.state.guid))
-            group.updatePlayerOutOfRange(me, GroupUpdate.status | GroupUpdate.currentHealth | GroupUpdate.currentPower);
+            group.updatePlayerOutOfRange(character, GroupUpdate.status | GroupUpdate.currentHealth | GroupUpdate.currentPower);
         info!"%s: '%s' came back to life"(me.remoteAddress, me.state.name);
     }
 
@@ -781,7 +816,7 @@ package(dmangos.world):
         }
         env.worldDatabase.deleteCorpse(me.state.lowGuid);
         corpse = null;
-        me.gmActions.savePlayer();
+        gmActions.savePlayer();
         return bones;
     }
 
@@ -803,7 +838,7 @@ package(dmangos.world):
         import dmangos.world.character.corpse : corpseDynLootable;
         import dmangos.world.character.loot : Loot, Looter;
 
-        auto copy = me.battlefield.current();
+        auto copy = battlefield.current();
         if (copy is null)
             return;
         bool repop;
@@ -877,7 +912,7 @@ package(dmangos.world):
         setGhost(on: true);
         sendReclaimDelay();
         me.flushPlayerChanges();
-        me.map.refreshVisibility(me);
+        me.map.refreshVisibility(character);
     }
 
     /// On logout: a body not released is released (and goes to its graveyard) before the save.
@@ -888,13 +923,13 @@ package(dmangos.world):
         buildPlayerRepop();
         const at = me.state.position;
         uint[2] zoneAndArea = [me.state.zone, me.state.area];
-        me.explorer.serverZoneAndArea(zoneAndArea);
+        explorer.serverZoneAndArea(zoneAndArea);
         if (const grave = closestGraveyard(env.worldData, env.clientData, me.state.mapId, at, teamId,
-                zoneAndArea[0], zoneAndArea[1], me.battlefield.battlegroundGraveyards()))
+                zoneAndArea[0], zoneAndArea[1], battlefield.battlegroundGraveyards()))
         {
             // No teleport while leaving: the save puts the ghost at its graveyard.
             me.state.data.map = grave.map;
-            me.instanceId_ = 0; // graveyards are outside
+            character.instanceId_ = 0; // graveyards are outside
             me.state.movement.position = ghostArrival(*grave);
         }
     }

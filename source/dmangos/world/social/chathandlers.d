@@ -12,6 +12,14 @@ import dmangos.world.spells.crowdcontrol : CrowdControl;
 
 final class Chat
 {
+    import dmangos.world.spells.aurahandlers : PlayerAuras;
+    import dmangos.world.instances.battlefield : Battlefield;
+    import dmangos.world.gm.commands : Commands;
+    import dmangos.world.gm.gmsession : GmSession;
+    import dmangos.world.social.grouphandlers : Grouping;
+    import dmangos.world.social.guildhandlers : Guilding;
+    import dmangos.world.character.teleport : Travel;
+    import dmangos.world.character.roles : peer, PlayerSelf;
     import dmangos.protocol.chat : ClientEmote;
     import std.format : format;
     import dmangos.log;
@@ -38,7 +46,19 @@ final class Chat
     import dmangos.world.session : Handles, WorldState;
     import dmangos.bytes;
 
-    private Character me;
+    private PlayerSelf me;
+    private Character character; // the whole player, for what takes it
+    // The player's other parts it calls (`handPeers`).
+    @peer private
+    {
+        PlayerAuras auras;
+        Battlefield battlefield;
+        Commands commands;
+        GmSession gmSession;
+        Grouping grouping;
+        Guilding guild;
+        Travel travel;
+    }
 
     // What it uses of the world, handed at construction.
     private ClusterHooks cluster;
@@ -65,6 +85,7 @@ final class Chat
         this.contacts = contacts;
         this.crowdControl = crowdControl;
         this.me = me;
+        this.character = me;
         this.cluster = cluster;
         this.context = context;
         this.env = env;
@@ -91,9 +112,9 @@ final class Chat
         enum uint emoteNone = 0, emoteWave = 3;
         if (me.state.deathState != DeathState.alive || (request.emote != emoteNone && request.emote != emoteWave))
             return;
-        me.auras.interrupt(AuraInterrupt.animCancels);
+        auras.interrupt(AuraInterrupt.animCancels);
         const emote = packet(ServerEmote(request.emote, me.state.guid));
-        me.map.sendToWatchers(me, emote, Yes.includeSelf);
+        me.map.sendToWatchers(character, emote, Yes.includeSelf);
     }
 
     /**
@@ -131,7 +152,7 @@ final class Chat
         case ChatType.CHAT_MSG_SAY, ChatType.CHAT_MSG_YELL, ChatType.CHAT_MSG_PARTY, ChatType.CHAT_MSG_RAID,
             ChatType.CHAT_MSG_RAID_LEADER, ChatType.CHAT_MSG_RAID_WARNING, ChatType.CHAT_MSG_GUILD,
             ChatType.CHAT_MSG_OFFICER, ChatType.CHAT_MSG_CHANNEL:
-            if (me.commands.parseCommands(chat.text))
+            if (commands.parseCommands(chat.text))
                 return;
             break;
         default:
@@ -256,13 +277,13 @@ final class Chat
             channelChat(chat, language);
             break;
         case ChatType.CHAT_MSG_BATTLEGROUND, ChatType.CHAT_MSG_BATTLEGROUND_LEADER:
-            if (me.commands.parseCommands(chat.text))
+            if (commands.parseCommands(chat.text))
                 return;
-            if (auto copy = me.battlefield.current())
+            if (auto copy = battlefield.current())
                 copy.teamChat(me.state.guid, chat.type, language, chat.text, me.state.chatTag);
             break;
         case ChatType.CHAT_MSG_GUILD, ChatType.CHAT_MSG_OFFICER:
-            me.guild.chat(chat.type == ChatType.CHAT_MSG_OFFICER, language, chat.text);
+            guild.chat(chat.type == ChatType.CHAT_MSG_OFFICER, language, chat.text);
             break;
         default:
             trace!"%s: chat type %s is not supported yet"(me.remoteAddress, chat.type);
@@ -290,7 +311,7 @@ final class Chat
                 language = env.clientData.teamForRace(me.state.race) == Team.horde
                     ? Language.LANG_ORCISH : Language.LANG_COMMON;
         }
-        context.channelCommand(me, ChannelOp.say, chat.channel, chat.text, language);
+        context.channelCommand(character, ChannelOp.say, chat.channel, chat.text, language);
     }
 
     /// Who is online, on this node and (in a cluster) on the others.
@@ -300,7 +321,7 @@ final class Chat
         // Each with its guild's name (the mirror holds every guild of the realm, a remote player's too).
         string guildOf(ulong guid)
         {
-            auto g = me.guild.mirror.of(cast(uint) guid);
+            auto g = guild.mirror.of(cast(uint) guid);
             return g is null ? "" : g.name;
         }
         WhoEntry[] candidates;
@@ -327,10 +348,10 @@ final class Chat
     /// Everyone within `range` yards hears it, the speaker included (say, yell, text emotes).
     void sayAround(ChatType type, Language language, string text, float range)
     {
-        if (me.travel.teleporting == Teleport.far)
+        if (travel.teleporting == Teleport.far)
             return;
         const said = chatPacket(type, language, me.state.guid, text, me.state.chatTag);
-        auto copy = type == ChatType.CHAT_MSG_EMOTE ? me.battlefield.current() : null;
+        auto copy = type == ChatType.CHAT_MSG_EMOTE ? battlefield.current() : null;
         if (copy is null || !copy.crossRealm)
             return me.map.sendInRange(me.state.position, range, said);
 
@@ -357,11 +378,11 @@ final class Chat
         import dmangos.world.core.online : OnlinePlayer;
         OnlinePlayer target = players.onlinePlayer(to);
         if (target is null)
-            if (auto copy = me.battlefield.current())
+            if (auto copy = battlefield.current())
                 target = copy.alliedWhisperTarget(me.state.guid, to);
         if (target !is null)
             return deliverWhisper(target, from, text, env.settings.allowTwoSideInteractionChat,
-                (ulong sender) => me.grouping.sessionOf(target).chat.allowsWhispersFrom(sender),
+                (ulong sender) => grouping.sessionOf(target).chat.allowsWhispersFrom(sender),
                 (ubyte race) => cast(uint) env.clientData.teamForRace(race), (Opcode op, const(ubyte)[] b) => me.deliver(op, b));
         // Another node's player: its node checks and delivers, and answers this one.
         const remote = players.remotePlayer(to);
@@ -373,7 +394,7 @@ final class Chat
     /// Whether this player, a GM with its tag on, hears whispers from `sender` (`.gm allowwhispers`).
     package(dmangos.world) bool allowsWhispersFrom(ulong sender)
     {
-        return (sender in me.gmSession.allowedWhispers) !is null;
+        return (sender in gmSession.allowedWhispers) !is null;
     }
 
     /**
@@ -402,14 +423,14 @@ final class Chat
         static if (isWotlk)
             contacts.tellFriends(FriendsResult.flagsChanged);
         if (auto group = groups.of(me.state.guid))
-            group.updatePlayerOutOfRange(me, GroupUpdate.status);
+            group.updatePlayerOutOfRange(character, GroupUpdate.status);
     }
 
     /// A text emote: the animation for those who see the player, the text for those in range.
     @Handles(Opcode.CMSG_TEXT_EMOTE, WorldState.inWorld)
     void handleTextEmote(const ClientTextEmote request)
     {
-        if (me.travel.teleporting == Teleport.far || crowdControl.outOfControl)
+        if (travel.teleporting == Teleport.far || crowdControl.outOfControl)
             return;
         enum : uint { oneshotNone = 0, stateSleep = 12, stateSit = 13, stateKneel = 68 }
         const textEntry = env.clientData.emotesText.lookup(request.textEmote);
@@ -422,7 +443,7 @@ final class Chat
         // A one-shot animation, or a state that lasts until the player moves.
         const emote = textEntry.emote;
         if (emote != oneshotNone && emote != stateSleep && emote != stateSit && emote != stateKneel)
-            me.auras.interrupt(AuraInterrupt.animCancels);
+            auras.interrupt(AuraInterrupt.animCancels);
         if (emote != oneshotNone && emote != stateSleep && emote != stateSit && emote != stateKneel)
             if (const entry = env.clientData.emotes.lookup(emote))
             {
@@ -432,12 +453,12 @@ final class Chat
                     me.flushPlayerChanges();
                 }
                 else
-                    me.map.sendToWatchers(me, packet(ServerEmote(emote, me.state.guid)), Yes.includeSelf);
+                    me.map.sendToWatchers(character, packet(ServerEmote(emote, me.state.guid)), Yes.includeSelf);
             }
 
         // "<player> waves at <target>." for everyone within the text emote range.
         string targetName;
-        auto copy = me.battlefield.current();
+        auto copy = battlefield.current();
         const crossRealm = copy !is null && copy.crossRealm;
         if (const target = crossRealm ? copy.memberSession(request.target) : players.onlinePlayer(request.target))
             targetName = target.state.name;

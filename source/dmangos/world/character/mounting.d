@@ -91,12 +91,21 @@ unittest
 /// See the module documentation.
 final class Mounting
 {
+    import dmangos.world.spells.aurahandlers : PlayerAuras;
+    import dmangos.world.creatures.pethandlers : Pets;
+    import dmangos.world.character.roles : peer, PlayerSelf;
     import dmangos.world.character : Character;
     import dmangos.world.session : Handles, WorldState;
 
     import dmangos.world.core.worldenvironment : WorldEnvironment;
 
-    private Character me;
+    private PlayerSelf me;
+    // The player's other parts it calls (`handPeers`).
+    @peer private
+    {
+        PlayerAuras auras;
+        Pets pets;
+    }
 
     private WorldEnvironment env;
 
@@ -133,7 +142,7 @@ final class Mounting
             return;
         foreach (aura; me.state.auras.list.dup)
             if (aura.has(AuraType.mounted))
-                me.auras.removeAura(aura);
+                auras.removeAura(aura);
     }
 
     /// Using `go` by hand: off the mount first, unless it is usable mounted (`GameObject::Use`, not for traps).
@@ -160,7 +169,7 @@ final class Mounting
         import dmangos.bytes : ByteWriter;
         import dmangos.protocol.opcodes : Opcode;
 
-        auto pet = me.pets.ownPet;
+        auto pet = pets.ownPet;
         if (pet is null || pet.petData is null || pet.ai is null)
             return;
         if (apply && pet.alive && pet.ai.currentVictim)

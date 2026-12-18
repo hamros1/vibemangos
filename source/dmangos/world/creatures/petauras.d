@@ -56,13 +56,23 @@ uint[] familyPassives(const ClientData client, uint family, scope bool delegate(
 /// See the module documentation.
 final class PetAuras
 {
+    import dmangos.world.spells.aurahandlers : PlayerAuras;
+    import dmangos.world.creatures.pethandlers : Pets;
+    import dmangos.world.character.roles : peer, PlayerPresence;
     import dmangos.world.combat.unit : UnitRef;
     import dmangos.world.character : Character;
     import dmangos.world.core.worldenvironment : WorldEnvironment;
     import dmangos.world.session : Handles, WorldState;
     import dmangos.bytes;
 
-    private Character me;
+    private PlayerPresence me;
+    private Character character; // the whole player, for what takes it
+    // The player's other parts it calls (`handPeers`).
+    @peer private
+    {
+        PlayerAuras auras;
+        Pets pets;
+    }
 
     // What it uses of the world, handed at construction.
     private WorldEnvironment env;
@@ -71,6 +81,7 @@ final class PetAuras
     this(Character me, WorldEnvironment env)
     {
         this.me = me;
+        this.character = me;
         this.env = env;
     }
 
@@ -167,10 +178,10 @@ final class PetAuras
         if (want && had is null)
         {
             if (auto spell = env.worldData.spells.spell(id))
-                me.auras.applyAuraEffect(spell, 0, me.state.guid);
+                auras.applyAuraEffect(spell, 0, me.state.guid);
         }
         else if (!want && had !is null)
-            me.auras.removeAura(had);
+            auras.removeAura(had);
     }
 
     /**
@@ -184,7 +195,7 @@ final class PetAuras
         import dmangos.protocol.updatefields : UNIT_FIELD_LEVEL;
 
         auto state = pet is null ? null : pet.petData;
-        if (state is null || me.state is null || pet is me.pets.charmed_ || !pet.alive)
+        if (state is null || me.state is null || pet is pets.charmed_ || !pet.alive)
             return;
         foreach (id; state.passives)
             foreach (aura; pet.auras.list.dup)
@@ -242,7 +253,7 @@ final class PetAuras
     {
         static if (isTbc)
         {
-            auto aura = pet is null || pet is me.pets.charmed_ ? null : pet.auras.find(demonicKnowledge);
+            auto aura = pet is null || pet is pets.charmed_ ? null : pet.auras.find(demonicKnowledge);
             const spell = aura is null ? null : env.worldData.spells.spell(demonicKnowledge);
             if (spell is null || aura.amount[0] == demonicKnowledgeShare(pet))
                 return;
@@ -282,7 +293,7 @@ final class PetAuras
     /// An aura of this player's began or ended: a modifier (a talent) or a pet aura's spell changes its pet's passives.
     package(dmangos.world) void ownerAuraChanged(Aura aura, bool apply)
     {
-        auto pet = me.pets.ownPet;
+        auto pet = pets.ownPet;
         if (pet is null || pet.petData is null || !pet.alive)
             return;
         if (aura.has(AuraType.addFlatModifier) || aura.has(AuraType.addPctModifier)
@@ -332,7 +343,7 @@ final class PetAuras
             {
                 import dmangos.world.creatures.summonstats : ghoulBonus;
 
-                o.ghoulBonus = ghoulBonus(me);
+                o.ghoulBonus = ghoulBonus(character);
             }
             static if (isWotlk) // (Wild Hunt's ranks, the pet's talent: 62758, 62762)
                 foreach (rank; [62_758u, 62_762u])
@@ -356,12 +367,12 @@ final class PetAuras
                     foreach (rank; [56_339u, 56_340, 56_341])
                         if (auto talent = me.state.auras.find(rank))
                             share.attackPower += o.stamina * talent.amount[0] / 100;
-                demonGlyphs(me, pet.template_.entry, share.staminaPercent, share.attackPercent);
+                demonGlyphs(character, pet.template_.entry, share.staminaPercent, share.attackPercent);
                 share.talentPoints = me.state.auras.total(AuraType.modPetTalentPoints); // Beast Mastery
                 if (share.talentPoints != pet.petData.ownerShare.talentPoints)
                 {
                     pet.petData.ownerShare.talentPoints = share.talentPoints;
-                    me.pets.showTalentPoints();
+                    pets.showTalentPoints();
                 }
             }
             if (share != pet.petData.ownerShare)
@@ -407,7 +418,7 @@ final class PetAuras
         if (me.state is null)
             return;
         refreshForPetOut();
-        auto pet = me.pets.ownPet;
+        auto pet = pets.ownPet;
         const petHere = linkedPet(pet) && pet.alive && me.map.findObject(pet.guid) is pet;
         const alive = me.state.deathState == DeathState.alive;
         if (petHere && pet.petData !is null && petOutdoors(pet) != outdoorsWas)
@@ -428,7 +439,7 @@ final class PetAuras
             {
                 Aura source = petHere && aura.caster == pet.guid ? pet.auras.find(aura.spell.id) : null;
                 if (source is null || source.caster != pet.guid || !alive || !near(aura.spell))
-                    me.auras.removeAura(aura);
+                    auras.removeAura(aura);
             }
         if (petHere && alive)
             foreach (source; pet.auras.list.dup)
@@ -438,11 +449,11 @@ final class PetAuras
                     {
                         if (had.caster != pet.guid || had.amount == source.amount)
                             continue;
-                        me.auras.removeAura(had); // its amounts changed (its owner's talents)
+                        auras.removeAura(had); // its amounts changed (its owner's talents)
                     }
                     auto copy = makeAura(source.spell, pet.guid, source.casterLevel, -1, Yes.positive, source.amount);
                     copy.effects &= areaEffects(source.spell);
-                    me.auras.add(copy);
+                    auras.add(copy);
                 }
         // This player's, on its pet.
         if (!petHere)
@@ -520,7 +531,7 @@ final class PetAuras
                     continue;
                 damage -= take;
                 split += take;
-                me.auras.tellAround(aura.caster, nonMeleeDamageLog(aura.caster,
+                auras.tellAround(aura.caster, nonMeleeDamageLog(aura.caster,
                     me.state.guid, aura.spell.id, take, school, 0, 0, No.periodic, 0, No.crit));
                 dealDamage(UnitRef.init, caster, take, Blow.spell(school));
                 sacrificeTaken(aura, caster, take, all: take < share);
@@ -535,7 +546,7 @@ final class PetAuras
     private bool linkedPet(Creature pet)
     {
         enum uint demon = 3, warlock = 9;
-        if (pet is null || pet !is me.pets.charmed_)
+        if (pet is null || pet !is pets.charmed_)
             return pet !is null;
         return isTbc && me.state.classId == warlock && pet.template_.creatureType == demon; // (and 3.3.5a's)
     }
@@ -548,7 +559,7 @@ final class PetAuras
     {
         import dmangos.protocol.updatefields : UNIT_FIELD_LEVEL;
 
-        auto pet = me.pets.ownPet;
+        auto pet = pets.ownPet;
         if (!linkedPet(pet) || pet.guid != target || !pet.alive)
             return false;
         const id = env.worldData.pets.petAuraOf(spell.id, pet.template_.entry);
@@ -570,7 +581,7 @@ final class PetAuras
     {
         import dmangos.world.spells.tooltipeffects : sacrificeAuraOf;
 
-        if (pet is null || pet !is me.pets.ownPet || pet is me.pets.charmed_)
+        if (pet is null || pet !is pets.ownPet || pet is pets.charmed_)
             return 0;
         return sacrificeAuraOf(spell.id, pet.template_.entry);
     }
@@ -582,6 +593,6 @@ final class PetAuras
 
         foreach (aura; me.state.auras.list.dup)
             if (isSacrificeAura(aura.spell.id))
-                me.auras.removeAura(aura);
+                auras.removeAura(aura);
     }
 }

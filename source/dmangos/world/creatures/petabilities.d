@@ -103,7 +103,7 @@ mixin template PetAbilities()
             return;
         const cost = Copper(untrainCost());
         if (!me.state.canAfford(cost))
-            return me.bags.sendBuyError(BuyResult.notEnoughMoney, null, 0);
+            return bags.sendBuyError(BuyResult.notEnoughMoney, null, 0);
         auto state = petState();
         foreach (s; state.spells.dup)
             if (const info = env.worldData.spells.spell(s.spell))
@@ -243,7 +243,7 @@ mixin template PetAbilities()
 
         private void talentsChanged()
         {
-            me.petAuras.refreshPassives(pet_);
+            petAuras.refreshPassives(pet_);
             showPetStats(pet_, full: false);
             sendSpells();
             write(PetSlot.current);

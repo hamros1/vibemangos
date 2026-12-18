@@ -282,12 +282,28 @@ enum uint takenProcFlags = ProcFlag.takeMeleeSwing | ProcFlag.takeMeleeAbility |
 /// See the module documentation.
 final class Procs
 {
+    import dmangos.world.spells.aurahandlers : PlayerAuras;
+    import dmangos.world.spells.classspells : ClassRules;
+    import dmangos.world.spells.effecthandlers : SpellEffects;
+    import dmangos.world.session.scripthost : ScriptHooks;
+    import dmangos.world.spells.spellhandlers : Spells;
+    import dmangos.world.character.roles : peer, PlayerPresence;
     import dmangos.world.character : Character;
     import dmangos.world.session : Handles, WorldState;
 
     import dmangos.world.core.worldenvironment : WorldEnvironment;
 
-    private Character me;
+    private PlayerPresence me;
+    private Character character; // the whole player, for what takes it
+    // The player's other parts it calls (`handPeers`).
+    @peer private
+    {
+        PlayerAuras auras;
+        ClassRules classRules;
+        SpellEffects effects;
+        ScriptHooks scriptHooks;
+        Spells spells;
+    }
 
     private WorldEnvironment env;
 
@@ -295,6 +311,7 @@ final class Procs
     this(Character me, WorldEnvironment env)
     {
         this.me = me;
+        this.character = me;
         this.env = env;
     }
 
@@ -308,13 +325,13 @@ final class Procs
         import dmangos.world.spells.foreverrules : rapidRecuperationBoosted, rapidRecuperationBuff;
 
         const consumed = aura.spell.id;
-        me.auras.removeAura(aura);
+        auras.removeAura(aura);
         if (!env.settings.forever)
             return;
         foreach (talent; me.state.auras.list)
             if (rapidRecuperationBoosted(env.clientData, consumed, talent.spell.id))
             {
-                me.classRules.castCustom(env.clientData.foreverSpell(rapidRecuperationBuff), me.state.guid,
+                classRules.castCustom(env.clientData.foreverSpell(rapidRecuperationBuff), me.state.guid,
                     CustomValues.first(talent.amount[1]));
                 return;
             }
@@ -341,7 +358,7 @@ final class Procs
                     if ((talent.effects & (1 << i)) && talent.type(i) == AuraType.procTriggerSpellWithValue
                         && talent.spell.triggerSpell[i])
                     {
-                        me.classRules.castCustom(talent.spell.triggerSpell[i], me.state.guid,
+                        classRules.castCustom(talent.spell.triggerSpell[i], me.state.guid,
                             CustomValues.first(talent.amount[i]));
                         return;
                     }
@@ -368,7 +385,7 @@ final class Procs
                 break;
             if (c is dead || !c.alive || c.ai is null || !canAttack(priest, c.ai.relatingOf, env.clientData))
                 continue;
-            me.classRules.castCustom(aura.spell.id, c.guid);
+            classRules.castCustom(aura.spell.id, c.guid);
             foreach (plague; c.auras.list)
                 if (plague.spell.id == aura.spell.id && plague.caster == me.state.guid)
                     plague.duration = aura.duration;
@@ -385,7 +402,7 @@ final class Procs
             return;
         const percent = darkInspires(env.clientData, me.state.auras.list, *spell, tick, ticks);
         if (percent > 0)
-            me.classRules.castCustom(env.clientData.foreverSpell(darkInspirationBuff), me.state.guid,
+            classRules.castCustom(env.clientData.foreverSpell(darkInspirationBuff), me.state.guid,
                 CustomValues.first(percent));
     }
 
@@ -473,7 +490,7 @@ final class Procs
             float chance = rule.chance;
             if (!victim && rule.ppm && !flatChanceProcs.canFind(aura.spell.id))
                 chance = ppmChance(me.state.stats.attackTime[hit.hand < 3 ? hit.hand : 0], rule.ppm);
-            chance = me.spells.spellMod(SpellModOp.chanceOfSuccess, aura.spell, chance);
+            chance = spells.spellMod(SpellModOp.chanceOfSuccess, aura.spell, chance);
             if (uniform01(me.map.random) * 100 >= chance)
                 continue;
             rolled ~= Rolled(aura, effects, rule);
@@ -504,7 +521,7 @@ final class Procs
         }
         foreach (aura; spent)
             if (me.state.auras.list.canFind!(a => a is aura)) // (unless what it did took it away already)
-                me.auras.removeAura(aura);
+                auras.removeAura(aura);
         foreach (c; casts)
             if (const spell = env.worldData.spells.spell(c.spell))
             {
@@ -513,12 +530,12 @@ final class Procs
                 if (other.replica !is null && c.target == other.combatGuid && !me.map.unit(c.target))
                 {
                     if (procTargetsCaster(*spell))
-                        me.classRules.castCustom(spell, SpellTargets(TargetFlags.unit, me.state.guid), custom);
+                        classRules.castCustom(spell, SpellTargets(TargetFlags.unit, me.state.guid), custom);
                     else
-                        me.spells.castProcAtReplica(spell, other.replica, custom);
+                        spells.castProcAtReplica(spell, other.replica, custom);
                 }
                 else
-                    me.classRules.castCustom(spell, SpellTargets(TargetFlags.unit, c.target ? c.target : me.state.guid), custom);
+                    classRules.castCustom(spell, SpellTargets(TargetFlags.unit, c.target ? c.target : me.state.guid), custom);
             }
     }
 
@@ -547,7 +564,7 @@ final class Procs
         import dmangos.world.spells.foreverhooks : contingencyStruck, mendingStruck;
         import dmangos.world.spells.foreverpaladin : sealOfFuryHit;
 
-        if (mendingStruck(me, aura) || contingencyStruck(me, aura, i)) // (a Forever realm's Prayer of Mending, or
+        if (mendingStruck(character, aura) || contingencyStruck(character, aura, i)) // (a Forever realm's Prayer of Mending, or
             return true; // Contingency Plan, on this player, struck)
 
         if (other && landed(hit)) // (Seal of Fury's Holy damage at a swing)
@@ -568,7 +585,7 @@ final class Procs
         {
             foreach (slowed; me.state.auras.list.dup)
                 if (slowed.has(AuraType.modDecreaseSpeed) || slowed.has(AuraType.modRoot))
-                    me.auras.removeAura(slowed);
+                    auras.removeAura(slowed);
             return procced = true;
         }
         if (hit.spell !is null && landed(hit))
@@ -601,7 +618,7 @@ final class Procs
         if (const extra = foreverProc(env.clientData, aura.spell.id, i, aura.amount[i], handWeapon(hit),
             uniform01 * 100))
         {
-            if (me.effects.extraAttacksExecuting) // (an extra swing grants no more of them)
+            if (effects.extraAttacksExecuting) // (an extra swing grants no more of them)
                 return true;
             casts ~= ProcCast(extra, me.state.guid);
             return procced = true;
@@ -620,19 +637,19 @@ final class Procs
         if (!victim || !victim.alive)
             return;
         const hit = ProcHit(spell, ProcEx.normalHit, damage, 0, damage != 0);
-        me.auras.procAuras(ProcFlag.dealHarmfulPeriodic, victim, hit);
+        auras.procAuras(ProcFlag.dealHarmfulPeriodic, victim, hit);
         if (victim.alive)
-            me.classRules.victimAuraProcs(victim, ProcFlag.dealHarmfulPeriodic, hit);
+            classRules.victimAuraProcs(victim, ProcFlag.dealHarmfulPeriodic, hit);
     }
 
     /// A tick of this player's heal over time (`spell`) healed `target` for `healed`: its class's rules, and its procs (a
     /// relic's, Val'anyr's).
     package void healTicked(UnitRef target, const(SpellInfo)* spell, uint healed)
     {
-        me.classRules.classHealed(spell, target);
+        classRules.classHealed(spell, target);
         auto hit = ProcHit(spell, ProcEx.normalHit, healed, 0, healed != 0);
         hit.healTick = true;
-        me.auras.procAuras(ProcFlag.dealHarmfulPeriodic, target, hit);
+        auras.procAuras(ProcFlag.dealHarmfulPeriodic, target, hit);
     }
 
     /// Effect `i` of `aura` procs, at what `flags` say happened: whether its spell's script decided (`AuraProcced`),
@@ -644,7 +661,7 @@ final class Procs
         enum uint helpful = ProcFlag.dealHelpfulAbility | ProcFlag.dealHelpfulSpell | ProcFlag.takeHelpfulAbility
             | ProcFlag.takeHelpfulSpell;
         bool refused;
-        done = me.scriptHooks.auraProcced(aura.spell, AuraProcced(EntityRef(aura.caster), EntityRef(me.state.guid),
+        done = scriptHooks.auraProcced(aura.spell, AuraProcced(EntityRef(aura.caster), EntityRef(me.state.guid),
             EntityRef(other ? other.combatGuid : 0), cast(ubyte) i, aura.amount[i], hit.damage,
             hit.healTick || (flags & helpful) != 0, hit.spell is null ? 0 : hit.spell.id, hit.hand,
             hit.spell is null ? 0 : 1 << hit.spell.casting.school, aura.charges,
@@ -666,7 +683,7 @@ final class Procs
                 const opens = bloodthrillProc(env.clientData, aura.spell.id, hit.hand, set is null ? null : set.list,
                     me.state.guid);
                 if (opens > 0)
-                    me.classRules.swingDodgedBy(other.combatGuid, MeleeHitOutcome.dodge);
+                    classRules.swingDodgedBy(other.combatGuid, MeleeHitOutcome.dodge);
                 if (opens >= 0)
                     return opens > 0;
                 if (hit.spell !is null && !wintersChillHit(aura, hit, other))
@@ -683,7 +700,7 @@ final class Procs
                 import dmangos.world.spells.foreverrules : bloodCrazeProcs, bootKnifeProcs, exposeArmorRefunds,
                     quickGetawayProcs;
                 if (!exposeArmorRefunds(env.clientData, aura.spell.id, aura.amount[2], hit.spell, landed(hit),
-                        me.spells.combo.spending)
+                        spells.combo.spending)
                         || !bootKnifeProcs(env.clientData, aura.spell.id, aura.amount[0], hit.spell, landed(hit),
                         uniform01 * 100) || !quickGetawayProcs(env.clientData, aura.spell.id, hit.spell, landed(hit))
                         || !bloodCrazeProcs(env.clientData, aura.spell.id, aura.amount[1], hit,
@@ -695,21 +712,21 @@ final class Procs
                     if (prey < 0)
                         return false;
                     import dmangos.world.spells.aurastate : AuraState;
-                    alias Kind = typeof(me.classRules).ReactiveKind;
-                    me.classRules.modifyAuraState(AuraState.defense, Yes.on); // (Mongoose Bite's, as a dodge's)
-                    me.classRules.reactiveLeft[Kind.defense] = exposePreyMs;
+                    alias Kind = typeof(classRules).ReactiveKind;
+                    classRules.modifyAuraState(AuraState.defense, Yes.on); // (Mongoose Bite's, as a dodge's)
+                    classRules.reactiveLeft[Kind.defense] = exposePreyMs;
                 }
             }
             auto c = ProcCast(aura.spell.triggerSpell[i], other ? other.combatGuid : me.state.guid);
             if (aura.type(i) == AuraType.procTriggerSpellWithValue)
                 c.custom = CustomValues.first(aura.amount[i]);
-            if (isWotlk && !c.spell && !piercingShots(me, aura, hit, c))
+            if (isWotlk && !c.spell && !piercingShots(character, aura, hit, c))
                 return false;
-            if (!me.classRules.procTrigger(aura, i, hit, other, c))
+            if (!classRules.procTrigger(aura, i, hit, other, c))
                 return false;
             const trigger = env.worldData.spells.spell(c.spell);
             // An extra swing grants no more of them (CMaNGOS's `m_extraAttacksExecuting`).
-            if (trigger is null || (me.effects.extraAttacksExecuting && trigger.hasEffect(SpellEffect.addExtraAttacks)))
+            if (trigger is null || (effects.extraAttacksExecuting && trigger.hasEffect(SpellEffect.addExtraAttacks)))
                 return false;
             casts ~= c;
             return true;
@@ -717,24 +734,24 @@ final class Procs
             bool procced;
             if (env.settings.forever && foreverDummyProc(aura, i, hit, other, casts, procced))
                 return procced;
-            return me.classRules.dummyProc(aura, i, hit, other, casts);
+            return classRules.dummyProc(aura, i, hit, other, casts);
         case AuraType.modSpellCritChance:
             return isWotlk && focusMagic(aura, hit, casts);
         case AuraType.obsModMana:
-            return isWotlk && aspectOfTheViper(me, aura, casts);
+            return isWotlk && aspectOfTheViper(character, aura, casts);
         case AuraType.periodicDummy: // 3.3.5a: Reaping, Blood of the North, Death Rune Mastery
-            return runeTalentProc(me, aura, hit);
+            return runeTalentProc(character, aura, hit);
         case AuraType.overrideClassScripts:
-            return me.classRules.scriptProc(aura, i, hit, other, casts);
+            return classRules.scriptProc(aura, i, hit, other, casts);
         case AuraType.addFlatModifier, AuraType.addPctModifier: // their charges go as the spells they change are cast
-            return empoweredFire(me, aura, i, casts); // (Empowered Fire's mana too)
+            return empoweredFire(character, aura, i, casts); // (Empowered Fire's mana too)
         case AuraType.modMeleeHaste: // Blade Flurry, Flurry
-            return me.classRules.hasteProc(aura, i, hit, other, casts);
+            return classRules.hasteProc(aura, i, hit, other, casts);
         case AuraType.reflectSpells: // Spell Reflection: its charge goes as it sends a spell back (`reflectsSpell`)
             return false;
         case AuraType.raidProcFromChargeWithValue: // Prayer of Mending: it heals, then jumps (its charges go with it)
             static if (isTbc)
-                me.classRules.prayerOfMending(aura);
+                classRules.prayerOfMending(aura);
             return false;
         default:
             return aura.charges != 0; // a proc that only counts (`HandleNULLProc`): a charge goes
@@ -755,7 +772,7 @@ final class Procs
         import dmangos.world.spells.foreverrules : wintersChillDebuff, WintersChillHit, wintersChillHit;
 
         const what = wintersChillHit(env.clientData, aura.spell.id, hit.spell.casting.spellFamilyName,
-            hit.spell.casting.spellFamilyFlags, hit.spell.casting.spellIconId, me.classRules.fingersOfFrost(hit.spell));
+            hit.spell.casting.spellFamilyFlags, hit.spell.casting.spellIconId, classRules.fingersOfFrost(hit.spell));
         if (what == WintersChillHit.spends && other)
             if (auto set = other.auraSet)
                 foreach (chill; set.list.dup)

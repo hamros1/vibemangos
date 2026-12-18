@@ -35,13 +35,15 @@ import dmangos.world.social.dungeonqueue : DungeonAsk, dungeonNumbers, rolesForC
 /// See the module documentation.
 final class Grouping
 {
+    import dmangos.world.character.roles : PlayerSelf;
     import dmangos.world.character : Character, PlayerDirectory;
     import dmangos.world.core.context : WorldContext;
     import dmangos.world.instances.dungeons : Dungeons;
     import dmangos.world.social.group : Groups;
     import dmangos.world.session : Handles, WorldState;
 
-    private Character me;
+    private PlayerSelf me;
+    private Character character; // the whole player, for what takes it
 
     // What it uses of the world, handed at construction.
     private WorldContext context;
@@ -58,6 +60,7 @@ final class Grouping
         this.dungeons = dungeons;
         this.env = env;
         this.me = me;
+        this.character = me;
         this.context = context;
         this.groups = groups;
         this.players = players;
@@ -90,7 +93,7 @@ package(dmangos.world):
     void groupCommand(GroupOp op, ulong target = 0, string text = null, string text2 = null, uint number = 0,
         uint number2 = 0, const(uint)[] numbers = null)
     {
-        context.groupCommand(me, op, target, text, text2, number, number2, numbers);
+        context.groupCommand(character, op, target, text, text2, number, number2, numbers);
     }
 
     @Handles(Opcode.CMSG_GROUP_INVITE, WorldState.inWorld)
@@ -264,7 +267,7 @@ package(dmangos.world):
         if (member is null && context.battlegroup !is null)
             if (auto raid = context.battlegroup.raids.of(me.state.guid))
                 if (raid.isMember(request.guid))
-                    member = context.battlegroup.member(me.instanceId_, request.guid);
+                    member = context.battlegroup.member(me.instanceId, request.guid);
         if (member is null && context.cluster.requestMemberStats !is null)
             if (auto remote = players.remotePlayer(request.guid))
                 return context.cluster.requestMemberStats(remote.node, me.state.guid, request.guid);
@@ -455,7 +458,7 @@ package(dmangos.world):
         @Handles(Opcode.CMSG_LFD_PLAYER_LOCK_INFO_REQUEST, WorldState.inWorld)
         void handlePlayerLockInfo()
         {
-            const seeker = seekerOf(me);
+            const seeker = seekerOf(character);
             me.deliver(lfgPlayerInfo(rewardsOf(seeker, env.clientData, env.worldData),
                 locksOf(seeker, env.clientData, env.worldData)));
         }
@@ -529,8 +532,8 @@ package(dmangos.world):
                 return me.deliver(lfgTeleportDenied(TeleportDenied.dead));
             const inside = me.state.mapId == row.mapId;
             if (request.leaving && inside)
-                leaveDungeonFinderDungeon(me);
-            else if (!request.leaving && !inside && !enterDungeonFinderDungeon(me, row.id, env.clientData, env.worldData))
+                leaveDungeonFinderDungeon(character);
+            else if (!request.leaving && !inside && !enterDungeonFinderDungeon(character, row.id, env.clientData, env.worldData))
                 me.deliver(lfgTeleportDenied(TeleportDenied.invalidLocation));
         }
 
@@ -549,7 +552,7 @@ package(dmangos.world):
 
         private DungeonLock[] myLocks()
         {
-            const seeker = seekerOf(me);
+            const seeker = seekerOf(character);
             return locksOf(seeker, env.clientData, env.worldData);
         }
 

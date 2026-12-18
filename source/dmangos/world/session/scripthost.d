@@ -17,6 +17,13 @@ import dmangos.world.spells.modifiers : SpellModOp;
 /// See the module documentation.
 final class ScriptHooks
 {
+    import dmangos.world.character.death : Death;
+    import dmangos.world.gm.actions : GmActions;
+    import dmangos.world.creatures.npchandlers : NpcServices;
+    import dmangos.world.character.spellbook : Spellbook;
+    import dmangos.world.spells.spellhandlers : Spells;
+    import dmangos.world.spells.classspells : ClassRules;
+    import dmangos.world.character.roles : peer, PlayerPresence;
     import dmangos.world.character : Character;
     import dmangos.scripting.registry : ScriptRuntime;
     import dmangos.scripting.rulebook : RuleBook;
@@ -28,7 +35,18 @@ final class ScriptHooks
     import dmangos.world.session : Handles, WorldState;
     import dmangos.bytes;
 
-    private Character me;
+    private PlayerPresence me;
+    private Character character; // the whole player, for what takes it
+    // The player's other parts it calls (`handPeers`).
+    @peer private
+    {
+        ClassRules classRules;
+        Death death;
+        GmActions gmActions;
+        NpcServices npcs;
+        Spellbook spellbook;
+        Spells spells;
+    }
 
     // What it uses of the world, handed at construction.
     private WorldContext context;
@@ -48,6 +66,7 @@ final class ScriptHooks
          ScriptRuntime scripts)
     {
         this.me = me;
+        this.character = me;
         this.context = context;
         this.env = env;
         this.players = players;
@@ -339,7 +358,7 @@ final class ScriptHooks
     {
         if (me.state is null || count == 0)
             return 0;
-        return me.gmActions.giveItem(entry, count, Yes.received, No.created); // received, not created: as a quest's (design audit B10)
+        return gmActions.giveItem(entry, count, Yes.received, No.created); // received, not created: as a quest's (design audit B10)
     }
 
     /// Where this player stands with `quest` (`UnitRef.questStatusOf`).
@@ -410,11 +429,11 @@ final class ScriptHooks
         bool hostHasAura(EntityRef who, uint spell) { return this.outer.hostHasAura(who, spell); }
         ActionResult hostModifyThreat(EntityRef creature, EntityRef target, int percent) { return this.outer.hostModifyThreat(creature, target, percent); }
         // Class spells (`dmangos.world.spells.classspells`):
-        ActionResult hostCastCustom(EntityRef caster, uint spellId, EntityRef target, int[3] values, ubyte which) { return this.outer.me.classRules.hostCastCustom(caster, spellId, target, values, which); }
-        ActionResult hostSetPower(EntityRef who, ubyte power, int value) { return this.outer.me.classRules.hostSetPower(who, power, value); }
+        ActionResult hostCastCustom(EntityRef caster, uint spellId, EntityRef target, int[3] values, ubyte which) { return this.outer.classRules.hostCastCustom(caster, spellId, target, values, which); }
+        ActionResult hostSetPower(EntityRef who, ubyte power, int value) { return this.outer.classRules.hostSetPower(who, power, value); }
         float hostDamageMultiplier(ubyte effect) { return scriptSpell is null || effect > 2 ? 1 : scriptSpell.casting.dmgMultiplier[effect]; }
-        uint hostResetCooldowns(EntityRef who, uint family, uint schoolMask, uint except) { return this.outer.me.classRules.hostResetCooldowns(who, family, schoolMask, except); }
-        uint hostResetCooldownsOf(EntityRef who, uint family, ulong familyMask, uint except) { return this.outer.me.classRules.hostResetCooldownsOf(who, family, familyMask, except); }
+        uint hostResetCooldowns(EntityRef who, uint family, uint schoolMask, uint except) { return this.outer.classRules.hostResetCooldowns(who, family, schoolMask, except); }
+        uint hostResetCooldownsOf(EntityRef who, uint family, ulong familyMask, uint except) { return this.outer.classRules.hostResetCooldownsOf(who, family, familyMask, except); }
         int hostEffectValue(ubyte effect)
         {
             import dmangos.world.spells.casting : effectValue;
@@ -423,9 +442,9 @@ final class ScriptHooks
             return scriptSpell is null || effect > 2 ? 0
                 : effectValue(*scriptSpell, effect, me.state.level, uniform01(me.map.random));
         }
-        ActionResult hostCastHighestRank(EntityRef who, uint firstRank, bool resetCooldown) { return this.outer.me.classRules.hostCastHighestRank(who, firstRank, resetCooldown); }
-        int hostAffectingAuraTotal(EntityRef who, ubyte auraType) { return scriptSpell is null ? 0 : this.outer.me.classRules.affectingAuraTotal(who, scriptSpell, auraType); }
-        int hostSpellPower(EntityRef who) { return scriptSpell is null || who.guid != me.state.guid ? 0 : cast(int) me.spells.spellDamageBonus(scriptSpell, scriptSpell.casting.school); }
+        ActionResult hostCastHighestRank(EntityRef who, uint firstRank, bool resetCooldown) { return this.outer.classRules.hostCastHighestRank(who, firstRank, resetCooldown); }
+        int hostAffectingAuraTotal(EntityRef who, ubyte auraType) { return scriptSpell is null ? 0 : this.outer.classRules.affectingAuraTotal(who, scriptSpell, auraType); }
+        int hostSpellPower(EntityRef who) { return scriptSpell is null || who.guid != me.state.guid ? 0 : cast(int) spells.spellDamageBonus(scriptSpell, scriptSpell.casting.school); }
         ActionResult hostSetHealth(EntityRef who, uint health)
         {
             if (who.guid != me.state.guid) // a creature's
@@ -563,7 +582,7 @@ final class ScriptHooks
     /// A creature's script opens its goods, its training, the bank or the letters for this player.
     public void openWindow(ulong npc, NpcWindow window)
     {
-        me.npcs.openWindow(npc, window);
+        npcs.openWindow(npc, window);
     }
 
     /// This player casts `spell` at `target` (itself if nothing) for a creature's script.
@@ -612,12 +631,12 @@ final class ScriptHooks
 
         if (me.state is null)
             return;
-        me.spellbook.unlearn(spell);
+        spellbook.unlearn(spell);
         foreach (lists; [env.worldData.npcs.trainers, env.worldData.npcs.trainerTemplates])
             foreach (lessons; lists.byValue)
                 foreach (ref lesson; lessons)
                     if (spell && lesson.reqAbility[].canFind(spell))
-                        me.spellbook.unlearn(lesson.learnedSpell ? lesson.learnedSpell : lesson.spell);
+                        spellbook.unlearn(lesson.learnedSpell ? lesson.learnedSpell : lesson.spell);
         foreach (ref item; env.worldData.items)
         {
             if (item.requiredSpell != spell)
@@ -626,7 +645,7 @@ final class ScriptHooks
                 if (const teaching = use.id ? env.worldData.spells.spell(use.id) : null)
                     foreach (i; 0 .. 3)
                         if (teaching.effect[i] == SpellEffect.learnSpell && teaching.triggerSpell[i])
-                            me.spellbook.unlearn(teaching.triggerSpell[i]);
+                            spellbook.unlearn(teaching.triggerSpell[i]);
         }
     }
 
@@ -660,7 +679,7 @@ final class ScriptHooks
         import dmangos.world.character : Character;
 
         if (me.state !is null && who.guid == me.state.guid)
-            return me;
+            return character;
         auto other = players.onlinePlayer(who.guid);
         return other !is null && other.state !is null && other.map is me.map ? other : null;
     }
@@ -684,7 +703,7 @@ final class ScriptHooks
         if (caster.guid == me.state.guid)
         {
             const self = !target || target.guid == me.state.guid;
-            const result = me.spells.castSpell(spell, SpellTargets(self ? TargetFlags.self : TargetFlags.unit,
+            const result = spells.castSpell(spell, SpellTargets(self ? TargetFlags.self : TargetFlags.unit,
                 self ? me.state.guid : target.guid), triggered ? Yes.triggered : No.triggered, 0);
             return result == SpellCastResult.ok ? ActionResult.ok : ActionResult.notAllowed;
         }
@@ -708,11 +727,11 @@ final class ScriptHooks
             if (health == 0)
                 return ActionResult.notAllowed;
             if (scriptSpell !is null) // less by its cost modifiers (28830: "Reduces health cost of your Life Tap")
-                amount = me.spells.spellMod(SpellModOp.cost, scriptSpell, amount);
+                amount = spells.spellMod(SpellModOp.cost, scriptSpell, amount);
             me.state.values.setHealth(amount >= health ? 0 : health - amount);
             me.flushPlayerChanges();
             if (amount >= health)
-                me.death.playerDied(No.byCreature);
+                death.playerDied(No.byCreature);
             return ActionResult.ok;
         }
         if (auto other = sessionHere(target))
@@ -728,7 +747,7 @@ final class ScriptHooks
         {
             if (scriptSpell is null)
                 return ActionResult.failed;
-            me.spells.spellDamage(scriptSpell, creature, amount, scriptSpell.casting.school);
+            spells.spellDamage(scriptSpell, creature, amount, scriptSpell.casting.school);
             return ActionResult.ok;
         }
         return ActionResult.notHere;
@@ -746,7 +765,7 @@ final class ScriptHooks
             return ActionResult.failed;
         who.state.modifyPower(cast(Power) power, amount);
         if (amount > 0)
-            me.map.sendToWatchers(me, energizeLog(target.guid, me.state.guid, hostSpellId(),
+            me.map.sendToWatchers(character, energizeLog(target.guid, me.state.guid, hostSpellId(),
                 cast(Power) power, amount), Yes.includeSelf);
         who.flushPlayerChanges();
         return ActionResult.ok;
@@ -876,8 +895,8 @@ final class ScriptHooks
 
     void hostSignalDungeon(uint id, int value)
     {
-        if (me.instanceId_)
-            scripting.signalDungeon(me.instanceId_, EntityRef(me.state.guid), id, value);
+        if (me.instanceId)
+            scripting.signalDungeon(me.instanceId, EntityRef(me.state.guid), id, value);
         else if (me.map !is null) // the continent's script
             scripting.signalWorld(me.map.id, EntityRef(me.state.guid), id, value);
     }
@@ -885,7 +904,7 @@ final class ScriptHooks
     /// See `AreaTriggerHost.hostAskDungeon`.
     int hostAskDungeon(uint id)
     {
-        return me.instanceId_ ? scripting.askDungeon(me.instanceId_, EntityRef(me.state.guid), id) : 0;
+        return me.instanceId ? scripting.askDungeon(me.instanceId, EntityRef(me.state.guid), id) : 0;
     }
 
     void hostLog(string text)

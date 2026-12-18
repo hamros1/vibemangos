@@ -86,12 +86,23 @@ package(dmangos.world) mixin template ItemSpellRequests()
 /// See the module documentation.
 final class ItemUse
 {
+    import dmangos.world.gm.gmsession : GmSession;
+    import dmangos.world.combat.combathandlers : Melee;
+    import dmangos.world.spells.spellhandlers : Spells;
+    import dmangos.world.character.roles : peer, PlayerSelf;
     import dmangos.world.character : Character;
     import dmangos.world.session : Handles, WorldState;
 
     import dmangos.world.core.worldenvironment : WorldEnvironment;
 
-    private Character me;
+    private PlayerSelf me;
+    // The player's other parts it calls (`handPeers`).
+    @peer private
+    {
+        GmSession gmSession;
+        Melee melee;
+        Spells spells;
+    }
 
     private WorldEnvironment env;
 
@@ -148,7 +159,7 @@ final class ItemUse
         // Burning Crusade Classic's arena bans (`classic_changes.arena_item_bans`)
         if (env.settings.classicChanges.bannedInArena(item.entry) && isArenaMap(env.clientData, me.state.mapId))
             return EquipError(InventoryResult.cantDoRightNow, item);
-        if (me.melee.inCombat)
+        if (melee.inCombat)
             foreach (ref use; item.proto.details.spells)
                 if (const spell = env.worldData.spells.spell(use.id))
                     if (spell.attributes & spellAttrNotInCombat)
@@ -271,7 +282,7 @@ final class ItemUse
         bool started;
         scope (exit)
             if (started)
-                me.spells.cooldowns.checkpoint(); // a gateway's player keeps it through a worker crash, as a cast's
+                spells.cooldowns.checkpoint(); // a gateway's player keeps it through a worker crash, as a cast's
         foreach (item; items)
         {
             if (item.proto is null || (item.proto.flags & noEquipCooldown) || !item.isEquipped)
@@ -285,16 +296,16 @@ final class ItemUse
                     continue;
                 // `Player::AddCooldown` with a forced duration: the spell's 30 s, its category's own time, and
                 // nothing if either is still running.
-                const running = (spell.id in me.spells.cooldowns.spellReadyAt && me.spells.cooldowns.spellReadyAt[spell.id] > now)
-                    || (spell.category && spell.category in me.spells.cooldowns.categoryReadyAt && me.spells.cooldowns.categoryReadyAt[spell.category] > now);
-                if (!running && !me.gmSession.cooldownCheat)
+                const running = (spell.id in spells.cooldowns.spellReadyAt && spells.cooldowns.spellReadyAt[spell.id] > now)
+                    || (spell.category && spell.category in spells.cooldowns.categoryReadyAt && spells.cooldowns.categoryReadyAt[spell.category] > now);
+                if (!running && !gmSession.cooldownCheat)
                 {
-                    me.spells.cooldowns.spellReadyAt[spell.id] = now + 30.seconds;
+                    spells.cooldowns.spellReadyAt[spell.id] = now + 30.seconds;
                     const categoryMs = spell.category ? spell.categoryRecoveryTime : 0;
                     if (categoryMs)
-                        me.spells.cooldowns.categoryReadyAt[spell.category] = now + (cast(long) categoryMs).msecs;
-                    me.spells.cooldowns.categoryOf[spell.id] = categoryMs ? spell.category : 0;
-                    me.spells.cooldowns.itemOf[spell.id] = 0;
+                        spells.cooldowns.categoryReadyAt[spell.category] = now + (cast(long) categoryMs).msecs;
+                    spells.cooldowns.categoryOf[spell.id] = categoryMs ? spell.category : 0;
+                    spells.cooldowns.itemOf[spell.id] = 0;
                     started = true;
                 }
                 me.deliver(itemCooldown(item.fullGuid, use.id));

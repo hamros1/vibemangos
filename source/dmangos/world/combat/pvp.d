@@ -94,6 +94,13 @@ unittest
 /// See the module documentation.
 final class PvP
 {
+    import dmangos.world.spells.aurahandlers : PlayerAuras;
+    import dmangos.world.instances.battlefield : Battlefield;
+    import dmangos.world.combat.duelhandlers : Dueling;
+    import dmangos.world.creatures.guardians : Guardians;
+    import dmangos.world.creatures.pethandlers : Pets;
+    import dmangos.world.spells.spellhandlers : Spells;
+    import dmangos.world.character.roles : peer, PlayerPresence;
     import dmangos.world.character : Character;
     import dmangos.world.session : Handles, WorldState;
     import dmangos.protocol.opcodes : Opcode;
@@ -101,7 +108,18 @@ final class PvP
 
     import dmangos.world.core.worldenvironment : WorldEnvironment;
 
-    private Character me;
+    private PlayerPresence me;
+    private Character character; // the whole player, for what takes it
+    // The player's other parts it calls (`handPeers`).
+    @peer private
+    {
+        PlayerAuras auras;
+        Battlefield battlefield;
+        Dueling dueling;
+        Guardians guardians;
+        Pets pets;
+        Spells spells;
+    }
 
     private WorldEnvironment env;
 
@@ -111,6 +129,7 @@ final class PvP
     this(Character me, WorldEnvironment env, Groups groups)
     {
         this.me = me;
+        this.character = me;
         this.env = env;
         this.groups = groups;
     }
@@ -182,7 +201,7 @@ final class PvP
         mirrorPvpByte(me.state.values, me.state.values.get!PLAYER_FLAGS);
         pvpFlagsToCreatures();
         if (auto group = groups.of(me.state.guid))
-            group.updatePlayerOutOfRange(me, GroupUpdate.status);
+            group.updatePlayerOutOfRange(character, GroupUpdate.status);
     }
 
     /// Controlled creatures carry the player's PvP flag and the player flags the relations read.
@@ -201,9 +220,9 @@ final class PvP
                 me.map.flushObjectChanges(creature);
             creature.controllerPlayerFlags = playerFlags;
         }
-        if (auto pet = me.pets.ownPet)
+        if (auto pet = pets.ownPet)
             carry(pet);
-        foreach (guardian; me.guardians.ownGuardians())
+        foreach (guardian; guardians.ownGuardians())
             carry(guardian);
     }
 
@@ -252,7 +271,7 @@ final class PvP
     package(dmangos.world) void update(int diff)
     {
         const kept = pvpInCombat || pvpEnforcedArea || hasPlayerFlag(PlayerFlagsPvP.desired);
-        if (!kept && pvpTimer > 0 && me.battlefield.current() is null)
+        if (!kept && pvpTimer > 0 && battlefield.current() is null)
             pvpTimer = pvpTimer > diff ? pvpTimer - diff : 0;
         if (!pvpInCombat && pvpContestedTimer > 0)
             pvpContestedTimer = pvpContestedTimer > diff ? pvpContestedTimer - diff : 0;
@@ -332,7 +351,7 @@ final class PvP
             pvpArrivedFar = false;
             if (pvpEnforcedArea)
                 if (const spell = env.worldData.spells.spell(spellHonorlessTarget))
-                    me.spells.castSpell(spell, SpellTargets(TargetFlags.self, 0), Yes.triggered, 0);
+                    spells.castSpell(spell, SpellTargets(TargetFlags.self, 0), Yes.triggered, 0);
         }
     }
 
@@ -352,7 +371,7 @@ final class PvP
     {
         import dmangos.world.instances.samefaction : mixedSides;
 
-        auto copy = me.battlefield.current();
+        auto copy = battlefield.current();
         return copy !is null && mixedSides(copy, env.clientData);
     }
 
@@ -368,7 +387,7 @@ final class PvP
      */
     package(dmangos.world) void pvpHitBy(Character attacker, bool attackerFlagged)
     {
-        if (attacker is null || attacker is me || me.dueling.duelingWith(attacker.state.guid))
+        if (attacker is null || attacker is character || dueling.duelingWith(attacker.state.guid))
             return;
         flagFromPvPHit(attackerFlagged);
         if (isPvP)
@@ -389,7 +408,7 @@ final class PvP
         // Fighting a flagged player ends Stealth, Divine Shield and the like (`PVP_ACTIVE_CANCELS`).
         import dmangos.world.spells.auras : AuraInterrupt;
 
-        me.auras.interrupt(AuraInterrupt.pvpActiveCancels);
+        auras.interrupt(AuraInterrupt.pvpActiveCancels);
         pvpInCombat = true;
         updatePvP(Yes.state);
         updatePvPContested(state: true);
@@ -400,7 +419,7 @@ final class PvP
     /// flagged player, your flag will go up", WoWWiki "PvP flag", 2006-10; docs/FORMULAS.md "The PvP flag").
     package(dmangos.world) void pvpAssisted(Character other)
     {
-        if (other !is null && other !is me)
+        if (other !is null && other !is character)
             pvpAssisted(other.pvp.isPvP, other.pvp.isPvPContested, other.pvp.pvpInCombat);
     }
 

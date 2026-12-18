@@ -60,13 +60,20 @@ enum uint maxMailMoney = int.max;
 /// See the module documentation.
 final class Mailbox
 {
+    import dmangos.world.social.tradehandlers : Trading;
+    import dmangos.world.character.roles : peer, PlayerSelf;
     import dmangos.world.character : Character;
     import dmangos.world.session : Handles, WorldState;
 
     import dmangos.world.social.postoffice : PostOffice;
     import dmangos.world.core.worldenvironment : WorldEnvironment;
 
-    private Character me;
+    private PlayerSelf me;
+    // The player's other parts it calls (`handPeers`).
+    @peer private
+    {
+        Trading trading;
+    }
     private WorldEnvironment env;
     private PostOffice postOffice;
     private uint delegate() nextMailId;
@@ -166,10 +173,10 @@ package(dmangos.world):
         {
             import std.algorithm.searching : canFind;
 
-            auto item = me.trading.itemByGuid(guid);
+            auto item = trading.itemByGuid(guid);
             if (item !is null && accountBound(item) && raceAccount[1] != me.account.id)
                 return sendMailResult(0, MailAction.send, MailError.equipError, equipErrorNotSameAccount);
-            if (item is null || !me.trading.canBeTraded(item, accountBound(item)) || item.values[ITEM_FIELD_DURATION]
+            if (item is null || !trading.canBeTraded(item, accountBound(item)) || item.values[ITEM_FIELD_DURATION]
                     || itemGuids[0 .. k].canFind(guid))
                 return sendMailResult(0, MailAction.send, MailError.attachmentInvalid);
             items ~= item;

@@ -483,7 +483,7 @@ private:
      * An action at another node's creature (its replica here): the player moves to that node, and
      * does it there (`performArrivalAction`). True if it moved.
      */
-    package(dmangos.world) bool actAtReplica(ulong target, ArrivalAction action)
+    public bool actAtReplica(ulong target, ArrivalAction action)
     {
         import dmangos.world.cluster.replication : Replica;
 

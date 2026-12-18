@@ -16,6 +16,9 @@ import dmangos.world.data.clientdata : TalentEntry;
 
 final class Queries
 {
+    import dmangos.world.character.itemhandlers : Bags;
+    import dmangos.world.combat.combathandlers : Melee;
+    import dmangos.world.character.roles : peer, PlayerSelf;
     import dmangos.protocol.item : ClientReadItem;
     import dmangos.protocol.query : ClientItemNameQuery, ClientPageTextQuery;
     import dmangos.world.session.queries : creatureQueryResponse, gameObjectQueryResponse, itemQueryResponse;
@@ -28,7 +31,14 @@ final class Queries
     import dmangos.world.session : Handles, WorldState;
     import dmangos.bytes;
 
-    private Character me;
+    private PlayerSelf me;
+    private Character character; // the whole player, for what takes it
+    // The player's other parts it calls (`handPeers`).
+    @peer private
+    {
+        Bags bags;
+        Melee melee;
+    }
 
     // What it uses of the world, handed at construction.
     private WorldEnvironment env;
@@ -38,6 +48,7 @@ final class Queries
     this(Character me, WorldEnvironment env, PlayerDirectory players)
     {
         this.me = me;
+        this.character = me;
         this.env = env;
         this.players = players;
     }
@@ -74,7 +85,7 @@ final class Queries
 
         auto item = me.state.inventory[request.bag, request.slot];
         if (item is null || item.proto is null || item.proto.details.pageText == 0)
-            return me.bags.sendEquipError(InventoryResult.itemNotFound);
+            return bags.sendEquipError(InventoryResult.itemNotFound);
         me.deliver(readItemOk(item.fullGuid));
     }
 
@@ -177,7 +188,7 @@ final class Queries
         // 2.4.3: anyone not hostile, the other faction's too in a sanctuary (the cores' `CanAttack` only)
         if ((!isTbc
                 && env.clientData.teamForRace(me.state.race) != env.clientData.teamForRace(other.state.race))
-            || (other !is me && canAttack(me.melee.relatingNow(), other.melee.relatingNow(), env.clientData)))
+            || (other !is character && canAttack(melee.relatingNow(), other.melee.relatingNow(), env.clientData)))
             return;
         static if (isWotlk)
             me.deliver(wotlkInspect(request.guid, other));

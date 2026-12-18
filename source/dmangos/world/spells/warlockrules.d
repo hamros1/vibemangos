@@ -76,7 +76,7 @@ mixin template WarlockRules()
         foreach (i; 0 .. 3)
             if ((aura.effects & (1 << i)) && aura.type(i) == AuraType.procTriggerSpell && aura.spell.triggerSpell[i])
             {
-                const chance = me.spells.spellMod(SpellModOp.chanceOfSuccess, aura.spell, cast(float) aura.spell.casting.procChance);
+                const chance = spells.spellMod(SpellModOp.chanceOfSuccess, aura.spell, cast(float) aura.spell.casting.procChance);
                 if (chance > 0 && uniform01(me.map.random) * 100 < chance)
                     castCustom(aura.spell.triggerSpell[i], me.state.guid);
             }
@@ -114,7 +114,7 @@ mixin template WarlockRules()
                     each = aura.spell.simpleValue(0);
                     most = aura.amount[k];
                 }
-        const embraced = drainedMore(me, spell); // (Death's Embrace, 3.3.5a's)
+        const embraced = drainedMore(character, spell); // (Death's Embrace, 3.3.5a's)
         if (!each)
             return embraced;
         int afflictions;
@@ -142,7 +142,7 @@ mixin template WarlockRules()
         static immutable uint[] improvedLifeTap = [18182, 18183];
         if (!ofFamily(spell, SpellFamily.warlock, 0x40000) || spell.effect[i] != SpellEffect.dummy)
             return false;
-        const health = me.spells.spellMod(SpellModOp.cost, spell,
+        const health = spells.spellMod(SpellModOp.cost, spell,
             cast(int)(value + me.state.stats.stats[Stat.spirit] * 1.5f));
         if (health >= me.state.values.health)
             return true;
@@ -151,7 +151,7 @@ mixin template WarlockRules()
         foreach (id; improvedLifeTap)
             if (auto talent = me.state.auras.find(id))
                 mult += talent.amount[0] / 100.0f;
-        const mana = cast(int)((value + me.spells.spellPower(1 << spell.casting.school) * 0.5f) * mult);
+        const mana = cast(int)((value + spells.spellPower(1 << spell.casting.school) * 0.5f) * mult);
         castCustom(lifeTapMana, me.state.guid, CustomValues.first(mana));
         return true;
     }
@@ -176,7 +176,7 @@ mixin template WarlockRules()
             {
                 const rank = me.state.auras.find(improvedRank2) !is null ? 2 : me.state.auras.find(improvedRank1) !is null
                     ? 1 : 0;
-                me.storeLoot(row[1 + rank], 1, 0, No.sendError);
+                character.storeLoot(row[1 + rank], 1, 0, No.sendError);
                 return true;
             }
         return false;
@@ -199,9 +199,9 @@ mixin template WarlockRules()
             return;
         const damage = drained * share / 100;
         if (victim.kind == UnitKind.creature)
-            me.spells.spellDamage(aura.spell, victim.creature, damage, aura.spell.casting.school, false, -1, true); // (a tick's)
-        else if (auto other = me.spells.enemyPlayer(victim.combatGuid))
-            me.spells.spellDamageToPlayer(aura.spell, other, damage, withBonus: false);
+            spells.spellDamage(aura.spell, victim.creature, damage, aura.spell.casting.school, false, -1, true); // (a tick's)
+        else if (auto other = spells.enemyPlayer(victim.combatGuid))
+            spells.spellDamageToPlayer(aura.spell, other, damage, withBonus: false);
     }
 
     /**
@@ -278,7 +278,7 @@ mixin template WarlockRules()
         import dmangos.world.spells.ids : ImplicitTarget;
 
         const entry = cast(uint) spell.miscValue[i];
-        const ms = me.spells.modDuration(spell, duration(*spell, env.clientData, me.state.level));
+        const ms = spells.modDuration(spell, duration(*spell, env.clientData, me.state.level));
         if (!entry || !ms || (possessedSummon && me.map.creatureAt(possessedSummon) !is null))
             return;
         auto at = me.state.position;
@@ -293,7 +293,7 @@ mixin template WarlockRules()
         if (creature is null)
             return;
         possessedSummon = creature.guid;
-        me.pets.takeCharm(creature, spell, possess: true);
+        pets.takeCharm(creature, spell, possess: true);
     }
 
     private ulong possessedSummon; // the creature of a `summonPossessedEffect`, while possessed
@@ -305,8 +305,8 @@ mixin template WarlockRules()
             return;
         auto creature = cast(Creature) me.map.findObject(possessedSummon);
         possessedSummon = 0;
-        if (creature !is null && me.pets.charmed is creature)
-            me.pets.endCharm();
+        if (creature !is null && pets.charmed is creature)
+            pets.endCharm();
         if (creature !is null)
             me.map.removeObject(creature.guid);
     }

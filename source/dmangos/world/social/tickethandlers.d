@@ -8,6 +8,7 @@ import dmangos.protocol.ticket : TicketAnswer, complainResult, ticketText;
 
 final class Tickets
 {
+    import dmangos.world.character.roles : PlayerSelf;
     import dmangos.log : info;
     import std.format : format;
     import dmangos.protocol.chat : chatPacket;
@@ -21,7 +22,8 @@ final class Tickets
     import dmangos.world.session : Handles, WorldState;
     import dmangos.bytes;
 
-    private Character me;
+    private PlayerSelf me;
+    private Character character; // the whole player, for what takes it
 
     // What it uses of the world, handed at construction.
     private WorldContext context;
@@ -32,6 +34,7 @@ final class Tickets
     this(Character me, WorldContext context, WorldEnvironment env, TicketDesk ticketDesk)
     {
         this.me = me;
+        this.character = me;
         this.context = context;
         this.env = env;
         this.ticketDesk = ticketDesk;
@@ -46,7 +49,7 @@ final class Tickets
         if (channel.length == 0)
             return;
         if (toAll)
-            context.channelCommand(me, ChannelOp.forcedSay, channel, text);
+            context.channelCommand(character, ChannelOp.forcedSay, channel, text);
         else
             me.deliver(chatPacket(ChatType.CHAT_MSG_CHANNEL, Language.LANG_UNIVERSAL, me.state.guid,
                 text, 0, channel));

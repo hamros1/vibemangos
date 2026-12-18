@@ -30,6 +30,10 @@ import dmangos.world.social.guildbank : GuildBanking;
 /// See the module documentation.
 final class Bags
 {
+    import dmangos.world.creatures.npchandlers : NpcServices;
+    import dmangos.world.character.reputationhandlers : Reputations;
+    import dmangos.world.spells.spellhandlers : Spells;
+    import dmangos.world.character.roles : peer, PlayerSelf;
     import dmangos.world.character : Character;
     import dmangos.world.cluster.hooks : ClusterHooks;
     import dmangos.world.core.context : WorldContext;
@@ -37,7 +41,14 @@ final class Bags
     import dmangos.world.session : Handles, WorldState;
     import dmangos.bytes;
 
-    private Character me;
+    private PlayerSelf me;
+    // The player's other parts it calls (`handPeers`).
+    @peer private
+    {
+        NpcServices npcs;
+        Reputations reputations;
+        Spells spells;
+    }
 
     // What it uses of the world, handed at construction.
     private ClusterHooks cluster;
@@ -213,7 +224,7 @@ package(dmangos.world):
             return sendEquipError(InventoryResult.stackableCantBeWrapped);
         if (item.proto.maxCount > 0)
             return sendEquipError(InventoryResult.uniqueCantBeWrapped);
-        if (me.spells.generic.active)
+        if (spells.generic.active)
             return sendEquipError(InventoryResult.cantDoRightNow);
         // The paper's wrapped kind.
         uint wrapped = gift.entry;
@@ -564,7 +575,7 @@ package(dmangos.world):
     void handleBuyBankSlot(const ClientNpcGuid request)
     {
         // The banker must be near. No GM command opens the bank from afar, so the player's own guid is not accepted.
-        if (me.npcs.interactable(request.guid, NpcFlag.banker) is null)
+        if (npcs.interactable(request.guid, NpcFlag.banker) is null)
             return;
         const slot = me.inventory.bankBagSlots + 1;
         if (slot > bankBagSlotEnd - bankBagSlotStart)
@@ -589,7 +600,7 @@ package(dmangos.world):
     {
         if (request.item == 0)
             return;
-        auto vendor = me.npcs.interactable(request.vendor, NpcFlag.vendor);
+        auto vendor = npcs.interactable(request.vendor, NpcFlag.vendor);
         if (vendor is null)
             return sendSellError(SellResult.cantFindVendor, null, request.item);
         auto item = me.inventory.byGuid(request.item);
@@ -633,7 +644,7 @@ package(dmangos.world):
     @Handles(Opcode.CMSG_BUYBACK_ITEM, WorldState.inWorld)
     void handleBuybackItem(const ClientBuybackItem request)
     {
-        auto vendor = me.npcs.interactable(request.vendor, NpcFlag.vendor);
+        auto vendor = npcs.interactable(request.vendor, NpcFlag.vendor);
         if (vendor is null)
             return sendSellError(SellResult.cantFindVendor, null, 0);
         auto item = me.inventory.buyback(request.slot);
@@ -773,17 +784,17 @@ package(dmangos.world):
         const proto = entry in env.worldData.items;
         if (proto is null)
             return sendBuyError(BuyResult.cantFindItem, null, 0);
-        auto vendor = me.npcs.interactable(vendorGuid, NpcFlag.vendor);
+        auto vendor = npcs.interactable(vendorGuid, NpcFlag.vendor);
         if (vendor is null)
             return sendBuyError(BuyResult.distanceTooFar, null, 0);
-        const wares = me.npcs.vendorItems(vendor);
+        const wares = npcs.vendorItems(vendor);
         if (wares.length == 0)
             return sendBuyError(BuyResult.cantFindItem, vendor, 0);
         const vendorSlot = wares.countUntil!(ware => ware.item == entry);
         if (vendorSlot < 0)
             return sendBuyError(BuyResult.cantFindItem, vendor, 0);
         const ware = wares[vendorSlot];
-        if (!me.npcs.canSeeVendorItem(vendor, ware, *proto))
+        if (!npcs.canSeeVendorItem(vendor, ware, *proto))
             return sendBuyError(BuyResult.cantFindItem, vendor, vendorSlot);
         // 2.4.3's extended cost: honor, arena points, items, a personal rating, for each one bought
         // (CMaNGOS-tbc `BuyItemFromVendor`); no arena teams yet, so a rating asked is not met.
@@ -826,7 +837,7 @@ package(dmangos.world):
             return sendBuyError(BuyResult.rankRequired, vendor, vendorSlot);
         import std.math : floor;
 
-        const price = Copper(cast(uint) floor(proto.details.buyPrice * count * me.reputations.buyPriceDiscount(vendor.npcValues.factionTemplate)));
+        const price = Copper(cast(uint) floor(proto.details.buyPrice * count * reputations.buyPriceDiscount(vendor.npcValues.factionTemplate)));
         if (!me.state.canAfford(price))
             return sendBuyError(BuyResult.notEnoughMoney, vendor, vendorSlot);
 
@@ -988,10 +999,10 @@ package(dmangos.world):
     @Handles(Opcode.CMSG_REPAIR_ITEM, WorldState.inWorld)
     void handleRepairItem(const ClientRepairItem request)
     {
-        auto npc = me.npcs.interactable(request.npc, NpcFlag.repair);
+        auto npc = npcs.interactable(request.npc, NpcFlag.repair);
         if (npc is null)
             return;
-        const discount = me.reputations.repairDiscount(npc.npcValues.factionTemplate);
+        const discount = reputations.repairDiscount(npc.npcValues.factionTemplate);
         static if (isTbc) // 2.4.3: from the guild bank's gold
             repairFromGuild = request.guildBank != 0;
         repairedFromGuild = 0;

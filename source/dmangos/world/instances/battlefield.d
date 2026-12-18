@@ -46,6 +46,19 @@ enum uint spellArenaDampening = 74_410, spellBattlegroundDampening = 74_411;
 
 final class Battlefield
 {
+    import dmangos.world.spells.aurahandlers : PlayerAuras;
+    import dmangos.world.character.itemhandlers : Bags;
+    import dmangos.world.character.death : Death;
+    import dmangos.world.social.grouphandlers : Grouping;
+    import dmangos.world.combat.honor : Honor;
+    import dmangos.world.creatures.npchandlers : NpcServices;
+    import dmangos.world.combat.pvp : PvP;
+    import dmangos.world.character.questhandlers : QuestLog;
+    import dmangos.world.character.reputationhandlers : Reputations;
+    import dmangos.world.spells.spellhandlers : Spells;
+    import dmangos.world.character.teleport : Travel;
+    import dmangos.world.events.zonepvp : ZonePvp;
+    import dmangos.world.character.roles : peer, PlayerSelf;
     import dmangos.cluster.services : ServiceHost;
     import dmangos.world.character : PlayerDirectory;
     import dmangos.world.core.context : WorldContext;
@@ -63,7 +76,24 @@ final class Battlefield
     import dmangos.world.character.player : DeathState;
     import dmangos.world.creatures.npchandlers : NpcFlag;
 
-    private Character me;
+    private PlayerSelf me;
+    private Character character; // the whole player, for what takes it
+    // The player's other parts it calls (`handPeers`).
+    @peer private
+    {
+        PlayerAuras auras;
+        Bags bags;
+        Death death;
+        Grouping grouping;
+        Honor honor;
+        NpcServices npcs;
+        PvP pvp;
+        QuestLog quests;
+        Reputations reputations;
+        Spells spells;
+        Travel travel;
+        ZonePvp zonePvp;
+    }
 
     // What it uses of the world, handed at construction.
     private Battlegrounds battlegrounds;
@@ -98,6 +128,7 @@ final class Battlefield
     {
         this.arenaTeams = arenaTeams;
         this.me = me;
+        this.character = me;
         this.battlegrounds = battlegrounds;
         this.context = context;
         this.dungeons = dungeons;
@@ -225,7 +256,7 @@ final class Battlefield
             deserted ? " (a deserter)" : "");
         if (deserted)
             if (const spell = env.worldData.spells.spell(spellDeserter))
-                me.spells.castSpell(spell, SpellTargets(TargetFlags.self, me.state.guid), Yes.triggered, 0);
+                spells.castSpell(spell, SpellTargets(TargetFlags.self, me.state.guid), Yes.triggered, 0);
         if (teleport && battlegroundOfMap(me.state.mapId) != BattlegroundType.none)
             returnFromBattleground(back);
     }
@@ -234,10 +265,10 @@ final class Battlefield
     private void returnFromBattleground(const BattlegroundData back)
     {
         if (back.joinMap != 0 || back.joinX != 0 || back.joinY != 0)
-            if (me.travel.teleportTo(back.joinMap, Position(back.joinX, back.joinY, back.joinZ, back.joinO)))
+            if (travel.teleportTo(back.joinMap, Position(back.joinX, back.joinY, back.joinZ, back.joinO)))
                 return;
         const home = me.state.data.homeBind;
-        me.travel.teleportTo(home.map, Position(home.x, home.y, home.z, 0));
+        travel.teleportTo(home.map, Position(home.x, home.y, home.z, 0));
     }
 
     /**
@@ -248,7 +279,7 @@ final class Battlefield
     {
         import dmangos.world.data.clientdata : MapType;
 
-        if (battleground_.instance == e.instance && (me.instanceId_ == e.instance || me.transferring))
+        if (battleground_.instance == e.instance && (me.instanceId == e.instance || me.transferring))
             return;
         const t = e.type in env.worldData.battlegroundTemplates;
         if (t is null)
@@ -294,10 +325,10 @@ final class Battlefield
         battleground_ = d;
         save();
         if (me.state.deathState != DeathState.alive)
-            me.death.bringBack(1.0f);
+            death.bringBack(1.0f);
         info!"%s: '%s' goes into %s (copy %s)"(me.remoteAddress, me.state.name, cast(BattlegroundType) e.type,
             e.instance);
-        me.travel.teleportTo(start.map, Position(start.x, start.y, start.z, start.orientation), null, e.instance, No.checked,
+        travel.teleportTo(start.map, Position(start.x, start.y, start.z, start.orientation), null, e.instance, No.checked,
             e.requiresLiveCopy ? Yes.requiresLiveBattleground : No.requiresLiveBattleground);
     }
 
@@ -313,7 +344,7 @@ final class Battlefield
     /// The player arrived on a battleground map (at the world port's end): the copy adds it.
     package(dmangos.world) void battlegroundArrived()
     {
-        if (battlegroundOfMap(me.state.mapId) == BattlegroundType.none || battleground_.instance != me.instanceId_)
+        if (battlegroundOfMap(me.state.mapId) == BattlegroundType.none || battleground_.instance != me.instanceId)
             return;
         if (auto copy = battlegrounds.find(battleground_.instance))
         {
@@ -327,7 +358,7 @@ final class Battlefield
             static if (isWotlk) // patch 3.3.2: "All healing abilities ... decreased in effectiveness by 10%"
                 castHere(isArena(copy.type) ? spellArenaDampening : spellBattlegroundDampening);
             sidesChanged(copy, env.clientData);
-            me.pvp.updatePvP(Yes.state);
+            pvp.updatePvP(Yes.state);
             me.flushPlayerChanges();
             joinTeamRaid(copy);
         }
@@ -346,7 +377,7 @@ final class Battlefield
         const team = battleground_.team;
         const leaderGuid = copy.raidLeaderOf.get(team, 0);
         auto leader = leaderGuid && leaderGuid != me.state.guid && leaderGuid in copy.members
-            ? cast(typeof(me)) copy.memberSession(leaderGuid) : null;
+            ? cast(typeof(character)) copy.memberSession(leaderGuid) : null;
         if (leader is null || leader.state is null)
         {
             copy.raidLeaderOf[team] = me.state.guid;
@@ -391,7 +422,7 @@ final class Battlefield
                     }
         }
         if (group !is null)
-            me.grouping.groupCommand(GroupOp.disband);
+            grouping.groupCommand(GroupOp.disband);
     }
 
     /**
@@ -413,7 +444,7 @@ final class Battlefield
                 // A login on another node can send an empty world-state packet before this handoff.
                 if (migrated)
                     sendInitWorldStates(me.state.zone);
-                me.pvp.updatePvP(Yes.state);
+                pvp.updatePvP(Yes.state);
                 me.flushPlayerChanges();
                 copy.rules.playerRestored(copy, me.state.guid);
                 // A gateway's login packets cannot see the temporary raid on the shared match host.
@@ -422,8 +453,8 @@ final class Battlefield
                     joinTeamRaid(copy);
                     if (auto raid = context.battlegroup.raids.of(me.state.guid))
                     {
-                        me.groupChanged();
-                        raid.updatePlayerOnlineStatus(me, online: true);
+                        character.groupChanged();
+                        raid.updatePlayerOnlineStatus(character, online: true);
                     }
                 }
                 return;
@@ -450,7 +481,7 @@ final class Battlefield
     package(dmangos.world) void battlegroundEndedHere(uint markSpell)
     {
         if (me.state.deathState != DeathState.alive)
-            me.death.bringBack(1.0f);
+            death.bringBack(1.0f);
         castHere(markSpell);
     }
 
@@ -478,7 +509,7 @@ final class Battlefield
             if (event.castSpell)
                 castHere(event.castSpell);
             if (event.killCredit)
-                me.quests.scriptKillCredit(event.killCredit, 0);
+                this.quests.scriptKillCredit(event.killCredit, 0);
             creditedBattlegroundEvents[key] = true;
         }
         QuestStatus[] quests;
@@ -604,7 +635,7 @@ final class Battlefield
             payment.reputation = draft.takeChanged();
         }
         if (reward.honor)
-            me.honor.save();
+            honor.save();
         if (!context.settleWrites())
             return false;
         try
@@ -615,7 +646,7 @@ final class Battlefield
         catch (TransactionLost error)
         {
             // If COMMIT succeeded before the connection dropped, this session may have stale item slots.
-            me.connection.kick("the battleground reward transaction lost its database connection");
+            character.connection.kick("the battleground reward transaction lost its database connection");
             throw error;
         }
 
@@ -624,7 +655,7 @@ final class Battlefield
             delivered = inventory.store(destinations[i .. i + 1], item);
         if (delivered !is null)
         {
-            me.bags.sendNewItem(delivered, carried, Yes.received, Yes.created);
+            bags.sendNewItem(delivered, carried, Yes.received, Yes.created);
             me.flushInventory(InventorySave(AlreadySaved()));
         }
         if (payment.mail.id)
@@ -632,13 +663,13 @@ final class Battlefield
         if (draft !is null)
         {
             me.state.reputation = draft;
-            me.reputations.sendReputationChanges(-1);
+            reputations.sendReputationChanges(-1);
             foreach (ref gain; reward.reputation)
-                me.reputations.reputationChanged(gain.faction);
+                reputations.reputationChanged(gain.faction);
         }
         if (reward.honor)
         {
-            me.honor.load();
+            honor.load();
             me.deliver(pvpCredit(reward.honor, 0, 0));
             me.flushPlayerChanges();
         }
@@ -652,7 +683,7 @@ final class Battlefield
 
         if (spell)
             if (const info = env.worldData.spells.spell(spell))
-                me.spells.castSpell(info, SpellTargets(TargetFlags.self, me.state.guid), Yes.triggered, 0);
+                spells.castSpell(info, SpellTargets(TargetFlags.self, me.state.guid), Yes.triggered, 0);
     }
 
     /**
@@ -668,7 +699,7 @@ final class Battlefield
             int[3] amounts;
             foreach (i; 0 .. 3)
                 amounts[i] = info.basePoints[i] + (info.casting.dieSides[i] > 0 ? 1 : 0);
-            me.auras.add(makeAura(info, me.state.guid, me.state.level, -1, Yes.positive, amounts));
+            auras.add(makeAura(info, me.state.guid, me.state.level, -1, Yes.positive, amounts));
         }
     }
 
@@ -676,7 +707,7 @@ final class Battlefield
     package(dmangos.world) void removeAuraHere(uint spell)
     {
         if (auto aura = me.state.auras.find(spell))
-            me.auras.removeAura(aura);
+            auras.removeAura(aura);
     }
 
     /**
@@ -698,7 +729,7 @@ final class Battlefield
         }
         foreach (aura; me.state.auras.list.dup)
             if (goes(aura))
-                me.auras.removeAura(aura);
+                auras.removeAura(aura);
         if (pet !is null) // (its pet's too: AzerothCore issue 22441)
             foreach (aura; pet.auras.list.dup)
                 if (goes(aura))
@@ -715,7 +746,7 @@ final class Battlefield
 
         if (honor == 0)
             return false;
-        me.honor.addPoints(honor, HonorType.honorable);
+        this.honor.addPoints(honor, HonorType.honorable);
         return true;
     }
 
@@ -755,10 +786,10 @@ final class Battlefield
     {
         if (me.state.deathState == DeathState.alive)
             return;
-        me.death.bringBack(1.0f);
-        me.death.spawnCorpseBones();
+        death.bringBack(1.0f);
+        death.spawnCorpseBones();
         if (auto waiting = me.state.auras.find(spellWaitingToResurrect))
-            me.auras.removeAura(waiting);
+            auras.removeAura(waiting);
     }
 
     /// `SMSG_INIT_WORLD_STATES` for `zone`: on a battleground's map, its copy's states; elsewhere the
@@ -772,10 +803,10 @@ final class Battlefield
         auto copy = current();
         if (copy is null)
         {
-            auto states = context.warEffortHere.warEffortWorldStates(zone) ~ me.zonePvp.states(zone)
+            auto states = context.warEffortHere.warEffortWorldStates(zone) ~ zonePvp.states(zone)
                 ~ calendar.sunsReach.worldStates(zone);
-            if (me.instanceId_)
-                states ~= dungeons.worldStatesOfCopy(me.instanceId_);
+            if (me.instanceId)
+                states ~= dungeons.worldStatesOfCopy(me.instanceId);
             if (invasionHere.invasion.running) states ~= invasionHere.invasion.worldStates();
             return me.deliver(initWorldStates(me.state.mapId, zone, states ~ arenaSeasonStates));
         }
@@ -887,7 +918,7 @@ package(dmangos.world):
     @Handles(Opcode.CMSG_BATTLEMASTER_HELLO, WorldState.inWorld)
     void handleBattlemasterHello(const ClientGuid request)
     {
-        auto creature = me.npcs.interactable(request.guid, NpcFlag.battlemaster);
+        auto creature = npcs.interactable(request.guid, NpcFlag.battlemaster);
         if (creature is null)
             return;
         const type = battlemasterType(creature);
@@ -903,7 +934,7 @@ package(dmangos.world):
         void handleBattlefieldMgrQueueRequest(const ClientBattlefieldMgrBattle request)
         {
             if (request.battle == wintergraspBattle)
-                worldPvp.queueForWintergrasp(me);
+                worldPvp.queueForWintergrasp(character);
         }
 
         /// ditto, the invitation to it answered.
@@ -911,7 +942,7 @@ package(dmangos.world):
         void handleBattlefieldMgrQueueInviteResponse(const ClientBattlefieldMgrAnswer answer)
         {
             if (answer.battle == wintergraspBattle && answer.accepted)
-                worldPvp.queueForWintergrasp(me);
+                worldPvp.queueForWintergrasp(character);
         }
 
         /// ditto, the invitation into the battle answered.
@@ -919,7 +950,7 @@ package(dmangos.world):
         void handleBattlefieldMgrEntryInviteResponse(const ClientBattlefieldMgrAnswer answer)
         {
             if (answer.battle == wintergraspBattle)
-                worldPvp.answerWintergraspEntry(me, answer.accepted != 0);
+                worldPvp.answerWintergraspEntry(character, answer.accepted != 0);
         }
 
         /// ditto: the way out the map's button asks for, dead or alive.
@@ -930,7 +961,7 @@ package(dmangos.world):
             import dmangos.world.events.wintergrasp : zoneWintergrasp;
 
             if (me.state.zone == zoneWintergrasp && !(me.state.values.unitFlags & UnitFlags.taxiFlight))
-                worldPvp.leaveWintergrasp(me);
+                worldPvp.leaveWintergrasp(character);
         }
 
         /// ditto, out of the queue (or the battle).
@@ -938,7 +969,7 @@ package(dmangos.world):
         void handleBattlefieldMgrExitRequest(const ClientBattlefieldMgrBattle request)
         {
             if (request.battle == wintergraspBattle)
-                worldPvp.leaveWintergrasp(me);
+                worldPvp.leaveWintergrasp(character);
         }
     }
 
@@ -970,7 +1001,7 @@ package(dmangos.world):
             return;
         if (battleground_.instance && battlegroundOfMap(me.state.mapId) != BattlegroundType.none)
             return; // already in a battleground
-        if (!fromPvpPanel && me.npcs.interactable(guid, NpcFlag.battlemaster) is null)
+        if (!fromPvpPanel && npcs.interactable(guid, NpcFlag.battlemaster) is null)
             return;
         if (asGroup)
             return joinBattlegroundAsGroup(type, desired);
@@ -997,7 +1028,7 @@ package(dmangos.world):
             return;
         if (battleground_.instance && battlegroundOfMap(me.state.mapId) != BattlegroundType.none)
             return; // already in a battleground or an arena
-        if (me.npcs.interactable(request.battlemaster, NpcFlag.battlemaster) is null)
+        if (npcs.interactable(request.battlemaster, NpcFlag.battlemaster) is null)
             return;
         const arenaType = arenaTypes[request.arenaSlot];
         if (request.asGroup)
@@ -1130,7 +1161,7 @@ package(dmangos.world):
             const arenaType = ubyte(0);
         services.call!(BattlegroundQueueHost.port)(BattlegroundPort(me.state.guid, env.node, type, enter, arenaType),
             (BattlegroundEntry e) {
-                if (me.state is null || me.state.guid != asked || me.state_ != WorldState.inWorld || !e.enter)
+                if (me.state is null || me.state.guid != asked || character.state_ != WorldState.inWorld || !e.enter)
                     return;
                 enterBattleground(e);
             });
@@ -1172,7 +1203,7 @@ package(dmangos.world):
     @Handles(Opcode.CMSG_AREA_SPIRIT_HEALER_QUERY, WorldState.inWorld)
     void handleAreaSpiritHealerQuery(const ClientGuid request)
     {
-        if (me.npcs.interactable(request.guid, NpcFlag.spiritGuide) !is null)
+        if (npcs.interactable(request.guid, NpcFlag.spiritGuide) !is null)
             sendSpiritHealerTime(request.guid);
     }
 
@@ -1180,7 +1211,7 @@ package(dmangos.world):
     @Handles(Opcode.CMSG_AREA_SPIRIT_HEALER_QUEUE, WorldState.inWorld)
     void handleAreaSpiritHealerQueue(const ClientGuid request)
     {
-        if (me.npcs.interactable(request.guid, NpcFlag.spiritGuide) !is null)
+        if (npcs.interactable(request.guid, NpcFlag.spiritGuide) !is null)
             queueAtSpiritGuide(request.guid);
     }
 

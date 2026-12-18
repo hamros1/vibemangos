@@ -9,13 +9,15 @@ import dmangos.world.session : GatewayRecoveryCheckpoints;
 
 final class GmSession
 {
+    import dmangos.world.character.roles : PlayerSelf;
     import dmangos.world.character.player : PlayerFlags;
     import dmangos.log : warning;
     import dmangos.world.character : Character;
     import dmangos.world.core.worldenvironment : WorldEnvironment;
     import dmangos.bytes;
 
-    private Character me;
+    private PlayerSelf me;
+    private Character character; // the whole player, for what takes it
 
     // What it uses of the world, handed at construction.
     private WorldEnvironment env;
@@ -38,6 +40,7 @@ final class GmSession
     this(Character me, WorldEnvironment env)
     {
         this.me = me;
+        this.character = me;
         this.env = env;
     }
 
@@ -136,11 +139,11 @@ final class GmSession
     {
         import dmangos.world.instances.scripthost : toHex;
 
-        const home = me.connection.gatewayHome;
+        const home = me.gatewayHome;
         if (!home.node || me.state is null)
             return;
         const toggles = gmToggles();
-        if (me.gmSessionKnown && !full && toggles == gmTogglesWritten)
+        if (character.gmSessionKnown && !full && toggles == gmTogglesWritten)
             return;
         string state;
         if (toggles || allowedWhispers.length)
@@ -152,7 +155,7 @@ final class GmSession
             writeGmSession(checkpoint);
             state = toHex(checkpoint.data);
         }
-        if (me.gmSessionKnown && state == gmSessionWritten)
+        if (character.gmSessionKnown && state == gmSessionWritten)
         {
             gmTogglesWritten = toggles;
             return;
@@ -162,7 +165,7 @@ final class GmSession
         env.worldDatabase.saveGmSession(me.state.lowGuid, state);
         gmSessionWritten = state;
         gmTogglesWritten = toggles;
-        me.gmSessionKnown = true;
+        character.gmSessionKnown = true;
     }
 
     /**
@@ -174,13 +177,13 @@ final class GmSession
     {
         import dmangos.world.instances.scripthost : fromHex;
 
-        me.gmSessionKnown = false;
+        character.gmSessionKnown = false;
         if (checkpoints is null || !checkpoints.gmSession.length)
             return;
         try
         {
             auto state = ByteReader(fromHex(checkpoints.gmSession));
-            const home = me.connection.gatewayHome;
+            const home = me.gatewayHome;
             if (state.read!ubyte == gmSessionVersion && state.read!ushort == home.node
                 && state.read!ulong == home.incarnation)
                 readGmSession(state, allowedOnly: true);

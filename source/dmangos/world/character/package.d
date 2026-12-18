@@ -5,7 +5,7 @@
  * A `Character` exists from login (or arriving from another node) until logout (or leaving for
  * another node). It holds the `PlayerState` (`state`) and the parts that do what the player does in the
  * world, each a class of its own with its state (`movement`, `spells`, `quests`, `grouping`, `mailbox`,
- * ...; a part names its character `me`).
+ * ...; a part names its character's roles `me`, `dmangos.world.character.roles`).
  * Its `connection` (`dmangos.world.session.WorldSession`) holds the socket, the encryption, the
  * account and the protocol state, authenticates, serves the character screen, and hands the packets
  * of a player in the world to its character (`handlePacket`).
@@ -109,6 +109,7 @@ import dmangos.world.session : Handles, WorldSession, WorldState;
 import dmangos.auth.database : LoginDatabase;
 import dmangos.clientversion : isTbc, isWotlk;
 import dmangos.protocol.unit : crossedInebriationThreshold;
+import dmangos.cluster.protocol : SimulationOwner;
 import dmangos.cluster.services : ServiceHost;
 import dmangos.protocol.packet : Packet;
 import dmangos.protocol.worldstate : notification;
@@ -118,6 +119,7 @@ import dmangos.world.character.durability : Durability;
 import dmangos.world.character.corpse : Corpse;
 import dmangos.world.character.inventory : Inventory, InventoryResult;
 import dmangos.world.character.records : SavedRecords;
+import dmangos.world.character.roles : handPeers, hasPeers, PlayerSelf;
 import dmangos.world.character.spellbook : Spellbook;
 import dmangos.world.cluster.hooks : ClusterHooks;
 import dmangos.world.combat.unit : UnitKind;
@@ -191,7 +193,7 @@ interface PlayerDirectory
 }
 
 /// See the module documentation.
-final class Character : OnlinePlayer, Looter, BattlegroundParticipant, AchievementHolder
+final class Character : OnlinePlayer, PlayerSelf, Looter, BattlegroundParticipant, AchievementHolder
 {
     import dmangos.world.combat.unit : BlowKind;
     /// The connection its client talks through (here, or relaying to its home node).
@@ -485,7 +487,7 @@ final class Character : OnlinePlayer, Looter, BattlegroundParticipant, Achieveme
         pets = new Pets(this, cluster, context, env, fleet, groups, ids, players, remoteSpells);
         scriptHooks = new ScriptHooks(this, context, env, players, remoteSpells, scripting, scripts);
         classRules = new ClassRules(this, context, env, groups);
-        auras = new PlayerAuras(this, cluster, context, env, fleet, groups, players, scripts);
+        auras = new PlayerAuras(this, cluster, context, env, fleet, groups, players, remoteSpells, scripts);
         quests = new QuestLog(this, context, env, groupRelay, groups, players, scripting, scripts, honor);
         npcs = new NpcServices(this, cluster, context, env, ids, scripting, worldPvp, &grouping.groupCommand,
             &achievements.hasEarned);
@@ -496,6 +498,17 @@ final class Character : OnlinePlayer, Looter, BattlegroundParticipant, Achieveme
         zonePvp = new ZonePvp(this, env, scripting, services, worldPvp, taxi, gmActions);
         battlefield = new Battlefield(this, battlegrounds, context, dungeons, env, groups, ids, invasionHere, players, services, worldPvp,
             calendar, arenaTeams);
+        handParts();
+    }
+
+    /// Hands each part the others it calls (`dmangos.world.character.roles`), now that all exist.
+    private void handParts()
+    {
+        static foreach (i; 0 .. Character.tupleof.length)
+            static if (is(typeof(Character.tupleof[i]) == class))
+                static if (hasPeers!(typeof(Character.tupleof[i])))
+                    handPeers(this.tupleof[i], this);
+        spells.handParts(this);
     }
 
     /// One of the player's packets (the connection's protocol state `state`): handled here, or not one of its.
@@ -541,9 +554,11 @@ final class Character : OnlinePlayer, Looter, BattlegroundParticipant, Achieveme
 
     package(dmangos.world)
     {
-        @property ref inout(WorldAccount) account() inout { return connection.account; }
-        @property string remoteAddress() const { return connection.remoteAddress; }
+        public @property ref inout(WorldAccount) account() inout { return connection.account; }
+        public @property string remoteAddress() const { return connection.remoteAddress; }
         @property ref inout(uint) build() inout { return connection.build; }
+        /// The gateway its client came through (`PlayerAccess.gatewayHome`).
+        public @property const(SimulationOwner) gatewayHome() const { return connection.gatewayHome; }
         @property ref WorldState state_() { return connection.state_; }
         @property ref ushort homeNode() { return connection.homeNode; }
         @property ref ushort ownerNode() { return connection.ownerNode; }
@@ -554,6 +569,12 @@ final class Character : OnlinePlayer, Looter, BattlegroundParticipant, Achieveme
         void send(T)(auto ref const T packet)
         {
             connection.send(packet);
+        }
+
+        /// `PlayerReplies.sendBody`: what `PlayerReplies.send` serialized.
+        public void sendBody(Opcode opcode, const(ubyte)[] body_)
+        {
+            connection.sendBody(opcode, body_);
         }
 
         void finish()
@@ -1283,7 +1304,6 @@ final class Character : OnlinePlayer, Looter, BattlegroundParticipant, Achieveme
     }
     package(dmangos.world) uint entryMap = uint.max; // where it was before going into an instance (uint.max: unknown)
     package(dmangos.world) Position entryPoint;      // ... and where on that map
-    package MonoTime dungeonEntryAsked; // a dungeon's host was asked whether it may go in, then
 
     /// See `OnlinePlayer.instanceId`.
     @property uint instanceId() const
@@ -1351,7 +1371,7 @@ private:
     // -----------------------------------------------------------------------
 
     /// A system message to this player, cut at 1023 bytes.
-    package(dmangos.world) void systemMessage(string text)
+    public void systemMessage(string text)
     {
         deliver(chatPacket(ChatType.CHAT_MSG_SYSTEM, Language.LANG_UNIVERSAL, 0, systemChatText(text)));
     }
@@ -1363,19 +1383,19 @@ private:
     }
 
     /// A system message in light red.
-    package(dmangos.world) void redSystemMessage(string text)
+    public void redSystemMessage(string text)
     {
         colorSystemMessage(ChatColor.softRed, text);
     }
 
     /// A system message in green.
-    package(dmangos.world) void greenSystemMessage(string text)
+    public void greenSystemMessage(string text)
     {
         colorSystemMessage(ChatColor.green, text);
     }
 
     /// A system message in light blue.
-    package(dmangos.world) void blueSystemMessage(string text)
+    public void blueSystemMessage(string text)
     {
         colorSystemMessage(ChatColor.sky, text);
     }
@@ -1435,7 +1455,7 @@ private:
     }
 
     /// The character's inventory (its player's).
-    package(dmangos.world) @property Inventory inventory()
+    public @property Inventory inventory()
     {
         return state.inventory;
     }
@@ -1445,13 +1465,13 @@ private:
      * update carries it all: new and changed items, then the player's fields that point at them, then
      * the items gone.
      */
-    package(dmangos.world) void flushInventory(Flag!"moneyChanged" moneyChanged = No.moneyChanged)
+    public void flushInventory(Flag!"moneyChanged" moneyChanged = No.moneyChanged)
     {
         flushInventory(InventorySave(PlainSave(moneyChanged)));
     }
 
     /// ditto
-    package(dmangos.world) void flushInventory(InventorySave save)
+    public void flushInventory(InventorySave save)
     {
         import dmangos.protocol.updatefields : PLAYER_BYTES_2;
 
@@ -1500,7 +1520,7 @@ private:
      * and to each player who sees it the fields it may see: group mates and strangers see different
      * health values.
      */
-    package(dmangos.world) void flushPlayerChanges(bool toSelf = true, bool syncPowers = true)
+    public void flushPlayerChanges(bool toSelf = true, bool syncPowers = true)
     {
         import dmangos.protocol.updatefields : UNIT_FIELD_FACTIONTEMPLATE;
 
@@ -1547,20 +1567,20 @@ private:
     }
 
     /// The map the player is on.
-    package(dmangos.world) @property Map map()
+    public @property Map map()
     in (state !is null)
     {
         return maps.map(state.mapId, instanceId_);
     }
 
     /// Milliseconds on the server's clock, as movement packets carry them.
-    package(dmangos.world) uint serverTime()
+    public uint serverTime()
     {
         return env.serverTime();
     }
 
     /// Seconds since the character entered the world.
-    package(dmangos.world) uint secondsInWorld()
+    public uint secondsInWorld()
     {
         return cast(uint)(env.now() - enteredWorld).total!"seconds";
     }
@@ -1571,7 +1591,7 @@ private:
     }
 
     /// A message in the middle of the screen.
-    package(dmangos.world) void sendNotification(string text)
+    public void sendNotification(string text)
     {
         deliver(notification(text));
     }

@@ -25,6 +25,12 @@ import dmangos.protocol.updatefields : shapeshiftFormByte, shapeshiftFormField;
 /// See the module documentation.
 final class Talents
 {
+    import dmangos.world.spells.aurahandlers : PlayerAuras;
+    import dmangos.world.spells.classspells : ClassRules;
+    import dmangos.world.creatures.npchandlers : NpcServices;
+    import dmangos.world.character.spellbook : Spellbook;
+    import dmangos.world.spells.spellhandlers : Spells;
+    import dmangos.world.character.roles : peer, PlayerSelf;
     import dmangos.world.character : Character;
     import dmangos.world.session : Handles, WorldState;
     import dmangos.world.session.packets : ClientGuid;
@@ -32,7 +38,17 @@ final class Talents
 
     import dmangos.world.core.worldenvironment : WorldEnvironment;
 
-    private Character me;
+    private PlayerSelf me;
+    private Character character; // the whole player, for what takes it
+    // The player's other parts it calls (`handPeers`).
+    @peer private
+    {
+        PlayerAuras auras;
+        ClassRules classRules;
+        NpcServices npcs;
+        Spellbook spellbook;
+        Spells spells;
+    }
 
     private WorldEnvironment env;
 
@@ -40,6 +56,7 @@ final class Talents
     this(Character me, WorldEnvironment env)
     {
         this.me = me;
+        this.character = me;
         this.env = env;
     }
 
@@ -111,10 +128,10 @@ package(dmangos.world):
             if (talent.rankId[k] && me.state.knowsSpell(talent.rankId[k]))
             {
                 if (auto aura = me.state.auras.find(talent.rankId[k]))
-                    me.auras.removeAura(aura);
-                me.spellbook.unlearn(talent.rankId[k]);
+                    auras.removeAura(aura);
+                spellbook.unlearn(talent.rankId[k]);
             }
-        me.spellbook.learn(spellId);
+        spellbook.learn(spellId);
         me.state.values.set!PLAYER_CHARACTER_POINTS1(free - (request.rank + 1 - known));
         if (const spell = env.worldData.spells.spell(spellId))
             applyPassive(spell);
@@ -194,7 +211,7 @@ package(dmangos.world):
         {
             if (const before = env.clientData.glyphProperties.lookup(me.state.values.get!PLAYER_FIELD_GLYPHS_1(slot)))
                 if (auto aura = me.state.auras.find(before.spellId))
-                    me.auras.removeAura(aura);
+                    auras.removeAura(aura);
             me.state.values.set!PLAYER_FIELD_GLYPHS_1(slot, glyph);
             if (spellId)
                 if (const spell = env.worldData.spells.spell(spellId))
@@ -219,10 +236,10 @@ package(dmangos.world):
                     if (spell && me.state.knowsSpell(spell))
                     {
                         if (auto aura = me.state.auras.find(spell))
-                            me.auras.removeAura(aura);
-                        me.spellbook.unlearn(spell);
+                            auras.removeAura(aura);
+                        spellbook.unlearn(spell);
                     }
-        me.spellbook.restoreReplaced(); // (Vanguard's Charge back to 1.12's)
+        spellbook.restoreReplaced(); // (Vanguard's Charge back to 1.12's)
         me.state.values.set!PLAYER_CHARACTER_POINTS1(me.state.talentPointsEarned(me.state.level, env.worldData));
         me.flushPlayerChanges();
         static if (isWotlk)
@@ -284,8 +301,8 @@ package(dmangos.world):
             me.deliver(talentWipeConfirm(0, 0));
         }
 
-        auto trainer = me.npcs.interactable(request.guid, NpcFlag.trainer);
-        if (trainer is null || !me.npcs.isTrainerOf(trainer, tell: false))
+        auto trainer = npcs.interactable(request.guid, NpcFlag.trainer);
+        if (trainer is null || !npcs.isTrainerOf(trainer, tell: false))
             return refuse();
         if (talentRanksKnown() == 0)
         {
@@ -305,7 +322,7 @@ package(dmangos.world):
         {
             import dmangos.world.spells.casting : SpellTargets, TargetFlags;
 
-            me.spells.castSpell(visual, SpellTargets(TargetFlags.self, me.state.guid), Yes.triggered, 0);
+            spells.castSpell(visual, SpellTargets(TargetFlags.self, me.state.guid), Yes.triggered, 0);
         }
         me.flushPlayerChanges();
     }
@@ -326,7 +343,7 @@ package(dmangos.world):
         // (`refreshEquipBoundPassives`, `refreshFormBoundPassives`).
         if (spell.equippedItemClass >= 0 || formBound(spell))
             return;
-        foreach (ref granted; me.classRules.formPassives())
+        foreach (ref granted; classRules.formPassives())
             if (granted.spell == spell.id)
                 return;
         int[3] values;
@@ -341,7 +358,7 @@ package(dmangos.world):
             return;
         auto aura = makeAura(spell, me.state.guid, me.state.level, -1, Yes.positive, values);
         aura.passive = true;
-        me.auras.add(aura);
+        auras.add(aura);
     }
 
     /// Every passive spell known puts its auras on.
@@ -404,7 +421,7 @@ package(dmangos.world):
             if (wanted.get(id, 0) != count)
             {
                 if (auto aura = me.state.auras.find(id))
-                    me.auras.removeAura(aura);
+                    auras.removeAura(aura);
                 equipSpells.remove(id);
             }
         foreach (id, count; wanted)
@@ -420,14 +437,14 @@ package(dmangos.world):
                 if (spell.effect[i] == applyAura)
                 {
                     // (with the player's talents: Elemental Weapons on Rockbiter Weapon's attack power)
-                    values[i] = me.spells.effectMod(spell, i, effectValue(*spell, i, me.state.level, 0)) * cast(int) count;
+                    values[i] = spells.effectMod(spell, i, effectValue(*spell, i, me.state.level, 0)) * cast(int) count;
                     any = true;
                 }
             if (!any)
                 continue;
             auto aura = makeAura(spell, me.state.guid, me.state.level, -1, Yes.positive, values);
             aura.passive = true;
-            me.auras.add(aura);
+            auras.add(aura);
             equipSpells[id] = count;
         }
     }
@@ -465,12 +482,12 @@ package(dmangos.world):
         {
             auto on = me.state.auras.find(spell.id);
             if (on !is null && (!wanted || on.amount != values))
-                me.auras.removeAura(on);
+                auras.removeAura(on);
             if (wanted && (on is null || on.amount != values))
             {
                 auto aura = makeAura(spell, me.state.guid, me.state.level, -1, Yes.positive, values);
                 aura.passive = true;
-                me.auras.add(aura);
+                auras.add(aura);
             }
         }
         foreach (id; me.state.spells)
@@ -481,10 +498,10 @@ package(dmangos.world):
             int[3] values;
             foreach (i; 0 .. 3)
                 if (spell.effect[i] == applyAura)
-                    values[i] = me.spells.effectMod(spell, i, effectValue(*spell, i, me.state.level, 0));
+                    values[i] = spells.effectMod(spell, i, effectValue(*spell, i, me.state.level, 0));
             set(spell, form && (spell.stances & (1u << (form - 1))), values);
         }
-        foreach (ref granted; me.classRules.formPassives())
+        foreach (ref granted; classRules.formPassives())
             if (const spell = env.worldData.spells.spell(granted.spell))
                 set(spell, granted.known && (form ? ((granted.forms ? granted.forms : spell.stances) & (1u << (form - 1))) != 0
                     : granted.unshifted), granted.values);
@@ -519,7 +536,7 @@ package(dmangos.world):
             auto on = me.state.auras.find(id);
             const wanted = worn(spell);
             if (on !is null && !wanted)
-                me.auras.removeAura(on);
+                auras.removeAura(on);
             else if (on is null && wanted)
             {
                 int[3] values;
@@ -534,7 +551,7 @@ package(dmangos.world):
                     continue;
                 auto aura = makeAura(spell, me.state.guid, me.state.level, -1, Yes.positive, values);
                 aura.passive = true;
-                me.auras.add(aura);
+                auras.add(aura);
             }
         }
         static if (isWotlk)
@@ -542,7 +559,7 @@ package(dmangos.world):
             import dmangos.world.spells.wotlkmarks : titansGripPenalty;
 
             dropUnfitAuras();
-            titansGripPenalty(me);
+            titansGripPenalty(character);
         }
     }
 
@@ -576,7 +593,7 @@ package(dmangos.world):
                     || aura.spell.equippedItemClass == ItemClass.weapon) && !worn(aura.spell))
                 unfit ~= aura;
         foreach (aura; unfit)
-            me.auras.removeAura(aura);
+            auras.removeAura(aura);
     }
 }
 

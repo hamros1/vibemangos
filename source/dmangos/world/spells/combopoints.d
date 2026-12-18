@@ -14,7 +14,14 @@ import dmangos.world.spells.ids : AuraType;
 /// See the module documentation.
 final class ComboPoints
 {
-    private Character me;
+    import dmangos.world.spells.aurahandlers : PlayerAuras;
+    import dmangos.world.character.roles : peer, PlayerSelf;
+    private PlayerSelf me;
+    // The player's other parts it calls (`handPeers`).
+    @peer private
+    {
+        PlayerAuras auras;
+    }
 
     /// The points (0 to 5) on `target`.
     package(dmangos.world) ubyte points;
@@ -113,7 +120,7 @@ final class ComboPoints
             droppingRetained = false;
         foreach (aura; me.state.auras.list.dup)
             if (aura.has(AuraType.retainComboPoints))
-                me.auras.removeAura(aura);
+                auras.removeAura(aura);
     }
 
     /// Tells the client the points: 2.4.3 in a packet, 1.12 in the player's fields.

@@ -144,12 +144,27 @@ bool toolDoes(uint haveType, uint haveMask, uint wantType, uint wantMask) pure n
 
 final class Professions
 {
+    import dmangos.world.character.enchanting : Enchanting;
+    import dmangos.world.character.loothandlers : Looting;
+    import dmangos.world.objects.gameobjecthandlers : ObjectUse;
+    import dmangos.world.character.spellbook : Spellbook;
+    import dmangos.world.social.tradehandlers : Trading;
+    import dmangos.world.character.roles : peer, PlayerPresence;
     import dmangos.world.character : Character;
     import dmangos.world.session : Handles, WorldState;
 
     import dmangos.world.core.worldenvironment : WorldEnvironment;
 
-    private Character me;
+    private PlayerPresence me;
+    // The player's other parts it calls (`handPeers`).
+    @peer private
+    {
+        Enchanting enchanting;
+        Looting looting;
+        ObjectUse objects;
+        Spellbook spellbook;
+        Trading trading;
+    }
 
     private WorldEnvironment env;
 
@@ -194,7 +209,7 @@ final class Professions
         // Every spell of the skill goes, however it was learned (`UpdateSkillTrainedSpells` removing the skill): the
         // profession's own rank spells too, which gives a primary profession's slot back (`unlearn`).
         foreach (ability; env.clientData.abilitiesForSkill(request.skill))
-            me.spellbook.unlearn(ability.spellId);
+            spellbook.unlearn(ability.spellId);
         me.state.inventory.equipmentChanged = true; // a profession's own enchants and gems: their stats go
         me.flushPlayerChanges();
     }
@@ -278,7 +293,7 @@ final class Professions
             case SpellEffect.disenchant:
             {
                 // The caster's own (not one in the trade window), and one that disenchants.
-                const item = me.trading.itemByGuid(targets.item);
+                const item = trading.itemByGuid(targets.item);
                 if (item is null || !item.proto.details.disenchantId)
                     return SpellCastResult.cantBeDisenchanted;
                 // 2.4.3: its `RequiredDisenchantSkill` in enchanting (CMaNGOS-tbc `CheckItems`)
@@ -292,7 +307,7 @@ final class Professions
             {
                 // 2.4.3: no lower item level than the spell's own (the ring enchants' 35: CMaNGOS-tbc `CheckItems`)
                 static if (isTbc)
-                    if (auto item = me.trading.itemByGuid(targets.item))
+                    if (auto item = trading.itemByGuid(targets.item))
                         if (item.proto.details.itemLevel < spell.casting.baseLevel)
                             return SpellCastResult.lowLevel;
                 break;
@@ -317,7 +332,7 @@ final class Professions
             {
                 if (targets.gameObject || !targets.item)
                     break; // a game object's: `ObjectUse.checkTarget`
-                const item = me.trading.itemByGuid(targets.item);
+                const item = trading.itemByGuid(targets.item);
                 if (item is null)
                     return SpellCastResult.itemGone;
                 const lockId = item.proto.details.lockId;
@@ -325,7 +340,7 @@ final class Professions
                     return SpellCastResult.alreadyOpen;
                 uint skillId;
                 int required, value;
-                const result = me.objects.canOpenLock(spell, i, lockId, castItem, skillId, required, value);
+                const result = objects.canOpenLock(spell, i, lockId, castItem, skillId, required, value);
                 if (result != SpellCastResult.ok)
                     return result;
                 // An orange lock may resist as the cast completes (lockpicking may fail even at the most skill).
@@ -343,7 +358,7 @@ final class Professions
     /// `RequiredSkillRank` in `skill`.
     private SpellCastResult checkPile(ulong guid, uint flag, SpellCastResult unfit, uint skill)
     {
-        const item = me.trading.itemByGuid(guid);
+        const item = trading.itemByGuid(guid);
         if (item is null || !(item.proto.flags & flag))
             return unfit;
         if (item.count < pileUsed)
@@ -358,11 +373,11 @@ final class Professions
     /// `SPELL_EFFECT_DISENCHANT` on the player's item `itemGuid`: see the module documentation.
     package(dmangos.world) void disenchantItem(const(SpellInfo)* spell, ulong itemGuid)
     {
-        auto item = me.trading.itemByGuid(itemGuid);
+        auto item = trading.itemByGuid(itemGuid);
         if (item is null || !item.proto.details.disenchantId)
             return;
-        me.enchanting.updateCraftSkill(spell.id);
-        me.looting.showItemLoot(item, ItemLootKind.disenchanting);
+        enchanting.updateCraftSkill(spell.id);
+        looting.showItemLoot(item, ItemLootKind.disenchanting);
     }
 
     /**
@@ -374,10 +389,10 @@ final class Professions
     package(dmangos.world) void prospectItem(ulong itemGuid)
     {
         enum uint itemFlagProspectable = 0x40000, oreUsed = 5;
-        auto item = me.trading.itemByGuid(itemGuid);
+        auto item = trading.itemByGuid(itemGuid);
         if (item is null || !(item.proto.flags & itemFlagProspectable) || item.count < oreUsed)
             return;
-        me.looting.showItemLoot(item, ItemLootKind.prospecting);
+        looting.showItemLoot(item, ItemLootKind.prospecting);
     }
 
     /// 3.3.5a's `SPELL_EFFECT_MILLING` on the caster's herb: five of a millable one (`ITEM_FLAG_MILLABLE` 0x20000000)
@@ -385,10 +400,10 @@ final class Professions
     package(dmangos.world) void millItem(ulong itemGuid)
     {
         enum uint itemFlagMillable = 0x2000_0000, herbsUsed = 5;
-        auto item = me.trading.itemByGuid(itemGuid);
+        auto item = trading.itemByGuid(itemGuid);
         if (item is null || !(item.proto.flags & itemFlagMillable) || item.count < herbsUsed)
             return;
-        me.looting.showItemLoot(item, ItemLootKind.milling);
+        looting.showItemLoot(item, ItemLootKind.milling);
     }
 
     /**
@@ -398,19 +413,19 @@ final class Professions
      */
     package(dmangos.world) void openItemLock(const(SpellInfo)* spell, size_t i, ulong itemGuid, uint castItem)
     {
-        auto item = me.trading.itemByGuid(itemGuid);
+        auto item = trading.itemByGuid(itemGuid);
         if (item is null)
             return;
         uint skillId;
         int required, value;
-        if (me.objects.canOpenLock(spell, i, item.proto.details.lockId, castItem, skillId, required, value) != SpellCastResult.ok)
+        if (objects.canOpenLock(spell, i, item.proto.details.lockId, castItem, skillId, required, value) != SpellCastResult.ok)
             return;
-        if (skillId && !castItem && itemGuid !in me.looting.itemLoots)
+        if (skillId && !castItem && itemGuid !in looting.itemLoots)
             if (const pure_ = me.state.skillValue(skillId)[0])
-                me.objects.updateGatherSkill(skillId, pure_, required);
+                objects.updateGatherSkill(skillId, pure_, required);
         item.values.set!ITEM_FIELD_FLAGS(item.values[ITEM_FIELD_FLAGS] | itemDynFlagUnlocked);
         me.state.inventory.setState(item, ItemState.changed);
         me.flushInventory();
-        me.looting.showItemLoot(item);
+        looting.showItemLoot(item);
     }
 }
