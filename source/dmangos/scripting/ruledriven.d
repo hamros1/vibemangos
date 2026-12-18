@@ -94,6 +94,10 @@ struct RuleRunner
     private uint mortalAt;          // `keepAlive`
     private bool running, ticking;
     @transient private ubyte depth;
+    @transient private bool refused; // the rule done last did not do it: no spell went, no flight (`untilDone`)
+
+    /// The phase it is in (0: none).
+    @property uint currentPhase() const pure nothrow @nogc @safe { return phase; }
 
     /// Whether it needs its creature's time.
     @property bool busy() const pure nothrow @nogc @safe
@@ -236,7 +240,14 @@ struct RuleRunner
             spent |= 1UL << i;
         if (r.chance < 100 && me.random(100) >= r.chance)
             return;
+        refused = false;
         perform(me, *r, invoker);
+        if ((r.flags & CreatureRule.untilDone) && refused)
+        {
+            pause[i] = 500; // (again soon, as if it had not run)
+            spent &= ~(1UL << i);
+            return;
+        }
         follow(me, *r, invoker);
     }
 
@@ -337,7 +348,8 @@ struct RuleRunner
         with (RuleEvent) switch (event)
         {
         case inCombat, outOfCombat, always, health, mana, victimDistance, unitSeen, seenInCombat, victimCasting,
-            friendLacksBuff, hasAura, victimHasAura, friendHealth, creatureNear, objectNear: return true;
+            friendLacksBuff, hasAura, victimHasAura, friendHealth, creatureNear, objectNear, victimHealth,
+            victimMana: return true;
         default: return false;
         }
     }
@@ -358,6 +370,12 @@ struct RuleRunner
             const most = me.maxPower(me.self, Power.mana);
             const percent = most > 0 ? 100L * me.power(me.self, Power.mana) / most : 0;
             if (!fighting || most <= 0 || percent < r.when[0] || percent > r.when[1])
+                return;
+            break;
+        case victimHealth, victimMana:
+            who = me.victim;
+            const percent = !who ? uint.max : r.event == victimHealth ? me.healthPercentOf(who) : manaPercentOf(me, who);
+            if (!fighting || percent > 100 || percent < r.when[0] || percent > r.when[1])
                 return;
             break;
         case victimDistance:
@@ -412,6 +430,13 @@ struct RuleRunner
         default: return;
         }
         attempt(me, i, who, again[0], again[1], 5000);
+    }
+
+    /// `who`'s mana in percent; `uint.max` if it has none.
+    private static uint manaPercentOf(ref CreatureContext me, EntityRef who)
+    {
+        const most = me.maxPower(who, Power.mana);
+        return most > 0 ? cast(uint) (100L * me.power(who, Power.mana) / most) : uint.max;
     }
 
     private void tickTimers(ref CreatureContext me, int ms)
@@ -764,6 +789,7 @@ struct RuleRunner
         switch (r.action)
         {
         case RuleAction.castSpell:
+            refused = true; // (until one goes: none with nobody to cast at)
             foreach (t; targets)
             {
                 if (!wanted(t))
@@ -771,6 +797,7 @@ struct RuleRunner
                 if (r.what[1] & interrupting)
                     me.interrupt();
                 const result = t == me.self ? me.castSelf(spell, at_once) : me.castSpell(spell, t, at_once);
+                refused &= result != ActionResult.ok;
                 if (r.what[1] & standsToCast)
                     me.combatMovement(on: result != ActionResult.ok);
             }
@@ -936,7 +963,7 @@ struct RuleRunner
             foreach (one; targets)
                 me.phasesOf(one, r.what[0]);
             return true;
-        case RuleAction.flee: me.flee(); return true;
+        case RuleAction.flee: refused = !me.flee(); return true;
         case RuleAction.keepAlive:
             mortalAt = r.what[0] | r.what[1];
             me.deathPrevention(on: mortalAt != 0);
@@ -1027,6 +1054,13 @@ struct RuleRunner
             npcFlagsNow = r.action == RuleAction.addNpcFlags ? now | r.what[0] : now & ~r.what[0];
             npcFlagsSet = true;
             me.npcFlags(npcFlagsNow);
+            return true;
+        case RuleAction.unitFlags, RuleAction.dropUnitFlags:
+            foreach (t; targets)
+                if (t == me.self)
+                    me.unitFlags(r.what[0], r.action == RuleAction.unitFlags);
+                else if (t.isCreature)
+                    me.unitFlagsOf(t, r.what[0], r.action == RuleAction.unitFlags);
             return true;
         case RuleAction.immuneToPlayers: flag(UnitFlag.immuneToPlayer); return true;
         case RuleAction.immuneToNpcs: flag(UnitFlag.immuneToNpc); return true;

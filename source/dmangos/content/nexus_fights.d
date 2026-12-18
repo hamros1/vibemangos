@@ -170,22 +170,13 @@ static if (isWotlk)
         }
     }
 
-    @creature("npc_wrath_telestra_echo")
+    /// Telestra's echoes fight by their EventAI rows: the fire one Scorch and Fire Blast, the arcane one Critter and
+    /// Time Stop, the frost one Ice Barb and Blizzard, each with its look (TrinityCore's and CMaNGOS's rows agree).
+    /// They come into the fight with everyone in it (TrinityCore's split puts its summons in the zone's combat).
+    @creature("npc_wrath_telestra_echo") @keepsDatabaseAi
     struct TelestraEcho
     {
-        enum Step : ubyte { attack }
-        Schedule!Step steps;
-        void on(ref CreatureContext me, const ref EnteredCombat e) { steps.every(Step.attack, 2.seconds, 5.seconds); }
-        void on(ref CreatureContext me, Step step)
-        {
-            if (me.self.entry == echoes[0])
-                me.castSelf(gravity);
-            else if (me.self.entry == echoes[1])
-                me.castSpell(firebomb);
-            else
-                me.castSelf(iceNova);
-        }
-        void on(ref CreatureContext me, const ref Reset e) { steps.clear(); }
+        void on(ref CreatureContext me, const ref Spawned e) { me.zoneCombat(); }
     }
 
     @creature("npc_wrath_anomalus")

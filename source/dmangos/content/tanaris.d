@@ -258,7 +258,7 @@ struct Tooga
  * The Stone Watcher of Norgannon: asked about its function on "The Morrow Stone" (2954), it explains the
  * Plates of Uldum page after page; the last answer is the quest's event.
  */
-@creature("npc_stone_watcher_of_norgannon")
+@creature("npc_stone_watcher_of_norgannon") @keepsDatabaseAi
 struct StoneWatcherOfNorgannon
 {
     enum uint questMorrowStone = 2954, textGreeting = 1674;

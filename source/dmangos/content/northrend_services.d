@@ -46,7 +46,7 @@ static if (isWotlk)
     }
 
     /// A stable master teaches again the companion a quest once gave, to one who has lost it (menu 9820's conditions).
-    @creature("npc_wrath_stable_attendant")
+    @creature("npc_wrath_stable_attendant") @keepsDatabaseAi
     struct StableAttendant
     {
         private enum uint lostCompanions = 9820;

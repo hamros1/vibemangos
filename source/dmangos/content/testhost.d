@@ -13,7 +13,7 @@ import dmangos.scripting.rulebook : RuleBook;
 import dmangos.scripting.registry : ScriptHandle, ScriptKind, ScriptRuntime;
 
 /// See the module documentation.
-final class TestCreature : CreatureHost
+class TestCreature : CreatureHost
 {
     string[] log;                 /// "say -1000101", "text 25", "event 155", "summon 2776", ...
     EntityRef me = EntityRef(0xF130_0000_0100_0001);

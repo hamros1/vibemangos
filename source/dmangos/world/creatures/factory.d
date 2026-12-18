@@ -13,6 +13,7 @@ import dmangos.world.core.terrain : Terrain;
 import dmangos.world.creatures.creature : Creature, CreatureParts, CreatureSpawn, CreatureTemplate, Npc;
 import dmangos.world.creatures.lore : CreatureLore;
 import dmangos.world.data.clientdata : ClientData;
+import dmangos.world.data.eventairules : eventAiAsRules, EventAiRules;
 import dmangos.world.data.worlddata : EventCreature, SpawnDataTemplate, WorldData;
 import dmangos.world.events.gameevents : EventCalendar;
 import dmangos.clientversion : isTbc, isWotlk;
@@ -39,6 +40,9 @@ final class CreatureFactory
         this.lore = lore;
         this.random = random;
         this.terrain = terrain;
+        static if (eventAiAsRules)
+            if (data.eventAi !is null)
+                data.creatureRules = new EventAiRules(data.eventAi, data.creatureRules);
     }
 
     /**
@@ -107,18 +111,27 @@ final class CreatureFactory
             }
         creature.generator = selectMovement(creature, data.waypoints);
         creature.ai.setLore(lore);
-        // A script (`ScriptName`) runs it if one serves its name; else its EventAI, if it has one.
+        // A script (`ScriptName`) runs it if one serves its name; else its EventAI, if it has one: as rules where this
+        // version says them so (`eventAiAsRules`) and they can. A script that keeps its database AI
+        // (`@keepsDatabaseAi`: a gossip or quest script) runs beside its EventAI.
         if (const name = spawn.entry in data.creatureScriptNames)
             creature.ai.setBehaviour(scripts, *name);
-        if (!creature.ai.scripted)
+        if (!creature.ai.scripted || scripts.keepsDatabaseAiOf(creature.ai.behaviourName))
             if (auto events = data.eventAi.eventsOf(spawn.entry, spawn.guid, difficulty != 0))
-                creature.ai.setScript(events, data.eventAi);
+            {
+                auto asRules = cast(EventAiRules) data.creatureRules;
+                if (!creature.ai.scripted && asRules !is null && asRules.prepare(spawn.entry, spawn.guid))
+                    creature.ai.setBehaviour(scripts, "rule_driven");
+                else
+                    creature.ai.setScript(events, data.eventAi);
+            }
         return creature;
     }
 
     /**
-     * At start-up: the creatures that have both a script (`ScriptName`, one served) and EventAI rows
-     * (`creature_ai_scripts`, of their entry or a spawn's), whose EventAI never runs (`make`: the script does).
+     * At start-up: the creatures that have both a script (`ScriptName`, one served, not `@keepsDatabaseAi`) and
+     * EventAI rows (`creature_ai_scripts`, of their entry or a spawn's), whose EventAI never runs (`make`: the script
+     * does).
      * One line with their count; each entry at the verbose level.
      */
     void reportScriptedEventAi(scope const(CreatureSpawn)* delegate(uint guid) spawnOf)
@@ -133,7 +146,7 @@ final class CreatureFactory
         void check(uint entry)
         {
             if (const name = entry in data.creatureScriptNames)
-                if (scripts.serves(ScriptKind.creature, *name))
+                if (scripts.serves(ScriptKind.creature, *name) && !scripts.keepsDatabaseAiOf(*name))
                     both[entry] = true;
         }
         foreach (entry, _; data.eventAi.byCreature)
@@ -146,6 +159,22 @@ final class CreatureFactory
         if (both.length)
             warning!"%s creatures have both a script and EventAI rows: their scripts run them (each at verbose)"(
                 both.length);
+        reportEventAiAsRules();
+    }
+
+    /// At start-up: how many creatures' EventAI rules could say (`dmangos.world.data.eventairules`), and what the
+    /// rest want, most wanted first (at verbose).
+    private void reportEventAiAsRules()
+    {
+        import std.algorithm.sorting : sort;
+        import dmangos.log : info, verbose;
+
+        size_t said, all;
+        auto wants = (new EventAiRules(data.eventAi, null)).survey(said, all);
+        info!"EventAI as rules: %s of %s creatures' rows can be said (%s)"(said, all,
+            eventAiAsRules ? "and are" : "not switched on");
+        foreach (want; wants.keys.sort!((a, b) => wants[a] > wants[b]))
+            verbose!"EventAI as rules: %s creatures want %s"(wants[want], want);
     }
 
     /// What making a creature of template `t` (spawn `spawnGuid`, model `display`, at `level`) needs besides.

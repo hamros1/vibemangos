@@ -439,6 +439,22 @@ unittest
     assert(GC.allocatedInCurrentThread == before, "dispatch allocated");
 }
 
+/// A creature with a menu of its own, which leaves its fight to its database AI.
+@creature("npc_greeter") @keepsDatabaseAi
+struct Greeter
+{
+    void on(ref CreatureContext me, const ref GossipHello e) { me.consume(); }
+}
+
+/// Only a script that says so keeps its creature's database AI; a name nothing serves keeps nothing.
+unittest
+{
+    alias self = dmangos.scripting.testscripts;
+    auto runtime = ScriptRuntime.of!self();
+    assert(runtime.keepsDatabaseAiOf("npc_greeter"));
+    assert(!runtime.keepsDatabaseAiOf("npc_counter") && !runtime.keepsDatabaseAiOf("nobody"));
+}
+
 /// An escorted creature: walks its path with its player, waits where the path says, fails if left.
 @creature("npc_escorted")
 struct Escorted

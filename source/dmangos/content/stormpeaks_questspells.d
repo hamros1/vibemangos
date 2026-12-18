@@ -73,7 +73,7 @@ static if (isWotlk)
     }
 
     /// It's All Fun and Games: the Ocular's end counts for every player there.
-    @creature("npc_wrath_ocular")
+    @creature("npc_wrath_ocular") @keepsDatabaseAi
     struct Ocular
     {
         void on(ref CreatureContext me, const ref Died e)

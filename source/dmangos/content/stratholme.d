@@ -850,7 +850,7 @@ struct Postbox
 }
 
 /// Aurius: given the Medallion of Faith, he will fight the Baron at the players' side; he kneels.
-@creature("npc_aurius")
+@creature("npc_aurius") @keepsDatabaseAi
 struct Aurius
 {
     enum uint questMedallion = 5122;

@@ -137,13 +137,23 @@ and persistence are shared, so a new kind is a few dozen lines in the framework.
 
 ### Where a spell's special case goes
 
-* Nothing special: the general rules, from `Spell.dbc`. Try this first.
-* A class's spell, talent, glyph or set bonus: the server's class rules (`world/spells/classspells.d`,
-  `tbcclassrules.d`, `wotlkclassrules.d` and their like). They change each other's damage, cost and procs, so they
-  run inside those calculations.
-* A quest's, boss's, creature's or item's spell: a `@spell` script in `content/`, with its ids beside it in
-  `@spellIds`. New scripts do not use `spell_script` rows: a missing row turns a script off silently. Older scripts
-  that still do move their ids into the code when they are next edited.
+One rule for every spell, a class's, an item's or a boss's alike:
+
+* **The engine** (`world/spells/`) holds what works from the client's data for every spell: the formulas (damage,
+  healing, hit, crit, resistances, coefficients), the proc engine, the aura and effect machinery, and the generic
+  class mechanics the data drives (forms, combo points, runes, totems, shapeshift bars, spell families' modifiers). It
+  names no spell id unless that id is the data's own gap (a table the client lacks, like attack-power shares).
+* **Content** (`content/`) holds what one spell does that the client's data cannot say: a dummy or script effect, an
+  aura whose tooltip alone says what it does, a proc on a dummy aura, a talent or glyph that changes one spell. It is a
+  `@spell` script with its ids in `@spellIds` (or a `SpellRule`), whichever class, item, quest or boss it belongs to.
+  New scripts do not use `spell_script` rows: a missing row turns a script off silently. Older scripts that still do
+  move their ids into the code when they are next edited.
+* A per-spell change in the middle of a calculation (one spell's damage factor, a shorter cast) is content too, through
+  the script API's hook for it. Where the API has no such hook yet, the engine keeps it in the class rules
+  (`classspells.d`, `tbcclassrules.d`, `wotlkclassrules.d`, `glyphs.d`, `foreverrules.d` and their like) until the hook
+  is added; those `case <spell id>` switches are the known outliers, and they only shrink.
+
+Try the general rules from `Spell.dbc` first: most spells need neither.
 
 ### Rules the server asks a script module for
 
@@ -265,6 +275,14 @@ text and an *action* number) and sends it under an `npc_text` id, with the creat
 without. The option the player picks comes back as `GossipSelect` with its action, so a
 conversation is a `switch` over actions. Spell and area trigger scripts are stateless: one instance
 per spell or trigger, made on first use, holding nothing between calls that matters.
+
+### A script beside its creature's own AI
+
+A creature script replaces its creature's EventAI rows (`creature_ai_event`): the server runs one or the other, and
+at start-up warns of the creatures that have both. A script that only adds to the creature (a menu, a quest's turn, a
+look) and leaves its fight to those rows says so with `@keepsDatabaseAi` beside `@creature`; then both run, the script
+first (CMaNGOS's like: a script with no `GetAI`). Overlord Runthak's and Major Mattingly's menus are such scripts: their
+spells and heals stay in their rows. A script that fights by itself does not take it, or each cast happens twice.
 
 ### Signals across nodes
 

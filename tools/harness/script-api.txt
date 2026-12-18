@@ -1496,6 +1496,7 @@ dmangos.scripting.registry.ScriptRuntime.destroy function FKS7dmangos9scripting8
 dmangos.scripting.registry.ScriptRuntime.handles template E:type
 dmangos.scripting.registry.ScriptRuntime.handles.handles function h:ScriptHandle
 dmangos.scripting.registry.ScriptRuntime.inspect function FS7dmangos9scripting8registry12ScriptHandleZAAya h:S7dmangos9scripting8registry12ScriptHandle
+dmangos.scripting.registry.ScriptRuntime.keepsDatabaseAiOf function xFAyaZb name:Aya
 dmangos.scripting.registry.ScriptRuntime.liveScripts function xFNdZm
 dmangos.scripting.registry.ScriptRuntime.load function FS7dmangos9scripting8registry12ScriptHandleKSQBr5bytes10ByteReaderZb h:S7dmangos9scripting8registry12ScriptHandle r:S7dmangos5bytes10ByteReader
 dmangos.scripting.registry.ScriptRuntime.nameOf function xFS7dmangos9scripting8registry12ScriptHandleZAya h:S7dmangos9scripting8registry12ScriptHandle
@@ -1526,6 +1527,7 @@ dmangos.scripting.registry.ScriptType.questActorPlayer variable PFPxvZm
 dmangos.scripting.registry.ScriptType.save variable PFPxvKS7dmangos5bytes10ByteWriterZv
 dmangos.scripting.registry.ScriptType.tick variable PFPvQciZv
 dmangos.scripting.registry.ScriptType.typeName variable Aya
+dmangos.scripting.registry.ScriptType.withDatabaseAi variable b
 dmangos.scripting.registry.TypedPool template S:type
 dmangos.scripting.registry.TypedPool.TypedPool class
 dmangos.scripting.registry.TypedPool.TypedPool.acquire function generation:t
@@ -1557,6 +1559,7 @@ dmangos.scripting.registry.instance.this constructor FNaNbNcNfAAyaXS7dmangos9scr
 dmangos.scripting.registry.item struct
 dmangos.scripting.registry.item.names variable AAya
 dmangos.scripting.registry.item.this constructor FNaNbNcNfAAyaXS7dmangos9scripting8registry4item names:AAya
+dmangos.scripting.registry.keepsDatabaseAi enum
 dmangos.scripting.registry.maxEvents variable m
 dmangos.scripting.registry.problemsOf template S:type kind:E7dmangos9scripting8registry10ScriptKind
 dmangos.scripting.registry.problemsOf.problemsOf function
@@ -1587,6 +1590,7 @@ dmangos.scripting.rulebook.CreatureRule.link variable k
 dmangos.scripting.rulebook.CreatureRule.once variable k
 dmangos.scripting.rulebook.CreatureRule.phases variable k
 dmangos.scripting.rulebook.CreatureRule.target variable E7dmangos9scripting8rulebook10RuleTarget
+dmangos.scripting.rulebook.CreatureRule.untilDone variable k
 dmangos.scripting.rulebook.CreatureRule.what variable G6k
 dmangos.scripting.rulebook.CreatureRule.when variable G5k
 dmangos.scripting.rulebook.CreatureRule.whom variable G4k
@@ -1612,6 +1616,7 @@ dmangos.scripting.rulebook.RuleAction.despawn enum member = cast(ubyte)41u
 dmangos.scripting.rulebook.RuleAction.die enum member = cast(ubyte)37u
 dmangos.scripting.rulebook.RuleAction.dropNpcFlags enum member = cast(ubyte)83u
 dmangos.scripting.rulebook.RuleAction.dropTimer enum member = cast(ubyte)74u
+dmangos.scripting.rulebook.RuleAction.dropUnitFlags enum member = cast(ubyte)19u
 dmangos.scripting.rulebook.RuleAction.dungeonData enum member = cast(ubyte)34u
 dmangos.scripting.rulebook.RuleAction.emote enum member = cast(ubyte)5u
 dmangos.scripting.rulebook.RuleAction.emoteState enum member = cast(ubyte)17u
@@ -1688,6 +1693,7 @@ dmangos.scripting.rulebook.RuleAction.teleport enum member = cast(ubyte)62u
 dmangos.scripting.rulebook.RuleAction.threat enum member = cast(ubyte)13u
 dmangos.scripting.rulebook.RuleAction.threatAll enum member = cast(ubyte)14u
 dmangos.scripting.rulebook.RuleAction.uninteractible enum member = cast(ubyte)146u
+dmangos.scripting.rulebook.RuleAction.unitFlags enum member = cast(ubyte)18u
 dmangos.scripting.rulebook.RuleAction.useObject enum member = cast(ubyte)9u
 dmangos.scripting.rulebook.RuleAction.visible enum member = cast(ubyte)47u
 dmangos.scripting.rulebook.RuleAction.walkPath enum member = cast(ubyte)53u
@@ -1761,6 +1767,8 @@ dmangos.scripting.rulebook.RuleEvent.unitSeen enum member = cast(ubyte)10u
 dmangos.scripting.rulebook.RuleEvent.victimCasting enum member = cast(ubyte)13u
 dmangos.scripting.rulebook.RuleEvent.victimDistance enum member = cast(ubyte)9u
 dmangos.scripting.rulebook.RuleEvent.victimHasAura enum member = cast(ubyte)24u
+dmangos.scripting.rulebook.RuleEvent.victimHealth enum member = cast(ubyte)12u
+dmangos.scripting.rulebook.RuleEvent.victimMana enum member = cast(ubyte)18u
 dmangos.scripting.rulebook.RuleEvent.waypoint enum member = cast(ubyte)40u
 dmangos.scripting.rulebook.RuleTarget enum
 dmangos.scripting.rulebook.RuleTarget.closestCreature enum member = cast(ubyte)19u
@@ -1798,6 +1806,7 @@ dmangos.scripting.ruledriven.RuleRunner.arrived function FKS7dmangos9scripting3a
 dmangos.scripting.ruledriven.RuleRunner.begin function FKS7dmangos9scripting3api15CreatureContextZv me:S7dmangos9scripting3api15CreatureContext
 dmangos.scripting.ruledriven.RuleRunner.busy function xFNaNbNdNiNfZb
 dmangos.scripting.ruledriven.RuleRunner.castsWhenClicked function FKS7dmangos9scripting3api15CreatureContextZb me:S7dmangos9scripting3api15CreatureContext
+dmangos.scripting.ruledriven.RuleRunner.currentPhase function xFNaNbNdNiNfZk
 dmangos.scripting.ruledriven.RuleRunner.died function FKS7dmangos9scripting3api15CreatureContextSQBoQBjQBc9EntityRefZv me:S7dmangos9scripting3api15CreatureContext killer:S7dmangos9scripting3api9EntityRef
 dmangos.scripting.ruledriven.RuleRunner.raise function FKS7dmangos9scripting3api15CreatureContextEQBoQBj8rulebook9RuleEventSQCoQCjQCc9EntityRefkkZv me:S7dmangos9scripting3api15CreatureContext event:E7dmangos9scripting8rulebook9RuleEvent invoker:S7dmangos9scripting3api9EntityRef=EntityRef(0LU) a:k=0u b:k=0u
 dmangos.scripting.ruledriven.RuleRunner.signalled function FKS7dmangos9scripting3api15CreatureContextKxSQBqQBl14creatureevents6SignalZb me:S7dmangos9scripting3api15CreatureContext e:xS7dmangos9scripting14creatureevents6Signal

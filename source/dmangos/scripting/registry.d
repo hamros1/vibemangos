@@ -44,6 +44,13 @@ struct creature
     }
 }
 
+/**
+ * Beside `@creature`: the creature's own AI from the database (its EventAI rows) runs as well. The script only adds
+ * to it (a gossip menu, a quest's turn, a look) and leaves the fight to those rows; without this a script replaces
+ * them. CMaNGOS's like: a script with no `GetAI`.
+ */
+enum keepsDatabaseAi;
+
 /// A dungeon script, for the `instance_template` rows with these `ScriptName`s: one per copy.
 struct instance
 {
@@ -350,6 +357,7 @@ struct ScriptType
     ScriptKind kind;
     string name;        /// the `ScriptName` it serves
     string typeName;    /// its struct, for messages
+    bool withDatabaseAi; /// `@keepsDatabaseAi`
     Pool function() makePool;
     void*[maxEvents] handlers;                      /// `void function(void*, ref Context, const ref Event)`, by event index
     void function(void* state, void* context, int ms) tick; /// its schedules; null if it has none
@@ -556,6 +564,7 @@ ScriptType describe(S, ScriptKind kind)(string name)
     t.kind = kind;
     t.name = name;
     t.typeName = S.stringof;
+    t.withDatabaseAi = hasUDA!(S, keepsDatabaseAi);
     t.makePool = () => cast(Pool) new TypedPool!S;
     static foreach (i, E; Info.Events)
         static if (__traits(compiles, (ref S s, ref Ctx c, const ref E e) => s.on(c, e)))
@@ -839,6 +848,13 @@ final class ScriptRuntime
     bool serves(ScriptKind kind, string name) const
     {
         return (name in byName[kind]) !is null;
+    }
+
+    /// Whether the creature script serving `name` lets its creature's database AI run beside it (`@keepsDatabaseAi`).
+    bool keepsDatabaseAiOf(string name) const
+    {
+        const index = byName[ScriptKind.creature].get(name, 0);
+        return index && types[index - 1].withDatabaseAi;
     }
 
     /// A fresh state of the script serving `name` for `kind`; no handle if none does.
