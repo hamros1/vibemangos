@@ -18,6 +18,8 @@ import std.random : Random, uniform, uniform01;
 import dmangos.bytes : ByteReader, ByteWriter;
 import dmangos.crypto.hash : sha1;
 import dmangos.crypto.srp6 : sessionKeyLength;
+import dmangos.loadgen.session : ScriptedSession;
+import wire = dmangos.loadgen.wire;
 import dmangos.serialization : serialize;
 import dmangos.world.session.addons : ClientAddon, makeAddonBlock, standardAddonCrc;
 import dmangos.protocol.crypt : ClientHeaderCrypt, readServerHeader, serverHeaderSize;
@@ -79,6 +81,7 @@ final class Bot
     private
     {
         BotPlan plan;
+        ScriptedSession script;
         Random rng;
         State state_ = State.challenge;
         ClientHeaderCrypt crypt;  // the headers' encryption, once the session packet is sent
@@ -103,13 +106,15 @@ final class Bot
     }
 
     ///
-    this(uint index, string account, string characterName, const ubyte[sessionKeyLength] key, BotPlan plan, uint seed)
+    this(uint index, string account, string characterName, const ubyte[sessionKeyLength] key, BotPlan plan, uint seed,
+        ScriptedSession script = null)
     {
         this.index = index;
         this.account = account;
         this.characterName = characterName;
         this.key = key;
         this.plan = plan;
+        this.script = script;
         rng = Random(seed);
     }
 
@@ -177,7 +182,10 @@ final class Bot
             used += headerLength + size;
             headerDecrypted = 0;
             ++stats.packetsIn;
-            handle(opcode, body_, now);
+            if (script is null)
+                handle(opcode, body_, now);
+            else
+                handleScript(opcode, body_, now);
         }
         inbox = inbox[used .. $].dup;
     }
@@ -188,6 +196,14 @@ final class Bot
         const elapsed = now - lastUpdate;
         lastUpdate = now;
         clockMs += cast(uint) elapsed.total!"msecs";
+        if (script !is null)
+        {
+            try
+                script.tick(now, clockMs, &send);
+            catch (Exception e)
+                fail(script.stage ~ ": " ~ e.msg);
+            return;
+        }
         if (state_ != State.inWorld)
             return;
 
@@ -518,6 +534,33 @@ private:
             return "ran past the end: " ~ e.msg;
     }
 
+    void handleScript(ushort opcode, const(ubyte)[] body_, MonoTime now)
+    {
+        import std.format : format;
+
+        if (plan.trace)
+            trace(opcode, body_);
+        try
+        {
+            if (state_ == State.challenge && opcode == wire.Op.authChallenge)
+            {
+                authenticate(wire.authChallenge(body_, wire.clientLayout));
+                state_ = State.authResponse;
+                return;
+            }
+            script.receive(cast(wire.Op) opcode, body_, clockMs, &send);
+            if (script.finished)
+                state_ = State.done;
+            else if (script.entered && state_ != State.inWorld)
+            {
+                stats.loginTime = now - connectedAt;
+                state_ = State.inWorld;
+            }
+        }
+        catch (Exception e)
+            fail(format!"%s, opcode 0x%X: %s"(script.stage, opcode, e.msg));
+    }
+
     void authenticate(uint serverSeed)
     {
         import std.bitmanip : nativeToLittleEndian;
@@ -530,9 +573,15 @@ private:
         request.digest = sha1(account, nativeToLittleEndian(zero), nativeToLittleEndian(request.clientSeed),
             nativeToLittleEndian(serverSeed), key);
         request.addonData = makeAddonBlock([ClientAddon("Blizzard_RaidUI", 1, standardAddonCrc, 0)]);
-        ByteWriter w;
-        serialize(w, request);
-        send(Opcode.CMSG_AUTH_SESSION, w.data);
+        if (script is null)
+        {
+            ByteWriter w;
+            serialize(w, request);
+            send(Opcode.CMSG_AUTH_SESSION, w.data);
+        }
+        else
+            send(wire.Op.authSession, wire.authSession(wire.clientLayout, request.build, request.account,
+                request.clientSeed, request.digest, request.addonData));
         crypt.initialize(key); // everything after the session packet is encrypted, both ways
     }
 
