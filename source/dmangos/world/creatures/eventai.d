@@ -485,6 +485,9 @@ final class EventAI
     private const EventAiData data;
     private uint phase;
 
+    /// Its phase now (0 to 31).
+    @property uint currentPhase() const { return phase; }
+
     /// Change this creature's rule phase, whether requested by its rule or by a relay step.
     package void changePhase(int value, bool relative)
     {

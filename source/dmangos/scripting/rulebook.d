@@ -22,9 +22,11 @@ enum RuleEvent : ubyte
     victimDistance = 9,   /// (nearest, farthest, again from, again to)
     unitSeen = 10,        /// a player near, out of combat (friendly only, range, again from, again to)
     respawned = 11,
+    victimHealth = 12,    /// its victim's health between (percent, percent; again from, again to), in a fight
     victimCasting = 13,   /// (again from, again to, spell)
     friendLacksBuff = 16, /// (spell, radius, again from, again to)
     summonedOne = 17,     /// (creature, again from, again to)
+    victimMana = 18,      /// as `victimHealth`, its mana
     questAccepted = 19,   /// (quest)
     questRewarded = 20,   /// (quest)
     reachedHome = 21,
@@ -86,6 +88,8 @@ enum RuleAction : ubyte
     threatAll = 14,       /// (percent)
     questEvent = 15,      /// (quest)
     emoteState = 17,      /// (emote)
+    unitFlags = 18,       /// (flags) set on its targets
+    dropUnitFlags = 19,   /// (flags) taken off them
     autoAttack = 20,      /// (on)
     combatMovement = 21,  /// (on)
     setPhase = 22,        /// (phase)
@@ -223,8 +227,10 @@ struct RuleCondition
 /// One rule.
 struct CreatureRule
 {
-    /// Its flags: it happens once until the next reset; a reset leaves it alone.
-    enum uint once = 0x1, keptThroughReset = 0x100;
+    /// Its flags: it happens once until the next reset; a reset leaves it alone; a cast that does not go, or a flight
+    /// that does not start, is tried again half a second on, its pause and the rules it links to waiting for it
+    /// (EventAI's combat action).
+    enum uint once = 0x1, keptThroughReset = 0x100, untilDone = 0x1000;
 
     uint id;
     uint link;       /// the rule done after it (0: none)
