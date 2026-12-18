@@ -1213,9 +1213,34 @@ final class WorldData
         foreach (row; world.queryAs!(CreatureTemplate, creatureTemplateQuery)())
             creatureTemplates[row.entry] = client.withUnseenModel(row);
         loadGameObjectTemplates(world);
-        import dmangos.world.instances.alteracair : completeBeaconTemplates, placePrisoner;
+        import dmangos.world.instances.alteracair : completeBeaconTemplates;
         completeBeaconTemplates(gameObjectTemplates);
         quests = QuestData.load(world, questXpTable);
+        loadReputationRules(world);
+        loadLootTables(world);
+        loadZoneRules(world);
+        loadBattlegroundRules(world);
+        loadScriptNames(world);
+        loadScriptPaths(world);
+        loadInstanceRules(world, client);
+        loadCreatureAddons(world);
+        loadCreatureClassStats(world);
+        loadGameEventSpawns(world);
+        auto rng = Random(spawnSeed ? cast(uint)(spawnSeed ^ spawnSeed >> 32) : unpredictableSeed);
+        choosePools(world, rng);
+        auto groups = chooseSpawnGroups(world, rng);
+        loadEncounterConditions(world);
+        loadWorldStateExpressions(world);
+        size_t skipped = loadCreatureSpawns(world, client, groups, rng);
+        skipped += loadGameObjectSpawns(world, client, groups, rng);
+        info!"loaded %s creature and %s game object templates; %s creatures and %s game objects spawn (%s skipped)"(
+            creatureTemplates.length, gameObjectTemplates.length, creatureSpawns.length, gameObjectSpawns.length,
+            skipped);
+    }
+
+    /// Reputation from kills, its spillover to other factions, and the factions' reward rates.
+    private void loadReputationRules(MySqlConnection world)
+    {
         foreach (row; world.query!("SELECT creature_def_id, faction_1, faction_2, max_standing_1, "
             ~ "is_team_award_1, value_1, max_standing_2, is_team_award_2, value_2, team_dependent "
             ~ "FROM creature_kill_reputation")())
@@ -1236,12 +1261,24 @@ final class WorldData
         }
         foreach (row; world.query!"SELECT faction, quest_rate, creature_rate, spell_rate FROM reputation_reward_rate"())
             reputationRates[row.get!uint(0)] = [row.get!float(1), row.get!float(2), row.get!float(3)];
-        loadLootTables(world);
+    }
+
+    /// Fishing skill by zone, graveyards and safe locations.
+    private void loadZoneRules(MySqlConnection world)
+    {
         foreach (row; world.query!"SELECT zone_id, required_skill FROM fishing_zone_skill"())
             fishingBaseSkill[row.get!uint(0)] = row.get!int(1);
         foreach (row; world.query!"SELECT safe_location_id, ghost_location, link_kind, faction FROM graveyard_zone"())
             graveyards[graveyardLinkKey(row.get!uint(1), row.get!uint(2))] ~= GraveyardLink(row.get!uint(0),
                 row.get!uint(3));
+        foreach (row; world.query!"SELECT id, map, x, y, z, orientation FROM safe_location"())
+            safeLocations[row.get!uint(0)] = SafeLocation(row.get!uint(1), row.get!float(2), row.get!float(3),
+                row.get!float(4), row.get!float(5));
+    }
+
+    /// Battleground templates, battlemasters and the spawns' battleground events.
+    private void loadBattlegroundRules(MySqlConnection world)
+    {
         foreach (row; world.query!("SELECT id, min_players_per_team, max_players_per_team, min_level, max_level, alliance_start_location, "
                 ~ "horde_start_location, start_max_distance, player_skin_reference_loot_id FROM battleground")())
         {
@@ -1262,9 +1299,11 @@ final class WorldData
         foreach (row; world.query!"SELECT gameobject_spawn_id, event_1, event_2 FROM gameobject_spawn_battleground"())
             if (row.get!uint(1) != 255)
                 gameObjectBattleEvents[row.get!uint(0)] = [cast(ubyte) row.get!uint(1), cast(ubyte) row.get!uint(2)];
-        foreach (row; world.query!"SELECT id, map, x, y, z, orientation FROM safe_location"())
-            safeLocations[row.get!uint(0)] = SafeLocation(row.get!uint(1), row.get!float(2), row.get!float(3),
-                row.get!float(4), row.get!float(5));
+    }
+
+    /// Server strings and the script names of creatures, maps, objects, spells, triggers, events and items.
+    private void loadScriptNames(MySqlConnection world)
+    {
         foreach (row; world.query!"SELECT id, text FROM server_string"())
             serverStrings[row.get!uint(0)] = row.get!string(1);
         foreach (row; world.query!"SELECT id, script_name FROM creature_def WHERE script_name <> ''"())
@@ -1283,6 +1322,11 @@ final class WorldData
             itemScriptNames[row.get!uint(0)] = row.get!string(1);
         foreach (row; world.query!"SELECT map, script_name FROM world_template WHERE script_name <> ''"())
             worldScriptNames[row.get!uint(0)] = row.get!string(1);
+    }
+
+    /// Escort paths and script texts.
+    private void loadScriptPaths(MySqlConnection world)
+    {
         foreach (row; world.query!("SELECT creature_def_id, x, y, z, orientation, wait_ms, script_id "
                 ~ "FROM script_waypoint WHERE path_id = 0 ORDER BY creature_def_id, point")())
             escortPaths[row.get!uint(0)] ~= Waypoint(Location(row.get!float(1), row.get!float(2), row.get!float(3),
@@ -1308,6 +1352,11 @@ final class WorldData
             if (row.get!uint(5))
                 scriptTextSounds[row.get!int(0)] = row.get!uint(5);
         }
+    }
+
+    /// Instances' ghost entrances, reset days, player limits and mounts.
+    private void loadInstanceRules(MySqlConnection world, const ClientData client)
+    {
         foreach (row; world.query!("SELECT map, " ~ (isTbc ? "-1, 0, 0" : "ghost_entrance_map, ghost_entrance_x, ghost_entrance_y")
             ~ ", max_players, reset_delay, mount_allowed FROM instance_template")()) // (2.4.3's: from Map.dbc, below)
         {
@@ -1322,6 +1371,11 @@ final class WorldData
             if (row.get!uint(4))
                 instanceMaxPlayers[row.get!uint(0)] = row.get!uint(4);
         }
+    }
+
+    /// Creatures' equipment and addons, by spawn and by template.
+    private void loadCreatureAddons(MySqlConnection world)
+    {
         foreach (row; world.query!"SELECT id, item_1, item_2, item_3 FROM creature_equipment"())
             creatureEquipment[row.get!uint(0)] = [row.get!uint(1), row.get!uint(2), row.get!uint(3)];
         foreach (row; world.query!("SELECT creature_spawn_id, mount, stand_state, sheath_state, emote, IFNULL(auras, '') "
@@ -1332,9 +1386,11 @@ final class WorldData
             ~ "FROM creature_def_addon")())
             creatureTemplateAddons[row.get!uint(0)] = CreatureAddon(row.get!uint(1), row.get!uint(2), row.get!uint(3),
                 row.get!uint(4), parseAddonAuras(row.get!string(5)));
-        loadCreatureClassStats(world);
+    }
 
-        // The game events' spawns (`dmangos.world.events.gameevents`): in the world or not as their events are.
+    /// The game events' spawns (`dmangos.world.events.gameevents`): in the world or not as their events are.
+    private void loadGameEventSpawns(MySqlConnection world)
+    {
         foreach (row; world.query!"SELECT creature_spawn_id, game_event_id FROM game_event_creature"())
             creatureGameEvents[row.get!uint(0)] = cast(short) row.get!int(1);
         foreach (row; world.query!"SELECT gameobject_spawn_id, game_event_id FROM game_event_gameobject"())
@@ -1343,7 +1399,11 @@ final class WorldData
             ~ "FROM game_event_creature_data")())
             eventCreatures[row.get!uint(0)] ~= EventCreature(cast(ushort) row.get!int(5), row.get!uint(1),
                 row.get!uint(2), row.get!uint(3), row.get!uint(4));
-        // Which spawns are out: the pool members not chosen this time.
+    }
+
+    /// Which spawns are out: the pool members not chosen this time.
+    private void choosePools(MySqlConnection world, ref Random rng)
+    {
         auto pools = new PoolChooser;
         foreach (row; world.query!"SELECT id, max_active FROM pool"())
             pools.limits[row.get!uint(0)] = row.get!uint(1);
@@ -1358,11 +1418,13 @@ final class WorldData
             pools.add(row.get!uint(1), PoolMember(PoolMember.Kind.creature, row.get!uint(0), row.get!float(2)));
         foreach (row; world.query!"SELECT gameobject_spawn_id, pool_id, chance_percent FROM pool_gameobject"())
             pools.add(row.get!uint(1), PoolMember(PoolMember.Kind.gameObject, row.get!uint(0), row.get!float(2)));
-        auto rng = Random(spawnSeed ? cast(uint)(spawnSeed ^ spawnSeed >> 32) : unpredictableSeed);
         pools.choose(rng);
         this.pools = pools; // every member is loaded; those not chosen wait for a roll (`PoolChooser.reroll`)
+    }
 
-        // Spawn groups select at most MaxCount placements. Map-local conditions gate the selection in play.
+    /// Spawn groups select at most MaxCount placements. Map-local conditions gate the selection in play.
+    private SpawnGroups chooseSpawnGroups(MySqlConnection world, ref Random rng)
+    {
         auto groups = new SpawnGroups;
         foreach (row; world.query!"SELECT id, type, max_count, world_state, world_state_expression FROM spawn_group"())
             groups.add(row.get!uint(0), row.get!uint(1), row.get!int(2), row.get!uint(4), row.get!uint(3));
@@ -1376,14 +1438,19 @@ final class WorldData
         foreach (row; world.query!"SELECT spawn_group_id, def_id, chance, min_count, max_count FROM spawn_group_entry"())
             groups.addEntry(row.get!uint(0), row.get!uint(1), row.get!uint(2), row.get!uint(3), row.get!uint(4));
         groups.choose(rng);
-        loadEncounterConditions(world);
-        loadWorldStateExpressions(world);
+        return groups;
+    }
 
-        // Spawns without an entry take one of `creature_spawn_entry`'s, or their group's.
+    /// The creature spawns the groups keep; spawns without an entry take one of `creature_spawn_entry`'s, or
+    /// their group's. The number skipped (an unknown entry or a place off the map).
+    private size_t loadCreatureSpawns(MySqlConnection world, const ClientData client, SpawnGroups groups, ref Random rng)
+    {
+        import dmangos.world.instances.alteracair : placePrisoner;
+
+        size_t skipped;
         uint[][uint] spawnEntries;
         foreach (row; world.query!"SELECT creature_spawn_id, creature_def_id FROM creature_spawn_entry"())
             spawnEntries[row.get!uint(0)] ~= row.get!uint(1);
-        size_t skipped;
         foreach (row; world.queryAs!(CreatureSpawn, creatureSpawnQuery)())
         {
             import std.random : uniform;
@@ -1420,6 +1487,13 @@ final class WorldData
             creatureCells[row.map][cellKeyAt(row.x, row.y)] ~= creatureSpawns.length;
             creatureSpawns ~= row;
         }
+        return skipped;
+    }
+
+    /// The game object spawns the groups keep, as `loadCreatureSpawns`; the number skipped.
+    private size_t loadGameObjectSpawns(MySqlConnection world, const ClientData client, SpawnGroups groups, ref Random rng)
+    {
+        size_t skipped;
         uint[][uint] objectSpawnEntries;
         foreach (row; world.query!"SELECT gameobject_spawn_id, gameobject_def_id FROM gameobject_spawn_entry"())
             objectSpawnEntries[row.get!uint(0)] ~= row.get!uint(1);
@@ -1453,9 +1527,7 @@ final class WorldData
             gameObjectCells[s.map][cellKeyAt(s.x, s.y)] ~= gameObjectSpawns.length;
             gameObjectSpawns ~= s;
         }
-        info!"loaded %s creature and %s game object templates; %s creatures and %s game objects spawn (%s skipped)"(
-            creatureTemplates.length, gameObjectTemplates.length, creatureSpawns.length, gameObjectSpawns.length,
-            skipped);
+        return skipped;
     }
 
     private void loadWorldStateExpressions(MySqlConnection world)
