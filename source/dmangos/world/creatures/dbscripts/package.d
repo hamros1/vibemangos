@@ -310,23 +310,6 @@ struct ScriptThing
     import dmangos.world.objects.gameobject : GameObject;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.cluster.replication : Replica;
-
-    import dmangos.world.creatures.dbscripts.outdoor : DbScriptOutdoor;
-    import dmangos.world.creatures.dbscripts.handoff : DbScriptHandoff;
-    import dmangos.world.creatures.dbscripts.players : DbScriptPlayers;
-    import dmangos.world.creatures.dbscripts.movement : DbScriptMovement;
-    import dmangos.world.creatures.dbscripts.spawning : DbScriptSpawning;
-    import dmangos.world.creatures.dbscripts.talk : DbScriptTalk;
-    import dmangos.world.creatures.dbscripts.state : DbScriptState;
-    import dmangos.world.creatures.dbscripts.relays : DbScriptRelays;
-    mixin DbScriptOutdoor;
-    mixin DbScriptHandoff;
-    mixin DbScriptPlayers;
-    mixin DbScriptMovement;
-    mixin DbScriptSpawning;
-    mixin DbScriptTalk;
-    mixin DbScriptState;
-    mixin DbScriptRelays;
     import dmangos.world.objects.updatefields : TypeId;
 
     ulong guid;
@@ -541,6 +524,23 @@ final class DbScripts
     import dmangos.world.core.map : GameObjectOnMap, Map;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.cluster.replication : Replica;
+
+    import dmangos.world.creatures.dbscripts.outdoor : DbScriptOutdoor;
+    import dmangos.world.creatures.dbscripts.handoff : DbScriptHandoff;
+    import dmangos.world.creatures.dbscripts.players : DbScriptPlayers;
+    import dmangos.world.creatures.dbscripts.movement : DbScriptMovement;
+    import dmangos.world.creatures.dbscripts.spawning : DbScriptSpawning;
+    import dmangos.world.creatures.dbscripts.talk : DbScriptTalk;
+    import dmangos.world.creatures.dbscripts.state : DbScriptState;
+    import dmangos.world.creatures.dbscripts.relays : DbScriptRelays;
+    mixin DbScriptOutdoor;
+    mixin DbScriptHandoff;
+    mixin DbScriptPlayers;
+    mixin DbScriptMovement;
+    mixin DbScriptSpawning;
+    mixin DbScriptTalk;
+    mixin DbScriptState;
+    mixin DbScriptRelays;
 
     private ScriptRun[] scriptRuns;
     private bool retryOutdoorScriptRecovery;
