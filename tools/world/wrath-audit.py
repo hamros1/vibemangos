@@ -49,12 +49,12 @@ def served_names():
 
 
 def served_by_id():
-    """The spell scripts that name their spells themselves (`@spellIds`)."""
+    """The spell scripts that name their spells themselves (`@spellIds`, `@tbcSpellIds`, `@wrathSpellIds`)."""
     attributes = re.compile(r"(?:@\w+(?:\([^()]*\))?\s*)+")
     names = set()
     for path in SOURCE.rglob("*.d"):
         for found in attributes.finditer(path.read_text()):
-            if "@spellIds(" in found[0]:
+            if re.search(r"@(?:spellIds|tbcSpellIds|wrathSpellIds)\(", found[0]):
                 names |= set(re.findall(r'"(\w+)"', found[0]))
     return names
 
