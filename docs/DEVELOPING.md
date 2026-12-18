@@ -324,7 +324,7 @@ in-memory database (`newDatabase`), contexts (`newContext`, `newCreationContext`
 check's test does.
 
 The client keeps what its update packets told it of objects' fields (`TestClient.view`, decoded from
-the client's format, not with `objects.d`). `assertSeesItself` checks that the client sees every field
+the client's format, not with `objects/package.d`). `assertSeesItself` checks that the client sees every field
 of its own player as the server holds it. `loggedIn` checks it after login. Call it after anything
 that changes the player (the quest test does, after each step): a test of the server's values alone
 missed that the quest log never reached the client. From the live server, `testclient.py`'s
@@ -598,7 +598,7 @@ It checks the update packet structure on its own: the mask sizes against the cli
 counts, that every slot points at an object the client was sent, and that no byte is left over.
 
 You need running servers with the databases and extracted DBCs. `~/dmangos-server` (outside the
-repo) has that set up: a portable MariaDB, `start.sh`/`stop.sh`, and a test account. To build such
+repo) has that set up: a portable MariaDB, its start and stop scripts, and a test account. To build such
 a setup from scratch without root:
 
 * Use `apt-get download` with `dpkg -x` to unpack `libmariadb3`, `mariadb-server-core` and

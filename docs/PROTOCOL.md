@@ -3,7 +3,8 @@
 dmangos serves the 1.12.1 client (build 5875). Later client versions (2.4.3, 3.3.5) are meant to be added beside it
 in this one codebase, not in a fork: the engine, the cluster, the scripting and the harness are the same for all of
 them. What differs by client version is kept behind a seam. This document says where the seam is and the rules
-that keep it. Nothing but 1.12 is implemented yet.
+that keep it. 1.12 is the reference build; 2.4.3 and 3.3.5a build from the same source (`-version=ClientTbc`,
+`-version=ClientWotlk`; docs/VERSIONS.md).
 
 ## What differs by client version
 

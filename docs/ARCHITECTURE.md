@@ -40,7 +40,7 @@ The world server's modules, by layer:
 | Layer | Modules |
 |---|---|
 | Protocol | `opcodes` (values), `packets` (fixed layouts), `queries` (variable layouts), `crypt` (header cipher), `addons` |
-| Session | `session` (framing, handshake), `character` (the player in the world), the handler groups `charscreen`, `inworld`, `teleport`, `grouphandlers`, `channelhandlers`, `npchandlers`, `itemhandlers`, `combathandlers`, `exploration`, and the GM system `commands`, `commandtable`, `gmactions`, `gmaccess`, `gmhelp`, `gmstaff`, `gmworld`, `gmadmin`, `gminstance`, `gmquest`, `gmdebug`; `context` (shared state) |
+| Session | `session` (framing, handshake), `character` (the player in the world), the handler groups `charscreen`, `inworld`, `teleport`, `grouphandlers`, `channelhandlers`, `npchandlers`, `itemhandlers`, `combathandlers`, `exploration`, and the GM system in `world/gm/` (`commands`, `commandtable`, `actions`, `access`, `help`, `staff`, `world`, `admin`, `instance`, `quest`, `debugging`, ...); `context` (shared state) |
 | Game objects | `player` (a character in the world), `objects` (update packets), `updatefields` (the field table), `movement`, `stats` |
 | World | `map` (players and objects on a map, visibility, broadcasting), `grid` (cells), `terrain` (ground, areas, liquids), `creature`, `gameobject`, `online` (what groups and channels see of players), `group` (parties and raids), `channel` (chat channels), `context` (maps, the players online, groups, channels) |
 | Game rules | `combat` (melee formulas: the attack table, damage, armor, reach), `relations` (who may attack whom), `inventory` (items and every rule for moving them), `playercreate` (new characters, and the spells relearned at login), `conditions`, `charenum` (character list), `names`, `defines` |
@@ -219,7 +219,7 @@ final class Character : OnlinePlayer, Looter
     mixin AuraHandlers;             // aurahandlers.d: what each aura does, and its ticks
     ...                             // quests,
                                     // exploration, social, guilds, pets, scripts,
-                                    // and the GM commands (commands.d, gm*.d, gmdebug.d)
+                                    // and the GM commands (world/gm/)
 }
 ```
 
@@ -374,7 +374,7 @@ who may see it), and everything else is derived from it at compile time:
 * each object type's slot count (`fieldCount!(TypeId.player)`);
 * per-slot type and visibility arrays.
 
-`objects.d: UpdateValues` stores an object's slots, records which ones changed, and is written to
+`objects/package.d: UpdateValues` stores an object's slots, records which ones changed, and is written to
 by field name:
 
 ```d
@@ -1054,7 +1054,7 @@ The [GM command reference](COMMANDS.md) covers setup, roles and command syntax.
   refresh access before dispatch and after handoff.
 * Commands live in `world/gm/`, in modules named for their duties (`learn.d`, `cheat.d`, `guild.d`,
   `ticket.d`, `waypoint.d`, ...). Each takes a `GmCall` (`call.d`): its answers and the GM log, the
-  target its `@needs` tag names, and its services as parameters. `gmactions.d` holds reusable gameplay
+  target its `@needs` tag names, and its services as parameters. `actions.d` holds reusable gameplay
   actions. `targets.d` routes supported remote commands to the target player's worker.
   `chatstyle.d` formats colors and hyperlinks for both local and remote chat.
 * `gmLog` records audited actions in the configured `gm_command_log` file. The reference is

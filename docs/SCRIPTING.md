@@ -11,8 +11,8 @@ implemented and tested. Command scripts are planned.
 
 ## Principles
 
-1. **Scripts are bound to data by name.** The world database's `ScriptName` columns (398 creatures
-   use 294 names, and game objects, area triggers, events and dungeons have them too) say which
+1. **Scripts are bound to data by name.** The world database's `ScriptName` columns (the scripts
+   answer to over 1,200 creature names, and game objects, area triggers, events and dungeons have them too) say which
    script serves which row. The schema stays as it is.
 2. **Events are typed.** A handler takes one event struct; a misspelt event fails to compile, and a
    server need not raise an event no script handles.
@@ -37,7 +37,8 @@ implemented and tested. Command scripts are planned.
 | Data | world database | `ScriptName` columns, `script_texts`; saved script state in `instance.data` |
 
 The framework does not import the core: it declares what it needs as interfaces (`CreatureHost`,
-`InstanceHost`), which the core implements. Scripts import only `dmangos.scripting`. A script therefore
+`InstanceHost`), which the core implements. Scripts import only `dmangos.scripting` (their unit tests also the
+world's test kit; `ruinsofahnqiraj.d` still takes `NpcFlag` from the world, to be moved). A script therefore
 cannot reach a `Creature`, a `Map` or a session: what it can do is exactly what the API offers, and
 every operation goes through the same checks a player's action would.
 

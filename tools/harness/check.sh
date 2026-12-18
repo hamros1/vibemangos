@@ -70,6 +70,8 @@ python3 "$REPO/tools/harness/length-lint.py" || { echo "FAIL: a function grew pa
 python3 "$REPO/tools/harness/config-lint.py" || { echo "FAIL: a setting is missing from config/*.example.json (docs/CONFIGURATION.md)"; exit 1; }
 stage "old script forms (numbered signals, hand timers, sight distances), against tools/harness/script-style-uses.txt"
 python3 "$REPO/tools/harness/script-style-lint.py" || { echo "FAIL: a script uses an old form more (docs/SCRIPTING.md, \"Writing a boss\")"; exit 1; }
+stage "the documents name only files and modules that exist (tools/harness/doc-lint.py)"
+python3 "$REPO/tools/harness/doc-lint.py" || { echo "FAIL: a document names a file or module that does not exist"; exit 1; }
 stage "the script API, against tools/harness/script-api.txt"
 with_build_lock python3 "$REPO/tools/harness/api-lint.py" || { echo "FAIL: the script API changed (docs/SCRIPTING.md, \"The API is frozen\")"; exit 1; }
 
