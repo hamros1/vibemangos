@@ -822,13 +822,17 @@ package(dmangos.world):
 
     void send(T)(auto ref const T packet)
     {
-        import dmangos.serialization : serialize;
+        import dmangos.serialization : serialized;
 
-        ByteWriter payload;
-        serialize(payload, packet);
+        sendBody(T.opcode, serialized(packet));
+    }
+
+    /// The body of a message already serialized (`send`).
+    void sendBody(Opcode opcode, const(ubyte)[] body_)
+    {
         if (homeNode)
-            return context.relayToHome(homeNode, account.id, cast(ushort) T.opcode, payload.data);
-        frame(T.opcode, payload.data);
+            return context.relayToHome(homeNode, account.id, cast(ushort) opcode, body_);
+        frame(opcode, body_);
     }
 
     void finish()

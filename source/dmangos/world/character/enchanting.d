@@ -46,12 +46,21 @@ unittest
 /// See the module documentation.
 final class Enchanting
 {
+    import dmangos.world.objects.gameobjecthandlers : ObjectUse;
+    import dmangos.world.character.spellbook : Spellbook;
+    import dmangos.world.character.roles : peer, PlayerSelf;
     import dmangos.world.character : Character;
     import dmangos.world.session : Handles, WorldState;
 
     import dmangos.world.core.worldenvironment : WorldEnvironment;
 
-    private Character me;
+    private PlayerSelf me;
+    // The player's other parts it calls (`handPeers`).
+    @peer private
+    {
+        ObjectUse objects;
+        Spellbook spellbook;
+    }
 
     private WorldEnvironment env;
 
@@ -345,7 +354,7 @@ final class Enchanting
                 const skill = me.state.skillValue(ability.skillId);
                 if (skill[1] == 0)
                     return; // not known
-                me.objects.updateSkillPro(ability.skillId, craftSkillChance(skill[0], ability.maxValue, ability.minValue), 1);
+                objects.updateSkillPro(ability.skillId, craftSkillChance(skill[0], ability.maxValue, ability.minValue), 1);
                 return;
             }
     }
@@ -403,7 +412,7 @@ final class Enchanting
         import std.random : choice;
 
         auto found = discoverable(spell);
-        return found.length > 0 && me.spellbook.learn(choice(found, env.random));
+        return found.length > 0 && spellbook.learn(choice(found, env.random));
     }
 
     private bool onSkillLine(uint spell, uint skillLine)
@@ -421,7 +430,7 @@ final class Enchanting
         if (!actions.giveItem(craftedItem(spell, item), craftedCount(spell, value), Yes.received, Yes.created, creator: me.state.guid))
             return;
         if (const recipe = discovered(spell))
-            me.spellbook.learn(recipe);
+            spellbook.learn(recipe);
         updateCraftSkill(spell);
     }
 

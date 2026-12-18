@@ -330,12 +330,20 @@ unittest
 /// system messages, selections and `.modify` field rows the handlers share.
 final class Commands
 {
+    import dmangos.world.combat.honor : Honor;
+    import dmangos.world.character.roles : peer, PlayerSelf;
     import dmangos.world.character : Character;
     import dmangos.world.core.worldenvironment : WorldEnvironment;
     import dmangos.world.session : Handles, WorldState;
     import dmangos.bytes;
 
-    private Character me;
+    private PlayerSelf me;
+    private Character character; // the whole player, for what takes it
+    // The player's other parts it calls (`handPeers`).
+    @peer private
+    {
+        Honor honor;
+    }
 
     // What it uses of the world, handed at construction.
     private WorldEnvironment env;
@@ -344,6 +352,7 @@ final class Commands
     this(Character me, WorldEnvironment env)
     {
         this.me = me;
+        this.character = me;
         this.env = env;
     }
 
@@ -384,10 +393,10 @@ package(dmangos.world):
                     return true;
             return false;
         }
-        if (permission.alsoRequires.length && !me.gmAccess.allows(permission.alsoRequires))
+        if (permission.alsoRequires.length && !character.gmAccess.allows(permission.alsoRequires))
             return false;
-        return !permission.capability.length || me.gmAccess.allows(permission.capability)
-            || (permission.delegable && me.gmAccess.allows("command." ~ toLower(path)));
+        return !permission.capability.length || character.gmAccess.allows(permission.capability)
+            || (permission.delegable && character.gmAccess.allows("command." ~ toLower(path)));
     }
 
     /// The row of `table` named `word` (or abbreviated by it) that this player may run; null if none.
@@ -429,8 +438,8 @@ package(dmangos.world):
     {
         if (!text.length || (text[0] != '!' && text[0] != '.') || (text.length > 1 && text[1] == '.'))
             return false;
-        me.refreshGmAccess();
-        const canOpen = me.gmAccess.grants.length != 0;
+        character.refreshGmAccess();
+        const canOpen = character.gmAccess.grants.length != 0;
         string args = text[1 .. $];
         const match = readCommand(args);
         // (without permissions, only a realm rule's command: Hardcore's `.makgora`)
@@ -469,13 +478,13 @@ package(dmangos.world):
         const selected = me.state.values.get!UNIT_FIELD_TARGET;
         if (selected != 0)
         {
-            if (auto player = me.selectedCharacter(No.showError))
+            if (auto player = character.selectedCharacter(No.showError))
                 on = " on " ~ player.state.name;
             else
                 on = format!" on %#x"(selected);
         }
         const words = trimSpaces(args);
-        me.gmLog(format!"used .%s%s%s%s"(label, words.length ? " " : "", words, on));
+        character.gmLog(format!"used .%s%s%s%s"(label, words.length ? " " : "", words, on));
     }
 
     /// The action a row runs: its own, or a shortcut's target.
@@ -590,9 +599,9 @@ package(dmangos.world):
 
         // A handler is a function of a command module taking the player who typed it first (`commandHandler`), or
         // (honor's, which change the player's own standing) a method of its honor (`Honor`).
-        static if (__traits(hasMember, typeof(me.honor), member))
+        static if (__traits(hasMember, typeof(honor), member))
         {
-            alias method = __traits(getMember, typeof(me.honor), member);
+            alias method = __traits(getMember, typeof(honor), member);
             enum first = 0;
         }
         else
@@ -607,13 +616,13 @@ package(dmangos.world):
         enum isCall = first == 1 && is(Parameters!method[0] == GmCall);
         static if (isCall)
         {
-            auto call = new GmCall(me);
+            auto call = new GmCall(character);
         }
         Parameters!method[first .. $] values;
         static foreach (i, T; Parameters!method[first .. $])
         {{
             static if (isCall && staticIndexOf!(T, GmServices.Types) >= 0)
-                values[i] = GmServices.get!T(me); // a service: passed in, not typed
+                values[i] = GmServices.get!T(character); // a service: passed in, not typed
             else static if (isCall && isConverter!T)
             {
                 final switch (T.readFrom(call, text, values[i]))
@@ -671,9 +680,9 @@ package(dmangos.world):
                 return missing.read != Read.syntax;
         }
         else static if (first)
-            return method(me, values);
+            return method(character, values);
         else
-            return __traits(getMember, me.honor, member)(values);
+            return __traits(getMember, honor, member)(values);
     }
 
     // -----------------------------------------------------------------------
@@ -731,10 +740,10 @@ package(dmangos.world):
             const stored = slot == UNIT_FIELD_STAT1 ? value / 2 : value; // the agility row stores half the value
         else
             const stored = value;
-        if (auto target = me.selectedCharacter(No.showError))
+        if (auto target = character.selectedCharacter(No.showError))
         {
             const name = target.state.name;
-            me.gmLog(format!("used modify field value: %s, " ~ logFormat ~ " on %s")(fieldName, value, name));
+            character.gmLog(format!("used modify field value: %s, " ~ logFormat ~ " on %s")(fieldName, value, name));
             me.greenSystemMessage(format!"You set the %s of %s to %s."(fieldName, name, shown));
             target.greenSystemMessage(format!"%s set your %s to %s."(me.state.name, fieldName, shown));
             target.state.values.setSlot(slot, raw(stored));
@@ -742,13 +751,13 @@ package(dmangos.world):
                 target.state.values.setSlot(maxSlot, raw(maximum));
             target.flushPlayerChanges();
         }
-        else if (auto creature = me.selectedCreature(No.showError))
+        else if (auto creature = character.selectedCreature(No.showError))
         {
             if (!(slot < UNIT_END && maxSlot < UNIT_END))
                 return false;
             const name = creature.template_.name;
             me.greenSystemMessage(format!"Setting %s of %s to %s."(fieldName, name, shown));
-            me.gmLog(format!("used modify field value: [creature]%s, " ~ logFormat ~ " on %s")(fieldName, value, name));
+            character.gmLog(format!("used modify field value: [creature]%s, " ~ logFormat ~ " on %s")(fieldName, value, name));
             creature.values.setSlot(slot, raw(stored));
             if (hasMax)
                 creature.values.setSlot(maxSlot, raw(maximum));

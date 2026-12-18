@@ -17,12 +17,26 @@ import dmangos.world.character.player : DeathState;
 /// See the module documentation.
 final class CrowdControl
 {
+    import dmangos.world.spells.aurahandlers : PlayerAuras;
+    import dmangos.world.combat.combathandlers : Melee;
+    import dmangos.world.session.movementhandlers : PlayerMovement;
+    import dmangos.world.spells.spellhandlers : Spells;
+    import dmangos.world.character.roles : peer, PlayerSelf;
     import dmangos.world.character : Character;
     import dmangos.world.session : Handles, WorldState;
 
     import dmangos.world.core.worldenvironment : WorldEnvironment;
 
-    private Character me;
+    private PlayerSelf me;
+    private Character character; // the whole player, for what takes it
+    // The player's other parts it calls (`handPeers`).
+    @peer private
+    {
+        PlayerAuras auras;
+        Melee melee;
+        PlayerMovement movement;
+        Spells spells;
+    }
 
     private WorldEnvironment env;
 
@@ -30,6 +44,7 @@ final class CrowdControl
     this(Character me, WorldEnvironment env)
     {
         this.me = me;
+        this.character = me;
         this.env = env;
     }
 
@@ -84,8 +99,8 @@ final class CrowdControl
         playerPossessor = possessor;
         me.state.values.set!UNIT_FIELD_CHARMEDBY(possessor);
         me.state.values.setFactionTemplate(faction);
-        me.spells.interruptCast(SpellCastResult.interrupted);
-        me.melee.stop(No.clientInitiated);
+        spells.interruptCast(SpellCastResult.interrupted);
+        melee.stop(No.clientInitiated);
         stopControlledWalk();
         if (!controlLost)
             loseControl();
@@ -101,7 +116,7 @@ final class CrowdControl
         playerPossessor = 0;
         me.state.values.set!UNIT_FIELD_CHARMEDBY(0UL);
         me.state.values.setFactionTemplate(factionBeforeCharm);
-        me.melee.stop(No.clientInitiated);
+        melee.stop(No.clientInitiated);
         if (controlLost)
             regainControl();
     }
@@ -121,8 +136,8 @@ final class CrowdControl
             npcCharmer = caster.guid;
             me.state.values.set!UNIT_FIELD_CHARMEDBY(npcCharmer);
             me.state.values.setFactionTemplate(caster.values.factionTemplate);
-            me.spells.interruptCast(SpellCastResult.interrupted);
-            me.melee.stop(No.clientInitiated);
+            spells.interruptCast(SpellCastResult.interrupted);
+            melee.stop(No.clientInitiated);
             if (!controlLost)
                 loseControl();
             charmDecision = 0;
@@ -132,8 +147,8 @@ final class CrowdControl
             npcCharmer = 0;
             me.state.values.set!UNIT_FIELD_CHARMEDBY(0UL);
             me.state.values.setFactionTemplate(factionBeforeCharm);
-            me.melee.stop(No.clientInitiated);
-            me.spells.interruptCast(SpellCastResult.interrupted);
+            melee.stop(No.clientInitiated);
+            spells.interruptCast(SpellCastResult.interrupted);
             if (controlLost)
                 regainControl();
             updateCrowdControl(0);
@@ -145,7 +160,7 @@ final class CrowdControl
         if (npcCharmer)
             foreach (aura; me.state.auras.list.dup)
                 if (aura.caster == npcCharmer && (aura.has(AuraType.aoeCharm) || aura.has(AuraType.modCharm)))
-                    me.auras.removeAura(aura);
+                    auras.removeAura(aura);
     }
 
     /// A charmed raider can use its learned direct heals on its master or attack another raider.
@@ -160,7 +175,7 @@ final class CrowdControl
         auto master = me.map.creatureAt(npcCharmer);
         if (master is null || !master.alive)
             return releaseNpcCharm();
-        if ((charmDecision -= ms) > 0 || me.castingSpell)
+        if ((charmDecision -= ms) > 0 || spells.generic.active)
             return;
         charmDecision = 1000;
         if (me.state.values.hasAnyFlag!UNIT_FIELD_FLAGS(UnitFlags.stunned))
@@ -170,7 +185,7 @@ final class CrowdControl
         const at = me.state.position;
         foreach (who; me.map.playersNear(at, 100))
         {
-            if (who.session is null || who.session is me || !who.alive || who.untouchable || !canAttack(me.melee.relatingNow(), who.relating, env.clientData))
+            if (who.session is null || who.session is character || !who.alive || who.untouchable || !canAttack(melee.relatingNow(), who.relating, env.clientData))
                 continue;
             // Another the same master holds is on its side (CMaNGOS: the charmer's faction, a friend).
             if (who.session.state !is null && who.session.state.values.get!(imported!"dmangos.protocol.updatefields".UNIT_FIELD_CHARMEDBY) == npcCharmer)
@@ -196,16 +211,16 @@ final class CrowdControl
                 attack = spell;
         }
         if (heal !is null && me.map.unitOf(master).healthPercent < 100
-            && me.spells.castSpell(heal, SpellTargets(TargetFlags.unit, master.guid), No.triggered, 0) == SpellCastResult.ok)
+            && spells.castSpell(heal, SpellTargets(TargetFlags.unit, master.guid), No.triggered, 0) == SpellCastResult.ok)
             return;
         if (!enemy)
             return;
         auto to = enemy.position;
         me.state.movement.position.orientation = atan2(to.y - at.y, to.x - at.x);
-        if (attack !is null && me.spells.castSpell(attack, SpellTargets(TargetFlags.unit, enemy.combatGuid), No.triggered, 0) == SpellCastResult.ok)
+        if (attack !is null && spells.castSpell(attack, SpellTargets(TargetFlags.unit, enemy.combatGuid), No.triggered, 0) == SpellCastResult.ok)
             return;
-        if (me.melee.attacking != enemy.combatGuid)
-            me.melee.attackPlayer(enemy.session);
+        if (melee.attacking != enemy.combatGuid)
+            melee.attackPlayer(enemy.session);
         if (canReachWithMelee(me.state.fighter, enemy.fighter) || me.state.auras.has(AuraType.modRoot))
             return;
         const speed = me.state.speeds[MoveType.run];
@@ -249,7 +264,7 @@ final class CrowdControl
         if (immobilized && !controlledWalk.finalized)
         {
             stopControlledWalk();
-            me.map.relocated(me);
+            me.map.relocated(character);
         }
         if (!controlledWalk.finalized)
         {
@@ -259,11 +274,11 @@ final class CrowdControl
             if (controlledRelocate <= 0)
             {
                 controlledRelocate = 500;
-                me.map.relocated(me);
+                me.map.relocated(character);
             }
             if (!controlledWalk.finalized)
                 return;
-            me.map.relocated(me);
+            me.map.relocated(character);
         }
         if (feared || confused)
         {
@@ -278,7 +293,7 @@ final class CrowdControl
     private void loseControl()
     {
         controlLost = true;
-        me.melee.stop(No.clientInitiated);
+        melee.stop(No.clientInitiated);
         sendClientControl(enabled: false);
     }
 
@@ -288,15 +303,15 @@ final class CrowdControl
         controlLost = false;
         stopControlledWalk();
         controlledRetry = 0;
-        me.movement.resetMovementCheck();
-        me.map.relocated(me);
+        movement.resetMovementCheck();
+        me.map.relocated(character);
         sendClientControl(enabled: true);
     }
 
     private void stopControlledWalk()
     {
         if (!controlledWalk.finalized)
-            me.map.sendToWatchers(me, monsterStop(me.state.guid, me.state.position,
+            me.map.sendToWatchers(character, monsterStop(me.state.guid, me.state.position,
                 controlledWalkId), Yes.includeSelf);
         controlledWalk = MoveSpline.init;
     }
@@ -360,7 +375,7 @@ final class CrowdControl
         controlledWalk = MoveSpline(path, run ? SplineFlags.runMode : SplineFlags.none,
             speed > 0 ? speed : 2.5f, ++controlledWalkId);
         controlledRelocate = 500;
-        me.map.sendToWatchers(me, monsterMove(me.state.guid, controlledWalk), Yes.includeSelf);
+        me.map.sendToWatchers(character, monsterMove(me.state.guid, controlledWalk), Yes.includeSelf);
     }
 }
 

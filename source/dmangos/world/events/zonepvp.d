@@ -15,6 +15,11 @@ import dmangos.world.spells.auraapplication : applyAura;
 /// World PvP on the player's side: `Character` mixes it in.
 final class ZonePvp
 {
+    import dmangos.world.instances.battlefield : Battlefield;
+    import dmangos.world.combat.honor : Honor;
+    import dmangos.world.combat.pvp : PvP;
+    import dmangos.world.character.questhandlers : QuestLog;
+    import dmangos.world.character.roles : peer, PlayerSelf;
     import dmangos.world.character.reputationhandlers : Reputations;
     import dmangos.world.character : Character;
     import dmangos.world.character.taxihandlers : Taxi;
@@ -25,7 +30,17 @@ final class ZonePvp
     import dmangos.world.session : Handles, WorldState;
     import dmangos.bytes;
 
-    private Character me;
+    private PlayerSelf me;
+    private Character character; // the whole player, for what takes it
+    // The player's other parts it calls (`handPeers`).
+    @peer private
+    {
+        Battlefield battlefield;
+        Honor honor;
+        PvP pvp;
+        QuestLog quests;
+        Reputations reputations;
+    }
 
     // What it uses of the world, handed at construction.
     private WorldEnvironment env;
@@ -40,6 +55,7 @@ final class ZonePvp
         Taxi taxi, GmActions items)
     {
         this.me = me;
+        this.character = me;
         this.env = env;
         this.scripting = scripting;
         this.services = services;
@@ -96,15 +112,15 @@ final class ZonePvp
         import dmangos.protocol.updatefields : UNIT_FIELD_FLAGS;
 
         static if (isWotlk) // Wintergrasp's ranks, Halaa and the quests that ask for players: told of the player's kills
-            if (me.honor.honorableKilled is null)
-                me.honor.honorableKilled = () { worldPvp.wintergraspKill(me); halaaHonorableKill(); me.quests.killedPlayer(); };
+            if (honor.honorableKilled is null)
+                honor.honorableKilled = () { worldPvp.wintergraspKill(character); halaaHonorableKill(); quests.killedPlayer(); };
         static if (halaaEnabled && !isWotlk)
-            if (me.honor.honorableKilled is null)
-                me.honor.honorableKilled = &halaaHonorableKill;
+            if (honor.honorableKilled is null)
+                honor.honorableKilled = &halaaHonorableKill;
         if (me.state is null)
             return;
         static if (isWotlk)
-            worldPvp.wintergraspCheck(me);
+            worldPvp.wintergraspCheck(character);
         const p = me.state.position;
         const alive = me.state.deathState == DeathState.alive;
         const zone = me.state.zone;
@@ -118,14 +134,14 @@ final class ZonePvp
             sendWorldPvpChanges(before, states(zone));
         }
         const flying = me.state.values.hasAnyFlag!UNIT_FIELD_FLAGS(UnitFlags.taxiFlight);
-        counted = near >= 0 && alive && me.pvp.isPvP && !flying && !me.state.auras.has(AuraType.modStealth)
+        counted = near >= 0 && alive && pvp.isPvP && !flying && !me.state.auras.has(AuraType.modStealth)
             && !me.state.auras.has(AuraType.modInvisibility);
         buffs();
 
         const carrying = me.state.auras.find(spellSilithyst) !is null;
         if (carrying)
         {
-            me.pvp.updatePvP(Yes.state);
+            pvp.updatePvP(Yes.state);
             me.flushPlayerChanges();
         }
         else if (carriedSilithyst && me.state.zone == zoneSilithus)
@@ -169,42 +185,42 @@ final class ZonePvp
         foreach (ref ranks; echoesOfLordaeron)
             foreach (spell; ranks)
                 if (spell != echoes && me.state.auras.find(spell) !is null)
-                    me.battlefield.removeAuraHere(spell);
+                    battlefield.removeAuraHere(spell);
         if (echoes && alive && me.state.auras.find(echoes) is null)
-            me.battlefield.castHere(echoes);
+            battlefield.castHere(echoes);
         const auchindoun = state.auchindoun(team, zone);
         const hasAuchindoun = me.state.auras.find(spellBlessingOfAuchindoun) !is null;
         if (hasAuchindoun && !auchindoun)
-            me.battlefield.removeAuraHere(spellBlessingOfAuchindoun);
+            battlefield.removeAuraHere(spellBlessingOfAuchindoun);
         else if (auchindoun && !hasAuchindoun && alive)
-            me.battlefield.castHere(spellBlessingOfAuchindoun);
+            battlefield.castHere(spellBlessingOfAuchindoun);
         const blessed = state.blessed(team, zone);
         const hasBlessing = me.state.auras.find(spellTwinSpireBlessing) !is null;
         if (hasBlessing && !blessed)
-            me.battlefield.removeAuraHere(spellTwinSpireBlessing);
+            battlefield.removeAuraHere(spellTwinSpireBlessing);
         else if (blessed && !hasBlessing && alive)
-            me.battlefield.castHere(spellTwinSpireBlessing);
+            battlefield.castHere(spellTwinSpireBlessing);
         const superiority = state.superiority(team, zone);
         foreach (spell; hellfireSuperiority)
             if (spell != superiority && me.state.auras.find(spell) !is null)
-                me.battlefield.removeAuraHere(spell);
+                battlefield.removeAuraHere(spell);
         if (superiority && alive && me.state.auras.find(superiority) is null)
-            me.battlefield.castHere(superiority);
+            battlefield.castHere(superiority);
         static if (halaaEnabled)
         {
             const strength = zone == zoneNagrand && state.halaa.owner == holderOf(team);
             const hasStrength = me.state.auras.find(strengthOfHalaa) !is null;
             if (hasStrength && !strength)
-                me.battlefield.removeAuraHere(strengthOfHalaa);
+                battlefield.removeAuraHere(strengthOfHalaa);
             else if (strength && alive && !hasStrength)
-                me.battlefield.castHere(strengthOfHalaa);
+                battlefield.castHere(strengthOfHalaa);
         }
         const favor = state.favor(team, zone);
         const hasFavor = me.state.auras.find(spellCenarionFavor) !is null;
         if (hasFavor && !favor)
-            me.battlefield.removeAuraHere(spellCenarionFavor);
+            battlefield.removeAuraHere(spellCenarionFavor);
         else if (favor && !hasFavor && alive)
-            me.battlefield.castHere(spellCenarionFavor);
+            battlefield.castHere(spellCenarionFavor);
     }
 
     /// `team` took the tower the player was counted at: bonus honor and the quest credit.
@@ -213,9 +229,9 @@ final class ZonePvp
         import dmangos.world.combat.honor : HonorType;
 
         if (honor)
-            me.honor.addPoints(honor, HonorType.honorable);
+            this.honor.addPoints(honor, HonorType.honorable);
         if (questCredit)
-            me.quests.scriptKillCredit(questCredit, 0);
+            quests.scriptKillCredit(questCredit, 0);
         me.flushPlayerChanges();
     }
 
@@ -239,18 +255,18 @@ final class ZonePvp
         static if (isWotlk)
             if (entry == titanRelic)
             {
-                worldPvp.takeTitanRelic(me);
+                worldPvp.takeTitanRelic(character);
                 return true;
             }
         if (entry == silithystGeyser || entry == silithystMound)
         {
             if (me.state.zone != zoneSilithus || me.state.auras.find(spellSilithyst) !is null)
                 return true;
-            me.battlefield.castHere(spellSilithyst);
+            battlefield.castHere(spellSilithyst);
             if (me.state.auras.find(spellSilithyst) is null)
                 return true;
             carriedSilithyst = true;
-            me.pvp.updatePvP(Yes.state);
+            pvp.updatePvP(Yes.state);
             me.flushPlayerChanges();
             return false; // the goober's own use follows: it is used up
         }
@@ -279,7 +295,7 @@ final class ZonePvp
         immutable uint[4] bombingRoutes = [520, 522, 524, 523]; // TaxiPath.dbc, by roost's location.
         if (team != roost.attackers || !taxi.flyTaxiPath(bombingRoutes[roost.direction]))
             return;
-        me.pvp.updatePvP(Yes.state);
+        pvp.updatePvP(Yes.state);
         const bombs = me.state.inventory.count(halaaBomb);
         if (bombs < 10)
             items.giveItem(halaaBomb, 10 - bombs, Yes.received, No.created);
@@ -289,8 +305,8 @@ final class ZonePvp
     {
         if (me.state.zone == zoneNagrand && me.state.area == areaHalaa)
         {
-            me.battlefield.castHere(team == PvpTeam.alliance ? 33005 : 33004);
-            me.quests.scriptKillCredit(24867, 0);
+            battlefield.castHere(team == PvpTeam.alliance ? 33005 : 33004);
+            quests.scriptKillCredit(24867, 0);
         }
     }
 
@@ -300,7 +316,7 @@ final class ZonePvp
         const team = this.team;
         if (me.state.auras.find(battleStandards[team]) is null || !worldPvp.state.standardsGiven(team))
             return;
-        me.battlefield.removeAuraHere(battleStandards[team]);
+        battlefield.removeAuraHere(battleStandards[team]);
         services.call!(WorldPvpHost.plantStandard)(StandardPlanted(team));
     }
 
@@ -332,12 +348,12 @@ final class ZonePvp
                 || me.state.auras.find(spellSilithyst) is null)
             return true;
         carriedSilithyst = false;
-        me.battlefield.removeAuraHere(spellSilithyst);
-        me.battlefield.castHere(spellTracesOfSilithyst);
-        me.reputations.modifyReputation(factionCenarionCircle, me.reputations.reputationGain(Reputations.ReputationSource.spell, silithystReputation,
+        battlefield.removeAuraHere(spellSilithyst);
+        battlefield.castHere(spellTracesOfSilithyst);
+        reputations.modifyReputation(factionCenarionCircle, reputations.reputationGain(Reputations.ReputationSource.spell, silithystReputation,
             factionCenarionCircle, 0));
-        me.honor.addPoints(silithystHonorUnits * round(rankOneHonorAt(me.state.level)), HonorType.honorable);
-        me.quests.scriptKillCredit(turnInCredit[team], 0);
+        honor.addPoints(silithystHonorUnits * round(rankOneHonorAt(me.state.level)), HonorType.honorable);
+        quests.scriptKillCredit(turnInCredit[team], 0);
         me.flushPlayerChanges();
         services.call!(WorldPvpHost.silithyst)(SilithystTurnIn(team));
         return true;
@@ -353,7 +369,7 @@ final class ZonePvp
         if (me.state is null || me.state.auras.find(spellSilithyst) is null)
             return;
         dropSilithyst();
-        me.battlefield.removeAuraHere(spellSilithyst);
+        battlefield.removeAuraHere(spellSilithyst);
     }
 
     /// The player dies (before its auras go): its Silithyst falls where it does.
@@ -367,7 +383,7 @@ final class ZonePvp
     private void dropSilithyst()
     {
         carriedSilithyst = false;
-        me.battlefield.castHere(spellSilithystDrop);
+        battlefield.castHere(spellSilithystDrop);
     }
 
     /**

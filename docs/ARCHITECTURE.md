@@ -143,7 +143,11 @@ another (a set, not a count); one that no longer reaches a recorded member has i
 `tools/harness/reach-lint.py` does the same for Character's parts (the classes holding a `Character` under any name:
 the taxi, rituals, trading and the rest): tools/harness/reach-uses.txt records which of Character's members (its own,
 and its mixins') each part reaches, and which at construction. A part should take what it needs when it is made, as
-the context's users do (design audit C1). Both read the source alike (`tools/harness/deps.py`, its cases tested in
+the context's users do (design audit C1). A part names the player `me` by its roles (`PlayerPresence`,
+`PlayerReplies`, `PlayerAccess`, or their sum `PlayerSelf`; world/character/roles.d), and the other parts it calls as
+fields marked `@peer`, which the player hands it once all its parts exist (parts call each other both ways, so no
+order of construction could); tools/harness/peer-uses.txt records each part's peers, only lowered too. `character` is the
+whole player, kept by a part that passes it on or needs a member no role has: what counts as a reach. Both read the source alike (`tools/harness/deps.py`, its cases tested in
 `tools/harness/test_deps.py`): only names the class has count, so a field of another type under the same name does
 not; comments, strings and unittest blocks do not.
 
@@ -255,12 +259,12 @@ final class Character : OnlinePlayer, Looter
 A mixin template's members become members of the class. They can use the class's private state,
 and the dispatcher finds their `@Handles` attributes like any others.
 
-A domain that keeps to itself is a class the character owns instead, with the character as `me`:
+A domain that keeps to itself is a class the character owns instead, with the character's roles as `me`:
 `Character.taxi` (taxihandlers.d: flight masters and the flight under way), `mailbox`, `trading`,
 `dueling`, `talents` and others; `Character`'s `mixin PacketDispatch!(Handles, "taxi", ...)` names
 them all, and that is how their handlers are routed. What they use of the character reads as
-`me.player`, `me.context` and the like. Beware `this` there: it is the part, not the character
-(`other is me`, not `other is this`). A new handler group is one of these.
+`me.state`, `me.map` and the like, what they use of its other parts as `auras`, `spells` (their `@peer` fields).
+Beware `this` there: it is the part, not the character (`other is character`, not `other is this`). A new handler group is one of these.
 
 ## Static data
 

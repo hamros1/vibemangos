@@ -52,7 +52,7 @@ world/objects/rituals.d 2
 world/session/queries.d 1
 world/session/whisper.d 1
 world/social.d 1
-world/social/arenahandlers.d 4
+world/social/arenahandlers.d 3
 world/social/arenaresults.d 3
 world/social/channelservice.d 1
 world/social/group.d 2

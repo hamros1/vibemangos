@@ -78,6 +78,10 @@
      the AI's mixins, sharing one field, and the spells through `Caster.lore`; `WorldEnvironment` is 11 members); instance chests remembered by the instance's
      owner, not written by respawns; durability a part (done 2026-12-08); inventory flushing one coordinator whose saving is a
      `SumType` (2026-12-08: `InventorySave`, flushed by `Character.flushInventory`); travel's far teleport owned in one place (found done: `dmangos.world.character.teleport`).
+     (2026-12-18: `world/character/roles.d`: the parts hold the player by its roles, and name the parts they call as
+     `@peer` fields; reaches into `Character` 753 -> 160, 306 peers named. Left: travel's far teleport, the GM call,
+     the two object parts in `world.objects` (their peers would be imports of a higher layer), and parts that use
+     one role of the three typed by it.)
      The player's three names: `OnlinePlayer` split into a few small roles (replies, access, lifecycle, perhaps
      identity), each user taking only the ones it calls, `OnlinePlayer` kept as their sum while users move;
      `Player`'s changes that carry a rule written in more than one place (money, reputation, quest status) made

@@ -214,6 +214,7 @@ unittest
 /// See the module documentation.
 final class GuildBanking
 {
+    import dmangos.world.character.roles : PlayerSelf;
     import dmangos.protocol.guild : ClientGuildBankBuyTab, ClientGuildBankerActivate, ClientGuildBankMoney,
         ClientGuildBankQueryTab, ClientGuildBankTab, ClientGuildBankUpdateTab, ClientSetGuildBankText;
     import dmangos.protocol.packet : Packet;
@@ -228,7 +229,7 @@ final class GuildBanking
     // What it uses of the player and the world, handed at construction.
     private WorldEnvironment env;
     private Guilding guild;
-    private Character me; // its player and map read at use: both change
+    private PlayerSelf me;
 
     ///
     this(WorldEnvironment env, Guilding guild, Character me)

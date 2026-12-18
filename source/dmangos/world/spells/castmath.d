@@ -2,7 +2,7 @@
  * A player's weapon abilities' damage and its casts' haste, mixed into `dmangos.world.spells.spellhandlers.Spells`:
  * a weapon damage effect's blow (its weapon's damage, normalized for an instant attack, its bonus, Devastate's per
  * Sunder Armor, Mutilate's against the poisoned; the crit, the block), what a cast takes of its time (casting speed,
- * 2.4.3's ranged speed for a shot) and the global cooldown. Its names resolve where it is mixed in.
+ * 2.4.3's ranged speed for a shot), the global cooldown and the spell hit and crit. Its names resolve where it is mixed in.
  */
 module dmangos.world.spells.castmath;
 
@@ -222,8 +222,8 @@ mixin template CastMath()
         // at the weapon's speed as attack power counts (CMaNGOS's `MeleeDamageBonusDone`).
         if (type == AttackType.ranged)
         {
-            damage += me.effects.rangedAttackerBonus(victim) / 14.0f * me.state.stats.attackTime[AttackType.ranged] / 1000;
-            me.classRules.markStruck(victim.combatGuid); // (Hunter's Mark's growth)
+            damage += effects.rangedAttackerBonus(victim) / 14.0f * me.state.stats.attackTime[AttackType.ranged] / 1000;
+            classRules.markStruck(victim.combatGuid); // (Hunter's Mark's growth)
         }
         else // (its melee part: `MELEE_ATTACK_POWER_ATTACKER_BONUS`, Expose Weakness's, 2.4.3's Hunter's Mark's)
             damage += attackPowerAgainst(mine, it, type);
@@ -237,7 +237,7 @@ mixin template CastMath()
             else if (spell.effect[j] == SpellEffect.dummy)
                 dummy = v;
             else if (isWeaponDamage(spell.effect[j]))
-                fixed += (isDevastate(spell) ? v * me.classRules.sundersOn(victim) : v)
+                fixed += (isDevastate(spell) ? v * classRules.sundersOn(victim) : v)
                     * (1 + heroicStrikeDazedShare(spell, victim));
         }
         if (env.settings.forever) // (Spearing Strike's; Improved Whirlwind's at the closest enemy; Rend and Tear's)
@@ -245,7 +245,7 @@ mixin template CastMath()
                 * (1 + improvedWhirlwindBonus(spell, victim) / 100.0f) * (victim.auraSet is null ? 1
                 : rendAndTearFactor(env.clientData, me.state.auras.list, victim.auraSet.list, *spell));
         // The fixed bonus is by the weapon percentage too, but Ambush's by its own (`EffectWeaponDmg`).
-        const bonusFactor = me.classRules.weaponBonusFactor(spell);
+        const bonusFactor = classRules.weaponBonusFactor(spell);
         damage = damage * percent / 100 + fixed * (bonusFactor ? bonusFactor : percent / 100);
         // 2.4.3's Mutilate (its blows 0x200000000, 0x400000000): "Damage is increased by 50% against Poisoned targets";
         // a Forever realm's has the same blows and the same 50% ($m4: its fourth effect, which a 1.12 record lacks)
@@ -262,7 +262,7 @@ mixin template CastMath()
                             break;
                         }
                 }
-        damage *= me.classRules.dirtyDeedsFactor(victim) * me.classRules.diseaseStrikeFactor(spell, victim);
+        damage *= classRules.dirtyDeedsFactor(victim) * classRules.diseaseStrikeFactor(spell, victim);
         // The ability's damage modifiers (Aggression, Opportunity: "increases the damage of your Sinister Strike"),
         // then what the auras of both make of a blow of its school, as of a swing (Enrage's more, Hemorrhage's).
         // A wand's shot is of the wand's school (`SPELL_ATTR_EX3_REQ_WAND`; Shoot's says physical: TrinityCore 16058).
@@ -299,9 +299,9 @@ mixin template CastMath()
         uint total = damage > 0 ? cast(uint) damage : 0;
         total = resilientAgainst(total, mine, it, spell.casting.dmgClass); // (3.3.5a's resilience)
         const absorbed = victim.absorb(school, total);
-        me.map.sendToWatchers(me, nonMeleeDamageLog(target: victim.combatGuid, attacker: me.state.guid,
+        me.map.sendToWatchers(character, nonMeleeDamageLog(target: victim.combatGuid, attacker: me.state.guid,
             spell.id, total, school, absorbed, 0, No.periodic, blocked, crit ? Yes.crit : No.crit), Yes.includeSelf);
-        me.melee.enterCombatFor(me.melee.combatLinger);
+        melee.enterCombatFor(melee.combatLinger);
         final switch (victim.kind)
         {
         case UnitKind.none:
@@ -310,7 +310,7 @@ mixin template CastMath()
             spellAttacked(victim.creature, total, tick: false, school);
             static if (isTbc) // (a crit lets it use what needs one, as at a player: Rampage, Kill Command)
                 if (crit)
-                    me.classRules.landedCrit();
+                    classRules.landedCrit();
             break;
         case UnitKind.player:
             import dmangos.world.combat.unit : Blow, dealDamage;
@@ -324,10 +324,10 @@ mixin template CastMath()
             break;
         }
         spellHitProcs(spell, victim, crit, total, cast(ubyte) type);
-        me.classRules.diseaseStrikeLanded(spell, victim, total); // (3.3.5a: by the Death Knight's diseases there)
+        classRules.diseaseStrikeLanded(spell, victim, total); // (3.3.5a: by the Death Knight's diseases there)
         // A weapon's chance on hit and its enchantments (poisons, Crusader, Flametongue) on an ability's hit, as on a
         // swing's (Instant Poison: "Each strike has a 20% chance of poisoning the enemy")
-        me.melee.castItemCombatSpells(victim, type);
+        melee.castItemCombatSpells(victim, type);
     }
 
     /**
@@ -341,7 +341,7 @@ mixin template CastMath()
 
         if (triggered || !(targets.mask & TargetFlags.unit))
             return targets.unit;
-        auto self = Caster.of(me);
+        auto self = Caster.of(character);
         return groundedAt(self, spell, targets.unit, castTime(*spell, env.clientData, me.state.level) + 1000);
     }
 
@@ -366,7 +366,7 @@ mixin template CastMath()
             if (r.miss == SpellMissInfo.reflect)
                 if (auto other = enemyPlayer(r.guid))
                     other.classRules.reflectBack(spell, me.state.guid);
-        imported!"dmangos.world.spells.effects".countLanded(me.map, spell, results, me);
+        imported!"dmangos.world.spells.effects".countLanded(me.map, spell, results, character);
     }
 
     /// A cast of `spell` done (not a triggered one's: `triggered`): what it gives back if it failed (`refundOnMiss`);
@@ -380,7 +380,7 @@ mixin template CastMath()
             fingersOfFrostCharge(spell, triggered);
         static if (isWotlk)
             if (!triggered)
-                me.classRules.auraStateFreeSpent(spell);
+                classRules.auraStateFreeSpent(spell);
     }
 
     /// A cast whose missiles have all landed: the charged modifiers it `had` at its start (`spendChargedMods`), its
@@ -398,10 +398,10 @@ mixin template CastMath()
         if (triggered)
             return;
         static if (isWotlk)
-            me.classRules.fingersOfFrostSpent(spell);
+            classRules.fingersOfFrostSpent(spell);
         else static if (!isTbc)
             if (env.settings.forever)
-                me.classRules.fingersOfFrostSpent(spell);
+                classRules.fingersOfFrostSpent(spell);
     }
 
     /**
@@ -448,7 +448,7 @@ mixin template CastMath()
 
         const amount = amountOfTooltip(spell, i, rolled, custom);
         // (a strike's own is added by the class rules: `ClassRules.schoolDamage`)
-        return spell.effect[i] == SpellEffect.applyAura ? amount + perComboPoint(me, spell, i, combo.spending) : amount;
+        return spell.effect[i] == SpellEffect.applyAura ? amount + perComboPoint(character, spell, i, combo.spending) : amount;
     }
 
     /// ditto, without the sets' and relics' more
@@ -476,7 +476,7 @@ mixin template CastMath()
             import dmangos.world.spells.wotlktalents : impurity;
 
             if (const share = custom || env.worldData.spells.formula(spell.id, i) ? 0 : attackPowerShare(spell, i))
-                rolled += cast(int)(me.state.stats.attackPower * impurity(me, spell) * share);
+                rolled += cast(int)(me.state.stats.attackPower * impurity(character, spell) * share);
         }
         if (!combo.spending)
             return rolled;
@@ -536,7 +536,7 @@ mixin template CastMath()
         const speed = proto is null ? 0 : proto.details.delay / 1000.0;
         double stats(Stat s)
         {
-            const ap = me.state.stats.attackPower * impurity(me, spell);
+            const ap = me.state.stats.attackPower * impurity(character, spell);
             final switch (s)
             {
             case Stat.attackPower: return ap;
@@ -563,5 +563,64 @@ mixin template CastMath()
                 percent = effectValue(*spell, j, level, 0) / 100.0;
         return formulaAmount(b, spell.id, i, rolled, combo.spending, uniform01(me.map.random), ticks > 0 ? ticks : 0,
             percent, &values, &stats);
+    }
+
+    /// Percent less often its spells miss (`MOD_SPELL_HIT_CHANCE` auras).
+    @property float spellHitBonus()
+    {
+        import dmangos.world.spells.auras : AuraType;
+
+        // (2.4.3's rating, and `MOD_INCREASES_SPELL_PCT_TO_HIT`, 199: Elemental Precision, Arcane Focus's kin)
+        return me.state.auras.total(AuraType.modSpellHitChance) + me.state.auras.total(AuraType.modIncreasesSpellPctToHit)
+            + me.state.ratingBonus(CombatRating.hitSpell);
+    }
+
+    /// ditto, for `spell`: and its modifiers' (`SPELLMOD_RESIST_MISS_CHANCE`: Arcane Focus, Suppression, Shadow Focus).
+    package(dmangos.world) float spellHitBonusOf(const(SpellInfo)* spell)
+    {
+        return spellHitBonus + spellMod(SpellModOp.resistMissChance, spell, 0);
+    }
+
+    /**
+     * The crit chance of `spell` at `victim` (`Unit::RollSpellCritOutcome`): a melee or ranged ability's is its
+     * weapon's, a spell's the spell crit; and what the class rules add (Shatter).
+     */
+    package(dmangos.world) float critChanceOf(const(SpellInfo)* spell, UnitRef victim)
+    {
+        float chance = spellCritOf(spell);
+        if (victim && (spell.casting.dmgClass == DamageClass.melee || spell.casting.dmgClass == DamageClass.ranged))
+            chance = critChance(me.state.fighter, victim.fighter, spell.casting.dmgClass == DamageClass.ranged
+                ? AttackType.ranged : AttackType.mainHand) + spellMod(SpellModOp.critChance, spell, 0);
+        return chance + classRules.critBonus(spell, victim);
+    }
+
+    /// Whether `spell` is a melee or ranged ability: it crits as its weapon does.
+    static bool weaponCrit(const(SpellInfo)* spell)
+    {
+        return spell.casting.dmgClass == DamageClass.melee || spell.casting.dmgClass == DamageClass.ranged;
+    }
+
+    /// A crit's damage (`Caster.critDamage`).
+    package(dmangos.world) uint critDamage(const(SpellInfo)* spell, uint damage, uint victimType = 0)
+    {
+        import dmangos.world.spells.caster : Caster;
+
+        return Caster.of(character).critDamage(spell, damage, victimType);
+    }
+
+    /// The spell crit chance of `spell`: this player's (`spellCrit`), the spell's modifiers and the auras'.
+    package(dmangos.world) float spellCritOf(const(SpellInfo)* spell)
+    {
+        import dmangos.world.spells.auras : AuraType;
+
+        // And what auras add: to every spell's crit, and to its school's.
+        return spellCrit() + spellMod(SpellModOp.critChance, spell, 0) + me.state.auras.total(AuraType.modSpellCritChance)
+            + me.state.auras.total(AuraType.modCritChanceAll) + me.state.auras.totalByMiscMask(AuraType.modSpellCritChanceSchool, 1 << spell.casting.school);
+    }
+
+    /// The crit chance of this player's spells, from its intellect by class and level (`PlayerState.spellCritFromIntellect`).
+    float spellCrit()
+    {
+        return me.state.spellCritFromIntellect();
     }
 }

@@ -29,9 +29,9 @@ package mixin template PetSpellOrders()
         activeMover = creature.guid;
         me.deliver(clientControlUpdate(creature.guid, enabled: true));
         if (driving)
-            me.spells.combo.setVehicle(creature.guid);
+            spells.combo.setVehicle(creature.guid);
         else
-            me.spells.seeFrom(creature.guid);
+            spells.seeFrom(creature.guid);
     }
 
     private void possessEnds(Creature creature)
@@ -41,9 +41,9 @@ package mixin template PetSpellOrders()
         activeMover = 0;
         me.deliver(clientControlUpdate(creature.guid, enabled: false));
         if (driving)
-            me.spells.combo.setVehicle(0);
+            spells.combo.setVehicle(0);
         else
-            me.spells.seeFrom(0);
+            spells.seeFrom(0);
         driving = false;
     }
 
@@ -70,7 +70,7 @@ package mixin template PetSpellOrders()
         import dmangos.world.spells.wotlktotems : stoneclawShields;
 
         totems[slot] = totem.guid;
-        stoneclawShields(me, totem);
+        stoneclawShields(character, totem);
     }
 
     /// A pet's target, or the spot a driver aims its vehicle at.
@@ -114,5 +114,49 @@ package mixin template PetSpellOrders()
                 return;
             }
         castOrdered(pet, spell, targets.unit);
+    }
+
+    /// The client tells the pet to stop attacking.
+    @Handles(Opcode.CMSG_PET_STOP_ATTACK, WorldState.inWorld)
+    void handlePetStopAttack(const ClientGuid request)
+    {
+        auto pet = ownNamed(request.guid);
+        if (pet is null || !pet.alive || pet.ai is null)
+            return;
+        pet.ai.petStopAttack();
+    }
+
+    /// The client abandons the pet: a beast is let go for good; a demon goes back.
+    @Handles(Opcode.CMSG_PET_ABANDON, WorldState.inWorld)
+    void handlePetAbandon(const ClientGuid request)
+    {
+        auto pet = ownNamed(request.guid);
+        if (pet is null)
+            return;
+        if (petState().type == PetType.hunter)
+            unsummon(0, deleted: true);
+        else
+            unsummon(PetSlot.notInSlot);
+    }
+
+    /// `CMSG_REQUEST_PET_INFO`: the bar again.
+    @Handles(Opcode.CMSG_REQUEST_PET_INFO, WorldState.inWorld)
+    void handleRequestPetInfo()
+    {
+        sendSpells();
+    }
+
+    /// `CMSG_PET_CANCEL_AURA`: one of the pet's auras taken off.
+    @Handles(Opcode.CMSG_PET_CANCEL_AURA, WorldState.inWorld)
+    void handlePetCancelAura(const ClientPetCancelAura request)
+    {
+        import dmangos.world.spells.auras : mayCancel;
+
+        auto pet = ownNamed(request.guid);
+        auto aura = pet is null ? null : pet.auras.find(request.spell);
+        if (aura is null || !mayCancel(aura)) // (as the player's own)
+            return;
+        pet.auras.remove(aura, pet.values);
+        me.map.flushObjectChanges(pet);
     }
 }

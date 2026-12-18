@@ -39,7 +39,19 @@ private enum uint wanderingPlague = isWotlk ? 50_526 : uint.max;
 /// See the module documentation.
 final class SpellTargeting
 {
-    private Character me;
+    import dmangos.world.combat.duelhandlers : Dueling;
+    import dmangos.world.combat.combathandlers : Melee;
+    import dmangos.world.session.scripthost : ScriptHooks;
+    import dmangos.world.character.roles : peer, PlayerPresence;
+    private PlayerPresence me;
+    private Character character; // the whole player, for what takes it
+    // The player's other parts it calls (`handPeers`).
+    @peer private
+    {
+        Dueling dueling;
+        Melee melee;
+        ScriptHooks scriptHooks;
+    }
     private Spells spells;
     private WorldEnvironment env;
     private Groups groups;
@@ -54,6 +66,7 @@ final class SpellTargeting
         this.players = players;
         this.cluster = cluster;
         this.me = me;
+        this.character = me;
         this.spells = spells;
         this.env = env;
         this.groups = groups;
@@ -61,14 +74,14 @@ final class SpellTargeting
     }
 
     /// The player `target`, if this player may attack it (a duel's opponent); null otherwise.
-    package(dmangos.world) typeof(me) enemyPlayer(ulong target)
+    package(dmangos.world) typeof(character) enemyPlayer(ulong target)
     {
         if (target == me.state.guid)
             return null;
-        auto other = me.melee.playerOnMap(target);
+        auto other = melee.playerOnMap(target);
         if (other is null)
             return null;
-        return canAttack(me.melee.relatingNow(), other.melee.relatingNow(), env.clientData,
+        return canAttack(melee.relatingNow(), other.melee.relatingNow(), env.clientData,
             groups.sameGroup(me.state.guid, other.state.guid)) ? other : null;
     }
 
@@ -93,7 +106,7 @@ final class SpellTargeting
     /// attackable, neutral ones too).
     package(dmangos.world) bool spellEnemy(Creature creature)
     {
-        return creature.alive && creature.ai !is null && canAttack(me.melee.relatingNow(), me.melee.relatingOf(creature), env.clientData);
+        return creature.alive && creature.ai !is null && canAttack(melee.relatingNow(), melee.relatingOf(creature), env.clientData);
     }
 
     /**
@@ -177,7 +190,7 @@ final class SpellTargeting
     {
         import dmangos.world.spells.scripttargets : localScriptDestinationTargets;
 
-        targets = me.scriptHooks.pickTargets(spell, i, localScriptDestinationTargets(me.map, me.state.position,
+        targets = scriptHooks.pickTargets(spell, i, localScriptDestinationTargets(me.map, me.state.position,
             env.clientData, env.worldData, *spell, i, aim, entries, scripted: true));
         return targets.length > 0;
     }
@@ -342,7 +355,7 @@ final class SpellTargeting
         if (isWildGrowth(spell))
             return spell.simpleValue(2) + (me.state.auras.find(62_970) !is null);
         if (ofFamily(spell, SpellFamily.priest, 0x1000_0000)) // (Circle of Healing)
-            return 5 + glyph(me, 55_675);
+            return 5 + glyph(character, 55_675);
         return spell.id == divineHymn || spell.id == hymnOfHope ? 3 : 0;
     }
 
@@ -384,14 +397,14 @@ final class SpellTargeting
     package(dmangos.world) bool assistableBody(ulong guid)
     {
         auto unit = me.map.unit(guid);
-        return unit && !canAttack(me.melee.relatingNow(), unit.relating(), env.clientData,
+        return unit && !canAttack(melee.relatingNow(), unit.relating(), env.clientData,
             groups.sameGroup(me.state.guid, guid));
     }
 
     package(dmangos.world) bool assistable(ulong guid)
     {
         auto unit = me.map.unit(guid);
-        return unit && unit.alive && !canAttack(me.melee.relatingNow(), unit.relating(), env.clientData,
+        return unit && unit.alive && !canAttack(melee.relatingNow(), unit.relating(), env.clientData,
             groups.sameGroup(me.state.guid, guid));
     }
 
@@ -400,10 +413,10 @@ final class SpellTargeting
         if (target is null || target.owner == env.node
             || (target.fields.type != TypeId.player && target.fields.type != TypeId.unit))
             return false;
-        if (target.fields.type == TypeId.player && (players.onlinePlayer(target.guid) !is null || me.dueling.duelingWith(target.guid)))
+        if (target.fields.type == TypeId.player && (players.onlinePlayer(target.guid) !is null || dueling.duelingWith(target.guid)))
             return false;
         const other = target.unitRelations(env.clientData);
-        return other.alive && canAttack(me.melee.relatingNow(), other, env.clientData,
+        return other.alive && canAttack(melee.relatingNow(), other, env.clientData,
             groups.sameGroup(me.state.guid, target.guid));
     }
 
@@ -423,7 +436,7 @@ final class SpellTargeting
             if (totem.template_.entry == groundingTotem)
                 return chain;
         bool[ulong] taken = [first: true];
-        const caster = me.melee.relatingNow();
+        const caster = melee.relatingNow();
         foreach (_; 0 .. count)
         {
             const at = chain[$ - 1].position;
@@ -461,7 +474,7 @@ final class SpellTargeting
                     if (replica is null || replica.owner == env.node || replica.fields.type != TypeId.player)
                         continue;
                     const guid = replica.guid;
-                    if (guid in taken || !group.isMember(guid) || players.onlinePlayer(guid) !is null || me.dueling.duelingWith(guid))
+                    if (guid in taken || !group.isMember(guid) || players.onlinePlayer(guid) !is null || dueling.duelingWith(guid))
                         continue;
                     if (!canAttack(caster, replica.playerRelations(env.clientData), env.clientData, sameGroup: true))
                         consider(SpellJump(guid, replica.position, replica.owner), replica.missingHealth);
@@ -481,7 +494,7 @@ final class SpellTargeting
         import dmangos.world.spells.glyphs : sunderTargets;
 
         return spells.spellMod(SpellModOp.jumpTargets, spell, cast(int) spell.casting.chainTarget[i])
-            + sunderTargets(me, spell);
+            + sunderTargets(character, spell);
     }
 
     /**

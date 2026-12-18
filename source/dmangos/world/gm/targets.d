@@ -50,13 +50,25 @@ struct GmSink
 /// See the module documentation.
 final class GmTargets
 {
+    import dmangos.world.character.death : Death;
+    import dmangos.world.gm.actions : GmActions;
+    import dmangos.world.character.teleport : Travel;
+    import dmangos.world.character.roles : peer, PlayerSelf;
     import dmangos.world.character : Character, PlayerDirectory;
     import dmangos.world.cluster.hooks : ClusterHooks;
     import dmangos.world.core.context : WorldContext;
     import dmangos.world.session : Handles, WorldState;
     import dmangos.bytes;
 
-    private Character me;
+    private PlayerSelf me;
+    private Character character; // the whole player, for what takes it
+    // The player's other parts it calls (`handPeers`).
+    @peer private
+    {
+        Death death;
+        GmActions gmActions;
+        Travel travel;
+    }
 
     // What it uses of the world, handed at construction.
     private ClusterHooks cluster;
@@ -67,6 +79,7 @@ final class GmTargets
     this(Character me, ClusterHooks cluster, WorldContext context, PlayerDirectory players)
     {
         this.me = me;
+        this.character = me;
         this.cluster = cluster;
         this.context = context;
         this.players = players;
@@ -96,7 +109,7 @@ final class GmTargets
         order.gmName = me.state.name;
         order.gmCanKickGms = me.allowsStaff("staff.admin");
         order.map = me.state.mapId;
-        order.instance = me.instanceId_;
+        order.instance = me.instanceId;
         const at = me.state.position;
         order.x = at.x;
         order.y = at.y;
@@ -146,7 +159,7 @@ final class GmTargets
                 reply(back);
             });
         case GmRemoteOp.appearAt:
-            me.travel.commandTeleport(order.map, at, order.instance);
+            travel.commandTeleport(order.map, at, order.instance);
             return;
         case GmRemoteOp.disconnect:
             return disconnectedBy(gm, order.gmName);
@@ -161,7 +174,7 @@ final class GmTargets
         case GmRemoteOp.revive:
             return revivedByName(gm, order.text);
         case GmRemoteOp.saveAll:
-            return me.gmActions.savePlayer();
+            return gmActions.savePlayer();
         case GmRemoteOp.instanceInfo, GmRemoteOp.instanceShutdown, GmRemoteOp.instanceReset,
             GmRemoteOp.instanceResetAll:
             return; // the node's, not a player's (`ClusterBridge.gmRemote`)
@@ -175,7 +188,7 @@ final class GmTargets
 
                 warning!"mass summon from GM %s: zone '%s' is no number; summoned with none"(order.gm, order.text);
             }
-            return summonRequest(me, order.gm, zone, order.map, at);
+            return summonRequest(character, order.gm, zone, order.map, at);
         }
     }
 
@@ -197,7 +210,7 @@ final class GmTargets
         if (me.state.deathState != DeathState.alive)
             return;
         me.state.values.setHealth(0u);
-        me.death.playerDied(No.byCreature);
+        death.playerDied(No.byCreature);
         me.blueSystemMessage(format!"%s killed you with a GM command."(gmName));
     }
 
@@ -207,7 +220,7 @@ final class GmTargets
         if (me.state.deathState != DeathState.alive)
             return gm.red(format!"Player %s is already dead."(name));
         me.state.values.setHealth(0u);
-        me.death.playerDied(No.byCreature);
+        death.playerDied(No.byCreature);
         me.blueSystemMessage(format!"You were killed by %s with a GM command."(gmName));
         gm.green(format!"Killed player %s."(name));
     }
@@ -224,8 +237,8 @@ final class GmTargets
     /// Resurrected, unrooted, with full health; its corpse turns to bones.
     private void remoteRevive()
     {
-        me.death.bringBack(1);
-        me.death.spawnCorpseBones();
+        death.bringBack(1);
+        death.spawnCorpseBones();
         me.state.values.setHealth(me.state.values.maxHealth);
         me.flushPlayerChanges();
     }
@@ -238,9 +251,9 @@ final class GmTargets
         if (!gmCanKickGms && me.allowsStaff("staff.admin"))
             return gm.red(format!"You cannot kick %s, as they are a higher level gm than you."(name));
         const message = format!"GM: %s was kicked from the server by %s. Reason: %s"(name, gmName, reason);
-        me.gmActions.sendWorldText(colored(ChatColor.red, message.length > 187 ? message[0 .. 187] : message));
+        gmActions.sendWorldText(colored(ChatColor.red, message.length > 187 ? message[0 .. 187] : message));
         me.systemMessage(format!"You are being kicked from the server by %s. Reason: %s"(gmName, reason));
-        me.kick(format!"kicked by %s: %s"(gmName, reason));
+        character.kick(format!"kicked by %s: %s"(gmName, reason));
     }
 
     /// `.summon`'s part on the player.
@@ -250,7 +263,7 @@ final class GmTargets
             return gm.system(format!"%s is already being teleported."(me.state.name));
         gm.system(format!"You are summoning %s."(me.state.name));
         me.systemMessage(format!"You are being summoned by %s."(gmName));
-        me.travel.commandTeleport(map, at, instance);
+        travel.commandTeleport(map, at, instance);
     }
 
     /// `.appear`'s part on the player: where it is, for `goThere` to take the GM.
@@ -261,22 +274,22 @@ final class GmTargets
             return gm.system(format!"%s is already being teleported."(me.state.name));
         gm.system(format!"Appearing at %s's location."(me.state.name));
         me.systemMessage(format!"%s is appearing to your location."(gmName));
-        goThere(me.state.mapId, me.state.position, me.instanceId_);
+        goThere(me.state.mapId, me.state.position, me.instanceId);
     }
 
     /// `.kill`-by-name's part on the session: the player is disconnected.
     private void disconnectedBy(GmSink gm, string gmName)
     {
-        gm.system(format!"Disconnecting user with account `%s` IP `%s` Player `%s`."(me.account.username, me.address,
+        gm.system(format!"Disconnecting user with account `%s` IP `%s` Player `%s`."(me.account.username, character.address,
             me.state is null ? "noplayer" : me.state.name));
-        me.kick(format!"disconnected by %s"(gmName));
+        character.kick(format!"disconnected by %s"(gmName));
     }
 
     /// `.ban character`'s part on the player, once its account is banned.
     package void bannedBy(GmSink gm, string gmName)
     {
         gm.system(format!"Kicking %s."(me.state.name));
-        me.kick(format!"banned by %s"(gmName));
+        character.kick(format!"banned by %s"(gmName));
     }
 
     /// `.rename`'s part on the player, once the database has the new name.
@@ -284,9 +297,9 @@ final class GmTargets
     {
         const oldName = me.state.name;
         me.state.data.name = newName;
-        context.renamed(me, oldName);
+        context.renamed(character, oldName);
         me.blueSystemMessage(format!"%s changed your name to '%s'."(gmName, newName));
-        me.gmActions.savePlayer();
+        gmActions.savePlayer();
     }
 
     /// `.playerinfo`: who the player is, for the GM.
@@ -306,9 +319,9 @@ final class GmTargets
         gm.blue(format!"%s has played %s at me level"(pronoun, playedText(progress.levelTime)));
         gm.blue(format!"and %s overall"(playedText(progress.totalTime)));
         gm.blue(format!"%s is connecting from account '%s'[%u] with permissions '%s'"(pronoun, me.account.username,
-            me.account.id, me.staffRoles));
-        gm.blue(format!"%s uses %s (build %u)"(pronoun, "WoW", me.build));
-        gm.blue(format!"%s IP is '%s', and has a latency of %ums"(female ? "Her" : "His", me.address, me.latencyMs));
+            me.account.id, character.staffRoles));
+        gm.blue(format!"%s uses %s (build %u)"(pronoun, "WoW", character.build));
+        gm.blue(format!"%s IP is '%s', and has a latency of %ums"(female ? "Her" : "His", character.address, character.latencyMs));
     }
 }
 

@@ -15,6 +15,12 @@ import dmangos.world.spells.ids;
 /// See the module documentation.
 final class SpellChannel
 {
+    import dmangos.world.spells.aurahandlers : PlayerAuras;
+    import dmangos.world.combat.combathandlers : Melee;
+    import dmangos.world.creatures.pethandlers : Pets;
+    import dmangos.world.character.questhandlers : QuestLog;
+    import dmangos.world.objects.rituals : Rituals;
+    import dmangos.world.character.roles : peer, PlayerSelf;
     import std.algorithm.comparison : max;
     import dmangos.protocol.spell : channelStart, spellFailurePackets;
     import dmangos.world.character : Character;
@@ -28,7 +34,17 @@ final class SpellChannel
     import dmangos.world.spells.casting : powerHealth, SpellCastResult;
     import dmangos.world.spells.spellhandlers : Spells;
 
-    private Character me;
+    private PlayerSelf me;
+    private Character character; // the whole player, for what takes it
+    // The player's other parts it calls (`handPeers`).
+    @peer private
+    {
+        PlayerAuras auras;
+        Melee melee;
+        Pets pets;
+        QuestLog quests;
+        Rituals rituals;
+    }
     private Spells spells;
     private WorldEnvironment env;
     private IdSource ids;
@@ -37,6 +53,7 @@ final class SpellChannel
     this(Character me, Spells spells, WorldEnvironment env, IdSource ids)
     {
         this.me = me;
+        this.character = me;
         this.spells = spells;
         this.env = env;
         this.ids = ids;
@@ -83,17 +100,17 @@ package(dmangos.world):
         namedPeer = 0;
         missingNamedTarget = 0;
         // Eyes of the Beast also applies an aura to the hunter. The channel follows the pet it controls.
-        if (channelled.id == spellEyesOfTheBeast && me.pets.charmed !is null && me.pets.charmed is me.pets.ownPet)
-            at = me.pets.charmed.guid;
+        if (channelled.id == spellEyesOfTheBeast && pets.charmed !is null && pets.charmed is pets.ownPet)
+            at = pets.charmed.guid;
         target = object ? object : at ? at : me.state.guid;
         object = 0;
         timer = totalTime = ms;
         costTimer = 1000;
-        me.rituals.ritualChannelOwner = me.rituals.currentRitualOwner();
+        rituals.ritualChannelOwner = rituals.currentRitualOwner();
         if ((spells.fishing.bobber && spells.fishing.bobber == target)
                 || (spells.persistentAreas.length && channelled.hasEffect(SpellEffect.persistentAreaAura))
-                || spells.activeRecoveryChannelAura() !is null || me.rituals.ritualChannelOwner)
-            me.pets.checkpointSummons(Yes.immediate);
+                || spells.activeRecoveryChannelAura() !is null || rituals.ritualChannelOwner)
+            pets.checkpointSummons(Yes.immediate);
         show();
         // Mind Vision (`SPELL_AURA_BIND_SIGHT`): the player sees through the channel's target while it lasts.
         foreach (j; 0 .. 3)
@@ -101,7 +118,7 @@ package(dmangos.world):
                     && target != me.state.guid)
                 spells.seeFrom(target);
         if (spells.cameraChannel())
-            me.pets.checkpointSummons(Yes.immediate);
+            pets.checkpointSummons(Yes.immediate);
     }
 
     /// The channel shown to the player's client, and in its fields to everyone.
@@ -166,7 +183,7 @@ package(dmangos.world):
                 if (aura.duration > 0 && (!namedSequence || aura.channelToken == namedSequence))
                     aura.duration = aura.duration > delay ? aura.duration - delay : 1;
         }
-        else if (auto other = target == me.state.guid ? me : me.melee.playerOnMap(target))
+        else if (auto other = target == me.state.guid ? character : melee.playerOnMap(target))
             if (other.state !is null)
                 if (auto aura = other.state.auras.find(spell.id, me.state.guid))
                     if (aura.duration > 0)
@@ -185,12 +202,12 @@ package(dmangos.world):
         if (spell is null)
             return;
         const ended = spell;
-        const checkpointedChannel = spells.activeRecoveryChannelAura() !is null || me.rituals.ritualChannelOwner
+        const checkpointedChannel = spells.activeRecoveryChannelAura() !is null || rituals.ritualChannelOwner
             || spells.cameraChannel();
         spell = null;
-        me.rituals.ritualChannelOwner = 0;
+        rituals.ritualChannelOwner = 0;
         if (checkpointedChannel)
-            me.pets.checkpointSummons(Yes.immediate);
+            pets.checkpointSummons(Yes.immediate);
         const canCredit = !followingNamedCreature || namedConfirmed;
         followingNamedCreature = false;
         namedConfirmed = false;
@@ -203,7 +220,7 @@ package(dmangos.world):
         // its other auras end as their time does (the last tick of Arcane Missiles, of Drain Life, with them).
         if (!cancelled)
             if (auto creature = cast(Creature) me.map.findObject(target))
-                if (creature is me.pets.charmed)
+                if (creature is pets.charmed)
                     if (auto aura = creature.auras.find(ended.id))
                         if (aura.caster == me.state.guid)
                         {
@@ -226,7 +243,7 @@ package(dmangos.world):
             else if (target == me.state.guid)
             {
                 if (auto aura = me.state.auras.find(ended.id))
-                    me.auras.removeAura(aura);
+                    auras.removeAura(aura);
             }
             else if (auto other = me.map.unit(target))
                 other.auraRemovedBy(ended.id);
@@ -234,29 +251,29 @@ package(dmangos.world):
             if (target != me.state.guid)
                 if (auto aura = me.state.auras.find(ended.id))
                     if (aura.caster == me.state.guid)
-                        me.auras.removeAura(aura);
+                        auras.removeAura(aura);
             foreach (packet; spellFailurePackets(me.state.guid, ended.id, SpellCastResult.interrupted))
-                me.map.sendToWatchers(me, packet, Yes.includeSelf);
+                me.map.sendToWatchers(character, packet, Yes.includeSelf);
         }
         if (spells.fishing.bobber && !spells.fishing.bobberLooted)
             spells.fishing.removeBobber();
-        me.rituals.ritualOver(); // a ritual's portal goes with its caster's channel
+        rituals.ritualOver(); // a ritual's portal goes with its caster's channel
         // Tame Beast's twenty seconds are up: the beast is tamed.
         if (!cancelled && ended.id == spellTameBeast)
-            me.pets.tameBeastChannelDone(target);
+            pets.tameBeastChannelDone(target);
         if (!cancelled && target && canCredit)
-            me.quests.rewardPlayerAndGroupAtCast(target, ended.id, credit); // a channel at a quest's creature or object
+            quests.rewardPlayerAndGroupAtCast(target, ended.id, credit); // a channel at a quest's creature or object
         // A channel cancelled: its spots go with it.
         if (cancelled && spells.persistentAreas.length)
         {
             import dmangos.world.spells.caster : Caster;
             import dmangos.world.spells.persistentareas : endPersistentAreas;
 
-            auto caster = Caster.of(me);
+            auto caster = Caster.of(character);
             const count = spells.persistentAreas.length;
             endPersistentAreas(caster, spells.persistentAreas, ended);
             if (count != spells.persistentAreas.length)
-                me.pets.checkpointSummons(Yes.immediate);
+                pets.checkpointSummons(Yes.immediate);
         }
         // Far Sight, Eagle Eye, Mind Vision: the camera comes back, the spot goes.
         spells.seeFrom(0);

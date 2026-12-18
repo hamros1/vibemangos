@@ -54,12 +54,26 @@ final class TradeSide
 /// See the module documentation.
 final class Trading
 {
+    import dmangos.world.character.itemuse : ItemUse;
+    import dmangos.world.combat.combathandlers : Melee;
+    import dmangos.world.spells.spellhandlers : Spells;
+    import dmangos.world.character.taxihandlers : Taxi;
+    import dmangos.world.character.roles : peer, PlayerSelf;
     import dmangos.world.character : Character, PlayerDirectory;
     import dmangos.world.session : Handles, WorldState;
 
     import dmangos.world.core.worldenvironment : WorldEnvironment;
 
-    private Character me;
+    private PlayerSelf me;
+    private Character character; // the whole player, for what takes it
+    // The player's other parts it calls (`handPeers`).
+    @peer private
+    {
+        ItemUse itemUse;
+        Melee melee;
+        Spells spells;
+        Taxi taxi;
+    }
 
     private WorldEnvironment env;
 
@@ -73,6 +87,7 @@ final class Trading
         void delegate() settlementUncertain)
     {
         this.me = me;
+        this.character = me;
         this.env = env;
         this.players = players;
         this.nextItemGuid = nextItemGuid;
@@ -234,14 +249,14 @@ package(dmangos.world):
             return sendTradeStatus(TradeStatus.youDead);
         if (me.state.values.hasAnyFlag!UNIT_FIELD_FLAGS(UnitFlags.stunned))
             return sendTradeStatus(TradeStatus.youStunned);
-        if (me.loggingOut)
+        if (character.loggingOut)
             return sendTradeStatus(TradeStatus.youLogout);
         auto other = players.onlinePlayer(target);
         if (other is null && mayMigrate)
             return initiateTradeAtReplica(target);
         if (other is null || other.state is null || other.map !is me.map)
             return sendTradeStatus(TradeStatus.noTarget);
-        if (other is me || other.trading.tradeSide !is null)
+        if (other is character || other.trading.tradeSide !is null)
             return sendTradeStatus(TradeStatus.busy);
         if (other.state.deathState != DeathState.alive)
             return sendTradeStatus(TradeStatus.targetDead);
@@ -284,7 +299,7 @@ package(dmangos.world):
             return sendTradeStatus(TradeStatus.targetTooFar);
         ArrivalAction action;
         action.tradeTarget = target;
-        if (me.melee.inCombat || me.taxi.flying || !me.actAtReplica(target, action))
+        if (melee.inCombat || taxi.flying || !me.actAtReplica(target, action))
             sendTradeStatus(TradeStatus.busy);
     }
 
@@ -549,7 +564,7 @@ package(dmangos.world):
                         return SpellCastResult.notTradeable;
                 }
         }
-        setTradeSpell(spell.id, castItemEntry ? me.itemUse.usingItemGuid : 0, castItemEntry);
+        setTradeSpell(spell.id, castItemEntry ? itemUse.usingItemGuid : 0, castItemEntry);
         return SpellCastResult.dontReport;
     }
 
@@ -580,10 +595,10 @@ package(dmangos.world):
             tradeSpellCompleting = true;
             scope (exit)
                 tradeSpellCompleting = false;
-            const result = me.spells.checks.checkCast(spell, targets, No.triggered, tradeSide.spellItemEntry, Yes.starting);
+            const result = spells.checks.checkCast(spell, targets, No.triggered, tradeSide.spellItemEntry, Yes.starting);
             if (result != SpellCastResult.ok)
             {
-                me.spells.deliverCastResult(spell.id, result, spell);
+                spells.deliverCastResult(spell.id, result, spell);
                 ready = false;
             }
         }
@@ -602,9 +617,9 @@ package(dmangos.world):
             tradeSpellCompleting = true;
             scope (exit)
                 tradeSpellCompleting = false;
-            me.itemUse.usingItemGuid = tradeSide.spellItem;
-            me.spells.castSpell(spell, tradeSpellTargets(partner), No.triggered, tradeSide.spellItemEntry);
-            me.itemUse.usingItemGuid = 0;
+            itemUse.usingItemGuid = tradeSide.spellItem;
+            spells.castSpell(spell, tradeSpellTargets(partner), No.triggered, tradeSide.spellItemEntry);
+            itemUse.usingItemGuid = 0;
         }
     }
 
@@ -614,7 +629,7 @@ package(dmangos.world):
     {
         import dmangos.world.spells.casting : TargetFlags;
 
-        auto owner = !(targets.mask & TargetFlags.tradeItem) ? me : tradePartner() is null ? null : tradePartner().me;
+        auto owner = !(targets.mask & TargetFlags.tradeItem) ? character : tradePartner() is null ? null : tradePartner().character;
         if (owner is null)
             return;
         owner.enchanting.enchantItem(targets.item, enchantment, temporary, durationSeconds, prismatic);
@@ -624,7 +639,7 @@ package(dmangos.world):
                 const log = enchantmentLog(owner.state.guid, me.state.guid,
                     item.entry, enchantment);
                 me.deliver(log);
-                if (owner !is me)
+                if (owner !is character)
                     owner.deliver(log);
             }
     }

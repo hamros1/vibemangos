@@ -433,6 +433,8 @@ float tbcHonorableKillPoints(uint killerLevel, uint victimLevel, uint groupSize,
 /// Honor on the player's side: a part of `Character`.
 final class Honor
 {
+    import dmangos.world.combat.combathandlers : Melee;
+    import dmangos.world.character.roles : peer, PlayerSelf;
     import dmangos.protocol.packet : ClientGuid;
     import dmangos.protocol.opcodes : Opcode;
     import dmangos.world.character : Character, PlayerDirectory;
@@ -441,7 +443,13 @@ final class Honor
     import dmangos.world.session : Handles, WorldState;
     import dmangos.bytes;
 
-    private Character me;
+    private PlayerSelf me;
+    private Character character; // the whole player, for what takes it
+    // The player's other parts it calls (`handPeers`).
+    @peer private
+    {
+        Melee melee;
+    }
 
     // What it uses of the world, handed at construction.
     private WorldEnvironment env;
@@ -454,6 +462,7 @@ final class Honor
     this(Character me, WorldEnvironment env, Groups groups, PlayerDirectory players)
     {
         this.me = me;
+        this.character = me;
         this.env = env;
         this.groups = groups;
         this.players = players;
@@ -660,9 +669,9 @@ final class Honor
      * Honor for a player killed: unless it is an Honorless Target, of this side, or grey
      * to this player, honor by the formula, shared among `groupSize`.
      */
-    package(dmangos.world) void rewardForPlayer(typeof(me) victim, uint groupSize)
+    package(dmangos.world) void rewardForPlayer(typeof(character) victim, uint groupSize)
     {
-        if (victim is null || victim is me || victim.state is null)
+        if (victim is null || victim is character || victim.state is null)
             return;
         rewardForPlayer(victim.honor.describeHonorVictim(), groupSize);
     }
@@ -723,7 +732,7 @@ final class Honor
             return;
         const flagged = victim.values.hasAnyFlag!UNIT_FIELD_FLAGS(UnitFlags.pvp);
         const gray = isGray(me.state.level, victim.values.level);
-        if (victim.template_.civilian && flagged && gray && isEnemy(victim.ai.relatingOf(), me.melee.relatingNow(), env.clientData))
+        if (victim.template_.civilian && flagged && gray && isEnemy(victim.ai.relatingOf(), melee.relatingNow(), env.clientData))
             addPoints(dishonorableKillPoints(me.state.level), HonorType.dishonorable, 3,
                 victim.template_.entry, victim.guid, 0);
         else if (victim.template_.racialLeader)
@@ -734,9 +743,9 @@ final class Honor
      * This player (or its pet) killed `victim`: honor to the living
      * members of its group near the kill, each a share; or all of it, alone.
      */
-    package(dmangos.world) void playerKilledByMe(typeof(me) victim, bool worthNone = false)
+    package(dmangos.world) void playerKilledByMe(typeof(character) victim, bool worthNone = false)
     {
-        if (victim is null || victim is me || victim.state is null)
+        if (victim is null || victim is character || victim.state is null)
             return;
         auto described = victim.honor.describeHonorVictim();
         described.honorless |= worthNone; // (2.4.3: dead 50 times in its battleground)
@@ -758,7 +767,7 @@ final class Honor
         auto group = groups.of(me.state.guid);
         if (group is null)
             return rewardForPlayer(victim, 1);
-        typeof(me)[] near;
+        typeof(character)[] near;
         const v = victim.position;
         foreach (ref slot; group.members)
             if (auto member = players.onlinePlayer(slot.guid))
@@ -767,7 +776,7 @@ final class Honor
                 {
                     const p = member.state.position;
                     if (p.distanceSq(v) <= groupXpDistance ^^ 2
-                        && (member.state.deathState == DeathState.alive || member is me))
+                        && (member.state.deathState == DeathState.alive || member is character))
                         near ~= member;
                 }
         foreach (member; near)
@@ -841,7 +850,7 @@ final class Honor
     {
         import std.format : format;
 
-        auto plr = me.selectedCharacter(Yes.showError);
+        auto plr = character.selectedCharacter(Yes.showError);
         if (plr is null)
             return true;
         me.blueSystemMessage(format!"Adding %u honor to player %s."(amount, plr.state.name));
@@ -855,7 +864,7 @@ final class Honor
     {
         import std.format : format;
 
-        auto plr = me.selectedCharacter(Yes.showError);
+        auto plr = character.selectedCharacter(Yes.showError);
         if (plr is null)
             return true;
         me.blueSystemMessage(format!"Adding %u kills to player %s."(amount, plr.state.name));
@@ -901,13 +910,13 @@ final class Honor
     {
         import dmangos.world.combat.relations : canAttack;
 
-        auto other = request.guid == me.state.guid ? me : players.onlinePlayer(request.guid);
+        auto other = request.guid == me.state.guid ? character : players.onlinePlayer(request.guid);
         if (other is null || other.state is null || other.map !is me.map)
             return;
         const p = me.state.position, q = other.state.position;
         if (p.distanceSq2d(q) > 28.0f ^^ 2)
             return;
-        if (other !is me && canAttack(me.melee.relatingNow(), other.melee.relatingNow(), env.clientData))
+        if (other !is character && canAttack(melee.relatingNow(), other.melee.relatingNow(), env.clientData))
             return;
         me.deliver(inspectHonorStats(request.guid, other.state.values,
             cast(ubyte) rankInfo(cast(ubyte) other.honor.honorStored.highestRank).visualRank));

@@ -244,10 +244,19 @@ unittest
 /// See the module documentation.
 final class MoveOrders
 {
+    import dmangos.world.session.movementhandlers : PlayerMovement;
+    import dmangos.world.character.environment : Surroundings;
+    import dmangos.world.character.roles : peer, PlayerSelf;
     import dmangos.world.character : Character;
     import dmangos.world.session : Handles, WorldState;
 
-    private Character me;
+    private PlayerSelf me;
+    // The player's other parts it calls (`handPeers`).
+    @peer private
+    {
+        PlayerMovement movement;
+        Surroundings surroundings;
+    }
 
     package(dmangos.world) uint counter; /// the number of the next movement order (its client acknowledges each, `MSG_MOVE_TELEPORT_ACK` among them)
     package(dmangos.world) SpellPullMotion spellPull; /// a spell's pull under way
@@ -297,7 +306,7 @@ final class MoveOrders
         me.state.speeds[type] = speed;
         ++pendingSpeedAcks[type];
         me.deliver(forceSpeedChange(type, me.state.guid, counter++, speed));
-        me.movement.resetMovementCheck();
+        movement.resetMovementCheck();
     }
 
     /// A ghost's run and swim speed factors, from its aura's spell (`dmangos.world.character.death`: `ghostSpeeds`).
@@ -351,7 +360,7 @@ final class MoveOrders
             featherFalling = feather;
             sendCountedOrder(feather ? MoveOrder.featherFall : MoveOrder.normalFall);
             if (!feather)
-                me.surroundings.startFallAt(me.state.position.z);
+                surroundings.startFallAt(me.state.position.z);
         }
         const hover = me.state.auras.has(AuraType.hover);
         if (hover != hovering)
@@ -383,12 +392,12 @@ final class MoveOrders
     {
         const type = moveTypeOfAck(opcode);
         const ack = &answer.ack;
-        if (ack.guid != me.state.guid || !me.movement.takeMovement(ack.movement, opcode))
+        if (ack.guid != me.state.guid || !movement.takeMovement(ack.movement, opcode))
             return;
         ByteWriter speed;
         speed.put(answer.speed);
-        me.movement.relayMovement(speedRelayOpcode(type), ack.movement, speed.data);
-        me.movement.movedOn(ack.movement, opcode);
+        movement.relayMovement(speedRelayOpcode(type), ack.movement, speed.data);
+        movement.movedOn(ack.movement, opcode);
         if (me.state is null)
             return;
         if (pendingSpeedAcks[type] > 0 && --pendingSpeedAcks[type] > 0)
@@ -406,17 +415,17 @@ final class MoveOrders
         // Only a change: freed while not rooted, or rooted while already, is nothing to show.
         if (ack.guid != me.state.guid || me.state.movement.has(MovementFlags.root) != unroot)
             return;
-        if (!me.movement.takeMovement(ack.movement, opcode))
+        if (!movement.takeMovement(ack.movement, opcode))
             return;
-        me.movement.relayMovement(rootRelayOpcode(!unroot), ack.movement);
-        me.movement.movedOn(ack.movement, opcode);
+        movement.relayMovement(rootRelayOpcode(!unroot), ack.movement);
+        movement.movedOn(ack.movement, opcode);
     }
 
     /// Thrown (CMaNGOS `HandleMoveKnockBackAck`): those who see the player see it fly, its launch after the move.
     @Handles(Opcode.CMSG_MOVE_KNOCK_BACK_ACK, WorldState.inWorld)
     void handleMoveKnockBackAck(const ClientMoveAck ack)
     {
-        if (ack.guid != me.state.guid || !me.movement.takeMovement(ack.movement, Opcode.CMSG_MOVE_KNOCK_BACK_ACK))
+        if (ack.guid != me.state.guid || !movement.takeMovement(ack.movement, Opcode.CMSG_MOVE_KNOCK_BACK_ACK))
             return;
         if (spellPull.speed > 0 && ack.counter == spellPull.order)
             spellPull.acknowledged = true;
@@ -426,8 +435,8 @@ final class MoveOrders
         launch.put(m.jumpSin);
         launch.put(m.jumpXySpeed);
         launch.put(m.jumpVelocity);
-        me.movement.relayMovement(knockBackRelay, ack.movement, launch.data);
-        me.movement.movedOn(ack.movement, Opcode.CMSG_MOVE_KNOCK_BACK_ACK);
+        movement.relayMovement(knockBackRelay, ack.movement, launch.data);
+        movement.movedOn(ack.movement, Opcode.CMSG_MOVE_KNOCK_BACK_ACK);
     }
 
     /// Water walking, slow fall or hover on or off (CMaNGOS `HandleMoveFlagChangeOpcode`): shown with the move.
@@ -436,10 +445,10 @@ final class MoveOrders
     void handleMoveFlagAck(const ClientMoveFlagAck answer, Opcode opcode)
     {
         const ack = &answer.ack;
-        if (ack.guid != me.state.guid || !me.movement.takeMovement(ack.movement, opcode))
+        if (ack.guid != me.state.guid || !movement.takeMovement(ack.movement, opcode))
             return;
-        me.movement.relayMovement(moveFlagRelay(opcode), ack.movement);
-        me.movement.movedOn(ack.movement, opcode);
+        movement.relayMovement(moveFlagRelay(opcode), ack.movement);
+        movement.movedOn(ack.movement, opcode);
     }
 }
 

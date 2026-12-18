@@ -19,6 +19,11 @@ import dmangos.protocol.experience : killXpGain;
 /// See the module documentation.
 final class Explorer
 {
+    import dmangos.world.instances.battlefield : Battlefield;
+    import dmangos.world.gm.actions : GmActions;
+    import dmangos.world.combat.pvp : PvP;
+    import dmangos.world.character.environment : Surroundings;
+    import dmangos.world.character.roles : peer, PlayerSelf;
     import dmangos.world.character : Character;
     import dmangos.world.core.context : WorldContext;
     import dmangos.world.social.group : Groups;
@@ -29,7 +34,16 @@ final class Explorer
 
     import dmangos.world.core.worldenvironment : WorldEnvironment;
 
-    private Character me;
+    private PlayerSelf me;
+    private Character character; // the whole player, for what takes it
+    // The player's other parts it calls (`handPeers`).
+    @peer private
+    {
+        Battlefield battlefield;
+        GmActions gmActions;
+        PvP pvp;
+        Surroundings surroundings;
+    }
 
     private WorldEnvironment env;
 
@@ -51,6 +65,7 @@ final class Explorer
     {
         this.areaSpells = areaSpells;
         this.me = me;
+        this.character = me;
         this.env = env;
         this.context = context;
         this.groups = groups;
@@ -144,7 +159,7 @@ package(dmangos.world):
         {
             lastPositionCheck = now;
             checkAreaExplore();
-            me.surroundings.updateEnvironment(); // water, lava (`dmangos.world.character.environment`)
+            surroundings.updateEnvironment(); // water, lava (`dmangos.world.character.environment`)
         }
     }
 
@@ -164,7 +179,7 @@ package(dmangos.world):
     void joinServicesChannel()
     {
         if (env.settings.classicChanges.servicesChannel)
-            context.channelCommand(me, ChannelOp.join, servicesChannelName);
+            context.channelCommand(character, ChannelOp.join, servicesChannelName);
     }
 
     /**
@@ -181,17 +196,17 @@ package(dmangos.world):
             me.state.data.zone = zone;
             static if (isWotlk)
                 contacts.tellFriends(FriendsResult.areaChanged);
-            me.battlefield.sendInitWorldStates(zone);
+            battlefield.sendInitWorldStates(zone);
             me.deliver(context.weather.packetFor(zone)); // the zone's weather
             if (const zoneName = env.clientData.areaName(zone))
-                context.channelCommand(me, ChannelOp.zoneChanged, null, zoneName);
+                context.channelCommand(character, ChannelOp.zoneChanged, null, zoneName);
         }
         zoneTimer.reset();
         const sameArea = area == me.state.area;
         updateArea(area);
         if (sameArea)
             updateAreaSpells(); // (a zone's rules: updateArea runs them only for a new area)
-        me.pvp.pvpZoneChanged(zone);
+        pvp.pvpZoneChanged(zone);
 
         // A capital rests; leaving it (not an inn: its trigger ends that) does not.
         const now = env.unixTime;
@@ -211,10 +226,10 @@ package(dmangos.world):
         const changed = area != me.state.area;
         me.state.area = area;
         if (changed)
-            me.pvp.pvpAreaChanged(area);
+            pvp.pvpAreaChanged(area);
         if (changed)
             if (auto group = groups.of(me.state.guid))
-                group.updatePlayerOutOfRange(me, GroupUpdate.zone);
+                group.updatePlayerOutOfRange(character, GroupUpdate.zone);
         if (changed)
             updateAreaSpells();
     }
@@ -325,7 +340,7 @@ package(dmangos.world):
         while (total >= next && level < maxLevel)
         {
             total -= next;
-            me.gmActions.applyLevel(level + 1); // a level gained
+            gmActions.applyLevel(level + 1); // a level gained
             level = me.state.level;
             next = me.state.values[PLAYER_NEXT_LEVEL_XP];
         }

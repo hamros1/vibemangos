@@ -1,0 +1,52 @@
+# The other parts of the player each part calls (`@peer`): only ever lowered. `module N members | wiring members` (tools/harness/deps.py)
+world/character/death.d 14 auras battlefield durability explorer gmActions melee moveOrders npcs pets quests spells trading travel zonePvp
+world/character/enchanting.d 2 objects spellbook
+world/character/environment.d 8 auras battlefield death effects gmSession pets spells taxi
+world/character/exploration.d 4 battlefield gmActions pvp surroundings
+world/character/homebind.d 1 travel
+world/character/itemhandlers.d 3 npcs reputations spells
+world/character/loothandlers.d 8 auras bags explorer npcs pets quests reputations trading
+world/character/mounting.d 2 auras pets
+world/character/moveorders.d 2 movement surroundings
+world/character/professions.d 5 enchanting looting objects spellbook trading
+world/character/questhandlers.d 10 bags battlefield explorer gmActions homebind npcs objects reputations spells trading
+world/character/reputationhandlers.d 3 honor melee quests
+world/character/talenthandlers.d 5 auras classRules npcs spellbook spells
+world/character/taxihandlers.d 9 auras melee npcs pets pvp reputations spells trading travel
+world/character/teleport.d 15 auras battlefield gmSession homebind honor mounting moveOrders movement npcs pets pvp quests scriptHooks surroundings zonePvp
+world/combat/combathandlers.d 14 auras battlefield classRules crowdControl death dueling effects gmSession looting mounting pets pvp reputations spells
+world/combat/duelhandlers.d 2 auras melee
+world/combat/honor.d 1 melee
+world/combat/pvp.d 6 auras battlefield dueling guardians pets spells
+world/creatures/guardians.d 2 pets spells
+world/creatures/npchandlers.d 12 auctioneer auras battlefield guild objects pets quests reputations spellbook talents taxi zonePvp
+world/creatures/petauras.d 2 auras pets
+world/creatures/pethandlers.d 14 auras bags classRules effects enchanting guardians melee npcs petAuras rituals spellbook spells surroundings taxi
+world/events/zonepvp.d 5 battlefield honor pvp quests reputations
+world/gm/actions.d 5 bags gmSession moveOrders movement pets
+world/gm/commands.d 1 honor
+world/gm/targets.d 3 death gmActions travel
+world/instances/battlefield.d 12 auras bags death grouping honor npcs pvp quests reputations spells travel zonePvp
+world/session/movementhandlers.d 9 auras crowdControl explorer moveOrders pets spells surroundings taxi travel
+world/session/queryhandlers.d 2 bags melee
+world/session/scripthost.d 6 classRules death gmActions npcs spellbook spells
+world/social/auctionhandlers.d 2 npcs trading
+world/social/calendarhandlers.d 1 grouping
+world/social/chathandlers.d 7 auras battlefield commands gmSession grouping guild travel
+world/social/guildhandlers.d 2 npcs trading
+world/social/mailhandlers.d 1 trading
+world/social/tradehandlers.d 4 itemUse melee spells taxi
+world/spells/aurahandlers.d 19 battlefield classRules crowdControl death dueling effects gmActions melee mounting moveOrders petAuras pets physicalClasses procs reputations scriptHooks spells surroundings talents
+world/spells/autorepeat.d 1 melee
+world/spells/channel.d 5 auras melee pets quests rituals
+world/spells/checks.d 9 classRules gmSession itemUse melee objects pets professions scriptHooks trading
+world/spells/classspells.d 10 auras death effects melee petAuras pets physicalClasses scriptHooks spells travel
+world/spells/combopoints.d 1 auras
+world/spells/cooldowns.d 2 gmSession itemUse
+world/spells/crowdcontrol.d 4 auras melee movement spells
+world/spells/effecthandlers.d 9 auras death melee movement pets pvp spells taxi travel
+world/spells/fishing.d 4 npcs objects pets quests
+world/spells/physicalclasses.d 3 auras classRules spells
+world/spells/procs.d 5 auras classRules effects scriptHooks spells
+world/spells/spellhandlers.d 26 auras bags classRules crowdControl death dueling durability effects gmSession itemUse looting melee mounting npcs objects petAuras pets physicalClasses pvp quests rituals scriptHooks spells taxi trading travel
+world/spells/targeting.d 3 dueling melee scriptHooks

@@ -446,6 +446,15 @@ unittest
 /// See the module documentation.
 final class Surroundings
 {
+    import dmangos.world.spells.aurahandlers : PlayerAuras;
+    import dmangos.world.instances.battlefield : Battlefield;
+    import dmangos.world.character.death : Death;
+    import dmangos.world.spells.effecthandlers : SpellEffects;
+    import dmangos.world.gm.gmsession : GmSession;
+    import dmangos.world.creatures.pethandlers : Pets;
+    import dmangos.world.spells.spellhandlers : Spells;
+    import dmangos.world.character.taxihandlers : Taxi;
+    import dmangos.world.character.roles : peer, PlayerSelf;
     import dmangos.world.character : Character;
     import dmangos.world.core.context : WorldContext;
     import dmangos.world.objects.ships : Ships;
@@ -454,7 +463,20 @@ final class Surroundings
 
     import dmangos.world.core.worldenvironment : WorldEnvironment;
 
-    private Character me;
+    private PlayerSelf me;
+    private Character character; // the whole player, for what takes it
+    // The player's other parts it calls (`handPeers`).
+    @peer private
+    {
+        PlayerAuras auras;
+        Battlefield battlefield;
+        Death death;
+        SpellEffects effects;
+        GmSession gmSession;
+        Pets pets;
+        Spells spells;
+        Taxi taxi;
+    }
 
     private WorldEnvironment env;
 
@@ -467,6 +489,7 @@ final class Surroundings
     this(Character me, WorldEnvironment env, WorldContext context, Ships fleet, Groups groups)
     {
         this.me = me;
+        this.character = me;
         this.env = env;
         this.context = context;
         this.fleet = fleet;
@@ -576,7 +599,7 @@ final class Surroundings
     /// Game masters with their tag on (CMaNGOS `IsGameMaster`) and `.cheat god` take no environmental damage.
     private bool spared()
     {
-        return me.state.gmTagOn || me.gmSession.godModeCheat;
+        return me.state.gmTagOn || gmSession.godModeCheat;
     }
 
     /// How tall the player is, for how deep it is in water: its own model's (not a mount's or a form's).
@@ -620,7 +643,7 @@ final class Surroundings
         if (status == LiquidStatus.underWater || status == LiquidStatus.inWater)
         {
             if (me.state.auras.find(spell) is null)
-                me.spells.castTriggeredAt(spell, me.state.guid);
+                spells.castTriggeredAt(spell, me.state.guid);
         }
         else
             removeLiquidAura(spell);
@@ -629,7 +652,7 @@ final class Surroundings
     private void removeLiquidAura(uint spell)
     {
         if (auto aura = me.state.auras.find(spell))
-            me.auras.removeAura(aura);
+            auras.removeAura(aura);
     }
 
     /// One `SetEnvironmentFlags`: the flags, and what follows from each.
@@ -643,7 +666,7 @@ final class Surroundings
             return;
         // Entering water deep enough to swim ends what cannot be done there (a mount); leaving it, the reverse.
         if (change.flags & E.highLiquid)
-            me.auras.interrupt(change.apply ? underwaterCancels : abovewaterCancels);
+            auras.interrupt(change.apply ? underwaterCancels : abovewaterCancels);
         if (change.flags & E.highSea)
             mirrorTimers[MirrorTimerType.fatigue].setScale(change.apply ? -1 : 10);
         if (change.flags & E.underwater)
@@ -684,11 +707,11 @@ final class Surroundings
         final switch (type)
         {
         case MirrorTimerType.fatigue:
-            return (environment & E.highSea) && !me.taxi.flying && !me.state.movement.has(MovementFlags.onTransport);
+            return (environment & E.highSea) && !taxi.flying && !me.state.movement.has(MovementFlags.onTransport);
         case MirrorTimerType.breath:
             return (environment & E.underwater) && breathingInterval;
         case MirrorTimerType.feignDeath:
-            return me.effects.feigningDeath && me.state.deathState == DeathState.alive;
+            return effects.feigningDeath && me.state.deathState == DeathState.alive;
         case MirrorTimerType.environmental:
             const liquid = env.clientData.liquidTypes.lookup(lastLiquid);
             return (environment & E.liquidHazard) && !(liquid !is null && liquid.spellId);
@@ -758,11 +781,11 @@ final class Surroundings
         }
         if (me.state is null)
             return;
-        if (me.connection.gatewayHome.node && (changed || pulsed
+        if (me.gatewayHome.node && (changed || pulsed
             || (env.now() >= nextEnvironmentCheckpoint && activeEnvironmentTimers())))
         {
             nextEnvironmentCheckpoint = env.now() + 1.seconds;
-            me.pets.checkpointSummons((changed || pulsed) ? Yes.immediate : No.immediate, 0, Yes.savePosition);
+            pets.checkpointSummons((changed || pulsed) ? Yes.immediate : No.immediate, 0, Yes.savePosition);
         }
         sendMirrorTimers();
     }
@@ -798,7 +821,7 @@ final class Surroundings
                 environmentalDamage(EnvironmentalDamage.exhausted,
                     suffocationDamage(maxHealth, uniform(0, level, me.map.random)));
             else if (me.state.deathState == DeathState.ghost)
-                me.death.repopAtGraveyard();
+                death.repopAtGraveyard();
             break;
         case MirrorTimerType.breath:
             environmentalDamage(EnvironmentalDamage.drowning, suffocationDamage(maxHealth, uniform(0, level, me.map.random)));
@@ -877,9 +900,9 @@ final class Surroundings
                 uniform!"[]"(1, 10_000, me.map.random));
             resisted = cast(int)(damage * share);
             damage = resisted >= cast(int) damage ? 0 : cast(uint)(damage - resisted);
-            absorbed = me.auras.absorbIncoming(school, damage);
+            absorbed = auras.absorbIncoming(school, damage);
         }
-        me.map.sendToWatchers(me, environmentalDamageLog(me.state.guid, type, damage, absorbed, resisted), Yes.includeSelf);
+        me.map.sendToWatchers(character, environmentalDamageLog(me.state.guid, type, damage, absorbed, resisted), Yes.includeSelf);
         if (me.state.values.getByte!UNIT_FIELD_BYTES_1(0) != 0) // any damage but a tick stands one up
         {
             me.state.values.setByte!UNIT_FIELD_BYTES_1(0, 0);
@@ -895,15 +918,15 @@ final class Surroundings
         me.state.values.setHealth(died ? 0 : health - damage);
         me.flushPlayerChanges();
         if (auto group = groups.of(me.state.guid))
-            group.updatePlayerOutOfRange(me, GroupUpdate.currentHealth);
+            group.updatePlayerOutOfRange(character, GroupUpdate.currentHealth);
         if (died)
         {
-            if (auto copy = me.battlefield.current())
+            if (auto copy = battlefield.current())
                 copy.playerKilled(victim: me.state.guid, killer: 0);
             // Dying costs a tenth of what it wears but killed by a player or by itself (WoWWiki "Death", 2006-07: the
             // exceptions PvP and "self-inflicted death"; a ghost dying of fatigue loses it too): drowning, fatigue and
             // lava cost it as a fall does (docs/FORMULAS.md "Durability"). Not a fall through the world.
-            me.death.playerDied(type != EnvironmentalDamage.fallToVoid ? Yes.byCreature : No.byCreature);
+            death.playerDied(type != EnvironmentalDamage.fallToVoid ? Yes.byCreature : No.byCreature);
         }
         return damage;
     }
@@ -915,7 +938,7 @@ final class Surroundings
         if (fallingAtCheckpoint)
         {
             fallingAtCheckpoint = false;
-            me.pets.checkpointSummons(Yes.immediate);
+            pets.checkpointSummons(Yes.immediate);
         }
     }
 
@@ -925,7 +948,7 @@ final class Surroundings
      */
     package(dmangos.world) void landed(const MovementInfo movement)
     {
-        if (me.taxi.flying || me.state.deathState != DeathState.alive || spared
+        if (taxi.flying || me.state.deathState != DeathState.alive || spared
             || me.state.movement.has(MovementFlags.onTransport) || me.state.auras.has(AuraType.hover)
             || me.state.auras.has(AuraType.featherFall) || immuneToSchools(1))
             return;
@@ -947,7 +970,7 @@ final class Surroundings
             return;
         const landed = opcode == Opcode.MSG_MOVE_FALL_LAND;
         fallStart.moved(movement, landed);
-        if (!me.connection.gatewayHome.node)
+        if (!me.gatewayHome.node)
             return;
         const falling = !landed && (movement.has(MovementFlags.jumping) || movement.has(MovementFlags.fallingFar));
         const changed = fallingAtCheckpoint != falling;
@@ -956,7 +979,7 @@ final class Surroundings
         if (changed || (falling && now >= nextFallCheckpoint))
         {
             nextFallCheckpoint = now + 1.seconds;
-            me.pets.checkpointSummons(Yes.immediate);
+            pets.checkpointSummons(Yes.immediate);
         }
     }
 
@@ -969,8 +992,8 @@ final class Surroundings
         if (me.state.deathState == DeathState.alive)
             environmentalDamage(EnvironmentalDamage.fallToVoid, me.state.values.maxHealth);
         if (me.state.deathState == DeathState.corpse)
-            me.death.buildPlayerRepop();
-        me.death.repopAtGraveyard(); // a game master spared too, as in CMaNGOS
+            death.buildPlayerRepop();
+        death.repopAtGraveyard(); // a game master spared too, as in CMaNGOS
     }
 }
 

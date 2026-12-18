@@ -36,12 +36,22 @@ import dmangos.world.social.postoffice : PostOffice;
 /// See the module documentation.
 final class Auctioneer
 {
+    import dmangos.world.creatures.npchandlers : NpcServices;
+    import dmangos.world.social.tradehandlers : Trading;
+    import dmangos.world.character.roles : peer, PlayerSelf;
     import dmangos.world.character : Character;
     import dmangos.world.session : Handles, WorldState;
 
     import dmangos.world.core.worldenvironment : WorldEnvironment;
 
-    private Character me;
+    private PlayerSelf me;
+    private Character character; // the whole player, for what takes it
+    // The player's other parts it calls (`handPeers`).
+    @peer private
+    {
+        NpcServices npcs;
+        Trading trading;
+    }
 
     private WorldEnvironment env;
 
@@ -57,6 +67,7 @@ final class Auctioneer
         void delegate() settlementUncertain)
     {
         this.me = me;
+        this.character = me;
         this.env = env;
         this.postOffice = postOffice;
         this.directory = directory;
@@ -78,7 +89,7 @@ final class Auctioneer
     /// The house of an auctioneer near; null if none.
     const(AuctionHouseEntry)* auctionHouseOf(ulong auctioneer)
     {
-        auto npc = me.npcs.interactable(auctioneer, NpcFlag.auctioneer);
+        auto npc = npcs.interactable(auctioneer, NpcFlag.auctioneer);
         if (npc is null)
             return null;
         const factionTemplate = npc.npcValues.factionTemplate;
@@ -145,8 +156,8 @@ final class Auctioneer
             return;
         if (request.bid > maxMoney || request.buyout > maxMoney)
             return sendAuctionResult(0, AuctionAction.started, AuctionError.database);
-        auto item = me.trading.itemByGuid(request.itemGuid);
-        if (item is null || !me.trading.canBeTraded(item))
+        auto item = trading.itemByGuid(request.itemGuid);
+        if (item is null || !trading.canBeTraded(item))
             return sendAuctionResult(0, AuctionAction.started, AuctionError.inventory, InventoryResult.itemNotFound);
         const proto = item.entry in env.worldData.items;
         if (proto is null || (proto.flags & itemFlagConjured) || item.values[ITEM_FIELD_DURATION])
@@ -189,7 +200,7 @@ final class Auctioneer
         else static if (isWotlk)
             foreach (ref stack; request.stacks)
             {
-                auto remaining = me.trading.itemByGuid(stack.itemGuid).record;
+                auto remaining = trading.itemByGuid(stack.itemGuid).record;
                 remaining.count -= stack.count;
                 changes ~= ItemChange(remaining.count ? ItemState.changed : ItemState.removed, remaining);
             }
@@ -219,7 +230,7 @@ final class Auctioneer
             foreach (ref stack; request.stacks)
             {
                 uint count = stack.count;
-                inventory.destroyCount(me.trading.itemByGuid(stack.itemGuid), count);
+                inventory.destroyCount(trading.itemByGuid(stack.itemGuid), count);
             }
         me.flushInventory(InventorySave(AlreadySaved()));
         sendAuctionResult(a.id, AuctionAction.started, AuctionError.ok);
@@ -236,8 +247,8 @@ final class Auctioneer
             uint total;
             foreach (k, ref stack; request.stacks)
             {
-                auto item = me.trading.itemByGuid(stack.itemGuid);
-                if (item is null || item.entry != entry || !me.trading.canBeTraded(item) || !stack.count
+                auto item = trading.itemByGuid(stack.itemGuid);
+                if (item is null || item.entry != entry || !trading.canBeTraded(item) || !stack.count
                         || stack.count > item.count)
                     return 0;
                 foreach (ref other; request.stacks[0 .. k])
@@ -469,7 +480,7 @@ final class Auctioneer
                 continue;
             if ((levelMin && proto.requiredLevel < levelMin) || (levelMax && proto.requiredLevel > levelMax))
                 continue;
-            if (usable && (!me.canUseItem(a.itemEntry) || knowsRecipe(*proto)))
+            if (usable && (!character.canUseItem(a.itemEntry) || knowsRecipe(*proto)))
                 continue;
             if (name.length && !proto.details.name.toLower.canFind(name))
                 continue;

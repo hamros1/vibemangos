@@ -51,12 +51,15 @@ import dmangos.protocol.updatefields : ITEM_FIELD_DURABILITY, maxBagSize;
 /// A player's wear: see the module documentation.
 final class Durability
 {
-    private Character me;
+    import dmangos.world.character.roles : PlayerPresence;
+    private PlayerPresence me;
+    private Character character; // the whole player, for what takes it
 
     ///
     this(Character me)
     {
         this.me = me;
+        this.character = me;
     }
 
     /// `item` loses `points` (negative: mended); broken or mended, a worn item's stats follow.
@@ -132,7 +135,7 @@ final class Durability
         void log(int entry)
         {
             if (!percent)
-                me.map.sendToWatchers(me, executeLog(caster, spell.id,
+                me.map.sendToWatchers(character, executeLog(caster, spell.id,
                     cast(uint) spell.effect[i], executeTarget(me.state.guid, entry, value)), Yes.includeSelf);
         }
 

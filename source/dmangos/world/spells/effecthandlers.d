@@ -85,6 +85,16 @@ unittest
 /// See the module documentation.
 final class SpellEffects
 {
+    import dmangos.world.spells.aurahandlers : PlayerAuras;
+    import dmangos.world.character.death : Death;
+    import dmangos.world.combat.combathandlers : Melee;
+    import dmangos.world.session.movementhandlers : PlayerMovement;
+    import dmangos.world.creatures.pethandlers : Pets;
+    import dmangos.world.combat.pvp : PvP;
+    import dmangos.world.spells.spellhandlers : Spells;
+    import dmangos.world.character.taxihandlers : Taxi;
+    import dmangos.world.character.teleport : Travel;
+    import dmangos.world.character.roles : peer, PlayerSelf;
     import dmangos.world.character : Character, PlayerDirectory;
     import dmangos.world.core.idsource : IdSource;
     import dmangos.world.core.worldenvironment : WorldEnvironment;
@@ -92,7 +102,21 @@ final class SpellEffects
     import dmangos.world.session : Handles, WorldState;
     import dmangos.bytes;
 
-    private Character me;
+    private PlayerSelf me;
+    private Character character; // the whole player, for what takes it
+    // The player's other parts it calls (`handPeers`).
+    @peer private
+    {
+        PlayerAuras auras;
+        Death death;
+        Melee melee;
+        PlayerMovement movement;
+        Pets pets;
+        PvP pvp;
+        Spells spells;
+        Taxi taxi;
+        Travel travel;
+    }
 
     // What it uses of the world, handed at construction.
     private WorldEnvironment env;
@@ -104,6 +128,7 @@ final class SpellEffects
     this(Character me, WorldEnvironment env, Ships fleet, IdSource ids, PlayerDirectory players)
     {
         this.me = me;
+        this.character = me;
         this.env = env;
         this.fleet = fleet;
         this.ids = ids;
@@ -171,15 +196,15 @@ final class SpellEffects
         import dmangos.world.spells.caster : Caster;
         static import dmangos.world.spells.damage;
 
-        auto caster = Caster.of(me);
+        auto caster = Caster.of(character);
         dmangos.world.spells.damage.logExecute(caster, spell, i, targetData);
     }
 
     /// The player `guid` on this map: this one, or another online here; null if neither.
-    private typeof(me) playerHere(ulong guid)
+    private typeof(character) playerHere(ulong guid)
     {
         if (guid == me.state.guid)
-            return me;
+            return character;
         auto other = players.onlinePlayer(guid);
         return other !is null && other.state !is null && other.map is me.map ? other : null;
     }
@@ -227,17 +252,17 @@ final class SpellEffects
      */
     package(dmangos.world) void leaveAllFights()
     {
-        me.melee.stop(No.clientInitiated);
-        foreach (guid; me.melee.threatenedBy.keys)
+        melee.stop(No.clientInitiated);
+        foreach (guid; melee.threatenedBy.keys)
             if (auto creature = livingCreature(guid))
                 creature.ai.forget(me.state.guid);
-        me.melee.threatenedBy = null;
-        me.melee.combatUntil = env.now();
+        melee.threatenedBy = null;
+        melee.combatUntil = env.now();
         const flags = me.state.values.unitFlags;
         if (flags & UnitFlags.inCombat)
         {
             me.state.values.set!UNIT_FIELD_FLAGS(flags & ~UnitFlags.inCombat);
-            me.pvp.pvpLeftCombat();
+            pvp.pvpLeftCombat();
         }
         me.flushPlayerChanges();
     }
@@ -253,7 +278,7 @@ final class SpellEffects
         import dmangos.world.spells.casting : SpellCastResult;
 
         enum float reach = 100;
-        const mine = me.melee.relatingNow(); // the player's relating
+        const mine = melee.relatingNow(); // the player's relating
         foreach (creature; me.map.creaturesNear(me.state.position, reach))
             if (creature.alive && creature.ai !is null && creature.ai.castingAt(me.state.guid)
                     && canAttack(mine, creature.ai.relatingOf, env.clientData))
@@ -261,7 +286,7 @@ final class SpellEffects
         foreach (u; me.map.playersNear(me.state.position, reach))
         {
             auto other = u.session;
-            if (other is null || other is me || other.state is null || !canAttack(mine, other.melee.relatingNow(), env.clientData))
+            if (other is null || other is character || other.state is null || !canAttack(mine, other.melee.relatingNow(), env.clientData))
                 continue;
             if (other.spells.generic.active && other.spells.generic.targets.unit == me.state.guid)
                 other.spells.interruptCast(SpellCastResult.interrupted);
@@ -329,7 +354,7 @@ final class SpellEffects
         if (me.map is null) // loaded with the character: nobody fights it yet
             return cast(void)(feigningDeath = true);
         float resist = 0;
-        foreach (guid; me.melee.threatenedBy.keys)
+        foreach (guid; melee.threatenedBy.keys)
             if (auto creature = livingCreature(guid))
                 if (!creature.petOwner)
                 {
@@ -338,14 +363,14 @@ final class SpellEffects
                 }
         // Less by the spell's hit modifiers (Improved Feign Death: "Reduces the chance your Feign Death ability will
         // be resisted by $s1%")
-        resist -= me.spells.spellMod(SpellModOp.resistMissChance, aura.spell, 0.0f);
-        if (me.spells.generic.active)
-            me.spells.interruptCast(SpellCastResult.interrupted);
-        me.spells.autoRepeat.stop();
+        resist -= spells.spellMod(SpellModOp.resistMissChance, aura.spell, 0.0f);
+        if (spells.generic.active)
+            spells.interruptCast(SpellCastResult.interrupted);
+        spells.autoRepeat.stop();
         if (uniform01(me.map.random) * 100 < resist)
         {
             me.deliver(feignDeathResisted());
-            me.melee.stop(No.clientInitiated);
+            melee.stop(No.clientInitiated);
             return;
         }
         feigningDeath = true;
@@ -366,7 +391,7 @@ final class SpellEffects
             return;
         if (apply)
         {
-            foreach (guid; me.melee.threatenedBy.keys)
+            foreach (guid; melee.threatenedBy.keys)
                 if (auto creature = livingCreature(guid))
                 {
                     const had = creature.ai.threatOf(me.state.guid);
@@ -454,7 +479,7 @@ final class SpellEffects
         import dmangos.world.spells.caster : Caster;
         static import dmangos.world.spells.auraapplication;
 
-        auto caster = Caster.of(me);
+        auto caster = Caster.of(character);
         dmangos.world.spells.auraapplication.leechTick(caster, victim, aura, i, damage);
     }
 
@@ -464,7 +489,7 @@ final class SpellEffects
         import dmangos.world.spells.caster : Caster;
         static import dmangos.world.spells.auraapplication;
 
-        auto caster = Caster.of(me);
+        auto caster = Caster.of(character);
         dmangos.world.spells.auraapplication.manaLeechTick(caster, victim, aura, i, amount);
     }
 
@@ -505,7 +530,7 @@ final class SpellEffects
                 const school = aura.spell.casting.school;
                 // (2.4.3: by its damage modifiers, Improved Holy Shield's, and the percents of its school's damage)
                 const fighter = attacker.fighter;
-                const damage = !isTbc ? cast(uint) aura.amount[i] : me.spells.spellDamageFactors(cast(uint) me.spells
+                const damage = !isTbc ? cast(uint) aura.amount[i] : spells.spellDamageFactors(cast(uint) spells
                     .spellMod(SpellModOp.damage, aura.spell, aura.amount[i]), school, fighter.creatureType,
                     fighter.damageTaken, fighter.damageTakenFlat);
                 auto blow = Blow.spell(school);
@@ -520,7 +545,7 @@ final class SpellEffects
                 }
                 else
                 {
-                    me.auras.tellAround(attacker.combatGuid, nonMeleeDamageLog(
+                    auras.tellAround(attacker.combatGuid, nonMeleeDamageLog(
                         attacker.combatGuid, me.state.guid, aura.spell.id, damage, school, 0, 0, No.periodic, 0, No.crit));
                     dealDamage(me.unit, attacker, damage, blow);
                 }
@@ -530,7 +555,7 @@ final class SpellEffects
             }
         }
         foreach (aura; spent)
-            me.auras.removeAura(aura);
+            auras.removeAura(aura);
     }
 
     /**
@@ -556,7 +581,7 @@ final class SpellEffects
                 const take = damage < cast(uint) aura.amount[i] ? damage : cast(uint) aura.amount[i];
                 damage -= take;
                 split += take;
-                me.auras.tellAround(caster.state.guid, nonMeleeDamageLog(caster.state.guid,
+                auras.tellAround(caster.state.guid, nonMeleeDamageLog(caster.state.guid,
                     me.state.guid, aura.spell.id, take, school, 0, 0, No.periodic, 0, No.crit));
                 dealDamage(UnitRef.init, caster.unit, take, Blow.spell(school));
             }
@@ -603,14 +628,14 @@ final class SpellEffects
             const speed = spell.casting.speed > 0 ? spell.casting.speed : baseChargeSpeed;
             auto spline = MoveSpline(path, SplineFlags.runMode | SplineFlags.finalAngle, speed, nextSplineId(),
                 end.orientation);
-            me.map.sendToWatchers(me, monsterMove(me.state.guid, spline), Yes.includeSelf);
+            me.map.sendToWatchers(character, monsterMove(me.state.guid, spline), Yes.includeSelf);
         }
         arriveAt(end);
         if (victim.kind == UnitKind.creature)
-            me.melee.attack(victim.creature);
+            melee.attack(victim.creature);
         else if (auto other = playerHere(target))
-            if (canAttack(me.melee.relatingNow(), other.melee.relatingNow(), env.clientData))
-                me.melee.attackPlayer(other);
+            if (canAttack(melee.relatingNow(), other.melee.relatingNow(), env.clientData))
+                melee.attackPlayer(other);
     }
 
     /**
@@ -641,7 +666,7 @@ final class SpellEffects
                     if (totem.effect[j] >= SpellEffect.summonTotemSlot1 && totem.effect[j] <= SpellEffect.summonTotemSlot4)
                     {
                         totems ~= totem;
-                        mana += me.spells.costOf(*totem);
+                        mana += spells.costOf(*totem);
                         break;
                     }
         }
@@ -650,16 +675,16 @@ final class SpellEffects
             return;
         me.state.values.setPower(Power.mana, have - mana);
         foreach (totem; totems) // (as `ClassRules.castCustom` does)
-            me.spells.castSpell(totem, SpellTargets(TargetFlags.unit, me.state.guid), Yes.triggered, 0);
+            spells.castSpell(totem, SpellTargets(TargetFlags.unit, me.state.guid), Yes.triggered, 0);
     }
 
     /// The server moved the player to `at` on its map (a charge): there for the map, and for its movement check.
     private void arriveAt(Position at)
     {
         me.state.movement.position = at;
-        me.movement.checkpoint = at;
-        me.movement.checkpointTime = env.now();
-        me.map.relocated(me);
+        movement.checkpoint = at;
+        movement.checkpointTime = env.now();
+        me.map.relocated(character);
     }
 
     /**
@@ -672,8 +697,8 @@ final class SpellEffects
         import dmangos.world.spells.casting : radius;
         import dmangos.world.spells.landing : blinkEnd;
 
-        const distance = me.spells.spellMod(SpellModOp.radius, spell, radius(*spell, i, env.clientData));
-        me.travel.commandTeleport(me.state.mapId, blinkEnd(me.map, me.state.position, distance));
+        const distance = spells.spellMod(SpellModOp.radius, spell, radius(*spell, i, env.clientData));
+        travel.commandTeleport(me.state.mapId, blinkEnd(me.map, me.state.position, distance));
     }
 
     /**
@@ -685,14 +710,14 @@ final class SpellEffects
         import dmangos.world.character.player : DeathState;
 
         enum uint hearthstoneSpell = 8690, hearthstoneItem = 6948;
-        if (me.taxi.flying)
+        if (taxi.flying)
             return;
         if (me.state.deathState == DeathState.ghost)
-            return me.death.repopAtGraveyard();
-        if (me.spells.cooldowns.ready(hearthstoneSpell) && me.state.inventory.count(hearthstoneItem) > 0)
+            return death.repopAtGraveyard();
+        if (spells.cooldowns.ready(hearthstoneSpell) && me.state.inventory.count(hearthstoneItem) > 0)
             if (const hearth = env.worldData.spells.spell(hearthstoneSpell))
             {
-                me.spells.castSpell(hearth, SpellTargets(TargetFlags.self, me.state.guid), Yes.triggered, 0);
+                spells.castSpell(hearth, SpellTargets(TargetFlags.self, me.state.guid), Yes.triggered, 0);
                 return;
             }
         auto at = me.state.position;
@@ -703,7 +728,7 @@ final class SpellEffects
 
         if (ground > invalidHeight)
             at.z = ground;
-        me.travel.commandTeleport(me.state.mapId, at);
+        travel.commandTeleport(me.state.mapId, at);
     }
 
     // -----------------------------------------------------------------------
@@ -721,7 +746,7 @@ final class SpellEffects
     /// The effect's multiplier (`EffectMultipleValue`) as the caster's talents make it (`SPELLMOD_MULTIPLE_VALUE`).
     package float multiplier(const(SpellInfo)* spell, size_t i)
     {
-        return me.spells.spellMod(SpellModOp.multipleValue, spell, spell.casting.multipleValue[i]);
+        return spells.spellMod(SpellModOp.multipleValue, spell, spell.casting.multipleValue[i]);
     }
 
     // -----------------------------------------------------------------------
@@ -849,10 +874,10 @@ final class SpellEffects
         me.map.addObject(go);
         static if (!isWotlk) // (3.3.5a gave its number to the boss frames)
             me.map.sendToObservers(go.guid, gameObjectSpawnAnim(go.guid));
-        const ms = me.spells.modDuration(spell, duration(*spell, env.clientData, me.state.level));
+        const ms = spells.modDuration(spell, duration(*spell, env.clientData, me.state.level));
         trapSlots[slot] = go.guid;
         trapTimes[slot] = ms > 0 ? ms : int.max;
-        me.pets.checkpointSummons(Yes.immediate);
+        pets.checkpointSummons(Yes.immediate);
     }
 
     /// 3.3.5a: `go`, put down by a spell of this player for `ms`, springs as a hunter's trap does, if it is one with a
@@ -925,7 +950,7 @@ final class SpellEffects
             const oldReady = go.trapReadyAt;
             const oldUses = go.trapUses;
             const spent = go.springTrapCharge(env.unixTime);
-            if (!me.pets.checkpointSummons(Yes.immediate, spent ? guid : 0))
+            if (!pets.checkpointSummons(Yes.immediate, spent ? guid : 0))
             {
                 go.trapReadyAt = oldReady;
                 go.trapUses = oldUses;
@@ -950,11 +975,11 @@ final class SpellEffects
         }
 
         foreach (creature; me.map.creaturesNear(at, radius))
-            if (creature.alive && creature.ai !is null && !creature.ai.evading && me.spells.spellEnemy(creature)
+            if (creature.alive && creature.ai !is null && !creature.ai.evading && spells.spellEnemy(creature)
                     && creature.position.distanceSq2d(at) <= radius * radius && noticed(creature.fighter))
                 return creature.guid;
         foreach (who; me.map.near(at, radius))
-            if (auto other = me.spells.enemyPlayer(who.state.guid))
+            if (auto other = spells.enemyPlayer(who.state.guid))
                 if (other.state !is null && other.state.alive && noticed(other.state.fighter))
                     return other.state.guid;
         return 0;
@@ -969,7 +994,7 @@ final class SpellEffects
         auto targets = SpellTargets(cast(TargetMask)(TargetFlags.unit | TargetFlags.sourceLocation | TargetFlags.destLocation),
             victim);
         targets.source = targets.dest = [go.position.x, go.position.y, go.position.z];
-        me.spells.castSpell(spell, targets, Yes.triggered, 0);
+        spells.castSpell(spell, targets, Yes.triggered, 0);
     }
 }
 

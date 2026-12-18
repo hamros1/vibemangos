@@ -24,6 +24,8 @@ enum size_t mostOwnEvents = 30, mostGuildEvents = 100;
 /// See the module documentation.
 final class CalendarBook
 {
+    import dmangos.world.social.grouphandlers : Grouping;
+    import dmangos.world.character.roles : peer, PlayerSelf;
     import dmangos.protocol.packet : Packet;
     import dmangos.world.character : Character;
     import dmangos.world.character.achievements : packedTime;
@@ -36,7 +38,12 @@ final class CalendarBook
     import dmangos.world.social.guild : Guild, Guilds;
     import dmangos.world.social.postoffice : PostOffice;
 
-    private Character me;
+    private PlayerSelf me;
+    // The player's other parts it calls (`handPeers`).
+    @peer private
+    {
+        Grouping grouping;
+    }
     private WorldContext context; // the calendar's raid resets, player guids and mail ids
     private WorldEnvironment env;
     private GroupDirectory directory;
@@ -72,7 +79,7 @@ final class CalendarBook
             foreach (ref i; e.invites)
                 invites ~= shown(e, i);
         }
-        me.deliver(calendar(cast(uint) env.unixTime, packedTime(env.unixTime), me.grouping.lockouts(),
+        me.deliver(calendar(cast(uint) env.unixTime, packedTime(env.unixTime), grouping.lockouts(),
             context.dungeons.raidResetSchedule(), invites, events));
     }
 

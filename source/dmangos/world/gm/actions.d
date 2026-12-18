@@ -18,6 +18,12 @@ import dmangos.world.character.talenthandlers : Talents;
 /// See the module documentation.
 final class GmActions
 {
+    import dmangos.world.character.itemhandlers : Bags;
+    import dmangos.world.gm.gmsession : GmSession;
+    import dmangos.world.character.moveorders : MoveOrders;
+    import dmangos.world.session.movementhandlers : PlayerMovement;
+    import dmangos.world.creatures.pethandlers : Pets;
+    import dmangos.world.character.roles : peer, PlayerSelf;
     import dmangos.world.character : Character;
     import dmangos.world.core.context : WorldContext;
     import dmangos.world.core.worldenvironment : WorldEnvironment;
@@ -25,7 +31,17 @@ final class GmActions
     import dmangos.world.session : Handles, WorldState;
     import dmangos.bytes;
 
-    private Character me;
+    private PlayerSelf me;
+    private Character character; // the whole player, for what takes it
+    // The player's other parts it calls (`handPeers`).
+    @peer private
+    {
+        Bags bags;
+        GmSession gmSession;
+        MoveOrders moveOrders;
+        PlayerMovement movement;
+        Pets pets;
+    }
 
     // What it uses of the world, handed at construction.
     private WorldContext context;
@@ -38,6 +54,7 @@ final class GmActions
         Talents talents)
     {
         this.me = me;
+        this.character = me;
         this.context = context;
         this.env = env;
         this.groups = groups;
@@ -70,9 +87,9 @@ package(dmangos.world):
         me.flushPlayerChanges();
         static if (isWotlk)
             talents.sendTalentsInfo(); // the points the level brought (3.3.5a's frame reads them only there)
-        me.pets.ownerLevelChanged();
+        pets.ownerLevelChanged();
         if (auto group = groups.of(me.state.guid))
-            group.updatePlayerOutOfRange(me, GroupUpdate.level | GroupUpdate.currentHealth | GroupUpdate.maxHealth
+            group.updatePlayerOutOfRange(character, GroupUpdate.level | GroupUpdate.currentHealth | GroupUpdate.maxHealth
                 | GroupUpdate.powerType);
     }
 
@@ -102,21 +119,21 @@ package(dmangos.world):
         import dmangos.protocol.movement : forceSpeedChange, speedSet;
 
         foreach (type; [MoveType.run, MoveType.swim, MoveType.runBack])
-            me.deliver(forceSpeedChange(type, me.state.guid, me.moveOrders.counter++, speed));
+            me.deliver(forceSpeedChange(type, me.state.guid, moveOrders.counter++, speed));
         if (!me.transferring)
             foreach (type; [MoveType.run, MoveType.swim, MoveType.runBack])
             {
                 MovementInfo now = me.state.movement;
                 now.time = me.serverTime();
-                me.map.sendToWatchers(me, speedSet(type, me.state.guid, now, speed));
+                me.map.sendToWatchers(character, speedSet(type, me.state.guid, now, speed));
             }
-        me.movement.resetMovementCheck();
+        movement.resetMovementCheck();
     }
 
     /// An order that only names the player: root, unroot, water walk, land walk.
     package(dmangos.world) void sendMovementOrder(MoveOrder order)
     {
-        me.deliver(movementOrder(order, me.state.guid, me.moveOrders.counter++));
+        me.deliver(movementOrder(order, me.state.guid, moveOrders.counter++));
     }
 
     /// The rows of the skills not as they were `before` (`skillList`'s: id, value, maximum) saved.
@@ -163,7 +180,7 @@ package(dmangos.world):
         auto item = me.state.inventory.storeNew(dest, entry, creator: creator);
         if (item is null)
             return 0;
-        me.bags.sendNewItem(item, count, received, created, showInChat);
+        bags.sendNewItem(item, count, received, created, showInChat);
         me.flushInventory();
         return count;
     }
@@ -183,19 +200,19 @@ package(dmangos.world):
         env.worldDatabase.saveProgress(progress);
         savePlayerDetails();
         if (env.settings.cluster.enabled)
-            me.pets.checkpointPet();
-        me.pets.checkpointSummons();
-        me.saveTimer.reset();
-        me.progressSaveTimer.reset();
+            pets.checkpointPet();
+        pets.checkpointSummons();
+        character.saveTimer.reset();
+        character.progressSaveTimer.reset();
     }
 
     /// The separate player records needed for a periodic save or a handoff.
     package(dmangos.world) void savePlayerDetails()
     {
-        me.gmSession.checkpointGmSession(full: true);
-        if (me.savedUnread)
+        gmSession.checkpointGmSession(full: true);
+        if (character.savedUnread)
             return; // what is in memory lacks records it could not read: the saved ones stay (`readSaved`)
-        me.saveRecords(SaveOccasion.periodic);
+        character.saveRecords(SaveOccasion.periodic);
     }
 
     /// A system message to everyone in the world.

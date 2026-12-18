@@ -20,12 +20,23 @@ import dmangos.protocol.packet : Packet;
 /// See the module documentation.
 final class Reputations
 {
+    import dmangos.world.combat.honor : Honor;
+    import dmangos.world.combat.combathandlers : Melee;
+    import dmangos.world.character.questhandlers : QuestLog;
+    import dmangos.world.character.roles : peer, PlayerSelf;
     import dmangos.world.character : Character;
     import dmangos.world.session : Handles, WorldState;
 
     import dmangos.world.core.worldenvironment : WorldEnvironment;
 
-    private Character me;
+    private PlayerSelf me;
+    // The player's other parts it calls (`handPeers`).
+    @peer private
+    {
+        Honor honor;
+        Melee melee;
+        QuestLog quests;
+    }
 
     private WorldEnvironment env;
 
@@ -142,8 +153,8 @@ final class Reputations
         foreach (id, ref q; me.state.questStatus)
             if (q.status == QuestState.incomplete)
                 if (const quest = env.worldData.quests.quest(id))
-                    if (quest.repObjectiveFaction == faction && me.quests.canComplete(id))
-                        me.quests.completeQuest(id);
+                    if (quest.repObjectiveFaction == faction && quests.canComplete(id))
+                        quests.completeQuest(id);
     }
 
     /// The reputation `rep` from `source` is worth to this player: less for low levels, scaled by the rates.
@@ -271,7 +282,7 @@ final class Reputations
     {
         import dmangos.world.combat.relations : reactionTo;
 
-        const self = me.melee.relatingNow();
+        const self = melee.relatingNow();
         return [reactionTo(other, self, env.clientData), reactionTo(self, other, env.clientData)];
     }
 
@@ -301,9 +312,9 @@ final class Reputations
         import dmangos.world.combat.relations : isFriend, Relating;
 
         float discount = reputationPriceDiscount(factionTemplate);
-        if (me.honor.honorRank.visualRank >= 3)
+        if (honor.honorRank.visualRank >= 3)
             if (const t = env.clientData.factionTemplates.lookup(factionTemplate))
-                if (isFriend(Relating.nonPlayer(0, t), me.melee.relatingNow(), env.clientData))
+                if (isFriend(Relating.nonPlayer(0, t), melee.relatingNow(), env.clientData))
                     discount -= 0.1f;
         return discount;
     }
@@ -383,9 +394,9 @@ package(dmangos.world):
             return t !is null && t.faction == faction;
         }
 
-        if (me.melee.attacking && ofFaction(cast(Creature) me.map.findObject(me.melee.attacking)))
-            me.melee.stop(No.clientInitiated);
-        foreach (guid; me.melee.threateners)
+        if (melee.attacking && ofFaction(cast(Creature) me.map.findObject(melee.attacking)))
+            melee.stop(No.clientInitiated);
+        foreach (guid; melee.threateners)
             if (auto c = cast(Creature) me.map.findObject(guid))
                 if (ofFaction(c) && c.ai !is null)
                     c.ai.forget(me.state.guid);

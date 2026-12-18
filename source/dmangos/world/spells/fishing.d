@@ -24,7 +24,21 @@ import dmangos.world.spells.spellhandlers : Spells;
 /// See the module documentation.
 final class Fishing
 {
-    private Character me;
+    import dmangos.world.creatures.npchandlers : NpcServices;
+    import dmangos.world.objects.gameobjecthandlers : ObjectUse;
+    import dmangos.world.creatures.pethandlers : Pets;
+    import dmangos.world.character.questhandlers : QuestLog;
+    import dmangos.world.character.roles : peer, PlayerSelf;
+    private PlayerSelf me;
+    private Character character; // the whole player, for what takes it
+    // The player's other parts it calls (`handPeers`).
+    @peer private
+    {
+        NpcServices npcs;
+        ObjectUse objects;
+        Pets pets;
+        QuestLog quests;
+    }
     private Spells spells;
     private WorldEnvironment env;
     private IdSource ids;
@@ -41,6 +55,7 @@ final class Fishing
     this(Character me, Spells spells, WorldEnvironment env, IdSource ids, Ships fleet)
     {
         this.me = me;
+        this.character = me;
         this.spells = spells;
         this.env = env;
         this.ids = ids;
@@ -145,7 +160,7 @@ final class Fishing
         bobber = 0;
         bobberLooted = false;
         if (!departing)
-            me.pets.checkpointSummons(Yes.immediate, removed);
+            pets.checkpointSummons(Yes.immediate, removed);
     }
 
     /**
@@ -168,11 +183,11 @@ final class Fishing
             me.deliver(fishNotHooked());
             return spells.channel.end(No.cancelled);
         }
-        if (!me.pets.checkpointSummons(Yes.immediate, go.guid))
+        if (!pets.checkpointSummons(Yes.immediate, go.guid))
             return;
         bool allowsCatch(ulong guid, const LootItem item)
         {
-            return (!item.quest || me.quests.hasForItem(item.itemId)) && (item.condition == 0 || me.npcs.conditionMet(item.condition));
+            return (!item.quest || quests.hasForItem(item.itemId)) && (item.condition == 0 || npcs.conditionMet(item.condition));
         }
         const area = me.state.area, zone = me.state.zone;
         int zoneSkill = env.worldData.fishingBaseSkill.get(area, 0);
@@ -182,7 +197,7 @@ final class Fishing
         const chance = skill - zoneSkill + 5;
         const success = skill >= zoneSkill && chance >= uniform!"[]"(1, 100, me.map.random);
         if (success)
-            me.objects.updateSkillPro(skillFishing, fishingSkillUpChance(me.state.skillValue(skillFishing)[0]), 1);
+            objects.updateSkillPro(skillFishing, fishingSkillUpChance(me.state.skillValue(skillFishing)[0]), 1);
         else
         {
             // Junk, if the server gives it (`fishing_loot_template` entry 0); else the fish escaped.
@@ -193,14 +208,14 @@ final class Fishing
                 me.deliver(fishEscaped());
                 return spells.channel.end(No.cancelled);
             }
-            auto loot = me.objects.makeLoot(go);
-            loot.fill(junk, env.worldData.loot, env.worldData.items, me.map.random, (uint c) => me.npcs.conditionMet(c),
+            auto loot = objects.makeLoot(go);
+            loot.fill(junk, env.worldData.loot, env.worldData.items, me.map.random, (uint c) => npcs.conditionMet(c),
                 &allowsCatch);
             loot.lootedForAll = () { removeBobber(); };
             go.loot = loot;
             bobberLooted = true;
             spells.channel.end(No.cancelled);
-            loot.showContentTo(me);
+            loot.showContentTo(character);
             return;
         }
         // A school of fish within 20 yards of the bobber gives the catch, from
@@ -221,7 +236,7 @@ final class Fishing
                 }
         // (its script first, as CMaNGOS's `GameObject::Use` of a fishing hole: it may take the catch, the Strange
         // Pool's Lurker Below)
-        if (hole !is null && me.objects.scriptTakesUse(hole))
+        if (hole !is null && objects.scriptTakesUse(hole))
         {
             removeBobber();
             return spells.channel.end(No.cancelled);
@@ -233,7 +248,7 @@ final class Fishing
                 const least = hole.template_.fishingHole.minOpens, most = hole.template_.fishingHole.maxOpens;
                 hole.holeMaxCatches = most > least ? uniform!"[]"(least, most, me.map.random) : (least > 0 ? least : 1);
             }
-            auto fromHole = me.objects.makeLoot(hole);
+            auto fromHole = objects.makeLoot(hole);
             fromHole.lootedForAll = () {
                 hole.loot = null;
                 if (++hole.holeCatches >= hole.holeMaxCatches)
@@ -245,18 +260,18 @@ final class Fishing
                 me.state.countAchievement(CriteriaType.fishInGameObject, hole.template_.entry);
             bobberLooted = true;
             spells.channel.end(No.cancelled);
-            fromHole.showContentTo(me);
+            fromHole.showContentTo(character);
             return;
         }
         auto template_ = env.worldData.loot.fishing is null ? null : env.worldData.loot.fishing[area];
         if (template_ is null && env.worldData.loot.fishing !is null)
             template_ = env.worldData.loot.fishing[zone];
-        auto loot = me.objects.makeLoot(go);
+        auto loot = objects.makeLoot(go);
         if (template_ !is null)
         {
             bool meets(uint condition)
             {
-                return me.npcs.conditionMet(condition);
+                return npcs.conditionMet(condition);
             }
 
             loot.fill(template_, env.worldData.loot, env.worldData.items, me.map.random, &meets, &allowsCatch);
@@ -265,7 +280,7 @@ final class Fishing
         go.loot = loot;
         bobberLooted = true;
         spells.channel.end(No.cancelled);
-        loot.showContentTo(me);
+        loot.showContentTo(character);
     }
 
     /// The bobber and its times, for a player leaving for another node mid-cast; empty: no bobber to take along.

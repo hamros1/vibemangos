@@ -70,6 +70,22 @@ enum AreaLockStatus
 /// See the module documentation.
 final class Travel
 {
+    import dmangos.world.spells.aurahandlers : PlayerAuras;
+    import dmangos.world.instances.battlefield : Battlefield;
+    import dmangos.world.gm.gmsession : GmSession;
+    import dmangos.world.character.homebind : Homebind;
+    import dmangos.world.combat.honor : Honor;
+    import dmangos.world.character.mounting : Mounting;
+    import dmangos.world.character.moveorders : MoveOrders;
+    import dmangos.world.session.movementhandlers : PlayerMovement;
+    import dmangos.world.creatures.npchandlers : NpcServices;
+    import dmangos.world.creatures.pethandlers : Pets;
+    import dmangos.world.combat.pvp : PvP;
+    import dmangos.world.character.questhandlers : QuestLog;
+    import dmangos.world.session.scripthost : ScriptHooks;
+    import dmangos.world.character.environment : Surroundings;
+    import dmangos.world.events.zonepvp : ZonePvp;
+    import dmangos.world.character.roles : peer, PlayerSelf;
     import dmangos.world.session.inworld : Leaving;
     import core.time : MonoTime, seconds;
 
@@ -93,7 +109,27 @@ final class Travel
     import dmangos.world.session : Handles, WorldState;
     import dmangos.bytes;
 
-    private Character me;
+    private PlayerSelf me;
+    private Character character; // the whole player, for what takes it
+    // The player's other parts it calls (`handPeers`).
+    @peer private
+    {
+        PlayerAuras auras;
+        Battlefield battlefield;
+        GmSession gmSession;
+        Homebind homebind;
+        Honor honor;
+        Mounting mounting;
+        MoveOrders moveOrders;
+        PlayerMovement movement;
+        NpcServices npcs;
+        Pets pets;
+        PvP pvp;
+        QuestLog quests;
+        ScriptHooks scriptHooks;
+        Surroundings surroundings;
+        ZonePvp zonePvp;
+    }
 
     // What it uses of the world, handed at construction.
     private Battlegrounds battlegrounds;
@@ -105,6 +141,7 @@ final class Travel
     private MapDirectory maps;
 
     package(dmangos.world) Teleport teleporting; /// the teleport under way: its destination and state
+    private MonoTime dungeonEntryAsked; // a dungeon's host was asked whether it may go in, then
     private uint nearTeleportsUnanswered; // near teleports ordered and not yet acknowledged (each is, in order)
 
     ///
@@ -118,6 +155,7 @@ final class Travel
          MapDirectory maps)
     {
         this.me = me;
+        this.character = me;
         this.battlegrounds = battlegrounds;
         this.cluster = cluster;
         this.context = context;
@@ -180,11 +218,11 @@ package(dmangos.world):
     {
         if (!mayGo(mapId, destination, trigger, toInstance, checked))
             return false;
-        dismissFromVehicle(me); // 3.3.5a: out of its vehicle first
+        dismissFromVehicle(character); // 3.3.5a: out of its vehicle first
         const mapEntry = env.clientData.maps.lookup(mapId);
         // Five new dungeon or raid copies an hour (`WorldContext.instanceLimitReached`), game masters aside.
         const entersCopy = dungeons.instanceable(mapId) && !mapEntry.isBattleground
-            && (me.state.mapId != mapId || (toInstance != uint.max && toInstance != me.instanceId_))
+            && (me.state.mapId != mapId || (toInstance != uint.max && toInstance != me.instanceId))
             && !me.allowsStaff("staff.game_master");
         if (dungeons.instanceable(mapId) && !dungeons.hostsDungeon(mapId))
             return enterOnHost(mapId, destination, toInstance, requiresLiveBattleground);
@@ -193,7 +231,7 @@ package(dmangos.world):
         if ((mapEntry.isBattleground && dungeons.hostsDungeon(mapId) && !battlegrounds.mapReady(mapId))
             || (requiresLiveBattleground && battlegrounds.find(toInstance) is null))
         {
-            me.battlefield.refusedBattlegroundEntry(toInstance);
+            battlefield.refusedBattlegroundEntry(toInstance);
             return refuse(mapId);
         }
 
@@ -219,8 +257,8 @@ package(dmangos.world):
         uint instance;
         if (!pickInstance(mapId, toInstance, entersCopy, instance))
             return false;
-        me.moveOrders.spellPull = typeof(me.moveOrders.spellPull).init;
-        if (me.state.mapId == mapId && instance == me.instanceId_)
+        moveOrders.spellPull = typeof(moveOrders.spellPull).init;
+        if (me.state.mapId == mapId && instance == me.instanceId)
         {
             if (crossing !is null)
             {
@@ -268,16 +306,16 @@ package(dmangos.world):
         // masters also into the copy of a player they go to).
         if (mapEntry.isBattleground)
         {
-            const mine = me.battlefield.battleground_.instance && (toInstance == uint.max || toInstance == me.battlefield.battleground_.instance);
+            const mine = battlefield.battleground_.instance && (toInstance == uint.max || toInstance == battlefield.battleground_.instance);
             if (!mine && !(toInstance != uint.max && me.allowsStaff("staff.game_master")))
                 return false;
             if (toInstance == uint.max)
-                toInstance = me.battlefield.battleground_.instance;
+                toInstance = battlefield.battleground_.instance;
         }
         // Leaving a battleground's map for another: out of the copy.
-        if (me.state.mapId != mapId && me.battlefield.battleground_.instance && client.maps.lookup(me.state.mapId) !is null
+        if (me.state.mapId != mapId && battlefield.battleground_.instance && client.maps.lookup(me.state.mapId) !is null
             && client.maps.lookup(me.state.mapId).isBattleground)
-            me.battlefield.leave(No.teleport);
+            battlefield.leave(No.teleport);
 
         if (me.state.mapId != mapId && trigger is null && !checked)
             trigger = env.worldData.mapEntranceTrigger(mapId, client);
@@ -315,19 +353,19 @@ package(dmangos.world):
         action.requiresLiveBattleground = requiresLiveBattleground;
         if (dungeons.askDungeonEntry is null)
         {
-            if (me.migrateTo(host, action))
+            if (character.migrateTo(host, action))
                 return true;
             return refuse(mapId); // the database holds the move up
         }
         // The host decides (a lockout, a full copy): asked first, the player only moves to go in.
-        if (me.dungeonEntryAsked != MonoTime.init && env.now() - me.dungeonEntryAsked < 5.seconds)
+        if (dungeonEntryAsked != MonoTime.init && env.now() - dungeonEntryAsked < 5.seconds)
             return false; // one question at a time
-        me.dungeonEntryAsked = env.now();
+        dungeonEntryAsked = env.now();
         const asked = me.state.guid;
         dungeons.askDungeonEntry(host, me.state.guid, mapId, toInstance, me.allowsStaff("staff.game_master"),
             (ubyte abort) {
-                me.dungeonEntryAsked = MonoTime.init;
-                if (me.state is null || me.state.guid != asked || me.state_ != WorldState.inWorld || me.transferring
+                dungeonEntryAsked = MonoTime.init;
+                if (me.state is null || me.state.guid != asked || character.state_ != WorldState.inWorld || me.transferring
                     || teleporting != Teleport.none)
                     return;
                 if (abort)
@@ -338,7 +376,7 @@ package(dmangos.world):
                     return me.deliver(transferAborted(TransferAbortReason.TRANSFER_ABORT_NOT_FOUND, mapId));
                 info!"%s: '%s' goes into map %s, which node %s hosts: moving there"(me.remoteAddress,
                     me.state.name, mapId, host);
-                if (!me.migrateTo(host, action))
+                if (!character.migrateTo(host, action))
                     me.deliver(transferAborted(TransferAbortReason.TRANSFER_ABORT_NOT_FOUND, mapId));
             });
         return true;
@@ -355,7 +393,7 @@ package(dmangos.world):
         action.teleportInstance = toInstance;
         info!"%s: '%s' goes to map %s, where node %s simulates: moving there"(me.remoteAddress, me.state.name,
             mapId, owner);
-        if (me.migrateTo(owner, action))
+        if (character.migrateTo(owner, action))
             return true;
         return refuse(mapId); // the database holds the move up
     }
@@ -368,11 +406,11 @@ package(dmangos.world):
     {
         instance = toInstance;
         if (instance == uint.max && me.state.mapId == mapId)
-            instance = me.instanceId_;
+            instance = me.instanceId;
         uint known;
         if (dungeons.instanceable(mapId))
             known = instance != uint.max ? instance : dungeons.boundInstance(me.state.guid, mapId);
-        if (known && (me.state.mapId != mapId || known != me.instanceId_) && !me.allowsStaff("staff.game_master"))
+        if (known && (me.state.mapId != mapId || known != me.instanceId) && !me.allowsStaff("staff.game_master"))
             if (const most = dungeons.maxPlayersOf(mapId, known))
                 if (auto there = maps.existingMap(mapId, known))
                     if (there.population >= most)
@@ -409,13 +447,13 @@ package(dmangos.world):
         me.state.movement.position = destination;
         MovementInfo order = me.state.movement;
         order.time = env.serverTime();
-        me.deliver(teleportAck(me.state.guid, me.moveOrders.counter++, order));
+        me.deliver(teleportAck(me.state.guid, moveOrders.counter++, order));
 
         // The others see the jump; then visibility at the new place.
-        me.map.sendToWatchers(me, teleportSeen(me.state.guid, order));
-        me.map.relocated(me);
+        me.map.sendToWatchers(character, teleportSeen(me.state.guid, order));
+        me.map.relocated(character);
         // Its pet, its guardians and its companion come along.
-        me.pets.onNearTeleport(destination);
+        pets.onNearTeleport(destination);
     }
 
     /// 3.3.5a: whether the player is on its way to purify Quel'Delar: the Sunwell then takes it alone, without a raid
@@ -428,7 +466,7 @@ package(dmangos.world):
         if (!isWotlk || mapId != mapSunwell)
             return false;
         foreach (uint quest; [24_553, 24_564, 24_594, 24_595, 24_596, 24_598])
-            if (me.quests.questState(quest) == QuestState.incomplete)
+            if (quests.questState(quest) == QuestState.incomplete)
                 return true;
         return false;
     }
@@ -438,7 +476,7 @@ package(dmangos.world):
         const(ShipCrossing)* crossing)
     {
         me.state.setTarget(0);
-        me.leaveMap(Leaving.farTeleport);
+        character.leaveMap(Leaving.farTeleport);
         me.flushPlayerChanges();
         if (crossing !is null)
         {
@@ -447,18 +485,18 @@ package(dmangos.world):
         }
         else
             me.send(ServerTransferPending(mapId));
-        me.auras.interrupt(AuraInterrupt.leaveWorld | AuraInterrupt.moving | AuraInterrupt.turning);
-        me.map.remove(me);
+        auras.interrupt(AuraInterrupt.leaveWorld | AuraInterrupt.moving | AuraInterrupt.turning);
+        me.map.remove(character);
         // From here on the character is saved at its destination (a dungeon: its instance).
         teleporting = Teleport.far;
         // Where it was before going into an instance, for `.instance exit`.
-        if (instance && me.instanceId_ == 0)
+        if (instance && me.instanceId == 0)
         {
-            me.entryMap = me.state.mapId;
-            me.entryPoint = me.state.position;
+            character.entryMap = me.state.mapId;
+            character.entryPoint = me.state.position;
         }
-        me.instanceId_ = instance;
-        if (mapEntry.isBattleground && instance == me.battlefield.battleground_.instance) // the copy starts with its first player
+        character.instanceId_ = instance;
+        if (mapEntry.isBattleground && instance == battlefield.battleground_.instance) // the copy starts with its first player
         {
             import dmangos.world.instances.bgqueue : battlegroundOfMap;
 
@@ -520,7 +558,7 @@ package(dmangos.world):
     {
         if (mapEntry is null)
             return AreaLockStatus.unknownError;
-        if (me.gmSession.triggerpassCheat) // only `.cheat triggerpass` skips the requirements
+        if (gmSession.triggerpassCheat) // only `.cheat triggerpass` skips the requirements
             return AreaLockStatus.ok;
         if (me.state.level < trigger.requiredLevel && !env.settings.instanceIgnoreLevel)
         {
@@ -586,7 +624,7 @@ package(dmangos.world):
         }
         // The Hall of Champions and the Hall of Legends take a visual rank of 6.
         enum uint championsHall = 2532, hallOfLegends = 2527;
-        if ((trigger.id == championsHall || trigger.id == hallOfLegends) && me.honor.honorRank.visualRank < 6)
+        if ((trigger.id == championsHall || trigger.id == hallOfLegends) && honor.honorRank.visualRank < 6)
             return AreaLockStatus.pvpRank;
         return AreaLockStatus.ok;
     }
@@ -664,30 +702,30 @@ package(dmangos.world):
         if (teleporting != Teleport.far)
             return;
         teleporting = Teleport.none;
-        me.auras.interrupt(AuraInterrupt.enterWorld);
-        me.sendInitialPacketsBeforeAddToMap();
-        me.showShipsHere(); // before the player's own create block, as at login
+        auras.interrupt(AuraInterrupt.enterWorld);
+        character.sendInitialPacketsBeforeAddToMap();
+        character.showShipsHere(); // before the player's own create block, as at login
         const self = me.state.createForSelf(env.serverTime());
-        me.sendUpdate(self);
+        character.sendUpdate(self);
         me.state.inventory.markAllSent();
-        me.map.add(me, true);
-        me.sendInitialPacketsAfterAddToMap();
-        me.movement.resetMovementCheck();
-        me.surroundings.startFallAt(me.state.position.z);
-        me.mounting.dismountOnArrival(); // a dungeon without mounts
-        me.homebind.instanceValidityOnArrival(); // out of a dungeon: welcome again (`dmangos.world.character.homebind`)
-        me.pets.onArrival();
+        me.map.add(character, true);
+        character.sendInitialPacketsAfterAddToMap();
+        movement.resetMovementCheck();
+        surroundings.startFallAt(me.state.position.z);
+        mounting.dismountOnArrival(); // a dungeon without mounts
+        homebind.instanceValidityOnArrival(); // out of a dungeon: welcome again (`dmangos.world.character.homebind`)
+        pets.onArrival();
         foreach (buff; worldBuffsTakenEntering(env.clientData, me.state.mapId)) // (WoW Forever's raids)
             if (auto aura = me.state.auras.find(buff))
-                me.auras.removeAura(aura);
-        me.pvp.pvpArrived();
-        me.battlefield.battlegroundArrived();
+                auras.removeAura(aura);
+        pvp.pvpArrived();
+        battlefield.battlegroundArrived();
         raidArrived();
         static if (isWotlk)
-            luckOfTheDraw(me, groups.of(me.state.guid), env.clientData,
+            luckOfTheDraw(character, groups.of(me.state.guid), env.clientData,
                 env.worldData);
         if (auto group = groups.of(me.state.guid))
-            group.updatePlayerOutOfRange(me, GroupUpdate.full);
+            group.updatePlayerOutOfRange(character, GroupUpdate.full);
     }
 
     private uint raidWarned; /// the last of a raid's reset warnings sent (seconds before it), in this copy
@@ -768,11 +806,11 @@ package(dmangos.world):
         }
         nearTeleportsUnanswered = 0;
         teleporting = Teleport.none;
-        me.movement.resetMovementCheck();
-        me.surroundings.startFallAt(me.state.position.z);
-        me.pvp.pvpArrived();
+        movement.resetMovementCheck();
+        surroundings.startFallAt(me.state.position.z);
+        pvp.pvpArrived();
         if (auto group = groups.of(me.state.guid))
-            group.updatePlayerOutOfRange(me, GroupUpdate.position);
+            group.updatePlayerOutOfRange(character, GroupUpdate.position);
     }
 
     /// The player walked into an area trigger: an instance portal, or another trigger that teleports.
@@ -790,25 +828,25 @@ package(dmangos.world):
             return trace!"%s: '%s' is too far from area trigger %s"(me.remoteAddress, me.state.name, request.id);
 
         // A battleground's own triggers (its flag rooms, exit portals) first.
-        if (auto copy = me.battlefield.current())
+        if (auto copy = battlefield.current())
             if (copy.paused || copy.rules.areaTrigger(copy, me.state.guid, request.id))
                 return;
         // World PvP's (Silithus's camps, where Silithyst is turned in).
-        if (me.zonePvp.areaTrigger(request.id))
+        if (zonePvp.areaTrigger(request.id))
             return;
 
         // Its script first (`scripted_areatrigger`): it may handle the trigger itself.
         {
             import dmangos.scripting.api : Location;
 
-            if (me.scriptHooks.areaTrigger(request.id, Location(entry.x, entry.y, entry.z)))
+            if (scriptHooks.areaTrigger(request.id, Location(entry.x, entry.y, entry.z)))
                 return;
         }
 
         // The place a quest under way asks for.
         if (const quest = request.id in env.worldData.quests.triggerQuests)
-            if (me.state.deathState == DeathState.alive && me.quests.questState(*quest) == QuestState.incomplete)
-                me.quests.areaExploredOrEventHappens(*quest);
+            if (me.state.deathState == DeathState.alive && quests.questState(*quest) == QuestState.incomplete)
+                quests.areaExploredOrEventHappens(*quest);
 
         // An inn: rested XP while inside (a city's rest wins). Area trigger scripts are not handled yet.
         if (request.id in env.worldData.taverns)
@@ -823,7 +861,7 @@ package(dmangos.world):
         const trigger = request.id in env.worldData.areaTriggers;
         if (trigger is null)
             return;
-        if (trigger.conditionId && !me.gmSession.triggerpassCheat && !me.npcs.conditionMet(trigger.conditionId))
+        if (trigger.conditionId && !gmSession.triggerpassCheat && !npcs.conditionMet(trigger.conditionId))
         {
             if (trigger.failedText.length)
                 me.send(ServerAreaTriggerMessage(trigger.failedText));
@@ -875,8 +913,8 @@ package(dmangos.world):
     /// Out of its instance, back to where it was before it went in, or else home (the Dungeon Finder's way out).
     package(dmangos.world) bool leaveInstance()
     {
-        if (me.entryMap != uint.max)
-            return commandTeleport(me.entryMap, me.entryPoint);
+        if (character.entryMap != uint.max)
+            return commandTeleport(character.entryMap, character.entryPoint);
         return teleportHome();
     }
 

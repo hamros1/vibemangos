@@ -7,6 +7,7 @@ import dmangos.protocol.client : updateAccountData;
 
 final class ClientSettings
 {
+    import dmangos.world.character.roles : PlayerSelf;
     import dmangos.protocol.session : ClientRequestAccountData, ClientUpdateAccountData;
     import dmangos.log : warning;
     import dmangos.world.core.defines : maxActionButtons;
@@ -19,7 +20,7 @@ final class ClientSettings
     import dmangos.world.session : Handles, WorldState;
     import dmangos.bytes;
 
-    private Character me;
+    private PlayerSelf me;
 
     // What it uses of the world, handed at construction.
     private WorldEnvironment env;

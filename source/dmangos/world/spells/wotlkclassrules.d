@@ -318,7 +318,7 @@ mixin template WotlkClassRules()
                     CustomValues.first(cast(int)(me.state.stats.baseMana * mana.simpleValue(0) / 100)));
             return true;
         case 49_028: // Dancing Rune Weapon
-            return i == 1 && runeWeaponCopies(me, hit.spell, other);
+            return i == 1 && runeWeaponCopies(character, hit.spell, other);
         case 56_218: // Glyph of Corruption: "a 4% chance to cause you to enter a Shadow Trance state"
             enum uint shadowTrance = 17_941;
             casts ~= Procs.ProcCast(shadowTrance, me.state.guid);
@@ -334,7 +334,7 @@ mixin template WotlkClassRules()
             if (!(hit.procEx & ProcEx.criticalHit) || !hit.damage || !other)
                 return false;
             casts ~= Procs.ProcCast(aegis, other.combatGuid,
-                CustomValues.first(velensShare(me, hit.damage * aura.amount[0] / 100)));
+                CustomValues.first(velensShare(character, hit.damage * aura.amount[0] / 100)));
             return true;
         case 49_015, 50_154, 55_136: // Vendetta: "Heals you for up to $s1% of your maximum health whenever you kill a
             enum uint vendettaHeal = 50_181; // target that yields experience or honor" (its proc: such a kill)
@@ -424,7 +424,7 @@ mixin template WotlkClassRules()
             if (!hit.damage)                         // on this player (`SpellEffects.threatRedirect` reads it), this
                 return false;                        // aura's one charge spent
             float share;
-            const ally = me.effects.threatRedirect(share);
+            const ally = effects.threatRedirect(share);
             casts ~= Procs.ProcCast(aura.spell.id == 34_477 ? misdirected : tricked, me.state.guid);
             if (aura.spell.id == 57_934 && ally)
                 casts ~= Procs.ProcCast(tricksBonus, ally);
@@ -454,7 +454,7 @@ mixin template WotlkClassRules()
                     if (const entry = env.clientData.spellDurations.lookup(slice.spell.casting.durationIndex))
                     {
                         slice.duration = slice.maxDuration
-                            = me.spells.spellMod(SpellModOp.duration, slice.spell, entry.maximum);
+                            = spells.spellMod(SpellModOp.duration, slice.spell, entry.maximum);
                         me.state.auras.writeSlot(slice, me.state.values);
                         break;
                     }
@@ -483,7 +483,7 @@ mixin template WotlkClassRules()
                     || hit.spell.casting.powerType != powerMana // (a direct effect's crit: not a tick's)
                     || !hit.spell.effect[].canFind!(e => e == SpellEffect.schoolDamage || e == SpellEffect.heal))
                 return false;
-            const extra = me.spells.costOf(*hit.spell) * aura.amount[1] / 100;
+            const extra = spells.costOf(*hit.spell) * aura.amount[1] / 100;
             if (extra > 0)
                 me.state.modifyPower(Power.mana, -extra);
             return true;
@@ -521,8 +521,8 @@ mixin template WotlkClassRules()
     {
         if (crit)
             tidalForceSpent(spell);
-        glyphHealed(me, spell, target, amount);
-        infusedFlash(me, spell, target, amount);
+        glyphHealed(character, spell, target, amount);
+        infusedFlash(character, spell, target, amount);
         if (crit && amount && target)
         {
             sheathOfLight(target, amount);
@@ -694,7 +694,7 @@ mixin template WotlkClassRules()
             {
                 castCustom(aura.spell.triggerSpell[0], victim.combatGuid);
                 if (--aura.charges == 0)
-                    me.auras.removeAura(aura);
+                    auras.removeAura(aura);
                 else
                     me.state.auras.showCharges(aura, me.state.values);
                 return;
@@ -721,8 +721,8 @@ mixin template WotlkClassRules()
         if (ofFamily(hit.spell, SpellFamily.warlock, corruption))
             if (auto talent = me.state.auras.find(siphonLife))
                 castCustom(siphonHeal, me.state.guid, CustomValues.first(cast(int)(hit.damage * talent.amount[0] / 100
-                    * (100 + glyph(me, 56_216)) / 100)));
-        auto pet = me.pets.ownPet;
+                    * (100 + glyph(character, 56_216)) / 100)));
+        auto pet = pets.ownPet;
         if (pet is null || !pet.alive)
             return;
         foreach (rank; felSynergy)
@@ -759,7 +759,7 @@ mixin template WotlkClassRules()
             if (dealt && me.state.alive)
                 castCustom(hauntHeal, me.state.guid, CustomValues.first(cast(int)(dealt * aura.spell.simpleValue(1) / 100)));
         }
-        freezingTrapBroke(me, target, aura);
+        freezingTrapBroke(character, target, aura);
         if (target && target.alive && ofFamily(aura.spell, SpellFamily.warlock, fear))
             foreach (ref rank; improvedFear)
                 if (me.state.auras.find(rank[0]) !is null)
@@ -839,7 +839,7 @@ mixin template WotlkClassRules()
             me.state.auras.writeSlot(stacks, me.state.values);
         }
         else
-            me.auras.removeAura(stacks);
+            auras.removeAura(stacks);
     }
 
     /// Improved Leader of the Pack's heal on this player, and its druid's mana if it is the druid.
@@ -876,7 +876,7 @@ mixin template WotlkClassRules()
         if (id == 20_154 || id == 21_084) // "granting each melee attack ${$MWS*(0.022*$AP+0.044*$SPH)} additional Holy
         {                                 // damage" (its strike's own amount 0)
             const speed = me.state.stats.attackTime[0] / 1000.0f;
-            const damage = speed * (0.022f * me.state.stats.attackPower + 0.044f * me.spells.spellPower(1 << 1));
+            const damage = speed * (0.022f * me.state.stats.attackPower + 0.044f * spells.spellPower(1 << 1));
             casts ~= Procs.ProcCast(righteousStrike, other.combatGuid, CustomValues.first(cast(int) damage));
             return true;
         }
@@ -899,7 +899,7 @@ mixin template WotlkClassRules()
                 if (a.spell.id == dot && a.caster == me.state.guid)
                     stacks = a.stacks;
         // a tick: (0.013 * holy spell power + 0.025 * attack power), its stacks each (its total five ticks')
-        const tick = cast(int)(0.013f * me.spells.spellPower(1 << 1) + 0.025f * me.state.stats.attackPower);
+        const tick = cast(int)(0.013f * spells.spellPower(1 << 1) + 0.025f * me.state.stats.attackPower);
         casts ~= Procs.ProcCast(dot, other.combatGuid, CustomValues.first(tick > 0 ? tick : 1));
         if (stacks >= fullStacks)
             casts ~= Procs.ProcCast(id == vengeance ? vengeanceStrike : corruptionStrike, other.combatGuid);
@@ -917,7 +917,7 @@ mixin template WotlkClassRules()
             if (auto talent = me.state.auras.find(rank))
             {
                 casts ~= Procs.ProcCast(selfMana, me.state.guid, CustomValues.first(talent.amount[0]));
-                if (auto pet = me.pets.ownPet)
+                if (auto pet = pets.ownPet)
                     casts ~= Procs.ProcCast(demonMana, pet.guid, CustomValues.first(talent.amount[0]));
                 if (uniform01(me.map.random) * 100 < talent.amount[1])
                     replenish();
@@ -942,7 +942,7 @@ mixin template WotlkClassRules()
         enum uint slamStrike = 50_782, shatteringThrow = 64_380, shatteringBlow = 64_382, vigilanceTaunt = 50_725;
         enum uint vigilance = 50_720, invulnerability = 29;
         enum ulong slam = 0x20_0000;
-        if (spell.effect[i] == SpellEffect.scriptEffect && escapeArtist(me, spell))
+        if (spell.effect[i] == SpellEffect.scriptEffect && escapeArtist(character, spell))
             return true;
         static if (isWotlk)
             if (spell.effect[i] == SpellEffect.scriptEffect && scalingMount(spell))
@@ -996,7 +996,7 @@ mixin template WotlkClassRules()
         {                            // and its target, and causes your pet and its target to be immune ... for $54216d"
             import dmangos.world.creatures.eventai : castTriggered;
 
-            auto pet = me.pets.ownPet;
+            auto pet = pets.ownPet;
             if (i == 0 && pet !is null && pet.alive && pet.ai !is null)
             {
                 pet.ai.castSpell(env.worldData.spells.spell(petFreedom), pet.guid, castTriggered);
@@ -1066,7 +1066,7 @@ mixin template WotlkClassRules()
         enum uint judgementsOfTheJust = 68_055;
         if (me.state.auras.find(53_695) || me.state.auras.find(53_696))
             castCustom(judgementsOfTheJust, target.combatGuid);
-        const sp = me.spells.spellPower(1 << 1), ap = me.state.stats.attackPower;
+        const sp = spells.spellPower(1 << 1), ap = me.state.stats.attackPower;
         uint strike = 54_158;
         int amount = cast(int)(1 + 0.25f * sp + 0.16f * ap); // (none: the strike's own formula)
         switch (seal.spell.id)
@@ -1165,17 +1165,17 @@ mixin template WotlkClassRules()
         if (spell.id != readinessSpell)
             return false;
         uint[] cooling;
-        foreach (id; me.spells.cooldowns.spellReadyAt.keys)
+        foreach (id; spells.cooldowns.spellReadyAt.keys)
             cooling ~= id;
-        foreach (id; me.spells.cooldowns.categoryOf.keys)
+        foreach (id; spells.cooldowns.categoryOf.keys)
             cooling ~= id;
         foreach (id; cooling)
         {
-            if (id == readinessSpell || (isWotlk && chainFirstRank(id) == bestialWrath) || me.spells.cooldowns.ready(id))
+            if (id == readinessSpell || (isWotlk && chainFirstRank(id) == bestialWrath) || spells.cooldowns.ready(id))
                 continue;
             if (const other = env.worldData.spells.spell(id))
                 if (other.casting.spellFamilyName == SpellFamily.hunter)
-                    me.spells.cooldowns.clear(id);
+                    spells.cooldowns.clear(id);
         }
         return true;
     }
@@ -1194,7 +1194,7 @@ mixin template WotlkClassRules()
         foreach (ref w; waves)
             if (w[0] == spell.id)
             {
-                auto totem = me.map.unit(me.pets.totems[0]);
+                auto totem = me.map.unit(pets.totems[0]);
                 if (totem && totem.kind == UnitKind.creature && totem.alive && totem.creature.ai !is null)
                     totem.creature.ai.castSpell(env.worldData.spells.spell(w[1]), totem.combatGuid, castTriggered);
                 return true;
@@ -1239,7 +1239,7 @@ mixin template WotlkClassRules()
                 if (aura.charges && maskAuraOver(aura, k, AuraType.ignoreAuraState, spell))
                 {
                     if (--aura.charges == 0)
-                        me.auras.removeAura(aura);
+                        auras.removeAura(aura);
                     else
                         me.state.auras.showCharges(aura, me.state.values);
                     return;
@@ -1255,9 +1255,9 @@ mixin template WotlkClassRules()
         auto fingers = me.state.auras.find(fingersOfFrostAura());
         if (--fingers.amount[0] > 0)
             return;
-        me.auras.removeAura(fingers);
+        auras.removeAura(fingers);
         if (auto shown = me.state.auras.find(fingersShown))
-            me.auras.removeAura(shown);
+            auras.removeAura(shown);
     }
 
     /**
@@ -1278,11 +1278,11 @@ mixin template WotlkClassRules()
                 if (auto last = me.state.auras.find(empowered))
                 {
                     gain += last.amount[0];
-                    me.auras.removeAura(last);
+                    auras.removeAura(last);
                 }
                 const spell = env.worldData.spells.spell(empowered);
                 if (spell !is null && gain > 0)
-                    me.auras.add(makeAura(spell, me.state.guid, me.state.level,
+                    auras.add(makeAura(spell, me.state.guid, me.state.level,
                         duration(*spell, env.clientData, me.state.level), Yes.positive, [gain, 0, 0]));
                 return;
             }
@@ -1360,7 +1360,7 @@ mixin template WotlkClassRules()
     {
         import dmangos.world.character.experience : grayLevel;
 
-        if (classProc(me, aura, hit, c, casts)) // (wotlkclassprocs)
+        if (classProc(character, aura, hit, c, casts)) // (wotlkclassprocs)
             return true;
         enum uint bloodPresence = 63_611, bloodHeal = 50_475, bloodthirstAura = 23_885, bloodthirst = 23_881;
         if (aura.spell.id == bloodthirstAura) // Bloodthirst: "will restore $m2% of max health" (its proc's own: 30)
@@ -1424,7 +1424,7 @@ mixin template WotlkClassRules()
                     if (who.alive && who.position.distanceSq(me.state.position) <= reach * reach)
                         near ~= who;
         near.sort!((a, b) => a.position.distanceSq(me.state.position) < b.position.distanceSq(me.state.position));
-        auto caster = Caster.of(me);
+        auto caster = Caster.of(character);
         foreach (who; near[0 .. near.length < count ? near.length : count])
             applyAura(caster, reflect, 0, who, 0);
     }
@@ -1468,7 +1468,7 @@ mixin template WotlkClassRules()
                 const total = cast(long) aura.amount[0] * (aura.maxDuration / aura.period[0]);
                 const share = total * talent.amount[1] / 100;
                 castCustom(isRenew ? renewHeal : plagueDamage, target,
-                    CustomValues.first(isRenew ? velensShare(me, share) : cast(int) share));
+                    CustomValues.first(isRenew ? velensShare(character, share) : cast(int) share));
                 if (!isRenew) // (as Devouring Plague heals: 15% of it, by both cores)
                     castCustom(plagueHeal, me.state.guid, CustomValues.first(cast(int)(share * 15 / 100)));
                 return;
@@ -1631,7 +1631,7 @@ mixin template WotlkClassRules()
         if (apply)
         {
             if (had)
-                me.auras.removeAura(had);
+                auras.removeAura(had);
             castCustom(regen, me.state.guid);
         }
         else if (had)
@@ -1830,9 +1830,9 @@ mixin template WotlkClassRules()
             return SpellCastResult.badTargets;
         if (spell.id == hungerForBlood && !bleedingOn(target))
             return SpellCastResult.targetAuraState;
-        if (layOnHandsRefused(me, spell, target)) // (wotlkmarks)
+        if (layOnHandsRefused(character, spell, target)) // (wotlkmarks)
             return SpellCastResult.targetAuraState;
-        if (spell.id == circleTeleport && me.map.findObject(me.effects.slotObject(0)) is null)
+        if (spell.id == circleTeleport && me.map.findObject(effects.slotObject(0)) is null)
             return SpellCastResult.badImplicitTargets;
         return SpellCastResult.ok;
     }
@@ -1851,7 +1851,7 @@ mixin template WotlkClassRules()
             [17_252, 54_508]];
         if (spell.id != empowerment)
             return false;
-        auto pet = me.pets.ownPet;
+        auto pet = pets.ownPet;
         if (pet is null || !pet.alive || pet.ai is null)
             return true;
         foreach (ref d; byDemon)
@@ -1894,7 +1894,7 @@ mixin template WotlkClassRules()
             if (talent.canFind(mine.spell.id) && mine.caster == me.state.guid)
             {
                 enum fire = 1 << 2, shadow = 1 << 5;
-                const fireDamage = me.spells.spellPower(fire), shadowDamage = me.spells.spellPower(shadow);
+                const fireDamage = spells.spellPower(fire), shadowDamage = spells.spellPower(shadow);
                 const power = cast(int)((fireDamage > shadowDamage ? fireDamage : shadowDamage) * mine.amount[0] / 100);
                 pactReady = env.now() + aura.spell.simpleValue(1).seconds;
                 castCustom(pact, me.state.guid, CustomValues([power, power, 0], 0b11));
@@ -1937,7 +1937,7 @@ mixin template WotlkClassRules()
             if (apply)
                 castCustom(effect, me.state.guid, CustomValues.first(amount));
             else if (auto had = me.state.auras.find(effect))
-                me.auras.removeAura(had);
+                auras.removeAura(had);
         }
         if (aura.has(AuraType.modShapeshift))
         {
@@ -1953,7 +1953,7 @@ mixin template WotlkClassRules()
             if (!apply)
             {
                 if (auto had = me.state.auras.find(jungleDamage))
-                    me.auras.removeAura(had);
+                    auras.removeAura(had);
             }
             else if (const amount = talentOf(kingOfTheJungle, 0))
                 castCustom(jungleDamage, me.state.guid, CustomValues.first(amount));
@@ -1977,7 +1977,7 @@ mixin template WotlkClassRules()
             improvedFaerieFire = [33_600, 33_601, 33_602], improvedInsectSwarm = [57_849, 57_850, 57_851];
         if (!isWotlk || !target)
             return 0;
-        float bonus = masterPoisoned(target) + critOfTalentsAndGlyphs(me, spell, target);
+        float bonus = masterPoisoned(target) + critOfTalentsAndGlyphs(character, spell, target);
         if (!ofFamily(spell, SpellFamily.druid))
             return bonus;
         if (ofFamily(spell, SpellFamily.druid, ferociousBite) && bleedingOn(target))
@@ -2054,7 +2054,7 @@ mixin template WotlkClassRules()
         void companion(uint spell, bool full, int retained, size_t effect)
         {
             if (auto had = me.state.auras.find(spell))
-                me.auras.removeAura(had);
+                auras.removeAura(had);
             int[3] values;
             values[effect] = retained;
             if (full)
@@ -2071,7 +2071,7 @@ mixin template WotlkClassRules()
     package void wotlkAuraValues(const(SpellInfo)* spell, ref int[3] values)
     {
         values[2] = iceboundReduction(spell, values[2]);
-        classAmounts(me, spell, values); // (wotlkclassprocs)
+        classAmounts(character, spell, values); // (wotlkclassprocs)
     }
 
     /**
@@ -2106,9 +2106,9 @@ mixin template WotlkClassRules()
     {
         static immutable uint[] passives = [44_440, 44_441];
         if (isWotlk && me.state !is null && me.state.classId == PlayerClass.warlock)
-            demonicCircleNear(me);
+            demonicCircleNear(character);
         else if (isWotlk && me.state !is null && me.state.classId == PlayerClass.paladin)
-            auraTalents(me);
+            auraTalents(character);
         if (me.state is null || me.state.classId != PlayerClass.mage)
             return;
         const values = &me.state.values;
@@ -2121,7 +2121,7 @@ mixin template WotlkClassRules()
             if (below && had is null)
                 castCustom(passive, me.state.guid);
             else if (!below && had !is null)
-                me.auras.removeAura(had);
+                auras.removeAura(had);
         }
     }
 
@@ -2135,7 +2135,7 @@ mixin template WotlkClassRules()
         if (!apply)
         {
             if (auto had = me.state.auras.find(bypass))
-                me.auras.removeAura(had);
+                auras.removeAura(had);
             return;
         }
         foreach (rank; [53_375u, 53_376])
@@ -2150,7 +2150,7 @@ mixin template WotlkClassRules()
         import dmangos.world.core.defines : Power;
 
         enum uint manaGain = 58_883;
-        if (sniperTraining(me, aura, i, standing)) // (wotlkclassprocs)
+        if (sniperTraining(character, aura, i, standing)) // (wotlkclassprocs)
             return true;
         if (!isWotlk || (aura.spell.id != 56_654 && aura.spell.id != 58_882))
             return false;
@@ -2292,7 +2292,7 @@ mixin template WotlkClassRules()
         if (ofFamily(hit.spell, SpellFamily.deathKnight, deathCoil))
             if (auto talent = me.state.auras.find(unholyBlight))
                 castCustom(blightDamage, victim.combatGuid, CustomValues.first(cast(int)(hit.damage
-                    * talent.amount[0] / 100 * (100 + glyph(me, 63_332)) / 100 / ticksOf(blightDamage))));
+                    * talent.amount[0] / 100 * (100 + glyph(character, 63_332)) / 100 / ticksOf(blightDamage))));
     }
 
     /// The amount of effect `i` of this player's rank of a talent of `ranks` (0: none).
@@ -2358,8 +2358,8 @@ mixin template WotlkClassRules()
     package(dmangos.world) void tauntReady()
     {
         enum uint taunt = 355;
-        if (!me.spells.cooldowns.ready(taunt))
-            me.spells.cooldowns.clear(taunt);
+        if (!spells.cooldowns.ready(taunt))
+            spells.cooldowns.clear(taunt);
     }
 
     /// This player's spell `hit` struck `victim` (`ClassRules.victimAuraProcs`): Vampiric Touch's Replenishment.
@@ -2399,10 +2399,10 @@ mixin template WotlkClassRules()
         enum uint vigilanceGuard = 68_066;
         enum charges = 3; // "${$34027M1*3}%"
         if (apply && aura.has(AuraType.openStable)) // Call Stabled Pet: the stable's list, by the player itself
-            return me.pets.sendStableList(me.state.guid);
+            return pets.sendStableList(me.state.guid);
         if (apply && aura.spell.id == 48_020) // Demonic Circle: Teleport: "Teleports you to your Demonic Circle and
-            if (auto circle = me.map.findObject(me.effects.slotObject(0))) // removes all snare effects" (its aura)
-                me.travel.commandTeleport(me.state.mapId, circle.position);
+            if (auto circle = me.map.findObject(effects.slotObject(0))) // removes all snare effects" (its aura)
+                travel.commandTeleport(me.state.mapId, circle.position);
         enum uint clearcasting = 12_536, presenceOfMind = 12_043;
         if (apply && (aura.spell.id == clearcasting || aura.spell.id == presenceOfMind)) // Arcane Potency: "Increases
             foreach (rank; [[31_572u, 57_531], [31_571u, 57_529]]) // the critical strike chance of your next damaging
@@ -2429,7 +2429,7 @@ mixin template WotlkClassRules()
             if (!apply)
             {
                 if (auto gone = me.state.auras.find(companion))
-                    me.auras.removeAura(gone);
+                    auras.removeAura(gone);
                 return;
             }
             // Survival Instincts: "grants you $s1% of your maximum health for $d ... After the effect expires, the
@@ -2462,8 +2462,8 @@ mixin template WotlkClassRules()
         {
             if (!apply) // (its share of damage, which Blessing of Sanctuary and Renewed Hope give too)
             {
-                if (auto guard = guardedOtherwise(me) ? null : me.state.auras.find(vigilanceGuard))
-                    me.auras.removeAura(guard);
+                if (auto guard = guardedOtherwise(character) ? null : me.state.auras.find(vigilanceGuard))
+                    auras.removeAura(guard);
                 return;
             }
             if (apply && aura.caster != me.state.guid)
@@ -2475,7 +2475,7 @@ mixin template WotlkClassRules()
         }
         if (aura.spell.id != killCommand || !apply)
             return;
-        if (auto pet = me.pets.ownPet)
+        if (auto pet = pets.ownPet)
         {
             castCustom(petBonus, pet.guid);
             if (auto bonus = pet.auras.find(petBonus))

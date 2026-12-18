@@ -27,6 +27,7 @@ enum uint friendLimit = 50, ignoreLimit = 25;
 /// See the module documentation.
 final class Contacts
 {
+    import dmangos.world.character.roles : PlayerSelf;
     import dmangos.protocol.social : Friend, friendList, friendStatus, ignoreList;
     import dmangos.world.character : Character, PlayerDirectory;
     import dmangos.world.cluster.hooks : ClusterHooks;
@@ -34,7 +35,8 @@ final class Contacts
     import dmangos.world.core.worldenvironment : WorldEnvironment;
     import dmangos.world.session : Handles, WorldState;
 
-    private Character me;
+    private PlayerSelf me;
+    private Character character; // the whole player, for what takes it
 
     // What it uses of the world, handed at construction.
     private ClusterHooks cluster;
@@ -46,6 +48,7 @@ final class Contacts
     this(Character me, ClusterHooks cluster, WorldEnvironment env, IdSource ids, PlayerDirectory players)
     {
         this.me = me;
+        this.character = me;
         this.cluster = cluster;
         this.env = env;
         this.ids = ids;
@@ -258,7 +261,7 @@ final class Contacts
             return;
         const info = online ? friendInfoOfSelf() : FriendInfo.init;
         foreach (session; players.onlinePlayers)
-            if (session !is me && session.state !is null)
+            if (session !is character && session.state !is null)
                 session.contacts.friendNews(me.state.guid, online, info);
         if (cluster.announceFriendElsewhere !is null)
             cluster.announceFriendElsewhere(me.state.guid, online, info.status, info.area, info.level, info.classId);
@@ -273,7 +276,7 @@ final class Contacts
             if (me.state is null || me.state.gmTagOn)
                 return;
             foreach (session; players.onlinePlayers)
-                if (session !is me && session.state !is null && session.contacts.befriends(me.state.guid))
+                if (session !is character && session.state !is null && session.contacts.befriends(me.state.guid))
                     session.deliver(friendStatus(what, me.state.guid, friendInfoOfSelf()));
         }
     }

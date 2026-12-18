@@ -17,7 +17,14 @@ import dmangos.world.spells.spellhandlers : Spells;
 /// See the module documentation.
 final class AutoRepeat
 {
-    private Character me;
+    import dmangos.world.combat.combathandlers : Melee;
+    import dmangos.world.character.roles : peer, PlayerSelf;
+    private PlayerSelf me;
+    // The player's other parts it calls (`handPeers`).
+    @peer private
+    {
+        Melee melee;
+    }
     private Spells spells;
 
     /// The spell shot again and again; null: none.
@@ -154,7 +161,7 @@ final class AutoRepeat
         {
             import dmangos.world.spells.aurahandlers : ProcFlag;
 
-            if (auto other = me.melee.playerOnMap(target))
+            if (auto other = melee.playerOnMap(target))
                 other.auras.procAuras(ProcFlag.takeRangedAttack, me.unit);
         }
         msToShot = cast(int) me.state.values.get!UNIT_FIELD_RANGEDATTACKTIME + cast(int) spell.recoveryTime;

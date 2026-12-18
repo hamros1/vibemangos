@@ -14,6 +14,16 @@ import dmangos.protocol.unit : mountSpecialAnim;
 
 final class PlayerMovement
 {
+    import dmangos.world.spells.aurahandlers : PlayerAuras;
+    import dmangos.world.spells.crowdcontrol : CrowdControl;
+    import dmangos.world.character.exploration : Explorer;
+    import dmangos.world.character.moveorders : MoveOrders;
+    import dmangos.world.creatures.pethandlers : Pets;
+    import dmangos.world.spells.spellhandlers : Spells;
+    import dmangos.world.character.environment : Surroundings;
+    import dmangos.world.character.taxihandlers : Taxi;
+    import dmangos.world.character.teleport : Travel;
+    import dmangos.world.character.roles : peer, PlayerSelf;
     import dmangos.log;
     import dmangos.world.social.group : GroupUpdate;
     import dmangos.world.objects.movement : MovementFlags, MovementInfo, MoveType, movingOrTurning, Position;
@@ -39,7 +49,21 @@ final class PlayerMovement
     import dmangos.world.session : Handles, WorldState;
     import dmangos.bytes;
 
-    private Character me;
+    private PlayerSelf me;
+    private Character character; // the whole player, for what takes it
+    // The player's other parts it calls (`handPeers`).
+    @peer private
+    {
+        PlayerAuras auras;
+        CrowdControl crowdControl;
+        Explorer explorer;
+        MoveOrders moveOrders;
+        Pets pets;
+        Spells spells;
+        Surroundings surroundings;
+        Taxi taxi;
+        Travel travel;
+    }
 
     // What it uses of the world, handed at construction.
     private WorldEnvironment env;
@@ -59,6 +83,7 @@ final class PlayerMovement
     {
         this.trading = trading;
         this.me = me;
+        this.character = me;
         this.env = env;
         this.fleet = fleet;
         this.groups = groups;
@@ -73,10 +98,10 @@ final class PlayerMovement
     {
         const movement = move.movement;
         // Possessing a creature or a player (Mind Control, Eyes of the Beast), the client moves it, not the player.
-        if (me.pets.activeMover)
+        if (pets.activeMover)
             return moveMover(movement, opcode);
         // Possessed, its client moves nothing: its possessor's does.
-        if (me.crowdControl.playerPossessor)
+        if (crowdControl.playerPossessor)
             return;
         if (!takeMovement(movement, opcode))
             return;
@@ -105,23 +130,23 @@ final class PlayerMovement
     package(dmangos.world) bool takeMovement(const MovementInfo movement, Opcode opcode)
     {
         // In flight, feared or disoriented the server moves the player (the client may still send heartbeats).
-        if (me.taxi.flying || !me.crowdControl.inControl)
+        if (taxi.flying || !crowdControl.inControl)
             return false;
         // A position the client cannot be at.
         const p = movement.position;
         if (!env.clientData.isValidMapCoord(me.state.mapId, p.x, p.y, p.z, p.orientation))
         {
             warning!"%s: '%s' sent an invalid position; disconnecting"(me.remoteAddress, me.state.name);
-            me.disconnect();
+            character.disconnect();
             return false;
         }
         // Until the client confirms a teleport, its movement packets are from before it; a player
         // logging out is rooted.
-        if (me.travel.teleporting != Teleport.none || me.loggingOut)
+        if (travel.teleporting != Teleport.none || character.loggingOut)
             return false;
         // The fall it ends, judged before anything else (`dmangos.world.character.environment`).
         if (opcode == Opcode.MSG_MOVE_FALL_LAND)
-            me.surroundings.landed(movement);
+            surroundings.landed(movement);
         // On a ship or an elevator the player moves with it: not checked, and checked afresh once off.
         if (movement.has(MovementFlags.onTransport))
             checkpoint = p, checkpointTime = env.now();
@@ -129,13 +154,13 @@ final class PlayerMovement
             return false;
         alignedElevator = 0; // a fresh client position or offset must be checked before following it
         me.state.movement = movement;
-        me.spells.spellsOnMovement(movement.flags);
+        spells.spellsOnMovement(movement.flags);
 
         // Moving stands the player up and ends a looping emote.
         if (movement.flags & movingOrTurning)
         {
-            if (me.state.values.getByte!UNIT_FIELD_BYTES_1(0) != me.standStateStand)
-                me.state.setStandState(me.standStateStand);
+            if (me.state.values.getByte!UNIT_FIELD_BYTES_1(0) != character.standStateStand)
+                me.state.setStandState(character.standStateStand);
             me.state.setEmoteState(0);
             me.flushPlayerChanges();
         }
@@ -148,30 +173,30 @@ final class PlayerMovement
         import std.algorithm.comparison : min;
         import std.math : abs;
 
-        if (me.moveOrders.spellPull.speed == 0)
+        if (moveOrders.spellPull.speed == 0)
             return false;
         const now = env.now();
-        const elapsed = (now - me.moveOrders.spellPull.sentAt).total!"msecs" / 1000.0f;
+        const elapsed = (now - moveOrders.spellPull.sentAt).total!"msecs" / 1000.0f;
         enum float networkSlackSeconds = 0.5f, positionSlack = 1;
-        if (elapsed > me.moveOrders.spellPull.distance / me.moveOrders.spellPull.speed + networkSlackSeconds)
+        if (elapsed > moveOrders.spellPull.distance / moveOrders.spellPull.speed + networkSlackSeconds)
         {
-            me.moveOrders.spellPull = typeof(me.moveOrders.spellPull).init;
+            moveOrders.spellPull = typeof(moveOrders.spellPull).init;
             return false;
         }
         const landing = opcode == Opcode.MSG_MOVE_FALL_LAND;
-        if (!me.moveOrders.spellPull.acknowledged || (!landing && !motion.has(MovementFlags.jumping)
+        if (!moveOrders.spellPull.acknowledged || (!landing && !motion.has(MovementFlags.jumping)
             && !motion.has(MovementFlags.fallingFar)))
             return false;
-        const dx = motion.position.x - me.moveOrders.spellPull.start.x, dy = motion.position.y - me.moveOrders.spellPull.start.y;
-        const forward = dx * me.moveOrders.spellPull.directionX + dy * me.moveOrders.spellPull.directionY;
-        const sideways = dx * me.moveOrders.spellPull.directionY - dy * me.moveOrders.spellPull.directionX;
-        const limit = min(me.moveOrders.spellPull.distance, me.moveOrders.spellPull.speed * (elapsed + networkSlackSeconds));
+        const dx = motion.position.x - moveOrders.spellPull.start.x, dy = motion.position.y - moveOrders.spellPull.start.y;
+        const forward = dx * moveOrders.spellPull.directionX + dy * moveOrders.spellPull.directionY;
+        const sideways = dx * moveOrders.spellPull.directionY - dy * moveOrders.spellPull.directionX;
+        const limit = min(moveOrders.spellPull.distance, moveOrders.spellPull.speed * (elapsed + networkSlackSeconds));
         if (forward < -positionSlack || forward > limit + positionSlack || abs(sideways) > positionSlack)
             return false;
         checkpoint = motion.position;
         checkpointTime = now;
         if (landing)
-            me.moveOrders.spellPull = typeof(me.moveOrders.spellPull).init;
+            moveOrders.spellPull = typeof(moveOrders.spellPull).init;
         return true;
     }
 
@@ -179,8 +204,8 @@ final class PlayerMovement
     /// The possessed creature moves where the client says, as those who see it are shown.
     private void moveMover(const MovementInfo movement, Opcode opcode)
     {
-        if (auto victim = me.pets.possessedPlayer)
-            if (victim.state !is null && victim.state.guid == me.pets.activeMover)
+        if (auto victim = pets.possessedPlayer)
+            if (victim.state !is null && victim.state.guid == pets.activeMover)
             {
                 // A player possessed moves where this client says: those who see it, and its own client, are shown.
                 const at = movement.position;
@@ -195,7 +220,7 @@ final class PlayerMovement
                 me.map.relocated(victim);
                 return;
             }
-        auto creature = cast(Creature) me.map.findObject(me.pets.activeMover);
+        auto creature = cast(Creature) me.map.findObject(pets.activeMover);
         if (creature is null || !creature.alive || creature.immobilized || !creature.spline.finalized)
             return;
         const p = movement.position;
@@ -232,16 +257,16 @@ final class PlayerMovement
         @Handles(Opcode.CMSG_REQUEST_VEHICLE_EXIT, WorldState.inWorld)
         void handleRequestVehicleExit()
         {
-            dismissFromVehicle(me, Yes.asked);
+            dismissFromVehicle(character, Yes.asked);
         }
 
         /// 3.3.5a: the driver gets out (`CGPetInfo::PetDismiss`): the vehicle's last move, then out.
         @Handles(Opcode.CMSG_DISMISS_CONTROLLED_VEHICLE, WorldState.inWorld)
         void handleDismissControlledVehicle(const ClientMove move)
         {
-            if (me.pets.activeMover && move.guid == me.pets.activeMover)
+            if (pets.activeMover && move.guid == pets.activeMover)
                 moveMover(move.movement, vehicleMoveRelay);
-            dismissFromVehicle(me, Yes.asked);
+            dismissFromVehicle(character, Yes.asked);
         }
 
         /// 3.3.5a: a passenger asks for the seat before its own, or after (empty messages: `CGUnit_C::VehiclePrevSeat`,
@@ -249,14 +274,14 @@ final class PlayerMovement
         @Handles(Opcode.CMSG_REQUEST_VEHICLE_PREV_SEAT, WorldState.inWorld)
         void handleRequestVehiclePrevSeat()
         {
-            stepSeat(me, -1);
+            stepSeat(character, -1);
         }
 
         /// ditto
         @Handles(Opcode.CMSG_REQUEST_VEHICLE_NEXT_SEAT, WorldState.inWorld)
         void handleRequestVehicleNextSeat()
         {
-            stepSeat(me, 1);
+            stepSeat(character, 1);
         }
 
         /// 3.3.5a: a passenger asks for a seat it names, of the vehicle it rides.
@@ -264,24 +289,24 @@ final class PlayerMovement
         void handleRequestVehicleSwitchSeat(const ClientSwitchSeat request)
         {
             if (request.vehicle == me.state.movement.transportGuid)
-                switchSeat(me, request.seat);
+                switchSeat(character, request.seat);
         }
 
         /// 3.3.5a: the driver moves to another seat: the vehicle's last move, then the seat.
         @Handles(Opcode.CMSG_CHANGE_SEATS_ON_CONTROLLED_VEHICLE, WorldState.inWorld)
         void handleChangeSeatsOnControlledVehicle(const ClientChangeSeats request)
         {
-            if (me.pets.activeMover && request.guid == me.pets.activeMover)
+            if (pets.activeMover && request.guid == pets.activeMover)
                 moveMover(request.movement, vehicleMoveRelay);
             if (request.vehicle == me.state.movement.transportGuid)
-                switchSeat(me, request.seat);
+                switchSeat(character, request.seat);
         }
 
         /// 3.3.5a: the driver puts a passenger out (`CVehicle_C::EjectPassenger`: its guid, unpacked).
         @Handles(Opcode.CMSG_EJECT_PASSENGER, WorldState.inWorld)
         void handleEjectPassenger(const ClientGuid request)
         {
-            ejectPassenger(me, request.guid);
+            ejectPassenger(character, request.guid);
         }
     }
 
@@ -295,7 +320,7 @@ final class PlayerMovement
     {
         MovementInfo relayed = movement;
         relayed.time = me.serverTime();
-        me.map.sendToWatchers(me, movementRelay(opcode, me.state.guid, relayed, extra));
+        me.map.sendToWatchers(character, movementRelay(opcode, me.state.guid, relayed, extra));
     }
 
     /// Move an elevator or raid ship passenger between client heartbeats.
@@ -308,7 +333,7 @@ final class PlayerMovement
 
         auto move = &me.state.movement;
         const type = highGuidOf(move.transportGuid);
-        if (me.map is null || me.travel.teleporting != Teleport.none || !move.has(MovementFlags.onTransport)
+        if (me.map is null || travel.teleporting != Teleport.none || !move.has(MovementFlags.onTransport)
             || (type != HighGuid.gameObject && !(isWotlk && type == HighGuid.moTransport && me.map.instanceId)))
         {
             alignedElevator = 0;
@@ -358,7 +383,7 @@ final class PlayerMovement
     package(dmangos.world) void movedOn(const MovementInfo movement, Opcode opcode)
     {
         const p = movement.position;
-        me.map.relocated(me);
+        me.map.relocated(character);
         if (me.state is null)
             return; // a replica noticed the player and the new node owns it
 
@@ -367,13 +392,13 @@ final class PlayerMovement
             if (auto group = groups.of(me.state.guid))
             {
                 groupPositionAt = p;
-                group.updatePlayerOutOfRange(me, GroupUpdate.position);
+                group.updatePlayerOutOfRange(character, GroupUpdate.position);
             }
-        me.explorer.afterMove();
+        explorer.afterMove();
         trading.cancelTradeOutOfReach();
-        me.surroundings.trackFall(movement, opcode);
+        surroundings.trackFall(movement, opcode);
         if (p.z < -500)
-            me.surroundings.fellUnderMap();
+            surroundings.fellUnderMap();
     }
 
     /**
@@ -400,7 +425,7 @@ final class PlayerMovement
         {
             warning!"%s: '%s' moved %.1f yards in %.1f seconds (at most %.1f allowed); put back"(me.remoteAddress,
                 me.state.name, moved, elapsed, allowed);
-            me.travel.teleportTo(me.state.mapId, checkpoint);
+            travel.teleportTo(me.state.mapId, checkpoint);
             return false;
         }
         if (now - checkpointTime >= 2.seconds)
@@ -434,7 +459,7 @@ final class PlayerMovement
             || distance2d(heldAt, movement.position) <= heldSlack)
             return true;
         warning!"%s: '%s' moved while rooted or stunned; put back"(me.remoteAddress, me.state.name);
-        me.travel.teleportTo(me.state.mapId, heldAt);
+        travel.teleportTo(me.state.mapId, heldAt);
         return false;
     }
 
@@ -457,7 +482,7 @@ final class PlayerMovement
     @Handles(Opcode.CMSG_MOUNTSPECIAL_ANIM, WorldState.inWorld)
     void handleMountSpecialAnim()
     {
-        me.map.sendToWatchers(me, mountSpecialAnim(me.state.guid));
+        me.map.sendToWatchers(character, mountSpecialAnim(me.state.guid));
     }
 
     @Handles(Opcode.CMSG_STANDSTATECHANGE, WorldState.inWorld)
@@ -472,12 +497,12 @@ final class PlayerMovement
 
         enum uint taxiFlight = 0x100000;
         const v = &me.state.values;
-        if (!me.state.alive || v.get!UNIT_FIELD_MOUNTDISPLAYID || (v.unitFlags & taxiFlight) || me.crowdControl.outOfControl)
+        if (!me.state.alive || v.get!UNIT_FIELD_MOUNTDISPLAYID || (v.unitFlags & taxiFlight) || crowdControl.outOfControl)
             return;
-        me.auras.interrupt(AuraInterrupt.animCancels);
+        auras.interrupt(AuraInterrupt.animCancels);
         me.state.setStandState(cast(ubyte) request.state);
         if (request.state == stand)
-            me.auras.interrupt(AuraInterrupt.standingCancels); // food and drink end
+            auras.interrupt(AuraInterrupt.standingCancels); // food and drink end
         me.flushPlayerChanges();
         me.send(ServerStandStateUpdate(cast(ubyte) request.state));
     }

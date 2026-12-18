@@ -31,17 +31,30 @@ static immutable uint[] trapActivationProcs = [19184, 19387, 19388, 19389, 19390
 /// See the module documentation.
 final class PhysicalClasses
 {
+    import dmangos.world.spells.aurahandlers : PlayerAuras;
+    import dmangos.world.spells.classspells : ClassRules;
+    import dmangos.world.spells.spellhandlers : Spells;
+    import dmangos.world.character.roles : peer, PlayerPresence;
     import dmangos.world.character : Character;
     import dmangos.world.session : Handles, WorldState;
     import dmangos.bytes;
 
-    private Character me;
+    private PlayerPresence me;
+    private Character character; // the whole player, for what takes it
+    // The player's other parts it calls (`handPeers`).
+    @peer private
+    {
+        PlayerAuras auras;
+        ClassRules classRules;
+        Spells spells;
+    }
     private WorldEnvironment env;
 
     ///
     this(Character me, WorldEnvironment env)
     {
         this.me = me;
+        this.character = me;
         this.env = env;
     }
 
@@ -64,7 +77,7 @@ final class PhysicalClasses
         if (spell.id == lastStand)
         {
             const health = cast(int)(me.state.values.maxHealth * 30 / 100);
-            me.classRules.castCustom(lastStandHealth, me.state.guid, CustomValues.first(health));
+            classRules.castCustom(lastStandHealth, me.state.guid, CustomValues.first(health));
             return true;
         }
         static if (isWotlk)
@@ -92,7 +105,7 @@ final class PhysicalClasses
         const rage = cast(int) me.state.values.power(Power.rage); // (in tenths)
         const extra = rage < 300 ? rage : 300;
         // Glyph of Execution: "deals damage as if you had $58367s1 additional rage"
-        const counted = extra + (isTbc ? glyph(me, 58_367) * 10 : 0);
+        const counted = extra + (isTbc ? glyph(character, 58_367) * 10 : 0);
         const damage = value + me.state.stats.attackPower / 5 + cast(int)(counted * spell.casting.dmgMultiplier[i]);
         int keep;
         foreach (id; suddenDeath)
@@ -100,7 +113,7 @@ final class PhysicalClasses
                 keep = talent.spell.simpleValue(1) * 10;
         const left = rage - extra;
         me.state.modifyPower(Power.rage, (left < keep ? (rage < keep ? rage : keep) : left) - rage);
-        me.classRules.castCustom(executeDamage, target.combatGuid, CustomValues.first(damage));
+        classRules.castCustom(executeDamage, target.combatGuid, CustomValues.first(damage));
         return true;
     }
 
@@ -116,7 +129,7 @@ final class PhysicalClasses
         enum uint improvedSapStealth = 14093, stealthFirstRank = 1784;
         if (c.spell == improvedSapStealth)
         {
-            me.classRules.hostCastHighestRank(EntityRef(me.state.guid), stealthFirstRank, true);
+            classRules.hostCastHighestRank(EntityRef(me.state.guid), stealthFirstRank, true);
             return true;
         }
         return false;
@@ -137,7 +150,7 @@ final class PhysicalClasses
         enum ulong cheetahAndPack = 0x200000;
         if (ofFamily(spell, SpellFamily.hunter, cheetahAndPack)
                 && spell.casting.applyAuraName[0] == AuraType.modIncreaseSpeed)
-            values[0] += me.spells.spellMod(SpellModOp.effect2, spell, 0);
+            values[0] += spells.spellMod(SpellModOp.effect2, spell, 0);
     }
 
     /**
@@ -149,8 +162,8 @@ final class PhysicalClasses
     package void effectsLanded(const(SpellInfo)* spell, const(ulong)[] landed, ulong aimedAt)
     {
         if (spell.links.length)
-            linkedLandings(me, spell, landed, aimedAt);
-        glyphsLanded(me, spell, landed);
+            linkedLandings(character, spell, landed, aimedAt);
+        glyphsLanded(character, spell, landed);
         static if (!isTbc)
             if (env.settings.forever && landed.length)
             {
@@ -158,7 +171,7 @@ final class PhysicalClasses
 
                 const buff = goreDrinkerBuff(env.clientData, spell.id, me.state.auras.list, me.state.values.maxHealth);
                 if (buff.spell)
-                    me.classRules.castCustom(buff.spell, me.state.guid, CustomValues.first(buff.heal));
+                    classRules.castCustom(buff.spell, me.state.guid, CustomValues.first(buff.heal));
             }
         import dmangos.world.spells.classspells : ofFamily;
         import dmangos.world.spells.procs : ProcEx, ProcHit;
@@ -174,7 +187,7 @@ final class PhysicalClasses
         foreach (target; landed)
             if (target != me.state.guid)
                 if (auto unit = me.map.unit(target))
-                    me.auras.procAuras(procOnTrapActivation, unit, ProcHit(spell, ProcEx.normalHit, 0, 0, true));
+                    auras.procAuras(procOnTrapActivation, unit, ProcHit(spell, ProcEx.normalHit, 0, 0, true));
     }
 
     /**
@@ -198,7 +211,7 @@ final class PhysicalClasses
                         && (aura.misc(k) == 4086 || aura.misc(k) == 4087) && affects(aura, k, *heal.spell))
                 {
                     if (uniform01(me.map.random) * 100 < aura.amount[k])
-                        me.classRules.castCustom(cleansing, target.combatGuid);
+                        classRules.castCustom(cleansing, target.combatGuid);
                     return;
                 }
     }
@@ -229,7 +242,7 @@ final class PhysicalClasses
             if ((sting.effects & (1 << k)) && sting.type(k) == AuraType.modStat && sting.misc(k) == 0)
                 strength = sting.amount[k];
         if (strength < 0)
-            me.classRules.castCustom(staminaReduced, target.combatGuid, CustomValues.first(strength * percent / 100));
+            classRules.castCustom(staminaReduced, target.combatGuid, CustomValues.first(strength * percent / 100));
     }
 
     /// This hunter's Scorpid Sting left `target`: the stamina Improved Scorpid Sting took goes with it ("targets
