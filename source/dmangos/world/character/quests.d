@@ -691,17 +691,20 @@ struct QuestRow
             q.maxLevel = 255;
         // Classic-DB leaves these gates unset. The selector spells 17451/17452 give 6000 reputation
         // in the chosen school before its trainer can offer the quest (vMaNGOS issue #3451).
+        // The Art of the Armorsmith and The Way of the Weaponsmith (the Alliance's, the Horde's), their guilds' factions.
+        enum : uint { armorsmithA = 5283, armorsmithH = 5301, weaponsmithA = 5284, weaponsmithH = 5302 }
+        enum : uint { armorsmiths = 46, weaponsmiths = 289, chosenSchool = 6000 }
         if (q.requiredMinRepFaction == 0)
         {
             switch (q.id)
             {
-            case 5283, 5301:
-                q.requiredMinRepFaction = 46;
-                q.requiredMinRepValue = 6000;
+            case armorsmithA, armorsmithH:
+                q.requiredMinRepFaction = armorsmiths;
+                q.requiredMinRepValue = chosenSchool;
                 break;
-            case 5284, 5302:
-                q.requiredMinRepFaction = 289;
-                q.requiredMinRepValue = 6000;
+            case weaponsmithA, weaponsmithH:
+                q.requiredMinRepFaction = weaponsmiths;
+                q.requiredMinRepValue = chosenSchool;
                 break;
             default:
                 break;

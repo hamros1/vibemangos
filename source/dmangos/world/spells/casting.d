@@ -7,6 +7,7 @@
 module dmangos.world.spells.casting;
 
 import dmangos.world.spells.ids;
+import dmangos.world.spells.namedspells : EarthShield;
 import dmangos.clientversion : isTbc, isWotlk;
 
 public import dmangos.world.spells.ids : ImplicitTarget, DamageClass;
@@ -463,7 +464,8 @@ private float tbcShieldCoefficient(const ref SpellInfo spell, size_t i, float do
     // The 2.4 PTR's highest two ranks tested at 55.9%, consistent with TBC Classic's 56%.
     if (type == AuraType.manaShield && family == mage && (flags & 0x8000))
         return 0.56f * downrank * penalty;
-    if (i == 0 && (spell.id == 974 || spell.id == 32593 || spell.id == 32594))
+    with (EarthShield) // (its 2.4.3 ranks)
+    if (i == 0 && (spell.id == rank1 || spell.id == rank2 || spell.id == rank3))
         return 0.286f * downrank;
     return 0;
 }

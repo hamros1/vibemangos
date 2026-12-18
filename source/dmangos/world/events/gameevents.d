@@ -40,6 +40,7 @@ import dmangos.world.data.worlddata : EventCreature, EventMail, PoolMember, Ship
 import dmangos.world.core.context : WorldContext;
 import dmangos.cluster.services : ServiceHost;
 import dmangos.world.character : PlayerDirectory;
+import dmangos.world.events.scourgelayout : cultistEngineer, summonerShield;
 import dmangos.world.events.sunsreach : SunsReachFollower;
 
 import std.datetime : Date, DateTime, SysTime, UTC, LocalTime, dur;
@@ -271,8 +272,8 @@ final class EventCalendar
                 }
                 else if (auto go = cast(GameObject) o)
                     if ((eventObject(go.spawn.guid) && !gameObjectInEvents(go.spawn.guid)) ||
-                        (context.invasionHere.invasionLayout !is null && go.template_.entry == 181142 &&
-                         !context.invasionHere.invasionLayout.actorPresent(16230, go.spawn, context.invasionHere.invasion)))
+                        (context.invasionHere.invasionLayout !is null && go.template_.entry == summonerShield &&
+                         !context.invasionHere.invasionLayout.actorPresent(cultistEngineer, go.spawn, context.invasionHere.invasion)))
                         gone ~= go.guid;
             });
             foreach (guid; gone)

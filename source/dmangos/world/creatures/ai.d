@@ -1649,6 +1649,7 @@ private:
     private ulong spellListTarget(int id)
     {
         auto map = me.map;
+        import std.algorithm.searching : canFind;
         import std.random : uniform;
 
         switch (id)
@@ -1692,7 +1693,8 @@ private:
         }
         default: // attacks: a player it fights, at random (not its victim, for the "non-tank" ones, if it can)
         {
-            const nonTank = id == 101 || id == 108 || id == 110 || id == 120;
+            static immutable int[4] nonTankRows = [101, 108, 110, 120]; // CMaNGOS `creature_spell_targeting`'s
+            const nonTank = nonTankRows[].canFind(id);
             ulong[] players;
             foreach (guid, _; threat)
                 if (auto who = combatTarget(guid))

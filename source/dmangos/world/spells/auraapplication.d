@@ -23,6 +23,7 @@ import dmangos.world.spells.wotlklanded : polymorphLook;
 import dmangos.world.spells.wotlktalents : borrowedTime, shadowAffinity;
 import dmangos.world.spells.caster : Caster;
 import dmangos.world.spells.ids;
+import dmangos.world.spells.namedspells : EarthShield;
 import dmangos.world.spells.relics : relicBonus;
 import dmangos.world.spells : SpellData, SpellInfo;
 import dmangos.world.combat.unit : UnitKind, UnitRef;
@@ -139,8 +140,9 @@ AuraCast auraCast(ref Caster caster, const(SpellInfo)* spell, ubyte effects, ulo
         petAuraValues(caster.creature, spell, a.values);
     }
     static if (isTbc) // Earth Shield: its heals by its shaman's healing power (3.3.5a's share: TrinityCore's of 379)
-        if (isAuraEffect(spell, 0, effects) && (spell.id == 974 || spell.id == 32593 || spell.id == 32594
-                || isWotlk && (spell.id == 49_283 || spell.id == 49_284)))
+        with (EarthShield)
+        if (isAuraEffect(spell, 0, effects) && (spell.id == rank1 || spell.id == rank2 || spell.id == rank3
+                || isWotlk && (spell.id == rank4 || spell.id == rank5)))
             a.values[0] += cast(int)(caster.healingPower() * (isWotlk ? 0.4762f : caster.coefficient(spell, 0)));
     // A priest's or paladin's absorb uses healing power. A mage's or warlock's uses the spell's school.
     static if (isTbc)

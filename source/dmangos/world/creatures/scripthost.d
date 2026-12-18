@@ -12,6 +12,7 @@ import std.typecons : Flag, No, Yes;
 mixin template CreatureScripting()
 {
     import dmangos.world.core.map : Map;
+    import dmangos.world.events.scourgelayout : cultistEngineer, summonerShield;
     import dmangos.bytes : ByteReader, ByteWriter;
     import dmangos.scripting.api;
     import dmangos.scripting.registry : ScriptHandle, ScriptRuntime;
@@ -71,10 +72,7 @@ mixin template CreatureScripting()
     }
 
     /// Whether it has a script.
-    @property bool scripted() const
-    {
-        return cast(bool) behaviour;
-    }
+    @property bool scripted() const { return cast(bool) behaviour; }
 
     /// The `ScriptName` of its script; null if it has none.
     @property string behaviourName() const
@@ -2394,7 +2392,7 @@ mixin template CreatureScripting()
     bool hostDisruptEngineer(EntityRef who)
     {
         auto session = playerSession(who);
-        if (me.template_.entry != 16230 || !me.alive || session is null) return false;
+        if (me.template_.entry != cultistEngineer || !me.alive || session is null) return false;
         const spell = lore.spellInfo(31315);
         if (spell is null) return false;
         const rune = spell.reagents[0], count = spell.casting.reagentCount[0];
@@ -2402,7 +2400,7 @@ mixin template CreatureScripting()
         if (session.scriptHooks.scriptCast(spell.id, me.guid, true) != ActionResult.ok) return false;
         session.gmActions.takeItem(rune, count);
         if (auto map = world_)
-            if (const shield = hostObjectNearby(181142, 3))
+            if (const shield = hostObjectNearby(summonerShield, 3))
                 map.removeObject(shield.guid);
         return true;
     }
