@@ -48,8 +48,15 @@ jobs_for() {
 # Runs "$@" holding the machine's one build lock: the compilers of two checks at once (two agents, two
 # worktrees) do not add up past the memory, whatever harness directory each uses.
 BUILD_LOCK="${DMANGOS_BUILD_LOCK:-${XDG_RUNTIME_DIR:-/tmp}/dmangos-build.lock}"
+# A dmd run here compiles the whole program at once: -lowmem, its collector on, takes a quarter off its peak (the 3.3.5a
+# data loader 15 GB, not 20, which took the desktop down on 2026-12-18) for about ten seconds more.
 with_build_lock() {
-    flock "$BUILD_LOCK" "$@"
+    if [ "$1" = dmd ]; then
+        shift
+        flock "$BUILD_LOCK" dmd -lowmem "$@"
+    else
+        flock "$BUILD_LOCK" "$@"
+    fi
 }
 
 db_running() { [ -f "$H/run/mariadb.pid" ] && kill -0 "$(cat "$H/run/mariadb.pid")" 2>/dev/null; }

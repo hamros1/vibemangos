@@ -149,7 +149,7 @@ stage "the 3.3.5a world server compiles (dub configuration worldserver-wotlk: ve
 (cd "$REPO" && with_build_lock dmd -o- -verrors=0 -version=Have_dmangos -version=ClientWotlk -Isource -i=dmangos source/dmangos/world/main.d) \
     > "$H/wotlk-compile.log" 2>&1 || { grep -v Deprecation "$H/wotlk-compile.log" | head -20; echo "FAIL: the 3.3.5a world server does not compile"; kill $servers_pid $unit_pid $versions_pid 2>/dev/null; exit 1; }
 if [ -d "$TBC_CLIENT_DATA/dbc" ]; then
-    # The data loaders' compiles (about 10 GB each) take the build lock: beside the servers' builds and the test
+    # The data loaders' compiles (12 to 15 GB each) take the build lock: beside the servers' builds and the test
     # shards they ran the machine out of memory (2026-12-09: swap full, the gate killed twice).
     stage "the 2.4.3 client data loads with the 2.4.3 build's formats ($TBC_CLIENT_DATA)"
     (cd "$REPO" && with_build_lock dmd -version=Have_dmangos -version=ClientTbc -Isource -i=dmangos tools/tbcdata.d thirdparty/build/libdmnav.a -L-lstdc++ -of="$H/tbcdata") \
