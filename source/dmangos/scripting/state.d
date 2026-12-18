@@ -418,20 +418,23 @@ unittest
     // Naxxramas' ice blocks of Sapphiron's fight were appended after Gothik's adds: lockouts saved before Gothik's
     // list (and the enum-blind saves of 219ecf7 keyed off that layout), and those saved with it, still load, with no
     // blocks to restore.
+    import dmangos.clientversion : isWotlk;
     import dmangos.scripting.api : EncounterState, EntityRef;
     import dmangos.content.naxxramas : Naxxramas, NaxxEncounter;
 
     static assert(fnv1a(layoutOf!(Naxxramas, 0)) == 0xf681f342534aff66UL);
     static assert(legacyDungeonLayout(0xf681f342534aff66UL) == 0x2edbb9bc0f083bfeUL);
     static assert(fnv1a(layoutOf!(Naxxramas, 1)) == 0x5506193a617504baUL, "Gothik's layout, as main saved it");
-    static assert(layoutFingerprint!Naxxramas == 0xfc3a35330ae6391dUL);
+    // (3.3.5a's appends whether the raid fell, for its feats)
+    static assert(layoutFingerprint!Naxxramas == (isWotlk ? 0xb107ae39f6a8bdcfUL : 0xfc3a35330ae6391dUL));
 
     Naxxramas copy;
     copy.encounters[NaxxEncounter.sapphiron] = EncounterState.inProgress;
     copy.encounters[NaxxEncounter.gothik] = EncounterState.done;
     ByteWriter current;
     saveScript(copy, current);
-    const body = current.data[ulong.sizeof .. $ - uint.sizeof]; // without the empty list of blocks
+    // without the empty list of blocks (and on 3.3.5a whether the raid fell)
+    const body = current.data[ulong.sizeof .. $ - uint.sizeof - (isWotlk ? bool.sizeof : 0)];
 
     foreach (const stored; [0x5506193a617504baUL, 0xf681f342534aff66UL, 0x2edbb9bc0f083bfeUL])
     {
