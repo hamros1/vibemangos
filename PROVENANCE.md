@@ -1108,7 +1108,7 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
 * Projects: ArcEmu
 * Functions: `Player::RemoteRevive`, `World::DisconnectUsersWithPlayerName`
 
-## world/core/grid.d
+## grid.d
 
 * Projects: CMaNGOS
 * Files: `GridDefines.h`

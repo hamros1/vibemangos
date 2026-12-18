@@ -1,4 +1,4 @@
-plate('World', 'maps', 'Maps and sight', { src: 'world/core/map.d world/core/grid.d store.d world/core/spawner.d', doc: 'ARCHITECTURE.md', see: 'terrain movement spawns' })
+plate('World', 'maps', 'Maps and sight', { src: 'world/core/map.d grid.d store.d world/core/spawner.d', doc: 'ARCHITECTURE.md', see: 'terrain movement spawns' })
 .flow('A player walks', `
 m 0,1 Player moves :hot
 c 1,0 New cell?|66.67 yards

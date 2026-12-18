@@ -20,6 +20,7 @@ source/dmangos/             code shared by every server
   hex.d                       hex <-> bytes, usable in CTFE (hexLiteral!"...")
   log.d                       leveled logger with compile-time checked format strings
   timer.d                     IntervalTimer: periods of the update tick
+  grid.d                      grid cells shared by maps, the spawn index and the cluster's regions
   crypto/                     SRP6, SHA-1 helpers, BigInt <-> little-endian, OS randomness
   mysql/                      run-time loaded MySQL C API binding; connection with compile-time checked queries
   net/                        epoll event loop, select elsewhere (server.d); compile-time packet dispatch (dispatch.d)
@@ -29,7 +30,9 @@ source/dmangos/protocol/    the client protocol (docs/PROTOCOL.md), a module per
                               quest.d, npc.d, experience.d, reputation.d, group.d, guild.d, social.d, duel.d, pet.d,
                               mail.d, auction.d, battleground.d, instance.d, teleport.d, death.d, environment.d, ticket.d, gameobject.d, taxi.d, trade.d,
                               worldstate.d; grunt.d, the
-                              login server's protocol
+                              login server's protocol; opcodes.d (opcode and result code values), crypt.d (header
+                              encryption with the session key), updatefields.d (the client's update field table),
+                              guid.d (guids and their high parts), movementinfo.d (movement info, flags and speeds)
 source/dmangos/scripting/   the scripting framework (docs/SCRIPTING.md): api.d (handles, events, contexts,
                               host interfaces), registry.d (UDAs, compile-time discovery, generated dispatch,
                               pools), schedule.d (timers as data), state.d (state saved by reflection),
@@ -52,7 +55,6 @@ source/dmangos/world/       the world server
     writebehind.d               writes to the database from a thread of their own, through a log
     map.d                       players, creatures and game objects on a map: cells, sight, broadcasting,
                                 the tick that moves creatures
-    grid.d                      grid cells shared by maps and the spawn index
     online.d                    OnlinePlayer and Directory: what groups and channels see of players
     defines.d                   shared game constants: classes, powers, item classes, slots
     names.d                     character name rules
@@ -65,8 +67,6 @@ source/dmangos/world/       the world server
     scripthost.d                the player's session as the host of spell and area trigger scripts
     whisper.d                   whispers across a cluster
     packets.d                   the packet structs' old home: imports the protocol package's groups publicly
-    opcodes.d                   opcode and result code values
-    crypt.d                     header encryption with the session key
     addons.d                    addon list parsing and SMSG_ADDON_INFO
     queries.d                   item query and chat message bodies
   character/                  the player's character
@@ -128,9 +128,8 @@ source/dmangos/world/       the world server
     spline.d                    walks along a path in time, SMSG_MONSTER_MOVE and its create block part
     dynobject.d                 the spot of a persistent area aura (a dynamic object)
     gameobjecthandlers.d        handlers: using game objects (doors, chests, chairs, traps, quest objects)
-    updatefields.d              the client's update field table; constants and per-type tables derived from it
-    package.d                   guids, update field values, SMSG_UPDATE_OBJECT blocks
-    movement.d                  movement info and speeds
+    package.d                   update field values, SMSG_UPDATE_OBJECT blocks; the guids' functions, imported publicly
+    movement.d                  the game's part of movement (jumps, pulls); imports the client's publicly
     ships.d                     the ships at sea, the transport clock, and elevators' homes and paths (`WorldContext.fleet`)
     scriptrunner.d              game objects' scripts: their events, ticks and host (`WorldContext.objectScripts`)
     respawns.d                  chests checkpointed and restored, game objects used up and respawning (`WorldContext.objectRespawns`)

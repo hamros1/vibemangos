@@ -937,7 +937,7 @@ version (unittest)
         import dmangos.world.core.config : WorldConfig;
         import dmangos.world.events.gameevents : GameEvent, ScheduleType;
         import dmangos.world.objects.gameobject : GameObjectSpawn;
-        import dmangos.world.core.grid : cellKeyAt;
+        import dmangos.grid : cellKeyAt;
         import dmangos.world.tests.testdata : testClientData, testWorldData;
 
         auto client = testClientData();

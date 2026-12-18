@@ -1137,7 +1137,7 @@ unittest
 unittest
 {
     import core.time : msecs;
-    import dmangos.world.core.grid : cellKeyAt;
+    import dmangos.grid : cellKeyAt;
     import dmangos.world.core.map : Map, MapSettings;
     import dmangos.world.cluster.migration : Migrant, MigrantKind;
 

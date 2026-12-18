@@ -10,7 +10,7 @@ import dmangos.vmap.math : AABox, Ray, Vector3;
 import dmangos.world.data.clientdata : ClientData;
 import dmangos.world.objects.elevators : DockRoute, ElevatorPath;
 import dmangos.world.objects.gameobject : GameObjectType;
-import dmangos.world.core.grid : cellCoordinate, cellKey, cellSize;
+import dmangos.grid : cellCoordinate, cellKey, cellSize;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.objects : UpdateValues;
 import dmangos.protocol.updatefields;
@@ -416,7 +416,7 @@ unittest
     import dmangos.world.data.clientdata : transportAnimationFormat;
     import dmangos.world.creatures.creature : Creature, CreatureParts, CreatureSpawn, CreatureTemplate;
     import dmangos.world.objects.gameobject : GameObject, GameObjectSpawn, GameObjectTemplate;
-    import dmangos.world.core.grid : cellKeyAt;
+    import dmangos.grid : cellKeyAt;
     import dmangos.world.core.map : Map, MapObject, MapSettings;
     import dmangos.world.cluster.migration : Migrant, MigrantKind;
     import dmangos.world.creatures.motion : launch, WaypointMovement, WaypointNode;

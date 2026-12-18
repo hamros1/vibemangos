@@ -10,7 +10,7 @@ module dmangos.world.cluster.migration;
 import dmangos.bytes : ByteReader, ByteWriter;
 import dmangos.world.creatures.creature : Creature, CreatureParts, CreatureSpawn, CreatureTemplate, Npc, NpcStandIn, TempSpawn, TempSpawnType, VirtualItem;
 import dmangos.world.objects.gameobject : GameObject, GameObjectSpawn, GameObjectTemplate, GameObjectType, GoLootState;
-import dmangos.world.core.grid : cellKeyAt;
+import dmangos.grid : cellKeyAt;
 import dmangos.world.objects : HighGuid, highGuidOf, makeGuid, temporaryCounterStart, UpdateValues;
 import dmangos.world.character.loot : Loot, LootItem, maxLootItems;
 import dmangos.world.core.map : Inhabitant, Map, MapObject, MapSettings, VisibilityFacts;

@@ -244,7 +244,7 @@ private ubyte[] useItem(ubyte bag, ubyte slot)
 unittest
 {
     import dmangos.world.creatures.creature : TempSpawnType;
-    import dmangos.world.core.grid : cellKeyAt;
+    import dmangos.grid : cellKeyAt;
     import dmangos.world.cluster.replication : encodeState;
     import dmangos.world.spells.ids : ImplicitTarget, SpellEffect;
 

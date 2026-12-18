@@ -54,7 +54,7 @@ final class CreatureLoans
 
     package(dmangos.world) void askCreatureLoans(Map map_, Creature caller, UnitRef enemy, float radius)
     {
-        import dmangos.world.core.grid : cellKeyAt;
+        import dmangos.grid : cellKeyAt;
         import dmangos.world.core.defines : UnitFlags;
         import dmangos.world.objects : counterOf;
         import dmangos.world.combat.relations : reactionTo, Relating, ReputationRank;
@@ -124,7 +124,7 @@ final class CreatureLoans
     package void creatureLoanGained(const ref Region r, const(ubyte)[] state)
     {
         import dmangos.bytes : ByteReader;
-        import dmangos.world.core.grid : cellKey, noCell;
+        import dmangos.grid : cellKey, noCell;
         import dmangos.world.cluster.migration : decodeBundle;
 
         localCreatureLoans[r.id] = r;
@@ -211,7 +211,7 @@ final class CreatureLoans
 
     package void creatureLoanLost(const ref Region r)
     {
-        import dmangos.world.core.grid : cellKey;
+        import dmangos.grid : cellKey;
 
         const local = localCreatureLoans.get(r.id, Region.init);
         if (!localCreatureLoans.remove(r.id))
@@ -235,7 +235,7 @@ final class CreatureLoans
 
     package(dmangos.world) void updateCreatureLoans(MonoTime now)
     {
-        import dmangos.world.core.grid : cellKey;
+        import dmangos.grid : cellKey;
 
         if (!localCreatureLoans.length || now < nextCreatureLoanCheck || !env.canWrite())
             return;

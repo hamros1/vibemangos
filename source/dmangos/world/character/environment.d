@@ -989,7 +989,7 @@ unittest
     import dmangos.world.spells.auras : makeAura;
     import dmangos.world.core.config : WorldConfig;
     import dmangos.world.creatures.creature : CreatureSpawn;
-    import dmangos.world.core.grid : cellKeyAt;
+    import dmangos.grid : cellKeyAt;
     import dmangos.world.session.inworld : ArrivalAction;
     import dmangos.world.objects.movement : MovementInfo, Position;
     import dmangos.world.character.player : DeathState;

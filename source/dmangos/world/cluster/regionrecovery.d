@@ -11,7 +11,7 @@ import dmangos.cluster.regions : Region;
 import dmangos.world.creatures.creature : Creature, CreatureSpawn, TempSpawnType;
 import dmangos.world.objects.gameobject : GameObject, GameObjectSpawn, GameObjectTemplate, GameObjectType;
 import dmangos.world.cluster.migration : Migrant, MigrantKind, encodeBundle;
-import dmangos.world.core.grid : cellKeyAt;
+import dmangos.grid : cellKeyAt;
 import dmangos.world.objects : HighGuid, highGuidOf, isCreatureGuid, makeGuid, temporaryCounterStart;
 import dmangos.world.instances.bgqueue : battlegroundOfMap;
 import dmangos.scripting.api : EntityRef;

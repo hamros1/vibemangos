@@ -18,7 +18,7 @@ import dmangos.clientversion : isWotlk;
 import dmangos.protocol.packet : Packet;
 import dmangos.world.creatures.npchandlers : NpcFlag;
 import dmangos.world.objects.movement : Position;
-import dmangos.world.core.grid : cellCoordinate, cellKey, cellKeyAt, noCell;
+import dmangos.grid : cellCoordinate, cellKey, cellKeyAt, noCell;
 import dmangos.world.creatures.ai : LinkEvent;
 import dmangos.world.combat.unit : UnitRef;
 import dmangos.world.creatures.creature : Creature, TempSpawnType;

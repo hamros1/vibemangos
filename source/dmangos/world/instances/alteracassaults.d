@@ -189,7 +189,7 @@ mixin template ValleyAssaults()
 
     private bool ensureGroundCommander(Battleground copy, ubyte side)
     {
-        import dmangos.world.core.grid : cellKeyAt;
+        import dmangos.grid : cellKeyAt;
         import dmangos.world.core.map : MapObject;
         auto map = copy.context.existingMap(copy.mapId, copy.instance);
         if (map is null)

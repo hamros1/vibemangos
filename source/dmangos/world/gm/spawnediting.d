@@ -7,7 +7,7 @@ module dmangos.world.gm.spawnediting;
 import dmangos.world.creatures.creature : Creature, CreatureSpawn;
 import dmangos.world.objects.gameobject : GameObject, GameObjectSpawn, GameObjectType;
 import dmangos.world.objects.movement : Position;
-import dmangos.world.core.grid : cellKeyAt;
+import dmangos.grid : cellKeyAt;
 import dmangos.world.core.map : Map;
 import dmangos.world.core.context : WorldContext;
 import dmangos.world.core.idsource : IdSource;
@@ -140,7 +140,7 @@ final class SpawnEditor
     bool deleteCreatureSpawn(Map map, Creature creature)
     {
         import std.algorithm.mutation : remove;
-        import dmangos.world.core.grid : cellKeyAt;
+        import dmangos.grid : cellKeyAt;
 
         const s = creature.spawn;
         if (!env.canWrite())
@@ -276,7 +276,7 @@ final class SpawnEditor
     bool deleteGameObjectSpawn(Map map, GameObject go)
     {
         import std.algorithm.mutation : remove;
-        import dmangos.world.core.grid : cellKeyAt;
+        import dmangos.grid : cellKeyAt;
 
         const s = go.spawn;
         if (!env.canWrite())

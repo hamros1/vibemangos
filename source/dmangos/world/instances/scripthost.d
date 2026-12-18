@@ -803,7 +803,7 @@ final class InstanceScript : InstanceHost
 
     void hostLoadCell(Location at)
     {
-        import dmangos.world.core.grid : cellKeyAt;
+        import dmangos.grid : cellKeyAt;
 
         if (map !is null && clientData !is null && clientData.isValidMapCoord(mapId, at.x, at.y, at.z))
             map.loadCell(cellKeyAt(at.x, at.y));

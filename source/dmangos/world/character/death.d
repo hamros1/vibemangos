@@ -908,7 +908,7 @@ package(dmangos.world):
 unittest
 {
     import core.time : MonoTime, seconds;
-    import dmangos.world.core.grid : cellKeyAt;
+    import dmangos.grid : cellKeyAt;
     import dmangos.world.core.map : Map;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;

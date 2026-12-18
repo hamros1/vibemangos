@@ -186,7 +186,7 @@ version (unittest)
 unittest
 {
     import dmangos.world.objects.gameobject : GameObject, GameObjectSpawn, GameObjectTemplate, goStateActive, goStateReady;
-    import dmangos.world.core.grid : cellKeyAt;
+    import dmangos.grid : cellKeyAt;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata : mapWarsongGulch, raceOrc;
@@ -348,7 +348,7 @@ unittest
 {
     import dmangos.world.combat : MeleeDamage, MeleeHitOutcome;
     import dmangos.world.creatures.creature : CreatureSpawn;
-    import dmangos.world.core.grid : cellKeyAt;
+    import dmangos.grid : cellKeyAt;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.character.player : DeathState;

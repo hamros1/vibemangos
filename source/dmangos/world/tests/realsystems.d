@@ -292,7 +292,7 @@ unittest
     import dmangos.world.instances.alterac;
     import dmangos.world.instances.bgqueue : BattlegroundEntry, BattlegroundType;
     import dmangos.world.objects.gameobject : GameObject;
-    import dmangos.world.core.grid : cellKeyAt;
+    import dmangos.grid : cellKeyAt;
     import dmangos.world.core.map : MapObject;
     import dmangos.world.objects.movement : Position;
     import dmangos.protocol.opcodes : Opcode;

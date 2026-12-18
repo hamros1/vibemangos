@@ -1717,7 +1717,7 @@ final class Battleground
 
     private void spawnPowerUp(Map map, uint guid)
     {
-        import dmangos.world.core.grid : cellKeyAt;
+        import dmangos.grid : cellKeyAt;
         import dmangos.world.objects : HighGuid, makeGuid;
 
         const spawn = context.gameObjectSpawnOf(guid);
@@ -1996,7 +1996,7 @@ private:
     /// The pair's spawns whose cells are loaded come now; the others when their cells load.
     void spawnPair(ubyte event1, ubyte event2)
     {
-        import dmangos.world.core.grid : cellKeyAt;
+        import dmangos.grid : cellKeyAt;
 
         auto map = maps.existingMap(mapId, instance);
         if (map is null)
@@ -2111,7 +2111,7 @@ unittest
     import dmangos.world.tests.realspelltests : haveRealData, RealWorld;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
-    import dmangos.world.core.grid : cellKeyAt;
+    import dmangos.grid : cellKeyAt;
     import dmangos.world.data.worlddata : PoolChooser, PoolMember;
     import std.random : Random;
 

@@ -70,7 +70,7 @@ import dmangos.world.objects.movement : Position;
 import dmangos.world.cluster.migration : Migrant, MigrantKind, encodeBundle;
 import dmangos.world.cluster.replication : Replica, Replicator;
 import dmangos.world.social.channel : ChannelSettings;
-import dmangos.world.core.grid : cellKeyAt;
+import dmangos.grid : cellKeyAt;
 import dmangos.world.social.channelservice : channelCommand, ChannelCall, ChannelOp, ChannelService, ChannelsHost;
 import dmangos.world.instances.battleground : Battlegrounds;
 import dmangos.world.events.gameevents : GameEvents, scheduleFor;

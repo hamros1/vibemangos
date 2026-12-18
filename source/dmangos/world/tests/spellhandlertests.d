@@ -36,7 +36,7 @@ unittest
     import dmangos.world.spells.auras : makeAura;
     import dmangos.world.data.clientdata : chrRacesFormat, factionTemplateFormat, spellRadiusFormat;
     import dmangos.world.core.defines : Power;
-    import dmangos.world.core.grid : cellKeyAt;
+    import dmangos.grid : cellKeyAt;
     import dmangos.world.objects.movement : Position;
     import dmangos.protocol.opcodes : Opcode;
     import dmangos.world.character.player : PlayerState;
@@ -202,7 +202,7 @@ unittest
     import dmangos.world.spells.auras : makeAura;
     import dmangos.world.data.clientdata : chrRacesFormat, factionTemplateFormat, spellCastTimesFormat, spellRangeFormat;
     import dmangos.world.core.defines : Power;
-    import dmangos.world.core.grid : cellKeyAt;
+    import dmangos.grid : cellKeyAt;
     import dmangos.world.objects.movement : Position;
     import dmangos.protocol.opcodes : Opcode;
     import dmangos.world.character.player : PlayerState;
@@ -399,7 +399,7 @@ unittest
     import dmangos.world.character.store : GroupRecord, GroupMemberRecord;
     import dmangos.world.data.clientdata : spellCastTimesFormat, spellRangeFormat;
     import dmangos.world.core.defines : Power;
-    import dmangos.world.core.grid : cellKeyAt;
+    import dmangos.grid : cellKeyAt;
     import dmangos.world.social.group : RemoveMethod;
     import dmangos.world.objects.movement : Position;
     import dmangos.protocol.opcodes : Opcode;
@@ -585,7 +585,7 @@ unittest
     import dmangos.world.data.clientdata : spellCastTimesFormat, spellRadiusFormat;
     import dmangos.world.creatures.creature : CreatureSpawn;
     import dmangos.world.core.defines : Power;
-    import dmangos.world.core.grid : cellKeyAt;
+    import dmangos.grid : cellKeyAt;
     import dmangos.world.social.group : RemoveMethod;
     import dmangos.world.objects.movement : Position;
     import dmangos.protocol.opcodes : Opcode;
@@ -780,7 +780,7 @@ unittest
     import dmangos.world.character.store : GroupRecord, GroupMemberRecord;
     import dmangos.world.data.clientdata : spellRadiusFormat;
     import dmangos.world.core.defines : Power;
-    import dmangos.world.core.grid : cellKeyAt;
+    import dmangos.grid : cellKeyAt;
     import dmangos.world.objects.movement : Position;
     import dmangos.protocol.opcodes : Opcode;
     import dmangos.world.character.player : PlayerState;
@@ -950,7 +950,7 @@ unittest
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata;
     import dmangos.protocol.updatefields;
-    import dmangos.world.core.grid : cellKeyAt;
+    import dmangos.grid : cellKeyAt;
 
     const directory = buildPath(tempDir, imported!"std.format".format!"dmangos-spell-handoff-test-%s"(imported!"std.process".thisProcessID));
     writeTestHouseVmaps(directory);
@@ -1618,7 +1618,7 @@ unittest
     assert(opcodesOf(reelIn()).canFind(Opcode.SMSG_LOOT_RESPONSE), "junk");
 
     import dmangos.world.core.context : WorldContext;
-    import dmangos.world.core.grid : cellKeyAt;
+    import dmangos.grid : cellKeyAt;
     import dmangos.world.session.inworld : ArrivalAction;
     import dmangos.world.cluster.replication : encodeState;
 

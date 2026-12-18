@@ -86,7 +86,7 @@ unittest
     import dmangos.clientversion : isTbc;
     import dmangos.dbc : buildDbc;
     import dmangos.protocol.npc : ClientGossipSelectOption, ServerGossipMessage;
-    import dmangos.world.core.grid : cellKeyAt;
+    import dmangos.grid : cellKeyAt;
     import dmangos.bytes : ByteReader;
     import dmangos.serialization : deserialize;
     import dmangos.world.creatures.creature : CreatureSpawn, CreatureTemplate;

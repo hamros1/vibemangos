@@ -59,7 +59,7 @@ final class Ships
     package(dmangos.world) bool[ulong] elevatorHomesFor(uint mapId)
     {
         import dmangos.world.objects.gameobject : GameObjectType;
-        import dmangos.world.core.grid : cellSize;
+        import dmangos.grid : cellSize;
 
         if (auto homes = mapId in longElevatorHomes)
             return *homes;

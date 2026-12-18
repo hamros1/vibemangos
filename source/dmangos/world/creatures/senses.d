@@ -500,7 +500,7 @@ unittest
 {
     import dmangos.world.spells.auras : AuraType, makeAura;
     import dmangos.world.creatures.creature : CreatureSpawn, CreatureTemplate;
-    import dmangos.world.core.grid : cellKeyAt;
+    import dmangos.grid : cellKeyAt;
     import dmangos.world.character.teleport : moveTo;
     import dmangos.auth.accounts : AccountLevel;
 

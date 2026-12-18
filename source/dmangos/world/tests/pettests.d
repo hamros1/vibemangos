@@ -669,7 +669,7 @@ unittest
     import dmangos.serialization : serialize;
     import dmangos.world.creatures.creature : CreatureSpawn;
     import dmangos.world.core.defines : UnitFlags;
-    import dmangos.world.core.grid : cellKeyAt;
+    import dmangos.grid : cellKeyAt;
     import dmangos.world.cluster.replication : encodePlayerState, encodeState;
 
     auto db = newDatabase();
@@ -811,7 +811,7 @@ unittest
     import dmangos.serialization : serialize;
     import dmangos.world.creatures.creature : CreatureSpawn;
     import dmangos.world.core.defines : UnitFlags;
-    import dmangos.world.core.grid : cellKeyAt;
+    import dmangos.grid : cellKeyAt;
     import dmangos.world.cluster.replication : encodePlayerState, encodeState;
     import dmangos.world.spells.casting : SpellTargets;
     import dmangos.world.spells.ids : SpellEffect;

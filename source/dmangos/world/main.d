@@ -479,7 +479,7 @@ private int run(WorldConfig config, string configPath, Battlegroup pool = null, 
         context.cluster.releaseStock = &bridge.releaseStock;
         context.nodeId = cluster.id;
         context.cluster.regionOwnerAround = (uint map, Position at, float radius) {
-            import dmangos.world.core.grid : cellKeyAt;
+            import dmangos.grid : cellKeyAt;
 
             const owner = cluster.regions.ownerAt(map, cellKeyAt(at.x, at.y));
             foreach (offset; [[radius, 0], [-radius, 0], [0, radius], [0, -radius]])

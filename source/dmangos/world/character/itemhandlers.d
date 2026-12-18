@@ -1169,7 +1169,7 @@ unittest
 /// Limited stock of a vendor another node simulates: reserved there, used, refused or given back.
 unittest
 {
-    import dmangos.world.core.grid : cellKeyAt;
+    import dmangos.grid : cellKeyAt;
     import dmangos.world.creatures.npcdata : VendorItem;
     import dmangos.world.cluster.replication : encodeState, Replicable;
 

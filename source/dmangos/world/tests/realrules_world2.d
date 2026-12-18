@@ -79,7 +79,7 @@ unittest
 {
     import dmangos.world.core.context : WorldContext;
     import dmangos.world.creatures.creature : CreatureSpawn;
-    import dmangos.world.core.grid : cellKeyAt;
+    import dmangos.grid : cellKeyAt;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.data.worlddata : PoolMember;
 

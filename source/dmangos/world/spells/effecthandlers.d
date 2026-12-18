@@ -1414,7 +1414,7 @@ unittest
     import dmangos.world.spells.auras : makeAura;
     import dmangos.world.tests.testclient : loggedIn, newCreationContext;
     import dmangos.world.cluster.replication : encodeState;
-    import dmangos.world.core.grid : cellKeyAt;
+    import dmangos.grid : cellKeyAt;
 
     auto trap = cast(GameObject) a.map.findObject(first);
     auto spot = at;

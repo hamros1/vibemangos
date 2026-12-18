@@ -56,7 +56,7 @@ The packages, from the bottom up; a module imports from its own layer and those 
 
 | Layer | Units | What it is |
 |---|---|---|
-| base | `bytes`, `hex`, `json`, `log`, `timer`, `metrics`, `clientversion`, `plaindata`, `serialization`, `events`, `store`, `frozen`, `crypto`, `dbc`, `mapfile`, `mpq`, `testrunner` | building blocks, no game in them |
+| base | `bytes`, `hex`, `json`, `log`, `timer`, `metrics`, `clientversion`, `plaindata`, `serialization`, `events`, `store`, `frozen`, `crypto`, `dbc`, `mapfile`, `mpq`, `testrunner`, `grid` | building blocks, no game rules in them (`grid`: the map cells and their keys) |
 | io | `net`, `mysql`, `vmap`, `navigation` | the sockets, the database, geometry |
 | protocol | `dmangos.protocol` | the wire: opcodes, packets, framing and the header cipher, update fields, guids, movement data, the codes packets carry |
 | accounts, script API, cluster | `auth`, `scripting`, `cluster` | the account store the world reads; the script API (the world implements it, content uses it); the cluster's links, leases and messages (docs/CLUSTER.md), which the world uses and adapts (`world.cluster`) |

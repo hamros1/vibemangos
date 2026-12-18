@@ -231,7 +231,7 @@ static if (isWotlk)
 
         import dmangos.protocol.quest : ClientQuestgiverChooseReward;
         import dmangos.world.cluster.replication : encodeState, Replica;
-        import dmangos.world.core.grid : cellKeyAt;
+        import dmangos.grid : cellKeyAt;
         import dmangos.world.creatures.creature : Creature;
         import std.typecons : No;
 

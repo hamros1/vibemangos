@@ -636,7 +636,7 @@ unittest
     import dmangos.world.data.clientdata : factionTemplateFormat;
     import dmangos.world.core.context : PlayerRelay, WorldContext;
     import dmangos.world.creatures.creature : Creature;
-    import dmangos.world.core.grid : cellKeyAt;
+    import dmangos.grid : cellKeyAt;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.session.packets : ClientGuid, ClientPlayerLogin;
@@ -755,7 +755,7 @@ unittest
     import dmangos.world.data.clientdata : factionTemplateFormat;
     import dmangos.world.core.context : PlayerRelay, WorldContext;
     import dmangos.world.creatures.creature : Creature;
-    import dmangos.world.core.grid : cellKeyAt;
+    import dmangos.grid : cellKeyAt;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.session.packets : ClientGuid, ClientPlayerLogin;

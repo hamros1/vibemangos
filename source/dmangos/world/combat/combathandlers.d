@@ -1214,7 +1214,7 @@ unittest
     import dmangos.world.creatures.creature : CreatureSpawn, CreatureTemplate;
     import dmangos.world.core.defines : equipmentSlotOffhand, inventorySlotBag0, InventoryType, UnitFlags;
     import dmangos.world.creatures.eventai : castTriggered;
-    import dmangos.world.core.grid : cellKeyAt;
+    import dmangos.grid : cellKeyAt;
     import dmangos.world.session.inworld : ArrivalAction;
     import dmangos.world.character.inventory : itemPos, ItemPosCount;
     import dmangos.world.core.map : Map;

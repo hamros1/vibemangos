@@ -9,7 +9,7 @@ import dmangos.bytes : ByteReader, ByteWriter;
 import core.time : MonoTime;
 import dmangos.world.creatures.creature : Creature, CreatureSpawn, TempSpawnType;
 import dmangos.world.cluster.migration : Migrant, encodeBundle;
-import dmangos.world.core.grid : cellKeyAt;
+import dmangos.grid : cellKeyAt;
 import dmangos.world.objects : temporaryCounterStart;
 import dmangos.world.instances.bgqueue : battlegroundOfMap;
 import dmangos.world.instances.encounterend : encounterEnded, endsEncounter;

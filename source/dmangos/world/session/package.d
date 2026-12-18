@@ -493,7 +493,7 @@ final class WorldSession : NetSession, ReusesOutput, BoundedOutput
 
     private bool ownsRecoveryPosition(const ref CharacterData saved)
     {
-        import dmangos.world.core.grid : cellKeyAt;
+        import dmangos.grid : cellKeyAt;
 
         return env.canWrite() && context.cluster.sharesCells
             && context.cluster.ownsCell(saved.map, cellKeyAt(saved.position.x, saved.position.y))

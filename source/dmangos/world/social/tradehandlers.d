@@ -893,7 +893,7 @@ unittest
 {
     import core.time : MonoTime, msecs, seconds;
     import dmangos.world.core.defines : inventorySlotBag0;
-    import dmangos.world.core.grid : cellKeyAt;
+    import dmangos.grid : cellKeyAt;
     import dmangos.world.character.inventory : ItemRecord;
     import dmangos.world.character.player : PlayerState;
     import dmangos.world.cluster.replication : encodePlayerState;

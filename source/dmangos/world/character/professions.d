@@ -86,7 +86,7 @@ unittest
 {
     import dmangos.world.character : Character;
     import dmangos.world.objects.gameobject : GameObjectSpawn, GameObjectTemplate, GameObjectType;
-    import dmangos.world.core.grid : cellKeyAt;
+    import dmangos.grid : cellKeyAt;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.cluster.replication : encodeState;
     import dmangos.world.spells.casting : SpellCastResult;

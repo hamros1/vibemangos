@@ -472,7 +472,7 @@ unittest
     import dmangos.dbc : buildDbc;
     import dmangos.serialization : serialize;
     import dmangos.world.data.clientdata : chrRacesFormat, factionTemplateFormat, spellDurationFormat, spellRadiusFormat;
-    import dmangos.world.core.grid : cellKeyAt;
+    import dmangos.grid : cellKeyAt;
     import dmangos.world.session.inworld : ArrivalAction;
     import dmangos.world.character.player : PlayerState;
     import dmangos.world.character.playercreate : NewSpell;

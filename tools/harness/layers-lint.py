@@ -25,7 +25,7 @@ RECORD = os.path.join(HERE, 'layers-uses.txt')
 # From the bottom up; units in one layer may import each other.
 LAYERS = [
     ('base', 'bytes hex json log timer metrics clientversion plaindata serialization events store frozen crypto dbc '
-             'mapfile mpq testrunner'),
+             'mapfile mpq testrunner grid'),
     ('io', 'net mysql vmap navigation'),
     ('protocol', 'protocol'),
     ('accounts, script API, cluster', 'auth scripting cluster'),

@@ -56,7 +56,7 @@ import dmangos.world.objects.movement : Position;
 import dmangos.world.cluster.migration : Migrant, MigrantKind, encodeBundle;
 import dmangos.world.cluster.replication : Replica, Replicator;
 import dmangos.world.social.channel : ChannelSettings;
-import dmangos.world.core.grid : cellKeyAt;
+import dmangos.grid : cellKeyAt;
 import dmangos.world.social.channelservice : channelCommand, ChannelCall, ChannelOp, ChannelService, ChannelsHost;
 import dmangos.world.instances.battleground : Battlegrounds;
 import dmangos.world.events.gameevents : GameEvents, scheduleFor;
@@ -583,7 +583,7 @@ unittest
 {
     import dmangos.cluster.regions : CellRect;
     import dmangos.world.objects.gameobject : GameObjectTemplate;
-    import dmangos.world.core.grid : cellCoordinate;
+    import dmangos.grid : cellCoordinate;
     import dmangos.world.tests.testclient : newCreationContext, newDatabase;
 
     auto db = newDatabase();
@@ -628,7 +628,7 @@ unittest
     import dmangos.cluster.regions : CellRect;
     import dmangos.world.spells.auras : AuraType, makeAura;
     import dmangos.world.objects.gameobject : GameObjectTemplate, goStateActive;
-    import dmangos.world.core.grid : cellCoordinate;
+    import dmangos.grid : cellCoordinate;
     import dmangos.world.objects.movement : MoveType;
     import dmangos.world.spells.spellhandlers : testSpell;
     import dmangos.world.tests.testclient : newCreationContext, newDatabase;
@@ -714,7 +714,7 @@ unittest
 {
     import dmangos.cluster.regions : CellRect;
     import dmangos.world.core.config : WorldConfig;
-    import dmangos.world.core.grid : cellCoordinate;
+    import dmangos.grid : cellCoordinate;
     import dmangos.world.cluster.migration : MigrantKind;
     import dmangos.world.tests.testclient : newCreationContext, newDatabase;
     import dmangos.world.tests.testdata : creatureInnkeeper;
@@ -776,7 +776,7 @@ unittest
 unittest
 {
     import dmangos.cluster.regions : CellRect;
-    import dmangos.world.core.grid : cellCoordinate;
+    import dmangos.grid : cellCoordinate;
     import dmangos.world.tests.testclient : newCreationContext, newDatabase;
     import dmangos.world.tests.testdata : creatureInnkeeper;
     import dmangos.protocol.updatefields : UNIT_FIELD_HEALTH;
@@ -817,7 +817,7 @@ unittest
     import dmangos.dbc : buildDbc;
     import dmangos.world.data.clientdata : lockFormat;
     import dmangos.world.objects.gameobject : GameObjectTemplate, GoLootState;
-    import dmangos.world.core.grid : cellCoordinate;
+    import dmangos.grid : cellCoordinate;
     import dmangos.world.character.loot : lootRow;
     import dmangos.world.character.loothandlers : ClientLootSlot;
     import dmangos.world.character.player : PlayerState;
@@ -924,7 +924,7 @@ unittest
 {
     import dmangos.cluster.regions : CellRect;
     import dmangos.world.objects.gameobject : GameObjectTemplate, goStateActive;
-    import dmangos.world.core.grid : cellCoordinate;
+    import dmangos.grid : cellCoordinate;
     import dmangos.world.tests.testclient : newCreationContext, newDatabase;
 
     auto db = newDatabase();
@@ -983,7 +983,7 @@ unittest
 {
     import dmangos.cluster.regions : CellRect;
     import dmangos.world.objects.gameobject : GameObjectTemplate;
-    import dmangos.world.core.grid : cellCoordinate;
+    import dmangos.grid : cellCoordinate;
     import dmangos.world.tests.testclient : newCreationContext, newDatabase;
 
     auto db = newDatabase();
@@ -1035,7 +1035,7 @@ unittest
 {
     import dmangos.cluster.regions : CellRect;
     import dmangos.world.objects.gameobject : GameObjectTemplate;
-    import dmangos.world.core.grid : cellCoordinate;
+    import dmangos.grid : cellCoordinate;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.tests.testclient : newCreationContext, newDatabase;
     import dmangos.world.tests.testdata : creatureInnkeeper;
@@ -1118,7 +1118,7 @@ unittest
 {
     import dmangos.cluster.regions : CellRect;
     import dmangos.world.cluster.fencing : FencedDatabase;
-    import dmangos.world.core.grid : cellCoordinate;
+    import dmangos.grid : cellCoordinate;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.tests.testclient : newDatabase;
     import dmangos.world.tests.testdata : creatureInnkeeper, testClientData, testWorldData;
@@ -1329,7 +1329,7 @@ unittest
 {
     import dmangos.cluster.regions : CellRect;
     import dmangos.world.objects.gameobject : GameObjectTemplate;
-    import dmangos.world.core.grid : cellCoordinate;
+    import dmangos.grid : cellCoordinate;
     import dmangos.world.tests.testclient;
     import dmangos.world.data.worlddata : PoolChooser;
     import std.algorithm.searching : all;
@@ -1428,7 +1428,7 @@ unittest
     import dmangos.mysql : DatabaseException;
     import dmangos.world.data.database : WorldDatabase;
     import dmangos.world.objects.gameobject : GameObjectTemplate;
-    import dmangos.world.core.grid : cellCoordinate;
+    import dmangos.grid : cellCoordinate;
     import dmangos.world.tests.testclient;
     import std.typecons : AutoImplement;
 
@@ -1516,7 +1516,7 @@ unittest
 {
     import dmangos.cluster.regions : CellRect;
     import dmangos.world.objects.gameobject : GameObjectTemplate;
-    import dmangos.world.core.grid : cellCoordinate;
+    import dmangos.grid : cellCoordinate;
     import dmangos.world.tests.testclient : newCreationContext, newDatabase;
     import dmangos.world.tests.testdata : creatureInnkeeper;
 
@@ -1645,7 +1645,7 @@ unittest
 unittest
 {
     import dmangos.cluster.regions : CellRect, CreatureLease, Region, RegionState, creatureLeaseMap;
-    import dmangos.world.core.grid : cellCoordinate;
+    import dmangos.grid : cellCoordinate;
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata;
     import dmangos.protocol.updatefields : UNIT_FIELD_HEALTH;

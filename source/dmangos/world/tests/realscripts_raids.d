@@ -32,7 +32,7 @@ import dmangos.protocol.updatefields;
 /// Molten Core trash uses the database timer and tracks the linked boss across cells.
 unittest
 {
-    import dmangos.world.core.grid : cellKeyAt;
+    import dmangos.grid : cellKeyAt;
 
     if (!haveRealData())
         return;
@@ -532,7 +532,7 @@ unittest
             }),
             Stage(0, 90, [24327, 24178, 24328, 24324, 24687]),
             Stage(0, 1, null, null, null, null, (Scene s, Creature boss) {
-                import dmangos.world.core.grid : cellKeyAt;
+                import dmangos.grid : cellKeyAt;
 
                 // Jeklik's native death both weakens Hakkar and closes her Aspect's expression gate.
                 foreach (ref spawn; s.w.context.worldData.creatureSpawns)

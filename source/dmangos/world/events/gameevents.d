@@ -249,7 +249,7 @@ final class EventCalendar
     /// After events changed: in every loaded map, spawns now away go, and spawns now in come (where their cells are loaded).
     package(dmangos.world) void gameEventSpawnsChanged()
     {
-        import dmangos.world.core.grid : cellKeyAt;
+        import dmangos.grid : cellKeyAt;
 
         void refresh(Map m)
         {

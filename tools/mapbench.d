@@ -77,7 +77,7 @@ void main()
     {
         auto w = new Walker(makeGuid(HighGuid.unit, 1, i + 1), Position(uniform(0.0f, side, rng), uniform(0.0f, side, rng), 0),
             i % 3 == 0, uniform(0.0f, 6.28f, rng));
-        import dmangos.world.core.grid : cellKeyAt;
+        import dmangos.grid : cellKeyAt;
         byCell[cellKeyAt(w.at.x, w.at.y)] ~= w;
         if (w.moves) movers ~= w;
     }

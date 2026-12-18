@@ -18,7 +18,7 @@ import dmangos.world.data.worlddata;
 import dmangos.world.creatures.creature : CreatureSpawn, CreatureTemplate;
 import dmangos.world.objects.gameobject : GameObjectSpawn, GameObjectTemplate;
 import dmangos.world.data.conditions : Condition, ConditionType, Conditions;
-import dmangos.world.core.grid : cellKeyAt;
+import dmangos.grid : cellKeyAt;
 import dmangos.world.creatures.npcdata;
 
 /// Make a fixture row with default values for the trailing columns the loader skips.
