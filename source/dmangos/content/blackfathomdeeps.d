@@ -212,7 +212,7 @@ unittest
         deeps.raise(ObjectLoaded(objectRef(shrine1 + i)));
     deeps.raise(Signal(objectRef(shrine1), BlackfathomDeeps.Signals.fireLit));
     deeps.run(5000);
-    assert(!deeps.host.done("summon 4825"), "not while Kelris lives");
+    assert(!deeps.host.did("summon 4825"), "not while Kelris lives");
     deeps.raise(CreatureDied(creatureRef(kelris)));
     assert(deeps.host.times("signal 21118 blackfathomdeeps.fire_of_akumai.kelris_dead 0") == 1
         && deeps.host.times("signal 21121 blackfathomdeeps.fire_of_akumai.kelris_dead 0") == 1);
@@ -222,11 +222,11 @@ unittest
     assert(deeps.host.times("summon 4825") == 3 && deeps.host.times("summon 4977") == 10);
     foreach (spawn; 1 .. deeps.host.spawned + 1)
     {
-        assert(!deeps.host.done("door 21117 open"));
+        assert(!deeps.host.did("door 21117 open"));
         foreach (entry; [akumaiSnapjaw, akumaiServant, barbedCrustacean, murkshallowSoftshell])
             deeps.raise(CreatureDied(creatureRef(entry, 1000 + spawn)));
     }
-    assert(deeps.host.done("door 21117 open"));
+    assert(deeps.host.did("door 21117 open"));
     deeps.raise(Signal(objectRef(fathomStone), BlackfathomDeeps.Signals.stoneUsed));
     deeps.raise(Signal(objectRef(fathomStone), BlackfathomDeeps.Signals.stoneUsed));
     assert(deeps.host.times("summon 12876") == 1);

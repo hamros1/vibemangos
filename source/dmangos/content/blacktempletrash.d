@@ -184,19 +184,19 @@ unittest
     alias self = dmangos.content.blacktempletrash;
     auto fighter = runCreature!self("npc_bonechewer_combatant", combatant);
     fighter.host.fighting = false;
-    fighter.host.nearby = creatureRef(brawler);
+    fighter.host.nearby[brawler] = creatureRef(brawler);
     fighter.raise(Spawned());
     fighter.run(25_000);
-    assert(fighter.host.done("faction 1692") && fighter.host.done("signal blacktemple.bout_begins 0"), "a bout");
+    assert(fighter.host.did("faction 1692") && fighter.host.did("signal 23222 blacktemple.bout_begins 0"), "a bout");
     fighter.raise(Damaged(playerRef, 10, 90, 89));
-    assert(fighter.host.done("signal blacktemple.bout_ends 0") && fighter.host.done("faction 0"), "a player between");
+    assert(fighter.host.did("signal 23222 blacktemple.bout_ends 0") && fighter.host.did("faction 0"), "a player between");
 
     auto partner = runCreature!self("npc_bonechewer_brawler", brawler);
     partner.host.fighting = false;
     partner.raise(Signal(creatureRef(combatant), boutBegins));
-    assert(partner.host.done("faction 1693") && partner.host.done("attack"));
+    assert(partner.host.did("faction 1693") && partner.host.did("attack 23222 23239"));
     partner.raise(Damaged(creatureRef(combatant), 10, 45, 39));
-    assert(partner.host.done("evade"), "at 40% the bout is given up");
+    assert(partner.host.did("evade"), "at 40% the bout is given up");
     partner.raise(Reset());
-    assert(partner.host.done("faction 0") && partner.host.done("text 21544"));
+    assert(partner.host.did("faction 0") && partner.host.did("text 21544"));
 }

@@ -751,11 +751,11 @@ unittest
     host.near ~= creatureRef(BashirNpc.apprentice);
     host.minute = 120;
     m.raid.tick(w, 10_000);
-    assert(m.raid.stage == BashirStage.gathering && host.times("summon 23242") == 3 && host.done("summon 23241"));
-    assert(host.done("keep loaded 23473 true"), "the apprentice keeps the outpost loaded");
+    assert(m.raid.stage == BashirStage.gathering && host.times("summon 23242") == 3 && host.did("summon 23241"));
+    assert(host.did("keep loaded 23473 true"), "the apprentice keeps the outpost loaded");
     foreach (_; 0 .. 120)
         m.raid.tick(w, 1000);
-    assert(host.done("say 23430 -1015039") && host.done("say 23242 -1015043"), "the speech and the ranger's question");
+    assert(host.did("say 23430 -1015039") && host.did("say 23242 -1015043"), "the speech and the ranger's question");
     raise(Signal(m.raid.tech, bashirReady));
     assert(m.raid.stage == BashirStage.wave1 && host.times("summon 23246") == 5, "five slaves at first");
     // Fifteen slain: the Flesh Fiend.
@@ -766,9 +766,9 @@ unittest
                 raise(CreatureDied(mob, EntityRef(7), summoned: true));
                 break;
             }
-    assert(host.done("summon 23249"), "the Flesh Fiend after fifteen");
+    assert(host.did("summon 23249"), "the Flesh Fiend after fifteen");
     raise(CreatureDied(m.raid.others[0], EntityRef(7), summoned: true));
-    assert(m.raid.stage == BashirStage.interlude1 && host.done("summon 23243"), "won: the assistant flies down");
+    assert(m.raid.stage == BashirStage.interlude1 && host.did("summon 23243"), "won: the assistant flies down");
     raise(CreatureDied(m.raid.tech, EntityRef(7), summoned: true));
     assert(m.raid.stage == BashirStage.idle, "the Aether-Tech dead, it is over");
 
@@ -778,6 +778,6 @@ unittest
     vendor.raise(WaypointReached(1, 14));
     vendor.raise(WaypointReached(2, 4));
     vendor.raise(WaypointReached(2, 5));
-    vendor.tick(19_000);
+    vendor.run(19_000);
     assert(vendor.host.did("say -1015053") && vendor.host.did("cast 41457"), "its lightning and its words");
 }

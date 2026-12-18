@@ -534,7 +534,7 @@ struct StormwindRecruiter
 
 unittest
 {
-    import dmangos.content.kalimdortesting;
+    import dmangos.content.testing;
 
     alias self = dmangos.content.worldobjects;
 
@@ -545,11 +545,11 @@ unittest
     bell.host.minute = 2 * 60 + 59;
     bell.raise(Spawned());
     bell.run(30_000);
-    assert(!bell.host.has("sound 6594"));
+    assert(!bell.host.did("sound 6594"));
     bell.host.minute = 3 * 60;
     bell.run(36_000);
     size_t tolls;
-    foreach (d; bell.host.did)
+    foreach (d; bell.host.log)
         tolls += d == "sound 6594";
     assert(tolls == 3);
 
@@ -558,9 +558,9 @@ unittest
     wagon.host.nearby[3989] = creatureRef(3989);
     wagon.raise(TrapSprung(hero));
     wagon.run(2000);
-    assert(wagon.host.has("move 3989"));
+    assert(wagon.host.did("move 3989"));
     wagon.run(45_000);
-    assert(wagon.host.has("home 3989") && !wagon.busy);
+    assert(wagon.host.did("home 3989") && !wagon.busy);
 
     // The transpolyporter carries only those with a transponder.
     auto porter = DrivenObject!self("go_transpolyporter_bb", 142_172);
@@ -573,25 +573,25 @@ unittest
     brew.host.area = 3703;
     brew.raise(Spawned());
     brew.run(5000);
-    assert(!brew.host.has("music 11810 11811"));
+    assert(!brew.host.did("music 11810 11811"));
     brew.host.holidays[BrewfestMusic.brewfest] = true;
     brew.run(5000);
-    assert(brew.host.has("music 11810 11811"));
+    assert(brew.host.did("music 11810 11811"));
     assert(BrewfestMusic.sideOf(809) == 1 && BrewfestMusic.sideOf(14) == 2);
 
     // A fissure's bubbles every two seconds.
     auto fissure = DrivenObject!self("go_bubbly_fissure", 177_524);
     fissure.raise(Spawned());
     fissure.run(2000);
-    assert(fissure.host.has("aura around 17775"));
+    assert(fissure.host.did("aura around 17775"));
     auto distiller = DrivenObject!self("go_ectoplasmic_distiller_trap", 181_054);
     distiller.raise(Spawned());
     distiller.run(2000);
-    assert(distiller.host.has("aura around 27420"));
+    assert(distiller.host.did("aura around 27420"));
 
     // A rift sends an invader while fewer than three are near.
     auto rift = DrivenObject!self("go_elemental_rift", 179_666);
     rift.raise(Spawned());
     rift.run(30_000);
-    assert(rift.host.has("summon 14460"));
+    assert(rift.host.did("summon 14460"));
 }

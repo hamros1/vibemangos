@@ -550,7 +550,7 @@ struct SilithusColossus
 
 unittest
 {
-    import dmangos.content.kalimdortesting;
+    import dmangos.content.testing;
     alias self = dmangos.content.silithus;
 
     auto s = Driven!self("npc_solenor", 14_536);
@@ -558,20 +558,20 @@ unittest
     assert(s.raise(GossipHello(hero)));
     s.raise(GossipSelect(hero, 0, 0, Solenor.showFace));
     s.run(10_000);
-    assert(s.host.has("emote 11") && s.host.has("entry 14530") && s.host.has("cast 23272"));
+    assert(s.host.did("emote 11") && s.host.did("become 14530") && s.host.did("cast 23272"));
     s.raise(EnteredCombat(hero));
     s.raise(Damaged(EntityRef(8), 100, 100, 95));
-    assert(s.host.has("summon 14503") && s.host.has("despawn"), "another player: the Cleaner");
+    assert(s.host.did("summon 14503") && s.host.did("despawn"), "another player: the Cleaner");
 
     // The Tear calls Anachronos; the scene runs to its end and its credit.
     // The war effort: a Colossus's fall.
     auto regal = Driven!self("npc_silithus_boss", 15_741);
     regal.raise(Died(hero));
-    assert(regal.host.has("colossus 1"));
+    assert(regal.host.did("colossus 1"));
 
     auto tear = DrivenObject!self("go_crystalline_tear", 180_633);
     tear.raise(QuestAccepted(hero, AnachronosTheAncient.questPawnOnTheEternalBoard));
-    assert(tear.host.has("summon 15381"));
+    assert(tear.host.did("summon 15381"));
 
     alias A = AnachronosTheAncient;
     auto a = Driven!self("npc_anachronos_the_ancient", A.npcAnachronos);
@@ -579,29 +579,29 @@ unittest
     a.run(2100);
     assert(a.host.summons == 4 + 3, "four in the scene, three conquerors");
     a.run(5000);
-    assert(a.host.summons == 7 + 20 + 18 && a.host.has("emote 5"), "the armies");
+    assert(a.host.summons == 7 + 20 + 18 && a.host.did("emote 5"), "the armies");
     a.run(60_000);
-    assert(a.host.has("move 15378 1"), "Merithra sent; the scene waits for her");
+    assert(a.host.did("move 15378 1"), "Merithra sent; the scene waits for her");
     const merithra = a.host.summoned[3];
     a.raise(SummonedArrived(merithra, A.Point.dragonAttack));
     a.run(45_000);
-    assert(a.host.has("cast as 15378 25105") && a.host.has("cast as 15380 25149") && a.host.has("move 15379 1"));
+    assert(a.host.did("cast 15378 25105") && a.host.did("cast 15380 25149") && a.host.did("move 15379 1"));
     a.raise(SummonedArrived(a.host.summoned[2], A.Point.dragonAttack));
     a.run(30_000);
-    assert(a.host.has("cast as 15379 25150") && a.host.has("move 3"), "to the gate");
+    assert(a.host.did("cast 15379 25150") && a.host.did("move 3"), "to the gate");
     a.raise(MovementDone(A.Point.gate));
     a.run(100_000);
-    assert(a.host.has("cast 25158") && a.host.has("cast as 15382 25182") && a.host.has("move 15382 4"));
+    assert(a.host.did("cast 25158") && a.host.did("cast 15382 25182") && a.host.did("move 15382 4"));
     a.raise(SummonedArrived(a.host.summoned[0], A.Point.scepter1));
     a.raise(SummonedArrived(a.host.summoned[0], A.Point.epilogue));
     a.run(20_000);
-    assert(a.host.has("despawn 15423") && a.host.has("move 4"), "the army gone; Anachronos gathers the pieces");
+    assert(a.host.did("despawn 15423") && a.host.did("move 4"), "the army gone; Anachronos gathers the pieces");
     a.raise(MovementDone(A.Point.scepter1));
     a.run(2000);
     a.raise(MovementDone(A.Point.scepter2));
     a.run(8000);
-    assert(a.host.has("move 2"));
+    assert(a.host.did("move 2"));
     a.raise(MovementDone(A.Point.exit));
     a.run(4000);
-    assert(a.host.has("cast 25108") && a.host.has("despawn"));
+    assert(a.host.did("cast 25108") && a.host.did("despawn"));
 }

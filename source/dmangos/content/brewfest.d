@@ -674,16 +674,16 @@ unittest
     auto boss = runCreature!self("boss_coren_direbrew", coren);
     boss.host.fighting = false;
     boss.raise(QuestRewarded(playerRef, insult));
-    assert(boss.host.done("text 25921"), "his words");
+    assert(boss.host.did("text 25921"), "his words");
     boss.run(2000);
-    assert(boss.host.done("faction 736") && boss.host.done("flags +0 -100") && boss.host.done("attack"), "he turns");
+    assert(boss.host.did("faction 736") && boss.host.did("flags off 256") && boss.host.did("attack 23872 hero"), "he turns");
     boss.host.health = 60;
     boss.raise(Damaged(playerRef, 10, 70, 60));
-    assert(boss.host.done("summon 26764") && boss.host.done("cast 26764 52850"), "Ilsa at his side");
+    assert(boss.host.did("summon 26764") && boss.host.did("cast 26764 52850"), "Ilsa at his side");
     boss.raise(CreatureCastFinished(47_690, playerRef));
-    assert(boss.host.done("summon 26776") && boss.host.done("cast 26776 50313"), "a minion from the mole machine");
+    assert(boss.host.did("summon 26776") && boss.host.did("cast 26776 50313"), "a minion from the mole machine");
     boss.raise(Died());
-    assert(boss.host.done("despawn 26764") && boss.host.done("despawn 26776"), "his kin gone with him");
+    assert(boss.host.did("despawn 26764") && boss.host.did("despawn 26776"), "his kin gone with him");
 }
 
 unittest
@@ -695,7 +695,7 @@ unittest
     g.host.me = creatureRef(23_710);
     g.raise(AiEvent(EntityRef.init, greetPasser, g.host.player));
     assert(g.host.did("emote 5") && g.host.did("text 22170"), "her greeting");
-    g.tick(3000);
+    g.run(3000);
     assert(g.host.did("emote 23"), "her second gesture");
     g.host.log = null;
     g.raise(AiEvent(EntityRef.init, greetPasser, g.host.player));

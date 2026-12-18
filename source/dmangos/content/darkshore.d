@@ -556,21 +556,21 @@ struct PurifyFood
 
 unittest
 {
-    import dmangos.content.kalimdortesting;
+    import dmangos.content.testing;
     alias self = dmangos.content.darkshore;
 
     // Kerlonian: falls asleep, the horn wakes him, and Liladris near ends it.
     auto k = Driven!self("npc_kerlonian", 11_218);
     k.host.quests[Kerlonian.questSleeperAwakened] = QuestProgress.incomplete;
     k.raise(QuestAccepted(hero, Kerlonian.questSleeperAwakened));
-    assert(k.host.has("follow") && k.host.has("faction 290") && k.host.has("say -1000434"));
+    assert(k.host.did("follow") && k.host.did("faction 290") && k.host.did("say -1000434"));
     k.run(11_000);
-    assert(k.host.has("cast 25148") && k.host.has("unfollow"));
+    assert(k.host.did("cast 25148") && k.host.did("unfollow"));
     k.raise(SpellHit(hero, Kerlonian.spellAwaken));
-    assert(k.host.has("say -1000445"));
+    assert(k.host.did("say -1000445"));
     k.host.nearby[Kerlonian.liladris] = creatureRef(Kerlonian.liladris);
     k.run(1000);
-    assert(k.host.has("event 5321") && k.host.has("say -1000444") && k.host.has("despawn"));
+    assert(k.host.did("group event 5321") && k.host.did("say -1000444") && k.host.did("despawn"));
 
     // Lost on the way: the quest fails.
     auto lost = Driven!self("npc_kerlonian", 11_218);
@@ -578,18 +578,18 @@ unittest
     lost.raise(QuestAccepted(hero, Kerlonian.questSleeperAwakened));
     lost.host.distance = 150;
     lost.run(1100);
-    assert(lost.host.has("fail 5321"));
+    assert(lost.host.did("fail 5321"));
 
     // Volcor's two ways out of one path.
     auto quiet = Driven!self("npc_volcor", 3692, 24);
     quiet.raise(QuestAccepted(hero, Volcor.questThroughStealth));
-    assert(quiet.host.has("move 15") && !quiet.host.has("move 0"));
+    assert(quiet.host.did("move 15") && !quiet.host.did("move 0"));
     quiet.walkTo(23);
-    assert(quiet.host.has("event 995") && quiet.host.has("despawn"));
+    assert(quiet.host.did("group event 995") && quiet.host.did("despawn"));
     auto loud = Driven!self("npc_volcor", 3692, 24);
     loud.raise(QuestAccepted(hero, Volcor.questThroughForce));
     loud.walkTo(14);
-    assert(loud.host.has("event 994") && !loud.host.has("event 995"));
+    assert(loud.host.did("group event 994") && !loud.host.did("group event 995"));
 
     // The Threshwackonator turns on its holder at Gelkak.
     auto t = Driven!self("npc_threshwackonator", 6669);
@@ -598,31 +598,31 @@ unittest
     t.raise(GossipSelect(hero, 0, 0, Threshwackonator.turnKey));
     t.host.nearby[Threshwackonator.gelkak] = creatureRef(Threshwackonator.gelkak);
     t.run(1000);
-    assert(t.host.has("say as 6667 -1000326") && t.host.has("faction 14") && t.host.has("attack 6669 hero"));
+    assert(t.host.did("say 6667 -1000326") && t.host.did("faction 14") && t.host.did("attack 6669 hero"));
 
     // The trapped bear: credit, following, then gone at Tharnariun's.
     auto b = Driven!self("npc_rabid_bear", 2164);
     b.host.quests[RabidBear.questPlaguedLands] = QuestProgress.incomplete;
     b.raise(SpellHit(hero, RabidBear.spellBearCaptured));
-    assert(b.host.has("entry 11836") && b.host.has("credit 11836") && b.host.has("follow"));
+    assert(b.host.did("become 11836") && b.host.did("credit 11836") && b.host.did("follow"));
     b.host.nearby[RabidBear.tharnariun] = creatureRef(RabidBear.tharnariun);
     b.run(1000);
-    assert(b.host.has("despawn"));
+    assert(b.host.did("despawn"));
 }
 
 unittest // a furbolg lured by the purified food
 {
-    import dmangos.content.kalimdortesting;
+    import dmangos.content.testing;
     alias self = dmangos.content.darkshore;
 
     auto f = Driven!self("npc_blackwood_warrior", BlackwoodFurbolg.warrior);
     f.raise(Signal(hero, BlackwoodFurbolg.seekPurification, 1));
     f.run(100);
-    assert(f.host.has("say -1010027") && f.host.has("passive") && f.host.has("move 1"));
+    assert(f.host.did("say -1010027") && f.host.did("react 0") && f.host.did("move 1"));
     f.raise(MovementDone(BlackwoodFurbolg.seekPurification));
     f.run(5000);
-    assert(f.host.has("say -1010028") && f.host.has("faction 35"));
+    assert(f.host.did("say -1010028") && f.host.did("faction 35"));
     f.run(90_000);
-    assert(f.host.has("faction 0") && f.host.has("home"));
+    assert(f.host.did("faction 0") && f.host.did("home"));
 }
 

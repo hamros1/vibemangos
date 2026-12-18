@@ -21,7 +21,6 @@ content/feralas.d 5
 content/gnomeregan.d 5
 content/headlesshorseman.d 1
 content/isleofconquest.d 1
-content/kalimdortesting.d 3
 content/maraudon.d 4
 content/moltencore.d 6
 content/moonglade.d 16

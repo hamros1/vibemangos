@@ -413,27 +413,27 @@ struct PreciousTheDevourer
 
 unittest
 {
-    import dmangos.content.kalimdortesting;
+    import dmangos.content.testing;
     alias self = dmangos.content.ungoro;
 
     auto a = Driven!self("npc_ame01", 9623, 40);
     a.raise(QuestAccepted(hero, Ame01.questChasingAme));
     a.walkTo(37);
-    assert(a.host.has("say -1000446") && a.host.has("event 4245"));
+    assert(a.host.did("say -1000446") && a.host.did("group event 4245"));
 
     // Ringo: faints, the water revives him, Spraggle's talk.
     auto r = Driven!self("npc_ringo", 9999);
     r.host.quests[Ringo.questALittleHelp] = QuestProgress.incomplete;
     r.raise(QuestAccepted(hero, Ringo.questALittleHelp));
     r.run(30_000);
-    assert(r.host.has("stand 3") && r.host.has("unfollow"));
+    assert(r.host.did("stand 3") && r.host.did("unfollow"));
     r.raise(SpellHit(hero, Ringo.spellReviveRingo));
-    assert(r.host.has("say -1000422"));
+    assert(r.host.did("say -1000422"));
     r.host.nearby[Ringo.spraggle] = creatureRef(Ringo.spraggle);
     r.run(1000);
-    assert(r.host.has("event 4491"));
+    assert(r.host.did("group event 4491"));
     r.run(40_000);
-    assert(r.host.has("say -1000433") && r.host.has("despawn"));
+    assert(r.host.did("say -1000433") && r.host.did("despawn"));
 
     // Simone: shows herself, and a second player brings The Cleaner.
     auto s = Driven!self("npc_simone_the_inconspicuous", simoneInconspicuous);
@@ -443,9 +443,9 @@ unittest
     assert(s.raise(GossipHello(hero)));
     s.raise(GossipSelect(hero, 0, 0, SimoneTheInconspicuous.showFace));
     s.run(10_000);
-    assert(s.host.has("summon 14538") && s.host.has("summon 14533") && s.host.has("despawn 14528"));
+    assert(s.host.did("summon 14538") && s.host.did("summon 14533") && s.host.did("despawn 14528"));
     auto d = Driven!self("npc_simone_seductress", simoneSeductress);
     d.raise(EnteredCombat(hero));
     d.raise(Damaged(EntityRef(9), 10, 100, 98));
-    assert(d.host.has("summon 14503") && d.host.has("despawn"));
+    assert(d.host.did("summon 14503") && d.host.did("despawn"));
 }

@@ -10,10 +10,10 @@ module dmangos.world.creatures.summonstats;
 
 import dmangos.clientversion : isTbc, isWotlk;
 
-static if (isTbc):
-
-import dmangos.world.character : Character;
+import dmangos.world.character : Character; // (outside the `static if`: the compiler then reads them before it)
 import dmangos.world.creatures.creature : Creature;
+
+static if (isTbc):
 
 private enum uint npcWaterElemental = 510, npcLastingElemental = 37_994, npcTreant = 1964, npcEarthElemental = 15_352,
     npcFireElemental = 15_438, npcVenomousSnake = 19_833, npcViper = 19_921,

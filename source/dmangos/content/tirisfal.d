@@ -135,16 +135,16 @@ unittest
     auto c = Driven!(dmangos.content.tirisfal).make("npc_calvin_montague");
     c.raise(Spawned());
     c.raise(QuestAccepted(c.host.player, 590));
-    assert(c.host.faction == 168 && c.host.did("attack 0 0") && c.host.did("flags off 256"));
+    assert(c.host.faction == 168 && c.host.did("attack 1 hero") && c.host.did("flags off 256"));
     c.host.fighting = true;
     c.raise(Damaged(c.host.player, 50, 40, 20));
     assert(!c.host.did("evade"));
     c.raise(Damaged(c.host.player, 50, 20, 10));
     assert(c.host.did("evade") && c.host.faction == 0);
     c.raise(Reset());
-    c.tick(5000);
+    c.run(5000);
     assert(c.host.did("say -1000356") && !c.host.did("event 590"));
-    c.tick(7500);
+    c.run(7500);
     assert(c.host.did("event 590") && c.host.did("cast 2639"));
 
     // Unbeaten, he is friendly again, to be asked again.

@@ -316,23 +316,23 @@ unittest
     alias zone = dmangos.content.stormwind;
     auto b = Driven!zone.make("npc_bartleby");
     b.raise(QuestAccepted(b.host.player, 1640));
-    assert(b.host.faction == 168 && b.host.did("attack 0 0"));
+    assert(b.host.faction == 168 && b.host.did("attack 1 hero"));
     b.raise(Damaged(b.host.player, 10, 20, 14));
     assert(b.host.did("event 1640") && b.host.did("evade") && b.host.faction == 0);
 
     auto d = Driven!zone.make("npc_dashel_stonefist");
     d.raise(Spawned());
     d.raise(QuestAccepted(d.host.player, 1447));
-    assert(d.host.did("text 1961") && d.host.summons == 2 && d.host.did("move other 4969 1"));
+    assert(d.host.did("text 1961") && d.host.summons == 2 && d.host.did("move 4969 1"));
     d.raise(SummonedArrived(creatureRef(4969, 1), 1));
-    assert(d.host.did("attack 4969 0"));
-    d.tick(2000);
+    assert(d.host.did("attack 4969 hero"));
+    d.run(2000);
     assert(d.host.did("death prevention true"));
     d.raise(Damaged(d.host.player, 10, 30, 20));
     assert(d.host.did("text 1712") && d.host.faction == 35 && d.host.did("evade"));
     d.raise(Reset());
-    d.tick(10_000);
-    assert(d.host.did("text 1713") && d.host.did("text of 4969 1716") && d.host.did("event 1447"));
+    d.run(10_000);
+    assert(d.host.did("text 1713") && d.host.did("text 4969 1716") && d.host.did("event 1447"));
     assert(!d.host.did("fail 1447") && d.host.did("npc flags back"));
 
     // Beaten before he has even struck: the same.
@@ -341,8 +341,8 @@ unittest
     quick.raise(QuestAccepted(quick.host.player, 1447));
     quick.raise(Damaged(quick.host.player, 10, 30, 20));
     quick.raise(Reset());
-    quick.tick(10_000);
-    assert(quick.host.did("event 1447") && quick.host.did("npc flags back") && quick.host.did("evade of 4969"));
+    quick.run(10_000);
+    assert(quick.host.did("event 1447") && quick.host.did("npc flags back") && quick.host.did("evade 4969"));
 
     auto m = Driven!zone.make("npc_major_mattingly");
     m.raise(GossipHello(m.host.player));
@@ -828,11 +828,11 @@ unittest
     rowe.raise(GossipSelect(rowe.host.player, 0, 0, 1));
     rowe.host.pathLength = 7;
     rowe.walk();
-    assert(rowe.host.did("summon 12580") && rowe.host.did("move other 12580 1") && rowe.host.did("say -1000822"));
+    assert(rowe.host.did("summon 12580") && rowe.host.did("move 12580 1") && rowe.host.did("say -1000822"));
     rowe.raise(SummonedArrived(creatureRef(12_580, 1), 1));
-    rowe.tick(8000);
-    assert(rowe.host.did("signal 12580 stormwind.dismount") && rowe.host.did("say of 12580 -1000824")
-        && rowe.host.did("signal 12580 stormwind.welcome"));
+    rowe.run(8000);
+    assert(rowe.host.did("signal 12580 stormwind.dismount 0") && rowe.host.did("say 12580 -1000824")
+        && rowe.host.did("signal 12580 stormwind.welcome 0"));
 
     auto w = Driven!zone.make("npc_reginald_windsor");
     w.raise(Spawned());
@@ -842,25 +842,25 @@ unittest
         w.host.nearby[entry] = creatureRef(entry);
     w.host.pathLength = 27;
     w.raise(QuestAccepted(w.host.player, 6403));
-    w.tick(13_000);
-    assert(w.host.did("say of 1749 -1000827") && w.host.lastPoint == 0);
+    w.run(13_000);
+    assert(w.host.did("say 1749 -1000827") && w.host.lastPoint == 0);
     w.walk(1, 100);
-    assert(w.host.did("say of 466 -1000828") && w.host.summons == 6);
-    w.tick(120_000);
+    assert(w.host.did("say 466 -1000828") && w.host.summons == 6);
+    w.run(120_000);
     w.walk(22, 100);
-    w.tick(3000);
+    w.run(3000);
     assert(w.host.did("say -1000849"), "before the keep");
-    w.host.questProgress[6402] = QuestProgress.rewarded;
+    w.host.quests[6402] = QuestProgress.rewarded;
     w.raise(GossipHello(w.host.player));
     assert(w.host.did("gossip 5633 1"));
     w.raise(GossipSelect(w.host.player, 0, 0, 1));
-    w.tick(4000);
+    w.run(4000);
     w.walk(25, 100);
-    w.tick(120_000);
-    assert(w.host.did("say of 1749 -1000868") && w.host.did("summon 12739"));
+    w.run(120_000);
+    assert(w.host.did("say 1749 -1000868") && w.host.did("summon 12739"));
     assert(!w.host.did("group event 6403"), "her guards are not beaten yet");
     foreach (i; 0 .. 4)
         w.raise(SummonedDied(creatureRef(12_739, i)));
-    w.tick(30_000);
+    w.run(30_000);
     assert(w.host.did("say -1000870") && w.host.did("group event 6403") && !w.host.did("fail 6403"));
 }

@@ -642,7 +642,7 @@ unittest
     auto s = Driven!zone.make("npc_taelan_fordring");
     s.raise(QuestRewarded(s.host.player, 5862));
     assert(s.host.did("stand 8") && s.host.did("npc flags 0"));
-    s.tick(20_000);
+    s.run(20_000);
     assert(s.host.did("say -1001076") && s.host.did("say -1001077") && s.host.did("npc flags 2"));
 
     // Taelan: the whole story, with the others' parts played by hand.
@@ -652,27 +652,27 @@ unittest
     assert(t.host.faction == 290 && t.host.did("say -1001078"));
     t.walk(25, 100);
     assert(t.host.did("say -1001079") && t.host.lastPoint == uint.max);
-    t.tick(10_000);
+    t.run(10_000);
     assert(t.host.did("mount 239"));
     t.walk(55, 100);
     assert(t.host.did("say -1001081"));
-    t.tick(2000);
-    assert(t.host.did("summon 1840") && t.host.did("signal 1840 westernplaguelands.start_escort"));
-    t.tick(47_000);
-    assert(t.host.did("say of 1840 -1001089") && t.host.did("summon 12128") && t.host.did("attack 1840 1"));
+    t.run(2000);
+    assert(t.host.did("summon 1840") && t.host.did("signal 1840 westernplaguelands.start_escort 7"));
+    t.run(47_000);
+    assert(t.host.did("say 1840 -1001089") && t.host.did("summon 12128") && t.host.did("attack 1840 1"));
     t.raise(Damaged(creatureRef(1840), 100, 60, 45));
-    assert(t.host.did("say of 1840 -1001090") && t.host.did("signal 1840 westernplaguelands.kill_taelan"));
-    t.tick(20_000);
-    assert(t.host.did("attack 1840 0"));
+    assert(t.host.did("say 1840 -1001090") && t.host.did("signal 1840 westernplaguelands.kill_taelan 0"));
+    t.run(20_000);
+    assert(t.host.did("attack 1840 hero"));
     t.raise(Signal(creatureRef(1840), TaelanSignal.callTirion));
-    assert(t.host.did("summon 12126") && t.host.did("signal 12126 westernplaguelands.start_escort"));
+    assert(t.host.did("summon 12126") && t.host.did("signal 12126 westernplaguelands.start_escort 7"));
     t.raise(Signal(creatureRef(12_126), TaelanSignal.tirionAtTower));
-    assert(t.host.did("move other 12126 24"), "Tirion comes to him");
+    assert(t.host.did("move 12126 24"), "Tirion comes to him");
     t.raise(SummonedArrived(creatureRef(12_126, t.host.summons), TaelanFordring.At.tirionArrived));
-    t.tick(30_000);
-    assert(t.host.did("say of 1840 -1001098") && t.host.did("attack 12126 1840"));
+    t.run(30_000);
+    assert(t.host.did("say 1840 -1001098") && t.host.did("attack 12126 1840"));
     t.raise(Signal(creatureRef(12_126), TaelanSignal.tirionFought));
     t.raise(SummonedArrived(creatureRef(12_126, t.host.summons), TaelanFordring.At.epilogue));
-    t.tick(40_000);
-    assert(t.host.did("say of 12126 -1001105") && t.host.did("group event 5944") && !t.host.did("fail 5944"));
+    t.run(40_000);
+    assert(t.host.did("say 12126 -1001105") && t.host.did("group event 5944") && !t.host.did("fail 5944"));
 }

@@ -628,14 +628,14 @@ unittest
     auto doc = Driven!zone.make("npc_doctor");
     doc.host.me = creatureRef(doctorAlliance);
     doc.raise(QuestAccepted(doc.host.player, questTriageAlliance));
-    doc.tick(10_000);
-    assert(doc.host.summons == 2 && doc.host.did("signal 12938 npcs.your_doctor"));
+    doc.run(10_000);
+    assert(doc.host.summons == 2 && doc.host.did("signal 12938 npcs.your_doctor 0"));
     // Bunks are chosen at random among the free ones; the test host's random gives the first.
     doc.raise(Signal(creatureRef(12_938, 1), TriageSignal.saved, 0));
     doc.raise(Signal(creatureRef(12_938, 2), TriageSignal.saved, 1));
     foreach (_; 0 .. 6)
     {
-        doc.tick(10_000);
+        doc.run(10_000);
         doc.raise(SummonedDied(creatureRef(12_938, doc.host.summons)));
     }
     assert(doc.host.did("fail 6624") && !doc.host.did("event 6624"));
@@ -659,8 +659,8 @@ unittest
     patient.raise(Spawned());
     patient.raise(Signal(creatureRef(doctorAlliance), TriageSignal.yourDoctor, 3));
     patient.raise(SpellHit(patient.host.player, 20_804));
-    assert(patient.host.did("signal 12939 npcs.saved") && patient.host.did("stand 0") && patient.host.did("despawn"));
-    patient.tick(30_000);
+    assert(patient.host.did("signal 12939 npcs.saved 3") && patient.host.did("stand 0") && patient.host.did("despawn"));
+    patient.run(30_000);
     assert(!patient.host.did("die"), "saved: it does not bleed out");
 
     auto shaya = Driven!zone.make("npc_garments_of_quests");
@@ -669,51 +669,51 @@ unittest
     shaya.raise(SpellHit(shaya.host.player, 2052));
     shaya.raise(SpellHit(shaya.host.player, 1243));
     assert(shaya.host.did("say -1000262") && shaya.host.did("credit 12429"));
-    shaya.tick(5000);
+    shaya.run(5000);
     assert(shaya.host.did("say -1000263") && shaya.host.lastPoint == 0);
 
     auto cluck = Driven!zone.make("npc_chicken_cluck");
     cluck.host.progress = QuestProgress.complete;
     cluck.raise(EmoteReceived(cluck.host.player, 21));
     assert(cluck.host.faction == 35 && cluck.host.did("npc flags 2"));
-    cluck.tick(20_000);
+    cluck.run(20_000);
     assert(cluck.host.faction == 0);
 
     auto henze = Driven!zone.make("npc_redemption_target");
     henze.raise(Spawned());
     henze.raise(SpellHit(henze.host.player, 8593));
-    henze.tick(7000);
+    henze.run(7000);
     assert(henze.host.did("text 2283") && henze.host.did("emote 16"));
-    henze.tick(120_000);
+    henze.run(120_000);
     assert(henze.host.log[$ - 1] == "stand 7");
 
     auto knight = Driven!zone.make("npc_redemption_target");
     knight.host.me = creatureRef(RedemptionTarget.bloodKnight);
     knight.raise(Spawned());
     knight.raise(SpellHit(knight.host.player, 31_225));
-    knight.tick(7000);
+    knight.run(7000);
     assert(knight.host.did("cast 32343") && knight.host.did("say -1000187") && !knight.host.did("emote 16"));
 }
 
 unittest
 {
-    import dmangos.content.kalimdortesting;
+    import dmangos.content.testing;
     alias self = dmangos.content.npcs;
 
     auto g = Driven!self("npc_guardian", 5764);
     g.host.fighting = true;
     g.raise(EnteredCombat(hero));
     g.run(100);
-    assert(g.host.has("text 2077") && g.host.has("cast 5"));
+    assert(g.host.did("text 2077") && g.host.did("cast 5"));
 
     auto dummy = Driven!self("npc_advanced_target_dummy", 2674);
     dummy.raise(Spawned());
-    assert(dummy.host.has("passive") && dummy.host.has("cast 4048"));
+    assert(dummy.host.did("react 0") && dummy.host.did("cast 4048"));
     dummy.run(15_000);
-    assert(dummy.host.has("cast 7"));
+    assert(dummy.host.did("cast 7"));
 
     auto zone = Driven!self("npc_aoe_damage_trigger", 16_697);
     zone.raise(Spawned());
     zone.run(2500);
-    assert(zone.host.has("cast 28874"));
+    assert(zone.host.did("cast 28874"));
 }

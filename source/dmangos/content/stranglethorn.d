@@ -83,12 +83,12 @@ unittest
     y.host.fighting = true;
     y.raise(SpellHit(y.host.player, 3607));
     assert(y.host.did("evade") && y.host.faction == 83);
-    y.tick(60_000);
+    y.run(60_000);
     assert(y.host.faction == 0);
 
     auto kurzen = Driven!(dmangos.content.stranglethorn).make("mob_colonel_kurzen");
     kurzen.host.fighting = true;
     kurzen.raise(EnteredCombat(kurzen.host.player));
-    kurzen.tick(18_000);
+    kurzen.run(18_000);
     assert(kurzen.host.did("cast 8817"));
 }

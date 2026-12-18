@@ -306,35 +306,35 @@ struct Arei
 
 unittest
 {
-    import dmangos.content.kalimdortesting;
+    import dmangos.content.testing;
     alias self = dmangos.content.felwood;
 
     // The kitten: in the moonwell, a saber, and released to Winna.
     auto k = Driven!self("npc_kitten", 9937);
-    k.host.owner_ = hero;
+    k.host.owner = hero;
     k.host.quests[Kitten.questCorruptSaber] = QuestProgress.incomplete;
     k.raise(Spawned());
-    assert(k.host.has("say -1000541") && k.host.has("unfollow"));
+    assert(k.host.did("say -1000541") && k.host.did("unfollow"));
     k.run(7500);
-    assert(k.host.has("entry 10042") && k.host.has("say -1000542"));
+    assert(k.host.did("become 10042") && k.host.did("say -1000542"));
     assert(!k.raise(GossipHello(hero)), "not near Winna");
     k.host.nearby[Kitten.winna] = creatureRef(Kitten.winna);
     assert(k.raise(GossipHello(hero)));
     k.raise(GossipSelect(hero, 0, 0, Kitten.release));
-    assert(k.host.has("event 4506") && k.host.has("despawn"));
+    assert(k.host.did("event 4506") && k.host.did("despawn"));
 
     // Arko'narin: her path's scripts run as she reaches its points; Trey's spirit holds her up.
     auto a = Driven!self("npc_captured_arkonarin", 11_016, 88);
     a.host.path[15].scriptId = 1_101_601;
     a.raise(QuestAccepted(hero, CapturedArkonarin.questRescueJaedenar));
     a.walkTo(82);
-    assert(a.host.has("script 1101601") && a.host.has("text 6433"));
+    assert(a.host.did("movement script 1101601") && a.host.did("text 6433"));
     a.run(500);
-    assert(!a.host.has("move 83"), "held until the spirit is beaten");
+    assert(!a.host.did("move 83"), "held until the spirit is beaten");
     a.raise(SummonedDied(creatureRef(CapturedArkonarin.spiritTrey), hero));
     a.run(100);
     a.walkTo(84);
-    assert(a.host.has("event 5203"));
+    assert(a.host.did("group event 5203"));
 
     // Arei: the Irontree at the woods' edge, then the curse lifted.
     auto r = Driven!self("npc_arei", 9598, 40);
@@ -344,5 +344,5 @@ unittest
     foreach (c; r.host.summoned)
         r.raise(SummonedDied(c, hero));
     r.run(20_000);
-    assert(r.host.has("say -1001163") && r.host.has("cast 14888") && r.host.has("event 4261"));
+    assert(r.host.did("say -1001163") && r.host.did("cast 14888") && r.host.did("group event 4261"));
 }

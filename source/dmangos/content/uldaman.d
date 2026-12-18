@@ -475,16 +475,16 @@ unittest
         ulda.run(5000);
     }
     assert(ulda.host.times("attack 4857") == 4, "one after another");
-    assert(!ulda.host.done("door 124367 open"));
+    assert(!ulda.host.did("door 124367 open"));
     ulda.raise(CreatureDied(creatureRef(stoneKeeper, 4)));
-    assert(ulda.host.done("door 124367 open") && ulda.host.done("door 141869 open"));
+    assert(ulda.host.did("door 124367 open") && ulda.host.did("door 141869 open"));
 
     // Archaedas's altar wakes him; his signals wake his statues.
     ulda.raise(CreatureLoaded(creatureRef(archaedas)));
     foreach (spawn; 1 .. 4)
         ulda.raise(CreatureLoaded(creatureRef(earthenGuardian, spawn)));
     ulda.raise(EventHappened(archaedasAltar, playerRef, objectRef(2)));
-    assert(ulda.host.done("signal 2748 uldaman.archaedas.wake 0"));
+    assert(ulda.host.did("signal 2748 uldaman.archaedas.wake 0"));
     ulda.raise(Signal(creatureRef(archaedas), Uldaman.Signals.wakeGuardians));
     assert(ulda.host.times("attack 7076") == 3);
     // He gives up: the statues left are stone again.
@@ -498,16 +498,16 @@ unittest
     assert(ulda.host.times("cast 7076 10255") == before + 2);
     ulda.host.fought = fought;
     ulda.raise(CreatureDied(creatureRef(archaedas)));
-    assert(ulda.host.done("spawn objects 141979"));
+    assert(ulda.host.did("spawn objects 141979"));
 
     auto boss = runCreature!self("boss_archaedas", archaedas);
     boss.raise(Spawned());
-    assert(boss.host.done("cast 16245"));
+    assert(boss.host.did("cast 16245"));
     boss.raise(Signal(EntityRef.init, Archaedas.Signals.wake));
     boss.run(7000);
-    assert(boss.host.done("say -1070005") && boss.host.done("attack") && boss.host.done("unaura 16245"));
+    assert(boss.host.did("say -1070005") && boss.host.did("attack 2748 hero") && boss.host.did("unaura 16245"));
     boss.raise(Damaged(playerRef, 10, 70, 60));
-    assert(boss.host.done("dungeon uldaman.uldaman.wake_guardians 0"));
+    assert(boss.host.did("dungeon uldaman.uldaman.wake_guardians 0"));
     boss.raise(Damaged(playerRef, 10, 40, 30));
-    assert(boss.host.done("dungeon uldaman.uldaman.wake_warders 0"));
+    assert(boss.host.did("dungeon uldaman.uldaman.wake_warders 0"));
 }

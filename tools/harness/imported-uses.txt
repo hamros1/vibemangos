@@ -1,7 +1,6 @@
 # Per module: inline imports, imported!"..." (tools/harness/imported-lint.py): only ever lowered.
 cluster/protocol.d 2
 content/areatriggers.d 2
-content/kalimdortesting.d 1
 loadgen/bot.d 1
 world/character.d 40
 world/character/death.d 2

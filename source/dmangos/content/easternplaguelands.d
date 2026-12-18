@@ -672,7 +672,7 @@ unittest
 
     auto eris = Driven!(dmangos.content.easternplaguelands).make("npc_eris_havenfire");
     eris.raise(QuestAccepted(eris.host.player, 7622));
-    eris.tick(10_000);
+    eris.run(10_000);
     assert(eris.host.summons == 8 + 11 && eris.host.did("attack 14489 14484"));
     // Peasants of each wave: those the host made, in order (its summons are numbered).
     EntityRef peasant(uint n) { return EntityRef(0xF130_0000_0000_0000 | (ulong(14_484) << 24) | n); }
@@ -685,7 +685,7 @@ unittest
     foreach (n; 32 .. 32 + 3)
         eris.raise(SummonedDied(peasant(n)));
     assert(eris.host.did("fail 7622") && eris.host.did("say -1000817"), "the fifteenth dead");
-    eris.tick(4000);
+    eris.run(4000);
     assert(eris.host.did("say -1000818") && eris.host.did("despawn"));
 }
 

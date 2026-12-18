@@ -43,7 +43,7 @@ l > s
 s > c : one message
 s > f
 `);
-plate('Creatures', 'scripts', 'Scripts', { src: 'scripting/registry.d scripting/state.d scripting/schedule.d scripting/api.d world/creatures/scripthost.d', doc: 'SCRIPTING.md', see: 'ai dungeons' })
+plate('Creatures', 'scripts', 'Scripts', { src: 'scripting/registry.d scripting/state.d scripting/schedule.d scripting/api.d world/creatures/scripthost/package.d', doc: 'SCRIPTING.md', see: 'ai dungeons' })
 .flow('A wall between script and server', `
 s 0,0 Boss script|a plain struct
 x 1,0 Context

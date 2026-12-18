@@ -51,16 +51,16 @@ struct Mist
 
 unittest
 {
-    import dmangos.content.kalimdortesting;
+    import dmangos.content.testing;
     alias self = dmangos.content.teldrassil;
 
     auto m = Driven!self("npc_mist", 3568);
     m.host.quests[Mist.questMist] = QuestProgress.incomplete;
     m.raise(QuestAccepted(hero, Mist.questMist));
-    assert(m.host.has("faction 79") && m.host.has("follow"));
+    assert(m.host.did("faction 79") && m.host.did("follow"));
     m.run(3000);
-    assert(!m.host.has("event 938"));
+    assert(!m.host.did("group event 938"));
     m.host.nearby[Mist.arynia] = creatureRef(Mist.arynia);
     m.run(1000);
-    assert(m.host.has("say as 3519 -1000323") && m.host.has("event 938") && m.host.has("despawn"));
+    assert(m.host.did("say 3519 -1000323") && m.host.did("group event 938") && m.host.did("despawn"));
 }

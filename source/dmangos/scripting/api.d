@@ -81,6 +81,56 @@ enum ActionResult : ubyte
     failed,     /// it could not be done (no such spell, no room)
 }
 
+// ---------------------------------------------------------------------------
+// Contexts' methods that pass their arguments on
+// ---------------------------------------------------------------------------
+
+/// On a host method that its context only passes on: the context has a method named without `host`
+/// (`hostFaceAngle`: `faceAngle`), with the same parameters, documented on the host method. A context method
+/// written out by hand with that name wins (one with default arguments, or with more to do).
+enum forward;
+
+/// ditto, a property (`hostSelf`: `self`).
+enum forwardProperty;
+
+/// Mixed into a context: its methods for the methods of `Host` marked `forward` or `forwardProperty`.
+mixin template Forwarders(Host)
+{
+    import std.traits : hasUDA, Parameters, ReturnType;
+
+    static foreach (member; __traits(allMembers, Host))
+        static if (member.length > 4 && member[0 .. 4] == "host")
+            static foreach (fn; __traits(getOverloads, Host, member))
+                static if (hasUDA!(fn, forward) || hasUDA!(fn, forwardProperty))
+                    mixin(forwarderCode!fn(member, hasUDA!(fn, forwardProperty)));
+}
+
+/// The code of a context's method passing its arguments to host method `member` (`Forwarders`).
+string forwarderCode(alias fn)(string member, bool property)
+{
+    import std.conv : to;
+    import std.traits : ParameterIdentifierTuple, ParameterStorageClass, ParameterStorageClassTuple;
+
+    string params, args;
+    static foreach (i, param; ParameterIdentifierTuple!fn)
+    {
+        if (i)
+        {
+            params ~= ", ";
+            args ~= ", ";
+        }
+        if (ParameterStorageClassTuple!fn[i] & ParameterStorageClass.out_)
+            params ~= "out ";
+        if (ParameterStorageClassTuple!fn[i] & ParameterStorageClass.ref_)
+            params ~= "ref ";
+        params ~= "Parameters!(Host." ~ member ~ ")[" ~ i.to!string ~ "] " ~ param;
+        args ~= param;
+    }
+    const named = cast(char)(member[4] - 'A' + 'a') ~ member[5 .. $];
+    return (property ? "@property " : "") ~ "ReturnType!(Host." ~ member ~ ") " ~ named ~ "(" ~ params ~ ")"
+        ~ " { return host." ~ member ~ "(" ~ args ~ "); }";
+}
+
 /// Where a player stands with a quest.
 enum QuestProgress : ubyte
 {
@@ -245,210 +295,515 @@ struct EmoteReceived
     uint textEmote;
 }
 
-/// The core's side of a creature script's context (`CreatureAI` implements it).
-interface CreatureHost
+/// Part of `CreatureHost`: itself: who and where it is, health, looks, flags, faction, its end; its log and dice.
+interface CreatureSelfHost
 {
-    EntityRef hostSelf();
-    EntityRef hostVictim();
-    EntityRef hostVehicleOf(EntityRef rider);
-    EntityRef hostPassengerIn(EntityRef vehicle, ubyte seat);
-    ActionResult hostRefillVehicleAccessories(EntityRef vehicle);
-    ActionResult hostMoveVehicleAccessory(EntityRef vehicle, ubyte from, ubyte to);
-    ActionResult hostBoardVehicle(EntityRef vehicle, int seat);
-    ActionResult hostLeaveVehicle(EntityRef rider);
-    void hostTemplateLetter(EntityRef player, uint mailTemplate, uint delaySeconds);
-    ubyte hostRaceOfPlayer(EntityRef who);
-    bool hostInWater();
-    ActionResult hostSetOwnHealth(uint health);
-    uint hostOwnMaxHealth();
-    void hostSuppressBodyLoot();
-    uint hostHealthPercent();
-    bool hostInCombat();
-    bool hostHeroic();
-    bool hostUnitTest(EntityRef who, uint variable, uint op, int value);
-    uint hostEnemiesMeeting(uint variable, uint op, int value);
-    Location hostLocation();
-    uint hostHealthPercentOf(EntityRef who);
-    uint hostHealthOf(EntityRef who);
-    bool hostInMeleeReach(EntityRef who);
-    ActionResult hostCast(uint spell, EntityRef target, bool triggered);
-    ActionResult hostSay(int textEntry, EntityRef target);
-    void hostEquip(uint mainHand, uint offHand, uint ranged);
-    void hostRestoreEquipment();
-    void hostStandState(StandState state);
-    void hostCombatMovement(bool on);
-    void hostRangedMode(bool on, float distance);
-    void hostMeleeSchool(uint school);
-    ActionResult hostInterruptOther(EntityRef who);
-    void hostFaceAngle(float facing);
-    void hostHoldFacing(bool on);
-    void hostSchoolImmunity(uint schoolMask, bool on);
-    void hostTauntImmunity(bool on);
-    void hostMelee(bool on);
-    EntityRef hostSummon(uint entry, Location at, uint despawnMs, EntityRef attack);
-    void hostDespawn(uint delayMs);
-    ActionResult hostSignal(EntityRef to, uint id, int value);
-    void hostSignalDungeon(uint id, int value);
-    void hostLog(string text);
-    void hostMoveTo(Location at, uint point, bool run);
-    bool hostMoving();
-    bool hostWaypoint(size_t index, out Waypoint point);
-    size_t hostWaypointCount();
-    float hostDistanceTo(EntityRef who);
-    bool hostAlive(EntityRef who);
-    void hostQuestEvent(EntityRef player, uint quest);
-    void hostFailQuest(EntityRef player, uint quest);
-    void hostNpcFlags(uint flags);
-    void hostRestoreNpcFlags();
-    void hostGossipMenu(EntityRef player, uint menu);
-    void hostCloseGossip(EntityRef player);
-    uint hostRandom(uint below);
-    QuestProgress hostQuestStatus(EntityRef player, uint quest);
-    EntityRef hostRandomTarget();
-    ActionResult hostSayBroadcast(EntityRef speaker, uint text, EntityRef target);
-    void hostEmote(uint emote);
-    EntityRef hostCreatureNearby(uint entry, float range);
-    ActionResult hostDespawnOther(EntityRef creature, uint delayMs);
-    void hostSendGossip(EntityRef player, uint textId, const(MenuOption)[] options, bool withQuests);
+    /// The creature itself.
+    @forwardProperty EntityRef hostSelf();
 
-    void hostSetFaction(uint faction);
+    /// The creature is standing below the surface of a body of water on the map.
+    @forward bool hostInWater();
+
+    /// Set its current health to an amount, such as damage carried over from a separate encounter actor.
+    @forward ActionResult hostSetOwnHealth(uint health);
+    uint hostOwnMaxHealth();
+
+    /// Skip loot for this death when other members of the encounter are still alive.
+    @forward void hostSuppressBodyLoot();
+
+    /// Its health in percent.
+    @forwardProperty uint hostHealthPercent();
+
+    /// Where it is.
+    @forwardProperty Location hostLocation();
+    void hostEquip(uint mainHand, uint offHand, uint ranged);
+
+    /// Holds what its template gives it again.
+    @forward void hostRestoreEquipment();
+
+    /// Stands, sits, kneels.
+    @forward void hostStandState(StandState state);
+    void hostDespawn(uint delayMs);
+
+    /// A line in the server's log, naming the creature.
+    @forward void hostLog(string text);
+
+    /// Its NPC flags (gossip, quest giver, ...), until `restoreNpcFlags`.
+    @forward void hostNpcFlags(uint flags);
+
+    /// Its template's NPC flags again.
+    @forward void hostRestoreNpcFlags();
+
+    /// A random number below `below` (from the map's generator).
+    @forward uint hostRandom(uint below);
+
+    /// Its faction (`FactionTemplate.dbc`), until it respawns; 0: its template's again.
+    @forward void hostSetFaction(uint faction);
     void hostUnitFlags(uint flags, bool set);
-    void hostReactState(Reaction state);
-    void hostDeathPrevention(bool on);
-    void hostHoldCombat(bool on);
-    void hostEvade();
-    ActionResult hostAttackBy(EntityRef attacker, EntityRef target);
+
+    /// Draws its weapons (or puts them away).
+    @forward void hostSheath(Sheath state);
+
+    /// Rides model `display`; 0: off its mount.
+    @forward void hostMount(uint display);
+
+    /// Dies, nobody's kill.
+    @forward void hostDie();
+
+    /// Dies, the kill of those who fought it (whoever tapped it: its loot, their credit); nobody's if none did.
+    @forward void hostDieBeaten();
+
+    /// Becomes a creature of `entry` (its name, model, faction, level); false if there is no such entry.
+    @forward bool hostChangeEntry(uint entry);
+    EntityRef hostOwner();
+
+    /// It looks like model `model` (0: its own again).
+    @forward void hostDisplay(uint model);
+
+    /// Its armor is `armor` beside what its auras add (0: its own again).
+    @forward void hostArmor(uint armor);
+    uint hostAreaId();
+
+    /// Its own sex, as its model has it: 0 male, 1 female, 2 none.
+    @forwardProperty ubyte hostGender();
+
+    /// The database's creature rules (`dmangos.scripting.rulebook`); null where there are none.
+    @forwardProperty RuleBook hostRules();
+
+    /// The NPC flags its template gives it.
+    @forwardProperty uint hostTemplateNpcFlags();
+
+    /// Whether its health comes back out of combat.
+    @forward void hostHealthRegeneration(bool on);
+
+    /// Its corpse stays `seconds` rather than what its rank gives (at most nine tenths of its respawn time still).
+    @forward void hostCorpseSeconds(uint seconds);
+}
+
+/// Part of `CreatureHost`: where it (or another creature here) goes: points, paths, following, facing.
+interface CreatureMotionHost
+{
+    /// It turns to `facing` (radians, as `Location.orientation`), where it stands.
+    @forward void hostFaceAngle(float facing);
+
+    /// In a fight it keeps its facing and shows no target (`on`: the Lurker Below's Spout, his spell turning him),
+    /// or faces its victim again; let go by itself as it leaves the fight.
+    @forward void hostHoldFacing(bool on);
+    void hostMoveTo(Location at, uint point, bool run);
+
+    /// Whether it is on its way somewhere (a `moveTo`, or a path of its own).
+    @forwardProperty bool hostMoving();
+
+    /// Point `index` of its escort path (`script_waypoint`); false past the end.
+    @forward bool hostWaypoint(size_t index, out Waypoint point);
+
+    /// How many points its escort path has.
+    @forwardProperty size_t hostWaypointCount();
     ActionResult hostMoveOther(EntityRef creature, Location at, uint point, bool run);
-    void hostFace(EntityRef target);
-    void hostSheath(Sheath state);
-    void hostMount(uint display);
-    void hostAttackTimePercent(uint percent);
-    int hostPowerOf(EntityRef who, ubyte power);
-    int hostMaxPowerOf(EntityRef who, ubyte power);
-    ActionResult hostSetPowerOf(EntityRef who, ubyte power, int value);
-    void hostDie();
-    void hostDieBeaten();
-    bool hostChangeEntry(uint entry);
-    EntityRef hostObjectNearby(uint entry, float range);
-    ActionResult hostUseObject(EntityRef object);
-    uint hostRespawnObjectsNear(uint entry, float range, uint seconds);
-    ActionResult hostRemoveAura(EntityRef who, uint spell);
-    ActionResult hostRemoveOwnAura(EntityRef who, uint spell);
-    bool hostHasAura(EntityRef who, uint spell);
-    uint hostAuraStacks(EntityRef who, uint spell);
-    bool hostHasAuraType(EntityRef who, uint type, uint family);
-    ActionResult hostSayOther(EntityRef speaker, int entry, EntityRef target);
+
+    /// Turns to face `target`.
+    @forward void hostFace(EntityRef target);
     void hostMovementScript(uint id);
-    void hostRelay(int id, EntityRef target);
-    void hostKillCredit(EntityRef player, uint entry);
-    ActionResult hostFactionOf(EntityRef creature, uint faction);
-    ActionResult hostUnitFlagsOf(EntityRef creature, uint flags, bool set);
-    ActionResult hostStandStateOf(EntityRef creature, StandState state);
     ActionResult hostWalkPathOf(EntityRef creature, uint pathId, bool run);
     ActionResult hostFollowOf(EntityRef creature, EntityRef leader, float distance, float angle);
-    size_t hostPlayersNearby(float range, EntityRef[] found);
     ActionResult hostWalkPathFrom(EntityRef creature, uint point, uint pathId, bool run);
-    ActionResult hostPausePathOf(EntityRef creature, bool paused);
+
+    /// Another creature here stands where it is on its path, or walks on from there (`pauseWaypoints`).
+    @forward ActionResult hostPausePathOf(EntityRef creature, bool paused);
     void hostFollow(EntityRef leader, float distance, float angle);
-    ActionResult hostCastAs(EntityRef caster, uint spell, EntityRef target, bool triggered);
-    ActionResult hostObjectUsable(EntityRef object, bool usable);
-    uint hostEntryOf(EntityRef who);
-    void hostGroupQuestEvent(EntityRef player, uint quest);
-    bool hostGroupNear(EntityRef player, float range);
-    bool hostLocationOf(EntityRef who, out Location at);
-    bool hostSpellDestination(uint spell, out Location at);
-    void hostEmoteState(uint emote);
-    void hostPlaySound(uint sound, bool music);
-    void hostNoThreat(bool on);
-    void hostScriptedCharm(bool on);
-    size_t hostCreaturesNearby(uint entry, float range, EntityRef[] found);
-    EntityRef hostOwner();
-    EntityRef hostOwnerOfUnit(EntityRef who);
-    uint hostItemCount(EntityRef player, uint item);
-    uint hostGiveItem(EntityRef player, uint item, uint count);
-    uint hostTakeItem(EntityRef player, uint item, uint count);
-    // Dungeon scripts:
-    EntityRef hostPlayerNearby(float range);
-
-    int hostAskDungeon(uint id);
-    EntityRef hostSelectTarget(Pick pick, uint filter, uint skip);
-    size_t hostThreatList(EntityRef[] into);
-    ActionResult hostModifyThreat(EntityRef target, int percent);
-    size_t hostPlayersNear(float range, EntityRef[] into);
     void hostTeleport(Location at);
-    void hostZoneCombat();
-    bool hostCasting();
-    void hostInterrupt();
-    void hostFlying(bool on);
-    void hostDisplay(uint model);
-    void hostArmor(uint armor);
-    void hostFixate(EntityRef who);
-    ActionResult hostAddThreatOf(EntityRef creature, EntityRef target, float amount);
-    ActionResult hostCastCustomBy(EntityRef caster, uint spell, EntityRef target, int[3] values, ubyte which);
-    void hostSetHealthPercent(EntityRef who, uint percent);
-    void hostRooted(bool on);
-    void hostAddThreat(EntityRef who, float amount);
+
+    /// It flies (`moveTo` flies it, and it hovers where it stops), or walks again.
+    @forward void hostFlying(bool on);
+
+    /// Held in place (it still turns and casts), or free to move again.
+    @forward void hostRooted(bool on);
     void hostMoveNow(Location at, uint point, bool run);
-    void hostSpellList(uint id);
-    void hostPauseSpellList(bool on);
-    ubyte hostClassOf(EntityRef who);
-
-    ActionResult hostTeleportPlayer(EntityRef player, Location at);
     ActionResult hostMovementScriptOf(EntityRef creature, uint id);
-    float hostThreatOf(EntityRef who);
-
-    uint hostLevelOf(EntityRef who);
-    uint hostSkillOf(EntityRef player, uint skill);
-    bool hostKnowsSpell(EntityRef player, uint spell);
-    Standing hostStandingOf(EntityRef player, uint faction);
-    bool hostWearsItemNeeding(EntityRef player, uint spell);
-    bool hostTakeMoney(EntityRef player, uint copper);
-    void hostUnlearnSpell(EntityRef player, uint spell);
-    void hostOpenWindow(EntityRef player, NpcWindow window);
-    void hostZoneUnderAttack(EntityRef attacker);
     void hostWalkPath(uint pathId, bool run);
     void hostWalkTablePath(uint pathId, bool run);
     void hostWalkScriptPath(uint pathId, bool run);
-    void hostWander(float radius);
-    ActionResult hostYellToZone(EntityRef speaker, uint text);
-    uint hostAreaId();
-    ActionResult hostSendHome(EntityRef creature);
-    ActionResult hostSendAiEvent(EntityRef creature, uint type);
-    bool hostObjectActive(EntityRef object);
-    ActionResult hostResetObject(EntityRef object);
-    void hostPlaceObject(uint entry, Location at, uint seconds);
 
-    // The war effort:
-    void hostWarEffortHandIn(uint quest, uint resource);
-    void hostWarEffortColossus(uint colossus);
-    void hostSunsReachHandIn(uint counter, uint count);
-    void hostLearnTitle(EntityRef player, uint title);
-    void hostGroupKillCredit(EntityRef player, uint entry);
-    void hostGroupFailQuest(EntityRef player, uint quest);
-    ActionResult hostFaceAngleOf(EntityRef creature, float facing);
+    /// It wanders within `radius` yards of where it stands (`MoveRandomAroundPoint`).
+    @forward void hostWander(float radius);
+    ActionResult hostSendHome(EntityRef creature);
+
+    /// Another creature here not fighting turns to `facing` (radians).
+    @forward ActionResult hostFaceAngleOf(EntityRef creature, float facing);
     bool hostTableWaypoint(uint path, size_t index, out Waypoint point);
     size_t hostTableWaypointCount(uint path);
     void hostWalkTablePathFrom(uint pathId, uint from, bool run);
-    size_t hostObjectsNearby(uint entry, float range, EntityRef[] found);
-    ActionResult hostUseUpObject(EntityRef object);
+
+    /// It runs from its fight to fetch help; whether it could.
+    @forward bool hostFlee();
+}
+
+/// Part of `CreatureHost`: what it (or another creature here) says, emotes and plays.
+interface CreatureSpeechHost
+{
+    ActionResult hostSay(int textEntry, EntityRef target);
+    ActionResult hostSayBroadcast(EntityRef speaker, uint text, EntityRef target);
+
+    /// Plays emote `emote` (`Emotes`: 1 talk, 25 point, ...).
+    @forward void hostEmote(uint emote);
+    ActionResult hostSayOther(EntityRef speaker, int entry, EntityRef target);
+
+    /// The emote it keeps playing (`EMOTE_STATE_*`: 234 chopping wood, 173 working; 0: none).
+    @forward void hostEmoteState(uint emote);
+    void hostPlaySound(uint sound, bool music);
+    ActionResult hostYellToZone(EntityRef speaker, uint text);
     ActionResult hostEmoteOf(EntityRef creature, uint emote);
-    ActionResult hostEvadeOf(EntityRef creature);
-    bool hostGameEventActive(uint id, bool holiday);
-    ubyte hostGender();
     ActionResult hostWhisper(uint text, EntityRef player);
-    void hostWintergraspKill(EntityRef killer);
-    RuleBook hostRules();
-    EntityRef hostWoundedFriend(float range, uint percent);
+}
+
+/// Part of `CreatureHost`: its fight: victim, threat, how it fights, evading.
+interface CreatureCombatHost
+{
+    /// Whom it fights; nothing when it does not.
+    @forwardProperty EntityRef hostVictim();
+
+    /// Whether it is fighting.
+    @forwardProperty bool hostInCombat();
+
+    /// How many living units of its threat list pass that test.
+    @forward uint hostEnemiesMeeting(uint variable, uint op, int value);
+
+    /// Whether the creature can reach this unit with a melee swing.
+    @forward bool hostInMeleeReach(EntityRef who);
+
+    /// Whether it follows its victim in a fight.
+    @forward void hostCombatMovement(bool on);
+    void hostRangedMode(bool on, float distance);
+
+    /// Its swings strike with `school` (`SpellSchools`: 0 physical, 4 frost, 3 nature, ...) until it respawns
+    /// (Hydross the Unstable: frost, corrupted nature).
+    @forward void hostMeleeSchool(uint school);
+
+    /// It becomes immune to the schools of `schoolMask` (bit `1 << school`), or no longer, beside its template's,
+    /// until it respawns (`ApplySpellImmune` by school: Hydross's forms).
+    @forward void hostSchoolImmunity(uint schoolMask, bool on);
+
+    /// It becomes immune to effects and auras that force it to attack the caster.
+    @forward void hostTauntImmunity(bool on);
+
+    /// Whether it swings at its victim.
+    @forward void hostMelee(bool on);
+
+    /// One of those it fights (its threat list), at random; nothing if it fights nobody.
+    @forward EntityRef hostRandomTarget();
+
+    /// Whether it attacks on sight, only fights back, or never fights.
+    @forward void hostReactState(Reaction state);
+
+    /// While on, a blow that would kill it leaves it at 1 health (`Damaged` still says it).
+    @forward void hostDeathPrevention(bool on);
+
+    /// Keep a scripted fight active while its players are temporarily all dead or away.
+    @forward void hostHoldCombat(bool on);
+
+    /// Gives up its fight and goes back where it started it (`Evaded`, then `Reset` there).
+    @forward void hostEvade();
+    ActionResult hostAttackBy(EntityRef attacker, EntityRef target);
+
+    /// Swings at `percent` of its own attack time: 100 its own (Malchezaar's axes: 67, half again as fast).
+    @forward void hostAttackTimePercent(uint percent);
+
+    /// What it does is no threat to those it fights: on their threat lists, at none (CMaNGOS's
+    /// `SetNoThreatState`; an ally fighting beside the players, its foe on them).
+    @forward void hostNoThreat(bool on);
+
+    /// Charmed by a player, it neither fights nor follows as a pet: its script goes on moving it (CMaNGOS's
+    /// `CanHandleCharm`: Karazhan's chess pieces).
+    @forward void hostScriptedCharm(bool on);
+    EntityRef hostSelectTarget(Pick pick, uint filter, uint skip);
+
+    /// Those it fights (its threat list), most hated first, as many as `into` holds; how many were written.
+    @forward size_t hostThreatList(EntityRef[] into);
+
+    /// `target`'s threat on it changes by `percent` (-100: none left; it stays on the list).
+    @forward ActionResult hostModifyThreat(EntityRef target, int percent);
+
+    /// In a dungeon: every living player of the copy joins its fight (`DoZoneInCombat`).
+    @forward void hostZoneCombat();
+
+    /// Its victim is `who` whatever the threat, while `who` is on its threat list (`FixateTarget`; none: as the
+    /// threat says again).
+    @forward void hostFixate(EntityRef who);
+    ActionResult hostAddThreatOf(EntityRef creature, EntityRef target, float amount);
+    void hostAddThreat(EntityRef who, float amount);
+
+    /// `who`'s threat on it (0 if `who` is not on its threat list).
+    @forward float hostThreatOf(EntityRef who);
+    ActionResult hostSendAiEvent(EntityRef creature, uint type);
+    ActionResult hostEvadeOf(EntityRef creature);
+
+    /// Not fighting: home as after a fight, heeding nothing on the way, and there `Reset` and the reached-home rules
+    /// (TrinityCore's `EnterEvadeMode` out of a fight ends in `JustReachedHome`: Overlord Agmar after Roanauk's oath).
+    @forward void hostEvadeHome();
+
+    /// Those within `range` that would fight beside it join its fight.
+    @forward void hostCallForHelp(float range);
+
+    /// A creature here looks about it, as one just come does: it attacks a player near whom it would on sight.
+    @forward void hostNoticePlayers(EntityRef creature);
+}
+
+/// Part of `CreatureHost`: its spells and spell lists, and auras.
+interface CreatureCastingHost
+{
+    /// Whether `who` passes a test of the database spell lists' (`dmangos.scripting.abilities.UnitTest`): variable,
+    /// comparison, value. A variable the server does not know passes.
+    @forward bool hostUnitTest(EntityRef who, uint variable, uint op, int value);
+    ActionResult hostCast(uint spell, EntityRef target, bool triggered);
+    ActionResult hostInterruptOther(EntityRef who);
+
+    /// `spell`'s aura goes from `who` (itself, another creature here, a player).
+    @forward ActionResult hostRemoveAura(EntityRef who, uint spell);
+
+    /// Remove this creature's application of a spell while keeping the other casters' applications.
+    @forward ActionResult hostRemoveOwnAura(EntityRef who, uint spell);
+
+    /// Whether `who` (itself, another creature or a player here) has `spell`'s aura.
+    @forward bool hostHasAura(EntityRef who, uint spell);
+
+    /// The largest stack of `spell` on `who`, or zero.
+    @forward uint hostAuraStacks(EntityRef who, uint spell);
+    bool hostHasAuraType(EntityRef who, uint type, uint family);
+    ActionResult hostCastAs(EntityRef caster, uint spell, EntityRef target, bool triggered);
+
+    /// The spell's destination from the world database, when it is on this map.
+    @forward bool hostSpellDestination(uint spell, out Location at);
+
+    /// Whether it is casting a spell.
+    @forwardProperty bool hostCasting();
+    void hostInterrupt();
+    ActionResult hostCastCustomBy(EntityRef caster, uint spell, EntityRef target, int[3] values, ubyte which);
+
+    /// The spells it casts by itself in a fight: `creature_spell_list` `id` from now (0: its template's).
+    @forward void hostSpellList(uint id);
+
+    /// Holds casts from the creature's database spell list while its cooldowns keep running.
+    @forward void hostPauseSpellList(bool on);
+}
+
+/// Part of `CreatureHost`: other units: what they are and how they fare; a few of their states set.
+interface CreatureUnitsHost
+{
+    ubyte hostRaceOfPlayer(EntityRef who);
+
+    /// Another unit's health in percent; uint.max if it is not here.
+    @forward uint hostHealthPercentOf(EntityRef who);
+
+    /// Another unit's current HP. Absent units have zero HP.
+    @forward uint hostHealthOf(EntityRef who);
+
+    /// Yards to another entity on its map (seen here, if another node simulates it); infinity if not.
+    @forward float hostDistanceTo(EntityRef who);
+
+    /// Whether a unit is alive. One not here is not in a dungeon (it is gone), but counts as alive on a continent,
+    /// where another node may have it; nobody (an empty reference) never is.
+    @forward bool hostAlive(EntityRef who);
+    int hostPowerOf(EntityRef who, ubyte power);
+    int hostMaxPowerOf(EntityRef who, ubyte power);
+    ActionResult hostSetPowerOf(EntityRef who, ubyte power, int value);
+    ActionResult hostFactionOf(EntityRef creature, uint faction);
+    ActionResult hostUnitFlagsOf(EntityRef creature, uint flags, bool set);
+
+    /// Another creature here stands, sits, kneels (Kil'jaeden's end: the soldiers kneeling before Velen).
+    @forward ActionResult hostStandStateOf(EntityRef creature, StandState state);
+
+    /// The entry of a creature or object here (its current one, after a `changeEntry`); 0 if not here.
+    @forward uint hostEntryOf(EntityRef who);
+
+    /// Where another unit or object on its map is; false if it is not seen here.
+    @forward bool hostLocationOf(EntityRef who, out Location at);
+    EntityRef hostOwnerOfUnit(EntityRef who);
+    void hostSetHealthPercent(EntityRef who, uint percent);
+
+    /// A player's class (`Classes`: 1 warrior .. 11 druid); 0 for anyone else.
+    @forward ubyte hostClassOf(EntityRef who);
+
+    /// A unit's level (a player's or a creature's here); 0 if it is not here.
+    @forward uint hostLevelOf(EntityRef who);
+
+    /// 3.3.5a: a creature here is in `phases` from now on.
+    @forward void hostPhasesOf(EntityRef creature, uint phases);
+}
+
+/// Part of `CreatureHost`: who and what is near it.
+interface CreatureSearchHost
+{
+    /// A living creature of `entry` within `range` yards of it; nothing if none.
+    @forward EntityRef hostCreatureNearby(uint entry, float range);
+
+    /// A game object of `entry` within `range` yards of it; nothing if none.
+    @forward EntityRef hostObjectNearby(uint entry, float range);
+    size_t hostPlayersNearby(float range, EntityRef[] found);
+
+    /// Whether a living player of `player`'s group, other than `player`, is within `range` of the creature.
+    @forward bool hostGroupNear(EntityRef player, float range);
+
+    /// The living creatures of `entry` within `range` yards, as many as `found` holds; how many were put there.
+    @forward size_t hostCreaturesNearby(uint entry, float range, EntityRef[] found);
+
+    /// The nearest living player within `range` yards that may be attacked; nothing if none.
+    @forward EntityRef hostPlayerNearby(float range);
+
+    /// The living players within `range` yards, as many as `into` holds.
+    @forward size_t hostPlayersNear(float range, EntityRef[] into);
+
+    /// The game objects of `entry` within `range` yards, as many as `found` holds; how many were put there.
+    @forward size_t hostObjectsNearby(uint entry, float range, EntityRef[] found);
+    bool hostGameEventActive(uint id, bool holiday);
+
+    /// The creature it is friends with and fights beside, within `range`, with the least health: `percent` or less.
+    @forward EntityRef hostWoundedFriend(float range, uint percent);
     EntityRef hostNearestUnit(float range, bool enemy, bool playersOnly);
-    void hostEvadeHome();
-    uint hostTemplateNpcFlags();
-    void hostCallForHelp(float range);
-    bool hostFlee();
-    void hostNoticePlayers(EntityRef creature);
-    void hostPhasesOf(EntityRef creature, uint phases);
-    void hostHealthRegeneration(bool on);
-    void hostCorpseSeconds(uint seconds);
+}
+
+/// Part of `CreatureHost`: creatures and game objects it brings, and sends away.
+interface CreatureSummonHost
+{
+    EntityRef hostSummon(uint entry, Location at, uint despawnMs, EntityRef attack);
+    ActionResult hostDespawnOther(EntityRef creature, uint delayMs);
+    uint hostRespawnObjectsNear(uint entry, float range, uint seconds);
+    void hostPlaceObject(uint entry, Location at, uint seconds);
+}
+
+/// Part of `CreatureHost`: game objects it uses.
+interface CreatureObjectHost
+{
+    /// Uses a door, button or cage near it: open for the object's own time, then closed again.
+    @forward ActionResult hostUseObject(EntityRef object);
+
+    /// Whether players may use a game object here (`GO_FLAG_NO_INTERACT` cleared or set).
+    @forward ActionResult hostObjectUsable(EntityRef object, bool usable);
+
+    /// Whether a game object here is in use (a goober or button used, its time not out: `GO_ACTIVATED`).
+    @forward bool hostObjectActive(EntityRef object);
+
+    /// A game object here in use goes back as it was now (`ResetDoorOrButton`: an obelisk used).
+    @forward ActionResult hostResetObject(EntityRef object);
+
+    /// A game object here plays its custom animation and goes until its respawn (a charge set off).
+    @forward ActionResult hostUseUpObject(EntityRef object);
+}
+
+/// Part of `CreatureHost`: its dungeon and encounter: signals, questions, the boss frame.
+interface CreatureEncounterHost
+{
+    /// Whether its copy of the dungeon is heroic.
+    @forwardProperty bool hostHeroic();
+    ActionResult hostSignal(EntityRef to, uint id, int value);
+    void hostSignalDungeon(uint id, int value);
+    void hostRelay(int id, EntityRef target);
+
+    /// Its dungeon script's answer to question `id` (`Asked`), on a continent its world map script's; 0 unanswered.
+    @forward int hostAskDungeon(uint id);
     void hostBossFrame(bool shown, ubyte order);
+}
+
+/// Part of `CreatureHost`: players: quests, credit, gossip, items, money, what they know; letters and travel.
+interface CreaturePlayerHost
+{
+    void hostTemplateLetter(EntityRef player, uint mailTemplate, uint delaySeconds);
+
+    /// `AreaExploredOrEventHappens`: the event quest `quest` waits for happened for `player`.
+    @forward void hostQuestEvent(EntityRef player, uint quest);
+
+    /// `FailQuest`: `player`'s quest under way fails.
+    @forward void hostFailQuest(EntityRef player, uint quest);
+
+    /// Shows `player` the `gossip_menu` `menu` from it.
+    @forward void hostGossipMenu(EntityRef player, uint menu);
+
+    /// Closes `player`'s gossip window.
+    @forward void hostCloseGossip(EntityRef player);
+
+    /// Where `player` stands with `quest`.
+    @forward QuestProgress hostQuestStatus(EntityRef player, uint quest);
+    void hostSendGossip(EntityRef player, uint textId, const(MenuOption)[] options, bool withQuests);
+    void hostKillCredit(EntityRef player, uint entry);
+
+    /// `RewardPlayerAndGroupAtEventExplored`: the event of `quest` for `player` and the members of its group
+    /// near it (within 100 yards of the creature).
+    @forward void hostGroupQuestEvent(EntityRef player, uint quest);
+
+    /// How many of `item` a player here carries (its bank not counted).
+    @forward uint hostItemCount(EntityRef player, uint item);
+    uint hostGiveItem(EntityRef player, uint item, uint count);
+    uint hostTakeItem(EntityRef player, uint item, uint count);
+    ActionResult hostTeleportPlayer(EntityRef player, Location at);
+
+    /// A player's value in skill `skill` (`SkillLine`: 164 blacksmithing, 165 leatherworking), without
+    /// what auras and items add; 0 if it does not have the skill (or is not here).
+    @forward uint hostSkillOf(EntityRef player, uint skill);
+
+    /// Whether a player here knows `spell` (its spellbook: a profession's specialization, a recipe).
+    @forward bool hostKnowsSpell(EntityRef player, uint spell);
+
+    /// Where a player stands with `faction` (`Faction.dbc`); hated if it is not here.
+    @forward Standing hostStandingOf(EntityRef player, uint faction);
+
+    /// Whether a player wears an item that needs `spell` to be worn (`item_template.requiredspell`).
+    @forward bool hostWearsItemNeeding(EntityRef player, uint spell);
+
+    /// Takes `copper` from a player's money; false (and nothing taken) if it has less, or is not here.
+    @forward bool hostTakeMoney(EntityRef player, uint copper);
+
+    /// A player forgets `spell`, and the recipes taught by the items that need it (a specialization's).
+    @forward void hostUnlearnSpell(EntityRef player, uint spell);
+
+    /// Opens a window of its services for a player (its goods, its training), as its menu's option would.
+    @forward void hostOpenWindow(EntityRef player, NpcWindow window);
+
+    /// `player` learns title `title` (a `CharTitles` row: 53, Champion of the Naaru), and is told.
+    @forward void hostLearnTitle(EntityRef player, uint title);
+    void hostGroupKillCredit(EntityRef player, uint entry);
+
+    /// `FailQuest` for `player` and the members of its group near it (a caravan lost).
+    @forward void hostGroupFailQuest(EntityRef player, uint quest);
+}
+
+/// Part of `CreatureHost`: vehicles: riders, seats, accessories.
+interface CreatureVehicleHost
+{
+    /// The creature vehicle that carries `rider` on this map.
+    @forward EntityRef hostVehicleOf(EntityRef rider);
+
+    /// The unit occupying `seat` in the creature vehicle, or nothing if the seat is free.
+    @forward EntityRef hostPassengerIn(EntityRef vehicle, ubyte seat);
+
+    /// Spawn this vehicle's database accessories in any seat that no longer has one.
+    @forward ActionResult hostRefillVehicleAccessories(EntityRef vehicle);
+    ActionResult hostMoveVehicleAccessory(EntityRef vehicle, ubyte from, ubyte to);
+    ActionResult hostBoardVehicle(EntityRef vehicle, int seat);
+    ActionResult hostLeaveVehicle(EntityRef rider);
+}
+
+/// Part of `CreatureHost`: world events: the war effort, the Sun's Reach, Wintergrasp, zone attacks.
+interface CreatureWorldEventHost
+{
+    /// Its zone is under attack by `attacker` (a player, or a pet): the players of its side are told
+    /// (`SMSG_ZONE_UNDER_ATTACK`, the defense channels).
+    @forward void hostZoneUnderAttack(EntityRef attacker);
+    @forward void hostWarEffortHandIn(uint quest, uint resource);
+    void hostWarEffortColossus(uint colossus);
+
+    /// 2.4.3: `count` turn-ins for the Sun's Reach reclamation's counter `counter` (`dmangos.world.events.sunsreach`:
+    /// 0 Erratic Behavior .. 9 A Charitable Donation), counted once realm-wide while its phase or work is open.
+    @forward void hostSunsReachHandIn(uint counter, uint count);
+
+    /// 3.3.5a: its death by `killer` is a kill in Wintergrasp's battle for those of `killer`'s side within 40 yards.
+    @forward void hostWintergraspKill(EntityRef killer);
+}
+
+/// The core's side of a creature script's context (`CreatureAI` implements it): its parts above, one per kind of
+/// work, so an implementation or a test's fake can be written a part at a time.
+interface CreatureHost : CreatureSelfHost, CreatureMotionHost, CreatureSpeechHost, CreatureCombatHost,
+    CreatureCastingHost, CreatureUnitsHost, CreatureSearchHost, CreatureSummonHost, CreatureObjectHost,
+    CreatureEncounterHost, CreaturePlayerHost, CreatureVehicleHost, CreatureWorldEventHost
+{
 }
 
 /// Where a player stands with a faction (`ReputationRank`).
@@ -512,39 +867,8 @@ struct CreatureContext
         this.host = host;
     }
 
-    /// The creature itself.
-    @property EntityRef self() { return host.hostSelf(); }
-
-    /// Whom it fights; nothing when it does not.
-    @property EntityRef victim() { return host.hostVictim(); }
-
-    /// Its health in percent.
-    @property uint healthPercent() { return host.hostHealthPercent(); }
-
-    /// Whether it is fighting.
-    @property bool inCombat() { return host.hostInCombat(); }
-
-    /// Whether its copy of the dungeon is heroic.
-    @property bool heroic() { return host.hostHeroic(); }
-
-    /// Whether `who` passes a test of the database spell lists' (`dmangos.scripting.abilities.UnitTest`): variable,
-    /// comparison, value. A variable the server does not know passes.
-    bool unitTest(EntityRef who, uint variable, uint op, int value) { return host.hostUnitTest(who, variable, op, value); }
-
-    /// How many living units of its threat list pass that test.
-    uint enemiesMeeting(uint variable, uint op, int value) { return host.hostEnemiesMeeting(variable, op, value); }
-
-    /// Where it is.
-    @property Location location() { return host.hostLocation(); }
-
-    /// Another unit's health in percent; uint.max if it is not here.
-    uint healthPercentOf(EntityRef who) { return host.hostHealthPercentOf(who); }
-
-    /// Another unit's current HP. Absent units have zero HP.
-    uint healthOf(EntityRef who) { return host.hostHealthOf(who); }
-
-    /// Whether the creature can reach this unit with a melee swing.
-    bool inMeleeReach(EntityRef who) { return host.hostInMeleeReach(who); }
+    /// Its other methods: those of `CreatureHost` marked `forward`, named without `host`.
+    mixin Forwarders!CreatureHost;
 
     /// Casts `spell` at `target` (by default its victim), as its spells are cast: range, line of
     /// sight, power and the spell's own rules apply. `triggered`: no cast time, no cost.
@@ -565,36 +889,10 @@ struct CreatureContext
     /// Holds these items (item entries; 0: nothing in that hand).
     void equip(uint mainHand, uint offHand = 0, uint ranged = 0) { host.hostEquip(mainHand, offHand, ranged); }
 
-    /// Holds what its template gives it again.
-    void restoreEquipment() { host.hostRestoreEquipment(); }
-
-    /// Stands, sits, kneels.
-    void standState(StandState state) { host.hostStandState(state); }
-
-    /// Another creature here stands, sits, kneels (Kil'jaeden's end: the soldiers kneeling before Velen).
-    ActionResult standStateOf(EntityRef creature, StandState state) { return host.hostStandStateOf(creature, state); }
-
-    /// Whether it follows its victim in a fight.
-    void combatMovement(bool on) { host.hostCombatMovement(on); }
-
     /// Whether it keeps `distance` yards from its victim to cast, closing in only when it cannot (CMaNGOS's
     /// `SetRangedMode`: Kiggler the Crazed, Krosh Firehand); off again, it follows its victim close. Kept through
     /// its evades.
     void rangedMode(bool on, float distance = 0) { host.hostRangedMode(on, distance); }
-
-    /// Its swings strike with `school` (`SpellSchools`: 0 physical, 4 frost, 3 nature, ...) until it respawns
-    /// (Hydross the Unstable: frost, corrupted nature).
-    void meleeSchool(uint school) { host.hostMeleeSchool(school); }
-
-    /// It becomes immune to the schools of `schoolMask` (bit `1 << school`), or no longer, beside its template's,
-    /// until it respawns (`ApplySpellImmune` by school: Hydross's forms).
-    void schoolImmunity(uint schoolMask, bool on) { host.hostSchoolImmunity(schoolMask, on); }
-
-    /// It becomes immune to effects and auras that force it to attack the caster.
-    void tauntImmunity(bool on) { host.hostTauntImmunity(on); }
-
-    /// Whether it swings at its victim.
-    void melee(bool on) { host.hostMelee(on); }
 
     /// A creature of `entry` at `at` (its own place if zero), gone after `despawnMs` (0: when it dies),
     /// attacking `attack`; nothing if it could not be made.
@@ -612,51 +910,15 @@ struct CreatureContext
     /// A `Signal` for its dungeon's script (outside a dungeon: its continent's world map script, if any).
     void signalDungeon(uint id, int value = 0) { host.hostSignalDungeon(id, value); }
 
-    /// A line in the server's log, naming the creature.
-    void log(string text) { host.hostLog(text); }
-
     /// Walks (runs) to `at` in a straight line; `MovementDone(point)` follows on arrival. A fight
     /// interrupts it; once home from the fight it goes on there.
     void moveTo(Location at, uint point, bool run = false) { host.hostMoveTo(at, point, run); }
 
-    /// Whether it is on its way somewhere (a `moveTo`, or a path of its own).
-    @property bool moving() { return host.hostMoving(); }
-
-    /// Point `index` of its escort path (`script_waypoint`); false past the end.
-    bool waypoint(size_t index, out Waypoint point) { return host.hostWaypoint(index, point); }
-
-    /// How many points its escort path has.
-    @property size_t waypointCount() { return host.hostWaypointCount(); }
     /// Point `index` of path `path` of `waypoint_path` (0: its escort path, as `waypoint`); false past the end.
     bool waypointOf(uint path, size_t index, out Waypoint point)
         { return path ? host.hostTableWaypoint(path, index, point) : host.hostWaypoint(index, point); }
     /// How many points path `path` of `waypoint_path` has (0: its escort path's).
     size_t waypointCountOf(uint path) { return path ? host.hostTableWaypointCount(path) : host.hostWaypointCount(); }
-
-    /// Yards to another entity on its map (seen here, if another node simulates it); infinity if not.
-    float distanceTo(EntityRef who) { return host.hostDistanceTo(who); }
-
-    /// Whether a unit is alive. One not here is not in a dungeon (it is gone), but counts as alive on a continent,
-    /// where another node may have it; nobody (an empty reference) never is.
-    bool alive(EntityRef who) { return host.hostAlive(who); }
-
-    /// `AreaExploredOrEventHappens`: the event quest `quest` waits for happened for `player`.
-    void questEvent(EntityRef player, uint quest) { host.hostQuestEvent(player, quest); }
-
-    /// `FailQuest`: `player`'s quest under way fails.
-    void failQuest(EntityRef player, uint quest) { host.hostFailQuest(player, quest); }
-
-    /// Its NPC flags (gossip, quest giver, ...), until `restoreNpcFlags`.
-    void npcFlags(uint flags) { host.hostNpcFlags(flags); }
-
-    /// Its template's NPC flags again.
-    void restoreNpcFlags() { host.hostRestoreNpcFlags(); }
-
-    /// Shows `player` the `gossip_menu` `menu` from it.
-    void gossipMenu(EntityRef player, uint menu) { host.hostGossipMenu(player, menu); }
-
-    /// Closes `player`'s gossip window.
-    void closeGossip(EntityRef player) { host.hostCloseGossip(player); }
 
     /// Shows `player` a menu the script built, under `npc_text` `textId` (0: its usual greeting; with its quests, by default);
     /// the option chosen comes back as `GossipSelect` with its action.
@@ -664,12 +926,6 @@ struct CreatureContext
     {
         host.hostSendGossip(player, textId, menu.options, withQuests);
     }
-
-    /// Where `player` stands with `quest`.
-    QuestProgress questStatus(EntityRef player, uint quest) { return host.hostQuestStatus(player, quest); }
-
-    /// One of those it fights (its threat list), at random; nothing if it fights nobody.
-    EntityRef randomTarget() { return host.hostRandomTarget(); }
 
     /// Says (yells, emotes: as the row says) the `broadcast_text` row `text`.
     ActionResult sayText(uint text, EntityRef target = EntityRef.init)
@@ -689,17 +945,8 @@ struct CreatureContext
         return host.hostSayBroadcast(speaker, text, target);
     }
 
-    /// Plays emote `emote` (`Emotes`: 1 talk, 25 point, ...).
-    void emote(uint emote) { host.hostEmote(emote); }
-
-    /// A living creature of `entry` within `range` yards of it; nothing if none.
-    EntityRef creatureNearby(uint entry, float range) { return host.hostCreatureNearby(entry, range); }
-
     /// Another creature here goes away (to come back after its respawn time) in `delayMs`.
     ActionResult despawn(EntityRef creature, uint delayMs = 0) { return host.hostDespawnOther(creature, delayMs); }
-
-    /// A random number below `below` (from the map's generator).
-    uint random(uint below) { return host.hostRandom(below); }
 
     /// For `GossipHello` and `GossipSelect`: the script answered; the usual menu or action does not follow.
     void consume() { consumed_ = true; }
@@ -707,25 +954,9 @@ struct CreatureContext
     /// Whether a handler called `consume`.
     @property bool consumed() const { return consumed_; }
 
-
-    /// Its faction (`FactionTemplate.dbc`), until it respawns; 0: its template's again.
-    void setFaction(uint faction) { host.hostSetFaction(faction); }
-
     /// Sets (or clears) unit flags (`UnitFlags`: 0x100 immune to players, 0x200 immune to creatures,
     /// 0x2000000 not interactible).
     void unitFlags(uint flags, bool set = true) { host.hostUnitFlags(flags, set); }
-
-    /// Whether it attacks on sight, only fights back, or never fights.
-    void reactState(Reaction state) { host.hostReactState(state); }
-
-    /// While on, a blow that would kill it leaves it at 1 health (`Damaged` still says it).
-    void deathPrevention(bool on) { host.hostDeathPrevention(on); }
-
-    /// Keep a scripted fight active while its players are temporarily all dead or away.
-    void holdCombat(bool on) { host.hostHoldCombat(on); }
-
-    /// Gives up its fight and goes back where it started it (`Evaded`, then `Reset` there).
-    void evade() { host.hostEvade(); }
 
     /// It (or another creature here, `attacker`) attacks `target`.
     ActionResult attack(EntityRef target) { return host.hostAttackBy(host.hostSelf(), target); }
@@ -740,29 +971,9 @@ struct CreatureContext
         return host.hostMoveOther(creature, at, point, run);
     }
 
-    /// Turns to face `target`.
-    void face(EntityRef target) { host.hostFace(target); }
-
-    /// It turns to `facing` (radians, as `Location.orientation`), where it stands.
-    void faceAngle(float facing) { host.hostFaceAngle(facing); }
     /// Another creature here plays emote `emote`; gives up its fight and goes home (`CombatStop`, a spar's end).
     ActionResult emoteOf(EntityRef creature, uint emote) { return host.hostEmoteOf(creature, emote); }
     ActionResult evadeOf(EntityRef creature) { return host.hostEvadeOf(creature); } /// ditto
-    /// Another creature here not fighting turns to `facing` (radians).
-    ActionResult faceAngleOf(EntityRef creature, float facing) { return host.hostFaceAngleOf(creature, facing); }
-
-    /// In a fight it keeps its facing and shows no target (`on`: the Lurker Below's Spout, his spell turning him),
-    /// or faces its victim again; let go by itself as it leaves the fight.
-    void holdFacing(bool on) { host.hostHoldFacing(on); }
-
-    /// Draws its weapons (or puts them away).
-    void sheath(Sheath state) { host.hostSheath(state); }
-
-    /// Rides model `display`; 0: off its mount.
-    void mount(uint display) { host.hostMount(display); }
-
-    /// Swings at `percent` of its own attack time: 100 its own (Malchezaar's axes: 67, half again as fast).
-    void attackTimePercent(uint percent) { host.hostAttackTimePercent(percent); }
 
     /// A unit's power of a kind; -1 if it has none of it or is not here.
     int power(EntityRef who, Power kind) { return host.hostPowerOf(who, kind); }
@@ -774,43 +985,12 @@ struct CreatureContext
     /// flares).
     ActionResult setPower(EntityRef who, Power kind, int value) { return host.hostSetPowerOf(who, kind, value); }
 
-    /// Dies, nobody's kill.
-    void die() { host.hostDie(); }
-
-    /// Dies, the kill of those who fought it (whoever tapped it: its loot, their credit); nobody's if none did.
-    void dieBeaten() { host.hostDieBeaten(); }
-
-    /// Becomes a creature of `entry` (its name, model, faction, level); false if there is no such entry.
-    bool changeEntry(uint entry) { return host.hostChangeEntry(entry); }
-
-    /// A game object of `entry` within `range` yards of it; nothing if none.
-    EntityRef objectNearby(uint entry, float range) { return host.hostObjectNearby(entry, range); }
-
-    /// Uses a door, button or cage near it: open for the object's own time, then closed again.
-    ActionResult useObject(EntityRef object) { return host.hostUseObject(object); }
-    /// The game objects of `entry` within `range` yards, as many as `found` holds; how many were put there.
-    size_t objectsNearby(uint entry, float range, EntityRef[] found) { return host.hostObjectsNearby(entry, range, found); }
-    /// A game object here plays its custom animation and goes until its respawn (a charge set off).
-    ActionResult useUpObject(EntityRef object) { return host.hostUseUpObject(object); }
-
     /// The game objects of `entry` within `range` yards of it that are not there (used up, or not there by
     /// default: a scene's smoke and fire) come back for `seconds` (0: until their own respawn time says); how many.
     uint respawnObjectsNear(uint entry, float range, uint seconds = 0)
     {
         return host.hostRespawnObjectsNear(entry, range, seconds);
     }
-
-    /// `spell`'s aura goes from `who` (itself, another creature here, a player).
-    ActionResult removeAura(EntityRef who, uint spell) { return host.hostRemoveAura(who, spell); }
-
-    /// Remove this creature's application of a spell while keeping the other casters' applications.
-    ActionResult removeOwnAura(EntityRef who, uint spell) { return host.hostRemoveOwnAura(who, spell); }
-
-    /// Whether `who` (itself, another creature or a player here) has `spell`'s aura.
-    bool hasAura(EntityRef who, uint spell) { return host.hostHasAura(who, spell); }
-
-    /// The largest stack of `spell` on `who`, or zero.
-    uint auraStacks(EntityRef who, uint spell) { return host.hostAuraStacks(who, spell); }
 
     /// Whether an applied aura effect matches its client type and, optionally, spell family.
     bool hasAuraType(EntityRef who, uint type, uint family = 0) { return host.hostHasAuraType(who, type, family); }
@@ -825,8 +1005,6 @@ struct CreatureContext
     void killCredit(EntityRef player, uint entry) { host.hostKillCredit(player, entry); }
     /// ditto, for `player` and the members of its group near it (`RewardPlayerAndGroupAtEventCredit`).
     void groupKillCredit(EntityRef player, uint entry) { host.hostGroupKillCredit(player, entry); }
-    /// `FailQuest` for `player` and the members of its group near it (a caravan lost).
-    void groupFailQuest(EntityRef player, uint quest) { host.hostGroupFailQuest(player, quest); }
 
     /// Another creature here says the `script_texts` row `entry` (negative), with its sound and emote.
     ActionResult sayOther(EntityRef speaker, int entry, EntityRef target = EntityRef.init)
@@ -834,25 +1012,9 @@ struct CreatureContext
         return host.hostSayOther(speaker, entry, target);
     }
 
-
-    /// Its dungeon script's answer to question `id` (`Asked`), on a continent its world map script's; 0 unanswered.
-    int askDungeon(uint id) { return host.hostAskDungeon(id); }
-
     /// One of those it fights, picked by `pick` among those `filter` (`PickFilter` bits) lets through,
     /// the first `skip` passed over (the second most hated: `Pick.topThreat`, skip 1); nothing if none.
     EntityRef selectTarget(Pick pick, uint filter = 0, uint skip = 0) { return host.hostSelectTarget(pick, filter, skip); }
-
-    /// Those it fights (its threat list), most hated first, as many as `into` holds; how many were written.
-    size_t threatList(EntityRef[] into) { return host.hostThreatList(into); }
-
-    /// The creature vehicle that carries `rider` on this map.
-    EntityRef vehicleOf(EntityRef rider) { return host.hostVehicleOf(rider); }
-
-    /// The unit occupying `seat` in the creature vehicle, or nothing if the seat is free.
-    EntityRef passengerIn(EntityRef vehicle, ubyte seat) { return host.hostPassengerIn(vehicle, seat); }
-
-    /// Spawn this vehicle's database accessories in any seat that no longer has one.
-    ActionResult refillVehicleAccessories(EntityRef vehicle) { return host.hostRefillVehicleAccessories(vehicle); }
 
     /// Moves an accessory between two seats of its vehicle, keeping the accessory's health and auras.
     ActionResult moveVehicleAccessory(EntityRef vehicle, ubyte from, ubyte to)
@@ -879,43 +1041,20 @@ struct CreatureContext
     /// A player's race (`Races`: 1 human .. 11 draenei); 0 for anyone else.
     ubyte raceOf(EntityRef who) { return host.hostRaceOfPlayer(who); }
 
-    /// The creature is standing below the surface of a body of water on the map.
-    bool inWater() { return host.hostInWater(); }
-
-    /// Set its current health to an amount, such as damage carried over from a separate encounter actor.
-    ActionResult setOwnHealth(uint health) { return host.hostSetOwnHealth(health); }
-
     /// Its maximum health in points, including applied auras.
     uint maxHealth() { return host.hostOwnMaxHealth(); }
-
-    /// Skip loot for this death when other members of the encounter are still alive.
-    void suppressBodyLoot() { host.hostSuppressBodyLoot(); }
-
-    /// `target`'s threat on it changes by `percent` (-100: none left; it stays on the list).
-    ActionResult modifyThreat(EntityRef target, int percent) { return host.hostModifyThreat(target, percent); }
 
     /// Everyone's threat on it gone (`DoResetThreat`).
     void resetThreat() { host.hostModifyThreat(EntityRef.init, -100); }
 
-    /// The living players within `range` yards, as many as `into` holds.
-    size_t playersNear(float range, EntityRef[] into) { return host.hostPlayersNear(range, into); }
-
     /// It is at `at` at once (`NearTeleportTo`), on its map.
     void teleport(Location at) { host.hostTeleport(at); }
-
-    /// In a dungeon: every living player of the copy joins its fight (`DoZoneInCombat`).
-    void zoneCombat() { host.hostZoneCombat(); }
-
-    /// Whether it is casting a spell.
-    @property bool casting() { return host.hostCasting(); }
 
     /// Its spell being cast is stopped.
     void interrupt() { host.hostInterrupt(); }
 
     /// Another unit here stops its cast and channel (Hydross's beam helpers, as he is corrupted).
     ActionResult interrupt(EntityRef who) { return host.hostInterruptOther(who); }
-
-
 
     /// Another creature here takes faction `faction` (0: its template's).
     ActionResult setFactionOf(EntityRef creature, uint faction) { return host.hostFactionOf(creature, faction); }
@@ -939,27 +1078,11 @@ struct CreatureContext
         return host.hostCastAs(caster, spell, target, triggered);
     }
 
-    /// It flies (`moveTo` flies it, and it hovers where it stops), or walks again.
-    void flying(bool on) { host.hostFlying(on); }
-
-    /// It looks like model `model` (0: its own again).
-    void display(uint model) { host.hostDisplay(model); }
-
-    /// Its victim is `who` whatever the threat, while `who` is on its threat list (`FixateTarget`; none: as the
-    /// threat says again).
-    void fixate(EntityRef who) { host.hostFixate(who); }
-
-    /// Its armor is `armor` beside what its auras add (0: its own again).
-    void armor(uint armor) { host.hostArmor(armor); }
-
     /// A creature's health (its own by default) set to `percent` of its most.
     void setHealthPercent(uint percent, EntityRef who = EntityRef.init)
     {
         host.hostSetHealthPercent(who ? who : host.hostSelf(), percent);
     }
-
-    /// Held in place (it still turns and casts), or free to move again.
-    void rooted(bool on) { host.hostRooted(on); }
 
     /// Threat of `who` (a unit here) on it, added (its list takes it in if it was not there).
     void addThreat(EntityRef who, float amount) { host.hostAddThreat(who, amount); }
@@ -981,60 +1104,15 @@ struct CreatureContext
     /// victim again): a dragon taking to the air, a boss going to its place.
     void moveNow(Location at, uint point, bool run = true) { host.hostMoveNow(at, point, run); }
 
-    /// The spells it casts by itself in a fight: `creature_spell_list` `id` from now (0: its template's).
-    void spellList(uint id) { host.hostSpellList(id); }
-
-    /// Holds casts from the creature's database spell list while its cooldowns keep running.
-    void pauseSpellList(bool on) { host.hostPauseSpellList(on); }
-
-    /// A player's class (`Classes`: 1 warrior .. 11 druid); 0 for anyone else.
-    ubyte classOf(EntityRef who) { return host.hostClassOf(who); }
-
-    /// Whether players may use a game object here (`GO_FLAG_NO_INTERACT` cleared or set).
-    ActionResult objectUsable(EntityRef object, bool usable) { return host.hostObjectUsable(object, usable); }
-
-    /// The entry of a creature or object here (its current one, after a `changeEntry`); 0 if not here.
-    uint entryOf(EntityRef who) { return host.hostEntryOf(who); }
-
-    /// `RewardPlayerAndGroupAtEventExplored`: the event of `quest` for `player` and the members of its group
-    /// near it (within 100 yards of the creature).
-    void groupQuestEvent(EntityRef player, uint quest) { host.hostGroupQuestEvent(player, quest); }
-
-    /// Whether a living player of `player`'s group, other than `player`, is within `range` of the creature.
-    bool groupNear(EntityRef player, float range) { return host.hostGroupNear(player, range); }
-
-    /// Where another unit or object on its map is; false if it is not seen here.
-    bool locationOf(EntityRef who, out Location at) { return host.hostLocationOf(who, at); }
-
-    /// The spell's destination from the world database, when it is on this map.
-    bool spellDestination(uint spell, out Location at) { return host.hostSpellDestination(spell, at); }
-
-    /// The emote it keeps playing (`EMOTE_STATE_*`: 234 chopping wood, 173 working; 0: none).
-    void emoteState(uint emote) { host.hostEmoteState(emote); }
-
     /// Plays sound `sound` (`SoundEntries.dbc`) from it for the players who see it; `music`: as music
     /// (CMaNGOS's `PlayMusic`), else as a sound (`PlayDirectSound`).
     void playSound(uint sound, bool music = false) { host.hostPlaySound(sound, music); }
-
-    /// What it does is no threat to those it fights: on their threat lists, at none (CMaNGOS's
-    /// `SetNoThreatState`; an ally fighting beside the players, its foe on them).
-    void noThreat(bool on) { host.hostNoThreat(on); }
-
-    /// Charmed by a player, it neither fights nor follows as a pet: its script goes on moving it (CMaNGOS's
-    /// `CanHandleCharm`: Karazhan's chess pieces).
-    void scriptedCharm(bool on) { host.hostScriptedCharm(on); }
-
-    /// The living creatures of `entry` within `range` yards, as many as `found` holds; how many were put there.
-    size_t creaturesNearby(uint entry, float range, EntityRef[] found) { return host.hostCreaturesNearby(entry, range, found); }
 
     /// Whose it is: the player whose pet it is, or whoever summoned it; nothing for a creature of its own.
     @property EntityRef owner() { return host.hostOwner(); }
 
     /// ditto, of another creature here (who a killer's blow counts for).
     EntityRef ownerOf(EntityRef who) { return host.hostOwnerOfUnit(who); }
-
-    /// How many of `item` a player here carries (its bank not counted).
-    uint itemCount(EntityRef player, uint item) { return host.hostItemCount(player, item); }
 
     /// Gives a player here `count` of `item`, into its bags as far as they hold; how many it got.
     uint giveItem(EntityRef player, uint item, uint count = 1) { return host.hostGiveItem(player, item, count); }
@@ -1043,49 +1121,12 @@ struct CreatureContext
     uint takeItem(EntityRef player, uint item, uint count = 1) { return host.hostTakeItem(player, item, count); }
     // Dungeon scripts:
 
-    /// The nearest living player within `range` yards that may be attacked; nothing if none.
-    EntityRef playerNearby(float range) { return host.hostPlayerNearby(range); }
-
-
     /// `player` (or a creature here) is at `at` at once, on this map (C'Thun swallowing a player).
     ActionResult teleport(EntityRef player, Location at) { return host.hostTeleportPlayer(player, at); }
 
     /// Runs `dbscripts_on_creature_movement` script `id` on another creature here (as its waypoint's script
     /// runs: a summoned imp walked along its path by this script).
     ActionResult movementScript(EntityRef creature, uint id) { return host.hostMovementScriptOf(creature, id); }
-
-    /// `who`'s threat on it (0 if `who` is not on its threat list).
-    float threatOf(EntityRef who) { return host.hostThreatOf(who); }
-
-
-    /// A unit's level (a player's or a creature's here); 0 if it is not here.
-    uint levelOf(EntityRef who) { return host.hostLevelOf(who); }
-
-    /// A player's value in skill `skill` (`SkillLine`: 164 blacksmithing, 165 leatherworking), without
-    /// what auras and items add; 0 if it does not have the skill (or is not here).
-    uint skillOf(EntityRef player, uint skill) { return host.hostSkillOf(player, skill); }
-
-    /// Whether a player here knows `spell` (its spellbook: a profession's specialization, a recipe).
-    bool knowsSpell(EntityRef player, uint spell) { return host.hostKnowsSpell(player, spell); }
-
-    /// Where a player stands with `faction` (`Faction.dbc`); hated if it is not here.
-    Standing standingOf(EntityRef player, uint faction) { return host.hostStandingOf(player, faction); }
-
-    /// Whether a player wears an item that needs `spell` to be worn (`item_template.requiredspell`).
-    bool wearsItemNeeding(EntityRef player, uint spell) { return host.hostWearsItemNeeding(player, spell); }
-
-    /// Takes `copper` from a player's money; false (and nothing taken) if it has less, or is not here.
-    bool takeMoney(EntityRef player, uint copper) { return host.hostTakeMoney(player, copper); }
-
-    /// A player forgets `spell`, and the recipes taught by the items that need it (a specialization's).
-    void unlearnSpell(EntityRef player, uint spell) { host.hostUnlearnSpell(player, spell); }
-
-    /// Opens a window of its services for a player (its goods, its training), as its menu's option would.
-    void openWindow(EntityRef player, NpcWindow window) { host.hostOpenWindow(player, window); }
-
-    /// Its zone is under attack by `attacker` (a player, or a pet): the players of its side are told
-    /// (`SMSG_ZONE_UNDER_ATTACK`, the defense channels).
-    void zoneUnderAttack(EntityRef attacker) { host.hostZoneUnderAttack(attacker); }
 
     /// Walks its waypoint path (`creature_movement`, or its entry's `creature_movement_template`), as a
     /// creature spawned to do so does (`MoveWaypoint`); nothing if it has none. `pathId`: its entry's
@@ -1096,8 +1137,6 @@ struct CreatureContext
     void walkTablePath(uint pathId, bool run = false) { host.hostWalkTablePath(pathId, run); }
     /// ditto, its entry's `script_waypoint` path `pathId` (CMaNGOS's `PATH_FROM_EXTERNAL`: the Shade's flights).
     void walkScriptPath(uint pathId, bool run = false) { host.hostWalkScriptPath(pathId, run); }
-    /// It wanders within `radius` yards of where it stands (`MoveRandomAroundPoint`).
-    void wander(float radius) { host.hostWander(radius); }
     /// `speaker` (it, or a creature here) yells `broadcast_text` row `text` to its whole zone (`CHAT_TYPE_ZONE_YELL`).
     ActionResult yellToZone(EntityRef speaker, uint text) { return host.hostYellToZone(speaker, text); }
     /// ditto, heading first for its point `from` (a caravan back on its round where its escort left it).
@@ -1121,18 +1160,11 @@ struct CreatureContext
         return host.hostWalkPathFrom(creature, point, pathId, run);
     }
 
-    /// Another creature here stands where it is on its path, or walks on from there (`pauseWaypoints`).
-    ActionResult pausePathOf(EntityRef creature, bool paused) { return host.hostPausePathOf(creature, paused); }
-
     /// It (or another creature here) not fighting goes back where it belongs, and moves as it did
     /// before (`EnterEvadeMode` out of a fight, `MoveTargetedHome`).
     ActionResult sendHome(EntityRef creature = EntityRef.init) { return host.hostSendHome(creature ? creature : host.hostSelf()); }
     /// Another creature (its `creature_ai_scripts`) hears AI event `type` from it, the invoker too (`SendAIEvent`).
     ActionResult aiEvent(EntityRef creature, uint type) { return host.hostSendAiEvent(creature, type); }
-    /// Whether a game object here is in use (a goober or button used, its time not out: `GO_ACTIVATED`).
-    bool objectActive(EntityRef object) { return host.hostObjectActive(object); }
-    /// A game object here in use goes back as it was now (`ResetDoorOrButton`: an obelisk used).
-    ActionResult resetObject(EntityRef object) { return host.hostResetObject(object); }
     /// A game object of `entry` placed at `at`, gone after `seconds` (`SummonGameObject`: a fire, a chest).
     void summonObject(uint entry, Location at, uint seconds) { host.hostPlaceObject(entry, at, seconds); }
 
@@ -1143,50 +1175,19 @@ struct CreatureContext
      * effort as `resource` (`AQResources`' order: 0 Peacebloom .. 29 the Horde's Runecloth Bandages), while
      * the effort gathers. It counts once, server-wide, wherever the effort's state is kept.
      */
-    void warEffortHandIn(uint quest, uint resource) { host.hostWarEffortHandIn(quest, resource); }
 
     /// A Colossus of Silithus fell (0 Ashi, 1 Regal, 2 Zora): the war effort remembers it, server-wide.
     void warEffortColossusFell(uint colossus) { host.hostWarEffortColossus(colossus); }
-    /// 2.4.3: `count` turn-ins for the Sun's Reach reclamation's counter `counter` (`dmangos.world.events.sunsreach`:
-    /// 0 Erratic Behavior .. 9 A Charitable Donation), counted once realm-wide while its phase or work is open.
-    void sunsReachHandIn(uint counter, uint count) { host.hostSunsReachHandIn(counter, count); }
-    /// `player` learns title `title` (a `CharTitles` row: 53, Champion of the Naaru), and is told.
-    void learnTitle(EntityRef player, uint title) { host.hostLearnTitle(player, title); }
     /// Whether a game event of holiday `holiday` (`Holidays.dbc`: 324 Hallow's End, 372 Brewfest) is on now.
     bool holidayActive(uint holiday) { return host.hostGameEventActive(holiday, holiday: true); }
     /// Whether game event `id` (`game_event`: one of no holiday, the Spirit of Competition) is on now.
     bool gameEventActive(uint id) { return host.hostGameEventActive(id, holiday: false); }
-    /// Its own sex, as its model has it: 0 male, 1 female, 2 none.
-    @property ubyte gender() { return host.hostGender(); }
     /// Whispers `broadcast_text` row `text` to `player`, whatever the row's own chat type (a companion's words).
     ActionResult whisperText(uint text, EntityRef player) { return host.hostWhisper(text, player); }
-    /// 3.3.5a: its death by `killer` is a kill in Wintergrasp's battle for those of `killer`'s side within 40 yards.
-    void wintergraspKill(EntityRef killer) { host.hostWintergraspKill(killer); }
-    /// The database's creature rules (`dmangos.scripting.rulebook`); null where there are none.
-    @property RuleBook rules() { return host.hostRules(); }
-    /// The creature it is friends with and fights beside, within `range`, with the least health: `percent` or less.
-    EntityRef woundedFriend(float range, uint percent) { return host.hostWoundedFriend(range, percent); }
     /// The nearest it is hostile to and may attack within `range` (players only, or creatures too), fighting yet or not.
     EntityRef nearestEnemy(float range, bool playersOnly = false) { return host.hostNearestUnit(range, enemy: true, playersOnly: playersOnly); }
     /// The nearest friendly to it within `range` (players only, or creatures too), itself left out.
     EntityRef nearestFriend(float range, bool playersOnly = false) { return host.hostNearestUnit(range, enemy: false, playersOnly: playersOnly); }
-    /// Not fighting: home as after a fight, heeding nothing on the way, and there `Reset` and the reached-home rules
-    /// (TrinityCore's `EnterEvadeMode` out of a fight ends in `JustReachedHome`: Overlord Agmar after Roanauk's oath).
-    void evadeHome() { host.hostEvadeHome(); }
-    /// The NPC flags its template gives it.
-    @property uint templateNpcFlags() { return host.hostTemplateNpcFlags(); }
-    /// Those within `range` that would fight beside it join its fight.
-    void callForHelp(float range) { host.hostCallForHelp(range); }
-    /// It runs from its fight to fetch help; whether it could.
-    bool flee() { return host.hostFlee(); }
-    /// A creature here looks about it, as one just come does: it attacks a player near whom it would on sight.
-    void noticePlayers(EntityRef creature) { host.hostNoticePlayers(creature); }
-    /// 3.3.5a: a creature here is in `phases` from now on.
-    void phasesOf(EntityRef creature, uint phases) { host.hostPhasesOf(creature, phases); }
-    /// Whether its health comes back out of combat.
-    void healthRegeneration(bool on) { host.hostHealthRegeneration(on); }
-    /// Its corpse stays `seconds` rather than what its rank gives (at most nine tenths of its respawn time still).
-    void corpseSeconds(uint seconds) { host.hostCorpseSeconds(seconds); }
     /// 3.3.5a: its boss frame, the `order`th, comes up beside the screen of those who see it, or goes.
     void bossFrame(bool shown, ubyte order = 0) { host.hostBossFrame(shown, order); }
 }
@@ -1582,135 +1583,303 @@ struct QuestRule
 // Their events: `dmangos.scripting.spellevents`.
 public import dmangos.scripting.spellevents;
 
-/// The core's side of a spell script's context (the caster's session, or creature, implements it).
-interface SpellHost
+/// Part of `SpellHost`: the cast itself: its spell and values, more casts, cooldowns; its log and dice.
+interface SpellCastHost
 {
-    uint hostSpellId();
+    /// The spell.
+    @forwardProperty uint hostSpellId();
     ActionResult hostCastFrom(EntityRef caster, uint spell, EntityRef target, bool triggered);
-    ActionResult hostDamage(EntityRef target, uint amount);
-    ActionResult hostEnergize(EntityRef target, ubyte power, int amount);
-    uint hostHealth(EntityRef who);
-    uint hostMaxHealth(EntityRef who);
-    uint hostBaseHealth(EntityRef who);
-    bool hostPlayerControlled(EntityRef who);
-    void hostQuestEvent(EntityRef player, uint quest);
-    void hostKillCredit(EntityRef player, uint entry);
-    EntityRef hostSummonAt(uint entry, Location at, uint despawnMs, EntityRef attack);
-    Location hostLocationOf(EntityRef who);
-    ActionResult hostPlaceTrap(uint entry, Location at, uint seconds, uint fuseMs);
-    ActionResult hostSignalCreature(EntityRef to, uint id, int value);
-    void hostLog(string text);
-    ActionResult hostModifyThreat(EntityRef creature, EntityRef target, int percent);
 
-    // Spell scripts of items, quests and the world:
-    uint hostRandom(uint below);
-    ActionResult hostAddThreat(EntityRef creature, EntityRef target, float amount);
-    ActionResult hostSay(EntityRef speaker, int textEntry, EntityRef target);
-    ActionResult hostPlayVisual(EntityRef who, uint kit);
-    ActionResult hostPlayEmote(EntityRef who, uint emote);
-    size_t hostEnemiesNear(EntityRef of, float range, EntityRef[] into);
-    size_t hostPlayersAround(EntityRef of, float range, EntityRef[] into);
-    EntityRef hostCreatureNearby(EntityRef of, uint entry, float range);
-    EntityRef hostVehicleOf(EntityRef rider);
-    EntityRef hostPassengerIn(EntityRef vehicle, ubyte seat);
-    ActionResult hostLeapFromVehicle(EntityRef player, Location at, float speed);
-    ActionResult hostSeatCreature(EntityRef rider, EntityRef vehicle, int seat);
-    ActionResult hostLeaveVehicle(EntityRef rider);
-    ActionResult hostAttack(EntityRef creature, EntityRef victim);
-    bool hostInCombat(EntityRef who);
-    ActionResult hostUnitFlags(EntityRef creature, uint flags, bool set);
-    ActionResult hostRooted(EntityRef creature, bool on);
-    ActionResult hostArmed(EntityRef creature, bool armed);
-    ActionResult hostRemoveAura(EntityRef who, uint spell);
-    int hostPower(EntityRef who, ubyte power);
-    uint hostNativeDisplay(EntityRef who);
-    ActionResult hostTransformModel(EntityRef who, uint model);
-    ActionResult hostSayBroadcast(EntityRef speaker, uint text, EntityRef target);
-    bool hostHasAura(EntityRef who, uint spell);
-    ubyte hostRaceOf(EntityRef who);
-    ubyte hostGenderOf(EntityRef who);
-    ActionResult hostPlaySound(EntityRef player, uint sound);
-    ActionResult hostDespawn(EntityRef creature, uint delayMs);
-    // Class spells:
+    /// A line in the server's log.
+    @forward void hostLog(string text);
+
+    /// A number below `below` (0 if it is 0), from the map's dice.
+    @forward uint hostRandom(uint below);
     ActionResult hostCastCustom(EntityRef caster, uint spell, EntityRef target, int[3] values, ubyte which);
-    ActionResult hostSetPower(EntityRef who, ubyte power, int value);
-    float hostDamageMultiplier(ubyte effect);
+
+    /// The spell's `DmgMultiplier` of an effect (what each point of rage is worth to Execute).
+    @forward float hostDamageMultiplier(ubyte effect);
     uint hostResetCooldowns(EntityRef who, uint family, uint schoolMask, uint except);
     uint hostResetCooldownsOf(EntityRef who, uint family, ulong familyMask, uint except);
-    int hostEffectValue(ubyte effect);
-    int hostAffectingAuraTotal(EntityRef who, ubyte auraType);
-    int hostSpellPower(EntityRef who);
+
+    /// An amount of the spell's effect `effect`, rolled at its caster's level (`CalculateSpellEffectValue`).
+    @forward int hostEffectValue(ubyte effect);
+
+    /// What `who`'s spell power adds to the spell (`SpellDamageBonusDone`, by its cast time).
+    @forward int hostSpellPower(EntityRef who);
     ActionResult hostCastHighestRank(EntityRef who, uint firstRank, bool resetCooldown);
-    ActionResult hostSetHealth(EntityRef who, uint health);
-    ActionResult hostSetAuraValue(EntityRef who, uint spell, int value);
-    int hostAuraValue(EntityRef who, uint spell);
-    EntityRef hostVictimOf(EntityRef creature);
-    ActionResult hostKnockBack(EntityRef who, float angle, float speed, float vertical);
-    ActionResult hostTurn(EntityRef who, float by);
-    ActionResult hostCastAt(EntityRef caster, uint spell, Location at);
-    ActionResult hostWhisperFrom(EntityRef speaker, uint text, EntityRef player);
-    ActionResult hostForceReaction(EntityRef player, uint faction, ubyte rank, bool on);
-    ActionResult hostSetFactionOf(EntityRef creature, uint faction);
-    size_t hostCreaturesNearby(EntityRef of, uint entry, float range, EntityRef[] into);
-    uint hostAuraCount(EntityRef who, uint spell);
+
+    /// `caster` (a player or a creature here) casts `spell` at the place `at`, triggered (a cannon's shell where it is
+    /// aimed).
+    @forward ActionResult hostCastAt(EntityRef caster, uint spell, Location at);
     ActionResult hostInterruptOf(EntityRef who);
-    ActionResult hostSetMaxHealth(EntityRef creature, uint health);
-    int hostMaxPower(EntityRef who, ubyte power);
-    uint hostRaidShipEntry(EntityRef player);
-    bool hostChangeEntryOf(EntityRef creature, uint entry);
-    ActionResult hostAiEventOf(EntityRef creature, uint type, EntityRef invoker);
-    ActionResult hostStandStateOf(EntityRef creature, StandState state);
-    ubyte hostClassOfUnit(EntityRef who);
-    uint[2] hostZoneAndAreaOf(EntityRef who);
-    ActionResult hostFixateOn(EntityRef creature, EntityRef who);
-    ActionResult hostSignalDungeonFrom(EntityRef from, uint id, int value);
-    EntityRef hostOwnerOf(EntityRef creature);
-    ActionResult hostPossessSpellSet(EntityRef creature, uint set);
-    uint hostItemCount(EntityRef player, uint item);
-    bool hostFrozen(EntityRef who);
-    EntityRef hostTotemOf(EntityRef player, ubyte slot);
-    EntityRef hostSightOf(EntityRef player);
-    ActionResult hostSeeFrom(EntityRef player, EntityRef eye);
-    ActionResult hostSetAuraStacks(EntityRef who, uint spell, uint stacks);
-    ActionResult hostSetAuraAmount(EntityRef who, uint spell, ubyte effect, int amount);
-    ActionResult hostExtendAura(EntityRef who, uint spell, int ms);
-    QuestProgress hostQuestOf(EntityRef player, uint quest);
-    float hostDismount(EntityRef player);
-    bool hostMounted(EntityRef player);
-    bool hostFliesMounted(EntityRef player);
-    ActionResult hostInebriate(EntityRef player, int points);
-    ActionResult hostSetDisplay(EntityRef who, uint model);
-    ActionResult hostRelayOn(EntityRef creature, int id, EntityRef target);
-    EntityRef hostCharmOf(EntityRef player);
-    uint hostLevelOfUnit(EntityRef who);
-    ActionResult hostSetLevelOf(EntityRef creature, uint level);
-    ActionResult hostFollowsOwner(EntityRef creature, bool on);
-    uint hostEquippedItem(EntityRef player, ubyte slot);
-    ActionResult hostWield(EntityRef creature, ubyte hand, uint item);
-    ActionResult hostSetAuraLocation(EntityRef who, uint spell, Location at);
-    bool hostAuraLocation(EntityRef who, uint spell, out Location at);
-    uint hostAuraStacks(EntityRef who, uint spell);
-    ActionResult hostSendHomeOf(EntityRef creature);
     ActionResult hostMarkUsed(EntityRef creature, uint spell);
     bool hostUsedBy(EntityRef creature, uint spell);
+    bool hostHeroicMap();
+
+    /// A player rolls from `low` to `high`, shown to it and its group as `/roll`'s: the number; 0 if it is not here.
+    @forward uint hostRandomRoll(EntityRef player, uint low, uint high);
+
+    /// What `spell` costs a player to cast now, with all that changes it; 0 if it is not here.
+    @forward int hostCostOf(EntityRef player, uint spell);
+    ActionResult hostShortenCooldown(EntityRef player, uint spell, uint ms);
+}
+
+/// Part of `SpellHost`: units: health, power, looks, flags, where they are.
+interface SpellUnitHost
+{
+    /// Damage to `target` (`DealDamage`), shown as the spell's.
+    @forward ActionResult hostDamage(EntityRef target, uint amount);
+    ActionResult hostEnergize(EntityRef target, ubyte power, int amount);
+
+    /// A unit's health; 0 if it is not here.
+    @forward uint hostHealth(EntityRef who);
+    @forward uint hostMaxHealth(EntityRef who);
+
+    /// The health `who` has by its class and level alone, without stamina and gear; 0 if it is not here.
+    @forward uint hostBaseHealth(EntityRef who);
+    @forward bool hostPlayerControlled(EntityRef who);
+    Location hostLocationOf(EntityRef who);
+
+    /// Whether a unit is fighting.
+    @forward bool hostInCombat(EntityRef who);
+    ActionResult hostUnitFlags(EntityRef creature, uint flags, bool set);
+
+    /// A creature is held where it stands (`UNIT_STAT_ROOT`), or let go.
+    @forward ActionResult hostRooted(EntityRef creature, bool on);
+
+    /// A creature's hands are empty (`LoadEquipment(0)`), or hold its own equipment again.
+    @forward ActionResult hostArmed(EntityRef creature, bool armed);
+    int hostPower(EntityRef who, ubyte power);
+
+    /// A unit's own model (`UNIT_FIELD_NATIVEDISPLAYID`); 0 if it is not here.
+    @forward uint hostNativeDisplay(EntityRef who);
+
+    /// For the spell's transform aura on `who` (one of no creature's): it shows `model` (the Orb of Deception's).
+    @forward ActionResult hostTransformModel(EntityRef who, uint model);
+
+    /// A player's race (`Races`: 1 human ... 8 troll); 0 for anything else.
+    @forward ubyte hostRaceOf(EntityRef who);
+
+    /// A player's sex: 0 male, 1 female (`Gender`); 2 for anything else.
+    @forward ubyte hostGenderOf(EntityRef who);
+    ActionResult hostSetPower(EntityRef who, ubyte power, int value);
+
+    /// A unit's health becomes `health` (at least 1, at most its most): Enfeeble's one, and back after.
+    @forward ActionResult hostSetHealth(EntityRef who, uint health);
+    ActionResult hostKnockBack(EntityRef who, float angle, float speed, float vertical);
+
+    /// `who`, a creature, turns `by` radians where it stands (counterclockwise; the Lurker Below's Spout: a 72nd
+    /// of a circle each tick); `notAllowed` for any other.
+    @forward ActionResult hostTurn(EntityRef who, float by);
+
+    /// A creature's most health becomes `health` (at least 1), its health no more than it: Empyreal Balance's quarter
+    /// of the Illidari Council's.
+    @forward ActionResult hostSetMaxHealth(EntityRef creature, uint health);
+    int hostMaxPower(EntityRef who, ubyte power);
+    ActionResult hostStandStateOf(EntityRef creature, StandState state);
+    ubyte hostClassOfUnit(EntityRef who);
+
+    /// The zone and the area (`AreaTable.dbc`) `who` is in; zeros if not known.
+    @forward uint[2] hostZoneAndAreaOf(EntityRef who);
+
+    /// Whether a unit is frozen: rooted or stunned by frost (`isFrozen`: the Shivan's Iceblast).
+    @forward bool hostFrozen(EntityRef who);
+
+    /// A unit shows model `model` (`SetDisplayId`); 0: its own again.
+    @forward ActionResult hostSetDisplay(EntityRef who, uint model);
+    uint hostLevelOfUnit(EntityRef who);
+    ActionResult hostSetLevelOf(EntityRef creature, uint level);
+
+    /// A creature shows `item` (0: nothing) in `hand` (0 main, 1 off, 2 ranged), until it resets.
+    @forward ActionResult hostWield(EntityRef creature, ubyte hand, uint item);
     ActionResult hostUnitFlags2Of(EntityRef who, uint flags, bool set);
     ActionResult hostAuraStateOf(EntityRef who, ubyte state, bool on);
-    ActionResult hostWatchUnseen(EntityRef creature, bool on);
-    size_t hostThreatListOf(EntityRef creature, EntityRef[] into);
-    bool hostHeroicMap();
-    int hostStat(EntityRef player, Stat stat);
-    ubyte hostReputationRank(EntityRef player, uint faction);
+
+    /// A stat of a player with all that changes it; 0 if it is not here.
+    @forward int hostStat(EntityRef player, Stat stat);
+}
+
+/// Part of `SpellHost`: auras: which, how many, their values and ticks.
+interface SpellAuraHost
+{
+    /// A unit's aura of `spell` goes.
+    @forward ActionResult hostRemoveAura(EntityRef who, uint spell);
+
+    /// Whether a unit here has `spell`'s aura.
+    @forward bool hostHasAura(EntityRef who, uint spell);
+    @forward int hostAffectingAuraTotal(EntityRef who, ubyte auraType);
+    ActionResult hostSetAuraValue(EntityRef who, uint spell, int value);
+    int hostAuraValue(EntityRef who, uint spell);
+
+    /// How many auras of `spell` `who` has, one from each caster (Magtheridon caged by five Shadow Grasps).
+    @forward uint hostAuraCount(EntityRef who, uint spell);
+    ActionResult hostSetAuraStacks(EntityRef who, uint spell, uint stacks);
+    ActionResult hostSetAuraAmount(EntityRef who, uint spell, ubyte effect, int amount);
+
+    /// `who`'s aura of `spell` lasts `ms` longer (its whole time too, if it passes it: a relay race's ram).
+    @forward ActionResult hostExtendAura(EntityRef who, uint spell, int ms);
+    ActionResult hostSetAuraLocation(EntityRef who, uint spell, Location at);
+    bool hostAuraLocation(EntityRef who, uint spell, out Location at);
+
+    /// How many stacks of `spell`'s aura `who` has (the most of any caster's); 0 if none.
+    @forward uint hostAuraStacks(EntityRef who, uint spell);
+    int hostAuraAmount(EntityRef who, uint spell, ubyte effect);
+
+    /// What `by`'s aura of `spell` on `who` has still to do over its ticks left: a set bonus's damage over time adds it
+    /// to the next one's. 0 if there is none.
+    @forward int hostPeriodicLeft(EntityRef who, uint spell, EntityRef by);
+    ActionResult hostStrengthenTicks(EntityRef who, EntityRef by, uint family, ulong familyMask, int percent);
+}
+
+/// Part of `SpellHost`: what units say, emote, show and play.
+interface SpellSpeechHost
+{
+    ActionResult hostSay(EntityRef speaker, int textEntry, EntityRef target);
+
+    /// `SMSG_PLAY_SPELL_VISUAL`: visual kit `kit` (`SpellVisualKit.dbc`) on a unit, for all who see it.
+    @forward ActionResult hostPlayVisual(EntityRef who, uint kit);
+
+    /// Emote `emote` (`Emotes.dbc`) on a unit, a player too, for all who see it.
+    @forward ActionResult hostPlayEmote(EntityRef who, uint emote);
+    ActionResult hostSayBroadcast(EntityRef speaker, uint text, EntityRef target);
+
+    /// `SMSG_PLAY_SOUND` for a player alone (`PlayDirectSound` to it).
+    @forward ActionResult hostPlaySound(EntityRef player, uint sound);
+    ActionResult hostWhisperFrom(EntityRef speaker, uint text, EntityRef player);
+}
+
+/// Part of `SpellHost`: creatures' minds: attacks, threat, faction, their scripts' signals.
+interface SpellCreatureHost
+{
+    ActionResult hostSignalCreature(EntityRef to, uint id, int value);
+    ActionResult hostModifyThreat(EntityRef creature, EntityRef target, int percent);
+    ActionResult hostAddThreat(EntityRef creature, EntityRef target, float amount);
+
+    /// A creature attacks `victim` (`AttackStart`).
+    @forward ActionResult hostAttack(EntityRef creature, EntityRef victim);
+    ActionResult hostDespawn(EntityRef creature, uint delayMs);
+
+    /// The unit a creature fights now (none if it is not here or fights nobody): Enfeeble passes its caster's over.
+    /// A player's: whom the player has selected.
+    @forward EntityRef hostVictimOf(EntityRef creature);
+    ActionResult hostSetFactionOf(EntityRef creature, uint faction);
+    bool hostChangeEntryOf(EntityRef creature, uint entry);
+    ActionResult hostAiEventOf(EntityRef creature, uint type, EntityRef invoker);
+    ActionResult hostFixateOn(EntityRef creature, EntityRef who);
+    ActionResult hostSignalDungeonFrom(EntityRef from, uint id, int value);
+
+    /// Who owns or controls a creature (the player possessing a demon); nothing if none or not here.
+    @forward EntityRef hostOwnerOf(EntityRef creature);
+
+    /// A creature a player possesses takes its control spells' set `set` (`creature_def_spells`) as its bar.
+    @forward ActionResult hostPossessSpellSet(EntityRef creature, uint set);
+    ActionResult hostRelayOn(EntityRef creature, int id, EntityRef target);
+
+    /// A summoned creature follows its summoner, or stays where it came (`SetFollowMovement`: a land mine).
+    @forward ActionResult hostFollowsOwner(EntityRef creature, bool on);
+    ActionResult hostSendHomeOf(EntityRef creature);
+
+    /// An unseen creature (Greater Invisibility) looks about it each second for those it would fight on sight, whom it
+    /// cannot otherwise notice while they do not see it; or no longer.
+    @forward ActionResult hostWatchUnseen(EntityRef creature, bool on);
+
+    /// Those on a creature's threat list, most hated first, as many as `into` holds.
+    @forward size_t hostThreatListOf(EntityRef creature, EntityRef[] into);
+}
+
+/// Part of `SpellHost`: who is near, and what the spell brings.
+interface SpellWorldHost
+{
+    EntityRef hostSummonAt(uint entry, Location at, uint despawnMs, EntityRef attack);
+    ActionResult hostPlaceTrap(uint entry, Location at, uint seconds, uint fuseMs);
+
+    /// The living creatures within `range` yards of `of` that are its enemies (critters not), as many as
+    /// `into` holds.
+    @forward size_t hostEnemiesNear(EntityRef of, float range, EntityRef[] into);
+    size_t hostPlayersAround(EntityRef of, float range, EntityRef[] into);
+
+    /// The nearest living creature of `entry` within `range` yards of creature `of` (a whistle's target, and the
+    /// boar that hears it); none if there is none, or `of` is not a creature here.
+    @forward EntityRef hostCreatureNearby(EntityRef of, uint entry, float range);
+    size_t hostCreaturesNearby(EntityRef of, uint entry, float range, EntityRef[] into);
+}
+
+/// Part of `SpellHost`: vehicles, mounts, charms, totems and sight.
+interface SpellRidingHost
+{
+    /// The vehicle a rider occupies, or nothing if not aboard.
+    @forward EntityRef hostVehicleOf(EntityRef rider);
+
+    /// The rider in this numbered seat, or nothing if it is empty.
+    @forward EntityRef hostPassengerIn(EntityRef vehicle, ubyte seat);
+    ActionResult hostLeapFromVehicle(EntityRef player, Location at, float speed);
+    ActionResult hostSeatCreature(EntityRef rider, EntityRef vehicle, int seat);
+
+    /// `rider` (a player or a creature) gets out of the vehicle it rides; a creature falls to the ground from a flying
+    /// one.
+    @forward ActionResult hostLeaveVehicle(EntityRef rider);
+
+    /// A player's totem in `slot` (0 fire, 1 earth, 2 water, 3 air); nothing if none.
+    @forward EntityRef hostTotemOf(EntityRef player, ubyte slot);
+
+    /// Whence a player sees (`PLAYER_FARSIGHT`); nothing: from itself.
+    @forward EntityRef hostSightOf(EntityRef player);
+    ActionResult hostSeeFrom(EntityRef player, EntityRef eye);
+
+    /// A player leaves its mount (each mounting aura goes): its run speed on it over its base (2: twice as fast); 0 if
+    /// it rode nothing.
+    @forward float hostDismount(EntityRef player);
+
+    /// Whether a player rides a mount.
+    @forward bool hostMounted(EntityRef player);
+
+    /// Whether a player rides a mount that flies (its aura of mounted flight speed, 207).
+    @forward bool hostFliesMounted(EntityRef player);
+
+    /// The creature a player possesses or charms (a coaxed marmot); nothing if none or not here.
+    @forward EntityRef hostCharmOf(EntityRef player);
+}
+
+/// Part of `SpellHost`: players: quests, credit, items, reputation, drink, discoveries.
+interface SpellPlayerHost
+{
+    /// `AreaExploredOrEventHappens` for `player`.
+    @forward void hostQuestEvent(EntityRef player, uint quest);
+
+    /// `KilledMonsterCredit` of `entry` for `player`.
+    @forward void hostKillCredit(EntityRef player, uint entry);
+    ActionResult hostForceReaction(EntityRef player, uint faction, ubyte rank, bool on);
+
+    /// The entry of the raid ship a player is aboard, or zero when ashore.
+    @forward uint hostRaidShipEntry(EntityRef player);
+
+    /// How many of `item` player `player` carries.
+    @forward uint hostItemCount(EntityRef player, uint item);
+    QuestProgress hostQuestOf(EntityRef player, uint quest);
+
+    /// A player more drunk by `points` (`SPELL_EFFECT_INEBRIATE`'s), less if negative, never below sober.
+    @forward ActionResult hostInebriate(EntityRef player, int points);
+
+    /// The item a player wears in equipment slot `slot` (`EquipmentSlots`: 15 main hand, 16 off hand or shield); 0 if none.
+    @forward uint hostEquippedItem(EntityRef player, ubyte slot);
+
+    /// A player's rank with `faction` (`ReputationRank`: 7 exalted); 0 if it is not here.
+    @forward ubyte hostReputationRank(EntityRef player, uint faction);
     ActionResult hostRaiseReputation(EntityRef player, uint faction, int standing);
-    uint hostRandomRoll(EntityRef player, uint low, uint high);
     uint hostGiveItem(EntityRef player, uint item, uint count);
     uint hostTakeItem(EntityRef player, uint item, uint count);
-    int hostAuraAmount(EntityRef who, uint spell, ubyte effect);
-    ActionResult hostHarvest(EntityRef player, EntityRef creature);
+
+    /// What a skinner would find on `creature` (its `skinning_loot_id`) goes into `player`'s bags: a gas cloud's motes.
+    @forward ActionResult hostHarvest(EntityRef player, EntityRef creature);
     bool hostDiscovers(EntityRef player, bool learn);
-    int hostCostOf(EntityRef player, uint spell);
-    int hostPeriodicLeft(EntityRef who, uint spell, EntityRef by);
-    ActionResult hostStrengthenTicks(EntityRef who, EntityRef by, uint family, ulong familyMask, int percent);
-    ActionResult hostShortenCooldown(EntityRef player, uint spell, uint ms);
+}
+
+/// The core's side of a spell script's context (the caster's session, or creature, implements it): its parts above,
+/// one per kind of work.
+interface SpellHost : SpellCastHost, SpellUnitHost, SpellAuraHost, SpellSpeechHost, SpellCreatureHost, SpellWorldHost,
+    SpellRidingHost, SpellPlayerHost
+{
 }
 
 /// `Stats`, as scripts use them.
@@ -1754,8 +1923,8 @@ struct SpellContext
         this.host = host;
     }
 
-    /// The spell.
-    @property uint spellId() { return host.hostSpellId(); }
+    /// Its other methods: those of `SpellHost` marked `forward`, named without `host`.
+    mixin Forwarders!SpellHost;
 
     /// `caster` (the spell's caster, or a creature it controls here) casts `spell` at `target`.
     ActionResult castSpell(EntityRef caster, uint spell, EntityRef target, bool triggered = true)
@@ -1763,25 +1932,8 @@ struct SpellContext
         return host.hostCastFrom(caster, spell, target, triggered);
     }
 
-    /// Damage to `target` (`DealDamage`), shown as the spell's.
-    ActionResult damage(EntityRef target, uint amount) { return host.hostDamage(target, amount); }
-
     /// Power for `target`, shown as the spell's (negative: taken).
     ActionResult energize(EntityRef target, Power power, int amount) { return host.hostEnergize(target, power, amount); }
-
-    /// A unit's health; 0 if it is not here.
-    uint health(EntityRef who) { return host.hostHealth(who); }
-    uint maxHealth(EntityRef who) { return host.hostMaxHealth(who); }
-
-    /// The health `who` has by its class and level alone, without stamina and gear; 0 if it is not here.
-    uint baseHealth(EntityRef who) { return host.hostBaseHealth(who); }
-    bool playerControlled(EntityRef who) { return host.hostPlayerControlled(who); }
-
-    /// `AreaExploredOrEventHappens` for `player`.
-    void questEvent(EntityRef player, uint quest) { host.hostQuestEvent(player, quest); }
-
-    /// `KilledMonsterCredit` of `entry` for `player`.
-    void killCredit(EntityRef player, uint entry) { host.hostKillCredit(player, entry); }
 
     /// Where `who` is; nothing (all zeros) if it is not here.
     Location location(EntityRef who) { return host.hostLocationOf(who); }
@@ -1801,9 +1953,6 @@ struct SpellContext
     /// A `Signal` for a creature's script (on another node: sent there).
     ActionResult signal(EntityRef to, uint id, int value = 0) { return host.hostSignalCreature(to, id, value); }
 
-    /// A line in the server's log.
-    void log(string text) { host.hostLog(text); }
-
     /// `ModifyThreatPercent`: `target`'s threat on `creature` changes by `percent` (-100: none left); no `target`:
     /// everyone's (`modifyAllThreatPercent`: Blink's).
     ActionResult modifyThreat(EntityRef creature, EntityRef target, int percent)
@@ -1812,9 +1961,6 @@ struct SpellContext
     }
 
     // Spell scripts of items, quests and the world:
-
-    /// A number below `below` (0 if it is 0), from the map's dice.
-    uint random(uint below) { return host.hostRandom(below); }
 
     /// `AddThreat`: `target` is on `creature`'s threat list, by `amount` more (0: just on it).
     ActionResult addThreat(EntityRef creature, EntityRef target, float amount = 0)
@@ -1829,36 +1975,15 @@ struct SpellContext
         return host.hostSay(speaker, entry, target);
     }
 
-    /// `SMSG_PLAY_SPELL_VISUAL`: visual kit `kit` (`SpellVisualKit.dbc`) on a unit, for all who see it.
-    ActionResult playVisual(EntityRef who, uint kit) { return host.hostPlayVisual(who, kit); }
-
-    /// Emote `emote` (`Emotes.dbc`) on a unit, a player too, for all who see it.
-    ActionResult playEmote(EntityRef who, uint emote) { return host.hostPlayEmote(who, emote); }
-
-    /// The living creatures within `range` yards of `of` that are its enemies (critters not), as many as
-    /// `into` holds.
-    size_t enemiesNear(EntityRef of, float range, EntityRef[] into) { return host.hostEnemiesNear(of, range, into); }
-
     /// The living players within `range` yards of `of`, as many as `into` holds (Gurtogg Bloodboil's Bloodboil on
     /// the farthest five).
     size_t playersNear(EntityRef of, float range, EntityRef[] into) { return host.hostPlayersAround(of, range, into); }
 
-    /// The nearest living creature of `entry` within `range` yards of creature `of` (a whistle's target, and the
-    /// boar that hears it); none if there is none, or `of` is not a creature here.
-    EntityRef creatureNearby(EntityRef of, uint entry, float range) { return host.hostCreatureNearby(of, entry, range); }
-
-    /// The vehicle a rider occupies, or nothing if not aboard.
-    EntityRef vehicleOf(EntityRef rider) { return host.hostVehicleOf(rider); }
-    /// The rider in this numbered seat, or nothing if it is empty.
-    EntityRef passengerIn(EntityRef vehicle, ubyte seat) { return host.hostPassengerIn(vehicle, seat); }
     /// Creature `rider` takes seat `seat` of `vehicle` (negative: any free one) and rides along (a giant's catch).
     ActionResult boardVehicle(EntityRef rider, EntityRef vehicle, int seat = -1)
     {
         return host.hostSeatCreature(rider, vehicle, seat);
     }
-    /// `rider` (a player or a creature) gets out of the vehicle it rides; a creature falls to the ground from a flying
-    /// one.
-    ActionResult leaveVehicle(EntityRef rider) { return host.hostLeaveVehicle(rider); }
     /// Throws `player` (or a creature) off their current vehicle toward a point on the same map, at `speed` yards a
     /// second along the ground.
     ActionResult leapFromVehicle(EntityRef player, Location at, float speed)
@@ -1866,40 +1991,16 @@ struct SpellContext
         return host.hostLeapFromVehicle(player, at, speed);
     }
 
-    /// A creature attacks `victim` (`AttackStart`).
-    ActionResult attack(EntityRef creature, EntityRef victim) { return host.hostAttack(creature, victim); }
-
-    /// Whether a unit is fighting.
-    bool inCombat(EntityRef who) { return host.hostInCombat(who); }
-
     /// Sets (or clears) a creature's `UnitFlag`s.
     ActionResult unitFlags(EntityRef creature, uint flags, bool set = true)
     {
         return host.hostUnitFlags(creature, flags, set);
     }
 
-    /// A creature is held where it stands (`UNIT_STAT_ROOT`), or let go.
-    ActionResult rooted(EntityRef creature, bool on) { return host.hostRooted(creature, on); }
-
-    /// A creature's hands are empty (`LoadEquipment(0)`), or hold its own equipment again.
-    ActionResult armed(EntityRef creature, bool armed) { return host.hostArmed(creature, armed); }
-
-    /// A unit's aura of `spell` goes.
-    ActionResult removeAura(EntityRef who, uint spell) { return host.hostRemoveAura(who, spell); }
-
     /// A unit's power of a kind; -1 if it has none of it (a warrior's mana) or is not here.
     int power(EntityRef who, Power kind) { return host.hostPower(who, kind); }
     /// A unit's most power of a kind; -1 if it has none of it or is not here (Mark of Kazzak's share).
     int maxPower(EntityRef who, Power kind) { return host.hostMaxPower(who, kind); }
-
-    /// The entry of the raid ship a player is aboard, or zero when ashore.
-    uint raidShipEntry(EntityRef player) { return host.hostRaidShipEntry(player); }
-
-    /// A unit's own model (`UNIT_FIELD_NATIVEDISPLAYID`); 0 if it is not here.
-    uint nativeDisplay(EntityRef who) { return host.hostNativeDisplay(who); }
-
-    /// For the spell's transform aura on `who` (one of no creature's): it shows `model` (the Orb of Deception's).
-    ActionResult transformModel(EntityRef who, uint model) { return host.hostTransformModel(who, model); }
 
     /// A creature says `broadcast_text` `text` (its sound and emote too), at `target`.
     ActionResult sayBroadcast(EntityRef speaker, uint text, EntityRef target = EntityRef.init)
@@ -1907,23 +2008,8 @@ struct SpellContext
         return host.hostSayBroadcast(speaker, text, target);
     }
 
-    /// Whether a unit here has `spell`'s aura.
-    bool hasAura(EntityRef who, uint spell) { return host.hostHasAura(who, spell); }
-
-    /// How many auras of `spell` `who` has, one from each caster (Magtheridon caged by five Shadow Grasps).
-    uint auraCount(EntityRef who, uint spell) { return host.hostAuraCount(who, spell); }
-
     /// `who`'s cast or channel stops (a cube's trigger, its player's grasp gone).
     ActionResult interrupt(EntityRef who) { return host.hostInterruptOf(who); }
-
-    /// A player's race (`Races`: 1 human ... 8 troll); 0 for anything else.
-    ubyte raceOf(EntityRef who) { return host.hostRaceOf(who); }
-
-    /// A player's sex: 0 male, 1 female (`Gender`); 2 for anything else.
-    ubyte genderOf(EntityRef who) { return host.hostGenderOf(who); }
-
-    /// `SMSG_PLAY_SOUND` for a player alone (`PlayDirectSound` to it).
-    ActionResult playSound(EntityRef player, uint sound) { return host.hostPlaySound(player, sound); }
 
     /// A creature goes after `delayMs` (`ForcedDespawn`).
     ActionResult despawn(EntityRef creature, uint delayMs = 0) { return host.hostDespawn(creature, delayMs); }
@@ -1936,22 +2022,10 @@ struct SpellContext
     }
     /// A `Signal` from a local player or creature for the script of its dungeon or continent.
     ActionResult signalDungeon(EntityRef from, uint id, int value = 0) { return host.hostSignalDungeonFrom(from, id, value); }
-    /// Who owns or controls a creature (the player possessing a demon); nothing if none or not here.
-    EntityRef ownerOf(EntityRef creature) { return host.hostOwnerOf(creature); }
-    /// A creature a player possesses takes its control spells' set `set` (`creature_def_spells`) as its bar.
-    ActionResult possessSpellSet(EntityRef creature, uint set) { return host.hostPossessSpellSet(creature, set); }
-    /// How many of `item` player `player` carries.
-    uint itemCount(EntityRef player, uint item) { return host.hostItemCount(player, item); }
     /// Gives a player `count` of `item`, as its bags have room: how many it got (the fish in Anuniaq's Net).
     uint giveItem(EntityRef player, uint item, uint count = 1) { return host.hostGiveItem(player, item, count); }
     /// Takes up to `count` of an item from a player's bags; how many it had (a bomb gone off in its pack).
     uint takeItem(EntityRef player, uint item, uint count = 1) { return host.hostTakeItem(player, item, count); }
-    /// Whether a unit is frozen: rooted or stunned by frost (`isFrozen`: the Shivan's Iceblast).
-    bool frozen(EntityRef who) { return host.hostFrozen(who); }
-    /// A player's totem in `slot` (0 fire, 1 earth, 2 water, 3 air); nothing if none.
-    EntityRef totemOf(EntityRef player, ubyte slot) { return host.hostTotemOf(player, slot); }
-    /// Whence a player sees (`PLAYER_FARSIGHT`); nothing: from itself.
-    EntityRef sightOf(EntityRef player) { return host.hostSightOf(player); }
     /// A player sees from `eye` (a unit or object near), or (nothing) from itself again; `notAllowed` while a channel
     /// of its holds its sight (Far Sight, Eyes of the Beast).
     ActionResult seeFrom(EntityRef player, EntityRef eye = EntityRef.init) { return host.hostSeeFrom(player, eye); }
@@ -1960,43 +2034,19 @@ struct SpellContext
     {
         return host.hostSetAuraStacks(who, spell, stacks);
     }
-    /// `who`'s aura of `spell` lasts `ms` longer (its whole time too, if it passes it: a relay race's ram).
-    ActionResult extendAura(EntityRef who, uint spell, int ms) { return host.hostExtendAura(who, spell, ms); }
     /// Where `player` stands with `quest` (`IsCurrentQuest`'s: `incomplete` is under way).
     QuestProgress questStatus(EntityRef player, uint quest) { return host.hostQuestOf(player, quest); }
-    /// A player leaves its mount (each mounting aura goes): its run speed on it over its base (2: twice as fast); 0 if
-    /// it rode nothing.
-    float dismount(EntityRef player) { return host.hostDismount(player); }
 
-    /// Whether a player rides a mount.
-    bool mounted(EntityRef player) { return host.hostMounted(player); }
-
-    /// Whether a player rides a mount that flies (its aura of mounted flight speed, 207).
-    bool fliesMounted(EntityRef player) { return host.hostFliesMounted(player); }
-    /// A player more drunk by `points` (`SPELL_EFFECT_INEBRIATE`'s), less if negative, never below sober.
-    ActionResult inebriate(EntityRef player, int points) { return host.hostInebriate(player, points); }
-    /// A unit shows model `model` (`SetDisplayId`); 0: its own again.
-    ActionResult setDisplay(EntityRef who, uint model) { return host.hostSetDisplay(who, model); }
     /// `dbscripts_on_relay` script `id` starts on a creature here, with `target` (the Stormcrow's flight's whispers).
     ActionResult relay(EntityRef creature, int id, EntityRef target) { return host.hostRelayOn(creature, id, target); }
-    /// The creature a player possesses or charms (a coaxed marmot); nothing if none or not here.
-    EntityRef charmOf(EntityRef player) { return host.hostCharmOf(player); }
     /// A unit's level; 0 if it is not here.
     uint levelOf(EntityRef who) { return host.hostLevelOfUnit(who); }
     /// A creature's level becomes `level` (a Compact Harvest Reaper of its maker's).
     ActionResult setLevel(EntityRef creature, uint level) { return host.hostSetLevelOf(creature, level); }
-    /// A summoned creature follows its summoner, or stays where it came (`SetFollowMovement`: a land mine).
-    ActionResult followsOwner(EntityRef creature, bool on) { return host.hostFollowsOwner(creature, on); }
-    /// The item a player wears in equipment slot `slot` (`EquipmentSlots`: 15 main hand, 16 off hand or shield); 0 if none.
-    uint equippedItem(EntityRef player, ubyte slot) { return host.hostEquippedItem(player, slot); }
-    /// A creature shows `item` (0: nothing) in `hand` (0 main, 1 off, 2 ranged), until it resets.
-    ActionResult wield(EntityRef creature, ubyte hand, uint item) { return host.hostWield(creature, hand, item); }
     /// The aura of `spell` on `who` keeps place `at` for the spell's script, read back by `auraLocation` (not saved).
     ActionResult setAuraLocation(EntityRef who, uint spell, Location at) { return host.hostSetAuraLocation(who, spell, at); }
     /// ditto; false if it keeps none, or is not there.
     bool auraLocation(EntityRef who, uint spell, out Location at) { return host.hostAuraLocation(who, spell, at); }
-    /// How many stacks of `spell`'s aura `who` has (the most of any caster's); 0 if none.
-    uint auraStacks(EntityRef who, uint spell) { return host.hostAuraStacks(who, spell); }
     /// A creature goes back to where it belongs (`MoveTargetedHome`: a convert whose fear ended out of a fight).
     ActionResult sendHome(EntityRef creature) { return host.hostSendHomeOf(creature); }
     /// A creature (a corpse too) is marked used by `spell` (Use Corpse), for as long as it is there: `usedBy`.
@@ -2008,11 +2058,6 @@ struct SpellContext
     ActionResult unitFlags2(EntityRef who, uint flags, bool set = true) { return host.hostUnitFlags2Of(who, flags, set); }
     /// A unit's aura state `state` (`AuraState`: 5 Hypothermia...) is set or cleared, as an aura's own.
     ActionResult auraState(EntityRef who, ubyte state, bool on) { return host.hostAuraStateOf(who, state, on); }
-    /// An unseen creature (Greater Invisibility) looks about it each second for those it would fight on sight, whom it
-    /// cannot otherwise notice while they do not see it; or no longer.
-    ActionResult watchUnseen(EntityRef creature, bool on) { return host.hostWatchUnseen(creature, on); }
-    /// Those on a creature's threat list, most hated first, as many as `into` holds.
-    size_t threatListOf(EntityRef creature, EntityRef[] into) { return host.hostThreatListOf(creature, into); }
     /// Whether the cast is in a heroic dungeon (the Coilfang Enchantress's heroic Lightning Cloud).
     @property bool heroic() { return host.hostHeroicMap(); }
 
@@ -2037,19 +2082,8 @@ struct SpellContext
     /// `SetMaxAffectedTargets`, where the client sets none: Enfeeble's five).
     void keepAtMost(uint count) { keepAtMost_ = count; }
 
-    /// The unit a creature fights now (none if it is not here or fights nobody): Enfeeble passes its caster's over.
-    /// A player's: whom the player has selected.
-    EntityRef victimOf(EntityRef creature) { return host.hostVictimOf(creature); }
-
     /// The most targets a handler kept (0: no limit).
     @property uint keptAtMost() const { return keepAtMost_; }
-
-    /// A unit's health becomes `health` (at least 1, at most its most): Enfeeble's one, and back after.
-    ActionResult setHealth(EntityRef who, uint health) { return host.hostSetHealth(who, health); }
-
-    /// A creature's most health becomes `health` (at least 1), its health no more than it: Empyreal Balance's quarter
-    /// of the Illidari Council's.
-    ActionResult setMaxHealth(EntityRef creature, uint health) { return host.hostSetMaxHealth(creature, health); }
 
     /// Effect `effect` of `who`'s aura of `spell` takes `amount` from now on (a slow that grows with each tick).
     ActionResult setAuraAmount(EntityRef who, uint spell, ubyte effect, int amount)
@@ -2070,19 +2104,11 @@ struct SpellContext
         return host.hostKnockBack(who, angle, speed, vertical);
     }
 
-    /// `caster` (a player or a creature here) casts `spell` at the place `at`, triggered (a cannon's shell where it is
-    /// aimed).
-    ActionResult castAt(EntityRef caster, uint spell, Location at) { return host.hostCastAt(caster, spell, at); }
-
     /// `speaker` (a creature here, or `player` itself: its own thought) whispers `broadcast_text` `text` to `player`.
     ActionResult whisper(EntityRef speaker, uint text, EntityRef player)
     {
         return host.hostWhisperFrom(speaker, text, player);
     }
-
-    /// `who`, a creature, turns `by` radians where it stands (counterclockwise; the Lurker Below's Spout: a 72nd
-    /// of a circle each tick); `notAllowed` for any other.
-    ActionResult turn(EntityRef who, float by) { return host.hostTurn(who, by); }
 
     /// `player` takes `rank` (`ReputationRank`: 1 hostile) towards `faction`, whatever its standing, or no longer
     /// (`SPELL_AURA_FORCE_REACTION`'s way: Leotheras's inner demons, each set against its player alone).
@@ -2129,9 +2155,6 @@ struct SpellContext
     /// A unit's power of a kind set to `value` (`SetPower`).
     ActionResult setPower(EntityRef who, Power kind, int value) { return host.hostSetPower(who, kind, value); }
 
-    /// The spell's `DmgMultiplier` of an effect (what each point of rage is worth to Execute).
-    float damageMultiplier(ubyte effect) { return host.hostDamageMultiplier(effect); }
-
     /**
      * `RemoveSomeCooldown`: the player's cooldowns end on its spells of `family` (`SpellFamilyName`) that have
      * one, of a school in `schoolMask` (0: any), but `except`. How many ended.
@@ -2147,14 +2170,10 @@ struct SpellContext
         return host.hostResetCooldownsOf(who, family, familyMask, except);
     }
 
-    /// An amount of the spell's effect `effect`, rolled at its caster's level (`CalculateSpellEffectValue`).
-    int effectValue(ubyte effect) { return host.hostEffectValue(effect); }
-
     /**
      * The amounts summed of `who`'s auras of `auraType` (an `AuraType` number) that affect the spell (their spell
      * mask has it: Improved Life Tap's dummy).
      */
-    int affectingAuraTotal(EntityRef who, ubyte auraType) { return host.hostAffectingAuraTotal(who, auraType); }
 
     /// `who` casts the highest rank it knows of the chain of `firstRank` at itself (its cooldown ended first, if
     /// `resetCooldown`): Vanish's Stealth.
@@ -2163,36 +2182,20 @@ struct SpellContext
         return host.hostCastHighestRank(who, firstRank, resetCooldown);
     }
 
-    /// What `who`'s spell power adds to the spell (`SpellDamageBonusDone`, by its cast time).
-    int spellPower(EntityRef who) { return host.hostSpellPower(who); }
-
     /// A creature's stand state becomes `state` (`SetStandState`: Submerged's, Stand's).
     ActionResult standState(EntityRef creature, StandState state) { return host.hostStandStateOf(creature, state); }
-    /// The zone and the area (`AreaTable.dbc`) `who` is in; zeros if not known.
-    uint[2] zoneAndAreaOf(EntityRef who) { return host.hostZoneAndAreaOf(who); }
     /// A creature goes only for `who` (`FixateTarget`: the Big Bad Wolf on Red Riding Hood); nobody: free again.
     ActionResult fixate(EntityRef creature, EntityRef who) { return host.hostFixateOn(creature, who); }
 
-    /// A stat of a player with all that changes it; 0 if it is not here.
-    int stat(EntityRef player, Stat stat) { return host.hostStat(player, stat); }
-    /// A player's rank with `faction` (`ReputationRank`: 7 exalted); 0 if it is not here.
-    ubyte reputationRank(EntityRef player, uint faction) { return host.hostReputationRank(player, faction); }
     /// A player's standing with `faction` becomes `standing` (9000: honored), unless it is higher; the factions related
     /// to it take their share.
     ActionResult raiseReputation(EntityRef player, uint faction, int standing)
     {
         return host.hostRaiseReputation(player, faction, standing);
     }
-    /// A player rolls from `low` to `high`, shown to it and its group as `/roll`'s: the number; 0 if it is not here.
-    uint randomRoll(EntityRef player, uint low, uint high) { return host.hostRandomRoll(player, low, high); }
 
     /// What is left of effect `effect` of `who`'s aura of `spell` (an absorb's points); 0 if it has none.
     int auraAmount(EntityRef who, uint spell, ubyte effect = 0) { return host.hostAuraAmount(who, spell, effect); }
-    /// What `spell` costs a player to cast now, with all that changes it; 0 if it is not here.
-    int costOf(EntityRef player, uint spell) { return host.hostCostOf(player, spell); }
-    /// What `by`'s aura of `spell` on `who` has still to do over its ticks left: a set bonus's damage over time adds it
-    /// to the next one's. 0 if there is none.
-    int periodicLeft(EntityRef who, uint spell, EntityRef by) { return host.hostPeriodicLeft(who, spell, by); }
     /// Each tick of `by`'s damage or healing over time on `who`, of the spells of `family` (`SpellFamilyName`) with a flag
     /// of `familyMask`, does `percent` more from now on; `failed` if it has none there.
     ActionResult strengthenTicks(EntityRef who, EntityRef by, uint family, ulong familyMask, int percent)
@@ -2204,8 +2207,6 @@ struct SpellContext
     {
         return host.hostShortenCooldown(player, spell, ms);
     }
-    /// What a skinner would find on `creature` (its `skinning_loot_id`) goes into `player`'s bags: a gas cloud's motes.
-    ActionResult harvest(EntityRef player, EntityRef creature) { return host.hostHarvest(player, creature); }
     /// Whether the spell has a recipe left for `player` to discover (`skill_discovery`).
     bool canDiscover(EntityRef player) { return host.hostDiscovers(player, learn: false); }
     /// `player` learns one of those, at random; false if it knows them all.

@@ -232,28 +232,28 @@ struct PluckyJohnson
 
 unittest
 {
-    import dmangos.content.kalimdortesting;
+    import dmangos.content.testing;
     alias self = dmangos.content.thousandneedles;
 
     auto l = Driven!self("npc_lakota_windsong", 10_646, 46);
     l.raise(QuestAccepted(hero, LakotaWindsong.questFreeAtLast));
     l.walkTo(45);
-    assert(l.host.summons == 6 && l.host.has("event 4904") && l.host.has("attack 10758 10646"));
+    assert(l.host.summons == 6 && l.host.did("group event 4904") && l.host.did("attack 10758 10646"));
 
     auto k = Driven!self("npc_kanati", 10_638, 2);
     k.raise(QuestAccepted(hero, Kanati.questProtectKanati));
     k.walkTo(1);
-    assert(k.host.summons == 3 && k.host.has("event 4966") && k.host.has("faction 0"));
+    assert(k.host.summons == 3 && k.host.did("group event 4966") && k.host.did("faction 0"));
 
     auto p = Driven!self("npc_plucky_johnson", 6626);
     p.raise(Spawned());
     p.raise(EmoteReceived(hero, PluckyJohnson.textEmoteBeckon));
-    assert(!p.host.has("npcflags 1"), "not on the quest");
+    assert(!p.host.did("npc flags 1"), "not on the quest");
     p.host.quests[PluckyJohnson.questScoop] = QuestProgress.incomplete;
     p.raise(EmoteReceived(hero, PluckyJohnson.textEmoteBeckon));
-    assert(p.host.has("npcflags 1") && p.host.has("cast 9192"));
+    assert(p.host.did("npc flags 1") && p.host.did("cast 9192"));
     p.raise(GossipSelect(hero, 0, 0, PluckyJohnson.tellPhrase));
-    assert(p.host.has("event 1950"));
+    assert(p.host.did("event 1950"));
     p.run(120_000);
-    assert(p.host.did[$ - 1] == "cast 9220", "a chicken again");
+    assert(p.host.log[$ - 1] == "cast 9220", "a chicken again");
 }

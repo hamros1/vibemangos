@@ -24,13 +24,13 @@ struct MarshalHaggardsChest
 
 unittest
 {
-    import dmangos.content.kalimdortesting : DrivenObject, creatureRef, hero;
+    import dmangos.content.testing : DrivenObject, creatureRef, hero;
 
     auto chest = DrivenObject!(dmangos.content.elwynn)("go_marshal_haggards_chest", 1562);
     chest.raise(Looted(hero));
-    assert(chest.host.has("summon 2044"));
-    chest.host.did = null;
+    assert(chest.host.did("summon 2044"));
+    chest.host.log = null;
     chest.host.nearby[2044] = creatureRef(2044);
     chest.raise(Looted(hero));
-    assert(!chest.host.has("summon 2044"));
+    assert(!chest.host.did("summon 2044"));
 }

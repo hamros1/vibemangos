@@ -331,12 +331,12 @@ unittest
     assert(kelerun.host.did("npc flags 0"));
     kelerun.raise(Signal(EntityRef.init, trialUsed));
     assert(kelerun.host.did("summon 17809") && kelerun.host.did("summon 17812"));
-    kelerun.tick(15_000);
-    assert(kelerun.host.did("say -1000319") && kelerun.host.did("attack 17809 0"));
+    kelerun.run(15_000);
+    assert(kelerun.host.did("say -1000319") && kelerun.host.did("attack 17809 hero"));
     foreach (i; 1 .. 5)
     {
         kelerun.raise(SummonedDied(creatureRef(KelerunBloodmourn.champions[i - 1], i)));
-        kelerun.tick(15_000);
+        kelerun.run(15_000);
     }
     assert(kelerun.host.did("say -1000322") && kelerun.host.did("group event 9686"));
     assert(kelerun.host.did("npc flags back"));
@@ -352,7 +352,7 @@ unittest
     // The crystal: two waves and its minute.
     auto crystal = Driven!(dmangos.content.eversong).make("npc_infused_crystal");
     crystal.raise(Spawned());
-    crystal.tick(61_000);
+    crystal.run(61_000);
     assert(crystal.host.log.length > 0 && crystal.host.did("say -1000668"));
     size_t wraiths;
     foreach (l; crystal.host.log)

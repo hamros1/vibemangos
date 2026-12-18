@@ -87,7 +87,7 @@ unittest
 
     auto g = Driven!(dmangos.content.swamp).make("npc_galen_goodward");
     g.raise(Spawned());
-    g.tick(6000);
+    g.run(6000);
     assert(g.host.did("say -1000582"));
     g.host.pathLength = 23;
     g.host.nearby[37_118] = EntityRef(0xF110_0000_0000_0000 | (ulong(37_118) << 24) | 1);

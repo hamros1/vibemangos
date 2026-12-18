@@ -660,8 +660,8 @@ unittest
     keep.raise(CreatureLoaded(creatureRef(arugalIntro)));
     keep.raise(CreatureLoaded(creatureRef(vincent)));
     keep.run(50_000);
-    assert(keep.host.done("signal 4444 shadowfang.deathstalker_vincent.fall 0") && keep.host.done("say 10000 -1033012")
-        && keep.host.done("despawn 10000"));
+    assert(keep.host.did("signal 4444 shadowfang.deathstalker_vincent.fall 0") && keep.host.did("say 10000 -1033012")
+        && keep.host.did("despawn 10000"));
     assert(keep.state!ShadowfangKeep.introDone);
 
     keep.host.places[creatureRef(bleakWorg, 1).guid] = Location(0, 0, 155);
@@ -669,5 +669,5 @@ unittest
     keep.raise(CreatureLoaded(creatureRef(bleakWorg, 1)));
     keep.host.fought = EntityRef.init;
     keep.raise(CreatureDied(creatureRef(bleakWorg, 1)));
-    assert(keep.host.done("say 3927 -1033020") && keep.host.done("move 3927 0"));
+    assert(keep.host.did("say 3927 -1033020") && keep.host.did("move 3927 0"));
 }

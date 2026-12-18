@@ -394,25 +394,25 @@ struct FeralasCapture
 
 unittest
 {
-    import dmangos.content.kalimdortesting;
+    import dmangos.content.testing;
     alias self = dmangos.content.feralas;
 
     // OOX-22/FE: three ambushes, home.
     auto o = Driven!self("npc_oox22fe", 7807, 38);
     o.raise(QuestAccepted(hero, Oox22fe.questRescueOox22fe));
     o.walkTo(37);
-    assert(o.host.summons == 10 && o.host.has("event 2767") && o.host.has("attack 5258 7807"));
+    assert(o.host.summons == 10 && o.host.did("group event 2767") && o.host.did("attack 5258 7807"));
 
     // Shay: wanders off, the bell brings her back, Rockbiter ends it.
     auto s = Driven!self("npc_shay_leafrunner", 7774);
     s.raise(QuestAccepted(hero, ShayLeafrunner.questWanderingShay));
     s.run(30_000);
-    assert(s.host.has("say -1001114") && s.host.has("unfollow"));
+    assert(s.host.did("say -1001114") && s.host.did("unfollow"));
     s.raise(SpellHit(hero, ShayLeafrunner.spellShaysBell));
-    assert(s.host.has("say -1001111"));
+    assert(s.host.did("say -1001111"));
     s.host.nearby[ShayLeafrunner.rockbiter] = creatureRef(ShayLeafrunner.rockbiter);
     s.run(1000);
-    assert(s.host.has("event 2845") && s.host.has("say as 7765 -1001116"));
+    assert(s.host.did("group event 2845") && s.host.did("say 7765 -1001116"));
 
     // Kindal: six darters free.
     auto k = Driven!self("npc_kindal_moonweaver", 7956);
@@ -420,23 +420,23 @@ unittest
     k.host.quests[KindalMoonweaver.questFreedom] = QuestProgress.incomplete;
     foreach (i; 0 .. 6)
     {
-        assert(!k.host.has("event 2969"));
+        assert(!k.host.did("group event 2969"));
         k.raise(Signal(creatureRef(7997, i), Freedom.freed));
     }
-    assert(k.host.has("event 2969") && k.host.has("say -1010026"));
+    assert(k.host.did("group event 2969") && k.host.did("say -1010026"));
 
     // A darter flies its path and tells Kindal.
     auto d = Driven!self("npc_captured_sprite_darter", 7997, 8);
     d.host.nearby[KindalMoonweaver.kindal] = creatureRef(KindalMoonweaver.kindal);
     d.raise(Signal(EntityRef(0xF110_0000_0000_0005), Freedom.flee));
     d.walkTo(7);
-    assert(d.host.has("signal feralas.freedom.freed") && d.host.has("despawn"));
+    assert(d.host.did("signal 7956 feralas.freedom.freed 0") && d.host.did("despawn"));
 
     // The cage: the darters near are told, a raider comes.
-    auto cage = new RecordingObject(143_979);
+    auto cage = new TestObject(143_979);
     cage.nearby[7997] = creatureRef(7997);
     cage.nearby[KindalMoonweaver.kindal] = creatureRef(KindalMoonweaver.kindal);
     use!self("go_cage_door", cage);
-    assert(cage.has("signal 7997 feralas.freedom.flee") && cage.has("summon 7725")
-        && cage.has("signal 7956 feralas.freedom.raider"));
+    assert(cage.did("signal 7997 feralas.freedom.flee") && cage.did("summon 7725")
+        && cage.did("signal 7956 feralas.freedom.raider"));
 }

@@ -118,30 +118,30 @@ struct OrgrimmarHeadGossip
 
 unittest
 {
-    import dmangos.content.kalimdortesting;
+    import dmangos.content.testing;
     alias self = dmangos.content.durotar;
 
     auto p = Driven!self("npc_lazy_peon", 10_556);
-    p.host.objects[LazyPeon.lumberpile] = EntityRef(0xF110_0000_0000_0003);
+    p.host.nearby[LazyPeon.lumberpile] = EntityRef(0xF110_0000_0000_0003);
     p.raise(Spawned());
-    assert(p.host.has("cast 17743"));
+    assert(p.host.did("cast 17743"));
     p.raise(SpellHit(hero, LazyPeon.spellAwakenPeon));
-    assert(p.host.has("credit 10556") && p.host.has("say -1000795") && p.host.has("move 1"));
-    const before = p.host.did.length;
+    assert(p.host.did("credit 10556") && p.host.did("say -1000795") && p.host.did("move 1"));
+    const before = p.host.log.length;
     p.raise(SpellHit(hero, LazyPeon.spellAwakenPeon));
-    assert(p.host.did.length == before, "awake already: once");
+    assert(p.host.log.length == before, "awake already: once");
     p.raise(MovementDone(LazyPeon.pointPile));
     p.run(6000);
-    assert(p.host.has("emote 16") && p.host.has("emote state 234"));
+    assert(p.host.did("emote 16") && p.host.did("emote state 234"));
     p.run(80_000);
-    assert(p.host.has("move 2"));
+    assert(p.host.did("move 2"));
     p.raise(MovementDone(LazyPeon.pointHome));
-    assert(p.host.has("emote state 0"));
+    assert(p.host.did("emote state 0"));
     p.run(121_000);
-    assert(p.host.did[$ - 1] == "move 1", "up by himself");
+    assert(p.host.log[$ - 1] == "move 1", "up by himself");
 
     auto saurfang = Driven!self("npc_high_overlord_saurfang", 14_720);
     assert(!saurfang.raise(GossipHello(hero)));
-    saurfang.host.objects[OrgrimmarHeadGossip.headOfNefarian] = EntityRef(0xF110_0000_0000_0004);
-    assert(saurfang.raise(GossipHello(hero)) && saurfang.host.has("menu 6024"));
+    saurfang.host.nearby[OrgrimmarHeadGossip.headOfNefarian] = EntityRef(0xF110_0000_0000_0004);
+    assert(saurfang.raise(GossipHello(hero)) && saurfang.host.did("menu 6024"));
 }

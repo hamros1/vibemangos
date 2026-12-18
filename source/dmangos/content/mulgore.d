@@ -95,11 +95,11 @@ unittest
     kyle.host.located[creatureRef(186_265).guid] = Location(4, 5, 6);
     kyle.raise(SpellHit(kyle.host.player, 42_222));
     assert(kyle.host.did("say -1000340") && kyle.host.did("emote 393"));
-    kyle.tick(5000);
+    kyle.run(5000);
     assert(kyle.host.lastPoint == 1);
     kyle.raise(MovementDone(1));
-    kyle.tick(15_000);
-    assert(kyle.host.did("say -1000341") && kyle.host.did("credit 23616") && kyle.host.did("entry 23622"));
-    kyle.tick(30_000);
-    assert(kyle.host.did("say -1000342") && kyle.host.did("entry 23616"));
+    kyle.run(15_000);
+    assert(kyle.host.did("say -1000341") && kyle.host.did("credit 23616") && kyle.host.did("become 23622"));
+    kyle.run(30_000);
+    assert(kyle.host.did("say -1000342") && kyle.host.did("become 23616"));
 }

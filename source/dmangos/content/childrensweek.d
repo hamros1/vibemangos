@@ -337,10 +337,10 @@ unittest
     auto c = Driven!(dmangos.content.childrensweek).make("npc_child_tbc");
     c.host.nearby[22_839] = EntityRef(0xF130_0000_0000_0001 | (ulong(22_839) << 24));
     c.raise(Spawned());
-    c.tick(1000);
+    c.run(1000);
     assert(!c.host.did("say -1015179"), "nobody's child");
     c.host.me = EntityRef(0xF130_0000_0000_0001 | (ulong(bloodElfChild) << 24));
     c.host.owner = c.host.player;
-    c.tick(2100);
+    c.run(2100);
     assert(c.host.did("say -1015179"), "the visit begins");
 }

@@ -754,9 +754,9 @@ unittest
     m.raise(Signal(EntityRef(7), simonStart));
     assert(m.host.did("cast 40494"));
     foreach (_; 0 .. 4)
-        m.tick(1000);
+        m.run(1000);
     assert(m.host.did("cast 40244")); // (blue: `random` answers 0)
     foreach (_; 0 .. 9)
-        m.tick(1000);
+        m.run(1000);
     assert(m.host.did("cast 40437"));
 }

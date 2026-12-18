@@ -142,13 +142,13 @@ unittest
     k.host.fighting = true;
     k.raise(EnteredCombat(k.host.player));
     assert(k.host.did("cast 21053"));
-    k.tick(40_000);
+    k.run(40_000);
     import std.conv : to;
 
     foreach (spell; [21_341, 20_691, 26_554, 21_066, 21_056, 21_063])
         assert(k.host.did("cast " ~ spell.to!string), spell.to!string);
     assert(!k.host.did("cast 21340"), "not berserk yet");
-    k.tick(150_000);
+    k.run(150_000);
     assert(k.host.did("cast 21340"));
     k.raise(Died());
     assert(k.host.did("say -1000155"));

@@ -3,7 +3,8 @@
 
 Scripts (dmangos.content, and any later expansion's) build on dmangos.scripting alone. This records its public
 surface, as the compiler describes it (`dmd -X`: every public declaration's kind, type and default arguments, enum
-members' values), in tools/harness/script-api.txt. A recorded declaration that is gone or changed fails: a change
+members' values), in tools/harness/script-api.txt. What a declaration mixes in, and what an interface takes from its
+bases, is read as its own. A recorded declaration that is gone or changed fails: a change
 that can break a script is made on purpose, by recording it (`--write`) with the scripts it breaks fixed. A new
 declaration fails too, until recorded: it breaks nothing, but once recorded it is kept like the rest.
 
@@ -28,9 +29,22 @@ def surface():
             sys.exit('api-lint: the scripting package does not compile:\n' + run.stderr[-2000:])
         described = json.load(open(out))
     lines = set()
+    interfaces = {}  # by full name
+
+    def find(members, path):
+        for m in members:
+            if m.get('kind') == 'interface':
+                interfaces[path + '.' + m['name']] = m
+            find(m.get('members', []), path + '.' + m.get('name', ''))
+
+    for module in described:
+        find(module.get('members', []), module['name'])
 
     def walk(members, path):
         for m in members:
+            if m.get('kind') == 'mixin':
+                walk(m.get('members', []), path)
+                continue
             if m.get('protection', 'public') in ('private', 'package') or m.get('kind') in ('import', 'static import'):
                 continue
             name = m.get('name', '')
@@ -55,6 +69,9 @@ def surface():
                 sig.append(': ' + ', '.join(m['interfaces']))
             lines.add('%s %s' % (here, ' '.join(sig)))
             walk(m.get('members', []), here)
+            if m['kind'] == 'interface':
+                for base in m.get('interfaces', []):
+                    walk(interfaces.get(base, {}).get('members', []), here)
 
     for module in described:
         walk(module.get('members', []), module['name'])

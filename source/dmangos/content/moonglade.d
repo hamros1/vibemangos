@@ -583,7 +583,7 @@ struct Eranikus
 
 unittest
 {
-    import dmangos.content.kalimdortesting;
+    import dmangos.content.testing;
     alias self = dmangos.content.moonglade;
 
     // Remulos: the shore scene, the village, the waves; Eranikus lands.
@@ -591,46 +591,46 @@ unittest
     r.raise(QuestAccepted(hero, KeeperRemulos.questNightmareManifests));
     r.walkTo(13);
     r.run(60_000);
-    assert(r.host.has("summon 15491") && r.host.has("say as 15491 -1000675"));
+    assert(r.host.did("summon 15491") && r.host.did("say 15491 -1000675"));
     r.run(40_000);
-    assert(r.host.has("move 15491 1") && r.host.has("move 14"), "on to the village");
+    assert(r.host.did("move 15491 1") && r.host.did("move 14"), "on to the village");
     r.walkTo(17);
     r.run(11_000);
-    assert(r.host.has("say -1000685") && r.host.has("faction 996"));
+    assert(r.host.did("say -1000685") && r.host.did("faction 996"));
     r.run(6000);
-    assert(r.host.has("summon 15629") && r.host.has("summon 15495"));
+    assert(r.host.did("summon 15629") && r.host.did("summon 15495"));
     r.run(400_000);
-    assert(r.host.has("move 15491 2"), "the waves spent, he lands");
+    assert(r.host.did("move 15491 2"), "the waves spent, he lands");
     r.raise(Signal(r.host.summoned[0], Nightmare.redeemed));
     r.run(7000);
-    assert(r.host.has("event 8736") && r.host.has("say -1000705"));
+    assert(r.host.did("group event 8736") && r.host.did("say -1000705"));
 
     // The players gone during the scene: Eranikus is sent off.
     auto lost = Driven!self("npc_keeper_remulos", remulos, 19);
     lost.raise(QuestAccepted(hero, KeeperRemulos.questNightmareManifests));
     lost.walkTo(13);
     lost.run(60_000);
-    assert(!lost.host.has("signal moonglade.nightmare.remulos_fell"));
+    assert(!lost.host.did("signal 15491 moonglade.nightmare.remulos_fell 0"));
     lost.host.distance = 200;
     lost.run(2000);
-    assert(lost.host.has("signal moonglade.nightmare.remulos_fell") && lost.host.has("despawn"));
+    assert(lost.host.did("signal 15491 moonglade.nightmare.remulos_fell 0") && lost.host.did("despawn"));
 
     // Eranikus: the fight's turns as his health falls, and his redemption at a fifth.
     auto e = Driven!self("boss_eranikus", eranikusTyrant);
-    e.host.owner_ = creatureRef(remulos);
+    e.host.owner = creatureRef(remulos);
     e.raise(Spawned());
     e.raise(MovementDone(Eranikus.pointLand));
-    assert(e.host.has("attack 15491 11832") && e.host.has("say -1000687"));
+    assert(e.host.did("attack 15491 11832") && e.host.did("say -1000687"));
     e.host.fighting = true;
     e.raise(EnteredCombat(hero));
     e.raise(Damaged(hero, 1000, 100, 60));
-    assert(e.host.has("say -1000688") && e.host.summons == 1);
+    assert(e.host.did("say -1000688") && e.host.summons == 1);
     e.raise(Damaged(hero, 1000, 60, 19));
-    assert(e.host.has("say -1000696") && e.host.has("entry 15628") && e.host.summons == 9);
+    assert(e.host.did("say -1000696") && e.host.did("become 15628") && e.host.summons == 9);
     e.host.fighting = false;
     e.run(21_000);
-    assert(e.host.has("cast 25846") && e.host.has("move 3"));
+    assert(e.host.did("cast 25846") && e.host.did("move 3"));
     e.raise(MovementDone(Eranikus.pointRedeemed));
     e.run(45_000);
-    assert(e.host.has("say -1000703") && e.host.has("signal moonglade.nightmare.redeemed") && e.host.has("despawn"));
+    assert(e.host.did("say -1000703") && e.host.did("signal 11832 moonglade.nightmare.redeemed 0") && e.host.did("despawn"));
 }

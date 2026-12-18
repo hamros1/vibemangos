@@ -756,7 +756,7 @@ unittest
     m.host.located[tower.guid] = Location(-1152, 2107, 83);
     m.raise(Spawned());
     m.raise(Signal(EntityRef.init, southTower));
-    m.tick(4500);
+    m.run(4500);
     assert(m.host.did("summon 21170"));
-    assert(m.host.did("path of 21170 0")); // (its path: random, here the first)
+    assert(m.host.did("path 21170 0")); // (its path: random, here the first)
 }

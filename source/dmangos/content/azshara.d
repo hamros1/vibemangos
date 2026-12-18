@@ -476,7 +476,7 @@ struct SouthfuryMoonstone
 
 unittest
 {
-    import dmangos.content.kalimdortesting;
+    import dmangos.content.testing;
     alias self = dmangos.content.azshara;
 
     // A siren's abilities, on their timers.
@@ -484,26 +484,26 @@ unittest
     s.host.fighting = true;
     s.raise(EnteredCombat(hero));
     s.run(10_000);
-    assert(s.host.has("cast 11640") && s.host.has("cast 6660") && s.host.has("cast 12551") && s.host.has("cast 11831"));
-    assert(!s.host.has("cast 6713"), "a warrior's");
+    assert(s.host.did("cast 11640") && s.host.did("cast 6660") && s.host.did("cast 12551") && s.host.did("cast 11831"));
+    assert(!s.host.did("cast 6713"), "a warrior's");
 
     // The sheep backfires for a player on the quest.
     auto w = Driven!self("mobs_spitelashes", Spitelash.warrior);
     w.host.quests[Spitelash.questFragmentedMagic] = QuestProgress.incomplete;
     w.raise(SpellHit(hero, 118));
     w.run(5000);
-    assert(w.host.has("cast 28406") && w.host.has("despawn"));
+    assert(w.host.did("cast 28406") && w.host.did("despawn"));
 
     auto a = Driven!self("boss_azuregos", 6109);
     a.host.fighting = true;
     a.raise(EnteredCombat(hero));
     a.run(31_000);
-    assert(a.host.has("cast 21147") && a.host.has("say -1000100") && a.host.has("cast 19983"));
+    assert(a.host.did("cast 21147") && a.host.did("say -1000100") && a.host.did("cast 19983"));
 }
 
 unittest
 {
-    import dmangos.content.kalimdortesting;
+    import dmangos.content.testing;
     alias self = dmangos.content.azshara;
 
     auto l = Driven!self("npc_loramus_thalipedes", 7783);
@@ -513,15 +513,14 @@ unittest
     l.raise(GossipSelect(hero, 0, 0, l.host.menu[0].action));
     foreach (_; 0 .. 4)
         l.raise(GossipSelect(hero, 0, 0, l.host.menu[0].action));
-    assert(l.host.menuText == 1817 && !l.host.has("event 3141"));
+    assert(l.host.menuText == 1817 && !l.host.did("event 3141"));
     l.raise(GossipSelect(hero, 0, 0, l.host.menu[0].action));
-    assert(l.host.has("event 3141"));
+    assert(l.host.did("event 3141"));
 
     // Rizzle: her intro, her swim, her surrender to a player on the quest near her.
-    import dmangos.content.testhost : TestDriven = Driven;
-    auto rizzle = TestDriven!self.make("npc_rizzle_sprysprocket");
+    auto rizzle = Driven!self.make("npc_rizzle_sprysprocket");
     rizzle.raise(Spawned());
-    rizzle.tick(4600);
+    rizzle.run(4600);
     assert(rizzle.host.did("say -1000351") && rizzle.host.did("cast 39871") && rizzle.host.did("cast 40596"));
     assert(rizzle.host.lastPoint == 0);
 }

@@ -208,7 +208,7 @@ unittest
     p.raise(QuestAccepted(p.host.player, 665));
     assert(p.host.faction == 120 && p.host.did("say -1000264"));
     p.walk(9); // the database's point 10
-    assert(p.host.log[$ - 2 .. $] == ["summon 2776", "summon 2776"]);
+    assert(p.host.log[$ - 3 .. $] == ["summon 2776", "summon 2776", "move 10"]);
     p.walk();
     assert(p.host.did("say -1000273") && p.host.did("group event 665") && p.host.did("despawn"));
 
@@ -220,7 +220,7 @@ unittest
     k.raise(EnteredCombat(EntityRef(0xF130_0000_0000_0001 | (ulong(2733) << 24)))); // Jorell: she says nothing
     assert(!k.host.did("say -1000950"));
     k.host.health = 50;
-    k.tick(7000);
+    k.run(7000);
     assert(k.host.did("cast 4948") && k.host.did("cast 3627"));
     k.host.fighting = false;
     k.raise(Evaded());

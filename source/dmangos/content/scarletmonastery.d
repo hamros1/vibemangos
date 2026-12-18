@@ -731,10 +731,10 @@ unittest
     sm.raise(CreatureLoaded(creatureRef(mograine)));
     sm.raise(CreatureLoaded(creatureRef(whitemane)));
     sm.raise(Signal(creatureRef(mograine), ScarletMonastery.Signals.mograineFell));
-    assert(sm.host.done("door 104600 open") && sm.host.done("signal 3977 scarletmonastery.whitemane.mograine_fell 0"),
+    assert(sm.host.did("door 104600 open") && sm.host.did("signal 3977 scarletmonastery.whitemane.mograine_fell 0"),
         "Whitemane comes through her door");
     sm.raise(Signal(creatureRef(whitemane), ScarletMonastery.Signals.failed));
-    assert(sm.host.done("door 104600 closed") && sm.host.done("signal 3976 scarletmonastery.mograine.reset 0"));
+    assert(sm.host.did("door 104600 closed") && sm.host.did("signal 3976 scarletmonastery.mograine.reset 0"));
     sm.raise(Signal(creatureRef(mograine), ScarletMonastery.Signals.mograineFell));
     sm.raise(CreatureDied(creatureRef(mograine)));
     sm.raise(CreatureDied(creatureRef(whitemane)));
@@ -744,27 +744,27 @@ unittest
     auto mo = runCreature!self("boss_scarlet_commander_mograine", mograine);
     mo.raise(EnteredCombat(playerRef));
     mo.raise(Damaged(playerRef, 500, 5, 0));
-    assert(mo.host.done("stand dead") && mo.host.done("dungeon scarletmonastery.scarlet_monastery.mograine_fell 0")
-        && mo.host.done("melee false"));
+    assert(mo.host.did("stand 7") && mo.host.did("dungeon scarletmonastery.scarlet_monastery.mograine_fell 0")
+        && mo.host.did("melee false"));
     mo.raise(SpellHit(creatureRef(whitemane), Mograine.scarletResurrection));
     mo.run(5000);
-    assert(mo.host.done("say -1189007") && mo.host.done("cast 9257") && mo.host.done("death prevention false"));
-    assert(mo.host.done("melee true"));
+    assert(mo.host.did("say -1189007") && mo.host.did("cast 9257") && mo.host.did("death prevention false"));
+    assert(mo.host.did("melee true"));
 
     // Whitemane: comes, and at half health puts them to sleep and raises him.
     auto wh = runCreature!self("boss_high_inquisitor_whitemane", whitemane);
-    wh.host.nearby = creatureRef(mograine);
+    wh.host.nearby[mograine] = creatureRef(mograine);
     wh.raise(Signal(EntityRef.init, Whitemane.Signals.mograineFell));
-    assert(wh.host.done("say -1189008") && wh.host.done("move 1"));
+    assert(wh.host.did("say -1189008") && wh.host.did("move 1"));
     wh.raise(MovementDone(Whitemane.pointRoom));
-    assert(wh.host.done("attack"));
+    assert(wh.host.did("attack 3977 hero"));
     wh.raise(EnteredCombat(playerRef));
     wh.host.health = 45;
     wh.run(1000);
-    assert(wh.host.done("cast 9256"), "her sleep (then she runs to him, `moveNow`)");
+    assert(wh.host.did("cast 9256"), "her sleep (then she runs to him, `moveNow`)");
     wh.raise(MovementDone(Whitemane.pointMograine));
     wh.run(9000);
-    assert(wh.host.done("cast 9232") && wh.host.done("say -1189010") && wh.host.done("death prevention false"));
+    assert(wh.host.did("cast 9232") && wh.host.did("say -1189010") && wh.host.did("death prevention false"));
 }
 
 unittest
@@ -778,7 +778,7 @@ unittest
     sm.raise(CreatureLoaded(creatureRef(mograine)));
     sm.raise(CreatureLoaded(creatureRef(4302, 5)));
     sm.raise(Signal(playerRef, ScarletMonastery.Signals.ashbringer));
-    assert(sm.host.done("door 104591 open") && sm.host.done("faction 4302 35") && sm.host.done("say 3976 -1189036"));
+    assert(sm.host.did("door 104591 open") && sm.host.did("faction 4302 35") && sm.host.did("say 3976 -1189036"));
     sm.raise(CreatureLoaded(creatureRef(whitemane)));
-    assert(sm.host.done("despawn 3977"), "loaded since: she stays away");
+    assert(sm.host.did("despawn 3977"), "loaded since: she stays away");
 }

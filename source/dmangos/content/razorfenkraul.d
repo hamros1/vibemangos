@@ -214,30 +214,30 @@ unittest
     kraul.raise(CreatureLoaded(creatureRef(wardKeeper, 1)));
     kraul.raise(CreatureLoaded(creatureRef(wardKeeper, 2)));
     kraul.raise(CreatureDied(creatureRef(wardKeeper, 1)));
-    assert(!kraul.host.done("door 21099 open"), "one keeper still stands");
+    assert(!kraul.host.did("door 21099 open"), "one keeper still stands");
     kraul.raise(CreatureDied(creatureRef(wardKeeper, 2)));
-    assert(kraul.host.done("door 21099 open"));
+    assert(kraul.host.did("door 21099 open"));
     // A restart: the ward loads down.
     kraul.host.forget();
     kraul.raise(ObjectLoaded(objectRef(agathelosWard)));
-    assert(kraul.host.done("door 21099 open") && kraul.state!RazorfenKraul.wardDown);
+    assert(kraul.host.did("door 21099 open") && kraul.state!RazorfenKraul.wardDown);
 
     auto willix = runCreature!self("npc_willix_the_importer", self.willix);
     foreach (i; 0 .. 47)
         willix.host.path ~= Waypoint(Location(i, 0, 0));
     willix.raise(QuestAccepted(playerRef, Willix.quest));
-    assert(willix.host.done("faction 113") && willix.host.done("move 0"));
+    assert(willix.host.did("faction 113") && willix.host.did("move 0"));
     foreach (point; 0 .. 46)
     {
         willix.host.walking = false;
         willix.raise(MovementDone(point));
         willix.run(250);
     }
-    assert(willix.host.times("summon 4514") == 4 && willix.host.done("quest event 1144"));
-    assert(!willix.host.done("move 46"), "he rests at the end");
+    assert(willix.host.times("summon 4514") == 4 && willix.host.did("group event 1144"));
+    assert(!willix.host.did("move 46"), "he rests at the end");
     willix.host.distance = 200;
     willix.run(3000);
-    assert(!willix.host.done("faction 0"), "left there, he stays");
+    assert(!willix.host.did("faction 0"), "left there, he stays");
 
     auto lost = runCreature!self("npc_willix_the_importer", self.willix);
     foreach (i; 0 .. 47)
@@ -245,5 +245,5 @@ unittest
     lost.raise(QuestAccepted(playerRef, Willix.quest));
     lost.host.distance = 200;
     lost.run(3000);
-    assert(lost.host.done("quest failed 1144") && lost.host.done("faction 0"), "left on the way, he goes back");
+    assert(lost.host.did("fail 1144") && lost.host.did("faction 0"), "left on the way, he goes back");
 }

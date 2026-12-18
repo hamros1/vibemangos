@@ -492,6 +492,6 @@ unittest
     ray.raise(OwnerKilledUnit(chaser));
     assert(ray.host.did("cast 41427"));
     ray.raise(MovementDone(1));
-    ray.tick(8000);
+    ray.run(8000);
     assert(ray.host.did("say -1000628"));
 }

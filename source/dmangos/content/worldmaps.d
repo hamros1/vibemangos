@@ -234,12 +234,12 @@ unittest
     assert(host.times("summon 2205") == 2, "the map's own coastrunner counts for nothing");
     raise(CreatureDied(creatureRef(2205, 1004), EntityRef(7), true));
     raise(CreatureDied(creatureRef(2205, 1005), EntityRef(7), true));
-    assert(host.done("summon 10323") && host.done("summon 2206"));
+    assert(host.did("summon 10323") && host.did("summon 2206"));
 
     // Omen comes at the thirtieth rocket.
     foreach (_; 0 .. 29)
         raise(Signal(EntityRef.init, KalimdorSignal.rocketLaunched));
-    assert(host.times("summon 15466") == 7 && !host.done("summon 15467"), "his minions came, once");
+    assert(host.times("summon 15466") == 7 && !host.did("summon 15467"), "his minions came, once");
     raise(Signal(EntityRef.init, KalimdorSignal.rocketLaunched));
-    assert(host.done("summon 15467") && host.done("move 15467 1"));
+    assert(host.did("summon 15467") && host.did("move 15467 1"));
 }
