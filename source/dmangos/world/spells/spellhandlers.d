@@ -969,7 +969,7 @@ package(dmangos.world):
                 foreach (other; local[k + 1 .. $])
                     last &= !(other.spell is hit.spell && other.target == hit.target);
                 if (last)
-                    me.classRules.targetTriggers(hit.spell, [hit.target]);
+                    me.classRules.targetTriggers(hit.spell, [hit.target], UnitRef.init);
             }
             if (due.length)
                 me.flushPlayerChanges();

@@ -332,8 +332,14 @@ SpellMissInfo rollHit(ref Caster caster, const(SpellInfo)* spell, UnitRef target
  * counts for the caster's criteria of casting it at a target and a player's of being its target (TrinityCore's
  * `CAST_SPELL2` and `BE_SPELL_TARGET`, as a spell hits a unit, the caster itself too).
  */
-void countLanded(Map map, const(SpellInfo)* spell, const(TargetResult)[] results, Character player,
-    UnitRef caster = UnitRef.init)
+void countLanded(Map map, const(SpellInfo)* spell, const(TargetResult)[] results, Character player)
+{
+    // (no `UnitRef.init` default: that would need the unit's size while the modules that import each other are read)
+    countLanded(map, spell, results, player, UnitRef.init);
+}
+
+/// ditto
+void countLanded(Map map, const(SpellInfo)* spell, const(TargetResult)[] results, Character player, UnitRef caster)
 {
     import dmangos.world.character.achievements : CountedOn, CriteriaType;
 

@@ -1361,7 +1361,7 @@ final class ClassRules
         foreach (target; hit)
             if (!me.spells.missileOnTheWay(spell, target))
                 reached ~= target;
-        targetTriggers(spell, reached);
+        targetTriggers(spell, reached, UnitRef.init);
         foreach (target; hit)
             if (spell.hasEffect(SpellEffect.schoolDamage))
                 pyroclasm(spell, target); // Hellfire's ticks, Soul Fire
@@ -1378,7 +1378,7 @@ final class ClassRules
      * Improved Scorch, Shadow Weaving, Relentless Strikes, Initiative) may cast its spell at each target hit, by its
      * amount as a chance (and its points a combo point).
      */
-    package void targetTriggers(const(SpellInfo)* spell, const(ulong)[] hit, UnitRef remote = UnitRef.init)
+    package void targetTriggers(const(SpellInfo)* spell, const(ulong)[] hit, UnitRef remote)
     {
         import dmangos.world.spells.modifiers : affects;
 
