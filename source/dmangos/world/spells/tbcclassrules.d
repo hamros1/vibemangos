@@ -1295,13 +1295,15 @@ mixin template TbcClassRules()
      * Improved Leader of the Pack: a holder's crit heals it "for $s1% of their total health" (34299), by the
      * druid's talent.
      */
-    private bool dummyTriggered(Aura aura, ref Procs.ProcCast c, out bool casts)
+    package(dmangos.world) bool dummyTriggered(Aura aura, ref Procs.ProcCast c, out bool casts)
     {
-        enum uint rampage = 29801, blazingSpeed = 31641, naturesGuardian = 30881; // (first ranks)
+        enum uint blazingSpeed = 31641, naturesGuardian = 30881; // (first ranks)
+        // (its trainer's ranks, which Talent.dbc leaves out: it names the first alone)
+        static immutable uint[] rampage = [29801, 30030, 30033];
         enum uint blazingSpeedBuff = 31643, naturesGuardianHeal = 31616, leaderOfThePack = 24932, packHeal = 34299;
         const id = aura.spell.id;
         const self = me.state.guid;
-        if (ofTalent(id, rampage))
+        if (rampage.canFind(id))
             c = Procs.ProcCast(aura.spell.triggerSpell[1], self);
         else if (ofTalent(id, blazingSpeed))
             c = Procs.ProcCast(blazingSpeedBuff, self);
