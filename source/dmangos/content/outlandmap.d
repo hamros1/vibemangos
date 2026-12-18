@@ -52,7 +52,7 @@ unittest
     auto w = WorldMapContext(host);
     auto start = Signal(EntityRef.init, bashirStart);
     runtime.raise(handle, w, start);
-    assert(host.done("summon 23241") && host.times("summon 23242") == 3);
+    assert(host.did("summon 23241") && host.times("summon 23242") == 3);
     runtime.tick(handle, w, 5000);
-    assert(host.done("say 23430 -1015039"), "the lieutenant's first words five seconds on");
+    assert(host.did("say 23430 -1015039"), "the lieutenant's first words five seconds on");
 }

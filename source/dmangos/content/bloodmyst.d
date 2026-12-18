@@ -229,21 +229,21 @@ unittest
 
     auto legoso = Driven!(dmangos.content.bloodmyst).make("npc_demolitionist_legoso");
     legoso.host.pathLength = 40;
-    legoso.host.objects[182_088] = [creatureRef(182_088, 1), creatureRef(182_088, 2)];
+    legoso.host.crowds[182_088] = [creatureRef(182_088, 1), creatureRef(182_088, 2)];
     legoso.raise(QuestAccepted(legoso.host.player, 9759));
     assert(legoso.host.did("say -1000185") && legoso.host.did("faction 231"));
     legoso.walk(23, 100); // (point 24: his first charges)
-    legoso.tick(29_000);
+    legoso.run(29_000);
     assert(legoso.host.did("say -1001200"));
     legoso.walk(25, 100);
-    legoso.tick(15_000);
+    legoso.run(15_000);
     assert(legoso.host.did("use up 182088") && legoso.host.did("say -1001204"));
     legoso.walk(37, 100);
-    legoso.tick(32_000);
+    legoso.run(32_000);
     legoso.host.nearby[17_678] = creatureRef(17_678);
     legoso.walk(39, 2000);
-    assert(legoso.host.did("say -1001211") && legoso.host.did("flags of 17678 768"));
+    assert(legoso.host.did("say -1001211") && legoso.host.did("flags 17678 off 768"));
     legoso.host.nearby.remove(17_678);
-    legoso.tick(21_000);
+    legoso.run(21_000);
     assert(legoso.host.did("say -1001212") && legoso.host.did("group event 9759") && legoso.host.did("say -1001213"));
 }

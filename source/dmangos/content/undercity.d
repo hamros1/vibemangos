@@ -98,9 +98,9 @@ unittest
     auto sylvanas = Driven!(dmangos.content.undercity).make("npc_lady_sylvanas_windrunner");
     sylvanas.host.nearby[16_287] = creatureRef(16_287);
     sylvanas.raise(QuestRewarded(sylvanas.host.player, 9180));
-    sylvanas.tick(12_000);
-    assert(sylvanas.host.did("cast 36568") && sylvanas.host.did("say of 16287 -1001277"));
-    assert(sylvanas.host.did("cast as 21628 37090") && sylvanas.host.did("cast as 21641 37099"));
-    sylvanas.tick(170_000);
+    sylvanas.run(12_000);
+    assert(sylvanas.host.did("cast 36568") && sylvanas.host.did("say 16287 -1001277"));
+    assert(sylvanas.host.did("cast 21628 37090") && sylvanas.host.did("cast 21641 37099"));
+    sylvanas.run(170_000);
     assert(sylvanas.host.did("say -1000196") && sylvanas.host.did("stand 8") && sylvanas.host.did("stand 0"));
 }

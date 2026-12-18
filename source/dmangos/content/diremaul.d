@@ -783,13 +783,13 @@ unittest
     dm.raise(ObjectLoaded(objectRef(crumbleWall)));
     dm.raise(ObjectLoaded(objectRef(corruptVine)));
     dm.raise(Signal(creatureRef(11_492), DireMaul.Signals.alzzin, 4));
-    assert(dm.host.done("door 177220 open") && !dm.host.done("door 179502 open"));
+    assert(dm.host.did("door 177220 open") && !dm.host.did("door 179502 open"));
     dm.raise(Signal(creatureRef(11_492), DireMaul.Signals.alzzin, 3));
-    assert(dm.host.done("door 179502 open") && dm.host.done("spawn objects 179559"));
+    assert(dm.host.did("door 179502 open") && dm.host.did("spawn objects 179559"));
 
     dm.raise(CreatureLoaded(creatureRef(oldIronbark)));
     dm.raise(CreatureDied(creatureRef(zevrim)));
-    assert(dm.host.done("become 11491 14241"));
+    assert(dm.host.did("become 11491 14241"));
 
     // Two guards at each generator; all slain, the force field falls and the summoners turn on Immol'thar.
     foreach (g; generators)
@@ -808,13 +808,13 @@ unittest
         }
     foreach (spawn; 100 .. 109)
         dm.raise(CreatureDied(creatureRef(arcaneAberration, spawn)));
-    assert(dm.host.done("door 177259 open") && !dm.host.done("door 179503 open"));
+    assert(dm.host.did("door 177259 open") && !dm.host.did("door 179503 open"));
     dm.raise(CreatureDied(creatureRef(arcaneAberration, 109)));
-    assert(dm.host.done("door 179503 open") && dm.host.done("attack 11466"));
+    assert(dm.host.did("door 179503 open") && dm.host.did("attack 11466"));
 
     dm.raise(CreatureLoaded(creatureRef(chorush)));
     dm.raise(CreatureDied(creatureRef(kingGordok)));
-    assert(dm.host.done("summon 14353") && dm.host.done("faction 14324 35"));
+    assert(dm.host.did("summon 14353") && dm.host.did("faction 14324 35"));
 }
 
 /// The Dreadsteed's ritual: released, the keeper comes; J'eevee's objects burn and bless their users; the
@@ -828,19 +828,19 @@ unittest
     assert(dm.raise(EventHappened(DireMaul.summonDreadsteedEvent, playerRef, EntityRef.init)),
         "no Dreadsteed before the ritual");
     dm.raise(EventHappened(DireMaul.releaseJeeveeEvent, playerRef, EntityRef.init));
-    assert(dm.host.done("summon 14501"));
+    assert(dm.host.did("summon 14501"));
     dm.raise(CreatureLoaded(creatureRef(ritualKeeper)));
     foreach (o; ritualObjects)
         dm.raise(ObjectLoaded(objectRef(o)));
     dm.run(6000);
-    assert(dm.host.done("cast 14501 23117") && dm.host.done("cast 14501 23226"), "they bless their users");
+    assert(dm.host.did("cast 14501 23117") && dm.host.did("cast 14501 23226"), "they bless their users");
     dm.raise(Signal(creatureRef(ritualKeeper), DireMaul.Signals.ritualWave, 4));
-    assert(dm.host.done("spawn objects 179670"));
+    assert(dm.host.did("spawn objects 179670"));
     dm.raise(CreatureLoaded(creatureRef(xorothianImp, 5)));
     dm.raise(Signal(creatureRef(ritualKeeper), DireMaul.Signals.ritualEnd));
-    assert(dm.host.done("despawn 14482"));
+    assert(dm.host.did("despawn 14482"));
     assert(dm.raise(EventHappened(DireMaul.summonDreadsteedEvent, playerRef, EntityRef.init))
-        && dm.host.done("event 8428"), "the database script brings the Dreadsteed");
+        && dm.host.did("event 8428"), "the database script brings the Dreadsteed");
 
     // Another copy: the three go out, the ritual fails.
     auto dm2 = runInstance!self("instance_dire_maul");
@@ -850,7 +850,7 @@ unittest
     foreach (_; 0 .. 3)
         dm2.raise(Signal(creatureRef(ritualKeeper), DireMaul.Signals.ritualDeactivate));
     dm2.run(1000);
-    assert(dm2.host.done("despawn object 179674"));
+    assert(dm2.host.did("despawn object 179674"));
     dm2.raise(EventHappened(DireMaul.releaseJeeveeEvent, playerRef, EntityRef.init));
     assert(dm2.host.times("summon 14501") == 2, "it may be tried again");
 }

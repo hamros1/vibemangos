@@ -8,7 +8,7 @@ version (unittest):
 
 import dmangos.scripting;
 import dmangos.scripting.registry : problemsOf, ScriptHandle, ScriptKind, ScriptRuntime;
-import dmangos.scripting.rulebook : RuleBook;
+import std.typecons : BlackHole;
 
 /// A creature that counts what happens to it.
 @creature("npc_counter", "npc_counter_alias")
@@ -121,160 +121,71 @@ struct Unhandled
     Schedule!Step steps;
 }
 
-final class FakeCreature : CreatureHost
+/// A creature that keeps what the framework's parts ask of it; the rest of a host does nothing here.
+final class FakeCreature : BlackHole!CreatureHost
 {
     uint[] casts;
-    EntityRef hostSelf() { return EntityRef(0xF130_0000_0100_0001); }
-    EntityRef hostVictim() { return EntityRef(7); }
-    EntityRef hostVehicleOf(EntityRef) { return EntityRef.init; }
-    EntityRef hostPassengerIn(EntityRef, ubyte) { return EntityRef.init; }
-    ActionResult hostRefillVehicleAccessories(EntityRef) { return ActionResult.notHere; }
-    ActionResult hostMoveVehicleAccessory(EntityRef, ubyte, ubyte) { return ActionResult.notHere; }
-    ActionResult hostBoardVehicle(EntityRef, int) { return ActionResult.notHere; }
-    ActionResult hostLeaveVehicle(EntityRef) { return ActionResult.notHere; }
-    void hostTemplateLetter(EntityRef, uint, uint) {}
-    ubyte hostRaceOfPlayer(EntityRef) { return 0; }
-    bool hostInWater() { return false; }
-    ActionResult hostSetOwnHealth(uint) { return ActionResult.notHere; }
-    uint hostOwnMaxHealth() { return 100; }
-    void hostSuppressBodyLoot() {}
-    uint hostHealthPercent() { return 100; }
-    bool fighting;
-    bool hostInCombat() { return fighting; }
+    ActionResult castAnswer = ActionResult.ok; /// what `hostCast` answers
+    int[] said; /// `hostSay`'s and `hostSayOther`'s lines
+    Location[] moves;
+    string[] quests;
+    bool walking, fighting;
+    float distance = 5;
+    uint faction;
+    uint nearbyEntry; /// the one entry `hostCreatureNearby` finds
     bool heroicCopy; /// `hostHeroic`
     uint enemiesPassing; /// `hostEnemiesMeeting`'s answer
-    bool hostHeroic() { return heroicCopy; }
-    bool hostUnitTest(EntityRef who, uint variable, uint op, int value) { return true; }
-    uint hostEnemiesMeeting(uint variable, uint op, int value) { return enemiesPassing; }
-    Location hostLocation() { return Location.init; }
+    Location[ulong] where; /// players' places, for `hostPlayersNear` and `hostLocationOf`
+
+override:
+    EntityRef hostSelf() { return EntityRef(0xF130_0000_0100_0001); }
+    EntityRef hostVictim() { return EntityRef(7); }
+    uint hostOwnMaxHealth() { return 100; }
+    uint hostHealthPercent() { return 100; }
     uint hostHealthPercentOf(EntityRef) { return uint.max; }
-    uint hostHealthOf(EntityRef) { return 0; }
-    bool hostInMeleeReach(EntityRef) { return false; }
-    ActionResult castAnswer = ActionResult.ok; /// what `hostCast` answers
+    int hostPowerOf(EntityRef, ubyte) { return -1; }
+    int hostMaxPowerOf(EntityRef, ubyte) { return -1; }
+    float hostThreatOf(EntityRef) { return 0; }
+    Standing hostStandingOf(EntityRef, uint) { return Standing.neutral; }
+    bool hostInCombat() { return fighting; }
+    bool hostHeroic() { return heroicCopy; }
+    bool hostUnitTest(EntityRef, uint, uint, int) { return true; }
+    uint hostEnemiesMeeting(uint, uint, int) { return enemiesPassing; }
+    bool hostAlive(EntityRef) { return true; }
+    float hostDistanceTo(EntityRef) { return distance; }
     ActionResult hostCast(uint spell, EntityRef, bool)
     {
         if (castAnswer == ActionResult.ok)
             casts ~= spell;
         return castAnswer;
     }
-    int[] said; /// `hostSay`'s and `hostSayOther`'s lines
     ActionResult hostSay(int line, EntityRef) { said ~= line; return ActionResult.ok; }
-    void hostEquip(uint, uint, uint) {}
-    void hostRestoreEquipment() {}
-    void hostStandState(StandState) {}
-    void hostCombatMovement(bool) {}
-    void hostRangedMode(bool, float) {}
-    void hostMeleeSchool(uint) {}
-    ActionResult hostInterruptOther(EntityRef) { return ActionResult.ok; }
-    void hostFaceAngle(float) {}
-    void hostHoldFacing(bool) {}
-    void hostSchoolImmunity(uint, bool) {}
-    void hostTauntImmunity(bool) {}
-    void hostMelee(bool) {}
-    EntityRef hostSummon(uint, Location, uint, EntityRef) { return EntityRef.init; }
-    void hostDespawn(uint) {}
-    ActionResult hostSignal(EntityRef, uint, int) { return ActionResult.notHere; }
-    void hostSignalDungeon(uint, int) {}
-    void hostLog(string) {}
-    Location[] moves;
-    bool walking;
-    float distance = 5;
-    string[] quests;
+    ActionResult hostSayOther(EntityRef, int line, EntityRef) { said ~= line; return ActionResult.ok; }
     void hostMoveTo(Location at, uint, bool) { moves ~= at; walking = true; }
     bool hostMoving() { return walking; }
-    bool hostWaypoint(size_t i, out Waypoint w) { if (i >= 3) return false; w = Waypoint(Location(i, 0, 0), i == 1 ? 2000 : 0); return true; }
     size_t hostWaypointCount() { return 3; }
-    float hostDistanceTo(EntityRef) { return distance; }
-    bool hostAlive(EntityRef) { return true; }
-    void hostQuestEvent(EntityRef, uint quest) { quests ~= "event"; }
-    void hostFailQuest(EntityRef, uint quest) { quests ~= "failed"; }
-    void hostNpcFlags(uint) {}
-    void hostRestoreNpcFlags() {}
-    void hostGossipMenu(EntityRef, uint) {}
-    void hostCloseGossip(EntityRef) {}
-    uint hostRandom(uint) { return 0; }
-    EntityRef hostRandomTarget() { return EntityRef.init; }
-    ActionResult hostSayBroadcast(EntityRef, uint, EntityRef) { return ActionResult.ok; }
-    void hostEmote(uint) {}
-    uint nearbyEntry; /// the one entry `hostCreatureNearby` finds
-    EntityRef hostCreatureNearby(uint entry, float) { return entry == nearbyEntry ? EntityRef(99) : EntityRef.init; }
-    ActionResult hostDespawnOther(EntityRef, uint) { return ActionResult.ok; }
-    QuestProgress hostQuestStatus(EntityRef, uint) { return QuestProgress.none; }
-    void hostSendGossip(EntityRef, uint, const(MenuOption)[], bool) {}
-
-    uint faction;
+    bool hostWaypoint(size_t i, out Waypoint w)
+    {
+        if (i >= 3)
+            return false;
+        w = Waypoint(Location(i, 0, 0), i == 1 ? 2000 : 0);
+        return true;
+    }
+    void hostQuestEvent(EntityRef, uint) { quests ~= "event"; }
+    void hostGroupQuestEvent(EntityRef, uint) { quests ~= "event"; }
+    void hostFailQuest(EntityRef, uint) { quests ~= "failed"; }
     void hostSetFaction(uint f) { faction = f; }
-    void hostUnitFlags(uint, bool) {}
-    void hostReactState(Reaction) {}
-    void hostDeathPrevention(bool) {}
-    void hostEvade() {}
-    ActionResult hostAttackBy(EntityRef, EntityRef) { return ActionResult.ok; }
-    ActionResult hostMoveOther(EntityRef, Location, uint, bool) { return ActionResult.ok; }
-    void hostFace(EntityRef) {}
-    void hostSheath(Sheath) {}
-    void hostMount(uint) {}
-    void hostAttackTimePercent(uint) {}
-    int hostPowerOf(EntityRef, ubyte) { return -1; }
-    int hostMaxPowerOf(EntityRef, ubyte) { return -1; }
-    ActionResult hostSetPowerOf(EntityRef, ubyte, int) { return ActionResult.notHere; }
-    void hostDie() {}
-    void hostDieBeaten() {}
     bool hostChangeEntry(uint) { return true; }
-    EntityRef hostObjectNearby(uint, float) { return EntityRef.init; }
-    uint hostRespawnObjectsNear(uint, float, uint) { return 0; }
-    ActionResult hostUseObject(EntityRef) { return ActionResult.ok; }
-    ActionResult hostRemoveAura(EntityRef, uint) { return ActionResult.ok; }
-    ActionResult hostRemoveOwnAura(EntityRef, uint) { return ActionResult.ok; }
-    bool hostHasAuraType(EntityRef, uint, uint) { return false; }
-    bool hostHasAura(EntityRef, uint) { return false; }
-    uint hostAuraStacks(EntityRef, uint) { return 0; }
-    ActionResult hostSayOther(EntityRef, int line, EntityRef) { said ~= line; return ActionResult.ok; }
-    void hostMovementScript(uint) {}
-    void hostRelay(int, EntityRef) {}
-    // Dungeon scripts:
-    EntityRef hostPlayerNearby(float) { return EntityRef.init; }
-    void hostKillCredit(EntityRef, uint) {}
-    ActionResult hostFactionOf(EntityRef, uint) { return ActionResult.ok; }
-    ActionResult hostUnitFlagsOf(EntityRef, uint, bool) { return ActionResult.ok; }
-    ActionResult hostStandStateOf(EntityRef, StandState) { return ActionResult.ok; }
-    ActionResult hostWalkPathOf(EntityRef, uint, bool) { return ActionResult.ok; }
-    ActionResult hostFollowOf(EntityRef, EntityRef, float, float) { return ActionResult.ok; }
-    size_t hostPlayersNearby(float, EntityRef[]) { return 0; }
-    void hostWalkTablePath(uint, bool) {}
-    void hostWalkScriptPath(uint, bool) {}
-    void hostWander(float) {}
-    ActionResult hostYellToZone(EntityRef, uint) { return ActionResult.ok; }
-    uint hostAreaId() { return 0; }
-    ActionResult hostWalkPathFrom(EntityRef, uint, uint, bool) { return ActionResult.ok; }
-    ActionResult hostPausePathOf(EntityRef, bool) { return ActionResult.ok; }
-    void hostFollow(EntityRef, float, float) {}
-    ActionResult hostCastAs(EntityRef, uint, EntityRef, bool) { return ActionResult.ok; }
-    ActionResult hostObjectUsable(EntityRef, bool) { return ActionResult.ok; }
-    uint hostEntryOf(EntityRef) { return 0; }
-    void hostGroupQuestEvent(EntityRef, uint quest) { quests ~= "event"; }
-    bool hostGroupNear(EntityRef, float) { return false; }
-    EntityRef hostOwnerOfUnit(EntityRef) { return EntityRef.init; }
-    Location[ulong] where; /// players' places, for `hostPlayersNear` and `hostLocationOf`
-    bool hostSpellDestination(uint, out Location) { return false; }
+    EntityRef hostCreatureNearby(uint entry, float) { return entry == nearbyEntry ? EntityRef(99) : EntityRef.init; }
     bool hostLocationOf(EntityRef who, out Location at)
     {
-        if (auto p = who.guid in where) { at = *p; return true; }
+        if (auto p = who.guid in where)
+        {
+            at = *p;
+            return true;
+        }
         return false;
     }
-    void hostEmoteState(uint) {}
-    void hostPlaySound(uint, bool) {}
-    void hostNoThreat(bool) {}
-    void hostScriptedCharm(bool) {}
-    size_t hostCreaturesNearby(uint, float, EntityRef[]) { return 0; }
-    EntityRef hostOwner() { return EntityRef.init; }
-    uint hostItemCount(EntityRef, uint) { return 0; }
-    uint hostGiveItem(EntityRef, uint, uint) { return 0; }
-    uint hostTakeItem(EntityRef, uint, uint) { return 0; }
-
-    int hostAskDungeon(uint) { return 0; }
-    EntityRef hostSelectTarget(Pick, uint, uint) { return EntityRef.init; }
-    size_t hostThreatList(EntityRef[]) { return 0; }
-    ActionResult hostModifyThreat(EntityRef, int) { return ActionResult.ok; }
     size_t hostPlayersNear(float range, EntityRef[] into)
     {
         size_t n;
@@ -283,74 +194,6 @@ final class FakeCreature : CreatureHost
                 into[n++] = EntityRef(guid);
         return n;
     }
-    void hostTeleport(Location) {}
-    void hostZoneCombat() {}
-    void hostHoldCombat(bool) {}
-    bool hostCasting() { return false; }
-    void hostInterrupt() {}
-    void hostFlying(bool) {}
-    void hostDisplay(uint) {}
-    void hostArmor(uint) {}
-    void hostFixate(EntityRef) {}
-    ActionResult hostAddThreatOf(EntityRef, EntityRef, float) { return ActionResult.notHere; }
-    ActionResult hostCastCustomBy(EntityRef, uint, EntityRef, int[3], ubyte) { return ActionResult.notHere; }
-    void hostSetHealthPercent(EntityRef, uint) {}
-    void hostRooted(bool) {}
-    void hostAddThreat(EntityRef, float) {}
-    void hostMoveNow(Location, uint, bool) {}
-    void hostPauseSpellList(bool) {}
-    void hostSpellList(uint) {}
-    ubyte hostClassOf(EntityRef) { return 0; }
-
-    ActionResult hostTeleportPlayer(EntityRef, Location) { return ActionResult.ok; }
-    ActionResult hostMovementScriptOf(EntityRef, uint) { return ActionResult.ok; }
-    float hostThreatOf(EntityRef) { return 0; }
-
-    uint hostLevelOf(EntityRef) { return 0; }
-    uint hostSkillOf(EntityRef, uint) { return 0; }
-    bool hostKnowsSpell(EntityRef, uint) { return false; }
-    Standing hostStandingOf(EntityRef, uint) { return Standing.neutral; }
-    bool hostWearsItemNeeding(EntityRef, uint) { return false; }
-    bool hostTakeMoney(EntityRef, uint) { return false; }
-    void hostUnlearnSpell(EntityRef, uint) {}
-    void hostOpenWindow(EntityRef, NpcWindow) {}
-    void hostZoneUnderAttack(EntityRef) {}
-    void hostWalkPath(uint pathId, bool run) {}
-    ActionResult hostSendHome(EntityRef) { return ActionResult.ok; }
-    ActionResult hostSendAiEvent(EntityRef, uint) { return ActionResult.ok; }
-    bool hostObjectActive(EntityRef) { return false; }
-    void hostPlaceObject(uint, Location, uint) {}
-    ActionResult hostResetObject(EntityRef) { return ActionResult.ok; }
-    void hostWarEffortHandIn(uint, uint) {}
-    void hostWarEffortColossus(uint) {}
-    void hostSunsReachHandIn(uint, uint) {}
-    void hostLearnTitle(EntityRef, uint) {}
-    void hostGroupKillCredit(EntityRef, uint) {}
-    void hostGroupFailQuest(EntityRef, uint) {}
-    ActionResult hostFaceAngleOf(EntityRef, float) { return ActionResult.ok; }
-    bool hostTableWaypoint(uint, size_t, out Waypoint) { return false; }
-    size_t hostTableWaypointCount(uint) { return 0; }
-    void hostWalkTablePathFrom(uint, uint, bool) {}
-    size_t hostObjectsNearby(uint, float, EntityRef[]) { return 0; }
-    ActionResult hostUseUpObject(EntityRef) { return ActionResult.ok; }
-    ActionResult hostEmoteOf(EntityRef, uint) { return ActionResult.ok; }
-    ActionResult hostEvadeOf(EntityRef) { return ActionResult.ok; }
-    bool hostGameEventActive(uint, bool) { return false; }
-    ubyte hostGender() { return 0; }
-    ActionResult hostWhisper(uint, EntityRef) { return ActionResult.ok; }
-    void hostWintergraspKill(EntityRef) {}
-    RuleBook hostRules() { return null; }
-    EntityRef hostWoundedFriend(float, uint) { return EntityRef.init; }
-    EntityRef hostNearestUnit(float, bool, bool) { return EntityRef.init; }
-    void hostEvadeHome() {}
-    uint hostTemplateNpcFlags() { return 0; }
-    void hostCallForHelp(float) {}
-    bool hostFlee() { return false; }
-    void hostNoticePlayers(EntityRef) {}
-    void hostPhasesOf(EntityRef, uint) {}
-    void hostHealthRegeneration(bool) {}
-    void hostCorpseSeconds(uint) {}
-    void hostBossFrame(bool, ubyte) {}
 }
 
 unittest

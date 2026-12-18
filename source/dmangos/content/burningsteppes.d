@@ -339,31 +339,31 @@ unittest
     foreach (i; 0 .. 4)
         g.raise(SummonedDied(creatureRef(9522, i)));
     assert(g.host.did("say -1000876"));
-    g.tick(100);
+    g.run(100);
     g.walk();
     foreach (i; 0 .. 4)
         g.raise(SummonedDied(creatureRef(9522, i)));
-    g.tick(100);
+    g.run(100);
     g.walk();
-    assert(g.host.did("say -1000879") && g.host.did("attack 7046 0"));
+    assert(g.host.did("say -1000879") && g.host.did("attack 7046 hero"));
     foreach (i; 0 .. 3)
         g.raise(SummonedDied(creatureRef(7046, i)));
-    g.tick(100);
+    g.run(100);
     g.walk();
     assert(g.host.did("say -1000882") && g.host.did("summon 9539"));
-    g.tick(30_000);
-    assert(g.host.did("say of 9539 -1000888") && g.host.did("group event 4121") && g.host.did("die"));
+    g.run(30_000);
+    assert(g.host.did("say 9539 -1000888") && g.host.did("group event 4121") && g.host.did("die"));
     assert(!g.host.did("fail 4121"));
 
     auto k = Driven!zone.make("npc_klinfran");
     k.raise(GossipHello(k.host.player));
     assert(k.host.did("gossip 0 1"));
     k.raise(GossipSelect(k.host.player, 0, 0, 1));
-    k.tick(10_000);
-    assert(k.host.did("emote 25") && k.host.did("entry 14534"));
+    k.run(10_000);
+    assert(k.host.did("emote 25") && k.host.did("become 14534"));
     k.host.fighting = true;
     k.raise(EnteredCombat(k.host.player));
-    k.tick(5000);
+    k.run(5000);
     assert(k.host.did("cast 23257") && k.host.did("say -1000001"));
     k.raise(Damaged(EntityRef(8), 10, 90, 80));
     assert(k.host.did("summon 14503") && k.host.did("despawn"));

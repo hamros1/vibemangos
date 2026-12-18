@@ -209,22 +209,22 @@ void replyToEmote(ref CreatureContext me, uint textEmote)
 
 unittest
 {
-    import dmangos.content.kalimdortesting;
+    import dmangos.content.testing;
 
     alias self = dmangos.content.guards;
 
     auto grunt = Driven!self("guard_orgrimmar", 3296);
     grunt.raise(EmoteReceived(hero, 101));
-    assert(grunt.host.has("emote 3"));
+    assert(grunt.host.did("emote 3"));
     grunt.host.standings[GuardOrgrimmar.factionOrgrimmar] = Standing.hated;
     grunt.raise(EmoteReceived(hero, 58));
-    assert(!grunt.host.has("emote 2"), "not for the Alliance");
+    assert(!grunt.host.did("emote 2"), "not for the Alliance");
     grunt.raise(Died(hero));
-    assert(grunt.host.has("zone under attack"));
+    assert(grunt.host.did("zone under attack"));
 
     auto bluff = Driven!self("guard_bluffwatcher", 3084);
     bluff.raise(Died(EntityRef.init));
-    assert(!bluff.host.has("zone under attack"), "nobody's kill");
+    assert(!bluff.host.did("zone under attack"), "nobody's kill");
 }
 
 unittest
@@ -237,13 +237,13 @@ unittest
     grunt.host.nearby[FireBrigadeGuard.practiceFire] = creatureRef(FireBrigadeGuard.practiceFire);
     grunt.host.crowds[FireBrigadeGuard.practiceFire] = [creatureRef(FireBrigadeGuard.practiceFire)];
     grunt.raise(Spawned());
-    grunt.tick(3000);
+    grunt.run(3000);
     assert(!grunt.host.did("text 23342"), "not Hallow's End");
     grunt.host.holidays[FireBrigadeGuard.hallowsEnd] = true;
-    grunt.tick(3000);
+    grunt.run(3000);
     assert(grunt.host.did("text 23342"));
     grunt.raise(MovementDone(FireBrigadeGuard.pointFires));
-    grunt.tick(5000);
+    grunt.run(5000);
     assert(grunt.host.did("cast 43711"));
     assert(grunt.host.lastPoint == FireBrigadeGuard.pointPost, "back to its post");
 }

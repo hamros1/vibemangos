@@ -1104,51 +1104,51 @@ unittest
     // Five barrels: the frame counts them; the lodges burn, Drake comes, the quest's credit.
     foreach (n; 1 .. 6)
         copy.raise(EventHappened(barrelEvent, playerRef, objectRef(182_589, n)));
-    assert(copy.host.done("world state 2436 5"));
+    assert(copy.host.did("world state 2436 5"));
     copy.raise(EventHappened(barrelEvent, playerRef, objectRef(182_589, 6)));
     assert(copy.host.times("world state 2436 5") == 1, "no sixth");
     copy.run(5000);
-    assert(copy.host.done("summon 17848") && copy.host.done("text 17848 15737"));
+    assert(copy.host.did("summon 17848") && copy.host.did("text 17848 15737"));
     copy.run(7000);
-    assert(copy.host.done("credit 20155") && copy.host.done("world state 2436 0"));
+    assert(copy.host.did("credit 20155") && copy.host.did("world state 2436 0"));
     copy.raise(CreatureDied(creatureRef(drake)));
     assert(copy.state!OldHillsbrad.drakeDied);
 
     // Thrall's first walk: the Armorer, then Skarloc and his guards, who fight after 20 seconds.
     copy.raise(CreatureLoaded(creatureRef(thrall)));
     copy.raise(Signal(creatureRef(thrall), reached, 107));
-    assert(copy.host.done("summon 18764") && copy.host.done("text 18764 15891"));
+    assert(copy.host.did("summon 18764") && copy.host.did("text 18764 15891"));
     copy.raise(Signal(creatureRef(thrall), reached, 117));
-    assert(copy.host.times("summon 17860") == 2 && copy.host.done("attack 17833"), "the first ambush");
+    assert(copy.host.times("summon 17860") == 2 && copy.host.did("attack 17833"), "the first ambush");
     copy.raise(Signal(creatureRef(thrall), reached, 131));
-    assert(copy.host.done("summon 17862") && copy.host.done("move 17862 1"));
-    assert(copy.host.done("mount 17862 18223"), "Skarloc rides in");
+    assert(copy.host.did("summon 17862") && copy.host.did("move 17862 1"));
+    assert(copy.host.did("mount 17862 18223"), "Skarloc rides in");
     copy.run(12_000);
-    assert(copy.host.done("mount 17862 0"), "and dismounts");
-    assert(copy.host.done("summon 18798") && copy.host.done("text 17862 15909"));
+    assert(copy.host.did("mount 17862 0"), "and dismounts");
+    assert(copy.host.did("summon 18798") && copy.host.did("text 17862 15909"));
     copy.run(8000);
-    assert(copy.host.done("attack 17862"));
+    assert(copy.host.did("attack 17862"));
     copy.raise(CreatureDied(creatureRef(skarloc, 1009)));
     assert(copy.state!OldHillsbrad.partsDone == 1);
 
     // Thrall falls: Erozion's image brings him back where the second walk begins, his horse beside him.
     copy.host.forget();
     copy.raise(CreatureDied(creatureRef(thrall)));
-    assert(copy.host.done("summon 19438"));
+    assert(copy.host.did("summon 19438"));
     copy.run(2000);
-    assert(copy.host.done("text 19438 16729"));
+    assert(copy.host.did("text 19438 16729"));
     copy.run(15_000);
-    assert(copy.host.done("summon 17876") && copy.host.done("summon 18798"));
+    assert(copy.host.did("summon 17876") && copy.host.did("summon 18798"));
     assert(copy.state!OldHillsbrad.wipes == 1);
 
     // The Epoch Hunter: the first wave after 45 seconds, turned Infinite 6 seconds later.
     copy.raise(Signal(creatureRef(thrall), reached, 400));
-    assert(copy.host.done("summon 18096") && copy.host.done("text 18096 16016"));
+    assert(copy.host.did("summon 18096") && copy.host.did("text 18096 16016"));
     copy.run(45_000);
-    assert(copy.host.done("summon 18092") && copy.host.done("summon 18094") && copy.host.done("summon 18093"));
+    assert(copy.host.did("summon 18092") && copy.host.did("summon 18094") && copy.host.did("summon 18093"));
     copy.run(6000);
-    assert(copy.host.done("become 18092 18170") && copy.host.done("become 18093 18171")
-        && copy.host.done("become 18094 18172"));
+    assert(copy.host.did("become 18092 18170") && copy.host.did("become 18093 18171")
+        && copy.host.did("become 18094 18172"));
 
     // Southshore: a beggar begs of a passing player, then is quiet five seconds; Bartolo boasts once a minute.
     copy.host.forget();
@@ -1162,9 +1162,9 @@ unittest
     auto boaster = runCreature!self("npc_bartolo_ginsetti", bartolo);
     boaster.raise(Signal(playerRef, bartoloPassed));
     boaster.raise(Signal(playerRef, bartoloPassed));
-    assert(boaster.host.times("text 18137") == 1 && boaster.host.done("emote 25"));
+    assert(boaster.host.times("text 18137") == 1 && boaster.host.did("emote 25"));
     boaster.run(8000);
-    assert(boaster.host.times("emote 23") == 2 && boaster.host.done("text 18138"));
+    assert(boaster.host.times("emote 23") == 2 && boaster.host.did("text 18138"));
     boaster.run(52_000);
     boaster.raise(Signal(playerRef, bartoloPassed));
     assert(boaster.host.times("text 18137") == 2, "a minute on, again");
@@ -1172,9 +1172,9 @@ unittest
     // Thrall himself: sent off, he says so and walks; at the door's point the dungeon hears of it.
     auto him = runCreature!self("npc_thrall_old_hillsbrad", thrall);
     him.raise(GossipSelect(playerRef, 0, 0, 1));
-    assert(him.host.done("text 17622") && him.host.done("dungeon oldhillsbrad.started 1") && him.host.done("move 0"));
+    assert(him.host.did("text 17622") && him.host.did("dungeon oldhillsbrad.started 1") && him.host.did("move 0"));
     him.raise(MovementDone(0));
-    assert(him.host.done("dungeon oldhillsbrad.reached 100"));
+    assert(him.host.did("dungeon oldhillsbrad.reached 100"));
     him.run(2000);
-    assert(him.host.done("move 1"), "on after his 2 seconds there");
+    assert(him.host.did("move 1"), "on after his 2 seconds there");
 }

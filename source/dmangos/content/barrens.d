@@ -558,33 +558,33 @@ struct RegtharDeathgate
 
 unittest
 {
-    import dmangos.content.kalimdortesting;
+    import dmangos.content.testing;
     alias self = dmangos.content.barrens;
 
     // Gilthares: the quest, his path, his freedom at its end; another escort left behind fails.
     auto g = Driven!self("npc_gilthares", 3465, 54);
     g.raise(QuestAccepted(hero, Gilthares.questFreeFromHold));
-    assert(g.host.has("faction 232") && g.host.has("say -1000370") && g.host.has("npcflags 0"));
+    assert(g.host.did("faction 232") && g.host.did("say -1000370") && g.host.did("npc flags 0"));
     g.walkTo(53);
-    assert(g.host.has("say -1000371") && g.host.has("say -1000380") && g.host.has("event 898"));
-    assert(g.host.has("despawn") && !g.busy);
+    assert(g.host.did("say -1000371") && g.host.did("say -1000380") && g.host.did("group event 898"));
+    assert(g.host.did("despawn") && !g.busy);
     auto lost = Driven!self("npc_gilthares", 3465, 54);
     lost.raise(QuestAccepted(hero, Gilthares.questFreeFromHold));
     lost.host.distance = 80;
     lost.run(200);
-    assert(lost.host.has("fail 898") && !lost.host.has("event 898"));
+    assert(lost.host.did("fail 898") && !lost.host.did("group event 898"));
 
     // Fizzule: two flares, then a salute: a quest giver; two minutes later himself again.
     auto f = Driven!self("npc_taskmaster_fizzule", 7233);
     f.raise(SpellHit(hero, TaskmasterFizzule.spellFlare));
     f.raise(EmoteReceived(hero, TaskmasterFizzule.textEmoteSalute));
-    assert(!f.host.has("npcflags 2"), "one flare is not enough");
+    assert(!f.host.did("npc flags 2"), "one flare is not enough");
     f.raise(SpellHit(hero, TaskmasterFizzule.spellFlare));
-    assert(f.host.has("faction 35") && f.host.has("passive"));
+    assert(f.host.did("faction 35") && f.host.did("react 0"));
     f.raise(EmoteReceived(hero, TaskmasterFizzule.textEmoteSalute));
-    assert(f.host.has("npcflags 2") && f.host.has("emote 66"));
+    assert(f.host.did("npc flags 2") && f.host.did("emote 66"));
     f.run(120_000);
-    assert(f.host.has("npcflags restored") && f.host.has("faction 0"));
+    assert(f.host.did("npc flags back") && f.host.did("faction 0"));
 
     // Twiggy: six challengers, one at a time; a fallen one delays the next; then Big Will.
     auto t = Driven!self("npc_twiggy_flathead", 6248);
@@ -592,28 +592,28 @@ unittest
     t.run(1000);
     assert(t.host.summons == 6);
     t.run(5000);
-    assert(t.host.has("attack 6240 hero"));
+    assert(t.host.did("attack 6240 hero"));
     t.raise(SummonedDied(creatureRef(6240, 101), hero));
-    assert(t.host.has("say -1000126"));
+    assert(t.host.did("say -1000126"));
     foreach (_; 0 .. 6)
         t.run(25_000);
-    assert(t.host.summons == 7 && t.host.has("move 6238 1"), "Big Will comes");
+    assert(t.host.summons == 7 && t.host.did("move 6238 1"), "Big Will comes");
     t.run(15_000);
-    assert(t.host.has("faction of 6238 32") && t.host.has("say as 6238 -1000123"));
+    assert(t.host.did("faction 6238 32") && t.host.did("say 6238 -1000123"));
     t.raise(SummonedDied(creatureRef(6238, 107), hero));
-    assert(t.host.has("say -1000127") && !t.busy);
+    assert(t.host.did("say -1000127") && !t.busy);
 
     // The shredder: mercenaries at point 18; it runs on once they are dead; the pilot at the end.
     auto s = Driven!self("npc_wizzlecranks_shredder", 3439, 25);
     s.raise(QuestAccepted(hero, WizzlecranksShredder.questEscape));
     s.walkTo(17);
-    assert(s.host.has("say as 3282 -1000301") && s.host.has("attack 3282 3439"));
+    assert(s.host.did("say 3282 -1000301") && s.host.did("attack 3282 3439"));
     s.raise(SummonedDied(creatureRef(3282, 101), hero));
     s.raise(SummonedDied(creatureRef(3282, 102), hero));
-    assert(s.host.has("say -1000302"));
+    assert(s.host.did("say -1000302"));
     s.walkTo(24);
     s.run(25_000);
-    assert(s.host.has("say -1000305") && s.host.has("event 863") && s.host.has("summon 3451"));
+    assert(s.host.did("say -1000305") && s.host.did("group event 863") && s.host.did("summon 3451"));
 
     // Regthar: twenty Kolkar dead, Krom'zar comes; with him dead, the retreat.
     auto r = Driven!self("npc_regthar_deathgate", 3389);
@@ -632,11 +632,11 @@ unittest
         r.run(10_000);
     }
     r.run(1000);
-    assert(r.host.has("summon 9456"));
+    assert(r.host.did("summon 9456"));
     foreach (c; r.host.summoned)
         if (c.entry == 9456)
             r.raise(SummonedDied(c, hero));
-    assert(r.host.has("say -1010003") && !r.busy);
+    assert(r.host.did("say -1010003") && !r.busy);
 }
 
 // ---------------------------------------------------------------------------

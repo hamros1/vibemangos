@@ -1009,7 +1009,7 @@ unittest
     // A firework helper: five rockets after its delay.
     auto helper = Driven!zone.make("mob_invis_firework_helper");
     helper.raise(Signal(EntityRef.init, celebrate, 2000));
-    helper.tick(20_000);
+    helper.run(20_000);
     assert(helper.host.did("cast 42813"));
 
     // A risen husk brought down by a player on the quest: the apparition and the credit.
@@ -1021,7 +1021,7 @@ unittest
     // Smolderwing's words.
     auto dragon = Driven!zone.make("npc_smolderwing");
     dragon.raise(Spawned());
-    dragon.tick(18_000);
+    dragon.run(18_000);
     assert(dragon.host.did("say -1000343") && dragon.host.did("say -1000344") && dragon.host.did("flags off 768"));
 
     // The spar: the first two sent, the salute, the fight.
@@ -1029,26 +1029,26 @@ unittest
     foreach (entry; [4923u, 5092, 5094, 4922, 5091, 5093, 4924, 5095, 5096])
         spar.host.nearby[entry] = creatureRef(entry);
     spar.raise(Spawned());
-    spar.tick(22_000);
-    assert(spar.host.did("text of 4924 1771") && spar.host.did("text of 4923 1778"));
-    assert(spar.host.did("emote of 4922 66") && spar.host.did("text of 4924 1641"));
-    assert(spar.host.did("faction of 4923 1622") && spar.host.did("attack 4923 4922"));
+    spar.run(22_000);
+    assert(spar.host.did("text 4924 1771") && spar.host.did("text 4923 1778"));
+    assert(spar.host.did("emote 4922 66") && spar.host.did("text 4924 1641"));
+    assert(spar.host.did("faction 4923 1622") && spar.host.did("attack 4923 4922"));
 }
 
 unittest
 {
-    import dmangos.content.kalimdortesting;
+    import dmangos.content.testing;
     alias self = dmangos.content.dustwallow;
 
     // Mor'okk: the challenge at his spot; beaten to a third, he gives up.
     auto m = Driven!self("npc_morokk", 4500, 8);
     m.raise(QuestAccepted(hero, Morokk.questChallengeMorokk));
     m.walkTo(0);
-    assert(m.host.has("faction 168") && m.host.has("attack 4500 hero"));
+    assert(m.host.did("faction 168") && m.host.did("attack 4500 hero"));
     m.raise(Damaged(hero, 100, 50, 40));
-    assert(!m.host.has("event 1173"));
+    assert(!m.host.did("group event 1173"));
     m.raise(Damaged(hero, 100, 40, 25));
-    assert(m.host.has("event 1173") && m.host.has("say -1000500") && m.host.has("faction 35"));
+    assert(m.host.did("group event 1173") && m.host.did("say -1000500") && m.host.did("faction 35"));
 
     // Ogron: the questioning, the ambush, and his survival.
     auto o = Driven!self("npc_ogron", 4983, 23);
@@ -1056,22 +1056,22 @@ unittest
     o.raise(QuestAccepted(hero, Ogron.questQuestioning));
     o.walkTo(11);
     o.run(30_000);
-    assert(o.host.summons == 4 && o.host.has("say as 4980 -1000461"));
+    assert(o.host.summons == 4 && o.host.did("say 4980 -1000461"));
     o.run(30_000);
-    assert(o.host.has("attack 5046 4983") && !o.host.has("event 1273"));
+    assert(o.host.did("attack 5046 4983") && !o.host.did("group event 1273"));
     foreach (c; o.host.summoned)
         o.raise(SummonedDied(c, hero));
     o.run(15_000);
-    assert(o.host.has("event 1273") && o.host.has("say -1000471"));
+    assert(o.host.did("group event 1273") && o.host.did("say -1000471"));
 
     // Hendel: his surrender, Tervosh, the quest.
     auto h = Driven!self("npc_private_hendel", 4966);
     h.host.nearby[PrivateHendel.sentry] = creatureRef(PrivateHendel.sentry);
     h.host.quests[PrivateHendel.questMissingDiplo16] = QuestProgress.incomplete;
     h.raise(QuestAccepted(hero, PrivateHendel.questMissingDiplo16));
-    assert(h.host.has("attack 4966 hero") && h.host.has("attack 5184 hero") && h.host.has("immortal"));
+    assert(h.host.did("attack 4966 hero") && h.host.did("attack 5184 hero") && h.host.did("death prevention true"));
     h.raise(Damaged(hero, 100, 30, 15));
-    assert(h.host.has("say -1000415") && h.host.summons == 3);
+    assert(h.host.did("say -1000415") && h.host.summons == 3);
     h.run(15_000);
-    assert(h.host.has("event 1324"));
+    assert(h.host.did("group event 1324"));
 }

@@ -1121,18 +1121,18 @@ unittest
     brs.raise(CreatureLoaded(creatureRef(blackhandVeteran, 2)));
     brs.raise(Signal(playerRef, BlackrockSpire.Signals.enterUpper, 0));
     brs.run(5000);
-    assert(!brs.host.done("door 164725 open"), "no seal: no door");
+    assert(!brs.host.did("door 164725 open"), "no seal: no door");
     brs.raise(Signal(playerRef, BlackrockSpire.Signals.enterUpper, 1));
     brs.run(5000);
-    assert(brs.host.done("door 175533 open") && brs.host.done("door 164725 open"));
+    assert(brs.host.did("door 175533 open") && brs.host.did("door 164725 open"));
     brs.raise(CreatureDied(creatureRef(blackhandSummoner, 1)));
-    assert(!brs.host.done("door 175244 open"));
+    assert(!brs.host.did("door 175244 open"));
     brs.raise(CreatureDied(creatureRef(blackhandVeteran, 2)));
-    assert(brs.host.done("door 175197 closed") && brs.host.done("door 175244 open"), "the rune out, the way open");
+    assert(brs.host.did("door 175197 closed") && brs.host.did("door 175244 open"), "the rune out, the way open");
 
     // The stadium: seven waves, then Gyth.
     brs.raise(Signal(playerRef, BlackrockSpire.Signals.stadiumTrigger));
-    assert(brs.host.done("summon 10162") && brs.host.done("summon 10429"));
+    assert(brs.host.did("summon 10162") && brs.host.did("summon 10429"));
     brs.run(13_000);
     assert(brs.host.times("summon 10442") == 3);
     foreach (wave; 0 .. 7)
@@ -1142,10 +1142,10 @@ unittest
                 brs.raise(CreatureDied(creatureRef(entry, 1000 + spawn)));
         brs.run(500);
     }
-    assert(brs.host.done("summon 10339"), "Gyth comes");
+    assert(brs.host.did("summon 10339"), "Gyth comes");
     brs.raise(CreatureDied(creatureRef(gyth, 1000 + brs.host.spawned)));
     brs.run(500);
-    assert(brs.host.done("say 10162 -1229018") && brs.state!BlackrockSpire.stadium == Fight.done);
+    assert(brs.host.did("say 10162 -1229018") && brs.state!BlackrockSpire.stadium == Fight.done);
 }
 
 // A crash between a rune room defender's death and the save after it: the copy comes back with the room's last
@@ -1174,6 +1174,6 @@ unittest
     after.raise(Restored());
     after.raise(ObjectLoaded(objectRef(roomRunes[0])));
     after.raise(ObjectLoaded(objectRef(emberseerIn)));
-    assert(after.state!BlackrockSpire.rooms == Fight.done && after.host.done("door 175244 open"),
+    assert(after.state!BlackrockSpire.rooms == Fight.done && after.host.did("door 175244 open"),
         "the dead defender counts: the way to Emberseer opens");
 }

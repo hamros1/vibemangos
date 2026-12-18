@@ -676,7 +676,7 @@ struct HolidayCommoner
 
 unittest
 {
-    import dmangos.content.kalimdortesting : DrivenObject;
+    import dmangos.content.testing : DrivenObject;
     import dmangos.content.testhost : Driven, creatureRef;
 
     alias self = dmangos.content.tbcworldobjects;
@@ -686,23 +686,23 @@ unittest
     prisoner.raise(Spawned());
     assert(prisoner.host.did("cast 35465") && prisoner.host.did("cast 32566"));
     prisoner.raise(Signal(EntityRef.init, freedFromPrison, carry(prisoner.host.player)));
-    assert(prisoner.host.did("entry 22810"), "the first of the prison's (random 0)");
-    prisoner.tick(3500);
+    assert(prisoner.host.did("become 22810"), "the first of the prison's (random 0)");
+    prisoner.run(3500);
     assert(prisoner.host.did("say -1000178"));
-    prisoner.tick(6000);
+    prisoner.run(6000);
     assert(prisoner.host.did("cast 39460") && prisoner.host.did("despawn"));
 
     // Thuk the Defiant turns on the player.
     auto thuk = Driven!self.make("npc_ethereum_prisoner");
     thuk.raise(Spawned());
     thuk.raise(Signal(EntityRef.init, freedFromAlpha, carry(thuk.host.player)));
-    thuk.tick(1000);
-    assert(thuk.host.did("entry 22920") && thuk.host.did("faction 14") && thuk.host.did("attack 0 0"));
+    thuk.run(1000);
+    assert(thuk.host.did("become 22920") && thuk.host.did("faction 14") && thuk.host.did("attack 1 hero"));
 
     // A cannonball stack's target, once.
     auto stack = DrivenObject!self("go_fel_cannonball_stack", 185_861);
     stack.raise(Spawned());
-    assert(stack.host.has("summon 23118"));
+    assert(stack.host.did("summon 23118"));
 
     // The fortunes: 81 of them, from 21157 to 21247.
     assert(ImpInABall.fortune(0) == 21_157 && ImpInABall.fortune(9) == 21_169 && ImpInABall.fortune(38) == 21_198);

@@ -296,38 +296,38 @@ struct StoneWatcherOfNorgannon
 
 unittest
 {
-    import dmangos.content.kalimdortesting;
+    import dmangos.content.testing;
     alias self = dmangos.content.tanaris;
 
     // Aquementas gives the totem to one who carries its parts.
     auto a = Driven!self("mob_aquementas", 9453);
     a.raise(Spawned());
     a.run(10_000);
-    assert(a.host.has("faction 91"));
+    assert(a.host.did("faction 91"));
     a.raise(EnteredCombat(hero));
-    assert(!a.host.has("give 11522"));
+    assert(!a.host.did("give 11522"));
     a.host.items = [Aquementas.itemBookAquor: 1, Aquementas.itemSilveryClaws: 11, Aquementas.itemIrontreeHeart: 1];
     a.raise(EnteredCombat(hero));
-    assert(a.host.has("give 11522"));
+    assert(a.host.did("give 11522"));
 
     auto o = Driven!self("npc_oox17tn", 7784, 35);
     o.raise(QuestAccepted(hero, Oox17tn.questRescueOox17tn));
     o.walkTo(34);
-    assert(o.host.summons == 6 && o.host.has("say as 7805 -1000291") && o.host.has("event 648"));
+    assert(o.host.summons == 6 && o.host.did("say 7805 -1000291") && o.host.did("group event 648"));
 
     auto t = Driven!self("npc_tooga", 5955);
     t.host.quests[Tooga.questTooga] = QuestProgress.incomplete;
     t.raise(QuestAccepted(hero, Tooga.questTooga));
     t.host.nearby[Tooga.torta] = creatureRef(Tooga.torta);
     t.run(2500);
-    assert(t.host.has("event 1560"));
+    assert(t.host.did("group event 1560"));
     t.run(30_000);
-    assert(t.host.has("say as 6015 -1000398") && t.host.has("move 1"));
+    assert(t.host.did("say 6015 -1000398") && t.host.did("move 1"));
 }
 
 unittest
 {
-    import dmangos.content.kalimdortesting;
+    import dmangos.content.testing;
     alias self = dmangos.content.tanaris;
 
     auto w = Driven!self("npc_stone_watcher_of_norgannon", 7918);
@@ -339,5 +339,5 @@ unittest
         w.raise(GossipSelect(hero, 0, 0, w.host.menu[0].action));
     assert(w.host.menuText == 1679);
     w.raise(GossipSelect(hero, 0, 0, w.host.menu[0].action));
-    assert(w.host.has("event 2954") && w.host.has("close"));
+    assert(w.host.did("event 2954") && w.host.did("close gossip"));
 }

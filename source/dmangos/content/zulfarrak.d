@@ -434,22 +434,22 @@ unittest
     assert(zf.host.times("move 7788 0") > 2);
     zf.raise(CreatureDied(creatureRef(nekrum)));
     zf.raise(CreatureDied(creatureRef(sezzziz)));
-    assert(zf.host.done("door 146084 open"));
+    assert(zf.host.did("door 146084 open"));
 
     // Antu'sul's trigger, and the graves raised for Zum'rah.
     zf.raise(CreatureLoaded(creatureRef(antusul)));
     zf.raise(Signal(playerRef, ZulFarrak.Signals.antusulTrigger));
-    assert(zf.host.done("attack 8127"));
+    assert(zf.host.did("attack 8127"));
     zf.raise(CreatureLoaded(creatureRef(zumrah)));
     zf.raise(ObjectLoaded(objectRef(shallowGrave, 1)));
     zf.raise(Signal(creatureRef(zumrah), ZulFarrak.Signals.raiseDead));
-    assert(zf.host.done("summon 7286"));
+    assert(zf.host.did("summon 7286"));
     zf.host.forget();
     zf.raise(Signal(creatureRef(zumrah), ZulFarrak.Signals.raiseDead));
-    assert(!zf.host.done("summon 7286"), "each grave once");
+    assert(!zf.host.did("summon 7286"), "each grave once");
 
     auto boss = runCreature!self("boss_zumrah", zumrah);
     boss.raise(Spawned());
     boss.run(1000);
-    assert(boss.host.done("faction 14") && boss.host.done("attack"));
+    assert(boss.host.did("faction 14") && boss.host.did("attack 7271 hero"));
 }

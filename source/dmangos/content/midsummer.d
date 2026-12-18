@@ -137,6 +137,6 @@ unittest
 
     auto m = Driven!(dmangos.content.midsummer).make("npc_torch_tossing_bunny_controller");
     m.raise(Spawned());
-    m.tick(3000);
+    m.run(3000);
     assert(m.host.did("cast 45907"), "a target picked");
 }

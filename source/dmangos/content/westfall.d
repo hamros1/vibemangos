@@ -243,12 +243,12 @@ unittest
     d.walk();
     assert(d.host.did("equip 0 0 2511") && d.host.did("say -1000413") && d.host.lastPoint == uint.max);
     assert(d.host.summons == 3 + 4 + 5, "three waves");
-    assert(d.host.did("say of 6180 -1000412") && d.host.did("move other 6180 0"));
+    assert(d.host.did("say 6180 -1000412") && d.host.did("move 6180 0"));
     d.raise(SummonedArrived(creatureRef(6180), 2));
-    assert(d.host.did("move other 6180 5"));
+    assert(d.host.did("move 6180 5"));
     foreach (i; 0 .. 12)
         d.raise(SummonedDied(creatureRef(6180, i)));
-    d.tick(100);
+    d.run(100);
     d.walk();
     assert(d.host.did("say -1000296") && d.host.did("equip back")
         && d.host.did("group event 1651") && d.host.did("despawn"));

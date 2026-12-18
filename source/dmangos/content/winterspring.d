@@ -421,21 +421,21 @@ struct Artorius
 
 unittest
 {
-    import dmangos.content.kalimdortesting;
+    import dmangos.content.testing;
     alias self = dmangos.content.winterspring;
 
     auto r = Driven!self("npc_ranshalla", 10_300, 44);
     const fire = EntityRef(0xF110_0000_0000_0010), altar = EntityRef(0xF110_0000_0000_0011);
-    r.host.objects[Ranshalla.eluneFire] = fire;
-    r.host.objects[Ranshalla.eluneAltar] = altar;
+    r.host.nearby[Ranshalla.eluneFire] = fire;
+    r.host.nearby[Ranshalla.eluneAltar] = altar;
     r.raise(QuestAccepted(hero, Ranshalla.questGuardiansAltar));
     r.walkTo(9);
-    assert(r.host.has("usable") && r.host.has("cast 18953") && r.host.has("say -1000738"));
+    assert(r.host.did("usable") && r.host.did("cast 18953") && r.host.did("say -1000738"));
     r.run(1000);
-    assert(!r.host.has("move 10"), "she waits for the fire");
+    assert(!r.host.did("move 10"), "she waits for the fire");
     r.raise(Signal(fire, Ranshalla.signalLit, 0));
     r.run(2100);
-    assert(r.host.has("move 10"));
+    assert(r.host.did("move 10"));
     foreach (stop; [14, 19, 24, 35])
     {
         r.walkTo(stop);
@@ -444,26 +444,26 @@ unittest
     }
     r.walkTo(38);
     r.run(6000);
-    assert(r.host.has("say -1000714") && !r.host.has("move 39"), "at the altar");
+    assert(r.host.did("say -1000714") && !r.host.did("move 39"), "at the altar");
     r.raise(Signal(altar, Ranshalla.signalLit, 1));
     r.run(2100);
     r.walkTo(41);
-    assert(r.host.summons == 2 && r.host.has("say -1000716"));
+    assert(r.host.summons == 2 && r.host.did("say -1000716"));
     r.run(20_000);
-    assert(r.host.has("say -1000720") && r.host.has("move 42"), "on, as the priestesses talk");
+    assert(r.host.did("say -1000720") && r.host.did("move 42"), "on, as the priestesses talk");
     r.walkTo(43);
     r.run(120_000);
-    assert(r.host.has("say as 12152 -1000729") && r.host.has("event 4901") && r.host.has("stand 8"));
+    assert(r.host.did("say 12152 -1000729") && r.host.did("group event 4901") && r.host.did("stand 8"));
 
     // The fire tells her, and is used as usual.
-    auto f = new RecordingObject(Ranshalla.eluneFire);
+    auto f = new TestObject(Ranshalla.eluneFire);
     f.nearby[10_300] = creatureRef(10_300);
-    assert(!use!self("go_elune_fire", f) && f.has("signal 10300 1"));
+    assert(!use!self("go_elune_fire", f) && f.did("signal 10300 1"));
 
     auto a = Driven!self("npc_artorius", 14_531);
     a.host.quests[Artorius.questStaveOfTheAncients] = QuestProgress.incomplete;
     assert(a.raise(GossipHello(hero)));
     a.raise(GossipSelect(hero, 0, 0, Artorius.showFace));
     a.run(10_000);
-    assert(a.host.has("emote 15") && a.host.has("entry 14535"));
+    assert(a.host.did("emote 15") && a.host.did("become 14535"));
 }

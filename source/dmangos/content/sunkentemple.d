@@ -546,10 +546,10 @@ unittest
     alias self = dmangos.content.sunkentemple;
     auto st = runInstance!self("instance_sunken_temple");
     st.raise(EventHappened(statueEvents[1], playerRef, objectRef(1)));
-    assert(!st.host.done("spawn objects 148883"), "the wrong statue");
+    assert(!st.host.did("spawn objects 148883"), "the wrong statue");
     foreach (event; statueEvents)
         st.raise(EventHappened(event, playerRef, objectRef(1)));
-    assert(st.host.times("spawn objects 148883") == 6 && st.host.done("summon 8580"));
+    assert(st.host.times("spawn objects 148883") == 6 && st.host.did("summon 8580"));
 
     st.raise(ObjectLoaded(objectRef(jammalanBarrier)));
     st.raise(CreatureLoaded(creatureRef(jammalan)));
@@ -557,21 +557,21 @@ unittest
         st.raise(CreatureLoaded(creatureRef(entry)));
     foreach (entry; [zolo, gasher, loro, hukku, zullor])
         st.raise(CreatureDied(creatureRef(entry)));
-    assert(!st.host.done("door 149431 open"));
+    assert(!st.host.did("door 149431 open"));
     st.raise(CreatureDied(creatureRef(mijan)));
-    assert(st.host.done("door 149431 open") && st.host.done("say 5710 -1109005") && st.host.done("flags 5710 +0 -100"));
+    assert(st.host.did("door 149431 open") && st.host.did("say 5710 -1109005") && st.host.did("flags 5710 +0 -100"));
 
     // The Avatar: the egg, the waves, four flames.
     foreach (spawn; 1 .. 9)
         st.raise(ObjectLoaded(objectRef(evilCircle, spawn)));
     st.raise(ObjectLoaded(objectRef(hakkarDoor1)));
     st.raise(EventHappened(avatarEvent, playerRef, EntityRef.init));
-    assert(st.host.done("summon 8440") && st.host.done("door 149432 closed"));
+    assert(st.host.did("summon 8440") && st.host.did("door 149432 closed"));
     st.run(3000);
     assert(st.host.times("summon 8437") == 8 && st.host.times("summon 8438") == 1);
     foreach (i; 0 .. 4)
         st.raise(Signal(objectRef(eternalFlame1 + i), SunkenTemple.Signals.flameOut));
-    assert(st.host.done("despawn 8440") && st.host.done("summon 8443") && st.host.done("say 8443 -1109010"));
+    assert(st.host.did("despawn 8440") && st.host.did("summon 8443") && st.host.did("say 8443 -1109010"));
     st.raise(CreatureDied(creatureRef(avatarOfHakkar, 1000)));
-    assert(st.host.done("door 149432 open"));
+    assert(st.host.did("door 149432 open"));
 }

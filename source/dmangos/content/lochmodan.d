@@ -87,14 +87,14 @@ unittest
     m.host.pathLength = 24;
     m.raise(QuestAccepted(m.host.player, 309));
     m.walk();
-    assert(m.host.did("text 510") && m.host.did("summon 2149") && m.host.did("text of 2149 512"));
-    m.tick(60_000);
+    assert(m.host.did("text 510") && m.host.did("summon 2149") && m.host.did("text 2149 512"));
+    m.run(60_000);
     assert(m.host.lastPoint == uint.max, "waits for the raiders");
     m.raise(SummonedDied(EntityRef(0xF130_0000_0000_0000 | (ulong(2149) << 24) | 1)));
     assert(!m.host.did("text 511"));
     m.raise(SummonedDied(EntityRef(0xF130_0000_0000_0000 | (ulong(2149) << 24) | 2)));
     assert(m.host.did("text 511"));
-    m.tick(100);
+    m.run(100);
     m.walk();
     assert(m.host.did("text 498") && m.host.did("group event 309") && !m.host.did("fail 309"));
 }

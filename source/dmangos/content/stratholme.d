@@ -1320,9 +1320,9 @@ unittest
     const fought = strat.host.fought;
     strat.host.fought = EntityRef.init; // nobody fights him
     strat.raise(Signal(objectRef(gauntletGate), Stratholme.Signals.serviceGateUsed));
-    assert(strat.host.done("say 10435 -1329008") && !strat.host.done("summon 10435"));
+    assert(strat.host.did("say 10435 -1329008") && !strat.host.did("summon 10435"));
     strat.run(9000);
-    assert(strat.host.times("summon 10435") == 1 && strat.host.done("despawn 10435"), "he is in the square");
+    assert(strat.host.times("summon 10435") == 1 && strat.host.did("despawn 10435"), "he is in the square");
     strat.raise(CreatureLoaded(creatureRef(barthilas)));
     strat.run(2000);
     assert(strat.host.times("summon 10435") == 1, "his gate loaded again: still the one");
@@ -1330,18 +1330,18 @@ unittest
 
     // The run.
     strat.raise(Signal(objectRef(gauntletGate), Stratholme.Signals.gauntletGateUsed));
-    assert(strat.host.done("say 10440 -1329009") && strat.host.done("summon 16031"));
+    assert(strat.host.did("say 10440 -1329009") && strat.host.did("summon 16031"));
     strat.run(35 * 60 * 1000 + 1000);
-    assert(strat.host.done("say 10440 -1329010"));
+    assert(strat.host.did("say 10440 -1329010"));
 
     // The Baroness falls: her door opens.
     strat.raise(CreatureDied(creatureRef(baroness)));
-    assert(strat.host.done("door 175380 open"));
+    assert(strat.host.did("door 175380 open"));
 
     // The abominations slain: Ramstein; his death: the undead, then the guards; then the Baron's door.
     strat.raise(CreatureEngaged(creatureRef(abomBile, 1), playerRef));
     strat.raise(CreatureDied(creatureRef(abomBile, 1)));
-    assert(strat.host.done("summon 10439") && strat.host.done("door 175405 open"));
+    assert(strat.host.did("summon 10439") && strat.host.did("door 175405 open"));
     strat.raise(CreatureDied(creatureRef(ramstein, 1003)));
     strat.run(15_000);
     assert(strat.host.times("summon 11030") == 30 && strat.host.times("summon 10394") == 5);
@@ -1350,12 +1350,12 @@ unittest
         strat.raise(CreatureDied(creatureRef(mindlessUndead, spawn)));
         strat.raise(CreatureDied(creatureRef(blackGuard, spawn)));
     }
-    assert(strat.host.done("door 175796 open") && strat.host.done("say 10440 -1329014"));
+    assert(strat.host.did("door 175796 open") && strat.host.did("say 10440 -1329014"));
 
     // The Baron dies in time: Ysida is saved.
     strat.raise(CreatureDied(creatureRef(baron)));
-    assert(strat.host.done("credit 16031") && strat.host.done("door 181071 open")
-        && strat.host.done("say 16031 -1329015"));
+    assert(strat.host.did("credit 16031") && strat.host.did("door 181071 open")
+        && strat.host.did("say 16031 -1329015"));
 }
 
 unittest
@@ -1366,11 +1366,11 @@ unittest
     auto soul = runCreature!self("mob_restless_soul", restlessSoul);
     soul.raise(SpellHit(playerRef, eganBlaster));
     soul.run(2000);
-    assert(!soul.host.done("credit 11122"), "not on the quest: nothing");
+    assert(!soul.host.did("credit 11122"), "not on the quest: nothing");
     soul.host.progress = QuestProgress.incomplete;
     soul.raise(SpellHit(playerRef, eganBlaster));
     soul.run(2000);
-    assert(soul.host.done("become 11136") && soul.host.done("credit 11122"));
+    assert(soul.host.did("become 11136") && soul.host.did("credit 11122"));
 }
 
 /// A gate trap: a player at it, its portcullises drop, thirty plagued critters swarm, and in twenty seconds
@@ -1384,14 +1384,14 @@ unittest
     foreach (gate; Stratholme.gateTrapGates[0])
         strat.raise(ObjectLoaded(objectRef(gate)));
     strat.run(1000);
-    assert(!strat.host.done("door 175351 closed"), "nobody there");
+    assert(!strat.host.did("door 175351 closed"), "nobody there");
     strat.host.places[playerRef.guid] = Location(3613, -3336, 124);
     strat.run(500);
-    assert(strat.host.done("door 175351 closed") && strat.host.done("door 175350 closed"));
+    assert(strat.host.did("door 175351 closed") && strat.host.did("door 175350 closed"));
     strat.run(2000);
     assert(strat.host.times("summon 10441") == 30, "the swarm (the fake's dice: rats)");
     strat.run(18_000);
-    assert(strat.host.done("door 175351 open") && strat.host.done("door 175350 open"));
+    assert(strat.host.did("door 175351 open") && strat.host.did("door 175350 open"));
     strat.run(10_000);
     assert(strat.host.times("door 175351 closed") == 1, "not again until it rearms");
 }

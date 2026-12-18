@@ -150,7 +150,7 @@ unittest
     mara.run(125_000);
     assert(mara.host.times("summon 13533") == 2, "a larva a minute");
     mara.raise(Signal(playerRef, Maraudon.Signals.spewerStopped));
-    assert(mara.host.done("door 178559 open"));
+    assert(mara.host.did("door 178559 open"));
     mara.run(125_000);
     assert(mara.host.times("summon 13533") == 2, "stopped");
 }

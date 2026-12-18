@@ -783,29 +783,29 @@ unittest
     foreach (entry; [finalChamber, gnomeFace1, gnomeFace2, gnomeFace3, gnomeFace4, gnomeFace5, gnomeFace6])
         city.raise(ObjectLoaded(objectRef(entry)));
     city.raise(Signal(creatureRef(thermaplugg), Gnomeregan.Signals.thermaplugg, Gnomeregan.Fight.inProgress));
-    assert(city.host.done("door 142207 closed") && city.host.done("object flags 142207 +2 -0"));
-    assert(city.host.done("door 142209 open"), "the third face armed at once");
+    assert(city.host.did("door 142207 closed") && city.host.did("object flags 142207 +2 -0"));
+    assert(city.host.did("door 142209 open"), "the third face armed at once");
     city.run(3000);
-    assert(city.host.times("summon 7915") == 1 && city.host.done("move 7915 1"));
+    assert(city.host.times("summon 7915") == 1 && city.host.did("move 7915 1"));
     city.run(10_000);
     assert(city.host.times("summon 7915") == 2, "and again");
     city.raise(Signal(objectRef(button1 + 2), Gnomeregan.Signals.button, 2));
-    assert(city.host.done("door 142209 closed"));
+    assert(city.host.did("door 142209 closed"));
     city.run(30_000);
     assert(city.host.times("summon 7915") == 2, "pressed: no more bombs");
     city.raise(CreatureDied(creatureRef(thermaplugg)));
-    assert(city.host.done("door 142207 open") && city.state!Gnomeregan.thermapluggFight == Gnomeregan.Fight.done);
+    assert(city.host.did("door 142207 open") && city.state!Gnomeregan.thermapluggFight == Gnomeregan.Fight.done);
 
     // Emi: her gossip starts the stand; the troggs come in packs as she goes.
     auto emi = runCreature!self("npc_blastmaster_emi_shortfuse", blastmaster);
     foreach (i; 0 .. 19)
         emi.host.path ~= Waypoint(Location(i, 0, 0));
     emi.raise(GossipHello(playerRef));
-    assert(emi.host.done("gossip 1"));
+    assert(emi.host.did("gossip 0 1"));
     emi.raise(GossipSelect(playerRef, 0, 0, Emi.begin));
-    assert(emi.host.done("dungeon gnomeregan.gnomeregan.emi 0"));
+    assert(emi.host.did("dungeon gnomeregan.gnomeregan.emi 0"));
     emi.run(10_000);
-    assert(emi.host.done("say -1090001") && emi.host.done("move 0"), "off she goes");
+    assert(emi.host.did("say -1090001") && emi.host.did("move 0"), "off she goes");
     foreach (point; 0 .. 9)
     {
         emi.host.walking = false;
@@ -813,14 +813,14 @@ unittest
         emi.run(250);
     }
     emi.run(40_000);
-    assert(emi.host.done("say -1090006") && emi.host.times("summon 6207") == 9
-        && emi.host.done("dungeon gnomeregan.gnomeregan.emi 1"));
+    assert(emi.host.did("say -1090006") && emi.host.times("summon 6207") == 9
+        && emi.host.did("dungeon gnomeregan.gnomeregan.emi 1"));
     // Everyone dead: the tunnel closes, and she may be asked again.
     emi.host.othersAlive = false;
     emi.run(2000);
-    assert(emi.host.done("dungeon gnomeregan.gnomeregan.emi 2")
-        && emi.host.done("dungeon gnomeregan.gnomeregan.emi 9"));
-    const offered = emi.host.times("gossip 1");
+    assert(emi.host.did("dungeon gnomeregan.gnomeregan.emi 2")
+        && emi.host.did("dungeon gnomeregan.gnomeregan.emi 9"));
+    const offered = emi.host.times("gossip 0 1");
     emi.raise(GossipHello(playerRef));
-    assert(emi.host.times("gossip 1") == offered + 1);
+    assert(emi.host.times("gossip 0 1") == offered + 1);
 }

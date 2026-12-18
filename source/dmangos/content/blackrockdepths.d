@@ -1973,18 +1973,18 @@ unittest
 
     // The Ring of Law.
     brd.raise(Signal(playerRef, BlackrockDepths.Signals.ringTrigger));
-    assert(brd.host.done("summon 10096"));
+    assert(brd.host.did("summon 10096"));
     brd.run(12_000);
-    assert(brd.host.done("door 161523 closed") && brd.host.done("door 161525 open"));
+    assert(brd.host.did("door 161523 closed") && brd.host.did("door 161525 open"));
     brd.run(20_000);
     assert(brd.host.times("summon 8925") == 8, "two waves of four worms");
     foreach (spawn; 2 .. 10)
         brd.raise(CreatureDied(creatureRef(worm, 1000 + spawn)));
     brd.run(11_000);
-    assert(brd.host.done("door 161522 open") && brd.host.done("summon 9027"));
+    assert(brd.host.did("door 161522 open") && brd.host.did("summon 9027"));
     brd.raise(CreatureDied(creatureRef(gorosh, 1010)));
     brd.run(6000);
-    assert(brd.host.done("door 161524 open") && brd.host.done("door 161523 open"));
+    assert(brd.host.did("door 161524 open") && brd.host.did("door 161523 open"));
     assert(brd.state!BlackrockDepths.ring == Fight.done);
 
     // The Tomb of the Seven: one dwarf after another; Doomrel's death opens the way.
@@ -1992,25 +1992,25 @@ unittest
         brd.raise(CreatureLoaded(creatureRef(dwarf)));
     brd.raise(ObjectLoaded(objectRef(tombExit)));
     brd.raise(Signal(creatureRef(doomrel), BlackrockDepths.Signals.tombChallenge));
-    assert(brd.host.done("faction 9035 754") && brd.host.done("attack 9035"));
+    assert(brd.host.did("faction 9035 754") && brd.host.did("attack 9035"));
     brd.raise(CreatureDied(creatureRef(angerrel)));
-    assert(brd.host.done("faction 9038 754"));
+    assert(brd.host.did("faction 9038 754"));
     brd.run(30_000);
-    assert(brd.host.done("faction 9040 754"), "the next comes in half a minute anyway");
+    assert(brd.host.did("faction 9040 754"), "the next comes in half a minute anyway");
     brd.raise(CreatureDied(creatureRef(doomrel)));
-    assert(brd.host.done("door 170577 open") && brd.host.done("spawn objects 169243"));
+    assert(brd.host.did("door 170577 open") && brd.host.did("spawn objects 169243"));
 
     // The Lyceum's braziers, and Magmus.
     brd.raise(ObjectLoaded(objectRef(golemRoomN)));
     brd.raise(ObjectLoaded(objectRef(throneRoom)));
     brd.raise(Signal(objectRef(1), BlackrockDepths.Signals.brazier));
-    assert(!brd.host.done("door 170573 open"));
+    assert(!brd.host.did("door 170573 open"));
     brd.raise(Signal(objectRef(2), BlackrockDepths.Signals.brazier));
-    assert(brd.host.done("door 170573 open"));
+    assert(brd.host.did("door 170573 open"));
     brd.raise(CreatureEngaged(creatureRef(magmus), playerRef));
-    assert(brd.host.done("door 170573 closed"));
+    assert(brd.host.did("door 170573 closed"));
     brd.raise(CreatureDied(creatureRef(magmus)));
-    assert(brd.host.done("door 170575 open"));
+    assert(brd.host.did("door 170575 open"));
 
     // Three broken kegs: Hurley.
     foreach (_; 0 .. 3)
@@ -2026,7 +2026,7 @@ unittest
         rock.raise(QuestRewarded(playerRef, Rocknot.questAle));
         rock.run(1500);
     }
-    assert(rock.host.done("say -1230036") && rock.host.done("move 0"));
+    assert(rock.host.did("say -1230036") && rock.host.did("move 0"));
     foreach (point; 0 .. 9)
     {
         rock.host.walking = false;
@@ -2034,9 +2034,9 @@ unittest
         rock.run(250);
     }
     rock.run(8000);
-    assert(rock.host.done("cast 14872") && rock.host.done("say -1230046")
-        && rock.host.done("dungeon blackrockdepths.blackrock_depths.rocknot_done 0"));
-    assert(!rock.host.done("move 9"), "home again, he stays");
+    assert(rock.host.did("cast 14872") && rock.host.did("say -1230046")
+        && rock.host.did("dungeon blackrockdepths.blackrock_depths.rocknot_done 0"));
+    assert(!rock.host.did("move 9"), "home again, he stays");
 }
 
 unittest
@@ -2048,7 +2048,7 @@ unittest
     foreach (i; 0 .. 58)
         windsor.host.path ~= Waypoint(Location(i, 0, 0));
     windsor.raise(QuestAccepted(playerRef, MarshalWindsor.quest));
-    assert(windsor.host.done("faction 231"));
+    assert(windsor.host.did("faction 231"));
     void walk(uint to)
     {
         foreach (point; windsor.state!MarshalWindsor.escort.point .. to)
@@ -2059,30 +2059,30 @@ unittest
         }
     }
     walk(7);
-    assert(windsor.host.done("say -1230015") && !windsor.host.done("move 7"), "he waits at Dughal's cell");
+    assert(windsor.host.did("say -1230015") && !windsor.host.did("move 7"), "he waits at Dughal's cell");
     windsor.raise(Signal(EntityRef.init, MarshalWindsor.Signals.prisonerDone, MarshalWindsor.Cell.shill));
     windsor.run(250);
-    assert(!windsor.host.done("move 7"), "another cell's: he waits on");
+    assert(!windsor.host.did("move 7"), "another cell's: he waits on");
     int dealt = MarshalWindsor.Cell.shill | MarshalWindsor.Cell.dughal;
     windsor.raise(Signal(EntityRef.init, MarshalWindsor.Signals.prisonerDone, dealt));
     windsor.run(250);
-    assert(windsor.host.done("move 7"));
+    assert(windsor.host.did("move 7"));
     walk(30);
-    assert(windsor.host.done("become 9682")
-        && windsor.host.done("dungeon blackrockdepths.blackrock_depths.jail_supply_door 0"));
+    assert(windsor.host.did("become 9682")
+        && windsor.host.did("dungeon blackrockdepths.blackrock_depths.jail_supply_door 0"));
     dealt |= MarshalWindsor.Cell.jaz;
     windsor.raise(Signal(EntityRef.init, MarshalWindsor.Signals.prisonerDone, dealt));
     windsor.run(250);
-    assert(!windsor.host.done("move 30"), "Jaz and Ograbisi both");
+    assert(!windsor.host.did("move 30"), "Jaz and Ograbisi both");
     dealt |= MarshalWindsor.Cell.ograbisi;
     windsor.raise(Signal(EntityRef.init, MarshalWindsor.Signals.prisonerDone, dealt));
     windsor.run(250);
-    assert(windsor.host.done("move 30"));
+    assert(windsor.host.did("move 30"));
     // Left alone, he is Marshal Windsor in his cell again.
     windsor.host.distance = 200;
     windsor.run(3000);
-    assert(windsor.host.done("quest failed 4322") && windsor.host.done("become 9023")
-        && windsor.host.done("faction 0"));
+    assert(windsor.host.did("fail 4322") && windsor.host.did("become 9023")
+        && windsor.host.did("faction 0"));
 }
 
 unittest
@@ -2091,28 +2091,28 @@ unittest
 
     alias self = dmangos.content.blackrockdepths;
     auto her = runCreature!self("npc_mistress_nagmara", nagmara);
-    her.host.nearby = creatureRef(rocknot);
+    her.host.nearby[rocknot] = creatureRef(rocknot);
     her.host.progress = QuestProgress.complete;
     her.raise(GossipHello(playerRef));
-    assert(!her.host.done("gossip 1") && !her.host.done("move 1"));
+    assert(!her.host.did("gossip 2729 1") && !her.host.did("move 1"));
     her.host.progress = QuestProgress.rewarded;
     her.raise(QuestRewarded(playerRef, MistressNagmara.quest));
-    assert(!her.host.done("move 1"), "the turn-in only unlocks the gossip option");
+    assert(!her.host.did("move 1"), "the turn-in only unlocks the gossip option");
     her.raise(GossipHello(playerRef));
-    assert(her.host.done("gossip 1"));
+    assert(her.host.did("gossip 2729 1"));
     her.raise(GossipSelect(playerRef, 0, 0, MistressNagmara.begin));
     her.raise(GossipSelect(playerRef, 0, 0, MistressNagmara.begin));
     assert(her.host.times("move 1") == 1, "the gossip starts the scene once");
     her.raise(MovementDone(1));
     her.run(10_000);
-    assert(her.host.done("cast 14928") && her.host.done("signal blackrockdepths.rocknot.love 0")
-        && her.host.done("follow"));
+    assert(her.host.did("cast 14928") && her.host.did("signal 9503 blackrockdepths.rocknot.love 0")
+        && her.host.did("follow"));
 
     auto him = runCreature!self("npc_rocknot", rocknot);
     foreach (i; 0 .. 34)
         him.host.path ~= Waypoint(Location(i, 0, 0));
     him.raise(Signal(creatureRef(nagmara), Rocknot.Signals.love));
-    assert(him.host.done("move 9"), "off on his second walk");
+    assert(him.host.did("move 9"), "off on his second walk");
 }
 
 /// The Banner of Provocation planted at the Theldren Trigger: Theldren and four gladiators come instead of the
@@ -2124,7 +2124,7 @@ unittest
     alias self = dmangos.content.blackrockdepths;
     auto trigger = runCreature!self("npc_theldren_trigger", 16_079);
     trigger.raise(SpellHit(playerRef, TheldrenTrigger.summonThelrin));
-    assert(trigger.host.done("dungeon blackrockdepths.blackrock_depths.theldren_banner 0"));
+    assert(trigger.host.did("dungeon blackrockdepths.blackrock_depths.theldren_banner 0"));
 
     auto brd = runInstance!self("instance_blackrock_depths");
     brd.raise(Signal(creatureRef(16_079), BlackrockDepths.Signals.theldrenBanner));
@@ -2133,7 +2133,7 @@ unittest
     foreach (spawn; 2 .. 10)
         brd.raise(CreatureDied(creatureRef(worm, 1000 + spawn)));
     brd.run(11_000);
-    assert(brd.host.done("summon 16059") && !brd.host.done("summon 9027"));
+    assert(brd.host.did("summon 16059") && !brd.host.did("summon 9027"));
     size_t gladiatorsCame;
     foreach (g; BlackrockDepths.gladiators)
         gladiatorsCame += brd.host.times(imported!"std.format".format("summon %s", g));
@@ -2142,5 +2142,5 @@ unittest
     foreach (i, g; BlackrockDepths.gladiators[4 .. 8]) // the fake's dice: always the last four
         brd.raise(CreatureDied(creatureRef(g, cast(uint)(1011 + i))));
     brd.run(6000);
-    assert(brd.host.done("credit 16166") && brd.state!BlackrockDepths.ring == Fight.done);
+    assert(brd.host.did("credit 16166") && brd.state!BlackrockDepths.ring == Fight.done);
 }

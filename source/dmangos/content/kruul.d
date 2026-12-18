@@ -151,14 +151,14 @@ unittest
 
     auto k = Driven!(dmangos.content.kruul).make("boss_highlord_kruul");
     k.raise(Spawned());
-    assert(k.host.did("summon 19214") && k.host.did("follow of 19214") && k.host.did("cast 33536"), "his hands");
+    assert(k.host.did("summon 19214") && k.host.did("follow 19214") && k.host.did("cast 33536"), "his hands");
     k.host.fighting = true;
     k.raise(EnteredCombat(k.host.player));
     assert(k.host.did("cast 21053"), "Capture Soul");
-    k.tick(40_000);
+    k.run(40_000);
     foreach (spell; [20_691, 21_341, 26_554, 21_066])
         assert(k.host.did("cast " ~ spell.to!string), spell.to!string);
     assert(!k.host.did("cast 21340"), "not berserk yet");
-    k.tick(51_000);
+    k.run(51_000);
     assert(k.host.did("cast 21340") && k.host.did("say -1000002"), "berserk");
 }

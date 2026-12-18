@@ -501,68 +501,68 @@ struct FeeroIronhand
 
 unittest
 {
-    import dmangos.content.kalimdortesting;
+    import dmangos.content.testing;
     alias self = dmangos.content.ashenvale;
 
     // Muglash: the brazier waits for the player; lit, the waves, Vorsha, and the quest.
     auto m = Driven!self("npc_muglash", 12_717, 30);
-    m.host.objects[Muglash.nagaBrazier] = EntityRef(0xF110_0000_0000_0001);
+    m.host.nearby[Muglash.nagaBrazier] = EntityRef(0xF110_0000_0000_0001);
     m.raise(QuestAccepted(hero, Muglash.questVorsha));
-    assert(m.host.has("faction 33"));
+    assert(m.host.did("faction 33"));
     m.walkTo(24);
     m.run(5000);
-    assert(m.host.has("text 8556") && m.host.has("usable") && m.host.has("cast 20861"));
-    assert(!m.host.has("move 25"), "he waits at the brazier");
+    assert(m.host.did("text 8556") && m.host.did("usable") && m.host.did("cast 20861"));
+    assert(!m.host.did("move 25"), "he waits at the brazier");
     m.raise(Signal(EntityRef(0xF110_0000_0000_0001), Muglash.signalBrazierLit));
     m.run(2100);
-    assert(m.host.has("text 8410") && m.host.summons == 3 && m.host.has("move 25"));
+    assert(m.host.did("text 8410") && m.host.summons == 3 && m.host.did("move 25"));
     m.walkTo(25);
     foreach (c; m.host.summoned[0 .. 3])
         m.raise(SummonedDied(c, hero));
     assert(m.host.summons == 6, "the second wave");
     m.run(5000);
-    assert(m.host.has("text 8413"));
+    assert(m.host.did("text 8413"));
     foreach (c; m.host.summoned[3 .. 6])
         m.raise(SummonedDied(c, hero));
     m.run(100);
-    assert(m.host.has("summon 12940") && m.host.has("move 26"));
+    assert(m.host.did("summon 12940") && m.host.did("move 26"));
     m.walkTo(26);
     m.raise(SummonedDied(m.host.summoned[6], hero));
     m.run(20_000);
-    assert(m.host.has("event 6641") && m.host.has("text 8565"));
+    assert(m.host.did("group event 6641") && m.host.did("text 8565"));
     m.run(6000);
-    assert(m.host.has("despawn") && !m.host.has("fail 6641"));
+    assert(m.host.did("despawn") && !m.host.did("fail 6641"));
 
     // Nobody lights the brazier: he gives up.
     auto late = Driven!self("npc_muglash", 12_717, 30);
     late.raise(QuestAccepted(hero, Muglash.questVorsha));
     late.walkTo(24);
     late.run(305_000);
-    assert(late.host.has("text 8409") && late.host.has("fail 6641"));
+    assert(late.host.did("text 8409") && late.host.did("fail 6641"));
 
     // The brazier tells him.
-    auto brazier = new RecordingObject(Muglash.nagaBrazier);
+    auto brazier = new TestObject(Muglash.nagaBrazier);
     brazier.nearby[12_717] = creatureRef(12_717);
     assert(!use!self("go_naga_brazier", brazier), "it is used as usual too");
-    assert(brazier.has("signal 12717 1") && brazier.has("flags+ 16"));
+    assert(brazier.did("signal 12717 1") && brazier.did("flags+ 16"));
 
     // Feero: the assassins' end said when the last of them falls.
     auto f = Driven!self("npc_feero_ironhand", 4484, 33);
     f.raise(QuestAccepted(hero, FeeroIronhand.questSuppliesToAuberdine));
     f.walkTo(14);
-    assert(f.host.summons == 4 && f.host.has("say -1000772"));
+    assert(f.host.summons == 4 && f.host.did("say -1000772"));
     foreach (i, c; f.host.summoned)
     {
-        assert(!f.host.has("say -1000773"));
+        assert(!f.host.did("say -1000773"));
         f.raise(SummonedDied(c, hero));
     }
-    assert(f.host.has("say -1000773"));
+    assert(f.host.did("say -1000773"));
     f.walkTo(30);
-    assert(f.host.has("event 976"));
+    assert(f.host.did("group event 976"));
 
     // Ruul: ambushed at 14 and 31, freed at 32.
     auto r = Driven!self("npc_ruul_snowhoof", 12_818, 36);
     r.raise(QuestAccepted(hero, RuulSnowhoof.questFreedomToRuul));
     r.walkTo(35);
-    assert(r.host.summons == 6 && r.host.has("event 6482") && r.host.has("say -1010022") && r.host.has("despawn"));
+    assert(r.host.summons == 6 && r.host.did("group event 6482") && r.host.did("say -1010022") && r.host.did("despawn"));
 }

@@ -511,16 +511,16 @@ unittest
         scholo.raise(ObjectLoaded(objectRef(gate)));
     scholo.raise(ObjectLoaded(objectRef(gateKirtonos)));
     scholo.raise(CreatureEngaged(creatureRef(kirtonos), playerRef));
-    assert(scholo.host.done("door 175570 closed"));
+    assert(scholo.host.did("door 175570 closed"));
     scholo.raise(CreatureDied(creatureRef(kirtonos)));
-    assert(scholo.host.done("door 175570 open"));
+    assert(scholo.host.did("door 175570 open"));
     scholo.raise(CreatureEngaged(creatureRef(malicia), playerRef));
-    assert(scholo.host.done("door 177375 closed"));
+    assert(scholo.host.did("door 177375 closed"));
     foreach (master; Scholomance.roomMasters[0 .. 5])
         scholo.raise(CreatureDied(creatureRef(master)));
-    assert(!scholo.host.done("summon 1853"));
+    assert(!scholo.host.did("summon 1853"));
     scholo.raise(CreatureDied(creatureRef(illucia)));
-    assert(scholo.host.done("summon 1853") && scholo.host.done("say 1853 -1289000"), "Gandling comes");
+    assert(scholo.host.did("summon 1853") && scholo.host.did("say 1853 -1289000"), "Gandling comes");
     scholo.raise(CreatureDied(creatureRef(rattlegore)));
     assert(scholo.host.times("summon 11551") == 1);
 

@@ -389,35 +389,35 @@ struct MagramiSpectre
 
 unittest
 {
-    import dmangos.content.kalimdortesting;
+    import dmangos.content.testing;
     alias self = dmangos.content.desolace;
 
     // A kodo tamed, led to Smeed, talked to: the credit, and it goes.
     auto k = Driven!self("npc_aged_dying_ancient_kodo", 4700);
     k.raise(SpellHit(hero, AgedDyingAncientKodo.spellKombobulator));
-    assert(k.host.has("entry 11627") && k.host.has("follow"));
+    assert(k.host.did("become 11627") && k.host.did("follow"));
     k.raise(GossipHello(hero));
-    assert(!k.host.has("credit 11627"), "not before Smeed's");
+    assert(!k.host.did("credit 11627"), "not before Smeed's");
     k.host.nearby[AgedDyingAncientKodo.smeed] = creatureRef(AgedDyingAncientKodo.smeed);
     k.run(1000);
-    assert(k.host.has("npcflags 1") && k.host.has("unfollow"));
+    assert(k.host.did("npc flags 1") && k.host.did("unfollow"));
     k.raise(GossipHello(hero));
-    assert(k.host.has("credit 11627"));
+    assert(k.host.did("credit 11627"));
     k.run(10_000);
-    assert(k.host.has("despawn"));
+    assert(k.host.did("despawn"));
 
     // Melizza: out of the cage, ambushed, free at twelve; the tale at nineteen.
     auto m = Driven!self("npc_melizza_brimbuzzle", 12_277, 24);
-    m.host.objects[MelizzaBrimbuzzle.cage] = EntityRef(0xF110_0000_0000_0002);
+    m.host.nearby[MelizzaBrimbuzzle.cage] = EntityRef(0xF110_0000_0000_0002);
     m.raise(QuestAccepted(hero, MelizzaBrimbuzzle.questGetMeOut));
     m.walkTo(11);
-    assert(m.host.summons == 10 && m.host.has("faction 113"));
+    assert(m.host.summons == 10 && m.host.did("faction 113"));
     m.run(1000);
-    assert(m.host.has("event 6132") && m.host.has("faction 0"));
+    assert(m.host.did("group event 6132") && m.host.did("faction 0"));
     m.run(100);
     m.walkTo(18);
     m.run(15_200);
-    assert(m.host.has("say -1000788") && m.host.has("move 19"));
+    assert(m.host.did("say -1000788") && m.host.did("move 19"));
 
     // The caravan: Cork leads it on Rigger's quest; at the road's end the event, and its round again.
     auto cork = Driven!self("npc_cork_gizelton", CorkGizelton.northRoad, 3);
@@ -426,7 +426,7 @@ unittest
     cork.host.quests[CorkGizelton.questCaravan] = QuestProgress.incomplete;
     cork.raise(Signal(creatureRef(CorkGizelton.rigger), caravanQuestTaken));
     cork.walkTo(2);
-    assert(cork.host.has("event 5943") && cork.host.has("table path 19019 from 100") && !cork.busy);
+    assert(cork.host.did("group event 5943") && cork.host.did("table path 19019 from 100") && !cork.busy);
 
     // Rigger dead on the road: once Cork is out of his fight, both quests fail and the caravan goes.
     auto lost = Driven!self("npc_cork_gizelton", CorkGizelton.northRoad, 3);
@@ -434,5 +434,5 @@ unittest
     lost.raise(QuestAccepted(hero, CorkGizelton.questBodyguard));
     lost.host.dead[creatureRef(CorkGizelton.rigger)] = true;
     lost.run(2100);
-    assert(lost.host.has("group fail 5821") && lost.host.has("despawn 11626") && lost.host.has("despawn"));
+    assert(lost.host.did("group fail 5821") && lost.host.did("despawn 11626") && lost.host.did("despawn"));
 }

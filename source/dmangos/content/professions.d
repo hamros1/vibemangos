@@ -372,7 +372,7 @@ private bool forget(ref CreatureContext me, EntityRef player, uint spell, uint c
 
 unittest
 {
-    import dmangos.content.kalimdortesting;
+    import dmangos.content.testing;
 
     alias self = dmangos.content.professions;
 
@@ -388,27 +388,27 @@ unittest
     assert(myolor.raise(GossipHello(hero)));
     assert(myolor.host.menu.length == 2 && myolor.host.menu[0].action == ProfessionBlacksmith.Action.chooseArmor);
     myolor.raise(GossipSelect(hero, 0, 0, ProfessionBlacksmith.Action.chooseArmor));
-    assert(myolor.host.has("cast as hero 17451") && myolor.host.has("text 6487") && myolor.host.has("close"));
-    assert(!myolor.host.has("cast as hero 9790"));
+    assert(myolor.host.did("cast hero 17451") && myolor.host.did("text 6487") && myolor.host.did("close gossip"));
+    assert(!myolor.host.did("cast hero 9790"));
     myolor.host.standings[ProfessionBlacksmith.factionArmor] = Standing.friendly;
     myolor.raise(GossipHello(hero));
     assert(myolor.host.menu.length == 0, "a referral alone does not qualify for relearning");
     myolor.raise(GossipSelect(hero, 0, 0, ProfessionBlacksmith.Action.chooseWeapon));
     myolor.raise(GossipSelect(hero, 0, 0, ProfessionBlacksmith.Action.learnArmor));
-    assert(!myolor.host.has("cast as hero 17452") && !myolor.host.has("cast as hero 9790"));
+    assert(!myolor.host.did("cast hero 17452") && !myolor.host.did("cast hero 9790"));
     myolor.host.quests[5283] = QuestProgress.rewarded;
     myolor.raise(GossipHello(hero));
     assert(myolor.host.menu.length == 1 && myolor.host.menu[0].action == ProfessionBlacksmith.Action.learnArmor);
     myolor.raise(GossipSelect(hero, 0, 0, ProfessionBlacksmith.Action.learnArmor));
-    assert(myolor.host.has("cast as hero 9790"));
+    assert(myolor.host.did("cast hero 9790"));
 
     auto krathok = Driven!self("npc_prof_blacksmith", ProfessionBlacksmith.omni2);
     krathok.host.skills[164] = 200;
     krathok.raise(GossipHello(hero));
     assert(krathok.host.menu.length == 2 && krathok.host.menu[1].action == ProfessionBlacksmith.Action.chooseWeapon);
     krathok.raise(GossipSelect(hero, 0, 1, ProfessionBlacksmith.Action.chooseWeapon));
-    assert(krathok.host.has("cast as hero 17452") && krathok.host.has("text 6490")
-        && !krathok.host.has("cast as hero 9789"));
+    assert(krathok.host.did("cast hero 17452") && krathok.host.did("text 6490")
+        && !krathok.host.did("cast hero 9789"));
 
     // Lilith: the hammer, asked twice; then forgotten, for its price.
     auto lilith = Driven!self("npc_prof_blacksmith", ProfessionBlacksmith.hammer);
@@ -419,14 +419,14 @@ unittest
     lilith.raise(GossipSelect(hero, 0, 0, ProfessionBlacksmith.Action.askLearnHammer));
     assert(lilith.host.menu[0].action == ProfessionBlacksmith.Action.learnHammer);
     lilith.raise(GossipSelect(hero, 0, 0, ProfessionBlacksmith.Action.learnHammer));
-    assert(lilith.host.has("cast as hero 17044"));
+    assert(lilith.host.did("cast hero 17044"));
     lilith.host.spells[ProfessionBlacksmith.spellHammer] = true;
     lilith.host.money = 100_000;
     lilith.raise(GossipSelect(hero, 0, 0, ProfessionBlacksmith.Action.unlearnHammer));
-    assert(!lilith.host.has("unlearn 17040"), "too poor");
+    assert(!lilith.host.did("unlearn 17040"), "too poor");
     lilith.host.money = 600_000;
     lilith.raise(GossipSelect(hero, 0, 0, ProfessionBlacksmith.Action.unlearnHammer));
-    assert(lilith.host.has("pay 500000") && lilith.host.has("unlearn 17040"));
+    assert(lilith.host.did("pay 500000") && lilith.host.did("unlearn 17040"));
 
     // A weaponsmith forgetting the art forgets its mastery too.
     auto ironus = Driven!self("npc_prof_blacksmith", ProfessionBlacksmith.weapon1);
@@ -437,9 +437,9 @@ unittest
     ironus.raise(GossipHello(hero));
     assert(ironus.host.menu.length == 2);
     ironus.raise(GossipSelect(hero, 0, 1, ProfessionBlacksmith.Action.train));
-    assert(ironus.host.has("trainer"));
+    assert(ironus.host.did("trainer"));
     ironus.raise(GossipSelect(hero, 0, 0, ProfessionBlacksmith.Action.unlearnWeapon));
-    assert(ironus.host.has("unlearn 9787") && ironus.host.has("unlearn 17039"));
+    assert(ironus.host.did("unlearn 9787") && ironus.host.did("unlearn 17039"));
 
     // Peter Galen: Dragonscale for one who did a school's quest; not forgotten while worn.
     auto peter = Driven!self("npc_prof_leather", ProfessionLeather.dragon1);
@@ -450,13 +450,13 @@ unittest
     peter.raise(GossipHello(hero));
     assert(peter.host.menu.length == 1 && peter.host.menu[0].action == ProfessionLeather.Action.learn);
     peter.raise(GossipSelect(hero, 0, 0, ProfessionLeather.Action.learn));
-    assert(peter.host.has("cast as hero 10657"));
+    assert(peter.host.did("cast hero 10657"));
     peter.host.spells[ProfessionLeather.spellDragon] = true;
     peter.host.money = 1_000_000;
     peter.host.wearing = true;
     peter.raise(GossipSelect(hero, 0, 0, ProfessionLeather.Action.unlearn));
-    assert(!peter.host.has("unlearn 10656"));
+    assert(!peter.host.did("unlearn 10656"));
     peter.host.wearing = false;
     peter.raise(GossipSelect(hero, 0, 0, ProfessionLeather.Action.unlearn));
-    assert(peter.host.has("unlearn 10656") && peter.host.money == 500_000);
+    assert(peter.host.did("unlearn 10656") && peter.host.money == 500_000);
 }

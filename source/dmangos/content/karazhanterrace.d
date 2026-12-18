@@ -426,19 +426,19 @@ unittest
     auto image = runCreature!self("npc_image_of_medivh", medivhImage);
     image.raise(Spawned());
     image.raise(Signal(playerRef, journalRead));
-    assert(image.host.done("summon 17652"), "Arcanagos called");
+    assert(image.host.did("summon 17652"), "Arcanagos called");
     image.run(1000);
-    assert(image.host.done("move 17652 1"), "and sent to him");
+    assert(image.host.did("move 17652 1"), "and sent to him");
     const dragon = image.state!ImageOfMedivh.dragon;
     image.raise(SummonedArrived(dragon, 1));
     image.run(47_000);
     foreach (line; ["say -1532116", "say -1532118", "say -1532120", "cast 30967"])
-        assert(image.host.done(line), line);
+        assert(image.host.did(line), line);
     image.run(6000);
-    assert(image.host.done("cast 30973"), "no reflection: his Mana Shield all the same");
+    assert(image.host.did("cast 30973"), "no reflection: his Mana Shield all the same");
     image.run(9000);
-    assert(image.host.done("say -1532122") && image.host.done("cast 30972") && image.host.done("cast 30977"));
-    assert(image.host.done("move 17652 2"), "the dragon flees");
+    assert(image.host.did("say -1532122") && image.host.did("cast 30972") && image.host.did("cast 30977"));
+    assert(image.host.did("move 17652 2"), "the dragon flees");
     image.raise(SummonedArrived(dragon, 2));
-    assert(image.host.done("quest event 9645") && image.host.done("move 3"), "he goes, the quest done");
+    assert(image.host.did("group event 9645") && image.host.did("move 3"), "he goes, the quest done");
 }

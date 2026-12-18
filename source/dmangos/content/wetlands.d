@@ -185,7 +185,7 @@ unittest
     auto mikhail = Driven!zone.make("npc_mikhail");
     mikhail.host.nearby[4962] = creatureRef(4962);
     mikhail.raise(QuestAccepted(mikhail.host.player, 1249));
-    assert(mikhail.host.did("cast 1785") && mikhail.host.did("signal 4962 1"));
+    assert(mikhail.host.did("cast 1785") && mikhail.host.did("signal 4962 1 7"));
 
     auto slim = Driven!zone.make("npc_tapoke_slim_jahn");
     slim.host.pathLength = 7;
@@ -198,15 +198,15 @@ unittest
     slim.raise(Reset());
     assert(!slim.host.did("flags on 256"), "unbeaten, he can be attacked again");
     slim.raise(Damaged(slim.host.player, 100, 30, 15));
-    assert(slim.host.did("say of 4971 -1000979") && slim.host.did("evade") && slim.host.faction == 0);
+    assert(slim.host.did("say 4971 -1000979") && slim.host.did("evade") && slim.host.faction == 0);
     slim.raise(Reset());
-    slim.tick(12_000);
+    slim.run(12_000);
     assert(slim.host.did("say -1000978") && slim.host.did("say -1000980") && slim.host.did("group event 1249"));
     assert(!slim.host.did("fail 1249"));
 
-    import dmangos.content.kalimdortesting : DrivenObject;
+    import dmangos.content.testing : DrivenObject;
     auto fossil = DrivenObject!zone("go_flagongut_fossil", 9630);
     fossil.host.nearby[1077] = creatureRef(1077);
     fossil.raise(Looted(fossil.host.self_));
-    assert(fossil.host.has("emote 1077"));
+    assert(fossil.host.did("emote 1077"));
 }

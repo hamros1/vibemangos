@@ -439,11 +439,11 @@ unittest
 
     auto m = Driven!(dmangos.content.scourgeinvasion).make("npc_pallid_horror");
     m.raise(Spawned());
-    assert(m.host.did("cast 28313") && m.host.did("summon 16383") && m.host.did("cast as 16383 28234"), "its ring");
+    assert(m.host.did("cast 28313") && m.host.did("summon 16383") && m.host.did("cast 16383 28234"), "its ring");
     m.host.fighting = true;
     m.raise(EnteredCombat(m.host.player));
-    m.tick(5000);
+    m.run(5000);
     assert(m.host.did("zone yell 1 12325"), "a cry to the city");
     m.raise(Died());
-    assert(m.host.did("cast 28699") && m.host.did("despawn other 16383"), "its crystal; its Flameshockers gone");
+    assert(m.host.did("cast 28699") && m.host.did("despawn 16383"), "its crystal; its Flameshockers gone");
 }

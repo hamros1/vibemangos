@@ -494,38 +494,38 @@ unittest
     auto copy = runInstance!self("instance_dark_portal");
     copy.raise(CreatureLoaded(creatureRef(medivh)));
     copy.raise(Signal(playerRef, atMedivh));
-    assert(copy.host.done("say 15608 -1269020") && copy.host.done("cast 15608 31556"), "Medivh begins");
-    assert(copy.host.done("world state 2541 1") && copy.host.done("world state 2540 100")
-        && copy.host.done("world state 2784 0"));
+    assert(copy.host.did("say 15608 -1269020") && copy.host.did("cast 15608 31556"), "Medivh begins");
+    assert(copy.host.did("world state 2541 1") && copy.host.did("world state 2540 100")
+        && copy.host.did("world state 2784 0"));
 
     // Everything stands at the origin, beside Medivh, and fights nobody: what comes corrupts at once.
     copy.host.fought = EntityRef.init;
     copy.run(3000);
-    assert(copy.host.done("world state 2784 1") && copy.host.done("summon 17838") && copy.host.done("summon 17839"),
+    assert(copy.host.did("world state 2784 1") && copy.host.did("summon 17838") && copy.host.did("summon 17839"),
         "the first rift, with a Rift Lord");
     copy.run(15_000);
-    assert(copy.host.times("summon 17835") == 1 && copy.host.done("cast 17835 31326"), "an assassin, corrupting");
+    assert(copy.host.times("summon 17835") == 1 && copy.host.did("cast 17835 31326"), "an assassin, corrupting");
     copy.run(3000);
-    assert(copy.host.done("world state 2540 99"), "a point of shield in 3 seconds");
+    assert(copy.host.did("world state 2540 99"), "a point of shield in 3 seconds");
 
     copy.raise(CreatureDied(creatureRef(17_839, 1002)));
-    assert(copy.host.done("despawn 17838"));
+    assert(copy.host.did("despawn 17838"));
     copy.run(3000);
-    assert(copy.host.done("world state 2784 2"), "the keeper dead: the next rift in 3 seconds");
+    assert(copy.host.did("world state 2784 2"), "the keeper dead: the next rift in 3 seconds");
 
     copy.raise(CreatureDied(creatureRef(medivh)));
-    assert(copy.host.done("world state 2541 0") && copy.state!BlackMorass.portal == EncounterState.failed);
+    assert(copy.host.did("world state 2541 0") && copy.state!BlackMorass.portal == EncounterState.failed);
 
     auto won = runInstance!self("instance_dark_portal");
     won.raise(CreatureLoaded(creatureRef(medivh)));
     won.raise(Signal(playerRef, atMedivh));
     won.raise(CreatureDied(creatureRef(aeonus, 1050)));
-    assert(won.state!BlackMorass.portal == EncounterState.done && won.host.done("world state 2541 0"));
-    assert(won.host.done("signal 15608 blackmorass.credit 0"), "the quests");
+    assert(won.state!BlackMorass.portal == EncounterState.done && won.host.did("world state 2541 0"));
+    assert(won.host.did("signal 15608 blackmorass.credit 0"), "the quests");
     won.run(10_000);
-    assert(won.host.done("say 15608 -1269026"));
+    assert(won.host.did("say 15608 -1269026"));
     won.run(17_000);
-    assert(won.host.done("signal 15608 blackmorass.quest_giver 0"), "and he gives The Master's Touch");
+    assert(won.host.did("signal 15608 blackmorass.quest_giver 0"), "and he gives The Master's Touch");
 
     auto boss = runCreature!self("boss_aeonus", aeonus);
     boss.raise(Spawned());
@@ -534,5 +534,5 @@ unittest
     boss.raise(CreatureCastFinished(37_605));
     boss.raise(Died());
     foreach (line; ["cast 8876", "text 16828", "text 16831", "text 1191", "text 16830"])
-        assert(boss.host.done(line), line);
+        assert(boss.host.did(line), line);
 }

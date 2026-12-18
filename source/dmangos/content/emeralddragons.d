@@ -392,7 +392,7 @@ struct Ysondre
 
 unittest
 {
-    import dmangos.content.kalimdortesting;
+    import dmangos.content.testing;
 
     alias self = dmangos.content.emeralddragons;
 
@@ -405,26 +405,26 @@ unittest
     // Emeriss: the fight's spells, Corruption at 75, the mark and the mushroom on a dead player.
     auto emeriss = Driven!self("boss_emeriss", npcEmeriss);
     emeriss.raise(Reset());
-    assert(emeriss.host.has("cast 24958"));
+    assert(emeriss.host.did("cast 24958"));
     emeriss.host.fighting = true;
     emeriss.raise(EnteredCombat(hero));
-    assert(emeriss.host.has("cast 25041") && emeriss.host.has("say -1000401"));
+    assert(emeriss.host.did("cast 25041") && emeriss.host.did("say -1000401"));
     emeriss.run(31_000);
-    assert(emeriss.host.has("cast 24813") && emeriss.host.has("cast 24818") && emeriss.host.has("cast 15847"));
+    assert(emeriss.host.did("cast 24813") && emeriss.host.did("cast 24818") && emeriss.host.did("cast 15847"));
     emeriss.raise(Damaged(hero, 1000, 80, 70));
-    assert(emeriss.host.has("cast 24910") && emeriss.host.has("say -1000402"));
+    assert(emeriss.host.did("cast 24910") && emeriss.host.did("say -1000402"));
     emeriss.raise(KilledUnit(hero));
-    assert(emeriss.host.has("cast as hero 24904") && emeriss.host.has("cast as hero 25040"));
+    assert(emeriss.host.did("cast hero 24904") && emeriss.host.did("cast hero 25040"));
 
     // Taerar: banished at 75 with three shades, back when they are dead.
     auto taerar = Driven!self("boss_taerar", npcTaerar);
     taerar.host.fighting = true;
     taerar.raise(EnteredCombat(hero));
     taerar.raise(Damaged(hero, 1000, 80, 70));
-    assert(taerar.host.has("cast 24883") && taerar.host.summons == 3 && taerar.host.has("flags+ 33554432"));
+    assert(taerar.host.did("cast 24883") && taerar.host.summons == 3 && taerar.host.did("flags on 33554432"));
     foreach (shade; taerar.host.summoned)
         taerar.raise(SummonedDied(shade, hero));
-    assert(taerar.host.has("unaura 24883") && taerar.host.has("flags- 33554432"));
+    assert(taerar.host.did("unaura 24883") && taerar.host.did("flags off 33554432"));
 
     // A Spirit Shade walks to Lethon, and heals him once there.
     auto shade = Driven!self("npc_spirit_shade", npcSpiritShade);
@@ -432,8 +432,8 @@ unittest
     shade.host.nearby[npcLethon] = creatureRef(npcLethon);
     shade.host.distance = 20;
     shade.run(3000);
-    assert(shade.host.has("move 0"));
+    assert(shade.host.did("move 0"));
     shade.host.distance = 2;
     shade.run(1000);
-    assert(shade.host.has("cast 24804") && shade.host.has("despawn"));
+    assert(shade.host.did("cast 24804") && shade.host.did("despawn"));
 }

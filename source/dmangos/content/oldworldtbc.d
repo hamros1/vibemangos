@@ -366,7 +366,7 @@ unittest
     assert(truuen.host.did("say -1000910"));
     truuen.walk(41);
     assert(truuen.host.did("summon 4472") && truuen.host.did("summon 4475") && truuen.host.did("group event 9446"));
-    assert(truuen.host.did("stand 8") && truuen.host.did("say of 17233 -1000919"));
+    assert(truuen.host.did("stand 8") && truuen.host.did("say 17233 -1000919"));
 
     // The spirit: grasped, it leads the player to the relics and gives the credit at Lurosa's.
     auto spirit = Driven!self.make("npc_clintar_dw_spirit");
@@ -378,7 +378,7 @@ unittest
     // Before the Storm: the portal spews demons, a captain comes, the defenders' leader with his two.
     auto agent = Driven!self.make("npc_agent_proudwell");
     agent.raise(Spawned());
-    agent.tick(45_000);
+    agent.run(45_000);
     size_t demons, guards;
     foreach (l; agent.host.log)
     {
@@ -386,7 +386,7 @@ unittest
         guards += l == "summon 19386";
     }
     assert(demons > 0 && agent.host.did("summon 19288") && agent.host.did("summon 19385") && guards == 2);
-    assert(agent.host.did("say of 19385 -1015080") && agent.host.did("follow of 19386"));
-    agent.tick(180_000);
-    assert(agent.host.did("despawn other 19385"));
+    assert(agent.host.did("say 19385 -1015080") && agent.host.did("follow 19386"));
+    agent.run(180_000);
+    assert(agent.host.did("despawn 19385"));
 }

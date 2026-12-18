@@ -1046,25 +1046,25 @@ unittest
     assert(ev.phase == ShartuulPhase.possessed);
     foreach (_; 0 .. 8)
         signal(ShartuulEvent.degrader, shartuulSmash);
-    assert(host.done("world state 3055 1") && host.done("world state 3054 0") && host.done("say 23063 -1015109"));
-    assert(ev.phase == ShartuulPhase.degraderBoss && host.done("cast 23116 41918"));
+    assert(host.did("world state 3055 1") && host.did("world state 3054 0") && host.did("say 23063 -1015109"));
+    assert(ev.phase == ShartuulPhase.degraderBoss && host.did("cast 23116 41918"));
     // The possession passed to the Punisher: its waves; the Shivan with the last.
     signal(ShartuulEvent.punisher, shartuulTransferred, 1);
     host.places[ShartuulEvent.punisher.guid] = Location(2720, 7118, 365);
     foreach (_; 0 .. 30)
         ev.tick(w, 10_000);
-    assert(host.done("summon 23220") && host.times("cast 23199 40069") == 12 && host.times("cast 23212 40479") == 3);
-    assert(ev.phase == ShartuulPhase.punisherBoss && host.done("say 23063 -1015114"));
+    assert(host.did("summon 23220") && host.times("cast 23199 40069") == 12 && host.times("cast 23212 40479") == 3);
+    assert(ev.phase == ShartuulPhase.punisherBoss && host.did("say 23063 -1015114"));
     // Out of the platform: all reset.
     host.places[ShartuulEvent.punisher.guid] = Location(2500, 7118, 365);
     ev.tick(w, 1000);
-    assert(ev.phase == ShartuulPhase.off && host.done("world state 3055 0"));
+    assert(ev.phase == ShartuulPhase.off && host.did("world state 3055 0"));
 
     // The Eye: sent, it turns on the Shivan five seconds on; its fall is the event's.
     auto eye = Driven!(dmangos.content.shartuul).make("npc_eye_of_shartuul");
     eye.raise(Spawned());
     eye.host.nearby[ShartuulNpc.shivan] = creatureRef(ShartuulNpc.shivan);
     eye.raise(Signal(EntityRef.init, shartuulAttack, ShartuulNpc.shivan));
-    eye.tick(5000);
+    eye.run(5000);
     assert(eye.host.did("faction 14"));
 }

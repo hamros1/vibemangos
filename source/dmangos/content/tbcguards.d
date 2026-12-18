@@ -81,8 +81,8 @@ unittest
     guard.raise(Spawned());
     guard.host.fighting = true;
     guard.raise(EnteredCombat(guard.host.player));
-    guard.tick(5000);
+    guard.run(5000);
     assert(guard.host.did("cast 36671"), "the Scryers' banishment");
-    guard.tick(8500);
-    assert(guard.host.did("cast as 0 39533") && guard.host.did("cast as 0 36643"), "exiled, sent out of the city");
+    guard.run(8500);
+    assert(guard.host.did("cast hero 39533") && guard.host.did("cast hero 36643"), "exiled, sent out of the city");
 }

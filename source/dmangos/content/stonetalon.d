@@ -51,11 +51,11 @@ struct Kaya
 
 unittest
 {
-    import dmangos.content.kalimdortesting;
+    import dmangos.content.testing;
     alias self = dmangos.content.stonetalon;
 
     auto k = Driven!self("npc_kaya", 11_856, 19);
     k.raise(QuestAccepted(hero, Kaya.questProtectKaya));
     k.walkTo(18);
-    assert(k.host.summons == 3 && k.host.has("say -1000359") && k.host.has("event 6523"));
+    assert(k.host.summons == 3 && k.host.did("say -1000359") && k.host.did("group event 6523"));
 }

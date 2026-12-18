@@ -85,7 +85,7 @@ struct ScarabGong
 
 unittest
 {
-    import dmangos.content.kalimdortesting;
+    import dmangos.content.testing;
     alias self = dmangos.content.wareffort;
 
     // Every resource has its two quests, and no quest is counted twice.
@@ -99,14 +99,14 @@ unittest
 
     auto officer = Driven!self("npc_war_effort", 15_383);
     officer.raise(QuestRewarded(hero, 8533));
-    assert(officer.host.has("war effort 8533 25"), "Copper Bars, the Horde's count");
+    assert(officer.host.did("war effort 8533 25"), "Copper Bars, the Horde's count");
     officer.raise(QuestRewarded(hero, 1));
-    assert(officer.host.did.length == 1, "another quest: nothing");
+    assert(officer.host.log.length == 1, "another quest: nothing");
 
     auto gong = DrivenObject!self("go_scarab_gong", 180_717);
     gong.raise(QuestRewarded(hero, ScarabGong.questBangAGong));
-    assert(gong.host.did.length == 0, "not the gong's time");
+    assert(gong.host.log.length == 0, "not the gong's time");
     gong.host.warEffortPhase = ScarabGong.phaseGongTime;
     gong.raise(QuestRewarded(hero, ScarabGong.questBangAGong));
-    assert(gong.host.did == ["notice 11427", "notice 11432", "gong"]);
+    assert(gong.host.log == ["notice 11427", "notice 11432", "gong"]);
 }

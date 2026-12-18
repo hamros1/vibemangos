@@ -106,6 +106,6 @@ unittest
 
     auto sentry = Driven!(dmangos.content.queldanas).make("npc_converted_sentry");
     sentry.raise(Spawned());
-    sentry.tick(2500);
+    sentry.run(2500);
     assert(sentry.host.did("say -1000189") && sentry.host.did("cast 45009") && sentry.host.did("despawn"));
 }

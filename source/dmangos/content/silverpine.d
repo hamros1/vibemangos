@@ -196,17 +196,17 @@ unittest
     erland.raise(QuestAccepted(erland.host.player, 435));
     erland.walk();
     assert(erland.host.did("group event 435")
-        && erland.host.did("say of 1950 -1000313") && erland.host.did("say -1000318"));
+        && erland.host.did("say 1950 -1000313") && erland.host.did("say -1000318"));
 
     auto f = Driven!zone.make("npc_deathstalker_faerleia");
     f.raise(QuestAccepted(f.host.player, 452));
-    f.tick(10_000);
+    f.run(10_000);
     assert(f.host.did("summon 2060"));
     f.raise(SummonedDied(creatureRef(2060)));
     assert(f.host.did("cast 3359"));
     foreach (wave, size; [2, 3, 3])
     {
-        f.tick(10_000);
+        f.run(10_000);
         foreach (i; 0 .. size)
             f.raise(SummonedDied(creatureRef(2061)));
     }
@@ -216,7 +216,7 @@ unittest
     // The player gone, the wave goes unfought: she may be asked again.
     auto left = Driven!zone.make("npc_deathstalker_faerleia");
     left.raise(QuestAccepted(left.host.player, 452));
-    left.tick(10_000);
+    left.run(10_000);
     left.raise(SummonedDied(creatureRef(2060), gone: true));
     assert(left.host.did("fail 452") && left.host.did("npc flags back"));
 }

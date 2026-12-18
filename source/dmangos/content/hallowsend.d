@@ -630,7 +630,7 @@ unittest
     assert(s.host.did("say -1015124") && s.host.did("script path 0") && s.host.did("cast 42575"), "he comes");
     s.raise(WaypointReached(0, 33));
     assert(s.host.did("script path 1"), "he circles");
-    s.tick(5000);
+    s.run(5000);
     assert(s.host.did("cast 42242") && s.host.did("script path 3"), "no fire burns: he lands");
     s.raise(WaypointReached(3, 4));
     assert(s.host.did("wander 5"), "landed");
@@ -642,7 +642,7 @@ unittest
     f.raise(Spawned());
     f.raise(SpellHit(f.host.player, 42_132, 4));
     assert(f.host.did("cast 42074") && f.host.did("cast 42176"), "lit");
-    f.tick(3000);
+    f.run(3000);
     assert(f.host.did("cast 42091"), "it grows");
     f.raise(SpellHit(f.host.player, 42_348, 16));
     assert(f.host.did("cast 42178"), "put out");

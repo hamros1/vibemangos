@@ -241,7 +241,7 @@ unittest
     oox.walk(43);
     assert(oox.host.summons == 6);
     oox.raise(Died());
-    assert(oox.host.did("despawn other 7809") && oox.host.did("fail 836"));
+    assert(oox.host.did("despawn 7809") && oox.host.did("fail 836"));
 
     auto rinji = Driven!zone.make("npc_rinji");
     rinji.host.pathLength = 24;
@@ -249,11 +249,11 @@ unittest
     rinji.raise(QuestAccepted(rinji.host.player, 2742));
     assert(rinji.host.did("use 142036") && rinji.host.did("flags off 512"));
     rinji.walk(7);
-    assert(rinji.host.did("summon 2694") && rinji.host.did("move other 2691 1"));
+    assert(rinji.host.did("summon 2694") && rinji.host.did("move 2691 1"));
     rinji.raise(SummonedArrived(creatureRef(2691), 1));
     assert(rinji.host.did("attack 2691 1"));
     rinji.walk(17);
     assert(rinji.host.did("group event 2742"));
-    rinji.tick(6000);
+    rinji.run(6000);
     assert(rinji.host.did("say -1000409"));
 }

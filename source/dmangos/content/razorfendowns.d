@@ -317,12 +317,12 @@ unittest
     const ringer = playerRef(), theGong = objectRef(gong);
     downs.raise(ObjectLoaded(theGong));
     downs.raise(EventHappened(gongEvent, ringer, theGong));
-    assert(downs.host.times("summon 7349") == 8 && downs.host.done("object flags 148917 +10 -0"));
+    assert(downs.host.times("summon 7349") == 8 && downs.host.did("object flags 148917 +10 -0"));
     downs.raise(EventHappened(gongEvent, ringer, theGong));
     assert(downs.host.times("summon 7349") == 8, "not while the wave lives");
     foreach (spawn; 1 .. 9)
         downs.raise(CreatureDied(creatureRef(tombFiend, 1000 + spawn)));
-    assert(downs.host.done("object flags 148917 +0 -10"));
+    assert(downs.host.did("object flags 148917 +0 -10"));
     downs.raise(EventHappened(gongEvent, ringer, theGong));
     assert(downs.host.times("summon 7351") == 4);
     foreach (spawn; 9 .. 13)
@@ -343,13 +343,13 @@ unittest
         bel.raise(MovementDone(point));
         bel.run(250);
     }
-    assert(!bel.host.done("move 24"), "the ritual holds him at point 24");
+    assert(!bel.host.did("move 24"), "the ritual holds him at point 24");
     bel.run(252_000);
-    assert(bel.host.done("say -1129006") && bel.host.times("summon 7329") == 7, "seven waves");
-    assert(bel.host.done("cast 12774") && bel.host.done("say -1129012") && bel.host.done("quest event 3525"));
-    assert(bel.host.done("dungeon razorfendowns.razorfen_downs.ritual_over 0") && bel.host.done("unaura 12774")
-        && bel.host.done("summon 7356"));
+    assert(bel.host.did("say -1129006") && bel.host.times("summon 7329") == 7, "seven waves");
+    assert(bel.host.did("cast 12774") && bel.host.did("say -1129012") && bel.host.did("group event 3525"));
+    assert(bel.host.did("dungeon razorfendowns.razorfen_downs.ritual_over 0") && bel.host.did("unaura 12774")
+        && bel.host.did("summon 7356"));
     bel.host.walking = false;
     bel.run(500);
-    assert(bel.host.done("move 24"), "and on he goes");
+    assert(bel.host.did("move 24"), "and on he goes");
 }
