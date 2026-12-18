@@ -455,8 +455,8 @@ private final class Walk
         const foe = c.ai.hostVictim.guid;
         const may = canAttack(c.ai.relatingOf, scene.heroUnit.relating, scene.w.context.clientData);
         auto against = foe ? cast(Creature) scene.map.findObject(foe) : null;
-        return format!" (quest giver flag %s, %.1f yards, %s, unit flags %x, %s, fights %s; may attack the character: %s, its faction %s)"(
-            (c.npcValues.npcFlags & 2) != 0, Scene.distance(c.position, scene.hero.position),
+        return format!" (npc flags %x of its template %s's %x, %.1f yards, %s, unit flags %x, %s, fights %s; may attack the character: %s, its faction %s)"(
+            c.npcValues.npcFlags, c.template_.entry, c.template_.npcFlags, Scene.distance(c.position, scene.hero.position),
             scene.map.questSpawnVisible(me.state, guid) ? "seen" : "not seen", c.values.unitFlags,
             c.alive ? "alive" : "dead", foe == me.state.guid ? "the character" : against is null ? format!"%x"(foe)
                 : format!"%s %s"(against.spawn.entry, against.template_.name), may, me.state.values.factionTemplate);

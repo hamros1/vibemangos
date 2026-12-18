@@ -2,12 +2,12 @@
 # walk's own limits: a giver whose quest flag waits for an event the walk does not play (it forces quests complete),
 # one in a phase a script sets. Open data question: Brunnhildar's Brijana (29592) is in the normal phase, which a player
 # past Forging an Alliance (area 4437, phase 4) cannot see; TrinityCore has the same, CMaNGOS another phase layout.
+# The givers that refuse (DMANGOS_QUEST_WALK_DETAIL: npc flags 0) wait for scenes the walk does not play: Gurgthock's
+# and Geirrvif's arena bouts, Jaloot's and Zepik's rescue, the captured Tuskarr's freeing, CLUCK!'s /chicken. Those
+# "placed nowhere" are summoned: Kurzel by a Darkweb Victim's death, Arete and Brann by spells, Thorim and Jaina by scripts.
 # Each line is a finding as the walk words it; to be worked through.
+alliance 3861 CLUCK!: its giver refuses it
 alliance 11479 "Crowleg" Dan: its giver refuses it
-alliance 11946 Keristrasza: its giver refuses it
-alliance 11951 Bait and Switch: its giver refuses it
-alliance 11957 Saragosa's End: its giver refuses it
-alliance 11967 Mustering the Reds: its giver refuses it
 alliance 11986 The Damaged Journal: its giver refuses it
 alliance 12011 Signs of Big Watery Trouble: its giver refuses it
 alliance 12030 Elder Mana'loa: its ender does not take it back
@@ -40,6 +40,7 @@ alliance 13010 Krolmir, Hammer of Storms: creature 30390 is placed nowhere
 alliance 13063 Deemed Worthy: creature 29592 is not to be seen (phase 4 in area 4437)
 alliance 13153 Warding the Warriors: creature 31051 is not to be seen (phase 257 in area 4575)
 alliance 13177 No Mercy for the Merciless: creature 31036 is not to be seen (phase 257 in area 4575)
+alliance 13195 A Rare Herb: creature 31054 is not to be seen (phase 257 in area 4575)
 alliance 13215 Battle at Valhalas: Khit'rix the Dark Master: its giver refuses it
 alliance 13216 Battle at Valhalas: The Return of Sigrid Iceborn: its giver refuses it
 alliance 13217 Battle at Valhalas: Carnage!: its giver refuses it
@@ -48,17 +49,12 @@ alliance 13219 Battle at Valhalas: Final Challenge: its giver refuses it
 alliance 13221 I'm Not Dead Yet!: creature 31279 is not to be seen (phase 64 in area 4531)
 alliance 13222 Defend the Siege: creature 31109 is not to be seen (phase 257 in area 4575)
 alliance 13524 Escape from Silverbrook: nobody gives it, and others wait for it
-alliance 13538 Southern Sabotage: creature 31153 is not to be seen (phase 257 in area 4575)
 alliance 24510 Inside the Frozen Citadel: creature 37597 is placed nowhere
-alliance 3861 CLUCK!: its giver refuses it
+horde 3861 CLUCK!: its giver refuses it
 horde 11479 "Crowleg" Dan: its giver refuses it
 horde 11593 The Honored Dead: its giver refuses it
 horde 11594 Put Them to Rest: its giver refuses it
 horde 11706 The Collapse: its giver refuses it
-horde 11946 Keristrasza: its giver refuses it
-horde 11951 Bait and Switch: its giver refuses it
-horde 11957 Saragosa's End: its giver refuses it
-horde 11967 Mustering the Reds: its giver refuses it
 horde 12037 Search and Rescue: creature 26664 is placed nowhere
 horde 12121 See You on the Other Side: creature 26924 is not to be seen (phase 1 in area 4216)
 horde 12132 The Power to Destroy: creature 26581 is not to be seen (phase 32 in area 4165)
@@ -91,4 +87,3 @@ horde 13217 Battle at Valhalas: Carnage!: its giver refuses it
 horde 13218 Battle at Valhalas: Thane Deathblow: its giver refuses it
 horde 13219 Battle at Valhalas: Final Challenge: its giver refuses it
 horde 13229 I'm Not Dead Yet!: creature 31279 is not to be seen (phase 64 in area 4531)
-horde 3861 CLUCK!: its giver refuses it
