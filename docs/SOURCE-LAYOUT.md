@@ -120,7 +120,7 @@ source/dmangos/world/       the world server
     scripthost.d                a creature's D script: its events, schedules, state, and the host it acts through
     pet.d, petai.d              pets: types, action bar, stats, tables, packets; following and fighting (in CreatureAI)
     pethandlers.d               a player's pet: taming, summoning, saving, its bar's commands, stables
-    dbscripts.d                 dbscripts_on_*: script steps run by the world at their delays
+    dbscripts/                  dbscripts_on_*: script steps run by the world at their delays, by command family
     deaths.d                    creatures that died here: when each comes back, its corpse and loot kept for a crash (`WorldContext.deadCreatures`)
   objects/                    world objects, their updates and movement
     gameobject.d                gameobject_template/gameobject: the objects

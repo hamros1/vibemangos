@@ -477,7 +477,7 @@ A character's `updateInWorld` keeps its periods in `IntervalTimer`s (`dmangos.ti
 * the periodic save.
 
 The world phase runs what belongs to no one map: dungeon copies left empty unloading, database scripts under way
-(`dbscripts.d`), each zone's weather (`weather.d`: a change every 10 minutes, sent to the zone's
+(`dbscripts/`), each zone's weather (`weather.d`: a change every 10 minutes, sent to the zone's
 players, forgotten once nobody is in the zone), respawns that are due, auctions once a minute and
 old mail once an hour.
 
@@ -632,7 +632,7 @@ Three modules, split by what they depend on:
   mana to regain, a cast, a script that runs out of combat) does not rest, so the map keeps ticking it.
 * `dynobject.d` is a dynamic object: the spot of a persistent area aura as the clients see it; the
   caster's session (`spellhandlers.d`) ticks the aura's damage in it and removes it.
-* `dbscripts.d` runs database scripts: the `dbscripts_on_*` steps
+* `dbscripts/` runs database scripts, one file per family of commands: the `dbscripts_on_*` steps
   (`DbScriptData`, by table and script id, in delay and priority order) and `DbScripts`, a part
   of `WorldContext` (`dbScripts`) that keeps the scripts under way (`startScript`; quest, gossip and game object
   handlers start them), runs each step when its delay is reached in the world's tick, resolves its

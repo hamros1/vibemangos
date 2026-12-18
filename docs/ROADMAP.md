@@ -305,7 +305,7 @@ The largest area. In order:
 2. **Creatures fighting back: done** (`creatures/ai.d`), calling for help
    included, and EventAI scripts with creatures' spells, texts and fleeing (`eventai.d`,
    `creatures/casting.d`), and database scripts for quests, gossip and
-   game objects (`dbscripts.d`). Temporary summons (EventAI's and the scripts'). EventAI's morphs, mounts and
+   game objects (`dbscripts/`). Temporary summons (EventAI's and the scripts'). EventAI's morphs, mounts and
    instance data, and paths by id in scripts: done. Every event, action and target type the database's
    `creature_ai_scripts` uses: done (conditions of `EVENT_T_OOC_LOS` and `EVENT_T_DEATH` not looked at).
    Dungeon rules (no pursuit leash, those who come near join the fight, `AGGRO_ZONE`), auras lost on evade,
