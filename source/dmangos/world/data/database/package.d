@@ -830,6 +830,17 @@ struct InstanceRecords
     InstanceChestRecord[] chests;
     InstanceCorpseRecord[] corpses;
     BindExtensionRecord[] extensions;
+    TitanRuneRecord[] titanRunes;
+}
+
+/// 3.3.5a: a `dmangos_titan_rune` row: the Titan Rune protocol begun in a heroic dungeon's copy
+/// (`dmangos.world.instances.titanrunes`), with the health and damage it gave, so a restart or another node keeps it.
+struct TitanRuneRecord
+{
+    uint instance;
+    ubyte level;  /// 1 Alpha, 2 Beta
+    uint health;  /// the creatures' health, in percent more
+    uint damage;  /// ... and their damage
 }
 
 /// 3.3.5a: a `dmangos_instance_extend` row: a character's saved instance ID extended (1) or expired (2) (patch 3.2.0).
@@ -1292,6 +1303,9 @@ interface WorldDatabase
 
     /// `instance.data`: its dungeon script's state.
     @Queued void saveInstanceData(uint id, string data);
+
+    /// 3.3.5a: the Titan Rune protocol begun in a copy (`deleteInstance` removes it with the copy).
+    @Queued void saveTitanRune(const TitanRuneRecord rune);
 
     @Queued void saveInstanceChest(const InstanceChestRecord chest);
     @DatabaseRead InstanceChestRecord[] loadOutdoorChests();

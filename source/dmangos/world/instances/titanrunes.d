@@ -7,8 +7,9 @@
  *
  * Blizzard gave no figures for the health and damage; the defaults are the players' reports (README). Not built: the
  * dungeons' own rune effects, Sidereal Essence and Defiler's Scourgestones (no such items in 3.3.5a), Gamma (its
- * loot is newer than 3.3.5a's), the device's gossip to choose (the realm's protocol is the one). A protocol lasts
- * while the server does: not saved, so a restart ends it.
+ * loot is newer than 3.3.5a's), the device's gossip to choose (the realm's protocol is the one). A protocol begun is
+ * the copy's (`TitanRunes`, the world's `Dungeons.titanRunes`): saved (`dmangos_titan_rune`), read back after a
+ * restart or by the next node to host the dungeon, and gone with the copy.
  */
 module dmangos.world.instances.titanrunes;
 
@@ -16,6 +17,7 @@ import dmangos.world.character : Character;
 import dmangos.world.character.loot : Loot, LootItem, LootStoreItem, LootTemplate;
 import dmangos.world.core.map : Map;
 import dmangos.world.creatures.creature : Creature;
+import dmangos.world.data.database : TitanRuneRecord;
 import dmangos.world.data.worlddata : WorldData;
 import dmangos.world.objects.gameobject : GameObject;
 import dmangos.world.spells : SpellInfo;
@@ -47,24 +49,46 @@ struct Protocol
     uint[ulong] baseHealth; /// the creatures' most health before it, by guid
 }
 
-private __gshared Protocol[uint] protocols; // by the copy's instance id (the copies of every map thread)
-
-/// `work` on `protocols`, one thread at a time (one `synchronized` statement: one lock; no module constructor).
-private void locked(scope void delegate() work)
+/// A world's dungeon copies' protocols, by instance id (on the world's thread, as its maps).
+final class TitanRunes
 {
-    synchronized
-        work();
+    private Protocol[uint] protocols;
+
+    /// The protocol of the copy `instance` (without its device's users); level 0: none.
+    Protocol protocolOf(uint instance)
+    {
+        if (auto found = instance in protocols)
+            return Protocol(null, found.level, found.health, found.damage, null);
+        return Protocol.init;
+    }
+
+    /// A protocol saved before (`loadInstances`), its copy's again.
+    void restore(const TitanRuneRecord saved)
+    {
+        auto protocol = &protocols.require(saved.instance, Protocol.init);
+        protocol.level = saved.level;
+        protocol.health = saved.health;
+        protocol.damage = saved.damage;
+    }
+
+    /// The copy `instance` is gone (reset), or another node's: its protocol with it.
+    void forget(uint instance)
+    {
+        protocols.remove(instance);
+    }
 }
 
-/// The protocol of the copy `instance` (without its device's users); level 0: none.
-Protocol protocolOf(uint instance)
+/// The protocols of `map`'s world; null without one (a test's map).
+private TitanRunes runesOf(Map map)
 {
-    Protocol protocol;
-    locked({
-        if (auto found = instance in protocols)
-            protocol = Protocol(null, found.level, found.health, found.damage, null);
-    });
-    return protocol;
+    return map is null || map.world is null ? null : map.world.titanRunes;
+}
+
+/// The protocol of `map`'s copy `instance`; level 0: none.
+private Protocol protocolOf(Map map, uint instance)
+{
+    auto runes = runesOf(map);
+    return runes is null ? Protocol.init : runes.protocolOf(instance);
 }
 
 /**
@@ -80,32 +104,28 @@ void titanRuneDeviceUsed(Character who, GameObject device)
         return;
     const rules = who.env.settings.classicChanges;
     auto map = who.map;
-    if (!rules.titanRuneProtocol || map is null || !map.instanceId || !map.heroic || !wrathDungeons[].canFind(map.id))
+    auto runes = runesOf(map);
+    if (!rules.titanRuneProtocol || runes is null || !map.instanceId || !map.heroic || !wrathDungeons[].canFind(map.id))
         return;
     uint present, ready;
-    bool begins, already;
-    auto inside = map.playersNow();
-    locked({
-        auto protocol = &protocols.require(map.instanceId, Protocol.init);
-        already = protocol.level != 0;
-        if (already)
-            return;
-        protocol.ready[who.state.guid] = true;
-        foreach (inhabitant; inside)
-        {
-            ++present;
-            ready += (inhabitant.state.guid in protocol.ready) !is null;
-        }
-        begins = ready == present && present >= rules.titanRunePlayers;
-        if (begins)
-        {
-            protocol.level = cast(ubyte) rules.titanRuneProtocol;
-            protocol.health = rules.titanRuneHealth;
-            protocol.damage = rules.titanRuneDamage;
-        }
-    });
-    if (already)
+    auto protocol = &runes.protocols.require(map.instanceId, Protocol.init);
+    if (protocol.level != 0)
         return who.systemMessage("The Defense Protocol is already active.");
+    protocol.ready[who.state.guid] = true;
+    foreach (inhabitant; map.playersNow())
+    {
+        ++present;
+        ready += (inhabitant.state.guid in protocol.ready) !is null;
+    }
+    const begins = ready == present && present >= rules.titanRunePlayers;
+    if (begins)
+    {
+        protocol.level = cast(ubyte) rules.titanRuneProtocol;
+        protocol.health = rules.titanRuneHealth;
+        protocol.damage = rules.titanRuneDamage;
+        who.env.worldDatabase.saveTitanRune(TitanRuneRecord(map.instanceId, protocol.level, protocol.health,
+            protocol.damage));
+    }
     if (!begins)
         return who.systemMessage(format!"The device awaits the others (%s of %s)."(ready,
             present > rules.titanRunePlayers ? present : rules.titanRunePlayers));
@@ -121,7 +141,7 @@ void titanRuneDeviceUsed(Character who, GameObject device)
 /// `creature` starts a fight: in a protocol's copy it takes the protocol, if it has not.
 void titanRuneFight(Map map, Creature creature, scope const(SpellInfo)* delegate(uint) spellInfo)
 {
-    if (creature.instanceId && protocolOf(creature.instanceId).level)
+    if (creature.instanceId && protocolOf(map, creature.instanceId).level)
         takeProtocol(map, creature, spellInfo(emergencyMode));
 }
 
@@ -134,14 +154,12 @@ private void takeProtocol(Map map, Creature creature, const(SpellInfo)* spell)
     import std.typecons : Yes;
     import dmangos.world.spells.auras : makeAura;
 
-    const protocol = protocolOf(creature.instanceId);
-    if (spell is null || !protocol.level || !creature.alive || creature.petOwner || creature.auras.find(emergencyMode))
+    auto runes = runesOf(map);
+    auto protocol = runes is null ? null : creature.instanceId in runes.protocols;
+    if (spell is null || protocol is null || !protocol.level || !creature.alive || creature.petOwner
+            || creature.auras.find(emergencyMode))
         return;
-    uint base;
-    locked({
-        if (auto found = creature.instanceId in protocols)
-            base = found.baseHealth.require(creature.guid, creature.values.maxHealth);
-    });
+    const base = protocol.baseHealth.require(creature.guid, creature.values.maxHealth);
     bool isNew;
     creature.auras.apply(makeAura(spell, creature.guid, creature.values.level, -1, Yes.positive,
         [cast(int) protocol.damage, 0, 0]), creature.values, isNew);
@@ -160,7 +178,7 @@ void titanRuneDrop(const WorldData data, Map map, Creature boss, Loot loot, bool
 
     if (!boss.instanceId || !(endsEncounter(boss) || encounterCreature(data, boss)))
         return;
-    const level = protocolOf(boss.instanceId).level;
+    const level = protocolOf(map, boss.instanceId).level;
     const pool = level ? poolOf(data, level) : null;
     if (!pool.length)
         return;
@@ -219,4 +237,24 @@ private void collect(const WorldData data, const LootTemplate loot, ref bool[uin
         foreach (ref e; g.equalChanced)
             take(e);
     }
+}
+
+// A protocol begun is saved; read back, it is its copy's again; gone with the copy (`deleteInstance`, `forget`).
+unittest
+{
+    import dmangos.world.data.database : MemoryWorldDatabase;
+
+    auto db = new MemoryWorldDatabase;
+    db.saveInstance(7, 574, 0, 1);
+    db.saveTitanRune(TitanRuneRecord(7, 2, 200, 40));
+    db.saveTitanRune(TitanRuneRecord(7, 1, 100, 30)); // (one row by copy)
+    auto runes = new TitanRunes;
+    foreach (rune; db.loadInstances().titanRunes)
+        runes.restore(rune);
+    const protocol = runes.protocolOf(7);
+    assert(protocol.level == 1 && protocol.health == 100 && protocol.damage == 30 && !runes.protocolOf(8).level);
+    runes.forget(7);
+    assert(!runes.protocolOf(7).level);
+    db.deleteInstance(7);
+    assert(!db.loadInstances().titanRunes.length);
 }

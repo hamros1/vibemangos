@@ -7,13 +7,13 @@ module dmangos.world.character.instancestore;
 
 import dmangos.clientversion : isTbc, isWotlk;
 import dmangos.mysql : MySqlConnection;
-import dmangos.world.data.database : BindExtensionRecord;
+import dmangos.world.data.database : BindExtensionRecord, TitanRuneRecord;
 
 /// See the module documentation.
 final class InstanceStatements
 {
     private MySqlConnection characters;
-    private bool extensionsReady;
+    private bool extensionsReady, titanRunesReady;
 
     ///
     this(MySqlConnection characters)
@@ -71,6 +71,8 @@ final class InstanceStatements
         {
             prepareExtensions();
             characters.execute!"DELETE FROM dmangos_instance_extend WHERE instance = ?"(id);
+            prepareTitanRunes();
+            characters.execute!"DELETE FROM dmangos_titan_rune WHERE instance = ?"(id);
         }
     }
 
@@ -112,6 +114,27 @@ final class InstanceStatements
         return found;
     }
 
+    /// 3.3.5a: the Titan Rune protocols begun in dungeon copies; none on other versions.
+    TitanRuneRecord[] loadTitanRunes()
+    {
+        TitanRuneRecord[] found;
+        static if (isWotlk)
+        {
+            prepareTitanRunes();
+            foreach (row; characters.query!"SELECT instance, level, health, damage FROM dmangos_titan_rune"())
+                found ~= TitanRuneRecord(row.get!uint(0), cast(ubyte) row.get!uint(1), row.get!uint(2), row.get!uint(3));
+        }
+        return found;
+    }
+
+    /// See `WorldDatabase.saveTitanRune`.
+    void saveTitanRune(const TitanRuneRecord rune)
+    {
+        prepareTitanRunes();
+        characters.execute!"REPLACE INTO dmangos_titan_rune (instance, level, health, damage) VALUES (?, ?, ?, ?)"(
+            rune.instance, rune.level, rune.health, rune.damage);
+    }
+
     /// See `WorldDatabase.saveBindExtension`.
     void saveBindExtension(uint guid, uint instance, ubyte state)
     {
@@ -146,5 +169,16 @@ final class InstanceStatements
             ~ "instance INT UNSIGNED NOT NULL, state TINYINT UNSIGNED NOT NULL, PRIMARY KEY (guid, instance), "
             ~ "KEY (instance)) ENGINE=InnoDB")();
         extensionsReady = true;
+    }
+
+    // Made on first use (an older realm's database has no such table): a row by copy, gone with it (`deleteInstance`).
+    private void prepareTitanRunes()
+    {
+        if (titanRunesReady)
+            return;
+        characters.execute!("CREATE TABLE IF NOT EXISTS dmangos_titan_rune (instance INT UNSIGNED NOT NULL, "
+            ~ "level TINYINT UNSIGNED NOT NULL, health INT UNSIGNED NOT NULL, damage INT UNSIGNED NOT NULL, "
+            ~ "PRIMARY KEY (instance)) ENGINE=InnoDB")();
+        titanRunesReady = true;
     }
 }

@@ -357,7 +357,7 @@ final class Enchanting
      */
     private uint discovered(uint crafted)
     {
-        import std.random : rndGen, uniform01;
+        import std.random : uniform01;
 
         uint skillLine;
         foreach (ability; env.clientData.abilitiesForSpell(crafted))
@@ -381,7 +381,7 @@ final class Enchanting
                 continue;
             if (d.requiredSkillValue && (!skillLine || me.state.skillValue(skillLine)[0] < d.requiredSkillValue))
                 continue; // (3.3.5a: Northrend research only at its skill)
-            if (uniform01(rndGen) * 100 < d.chance && !me.state.knowsSpell(d.spell))
+            if (uniform01(env.random) * 100 < d.chance && !me.state.knowsSpell(d.spell))
                 return d.spell;
         }
         return 0;
@@ -400,10 +400,10 @@ final class Enchanting
     /// The player learns one of them at random; false if none is left.
     package(dmangos.world) bool discover(uint spell)
     {
-        import std.random : choice, rndGen;
+        import std.random : choice;
 
         auto found = discoverable(spell);
-        return found.length > 0 && me.spellbook.learn(choice(found, rndGen));
+        return found.length > 0 && me.spellbook.learn(choice(found, env.random));
     }
 
     private bool onSkillLine(uint spell, uint skillLine)
@@ -431,15 +431,15 @@ final class Enchanting
      */
     private uint craftedCount(uint spell, int value)
     {
-        import std.random : rndGen, uniform, uniform01;
+        import std.random : uniform, uniform01;
 
         uint count = value > 0 ? value : 1;
         static if (isTbc) // (the specializations came with 2.0)
         {
             if (auto extra = spell in env.worldData.skillExtraItems)
                 if (extra.maxCount && me.state.knowsSpell(extra.specialization)
-                        && uniform01(rndGen) * 100 < extra.chance)
-                    count += uniform!"[]"(1u, extra.maxCount, rndGen);
+                        && uniform01(env.random) * 100 < extra.chance)
+                    count += uniform!"[]"(1u, extra.maxCount, env.random);
         }
         return count;
     }
@@ -448,12 +448,12 @@ final class Enchanting
     /// (`skill_extra_item`).
     private uint craftedItem(uint spell, uint item)
     {
-        import std.random : rndGen, uniform01;
+        import std.random : uniform01;
 
         static if (isWotlk)
             if (auto extra = spell in env.worldData.skillExtraItems)
                 if (extra.perfect && me.state.knowsSpell(extra.specialization)
-                        && uniform01(rndGen) * 100 < extra.chance)
+                        && uniform01(env.random) * 100 < extra.chance)
                     return extra.perfect;
         return item;
     }

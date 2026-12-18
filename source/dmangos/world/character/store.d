@@ -23,7 +23,7 @@ import dmangos.world.character.inventory : ItemChange, ItemRecord, ItemState;
 import dmangos.world.character.player : CharacterData, CharacterProgress, HomeBind, tutorialFields;
 import dmangos.world.character.playercreate : NewCharacter, NewSkill, NewSpell, maxEnchantmentSlot;
 import dmangos.world.data.database : AuraRecord, TicketRecord, BattlegroundData, PvpStatsBattleground, PvpStatsPlayer, HonorColumns, HonorPointRecord, HonorRecord, CooldownRecord, PetRecord, PetSpellRecord, GuildEventRecord, GuildMemberRecord, GuildRankRecord, GuildRecord, GuildBankTabRecord, ArenaTeamRecord, ArenaTeamMemberRecord, ArenaResultRecord, ArenaForfeitRecord, GuildMemberBank, GuildBankEventRecord, GuildBankItemRecord,
-    PetitionRecord, SocialRow, CorpseRecord, InstanceBindRecord, InstanceRecord, InstanceRecords,
+    PetitionRecord, SocialRow, CorpseRecord, InstanceBindRecord, InstanceRecord, InstanceRecords, TitanRuneRecord,
     InstanceRespawnRecord, MailRecord, ServiceCheckpoint, GroupLootRotation, LootCoinCredit, LootCoinRedemption,
     LootAwardKey, LootAwardResult, lootAwardClaimed, lootAwardClaimSeconds, BattlegroundCheckpoint, BattlegroundReward, BattlegroundPayment, BattlegroundEventReward,
     OutdoorSummonKind, OutdoorSummonRequest, OutdoorWorldState, QuestActorCheckpoint;
@@ -194,7 +194,7 @@ private struct CharacterRow
             {
                 try
                     c.taxiMask[i] = word.to!uint;
-                catch (ConvException) {}
+                catch (ConvException) warning!"character %s: taxi mask word '%s' is no number; read as 0"(guid, word);
             }
         return c;
     }
@@ -1761,10 +1761,7 @@ final class CharacterStatements
     /// ditto
     void deleteInstance(uint id) { instanceRows.deleteInstance(id); }
     /// ditto
-    void saveInstanceBind(bool group, uint owner, uint instance, bool permanent)
-    {
-        instanceRows.saveInstanceBind(group, owner, instance, permanent);
-    }
+    void saveInstanceBind(bool group, uint owner, uint instance, bool p) { instanceRows.saveInstanceBind(group, owner, instance, p); }
     /// ditto
     void deleteInstanceBind(uint guid, uint instance) { instanceRows.deleteInstanceBind(guid, instance); }
     /// ditto
@@ -1784,6 +1781,8 @@ final class CharacterStatements
     uint instanceMapOf(uint id) { return instanceRows.instanceMapOf(id); }
     /// ditto
     void saveInstanceData(uint id, string data) { instanceRows.saveInstanceData(id, data); }
+    /// ditto
+    void saveTitanRune(const TitanRuneRecord rune) { instanceRows.saveTitanRune(rune); }
 
     /// See `WorldDatabase.loadInstances`.
     InstanceRecords loadInstances()
@@ -1812,6 +1811,7 @@ final class CharacterStatements
                 ~ "WHERE instance <> 0 AND expires_at > UNIX_TIMESTAMP()")())
             all.corpses ~= InstanceCorpseRecord(row.get!uint(0), row.get!uint(1), row.get!long(2), row.get!string(3));
         all.extensions = instanceRows.loadBindExtensions();
+        all.titanRunes = instanceRows.loadTitanRunes();
         return all;
     }
 

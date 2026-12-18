@@ -183,7 +183,7 @@ package(dmangos.world) final class InstanceVessel
     {
         UpdateData changes;
         changes.addValues(ship.guid, ship.fields, seenByEveryone);
-        auto packet = changes.build();
+        auto packet = changes.build(map.compression);
         ship.fields.clearChanges();
         foreach (player; map.playersNow())
             deliverBuilt(player, packet);

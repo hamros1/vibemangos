@@ -3,6 +3,7 @@
  */
 module dmangos.world.events.scourge;
 
+import std.random : Random, uniform;
 import std.typecons : Yes;
 
 import core.time : Duration, minutes, MonoTime, msecs, seconds;
@@ -161,6 +162,7 @@ struct InvasionHost
 {
     InvasionState state;
     long delegate() clock;
+    Random random; /// a camp's respawn time's roll: seeded by the world's generator
     void delegate(string) save;
     void delegate(const ref InvasionState) announce;
     private Duration elapsed;
@@ -207,8 +209,7 @@ struct InvasionHost
     }
     @Call void defeated(const ref CampDefeated camp)
     {
-        import std.random : uniform;
-        if (state.defeat(camp, clock(), uniform(2700u,3601u))) changed();
+        if (state.defeat(camp, clock(), uniform(2700u, 3601u, random))) changed();
     }
     @Call InvasionState current(const ref InvasionQuery q) { return state; }
     void start() { if (announce !is null) announce(state); }
@@ -272,6 +273,7 @@ final class InvasionFollower
         if (!host.state.campaign)
             host.restore(env.worldDatabase.worldState(invasionSaveId));
         host.clock = () => env.unixTime;
+        host.random.seed(uniform!uint(env.random));
         host.save = (string text) { env.worldDatabase.saveWorldState(invasionSaveId, text); };
         host.announce = (const ref InvasionState s) { context.services.announce!InvasionHost(s); };
         return host;

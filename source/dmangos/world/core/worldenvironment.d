@@ -8,6 +8,7 @@
 module dmangos.world.core.worldenvironment;
 
 import core.time : MonoTime;
+import std.random : Random;
 
 import dmangos.world.data.clientdata : ClientData;
 import dmangos.world.core.config : WorldConfig;
@@ -47,4 +48,7 @@ interface WorldEnvironment
 
     /// The world and character database (the fenced one once a lease is lost).
     WorldDatabase worldDatabase();
+
+    /// The world's random generator, for what happens off a map (on one: `Map.random`); a test may seed it.
+    ref Random random();
 }

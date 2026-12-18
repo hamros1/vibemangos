@@ -23,6 +23,7 @@ module dmangos.world.character.inventory;
 
 import std.algorithm.comparison : min;
 import std.typecons : Flag, No, Yes;
+import std.random : Random, rndGen;
 import std.algorithm.mutation : remove;
 import std.algorithm.searching : canFind, countUntil;
 import std.conv : ConvException, to;
@@ -781,6 +782,7 @@ final class Inventory
     /// Items out of the inventory, their rows deleted, that the owner mails to itself once its changes are saved
     /// (the off hand with no room next to a two-hander): their rows as they were.
     ItemRecord[] toMail;
+    Random* random; /// new items' random properties' generator: the world's; null: `rndGen`
 
     /// `nextGuid` numbers new items; `fields` are the owner's.
     this(const WorldData world, InventoryOwner owner, UpdateValues* fields, uint delegate() nextGuid)
@@ -977,9 +979,8 @@ final class Inventory
     /// A new item, its stack cut to what stacks; null for no count or no template.
     Item create(uint entry, uint count, int randomProperty = 0)
     {
-        import std.random : rndGen;
         import dmangos.world.character.enchantments : chooseRandomProperty;
-
+        auto rng = random is null ? &rndGen() : random;
         const proto = entry in world.items;
         if (proto is null || count < 1)
             return null;
@@ -987,10 +988,10 @@ final class Inventory
         item.count = min(count, proto.stackable ? proto.stackable : 1);
         // A random property: the one it dropped with, else one chosen now.
         if (proto.randomProperty && randomProperty == 0)
-            randomProperty = chooseRandomProperty(world.randomProperties.get(proto.randomProperty, null), rndGen);
+            randomProperty = chooseRandomProperty(world.randomProperties.get(proto.randomProperty, null), *rng);
         // (2.4.3's random suffix: of its list, as a negative id)
         if (proto.randomSuffix && randomProperty == 0)
-            randomProperty = -cast(int) chooseRandomProperty(world.randomProperties.get(proto.randomSuffix, null), rndGen);
+            randomProperty = -cast(int) chooseRandomProperty(world.randomProperties.get(proto.randomSuffix, null), *rng);
         if (randomProperty)
             item.setRandomProperty(randomProperty, world);
         return item;
@@ -2213,10 +2214,7 @@ final class Inventory
     }
 
     /// Whether items changed since the last `takeChanges`.
-    @property bool hasChanges() const pure nothrow @nogc @safe
-    {
-        return queue.length != 0;
-    }
+    @property bool hasChanges() const pure nothrow @nogc @safe { return queue.length != 0; }
 
     /**
      * The rows to write, in order, and every item marked saved. Items in the

@@ -52,7 +52,7 @@ static import dmangos.world.objects.updatefields;
 import core.time : Duration, minutes, MonoTime, msecs, seconds;
 
 import std.path : buildPath;
-import std.random : Random, unpredictableSeed;
+import std.random : Random, uniform, unpredictableSeed;
 import std.typecons : Nullable, Tuple;
 
 import dmangos.auth.accounts : AccountLevel;
@@ -93,6 +93,7 @@ import dmangos.scripting.api : ActionResult, EntityRef, GameObjectHost, Location
 import dmangos.scripting.registry : ScriptHandle, ScriptKind, ScriptRuntime;
 import dmangos.content : scriptModules;
 import dmangos.world.instances.scripthost : InstanceScript;
+import dmangos.world.instances.titanrunes : TitanRunes;
 import dmangos.world.social.guild : Guilds, Guild, GuildRight;
 import dmangos.world.character.store : DeleteOptions, GuidCounters;
 import dmangos.world.objects.transports : ShipObject, mapAt, transportClock;
@@ -644,6 +645,8 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
 
     /// Chooses creatures' models and levels.
     package(dmangos.world) Random spawnRandom;
+    ref Random random() { return spawnRandom; } /// See `WorldEnvironment.random`.
+    @property TitanRunes titanRunes() { return dungeons.titanRunes; } /// See `MapSystems`.
 
     /// Makes creatures from their spawns, and other entries or levels of them (`dmangos.world.creatures.factory`).
     CreatureFactory creatureFactory;
@@ -703,11 +706,6 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
                 initialGameObjectSpawn = spawn.guid;
         services_ = new ServiceHost;
         this.clock = () => MonoTime.currTime;
-        {
-            import dmangos.world.objects : updateCompression;
-
-            updateCompression = config.compression;
-        }
         this.spawnRandom = Random(unpredictableSeed);
         {
             import std.datetime.systime : Clock;
@@ -746,6 +744,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
         scriptLookup = new ScriptLookup(this, scripts_);
         spawns = new SpawnIndex(this);
         reportScripts();
+        creatureFactory.reportScriptedEventAi(&creatureSpawnOf);
         signalSequence = ulong(startUnixTime) << 20; // above what an earlier run of this node sent
         dungeons.loadInstances();
         // The cluster services this node can run (docs/SERVICES.md); standalone it runs them all at once.
@@ -768,7 +767,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
             ChannelSettings(config.allowTwoSideInteractionChannel, config.classicChanges.servicesChannel), state)));
         services.provide!InvasionHost(&invasionHere.newInvasionHost);
         services.listen!(InvasionHost, InvasionState)(&invasionHere.invasionHeard);
-        services.provide!WeatherHost((const(ubyte)[] state) => WeatherHost(this, state));
+        services.provide!WeatherHost((const(ubyte)[] state) => WeatherHost(this, state, uniform!uint(spawnRandom)));
         weather = ZoneWeather(this);
         services.listen!(WeatherHost, WeatherNotice)(&weather.heard);
         services.provide!WarEffortHost(&warEffortHere.newWarEffortHost);
@@ -906,7 +905,6 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
      */
     void templateLetter(uint mailTemplate, uint sender, uint guid, uint money = 0, uint delay = 0)
     {
-        import std.random : rndGen;
         import dmangos.world.data.database : MailRecord;
         import dmangos.world.character.inventory : Item;
         import dmangos.world.character.loot : Loot;
@@ -922,7 +920,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
         if (const template_ = worldData.loot.mail[mailTemplate])
         {
             auto loot = new Loot(0, null);
-            loot.fill(template_, worldData.loot, worldData.items, rndGen, (uint c) => true, null);
+            loot.fill(template_, worldData.loot, worldData.items, spawnRandom, (uint c) => true, null);
             foreach (lootItem; loot.items)
                 if (auto proto = lootItem.itemId in worldData.items)
                 {

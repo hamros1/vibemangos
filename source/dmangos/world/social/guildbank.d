@@ -298,6 +298,7 @@ final class GuildBanking
     {
         import std.algorithm.iteration : map, splitter;
         import std.array : array;
+        import dmangos.log : warning;
         import std.conv : to, ConvException;
         import dmangos.protocol.guild : GuildBankSlotView;
 
@@ -310,7 +311,9 @@ final class GuildBanking
                 uint[] words;
                 try
                     words = b.item.enchantments.splitter.map!(w => w.to!uint).array;
-                catch (ConvException) {}
+                catch (ConvException)
+                    warning!"guild %s bank: item %s's enchantments '%s' are not numbers; shown without"(g.id,
+                        b.item.guid, b.item.enchantments);
                 if (words.length)
                     v.permanentEnchantment = words[0];
                 foreach (i; 0 .. 3)
@@ -323,7 +326,9 @@ final class GuildBanking
                         charges = w.to!int;
                         break;
                     }
-                catch (ConvException) {}
+                catch (ConvException)
+                    warning!"guild %s bank: item %s's charges '%s' are not numbers; shown as 0"(g.id, b.item.guid,
+                        b.item.charges);
                 v.charges = cast(ubyte)(charges < 0 ? -charges : charges);
                 if (b.item.randomPropertyId < 0)
                     if (const proto = b.item.entry in env.worldData.items)

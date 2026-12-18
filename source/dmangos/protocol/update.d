@@ -438,9 +438,10 @@ struct UpdateData
 
     /**
      * The packet body: the block count and whether a block creates a transport, then the blocks. Bodies over
-     * 100 bytes are compressed.
+     * 100 bytes are compressed, at zlib level `compression` (the world's `Compression` setting: 1, the fastest, by
+     * default).
      */
-    UpdatePacket build() const
+    UpdatePacket build(int compression) const
     {
         ByteWriter body_;
         body_.put(blockCount);
@@ -462,17 +463,10 @@ struct UpdateData
 
         ByteWriter compressed;
         compressed.put(cast(uint) body_.length);
-        compressed.putBytes(cast(const(ubyte)[]) compress(body_.data, updateCompression));
+        compressed.putBytes(cast(const(ubyte)[]) compress(body_.data, compression));
         return UpdatePacket(true, compressed.data.dup, after.dup);
     }
 }
-
-/**
- * The zlib level update packets are compressed with (the `Compression` setting: 1, the fastest,
- * by default); set from the configuration as the world starts. The world's thread's own: the only one that
- * builds update packets (the database writer's thread builds none).
- */
-int updateCompression = 1;
 
 /**
  * The most bytes of blocks one update packet should carry before it is compressed:
