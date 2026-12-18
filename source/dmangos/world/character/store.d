@@ -3249,7 +3249,7 @@ final class CharacterStatements
         });
     }
 
-    private static string chargesText(const int[5] charges)
+    package(dmangos.world) static string chargesText(const int[5] charges)
     {
         import std.conv : to;
 
@@ -3260,5 +3260,5 @@ final class CharacterStatements
     }
 
     /// `enchantments` of a new item: id, duration and charges for every slot, all zero.
-    private static immutable string emptyEnchantments = "0 ".replicate(maxEnchantmentSlot * 3);
+    package(dmangos.world) static immutable string emptyEnchantments = "0 ".replicate(maxEnchantmentSlot * 3);
 }
