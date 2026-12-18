@@ -154,6 +154,7 @@ struct Row
 {
     private string[] values;
     private bool[] nulls;
+    private string statement; // what read it, for errors
 
     /// A row of these values, none NULL: one read from elsewhere than MySQL (a 2.4.3 client's Spell.dbc) that the
     /// same conversions (`as`) take.
@@ -184,9 +185,20 @@ struct Row
         else static if (is(T == bool))
             return values[i] != "0";
         else static if (is(T == enum))
-            return cast(T) values[i].to!(OriginalType!T);
+            return member!T(i);
         else
             return values[i].to!T;
+    }
+
+    /// Column `i` as one of `T`'s members: another value fails here, at load, not in a `final switch` later.
+    private T member(T)(size_t i) const if (is(T == enum))
+    {
+        const value = values[i].to!(OriginalType!T);
+        static foreach (m; __traits(allMembers, T))
+            if (value == __traits(getMember, T, m))
+                return cast(T) value;
+        throw new DatabaseException(format!"%s is not a %s: column %s %s"(values[i], T.stringof, i + 1,
+            describeColumn(statement, i)));
     }
 
     /// Maps the columns, in order, onto the fields of `T`.
@@ -199,6 +211,62 @@ struct Row
             result.tupleof[i] = get!(typeof(T.tupleof[i]))(i);
         return result;
     }
+}
+
+/// Column `i` (from 0) of the query `sql` and its table, for an error: `(rank) of creature_def`.
+string describeColumn(string sql, size_t i) pure @safe
+{
+    import std.ascii : isWhite;
+    import std.string : indexOf, strip, toUpper;
+
+    const upper = sql.toUpper;
+    const select = upper.indexOf("SELECT");
+    if (select < 0)
+        return "`" ~ (sql.length > 200 ? sql[0 .. 200] ~ "..." : sql) ~ "`";
+    // the select list split at its top-level commas, up to its own FROM
+    string[] columns;
+    size_t depth, start = select + 6;
+    char quote = 0;
+    foreach (j; select + 6 .. sql.length)
+    {
+        const c = sql[j];
+        if (quote)
+            quote = c == quote ? 0 : quote;
+        else if (c == '\'' || c == '"' || c == '`')
+            quote = c;
+        else if (c == '(')
+            ++depth;
+        else if (c == ')' && depth)
+            --depth;
+        else if (c == ',' && !depth)
+        {
+            columns ~= sql[start .. j].strip;
+            start = j + 1;
+        }
+        else if (!depth && isWhite(c) && j + 6 < sql.length && upper[j + 1 .. j + 5] == "FROM"
+            && isWhite(sql[j + 5]))
+        {
+            columns ~= sql[start .. j].strip;
+            auto table = sql[j + 6 .. $].strip;
+            foreach (k, t; table)
+                if (isWhite(t))
+                {
+                    table = table[0 .. k];
+                    break;
+                }
+            return (i < columns.length ? "(" ~ columns[i] ~ ") " : "") ~ "of " ~ table;
+        }
+    }
+    return "`" ~ (sql.length > 200 ? sql[0 .. 200] ~ "..." : sql) ~ "`";
+}
+
+///
+@safe unittest
+{
+    assert(describeColumn("SELECT entry, IFNULL(a, 0), `rank` FROM creature_def WHERE x = 1", 2)
+        == "(`rank`) of creature_def");
+    assert(describeColumn("SELECT CONCAT(a, b), c FROM t", 1) == "(c) of t");
+    assert(describeColumn("SELECT a, EXISTS(SELECT 1 FROM u) FROM t\nWHERE b", 1) == "(EXISTS(SELECT 1 FROM u)) of t");
 }
 
 /**
@@ -447,7 +515,7 @@ private:
             if (handle is null)
                 connect();
             if (mysql.mysql_real_query(handle, text.ptr, text.length) == 0)
-                return collect(wantRows);
+                return collect(wantRows, text);
 
             const code = mysql.mysql_errno(handle);
             const lost = code == CR_SERVER_GONE_ERROR || code == CR_SERVER_LOST;
@@ -476,7 +544,7 @@ private:
         assert(false, "unreachable");
     }
 
-    Row[] collect(bool wantRows)
+    Row[] collect(bool wantRows, string text)
     {
         auto result = mysql.mysql_store_result(handle);
         if (result is null)
@@ -499,6 +567,7 @@ private:
             const lengths = mysql.mysql_fetch_lengths(result);
 
             Row converted;
+            converted.statement = text;
             converted.values = new string[columns];
             converted.nulls = new bool[columns];
             foreach (column; 0 .. columns)
@@ -547,6 +616,15 @@ unittest
     auto withNull = Row(["", "0"], [true, false]);
     assert(withNull.get!string(0) is null && withNull.isNull(0));
     assert(!withNull.get!bool(1));
+
+    // An enum column takes its members only (`Row.member`).
+    enum Kind : ubyte { none, one, four = 4 }
+    auto kinds = Row(["4", "2"], [false, false], "SELECT a, b FROM kinds");
+    assert(kinds.get!Kind(0) == Kind.four);
+    import std.exception : collectExceptionMsg;
+
+    const refused = collectExceptionMsg(kinds.get!Kind(1));
+    assert(refused == "2 is not a Kind: column 2 (b) of kinds", refused);
 }
 
 version (unittest)
