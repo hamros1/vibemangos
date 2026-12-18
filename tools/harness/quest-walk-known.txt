@@ -8,20 +8,10 @@
 # Each line is a finding as the walk words it; to be worked through.
 alliance 3861 CLUCK!: its giver refuses it
 alliance 11479 "Crowleg" Dan: its giver refuses it
-alliance 11986 The Damaged Journal: its giver refuses it
-alliance 12011 Signs of Big Watery Trouble: its giver refuses it
-alliance 12030 Elder Mana'loa: its ender does not take it back
-alliance 12031 Freedom for the Lingering: its giver refuses it
-alliance 12032 Conversing With the Depths: its giver refuses it
 alliance 12037 Search and Rescue: creature 26664 is placed nowhere
 alliance 12121 See You on the Other Side: creature 26924 is not to be seen (phase 1 in area 4216)
 alliance 12137 Chill Out, Mon: creature 26924 is not to be seen (phase 1 in area 4216)
-alliance 12225 Mmm... Amberseeds!: its giver refuses it
 alliance 12298 High Commander Halford Wyrmbane: never offered: waits for [12297]
-alliance 12312 Secrets of the Scourge: its giver refuses it
-alliance 12438 Wanted: Kreug Oathbreaker: its giver refuses it
-alliance 12441 Wanted: High Shaman Bloodpaw: its giver refuses it
-alliance 12442 Wanted: Onslaught Commander Iustus: its giver refuses it
 alliance 12471 Cruelty of the Kvaldir: its giver refuses it
 alliance 12582 Frenzyheart Champion: its giver refuses it
 alliance 12689 Hand of the Oracles: its giver refuses it
