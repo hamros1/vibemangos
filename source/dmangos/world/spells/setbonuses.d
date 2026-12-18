@@ -90,15 +90,6 @@ package int velensShare(Character me, long amount)
     return cast(int)(isWotlk ? amount * (100 + bonusOf(me, velens)) / 100 : amount);
 }
 
-/// How many seconds a paladin's Sacred Shield waits between two of its effects: "every $s1 sec instead of every $s2"
-/// with the Aegis Regalia (`whose` paladin; nobody: the spell's own six).
-package int sacredShieldWait(Character whose)
-{
-    enum uint aegis = 64_895;
-    const seconds = whose is null ? 0 : bonusOf(whose, aegis);
-    return seconds > 0 ? seconds : 6;
-}
-
 /// Lasherweave's "The healing granted by your Wild Growth spell reduces $s1% less over time": a tick's share of its
 /// first amount, `share` without it.
 package float wildGrowthShare(Character druid, float share)

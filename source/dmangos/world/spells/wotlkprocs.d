@@ -2,25 +2,18 @@
  * 3.3.5a's talents whose procs the world database's rows do not give (docs/wotlk-survey/
  * class-spells-audit-2026-12-10.md, C8): what their tooltips say, beside Spell.dbc's flags and 100% chance.
  * $(UL
- * $(LI Killing Machine (51123 to 51130): "Your melee attacks have a chance to ... Effect occurs more often than Killing
- *   Machine (Rank n)": a rate a minute, its rank's (one to five; the rate from the class's official notes, the
- *   tooltip names none).)
- * $(LI Lock and Load (56342 to 56344): "a $s1% chance when you trap a target with Freezing Trap, Freezing Arrow or
- *   Frost Trap and a $s2% chance when you deal periodic damage with your Immolation Trap, Explosive Trap or Black
- *   Arrow ... This effect has a $56342s3 sec cooldown".)
- * $(LI Blade Barrier (49182, 49500, 49501, 55225, 55226): "Whenever your Blood Runes are on cooldown": both.)
- * $(LI Entrapment (19184, 19387, 19388): "When your Frost Trap or Snake Trap are triggered": not the others.))
- * Immolation Trap's effect has its family flag in the third word (0x20000), Explosive Trap's in the first (0x4).
+ * $(LI Earthliving Weapon: "Each heal has a 20% chance".)
+ * $(LI Blessing of Sanctuary: "when the target blocks, parries, or dodges".))
+ * Those whose proc asks for more than its spell's family are content scripts' (classprocs_wrath.d).
  */
 module dmangos.world.spells.wotlkprocs;
 
 import std.algorithm.searching : canFind;
 
 import dmangos.world.spells : SpellInfo, SpellProcEvent;
-import dmangos.world.spells.procs : ProcEx, ProcHit, ProcRule;
-
-/// Blessing of Sanctuary's outcomes (`wotlkProcRule`): a block, a parry, a dodge.
-private immutable SpellProcEvent sanctuaryOutcomes = {procEx: ProcEx.block | ProcEx.parry | ProcEx.dodge};
+import dmangos.world.spells.aurahandlers : ProcFlag;
+import dmangos.world.spells.physicalclasses : procOnTrapActivation;
+import dmangos.world.spells.procs : damageTakenProcFlags, ProcEx, ProcRule;
 
 /// Auras that proc on spells of their family alone, by its three words (`familyProcs`).
 private struct FamilyProc
@@ -47,6 +40,11 @@ private immutable FamilyProc[] familyProcs = () {
         return FamilyProc(auras.dup, event);
     }
 
+    static FamilyProc onAllSchools(uint procEx, uint[] auras...)
+    {
+        return FamilyProc(auras.dup, SpellProcEvent(schoolMask: 0x7F, procEx: procEx));
+    }
+
     enum uint crit = ProcEx.criticalHit;
     enum ulong word2 = 1UL << 32;
     with (SpellFamily)
@@ -70,21 +68,26 @@ private immutable FamilyProc[] familyProcs = () {
             on(druid, 0x3_9000 | 0x400 * word2, 0x4_0000, crit, 16_952, 16_954),
             on(druid, 0x1000 | 0x100 * word2, 0x20_0000, 0, 64_752), // "your Rake, Rip, and Lacerate"
             on(paladin, 0, 0x1, 0, 70_761), // Divine Plea's set bonus
+            // Everlasting Affliction: Drain Life, Drain Soul, Shadow Bolt and Haunt.
+            on(warlock, 0x4009 | 0x4_0000_0000_0000, 0, 0, 47_201, 47_202, 47_203, 47_204, 47_205),
+            // Entrapment: Frost Trap and Snake Trap (the world database also lists Explosive Trap).
+            on(hunter, 0x2000_0000_0010, 0, 0, 19_184, 19_387, 19_388),
+            // Burning Determination's own masks describe mage spells. Interrupts can land without damage in any school.
+            onAllSchools(ProcEx.triggerOnNoDamage, 54_747, 54_749),
+            // Blessing of Sanctuary: "when the target blocks, parries, or dodges a melee attack" (2.4.3's: a block)
+            on(generic, 0, 0, ProcEx.block | ProcEx.parry | ProcEx.dodge, 20_911, 25_899),
         ];
 }();
 
-/// Whether `spell` is a chill effect (Fingers of Frost's): a frost spell that slows.
-private bool chills(const(SpellInfo)* spell) pure nothrow @nogc @safe
+/// Whether `spell` is one of Earthliving Weapon's passives (its family's flag): "Each heal has a 20% chance" (the
+/// tooltips; each enchantment's amount 20, the aura's proc chance 100 in the data), raised by `eternalsChance`.
+bool isEarthliving(const(SpellInfo)* spell) pure nothrow @nogc @safe
 {
-    import dmangos.world.spells.auras : AuraType;
+    import dmangos.world.spells.classspells : ofFamily, SpellFamily;
 
-    enum uint frost = 4;
-    return spell.casting.school == frost && spell.casting.applyAuraName[].canFind(AuraType.modDecreaseSpeed);
+    enum ulong earthliving = 0x10_0000_0000_0000;
+    return ofFamily(spell, SpellFamily.shaman, earthliving);
 }
-
-/// Earthliving Weapon's passives, rank by rank: "Each heal has a 20% chance" (the tooltips; each enchantment's
-/// amount 20, the aura's proc chance 100 in the data), raised by Blessing of the Eternals (`eternalsChance`).
-immutable uint[] earthlivingPassives = [51_940, 51_989, 52_004, 52_005, 52_007, 52_008];
 
 /**
  * Blessing of the Eternals: "increases the chance to apply the Earthliving heal over time effect on the target by
@@ -126,85 +129,59 @@ bool ownHealthAllows(const(SpellInfo)* spell, uint health, uint maxHealth) pure 
     return health * 100UL < cast(ulong) maxHealth * belowPercent;
 }
 
-/**
- * Narrows `rule` of the aura of `spell` for `flags` and `hit`; false: it does not proc on this.
- * `bloodRunesCooling`: both of the player's blood runes refreshing.
- */
-bool wotlkProcRule(const(SpellInfo)* spell, uint flags, const ref ProcHit hit, ref ProcRule rule,
-    bool bloodRunesCooling) pure nothrow @nogc @safe
+/// Numbers from the tooltips and patch notes where the imported proc rows use a different estimate.
+private struct ProcTuning
 {
-    import dmangos.clientversion : isWotlk;
-    import dmangos.world.spells.auras : AuraType;
-    import dmangos.world.spells.classspells : ofFamily, SpellFamily;
-    import dmangos.world.spells.physicalclasses : procOnTrapActivation;
-    import dmangos.world.spells.wotlkclassprocs : silencesOrInterrupts;
+    uint spell;
+    int ppm = -1;             /// Keep the database's rate when absent; zero explicitly uses the chance.
+    int chanceEffect = -1;    /// An aura effect supplies the chance, as a percent.
+    int trapEffect = -1;      /// Use this effect instead when a trap went off.
+    uint cooldown;
+    uint flags;               /// An explicit set of incoming events where the database row differs.
+}
 
-    if (!isWotlk)
-        return true;
+private immutable ProcTuning[] procTuning = [
+    // Killing Machine's ranks grant one to five procs per minute (the 3.0.8 class notes).
+    ProcTuning(51_123, 1), ProcTuning(51_127, 2), ProcTuning(51_128, 3), ProcTuning(51_129, 4), ProcTuning(51_130, 5),
+    // Vengeance and Corruption apply at each attack. Vengeance's 20 per minute row is from 2.4.3.
+    ProcTuning(31_801, 0), ProcTuning(53_736, 0),
+    // Fingers of Frost: "Gives your Chill effects a $s1% chance".
+    ProcTuning(44_543, -1, 0), ProcTuning(44_545, -1, 0),
+    // Lock and Load: the two chances use different effects, and rank 1's third effect gives all ranks 22 seconds.
+    ProcTuning(56_342, -1, 1, 0, 22_000), ProcTuning(56_343, -1, 1, 0, 22_000), ProcTuning(56_344, -1, 1, 0, 22_000),
+    // Sacred Shield listens for any damage. Its script rejects incoming events that did no damage.
+    ProcTuning(53_601, flags: damageTakenProcFlags),
+];
+
+/// The aura's 3.3.5a proc rule, where the database row differs from the client data or tooltip.
+void wotlkProcRule(const(SpellInfo)* spell, uint flags, ref ProcRule rule) pure nothrow @nogc @safe
+{
     foreach (ref on; familyProcs)
-        foreach (id; on.auras)
-            if (id == spell.id)
-                rule.event = &on.event;
-    switch (spell.id)
-    {
-    case 51_123: rule.ppm = 1; break;
-    case 51_127: rule.ppm = 2; break;
-    case 51_128: rule.ppm = 3; break;
-    case 51_129: rule.ppm = 4; break;
-    case 51_130: rule.ppm = 5; break;
-    case 29_601: // the Pendant of the Violet Eye: "abilities with no mana cost" do not count
-        return hit.spell !is null && (hit.spell.casting.manaCost || hit.spell.casting.manaCostPercentage);
-    case 56_342, 56_343, 56_344:
-        enum ulong freezing = 0x8 | 0x10; // Freezing Trap's and Freezing Arrow's effects, Frost Trap's aura
-        enum ulong burning = 0x4 | 0x0800_0000_0000_0000; // Explosive Trap's effect, Black Arrow
-        enum uint burning3 = 0x2_0000; // Immolation Trap's effect
-        if (hit.spell is null)
-            return false;
-        if (flags & procOnTrapActivation)
+        if (on.auras.canFind(spell.id))
         {
-            if (!ofFamily(hit.spell, SpellFamily.hunter, freezing))
-                return false;
-            rule.chance = spell.simpleValue(0);
+            rule.event = &on.event;
+            break;
         }
-        else if (ofFamily(hit.spell, SpellFamily.hunter, burning)
-                || (ofFamily(hit.spell, SpellFamily.hunter) && (hit.spell.casting.spellFamilyFlags3 & burning3)))
-            rule.chance = spell.simpleValue(1);
-        else
-            return false;
-        enum uint cooldownMs = 22_000; // "$56342s3 sec": rank 1's third value (Spell.dbc; the other ranks have none)
-        rule.cooldown = cooldownMs;
-        break;
-    case 47_201, 47_202, 47_203, 47_204, 47_205: // Everlasting Affliction: "your Drain Life, Drain Soul, Shadow Bolt,
-    {                                            // and Haunt spells" (its tooltip; its proc's mask none)
-        enum ulong shadowBolt = 0x1, drainLife = 0x8, drainSoul = 0x4000, haunt = 0x4_0000_0000_0000;
-        return hit.spell !is null && ofFamily(hit.spell, SpellFamily.warlock, shadowBolt | drainLife | drainSoul | haunt);
-    }
-    case 51_940, 51_989, 52_004, 52_005, 52_007, 52_008: // (`earthlivingPassives`)
+    if (isEarthliving(spell))
         rule.chance = 20;
-        break;
-    case 44_543, 44_545: // Fingers of Frost: "Gives your Chill effects a $s1% chance" (its proc chance 100 in the data)
-        rule.chance = spell.simpleValue(0);
-        return hit.spell !is null && chills(hit.spell);
-    case 20_911, 25_899: // Blessing of Sanctuary: "when the target blocks, parries, or dodges a melee attack" (the world
-        rule.event = &sanctuaryOutcomes; // database's row: 2.4.3's block only)
-        break;
-    case 31_801, 53_736: // Seals of Vengeance and Corruption: "causing attacks to apply" (each; the world database's
-        rule.ppm = 0;    // 20 a minute is 2.4.3's estimate)
-        break;
-    case 61_257: // "Whenever you are struck by a movement-impairing effect" (its tooltip)
-        return hit.spell !is null && (hit.spell.casting.applyAuraName[].canFind(AuraType.modRoot)
-            || hit.spell.casting.applyAuraName[].canFind(AuraType.modDecreaseSpeed));
-    case 54_747, 54_749: // Burning Determination: "When Interrupted or Silenced"
-        return hit.spell !is null && silencesOrInterrupts(hit.spell);
-    case 49_182, 49_500, 49_501, 55_225, 55_226:
-        return bloodRunesCooling;
-    case 19_184, 19_387, 19_388:
-        enum ulong frostTrap = 0x10, snakeTrap = 0x2000_0000_0000; // "When your Frost Trap or Snake Trap are triggered"
-        return hit.spell !is null && ofFamily(hit.spell, SpellFamily.hunter, frostTrap | snakeTrap);
-    default:
-        break;
-    }
-    return true;
+    foreach (ref row; procTuning)
+        if (row.spell == spell.id)
+        {
+            if (row.ppm >= 0)
+                rule.ppm = row.ppm;
+            const trapping = (flags & procOnTrapActivation) != 0;
+            const effect = row.trapEffect >= 0 && trapping ? row.trapEffect : row.chanceEffect;
+            if (row.trapEffect >= 0 && !trapping && (flags & ProcFlag.dealHarmfulPeriodic)
+                    && (rule.flags & ProcFlag.dealHarmfulPeriodic))
+                rule.flags = ProcFlag.dealHarmfulPeriodic;
+            if (effect >= 0)
+                rule.chance = spell.simpleValue(effect);
+            if (row.cooldown)
+                rule.cooldown = row.cooldown;
+            if (row.flags)
+                rule.flags = row.flags;
+            break;
+        }
 }
 
 /// Decimation at or below its $s2% only; Blessing of the Eternals' $s2% at or below 35%.
@@ -226,4 +203,25 @@ unittest
     static struct Aura { const(Spell)* spell; int[3] amount; }
     const auras = [Aura(new Spell(51_555), [4, 80, 0])];
     assert(eternalsChance(auras, 35, 100) == 80 && eternalsChance(auras, 36, 100) == 0);
+}
+
+/// Proc rates and effect-based chances stay distinct when a world row supplies different values.
+unittest
+{
+    SpellInfo aura;
+    aura.id = 51_130;
+    ProcRule rule;
+    rule.ppm = 1;
+    wotlkProcRule(&aura, ProcFlag.dealMeleeSwing, rule);
+    assert(rule.ppm == 5);
+
+    aura.id = 56_344;
+    aura.basePoints = [99, 5, 0];
+    aura.baseDice = [1, 1, 0];
+    rule = ProcRule.init;
+    rule.flags = procOnTrapActivation | ProcFlag.dealHarmfulPeriodic;
+    wotlkProcRule(&aura, procOnTrapActivation, rule);
+    assert(rule.chance == 100 && rule.cooldown == 22_000);
+    wotlkProcRule(&aura, ProcFlag.dealHarmfulPeriodic, rule);
+    assert(rule.chance == 6 && rule.flags == ProcFlag.dealHarmfulPeriodic);
 }

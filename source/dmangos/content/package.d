@@ -334,6 +334,7 @@ static import dmangos.content.itemtoys;
 static import dmangos.content.tamingrods;
 static import dmangos.content.classscripts_wrath;
 static import dmangos.content.classprocs_wrath;
+static import dmangos.content.classseals_wrath;
 static import dmangos.content.itemprocs;
 static import dmangos.content.itemprocs_wrath;
 static import dmangos.content.setbonuses;
@@ -484,6 +485,7 @@ alias scriptModules = AliasSeq!(tbcInstances, holidays, dmangos.content.scourgei
     dmangos.content.itemgadgets, dmangos.content.itemtoys, dmangos.content.tamingrods, dmangos.content.classscripts_wrath,
     dmangos.content.itemprocs, dmangos.content.worldeffects,
     dmangos.content.setbonuses, dmangos.content.setbonuses_wrath, dmangos.content.classprocs_wrath,
+    dmangos.content.classseals_wrath,
     dmangos.content.itemprocs_wrath, dmangos.content.itemquests_wrath,
     // The war effort:
     dmangos.content.wareffort);

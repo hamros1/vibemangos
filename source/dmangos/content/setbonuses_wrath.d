@@ -242,8 +242,7 @@ static if (isWotlk)
         void on(ref SpellContext it, const ref AuraEnded e) { it.removeAura(e.target, vicious); }
     }
 
-    /// The Sigil of the Unfaltering Knight's kin: "struck by a movement-impairing effect", runic power
-    /// (`wotlkprocs.wotlkProcRule` asks for such an effect).
+    /// The Sigil of the Unfaltering Knight's kin: "struck by a movement-impairing effect", runic power.
     @spell("spell_wrath_item_runic_return") @spellIds(61_257)
     struct RunicReturn
     {
@@ -251,6 +250,8 @@ static if (isWotlk)
 
         void on(ref SpellContext it, const ref AuraProcced e)
         {
+            if (!it.spellIs(e.spell, SpellTrait.slows) && !it.spellIs(e.spell, SpellTrait.roots))
+                return it.refuse();
             it.consume();
             it.castSpell(e.target, runicReturn, e.target);
         }

@@ -55,10 +55,10 @@ world/social/arenateam.d 3
 world/spells/apshares.d 191
 world/spells/auraapplication.d 12
 world/spells/aurahandlers.d 4
-world/spells/auras.d 46
+world/spells/auras.d 41
 world/spells/aurastate.d 3
 world/spells/casting.d 4
-world/spells/classspells.d 707
+world/spells/classspells.d 633
 world/spells/damage.d 5
 world/spells/diminishing.d 32
 world/spells/effecthandlers.d 3
@@ -71,10 +71,10 @@ world/spells/glyphs.d 11
 world/spells/percentshields.d 21
 world/spells/physicalclasses.d 25
 world/spells/spellhandlers.d 5
-world/spells/wotlkclassprocs.d 7
+world/spells/wotlkclassprocs.d 2
 world/spells/wotlklanded.d 4
 world/spells/wotlkmarks.d 12
-world/spells/wotlkprocs.d 49
+world/spells/wotlkprocs.d 6
 world/spells/wotlktalents.d 8
 world/spells/wotlktotems.d 21
 world/vehicles/vehicle.d 14

@@ -16,7 +16,7 @@ import dmangos.world.core.defines : Power, runicPower;
 import dmangos.world.creatures.creature : Creature;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.spells.aurahandlers : ProcFlag;
-import dmangos.world.spells.casting : SpellTargets, TargetFlags;
+import dmangos.world.spells.casting : SpellCastResult, SpellTargets, TargetFlags;
 import dmangos.world.spells.procs : ProcEx, ProcHit;
 import dmangos.world.tests.realscriptkit_raids : Race, Scene;
 import dmangos.world.tests.realspelltests : haveRealData;
@@ -72,12 +72,14 @@ private void knows(Scene scene, uint[] spells...)
 }
 
 /// The hero's `spell` did `amount` to `other` (or to itself), by `flags`.
-private void proc(Scene scene, uint flags, Creature other, uint spell, uint amount = 1000, uint how = ProcEx.normalHit)
+private void proc(Scene scene, uint flags, Creature other, uint spell, uint amount = 1000, uint how = ProcEx.normalHit,
+    bool damaging = true)
 {
     ProcHit hit;
     hit.spell = spell ? scene.w.context.worldData.spells.spell(spell) : null;
     hit.damage = amount;
     hit.procEx = how;
+    hit.damaging = damaging;
     scene.me.auras.procAuras(flags, scene.map.unit(other is null ? scene.hero.guid : other.guid), hit);
     scene.listen();
 }
@@ -606,4 +608,382 @@ unittest
         scene.proc(ProcFlag.takeMeleeSwing, prey, 0, 10);
         assert(block && prey.values.health < before, text(block, " ", before, " ", prey.values.health));
     }
+}
+
+/// How much `prey` lost to what `it` does.
+private uint loses(Creature prey, scope void delegate() it)
+{
+    const before = prey.values.health;
+    it();
+    return before - prey.values.health;
+}
+
+/// Guarded by the Light: Divine Plea its whole time again; the set's and Blade Barrier's buffs with every rune, or both
+/// blood runes, refreshing.
+unittest
+{
+    if (!haveRealData())
+        return;
+    enum uint plea = 54_428, judgement = 54_158, barrier = 64_859, allRunes = 70_657, bloodStrike = 49_930;
+    {
+        auto scene = sceneOf(paladin);
+        auto prey = preyOf(scene);
+        scene.putOn(53_585, plea);
+        scene.run(5.seconds);
+        auto aura = scene.hero.auras.find(plea);
+        assert(aura.duration < aura.maxDuration);
+        foreach (_; 0 .. 50)
+            scene.proc(ProcFlag.dealMeleeSwing | ProcFlag.dealMeleeAbility, prey, judgement);
+        assert(aura.duration == aura.maxDuration, text(aura.duration));
+    }
+    auto scene = sceneOf(deathKnight);
+    auto prey = preyOf(scene);
+    scene.knows(55_226, 70_656);
+    assert(scene.has(55_226) && scene.has(70_656), "the two passive auras are active");
+    void ended() { scene.proc(ProcFlag.dealMeleeAbility, prey, bloodStrike, 0, ProcEx.castEnd); }
+    scene.hero.runes.leftMs[] = 0;
+    scene.hero.runes.leftMs[0] = 9000;
+    ended();
+    assert(!scene.has(barrier) && !scene.has(allRunes), "a blood rune is ready");
+    scene.hero.runes.leftMs[1] = 9000;
+    ended();
+    assert(scene.has(barrier) && !scene.has(allRunes), scene.seen());
+    scene.hero.runes.leftMs[] = 9000;
+    ended();
+    assert(scene.has(allRunes), scene.seen());
+}
+
+/// Improved Leader of the Pack: 4% of the health at a critical strike, 8% of the mana to the druid itself, once in six
+/// seconds; nothing without the talent.
+unittest
+{
+    if (!haveRealData())
+        return;
+    enum uint pack = 24_932, talent = 34_300;
+    auto scene = sceneOf(druid);
+    auto prey = preyOf(scene);
+    scene.putOn(pack);
+    uint healed(uint how)
+    {
+        scene.hero.values.setHealth(1);
+        scene.hero.values.setPower(Power.mana, 0);
+        scene.proc(ProcFlag.dealMeleeSwing, prey, 0, 500, how);
+        return scene.hero.values.health - 1;
+    }
+    assert(healed(ProcEx.criticalHit) == 0, "no talent");
+    scene.knows(talent);
+    if (!scene.has(pack))
+        scene.putOn(pack); // refreshing form passives removes Pack outside Cat or Bear Form
+    assert(healed(ProcEx.normalHit) == 0, "no critical strike");
+    const share = scene.hero.values.maxHealth * 4 / 100;
+    const got = healed(ProcEx.criticalHit);
+    assert(got >= share && got <= share * 11 / 10, text(got, " of ", share));
+    assert(scene.hero.values.power(Power.mana) == scene.hero.values.maxPower(Power.mana) * 8 / 100);
+    assert(healed(ProcEx.criticalHit) == 0, "six seconds");
+}
+
+/// Vampiric Embrace: 15% of a shadow spell's damage at one enemy, not of a holy one's.
+unittest
+{
+    if (!haveRealData())
+        return;
+    enum uint embrace = 15_286, mindBlast = 48_127, smite = 48_123;
+    auto scene = sceneOf(priest);
+    auto prey = preyOf(scene);
+    scene.putOn(embrace);
+    scene.hero.values.setHealth(1);
+    scene.proc(ProcFlag.dealHarmfulSpell, prey, smite, 1000);
+    assert(scene.hero.values.health == 1, "a holy spell");
+    scene.proc(ProcFlag.dealHarmfulSpell, prey, mindBlast, 1000);
+    assert(scene.hero.values.health == 181, text(scene.hero.values.health)); // 15290 also gives the priest the party share
+}
+
+/// Sudden Doom: the best Death Coil known, by a Blood Strike, not by an Icy Touch.
+unittest
+{
+    if (!haveRealData())
+        return;
+    enum uint bloodStrike = 49_930, icyTouch = 49_909, coil1 = 47_541, coil3 = 49_893, coilDamage = 47_632;
+    auto scene = sceneOf(deathKnight);
+    auto prey = preyOf(scene);
+    scene.knows(coil1, coil3);
+    scene.putOn(49_530);
+    foreach (_; 0 .. 60)
+        scene.proc(ProcFlag.dealHarmfulSpell | ProcFlag.dealMeleeAbility, prey, icyTouch);
+    assert(scene.castCount(coil3) == 0, "by an Icy Touch");
+    foreach (_; 0 .. 60)
+        scene.proc(ProcFlag.dealMeleeAbility, prey, bloodStrike);
+    assert(scene.castCount(coil3) > 0 && scene.castCount(coil1) == 0, scene.seen());
+}
+
+/// Eclipse: Solar by a Starfire's critical strike, Lunar by a Wrath's, not both, and each half a minute after its last.
+unittest
+{
+    if (!haveRealData())
+        return;
+    enum uint eclipse = 48_525, solar = 48_517, lunar = 48_518, wrathSpell = 48_461, starfire = 48_465;
+    auto scene = sceneOf(druid);
+    auto prey = preyOf(scene);
+    scene.putOn(eclipse);
+    void crit(uint spell, uint how = ProcEx.criticalHit) { scene.proc(ProcFlag.dealHarmfulSpell, prey, spell, 1000, how); }
+    assert(!scene.comes(solar, { crit(starfire, ProcEx.normalHit); }), "no critical strike");
+    assert(scene.comes(solar, { crit(starfire); }), scene.seen());
+    assert(!scene.comes(lunar, { crit(wrathSpell); }), "both at once");
+    scene.takeOff(solar);
+    assert(!scene.comes(solar, { crit(starfire); }), "its cooldown");
+    assert(scene.comes(lunar, { crit(wrathSpell); }), scene.seen());
+}
+
+/// Sacred Shield: its absorb at damage taken, once in six seconds.
+unittest
+{
+    if (!haveRealData())
+        return;
+    enum uint shield = 53_601, absorb = 58_597;
+    auto scene = sceneOf(paladin);
+    auto prey = preyOf(scene);
+    scene.putOn(shield);
+    void hurt() { scene.proc(ProcFlag.takeMeleeSwing, prey, 0, 10); }
+    hurt();
+    assert(scene.has(absorb), scene.seen());
+    assert(scene.hero.auras.find(absorb).amount[0] >= 500, "the paladin's own cast");
+    scene.takeOff(absorb);
+    hurt();
+    assert(!scene.has(absorb), "six seconds");
+    scene.run(7.seconds);
+    hurt();
+    assert(scene.has(absorb), scene.seen());
+}
+
+/// The seals' blows: Righteousness's, Vengeance's and Corruption's damage over time and their strike at its fifth stack,
+/// Blood's and the Martyr's with their cost.
+unittest
+{
+    if (!haveRealData())
+        return;
+    foreach (seal; [20_154u, 21_084])
+    {
+        auto scene = sceneOf(paladin);
+        auto prey = preyOf(scene);
+        scene.putOn(seal);
+        assert(prey.loses({ scene.proc(ProcFlag.dealMeleeSwing, prey, 0); }) > 0, text(seal));
+    }
+    static immutable uint[3][] stacking = [[31_801, 31_803, 42_463], [53_736, 53_742, 53_739]];
+    foreach (ref s; stacking)
+    {
+        auto scene = sceneOf(paladin);
+        auto prey = preyOf(scene);
+        scene.putOn(s[0]);
+        foreach (n; 1 .. 6)
+        {
+            uint stacks;
+            foreach (_; 0 .. 10)
+            {
+                scene.proc(ProcFlag.dealMeleeSwing, prey, 0);
+                if (auto dot = prey.auras.find(s[1]))
+                    stacks = dot.stacks;
+                if (stacks == n)
+                    break;
+            }
+            assert(stacks == n, text(s[0], ": expected ", n, " stacks, got ", stacks, " ", scene.seen()));
+            assert(scene.castCount(s[2]) == 0, "before the fifth");
+        }
+        scene.proc(ProcFlag.dealMeleeSwing, prey, 0);
+        assert(scene.castCount(s[2]) == 1, text(s[0], " did not strike after five stacks"));
+    }
+    foreach (seal; [31_892u, 53_720])
+    {
+        auto scene = sceneOf(paladin);
+        auto prey = preyOf(scene);
+        scene.putOn(seal);
+        scene.godlike = false;
+        scene.hero.values.setHealth(scene.hero.values.maxHealth);
+        assert(prey.loses({ scene.proc(ProcFlag.dealMeleeSwing, prey, 0, 1000); }) > 0, text(seal));
+        assert(scene.hero.values.health == scene.hero.values.maxHealth - 48, text(scene.hero.values.health, " ", scene.seen()));
+    }
+}
+
+/// The three Judgements: their debuff in the last one's place, the seal kept, its judgement's damage, Heart of the Crusader's
+/// rank; without a seal nothing.
+unittest
+{
+    if (!haveRealData())
+        return;
+    static immutable uint[2][] judgements = [[20_271, 20_185], [53_408, 20_186], [53_407, 20_184]];
+    static immutable uint[] seals = [20_154, 21_084, 20_375, 31_801, 53_736, 31_892, 53_720, 20_164, 20_165, 20_166];
+    enum uint crusader = 20_337, marked = 54_499;
+    {
+        auto scene = sceneOf(paladin);
+        auto prey = preyOf(scene);
+        scene.castTriggered(0, judgements[0][0], prey.guid);
+        assert(prey.auras.find(judgements[0][1]) is null, "without a seal");
+        foreach (k, seal; seals)
+        {
+            const j = k % 3;
+            scene.putOn(seal);
+            const hurt = prey.loses({
+                foreach (_; 0 .. 5) // (a strike may miss)
+                    scene.castTriggered(0, judgements[j][0], prey.guid);
+            });
+            assert(hurt > 0, text(seal, " judges for nothing"));
+            assert(scene.has(seal), "the seal stays");
+            foreach (other, ref d; judgements)
+                assert((prey.auras.find(d[1]) !is null) == (other == j), text(seal, " ", d[1]));
+        }
+        assert(prey.auras.find(marked) is null);
+        scene.putOn(crusader);
+        scene.castTriggered(0, judgements[0][0], prey.guid);
+        assert(prey.auras.find(marked) !is null, scene.seen());
+    }
+}
+
+/// Misdirection and Tricks of the Trade: the follow-up at the next damage, none at a blow without; Cut to the Chase: Slice and
+/// Dice's most time; Burnout: 5% of the cost at a critical strike.
+unittest
+{
+    if (!haveRealData())
+        return;
+    enum ubyte rogue = 4;
+    static immutable uint[2][] redirects = [[34_477, 35_079], [57_934, 59_628]];
+    foreach (k, ref r; redirects)
+    {
+        auto scene = sceneOf(k ? rogue : hunter);
+        auto prey = preyOf(scene);
+        scene.putOn(r[0]);
+        const flag = k ? ProcFlag.dealMeleeAbility : ProcFlag.dealRangedAbility;
+        const spell = k ? 48_668 : 49_050; // Eviscerate, Aimed Shot
+        scene.proc(flag, prey, spell, 0);
+        assert(!scene.has(r[1]), "no damage");
+        scene.proc(flag, prey, spell, 1000);
+        assert(scene.has(r[1]), scene.seen());
+    }
+    {
+        enum uint slice = 6774, eviscerate = 48_668, sinister = 48_638;
+        auto scene = sceneOf(rogue);
+        auto prey = preyOf(scene);
+        scene.knows(slice);
+        scene.putOn(51_669);
+        scene.me.spells.combo.add(prey.guid, 1);
+        scene.hero.values.setPower(Power.energy, 100);
+        assert(scene.w.castAt(scene.heroes[0], slice, prey.guid) == SpellCastResult.ok, "cast Slice and Dice");
+        auto aura = scene.hero.auras.find(slice);
+        assert(aura !is null && aura.duration == 9000, "one combo point gives nine seconds of Slice and Dice");
+        scene.proc(ProcFlag.dealMeleeAbility, prey, sinister);
+        assert(aura.duration == 9000, "by a Sinister Strike");
+        scene.proc(ProcFlag.dealMeleeAbility, prey, eviscerate);
+        assert(aura.duration == 21_000 && aura.maxDuration == 21_000, text(aura.duration));
+    }
+    {
+        enum uint fireball = 42_833;
+        auto scene = sceneOf(mage);
+        auto prey = preyOf(scene);
+        scene.putOn(44_472);
+        const most = scene.hero.values.maxPower(Power.mana);
+        scene.hero.values.setPower(Power.mana, most);
+        scene.proc(ProcFlag.dealHarmfulSpell, prey, fireball);
+        assert(scene.hero.values.power(Power.mana) == most, "no critical strike");
+        scene.proc(ProcFlag.dealHarmfulSpell, prey, fireball, 1000, ProcEx.criticalHit);
+        const cost = scene.me.spells.costOf(*scene.w.context.worldData.spells.spell(fireball));
+        assert(cost > 20 && scene.hero.values.power(Power.mana) == most - cost * 5 / 100,
+            text(most - scene.hero.values.power(Power.mana), " of ", cost));
+    }
+}
+
+/// Prey on the Weak: its bonus while the one selected has the less health of the two, of their most.
+unittest
+{
+    if (!haveRealData())
+        return;
+    enum ubyte rogue = 4;
+    enum uint talent = 51_689, bonus = 58_670;
+    auto scene = sceneOf(rogue);
+    auto prey = preyOf(scene);
+    scene.hero.values.setHealth(scene.hero.values.maxHealth);
+    scene.knows(talent);
+    scene.hero.values.setTarget(prey.guid);
+    scene.run(5.seconds);
+    assert(!scene.has(bonus), "as healthy");
+    prey.values.setHealth(5_000_000);
+    scene.run(3.seconds);
+    assert(scene.has(bonus) && scene.hero.auras.find(bonus).amount[0] == 20, scene.seen());
+    scene.hero.values.setTarget(0);
+    scene.run(3.seconds);
+    assert(!scene.has(bonus), "nobody selected");
+}
+
+/// Procs that ask more of the spell than its family: Lock and Load's traps, Fingers of Frost's chills, Burning
+/// Determination's interrupts, the Violet Eye's cost, the relic's snares.
+unittest
+{
+    if (!haveRealData())
+        return;
+    import dmangos.world.spells.physicalclasses : procOnTrapActivation;
+
+    static bool sets(ubyte classId, uint aura, uint buff, uint flags, uint with_, uint how = ProcEx.normalHit,
+        uint damage = 100)
+    {
+        auto scene = sceneOf(classId);
+        auto prey = preyOf(scene);
+        scene.knows(aura);
+        if (!scene.has(aura))
+            scene.putOn(aura);
+        foreach (_; 0 .. 200)
+        {
+            scene.proc(flags, prey, with_, damage, how, damaging: damage > 0);
+            if (scene.has(buff) || scene.castCount(buff))
+                return true;
+        }
+        return false;
+    }
+
+    enum uint freezingTrap = 14_309, frostTrap = 13_810, explosiveTrap = 49_065, blackArrow = 63_672, serpentSting = 49_001,
+        frostbolt = 42_842, iceLance = 42_914, fireball = 42_833, kick = 1766, sinister = 48_638;
+    enum uint lockAndLoad = 56_453, periodic = ProcFlag.dealHarmfulPeriodic;
+    assert(sets(hunter, 56_344, lockAndLoad, procOnTrapActivation, freezingTrap));
+    assert(sets(hunter, 56_344, lockAndLoad, procOnTrapActivation, frostTrap));
+    assert(!sets(hunter, 56_344, lockAndLoad, procOnTrapActivation, explosiveTrap));
+    assert(sets(hunter, 56_344, lockAndLoad, periodic, explosiveTrap));
+    assert(sets(hunter, 56_344, lockAndLoad, periodic, blackArrow));
+    assert(!sets(hunter, 56_344, lockAndLoad, periodic, serpentSting));
+    assert(sets(mage, 44_545, 44_544, ProcFlag.dealHarmfulSpell, frostbolt, ProcEx.castEnd));
+    assert(!sets(mage, 44_545, 44_544, ProcFlag.dealHarmfulSpell, iceLance, ProcEx.castEnd));
+    assert(sets(mage, 54_749, 54_748, ProcFlag.takeMeleeAbility, kick, damage: 0), "Burning Determination on Kick");
+    assert(!sets(mage, 54_749, 54_748, ProcFlag.takeMeleeAbility, kick, ProcEx.miss, damage: 0));
+    assert(!sets(mage, 54_749, 54_748, ProcFlag.takeMeleeAbility, sinister));
+    assert(sets(mage, 29_601, 35_095, ProcFlag.dealHarmfulSpell, fireball), "Violet Eye on Fireball");
+    assert(!sets(mage, 29_601, 35_095, ProcFlag.dealHarmfulSpell, frostTrap));
+    assert(sets(deathKnight, 61_257, 61_258, ProcFlag.takeHarmfulSpell, frostbolt), "runic return on Frostbolt");
+    assert(!sets(deathKnight, 61_257, 61_258, ProcFlag.takeHarmfulSpell, fireball));
+}
+
+/// Procs by the world database's row and the spells' family: Killing Machine, Everlasting Affliction, Entrapment, each rank;
+/// Earthliving's passive at a heal.
+unittest
+{
+    if (!haveRealData())
+        return;
+    import dmangos.world.spells.physicalclasses : procOnTrapActivation;
+
+    foreach (rank; [51_123u, 51_127, 51_128, 51_129, 51_130])
+    {
+        auto scene = sceneOf(deathKnight);
+        auto prey = preyOf(scene);
+        scene.knows(rank);
+        assert(scene.has(rank), text(rank));
+        assert(scene.comes(51_124, { scene.proc(ProcFlag.dealMeleeSwing, prey, 0); }), text(rank));
+    }
+    foreach (rank; [19_184u, 19_387, 19_388])
+        foreach (trap; [13_810u, 14_309])
+        {
+            auto scene = sceneOf(hunter);
+            auto prey = preyOf(scene);
+            scene.putOn(rank);
+            const holds = scene.w.context.worldData.spells.spell(rank).triggerSpell[0];
+            scene.proc(procOnTrapActivation, prey, trap);
+            assert((prey.auras.find(holds) !is null) == (trap == 13_810), text(rank, " ", trap));
+        }
+    enum uint earthliving = 52_008, overTime = 52_000, healingWave = 49_273;
+    auto scene = sceneOf(shaman);
+    scene.putOn(earthliving);
+    assert(scene.comes(overTime, { scene.proc(ProcFlag.dealHelpfulSpell, null, healingWave); }), scene.seen());
 }

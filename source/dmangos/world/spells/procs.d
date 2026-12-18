@@ -274,10 +274,12 @@ float ppmChance(uint attackTime, float ppm) pure nothrow @nogc @safe
     return attackTime * ppm / 600.0f;
 }
 
-/// The flags of what happened to the unit itself (a swing, a spell, a tick taken), as opposed to what it did.
-enum uint takenProcFlags = ProcFlag.takeMeleeSwing | ProcFlag.takeMeleeAbility | ProcFlag.takeRangedAttack
-    | ProcFlag.takeRangedAbility | ProcFlag.takeHelpfulAbility | ProcFlag.takeHarmfulAbility | ProcFlag.takeHelpfulSpell
-    | ProcFlag.takeHarmfulSpell | ProcFlag.takeHarmfulPeriodic;
+/// Incoming events that can deal damage.
+package enum uint damageTakenProcFlags = ProcFlag.takeMeleeSwing | ProcFlag.takeMeleeAbility | ProcFlag.takeRangedAttack
+    | ProcFlag.takeRangedAbility | ProcFlag.takeHarmfulAbility | ProcFlag.takeHarmfulSpell | ProcFlag.takeHarmfulPeriodic;
+
+/// The flags of what happened to the unit itself, as opposed to what it did.
+enum uint takenProcFlags = damageTakenProcFlags | ProcFlag.takeHelpfulAbility | ProcFlag.takeHelpfulSpell;
 
 /// See the module documentation.
 final class Procs
@@ -434,6 +436,22 @@ final class Procs
 
     private MonoTime[uint] procReadyAt; // an aura's spell -> when it may proc again (`spell_proc_event.Cooldown`)
 
+    /// The aura of `spell` does not proc for `ms` (a script's wait: `SpellContext.startWait`); whether it waits.
+    package(dmangos.world) void startWait(uint spell, uint ms)
+    {
+        const ready = env.now() + ms.msecs;
+        if (const waitingUntil = spell in procReadyAt)
+            if (*waitingUntil >= ready)
+                return;
+        procReadyAt[spell] = ready;
+    }
+    /// ditto
+    package(dmangos.world) bool waiting(uint spell) const
+    {
+        const at = spell in procReadyAt;
+        return at !is null && *at > env.now();
+    }
+
     /// The procs of `flags` happening with `other` (see `procAuras`): each aura that procs on it rolls, then does
     /// what its effects do; the casts come last, once no aura is looked at any more.
     package(dmangos.world) void runProcs(uint flags, UnitRef other, const ProcHit hit)
@@ -455,16 +473,14 @@ final class Procs
             auto rule = procRule(aura.spell, env.worldData.spells.procEvent(aura.spell.id), env.clientData.procOptions);
             static if (isWotlk)
             {
-                import dmangos.world.spells.wotlkprocs : earthlivingPassives, eternalsChance, targetHealthAllows, wotlkProcRule;
+                import dmangos.world.spells.wotlkprocs : eternalsChance, isEarthliving, ownHealthAllows, targetHealthAllows,
+                    wotlkProcRule;
 
-                import dmangos.world.spells.wotlkprocs : ownHealthAllows;
-
-                const runes = &me.state.runes;
-                if (!wotlkProcRule(aura.spell, flags, hit, rule, runes.leftMs[0] && runes.leftMs[1])
-                        || (other && !targetHealthAllows(aura.spell, other.seenFields.health, other.seenFields.maxHealth))
+                wotlkProcRule(aura.spell, flags, rule);
+                if ((other && !targetHealthAllows(aura.spell, other.seenFields.health, other.seenFields.maxHealth))
                         || !ownHealthAllows(aura.spell, me.state.values.health, me.state.values.maxHealth))
                     continue;
-                if (other && earthlivingPassives.canFind(aura.spell.id))
+                if (other && isEarthliving(aura.spell))
                     rule.chance += eternalsChance(me.state.auras.list, other.seenFields.health, other.seenFields.maxHealth);
             }
             const event = rule.event;
@@ -514,7 +530,7 @@ final class Procs
                 continue;
             // Blizzard's recovery where it has the aura (Lightning Shield's 3.5 s), else spell_proc_event's.
             if (r.rule.cooldown)
-                procReadyAt[r.aura.spell.id] = now + r.rule.cooldown.msecs;
+                startWait(r.aura.spell.id, r.rule.cooldown);
             if (r.aura.charges && --r.aura.charges == 0)
                 spent ~= r.aura;
             me.state.auras.showCharges(r.aura, me.state.values);
@@ -670,7 +686,8 @@ final class Procs
             (hit.procEx & ProcEx.criticalHit) != 0, hit.spell is null ? 0 : hit.spell.casting.spellFamilyName,
             hit.spell is null ? 0 : hit.spell.casting.spellFamilyFlags,
             hit.spell is null ? 0 : hit.spell.casting.spellFamilyFlags3,
-            (hit.procEx & (ProcEx.block | ProcEx.parry | ProcEx.dodge)) != 0), refused, asked);
+            (hit.procEx & (ProcEx.block | ProcEx.parry | ProcEx.dodge)) != 0, other && other.alive,
+            (flags & procOnTrapActivation) != 0, landed(hit)), refused, asked);
         foreach (ref a; asked)
             casts ~= ProcCast(a.spell, a.target.guid, a.given ? CustomValues.first(a.amount) : CustomValues.init);
         return done || refused;

@@ -192,11 +192,8 @@ mixin template WotlkClassRules()
     import dmangos.world.spells.auraapplication : loseAuraOf;
     import dmangos.world.spells.ids : ImplicitTarget;
 
-    private MonoTime packHealReady; /// Improved Leader of the Pack's heal: once in 6 seconds
     private MonoTime honorReady; /// Honor Among Thieves' combo point: once a second
-    private MonoTime sacredShieldReady; /// Sacred Shield's absorb on this player: once in 6 seconds
     private MonoTime raptureReady; /// Rapture: "once every $63853d"
-    private MonoTime[2] eclipseReady; /// Eclipse's Solar, Lunar: "each has a separate $s1 sec cooldown"
     private Standing standing; /// Sniper Training's "while standing still"
     private MonoTime pactReady; /// Demonic Pact: "This effect has a $53646s2 sec cooldown"
     private long stormDealt; /// Divine Storm's damage of the cast under way (`divineStormHeal`)
@@ -295,113 +292,15 @@ mixin template WotlkClassRules()
         return chance;
     }
 
-    /// A dummy aura of this player's procced (`ClassRules.dummyProc`): 3.3.5a's own; true if it was one.
-    private bool wotlkDummyProc(Aura aura, size_t i, const ref ProcHit hit, UnitRef other, ref Procs.ProcCast[] casts)
+    /// A dummy aura of this player's procced (`ClassRules.dummyProc`): 3.3.5a's that the engine itself does (the talents' and
+    /// seals' are content scripts'); true if it was one.
+    private bool wotlkDummyProc(Aura aura, size_t i, const ref ProcHit hit, UnitRef other)
     {
         import dmangos.world.creatures.petrules : runeWeaponCopies;
-        import dmangos.world.spells.procs : ProcEx;
 
-        const id = aura.spell.id;
-        switch (id)
-        {
-        case 49_028: // Dancing Rune Weapon
-            return i == 1 && runeWeaponCopies(character, hit.spell, other);
-        case 24_932: // Leader of the Pack: Improved Leader of the Pack's heal, by the druid's talent
-            if (i != 1 || !(hit.procEx & ProcEx.criticalHit) || env.now() < packHealReady)
-                return false;
-            return leaderOfThePackHeal(aura, casts);
-        case 15_286: // Vampiric Embrace: "healed for $15286s1% and other party members to be healed for $/5;15286s1% of
-            return vampiricEmbrace(aura, hit); // any single-target Shadow spell damage you deal"
-        case 49_018, 49_529, 49_530: // Sudden Doom: "Your Blood Strikes and Heart Strikes have a $h% chance to launch a
-            return suddenDoom(hit, other, casts); // free Death Coil at your target"
-        case 48_516, 48_521, 48_525: // Eclipse
-            return i == 0 && eclipse(aura, hit); // (its two dummies: one proc)
-        case 53_601: // Sacred Shield: "Each time the target takes damage they gain a Sacred Shield ... They cannot gain
-            return sacredShield(aura, casts); // this effect more than once every $s2 sec"
-        case 31_801, 53_736, 31_892, 53_720, 20_154, 21_084: // the seals of Vengeance, Corruption, Blood, the Martyr,
-                                                             // Righteousness
-            return i == 0 && other && other.alive && sealStrike(aura, hit, other, casts);
-        default:
-            return wotlkTalentDummyProc(aura, i, hit, other, casts);
-        }
-    }
-
-    /// `wotlkDummyProc`'s hunter, rogue and mage talents (Misdirection, Cut to the Chase,
-    /// Burnout); true if it was one of theirs.
-    private bool wotlkTalentDummyProc(Aura aura, size_t i, const ref ProcHit hit, UnitRef other,
-        ref Procs.ProcCast[] casts)
-    {
-        import dmangos.world.spells.procs : ProcEx;
-
-        switch (aura.spell.id)
-        {
-        case 34_477, 57_934: // Misdirection, Tricks of the Trade: "your next damaging attack and all actions taken for
-        {                    // $35079d afterwards" (Tricks: $57933d, "all damage caused by the target is increased by
-            enum uint misdirected = 35_079, tricked = 59_628, tricksBonus = 57_933; // $57933s1%"): the follow-up
-            if (!hit.damage)                         // on this player (`SpellEffects.threatRedirect` reads it), this
-                return false;                        // aura's one charge spent
-            float share;
-            const ally = effects.threatRedirect(share);
-            casts ~= Procs.ProcCast(aura.spell.id == 34_477 ? misdirected : tricked, me.state.guid);
-            if (aura.spell.id == 57_934 && ally)
-                casts ~= Procs.ProcCast(tricksBonus, ally);
-            return true;
-        }
-        case 51_664, 51_665, 51_667, 51_668, 51_669: // Cut to the Chase: "Your Eviscerate and Envenom abilities have a
-        {                                            // $h% chance to refresh your Slice and Dice duration to its 5
-            import dmangos.world.spells.modifiers : SpellModOp; // combo point maximum"
-
-            enum ulong eviscerate = 0x2_0000, envenom = 0x8_0000_0000, sliceAndDice = 0x4_0000;
-            if (i != 0 || hit.spell is null || !ofFamily(hit.spell, SpellFamily.rogue, eviscerate | envenom))
-                return false;
-            foreach (slice; me.state.auras.list)
-                if (slice.caster == me.state.guid && ofFamily(slice.spell, SpellFamily.rogue, sliceAndDice))
-                    if (const entry = env.clientData.spellDurations.lookup(slice.spell.casting.durationIndex))
-                    {
-                        slice.duration = slice.maxDuration
-                            = spells.spellMod(SpellModOp.duration, slice.spell, entry.maximum);
-                        me.state.auras.writeSlot(slice, me.state.values);
-                        break;
-                    }
-            return true;
-        }
-        case 44_449, 44_469, 44_470, 44_471, 44_472: // Burnout: "your non-periodic spell criticals cost an additional
-        {                                            // $s2% of the spell's cost"
-            import dmangos.world.core.defines : Power;
-
-            enum uint powerMana = 0;
-            import std.algorithm.searching : canFind;
-
-            if (i != 1 || !(hit.procEx & ProcEx.criticalHit) || hit.spell is null
-                    || hit.spell.casting.powerType != powerMana // (a direct effect's crit: not a tick's)
-                    || !hit.spell.effect[].canFind!(e => e == SpellEffect.schoolDamage || e == SpellEffect.heal))
-                return false;
-            const extra = spells.costOf(*hit.spell) * aura.amount[1] / 100;
-            if (extra > 0)
-                me.state.modifyPower(Power.mana, -extra);
-            return true;
-        }
-        default:
-            return classDummyProc(aura);
-        }
-    }
-
-    /// Sacred Shield's absorb (58597) on this player, by its paladin while it is here (its spell power the
-    /// paladin's), at most once in 6 seconds ($53601s2; `sacredShieldWait`).
-    private bool sacredShield(Aura aura, ref Procs.ProcCast[] casts)
-    {
-        import core.time : seconds;
-
-        enum uint absorb = 58_597;
-        if (env.now() < sacredShieldReady)
-            return false;
-        auto paladin = me.map.unit(aura.caster);
-        sacredShieldReady = env.now() + sacredShieldWait(paladin.kind == UnitKind.player ? paladin.session : null).seconds;
-        if (paladin && paladin.kind == UnitKind.player && paladin.session.state !is null)
-            paladin.session.classRules.castCustom(absorb, me.state.guid);
-        else
-            casts ~= Procs.ProcCast(absorb, me.state.guid);
-        return true;
+        enum uint dancingRuneWeapon = 49_028; // the rune weapon's blows are its creature's (`petrules`)
+        return aura.spell.id == dancingRuneWeapon ? i == 1 && runeWeaponCopies(character, hit.spell, other)
+            : classDummyProc(aura);
     }
 
     /**
@@ -443,21 +342,6 @@ mixin template WotlkClassRules()
                                 castCustom(beaconHealing, guid, CustomValues.first(cast(int) amount));
                             return;
                         }
-    }
-
-    /// Vampiric Embrace's heals of this priest's shadow `hit` at one target (`wotlkDummyProc`): 15290's, its party's
-    /// a fifth of its own.
-    private bool vampiricEmbrace(Aura aura, const ref ProcHit hit)
-    {
-        import std.algorithm.searching : canFind;
-
-        enum uint embraceHeal = 15_290, shadow = 5;
-        if (hit.spell is null || !hit.damage || hit.spell.casting.school != shadow
-                || !hit.spell.implicitTargetA[].canFind(ImplicitTarget.enemy))
-            return false;
-        const own = cast(int)(hit.damage * aura.amount[0] / 100);
-        castCustom(embraceHeal, me.state.guid, CustomValues([own / 5, own, 0], 0b11));
-        return true;
     }
 
     /**
@@ -722,70 +606,6 @@ mixin template WotlkClassRules()
             auras.removeAura(stacks);
     }
 
-    /// Improved Leader of the Pack's heal on this player, and its druid's mana if it is the druid.
-    private bool leaderOfThePackHeal(Aura aura, ref Procs.ProcCast[] casts)
-    {
-        import core.time : seconds;
-        import dmangos.world.core.defines : Power;
-
-        enum uint packHeal = 34_299, packMana = 68_285;
-        auto druid = me.map.unit(aura.caster);
-        if (!druid || druid.kind != UnitKind.player || druid.session.state is null)
-            return false;
-        foreach (rank; [34_300u, 34_297])
-            if (druid.session.state.knowsSpell(rank))
-                if (const talent = env.worldData.spells.spell(rank))
-                {
-                    const health = healthOf(me.unit);
-                    casts ~= Procs.ProcCast(packHeal, me.state.guid,
-                        CustomValues.first(health[1] * talent.simpleValue(0) / 100));
-                    if (aura.caster == me.state.guid)
-                        casts ~= Procs.ProcCast(packMana, me.state.guid, CustomValues.first(cast(int)(
-                            me.state.values.maxPower(Power.mana) * talent.simpleValue(1) / 100)));
-                    packHealReady = env.now() + 6.seconds;
-                    return true;
-                }
-        return false;
-    }
-
-    /// A seal's blow at `other` (`wotlkDummyProc`).
-    private bool sealStrike(Aura aura, const ref ProcHit hit, UnitRef other, ref Procs.ProcCast[] casts)
-    {
-        enum uint vengeance = 31_801, corruption = 53_736, blood = 31_892, martyr = 53_720, righteousStrike = 25_742;
-        const id = aura.spell.id;
-        if (id == 20_154 || id == 21_084) // "granting each melee attack ${$MWS*(0.022*$AP+0.044*$SPH)} additional Holy
-        {                                 // damage" (its strike's own amount 0)
-            const speed = me.state.stats.attackTime[0] / 1000.0f;
-            const damage = speed * (0.022f * me.state.stats.attackPower + 0.044f * spells.spellPower(1 << 1));
-            casts ~= Procs.ProcCast(righteousStrike, other.combatGuid, CustomValues.first(cast(int) damage));
-            return true;
-        }
-        if (id == blood || id == martyr)
-        {
-            enum uint bloodDamage = 31_893, martyrDamage = 53_719, bloodCost = 32_221, martyrCost = 53_718;
-            enum weaponShare = 48; // "${0.48*$mw}"
-            casts ~= Procs.ProcCast(id == blood ? bloodDamage : martyrDamage, other.combatGuid);
-            const cost = cast(int)(hit.damage * weaponShare / 100 * aura.amount[1] / 100);
-            if (cost > 0)
-                casts ~= Procs.ProcCast(id == blood ? bloodCost : martyrCost, me.state.guid, CustomValues.first(cost));
-            return true;
-        }
-        enum uint holyVengeance = 31_803, bloodCorruption = 53_742, vengeanceStrike = 42_463, corruptionStrike = 53_739;
-        enum fullStacks = 5; // $31803u
-        const dot = id == vengeance ? holyVengeance : bloodCorruption;
-        uint stacks;
-        if (auto set = aurasOf(other))
-            foreach (a; set.list)
-                if (a.spell.id == dot && a.caster == me.state.guid)
-                    stacks = a.stacks;
-        // a tick: (0.013 * holy spell power + 0.025 * attack power), its stacks each (its total five ticks')
-        const tick = cast(int)(0.013f * spells.spellPower(1 << 1) + 0.025f * me.state.stats.attackPower);
-        casts ~= Procs.ProcCast(dot, other.combatGuid, CustomValues.first(tick > 0 ? tick : 1));
-        if (stacks >= fullStacks)
-            casts ~= Procs.ProcCast(id == vengeance ? vengeanceStrike : corruptionStrike, other.combatGuid);
-        return true;
-    }
-
     /**
      * Improved Soul Leech, as Soul Leech heals (`casts` its heal's): mana to this warlock and its demon, and
      * Replenishment at its chance.
@@ -854,7 +674,7 @@ mixin template WotlkClassRules()
             castCustom(shatteringBlow, target.combatGuid);
             return true;
         }
-        if (judge(spell, target) || readiness(spell))
+        if (readiness(spell))
             return true;
         if (fireNova(spell) || starfall(spell) || demonicEmpowerment(spell, target) || chimeraShot(spell, i, target))
             return true;
@@ -895,93 +715,6 @@ mixin template WotlkClassRules()
             return true;
         }
         return false;
-    }
-
-    /**
-     * 3.3.5a's Judgements of Light, Wisdom and Justice: "Unleashes the energy of a Seal spell to judge an enemy for
-     * $20185d [its debuff] ... Refer to individual Seals for additional Judgement effect. Only one Judgement per
-     * Paladin can be active at any one time" (their tooltips): the seal stays; its own judgement strikes, by the
-     * seal's tooltip ("Unleashing this Seal's energy will ..."):
-     * $(UL
-     * $(LI Righteousness, Command: 20187's, 20467's own formula.)
-     * $(LI Vengeance, Corruption: "${1+0.22*$SPH+0.14*$AP} Holy damage ... increased by 10% for each application of
-     *   Holy Vengeance [Blood Corruption] on the target".)
-     * $(LI Blood, the Martyr: "${0.26*$mw+0.11*$AP+0.18*$SPH} ... at the cost of health equal to 33% of the damage
-     *   caused" (the weapon's 26% its effect's; the cost of its average, our estimate).)
-     * $(LI Light, Wisdom, Justice: 54158's "${1+0.25*$SPH+0.16*$AP} Holy damage".))
-     */
-    private bool judge(const(SpellInfo)* spell, UnitRef target)
-    {
-        static immutable uint[2][] debuffs = [[20_271, 20_185], [53_408, 20_186], [53_407, 20_184]];
-        uint debuff;
-        foreach (ref d; debuffs)
-            if (d[0] == spell.id)
-                debuff = d[1];
-        if (!debuff)
-            return false;
-        Aura seal;
-        foreach (aura; me.state.auras.list)
-            if (isSeal(aura.spell) && aura.caster == me.state.guid)
-                seal = aura;
-        if (!target || !target.alive || seal is null)
-            return true;
-        foreach (ref d; debuffs) // one Judgement of this paladin's on it
-            if (auto set = aurasOf(target))
-                foreach (aura; set.list)
-                    if (aura.spell.id == d[1] && aura.caster == me.state.guid)
-                    {
-                        loseAuraOf(me.map, target, aura);
-                        break;
-                    }
-        castCustom(debuff, target.combatGuid);
-        // Heart of the Crusader: "your Judgement spells will also increase the critical strike chance of all attacks
-        // made against that target by an additional $s1%" (its rank's 21183, 54498, 54499)
-        static immutable uint[2][] crusader = [[20_335, 21_183], [20_336, 54_498], [20_337, 54_499]];
-        foreach (ref c; crusader)
-            if (me.state.auras.find(c[0]))
-                castCustom(c[1], target.combatGuid);
-        // Judgements of the Just: "your Judgement spells also reduce the melee attack speed of the target" (its first
-        // effect is 68055's amount)
-        enum uint judgementsOfTheJust = 68_055;
-        if (me.state.auras.find(53_695) || me.state.auras.find(53_696))
-            castCustom(judgementsOfTheJust, target.combatGuid);
-        const sp = spells.spellPower(1 << 1), ap = me.state.stats.attackPower;
-        uint strike = 54_158;
-        int amount = cast(int)(1 + 0.25f * sp + 0.16f * ap); // (none: the strike's own formula)
-        switch (seal.spell.id)
-        {
-        case 20_154, 21_084:
-            strike = 20_187;
-            amount = 0;
-            break;
-        case 20_375:
-            strike = 20_467;
-            amount = 0;
-            break;
-        case 31_801, 53_736:
-            const dot = seal.spell.id == 31_801 ? 31_803 : 53_742;
-            uint stacks;
-            if (auto set = aurasOf(target))
-                foreach (aura; set.list)
-                    if (aura.spell.id == dot && aura.caster == me.state.guid)
-                        stacks = aura.stacks;
-            strike = seal.spell.id == 31_801 ? 31_804 : 53_733;
-            amount = cast(int)((1 + 0.22f * sp + 0.14f * ap) * (1 + 0.1f * stacks));
-            break;
-        case 31_892, 53_720:
-            const blood = seal.spell.id == 31_892;
-            strike = blood ? 31_898 : 53_726;
-            amount = cast(int)(0.11f * ap + 0.18f * sp);
-            const weapon = me.state.stats.damage[0];
-            const cost = cast(int)(((weapon.min + weapon.max) / 2 * 0.26f + amount) * 33 / 100);
-            if (cost > 0)
-                castCustom(blood ? 32_220 : 53_725, me.state.guid, CustomValues.first(cost));
-            break;
-        default:
-            break;
-        }
-        castCustom(strike, target.combatGuid, amount ? CustomValues.first(amount) : CustomValues.init);
-        return true;
     }
 
     /**
@@ -1167,32 +900,6 @@ mixin template WotlkClassRules()
     }
 
     /**
-     * Eclipse: "When you critically hit with Starfire, you have a $h1% chance of increasing damage done by Wrath by
-     * $48517s1%. When you critically hit with Wrath, you have a ${$h*0.6}% chance of increasing your critical strike
-     * chance with Starfire by $48518s1%. Each effect lasts $48518d and each has a separate $s1 sec cooldown. Both
-     * effects cannot occur simultaneously" (its tooltip; its proc chance `$h` rolled before this).
-     */
-    private bool eclipse(Aura aura, const ref ProcHit hit)
-    {
-        import core.time : seconds;
-
-        enum uint solar = 48_517, lunar = 48_518;
-        enum ulong wrath = 0x1, starfire = 0x4;
-        if (!(hit.procEx & ProcEx.criticalHit) || hit.spell is null)
-            return false;
-        const byStarfire = ofFamily(hit.spell, SpellFamily.druid, starfire);
-        if (!byStarfire && !ofFamily(hit.spell, SpellFamily.druid, wrath))
-            return false;
-        const k = byStarfire ? 0 : 1;
-        if (env.now() < eclipseReady[k] || me.state.auras.find(solar) || me.state.auras.find(lunar)
-                || (!byStarfire && uniform01(me.map.random) >= 0.6f))
-            return false;
-        eclipseReady[k] = env.now() + aura.spell.simpleValue(0).seconds;
-        castCustom(byStarfire ? solar : lunar, me.state.guid);
-        return true;
-    }
-
-    /**
      * Starfall's each second (its rank's dummy, 50286 and on): "You summon a flurry of stars from the sky on all targets
      * within $53198a yards of the caster, each dealing $53195s1 Arcane damage ... Maximum 20 stars. Lasts $53201d" (its
      * tooltip): over its ten seconds two stars a second, each at an enemy there at random (our reading of the 20).
@@ -1238,8 +945,6 @@ mixin template WotlkClassRules()
     {
         import dmangos.world.character.experience : grayLevel;
 
-        if (classProc(character, aura, hit, c, casts)) // (wotlkclassprocs)
-            return true;
         enum uint bloodPresence = 63_611, bloodHeal = 50_475, bloodthirstAura = 23_885, bloodthirst = 23_881;
         if (aura.spell.id == bloodthirstAura) // Bloodthirst: "will restore $m2% of max health" (its proc's own: 30)
         {
@@ -1396,23 +1101,19 @@ mixin template WotlkClassRules()
      */
     private bool thassarian(const(SpellInfo)* spell, ulong target)
     {
-        import std.algorithm.searching : canFind;
-
         static immutable uint[2][] twins = [[49_998, 66_188], [49_999, 66_950], [45_463, 66_951], [49_923, 66_952],
             [49_924, 66_953], [49_020, 66_198], [51_423, 66_972], [51_424, 66_973], [51_425, 66_974], [45_462, 66_216],
             [49_917, 66_988], [49_918, 66_989], [49_919, 66_990], [49_920, 66_991], [49_921, 66_992], [56_815, 66_217],
             [45_902, 66_215], [49_926, 66_975], [49_927, 66_976], [49_928, 66_977], [49_929, 66_978], [49_930, 66_979],
             [49_143, 66_196], [51_416, 66_958], [51_417, 66_959], [51_418, 66_960], [51_419, 66_961], [55_268, 66_962]];
         enum uint talent = 65_661; // (its first rank)
-        foreach (ref t; twins)
-            if (t[0] == spell.id)
-            {
-                if (auto held = talentAura(talent))
-                    if (uniform01(me.map.random) * 100 < held.amount[0])
-                        castCustom(t[1], target);
-                return true;
-            }
-        return false;
+        const offHand = rankSpell(twins, spell.id);
+        if (!offHand)
+            return false;
+        if (auto held = talentAura(talent))
+            if (uniform01(me.map.random) * 100 < held.amount[0])
+                castCustom(offHand, target);
+        return true;
     }
 
     /**
@@ -2025,24 +1726,6 @@ mixin template WotlkClassRules()
                 castCustom(freeze, me.state.guid);
             return;
         }
-    }
-
-    /// Sudden Doom's proc at `hit` on `other`: a Blood Strike's or Heart Strike's that landed casts the Death Knight's
-    /// best Death Coil there, free (a triggered cast).
-    private bool suddenDoom(const ref ProcHit hit, UnitRef other, ref Procs.ProcCast[] casts)
-    {
-        enum ulong bloodStrike = 0x40_0000, heartStrike = 0x100_0000;
-        static immutable uint[] deathCoil = [49_895, 49_894, 49_893, 49_892, 47_541, 52_375];
-        if (hit.spell is null || !other || !hit.damage
-                || !ofFamily(hit.spell, SpellFamily.deathKnight, bloodStrike | heartStrike))
-            return false;
-        foreach (rank; deathCoil)
-            if (me.state.knowsSpell(rank))
-            {
-                casts ~= Procs.ProcCast(rank, other.combatGuid);
-                return true;
-            }
-        return false;
     }
 
     /// Annihilation: "there is a $s1% chance that your Obliterate will do its damage without consuming diseases" (its

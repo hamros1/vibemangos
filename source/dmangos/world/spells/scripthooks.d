@@ -7,7 +7,7 @@
 module dmangos.world.spells.scripthooks;
 
 import dmangos.clientversion : isTbc;
-import dmangos.scripting.api : ActionResult, EntityRef, Location;
+import dmangos.scripting.api : ActionResult, EntityRef, Location, SpellTrait;
 import dmangos.world.character : Character;
 import dmangos.world.combat.unit : UnitKind;
 import dmangos.world.core.defines : equipmentSlotEnd;
@@ -19,6 +19,7 @@ import dmangos.world.objects.movement : Position;
 import dmangos.world.spells : SpellInfo;
 import dmangos.world.spells.aurastate : AuraState, withAuraState;
 import dmangos.world.spells.casting : radius;
+import dmangos.world.spells.auras : Aura;
 import dmangos.world.spells.difficulty : auraIds;
 import dmangos.world.spells.scriptactions : auraOf;
 import dmangos.world.spells.ids : ImplicitTarget, SpellEffect;
@@ -160,6 +161,198 @@ int costOf(Map map, EntityRef player, uint spell)
     auto p = playerOf(map, player);
     const known = p is null ? null : p.env.worldData.spells.spell(spell);
     return known is null ? 0 : p.spells.costOf(*known);
+}
+
+/// Whether a unit is here and alive.
+bool alive(Map map, EntityRef who) { return map !is null && map.unit(who.guid).alive; }
+
+/// A player's melee attack power, its main hand's swing time in milliseconds and average damage; 0 if it is not here.
+int attackPower(Map map, EntityRef player)
+{
+    auto p = playerOf(map, player);
+    return p is null ? 0 : p.state.stats.attackPower;
+}
+
+/// ditto
+uint swingTime(Map map, EntityRef player)
+{
+    auto p = playerOf(map, player);
+    return p is null ? 0 : p.state.stats.attackTime[0];
+}
+
+/// ditto
+float swingDamage(Map map, EntityRef player)
+{
+    auto p = playerOf(map, player);
+    return p is null ? 0 : (p.state.stats.damage[0].min + p.state.stats.damage[0].max) / 2;
+}
+
+/// A player's spell power for `schoolMask`; 0 if it is not here.
+int schoolPower(Map map, EntityRef player, uint schoolMask)
+{
+    auto p = playerOf(map, player);
+    return p is null ? 0 : cast(int) p.spells.spellPower(schoolMask);
+}
+
+/// A death knight's ready runes, a bit each; 0 if it is not here, or not on 3.3.5a.
+uint readyRunes(Map map, EntityRef player)
+{
+    auto p = playerOf(map, player);
+    return p is null ? 0 : p.state.readyRuneMask();
+}
+
+/// `player` casts `spell` at `target`, triggered.
+ActionResult castBy(Map map, EntityRef player, uint spell, EntityRef target)
+{
+    import dmangos.world.spells.casting : SpellCastResult;
+
+    auto p = playerOf(map, player);
+    return p is null ? ActionResult.notHere : p.classRules.castCustom(spell, target.guid) == SpellCastResult.ok
+        ? ActionResult.ok : ActionResult.notAllowed;
+}
+
+/// Whether `spell` is of kind `trait` (`SpellContext.spellIs`).
+bool hasTrait(const(SpellInfo)* spell, SpellTrait trait) pure nothrow @nogc @safe
+{
+    import dmangos.world.spells.ids : AuraType;
+
+    enum uint manaPower = 0, silenced = 9, interrupted = 26; // (the last two mechanics)
+    if (spell is null)
+        return false;
+    bool applies(AuraType type) { return spell.casting.applyAuraName[].canFind(type); }
+    final switch (trait)
+    {
+    case SpellTrait.direct:
+        return spell.hasEffect(SpellEffect.schoolDamage) || spell.hasEffect(SpellEffect.heal);
+    case SpellTrait.atOneEnemy:
+        return spell.implicitTargetA[].canFind(ImplicitTarget.enemy);
+    case SpellTrait.costs:
+        return spell.casting.manaCost || spell.casting.manaCostPercentage;
+    case SpellTrait.costsMana:
+        return spell.casting.powerType == manaPower;
+    case SpellTrait.silences:
+        static bool stops(uint mechanic) { return mechanic == silenced || mechanic == interrupted; }
+        return stops(spell.casting.mechanic) || spell.casting.effectMechanic[].canFind!stops
+            || spell.hasEffect(SpellEffect.interruptCast);
+    case SpellTrait.slows:
+        return applies(AuraType.modDecreaseSpeed);
+    case SpellTrait.roots:
+        return applies(AuraType.modRoot);
+    case SpellTrait.seal:
+        import dmangos.world.spells.classspells : isSeal;
+        return isSeal(spell);
+    }
+}
+
+/// ditto, of `spell` in the world data `map` was made with.
+bool spellIs(Map map, uint spell, SpellTrait trait)
+{
+    return map !is null && map.world !is null && hasTrait(map.world.spellInfo(spell), trait);
+}
+
+/// A player's aura of `spell` does not proc for `ms`, and `waiting` says so (`SpellContext.startWait`).
+void startWait(Map map, EntityRef player, uint spell, uint ms)
+{
+    if (auto p = playerOf(map, player))
+        p.procs.startWait(spell, ms);
+}
+
+/// ditto
+bool waiting(Map map, EntityRef player, uint spell)
+{
+    auto p = playerOf(map, player);
+    return p !is null && p.procs.waiting(spell);
+}
+
+/// The spell of the last matching aura a player cast on itself.
+uint ownAuraOfKind(Map map, EntityRef player, SpellTrait trait)
+{
+    auto p = playerOf(map, player);
+    if (p !is null)
+        foreach_reverse (aura; p.state.auras.list)
+            if (aura.caster == player.guid && hasTrait(aura.spell, trait))
+                return aura.spell.id;
+    return 0;
+}
+
+private Aura auraBy(Map map, EntityRef who, uint spell, EntityRef by)
+{
+    auto auras = map is null ? null : map.unit(who.guid).auraSet;
+    return auras is null ? null : auras.find(spell, by.guid);
+}
+
+/// `by`'s aura of `spell` goes from `who`.
+ActionResult removeAuraBy(Map map, EntityRef who, uint spell, EntityRef by)
+{
+    import dmangos.world.spells.auraapplication : loseAuraOf;
+
+    auto aura = by ? auraBy(map, who, spell, by) : null;
+    if (aura is null)
+        return ActionResult.notHere;
+    loseAuraOf(map, map.unit(who.guid), aura);
+    return ActionResult.ok;
+}
+
+/// The stacks of `by`'s aura of `spell` on `who`.
+uint stacksBy(Map map, EntityRef who, uint spell, EntityRef by)
+{
+    const aura = by ? auraBy(map, who, spell, by) : null;
+    return aura is null ? 0 : aura.stacks;
+}
+
+/// `player`'s aura of `spell` lasts its whole time again.
+ActionResult refreshAura(Map map, EntityRef player, uint spell)
+{
+    auto p = playerOf(map, player);
+    auto aura = p is null ? null : p.state.auras.find(spell);
+    if (aura is null)
+        return ActionResult.notHere;
+    aura.duration = aura.maxDuration;
+    p.state.auras.writeSlot(aura, p.state.values);
+    return ActionResult.ok;
+}
+
+/// `player`'s own aura of `family` and `familyMask` lasts its spell's longest time.
+ActionResult refreshLongest(Map map, EntityRef player, uint family, ulong familyMask)
+{
+    import dmangos.world.spells.modifiers : SpellModOp;
+
+    auto p = playerOf(map, player);
+    if (p is null)
+        return ActionResult.notHere;
+    foreach (aura; p.state.auras.list)
+        if (aura.caster == player.guid && aura.spell.casting.spellFamilyName == family
+                && (aura.spell.casting.spellFamilyFlags & familyMask))
+            if (const entry = p.env.clientData.spellDurations.lookup(aura.spell.casting.durationIndex))
+            {
+                aura.duration = aura.maxDuration = p.spells.spellMod(SpellModOp.duration, aura.spell, entry.maximum);
+                p.state.auras.writeSlot(aura, p.state.values);
+                return ActionResult.ok;
+            }
+    return ActionResult.failed;
+}
+
+/// The highest rank `player` knows of the chain of `firstRank`; 0 if none.
+uint highestKnown(Map map, EntityRef player, uint firstRank)
+{
+    auto p = playerOf(map, player);
+    return p is null ? 0 : p.classRules.highestKnown(firstRank);
+}
+
+/// Effect `effect`'s amount of `spell`, if `player` knows it.
+int knownAmount(Map map, EntityRef player, uint spell, ubyte effect)
+{
+    auto p = playerOf(map, player);
+    const known = p is null || effect > 2 || !p.state.knowsSpell(spell) ? null : p.env.worldData.spells.spell(spell);
+    return known is null ? 0 : known.simpleValue(effect);
+}
+
+/// Whom `player`'s threat goes to (`SpellEffects.threatRedirect`); nothing: itself.
+EntityRef threatAlly(Map map, EntityRef player)
+{
+    float share;
+    auto p = playerOf(map, player);
+    return p is null ? EntityRef.init : EntityRef(p.effects.threatRedirect(share));
 }
 
 /// What the aura of `spell` by `by` on `who` has still to do over its ticks left.
@@ -529,5 +722,70 @@ mixin template SpellScriptHooks()
     size_t hostThreatListOf(EntityRef creature, EntityRef[] into)
     {
         return dmangos.world.spells.scripthooks.threatListOf(scriptWorld(), creature, into);
+    }
+    import dmangos.scripting.api : SpellTrait;
+
+    ActionResult hostCastBy(EntityRef player, uint spell, EntityRef target)
+    {
+        return dmangos.world.spells.scripthooks.castBy(scriptWorld(), player, spell, target);
+    }
+    bool hostSpellIs(uint spell, SpellTrait trait)
+    {
+        return dmangos.world.spells.scripthooks.spellIs(scriptWorld(), spell, trait);
+    }
+    void hostStartWait(EntityRef player, uint spell, uint ms)
+    {
+        dmangos.world.spells.scripthooks.startWait(scriptWorld(), player, spell, ms);
+    }
+    bool hostWaiting(EntityRef player, uint spell)
+    {
+        return dmangos.world.spells.scripthooks.waiting(scriptWorld(), player, spell);
+    }
+    bool hostAlive(EntityRef who) { return dmangos.world.spells.scripthooks.alive(scriptWorld(), who); }
+    int hostAttackPower(EntityRef player)
+    {
+        return dmangos.world.spells.scripthooks.attackPower(scriptWorld(), player);
+    }
+    uint hostSwingTime(EntityRef player) { return dmangos.world.spells.scripthooks.swingTime(scriptWorld(), player); }
+    float hostSwingDamage(EntityRef player)
+    {
+        return dmangos.world.spells.scripthooks.swingDamage(scriptWorld(), player);
+    }
+    int hostSchoolPower(EntityRef player, uint schoolMask)
+    {
+        return dmangos.world.spells.scripthooks.schoolPower(scriptWorld(), player, schoolMask);
+    }
+    uint hostReadyRunes(EntityRef player) { return dmangos.world.spells.scripthooks.readyRunes(scriptWorld(), player); }
+    uint hostOwnAuraOfKind(EntityRef player, SpellTrait trait)
+    {
+        return dmangos.world.spells.scripthooks.ownAuraOfKind(scriptWorld(), player, trait);
+    }
+    ActionResult hostRemoveAuraBy(EntityRef who, uint spell, EntityRef by)
+    {
+        return dmangos.world.spells.scripthooks.removeAuraBy(scriptWorld(), who, spell, by);
+    }
+    uint hostStacksBy(EntityRef who, uint spell, EntityRef by)
+    {
+        return dmangos.world.spells.scripthooks.stacksBy(scriptWorld(), who, spell, by);
+    }
+    ActionResult hostRefreshAura(EntityRef player, uint spell)
+    {
+        return dmangos.world.spells.scripthooks.refreshAura(scriptWorld(), player, spell);
+    }
+    ActionResult hostRefreshLongest(EntityRef player, uint family, ulong familyMask)
+    {
+        return dmangos.world.spells.scripthooks.refreshLongest(scriptWorld(), player, family, familyMask);
+    }
+    uint hostHighestKnown(EntityRef player, uint firstRank)
+    {
+        return dmangos.world.spells.scripthooks.highestKnown(scriptWorld(), player, firstRank);
+    }
+    int hostKnownAmount(EntityRef player, uint spell, ubyte effect)
+    {
+        return dmangos.world.spells.scripthooks.knownAmount(scriptWorld(), player, spell, effect);
+    }
+    EntityRef hostThreatAlly(EntityRef player)
+    {
+        return dmangos.world.spells.scripthooks.threatAlly(scriptWorld(), player);
     }
 }
