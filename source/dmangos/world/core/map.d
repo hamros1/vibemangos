@@ -508,6 +508,186 @@ final class Map : MotionWorld
         return entities.length - players.length;
     }
 
+    import dmangos.world.core.mapmigration : MapMigration;
+    import dmangos.world.core.mapreplication : MapReplication;
+    import dmangos.world.core.mapterrain : MapTerrain;
+    import dmangos.world.core.mapsight : MapSight;
+    mixin MapMigration;
+    mixin MapReplication;
+    mixin MapTerrain;
+    mixin MapSight;
+
+    // Kept beside the slots: they read raw fields, which only map.d is recorded for (tools/harness/fields-lint.py).
+
+    /// A replica of `guid`, simulated by node `owner`, in `cell` (`encodeState`).
+    void replicaCreated(ushort owner, ulong cell, ulong guid, const(ubyte)[] state, ulong ownership = 0)
+    {
+        auto slot = slotFor(guid);
+        if (slot != uint.max)
+        {
+            if (!at(slot).replica)
+                return; // this node simulates it now: the message is from before the change
+            // A player's from an earlier owner than its replica's: news from before the change (audit 2026-12-01,
+            // cluster finding 8).
+            if (auto held = cast(Replica) at(slot).object)
+                if (held.owner != owner && ownership < held.ownership)
+                    return;
+        }
+        auto replica = makeReplica(guid, owner, state);
+        replica.ownership = ownership;
+        const at_ = cellKeyAt(replica.position.x, replica.position.y);
+        if (slot != uint.max)
+        {
+            // A newer replica of it, in its slot: its viewers keep seeing it.
+            auto e = &at(slot);
+            e.object = replica;
+            e.mover = replica;
+            e.visibilityAt = replica.position;
+            if (e.cell != at_)
+            {
+                takeFromCell(slot);
+                putInCell(slot, at_);
+            }
+            else
+                updateObjectCollision(slot);
+        }
+        else
+        {
+            slot = newEntity(Entity(guid, null, replica, replica, true, noCell, 0, noCell, replica.position));
+            ++replicaCount_;
+            putInCell(slot, at_);
+        }
+        startTicking(slot);
+        if (replica.fieldsOf.type == TypeId.gameObject && gameObjectTemplate !is null)
+        {
+            import dmangos.world.objects.updatefields : OBJECT_FIELD_ENTRY;
+
+            indexTrap(guid, gameObjectTemplate(replica.fieldsOf.get!OBJECT_FIELD_ENTRY), replica.fieldsOf);
+        }
+        updateObjectVisibility(replica);
+    }
+
+    /// A standing creature takes the platform under its feet as its support until it walks off.
+    private void boardCreatureOnPlatform(Creature rider)
+    {
+        import dmangos.world.objects.movement : MovementFlags;
+        import dmangos.world.objects.spline : wrapAngle;
+        import dmangos.world.core.defines : UnitFlags;
+
+        if (!rider.alive || !rider.spline.finalized || rider.flyingMovement || rider.meleeController
+            || rider.movement.has(MovementFlags.swimming) || (rider.values.unitFlags & UnitFlags.playerControlled))
+            return;
+        const p = rider.position;
+        const slot = objectCollision.standingPlatform(Vector3(p.x, p.y, p.z));
+        if (slot == uint.max || !entities.holds(slot))
+            return;
+        if (hasStaticGround(Vector3(p.x, p.y, p.z), 0.25f))
+            return; // its feet were already on a stationary floor
+        auto platform = at(slot).object;
+        Position deck;
+        if (!objectCollision.platformPose(slot, platform.fields.get!GAMEOBJECT_FACING, deck))
+            return;
+        const dx = p.x - deck.x, dy = p.y - deck.y, s = sin(deck.orientation), c = cos(deck.orientation);
+        rider.movement.flags |= MovementFlags.onTransport;
+        rider.movement.transportGuid = platform.guid;
+        rider.movement.transportOffset = Position(dx * c + dy * s, dy * c - dx * s, p.z - deck.z,
+            wrapAngle(p.orientation - deck.orientation));
+        rider.movement.time = serverTime();
+        rider.lastPlatformUpdate = clockMs;
+        rider.tellPlatformMovement(this);
+    }
+
+    private void advancePlatformRider(Creature rider, int elapsedMs)
+    {
+        import dmangos.world.objects.transports : passengerPosition;
+
+        auto movement = &rider.movement;
+        movement.time = serverTime();
+        const slot = slotFor(movement.transportGuid);
+        auto platform = slot == uint.max ? null : at(slot).object;
+        Position deck;
+        if (platform is null || !objectCollision.platformPose(slot, platform.fields.get!GAMEOBJECT_FACING, deck))
+        {
+            // During a handoff the platform's replica can arrive a tick or two after the creature.
+            if ((rider.missingPlatformMs += elapsedMs) >= 1000)
+                rider.leavePlatform(this);
+            return;
+        }
+        rider.missingPlatformMs = 0;
+        const offset = movement.transportOffset;
+        Position p;
+        passengerPosition(deck.x, deck.y, deck.z, deck.orientation, offset.x, offset.y, offset.z, offset.orientation,
+            p.x, p.y, p.z, p.orientation);
+        enum float edge = 256 * cellSize - 0.5f;
+        if (!p.isFinite || abs(p.x) > edge || abs(p.y) > edge || p == movement.position)
+            return;
+        movement.position = p;
+        if (clockMs - rider.lastPlatformUpdate >= 250)
+        {
+            rider.lastPlatformUpdate = clockMs;
+            rider.tellPlatformMovement(this);
+        }
+    }
+
+    /**
+     * Where `who` sees from: the object or unit in its `PLAYER_FARSIGHT` (Far Sight's and Eagle Eye's spot, the
+     * unit under its Mind Vision) while that is on this map; else where it stands.
+     */
+    package(dmangos.world) Position eyeOf(Inhabitant who, out bool far)
+    {
+        const target = who.state.values.get!PLAYER_FARSIGHT;
+        far = false;
+        if (target == 0 || target == who.state.guid)
+            return who.state.position;
+        const slot = slotFor(target);
+        if (slot == uint.max)
+        {
+            const viewer = slotFor(who.state.guid);
+            if (viewer != uint.max && at(viewer).eyeGuid == target && clockMs < at(viewer).eyeUntil)
+            {
+                far = true;
+                return at(viewer).eye;
+            }
+            return who.state.position;
+        }
+        far = true;
+        return at(slot).player !is null ? at(slot).player.state.position : at(slot).object.position;
+    }
+
+    /**
+     * `updateVisibility`'s first phase: where `who` sees from (its eye, `far` if that is not where it stands), and
+     * whether it sees one way (a ghost); `symmetric` if every player on the map sees alike, so what `who` knows is
+     * what knows `who`.
+     */
+    private Position updateEye(Inhabitant who, uint slot, out bool far, out bool symmetric)
+    {
+        const guid = who.state.guid;
+        at(slot).visibilityAt = who.state.position;
+        const eye = eyeOf(who, far);
+        at(slot).farSeeing = far;
+        at(slot).eye = eye;
+        if (far)
+        {
+            const target = who.state.values.get!PLAYER_FARSIGHT;
+            if (slotFor(target) != uint.max)
+                retainEye(guid, target, eye);
+        }
+        else
+            at(slot).eyeGuid = 0;
+        const oneWay = seenOneWay(who.state, far);
+        const turned = oneWay != at(slot).oneWay;
+        if (turned)
+        {
+            at(slot).oneWay = oneWay;
+            oneWay ? ++oneWays : --oneWays;
+        }
+        // No ghost on the map: everyone in sight sees each other, so what `who` knows is what knows `who`: no rule
+        // to ask, no other player's set to read (a cache miss each, in a crowd), no pass over those who see it.
+        // Not when `who` has just died or lived (its sets are still one way from before).
+        symmetric = oneWays == 0 && !turned;
+        return eye;
+    }
+
     // -----------------------------------------------------------------------
     // Slots
     // -----------------------------------------------------------------------
@@ -1322,930 +1502,6 @@ final class Map : MotionWorld
     }
 
     // -----------------------------------------------------------------------
-    // Players moving between nodes
-    // -----------------------------------------------------------------------
-
-    /// How long a guid an arriving player's client has may wait for this map to hold it.
-    enum Duration lingerFor = 5.seconds;
-
-    /// Every guid the player's client has from this map: objects and players.
-    ulong[] knownTo(ulong guid)
-    {
-        ulong[] known;
-        const slot = slotFor(guid);
-        if (slot == uint.max || at(slot).player is null)
-            return known;
-        foreach (k; at(slot).known)
-            known ~= at(k).guid;
-        return known;
-    }
-
-    /**
-     * A player's simulation leaves for node `next`. Its replica takes the same slot while the cell is
-     * observed for combat or a client still sees it. An update from the next owner replaces the replica.
-     */
-    void removeForMigration(Inhabitant who, ushort next)
-    {
-        const guid = who.state.guid;
-        const slot = slotFor(guid);
-        auto placeholder = new Replica(guid, next, encodePlayerState(who.state, serverTime()));
-        foreach (k; knownOf(slot, wantPlayers: true) ~ knownOf(slot, wantPlayers: false))
-            unsee(slot, k);
-        clearInterest(slot);
-        releaseCasterReplicas(slot);
-        at(slot).replicatedTo = null; // the next node's replica replaces those elsewhere
-        at(slot).lingering = null;
-        lingerUntil.remove(guid);
-        if (at(slot).viewers.length == 0 && (replicator is null || at(slot).cell !in localInterest))
-            return dropEntity(slot);
-        takeFromCell(slot);
-        dropValue(players, slot);
-        auto e = &at(slot);
-        e.player = null;
-        e.object = placeholder;
-        e.mover = placeholder;
-        e.replica = true;
-        ++replicaCount_;
-        e.known = SlotBits.init;
-        e.visibilityAt = placeholder.position;
-        putInCell(slot, cellKeyAt(placeholder.position.x, placeholder.position.y));
-    }
-
-    /**
-     * A player's simulation arrives from another node; its client already has `known`. Nothing it has
-     * is sent again: what is in sight and known is marked seen, what is in sight and new is created,
-     * what it has but is out of sight goes out of range, and what it has that this map does not hold
-     * yet lingers until its replica comes (adopted silently) or `lingerFor` passes (out of range).
-     * Players here who saw its replica go on seeing it, now as itself.
-     */
-    void addMigrated(Inhabitant who, const(ulong)[] known)
-    {
-        const guid = who.state.guid;
-        bool[ulong] knows;
-        foreach (k; known)
-            knows[k] = true;
-
-        // Its replica here, if any, becomes the player in its slot: those who saw it see the real one now.
-        bool[uint] sawReplica;
-        auto slot = slotFor(guid);
-        if (slot != uint.max && at(slot).replica)
-        {
-            foreach (v; at(slot).viewers)
-                sawReplica[v] = true;
-            takeFromCell(slot);
-            stopTicking(slot);
-            auto e = &at(slot);
-            e.object = null;
-            e.mover = null;
-            e.replica = false;
-            --replicaCount_;
-            e.player = who;
-        }
-        else
-            slot = newEntity(Entity(guid, who));
-        players ~= slot;
-        place(slot, who.state.position);
-        at(slot).visibilityAt = who.state.position;
-        updateInterest(slot, who.state.position); // for peers, and for unloading idle cells
-        const time = serverTime();
-
-        // Players in sight: each pair gets what it does not have.
-        bool[uint] inSight;
-        UpdateData received;
-        MapObject[] personalAfter; // shown with a view of their own, after their create blocks
-        foreach (o; playerSlotsNear(who.state.position, settings.visibilityDistance))
-        {
-            if (o == slot)
-                continue;
-            auto other = at(o).player;
-            inSight[o] = true;
-            see(slot, o);
-            see(o, slot);
-            if (other.state.guid !in knows)
-                received.append(other.appearanceFor(who, time));
-            if (o !in sawReplica)
-                deliverUpdate(other, who.appearanceFor(other, time));
-        }
-        foreach (o, _; sawReplica)
-            if (o !in inSight)
-            {
-                unsee(o, slot);
-                UpdateData forget;
-                forget.addOutOfRange([guid]);
-                deliverUpdate(at(o).player, forget);
-            }
-
-        // Objects in sight.
-        foreach (o; objectSlotsNear(who.state.position, settings.visibilityDistance, load: true))
-        {
-            auto object = at(o).object;
-            if (!objectVisibleTo(o, object, who, at(o).replica))
-                continue;
-            inSight[o] = true;
-            see(slot, o);
-            if (object.guid !in knows)
-            {
-                if (!received.empty && received.byteSize + object.appearance(time).byteSize > maxUpdatePacketBytes)
-                {
-                    deliverUpdate(who, received);
-                    received = UpdateData.init;
-                }
-                received.append(object.appearance(time));
-                personalAfter ~= object;
-            }
-        }
-        if (!received.empty)
-            deliverUpdate(who, received);
-        foreach (object; personalAfter)
-            personalize(who, object);
-
-        // What the client has that is not in sight: out of range if this map holds it, lingering if not.
-        ulong[] gone;
-        foreach (k; known)
-        {
-            if (k == guid)
-                continue;
-            const s = slotFor(k);
-            if (s != uint.max && s in inSight)
-                continue;
-            if (s != uint.max || !questSpawnVisible(who.state, k))
-                gone ~= k;
-            else
-                at(slot).lingering ~= k;
-        }
-        if (gone.length)
-        {
-            UpdateData forget;
-            forget.addOutOfRange(gone);
-            deliverUpdate(who, forget);
-        }
-        if (at(slot).lingering.length)
-            lingerUntil[guid] = MonoTime.currTime + lingerFor;
-        replicatePlayer(who);
-    }
-
-    /// Whether `object` lingered for the player in `slot` (its client has it): now it is simply seen.
-    private bool adoptLingering(uint slot, ulong object)
-    {
-        auto lingering = &at(slot).lingering;
-        foreach (g; *lingering)
-            if (g == object)
-            {
-                dropValue(*lingering, object);
-                return true;
-            }
-        return false;
-    }
-
-    /// Lingering guids whose replica did not come in time go out of range on the client.
-    private void expireLingering()
-    {
-        if (lingerUntil.length == 0)
-            return;
-        const now = MonoTime.currTime;
-        ulong[] done;
-        foreach (player, until; lingerUntil)
-            if (now >= until)
-            {
-                done ~= player;
-                const slot = slotFor(player);
-                if (slot != uint.max && at(slot).player !is null && at(slot).lingering.length)
-                {
-                    UpdateData forget;
-                    forget.addOutOfRange(at(slot).lingering);
-                    deliverUpdate(at(slot).player, forget);
-                    at(slot).lingering = null;
-                }
-            }
-        foreach (player; done)
-            lingerUntil.remove(player);
-    }
-
-    /// Puts a resting object back in the tick: something gave it something to do.
-    void wake(ulong guid)
-    {
-        const slot = slotFor(guid);
-        if (slot != uint.max && at(slot).mover !is null)
-            startTicking(slot);
-    }
-
-    /**
-     * What each cell holds, weighed for how much of the loop it takes: an object in the tick
-     * `ticking`, a resting one `resting`, a player simulated here `player`. Replicas count for nothing
-     * here: the node that simulates them weighs them.
-     */
-    void weighCells(uint ticking, uint resting, uint player, scope void delegate(ulong cell, ulong weight) sink)
-    {
-        ulong[ulong] weights;
-        foreach (slot, ref e; entities)
-        {
-            if (e.replica || e.cell == noCell)
-                continue;
-            const weight = e.player !is null ? player : e.tickIndex != notTicking ? ticking : resting;
-            weights[e.cell] = weights.get(e.cell, 0) + weight;
-        }
-        foreach (cell, weight; weights)
-            sink(cell, weight);
-    }
-
-    /// Objects in the tick now (neither resting nor asleep).
-    @property size_t tickingCount() const
-    {
-        return ticking.length;
-    }
-
-    /// Objects asleep on the timer wheel now.
-    @property size_t sleepingCount() const
-    {
-        return sleeping;
-    }
-
-    /// An object moved; its cell follows, and who sees it once it has gone far enough.
-    void objectRelocated(MapObject object)
-    {
-        const slot = objectSlot(object);
-        if (slot == uint.max)
-            return;
-        const position = object.position;
-        // A creature notices and is noticed at most once a second.
-        if (auto creature = cast(Creature) object)
-            if (clockMs >= at(slot).noticeAt)
-            {
-                at(slot).noticeAt = clockMs + aiRelocationNotifyDelay;
-                creatureNoticing(creature, slot);
-            }
-        const key = cellKeyAt(position.x, position.y);
-        if (at(slot).mover !is null && at(slot).cell != key)
-        {
-            takeFromCell(slot);
-            putInCell(slot, key);
-            replicate(slot, key);
-            if (at(slot).interest.length)
-                updateInterest(slot, position);
-        }
-        else if (objectCollision !is null && object.fields.type == TypeId.gameObject)
-            updateObjectCollision(slot);
-        if (distanceSquared(at(slot).visibilityAt, position) < settings.relocationLimit ^^ 2)
-            return;
-        at(slot).visibilityAt = position;
-        updateObjectVisibility(object);
-    }
-
-    /**
-     * A region was lost (`inside` says which cells): the objects that spawned there go, the players
-     * who saw them are told they are out of range, and the cells may load again if regained.
-     */
-    void release(scope bool delegate(ulong cell) inside)
-    {
-        ulong[] gone;
-        foreach (slot, ref e; entities)
-            if (e.home != noCell && inside(e.home))
-                gone ~= e.guid;
-        forget(gone);
-        ulong[] unloaded;
-        foreach (cell, _; loadedCells)
-            if (inside(cell))
-                unloaded ~= cell;
-        foreach (cell; unloaded)
-            loadedCells.remove(cell);
-    }
-
-    /**
-     * A region leaves for node `next` with its objects (`inside` says which cells are it):
-     * each object homed there is written out by `save`, and stays here as a replica of `next`'s object,
-     * so nobody who sees it notices; peers holding replicas of it will get `next`'s. Returns the bundle
-     * (`dmangos.world.cluster.migration`) for `next`.
-     */
-    const(ubyte)[] migrateOut(scope bool delegate(ulong cell) inside, ushort next,
-        scope Migrant delegate(MapObject) save, const(Migrant)[] timers = null)
-    {
-        uint[] leaving;
-        foreach (slot, ref e; entities)
-            if (e.home != noCell && inside(e.home))
-                leaving ~= slot;
-        Migrant[] migrants = timers.dup;
-        foreach (slot; leaving)
-        {
-            if (!entities.holds(slot))
-                continue;
-            auto migrant = moveObjectOut(slot, next, save);
-            if (migrant.kind != MigrantKind.none)
-                migrants ~= migrant;
-        }
-        ulong[] cells;
-        foreach (cell, _; loadedCells)
-            if (inside(cell))
-                cells ~= cell;
-        foreach (cell; cells)
-            loadedCells.remove(cell);
-        return encodeBundle(cells, migrants);
-    }
-
-    /// A read-only migration bundle for a battleground checkpoint.
-    package(dmangos.world) const(ubyte)[] snapshotObjects(scope Migrant delegate(MapObject) save)
-    {
-        Migrant[] migrants;
-        foreach (slot, ref e; entities)
-            if (e.home != noCell && !e.replica && e.object !is null)
-            {
-                auto migrant = save(e.object);
-                if (migrant.kind == MigrantKind.none)
-                    continue;
-                migrant.home = e.home;
-                migrants ~= migrant;
-            }
-        return encodeBundle(loadedCells.keys, migrants);
-    }
-
-    /// Captures one object and replaces its local simulation with a replica of the new owner.
-    private Migrant moveObjectOut(uint slot, ushort next, scope Migrant delegate(MapObject) save)
-    {
-        auto object = at(slot).object;
-        const home = at(slot).home;
-        auto migrant = save(object);
-        if (migrant.kind == MigrantKind.none)
-            return migrant; // a player's corpse or pet stays here
-        if (world !is null)
-            world.objectLeft(this, object); // its state is in the migrant: what it held here goes
-        migrant.home = home;
-        clearInterest(slot);
-        releaseCasterReplicas(slot);
-        at(slot).home = noCell;
-        at(slot).replicatedTo = null;
-        if (auto source = cast(Replicable) object)
-        {
-            auto replica = makeReplica(object.guid, next, encodeState(source, serverTime()));
-            auto e = &at(slot);
-            e.object = replica;
-            e.mover = replica;
-            e.replica = true;
-            ++replicaCount_;
-            e.visibilityAt = replica.position;
-            const cell = cellKeyAt(replica.position.x, replica.position.y);
-            if (e.cell != cell)
-            {
-                takeFromCell(slot);
-                putInCell(slot, cell);
-            }
-            startTicking(slot);
-        }
-        return migrant;
-    }
-
-    /**
-     * A region arrives with its objects from its last owner: `restore` rebuilds each, which
-     * replaces any replica of it in its slot (its viewers keep seeing it), and the cells it had loaded
-     * count as loaded here.
-     */
-    void migrateIn(const(ubyte)[] bundle, scope MapObject delegate(const ref Migrant) restore)
-    {
-        ulong[] cells;
-        Migrant[] migrants;
-        decodeBundle(bundle, cells, migrants);
-        foreach (cell; cells)
-            loadedCells[cell] = true;
-        foreach (ref m; migrants)
-            moveObjectIn(m, restore);
-    }
-
-    /// Restores one object, retaining the slot and viewers of any existing replica.
-    private void moveObjectIn(const ref Migrant m, scope MapObject delegate(const ref Migrant) restore)
-    {
-        auto object = restore(m);
-        if (object is null)
-            return;
-        const guid = object.guid;
-        const at_ = cellKeyAt(object.position.x, object.position.y);
-        auto slot = slotFor(guid);
-        if (slot != uint.max && at(slot).replica)
-            becomeOwn(slot, object, m.home, at_);
-        else
-        {
-            if (slot != uint.max)
-            {
-                // Spawned afresh here a moment ago (a gained cell loaded before its bundle was applied): the
-                // migrant is the newer state. Its viewers see it go and come back as it really is.
-                import dmangos.log : warning;
-
-                warning!"migration: object %016X was spawned here afresh; the migrated one replaces it"(guid);
-                forget([guid]);
-            }
-            slot = newEntity(Entity(guid, null, object, cast(Moving) object, false, noCell, 0, m.home,
-                object.position));
-            putInCell(slot, at_);
-        }
-        if (at(slot).mover !is null)
-            startTicking(slot);
-        holdCreatureHere(object);
-        if (auto creature = cast(Creature) object)
-            if (creature.ai !is null)
-            {
-                if (creature.ai.inCombat)
-                    trackCreatureCombat(creature, fighting: true);
-                creature.ai.resumeSpellHandoff(this);
-            }
-        if (auto go = cast(GameObject) object)
-            if (world !is null)
-                world.objectScripts.noteTickingObject(go, this); // its script can resume ticking
-        replicate(slot, at_);
-        updateObjectVisibility(object);
-    }
-
-    /// A creature lease moves one spawn independently of the region containing its home.
-    ubyte[] releaseCreatureLoan(ulong guid, ushort next, scope Migrant delegate(MapObject) save)
-    {
-        const slot = slotFor(guid);
-        if (slot == uint.max || at(slot).replica)
-            return null;
-        auto migrant = moveObjectOut(slot, next, save);
-        if (migrant.kind == MigrantKind.none)
-            return null;
-        if (!next)
-            forget([guid]);
-        return cast(ubyte[]) encodeBundle(null, [migrant]);
-    }
-
-    void giveCreatureHome(ulong guid, ulong cell)
-    {
-        const slot = slotFor(guid);
-        if (slot != uint.max && !at(slot).replica)
-            at(slot).home = cell;
-    }
-
-    /// Known unit replicas within the caller's assistance radius.
-    Replica[] creatureReplicasNear(Position center, float range)
-    {
-        Replica[] result;
-        foreach (slot; objectSlotsNear(center, range))
-            if (auto replica = cast(Replica) at(slot).object)
-                if (replica.fields.type == TypeId.unit)
-                    result ~= replica;
-        return result;
-    }
-
-    bool mayAskRemoteAssistance() const { return world !is null && world.lendsCreatures(this); }
-
-    void askRemoteAssistance(Creature caller, UnitRef enemy, float radius)
-    {
-        if (mayAskRemoteAssistance())
-            world.loans.askCreatureLoans(this, caller, enemy, radius);
-    }
-
-    /// Cells were gained: every player looks around again, so those near them load, and so do cells other nodes want.
-    void ownershipGained()
-    {
-        foreach (slot; players.dup)
-            if (entities.holds(slot) && at(slot).player !is null)
-                updateVisibility(at(slot).player);
-        foreach (cell, _; peerCells)
-            loadCell(cell);
-    }
-
-    // -----------------------------------------------------------------------
-    // Replication
-    // -----------------------------------------------------------------------
-
-    /**
-     * Node `peer` wants what this node simulates in the `added` cells, and no longer in the
-     * `removed` ones: replicas go to it and away from it, and wanted cells this node owns load.
-     */
-    void peerInterest(ushort peer, const(ulong)[] added, const(ulong)[] removed)
-    {
-        foreach (cell; removed)
-        {
-            if (auto peers = cell in peerCells)
-            {
-                (*peers).remove(peer);
-                if ((*peers).length == 0)
-                    peerCells.remove(cell);
-            }
-            if (const list = cell in cellLists)
-                foreach (slot; list.objects ~ list.players)
-                    if (at(slot).replicatedTo.canFind(peer) && !hasCasterReplica(at(slot).guid, peer))
-                    {
-                        dropValue(at(slot).replicatedTo, peer);
-                        replicator.remove(peer, id, at(slot).guid);
-                    }
-        }
-        foreach (cell; added)
-        {
-            peerCells[cell][peer] = true;
-            loadCell(cell); // replicates what it spawns
-            if (const list = cell in cellLists)
-            {
-                foreach (slot; list.objects)
-                    replicate(slot, cell);
-                foreach (slot; list.players)
-                    replicatePlayer(at(slot).player);
-            }
-        }
-    }
-
-    /// Node `peer` is gone: it holds no replicas any more, and those it sent go.
-    void peerGone(ushort peer)
-    {
-        ulong[] emptied;
-        foreach (cell, ref peers; peerCells)
-            if (peers.remove(peer) && peers.length == 0)
-                emptied ~= cell;
-        foreach (cell; emptied)
-            peerCells.remove(cell);
-        emptied.length = 0;
-        foreach (guid, ref peers; casterReplicas)
-            if (peers.remove(peer) && !peers.length)
-                emptied ~= guid;
-        foreach (guid; emptied)
-            casterReplicas.remove(guid);
-        ulong[] gone;
-        foreach (slot, ref e; entities)
-        {
-            dropValue(e.replicatedTo, peer);
-            if (e.replica && (cast(Replica) e.object).owner == peer)
-                gone ~= e.guid;
-        }
-        forget(gone);
-    }
-
-    /// A replica of `guid`, simulated by node `owner`, in `cell` (`encodeState`).
-    void replicaCreated(ushort owner, ulong cell, ulong guid, const(ubyte)[] state, ulong ownership = 0)
-    {
-        auto slot = slotFor(guid);
-        if (slot != uint.max)
-        {
-            if (!at(slot).replica)
-                return; // this node simulates it now: the message is from before the change
-            // A player's from an earlier owner than its replica's: news from before the change (audit 2026-12-01,
-            // cluster finding 8).
-            if (auto held = cast(Replica) at(slot).object)
-                if (held.owner != owner && ownership < held.ownership)
-                    return;
-        }
-        auto replica = makeReplica(guid, owner, state);
-        replica.ownership = ownership;
-        const at_ = cellKeyAt(replica.position.x, replica.position.y);
-        if (slot != uint.max)
-        {
-            // A newer replica of it, in its slot: its viewers keep seeing it.
-            auto e = &at(slot);
-            e.object = replica;
-            e.mover = replica;
-            e.visibilityAt = replica.position;
-            if (e.cell != at_)
-            {
-                takeFromCell(slot);
-                putInCell(slot, at_);
-            }
-            else
-                updateObjectCollision(slot);
-        }
-        else
-        {
-            slot = newEntity(Entity(guid, null, replica, replica, true, noCell, 0, noCell, replica.position));
-            ++replicaCount_;
-            putInCell(slot, at_);
-        }
-        startTicking(slot);
-        if (replica.fieldsOf.type == TypeId.gameObject && gameObjectTemplate !is null)
-        {
-            import dmangos.world.objects.updatefields : OBJECT_FIELD_ENTRY;
-
-            indexTrap(guid, gameObjectTemplate(replica.fieldsOf.get!OBJECT_FIELD_ENTRY), replica.fieldsOf);
-        }
-        updateObjectVisibility(replica);
-    }
-
-    private Replica makeReplica(ulong guid, ushort owner, const(ubyte)[] state)
-    {
-        auto replica = phasedReplica(guid, owner, state);
-        if (elevatorPath !is null && elevatorClock !is null && replica.fields.type == TypeId.gameObject)
-            replica.setElevator(elevatorPath(guid, replica.fields), elevatorClock);
-        return replica;
-    }
-
-    /// Fields of a replica changed on its owner.
-    void replicaValues(ushort owner, ulong guid, const(ubyte)[] slots)
-    {
-        if (auto replica = replicaFrom(owner, guid))
-        {
-            const isPlayer = replica.fieldsOf.type == TypeId.player;
-            const before = isPlayer ? viewOf(guid, replica.fieldsOf) : PlayerView.init;
-            const lootViewChanged = replica.applySlots(slots);
-            flushObjectChanges(replica);
-            if (lootViewChanged)
-                refreshViewers(replica);
-            // Another node's player died, released or came back: who sees it may change (`playerSees`).
-            if (isPlayer && viewOf(guid, replica.fieldsOf) != before)
-                updateObjectVisibility(replica);
-        }
-    }
-
-    /// A replica started or stopped a walk: its players get the packet the owner's players got.
-    void replicaMoved(ushort owner, ulong guid, ushort opcode, const(ubyte)[] body_, const(ubyte)[] motion)
-    {
-        if (auto replica = replicaFrom(owner, guid))
-        {
-            replica.applyMotion(motion);
-            startTicking(slotFor(guid));
-            sendToObservers(guid, cast(Opcode) opcode, body_);
-            objectRelocated(replica);
-        }
-    }
-
-    /// A replica is no longer sent: it goes.
-    void replicaRemoved(ushort owner, ulong guid)
-    {
-        if (replicaFrom(owner, guid) !is null)
-            forget([guid]);
-    }
-
-    /// The cells this map started or stopped observing since the last call.
-    void takeInterest(out ulong[] added, out ulong[] removed)
-    {
-        foreach (cell, _; interestAdded)
-            added ~= cell;
-        foreach (cell, _; interestRemoved)
-            removed ~= cell;
-        interestAdded = null;
-        interestRemoved = null;
-    }
-
-    /// Every cell this map observes, for a node that just linked.
-    ulong[] interestCells() const
-    {
-        return localInterest.keys;
-    }
-
-    /// Replicas of other nodes' objects on this map.
-    @property size_t replicaCount() const
-    {
-        return replicaCount_;
-    }
-
-    /// Whether `guid` is a replica here.
-    bool isReplica(ulong guid) const
-    {
-        const slot = slotFor(guid);
-        return slot != uint.max && entities.at(slot).replica;
-    }
-
-    /// The home cell of a world object that moves when this node releases its region.
-    package(dmangos.world) ulong migrantHome(ulong guid)
-    {
-        const slot = slotFor(guid);
-        if (slot == uint.max || at(slot).replica)
-            return noCell;
-        auto object = at(slot).object;
-        if (auto creature = cast(Creature) object)
-            return creature.meleeController || creature.totemOwner ? noCell : at(slot).home;
-        return cast(GameObject) object is null ? noCell : at(slot).home;
-    }
-
-    // -----------------------------------------------------------------------
-    // Terrain, paths and water (`dmangos.world.core.water`)
-    // -----------------------------------------------------------------------
-
-    /// The terrain with its buildings, or null (the GM commands' collision queries).
-    @property Terrain collision()
-    {
-        return terrain;
-    }
-
-    /// See `MotionWorld.groundHeight`.
-    float groundHeight(float x, float y, float z, Flag!"swim" swim)
-    {
-        version (unittest)
-            if (testGroundHeight !is null)
-                return testGroundHeight(x, y, z);
-        const floor = terrain is null ? invalidHeightValue
-            : terrain.heightStatic(x, y, z, useVmaps: true, swim ? defaultWaterSearch : defaultHeightSearch);
-        if (swim || objectCollision is null)
-            return floor;
-        const deck = objectCollision.platformFloor(Vector3(x, y, z));
-        return deck.isFinite && (floor <= invalidHeightValue || abs(deck - z) < abs(floor - z)) ? deck : floor;
-    }
-
-    version (unittest)
-    {
-        /// Movement maps for a test: the way between two points.
-        Vector3[] delegate(Vector3 from, Vector3 to) testPaths;
-        float delegate(float x, float y, float z) testGroundHeight;
-        bool delegate(Vector3 point, float tolerance) testStaticGround;
-    }
-
-    /// See `MotionWorld.pathBetween`.
-    Vector3[] pathBetween(Vector3 from, Vector3 to)
-    {
-        version (unittest)
-            if (testPaths !is null)
-                return testPaths(from, to);
-        if (terrain is null)
-            return null;
-        return terrain.pathBetween(from, to);
-    }
-
-    /// A short, grounded walk for a player whose movement the server controls.
-    package(dmangos.world) Vector3[] controlledGroundPath(Vector3 from, Vector3 to)
-    {
-        import std.algorithm.comparison : min;
-
-        const distance = sqrt((to.x - from.x) ^^ 2 + (to.y - from.y) ^^ 2);
-        if (!distance.isFinite || distance < 0.01f)
-            return null;
-        auto route = pathBetween(from, to);
-        if (route.length < 2)
-            route = [from, to];
-        Vector3[] path = [from];
-        enum float spacing = 0.75f, maxHeightChange = 1.25f;
-        float left = min(distance, 10.0f);
-        foreach (corner; route[1 .. $])
-        {
-            const start = path[$ - 1];
-            const length = sqrt((corner.x - start.x) ^^ 2 + (corner.y - start.y) ^^ 2);
-            if (!length.isFinite)
-                break;
-            if (length < 0.01f)
-                continue;
-            const span = min(left, length);
-            const steps = cast(uint) ceil(span / spacing);
-            foreach (step; 1 .. steps + 1)
-            {
-                const along = (span * step / steps) / length;
-                const last = path[$ - 1];
-                auto next = Vector3(start.x + (corner.x - start.x) * along,
-                    start.y + (corner.y - start.y) * along, last.z);
-                if (terrain !is null)
-                {
-                    next.z = groundHeight(next.x, next.y, last.z, No.swim);
-                    if (!(next.z > invalidHeightValue && abs(next.z - last.z) <= maxHeightChange))
-                        return path;
-                }
-                // Check the current collision as well as the baked movement map, including closed doors.
-                if (!lineOfSightBetween(Position(last.x, last.y, last.z + 0.75f),
-                        Position(next.x, next.y, next.z + 0.75f)))
-                    return path;
-                path ~= next;
-            }
-            left -= span;
-            if (left <= 0)
-                break;
-        }
-        return path;
-    }
-
-    private bool hasStaticGround(Vector3 p, float step)
-    {
-        version (unittest)
-            if (testStaticGround !is null)
-                return testStaticGround(p, step);
-        return terrain !is null && abs(terrain.heightStatic(p.x, p.y, p.z + step, useVmaps: true, step * 2) - p.z) <= step;
-    }
-
-    /// See `MotionWorld.pathAtDock`. The points outside the platform need a nearby static floor.
-    DockRoute pathAtDock(Vector3 from, Vector3 to, float speed, out Vector3[] route)
-    {
-        if (objectCollision is null)
-            return DockRoute.unrelated;
-        bool ground(Vector3 p) { return hasStaticGround(p, 0.4f); }
-        bool clear(Vector3 a, Vector3 b)
-        {
-            return lineOfSightBetween(Position(a.x, a.y, a.z + 1.0f), Position(b.x, b.y, b.z + 1.0f));
-        }
-        bool connects(Vector3 a, Vector3 b)
-        {
-            const delta = b - a;
-            if (!(delta.magnitude <= 1.25f) || !clear(a, b))
-                return false;
-            // A movement-map endpoint can sit slightly above the extracted floor after rasterization.
-            foreach (i; 0 .. 6)
-                if (!hasStaticGround(a + delta * (i / 5.0f), 0.75f))
-                    return false;
-            return true;
-        }
-        Vector3[] navigate(Vector3 a, Vector3 b)
-        {
-            auto path = terrain is null ? null : terrain.groundPath(a, b);
-            version (unittest)
-                if (testPaths !is null)
-                    path = testPaths(a, b);
-            if (!path.length || !connects(a, path[0]) || !connects(path[$ - 1], b))
-                return null;
-            if (path[0] != a)
-                path = [a] ~ path;
-            if (path[$ - 1] != b)
-                path ~= b;
-            return path;
-        }
-        return objectCollision.dockRoute(from, to, speed, &ground, &clear, &navigate, route);
-    }
-
-    /// A standing creature takes the platform under its feet as its support until it walks off.
-    private void boardCreatureOnPlatform(Creature rider)
-    {
-        import dmangos.world.objects.movement : MovementFlags;
-        import dmangos.world.objects.spline : wrapAngle;
-        import dmangos.world.core.defines : UnitFlags;
-
-        if (!rider.alive || !rider.spline.finalized || rider.flyingMovement || rider.meleeController
-            || rider.movement.has(MovementFlags.swimming) || (rider.values.unitFlags & UnitFlags.playerControlled))
-            return;
-        const p = rider.position;
-        const slot = objectCollision.standingPlatform(Vector3(p.x, p.y, p.z));
-        if (slot == uint.max || !entities.holds(slot))
-            return;
-        if (hasStaticGround(Vector3(p.x, p.y, p.z), 0.25f))
-            return; // its feet were already on a stationary floor
-        auto platform = at(slot).object;
-        Position deck;
-        if (!objectCollision.platformPose(slot, platform.fields.get!GAMEOBJECT_FACING, deck))
-            return;
-        const dx = p.x - deck.x, dy = p.y - deck.y, s = sin(deck.orientation), c = cos(deck.orientation);
-        rider.movement.flags |= MovementFlags.onTransport;
-        rider.movement.transportGuid = platform.guid;
-        rider.movement.transportOffset = Position(dx * c + dy * s, dy * c - dx * s, p.z - deck.z,
-            wrapAngle(p.orientation - deck.orientation));
-        rider.movement.time = serverTime();
-        rider.lastPlatformUpdate = clockMs;
-        rider.tellPlatformMovement(this);
-    }
-
-    private void advancePlatformRider(Creature rider, int elapsedMs)
-    {
-        import dmangos.world.objects.transports : passengerPosition;
-
-        auto movement = &rider.movement;
-        movement.time = serverTime();
-        const slot = slotFor(movement.transportGuid);
-        auto platform = slot == uint.max ? null : at(slot).object;
-        Position deck;
-        if (platform is null || !objectCollision.platformPose(slot, platform.fields.get!GAMEOBJECT_FACING, deck))
-        {
-            // During a handoff the platform's replica can arrive a tick or two after the creature.
-            if ((rider.missingPlatformMs += elapsedMs) >= 1000)
-                rider.leavePlatform(this);
-            return;
-        }
-        rider.missingPlatformMs = 0;
-        const offset = movement.transportOffset;
-        Position p;
-        passengerPosition(deck.x, deck.y, deck.z, deck.orientation, offset.x, offset.y, offset.z, offset.orientation,
-            p.x, p.y, p.z, p.orientation);
-        enum float edge = 256 * cellSize - 0.5f;
-        if (!p.isFinite || abs(p.x) > edge || abs(p.y) > edge || p == movement.position)
-            return;
-        movement.position = p;
-        if (clockMs - rider.lastPlatformUpdate >= 250)
-        {
-            rider.lastPlatformUpdate = clockMs;
-            rider.tellPlatformMovement(this);
-        }
-    }
-
-    /// See `MotionWorld.swimmableAt`.
-    bool swimmableAt(Vector3 at, float minimumDepth)
-    {
-        return waters.swimmableAt(at, minimumDepth);
-    }
-
-    /// The zone at `p` by the terrain (0 without one: a test's map).
-    uint zoneAt(Position p) => terrain is null ? 0 : terrain.zoneAndArea(p.x, p.y, p.z)[0];
-    /// Whether its creatures go home once fighting out of the zone their fight began in (`MapSettings.leashByZone`).
-    bool leashByZone() const pure nothrow @nogc @safe => settings.leashByZone;
-
-    /// See `MotionWorld.swimmingTarget`.
-    bool swimmingTarget(Vector3 at, float minimumDepth, out Vector3 submerged)
-    {
-        return waters.swimmingTarget(at, minimumDepth, submerged);
-    }
-
-    /// See `MotionWorld.pathInWater`.
-    bool pathInWater(Vector3 from, Vector3 to, float minimumDepth, out Vector3[] route)
-    {
-        return waters.pathInWater(from, to, minimumDepth, route);
-    }
-
-    /// Plan on the floor, and cut the route at the first change of movement medium.
-    Vector3[] pathToShore(Vector3 from, Vector3 to, float minimumDepth, bool swimming)
-    {
-        return waters.pathToShore(from, to, minimumDepth, swimming);
-    }
-
-    float waterSurface(Vector3 at)
-    {
-        return waters.waterSurface(at);
-    }
-
-    bool pathOnWater(Vector3 from, Vector3 to, out Vector3[] route)
-    {
-        return waters.pathOnWater(from, to, route);
-    }
-
-    /// See `MotionWorld.waterOrGroundLevel`.
-    float waterOrGroundLevel(float x, float y, float z, float groundZ, float minWaterDeep)
-    {
-        return waters.waterOrGroundLevel(x, y, z, groundZ, minWaterDeep);
-    }
-
-    // -----------------------------------------------------------------------
     // Finding units and objects; telling those who observe them
     // -----------------------------------------------------------------------
 
@@ -2950,604 +2206,4 @@ private:
         e.tickIndex = notTicking;
     }
 
-    // -----------------------------------------------------------------------
-    // Replicas this node sends other nodes, and casters' replicas it holds
-    // -----------------------------------------------------------------------
-
-    /// Replicas of an own object for every peer that wants its cell and has none; removals for those that do not.
-    void replicate(uint slot, ulong cell)
-    {
-        if (replicator is null || at(slot).replica)
-            return;
-        auto source = cast(Replicable) at(slot).object;
-        if (source is null)
-            return;
-        replicateSlot(slot, cell, () => encodeState(source, serverTime()));
-    }
-
-    /// A local player, as `replicate` for objects: a replica on every node that wants its cell.
-    void replicatePlayer(Inhabitant who)
-    {
-        if (replicator is null)
-            return;
-        const slot = slotFor(who.state.guid);
-        replicateSlot(slot, at(slot).cell, () => encodePlayerState(who.state, serverTime()));
-    }
-
-    /// Replicas of what is in `slot` for the peers that want `cell`, and removals for the others.
-    void replicateSlot(uint slot, ulong cell, scope const(ubyte)[] delegate() makeState)
-    {
-        const guid = at(slot).guid;
-        auto wanted = cell in peerCells;
-        foreach (peer; at(slot).replicatedTo.dup)
-            if ((wanted is null || peer !in *wanted) && !hasCasterReplica(guid, peer))
-            {
-                dropValue(at(slot).replicatedTo, peer);
-                replicator.remove(peer, id, guid);
-            }
-        if (wanted is null)
-            return;
-        const(ubyte)[] state;
-        foreach (peer, _; *wanted)
-            if (!at(slot).replicatedTo.canFind(peer))
-            {
-                if (state is null)
-                    state = makeState();
-                at(slot).replicatedTo ~= peer;
-                replicator.create(peer, id, cell, guid, state, ownershipOf(slot));
-            }
-    }
-
-    /// Supply a caster's identity and combat state to a target owner without a nearby observer.
-    package(dmangos.world) void holdCasterReplica(ulong guid, ushort peer, uint milliseconds, bool refresh = false)
-    {
-        import std.algorithm.comparison : max;
-
-        if (replicator is null || instanceId || !peer || !milliseconds)
-            return;
-        const slot = slotFor(guid);
-        if (slot == uint.max || at(slot).replica || at(slot).cell == noCell)
-            return;
-        auto e = &at(slot);
-        auto source = cast(Replicable) e.object;
-        if (e.player is null && source is null)
-            return;
-        auto peers = &casterReplicas.require(guid, null);
-        auto deadline = &(*peers).require(peer, 0UL);
-        *deadline = max(*deadline, clockMs + milliseconds);
-        const known = e.replicatedTo.canFind(peer);
-        if (known && !refresh)
-            return;
-        const state = e.player !is null ? encodePlayerState(e.player.state, serverTime())
-            : encodeState(source, serverTime());
-        if (!known)
-            e.replicatedTo ~= peer;
-        replicator.create(peer, id, e.cell, guid, state, ownershipOf(slot));
-    }
-
-    /// A local player's ownership generation (`PlayerState.ownership`) for its replicas; 0 for anything else.
-    private ulong ownershipOf(uint slot)
-    {
-        auto player = at(slot).player;
-        return player is null || player.state is null ? 0 : player.state.ownership;
-    }
-
-    private bool hasCasterReplica(ulong guid, ushort peer) const
-    {
-        const peers = guid in casterReplicas;
-        return peers !is null && (peer in *peers) !is null;
-    }
-
-    private void expireCasterReplicas()
-    {
-        if (!casterReplicas.length)
-            return;
-        struct Pin { ulong guid; ushort peer; }
-        Pin[] expired;
-        foreach (guid, const peers; casterReplicas)
-            foreach (peer, deadline; peers)
-                if (deadline <= clockMs)
-                    expired ~= Pin(guid, peer);
-        foreach (pin; expired)
-        {
-            auto peers = pin.guid in casterReplicas;
-            (*peers).remove(pin.peer);
-            if (!(*peers).length)
-                casterReplicas.remove(pin.guid);
-            const slot = slotFor(pin.guid);
-            if (slot != uint.max && !at(slot).replica)
-                removeCasterReplicaIfUnobserved(slot, pin.peer);
-        }
-    }
-
-    private void releaseCasterReplicas(uint slot)
-    {
-        const guid = at(slot).guid;
-        if (const peers = guid in casterReplicas)
-        {
-            foreach (peer, _; *peers)
-                removeCasterReplicaIfUnobserved(slot, peer);
-            casterReplicas.remove(guid);
-        }
-    }
-
-    private void removeCasterReplicaIfUnobserved(uint slot, ushort peer)
-    {
-        auto e = &at(slot);
-        const wanted = e.cell in peerCells;
-        if ((wanted is null || peer !in *wanted) && e.replicatedTo.canFind(peer))
-        {
-            dropValue(e.replicatedTo, peer);
-            replicator.remove(peer, id, e.guid);
-        }
-    }
-
-    /// Objects go: the players who saw them are told, peers holding replicas of them too.
-    void forget(const(ulong)[] gone)
-    {
-        ulong[][uint] lost; // viewer slot -> the guids it loses
-        uint[] slots;
-        foreach (guid; gone)
-        {
-            const slot = slotFor(guid);
-            if (slot == uint.max || at(slot).object is null)
-                continue;
-            slots ~= slot;
-            foreach (v; at(slot).viewers)
-                lost[v] ~= guid;
-        }
-        foreach (v, guids; lost)
-        {
-            UpdateData forget;
-            forget.addOutOfRange(guids);
-            deliverUpdate(at(v).player, forget);
-        }
-        foreach (slot; slots)
-        {
-            if (!entities.holds(slot))
-                continue;
-            foreach (peer; at(slot).replicatedTo)
-                replicator.remove(peer, id, at(slot).guid);
-            at(slot).replicatedTo = null;
-            if (world !is null)
-                world.objectLeft(this, at(slot).object);
-            if (entities.holds(slot))
-                dropEntity(slot);
-        }
-    }
-
-    /// The replica `guid`, if `owner` sends it.
-    Replica replicaFrom(ushort owner, ulong guid)
-    {
-        const slot = slotFor(guid);
-        if (slot == uint.max || !at(slot).replica)
-            return null;
-        auto replica = cast(Replica) at(slot).object;
-        return replica.owner == owner ? replica : null;
-    }
-
-    // -----------------------------------------------------------------------
-    // Interest, sight and visibility
-    // -----------------------------------------------------------------------
-
-    /// The cells a local player or fighting creature is near now; the map's interest follows.
-    void updateInterest(uint slot, Position position)
-    {
-        const eye = at(slot).eye;
-        observeCells(slot, position, settings.visibilityDistance, at(slot).farSeeing ? &eye : null);
-    }
-
-    /// A ground effect observes its occupied cells even if its caster moves away from them.
-    package(dmangos.world) void observeGroundArea(MapObject spot, float radius)
-    {
-        if (replicator !is null)
-        {
-            const slot = objectSlot(spot);
-            if (slot != uint.max)
-                observeCells(slot, spot.position, radius);
-        }
-    }
-
-    private void observeCells(uint slot, Position position, float radius, scope const(Position)* eye = null)
-    {
-        ulong[] near;
-        foreach (cell; cellKeysNear(position, radius))
-            near ~= cell;
-        if (eye !is null)
-            foreach (cell; cellKeysNear(*eye, radius))
-                if (!near.canFind(cell))
-                    near ~= cell;
-        auto had = at(slot).interest;
-        foreach (cell; near)
-            if (!had.canFind(cell))
-                if (localInterest.require(cell, 0)++ == 0)
-                {
-                    if (!interestRemoved.remove(cell))
-                        interestAdded[cell] = true;
-                }
-        foreach (cell; had)
-            if (!near.canFind(cell))
-                dropInterest(cell);
-        at(slot).interest = near;
-    }
-
-    private void clearInterest(uint slot)
-    {
-        foreach (cell; at(slot).interest)
-            dropInterest(cell);
-        at(slot).interest = null;
-    }
-
-    void dropInterest(ulong cell)
-    {
-        if (auto count = cell in localInterest)
-            if (--*count == 0)
-            {
-                localInterest.remove(cell);
-                if (!interestAdded.remove(cell))
-                    interestRemoved[cell] = true;
-            }
-    }
-
-    /// Puts a player in its cell; whether the cell changed.
-    bool place(uint slot, Position position)
-    {
-        const key = cellKeyAt(position.x, position.y);
-        if (at(slot).cell == key)
-            return false;
-        takeFromCell(slot);
-        putInCell(slot, key);
-        return true;
-    }
-
-    /**
-     * Where `who` sees from: the object or unit in its `PLAYER_FARSIGHT` (Far Sight's and Eagle Eye's spot, the
-     * unit under its Mind Vision) while that is on this map; else where it stands.
-     */
-    package(dmangos.world) Position eyeOf(Inhabitant who, out bool far)
-    {
-        const target = who.state.values.get!PLAYER_FARSIGHT;
-        far = false;
-        if (target == 0 || target == who.state.guid)
-            return who.state.position;
-        const slot = slotFor(target);
-        if (slot == uint.max)
-        {
-            const viewer = slotFor(who.state.guid);
-            if (viewer != uint.max && at(viewer).eyeGuid == target && clockMs < at(viewer).eyeUntil)
-            {
-                far = true;
-                return at(viewer).eye;
-            }
-            return who.state.position;
-        }
-        far = true;
-        return at(slot).player !is null ? at(slot).player.state.position : at(slot).object.position;
-    }
-
-    /// Keep interest at the last eye position while its replica arrives at this node.
-    package(dmangos.world) void retainEye(ulong viewer, ulong target, Position position)
-    {
-        const slot = slotFor(viewer);
-        if (slot == uint.max)
-            return;
-        at(slot).eyeGuid = target;
-        at(slot).eyeUntil = clockMs + 2_000;
-        at(slot).eye = position;
-    }
-
-    /// Where the player in `slot` sees from (`eyeOf`, as of its last `updateVisibility`).
-    private Position sightOf(uint slot)
-    {
-        return at(slot).farSeeing ? at(slot).eye : at(slot).player.state.position;
-    }
-
-    /// Whether the player in `viewer` sees as far as `position` (`visibilityDistance` from where it sees from).
-    private bool inSightOf(uint viewer, Position position)
-    {
-        return distanceSquared(sightOf(viewer), position) <= settings.visibilityDistance ^^ 2;
-    }
-
-    /// Who sees whom, for every player near `who`, both ways.
-    void updateVisibility(Inhabitant who)
-    {
-        const slot = slotFor(who.state.guid);
-        bool far;
-        bool symmetric;
-        const eye = updateEye(who, slot, far, symmetric);
-        updateInterest(slot, who.state.position); // for peers, and for unloading idle cells
-
-        // Who is in sight: sets kept by the map (their memory reused), emptied again on the way out. Not
-        // reentered: nothing it calls updates another player's visibility.
-        assert(!updatingVisibility, "updateVisibility reentered: its sets are the map's");
-        updatingVisibility = true;
-        scope (exit)
-            updatingVisibility = false;
-        const time = serverTime();
-        ulong[] gone; // what `who` forgets, in one block at the end
-        updatePlayerSight(who, slot, eye, far, symmetric, time, gone);
-        updateObjectSight(who, slot, eye, time, gone);
-
-        if ((questSpawnPhases.length || spawnPhaseMasks.length || instancePhaseMasks.length)
-            && at(slot).lingering.length)
-        {
-            import std.algorithm.mutation : SwapStrategy, remove;
-
-            at(slot).lingering = at(slot).lingering.remove!((ulong g) {
-                if (questSpawnVisible(who.state, g))
-                    return false;
-                gone ~= g;
-                return true;
-            }, SwapStrategy.unstable);
-        }
-
-        if (gone.length == 0)
-            return;
-        UpdateData forgetAll;
-        forgetAll.addOutOfRange(gone);
-        deliverUpdate(who, forgetAll);
-    }
-
-    /**
-     * `updateVisibility`'s first phase: where `who` sees from (its eye, `far` if that is not where it stands), and
-     * whether it sees one way (a ghost); `symmetric` if every player on the map sees alike, so what `who` knows is
-     * what knows `who`.
-     */
-    private Position updateEye(Inhabitant who, uint slot, out bool far, out bool symmetric)
-    {
-        const guid = who.state.guid;
-        at(slot).visibilityAt = who.state.position;
-        const eye = eyeOf(who, far);
-        at(slot).farSeeing = far;
-        at(slot).eye = eye;
-        if (far)
-        {
-            const target = who.state.values.get!PLAYER_FARSIGHT;
-            if (slotFor(target) != uint.max)
-                retainEye(guid, target, eye);
-        }
-        else
-            at(slot).eyeGuid = 0;
-        const oneWay = seenOneWay(who.state, far);
-        const turned = oneWay != at(slot).oneWay;
-        if (turned)
-        {
-            at(slot).oneWay = oneWay;
-            oneWay ? ++oneWays : --oneWays;
-        }
-        // No ghost on the map: everyone in sight sees each other, so what `who` knows is what knows `who`: no rule
-        // to ask, no other player's set to read (a cache miss each, in a crowd), no pass over those who see it.
-        // Not when `who` has just died or lived (its sets are still one way from before).
-        symmetric = oneWays == 0 && !turned;
-        return eye;
-    }
-
-    /**
-     * The players in sight of `who` and those who see it, each way on its own: newly in sight get each other's
-     * create blocks, those out of sight forget (`who` through `gone`).
-     */
-    private void updatePlayerSight(Inhabitant who, uint slot, Position eye, bool far, bool symmetric, uint time, ref ulong[] gone)
-    {
-        const guid = who.state.guid;
-        auto near = borrowList();
-        scope (exit)
-            giveBackList(near);
-        playerSlotsInto(who.state.position, settings.visibilityDistance, near);
-        // What `who` sees is near its eye; who sees `who`, near where it stands (the same, unless far-seeing).
-        auto seenNear = near;
-        if (far)
-        {
-            seenNear = borrowList();
-            playerSlotsInto(eye, settings.visibilityDistance, seenNear);
-        }
-        scope (exit)
-            if (far)
-                giveBackList(seenNear);
-        alias inSight = playersInSight;
-        foreach (o; seenNear)
-            if (o != slot)
-                inSight.add(o);
-        scope (exit)
-            foreach (o; seenNear)
-                inSight.remove(o);
-
-        // Newly in sight, each way on its own (a ghost and the living do not see each other alike,
-        // `playerSees`): `who` gets the others' create blocks a packet's worth at a time; they get `who`'s,
-        // built and compressed once for each kind of viewer (a crowd is one kind).
-        UpdateData received;
-        UpdatePacket[uint] shown;
-        void iSeeIt(uint o, bool iSee)
-        {
-            if (iSee)
-            {
-                see(slot, o);
-                const block = at(o).player.appearanceFor(who, time);
-                if (!received.empty && received.byteSize + block.byteSize > maxUpdatePacketBytes)
-                {
-                    deliverUpdate(who, received);
-                    received = UpdateData.init;
-                }
-                received.append(block);
-            }
-        }
-        void itSeesMe(uint o, bool sees)
-        {
-            if (sees)
-            {
-                see(o, slot);
-                auto other = at(o).player;
-                const kind = who.appearanceKind(other);
-                auto packet = kind in shown;
-                if (packet is null)
-                    packet = &(shown[kind] = who.appearanceFor(other, time).build(compression));
-                deliverBuilt(other, *packet);
-            }
-        }
-        foreach (o; seenNear)
-        {
-            if (o == slot)
-                continue;
-            // Only `who`'s own set is read for a pair already known (the other's entry is a cache miss each).
-            const iSee = !at(slot).known[o] && (symmetric || playerSeesSlot(slot, o));
-            iSeeIt(o, iSee);
-            if (!far) // the same players see `who`
-                itSeesMe(o, symmetric ? iSee : !at(o).known[slot] && (!at(o).farSeeing
-                    || inSightOf(o, who.state.position)) && playerSeesSlot(o, slot));
-        }
-        if (far)
-            foreach (o; near)
-                if (o != slot)
-                    itSeesMe(o, !at(o).known[slot] && (!at(o).farSeeing || inSightOf(o, who.state.position))
-                        && playerSeesSlot(o, slot));
-        if (!received.empty)
-            deliverUpdate(who, received);
-
-        // Out of sight, or no longer seen: `who` forgets those in one block, and those who no longer see `who`
-        // forget it.
-        auto knownPlayers = borrowList();
-        scope (exit)
-            giveBackList(knownPlayers);
-        knownInto(slot, wantPlayers: true, knownPlayers);
-        void forgetMe(uint v)
-        {
-            unsee(v, slot);
-            UpdateData forget;
-            forget.addOutOfRange([guid]);
-            deliverUpdate(at(v).player, forget);
-        }
-        foreach (o; knownPlayers)
-            if (!inSight[o] || (!symmetric && !playerSeesSlot(slot, o)))
-            {
-                gone ~= at(o).guid;
-                unsee(slot, o);
-                if (symmetric && at(o).known[slot])
-                    forgetMe(o); // it saw `who` too
-            }
-        if (!symmetric)
-        {
-            auto watching = borrowList();
-            scope (exit)
-                giveBackList(watching);
-            foreach (v; at(slot).viewers)
-                if (at(v).player !is null)
-                    watching ~= v;
-            foreach (v; watching)
-                if (!(far || at(v).farSeeing ? inSightOf(v, who.state.position) : inSight[v] != 0)
-                        || !playerSeesSlot(v, slot))
-                    forgetMe(v);
-        }
-    }
-
-    /// The creatures and game objects in sight of `who`'s eye: those newly in sight shown, those out of it in `gone`.
-    private void updateObjectSight(Inhabitant who, uint slot, Position eye, uint time, ref ulong[] gone)
-    {
-        // In packets of a few dozen.
-        auto nearObjects = borrowList();
-        scope (exit)
-            giveBackList(nearObjects);
-        objectSlotsInto(eye, settings.visibilityDistance, nearObjects, load: true);
-        scope (exit)
-            foreach (o; nearObjects)
-                objectsInSight.remove(o);
-        UpdateData created;
-        MapObject[] personalAfter; // shown with a view of their own, after their create blocks
-        foreach (o; nearObjects)
-        {
-            auto object = at(o).object;
-            if (!objectVisibleTo(o, object, who, at(o).replica))
-                continue;
-            objectsInSight.add(o);
-            if (!see(slot, o))
-                continue;
-            if (adoptLingering(slot, object.guid))
-                continue;
-            const block = object.appearance(time);
-            if (!created.empty && (created.blockCount >= maxBlocksPerPacket
-                || created.byteSize + block.byteSize > maxUpdatePacketBytes))
-            {
-                deliverUpdate(who, created);
-                created = UpdateData.init;
-            }
-            created.append(block);
-            if (object.fields.type == TypeId.player || cast(PerViewer) object !is null)
-                personalAfter ~= object;
-        }
-        if (!created.empty)
-            deliverUpdate(who, created);
-        foreach (object; personalAfter)
-            personalize(who, object);
-        auto knownObjects = borrowList();
-        scope (exit)
-            giveBackList(knownObjects);
-        knownInto(slot, wantPlayers: false, knownObjects);
-        foreach (o; knownObjects)
-            if (!objectsInSight[o])
-            {
-                gone ~= at(o).guid;
-                unsee(slot, o);
-            }
-    }
-
-    /// The guids of the objects `who`'s client has been told of.
-    package(dmangos.world) ulong[] objectsKnownTo(Inhabitant who)
-    {
-        ulong[] guids;
-        const slot = slotFor(who.state.guid);
-        if (slot != uint.max)
-            foreach (k; at(slot).known)
-                if (at(k).object !is null)
-                    guids ~= at(k).guid;
-        return guids;
-    }
-
-    /// An object moved: players it came near get it, those it left lose it.
-    void updateObjectVisibility(MapObject object)
-    {
-        const slot = objectSlot(object);
-        if (slot == uint.max)
-            return;
-        const guid = object.guid;
-        foreach (p; playerSlotsNear(object.position, settings.visibilityDistance))
-        {
-            auto who = at(p).player;
-            if (at(p).known[slot] || (at(p).farSeeing && !inSightOf(p, object.position))
-                    || !objectVisibleTo(slot, object, who, at(slot).replica))
-                continue;
-            see(p, slot);
-            if (adoptLingering(p, guid))
-                continue; // the client has it already (it came from another node with it)
-            deliverUpdate(who, object.appearance(serverTime()));
-            personalize(who, object);
-        }
-        foreach (p; at(slot).viewers.dup)
-            if (!inSightOf(p, object.position)
-                || ((at(slot).replica || guid in concealedTraps
-                    || phasedSpawn(guid))
-                    && !objectVisibleTo(slot, object, at(p).player, at(slot).replica)))
-            {
-                unsee(p, slot);
-                UpdateData forget;
-                forget.addOutOfRange([guid]);
-                deliverUpdate(at(p).player, forget);
-            }
-    }
-
-    /// The keys of the cells that can hold something within `range` yards of `center`, row by row.
-    static auto cellKeysNear(Position center, float range)
-    {
-        import std.algorithm.iteration : joiner, map;
-        import std.range : iota;
-
-        const reach = cast(int)(range / cellSize) + 1;
-        const cx = cellCoordinate(center.x), cy = cellCoordinate(center.y);
-        return iota(cx - reach, cx + reach + 1)
-            .map!(x => iota(cy - reach, cy + reach + 1).map!(y => cellKey(x, y)))
-            .joiner;
-    }
-
-    static float distanceSquared(Position a, Position b) pure nothrow @nogc @safe
-    {
-        return a.distanceSq(b);
-    }
 }
-

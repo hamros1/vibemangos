@@ -2251,3 +2251,35 @@ unittest
     assert(wcharToUpper('ä') == 'Ä' && wcharToLower('Ä') == 'ä');
     assert(wcharToUpper('ж') == 'Ж' && wcharToLower('Ё') == 'ё');
 }
+
+// Every loot store exists from the start (the loader fills them; a missing one would crash it).
+unittest
+{
+    import dmangos.world.character.loot : LootStore;
+
+    auto data = new WorldData;
+    static foreach (member; __traits(allMembers, typeof(data.loot)))
+        static if (is(typeof(__traits(getMember, data.loot, member)) == LootStore))
+            assert(__traits(getMember, data.loot, member) !is null, "the " ~ member ~ " loot store");
+}
+
+unittest
+{
+    import dmangos.world.data.clientdata : EnchantmentConditionEntry;
+
+    static uint[4] gems(uint meta, uint red, uint yellow, uint blue) { return [meta, red, yellow, blue]; }
+    // "Requires at least 2 Blue gems" (5: at least, 4: blue, 2)
+    EnchantmentConditionEntry twoBlue;
+    twoBlue.color[0] = 4;
+    twoBlue.comparator[0] = 5;
+    twoBlue.value[0] = 2;
+    assert(WorldData.conditionMet(twoBlue, gems(1, 0, 0, 2)) && !WorldData.conditionMet(twoBlue, gems(1, 3, 3, 1)));
+    // "Requires more Red gems than Blue gems" (3: more than, 2: red, compared with 4: blue)
+    EnchantmentConditionEntry redOverBlue;
+    redOverBlue.color[0] = 2;
+    redOverBlue.comparator[0] = 3;
+    redOverBlue.compareColor[0] = 4;
+    assert(WorldData.conditionMet(redOverBlue, gems(0, 2, 0, 1)) && !WorldData.conditionMet(redOverBlue, gems(0, 1, 0, 1)));
+    const EnchantmentConditionEntry none;
+    assert(WorldData.conditionMet(none, gems(0, 0, 0, 0)), "no rules: always met");
+}
