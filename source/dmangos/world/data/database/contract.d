@@ -30,6 +30,8 @@ import dmangos.world.character.inventory : ItemChange, ItemRecord, ItemState;
 import dmangos.world.character.player : CharacterData, CharacterProgress, HomeBind, tutorialFields;
 import dmangos.world.character.playercreate : NewCharacter, NewItem, NewSkill, NewSpell;
 import dmangos.world.character.quests : QuestState, QuestStatus;
+import dmangos.world.character.reputation : ReputationRecord;
+import dmangos.world.character.store : EquipmentSetRecord, ItemRefundRecord;
 import dmangos.world.data.database;
 import dmangos.world.data.database.schema : migrateRealmDatabases;
 import dmangos.world.data.worlddata : CreateAction;
@@ -37,7 +39,7 @@ import dmangos.world.objects.movement : Position;
 import dmangos.world.social.auctionhouse : AuctionRecord;
 
 /// The tests, each run on a database of its own.
-private alias contracts = AliasSeq!(characterRoundTrip, inventory, mail, auctions, guildBank,
+private alias contracts = AliasSeq!(characterRoundTrip, characterExtras, inventory, mail, auctions, guildBank,
     instanceBinds, clusterFences);
 
 unittest
@@ -287,6 +289,80 @@ private ItemRecord[] fixCreated(ItemRecord[] items)
         i.durability = i.entry == 25 ? 30 : 0;
     }
     return items;
+}
+
+/// What a character keeps beside its row: auras, cooldowns, reputation, its corpse, friends, pets, honor, the
+/// battleground it left from, and 3.3.5a's achievements, glyphs, equipment sets and refunds.
+private void characterExtras(WorldDatabase db, string name)
+{
+    const where = name ~ ", a character's other rows";
+    auto created = newCharacter(9201, 92, "Contractx"), friend = newCharacter(9202, 92, "Contracty");
+    assert(create(db, created, tutorials: false) == NameChangeResult.saved, where);
+    assert(create(db, friend, tutorials: false) == NameChangeResult.saved, where);
+
+    const aura = AuraRecord(0xF130_0000_0000_0001, 1243, 2, [3, 0, -4], [0, 1500, 0], 1_800_000, 90_000, 5, 1);
+    db.saveAuras(9201, [aura]);
+    assert(db.loadAuras(9201) == [aura], format!"%s: %s"(where, db.loadAuras(9201)));
+    db.savePetAuras(77_001, [aura]);
+    assert(db.loadPetAuras(77_001) == [aura], where ~ ": a pet's");
+    const cooldown = CooldownRecord(1953, 2_000_000_000, 0, 0, 0);
+    db.saveCooldowns(9201, [cooldown]);
+    assert(db.loadCooldowns(9201) == [cooldown], where);
+    db.saveReputation(9201, [ReputationRecord(72, 3100, 17)]);
+    assert(db.loadReputation(9201) == [ReputationRecord(72, 3100, 17)], where);
+    const corpse = CorpseRecord(9201, 1.5, -2.25, 3, 0.5, 1, 1000, 1);
+    db.saveCorpse(corpse);
+    assert(!db.loadCorpse(9201).isNull && db.loadCorpse(9201).get == corpse, where);
+    db.saveSocial(9201, 9202, 1);
+    db.saveSocialNote(9201, 9202, "note");
+    assert(db.loadSocial(9201) == [SocialRow(9202, 1, "note")], format!"%s: %s"(where, db.loadSocial(9201)));
+
+    PetRecord pet = {id: 77_001, entry: 416, owner: 9201, modelId: 4449, createdBySpell: 688, type: 0, level: 10,
+        exp: 5, reactState: 1, loyaltyPoints: 3, loyalty: 1, xpForNextLoyalty: 4, trainingPoints: 6, name: "Imp",
+        renamed: true, slot: 0, health: 100, mana: 50, happiness: 700, saveTime: 1000, actionBar: "7 2 ",
+        teachSpells: "", resetCost: 0, resetTime: 0};
+    pet.spells = [PetSpellRecord(3110, 1)];
+    db.savePet(pet);
+    const pets = db.loadPets(9201);
+    assert(pets.length == 1 && pets[0].name == "Imp" && pets[0].renamed && pets[0].modelId == 4449
+        && pets[0].happiness == 700 && pets[0].spells == pet.spells, format!"%s: %s"(where, pets));
+
+    HonorColumns honor = {highestRank: 7, standing: 12, storedRating: 1234.5, storedDishonorableKills: 1,
+        storedHonorableKills: 30};
+    static if (isTbc)
+    {
+        honor.honorCurrency = 500;
+        honor.knownTitles = 6;
+        honor.chosenTitle = 2;
+    }
+    static if (isWotlk)
+    {
+        honor.moreTitles = [1, 2];
+        honor.bonusWinDay = 9;
+    }
+    db.saveHonor(9201, honor, [HonorPointRecord(4, 9202, 10.5, 77, 1)]);
+    const read = db.loadHonor(9201);
+    assert(read.columns == honor && read.points == [HonorPointRecord(4, 9202, 10.5, 77, 1)],
+        format!"%s: %s"(where, read));
+    BattlegroundData left = {instance: 3, team: 1, joinMap: 1, joinX: 1, joinY: 2, joinZ: 3, joinO: 0.25};
+    db.saveBattlegroundData(9201, left);
+    const back = db.loadBattlegroundData(9201);
+    assert(back.instance == 3 && back.team == 1 && back.joinMap == 1 && back.joinY == 2 && back.joinO == 0.25,
+        format!"%s: %s"(where, back));
+
+    static if (isWotlk)
+    {
+        db.saveAchievement(9201, 6, 1000);
+        assert(db.loadAchievements(9201).earned == [6u: 1000u], where);
+        db.saveGlyph(9201, 2, 161);
+        assert(db.loadGlyphs(9201) == [0, 0, 161, 0, 0, 0], where);
+        EquipmentSetRecord set = {index: 1, name: "Tank", icon: "INV_Shield_06"};
+        set.items[0] = 0x4000_0000_0001;
+        db.saveEquipmentSet(9201, set);
+        assert(db.loadEquipmentSets(9201) == [set], format!"%s: %s"(where, db.loadEquipmentSets(9201)));
+        db.saveItemRefund(9201, 92_001, 100, 2, 3600);
+        assert(db.loadItemRefund(92_001) == ItemRefundRecord(9201, 100, 2, 3600), where);
+    }
 }
 
 private void inventory(WorldDatabase db, string name)
