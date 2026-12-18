@@ -333,6 +333,7 @@ final class TestCreature : CreatureHost
     void hostWintergraspKill(EntityRef) { did ~= "wintergrasp kill"; }
     RuleBook hostRules() { return null; }
     EntityRef hostWoundedFriend(float, uint) { return EntityRef.init; }
+    EntityRef hostNearestUnit(float, bool, bool) { return EntityRef.init; }
     uint hostTemplateNpcFlags() { return 0; }
     void hostCallForHelp(float) {}
     bool hostFlee() { return false; }
