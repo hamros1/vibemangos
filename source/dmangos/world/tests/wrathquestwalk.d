@@ -624,6 +624,19 @@ unittest
             if (fresh++ < 40)
                 stderr.writeln(line);
         }
-    stderr.writefln("the quest walk: %s walked, %s findings, %s of them new", walked, lines.length, fresh);
+    // (a known finding the walk no longer makes: the list only shrinks; with DMANGOS_QUEST_WALK_ONLY, of those quests)
+    string[] gone;
+    foreach (line, _; known)
+    {
+        const parts = line.split(" ");
+        if (!lines.canFind(line) && (!only.length || (parts.length > 1 && only.canFind(parts[1].to!uint))))
+            gone ~= line;
+    }
+    gone.sort;
+    foreach (line; gone)
+        stderr.writeln("the quest walk: passes now, take it off tools/harness/quest-walk-known.txt: ", line);
+    stderr.writefln("the quest walk: %s walked, %s findings, %s of them new, %s known ones gone", walked, lines.length,
+        fresh, gone.length);
     assert(!fresh, "quests that cannot be walked (tools/harness/quest-walk-known.txt)");
+    assert(!gone.length, "known findings that pass now (take them off tools/harness/quest-walk-known.txt)");
 }

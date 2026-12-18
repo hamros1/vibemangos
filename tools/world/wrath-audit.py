@@ -5,7 +5,8 @@
 
 CLIENT is the MariaDB client with its connection arguments. A finding is a line "check key" and means: look here. What
 is known and waits, or is meant so, stands in wrath-audit-known.txt; a finding that does not stand there fails the
-check, so that an import or a fix cannot lose something unseen. --write records what there is now. --show prints one
+check, so that an import or a fix cannot lose something unseen; a known one no longer found fails too ("passes now":
+take it off the list), so that the list only shrinks. --write records what there is now. --show prints one
 check's findings with their names. Only what both references agree on counts, for each of them lacks things of its own.
 """
 import argparse
@@ -173,12 +174,16 @@ def main():
     if options.write:
         KNOWN.write_text("".join(f"{line}\n" for line in sorted(found)))
     counts = collections.Counter(line.split()[0] for line in found)
-    print("; ".join(f"{check} {counts[check]}" for check in kinds), f"; {len(known - found)} known ones are gone", sep="")
-    if options.write or not new:
+    gone = sorted(known - found)
+    print("; ".join(f"{check} {counts[check]}" for check in kinds), f"; {len(gone)} known ones are gone", sep="")
+    if options.write:
         return 0
-    print("\n".join(new[:40]))
-    print(f"{len(new)} new findings: fix them, or record them with --write if they are meant so")
-    return 1
+    for line in gone[:40]:
+        print(f"passes now, take it off {KNOWN.name}: {line}")
+    if new:
+        print("\n".join(new[:40]))
+        print(f"{len(new)} new findings: fix them, or record them with --write if they are meant so")
+    return 1 if new or gone else 0
 
 
 if __name__ == "__main__":

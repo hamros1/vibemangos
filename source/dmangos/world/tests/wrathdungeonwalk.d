@@ -689,8 +689,20 @@ unittest
             ++fresh;
             stderr.writeln(line);
         }
-    stderr.writefln("the dungeon walk: %s findings, %s of them new", lines.length, fresh);
+    // (a known finding the walk no longer makes: the list only shrinks; with DMANGOS_DUNGEON_WALK_ONLY, of those dungeons)
+    string[] gone;
+    foreach (line, _; known)
+    {
+        const parts = line.split(" ");
+        if (!lines.canFind(line) && (!only.length || only.canFind(parts[0].to!uint)))
+            gone ~= line;
+    }
+    gone.sort;
+    foreach (line; gone)
+        stderr.writeln("the dungeon walk: passes now, take it off tools/harness/dungeon-walk-known.txt: ", line);
+    stderr.writefln("the dungeon walk: %s findings, %s of them new, %s known ones gone", lines.length, fresh, gone.length);
     assert(!fresh, "dungeons that cannot be walked (tools/harness/dungeon-walk-known.txt)");
+    assert(!gone.length, "known findings that pass now (take them off tools/harness/dungeon-walk-known.txt)");
 }
 
 /// Where the entrance portal of dungeon `id` leads.
