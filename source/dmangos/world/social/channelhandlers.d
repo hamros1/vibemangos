@@ -45,7 +45,12 @@ package(dmangos.world):
     bool checkChannelName(ref string channel, string password)
     {
         if (channel.length > 128)
-            channel = channel[0 .. 128];
+        {
+            size_t end = 128;
+            while (end > 0 && (channel[end] & 0xC0) == 0x80)
+                --end; // (not inside a character)
+            channel = channel[0 .. end];
+        }
         if (password.length > 128)
         {
             me.deliver(channelNotify(ChatNotify.wrongPassword, channel));

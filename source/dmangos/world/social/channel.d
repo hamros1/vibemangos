@@ -753,11 +753,16 @@ final class Channels
     }
 
 private:
+    /// A name's key, lower case; never throws: a client's name may not be valid UTF-8 (each bad byte a U+FFFD), and
+    /// a throw in the channel service's call would close the link between nodes (`ChannelService` on another node).
     static dstring keyOf(string name)
     {
-        import std.conv : to;
+        import std.algorithm.iteration : map;
+        import std.array : array;
+        import std.uni : toLower;
+        import std.utf : byDchar;
 
-        return name.toLower.to!dstring;
+        return name.byDchar.map!(c => toLower(c)).array.idup;
     }
 
     void joined(ulong guid, Channel channel)

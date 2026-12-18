@@ -2422,7 +2422,7 @@ private:
             }
             else
             {
-                const container = slots[bag];
+                const container = bag < slots.length ? slots[bag] : null; // (callers check the bag first: kept total)
                 if (container is null || !container.isBag || slot >= container.contents.length)
                 {
                     bagSlot = bag;

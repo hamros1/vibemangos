@@ -646,6 +646,9 @@ struct ClientLearnTalent
 }
 
 /// `CMSG_LEARN_PREVIEW_TALENTS` (3.3.5a): the ranks the frame's preview chose, learned in order.
+/// The most ranks a talent preview can hold: one a talent point (3.3.5a: 71 at level 80), with room to spare.
+enum size_t maxPreviewRanks = 100;
+
 struct ClientLearnPreviewTalents
 {
     @LengthPrefix!uint ClientLearnTalent[] talents;

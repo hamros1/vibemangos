@@ -629,6 +629,8 @@ package(dmangos.world):
         const npcs = env.worldData.npcs;
         gossipMenuId = menuId;
         gossipItems = null;
+        scriptGossipShown = false; // (a script's menu shown before is gone: its actions are not this menu's)
+        scriptGossipActions = null;
         const(GossipMenuOption)[] options = npcs.options.get(menuId, null);
         // The NPC's top menu without options of its own uses the default ones (menu 0).
         if (options.length == 0 && menuId == creature.gossipMenu)

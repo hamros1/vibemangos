@@ -17,7 +17,7 @@ import dmangos.protocol.spell : ClientLearnTalent;
 
 import dmangos.world.core.money : Copper;
 import dmangos.clientversion : isWotlk;
-import dmangos.protocol.spell : ClientLearnPreviewTalents, ClientRemoveGlyph, talentWipeConfirm;
+import dmangos.protocol.spell : ClientLearnPreviewTalents, ClientRemoveGlyph, maxPreviewRanks, talentWipeConfirm;
 import dmangos.world.character.talentgroups : TalentGroups;
 import dmangos.world.data.clientdata : ClientData;
 import dmangos.world.objects.updatefields : shapeshiftFormByte, shapeshiftFormField;
@@ -135,6 +135,8 @@ package(dmangos.world):
         @Handles(Opcode.CMSG_LEARN_PREVIEW_TALENTS, WorldState.inWorld)
         void handleLearnPreviewTalents(const ClientLearnPreviewTalents request)
         {
+            if (request.talents.length > maxPreviewRanks)
+                return; // (each one searches the talents: a packet of thousands would hold the world up)
             foreach (t; request.talents)
                 handleLearnTalent(t);
             sendTalentsInfo(); // (also when none was learned: the frame drops its preview)

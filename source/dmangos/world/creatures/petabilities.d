@@ -292,6 +292,10 @@ mixin template PetAbilities()
         @Handles(Opcode.CMSG_LEARN_PREVIEW_TALENTS_PET, WorldState.inWorld)
         void handlePetLearnPreviewTalents(const ClientPetLearnPreviewTalents request)
         {
+            import dmangos.protocol.spell : maxPreviewRanks;
+
+            if (request.talents.length > maxPreviewRanks)
+                return; // (each one searches the talents: a packet of thousands would hold the world up)
             bool learned;
             foreach (t; request.talents)
                 learned |= learnTalent(request.pet, t.talentId, t.rank);

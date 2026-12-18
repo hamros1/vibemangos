@@ -935,6 +935,8 @@ final class Guilding
         auto next = g.memberNamed(request.name);
         if (next is null)
             return result(GuildCommand.invite, request.name, GuildError.notInGuildS);
+        if (next.guid == me.state.lowGuid)
+            return; // (naming oneself would leave the master an officer, and the guild without a master)
         auto self = g.member(me.state.lowGuid);
         g.leader = next.guid;
         next.rank = GuildRank.master;

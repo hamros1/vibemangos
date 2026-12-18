@@ -905,8 +905,8 @@ final class ObjectUse
         {
             import dmangos.scripting.api : EntityRef, GossipSelect;
 
-            if (me.npcs.scriptGossipFrom != go.guid)
-                return;
+            if (me.npcs.scriptGossipFrom != go.guid || index >= me.npcs.scriptGossipActions.length)
+                return; // (another menu may have been shown since, longer than the script's: as a creature's)
             const action = me.npcs.scriptGossipActions[index];
             me.npcs.closeGossip();
             context.objectScripts.raiseObject(go, me.map, GossipSelect(EntityRef(me.state.guid), 0, index, action));
