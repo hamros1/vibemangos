@@ -20,7 +20,7 @@ ClientTbc dmangos.world.combat.combathandlers
 ClientTbc dmangos.world.combat.duelhandlers
 ClientTbc dmangos.world.combat.honorweek
 ClientTbc dmangos.world.combat
-ClientTbc dmangos.world.creatures.casting
+ClientTbc dmangos.world.tests.creaturecastingtests
 ClientTbc dmangos.world.creatures.npchandlers
 ClientTbc dmangos.world.creatures.petai
 ClientTbc dmangos.world.events.sunsreach
@@ -88,7 +88,7 @@ ClientWotlk dmangos.world.combat.duelhandlers
 ClientWotlk dmangos.world.combat.honorweek
 ClientWotlk dmangos.world.combat
 ClientWotlk dmangos.world.creatures.ai
-ClientWotlk dmangos.world.creatures.casting
+ClientWotlk dmangos.world.tests.creaturecastingtests
 ClientWotlk dmangos.world.creatures.guardians
 ClientWotlk dmangos.world.creatures.motion
 ClientWotlk dmangos.world.creatures.npchandlers
