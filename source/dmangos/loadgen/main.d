@@ -18,6 +18,7 @@
  * - `travel`: each at a random creature spawn, running `--radius` yards out and back, so cells
  *   load and players and creatures come into and out of sight all the time.
  * - `idle`: as `spread`, standing still.
+ * - `scripted`: create one character, play an encounter and verify the saved state on a new connection.
  *
  * During the run it samples the server's CPU time and memory from `/proc` (`--server-pid`), and
  * at the end it reads the server's own `metrics:` lines (`--server-log`) for the run's window. The
@@ -43,6 +44,8 @@ import dmangos.auth.mysqldb : MySqlLoginDatabase;
 import dmangos.cluster.config : splitAddress;
 import dmangos.crypto.srp6 : sessionKeyLength;
 import dmangos.loadgen.bot;
+import dmangos.loadgen.session : Encounter, Progress, ScriptedSession;
+import wire = dmangos.loadgen.wire;
 import dmangos.log;
 import dmangos.mysql : ConnectionInfo, MySqlConnection;
 
@@ -84,7 +87,7 @@ int main(string[] args)
             "mysql-library", "MySQL/MariaDB client library", &o.mysqlLibrary,
             "bots", "number of clients", &o.bots,
             "prefix", "account name prefix", &o.prefix,
-            "scenario", "crowd, spread, travel or idle", &o.scenario,
+            "scenario", "crowd, spread, travel, idle or scripted (one client on a fresh test database)", &o.scenario,
             "commands", "chat commands each bot says in turn, separated by ';' (the accounts become administrators)",
                 &o.commands,
             "command-seconds", "seconds between those commands", &o.commandSeconds,
@@ -125,8 +128,14 @@ private int run(const Options o)
     import std.algorithm.searching : canFind;
     import std.exception : enforce;
 
-    enforce(["crowd", "spread", "travel", "idle"].canFind(o.scenario), "unknown scenario " ~ o.scenario);
+    enforce(["crowd", "spread", "travel", "idle", "scripted"].canFind(o.scenario), "unknown scenario " ~ o.scenario);
     enforce(o.bots > 0 && o.prefix.length > 0 && o.prefix.length <= 24, "bad bot count or prefix");
+    const scripted = o.scenario == "scripted";
+    if (scripted)
+    {
+        enforce(wire.clientLayout != wire.Layout.classic, "scripted sessions require 2.4.3 or 3.3.5a");
+        enforce(o.bots == 1 && !o.commands.length, "a scripted session takes one ordinary account");
+    }
     auto rng = Random(o.seed ? o.seed : unpredictableSeed);
 
     // Accounts and session keys.
@@ -140,6 +149,7 @@ private int run(const Options o)
     {
         const name = format!"%s%s"(o.prefix, i);
         auto found = accounts.findAccount(name);
+        enforce(!scripted || found.isNull, "scripted sessions require a fresh account");
         const id = found.isNull ? accounts.createAccount(name, "x" ~ uniform!uint(rng).to!string).id
             : found.get.id;
         ubyte[sessionKeyLength] key;
@@ -152,6 +162,9 @@ private int run(const Options o)
         bots ~= new Bot(i - 1, name, characterName(o.prefix, i), key, BotPlan.init, uniform!uint(rng));
     }
     info!"%s accounts ready"(bots.length);
+
+    if (scripted)
+        return runScript(o, bots[0], accountIds[0], rng);
 
     // Characters: those missing are created through the world server.
     auto characterDb = new MySqlConnection(ConnectionInfo.parse(o.characterDb), o.mysqlLibrary);
@@ -222,6 +235,58 @@ private int run(const Options o)
     writeln(text);
     if (o.report.length)
         File(o.report, "a").write(text, "\n");
+    return 0;
+}
+
+private struct ScriptSpawn
+{
+    uint map;
+    float x, y, z, orientation;
+}
+
+/// Make a warrior, place it near a stock creature, then drive two independent connections to the world server.
+private int runScript(const Options o, Bot account, uint accountId, ref Random rng)
+{
+    import std.exception : enforce;
+    alias Mode = ScriptedSession.Mode;
+    Encounter encounter;
+    Progress connect(Mode mode, Progress expected = Progress.init)
+    {
+        auto script = new ScriptedSession(mode, account.characterName, encounter, expected);
+        BotPlan plan;
+        plan.trace = o.trace;
+        auto client = new Bot(0, account.account, account.characterName, account.key, plan, uniform!uint(rng), script);
+        drive(o, [client], 75.seconds, null);
+        enforce(client.stats.failure.length == 0, client.stats.failure);
+        enforce(script.finished, "timed out in " ~ script.stage);
+        return script.result;
+    }
+
+    const made = connect(Mode.create);
+    {
+        // Both worlds have this stationary spawn in Northshire. A level 5 warrior can fight it with starter gear
+        // and still earn experience from it. Health 0 tells the loader to fill the character's normal health.
+        enum uint northshireKobold = 80015;
+        auto worldDb = new MySqlConnection(ConnectionInfo.parse(o.worldDb), o.mysqlLibrary);
+        scope (exit) worldDb.close();
+        bool found;
+        foreach (row; worldDb.select!(ScriptSpawn, "FROM creature_spawn WHERE id = ? AND def_id = ? AND movement_type = 0")
+                (northshireKobold, Encounter.entry))
+        {
+            encounter = Encounter(row.map, wire.Place(row.x, row.y, row.z, row.orientation));
+            found = true;
+        }
+        enforce(found, "missing stationary Northshire kobold in the test world");
+        auto characterDb = new MySqlConnection(ConnectionInfo.parse(o.characterDb), o.mysqlLibrary);
+        scope (exit) characterDb.close();
+        characterDb.execute!("UPDATE characters SET level = 5, health = 0, map = ?, position_x = ?, position_y = ?, "
+            ~ "position_z = ?, orientation = 0 WHERE guid = ? AND account = ?")(encounter.map, encounter.place.x - 8,
+                encounter.place.y, encounter.place.z, made.guid, accountId);
+    }
+    const played = connect(Mode.play, made);
+    connect(Mode.verify, played);
+    writeln(format!"PASS: scripted session created a warrior, moved, cast, fought, looted and saved %s XP and %s copper"(
+        played.xp, played.money));
     return 0;
 }
 

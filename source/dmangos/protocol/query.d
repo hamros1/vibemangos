@@ -96,7 +96,7 @@ struct ServerQueryTimeResponse
 {
     mixin ServerPacket!(Opcode.SMSG_QUERY_TIME_RESPONSE);
     uint unixTime;
-    static if (isWotlk)
+    static if (isTbc)
         uint secondsToDailyReset; /// (the client's `Packet_SMSG_QUERY_TIME_RESPONSE`)
 }
 

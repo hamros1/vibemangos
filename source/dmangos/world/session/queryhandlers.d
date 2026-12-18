@@ -121,7 +121,7 @@ final class Queries
     @Handles(Opcode.CMSG_QUERY_TIME, WorldState.inWorld)
     void handleQueryTime()
     {
-        static if (isWotlk)
+        static if (isTbc)
             me.send(ServerQueryTimeResponse(cast(uint) env.unixTime,
                 secondsToDailyReset(env.unixTime)));
         else
