@@ -9,7 +9,7 @@ levels zeroed).
 OUT_DIR is `patch.py`'s (its patch/DBFilesClient, forever-ids.csv, spell-masks.csv); ONE_TWELVE_DBC 1.12's own
 tables, the reference. Each finding is a line `check spell detail`; those in FILE (tools/forever/validate-known.txt
 by default: findings looked at and meant, each with why) are let through. Exits 1 on any other. With --forever (every
-check run), a known line nothing is found for any more is named, to be taken out.
+check run), a known line nothing is found for any more is named, to be taken out, and fails: the list only shrinks.
 
 The checks:
 - ids: every spell id in 16 bits (1.12's packets name a spell so in places).
@@ -120,8 +120,9 @@ class Findings:
         fresh = [l for l in self.lines if " ".join(l.split()[:2]) not in self.known]
         # (a known line nothing found any more: its spell was built; with every check run, named, to take it out)
         found = {" ".join(l.split()[:2]) for l in self.lines}
-        for key in sorted(self.known - found) if every_check else ():
-            print("known, no longer found (take it out of the known list): %s" % key)
+        gone = sorted(self.known - found) if every_check else []
+        for key in gone:
+            print("passes now, take it out of the known list: %s" % key)
         counts = {}
         for line in fresh:
             counts[line.split()[0]] = counts.get(line.split()[0], 0) + 1
@@ -129,7 +130,7 @@ class Findings:
             print(line)
         print("validate: %d findings (%s), %d known" % (len(fresh), ", ".join(
             "%s %d" % kv for kv in sorted(counts.items())) or "none", len(self.lines) - len(fresh)))
-        return 1 if fresh else 0
+        return 1 if fresh or gone else 0
 
 
 def main():

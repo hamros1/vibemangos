@@ -5,13 +5,15 @@ Records, for each world and script module outside its unittest blocks, the set o
 (its services) it reaches: through a member of type WorldContext under any name (`context`, `world`, `host`), a local
 copying one, or a `context` reached through another (`me.context.groups`) (tools/harness/deps.py). Those reached in
 a constructor are wiring, kept apart. A member reached that is not recorded fails, though as many others were given
-up; a recorded one no longer reached is reported, to lower the line. `--write` records them.
+up; a recorded one no longer reached is dropped:
+the run lowers its record itself, and `--write --allow-raise` alone raises one (tools/harness/ratchet.py).
 
-    tools/harness/context-lint.py [--write]
+    tools/harness/context-lint.py [--write [--allow-raise]]
 """
 import glob, os, sys
 
 import deps
+import ratchet
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 RECORD = os.path.join(HERE, 'context-uses.txt')
@@ -38,18 +40,16 @@ def counts():
 
 def main():
     now = counts()
-    if '--write' in sys.argv:
-        deps.write_record(RECORD, 'The world context members each module reaches', now)
-        print('%d modules, %d members recorded' % (len(now), sum(len(u) for u, _ in now.values())))
-        return 0
     recorded = deps.read_record(RECORD)
-    worse, better = deps.compare(now, recorded, 'the world context\'s', 'take what it needs in its constructor instead')
-    for line in worse + better:
+    write = lambda path, record: deps.write_record(path, 'The world context members each module reaches', record)
+    bad = ratchet.settle(RECORD, recorded, now, (set(), set()), write)
+    worse, _ = deps.compare(now, recorded, 'the world context\'s', 'take what it needs in its constructor instead')
+    for line in worse:
         print(line)
     print('%d modules use the world context: %d members, %d at construction (recorded %d, %d)'
           % (len(now), sum(len(u) for u, _ in now.values()), sum(len(w) for _, w in now.values()),
              sum(len(u) for u, _ in recorded.values()), sum(len(w) for _, w in recorded.values())))
-    return 1 if worse or better else 0
+    return 1 if bad else 0
 
 
 if __name__ == '__main__':

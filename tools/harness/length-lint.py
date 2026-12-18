@@ -5,13 +5,16 @@ A function body over LIMIT lines usually does several jobs one after another; sp
 phases share, as the player's `go` has). This measures every function body in source/dmangos (outside the tests:
 world/tests/, real*.d and unittest blocks) from its `{` to the matching `}`. tools/harness/length-uses.txt records each
 longer function's length by its module and name. A function over LIMIT that is not recorded fails, as does a recorded
-one that grew; one that shrank is reported, to lower its line (or drop it once under LIMIT). A module over MODULE_LIMIT lines is
+one that grew; one that shrank is lowered (dropped once under LIMIT). A module over MODULE_LIMIT lines is
 recorded the same way, as `<module> (module)` (docs/ROADMAP.md, readability step 3: split it along its parts, or move
-its scenario tests to world/tests/). `--write` records them as they are.
+its scenario tests to world/tests/). The run lowers its record itself, and `--write --allow-raise` alone raises one
+(tools/harness/ratchet.py).
 
-    tools/harness/length-lint.py [--write] [--all N]   (--all N: list every function of N lines or more)
+    tools/harness/length-lint.py [--write [--allow-raise]] [--all N]   (--all N: list every function of N lines or more)
 """
 import glob, os, re, sys
+
+import ratchet
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.join(HERE, '..', '..')
@@ -87,36 +90,21 @@ def main():
         for key, v in sorted(lengths(n - 1).items(), key=lambda kv: -kv[1]):
             print(v, key)
         return 0
-    now = lengths(LIMIT)
-    if '--write' in sys.argv:
-        with open(RECORD, 'w') as f:
-            f.write('# Functions over %d lines, and modules over %d ("(module)") (tools/harness/length-lint.py): module, name, '
-                    'length; only ever lowered.\n' % (LIMIT, MODULE_LIMIT))
-            for key, n in sorted(now.items()):
-                f.write('%s %d\n' % (key, n))
-        print('%d functions over %d lines recorded' % (len(now), LIMIT))
-        return 0
-    recorded = {}
-    for line in open(RECORD):
-        if line.startswith('#') or not line.strip():
-            continue
-        module, name, n = line.split()
-        recorded['%s %s' % (module, name)] = int(n)
-    failed = False
-    for key, n in sorted(now.items()):
+    now = {k: (n,) for k, n in lengths(LIMIT).items()}
+    recorded = ratchet.read_counts(RECORD)
+    write = ratchet.count_writer('# Functions over %d lines, and modules over %d ("(module)") (tools/harness/length-lint.py): '
+                                 'module, name, length; only ever lowered.' % (LIMIT, MODULE_LIMIT))
+    bad = ratchet.settle(RECORD, recorded, now, (0,), write)
+    for key, (n,) in sorted(now.items()):
         if key not in recorded:
             if key.endswith(' (module)'):
-                print('%s: %d lines, over %d: split it along its parts' % (key, n, MODULE_LIMIT)); failed = True
+                print('%s: %d lines, over %d: split it along its parts' % (key, n, MODULE_LIMIT))
             else:
-                print('%s: %d lines, over %d: split it by phase' % (key, n, LIMIT)); failed = True
-        elif n > recorded[key]:
-            print('%s: %d lines, recorded %d: split it, not grow it' % (key, n, recorded[key])); failed = True
-        elif n < recorded[key]:
-            print('%s: %d lines, recorded %d: lower its line in length-uses.txt' % (key, n, recorded[key]))
-    for key in sorted(set(recorded) - set(now)):
-        print('%s: now %d lines or fewer: drop its line from length-uses.txt' % (key, LIMIT))
+                print('%s: %d lines, over %d: split it by phase' % (key, n, LIMIT))
+        elif n > recorded[key][0]:
+            print('%s: %d lines, recorded %d: split it, not grow it' % (key, n, recorded[key][0]))
     print('%d functions over %d lines (recorded %d)' % (len(now), LIMIT, len(recorded)))
-    return 1 if failed else 0
+    return 1 if bad else 0
 
 
 if __name__ == '__main__':

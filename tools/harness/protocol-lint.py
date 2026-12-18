@@ -12,13 +12,14 @@ Counts, in each world, script and login-server module outside its tests, two thi
   checkpoint, which goes to typed structs with the persistence work. tools/harness/protocol-uses.txt records each
   module's count; a module with more fails, one with fewer lowers its line.
 
-`--write` records the writers as they are.
+The run lowers its record itself, and `--write --allow-raise` alone raises one (tools/harness/ratchet.py).
 
-    tools/harness/protocol-lint.py [--write]
+    tools/harness/protocol-lint.py [--write [--allow-raise]]
 """
 import glob, os, re, sys
 
 from dsource import production_lines
+import ratchet
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.join(HERE, '..', '..')
@@ -48,7 +49,7 @@ def counts():
 def main():
     now = counts()
     sent = {name: n[0] for name, n in now.items() if n[0]}
-    writers = {name: n[1] for name, n in now.items() if n[1]}
+    writers = {name: (n[1],) for name, n in now.items() if n[1]}
     for name, n in sorted(sent.items()):
         print('%s: sends %d server opcode(s) itself: build the packet in dmangos.protocol' % (name, n))
     raw = {name: n[2] for name, n in now.items() if n[2]}
@@ -56,29 +57,18 @@ def main():
         print('%s: %d handler(s) read their packet from a ByteReader: take a request struct of dmangos.protocol'
               % (name, n))
     sent.update(raw)
-    if '--write' in sys.argv:
-        with open(RECORD, 'w') as f:
-            f.write('# Packet writers (ByteWriter) each module may have outside dmangos.protocol '
-                    '(tools/harness/protocol-lint.py): only ever lowered.\n')
-            for name, n in sorted(writers.items()):
-                f.write('%s %d\n' % (name, n))
-        print('%d modules, %d writers recorded' % (len(writers), sum(writers.values())))
-        return 1 if sent else 0
-    recorded = {}
-    for line in open(RECORD):
-        if line.strip() and not line.startswith('#'):
-            name, n = line.split()
-            recorded[name] = int(n)
-    worse = [(name, n, recorded.get(name, 0)) for name, n in writers.items() if n > recorded.get(name, 0)]
-    better = [(name, writers.get(name, 0), n) for name, n in recorded.items() if writers.get(name, 0) < n]
-    for name, n, was in sorted(worse):
-        print('%s: %d packet writers, recorded %d: build the packet in dmangos.protocol (or the state as a typed struct)'
-              % (name, n, was))
-    for name, n, was in sorted(better):
-        print('%s: %d packet writers, recorded %d: lower its line in protocol-uses.txt' % (name, n, was))
+    recorded = ratchet.read_counts(RECORD)
+    write = ratchet.count_writer('# Packet writers (ByteWriter) each module may have outside dmangos.protocol '
+                                 '(tools/harness/protocol-lint.py): only ever lowered.')
+    bad = ratchet.settle(RECORD, recorded, writers, (0,), write) or bool(sent)
+    for name, (n,) in sorted(writers.items()):
+        was = recorded.get(name, (0,))[0]
+        if n > was:
+            print('%s: %d packet writers, recorded %d: build the packet in dmangos.protocol (or the state as a typed struct)'
+                  % (name, n, was))
     print('%d modules send opcodes themselves (none allowed); %d modules write bytes, %d writers (recorded %d)'
-          % (len(sent), len(writers), sum(writers.values()), sum(recorded.values())))
-    return 1 if sent or worse or better else 0
+          % (len(sent), len(writers), sum(n for n, in writers.values()), sum(n for n, in recorded.values())))
+    return 1 if bad else 0
 
 
 if __name__ == '__main__':

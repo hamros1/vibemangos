@@ -374,6 +374,7 @@ Packet spellMissLog(uint spell, ulong caster, ulong target, SpellMissInfo miss)
     return Packet(Opcode.SMSG_SPELLLOGMISS, w.data.dup);
 }
 
+static if (!isTbc) // (1.12's layout; 2.4.3's and 3.3.5a's differ)
 unittest
 {
     TargetResult[] crowd;

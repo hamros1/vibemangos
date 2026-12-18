@@ -63,7 +63,7 @@ The hooks a kind supplies, everything else being written once:
 | paying for a cast | power (or health), reagents, an item's charges, ammunition | mana; none if it has no mana pool (see "Decisions") |
 | cooldowns | its spellbook's, by spell, category and the global one; saved | its AI's own timers (EventAI, spell lists) |
 | what its client is told | `SMSG_CAST_RESULT`, `SMSG_CAST_FAILED`, combo points | nothing |
-| its class rules | `classspells.d`, `physicalclasses.d`, `petauras.d` | none |
+| its class rules | `classspells.d`, `physicalclasses.d`, `creatures/petauras.d` | none |
 | scripts and AI | its spell scripts, quest credit at a cast | its EventAI and script hear whom it hit and killed (`spellHitTarget`, `KilledUnit`) |
 | what only it has | inventory, spellbook, pets, duels, far sight, totems in slots | none of those |
 

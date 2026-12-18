@@ -2,7 +2,7 @@
 """The spells a player can learn, against what the world server does with them: fails if one of them has a spell
 effect the server leaves undone, or applies an aura type the server's code never names, unless it is one of the
 known ones in spell-audit-known.txt (each with its reason). So a gap like Sinister Strike's combo points (an effect
-silently ignored) cannot come back unnoticed.
+silently ignored) cannot come back unnoticed. A known one the server now does fails too, to be taken off the list.
 
 The learnable spells: those trainers teach (npc_trainer, npc_trainer_template: a "learn spell" effect's spell),
 those a new character has (playercreateinfo_spell), every rank of every talent (Talent.dbc), and what any of them
@@ -99,9 +99,10 @@ def main():
     print('%d learnable spells cast in play; %d known gaps (spell-audit-known.txt)' % (len(played), len(allowed)))
     for key in new:
         print('NOT DONE: %s (%s)' % (key, ', '.join(sorted(found[key])[:6])))
-    for key in sorted(k for k in allowed if k not in found):
-        print('done now, take it off spell-audit-known.txt: ' + key)
-    return 1 if new else 0
+    done = sorted(k for k in allowed if k not in found)
+    for key in done:
+        print('passes now, take it off spell-audit-known.txt: ' + key)
+    return 1 if new or done else 0
 
 
 if __name__ == '__main__':

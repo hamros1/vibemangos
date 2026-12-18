@@ -25,7 +25,7 @@ The goal (the owner's words): our own world database, its structure the same or 
 
 Each realm reads a CMaNGOS world database: `classicmangos` (Classic-DB) for 1.12, and `tbcmangos` (TBC-DB) for 2.4.3.
 The 3.3.5a test realm borrows `tbcmangos`, so it has no Northrend. The loaders
-(`world/data/worlddata.d`, `world/data/database.d`, about 7,000 lines) read about 100 of the tables.
+(`world/data/worlddata.d`, `world/data/database/`, about 7,000 lines) read about 100 of the tables.
 
 The two databases are one schema family. Measured on our copies (`information_schema`, 2026-12-03):
 
@@ -105,7 +105,7 @@ This is a fidelity fix as much as a schema one. It is listed here because it dec
 
 ### 4. Importers, not hand-kept databases
 
-`tools/world-import.py VERSION DUMP`:
+`tools/world/import.py` (planned with the arguments `VERSION DUMP`):
 
 1. loads an upstream dump (Classic-DB, TBC-DB, wotlk-db) into a staging database;
 2. moves it into a fresh database of our schema with SQL: renames, defaults, the 1.12 school conversion, nothing

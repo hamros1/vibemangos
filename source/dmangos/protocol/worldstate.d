@@ -59,6 +59,7 @@ Packet notification(string text)
     return Packet(Opcode.SMSG_NOTIFICATION, w.data);
 }
 
+static if (!isTbc) // (1.12's layout; 2.4.3's and 3.3.5a's differ)
 unittest
 {
     assert(updateWorldState(2, 3).body_ == [2, 0, 0, 0, 3, 0, 0, 0]);

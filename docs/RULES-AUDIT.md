@@ -195,7 +195,7 @@ approximate.
   itemhandlers.d ~20, tradehandlers.d ~12, auctionhouse.d ~6, auctionhandlers.d ~8, mailhandlers.d ~10, money.d 2,
   rituals.d 4, group.d 4 (loot part), taxi.d ~8, taxihandlers.d ~8; honor.d ~12, honorweek.d ~3,
   battleground.d ~45, bgqueue.d ~20, alterac.d ~8, warsong.d ~8, arathi.d ~6, meetingstone.d ~5, wareffort.d ~12,
-  teleport.d ~20, gameevents.d ~4, gminstance.d ~8, cluster/protocol.d ~50.
+  teleport.d ~20, gameevents.d ~4, gm/instance.d ~8, cluster/protocol.d ~50.
 - **Plumbing only** (PROVENANCE entries): auth/ 10, crypto/srp6.d 2, dbc.d 2, mapfile.d 7, navigation.d 3,
   extractor/ 34, vmap/ 77; world/: addons 2, channel 29, channelhandlers 2, character 16, store 27,
   characters 2, clientdata 18, commands 25, commandtable 2, config 2, database 33, dbscripts 13, defines 12,

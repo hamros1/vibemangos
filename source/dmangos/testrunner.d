@@ -6,6 +6,9 @@
  *                         dmangos.cluster.): only the modules they name
  *   DMANGOS_TEST_SHARD    i/n: only every n-th module with tests, from the i-th (0-based), after the filter above
  *   DMANGOS_TEST_TIMES    a file to append each module's name and seconds to
+ *   DMANGOS_TEST_ANY_OF   set: a name in DMANGOS_TEST_MODULES with no module of tests here is passed over, not an error
+ *                         (the 2.4.3 and 3.3.5a builds, where a module's tests may all be for another version)
+ *   DMANGOS_TEST_SKIP     comma-separated module names not to run (tools/harness/version-tests-known.txt)
  *
  * Unset, every module runs, as with druntime's own runner, and the summary is druntime's.
  */
@@ -41,6 +44,7 @@ private UnitTestResult runModules()
         shards = parts[1].to!size_t;
     }
     const timesPath = environment.get("DMANGOS_TEST_TIMES", "");
+    const skipped = environment.get("DMANGOS_TEST_SKIP", "").splitter(',').map!strip.filter!(m => m.length).array;
 
     bool matches(string name, string pattern)
     {
@@ -56,7 +60,7 @@ private UnitTestResult runModules()
                 found = true;
                 break;
             }
-        if (!found)
+        if (!found && !environment.get("DMANGOS_TEST_ANY_OF", "").length)
         {
             stderr.writeln("No unit-test module matches ", pattern);
             return UnitTestResult(1, 0, false, false);
@@ -70,7 +74,7 @@ private UnitTestResult runModules()
         if (m is null)
             continue;
         auto test = m.unitTest;
-        if (test is null || (wanted.length && !wanted.any!(w => matches(m.name, w))))
+        if (test is null || (wanted.length && !wanted.any!(w => matches(m.name, w))) || skipped.any!(s => s == m.name))
             continue;
         if (index++ % shards != shard)
             continue;

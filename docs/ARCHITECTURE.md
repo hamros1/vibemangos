@@ -40,7 +40,7 @@ The world server's modules, by layer:
 | Layer | Modules |
 |---|---|
 | Protocol | `opcodes` (values), `packets` (fixed layouts), `queries` (variable layouts), `crypt` (header cipher), `addons` |
-| Session | `session` (framing, handshake), `character` (the player in the world), the handler groups `charscreen`, `inworld`, `teleport`, `grouphandlers`, `channelhandlers`, `npchandlers`, `itemhandlers`, `combathandlers`, `exploration`, and the GM system `commands`, `commandtable`, `gmactions`, `gmaccess`, `gmhelp`, `gmstaff`, `gmworld`, `gmadmin`, `gminstance`, `gmquest`, `gmdebug`; `context` (shared state) |
+| Session | `session` (framing, handshake), `character` (the player in the world), the handler groups `charscreen`, `inworld`, `teleport`, `grouphandlers`, `channelhandlers`, `npchandlers`, `itemhandlers`, `combathandlers`, `exploration`, and the GM system in `world/gm/` (`commands`, `commandtable`, `actions`, `access`, `help`, `staff`, `world`, `admin`, `instance`, `quest`, `debugging`, ...); `context` (shared state) |
 | Game objects | `player` (a character in the world), `objects` (update packets), `updatefields` (the field table), `movement`, `stats` |
 | World | `map` (players and objects on a map, visibility, broadcasting), `grid` (cells), `terrain` (ground, areas, liquids), `creature`, `gameobject`, `online` (what groups and channels see of players), `group` (parties and raids), `channel` (chat channels), `context` (maps, the players online, groups, channels) |
 | Game rules | `combat` (melee formulas: the attack table, damage, armor, reach), `relations` (who may attack whom), `inventory` (items and every rule for moving them), `playercreate` (new characters, and the spells relearned at login), `conditions`, `charenum` (character list), `names`, `defines` |
@@ -109,7 +109,7 @@ members (its services) each module reaches, outside its tests: through a member 
 name (`context`, `world`, `host`) and any spelling of the type, a local copying one, or a `context` reached through
 another (`me.context.groups`). Those reached in a constructor are wiring, recorded apart: taking a service at
 construction is the aim. `check.sh` fails a module that reaches a member not recorded for it, though it gave up
-another (a set, not a count); one that no longer reaches a recorded member lowers its line (`--write`).
+another (a set, not a count); one that no longer reaches a recorded member has its line lowered by the run itself (tools/harness/ratchet.py).
 
 `tools/harness/reach-lint.py` does the same for Character's parts (the classes holding a `Character` under any name:
 the taxi, rituals, trading and the rest): tools/harness/reach-uses.txt records which of Character's members (its own,
@@ -219,7 +219,7 @@ final class Character : OnlinePlayer, Looter
     mixin AuraHandlers;             // aurahandlers.d: what each aura does, and its ticks
     ...                             // quests,
                                     // exploration, social, guilds, pets, scripts,
-                                    // and the GM commands (commands.d, gm*.d, gmdebug.d)
+                                    // and the GM commands (world/gm/)
 }
 ```
 
@@ -374,7 +374,7 @@ who may see it), and everything else is derived from it at compile time:
 * each object type's slot count (`fieldCount!(TypeId.player)`);
 * per-slot type and visibility arrays.
 
-`objects.d: UpdateValues` stores an object's slots, records which ones changed, and is written to
+`objects/package.d: UpdateValues` stores an object's slots, records which ones changed, and is written to
 by field name:
 
 ```d
@@ -1054,7 +1054,7 @@ The [GM command reference](COMMANDS.md) covers setup, roles and command syntax.
   refresh access before dispatch and after handoff.
 * Commands live in `world/gm/`, in modules named for their duties (`learn.d`, `cheat.d`, `guild.d`,
   `ticket.d`, `waypoint.d`, ...). Each takes a `GmCall` (`call.d`): its answers and the GM log, the
-  target its `@needs` tag names, and its services as parameters. `gmactions.d` holds reusable gameplay
+  target its `@needs` tag names, and its services as parameters. `actions.d` holds reusable gameplay
   actions. `targets.d` routes supported remote commands to the target player's worker.
   `chatstyle.d` formats colors and hyperlinks for both local and remote chat.
 * `gmLog` records audited actions in the configured `gm_command_log` file. The reference is

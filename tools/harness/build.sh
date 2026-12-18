@@ -1,6 +1,7 @@
 #!/bin/sh
 # The builds of tools/harness/check.sh, each run under the machine's build lock (common.sh, `with_build_lock`):
-#   build.sh units          every module but the mains compiled with -unittest into $BUILD/unittest/obj
+#   build.sh units [VERSION]  every module but the mains compiled with -unittest into $BUILD/unittest/obj (1.12), or
+#                             with -version=VERSION (ClientTbc, ClientWotlk) into $BUILD/unittest/obj-VERSION
 #   build.sh servers full   release builds of the three servers into bin/ (dub, `release-fast`)
 #   build.sh servers fast   unoptimized builds of them into $BUILD/fastbin, in seconds, for chaos cases
 . "$(dirname "$0")/common.sh"
@@ -9,12 +10,16 @@ U="$BUILD/unittest"
 
 case "$1" in
 units)
-    # Each module compiled on its own, all at once (-allinst: each emits the template instances it uses, which
-    # separate compilation needs): seconds, where one dmd for all of them took ten minutes. As many at once as
-    # the free memory allows: each can take 4 GB.
-    rm -rf "$U/obj" && mkdir -p "$U/obj"
-    find source -name '*.d' ! -name main.d | xargs -P "${CHECK_JOBS:-$(jobs_for 4)}" -I{} \
-        sh -c 'dmd -c -unittest -allinst -Isource -od="$1" -op "$2" > "$1/$(echo "$2" | tr / _).log" 2>&1' _ "$U/obj" {}
+    # The modules in groups of about 50, a compiler a group (-allinst: each emits the template instances it uses,
+    # which separate compilation needs; -lowmem: each under 5 GB), as many at once as the free memory allows. One
+    # dmd for all of them took ten minutes; one a module redid the shared imports' work 1,200 times (ten minutes at
+    # two at once, 2026-12-18), where groups take one to two for each client version.
+    obj="$U/obj" flag=
+    [ "${2:-Classic}" = Classic ] || { obj="$U/obj-$2"; flag="-version=$2"; }
+    rm -rf "$obj" && mkdir -p "$obj"
+    find source -name '*.d' ! -name main.d | sort | split -n l/"${UNIT_GROUPS:-24}" - "$obj/group."
+    ls "$obj"/group.?? | xargs -P "${CHECK_JOBS:-$(jobs_for 5)}" -I{} \
+        sh -c 'dmd -c -lowmem -unittest -allinst $2 -Isource -of="$1.o" $(cat "$1") > "$1.log" 2>&1' _ {} "$flag"
     ;;
 servers)
     if [ "$2" = fast ]; then

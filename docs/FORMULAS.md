@@ -748,7 +748,7 @@ Power's would take in Frostbolt, Polymorph and the conjures, whose 1.12 flag 0x4
 ## Diminishing returns
 
 **What:** crowd control in PvP lasting less when repeated (diminishing.d; aurahandlers.d `diminishedDuration`, a
-player's own and a pet's or totem's on a player, character.d `auraFrom`).
+player's own and a pet's or totem's on a player, auraapplication.d).
 
 **Source: Blizzard's 1.x patch notes** (Warcraft Wiki "Patch 1.4.0", oldid 6971245, and 1.8.0, 1.9.0, 1.10.0, 1.11.0).
 1.4.0: "When a spell with diminishing returns is used against a target in PvP, the first effect has full duration. On
