@@ -58,7 +58,15 @@ final class Battlegrounds
 
     private
     {
+        import dmangos.world.core.spawnbook : SpawnBook;
+        SpawnBook spawnBook; /// the spawns, their makers and respawns
         WorldContext context;
+        import dmangos.cluster.services : ServiceHost;
+        private ServiceHost services; /// the services this node hosts and calls
+        import dmangos.world.cluster.hooks : ClusterHooks;
+        import dmangos.world.instances.dungeons : Dungeons;
+        private ClusterHooks cluster; /// how this node reaches the others
+        private Dungeons dungeons; /// the dungeon copies
         imported!"dmangos.world.core.worldenvironment".WorldEnvironment env; // its roles (docs/ARCHITECTURE.md)
         MapDirectory maps; // ditto
         imported!"dmangos.world.character".PlayerDirectory players; // ditto
@@ -68,10 +76,14 @@ final class Battlegrounds
     }
 
     ///
-    this(WorldContext context)
+    this(WorldContext context, ServiceHost services, ClusterHooks cluster, Dungeons dungeons)
     {
         this.context = context;
+        this.services = services;
+        this.cluster = cluster;
+        this.dungeons = dungeons;
         this.env = context;
+        this.spawnBook = context;
         this.maps = context;
         this.players = context;
     }
@@ -100,7 +112,7 @@ final class Battlegrounds
         if (durable)
             queueChanged(copy, BattlegroundStatus.waitJoin);
         if (auto arena = cast(ArenaRules) copy.rules)
-            context.services.call!(BattlegroundQueueHost.arenaMatch)(BattlegroundInstance(instance),
+            services.call!(BattlegroundQueueHost.arenaMatch)(BattlegroundInstance(instance),
                 (BattlegroundQueue.ArenaMatch m) { copy.matchKnown(m); });
         else
             askWhetherRandom(copy);
@@ -111,7 +123,7 @@ final class Battlegrounds
     private void askWhetherRandom(Battleground copy)
     {
         static if (isWotlk)
-            context.services.call!(BattlegroundQueueHost.randomMatch)(BattlegroundInstance(copy.instance),
+            services.call!(BattlegroundQueueHost.randomMatch)(BattlegroundInstance(copy.instance),
                 (BattlegroundRandomMatch m) { copy.random = m.random; });
     }
 
@@ -208,14 +220,14 @@ final class Battlegrounds
         const ubyte[2] pair = [event1, event2];
         MapObject[] made;
         foreach (index; eventCreatures.get(eventKey(mapId, pair), null))
-            if (auto c = context.creatureFactory.make(&env.worldData.creatureSpawns[index]))
+            if (auto c = spawnBook.creatureFactory.make(&env.worldData.creatureSpawns[index]))
             {
                 c.instanceId = instance;
                 made ~= c;
             }
         foreach (index; eventObjects.get(eventKey(mapId, pair), null))
         {
-            auto go = context.objectFactory.make(env.worldData.gameObjectSpawns[index]);
+            auto go = spawnBook.objectFactory.make(env.worldData.gameObjectSpawns[index]);
             go.instanceId = instance;
             made ~= go;
         }
@@ -261,7 +273,7 @@ final class Battlegrounds
 
     package(dmangos.world) @property bool durable() const
     {
-        return context.cluster.battlegroundMapEpoch !is null;
+        return cluster.battlegroundMapEpoch !is null;
     }
 
     package(dmangos.world) void recoverMap(uint map, bool transferred)
@@ -302,7 +314,7 @@ final class Battlegrounds
                     return false;
                 try
                 {
-                    context.dungeons.restoreBattleground(map, saved.instance, Base64.decode(saved.state[checkpointFormat.length .. $]),
+                    dungeons.restoreBattleground(map, saved.instance, Base64.decode(saved.state[checkpointFormat.length .. $]),
                         formatVersion);
                     find(saved.instance).checkpointRevision = saved.revision + 1;
                     info!"battleground: copy %s restored on node %s after loss of its map host"(saved.instance, env.node);
@@ -338,7 +350,7 @@ final class Battlegrounds
 
     private bool canCheckpoint(uint map)
     {
-        return context.dungeons.hostsDungeon(map) && context.cluster.battlegroundMapEpoch(map) && env.canWrite();
+        return dungeons.hostsDungeon(map) && cluster.battlegroundMapEpoch(map) && env.canWrite();
     }
 
     package(dmangos.world.instances) bool retireCheckpoint(Battleground copy)
@@ -362,7 +374,7 @@ final class Battlegrounds
         try
         {
             const format = copy.finalPublicationPending ? pendingResultFormat : checkpointFormat;
-            const state = retire ? null : format ~ Base64.encode(context.dungeons.snapshotBattleground(copy)).idup;
+            const state = retire ? null : format ~ Base64.encode(dungeons.snapshotBattleground(copy)).idup;
             const row = BattlegroundCheckpoint(copy.instance, copy.checkpointRevision, env.unixTime, state);
             // Its objectives' rewards with it, each named by this revision (which only one save can take) and its
             // place: written again after a failed save, they are the same rows, and a superseded owner writes none.
@@ -389,14 +401,14 @@ final class Battlegrounds
         const now = env.now();
         foreach (map; mapRecoveryDue.keys)
         {
-            if (!context.dungeons.hostsDungeon(map))
+            if (!dungeons.hostsDungeon(map))
             {
                 mapRecoveryDue.remove(map);
                 continue;
             }
             if (now < mapRecoveryDue[map])
                 continue;
-            const epoch = context.cluster.battlegroundMapEpoch(map);
+            const epoch = cluster.battlegroundMapEpoch(map);
             if (!epoch)
                 continue;
             mapRecoveryDue[map] = now + 5.seconds;
@@ -410,9 +422,9 @@ final class Battlegrounds
         foreach (copy; copies)
             if (copy.mapId == map)
                 live ~= BattlegroundChanged(copy.instance, copy.status, epoch);
-        context.services.call!(BattlegroundQueueHost.mapRecovered)(BattlegroundMapRecovered(map, epoch, live),
+        services.call!(BattlegroundQueueHost.mapRecovered)(BattlegroundMapRecovered(map, epoch, live),
             (BattlegroundMapRecoveryReply reply) {
-                if (reply.received && context.cluster.battlegroundMapEpoch(map) == epoch)
+                if (reply.received && cluster.battlegroundMapEpoch(map) == epoch)
                     mapRecoveryDue.remove(map);
             });
     }
@@ -422,11 +434,11 @@ final class Battlegrounds
         ulong epoch;
         if (durable)
         {
-            if (!context.dungeons.hostsDungeon(copy.mapId))
+            if (!dungeons.hostsDungeon(copy.mapId))
                 return;
-            epoch = context.cluster.battlegroundMapEpoch(copy.mapId);
+            epoch = cluster.battlegroundMapEpoch(copy.mapId);
         }
-        context.services.call!(BattlegroundQueueHost.changed)(BattlegroundChanged(copy.instance, status, epoch));
+        services.call!(BattlegroundQueueHost.changed)(BattlegroundChanged(copy.instance, status, epoch));
     }
 
     /// The copy closed: the queue told, its map gone.

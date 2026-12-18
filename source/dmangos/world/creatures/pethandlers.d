@@ -311,7 +311,7 @@ final class Pets
             minScale, minScaleLevel, maxScale, maxScaleLevel);
         static if (isWotlk)
         {
-            import dmangos.world.creatures.summonstats : npcShadowfiend, shadowfiendBlows;
+            import dmangos.world.creatures.summonstats : npcShadowfiend, shadowfiendBlows; // (above, dmd finds a cycle)
             if (t.entry == npcShadowfiend)
             {
                 const blows = shadowfiendBlows(character, level);
@@ -1925,7 +1925,7 @@ final class Pets
         }
         else
             env.worldDatabase.savePlayerSummons(me.state.lowGuid, state);
-        if (immediate && !context.settleWrites())
+        if (immediate && !env.settleWrites())
         {
             summonCheckpointExists = true;
             return false;
@@ -1946,7 +1946,7 @@ final class Pets
             env.worldDatabase.savePlayerSummons(me.state.lowGuid, null);
             if (me.gatewayHome.node && me.state.alive && auras.encounterAuraRecoveryState().length)
                 checkpointSummons();
-            context.settleWrites();
+            env.settleWrites();
             return;
         }
         try

@@ -29,10 +29,13 @@ import dmangos.scripting.api : CreatureLoaded, Spawned;
 import dmangos.world.character.corpse : Corpse;
 import dmangos.world.cluster.hooks : ClusterHooks;
 import dmangos.world.cluster.servicecheckpoint : RealmServiceCheckpoint;
+import dmangos.world.core.contextmaps : ContextMaps;
+import dmangos.world.core.contextscripts : ContextScripts;
 import dmangos.world.core.remoteplayers : RemotePlayers;
 import dmangos.world.core.scriptcredits : ScriptCredits;
 import dmangos.world.core.sessions : Sessions;
 import dmangos.world.core.spawner : Spawner;
+import dmangos.world.core.spawnbook : SpawnBook;
 import dmangos.world.creatures.creature : virtualItemOf;
 import dmangos.world.creatures.factory : CreatureFactory;
 import dmangos.world.data.database : ArenaForfeitRecord, MailItem;
@@ -241,8 +244,11 @@ struct SignalsSeen
  * The server runs a single-threaded event loop, so none of this needs locking.
  */
 final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerDirectory, MapDirectory,
-    IdSource, ScriptWorld, MapWorld, CreatureLore
+    IdSource, ScriptWorld, MapWorld, CreatureLore, SpawnBook
 {
+    mixin ContextMaps;
+    mixin ContextScripts;
+
     /// How this node reaches the others of its cluster: each hook null when it runs alone (set by world/main.d;
     /// `dmangos.world.cluster.hooks`).
     private ClusterHooks cluster_;
@@ -253,8 +259,8 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
     // `WorldEnvironment`: what a part runs on (its accessors read the fields below as they are now).
     WorldData worldData() { return worldData_; }
     const(WorldData) worldData() const { return worldData_; } /// ditto
-    ref const(WorldConfig) settings() { return config; }
-    MonoTime now() { return clock(); }
+    ref const(WorldConfig) settings() const { return config; }
+    MonoTime now() const { return clock(); }
     ushort node() const { return nodeId; }
     WorldDatabase worldDatabase() { return database; }
 
@@ -649,13 +655,19 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
     @property TitanRunes titanRunes() { return dungeons.titanRunes; } /// See `MapSystems`.
 
     /// Makes creatures from their spawns, and other entries or levels of them (`dmangos.world.creatures.factory`).
-    CreatureFactory creatureFactory;
+    private CreatureFactory creatureFactory_;
+    @property CreatureFactory creatureFactory() { return creatureFactory_; } /// ditto (`SpawnBook`)
+    @property const(CreatureFactory) creatureFactory() const { return creatureFactory_; } /// ditto
 
     /// Makes game objects from their spawns (`dmangos.world.objects.factory`).
-    GameObjectFactory objectFactory;
+    private GameObjectFactory objectFactory_;
+    @property GameObjectFactory objectFactory() { return objectFactory_; } /// ditto (`SpawnBook`)
+    @property const(GameObjectFactory) objectFactory() const { return objectFactory_; } /// ditto
 
     /// Which spawns of a cell come up as it loads (`dmangos.world.core.spawner`).
-    Spawner spawner;
+    private Spawner spawner_;
+    @property Spawner spawner() { return spawner_; } /// ditto (`SpawnBook`)
+    @property const(Spawner) spawner() const { return spawner_; } /// ditto
 
     /// The time source sessions use (ping pacing); tests replace it.
     MonoTime delegate() clock;
@@ -675,24 +687,28 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
         sessions = new Sessions(cluster_, () => writer);
         remotePlayers = new RemotePlayers;
         scriptCredits = new ScriptCredits(this, this, &settleWrites);
-        dbScripts = new DbScripts(this);
-        tickets = new TicketDesk;
-        objectRespawns_ = new ObjectRespawns(this);
-        objectScripts_ = new ObjectScripts(this);
-        groupRelay_ = new GroupRelay(this);
-        remoteSpells_ = new RemoteSpells(this);
-        migrants = new MigrantKeeper(this);
-        loans_ = new CreatureLoans(this);
-        recovery = new RegionRecoverer(this);
-        deadCreatures_ = new DeadCreatures(this, guid => worldPvp.halaaGuardDied(guid));
-        spawnEditor = new SpawnEditor(this);
-        invasionHere_ = new InvasionFollower(this);
-        calendar = new EventCalendar(this);
-        links_ = new Linking(this);
-        warEffortHere_ = new WarEffortFollower(this);
+        // (each takes those made before it: the order matters)
+        services_ = new ServiceHost;
         fleet_ = new Ships(this);
+        dbScripts = new DbScripts(this, fleet_, cluster_);
+        tickets = new TicketDesk;
+        objectRespawns_ = new ObjectRespawns(this, fleet_, cluster_, dbScripts);
+        objectScripts_ = new ObjectScripts(this, services_);
+        groupRelay_ = new GroupRelay(this, cluster_, remotePlayers);
+        remoteSpells_ = new RemoteSpells(this, fleet_, cluster_, dbScripts, objectScripts_, remotePlayers);
+        migrants = new MigrantKeeper(this, fleet_, cluster_, dbScripts, remoteSpells_);
+        loans_ = new CreatureLoans(this, cluster_, migrants);
+        recovery = new RegionRecoverer(this, services_, fleet_, cluster_, dbScripts, objectRespawns_, migrants, loans_);
+        deadCreatures_ = new DeadCreatures(this, cluster_, objectRespawns_, migrants, loans_, recovery,
+            guid => worldPvp.halaaGuardDied(guid));
+        spawnEditor = new SpawnEditor(this, fleet_, cluster_, objectRespawns_, deadCreatures_);
+        invasionHere_ = new InvasionFollower(this, services_);
+        calendar = new EventCalendar(this, loans_, deadCreatures_, invasionHere_);
+        links_ = new Linking(this);
+        warEffortHere_ = new WarEffortFollower(this, services_);
         postOffice = new PostOffice(this, this, this);
-        dungeons = new Dungeons(this);
+        dungeons = new Dungeons(this, cluster_, dbScripts, objectRespawns_, migrants, loans_, recovery,
+            deadCreatures_, calendar, links_);
         this.accounts = accounts is null ? new MemoryLoginDatabase : accounts;
         this.config = config;
         this.database = database;
@@ -704,7 +720,6 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
         foreach (ref spawn; data.gameObjectSpawns)
             if (spawn.guid > initialGameObjectSpawn)
                 initialGameObjectSpawn = spawn.guid;
-        services_ = new ServiceHost;
         this.clock = () => MonoTime.currTime;
         this.spawnRandom = Random(unpredictableSeed);
         {
@@ -722,7 +737,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
             (ServiceKind kind) => RealmServiceCheckpoint(this, kind));
         groupService.listingChanged = &lookingForGroupListedAnywhere;
         deadCreatures.respawnAt = database.loadCreatureRespawns();
-        creaturePools = new CreaturePools(() => this.database, config.realmId, data, deadCreatures.respawnAt);
+        creaturePools_ = new CreaturePools(() => this.database, config.realmId, data, deadCreatures.respawnAt);
         objectRespawns.gameObjectRespawnAt = database.loadGameObjectRespawns();
         objectRespawns.gameObjectPools = new GameObjectPools(() => this.database, config.realmId, data, objectRespawns.gameObjectRespawnAt,
             config.cluster.enabled);
@@ -733,13 +748,13 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
         scripts_ = ScriptRuntime.of!scriptModules();
         eachLargerSpell(this, &scripts_.alsoServe);
         loadTunables();
-        creatureFactory = new CreatureFactory(data, client, calendar, scripts_,
+        creatureFactory_ = new CreatureFactory(data, client, calendar, scripts_,
             this, &spawnRandom, &terrain);
-        objectFactory = new GameObjectFactory(data, fleet_, this, scripts_,
+        objectFactory_ = new GameObjectFactory(data, fleet_, this, scripts_,
             () => worldPvp);
         summons = new Summons(this, this, this, creatureFactory, objectFactory, &spawnRandom, &dbScripts.scriptedGameObjects);
         objectScripts_.summonObjectAt = &summons.summonGameObjectAt;
-        spawner = new Spawner(data, this, this, creatureFactory, objectFactory, loans_,
+        spawner_ = new Spawner(data, this, this, creatureFactory, objectFactory, loans_,
             deadCreatures_, recovery, objectRespawns_, creaturePools, calendar, dungeons, links_);
         scriptLookup = new ScriptLookup(this, scripts_);
         spawns = new SpawnIndex(this);
@@ -752,7 +767,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
 
         services.provide!LootTurnHost((const(ubyte)[]) => LootTurnHost(groups, this));
         provideBattlegroundQueue();
-        battlegrounds = new Battlegrounds(this);
+        battlegrounds = new Battlegrounds(this, services_, cluster_, dungeons);
         traps = new Traps(this, battlegrounds, objectScripts_);
         conditions = new WorldConditions(this, battlegrounds, dungeons, calendar,
             warEffortHere, invasionHere, &instanceScript);
@@ -763,7 +778,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
         data.npcs.conditions.eventActive = (uint id) => calendar.gameEvents.isActive(id);
         data.npcs.conditions.holidayActive = (uint holiday) => calendar.gameEvents.holidayActive(holiday);
         calendar.updateGameEvents(clock(), Yes.ignoreThrottle); // before any cell loads, so its spawns follow the events now
-        services.provide!ChannelsHost((const(ubyte)[] state) => ChannelsHost(new ChannelService(this, client,
+        services.provide!ChannelsHost((const(ubyte)[] state) => ChannelsHost(new ChannelService(this, cluster_, client,
             ChannelSettings(config.allowTwoSideInteractionChannel, config.classicChanges.servicesChannel), state)));
         services.provide!InvasionHost(&invasionHere.newInvasionHost);
         services.listen!(InvasionHost, InvasionState)(&invasionHere.invasionHeard);
@@ -777,7 +792,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
         services.recover = (ServiceKind kind) => kind == ServiceKind.warEffort ? warEffortHere.recovered() : null;
         services.listen!(WarEffortHost, WarEffort)(&warEffortHere.warEffortHeard); // before it starts: it tells as it does
         calendar.followSunsReach(services, this); // its service provided, its news heard
-        worldPvp = new WorldPvpFollower(this);
+        worldPvp = new WorldPvpFollower(this, services_);
         services.provide!WorldPvpHost(&worldPvp.newHost);
         services.listen!(WorldPvpHost, WorldPvp)(&worldPvp.heard);
         startAllServices();
@@ -799,14 +814,14 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
     // -----------------------------------------------------------------------
 
     /// The spawn of creature spawn guid `guid`; null if unknown.
-    package(dmangos.world) const(CreatureSpawn)* creatureSpawnOf(uint guid)
+    const(CreatureSpawn)* creatureSpawnOf(uint guid)
     {
         return spawns.creatureSpawnOf(guid);
     }
 
     /// A dead creature of dungeon copy `m` (its corpse `corpse`, or none: gone already) is back
     /// now, as a linked boss's wipe brings its adds back; the copy's script hears of it as of any creature.
-    package(dmangos.world) void respawnInCopy(Map m, const(CreatureSpawn)* spawn, Creature corpse)
+    void respawnInCopy(Map m, const(CreatureSpawn)* spawn, Creature corpse)
     {
         if (corpse !is null && m.findObject(corpse.guid) is corpse)
             m.corpseExpired(corpse);
@@ -829,7 +844,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
     }
 
     /// Spawn `guid`, dead and waiting, is due now.
-    package(dmangos.world) void respawnSpawnNow(uint guid)
+    void respawnSpawnNow(uint guid)
     {
         if (creaturePools.manages(guid))
         {
@@ -849,7 +864,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
      * In a dungeon copy, a slave that waits on its master: `cantSpawnIfBossDead` while its master
      * is dead, `cantSpawnIfBossAlive` while it lives.
      */
-    package(dmangos.world) bool cantSpawnWhileBossDead(const ref CreatureSpawn spawn, const(Dungeons.InstanceState)* state)
+    bool cantSpawnWhileBossDead(const ref CreatureSpawn spawn, const(Dungeons.InstanceState)* state)
     {
         if (state is null)
             return false;
@@ -887,7 +902,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
      * itself; otherwise the member rolled in its place comes after a respawn time of its own (`respawnIn`, given
      * the member: saved as its respawn), and this one stays away.
      */
-    package(dmangos.world) bool rerolledBack(PoolMember.Kind kind, uint guid, scope void delegate(uint member) respawnIn)
+    bool rerolledBack(PoolMember.Kind kind, uint guid, scope void delegate(uint member) respawnIn)
     {
         if (worldData.pools is null || !worldData.pools.inPool(kind, guid))
             return true;
@@ -1360,413 +1375,6 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
         script.summonObjectAt = &summons.summonGameObjectAt;
     }
     // -----------------------------------------------------------------------
-    // What a map tells its world of (`Map.world`): each called by the map where it happens.
-    // -----------------------------------------------------------------------
-
-    /// The group player `player` is in (0: none), for what a `PerViewer` shows it.
-    uint groupIdOf(ulong player)
-    {
-        auto group = groups.of(player);
-        return group is null ? 0 : group.id;
-    }
-
-    /**
-     * Whether `object` keeps its cell of `map` loaded with nobody near: in a dungeon, a game object its script keeps
-     * in its checkpoint, a creature called for good; outdoors on a clustered server, a quest's actor that lasts (a timed summon, one whose
-     * faction a quest changed) or its game object.
-     */
-    bool keepsIdleObjectLoaded(Map map, MapObject object)
-    {
-        if (map.instanceId)
-        {
-            if (auto creature = cast(Creature) object)
-                return creature.calledForGood;
-            auto script = map.instanceId in instanceScripts;
-            return script !is null && cast(GameObject) object !is null
-                && script.keepsCheckpoint(EntityRef(object.guid));
-        }
-        if (!config.cluster.enabled || object.guid !in recovery.outdoorQuestActors)
-            return false;
-        if (auto creature = cast(Creature) object)
-            return creature.alive && (creature.summon.timed || recovery.hasOutdoorFactionChange(creature));
-        return (cast(GameObject) object) !is null;
-    }
-
-    /// A freshly spawned object became `map`'s own (loaded with its cell or put there by a script): a scripted game
-    /// object's `Spawned` is raised in the world's phase.
-    void objectArrived(Map map, MapObject object)
-    {
-        if (auto go = cast(GameObject) object)
-            if (go.behaviour && scripts.handles!(Spawned)(go.behaviour))
-                objectScripts.objectArrivals ~= objectScripts.GameObjectArrival(go, map);
-    }
-
-    /// An object left `map` for good (gone, or handed to another node) after its state was saved: what the world
-    /// held of it goes.
-    void objectLeft(Map map, MapObject object)
-    {
-        if (auto creature = cast(Creature) object)
-            ownedSummonGone(map, creature);
-        else if (auto trap = cast(GameObject) object)
-            if (trap.type == GameObjectType.trap && trap.owner)
-                if (auto session = onlinePlayer(trap.owner))
-                    if (session.currentMap is map)
-                        session.pets.checkpointSummons(Yes.immediate, trap.guid);
-        objectGone(map, object);
-    }
-
-    /// A creature of `map` died of something no player is credited with: it dies, and its death is queued for the
-    /// deaths phase.
-    void creatureDies(Map map, Creature c)
-    {
-        links.linkedDeath(map, c); // its pack's part first, while it is still known
-        c.die(map, unixTime);
-        if (const checkpoint = c.guid in recovery.outdoorQuestActors)
-            if (!checkpoint.player)
-                recovery.discardQuestActor(c);
-        ownedSummonGone(map, c);
-        map.creatureDeaths.put(c);
-        battlegroundCreatureKilled(map, c.template_.entry, 0);
-    }
-
-    /// A creature of `map` was hurt and lives: its fight is kept for a crash (a clustered server's).
-    void checkpointCreatureFight(Map map, Creature creature)
-    {
-        if (!config.cluster.enabled)
-            return;
-        if (!map.instanceId)
-            recovery.checkpointOutdoorFight(creature);
-        else if (!battlegroundOfMap(map.id))
-            recovery.checkpointDungeonFight(map, creature);
-    }
-
-    /// A quest's actor on `map` did something its script's state follows: kept for a crash (outdoors, clustered).
-    void questActorChanged(Map map, Creature creature, ulong player, bool immediate)
-    {
-        if (!map.instanceId && config.cluster.enabled)
-            recovery.checkpointQuestActor(map, creature, player, immediate);
-    }
-
-    /// Whether a creature of `map` may ask another node's creatures for help, and send its swings to a target there
-    /// (the open world of a clustered server).
-    bool lendsCreatures(const Map map) const
-    {
-        return !map.instanceId && cluster.sendCreatureLoan !is null;
-    }
-
-    bool swingsRemotely(const Map map) const /// ditto
-    {
-        return !map.instanceId && cluster.sendCreatureSwing !is null;
-    }
-
-    /// A creature of `map` reached a waypoint with a script: the script starts, the creature its source and target.
-    void waypointScript(Map map, Creature creature, uint scriptId)
-    {
-        import dmangos.world.creatures.dbscripts : DbScriptType;
-
-        startScript(DbScriptType.creatureMovement, scriptId, map, creature.guid, creature.guid);
-    }
-
-    /// A player was put on `map`: its dungeon's script hears of it, and the rolls under way on what lies there are
-    /// the player's to join again.
-    void playerAdded(Map map, Inhabitant who)
-    {
-        import dmangos.scripting.api : PlayerEntered;
-
-        const instance = map.instanceId, id = map.id;
-        if (!instance && !config.cluster.enabled)
-            return;
-        auto created = map;
-        if (auto s = instance in instanceScripts)
-            s.raise(PlayerEntered(EntityRef(who.state.guid)));
-        if (const state = instance in dungeons.instances)
-            if (state.corpses.length || state.chests.length)
-                created.forEachObject((MapObject object) {
-                    if (auto corpse = cast(Creature) object)
-                        if (corpse.loot !is null && corpse.spawn.guid in state.corpses)
-                            corpse.loot.resumeRollsFor(who.state.guid);
-                    if (auto chest = cast(GameObject) object)
-                        if (chest.loot !is null && chest.spawn.guid in state.chests)
-                            chest.loot.resumeRollsFor(who.state.guid);
-                });
-        if (!instance)
-        {
-            foreach (ref corpse; deadCreatures.outdoorCorpses.byValue)
-            {
-                const spawn = recovery.outdoorCorpseSpawn(corpse);
-                if (spawn.guid && spawn.map == id)
-                    if (auto creature = created.creatureAt(loans.loanGuid(&spawn)))
-                        if (creature.loot !is null)
-                            creature.loot.resumeRollsFor(who.state.guid);
-            }
-            foreach (guid; objectRespawns.outdoorChests.byKey)
-                if (const index = guid in gameObjectSpawnIndex)
-                {
-                    const spawn = &worldData.gameObjectSpawns[*index];
-                    if (spawn.map == id)
-                        if (auto chest = created.gameObjectAt(makeGuid(HighGuid.gameObject, spawn.entry, guid)))
-                            if (chest.loot !is null)
-                                chest.loot.resumeRollsFor(who.state.guid);
-                }
-        }
-    }
-
-    /// Per-viewer faction for an opposite-faction party member. The authoritative faction never changes.
-    uint groupViewerFaction(ulong target, const ref UpdateValues fields, const PlayerState viewer) const
-    {
-        import dmangos.protocol.updatefields : UNIT_FIELD_BYTES_0, UNIT_FIELD_FACTIONTEMPLATE;
-
-        if (!config.allowTwoSideInteractionGroup
-            || clientData_.teamForRace(fields.getByte!UNIT_FIELD_BYTES_0(0)) == clientData_.teamForRace(viewer.data.race)
-            || !groups.sameGroup(target, viewer.guid))
-            return 0;
-        return viewer.values.factionTemplate;
-    }
-
-    private auto battlegroundOf(Map map) // the battleground or arena it is a copy of; null if none
-    {
-        auto copy = map.instanceId ? battlegrounds.find(map.instanceId) : null;
-        return copy !is null && copy.mapId == map.id ? copy : null;
-    }
-
-    bool battlegroundFeat(Map map, uint criterion, ulong player) => battlegroundOf(map) !is null
-        && battlegroundOf(map).rules.achievementHolds(battlegroundOf(map), criterion, player);
-    bool battlegroundPaused(Map map) => battlegroundOf(map) !is null && battlegroundOf(map).paused;
-
-    /// Battleground objectives use the player credited with the killing blow, independently of the loot tap.
-    package(dmangos.world) void battlegroundCreatureKilled(Map map, uint entry, ulong killer)
-    {
-        if (auto copy = battlegroundPaused(map) ? null : battlegroundOf(map))
-            copy.rules.creatureKilled(copy, entry, killer);
-    }
-
-    /// The map `id` if it exists; null otherwise.
-    Map existingMap(uint id)
-    {
-        return maps.get(id, null);
-    }
-
-    /// Map `id`'s instance `instance` if it exists (0: the map itself); null otherwise.
-    Map existingMap(uint id, uint instance)
-    {
-        if (battlegroup !is null && battlegroup.context !is this && (instance & battlegroupInstance) && battlegroundOfMap(id))
-            return battlegroup.context.existingMap(id, instance);
-        return instance ? dungeons.instanceMaps.get(instance, null) : existingMap(id);
-    }
-
-    /// An object left its map for good (`objectLeft`): its script's state goes.
-    package(dmangos.world) void objectGone(Map map, MapObject object)
-    {
-        if (auto creature = cast(Creature) object)
-        {
-            recovery.discardQuestActor(creature);
-            creature.ai.releaseBehaviour();
-        }
-        else if (auto go = cast(GameObject) object)
-        {
-            const checkpoint = go.guid in recovery.outdoorQuestActors;
-            if (checkpoint !is null && canWrite()
-                && cluster.ownsCell(go.spawn.map, checkpoint.home))
-            {
-                recovery.outdoorQuestActors.remove(go.guid);
-                if (go.type == GameObjectType.chest)
-                {
-                    objectRespawns.outdoorChests.remove(go.spawn.guid);
-                    database.finishScriptedOutdoorChest(config.realmId, go.guid, go.spawn.guid);
-                }
-                else
-                    database.deleteQuestActor(config.realmId, go.guid);
-                settleWrites();
-            }
-            auto key = GameObjectOnMap(map, go.guid);
-            objectScripts.tickingObjects.remove(key);
-            dbScripts.scriptedGameObjects.remove(key);
-            scripts.destroy(go.behaviour);
-        }
-    }
-
-    private void ownedSummonGone(Map map, Creature creature)
-    {
-        const owner = creature.totemOwner ? creature.totemOwner : creature.guardianOwner;
-        if (owner)
-            if (auto session = onlinePlayer(owner))
-                if (session.currentMap is map)
-                    session.pets.checkpointSummons(Yes.immediate, creature.guid);
-    }
-
-    /// The script of dungeon copy `id`; null if it has none here.
-    InstanceScript instanceScript(uint id) { return instanceScripts.get(id, null); }
-    /// ditto, the script of continent `map` here (null if none).
-    InstanceScript worldScript(uint map) { return worldScripts.get(map, null); }
-
-    /// At start-up: which `ScriptName`s of the world database scripts serve, and which they do not.
-    private void reportScripts()
-    {
-        import dmangos.log : info, warning;
-
-        size_t served, unserved;
-        bool[string] used;
-        foreach (name; worldData.creatureScriptNames)
-        {
-            used["creature:" ~ name] = true;
-            if (scripts.serves(ScriptKind.creature, name))
-                ++served;
-            else
-                ++unserved;
-        }
-        foreach (name; worldData.instanceScriptNames)
-        {
-            used["instance:" ~ name] = true;
-            if (scripts.serves(ScriptKind.instance, name))
-                ++served;
-            else
-                ++unserved;
-        }
-        foreach (kind, names; [ScriptKind.gameObject: worldData.gameObjectScriptNames, ScriptKind.spell: worldData.spellScriptNames,
-                ScriptKind.areaTrigger: worldData.areaTriggerScriptNames, ScriptKind.event: worldData.eventScriptNames,
-                ScriptKind.item: worldData.itemScriptNames, ScriptKind.world: worldData.worldScriptNames])
-        {
-            import std.conv : to;
-
-            bool[string] distinct;
-            foreach (name; names)
-                distinct[name] = true;
-            foreach (name, _; distinct)
-            {
-                used[kind.to!string ~ ":" ~ name] = true;
-                if (scripts.serves(kind, name))
-                    ++served;
-                else
-                    ++unserved;
-            }
-        }
-        info!"scripts: %s script names served, %s in the world database not (yet): those run as before"(served, unserved);
-        info!"scripts: %s spells served by id (what CMaNGOS's core scripts by id)"(scripts.spellsServedById.length);
-        import std.conv : to;
-
-        foreach (name; scripts.spellsServedById) // its spells named in the code (`@spellIds`), no row needed
-            used["spell:" ~ name] = true;
-        foreach (k; [ScriptKind.creature, ScriptKind.instance, ScriptKind.gameObject, ScriptKind.spell,
-                ScriptKind.areaTrigger, ScriptKind.event, ScriptKind.item, ScriptKind.world])
-            foreach (name; scripts.names(k))
-                if (k.to!string ~ ":" ~ name !in used)
-                    warning!"scripts: no %s row names script %s"(k, name);
-    }
-
-    /// Instance `id`'s state, or null.
-    const(Dungeons.InstanceState)* instanceState(uint id) const
-    {
-        return id in dungeons.instances;
-    }
-
-    /**
-     * What NPC services see of a map object: a creature, or a stand-in for a replica of a
-     * creature another node simulates; null for anything else.
-     */
-    Npc npcFor(MapObject object)
-    {
-        import dmangos.world.creatures.creature : NpcStandIn;
-        import dmangos.world.cluster.replication : Replica;
-        import dmangos.protocol.updatefields : OBJECT_FIELD_ENTRY, TypeId;
-
-        if (auto creature = cast(Creature) object)
-            return creature;
-        auto replica = cast(Replica) object;
-        if (replica is null || replica.fields.type != TypeId.unit)
-            return null;
-        const template_ = replica.fields[OBJECT_FIELD_ENTRY] in worldData.creatureTemplates;
-        if (template_ is null)
-            return null;
-        if (auto standIn = replica.guid in standIns)
-        {
-            standIn.follow(replica);
-            return *standIn;
-        }
-        return standIns[replica.guid] = new NpcStandIn(replica, template_);
-    }
-
-    private NpcStandIn[ulong] standIns; // by guid: the vendor stock they count lives on
-
-    /// Every map that exists, instances included.
-    Map[] allMaps()
-    {
-        return maps.values ~ dungeons.instanceMaps.values;
-    }
-
-    /// `IdCounters.take`: a block of ids for a cluster member, from this server's counters.
-    uint take(IdKind kind, uint count)
-    {
-        uint takeFrom(ref uint counter)
-        {
-            const first = counter;
-            counter += count;
-            return first;
-        }
-        return takeFrom(counterOf(kind));
-    }
-
-    /**
-     * Phase 7: this node has become the coordinator: ids come from its counters from now on, raised
-     * to what the database holds (what the old coordinator and the members saved).
-     */
-    void takeOverIds()
-    {
-        idPool = null;
-        const saved = database.highestGuids();
-        raise(IdKind.character, saved.character);
-        raise(IdKind.item, saved.item);
-        raise(IdKind.mail, saved.mail);
-        raise(IdKind.group, saved.group);
-        raise(IdKind.instance, saved.instance);
-        raise(IdKind.pet, saved.pet);
-        if (groups.nextId < next.group)
-            groups.nextId = next.group;
-    }
-
-    /// `IdCounters.raise`: a member holds ids up to `atLeast`; they are not handed out again.
-    void raise(IdKind kind, uint atLeast)
-    {
-        import std.algorithm.comparison : max;
-
-        counterOf(kind) = max(counterOf(kind), atLeast);
-    }
-
-    private ref uint counterOf(IdKind kind) return
-    {
-        final switch (kind)
-        {
-        case IdKind.character: return next.character;
-        case IdKind.item: return next.item;
-        case IdKind.mail: return next.mail;
-        case IdKind.group: return groups.nextId; // the groups keep their own counter
-        case IdKind.instance: return next.instance;
-        case IdKind.pet: return next.pet;
-        }
-    }
-
-    /// See `CreatureLore.changeEntry` (`CreatureFactory.changeEntry`).
-    bool changeEntry(Creature creature, uint entry)
-    {
-        return creatureFactory.changeEntry(creature, entry);
-    }
-
-    /// See `MapWorld.spawnDataFor` (`CreatureFactory.spawnDataFor`).
-    const(SpawnDataTemplate)* spawnDataFor(uint guid) const
-    {
-        return creatureFactory.spawnDataFor(guid);
-    }
-
-    /// The event whose `game_event_creature_data` spawn `guid` should be made with now (0: none).
-    package(dmangos.world) ushort eventShapeOf(uint guid)
-    {
-        if (auto list = guid in worldData.eventCreatures)
-            foreach (ref e; *list)
-                if (calendar.gameEvents.isActive(e.event))
-                    return e.event;
-        return 0;
-    }
-
-    // -----------------------------------------------------------------------
     // What creatures' scripts need
     // -----------------------------------------------------------------------
 
@@ -1777,8 +1385,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
     }
 
     /// The client's tables. `editClientData` gives them to change (a test's own DBC rows); the game only reads them.
-    @property const(ClientData) clientData() { return clientData_; }
-    @property const(ClientData) clientData() const { return clientData_; } /// ditto
+    @property const(ClientData) clientData() const { return clientData_; }
     @property ClientData editClientData() { return clientData_; } /// ditto
 
     /// A `broadcast_text`; null if there is none.
@@ -1807,8 +1414,8 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
 
     /// Where each spawn is in the world data (`dmangos.world.objects.spawnindex`).
     SpawnIndex spawns;
-    package(dmangos.world) @property ref size_t[uint] spawnIndex() { return spawns.creatures; } /// See `SpawnIndex`.
-    package(dmangos.world) @property ref size_t[uint] gameObjectSpawnIndex() { return spawns.gameObjects; } /// ditto
+    @property ref size_t[uint] spawnIndex() { return spawns.creatures; } /// See `SpawnIndex`.
+    @property ref size_t[uint] gameObjectSpawnIndex() { return spawns.gameObjects; } /// ditto
     private uint initialCreatureSpawn, initialGameObjectSpawn;
 
     /// Saved GM additions can predate a takeover without appearing in the old owner's bundle.
@@ -1858,8 +1465,8 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
             warning!"could not discover newly saved spawns for gained regions: %s"(error.msg);
     }
 
-    package(dmangos.world) void indexSpawns() { spawns.index(); } /// See `SpawnIndex`.
-    package(dmangos.world) const(GameObjectSpawn)* gameObjectSpawnOf(uint guid) { return spawns.gameObjectSpawnOf(guid); } /// ditto
+    void indexSpawns() { spawns.index(); } /// See `SpawnIndex`.
+    const(GameObjectSpawn)* gameObjectSpawnOf(uint guid) { return spawns.gameObjectSpawnOf(guid); } /// ditto
 
     /// Puts a player in the world: on its map and in the lists of who is online.
     void enterWorld(Character who, bool shipsShown = false)
@@ -2089,480 +1696,6 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
         ArrivalAction action;
         action.noticedBy = replica.guid;
         session.actAtReplica(replica.guid, action);
-    }
-
-    // -----------------------------------------------------------------------
-    // Traps; scripts' texts, the script runtime and its lookups; signals to creatures
-    // -----------------------------------------------------------------------
-
-    /// The traps players step near (`dmangos.world.objects.traps`).
-    Traps traps;
-
-    void trapSprung(Map map, Inhabitant who, GameObject trap) { traps.sprung(map, who, trap); } /// See `Traps`.
-    package(dmangos.world) Character trapTarget(GameObject trap, Inhabitant who) { return traps.target(trap, who); } /// ditto
-    package(dmangos.world) bool gameObjectTrapDisarmed(GameObject go, Map map, ulong player) /// ditto
-    {
-        return traps.disarmed(go, map, player);
-    }
-
-    /// A `script_texts` row, else a `broadcast_text` one (positive); null if there is none. Its sound (0: none).
-    const(BroadcastText)* scriptText(int entry)
-    {
-        return entry > 0 && entry !in worldData.scriptTexts ? broadcastText(entry) : entry in worldData.scriptTexts;
-    }
-
-    /// ditto
-    uint scriptTextSound(int entry)
-    {
-        return worldData.scriptTextSounds.get(entry, 0);
-    }
-
-    /// What a creature holding item `entry` shows (nothing for 0 or an unknown item).
-    VirtualItem virtualItem(uint entry)
-    {
-        return virtualItemOf(entry, worldData.items, clientData_);
-    }
-
-    /// The server's scripts, and the script of spell `id` (no handle if none serves it).
-    @property ScriptRuntime scriptRuntime()
-    {
-        return scripts;
-    }
-
-    /// The scripts of spells, area triggers, scripted events and items (`dmangos.world.data.scriptlookup`).
-    ScriptLookup scriptLookup;
-
-    ScriptHandle spellScript(uint id) { return scriptLookup.spellScript(id); } /// See `ScriptLookup`.
-    ScriptHandle areaTriggerScript(uint id) { return scriptLookup.areaTriggerScript(id); } /// ditto
-    ScriptHandle eventScript(uint id) { return scriptLookup.eventScript(id); } /// ditto
-    ScriptHandle itemScript(uint entry) { return scriptLookup.itemScript(entry); } /// ditto
-
-    /**
-     * A `Signal` for creature `to` on `map`: its script here, or
-     * (a replica here: another node simulates it) a `ScriptSignal` to that node.
-     */
-    ActionResult signalCreature(Map map, EntityRef from, EntityRef to, uint id, int value)
-    {
-        import dmangos.scripting.api : ActionResult;
-        import dmangos.world.cluster.replication : Replica;
-
-        if (map is null)
-            return ActionResult.notHere;
-        if (auto creature = map.creatureAt(to.guid))
-        {
-            creature.ai.signalled(from, id, value);
-            return ActionResult.ok;
-        }
-        auto replica = cast(Replica) map.findObject(to.guid);
-        if (replica is null || cluster.signalElsewhere is null)
-            return objectScripts.signalObject(map, from, to, id, value);
-        ScriptSignal m;
-        m.to = to.guid;
-        m.from = from.guid;
-        m.map = map.id;
-        m.instance = map.instanceId;
-        m.id = id;
-        m.value = value;
-        m.origin = nodeId;
-        m.sequence = ++signalSequence;
-        cluster.signalElsewhere(replica.owner, m);
-        return ActionResult.ok;
-    }
-
-    // -----------------------------------------------------------------------
-    // Guilds and arena teams across the node; script signals, and what creatures' scripts ask of the world
-    // -----------------------------------------------------------------------
-
-    import dmangos.world.social.guildmutation : GuildWriter;
-
-    /// On a cluster member, guild changes made one at a time across the cluster (`GuildWriter`).
-    GuildWriter guildWriter;
-    /// 2.4.3: rated arena results applied to this realm's teams.
-    ArenaResults arenaResults;
-
-    /// A guild's packet for its members online here whose rank has `right` (0: all).
-    void guildToMembersHere(uint guild, Opcode opcode, const(ubyte)[] body_, uint right)
-    {
-        auto g = guilds.find(guild);
-        Character[] recipients;
-        foreach (session; onlinePlayers)
-            if (session.state !is null)
-            {
-                const low = cast(uint) session.state.guid;
-                auto m = g is null ? null : g.member(low);
-                if (m is null && opcode != Opcode.SMSG_GUILD_EVENT)
-                    continue;
-                if (m is null && guilds.of(low) !is null)
-                    continue;
-                if (m is null && session.guildOfField != guild)
-                    continue; // a disbanded guild's last word: to those who were in it
-                if (right && m !is null && !g.hasRight(m.rank, cast(GuildRight) right))
-                    continue;
-                if (guildWriter.active)
-                    recipients ~= session;
-                else
-                    session.deliver(opcode, body_);
-            }
-        if (recipients.length)
-            guildWriter.after({
-                foreach (session; recipients)
-                    session.deliver(opcode, body_);
-            });
-    }
-
-    /// The guild fields of every player here, from their guilds now.
-    void guildFieldsHere()
-    {
-        foreach (session; onlinePlayers)
-            if (session.state !is null)
-                session.guild.refreshGuildFields();
-    }
-
-    /// Another node changed guild `id`: read again (gone if it is gone), its members' fields here updated.
-    void guildReloaded(uint id, bool arenaTeam = false)
-    {
-        if (arenaTeam)
-            return arenaTeamReloaded(id);
-        auto record = database.loadGuild(id);
-        guilds.replace(id, record.isNull ? null : new Guild(record.get));
-        guildFieldsHere();
-    }
-
-    /// 2.4.3: another node changed arena team `id`: read again (gone if it is gone), its members' fields here updated.
-    private void arenaTeamReloaded(uint id)
-    {
-        import dmangos.world.social.arenateam : ArenaTeam;
-
-        auto record = database.loadArenaTeam(id);
-        guilds.arenaTeams.replace(id, record.isNull ? null : new ArenaTeam(record.get));
-        guildFieldsHere();
-    }
-
-    /// An invitation from another node for a player here.
-    void guildInvitationArrived(ulong target, uint guild, ulong inviter, string inviterName, string guildName,
-        bool arenaTeam = false)
-    {
-        if (auto session = onlinePlayer(target))
-            if (session.state !is null)
-            {
-                if (arenaTeam)
-                    session.arenaTeams.invite(guild, inviter, inviterName, guildName);
-                else
-                    session.guild.invite(guild, inviter, inviterName, guildName);
-            }
-    }
-
-    private ulong signalSequence; // set at start-up above anything an earlier run of this node sent
-    private SignalsSeen[ushort] signalsSeen; // node -> the sequences applied from it
-
-    /// A script's signal from another node (`ScriptSignal`): applied once (a resent one is dropped),
-    /// passed on if its creature has moved on again.
-    void scriptSignalArrived(const ref ScriptSignal m)
-    {
-        import dmangos.scripting.api : EntityRef;
-        import dmangos.world.cluster.replication : Replica;
-
-        if (!signalsSeen.require(m.origin, SignalsSeen.init).first(m.sequence))
-            return;
-        auto map = existingMap(m.map, m.instance);
-        if (map is null)
-            return;
-        if (auto creature = map.creatureAt(m.to))
-            return creature.ai.signalled(EntityRef(m.from), m.id, m.value);
-        if (auto replica = cast(Replica) map.findObject(m.to))
-            if (m.hops < 3 && cluster.signalElsewhere !is null && replica.owner != nodeId)
-            {
-                ScriptSignal next = m;
-                ++next.hops;
-                cluster.signalElsewhere(replica.owner, next);
-            }
-    }
-
-    /// The escort path (`script_waypoint`) of creature `entry`; empty if it has none.
-    const(Waypoint)[] escortPath(uint entry)
-    {
-        return worldData.escortPaths.get(entry, null);
-    }
-
-    /// Spell list `id`'s spells (`creature_spell_list`); empty if none.
-    const(SpellListEntry)[] spellList(uint id)
-    {
-        return worldData.creatureSpellLists.get(id, null);
-    }
-
-    /// A model of creature `entry` (its template's first); 0 if none.
-    uint displayOf(uint entry)
-    {
-        if (const t = entry in worldData.creatureTemplates)
-            foreach (model; t.modelIds)
-                if (model)
-                    return model;
-        return 0;
-    }
-
-    /// The game object of the first spawn of `entry` on `map` (one not there by default) put
-    /// in the world for `seconds` (0: for good); false if the map has no spawn of it.
-    private bool respawnObjectOfEntry(Map map, uint entry, uint seconds)
-    {
-        foreach (ref spawn; worldData.gameObjectSpawns)
-            if (spawn.entry == entry && spawn.map == map.id)
-            {
-                dbScripts.scriptSpawnGameObject(map, spawn.guid, null, seconds);
-                return true;
-            }
-        return false;
-    }
-
-    /// See `Summons.summonWildGameObject`.
-    GameObject summonWildGameObject(Map map, uint entry, Position at, uint seconds)
-    {
-        return summons.summonWildGameObject(map, entry, at, seconds);
-    }
-
-    /// See `Summons.summonCreatureTrap`.
-    GameObject summonCreatureTrap(Map map, Creature owner, uint entry, Position at, uint seconds)
-    {
-        return summons.summonCreatureTrap(map, owner, entry, at, seconds);
-    }
-
-    /// The answer of dungeon copy `instance`'s script to question `id` from `from` (0: none).
-    int askDungeon(uint instance, EntityRef from, uint id) { return answerOf(instance in instanceScripts, from, id); }
-    /// ditto, of continent `map`'s script (0: none here).
-    int askWorld(uint map, EntityRef from, uint id) { return answerOf(map in worldScripts, from, id); }
-    private static int answerOf(InstanceScript* script, EntityRef from, uint id)
-    {
-        return script is null ? 0 : (*script).ask(from, id);
-    }
-
-    /// `creature`, not fighting, goes back to its spawn point and then moves as it does by itself.
-    void sendCreatureHome(Map map, Creature c)
-    {
-        import dmangos.vmap.math : Vector3;
-        import dmangos.world.creatures.motion : PointMovement, selectMovement;
-
-        // Back to its spawn point, walking, and then as it moves by itself (`MoveTargetedHome`).
-        const home = c.spawn;
-        c.generator = new PointMovement(Vector3(home.x, home.y, home.z), home.orientation, walk: true,
-            selectMovement(c, worldData.waypoints));
-        c.generator.initialize(c, map);
-        map.wake(c.guid);
-    }
-
-    /// A `Signal` for the script of continent `map` (nothing if it has none here).
-    void signalWorld(uint map, EntityRef from, uint id, int value)
-    {
-        import dmangos.scripting.api : Signal;
-
-        if (auto script = map in worldScripts)
-            script.raise(Signal(from, id, value));
-    }
-
-    /// A `Signal` from `from` for the script of the continent `map` is (nothing in a dungeon, or without one).
-    void signalWorldMap(Map map, EntityRef from, uint id, int value)
-    {
-        if (map !is null)
-            if (map.instanceId == 0)
-                signalWorld(map.id, from, id, value);
-    }
-
-    /// The creature entries `spell_script_target` gives spell `spell` (type 1); empty if none.
-    const(uint)[] spellScriptTargets(uint spell, size_t effect = size_t.max)
-    {
-        const entries = worldData.spellScriptTargets.get(spell, null);
-        if (effect >= 3 || spell !in worldData.spellScriptTargetMasks)
-            return entries;
-        uint[] allowed;
-        foreach (entry; entries)
-            if (!(scriptTargetExclusions(spell, entry) & (1u << effect)))
-                allowed ~= entry;
-        return allowed;
-    }
-
-    uint scriptTargetExclusions(uint spell, uint entry) const
-    {
-        if (const mask = spell in worldData.spellScriptTargetMasks)
-            return (*mask).get(entry, 0);
-        return 0;
-    }
-
-    /// Whether the player `player` (a pet's owner for a pet) meets condition `id` (`conditions`); false if the
-    /// player is not online here.
-    bool conditionMet(uint id, ulong player)
-    {
-        auto c = onlinePlayer(player);
-        if (c is null || c.state is null)
-            return false;
-        return c.npcs.conditionMet(id);
-    }
-
-    /// The zone and area at `at` on map `map`; zeros where the terrain is not known.
-    uint[2] zoneAndAreaAt(uint map, Position at)
-    {
-        auto t = terrain(map);
-        return t is null || !t.knows(at.x, at.y) ? [0u, 0u] : t.zoneAndArea(at.x, at.y, at.z);
-    }
-
-    /// A creature's base damage at `level` for its class (`creature_template_classlevelstats`); 0 if none.
-    float creatureBaseDamage(uint level, uint unitClass)
-    {
-        import dmangos.world.creatures.creature : classStatsKey;
-
-        const stats = classStatsKey(level, unitClass) in worldData.creatureClassStats;
-        return stats is null ? 0 : stats.baseDamage;
-    }
-
-    /// The waypoint path a creature of `entry` (spawn `guid`) walks by default; none if it has none.
-    const(imported!"dmangos.world.creatures.motion".WaypointNode)[] creaturePath(uint entry, uint guid, uint pathId = 0)
-    {
-        return worldData.waypoints is null ? null : worldData.waypoints.pathFor(entry, guid, pathId, fromTable: false);
-    }
-
-    /// `defender`'s zone is under attack by `attacker` (a player, or a pet): the players of the other side
-    /// on this node are told (`SMSG_ZONE_UNDER_ATTACK`; the client writes it in its defense channel).
-    void zoneUnderAttack(Map map, Creature defender, ulong attacker)
-    {
-        import dmangos.bytes : ByteWriter;
-        import dmangos.world.combat.unit : UnitKind;
-
-        if (map is null)
-            return;
-        auto unit = map.unit(attacker);
-        Character session;
-        if (unit.kind == UnitKind.player)
-            session = unit.session;
-        else if (unit.kind == UnitKind.creature && unit.creature.petOwner)
-            session = onlinePlayer(unit.creature.petOwner);
-        if (session is null || session.state is null)
-            return;
-        auto t = terrain(map.id);
-        const p = defender.position;
-        if (t is null || !t.knows(p.x, p.y))
-            return;
-        const zone = t.zoneAndArea(p.x, p.y, p.z)[0];
-        const enemies = clientData_.teamForRace(session.state.race);
-        const attacked = imported!"dmangos.protocol.battleground".zoneUnderAttack(zone);
-        foreach (other; online)
-            if (auto c = cast(Character) other)
-                if (c.state !is null && clientData_.teamForRace(c.state.race) != enemies)
-                    c.deliver(attacked);
-    }
-
-    /// A `Signal` for the script of dungeon copy `instance` (nothing if it has none).
-    void signalDungeon(uint instance, EntityRef from, uint id, int value)
-    {
-        import dmangos.scripting.api : Signal;
-
-        if (auto script = instance in instanceScripts)
-            script.raise(Signal(from, id, value));
-    }
-
-    /// A creature of dungeon copy `instance` began fighting `enemy`, or (no enemy) gave its fight up:
-    /// the copy's script hears of it (`CreatureEngaged`, `CreatureEvaded`).
-    void dungeonFight(uint instance, EntityRef creature, EntityRef enemy)
-    {
-        import dmangos.scripting.api : CreatureEngaged, CreatureEvaded;
-
-        if (auto script = instance in instanceScripts)
-        {
-            if (enemy)
-                script.raise(CreatureEngaged(creature, enemy));
-            else
-                script.raise(CreatureEvaded(creature));
-        }
-    }
-
-    /// Scripted event `event` (a spell's `SEND_EVENT`, a goober's event) happens on `map`, `source` using
-    /// `target`: the dungeon copy's script hears of it, then (unless it consumed it) the event's database script runs.
-    void scriptedEvent(uint event, Map map, ulong source, ulong target)
-    {
-        import dmangos.scripting.api : EntityRef, EventHappened;
-        import dmangos.world.creatures.dbscripts : DbScriptType;
-
-        if (map is null || event == 0)
-            return;
-        if (map.instanceId && battlegroundOfMap(map.id)) // a battleground's objective: its rules
-            if (auto copy = battlegrounds.find(map.instanceId))
-            {
-                import dmangos.world.combat.unit : combatRelations;
-
-                auto who = map.unit(source);
-                const player = who.kind == UnitKind.none ? 0 : combatRelations(who, clientData).controller;
-                if (copy.rules.eventHappened(copy, event, player ? player : source, target))
-                    return;
-            }
-        // Its own script (`@scriptedEvent`), around the player who started it (or its creature's owner) or its target.
-        if (const handle = eventScript(event))
-        {
-            auto player = onlinePlayer(map.creatureAt(source) ? map.creatureAt(source).summon.summoner : source);
-            if (player is null)
-                player = onlinePlayer(target);
-            if (player !is null && player.scriptHooks.eventScript(handle, event, source, target))
-                return; // the script did what the event does
-        }
-        if (map.instanceId)
-            if (auto script = map.instanceId in instanceScripts)
-                if (script.raise(EventHappened(event, EntityRef(source), EntityRef(target))))
-                    return; // the script did what the event does
-        startScript(DbScriptType.event, event, map, source, target);
-    }
-
-    /// See `AreaTriggerContext.respawnObjectsNear` (a used-up object, or one not there by default).
-    uint respawnObjectsNear(Map map, uint entry, Location near, float range, uint seconds)
-    {
-        return spawnDungeonObjects(map, entry, seconds, near, range > 0 ? range : 1);
-    }
-
-    /// See `InstanceContext.spawnObjects`: the game objects of `entry` on `map` (near a place) not in the world come.
-    private uint spawnDungeonObjects(Map map, uint entry, uint despawnSeconds, Location near, float range)
-    {
-        import dmangos.world.objects : makeGuid, HighGuid;
-
-        uint count;
-        foreach (ref spawn; worldData.gameObjectSpawns)
-            if (spawn.entry == entry && spawn.map == map.id
-                && (range <= 0 || (spawn.x - near.x) ^^ 2 + (spawn.y - near.y) ^^ 2 + (spawn.z - near.z) ^^ 2 <= range * range)
-                && map.findObject(makeGuid(HighGuid.gameObject, spawn.entry, spawn.guid)) is null)
-            {
-                dbScripts.scriptSpawnGameObject(map, spawn.guid, null, despawnSeconds);
-                count += map.findObject(makeGuid(HighGuid.gameObject, spawn.entry, spawn.guid)) !is null;
-            }
-        return count;
-    }
-
-    /// Starts relay script `id` (`DbScriptType.relay`) on `map` (negative `id`: one of the relay group -`id`).
-    void startRelay(int id, Map map, ulong source, ulong target)
-    {
-        import dmangos.world.creatures.dbscripts : DbScriptType;
-
-        const relay = id < 0 ? worldData.dbScripts.randomRelay(-id) : id;
-        if (relay)
-            startScript(DbScriptType.relay, relay, map, source, target);
-    }
-
-    /// `.respawn`: the corpse goes now, and the creature comes back in a second.
-    void respawnSoon(Creature corpse, Map map)
-    {
-        if (corpse.instanceId)
-        {
-            // In an instance: it comes back now, there.
-            if (auto state = corpse.instanceId in dungeons.instances)
-                state.dead.remove(corpse.spawn.guid);
-            map.corpseExpired(corpse);
-            if (auto back = creatureFactory.make(&corpse.spawn, 0, map.difficulty))
-            {
-                back.instanceId = corpse.instanceId;
-                map.addObject(back);
-            }
-            return;
-        }
-        if (creaturePools.manages(corpse.spawn.guid))
-            creaturePools.dead(corpse.spawn.guid, unixTime + 1, earlier: true);
-        else
-        {
-            deadCreatures.respawnAt[corpse.spawn.guid] = unixTime + 1;
-            database.saveCreatureRespawn(corpse.spawn.guid, deadCreatures.respawnAt[corpse.spawn.guid]);
-        }
-        map.corpseExpired(corpse);
     }
 
     /// `GroupDirectory.local`
@@ -3110,7 +2243,9 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
             error!"honor maintenance failed: %s"(e.msg);
     }
 
-    package(dmangos.world) CreaturePools creaturePools;
+    private CreaturePools creaturePools_;
+    @property CreaturePools creaturePools() { return creaturePools_; } /// The creatures' spawn pools (`SpawnBook`).
+    @property const(CreaturePools) creaturePools() const { return creaturePools_; } /// ditto
 }
 
 /**

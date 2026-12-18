@@ -9,10 +9,10 @@ mixin template DbScriptOutdoor()
 {
     private void trackOutdoorScript(ScriptRun run, bool force = false)
     {
-        if (context.config.cluster.enabled && !run.instanceId && run.home != noCell && (force || run.steps[$ - 1].delay))
+        if (env.settings.cluster.enabled && !run.instanceId && run.home != noCell && (force || run.steps[$ - 1].delay))
         {
-            run.outdoorOrigin = context.config.cluster.nodeId;
-            run.outdoorSequence = context.nextGameplaySequence();
+            run.outdoorOrigin = env.settings.cluster.nodeId;
+            run.outdoorSequence = ids.nextGameplaySequence();
             run.outdoorStartedAt = scriptClock() - run.elapsed;
         }
     }
@@ -57,14 +57,14 @@ mixin template DbScriptOutdoor()
         try
         {
             foreach (guid; [run.source, run.target])
-                if (auto session = context.onlinePlayer(guid))
+                if (auto session = players.onlinePlayer(guid))
                     if (session.state !is null && session.currentMap is map && !session.transferring)
                     {
                         session.quests.save();
                         const progress = session.state.progress(session.secondsInWorld());
-                        context.database.saveProgress(progress);
+                        env.worldDatabase.saveProgress(progress);
                     }
-            if (!context.database.beginOutdoorScript(context.config.realmId, row))
+            if (!env.worldDatabase.beginOutdoorScript(env.settings.realmId, row))
             {
                 // A rejected write can also mean that an earlier attempt committed before its connection broke.
                 run.next = run.steps.length;
@@ -77,7 +77,7 @@ mixin template DbScriptOutdoor()
         catch (DatabaseException error)
         {
             warning!"outdoor script %s: could not save its start: %s"(run.id, error.msg);
-            run.outdoorRetryAt = context.unixTime + 1;
+            run.outdoorRetryAt = env.unixTime + 1;
             return false;
         }
     }
@@ -127,7 +127,7 @@ mixin template DbScriptOutdoor()
                     request.ordinal = cast(uint) i;
                 }
             }
-            if (context.database.advanceOutdoorScript(context.config.realmId, run.outdoorOrigin, run.outdoorSequence,
+            if (env.worldDatabase.advanceOutdoorScript(env.settings.realmId, run.outdoorOrigin, run.outdoorSequence,
                     cast(uint) run.next, finished, planned is null ? null : planned.updates(),
                     planned is null ? null : planned.actorCheckpoints(),
                     planned is null ? null : planned.relayCheckpoints, planned is null ? null : planned.forwards,
@@ -151,7 +151,7 @@ mixin template DbScriptOutdoor()
                 *planned = OutdoorScriptStep.init; // kept, not discarded with the caller's copy
             }
             run.claimInDoubt = true;
-            run.outdoorRetryAt = context.unixTime + 1;
+            run.outdoorRetryAt = env.unixTime + 1;
         }
         return false;
     }
@@ -166,7 +166,7 @@ mixin template DbScriptOutdoor()
     /// Reads back whether a claim of `run.next` whose answer was lost committed. Throws if it cannot read.
     private EarlierClaim earlierClaim(ScriptRun run, bool finished)
     {
-        foreach (ref row; context.database.loadOutdoorScripts(context.config.realmId))
+        foreach (ref row; env.worldDatabase.loadOutdoorScripts(env.settings.realmId))
             if (row.origin == run.outdoorOrigin && row.sequence == run.outdoorSequence)
             {
                 if (row.cursor == run.next)
@@ -185,12 +185,12 @@ mixin template DbScriptOutdoor()
         import std.algorithm.comparison : clamp;
         import std.algorithm.searching : any;
 
-        if (!context.config.cluster.enabled)
+        if (!env.settings.cluster.enabled)
             return;
-        const allOwned = retryOutdoorScriptRecovery && context.cluster.sharesCells;
+        const allOwned = retryOutdoorScriptRecovery && cluster.sharesCells;
         if (!allOwned && !gained.any!(r => context.recovery.physicalWorldRegion(r)))
             return;
-        if (!context.canWrite())
+        if (!env.canWrite())
         {
             retryOutdoorScriptRecovery = true;
             return;
@@ -198,19 +198,19 @@ mixin template DbScriptOutdoor()
         OutdoorScriptCheckpoint[] saved;
         try
         {
-            saved = context.database.loadOutdoorScripts(context.config.realmId);
+            saved = env.worldDatabase.loadOutdoorScripts(env.settings.realmId);
             retryOutdoorScriptRecovery = false;
         }
         catch (DatabaseException error)
         {
             warning!"outdoor scripts: could not read pending work: %s"(error.msg);
             retryOutdoorScriptRecovery = true;
-            nextOutdoorScriptRecovery = context.unixTime + 1;
+            nextOutdoorScriptRecovery = env.unixTime + 1;
             return;
         }
         foreach (ref row; saved)
         {
-            if (allOwned ? !context.cluster.ownsCell(row.map, row.home)
+            if (allOwned ? !cluster.ownsCell(row.map, row.home)
                 : !gained.any!(r => context.recovery.physicalWorldRegion(r) && r.map == row.map && r.rect.containsKey(row.home)))
                 continue;
             if (scriptRuns.any!(run => run.outdoorOrigin == row.origin && run.outdoorSequence == row.sequence))
@@ -222,14 +222,14 @@ mixin template DbScriptOutdoor()
                 const id = reader.read!uint, fingerprint = reader.read!uint, started = reader.read!long;
                 const source = reader.read!ulong, target = reader.read!ulong, anchor = reader.read!ulong;
                 const waitForSource = reader.read!bool, waitForTarget = reader.read!bool;
-                const steps = type <= DbScriptType.max ? context.worldData.dbScripts.steps(type, id) : null;
+                const steps = type <= DbScriptType.max ? env.worldData.dbScripts.steps(type, id) : null;
                 if (row.cursor >= steps.length || fingerprint != outdoorScriptFingerprint(steps))
                 {
                     warning!"outdoor script %s changed while pending; discarding checkpoint"(id);
-                    context.database.advanceOutdoorScript(context.config.realmId, row.origin, row.sequence, row.cursor, finished: true);
+                    env.worldDatabase.advanceOutdoorScript(env.settings.realmId, row.origin, row.sequence, row.cursor, finished: true);
                     continue;
                 }
-                context.map(row.map).loadCell(row.home);
+                mapDir.map(row.map).loadCell(row.home);
                 auto run = new ScriptRun(type, id, row.map, 0, source, target, steps);
                 run.next = row.cursor;
                 run.elapsed = cast(uint) clamp(scriptClock() - started, 0L, cast(long) uint.max);
@@ -243,7 +243,7 @@ mixin template DbScriptOutdoor()
                 run.waitForSource = waitForSource;
                 run.waitForTarget = waitForTarget;
                 if (waitForSource || waitForTarget)
-                    run.waitForPlayersUntil = context.unixTime + (long(context.config.cluster.leaseMs) + context.config.cluster.failureTimeoutMs
+                    run.waitForPlayersUntil = env.unixTime + (long(env.settings.cluster.leaseMs) + env.settings.cluster.failureTimeoutMs
                         + 6_999) / 1000;
                 scriptRuns ~= run;
             }
@@ -259,13 +259,13 @@ mixin template DbScriptOutdoor()
 
         try
         {
-            run.waitingForSummons = context.database.outdoorSummonsPending(context.config.realmId, run.outdoorOrigin, run.outdoorSequence);
+            run.waitingForSummons = env.worldDatabase.outdoorSummonsPending(env.settings.realmId, run.outdoorOrigin, run.outdoorSequence);
             if (!run.waitingForSummons)
                 return true;
         }
         catch (DatabaseException error)
             warning!"outdoor script %s: could not read pending summons: %s"(run.id, error.msg);
-        run.outdoorRetryAt = context.unixTime + 1;
+        run.outdoorRetryAt = env.unixTime + 1;
         return false;
     }
 
@@ -274,14 +274,14 @@ mixin template DbScriptOutdoor()
         import dmangos.log : warning;
         import dmangos.mysql : DatabaseException;
 
-        if (!context.config.cluster.enabled || context.config.cluster.gateway || !context.cluster.sharesCells || !context.canWrite()
-            || context.unixTime < nextOutdoorSummonPoll)
+        if (!env.settings.cluster.enabled || env.settings.cluster.gateway || !cluster.sharesCells || !env.canWrite()
+            || env.unixTime < nextOutdoorSummonPoll)
             return;
-        nextOutdoorSummonPoll = context.unixTime + 1;
+        nextOutdoorSummonPoll = env.unixTime + 1;
         try
         {
-            foreach (ref request; context.database.loadOutdoorSummons(context.config.realmId))
-                if (context.canWrite() && context.cluster.ownsCell(request.map, request.home))
+            foreach (ref request; env.worldDatabase.loadOutdoorSummons(env.settings.realmId))
+                if (env.canWrite() && cluster.ownsCell(request.map, request.home))
                     deliverOutdoorSummon(request);
         }
         catch (DatabaseException error)
@@ -299,10 +299,10 @@ mixin template DbScriptOutdoor()
         {
             // The sender committed the child with its own cursor. Its new owner only needs to load it.
             retryOutdoorScriptRecovery = true;
-            context.database.retireOutdoorSummon(context.config.realmId, request);
+            env.worldDatabase.retireOutdoorSummon(env.settings.realmId, request);
             return;
         }
-        auto where = context.map(request.map);
+        auto where = mapDir.map(request.map);
         if (request.actor)
         {
             if (request.kind == OutdoorSummonKind.scriptedDespawn)
@@ -311,8 +311,8 @@ mixin template DbScriptOutdoor()
             {
                 import dmangos.world.objects : counterOf;
 
-                const at = context.database.loadGameObjectRespawns().get(counterOf(request.actor), 0L);
-                if (at > context.unixTime && context.canWrite() && context.cluster.ownsCell(request.map, request.home))
+                const at = env.worldDatabase.loadGameObjectRespawns().get(counterOf(request.actor), 0L);
+                if (at > env.unixTime && env.canWrite() && cluster.ownsCell(request.map, request.home))
                     publishOutdoorDespawn(where, request.actor, at);
             }
             else if (request.kind == OutdoorSummonKind.openable)
@@ -336,8 +336,8 @@ mixin template DbScriptOutdoor()
                 // A former owner may have committed after this worker loaded the region.
                 retryOutdoorScriptRecovery = true;
             }
-            if (context.canWrite() && context.cluster.ownsCell(request.map, request.home))
-                context.database.retireOutdoorSummon(context.config.realmId, request);
+            if (env.canWrite() && cluster.ownsCell(request.map, request.home))
+                env.worldDatabase.retireOutdoorSummon(env.settings.realmId, request);
             return;
         }
 
@@ -358,34 +358,34 @@ mixin template DbScriptOutdoor()
         catch (Exception error)
         {
             warning!"map %s: could not decode an outdoor summon: %s"(request.map, error.msg);
-            context.database.retireOutdoorSummon(context.config.realmId, request);
+            env.worldDatabase.retireOutdoorSummon(env.settings.realmId, request);
             return;
         }
         if (cellKeyAt(payload.at.x, payload.at.y) != request.home
-            || !context.clientData.isValidMapCoord(request.map, payload.at.x, payload.at.y, payload.at.z, payload.at.orientation))
+            || !env.clientData.isValidMapCoord(request.map, payload.at.x, payload.at.y, payload.at.z, payload.at.orientation))
         {
             warning!"map %s: discarded an outdoor summon with an invalid destination"(request.map);
-            context.database.retireOutdoorSummon(context.config.realmId, request);
+            env.worldDatabase.retireOutdoorSummon(env.settings.realmId, request);
             return;
         }
         auto spawn = prepareScriptCreature(where, payload);
         if (spawn.creature is null)
         {
             warning!"map %s: discarded an outdoor summon for unavailable creature %s"(request.map, payload.entry);
-            context.database.retireOutdoorSummon(context.config.realmId, request);
+            env.worldDatabase.retireOutdoorSummon(env.settings.realmId, request);
             return;
         }
         OutdoorScriptStep planned;
         scope (exit) planned.discardUnpublishedSummons();
         stageScriptCreature(where, spawn, planned);
-        if (!planned.summons[0].checkpoint.actor || !context.database.commitOutdoorSummon(context.config.realmId, request,
+        if (!planned.summons[0].checkpoint.actor || !env.worldDatabase.commitOutdoorSummon(env.settings.realmId, request,
                 planned.summons[0].checkpoint, planned.relayCheckpoints))
             return;
         request.actor = spawn.creature.guid;
-        if (context.canWrite() && context.cluster.ownsCell(request.map, request.home))
+        if (env.canWrite() && cluster.ownsCell(request.map, request.home))
         {
             publishOutdoorStep(where, planned);
-            context.database.retireOutdoorSummon(context.config.realmId, request);
+            env.worldDatabase.retireOutdoorSummon(env.settings.realmId, request);
         }
     }
 
@@ -406,15 +406,15 @@ mixin template DbScriptOutdoor()
         catch (Exception error)
         {
             warning!"map %s: could not decode an outdoor object summon: %s"(request.map, error.msg);
-            context.database.retireOutdoorSummon(context.config.realmId, request);
+            env.worldDatabase.retireOutdoorSummon(env.settings.realmId, request);
             return;
         }
-        const proto = payload.entry in context.worldData.gameObjectTemplates;
+        const proto = payload.entry in env.worldData.gameObjectTemplates;
         const at = payload.at;
-        if (payload.expiresAt <= context.unixTime || proto is null || !context.recovery.durableOutdoorObject(where, proto.type)
-            || cellKeyAt(at.x, at.y) != request.home || !context.clientData.isValidMapCoord(where.id, at.x, at.y, at.z, at.orientation))
+        if (payload.expiresAt <= env.unixTime || proto is null || !context.recovery.durableOutdoorObject(where, proto.type)
+            || cellKeyAt(at.x, at.y) != request.home || !env.clientData.isValidMapCoord(where.id, at.x, at.y, at.z, at.orientation))
         {
-            context.database.retireOutdoorSummon(context.config.realmId, request);
+            env.worldDatabase.retireOutdoorSummon(env.settings.realmId, request);
             return;
         }
         auto object = context.summons.prepareGameObjectSummon(where, payload.entry, Location(at.x, at.y, at.z, at.orientation));
@@ -439,14 +439,14 @@ mixin template DbScriptOutdoor()
         catch (Exception error)
         {
             warning!"map %s: could not decode an outdoor scripted object: %s"(request.map, error.msg);
-            context.database.retireOutdoorSummon(context.config.realmId, request);
+            env.worldDatabase.retireOutdoorSummon(env.settings.realmId, request);
             return;
         }
         const counter = counterOf(action.guid);
         if (action.guid && scriptGameObjectGuid(counter, where.id) == action.guid)
         {
-            const spawn = &context.worldData.gameObjectSpawns[context.gameObjectSpawnIndex[counter]];
-            const proto = spawn.entry in context.worldData.gameObjectTemplates;
+            const spawn = &env.worldData.gameObjectSpawns[spawnBook.gameObjectSpawnIndex[counter]];
+            const proto = spawn.entry in env.worldData.gameObjectTemplates;
             const staticDespawn = request.kind == OutdoorSummonKind.staticDespawn;
             if (proto !is null && cellKeyAt(spawn.x, spawn.y) == request.home
                 && (staticDespawn ? context.recovery.durableStaticDespawn(*spawn, *proto) : context.recovery.durableScriptedSpawn(*spawn, *proto)))
@@ -460,26 +460,26 @@ mixin template DbScriptOutdoor()
                         const object = where.gameObjectAt(action.guid);
                         if (object is null)
                         {
-                            context.database.retireOutdoorSummon(context.config.realmId, request);
+                            env.worldDatabase.retireOutdoorSummon(env.settings.realmId, request);
                             return;
                         }
                         respawnAt = context.objectRespawns.outdoorObjectRespawnDeadline(object);
                     }
                     const chest = proto.type == GameObjectType.chest ? spawn.guid : 0u;
-                    if (context.database.commitOutdoorDespawn(context.config.realmId, request, action.guid, chest, respawnAt)
-                        && context.canWrite() && context.cluster.ownsCell(request.map, request.home))
+                    if (env.worldDatabase.commitOutdoorDespawn(env.settings.realmId, request, action.guid, chest, respawnAt)
+                        && env.canWrite() && cluster.ownsCell(request.map, request.home))
                     {
                         request.actor = action.guid;
                         publishOutdoorDespawn(where, action.guid, respawnAt);
-                        context.database.retireOutdoorSummon(context.config.realmId, request);
+                        env.worldDatabase.retireOutdoorSummon(env.settings.realmId, request);
                     }
                     return;
                 }
                 if (action.seconds && where.findObject(action.guid) is null)
-                    return commitOutdoorGameObject(where, request, context.objectFactory.make(*spawn), context.unixTime + action.seconds);
+                    return commitOutdoorGameObject(where, request, spawnBook.objectFactory.make(*spawn), env.unixTime + action.seconds);
             }
         }
-        context.database.retireOutdoorSummon(context.config.realmId, request);
+        env.worldDatabase.retireOutdoorSummon(env.settings.realmId, request);
     }
 
     private void publishOutdoorDespawn(Map where, ulong guid, long respawnAt = 0)
@@ -506,17 +506,17 @@ mixin template DbScriptOutdoor()
                 context.scripts.destroy(object.behaviour);
         const state = context.recovery.outdoorObjectCheckpoint(where, object, expires);
         const chest = object.type == GameObjectType.chest ? object.spawn.guid : 0u;
-        if (!state.actor || !context.database.commitOutdoorSummon(context.config.realmId, request, state, null, chest))
+        if (!state.actor || !env.worldDatabase.commitOutdoorSummon(env.settings.realmId, request, state, null, chest))
             return;
         request.actor = state.actor;
-        if (context.canWrite() && context.cluster.ownsCell(request.map, request.home))
+        if (env.canWrite() && cluster.ownsCell(request.map, request.home))
         {
             context.recovery.outdoorQuestActors[state.actor] = state;
             if (chest)
                 context.objectRespawns.outdoorChests.remove(chest);
             published = true;
             context.summons.publishGameObjectSummon(where, object, expires);
-            context.database.retireOutdoorSummon(context.config.realmId, request);
+            env.worldDatabase.retireOutdoorSummon(env.settings.realmId, request);
         }
     }
 
@@ -536,28 +536,28 @@ mixin template DbScriptOutdoor()
         catch (Exception error)
         {
             warning!"map %s: could not decode an outdoor door action: %s"(request.map, error.msg);
-            context.database.retireOutdoorSummon(context.config.realmId, request);
+            env.worldDatabase.retireOutdoorSummon(env.settings.realmId, request);
             return;
         }
         where.loadCell(request.home);
         auto door = where.gameObjectAt(action.guid);
         if (door is null || where.migrantHome(action.guid) != request.home || !door.canScriptToggleOpenable(action.open))
         {
-            context.database.retireOutdoorSummon(context.config.realmId, request);
+            env.worldDatabase.retireOutdoorSummon(env.settings.realmId, request);
             return;
         }
         // Opening and closing both use the same toggle as a live door.
         ByteWriter bytes;
         const expires = scriptedGameObjects.get(GameObjectOnMap(where, door.guid), 0L);
-        serialize(bytes, OutdoorOpenableState(context.unixTime + action.seconds, door.goState == goStateReady, expires));
-        const checkpoint = QuestActorCheckpoint(request.map, action.guid, request.home, 0, context.unixTime, toHex(bytes.data));
-        if (!context.database.commitOutdoorSummon(context.config.realmId, request, checkpoint, null))
+        serialize(bytes, OutdoorOpenableState(env.unixTime + action.seconds, door.goState == goStateReady, expires));
+        const checkpoint = QuestActorCheckpoint(request.map, action.guid, request.home, 0, env.unixTime, toHex(bytes.data));
+        if (!env.worldDatabase.commitOutdoorSummon(env.settings.realmId, request, checkpoint, null))
             return;
         request.actor = action.guid;
-        if (context.canWrite() && context.cluster.ownsCell(request.map, request.home))
+        if (env.canWrite() && cluster.ownsCell(request.map, request.home))
         {
             restoreOutdoorOpenable(where, checkpoint);
-            context.database.retireOutdoorSummon(context.config.realmId, request);
+            env.worldDatabase.retireOutdoorSummon(env.settings.realmId, request);
         }
     }
 
@@ -589,26 +589,26 @@ mixin template DbScriptOutdoor()
         catch (Exception error)
         {
             warning!"map %s: could not restore outdoor door %s: %s"(where.id, checkpoint.actor, error.msg);
-            context.database.deleteQuestActor(context.config.realmId, checkpoint.actor);
+            env.worldDatabase.deleteQuestActor(env.settings.realmId, checkpoint.actor);
             return;
         }
         where.loadCell(checkpoint.home);
         auto door = where.gameObjectAt(checkpoint.actor);
         bool publish;
-        if (door is null && state.expiresAt > context.unixTime)
-            if (const spawn = context.gameObjectSpawnOf(counterOf(checkpoint.actor)))
-                if (const proto = spawn.entry in context.worldData.gameObjectTemplates)
+        if (door is null && state.expiresAt > env.unixTime)
+            if (const spawn = spawnBook.gameObjectSpawnOf(counterOf(checkpoint.actor)))
+                if (const proto = spawn.entry in env.worldData.gameObjectTemplates)
                     if (proto.type == GameObjectType.button && context.recovery.durableScriptedSpawn(*spawn, *proto) && spawn.map == where.id
                         && cellKeyAt(spawn.x, spawn.y) == checkpoint.home
                         && scriptGameObjectGuid(spawn.guid, where.id) == checkpoint.actor)
                     {
-                        door = context.objectFactory.make(*spawn);
+                        door = spawnBook.objectFactory.make(*spawn);
                         publish = true;
                     }
-        if ((!state.expiresAt || state.expiresAt > context.unixTime) && door !is null && door.doorOrButton
+        if ((!state.expiresAt || state.expiresAt > env.unixTime) && door !is null && door.doorOrButton
             && (publish || where.migrantHome(door.guid) == checkpoint.home))
         {
-            const remaining = cast(int)(clamp(state.resetAt - context.unixTime, 0L, int.max / 1000L) * 1000);
+            const remaining = cast(int)(clamp(state.resetAt - env.unixTime, 0L, int.max / 1000L) * 1000);
             door.installOpenableState(state.open, remaining);
             if (publish)
                 context.summons.publishGameObjectSummon(where, door, state.expiresAt);
@@ -627,7 +627,7 @@ mixin template DbScriptOutdoor()
             }
         }
         context.recovery.outdoorQuestActors.remove(checkpoint.actor);
-        context.database.deleteQuestActor(context.config.realmId, checkpoint.actor);
+        env.worldDatabase.deleteQuestActor(env.settings.realmId, checkpoint.actor);
     }
 
     private void publishOutdoorStep(Map map, ref OutdoorScriptStep planned)

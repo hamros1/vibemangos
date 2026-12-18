@@ -63,7 +63,6 @@ unittest
 final class Rituals
 {
     import dmangos.world.character : Character, PlayerDirectory;
-    import dmangos.world.core.mapworld : MapQuestions;
     import dmangos.world.core.idsource : IdSource;
     import dmangos.world.core.worldenvironment : WorldEnvironment;
     import dmangos.world.objects.ships : Ships;
@@ -75,7 +74,6 @@ final class Rituals
     private Character me;
 
     // What it uses of the world, handed at construction.
-    private MapQuestions context;
     private WorldEnvironment env;
     private Ships fleet;
     private GroupRelay groupRelay;
@@ -85,7 +83,6 @@ final class Rituals
 
     ///
     this(Character me,
-         MapQuestions context,
          WorldEnvironment env,
          Ships fleet,
          GroupRelay groupRelay,
@@ -94,7 +91,6 @@ final class Rituals
          PlayerDirectory players)
     {
         this.me = me;
-        this.context = context;
         this.env = env;
         this.fleet = fleet;
         this.groupRelay = groupRelay;
@@ -522,7 +518,7 @@ final class Rituals
             return;
         // A database that is slow or away would stop a move to another node after the offer is spent: the offer
         // stays, shown again, and is taken once the writes go through.
-        if (!context.settleWrites())
+        if (!env.settleWrites())
             return showPartySummon(point);
         if (me.connection.gatewayHome.node && consumedSummon != point.sequence)
             try
@@ -545,7 +541,7 @@ final class Rituals
             me.state.values.removeFlags!UNIT_FIELD_FLAGS(UnitFlags.taxiFlight);
         }
         if (!me.travel.teleportTo(point.map, Position(point.x, point.y, point.z, me.state.position.orientation),
-            null, point.instance) && me.state !is null && !context.settleWrites())
+            null, point.instance) && me.state !is null && !env.settleWrites())
             showPartySummon(point); // the move to another node waits on the database: the offer is accepted again
     }
 }

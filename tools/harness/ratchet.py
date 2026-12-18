@@ -47,7 +47,8 @@ def hosts():
     return _hosts
 
 
-def _host(path):
+def host(path):
+    """The record key `path`'s entries count under: the module mixing it in, or its own."""
     path, seen = _module_file(path), set()
     while path in hosts() and path not in seen:
         seen.add(path)
@@ -61,7 +62,7 @@ def fold(record, combine=None, own_file=lambda key: False):
     out = {}
     for key, value in record.items():
         first, _, rest = key.partition(' ')
-        path = _module_file(first) if own_file(key) else _host(first)
+        path = _module_file(first) if own_file(key) else host(first)
         key = path + (' ' + rest if rest else '')
         if key in out:
             value = tuple((a | b) if _is_set(a) else (combine or (lambda x, y: x + y))(a, b)

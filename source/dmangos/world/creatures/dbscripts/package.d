@@ -502,12 +502,33 @@ final class DbScripts
     import dmangos.world.objects : temporaryCounterStart;
     import dmangos.world.core.context : WorldContext;
 
+    import dmangos.world.core.worldenvironment : WorldEnvironment;
+    private WorldEnvironment env; /// what it runs on: data, settings, time, database
+    import dmangos.world.core.map : MapDirectory;
+    private MapDirectory mapDir; /// the maps
+    import dmangos.world.character : PlayerDirectory;
+    private PlayerDirectory players; /// the players, here and on other nodes
+    import dmangos.world.core.idsource : IdSource;
+    private IdSource ids; /// new ids
+    import dmangos.world.core.spawnbook : SpawnBook;
+    private SpawnBook spawnBook; /// the spawns, their makers and respawns
     private WorldContext context;
+    import dmangos.world.objects.ships : Ships;
+    private Ships fleet; /// the ships and zeppelins
+    import dmangos.world.cluster.hooks : ClusterHooks;
+    private ClusterHooks cluster; /// how this node reaches the others
 
     ///
-    this(WorldContext context)
+    this(WorldContext context, Ships fleet, ClusterHooks cluster)
     {
         this.context = context;
+        this.fleet = fleet;
+        this.cluster = cluster;
+        this.env = context;
+        this.mapDir = context;
+        this.players = context;
+        this.ids = context;
+        this.spawnBook = context;
     }
 
     import dmangos.cluster.protocol : ScriptCreatureStep, ScriptGameObject, ScriptQuestCredit;
@@ -555,14 +576,14 @@ final class DbScripts
     void scriptCreatureStepArrived(ushort peer, const ref ScriptCreatureStep message)
     {
         enum maxTransitMs = 2_000;
-        if (!peer || message.sequence <= lastCreatureStep.get(peer, 0) || !context.canWrite()
-            || message.table > DbScriptType.max || cast(int) (context.fleet.transportNow() - message.sentAt) > maxTransitMs)
+        if (!peer || message.sequence <= lastCreatureStep.get(peer, 0) || !env.canWrite()
+            || message.table > DbScriptType.max || cast(int) (fleet.transportNow() - message.sentAt) > maxTransitMs)
             return;
-        if (context.clientData.maps.lookup(message.map) is null || context.dungeons.instanceable(message.map))
+        if (env.clientData.maps.lookup(message.map) is null || context.dungeons.instanceable(message.map))
             return;
         lastCreatureStep[peer] = message.sequence;
         const type = cast(DbScriptType) message.table;
-        foreach (ref step; context.worldData.dbScripts.steps(type, message.script))
+        foreach (ref step; env.worldData.dbScripts.steps(type, message.script))
         {
             if (step.fingerprint != message.fingerprint)
                 continue;
@@ -571,11 +592,11 @@ final class DbScripts
                 const at = Position(message.x, message.y, message.z, message.orientation);
                 if (message.source && message.actor == message.source
                     && ((step.x == 0 && step.y == 0 && step.z == 0) || at == Position(step.x, step.y, step.z, step.o)))
-                    placeScriptCreature(context.map(message.map), step, at, message.source, message.target, type, peer,
+                    placeScriptCreature(mapDir.map(message.map), step, at, message.source, message.target, type, peer,
                         message.forwarded);
                 return;
             }
-            auto region = context.existingMap(message.map, 0);
+            auto region = mapDir.existingMap(message.map, 0);
             if (!step.runsAtCreature || region is null)
                 return;
             auto source = scriptObject(region, message.source), target = scriptObject(region, message.target);
@@ -585,10 +606,10 @@ final class DbScripts
             if (actor.creature !is null)
                 executeScriptCommand(type, step, region, source, target, conditionChecked: true);
             else if (!message.forwarded && actor.mirror.owner && actor.mirror.owner != peer
-                && actor.mirror.owner != context.nodeId && sendScriptCreatureStep !is null)
+                && actor.mirror.owner != env.node && sendScriptCreatureStep !is null)
             {
                 ScriptCreatureStep next = message;
-                next.sequence = context.nextGameplaySequence();
+                next.sequence = ids.nextGameplaySequence();
                 next.forwarded = true;
                 sendScriptCreatureStep(actor.mirror.owner, next);
             }
@@ -598,20 +619,20 @@ final class DbScripts
 
     void scriptGameObjectArrived(ushort peer, const ref ScriptGameObject command)
     {
-        if (!peer || command.sequence <= lastScriptGameObject.get(peer, 0) || !context.canWrite()
+        if (!peer || command.sequence <= lastScriptGameObject.get(peer, 0) || !env.canWrite()
             || command.action > ScriptGameObject.Action.max
-            || context.clientData.maps.lookup(command.map) is null || context.dungeons.instanceable(command.map))
+            || env.clientData.maps.lookup(command.map) is null || context.dungeons.instanceable(command.map))
             return;
         lastScriptGameObject[peer] = command.sequence;
         final switch (command.action)
         {
         case ScriptGameObject.Action.summon:
-            placeWildGameObject(context.map(command.map), command.entry,
+            placeWildGameObject(mapDir.map(command.map), command.entry,
                 Position(command.x, command.y, command.z, command.orientation), command.delay, peer, command.forwarded);
             break;
         case ScriptGameObject.Action.respawn, ScriptGameObject.Action.despawn,
             ScriptGameObject.Action.open, ScriptGameObject.Action.close:
-            scriptGameObjectAction(context.map(command.map), command.target, command.delay, command.action, peer, command.forwarded);
+            scriptGameObjectAction(mapDir.map(command.map), command.target, command.delay, command.action, peer, command.forwarded);
             break;
         }
     }
@@ -632,7 +653,7 @@ final class DbScripts
     {
         if (map is null || id == 0)
             return false;
-        const steps = context.worldData.dbScripts.steps(type, id);
+        const steps = env.worldData.dbScripts.steps(type, id);
         if (steps.length == 0)
             return false;
         if (unique != ScriptUnique.no)
@@ -666,29 +687,29 @@ final class DbScripts
 
     private long scriptClock()
     {
-        return context.startUnixMillis + (context.clock() - context.startClock).total!"msecs";
+        return context.startUnixMillis + (env.now() - context.startClock).total!"msecs";
     }
 
     /// Runs the steps whose time has come, `diff` milliseconds on.
     package(dmangos.world) void updateScripts(uint diff)
     {
         pollOutdoorSummons();
-        if (retryOutdoorScriptRecovery && context.unixTime >= nextOutdoorScriptRecovery)
+        if (retryOutdoorScriptRecovery && env.unixTime >= nextOutdoorScriptRecovery)
             restoreOutdoorScripts();
         // A copy: a step may start a relay script.
         foreach (run; scriptRuns.dup)
         {
             run.elapsed += diff > uint.max - run.elapsed ? uint.max - run.elapsed : diff;
-            auto map = context.existingMap(run.mapId, run.instanceId);
-            if (map !is null && run.outdoorSequence && (context.unixTime < run.outdoorRetryAt || !context.canWrite()
-                    || !context.cluster.ownsCell(run.mapId, run.home)
+            auto map = mapDir.existingMap(run.mapId, run.instanceId);
+            if (map !is null && run.outdoorSequence && (env.unixTime < run.outdoorRetryAt || !env.canWrite()
+                    || !cluster.ownsCell(run.mapId, run.home)
                     || (!run.outdoorSaved && !beginOutdoorRun(run, map))))
                 continue;
             if (run.waitingForSummons && !outdoorSummonsDone(run))
                 continue;
             if (map !is null && run.waitForPlayersUntil)
             {
-                if (context.unixTime < run.waitForPlayersUntil
+                if (env.unixTime < run.waitForPlayersUntil
                     && ((run.waitForSource && map.find(run.source) is null)
                         || (run.waitForTarget && map.find(run.target) is null)))
                     continue;
@@ -715,7 +736,7 @@ final class DbScripts
                             stagesEffects ? &planned : null))
                         break;
                     run.next = stops ? run.steps.length : run.next + 1;
-                    if (!terminator && context.canWrite())
+                    if (!terminator && env.canWrite())
                     {
                         if (stagesEffects)
                             publishOutdoorStep(map, planned);
@@ -724,7 +745,7 @@ final class DbScripts
                     }
                     if (run.waitingForSummons)
                     {
-                        run.outdoorRetryAt = context.unixTime + 1;
+                        run.outdoorRetryAt = env.unixTime + 1;
                         break;
                     }
                 }
@@ -749,7 +770,7 @@ final class DbScripts
     /// Run the immediate, target-only spell steps on the map that owns the target.
     package(dmangos.world) void applyTargetSpellScript(uint spell, Map map, ulong caster, ulong target)
     {
-        foreach (ref step; context.worldData.dbScripts.steps(DbScriptType.spell, spell))
+        foreach (ref step; env.worldData.dbScripts.steps(DbScriptType.spell, spell))
             runScriptStep(DbScriptType.spell, step, map, caster, target);
     }
 
@@ -889,10 +910,10 @@ final class DbScripts
 
         if (step.dataFlags & ScriptFlag.buddyByGuid)
         {
-            context.indexSpawns();
-            if (const index = step.searchRadius in context.gameObjectSpawnIndex)
-                if (context.worldData.gameObjectSpawns[*index].map == map.id)
-                    found(context.worldData.gameObjectSpawns[*index]);
+            spawnBook.indexSpawns();
+            if (const index = step.searchRadius in spawnBook.gameObjectSpawnIndex)
+                if (env.worldData.gameObjectSpawns[*index].map == map.id)
+                    found(env.worldData.gameObjectSpawns[*index]);
             return buddies.length != 0;
         }
         if (!step.buddyEntry || (step.dataFlags & (ScriptFlag.buddyByPool | ScriptFlag.buddyBySpawnGroup)))
@@ -900,7 +921,7 @@ final class DbScripts
         const origin = source.creatureOrGo || !target.exists ? source : target;
         if (!origin.exists)
             return false;
-        const cells = map.id in context.worldData.gameObjectCells;
+        const cells = map.id in env.worldData.gameObjectCells;
         if (cells is null)
             return false;
         const at = origin.position, radius = cast(float) step.searchRadius;
@@ -911,7 +932,7 @@ final class DbScripts
             foreach (y; max(cellMin, cellCoordinate(at.y - radius)) .. min(cellMax, cellCoordinate(at.y + radius) + 1))
                 foreach (index; cells.get(cellKey(x, y), null))
                 {
-                    const spawn = &context.worldData.gameObjectSpawns[index];
+                    const spawn = &env.worldData.gameObjectSpawns[index];
                     if (spawn.entry != step.buddyEntry)
                         continue;
                     const distance = distanceSq(at, Position(spawn.x, spawn.y, spawn.z));
@@ -920,14 +941,14 @@ final class DbScripts
                     if (all)
                         found(*spawn);
                     else if (best == size_t.max || distance < nearest
-                        || (distance == nearest && spawn.guid < context.worldData.gameObjectSpawns[best].guid))
+                        || (distance == nearest && spawn.guid < env.worldData.gameObjectSpawns[best].guid))
                     {
                         best = index;
                         nearest = distance;
                     }
                 }
         if (best != size_t.max)
-            found(context.worldData.gameObjectSpawns[best]);
+            found(env.worldData.gameObjectSpawns[best]);
         return buddies.length != 0;
     }
 
@@ -997,7 +1018,7 @@ final class DbScripts
         const actor = scriptActor(step, source, target);
         if (!step.runsAtCreature || !actor.isCreature || actor.mirror is null)
             return executeScriptCommand(type, step, map, source, target);
-        if (map.instanceId || sendScriptCreatureStep is null || !context.canWrite() || actor.mirror.owner == context.nodeId)
+        if (map.instanceId || sendScriptCreatureStep is null || !env.canWrite() || actor.mirror.owner == env.node)
             return false;
         if (step.conditionId)
         {
@@ -1005,8 +1026,8 @@ final class DbScripts
             if (!scriptConditionMet(map, step.conditionId, player))
                 return false;
         }
-        const message = ScriptCreatureStep(context.nextGameplaySequence(), actor.guid, source.guid, target.guid,
-            map.id, step.id, step.fingerprint, context.fleet.transportNow(), cast(ubyte) type);
+        const message = ScriptCreatureStep(ids.nextGameplaySequence(), actor.guid, source.guid, target.guid,
+            map.id, step.id, step.fingerprint, fleet.transportNow(), cast(ubyte) type);
         sendScriptCreatureStep(actor.mirror.owner, message);
         return false;
     }
@@ -1018,11 +1039,11 @@ final class DbScripts
         import dmangos.world.objects : counterOf, highGuidOf, HighGuid, isCreatureGuid;
 
         const counter = counterOf(source.guid);
-        if (!isCreatureGuid(source.guid) || counter >= temporaryCounterStart || context.cluster.regionOwnerAround is null)
+        if (!isCreatureGuid(source.guid) || counter >= temporaryCounterStart || cluster.regionOwnerAround is null)
             return noCell;
-        const spawn = context.creatureSpawnOf(counter);
+        const spawn = spawnBook.creatureSpawnOf(counter);
         if (spawn is null || spawn.map != map.id || context.loans.creatureOnLoan(counter)
-            || context.cluster.regionOwnerAround(map.id, Position(spawn.x, spawn.y, spawn.z), 0) != source.mirror.owner)
+            || cluster.regionOwnerAround(map.id, Position(spawn.x, spawn.y, spawn.z), 0) != source.mirror.owner)
             return noCell;
         return cellKeyAt(spawn.x, spawn.y);
     }
@@ -1071,7 +1092,7 @@ final class DbScripts
 
         foreach (o; [target, source])
             if (o.exists && !o.creatureOrGo)
-                if (auto session = context.onlinePlayer(o.guid))
+                if (auto session = players.onlinePlayer(o.guid))
                     return session;
         return null;
     }
@@ -1129,7 +1150,7 @@ final class DbScripts
         case ScriptCommand.removeAura:
             if (creature !is null && creature.ai !is null)
                 creature.ai.scriptRemoveAura(creature.guid, step.datalong);
-            else if (auto session = cast(typeof(player)) context.onlinePlayer(source.guid))
+            else if (auto session = cast(typeof(player)) players.onlinePlayer(source.guid))
                 session.auraRemovedBy(step.datalong);
             break;
         case ScriptCommand.castSpell:

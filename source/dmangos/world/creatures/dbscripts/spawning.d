@@ -22,33 +22,33 @@ mixin template DbScriptSpawning()
             return; // already in the world
         if (spawnGuid == 0)
             return;
-        if (context.gameObjectSpawnIndex is null)
-            foreach (i, ref spawn; context.worldData.gameObjectSpawns)
-                context.gameObjectSpawnIndex[spawn.guid] = i;
-        const index = spawnGuid in context.gameObjectSpawnIndex;
+        if (spawnBook.gameObjectSpawnIndex is null)
+            foreach (i, ref spawn; env.worldData.gameObjectSpawns)
+                spawnBook.gameObjectSpawnIndex[spawn.guid] = i;
+        const index = spawnGuid in spawnBook.gameObjectSpawnIndex;
         if (index is null)
             return;
-        const spawn = &context.worldData.gameObjectSpawns[*index];
+        const spawn = &env.worldData.gameObjectSpawns[*index];
         if (spawn.map != map.id || map.findObject(makeGuid(HighGuid.gameObject, spawn.entry, spawn.guid)) !is null)
             return;
-        const template_ = spawn.entry in context.worldData.gameObjectTemplates;
+        const template_ = spawn.entry in env.worldData.gameObjectTemplates;
         if (template_ is null || template_.type == GameObjectType.door || template_.type == GameObjectType.fishingNode)
             return;
         if (template_.type == GameObjectType.chest)
             if (const state = map.instanceId in context.dungeons.instances)
                 if (spawn.guid in state.usedUp || spawn.guid in state.chests)
                     return;
-        auto made = context.objectFactory.make(*spawn);
+        auto made = spawnBook.objectFactory.make(*spawn);
         made.instanceId = map.instanceId;
         // A static spawn just comes back; one that is not there by default goes again after a while.
         if (spawn.respawnSeconds < 0)
         {
-            const deadline = context.unixTime + despawnSeconds;
+            const deadline = env.unixTime + despawnSeconds;
             scriptedGameObjects[GameObjectOnMap(map, made.guid)] = deadline;
             context.objectRespawns.rememberUnopenedReward(made, deadline);
         }
         if (!map.instanceId && context.objectRespawns.gameObjectRespawnAt.remove(spawn.guid))
-            context.database.saveGameObjectRespawn(spawn.guid, 0);
+            env.worldDatabase.saveGameObjectRespawn(spawn.guid, 0);
         map.addObject(made);
         // The dungeon's script hears of it as of any object of the copy (a ritual's bell, a trap).
         if (map.instanceId)
@@ -64,10 +64,10 @@ mixin template DbScriptSpawning()
     {
         import dmangos.world.objects : makeGuid, HighGuid;
 
-        context.indexSpawns();
-        if (const index = spawnGuid in context.gameObjectSpawnIndex)
+        spawnBook.indexSpawns();
+        if (const index = spawnGuid in spawnBook.gameObjectSpawnIndex)
         {
-            const spawn = &context.worldData.gameObjectSpawns[*index];
+            const spawn = &env.worldData.gameObjectSpawns[*index];
             if (spawn.map == mapId)
                 return makeGuid(HighGuid.gameObject, spawn.entry, spawn.guid);
         }
@@ -85,11 +85,11 @@ mixin template DbScriptSpawning()
 
         const action = open ? ScriptGameObject.Action.open : ScriptGameObject.Action.close;
         const counter = counterOf(guid);
-        if (context.config.cluster.enabled && !map.instanceId && context.cluster.sharesCells && context.canWrite() && guid
+        if (env.settings.cluster.enabled && !map.instanceId && cluster.sharesCells && env.canWrite() && guid
             && scriptGameObjectGuid(counter, map.id) == guid)
         {
-            const spawn = &context.worldData.gameObjectSpawns[context.gameObjectSpawnIndex[counter]];
-            if (const proto = spawn.entry in context.worldData.gameObjectTemplates)
+            const spawn = &env.worldData.gameObjectSpawns[spawnBook.gameObjectSpawnIndex[counter]];
+            if (const proto = spawn.entry in env.worldData.gameObjectTemplates)
                 if (proto.type.among(GameObjectType.door, GameObjectType.button))
                 {
                     ByteWriter bytes;
@@ -119,11 +119,11 @@ mixin template DbScriptSpawning()
 
         const counter = counterOf(guid);
         const respawn = action == ScriptGameObject.Action.respawn;
-        if (context.config.cluster.enabled && !map.instanceId && context.cluster.sharesCells && context.canWrite() && guid && (delay > 0) == respawn
+        if (env.settings.cluster.enabled && !map.instanceId && cluster.sharesCells && env.canWrite() && guid && (delay > 0) == respawn
             && scriptGameObjectGuid(counter, map.id) == guid)
         {
-            const spawn = &context.worldData.gameObjectSpawns[context.gameObjectSpawnIndex[counter]];
-            if (const proto = spawn.entry in context.worldData.gameObjectTemplates)
+            const spawn = &env.worldData.gameObjectSpawns[spawnBook.gameObjectSpawnIndex[counter]];
+            if (const proto = spawn.entry in env.worldData.gameObjectTemplates)
             {
                 const staticDespawn = !respawn && context.recovery.durableStaticDespawn(*spawn, *proto);
                 if (staticDespawn || context.recovery.durableScriptedSpawn(*spawn, *proto))
@@ -153,27 +153,27 @@ mixin template DbScriptSpawning()
         import dmangos.world.objects : counterOf, highGuidOf, HighGuid;
         import dmangos.world.cluster.replication : Replica;
 
-        if (highGuidOf(guid) != HighGuid.gameObject || !context.canWrite())
+        if (highGuidOf(guid) != HighGuid.gameObject || !env.canWrite())
             return;
         const spawnGuid = counterOf(guid);
         auto go = map.gameObjectAt(guid);
-        if (!map.instanceId && context.cluster.regionOwnerAround !is null)
+        if (!map.instanceId && cluster.regionOwnerAround !is null)
         {
             ushort owner;
             if (scriptGameObjectGuid(spawnGuid, map.id) == guid)
             {
-                const spawn = &context.worldData.gameObjectSpawns[context.gameObjectSpawnIndex[spawnGuid]];
-                owner = context.cluster.regionOwnerAround(map.id, Position(spawn.x, spawn.y, spawn.z), 0);
+                const spawn = &env.worldData.gameObjectSpawns[spawnBook.gameObjectSpawnIndex[spawnGuid]];
+                owner = cluster.regionOwnerAround(map.id, Position(spawn.x, spawn.y, spawn.z), 0);
             }
             else if (go !is null)
-                owner = context.cluster.regionOwnerAround(map.id, go.position, 0);
+                owner = cluster.regionOwnerAround(map.id, go.position, 0);
             else if (auto copy = cast(Replica) map.findObject(guid))
                 owner = copy.owner;
-            if (owner != context.nodeId)
+            if (owner != env.node)
             {
                 if (owner && owner != from && !forwarded && sendScriptGameObject !is null)
                 {
-                    const command = ScriptGameObject(context.nextGameplaySequence(), guid, map.id, delay, action, from != 0);
+                    const command = ScriptGameObject(ids.nextGameplaySequence(), guid, map.id, delay, action, from != 0);
                     sendScriptGameObject(owner, command);
                 }
                 return;
@@ -211,23 +211,23 @@ mixin template DbScriptSpawning()
     void placeWildGameObject(Map map, uint entry, Position at, uint duration, ushort from = 0,
         bool forwarded = false)
     {
-        const proto = entry in context.worldData.gameObjectTemplates;
-        if (proto is null || !context.canWrite()
-            || !context.clientData.isValidMapCoord(map.id, at.x, at.y, at.z, at.orientation))
+        const proto = entry in env.worldData.gameObjectTemplates;
+        if (proto is null || !env.canWrite()
+            || !env.clientData.isValidMapCoord(map.id, at.x, at.y, at.z, at.orientation))
             return;
         if (usesOutdoorObjectQueue(map, entry, duration))
         {
             queueOutdoorObject(map, entry, at, duration);
             return;
         }
-        if (!map.instanceId && context.cluster.regionOwnerAround !is null)
+        if (!map.instanceId && cluster.regionOwnerAround !is null)
         {
-            const owner = context.cluster.regionOwnerAround(map.id, at, 0);
-            if (owner != context.nodeId)
+            const owner = cluster.regionOwnerAround(map.id, at, 0);
+            if (owner != env.node)
             {
                 if (owner && owner != from && !forwarded && sendScriptGameObject !is null)
                 {
-                    const command = ScriptGameObject(context.nextGameplaySequence(), 0, map.id, duration,
+                    const command = ScriptGameObject(ids.nextGameplaySequence(), 0, map.id, duration,
                         ScriptGameObject.Action.summon, from != 0, entry, at.x, at.y, at.z, at.orientation);
                     sendScriptGameObject(owner, command);
                 }
@@ -240,8 +240,8 @@ mixin template DbScriptSpawning()
 
     bool usesOutdoorObjectQueue(Map map, uint entry, uint duration)
     {
-        const proto = entry in context.worldData.gameObjectTemplates;
-        return duration && context.cluster.sharesCells && proto !is null && context.recovery.durableOutdoorObject(map, proto.type);
+        const proto = entry in env.worldData.gameObjectTemplates;
+        return duration && cluster.sharesCells && proto !is null && context.recovery.durableOutdoorObject(map, proto.type);
     }
 
     bool queueOutdoorObject(Map map, uint entry, Position at, uint duration)
@@ -250,10 +250,10 @@ mixin template DbScriptSpawning()
         import dmangos.grid : cellKeyAt;
         import dmangos.world.instances.scripthost : toHex;
 
-        if (!context.canWrite() || !context.clientData.isValidMapCoord(map.id, at.x, at.y, at.z, at.orientation))
+        if (!env.canWrite() || !env.clientData.isValidMapCoord(map.id, at.x, at.y, at.z, at.orientation))
             return false;
         ByteWriter state;
-        serialize(state, OutdoorObjectPayload(entry, context.unixTime + duration, at));
+        serialize(state, OutdoorObjectPayload(entry, env.unixTime + duration, at));
         auto request = OutdoorSummonRequest(map: map.id,
             home: cellKeyAt(at.x, at.y), state: toHex(state.data), kind: OutdoorSummonKind.gameObject);
         return enqueueOutdoorPlacement(request, entry);
@@ -264,13 +264,13 @@ mixin template DbScriptSpawning()
         import dmangos.log : warning;
         import dmangos.mysql : DatabaseException;
 
-        request.origin = context.nodeId;
-        request.sequence = context.nextGameplaySequence();
+        request.origin = env.node;
+        request.sequence = ids.nextGameplaySequence();
         bool stored;
         try
         {
-            stored = context.database.enqueueOutdoorSummon(context.config.realmId, request);
-            if (stored && context.canWrite() && context.cluster.ownsCell(request.map, request.home))
+            stored = env.worldDatabase.enqueueOutdoorSummon(env.settings.realmId, request);
+            if (stored && env.canWrite() && cluster.ownsCell(request.map, request.home))
                 deliverOutdoorSummon(request);
         }
         catch (DatabaseException error)
@@ -285,15 +285,15 @@ mixin template DbScriptSpawning()
         import dmangos.grid : cellKeyAt;
         import dmangos.world.instances.scripthost : toHex;
 
-        if (!context.canWrite() || step.datalong !in context.worldData.creatureTemplates
-            || !context.clientData.isValidMapCoord(map.id, at.x, at.y, at.z, at.orientation))
+        if (!env.canWrite() || step.datalong !in env.worldData.creatureTemplates
+            || !env.clientData.isValidMapCoord(map.id, at.x, at.y, at.z, at.orientation))
             return;
-        const relay = step.dataint[3] > 0 ? context.worldData.dbScripts.summonRelays.get(cast(uint) step.dataint[3], 0) : 0;
+        const relay = step.dataint[3] > 0 ? env.worldData.dbScripts.summonRelays.get(cast(uint) step.dataint[3], 0) : 0;
         const payload = ScriptSummonPayload(step.datalong, step.datalong2, relay, at, source, target);
-        if (!map.instanceId && context.cluster.regionOwnerAround !is null)
+        if (!map.instanceId && cluster.regionOwnerAround !is null)
         {
-            const owner = context.cluster.regionOwnerAround(map.id, at, 0);
-            if (owner != context.nodeId)
+            const owner = cluster.regionOwnerAround(map.id, at, 0);
+            if (owner != env.node)
             {
                 if (planned !is null)
                 {
@@ -304,8 +304,8 @@ mixin template DbScriptSpawning()
                 }
                 else if (owner && owner != from && !forwarded && sendScriptCreatureStep !is null)
                 {
-                    const message = ScriptCreatureStep(context.nextGameplaySequence(), source, source, target, map.id, step.id,
-                        step.fingerprint, context.fleet.transportNow(), cast(ubyte) type, from != 0, at.x, at.y, at.z, at.orientation);
+                    const message = ScriptCreatureStep(ids.nextGameplaySequence(), source, source, target, map.id, step.id,
+                        step.fingerprint, fleet.transportNow(), cast(ubyte) type, from != 0, at.x, at.y, at.z, at.orientation);
                     sendScriptCreatureStep(owner, message);
                 }
                 return;
@@ -335,7 +335,7 @@ mixin template DbScriptSpawning()
         scope (failure) spawn.creature.ai.releaseBehaviour();
         spawn.checkpoint = context.recovery.outdoorCreatureCheckpoint(spawn.creature);
         if (spawn.checkpoint.actor && spawn.relay)
-            if (auto steps = context.worldData.dbScripts.steps(DbScriptType.relay, spawn.relay))
+            if (auto steps = env.worldData.dbScripts.steps(DbScriptType.relay, spawn.relay))
             {
                 auto run = new ScriptRun(DbScriptType.relay, spawn.relay, map.id, 0, spawn.creature.guid, spawn.target, steps);
                 run.home = spawn.checkpoint.home;
@@ -364,7 +364,7 @@ mixin template DbScriptSpawning()
     /// The game objects a script spawned whose time is up, gone again.
     package(dmangos.world) void scriptedGameObjectsDue()
     {
-        const now = context.unixTime;
+        const now = env.unixTime;
         GameObjectOnMap[] due;
         foreach (key, at; scriptedGameObjects)
             if (at <= now)

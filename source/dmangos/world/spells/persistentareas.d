@@ -206,15 +206,15 @@ void makePersistentArea(ref Caster caster, ref PersistentArea[] areas, const(Spe
     import dmangos.world.spells.casting : duration, radius, TargetFlags;
     import dmangos.world.spells.modifiers : SpellModOp;
 
-    auto context = caster.lore;
-    const r = caster.spellMod(SpellModOp.radius, spell, radius(*spell, i, context.clientData)),
-        ms = caster.modDuration(spell, duration(*spell, context.clientData, caster.level));
+    auto lore = caster.lore;
+    const r = caster.spellMod(SpellModOp.radius, spell, radius(*spell, i, lore.clientData)),
+        ms = caster.modDuration(spell, duration(*spell, lore.clientData, caster.level));
     if (r <= 0 || ms <= 0)
         return;
     Position at = caster.position;
     if (targets.mask & TargetFlags.destLocation)
         at = Position(targets.dest[0], targets.dest[1], targets.dest[2], at.orientation);
-    auto spot = new DynamicObject(context.nextTemporaryCounter(), caster.guid, spell.id, i, r, at);
+    auto spot = new DynamicObject(lore.nextTemporaryCounter(), caster.guid, spell.id, i, r, at);
     caster.map.addObject(spot);
     caster.map.observeGroundArea(spot, r);
     int amplitude = spell.casting.amplitude[i] > 0 ? spell.casting.amplitude[i] : 1000;
@@ -266,11 +266,11 @@ private void tickReplicas(ref Caster caster, const ref PersistentArea area, bool
     import dmangos.world.combat.unit : UnitRef, combatRelations;
     import dmangos.protocol.updatefields : OBJECT_FIELD_ENTRY, TypeId;
 
-    auto context = caster.lore;
+    auto lore = caster.lore;
     const at = area.spot.position;
     const spell = area.spell;
     const school = spell.casting.school;
-    if (!context.canWrite() || school >= 7 || (!hurts && holdMs <= 0))
+    if (!lore.canWrite() || school >= 7 || (!hurts && holdMs <= 0))
         return;
     AreaDamage tick = AreaDamage(caster: caster.guid, spell: spell.id, effect: cast(ubyte) area.effect,
         map: caster.map.id, instance: caster.map.instanceId, x: at.x, y: at.y, z: at.z,
@@ -289,11 +289,11 @@ private void tickReplicas(ref Caster caster, const ref PersistentArea area, bool
     foreach (object; caster.map.objectsNear(at, tick.radius))
     {
         auto copy = cast(Replica) object;
-        if (copy is null || copy.owner == context.node
+        if (copy is null || copy.owner == lore.node
             || (copy.fields.type != TypeId.unit && copy.fields.type != TypeId.player))
             continue;
         auto other = UnitRef.observed(copy, caster.map);
-        if (!other.alive || !canAttack(from, other.combatRelations(context.clientData), context.clientData))
+        if (!other.alive || !canAttack(from, other.combatRelations(lore.clientData), lore.clientData))
             continue;
         if (hurts)
         {
@@ -301,7 +301,7 @@ private void tickReplicas(ref Caster caster, const ref PersistentArea area, bool
             {
                 uint type = creatureTypeHumanoid;
                 if (copy.fields.type == TypeId.unit)
-                    if (const proto = copy.fields.get!OBJECT_FIELD_ENTRY in context.worldData.creatureTemplates)
+                    if (const proto = copy.fields.get!OBJECT_FIELD_ENTRY in lore.worldData.creatureTemplates)
                         type = proto.creatureType;
                 const mods = &player.state.damageMods;
                 tick.amount = damage * mods.school[school] * (type < creatureTypes ? mods.versus[type] : 1);
@@ -311,9 +311,9 @@ private void tickReplicas(ref Caster caster, const ref PersistentArea area, bool
                     (int mask) => (mask & (1 << school)) != 0, -1);
         }
         tick.target = copy.guid;
-        tick.sequence = context.nextGameplaySequence();
+        tick.sequence = lore.nextGameplaySequence();
         caster.map.holdCasterReplica(caster.guid, copy.owner, cast(uint) area.amplitude + 5_000);
-        context.cluster.sendAreaDamage(copy.owner, tick);
+        lore.cluster.sendAreaDamage(copy.owner, tick);
     }
 }
 

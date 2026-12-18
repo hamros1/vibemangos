@@ -24,14 +24,26 @@ final class GroupRelay
     import dmangos.world.core.worldenvironment : WorldEnvironment;
     private WorldEnvironment env; /// what it runs on (docs/ARCHITECTURE.md, "Dependencies")
 
+    import dmangos.world.core.map : MapDirectory;
+    private MapDirectory mapDir; /// the maps
+    import dmangos.world.character : PlayerDirectory;
+    private PlayerDirectory players; /// the players, here and on other nodes
     private WorldContext context;
+    import dmangos.world.cluster.hooks : ClusterHooks;
+    import dmangos.world.core.remoteplayers : RemotePlayers;
+    private ClusterHooks cluster; /// how this node reaches the others
+    private RemotePlayers remotePlayers; /// the players on other nodes
 
 
-    this(WorldContext world)
+    this(WorldContext world, ClusterHooks cluster, RemotePlayers remotePlayers)
     {
         this.ids = world;
         this.env = world;
         this.context = world;
+        this.cluster = cluster;
+        this.remotePlayers = remotePlayers;
+        this.mapDir = world;
+        this.players = world;
     }
 
     package MonoTime nextLootCoinPoll;
@@ -45,7 +57,7 @@ final class GroupRelay
         final switch (message.action)
         {
         case GroupLootRoll.Action.offer:
-            if (auto player = context.onlinePlayer(message.player))
+            if (auto player = players.onlinePlayer(message.player))
                 if (player.state !is null && player.currentMap.id == message.map)
                     player.looting.offerRemoteLoot(peer, message);
             return;
@@ -68,7 +80,7 @@ final class GroupRelay
 
     package Loot lootOnMap(uint mapId, ulong target)
     {
-        auto map_ = context.existingMap(mapId);
+        auto map_ = mapDir.existingMap(mapId);
         if (map_ is null)
             return null;
         auto object = map_.findObject(target);
@@ -83,17 +95,17 @@ final class GroupRelay
     void routePartyQuest(const ref PartyQuest message)
     {
         const guid = message.action == PartyQuest.Action.confirm ? message.sharer : message.member;
-        if (context.onlinePlayer(guid) !is null)
+        if (players.onlinePlayer(guid) !is null)
             receivePartyQuest(message);
-        else if (context.cluster.sendPartyQuest !is null && env.canWrite())
-            if (const remote = context.remotePlayer(guid))
-                context.cluster.sendPartyQuest(remote.node, message);
+        else if (cluster.sendPartyQuest !is null && env.canWrite())
+            if (const remote = players.remotePlayer(guid))
+                cluster.sendPartyQuest(remote.node, message);
     }
 
     void receivePartyQuest(const ref PartyQuest message)
     {
         const guid = message.action == PartyQuest.Action.confirm ? message.sharer : message.member;
-        auto session = context.onlinePlayer(guid);
+        auto session = players.onlinePlayer(guid);
         if (session !is null && !session.transferring)
             session.quests.receivePartyQuest(message);
     }
@@ -112,21 +124,21 @@ final class GroupRelay
         auto group = context.groups.of(message.target);
         if (group is null || group.id != message.group || !group.isMember(message.summoner))
             return;
-        if (auto member = context.onlinePlayer(message.target))
+        if (auto member = players.onlinePlayer(message.target))
             if (member.state !is null && !member.transferring)
                 return member.rituals.offerPartySummon(message);
-        if (context.cluster.sendPartySummon is null || message.forwarded)
+        if (cluster.sendPartySummon is null || message.forwarded)
             return;
         ushort owner;
-        if (const hint = context.remotePlayers.recentHandoff(message.target))
+        if (const hint = remotePlayers.recentHandoff(message.target))
             owner = hint.node;
-        else if (const presence = context.remotePlayer(message.target))
+        else if (const presence = players.remotePlayer(message.target))
             owner = presence.node;
         if (owner && owner != peer && owner != env.node)
         {
             PartySummon onward = message;
             onward.forwarded = peer != 0;
-            context.cluster.sendPartySummon(owner, onward);
+            cluster.sendPartySummon(owner, onward);
         }
     }
 
@@ -140,16 +152,16 @@ final class GroupRelay
                 loot.acceptQuestLootCheck(peer, message);
             return;
         }
-        if (context.cluster.sendQuestLootCheck is null || message.items.length == 0 || message.items.length > maxLootItems)
+        if (cluster.sendQuestLootCheck is null || message.items.length == 0 || message.items.length > maxLootItems)
             return;
-        auto player = context.onlinePlayer(message.player);
+        auto player = players.onlinePlayer(message.player);
         if (player is null || player.state is null || player.transferring || player.currentMap.id != message.map)
             return;
         auto reply = QuestLootCheck(message.map, message.loot, message.player, message.sequence, true);
         foreach (slot, entry; message.items)
             if (entry && player.quests.hasForItem(entry))
                 reply.eligible |= cast(ushort)(1u << slot);
-        context.cluster.sendQuestLootCheck(peer, reply);
+        cluster.sendQuestLootCheck(peer, reply);
     }
 
     package void receiveGroupLootAward(ushort peer, const ref GroupLootRoll message)
@@ -160,12 +172,12 @@ final class GroupRelay
         import dmangos.world.character.loot : lootAwardKey;
 
         const key = lootAwardKey(message);
-        if (context.cluster.sendRemoteGroupLoot is null || !key.player || ids.playerGuid(key.player) != message.player
+        if (cluster.sendRemoteGroupLoot is null || !key.player || ids.playerGuid(key.player) != message.player
             || !message.loot || !message.item || !message.count)
             return;
-        auto player = context.onlinePlayer(message.player);
+        auto player = players.onlinePlayer(message.player);
         if (player is null || player.state is null || player.transferring || player.currentMap.id != message.map
-            || !context.settleWrites())
+            || !env.settleWrites())
             return;
         try
         {
@@ -208,7 +220,7 @@ final class GroupRelay
             result.stored = result.inventoryError == InventoryResult.ok;
             if (!result.stored)
                 env.worldDatabase.saveLootAward(key, result.inventoryError, env.unixTime, 0, 0, null);
-            if (!context.settleWrites())
+            if (!env.settleWrites())
                 return; // the loot's node asks again; the token's row answers once the write is in
             // The row, not this worker's view, is the outcome: the item's write is what turned the claim into stored.
             const outcome = env.worldDatabase.loadLootAward(key);
@@ -219,7 +231,7 @@ final class GroupRelay
             if (localDrop)
                 localLoot.remoteAwardResult(peer, result);
             else
-                context.cluster.sendRemoteGroupLoot(peer, result);
+                cluster.sendRemoteGroupLoot(peer, result);
         }
         catch (DatabaseException error)
             warning!"group loot award %s could not be completed yet: %s"(key.token, error.msg);
@@ -242,10 +254,10 @@ final class GroupRelay
         import dmangos.world.character.loot : tellLootCoinShare;
         import dmangos.protocol.updatefields : PLAYER_FIELD_COINAGE;
 
-        auto player = context.onlinePlayer(ids.playerGuid(guid));
+        auto player = players.onlinePlayer(ids.playerGuid(guid));
         if (player is null || player.state is null || player.transferring || !env.canWrite())
             return;
-        if (!context.settleWrites())
+        if (!env.settleWrites())
         {
             retryLootCoinRedemption[guid] = true;
             return;
@@ -283,12 +295,12 @@ final class GroupRelay
         try
         {
             foreach (ref reward; env.worldDatabase.pendingBattlegroundRewards())
-                if (auto who = context.onlinePlayer(ids.playerGuid(reward.player)))
+                if (auto who = players.onlinePlayer(ids.playerGuid(reward.player)))
                     if (who.state !is null && !who.transferring)
                         who.battlefield.payReward(reward);
             // Objectives' rewards during matches, to the players here: those online, and crash-offline ones back.
             foreach (ref event; env.worldDatabase.pendingBattlegroundEventRewards())
-                if (auto who = context.onlinePlayer(ids.playerGuid(event.reward.player)))
+                if (auto who = players.onlinePlayer(ids.playerGuid(event.reward.player)))
                     if (who.state !is null && !who.transferring)
                         who.battlefield.payBattlegroundEventReward(event);
         }
@@ -303,7 +315,7 @@ final class GroupRelay
         import dmangos.log : warning;
         import dmangos.mysql : DatabaseException;
 
-        if ((context.cluster.sendRemoteLootCoins is null && !retryLootCoinRedemption.length) || !context.online.length
+        if ((cluster.sendRemoteLootCoins is null && !retryLootCoinRedemption.length) || !context.online.length
             || now < nextLootCoinPoll || !env.canWrite())
             return;
         nextLootCoinPoll = now + 1.seconds;
@@ -312,7 +324,7 @@ final class GroupRelay
             foreach (guid; env.worldDatabase.pendingLootCoinPlayers())
                 redeemLootCoinShare(guid);
             foreach (guid; retryLootCoinRedemption.keys)
-                if (context.onlinePlayer(ids.playerGuid(guid)) is null)
+                if (players.onlinePlayer(ids.playerGuid(guid)) is null)
                     retryLootCoinRedemption.remove(guid);
                 else
                     redeemLootCoinShare(guid);

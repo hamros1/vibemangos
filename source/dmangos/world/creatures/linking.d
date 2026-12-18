@@ -141,6 +141,10 @@ final class Linking
     import dmangos.world.core.worldenvironment : WorldEnvironment;
     private WorldEnvironment env; /// what it runs on (docs/ARCHITECTURE.md, "Dependencies")
 
+    import dmangos.world.core.map : MapDirectory;
+    private MapDirectory mapDir; /// the maps
+    import dmangos.world.core.spawnbook : SpawnBook;
+    private SpawnBook spawnBook; /// the spawns, their makers and respawns
     private WorldContext context;
 
 
@@ -148,6 +152,8 @@ final class Linking
     {
         this.env = world;
         this.context = world;
+        this.mapDir = world;
+        this.spawnBook = world;
     }
 
     /// The creatures on `m` linked to `master`, and their links.
@@ -156,7 +162,7 @@ final class Linking
         Creature[] found;
         const links_ = env.worldData.creatureLinks;
         foreach (guid; links_.slavesOfGuid.get(master.spawnId, null))
-            if (const spawn = context.creatureSpawnOf(guid))
+            if (const spawn = spawnBook.creatureSpawnOf(guid))
                 if (auto c = cast(Creature) m.findObject(makeGuid(HighGuid.unit, spawn.entry, guid)))
                 {
                     found ~= c;
@@ -187,7 +193,7 @@ final class Linking
             return null;
         if (link.masterGuid)
         {
-            if (const spawn = context.creatureSpawnOf(link.masterGuid))
+            if (const spawn = spawnBook.creatureSpawnOf(link.masterGuid))
                 return cast(Creature) m.findObject(makeGuid(HighGuid.unit, spawn.entry, link.masterGuid));
             return null;
         }
@@ -251,10 +257,10 @@ final class Linking
         if (c.alive || c.summon.type != TempSpawnType.none || c.petOwner)
             return;
         if (c.instanceId)
-            return context.respawnInCopy(m, &c.spawn, c);
+            return spawnBook.respawnInCopy(m, &c.spawn, c);
         if (m.findObject(c.guid) is c)
             m.corpseExpired(c);
-        context.respawnSpawnNow(c.spawn.guid);
+        spawnBook.respawnSpawnNow(c.spawn.guid);
     }
 
     /// The slaves (by spawn) of `master` linked with `flag` whose corpses are already gone come back too.
@@ -263,7 +269,7 @@ final class Linking
         foreach (guid; env.worldData.creatureLinks.slavesOfGuid.get(master.spawnId, null))
             if (const l = guid in env.worldData.creatureLinks.bySlaveGuid)
                 if (l.flags & flag)
-                    if (const spawn = context.creatureSpawnOf(guid))
+                    if (const spawn = spawnBook.creatureSpawnOf(guid))
                         if (m.findObject(makeGuid(HighGuid.unit, spawn.entry, guid)) is null)
                         {
                             if (master.instanceId)
@@ -271,10 +277,10 @@ final class Linking
                                 // In a copy only the dead come back (one not loaded yet is not dead).
                                 if (auto state = master.instanceId in context.dungeons.instances)
                                     if (guid in state.dead)
-                                        context.respawnInCopy(m, spawn, null);
+                                        spawnBook.respawnInCopy(m, spawn, null);
                             }
                             else
-                                context.respawnSpawnNow(guid);
+                                spawnBook.respawnSpawnNow(guid);
                         }
     }
 
@@ -335,7 +341,7 @@ final class Linking
         if (!env.worldData.creatureLinks.involves(c.spawnId, c.template_.entry) && c.spawnId !in env.worldData.formationSlots)
             return;
         linkSpawned ~= c;
-        linkSpawnedOn ~= instance ? context.map(mapId, instance) : context.map(mapId);
+        linkSpawnedOn ~= instance ? mapDir.map(mapId, instance) : mapDir.map(mapId);
     }
 
     /// Creatures just spawned that may follow or be followed: worked out once their cell holds them.
@@ -402,7 +408,7 @@ final class Linking
             return;
         Creature find(uint guid)
         {
-            if (const spawn = context.creatureSpawnOf(guid))
+            if (const spawn = spawnBook.creatureSpawnOf(guid))
                 return cast(Creature) m.findObject(makeGuid(HighGuid.unit, spawn.entry, guid));
             return null;
         }

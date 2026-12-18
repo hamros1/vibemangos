@@ -5,7 +5,7 @@ world/character/taxihandlers.d 1 loggingOut
 world/character/teleport.d 10 entryMap entryPoint instanceId_ leaveMap migrateTo sendInitialPacketsAfterAddToMap sendInitialPacketsBeforeAddToMap sendUpdate showShipsHere state_
 world/combat/honor.d 1 selectedCharacter
 world/combat/unit.d 25 auraRemovedBy auras castInterruptedBy castingSpell classRules combatGuid currentMap fighter hasAuraOf healthPercent killCreditFrom melee npcs pets questEventHappened questFailedBy relating scriptHooks showGossip showScriptGossip spells state tell threatAdded untouchable
-world/core/context.d 14 actAtReplica arenaTeams currentMap deliver fighter guild guildOfField pets quests relating savedUnread secondsInWorld state untouchable
+world/core/context.d 5 arenaTeams deliver guild guildOfField state
 world/creatures/dbscripts.d 3 npcs quests state
 world/creatures/pethandlers.d 6 auras crowdControl flushPlayerChanges map melee state
 world/gm/actions.d 4 progressSaveTimer saveRecords saveTimer savedUnread

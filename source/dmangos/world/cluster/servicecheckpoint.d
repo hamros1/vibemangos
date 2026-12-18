@@ -9,7 +9,8 @@ import std.typecons : Flag, Yes;
 
 struct RealmServiceCheckpoint
 {
-    private WorldContext context;
+    import dmangos.world.core.worldenvironment : WorldEnvironment;
+    private WorldEnvironment env; /// what it runs on; null: nothing is saved
     private ServiceKind kind;
     private ulong revision;
     private bool revisionKnown;
@@ -19,7 +20,7 @@ struct RealmServiceCheckpoint
     {
         if (context !is null && context.config.cluster.nodeId && context.cluster.regionOwnerAround !is null)
         {
-            this.context = context;
+            this.env = context;
             this.kind = kind;
         }
     }
@@ -31,12 +32,12 @@ struct RealmServiceCheckpoint
         import std.algorithm.searching : startsWith;
         import std.base64 : Base64;
 
-        if (context is null)
+        if (env is null)
             return null;
         try
         {
             const row = readCheckpoint();
-            const age = context.unixTime - row.at;
+            const age = env.unixTime - row.at;
             if (recovering && revision && age >= -5 && age <= 120 && row.state.startsWith("1:"))
             {
                 previousNode = row.node;
@@ -51,7 +52,7 @@ struct RealmServiceCheckpoint
 
     private ServiceCheckpoint readCheckpoint()
     {
-        const row = context.database.loadServiceCheckpoint(kind, context.config.realmId);
+        const row = env.worldDatabase.loadServiceCheckpoint(kind, env.settings.realmId);
         revision = row.revision;
         revisionKnown = true;
         return row;
@@ -63,9 +64,9 @@ struct RealmServiceCheckpoint
         import dmangos.mysql : DatabaseException;
         import std.base64 : Base64;
 
-        if (context is null || !context.canWrite())
+        if (env is null || !env.canWrite())
             return false;
-        const now = context.unixTime;
+        const now = env.unixTime;
         if (!changed && now < nextSave)
             return false;
         nextSave = now + 10;
@@ -74,16 +75,16 @@ struct RealmServiceCheckpoint
             // A failed startup read leaves the comparison revision unknown.
             if (!revisionKnown)
                 readCheckpoint();
-            const row = ServiceCheckpoint(revision, now, context.nodeId, "1:" ~ Base64.encode(snapshot()).idup);
-            if (context.database.saveServiceCheckpoint(kind, context.config.realmId, row))
+            const row = ServiceCheckpoint(revision, now, env.node, "1:" ~ Base64.encode(snapshot()).idup);
+            if (env.worldDatabase.saveServiceCheckpoint(kind, env.settings.realmId, row))
             {
                 ++revision;
                 return true;
             }
-            else if (context.canWrite())
+            else if (env.canWrite())
             {
                 warning!"%s: another host has a newer service checkpoint"(kind);
-                context = null;
+                env = null;
             }
         }
         catch (DatabaseException error)

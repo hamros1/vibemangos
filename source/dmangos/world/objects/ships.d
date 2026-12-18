@@ -19,6 +19,8 @@ final class Ships
     import dmangos.world.core.worldenvironment : WorldEnvironment;
     private WorldEnvironment env; /// what it runs on (docs/ARCHITECTURE.md, "Dependencies")
 
+    import dmangos.world.core.map : MapDirectory;
+    private MapDirectory mapDir; /// the maps
     private WorldContext context;
 
 
@@ -26,6 +28,7 @@ final class Ships
     {
         this.env = world;
         this.context = world;
+        this.mapDir = world;
     }
 
     /// A ship sailing: its schedule, its object, and the map it is on now (`uint.max`: not placed yet).
@@ -202,7 +205,7 @@ final class Ships
             s.map = map;
             Character[] aboard;
             if (from != uint.max)
-                if (auto old = context.existingMap(from))
+                if (auto old = mapDir.existingMap(from))
                 {
                     foreach (who; old.playersNow())
                     {
@@ -213,7 +216,7 @@ final class Ships
                     }
                     old.removeEverywhere(s.object.guid);
                 }
-            if (auto there = context.existingMap(map))
+            if (auto there = mapDir.existingMap(map))
                 there.addEverywhere(s.object);
             info!"%s sails to map %s (%s aboard)"(s.ship.name, map, aboard.length);
             foreach (session; aboard)

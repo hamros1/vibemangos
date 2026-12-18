@@ -123,7 +123,7 @@ mixin template DbScriptMovement()
                 break;
             case MotionType.waypoint, MotionType.linearWaypoint:
                 const fromTable = (step.datalong3 & 2) != 0;
-                const path = context.worldData.waypoints.pathFor(s.entry, s.guid, step.datalong2, fromTable);
+                const path = env.worldData.waypoints.pathFor(s.entry, s.guid, step.datalong2, fromTable);
                 if (path.length == 0)
                     return;
                 creature.generator = new WaypointMovement(path, step.datalong == MotionType.linearWaypoint,

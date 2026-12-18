@@ -66,7 +66,6 @@ mixin template CreatureCasting()
     import dmangos.protocol.updatefields;
     import dmangos.world.creatures.npcdata : BroadcastText;
     import dmangos.scripting.api : AiEvent, AuraRemoved, EntityRef, KilledUnit, SpellHit;
-    import dmangos.world.core.context : WorldContext;
 
     // The map it acts on: the one that holds it (`Creature.map`).
     private @property Map world_()
@@ -286,7 +285,6 @@ mixin template CreatureCasting()
 
     package void saveCreatureChannel(ref ByteWriter writer) const
     {
-        import dmangos.world.core.context : WorldContext;
 
         writer.put(namedChannelSequence);
         writer.put(channelTimer);
@@ -345,7 +343,6 @@ mixin template CreatureCasting()
 
     private bool beginCreatureChannel(const(SpellInfo)* spell, UnitRef target, bool named)
     {
-        import dmangos.world.core.context : WorldContext;
         import dmangos.world.spells.casting : duration;
         import dmangos.world.spells : needsLineOfSight;
 
@@ -376,7 +373,6 @@ mixin template CreatureCasting()
     package(dmangos.world) void finishCreatureChannel(Flag!"cancelled" cancelled)
     {
         import dmangos.cluster.protocol : AreaDamage;
-        import dmangos.world.core.context : WorldContext;
         import dmangos.world.spells.casting : SpellCastResult;
         import dmangos.protocol.spell : spellFailurePacket, spellFailurePackets;
 
@@ -475,7 +471,6 @@ mixin template CreatureCasting()
     private void renewCreatureVisual(const(SpellInfo)* spell, UnitRef target, ushort peer)
     {
         import dmangos.cluster.protocol : AreaDamage;
-        import dmangos.world.core.context : WorldContext;
 
         visualRenewalMs = namedVisualRenewalMs;
         namedChannelPeer = peer;
@@ -563,7 +558,6 @@ mixin template CreatureCasting()
 
     private size_t selectableNamedCreatureEffect(const(SpellInfo)* spell)
     {
-        import dmangos.world.core.context : WorldContext;
 
         if (auto context = lore)
             return context.remoteSpells.namedCreatureRouting(spell);
@@ -615,7 +609,6 @@ mixin template CreatureCasting()
     private bool prepareCast(const(SpellInfo)* spell, ulong target, uint flags, CustomValues custom,
         bool selectedChannelTarget)
     {
-        import dmangos.world.core.context : WorldContext;
         import dmangos.world.spells.casting : SpellCastResult;
         import dmangos.world.spells.damage : creatureAreaShape, creatureTargetInRange, isCreatureTargetEffect,
             namedCreatureShape;
@@ -942,7 +935,6 @@ mixin template CreatureCasting()
     /// A spell can reach observed units even on a map with no remote melee link.
     private UnitRef spellTarget(ulong guid)
     {
-        import dmangos.world.core.context : WorldContext;
         import dmangos.world.cluster.replication : Replica;
 
         if (auto visible = combatTarget(guid))
@@ -1537,7 +1529,6 @@ mixin template CreatureCasting()
 
     private bool sendCreatureAreaEffects(const(SpellInfo)* spell, ulong target, bool triggered, bool auraAbsent)
     {
-        import dmangos.world.core.context : WorldContext;
         import dmangos.world.cluster.replication : Replica;
         import dmangos.world.spells.scripttargets : excludedAreaTarget;
         import dmangos.world.combat.unit : combatRelations;
@@ -1580,7 +1571,6 @@ mixin template CreatureCasting()
     package(dmangos.world) imported!"dmangos.world.spells.caster".Caster spellCaster()
     {
         import dmangos.world.spells.caster : Caster;
-        import dmangos.world.core.context : WorldContext;
 
         return Caster.of(me, world_, lore);
     }
@@ -2028,7 +2018,6 @@ mixin template CreatureCasting()
     ulong lowestHpFriendly(float radius, uint deficit, bool percent, scope const(EventAiAction)[] actions,
         out bool selectedChannelTarget)
     {
-        import dmangos.world.core.context : WorldContext;
         import dmangos.world.core.defines : UnitFlags;
         import dmangos.world.cluster.replication : Replica;
 

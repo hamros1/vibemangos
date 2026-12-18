@@ -30,13 +30,38 @@ final class DeadCreatures
     import dmangos.world.core.worldenvironment : WorldEnvironment;
     private WorldEnvironment env; /// what it runs on (docs/ARCHITECTURE.md, "Dependencies")
 
+    import dmangos.world.core.map : MapDirectory;
+    private MapDirectory mapDir; /// the maps
+    import dmangos.world.character : PlayerDirectory;
+    private PlayerDirectory players; /// the players, here and on other nodes
+    import dmangos.world.core.spawnbook : SpawnBook;
+    private SpawnBook spawnBook; /// the spawns, their makers and respawns
     private WorldContext context;
+    import dmangos.world.cluster.hooks : ClusterHooks;
+    import dmangos.world.objects.respawns : ObjectRespawns;
+    import dmangos.world.cluster.migration : MigrantKeeper;
+    import dmangos.world.cluster.creatureloans : CreatureLoans;
+    import dmangos.world.cluster.regionrecovery : RegionRecoverer;
+    private ClusterHooks cluster; /// how this node reaches the others
+    private ObjectRespawns objectRespawns; /// the game objects' respawns
+    private MigrantKeeper migrants; /// the objects that change node
+    private CreatureLoans loans; /// the creatures lent across a border
+    private RegionRecoverer recovery; /// the regions taken over
     private bool delegate(uint) halaaGuardDied;
 
-    this(WorldContext world, bool delegate(uint) halaaGuardDied)
+    this(WorldContext world, ClusterHooks cluster, ObjectRespawns objectRespawns, MigrantKeeper migrants,
+        CreatureLoans loans, RegionRecoverer recovery, bool delegate(uint) halaaGuardDied)
     {
         this.env = world;
         this.context = world;
+        this.cluster = cluster;
+        this.objectRespawns = objectRespawns;
+        this.migrants = migrants;
+        this.loans = loans;
+        this.recovery = recovery;
+        this.mapDir = world;
+        this.players = world;
+        this.spawnBook = world;
         this.halaaGuardDied = halaaGuardDied;
     }
 
@@ -82,7 +107,7 @@ final class DeadCreatures
                         env.worldDatabase.saveInstanceRespawn(gameObject: false, guid, creature.instanceId,
                             instanceDeathDeadline(*state, creature));
                     }
-                    context.recovery.discardDungeonFight(creature.instanceId, guid);
+                    recovery.discardDungeonFight(creature.instanceId, guid);
                 }
             static if (isTbc)
             {
@@ -107,8 +132,8 @@ final class DeadCreatures
             return;
         if (creature.spawn.guid in outdoorCorpses)
             return; // saved alongside the original loot
-        if (context.creaturePools.manages(creature.spawn.guid))
-            context.creaturePools.dead(creature.spawn.guid, creature.respawnAt);
+        if (spawnBook.creaturePools.manages(creature.spawn.guid))
+            spawnBook.creaturePools.dead(creature.spawn.guid, creature.respawnAt);
         else
         {
             respawnAt[creature.spawn.guid] = creature.respawnAt;
@@ -149,12 +174,12 @@ final class DeadCreatures
         }
         else
         {
-            saveOutdoorLootPositions(context.existingMap(creature.spawn.map), creature.loot);
+            saveOutdoorLootPositions(mapDir.existingMap(creature.spawn.map), creature.loot);
             const record = checkpointCorpse(creature);
             if (creature.summon.type != TempSpawnType.none)
                 env.worldDatabase.saveInstanceCorpse(record, 0);
-            else if (context.creaturePools.manages(record.spawn))
-                context.creaturePools.dead(record.spawn, creature.respawnAt, earlier: false, record);
+            else if (spawnBook.creaturePools.manages(record.spawn))
+                spawnBook.creaturePools.dead(record.spawn, creature.respawnAt, earlier: false, record);
             else
             {
                 respawnAt[record.spawn] = creature.respawnAt;
@@ -168,7 +193,7 @@ final class DeadCreatures
         if (loot is null)
             return;
         foreach (guid; loot.owners.byKey)
-            if (auto session = context.onlinePlayer(guid))
+            if (auto session = players.onlinePlayer(guid))
                 if (session.state !is null && session.currentMap is map && !session.transferring)
                 {
                     const progress = session.state.progress(session.secondsInWorld());
@@ -220,7 +245,7 @@ final class DeadCreatures
 
         const expiresAt = env.unixTime + (creature.corpseTimer + 999L) / 1000;
         const record = InstanceCorpseRecord(creature.instanceId, creature.spawn.guid, expiresAt,
-            toHex(context.migrants.saveMigratingObject(creature, No.departing, claimed, looter).state));
+            toHex(migrants.saveMigratingObject(creature, No.departing, claimed, looter).state));
         if (auto state = creature.instanceId in context.dungeons.instances)
             state.corpses[record.spawn] = record;
         else if (!creature.instanceId)
@@ -270,7 +295,7 @@ final class DeadCreatures
                     if (spawn.map == map.id && spawn.guid == guid)
                         corpses ~= Migrant(MigrantKind.summonedCreature, guid, cellKeyAt(spawn.x, spawn.y), bytes);
                 }
-                else if (const spawn = context.creatureSpawnOf(guid))
+                else if (const spawn = spawnBook.creatureSpawnOf(guid))
                 {
                     if (spawn.map == map.id)
                         corpses ~= Migrant(MigrantKind.creature, guid, cellKeyAt(spawn.x, spawn.y), bytes);
@@ -289,7 +314,7 @@ final class DeadCreatures
 
         try
         {
-            auto creature = cast(Creature) context.migrants.restoreWorldMigrant(migrant, map);
+            auto creature = cast(Creature) migrants.restoreWorldMigrant(migrant, map);
             if (creature is null || creature.alive || creature.summon.update(creature, 0))
                 return null;
             // The inventory transaction may have committed before the corpse was cleared.
@@ -313,7 +338,7 @@ final class DeadCreatures
 
         if (creature.petOwner)
         {
-            if (auto owner = context.onlinePlayer(creature.petOwner))
+            if (auto owner = players.onlinePlayer(creature.petOwner))
                 if (owner.state !is null)
                     owner.pets.corpseGone(creature);
             return;
@@ -329,10 +354,10 @@ final class DeadCreatures
             env.worldDatabase.deleteInstanceCorpse(0, creature.spawn.guid);
         if (creature.summon.type != TempSpawnType.none)
             return;
-        if (context.creaturePools.manages(creature.spawn.guid))
+        if (spawnBook.creaturePools.manages(creature.spawn.guid))
         {
             const next = creature.respawnAt ? max(env.unixTime, creature.respawnAt) : env.unixTime + creature.spawn.respawnSeconds;
-            context.creaturePools.dead(creature.spawn.guid, next);
+            spawnBook.creaturePools.dead(creature.spawn.guid, next);
             return;
         }
         if (creature.spawn.guid !in respawnAt)
@@ -346,8 +371,8 @@ final class DeadCreatures
     /// Whether a spawn is dead and waiting to come back.
     bool awaitingRespawn(uint spawnGuid)
     {
-        if (context.creaturePools.manages(spawnGuid))
-            return context.creaturePools.waiting(spawnGuid);
+        if (spawnBook.creaturePools.manages(spawnGuid))
+            return spawnBook.creaturePools.waiting(spawnGuid);
         if (auto at = spawnGuid in context.deadCreatures.respawnAt)
             return *at > env.unixTime;
         return false;
@@ -365,30 +390,30 @@ final class DeadCreatures
         if (now - context.deadCreatures.lastRespawnCheck < 1.seconds || !env.canWrite())
             return;
         context.deadCreatures.lastRespawnCheck = now;
-        context.objectRespawns.gameObjectsDue();
+        objectRespawns.gameObjectsDue();
         const time = env.unixTime;
         respawnCreaturePools(time);
         respawnMoltenCoreTrash(time);
         uint[] due;
         foreach (guid, at; context.deadCreatures.respawnAt)
-            if (at <= time && !context.loans.creatureOnLoan(guid))
+            if (at <= time && !loans.creatureOnLoan(guid))
                 due ~= guid;
         if (due.length == 0)
             return;
-        context.indexSpawns();
+        spawnBook.indexSpawns();
         foreach (guid; due)
         {
-            const index = guid in context.spawnIndex;
+            const index = guid in spawnBook.spawnIndex;
             const spawn = index is null ? null : &env.worldData.creatureSpawns[*index];
             const home = spawn is null ? ulong.max : cellKeyAt(spawn.x, spawn.y);
-            if (context.cluster.sharesCells && (spawn is null || !context.cluster.ownsCell(spawn.map, home)))
+            if (cluster.sharesCells && (spawn is null || !cluster.ownsCell(spawn.map, home)))
             {
                 context.deadCreatures.respawnAt.remove(guid);
                 continue;
             }
-            auto there = spawn is null ? null : context.existingMap(spawn.map);
+            auto there = spawn is null ? null : mapDir.existingMap(spawn.map);
             if (there !is null)
-                if (auto corpse = there.creatureAt(context.loans.loanGuid(spawn)))
+                if (auto corpse = there.creatureAt(loans.loanGuid(spawn)))
                     if (!corpse.alive)
                         continue;
             context.deadCreatures.respawnAt.remove(guid);
@@ -397,8 +422,8 @@ final class DeadCreatures
             env.worldDatabase.saveCreatureRespawn(guid, 0);
             if (spawn is null)
                 continue;
-            if (!context.rerolledBack(PoolMember.Kind.creature, guid, (uint member) {
-                    if (const i = member in context.spawnIndex)
+            if (!spawnBook.rerolledBack(PoolMember.Kind.creature, guid, (uint member) {
+                    if (const i = member in spawnBook.spawnIndex)
                     {
                         context.deadCreatures.respawnAt[member] = time + env.worldData.creatureSpawns[*i].respawnSeconds;
                         env.worldDatabase.saveCreatureRespawn(member, context.deadCreatures.respawnAt[member]);
@@ -408,7 +433,7 @@ final class DeadCreatures
             if (there is null || !there.cellLoaded(home) || !context.dungeons.groupSpawnAllowed(there, 0, spawn.guid)
                 || !there.hasSpawnOf(spawn.spawnMask))
                 continue;
-            if (auto creature = context.creatureFactory.make(spawn, 0, there.difficulty))
+            if (auto creature = spawnBook.creatureFactory.make(spawn, 0, there.difficulty))
             {
                 there.addObject(creature);
                 // It notices the players who see it at once, as after a move (one standing still by its spawn was not
@@ -428,8 +453,8 @@ final class DeadCreatures
                     const readyAt = guid in state.trashRespawns;
                     if (readyAt is null || *readyAt > now)
                         continue;
-                    const spawn = context.creatureSpawnOf(guid);
-                    if (spawn is null || context.cantSpawnWhileBossDead(*spawn, state))
+                    const spawn = spawnBook.creatureSpawnOf(guid);
+                    if (spawn is null || spawnBook.cantSpawnWhileBossDead(*spawn, state))
                     {
                         state.trashRespawns.remove(guid);
                         env.worldDatabase.saveInstanceRespawn(gameObject: false, guid, id, state.resetAt ? state.resetAt : now + 86_400);
@@ -439,7 +464,7 @@ final class DeadCreatures
                     if (map.cellLoaded(at))
                     {
                         auto corpse = map.creatureAt(makeGuid(HighGuid.unit, spawn.entry, guid));
-                        context.respawnInCopy(map, spawn, corpse is null || corpse.alive ? null : corpse);
+                        spawnBook.respawnInCopy(map, spawn, corpse is null || corpse.alive ? null : corpse);
                     }
                     else
                     {
@@ -455,38 +480,38 @@ final class DeadCreatures
     {
         import std.random : uniform;
 
-        if (!context.creaturePools.refresh())
+        if (!spawnBook.creaturePools.refresh())
             return;
-        foreach (pool, state; context.creaturePools.states())
+        foreach (pool, state; spawnBook.creaturePools.states())
         {
-            if (state.due > time || !context.creaturePools.contains(pool, state.spawn) || context.loans.creatureOnLoan(state.spawn))
+            if (state.due > time || !spawnBook.creaturePools.contains(pool, state.spawn) || loans.creatureOnLoan(state.spawn))
                 continue;
-            const spawn = context.creatureSpawnOf(state.spawn);
+            const spawn = spawnBook.creatureSpawnOf(state.spawn);
             if (spawn is null)
                 continue;
             const home = cellKeyAt(spawn.x, spawn.y);
-            if (!context.cluster.ownsCell(spawn.map, home))
+            if (!cluster.ownsCell(spawn.map, home))
                 continue;
-            auto there = context.existingMap(spawn.map);
-            if (there !is null && there.creatureAt(context.loans.loanGuid(spawn)) !is null)
+            auto there = mapDir.existingMap(spawn.map);
+            if (there !is null && there.creatureAt(loans.loanGuid(spawn)) !is null)
                 continue; // a corpse is still waiting for loot or the live creature is already here
             if (state.due)
             {
                 if (context.deadCreatures.outdoorCorpses.remove(state.spawn))
                     env.worldDatabase.deleteInstanceCorpse(0, state.spawn);
-                const next = context.creatureSpawnOf(context.creaturePools.roll(pool, state.spawn, context.spawnRandom));
+                const next = spawnBook.creatureSpawnOf(spawnBook.creaturePools.roll(pool, state.spawn, env.random));
                 if (next is null)
                     continue;
                 long due;
                 if (next.guid != state.spawn)
                     due = time + (next.respawnSecondsMax > next.respawnSeconds
-                        ? uniform!"[]"(next.respawnSeconds, next.respawnSecondsMax, context.spawnRandom) : next.respawnSeconds);
-                if (!context.creaturePools.change(pool, state.revision, next.guid, due) || due)
+                        ? uniform!"[]"(next.respawnSeconds, next.respawnSecondsMax, env.random) : next.respawnSeconds);
+                if (!spawnBook.creaturePools.change(pool, state.revision, next.guid, due) || due)
                     continue;
             }
             if (there !is null && there.cellLoaded(home) && context.calendar.creatureInEvents(spawn.guid)
                 && context.dungeons.groupSpawnAllowed(there, 0, spawn.guid) && there.hasSpawnOf(spawn.spawnMask))
-                if (auto creature = context.creatureFactory.make(spawn, 0, there.difficulty))
+                if (auto creature = spawnBook.creatureFactory.make(spawn, 0, there.difficulty))
                 {
                     there.addObject(creature);
                     context.links.linkedRespawn(there, creature);

@@ -60,6 +60,8 @@ source/dmangos/world/       the world server
     names.d                     character name rules
     realm.d                     realmlist/uptime registration
     config.d, context.d         configuration; state shared by sessions
+    contextmaps.d, contextscripts.d   parts of the context: what maps and scripts ask of it
+    spawnbook.d, worldenvironment.d, idsource.d   roles a part takes instead of the whole context
   session/                    a client's connection and the player in the world
     package.d                   a client's connection: framing, encryption, handshake, ping, the character screen (sans-I/O)
     charscreen.d                handlers: character list, creation, deletion, entering the world
@@ -93,6 +95,7 @@ source/dmangos/world/       the world server
     player.d                    a character in the world: loading, item and player objects, saving
     stats.d                     derived stats: item bonuses, health, mana, armor, attack power, damage
     store.d                     character save and delete statements, incl. guild, group, auction, mail
+    guildstore.d, servicestore.d   parts of store.d: guilds, petitions and arena teams; service and battleground checkpoints
     records.d                   the character's saved records beside its row: when each is read, how each is saved
   spells/                     spells and auras
     casting.d, spellhandlers.d  spell checks, targets and packets; casting, channels, effects, fishing

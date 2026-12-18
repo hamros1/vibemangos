@@ -1668,6 +1668,10 @@ struct BattlegroundQueueHost
     import dmangos.world.core.context : WorldContext;
 
     BattlegroundQueue queue;
+    import dmangos.world.core.worldenvironment : WorldEnvironment;
+    private WorldEnvironment env; /// what it runs on: data, settings, time, database
+    import dmangos.world.character : PlayerDirectory;
+    private PlayerDirectory players; /// the players, here and on other nodes
     private WorldContext context;
 
     bool clockOwner = true;
@@ -1678,14 +1682,16 @@ struct BattlegroundQueueHost
 
         this.queue = queue;
         this.context = context;
+        this.env = context;
+        this.players = context;
         this.clockOwner = clockOwner;
         if (context !is null)
-            queue.sameFactionAfter = context.config.classicChanges.sameFactionBattlegroundSeconds.seconds;
+            queue.sameFactionAfter = env.settings.classicChanges.sameFactionBattlegroundSeconds.seconds;
         if (!clockOwner)
             return;
-        if (context !is null && context.config.cluster.enabled)
+        if (context !is null && env.settings.cluster.enabled)
         {
-            const config = context.config.cluster;
+            const config = env.settings.cluster;
             queue.nodeLossGrace = (cast(long) config.leaseMs + config.failureTimeoutMs).msecs + 30.seconds;
         }
         queue.durable = RealmServiceCheckpoint(context, ServiceKind.battlegroundQueue);
@@ -1825,7 +1831,7 @@ struct BattlegroundQueueHost
     {
         const type = battlegroundOfMap(r.map);
         if (!type || context is null || context.cluster.battlegroundMapEpoch is null
-            || !r.epoch || context.cluster.battlegroundMapEpoch(r.map) != r.epoch || !context.canWrite())
+            || !r.epoch || context.cluster.battlegroundMapEpoch(r.map) != r.epoch || !env.canWrite())
             return BattlegroundMapRecoveryReply(false);
         if (queue.reconcileMap(type, r.epoch, r.live))
             queue.durable.save(Yes.changed, &queue.saveState);

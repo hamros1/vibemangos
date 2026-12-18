@@ -76,7 +76,7 @@ package mixin template GatewaySessions()
         route.client.gatewayPaused = true;
         route.requestedTerm = node.messageTerm();
         route.pending = SessionRoute(kind: kind, account: account, character: route.character,
-            serial: context.sessions.sessionSerial(route.client), token: context.nextGameplaySequence(), previous: route.owner,
+            serial: context.sessions.sessionSerial(route.client), token: ids.nextGameplaySequence(), previous: route.owner,
             next: target);
         route.sendAt = MonoTime.init;
         route.granted = false;
@@ -164,7 +164,7 @@ package mixin template GatewaySessions()
 
         try
         {
-            const loaded = context.database.loadCharacter(route.character);
+            const loaded = env.worldDatabase.loadCharacter(route.character);
             if (!loaded.isNull && loaded.get.account == account && loaded.get.position.isFinite)
             {
                 const saved = loaded.get;
@@ -190,9 +190,9 @@ package mixin template GatewaySessions()
                     route.client.returnsCame(oldOwner);
                 }
         const coordinator = node.simulationOwner(node.coordinatorNode);
-        if (!coordinator.node || !context.canWrite() || !node.version_)
+        if (!coordinator.node || !env.canWrite() || !node.version_)
         {
-            if (context.config.cluster.quorum)
+            if (env.settings.cluster.quorum)
                 foreach (route; gatewayRoutes)
                     route.client.gatewayPaused = true;
             return;
@@ -259,7 +259,7 @@ package mixin template GatewaySessions()
                 const destination = checkpointOwner(route, account);
                 if (!destination.node || (!recover && destination == route.owner))
                     continue;
-                route.pending.token = context.nextGameplaySequence();
+                route.pending.token = ids.nextGameplaySequence();
                 route.pending.next = destination;
             }
             node.requestSessionRoute(route.pending);

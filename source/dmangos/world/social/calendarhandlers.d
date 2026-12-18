@@ -44,6 +44,8 @@ final class CalendarBook
     {
         Grouping grouping;
     }
+    import dmangos.world.core.idsource : IdSource;
+    private IdSource ids; /// new ids
     private WorldContext context; // the calendar's raid resets, player guids and mail ids
     private WorldEnvironment env;
     private GroupDirectory directory;
@@ -57,6 +59,7 @@ final class CalendarBook
     {
         this.me = me;
         this.context = context;
+        this.ids = context;
         this.env = env;
         this.directory = directory;
         this.postOffice = postOffice;
@@ -120,7 +123,7 @@ final class CalendarBook
                 continue;
             if (candidates.length >= calendarMostInvites)
                 return refuse(CalendarError.invitesExceeded);
-            candidates ~= CalendarCandidate(context.playerGuid(m.guid), m.level);
+            candidates ~= CalendarCandidate(ids.playerGuid(m.guid), m.level);
         }
         me.deliver(calendarCandidates(candidates, false));
     }
@@ -135,7 +138,7 @@ final class CalendarBook
         CalendarCandidate[] candidates;
         foreach (ref m; team.members)
             if (m.guid != me.state.lowGuid)
-                candidates ~= CalendarCandidate(context.playerGuid(m.guid), 0);
+                candidates ~= CalendarCandidate(ids.playerGuid(m.guid), 0);
         me.deliver(calendarCandidates(candidates, true));
     }
 
@@ -341,7 +344,7 @@ final class CalendarBook
             return;
         invite.status = cast(ubyte) request.status;
         tellStatus(e, *invite);
-        directory.deliverTo(context.playerGuid(invite.invitee), calendarActionDone());
+        directory.deliverTo(ids.playerGuid(invite.invitee), calendarActionDone());
     }
 
     /// Someone made a moderator by the creator, or no longer one.
@@ -360,7 +363,7 @@ final class CalendarBook
             return;
         invite.rank = cast(ubyte) request.status;
         env.worldDatabase.saveCalendarInvite(e.id, *invite);
-        auto told = calendarRankChanged(shown(e), context.playerGuid(invite.invitee), cast(CalendarRank) invite.rank);
+        auto told = calendarRankChanged(shown(e), ids.playerGuid(invite.invitee), cast(CalendarRank) invite.rank);
         toConcerned(e, (uint) => told);
     }
 
@@ -496,12 +499,12 @@ private:
         if (e.guild)
         {
             CalendarInviteInfo none;
-            none.sender = context.playerGuid(e.creator);
+            none.sender = ids.playerGuid(e.creator);
             none.status = CalendarStatus.notSignedUp;
             auto alert = calendarInviteAlert(info, none);
             foreach (player; guildMembers(e.guild))
                 if (player != e.creator && e.inviteOf(player) is null)
-                    directory.deliverTo(context.playerGuid(player), alert);
+                    directory.deliverTo(ids.playerGuid(player), alert);
         }
         foreach (ref i; e.invites)
             if (i.invitee != e.creator)
@@ -521,7 +524,7 @@ private:
 
     void alertOf(const ref CalendarEventRecord e, const ref CalendarInviteRecord i)
     {
-        directory.deliverTo(context.playerGuid(i.invitee), calendarInviteAlert(shown(e), shown(e, i)));
+        directory.deliverTo(ids.playerGuid(i.invitee), calendarInviteAlert(shown(e), shown(e, i)));
     }
 
     void tellStatus(const ref CalendarEventRecord e, const ref CalendarInviteRecord i)
@@ -537,10 +540,10 @@ private:
             return refuse(CalendarError.deleteCreatorFailed);
         env.worldDatabase.deleteCalendarInvite(e.id, invitee);
         const info = shown(e);
-        auto told = calendarInviteRemoved(info, context.playerGuid(invitee));
+        auto told = calendarInviteRemoved(info, ids.playerGuid(invitee));
         toConcerned(e, (uint) => told); // the one removed too: `e` still has the invitation
         if (!e.guild)
-            directory.deliverTo(context.playerGuid(invitee), calendarInviteRemovedAlert(info));
+            directory.deliverTo(ids.playerGuid(invitee), calendarInviteRemovedAlert(info));
     }
 
     /// A packet to everyone the event concerns: the guild whose event it is, its creator and those invited.
@@ -550,7 +553,7 @@ private:
         void tell(uint player)
         {
             if (player !in told)
-                directory.deliverTo(context.playerGuid(player), packet(player));
+                directory.deliverTo(ids.playerGuid(player), packet(player));
             told[player] = true;
         }
         tell(e.creator);
@@ -612,7 +615,7 @@ private:
         mail.sender = e.id;
         mail.receiver = player;
         mail.subject = text(me.state.guid, ":", e.title);
-        mail.itemTextId = context.nextMailId();
+        mail.itemTextId = ids.nextMailId();
         env.worldDatabase.saveItemText(mail.itemTextId, text(packedTime(e.date)));
         mail.checked = copied | aboutCalendar;
         postOffice.postMail(mail, 0);
@@ -620,15 +623,15 @@ private:
 
     CalendarEventInfo shown(const ref CalendarEventRecord e)
     {
-        return CalendarEventInfo(e.id, context.playerGuid(e.creator), e.guild, e.title, e.description, e.type,
+        return CalendarEventInfo(e.id, ids.playerGuid(e.creator), e.guild, e.title, e.description, e.type,
             e.dungeon, packedTime(e.date), e.lockDate ? packedTime(e.lockDate) : 0, e.flags);
     }
 
     CalendarInviteInfo shown(const ref CalendarEventRecord e, const ref CalendarInviteRecord i)
     {
         enum long never = 946_684_800; // 2000-01-01: an invitation not answered yet
-        return CalendarInviteInfo(ulong(e.id) << 32 | i.invitee, e.id, context.playerGuid(i.invitee),
-            context.playerGuid(i.sender), i.level, cast(CalendarStatus) i.status, cast(CalendarRank) i.rank,
+        return CalendarInviteInfo(ulong(e.id) << 32 | i.invitee, e.id, ids.playerGuid(i.invitee),
+            ids.playerGuid(i.sender), i.level, cast(CalendarStatus) i.status, cast(CalendarRank) i.rank,
             e.guild && e.guild == i.guild, packedTime(i.responseDate ? i.responseDate : never), i.note);
     }
 

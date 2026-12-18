@@ -85,6 +85,10 @@ final class InstanceScript : InstanceHost
     MapObject[] loading;
 
     /// The world's creatures (summons); null in tests without one.
+    import dmangos.world.core.worldenvironment : WorldEnvironment;
+    private WorldEnvironment env; /// what it runs on: data, settings, time, database
+    import dmangos.world.core.idsource : IdSource;
+    private IdSource ids; /// new ids
     WorldContext context;
     private import std.typecons : Rebindable;
     private Rebindable!(const ClientData) clientData;
@@ -96,6 +100,8 @@ final class InstanceScript : InstanceHost
     {
         map = opened;
         context = world;
+        this.env = world;
+        this.ids = world;
         clientData = client;
         shipClock = clock;
         calendarClock = calendar;
@@ -516,7 +522,7 @@ final class InstanceScript : InstanceHost
         const guid = makeGuid(HighGuid.moTransport, entry);
         if (guid in ships)
             return EntityRef(guid);
-        if (auto ship = InstanceVessel.create(map, clientData, entry in context.worldData.gameObjectTemplates,
+        if (auto ship = InstanceVessel.create(map, clientData, entry in env.worldData.gameObjectTemplates,
             arrival, shipClock))
         {
             ships[guid] = ship;
@@ -549,7 +555,7 @@ final class InstanceScript : InstanceHost
         if (found is null || context is null)
             return null;
         EntityRef[] crew;
-        const data = context.worldData;
+        const data = env.worldData;
         foreach (indices; data.creatureCells.get((*found).interior, null))
             foreach (index; indices)
             {
@@ -601,7 +607,7 @@ final class InstanceScript : InstanceHost
     {
         if (context is null || map is null || !player.isPlayer)
             return ActionResult.notHere;
-        const to = spell in context.worldData.spellTargets;
+        const to = spell in env.worldData.spellTargets;
         auto unit = map.unit(player.guid);
         if (to is null || to.map != map.id || !unit || unit.session is null)
             return ActionResult.notHere;
@@ -730,10 +736,10 @@ final class InstanceScript : InstanceHost
             return false;
         bool found;
         const mask = 1 << map.difficulty;
-        foreach (indices; context.worldData.creatureCells.get(map.id, null))
+        foreach (indices; env.worldData.creatureCells.get(map.id, null))
             foreach (i; indices)
             {
-                const ref spawn = context.worldData.creatureSpawns[i];
+                const ref spawn = env.worldData.creatureSpawns[i];
                 if (spawn.entry != entry || !(spawn.spawnMask & mask))
                     continue;
                 if (!spawnKilled(id, spawn.guid))
@@ -1400,7 +1406,7 @@ final class InstanceScript : InstanceHost
 
         if (map is null || context is null)
             return ActionResult.notHere;
-        const data = context.worldData;
+        const data = env.worldData;
         const said = text < 0 ? text in data.scriptTexts : cast(uint) text in data.npcs.broadcastTexts;
         const speaker = entry in data.creatureTemplates;
         if (said is null || speaker is null)
@@ -1418,7 +1424,7 @@ final class InstanceScript : InstanceHost
 
     bool hostGameEventActive(uint event)
     {
-        const conditions = context.worldData.npcs is null ? null : context.worldData.npcs.conditions;
+        const conditions = env.worldData.npcs is null ? null : env.worldData.npcs.conditions;
         return conditions !is null && conditions.eventActive !is null && conditions.eventActive(event);
     }
 

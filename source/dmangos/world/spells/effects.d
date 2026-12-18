@@ -582,9 +582,9 @@ private void applyTbcEffect(ref Caster caster, const(SpellInfo)* spell, size_t i
 
     const item = targets.item;
     auto map = caster.map;
-    auto context = caster.lore;
+    auto lore = caster.lore;
     auto p = caster.character;
-    typeof(p) playerAt(ulong guid) { return cast(typeof(p)) context.onlinePlayer(guid); }
+    typeof(p) playerAt(ulong guid) { return cast(typeof(p)) lore.onlinePlayer(guid); }
     switch (spell.effect[i])
     {
     case SpellEffect.leapBack: // 2.4.3's SPELL_EFFECT_LEAP_BACK: a player thrown its way
@@ -863,18 +863,18 @@ private void scriptedEffect(ref Caster caster, const(SpellInfo)* spell, size_t i
 {
     import dmangos.world.creatures.dbscripts : DbScriptType;
 
-    auto context = caster.lore;
+    auto lore = caster.lore;
     auto map = caster.map;
     if (auto player = caster.character)
     {
         if (!playerDummy(player, spell, i, target, value, cast_.castItemEntry, cast_.triggered))
-            context.startScript(DbScriptType.spell, spell.id, map, caster.guid, target ? target : cast_.targets.gameObject);
+            lore.startScript(DbScriptType.spell, spell.id, map, caster.guid, target ? target : cast_.targets.gameObject);
         return;
     }
     if (!healingStreamTick(caster, spell, target, value) && !petDummy(caster.creature, spell))
         caster.ai.spellEffectScript(spell, i, target, value, cast_.triggered, &cast_.targets);
-    if (context.remoteSpells.hasLocalHitScript(map, spell, i, target))
-        context.startScript(DbScriptType.spell, spell.id, map, caster.guid, target);
+    if (lore.remoteSpells.hasLocalHitScript(map, spell, i, target))
+        lore.startScript(DbScriptType.spell, spell.id, map, caster.guid, target);
 }
 
 /**
@@ -891,7 +891,7 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
     if (!doneBy(caster.kind, *spell, i) && effect != SpellEffect.none)
         return notDone(caster, spell, i);
     auto map = caster.map;
-    auto context = caster.lore;
+    auto lore = caster.lore;
     // An effect the target is immune to (a stun on a boss, beside the damage it still takes) does nothing.
     if (target != caster.guid)
         if (auto other = map.unit(target))
@@ -904,7 +904,7 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
     auto p = caster.character; // a player's cast: what is its own
     if (p !is null && glyphedAway(p, spell, i)) return;
     // An online player by its guid (here, or a session this node holds).
-    typeof(p) playerAt(ulong guid) { return cast(typeof(p)) context.onlinePlayer(guid); }
+    typeof(p) playerAt(ulong guid) { return cast(typeof(p)) lore.onlinePlayer(guid); }
     auto ai = caster.ai;       // a creature's
     // The cast's own values (its proc's aura among them) while its effects are done; the outer cast's back after
     const outerCustom = p !is null ? p.classRules.swapCustom(c.custom) : typeof(c.custom).init;
@@ -935,8 +935,8 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
         break;
     }
     case SpellEffect.activateObject, SpellEffect.gameObjectDamage, SpellEffect.gameObjectRepair, SpellEffect.gameObjectSetDestructionState:
-        if (context !is null && map !is null)
-            context.remoteSpells.activateNamedGameObject(caster.unit, spell, i, target, c.gameObjectOrigin, c.triggered);
+        if (lore !is null && map !is null)
+            lore.remoteSpells.activateNamedGameObject(caster.unit, spell, i, target, c.gameObjectOrigin, c.triggered);
         break;
     case SpellEffect.dummy, SpellEffect.scriptEffect: // SPELL_EFFECT_DUMMY, SPELL_EFFECT_SCRIPT_EFFECT: the spell's script, then its database script
         scriptedEffect(caster, spell, i, target, value, c);
@@ -954,9 +954,9 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
             if (c.tryMarkEffectDone(i))
                 summonTransmittedObject(caster, spell, i, c.targets);
         }
-        else if (p.rituals.isRitualPortal(cast(uint) spell.miscValue[i] in context.worldData.gameObjectTemplates))
+        else if (p.rituals.isRitualPortal(cast(uint) spell.miscValue[i] in lore.worldData.gameObjectTemplates))
             p.rituals.openRitualPortal(spell, i); // `dmangos.world.objects.rituals`
-        else if (p.spells.fishing.isBobber(cast(uint) spell.miscValue[i] in context.worldData.gameObjectTemplates))
+        else if (p.spells.fishing.isBobber(cast(uint) spell.miscValue[i] in lore.worldData.gameObjectTemplates))
             p.spells.fishing.castBobber(spell, i);
         else
             p.spells.transmitObject(spell, i, c.targets); // a mage's portal, a Lightwell
@@ -971,9 +971,9 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
                         break;
             }
         if (p !is null)
-            context.scriptedEvent(cast(uint) spell.miscValue[i], map, caster.guid, c.targets.gameObject);
+            lore.scriptedEvent(cast(uint) spell.miscValue[i], map, caster.guid, c.targets.gameObject);
         else if (c.tryMarkEffectDone(i))
-            context.scriptedEvent(cast(uint) spell.miscValue[i], map, caster.guid, target == caster.guid ? 0 : target);
+            lore.scriptedEvent(cast(uint) spell.miscValue[i], map, caster.guid, target == caster.guid ? 0 : target);
         break;
     case SpellEffect.duel: // SPELL_EFFECT_DUEL
         p.dueling.startDuel(target);
@@ -1132,14 +1132,14 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
             return playerTeleport(p, spell, i, c);
         auto who = map.unit(target);
         if (who.kind == UnitKind.creature && !facesCaster)
-            return teleportCreature(map, target, spell.id in context.worldData.spellTargets);
+            return teleportCreature(map, target, spell.id in lore.worldData.spellTargets);
         if (who.kind != UnitKind.player || (who.fields.unitFlags & UnitFlags.taxiFlight))
             break;
         const a = spell.implicitTargetA[i], b = spell.casting.implicitTargetB[i];
         if (a == ImplicitTarget.database || b == ImplicitTarget.database
-            || (!facesCaster && spell.id in context.worldData.spellTargets))
+            || (!facesCaster && spell.id in lore.worldData.spellTargets))
         {
-            context.teleportBySpell(target, spell.id);
+            lore.teleportBySpell(target, spell.id);
             break;
         }
 
@@ -1148,7 +1148,7 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
         const back = a == ImplicitTarget.locationCasterBack || b == ImplicitTarget.locationCasterBack;
         if (front || back)
         {
-            const distance = (back ? -1 : 1) * radius(*spell, i, context.clientData);
+            const distance = (back ? -1 : 1) * radius(*spell, i, lore.clientData);
             at.x += distance * cos(at.orientation);
             at.y += distance * sin(at.orientation);
             const floor = map.groundHeight(at.x, at.y, at.z + 2, No.swim);
@@ -1269,7 +1269,7 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
             import dmangos.world.spells.landing : blinkEnd;
 
             const from = caster.position;
-            const end = blinkEnd(map, from, radius(*spell, i, context.clientData));
+            const end = blinkEnd(map, from, radius(*spell, i, lore.clientData));
             if (end != from)
                 ai.hostTeleport(Location(end.x, end.y, end.z, end.orientation));
         }
