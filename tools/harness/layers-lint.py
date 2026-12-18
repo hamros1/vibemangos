@@ -64,15 +64,15 @@ TEST_VERSION = re.compile(r'^[ \t]*version\s*\(\s*unittest\s*\)', re.M)
 
 
 def without_tests(text):
-    """`text` (stripped) without its unittests and `version (unittest)` parts (a block, or one declaration)."""
-    text = without_unittests(text)
+    """`text` (stripped) without its unittests and `version (unittest)` parts (a block, a function, or a declaration)."""
+    text = without_unittests(re.sub(r'\)[ \t]*unittest\b', ')\nunittest', text))  # `version (linux) unittest`
     out, i = [], 0
     for m in TEST_VERSION.finditer(text):
         if m.start() < i:
             continue
         out.append(text[i:m.start()])
-        rest = text[m.end():].lstrip()
-        i = _block_end(text, m.end()) if rest.startswith('{') else text.find(';', m.end()) + 1
+        brace, semicolon = text.find('{', m.end()), text.find(';', m.end())
+        i = _block_end(text, m.end()) if 0 <= brace < semicolon or semicolon < 0 else semicolon + 1
     out.append(text[i:])
     return ''.join(out)
 
