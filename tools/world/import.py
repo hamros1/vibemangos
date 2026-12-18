@@ -6,7 +6,8 @@
 
 With `--dump`, SOURCE is first made from an upstream dump (an existing SOURCE is replaced): the way an upstream release
 comes in. Without it, SOURCE is an existing database (a realm's current one).
-With `--fixes`, sql/world/fixes/NAME/*.sql are applied to TARGET afterwards, in order.
+With `--fixes`, sql/world/fixes/NAME/*.sql are applied to TARGET afterwards, in order, and recorded in its
+`dmangos_fix_applied` (tools/world/fixes.py).
 
 TARGET is created by the migrations (`tools/database.sh migrate-world`) and filled from SOURCE, table by table, as
 tools/world/schema.py says: each column from the first of its upstream columns SOURCE has (converted where the schema
@@ -23,6 +24,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import edits  # noqa: E402
+import fixes as world_fixes  # noqa: E402
 import schema  # noqa: E402
 
 REPO = os.path.join(HERE, '..', '..')
@@ -179,7 +181,7 @@ def main():
         sys.exit(1)
     if fixes:
         for path in sorted(glob.glob(os.path.join(REPO, 'sql', 'world', 'fixes', fixes, '*.sql'))):
-            db.run(open(path).read(), target)
+            db.run(world_fixes.recorded(fixes, path), target)  # (tools/world/fixes.py)
     if kept:
         edits.put_back(db, kept, target)
     rows = db.value(f"SELECT SUM(table_rows) FROM information_schema.tables WHERE table_schema = '{target}'")
