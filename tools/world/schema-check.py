@@ -24,7 +24,7 @@ def main():
         built.setdefault(table, []).append((column, sql, nullable == 'YES', key == 'PRI'))
     missing = [name for name in schema.OWN if name not in built]
     # (the bookkeeping tables of the migrations 0001 and 0035, and of tools/world/edits.py)
-    for name in ['dmangos_schema_version', 'dmangos_edit', 'dmangos_fix_applied', 'dmangos_world_catalog',
+    for name in ['dmangos_schema_version', 'dmangos_edit', 'dmangos_fix_applied',
                  *schema.OWN]:
         built.pop(name, None)
     wanted = {t['name']: [(c['name'], c['sql'], c['null'], c['key']) for c in t['columns']] for t in schema.TABLES}
