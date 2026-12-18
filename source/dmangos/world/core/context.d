@@ -33,6 +33,7 @@ import dmangos.world.core.remoteplayers : RemotePlayers;
 import dmangos.world.core.scriptcredits : ScriptCredits;
 import dmangos.world.core.sessions : Sessions;
 import dmangos.world.core.spawner : Spawner;
+import dmangos.world.core.spawnbook : SpawnBook;
 import dmangos.world.creatures.creature : virtualItemOf;
 import dmangos.world.creatures.factory : CreatureFactory;
 import dmangos.world.data.database : ArenaForfeitRecord, MailItem;
@@ -241,7 +242,7 @@ struct SignalsSeen
  * The server runs a single-threaded event loop, so none of this needs locking.
  */
 final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerDirectory, MapDirectory,
-    IdSource, ScriptWorld, MapWorld, CreatureLore
+    IdSource, ScriptWorld, MapWorld, CreatureLore, SpawnBook
 {
     /// How this node reaches the others of its cluster: each hook null when it runs alone (set by world/main.d;
     /// `dmangos.world.cluster.hooks`).
@@ -253,8 +254,8 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
     // `WorldEnvironment`: what a part runs on (its accessors read the fields below as they are now).
     WorldData worldData() { return worldData_; }
     const(WorldData) worldData() const { return worldData_; } /// ditto
-    ref const(WorldConfig) settings() { return config; }
-    MonoTime now() { return clock(); }
+    ref const(WorldConfig) settings() const { return config; }
+    MonoTime now() const { return clock(); }
     ushort node() const { return nodeId; }
     WorldDatabase worldDatabase() { return database; }
 
@@ -649,13 +650,19 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
     @property TitanRunes titanRunes() { return dungeons.titanRunes; } /// See `MapSystems`.
 
     /// Makes creatures from their spawns, and other entries or levels of them (`dmangos.world.creatures.factory`).
-    CreatureFactory creatureFactory;
+    private CreatureFactory creatureFactory_;
+    @property CreatureFactory creatureFactory() { return creatureFactory_; } /// ditto (`SpawnBook`)
+    @property const(CreatureFactory) creatureFactory() const { return creatureFactory_; } /// ditto
 
     /// Makes game objects from their spawns (`dmangos.world.objects.factory`).
-    GameObjectFactory objectFactory;
+    private GameObjectFactory objectFactory_;
+    @property GameObjectFactory objectFactory() { return objectFactory_; } /// ditto (`SpawnBook`)
+    @property const(GameObjectFactory) objectFactory() const { return objectFactory_; } /// ditto
 
     /// Which spawns of a cell come up as it loads (`dmangos.world.core.spawner`).
-    Spawner spawner;
+    private Spawner spawner_;
+    @property Spawner spawner() { return spawner_; } /// ditto (`SpawnBook`)
+    @property const(Spawner) spawner() const { return spawner_; } /// ditto
 
     /// The time source sessions use (ping pacing); tests replace it.
     MonoTime delegate() clock;
@@ -675,24 +682,28 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
         sessions = new Sessions(cluster_, () => writer);
         remotePlayers = new RemotePlayers;
         scriptCredits = new ScriptCredits(this, this, &settleWrites);
-        dbScripts = new DbScripts(this);
-        tickets = new TicketDesk;
-        objectRespawns_ = new ObjectRespawns(this);
-        objectScripts_ = new ObjectScripts(this);
-        groupRelay_ = new GroupRelay(this);
-        remoteSpells_ = new RemoteSpells(this);
-        migrants = new MigrantKeeper(this);
-        loans_ = new CreatureLoans(this);
-        recovery = new RegionRecoverer(this);
-        deadCreatures_ = new DeadCreatures(this, guid => worldPvp.halaaGuardDied(guid));
-        spawnEditor = new SpawnEditor(this);
-        invasionHere_ = new InvasionFollower(this);
-        calendar = new EventCalendar(this);
-        links_ = new Linking(this);
-        warEffortHere_ = new WarEffortFollower(this);
+        // (each takes those made before it: the order matters)
+        services_ = new ServiceHost;
         fleet_ = new Ships(this);
+        dbScripts = new DbScripts(this, fleet_, cluster_);
+        tickets = new TicketDesk;
+        objectRespawns_ = new ObjectRespawns(this, fleet_, cluster_, dbScripts);
+        objectScripts_ = new ObjectScripts(this, services_);
+        groupRelay_ = new GroupRelay(this, cluster_, remotePlayers);
+        remoteSpells_ = new RemoteSpells(this, fleet_, cluster_, dbScripts, objectScripts_, remotePlayers);
+        migrants = new MigrantKeeper(this, fleet_, cluster_, dbScripts, remoteSpells_);
+        loans_ = new CreatureLoans(this, cluster_, migrants);
+        recovery = new RegionRecoverer(this, services_, fleet_, cluster_, dbScripts, objectRespawns_, migrants, loans_);
+        deadCreatures_ = new DeadCreatures(this, cluster_, objectRespawns_, migrants, loans_, recovery,
+            guid => worldPvp.halaaGuardDied(guid));
+        spawnEditor = new SpawnEditor(this, fleet_, cluster_, objectRespawns_, deadCreatures_);
+        invasionHere_ = new InvasionFollower(this, services_);
+        calendar = new EventCalendar(this, loans_, deadCreatures_, invasionHere_);
+        links_ = new Linking(this);
+        warEffortHere_ = new WarEffortFollower(this, services_);
         postOffice = new PostOffice(this, this, this);
-        dungeons = new Dungeons(this);
+        dungeons = new Dungeons(this, cluster_, dbScripts, objectRespawns_, migrants, loans_, recovery,
+            deadCreatures_, calendar, links_);
         this.accounts = accounts is null ? new MemoryLoginDatabase : accounts;
         this.config = config;
         this.database = database;
@@ -704,7 +715,6 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
         foreach (ref spawn; data.gameObjectSpawns)
             if (spawn.guid > initialGameObjectSpawn)
                 initialGameObjectSpawn = spawn.guid;
-        services_ = new ServiceHost;
         this.clock = () => MonoTime.currTime;
         this.spawnRandom = Random(unpredictableSeed);
         {
@@ -722,7 +732,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
             (ServiceKind kind) => RealmServiceCheckpoint(this, kind));
         groupService.listingChanged = &lookingForGroupListedAnywhere;
         deadCreatures.respawnAt = database.loadCreatureRespawns();
-        creaturePools = new CreaturePools(() => this.database, config.realmId, data, deadCreatures.respawnAt);
+        creaturePools_ = new CreaturePools(() => this.database, config.realmId, data, deadCreatures.respawnAt);
         objectRespawns.gameObjectRespawnAt = database.loadGameObjectRespawns();
         objectRespawns.gameObjectPools = new GameObjectPools(() => this.database, config.realmId, data, objectRespawns.gameObjectRespawnAt,
             config.cluster.enabled);
@@ -733,13 +743,13 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
         scripts_ = ScriptRuntime.of!scriptModules();
         eachLargerSpell(this, &scripts_.alsoServe);
         loadTunables();
-        creatureFactory = new CreatureFactory(data, client, calendar, scripts_,
+        creatureFactory_ = new CreatureFactory(data, client, calendar, scripts_,
             this, &spawnRandom, &terrain);
-        objectFactory = new GameObjectFactory(data, fleet_, this, scripts_,
+        objectFactory_ = new GameObjectFactory(data, fleet_, this, scripts_,
             () => worldPvp);
         summons = new Summons(this, this, this, creatureFactory, objectFactory, &spawnRandom, &dbScripts.scriptedGameObjects);
         objectScripts_.summonObjectAt = &summons.summonGameObjectAt;
-        spawner = new Spawner(data, this, this, creatureFactory, objectFactory, loans_,
+        spawner_ = new Spawner(data, this, this, creatureFactory, objectFactory, loans_,
             deadCreatures_, recovery, objectRespawns_, creaturePools, calendar, dungeons, links_);
         scriptLookup = new ScriptLookup(this, scripts_);
         spawns = new SpawnIndex(this);
@@ -752,7 +762,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
 
         services.provide!LootTurnHost((const(ubyte)[]) => LootTurnHost(groups, this));
         provideBattlegroundQueue();
-        battlegrounds = new Battlegrounds(this);
+        battlegrounds = new Battlegrounds(this, services_, cluster_, dungeons);
         traps = new Traps(this, battlegrounds, objectScripts_);
         conditions = new WorldConditions(this, battlegrounds, dungeons, calendar,
             warEffortHere, invasionHere, &instanceScript);
@@ -763,7 +773,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
         data.npcs.conditions.eventActive = (uint id) => calendar.gameEvents.isActive(id);
         data.npcs.conditions.holidayActive = (uint holiday) => calendar.gameEvents.holidayActive(holiday);
         calendar.updateGameEvents(clock(), Yes.ignoreThrottle); // before any cell loads, so its spawns follow the events now
-        services.provide!ChannelsHost((const(ubyte)[] state) => ChannelsHost(new ChannelService(this, client,
+        services.provide!ChannelsHost((const(ubyte)[] state) => ChannelsHost(new ChannelService(this, cluster_, client,
             ChannelSettings(config.allowTwoSideInteractionChannel, config.classicChanges.servicesChannel), state)));
         services.provide!InvasionHost(&invasionHere.newInvasionHost);
         services.listen!(InvasionHost, InvasionState)(&invasionHere.invasionHeard);
@@ -777,7 +787,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
         services.recover = (ServiceKind kind) => kind == ServiceKind.warEffort ? warEffortHere.recovered() : null;
         services.listen!(WarEffortHost, WarEffort)(&warEffortHere.warEffortHeard); // before it starts: it tells as it does
         calendar.followSunsReach(services, this); // its service provided, its news heard
-        worldPvp = new WorldPvpFollower(this);
+        worldPvp = new WorldPvpFollower(this, services_);
         services.provide!WorldPvpHost(&worldPvp.newHost);
         services.listen!(WorldPvpHost, WorldPvp)(&worldPvp.heard);
         startAllServices();
@@ -799,14 +809,14 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
     // -----------------------------------------------------------------------
 
     /// The spawn of creature spawn guid `guid`; null if unknown.
-    package(dmangos.world) const(CreatureSpawn)* creatureSpawnOf(uint guid)
+    const(CreatureSpawn)* creatureSpawnOf(uint guid)
     {
         return spawns.creatureSpawnOf(guid);
     }
 
     /// A dead creature of dungeon copy `m` (its corpse `corpse`, or none: gone already) is back
     /// now, as a linked boss's wipe brings its adds back; the copy's script hears of it as of any creature.
-    package(dmangos.world) void respawnInCopy(Map m, const(CreatureSpawn)* spawn, Creature corpse)
+    void respawnInCopy(Map m, const(CreatureSpawn)* spawn, Creature corpse)
     {
         if (corpse !is null && m.findObject(corpse.guid) is corpse)
             m.corpseExpired(corpse);
@@ -829,7 +839,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
     }
 
     /// Spawn `guid`, dead and waiting, is due now.
-    package(dmangos.world) void respawnSpawnNow(uint guid)
+    void respawnSpawnNow(uint guid)
     {
         if (creaturePools.manages(guid))
         {
@@ -849,7 +859,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
      * In a dungeon copy, a slave that waits on its master: `cantSpawnIfBossDead` while its master
      * is dead, `cantSpawnIfBossAlive` while it lives.
      */
-    package(dmangos.world) bool cantSpawnWhileBossDead(const ref CreatureSpawn spawn, const(Dungeons.InstanceState)* state)
+    bool cantSpawnWhileBossDead(const ref CreatureSpawn spawn, const(Dungeons.InstanceState)* state)
     {
         if (state is null)
             return false;
@@ -887,7 +897,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
      * itself; otherwise the member rolled in its place comes after a respawn time of its own (`respawnIn`, given
      * the member: saved as its respawn), and this one stays away.
      */
-    package(dmangos.world) bool rerolledBack(PoolMember.Kind kind, uint guid, scope void delegate(uint member) respawnIn)
+    bool rerolledBack(PoolMember.Kind kind, uint guid, scope void delegate(uint member) respawnIn)
     {
         if (worldData.pools is null || !worldData.pools.inPool(kind, guid))
             return true;
@@ -1777,8 +1787,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
     }
 
     /// The client's tables. `editClientData` gives them to change (a test's own DBC rows); the game only reads them.
-    @property const(ClientData) clientData() { return clientData_; }
-    @property const(ClientData) clientData() const { return clientData_; } /// ditto
+    @property const(ClientData) clientData() const { return clientData_; }
     @property ClientData editClientData() { return clientData_; } /// ditto
 
     /// A `broadcast_text`; null if there is none.
@@ -1807,8 +1816,8 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
 
     /// Where each spawn is in the world data (`dmangos.world.objects.spawnindex`).
     SpawnIndex spawns;
-    package(dmangos.world) @property ref size_t[uint] spawnIndex() { return spawns.creatures; } /// See `SpawnIndex`.
-    package(dmangos.world) @property ref size_t[uint] gameObjectSpawnIndex() { return spawns.gameObjects; } /// ditto
+    @property ref size_t[uint] spawnIndex() { return spawns.creatures; } /// See `SpawnIndex`.
+    @property ref size_t[uint] gameObjectSpawnIndex() { return spawns.gameObjects; } /// ditto
     private uint initialCreatureSpawn, initialGameObjectSpawn;
 
     /// Saved GM additions can predate a takeover without appearing in the old owner's bundle.
@@ -1858,8 +1867,8 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
             warning!"could not discover newly saved spawns for gained regions: %s"(error.msg);
     }
 
-    package(dmangos.world) void indexSpawns() { spawns.index(); } /// See `SpawnIndex`.
-    package(dmangos.world) const(GameObjectSpawn)* gameObjectSpawnOf(uint guid) { return spawns.gameObjectSpawnOf(guid); } /// ditto
+    void indexSpawns() { spawns.index(); } /// See `SpawnIndex`.
+    const(GameObjectSpawn)* gameObjectSpawnOf(uint guid) { return spawns.gameObjectSpawnOf(guid); } /// ditto
 
     /// Puts a player in the world: on its map and in the lists of who is online.
     void enterWorld(Character who, bool shipsShown = false)
@@ -3110,7 +3119,9 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
             error!"honor maintenance failed: %s"(e.msg);
     }
 
-    package(dmangos.world) CreaturePools creaturePools;
+    private CreaturePools creaturePools_;
+    @property CreaturePools creaturePools() { return creaturePools_; } /// The creatures' spawn pools (`SpawnBook`).
+    @property const(CreaturePools) creaturePools() const { return creaturePools_; } /// ditto
 }
 
 /**

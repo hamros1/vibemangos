@@ -24,10 +24,10 @@ mixin template DbScriptRelays()
             else if (source.go !is null && target.exists)
             {
                 // A game object casts through its target, at itself.
-                if (auto session = cast(typeof(player)) context.onlinePlayer(target.guid))
+                if (auto session = cast(typeof(player)) players.onlinePlayer(target.guid))
                     session.spells.castTriggeredAt(spell, target.guid);
             }
-            else if (auto session = cast(typeof(player)) context.onlinePlayer(source.guid))
+            else if (auto session = cast(typeof(player)) players.onlinePlayer(source.guid))
                 session.spells.castTriggeredAt(spell, at.guid);
             return;
         }
@@ -65,12 +65,12 @@ mixin template DbScriptRelays()
                     return;
                 }
             }
-            const relay = step.datalong2 ? context.worldData.dbScripts.randomRelay(step.datalong2) : step.datalong;
+            const relay = step.datalong2 ? env.worldData.dbScripts.randomRelay(step.datalong2) : step.datalong;
             if (!relay)
                 return;
             if (planned is null)
                 startScript(DbScriptType.relay, relay, map, source.guid, target.guid);
-            else if (const steps = context.worldData.dbScripts.steps(DbScriptType.relay, relay))
+            else if (const steps = env.worldData.dbScripts.steps(DbScriptType.relay, relay))
             {
                 auto run = prepareScriptRun(DbScriptType.relay, relay, map, source.guid, target.guid, steps);
                 if (remoteHome != noCell)

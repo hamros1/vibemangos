@@ -11,11 +11,11 @@ mixin template DbScriptTalk()
     {
         with (call)
         {
-            auto speaker = creature is null || creature.ai is null ? context.onlinePlayer(source.guid) : null;
+            auto speaker = creature is null || creature.ai is null ? players.onlinePlayer(source.guid) : null;
             if (speaker is null && (creature is null || creature.ai is null))
                 return;
             int text = step.dataint[0];
-            const group = step.datalong ? context.worldData.eventAi.textGroups.get(step.datalong, null) : null;
+            const group = step.datalong ? env.worldData.eventAi.textGroups.get(step.datalong, null) : null;
             if (step.datalong && group.length == 0)
                 return;
             if (group.length)

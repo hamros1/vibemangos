@@ -69,7 +69,7 @@ mixin template DbScriptState()
                     creature.setVirtualItem(slot, creature.templateEquipment[slot]);
             foreach (slot; 0 .. 3)
                 if (step.dataint[slot] >= 0)
-                    creature.setVirtualItem(slot, virtualItemOf(cast(uint) step.dataint[slot], context.worldData.items, context.clientData));
+                    creature.setVirtualItem(slot, virtualItemOf(cast(uint) step.dataint[slot], env.worldData.items, env.clientData));
             break;
         case ScriptCommand.modifyUnitFlags:
         {
@@ -179,10 +179,10 @@ mixin template DbScriptState()
                         || creature.petOwner)
                     return;
                 if (creature.instanceId)
-                    return context.respawnInCopy(map, &creature.spawn, creature);
+                    return spawnBook.respawnInCopy(map, &creature.spawn, creature);
                 if (map.findObject(creature.guid) is creature)
                     map.corpseExpired(creature);
-                context.respawnSpawnNow(creature.spawn.guid);
+                spawnBook.respawnSpawnNow(creature.spawn.guid);
                 return;
             default: // interruptSpell
                 if (creature !is null && creature.ai !is null)
@@ -210,7 +210,7 @@ mixin template DbScriptState()
             const faction = step.datalong ? step.datalong : creature.template_.faction;
             void apply()
             {
-                creature.factionTemplate = context.clientData.factionTemplates.lookup(faction);
+                creature.factionTemplate = env.clientData.factionTemplates.lookup(faction);
                 creature.values.setFactionTemplate(faction);
                 map.flushCreature(creature);
             }
@@ -254,8 +254,8 @@ mixin template DbScriptState()
             uint display = step.datalong;
             if (display && !(step.dataFlags & ScriptFlag.commandAdditional))
             {
-                const t = step.datalong in context.worldData.creatureTemplates;
-                display = t is null ? 0 : chooseDisplay(*t, context.spawnRandom);
+                const t = step.datalong in env.worldData.creatureTemplates;
+                display = t is null ? 0 : chooseDisplay(*t, env.random);
                 if (display == 0)
                     return;
             }
@@ -302,11 +302,11 @@ mixin template DbScriptState()
             const state = OutdoorWorldState(map.id, cast(uint) step.dataint[0], step.dataint[1]);
             if (planned !is null)
                 planned.worldStates ~= state;
-            else if (map.instanceId || !context.config.cluster.enabled)
+            else if (map.instanceId || !env.settings.cluster.enabled)
                 map.scriptedWorldStates[state.id] = state.value;
-            else if (context.canWrite())
+            else if (env.canWrite())
             {
-                context.database.saveOutdoorWorldState(context.config.realmId, state);
+                env.worldDatabase.saveOutdoorWorldState(env.settings.realmId, state);
                 context.conditions.outdoorWorldStates[map.id][state.id] = state.value;
             }
             return;

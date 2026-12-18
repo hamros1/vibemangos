@@ -321,7 +321,7 @@ final class Battlefield
             {
                 const progress = me.state.progress(me.secondsInWorld());
                 env.worldDatabase.saveProgress(progress);
-                context.settleWrites(); // recovery must be able to find the character on this map
+                env.settleWrites(); // recovery must be able to find the character on this map
             }
             copy.arrived(me.state, sideOf(battleground_.team)); // its world states went with the map's packets
             static if (isWotlk) // patch 3.3.2: "All healing abilities ... decreased in effectiveness by 10%"
@@ -605,7 +605,7 @@ final class Battlefield
         }
         if (reward.honor)
             me.honor.save();
-        if (!context.settleWrites())
+        if (!env.settleWrites())
             return false;
         try
         {

@@ -27,6 +27,10 @@ final class Battlegroup : GroupDirectory, BattlegroundResults
 {
     private WorldContext[uint] realms;
     Groups raids;
+    import dmangos.world.core.worldenvironment : WorldEnvironment;
+    private WorldEnvironment env; /// what it runs on: data, settings, time, database
+    import dmangos.world.core.map : MapDirectory;
+    private MapDirectory mapDir; /// the maps
     WorldContext context;
     BattlegroundQueue queue;
 
@@ -35,12 +39,14 @@ final class Battlegroup : GroupDirectory, BattlegroundResults
         import std.exception : enforce;
         const id = realm.config.realmId;
         enforce(id > 0 && id <= ushort.max && id !in realms, "battlegroup requires distinct 16-bit realm IDs");
-        enforce(context is null || context.config.battlegroup == realm.config.battlegroup,
+        enforce(context is null || env.settings.battlegroup == realm.config.battlegroup,
             "different battlegroups cannot share a queue");
         realms[id] = realm;
         if (context is null)
         {
             context = realm;
+            this.env = realm;
+            this.mapDir = realm;
             raids = new Groups(cast(WorldDatabase) null, this, battlegroupInstance);
             queue = realm.newBattlegroundQueue();
             auto allocate = queue.newInstanceId;
@@ -69,7 +75,7 @@ final class Battlegroup : GroupDirectory, BattlegroundResults
     {
         if (!previousNode)
             return;
-        const slot = previousNode == context.config.battlegroupStandbyNode ? ubyte(2) : ubyte(1);
+        const slot = previousNode == env.settings.battlegroupStandbyNode ? ubyte(2) : ubyte(1);
         foreach (id, realm; realms)
             queue.nodeLost(id, realm.config.battlegroupNodeAt(slot));
     }
@@ -112,7 +118,7 @@ final class Battlegroup : GroupDirectory, BattlegroundResults
     {
         auto first = local(a), second = local(b);
         if (first is null || second is null || first.instanceId != second.instanceId) return false;
-        auto map = context.existingMap(first.state.mapId, first.instanceId);
+        auto map = mapDir.existingMap(first.state.mapId, first.instanceId);
         return map !is null && map.seeEachOther(a, b);
     }
 

@@ -393,24 +393,24 @@ void periodicLog(ref Caster caster, ulong target, const Aura aura, size_t i, uin
 }
 
 /// The target's node resolves a player's damage tick when the caster is no longer on this map.
-package(dmangos.world) void remotePeriodicCreatureTick(MapWorld context, UnitRef victim,
+package(dmangos.world) void remotePeriodicCreatureTick(MapWorld world, UnitRef victim,
     Aura aura, size_t i)
 {
     import std.algorithm.comparison : max;
     import dmangos.scripting.api : AuraTicked, EntityRef, SpellContext;
     import dmangos.protocol.opcodes : Opcode;
 
-    if (!context.canWrite())
+    if (!world.canWrite())
         return;
     if (aura.type(i) == AuraType.periodicManaLeech)
-        return remoteManaLeechTick(context, victim, aura, i);
+        return remoteManaLeechTick(world, victim, aura, i);
     int amount = aura.amount[i];
     if (aura.period[i] > 0 && aura.maxDuration > 0)
-        if (auto handle = context.spellScript(aura.spell.id))
+        if (auto handle = world.spellScript(aura.spell.id))
         {
             // AuraTicked's amount calculation (Curse of Agony) needs only the tick and original caster ID.
             SpellContext tick;
-            context.scripts.raise(handle, tick, AuraTicked(EntityRef(aura.caster), EntityRef(victim.combatGuid),
+            world.scripts.raise(handle, tick, AuraTicked(EntityRef(aura.caster), EntityRef(victim.combatGuid),
                 cast(ubyte) i, (aura.maxDuration - aura.duration) / aura.period[i], aura.maxDuration / aura.period[i],
                 amount));
             if (tick.amountChanged)
@@ -420,19 +420,19 @@ package(dmangos.world) void remotePeriodicCreatureTick(MapWorld context, UnitRef
     const damage = creaturePeriodicDamage(victim, aura.spell, aura.casterLevel, cast(uint) max(0, amount),
         max(0, victim.resistance(school) + aura.periodicResistanceMod));
     if (aura.type(i) == AuraType.periodicLeech)
-        return remoteLeechTick(context, victim, aura, i, damage);
+        return remoteLeechTick(world, victim, aura, i, damage);
     victim.map.sendToObservers(victim.combatGuid, periodicAuraLog(victim.combatGuid, aura, i, damage, school));
-    context.remoteSpells.dealRemotePeriodicDamage(victim, aura, damage, i);
+    world.remoteSpells.dealRemotePeriodicDamage(victim, aura, damage, i);
 }
 
-package(dmangos.world) void remoteLeechTick(MapWorld context, UnitRef victim, Aura aura,
+package(dmangos.world) void remoteLeechTick(MapWorld world, UnitRef victim, Aura aura,
     size_t i, uint damage)
 {
     import std.algorithm.comparison : min;
     import dmangos.protocol.opcodes : Opcode;
     import dmangos.protocol.spell : nonMeleeDamageLog;
 
-    if (!victim.alive || !context.canWrite() || !channelAuraActive(victim, aura))
+    if (!victim.alive || !world.canWrite() || !channelAuraActive(victim, aura))
         return;
     const school = aura.spell.casting.school;
     const absorbed = victim.absorb(school, damage);
@@ -442,10 +442,10 @@ package(dmangos.world) void remoteLeechTick(MapWorld context, UnitRef victim, Au
         victim.session.auras.tellAround(victim.combatGuid, log);
     else
         victim.map.sendToObservers(victim.combatGuid, log);
-    context.remoteSpells.dealRemotePeriodicDamage(victim, aura, damage, i, min(damage, victim.health));
+    world.remoteSpells.dealRemotePeriodicDamage(victim, aura, damage, i, min(damage, victim.health));
 }
 
-package(dmangos.world) void remoteManaLeechTick(MapWorld context, UnitRef victim, Aura aura,
+package(dmangos.world) void remoteManaLeechTick(MapWorld world, UnitRef victim, Aura aura,
     size_t i)
 {
     import std.algorithm.comparison : min;
@@ -457,15 +457,15 @@ package(dmangos.world) void remoteManaLeechTick(MapWorld context, UnitRef victim
     import dmangos.protocol.updatefields : UNIT_FIELD_HEALTH;
 
     const kind = aura.misc(i);
-    if (!context.canWrite() || !channelAuraActive(victim, aura) || aura.amount[i] <= 0
+    if (!world.canWrite() || !channelAuraActive(victim, aura) || aura.amount[i] <= 0
         || kind < 0 || kind > Power.happiness)
         return;
-    if (auto caster = context.onlinePlayer(aura.caster))
+    if (auto caster = world.onlinePlayer(aura.caster))
     {
         if (caster.state is null || !caster.state.alive)
             return;
     }
-    else if (!context.remoteKillRecipient(aura.caster, victim.map).node)
+    else if (!world.remoteKillRecipient(aura.caster, victim.map).node)
         return;
     if (auto copy = cast(Replica) victim.map.findObject(aura.caster))
         if (!copy.fieldsOf.health)
@@ -487,7 +487,7 @@ package(dmangos.world) void remoteManaLeechTick(MapWorld context, UnitRef victim
         if (victim.creature.ai !is null && drained && factor > 0)
             victim.creature.ai.addRemoteThreat(aura.caster, drained * factor * 0.5f);
     }
-    context.remoteSpells.reportPeriodicResult(victim, aura, i, 0, drained);
+    world.remoteSpells.reportPeriodicResult(victim, aura, i, 0, drained);
 }
 
 /// A channel's caster must still be channeling it at this target.

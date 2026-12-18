@@ -22,7 +22,6 @@ public import dmangos.cluster.protocol : GroupOp; // a cluster message's field
 
 import dmangos.cluster.protocol : DungeonFinderOrder, DungeonOrder, GroupCommand;
 import dmangos.cluster.services : Call, Service, ServiceKind;
-import dmangos.world.core.context : WorldContext;
 import dmangos.world.character : PlayerDirectory;
 import dmangos.world.social.group;
 import dmangos.world.core.map : packetBody;
@@ -55,8 +54,10 @@ struct LootTurnReply
 @Service(ServiceKind.lootTurns)
 struct LootTurnHost
 {
+    import dmangos.world.core.worldenvironment : WorldEnvironment;
+
     Groups groups;
-    WorldContext context;
+    WorldEnvironment env; /// null: nothing is saved
 
     @Call LootTurnReply take(const ref LootTurnRequest request)
     {
@@ -66,22 +67,22 @@ struct LootTurnHost
         auto group = groups.of(request.recipient);
         if (group is null || group.id != request.group)
             return LootTurnReply.init;
-        if (context is null || !context.config.cluster.enabled || !group.persistentLootTurns)
+        if (env is null || !env.settings.cluster.enabled || !group.persistentLootTurns)
             return LootTurnReply(group.takeLootTurn(request.eligible));
-        const now = context.unixTime, age = now - request.issuedAt;
-        if (!context.canWrite() || !request.node || !request.token || age < -5 || age > 60)
+        const now = env.unixTime, age = now - request.issuedAt;
+        if (!env.canWrite() || !request.node || !request.token || age < -5 || age > 60)
             return LootTurnReply.init;
         const previous = group.nextLooter;
         try
         {
-            const recorded = context.database.loadGroupLootRotation(request.group, request.node, request.token);
+            const recorded = env.worldDatabase.loadGroupLootRotation(request.group, request.node, request.token);
             if (recorded.assigned)
                 return LootTurnReply(recorded.assigned);
             const order = group.lootTurnOrder(recorded.order);
             group.nextLooter = recorded.nextLooter;
             const chosen = group.takeLootTurn(request.eligible, order);
             const turn = GroupLootRotation(group.nextLooter, chosen, order);
-            if (chosen && context.database.recordGroupLootRotation(request.group, request.node, request.token, turn, now))
+            if (chosen && env.worldDatabase.recordGroupLootRotation(request.group, request.node, request.token, turn, now))
                 return LootTurnReply(chosen);
         }
         catch (Exception error)

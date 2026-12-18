@@ -103,13 +103,28 @@ final class EventCalendar
     import dmangos.world.core.worldenvironment : WorldEnvironment;
     private WorldEnvironment env; /// what it runs on (docs/ARCHITECTURE.md, "Dependencies")
 
+    import dmangos.world.core.idsource : IdSource;
+    private IdSource ids; /// new ids
+    import dmangos.world.core.spawnbook : SpawnBook;
+    private SpawnBook spawnBook; /// the spawns, their makers and respawns
     private WorldContext context;
+    import dmangos.world.cluster.creatureloans : CreatureLoans;
+    import dmangos.world.creatures.deaths : DeadCreatures;
+    import dmangos.world.events.scourge : InvasionFollower;
+    private CreatureLoans loans; /// the creatures lent across a border
+    private DeadCreatures deadCreatures; /// the dead creatures
+    private InvasionFollower invasionHere; /// the Scourge invasion
 
 
-    this(WorldContext world)
+    this(WorldContext world, CreatureLoans loans, DeadCreatures deadCreatures, InvasionFollower invasionHere)
     {
         this.env = world;
         this.context = world;
+        this.loans = loans;
+        this.deadCreatures = deadCreatures;
+        this.invasionHere = invasionHere;
+        this.ids = world;
+        this.spawnBook = world;
     }
 
     /// The game events, and which are active (`dmangos.world.events.gameevents`).
@@ -134,9 +149,9 @@ final class EventCalendar
     {
         if (context.worldPvp.followsCreature(guid))
             return context.worldPvp.creatureUp(guid);
-        if (context.invasionHere.invasionLayout !is null)
-            if (const site = guid in context.invasionHere.invasionLayout.creatures)
-                if (!site.present(context.invasionHere.invasion)) return false;
+        if (invasionHere.invasionLayout !is null)
+            if (const site = guid in invasionHere.invasionLayout.creatures)
+                if (!site.present(invasionHere.invasion)) return false;
         if (const e = guid in env.worldData.creatureGameEvents)
             return gameEvents.spawnIn(*e);
         return true;
@@ -148,9 +163,9 @@ final class EventCalendar
     {
         import dmangos.world.events.wareffort : isSupplyPile;
 
-        if (context.invasionHere.invasionLayout !is null)
-            if (const site = guid in context.invasionHere.invasionLayout.objects)
-                if (!site.present(context.invasionHere.invasion)) return false;
+        if (invasionHere.invasionLayout !is null)
+            if (const site = guid in invasionHere.invasionLayout.objects)
+                if (!site.present(invasionHere.invasion)) return false;
         if (isSupplyPile(guid))
             return context.warEffortHere.warEffort.pileUp(guid);
         if (context.worldPvp.follows(guid))
@@ -162,8 +177,8 @@ final class EventCalendar
 
     package(dmangos.world) bool eventActivatesObject(uint guid)
     {
-        return context.worldPvp.follows(guid) || (context.invasionHere.invasionLayout !is null && guid in context.invasionHere.invasionLayout.objects
-            && context.invasionHere.invasionLayout.objects[guid].present(context.invasionHere.invasion));
+        return context.worldPvp.follows(guid) || (invasionHere.invasionLayout !is null && guid in invasionHere.invasionLayout.objects
+            && invasionHere.invasionLayout.objects[guid].present(invasionHere.invasion));
     }
 
     /// The events made active and inactive by the clock; their spawns come and go in the loaded cells.
@@ -259,12 +274,12 @@ final class EventCalendar
             m.forEachObject((MapObject o) {
                 if (auto c = cast(Creature) o)
                 {
-                    if (!creatureInEvents(c.spawnId) || (context.invasionHere.invasionLayout !is null && c.summon.type != TempSpawnType.none
-                        && !context.invasionHere.invasionLayout.actorPresent(c.template_.entry, c.spawn, context.invasionHere.invasion)))
+                    if (!creatureInEvents(c.spawnId) || (invasionHere.invasionLayout !is null && c.summon.type != TempSpawnType.none
+                        && !invasionHere.invasionLayout.actorPresent(c.template_.entry, c.spawn, invasionHere.invasion)))
                         gone ~= c.guid;
                     else if (c.spawnId in env.worldData.eventCreatures && !c.petOwner && c.summon.type == TempSpawnType.none
                             && c.alive && (c.ai is null || !c.ai.inCombat) && context.eventShapeOf(c.spawnId) != c.eventShape)
-                        if (const spawn = context.creatureSpawnOf(c.spawnId))
+                        if (const spawn = spawnBook.creatureSpawnOf(c.spawnId))
                         {
                             gone ~= c.guid;
                             remade ~= spawn;
@@ -272,14 +287,14 @@ final class EventCalendar
                 }
                 else if (auto go = cast(GameObject) o)
                     if ((eventObject(go.spawn.guid) && !gameObjectInEvents(go.spawn.guid)) ||
-                        (context.invasionHere.invasionLayout !is null && go.template_.entry == summonerShield &&
-                         !context.invasionHere.invasionLayout.actorPresent(cultistEngineer, go.spawn, context.invasionHere.invasion)))
+                        (invasionHere.invasionLayout !is null && go.template_.entry == summonerShield &&
+                         !invasionHere.invasionLayout.actorPresent(cultistEngineer, go.spawn, invasionHere.invasion)))
                         gone ~= go.guid;
             });
             foreach (guid; gone)
                 m.removeObject(guid);
             foreach (spawn; remade)
-                if (auto c = context.creatureFactory.make(spawn))
+                if (auto c = spawnBook.creatureFactory.make(spawn))
                 {
                     c.instanceId = m.instanceId;
                     m.addObject(c);
@@ -295,11 +310,11 @@ final class EventCalendar
                             const spawn = &env.worldData.creatureSpawns[index];
                             if ((spawn.guid !in env.worldData.creatureGameEvents && !context.worldPvp.followsCreature(spawn.guid))
                                     || !creatureInEvents(spawn.guid)
-                                    || !context.dungeons.groupSpawnAllowed(m, 0, spawn.guid) || !context.spawner.upInPool(PoolMember.Kind.creature, spawn.guid))
+                                    || !context.dungeons.groupSpawnAllowed(m, 0, spawn.guid) || !spawnBook.spawner.upInPool(PoolMember.Kind.creature, spawn.guid))
                                 continue;
-                            if (context.deadCreatures.awaitingRespawn(spawn.guid) || context.loans.creatureOnLoan(spawn.guid))
+                            if (deadCreatures.awaitingRespawn(spawn.guid) || loans.creatureOnLoan(spawn.guid))
                                 continue;
-                            auto c = context.creatureFactory.make(spawn);
+                            auto c = spawnBook.creatureFactory.make(spawn);
                             if (c is null || c.guid in present)
                                 continue;
                             c.instanceId = m.instanceId;
@@ -313,9 +328,9 @@ final class EventCalendar
                             const spawn = &env.worldData.gameObjectSpawns[index];
                             if (!eventObject(spawn.guid) || !gameObjectInEvents(spawn.guid)
                                 || (spawn.respawnSeconds < 0 && !eventActivatesObject(spawn.guid))
-                                || !context.spawner.upInPool(PoolMember.Kind.gameObject, spawn.guid))
+                                || !spawnBook.spawner.upInPool(PoolMember.Kind.gameObject, spawn.guid))
                                 continue;
-                            auto go = context.objectFactory.make(*spawn);
+                            auto go = spawnBook.objectFactory.make(*spawn);
                             if (go.guid in present)
                                 continue;
                             go.instanceId = m.instanceId;

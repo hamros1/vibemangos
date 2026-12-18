@@ -27,16 +27,22 @@ final class ObjectScripts
     import dmangos.world.core.worldenvironment : WorldEnvironment;
     private WorldEnvironment env; /// what it runs on (docs/ARCHITECTURE.md, "Dependencies")
 
+    import dmangos.world.character : PlayerDirectory;
+    private PlayerDirectory players; /// the players, here and on other nodes
     private WorldContext context;
+    import dmangos.cluster.services : ServiceHost;
+    private ServiceHost services; /// the services this node hosts and calls
 
     /// Places a temporary object for a game object's script. The world supplies its summon service.
     GameObject delegate(Map, uint, Location, uint) summonObjectAt;
 
-    this(WorldContext world)
+    this(WorldContext world, ServiceHost services)
     {
         this.scripting = world;
         this.env = world;
         this.context = world;
+        this.services = services;
+        this.players = world;
     }
 
     /// A game object's use, for its script: the object's script hears of `player` using it; true if
@@ -319,7 +325,7 @@ final class ObjectScripts
 
         bool hostHasItem(EntityRef player, uint item)
         {
-            auto session = context.onlinePlayer(player.guid);
+            auto session = players.onlinePlayer(player.guid);
             return session !is null && session.state !is null && session.state.inventory.count(item, false) > 0;
         }
 
@@ -363,7 +369,7 @@ final class ObjectScripts
             import dmangos.world.events.wareffort : WarEffortGong, WarEffortGongReply;
 
             const who = player.guid;
-            context.services.call!(WarEffortHost.gong)(WarEffortGong(who), (WarEffortGongReply r) {
+            services.call!(WarEffortHost.gong)(WarEffortGong(who), (WarEffortGongReply r) {
                 if (r.warBegan)
                     info!"the war effort: player %s rang the Scarab Gong; the ten-hour war begins"(who & 0xFFFF_FFFF);
             });
@@ -427,7 +433,7 @@ final class ObjectScripts
                 return ActionResult.notHere;
             const zone = t.zoneAndArea(p.x, p.y, p.z)[0];
             const message = chatPacket(ChatType.CHAT_MSG_BG_SYSTEM_NEUTRAL, Language.LANG_UNIVERSAL, 0, said.text(false));
-            foreach (player; context.online.values) // those this node simulates (a zone across nodes: each node's own)
+            foreach (player; players.onlinePlayers) // those this node simulates (a zone across nodes: each node's own)
                 if (player.state !is null && player.state.mapId == map.id
                         && player.state.zone == zone)
                     player.deliver(message);
@@ -561,7 +567,7 @@ final class ObjectScripts
 
             if (auto creature = map.creatureAt(caster.guid))
                 return creature.ai.castFor(spell, target.guid, triggered ? Yes.triggered : No.triggered);
-            auto session = context.onlinePlayer(caster.guid);
+            auto session = players.onlinePlayer(caster.guid);
             if (session is null || session.state is null || session.currentMap !is map)
                 return ActionResult.notHere;
             const info = env.worldData.spells.spell(spell);

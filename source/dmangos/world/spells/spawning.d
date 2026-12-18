@@ -65,11 +65,11 @@ unittest
  */
 void summonWildObject(ref Caster caster, const(SpellInfo)* spell, size_t i, const ref SpellTargets targets)
 {
-    auto context = caster.lore;
+    auto lore = caster.lore;
     const entry = cast(uint) spell.miscValue[i];
-    if (entry !in context.worldData.gameObjectTemplates)
+    if (entry !in lore.worldData.gameObjectTemplates)
         return;
-    context.placeWildGameObject(caster.map, entry, wildSpellObjectDestination(caster, spell, targets),
+    lore.placeWildGameObject(caster.map, entry, wildSpellObjectDestination(caster, spell, targets),
         wildObjectDuration(caster, spell));
 }
 
@@ -171,10 +171,10 @@ Creature summonTotem(ref Caster caster, const(SpellInfo)* spell, size_t i,
     import dmangos.world.spells.modifiers : SpellModOp;
     import dmangos.protocol.updatefields;
 
-    auto context = caster.lore;
+    auto lore = caster.lore;
     auto map = caster.map;
     const entry = cast(uint) spell.miscValue[i];
-    if (entry !in context.worldData.creatureTemplates)
+    if (entry !in lore.worldData.creatureTemplates)
         return null;
     const me = caster.position;
     const angle = slot != uint.max ? PI / 4 - slot * PI / 2 : 0;
@@ -184,15 +184,15 @@ Creature summonTotem(ref Caster caster, const(SpellInfo)* spell, size_t i,
     if (ground > -100_000 && (ground - at.z) ^^ 2 < 25)
         at.z = ground;
     const level = caster.level;
-    const ms = caster.modDuration(spell, duration(*spell, context.clientData, level)); // (Improved Fire Totems)
-    auto totem = context.summonCreature(map, entry, at, ms > 0 ? TempSpawnType.timedOrDead : TempSpawnType.dead,
+    const ms = caster.modDuration(spell, duration(*spell, lore.clientData, level)); // (Improved Fire Totems)
+    auto totem = lore.summonCreature(map, entry, at, ms > 0 ? TempSpawnType.timedOrDead : TempSpawnType.dead,
         ms > 0 ? ms : 0, caster.guid);
     if (totem is null)
         return null;
     ref v = totem.values;
     const faction = caster.fields.factionTemplate;
     v.setFactionTemplate(faction);
-    totem.factionTemplate = context.clientData.factionTemplates.lookup(faction);
+    totem.factionTemplate = lore.clientData.factionTemplates.lookup(faction);
     v.setLevel(level);
     if (value > 0)
     {
@@ -208,11 +208,11 @@ Creature summonTotem(ref Caster caster, const(SpellInfo)* spell, size_t i,
     totem.ai.react = ReactState.passive; // it stands and casts; it does not fight
     totem.ai.scriptMelee(on: false);
     totem.ai.scriptCombatMovement(on: false);
-    if (const s = entry in context.worldData.pets.controlSpells)
-        if (const info = context.worldData.spells.spell((*s)[0]))
+    if (const s = entry in lore.worldData.pets.controlSpells)
+        if (const info = lore.worldData.spells.spell((*s)[0]))
         {
             totem.totemSpell = (*s)[0];
-            totem.totemActive = castTime(*info, context.clientData, level) > 0;
+            totem.totemActive = castTime(*info, lore.clientData, level) > 0;
             // (from 2.4.3 on the elemental's summon is read as a guardian's: `legacySummonEffect`)
             if (!totem.totemActive && !info.hasEffect(SpellEffect.summon) && !info.hasEffect(SpellEffect.summonGuardian))
             {
@@ -263,9 +263,9 @@ void totemsAct(ref Caster owner, Creature[] totems)
     import dmangos.world.combat.unit : UnitKind, UnitRef;
 
     auto map = owner.map;
-    auto context = owner.lore;
+    auto lore = owner.lore;
     const ownerGuid = owner.guid;
-    auto group = owner.kind == UnitKind.player ? context.groups.of(ownerGuid) : null;
+    auto group = owner.kind == UnitKind.player ? lore.groups.of(ownerGuid) : null;
     bool fightingOwnerOrGroup(ulong guid)
     {
         if (guid == ownerGuid)
@@ -282,10 +282,10 @@ void totemsAct(ref Caster owner, Creature[] totems)
     {
         if (!totem.alive || !totem.totemActive || totem.ai is null || totem.ai.castingNow)
             continue;
-        const info = context.worldData.spells.spell(totem.totemSpell);
+        const info = lore.worldData.spells.spell(totem.totemSpell);
         if (info is null)
             continue;
-        const reach = range(*info, context.clientData)[1];
+        const reach = range(*info, lore.clientData)[1];
         ulong nearest;
         float best = reach * reach;
         void consider(UnitRef u)

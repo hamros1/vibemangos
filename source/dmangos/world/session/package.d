@@ -91,7 +91,7 @@ final class WorldSession : NetSession, ReusesOutput, BoundedOutput
     /// See `BoundedOutput`: `max_pending_output_kb`.
     @property size_t outputLimit() const
     {
-        return size_t(context.config.maxPendingOutputKb) * 1024;
+        return size_t(env.settings.maxPendingOutputKb) * 1024;
     }
 
     // A player simulated on another node than its client's (docs/CLUSTER.md).
@@ -289,6 +289,8 @@ final class WorldSession : NetSession, ReusesOutput, BoundedOutput
 
     package(dmangos.world)
     {
+        import dmangos.world.character : PlayerDirectory;
+        PlayerDirectory players; /// the players, here and on other nodes
         WorldContext context;
         /// What the session runs on (docs/ARCHITECTURE.md, "Dependencies"): its character-screen handlers read the
         /// data, settings, time and database through it.
@@ -342,6 +344,7 @@ final class WorldSession : NetSession, ReusesOutput, BoundedOutput
     {
         this.ids = context;
         this.context = context;
+        this.players = context;
         this.env = context;
         this.remoteAddress = remoteAddress;
         serverSeed = littleEndianToNative!uint(secureRandom!4);
@@ -359,6 +362,7 @@ final class WorldSession : NetSession, ReusesOutput, BoundedOutput
 
         this.context = context;
         this.ids = context;
+        this.players = context;
         this.env = context;
         this.remoteAddress = "client on node " ~ home.to!string;
         this.account = account;
@@ -497,7 +501,7 @@ final class WorldSession : NetSession, ReusesOutput, BoundedOutput
 
         return env.canWrite() && context.cluster.sharesCells
             && context.cluster.ownsCell(saved.map, cellKeyAt(saved.position.x, saved.position.y))
-            && context.onlinePlayer(ids.playerGuid(saved.guid)) is null
+            && players.onlinePlayer(ids.playerGuid(saved.guid)) is null
             && context.battlegrounds.mapReady(saved.map);
     }
 
@@ -888,13 +892,13 @@ package(dmangos.world):
                 }
             return;
         }
-        if (const other = context.onlinePlayer(request.guid))
+        if (const other = players.onlinePlayer(request.guid))
         {
             const c = other.state;
             return send(ServerNameQueryResponse(request.guid, c.data.name, "", c.data.race, c.data.gender,
                 c.data.classId));
         }
-        if (const remote = context.remotePlayer(request.guid))
+        if (const remote = players.remotePlayer(request.guid))
         {
             const c = remote.entry;
             return send(ServerNameQueryResponse(request.guid, c.name, "", c.race, c.gender, c.classId));

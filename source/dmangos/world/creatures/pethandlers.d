@@ -1894,7 +1894,7 @@ final class Pets
         }
         else
             env.worldDatabase.savePlayerSummons(me.state.lowGuid, state);
-        if (immediate && !context.settleWrites())
+        if (immediate && !env.settleWrites())
         {
             summonCheckpointExists = true;
             return false;
@@ -1915,7 +1915,7 @@ final class Pets
             env.worldDatabase.savePlayerSummons(me.state.lowGuid, null);
             if (me.connection.gatewayHome.node && me.state.alive && me.auras.encounterAuraRecoveryState().length)
                 checkpointSummons();
-            context.settleWrites();
+            env.settleWrites();
             return;
         }
         try

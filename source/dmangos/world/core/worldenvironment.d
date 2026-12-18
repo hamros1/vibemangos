@@ -20,16 +20,17 @@ import dmangos.world.spells : SpellInfo;
 interface WorldEnvironment
 {
     /// The client's data (the DBC files).
-    const(ClientData) clientData();
+    const(ClientData) clientData() const;
 
     /// The world database's content, as loaded.
     WorldData worldData();
+    const(WorldData) worldData() const; /// ditto
 
     /// The configuration.
-    ref const(WorldConfig) settings();
+    ref const(WorldConfig) settings() const;
 
     /// The time now (a test's own clock when it sets one).
-    MonoTime now();
+    MonoTime now() const;
 
     /// The time now, in Unix seconds.
     long unixTime();
@@ -42,6 +43,9 @@ interface WorldEnvironment
 
     /// Whether this node may write now (its lease holds: docs/CLUSTER.md).
     bool canWrite();
+
+    /// Waits for this node's writes to reach its database; false if one was refused or they do not get through soon.
+    bool settleWrites();
 
     /// A spell of the world's data, or null.
     const(SpellInfo)* spellInfo(uint id);

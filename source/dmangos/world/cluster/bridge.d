@@ -28,6 +28,7 @@ import dmangos.cluster.services : ServiceHost;
 import dmangos.world.character : PlayerDirectory;
 import dmangos.world.cluster.hooks : ClusterHooks;
 import dmangos.world.core.map : MapDirectory;
+import dmangos.world.core.idsource : IdSource;
 import dmangos.world.core.worldenvironment : WorldEnvironment;
 import dmangos.world.instances.dungeons : Dungeons;
 import dmangos.world.social.grouprelay : GroupRelay;
@@ -46,6 +47,7 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
     private WorldEnvironment env;
     private MapDirectory maps;
     private PlayerDirectory players;
+    private IdSource ids;
     private ClusterHooks cluster;
     private Groups groups;
     private GroupRelay groupRelay;
@@ -104,10 +106,11 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
         env = context;
         maps = context;
         players = context;
+        ids = context;
         cluster = context.cluster;
         cluster.lookingForGroupListedElsewhere = &sendLookingForGroupListed;
         cluster.status = &statusLines;
-        clock = () => context.clock(); // (read each time: a test sets the world's clock later)
+        clock = () => env.now(); // (read each time: a test sets the world's clock later)
         groups = context.groups;
         groupRelay = context.groupRelay;
         remoteSpells = context.remoteSpells;
@@ -1059,7 +1062,7 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
         import dmangos.world.social : FriendInfo, FriendStatus;
 
         const info = FriendInfo(cast(FriendStatus) m.status, m.area, m.level, m.classId);
-        foreach (session; context.onlinePlayers)
+        foreach (session; players.onlinePlayers)
             if (session.state !is null)
                 session.contacts.friendNews(m.guid, m.online, info);
     }
@@ -1164,7 +1167,7 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
         if (everywhere(m.op))
         {
             // For every player here.
-            foreach (here; context.onlinePlayers)
+            foreach (here; players.onlinePlayers)
                 if (here.state !is null)
                     here.asGmTarget.gmTargeted(m, sink, (GmRemote back) {});
             return;
@@ -1206,7 +1209,7 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
         deliverWhisper(target, WhisperFrom(m.from, m.fromRace, m.fromStaff, m.fromChatTag), m.text,
             env.settings.allowTwoSideInteractionChat,
             (ulong sender) => session !is null && session.chat.allowsWhispersFrom(sender),
-            (ubyte race) => cast(uint) context.clientData.teamForRace(race),
+            (ubyte race) => cast(uint) env.clientData.teamForRace(race),
             (Opcode op, const(ubyte)[] b) { node.sendTo(peer, DeliverTo(m.from, cast(ushort) op, cast(ubyte[]) b)); });
     }
 
@@ -1249,7 +1252,7 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
     {
         PresenceEntry[] changed;
         bool[ulong] here;
-        foreach (who; context.onlinePlayers)
+        foreach (who; players.onlinePlayers)
         {
             const entry = presenceOf(who);
             here[entry.guid] = true;
@@ -1402,7 +1405,7 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
                 // loads them. Until then (a database stall, a lapsed lease) the departure waits for the tick.
                 const departure = Departure(session.gatewayHome, session.gatewayCharacter, session.gatewayToken,
                     account, toCharacterScreen, node.messageTerm(), session.gatewayFenced);
-                if (!writable || !context.settleWrites() || !reportDeparture(departure))
+                if (!writable || !env.settleWrites() || !reportDeparture(departure))
                 {
                     departures[account] = departure;
                     info!"cluster: account %s left before its saves were written; its departure waits for them"(account);

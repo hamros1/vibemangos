@@ -472,13 +472,19 @@ final class WarEffortFollower
     import dmangos.world.core.worldenvironment : WorldEnvironment;
     private WorldEnvironment env; /// what it runs on (docs/ARCHITECTURE.md, "Dependencies")
 
+    import dmangos.world.character : PlayerDirectory;
+    private PlayerDirectory players; /// the players, here and on other nodes
     private WorldContext context;
+    import dmangos.cluster.services : ServiceHost;
+    private ServiceHost services; /// the services this node hosts and calls
 
 
-    this(WorldContext world)
+    this(WorldContext world, ServiceHost services)
     {
         this.env = world;
         this.context = world;
+        this.players = world;
+        this.services = services;
     }
 
     /// The war effort as this node last heard it from its service: the events, piles and capitals follow it.
@@ -537,9 +543,9 @@ final class WarEffortFollower
         host.clock = () => env.unixTime;
         host.save = (string text) {
             env.worldDatabase.saveWorldState(saveId, text);
-            context.services.checkpointNow(ServiceKind.warEffort);
+            services.checkpointNow(ServiceKind.warEffort);
         };
-        host.announce = (const ref WarEffort w) { context.services.announce!WarEffortHost(w); };
+        host.announce = (const ref WarEffort w) { services.announce!WarEffortHost(w); };
         return host;
     }
 
@@ -548,7 +554,7 @@ final class WarEffortFollower
     {
         import dmangos.world.events.wareffort : WarEffortQuery;
 
-        context.services.call!(WarEffortHost.current)(WarEffortQuery(env.node), (WarEffort w) { warEffortHeard(w); });
+        services.call!(WarEffortHost.current)(WarEffortQuery(env.node), (WarEffort w) { warEffortHeard(w); });
     }
 
     /**
@@ -577,7 +583,7 @@ final class WarEffortFollower
 
         // The capitals' counters and days.
         const time = env.unixTime;
-        foreach (player; context.online.values)
+        foreach (player; players.onlinePlayers)
         {
             if (player.state is null)
                 continue;
@@ -610,7 +616,7 @@ final class WarEffortFollower
         const q = env.worldData.quests.quest(quest);
         if (q is null || resource >= resourceCount)
             return;
-        context.services.call!(WarEffortHost.contribute)(WarEffortContribution(cast(AqResource) resource, q.reqItemCount[0]));
+        services.call!(WarEffortHost.contribute)(WarEffortContribution(cast(AqResource) resource, q.reqItemCount[0]));
     }
 
     /// The war effort: a Colossus of Silithus fell (`Colossus`).
@@ -619,7 +625,7 @@ final class WarEffortFollower
         import dmangos.world.events.wareffort : Colossus, WarEffortColossus;
 
         if (colossus <= Colossus.max)
-            context.services.call!(WarEffortHost.colossusDied)(WarEffortColossus(cast(Colossus) colossus));
+            services.call!(WarEffortHost.colossusDied)(WarEffortColossus(cast(Colossus) colossus));
     }
 }
 

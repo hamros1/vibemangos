@@ -18,7 +18,7 @@ mixin template DbScriptPlayers()
 
         foreach (guid; stepObjects)
         {
-            if (!guid || highGuidOf(guid) != HighGuid.player || context.onlinePlayer(guid) !is null)
+            if (!guid || highGuidOf(guid) != HighGuid.player || players.onlinePlayer(guid) !is null)
                 continue;
             foreach (o; [target, source])
                 if (o.guid == guid && o.mirror !is null)
@@ -35,18 +35,18 @@ mixin template DbScriptPlayers()
     private void creditRemoteScriptPlayer(Map map, ulong player, ScriptQuestCredit.Kind kind, uint id,
         ulong rewarder, OutdoorScriptStep* planned)
     {
-        if (context.cluster.scriptQuestCreditElsewhere is null)
+        if (cluster.scriptQuestCreditElsewhere is null)
             return;
-        const credit = ScriptQuestCredit(player, kind, id, rewarder, context.config.cluster.nodeId, context.nextGameplaySequence());
+        const credit = ScriptQuestCredit(player, kind, id, rewarder, env.settings.cluster.nodeId, ids.nextGameplaySequence());
         if (planned !is null)
             planned.credits ~= credit;
-        else if (!context.database.enqueueScriptQuestCredit(context.config.realmId, credit))
+        else if (!env.worldDatabase.enqueueScriptQuestCredit(env.settings.realmId, credit))
             return;
         // The owner's poll also finds the row if the player moves or either worker loses its link.
         const node = context.remoteKillRecipient(player, map).node;
-        if (!node || node == context.config.cluster.nodeId)
+        if (!node || node == env.settings.cluster.nodeId)
             return;
-        auto notifyOwner = () { context.cluster.scriptQuestCreditElsewhere(node, credit); };
+        auto notifyOwner = () { cluster.scriptQuestCreditElsewhere(node, credit); };
         if (planned !is null)
             planned.afterCommit ~= notifyOwner;
         else

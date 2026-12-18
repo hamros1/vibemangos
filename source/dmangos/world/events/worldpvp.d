@@ -1336,6 +1336,8 @@ final class WorldPvpFollower
     import dmangos.world.core.context : WorldContext;
 
     private WorldContext context;
+    import dmangos.cluster.services : ServiceHost;
+    private ServiceHost services; /// the services this node hosts and calls
     /// The state as this node last heard it.
     WorldPvp state;
     private bool heardOnce;
@@ -1349,10 +1351,11 @@ final class WorldPvpFollower
     private uint[uint] bannerSpawns;
     private bool halaaSpawnsChanged;
 
-    this(WorldContext context)
+    this(WorldContext context, ServiceHost services)
     {
         this.env = context;
         this.context = context;
+        this.services = services;
         static if (isTbc)
             foreach (ref spawn; env.worldData.gameObjectSpawns)
                 foreach (entry; twinSpireBanners)

@@ -356,6 +356,8 @@ final class Battleground
     ulong[ubyte] raidLeaderOf;
     bool[ulong] inTeamRaid; /// ditto
 
+    import dmangos.world.core.spawnbook : SpawnBook;
+    private SpawnBook spawnBook; /// the spawns, their makers and respawns
     package WorldContext context;
     private MapDirectory maps; /// the world context's roles (docs/ARCHITECTURE.md)
     private imported!"dmangos.world.core.idsource".IdSource ids; /// ditto
@@ -584,6 +586,7 @@ final class Battleground
         this.ids = context;
         this.players = context;
         this.context = context;
+        this.spawnBook = context;
         this.instance = instance;
         this.type = type;
         this.rules = rules is null ? new BattlegroundRules : rules;
@@ -654,7 +657,7 @@ final class Battleground
     /// The time since it was made, as the status packet says it.
     @property uint sinceMs() const
     {
-        return cast(uint)((paused ? pausedAt : context.clock()) - made).total!"msecs";
+        return cast(uint)((paused ? pausedAt : env.now()) - made).total!"msecs";
     }
 
     /// The copy's map id.
@@ -666,7 +669,7 @@ final class Battleground
     /// The template it was made from.
     @property const(BattlegroundTemplate)* template_() const
     {
-        return cast(ubyte) type in context.worldData.battlegroundTemplates;
+        return cast(ubyte) type in env.worldData.battlegroundTemplates;
     }
 
     /**
@@ -1646,7 +1649,7 @@ final class Battleground
 
     private ulong powerUpSlot(uint spawn) const
     {
-        const pool = context.worldData.pools is null ? 0 : context.worldData.pools.singleGameObjectPool(spawn);
+        const pool = env.worldData.pools is null ? 0 : env.worldData.pools.singleGameObjectPool(spawn);
         return pool ? cast(ulong) pool << 32 : spawn;
     }
 
@@ -1658,7 +1661,7 @@ final class Battleground
         const key = powerUpSlot(spawn);
         if (const slot = key in powerUps)
             return slot.readyAt == MonoTime.init && slot.spawn == spawn;
-        if (!fromCheckpoint && !context.spawner.upInPool(PoolMember.Kind.gameObject, spawn))
+        if (!fromCheckpoint && !spawnBook.spawner.upInPool(PoolMember.Kind.gameObject, spawn))
             return false;
         if (key >> 32)
         {
@@ -1706,7 +1709,7 @@ final class Battleground
             const pool = cast(uint)(key >> 32);
             const next = pool && env.worldData.pools !is null
                 ? env.worldData.pools.rollSingleGameObject(pool, slot.spawn, map.random) : slot.spawn;
-            const candidate = context.gameObjectSpawnOf(next);
+            const candidate = spawnBook.gameObjectSpawnOf(next);
             if (candidate !is null && candidate.map == mapId && candidate.battlegroundPowerUp)
                 slot.spawn = next;
             slot.readyAt = MonoTime.init;
@@ -1720,12 +1723,12 @@ final class Battleground
         import dmangos.grid : cellKeyAt;
         import dmangos.world.objects : HighGuid, makeGuid;
 
-        const spawn = context.gameObjectSpawnOf(guid);
+        const spawn = spawnBook.gameObjectSpawnOf(guid);
         if (spawn is null || !map.cellLoaded(cellKeyAt(spawn.x, spawn.y)) || !context.calendar.gameObjectInEvents(guid)
             || !spawnAllowed(guid in env.worldData.gameObjectBattleEvents)
             || map.gameObjectAt(makeGuid(HighGuid.gameObject, spawn.entry, guid)) !is null)
             return;
-        auto go = context.objectFactory.make(*spawn);
+        auto go = spawnBook.objectFactory.make(*spawn);
         go.instanceId = instance;
         map.addObject(go);
     }

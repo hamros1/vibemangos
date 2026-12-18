@@ -426,7 +426,7 @@ final class Character : OnlinePlayer, Looter, BattlegroundParticipant, Achieveme
         this.invasionHere = context.invasionHere;
         taxi = new Taxi(this, context, &context.npcFor);
         taxi.landed = (uint node) { quests.flightEnded(node); };
-        rituals = new Rituals(this, context, env, fleet, groupRelay, groups, ids, players);
+        rituals = new Rituals(this, env, fleet, groupRelay, groups, ids, players);
         pvp = new PvP(this, context, groups);
         mounting = new Mounting(this, context);
         crowdControl = new CrowdControl(this, context);

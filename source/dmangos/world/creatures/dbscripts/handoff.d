@@ -15,7 +15,7 @@ mixin template DbScriptHandoff()
         import dmangos.world.cluster.migration : Migrant, MigrantKind;
 
         Migrant[] runs;
-        const now = context.fleet.transportNow();
+        const now = fleet.transportNow();
         foreach (run; scriptRuns)
         {
             if (run.mapId != map.id || run.instanceId || run.home == noCell || run.next >= run.steps.length)
@@ -49,11 +49,11 @@ mixin template DbScriptHandoff()
         auto r = ByteReader(migrant.state);
         const type = cast(DbScriptType) r.read!ubyte;
         const next = r.read!uint, elapsed = r.read!uint;
-        const transit = max(0, cast(int)(context.fleet.transportNow() - r.read!uint));
+        const transit = max(0, cast(int)(fleet.transportNow() - r.read!uint));
         const source = r.read!ulong, target = r.read!ulong, anchor = r.read!ulong;
         if (type > DbScriptType.max || (anchor != source && anchor != target))
             return;
-        const steps = context.worldData.dbScripts.steps(type, migrant.spawn);
+        const steps = env.worldData.dbScripts.steps(type, migrant.spawn);
         if (next >= steps.length)
             return;
         auto run = new ScriptRun(type, migrant.spawn, mapId, 0, source, target, steps);
@@ -75,7 +75,7 @@ mixin template DbScriptHandoff()
         const countAt = w.length;
         w.put(0u);
         uint count;
-        const now = context.unixTime;
+        const now = env.unixTime;
         foreach (run; scriptRuns)
         {
             if (run.mapId != mapId || run.instanceId == 0 || (onlyInstance && run.instanceId != onlyInstance)
@@ -121,7 +121,7 @@ mixin template DbScriptHandoff()
             auto copy = context.dungeons.instanceMap(instance);
             if (copy is null || copy.id != mapId || type > DbScriptType.max)
                 continue;
-            const steps = context.worldData.dbScripts.steps(type, id);
+            const steps = env.worldData.dbScripts.steps(type, id);
             if (next >= steps.length)
                 continue;
             auto run = new ScriptRun(type, id, mapId, instance, source, target, steps);
@@ -129,7 +129,7 @@ mixin template DbScriptHandoff()
             run.elapsed = elapsed;
             run.waitForSource = waitForSource;
             run.waitForTarget = waitForTarget;
-            run.waitForPlayersUntil = cold && (waitForSource || waitForTarget) ? context.unixTime + 10 : waitUntil;
+            run.waitForPlayersUntil = cold && (waitForSource || waitForTarget) ? env.unixTime + 10 : waitUntil;
             scriptRuns ~= run;
         }
     }
@@ -153,7 +153,7 @@ mixin template DbScriptHandoff()
 
     package(dmangos.world) void restoreDungeonObjectDeadlines(uint mapId, ref ByteReader r)
     {
-        const now = context.unixTime;
+        const now = env.unixTime;
         foreach (_; 0 .. r.read!uint)
         {
             const instance = r.read!uint;

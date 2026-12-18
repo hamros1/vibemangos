@@ -250,13 +250,19 @@ final class InvasionFollower
 
     import dmangos.world.events.scourgelayout : InvasionLayout;
 
+    import dmangos.world.character : PlayerDirectory;
+    private PlayerDirectory players; /// the players, here and on other nodes
     private WorldContext context;
+    import dmangos.cluster.services : ServiceHost;
+    private ServiceHost services; /// the services this node hosts and calls
 
 
-    this(WorldContext world)
+    this(WorldContext world, ServiceHost services)
     {
         this.env = world;
         this.context = world;
+        this.players = world;
+        this.services = services;
     }
 
     InvasionLayout invasionLayout;
@@ -275,14 +281,14 @@ final class InvasionFollower
         host.clock = () => env.unixTime;
         host.random.seed(uniform!uint(env.random));
         host.save = (string text) { env.worldDatabase.saveWorldState(invasionSaveId, text); };
-        host.announce = (const ref InvasionState s) { context.services.announce!InvasionHost(s); };
+        host.announce = (const ref InvasionState s) { services.announce!InvasionHost(s); };
         return host;
     }
 
     void askInvasion()
     {
         import dmangos.world.events.scourge : InvasionQuery;
-        context.services.call!(InvasionHost.current)(InvasionQuery(env.node), (InvasionState s) { invasionHeard(s); });
+        services.call!(InvasionHost.current)(InvasionQuery(env.node), (InvasionState s) { invasionHeard(s); });
     }
 
     void invasionHeard(const ref InvasionState state)
@@ -307,7 +313,7 @@ final class InvasionFollower
         const previous = before.worldStates();
         foreach (i, field; state.worldStates())
             if (field[1] != previous[i][1])
-                foreach (player; context.online.values)
+                foreach (player; players.onlinePlayers)
                     if (player.state !is null)
                         player.deliver(updateWorldState(field[0], field[1]));
     }

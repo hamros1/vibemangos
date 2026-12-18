@@ -78,11 +78,14 @@ final class ChannelService : MemberDirectory
     /// The channels of each team.
     ChannelManagers channels;
 
+    import dmangos.world.character : PlayerDirectory;
+    import dmangos.world.cluster.hooks : ClusterHooks;
     import dmangos.world.cluster.servicecheckpoint : RealmServiceCheckpoint;
 
     private
     {
-        WorldContext context;
+        PlayerDirectory players;
+        ClusterHooks cluster;
         Member[ulong] members;    // players who gave a command, while in a channel
         RealmServiceCheckpoint durable;
     }
@@ -104,10 +107,12 @@ final class ChannelService : MemberDirectory
     }
 
     ///
-    this(WorldContext context, const ClientData client, ChannelSettings settings, const(ubyte)[] state = null)
+    this(WorldContext context, ClusterHooks cluster, const ClientData client, ChannelSettings settings,
+        const(ubyte)[] state = null)
     {
         this.env = context;
-        this.context = context;
+        this.cluster = cluster;
+        this.players = context;
         channels.alliance = new Channels(this, client, settings);
         channels.horde = settings.crossFaction ? channels.alliance : new Channels(this, client, settings);
         import core.time : Duration;
@@ -146,7 +151,7 @@ final class ChannelService : MemberDirectory
             channels.horde.restoreState(saved.horde);
         foreach (ref row; saved.members)
         {
-            auto member = new Member(context, row.guid, row.name, row.race, row.moderatesAll, row.node);
+            auto member = new Member(players, env, cluster, row.guid, row.name, row.race, row.moderatesAll, row.node);
             member.pvpRank_ = row.pvpRank;
             members[row.guid] = member;
         }
@@ -278,9 +283,9 @@ final class ChannelService : MemberDirectory
         {
             if (m.node != node)
                 continue;
-            if (context.onlinePlayer(m.guid) !is null)
+            if (players.onlinePlayer(m.guid) !is null)
                 m.node = env.node;
-            else if (auto moved = context.remotePlayer(m.guid))
+            else if (auto moved = players.remotePlayer(m.guid))
                 m.node = moved.node;
             else
                 gone ~= m;
@@ -305,22 +310,22 @@ final class ChannelService : MemberDirectory
     {
         if (auto known = guid in members)
             return *known;
-        if (auto local = context.onlinePlayer(guid))
+        if (auto local = players.onlinePlayer(guid))
         {
             const p = local.state;
-            return new Member(context, guid, p.data.name, p.data.race, false, env.node);
+            return new Member(players, env, cluster, guid, p.data.name, p.data.race, false, env.node);
         }
-        if (auto remote = context.remotePlayer(guid))
-            return new Member(context, guid, remote.entry.name, remote.entry.race, false, remote.node);
+        if (auto remote = players.remotePlayer(guid))
+            return new Member(players, env, cluster, guid, remote.entry.name, remote.entry.race, false, remote.node);
         return null;
     }
 
     /// ditto
     ChannelMember member(string name)
     {
-        if (auto local = context.onlinePlayer(name))
+        if (auto local = players.onlinePlayer(name))
             return member(local.state.guid);
-        if (auto remote = context.remotePlayer(name))
+        if (auto remote = players.remotePlayer(name))
             return member(remote.entry.guid);
         return null;
     }
@@ -333,7 +338,7 @@ private:
             known.update(c, via);
             return *known;
         }
-        auto m = new Member(context, c.guid, c.name, c.race, c.moderateAll, via);
+        auto m = new Member(players, env, cluster, c.guid, c.name, c.race, c.moderateAll, via);
         m.update(c, via);
         members[c.guid] = m;
         return m;
@@ -349,10 +354,16 @@ private:
 /// A player as a channel member: its messages go to its node, wherever that is now.
 private final class Member : ChannelMember
 {
+    import dmangos.world.character : PlayerDirectory;
+    import dmangos.world.cluster.hooks : ClusterHooks;
+    import dmangos.world.core.worldenvironment : WorldEnvironment;
+
     immutable ulong guid_;
     private
     {
-        WorldContext context;
+        PlayerDirectory players;
+        WorldEnvironment env;
+        ClusterHooks cluster;
         string name_;
         ubyte race_;
         bool moderatesAll_;
@@ -361,9 +372,12 @@ private final class Member : ChannelMember
         ushort node;              // where its last command came from
     }
 
-    this(WorldContext context, ulong guid, string name, ubyte race, bool moderatesAll, ushort node)
+    this(PlayerDirectory players, WorldEnvironment env, ClusterHooks cluster, ulong guid, string name, ubyte race,
+        bool moderatesAll, ushort node)
     {
-        this.context = context;
+        this.players = players;
+        this.env = env;
+        this.cluster = cluster;
         guid_ = guid;
         name_ = name;
         race_ = race;
@@ -394,14 +408,14 @@ private final class Member : ChannelMember
 
     void deliver(Opcode opcode, const(ubyte)[] body_)
     {
-        if (auto local = context.onlinePlayer(guid_))
+        if (auto local = players.onlinePlayer(guid_))
             return local.deliver(opcode, body_);
-        if (context.cluster.deliverRemote is null)
+        if (cluster.deliverRemote is null)
             return;
-        if (auto remote = context.remotePlayer(guid_))
+        if (auto remote = players.remotePlayer(guid_))
             node = remote.node; // presence follows it between nodes
-        if (node != context.nodeId)
-            context.cluster.deliverRemote(node, guid_, cast(ushort) opcode, body_);
+        if (node != env.node)
+            cluster.deliverRemote(node, guid_, cast(ushort) opcode, body_);
     }
 
     void deliver(const Packet packet) { deliver(packet.opcode, packet.body_); }
