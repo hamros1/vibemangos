@@ -395,7 +395,7 @@ risk.
 | creatures/senses.d:levelScaledCost | Mana cost / (1.117×spellLevel/level − 0.1327) | CalculatePowerCost | none found | M: magic constants |
 | creatures/casting.d:scriptFlee / panic | Flee only via EventAI: 10 s panic; no generic low-health flee | DoFlee | measured Classic Era (humanoids flee at ~15%; verify) | M |
 | map.d:playerNoticed | Creatures notice players within 50 yd (cap); relocation re-check 1 s | Unit::OnRelocated | none found | M: 50 yd effective aggro cap |
-| worlddata.d:PoolChooser.choosePool / reroll | Pool spawn picks; reroll compares non-cumulatively (biased) | PoolGroup::RollOne, UpdatePool | none found | M: rare-spawn rotation |
+| spawnchoice.d:PoolChooser.choosePool / reroll | Pool spawn picks; reroll compares non-cumulatively (biased) | PoolGroup::RollOne, UpdatePool | none found | M: rare-spawn rotation |
 | creatures/ai.d:this | NO_AGGRO_ON_SIGHT extra flag makes it defensive | CREATURE_EXTRA_FLAG_NO_AGGRO_ON_SIGHT | none found (DB data) | L |
 | creatures/ai.d:distract | Distract: OOC creature faces point for duration | MoveDistract | SpellEffect | L |
 | creature.d:chooseLevel | Uniform level in [min,max] | SelectLevel | CreatureDifficulty.MinLevel/MaxLevel (DB2) | L |
@@ -403,7 +403,7 @@ risk.
 | creatures/casting.d:summonBySpell | Wild summons capped at 5, 3 yd around caster | EffectSummon | SpellEffect | L |
 | creatures/casting.d:critterFleeAtAggro | NO_MELEE_FLEE creature flees 30 s then evades | ORDER_CRITTER_FLEE | none found | L |
 | eventai.d:update | EventAI timers every 500 ms; ranged-mode distance 20 yd | EVENT_UPDATE_TIME | none found | L |
-| worlddata.d:SpawnGroups.choose | Spawn group members/entries by chance | CMaNGOS spawn groups | none found | L |
+| spawnchoice.d:SpawnGroups.choose | Spawn group members/entries by chance | CMaNGOS spawn groups | none found | L |
 
 ### Honor (16)
 
