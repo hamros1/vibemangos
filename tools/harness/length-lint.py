@@ -94,7 +94,8 @@ def main():
     recorded = ratchet.read_counts(RECORD)
     write = ratchet.count_writer('# Functions over %d lines, and modules over %d ("(module)") (tools/harness/length-lint.py): '
                                  'module, name, length; only ever lowered.' % (LIMIT, MODULE_LIMIT))
-    bad = ratchet.settle(RECORD, recorded, now, (0,), write)
+    # (a function's length is its own, wherever it moved: the longest of a name; a file's length is the file's)
+    bad = ratchet.settle(RECORD, recorded, now, (0,), write, combine=max, own_file=lambda key: key.endswith(' (module)'))
     for key, (n,) in sorted(now.items()):
         if key not in recorded:
             if key.endswith(' (module)'):
