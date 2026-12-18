@@ -1,15 +1,18 @@
 #!/bin/sh
 # What every change goes through before it is pushed:
-#   1. the unit tests (every module but the mains, built with -unittest; fails on any compile error),
+#   1. the unit tests (every module but the mains, built with -unittest; fails on any compile error), of 1.12 and of the
+#      2.4.3 and 3.3.5a builds,
 #   2. release builds of the world server, the login server and the load generator,
 #   3. the spell audit and the real-data tests (the unit tests again, on the client data and world database),
-#   4. the cluster regression (tools/harness/regression.sh), unless --quick.
-# The release builds run while the tests run; the real-data run is split across processes.
+#   4. the cluster regression (tools/harness/regression.sh), the 2.4.3 and 3.3.5a logins and the 3.3.5a smoke tests
+#      (wrath-smoke.sh), unless --quick or --fast.
+# The release builds run while the tests run; the real-data run is split across processes. What each tier runs and
+# how long it takes: docs/DEVELOPING.md, "Test tiers".
 #
-#   tools/harness/check.sh            the whole gate (about 8 minutes on an idle 32-core machine)
-#   tools/harness/check.sh --quick    without the regression
+#   tools/harness/check.sh            the whole gate, once a merged wave of work
+#   tools/harness/check.sh --quick    without the regression, the logins and the smoke tests
 #   tools/harness/check.sh --fast [MODULE ...]
-#       the loop of one change (about a minute): every module compiled, the unit tests and real-data tests of the
+#       before each push: every module compiled for each version, the unit tests and real-data tests of the
 #       modules named (all of them if none: dmangos.world.tests.realscripts_raids, or a prefix such as dmangos.cluster.),
 #       and unoptimized servers in $BUILD/fastbin for a chaos case:
 #       WORLDSERVER=$BUILD/fastbin/worldserver AUTHSERVER=$BUILD/fastbin/authserver python3 tools/harness/chaos.py CASE
@@ -77,17 +80,23 @@ with_build_lock python3 "$REPO/tools/harness/api-lint.py" || { echo "FAIL: the s
 
 with_build_lock make -s -C thirdparty || { echo "FAIL: the native navigation library did not build"; exit 1; }
 
-stage "unit tests"
-rm -f "$U/test"
-: > "$U/build.log"
-if ! with_build_lock sh "$REPO/tools/harness/build.sh" units; then
-    cat "$U/obj"/*.log >> "$U/build.log"
-    grep -m 20 Error "$U/build.log"; echo "FAIL: the tests do not compile"; exit 1
-fi
-if ! with_build_lock dmd -unittest -main -of="$U/test" $(find "$U/obj" -name '*.o') thirdparty/build/libdmnav.a \
-        -L-lstdc++ >> "$U/build.log" 2>&1; then
-    grep -m 20 -i error "$U/build.log"; echo "FAIL: the tests do not link"; exit 1
-fi
+# The unit tests of each client version: 1.12's in $U/test, 2.4.3's and 3.3.5a's (-version=ClientTbc, ClientWotlk:
+# the tests their `static if` keeps, and the version branches of the rest) in $U/test-ClientTbc and -ClientWotlk.
+for version in Classic ClientTbc ClientWotlk; do
+    stage "unit tests: the $version build"
+    obj="$U/obj" test="$U/test"
+    [ $version = Classic ] || { obj="$U/obj-$version" test="$U/test-$version"; }
+    rm -f "$test"
+    : > "$U/build-$version.log"
+    if ! with_build_lock sh "$REPO/tools/harness/build.sh" units $version; then
+        cat "$obj"/*.log >> "$U/build-$version.log"
+        grep -m 20 Error "$U/build-$version.log"; echo "FAIL: the $version tests do not compile"; exit 1
+    fi
+    if ! with_build_lock dmd -unittest -main -of="$test" "$obj"/*.o thirdparty/build/libdmnav.a \
+            -L-lstdc++ >> "$U/build-$version.log" 2>&1; then
+        grep -m 20 -i error "$U/build-$version.log"; echo "FAIL: the $version tests do not link"; exit 1
+    fi
+done
 
 # The servers, while the tests run (fast: unoptimized ones, in $BUILD/fastbin).
 server_mode=full; [ $mode = fast ] && server_mode=fast
@@ -98,6 +107,22 @@ servers_pid=$!
 # 1 GB each; the longest module takes 11 s, and each process first loads the data).
 DMANGOS_TEST_MODULES="$modules" "$U/test" > "$U/run.log" 2>&1 &
 unit_pid=$!
+# 2.4.3's and 3.3.5a's, one after the other (without the real data: their tests of it return at once; about ten
+# seconds each), but for the modules whose tests still assume 1.12 (tools/harness/version-tests-known.txt). Each of
+# those is then run alone: one that passes now is to be taken off the list.
+VERSION_KNOWN="$REPO/tools/harness/version-tests-known.txt"
+version_tests() {
+    skip=$(awk -v v="$1" '$1 == v {print $2}' "$VERSION_KNOWN" | paste -sd, -)
+    DMANGOS_TEST_MODULES="$modules" DMANGOS_TEST_ANY_OF=1 DMANGOS_TEST_SKIP="$skip" "$U/test-$1" > "$U/run-$1.log" 2>&1
+    echo $? > "$U/run-$1.exit"
+    : > "$U/run-$1.stale"
+    [ -n "$modules" ] && return
+    for m in $(echo "$skip" | tr , ' '); do
+        DMANGOS_TEST_MODULES="$m" DMANGOS_TEST_ANY_OF=1 timeout 300 "$U/test-$1" > /dev/null 2>&1 && echo "$m" >> "$U/run-$1.stale"
+    done
+}
+(version_tests ClientTbc; version_tests ClientWotlk) &
+versions_pid=$!
 FOREVER_DB2="${FOREVER_DB2:-$HOME/dmangos-server/data-forever/db2}"
 ONE_TWELVE_DBC="${ONE_TWELVE_DBC:-$HOME/dmangos-server/data/dbc}"
 if [ -d "$FOREVER_DB2/1.60.1.71346" ] && [ -d "$ONE_TWELVE_DBC" ]; then
@@ -106,33 +131,33 @@ if [ -d "$FOREVER_DB2/1.60.1.71346" ] && [ -d "$ONE_TWELVE_DBC" ]; then
     python3 "$REPO/tools/forever/patch.py" "$FOREVER_DB2/1.60.1.71346" "$FOREVER_DB2/era-1.15.9.71313" "$ONE_TWELVE_DBC" \
         "$H/forever-patch" > "$H/forever-patch.log" 2>&1 \
         && python3 "$REPO/tools/forever/validate.py" "$H/forever-patch" "$ONE_TWELVE_DBC" --forever "$FOREVER_DB2/1.60.1.71346" >> "$H/forever-patch.log" 2>&1 \
-        || { tail -30 "$H/forever-patch.log"; echo "FAIL: the Forever patch has fields 1.12 or the server cannot read (docs/forever/client-patch.md)"; kill $servers_pid $unit_pid 2>/dev/null; exit 1; }
+        || { tail -30 "$H/forever-patch.log"; echo "FAIL: the Forever patch has fields 1.12 or the server cannot read (docs/forever/client-patch.md)"; kill $servers_pid $unit_pid $versions_pid 2>/dev/null; exit 1; }
     tail -1 "$H/forever-patch.log"
 else
     stage "the Forever client patch: skipped (no Forever exports at $FOREVER_DB2)"
 fi
 stage "the 2.4.3 world server compiles (dub configuration worldserver-tbc: version ClientTbc; docs/VERSIONS.md)"
 (cd "$REPO" && with_build_lock dmd -o- -verrors=0 -version=Have_dmangos -version=ClientTbc -Isource -i=dmangos source/dmangos/world/main.d) \
-    > "$H/tbc-compile.log" 2>&1 || { grep -v Deprecation "$H/tbc-compile.log" | head -20; echo "FAIL: the 2.4.3 world server does not compile"; kill $servers_pid $unit_pid 2>/dev/null; exit 1; }
+    > "$H/tbc-compile.log" 2>&1 || { grep -v Deprecation "$H/tbc-compile.log" | head -20; echo "FAIL: the 2.4.3 world server does not compile"; kill $servers_pid $unit_pid $versions_pid 2>/dev/null; exit 1; }
 stage "the 3.3.5a world server compiles (dub configuration worldserver-wotlk: version ClientWotlk; groundwork)"
 (cd "$REPO" && with_build_lock dmd -o- -verrors=0 -version=Have_dmangos -version=ClientWotlk -Isource -i=dmangos source/dmangos/world/main.d) \
-    > "$H/wotlk-compile.log" 2>&1 || { grep -v Deprecation "$H/wotlk-compile.log" | head -20; echo "FAIL: the 3.3.5a world server does not compile"; kill $servers_pid $unit_pid 2>/dev/null; exit 1; }
+    > "$H/wotlk-compile.log" 2>&1 || { grep -v Deprecation "$H/wotlk-compile.log" | head -20; echo "FAIL: the 3.3.5a world server does not compile"; kill $servers_pid $unit_pid $versions_pid 2>/dev/null; exit 1; }
 if [ -d "$TBC_CLIENT_DATA/dbc" ]; then
     # The data loaders' compiles (about 10 GB each) take the build lock: beside the servers' builds and the test
     # shards they ran the machine out of memory (2026-12-09: swap full, the gate killed twice).
     stage "the 2.4.3 client data loads with the 2.4.3 build's formats ($TBC_CLIENT_DATA)"
     (cd "$REPO" && with_build_lock dmd -version=Have_dmangos -version=ClientTbc -Isource -i=dmangos tools/tbcdata.d thirdparty/build/libdmnav.a -L-lstdc++ -of="$H/tbcdata") \
         > "$H/tbcdata.log" 2>&1 && "$H/tbcdata" "$TBC_CLIENT_DATA" >> "$H/tbcdata.log" 2>&1 \
-        || { grep -v Deprecation "$H/tbcdata.log" | tail -20; echo "FAIL: the 2.4.3 data does not load"; kill $servers_pid $unit_pid 2>/dev/null; exit 1; }
+        || { grep -v Deprecation "$H/tbcdata.log" | tail -20; echo "FAIL: the 2.4.3 data does not load"; kill $servers_pid $unit_pid $versions_pid 2>/dev/null; exit 1; }
 fi
 if [ -d "$WOTLK_CLIENT_DATA/dbc" ]; then
     stage "the 3.3.5a client data loads with the 3.3.5a build's formats ($WOTLK_CLIENT_DATA)"
     (cd "$REPO" && with_build_lock dmd -version=Have_dmangos -version=ClientWotlk -Isource -i=dmangos tools/tbcdata.d thirdparty/build/libdmnav.a -L-lstdc++ -of="$H/wotlkdata") \
         > "$H/wotlkdata.log" 2>&1 && "$H/wotlkdata" "$WOTLK_CLIENT_DATA" >> "$H/wotlkdata.log" 2>&1 \
-        || { grep -v Deprecation "$H/wotlkdata.log" | tail -20; echo "FAIL: the 3.3.5a data does not load"; kill $servers_pid $unit_pid 2>/dev/null; exit 1; }
+        || { grep -v Deprecation "$H/wotlkdata.log" | tail -20; echo "FAIL: the 3.3.5a data does not load"; kill $servers_pid $unit_pid $versions_pid 2>/dev/null; exit 1; }
 fi
 stage "names defined twice in Character"
-python3 "$REPO/tools/harness/mixin-names.py" || { echo "FAIL: a name is defined twice in Character"; kill $servers_pid $unit_pid 2>/dev/null; exit 1; }
+python3 "$REPO/tools/harness/mixin-names.py" || { echo "FAIL: a name is defined twice in Character"; kill $servers_pid $unit_pid $versions_pid 2>/dev/null; exit 1; }
 db_start || exit 1
 stage "our world schema: its migrations build a database, as tools/world/schema.py says (docs/WORLD-DB-PROPOSAL.md)"
 python3 -B "$REPO/tools/world/schema-sql.py" --check \
@@ -140,11 +165,11 @@ python3 -B "$REPO/tools/world/schema-sql.py" --check \
     && PATH="$MARIADB_ROOT/usr/bin:$PATH" "$REPO/tools/database.sh" migrate-world dmangos_schema_check -S "$SOCK" -u root \
         > "$H/world-schema.log" 2>&1 \
     && python3 -B "$REPO/tools/world/schema-check.py" "$MARIADB_ROOT/usr/bin/mariadb" -S "$SOCK" -u root dmangos_schema_check \
-    || { cat "$H/world-schema.log" 2>/dev/null | tail -5; echo "FAIL: our world schema does not build as schema.py says"; kill $servers_pid $unit_pid 2>/dev/null; exit 1; }
+    || { cat "$H/world-schema.log" 2>/dev/null | tail -5; echo "FAIL: our world schema does not build as schema.py says"; kill $servers_pid $unit_pid $versions_pid 2>/dev/null; exit 1; }
 if [ -d "$H/mariadb-data/wotlkworld" ] && [ -d "$H/mariadb-data/tdb335" ] && [ -d "$H/mariadb-data/cmwotlk" ]; then
     stage "the 3.3.5a world against TrinityCore's and CMaNGOS's, and its scripts (tools/world/wrath-audit.py; known findings in tools/world/wrath-audit-known.txt)"
     python3 -B "$REPO/tools/world/wrath-audit.py" wotlkworld tdb335 cmwotlk -- "$MARIADB_ROOT/usr/bin/mariadb" -S "$SOCK" -u root \
-        || { echo "FAIL: the 3.3.5a world lost something, or has a script's name without its script"; kill $servers_pid $unit_pid 2>/dev/null; exit 1; }
+        || { echo "FAIL: the 3.3.5a world lost something, or has a script's name without its script"; kill $servers_pid $unit_pid $versions_pid 2>/dev/null; exit 1; }
 fi
 stage "every world statement the server can make, accepted by our database (tools/world/sql-check.py)"
 [ -d "$H/mariadb-data/tbcmangos" ] && { db_world tbcworld tbcmangos tbc || exit 1; }
@@ -154,7 +179,7 @@ if [ -d "$TBC_CLIENT_DATA/dbc" ] && [ -d "$H/mariadb-data/$tbc_test_world" ]; th
     # at once took the machine to 30.4 of its 31.8 GB.
     stage "2.4.3 encounters on the real spells and world (a process a dungeon, three at once)"
     dungeons=$("$H/tbcdata" "$TBC_CLIENT_DATA" --list-rules 2>/dev/null)
-    [ -n "$dungeons" ] || { echo "FAIL: no 2.4.3 encounter checks listed"; kill $servers_pid $unit_pid 2>/dev/null; exit 1; }
+    [ -n "$dungeons" ] || { echo "FAIL: no 2.4.3 encounter checks listed"; kill $servers_pid $unit_pid $versions_pid 2>/dev/null; exit 1; }
     rules_failed=
     set -- $dungeons
     while [ $# -gt 0 ]; do
@@ -169,7 +194,7 @@ if [ -d "$TBC_CLIENT_DATA/dbc" ] && [ -d "$H/mariadb-data/$tbc_test_world" ]; th
         done
         shift $(( $# < 3 ? $# : 3 ))
     done
-    [ -z "$rules_failed" ] || { kill $servers_pid $unit_pid 2>/dev/null; exit 1; }
+    [ -z "$rules_failed" ] || { kill $servers_pid $unit_pid $versions_pid 2>/dev/null; exit 1; }
 fi
 for version in "ClientTbc tbcworld" "Client1121 $WORLD_DB_NAME"; do
     set -- $version
@@ -177,21 +202,21 @@ for version in "ClientTbc tbcworld" "Client1121 $WORLD_DB_NAME"; do
     (cd "$REPO" && with_build_lock dmd -o- -verrors=0 -version=DumpSql -version=Have_dmangos -version=$1 -Isource -i=dmangos \
         source/dmangos/world/main.d) 2>&1 | grep '^SQL|' > "$H/statements-$1.txt"
     python3 -B "$REPO/tools/world/sql-check.py" "$H/statements-$1.txt" $2 -- "$MARIADB_ROOT/usr/bin/mariadb" -S "$SOCK" -u root \
-        || { echo "FAIL: our world database refuses a statement of the server's"; kill $servers_pid $unit_pid 2>/dev/null; exit 1; }
+        || { echo "FAIL: our world database refuses a statement of the server's"; kill $servers_pid $unit_pid $versions_pid 2>/dev/null; exit 1; }
 done
 stage "our world database imported from $UPSTREAM_DB_NAME, every table's rows counted (tools/world/import.py)"
 python3 -B "$REPO/tools/world/import.py" "$UPSTREAM_DB_NAME" dmangos_import_check --replace --forget-edits --fixes "$WORLD_FIXES" -- "$MARIADB_ROOT/usr/bin/mariadb" \
     -S "$SOCK" -u root > "$H/world-import.log" 2>&1 \
-    || { tail -10 "$H/world-import.log"; echo "FAIL: the world database does not import into our schema"; kill $servers_pid $unit_pid 2>/dev/null; exit 1; }
+    || { tail -10 "$H/world-import.log"; echo "FAIL: the world database does not import into our schema"; kill $servers_pid $unit_pid $versions_pid 2>/dev/null; exit 1; }
 if [ $mode != fast ]; then
     stage "a game master's edits outlive a re-import (tools/world/edits-check.py)"
     python3 -B "$REPO/tools/world/edits-check.py" "$UPSTREAM_DB_NAME" dmangos_import_check "$WORLD_FIXES" -- "$MARIADB_ROOT/usr/bin/mariadb" \
-        -S "$SOCK" -u root || { echo "FAIL: a re-import loses a game master's edits"; kill $servers_pid $unit_pid 2>/dev/null; exit 1; }
+        -S "$SOCK" -u root || { echo "FAIL: a re-import loses a game master's edits"; kill $servers_pid $unit_pid $versions_pid 2>/dev/null; exit 1; }
 fi
 if [ $mode != fast ]; then
     stage "spells a player can learn, against what the server does"
     python3 "$REPO/tools/harness/spell-audit.py" env LD_LIBRARY_PATH="$(dirname "$MYSQL_LIB")" "$MARIADB_ROOT/usr/bin/mariadb" \
-        -S "$SOCK" -u root "$WORLD_DB_NAME" -- "$CLIENT_DATA/dbc" || { echo "FAIL: a learnable spell does what the server does not"; kill $servers_pid $unit_pid 2>/dev/null; exit 1; }
+        -S "$SOCK" -u root "$WORLD_DB_NAME" -- "$CLIENT_DATA/dbc" || { echo "FAIL: a learnable spell does what the server does not"; kill $servers_pid $unit_pid $versions_pid 2>/dev/null; exit 1; }
 fi
 stage "the tests on the real data (dmangos.world.tests.realspelltests, the sweeps of every learnable spell and every"
 echo "   spell a creature casts, their known failures in tools/harness/realspell-known.txt and realnpc-known.txt)"
@@ -212,6 +237,19 @@ if ! wait $unit_pid; then
     tail -20 "$U/run.log"; echo "FAIL: unit tests"; kill $servers_pid 2>/dev/null; exit 1
 fi
 grep "modules passed unittests" "$U/run.log"
+wait $versions_pid
+for version in ClientTbc ClientWotlk; do
+    if [ "$(cat "$U/run-$version.exit")" != 0 ]; then
+        grep -m 20 -E "Error@|Exception@|FAILED" "$U/run-$version.log"; tail -5 "$U/run-$version.log"
+        echo "FAIL: the $version unit tests (all of it in $U/run-$version.log)"; kill $servers_pid 2>/dev/null; exit 1
+    fi
+    echo "$version: $(grep "modules passed unittests" "$U/run-$version.log")"
+    if [ -s "$U/run-$version.stale" ]; then
+        sed "s/^/passes now on $version, take it off version-tests-known.txt: /" "$U/run-$version.stale"
+        echo "FAIL: a module's $version tests pass now (tools/harness/version-tests-known.txt only shrinks)"
+        kill $servers_pid 2>/dev/null; exit 1
+    fi
+done
 if [ $failed = 1 ]; then
     grep -m 10 -E "Error@|Exception@|realspellsweep: FAILS|realnpcsweep: FAILS" "$U/real.log"
     echo "FAIL: a test on the real data (all of it in $U/real.log)"; kill $servers_pid 2>/dev/null; exit 1
@@ -241,5 +279,7 @@ if [ -d "$WOTLK_CLIENT_DATA/dbc" ]; then
         bash "$REPO/tools/harness/wrath-smoke.sh" > "$H/wrath-smoke.log" 2>&1 \
         || { tail -n 40 "$H/wrath-smoke.log"; echo "FAIL: a 3.3.5a test"; exit 1; }
     grep "modules passed unittests" "$H/wrath-smoke.log"
+else
+    echo "SKIPPED: no 3.3.5a data at $WOTLK_CLIENT_DATA"
 fi
 echo "PASS in $(( $(date +%s) - started )) s"

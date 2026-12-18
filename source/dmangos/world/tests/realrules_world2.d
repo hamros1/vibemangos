@@ -7,6 +7,7 @@ module dmangos.world.tests.realrules_world2;
 
 version (unittest):
 
+import dmangos.clientversion : isWotlk;
 import std.math : isClose;
 import dmangos.world.core.defines : PlayerClass, Stat;
 import dmangos.world.character.player : PlayerState;
@@ -164,6 +165,7 @@ unittest
 
 /// Crit and dodge from agility at level 60, as Blizzard gave them: 20 agility a percent of each for most classes,
 /// a rogue 29 and 14.5, a hunter 53 and 26.5.
+static if (!isWotlk) // (3.3.5a diminishes avoidance: stats.d, `diminished`)
 unittest
 {
     import dmangos.world.character.stats : ChanceInputs, meleeChances;

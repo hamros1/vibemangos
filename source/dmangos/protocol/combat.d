@@ -312,6 +312,7 @@ Packet partyKillLog(ulong killer, ulong victim)
     return Packet(Opcode.SMSG_PARTYKILLLOG, w.data);
 }
 
+static if (!isWotlk) // (1.12's and 2.4.3's layout; 3.3.5a's differs)
 unittest
 {
     import dmangos.world.combat : HitInfo, VictimState;

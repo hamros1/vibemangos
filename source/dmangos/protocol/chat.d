@@ -102,6 +102,7 @@ Packet monsterChatPacket(ChatType type, ulong sender, string name, string text,
     return Packet(Opcode.SMSG_MESSAGECHAT, w.data.dup);
 }
 
+static if (!isTbc) // (1.12's layout; 2.4.3's and 3.3.5a's differ)
 unittest
 {
     // Say: the type (uint8), language, the sender twice, length with the

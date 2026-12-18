@@ -280,6 +280,7 @@ Packet areaSpiritHealerTime(ulong guide, uint ms)
     return Packet(Opcode.SMSG_AREA_SPIRIT_HEALER_TIME, w.data);
 }
 
+static if (!isTbc) // (1.12's layout; 2.4.3's and 3.3.5a's differ)
 unittest
 {
     assert(battlefieldStatus(1, BattlegroundType.none, 0, BattlegroundStatus.none).body_ == [1, 0, 0, 0, 0, 0, 0, 0]);
