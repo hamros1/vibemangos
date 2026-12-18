@@ -19,6 +19,7 @@ import dmangos.protocol.packet : Packet;
 import dmangos.world.data.database : PetitionRecord;
 import dmangos.protocol.updatefields : PLAYER_FIELD_COINAGE;
 import dmangos.world.social.arenahandlers : ArenaTeaming;
+import dmangos.world.social.arenateam : arenaCharterCosts, arenaCharters;
 
 /// The guild charter item, its cost (copper), the display id of its petition, and the signatures it needs.
 enum uint guildCharter = 5863, guildCharterCost = 1000, charterDisplayId = 16161, petitionSignsNeeded = 9;
@@ -432,7 +433,7 @@ final class Guilding
         if (npc is null)
             return;
         if (sellsArenaCharters(npc))
-            return me.deliver(arenaCharterList(request.guid, charterDisplayId));
+            return me.deliver(arenaCharterList(request.guid, charterDisplayId, arenaCharters, arenaCharterCosts));
         me.deliver(petitionShowList(request.guid, guildCharter, charterDisplayId, guildCharterCost,
             petitionSignsNeeded));
     }

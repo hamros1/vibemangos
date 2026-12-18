@@ -29,6 +29,7 @@ module dmangos.world.social.meetingstone;
 import std.sumtype : SumType;
 
 import dmangos.protocol.opcodes : Opcode;
+public import dmangos.protocol.group : QueueStatus, JoinFailure;
 
 /// The roles a player can fill, as bits.
 enum Role : ubyte
@@ -49,25 +50,6 @@ enum Priority : ubyte
     low,
     normal,
     high,
-}
-
-/// `SMSG_MEETINGSTONE_SETQUEUE`'s status.
-enum QueueStatus : ubyte
-{
-    leftQueue = 0,
-    joinedQueue = 1,
-    memberLeftQueue = 2,          /// a party member left: the party waits on without it
-    removedFromParty = 3,         /// removed from the party: back in the queue alone
-    lookingForNewParty = 4,
-    none = 5,                     /// not in the queue (the stone's window shows nothing)
-}
-
-/// `SMSG_MEETINGSTONE_JOINFAILED`'s reason.
-enum JoinFailure : ubyte
-{
-    notPartyLeader = 1,
-    partyFull = 2,
-    raid = 3,
 }
 
 /// A party has room for this many dealing damage.

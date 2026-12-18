@@ -11,6 +11,8 @@ module dmangos.world.core.defines;
 
 import dmangos.clientversion : isTbc, isWotlk;
 import dmangos.protocol.opcodes : Language;
+public import dmangos.protocol.client : maxActionButtons;
+public import dmangos.protocol.taxi : taxiMaskSize;
 
 /// The player classes (`ChrClasses.dbc` ids).
 enum PlayerClass : ubyte
@@ -141,12 +143,6 @@ enum ubyte currencyTokenSlotStart = keyringSlotEnd,
 /// Bag 0's carried positions past the backpack: the keyring, then the currency tokens.
 enum ubyte carriedSlotEnd = currencyTokenSlotEnd;
 enum playerSlots = currencyTokenSlotEnd;                            /// positions of bag 0 creation uses
-
-/// Words of a character's flight-path mask, a bit a node (2.4.3: 16, CMaNGOS-tbc `TaxiMaskSize`).
-enum taxiMaskSize = isTbc ? 16 : 8;
-
-/// Number of action bar buttons: 120 in 1.12, 132 in 2.4.3 (CMaNGOS-tbc `MAX_ACTION_BUTTONS`).
-enum maxActionButtons = isWotlk ? 144 : isTbc ? 132 : 120;
 
 /// What an action button holds: a spell, a macro or an item.
 enum ActionButtonType : ubyte

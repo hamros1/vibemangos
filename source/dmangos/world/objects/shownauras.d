@@ -6,14 +6,8 @@
 module dmangos.world.objects.shownauras;
 
 import core.time : MonoTime;
-
-enum size_t shownAuraSlots = 255; /// as `dmangos.world.spells.auras.maxAuras`: any byte but 0xFF (no slot)
-enum ushort firstAuraWord = 0x8000; /// the number of the first slot's first word
-enum size_t wordsPerAura = 6; /// spell; flags, level and stack; caster (2); longest and remaining time
-
-/// The flags of `SMSG_AURA_UPDATE` (the 3.3.5a client's `OnAuraUpdate`; TrinityCore 3.3.5 `AuraFlags`).
-enum uint auraShownEffects = 0x07, auraShownSelfCast = 0x08, auraShownPositive = 0x10, auraShownTimed = 0x20,
-    auraShownNegative = 0x80;
+public import dmangos.protocol.update : auraShownEffects, auraShownNegative, auraShownPositive, auraShownSelfCast,
+    auraShownTimed, firstAuraWord, shownAuraSlots, wordsPerAura;
 
 /// One slot; no spell: empty.
 struct ShownAura

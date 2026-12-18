@@ -24,13 +24,9 @@ public import dmangos.world.spells.ids : AuraType;
 import dmangos.world.objects : UpdateValues;
 import dmangos.world.spells : SpellInfo;
 import dmangos.protocol.updatefields;
+public import dmangos.protocol.updatefields : maxAuras, maxPositiveAuras;
 
 
-/// Visible aura slots, and how many of them are for positive auras.
-/// (2.4.3: 56, 40 of them positive: CMaNGOS-tbc and OregonCore `MAX_AURAS`, `MAX_POSITIVE_AURAS`)
-/// (3.3.5a: 255, the client's slot a byte and 0xFF none, `CGUnit_C::OnAuraUpdate`; one range for both kinds)
-enum uint maxAuras = isWotlk ? 255 : isTbc ? 56 : 48,
-    maxPositiveAuras = isWotlk ? 0 : isTbc ? 40 : 32;
 /// Whether buffs and debuffs share one range of slots (3.3.5a: the first free slot, TrinityCore 3.3.5 `_slot`).
 enum bool sharedAuraSlots = isWotlk;
 /// How many debuffs a unit can have (3.3.5a: no cap but the slots; earlier, the debuff slots).

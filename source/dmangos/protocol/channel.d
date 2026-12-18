@@ -8,7 +8,6 @@ import dmangos.bytes;
 import dmangos.protocol.packet : Packet;
 import dmangos.serialization;
 import dmangos.protocol.opcodes;
-import dmangos.world.social.channel : ChatNotify;
 
 // ---------------------------------------------------------------------------
 // Channels
@@ -22,6 +21,45 @@ struct ClientChannelPassword
 }
 
 import dmangos.clientversion : isTbc;
+
+/// The code of an `SMSG_CHANNEL_NOTIFY`: what happened, or why a request failed.
+enum ChatNotify : ubyte
+{
+    joined = 0x00,           /// "%s joined channel."
+    left = 0x01,             /// "%s left channel."
+    youJoined = 0x02,        /// "Joined Channel: [%s]"
+    youLeft = 0x03,          /// "Left Channel: [%s]"
+    wrongPassword = 0x04,
+    notMember = 0x05,
+    notModerator = 0x06,
+    passwordChanged = 0x07,
+    ownerChanged = 0x08,
+    playerNotFound = 0x09,
+    notOwner = 0x0A,
+    channelOwner = 0x0B,
+    modeChange = 0x0C,
+    announcementsOn = 0x0D,
+    announcementsOff = 0x0E,
+    moderationOn = 0x0F,
+    moderationOff = 0x10,
+    muted = 0x11,
+    playerKicked = 0x12,
+    banned = 0x13,
+    playerBanned = 0x14,
+    playerUnbanned = 0x15,
+    playerNotBanned = 0x16,
+    playerAlreadyMember = 0x17,
+    invite = 0x18,
+    inviteWrongFaction = 0x19,
+    wrongFaction = 0x1A,
+    invalidName = 0x1B,
+    notModerated = 0x1C,
+    playerInvited = 0x1D,
+    playerInviteBanned = 0x1E,
+    throttled = 0x1F,
+    notInArea = 0x20,
+    notInLookingForGroup = 0x21, /// 2.4.3: "You must be queued in looking for group before joining this channel."
+}
 
 /// `CMSG_JOIN_CHANNEL`: 2.4.3's starts with the channel's `ChatChannels.dbc` id (0: a custom one) and two bytes
 /// (CMaNGOS-tbc and OregonCore `HandleJoinChannelOpcode`).

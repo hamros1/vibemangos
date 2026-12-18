@@ -51,7 +51,6 @@ world/instances/dungeons.d 6
 world/instances/scripthost.d 3
 world/instances/warsong.d 1
 world/objects/gameobject.d 3
-world/objects/movement.d 2
 world/objects/respawns.d 4
 world/objects/rituals.d 4
 world/objects/scriptrunner.d 1
@@ -69,7 +68,7 @@ world/social/tradehandlers.d 1
 world/spells/auraapplication.d 1
 world/spells/aurahandlers.d 3
 world/spells/auras.d 3
-world/spells/casting.d 3
+world/spells/casting.d 1
 world/spells/crowdcontrol.d 1
 world/spells/effecthandlers.d 3
 world/spells/fishing.d 2

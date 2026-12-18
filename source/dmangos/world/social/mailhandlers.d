@@ -24,32 +24,7 @@ import dmangos.world.character.inventory : savedEnchantments;
 import dmangos.clientversion : isTbc, isWotlk;
 import dmangos.world.character.inventory : Item;
 import dmangos.protocol.mail : ClientMailTakeItem, itemTextByItem, itemTextQueryResponse, queryNextMailTime;
-
-/// What a mail result answers (`SMSG_SEND_MAIL_RESULT`).
-enum MailAction : uint
-{
-    send = 0,
-    moneyTaken = 1,
-    itemTaken = 2,
-    returnedToSender = 3,
-    deleted = 4,
-    madePermanent = 5,
-}
-
-/// How a mail action went (`SMSG_SEND_MAIL_RESULT`).
-enum MailError : uint
-{
-    ok = 0,
-    equipError = 1,
-    cannotSendToSelf = 2,
-    notEnoughMoney = 3,
-    recipientNotFound = 4,
-    notYourTeam = 5,
-    internalError = 6,
-    recipientCapReached = 15,
-    tooManyAttachments = 18, /// 2.4.3's (CMaNGOS-tbc `MAIL_ERR_TOO_MANY_ATTACHMENTS`)
-    attachmentInvalid = 19,
-}
+public import dmangos.protocol.mail : MailAction, MailError;
 
 /// 3.3.5a's "Account-bound items can only be given to your own characters" (TrinityCore 3.3.5 `EQUIP_ERR_NOT_SAME_ACCOUNT`).
 enum uint equipErrorNotSameAccount = 82;

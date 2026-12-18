@@ -10,15 +10,82 @@ import std.typecons : Nullable;
 import dmangos.serialization;
 import dmangos.protocol.opcodes;
 import dmangos.protocol.packet : Packet;
-import dmangos.world.social.group : GroupUpdate, MemberStatus, targetIconCount;
-import dmangos.world.social.meetingstone : JoinFailure, QueueStatus;
-import dmangos.world.character.player : PlayerState;
-import dmangos.world.core.online : PartyPet;
-import dmangos.world.objects : UpdateValues;
 import dmangos.protocol.updatefields;
-import dmangos.world.spells.auras : maxAuras, maxPositiveAuras;
 import dmangos.clientversion : isTbc, isWotlk;
-import std.traits : Select;
+import std.traits : Select, Unqual;
+
+/// `SMSG_MEETINGSTONE_SETQUEUE`'s status.
+enum QueueStatus : ubyte
+{
+    leftQueue = 0,
+    joinedQueue = 1,
+    memberLeftQueue = 2,          /// a party member left: the party waits on without it
+    removedFromParty = 3,         /// removed from the party: back in the queue alone
+    lookingForNewParty = 4,
+    none = 5,                     /// not in the queue (the stone's window shows nothing)
+}
+
+/// `SMSG_MEETINGSTONE_JOINFAILED`'s reason.
+enum JoinFailure : ubyte
+{
+    notPartyLeader = 1,
+    partyFull = 2,
+    raid = 3,
+}
+
+enum uint targetIconCount = 8; /// target icons a group can place
+
+/// A party or a raid.
+enum GroupType : ubyte
+{
+    normal = 0,
+    raid = 1,
+}
+
+/// Flags of a member in the group list and in member stats.
+enum MemberStatus : ubyte
+{
+    offline = 0x00,
+    online = 0x01,
+    pvp = 0x02,
+    dead = 0x04,
+    ghost = 0x08,
+    pvpFreeForAll = 0x10,
+    zoneOut = 0x20,
+    afk = 0x40,
+    dnd = 0x80,
+}
+
+/// What an `SMSG_PARTY_MEMBER_STATS` carries (2.4.3 has no negative auras' bit, so the pet's come down one: CMaNGOS-tbc
+/// `GroupUpdateFlags`).
+/// ditto
+enum GroupUpdate : uint
+{
+    none = 0,
+    status = 0x00000001,
+    currentHealth = 0x00000002,
+    maxHealth = 0x00000004,
+    powerType = 0x00000008,
+    currentPower = 0x00000010,
+    maxPower = 0x00000020,
+    level = 0x00000040,
+    zone = 0x00000080,
+    position = 0x00000100,
+    auras = 0x00000200,
+    negativeAuras = isTbc ? 0 : 0x00000400,
+    petGuid = isTbc ? 0x00000400 : 0x00000800,
+    petName = isTbc ? 0x00000800 : 0x00001000,
+    petModel = isTbc ? 0x00001000 : 0x00002000,
+    petCurrentHealth = isTbc ? 0x00002000 : 0x00004000,
+    petMaxHealth = isTbc ? 0x00004000 : 0x00008000,
+    petPowerType = isTbc ? 0x00008000 : 0x00010000,
+    petCurrentPower = isTbc ? 0x00010000 : 0x00020000,
+    petMaxPower = isTbc ? 0x00020000 : 0x00040000,
+    petAuras = isTbc ? 0x00040000 : 0x00080000,
+    petNegativeAuras = isTbc ? 0 : 0x00100000,
+    pet = isTbc ? 0x0007FC00 : 0x001FF800,  /// every pet flag
+    full = isTbc ? 0x0007FFFF : 0x001FFFFF, /// every flag
+}
 
 // ---------------------------------------------------------------------------
 // Groups
@@ -179,8 +246,19 @@ struct PartyAura
     ubyte flags;
 }
 
+/**
+ * What a party frame shows of a member's pet: its guid, name and fields (`values`, as `dmangos.world.objects`'
+ * `UpdateValues`: its health, power, model and auras); none: `values` null.
+ */
+struct PartyPet(Values)
+{
+    ulong guid;
+    string name;
+    const(Values)* values;
+}
+
 /// The auras a unit (its `values`) shows in those slots.
-PartyAura[partyAuraSlots] partyAuras(const ref UpdateValues values)
+PartyAura[partyAuraSlots] partyAuras(Values)(const ref Values values)
 {
     PartyAura[partyAuraSlots] auras;
     foreach (i, ref a; auras)
@@ -198,7 +276,7 @@ PartyAura[partyAuraSlots] partyAuras(const ref UpdateValues values)
 
 // 1.12 sends separate masks and spell IDs for buffs and debuffs (CMaNGOS Classic's GroupHandler).
 // Later clients send a single mask, with a spell ID and flags for every slot.
-private void putPartyAuras(ref ByteWriter w, const ref UpdateValues values, ulong slots)
+private void putPartyAuras(Values)(ref ByteWriter w, const ref Values values, ulong slots)
 {
     static if (isTbc)
     {
@@ -220,7 +298,7 @@ private void putPartyAuras(ref ByteWriter w, const ref UpdateValues values, ulon
     }
 }
 
-private void putPartyDebuffs(ref ByteWriter w, const ref UpdateValues values, ulong slots)
+private void putPartyDebuffs(Values)(ref ByteWriter w, const ref Values values, ulong slots)
 {
     static if (!isTbc)
     {
@@ -243,10 +321,11 @@ ulong partyAuraSlotsHeld(const PartyAura[partyAuraSlots] auras)
 
 /**
  * `SMSG_PARTY_MEMBER_STATS` for the fields in `mask`; of the auras, the slots in `auraSlots` (as they are now: an
- * emptied one with spell 0); of its `pet`'s, those in `petAuraSlots`. With every field, every aura held.
+ * emptied one with spell 0); of its `pet`'s, those in `petAuraSlots`. With every field, every aura held. `player`: a
+ * `dmangos.world.character.player.PlayerState`; `pet`: a `PartyPet` of its fields' type.
  */
-Packet partyMemberStats(const PlayerState player, uint mask, ubyte status, ulong auraSlots = 0,
-    PartyPet pet = PartyPet.init, ulong petAuraSlots = 0)
+Packet partyMemberStats(Player, Pet = PartyPet!(Unqual!(typeof(Player.init.values))))(const Player player, uint mask,
+    ubyte status, ulong auraSlots = 0, Pet pet = Pet.init, ulong petAuraSlots = 0)
 {
     if (mask & GroupUpdate.powerType)
         mask |= GroupUpdate.currentPower | GroupUpdate.maxPower;
@@ -292,7 +371,7 @@ Packet partyMemberStats(const PlayerState player, uint mask, ubyte status, ulong
 // The pet's parts that `mask` names (its guid, name, model, health, power and auras, the slots in
 // `auraSlots`; OregonCore and TrinityCore 3.3.5 `BuildPartyMemberStatsChangedPacket`). No pet: a guid of 0, an empty
 // name, zeros and no auras.
-private void putPartyPet(ref ByteWriter w, uint mask, PartyPet pet, ulong auraSlots)
+private void putPartyPet(Pet)(ref ByteWriter w, uint mask, Pet pet, ulong auraSlots)
 {
     const has = pet.values !is null;
     const power = has ? pet.values.powerType : 0;
@@ -332,7 +411,8 @@ private void putPartyPet(ref ByteWriter w, uint mask, PartyPet pet, ulong auraSl
  * `SMSG_PARTY_MEMBER_STATS_FULL`: the answer to a request for a member's stats.
  * `player` is null for a member who is offline.
  */
-Packet partyMemberStatsFull(ulong guid, const PlayerState player, ubyte status, PartyPet pet = PartyPet.init)
+Packet partyMemberStatsFull(Player, Pet = PartyPet!(Unqual!(typeof(Player.init.values))))(ulong guid, const Player player,
+    ubyte status, Pet pet = Pet.init)
 {
     ByteWriter w;
     static if (isWotlk)

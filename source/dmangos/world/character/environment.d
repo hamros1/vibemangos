@@ -43,7 +43,9 @@ import dmangos.world.character.achievements : CriteriaType;
 import dmangos.world.objects.movement : MovementInfo;
 import dmangos.protocol.opcodes : Opcode;
 import dmangos.world.core.terrain : LiquidData, LiquidStatus;
-import dmangos.protocol.environment : startMirrorTimer, stopMirrorTimer;
+import dmangos.protocol.environment : MirrorTimerBar, startMirrorTimer, stopMirrorTimer;
+public import dmangos.protocol.environment : MirrorTimerType;
+public import dmangos.protocol.combat : EnvironmentalDamage;
 
 /// Where a player is relative to liquids (CMaNGOS `EnvironmentFlags`).
 enum EnvironmentFlags : uint
@@ -169,15 +171,6 @@ unittest
     assert(applyEnvironmentChange(E.liquid, EnvironmentChange(E.liquidFlags, false), changed) == 0 && changed);
 }
 
-/// The mirror timers; the first three are the client's bars, the last the server's own (CMaNGOS `MirrorTimer::Type`).
-enum MirrorTimerType : uint
-{
-    fatigue = 0,
-    breath = 1,
-    feignDeath = 2,
-    environmental = 3, /// lava: not shown
-}
-
 /// How many timers the client has bars for.
 enum uint clientMirrorTimers = 3;
 
@@ -207,6 +200,12 @@ struct MirrorTimer
     uint interval;      /// the tracker's: the duration
     uint current;       /// the tracker's: how much has run out
     uint pulse;         /// time since the last pulse, once run out
+
+    /// Its bar, as the client is told it.
+    MirrorTimerBar bar() const pure nothrow @nogc @safe
+    {
+        return MirrorTimerBar(type, remaining, interval, scale, isFrozen, spellId);
+    }
 
     /// Filling up again.
     bool regenerating() const pure nothrow @nogc @safe
@@ -355,18 +354,6 @@ unittest
     fatigue.setFrozen(state: true);
     assert(fatigue.fetchStatus == MirrorTimerStatus.statusUpdate);
     assert(fatigue.update(100_000) && fatigue.remaining == 60_000);
-}
-
-/// The kinds of environmental damage (CMaNGOS `EnvironmentalDamageType`).
-enum EnvironmentalDamage : ubyte
-{
-    exhausted = 0,
-    drowning = 1,
-    fall = 2,
-    lava = 3,
-    slime = 4,
-    fire = 5,
-    fallToVoid = 6, /// under the map: shown as a fall, without the durability a fall to death costs
 }
 
 /// Drowning and exhaustion (CMaNGOS `OnMirrorTimerExpirationPulse`): a fifth of the maximum health plus `roll`, 0 to level - 1.
@@ -839,12 +826,12 @@ final class Surroundings
             case MirrorTimerStatus.unchanged:
                 break;
             case MirrorTimerStatus.fullUpdate:
-                me.deliver(startMirrorTimer(timer));
+                me.deliver(startMirrorTimer(timer.bar));
                 break;
             case MirrorTimerStatus.statusUpdate:
                 // A pause is sent as a whole start too: the client's own pause handler is broken (CMaNGOS).
                 if (timer.active)
-                    me.deliver(startMirrorTimer(timer));
+                    me.deliver(startMirrorTimer(timer.bar));
                 else
                     me.deliver(stopMirrorTimer(timer.type));
                 break;

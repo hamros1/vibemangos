@@ -156,7 +156,7 @@ final class Spells
     import dmangos.world.cluster.replication : Replica;
     import dmangos.world.spells.casting;
     import dmangos.protocol.spell;
-    import dmangos.world.spells : SpellEffect, SpellInfo;
+    import dmangos.world.spells : castNeedsOf, SpellEffect, SpellInfo;
     import dmangos.protocol.updatefields;
 
 package(dmangos.world):
@@ -235,7 +235,7 @@ package(dmangos.world):
                 if (reagent > 0 && me.state.inventory.count(reagent) < info.casting.reagentCount[i])
                     missing = reagent;
         const number = requestNumber == ushort.max ? castCount : cast(ubyte) requestNumber;
-        me.deliver(castResultPacket(spell, result, info, number, missing));
+        me.deliver(castResultPacket(spell, result, castNeedsOf(info), number, missing));
     }
 
     /// The client casts a spell from the player's spellbook or temporary action bar.

@@ -24,6 +24,7 @@ import dmangos.world.creatures.ai : ReactState;
 import dmangos.world.data.database : PetRecord, PetSpellRecord;
 import dmangos.world.objects.movement : Position;
 import dmangos.clientversion : isWotlk;
+public import dmangos.protocol.pet : CommandState, actionButton, PetCooldown, StableEntry;
 
 /// A third of the happiness bar: below one third a pet is unhappy, from two thirds happy.
 enum uint happinessLevel = 333_000;
@@ -112,15 +113,6 @@ enum ActiveState : ubyte
     decide = 0x00,    /// a spell: `disabled` if it can autocast, else `passive`
 }
 
-/// What the pet was last told to do.
-enum CommandState : ubyte
-{
-    stay = 0,
-    follow = 1,
-    attack = 2,
-    dismiss = 3,
-}
-
 /// Why a pet did not do what it was told (`SMSG_PET_ACTION_FEEDBACK`).
 enum PetFeedback : ubyte
 {
@@ -161,12 +153,6 @@ enum StableResult : ubyte
 
 /// The bar's spell buttons are `barSpellStart .. barSpellEnd` of `barSize`.
 enum size_t barSpellStart = 3, barSpellEnd = 7, barSize = 10;
-
-/// An action and its type in one word.
-uint actionButton(uint action, ubyte type) pure nothrow @nogc @safe
-{
-    return (action & 0x00FF_FFFF) | uint(type) << 24;
-}
 
 /// A button's action (its low 24 bits) and type (its top byte).
 uint buttonAction(uint button) pure nothrow @nogc @safe
@@ -869,26 +855,6 @@ struct PetData
 // ---------------------------------------------------------------------------
 // Packets
 // ---------------------------------------------------------------------------
-
-/// A cooldown of a pet's spell, for `SMSG_PET_SPELLS`.
-struct PetCooldown
-{
-    uint spell;
-    uint spellMs;
-    uint category;
-    uint categoryMs;
-}
-
-/// One stabled (or the current) pet, for `MSG_LIST_STABLED_PETS`.
-struct StableEntry
-{
-    uint number;
-    uint entry;
-    uint level;
-    string name;
-    uint loyalty;
-    ubyte slot; /// 1: the current pet; 2, 3: the stable slots; 3 also: a dismissed pet
-}
 
 // ---------------------------------------------------------------------------
 // Tests

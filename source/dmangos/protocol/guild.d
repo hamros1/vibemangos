@@ -7,12 +7,75 @@ module dmangos.protocol.guild;
 import dmangos.serialization;
 import dmangos.bytes : ByteWriter;
 import dmangos.protocol.packet : Packet;
-import dmangos.world.data.database : GuildRecord;
-import dmangos.world.social.guild : GuildCommand, GuildError, GuildEvent, maxRanks;
 import dmangos.protocol.opcodes : Opcode;
 import dmangos.clientversion : isTbc, isWotlk;
-import dmangos.world.data.database : GuildBankEventRecord, GuildEventRecord;
 import std.typecons : Flag;
+
+/// The guild command a `SMSG_GUILD_COMMAND_RESULT` answers.
+enum GuildCommand : uint
+{
+    create = 0x00,
+    invite = 0x01,
+    quit = 0x03,
+    founder = 0x0E,
+}
+
+/// The errors of `SMSG_GUILD_COMMAND_RESULT`.
+enum GuildError : uint
+{
+    noMoreInGuild = 0x00,
+    internal = 0x01,
+    alreadyInGuild = 0x02,
+    alreadyInGuildS = 0x03,
+    invitedToGuild = 0x04,
+    alreadyInvitedS = 0x05,
+    nameInvalid = 0x06,
+    nameExistsS = 0x07,
+    leaderLeave = 0x08,
+    permissions = 0x08,
+    notInGuild = 0x09,
+    notInGuildS = 0x0A,
+    playerNotFoundS = 0x0B,
+    notAllied = 0x0C,
+    rankTooHighS = 0x0D,
+    rankTooLowS = 0x0E,
+}
+
+/// The events of `SMSG_GUILD_EVENT`.
+enum GuildEvent : ubyte
+{
+    promotion = 0x00,
+    demotion = 0x01,
+    motd = 0x02,
+    joined = 0x03,
+    left = 0x04,
+    removed = 0x05,
+    leaderIs = 0x06,
+    leaderChanged = 0x07,
+    disbanded = 0x08,
+    tabardChange = 0x09,
+    signedOn = 0x0C,
+    signedOff = 0x0D,
+}
+
+/// What a guild's event log records (`GuildEventLogTypes`). The 1.12 client has no way to ask for it: it is the
+/// server's, kept in `guild_eventlog` as CMaNGOS keeps it (who invited whom, joined, was promoted or demoted, removed, left).
+enum GuildEventLogType : ubyte
+{
+    invitePlayer = 1,
+    joinGuild = 2,
+    promotePlayer = 3,
+    demotePlayer = 4,
+    uninvitePlayer = 5,
+    leaveGuild = 6,
+}
+
+/// The fewest and the most ranks a guild has.
+enum uint minRanks = 5, maxRanks = 10;
+
+/// The events a guild's log keeps (`GUILD_EVENTLOG_MAX_RECORDS`, and `Guild.EventLogRecordsCount`'s only value): the
+/// rows are a ring of so many places.
+enum uint guildEventLogMax = 100;
 
 /// `SMSG_GUILD_COMMAND_RESULT`: `command` on `text` came to `result`.
 Packet guildCommandResult(GuildCommand command, string text, GuildError result)
@@ -37,8 +100,9 @@ Packet guildEvent(GuildEvent event, const(string)[] strings, ulong guid = 0)
     return Packet(Opcode.SMSG_GUILD_EVENT, w.data);
 }
 
-/// `SMSG_GUILD_QUERY_RESPONSE`: the guild's name, ten rank names, its tabard.
-Packet guildQueryResponse(const ref GuildRecord record)
+/// `SMSG_GUILD_QUERY_RESPONSE`: the guild's name, ten rank names, its tabard (`record`: a guild's `id`, `name`,
+/// `ranks`' `name`s and `emblem`, as `dmangos.world.data.database.GuildRecord` has them).
+Packet guildQueryResponse(Guild)(const ref Guild record)
 {
     ByteWriter w;
     w.put(record.id);
@@ -269,7 +333,9 @@ Packet saveGuildEmblem(uint result)
 unittest
 {
     assert(guildEvent(GuildEvent.motd, ["Hello"]).body_ == [2, 1, 'H', 'e', 'l', 'l', 'o', 0]);
-    GuildRecord r;
+    static struct Rank { string name; }
+    static struct Guild { uint id; string name; Rank[] ranks; uint[5] emblem; }
+    Guild r;
     r.id = 7;
     r.name = "Knights";
     const q = guildQueryResponse(r);
@@ -452,11 +518,10 @@ struct ClientSaveGuildEmblem
  * `MSG_GUILD_EVENT_LOG_QUERY` (2.4.3): the newest hundred events, oldest first, each its type, who did it, to whom
  * (not for a joining or a leaving), the new rank (a promotion's or a demotion's) and its age in seconds (the 3.3.5a
  * client's `Packet_MSG_GUILD_EVENT_LOG_QUERY`, baaronz/decomp; CMaNGOS-tbc's `DisplayGuildEventLog` alike).
+ * `events`: rows as `dmangos.world.data.database.GuildEventRecord` has them.
  */
-Packet guildEventLog(const(GuildEventRecord)[] events, long now)
+Packet guildEventLog(Event)(const(Event)[] events, long now)
 {
-    import dmangos.world.social.guild : GuildEventLogType, guildEventLogMax;
-
     if (events.length > guildEventLogMax)
         events = events[$ - guildEventLogMax .. $];
     ByteWriter w;
@@ -586,8 +651,9 @@ Packet guildBankTabText(ubyte tab, string text)
     return Packet(Opcode.MSG_QUERY_GUILD_BANK_TEXT, w.data);
 }
 
-/// `MSG_GUILD_BANK_LOG_QUERY`: tab `tab`'s log (6: the gold's), its lines' ages counted from `now` (Unix time).
-Packet guildBankLog(ubyte tab, const(GuildBankEventRecord)[] events, long now)
+/// `MSG_GUILD_BANK_LOG_QUERY`: tab `tab`'s log (6: the gold's), its lines' ages counted from `now` (Unix time);
+/// `events`: rows as `dmangos.world.data.database.GuildBankEventRecord` has them.
+Packet guildBankLog(Event)(ubyte tab, const(Event)[] events, long now)
 {
     enum ubyte moveItem = 3, moveItem2 = 7, moneyTab = 6;
     ByteWriter w;

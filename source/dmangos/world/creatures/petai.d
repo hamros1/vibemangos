@@ -46,7 +46,7 @@ mixin template PetBehaviour()
     import dmangos.world.creatures.petai : isAutocastable, petFollowAngle, petFollowDistance, PetSpellOrder;
     import dmangos.world.combat : canReachWithMelee;
     import dmangos.world.combat.relations : canAttack;
-    import dmangos.world.spells : ImplicitTarget, SpellEffect, SpellInfo;
+    import dmangos.world.spells : castNeedsOf, ImplicitTarget, SpellEffect, SpellInfo;
     import dmangos.world.spells.casting : SpellCastResult;
     import dmangos.world.combat.unit : combatRelations;
 
@@ -430,7 +430,7 @@ mixin template PetBehaviour()
         if (started)
             teachFromPetSpell(info.id);
         else if (auto owner = me.map.unit(me.petOwner))
-            owner.tell(imported!"dmangos.protocol.spell".petCastFailed(info.id, castRefusal, info));
+            owner.tell(imported!"dmangos.protocol.spell".petCastFailed(info.id, castRefusal, castNeedsOf(info)));
     }
 
     private bool tryOrderedOpener(const(SpellInfo)* info, UnitRef target)

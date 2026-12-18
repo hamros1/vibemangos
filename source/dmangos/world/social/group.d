@@ -37,19 +37,11 @@ import dmangos.protocol.group : PartyAura, partyAuraSlots, partyAuras;
 import dmangos.protocol.group : emptyGroupList, groupDestroyed, groupSetLeader, groupUninvite, raidTargetList, raidTargetUpdate;
 import dmangos.protocol.login : dungeonDifficulty;
 import dmangos.protocol.packet : Packet;
+public import dmangos.protocol.group : GroupType, GroupUpdate, MemberStatus, targetIconCount;
 
 enum uint maxGroupSize = 5;  /// members of a party, or of a raid's sub-group
 enum uint maxRaidSize = 40;  /// members of a raid
 enum uint maxRaidSubGroups = maxRaidSize / maxGroupSize; /// sub-groups of a raid
-enum uint targetIconCount = 8; /// target icons a group can place
-
-/// A party or a raid.
-enum GroupType : ubyte
-{
-    normal = 0,
-    raid = 1,
-}
-
 /// How a group's loot is shared.
 enum LootMethod : ubyte
 {
@@ -65,51 +57,6 @@ enum RemoveMethod
 {
     leave,
     kick,
-}
-
-/// Flags of a member in the group list and in member stats.
-enum MemberStatus : ubyte
-{
-    offline = 0x00,
-    online = 0x01,
-    pvp = 0x02,
-    dead = 0x04,
-    ghost = 0x08,
-    pvpFreeForAll = 0x10,
-    zoneOut = 0x20,
-    afk = 0x40,
-    dnd = 0x80,
-}
-
-/// What an `SMSG_PARTY_MEMBER_STATS` carries (2.4.3 has no negative auras' bit, so the pet's come down one: CMaNGOS-tbc
-/// `GroupUpdateFlags`).
-/// ditto
-enum GroupUpdate : uint
-{
-    none = 0,
-    status = 0x00000001,
-    currentHealth = 0x00000002,
-    maxHealth = 0x00000004,
-    powerType = 0x00000008,
-    currentPower = 0x00000010,
-    maxPower = 0x00000020,
-    level = 0x00000040,
-    zone = 0x00000080,
-    position = 0x00000100,
-    auras = 0x00000200,
-    negativeAuras = isTbc ? 0 : 0x00000400,
-    petGuid = isTbc ? 0x00000400 : 0x00000800,
-    petName = isTbc ? 0x00000800 : 0x00001000,
-    petModel = isTbc ? 0x00001000 : 0x00002000,
-    petCurrentHealth = isTbc ? 0x00002000 : 0x00004000,
-    petMaxHealth = isTbc ? 0x00004000 : 0x00008000,
-    petPowerType = isTbc ? 0x00008000 : 0x00010000,
-    petCurrentPower = isTbc ? 0x00010000 : 0x00020000,
-    petMaxPower = isTbc ? 0x00020000 : 0x00040000,
-    petAuras = isTbc ? 0x00040000 : 0x00080000,
-    petNegativeAuras = isTbc ? 0 : 0x00100000,
-    pet = isTbc ? 0x0007FC00 : 0x001FF800,  /// every pet flag
-    full = isTbc ? 0x0007FFFF : 0x001FFFFF, /// every flag
 }
 
 private enum : uint
@@ -1508,7 +1455,7 @@ unittest
     assert(stats[0 .. 2] == [1, 7] && stats[2 .. 6] == [0x3B, 0, 0, 0]);
     enum powerOffset = isWotlk ? 12 : isTbc ? 10 : 9;
     assert(stats.length == powerOffset + 5 && stats[6] == MemberStatus.online && stats[powerOffset] == Power.rage);
-    const offline = partyMemberStatsFull(7, null, 0).body_;
+    const offline = partyMemberStatsFull(7, PlayerState.init, 0).body_;
     static if (isWotlk)
         assert(offline == [0, 1, 7, 1, 0, 0, 0, 0, 0]);
     else static if (isTbc)

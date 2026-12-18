@@ -9,13 +9,101 @@ import std.typecons : Nullable;
 import dmangos.serialization;
 import dmangos.bytes : ByteWriter;
 import dmangos.protocol.packet : Packet;
-import dmangos.world.instances.bgqueue : battlegroundMaps, BattlegroundStatus, BattlegroundType;
 import dmangos.protocol.opcodes : Opcode;
-import dmangos.world.instances.bgqueue : battlegroundWireId;
 
 import dmangos.clientversion : isTbc;
 import dmangos.clientversion : isWotlk;
-import dmangos.world.objects : UpdateValues;
+
+/// A battleground type: the index of `BattlemasterList.dbc` and of `battleground_template`.
+enum BattlegroundType : ubyte
+{
+    none = 0,
+    alteracValley = 1,
+    warsongGulch = 2,
+    arathiBasin = 3,
+    nagrandArena = 4,     /// 2.4.3's arenas (`BattlemasterList.dbc`)
+    bladesEdgeArena = 5,
+    allArenas = 6,        /// what an arena battlemaster queues for: a match goes to one of the three
+    eyeOfTheStorm = 7,    /// 2.4.3
+    ruinsOfLordaeron = 8,
+    strandOfTheAncients = 9, /// 3.3.5a's
+    dalaranSewers = 10,      /// 3.3.5a's arenas
+    ringOfValor = 11,
+    /// 3.3.5a's Random Battleground (patch 3.3.3; `BattlemasterList.dbc` 32, `randomWireId`): a queue whose matches
+    /// go to one of its battlegrounds (`randomPool`), as `allArenas`' to one of the arenas
+    randomBattleground = 12,
+    isleOfConquest = 13, /// 3.3.5a's (patch 3.2.0; `BattlemasterList.dbc` 30, `isleWireId`)
+}
+
+/// The types each version knows (an array's length).
+enum uint battlegroundTypeCount = isWotlk ? 14
+    : isTbc ? 9 : 4;
+
+/// 3.3.5a: the Random Battleground's number in the client (`BattlemasterList.dbc`).
+enum uint randomWireId = 32;
+
+/// ditto: the Isle of Conquest's
+enum uint isleWireId = 30;
+
+/// Each type's map.
+immutable uint[battlegroundTypeCount] battlegroundMaps = () {
+    uint[battlegroundTypeCount] maps;
+    static if (isWotlk)
+        maps = [0, 30, 489, 529, 559, 562, 0, 566, 572, 607, 617, 618, 0, 628];
+    else static if (isTbc)
+        maps = [0, 30, 489, 529, 559, 562, 0, 566, 572];
+    else
+        maps = [0, 30, 489, 529];
+    return maps;
+}();
+
+/**
+ * How the client names a battleground: 1.12 by its map; 2.4.3 by its `BattlemasterList.dbc` id, which is the type
+ * (AV 1, WSG 2, AB 3: CMaNGOS-tbc `BattleGroundTypeId`).
+ */
+uint battlegroundWireId(BattlegroundType type) pure nothrow @nogc @safe
+{
+    if (isWotlk && type == BattlegroundType.randomBattleground)
+        return randomWireId;
+    if (isWotlk && type == BattlegroundType.isleOfConquest)
+        return isleWireId;
+    return isTbc ? type : battlegroundMaps[type];
+}
+
+/// ditto: the battleground the client named; `none` if it is none
+BattlegroundType battlegroundOfWireId(uint id) pure nothrow @nogc @safe
+{
+    if (isWotlk && id == randomWireId)
+        return BattlegroundType.randomBattleground;
+    if (isWotlk && id == isleWireId)
+        return BattlegroundType.isleOfConquest;
+    if (isWotlk && id == BattlegroundType.isleOfConquest)
+        return BattlegroundType.none; // (our number, not the client's)
+    static if (isTbc)
+        return id > 0 && id < battlegroundMaps.length && (battlegroundMaps[id] || id == BattlegroundType.allArenas)
+            ? cast(BattlegroundType) id : BattlegroundType.none;
+    else
+        return battlegroundOfMap(id);
+}
+
+/// The battleground on map `map`; `none` if it is none.
+BattlegroundType battlegroundOfMap(uint map) pure nothrow @nogc @safe
+{
+    foreach (i, m; battlegroundMaps)
+        if (m == map && m && i) // (a type of no map, `allArenas`, is no map's)
+            return cast(BattlegroundType) i;
+    return BattlegroundType.none;
+}
+
+/// Where a player (or a copy) stands, as `SMSG_BATTLEFIELD_STATUS` says it.
+enum BattlegroundStatus : ubyte
+{
+    none = 0,
+    waitQueue = 1,  /// waiting in a queue
+    waitJoin = 2,   /// invited, or (a copy) made and not started
+    inProgress = 3,
+    waitLeave = 4,  /// (a copy) over: its players leave
+}
 
 /**
  * `SMSG_BATTLEFIELD_STATUS`: queue slot `slot`'s state. `time1` and `time2`: waiting, the average wait and the time
@@ -292,8 +380,9 @@ unittest
     assert(shown[4] == 2 /* after the count of players, none */ && shown.length == (isTbc ? 8 : 5) + 2 * 16 && shown[$ - 16] == 8);
 }
 
-/// `MSG_INSPECT_HONOR_STATS`: player `guid`'s honor, from its fields `v`, and its highest rank's `visualRank`.
-Packet inspectHonorStats(ulong guid, const ref UpdateValues v, ubyte visualRank)
+/// `MSG_INSPECT_HONOR_STATS`: player `guid`'s honor, from its fields `v` (`dmangos.world.objects.UpdateValues`), and
+/// its highest rank's `visualRank`.
+Packet inspectHonorStats(Values)(ulong guid, const ref Values v, ubyte visualRank)
 {
     import dmangos.protocol.updatefields;
 

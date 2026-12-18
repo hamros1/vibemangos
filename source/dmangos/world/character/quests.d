@@ -15,6 +15,9 @@ import dmangos.clientversion : isWotlk;
 import dmangos.mysql : MySqlConnection;
 import dmangos.protocol.updatefields : PLAYER_QUEST_LOG_1_1;
 import dmangos.world.social.dungeonfinder : DungeonFinderData;
+public import dmangos.protocol.quest : questFlagAutoAccept, questFlagAutoRewarded, questFlagHiddenRewards,
+    questFlagNoMoneyForXp, questFlagPartyAccept, questFlagSharable, questFlagStayAlive, questObjectives,
+    questReputations, questRewardChoices, questRewards;
 
 /// Quests a quest log holds (2.4.3: 25, CMaNGOS-tbc `MAX_QUEST_LOG_SIZE`).
 enum uint maxQuestLogSize = isTbc ? 25 : 20;
@@ -49,9 +52,6 @@ uint questLogField(uint slot, uint word) pure nothrow @nogc @safe
 {
     return PLAYER_QUEST_LOG_1_1 + questLogStride * slot + word;
 }
-
-/// A quest's objectives, reward choices, rewards and reputation rewards, at most.
-enum uint questObjectives = 4, questRewardChoices = 6, questRewards = 4, questReputations = 5;
 
 /// Where a character stands with a quest.
 enum QuestState : ubyte
@@ -210,10 +210,6 @@ unittest
     assert(secondsToDailyReset(six) == 86_400 && secondsToDailyReset(six - 1) == 1);
     assert(dailyDay(six) == dailyDay(six - 1) + 1);
 }
-
-enum uint questFlagStayAlive = 0x01, questFlagPartyAccept = 0x02, questFlagSharable = 0x08,
-    questFlagNoMoneyForXp = 0x100 /* 3.3.5a */, questFlagHiddenRewards = 0x200,
-    questFlagAutoRewarded = 0x400, questFlagAutoAccept = 0x80000;
 
 /// Bits of the `SpecialFlags` column (some worked out at load).
 enum uint specialRepeatable = 0x01, specialExplorationOrEvent = 0x02, specialDeliver = 0x08,

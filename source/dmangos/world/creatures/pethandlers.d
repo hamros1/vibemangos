@@ -1181,7 +1181,7 @@ final class Pets
         me.spells.seeFrom(victim.state.guid);
         auto bar = ActionBar.initial();
         me.deliver(petSpellsPacket(victim.state.guid, ReactState.passive,
-            CommandState.follow, bar, null, null));
+            CommandState.follow, bar, PetSpellRecord[].init, null));
     }
 
     /// The possession of a player ends: it is its own again, this player's client moves this player again.

@@ -57,14 +57,6 @@ enum float assistanceRadius = 5;
 enum int assistanceDelay = 1500; /// ditto
 enum float checkForHelpRadius = 5; /// ditto
 
-/// How a creature reacts to others.
-enum ReactState : ubyte
-{
-    passive,    /// never attacks
-    defensive,  /// fights back
-    aggressive, /// also attacks on sight
-}
-
 /// The least and the most aggro radius, in yards (docs/FORMULAS.md, "Aggro radius").
 enum float minAggroRadius = 5, maxAggroRadius = 45;
 
@@ -2126,6 +2118,7 @@ bool isNeutralToAll(const ref FactionTemplateEntry t) pure nothrow @nogc @safe
 }
 
 import dmangos.world.data.clientdata : FactionTemplateEntry;
+public import dmangos.protocol.pet : ReactState;
 
 // ---------------------------------------------------------------------------
 // Tests

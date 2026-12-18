@@ -7,8 +7,32 @@ import dmangos.serialization;
 import dmangos.bytes : ByteWriter;
 import dmangos.protocol.packet : Packet;
 import dmangos.protocol.opcodes : Opcode;
-import dmangos.world.social.tradehandlers : TradeStatus;
 import dmangos.clientversion : isTbc;
+
+/// The trade statuses the client knows (`SMSG_TRADE_STATUS`).
+enum TradeStatus : uint
+{
+    busy = 0,
+    beginTrade = 1,
+    openWindow = 2,
+    tradeCanceled = 3,
+    tradeAccept = 4,
+    busy2 = 5,
+    noTarget = 6,
+    backToTrade = 7,
+    tradeComplete = 8,
+    tradeRejected = 9,
+    targetTooFar = 10,
+    wrongFaction = 11,
+    closeWindow = 12,
+    ignoreYou = 14,
+    youStunned = 15,
+    targetStunned = 16,
+    youDead = 17,
+    targetDead = 18,
+    youLogout = 19,
+    targetLogout = 20,
+}
 
 /// `SMSG_TRADE_STATUS`: the trade's state; with `trader` when it begins, the result when the window closes.
 Packet tradeStatus(TradeStatus status, ulong trader = 0, uint result = 0, bool targetResult = false)

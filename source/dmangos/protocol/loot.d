@@ -7,9 +7,57 @@ module dmangos.protocol.loot;
 import dmangos.serialization;
 import dmangos.bytes : ByteWriter;
 import dmangos.protocol.packet : Packet;
-import dmangos.world.character.loot : ClientLootType, LootError, LootSlotType, lootRollSeconds, RollVote;
 import dmangos.protocol.opcodes : Opcode;
 import dmangos.clientversion : isWotlk;
+
+/// `LootSlotType`: what a looter may do with an item it is shown; `none`: it is not shown.
+enum LootSlotType : ubyte
+{
+    normal = 0,
+    view = 1,
+    master = 2,
+    reqs = 3,
+    owner = 4, /// 3.3.5a: the looter's alone: no question of binding first (the client's `CGLootInfo`, LootFrame.cpp)
+    none = 0xFF,
+}
+
+/// `ClientLootType`
+enum ClientLootType : ubyte
+{
+    corpse = 1,
+    pickpocketing = 2,
+    fishing = 3,
+    disenchanting = 4,
+}
+
+/// `LootError`
+enum LootError : ubyte
+{
+    didntKill = 0,
+    tooFar = 4,
+    badFacing = 5,
+    locked = 6,
+    notStanding = 8,
+    stunned = 9,
+    playerNotFound = 10,
+    masterInvFull = 12,
+    masterUniqueItem = 13,
+    masterOther = 14,
+}
+
+/// `RollVote`
+enum RollVote : ubyte
+{
+    pass = 0,
+    need = 1,
+    greed = 2,
+    disenchant = 3,
+    notEmittedYet = 4,
+    notValid = 5,
+}
+
+/// A group roll's time: a minute to choose.
+enum lootRollSeconds = 60;
 
 /// An item a looter sees in the loot window (`lootResponse`).
 struct LootShown

@@ -7,8 +7,47 @@ import dmangos.serialization;
 import dmangos.bytes : ByteWriter;
 import dmangos.protocol.packet : Packet;
 import dmangos.protocol.opcodes : Opcode;
-import dmangos.world.social : FriendInfo, FriendsResult, FriendStatus;
 import dmangos.clientversion : isTbc;
+
+/// `FriendsResult`
+enum FriendsResult : ubyte
+{
+    dbError = 0x00,
+    listFull = 0x01,
+    online = 0x02,
+    offline = 0x03,
+    notFound = 0x04,
+    removed = 0x05,
+    addedOnline = 0x06,
+    addedOffline = 0x07,
+    already = 0x08,
+    self = 0x09,
+    enemy = 0x0A,
+    ignoreFull = 0x0B,
+    ignoreSelf = 0x0C,
+    ignoreNotFound = 0x0D,
+    ignoreAlready = 0x0E,
+    ignoreAdded = 0x0F,
+    ignoreRemoved = 0x10,
+    flagsChanged = 0x1A, /// 3.3.5a: the friend's AFK or DND (the client's `FriendList::HandleStatus`)
+    areaChanged = 0x1B,  /// 3.3.5a: where it is now
+}
+
+/// `FriendStatus`
+enum FriendStatus : ubyte
+{
+    offline = 0,
+    online = 1,
+    afk = 2,
+    dnd = 4,
+}
+
+/// What a friend list says of an online friend.
+struct FriendInfo
+{
+    FriendStatus status;
+    uint area, level, classId;
+}
 
 /// `SMSG_FRIEND_STATUS`: `result` about `guid` (with its state when it is online).
 Packet friendStatus(FriendsResult result, ulong guid, const FriendInfo info = FriendInfo.init, string note = "")

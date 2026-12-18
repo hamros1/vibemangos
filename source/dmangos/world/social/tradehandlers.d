@@ -29,31 +29,7 @@ import dmangos.protocol.item : enchantmentLog;
 import dmangos.protocol.trade : tradeStatus;
 import dmangos.world.character.enchantments : EnchantmentSlot;
 import dmangos.world.spells : SpellInfo;
-
-/// The trade statuses the client knows (`SMSG_TRADE_STATUS`).
-enum TradeStatus : uint
-{
-    busy = 0,
-    beginTrade = 1,
-    openWindow = 2,
-    tradeCanceled = 3,
-    tradeAccept = 4,
-    busy2 = 5,
-    noTarget = 6,
-    backToTrade = 7,
-    tradeComplete = 8,
-    tradeRejected = 9,
-    targetTooFar = 10,
-    wrongFaction = 11,
-    closeWindow = 12,
-    ignoreYou = 14,
-    youStunned = 15,
-    targetStunned = 16,
-    youDead = 17,
-    targetDead = 18,
-    youLogout = 19,
-    targetLogout = 20,
-}
+public import dmangos.protocol.trade : TradeStatus;
 
 /// Trade slots: seven, of which six change hands (the last is "will not be traded").
 enum uint tradeSlotCount = 7, tradeSlotTradedCount = 6;

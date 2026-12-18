@@ -9,19 +9,60 @@ import dmangos.bytes : ByteReader, ByteWriter;
 import dmangos.protocol.packet : Packet;
 import dmangos.protocol.spell : ClientLearnTalent;
 import dmangos.protocol.opcodes : Opcode;
-import dmangos.world.spells.casting : SpellTargets;
-import dmangos.world.creatures.ai : ReactState;
-import dmangos.world.data.database : PetSpellRecord;
-import dmangos.world.creatures.pet : ActionBar, actionButton, CommandState, PetCooldown, StableEntry;
+import dmangos.protocol.spell : SpellTargets;
 import dmangos.clientversion : isTbc, isWotlk;
+
+/// What the pet was last told to do.
+enum CommandState : ubyte
+{
+    stay = 0,
+    follow = 1,
+    attack = 2,
+    dismiss = 3,
+}
+
+/// An action and its type in one word.
+uint actionButton(uint action, ubyte type) pure nothrow @nogc @safe
+{
+    return (action & 0x00FF_FFFF) | uint(type) << 24;
+}
+
+/// A cooldown of a pet's spell, for `SMSG_PET_SPELLS`.
+struct PetCooldown
+{
+    uint spell;
+    uint spellMs;
+    uint category;
+    uint categoryMs;
+}
+
+/// One stabled (or the current) pet, for `MSG_LIST_STABLED_PETS`.
+struct StableEntry
+{
+    uint number;
+    uint entry;
+    uint level;
+    string name;
+    uint loyalty;
+    ubyte slot; /// 1: the current pet; 2, 3: the stable slots; 3 also: a dismissed pet
+}
+
+/// How a creature reacts to others.
+enum ReactState : ubyte
+{
+    passive,    /// never attacks
+    defensive,  /// fights back
+    aggressive, /// also attacks on sight
+}
 
 /**
  * `SMSG_PET_SPELLS`: the pet, its react and command states, the ten
  * buttons, the spells it knows (for the spellbook) and its cooldowns. An empty body (just a zero
- * guid) takes the bar away.
+ * guid) takes the bar away. `bar`: its `buttons` (`dmangos.world.creatures.pet.ActionBar`); `spells`: each its
+ * `spell` and `active` (`dmangos.world.data.database.PetSpellRecord`).
  */
-Packet petSpellsPacket(ulong pet, ReactState react, CommandState command, const ref ActionBar bar,
-    const(PetSpellRecord)[] spells, const(PetCooldown)[] cooldowns, uint family = 0)
+Packet petSpellsPacket(Bar, Spell)(ulong pet, ReactState react, CommandState command, const ref Bar bar,
+    const(Spell)[] spells, const(PetCooldown)[] cooldowns, uint family = 0)
 {
     ByteWriter w;
     w.put(pet);

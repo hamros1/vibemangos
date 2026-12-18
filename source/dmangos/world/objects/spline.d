@@ -14,55 +14,7 @@ import dmangos.bytes : ByteReader, ByteWriter;
 import dmangos.vmap.math : Vector3;
 import dmangos.world.objects.movement : jumpGravity, Position;
 import dmangos.clientversion : isWotlk;
-
-/// The spline flags of `SMSG_MONSTER_MOVE`.
-enum SplineFlags : uint
-{
-    none = 0,
-    done = 0x0000_0001,
-    falling = 0x0000_0002,
-    runMode = 0x0000_0100,
-    flying = 0x0000_0200,
-    finalPoint = 0x0001_0000,
-    finalTarget = 0x0002_0000,
-    finalAngle = 0x0004_0000,
-    cyclic = 0x0010_0000,
-    enterCycle = 0x0020_0000,
-
-    finalFacing = finalPoint | finalTarget | finalAngle, /// any final facing
-    noMonsterMove = finalFacing | done,                 /// nothing to send in `SMSG_MONSTER_MOVE`
-}
-
-/**
- * `flags` (`SplineFlags`, 1.12's values) as this build's client numbers them: 3.3.5a renumbered them and has no run
- * mode (a walking unit's movement flags say it: the decompilation's `SPLINEFLAG_*`).
- */
-uint wireSplineFlags(uint flags) pure nothrow @nogc @safe
-{
-    static if (isWotlk)
-    {
-        static immutable uint[2][8] map = [[SplineFlags.done, 0x100], [SplineFlags.falling, 0x200],
-            [SplineFlags.flying, 0x2000], [SplineFlags.finalPoint, 0x8000], [SplineFlags.finalTarget, 0x10000],
-            [SplineFlags.finalAngle, 0x20000], [SplineFlags.cyclic, 0x80000], [SplineFlags.enterCycle, 0x100000]];
-        uint wire;
-        foreach (pair; map)
-            if (flags & pair[0])
-                wire |= pair[1];
-        return wire;
-    }
-    else
-        return flags;
-}
-
-/// The byte after the spline id: how the unit faces at the end, or a stop.
-enum MonsterMoveType : ubyte
-{
-    normal = 0,
-    stop = 1,
-    facingSpot = 2,
-    facingTarget = 3,
-    facingAngle = 4,
-}
+public import dmangos.protocol.movement : SplineFlags, wireSplineFlags, MonsterMoveType, packXYZ;
 
 /// A linear path walked in time, in milliseconds: see the module documentation.
 struct MoveSpline
@@ -313,14 +265,6 @@ float wrapAngle(float angle) pure nothrow @nogc @safe
     enum float twoPi = 2 * PI;
     return angle - twoPi * floor(angle / twoPi);
 }
-
-/// A packed offset: in quarter yards, 11, 11 and 10 bits.
-uint packXYZ(float x, float y, float z) pure nothrow @nogc @safe
-{
-    return (cast(int)(x / 0.25f) & 0x7FF) | (cast(int)(y / 0.25f) & 0x7FF) << 11
-        | (cast(int)(z / 0.25f) & 0x3FF) << 22;
-}
-
 
 unittest
 {
