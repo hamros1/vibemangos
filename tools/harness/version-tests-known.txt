@@ -3,6 +3,8 @@
 # client, which speaks 1.12 (world/tests/testclient.d). check.sh runs every other module's tests on those builds, then
 # each of these alone, and fails on one that passes now: take its line out. Only ever shrinks: make a module's tests
 # version-aware (the version's own values, or `static if` around what is 1.12's alone), then take it off.
+ClientTbc dmangos.protocol.crypt
+ClientTbc dmangos.protocol.movementinfo
 ClientTbc dmangos.world.character.death
 ClientTbc dmangos.world.character.experience
 ClientTbc dmangos.world.character.inventory
@@ -16,11 +18,10 @@ ClientTbc dmangos.world.character.reputationhandlers
 ClientTbc dmangos.world.character.stats
 ClientTbc dmangos.world.character.teleport
 ClientTbc dmangos.world.cluster.battlegroup
+ClientTbc dmangos.world.combat
 ClientTbc dmangos.world.combat.combathandlers
 ClientTbc dmangos.world.combat.duelhandlers
 ClientTbc dmangos.world.combat.honorweek
-ClientTbc dmangos.world.combat
-ClientTbc dmangos.world.creatures.casting
 ClientTbc dmangos.world.creatures.npchandlers
 ClientTbc dmangos.world.creatures.petai
 ClientTbc dmangos.world.events.sunsreach
@@ -30,21 +31,19 @@ ClientTbc dmangos.world.gm.commands
 ClientTbc dmangos.world.instances.alterac
 ClientTbc dmangos.world.instances.bgqueue
 ClientTbc dmangos.world.instances.warsong
-ClientTbc dmangos.world.objects.gameobjecthandlers
-ClientTbc dmangos.protocol.movementinfo
 ClientTbc dmangos.world.objects
+ClientTbc dmangos.world.objects.gameobjecthandlers
 ClientTbc dmangos.world.objects.rituals
 ClientTbc dmangos.world.objects.spline
-ClientTbc dmangos.protocol.crypt
 ClientTbc dmangos.world.session.inworld
 ClientTbc dmangos.world.session.queries
+ClientTbc dmangos.world.social
 ClientTbc dmangos.world.social.channel
 ClientTbc dmangos.world.social.channelhandlers
 ClientTbc dmangos.world.social.channelservice
 ClientTbc dmangos.world.social.group
 ClientTbc dmangos.world.social.grouphandlers
 ClientTbc dmangos.world.social.guildhandlers
-ClientTbc dmangos.world.social
 ClientTbc dmangos.world.spells.aurahandlers
 ClientTbc dmangos.world.spells.auras
 ClientTbc dmangos.world.spells.effecthandlers
@@ -53,6 +52,7 @@ ClientTbc dmangos.world.tests.battlegroundtests
 ClientTbc dmangos.world.tests.charactertests
 ClientTbc dmangos.world.tests.classspelltests
 ClientTbc dmangos.world.tests.contexttests
+ClientTbc dmangos.world.tests.creaturecastingtests
 ClientTbc dmangos.world.tests.inventorytests
 ClientTbc dmangos.world.tests.itemtests
 ClientTbc dmangos.world.tests.loottests
@@ -64,6 +64,8 @@ ClientTbc dmangos.world.tests.spellhandlertests
 ClientTbc dmangos.world.tests.upstreamtests
 ClientWotlk dmangos.content.naxxramas
 ClientWotlk dmangos.content.onyxia
+ClientWotlk dmangos.protocol.crypt
+ClientWotlk dmangos.protocol.movementinfo
 ClientWotlk dmangos.world.character.death
 ClientWotlk dmangos.world.character.environment
 ClientWotlk dmangos.world.character.experience
@@ -83,17 +85,16 @@ ClientWotlk dmangos.world.character.taxi
 ClientWotlk dmangos.world.character.taxihandlers
 ClientWotlk dmangos.world.character.teleport
 ClientWotlk dmangos.world.cluster.battlegroup
+ClientWotlk dmangos.world.combat
 ClientWotlk dmangos.world.combat.combathandlers
 ClientWotlk dmangos.world.combat.duelhandlers
 ClientWotlk dmangos.world.combat.honorweek
-ClientWotlk dmangos.world.combat
 ClientWotlk dmangos.world.creatures.ai
-ClientWotlk dmangos.world.creatures.casting
 ClientWotlk dmangos.world.creatures.guardians
 ClientWotlk dmangos.world.creatures.motion
 ClientWotlk dmangos.world.creatures.npchandlers
-ClientWotlk dmangos.world.creatures.petai
 ClientWotlk dmangos.world.creatures.pet
+ClientWotlk dmangos.world.creatures.petai
 ClientWotlk dmangos.world.creatures.senses
 ClientWotlk dmangos.world.data.clientdata
 ClientWotlk dmangos.world.data.conditions
@@ -106,19 +107,18 @@ ClientWotlk dmangos.world.instances.alterac
 ClientWotlk dmangos.world.instances.arathi
 ClientWotlk dmangos.world.instances.bgqueue
 ClientWotlk dmangos.world.instances.warsong
+ClientWotlk dmangos.world.objects
 ClientWotlk dmangos.world.objects.collision
 ClientWotlk dmangos.world.objects.elevators
 ClientWotlk dmangos.world.objects.gameobject
 ClientWotlk dmangos.world.objects.gameobjecthandlers
-ClientWotlk dmangos.protocol.movementinfo
-ClientWotlk dmangos.world.objects
 ClientWotlk dmangos.world.objects.rituals
 ClientWotlk dmangos.world.objects.spline
 ClientWotlk dmangos.world.objects.transports
 ClientWotlk dmangos.world.session.charscreen
-ClientWotlk dmangos.protocol.crypt
 ClientWotlk dmangos.world.session.inworld
 ClientWotlk dmangos.world.session.queries
+ClientWotlk dmangos.world.social
 ClientWotlk dmangos.world.social.arenaresults
 ClientWotlk dmangos.world.social.arenateam
 ClientWotlk dmangos.world.social.channel
@@ -127,7 +127,6 @@ ClientWotlk dmangos.world.social.channelservice
 ClientWotlk dmangos.world.social.group
 ClientWotlk dmangos.world.social.grouphandlers
 ClientWotlk dmangos.world.social.guildhandlers
-ClientWotlk dmangos.world.social
 ClientWotlk dmangos.world.spells.aurahandlers
 ClientWotlk dmangos.world.spells.auras
 ClientWotlk dmangos.world.spells.effecthandlers
@@ -137,6 +136,7 @@ ClientWotlk dmangos.world.tests.battlegroundtests
 ClientWotlk dmangos.world.tests.charactertests
 ClientWotlk dmangos.world.tests.classspelltests
 ClientWotlk dmangos.world.tests.contexttests
+ClientWotlk dmangos.world.tests.creaturecastingtests
 ClientWotlk dmangos.world.tests.inventorytests
 ClientWotlk dmangos.world.tests.itemtests
 ClientWotlk dmangos.world.tests.loottests
