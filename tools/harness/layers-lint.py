@@ -2,11 +2,12 @@
 """The layer ratchet (docs/ARCHITECTURE.md, "Layers").
 
 Reads every module's imports (`import a.b : c;`, `import a.b, c.d;`, `imported!"a.b"`; in functions too, not in
-comments, strings or unittests, which may use a higher layer's test helpers, except in the protocol and below) and puts each module in a unit: a top-level package of source/dmangos, or a
-subpackage of `dmangos.world` (`world.core`, `world.spells`, ...; and the login server's main module). LAYERS orders the units from the bottom up. An
-import from a unit to one in a higher layer is a back-edge; tools/harness/layers-uses.txt records how many there are
-for each pair of units (`from->to n`). A pair above its record fails, one below lowers its line; a pair not recorded
-has none allowed. The layers up to the protocol's have no back-edge at all, whatever the record says.
+comments, strings, unittests or `version (unittest)` parts, which may use a higher layer's test helpers, except in the
+protocol and below) and puts each module in a unit: a top-level package of source/dmangos, or a subpackage of
+`dmangos.world` (`world.core`, `world.spells`, ...; and the login server's main module). LAYERS orders the units from
+the bottom up. An import from a unit to one in a higher layer is a back-edge; tools/harness/layers-uses.txt records
+how many there are for each pair of units (`from->to n`). A pair above its record fails, one below lowers its line; a
+pair not recorded has none allowed. The layers up to the protocol's have no back-edge at all, whatever the record says.
 
 The run lowers its record itself, and `--write --allow-raise` alone raises one (tools/harness/ratchet.py).
 
@@ -14,7 +15,7 @@ The run lowers its record itself, and `--write --allow-raise` alone raises one (
 """
 import collections, glob, os, re, sys
 
-from deps import strip, without_unittests
+from deps import _block_end, strip, without_unittests
 import ratchet
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -59,6 +60,23 @@ def imported(text):
                 yield name
 
 
+TEST_VERSION = re.compile(r'^[ \t]*version\s*\(\s*unittest\s*\)', re.M)
+
+
+def without_tests(text):
+    """`text` (stripped) without its unittests and `version (unittest)` parts (a block, or one declaration)."""
+    text = without_unittests(text)
+    out, i = [], 0
+    for m in TEST_VERSION.finditer(text):
+        if m.start() < i:
+            continue
+        out.append(text[i:m.start()])
+        rest = text[m.end():].lstrip()
+        i = _block_end(text, m.end()) if rest.startswith('{') else text.find(';', m.end()) + 1
+    out.append(text[i:])
+    return ''.join(out)
+
+
 def module_of(path):
     name = os.path.relpath(path, SOURCE)[:-2].replace(os.sep, '.')
     return 'dmangos.' + (name[:-len('.package')] if name.endswith('.package') else name)
@@ -72,7 +90,7 @@ def back_edges():
         if me not in LEVEL:
             sys.exit('layers-lint: %s is in no layer: add its unit to LAYERS' % me)
         text = strip(open(path).read())
-        for name in imported(text if LEVEL[me] <= CLEAN else without_unittests(text)):
+        for name in imported(text if LEVEL[me] <= CLEAN else without_tests(text)):
             to = unit(name)
             if to not in LEVEL:
                 sys.exit('layers-lint: %s imports %s, in no layer: add its unit to LAYERS' % (path, name))

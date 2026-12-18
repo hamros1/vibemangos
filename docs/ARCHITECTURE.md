@@ -74,7 +74,7 @@ record: `writeValues(Values)`, `MovementBlockOf!Spline`, `questDetails(Quest)`).
 them publicly, so its users still find them there.
 
 `tools/harness/layers-lint.py` keeps the order: it reads every module's imports (not its comments or strings, nor its
-unittests above the protocol, which may use a higher layer's test helpers), and tools/harness/layers-uses.txt records
+unittests and `version (unittest)` parts above the protocol, which may use a higher layer's test helpers), and tools/harness/layers-uses.txt records
 the imports that go up a layer, per pair of units (`world.core->world.creatures 38`). A pair above its record fails,
 one below has its line lowered by the run itself (tools/harness/ratchet.py); the protocol and the layers below it
 have none, unittests included. `--show` lists every one by module.

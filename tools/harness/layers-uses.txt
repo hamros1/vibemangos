@@ -1,13 +1,11 @@
 # Imports from a lower layer to a higher one, per pair of units (tools/harness/layers-lint.py, docs/ARCHITECTURE.md "Layers"): only ever lowered.
-cluster->world.cluster 4
-cluster->world.core 6
+cluster->world.cluster 3
+cluster->world.core 5
 cluster->world.objects 1
 cluster->world.tests 2
-content->world.tests 2
-world.character->world.tests 6
 world.combat->world.tests 2
 world.core->content 1
-world.core->extractor 2
+world.core->extractor 1
 world.core->world.character 22
 world.core->world.cluster 23
 world.core->world.combat 10
@@ -20,7 +18,6 @@ world.core->world.social 15
 world.core->world.spells 11
 world.core->world.tests 1
 world.core->world.vehicles 1
-world.creatures->world.tests 5
 world.data->world.character 48
 world.data->world.combat 7
 world.data->world.core 15
@@ -31,8 +28,6 @@ world.data->world.instances 7
 world.data->world.objects 16
 world.data->world.social 5
 world.data->world.spells 7
-world.events->world.tests 2
-world.gm->world.tests 1
 world.objects->world.character 21
 world.objects->world.cluster 5
 world.objects->world.combat 7
@@ -44,6 +39,4 @@ world.objects->world.session 7
 world.objects->world.social 5
 world.objects->world.spells 16
 world.objects->world.vehicles 2
-world.session->world.tests 4
-world.social->world.tests 7
-world.spells->world.tests 3
+world.social->world.tests 1
