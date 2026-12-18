@@ -38,7 +38,7 @@ implemented and tested. Command scripts are planned.
 
 The framework does not import the core: it declares what it needs as interfaces (`CreatureHost`,
 `InstanceHost`), which the core implements. Scripts import only `dmangos.scripting` (their unit tests also the
-world's test kit; `ruinsofahnqiraj.d` still takes `NpcFlag` from the world, to be moved). A script therefore
+world's test kit). A script therefore
 cannot reach a `Creature`, a `Map` or a session: what it can do is exactly what the API offers, and
 every operation goes through the same checks a player's action would.
 

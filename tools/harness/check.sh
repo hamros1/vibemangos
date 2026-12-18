@@ -75,6 +75,8 @@ stage "old script forms (numbered signals, hand timers, sight distances), agains
 python3 "$REPO/tools/harness/script-style-lint.py" || { echo "FAIL: a script uses an old form more (docs/SCRIPTING.md, \"Writing a boss\")"; exit 1; }
 stage "the documents name only files and modules that exist (tools/harness/doc-lint.py)"
 python3 "$REPO/tools/harness/doc-lint.py" || { echo "FAIL: a document names a file or module that does not exist"; exit 1; }
+stage "the world schema version the server needs is the newest migration (tools/harness/schema-lint.py)"
+python3 "$REPO/tools/harness/schema-lint.py" || { echo "FAIL: the world schema version the server needs is not the newest migration"; exit 1; }
 stage "the script API, against tools/harness/script-api.txt"
 with_build_lock python3 "$REPO/tools/harness/api-lint.py" || { echo "FAIL: the script API changed (docs/SCRIPTING.md, \"The API is frozen\")"; exit 1; }
 
@@ -212,6 +214,17 @@ if [ $mode != fast ]; then
     stage "a game master's edits outlive a re-import (tools/world/edits-check.py)"
     python3 -B "$REPO/tools/world/edits-check.py" "$UPSTREAM_DB_NAME" dmangos_import_check "$WORLD_FIXES" -- "$MARIADB_ROOT/usr/bin/mariadb" \
         -S "$SOCK" -u root || { echo "FAIL: a re-import loses a game master's edits"; kill $servers_pid $unit_pid $versions_pid 2>/dev/null; exit 1; }
+fi
+stage "every world fix runs twice without harm (tools/world/fixes.py rerun-check; 2.4.3 and 3.3.5a in the full check)"
+python3 -B "$REPO/tools/world/fixes.py" rerun-check dmangos_import_check "$WORLD_FIXES" --in-place -- "$MARIADB_ROOT/usr/bin/mariadb" \
+    -S "$SOCK" -u root || { echo "FAIL: a world fix cannot be run again"; kill $servers_pid $unit_pid $versions_pid 2>/dev/null; exit 1; }
+if [ $mode != fast ]; then
+    for f in "tbc tbcworld" "wotlk wotlkworld"; do
+        set -- $f
+        "$MARIADB_ROOT/usr/bin/mariadb" -S "$SOCK" -u root -e "USE $2" 2>/dev/null || continue
+        python3 -B "$REPO/tools/world/fixes.py" rerun-check "$2" "$1" -- "$MARIADB_ROOT/usr/bin/mariadb" -S "$SOCK" -u root \
+            || { echo "FAIL: a $1 world fix cannot be run again"; kill $servers_pid $unit_pid $versions_pid 2>/dev/null; exit 1; }
+    done
 fi
 if [ $mode != fast ]; then
     stage "spells a player can learn, against what the server does"
