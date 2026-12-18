@@ -298,6 +298,7 @@ static import dmangos.content.icecrown_pinnacle;
 static import dmangos.content.queldanas_thalorien;
 static import dmangos.content.zalazane_tigers;
 static import dmangos.content.acherus_courier;
+static import dmangos.content.worldquestspells;
 static import dmangos.content.wrathworld_quests;
 static import dmangos.content.tbcworldobjects; // 2.4.3's world triggers, objects and special creatures
 static import dmangos.content.tbcguards; // Shattrath's guards of the two orders
@@ -457,6 +458,7 @@ alias scriptModules = AliasSeq!(tbcInstances, holidays, dmangos.content.scourgei
     dmangos.content.grizzlyhills_questspells,
     dmangos.content.icecrown_questspells, dmangos.content.isleofconquest,
     dmangos.content.northrend_questcasts, dmangos.content.wrathgadgets, dmangos.content.wrathworld_effects,
+    dmangos.content.worldquestspells,
     dmangos.content.wrathworld_quests,
     dmangos.content.wrathworld_krolmir,
     dmangos.content.northrend_services, dmangos.content.howlingfjord_harpoons,

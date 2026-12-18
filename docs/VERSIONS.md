@@ -24,6 +24,27 @@ Example configurations: `config/authserver.example.json` lets 1.12's builds, 2.4
 realm's (build 12340, the `wotlk` databases, level 80, port 8087, cluster port 9002). Each is its own single-node
 cluster, so the three run side by side.
 
+## The rules seam
+
+`static if (isTbc)` at the place that differs is cheap to write and hard to read later: the same version question is
+answered in hundreds of places, and `isTbc`, true on 3.3.5a too, is easily read as "2.4.3 alone". What differs goes
+in a table with one value for each version instead:
+
+* **A rule of the game** (a limit, a coefficient, whether a rule exists) is a field of `Rules` (`rules.d`), with its
+  source, and a value in each of the three tables there. Code reads `rules.maxLevel`, a compile-time constant. A
+  formula stays where it was and takes its coefficients from the table; where the versions' formulas have nothing in
+  common, the `static if` stays.
+* **A value that is no rule** (a number on the wire, the layout of a client's file, a spell's id or flag) is
+  `byVersion!(classic, tbc, wotlk)` (`clientversion.d`). Ids a version added to a list: `since(ClientVersion.tbc, [...])`.
+* **A script** is compiled for every version where its ids are some older client's too, and says from which version
+  it serves a spell: `@spellIds`, `@tbcSpellIds`, `@wrathSpellIds` (`content/worldquestspells.d`). Creature and
+  object scripts need no guard: the world database names them. Only a module whose every id is 3.3.5a's alone stands
+  whole in `static if (isWotlk)`. Before a spell is served on an older version, compare its effects in that version's
+  Spell.dbc: an id may be another spell there.
+* **A branch stays a `static if`** where a field, packet or type exists in one version only.
+
+`tools/harness/versions-lint.py` counts each module's version tests outside the seam; the record only goes down.
+
 ## Where 2.4.3 stands
 
 | step | state |

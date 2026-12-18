@@ -48,19 +48,6 @@ static if (isWotlk)
         }
     }
 
-    /// The Cove Cannon in Theramore's harbour: its blast burns the gunner's mark.
-    @spell("spell_wrath_cove_cannon") @spellIds(42_578)
-    struct CoveCannon
-    {
-        private enum uint cannonBlast = 42_576;
-
-        void on(ref SpellContext spell, const ref EffectHit e)
-        {
-            spell.consume();
-            spell.castCustom(e.target, cannonBlast, e.target, [e.value, 0, 0]);
-        }
-    }
-
     /// Runeforging: Preparation For Battle: any rune on the weapon will do.
     @spell("spell_wrath_runeforging_credit")
     @spellIds(53_323, 53_331, 53_341, 53_342, 53_343, 53_344, 54_446, 54_447)
@@ -78,21 +65,6 @@ static if (isWotlk)
         }
     }
 
-    /// Spells that make their target cast another on itself: the amount is that spell. (The Emblazoned Runeblade's
-    /// sword takes the plain one with it, so the cast is no free one.)
-    @spell("spell_wrath_casts_amount_on_itself") @spellIds(44_876, 51_770)
-    struct CastsAmountOnItself
-    {
-        void on(ref SpellContext spell, const ref EffectHit e)
-        {
-            const who = e.target ? e.target : e.caster;
-            if (e.effect != 0 || e.value <= 0)
-                return;
-            spell.consume();
-            spell.castSpell(who, e.value, who, triggered: false);
-        }
-    }
-
     /// Portals for those on a quest: the first amount is the way through, the second the quest.
     @spell("spell_wrath_quest_portal")
     @spellIds(53_099, 57_896, 58_418, 58_420, 59_064, 59_065, 59_439, 60_900)
@@ -105,27 +77,6 @@ static if (isWotlk)
                 return;
             if (hasQuest(spell, e.target, spell.effectValue(1)))
                 spell.castSpell(e.target, e.value, e.target);
-        }
-    }
-
-    /// Survey Alcaz Island: the flight's aura stays on as long as the flight does.
-    @spell("spell_wrath_alcaz_survey") @spellIds(42_385)
-    struct AlcazSurvey
-    {
-        private enum uint credit = 42_316;
-
-        void on(ref SpellContext spell, const ref AuraEnded e) { spell.castSpell(e.target, credit, e.target); }
-    }
-
-    /// Recover the Cargo!: the wreckage holds a strongbox, or a murloc.
-    @spell("spell_wrath_salvage_wreckage") @spellIds(42_287)
-    struct SalvageWreckage
-    {
-        private enum uint lockbox = 42_288, mirefin = 42_289;
-
-        void on(ref SpellContext spell, const ref SpellCast e)
-        {
-            spell.castSpell(e.caster, spell.random(2) == 0 ? lockbox : mirefin, e.caster);
         }
     }
 
@@ -186,40 +137,6 @@ static if (isWotlk)
         }
     }
 
-    /// The Eyes of Grillok: the eye goes into the player who holds it for three seconds.
-    @spell("spell_wrath_absorb_eye_of_grillok") @spellIds(38_554)
-    struct AbsorbEyeOfGrillok
-    {
-        private enum uint eyeOfGrillok = 38_495;
-
-        void on(ref SpellContext spell, const ref AuraTicked e)
-        {
-            if (!e.target.isCreature || spell.hasAura(e.caster, eyeOfGrillok))
-                return;
-            spell.castSpell(e.caster, eyeOfGrillok, e.caster); // (the eye, gone, could not have it tick)
-            spell.despawn(e.target);
-        }
-    }
-
-    /// The eye held: every five seconds it looks for the place it must be brought to.
-    @spell("spell_wrath_eye_of_grillok") @spellIds(38_495)
-    struct EyeOfGrillok
-    {
-        private enum uint creditMarker = 22_177, credit = 38_530, eyesOfGrillok = 10_813;
-        private enum float reach = 10;
-
-        void on(ref SpellContext spell, const ref AuraTicked e)
-        {
-            spell.consume();
-            EntityRef[1] marker;
-            if (spell.questStatus(e.target, eyesOfGrillok) != QuestProgress.incomplete
-                || spell.creaturesNearby(e.target, creditMarker, reach, marker[]) == 0)
-                return;
-            spell.castSpell(e.target, credit, marker[0]); // (the quest counts the cast)
-            spell.removeAura(e.target, spell.spellId);
-        }
-    }
-
     /// Disguises, by whom they are to fit: the spell that gives one, a man's and a woman's.
     private struct Disguise { uint spell, male, female; }
 
@@ -247,57 +164,6 @@ static if (isWotlk)
         }
     }
 
-    /// The Sunfury's three control units: each has an Arcano-Scorp of its own to drive.
-    @spell("spell_wrath_arcano_scorp_control") @spellIds(37_867, 37_892, 37_894)
-    struct ArcanoScorpControl
-    {
-        void on(ref SpellContext spell, const ref EffectHit e)
-        {
-            spell.consume();
-            spell.castSpell(e.target, spell.spellId + 1, e.target); // (37868, 37893, 37895)
-        }
-    }
-
-    /// What a fumper may bring up.
-    private enum : uint { sandGnome = 22_483, matureBoneSifter = 22_482, haiShulud = 22_038 }
-    private enum uint fumpedStayMs = 120_000; // as Summon Hai'Shulud's (39248)
-
-    private void surfaces(ref SpellContext spell, EntityRef player, uint entry)
-    {
-        spell.summon(entry, spell.location(player), fumpedStayMs, player);
-    }
-
-    /// Fumping: the thumping done, a sand gnome or a bone sifter comes up.
-    @spell("spell_wrath_fumping") @spellIds(39_238)
-    struct Fumping
-    {
-        void on(ref SpellContext spell, const ref AuraEnded e)
-        {
-            if (e.expired)
-                surfaces(spell, e.target, spell.random(2) == 0 ? sandGnome : matureBoneSifter);
-        }
-    }
-
-    /// The Big Bone Worm: ditto at a dead clefthoof, which may bring up Hai'shulud; the carcass is gone.
-    @spell("spell_wrath_fumping_for_hai_shulud") @spellIds(39_246)
-    struct FumpingForHaiShulud
-    {
-        private static immutable uint[3] comes = [sandGnome, matureBoneSifter, haiShulud];
-        private enum uint clefthoof = 22_105;
-
-        void on(ref SpellContext spell, const ref EffectHit e)
-        {
-            if (e.target.entry == clefthoof)
-                spell.despawn(e.target);
-        }
-
-        void on(ref SpellContext spell, const ref AuraEnded e)
-        {
-            if (e.expired)
-                surfaces(spell, e.target, comes[spell.random(comes.length)]);
-        }
-    }
-
     /// The Motivate-a-Tron (A Few Good Gnomes) and Vol'jin's War Drums (Trollin' For Volunteers): the citizen goes, and
     /// a volunteer comes in its place, which follows; that is one for the quest.
     @spell("spell_wrath_recruits_citizen") @spellIds(74_035, 75_102)
@@ -318,72 +184,6 @@ static if (isWotlk)
                     spell.despawn(e.target);
                     return;
                 }
-        }
-    }
-
-    /// Socrethar's Stone: from the Invasion Point to Socrethar's Seat, and back.
-    @spell("spell_wrath_socrethars_stone") @spellIds(35_745)
-    struct SocretharsStone
-    {
-        private enum uint invasionPoint = 3900, socretharsSeat = 3742; // AreaTable.dbc
-        private enum uint portalToSeat = 35_743, portalBack = 35_744;
-
-        void on(ref SpellContext spell, const ref EffectHit e)
-        {
-            spell.consume();
-            const area = spell.zoneAndAreaOf(e.caster)[1];
-            if (area == invasionPoint)
-                spell.castSpell(e.caster, portalToSeat, e.caster);
-            else if (area == socretharsSeat)
-                spell.castSpell(e.caster, portalBack, e.caster);
-        }
-    }
-
-    /// Teleport This!: the forgelord's charge goes off at a teleporter; its driver's work.
-    @spell("spell_wrath_detonate_teleporter") @spellIds(38_920)
-    struct DetonateTeleporter
-    {
-        private static immutable uint[3] teleporters = [22_348, 22_350, 22_351]; // west, central, east
-
-        void on(ref SpellContext spell, const ref EffectHit e)
-        {
-            if (e.effect != 2)
-                return;
-            spell.consume();
-            foreach (entry; teleporters)
-                if (e.target.entry == entry)
-                    if (const player = playerBehind(spell, e.caster))
-                        spell.killCredit(player, entry);
-        }
-    }
-
-    /// Badlands Reagent Run II: the guardian's power drawn off, the empty vessel is a full one.
-    @spell("spell_wrath_thaumaturgy_channel") @spellIds(9712)
-    struct ThaumaturgyChannel
-    {
-        private enum uint fillsVessel = 21_029;
-
-        void on(ref SpellContext spell, const ref AuraTicked e)
-        {
-            spell.interrupt(e.caster); // (its last tick: the channel is over)
-            spell.castSpell(e.caster, fillsVessel, e.caster, triggered: false);
-        }
-    }
-
-    /// Gordunni Cobalt: what the shovel uncovers, the ore or an old pile of rubbish.
-    @spell("spell_wrath_gordunni_trap") @spellIds(19_395)
-    struct GordunniTrap
-    {
-        private enum uint cobaltMound = 144_064, cobaltShimmer = 177_683, junkMound = 177_681, staySeconds = 120;
-
-        void on(ref SpellContext spell, const ref EffectHit e)
-        {
-            spell.consume();
-            const at = spell.location(e.target);
-            if (spell.random(2) != 0)
-                return cast(void) spell.placeTrap(junkMound, at, staySeconds);
-            spell.placeTrap(cobaltMound, at, staySeconds);
-            spell.placeTrap(cobaltShimmer, at, staySeconds);
         }
     }
 
@@ -519,15 +319,6 @@ static if (isWotlk)
                 spell.removeAura(rider, stolenHorse);
             spell.despawn(e.caster, goneMs);
         }
-    }
-
-    /// Vision Guide: in flight the player is the guide, a spirit of fire.
-    @spell("spell_wrath_vision_guide") @spellIds(36_587)
-    struct VisionGuide
-    {
-        private enum uint asGuide = 36_573;
-
-        void on(ref SpellContext spell, const ref AuraApplied e) { spell.castSpell(e.target, asGuide, e.target); }
     }
 
     /// Spells that take an aura off whom they reach: their amount is the aura's.

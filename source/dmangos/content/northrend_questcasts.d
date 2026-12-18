@@ -7,6 +7,8 @@ import dmangos.scripting;
 
 static if (isWotlk)
 {
+    public import dmangos.content.worldquestspells : playerBehind;
+
     /// A spell that takes auras off whom its scripted effect reaches.
     private struct Removal { uint spell; uint[2] auras; }
 
@@ -63,16 +65,6 @@ static if (isWotlk)
             spell.consume();
             spell.castSpell(e.caster, e.value, e.caster, triggered: false);
         }
-    }
-
-    /// The player behind `who`: itself, the driver of the vehicle it is, or its owner; nobody if it is no player's.
-    EntityRef playerBehind(ref SpellContext spell, EntityRef who)
-    {
-        if (!who || who.isPlayer)
-            return who;
-        const driver = spell.passengerIn(who, 0);
-        const master = driver.isPlayer ? driver : spell.ownerOf(who);
-        return master.isPlayer ? master : EntityRef.init;
     }
 
     /// Kill credits passed on to the player a minion serves: the amount is the credit's spell.
