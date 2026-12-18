@@ -23,7 +23,7 @@ import std.algorithm.searching : canFind, startsWith;
 import std.format : format;
 import dmangos.mysql : ConnectionInfo, MySqlConnection;
 import dmangos.protocol.quest : ClientQuestgiverChooseReward, ClientQuestgiverQuest;
-import dmangos.scripting : msecs;
+import dmangos.scripting : msecs, seconds;
 import dmangos.world.character.quests : Quest, questObjectives, QuestState, QuestStatus, specialExplorationOrEvent;
 import dmangos.world.data.worlddata : WorldData;
 import dmangos.world.objects.gameobject : GameObject;
@@ -333,7 +333,62 @@ private final class Walk
                 return null;
             problem = format!"its ender does not take it back%s"(me.quests.canReward(quest) ? "" : ", for it is not done");
         }
+        // An ender gone off for its quest's event (Overlord Agmar to Roanauk's oath): those near spoken to, as a player
+        // would, and the event waited out, then the ender once more.
+        if (problem.startsWith("its ender does not") && speakAround(quest.id))
+            foreach (ender; standing(data.quests.creatureEnds, data.quests.gameObjectEnds, quest.id, problem))
+            {
+                scene.heroes[0].write(Opcode.CMSG_QUESTGIVER_CHOOSE_REWARD, ClientQuestgiverChooseReward(ender, quest.id, 0));
+                scene.heroes[0].read();
+                if (me.quests.questRewarded(quest.id))
+                    return null;
+            }
         return problem == notNow ? null : problem is null ? "nobody takes it back" : problem;
+    }
+
+    /// Where `quest`'s ender went, speaks to each creature near with something to say (its first choice); whether
+    /// there was one.
+    private bool speakAround(uint quest)
+    {
+        import dmangos.world.creatures.npchandlers : NpcFlag;
+
+        foreach (entry, quests; data.quests.creatureEnds)
+            if (quests.canFind(quest))
+                if (auto ender = scene.find(entry))
+                {
+                    foreach (wait; 0 .. 12) // (until it stands where it went)
+                    {
+                        const was = ender.position;
+                        scene.run(10.seconds);
+                        if (Scene.distance(was, ender.position) < 1)
+                            break;
+                    }
+                    scene.placeHero(0, ender.position);
+                }
+        bool any;
+        foreach (c; scene.map.creaturesNear(scene.hero.position, 40))
+            if (c.alive && (c.npcValues.npcFlags & NpcFlag.gossip))
+            {
+                scene.gossip(c, [0, 0, 0]); // (Roanauk's oath is a menu deeper)
+                any = true;
+            }
+        if (!any)
+            return false;
+        foreach (wait; 0 .. 30) // (until the ender takes quests back again, after walking home: up to five minutes)
+        {
+            scene.run(10.seconds);
+            bool back;
+            foreach (entry, quests; data.quests.creatureEnds)
+                if (quests.canFind(quest))
+                    if (auto ender = scene.find(entry))
+                    {
+                        back |= (ender.npcValues.npcFlags & NpcFlag.questGiver) != 0;
+                        { import std.stdio : stderr; stderr.writefln("PROBE %s at %s flags %s home %s %s", wait, ender.position, ender.npcValues.npcFlags, ender.spawn.x, ender.spawn.y); }
+                    }
+            if (back)
+                break;
+        }
+        return true;
     }
 
     /// Those who give (or take back) `quest` and stand before the character, whom it goes to one after the other.

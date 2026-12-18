@@ -141,6 +141,7 @@ dmangos.scripting.api.CreatureContext.enemiesMeeting function FkkiZk variable:k 
 dmangos.scripting.api.CreatureContext.entryOf function FS7dmangos9scripting3api9EntityRefZk who:S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.CreatureContext.equip function FkkkZv mainHand:k offHand:k=0u ranged:k=0u
 dmangos.scripting.api.CreatureContext.evade function FZv
+dmangos.scripting.api.CreatureContext.evadeHome function FZv
 dmangos.scripting.api.CreatureContext.evadeOf function FS7dmangos9scripting3api9EntityRefZEQBiQBdQw12ActionResult creature:S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.CreatureContext.face function FS7dmangos9scripting3api9EntityRefZv target:S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.CreatureContext.faceAngle function FfZv facing:f
@@ -342,6 +343,7 @@ dmangos.scripting.api.CreatureHost.hostEnemiesMeeting function FkkiZk variable:k
 dmangos.scripting.api.CreatureHost.hostEntryOf function FS7dmangos9scripting3api9EntityRefZk who:S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.CreatureHost.hostEquip function FkkkZv mainHand:k offHand:k ranged:k
 dmangos.scripting.api.CreatureHost.hostEvade function FZv
+dmangos.scripting.api.CreatureHost.hostEvadeHome function FZv
 dmangos.scripting.api.CreatureHost.hostEvadeOf function FS7dmangos9scripting3api9EntityRefZEQBiQBdQw12ActionResult creature:S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.CreatureHost.hostFace function FS7dmangos9scripting3api9EntityRefZv target:S7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.CreatureHost.hostFaceAngle function FfZv facing:f

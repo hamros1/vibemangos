@@ -28,6 +28,7 @@ alliance 12689 Hand of the Oracles: its giver refuses it
 alliance 12847 Second Chances: creature 29560 is placed nowhere
 alliance 12851 Going Bearback: creature 29592 is not to be seen (phase 4 in area 4437)
 alliance 12856 Cold Hearted: creature 29592 is not to be seen (phase 4 in area 4437)
+alliance 12878 The Hidden Relic: creature 30052 is not to be seen (phase 1 in area 4432)
 alliance 12934 The Amphitheater of Anguish: From Beyond!: its giver refuses it
 alliance 12935 The Amphitheater of Anguish: Tuskarrmageddon!: its giver refuses it
 alliance 12936 The Amphitheater of Anguish: Korrak the Bloodrager!: its giver refuses it
@@ -35,12 +36,10 @@ alliance 12948 The Champion of Anguish: its giver refuses it
 alliance 12966 You Can't Miss Him: creature 30099 is not to be seen (phase 8 in area 4495)
 alliance 12967 Battling the Elements: creature 30099 is not to be seen (phase 8 in area 4495)
 alliance 12972 You'll Need a Bear: creature 29592 is not to be seen (phase 4 in area 4437)
-alliance 12974 The Champion's Call!: its ender does not take it back
 alliance 13010 Krolmir, Hammer of Storms: creature 30390 is placed nowhere
 alliance 13063 Deemed Worthy: creature 29592 is not to be seen (phase 4 in area 4437)
 alliance 13153 Warding the Warriors: creature 31051 is not to be seen (phase 257 in area 4575)
 alliance 13177 No Mercy for the Merciless: creature 31036 is not to be seen (phase 257 in area 4575)
-alliance 13195 A Rare Herb: creature 31054 is not to be seen (phase 257 in area 4575)
 alliance 13215 Battle at Valhalas: Khit'rix the Dark Master: its giver refuses it
 alliance 13216 Battle at Valhalas: The Return of Sigrid Iceborn: its giver refuses it
 alliance 13217 Battle at Valhalas: Carnage!: its giver refuses it
@@ -49,10 +48,9 @@ alliance 13219 Battle at Valhalas: Final Challenge: its giver refuses it
 alliance 13221 I'm Not Dead Yet!: creature 31279 is not to be seen (phase 64 in area 4531)
 alliance 13222 Defend the Siege: creature 31109 is not to be seen (phase 257 in area 4575)
 alliance 13524 Escape from Silverbrook: nobody gives it, and others wait for it
+alliance 13538 Southern Sabotage: creature 31153 is not to be seen (phase 257 in area 4575)
 alliance 24510 Inside the Frozen Citadel: creature 37597 is placed nowhere
 alliance 3861 CLUCK!: its giver refuses it
-horde 11241 Trail of Fire: its ender does not take it back
-horde 11304 New Agamand: its giver refuses it
 horde 11479 "Crowleg" Dan: its giver refuses it
 horde 11593 The Honored Dead: its giver refuses it
 horde 11594 Put Them to Rest: its giver refuses it
@@ -65,9 +63,7 @@ horde 12037 Search and Rescue: creature 26664 is placed nowhere
 horde 12121 See You on the Other Side: creature 26924 is not to be seen (phase 1 in area 4216)
 horde 12132 The Power to Destroy: creature 26581 is not to be seen (phase 32 in area 4165)
 horde 12137 Chill Out, Mon: creature 26924 is not to be seen (phase 1 in area 4216)
-horde 12140 All Hail Roanauk!: its ender does not take it back
-horde 12199 Bringing Down the Iron Thane: its ender does not take it back
-horde 12224 The Kor'kron Vanguard!: its giver refuses it
+horde 12224 The Kor'kron Vanguard!: creature 25257 is not to be seen (phase 2 in area 4170)
 horde 12471 Cruelty of the Kvaldir: its giver refuses it
 horde 12496 Audience With The Dragon Queen: creature 25257 is not to be seen (phase 2 in area 4170)
 horde 12582 Frenzyheart Champion: its giver refuses it
@@ -83,7 +79,6 @@ horde 12948 The Champion of Anguish: its giver refuses it
 horde 12966 You Can't Miss Him: creature 30099 is not to be seen (phase 8 in area 4495)
 horde 12967 Battling the Elements: creature 30099 is not to be seen (phase 8 in area 4495)
 horde 12972 You'll Need a Bear: creature 29592 is not to be seen (phase 4 in area 4437)
-horde 12974 The Champion's Call!: its ender does not take it back
 horde 13010 Krolmir, Hammer of Storms: creature 30390 is placed nowhere
 horde 13063 Deemed Worthy: creature 29592 is not to be seen (phase 4 in area 4437)
 horde 13178 Slay them all!: creature 31091 is not to be seen (phase 1 in area 4589)

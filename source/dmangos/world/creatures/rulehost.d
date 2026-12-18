@@ -57,6 +57,14 @@ mixin template RuleHosting()
         return EntityRef(best);
     }
 
+    void hostEvadeHome()
+    {
+        if (lore is null || world_ is null || !me.alive || inCombat_)
+            return;
+        lore.sendCreatureHome(world_, me);
+        evadingHome = true; // (arriving, `reachedHome`)
+    }
+
     uint hostTemplateNpcFlags()
     {
         return me.template_.npcFlags;

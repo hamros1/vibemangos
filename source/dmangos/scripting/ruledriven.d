@@ -925,7 +925,7 @@ struct RuleRunner
             if (me.inCombat)
                 me.evade();
             else if (r.action == RuleAction.evade)
-                me.sendHome();
+                me.evadeHome();
             return true;
         case RuleAction.stopAttack: me.resetThreat(); return true;
         case RuleAction.zoneCombat: me.zoneCombat(); return true;

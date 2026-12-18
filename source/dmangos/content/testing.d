@@ -334,6 +334,7 @@ final class TestCreature : CreatureHost
     RuleBook hostRules() { return null; }
     EntityRef hostWoundedFriend(float, uint) { return EntityRef.init; }
     EntityRef hostNearestUnit(float, bool, bool) { return EntityRef.init; }
+    void hostEvadeHome() {}
     uint hostTemplateNpcFlags() { return 0; }
     void hostCallForHelp(float) {}
     bool hostFlee() { return false; }

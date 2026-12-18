@@ -437,6 +437,7 @@ interface CreatureHost
     RuleBook hostRules();
     EntityRef hostWoundedFriend(float range, uint percent);
     EntityRef hostNearestUnit(float range, bool enemy, bool playersOnly);
+    void hostEvadeHome();
     uint hostTemplateNpcFlags();
     void hostCallForHelp(float range);
     bool hostFlee();
@@ -1166,6 +1167,9 @@ struct CreatureContext
     EntityRef nearestEnemy(float range, bool playersOnly = false) { return host.hostNearestUnit(range, enemy: true, playersOnly: playersOnly); }
     /// The nearest friendly to it within `range` (players only, or creatures too), itself left out.
     EntityRef nearestFriend(float range, bool playersOnly = false) { return host.hostNearestUnit(range, enemy: false, playersOnly: playersOnly); }
+    /// Not fighting: home as after a fight, heeding nothing on the way, and there `Reset` and the reached-home rules
+    /// (TrinityCore's `EnterEvadeMode` out of a fight ends in `JustReachedHome`: Overlord Agmar after Roanauk's oath).
+    void evadeHome() { host.hostEvadeHome(); }
     /// The NPC flags its template gives it.
     @property uint templateNpcFlags() { return host.hostTemplateNpcFlags(); }
     /// Those within `range` that would fight beside it join its fight.
