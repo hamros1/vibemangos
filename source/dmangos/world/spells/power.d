@@ -6,7 +6,7 @@ import std.typecons : Flag, No, Yes;
 import dmangos.clientversion : isTbc, isWotlk;
 import dmangos.world.character.stats : PlayerStats, Stat;
 import dmangos.world.objects : UpdateValues;
-import dmangos.world.objects.updatefields : UNIT_FIELD_STAT0;
+import dmangos.protocol.updatefields : UNIT_FIELD_STAT0;
 import dmangos.world.spells.auras : AuraSet, AuraType;
 
 package(dmangos.world) int damagePower(const ref PlayerStats stats, const ref UpdateValues values,
@@ -104,7 +104,7 @@ private int statShare(const ref UpdateValues values, const ref AuraSet auras, Au
 
 unittest
 {
-    import dmangos.world.objects.updatefields : TypeId;
+    import dmangos.protocol.updatefields : TypeId;
     import dmangos.world.spells : SpellEffect, SpellInfo;
     import dmangos.world.spells.auras : makeAura;
 

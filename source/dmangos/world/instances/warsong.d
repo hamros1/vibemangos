@@ -24,7 +24,7 @@ import dmangos.bytes : ByteWriter;
 import dmangos.clientversion : isTbc, isWotlk;
 import dmangos.world.instances.battleground;
 import dmangos.world.objects.gameobject : GameObject;
-import dmangos.world.session.opcodes : ChatType;
+import dmangos.protocol.opcodes : ChatType;
 import dmangos.protocol.battleground : PlayerPositions;
 import dmangos.world.character : Character;
 import dmangos.world.instances.battlegroundstate : BattlegroundState;
@@ -589,7 +589,7 @@ unittest
     import dmangos.world.core.grid : cellKeyAt;
     import dmangos.world.core.map : MapObject;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.protocol.opcodes : Opcode;
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata : mapWarsongGulch, raceOrc;
 

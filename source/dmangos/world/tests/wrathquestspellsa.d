@@ -10,7 +10,7 @@ static if (isWotlk)
     import dmangos.scripting : msecs, seconds;
     import dmangos.protocol.pet : ClientPetCastSpell;
     import dmangos.world.character.quests : QuestState;
-    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.protocol.opcodes : Opcode;
     import dmangos.world.creatures.creature : Creature;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.session.packets : ClientTeleportAck;

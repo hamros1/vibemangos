@@ -13,7 +13,7 @@ import dmangos.world.objects.gameobject : GameObjectType;
 import dmangos.world.core.grid : cellCoordinate, cellKey, cellSize;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.objects : UpdateValues;
-import dmangos.world.objects.updatefields;
+import dmangos.protocol.updatefields;
 
 /// Cells covered by the horizontal projection of a box.
 private struct CoveredCells

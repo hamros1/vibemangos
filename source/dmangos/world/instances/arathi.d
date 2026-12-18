@@ -23,7 +23,7 @@ import dmangos.clientversion : isWotlk;
 
 import dmangos.world.instances.battleground;
 import dmangos.world.objects.gameobject : GameObject;
-import dmangos.world.session.opcodes : ChatType;
+import dmangos.protocol.opcodes : ChatType;
 import dmangos.world.instances.battlegroundstate : BattlegroundState;
 
 /// The bases (`ABNodes`): their battleground event numbers.

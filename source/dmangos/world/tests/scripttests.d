@@ -22,10 +22,10 @@ import dmangos.world.creatures.creature : Creature, CreatureSpawn;
 import dmangos.world.objects.gameobject : GameObject, GameObjectSpawn, GameObjectTemplate;
 import dmangos.world.core.grid : cellKeyAt;
 import dmangos.world.objects.movement : Position;
-import dmangos.world.session.opcodes : Opcode;
+import dmangos.protocol.opcodes : Opcode;
 import dmangos.world.tests.testclient;
 import dmangos.world.tests.testdata;
-import dmangos.world.objects.updatefields;
+import dmangos.protocol.updatefields;
 import dmangos.scripting.api : ActionResult;
 import dmangos.world.character.player : PlayerState;
 

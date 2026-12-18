@@ -8,7 +8,7 @@ module dmangos.protocol.achievement;
 
 import dmangos.bytes : ByteWriter;
 import dmangos.protocol.packet : Packet;
-import dmangos.world.session.opcodes : Opcode;
+import dmangos.protocol.opcodes : Opcode;
 
 /// An achievement earned, and when.
 struct EarnedAchievement

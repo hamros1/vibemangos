@@ -71,10 +71,10 @@ final class Bags
     import dmangos.world.creatures.npcdata : VendorItem;
     import dmangos.world.creatures.npchandlers : NpcFlag;
     import dmangos.world.objects : UpdateData;
-    import dmangos.world.session.opcodes;
+    import dmangos.protocol.opcodes;
     import dmangos.world.character.player : Viewer;
     import dmangos.world.session.packets;
-    import dmangos.world.objects.updatefields;
+    import dmangos.protocol.updatefields;
 
 package(dmangos.world):
     /// `ERR_BANKSLOT_*`
@@ -721,7 +721,7 @@ package(dmangos.world):
     {
         static if (isTbc)
         {
-            import dmangos.world.objects.updatefields : PLAYER_FIELD_ARENA_TEAM_INFO_1_1;
+            import dmangos.protocol.updatefields : PLAYER_FIELD_ARENA_TEAM_INFO_1_1;
             import dmangos.world.social.arenateam : ArenaTeamInfo, arenaTeamInfoFields;
 
             uint best;
@@ -887,7 +887,7 @@ package(dmangos.world):
         /// One item bought for an extended cost, with the purchase-record flag, not stacking: refundable.
         private void recordRefund(Item item, Copper price, uint extendedCost)
         {
-            import dmangos.world.objects.updatefields : ITEM_FIELD_FLAGS;
+            import dmangos.protocol.updatefields : ITEM_FIELD_FLAGS;
 
             if (!(item.proto.flags & itemFlagPurchaseRecord) || item.proto.stackable != 1)
                 return;
@@ -905,7 +905,7 @@ package(dmangos.world):
         private bool refundOf(Item item, out ItemRefundRecord record,
             out imported!"dmangos.protocol.item".RefundPrice price)
         {
-            import dmangos.world.objects.updatefields : ITEM_FIELD_FLAGS;
+            import dmangos.protocol.updatefields : ITEM_FIELD_FLAGS;
 
             if (!(item.values[ITEM_FIELD_FLAGS] & itemFieldFlagRefundable))
                 return false;
@@ -1067,12 +1067,12 @@ version (unittest)
     import dmangos.world.character.inventory;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
-    import dmangos.world.session.opcodes;
+    import dmangos.protocol.opcodes;
     import dmangos.world.session.packets;
     import dmangos.world.character.player : CharacterData;
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata;
-    import dmangos.world.objects.updatefields;
+    import dmangos.protocol.updatefields;
     import dmangos.auth.accounts : AccountLevel;
 
     private T packet(T)(const(ServerPacketRead)[] packets)

@@ -14,14 +14,14 @@ import dmangos.world.character.inventory : InventoryResult, ItemPosCount;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.objects : makeGuid, HighGuid;
 import dmangos.world.spells.casting : SpellCastResult;
-import dmangos.world.session.opcodes : Opcode;
+import dmangos.protocol.opcodes : Opcode;
 import dmangos.world.session.packets : ClientStandStateChange, ClientSwapInvItem;
 import dmangos.world.character.player : Copper;
 import dmangos.world.tests.realspelltests : RealWorld, haveRealData;
 import dmangos.world.tests.testclient;
 import dmangos.world.tests.testdata;
 import dmangos.world.combat.unit : Blow, dealDamage;
-import dmangos.world.objects.updatefields;
+import dmangos.protocol.updatefields;
 
 unittest
 {

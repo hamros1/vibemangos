@@ -10,7 +10,7 @@ import dmangos.world.instances.bgqueue : BattlegroundQueue;
 import dmangos.world.core.context : WorldContext;
 import dmangos.world.social.group : GroupDirectory, Groups, memberStatus;
 import dmangos.world.core.online : OnlinePlayer;
-import dmangos.world.session.opcodes : Opcode;
+import dmangos.protocol.opcodes : Opcode;
 import dmangos.world.data.database : WorldDatabase;
 import dmangos.world.instances.battleground : Side;
 import dmangos.world.instances.participant : BattlegroundResults;
@@ -157,7 +157,7 @@ unittest
     import dmangos.world.instances.battleground : Winner;
     import dmangos.world.data.clientdata : emotesFormat, emotesTextDataFormat, emotesTextFormat;
     import dmangos.world.social.group : GroupUpdate, MemberStatus;
-    import dmangos.world.session.opcodes : ChatType, Language;
+    import dmangos.protocol.opcodes : ChatType, Language;
     import dmangos.world.session.packets : ClientTextEmote;
     import dmangos.world.combat.pvp : pvpFlagMs;
     import dmangos.world.tests.testclient;

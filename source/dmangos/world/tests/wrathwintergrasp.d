@@ -11,7 +11,7 @@ static if (isWotlk)
     import dmangos.world.creatures.npcdata : GossipOption;
     import dmangos.world.events.worldpvp : PvpTeam, WorldPvpHost;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.protocol.opcodes : Opcode;
     import dmangos.world.session.packets : ClientGuid, ClientTeleportAck;
     import dmangos.world.tests.realspelltests : haveRealData;
     import dmangos.world.tests.realscriptkit_raids : Scene, classPaladin;

@@ -9,7 +9,7 @@ module dmangos.protocol.mirrorimage;
 
 import dmangos.bytes : ByteWriter;
 import dmangos.protocol.packet : Packet;
-import dmangos.world.session.opcodes : Opcode;
+import dmangos.protocol.opcodes : Opcode;
 
 /// A player's looks, as a mirror image wears them; `race` 0 for a creature's (its model alone).
 struct MirrorLooks

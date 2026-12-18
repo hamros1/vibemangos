@@ -52,7 +52,7 @@ import dmangos.world.character.enchantments : enchantmentSlots;
 public import dmangos.world.core.defines; // the inventory positions are part of this module's interface
 import dmangos.world.spells;
 import dmangos.world.character.stats : healthBonusFromStamina, manaBonusFromIntellect;
-import dmangos.world.objects.updatefields : maxPlayerSkills, TypeId;
+import dmangos.protocol.updatefields : maxPlayerSkills, TypeId;
 import dmangos.world.data.worlddata;
 import dmangos.world.core.config : WorldConfig;
 

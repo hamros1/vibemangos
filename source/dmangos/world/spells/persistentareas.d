@@ -264,7 +264,7 @@ private void tickReplicas(ref Caster caster, const ref PersistentArea area, bool
     import dmangos.world.cluster.replication : Replica;
     import dmangos.world.spells.modifiers : SpellModOp;
     import dmangos.world.combat.unit : UnitRef, combatRelations;
-    import dmangos.world.objects.updatefields : OBJECT_FIELD_ENTRY, TypeId;
+    import dmangos.protocol.updatefields : OBJECT_FIELD_ENTRY, TypeId;
 
     auto context = caster.lore;
     const at = area.spot.position;
@@ -481,7 +481,7 @@ unittest
     import dmangos.world.spells.spellhandlers : testSpell;
     import dmangos.world.spells.ids : AuraType, ImplicitTarget, SpellEffect;
     import dmangos.world.tests.testclient;
-    import dmangos.world.objects.updatefields : UNIT_CHANNEL_SPELL, UNIT_FIELD_HEALTH, UNIT_FIELD_MAXHEALTH;
+    import dmangos.protocol.updatefields : UNIT_CHANNEL_SPELL, UNIT_FIELD_HEALTH, UNIT_FIELD_MAXHEALTH;
 
     auto db = newDatabase();
     auto oldOwner = newCreationContext(db), casterNode = newCreationContext(db);

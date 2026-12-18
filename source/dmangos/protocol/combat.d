@@ -8,7 +8,7 @@ import std.typecons : Flag, No, Nullable, Yes;
 import dmangos.serialization;
 import dmangos.bytes;
 import dmangos.protocol.packet : Packet;
-import dmangos.world.session.opcodes : Opcode;
+import dmangos.protocol.opcodes : Opcode;
 import dmangos.world.spells.auras : Aura, AuraType;
 import dmangos.world.combat : MeleeDamage;
 import dmangos.world.character.environment : EnvironmentalDamage;

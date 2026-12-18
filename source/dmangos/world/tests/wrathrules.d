@@ -108,7 +108,7 @@ unittest
 /// frog when picked up, once each; and none of them is an aura the client is shown.
 unittest
 {
-    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.protocol.opcodes : Opcode;
     import dmangos.world.session.packets : ClientGuid;
 
     if (!haveRealData())

@@ -21,13 +21,13 @@ import dmangos.world.spells.auras : Aura, AuraType, makeAura;
 import dmangos.world.character : Character;
 import dmangos.world.creatures.creature : Creature;
 import dmangos.world.core.defines : PlayerClass, Power;
-import dmangos.world.session.opcodes : Opcode;
+import dmangos.protocol.opcodes : Opcode;
 import dmangos.world.tests.realspelltests : haveRealData, RealWorld;
 import dmangos.world.spells.casting : SpellCastResult;
 import dmangos.world.spells.modifiers : SpellModOp;
 import dmangos.world.spells : SpellInfo;
 import dmangos.world.tests.testclient;
-import dmangos.world.objects.updatefields;
+import dmangos.protocol.updatefields;
 
 // ---------------------------------------------------------------------------------------------------------------
 // Helpers

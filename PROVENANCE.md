@@ -949,7 +949,7 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
   (`DoScriptText`: heard in the whole zone; a dungeon's copy)
 * Moved out (2026-11-20): its effect switch to `spells/effects.d`, its damage, heals and drains to `spells/damage.d`, its auras to `spells/auraapplication.d`
 
-## world/session/crypt.d
+## protocol/crypt.d
 
 * Projects: CMaNGOS
 
@@ -1320,7 +1320,7 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
 * Projects: ArcEmu
 * Functions: `Player::IsBeingTeleportedFar`, `Player::Update`, `WorldSession::CanUseCommand`, `WorldSession::GetPermissionCount`, `WorldSession::GetSecurity`, `WorldSession::Update`
 
-## world/session/opcodes.d
+## protocol/opcodes.d
 
 * Projects: CMaNGOS
 * Files: `Opcodes.h`, `SharedDefines.h`
@@ -1711,7 +1711,7 @@ modules, whose names are ArcEmu 2.4.3's (`arcemu-world`).
 
 * Not from an emulator: the talents' tooltips against the world database's `spell_affect` masks (docs/FORMULAS.md)
 
-## world/objects/updatefields.d
+## protocol/updatefields.d
 
 * Projects: CMaNGOS
 * Files: `UpdateFields.cpp`

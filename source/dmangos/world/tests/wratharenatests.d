@@ -14,7 +14,7 @@ import std.math : abs;
 import dmangos.world.instances.arena : ArenaRules;
 import dmangos.world.instances.bgqueue : BattlegroundStatus, BattlegroundType;
 import dmangos.world.objects.movement : Position;
-import dmangos.world.session.opcodes : Opcode;
+import dmangos.protocol.opcodes : Opcode;
 import dmangos.world.tests.realspelltests : haveRealData;
 import dmangos.world.tests.wrathsieges : Siege;
 

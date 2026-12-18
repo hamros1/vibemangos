@@ -79,7 +79,7 @@ final class GmTargets
     import dmangos.world.gm.targets : GmRemoteOp, GmSink;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.character.player : DeathState;
-    import dmangos.world.objects.updatefields : UNIT_FIELD_HEALTH, UNIT_FIELD_MAXHEALTH;
+    import dmangos.protocol.updatefields : UNIT_FIELD_HEALTH, UNIT_FIELD_MAXHEALTH;
 
     /// This GM's messages, for the target-side methods when the target is here.
     package GmSink gmSink()
@@ -327,7 +327,7 @@ unittest
     import dmangos.cluster.protocol : GmRemote, PresenceEntry;
     import dmangos.world.core.context : PresenceFlags;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.session.opcodes;
+    import dmangos.protocol.opcodes;
     import dmangos.world.character : Character;
     import dmangos.world.session : WorldState;
     import dmangos.world.tests.testclient;

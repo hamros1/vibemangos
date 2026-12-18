@@ -222,7 +222,7 @@ final class GuildBanking
     import dmangos.world.core.worldenvironment : WorldEnvironment;
     import dmangos.world.data.database : GuildBankTabRecord;
     import dmangos.world.session : Handles, WorldState;
-    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.protocol.opcodes : Opcode;
     import dmangos.world.social.guildhandlers : Guilding;
 
     // What it uses of the player and the world, handed at construction.

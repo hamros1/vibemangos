@@ -28,12 +28,12 @@ import dmangos.world.creatures.creature : Creature;
 import dmangos.world.gm.admin : msecsSince;
 import dmangos.world.gm.targets : GmRemoteOp;
 import dmangos.world.character.inventory : ItemState;
-import dmangos.world.session.opcodes : ChatType, Language, Opcode;
+import dmangos.protocol.opcodes : ChatType, Language, Opcode;
 import dmangos.world.character.player : DeathState;
 import dmangos.protocol.chat : chatPacket, monsterChatPacket;
 import dmangos.world.spells.casting : SpellTargets, TargetFlags;
 import dmangos.world.spells : SpellInfo;
-import dmangos.world.objects.updatefields;
+import dmangos.protocol.updatefields;
 import dmangos.world.core.remoteplayers : RemotePlayers;
 import dmangos.world.gm.spawnediting : SpawnEditor;
 import dmangos.world.core.context : WorldContext;
@@ -976,14 +976,14 @@ unittest
     import dmangos.world.creatures.creature : Creature;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
-    import dmangos.world.session.opcodes;
+    import dmangos.protocol.opcodes;
     import dmangos.world.session.packets : ClientGuid;
     import dmangos.world.character.player : DeathState, PlayerState;
     import dmangos.world.spells.spellhandlers : testSpell;
     import dmangos.world.spells.ids : DamageClass;
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata;
-    import dmangos.world.objects.updatefields;
+    import dmangos.protocol.updatefields;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -1092,7 +1092,7 @@ unittest
     import dmangos.world.creatures.motion : PointMovement;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
-    import dmangos.world.session.opcodes;
+    import dmangos.protocol.opcodes;
     import dmangos.world.session.packets : ClientGuid;
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata;
@@ -1120,7 +1120,7 @@ unittest
     import dmangos.world.objects.movement : Position;
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata;
-    import dmangos.world.objects.updatefields;
+    import dmangos.protocol.updatefields;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -1158,7 +1158,7 @@ unittest
     import dmangos.world.creatures.creature : Creature;
     import dmangos.world.objects.gameobject : GameObjectTemplate, GameObjectType;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.session.opcodes;
+    import dmangos.protocol.opcodes;
     import dmangos.world.session.packets : ClientGuid;
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata;
@@ -1261,12 +1261,12 @@ unittest
     import dmangos.auth.accounts : AccountLevel;
     import dmangos.world.creatures.ai : ReactState;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.protocol.opcodes : Opcode;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.session.packets : ClientGuid;
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata : creatureInnkeeper, innkeeperSpawn;
-    import dmangos.world.objects.updatefields;
+    import dmangos.protocol.updatefields;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);

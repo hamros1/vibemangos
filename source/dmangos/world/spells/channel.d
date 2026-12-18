@@ -23,7 +23,7 @@ final class SpellChannel
     import dmangos.world.core.worldenvironment : WorldEnvironment;
     import dmangos.world.creatures.creature : Creature;
     import dmangos.world.creatures.pethandlers : spellEyesOfTheBeast, spellTameBeast;
-    import dmangos.world.objects.updatefields : UNIT_CHANNEL_SPELL, UNIT_FIELD_CHANNEL_OBJECT;
+    import dmangos.protocol.updatefields : UNIT_CHANNEL_SPELL, UNIT_FIELD_CHANNEL_OBJECT;
     import dmangos.world.spells : SpellInfo;
     import dmangos.world.spells.casting : powerHealth, SpellCastResult;
     import dmangos.world.spells.spellhandlers : Spells;

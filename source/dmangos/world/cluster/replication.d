@@ -21,7 +21,7 @@ import dmangos.world.objects;
 import dmangos.world.character.player : PlayerState;
 import dmangos.world.combat.relations : Relating;
 import dmangos.world.objects.spline : MoveSpline;
-import dmangos.world.objects.updatefields : TypeId, UNIT_DYNAMIC_FLAGS;
+import dmangos.protocol.updatefields : TypeId, UNIT_DYNAMIC_FLAGS;
 import dmangos.world.combat : Fighter;
 import dmangos.world.objects : isPlayerGuid;
 
@@ -291,7 +291,7 @@ final class Replica : Replicable, Moving, PerViewer
         import dmangos.world.core.defines : UnitFlags;
         import dmangos.world.creatures.guardians : guardianMiscFlags;
         import dmangos.world.objects : HighGuid, highGuidOf;
-        import dmangos.world.objects.updatefields;
+        import dmangos.protocol.updatefields;
 
         if (values_.type != TypeId.unit || !(values_.unitFlags & UnitFlags.playerControlled))
             return 0;
@@ -321,7 +321,7 @@ final class Replica : Replicable, Moving, PerViewer
     /// The public geometry of a replica. The owner supplies its actual combat stats.
     package(dmangos.world) Fighter meleeGeometry() const
     {
-        import dmangos.world.objects.updatefields : UNIT_FIELD_COMBATREACH, UNIT_FIELD_HEALTH, UNIT_FIELD_LEVEL;
+        import dmangos.protocol.updatefields : UNIT_FIELD_COMBATREACH, UNIT_FIELD_HEALTH, UNIT_FIELD_LEVEL;
 
         enum running = MovementFlags.forward | MovementFlags.backward | MovementFlags.strafeLeft | MovementFlags.strafeRight;
         return typeof(return)(guid: guid, level: values_.level, position: position,
@@ -334,7 +334,7 @@ final class Replica : Replicable, Moving, PerViewer
     /// The public fields used to check relations against a unit on another node.
     Relating unitRelations(const ClientData client) const
     {
-        import dmangos.world.objects.updatefields;
+        import dmangos.protocol.updatefields;
 
         const isPlayer = values_.type == TypeId.player;
         const owner = values_.get!UNIT_FIELD_CHARMEDBY ? values_.get!UNIT_FIELD_CHARMEDBY
@@ -413,7 +413,7 @@ unittest
 {
     import dmangos.vmap.math : Vector3;
     import dmangos.world.objects.spline : SplineFlags;
-    import dmangos.world.objects.updatefields;
+    import dmangos.protocol.updatefields;
 
     // A walking unit, written and read back.
     MovementBlock block;
@@ -439,7 +439,7 @@ unittest
 {
     import dmangos.vmap.math : Vector3;
     import dmangos.world.objects.spline : SplineFlags;
-    import dmangos.world.objects.updatefields;
+    import dmangos.protocol.updatefields;
 
     // An owner's object, as a test stands in for a creature.
     static final class Walker : Replicable
@@ -495,7 +495,7 @@ unittest
     import dmangos.bytes : ByteReader, ByteWriter;
     import dmangos.vmap.math : Vector3;
     import dmangos.world.objects.spline : SplineFlags;
-    import dmangos.world.objects.updatefields;
+    import dmangos.protocol.updatefields;
 
     MovementBlock block;
     block.flags = UpdateFlags.all | UpdateFlags.living | UpdateFlags.hasPosition;

@@ -2,18 +2,18 @@
  * The 1.12 client's object updates (docs/PROTOCOL.md): the update packet's blocks (creating an object, with its
  * movement part, changing its fields, sending it out of range), compressed when large; an object destroyed. The
  * slots a viewer is told are `UpdateValues`' (`dmangos.world.objects`), on the field table of the build
- * (`dmangos.world.objects.updatefields`).
+ * (`dmangos.protocol.updatefields`).
  */
 module dmangos.protocol.update;
 
 import dmangos.bytes;
 import dmangos.protocol.packet : Packet, ServerPacket;
 import dmangos.serialization;
-import dmangos.world.session.opcodes;
+import dmangos.protocol.opcodes;
 import dmangos.world.objects.movement : baseMoveSpeed, createBlockSpeedOrder, MovementFlags, MovementInfo, MoveType,
     Position;
 import dmangos.world.objects : highGuidOf, HighGuid, UpdateValues, ValueAdjuster;
-import dmangos.world.objects.updatefields : Visibility;
+import dmangos.protocol.updatefields : Visibility;
 import dmangos.vmap.math : putVector;
 import dmangos.world.objects.spline : MoveSpline, SplineFlags;
 import std.zlib : compress;
@@ -361,7 +361,7 @@ struct UpdateData
         static if (isWotlk)
         {
             // A game object's rotation: kept past the client's fields, sent packed in the movement part.
-            import dmangos.world.objects.updatefields : GAMEOBJECT_ROTATION, TypeId;
+            import dmangos.protocol.updatefields : GAMEOBJECT_ROTATION, TypeId;
 
             ulong rotation;
             if (values.type == TypeId.gameObject)

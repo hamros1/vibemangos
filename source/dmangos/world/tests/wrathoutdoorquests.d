@@ -13,7 +13,7 @@ static if (isWotlk)
     import dmangos.world.character.quests : QuestState;
     import dmangos.world.creatures.creature : Creature;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.protocol.opcodes : Opcode;
     import dmangos.protocol.pet : ClientPetCastSpell;
     import dmangos.world.spells.casting : SpellTargets, TargetFlags;
     import dmangos.world.vehicles.vehicle : boardVehicle;
@@ -52,13 +52,13 @@ static if (isWotlk)
         auto twink = new Scene(571, Position(5804, 624, 647), [classPaladin], 70, withTerrain: true);
         auto me = twink.heroes[0].session.character;
         auto keeper = twink.summon(slahtz, twink.hero.position);
-        me.state.values.set!(imported!"dmangos.world.objects.updatefields".PLAYER_FIELD_COINAGE)(250_000);
+        me.state.values.set!(imported!"dmangos.protocol.updatefields".PLAYER_FIELD_COINAGE)(250_000);
         twink.gossip(keeper, [0]);
         twink.run(400.msecs);
         assert(me.state.hasFlag(PlayerFlags.noExperience) && me.state.money.amount == 150_000, "experience went on");
-        const before = me.state.values.get!(imported!"dmangos.world.objects.updatefields".PLAYER_XP);
+        const before = me.state.values.get!(imported!"dmangos.protocol.updatefields".PLAYER_XP);
         me.explorer.giveXP(500);
-        assert(me.state.values.get!(imported!"dmangos.world.objects.updatefields".PLAYER_XP) == before);
+        assert(me.state.values.get!(imported!"dmangos.protocol.updatefields".PLAYER_XP) == before);
         twink.gossip(keeper, [0]); // (the only option shown now: to take it up again)
         twink.run(400.msecs);
         assert(!me.state.hasFlag(PlayerFlags.noExperience) && me.state.money.amount == 50_000, "experience did not come back");
@@ -66,7 +66,7 @@ static if (isWotlk)
         twink.run(400.msecs);
         assert(!me.state.hasFlag(PlayerFlags.noExperience) && me.state.money.amount == 50_000, "stopped without the money");
         me.explorer.giveXP(500);
-        assert(me.state.values.get!(imported!"dmangos.world.objects.updatefields".PLAYER_XP) == before + 500);
+        assert(me.state.values.get!(imported!"dmangos.protocol.updatefields".PLAYER_XP) == before + 500);
     }
 
     /// It Goes to 11...: the longhouse hit from the gun is credited, and its defenders come.

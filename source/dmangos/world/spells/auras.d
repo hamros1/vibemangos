@@ -17,13 +17,13 @@ import dmangos.bytes : ByteReader, ByteWriter;
 import dmangos.world.spells.tooltipeffects : hiddenEffectsOf;
 import dmangos.world.spells.ids;
 import dmangos.clientversion : isTbc, isWotlk;
-import dmangos.world.objects.updatefields : visFlagsByte;
+import dmangos.protocol.updatefields : visFlagsByte;
 
 public import dmangos.world.spells.ids : AuraType;
 
 import dmangos.world.objects : UpdateValues;
 import dmangos.world.spells : SpellInfo;
-import dmangos.world.objects.updatefields;
+import dmangos.protocol.updatefields;
 
 
 /// Visible aura slots, and how many of them are for positive auras.
@@ -1375,7 +1375,7 @@ package(dmangos.world) void enableAuraEffect(Aura aura, size_t i, int value)
 
 unittest
 {
-    import dmangos.world.objects.updatefields : TypeId;
+    import dmangos.protocol.updatefields : TypeId;
 
     auto values = UpdateValues(TypeId.unit);
     SpellInfo dot;
@@ -1432,7 +1432,7 @@ unittest
 // Lightning's, a Ram's pace).
 unittest
 {
-    import dmangos.world.objects.updatefields : TypeId;
+    import dmangos.protocol.updatefields : TypeId;
 
     auto values = UpdateValues(TypeId.unit);
     SpellInfo pace, lightning;
@@ -1459,7 +1459,7 @@ unittest
 // (Cone of Cold's 0x200) alone; three stacks, 60%.
 unittest
 {
-    import dmangos.world.objects.updatefields : TypeId;
+    import dmangos.protocol.updatefields : TypeId;
 
     auto values = UpdateValues(TypeId.unit);
     SpellInfo chill;
@@ -1492,7 +1492,7 @@ unittest
 unittest
 {
     import dmangos.world.combat : Fighter, seesThrough;
-    import dmangos.world.objects.updatefields : TypeId;
+    import dmangos.protocol.updatefields : TypeId;
 
     SpellInfo[4] spells;
     foreach (n, row; [[10228, AuraType.modInvisibility], [132, AuraType.modInvisibilityDetection],
@@ -1525,7 +1525,7 @@ unittest
 // An aura for one kind of weapon counts only with it in hand.
 unittest
 {
-    import dmangos.world.objects.updatefields : TypeId;
+    import dmangos.protocol.updatefields : TypeId;
 
     auto values = UpdateValues(TypeId.unit);
     SpellInfo axes; // +5% crit with axes (subclasses 0 and 1)
@@ -1552,7 +1552,7 @@ unittest
 {
     import std.math : isClose;
     import dmangos.world.combat : AttackType, DamageMods;
-    import dmangos.world.objects.updatefields : TypeId;
+    import dmangos.protocol.updatefields : TypeId;
 
     auto values = UpdateValues(TypeId.unit);
     SpellInfo defiance; // +15% threat, every school
@@ -1591,7 +1591,7 @@ unittest
 unittest
 {
     import std.math : isClose;
-    import dmangos.world.objects.updatefields : TypeId;
+    import dmangos.protocol.updatefields : TypeId;
 
     auto values = UpdateValues(TypeId.unit);
     SpellInfo sliceAndDice, thunderClap, rapidFire;
@@ -1621,7 +1621,7 @@ unittest
 unittest
 {
     import std.math : isClose;
-    import dmangos.world.objects.updatefields : TypeId;
+    import dmangos.protocol.updatefields : TypeId;
 
     auto values = UpdateValues(TypeId.unit);
     SpellInfo tongues;
@@ -1638,7 +1638,7 @@ unittest
 /// Heartbeat resistance: a root of 8 s gets a heartbeat each 4 s (at least one a second); a timer at exactly none stops.
 unittest
 {
-    import dmangos.world.objects.updatefields : TypeId;
+    import dmangos.protocol.updatefields : TypeId;
 
     auto values = UpdateValues(TypeId.unit);
     SpellInfo root;
@@ -1673,7 +1673,7 @@ unittest
  */
 unittest
 {
-    import dmangos.world.objects.updatefields : TypeId;
+    import dmangos.protocol.updatefields : TypeId;
 
     auto values = UpdateValues(TypeId.unit);
     // As spell_template has them: Sunder Armor (11597) MOD_RESISTANCE, PreventionType 2, StackAmount 5; Corruption
@@ -1723,7 +1723,7 @@ unittest
 unittest
 {
     import dmangos.world.core.defines : UnitFlags;
-    import dmangos.world.objects.updatefields : TypeId;
+    import dmangos.protocol.updatefields : TypeId;
 
     auto values = UpdateValues(TypeId.unit);
     values.set!UNIT_FIELD_FLAGS(UnitFlags.pvp);
@@ -1809,7 +1809,7 @@ private struct Capped(T, string op)
 // aura of no group adds as always; two of an inner group without a rule both count (`Capped`).
 unittest
 {
-    import dmangos.world.objects.updatefields : TypeId;
+    import dmangos.protocol.updatefields : TypeId;
 
     auto values = UpdateValues(TypeId.unit);
     SpellInfo shout, might, trueshot, innerA, innerB, other;

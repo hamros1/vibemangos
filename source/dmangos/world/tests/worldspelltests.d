@@ -17,13 +17,13 @@ import dmangos.auth.accounts : AccountLevel;
 import dmangos.bytes : ByteReader, ByteWriter;
 import dmangos.world.creatures.creature : Creature, CreatureSpawn;
 import dmangos.world.objects.movement : Position;
-import dmangos.world.session.opcodes : Opcode;
+import dmangos.protocol.opcodes : Opcode;
 import dmangos.world.spells.casting : SpellCastResult, SpellTargets, TargetFlags;
 import dmangos.world.spells.ids;
 import dmangos.world.spells : SpellInfo;
 import dmangos.world.tests.testclient;
 import dmangos.world.tests.testdata;
-import dmangos.world.objects.updatefields;
+import dmangos.protocol.updatefields;
 
 private enum Position here = Position(-8949.95f, -132.49f, 83.53f);
 

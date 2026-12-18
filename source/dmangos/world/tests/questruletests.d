@@ -17,7 +17,7 @@ import dmangos.bytes : ByteReader, ByteWriter;
 import dmangos.world.creatures.creature : Creature;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.objects : HighGuid, makeGuid;
-import dmangos.world.session.opcodes;
+import dmangos.protocol.opcodes;
 import dmangos.world.character.player : PlayerState;
 import dmangos.world.character.quests;
 import dmangos.world.spells.casting : SpellTargets, TargetFlags;
@@ -25,7 +25,7 @@ import dmangos.world.spells.spellhandlers : testSpell;
 import dmangos.world.spells.ids : DamageClass, ImplicitTarget;
 import dmangos.world.tests.testclient;
 import dmangos.world.tests.testdata;
-import dmangos.world.objects.updatefields;
+import dmangos.protocol.updatefields;
 
 /// A quest anyone of level 1 may take.
 private Quest plainQuest(uint id)

@@ -20,7 +20,7 @@ import dmangos.world.spells.auras : Aura, AuraSet, makeAura;
 import dmangos.world.combat : Fighter, MeleeDamage, MeleeHitOutcome, VictimState;
 import dmangos.world.creatures.creature : Creature;
 import dmangos.world.core.map : Map;
-import dmangos.world.session.opcodes : Opcode;
+import dmangos.protocol.opcodes : Opcode;
 import dmangos.world.combat.relations : Relating;
 import dmangos.world.character : Character;
 import dmangos.world.spells : SpellInfo;
@@ -213,7 +213,7 @@ struct UnitRef
     {
         import dmangos.world.spells.auras : maxAuras;
         static if (!isWotlk)
-            import dmangos.world.objects.updatefields : UNIT_FIELD_AURA;
+            import dmangos.protocol.updatefields : UNIT_FIELD_AURA;
 
         final switch (kind)
         {
@@ -268,7 +268,7 @@ struct UnitRef
     /// Its mana in percent; uint.max if it has no mana (another power, or none at all).
     uint manaPercent()
     {
-        import dmangos.world.objects.updatefields : UNIT_FIELD_BYTES_0, UNIT_FIELD_MAXPOWER1, UNIT_FIELD_POWER1;
+        import dmangos.protocol.updatefields : UNIT_FIELD_BYTES_0, UNIT_FIELD_MAXPOWER1, UNIT_FIELD_POWER1;
 
         auto v = fields;
         if (v is null || v.getByte!UNIT_FIELD_BYTES_0(3) != 0 || v.maxMana == 0)
@@ -479,7 +479,7 @@ struct UnitRef
         import std.algorithm.comparison : min;
         import dmangos.world.spells.auras : AuraType;
         import dmangos.world.spells.modifiers : SpellModOp;
-        import dmangos.world.objects.updatefields : UNIT_FIELD_POWER1;
+        import dmangos.protocol.updatefields : UNIT_FIELD_POWER1;
 
         auto auras = auraSet;
         if (auras is null || damage == 0)
@@ -600,7 +600,7 @@ struct UnitRef
     /// Its resistance to school `school` (an index; 0 is armor).
     int resistance(uint school) const
     {
-        import dmangos.world.objects.updatefields : UNIT_FIELD_RESISTANCES;
+        import dmangos.protocol.updatefields : UNIT_FIELD_RESISTANCES;
 
         final switch (kind)
         {
@@ -613,7 +613,7 @@ struct UnitRef
     /// Its health now.
     @property uint health() const
     {
-        import dmangos.world.objects.updatefields : UNIT_FIELD_HEALTH;
+        import dmangos.protocol.updatefields : UNIT_FIELD_HEALTH;
 
         final switch (kind)
         {
@@ -635,7 +635,7 @@ struct UnitRef
     /// Its `UNIT_FIELD_FLAGS` (in combat, stunned, ...).
     @property uint unitFlags() const
     {
-        import dmangos.world.objects.updatefields : UNIT_FIELD_FLAGS;
+        import dmangos.protocol.updatefields : UNIT_FIELD_FLAGS;
 
         final switch (kind)
         {
@@ -719,7 +719,7 @@ struct UnitRef
 package(dmangos.world) Relating combatRelations(UnitRef unit, const ClientData client)
 {
     import dmangos.world.cluster.replication : Replica;
-    import dmangos.world.objects.updatefields : TypeId;
+    import dmangos.protocol.updatefields : TypeId;
 
     if (unit.replica is null)
         return unit.relating();
@@ -942,7 +942,7 @@ static if (isWotlk)
 private void flaggedCreatureAttacked(UnitRef attacker, Creature pet, Map map)
 {
     import dmangos.world.core.defines : UnitFlags;
-    import dmangos.world.objects.updatefields : UNIT_FIELD_FLAGS;
+    import dmangos.protocol.updatefields : UNIT_FIELD_FLAGS;
     import dmangos.world.events.halaa : HalaaState;
     import dmangos.clientversion : isTbc;
 
@@ -1291,7 +1291,7 @@ private void deathItems(Creature creature, Map map)
 {
     import dmangos.world.spells.auras : AuraType;
     import dmangos.world.character.experience : grayLevel;
-    import dmangos.world.objects.updatefields : UNIT_FIELD_LEVEL;
+    import dmangos.protocol.updatefields : UNIT_FIELD_LEVEL;
 
     enum uint soulShard = 6265;
     bool[ulong] shardGiven;

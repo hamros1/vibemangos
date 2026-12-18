@@ -9,7 +9,7 @@ import dmangos.clientversion : isWotlk;
 import dmangos.scripting : EntityRef;
 import dmangos.world.character : Character;
 import dmangos.world.combat.unit : UnitRef;
-import dmangos.world.objects.updatefields : shapeshiftFormByte, shapeshiftFormField;
+import dmangos.protocol.updatefields : shapeshiftFormByte, shapeshiftFormField;
 import dmangos.world.spells : SpellInfo;
 import dmangos.world.spells.auras : Aura;
 import dmangos.world.spells.classspells : CustomValues, ofFamily, SpellFamily;

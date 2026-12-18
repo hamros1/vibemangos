@@ -93,7 +93,7 @@ unittest
     import dmangos.world.data.clientdata : classicLfgFormat;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.protocol.opcodes : Opcode;
     import dmangos.world.session.packets : ClientNpcGuid;
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata;

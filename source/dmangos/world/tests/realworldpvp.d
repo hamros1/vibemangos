@@ -16,7 +16,7 @@ import dmangos.auth.accounts : AccountLevel;
 import dmangos.world.character : Character;
 import dmangos.world.objects.gameobject : GameObject;
 import dmangos.world.objects.movement : Position;
-import dmangos.world.session.opcodes : Opcode;
+import dmangos.protocol.opcodes : Opcode;
 import dmangos.world.character.player : CharacterData, PlayerState;
 import dmangos.world.tests.realspelltests : haveRealData, RealWorld;
 import dmangos.world.tests.testclient;
@@ -81,7 +81,7 @@ Told told(ref TestClient c)
         }
         else if (p.opcode == Opcode.SMSG_MESSAGECHAT)
         {
-            import dmangos.world.session.opcodes : ChatType;
+            import dmangos.protocol.opcodes : ChatType;
 
             const type = cast(ChatType) r.read!ubyte;
             if (type != ChatType.CHAT_MSG_MONSTER_SAY && type != ChatType.CHAT_MSG_MONSTER_YELL)
@@ -220,7 +220,7 @@ unittest
     w.pass(2);
     assert(a.has(echoesOfLordaeron[PvpTeam.alliance][0]), "Echoes of Lordaeron, a tower's rank");
     assert(bystander.has(echoesOfLordaeron[PvpTeam.alliance][0]), "everyone of the side in the zone");
-    import dmangos.world.objects.updatefields : GAMEOBJECT_ARTKIT;
+    import dmangos.protocol.updatefields : GAMEOBJECT_ARTKIT;
 
     auto banners = w.objects(towersMap, top, bannerRange, towerBanner) ~ w.objects(towersMap, top, 5, tower.capturePoint);
     assert(banners.length == 3);
@@ -307,7 +307,7 @@ unittest
     me(h).objects.use(geysers[0]);
     {
         import dmangos.world.core.defines : UnitFlags;
-        import dmangos.world.objects.updatefields : UNIT_FIELD_FLAGS;
+        import dmangos.protocol.updatefields : UNIT_FIELD_FLAGS;
 
         const flags = (cast(PlayerState) h.session.state).values.unitFlags;
         assert(h.has(spellSilithyst), "carrying it (its own immunity, 0x200000 on itself, does not purge it)");

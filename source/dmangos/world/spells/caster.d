@@ -22,7 +22,7 @@ import dmangos.world.creatures.ai : CreatureAI;
 import dmangos.world.core.map : Map;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.objects : UpdateValues;
-import dmangos.world.session.opcodes : Opcode;
+import dmangos.protocol.opcodes : Opcode;
 import dmangos.world.combat.relations : Relating;
 import dmangos.world.spells.classspells : CustomValues;
 import dmangos.world.spells.ids : DamageClass;
@@ -84,7 +84,7 @@ struct Caster
     /// Its level.
     @property uint level() const
     {
-        import dmangos.world.objects.updatefields : UNIT_FIELD_LEVEL;
+        import dmangos.protocol.updatefields : UNIT_FIELD_LEVEL;
 
         final switch (kind)
         {
@@ -617,7 +617,7 @@ struct Caster
     /// Its power type (`UNIT_FIELD_BYTES_0`'s fourth byte: mana, rage, focus, energy).
     @property ubyte powerType()
     {
-        import dmangos.world.objects.updatefields : UNIT_FIELD_BYTES_0;
+        import dmangos.protocol.updatefields : UNIT_FIELD_BYTES_0;
 
         return kind == UnitKind.none ? 0 : fields.getByte!UNIT_FIELD_BYTES_0(3);
     }

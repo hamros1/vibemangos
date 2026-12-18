@@ -33,12 +33,12 @@ import dmangos.world.creatures.motion : habitatDestination, IdleMovement, idleMo
     MotionWorld, MovementGenerator, readMovement, saveMovement, selectMovement, stopMoving, WaypointStore,
     woundedSlowdown;
 import dmangos.world.objects.movement : MovementFlags, Position;
-import dmangos.world.session.opcodes : Opcode;
+import dmangos.protocol.opcodes : Opcode;
 import dmangos.world.combat.relations;
 import dmangos.world.spells.auras : Aura, AuraType;
 import dmangos.world.data.clientdata : ClientData;
 import dmangos.world.creatures.npcdata : BroadcastText;
-import dmangos.world.session.opcodes : ChatType;
+import dmangos.protocol.opcodes : ChatType;
 import dmangos.world.spells : SpellInfo;
 import dmangos.world.data.worlddata : SpellListEntry;
 import dmangos.world.creatures.eventai : Scripted;
@@ -46,7 +46,7 @@ static if (isWotlk)
     import dmangos.world.creatures.bossframes : showBossFrame;
 import dmangos.scripting.registry : ScriptHandle, ScriptRuntime;
 import dmangos.scripting.api : ActionResult, MenuOption, QuestProgress, Waypoint, CreatureHost, Damaged, Died, EnteredCombat, EntityRef, Evaded, KilledUnit, Reset, UnitInSight;
-import dmangos.world.objects.updatefields;
+import dmangos.protocol.updatefields;
 import dmangos.vmap.math : Vector3;
 import dmangos.world.combat.unit : combatRelations, intercepted, UnitKind, UnitRef;
 
@@ -1467,7 +1467,7 @@ private:
      */
     package(dmangos.world.creatures) bool conditionVariable(UnitRef unit, uint variable, long tested, out long value)
     {
-        import dmangos.world.objects.updatefields : UNIT_CHANNEL_SPELL;
+        import dmangos.protocol.updatefields : UNIT_CHANNEL_SPELL;
 
         if (!unit)
             return false;
@@ -1504,7 +1504,7 @@ private:
     private uint meleeAttackers()
     {
         auto map = me.map;
-        import dmangos.world.objects.updatefields : UNIT_FIELD_TARGET;
+        import dmangos.protocol.updatefields : UNIT_FIELD_TARGET;
 
         const mine = UnitRef.of(me, map).fighter;
         uint n;
@@ -2364,7 +2364,7 @@ unittest
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata;
-    import dmangos.world.objects.updatefields;
+    import dmangos.protocol.updatefields;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);

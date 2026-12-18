@@ -572,7 +572,7 @@ private void leapBack(Character who, const(SpellInfo)* spell, size_t i, int valu
 private void applyTbcEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong target, int value,
     const ref SpellTargets targets)
 {
-    import dmangos.world.objects.updatefields;
+    import dmangos.protocol.updatefields;
 
     const item = targets.item;
     auto map = caster.map;
@@ -742,7 +742,7 @@ private void threatTotemsAndSteals(ref Caster caster, const(SpellInfo)* spell, s
 private void pullTowards(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong target)
 {
     import std.algorithm.comparison : max;
-    import dmangos.world.objects.updatefields : UNIT_FIELD_BOUNDINGRADIUS;
+    import dmangos.protocol.updatefields : UNIT_FIELD_BOUNDINGRADIUS;
 
     auto other = caster.map.unit(target);
     if (target != caster.guid && other.kind == UnitKind.player)
@@ -879,7 +879,7 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
 {
     import dmangos.world.creatures.creature : Creature;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.objects.updatefields;
+    import dmangos.protocol.updatefields;
 
     const effect = spell.effect[i];
     if (!doneBy(caster.kind, *spell, i) && effect != SpellEffect.none)
@@ -1119,7 +1119,7 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
         import dmangos.world.core.defines : UnitFlags;
         import dmangos.world.spells.casting : radius;
         import dmangos.world.core.terrain : invalidHeight;
-        import dmangos.world.objects.updatefields : UNIT_FIELD_FLAGS;
+        import dmangos.protocol.updatefields : UNIT_FIELD_FLAGS;
 
         const facesCaster = effect == SpellEffect.teleportUnitsFaceCaster;
         if (!facesCaster && p !is null)

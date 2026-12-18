@@ -319,7 +319,7 @@ private size_t teachSkillLine(GmCall gm, Character target, uint skill, uint valu
 @needs(Target.playerOrSelf)
 Result handleLearnLanguagesCommand(GmCall gm)
 {
-    import dmangos.world.session.opcodes : languageSkills;
+    import dmangos.world.core.defines : languageSkills;
 
     auto target = gm.target;
     foreach (_, skill; languageSkills)
@@ -417,7 +417,7 @@ Result handleLearnTalentsCommand(GmCall gm)
 @needs(Target.playerOrSelf)
 Result handleResetLevelCommand(GmCall gm)
 {
-    import dmangos.world.objects.updatefields : PLAYER_XP;
+    import dmangos.protocol.updatefields : PLAYER_XP;
 
     auto target = gm.target;
     target.talents.resetTalents();

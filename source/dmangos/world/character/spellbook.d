@@ -53,7 +53,7 @@ final class Spellbook
     }
 
     import dmangos.world.character.playercreate : NewSkill, NewSpell;
-    import dmangos.world.objects.updatefields;
+    import dmangos.protocol.updatefields;
 
     private void send(T)(auto ref const T message)
     {

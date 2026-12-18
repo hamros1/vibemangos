@@ -7,7 +7,7 @@ module dmangos.protocol.quest;
 import dmangos.serialization;
 import dmangos.bytes : ByteWriter;
 import dmangos.protocol.packet : Packet;
-import dmangos.world.session.opcodes : Opcode;
+import dmangos.protocol.opcodes : Opcode;
 import dmangos.protocol.npc : GossipQuestItem;
 import dmangos.world.character.quests : Quest, questFlagAutoAccept, questFlagHiddenRewards, questObjectives,
     questRewardChoices, questRewards;

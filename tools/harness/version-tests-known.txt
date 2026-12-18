@@ -35,7 +35,7 @@ ClientTbc dmangos.world.objects.movement
 ClientTbc dmangos.world.objects
 ClientTbc dmangos.world.objects.rituals
 ClientTbc dmangos.world.objects.spline
-ClientTbc dmangos.world.session.crypt
+ClientTbc dmangos.protocol.crypt
 ClientTbc dmangos.world.session.inworld
 ClientTbc dmangos.world.session.queries
 ClientTbc dmangos.world.social.channel
@@ -116,7 +116,7 @@ ClientWotlk dmangos.world.objects.rituals
 ClientWotlk dmangos.world.objects.spline
 ClientWotlk dmangos.world.objects.transports
 ClientWotlk dmangos.world.session.charscreen
-ClientWotlk dmangos.world.session.crypt
+ClientWotlk dmangos.protocol.crypt
 ClientWotlk dmangos.world.session.inworld
 ClientWotlk dmangos.world.session.queries
 ClientWotlk dmangos.world.social.arenaresults

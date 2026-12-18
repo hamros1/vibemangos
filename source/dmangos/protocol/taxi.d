@@ -7,7 +7,7 @@ module dmangos.protocol.taxi;
 import dmangos.serialization;
 import dmangos.bytes : ByteWriter;
 import dmangos.protocol.packet : Packet;
-import dmangos.world.session.opcodes : Opcode;
+import dmangos.protocol.opcodes : Opcode;
 import dmangos.clientversion : isWotlk;
 import dmangos.world.core.defines : taxiMaskSize;
 

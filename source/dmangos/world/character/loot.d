@@ -28,7 +28,7 @@ import dmangos.bytes : ByteReader, ByteWriter, PacketException;
 import dmangos.cluster.protocol : GroupLootRoll, QuestLootCheck;
 import dmangos.serialization : LengthPrefix;
 import dmangos.world.data.database : LootAwardKey, LootAwardResult;
-import dmangos.world.session.opcodes : Opcode;
+import dmangos.protocol.opcodes : Opcode;
 import dmangos.world.data.worlddata : ItemTemplate;
 import dmangos.clientversion : isTbc, isWotlk;
 import dmangos.world.data.worlddata : suffixFactorOf;

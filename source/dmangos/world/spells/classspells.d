@@ -328,7 +328,7 @@ final class ClassRules
     import dmangos.world.spells.casting : SpellCastResult, SpellMissInfo, SpellTargets, TargetFlags;
     import dmangos.world.spells : SpellInfo;
     import dmangos.world.combat.unit : UnitKind, UnitRef;
-    import dmangos.world.objects.updatefields;
+    import dmangos.protocol.updatefields;
 
     // -----------------------------------------------------------------------
     // Aura states and the reactive timers
@@ -1044,7 +1044,7 @@ final class ClassRules
                 return true;
             if (target.kind == UnitKind.player)
             {
-                import dmangos.world.objects.updatefields : UNIT_FIELD_BOUNDINGRADIUS;
+                import dmangos.protocol.updatefields : UNIT_FIELD_BOUNDINGRADIUS;
 
                 const contact = me.state.values.get!UNIT_FIELD_BOUNDINGRADIUS
                     + target.session.state.values.get!UNIT_FIELD_BOUNDINGRADIUS;

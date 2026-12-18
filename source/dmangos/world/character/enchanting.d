@@ -67,8 +67,8 @@ final class Enchanting
     import dmangos.world.character.enchantments : EnchantmentSlot, enchantmentSlots, fieldsPerSlot;
     import dmangos.world.character.enchanting : craftSkillChance;
     import dmangos.world.character.inventory : Item, ItemState;
-    import dmangos.world.session.opcodes : Opcode;
-    import dmangos.world.objects.updatefields;
+    import dmangos.protocol.opcodes : Opcode;
+    import dmangos.protocol.updatefields;
 
     /// 2.4.3: a worn item's temporary enchantment (a poison, an oil) removed (CMaNGOS-tbc
     /// `HandleCancelTempEnchantmentOpcode`).

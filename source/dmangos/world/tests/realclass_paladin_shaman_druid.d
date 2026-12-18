@@ -20,13 +20,13 @@ import dmangos.world.spells.auras : Aura, AuraType, makeAura;
 import dmangos.world.combat : AttackType, MeleeDamage, MeleeHitOutcome;
 import dmangos.world.creatures.creature : Creature;
 import dmangos.world.core.defines : PlayerClass, Power;
-import dmangos.world.session.opcodes : Opcode;
+import dmangos.protocol.opcodes : Opcode;
 import dmangos.world.tests.realspelltests : haveRealData, RealWorld;
 import dmangos.world.spells.casting : SpellCastResult;
 import dmangos.world.spells : SpellInfo;
 import dmangos.world.tests.testclient;
 import dmangos.world.combat.unit : Blow, dealDamage, UnitRef;
-import dmangos.world.objects.updatefields;
+import dmangos.protocol.updatefields;
 
 private enum ubyte raceHuman = 1, raceOrc = 2, raceDwarf = 3, raceNightElf = 4, raceTauren = 6, raceTroll = 8;
 

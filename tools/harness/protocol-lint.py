@@ -29,7 +29,6 @@ OPCODE = re.compile(r'(?<!@Handles\()(?<!== )(?<!!= )(?<!case )\bOpcode\.(?:SMSG
 WRITER = re.compile(r'\bByteWriter\b')
 RAW_HANDLER = re.compile(r'void handle\w+\(ref ByteReader\b')  # a game handler reading its packet by hand
 USE = re.compile(OPCODE.pattern + '|' + WRITER.pattern)
-EXEMPT = {'world/session/opcodes.d'}  # the opcode numbers themselves
 
 
 def counts():
@@ -38,7 +37,7 @@ def counts():
         for path in sorted(glob.glob(os.path.join(SOURCE, part, '**', '*.d'), recursive=True)):
             name = os.path.relpath(path, SOURCE)
             base = os.path.basename(path)
-            if name in EXEMPT or name.startswith('world/tests/') or base.startswith('real') or 'test' in base:
+            if name.startswith('world/tests/') or base.startswith('real') or 'test' in base:
                 continue
             text = production_lines(open(path).read(), version_blocks=True)  # its tests' helpers too
             raw = len(RAW_HANDLER.findall(text)) if part != 'auth' else 0  # the login server's own protocol

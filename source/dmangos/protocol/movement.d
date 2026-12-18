@@ -18,7 +18,7 @@ import dmangos.bytes : ByteWriter;
 import dmangos.protocol.packet : Packet;
 import dmangos.vmap.math : putVector;
 import dmangos.world.objects.movement : MovementInfo, MoveType, Position;
-import dmangos.world.session.opcodes : Opcode;
+import dmangos.protocol.opcodes : Opcode;
 import dmangos.world.objects.spline : MonsterMoveType, MoveSpline, packXYZ, SplineFlags;
 import dmangos.clientversion : isTbc, isWotlk;
 import dmangos.world.objects.spline : wireSplineFlags;

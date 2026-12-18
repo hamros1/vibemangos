@@ -50,7 +50,7 @@ mixin template CreatureCasting()
     import dmangos.world.spells.damage : creatureWeaponSpellDamage, nextWeaponSwingEffect, weaponSpellMiss;
     import dmangos.world.creatures.eventai;
     import dmangos.world.creatures.motion : launch, stopMoving, woundedSlowdown;
-    import dmangos.world.session.opcodes : ChatType, Language, Opcode;
+    import dmangos.protocol.opcodes : ChatType, Language, Opcode;
     import dmangos.protocol.chat : monsterChatPacket;
     import dmangos.world.combat.relations : canAttack;
     import dmangos.world.spells.casting : castTime, duration, effectValue, isNextMeleeSwingSpell, radius, range,
@@ -61,7 +61,7 @@ mixin template CreatureCasting()
     import dmangos.world.spells.effects : countLanded, rollHit;
     import dmangos.world.spells.combopoints : ComboPoints;
     import dmangos.world.combat.unit : combatRelations;
-    import dmangos.world.objects.updatefields;
+    import dmangos.protocol.updatefields;
     import dmangos.world.creatures.npcdata : BroadcastText;
     import dmangos.scripting.api : AiEvent, AuraRemoved, EntityRef, KilledUnit, SpellHit;
     import dmangos.world.core.context : WorldContext;
@@ -2304,7 +2304,7 @@ mixin template CreatureCasting()
     void scriptMelee(bool on)
     {
         import dmangos.protocol.combat : attackStartPacket;
-        import dmangos.world.session.opcodes : Opcode;
+        import dmangos.protocol.opcodes : Opcode;
 
         meleeEnabled = on;
         if (!on)
@@ -2398,7 +2398,7 @@ mixin template CreatureCasting()
     /// ditto: only a creature's, and only its unit fields.
     void scriptUnitField(ulong target, uint field, uint value)
     {
-        import dmangos.world.objects.updatefields : OBJECT_END, UNIT_END;
+        import dmangos.protocol.updatefields : OBJECT_END, UNIT_END;
 
         auto c = world_.creatureAt(target);
         if (c is null || field < OBJECT_END || field >= UNIT_END)
@@ -2786,12 +2786,12 @@ unittest
     import dmangos.world.objects.movement : Position;
     import dmangos.world.creatures.npcdata : BroadcastText;
     import dmangos.world.objects : HighGuid, makeGuid;
-    import dmangos.world.session.opcodes;
+    import dmangos.protocol.opcodes;
     import dmangos.world.session.packets : ClientGuid;
     import dmangos.world.spells.spellhandlers : testSpell;
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata;
-    import dmangos.world.objects.updatefields;
+    import dmangos.protocol.updatefields;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -2955,12 +2955,12 @@ unittest
     import dmangos.world.creatures.creature : Creature;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
-    import dmangos.world.session.opcodes;
+    import dmangos.protocol.opcodes;
     import dmangos.world.session.packets : ClientGuid;
     import dmangos.world.spells.spellhandlers : testSpell;
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata;
-    import dmangos.world.objects.updatefields;
+    import dmangos.protocol.updatefields;
     import dmangos.world.data.worlddata : SpellListEntry;
 
     auto db = newDatabase();
@@ -3027,7 +3027,7 @@ unittest
     import dmangos.world.spells.spellhandlers : testSpell;
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata;
-    import dmangos.world.objects.updatefields;
+    import dmangos.protocol.updatefields;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -3080,11 +3080,11 @@ unittest
     import dmangos.world.creatures.eventai : castTriggered;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
-    import dmangos.world.session.opcodes;
+    import dmangos.protocol.opcodes;
     import dmangos.world.spells.spellhandlers : testSpell;
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata;
-    import dmangos.world.objects.updatefields;
+    import dmangos.protocol.updatefields;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -3138,7 +3138,7 @@ unittest
     import dmangos.world.spells.spellhandlers : testSpell;
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata;
-    import dmangos.world.objects.updatefields;
+    import dmangos.protocol.updatefields;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);

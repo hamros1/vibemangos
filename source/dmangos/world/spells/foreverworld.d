@@ -76,7 +76,7 @@ unittest
     import dmangos.auth.accounts : AccountLevel;
     import dmangos.world.character.player : PlayerState;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.protocol.opcodes : Opcode;
     import dmangos.world.spells.auras : makeAura;
     import dmangos.world.spells.spellhandlers : testSpell;
     import dmangos.world.tests.testclient;

@@ -12,7 +12,7 @@ import dmangos.world.core.mapworld : MapWorld;
 import dmangos.world.creatures.creature : Creature;
 import dmangos.world.character.loot : Loot, LootRule;
 import dmangos.world.core.map : Map;
-import dmangos.world.session.opcodes : Opcode;
+import dmangos.protocol.opcodes : Opcode;
 import dmangos.clientversion : isTbc, isWotlk;
 import dmangos.protocol.client : ClientOptOutOfLoot;
 import dmangos.protocol.loot : lootList;
@@ -27,13 +27,13 @@ import dmangos.world.core.defines : UnitFlags;
 import dmangos.world.core.map : Map;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.objects : HighGuid, makeGuid;
-import dmangos.world.session.opcodes;
+import dmangos.protocol.opcodes;
 import dmangos.world.session.packets : ClientGuid;
 import dmangos.world.cluster.replication : Replicator;
 import dmangos.world.character.teleport : moveTo;
 import dmangos.world.tests.testclient;
 import dmangos.world.tests.testdata;
-import dmangos.world.objects.updatefields;
+import dmangos.protocol.updatefields;
 
 /**
  * Killing a creature: the experience, its corpse lootable by its killer only, the money and the item
@@ -226,7 +226,7 @@ unittest
     import dmangos.world.character.inventory : Item;
     import dmangos.world.character.loot : lootRow;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.session.opcodes;
+    import dmangos.protocol.opcodes;
     import dmangos.world.character.player : PlayerState;
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata;
@@ -1448,7 +1448,7 @@ unittest
 unittest
 {
     import dmangos.world.data.database : LootCoinCredit;
-    import dmangos.world.objects.updatefields : PLAYER_FIELD_COINAGE;
+    import dmangos.protocol.updatefields : PLAYER_FIELD_COINAGE;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);

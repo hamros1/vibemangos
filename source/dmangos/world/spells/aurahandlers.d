@@ -33,7 +33,7 @@ import dmangos.world.combat : resilienceReduced;
 import dmangos.world.combat.unit : SwingRetaliationReply, UnitKind;
 import dmangos.world.objects : isPlayerGuid;
 import dmangos.world.objects.dynobject : DynamicObject;
-import dmangos.world.objects.updatefields : shapeshiftFormByte, shapeshiftFormField;
+import dmangos.protocol.updatefields : shapeshiftFormByte, shapeshiftFormField;
 import dmangos.world.spells.auraapplication : leechTick, manaLeechTick, remoteLeechTick, remoteManaLeechTick, triggerWithValue;
 import dmangos.world.spells.diminishing : DiminishingReturns;
 import dmangos.world.spells : SpellInfo;
@@ -148,14 +148,14 @@ final class PlayerAuras
     import dmangos.world.creatures.creature : Creature;
     import dmangos.world.core.defines : knownPower, Power, UnitFlags;
     import dmangos.world.objects.movement : baseMoveSpeed, MoveType;
-    import dmangos.world.session.opcodes;
+    import dmangos.protocol.opcodes;
     import dmangos.world.character.player : DeathState;
     import dmangos.world.combat.relations : canAttack;
     import dmangos.world.spells.casting : duration, effectValue, heartbeatResistChance, SpellTargets, TargetFlags;
     import dmangos.world.combat : armorReducedDamage;
     import dmangos.world.session.packets : ServerStandStateUpdate;
     import dmangos.world.spells : SpellInfo;
-    import dmangos.world.objects.updatefields;
+    import dmangos.protocol.updatefields;
 
 package(dmangos.world):
     float manaFromDrink = 0; // drink's mana not yet whole
@@ -2088,14 +2088,14 @@ unittest
     import dmangos.world.core.defines : Stat;
     import dmangos.world.objects.movement : MoveType, Position;
     import dmangos.world.objects : HighGuid, makeGuid;
-    import dmangos.world.session.opcodes;
+    import dmangos.protocol.opcodes;
     import dmangos.world.session.packets : ClientStandStateChange;
     import dmangos.world.character.player : PlayerState;
     import dmangos.world.spells.casting : SpellTargets, TargetFlags;
     import dmangos.world.spells.spellhandlers : testSpell;
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata;
-    import dmangos.world.objects.updatefields;
+    import dmangos.protocol.updatefields;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -2231,12 +2231,12 @@ unittest
     import dmangos.world.data.clientdata : spellDurationFormat;
     import dmangos.world.data.database : AuraRecord;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.session.opcodes;
+    import dmangos.protocol.opcodes;
     import dmangos.world.character.player : PlayerState;
     import dmangos.world.spells.spellhandlers : testSpell;
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata;
-    import dmangos.world.objects.updatefields;
+    import dmangos.protocol.updatefields;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -2277,7 +2277,7 @@ unittest
     import dmangos.world.spells.spellhandlers : testSpell;
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata;
-    import dmangos.world.objects.updatefields;
+    import dmangos.protocol.updatefields;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -2320,7 +2320,7 @@ unittest
     import dmangos.world.spells.auras : AuraType;
     import dmangos.world.data.clientdata : spellRadiusFormat;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.protocol.opcodes : Opcode;
     import dmangos.world.session.packets : ClientGroupName;
     import dmangos.world.character.player : PlayerState;
     import dmangos.world.spells.casting : ImplicitTarget;

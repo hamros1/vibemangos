@@ -10,6 +10,7 @@
 module dmangos.world.core.defines;
 
 import dmangos.clientversion : isTbc, isWotlk;
+import dmangos.protocol.opcodes : Language;
 
 /// The player classes (`ChrClasses.dbc` ids).
 enum PlayerClass : ubyte
@@ -180,3 +181,19 @@ enum UnitFlags : uint
     skinnable = 0x04000000,        /// a creature with a skin to take; a player dead in a battleground: its insignia
 }
 
+/// The skill of each language (2.4.3's Draenei too: its `Languages.dbc`).
+package(dmangos.world) immutable uint[Language] languageSkills;
+
+shared static this()
+{
+    uint[Language] skills = [
+    Language.LANG_COMMON: 98u, Language.LANG_ORCISH: 109u, Language.LANG_DARNASSIAN: 113u,
+    Language.LANG_TAURAHE: 115u, Language.LANG_DWARVISH: 111u, Language.LANG_DEMONIC: 139u,
+    Language.LANG_TITAN: 140u, Language.LANG_THALASSIAN: 137u, Language.LANG_DRACONIC: 138u,
+    Language.LANG_KALIMAG: 141u, Language.LANG_GNOMISH: 313u, Language.LANG_TROLL: 315u,
+    Language.LANG_GUTTERSPEAK: 673u,
+    ];
+    static if (isTbc)
+        skills[Language.LANG_DRAENEI] = 759;
+    languageSkills = cast(immutable) skills;
+}

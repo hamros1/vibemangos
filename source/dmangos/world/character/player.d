@@ -26,7 +26,7 @@ import dmangos.world.data.clientdata : ClientData, maskOf, skillFlagMaximized;
 import dmangos.world.spells.foreverrules : offHandHit, rageDecayDelay, rageLossFactor, weaponBenefit;
 import dmangos.world.objects.movement;
 import dmangos.world.objects;
-import dmangos.world.session.opcodes : ChatTag;
+import dmangos.protocol.opcodes : ChatTag;
 import dmangos.world.session.packets : ServerLevelUpInfo;
 import dmangos.world.core.defines;
 import dmangos.clientversion : isTbc, isWotlk;
@@ -34,7 +34,7 @@ import dmangos.world.character.enchantments : EnchantmentEffect;
 import dmangos.world.character.stats : CombatRating;
 import dmangos.world.combat : creatureTypes;
 import dmangos.world.core.defines : deathKnight, runicPower, taxiMaskSize;
-import dmangos.world.objects.updatefields : shapeshiftFormByte, shapeshiftFormField;
+import dmangos.protocol.updatefields : shapeshiftFormByte, shapeshiftFormField;
 public import dmangos.world.character.inventory : ItemRecord, parseNumbers;
 import dmangos.world.character.inventory : Inventory, InventoryOwner, Item;
 import dmangos.world.character.runes : Runes;
@@ -49,7 +49,7 @@ import dmangos.world.character.quests : QuestData, QuestStatus;
 import dmangos.world.character.reputation : Reputation;
 import dmangos.world.combat.relations : ReputationRank;
 import dmangos.world.combat : AttackType, DamageMods, Fighter;
-import dmangos.world.objects.updatefields;
+import dmangos.protocol.updatefields;
 import dmangos.world.data.worlddata : CreateAction, maxLevel, WorldData;
 
 /// Number of `character_tutorial` fields.
@@ -1489,7 +1489,7 @@ final class PlayerState : InventoryOwner
     /// The staff.support capability grants languages for this session without writing character_skills.
     package(dmangos.world) void learnGmLanguages()
     {
-        import dmangos.world.session.opcodes : languageSkills;
+        import dmangos.world.core.defines : languageSkills;
 
         foreach (skill; languageSkills)
             if (skillSlot(skill) < 0)
@@ -2056,7 +2056,7 @@ private:
         const model = displayId in world.models;
         v.set!UNIT_FIELD_BOUNDINGRADIUS(model is null ? defaultBoundingRadius : model.boundingRadius);
         static if (isWotlk) // (3.3.5a: how high a hovering unit floats; 1 by default)
-            v.set!(imported!"dmangos.world.objects.updatefields".UNIT_FIELD_HOVERHEIGHT)(1.0f);
+            v.set!(imported!"dmangos.protocol.updatefields".UNIT_FIELD_HOVERHEIGHT)(1.0f);
         v.set!UNIT_FIELD_COMBATREACH(model is null ? defaultCombatReach : model.combatReach);
 
         v.setLevel(data.level);

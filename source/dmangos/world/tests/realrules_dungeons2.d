@@ -29,7 +29,7 @@ private Creature mob(Party p, uint entry)
 private void trigger(Party p, uint id, Position at, size_t who = 0)
 {
     import dmangos.bytes : ByteWriter;
-    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.protocol.opcodes : Opcode;
 
     p.move(who, at);
     p.tick();
@@ -95,7 +95,7 @@ private void corenDirebrew(WorldData d, ClientData c)
 {
     import dmangos.bytes : ByteWriter;
     import dmangos.world.character.quests : QuestState, QuestStatus;
-    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.protocol.opcodes : Opcode;
 
     auto p = party(d, c, 230, Position(888, -127, -49.66));
     p.world.calendar.gameEvents.start(26, on: true); // Brewfest

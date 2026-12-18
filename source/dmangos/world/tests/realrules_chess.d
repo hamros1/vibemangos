@@ -13,7 +13,7 @@ import dmangos.world.data.clientdata : ClientData;
 import dmangos.world.data.worlddata : WorldData;
 import dmangos.world.objects.gameobject : GameObject;
 import dmangos.world.objects.movement : Position;
-import dmangos.world.session.opcodes : Opcode;
+import dmangos.protocol.opcodes : Opcode;
 import dmangos.world.tests.encountertestparty : Party;
 
 private enum uint karazhan = 532, kingLlane = 21684, blackhand = 21752, grunt = 17469;

@@ -9,7 +9,7 @@ import dmangos.bytes : ByteWriter;
 import dmangos.protocol.packet : Packet;
 import dmangos.world.data.database : GuildRecord;
 import dmangos.world.social.guild : GuildCommand, GuildError, GuildEvent, maxRanks;
-import dmangos.world.session.opcodes : Opcode;
+import dmangos.protocol.opcodes : Opcode;
 import dmangos.clientversion : isTbc, isWotlk;
 import dmangos.world.data.database : GuildBankEventRecord, GuildEventRecord;
 import std.typecons : Flag;

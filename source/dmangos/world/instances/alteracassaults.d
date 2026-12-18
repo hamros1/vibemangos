@@ -95,7 +95,7 @@ mixin template ValleyAssaults()
         if (handler.state.guid in capturedMount || capturedMount.values.canFind(beast.guid))
             return;
         import dmangos.scripting.api : Reaction;
-        import dmangos.world.objects.updatefields : UNIT_FIELD_FACTIONTEMPLATE;
+        import dmangos.protocol.updatefields : UNIT_FIELD_FACTIONTEMPLATE;
         auto map = handler.currentMap;
         beast.ai.petStopAttack();
         beast.ai.dropThreat();

@@ -48,7 +48,7 @@ import dmangos.world.objects.traps : Traps;
 import dmangos.world.social.arenaresults : ArenaResults;
 import dmangos.world.spells.difficulty : eachLargerSpell;
 import dmangos.world.spells.summons : Summons;
-static import dmangos.world.objects.updatefields;
+static import dmangos.protocol.updatefields;
 import core.time : Duration, minutes, MonoTime, msecs, seconds;
 
 import std.path : buildPath;
@@ -83,7 +83,7 @@ import dmangos.world.events.scourge : InvasionHost, InvasionState;
 import dmangos.world.events.wareffort : WarEffort, WarEffortHost;
 import dmangos.world.events.worldpvp : WorldPvp, WorldPvpFollower, WorldPvpHost;
 import dmangos.cluster.protocol : ChannelCommand;
-import dmangos.world.session.opcodes : ChatType, Language, Opcode;
+import dmangos.protocol.opcodes : ChatType, Language, Opcode;
 import dmangos.world.core.map : GameObjectOnMap, Map, MapDirectory;
 import dmangos.world.creatures.lore : CreatureLore;
 import dmangos.world.core.mapworld : MapWorld;
@@ -573,7 +573,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
     /// Find a remote solo recipient even when it has no replica near the victim.
     Tuple!(ushort, "node", uint, "level") remoteKillRecipient(ulong guid, Map map_)
     {
-        import dmangos.world.objects.updatefields : TypeId, UNIT_FIELD_LEVEL;
+        import dmangos.protocol.updatefields : TypeId, UNIT_FIELD_LEVEL;
 
         alias Route = typeof(return);
         if (const hint = remotePlayers.recentHandoff(guid))
@@ -1514,7 +1514,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
     /// Per-viewer faction for an opposite-faction party member. The authoritative faction never changes.
     uint groupViewerFaction(ulong target, const ref UpdateValues fields, const PlayerState viewer) const
     {
-        import dmangos.world.objects.updatefields : UNIT_FIELD_BYTES_0, UNIT_FIELD_FACTIONTEMPLATE;
+        import dmangos.protocol.updatefields : UNIT_FIELD_BYTES_0, UNIT_FIELD_FACTIONTEMPLATE;
 
         if (!config.allowTwoSideInteractionGroup
             || clientData_.teamForRace(fields.getByte!UNIT_FIELD_BYTES_0(0)) == clientData_.teamForRace(viewer.data.race)
@@ -1667,7 +1667,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
     {
         import dmangos.world.creatures.creature : NpcStandIn;
         import dmangos.world.cluster.replication : Replica;
-        import dmangos.world.objects.updatefields : OBJECT_FIELD_ENTRY, TypeId;
+        import dmangos.protocol.updatefields : OBJECT_FIELD_ENTRY, TypeId;
 
         if (auto creature = cast(Creature) object)
             return creature;
@@ -2052,7 +2052,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
         import dmangos.world.core.defines : UnitFlags;
         import dmangos.world.session.inworld : ArrivalAction;
         import dmangos.world.combat.relations : canAttack, isEnemy, Relating;
-        import dmangos.world.objects.updatefields;
+        import dmangos.protocol.updatefields;
 
         auto session = cast(Character) who;
         if (session is null || replica.owner == nodeId)
@@ -2694,7 +2694,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
     {
         import dmangos.world.session.packets : ServerMessageType, ServerServerMessage;
         import dmangos.world.core.map : packetBody;
-        import dmangos.world.session.opcodes : Opcode;
+        import dmangos.protocol.opcodes : Opcode;
 
         // The world's tick, in its phases (docs/DESIGN.md, step 4).
         const elapsed = lastUpdate == MonoTime.init || now < lastUpdate ? Duration.zero : now - lastUpdate;

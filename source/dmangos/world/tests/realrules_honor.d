@@ -14,7 +14,7 @@ import dmangos.world.character.player : PlayerState;
 import dmangos.world.tests.realspelltests : classWarriorId, haveRealData, RealWorld;
 import dmangos.world.tests.testclient;
 import dmangos.world.tests.testdata : raceOrc;
-import dmangos.world.objects.updatefields;
+import dmangos.protocol.updatefields;
 
 /// `entry` spawned two yards east of `who`.
 private Creature spawnNear(ref RealWorld w, ref TestClient who, uint entry)
@@ -93,7 +93,7 @@ unittest
 {
     if (!haveRealData())
         return;
-    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.protocol.opcodes : Opcode;
     import dmangos.world.session.packets : ClientGroupName;
 
     enum uint bootyBay = 21;

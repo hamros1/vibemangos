@@ -106,11 +106,11 @@ final class Rituals
     import dmangos.cluster.protocol : PartySummon;
     import dmangos.world.objects.gameobject : GameObject, GameObjectSpawn, GameObjectType;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.protocol.opcodes : Opcode;
     import dmangos.world.objects.rituals : RitualData, summonAcceptSeconds;
     import dmangos.world.spells.casting : duration, SpellTargets, TargetFlags;
     import dmangos.world.spells : SpellInfo;
-    import dmangos.world.objects.updatefields;
+    import dmangos.protocol.updatefields;
 
     /// The ten raiders at a faction lord's ritual visibly channel the altar's own animation.
     package(dmangos.world) bool channelRitualAt(GameObject go, uint animation)
@@ -567,7 +567,7 @@ unittest
     import dmangos.world.spells.spellhandlers : testSpell;
     import dmangos.world.spells.ids : SpellEffect;
     import dmangos.world.tests.testclient;
-    import dmangos.world.objects.updatefields : UNIT_CHANNEL_SPELL, UNIT_FIELD_CHANNEL_OBJECT;
+    import dmangos.protocol.updatefields : UNIT_CHANNEL_SPELL, UNIT_FIELD_CHANNEL_OBJECT;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);

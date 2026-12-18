@@ -101,7 +101,7 @@ static if (isWotlk)
 
         import std.algorithm.searching : any, canFind, find;
         import dmangos.world.objects.movement : Position;
-        import dmangos.world.objects.updatefields : GAMEOBJECT_LEVEL;
+        import dmangos.protocol.updatefields : GAMEOBJECT_LEVEL;
         import dmangos.world.spells.ids : AuraType, SpellEffect;
 
         enum uint lady = 36_855, manaBarrier = 70_842, fanatic = 37_890, adherent = 37_949;
@@ -181,7 +181,7 @@ static if (isWotlk)
             if (mode == 0)
             {
                 import std.algorithm.iteration : map;
-                import dmangos.world.session.opcodes : Opcode;
+                import dmangos.protocol.opcodes : Opcode;
                 import dmangos.world.session.packets : ClientGossipSelectOption, ClientTeleportAck;
                 import std.format : format;
 
@@ -231,7 +231,7 @@ static if (isWotlk)
         import std.typecons : Yes;
         import dmangos.bytes : ByteWriter;
         import dmangos.world.tests.realscriptkit_raids : Race;
-        import dmangos.world.session.opcodes : Opcode;
+        import dmangos.protocol.opcodes : Opcode;
         import dmangos.world.session.packets : ClientGuid;
         import dmangos.world.spells.casting : SpellTargets, TargetFlags;
 

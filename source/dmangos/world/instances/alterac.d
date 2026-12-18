@@ -44,7 +44,7 @@ import dmangos.world.objects.gameobject : GameObject;
 import dmangos.world.creatures.creature : Creature;
 import dmangos.world.character : Character;
 import dmangos.world.objects.movement : Position;
-import dmangos.world.session.opcodes : ChatType;
+import dmangos.protocol.opcodes : ChatType;
 import dmangos.clientversion : isTbc, isWotlk;
 import dmangos.world.instances.battlegroundstate : BattlegroundState;
 

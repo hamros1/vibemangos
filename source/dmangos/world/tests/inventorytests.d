@@ -15,7 +15,7 @@ import dmangos.log;
 import dmangos.world.data.clientdata : ClientData;
 import dmangos.world.core.defines;
 import dmangos.world.objects : HighGuid, makeGuid, UpdateData, UpdateValues;
-import dmangos.world.objects.updatefields;
+import dmangos.protocol.updatefields;
 import dmangos.world.data.worlddata : ItemTemplate, WorldData;
 import dmangos.clientversion : isTbc, isWotlk;
 import dmangos.world.character.inventory;

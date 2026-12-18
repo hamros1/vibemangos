@@ -8,7 +8,7 @@ module dmangos.world.objects.dynobject;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.objects;
 import dmangos.world.cluster.replication : Replicable;
-import dmangos.world.objects.updatefields;
+import dmangos.protocol.updatefields;
 
 /// See the module documentation.
 final class DynamicObject : Replicable

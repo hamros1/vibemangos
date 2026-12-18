@@ -10,7 +10,7 @@ import dmangos.world.core.classicchanges : bloodlust;
 import dmangos.world.data.clientdata : ClientData;
 import dmangos.world.data.worlddata : WorldData;
 import dmangos.world.objects.movement : Position;
-import dmangos.world.objects.updatefields : PLAYER_XP;
+import dmangos.protocol.updatefields : PLAYER_XP;
 import dmangos.world.spells.casting : SpellTargets, TargetFlags;
 import dmangos.world.tests.encountertestparty : Party;
 

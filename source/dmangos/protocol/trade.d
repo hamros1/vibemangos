@@ -6,7 +6,7 @@ module dmangos.protocol.trade;
 import dmangos.serialization;
 import dmangos.bytes : ByteWriter;
 import dmangos.protocol.packet : Packet;
-import dmangos.world.session.opcodes : Opcode;
+import dmangos.protocol.opcodes : Opcode;
 import dmangos.world.social.tradehandlers : TradeStatus;
 import dmangos.clientversion : isTbc;
 

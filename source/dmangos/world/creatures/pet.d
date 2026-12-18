@@ -742,7 +742,7 @@ PetStats withAuras(A)(const PetStats base, const ref A auras, const OwnerShare s
  */
 void showPetStats(C)(C creature, bool full = false)
 {
-    import dmangos.world.objects.updatefields;
+    import dmangos.protocol.updatefields;
 
     auto state = creature.petData;
     if (state is null || state.base.health == 0) // (a charmed creature keeps its own)
@@ -969,7 +969,7 @@ unittest
     import dmangos.world.objects : UpdateValues;
     import dmangos.world.spells.ids : AuraType, SpellEffect;
     import dmangos.world.spells : SpellInfo;
-    import dmangos.world.objects.updatefields : TypeId;
+    import dmangos.protocol.updatefields : TypeId;
 
     PetStats base;
     base.health = 1000;

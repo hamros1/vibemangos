@@ -21,7 +21,7 @@ import dmangos.world.creatures.creature : Npc;
 import dmangos.world.core.map : MapObject;
 import dmangos.world.core.money : Copper;
 import dmangos.protocol.taxi : activateTaxiReply, newTaxiPath, showTaxiNodes, taxiNodeStatus;
-import dmangos.world.objects.updatefields : shapeshiftFormByte, shapeshiftFormField;
+import dmangos.protocol.updatefields : shapeshiftFormByte, shapeshiftFormField;
 
 /// See the module documentation.
 /// The NPC a map object stands for (`WorldContext.npcFor`).
@@ -63,12 +63,12 @@ final class Taxi
     import dmangos.world.core.defines : UnitFlags;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.creatures.npchandlers : NpcFlag;
-    import dmangos.world.session.opcodes;
+    import dmangos.protocol.opcodes;
     import dmangos.world.session.packets : ClientGuid;
     import dmangos.protocol.movement : monsterMove;
     import dmangos.world.objects.spline : MoveSpline, SplineFlags;
     import dmangos.world.character.taxi;
-    import dmangos.world.objects.updatefields;
+    import dmangos.protocol.updatefields;
 
     package MoveSpline taxiSpline; // the flight under way
     TaxiFlight taxiFlight;       // what it flies: its points come after the spline's first (where it began)
@@ -455,13 +455,13 @@ unittest
     import dmangos.world.objects.movement : Position;
     import dmangos.world.creatures.npchandlers : NpcFlag;
     import dmangos.world.objects : HighGuid, makeGuid;
-    import dmangos.world.session.opcodes;
+    import dmangos.protocol.opcodes;
     import dmangos.world.session.packets : ClientGuid;
     import dmangos.world.character.player : PlayerState;
     import dmangos.world.character.taxi : knowsNode, learnNode;
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata;
-    import dmangos.world.objects.updatefields;
+    import dmangos.protocol.updatefields;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -548,12 +548,12 @@ unittest
     import dmangos.world.objects.movement : Position;
     import dmangos.world.creatures.npchandlers : NpcFlag;
     import dmangos.world.objects : HighGuid, makeGuid;
-    import dmangos.world.session.opcodes;
+    import dmangos.protocol.opcodes;
     import dmangos.world.character.player : CharacterData, PlayerState;
     import dmangos.world.character.taxi : learnNode;
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata;
-    import dmangos.world.objects.updatefields;
+    import dmangos.protocol.updatefields;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);

@@ -29,13 +29,13 @@ import dmangos.world.creatures.creature : Creature, TempSpawnType;
 import dmangos.world.objects.gameobject : GameObject;
 import dmangos.world.core.map : Map;
 import dmangos.world.objects.movement : Position;
-import dmangos.world.session.opcodes : ChatType, Opcode;
+import dmangos.protocol.opcodes : ChatType, Opcode;
 import dmangos.world.character.player : PlayerState;
 import dmangos.world.tests.realspelltests : RealWorld;
 import dmangos.world.tests.testclient : TestClient;
 import dmangos.world.tests.testdata : raceHuman;
 import dmangos.world.combat.unit : Blow, dealDamage, UnitRef;
-import dmangos.world.objects.updatefields;
+import dmangos.protocol.updatefields;
 
 enum ubyte classWarrior = 1, classPaladin = 2, classPriest = 5, classMage = 8;
 

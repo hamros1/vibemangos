@@ -21,7 +21,7 @@ import std.algorithm.searching : all, any;
 
 import dmangos.bytes;
 import dmangos.world.objects.movement;
-import dmangos.world.objects.updatefields;
+import dmangos.protocol.updatefields;
 import dmangos.clientversion : isTbc, isWotlk;
 
 /// The top 16 bits of a guid: what kind of object it is.
@@ -1114,7 +1114,7 @@ unittest
 static if (isWotlk)
 unittest
 {
-    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.protocol.opcodes : Opcode;
     import dmangos.world.objects.shownauras : nowMs, ShownAura;
 
     enum ulong hero = 5, healer = 7;

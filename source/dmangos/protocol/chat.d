@@ -7,7 +7,7 @@ import dmangos.protocol.packet : ServerPacket;
 import dmangos.serialization;
 import dmangos.bytes : ByteWriter;
 import dmangos.protocol.packet : Packet;
-import dmangos.world.session.opcodes : ChatType, Language, Opcode;
+import dmangos.protocol.opcodes : ChatType, Language, Opcode;
 import dmangos.clientversion : isTbc;
 import dmangos.protocol.packet : packet;
 

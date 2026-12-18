@@ -34,7 +34,7 @@ for a fresh install and [live tests](#live-tests-against-real-data) for the scri
 
 ### Handle a new client packet
 
-1. **Opcode.** Add it to `world/session/opcodes.d`, in value order, with the
+1. **Opcode.** Add it to `protocol/opcodes.d`, in value order, with the
    opcode's conventional upper-case name (`CMSG_...`, `SMSG_...`, `MSG_...`) and its value in the
    1.12 client's protocol.
 2. **Layout.** Add the packet struct to its group in `protocol/` (docs/PROTOCOL.md). A client packet is a plain struct:

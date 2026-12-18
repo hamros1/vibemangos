@@ -6,7 +6,7 @@ module dmangos.protocol.social;
 import dmangos.serialization;
 import dmangos.bytes : ByteWriter;
 import dmangos.protocol.packet : Packet;
-import dmangos.world.session.opcodes : Opcode;
+import dmangos.protocol.opcodes : Opcode;
 import dmangos.world.social : FriendInfo, FriendsResult, FriendStatus;
 import dmangos.clientversion : isTbc;
 

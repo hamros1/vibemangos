@@ -41,7 +41,7 @@ import dmangos.bytes : ByteWriter;
 import dmangos.clientversion : isWotlk;
 import dmangos.world.character.achievements : CriteriaType;
 import dmangos.world.objects.movement : MovementInfo;
-import dmangos.world.session.opcodes : Opcode;
+import dmangos.protocol.opcodes : Opcode;
 import dmangos.world.core.terrain : LiquidData, LiquidStatus;
 import dmangos.protocol.environment : startMirrorTimer, stopMirrorTimer;
 
@@ -492,11 +492,11 @@ final class Surroundings
     import dmangos.bytes : ByteReader, ByteWriter;
     import dmangos.world.character.environment;
     import dmangos.world.objects.movement : MovementFlags, MovementInfo;
-    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.protocol.opcodes : Opcode;
     import dmangos.world.character.player : DeathState, PlayerFlags;
     import dmangos.world.spells.ids : AuraType;
     import dmangos.world.core.terrain : LiquidData, LiquidStatus;
-    import dmangos.world.objects.updatefields;
+    import dmangos.protocol.updatefields;
 
     private
     {
@@ -1012,7 +1012,7 @@ unittest
     import dmangos.world.core.terrain : pointAt;
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata;
-    import dmangos.world.objects.updatefields;
+    import dmangos.protocol.updatefields;
 
     // Rows 0-31: the open sea, 32-63 a lake, both 40 deep (to 100); 64-79 lava a yard deep; beyond, dry land at 60.
     const dir = buildPath(tempDir, imported!"std.format".format!"dmangos-environment-test-%s"(imported!"std.process".thisProcessID));

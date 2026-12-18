@@ -9,7 +9,7 @@ import dmangos.bytes : ByteWriter;
 import dmangos.protocol.instance : RaidLockout;
 import dmangos.protocol.packet : Packet;
 import dmangos.serialization : CString, LengthPrefix, PackedGuid;
-import dmangos.world.session.opcodes : Opcode;
+import dmangos.protocol.opcodes : Opcode;
 
 /// How an invitation stands.
 enum CalendarStatus : ubyte

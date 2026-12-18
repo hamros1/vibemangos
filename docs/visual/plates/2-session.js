@@ -26,7 +26,7 @@ r > o : proof right
 p > x : proof wrong
 o > o : realm list
 `);
-plate('Connection', 'packet', 'A packet', { src: 'net/server.d net/dispatch.d world/session/crypt.d world/session/package.d serialization.d', doc: 'ARCHITECTURE.md', see: 'login updates' })
+plate('Connection', 'packet', 'A packet', { src: 'net/server.d net/dispatch.d protocol/crypt.d world/session/package.d serialization.d', doc: 'ARCHITECTURE.md', see: 'login updates' })
 .flow('In and out', `
 i 0,0 Socket bytes
 h 1,0 Decrypt header|collect body
@@ -79,7 +79,7 @@ p > u
 u > m
 m > o
 `);
-plate('Connection', 'updates', 'What the client is told', { src: 'world/objects/package.d world/objects/updatefields.d protocol/update.d', doc: 'ARCHITECTURE.md', see: 'maps packet' })
+plate('Connection', 'updates', 'What the client is told', { src: 'world/objects/package.d protocol/updatefields.d protocol/update.d', doc: 'ARCHITECTURE.md', see: 'maps packet' })
 .flow('A changed field reaches each viewer', `
 s 0,1 Health changes :hot
 d 1,1 Field marked|as changed

@@ -26,7 +26,7 @@ import std.uni : toLower;
 
 import dmangos.protocol.channel : channelNotify;
 import dmangos.world.data.clientdata : ChatChannelsEntry, ClientData, Team;
-import dmangos.world.session.opcodes : ChatType, Language, Opcode;
+import dmangos.protocol.opcodes : ChatType, Language, Opcode;
 import dmangos.protocol.chat : chatPacket;
 import dmangos.clientversion : isTbc, isWotlk;
 import dmangos.protocol.channel : channelMemberCount, userListJoined, userListLeft;

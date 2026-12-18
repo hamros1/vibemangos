@@ -334,7 +334,7 @@ final class RegionRecoverer
 
     package(dmangos.world) void checkpointOutdoorFight(Creature creature)
     {
-        import dmangos.world.objects.updatefields : UNIT_FIELD_HEALTH, UNIT_FIELD_MAXHEALTH;
+        import dmangos.protocol.updatefields : UNIT_FIELD_HEALTH, UNIT_FIELD_MAXHEALTH;
 
         if (creature.spawn.guid >= temporaryCounterStart || creature.summon.type != TempSpawnType.none
             || creature.ai is null || !creature.alive || !ownsQuestActor(creature) || controlledByPlayer(creature))
@@ -352,14 +352,14 @@ final class RegionRecoverer
     /// Whether a player charms or possesses `creature` (Mind Control, the Orb of Domination's Razorgore).
     package static bool controlledByPlayer(const Creature creature)
     {
-        import dmangos.world.objects.updatefields : UNIT_FIELD_CHARMEDBY;
+        import dmangos.protocol.updatefields : UNIT_FIELD_CHARMEDBY;
 
         return creature.petOwner || creature.meleeController || creature.values.get!UNIT_FIELD_CHARMEDBY != 0;
     }
 
     package(dmangos.world) static bool hasOutdoorFactionChange(const Creature creature)
     {
-        import dmangos.world.objects.updatefields : UNIT_FIELD_FACTIONTEMPLATE;
+        import dmangos.protocol.updatefields : UNIT_FIELD_FACTIONTEMPLATE;
 
         return creature.summon.type == TempSpawnType.none
             && creature.values.factionTemplate != creature.template_.faction;
@@ -383,7 +383,7 @@ final class RegionRecoverer
     package(dmangos.world) void checkpointDungeonFight(Map where, Creature creature)
     {
         import dmangos.world.instances.scripthost : toHex;
-        import dmangos.world.objects.updatefields : UNIT_FIELD_HEALTH, UNIT_FIELD_MAXHEALTH;
+        import dmangos.protocol.updatefields : UNIT_FIELD_HEALTH, UNIT_FIELD_MAXHEALTH;
 
         const spawn = creature.spawn.guid, instance = where.instanceId;
         if (!ownsDungeonFights(where) || spawn >= temporaryCounterStart || creature.summon.type != TempSpawnType.none

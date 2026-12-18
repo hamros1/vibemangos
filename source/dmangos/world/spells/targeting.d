@@ -9,7 +9,7 @@ import dmangos.world.spells : needsLineOfSight;
 import dmangos.clientversion : isWotlk;
 import dmangos.world.character : Character, PlayerDirectory;
 import dmangos.world.cluster.hooks : ClusterHooks;
-import dmangos.world.objects.updatefields : TypeId;
+import dmangos.protocol.updatefields : TypeId;
 import dmangos.world.spells.modifiers : SpellModOp;
 import dmangos.world.cluster.replication : Replica;
 import dmangos.world.combat.unit : heldTillDamaged, UnitKind, UnitRef;

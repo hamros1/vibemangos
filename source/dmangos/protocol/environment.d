@@ -6,7 +6,7 @@ module dmangos.protocol.environment;
 import dmangos.bytes : ByteWriter;
 import dmangos.protocol.packet : Packet;
 import dmangos.world.character.environment : MirrorTimer, MirrorTimerType;
-import dmangos.world.session.opcodes : Opcode;
+import dmangos.protocol.opcodes : Opcode;
 
 /// `SMSG_START_MIRROR_TIMER`
 Packet startMirrorTimer(const MirrorTimer timer)

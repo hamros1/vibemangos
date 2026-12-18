@@ -24,7 +24,7 @@ import core.time : Duration, MonoTime, hnsecs, minutes, msecs, seconds;
 
 import dmangos.bytes : ByteWriter;
 import dmangos.cluster.services : Call, Service, ServiceKind;
-import dmangos.world.session.opcodes : Opcode;
+import dmangos.protocol.opcodes : Opcode;
 import dmangos.world.cluster.servicecheckpoint : RealmServiceCheckpoint;
 import dmangos.clientversion : isTbc, isWotlk;
 import dmangos.protocol.battleground : ArenaStatus, battlefieldList, battlefieldStatus, groupJoinedBattleground;

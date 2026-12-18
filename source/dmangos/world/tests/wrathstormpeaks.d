@@ -14,7 +14,7 @@ static if (isWotlk)
     import dmangos.world.character.quests : QuestState;
     import dmangos.world.creatures.creature : Creature;
     import dmangos.world.objects.movement : MovementFlags, Position;
-    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.protocol.opcodes : Opcode;
     import dmangos.world.spells.casting : SpellTargets, TargetFlags;
     import dmangos.world.vehicles.vehicle : boardVehicle, dismissFromVehicle;
     import dmangos.world.tests.realspelltests : haveRealData;

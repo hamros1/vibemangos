@@ -19,7 +19,7 @@ import dmangos.world.core.context : WorldContext;
 import dmangos.world.objects.gameobject : GameObject;
 import dmangos.world.core.map : Map, MapObject;
 import dmangos.world.core.online : OnlinePlayer;
-import dmangos.world.session.opcodes : ChatType, Language, Opcode;
+import dmangos.protocol.opcodes : ChatType, Language, Opcode;
 import dmangos.world.session.packets : ServerNameQueryResponse;
 import dmangos.world.character.player : PlayerState;
 import dmangos.clientversion : isTbc, isWotlk;
@@ -262,7 +262,7 @@ unittest
         import dmangos.world.character.corpse : Corpse, CorpseType, corpseDynLootable;
         import dmangos.world.core.defines : UnitFlags;
         import dmangos.world.character.player : DeathState;
-        import dmangos.world.objects.updatefields : CORPSE_FIELD_DYNAMIC_FLAGS, UNIT_FIELD_FLAGS, UNIT_FIELD_HEALTH;
+        import dmangos.protocol.updatefields : CORPSE_FIELD_DYNAMIC_FLAGS, UNIT_FIELD_FLAGS, UNIT_FIELD_HEALTH;
 
         auto dead = context.onlinePlayer(8), looter = context.onlinePlayer(7);
         dead.state.values.setHealth(0u);

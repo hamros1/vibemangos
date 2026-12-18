@@ -310,7 +310,7 @@ struct ScriptThing
     import dmangos.world.objects.gameobject : GameObject;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.cluster.replication : Replica;
-    import dmangos.world.objects.updatefields : TypeId;
+    import dmangos.protocol.updatefields : TypeId;
 
     ulong guid;
     Position position;
@@ -1537,7 +1537,7 @@ final class DbScripts
             ScriptCommand.openDoor, ScriptCommand.closeDoor))
             return scriptGameObjectBuddies(step, map, source, target, buddies);
         import dmangos.world.objects : counterOf;
-        import dmangos.world.objects.updatefields : OBJECT_FIELD_ENTRY, UNIT_FIELD_HEALTH;
+        import dmangos.protocol.updatefields : OBJECT_FIELD_ENTRY, UNIT_FIELD_HEALTH;
 
         const deadOk = (step.dataFlags & ScriptFlag.buddyIsDespawned) != 0;
         const observeOtherNodes = !map.instanceId && sendScriptCreatureStep !is null
@@ -1797,7 +1797,7 @@ final class DbScripts
                         found = true;
                 if (!found && !map.instanceId)
                 {
-                    import dmangos.world.objects.updatefields : OBJECT_FIELD_ENTRY, UNIT_FIELD_HEALTH;
+                    import dmangos.protocol.updatefields : OBJECT_FIELD_ENTRY, UNIT_FIELD_HEALTH;
 
                     foreach (mirror; map.creatureReplicasNear(at, step.datalong2))
                         if (mirror.guid != searcher.guid && mirror.fields[OBJECT_FIELD_ENTRY] == step.datalong
@@ -1920,7 +1920,7 @@ final class DbScripts
         import dmangos.world.creatures.motion : launch, PointMovement, stopMoving;
         import dmangos.protocol.movement : monsterStop;
         import dmangos.world.objects.spline : MoveSpline;
-        import dmangos.world.session.opcodes : Opcode;
+        import dmangos.protocol.opcodes : Opcode;
 
         const here = creature.spline.finalized ? creature.position : creature.spline.position;
         Vector3 to = Vector3(step.x, step.y, step.z);
@@ -2641,7 +2641,7 @@ final class DbScripts
     private void creatureLookCommand(ScriptCall call)
     {
         import dmangos.world.creatures.creature : virtualItemOf;
-        import dmangos.world.objects.updatefields;
+        import dmangos.protocol.updatefields;
 
         auto creature = call.creature;
         if (creature is null || creature.ai is null)
@@ -2711,7 +2711,7 @@ final class DbScripts
     /// `executeScriptCommand`'s `flagSet` and `flagRemove`.
     private void flagSetCommand(ScriptCall call)
     {
-        import dmangos.world.objects.updatefields;
+        import dmangos.protocol.updatefields;
 
         with (call)
         {
@@ -2808,7 +2808,7 @@ final class DbScripts
     {
         with (call)
         {
-            import dmangos.world.objects.updatefields : GAMEOBJECT_FLAGS;
+            import dmangos.protocol.updatefields : GAMEOBJECT_FLAGS;
 
             enum uint goFlagLocked = 0x2, goFlagNoInteract = 0x10;
             switch (step.command)
@@ -2923,7 +2923,7 @@ final class DbScripts
     /// `executeScriptCommand`'s `setFaction`.
     private void setFactionCommand(ScriptCall call)
     {
-        import dmangos.world.objects.updatefields;
+        import dmangos.protocol.updatefields;
 
         with (call)
         {
@@ -2970,7 +2970,7 @@ final class DbScripts
     /// `executeScriptCommand`'s `morphToEntryOrModel` and `mountToEntryOrModel`.
     private void morphToEntryOrModelCommand(ScriptCall call)
     {
-        import dmangos.world.objects.updatefields;
+        import dmangos.protocol.updatefields;
 
         with (call)
         {
@@ -3061,7 +3061,7 @@ final class DbScripts
     /// `executeScriptCommand`'s `modifyNpcFlags`.
     private void modifyNpcFlagsCommand(ScriptCall call)
     {
-        import dmangos.world.objects.updatefields;
+        import dmangos.protocol.updatefields;
 
         with (call)
         {
@@ -3195,7 +3195,7 @@ unittest
     import dmangos.world.objects.movement : Position;
     import dmangos.world.tests.testclient : newCreationContext, newDatabase;
     import dmangos.world.tests.testdata : creatureInnkeeper;
-    import dmangos.world.objects.updatefields : UNIT_NPC_FLAGS;
+    import dmangos.protocol.updatefields : UNIT_NPC_FLAGS;
 
     auto db = newDatabase();
     auto source = newCreationContext(db), destination = newCreationContext(db);
@@ -3271,12 +3271,12 @@ unittest
     import dmangos.world.objects.movement : Position;
     import dmangos.world.creatures.npcdata : BroadcastText;
     import dmangos.world.objects : HighGuid, makeGuid;
-    import dmangos.world.session.opcodes;
+    import dmangos.protocol.opcodes;
     import dmangos.world.character.quests : Quest, QuestState;
     import dmangos.world.character.player : PlayerState;
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata;
-    import dmangos.world.objects.updatefields;
+    import dmangos.protocol.updatefields;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);

@@ -18,7 +18,7 @@ import dmangos.world.instances.battleground;
 import dmangos.world.instances.bgqueue : BattlegroundEntry, BattlegroundStatus, BattlegroundType;
 import dmangos.world.objects.gameobject : GameObject;
 import dmangos.world.objects.movement : Position;
-import dmangos.world.session.opcodes : Opcode;
+import dmangos.protocol.opcodes : Opcode;
 import dmangos.world.session.packets : ClientTeleportAck;
 import dmangos.world.tests.realspelltests : haveRealData, RealWorld;
 import dmangos.world.tests.testclient : TestClient;
@@ -143,7 +143,7 @@ struct Siege
 unittest
 {
     import dmangos.world.instances.strand;
-    import dmangos.world.objects.updatefields : GAMEOBJECT_FLAGS, UNIT_FIELD_FACTIONTEMPLATE, UNIT_FIELD_FLAGS;
+    import dmangos.protocol.updatefields : GAMEOBJECT_FLAGS, UNIT_FIELD_FACTIONTEMPLATE, UNIT_FIELD_FLAGS;
 
     if (!haveRealData())
         return;

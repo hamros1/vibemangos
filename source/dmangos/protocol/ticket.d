@@ -8,7 +8,7 @@ import std.typecons : Flag, No, Yes;
 import dmangos.bytes : ByteWriter;
 import dmangos.protocol.packet : Packet;
 import dmangos.serialization : CString;
-import dmangos.world.session.opcodes : Opcode;
+import dmangos.protocol.opcodes : Opcode;
 import dmangos.clientversion : isTbc, isWotlk;
 
 /// Which ticket answer.

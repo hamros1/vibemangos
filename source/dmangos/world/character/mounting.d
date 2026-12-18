@@ -111,7 +111,7 @@ final class Mounting
     import dmangos.world.core.defines : UnitFlags;
     import dmangos.world.character.mounting : mountedCastError, petModeDisableActions, usableMounted;
     import dmangos.world.spells.casting : SpellCastResult;
-    import dmangos.world.objects.updatefields : UNIT_FIELD_FLAGS, UNIT_FIELD_MOUNTDISPLAYID;
+    import dmangos.protocol.updatefields : UNIT_FIELD_FLAGS, UNIT_FIELD_MOUNTDISPLAYID;
 
     /// Whether the player rides: on a mount, or a flight's (`Unit::GetMountID`).
     package(dmangos.world) @property bool mounted()
@@ -158,7 +158,7 @@ final class Mounting
     package(dmangos.world) void petModeAtMount(bool apply)
     {
         import dmangos.bytes : ByteWriter;
-        import dmangos.world.session.opcodes : Opcode;
+        import dmangos.protocol.opcodes : Opcode;
 
         auto pet = me.pets.ownPet;
         if (pet is null || pet.petData is null || pet.ai is null)
@@ -183,7 +183,7 @@ unittest
     import dmangos.protocol.spell : castResultPacket;
     import dmangos.world.spells.spellhandlers : testSpell;
     import dmangos.world.tests.testclient;
-    import dmangos.world.objects.updatefields : UNIT_FIELD_MOUNTDISPLAYID;
+    import dmangos.protocol.updatefields : UNIT_FIELD_MOUNTDISPLAYID;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);

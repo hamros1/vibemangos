@@ -240,7 +240,7 @@ final class GroupRelay
         import dmangos.log : warning;
         import dmangos.mysql : DatabaseException;
         import dmangos.world.character.loot : tellLootCoinShare;
-        import dmangos.world.objects.updatefields : PLAYER_FIELD_COINAGE;
+        import dmangos.protocol.updatefields : PLAYER_FIELD_COINAGE;
 
         auto player = context.onlinePlayer(ids.playerGuid(guid));
         if (player is null || player.state is null || player.transferring || !env.canWrite())

@@ -87,7 +87,7 @@ mixin template TalentGroups()
     /// Effect 162: the talent group `group` (0 the first) in use.
     package(dmangos.world) void activateTalentGroup(uint group)
     {
-        import dmangos.world.objects.updatefields : PLAYER_CHARACTER_POINTS1;
+        import dmangos.protocol.updatefields : PLAYER_CHARACTER_POINTS1;
 
         if (group >= talentGroupCount || group == activeGroup || me.state is null)
             return;
@@ -119,7 +119,7 @@ mixin template TalentGroups()
         static if (isWotlk)
         foreach (slot, glyph; otherGlyphs)
         {
-            import dmangos.world.objects.updatefields : PLAYER_FIELD_GLYPHS_1;
+            import dmangos.protocol.updatefields : PLAYER_FIELD_GLYPHS_1;
 
             me.state.values.set!PLAYER_FIELD_GLYPHS_1(slot, glyph);
             env.worldDatabase.saveGlyph(me.state.lowGuid, cast(uint) slot, glyph);

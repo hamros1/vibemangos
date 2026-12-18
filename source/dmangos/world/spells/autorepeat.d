@@ -9,7 +9,7 @@ import std.typecons : Flag, No, Yes;
 import core.time : Duration;
 import dmangos.protocol.spell : cancelAutoRepeat;
 import dmangos.world.character : Character;
-import dmangos.world.objects.updatefields;
+import dmangos.protocol.updatefields;
 import dmangos.world.spells : SpellInfo;
 import dmangos.world.spells.casting : SpellCastResult, SpellTargets, TargetFlags;
 import dmangos.world.spells.spellhandlers : Spells;

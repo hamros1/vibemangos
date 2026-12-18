@@ -10,7 +10,7 @@ import dmangos.world.objects.movement : Position;
 import dmangos.world.tests.encountertestparty : Party;
 import dmangos.world.creatures.creature : Creature;
 import dmangos.world.character.quests : QuestState, QuestStatus;
-import dmangos.world.session.opcodes : Opcode;
+import dmangos.protocol.opcodes : Opcode;
 import dmangos.bytes : ByteWriter;
 import dmangos.scripting.api : EntityRef, QuestAccepted;
 

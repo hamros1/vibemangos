@@ -169,7 +169,7 @@ final class Pets
     import dmangos.world.core.defines : UnitFlags;
     import dmangos.world.objects.movement : baseMoveSpeed, MovementInfo, MoveType, Position;
     import dmangos.world.creatures.npchandlers : NpcFlag;
-    import dmangos.world.session.opcodes;
+    import dmangos.protocol.opcodes;
     import dmangos.world.character.player : PlayerFlags;
     import dmangos.world.creatures.pet;
     import dmangos.world.creatures.petai : isAutocastable;
@@ -177,7 +177,7 @@ final class Pets
     import dmangos.world.spells.casting : SpellCastResult, SpellTargets, TargetFlags;
     import dmangos.protocol.spell : castResultPacket;
     import dmangos.world.spells : SpellEffect, SpellInfo;
-    import dmangos.world.objects.updatefields;
+    import dmangos.protocol.updatefields;
 
     private Creature pet_;          // the pet out, alive or dead; null if none
     private int timedLeftMs;        // 2.4.3: a timed pet's time left (Water Elemental, Shadowfiend); 0: not timed
@@ -2328,7 +2328,7 @@ final class Pets
     package(dmangos.world) void destroyAllTotems(int percent)
     {
         import dmangos.world.core.defines : Power;
-        import dmangos.world.objects.updatefields : UNIT_CREATED_BY_SPELL;
+        import dmangos.protocol.updatefields : UNIT_CREATED_BY_SPELL;
 
         int refund;
         foreach (slot; 0 .. totems.length)

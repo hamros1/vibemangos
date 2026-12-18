@@ -24,7 +24,7 @@ import std.uni : toLower;
 import dmangos.world.gm.commands : ChatColor, Rest, trimSpaces;
 import dmangos.world.core.context : PresenceFlags;
 import dmangos.world.objects.movement : Position;
-import dmangos.world.objects.updatefields : UNIT_FIELD_MOUNTDISPLAYID;
+import dmangos.protocol.updatefields : UNIT_FIELD_MOUNTDISPLAYID;
 import dmangos.world.gm.commands : Commands;
 import dmangos.world.core.remoteplayers : RemotePlayers;
 import dmangos.world.core.sessions : Sessions;

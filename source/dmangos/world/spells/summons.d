@@ -176,7 +176,7 @@ final class Summons
      */
     package(dmangos.world) GameObject summonCreatureTrap(Map map, Creature owner, uint entry, Position at, uint seconds)
     {
-        import dmangos.world.objects.updatefields : GAMEOBJECT_LEVEL, OBJECT_FIELD_CREATED_BY, UNIT_FIELD_LEVEL;
+        import dmangos.protocol.updatefields : GAMEOBJECT_LEVEL, OBJECT_FIELD_CREATED_BY, UNIT_FIELD_LEVEL;
 
         auto go = prepareGameObjectSummon(map, entry, Location(at.x, at.y, at.z, at.orientation));
         if (go is null)

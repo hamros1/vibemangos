@@ -32,7 +32,7 @@ import dmangos.log;
 import dmangos.world.data.clientdata : ClientData;
 import dmangos.world.core.defines;
 import dmangos.world.objects : HighGuid, makeGuid, UpdateData, UpdateValues;
-import dmangos.world.objects.updatefields;
+import dmangos.protocol.updatefields;
 import dmangos.world.data.worlddata : ItemTemplate, WorldData;
 import dmangos.clientversion : isTbc, isWotlk;
 public import dmangos.world.character.itempos;
@@ -2304,7 +2304,7 @@ private:
             if (slot >= currencyTokenSlotStart && slot < currencyTokenSlotEnd)
                 if (const bit = item.entry in world.currencyBits)
                 {
-                    import dmangos.world.objects.updatefields : PLAYER_FIELD_KNOWN_CURRENCIES;
+                    import dmangos.protocol.updatefields : PLAYER_FIELD_KNOWN_CURRENCIES;
 
                     const known = fields.get!PLAYER_FIELD_KNOWN_CURRENCIES;
                     fields.set!PLAYER_FIELD_KNOWN_CURRENCIES(known | 1UL << (*bit - 1));

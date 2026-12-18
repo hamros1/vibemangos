@@ -6,7 +6,7 @@
 module dmangos.world.tests.realclassspelltests;
 
 import std.typecons : Flag, No, Yes;
-import dmangos.world.objects.updatefields : UNIT_FIELD_HEALTH;
+import dmangos.protocol.updatefields : UNIT_FIELD_HEALTH;
 
 version (unittest):
 
@@ -16,11 +16,11 @@ import dmangos.bytes : ByteReader;
 import dmangos.world.spells.auras : makeAura;
 import dmangos.world.creatures.creature : Creature;
 import dmangos.world.core.defines : PlayerClass, Power;
-import dmangos.world.session.opcodes : Opcode;
+import dmangos.protocol.opcodes : Opcode;
 import dmangos.world.tests.realspelltests : haveRealData, RealWorld;
 import dmangos.world.spells.casting : SpellCastResult;
 import dmangos.world.tests.testclient;
-import dmangos.world.objects.updatefields;
+import dmangos.protocol.updatefields;
 
 /// The spell logs of `opcode` (damage, heal, energize: each a target, a caster, the spell, then its amount; an
 /// energize's power first) since the last read: spell and the number after it.
@@ -267,7 +267,7 @@ unittest
 {
     import dmangos.world.creatures.creature : Creature;
     import dmangos.world.objects.movement : MovementFlags;
-    import dmangos.world.objects.updatefields : UNIT_FIELD_FACTIONTEMPLATE;
+    import dmangos.protocol.updatefields : UNIT_FIELD_FACTIONTEMPLATE;
 
     if (!haveRealData())
         return;
@@ -549,7 +549,7 @@ unittest
  */
 unittest
 {
-    import dmangos.world.objects.updatefields : UNIT_FIELD_HEALTH, UNIT_FIELD_MAXHEALTH;
+    import dmangos.protocol.updatefields : UNIT_FIELD_HEALTH, UNIT_FIELD_MAXHEALTH;
 
     if (!haveRealData())
         return;

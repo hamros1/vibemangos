@@ -10,7 +10,7 @@ import dmangos.serialization;
 import dmangos.bytes : ByteWriter;
 import dmangos.protocol.packet : Packet;
 import dmangos.world.instances.bgqueue : battlegroundMaps, BattlegroundStatus, BattlegroundType;
-import dmangos.world.session.opcodes : Opcode;
+import dmangos.protocol.opcodes : Opcode;
 import dmangos.world.instances.bgqueue : battlegroundWireId;
 
 import dmangos.clientversion : isTbc;
@@ -295,7 +295,7 @@ unittest
 /// `MSG_INSPECT_HONOR_STATS`: player `guid`'s honor, from its fields `v`, and its highest rank's `visualRank`.
 Packet inspectHonorStats(ulong guid, const ref UpdateValues v, ubyte visualRank)
 {
-    import dmangos.world.objects.updatefields;
+    import dmangos.protocol.updatefields;
 
     ByteWriter w;
     w.put(guid);

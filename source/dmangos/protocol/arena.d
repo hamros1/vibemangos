@@ -11,7 +11,7 @@ import dmangos.protocol.packet : Packet;
 import dmangos.world.data.database : ArenaTeamRecord;
 import dmangos.world.social.arenateam : ArenaTeamCommand, ArenaTeamError, ArenaTeamEvent, arenaCharterCosts,
     arenaCharters, arenaTypes, signaturesNeeded;
-import dmangos.world.session.opcodes : Opcode;
+import dmangos.protocol.opcodes : Opcode;
 import dmangos.clientversion : isWotlk;
 
 /// `SMSG_ARENA_TEAM_COMMAND_RESULT`: `command` on team `team` and player `player` came to `error`.

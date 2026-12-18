@@ -29,11 +29,11 @@ import dmangos.world.objects.elevators : DockRoute;
 import dmangos.world.creatures.motion : MotionWorld;
 import dmangos.world.objects : counterOf, highGuidOf, makeGuid, maxUpdatePacketBytes, seenByEveryone, seenByOwner,
     UpdateData, UpdatePacket, UpdateValues;
-import dmangos.world.session.opcodes : Opcode;
+import dmangos.protocol.opcodes : Opcode;
 import dmangos.world.session.packets : ServerDestroyObject;
 import dmangos.world.character.player : DeathState, PlayerState;
 import dmangos.world.character.quests : QuestSpawnPhase;
-import dmangos.world.objects.updatefields : GAMEOBJECT_FACING, GAMEOBJECT_STATE, TypeId, UNIT_FIELD_FACTIONTEMPLATE, UNIT_FIELD_FLAGS;
+import dmangos.protocol.updatefields : GAMEOBJECT_FACING, GAMEOBJECT_STATE, TypeId, UNIT_FIELD_FACTIONTEMPLATE, UNIT_FIELD_FLAGS;
 import dmangos.world.cluster.migration : decodeBundle, encodeBundle, Migrant, MigrantKind;
 import dmangos.world.cluster.replication : decodeSlots, encodeMotion, encodePlayerSlots, encodePlayerState, encodeSlots, encodeState, Replica,
     Replicable, Replicator;
@@ -213,7 +213,7 @@ unittest
 /// Far Sight: a player sees from its eye (here a player far off), and is still seen where it stands.
 unittest
 {
-    import dmangos.world.objects.updatefields : PLAYER_FARSIGHT;
+    import dmangos.protocol.updatefields : PLAYER_FARSIGHT;
 
     auto map = new Map(0, MapSettings.init, () => 1000u);
     auto alice = new Watcher(1, Position(0, 0, 0));
@@ -241,7 +241,7 @@ unittest
 /// Creatures and game objects: cells load when a player comes near, and objects come and go with sight.
 unittest
 {
-    import dmangos.world.objects.updatefields : TypeId;
+    import dmangos.protocol.updatefields : TypeId;
 
     static final class Thing : MapObject
     {
@@ -255,7 +255,7 @@ unittest
         UpdateData appearance(uint) const
         {
             import dmangos.world.objects : MovementBlock, UpdateFlags, UpdateType;
-            import dmangos.world.objects.updatefields : Visibility;
+            import dmangos.protocol.updatefields : Visibility;
 
             UpdateData update;
             MovementBlock block;
@@ -301,7 +301,7 @@ unittest
 unittest
 {
     import dmangos.world.creatures.motion : MotionWorld;
-    import dmangos.world.objects.updatefields : TypeId;
+    import dmangos.protocol.updatefields : TypeId;
 
     static final class Walker : Moving
     {
@@ -314,7 +314,7 @@ unittest
         UpdateData appearance(uint) const
         {
             import dmangos.world.objects : MovementBlock, UpdateFlags, UpdateType;
-            import dmangos.world.objects.updatefields : Visibility;
+            import dmangos.protocol.updatefields : Visibility;
 
             UpdateData update;
             MovementBlock block;
@@ -394,7 +394,7 @@ unittest
 /// Ownership: unowned cells do not spawn; a released region's objects go, and come back when regained.
 unittest
 {
-    import dmangos.world.objects.updatefields : TypeId;
+    import dmangos.protocol.updatefields : TypeId;
 
     static final class Stone : MapObject
     {
@@ -408,7 +408,7 @@ unittest
         UpdateData appearance(uint) const
         {
             import dmangos.world.objects : MovementBlock, UpdateFlags, UpdateType;
-            import dmangos.world.objects.updatefields : Visibility;
+            import dmangos.protocol.updatefields : Visibility;
 
             UpdateData update;
             MovementBlock block;
@@ -459,7 +459,7 @@ unittest
     import dmangos.world.creatures.motion : MotionWorld;
     import dmangos.world.objects : MovementBlock, UpdateFlags;
     import dmangos.world.cluster.replication : Replicable, Replicator;
-    import dmangos.world.objects.updatefields;
+    import dmangos.protocol.updatefields;
 
     // An owned object that the test moves by hand.
     static final class Boar : Replicable, Moving
@@ -677,7 +677,7 @@ unittest
 unittest
 {
     import dmangos.world.cluster.replication : Replicator;
-    import dmangos.world.objects.updatefields;
+    import dmangos.protocol.updatefields;
 
     static final class Wire : Replicator
     {
@@ -756,7 +756,7 @@ unittest
     import dmangos.world.creatures.motion : MotionWorld;
     import dmangos.world.objects : MovementBlock, UpdateFlags, UpdateType;
     import dmangos.world.cluster.replication : Replicable, Replicator;
-    import dmangos.world.objects.updatefields;
+    import dmangos.protocol.updatefields;
 
     // A creature-like object whose whole state is its position and health.
     static final class Stag : Replicable, Moving
@@ -853,7 +853,7 @@ unittest
     // (a player's corpse) stays.
     static final class Body : MapObject
     {
-        import dmangos.world.objects.updatefields : TypeId;
+        import dmangos.protocol.updatefields : TypeId;
 
         UpdateValues values = UpdateValues(TypeId.corpse);
         ref UpdateValues fields() { return values; }
@@ -904,7 +904,7 @@ unittest
 {
     import dmangos.bytes : ByteReader, ByteWriter;
     import dmangos.world.cluster.migration : decodeBundle, encodeBundle, Migrant, MigrantKind;
-    import dmangos.world.objects.updatefields;
+    import dmangos.protocol.updatefields;
 
     static final class Pillar : MapObject
     {
@@ -916,7 +916,7 @@ unittest
         UpdateData appearance(uint) const
         {
             import dmangos.world.objects : MovementBlock, UpdateFlags, UpdateType;
-            import dmangos.world.objects.updatefields : Visibility;
+            import dmangos.protocol.updatefields : Visibility;
 
             UpdateData u;
             MovementBlock block;
@@ -1070,7 +1070,7 @@ unittest
 unittest
 {
     import dmangos.world.objects.gameobject : GameObject, GameObjectSpawn, GameObjectTemplate;
-    import dmangos.world.objects.updatefields : TypeId;
+    import dmangos.protocol.updatefields : TypeId;
 
     static final class Body : MapObject
     {
@@ -1106,7 +1106,7 @@ unittest
 unittest
 {
     import core.time : msecs;
-    import dmangos.world.objects.updatefields : TypeId;
+    import dmangos.protocol.updatefields : TypeId;
 
     static final class Napper : Moving, Idler
     {
@@ -1193,7 +1193,7 @@ unittest
 unittest
 {
     import core.time : msecs;
-    import dmangos.world.objects.updatefields : TypeId, UNIT_FIELD_HEALTH, UNIT_FIELD_LEVEL;
+    import dmangos.protocol.updatefields : TypeId, UNIT_FIELD_HEALTH, UNIT_FIELD_LEVEL;
 
     static final class Fidget : Moving
     {
@@ -1208,7 +1208,7 @@ unittest
         UpdateData appearance(uint) const
         {
             import dmangos.world.objects : MovementBlock, UpdateFlags, UpdateType;
-            import dmangos.world.objects.updatefields : Visibility;
+            import dmangos.protocol.updatefields : Visibility;
 
             UpdateData u;
             MovementBlock b;
@@ -1284,7 +1284,7 @@ unittest
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata;
-    import dmangos.world.objects.updatefields;
+    import dmangos.protocol.updatefields;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -1347,7 +1347,7 @@ unittest
     import dmangos.world.core.defines : UnitFlags;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.tests.testclient;
-    import dmangos.world.objects.updatefields : UNIT_FIELD_FLAGS;
+    import dmangos.protocol.updatefields : UNIT_FIELD_FLAGS;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);

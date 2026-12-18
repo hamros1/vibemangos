@@ -12,7 +12,7 @@ import std.format : format;
 
 import dmangos.world.tests.realspelltests : haveRealData, RealWorld;
 import dmangos.world.objects.movement : Position;
-import dmangos.world.objects.updatefields : PLAYER_FIELD_HONOR_CURRENCY;
+import dmangos.protocol.updatefields : PLAYER_FIELD_HONOR_CURRENCY;
 import dmangos.world.tests.realscriptkit_raids : classPaladin, Scene;
 
 /// A heroic dungeon's creature earns the Alliance Vanguard's reputation, or the champion's faction's.

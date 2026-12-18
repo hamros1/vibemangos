@@ -118,8 +118,8 @@ final class Mailbox
     import dmangos.world.character.inventory : InventoryResult, Item, ItemPosCount, ItemState;
     import dmangos.world.social.mailhandlers;
     import dmangos.world.core.names : normalizePlayerName;
-    import dmangos.world.session.opcodes;
-    import dmangos.world.objects.updatefields;
+    import dmangos.protocol.opcodes;
+    import dmangos.protocol.updatefields;
 
 package(dmangos.world):
     /// Whether `guid` is a mailbox (game object type 19) within reach.
@@ -526,7 +526,7 @@ unittest
     import dmangos.world.character.inventory : InventoryResult, ItemPosCount;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
-    import dmangos.world.session.opcodes;
+    import dmangos.protocol.opcodes;
     import dmangos.world.character.player : PlayerState;
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata;
@@ -665,7 +665,7 @@ unittest
     import dmangos.world.objects.gameobject : GameObject;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
-    import dmangos.world.session.opcodes;
+    import dmangos.protocol.opcodes;
     import dmangos.world.character.player : PlayerState;
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata;

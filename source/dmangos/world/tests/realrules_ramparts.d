@@ -8,7 +8,7 @@ import dmangos.world.data.clientdata : ClientData;
 import dmangos.world.data.worlddata : WorldData;
 import dmangos.scripting.api : EncounterState, EntityRef;
 import dmangos.world.objects.movement : Position;
-import dmangos.world.objects.updatefields;
+import dmangos.protocol.updatefields;
 
 private void gargolmar(WorldData data, ClientData client, bool heroic)
 {

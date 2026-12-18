@@ -24,7 +24,7 @@ import dmangos.world.character.loot : Loot, LootRule;
 import dmangos.world.character.achievements : CountedOn;
 import dmangos.world.combat.unit : UnitRef;
 import dmangos.world.core.map : Map;
-import dmangos.world.session.opcodes : Opcode;
+import dmangos.protocol.opcodes : Opcode;
 import dmangos.clientversion : isTbc, isWotlk;
 import dmangos.protocol.client : ClientOptOutOfLoot;
 import dmangos.protocol.loot : lootList;
@@ -43,7 +43,7 @@ package(dmangos.world) void bindLootDelivery(MapWorld world, Map map, Loot loot,
     import dmangos.world.character.loot : CoinPayout;
     import dmangos.world.objects : lowGuid;
     import dmangos.world.cluster.replication : Replica;
-    import dmangos.world.objects.updatefields : TypeId;
+    import dmangos.protocol.updatefields : TypeId;
 
     const crossNodeRolls = rolls && world.cluster.sendRemoteGroupLoot !is null && world.cluster.deliverRemote !is null;
     const crossNodeMaster = master && world.cluster.sendRemoteGroupLoot !is null;
@@ -286,10 +286,10 @@ final class Looting
     import dmangos.cluster.protocol : GroupLootRoll;
     import dmangos.world.core.map : Map, packetBody;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.session.opcodes;
+    import dmangos.protocol.opcodes;
     import dmangos.world.session.packets : ClientGuid, ServerItemPushResult;
     import dmangos.world.character.player : DeathState;
-    import dmangos.world.objects.updatefields;
+    import dmangos.protocol.updatefields;
 
     package(dmangos.world) ulong lootTarget; // the loot whose window is open
 
@@ -1179,7 +1179,7 @@ private
     import dmangos.world.character.loot;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.character.player : DeathState;
-    import dmangos.world.objects.updatefields;
+    import dmangos.protocol.updatefields;
 }
 
 package KillValue killValueAt(imported!"dmangos.world.core.worldenvironment".WorldEnvironment env, Map map, const Creature victim)
@@ -1654,13 +1654,13 @@ version (unittest)
     import dmangos.world.core.map : Map;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
-    import dmangos.world.session.opcodes;
+    import dmangos.protocol.opcodes;
     import dmangos.world.session.packets : ClientGuid;
     import dmangos.world.cluster.replication : Replicator;
     import dmangos.world.character.teleport : moveTo;
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata;
-    import dmangos.world.objects.updatefields;
+    import dmangos.protocol.updatefields;
 
     /// Replicates loot sources from the owner (node 2) to the player's node.
     final class LootReplicaLink : Replicator

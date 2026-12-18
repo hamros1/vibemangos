@@ -13,7 +13,7 @@ static if (isWotlk)
     import dmangos.scripting : EncounterState, UnitFlag, msecs, seconds, tag;
     import dmangos.world.objects.buildings : BuildingState;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.protocol.opcodes : Opcode;
     import dmangos.protocol.death : ClientResurrectResponse;
     import dmangos.world.tests.realscriptkit_raids : Scene, classPaladin, classWarrior, spawnOf;
     import dmangos.world.tests.realspelltests : haveRealData;

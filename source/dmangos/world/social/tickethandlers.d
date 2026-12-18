@@ -11,7 +11,7 @@ final class Tickets
     import dmangos.log : info;
     import std.format : format;
     import dmangos.protocol.chat : chatPacket;
-    import dmangos.world.session.opcodes : ChatType, Language, Opcode;
+    import dmangos.protocol.opcodes : ChatType, Language, Opcode;
     import dmangos.world.data.database : TicketRecord;
     import dmangos.protocol.ticket : ClientBug, ClientTicketCreate, ClientTicketUpdate;
     import dmangos.world.character : Character;

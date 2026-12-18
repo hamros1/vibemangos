@@ -30,7 +30,7 @@ import std.typecons : Yes;
 version (unittest) import std.algorithm.searching : startsWith;
 
 import core.time : Duration, minutes, MonoTime, msecs, seconds;
-import dmangos.world.session.opcodes : ChatType, Language, Opcode;
+import dmangos.protocol.opcodes : ChatType, Language, Opcode;
 import dmangos.world.core.context : WorldContext;
 
 

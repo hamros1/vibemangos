@@ -27,7 +27,7 @@ import dmangos.world.creatures.creature : Creature;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.tests.realscriptkit_raids;
 import dmangos.world.tests.realspelltests : haveRealData;
-import dmangos.world.objects.updatefields;
+import dmangos.protocol.updatefields;
 
 /// Molten Core trash uses the database timer and tracks the linked boss across cells.
 unittest
@@ -741,7 +741,7 @@ unittest
     s.run(1.seconds);
     s.moveHero(2, Position(-7643, -1080, 409)); // an observer by Nefarian's troops (their emotes are heard 25 yards off)
     s.forget();
-    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.protocol.opcodes : Opcode;
     import dmangos.world.session.packets : ClientGuid;
     auto orb = s.objects(177808)[0];
     auto eggs = s.objects(egg);
@@ -786,7 +786,7 @@ unittest
                 e.position, razorgore.position, razorgore.ai.castRefusal, controller, s.objects(egg).length, eggCount, s.seen()));
         if (eggIndex == 4)
         {
-            import dmangos.world.objects.updatefields : UNIT_FIELD_HEALTH;
+            import dmangos.protocol.updatefields : UNIT_FIELD_HEALTH;
 
             auto defenders = s.all(legionnaire) ~ s.all(mage) ~ s.all(dragonspawn);
             assert(defenders.length >= 2 && s.heroes[controller].session.character.pets.charmed is razorgore);
@@ -2478,7 +2478,7 @@ unittest
         return;
     import dmangos.bytes : ByteReader, ByteWriter;
     import dmangos.world.objects.movement : jumpGravity, MovementFlags, MovementInfo;
-    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.protocol.opcodes : Opcode;
     import dmangos.world.combat.unit : Blow, dealDamage;
     import std.algorithm.comparison : min;
 
@@ -2984,7 +2984,7 @@ unittest
     assert(s.hero(1).values.health == 400);
     assert(s.hero(2).values.health == 500);
     import dmangos.bytes : ByteReader;
-    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.protocol.opcodes : Opcode;
     bool logged;
     foreach (packet; s.heroes[0].read())
         if (packet.opcode == Opcode.SMSG_SPELLNONMELEEDAMAGELOG)
@@ -3350,7 +3350,7 @@ unittest
 private void orderControlled(Scene s, Creature controlled, uint spell, ulong target, size_t owner = 0)
 {
     import dmangos.bytes : ByteWriter;
-    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.protocol.opcodes : Opcode;
     import dmangos.world.spells.casting : SpellTargets, TargetFlags;
 
     ByteWriter command;
@@ -3404,7 +3404,7 @@ unittest
         return;
     import dmangos.scripting.api : ActionResult;
     import dmangos.world.combat.relations : canAttack;
-    import dmangos.world.objects.updatefields : UNIT_FIELD_CHARMEDBY, UNIT_FIELD_FACTIONTEMPLATE;
+    import dmangos.protocol.updatefields : UNIT_FIELD_CHARMEDBY, UNIT_FIELD_FACTIONTEMPLATE;
     const at = spawnOf(533, 15990);
     auto s = new Scene(533, Position(at.x, at.y, at.z),
         [classWarrior, classWarrior, classWarrior, classWarrior, classWarrior, classWarrior]);
@@ -3786,7 +3786,7 @@ unittest
     import std.math : abs;
     import dmangos.scripting.api : ActionResult, EncounterState;
     import dmangos.content.naxxramas;
-    import dmangos.world.objects.updatefields : UNIT_FIELD_CHARMEDBY;
+    import dmangos.protocol.updatefields : UNIT_FIELD_CHARMEDBY;
 
     enum uint chamberDoor = 181_228, shackle = 10_955, chains = 28_408, chainsTarget = 28_410, guardianCount = 5;
     auto s = new Scene(533, kelthuzadChamber, [classWarrior, classWarrior, classWarrior, classWarrior, classMage,

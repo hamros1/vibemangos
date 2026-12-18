@@ -7,7 +7,7 @@ import std.random : Random, uniform;
 import std.typecons : Yes;
 
 import core.time : Duration, minutes, MonoTime, msecs, seconds;
-import dmangos.world.session.opcodes : ChatType, Language, Opcode;
+import dmangos.protocol.opcodes : ChatType, Language, Opcode;
 import dmangos.world.core.context : WorldContext;
 
 import dmangos.cluster.services : Call, Service, ServiceKind;

@@ -233,7 +233,7 @@ struct ZoneWeather
     /// The service told of a zone's weather: kept, and if it changed the players in the zone are told.
     void heard(const ref WeatherNotice current)
     {
-        import dmangos.world.session.opcodes : Opcode;
+        import dmangos.protocol.opcodes : Opcode;
 
         if (current.zone !in context.worldData.weatherChances || heardOf.get(current.zone, WeatherNotice.init) == current)
             return;
@@ -271,7 +271,7 @@ unittest
     import core.time : msecs;
     import dmangos.cluster.protocol : ServiceCall, ServiceNews, ServiceReply;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.protocol.opcodes : Opcode;
     import dmangos.world.tests.testclient : loggedIn, newCreationContext, newDatabase;
     import dmangos.world.events.weather : SeasonChances, ZoneChances, fineWeatherPacket;
 

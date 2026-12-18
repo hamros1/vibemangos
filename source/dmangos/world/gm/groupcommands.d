@@ -72,7 +72,7 @@ Result handleGroupSummonCommand(GmCall gm, Groups groups, WorldDatabase database
 Result handleGroupReviveCommand(GmCall gm, Groups groups, PlayerDirectory players)
 {
     import dmangos.world.character.player : DeathState;
-    import dmangos.world.objects.updatefields;
+    import dmangos.protocol.updatefields;
 
     auto group = groupOf(gm, groups);
     if (group is null)

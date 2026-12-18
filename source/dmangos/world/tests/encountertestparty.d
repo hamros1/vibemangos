@@ -22,9 +22,9 @@ import dmangos.scripting.api : EncounterState, EntityRef;
 import dmangos.world.objects.gameobject : GameObject;
 import dmangos.world.objects.movement : Position;
 import std.conv : to;
-import dmangos.world.objects.updatefields;
+import dmangos.protocol.updatefields;
 import dmangos.world.session : WorldSession;
-import dmangos.world.session.opcodes : Opcode;
+import dmangos.protocol.opcodes : Opcode;
 
 private class CombatLog : BlackHole!PlayerRelay
 {

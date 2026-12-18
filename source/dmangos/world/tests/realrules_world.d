@@ -15,9 +15,9 @@ version (unittest):
 
 import core.time : minutes;
 import dmangos.world.creatures.creature : Creature;
-import dmangos.world.session.opcodes : Opcode;
+import dmangos.protocol.opcodes : Opcode;
 import dmangos.world.tests.realspelltests : haveRealData, RealWorld;
-import dmangos.world.objects.updatefields;
+import dmangos.protocol.updatefields;
 
 enum ubyte classWarriorId = 1;
 

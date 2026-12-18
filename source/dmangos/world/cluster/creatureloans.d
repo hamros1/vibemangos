@@ -58,7 +58,7 @@ final class CreatureLoans
         import dmangos.world.core.defines : UnitFlags;
         import dmangos.world.objects : counterOf;
         import dmangos.world.combat.relations : reactionTo, Relating, ReputationRank;
-        import dmangos.world.objects.updatefields;
+        import dmangos.protocol.updatefields;
 
         foreach (replica; map_.creatureReplicasNear(caller.position, radius))
         {

@@ -13,7 +13,7 @@ import dmangos.world.objects.movement : Position;
 import dmangos.world.objects;
 import dmangos.world.character.player : PlayerState, PlayerFlags;
 import dmangos.world.cluster.replication : Replicable;
-import dmangos.world.objects.updatefields;
+import dmangos.protocol.updatefields;
 
 /// What a corpse is: bones, or a body to come back to (from a death in PvE or PvP).
 enum CorpseType : ubyte

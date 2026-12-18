@@ -62,11 +62,11 @@ final class Explorer
     import dmangos.log;
     import dmangos.world.core.defines : exploredZonesSize;
     import dmangos.world.social.group : GroupUpdate;
-    import dmangos.world.session.opcodes;
+    import dmangos.protocol.opcodes;
     import dmangos.world.session.packets;
     import dmangos.world.character.player : RestType;
     import dmangos.world.core.terrain : Terrain;
-    import dmangos.world.objects.updatefields;
+    import dmangos.protocol.updatefields;
 
 package(dmangos.world):
     /// The `AreaTable.dbc` flag of a capital city.
@@ -350,14 +350,14 @@ unittest
     import dmangos.serialization : deserialize;
     import dmangos.world.core.config : WorldConfig;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.session.opcodes;
+    import dmangos.protocol.opcodes;
     import dmangos.world.session.packets;
     import dmangos.world.character.player : PlayerState;
     import dmangos.world.character.teleport : moveTo;
     import dmangos.world.core.terrain : pointAt;
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata;
-    import dmangos.world.objects.updatefields;
+    import dmangos.protocol.updatefields;
 
     // One tile: Elwynn in its first eight rows of cells, Goldshire beyond.
     const dir = buildPath(tempDir, imported!"std.format".format!"dmangos-exploration-test-%s"(imported!"std.process".thisProcessID));
@@ -424,7 +424,7 @@ unittest
     import dmangos.world.character.player : PlayerState;
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata : dbcFixtureRow;
-    import dmangos.world.objects.updatefields : PLAYER_NEXT_LEVEL_XP, PLAYER_XP;
+    import dmangos.protocol.updatefields : PLAYER_NEXT_LEVEL_XP, PLAYER_XP;
     import dmangos.world.data.worlddata : LevelRewardMail;
 
     auto db = newDatabase();

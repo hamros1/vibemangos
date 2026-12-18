@@ -1285,7 +1285,7 @@ unittest
     import dmangos.world.objects.movement : Position;
     import dmangos.world.tests.testclient : newCreationContext, newDatabase;
     import dmangos.world.tests.testdata : creatureInnkeeper;
-    import dmangos.world.objects.updatefields : UNIT_FIELD_BYTES_1;
+    import dmangos.protocol.updatefields : UNIT_FIELD_BYTES_1;
 
     auto db = newDatabase();
     auto source = newCreationContext(db), destination = newCreationContext(db);

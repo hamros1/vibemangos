@@ -48,11 +48,11 @@ final class GmActions
     import dmangos.world.social.group : GroupUpdate;
     import dmangos.world.core.map : packetBody;
     import dmangos.world.objects.movement : MovementInfo, MoveType;
-    import dmangos.world.session.opcodes;
+    import dmangos.protocol.opcodes;
     import dmangos.world.session.packets;
     import dmangos.world.character.playercreate : NewSkill, NewSpell;
     import dmangos.protocol.chat : chatPacket;
-    import dmangos.world.objects.updatefields;
+    import dmangos.protocol.updatefields;
 
 package(dmangos.world):
     /// The player at `level`: the new level's stats, `SMSG_LEVELUP_INFO`, and the group told.

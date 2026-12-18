@@ -52,7 +52,7 @@ private struct Run
     void talk(Creature npc, int option = -1, size_t who = 0)
     {
         import dmangos.bytes : ByteWriter;
-        import dmangos.world.session.opcodes : Opcode;
+        import dmangos.protocol.opcodes : Opcode;
 
         party.move(who, Position(npc.position.x - 2, npc.position.y, npc.position.z));
         ByteWriter b;
@@ -71,7 +71,7 @@ private struct Run
     void use(GameObject go, size_t who)
     {
         import dmangos.bytes : ByteWriter;
-        import dmangos.world.session.opcodes : Opcode;
+        import dmangos.protocol.opcodes : Opcode;
 
         party.move(who, Position(go.position.x - 1.5f, go.position.y + who, go.position.z));
         ByteWriter b;

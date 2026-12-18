@@ -8,7 +8,7 @@ import dmangos.serialization;
 import dmangos.bytes : ByteWriter;
 import dmangos.protocol.packet : Packet;
 import dmangos.world.character.loot : ClientLootType, LootError, LootSlotType, lootRollSeconds, RollVote;
-import dmangos.world.session.opcodes : Opcode;
+import dmangos.protocol.opcodes : Opcode;
 import dmangos.clientversion : isWotlk;
 
 /// An item a looter sees in the loot window (`lootResponse`).

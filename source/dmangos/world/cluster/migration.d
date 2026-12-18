@@ -235,7 +235,7 @@ final class MigrantKeeper
 
     package void loadMigrantCreature(Creature creature, uint instance, uint now, ref ByteReader reader)
     {
-        import dmangos.world.objects.updatefields : UNIT_FIELD_FACTIONTEMPLATE;
+        import dmangos.protocol.updatefields : UNIT_FIELD_FACTIONTEMPLATE;
 
         auto state = ByteReader(reader.readBytes(reader.read!uint));
         creature.instanceId = instance;

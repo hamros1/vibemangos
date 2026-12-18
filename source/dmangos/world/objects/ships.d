@@ -91,7 +91,7 @@ final class Ships
     package(dmangos.world) ElevatorPath elevatorPathOf(ulong guid, const ref UpdateValues fields)
     {
         import dmangos.world.objects.gameobject : GameObjectType;
-        import dmangos.world.objects.updatefields;
+        import dmangos.protocol.updatefields;
 
         if (fields.type != TypeId.gameObject || fields.get!GAMEOBJECT_TYPE_ID != GameObjectType.transport
             || fields.get!GAMEOBJECT_LEVEL != 0)
@@ -114,7 +114,7 @@ final class Ships
     {
         import dmangos.clientversion : isWotlk;
         import dmangos.world.objects.transports : raidShipOn;
-        import dmangos.world.objects.updatefields;
+        import dmangos.protocol.updatefields;
 
         static if (isWotlk)
             if (auto ship = raidShipOn(map_, guid))

@@ -28,7 +28,7 @@ import dmangos.world.instances.battlegroundstate : BattlegroundState;
 import dmangos.world.objects.buildings : setSelectable;
 import dmangos.world.objects.gameobject : GameObject;
 import dmangos.world.objects.movement : Position;
-import dmangos.world.session.opcodes : ChatType;
+import dmangos.protocol.opcodes : ChatType;
 
 /// The gates, in the order of their events.
 enum Gate : ubyte

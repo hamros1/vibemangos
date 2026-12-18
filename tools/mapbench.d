@@ -13,11 +13,11 @@ import dmangos.world.core.map;
 import dmangos.world.creatures.motion : MotionWorld;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.objects : makeGuid, HighGuid, UpdateData, UpdateValues;
-import dmangos.world.session.opcodes : Opcode;
+import dmangos.protocol.opcodes : Opcode;
 import dmangos.world.character.player : CharacterData, PlayerState;
 import dmangos.world.character.playercreate : CharacterBuilder, CreationSettings, KnownAbilities;
 import dmangos.world.tests.testdata;
-import dmangos.world.objects.updatefields : TypeId;
+import dmangos.protocol.updatefields : TypeId;
 
 final class Viewer : Inhabitant
 {
@@ -52,7 +52,7 @@ final class Walker : Moving
     UpdateData appearance(uint) const
     {
         import dmangos.world.objects : MovementBlock, UpdateFlags, UpdateType;
-        import dmangos.world.objects.updatefields : Visibility;
+        import dmangos.protocol.updatefields : Visibility;
         UpdateData u; MovementBlock b; b.flags = UpdateFlags.hasPosition;
         u.addCreate(UpdateType.createObject, id, b, values, Visibility.public_);
         return u;

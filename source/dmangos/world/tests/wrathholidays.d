@@ -15,7 +15,7 @@ static if (isWotlk)
     import dmangos.world.objects.movement : Position;
     import dmangos.world.session.packets : ClientGossipSelectOption, ClientGuid;
     import dmangos.world.spells.casting : SpellTargets, TargetFlags;
-    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.protocol.opcodes : Opcode;
     import dmangos.world.tests.realscriptkit_raids : Scene;
     import dmangos.world.tests.realspelltests : haveRealData;
     import std.algorithm.searching : canFind;

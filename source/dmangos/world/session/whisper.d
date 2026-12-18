@@ -8,7 +8,7 @@ module dmangos.world.session.whisper;
 
 import dmangos.world.core.map : packetBody;
 import dmangos.world.core.online : OnlinePlayer;
-import dmangos.world.session.opcodes;
+import dmangos.protocol.opcodes;
 import dmangos.world.session.packets : ServerChatWrongFaction;
 import dmangos.world.character.player : PlayerFlags;
 import dmangos.protocol.chat : chatPacket;

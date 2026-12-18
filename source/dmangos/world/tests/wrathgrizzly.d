@@ -13,8 +13,8 @@ static if (isWotlk)
     import dmangos.world.core.defines : UnitFlags;
     import dmangos.world.creatures.creature : Creature;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.objects.updatefields : UNIT_FIELD_BYTES_1;
-    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.protocol.updatefields : UNIT_FIELD_BYTES_1;
+    import dmangos.protocol.opcodes : Opcode;
     import dmangos.world.session.packets : ClientGossipSelectOption, ClientGuid;
     import dmangos.world.spells.casting : SpellTargets, TargetFlags;
     import dmangos.world.tests.realspelltests : haveRealData;

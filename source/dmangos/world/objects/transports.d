@@ -336,7 +336,7 @@ final class ShipObject : MapObject
     import dmangos.world.objects.gameobject : GameObjectTemplate, goStateActive, goStateReady;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.objects;
-    import dmangos.world.objects.updatefields;
+    import dmangos.protocol.updatefields;
 
     const uint entry;
     const uint interior; /// The map of its transport-relative creature and game object placements.
@@ -531,7 +531,7 @@ unittest
     import dmangos.world.objects.gameobject : GameObjectTemplate, GameObjectType;
     import dmangos.world.objects.movement : MovementFlags, Position;
     import dmangos.world.objects : HighGuid, makeGuid;
-    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.protocol.opcodes : Opcode;
     import dmangos.world.character.player : PlayerState;
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata;

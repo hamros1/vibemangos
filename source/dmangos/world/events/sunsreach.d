@@ -685,7 +685,7 @@ version (unittest)
 unittest
 {
     import dmangos.world.character.player : CharacterData;
-    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.protocol.opcodes : Opcode;
     import dmangos.world.tests.testclient;
 
     auto db = newDatabase();

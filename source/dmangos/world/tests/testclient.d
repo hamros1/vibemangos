@@ -20,7 +20,7 @@ public import dmangos.serialization : deserialize, serialize;
 public import dmangos.world.core.config : WorldConfig;
 public import dmangos.world.data.database : CharacterRecord, MemoryWorldDatabase;
 public import dmangos.world.core.names : CharNameResult;
-public import dmangos.world.session.opcodes;
+public import dmangos.protocol.opcodes;
 public import dmangos.world.session.packets;
 public import dmangos.world.session : WorldSession, WorldState;
 public import dmangos.world.tests.testdata;
@@ -31,7 +31,7 @@ import dmangos.clientversion : clientBuild, isTbc, isWotlk;
 import dmangos.crypto.hash : sha1;
 import dmangos.log;
 import dmangos.world.session.addons : ClientAddon, makeAddonBlock, standardAddonCrc;
-import dmangos.world.session.crypt : ClientHeaderCrypt, maxServerHeaderLength, readServerHeader, serverHeaderLength,
+import dmangos.protocol.crypt : ClientHeaderCrypt, maxServerHeaderLength, readServerHeader, serverHeaderLength,
     serverHeaderSize;
 import dmangos.world.core.context : PlayerRelay;
 import dmangos.world.data.database : WorldAccount;
@@ -474,7 +474,7 @@ void assertSeesItself(ref TestClient client, string file = __FILE__, size_t line
 {
     import std.format : format;
     import dmangos.world.character.player : PlayerState;
-    import dmangos.world.objects.updatefields : PLAYER_END, TypeId, typeMaskOf, updateFields;
+    import dmangos.protocol.updatefields : PLAYER_END, TypeId, typeMaskOf, updateFields;
 
     string nameOf(size_t slot)
     {

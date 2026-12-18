@@ -70,7 +70,7 @@ final class Grouping
     import dmangos.world.core.map : packetBody;
     import dmangos.world.core.names : normalizedName;
     import dmangos.world.core.online : OnlinePlayer;
-    import dmangos.world.session.opcodes;
+    import dmangos.protocol.opcodes;
     import dmangos.world.session.packets;
 
 package(dmangos.world):
@@ -591,7 +591,7 @@ version (unittest)
 {
     import std.zlib : uncompress;
     import dmangos.world.tests.testclient;
-    import dmangos.world.objects.updatefields : UNIT_FIELD_HEALTH;
+    import dmangos.protocol.updatefields : UNIT_FIELD_HEALTH;
 
     /// The decompressed body of an `SMSG_COMPRESSED_UPDATE_OBJECT`.
     const(ubyte)[] inflate(const(ubyte)[] body_)

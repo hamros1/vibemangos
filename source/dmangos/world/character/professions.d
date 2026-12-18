@@ -167,9 +167,9 @@ final class Professions
     import dmangos.world.spells.casting : SpellCastResult, SpellTargets;
     import dmangos.world.spells.ids : SpellEffect;
     import dmangos.world.spells : SpellInfo;
-    import dmangos.world.objects.updatefields;
+    import dmangos.protocol.updatefields;
     import dmangos.protocol.spell : ClientUnlearnSkill;
-    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.protocol.opcodes : Opcode;
 
     /**
      * The client unlearns a skill (a profession): one its race and class may unlearn

@@ -29,7 +29,7 @@ import dmangos.world.objects.buildings : BuildingState, setSelectable;
 import dmangos.world.objects.gameobject : GameObject, goStateActive;
 import dmangos.world.objects.instancefleet : InstanceVessel;
 import dmangos.world.objects.movement : Position;
-import dmangos.world.session.opcodes : ChatType;
+import dmangos.protocol.opcodes : ChatType;
 
 /// The bases, in the order of their events.
 enum Node : ubyte

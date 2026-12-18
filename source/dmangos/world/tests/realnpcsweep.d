@@ -38,7 +38,7 @@ import std.algorithm.searching : canFind;
 import std.format : format;
 import dmangos.world.creatures.creature : Creature, TempSpawnType;
 import dmangos.world.objects.movement : Position;
-import dmangos.world.session.opcodes : Opcode;
+import dmangos.protocol.opcodes : Opcode;
 import dmangos.world.tests.realspelltests : haveRealData, RealWorld;
 import dmangos.world.tests.realspellsweep : auraMeasureName, auraMeasureOn, harms, isImmunityMeasure, hasDispellable, objectNear, summoned,
     summonsCreature, summonsObject, Who, whoOf;
@@ -46,7 +46,7 @@ import dmangos.world.spells.ids : AuraType, ImplicitTarget, SpellEffect;
 import dmangos.world.spells : SpellInfo;
 import dmangos.world.tests.testclient : TestClient;
 import dmangos.world.combat.unit : UnitKind, UnitRef;
-import dmangos.world.objects.updatefields;
+import dmangos.protocol.updatefields;
 import dmangos.world.data.worlddata : WorldData;
 
 /// A spell creatures cast: who casts it (the first is the sweep's caster), with what cast flags, named where.

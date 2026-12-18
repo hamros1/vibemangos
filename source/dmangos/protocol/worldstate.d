@@ -6,7 +6,7 @@ module dmangos.protocol.worldstate;
 
 import dmangos.bytes : ByteWriter;
 import dmangos.protocol.packet : Packet;
-import dmangos.world.session.opcodes : Opcode;
+import dmangos.protocol.opcodes : Opcode;
 import dmangos.clientversion : isTbc;
 
 /// `SMSG_UPDATE_WORLD_STATE`: world state `state` is `value` now.

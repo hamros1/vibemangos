@@ -2,7 +2,7 @@
 module dmangos.protocol.cinema;
 
 import dmangos.protocol.packet : ServerPacket;
-import dmangos.world.session.opcodes : Opcode;
+import dmangos.protocol.opcodes : Opcode;
 
 /// The client reads one uint and opens that Movie.dbc entry (baaronz/decomp, CGGameUI::MessageHandler).
 struct ServerTriggerMovie

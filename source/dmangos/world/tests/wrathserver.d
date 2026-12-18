@@ -14,7 +14,7 @@ import std.math : isNaN;
 import dmangos.bytes : ByteReader, ByteWriter;
 import dmangos.scripting : seconds;
 import dmangos.world.objects.movement : Position;
-import dmangos.world.session.opcodes : Opcode;
+import dmangos.protocol.opcodes : Opcode;
 import dmangos.world.tests.realscriptkit_raids : Race, Scene;
 import dmangos.world.tests.realspelltests : haveRealData;
 import dmangos.world.tests.testclient : loggedIn, newCreationContext, newDatabase;

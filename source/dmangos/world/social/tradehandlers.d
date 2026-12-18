@@ -112,10 +112,10 @@ final class Trading
         inventorySlotItemEnd, inventorySlotItemStart, nullBag, nullSlot;
     import dmangos.world.character.inventory : Inventory, InventoryResult, Item, ItemPosCount, ItemRecord, ItemState;
     import dmangos.world.data.database : InventorySettlement;
-    import dmangos.world.session.opcodes;
+    import dmangos.protocol.opcodes;
     import dmangos.world.character.player : DeathState;
     import dmangos.world.social.tradehandlers;
-    import dmangos.world.objects.updatefields;
+    import dmangos.protocol.updatefields;
 
 package(dmangos.world):
     TradeSide tradeSide; // this player's side of the trade under way; null if none
@@ -748,7 +748,7 @@ unittest
     import dmangos.world.core.defines : inventorySlotBag0, nullBag, nullSlot;
     import dmangos.world.character.inventory : InventoryResult, ItemPosCount;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.session.opcodes;
+    import dmangos.protocol.opcodes;
     import dmangos.world.character.player : PlayerState;
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata;
@@ -766,7 +766,7 @@ unittest
     import dmangos.world.spells.spellhandlers : testSpell;
     import dmangos.world.spells.ids : ImplicitTarget, SpellEffect;
     import dmangos.world.character.inventory : Item;
-    import dmangos.world.objects.updatefields : ITEM_FIELD_CREATOR;
+    import dmangos.protocol.updatefields : ITEM_FIELD_CREATOR;
     enum tailor = 96517;
     context.worldData.spells.byId[tailor] = testSpell(tailor, SpellEffect.createItem, ImplicitTarget.caster, 1);
     context.worldData.spells.edit(tailor).itemType[0] = itemShirt;
@@ -829,7 +829,7 @@ unittest
     import dmangos.world.character.player : PlayerState;
     import dmangos.world.core.defines : nullBag, nullSlot;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.session.opcodes;
+    import dmangos.protocol.opcodes;
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata;
 
@@ -896,7 +896,7 @@ unittest
 {
     import dmangos.bytes : ByteReader, ByteWriter;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.session.opcodes;
+    import dmangos.protocol.opcodes;
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata;
 
@@ -1008,7 +1008,7 @@ unittest
     import dmangos.world.character.enchantments : EnchantmentEffect, EnchantmentType;
     import dmangos.world.character.inventory : InventoryResult, ItemPosCount;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.session.opcodes;
+    import dmangos.protocol.opcodes;
     import dmangos.world.character.player : PlayerState;
     import dmangos.world.spells.casting : SpellCastResult, SpellTargets, TargetFlags;
     import dmangos.protocol.spell : castResultPacket;
@@ -1016,7 +1016,7 @@ unittest
     import dmangos.world.spells.ids : SpellEffect;
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata;
-    import dmangos.world.objects.updatefields : ITEM_FIELD_ENCHANTMENT;
+    import dmangos.protocol.updatefields : ITEM_FIELD_ENCHANTMENT;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);

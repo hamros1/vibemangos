@@ -10,7 +10,7 @@ import dmangos.world.character : Character;
 import dmangos.world.core.map : Map;
 import dmangos.world.spells.auras : Aura;
 import dmangos.world.spells.difficulty : auraIds, hasScriptAura, removeScriptAura;
-import dmangos.world.objects.updatefields;
+import dmangos.protocol.updatefields;
 
 /// The creature `who` here as a script's host, acting on `map`; null if it is not here.
 CreatureHost creatureHost(Map map, EntityRef who)
@@ -73,7 +73,7 @@ uint[2] zoneAndAreaOf(Map map, EntityRef who)
 ActionResult playVisual(Map map, EntityRef who, uint kit)
 {
     import dmangos.bytes : ByteWriter;
-    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.protocol.opcodes : Opcode;
     import dmangos.world.combat.unit : UnitKind;
 
     if (map is null)
@@ -493,7 +493,7 @@ ubyte playerByte(Map map, EntityRef who, uint index, ubyte otherwise)
 ActionResult playSound(Map map, EntityRef player, uint sound)
 {
     import dmangos.bytes : ByteWriter;
-    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.protocol.opcodes : Opcode;
     import dmangos.world.combat.unit : UnitKind;
 
     if (map is null)
@@ -642,7 +642,7 @@ ActionResult castAt(Map map, EntityRef caster, uint spell, Location at)
 ActionResult whisperFrom(Map map, EntityRef speaker, uint text, EntityRef player)
 {
     import dmangos.protocol.chat : monsterChatPacket;
-    import dmangos.world.session.opcodes : ChatType, Language;
+    import dmangos.protocol.opcodes : ChatType, Language;
 
     auto listener = playerOf(map, player);
     if (listener is null)
@@ -947,7 +947,7 @@ mixin template SpellScriptActions()
 
     uint hostMaxHealth(EntityRef who)
     {
-        import dmangos.world.objects.updatefields : UNIT_FIELD_MAXHEALTH;
+        import dmangos.protocol.updatefields : UNIT_FIELD_MAXHEALTH;
 
         auto map = scriptWorld();
         if (map is null) return 0;

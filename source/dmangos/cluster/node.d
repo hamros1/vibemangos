@@ -3057,7 +3057,7 @@ unittest
     import dmangos.world.character : Character;
     import dmangos.world.core.grid : cellKeyAt;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.protocol.opcodes : Opcode;
     import dmangos.world.session.packets : ClientPing;
     import dmangos.world.character.player : PlayerState;
     import dmangos.world.session : WorldState;
@@ -3157,7 +3157,7 @@ unittest
     import std.algorithm.searching : canFind;
     import dmangos.world.core.grid : cellKeyAt;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.protocol.opcodes : Opcode;
     import dmangos.world.session : WorldState;
     import dmangos.world.tests.testclient;
 
@@ -3199,7 +3199,7 @@ version (linux) unittest
     import dmangos.world.cluster.fencing : FencedDatabase;
     import dmangos.world.core.grid : cellKey, cellKeyAt;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.protocol.opcodes : Opcode;
     import dmangos.world.tests.testclient;
     import std.algorithm.searching : canFind, count;
     import std.conv : to;
@@ -3344,7 +3344,7 @@ unittest
     import dmangos.world.cluster.fencing : FencedDatabase;
     import dmangos.world.core.grid : cellKeyAt;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.protocol.opcodes : Opcode;
     import dmangos.world.session.packets : ClientPing;
     import dmangos.world.tests.testclient;
 
@@ -3481,7 +3481,7 @@ unittest
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.cluster.replication : encodeState;
     import dmangos.world.tests.testclient;
-    import dmangos.world.objects.updatefields : UNIT_FIELD_FACTIONTEMPLATE, UNIT_FIELD_HEALTH;
+    import dmangos.protocol.updatefields : UNIT_FIELD_FACTIONTEMPLATE, UNIT_FIELD_HEALTH;
 
     foreach (scenario; 0 .. 5)
     {

@@ -38,7 +38,7 @@ mixin template CharacterScreenHandlers()
     import dmangos.world.data.clientdata : Team;
     import dmangos.world.core.names;
     import dmangos.world.objects : lowGuid;
-    import dmangos.world.session.opcodes;
+    import dmangos.protocol.opcodes;
     import dmangos.world.session.packets;
     import dmangos.world.character.player : HomeBind, PlayerState;
     import dmangos.world.character.playercreate : CharacterBuilder, CreateRequest, KnownAbilities, NewCharacter,
@@ -447,7 +447,7 @@ mixin template CharacterLogin()
     import dmangos.log;
     import dmangos.timer : IntervalTimer;
     import dmangos.world.session.charscreen : gameTimeBits, motdLines;
-    import dmangos.world.session.opcodes;
+    import dmangos.protocol.opcodes;
     import dmangos.world.session.packets;
     import dmangos.world.character.player : CharacterData, PlayerState;
     import dmangos.world.character.playercreate : CharacterBuilder, KnownAbilities;
@@ -753,7 +753,7 @@ uint gameTimeBits()
 
 version (unittest)
 {
-    import dmangos.world.session.opcodes;
+    import dmangos.protocol.opcodes;
     import dmangos.world.session.packets;
     import dmangos.world.character : Character;
     import dmangos.world.session : WorldSession, WorldState;

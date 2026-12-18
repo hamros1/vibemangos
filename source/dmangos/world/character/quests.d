@@ -13,7 +13,7 @@ import std.algorithm.searching : count;
 import dmangos.clientversion : isTbc;
 import dmangos.clientversion : isWotlk;
 import dmangos.mysql : MySqlConnection;
-import dmangos.world.objects.updatefields : PLAYER_QUEST_LOG_1_1;
+import dmangos.protocol.updatefields : PLAYER_QUEST_LOG_1_1;
 import dmangos.world.social.dungeonfinder : DungeonFinderData;
 
 /// Quests a quest log holds (2.4.3: 25, CMaNGOS-tbc `MAX_QUEST_LOG_SIZE`).

@@ -17,20 +17,20 @@ final class PlayerMovement
     import dmangos.log;
     import dmangos.world.social.group : GroupUpdate;
     import dmangos.world.objects.movement : MovementFlags, MovementInfo, MoveType, movingOrTurning, Position;
-    import dmangos.world.session.opcodes;
+    import dmangos.protocol.opcodes;
     import dmangos.world.session.packets;
     import dmangos.world.spells.auras : AuraInterrupt;
     import dmangos.world.character.teleport : Teleport;
-    import dmangos.world.objects.updatefields : UNIT_FIELD_BYTES_1;
+    import dmangos.protocol.updatefields : UNIT_FIELD_BYTES_1;
     import dmangos.log : warning;
     import dmangos.protocol.unit : ServerStandStateUpdate;
     import dmangos.world.creatures.creature : Creature;
     import dmangos.world.objects.movement : MovementFlags;
-    import dmangos.world.session.opcodes : movementOpcodes;
+    import dmangos.protocol.opcodes : movementOpcodes;
     import dmangos.protocol.unit : ClientStandStateChange;
     import core.time : MonoTime;
     import dmangos.world.objects.movement : MovementInfo;
-    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.protocol.opcodes : Opcode;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.character : Character;
     import dmangos.world.core.worldenvironment : WorldEnvironment;
@@ -468,7 +468,7 @@ final class PlayerMovement
             return;
         // Never while dead, mounted or on a flight (the client sends none then: the 3.3.5a client's
         // `CGPlayer_C::ChangeStandState`, baaronz/decomp; `UNIT_FLAG_TAXI_FLIGHT` is 1.12's and 2.4.3's too).
-        import dmangos.world.objects.updatefields : UNIT_FIELD_FLAGS, UNIT_FIELD_MOUNTDISPLAYID;
+        import dmangos.protocol.updatefields : UNIT_FIELD_FLAGS, UNIT_FIELD_MOUNTDISPLAYID;
 
         enum uint taxiFlight = 0x100000;
         const v = &me.state.values;

@@ -37,7 +37,7 @@ final class Channels
     import dmangos.auth.accounts : AccountLevel;
     import dmangos.world.social.channel;
     import dmangos.world.core.names : normalizedName;
-    import dmangos.world.session.opcodes;
+    import dmangos.protocol.opcodes;
     import dmangos.world.session.packets;
 
 package(dmangos.world):
@@ -179,7 +179,7 @@ version (unittest)
 unittest
 {
     import dmangos.world.social.channel : ChatNotify;
-    import dmangos.world.session.opcodes : Language;
+    import dmangos.protocol.opcodes : Language;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -239,7 +239,7 @@ unittest
 /// GM language skills are visible to the client and remain temporary.
 unittest
 {
-    import dmangos.world.session.opcodes : languageSkills;
+    import dmangos.world.core.defines : languageSkills;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);

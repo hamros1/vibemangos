@@ -69,7 +69,7 @@ import dmangos.world.events.scourge : InvasionHost, InvasionState;
 import dmangos.world.events.wareffort : WarEffort, WarEffortHost;
 import dmangos.world.events.worldpvp : WorldPvp, WorldPvpFollower, WorldPvpHost;
 import dmangos.cluster.protocol : ChannelCommand;
-import dmangos.world.session.opcodes : ChatType, Language, Opcode;
+import dmangos.protocol.opcodes : ChatType, Language, Opcode;
 import dmangos.world.core.map : GameObjectOnMap, Map, MapDirectory;
 import dmangos.world.creatures.lore : CreatureLore;
 import dmangos.world.core.mapworld : MapWorld;
@@ -163,7 +163,7 @@ unittest
     import dmangos.world.cluster.replication : encodeState, Replica;
     import dmangos.world.tests.testclient : newContext, newDatabase;
     import dmangos.world.tests.testdata : testClientData;
-    import dmangos.world.objects.updatefields : UNIT_NPC_FLAGS;
+    import dmangos.protocol.updatefields : UNIT_NPC_FLAGS;
 
     auto context = newContext(newDatabase());
     auto vendor = new CreatureTemplate;
@@ -328,7 +328,7 @@ unittest
     import dmangos.world.objects.movement : Position;
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata;
-    import dmangos.world.objects.updatefields : UNIT_FIELD_HEALTH;
+    import dmangos.protocol.updatefields : UNIT_FIELD_HEALTH;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -366,7 +366,7 @@ unittest
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata;
-    import dmangos.world.objects.updatefields : UNIT_FIELD_DISPLAYID;
+    import dmangos.protocol.updatefields : UNIT_FIELD_DISPLAYID;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -718,7 +718,7 @@ unittest
     import dmangos.world.cluster.migration : MigrantKind;
     import dmangos.world.tests.testclient : newCreationContext, newDatabase;
     import dmangos.world.tests.testdata : creatureInnkeeper;
-    import dmangos.world.objects.updatefields : UNIT_FIELD_HEALTH;
+    import dmangos.protocol.updatefields : UNIT_FIELD_HEALTH;
 
     auto db = newDatabase();
     void clustered(ref WorldConfig config) { config.cluster.nodeId = 1; }
@@ -779,7 +779,7 @@ unittest
     import dmangos.world.core.grid : cellCoordinate;
     import dmangos.world.tests.testclient : newCreationContext, newDatabase;
     import dmangos.world.tests.testdata : creatureInnkeeper;
-    import dmangos.world.objects.updatefields : UNIT_FIELD_HEALTH;
+    import dmangos.protocol.updatefields : UNIT_FIELD_HEALTH;
 
     auto db = newDatabase();
     auto owner = newCreationContext(db, (ref config) { config.cluster.nodeId = 1; });
@@ -1122,7 +1122,7 @@ unittest
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.tests.testclient : newDatabase;
     import dmangos.world.tests.testdata : creatureInnkeeper, testClientData, testWorldData;
-    import dmangos.world.objects.updatefields : UNIT_FIELD_HEALTH;
+    import dmangos.protocol.updatefields : UNIT_FIELD_HEALTH;
     import dmangos.world.data.worlddata : PoolChooser;
 
     enum uint realm = 37, pool = 1031;
@@ -1556,7 +1556,7 @@ unittest
     import dmangos.world.objects.movement : Position;
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata;
-    import dmangos.world.objects.updatefields : UNIT_FIELD_HEALTH;
+    import dmangos.protocol.updatefields : UNIT_FIELD_HEALTH;
     import dmangos.auth.accounts : AccountLevel;
 
     auto db = newDatabase();
@@ -1648,7 +1648,7 @@ unittest
     import dmangos.world.core.grid : cellCoordinate;
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata;
-    import dmangos.world.objects.updatefields : UNIT_FIELD_HEALTH;
+    import dmangos.protocol.updatefields : UNIT_FIELD_HEALTH;
 
     auto db = newDatabase();
     auto clock = MonoTime.currTime;

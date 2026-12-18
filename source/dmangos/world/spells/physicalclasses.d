@@ -52,7 +52,7 @@ final class PhysicalClasses
     import dmangos.world.core.defines : PlayerClass, Power;
     import dmangos.world.spells : SpellInfo;
     import dmangos.world.combat.unit : UnitRef;
-    import dmangos.world.objects.updatefields;
+    import dmangos.protocol.updatefields;
 
     /**
      * A warrior's, rogue's or hunter's dummy effect: Last Stand ("temporarily grants you 30% of your maximum hit

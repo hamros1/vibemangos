@@ -1170,7 +1170,7 @@ final class InstanceScript : InstanceHost
 
     ActionResult hostObjectFlags(EntityRef object, uint set, uint clear)
     {
-        import dmangos.world.objects.updatefields : GAMEOBJECT_FLAGS;
+        import dmangos.protocol.updatefields : GAMEOBJECT_FLAGS;
 
         GameObject go;
         foreach (o; loading)
@@ -1211,7 +1211,7 @@ final class InstanceScript : InstanceHost
 
     uint hostUnitFlagsOf(EntityRef creature)
     {
-        import dmangos.world.objects.updatefields : UNIT_FIELD_FLAGS;
+        import dmangos.protocol.updatefields : UNIT_FIELD_FLAGS;
 
         auto c = creatureOf(creature);
         return c is null ? 0 : c.values.unitFlags;
@@ -1396,7 +1396,7 @@ final class InstanceScript : InstanceHost
     {
         import dmangos.protocol.chat : monsterChatPacket;
         import dmangos.protocol.worldstate : playSound;
-        import dmangos.world.session.opcodes : ChatType;
+        import dmangos.protocol.opcodes : ChatType;
 
         if (map is null || context is null)
             return ActionResult.notHere;

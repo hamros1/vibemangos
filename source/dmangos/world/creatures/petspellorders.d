@@ -11,7 +11,7 @@ package mixin template PetSpellOrders()
     import dmangos.world.creatures.petai : PetSpellOrder;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.session : Handles, WorldState;
-    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.protocol.opcodes : Opcode;
     import dmangos.world.spells.casting : SpellTargets, TargetFlags;
     import dmangos.world.vehicles.data : vehicleAimRange;
 

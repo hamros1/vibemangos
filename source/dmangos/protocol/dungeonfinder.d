@@ -9,7 +9,7 @@ module dmangos.protocol.dungeonfinder;
 import dmangos.bytes : ByteWriter;
 import dmangos.protocol.packet : Packet;
 import dmangos.serialization : CString, LengthPrefix;
-import dmangos.world.session.opcodes : Opcode;
+import dmangos.protocol.opcodes : Opcode;
 
 /// `CMSG_LFG_JOIN`: the roles (filtered by the client by class), two switches, the dungeons, and a comment
 /// (`CGLookingForGroup::Join`).

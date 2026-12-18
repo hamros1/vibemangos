@@ -8,7 +8,7 @@ import dmangos.serialization;
 import dmangos.bytes : ByteReader, ByteWriter;
 import dmangos.protocol.packet : Packet;
 import dmangos.protocol.spell : ClientLearnTalent;
-import dmangos.world.session.opcodes : Opcode;
+import dmangos.protocol.opcodes : Opcode;
 import dmangos.world.spells.casting : SpellTargets;
 import dmangos.world.creatures.ai : ReactState;
 import dmangos.world.data.database : PetSpellRecord;

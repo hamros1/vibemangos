@@ -22,7 +22,7 @@ import dmangos.world.core.map : Map;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.creatures.npcdata : BroadcastText;
 import dmangos.world.objects.scriptrunner : ObjectScripts;
-import dmangos.world.session.opcodes : ChatType;
+import dmangos.protocol.opcodes : ChatType;
 import dmangos.world.spells.remotespells : RemoteSpells;
 import dmangos.world.events.scourge : InvasionFollower;
 import dmangos.world.objects.ships : Ships;

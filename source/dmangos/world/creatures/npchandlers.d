@@ -156,13 +156,13 @@ final class NpcServices
     import dmangos.world.core.defines : PlayerClass, SkillCategory;
     import dmangos.world.creatures.npcdata;
     import dmangos.world.creatures.npchandlers : NpcFlag, TrainerSpellState, TrainerType;
-    import dmangos.world.session.opcodes;
+    import dmangos.protocol.opcodes;
     import dmangos.world.session.packets;
     import dmangos.world.character.player : HomeBind;
     import dmangos.world.character.playercreate : CharacterBuilder, isPrimaryProfessionFirstRank, KnownAbilities, LearnEvent,
         NewSkill;
     import dmangos.world.spells : SpellEffect;
-    import dmangos.world.objects.updatefields;
+    import dmangos.protocol.updatefields;
     import dmangos.world.data.worlddata : ItemTemplate;
 
 package(dmangos.world):
@@ -1398,11 +1398,11 @@ version (unittest)
     import dmangos.serialization : deserialize;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
-    import dmangos.world.session.opcodes;
+    import dmangos.protocol.opcodes;
     import dmangos.world.session.packets;
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata;
-    import dmangos.world.objects.updatefields;
+    import dmangos.protocol.updatefields;
 
     T packet(T)(const(ServerPacketRead)[] packets)
     {

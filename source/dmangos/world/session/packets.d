@@ -6,7 +6,7 @@
  *   $(LI server -> client: `uint16` size, big-endian, counting the opcode; `uint16` opcode; body;)
  *   $(LI client -> server: `uint16` size, big-endian, counting the opcode; `uint32` opcode; body.)
  * )
- * The headers are encrypted once the session is authenticated; see `dmangos.world.session.crypt`.
+ * The headers are encrypted once the session is authenticated; see `dmangos.protocol.crypt`.
  */
 module dmangos.world.session.packets;
 

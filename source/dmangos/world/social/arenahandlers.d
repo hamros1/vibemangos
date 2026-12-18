@@ -31,7 +31,7 @@ final class ArenaTeaming
     import dmangos.world.core.worldenvironment : WorldEnvironment;
     import dmangos.world.data.database : ArenaTeamMemberRecord, ArenaTeamRecord, PetitionRecord;
     import dmangos.world.session : Handles, WorldState;
-    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.protocol.opcodes : Opcode;
     import dmangos.world.social.guildhandlers : Guilding;
 
     // What it uses of the player and the world, handed at construction.
@@ -131,7 +131,7 @@ final class ArenaTeaming
     {
         static if (isTbc)
         {
-            import dmangos.world.objects.updatefields : PLAYER_FIELD_ARENA_TEAM_INFO_1_1;
+            import dmangos.protocol.updatefields : PLAYER_FIELD_ARENA_TEAM_INFO_1_1;
 
             if (player is null)
                 return;
@@ -571,7 +571,7 @@ unittest
     import dmangos.protocol.arena : ClientArenaTeamId, ClientArenaTeamName;
     import dmangos.world.data.database : PetitionRecord;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.protocol.opcodes : Opcode;
     import dmangos.world.tests.testclient;
 
     auto db = newDatabase();
@@ -645,7 +645,7 @@ private void checkQueuedRoster(WorldContext world, ArenaTeam team,
     import dmangos.protocol.arena : ClientArenaTeamId, ClientArenaTeamName;
     import dmangos.world.gm.arena : handleArenaDisbandCommand, handleArenaRemoveMemberCommand;
     import dmangos.world.gm.commands : Rest;
-    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.protocol.opcodes : Opcode;
     import dmangos.world.tests.testclient : bodyOf;
 
     anduin.read();

@@ -352,7 +352,7 @@ unittest
     import dmangos.auth.accounts : AccountLevel;
     import dmangos.world.creatures.motion : MotionType;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.protocol.opcodes : Opcode;
     import dmangos.world.session.packets : ClientGuid;
     import dmangos.world.tests.testclient;
     import dmangos.world.objects : HighGuid, makeGuid;

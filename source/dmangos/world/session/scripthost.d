@@ -62,7 +62,7 @@ final class ScriptHooks
     import dmangos.scripting.registry : ScriptHandle;
     import dmangos.world.spells : SpellInfo;
     import dmangos.world.spells.casting : SpellTargets, TargetFlags;
-    import dmangos.world.objects.updatefields : UNIT_FIELD_HEALTH;
+    import dmangos.protocol.updatefields : UNIT_FIELD_HEALTH;
 
     private const(SpellInfo)* scriptSpell; // the spell whose script is running
 
@@ -794,7 +794,7 @@ final class ScriptHooks
     public ActionResult sayAsPlayer(int entry, ulong target)
     {
         import dmangos.protocol.chat : monsterChatPacket;
-        import dmangos.world.session.opcodes : ChatType, Language;
+        import dmangos.protocol.opcodes : ChatType, Language;
 
         const text = entry > 0 ? cast(uint) entry in env.worldData.npcs.broadcastTexts : scripting.scriptText(entry);
         if (text is null || me.map is null)
