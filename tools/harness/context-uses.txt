@@ -12,7 +12,7 @@ world/cluster/bridge.d 14 allMaps databaseStalled dbScripts deliverToOwn guildIn
 world/cluster/creatureloans.d 4 calendar deadCreatures dungeons recovery
 world/cluster/migration.d 3 dungeons scripts spawnEditor
 world/cluster/regionrecovery.d 10 battlegrounds battlegroup calendar deadCreatures discoverSavedSpawns dungeons instanceScripts maps objectGone spawnEditor
-world/cluster/servicecheckpoint.d 0  | wiring cluster
+world/cluster/servicecheckpoint.d 0  | wiring cluster config
 world/combat/combathandlers.d 1 battlegroundCreatureKilled
 world/combat/duelhandlers.d 2 cluster nodeId
 world/combat/honorweek.d 5 clientData config database honorMaintained settleWrites

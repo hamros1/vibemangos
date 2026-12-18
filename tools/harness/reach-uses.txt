@@ -6,7 +6,6 @@ world/character/environment.d 13 auras battlefield connection death deliver effe
 world/character/exploration.d 8 battlefield deliver flushPlayerChanges gmActions pvp send state surroundings
 world/character/homebind.d 4 deliver instanceId state travel
 world/character/itemhandlers.d 10 flushInventory flushPlayerChanges inventory npcs remoteAddress reputations secondsInWorld send spells state
-world/character/itemuse.d 6 deliver flushInventory gmSession melee spells state
 world/character/loothandlers.d 16 actAtReplica auras bags deliver explorer flushInventory flushPlayerChanges map npcs pets quests reputations send state trading transferring
 world/character/mounting.d 4 auras deliver pets state
 world/character/moveorders.d 5 deliver movement remoteAddress state surroundings
@@ -21,7 +20,7 @@ world/combat/duelhandlers.d 6 deliver flushPlayerChanges map melee remoteAddress
 world/combat/honor.d 8 blueSystemMessage deliver flushPlayerChanges map melee redSystemMessage selectedCharacter state
 world/combat/pvp.d 9 auras battlefield dueling flushPlayerChanges guardians map pets spells state
 world/combat/unit.d 25 auraRemovedBy auras castInterruptedBy castingSpell classRules combatGuid currentMap fighter hasAuraOf healthPercent killCreditFrom melee npcs pets questEventHappened questFailedBy relating scriptHooks showGossip showScriptGossip spells state tell threatAdded untouchable
-world/core/context.d 14 actAtReplica arenaTeams currentMap deliver fighter guild guildOfField pets quests relating savedUnread secondsInWorld state untouchable
+world/core/context.d 5 arenaTeams deliver guild guildOfField state
 world/creatures/dbscripts.d 3 npcs quests state
 world/creatures/guardians.d 4 map pets spells state
 world/creatures/npchandlers.d 17 auctioneer auras battlefield deliver guild map objects pets quests reputations send spellbook state talents taxi transferring zonePvp
@@ -66,5 +65,5 @@ world/spells/effecthandlers.d 14 auras death deliver flushPlayerChanges map mele
 world/spells/fishing.d 7 deliver map npcs objects pets quests state
 world/spells/physicalclasses.d 5 auras classRules map spells state
 world/spells/procs.d 7 auras classRules effects map scriptHooks spells state
-world/spells/spellhandlers.d 36 actAtOwner actAtReplica auras bags cancelPendingPlayerSpell classRules crowdControl death deliver dueling durability effects flushInventory flushPlayerChanges gmSession hasPendingPlayerSpell itemUse looting map melee mounting npcs objects petAuras pets physicalClasses pvp quests remoteAddress rituals scriptHooks state taxi trading travel unit
+world/spells/spellhandlers.d 37 actAtOwner actAtReplica auras bags cancelPendingPlayerSpell classRules crowdControl death deliver dueling durability effects flushInventory flushPlayerChanges gmSession hasPendingPlayerSpell itemUse looting map melee mounting npcs objects petAuras pets physicalClasses pvp quests remoteAddress rituals scriptHooks spells state taxi trading travel unit
 world/spells/targeting.d 5 dueling map melee scriptHooks state

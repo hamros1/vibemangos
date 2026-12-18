@@ -87,7 +87,8 @@ through. A part takes what it uses when it is made, wired once where it is made,
 
 | role | module | what it gives |
 |---|---|---|
-| `WorldEnvironment` | world/core/worldenvironment.d | the client's and the world's data, the settings, the time, the node, whether it may write, the database |
+| `WorldEnvironment` | world/core/worldenvironment.d | the client's and the world's data, the settings, the time, the node, whether it may write and whether its writes are through, the database |
+| `SpawnBook` | world/core/spawnbook.d | the spawns: their indexes, the factories and the spawner, the pools, when a dead one comes back |
 | `PlayerDirectory` | world/character/package.d | the players here (by guid or name, all of them), and where another node's are |
 | `MapDirectory` | world/core/map.d | a map, or a copy of one, by id |
 | `IdSource` | world/core/idsource.d | new ids: item guids, mail ids, temporary counters, the gameplay sequence |

@@ -29,7 +29,7 @@ def counts():
     for path in sorted(paths):
         name = os.path.relpath(path, deps.SOURCE)
         base = os.path.basename(path)
-        if base.startswith('real') or 'test' in base or base == 'context.d':
+        if base.startswith('real') or 'test' in base or ratchet.host(name) == 'world/core/context.d': # (and its mixins)
             continue
         text = deps.read_source(path)
         wiring, used = deps.uses(text, deps.holders(text, SPELLING), members, chained=('context',))
