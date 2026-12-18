@@ -337,15 +337,15 @@ the databases (so load tests never touch a dev server's characters):
 
 ```sh
 tools/harness/setup.sh SOURCE_DATADIR   # once: copies a stopped MariaDB data directory, writes configs
-tools/harness/check.sh --fast [MODULE ...]  # one change's loop, about a minute: every module compiled, the
-                                        # unit and real-data tests of the modules named (all if none; a name
-                                        # or a prefix, dmangos.world.tests.realscripts_raids, dmangos.cluster.),
-                                        # and unoptimized servers in $DMANGOS_HARNESS/fastbin for chaos cases
-tools/harness/check.sh                  # the gate before a push, about 8 minutes: unit tests, release
-                                        # builds (`-b release-fast`) while the spell audit and the real-data
-                                        # tests run, then the cluster regression. `dub build -b release` for
-                                        # benchmarks.
-tools/harness/check.sh --quick          # the gate without the regression
+tools/harness/check.sh --fast [MODULE ...]  # before each push ("Test tiers" below): every module compiled for
+                                        # each client version, the unit and real-data tests of the modules named
+                                        # (all if none; a name or a prefix, dmangos.world.tests.realscripts_raids,
+                                        # dmangos.cluster.), and unoptimized servers in $DMANGOS_HARNESS/fastbin
+tools/harness/check.sh                  # the full check, once a merged wave of work: --fast's stages, release
+                                        # builds (`-b release-fast`), the spell audit, the edits check, then the
+                                        # cluster regression, the 2.4.3 and 3.3.5a logins and the 3.3.5a smoke
+                                        # tests. `dub build -b release` for benchmarks.
+tools/harness/check.sh --quick          # the full check without the regression, the logins and the smoke tests
 WORLDSERVER=~/.cache/dmangos-harness/fastbin/worldserver AUTHSERVER=~/.cache/dmangos-harness/fastbin/authserver \
     python3 tools/harness/chaos.py -j 4 [CASE ...]  # chaos cases four at a time against the fast servers
 tools/harness/regression.sh             # two nodes, 250 bots in a crowd while regions split and merge
@@ -385,6 +385,24 @@ failures in `regression/lease-failures.log` before the deliberate shutdown. Runs
 250 bots, 180 seconds of load and 60 seconds of idle time also require a region split, a region
 merge and a player handoff. Set `EXPECT_BALANCING=1` to check these events in a shorter run or
 `EXPECT_BALANCING=0` to skip those assertions.
+
+### Test tiers
+
+Three tiers, each a superset of the one before; times on the owner's machine with `CHECK_JOBS=2` (the gate's).
+
+| Tier | When | What | Time |
+|---|---|---|---|
+| `check.sh --fast` | each batch, before a push | the source lints and ratchets (about 20 s), the unit tests of 1.12, 2.4.3 and 3.3.5a (each version's build of every module with `-unittest`, in groups of about 50 modules: 1.5 to 2 minutes each, where 1.12's alone took 10 minutes a module at a time; the 2.4.3 and 3.3.5a runs about 10 s each), the Forever patch, the 2.4.3 and 3.3.5a world servers compiled and their client data loaded, the world schema, the 3.3.5a world audit, the statement check, the 2.4.3 encounters, the world import, the real-data tests and unoptimized servers | about 11 minutes |
+| `check.sh` (full) | once a merged wave of work | all of `--fast`, with release builds instead, the edits check and the spell audit, then the cluster regression (about 5 minutes), a 2.4.3 and a 3.3.5a client logging in (about 1.5 minutes each) and the 3.3.5a smoke tests, the quest and dungeon walks among them (`wrath-smoke.sh`, about 7 minutes) | about 32 minutes |
+| `chaos.py` | after the full check, for a wave touching the cluster or persistence (crash recovery, handoff, saves) | the 37 crash and partition cases, four at once ("Cluster chaos suite") | about 19 minutes |
+
+`--quick` is the full check without its last four stages. A stage whose data is missing (the 2.4.3 or 3.3.5a client
+data, a reference database) says it skipped. The 2.4.3 and 3.3.5a unit tests leave out the modules listed in
+`tools/harness/version-tests-known.txt`, whose tests still assume 1.12 (its layouts, formulas, or the test client,
+which speaks 1.12); each of those is run alone too, and one that passes now fails the check until it is taken off.
+Every other known-failure list works the same way ("passes now": take it off): the quest and dungeon walks', the
+3.3.5a world audit's, the Forever validation's and the spell audit's fail on it; the two real-data sweeps'
+(`realspell-known.txt`, `realnpc-known.txt`) only print it, as their outcomes can move with the random rolls.
 
 ### Cluster chaos suite
 
