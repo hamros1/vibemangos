@@ -81,6 +81,8 @@ stage "database columns read by number, against tools/harness/rows-uses.txt"
 python3 "$REPO/tools/harness/rows-lint.py" || { echo "FAIL: columns read by number grew (read a struct: select!, @Column)"; exit 1; }
 stage "imports go down the layers, against tools/harness/layers-uses.txt"
 python3 "$REPO/tools/harness/layers-lint.py" || { echo "FAIL: an import goes up a layer (docs/ARCHITECTURE.md, \"Layers\")"; exit 1; }
+stage "spell ids in engine code, against tools/harness/spellids-uses.txt"
+python3 "$REPO/tools/harness/spellids-lint.py" || { echo "FAIL: spell-id literals in engine code grew (docs/SCRIPTING.md, \"Where a spell's special case goes\")"; exit 1; }
 stage "the script API, against tools/harness/script-api.txt"
 with_build_lock python3 "$REPO/tools/harness/api-lint.py" || { echo "FAIL: the script API changed (docs/SCRIPTING.md, \"The API is frozen\")"; exit 1; }
 
