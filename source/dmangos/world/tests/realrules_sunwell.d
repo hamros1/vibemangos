@@ -145,7 +145,8 @@ private void brutallusAndFelmyst(WorldData data, ClientData client)
     assert(brutallus.ai.behaviourName == "boss_brutallus");
     run.hit(brutallus, 1);
     run.waitUntil(() => run.heard(25628), 3, "his words");
-    run.waitUntil(() => run.anyPlayerHas(46394), 25, "a player burning");
+    // (Burn each 20 s, and one in a hundred misses: time for three)
+    run.waitUntil(() => run.anyPlayerHas(46394), 65, "a player burning");
     run.hit(brutallus, brutallus.values.health);
     run.waitUntil(() => run.heard(25636), 3, "his last words");
     run.tick();
