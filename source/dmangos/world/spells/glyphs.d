@@ -75,7 +75,7 @@ package float glyphDamage(Character me, const(SpellInfo)* spell, UnitRef target)
         enum uint iceLanceIcon = 186;                                                                    // triple"
         import dmangos.world.spells.classspells : ClassRules;
 
-        if ((flags & 0x2_0000) && spell.casting.spellIconId == iceLanceIcon && target.fields.level > me.state.level
+        if ((flags & 0x2_0000) && spell.casting.spellIconId == iceLanceIcon && target.seenFields.level > me.state.level
                 && (ClassRules.frozenForSpellCrit(target) || me.classRules.fingersOfFrost(spell)))
             if (const times = glyph(me, 56_377))
                 return times / 3.0f;
@@ -349,7 +349,7 @@ private void priestGlyphs(Character me, const(SpellInfo)* spell, UnitRef target)
         if (const percent = glyph(me, 55_677)) // Dispel Magic: "heals your target for $55677s1% of maximum health"
             if (target && !me.classRules.hostileTo(target))
                 me.classRules.castCustom(dispelHeals, target.combatGuid,
-                    CustomValues.first(cast(int)(cast(long) target.fields.maxHealth * percent / 100)));
+                    CustomValues.first(cast(int)(cast(long) target.seenFields.maxHealth * percent / 100)));
     }
     else if (spell.casting.spellFamilyFlags & 0x1) // Power Word: Shield: "$55672s1% of the absorption amount"
         if (const percent = glyph(me, 55_672))

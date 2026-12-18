@@ -444,11 +444,11 @@ final class Procs
 
                 const runes = &me.state.runes;
                 if (!wotlkProcRule(aura.spell, flags, hit, rule, runes.leftMs[0] && runes.leftMs[1])
-                        || (other && !targetHealthAllows(aura.spell, other.fields.health, other.fields.maxHealth))
+                        || (other && !targetHealthAllows(aura.spell, other.seenFields.health, other.seenFields.maxHealth))
                         || !ownHealthAllows(aura.spell, me.state.values.health, me.state.values.maxHealth))
                     continue;
                 if (other && earthlivingPassives.canFind(aura.spell.id))
-                    rule.chance += eternalsChance(me.state.auras.list, other.fields.health, other.fields.maxHealth);
+                    rule.chance += eternalsChance(me.state.auras.list, other.seenFields.health, other.seenFields.maxHealth);
             }
             const event = rule.event;
             const auraFlags = rule.flags;
