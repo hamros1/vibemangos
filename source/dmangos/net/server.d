@@ -42,6 +42,21 @@ interface BulkInput
 {
 }
 
+/**
+ * A session that may keep messages it received to deal with in later turns of the loop, so that one large batch
+ * does not hold the loop up: a cluster link, whose heartbeats and lease renewals go out with the ticks meanwhile.
+ * While it keeps some, the poll does not wait, and each turn gives it another share (`workOffInput`).
+ */
+interface QueuedInput
+{
+    /// Whether it keeps messages it has not dealt with yet.
+    @property bool inputQueued() const;
+    /// Whether it keeps so many that the server reads no more from it for now.
+    @property bool inputFull() const;
+    /// Deals with some of what it keeps (at least one message), for a short while.
+    void workOffInput();
+}
+
 /// One client's protocol state, driven by the server.
 interface NetSession
 {
@@ -165,6 +180,8 @@ final class TcpServer
         ubyte[] adopted; // the session's array `pending` was taken from, to give back once sent
         ReusesOutput reuses; // the session, if it takes its arrays back
         BoundedOutput bounded; // the session, if its unsent output has a limit
+        QueuedInput queued; // the session, if it keeps input for later turns
+        ulong servedTurn; // the turn of the loop it last dealt with input in
         MonoTime lastActivity;
         Duration idleTimeout;
         bool bulkInput;
@@ -176,6 +193,7 @@ final class TcpServer
         {
             reuses = cast(ReusesOutput) session;
             bounded = cast(BoundedOutput) session;
+            queued = cast(QueuedInput) session;
             bulkInput = cast(BulkInput) session !is null;
             this.socket = socket;
             this.session = session;
@@ -218,6 +236,8 @@ final class TcpServer
     private Listener[] listeners;
     private Dial[] dials;
     private Connection[] connections;
+    private Connection[] queuing; // those whose sessions may keep input for later turns (`QueuedInput`)
+    private ulong turn; // the loop's turns so far
     private Poller poller;
 
     // A poller key: a connection's address, or a listener's index with the top bit set (no user-space
@@ -289,9 +309,10 @@ final class TcpServer
         {
             startDials(MonoTime.currTime);
 
+            ++turn;
             // Returns nothing when a signal interrupts the wait; the loop condition then sees the shutdown flag.
             immutable wait = options.tickInterval - (MonoTime.currTime - lastMaintenance);
-            auto ready = poller.wait(cooperate is null && wait > Duration.zero ? wait : Duration.zero);
+            auto ready = poller.wait(cooperate is null && wait > Duration.zero && !inputKept ? wait : Duration.zero);
             if (beforeInput !is null && !beforeInput())
                 break;
             immutable now = MonoTime.currTime;
@@ -315,6 +336,7 @@ final class TcpServer
                 if (!connection.broken && event.writable)
                     flush(connection);
             }
+            workOffKept(afterInput);
 
             immutable received = MonoTime.currTime;
             const maintained = now - lastMaintenance >= options.tickInterval;
@@ -416,6 +438,8 @@ private:
         verbose!"%s: connected"(remote);
         auto connection = new Connection(client, listener.createSession(remote), now, listener.idleTimeout);
         connections ~= connection;
+        if (connection.queued !is null)
+            queuing ~= connection;
         poller.add(client.handle, keyOf(connection), false);
         // Some protocols speak first (the world server's SMSG_AUTH_CHALLENGE).
         collectOutput(connection);
@@ -452,6 +476,8 @@ private:
             connection.writeWatched = true; // writable once connected
             collectOutput(connection);
             connections ~= connection;
+            if (connection.queued !is null)
+                queuing ~= connection;
             poller.add(socket.handle, keyOf(connection), true);
         }
         dials.length = 0;
@@ -479,6 +505,8 @@ private:
     {
         // The whole loop runs between reads. A cluster peer can carry hundreds of clients on
         // one socket, so give it a larger allowance while keeping one read per ready socket.
+        if (connection.queued !is null && connection.queued.inputFull)
+            return; // it has enough to deal with: the kernel holds the rest, and the sender slows down
         ubyte[64 * 1024] buffer = void;
         const limit = connection.bulkInput ? buffer.length : 4096;
         immutable received = connection.socket.receive(buffer[0 .. limit]);
@@ -495,6 +523,7 @@ private:
         }
 
         connection.lastActivity = now;
+        connection.servedTurn = turn;
         try
         {
             connection.session.receive(buffer[0 .. cast(size_t) received]);
@@ -509,6 +538,41 @@ private:
         }
         collectOutput(connection);
         flush(connection);
+    }
+
+    /// Whether a session keeps input for a later turn: the poll does not wait then.
+    bool inputKept()
+    {
+        foreach (connection; queuing)
+            if (!connection.broken && connection.queued.inputQueued)
+                return true;
+        return false;
+    }
+
+    /// A share of the turn for each session that keeps input and has not dealt with any in this one.
+    void workOffKept(scope void delegate() afterInput)
+    {
+        foreach (connection; queuing)
+        {
+            if (connection.broken || connection.servedTurn == turn || !connection.queued.inputQueued)
+                continue;
+            connection.servedTurn = turn;
+            connection.lastActivity = MonoTime.currTime; // what it keeps came from the peer: not idle
+            try
+            {
+                connection.queued.workOffInput();
+                if (afterInput !is null)
+                    afterInput();
+            }
+            catch (Exception e)
+            {
+                error!"%s: session failed: %s"(connection.session.address, e.msg);
+                connection.broken = true;
+                continue;
+            }
+            collectOutput(connection);
+            flush(connection);
+        }
     }
 
     void flush(Connection connection)
@@ -549,6 +613,8 @@ private:
             }
 
             verbose!"%s: disconnected%s"(connection.session.address, idle ? " (idle)" : "");
+            if (connection.queued !is null)
+                forget(connection);
             poller.remove(connection.socket.handle);
             close(connection);
             connections[i] = connections[$ - 1];
@@ -565,6 +631,20 @@ private:
             close(connection);
         }
         connections = null;
+        queuing = null;
+    }
+
+    /// `connection` no longer keeps input for later turns: it is closed.
+    void forget(Connection connection)
+    {
+        foreach (i, c; queuing)
+            if (c is connection)
+            {
+                queuing[i] = queuing[$ - 1];
+                queuing.length -= 1;
+                queuing.assumeSafeAppend();
+                return;
+            }
     }
 
     static void close(Connection connection)
@@ -635,6 +715,51 @@ unittest
         server.receiveFrom(connection, now);
         assert(session.received == (i == 0 ? 4096 : input.length));
     }
+}
+
+// A session that keeps input gets a share of each turn it read nothing in, and is not read while it keeps too much.
+unittest
+{
+    static class Keeper : NetSession, QueuedInput
+    {
+        size_t received, kept, shares;
+        bool full;
+        void receive(scope const(ubyte)[] data) { received += data.length; kept = 2; }
+        ubyte[] takeOutput() { return null; }
+        @property bool wantsClose() const { return false; }
+        @property string address() const { return "test"; }
+        void disconnected() {}
+        @property bool inputQueued() const { return kept > 0; }
+        @property bool inputFull() const { return full; }
+        void workOffInput() { --kept; ++shares; }
+    }
+
+    auto server = new TcpServer(ServerOptions.init, (string) => null);
+    auto pair = socketPair();
+    scope (exit)
+        foreach (socket; pair)
+            socket.close();
+    auto session = new Keeper;
+    const now = MonoTime.currTime;
+    auto connection = new TcpServer.Connection(pair[0], session, now, 60.seconds);
+    server.queuing ~= connection;
+    ubyte[100] input;
+    assert(pair[1].send(input[]) == input.length);
+    ++server.turn;
+    server.receiveFrom(connection, now);
+    server.workOffKept(null);
+    assert(session.received == 100 && session.shares == 0, "it dealt with input in this turn already");
+    assert(server.inputKept);
+    ++server.turn;
+    server.workOffKept(null);
+    ++server.turn;
+    server.workOffKept(null);
+    assert(session.shares == 2 && !server.inputKept);
+
+    session.full = true;
+    assert(pair[1].send(input[]) == input.length);
+    server.receiveFrom(connection, now);
+    assert(session.received == 100, "too much kept: not read");
 }
 
 /// A socket the poller reports, by the key it was added with.

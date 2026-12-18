@@ -410,6 +410,17 @@ long retryDelayMs(uint attempt) pure nothrow @nogc @safe
     return attempt >= 6 ? 5_000 : min(5_000, 250L << (attempt - 1));
 }
 
+/// Runs `work` with `writer` `polling` (`Writer.polling`): the game loop's own timers, which come again.
+void pollingWrites(Writer writer, scope void delegate() work)
+{
+    if (writer is null)
+        return work();
+    writer.polling = true;
+    scope (exit)
+        writer.polling = false;
+    work();
+}
+
 /// The writer thread and its queue; see the module documentation.
 final class Writer
 {
@@ -425,6 +436,14 @@ final class Writer
     long stalledWaitMs = 300;
     /// How long one `settle` waits at most for a writer that is slow but still finishing writes.
     long slowWaitMs = 1_000;
+    /**
+     * While set (the game loop's own timers: polls that come again soon), `settle` waits at most `pollWaitMs` and
+     * does not make later calls give up: a backlog of writes (a crowd logging out) skips a poll instead of holding
+     * the loop, and with it the cluster's heartbeats, for `slowWaitMs`.
+     */
+    bool polling;
+    /// ditto
+    long pollWaitMs = 50;
     /**
      * After this long with nothing written, the writer writes nothing (a probe: a transaction recording only its
      * number in the ledger, under no lease, logged nowhere), so that `databaseSilentFor` tells whether the
@@ -580,6 +599,8 @@ final class Writer
         while (queue.length || inFlight)
         {
             const now = monotonic();
+            if (polling && !gaveUp && now - start >= pollWaitMs.msecs && now - progressAt < stalledWaitMs.msecs)
+                return false; // still writing: the poll comes again
             if (gaveUp || now - progressAt >= stalledWaitMs.msecs || now - start >= slowWaitMs.msecs)
             {
                 gaveUp = true;
@@ -1886,6 +1907,26 @@ unittest
     assert(waitFor(() => atomicLoad(flaky.entered) > began));
     atomicStore(step, 10);
     assert(!writer.settle());
+    atomicStore(step, 0);
+    atomicStore(flaky.held, false);
+    assert(waitFor(() => writer.settled));
+
+    // Polling (the world's timers), one waits no longer than `pollWaitMs`, and does not make the next give up.
+    writer.slowWaitMs = 1_000;
+    writer.pollWaitMs = 50;
+    const again = atomicLoad(flaky.entered);
+    atomicStore(flaky.held, true);
+    db.setMuteTime(id, 60);
+    assert(waitFor(() => atomicLoad(flaky.entered) > again));
+    atomicStore(step, 10);
+    writer.polling = true;
+    auto from = atomicLoad(ms);
+    assert(!writer.settle());
+    assert(atomicLoad(ms) - from < 200, "a poll waits a short while");
+    writer.polling = false;
+    from = atomicLoad(ms);
+    assert(!writer.settle());
+    assert(atomicLoad(ms) - from >= 1_000, "the next settle waits as long as ever: the poll gave nothing up");
     atomicStore(step, 0);
     atomicStore(flaky.held, false);
 }

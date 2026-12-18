@@ -21,18 +21,31 @@
  *
  * Messages are written straight into the output buffer, which the server takes over (one
  * allocation per batch of messages, not per message), and input is parsed in place.
+ *
+ * One read can bring thousands of messages (a crowd logging out on the peer), each of which may wait on the
+ * database. They are dealt with for `inputBudget` at a time, in order; the rest wait for the next turn of the loop
+ * (`QueuedInput`), so that the ticks, with their heartbeats and lease renewals, go on meanwhile. Heartbeats and
+ * quorum lease replies are dealt with as they arrive, ahead of the messages waiting: they only measure time and
+ * acknowledge, and what this side acknowledges is what it has dealt with, so the peer still sends the waiting ones
+ * again after a reconnect.
  */
 module dmangos.cluster.link;
 
-import core.time : Duration, MonoTime, usecs;
+import core.time : Duration, MonoTime, msecs, usecs;
 
 import dmangos.bytes : ByteReader, ByteWriter;
 import dmangos.cluster.linkkey : LinkSide, linkProof;
 import dmangos.cluster.protocol;
-import dmangos.net.server : BulkInput, NetSession;
+import dmangos.net.server : BulkInput, NetSession, QueuedInput;
 
 /// How many bytes of unacknowledged messages a node keeps for one peer before giving the oldest up.
 enum size_t retainLimit = 64 * 1024 * 1024;
+
+/// How long one turn of the loop deals with a link's messages before the rest wait for the next (`Link.workOffInput`).
+enum Duration inputBudget = 50.msecs;
+
+/// Messages kept to deal with later beyond which the server reads no more from the link for now.
+enum size_t heldLimit = 16 * 1024 * 1024;
 
 /**
  * Sequence numbers between this node and one peer node, kept across that peer's links, and the
@@ -185,7 +198,7 @@ interface LinkOwner
 }
 
 /// See the module documentation.
-final class Link : NetSession, BulkInput
+final class Link : NetSession, BulkInput, QueuedInput
 {
     enum State
     {
@@ -213,6 +226,8 @@ final class Link : NetSession, BulkInput
         PeerSequences sequences;
 
         ubyte[] inbox;          // received bytes not yet a whole frame
+        ubyte[] held;           // whole frames received on the open link, not yet dealt with (`workOffInput`)
+        size_t heldFrom;        // where the first of them starts
         ByteWriter outbox;
         bool closing;
         string closeReason_;
@@ -380,10 +395,20 @@ final class Link : NetSession, BulkInput
         const(ubyte)[] input = inbox;
         FrameHeader header;
         const(ubyte)[] payload;
+        const deadline = clock() + inputBudget;
         try
         {
-            while (!closing && takeFrame(input, header, payload))
-                handle(header, payload);
+            while (!closing)
+            {
+                const frame = input;
+                if (!takeFrame(input, header, payload))
+                    break;
+                // The handshake in order; once open, what came before waits, and so does all after the budget.
+                if (state_ != State.open || urgent(header) || (!inputQueued && clock() < deadline))
+                    handle(header, payload);
+                else
+                    held ~= frame[0 .. frame.length - input.length];
+            }
         }
         catch (Exception e)
             close("protocol error: " ~ e.msg);
@@ -396,6 +421,57 @@ final class Link : NetSession, BulkInput
                 inbox[i] = input[i];
         inbox.length = rest;
         () @trusted { inbox.assumeSafeAppend(); }();
+    }
+
+    // QueuedInput
+
+    /// Whether messages received wait to be dealt with.
+    @property bool inputQueued() const pure nothrow @nogc @safe
+    {
+        return heldFrom < held.length;
+    }
+
+    /// Whether so many wait that the server should read no more for now.
+    @property bool inputFull() const pure nothrow @nogc @safe
+    {
+        return held.length - heldFrom >= heldLimit;
+    }
+
+    /// Deals with the messages waiting, in order, for `inputBudget` (at least one).
+    void workOffInput()
+    {
+        const deadline = clock() + inputBudget;
+        const(ubyte)[] input = held[heldFrom .. $];
+        FrameHeader header;
+        const(ubyte)[] payload;
+        try
+        {
+            do
+            {
+                if (closing || !takeFrame(input, header, payload))
+                    break;
+                handle(header, payload);
+            }
+            while (input.length && clock() < deadline);
+        }
+        catch (Exception e)
+            close("protocol error: " ~ e.msg);
+        heldFrom = held.length - input.length;
+        if (closing || heldFrom == held.length)
+        {
+            held.length = 0;
+            heldFrom = 0;
+        }
+        else if (heldFrom >= held.length / 2) // keep the rest at the front of the same memory
+        {
+            foreach (i; heldFrom .. held.length)
+                held[i - heldFrom] = held[i];
+            held.length -= heldFrom;
+            heldFrom = 0;
+        }
+        else
+            return;
+        () @trusted { held.assumeSafeAppend(); }();
     }
 
     ubyte[] takeOutput()
@@ -414,6 +490,8 @@ final class Link : NetSession, BulkInput
         if (state_ == State.closed)
             return;
         state_ = State.closed;
+        held = null; // not acknowledged: the peer sends them again on the next link
+        heldFrom = 0;
         if (closeReason_.length == 0)
             closeReason_ = "connection lost";
         owner.closed(this);
@@ -423,6 +501,16 @@ private:
     void write(M)(auto ref const M message, ulong sequence)
     {
         putMessage(outbox, sequence, message);
+    }
+
+    /**
+     * Whether a frame on the open link is dealt with as it arrives, ahead of those waiting: a heartbeat or a quorum
+     * lease message (no sequence number, never resent), which only measure time and acknowledge.
+     */
+    static bool urgent(const ref FrameHeader header) pure nothrow @nogc @safe
+    {
+        return header.sequence == 0
+            && (header.type == MessageType.heartbeat || header.type == MessageType.quorumWorkerLease);
     }
 
     /// A heartbeat: no sequence number, never resent; it acknowledges what has been received.
@@ -767,6 +855,86 @@ unittest
     second[1].tick(now, LoadReport.init);
     pump(second[1], second[0]);
     assert(a.sequences.retainedCount == 0);
+}
+
+// A large batch is dealt with a share at a time, in order; heartbeats behind it are not kept waiting, and
+// what is acknowledged is what has been dealt with, so a link lost meanwhile brings the rest again.
+unittest
+{
+    import core.time : seconds;
+
+    static final class Owner : LinkOwner
+    {
+        PeerSequences sequences;
+        ulong[] got;
+        void delegate() slow; // each message takes this long to deal with
+
+        this() { sequences = new PeerSequences; }
+        RejectReason admit(Link, const ref Hello, out PeerSequences s) { s = sequences; return RejectReason.none; }
+        void opened(Link) {}
+        ulong messageTerm() { return 0; }
+        void received(Link, MessageType type, ulong, const(ubyte)[] payload)
+        {
+            if (type != MessageType.serviceCall)
+                return;
+            got ~= decode!ServiceCall(payload).sequence;
+            if (slow !is null)
+                slow();
+        }
+        void closed(Link) {}
+    }
+
+    auto now = MonoTime.currTime;
+    auto clock = () => now;
+    auto a = new Owner, b = new Owner;
+    auto sender = new Link(a, clock, Hello(protocolVersion, "test", 1, 11, "a:1", "", true, 0), false, "b:2",
+        1.seconds, 3.seconds);
+    auto busy = new Link(b, clock, Hello(protocolVersion, "test", 2, 22, "b:2", "", false, 0), true, "a:1",
+        1.seconds, 3.seconds);
+    foreach (_; 0 .. 3)
+    {
+        sender.receive(busy.takeOutput());
+        busy.receive(sender.takeOutput());
+    }
+    assert(sender.state == Link.State.open && busy.state == Link.State.open);
+    b.slow = () { now += 30.msecs; };
+
+    // A hundred messages that take 30 ms each, then a heartbeat, all in one read.
+    foreach (n; 1 .. 101)
+        sender.send(ServiceCall(1, 1, 1, n, null));
+    now += 2.seconds;
+    sender.tick(now, LoadReport.init);
+    assert(busy.confirmedAt == MonoTime.init);
+    busy.receive(sender.takeOutput());
+    assert(b.got.length == 2, "a share: 50 ms, the message under way finished");
+    assert(busy.inputQueued && !busy.inputFull);
+    assert(busy.confirmedAt != MonoTime.init, "the heartbeat behind them, echoing this side's, was dealt with at once");
+    busy.workOffInput();
+    assert(b.got.length == 4);
+
+    // Its own heartbeat acknowledges what it has dealt with, not what it keeps; the link breaks.
+    busy.tick(now + 1.seconds, LoadReport.init);
+    sender.receive(busy.takeOutput());
+    assert(a.sequences.retainedCount == 96);
+    busy.disconnected();
+    sender.disconnected();
+    assert(!busy.inputQueued);
+
+    // Linked again, the rest come in order, after the four already dealt with.
+    b.slow = null;
+    auto again = new Link(a, clock, Hello(protocolVersion, "test", 1, 11, "a:1", "", true, 0), false, "b:2",
+        1.seconds, 3.seconds);
+    auto back = new Link(b, clock, Hello(protocolVersion, "test", 2, 22, "b:2", "", false, 0), true, "a:1",
+        1.seconds, 3.seconds);
+    foreach (_; 0 .. 4)
+    {
+        again.receive(back.takeOutput());
+        back.receive(again.takeOutput());
+    }
+    import std.range : iota;
+    import std.array : array;
+
+    assert(b.got == iota(1UL, 101UL).array, "each once, in order");
 }
 
 // With a key, a link opens only between two nodes that both have it, and nobody is admitted before.

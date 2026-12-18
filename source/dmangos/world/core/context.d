@@ -22,7 +22,7 @@ import dmangos.cluster.services : ServiceHost, ServiceKind;
 import dmangos.world.core.worldenvironment : WorldEnvironment;
 import dmangos.world.core.idsource : IdSource;
 import dmangos.world.core.scriptworld : ScriptWorld;
-import dmangos.world.core.writebehind : Writer;
+import dmangos.world.core.writebehind : pollingWrites, Writer;
 import dmangos.clientversion : isTbc, isWotlk;
 import dmangos.protocol.packet : Packet;
 import dmangos.scripting.api : CreatureLoaded, Spawned;
@@ -2715,11 +2715,11 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
                 mapsPhase(elapsed);
         });
         timed(TickPhase.deaths, () => deathsPhase());
-        timed(TickPhase.world, () {
+        timed(TickPhase.world, () => pollingWrites(writer, () { // timers that come again: none waits on a backlog
             loans.updateCreatureLoans(now);
             remoteSpells.deliverReplicaSpells(now);
             worldPhase(now, elapsed);
-        });
+        }));
         // A slow tick says where its time went (net/server.d warns about it).
         if (MonoTime.currTime - started > 500.msecs)
         {
