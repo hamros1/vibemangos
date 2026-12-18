@@ -253,7 +253,7 @@ final class ClusterNode : LinkOwner
      */
     void delegate() onFencedOut;
 
-    private
+    package(dmangos.cluster) // (its tests, `dmangos.cluster.nodetests`, read them)
     {
         ClusterConfig config;
         MonoTime delegate() clock;
