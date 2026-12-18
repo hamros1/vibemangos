@@ -34,6 +34,8 @@ import dmangos.world.data.worlddata : CreateAction;
 import dmangos.clientversion : isTbc, isWotlk;
 import dmangos.world.character.groupstore : GroupStatements;
 import dmangos.world.character.instancestore : InstanceStatements;
+import dmangos.world.character.storerows;
+import dmangos.world.data.database : MailItem;
 import dmangos.world.data.database : QuestActorCheckpoint, checkpointedServices;
 
 /// Who a character belongs to.
@@ -375,13 +377,13 @@ final class CharacterStatements
         {
             c.quests ~= row.toStatus();
         }
-        foreach (row; characters.query!"SELECT spell, active, disabled FROM character_spell WHERE guid = ?"(guid))
-            c.spells ~= NewSpell(row.get!uint(0), row.get!bool(1), row.get!bool(2));
+        foreach (row; characters.select!(SpellRow, "FROM character_spell WHERE guid = ?")(guid))
+            c.spells ~= NewSpell(row.tupleof);
         c.actions = characters.queryAs!(CreateAction,
             "SELECT button, action, type FROM character_action WHERE guid = ? ORDER BY button")(guid);
         // Only whether a quest was handed in is used so far (area trigger requirements).
-        foreach (row; characters.query!"SELECT quest FROM character_queststatus WHERE guid = ? AND rewarded = 1"(guid))
-            c.rewardedQuests[row.get!uint(0)] = true;
+        foreach (row; characters.select!(QuestRow, "FROM character_queststatus WHERE guid = ? AND rewarded = 1")(guid))
+            c.rewardedQuests[row.quest] = true;
         const bind = characters.queryAs!(HomeBind,
             "SELECT map, zone, position_x, position_y, position_z FROM character_homebind WHERE guid = ?")(guid);
         if (bind.length)
@@ -389,11 +391,8 @@ final class CharacterStatements
             c.hasHomeBind = true;
             c.homeBind = bind[0];
         }
-        const tutorials = characters.query!("SELECT tut0, tut1, tut2, tut3, tut4, tut5, tut6, tut7 "
-            ~ "FROM character_tutorial WHERE account = ?")(c.account);
-        if (tutorials.length)
-            foreach (i; 0 .. tutorialFields)
-                c.tutorials[i] = tutorials[0].get!uint(i);
+        foreach (row; characters.select!(TutorialRow, "FROM character_tutorial WHERE account = ?")(c.account))
+            c.tutorials = row.tutorials;
         return nullable(c);
     }
 
@@ -1084,8 +1083,8 @@ final class CharacterStatements
     SocialRow[] loadSocial(uint player)
     {
         SocialRow[] rows;
-        foreach (row; characters.query!"SELECT friend, flags, note FROM character_social WHERE guid = ?"(player))
-            rows ~= SocialRow(row.get!uint(0), cast(ubyte) row.get!uint(1), row.get!string(2));
+        foreach (row; characters.select!(SocialDbRow, "FROM character_social WHERE guid = ?")(player))
+            rows ~= row.toRecord;
         return rows;
     }
 
@@ -1157,9 +1156,8 @@ final class CharacterStatements
     CooldownRecord[] loadCooldowns(uint player)
     {
         CooldownRecord[] found;
-        foreach (row; characters.query!("SELECT SpellId, SpellExpireTime, Category, CategoryExpireTime, ItemId "
-                ~ "FROM character_spell_cooldown WHERE guid = ?")(player))
-            found ~= CooldownRecord(row.get!uint(0), row.get!long(1), row.get!uint(2), row.get!long(3), row.get!uint(4));
+        foreach (row; characters.select!(CooldownRow, "FROM character_spell_cooldown WHERE guid = ?")(player))
+            found ~= row.toRecord;
         return found;
     }
 
@@ -1167,38 +1165,11 @@ final class CharacterStatements
     PetRecord[] loadPets(uint owner)
     {
         PetRecord[] found;
-        foreach (row; characters.query!("SELECT id, entry, owner, IFNULL(modelid, 0), CreatedBySpell, PetType, level, "
-                ~ "exp, Reactstate, loyaltypoints, loyalty, xpForNextLoyalty, trainpoint, IFNULL(name, ''), renamed, slot, "
-                ~ "curhealth, curmana, curhappiness, savetime, IFNULL(abdata, ''), IFNULL(teachspelldata, ''), "
-                ~ "resettalents_cost, resettalents_time FROM character_pet WHERE owner = ? ORDER BY id")(owner))
+        foreach (row; characters.select!(PetRow, "FROM character_pet WHERE owner = ? ORDER BY id")(owner))
         {
-            PetRecord p;
-            p.id = row.get!uint(0);
-            p.entry = row.get!uint(1);
-            p.owner = row.get!uint(2);
-            p.modelId = row.get!uint(3);
-            p.createdBySpell = row.get!uint(4);
-            p.type = cast(ubyte) row.get!uint(5);
-            p.level = row.get!uint(6);
-            p.exp = row.get!uint(7);
-            p.reactState = cast(ubyte) row.get!uint(8);
-            p.loyaltyPoints = row.get!int(9);
-            p.loyalty = row.get!uint(10);
-            p.xpForNextLoyalty = row.get!uint(11);
-            p.trainingPoints = row.get!int(12);
-            p.name = row.get!string(13);
-            p.renamed = row.get!uint(14) != 0;
-            p.slot = row.get!uint(15);
-            p.health = row.get!uint(16);
-            p.mana = row.get!uint(17);
-            p.happiness = row.get!uint(18);
-            p.saveTime = row.get!long(19);
-            p.actionBar = row.get!string(20);
-            p.teachSpells = row.get!string(21);
-            p.resetCost = row.get!uint(22);
-            p.resetTime = row.get!long(23);
-            foreach (s; characters.query!"SELECT spell, active FROM pet_spell WHERE guid = ? ORDER BY spell"(p.id))
-                p.spells ~= PetSpellRecord(s.get!uint(0), cast(ubyte) s.get!uint(1));
+            auto p = row.toRecord;
+            foreach (spell; characters.select!(PetSpellRow, "FROM pet_spell WHERE guid = ? ORDER BY spell")(p.id))
+                p.spells ~= PetSpellRecord(spell.spell, cast(ubyte) spell.active);
             found ~= p;
         }
         return found;
@@ -1257,12 +1228,8 @@ final class CharacterStatements
     AuraRecord[] loadAuras(uint player)
     {
         AuraRecord[] found;
-        foreach (row; characters.query!("SELECT caster_guid, spell, stackcount, basepoints0, basepoints1, basepoints2, "
-                ~ "periodictime0, periodictime1, periodictime2, maxduration, remaintime, effIndexMask, remaincharges "
-                ~ "FROM character_aura WHERE guid = ?")(player))
-            found ~= AuraRecord(row.get!ulong(0), row.get!uint(1), row.get!uint(2), [row.get!int(3), row.get!int(4),
-                row.get!int(5)], [row.get!int(6), row.get!int(7), row.get!int(8)], row.get!int(9), row.get!int(10),
-                row.get!uint(11), row.get!uint(12));
+        foreach (row; characters.select!(AuraRow, "FROM character_aura WHERE guid = ?")(player))
+            found ~= row.toRecord;
         return found;
     }
 
@@ -1281,8 +1248,8 @@ final class CharacterStatements
     ReputationRecord[] loadReputation(uint player)
     {
         ReputationRecord[] found;
-        foreach (row; characters.query!"SELECT faction, standing, flags FROM character_reputation WHERE guid = ?"(player))
-            found ~= ReputationRecord(row.get!uint(0), row.get!int(1), row.get!uint(2));
+        foreach (row; characters.select!(ReputationRecord, "FROM character_reputation WHERE guid = ?")(player))
+            found ~= row;
         return found;
     }
 
@@ -1290,26 +1257,19 @@ final class CharacterStatements
     HonorRecord loadHonor(uint player)
     {
         HonorRecord found;
-        const columns = characters.query!("SELECT honor_highest_rank, honor_standing, stored_honor_rating, "
-            ~ "stored_dishonorable_kills, stored_honorable_kills"
-            ~ (isTbc ? ", honor_currency, arena_currency, known_titles, chosen_title" : ", 0, 0, 0, 0")
-            ~ " FROM characters WHERE guid = ?")(player);
+        const columns = characters.select!(HonorRow, "FROM characters WHERE guid = ?")(player);
         if (columns.length)
         {
-            const r = columns[0];
-            found.columns = HonorColumns(r.get!uint(0), r.get!uint(1), r.get!float(2), r.get!int(3), r.get!int(4),
-                r.get!uint(5), r.get!uint(6), r.get!ulong(7), r.get!uint(8));
+            found.columns = HonorColumns(columns[0].tupleof);
             static if (isWotlk)
-                foreach (more; characters.query!("SELECT known_titles_2, known_titles_3, bonus_battle_win_day FROM "
-                        ~ "characters WHERE guid = ?")(player))
+                foreach (more; characters.select!(WotlkHonorRow, "FROM characters WHERE guid = ?")(player))
                 {
-                    found.columns.moreTitles = [more.get!ulong(0), more.get!ulong(1)];
-                    found.columns.bonusWinDay = more.get!uint(2);
+                    found.columns.moreTitles = [more.titles2, more.titles3];
+                    found.columns.bonusWinDay = more.bonusWinDay;
                 }
         }
-        foreach (row; characters.query!"SELECT victim_type, victim, honor, date, type FROM character_honor_cp WHERE guid = ?"(player))
-            found.points ~= HonorPointRecord(cast(ubyte) row.get!uint(0), row.get!uint(1), row.get!float(2),
-                row.get!uint(3), cast(ubyte) row.get!uint(4));
+        foreach (row; characters.select!(HonorPointRow, "FROM character_honor_cp WHERE guid = ?")(player))
+            found.points ~= row.toRecord;
         return found;
     }
 
@@ -1317,16 +1277,15 @@ final class CharacterStatements
     BattlegroundData loadBattlegroundData(uint player)
     {
         BattlegroundData d;
-        foreach (row; characters.query!("SELECT instance_id, team, join_x, join_y, join_z, join_o, join_map "
-                ~ "FROM character_battleground_data WHERE guid = ?")(player))
+        foreach (row; characters.select!(BattleDataRow, "FROM character_battleground_data WHERE guid = ?")(player))
         {
-            d.instance = row.get!uint(0);
-            d.team = row.get!uint(1) == hordeTeamFaction ? 1 : 0;
-            d.joinX = row.get!float(2);
-            d.joinY = row.get!float(3);
-            d.joinZ = row.get!float(4);
-            d.joinO = row.get!float(5);
-            d.joinMap = row.get!uint(6);
+            d.instance = row.instance;
+            d.team = row.team == hordeTeamFaction ? 1 : 0;
+            d.joinX = row.joinX;
+            d.joinY = row.joinY;
+            d.joinZ = row.joinZ;
+            d.joinO = row.joinO;
+            d.joinMap = row.joinMap;
         }
         return d;
     }
@@ -1460,13 +1419,10 @@ final class CharacterStatements
     /// See `WorldDatabase.loadCorpse`.
     Nullable!CorpseRecord loadCorpse(uint player)
     {
-        const rows = characters.query!("SELECT player, position_x, position_y, position_z, orientation, map, time, "
-            ~ "corpse_type FROM corpse WHERE player = ? AND corpse_type > 0")(player);
+        const rows = characters.select!(CorpseRow, "FROM corpse WHERE player = ? AND corpse_type > 0")(player);
         if (rows.length == 0)
             return Nullable!CorpseRecord.init;
-        const r = rows[0];
-        return Nullable!CorpseRecord(CorpseRecord(r.get!uint(0), r.get!float(1), r.get!float(2), r.get!float(3),
-            r.get!float(4), r.get!uint(5), r.get!long(6), r.get!ubyte(7)));
+        return Nullable!CorpseRecord(rows[0].toRecord);
     }
 
     /// See `WorldDatabase.saveCreatureRespawn`.
@@ -2024,14 +1980,14 @@ final class CharacterStatements
         import std.conv : to;
 
         EquipmentSetRecord[] sets;
-        foreach (row; characters.query!("SELECT set_index, name, icon, items FROM dmangos_equipment_set "
-                ~ "WHERE player = ? ORDER BY set_index")(player))
+        foreach (row; characters.select!(EquipmentSetRow,
+                "FROM dmangos_equipment_set WHERE player = ? ORDER BY set_index")(player))
         {
             EquipmentSetRecord set;
-            set.index = row.get!uint(0);
-            set.name = row.get!string(1);
-            set.icon = row.get!string(2);
-            foreach (k, word; row.get!string(3).split)
+            set.index = row.index;
+            set.name = row.name;
+            set.icon = row.icon;
+            foreach (k, word; row.items.split)
                 if (k < set.items.length)
                     set.items[k] = word.to!ulong;
             sets ~= set;
@@ -2061,9 +2017,9 @@ final class CharacterStatements
     uint[6] loadGlyphs(uint player)
     {
         uint[6] glyphs;
-        foreach (row; characters.query!"SELECT slot, glyph FROM dmangos_character_glyph WHERE player = ?"(player))
-            if (row.get!uint(0) < glyphs.length)
-                glyphs[row.get!uint(0)] = row.get!uint(1);
+        foreach (row; characters.select!(GlyphRow, "FROM dmangos_character_glyph WHERE player = ?")(player))
+            if (row.slot < glyphs.length)
+                glyphs[row.slot] = row.glyph;
         return glyphs;
     }
 
@@ -2081,13 +2037,13 @@ final class CharacterStatements
     AchievementRecords loadAchievements(uint player)
     {
         AchievementRecords records;
-        foreach (row; characters.query!"SELECT achievement, date FROM dmangos_achievement WHERE player = ?"(player))
-            records.earned[row.get!uint(0)] = row.get!uint(1);
-        foreach (row; characters.query!("SELECT criteria, counter, date FROM dmangos_achievement_progress "
-            ~ "WHERE player = ?")(player))
+        foreach (row; characters.select!(AchievementRow, "FROM dmangos_achievement WHERE player = ?")(player))
+            records.earned[row.achievement] = row.date;
+        foreach (row; characters.select!(AchievementProgressRow, "FROM dmangos_achievement_progress WHERE player = ?")(
+                player))
         {
-            records.counters[row.get!uint(0)] = row.get!ulong(1);
-            records.moved[row.get!uint(0)] = row.get!uint(2);
+            records.counters[row.criteria] = row.counter;
+            records.moved[row.criteria] = row.date;
         }
         return records;
     }
@@ -2109,11 +2065,10 @@ final class CharacterStatements
     /// 3.3.5a: what item `item` was bought for, if it is refundable (`ItemRefundRecord.init` if not).
     ItemRefundRecord loadItemRefund(uint item)
     {
-        const rows = characters.query!("SELECT player, money, extended_cost, played FROM dmangos_item_refund "
-            ~ "WHERE item = ?")(item);
+        const rows = characters.select!(ItemRefundRow, "FROM dmangos_item_refund WHERE item = ?")(item);
         if (rows.length == 0)
             return ItemRefundRecord.init;
-        return ItemRefundRecord(rows[0].get!uint(0), rows[0].get!uint(1), rows[0].get!uint(2), rows[0].get!uint(3));
+        return ItemRefundRecord(rows[0].tupleof);
     }
 
     /// ditto, bought by `player`
@@ -2264,12 +2219,8 @@ final class CharacterStatements
     AuraRecord[] loadPetAuras(uint pet)
     {
         AuraRecord[] found;
-        foreach (row; characters.query!("SELECT caster_guid, spell, stackcount, basepoints0, basepoints1, basepoints2, "
-                ~ "periodictime0, periodictime1, periodictime2, maxduration, remaintime, effIndexMask, remaincharges "
-                ~ "FROM pet_aura WHERE guid = ?")(pet))
-            found ~= AuraRecord(row.get!ulong(0), row.get!uint(1), row.get!uint(2), [row.get!int(3), row.get!int(4),
-                row.get!int(5)], [row.get!int(6), row.get!int(7), row.get!int(8)], row.get!int(9), row.get!int(10),
-                row.get!uint(11), row.get!uint(12));
+        foreach (row; characters.select!(AuraRow, "FROM pet_aura WHERE guid = ?")(pet))
+            found ~= row.toRecord;
         return found;
     }
 
@@ -3107,25 +3058,18 @@ final class CharacterStatements
         });
     }
 
-    private enum mailColumns = "SELECT m.id, m.messageType, m.stationery, m.mailTemplateId, m.sender, m.receiver, "
-        ~ "IFNULL(m.subject, ''), m.itemTextId, m.expire_time, m.deliver_time, m.money, m.cod, m.checked, "
-        ~ "IFNULL(mi.item_guid, 0), IFNULL(mi.item_template, 0) FROM mail m LEFT JOIN mail_items mi ON mi.mail_id = m.id ";
+    private enum mailRows = "FROM mail m LEFT JOIN mail_items mi ON mi.mail_id = m.id ";
 
-    /// The letters of `rows` (`mailColumns`, a letter's rows together: one per item, one if it has none).
-    private static MailRecord[] lettersOf(R)(R rows)
+    /// The letters of `rows` (`MailRow`s, a letter's rows together: one per item, one if it has none).
+    private static MailRecord[] lettersOf(const(MailRow)[] rows)
     {
-        import dmangos.world.data.database : MailItem;
-
         MailRecord[] found;
-        foreach (row; rows)
+        foreach (ref row; rows)
         {
-            const id = row.get!uint(0), itemGuid = row.get!uint(13);
-            if (found.length == 0 || found[$ - 1].id != id)
-                found ~= MailRecord(id, cast(ubyte) row.get!uint(1), cast(ubyte) row.get!int(2), row.get!uint(3),
-                    row.get!uint(4), row.get!uint(5), row.get!string(6), row.get!uint(7), row.get!long(8),
-                    row.get!long(9), row.get!uint(10), row.get!uint(11), row.get!uint(12));
-            if (itemGuid)
-                found[$ - 1].items ~= MailItem(itemGuid, row.get!uint(14));
+            if (found.length == 0 || found[$ - 1].id != row.id)
+                found ~= row.toRecord;
+            if (row.itemGuid)
+                found[$ - 1].items ~= MailItem(row.itemGuid, row.itemEntry);
         }
         return found;
     }
@@ -3133,13 +3077,14 @@ final class CharacterStatements
     /// See `WorldDatabase.loadMail`.
     MailRecord[] loadMail(uint receiver)
     {
-        return lettersOf(characters.query!(mailColumns ~ "WHERE m.receiver = ? ORDER BY m.id, mi.item_guid")(receiver));
+        return lettersOf(characters.select!(MailRow, mailRows ~ "WHERE m.receiver = ? ORDER BY m.id, mi.item_guid")(
+            receiver));
     }
 
     /// See `WorldDatabase.mailById`.
     Nullable!MailRecord mailById(uint id)
     {
-        auto letters = lettersOf(characters.query!(mailColumns ~ "WHERE m.id = ? ORDER BY mi.item_guid")(id));
+        auto letters = lettersOf(characters.select!(MailRow, mailRows ~ "WHERE m.id = ? ORDER BY mi.item_guid")(id));
         return letters.length ? Nullable!MailRecord(letters[0]) : Nullable!MailRecord.init;
     }
 
@@ -3169,8 +3114,8 @@ final class CharacterStatements
     /// See `WorldDatabase.expiredMail`.
     MailRecord[] expiredMail(long now)
     {
-        return lettersOf(characters.query!(mailColumns ~ "WHERE m.expire_time < ? ORDER BY m.expire_time, m.id, mi.item_guid")(
-            now));
+        return lettersOf(characters.select!(MailRow, mailRows
+            ~ "WHERE m.expire_time < ? ORDER BY m.expire_time, m.id, mi.item_guid")(now));
     }
 
     /// See `WorldDatabase.deleteLooseItem`.
@@ -3204,25 +3149,10 @@ final class CharacterStatements
     /// See `WorldDatabase.looseItem`.
     Nullable!ItemRecord looseItem(uint guid)
     {
-        const rows = characters.query!("SELECT itemEntry, creatorGuid, giftCreatorGuid, count, duration, charges, "
-            ~ "flags, enchantments, randomPropertyId, durability, itemTextId FROM item_instance WHERE guid = ?")(guid);
+        const rows = characters.select!(ItemInstanceRow, "FROM item_instance WHERE guid = ?")(guid);
         if (rows.length == 0)
             return Nullable!ItemRecord.init;
-        auto r = rows[0];
-        ItemRecord i;
-        i.guid = guid;
-        i.entry = r.get!uint(0);
-        i.creator = r.get!uint(1);
-        i.giftCreator = r.get!uint(2);
-        i.count = r.get!uint(3);
-        i.duration = r.get!uint(4);
-        i.charges = r.get!string(5);
-        i.flags = r.get!uint(6);
-        i.enchantments = r.get!string(7);
-        i.randomPropertyId = r.get!int(8);
-        i.durability = r.get!uint(9);
-        i.textId = r.get!uint(10);
-        return Nullable!ItemRecord(i);
+        return Nullable!ItemRecord(rows[0].toRecord(guid));
     }
 
     /// See `WorldDatabase.characterRaceAccount`.
@@ -3249,7 +3179,8 @@ final class CharacterStatements
         });
     }
 
-    private static string chargesText(const int[5] charges)
+    /// `item_instance.charges` of a new item. (Also the tests' fake's, `MemoryWorldDatabase`.)
+    package(dmangos.world) static string chargesText(const int[5] charges)
     {
         import std.conv : to;
 
@@ -3260,5 +3191,5 @@ final class CharacterStatements
     }
 
     /// `enchantments` of a new item: id, duration and charges for every slot, all zero.
-    private static immutable string emptyEnchantments = "0 ".replicate(maxEnchantmentSlot * 3);
+    package(dmangos.world) static immutable string emptyEnchantments = "0 ".replicate(maxEnchantmentSlot * 3);
 }

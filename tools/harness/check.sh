@@ -77,6 +77,8 @@ stage "the documents name only files and modules that exist (tools/harness/doc-l
 python3 "$REPO/tools/harness/doc-lint.py" || { echo "FAIL: a document names a file or module that does not exist"; exit 1; }
 stage "the world schema version the server needs is the newest migration (tools/harness/schema-lint.py)"
 python3 "$REPO/tools/harness/schema-lint.py" || { echo "FAIL: the world schema version the server needs is not the newest migration"; exit 1; }
+stage "database columns read by number, against tools/harness/rows-uses.txt"
+python3 "$REPO/tools/harness/rows-lint.py" || { echo "FAIL: columns read by number grew (read a struct: select!, @Column)"; exit 1; }
 stage "the script API, against tools/harness/script-api.txt"
 with_build_lock python3 "$REPO/tools/harness/api-lint.py" || { echo "FAIL: the script API changed (docs/SCRIPTING.md, \"The API is frozen\")"; exit 1; }
 

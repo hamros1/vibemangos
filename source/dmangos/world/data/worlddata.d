@@ -9,7 +9,8 @@ import dmangos.frozen : StaticMap;
 import std.random : Random;
 
 import dmangos.log;
-import dmangos.mysql : Column, MySqlConnection, Row;
+import dmangos.mysql : Column, MySqlConnection, Row, selectList;
+import dmangos.world.data.worldrows;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.data.clientdata : ClientData, GameTables, maskOf, maxSkillStep, playableClassMask, playableRaceMask;
 import dmangos.world.creatures.eventai : EventAiData;
@@ -400,25 +401,12 @@ enum gameTeleQuery = "SELECT x, y, z, orientation, map, name FROM teleport_locat
 package enum creatureSpawnQuery = "SELECT id, def_id, map, x, y, z, orientation, "
     ~ "respawn_min_seconds, wander_distance, movement_type, respawn_max_seconds, " ~ (isTbc ? "spawn_mask" : "1")
     ~ " FROM creature_spawn";
-package enum gameObjectSpawnQuery = "SELECT id, def_id, map, x, y, z, orientation, "
-    ~ "rotation_0, rotation_1, rotation_2, rotation_3, respawn_min_seconds, " ~ (isTbc ? "spawn_mask" : "1")
-    ~ " FROM gameobject_spawn";
+/// The columns of a `gameobject_spawn` row, as `gameObjectSpawnFromRow` reads them (`GameObjectSpawnRow`).
+package enum gameObjectSpawnQuery = "SELECT " ~ selectList!GameObjectSpawnRow ~ " FROM gameobject_spawn";
 
 package GameObjectSpawn gameObjectSpawnFromRow(const ref Row row)
 {
-    GameObjectSpawn spawn;
-    spawn.guid = row.get!uint(0);
-    spawn.entry = row.get!uint(1);
-    spawn.map = row.get!uint(2);
-    spawn.x = row.get!float(3);
-    spawn.y = row.get!float(4);
-    spawn.z = row.get!float(5);
-    spawn.orientation = row.get!float(6);
-    foreach (i; 0 .. 4)
-        spawn.rotation[i] = row.get!float(7 + i);
-    spawn.respawnSeconds = row.get!int(11);
-    spawn.spawnMask = cast(ubyte) row.get!uint(12);
-    return spawn;
+    return row.read!GameObjectSpawnRow.toSpawn;
 }
 
 /// See the module documentation.
@@ -976,11 +964,8 @@ final class WorldData
         data.loadSkillDiscoveries(world);
         data.loadTransports(world, client); // after the game object templates
         data.loadSpellLists(world);
-        foreach (row; world.query!("SELECT id, npc_flags, unit_flags, faction, display_id, equipment_id, current_health, "
-                ~ "current_mana, spawn_flags, relay_id FROM creature_spawn_data_def")())
-            data.spawnDataTemplates[row.get!uint(0)] = SpawnDataTemplate(row.get!long(1), row.get!long(2),
-                row.get!uint(3), row.get!uint(4), row.get!int(5), row.get!uint(6), row.get!uint(7), row.get!uint(8),
-                row.get!uint(9));
+        foreach (row; world.select!(SpawnDataRow, "FROM creature_spawn_data_def")())
+            data.spawnDataTemplates[row.id] = row.toTemplate;
         foreach (row; world.query!"SELECT gameobject_spawn_id, state FROM gameobject_spawn_addon WHERE state >= 0"())
             data.gameObjectAddonStates[row.get!uint(0)] = row.get!uint(1);
         foreach (row; world.query!"SELECT creature_spawn_id, creature_spawn_data_def_id FROM creature_spawn_data"())
@@ -1149,13 +1134,8 @@ final class WorldData
     /// `creature_template_classlevelstats` (and 2.4.3's The Burning Crusade columns).
     private void loadCreatureClassStats(MySqlConnection world)
     {
-        foreach (row; world.query!("SELECT level, class, base_health_expansion_0, base_mana, base_damage_expansion_0, "
-            ~ "base_melee_attack_power, base_ranged_attack_power, base_armor, " ~ (isTbc
-            ? "base_health_expansion_1, base_damage_expansion_1, " : "0, 0, ") ~ (isWotlk
-            ? "base_health_expansion_2, base_damage_expansion_2" : "0, 0") ~ " FROM creature_class_level_stats")())
-            creatureClassStats[classStatsKey(row.get!uint(0), row.get!uint(1))] = CreatureClassStats(row.get!uint(2),
-                row.get!uint(3), row.get!float(4), row.get!float(5), row.get!float(6), row.get!float(7),
-                row.get!uint(8), row.get!float(9), row.get!uint(10), row.get!float(11));
+        foreach (row; world.select!(ClassStatsRow, "FROM creature_class_level_stats")())
+            creatureClassStats[classStatsKey(row.level, row.classId)] = row.toStats;
     }
 
     /**
@@ -1180,26 +1160,8 @@ final class WorldData
     /// `gameobject_def`: the game object templates.
     private void loadGameObjectTemplates(MySqlConnection world)
     {
-        foreach (row; world.query!("SELECT id, type, display_id, name, faction, flags, size, data_0, data_1, "
-            ~ "data_2, data_3, data_4, data_5, data_6, data_7, data_8, data_9, data_10, data_11, data_12, data_13, data_14, data_15, "
-            ~ "data_16, data_17, data_18, data_19, data_20, data_21, data_22, data_23, extra_flags, icon_name, "
-            ~ "cast_bar_caption FROM gameobject_def")())
-        {
-            GameObjectTemplate t;
-            t.entry = row.get!uint(0);
-            t.type = row.get!uint(1);
-            t.displayId = row.get!uint(2);
-            t.name = row.get!string(3);
-            t.faction = row.get!uint(4);
-            t.flags = row.get!uint(5);
-            t.size = row.get!float(6);
-            foreach (i; 0 .. 24)
-                t.data[i] = row.get!int(7 + i);
-            t.extraFlags = row.get!uint(31);
-            t.iconName = row.get!string(32);
-            t.castBarCaption = row.get!string(33);
-            gameObjectTemplates[t.entry] = t;
-        }
+        foreach (row; world.select!(GameObjectDefRow, "FROM gameobject_def")())
+            gameObjectTemplates[row.entry] = row.toTemplate;
     }
 
     /**
@@ -1279,16 +1241,9 @@ final class WorldData
     /// Battleground templates, battlemasters and the spawns' battleground events.
     private void loadBattlegroundRules(MySqlConnection world)
     {
-        foreach (row; world.query!("SELECT id, min_players_per_team, max_players_per_team, min_level, max_level, alliance_start_location, "
-                ~ "horde_start_location, start_max_distance, player_skin_reference_loot_id FROM battleground")())
-        {
-            const id = row.get!uint(0);
-            if (id == 0 || id > BattlegroundType.max)
-                continue;
-            battlegroundTemplates[cast(ubyte) id] = BattlegroundTemplate(cast(ubyte) id, row.get!uint(1), row.get!uint(2),
-                cast(ubyte) row.get!uint(3), cast(ubyte) row.get!uint(4), [row.get!uint(5), row.get!uint(6)],
-                row.get!float(7), row.get!uint(8));
-        }
+        foreach (row; world.select!(BattlegroundRow, "FROM battleground")())
+            if (row.id && row.id <= BattlegroundType.max)
+                battlegroundTemplates[cast(ubyte) row.id] = row.toTemplate;
         foreach (row; world.query!"SELECT creature_def_id, battleground_id FROM battlemaster"())
             if (row.get!uint(1) && row.get!uint(1) <= BattlegroundType.max) // battleground types that exist
                 battlemasters[row.get!uint(0)] = cast(BattlegroundType) row.get!uint(1);

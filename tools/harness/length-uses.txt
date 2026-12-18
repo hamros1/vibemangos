@@ -8,7 +8,7 @@ vmap/bih.d subdivide 149
 world/character/inventory.d (module) 2519
 world/character/inventory.d canStore 128
 world/character/loothandlers.d rewardCreatureExperience 132
-world/character/store.d (module) 3264
+world/character/store.d (module) 3195
 world/cluster/regionrecovery.d regionsChanged 122
 world/core/context.d (module) 3144
 world/core/context.d makeMap 139
