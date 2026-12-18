@@ -1671,7 +1671,7 @@ final class WorldPvpFollower
                 // its builder's side (its summoner), or else its faction's
                 auto builder = c.summon.summoner ? map.unit(c.summon.summoner) : typeof(map.unit(0)).init;
                 PvpTeam side;
-                if (builder.kind == UnitKind.player && builder.replica is null && builder.session !is null)
+                if (builder.kind == UnitKind.player && !builder.node && builder.session !is null)
                     side = sideOf(builder.session);
                 else if (const faction = env.clientData.factionTemplates.lookup(c.values.factionTemplate))
                     side = (faction.groupMask | faction.friendGroupMask) & hordeGroup ? PvpTeam.horde

@@ -253,7 +253,11 @@ entered again) hears `Restored` once, before any of its creatures or objects loa
 an interrupted fight by returning it to its starting state and opening the entrance. The Ring of
 Law and the Tomb of the Seven save their living opponents with `checkpointCreature()`. A death handler uses
 `checkpoint()` to flush the new wave state and remaining actors to the database on a cluster
-worker. The restore handler verifies the living opponents have all been saved and uses
+worker. Progress needs no such call: when a handler or a timer's step of a dungeon's script changed a saved enum,
+boolean or whole number (a fight's state, a wave's number, a mask of the slain), the engine asks for the checkpoint
+itself (`dmangos.scripting.state.progressOf`). `checkpoint()` is for a change progress does not show: who is there
+(`EntityRef`), or timers alone. A number a script counts down itself (a clock in milliseconds) is marked `@clock`,
+or every step of it would be a checkpoint. The restore handler verifies the living opponents have all been saved and uses
 `waitForPlayer()` to hold their timers for the party. The script rebuilds the encounter doors
 and the Ring of Law's announcer on arrival.
 The Dreadsteed ritual also registers spawned objects with `checkpointObject()` and selects its

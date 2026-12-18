@@ -1971,4 +1971,65 @@ unittest
     assert(checkpoints == [true], "nothing changed: nothing written");
     script.raise(CreatureDied(EntityRef(makeGuid(HighGuid.unit, 4417, 90003)), EntityRef.init, false));
     assert(checkpoints == [true]);
+
+    // Progress is a checkpoint of itself, from an event that asks for none and a script that does not either.
+    checkpoints = null;
+    script = InstanceScript.make(ScriptRuntime.of!(dmangos.content.deadmines)(), "instance_deadmines", 2, 36,
+        null, (string, bool checkpoint) { checkpoints ~= checkpoint; }, (MigrantKind, uint) => EntityRef.init,
+        (uint) => false);
+    script.raise(CreatureDied(guard, EntityRef.init, false));
+    assert(checkpoints == [true], "the script's progress was not checkpointed");
+}
+
+// (here, not beside `progressOf`: types of `dmangos.scripting` itself are the engine's, and no progress)
+unittest // progress: what a checkpoint is asked for, and what it is not
+{
+    import core.time : seconds;
+    import dmangos.scripting.api : EntityRef;
+    import dmangos.scripting.schedule : Schedule;
+    import dmangos.scripting.state : clock, progressOf, transient;
+
+    enum Fight : ubyte { notStarted, inProgress, done }
+    enum Step { wave }
+    static struct Rift { ubyte sent; @clock int nextMs; EntityRef keeper; }
+    static struct Copy
+    {
+        Fight[2] fights;
+        bool opened;
+        Rift[] rifts;
+        Schedule!Step steps;
+        EntityRef boss;
+        EntityRef[] guards;
+        float angle = 0;
+        @clock int leftMs;
+        @transient uint seen;
+    }
+    Copy c;
+    auto was = progressOf(c);
+    bool moved()
+    {
+        const now = progressOf(c);
+        scope (exit) was = now;
+        return now != was;
+    }
+    c.steps.after(Step.wave, 5.seconds);
+    c.boss = EntityRef(7);
+    c.guards ~= EntityRef(8);
+    c.angle = 2;
+    c.leftMs = 900;
+    c.seen = 3;
+    assert(!moved(), "who is there, a timer or a cache is no progress");
+    c.fights[1] = Fight.inProgress;
+    assert(moved());
+    c.fights[0] = Fight.inProgress;
+    c.fights[1] = Fight.notStarted;
+    assert(moved(), "which of two fights counts");
+    c.opened = true;
+    assert(moved());
+    c.rifts ~= Rift(0, 100);
+    assert(moved());
+    c.rifts[0].nextMs = 50;
+    assert(!moved());
+    ++c.rifts[0].sent;
+    assert(moved());
 }

@@ -28,6 +28,7 @@ import dmangos.world.spells.ids;
 import dmangos.mysql : MySqlConnection;
 import dmangos.world.character : Character;
 import dmangos.world.creatures.creature : Creature;
+import dmangos.world.combat.unit : UnitRef;
 import dmangos.world.data.database : OutdoorQuestUpdate, OutdoorScriptCheckpoint, OutdoorSummonRequest, OutdoorWorldState,
     QuestActorCheckpoint;
 import dmangos.grid : noCell;
@@ -309,14 +310,14 @@ struct ScriptThing
     import dmangos.world.creatures.creature : Creature;
     import dmangos.world.objects.gameobject : GameObject;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.cluster.replication : Replica;
     import dmangos.protocol.updatefields : TypeId;
 
     ulong guid;
     Position position;
     Creature creature;   /// if it is one
     GameObject go;       /// ditto
-    Replica mirror;      /// observed location, with authority on its own node
+    ushort node;         /// the node that simulates it, when another does (its location is as observed here)
+    TypeId seen;         /// ditto: what it is
 
     /// Whether there is one.
     @property bool exists() const pure nothrow @nogc @safe
@@ -327,12 +328,12 @@ struct ScriptThing
     /// Whether it is a creature or a game object .
     @property bool creatureOrGo() const
     {
-        return creature !is null || go !is null || (mirror !is null && mirror.fieldsOf.type != TypeId.player);
+        return creature !is null || go !is null || (node && seen != TypeId.player);
     }
 
     @property bool isCreature() const
     {
-        return creature !is null || (mirror !is null && mirror.fieldsOf.type == TypeId.unit);
+        return creature !is null || (node && seen == TypeId.unit);
     }
 }
 
@@ -544,7 +545,6 @@ final class DbScripts
     import dmangos.grid : noCell;
     import dmangos.world.core.map : GameObjectOnMap, Map;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.cluster.replication : Replica;
 
     import dmangos.world.creatures.dbscripts.outdoor : DbScriptOutdoor;
     import dmangos.world.creatures.dbscripts.handoff : DbScriptHandoff;
@@ -605,13 +605,13 @@ final class DbScripts
                 return;
             if (actor.creature !is null)
                 executeScriptCommand(type, step, region, source, target, conditionChecked: true);
-            else if (!message.forwarded && actor.mirror.owner && actor.mirror.owner != peer
-                && actor.mirror.owner != env.node && sendScriptCreatureStep !is null)
+            else if (!message.forwarded && actor.node && actor.node != peer
+                && actor.node != env.node && sendScriptCreatureStep !is null)
             {
                 ScriptCreatureStep next = message;
                 next.sequence = ids.nextGameplaySequence();
                 next.forwarded = true;
-                sendScriptCreatureStep(actor.mirror.owner, next);
+                sendScriptCreatureStep(actor.node, next);
             }
             return;
         }
@@ -782,8 +782,16 @@ final class DbScripts
         if (auto who = map.find(guid))
             return ScriptThing(guid, who.state.position);
         if (auto o = map.findObject(guid))
-            return ScriptThing(guid, o.position, cast(Creature) o, cast(GameObject) o, cast(Replica) o);
+            return ScriptThing(guid, o.position, cast(Creature) o, cast(GameObject) o, Map.nodeOf(o), o.fields.type);
         return ScriptThing.init;
+    }
+
+    /// Another node's creature, as observed here.
+    private static ScriptThing thing(UnitRef other)
+    {
+        import dmangos.protocol.updatefields : TypeId;
+
+        return ScriptThing(other.combatGuid, other.position, null, null, other.node, TypeId.unit);
     }
 
     private static ScriptThing thing(Creature c)
@@ -827,8 +835,8 @@ final class DbScripts
                         buddies ~= thing(creature);
                 if (observeOtherNodes)
                     foreach (mirror; map.creatureReplicasNear(at, 1000))
-                        if (counterOf(mirror.guid) == spawn && (mirror.fields[UNIT_FIELD_HEALTH] != 0) != deadOk)
-                            buddies ~= ScriptThing(mirror.guid, mirror.position, null, null, mirror);
+                        if (counterOf(mirror.combatGuid) == spawn && mirror.alive != deadOk)
+                            buddies ~= thing(mirror);
             }
             else
                 foreach (o; map.objectsNear(at, 1000))
@@ -872,9 +880,8 @@ final class DbScripts
                 }
                 if (observeOtherNodes)
                     foreach (mirror; map.creatureReplicasNear(at, range))
-                        if (mirror.fields[OBJECT_FIELD_ENTRY] == step.buddyEntry
-                            && (mirror.fields[UNIT_FIELD_HEALTH] != 0) != deadOk)
-                            consider(ScriptThing(mirror.guid, mirror.position, null, null, mirror));
+                        if (mirror.entry == step.buddyEntry && mirror.alive != deadOk)
+                            consider(thing(mirror));
             }
             else
                 foreach (o; map.objectsNear(at, range))
@@ -1016,9 +1023,9 @@ final class DbScripts
         ScriptThing source, ScriptThing target)
     {
         const actor = scriptActor(step, source, target);
-        if (!step.runsAtCreature || !actor.isCreature || actor.mirror is null)
+        if (!step.runsAtCreature || !actor.isCreature || !actor.node)
             return executeScriptCommand(type, step, map, source, target);
-        if (map.instanceId || sendScriptCreatureStep is null || !env.canWrite() || actor.mirror.owner == env.node)
+        if (map.instanceId || sendScriptCreatureStep is null || !env.canWrite() || actor.node == env.node)
             return false;
         if (step.conditionId)
         {
@@ -1028,7 +1035,7 @@ final class DbScripts
         }
         const message = ScriptCreatureStep(ids.nextGameplaySequence(), actor.guid, source.guid, target.guid,
             map.id, step.id, step.fingerprint, fleet.transportNow(), cast(ubyte) type);
-        sendScriptCreatureStep(actor.mirror.owner, message);
+        sendScriptCreatureStep(actor.node, message);
         return false;
     }
 
@@ -1043,7 +1050,7 @@ final class DbScripts
             return noCell;
         const spawn = spawnBook.creatureSpawnOf(counter);
         if (spawn is null || spawn.map != map.id || context.loans.creatureOnLoan(counter)
-            || cluster.regionOwnerAround(map.id, Position(spawn.x, spawn.y, spawn.z), 0) != source.mirror.owner)
+            || cluster.regionOwnerAround(map.id, Position(spawn.x, spawn.y, spawn.z), 0) != source.node)
             return noCell;
         return cellKeyAt(spawn.x, spawn.y);
     }
@@ -1071,8 +1078,7 @@ final class DbScripts
                     import dmangos.protocol.updatefields : OBJECT_FIELD_ENTRY, UNIT_FIELD_HEALTH;
 
                     foreach (mirror; map.creatureReplicasNear(at, step.datalong2))
-                        if (mirror.guid != searcher.guid && mirror.fields[OBJECT_FIELD_ENTRY] == step.datalong
-                            && mirror.fields[UNIT_FIELD_HEALTH])
+                        if (mirror.combatGuid != searcher.guid && mirror.entry == step.datalong && mirror.alive)
                             found = true;
                 }
             }

@@ -19,7 +19,7 @@ import std.traits : getUDAs, hasUDA, isInstanceOf, Parameters, Unqual;
 import dmangos.bytes : ByteReader, ByteWriter;
 import dmangos.scripting.api;
 import dmangos.scripting.schedule : Schedule;
-import dmangos.scripting.state : loadScript, saveScript;
+import dmangos.scripting.state : loadScript, progressOf, saveScript;
 import dmangos.scripting.tunables : declareTunables, describeTunables, isTunables, TunableField;
 import dmangos.scripting.abilities : Abilities, abilityTunables;
 import dmangos.scripting.phases : Phases;
@@ -365,6 +365,7 @@ struct ScriptType
     ulong function(const(void)* state) questActorPlayer; /// player of an active escort or follower
     void function(const(void)* state, ref ByteWriter w) save;
     bool function(void* state, ref ByteReader r) load;
+    ulong function(const(void)* state) progress;    /// a dungeon script's `progressOf`; null for the other kinds
     string[] function(const(void)* state) inspect; /// its fields, a line each (`.debug script`)
 }
 
@@ -597,6 +598,8 @@ ScriptType describe(S, ScriptKind kind)(string name)
         };
     }
     t.save = (const(void)* p, ref ByteWriter w) => saveScript(*cast(const(S)*) p, w);
+    static if (kind == ScriptKind.instance)
+        t.progress = (const(void)* p) => progressOf(*cast(const(S)*) p);
     t.load = (void* p, ref ByteReader r) => loadScript(*cast(S*) p, r);
     t.inspect = (const(void)* p) => inspectFields(*cast(const(S)*) p);
     static if (kind == ScriptKind.creature)
@@ -901,7 +904,8 @@ final class ScriptRuntime
         return false;
     }
 
-    /// Tells the script of `event`. Nothing if it does not handle it or the handle is stale.
+    /// Tells the script of `event`. Nothing if it does not handle it or the handle is stale. A dungeon's script whose
+    /// progress that changed (`progressOf`) is checkpointed, as if it had asked (`InstanceContext.checkpoint`).
     void raise(Ctx, E)(ScriptHandle h, ref Ctx context, const auto ref E event)
     {
         if (!h)
@@ -919,7 +923,13 @@ final class ScriptRuntime
                 auto state = pools[h.script - 1].at(h.slot, h.generation);
                 if (state is null)
                     return;
+                enum bool checkpoints = kind == ScriptKind.instance;
+                static if (checkpoints)
+                    const before = t.progress(state);
                 (cast(void function(void*, ref Ctx, const ref E)) t.handlers[index])(state, context, event);
+                static if (checkpoints)
+                    if (t.progress(state) != before)
+                        context.checkpoint();
             }
         }}
     }
@@ -938,7 +948,16 @@ final class ScriptRuntime
                 if (t.kind != kind || t.tick is null)
                     return;
                 if (auto state = pools[h.script - 1].at(h.slot, h.generation))
+                {
+                    static if (kind == ScriptKind.instance) // (as `raise`)
+                    {
+                        const before = t.progress(state);
+                        scope (success)
+                            if (t.progress(state) != before)
+                                context.checkpoint();
+                    }
                     t.tick(state, &context, ms);
+                }
             }
         }}
     }

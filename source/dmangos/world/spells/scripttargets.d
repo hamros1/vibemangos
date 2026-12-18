@@ -100,7 +100,6 @@ package ulong[] buildingsInArea(Map map, Position center, float reach, const Cli
 {
     import std.algorithm.sorting : sort;
     import std.math : isFinite;
-    import dmangos.world.cluster.replication : Replica;
     import dmangos.world.objects.buildings : buildingReaches;
 
     enum float largest = 60; // the half-width of the largest building's box (a keep's tower: 42 yards)
@@ -109,7 +108,7 @@ package ulong[] buildingsInArea(Map map, Position center, float reach, const Cli
         return null;
     foreach (object; map.objectsNear(center, reach + largest))
     {
-        if ((acrossNodes || (cast(Replica) object) is null)
+        if ((acrossNodes || !map.nodeOf(object))
             && buildingReaches(object.fields, object.position, client, center, reach))
             found ~= object;
     }
@@ -129,7 +128,6 @@ package(dmangos.world) MapObject nearestNamedGameObject(Map map, Position center
     const(SpellScriptObject)[] entries, bool acrossNodes, scope bool delegate(ulong) visible = null)
 {
     import std.math : isFinite;
-    import dmangos.world.cluster.replication : Replica;
     import dmangos.protocol.updatefields : OBJECT_FIELD_ENTRY, TypeId;
 
     MapObject nearest;
@@ -138,7 +136,7 @@ package(dmangos.world) MapObject nearestNamedGameObject(Map map, Position center
     float best = reach ^^ 2;
     foreach (object; map.objectsNear(center, reach))
     {
-        if (object.fields.type != TypeId.gameObject || (!acrossNodes && (cast(Replica) object) !is null)
+        if (object.fields.type != TypeId.gameObject || (!acrossNodes && map.nodeOf(object))
             || !namedGameObjectEntry(entries, effect, object.fields.get!OBJECT_FIELD_ENTRY)
             || (visible !is null && !visible(object.guid)))
             continue;
@@ -157,7 +155,6 @@ package ulong[] namedGameObjectsInArea(Map map, Position center, float reach, si
 {
     import std.algorithm.sorting : sort;
     import std.math : isFinite;
-    import dmangos.world.cluster.replication : Replica;
     import dmangos.protocol.updatefields : OBJECT_FIELD_ENTRY, TypeId;
 
     ulong[] targets;
@@ -165,7 +162,7 @@ package ulong[] namedGameObjectsInArea(Map map, Position center, float reach, si
         return targets;
     MapObject[] found;
     foreach (object; map.objectsNear(center, reach))
-        if (object.fields.type == TypeId.gameObject && (acrossNodes || (cast(Replica) object) is null)
+        if (object.fields.type == TypeId.gameObject && (acrossNodes || !map.nodeOf(object))
             && namedGameObjectEntry(entries, effect, object.fields.get!OBJECT_FIELD_ENTRY)
             && (visible is null || visible(object.guid))
             && distanceSquared(center, object.position) <= reach ^^ 2)
@@ -286,7 +283,7 @@ package(dmangos.world) uint namedCreatureEntry(UnitRef candidate)
 {
     import dmangos.protocol.updatefields : OBJECT_FIELD_ENTRY;
 
-    return candidate.replica is null ? candidate.creature.spawn.entry : candidate.replica.fields.get!OBJECT_FIELD_ENTRY;
+    return candidate.node ? candidate.entry : candidate.creature.spawn.entry;
 }
 
 /// Select across the caster's owned and observed creatures, sharing any target limit between them.
@@ -356,7 +353,6 @@ private void visitNamedCreatures(Map map, Position center, float reach, const(ui
     ulong exclude, bool acrossNodes, scope void delegate(UnitRef, float) visit)
 {
     import std.math : isFinite;
-    import dmangos.world.cluster.replication : Replica;
     import dmangos.protocol.updatefields : OBJECT_FIELD_ENTRY, TypeId;
 
     if (!entries.length || !isFinite(reach) || reach <= 0)
@@ -374,10 +370,8 @@ private void visitNamedCreatures(Map map, Position center, float reach, const(ui
         consider(map.unitOf(creature), creature.spawn.entry);
     if (acrossNodes)
         if (map !is null)
-            foreach (object; map.objectsNear(center, reach))
-                if (auto copy = cast(Replica) object)
-                    if (copy.fields.type == TypeId.unit)
-                        consider(UnitRef.observed(copy, map), copy.fields.get!OBJECT_FIELD_ENTRY);
+            foreach (other; map.creatureReplicasNear(center, reach))
+                consider(other, other.entry);
 }
 
 /// How far `creature`'s body reaches towards an area: its combat reach; nothing for a player's pet, guardian or totem.

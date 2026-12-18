@@ -242,11 +242,11 @@ final class Rituals
 
     package(dmangos.world) ulong currentRitualOwner()
     {
-        import dmangos.world.cluster.replication : Replica;
 
         if (auto go = me.map.gameObjectAt(me.spells.channel.target))
             return isRitualPortal(go.template_) ? go.owner : 0;
-        if (auto mirror = cast(Replica) me.map.findObject(me.spells.channel.target))
+        auto mirror = me.map.findObject(me.spells.channel.target);
+        if (me.map.nodeOf(mirror))
             if (mirror.fields.type == TypeId.gameObject
                 && isRitualPortal(mirror.fields.get!OBJECT_FIELD_ENTRY in env.worldData.gameObjectTemplates))
                 return mirror.fields.get!OBJECT_FIELD_CREATED_BY;
@@ -366,7 +366,6 @@ final class Rituals
 
     private void pruneRitualChannels(GameObject go)
     {
-        import dmangos.world.cluster.replication : Replica;
 
         size_t kept;
         foreach (guid; go.ritualUsers)
@@ -378,9 +377,9 @@ final class Rituals
                     if (member.map !is me.map || !member.rituals.channelsRitualAt(go.guid))
                         continue;
                 }
-                else if (auto mirror = cast(Replica) me.map.findObject(guid))
+                else if (auto mirror = me.map.observedUnit(guid))
                 {
-                    if (mirror.fields.type != TypeId.player || mirror.fields.get!UNIT_FIELD_CHANNEL_OBJECT != go.guid)
+                    if (!mirror.isPlayer || mirror.seenFields.get!UNIT_FIELD_CHANNEL_OBJECT != go.guid)
                         continue;
                 }
                 else

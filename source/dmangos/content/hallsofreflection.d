@@ -157,7 +157,6 @@ static if (isWotlk)
             if (!faction)
             {
                 faction = copy.horde(e.player) ? 2 : 1;
-                copy.checkpoint();
             }
             if (stage == Stage.waiting && !copy.alive(starter))
             {

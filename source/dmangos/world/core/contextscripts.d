@@ -60,7 +60,6 @@ mixin template ContextScripts()
     ActionResult signalCreature(Map map, EntityRef from, EntityRef to, uint id, int value)
     {
         import dmangos.scripting.api : ActionResult;
-        import dmangos.world.cluster.replication : Replica;
 
         if (map is null)
             return ActionResult.notHere;
@@ -69,8 +68,8 @@ mixin template ContextScripts()
             creature.ai.signalled(from, id, value);
             return ActionResult.ok;
         }
-        auto replica = cast(Replica) map.findObject(to.guid);
-        if (replica is null || cluster.signalElsewhere is null)
+        const node = map.nodeOf(to.guid);
+        if (!node || cluster.signalElsewhere is null)
             return objectScripts.signalObject(map, from, to, id, value);
         ScriptSignal m;
         m.to = to.guid;
@@ -81,7 +80,7 @@ mixin template ContextScripts()
         m.value = value;
         m.origin = nodeId;
         m.sequence = ++signalSequence;
-        cluster.signalElsewhere(replica.owner, m);
+        cluster.signalElsewhere(node, m);
         return ActionResult.ok;
     }
 
@@ -176,7 +175,6 @@ mixin template ContextScripts()
     void scriptSignalArrived(const ref ScriptSignal m)
     {
         import dmangos.scripting.api : EntityRef;
-        import dmangos.world.cluster.replication : Replica;
 
         if (!signalsSeen.require(m.origin, SignalsSeen.init).first(m.sequence))
             return;
@@ -185,12 +183,12 @@ mixin template ContextScripts()
             return;
         if (auto creature = map.creatureAt(m.to))
             return creature.ai.signalled(EntityRef(m.from), m.id, m.value);
-        if (auto replica = cast(Replica) map.findObject(m.to))
-            if (m.hops < 3 && cluster.signalElsewhere !is null && replica.owner != nodeId)
+        if (const node = map.nodeOf(m.to))
+            if (m.hops < 3 && cluster.signalElsewhere !is null && node != nodeId)
             {
                 ScriptSignal next = m;
                 ++next.hops;
-                cluster.signalElsewhere(replica.owner, next);
+                cluster.signalElsewhere(node, next);
             }
     }
 

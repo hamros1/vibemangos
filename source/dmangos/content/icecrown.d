@@ -288,7 +288,6 @@ static if (isWotlk)
                     copy.signal(trap, finishJets);
                 jetTraps = null;
                 updateTransporter(copy, spirePad, available: true);
-                copy.checkpoint();
                 return;
             }
             if (e.id == gunshipLaunch)

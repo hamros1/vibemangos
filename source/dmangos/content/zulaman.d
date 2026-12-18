@@ -419,7 +419,6 @@ struct ZulAmanCopy
         copy.worldState(3106, minutesLeft);
         steps.after(Step.minute, 60.seconds);
         setDoors(copy);
-        copy.checkpoint();
     }
 
     /// A minute of the run gone: at five left the Hex Lord's warning (by the bosses dead), at none the prisoners'
@@ -440,13 +439,11 @@ struct ZulAmanCopy
             foreach (i, one; hostages)
                 if (one && !rescued[i])
                     copy.despawn(one);
-            copy.checkpoint();
             return;
         }
         --minutesLeft;
         copy.worldState(3106, minutesLeft);
         steps.after(Step.minute, 60.seconds);
-        copy.checkpoint();
     }
 
     void on(ref InstanceContext copy, Step step)
@@ -656,7 +653,6 @@ struct ZulAmanCopy
                 if (one && i != Hostage.kraz && copy.alive(one))
                     copy.signal(one, toTerrace);
         setDoors(copy);
-        copy.checkpoint();
     }
 
     /// One of the four first bosses died: more time (Akil'zon's, Nalorakk's), its prisoner free in the run; the four

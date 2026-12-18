@@ -340,7 +340,6 @@ struct BlackwingLair
             // Older active saves omitted the actors needed to resume this stage.
             encounters[BwlEncounter.nefarian] = EncounterState.failed;
             cleanupNefarian(copy);
-            copy.checkpoint();
         }
     }
 

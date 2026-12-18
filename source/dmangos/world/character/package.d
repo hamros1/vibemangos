@@ -781,7 +781,7 @@ final class Character : OnlinePlayer, PlayerSelf, Looter, BattlegroundParticipan
 
             const landed = blow.melee.outcome != MeleeHitOutcome.miss && blow.melee.outcome != MeleeHitOutcome.dodge
                 && blow.melee.outcome != MeleeHitOutcome.parry;
-            const canRetaliate = attacker.replica is null || blow.retaliate !is null;
+            const canRetaliate = !attacker.node || blow.retaliate !is null;
             if (landed && canRetaliate)
                 auras.damageShields(attacker, blow.retaliate);
             if (blow.melee.outcome == MeleeHitOutcome.block && canRetaliate)

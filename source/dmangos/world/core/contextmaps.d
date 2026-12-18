@@ -314,15 +314,15 @@ mixin template ContextMaps()
     Npc npcFor(MapObject object)
     {
         import dmangos.world.creatures.creature : NpcStandIn;
-        import dmangos.world.cluster.replication : Replica;
         import dmangos.protocol.updatefields : OBJECT_FIELD_ENTRY, TypeId;
 
         if (auto creature = cast(Creature) object)
             return creature;
-        auto replica = cast(Replica) object;
-        if (replica is null || replica.fields.type != TypeId.unit)
+        auto other = Map.observedUnit(object, null);
+        if (!other.isCreature)
             return null;
-        const template_ = replica.fields[OBJECT_FIELD_ENTRY] in worldData.creatureTemplates;
+        auto replica = other.replica;
+        const template_ = other.entry in worldData.creatureTemplates;
         if (template_ is null)
             return null;
         if (auto standIn = replica.guid in standIns)

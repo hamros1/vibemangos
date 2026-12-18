@@ -268,7 +268,7 @@ mixin template PetBehaviour()
         }
         if (petCharging())
             return;
-        if (target.replica is null)
+        if (!target.node)
         {
             if (orderedOpener)
                 castOrderedOpener(target);
@@ -361,7 +361,7 @@ mixin template PetBehaviour()
         {
             if (petMobility(*info) == PetMobility.speed)
                 target = me.guid;
-            else if (enemy && enemy.alive && enemy.replica is null && isOrderedOpener(*info)
+            else if (enemy && enemy.alive && !enemy.node && isOrderedOpener(*info)
                 && !petDirectlyControlled())
                 return orderOpener(info, enemy);
         }

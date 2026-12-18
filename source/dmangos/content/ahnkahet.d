@@ -88,7 +88,6 @@ static if (isWotlk)
                         copy.signal(prince, unlockPrince);
                     }
                     refresh(copy);
-                    copy.checkpoint();
                     return;
                 }
         }

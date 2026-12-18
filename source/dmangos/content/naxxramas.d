@@ -356,7 +356,6 @@ struct Naxxramas
         {
             encounters[NaxxEncounter.sapphiron] = EncounterState.failed;
             meltIceBlocks(copy);
-            copy.checkpoint();
         }
     }
 
@@ -672,7 +671,6 @@ struct Naxxramas
                 horsemenReward(copy);
         }
         updateDoors(copy);
-        copy.checkpoint();
     }
 
     /// Their chest, once for the lockout (the core keeps it, opened or not, and makes no second), and the portal.
@@ -723,7 +721,6 @@ struct Naxxramas
         {
             encounters[NaxxEncounter.fourHorsemen] = EncounterState.done;
             horsemenRewardDue = true;
-            copy.checkpoint();
             return;
         }
         if (horsemenActive)
@@ -735,7 +732,6 @@ struct Naxxramas
                 return;
             }
             encounters[NaxxEncounter.fourHorsemen] = EncounterState.failed;
-            copy.checkpoint();
         }
         respawnHorsemen = horsemenKilled > 0;
     }

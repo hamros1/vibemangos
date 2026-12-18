@@ -282,19 +282,18 @@ package(dmangos.world):
     void initiateTradeAtReplica(ulong target)
     {
         import dmangos.world.session.inworld : ArrivalAction;
-        import dmangos.world.cluster.replication : Replica;
 
-        auto replica = cast(Replica) me.map.findObject(target);
-        if (replica is null || replica.fields.type != TypeId.player)
+        auto other = me.map.observedUnit(target);
+        if (!other.isPlayer)
             return sendTradeStatus(TradeStatus.noTarget);
-        if (!replica.fields.health)
+        if (!other.alive)
             return sendTradeStatus(TradeStatus.targetDead);
-        if (replica.fields.hasAnyFlag!UNIT_FIELD_FLAGS(UnitFlags.stunned))
+        if (other.seenFields.hasAnyFlag!UNIT_FIELD_FLAGS(UnitFlags.stunned))
             return sendTradeStatus(TradeStatus.targetStunned);
         if (env.clientData.teamForRace(me.state.race)
-            != env.clientData.teamForRace(replica.fields.getByte!UNIT_FIELD_BYTES_0(0)))
+            != env.clientData.teamForRace(other.seenFields.getByte!UNIT_FIELD_BYTES_0(0)))
             return sendTradeStatus(TradeStatus.wrongFaction);
-        const a = me.state.position, b = replica.position;
+        const a = me.state.position, b = other.position;
         if (a.distanceSq(b) > tradeDistance ^^ 2)
             return sendTradeStatus(TradeStatus.targetTooFar);
         ArrivalAction action;

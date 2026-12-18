@@ -123,7 +123,6 @@ static if (isWotlk)
                     if ((defeated & bit) && !(offered & bit))
                     {
                         offered |= cast(ubyte)bit;
-                        copy.checkpoint();
                         EntityRef[2] emitters;
                         if (copy.creaturesNear(shrines[i], altarBeam, 12, emitters[]))
                             copy.castSpell(emitters[0], beams[i]);

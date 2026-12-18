@@ -106,7 +106,7 @@ struct Stratholme
     Fight[3] ziggurats;           /// the Baroness, Nerub'enkan, Maleki
     Fight slaughter, blackGuards, baronFight, run;
     bool zigguratsSorted, squareOpen, barthilasRan, auriusDone, timmyCalled;
-    int runLeftMs;                /// the Baron's run: time left
+    @clock int runLeftMs;                /// the Baron's run: time left
     ubyte runYells, mindlessCount, postboxesUsed;
     Pack!12[3] acolytes;
     Pack!40 mindless;

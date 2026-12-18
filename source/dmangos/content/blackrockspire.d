@@ -338,7 +338,6 @@ struct BlackrockSpire
                 foreach (at; beastLocs)
                     if (const ambusher = brs.summon(blackhandElite, at, 0, e.from))
                         brs.checkpointCreature(ambusher);
-                brs.checkpoint();
             }
             if (e.id == Signals.beastAggro && !beastOut && beastRef)
             {
@@ -355,7 +354,6 @@ struct BlackrockSpire
                 flamewreath = Fight.inProgress;
                 flamewreathWave = 0;
                 steps.after(Step.flamewreathWave, 1.msecs);
-                brs.checkpoint();
             }
             break;
         case Signals.emberseerFree:
@@ -421,7 +419,6 @@ struct BlackrockSpire
                 setEmberseerRunes(brs, false);
                 if (emberseerRef && e.creature != emberseerRef)
                     brs.signal(emberseerRef, Emberseer.Signals.reset);
-                brs.checkpoint();
             }
             break;
         case solakar, rookeryGuardian, rookeryHatcher:
@@ -429,7 +426,6 @@ struct BlackrockSpire
             {
                 flamewreath = Fight.failed;
                 steps.cancel(Step.flamewreathWave);
-                brs.checkpoint();
             }
             break;
         case theBeast:
@@ -695,7 +691,6 @@ struct BlackrockSpire
                 brs.door(gythEntry, true);
             if (gythExit)
                 brs.door(gythExit, true);
-            brs.checkpoint();
             return;
         }
         if (stadiumWave < 7)

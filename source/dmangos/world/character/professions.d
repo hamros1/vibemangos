@@ -217,7 +217,6 @@ final class Professions
     /// The spell's focus near (see the module documentation), or `SPELL_FAILED_REQUIRES_SPELL_FOCUS`.
     package(dmangos.world) SpellCastResult checkSpellFocus(const(SpellInfo)* spell)
     {
-        import dmangos.world.cluster.replication : Replica;
 
         const focus = spell.casting.requiresSpellFocus;
         if (!focus || spell.isPassive)
@@ -229,9 +228,9 @@ final class Professions
             const(GameObjectTemplate)* template_;
             if (auto go = cast(GameObject) object)
                 template_ = go.template_;
-            else if (auto copy = cast(Replica) object)
-                if (copy.fields.type == TypeId.gameObject)
-                    template_ = copy.fields.get!OBJECT_FIELD_ENTRY in env.worldData.gameObjectTemplates;
+            else if (me.map.nodeOf(object))
+                if (object.fields.type == TypeId.gameObject)
+                    template_ = object.fields.get!OBJECT_FIELD_ENTRY in env.worldData.gameObjectTemplates;
             if (template_ is null)
                 continue;
             const p = object.position;

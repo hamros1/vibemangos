@@ -1873,10 +1873,6 @@ interface SpellPlayerHost
     /// What a skinner would find on `creature` (its `skinning_loot_id`) goes into `player`'s bags: a gas cloud's motes.
     @forward ActionResult hostHarvest(EntityRef player, EntityRef creature);
     bool hostDiscovers(EntityRef player, bool learn);
-    int hostCostOf(EntityRef player, uint spell);
-    int hostPeriodicLeft(EntityRef who, uint spell, EntityRef by);
-    ActionResult hostStrengthenTicks(EntityRef who, EntityRef by, uint family, ulong familyMask, int percent);
-    ActionResult hostShortenCooldown(EntityRef player, uint spell, uint ms);
     uint hostBlockValue(EntityRef player);
     uint hostBaseMana(EntityRef player);
     void hostReplenish(EntityRef player);

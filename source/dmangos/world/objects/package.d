@@ -577,6 +577,12 @@ struct UpdateValues
         set!UNIT_FIELD_MAXPOWER1(value);
     }
 
+    /// The object's entry (its template); 0 for a player.
+    @property uint entry() const
+    {
+        return get!OBJECT_FIELD_ENTRY;
+    }
+
     /// The unit's level.
     @property uint level() const
     {

@@ -1160,7 +1160,7 @@ mixin template WotlkClassRules()
             }
             const spell = env.worldData.spells.spell(empowered);
             if (spell !is null && gain > 0)
-                me.auras.add(makeAura(spell, me.state.guid, me.state.level,
+                auras.add(makeAura(spell, me.state.guid, me.state.level,
                     duration(*spell, env.clientData, me.state.level), Yes.positive, [gain, 0, 0]));
             return;
         }
@@ -1252,7 +1252,7 @@ mixin template WotlkClassRules()
         if (aura.spell.id != bloodPresence)
             return false;
         casts = hit.damage && other && other.combatGuid != me.state.guid
-            && (other.kind == UnitKind.player || other.fields.level > grayLevel(me.state.level));
+            && (other.kind == UnitKind.player || other.seenFields.level > grayLevel(me.state.level));
         if (casts)
             c = Procs.ProcCast(bloodHeal, me.state.guid, CustomValues.first(cast(int)(hit.damage * aura.amount[1] / 100)));
         return true;

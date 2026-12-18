@@ -133,7 +133,6 @@ static if (isWotlk)
             {
                 horde = copy.horde(e.player);
                 teamChosen = true;
-                copy.checkpoint();
             }
             updateDisplay(copy);
         }
@@ -551,7 +550,6 @@ static if (isWotlk)
             if (state == EncounterState.inProgress && !raiderFell)
             {
                 raiderFell = true;
-                copy.checkpoint();
             }
         }
 

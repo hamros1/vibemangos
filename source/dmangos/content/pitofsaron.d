@@ -56,7 +56,6 @@ static if (isWotlk)
             if (!team)
             {
                 team = copy.horde(e.player) ? 2 : 1;
-                copy.checkpoint();
             }
             if (team == 1 && !greeted)
             {

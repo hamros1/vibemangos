@@ -461,11 +461,11 @@ final class Procs
 
                 const runes = &me.state.runes;
                 if (!wotlkProcRule(aura.spell, flags, hit, rule, runes.leftMs[0] && runes.leftMs[1])
-                        || (other && !targetHealthAllows(aura.spell, other.fields.health, other.fields.maxHealth))
+                        || (other && !targetHealthAllows(aura.spell, other.seenFields.health, other.seenFields.maxHealth))
                         || !ownHealthAllows(aura.spell, me.state.values.health, me.state.values.maxHealth))
                     continue;
                 if (other && earthlivingPassives.canFind(aura.spell.id))
-                    rule.chance += eternalsChance(me.state.auras.list, other.fields.health, other.fields.maxHealth);
+                    rule.chance += eternalsChance(me.state.auras.list, other.seenFields.health, other.seenFields.maxHealth);
             }
             const event = rule.event;
             const auraFlags = rule.flags;
@@ -527,12 +527,12 @@ final class Procs
             {
                 auto custom = c.custom;
                 custom.by = c.by;
-                if (other.replica !is null && c.target == other.combatGuid && !me.map.unit(c.target))
+                if (other.node && c.target == other.combatGuid && !me.map.unit(c.target))
                 {
                     if (procTargetsCaster(*spell))
                         classRules.castCustom(spell, SpellTargets(TargetFlags.unit, me.state.guid), custom);
                     else
-                        spells.castProcAtReplica(spell, other.replica, custom);
+                        spells.castProcAtReplica(spell, other.combatGuid, other.node, custom);
                 }
                 else
                     classRules.castCustom(spell, SpellTargets(TargetFlags.unit, c.target ? c.target : me.state.guid), custom);

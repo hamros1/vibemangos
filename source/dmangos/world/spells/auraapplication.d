@@ -452,7 +452,6 @@ package(dmangos.world) void remoteManaLeechTick(MapWorld world, UnitRef victim, 
     import dmangos.world.character : Character;
     import dmangos.world.core.defines : Power;
     import dmangos.protocol.opcodes : Opcode;
-    import dmangos.world.cluster.replication : Replica;
     import dmangos.world.spells.damage : changeUnitPower, unitPower;
     import dmangos.protocol.updatefields : UNIT_FIELD_HEALTH;
 
@@ -467,8 +466,8 @@ package(dmangos.world) void remoteManaLeechTick(MapWorld world, UnitRef victim, 
     }
     else if (!world.remoteKillRecipient(aura.caster, victim.map).node)
         return;
-    if (auto copy = cast(Replica) victim.map.findObject(aura.caster))
-        if (!copy.fieldsOf.health)
+    if (auto object = victim.map.findObject(aura.caster))
+        if (Map.nodeOf(object) && !object.fields.health)
             return;
     uint available;
     const power = cast(Power) kind;
@@ -494,8 +493,7 @@ package(dmangos.world) void remoteManaLeechTick(MapWorld world, UnitRef victim, 
 package(dmangos.world) bool channelAuraActive(UnitRef victim, Aura aura, bool allowFinalTick = false)
 {
     import dmangos.world.objects : UpdateValues;
-    import dmangos.world.cluster.replication : Replica;
-    import dmangos.protocol.updatefields : TypeId, UNIT_FIELD_HEALTH;
+    import dmangos.protocol.updatefields : UNIT_FIELD_HEALTH;
     import dmangos.world.combat.unit : UnitKind;
 
     if (!aura.spell.isChannelled || aura.detachedChannel)
@@ -511,9 +509,8 @@ package(dmangos.world) bool channelAuraActive(UnitRef victim, Aura aura, bool al
     if (auto caster = victim.map.unit(aura.caster))
         return caster.alive && (caster.kind == UnitKind.player
             ? caster.session.spells.channel.targetOf(aura.spell) == victim.combatGuid : allowFinalTick && channelMatches(caster.fields));
-    if (auto copy = cast(Replica) victim.map.findObject(aura.caster))
-        return (copy.fieldsOf.type == TypeId.player || (allowFinalTick && copy.fieldsOf.type == TypeId.unit))
-            && copy.fieldsOf.health && channelMatches(&copy.fieldsOf());
+    if (auto copy = victim.map.observedUnit(aura.caster))
+        return (copy.isPlayer || allowFinalTick) && copy.health && channelMatches(copy.seenFields);
     return false;
 }
 

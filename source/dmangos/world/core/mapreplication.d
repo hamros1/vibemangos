@@ -333,4 +333,58 @@ mixin template MapReplication()
         auto replica = cast(Replica) at(slot).object;
         return replica.owner == owner ? replica : null;
     }
+
+    // What gameplay asks of another node's object, so it need not know the replica's class: which node simulates
+    // it, and a unit as a `UnitRef` whichever node it is on.
+
+    /// The node that simulates `object`: 0 if this node does (it is no replica).
+    static ushort nodeOf(const MapObject object)
+    {
+        auto replica = cast(const Replica) object;
+        return replica is null ? 0 : replica.owner;
+    }
+
+    /// ditto, of the object `guid` here; 0 also if it is not here.
+    ushort nodeOf(ulong guid)
+    {
+        return nodeOf(findObject(guid));
+    }
+
+    /// `object` as a unit, when it is another node's player or creature (`UnitRef.observed`); none otherwise.
+    UnitRef observedUnit(MapObject object)
+    {
+        return observedUnit(object, this);
+    }
+
+    /// ditto, for who has no map at hand: a unit on `map`.
+    static UnitRef observedUnit(MapObject object, Map map)
+    {
+        auto replica = cast(Replica) object;
+        return replica is null || (replica.fields.type != TypeId.player && replica.fields.type != TypeId.unit)
+            ? UnitRef.init : UnitRef.observed(replica, map);
+    }
+
+    /// ditto, of the object `guid` here.
+    UnitRef observedUnit(ulong guid)
+    {
+        return observedUnit(findObject(guid));
+    }
+
+    /// Other nodes' players and creatures within `range` yards of `center` (`observedUnit`).
+    UnitRef[] observedUnitsNear(Position center, float range)
+    {
+        UnitRef[] found;
+        foreach (object; objectsNear(center, range))
+            if (auto other = observedUnit(object))
+                found ~= other;
+        return found;
+    }
+
+    /// The unit `guid` here: this node's (`unit`), else another node's as it is seen here (`observedUnit`).
+    UnitRef anyUnit(ulong guid)
+    {
+        if (auto here = unit(guid))
+            return here;
+        return observedUnit(guid);
+    }
 }

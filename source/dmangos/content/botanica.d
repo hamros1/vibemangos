@@ -88,7 +88,6 @@ struct Botanica
                         sendToPost(copy, guard, entranceRoutes[group]);
                     foreach (steward; guards[0 .. copy.creaturesNear(at, 18_404, 150, guards[])])
                         sendToPost(copy, steward, entranceRoutes[group]);
-                    copy.checkpoint();
                 }
         }
     }

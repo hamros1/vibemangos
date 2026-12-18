@@ -11,7 +11,6 @@ import dmangos.world.character : Character, PlayerDirectory;
 import dmangos.world.cluster.hooks : ClusterHooks;
 import dmangos.protocol.updatefields : TypeId;
 import dmangos.world.spells.modifiers : SpellModOp;
-import dmangos.world.cluster.replication : Replica;
 import dmangos.world.combat.unit : heldTillDamaged, UnitKind, UnitRef;
 import dmangos.world.creatures.creature : Creature;
 import dmangos.world.objects.movement : Position;
@@ -298,12 +297,9 @@ final class SpellTargeting
             found = unitsInArea(me.map, center, r, kind == ImplicitTarget.enemiesInCone, coneDegrees, coneFrom, excluded,
                 &enemy);
             if (remoteEnemies)
-                foreach (object; me.map.objectsNear(center, r))
-                {
-                    auto replica = cast(Replica) object;
-                    if (object.guid != excluded && remoteEnemy(replica) && within(replica.position))
-                        found ~= replica.guid;
-                }
+                foreach (other; me.map.observedUnitsNear(center, r))
+                    if (other.combatGuid != excluded && remoteEnemy(other) && within(other.position))
+                        found ~= other.combatGuid;
             import dmangos.world.spells.scripttargets : mostAffected;
 
             return mostAffected(me.map, found, spell.casting.maxAffectedTargets, targets.unit, center);
@@ -408,16 +404,16 @@ final class SpellTargeting
             groups.sameGroup(me.state.guid, guid));
     }
 
-    package(dmangos.world) bool remoteEnemy(Replica target)
+    package(dmangos.world) bool remoteEnemy(UnitRef target)
     {
-        if (target is null || target.owner == env.node
-            || (target.fields.type != TypeId.player && target.fields.type != TypeId.unit))
+        if (!target.node || target.node == env.node)
             return false;
-        if (target.fields.type == TypeId.player && (players.onlinePlayer(target.guid) !is null || dueling.duelingWith(target.guid)))
+        const guid = target.combatGuid;
+        if (target.isPlayer && (players.onlinePlayer(guid) !is null || dueling.duelingWith(guid)))
             return false;
-        const other = target.unitRelations(env.clientData);
+        const other = target.replica.unitRelations(env.clientData);
         return other.alive && canAttack(melee.relatingNow(), other, env.clientData,
-            groups.sameGroup(me.state.guid, target.guid));
+            groups.sameGroup(me.state.guid, guid));
     }
 
     /// From `first`, jump to the most injured eligible player (or pet of one) within reach of the previous target.
@@ -468,16 +464,15 @@ final class SpellTargeting
                 consider(SpellJump(creature.guid, creature.position), most > left ? most - left : 0);
             }
             if (group !is null && cluster.sendPartyHeal !is null)
-                foreach (object; me.map.objectsNear(at, spellJumpRadius))
+                foreach (other; me.map.observedUnitsNear(at, spellJumpRadius))
                 {
-                    auto replica = cast(Replica) object;
-                    if (replica is null || replica.owner == env.node || replica.fields.type != TypeId.player)
+                    if (other.node == env.node || !other.isPlayer)
                         continue;
-                    const guid = replica.guid;
+                    const guid = other.combatGuid;
                     if (guid in taken || !group.isMember(guid) || players.onlinePlayer(guid) !is null || dueling.duelingWith(guid))
                         continue;
-                    if (!canAttack(caster, replica.playerRelations(env.clientData), env.clientData, sameGroup: true))
-                        consider(SpellJump(guid, replica.position, replica.owner), replica.missingHealth);
+                    if (!canAttack(caster, other.replica.unitRelations(env.clientData), env.clientData, sameGroup: true))
+                        consider(SpellJump(guid, other.position, other.node), other.replica.missingHealth);
                 }
             if (!next.target)
                 break;
@@ -534,12 +529,9 @@ final class SpellTargeting
             if (elsewhere)
             {
                 if (cluster.sendAreaDamage !is null)
-                    foreach (object; me.map.objectsNear(at, spellJumpRadius))
-                    {
-                        auto replica = cast(Replica) object;
-                        if (remoteEnemy(replica))
-                            consider(replica.guid, replica.position, replica.owner);
-                    }
+                    foreach (other; me.map.observedUnitsNear(at, spellJumpRadius))
+                        if (remoteEnemy(other))
+                            consider(other.combatGuid, other.position, other.node);
             }
             if (!next.target)
                 break;

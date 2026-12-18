@@ -64,6 +64,8 @@ stage "Update fields read raw by their constant, against tools/harness/fields-us
 python3 "$REPO/tools/harness/fields-lint.py" || { echo "FAIL: raw update-field uses changed (docs/ROADMAP.md, \"Names that say what they are\")"; exit 1; }
 stage "Bare true/false arguments, against tools/harness/bools-uses.txt"
 python3 "$REPO/tools/harness/bools-lint.py" || { echo "FAIL: bare bool arguments changed (docs/ROADMAP.md, readability step 4)"; exit 1; }
+stage "Gameplay handling other nodes' objects by their class, against tools/harness/replica-uses.txt"
+python3 "$REPO/tools/harness/replica-lint.py" || { echo "FAIL: uses of Replica in gameplay changed (docs/CLUSTER.md, \"Receiving\")"; exit 1; }
 stage "Inline imports (imported!), against tools/harness/imported-uses.txt"
 python3 "$REPO/tools/harness/imported-lint.py" || { echo "FAIL: inline imports changed (docs/ROADMAP.md, \"Names that say what they are\")"; exit 1; }
 stage "no server opcode sent outside dmangos.protocol; its writers against tools/harness/protocol-uses.txt"

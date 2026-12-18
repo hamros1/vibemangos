@@ -8,6 +8,7 @@ import dmangos.scripting.registry : ScriptRuntime;
 import dmangos.world.character : PlayerDirectory;
 import dmangos.world.cluster.hooks : ClusterHooks;
 import dmangos.world.creatures.creature : Creature;
+import dmangos.world.combat.unit : UnitRef;
 import dmangos.world.social.group : Groups;
 import dmangos.world.social.grouprelay : GroupRelay;
 import dmangos.world.core.idsource : IdSource;
@@ -20,7 +21,6 @@ import dmangos.world.objects.respawns : ObjectRespawns;
 import dmangos.world.objects.scriptrunner : ObjectScripts;
 import dmangos.world.character.player : PlayerState;
 import dmangos.world.spells.remotespells : RemoteSpells;
-import dmangos.world.cluster.replication : Replica;
 import dmangos.world.core.scriptworld : ScriptWorld;
 import dmangos.world.objects : UpdateValues;
 import dmangos.world.data.worlddata : SpawnDataTemplate;
@@ -38,7 +38,7 @@ interface MapNews
     void waypointScript(Map map, Creature creature, uint scriptId); /// `creature` reached a waypoint with a script.
     void questActorChanged(Map map, Creature creature, ulong player, bool immediate); /// what `player` sees of it changed.
     void checkpointCreatureFight(Map map, Creature creature); /// `creature`'s fight is worth a checkpoint.
-    void replicaNoticing(Inhabitant who, Replica replica); /// `replica` (another node's) came into `who`'s sight.
+    void replicaNoticing(Inhabitant who, UnitRef creature); /// `creature` (another node's) came into `who`'s sight.
     void startRelay(int id, Map map, ulong source, ulong target); /// start the relay script `id`.
 }
 

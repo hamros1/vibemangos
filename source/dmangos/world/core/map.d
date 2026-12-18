@@ -1812,13 +1812,13 @@ final class Map : MotionWorld
                     world.trapSprung(this, who, go);
             }
             else if (world !is null && isCreatureGuid(at(k).guid))
-                if (auto replica = cast(Replica) object)
+                if (auto other = observedUnit(object))
                 {
                     // Another node's creature, alive and not fighting: would it notice the player?
-                    const values = &replica.fields();
+                    const values = other.seenFields;
                     if (values.health > 0 && !(values.unitFlags & UnitFlags.inCombat)
-                        && distanceSquared(replica.position, atNow) < noticeDistance ^^ 2)
-                        world.replicaNoticing(who, replica);
+                        && distanceSquared(other.position, atNow) < noticeDistance ^^ 2)
+                        world.replicaNoticing(who, other);
                 }
         }
     }

@@ -104,7 +104,6 @@ final class SpellChecks
     import dmangos.world.objects.movement : MovementFlags, Position;
     import dmangos.world.character.player : DeathState;
     import dmangos.world.combat.relations : canAttack, isFriend;
-    import dmangos.world.cluster.replication : Replica;
     import dmangos.world.spells.casting;
     import dmangos.world.spells : SpellEffect, SpellInfo;
     import dmangos.protocol.updatefields;
@@ -288,16 +287,23 @@ package(dmangos.world):
     /**
      * Whether `spell` may be cast at `targets` (from the item `itemEntry`, 0: none): `SpellCastResult.ok`, else why not.
      * `starting`: the cast begins, so what only a beginning cast checks is checked too (a cast in progress, the
-     * cooldowns, the pet); the cast is checked again, without it, as it completes. `targetReplica`: the target, when
-     * another node simulates it.
+     * cooldowns, the pet); the cast is checked again, without it, as it completes. `remote`: the target, when
+     * another node simulates it (`Map.observedUnit`), else none.
      */
     package(dmangos.world) SpellCastResult checkCast(const(SpellInfo)* spell, const ref SpellTargets targets,
-        Flag!"triggered" triggered, uint itemEntry, Flag!"starting" starting, const(Replica) targetReplica = null,
+        Flag!"triggered" triggered, uint itemEntry, Flag!"starting" starting)
+    {
+        return checkCast(spell, targets, triggered, itemEntry, starting, UnitRef.init);
+    }
+
+    /// ditto
+    package(dmangos.world) SpellCastResult checkCast(const(SpellInfo)* spell, const ref SpellTargets targets,
+        Flag!"triggered" triggered, uint itemEntry, Flag!"starting" starting, UnitRef remote,
         Flag!"playerHandoff" playerHandoff = No.playerHandoff)
     {
         enum uint castableWhileSitting = 0x08000000; // SPELL_ATTR_CASTABLE_WHILE_SITTING
         const now = env.now();
-        const preflight = playerHandoff && targetReplica !is null;
+        const preflight = playerHandoff && remote;
         // A finishing move needs combo points on its target (Slice and Dice, cast on oneself: on anyone).
         if (!triggered && ComboPoints.usedBy(*spell)
                 && (spells.combo.points == 0 || (targets.unit && targets.unit != me.state.guid && targets.unit != spells.combo.target)))
@@ -352,7 +358,7 @@ package(dmangos.world):
                 return petResult;
         }
         // The target the effects need (a triggered spell's at any range: the range check is not for it).
-        const result = checkTarget(spell, targets, triggered, targetReplica, playerHandoff);
+        const result = checkTarget(spell, targets, triggered, remote, playerHandoff);
         if (result != SpellCastResult.ok)
             return result;
         if (!triggered && !preflight)
@@ -595,8 +601,8 @@ package(dmangos.world):
     }
 
     /// Whether the effects' implicit targets have what they need: an enemy, a friend, any unit, in range and sight.
-    SpellCastResult checkTarget(const(SpellInfo)* spell, const ref SpellTargets targets, bool triggered = false,
-        const(Replica) targetReplica = null, bool playerHandoff = false)
+    SpellCastResult checkTarget(const(SpellInfo)* spell, const ref SpellTargets targets, bool triggered,
+        UnitRef remote, bool playerHandoff)
     {
         bool needsEnemy, needsUnit;
         foreach (i; 0 .. 3)
@@ -677,16 +683,16 @@ package(dmangos.world):
             targetMoves = other.state.movement.flags;
             targetIsPlayer = true;
         }
-        else if (targetReplica !is null)
+        else if (remote)
         {
-            const fields = &targetReplica.fieldsOf();
+            const fields = remote.seenFields;
             if (!fields.health)
                 return playerHandoff ? SpellCastResult.targetsDead : SpellCastResult.badTargets;
             if (playerHandoff)
             {
-                const other = targetReplica.playerRelations(env.clientData);
+                const other = remote.replica.unitRelations(env.clientData);
                 if (needsEnemy && !canAttack(melee.relatingNow(), other, env.clientData,
-                    spells.groups.sameGroup(me.state.guid, targetReplica.guid)))
+                    spells.groups.sameGroup(me.state.guid, remote.combatGuid)))
                     return SpellCastResult.targetFriendly;
                 if (!needsEnemy && !isFriend(melee.relatingNow(), other, env.clientData,
                     spells.groups.sameGroup(me.state.guid, guid)))
@@ -694,7 +700,7 @@ package(dmangos.world):
             }
             else if (fields.get!PLAYER_DUEL_ARBITER)
                 return SpellCastResult.badTargets;
-            at = targetReplica.position;
+            at = remote.position;
             reach = fields.get!UNIT_FIELD_COMBATREACH;
         }
         else

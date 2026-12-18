@@ -485,12 +485,9 @@ private:
      */
     public bool actAtReplica(ulong target, ArrivalAction action)
     {
-        import dmangos.world.cluster.replication : Replica;
-
         if (!map.questSpawnVisible(state, target))
             return false;
-        auto replica = cast(Replica) map.findObject(target);
-        return replica !is null && actAtOwner(replica.owner, target, action);
+        return actAtOwner(map.nodeOf(target), target, action);
     }
 
     package(dmangos.world) bool actAtOwner(ushort owner, ulong target, ArrivalAction action)

@@ -47,7 +47,6 @@ import dmangos.world.spells.spellgroups : groupReplaces;
 import dmangos.world.combat.unit : UnitKind, UnitRef;
 import dmangos.clientversion : byVersion, ClientVersion, isTbc, isWotlk, since;
 import dmangos.world.character.runes : convertRunesByAura;
-import dmangos.world.cluster.replication : Replica;
 
 /// `SpellFamilyName`.
 enum SpellFamily : uint
@@ -1433,10 +1432,10 @@ final class ClassRules
                 }
             }
         foreach (c; casts)
-            if (remote.replica !is null && c.target == remote.combatGuid)
+            if (remote.node && c.target == remote.combatGuid)
             {
                 if (const trigger = env.worldData.spells.spell(c.spell))
-                    spells.castProcAtReplica(trigger, remote.replica, c.custom);
+                    spells.castProcAtReplica(trigger, remote.combatGuid, remote.node, c.custom);
             }
             else
                 castCustom(c.spell, c.target, c.custom);
@@ -1769,7 +1768,7 @@ final class ClassRules
     {
         static immutable uint[2][] improvedBlizzardChill = [[836, 12484], [988, 12485], [989, 12486]];
         if (target && target.alive)
-            pyroclasm(spell, target.combatGuid, target.replica); // Rain of Fire
+            pyroclasm(spell, target.combatGuid, target.node); // Rain of Fire
         if (!ofFamily(spell, SpellFamily.mage, 0x80) || !target || !target.alive)
             return;
         uint chill;
@@ -1779,17 +1778,16 @@ final class ClassRules
                     if (const ranked = rankSpell(improvedBlizzardChill, cast(uint) aura.misc(i)))
                         chill = ranked;
         if (chill)
-            castAreaTickTrigger(chill, target.combatGuid, target.replica);
+            castAreaTickTrigger(chill, target.combatGuid, target.node);
         arcaneConcentrationTick();
     }
 
-    private void castAreaTickTrigger(uint spellId, ulong target,
-        Replica replica)
+    private void castAreaTickTrigger(uint spellId, ulong target, ushort node)
     {
-        if (replica is null)
+        if (!node)
             castCustom(spellId, target);
         else if (const spell = env.worldData.spells.spell(spellId))
-            spells.castProcAtReplica(spell, replica, CustomValues.init);
+            spells.castProcAtReplica(spell, target, node, CustomValues.init);
     }
 
     /**
@@ -1911,8 +1909,7 @@ final class ClassRules
      * Fire's four, Hellfire's fifteen: their data's duration over their period), a Soul Fire's whole. Its data's proc
      * (a Dummy Trigger on damage over time) is this, not a cast of its own.
      */
-    private void pyroclasm(const(SpellInfo)* spell, ulong target,
-        Replica replica = null)
+    private void pyroclasm(const(SpellInfo)* spell, ulong target, ushort node = 0)
     {
         import dmangos.world.spells.casting : castTime, duration;
 
@@ -1938,7 +1935,7 @@ final class ClassRules
                     const script = cast(int) aura.misc(i);
                     const chance = (script == 2188 ? 13.0f : script == 2189 ? 26.0f : 0) / (ticks > 0 ? ticks : 1);
                     if (chance > 0 && uniform01(me.map.random) * 100 < chance)
-                        castAreaTickTrigger(stun, target, replica);
+                        castAreaTickTrigger(stun, target, node);
                 }
     }
 

@@ -90,7 +90,7 @@ struct ShatteredHalls
     @appended EncounterState execution, gauntlet;
     @appended bool sideKnown, hordeSide;
     @appended ExecutionEncounter stage;
-    @appended int countdownMs;   // till the next prisoner dies
+    @appended @clock int countdownMs;   // till the next prisoner dies
     @appended bool countHeld;    // the Executioner fights: the count waits
     @appended EntityRef[3] prisoners;
     @transient EntityRef chiefRef, scoutRef, porungRef;
@@ -225,7 +225,6 @@ struct ShatteredHalls
             break;
         }
         ++stage;
-        copy.checkpoint();
     }
 
     private void startGauntlet(ref InstanceContext copy)
@@ -402,7 +401,6 @@ struct ShatteredHalls
             execution = EncounterState.done;
             if (stage <= ExecutionEncounter.officer) // the officer lives: Imprisoned in the Citadel
                 copy.killCreditAll(hordeSide ? soldiers[4].horde : soldiers[4].alliance);
-            copy.checkpoint();
         }
         const i = index(e.creature.entry);
         if (i >= 0)
@@ -449,7 +447,6 @@ struct ShatteredHalls
             }
             copy.signal(nethekurse, resetConverts);
         }
-        copy.checkpoint();
     }
     void on(ref InstanceContext copy, const ref Restored e)
     {

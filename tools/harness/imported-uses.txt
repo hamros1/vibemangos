@@ -24,7 +24,7 @@ world/core/context.d 9
 world/core/map.d 3
 world/core/mapworld.d 1
 world/core/writebehind.d 4
-world/creatures/ai.d 44
+world/creatures/ai.d 43
 world/creatures/creature.d 6
 world/creatures/dbscripts.d 8
 world/creatures/motion.d 1
@@ -72,7 +72,7 @@ world/spells/damage.d 3
 world/spells/effects.d 1
 world/spells/fishing.d 2
 world/spells/persistentareas.d 1
-world/spells/remotespells.d 9
+world/spells/remotespells.d 8
 world/spells/scriptactions.d 1
 world/spells/spawning.d 1
 world/spells/spellhandlers.d 7

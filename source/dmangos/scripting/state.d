@@ -17,6 +17,9 @@ import dmangos.bytes : ByteReader, ByteWriter, isWireScalar;
 /// A field that is not saved (a cache, a value rebuilt on load).
 enum transient;
 
+/// A saved number the script counts down itself (a timer's milliseconds): its changes are no progress (`progressOf`).
+enum clock;
+
 /// Saved state added at the end of an existing script layout; older records use its default.
 enum appended;
 
@@ -28,6 +31,19 @@ struct AppendedSince
 
 /// The fingerprint of `S`'s saved layout.
 enum ulong layoutFingerprint(S) = fnv1a(layoutOf!S);
+
+/**
+ * A digest of a script's progress: its saved enums, booleans and whole numbers (a fight's state, the bosses slain, a
+ * wave's number), arrays and nested structs of them included. Who is there (`EntityRef`), the engine's own timers
+ * (`dmangos.scripting`'s types), fractions and `@clock` numbers are left out: they change all the time. A dungeon
+ * script whose progress a handler changed is checkpointed (`ScriptRuntime.raise`).
+ */
+ulong progressOf(S)(const ref S state)
+{
+    ulong hash = 0xcbf29ce484222325;
+    addProgress(hash, state);
+    return hash;
+}
 
 /// Writes `state`.
 void saveScript(S)(const ref S state, ref ByteWriter w)
@@ -150,6 +166,48 @@ ulong fnv1a(string text) pure nothrow @nogc @safe
         hash *= 0x100000001b3;
     }
     return hash;
+}
+
+/// Whether a `T` holds progress (`progressOf`).
+template hasProgress(T)
+{
+    import std.algorithm.searching : startsWith;
+    import std.traits : isFloatingPoint, moduleName;
+
+    static if (is(T == enum))
+        enum hasProgress = true;
+    else static if (isFloatingPoint!T || isSomeString!T)
+        enum hasProgress = false;
+    else static if (isWireScalar!T)
+        enum hasProgress = true;
+    else static if (is(T == struct))
+        enum hasProgress = !moduleName!T.startsWith("dmangos.scripting.");
+    else static if (isArray!T)
+        enum hasProgress = hasProgress!(typeof(T.init[0]));
+    else
+        enum hasProgress = false;
+}
+
+void addProgress(T)(ref ulong hash, const ref T value)
+{
+    static if (!hasProgress!T)
+    {
+    }
+    else static if (is(T == struct))
+    {
+        static foreach (i, field; T.tupleof)
+            static if (!hasUDA!(T.tupleof[i], transient) && !hasUDA!(T.tupleof[i], clock))
+                addProgress(hash, value.tupleof[i]);
+    }
+    else static if (isArray!T)
+    {
+        static if (!isStaticArray!T)
+            hash = (hash ^ value.length) * 0x100000001b3;
+        foreach (ref element; value)
+            addProgress(hash, element);
+    }
+    else
+        hash = (hash ^ cast(ulong) value) * 0x100000001b3;
 }
 
 void writeValue(T)(ref ByteWriter w, const ref T value)
