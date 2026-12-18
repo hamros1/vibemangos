@@ -72,6 +72,8 @@ private final class DungeonWalk
     uint[ulong] tried;        /// who was spoken to, how often (Brann at his console again)
     uint[ulong] used;         /// what was used, how often
     Spot[] speakers;          /// where those who have something to say stand (not loaded till one comes near)
+    Spot[] devices;           /// where objects with a script of their own stand (likewise)
+    bool[size_t] devicesSeen;  /// those of `devices` gone to
     bool[size_t] visited;     /// ... and which of them were gone to
     string barrier;           /// what stopped the last way
     GameObject barringDoor;
@@ -118,6 +120,9 @@ private final class DungeonWalk
                 if (const kind = s.entry in context.worldData.creatureTemplates)
                     if (kind.npcFlags & gossipFlag)
                         speakers ~= Spot(s.entry, Position(s.x, s.y, s.z));
+        foreach (ref s; context.worldData.gameObjectSpawns)
+            if (s.map == mapId && (s.entry in context.worldData.gameObjectScriptNames))
+                devices ~= Spot(s.entry, Position(s.x, s.y, s.z));
         scene.run(1.seconds);
     }
 
@@ -165,6 +170,7 @@ private final class DungeonWalk
         return still;
     }
 
+    enum float useRange = 10; /// how near an object one uses must be
     private bool[uint] given; /// given up, its finding noted
     private uint[uint] failed; /// how often no way led to it
 
@@ -245,11 +251,27 @@ private final class DungeonWalk
                     return true;
                 }
         }
+        foreach (k, ref spot; devices) // (their grids loaded, for the search below)
+            if (k !in devicesSeen)
+            {
+                devicesSeen[k] = true;
+                walkTo(spot.at);
+                if (Scene.distance(scene.hero.position, spot.at) <= useRange)
+                    break;
+            }
         foreach (o; scene.map.objectsNear(scene.hero.position, 100_000))
         {
             auto thing = cast(GameObject) o;
-            if (thing is null || used.get(thing.guid, 0) >= 3 || !usable(thing) || walkTo(thing.position) != Way.there)
+            if (thing is null || used.get(thing.guid, 0) >= 3 || !(usable(thing) || scriptedDoor(thing)))
                 continue;
+            // (one in the rock: the way ends a few yards short of it)
+            if (walkTo(thing.position) != Way.there)
+            {
+                if (Scene.distance(scene.hero.position, thing.position) > useRange)
+                    continue;
+                scene.placeHero(0, thing.position); // (up onto it, as a player would: the movement maps stop short)
+                scene.run(400.msecs);
+            }
             ++used[thing.guid]; // (some again: a harpoon launcher)
             tell(format!"uses %s %s"(thing.spawn.entry, thing.template_.name));
             scene.use(thing);
@@ -257,6 +279,14 @@ private final class DungeonWalk
             return true;
         }
         return false;
+    }
+
+    /// A closed door with a script of its own: one a player clicks (Ahn'kahet's Ancient Nerubian Devices).
+    private bool scriptedDoor(GameObject thing)
+    {
+        return thing.type == GameObjectType.door && thing.goState == goStateReady
+            && (thing.spawn.entry in scene.w.context.worldData.gameObjectScriptNames) !is null
+            && !(thing.values.objectFlags & (goFlagNoInteract | goFlagLocked));
     }
 
     private static bool usable(GameObject thing)
@@ -308,12 +338,21 @@ private final class DungeonWalk
                     return true;
                 }
                 scene.placeHero(0, at);
+                steps = null; // (a new start)
                 scene.run(2.seconds);
                 if ((creature = present(boss)) !is null && fight(creature))
                     scene.run(15.seconds);
                 if (!recorded(boss))
                     given[boss.encounter] = true;
                 return true;
+            }
+            // (a way now, after something done since: Ahn'kahet's devices bring Taldaram down)
+            if ((creature = present(boss)) !is null && fight(creature))
+            {
+                tell(nameOf(boss) ~ " fell");
+                scene.run(15.seconds);
+                if (recorded(boss))
+                    return true;
             }
             findings ~= format!"%s %s"(nameOf(boss), creature is null ? "is not where it stands" : "does not fall");
             tell(findings[$ - 1]);
@@ -374,7 +413,11 @@ private final class DungeonWalk
             if (now is null || !now.alive)
                 return true;
             if (Scene.distance(now.position, scene.hero.position) > 8)
-                scene.moveHero(0, now.position);
+            {
+                const below = groundUnder(now.position); // (under one that floats)
+                if (Scene.distance(below, scene.hero.position) > 8)
+                    scene.moveHero(0, below);
+            }
             if (second % 30 == 0)
             {
                 size_t foes;
@@ -390,7 +433,16 @@ private final class DungeonWalk
                     foes, idle));
             }
             auto target = scene.map.unitOf(now);
-            if (enemy(now))
+            if (!enemy(now)) // shielded: what it summoned, a player attacks (Jedoga's initiates)
+            {
+                foreach (c; scene.map.creaturesNear(now.position, 60))
+                    if (c.alive && c.summon.type != TempSpawnType.none && !c.ai.inCombat && enemy(c))
+                    {
+                        dealDamage(scene.heroUnit, scene.map.unitOf(c), c.values.health + 1, Blow.spell());
+                        break;
+                    }
+            }
+            else
             {
                 // A tenth every two seconds: each of its stages has its time.
                 const part = now.values.maxHealth / 20 + 1;
@@ -403,9 +455,13 @@ private final class DungeonWalk
         return false;
     }
 
+    private Vector3[] steps; // the last few places a step put the character, the latest last
+    private bool toCorner; // the next step straight to the way's next corner
+
     /// Walks to `goal` as the movement maps lead, what it meets fought.
     private Way walkTo(Position goal)
     {
+        goal = groundUnder(goal);
         barrier = null;
         barringDoor = null;
         enum float near = 6, stride = 8;
@@ -417,13 +473,40 @@ private final class DungeonWalk
             if (Scene.distance(here, goal) <= near)
                 return Way.there;
             auto way = scene.map.pathBetween(Vector3(here.x, here.y, here.z), Vector3(goal.x, goal.y, goal.z));
+            if (way.length == 0) // (the movement maps of tiles just come into use are added over the next ticks)
+            {
+                scene.run(1.seconds);
+                way = scene.map.pathBetween(Vector3(here.x, here.y, here.z), Vector3(goal.x, goal.y, goal.z));
+            }
             float length = 0;
             foreach (i; 1 .. way.length)
                 length += between(way[i - 1], way[i]);
             const ends = way.length ? between(way[$ - 1], Vector3(goal.x, goal.y, goal.z)) : float.max;
             if (way.length < 2 || length < 1 || (length < stride && ends > near))
             {
+                // A fight or a step may have left the character on a ledge the way does not reach: back to the
+                // latest step from which there is one.
+                bool back;
+                while (steps.length && !back)
+                {
+                    const at = steps[$ - 1];
+                    steps = steps[0 .. $ - 1];
+                    if (between(at, Vector3(here.x, here.y, here.z)) > 2
+                            && scene.map.pathBetween(at, Vector3(goal.x, goal.y, goal.z)).length >= 2)
+                    {
+                        scene.placeHero(0, Position(at.x, at.y, at.z, 0));
+                        back = true;
+                    }
+                }
+                if (back)
+                {
+                    toCorner = true; // (the stretch between two corners can lie over another floor)
+                    continue;
+                }
                 barrier = format!"no way on foot past %.0f %.0f %.0f"(here.x, here.y, here.z);
+                if (telling)
+                    tell(format!"  the way to %.0f %.0f %.0f: %s points, %.0f yards, ends %.0f yards short at %s"(goal.x,
+                        goal.y, goal.z, way.length, length, ends, way.length ? way[$ - 1] : Vector3.init));
                 return Way.none;
             }
             if (length + ends < best - 1)
@@ -436,7 +519,8 @@ private final class DungeonWalk
                 barrier = format!"the way turns back at %.0f %.0f %.0f"(here.x, here.y, here.z);
                 return Way.none;
             }
-            const next = along(way, stride);
+            const next = toCorner ? way[1] : along(way, stride);
+            toCorner = false;
             if (auto door = closedBetween(here, next))
             {
                 if (door.lockId == 0 && usable(door))
@@ -452,6 +536,7 @@ private final class DungeonWalk
                 }
             }
             scene.placeHero(0, Position(next.x, next.y, next.z, 0));
+            steps = (steps.length >= 6 ? steps[1 .. $] : steps) ~ next;
             scene.run(400.msecs);
             fightAround();
             if (scene.hero.data.map != mapId)
@@ -462,6 +547,20 @@ private final class DungeonWalk
         }
         barrier = "the way has no end";
         return Way.none;
+    }
+
+    /// Under one that floats (Jedoga over her altar): the floor up to 30 yards below `goal` a way reaches.
+    private Position groundUnder(Position goal)
+    {
+        const here = scene.hero.position;
+        foreach (drop; [0, 5, 10, 15, 20, 25, 30])
+        {
+            const at = Vector3(goal.x, goal.y, goal.z - drop);
+            const way = scene.map.pathBetween(Vector3(here.x, here.y, here.z), at);
+            if (way.length >= 2 && between(way[$ - 1], at) <= 6)
+                return Position(at.x, at.y, at.z, goal.orientation);
+        }
+        return goal;
     }
 
     private static float between(Vector3 a, Vector3 b)
