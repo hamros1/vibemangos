@@ -177,6 +177,9 @@ enum UnitFlag : uint
     uninteractible = 0x0200_0000,
 }
 
+/// NPC flags a script sets (`CreatureContext.npcFlags`): each version's own bits (2.4.3 moved the vendor's).
+enum NpcFlags : uint { gossip = 0x1, questGiver = 0x2, vendor = isTbc ? 0x80 : 0x4 }
+
 /// Plain factions (`FactionTemplate`): hostile to all players, the same but to each other's kind, friendly to all.
 enum Faction : uint { monster = 14, hostile = 16, friendly = 35 }
 

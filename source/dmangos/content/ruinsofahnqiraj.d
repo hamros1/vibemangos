@@ -11,7 +11,6 @@ import core.time : Duration;
 
 import dmangos.scripting;
 import dmangos.scripting.encounter : between, retry, where;
-import dmangos.world.creatures.npchandlers : NpcFlag;
 
 /// The copy's encounters (CMaNGOS's `TYPE_*`).
 enum Aq20Encounter : ubyte
@@ -693,7 +692,7 @@ struct GeneralAndorov
     }
     enum : uint { auraOfCommand = 25_516, bash = 25_515, strike = 22_591 }
     enum : uint { textIntro = 7883 }
-    enum : uint { npcFlagGossip = 1, npcFlagVendor = NpcFlag.vendor }
+    enum : uint { npcFlagGossip = NpcFlags.gossip, npcFlagVendor = NpcFlags.vendor }
 
     enum Step : ubyte { move, dialogue, despawn, command, bash, strike }
     Schedule!Step steps;

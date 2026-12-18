@@ -655,6 +655,10 @@ dmangos.scripting.api.MenuOption struct
 dmangos.scripting.api.MenuOption.action variable k
 dmangos.scripting.api.MenuOption.icon variable E7dmangos9scripting3api10GossipIcon
 dmangos.scripting.api.MenuOption.text variable Aya
+dmangos.scripting.api.NpcFlags enum
+dmangos.scripting.api.NpcFlags.gossip enum member = 1u
+dmangos.scripting.api.NpcFlags.questGiver enum member = 2u
+dmangos.scripting.api.NpcFlags.vendor enum member = 4u
 dmangos.scripting.api.NpcWindow enum
 dmangos.scripting.api.NpcWindow.bank enum member = 2
 dmangos.scripting.api.NpcWindow.mailbox enum member = 3
