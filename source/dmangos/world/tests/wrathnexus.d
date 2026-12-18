@@ -107,6 +107,9 @@ static if (isWotlk)
         party.hurtTo(boss, health);
         assert(party.runUntil(() => party.find(echoes[0]) && party.find(echoes[1]) && party.find(echoes[2]),
             4.seconds), "Telestra did not split into all three echoes");
+        // The echoes fight by their EventAI rows (the script only names them): the fire one's Scorch.
+        const fire = party.the(echoes[0]).guid;
+        assert(party.runUntil(() => party.cast_(47_723, fire) || party.cast_(56_938, fire), 4.seconds), party.seen());
         foreach (entry; echoes)
             party.kill(party.the(entry));
         assert(party.runUntil(() => !(boss.values.unitFlags & UnitFlags.immuneToPlayer), 4.seconds),

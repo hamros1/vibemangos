@@ -101,7 +101,7 @@ struct LazyPeon
 }
 
 /// Overlord Runthalak and High Overlord Saurfang: while a dragon's head hangs on Orgrimmar's gate, they speak of it.
-@creature("npc_overlord_runthalak", "npc_high_overlord_saurfang")
+@creature("npc_overlord_runthalak", "npc_high_overlord_saurfang") @keepsDatabaseAi
 struct OrgrimmarHeadGossip
 {
     enum uint runthalak = 14_392, headOfNefarian = 179_881, headOfOnyxia = 179_556, menuHead = 6024;

@@ -1496,6 +1496,7 @@ dmangos.scripting.registry.ScriptRuntime.destroy function FKS7dmangos9scripting8
 dmangos.scripting.registry.ScriptRuntime.handles template E:type
 dmangos.scripting.registry.ScriptRuntime.handles.handles function h:ScriptHandle
 dmangos.scripting.registry.ScriptRuntime.inspect function FS7dmangos9scripting8registry12ScriptHandleZAAya h:S7dmangos9scripting8registry12ScriptHandle
+dmangos.scripting.registry.ScriptRuntime.keepsDatabaseAiOf function xFAyaZb name:Aya
 dmangos.scripting.registry.ScriptRuntime.liveScripts function xFNdZm
 dmangos.scripting.registry.ScriptRuntime.load function FS7dmangos9scripting8registry12ScriptHandleKSQBr5bytes10ByteReaderZb h:S7dmangos9scripting8registry12ScriptHandle r:S7dmangos5bytes10ByteReader
 dmangos.scripting.registry.ScriptRuntime.nameOf function xFS7dmangos9scripting8registry12ScriptHandleZAya h:S7dmangos9scripting8registry12ScriptHandle
@@ -1526,6 +1527,7 @@ dmangos.scripting.registry.ScriptType.questActorPlayer variable PFPxvZm
 dmangos.scripting.registry.ScriptType.save variable PFPxvKS7dmangos5bytes10ByteWriterZv
 dmangos.scripting.registry.ScriptType.tick variable PFPvQciZv
 dmangos.scripting.registry.ScriptType.typeName variable Aya
+dmangos.scripting.registry.ScriptType.withDatabaseAi variable b
 dmangos.scripting.registry.TypedPool template S:type
 dmangos.scripting.registry.TypedPool.TypedPool class
 dmangos.scripting.registry.TypedPool.TypedPool.acquire function generation:t
@@ -1557,6 +1559,7 @@ dmangos.scripting.registry.instance.this constructor FNaNbNcNfAAyaXS7dmangos9scr
 dmangos.scripting.registry.item struct
 dmangos.scripting.registry.item.names variable AAya
 dmangos.scripting.registry.item.this constructor FNaNbNcNfAAyaXS7dmangos9scripting8registry4item names:AAya
+dmangos.scripting.registry.keepsDatabaseAi enum
 dmangos.scripting.registry.maxEvents variable m
 dmangos.scripting.registry.problemsOf template S:type kind:E7dmangos9scripting8registry10ScriptKind
 dmangos.scripting.registry.problemsOf.problemsOf function

@@ -119,14 +119,11 @@ static if (isWotlk)
         }
     }
 
-    @creature("npc_wrath_drak_tharon_crystal_handler")
+    /// A Crystal Handler fights by its EventAI rows (Flash of Darkness, as TrinityCore's and CMaNGOS's rows have it;
+    /// Wrath of Misery is Novos's own).
+    @creature("npc_wrath_drak_tharon_crystal_handler") @keepsDatabaseAi
     struct CrystalHandler
     {
-        enum Step : ubyte { misery }
-        Schedule!Step steps;
-        void on(ref CreatureContext me, const ref EnteredCombat e) { steps.every(Step.misery, 3.seconds, 8.seconds); }
-        void on(ref CreatureContext me, Step step) { me.castSpell(50_089); }
-        void on(ref CreatureContext me, const ref Reset e) { steps.clear(); }
     }
 
     @creature("npc_wrath_novos_the_summoner")

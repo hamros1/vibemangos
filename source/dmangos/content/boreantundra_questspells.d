@@ -85,7 +85,7 @@ static if (isWotlk)
         }
     }
 
-    @creature("npc_wrath_borean_shortened_magnataur")
+    @creature("npc_wrath_borean_shortened_magnataur") @keepsDatabaseAi
     struct ShortenedMagnataurDied
     {
         EntityRef hunter;
@@ -114,7 +114,7 @@ static if (isWotlk)
         }
     }
 
-    @creature("npc_wrath_borean_nerubar_victim")
+    @creature("npc_wrath_borean_nerubar_victim") @keepsDatabaseAi
     struct NerubarVictim
     {
         EntityRef rescuer;
@@ -161,7 +161,7 @@ static if (isWotlk)
         }
     }
 
-    @creature("npc_wrath_borean_freed_warsong_captive")
+    @creature("npc_wrath_borean_freed_warsong_captive") @keepsDatabaseAi
     struct FreedWarsongCaptive
     {
         EntityRef followed;

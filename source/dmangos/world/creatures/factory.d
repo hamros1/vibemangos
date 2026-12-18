@@ -107,18 +107,20 @@ final class CreatureFactory
             }
         creature.generator = selectMovement(creature, data.waypoints);
         creature.ai.setLore(lore);
-        // A script (`ScriptName`) runs it if one serves its name; else its EventAI, if it has one.
+        // A script (`ScriptName`) runs it if one serves its name; else its EventAI, if it has one. A script that keeps
+        // its database AI (`@keepsDatabaseAi`: a gossip or quest script) runs beside it.
         if (const name = spawn.entry in data.creatureScriptNames)
             creature.ai.setBehaviour(scripts, *name);
-        if (!creature.ai.scripted)
+        if (!creature.ai.scripted || scripts.keepsDatabaseAiOf(creature.ai.behaviourName))
             if (auto events = data.eventAi.eventsOf(spawn.entry, spawn.guid, difficulty != 0))
                 creature.ai.setScript(events, data.eventAi);
         return creature;
     }
 
     /**
-     * At start-up: the creatures that have both a script (`ScriptName`, one served) and EventAI rows
-     * (`creature_ai_scripts`, of their entry or a spawn's), whose EventAI never runs (`make`: the script does).
+     * At start-up: the creatures that have both a script (`ScriptName`, one served, not `@keepsDatabaseAi`) and
+     * EventAI rows (`creature_ai_scripts`, of their entry or a spawn's), whose EventAI never runs (`make`: the script
+     * does).
      * One line with their count; each entry at the verbose level.
      */
     void reportScriptedEventAi(scope const(CreatureSpawn)* delegate(uint guid) spawnOf)
@@ -133,7 +135,7 @@ final class CreatureFactory
         void check(uint entry)
         {
             if (const name = entry in data.creatureScriptNames)
-                if (scripts.serves(ScriptKind.creature, *name))
+                if (scripts.serves(ScriptKind.creature, *name) && !scripts.keepsDatabaseAiOf(*name))
                     both[entry] = true;
         }
         foreach (entry, _; data.eventAi.byCreature)

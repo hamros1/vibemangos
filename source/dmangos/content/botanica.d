@@ -102,7 +102,7 @@ struct Botanica
     }
 }
 
-@creature("npc_botanica_bloodwarder")
+@creature("npc_botanica_bloodwarder") @keepsDatabaseAi
 struct BotanicaBloodwarder
 {
     uint lastPoint;

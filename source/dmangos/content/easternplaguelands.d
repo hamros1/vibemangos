@@ -248,7 +248,7 @@ struct DarrowshireBattle
 }
 
 /// Several imported actors are friendly or neutral outside this reenactment. Their sides here are opposed.
-@creature("npc_darrowshire_combatant")
+@creature("npc_darrowshire_combatant") @keepsDatabaseAi
 struct DarrowshireCombatant
 {
     void on(ref CreatureContext me, const ref Spawned e)
@@ -281,7 +281,7 @@ struct DarrowshireCombatant
 }
 
 /// Joseph's ordinary gossip grants forgiveness. After a short wait he walks to Pamela and they reunite.
-@creature("npc_darrowshire_joseph")
+@creature("npc_darrowshire_joseph") @keepsDatabaseAi
 struct DarrowshireJoseph
 {
     enum Step : ubyte { leave, daughterHears, embraces, laugh, missed, home }
@@ -379,7 +379,7 @@ struct DarrowshireJoseph
 }
 
 /// Pamela turns to Joseph as he comes up to her.
-@creature("npc_darrowshire_pamela")
+@creature("npc_darrowshire_pamela") @keepsDatabaseAi
 struct DarrowshirePamela
 {
     void on(ref CreatureContext me, const ref Signal e)

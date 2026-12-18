@@ -464,7 +464,7 @@ static if (isWotlk)
     }
 
     /// The Hunter and the Prince: Illidan, as Arthas met him before the Frozen Throne; the player is Arthas.
-    @creature("npc_wrath_illidan_at_icecrown")
+    @creature("npc_wrath_illidan_at_icecrown") @keepsDatabaseAi
     struct IllidanAtIcecrown
     {
         private enum uint prince = 32_326, credit = 32_797, prepareToDie = 32_912;

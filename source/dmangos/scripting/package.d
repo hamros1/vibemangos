@@ -32,8 +32,8 @@ public import dmangos.scripting.pack : Pack;
 public import dmangos.scripting.speech : Speech, SpokenLine;
 public import dmangos.scripting.voices : VoiceRule;
 public import dmangos.scripting.walk : Walk;
-public import dmangos.scripting.registry : areaTrigger, creature, gameObject, instance, item, scriptedEvent, spell, spellIds,
-    tbcSpellIds, world, wrathSpellIds;
+public import dmangos.scripting.registry : areaTrigger, creature, gameObject, instance, item, keepsDatabaseAi,
+    scriptedEvent, spell, spellIds, tbcSpellIds, world, wrathSpellIds;
 public import dmangos.scripting.schedule : Schedule;
 public import dmangos.scripting.abilities : Abilities, Ability, Aim, enemiesBeyond, enemiesWithin, check, healthAbove,
     healthBelow, heroicOnly, noMeleeAttackers, normalOnly, span, targetLacks, UnitTest, When, Who;

@@ -280,7 +280,7 @@ struct DashelStonefist
 private enum uint headOfOnyxia = 179_558, headOfNefarian = 179_882;
 
 /// Major Mattingly: while Onyxia's head hangs in Stormwind, he talks of it.
-@creature("npc_major_mattingly")
+@creature("npc_major_mattingly") @keepsDatabaseAi
 struct MajorMattingly
 {
     enum uint menuHead = 5754;
@@ -295,7 +295,7 @@ struct MajorMattingly
 }
 
 /// Field Marshal Afrasiabi: while Nefarian's head hangs in Stormwind, he talks of it.
-@creature("npc_field_marshal_afrasiabi")
+@creature("npc_field_marshal_afrasiabi") @keepsDatabaseAi
 struct FieldMarshalAfrasiabi
 {
     enum uint menuHead = 6027;

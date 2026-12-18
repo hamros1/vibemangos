@@ -998,7 +998,7 @@ struct Grimstone
 }
 
 /// Doomrel: his challenge, offered while the Seven have not fought, begins their fight.
-@creature("boss_doomrel")
+@creature("boss_doomrel") @keepsDatabaseAi
 struct Doomrel
 {
     enum uint challenge = 1;
