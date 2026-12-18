@@ -2,7 +2,7 @@
 module dmangos.world.events.weatherservice;
 
 import core.time : Duration;
-import std.random : Random, unpredictableSeed;
+import std.random : Random;
 import dmangos.cluster.services : Call, Service, ServiceKind;
 import dmangos.world.core.context : WorldContext;
 import dmangos.world.cluster.servicecheckpoint : RealmServiceCheckpoint;
@@ -57,13 +57,14 @@ struct WeatherHost
     private ActiveZone[uint] active;
     private Random random;
 
-    this(WorldContext context, const(ubyte)[] state)
+    /// `seed` seeds its own generator (the world's gives it: a test's seed reaches it).
+    this(WorldContext context, const(ubyte)[] state, uint seed)
     {
         import dmangos.log : warning;
         import dmangos.plaindata : decode;
 
         this.context = context;
-        random = Random(unpredictableSeed);
+        random = Random(seed);
         durable = RealmServiceCheckpoint(context, ServiceKind.weather);
         ushort previous;
         Duration age;

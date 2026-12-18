@@ -50,6 +50,7 @@ struct Migration
  */
 immutable Migration[] characterMigrations = [
     Migration(1, "the server's own tables, as made at start-up before migrations", characterBaseline()),
+    Migration(2, "3.3.5a: a heroic dungeon copy's Titan Rune protocol (`dmangos.world.instances.titanrunes`)", titanRunes()),
 ];
 
 /// The login database's.
@@ -316,6 +317,16 @@ private string[] baselineRewards()
             ~ "result TINYINT UNSIGNED NOT NULL, recorded_at BIGINT NOT NULL, "
             ~ "PRIMARY KEY (token, loot, map_id, slot, player), KEY player_age (player, recorded_at)"),
     ];
+}
+
+// 3.3.5a: a row by dungeon copy, gone with it (`InstanceStatements.deleteInstance`); none on the others.
+private string[] titanRunes()
+{
+    static if (isWotlk)
+        return [table("dmangos_titan_rune", "instance INT UNSIGNED NOT NULL, level TINYINT UNSIGNED NOT NULL, "
+            ~ "health INT UNSIGNED NOT NULL, damage INT UNSIGNED NOT NULL, PRIMARY KEY (instance)")];
+    else
+        return null;
 }
 
 // What only 2.4.3 and 3.3.5a have.

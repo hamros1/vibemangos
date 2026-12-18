@@ -5,6 +5,10 @@ import dmangos.world.events.scourge : CampDefeated, InvasionState, invasionZones
 import dmangos.world.objects.movement : Position;
 import dmangos.world.data.worlddata : WorldData;
 
+/// A camp's Cultist Engineer (creature 16230) and the Summoner Shield (game object 181142) over it, which goes when
+/// a player disrupts the engineer (`CreatureHost.hostDisruptEngineer`) or the camp falls.
+enum uint cultistEngineer = 16_230, summonerShield = 181_142;
+
 struct InvasionSite
 {
     uint map, spawn;
@@ -57,7 +61,7 @@ final class InvasionLayout
     {
         switch (entry)
         {
-        case 16136,16172,16230,16143,16306,16336,16338,16298,16141,16299,14697,16379,16380:
+        case 16136,16172,cultistEngineer,16143,16306,16336,16338,16298,16141,16299,14697,16379,16380:
             const p = Position(spawn.x, spawn.y, spawn.z);
             const site = nearest(camps, spawn.map, p);
             return site is null || distance(p, site.position) > 125 * 125 || site.present(state);

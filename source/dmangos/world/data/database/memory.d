@@ -1415,10 +1415,8 @@ final class MemoryWorldDatabase : WorldDatabase, WriteLedger
     }
     InstanceRecords instanceRows;    /// what the instance methods keep
     InstanceRecords loadInstances() { return instanceRows; }
-    void saveInstance(uint id, uint map, long resetTime, ubyte difficulty)
-    {
-        instanceRows.instances ~= InstanceRecord(id, map, resetTime, null, difficulty);
-    }
+    void saveInstance(uint id, uint map, long resetTime, ubyte d) { instanceRows.instances ~= InstanceRecord(id, map, resetTime, null, d); }
+    void saveTitanRune(const TitanRuneRecord r) { instanceRows.titanRunes = instanceRows.titanRunes.filter!(o => o.instance != r.instance).array ~ r; }
     ubyte[uint] dungeonDifficulties; /// what the dungeon difficulty methods keep
     ubyte loadDungeonDifficulty(uint player) { return dungeonDifficulties.get(player, 0); }
     void saveDungeonDifficulty(uint player, ubyte difficulty) { dungeonDifficulties[player] = difficulty; }
@@ -1922,6 +1920,7 @@ final class MemoryWorldDatabase : WorldDatabase, WriteLedger
         instanceRows.chests = instanceRows.chests.filter!(r => r.instance != id).array;
         instanceRows.corpses = instanceRows.corpses.filter!(r => r.instance != id).array;
         instanceRows.extensions = instanceRows.extensions.filter!(r => r.instance != id).array;
+        instanceRows.titanRunes = instanceRows.titanRunes.filter!(r => r.instance != id).array;
         dungeonFights.remove(id);
         foreach (key; pockets.keys)
             if (key[0] == id)

@@ -25,6 +25,7 @@ import dmangos.world.core.scriptworld : ScriptWorld;
 import dmangos.world.objects : UpdateValues;
 import dmangos.world.data.worlddata : SpawnDataTemplate;
 import dmangos.world.core.worldenvironment : WorldEnvironment;
+import dmangos.world.instances.titanrunes : TitanRunes;
 
 /// What happens on a map, told to its world by the map where it happens. (A part of `MapWorld`.)
 interface MapNews
@@ -73,6 +74,8 @@ interface MapSystems
     @property GroupRelay groupRelay(); ///
     @property ServiceHost services(); /// the cluster services this node hosts and calls
     @property ClusterHooks cluster(); /// how this node reaches the others (null hooks alone)
+    /// 3.3.5a: the Titan Rune protocols of the dungeon copies (`dmangos.world.instances.titanrunes`).
+    @property TitanRunes titanRunes();
 }
 
 /**

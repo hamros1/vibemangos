@@ -49,7 +49,7 @@ import dmangos.world.core.context : WorldContext;
 import dmangos.world.session.crypt : clientHeaderLength, HeaderCrypt;
 import dmangos.world.data.database : PartySummonCheckpoint, WorldAccount;
 import dmangos.world.objects : UpdateData, UpdatePacket;
-import dmangos.world.core.map : deliverUpdate, Inhabitant, Map;
+import dmangos.world.core.map : Inhabitant, Map;
 import dmangos.world.character.player : CharacterData, DeathState, PlayerState, PlayerFlags, Viewer;
 import dmangos.world.session.opcodes;
 import dmangos.world.session.packets;
@@ -303,6 +303,7 @@ final class WorldSession : NetSession, ReusesOutput, BoundedOutput
         ubyte[][] lentOutput;    // the memory of the arrays handed to the server, to know a returned one's whole
         import std.stdio : File;
         File packetLog;          // `packet_log`: what this connection was sent
+        bool packetLogFailing;   // its last line could not be written (told once)
         HeaderCrypt crypt;
         uint serverSeed;
 
@@ -687,9 +688,14 @@ final class WorldSession : NetSession, ReusesOutput, BoundedOutput
             const name = () { try return opcode.to!string; catch (Exception) return format!"0x%03X"(cast(uint) opcode); }();
             packetLog.writefln!"%s %s%s %(%02x%)"(Clock.currStdTime / 10_000, direction, name, body_);
             packetLog.flush();
+            packetLogFailing = false;
         }
         catch (Exception e)
         {
+            // The game goes on; a failing log (a full disk, say) is told once, and again only after a line got through.
+            if (!packetLogFailing)
+                warning!"%s: the packet log cannot be written: %s"(account.username, e.msg);
+            packetLogFailing = true;
         }
     }
 

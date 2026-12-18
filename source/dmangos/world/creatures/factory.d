@@ -116,6 +116,38 @@ final class CreatureFactory
         return creature;
     }
 
+    /**
+     * At start-up: the creatures that have both a script (`ScriptName`, one served) and EventAI rows
+     * (`creature_ai_scripts`, of their entry or a spawn's), whose EventAI never runs (`make`: the script does).
+     * One line with their count; each entry at the verbose level.
+     */
+    void reportScriptedEventAi(scope const(CreatureSpawn)* delegate(uint guid) spawnOf)
+    {
+        import std.algorithm.sorting : sort;
+        import dmangos.log : verbose, warning;
+        import dmangos.scripting.registry : ScriptKind;
+
+        if (data.eventAi is null || scripts is null)
+            return;
+        bool[uint] both;
+        void check(uint entry)
+        {
+            if (const name = entry in data.creatureScriptNames)
+                if (scripts.serves(ScriptKind.creature, *name))
+                    both[entry] = true;
+        }
+        foreach (entry, _; data.eventAi.byCreature)
+            check(entry);
+        foreach (guid, _; data.eventAi.bySpawn)
+            if (const spawn = spawnOf(guid))
+                check(spawn.entry);
+        foreach (entry; both.keys.sort)
+            verbose!"creature %s: its script %s runs it, not its EventAI rows"(entry, data.creatureScriptNames[entry]);
+        if (both.length)
+            warning!"%s creatures have both a script and EventAI rows: their scripts run them (each at verbose)"(
+                both.length);
+    }
+
     /// What making a creature of template `t` (spawn `spawnGuid`, model `display`, at `level`) needs besides.
     private CreatureParts creatureParts(const ref CreatureTemplate t, uint spawnGuid, uint display, uint level,
         uint equipmentId)

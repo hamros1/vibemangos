@@ -447,6 +447,8 @@ final class Writer
         WriterStats stats;
         MonoTime progressAt;   // when the writer last took a batch or finished a write
         MonoTime databaseAt;   // when the database last finished a write, or the idle writer began on one
+        // What `progressAt` and `databaseAt` are on, and the waits for them: `MonoTime.currTime`, unless a test fakes it.
+        MonoTime delegate() monotonic;
         bool probing;          // a probe is being written (not waited for by `settle`)
         bool gaveUp;           // a `settle` gave up: the next ones do not wait until the queue empties
         // Set by the game loop, read by the writer's thread; both on `clock`.
@@ -476,6 +478,7 @@ final class Writer
     {
         this.db = db;
         this.clock = clock !is null ? clock : () => bootClock();
+        this.monotonic = () => MonoTime.currTime;
         this.logPath = logPath;
         this.stream = stream;
         lock = new Mutex;
@@ -549,7 +552,7 @@ final class Writer
         write.seq = ++lastSeq;
         if (queue.length == 0 && inFlight == 0)
         {
-            progressAt = MonoTime.currTime; // an idle writer starts on it now
+            progressAt = monotonic(); // an idle writer starts on it now
             if (!probing)
                 databaseAt = progressAt;
         }
@@ -573,10 +576,10 @@ final class Writer
         scope (exit)
             lock.unlock_nothrow();
         const failedBefore = stats.failed;
-        const start = MonoTime.currTime;
+        const start = monotonic();
         while (queue.length || inFlight)
         {
-            const now = MonoTime.currTime;
+            const now = monotonic();
             if (gaveUp || now - progressAt >= stalledWaitMs.msecs || now - start >= slowWaitMs.msecs)
             {
                 gaveUp = true;
@@ -629,7 +632,7 @@ final class Writer
             lock.unlock_nothrow();
         if (queue.length == 0 && inFlight == 0 && !probing)
             return Duration.zero;
-        return MonoTime.currTime - databaseAt;
+        return monotonic() - databaseAt;
     }
 
     /// The number of the newest write queued so far: `writtenThrough` it, everything queued until now is written.
@@ -746,7 +749,7 @@ private:
             lock.unlock_nothrow();
         while (queue.length == 0 && !stopping)
         {
-            const quiet = MonoTime.currTime - databaseAt;
+            const quiet = monotonic() - databaseAt;
             if (!probeAfterMs)
                 work.wait();
             else if (quiet < probeAfterMs.msecs)
@@ -762,7 +765,7 @@ private:
             // Under no lease: it writes nothing but this stream's own row of the ledger.
             batch = [Write(probeSignature, 0, null, false, ++lastSeq)];
             probing = true;
-            databaseAt = MonoTime.currTime;
+            databaseAt = monotonic();
         }
         else
         {
@@ -773,7 +776,7 @@ private:
             latest = null;
             inFlight = batch.length;
             inFlightFrom = batch.length ? batch[0].seq : 0;
-            progressAt = MonoTime.currTime;
+            progressAt = monotonic();
             room.notifyAll();
         }
         return true;
@@ -799,7 +802,7 @@ private:
             const outcome = lapsed() ? Outcome.fenced : carryOutLogged(db, ledger, stream, w, &lapsed);
             if (outcome == Outcome.fenced)
             {
-                count((ref s) { ++s.refused; progressAt = MonoTime.currTime; });
+                count((ref s) { ++s.refused; progressAt = monotonic(); });
                 if (statistics.refused % 100 == 1)
                     warning!"fenced: this node's lease has lapsed, so a queued '%s' was not written"(
                         nameOf(w.signature));
@@ -811,7 +814,7 @@ private:
                     if (!probe)
                         ++s.written;
                     s.stalled = false;
-                    progressAt = databaseAt = MonoTime.currTime;
+                    progressAt = databaseAt = monotonic();
                 });
                 if (attempt > 1)
                     info!"the database is back: writing again"();
@@ -819,7 +822,7 @@ private:
             }
             if (outcome == Outcome.failed)
             {
-                count((ref s) { ++s.failed; s.lastRefused = w.seq; progressAt = databaseAt = MonoTime.currTime; });
+                count((ref s) { ++s.failed; s.lastRefused = w.seq; progressAt = databaseAt = monotonic(); });
                 if (!keepFailed(w))
                     return true; // stopping before it was kept: it stays in the log, tried again at the next start
                 break;
@@ -878,7 +881,7 @@ private:
             return;
         }
         inFlight = 0;
-        progressAt = MonoTime.currTime;
+        progressAt = monotonic();
         if (queue.length == 0)
             gaveUp = false;
         finished.notifyAll();
@@ -1567,7 +1570,8 @@ version (unittest)
     {
         MemoryWorldDatabase inner;
         shared int failures;
-        shared int holdMs; // each call first waits this long, as a write held by a lock does
+        shared bool held;   // while set, each call waits, as one held by a lock does (`entered` counts those that began)
+        shared int entered; /// ditto
         uint code = 2013; // the connection lost
 
         this(MemoryWorldDatabase inner)
@@ -1579,15 +1583,21 @@ version (unittest)
         ulong appliedUpTo(uint stream) { return inner.appliedUpTo(stream); }
         bool writesFor(uint stream, uint character) { return inner.writesFor(stream, character); }
         shared int commitHoldMs; // each transaction waits this long before its commit, as one held by a lock does
+        shared bool commitHeld;   // while set, each transaction waits before its commit (`commitsEntered` counts them)
+        shared int commitsEntered; /// ditto
 
         void applying(uint stream, ulong seq, scope void delegate() work, scope void delegate() beforeCommit)
         {
+            import core.atomic : atomicOp;
             import core.thread : Thread;
             import core.time : msecs;
 
             // As a transaction would: what `beforeCommit` refuses is rolled back, so it never reaches `inner`.
             if (const hold = atomicLoad(commitHoldMs))
                 Thread.sleep(hold.msecs);
+            atomicOp!"+="(commitsEntered, 1);
+            while (atomicLoad(commitHeld))
+                Thread.sleep(1.msecs);
             beforeCommit();
             inner.applying(stream, seq, work, () {});
         }
@@ -1598,8 +1608,9 @@ version (unittest)
             import core.thread : Thread;
             import core.time : msecs;
 
-            if (const hold = atomicLoad(holdMs))
-                Thread.sleep(hold.msecs);
+            atomicOp!"+="(entered, 1);
+            while (atomicLoad(held))
+                Thread.sleep(1.msecs);
 
             if (atomicLoad(failures) > 0)
             {
@@ -1607,6 +1618,34 @@ version (unittest)
                 throw DatabaseException.withCode("away", code);
             }
         }
+    }
+
+    // Waits until `done`, for at most `limitSeconds`; whether it came. A test waits for what it expects, not a time.
+    bool waitFor(scope bool delegate() done, int limitSeconds = 60)
+    {
+        import core.thread : Thread;
+        import core.time : MonoTime, msecs, seconds;
+
+        const until = MonoTime.currTime + limitSeconds.seconds;
+        while (!done())
+        {
+            if (MonoTime.currTime >= until)
+                return false;
+            Thread.sleep(2.msecs);
+        }
+        return true;
+    }
+
+    // A writer (not started) on a test's clock (`Writer.monotonic`): `ms` milliseconds after `MonoTime.zero`, moved by
+    // the test, and by `step` more at each reading.
+    Writer fakeClockWriter(WorldDatabase db, shared(long)* ms, shared(long)* step)
+    {
+        import core.atomic : atomicOp;
+        import core.time : MonoTime, msecs;
+
+        auto writer = new Writer(db, null, started: false);
+        writer.monotonic = () => MonoTime.zero + atomicOp!"+="(*ms, atomicLoad(*step)).msecs;
+        return writer;
     }
 
     enum string flaky(C, alias fun) = "maybeFail(); return inner." ~ __traits(identifier, fun) ~ "(args);";
@@ -1764,17 +1803,13 @@ unittest
     auto db = new WriteBehind(inner, writer, () => until);
     const id = inner.findAccount("PLAYER").get.id;
     db.setMuteTime(id, 80);
-    Thread.sleep(50.msecs);
+    assert(waitFor(() => atomicLoad(flaky.failures) < 4), "the writer tried");
     assert(!writer.settle(), "the database is away: settle does not wait for it");
     assert(writer.statistics.stalled);
-    foreach (i; 0 .. 40) // the cluster renews the lease meanwhile
-    {
+    assert(waitFor({ // the cluster renews the lease meanwhile
         writer.renewLease(bootClock() + 5_000_000);
-        if (inner.findAccount("PLAYER").get.muteTime == 80)
-            break;
-        Thread.sleep(100.msecs);
-    }
-    assert(inner.findAccount("PLAYER").get.muteTime == 80, "written once the database was back");
+        return inner.findAccount("PLAYER").get.muteTime == 80;
+    }), "written once the database was back");
     assert(writer.statistics.refused == 0 && !writer.statistics.stalled);
 
     // A write made before the lease lapsed is never written, even when the lease holds again.
@@ -1782,12 +1817,7 @@ unittest
     db.setMuteTime(id, 81);
     writer.leaseLapsed(bootClock() + 10_000_000);
     writer.renewLease(bootClock() + 50_000_000);
-    foreach (i; 0 .. 20)
-    {
-        if (writer.settled)
-            break;
-        Thread.sleep(50.msecs);
-    }
+    assert(waitFor(() => writer.settled));
     assert(inner.findAccount("PLAYER").get.muteTime == 80 && writer.statistics.refused == 1);
 
     // Nor one whose lease was taken back before it ran out (audit 2026-12-01, C2): queued under a lease of five
@@ -1797,49 +1827,40 @@ unittest
     db.setMuteTime(id, 82);
     writer.leaseLapsed(writer.now);
     writer.renewLease(bootClock() + 100_000_000);
-    foreach (i; 0 .. 20)
-    {
-        if (writer.settled)
-            break;
-        Thread.sleep(50.msecs);
-    }
+    assert(waitFor(() => writer.settled));
     assert(inner.findAccount("PLAYER").get.muteTime == 80 && writer.statistics.refused == 2);
 
     // A write made after the lapse, once the lease holds again, is written.
     db.setMuteTime(id, 83);
-    foreach (i; 0 .. 20)
-    {
-        if (inner.findAccount("PLAYER").get.muteTime == 83)
-            break;
-        Thread.sleep(50.msecs);
-    }
-    assert(inner.findAccount("PLAYER").get.muteTime == 83);
+    assert(waitFor(() => inner.findAccount("PLAYER").get.muteTime == 83));
 }
 
 // A write held by a lock stops the game loop once, for `stalledWaitMs` from when the writer began it, however
-// many settles (reads, handovers) follow; once the queue is written, settle waits for it again.
+// many settles (reads, handovers) follow; once the queue is written, settle waits for it again. (On a test's clock:
+// the writer's waits are told by it, the database's hold by a latch.)
 unittest
 {
-    import core.thread : Thread;
-    import core.time : msecs, MonoTime;
+    import core.time : msecs;
 
     auto inner = newDatabase();
     auto flaky = new Flaky(inner);
-    atomicStore(flaky.holdMs, 600);
-    auto writer = new Writer(flaky, null);
+    shared long ms, step;
+    auto writer = fakeClockWriter(flaky, &ms, &step);
+    writer.start();
     scope (exit)
         writer.stop();
+    scope (exit)
+        atomicStore(flaky.held, false); // (first: a writer held stops only once let go)
     writer.stalledWaitMs = 200;
     WorldDatabase db = new WriteBehind(inner, writer, null);
     const id = inner.findAccount("PLAYER").get.id;
+    atomicStore(flaky.held, true);
     db.setMuteTime(id, 40);
-    Thread.sleep(100.msecs); // the writer is held, though nothing has failed yet
-    auto start = MonoTime.currTime;
-    assert(!writer.settle(), "a held write is not waited for");
-    assert(MonoTime.currTime - start < 400.msecs, "counted from when the writer began the write");
+    assert(waitFor(() => atomicLoad(flaky.entered) == 1), "the writer began the write");
+    atomicStore(ms, 250); // held past `stalledWaitMs`, though nothing has failed yet
+    assert(!writer.settle(), "a held write is not waited for: counted from when the writer began it, not from now");
     assert(!writer.statistics.stalled, "nothing reported the database away yet");
-    start = MonoTime.currTime;
-    foreach (i; 0 .. 5)
+    foreach (i; 0 .. 5) // (on a clock that stands still, one that waited would not return)
     {
         assert(!writer.settle());
         bool behind;
@@ -1849,27 +1870,24 @@ unittest
             behind = true;
         assert(behind, "a read behind the held write fails");
     }
-    assert(MonoTime.currTime - start < 50.msecs, "the later settles do not wait again");
-    atomicStore(flaky.holdMs, 0);
-    foreach (i; 0 .. 50)
-    {
-        if (writer.settled)
-            break;
-        Thread.sleep(20.msecs);
-    }
+    atomicStore(flaky.held, false);
+    assert(waitFor(() => writer.settled));
     db.setMuteTime(id, 41);
     assert(writer.settle(), "the queue emptied: settle waits again");
     assert(inner.findAccount("PLAYER").get.muteTime == 41);
 
-    // A writer that keeps finishing writes, slowly, is waited for no longer than `slowWaitMs`.
-    atomicStore(flaky.holdMs, 100);
+    // One `settle` waits no longer than `slowWaitMs`, the writer slow or not (here the limit it meets: the clock moves
+    // on as settle reads it, and `stalledWaitMs` is far off).
+    writer.stalledWaitMs = 1_000_000;
     writer.slowWaitMs = 250;
-    foreach (minutes; 50 .. 60)
-        db.setMuteTime(id, minutes);
-    start = MonoTime.currTime;
+    const began = atomicLoad(flaky.entered);
+    atomicStore(flaky.held, true);
+    db.setMuteTime(id, 50);
+    assert(waitFor(() => atomicLoad(flaky.entered) > began));
+    atomicStore(step, 10);
     assert(!writer.settle());
-    assert(MonoTime.currTime - start < 450.msecs);
-    atomicStore(flaky.holdMs, 0);
+    atomicStore(step, 0);
+    atomicStore(flaky.held, false);
 }
 
 // The fence is on the writer's monotonic clock, not the wall clock: a lease that ran out there has run out
@@ -1905,9 +1923,9 @@ unittest
 // A writer with nothing to write probes the database now and then, so that one that takes no writes is seen while
 // the game writes nothing. The silence counts from when the held probe began, and ends once a probe goes through;
 // `settle` does not wait for probes, and they are not counted as writes. Without probes an idle writer reports none.
+// (The probing writer is on a test's clock, the database's hold a latch.)
 unittest
 {
-    import core.thread : Thread;
     import core.time : msecs;
 
     auto inner = newDatabase();
@@ -1915,24 +1933,32 @@ unittest
     auto idle = new Writer(flaky, null);
     scope (exit)
         idle.stop();
-    auto writer = new Writer(flaky, null, false);
-    scope (exit)
-        writer.stop();
+    shared long ms, step;
+    auto writer = fakeClockWriter(flaky, &ms, &step);
     writer.probeAfterMs = 50;
     writer.start();
-    Thread.sleep(300.msecs);
-    assert(inner.appliedUpTo(0) >= 2, "each probe records its number");
-    assert(writer.databaseSilentFor < 100.msecs && writer.statistics.written == 0);
+    scope (exit)
+        writer.stop();
+    scope (exit)
+        atomicStore(flaky.commitHeld, false); // (first: a writer held stops only once let go)
+    foreach (n; 1 .. 3) // quiet for longer than `probeAfterMs` each time: a probe
+    {
+        atomicStore(ms, n * 60);
+        assert(waitFor(() => inner.appliedUpTo(0) >= n), "each probe records its number");
+    }
+    assert(waitFor(() => writer.databaseSilentFor < 100.msecs) && writer.statistics.written == 0);
     assert(idle.databaseSilentFor == Duration.zero && idle.statistics.written == 0);
 
-    atomicStore(flaky.commitHoldMs, 600); // the database holds every transaction now
-    Thread.sleep(350.msecs);
+    atomicStore(flaky.commitHeld, true); // the database holds every transaction now
+    const entered = atomicLoad(flaky.commitsEntered);
+    atomicStore(ms, 300);
+    assert(waitFor(() => atomicLoad(flaky.commitsEntered) > entered), "a probe began");
+    atomicStore(ms, 600);
     assert(writer.databaseSilentFor >= 200.msecs, "a held probe: the database takes no writes");
     assert(writer.settle(), "settle does not wait for a probe");
     assert(idle.databaseSilentFor == Duration.zero, "without probes, nothing to write is no silence");
-    atomicStore(flaky.commitHoldMs, 0);
-    Thread.sleep(700.msecs);
-    assert(writer.databaseSilentFor < 100.msecs, "a probe went through");
+    atomicStore(flaky.commitHeld, false);
+    assert(waitFor(() => writer.databaseSilentFor < 100.msecs), "a probe went through");
 }
 
 // A write held in its transaction (by a lock, say) while the lease lapses is rolled back at its commit. Checked
@@ -2003,24 +2029,21 @@ unittest
 
     auto inner = newDatabase();
     auto flaky = new Flaky(inner);
-    atomicStore(flaky.holdMs, 300);
+    atomicStore(flaky.held, true);
     auto writer = new Writer(flaky, null);
     scope (exit)
         writer.stop();
+    scope (exit)
+        atomicStore(flaky.held, false); // (first: a writer held stops only once let go)
     WorldDatabase db = new WriteBehind(inner, writer, null);
     const id = inner.findAccount("PLAYER").get.id;
     assert(writer.writtenThrough(writer.mark), "nothing queued: nothing to wait for");
     db.setMuteTime(id, 50);
     const mark = writer.mark;
     assert(!writer.writtenThrough(mark), "held by the database");
-    foreach (_; 0 .. 100)
-    {
-        if (writer.writtenThrough(mark))
-            break;
-        Thread.sleep(20.msecs);
-    }
-    assert(writer.writtenThrough(mark) && inner.findAccount("PLAYER").get.muteTime == 50);
-    atomicStore(flaky.holdMs, 2_000);
+    atomicStore(flaky.held, false);
+    assert(waitFor(() => writer.writtenThrough(mark)) && inner.findAccount("PLAYER").get.muteTime == 50);
+    atomicStore(flaky.held, true);
     db.setMuteTime(id, 51); // queued after the mark
     assert(writer.writtenThrough(mark) && !writer.writtenThrough(writer.mark));
 }
@@ -2043,8 +2066,6 @@ unittest
         failed = e.transient;
     assert(failed, "a read behind unwritten writes fails, as a database away does");
     writer.start();
-    foreach (_; 0 .. 200) // the writer gave up once: the next read does not wait, so wait here
-        if (!writer.settled)
-            imported!"core.thread".Thread.sleep(imported!"core.time".msecs(10));
+    assert(waitFor(() => writer.settled)); // the writer gave up once: the next read does not wait, so wait here
     assert(!db.nameTaken("Anduin"), "written: answered again");
 }

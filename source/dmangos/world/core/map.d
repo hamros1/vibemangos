@@ -330,12 +330,6 @@ const(ubyte)[] packetBody(T)(auto ref const T packet)
     return body_.data;
 }
 
-/// Sends an update, compressed if it is large.
-void deliverUpdate()(Inhabitant to, auto ref const UpdateData update)
-{
-    deliverBuilt(to, update.build());
-}
-
 /// Sends an update already built (and compressed), to several players alike.
 void deliverBuilt(Inhabitant to, const UpdatePacket packet)
 {
@@ -445,7 +439,8 @@ final class Map : MotionWorld
         GameObjectCollision objectCollision;
         Random rng;
         uint[] ticking;                 // the objects in the tick (not resting), by slot
-        uint[] tickCopy;                // `ticking` as a tick began
+        uint[] tickCopy, restingNow;    // `ticking` as a tick began; those resting at its end (kept between ticks)
+        Sleeper[] sleepingNow;          // those falling asleep at its end (ditto)
         bool ticking_;                  // in `update`: changes wait for its end
         uint[] changedSlots;            // the objects changed in the tick, in order
         ulong clockMs;                  // the map's own clock: milliseconds of ticks so far
@@ -716,6 +711,10 @@ final class Map : MotionWorld
     }
 
     /// The objects changed in the tick, at its end: one update each.
+    /// Sends an update, compressed (if large) at the world's `Compression` (`compression`; a test's world-less map: 1).
+    private void deliverUpdate()(Inhabitant to, auto ref const UpdateData u) { deliverBuilt(to, u.build(compression)); }
+    package(dmangos.world) int compression() { return world is null ? 1 : world.settings.compression; } /// ditto
+
     private void sendChangedObjects()
     {
         for (size_t i = 0; i < changedSlots.length; ++i) // a send may change another: it is sent too
@@ -780,7 +779,7 @@ final class Map : MotionWorld
                 {
                     if (!commonBuilt)
                     {
-                        common = update.build();
+                        common = update.build(compression);
                         commonBuilt = true;
                     }
                     deliverBuilt(who, common);
@@ -1272,14 +1271,13 @@ final class Map : MotionWorld
             sendChangedObjects();
         }
         wakeSleepers();
-        // What ticks is fixed when the tick starts (a copy, into memory kept from tick to tick); an
-        // object gone or put to sleep during it is not ticked after.
+        // What ticks is fixed as it starts (a copy); one gone or put to sleep during it is not ticked after.
         tickCopy.length = ticking.length;
         tickCopy.assumeSafeAppend();
         tickCopy[] = ticking[];
+        restingNow = restingNow[0 .. 0].assumeSafeAppend();
+        sleepingNow = sleepingNow[0 .. 0].assumeSafeAppend();
         auto due = tickCopy;
-        uint[] restingNow;
-        Sleeper[] sleepingNow;
         foreach (slot; due)
         {
             if (!entities.holds(slot) || at(slot).tickIndex == notTicking)
@@ -3381,7 +3379,7 @@ private:
                 const kind = who.appearanceKind(other);
                 auto packet = kind in shown;
                 if (packet is null)
-                    packet = &(shown[kind] = who.appearanceFor(other, time).build());
+                    packet = &(shown[kind] = who.appearanceFor(other, time).build(compression));
                 deliverBuilt(other, *packet);
             }
         }

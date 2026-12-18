@@ -37,6 +37,7 @@
 module dmangos.world.spells.classspells;
 
 import std.typecons : Flag, No, Yes;
+import dmangos.world.spells.namedspells : CurseOfDoom;
 
 import dmangos.world.spells.aurastate;
 import dmangos.world.combat : MeleeDamage, MeleeHitOutcome;
@@ -654,8 +655,7 @@ final class ClassRules
         if (spell.id == swiftmend && familyAuraOn(target, SpellFamily.druid, 0x50, AuraType.periodicHeal) is null)
             return SpellCastResult.targetAuraState;
         // Curse of Doom (`spell_curse_of_doom`)
-        enum uint curseOfDoom = 603;
-        if ((spell.id == curseOfDoom || (isTbc && spell.id == 30_910)) && target.kind == UnitKind.player)
+        if ((spell.id == CurseOfDoom.rank1 || (isTbc && spell.id == CurseOfDoom.rank2)) && target.kind == UnitKind.player)
             return SpellCastResult.badTargets;
         // Power Infusion (`spell_power_infusion`): not with Arcane Power.
         enum uint powerInfusion = 10060, arcanePower = 12042;

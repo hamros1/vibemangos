@@ -240,11 +240,13 @@ mixin template WarlockRules()
         import std.random : uniform;
         import dmangos.world.creatures.creature : TempSpawnType;
 
-        enum uint curseOfDoom = 603, doomEffect = 18662;
+        import dmangos.world.spells.namedspells : CurseOfDoom;
+
+        enum uint doomEffect = 18662;
         static if (isTbc)
             if (seedBurstOf(aura.spell.id))
                 return seedBurst(UnitRef.of(target, me.map), aura.spell.id, died: true);
-        const doom = aura.spell.id == curseOfDoom || (isTbc && aura.spell.id == 30_910); // (2.4.3's rank 2 too)
+        const doom = aura.spell.id == CurseOfDoom.rank1 || (isTbc && aura.spell.id == CurseOfDoom.rank2);
         if (!doom || me.state is null || !me.state.alive || uniform!"[]"(0, 100, me.map.random) <= 95)
             return;
         const effect = env.worldData.spells.spell(doomEffect);

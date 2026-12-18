@@ -79,7 +79,7 @@ import dmangos.world.character.teleport : Teleport, Travel;
 import dmangos.world.core.context : WorldContext;
 import dmangos.world.data.database : WorldAccount;
 import dmangos.world.objects : UpdateData, UpdatePacket;
-import dmangos.world.core.map : deliverUpdate, Inhabitant, Map;
+import dmangos.world.core.map : Inhabitant, Map;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.core.online : OnlinePlayer;
 import dmangos.world.character.player : DeathState, PlayerState, PlayerFlags, Viewer;

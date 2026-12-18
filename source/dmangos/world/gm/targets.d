@@ -169,7 +169,12 @@ final class GmTargets
             uint zone;
             try
                 zone = order.text.to!uint;
-            catch (ConvException) {}
+            catch (ConvException)
+            {
+                import dmangos.log : warning;
+
+                warning!"mass summon from GM %s: zone '%s' is no number; summoned with none"(order.gm, order.text);
+            }
             return summonRequest(me, order.gm, zone, order.map, at);
         }
     }

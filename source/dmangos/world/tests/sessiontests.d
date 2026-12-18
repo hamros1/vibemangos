@@ -25,7 +25,7 @@ import dmangos.world.core.context : WorldContext;
 import dmangos.world.session.crypt : clientHeaderLength, HeaderCrypt;
 import dmangos.world.data.database : PartySummonCheckpoint, WorldAccount;
 import dmangos.world.objects : UpdateData, UpdatePacket;
-import dmangos.world.core.map : deliverUpdate, Inhabitant, Map;
+import dmangos.world.core.map : Inhabitant, Map;
 import dmangos.world.character.player : CharacterData, DeathState, PlayerState, PlayerFlags, Viewer;
 import dmangos.world.session.opcodes;
 import dmangos.world.session.packets;

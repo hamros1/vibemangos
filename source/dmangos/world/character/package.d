@@ -95,7 +95,7 @@ import dmangos.world.character.teleport : Teleport, Travel;
 import dmangos.world.core.context : WorldContext;
 import dmangos.world.data.database : WorldAccount;
 import dmangos.world.objects : UpdateData, UpdatePacket;
-import dmangos.world.core.map : deliverUpdate, Inhabitant, Map;
+import dmangos.world.core.map : Inhabitant, Map;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.core.online : OnlinePlayer, PartyPet;
 import dmangos.world.character.player : DeathState, PlayerState, PlayerFlags, Viewer;
@@ -639,6 +639,8 @@ final class Character : OnlinePlayer, Looter, BattlegroundParticipant, Achieveme
     @property void state(PlayerState p)
     {
         playerState_ = p;
+        if (p !is null && p.inventory !is null)
+            p.inventory.random = &env.random(); // (new items' random properties)
     }
 
     /// The create block a player who just came into sight gets: group mates see real health.
@@ -1314,11 +1316,11 @@ final class Character : OnlinePlayer, Looter, BattlegroundParticipant, Achieveme
             return groups.sameGroup(state.guid, other.state.guid) ? Viewer.groupMate : Viewer.stranger;
         }
         foreach (watcher; map.watchers(this))
-            deliverUpdate(watcher, state.groupView(viewOf(watcher),
-                context.groupViewerFaction(state.guid, state.values, watcher.state)));
+            deliverBuilt(watcher, state.groupView(viewOf(watcher),
+                context.groupViewerFaction(state.guid, state.values, watcher.state)).build(env.settings.compression));
         foreach (seen; map.seenBy(this))
-            deliverUpdate(this, seen.state.groupView(viewOf(seen),
-                context.groupViewerFaction(seen.state.guid, seen.state.values, state)));
+            deliverBuilt(this, seen.state.groupView(viewOf(seen),
+                context.groupViewerFaction(seen.state.guid, seen.state.values, state)).build(env.settings.compression));
         if (env.settings.allowTwoSideInteractionGroup)
             map.refreshReplicaGroupFactions(this);
     }
@@ -1327,7 +1329,7 @@ private:
 
     package(dmangos.world) void sendUpdate(const ref UpdateData update)
     {
-        const packet = update.build();
+        const packet = update.build(env.settings.compression);
         if (packet.compressed)
             send(ServerCompressedUpdateObject(cast(ubyte[]) packet.body_));
         else
@@ -1527,7 +1529,7 @@ private:
             if (!isBuilt[view])
             {
                 UpdateData update;
-                built[view] = state.addChanges(update, view) ? update.build() : UpdatePacket.init;
+                built[view] = state.addChanges(update, view) ? update.build(env.settings.compression) : UpdatePacket.init;
                 isBuilt[view] = true;
             }
             const packet = built[view];
@@ -1536,7 +1538,7 @@ private:
                 deliverBuilt(watcher, packet);
                 if (const faction = context.groupViewerFaction(state.guid, state.values, watcher.state))
                     if (state.values.slotChanged(UNIT_FIELD_FACTIONTEMPLATE))
-                        deliverUpdate(watcher, state.groupView(view, faction));
+                        deliverBuilt(watcher, state.groupView(view, faction).build(env.settings.compression));
             }
         });
         if (!transferring)

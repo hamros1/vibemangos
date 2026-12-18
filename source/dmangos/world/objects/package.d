@@ -980,7 +980,7 @@ struct SlotValue
 // The update packets themselves (the update types and flags, the movement block, `UpdateData`, `UpdatePacket`) are
 // the protocol package's (docs/PROTOCOL.md), imported here for the game modules that name them from here.
 public import dmangos.protocol.update : maxUpdatePacketBytes, MovementBlock, UpdateData, UpdateFlags, UpdatePacket,
-    UpdateType, updateCompression;
+    UpdateType;
 
 unittest
 {
@@ -1054,7 +1054,7 @@ unittest
     movement.flags = UpdateFlags.all;
     UpdateData data;
     data.addCreate(UpdateType.createObject, makeGuid(HighGuid.item, 1), movement, values, seenBySelf);
-    const small = data.build();
+    const small = data.build(1);
     assert(!small.compressed);
     // count (4) + transport (1) + type (1) + guid (3) + type id (1) + flags (1) + 1 (4) + mask count (1)
     // + 2 words + 2 values
@@ -1064,7 +1064,7 @@ unittest
     // Large updates are compressed, prefixed with their real size.
     foreach (i; 0 .. 30)
         data.addValues(makeGuid(HighGuid.item, 1), values, seenBySelf);
-    const large = data.build();
+    const large = data.build(1);
     assert(large.compressed);
     const size = large.body_[0] | large.body_[1] << 8 | large.body_[2] << 16 | large.body_[3] << 24;
     const plain = cast(const(ubyte)[]) uncompress(large.body_[4 .. $]);
@@ -1106,7 +1106,7 @@ unittest
     UpdateData data;
     assert(data.empty);
     data.addOutOfRange([1, makeGuid(HighGuid.player, 2)]);
-    const packet = data.build();
+    const packet = data.build(1);
     assert(packet.body_ == [1, 0, 0, 0, 0, 4, 2, 0, 0, 0, 1, 1, 1, 2]);
 }
 
@@ -1126,7 +1126,7 @@ unittest
 
     UpdateData changes;
     changes.addValues(hero, values, seenByEveryone);
-    const told = changes.build();
+    const told = changes.build(1);
     assert(told.after.length == 1 && told.after[0].opcode == Opcode.SMSG_AURA_UPDATE);
     const body_ = told.after[0].body_;
     // The unit; slot, spell, flags, level, stack, the caster, the longest and remaining time.
@@ -1148,7 +1148,7 @@ unittest
     values.showAura(2, ShownAura.init);
     UpdateData gone;
     gone.addValues(hero, values, seenByEveryone);
-    assert(gone.build().after[0].body_ == [1, 5, 2, 0, 0, 0, 0], "spell 0 empties the slot");
+    assert(gone.build(1).after[0].body_ == [1, 5, 2, 0, 0, 0, 0], "spell 0 empties the slot");
     foreach (s; values.changedPublicSlots)
         copy.setReplicaSlot(s.slot, s.value);
     assert(copy.shownAuras[2].spell == 0);

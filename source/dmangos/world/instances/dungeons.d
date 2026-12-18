@@ -16,6 +16,7 @@ import dmangos.world.objects : HighGuid, makeGuid, temporaryCounterStart;
 import dmangos.world.instances.bgqueue : battlegroundOfMap;
 import dmangos.scripting.api : EntityRef;
 import dmangos.world.instances.scripthost : InstanceScript;
+import dmangos.world.instances.titanrunes : TitanRunes;
 import dmangos.protocol.instance : instanceSaveCreated;
 import dmangos.protocol.calendar : CalendarRaidReset, calendarRaidOrigin;
 import dmangos.world.data.database : DungeonFightCheckpoint, InstanceChestRecord, InstanceCorpseRecord, PickpocketRecord,
@@ -35,11 +36,14 @@ final class Dungeons
 
     private WorldContext context;
 
+    /// 3.3.5a: the Titan Rune protocols begun in the copies (`dmangos.world.instances.titanrunes`).
+    TitanRunes titanRunes;
 
     this(WorldContext world)
     {
         this.env = world;
         this.context = world;
+        titanRunes = new TitanRunes;
         levelOf = (ulong player) {
             auto here = world.onlinePlayer(player);
             return here is null || here.state is null ? 0u : here.state.level;
@@ -575,6 +579,10 @@ final class Dungeons
             if (auto state = corpse.instance in instances)
                 if (which(state.mapId) && corpse.expiresAt > env.unixTime && corpse.spawn in state.dead)
                     state.corpses[corpse.spawn] = corpse;
+        foreach (rune; saved.titanRunes)
+            if (const state = rune.instance in instances)
+                if (which(state.mapId))
+                    titanRunes.restore(rune);
     }
 
     /**
@@ -848,6 +856,7 @@ final class Dungeons
         foreach (ref extensions; bindExtensions)
             extensions.remove(id);
         instances.remove(id);
+        titanRunes.forget(id);
         dropInstanceMap(id);
         foreach (ref binds; playerBinds)
             foreach (mapId, instance; binds.dup)
@@ -1347,6 +1356,7 @@ final class Dungeons
         foreach (ref extensions; bindExtensions)
             extensions.remove(id);
         instances.remove(id);
+        titanRunes.forget(id);
         dropInstanceMap(id);
         env.worldDatabase.deleteInstance(id);
         foreach (ref binds; playerBinds)

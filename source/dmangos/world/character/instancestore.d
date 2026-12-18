@@ -7,7 +7,7 @@ module dmangos.world.character.instancestore;
 
 import dmangos.clientversion : isTbc, isWotlk;
 import dmangos.mysql : MySqlConnection;
-import dmangos.world.data.database : BindExtensionRecord;
+import dmangos.world.data.database : BindExtensionRecord, TitanRuneRecord;
 
 /// See the module documentation.
 final class InstanceStatements
@@ -69,6 +69,7 @@ final class InstanceStatements
         static if (isWotlk)
         {
             characters.execute!"DELETE FROM dmangos_instance_extend WHERE instance = ?"(id);
+            characters.execute!"DELETE FROM dmangos_titan_rune WHERE instance = ?"(id);
         }
     }
 
@@ -107,6 +108,25 @@ final class InstanceStatements
                 found ~= BindExtensionRecord(row.get!uint(0), row.get!uint(1), cast(ubyte) row.get!uint(2));
         }
         return found;
+    }
+
+    /// 3.3.5a: the Titan Rune protocols begun in dungeon copies; none on other versions.
+    TitanRuneRecord[] loadTitanRunes()
+    {
+        TitanRuneRecord[] found;
+        static if (isWotlk)
+        {
+            foreach (row; characters.query!"SELECT instance, level, health, damage FROM dmangos_titan_rune"())
+                found ~= TitanRuneRecord(row.get!uint(0), cast(ubyte) row.get!uint(1), row.get!uint(2), row.get!uint(3));
+        }
+        return found;
+    }
+
+    /// See `WorldDatabase.saveTitanRune`.
+    void saveTitanRune(const TitanRuneRecord rune)
+    {
+        characters.execute!"REPLACE INTO dmangos_titan_rune (instance, level, health, damage) VALUES (?, ?, ?, ?)"(
+            rune.instance, rune.level, rune.health, rune.damage);
     }
 
     /// See `WorldDatabase.saveBindExtension`.
