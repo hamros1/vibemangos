@@ -244,7 +244,19 @@ bool hasTrait(const(SpellInfo)* spell, SpellTrait trait) pure nothrow @nogc @saf
     }
 }
 
-/// ditto, of `spell` in the world data `map` was made with.
+/// Burning Determination recognizes both interrupt effects and silence mechanics.
+unittest
+{
+    SpellInfo spell;
+    assert(!hasTrait(&spell, SpellTrait.silences));
+    spell.effect[1] = SpellEffect.interruptCast;
+    assert(hasTrait(&spell, SpellTrait.silences));
+    spell.effect[1] = SpellEffect.none;
+    spell.casting.effectMechanic[0] = 9;
+    assert(hasTrait(&spell, SpellTrait.silences));
+}
+
+/// Whether `spell` in the world's data is of kind `trait`.
 bool spellIs(Map map, uint spell, SpellTrait trait)
 {
     return map !is null && map.world !is null && hasTrait(map.world.spellInfo(spell), trait);

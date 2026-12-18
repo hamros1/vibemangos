@@ -12,7 +12,6 @@ import dmangos.protocol.updatefields : shapeshiftFormByte, shapeshiftFormField;
 import dmangos.world.spells : SpellInfo;
 import dmangos.world.spells.auras : Aura;
 import dmangos.world.spells.classspells : CustomValues, ofFamily, SpellFamily;
-import dmangos.world.spells.procs : ProcEx;
 
 private enum ulong word2 = 1UL << 32;
 
@@ -163,18 +162,4 @@ package bool sniperTraining(Character me, const Aura aura, size_t i, ref Standin
     else if (++standing.seconds >= aura.amount[i])
         me.classRules.castCustom(64_418 + id - 53_302, me.state.guid);
     return true;
-}
-
-/// Burning Determination's spells: a silence, an interrupt, not a fireball.
-unittest
-{
-    import dmangos.world.spells.ids : SpellEffect;
-
-    SpellInfo spell;
-    assert(!silencesOrInterrupts(&spell));
-    spell.effect[1] = SpellEffect.interruptCast;
-    assert(silencesOrInterrupts(&spell));
-    spell.effect[1] = SpellEffect.none;
-    spell.casting.effectMechanic[0] = 9;
-    assert(silencesOrInterrupts(&spell));
 }
