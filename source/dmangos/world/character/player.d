@@ -30,6 +30,7 @@ import dmangos.protocol.opcodes : ChatTag;
 import dmangos.world.session.packets : ServerLevelUpInfo;
 import dmangos.world.core.defines;
 import dmangos.clientversion : isTbc, isWotlk;
+import dmangos.rules : rules;
 import dmangos.world.character.enchantments : EnchantmentEffect;
 import dmangos.world.character.stats : CombatRating;
 import dmangos.world.combat : creatureTypes;
@@ -951,7 +952,7 @@ final class PlayerState : InventoryOwner
 
     /// How much more health a player regenerates not standing: a third (WoWWiki "Health regeneration": "increased by
     /// 33% while sitting").
-    enum float sittingHealthRegen = isTbc ? 1.5f : 4.0f / 3; // (2.4.3: half again, CMaNGOS-tbc `RegenerateHealth`)
+    enum float sittingHealthRegen = rules.sittingHealthRegen; // (2.4.3: half again)
 
     /// Milliseconds left of the five-second rule: after mana is spent, spirit regenerates none of it (`manaSpent`).
     uint spiritPaused;
@@ -2083,8 +2084,7 @@ private:
         v.set!PLAYER_XP(data.xp);
         v.set!PLAYER_NEXT_LEVEL_XP(world.xpForLevel(data.level));
         static if (isTbc)
-            v.set!PLAYER_FIELD_MAX_LEVEL(isWotlk ? 80u : 70u); // the level the client
-                                                    // shows as the last (the expansion's: 70 in 2.4.3, 80 in 3.3.5a)
+            v.set!PLAYER_FIELD_MAX_LEVEL(rules.maxLevel); // the level the client shows as the last
         static if (isWotlk)
             setGlyphSlots(client);
         v.set!PLAYER_FIELD_COINAGE(data.money);
@@ -2322,7 +2322,7 @@ package uint talentPointsForLevel(uint level, ubyte classId = 0, uint questTalen
 {
     import dmangos.world.core.defines : deathKnight, deathKnightLevel;
 
-    if (isWotlk && classId == deathKnight)
+    if (rules.deathKnights && classId == deathKnight)
         return (level > deathKnightLevel ? level - deathKnightLevel : 0) + questTalents;
     return level < 10 ? 0 : level - 9;
 }

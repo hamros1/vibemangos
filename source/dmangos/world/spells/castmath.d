@@ -9,6 +9,7 @@ module dmangos.world.spells.castmath;
 /// ditto
 mixin template CastMath()
 {
+    import dmangos.rules : rules;
     import dmangos.world.combat : resilientAgainst;
     import dmangos.world.spells.foreverdruid : rendAndTearFactor;
     import dmangos.world.spells.foreverrules : spearingStrikeOn;
@@ -32,7 +33,7 @@ mixin template CastMath()
     private void startGlobalCooldown(const(SpellInfo)* spell)
     {
         const category = spell.casting.startRecoveryCategory;
-        if (!category || (!isWotlk && category != standardRecoveryCategory))
+        if (!category || (!rules.globalCooldownByCategory && category != standardRecoveryCategory))
             return;
         const duration = globalCooldownMs(spell);
         if (duration <= 0)

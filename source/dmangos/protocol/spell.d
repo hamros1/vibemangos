@@ -12,8 +12,7 @@ import dmangos.bytes;
 import dmangos.protocol.packet : Packet;
 import dmangos.protocol.opcodes : Opcode;
 
-import dmangos.clientversion : isTbc;
-import dmangos.clientversion : isWotlk;
+import dmangos.clientversion : byVersion, isTbc, isWotlk;
 import dmangos.protocol.combat : schoolOnWire;
 
 private template MaskOf(bool tbc)
@@ -29,102 +28,102 @@ private template MaskOf(bool tbc)
 /// points and too many skills are gone, its "unknown" instead.)
 enum SpellCastResult : ubyte
 {
-    noComboPoints = isWotlk ? 0x4E : isTbc ? 0x49 : 0x46, /// "That ability requires combo points"
-    notInArena = isWotlk ? 0x97 : isTbc ? 0x96 : 0xFF, /// "You can't do that in an arena" (2.4.3 and 3.3.5a)
-    equippedItemClassMainhand = isWotlk ? 0x1E : isTbc ? 0x1C : 0x1A,
-    notBehind = isWotlk ? 0x39 : isTbc ? 0x35 : 0x33,
-    notShapeshift = isWotlk ? 0x44 : isTbc ? 0x40 : 0x3D,
-    onlyOutdoors = isWotlk ? 0x5D : isTbc ? 0x58 : 0x55,
-    onlyShapeshift = isWotlk ? 0x5E : isTbc ? 0x59 : 0x56,
-    onlyStealthed = isWotlk ? 0x5F : isTbc ? 0x5A : 0x57,
-    targetAffectingCombat = isWotlk ? 0x6E : isTbc ? 0x69 : 0x66,
-    unitNotInfront = isWotlk ? 0x86 : isTbc ? 0x81 : 0x7C,
-    confused = isWotlk ? 0x1A : isTbc ? 0x18 : 0x16,
-    fleeing = isWotlk ? 0x22 : isTbc ? 0x20 : 0x1E,
-    pacified = isWotlk ? 0x62 : isTbc ? 0x5D : 0x5A,
-    silenced = isWotlk ? 0x68 : isTbc ? 0x63 : 0x60,
-    stunned = isWotlk ? 0x6C : isTbc ? 0x67 : 0x64,
-    affectingCombat = isWotlk ? 0x01 : isTbc ? 0x00 : 0x00,
-    alreadyAtFullHealth = isWotlk ? 0x02 : isTbc ? 0x01 : 0x01,
-    alreadyAtFullPower = isWotlk ? 0x04 : isTbc ? 0x03 : 0x02,
-    alreadyHaveCharm = isWotlk ? 0x06 : isTbc ? 0x05 : 0x04,
-    alreadyHaveSummon = isWotlk ? 0x07 : isTbc ? 0x06 : 0x05,
-    alreadyOpen = isWotlk ? 0x08 : isTbc ? 0x07 : 0x06,
-    badImplicitTargets = isWotlk ? 0x0B : isTbc ? 0x0A : 0x09,
-    badTargets = isWotlk ? 0x0C : isTbc ? 0x0B : 0x0A,
-    casterAuraState = isWotlk ? 0x16 : isTbc ? 0x14 : 0x12,
-    targetAuraState = isWotlk ? 0x6F : isTbc ? 0x6A : 0x67,    /// the target lacks what the spell needs on it (Conflagrate's Immolate), or is immune
-    fizzle = isWotlk ? 0x21 : isTbc ? 0x1F : 0x1D,
-    auraBounced = isWotlk ? 0x09 : isTbc ? 0x08 : 0x07,        /// "A more powerful spell is already active"
-    nothingToDispel = isWotlk ? 0x56 : isTbc ? 0x51 : 0x4E,
-    casterDead = isWotlk ? 0x17 : isTbc ? 0x15 : 0x13,
-    chestInUse = isWotlk ? 0x19 : isTbc ? 0x17 : 0x15,
-    dontReport = isWotlk ? 0x1B : isTbc ? 0x19 : 0x17,
-    equippedItemClass = isWotlk ? 0x1D : isTbc ? 0x1B : 0x19,
-    error = isWotlk ? 0x20 : isTbc ? 0x1E : 0x1C,
-    lowCastLevel = isWotlk ? 0x31 : isTbc ? 0x2E : 0x2C,
-    targetNotDead = isWotlk ? 0x77 : isTbc ? 0x72 : 0x6E,
-    targetNotLooted = isWotlk ? 0x79 : isTbc ? 0x74 : 0x70,
-    targetNoPockets = isWotlk ? 0x7B : isTbc ? 0x76 : 0x72,
-    targetNoWeapons = isWotlk ? 0x7C : isTbc ? 0x77 : 0x73, /// "Target has no weapons equipped"
-    targetUnskinnable = isWotlk ? 0x7E : isTbc ? 0x78 : 0x74,
-    highLevel = isWotlk ? 0x24 : isTbc ? 0x22 : 0x20,
-    interrupted = isWotlk ? 0x28 : isTbc ? 0x25 : 0x23,
-    itemNotReady = isWotlk ? 0x2D : isTbc ? 0x2A : 0x28,
-    lineOfSight = isWotlk ? 0x2F : isTbc ? 0x2C : 0x2A,
-    notFishable = isWotlk ? 0x3A : isTbc ? 0x36 : 0x34,
-    moving = isWotlk ? 0x33 : isTbc ? 0x30 : 0x2E,
-    notInfront = isWotlk ? 0x3D : isTbc ? 0x39 : 0x36,
-    notKnown = isWotlk ? 0x3F : isTbc ? 0x3B : 0x38,
-    notReady = isWotlk ? 0x43 : isTbc ? 0x3F : 0x3C,
-    notStanding = isWotlk ? 0x45 : isTbc ? 0x41 : 0x3E,
-    notTrading = isWotlk ? 0x47 : isTbc ? 0x43 : 0x40,         /// "Tried to enchant a trade item, but not trading"
-    notMounted = isWotlk ? 0x40 : isTbc ? 0x3C : 0x39,         /// "You are mounted"
-    notOnTaxi = isWotlk ? 0x41 : isTbc ? 0x3D : 0x3A,          /// "You are in flight"
-    notWhileGhost = isWotlk ? 0x49 : isTbc ? 0x45 : 0x42,
-    noPet = isWotlk ? 0x54 : isTbc ? 0x4F : 0x4C,
-    lowLevel = isWotlk ? 0x30 : isTbc ? 0x2D : 0x2B,
-    trainingPoints = isWotlk ? 0xBB : isTbc ? 0x7E : 0x79,
-    noPower = isWotlk ? 0x55 : isTbc ? 0x50 : 0x4D,
-    outOfRange = isWotlk ? 0x61 : isTbc ? 0x5C : 0x59,
-    reagents = isWotlk ? 0x64 : isTbc ? 0x5F : 0x5C,
-    requiresSpellFocus = isWotlk ? 0x66 : isTbc ? 0x61 : 0x5E, /// "Requires %s": the spell focus id follows
-    totems = isWotlk ? 0x83 : isTbc ? 0x7D : 0x78,             /// a tool missing: the spell's tools follow
+    noComboPoints = byVersion!(0x46, 0x49, 0x4E), /// "That ability requires combo points"
+    notInArena = byVersion!(0xFF, 0x96, 0x97), /// "You can't do that in an arena" (2.4.3 and 3.3.5a)
+    equippedItemClassMainhand = byVersion!(0x1A, 0x1C, 0x1E),
+    notBehind = byVersion!(0x33, 0x35, 0x39),
+    notShapeshift = byVersion!(0x3D, 0x40, 0x44),
+    onlyOutdoors = byVersion!(0x55, 0x58, 0x5D),
+    onlyShapeshift = byVersion!(0x56, 0x59, 0x5E),
+    onlyStealthed = byVersion!(0x57, 0x5A, 0x5F),
+    targetAffectingCombat = byVersion!(0x66, 0x69, 0x6E),
+    unitNotInfront = byVersion!(0x7C, 0x81, 0x86),
+    confused = byVersion!(0x16, 0x18, 0x1A),
+    fleeing = byVersion!(0x1E, 0x20, 0x22),
+    pacified = byVersion!(0x5A, 0x5D, 0x62),
+    silenced = byVersion!(0x60, 0x63, 0x68),
+    stunned = byVersion!(0x64, 0x67, 0x6C),
+    affectingCombat = byVersion!(0x00, 0x00, 0x01),
+    alreadyAtFullHealth = byVersion!(0x01, 0x01, 0x02),
+    alreadyAtFullPower = byVersion!(0x02, 0x03, 0x04),
+    alreadyHaveCharm = byVersion!(0x04, 0x05, 0x06),
+    alreadyHaveSummon = byVersion!(0x05, 0x06, 0x07),
+    alreadyOpen = byVersion!(0x06, 0x07, 0x08),
+    badImplicitTargets = byVersion!(0x09, 0x0A, 0x0B),
+    badTargets = byVersion!(0x0A, 0x0B, 0x0C),
+    casterAuraState = byVersion!(0x12, 0x14, 0x16),
+    targetAuraState = byVersion!(0x67, 0x6A, 0x6F),    /// the target lacks what the spell needs on it (Conflagrate's Immolate), or is immune
+    fizzle = byVersion!(0x1D, 0x1F, 0x21),
+    auraBounced = byVersion!(0x07, 0x08, 0x09),        /// "A more powerful spell is already active"
+    nothingToDispel = byVersion!(0x4E, 0x51, 0x56),
+    casterDead = byVersion!(0x13, 0x15, 0x17),
+    chestInUse = byVersion!(0x15, 0x17, 0x19),
+    dontReport = byVersion!(0x17, 0x19, 0x1B),
+    equippedItemClass = byVersion!(0x19, 0x1B, 0x1D),
+    error = byVersion!(0x1C, 0x1E, 0x20),
+    lowCastLevel = byVersion!(0x2C, 0x2E, 0x31),
+    targetNotDead = byVersion!(0x6E, 0x72, 0x77),
+    targetNotLooted = byVersion!(0x70, 0x74, 0x79),
+    targetNoPockets = byVersion!(0x72, 0x76, 0x7B),
+    targetNoWeapons = byVersion!(0x73, 0x77, 0x7C), /// "Target has no weapons equipped"
+    targetUnskinnable = byVersion!(0x74, 0x78, 0x7E),
+    highLevel = byVersion!(0x20, 0x22, 0x24),
+    interrupted = byVersion!(0x23, 0x25, 0x28),
+    itemNotReady = byVersion!(0x28, 0x2A, 0x2D),
+    lineOfSight = byVersion!(0x2A, 0x2C, 0x2F),
+    notFishable = byVersion!(0x34, 0x36, 0x3A),
+    moving = byVersion!(0x2E, 0x30, 0x33),
+    notInfront = byVersion!(0x36, 0x39, 0x3D),
+    notKnown = byVersion!(0x38, 0x3B, 0x3F),
+    notReady = byVersion!(0x3C, 0x3F, 0x43),
+    notStanding = byVersion!(0x3E, 0x41, 0x45),
+    notTrading = byVersion!(0x40, 0x43, 0x47),         /// "Tried to enchant a trade item, but not trading"
+    notMounted = byVersion!(0x39, 0x3C, 0x40),         /// "You are mounted"
+    notOnTaxi = byVersion!(0x3A, 0x3D, 0x41),          /// "You are in flight"
+    notWhileGhost = byVersion!(0x42, 0x45, 0x49),
+    noPet = byVersion!(0x4C, 0x4F, 0x54),
+    lowLevel = byVersion!(0x2B, 0x2D, 0x30),
+    trainingPoints = byVersion!(0x79, 0x7E, 0xBB),
+    noPower = byVersion!(0x4D, 0x50, 0x55),
+    outOfRange = byVersion!(0x59, 0x5C, 0x61),
+    reagents = byVersion!(0x5C, 0x5F, 0x64),
+    requiresSpellFocus = byVersion!(0x5E, 0x61, 0x66), /// "Requires %s": the spell focus id follows
+    totems = byVersion!(0x78, 0x7D, 0x83),             /// a tool missing: the spell's tools follow
     /// 2.4.3: a kind of tool missing; that kind follows (OregonCore, TrinityCore 3.3.5). 1.12 has no kinds of tool:
     /// never sent there.
-    totemCategory = isWotlk ? 0x82 : isTbc ? 0x7C : 0x78,
-    cantBeDisenchanted = isWotlk ? 0x0E : isTbc ? 0x0D : 0x0C,
+    totemCategory = byVersion!(0x78, 0x7C, 0x82),
+    cantBeDisenchanted = byVersion!(0x0C, 0x0D, 0x0E),
     /// 2.4.3's (CMaNGOS-tbc `SpellDefines.h`; TrinityCore 3.3.5's for 3.3.5a); 1.12 has none: its nearest
-    cantBeMilled = isWotlk ? 0x10 : 0x0C, /// 3.3.5a
-    cantBeProspected = isWotlk ? 0x11 : isTbc ? 0x0F : 0x0C,
-    needMoreItems = isWotlk ? 0x37 : isTbc ? 0x89 : 0x0C, /// ditto
+    cantBeMilled = byVersion!(0x0C, 0x0C, 0x10), /// 3.3.5a
+    cantBeProspected = byVersion!(0x0C, 0x0F, 0x11),
+    needMoreItems = byVersion!(0x0C, 0x89, 0x37), /// ditto
     /// "You can only use this on an object you own" (CMaNGOS's per version; TrinityCore 3.3.5's)
-    notTradeable = isWotlk ? 0x46 : isTbc ? 0x42 : 0x3F,
-    cantCastOnTapped = isWotlk ? 0x12 : isTbc ? 0x10 : 0x0E,
-    itemGone = isWotlk ? 0x2B : isTbc ? 0x28 : 0x26,
-    itemNotFound = isWotlk ? 0x2C : isTbc ? 0x29 : 0x27,
-    tryAgain = isWotlk ? 0x84 : isTbc ? 0x7F : 0x7A,           /// "Failed attempt"
-    noChargesRemain = isWotlk ? 0x4C : isTbc ? 0x47 : 0x44,
-    noAmmo = isWotlk ? 0x4B : isTbc ? 0x46 : 0x43,
-    spellInProgress = isWotlk ? 0x69 : isTbc ? 0x64 : 0x61,
-    targetsDead = isWotlk ? 0x6D : isTbc ? 0x68 : 0x65,
-    targetDueling = isWotlk ? 0x70 : isTbc ? 0x6B : 0x68,   /// "Target is dueling" (just before `targetEnemy` in each)
-    targetEnemy = isWotlk ? 0x71 : isTbc ? 0x6C : 0x69,
-    targetFriendly = isWotlk ? 0x73 : isTbc ? 0x6E : 0x6B,
-    tooClose = isWotlk ? 0x80 : isTbc ? 0x7A : 0x76,
-    tooManyOfItem = isWotlk ? 0x81 : isTbc ? 0x7B : 0x77,
-    noEdibleCorpses = isWotlk ? 0x8D : isTbc ? 0x8B : 0x86,    /// "There are no nearby corpses to eat" (Cannibalize)
-    tooManySkills = isWotlk ? 0xBB : isTbc ? 0x8E : 0x89,
-    unknown = isWotlk ? 0xBB : isTbc ? 0xA8 : 0x91,
-    requiresArea = isWotlk ? 0x65 : isTbc ? 0x60 : 0x91, /// 2.4.3's (1.12 never sends it: there, as `unknown`)
+    notTradeable = byVersion!(0x3F, 0x42, 0x46),
+    cantCastOnTapped = byVersion!(0x0E, 0x10, 0x12),
+    itemGone = byVersion!(0x26, 0x28, 0x2B),
+    itemNotFound = byVersion!(0x27, 0x29, 0x2C),
+    tryAgain = byVersion!(0x7A, 0x7F, 0x84),           /// "Failed attempt"
+    noChargesRemain = byVersion!(0x44, 0x47, 0x4C),
+    noAmmo = byVersion!(0x43, 0x46, 0x4B),
+    spellInProgress = byVersion!(0x61, 0x64, 0x69),
+    targetsDead = byVersion!(0x65, 0x68, 0x6D),
+    targetDueling = byVersion!(0x68, 0x6B, 0x70),   /// "Target is dueling" (just before `targetEnemy` in each)
+    targetEnemy = byVersion!(0x69, 0x6C, 0x71),
+    targetFriendly = byVersion!(0x6B, 0x6E, 0x73),
+    tooClose = byVersion!(0x76, 0x7A, 0x80),
+    tooManyOfItem = byVersion!(0x77, 0x7B, 0x81),
+    noEdibleCorpses = byVersion!(0x86, 0x8B, 0x8D),    /// "There are no nearby corpses to eat" (Cannibalize)
+    tooManySkills = byVersion!(0x89, 0x8E, 0xBB),
+    unknown = byVersion!(0x91, 0xA8, 0xBB),
+    requiresArea = byVersion!(0x91, 0x60, 0x65), /// 2.4.3's (1.12 never sends it: there, as `unknown`)
     /// A spell of other areas (`area_spell`): 3.3.5a's own code (TrinityCore's `SPELL_FAILED_INCORRECT_AREA`, before
     /// `interrupted`); 2.4.3 has none and says `requiresArea` (CMaNGOS-tbc), as does 1.12 here
-    incorrectArea = isWotlk ? 0x27 : isTbc ? 0x60 : 0x91,
+    incorrectArea = byVersion!(0x91, 0x60, 0x27),
     /// 3.3.5a's glyphs (TrinityCore 3.3.5 `SPELL_FAILED_INVALID_GLYPH`, `_UNIQUE_GLYPH`, `_GLYPH_SOCKET_LOCKED`;
     /// the others never send them: there, as `unknown`)
-    invalidGlyph = isWotlk ? 175 : isTbc ? 0xA8 : 0x91,
-    uniqueGlyph = isWotlk ? 176 : isTbc ? 0xA8 : 0x91,
-    glyphSocketLocked = isWotlk ? 177 : isTbc ? 0xA8 : 0x91,
+    invalidGlyph = byVersion!(0x91, 0xA8, 175),
+    uniqueGlyph = byVersion!(0x91, 0xA8, 176),
+    glyphSocketLocked = byVersion!(0x91, 0xA8, 177),
     ok = 0xFF,
 }
 

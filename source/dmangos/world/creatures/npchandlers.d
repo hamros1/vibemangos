@@ -16,7 +16,7 @@
 module dmangos.world.creatures.npchandlers;
 
 /// Bits of `UNIT_NPC_FLAGS`: the services an NPC offers (2.4.3 moved 12 of them: CMaNGOS-tbc and OregonCore `NPCFlags`).
-import dmangos.clientversion : isTbc;
+import dmangos.clientversion : byVersion, isTbc;
 import dmangos.clientversion : isWotlk;
 import dmangos.protocol.npc : capEntries, GossipMessageItem, spiritHealerConfirm;
 import dmangos.scripting.api : NpcWindow;
@@ -28,19 +28,19 @@ enum NpcFlag : uint
 {
     gossip = 0x1,
     questGiver = 0x2,
-    vendor = isTbc ? 0x80 : 0x4,
-    flightMaster = isTbc ? 0x2000 : 0x8,
+    vendor = byVersion!(0x4, 0x80, 0x80),
+    flightMaster = byVersion!(0x8, 0x2000, 0x2000),
     trainer = 0x10,
-    spiritHealer = isTbc ? 0x4000 : 0x20,
-    spiritGuide = isTbc ? 0x8000 : 0x40,
-    innkeeper = isTbc ? 0x10000 : 0x80,
-    banker = isTbc ? 0x20000 : 0x100,
-    petitioner = isTbc ? 0x40000 : 0x200,
-    tabardDesigner = isTbc ? 0x80000 : 0x400,
-    battlemaster = isTbc ? 0x100000 : 0x800,
-    auctioneer = isTbc ? 0x200000 : 0x1000,
-    stableMaster = isTbc ? 0x400000 : 0x2000,
-    repair = isTbc ? 0x1000 : 0x4000,
+    spiritHealer = byVersion!(0x20, 0x4000, 0x4000),
+    spiritGuide = byVersion!(0x40, 0x8000, 0x8000),
+    innkeeper = byVersion!(0x80, 0x10000, 0x10000),
+    banker = byVersion!(0x100, 0x20000, 0x20000),
+    petitioner = byVersion!(0x200, 0x40000, 0x40000),
+    tabardDesigner = byVersion!(0x400, 0x80000, 0x80000),
+    battlemaster = byVersion!(0x800, 0x100000, 0x100000),
+    auctioneer = byVersion!(0x1000, 0x200000, 0x200000),
+    stableMaster = byVersion!(0x2000, 0x400000, 0x400000),
+    repair = byVersion!(0x4000, 0x1000, 0x1000),
 }
 
 /// What a trainer teaches.
@@ -1318,7 +1318,7 @@ package(dmangos.world):
     {
         import dmangos.world.creatures.creature : NpcStandIn;
 
-        enum maxVendorItems = isTbc ? 150 : 128; // the most items a vendor list holds
+        enum maxVendorItems = byVersion!(128, 150, 150); // the most items a vendor list holds
         const request = ++vendorListRequest;
         auto vendor = interactable(guid, NpcFlag.vendor);
         if (vendor is null)

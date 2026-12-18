@@ -14,6 +14,7 @@ import std.algorithm.comparison : max, min;
 import std.math : round;
 import std.traits : EnumMembers;
 import dmangos.clientversion : isTbc, isWotlk;
+import dmangos.rules : rules;
 
 public import dmangos.world.core.defines : Power, Stat;
 import dmangos.world.core.defines;
@@ -95,13 +96,13 @@ void addItemRating(ref int[combatRatings] ratings, uint type, int value) pure no
     case 31:
         ratings[hitMelee] += value;
         ratings[hitRanged] += value;
-        static if (isWotlk)
+        if (rules.ratingsServeSpells)
             ratings[hitSpell] += value;
         break;
     case 32:
         ratings[critMelee] += value;
         ratings[critRanged] += value;
-        static if (isWotlk)
+        if (rules.ratingsServeSpells)
             ratings[critSpell] += value;
         break;
     case 33: ratings[hitTakenMelee] += value; ratings[hitTakenRanged] += value; ratings[hitTakenSpell] += value; break;
@@ -109,7 +110,7 @@ void addItemRating(ref int[combatRatings] ratings, uint type, int value) pure no
     case 36:
         ratings[hasteMelee] += value;
         ratings[hasteRanged] += value;
-        static if (isWotlk)
+        if (rules.ratingsServeSpells)
             ratings[hasteSpell] += value;
         break;
     case 37: ratings[expertise] += value; break;
@@ -488,10 +489,9 @@ private float meleeAttackPower(ubyte classId, uint level, const float[5] s, ubyt
     case PlayerClass.hunter:
         return l * 2 + s[Stat.strength] + s[Stat.agility] - 20;
     case PlayerClass.shaman: // (3.3.5a: strength and agility, as a rogue's: the cores' estimate, TrinityCore)
-        return l * 2 + s[Stat.strength] * (isWotlk ? 1 : 2)
-            + (isWotlk ? s[Stat.agility] : 0) - 20;
+        return l * 2 + s[Stat.strength] * rules.shamanApPerStrength + s[Stat.agility] * rules.shamanApPerAgility - 20;
     case 6: // 3.3.5a's Death Knight: a warrior's (the cores' estimate, TrinityCore)
-        return isWotlk ? l * 3 + s[Stat.strength] * 2 - 20 : 0;
+        return rules.deathKnights ? l * 3 + s[Stat.strength] * 2 - 20 : 0;
     case PlayerClass.mage:
     case PlayerClass.priest:
     case PlayerClass.warlock:
@@ -507,11 +507,7 @@ private float rangedAttackPower(ubyte classId, uint level, const float[5] s) pur
     switch (classId)
     {
     case PlayerClass.hunter:
-        // Patch 2.0.1: "1 Agility will now grant 1 Ranged Attack Power" (1.12: 2)
-        static if (isTbc)
-            return l * 2 + s[Stat.agility] - 10;
-        else
-            return l * 2 + s[Stat.agility] * 2 - 10;
+        return l * 2 + s[Stat.agility] * rules.hunterRangedApPerAgility - 10;
     case PlayerClass.rogue:
     case PlayerClass.warrior:
         return l + s[Stat.agility] - 10;
@@ -819,18 +815,12 @@ MeleeChances meleeChances(const ChanceInputs input) pure nothrow @nogc @safe
     // 2.4.3 PaperDollFrame.lua gives 0.05 per strength, also observed on the July 2008 Armory
     // (docs/research/rules-second-pass.md). Borodin's Feb 2007 Shield Mastery report describes
     // multiplying the combined shield, item and strength value. The DBC tooltip omits the order.
-    static if (isWotlk)
-        const strengthBlock = input.strength * 0.5f - 10;
-    else static if (isTbc)
-        const strengthBlock = input.strength / 20;
-    else
-        const strengthBlock = input.strength / 20 - 1;
+    const strengthBlock = input.strength / rules.strengthPerBlock - rules.strengthBlockLess;
     // 1.12: the percent auras on the shield's own block alone, as before; whether they take the rest too is not
     // known (docs/research/rules-second-pass.md, 353)
-    static if (isTbc)
-        const shield = (cast(float) input.shieldBlock + input.flatBlock + strengthBlock) * input.shieldBlockPercent;
-    else
-        const shield = input.shieldBlock * input.shieldBlockPercent + input.flatBlock + strengthBlock;
+    const shield = rules.blockPercentOnAll
+        ? (cast(float) input.shieldBlock + input.flatBlock + strengthBlock) * input.shieldBlockPercent
+        : input.shieldBlock * input.shieldBlockPercent + input.flatBlock + strengthBlock;
     r.shieldBlock = shield < 0 ? 0 : cast(uint) shield;
     return r;
 }

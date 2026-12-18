@@ -1116,7 +1116,7 @@ mixin template TbcClassRules()
             // 3.3.5a's: its Conflagrate's flag moved, Chaos Bolt's added; Improved Soul Leech's mana too.
             static immutable uint[] soulLeech = [30293, 30295, 30296];
             enum ulong soulLeechSpells = 0x1 | 0x80 | 0x100 | 0x40_0000_0000 | 0x80_0000_0000
-                | (isWotlk ? 0x0082_0000_0000_0000 : 0x200);
+                | byVersion!(0x200, 0x200, 0x0082_0000_0000_0000);
             if (soulLeech.canFind(aura.spell.id))
             {
                 if (hit.spell is null || !ofFamily(hit.spell, SpellFamily.warlock, soulLeechSpells) || hit.damage == 0)
@@ -1167,7 +1167,7 @@ mixin template TbcClassRules()
             }
             // Earth Shield: a blow taken heals its holder for the shield's first amount, a charge a time (379, "Earth
             // Shield"; its ranks 974, 32593, 32594). The heal is its holder's (the cores' cast it as the shaman's).
-            static immutable uint[] earthShield = [974u, 32593, 32594] ~ (isWotlk ? [49283u, 49284] : null);
+            static immutable uint[] earthShield = [974u, 32593, 32594] ~ since(ClientVersion.wotlk, [49_283u, 49_284]);
             enum uint earthShieldHeal = 379;
             if (earthShield.canFind(aura.spell.id))
             {

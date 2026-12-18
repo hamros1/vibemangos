@@ -6,10 +6,10 @@ module dmangos.protocol.reputation;
 import dmangos.bytes;
 import dmangos.protocol.packet : Packet;
 import dmangos.protocol.opcodes;
-import dmangos.clientversion : isTbc, isWotlk;
+import dmangos.clientversion : byVersion, isTbc, isWotlk;
 
 /// Reputation list entries (64 in 1.12, 128 in 2.4.3: CMaNGOS-tbc `SendInitialReputations`).
-enum reputationListSize = isTbc ? 128 : 64;
+enum reputationListSize = byVersion!(64, 128, 128);
 
 /// A faction's line in `initializeFactions`: its flags and its standing (0, 0 for a faction not in the list).
 struct FactionLine

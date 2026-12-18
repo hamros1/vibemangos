@@ -8,7 +8,7 @@
  */
 module dmangos.world.spells;
 
-import dmangos.clientversion : isTbc, isWotlk;
+import dmangos.clientversion : byVersion, isTbc, isWotlk;
 import dmangos.protocol.spell : CastNeeds;
 import dmangos.world.spells.linktypes : SpellLink;
 import dmangos.world.spells.tooltipmasks : fixAffectMasks;
@@ -310,7 +310,7 @@ enum spellQuery = "SELECT id, attributes, attributes_ex, attributes_ex_2, stance
     ~ "FROM spell_override";
 
 /// A spell's school index from its mask (Spell.dbc's reader does it itself: `tbcspells`).
-private enum schoolColumn = isTbc ? "school_mask" : "CAST(LOG2(school_mask) AS UNSIGNED)";
+private enum schoolColumn = byVersion!("CAST(LOG2(school_mask) AS UNSIGNED)", "school_mask", "school_mask");
 /// `spell_template`'s casting columns, in `SpellCastRow` order.
 enum spellCastQuery = "SELECT id, spell_name, " ~ schoolColumn ~ ", dispel, mechanic, attributes_ex_3, stances_not, targets, "
     ~ "target_creature_type, requires_spell_focus, target_aura_state, casting_time_index, interrupt_flags, aura_interrupt_flags, "
@@ -328,8 +328,8 @@ enum spellCastQuery = "SELECT id, spell_name, " ~ schoolColumn ~ ", dispel, mech
     ~ "spell_family_flags, max_affected_targets, damage_class, prevention_type, damage_multiplier_1, damage_multiplier_2, "
     ~ "damage_multiplier_3, effect_mechanic_1, effect_mechanic_2, effect_mechanic_3, totem_1, totem_2, attributes_serverside, attributes_ex_4"
     // (2.4.3's Spell.dbc has a second misc value: a summon's properties, a stat's spell power's stat; 1.12's none)
-    ~ (isTbc ? ", effect_misc_value_b_1, effect_misc_value_b_2, effect_misc_value_b_3" : ", 0, 0, 0")
-    ~ (isTbc ? ", totem_category_1, totem_category_2" : ", 0, 0")
+    ~ byVersion!(", 0, 0, 0", ", effect_misc_value_b_1, effect_misc_value_b_2, effect_misc_value_b_3", ", effect_misc_value_b_1, effect_misc_value_b_2, effect_misc_value_b_3")
+    ~ byVersion!(", 0, 0", ", totem_category_1, totem_category_2", ", totem_category_1, totem_category_2")
     ~ (isTbc
         ? ", attributes_ex_5, attributes_ex_6, caster_aura_state_not, target_aura_state_not" : ", 0, 0, 0, 0")
     // (3.3.5a's Spell.dbc: the class masks, the third family word, the coefficients, the aura spells; 2.4.3's has none)
@@ -339,7 +339,7 @@ enum spellCastQuery = "SELECT id, spell_name, " ~ schoolColumn ~ ", dispel, mech
             ~ "effect_bonus_multiplier_3, caster_aura_spell, target_aura_spell, exclude_caster_aura_spell, "
             ~ "exclude_target_aura_spell"
         : ", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0")
-    ~ (isTbc ? ", rune_cost_id" : ", 0") // (2.4.3: none)
+    ~ byVersion!(", 0", ", rune_cost_id", ", rune_cost_id") // (2.4.3: none)
     ~ " FROM spell_override";
 
 /// One row of `spellCastQuery` (flat, for `Row.as`).

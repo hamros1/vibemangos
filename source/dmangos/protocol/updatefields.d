@@ -20,13 +20,13 @@
  */
 module dmangos.protocol.updatefields;
 
-import dmangos.clientversion : isTbc, isWotlk;
+import dmangos.clientversion : byVersion, isTbc, isWotlk;
 
 /// Visible aura slots, and how many of them are for positive auras.
 /// (2.4.3: 56, 40 of them positive: CMaNGOS-tbc and OregonCore `MAX_AURAS`, `MAX_POSITIVE_AURAS`)
 /// (3.3.5a: 255, the client's slot a byte and 0xFF none, `CGUnit_C::OnAuraUpdate`; one range for both kinds)
-enum uint maxAuras = isWotlk ? 255 : isTbc ? 56 : 48,
-    maxPositiveAuras = isWotlk ? 0 : isTbc ? 40 : 32;
+enum uint maxAuras = byVersion!(48, 56, 255),
+    maxPositiveAuras = byVersion!(32, 40, 0);
 
 /// `TypeMask`, sent in `OBJECT_FIELD_TYPE`.
 enum TypeMask : uint
@@ -1406,6 +1406,6 @@ else
  */
 enum shapeshiftFormField = isTbc ? UNIT_FIELD_BYTES_2 : UNIT_FIELD_BYTES_1;
 /// ditto
-enum ubyte shapeshiftFormByte = isTbc ? 3 : 2;
+enum ubyte shapeshiftFormByte = byVersion!(2, 3, 3);
 /// ditto
-enum ubyte visFlagsByte = isTbc ? 2 : 3;
+enum ubyte visFlagsByte = byVersion!(3, 2, 2);

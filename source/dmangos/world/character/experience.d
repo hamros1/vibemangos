@@ -5,6 +5,7 @@
 module dmangos.world.character.experience;
 
 import dmangos.cluster.protocol : KillShare;
+import dmangos.rules : rules;
 
 /**
  * The highest level that is grey (worth nothing) to a player of `level`: Wowpedia "Mob experience"'s table,
@@ -19,7 +20,7 @@ uint grayLevel(uint level) pure nothrow @nogc @safe
         return level - 5 - level / 10;
     // 2.4.3: level 60 and up, nine below (51 at 60, as the page says the Burning Crusade made it; CMaNGOS-tbc
     // `GetGrayLevel`)
-    if (imported!"dmangos.clientversion".isTbc && level >= 60)
+    if (rules.grayNineBelowFrom && level >= rules.grayNineBelowFrom)
         return level - 9;
     return level - 1 - level / 5;
 }
@@ -61,10 +62,8 @@ uint zeroDifference(uint level) pure nothrow @nogc @safe
 /// What a creature of `mobLevel` is worth to a player of `level`, before its rank and multiplier.
 float baseGain(uint level, uint mobLevel, uint expansion = 0) pure nothrow @nogc @safe
 {
-    // 2.4.3: The Burning Crusade's content adds 235, not 45 (CMaNGOS-tbc `BaseGain`, by the map's expansion); 3.3.5a's
-    // Northrend 580 (TrinityCore's `BaseGain`; Wowpedia "Mob experience": the cores' estimate)
-    import dmangos.clientversion : isTbc, isWotlk;
-    const base = level * 5 + (isWotlk && expansion >= 2 ? 580 : isTbc && expansion >= 1 ? 235 : 45);
+    // (by the map's expansion: `rules.killBaseGain`)
+    const base = level * 5 + rules.killBaseGain[expansion > 2 ? 2 : expansion];
     if (mobLevel >= level)
     {
         const diff = mobLevel - level > 4 ? 4 : mobLevel - level;
@@ -115,9 +114,7 @@ void withPetValue(ref KillShare share, const KillValue value, float petShare,
  */
 float eliteFactor(KillPlace place) pure nothrow @nogc @safe
 {
-    // (3.3.5a: 2.75 in an instance, TrinityCore 3.3.5's `Trinity::XP::Gain`: the cores' estimate)
-    enum float inDungeon = imported!"dmangos.clientversion".isWotlk ? 2.75f : 2.5f;
-    return place == KillPlace.dungeon ? inDungeon : 2.0f;
+    return place == KillPlace.dungeon ? rules.eliteDungeonFactor : 2.0f;
 }
 
 /// The experience a kill gives a player of `level` (kill rate 1, no damage by others).

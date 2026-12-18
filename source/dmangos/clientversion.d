@@ -41,3 +41,31 @@ enum ushort[3] clientBuilds = [5875, 8606, 12340];
 
 /// This build's client.
 enum ushort clientBuild = clientBuilds[clientVersion];
+
+/**
+ * This build's of three values, 1.12's, 2.4.3's and 3.3.5a's: a value that is not a game rule (a wire constant, a
+ * client file's layout) but differs by version, read side by side (`byVersion!(0x46, 0x49, 0x4E)`). A rule is
+ * `dmangos.rules`'s.
+ */
+enum byVersion(alias classic, alias tbc, alias wotlk) = isWotlk ? wotlk : isTbc ? tbc : classic;
+
+/// `ids` (or pairs of ids) that client version `from` added: none before it. For a list that grew with the versions:
+/// `[20_467u, 20_963] ~ since(ClientVersion.tbc, [27_171u])`.
+uint[] since(ClientVersion from, uint[] ids) pure nothrow @nogc @safe
+{
+    return clientVersion >= from ? ids : null;
+}
+
+/// ditto
+uint[2][] since(ClientVersion from, uint[2][] ids) pure nothrow @nogc @safe
+{
+    return clientVersion >= from ? ids : null;
+}
+
+unittest
+{
+    static assert(byVersion!(1, 2, 3) == clientVersion + 1);
+    static assert(byVersion!("a", "b", "b").length == 1);
+    static assert(([1u] ~ since(ClientVersion.tbc, [2u]) ~ since(ClientVersion.wotlk, [3u])).length == clientVersion + 1);
+    static assert(since(ClientVersion.wotlk, [[1, 2]]).length == isWotlk);
+}

@@ -9,7 +9,7 @@
  */
 module dmangos.protocol.opcodes;
 
-import dmangos.clientversion : isTbc, isWotlk;
+import dmangos.clientversion : byVersion, isTbc, isWotlk;
 
 /**
  * World packet opcodes (subset). A name's value is its number in this build's client: 2.4.3 and 3.3.5a keep 1.12's
@@ -313,8 +313,8 @@ enum Opcode : uint
     CMSG_QUESTGIVER_STATUS_QUERY = 0x182,
     SMSG_QUESTGIVER_STATUS = 0x183,
     /// Every mark in sight: 2.4.3's (CMaNGOS-tbc `Opcodes.h`) one below 3.3.5a's
-    CMSG_QUESTGIVER_STATUS_MULTIPLE_QUERY = isWotlk ? 0x417 : 0x416,
-    SMSG_QUESTGIVER_STATUS_MULTIPLE = isWotlk ? 0x418 : 0x417, /// ditto
+    CMSG_QUESTGIVER_STATUS_MULTIPLE_QUERY = byVersion!(0x416, 0x416, 0x417),
+    SMSG_QUESTGIVER_STATUS_MULTIPLE = byVersion!(0x417, 0x417, 0x418), /// ditto
     CMSG_QUESTGIVER_HELLO = 0x184,
     SMSG_QUESTGIVER_QUEST_LIST = 0x185,
     CMSG_QUESTGIVER_QUERY_QUEST = 0x186,
@@ -469,10 +469,10 @@ enum Opcode : uint
     SMSG_LOOT_ROLL = 0x2A2,
     CMSG_LOOT_MASTER_GIVE = 0x2A3,
     SMSG_LOOT_MASTER_LIST = 0x2A4,
-    SMSG_LOOT_LIST = isWotlk ? 0x3F9 : 0x3F8, /// (2.4.3's) a corpse's looters
-    SMSG_USERLIST_ADD = isWotlk ? 0x3F0 : 0x3EF,    /// (2.4.3's) one joined a built-in channel: its member list
-    SMSG_USERLIST_REMOVE = isWotlk ? 0x3F1 : 0x3F0, /// (2.4.3's) one left a channel
-    SMSG_USERLIST_UPDATE = isWotlk ? 0x3F2 : 0x3F1, /// (2.4.3's) one joined a player's channel
+    SMSG_LOOT_LIST = byVersion!(0x3F8, 0x3F8, 0x3F9), /// (2.4.3's) a corpse's looters
+    SMSG_USERLIST_ADD = byVersion!(0x3EF, 0x3EF, 0x3F0),    /// (2.4.3's) one joined a built-in channel: its member list
+    SMSG_USERLIST_REMOVE = byVersion!(0x3F0, 0x3F0, 0x3F1), /// (2.4.3's) one left a channel
+    SMSG_USERLIST_UPDATE = byVersion!(0x3F1, 0x3F1, 0x3F2), /// (2.4.3's) one joined a player's channel
     SMSG_SET_FORCED_REACTIONS = 0x2A5,
     SMSG_RAID_GROUP_ONLY = 0x286,
     CMSG_GOSSIP_HELLO = 0x17B,
@@ -593,11 +593,11 @@ enum Opcode : uint
     MSG_RAID_TARGET_UPDATE = 0x321,
     MSG_RAID_READY_CHECK = 0x322,
     MSG_RAID_READY_CHECK_CONFIRM = 0x3AE,  /// (2.4.3's) a member's answer, to the whole group
-    MSG_RAID_READY_CHECK_FINISHED = isWotlk ? 0x3C6 : 0x3C5, /// (2.4.3's) the leader's client closes the check
+    MSG_RAID_READY_CHECK_FINISHED = byVersion!(0x3C5, 0x3C5, 0x3C6), /// (2.4.3's) the leader's client closes the check
     SMSG_PET_ACTION_SOUND = 0x324,
     SMSG_SPELLINSTAKILLLOG = 0x32F,
     SMSG_EXPECTED_SPAM_RECORDS = 0x332,
-    SMSG_DEFENSE_MESSAGE = isTbc ? 0x33A : 0x33B,
+    SMSG_DEFENSE_MESSAGE = byVersion!(0x33B, 0x33A, 0x33A),
     CMSG_GUILD_QUERY = 0x054,
     SMSG_GUILD_QUERY_RESPONSE = 0x055,
     CMSG_GUILD_CREATE = 0x081,
@@ -681,21 +681,21 @@ enum Opcode : uint
     SMSG_ARENA_ERROR = 0x376,
     MSG_INSPECT_ARENA_TEAMS = 0x377,
     SMSG_DEATH_RELEASE_LOC = 0x378, /// (2.4.3's) where a released ghost's graveyard is, for its map
-    CMSG_GUILD_BANKER_ACTIVATE = isWotlk ? 0x3E6 : 0x3E5,   /// (2.4.3's) the guild vault used
-    CMSG_GUILD_BANK_QUERY_TAB = isWotlk ? 0x3E7 : 0x3E6,
-    SMSG_GUILD_BANK_LIST = isWotlk ? 0x3E8 : 0x3E7,
-    CMSG_GUILD_BANK_SWAP_ITEMS = isWotlk ? 0x3E9 : 0x3E8,
-    CMSG_GUILD_BANK_BUY_TAB = isWotlk ? 0x3EA : 0x3E9,
-    CMSG_GUILD_BANK_UPDATE_TAB = isWotlk ? 0x3EB : 0x3EA,
-    CMSG_GUILD_BANK_DEPOSIT_MONEY = isWotlk ? 0x3EC : 0x3EB,
-    CMSG_GUILD_BANK_WITHDRAW_MONEY = isWotlk ? 0x3ED : 0x3EC,
-    MSG_GUILD_BANK_LOG_QUERY = isWotlk ? 0x3EE : 0x3ED,
-    CMSG_SPELLCLICK = isWotlk ? 0x3F8 : 0x3F7, /// (2.4.3's) a creature clicked
-    MSG_GUILD_PERMISSIONS = isWotlk ? 0x3FD : 0x3FC,
-    MSG_GUILD_BANK_MONEY_WITHDRAWN = isWotlk ? 0x3FE : 0x3FD,
-    MSG_GUILD_EVENT_LOG_QUERY = isWotlk ? 0x3FF : 0x3FE, /// (2.4.3's) the guild's event log
-    MSG_QUERY_GUILD_BANK_TEXT = isWotlk ? 0x40A : 0x409,
-    CMSG_SET_GUILD_BANK_TEXT = isWotlk ? 0x40B : 0x40A,             /// (2.4.3's) gems put in an item's sockets
+    CMSG_GUILD_BANKER_ACTIVATE = byVersion!(0x3E5, 0x3E5, 0x3E6),   /// (2.4.3's) the guild vault used
+    CMSG_GUILD_BANK_QUERY_TAB = byVersion!(0x3E6, 0x3E6, 0x3E7),
+    SMSG_GUILD_BANK_LIST = byVersion!(0x3E7, 0x3E7, 0x3E8),
+    CMSG_GUILD_BANK_SWAP_ITEMS = byVersion!(0x3E8, 0x3E8, 0x3E9),
+    CMSG_GUILD_BANK_BUY_TAB = byVersion!(0x3E9, 0x3E9, 0x3EA),
+    CMSG_GUILD_BANK_UPDATE_TAB = byVersion!(0x3EA, 0x3EA, 0x3EB),
+    CMSG_GUILD_BANK_DEPOSIT_MONEY = byVersion!(0x3EB, 0x3EB, 0x3EC),
+    CMSG_GUILD_BANK_WITHDRAW_MONEY = byVersion!(0x3EC, 0x3EC, 0x3ED),
+    MSG_GUILD_BANK_LOG_QUERY = byVersion!(0x3ED, 0x3ED, 0x3EE),
+    CMSG_SPELLCLICK = byVersion!(0x3F7, 0x3F7, 0x3F8), /// (2.4.3's) a creature clicked
+    MSG_GUILD_PERMISSIONS = byVersion!(0x3FC, 0x3FC, 0x3FD),
+    MSG_GUILD_BANK_MONEY_WITHDRAWN = byVersion!(0x3FD, 0x3FD, 0x3FE),
+    MSG_GUILD_EVENT_LOG_QUERY = byVersion!(0x3FE, 0x3FE, 0x3FF), /// (2.4.3's) the guild's event log
+    MSG_QUERY_GUILD_BANK_TEXT = byVersion!(0x409, 0x409, 0x40A),
+    CMSG_SET_GUILD_BANK_TEXT = byVersion!(0x40A, 0x40A, 0x40B),             /// (2.4.3's) gems put in an item's sockets
     SMSG_TITLE_EARNED = 0x373,            /// (2.4.3's) a title learned (or lost)
     // 2.4.3's Looking For Group tool (3.3.5a's numbers here are its Dungeon Finder's: handled in 2.4.3 only)
     MSG_LOOKING_FOR_GROUP = 0x1FF,
@@ -714,19 +714,19 @@ enum Opcode : uint
     CMSG_SET_TITLE = 0x374,               /// (2.4.3's) the title shown chosen
     CMSG_CANCEL_MOUNT_AURA = 0x375,       /// (2.4.3's) the mount button pressed: off the mount
     CMSG_CANCEL_TEMP_ENCHANTMENT = 0x379, /// (2.4.3's) a worn item's temporary enchantment removed
-    SMSG_TOTEM_CREATED = isWotlk ? 0x413 : 0x412,           /// (2.4.3's) the totem bar's slot filled
-    CMSG_OPT_OUT_OF_LOOT = isWotlk ? 0x409 : 0x408, /// (2.4.3's) "Pass on Loot"
-    CMSG_CHANNEL_DISPLAY_LIST = isWotlk ? 0x3D2 : 0x3D1, /// (2.4.3's) the pane's list
-    CMSG_GET_CHANNEL_MEMBER_COUNT = isWotlk ? 0x3D4 : 0x3D3, /// (2.4.3's)
-    SMSG_CHANNEL_MEMBER_COUNT = isWotlk ? 0x3D5 : 0x3D4,     /// (2.4.3's)
-    CMSG_REPORT_PVP_AFK = isWotlk ? 0x3E4 : 0x3E3, /// (2.4.3's) a battleground player idle
+    SMSG_TOTEM_CREATED = byVersion!(0x412, 0x412, 0x413),           /// (2.4.3's) the totem bar's slot filled
+    CMSG_OPT_OUT_OF_LOOT = byVersion!(0x408, 0x408, 0x409), /// (2.4.3's) "Pass on Loot"
+    CMSG_CHANNEL_DISPLAY_LIST = byVersion!(0x3D1, 0x3D1, 0x3D2), /// (2.4.3's) the pane's list
+    CMSG_GET_CHANNEL_MEMBER_COUNT = byVersion!(0x3D3, 0x3D3, 0x3D4), /// (2.4.3's)
+    SMSG_CHANNEL_MEMBER_COUNT = byVersion!(0x3D4, 0x3D4, 0x3D5),     /// (2.4.3's)
+    CMSG_REPORT_PVP_AFK = byVersion!(0x3E3, 0x3E3, 0x3E4), /// (2.4.3's) a battleground player idle
     CMSG_GMSURVEY_SUBMIT = 0x32A, /// (2.4.3's) a game master survey's answers
-    CMSG_COMPLAIN = isWotlk ? 0x3C7 : 0x3C6,       /// (2.4.3's) a spammer reported
-    SMSG_COMPLAIN_RESULT = isWotlk ? 0x3C8 : 0x3C7, /// (2.4.3's) ditto: received
-    SMSG_CROSSED_INEBRIATION_THRESHOLD = isWotlk ? 0x3C1 : 0x3C0, /// (2.4.3's) "You feel tipsy", "X looks drunk"
+    CMSG_COMPLAIN = byVersion!(0x3C6, 0x3C6, 0x3C7),       /// (2.4.3's) a spammer reported
+    SMSG_COMPLAIN_RESULT = byVersion!(0x3C7, 0x3C7, 0x3C8), /// (2.4.3's) ditto: received
+    SMSG_CROSSED_INEBRIATION_THRESHOLD = byVersion!(0x3C0, 0x3C0, 0x3C1), /// (2.4.3's) "You feel tipsy", "X looks drunk"
     SMSG_MOTD = 0x33D,            /// (2.4.3's) the message of the day
-    SMSG_INSPECT_TALENT = isWotlk ? 0x3F4 : 0x3F3, /// (2.4.3's) a player inspected, with its talents
-    CMSG_TOTEM_DESTROYED = isWotlk ? 0x414 : 0x413,         /// (2.4.3's) a totem right-clicked away, by its slot
+    SMSG_INSPECT_TALENT = byVersion!(0x3F3, 0x3F3, 0x3F4), /// (2.4.3's) a player inspected, with its talents
+    CMSG_TOTEM_DESTROYED = byVersion!(0x413, 0x413, 0x414),         /// (2.4.3's) a totem right-clicked away, by its slot
     SMSG_MOVE_SET_CAN_FLY = 0x343,     /// (2.4.3's) flying allowed, an order the client acknowledges
     SMSG_MOVE_UNSET_CAN_FLY = 0x344,
     CMSG_MOVE_SET_CAN_FLY_ACK = 0x345,
@@ -748,8 +748,8 @@ enum Opcode : uint
     CMSG_FORCE_FLIGHT_BACK_SPEED_CHANGE_ACK = 0x384,
     SMSG_UPDATE_COMBO_POINTS = 0x39D, /// the combo points and their target (1.12: player fields)
     SMSG_SET_EXTRA_AURA_INFO = 0x3A4, /// 2.4.3's: an aura's time on another unit, for its caster
-    SMSG_FEATURE_SYSTEM_STATUS = isWotlk ? 0x3C9 : 0x3C8,
-    SMSG_SEND_UNLEARN_SPELLS = isWotlk ? 0x41E : 0x41D,
+    SMSG_FEATURE_SYSTEM_STATUS = byVersion!(0x3C8, 0x3C8, 0x3C9),
+    SMSG_SEND_UNLEARN_SPELLS = byVersion!(0x41D, 0x41D, 0x41E),
     // 3.3.5a's only (TrinityCore 3.3.5 `Opcodes.h`): past the other clients' numbers
     CMSG_CANCEL_GROWTH_AURA = 0x29B,       /// 3.3.5a's: its growth auras cancelled (the client's "cancel aura" menu)
     CMSG_QUEST_POI_QUERY = 0x1E3,          /// 3.3.5a's: the map areas of the quests in the log (25 at most)
@@ -881,8 +881,7 @@ enum Opcode : uint
 
 /// One past the highest opcode the build's client uses: 1.12's 0x33C, 2.4.3's 0x424 (CMaNGOS-tbc `NUM_MSG_TYPES`). A
 /// header naming one past it is malformed.
-enum uint numMessageTypes = isWotlk ? 0x51F
-    : isTbc ? 0x424 : 0x33C;
+enum uint numMessageTypes = byVersion!(0x33C, 0x424, 0x51F);
 
 /// Result codes of `SMSG_AUTH_RESPONSE` (the AUTH_* range of the response codes).
 enum AuthResponse : ubyte
@@ -922,67 +921,67 @@ enum CharacterLoginFailure : ubyte
     CHAR_LOGIN_LOCKED_FOR_TRANSFER = 0x06,
     CHAR_LOGIN_LOCKED_BY_BILLING = 0x07,
     /// (3.3.5a's 8 is "locked by the mobile auction house": its plain failure is 0, survey 1's decomp)
-    CHAR_LOGIN_FAILED = isWotlk ? 0x00 : 0x08,
+    CHAR_LOGIN_FAILED = byVersion!(0x08, 0x08, 0x00),
 }
 
 /// Result codes of `SMSG_CHAR_CREATE` and `SMSG_CHAR_DELETE` (the CHAR_* range of the response codes).
 /// (2.4.3 renumbered them: CMaNGOS-tbc `ResponseCodes`.)
 enum CharacterResponse : ubyte
 {
-    CHAR_CREATE_IN_PROGRESS = isTbc ? 0x2E : 0x2D,
-    CHAR_CREATE_SUCCESS = isTbc ? 0x2F : 0x2E,
-    CHAR_CREATE_ERROR = isTbc ? 0x30 : 0x2F,
-    CHAR_CREATE_FAILED = isTbc ? 0x31 : 0x30,
-    CHAR_CREATE_NAME_IN_USE = isTbc ? 0x32 : 0x31,
-    CHAR_CREATE_PVP_TEAMS_VIOLATION = isTbc ? 0x34 : 0x33,
-    CHAR_CREATE_SERVER_LIMIT = isTbc ? 0x35 : 0x34,
-    CHAR_CREATE_ACCOUNT_LIMIT = isTbc ? 0x36 : 0x35,
+    CHAR_CREATE_IN_PROGRESS = byVersion!(0x2D, 0x2E, 0x2E),
+    CHAR_CREATE_SUCCESS = byVersion!(0x2E, 0x2F, 0x2F),
+    CHAR_CREATE_ERROR = byVersion!(0x2F, 0x30, 0x30),
+    CHAR_CREATE_FAILED = byVersion!(0x30, 0x31, 0x31),
+    CHAR_CREATE_NAME_IN_USE = byVersion!(0x31, 0x32, 0x32),
+    CHAR_CREATE_PVP_TEAMS_VIOLATION = byVersion!(0x33, 0x34, 0x34),
+    CHAR_CREATE_SERVER_LIMIT = byVersion!(0x34, 0x35, 0x35),
+    CHAR_CREATE_ACCOUNT_LIMIT = byVersion!(0x35, 0x36, 0x36),
     /// 3.3.5a's: a Death Knight needs a level 55 character on the realm; one Death Knight a realm (TrinityCore 3.3.5
     /// `ResponseCodes`; the others never send them: there, as `CHAR_CREATE_FAILED`)
-    CHAR_CREATE_LEVEL_REQUIREMENT = isWotlk ? 59 : isTbc ? 0x31 : 0x30,
-    CHAR_CREATE_UNIQUE_CLASS_LIMIT = isWotlk ? 60 : isTbc ? 0x31 : 0x30, /// ditto
+    CHAR_CREATE_LEVEL_REQUIREMENT = byVersion!(0x30, 0x31, 59),
+    CHAR_CREATE_UNIQUE_CLASS_LIMIT = byVersion!(0x30, 0x31, 60), /// ditto
     /// In the client's order between NAME_IN_USE and PVP_TEAMS_VIOLATION (as vmangos numbers them). CMaNGOS has
     /// 0x3A, marked unsure, which the client shows as "character deletion failed".
-    CHAR_CREATE_DISABLED = isTbc ? 0x33 : 0x32,
-    CHAR_DELETE_IN_PROGRESS = isWotlk ? 0x46 : isTbc ? 0x3A : 0x38,
-    CHAR_DELETE_SUCCESS = isWotlk ? 0x47 : isTbc ? 0x3B : 0x39,
-    CHAR_DELETE_FAILED = isWotlk ? 0x48 : isTbc ? 0x3C : 0x3A,
-    CHAR_DELETE_FAILED_GUILD_LEADER = isWotlk ? 0x4A : isTbc ? 0x3E : 0x3A, /// the same code as `CHAR_DELETE_FAILED`: the real one is not known
+    CHAR_CREATE_DISABLED = byVersion!(0x32, 0x33, 0x33),
+    CHAR_DELETE_IN_PROGRESS = byVersion!(0x38, 0x3A, 0x46),
+    CHAR_DELETE_SUCCESS = byVersion!(0x39, 0x3B, 0x47),
+    CHAR_DELETE_FAILED = byVersion!(0x3A, 0x3C, 0x48),
+    CHAR_DELETE_FAILED_GUILD_LEADER = byVersion!(0x3A, 0x3E, 0x4A), /// the same code as `CHAR_DELETE_FAILED`: the real one is not known
 }
 
 /// The kind of a chat message (`SMSG_MESSAGECHAT`, `CMSG_MESSAGECHAT`).
 /// (2.4.3 renumbered them all: CMaNGOS-tbc `ChatMsg`.)
 enum ChatType : uint
 {
-    CHAT_MSG_SAY = isTbc ? 0x1 : 0x00,
-    CHAT_MSG_PARTY = isTbc ? 0x2 : 0x01,
+    CHAT_MSG_SAY = byVersion!(0x00, 0x1, 0x1),
+    CHAT_MSG_PARTY = byVersion!(0x01, 0x2, 0x2),
     CHAT_MSG_PARTY_LEADER = 0x33, /// 3.3.5a's: the party's leader says it
-    CHAT_MSG_RAID = isTbc ? 0x3 : 0x02,
-    CHAT_MSG_GUILD = isTbc ? 0x4 : 0x03,
-    CHAT_MSG_OFFICER = isTbc ? 0x5 : 0x04,
-    CHAT_MSG_YELL = isTbc ? 0x6 : 0x05,
-    CHAT_MSG_WHISPER = isTbc ? 0x7 : 0x06,
-    CHAT_MSG_WHISPER_INFORM = isTbc ? 0x9 : 0x07,
-    CHAT_MSG_EMOTE = isTbc ? 0xA : 0x08,
-    CHAT_MSG_TEXT_EMOTE = isTbc ? 0xB : 0x09,
-    CHAT_MSG_SYSTEM = isTbc ? 0x0 : 0x0A,
-    CHAT_MSG_MONSTER_SAY = isTbc ? 0xC : 0x0B,
-    CHAT_MSG_MONSTER_YELL = isTbc ? 0xE : 0x0C,
-    CHAT_MSG_MONSTER_EMOTE = isTbc ? 0x10 : 0x0D,
-    CHAT_MSG_CHANNEL = isTbc ? 0x11 : 0x0E,
-    CHAT_MSG_AFK = isTbc ? 0x17 : 0x14,
-    CHAT_MSG_DND = isTbc ? 0x18 : 0x15,
-    CHAT_MSG_BG_SYSTEM_NEUTRAL = isTbc ? 0x24 : 0x52,
-    CHAT_MSG_BG_SYSTEM_ALLIANCE = isTbc ? 0x25 : 0x53,
-    CHAT_MSG_BG_SYSTEM_HORDE = isTbc ? 0x26 : 0x54,
-    CHAT_MSG_BATTLEGROUND = isTbc ? 0x2C : 0x5C,
-    CHAT_MSG_BATTLEGROUND_LEADER = isTbc ? 0x2D : 0x5D,
-    CHAT_MSG_IGNORED = isTbc ? 0x19 : 0x16,
-    CHAT_MSG_MONSTER_WHISPER = isTbc ? 0xF : 0x1A,
-    CHAT_MSG_RAID_LEADER = isTbc ? 0x27 : 0x57,
-    CHAT_MSG_RAID_WARNING = isTbc ? 0x28 : 0x58,
-    CHAT_MSG_RAID_BOSS_WHISPER = isTbc ? 0x2A : 0x59,
-    CHAT_MSG_RAID_BOSS_EMOTE = isTbc ? 0x29 : 0x5A,
+    CHAT_MSG_RAID = byVersion!(0x02, 0x3, 0x3),
+    CHAT_MSG_GUILD = byVersion!(0x03, 0x4, 0x4),
+    CHAT_MSG_OFFICER = byVersion!(0x04, 0x5, 0x5),
+    CHAT_MSG_YELL = byVersion!(0x05, 0x6, 0x6),
+    CHAT_MSG_WHISPER = byVersion!(0x06, 0x7, 0x7),
+    CHAT_MSG_WHISPER_INFORM = byVersion!(0x07, 0x9, 0x9),
+    CHAT_MSG_EMOTE = byVersion!(0x08, 0xA, 0xA),
+    CHAT_MSG_TEXT_EMOTE = byVersion!(0x09, 0xB, 0xB),
+    CHAT_MSG_SYSTEM = byVersion!(0x0A, 0x0, 0x0),
+    CHAT_MSG_MONSTER_SAY = byVersion!(0x0B, 0xC, 0xC),
+    CHAT_MSG_MONSTER_YELL = byVersion!(0x0C, 0xE, 0xE),
+    CHAT_MSG_MONSTER_EMOTE = byVersion!(0x0D, 0x10, 0x10),
+    CHAT_MSG_CHANNEL = byVersion!(0x0E, 0x11, 0x11),
+    CHAT_MSG_AFK = byVersion!(0x14, 0x17, 0x17),
+    CHAT_MSG_DND = byVersion!(0x15, 0x18, 0x18),
+    CHAT_MSG_BG_SYSTEM_NEUTRAL = byVersion!(0x52, 0x24, 0x24),
+    CHAT_MSG_BG_SYSTEM_ALLIANCE = byVersion!(0x53, 0x25, 0x25),
+    CHAT_MSG_BG_SYSTEM_HORDE = byVersion!(0x54, 0x26, 0x26),
+    CHAT_MSG_BATTLEGROUND = byVersion!(0x5C, 0x2C, 0x2C),
+    CHAT_MSG_BATTLEGROUND_LEADER = byVersion!(0x5D, 0x2D, 0x2D),
+    CHAT_MSG_IGNORED = byVersion!(0x16, 0x19, 0x19),
+    CHAT_MSG_MONSTER_WHISPER = byVersion!(0x1A, 0xF, 0xF),
+    CHAT_MSG_RAID_LEADER = byVersion!(0x57, 0x27, 0x27),
+    CHAT_MSG_RAID_WARNING = byVersion!(0x58, 0x28, 0x28),
+    CHAT_MSG_RAID_BOSS_WHISPER = byVersion!(0x59, 0x2A, 0x2A),
+    CHAT_MSG_RAID_BOSS_EMOTE = byVersion!(0x5A, 0x29, 0x29),
 }
 
 /// The badge shown next to a speaker's name.
@@ -991,7 +990,7 @@ enum ChatTag : ubyte
     CHAT_TAG_NONE = 0,
     CHAT_TAG_AFK = 1,
     CHAT_TAG_DND = 2,
-    CHAT_TAG_GM = isTbc ? 4 : 3, /// (2.4.3's tag is a mask: 3 would be AFK and DND)
+    CHAT_TAG_GM = byVersion!(3, 4, 4), /// (2.4.3's tag is a mask: 3 would be AFK and DND)
 }
 
 /// The language a message is spoken in.
@@ -1062,7 +1061,7 @@ bool uniqueValues(E, aliases...)()
     return true;
 }
 
-static assert(uniqueValues!(Opcode, isTbc ? "" : "SMSG_INSTANCE_DIFFICULTY",
+static assert(uniqueValues!(Opcode, byVersion!("SMSG_INSTANCE_DIFFICULTY", "", ""),
     "SMSG_SHOW_MAILBOX",
     "CMSG_SET_CONTACT_NOTES", "SMSG_EQUIPMENT_SET_SAVED", "CMSG_LFG_JOIN", "CMSG_LFD_PLAYER_LOCK_INFO_REQUEST",
     "CMSG_LFG_LEAVE", "SMSG_LFG_ROLE_CHECK_UPDATE", "SMSG_LFG_JOIN_RESULT", "SMSG_LFG_QUEUE_STATUS",

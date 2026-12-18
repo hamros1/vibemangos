@@ -3,7 +3,7 @@
  */
 module dmangos.protocol.guid;
 
-import dmangos.clientversion : isTbc;
+import dmangos.clientversion : byVersion, isTbc;
 
 /// The top 16 bits of a guid: what kind of object it is.
 enum HighGuid : ushort
@@ -19,7 +19,7 @@ enum HighGuid : ushort
     dynamicObject = 0xF100, /// a spell's spot on the ground (`dmangos.world.objects.dynobject`)
     corpse = 0xF101,        /// low guid: its player's
     /// ships and zeppelins: the high part and the entry (2.4.3: 0x1FC0, CMaNGOS-tbc `HIGHGUID_MO_TRANSPORT`)
-    moTransport = isTbc ? 0x1FC0 : 0x8000,
+    moTransport = byVersion!(0x8000, 0x1FC0, 0x1FC0),
 }
 
 /// The full guid of an object with low guid `low`.

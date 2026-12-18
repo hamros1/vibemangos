@@ -16,7 +16,7 @@ import std.typecons : Flag, No, Yes;
 import dmangos.bytes : ByteReader, ByteWriter;
 import dmangos.world.spells.tooltipeffects : hiddenEffectsOf;
 import dmangos.world.spells.ids;
-import dmangos.clientversion : isTbc, isWotlk;
+import dmangos.clientversion : byVersion, isTbc, isWotlk;
 import dmangos.protocol.updatefields : visFlagsByte;
 
 public import dmangos.world.spells.ids : AuraType;
@@ -679,7 +679,7 @@ struct AuraSet
         else
         {
         values.set!UNIT_FIELD_AURA(slot, 0u);
-        setBits!UNIT_FIELD_AURAFLAGS(values, slot, isTbc ? 8 : 4, 0);
+        setBits!UNIT_FIELD_AURAFLAGS(values, slot, byVersion!(4, 8, 8), 0);
         setBits!UNIT_FIELD_AURALEVELS(values, slot, 8, 0);
         setBits!UNIT_FIELD_AURAAPPLICATIONS(values, slot, 8, 0);
         }

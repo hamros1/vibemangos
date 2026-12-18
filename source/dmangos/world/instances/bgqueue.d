@@ -26,7 +26,8 @@ import dmangos.bytes : ByteWriter;
 import dmangos.cluster.services : Call, Service, ServiceKind;
 import dmangos.protocol.opcodes : Opcode;
 import dmangos.world.cluster.servicecheckpoint : RealmServiceCheckpoint;
-import dmangos.clientversion : isTbc, isWotlk;
+import dmangos.clientversion : byVersion, isTbc, isWotlk;
+import dmangos.rules : rules;
 import dmangos.protocol.battleground : ArenaStatus, battlefieldList, battlefieldStatus, groupJoinedBattleground;
 import dmangos.protocol.packet : Packet;
 import dmangos.serialization : Optional;
@@ -80,17 +81,17 @@ struct BattlegroundTemplate
 /// Level brackets of a battleground (ten levels each), and queues a player may wait in at once.
 /// (2.4.3 has seven: level 70 is a bracket of its own, CMaNGOS-tbc `MAX_BATTLEGROUND_BRACKETS`; 3.3.5a's come from
 /// PvpDifficulty.dbc, up to sixteen: an arena's are five levels each)
-enum uint bracketCount = isWotlk ? 16 : isTbc ? 7 : 6,
+enum uint bracketCount = byVersion!(6, 7, 16),
     queueSlots = 3;
 
 /// The slots a player may use: 3.3.5a's two (patch 3.2.2: "no more than two Battlegrounds at a time"; TrinityCore
 /// 3.3.5's `PLAYER_MAX_BATTLEGROUND_QUEUES`), in records of three all the same.
-enum size_t usableSlots = isWotlk ? 2 : queueSlots;
+enum size_t usableSlots = rules.battlegroundQueues;
 
 /// How long an invitation lasts, and when the invited are reminded (with 20 seconds left). 3.3.5a's 40 seconds: patch
 /// 3.2.2's "reduced to 40 seconds when not already in a Battleground" (its 20 seconds for one already in one is not
 /// told apart here).
-enum Duration inviteTime = (isWotlk ? 40 : 80).seconds, remindAfter = (isWotlk ? 20 : 60).seconds;
+enum Duration inviteTime = rules.battlegroundInviteSeconds.seconds, remindAfter = rules.battlegroundRemindSeconds.seconds;
 
 /// Invited players whose waits make the average wait.
 enum uint waitSamples = 10;

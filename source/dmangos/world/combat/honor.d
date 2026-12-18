@@ -25,7 +25,8 @@ import std.typecons : Flag, No, Yes;
 
 import std.datetime.date : Date, DayOfWeek;
 import dmangos.world.objects.movement : Position;
-import dmangos.clientversion : isTbc, isWotlk;
+import dmangos.clientversion : byVersion, isTbc, isWotlk;
+import dmangos.rules : rules;
 import dmangos.protocol.battleground : inspectHonorStats, pvpCredit;
 import dmangos.protocol.login : titleEarned;
 import dmangos.protocol.packet : ClientWord;
@@ -577,7 +578,7 @@ final class Honor
     package(dmangos.world) @property uint arenaCurrency() const { return honorStored.arenaCurrency; }
 
     /// The titles' bits there are: 2.4.3's 64; 3.3.5a's 192 (`PLAYER__FIELD_KNOWN_TITLES`' six words).
-    enum uint titleBits = isWotlk ? 192 : 64;
+    enum uint titleBits = byVersion!(64, 64, 192);
 
     /// Whether the title of bit `bitIndex` is known.
     package(dmangos.world) bool knowsTitle(uint bitIndex) const
@@ -920,12 +921,12 @@ final class Honor
  */
 uint withinArenaCap(long points) pure nothrow @nogc @safe
 {
-    enum long arenaCap = isWotlk ? 10_000 : 5_000;
+    enum long arenaCap = rules.arenaPointCap;
     return cast(uint)(points < 0 ? 0 : points > arenaCap ? arenaCap : points);
 }
 
 unittest
 {
     assert(withinArenaCap(-5) == 0 && withinArenaCap(1200) == 1200);
-    assert(withinArenaCap(1_000_000) == (isWotlk ? 10_000 : 5_000));
+    assert(withinArenaCap(1_000_000) == byVersion!(5_000, 5_000, 10_000));
 }

@@ -21,7 +21,8 @@
 module dmangos.world.gm.boost;
 
 import std.format : format;
-import dmangos.clientversion : isTbc, isWotlk;
+import dmangos.clientversion : ClientVersion, isWotlk, since;
+import dmangos.rules : rules;
 import dmangos.world.character : Character;
 import dmangos.world.core.defines : PlayerClass;
 import dmangos.world.data.clientdata : Team;
@@ -30,7 +31,7 @@ import std.typecons : Yes;
 import dmangos.world.gm.call;
 
 /// The level a boost reaches on this server's version (0: none on 1.12).
-enum uint boostLevel = isWotlk ? 70 : isTbc ? 58 : 0;
+enum uint boostLevel = rules.boostLevel;
 
 /// `.character boost`: the selected player (or oneself) boosted, as the module says.
 @needs(Target.playerOrSelf)
@@ -60,7 +61,7 @@ string boostRefusal(uint race, uint classId, uint level)
     enum uint bloodElf = 10, draenei = 11, deathKnight = 6;
     if (!isWotlk && (race == bloodElf || race == draenei))
         return "Blood elves and draenei cannot be boosted.";
-    if (isWotlk && classId == deathKnight)
+    if (rules.deathKnights && classId == deathKnight)
         return "Death Knights cannot be boosted.";
     if (level >= boostLevel)
         return format!"The character is level %u already."(boostLevel);
@@ -75,9 +76,9 @@ package(dmangos.world) void boost(Character me, const WorldData data)
     me.gmActions.applyLevel(boostLevel);
     // Riding: Apprentice; 3.3.5a's Journeyman and Expert after it.
     enum uint riding = 762;
-    foreach (spell; isWotlk ? [33_388u, 33_391, 34_090] : [33_388u])
+    foreach (spell; [33_388u] ~ since(ClientVersion.wotlk, [33_391u, 34_090]))
         learn(me, spell);
-    me.gmActions.applySkill(riding, isWotlk ? 225 : 75, isWotlk ? 225 : 75);
+    me.gmActions.applySkill(riding, rules.boostRiding, rules.boostRiding);
     const gear = boostGear(data, me.state.classId, me.state.race, me.env.clientData.teamForRace(me.state.race)
         == Team.alliance, boostLevel);
     learnProficiencies(me, data, gear);
@@ -89,7 +90,7 @@ package(dmangos.world) void boost(Character me, const WorldData data)
             me.gmActions.applySkill(skill, most, most);
     // Bags first (so what is worn now has room), then the gear, then the mounts.
     foreach (_; 0 .. 4)
-        me.gmActions.giveItem(isWotlk ? 30_744 : 4499, 1);
+        me.gmActions.giveItem(rules.boostBag, 1);
     equipBags(me);
     foreach (pick; gear)
         wear(me, pick.slot, pick.item);
@@ -98,7 +99,7 @@ package(dmangos.world) void boost(Character me, const WorldData data)
         me.gmActions.giveItem(mount, 1);
     knowFlightPaths(me);
     befriendCapital(me);
-    me.state.receive(Copper((isWotlk ? 100 : 20) * 10_000));
+    me.state.receive(Copper(rules.boostGold * 10_000));
     me.flushInventory(Yes.moneyChanged);
     me.gmActions.savePlayer();
 }
