@@ -59,6 +59,12 @@ uint[] since(ClientVersion from, uint[] ids) pure nothrow @nogc @safe
 /// ditto
 uint[2][] since(ClientVersion from, uint[2][] ids) pure nothrow @nogc @safe
 {
+    return sinceRows!2(from, ids);
+}
+
+/// The same for a row of `width` values.
+uint[width][] sinceRows(size_t width)(ClientVersion from, uint[width][] ids) pure nothrow @nogc @safe
+{
     return clientVersion >= from ? ids : null;
 }
 

@@ -45,7 +45,7 @@ import dmangos.world.core.defines : PlayerClass;
 import dmangos.world.spells : SpellInfo;
 import dmangos.world.spells.spellgroups : groupReplaces;
 import dmangos.world.combat.unit : UnitKind, UnitRef;
-import dmangos.clientversion : byVersion, ClientVersion, isTbc, isWotlk, since;
+import dmangos.clientversion : byVersion, ClientVersion, isTbc, isWotlk, since, sinceRows;
 import dmangos.world.character.runes : convertRunesByAura;
 
 /// `SpellFamilyName`.
@@ -210,12 +210,10 @@ static immutable uint[2][] sealOfRighteousnessDamage = [[20154, 25742], [21084, 
 /// (`spell_judgement_of_light_intermediate`, `spell_judgement_of_wisdom_intermediate`).
 static immutable uint[2][] judgementOfLightHeal = [[20185, 20267], [20344, 20341], [20345, 20342], [20346, 20343]] ~ since(ClientVersion.tbc, [[27162, 27163]]);
 static immutable uint[2][] judgementOfWisdomMana = [[20186, 20268], [20354, 20352], [20355, 20353]] ~ since(ClientVersion.tbc, [[27164, 27165]]);
-/// Holy Shock's ranks: the blast at an enemy, the heal of a friend.
-/// (3.3.5a's ranks 6 and 7: the spells of the same name and rank, Spell.dbc)
-static immutable uint[2][] holyShockHurt = [[20473, 25912], [20929, 25911], [20930, 25902]] ~ since(ClientVersion.tbc, [[27174, 27176], [33072, 33073]])
-    ~ since(ClientVersion.wotlk, [[48824, 48822], [48825, 48823]]);
-static immutable uint[2][] holyShockHeal = [[20473, 25914], [20929, 25913], [20930, 25903]] ~ since(ClientVersion.tbc, [[27174, 27175], [33072, 33074]])
-    ~ since(ClientVersion.wotlk, [[48824, 48820], [48825, 48821]]);
+/// Holy Shock by rank: the cast, its damage spell and its healing spell (Spell.dbc).
+static immutable uint[3][] holyShock = [[20473, 25912, 25914], [20929, 25911, 25913], [20930, 25902, 25903]]
+    ~ sinceRows!3(ClientVersion.tbc, [[27174, 27176, 27175], [33072, 33073, 33074]])
+    ~ sinceRows!3(ClientVersion.wotlk, [[48824, 48822, 48820], [48825, 48823, 48821]]);
 /// Ignite's ranks and the share of the crit it burns for a tick, in hundredths.
 static immutable uint[2][] igniteShare = [[11119, 4], [11120, 8], [12846, 12], [12847, 16], [12848, 20]];
 /// Deep Wounds' ranks and the share of the weapon's average damage it bleeds, in hundredths.
@@ -1102,7 +1100,8 @@ final class ClassRules
         import dmangos.world.spells.foreverpaladin : foreverHolyShock;
 
         enum uint holyShockIcon = 156, judgementOfCommandIcon = 561, holyLightIcon = 70, flashOfLightIcon = 242;
-        enum uint holyLightHeal = 19968, flashOfLightHeal = 19993, judgement = 20271;
+        enum uint holyLightHeal = 19968, flashOfLightHeal = 19993;
+        enum uint judgement = byVersion!(20271, 20271, 0);
         if (!target)
             return false;
         // Righteous Defense: "commanding up to 3 enemies attacking the target to attack the Paladin instead" (its
@@ -1124,7 +1123,7 @@ final class ClassRules
             }
             return true;
         }
-        if (spell.id == judgement)
+        if (spell.id == judgement) // (3.3.5a's Judgements: content/classseals_wrath.d)
         {
             // `spell_judgement`: the seal on goes, and its judgement (its third effect's amount names it) strikes,
             // without a hit roll.
@@ -1153,8 +1152,12 @@ final class ClassRules
         switch (spell.casting.spellIconId)
         {
         case holyShockIcon: // a blast at an enemy, a heal on a friend (a Forever realm's rank 1 too)
-            if (const shock = rankSpell(hostileTo(target) ? holyShockHurt : holyShockHeal, spell.id)
-                    | foreverHolyShock(env.clientData, spell.id, hostileTo(target)))
+            const hostile = hostileTo(target);
+            uint shock = foreverHolyShock(env.clientData, spell.id, hostile);
+            foreach (ref rank; holyShock)
+                if (rank[0] == spell.id)
+                    shock |= rank[hostile ? 1 : 2];
+            if (shock)
                 castCustom(shock, target.combatGuid);
             return true;
         case judgementOfCommandIcon:
@@ -2089,8 +2092,8 @@ final class ClassRules
     /// heal names its spell as its second amount; Holy Shock's heals are its ranks').
     private const(SpellInfo)* illuminatedSpell(const(SpellInfo)* heal)
     {
-        foreach (ref row; holyShockHeal)
-            if (row[1] == heal.id)
+        foreach (ref row; holyShock)
+            if (row[2] == heal.id)
                 return env.worldData.spells.spell(row[0]);
         if (effectCustom.has(1) && effectCustom.values[1] > 0)
             return env.worldData.spells.spell(cast(uint) effectCustom.values[1]);
@@ -2104,7 +2107,7 @@ final class ClassRules
      */
     package bool dummyProc(Aura aura, size_t i, const ref ProcHit hit, UnitRef other, ref Procs.ProcCast[] casts)
     {
-        if ((isWotlk && wotlkDummyProc(aura, i, hit, other, casts)) || tbcDummyProc(aura, i, hit, other, casts))
+        if ((isWotlk && wotlkDummyProc(aura, i, hit, other)) || tbcDummyProc(aura, i, hit, other, casts))
             return true;
         const spell = aura.spell;
         // Misdirection: "your next $n attacks": each of the hunter's attacks a charge
@@ -2439,12 +2442,9 @@ final class ClassRules
         return ActionResult.ok;
     }
 
-    /// `CastHighestStealthRank` and the like: the highest rank this player knows of the chain of `firstRank`, cast at
-    /// itself (its cooldown ended first, if asked).
-    ActionResult hostCastHighestRank(EntityRef who, uint firstRank, bool resetCooldown)
+    /// The highest rank this player knows of the chain of `firstRank`; 0 if none.
+    package uint highestKnown(uint firstRank)
     {
-        if (who.guid != me.state.guid)
-            return ActionResult.notAllowed;
         uint best;
         ubyte bestRank;
         foreach (id; me.state.spells)
@@ -2456,6 +2456,16 @@ final class ClassRules
                 bestRank = node is null ? 1 : node.rank;
             }
         }
+        return best;
+    }
+
+    /// `CastHighestStealthRank` and the like: the highest rank this player knows of the chain of `firstRank`, cast at
+    /// itself (its cooldown ended first, if asked).
+    ActionResult hostCastHighestRank(EntityRef who, uint firstRank, bool resetCooldown)
+    {
+        if (who.guid != me.state.guid)
+            return ActionResult.notAllowed;
+        const best = highestKnown(firstRank);
         if (!best)
             return ActionResult.failed;
         if (resetCooldown && !spells.cooldowns.ready(best))

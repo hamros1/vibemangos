@@ -170,8 +170,8 @@ not say, the module that owns the spell or quest declares, and the server asks t
 * `immutable SpellRule[] spellRules` in a script module (`ScriptRuntime.rule(spell)`): a player's aura
   kept with its raid's crash checkpoint (`keptThroughCrash`), one that waits with its fight
   (`pausesWithFight`), one whose every tick is saved (`savedEachTick`), an area effect at the caster's
-  friends and not the caster (`harmsFriendsAround`), a creature's area that reaches only what its centre
-  sees (`areaSeenFromCenter`: Frost Breath and the ice blocks) or one of those in it (`areaOneAtRandom`:
+  friends and not the caster (`harmsFriendsAround`), triggered damage a spell deals to its own caster
+  (`harmsCaster`), a creature's area that reaches only what its centre sees (`areaSeenFromCenter`: Frost Breath and the ice blocks) or one of those in it (`areaOneAtRandom`:
   Sand Trap), a creature's periodic trigger aura that does not cast its spell each tick, as every other
   does, because the creature's script casts it (`pulsesOnCreature: false`: Muru's Darkness; a spell's script that
   does the tick itself calls `consume` in `AuraTicked`). Naxxramas, Blackwing Lair and the Ruins of Ahn'Qiraj declare

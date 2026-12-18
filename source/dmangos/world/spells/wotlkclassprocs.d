@@ -16,47 +16,6 @@ import dmangos.world.spells.procs : ProcEx;
 
 private enum ulong word2 = 1UL << 32;
 
-/**
- * A proc that casts (`ClassRules.procTrigger`) other than its data says: what it casts into `c`, and whether it does
- * (`casts`). True if `aura` was one of these.
- */
-package bool classProc(H, C)(Character me, Aura aura, const ref H hit, ref C c, ref bool casts)
-{
-    const critical = (hit.procEx & ProcEx.criticalHit) != 0;
-    switch (aura.spell.id)
-    {
-    case 53_583, 53_585: // Guarded by the Light: "to refresh the duration of your Divine Plea when you hit an enemy"
-        enum uint divinePlea = 54_428;
-        casts = false;
-        if (auto plea = me.state.auras.find(divinePlea))
-        {
-            plea.duration = plea.maxDuration;
-            me.state.auras.writeSlot(plea, me.state.values);
-        }
-        return true;
-    case 50_421: // Scent of Blood: "The next successful melee attack will generate 10 runic power", a stack each
-        enum uint scentPower = 50_422;
-        casts = true;
-        c = C(scentPower, me.state.guid);
-        spendStack(me, aura);
-        return true;
-    case 62_600: // Savage Defense: "reducing the damage taken from the next physical attack ... by $62600s1% of your
-        enum ubyte bear = 5, direBear = 8; // attack power", in the bear forms
-        const form = me.state.values.getByte!(shapeshiftFormField)(shapeshiftFormByte);
-        casts = critical && (form == bear || form == direBear);
-        if (casts)
-            c = C(aura.spell.triggerSpell[0], me.state.guid,
-                CustomValues.first(cast(int)(me.state.stats.attackPower * aura.amount[0] / 100)));
-        return true;
-    case 70_656: // the death knight's set: "Whenever all your runes are on cooldown"
-        static if (isWotlk)
-            casts = me.state.runes.readyMask() == 0;
-        return true;
-    default:
-        return false;
-    }
-}
-
 /// The shaman's two bonuses of Earthfury's tier that 2.4.3's client too gives the Dummy Trigger; true if `aura` was one.
 package bool shamanSet(H, C)(Character me, Aura aura, const ref H hit, ref C c, ref bool casts)
 {
@@ -106,21 +65,6 @@ package bool empoweredFire(C)(Character me, const Aura aura, size_t i, ref C[] c
         return false;
     casts ~= C(regains, me.state.guid, CustomValues.first(cast(int)(me.state.stats.baseMana * spell.simpleValue(0) / 100)));
     return true;
-}
-
-/// Whether `spell` silences or interrupts (Burning Determination: "When Interrupted or Silenced").
-package bool silencesOrInterrupts(const(SpellInfo)* spell) pure nothrow @nogc @safe
-{
-    import dmangos.world.spells.ids : SpellEffect;
-
-    enum uint silenced = 9, interrupted = 26; // (mechanics)
-    static bool is_(uint mechanic) { return mechanic == silenced || mechanic == interrupted; }
-    if (is_(spell.casting.mechanic))
-        return true;
-    foreach (i; 0 .. 3)
-        if (is_(spell.casting.effectMechanic[i]) || spell.effect[i] == SpellEffect.interruptCast)
-            return true;
-    return false;
 }
 
 /**

@@ -210,6 +210,22 @@ struct AuraProcced
     ulong familyFlags; /// `spell`'s `SpellFamilyFlags`, its first two words
     ulong familyFlags3; /// ditto, the words past those (3.3.5a's third)
     bool avoided; /// a block, a parry or a dodge set it off
+    bool byAlive; /// whether `by` is alive
+    bool trap; /// a trap of the player's going off set it off
+    bool hit; /// the spell or swing landed
+}
+
+/// What a spell's data says it is (`SpellContext.spellIs`).
+enum SpellTrait : ubyte
+{
+    direct,     /// it deals damage or heals at once, beside any ticks
+    atOneEnemy, /// it is aimed at one enemy
+    costs,      /// it costs some power
+    costsMana,  /// the power it is cast with is mana
+    silences,   /// it silences or interrupts
+    slows,      /// it slows its target
+    roots,      /// it holds its target where it is
+    seal,       /// an active paladin seal
 }
 
 /// Effect `effect` of the cast failed its chance (`SpellRule.effectChances`) and does nothing (Goblin Jumper Cables

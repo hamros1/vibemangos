@@ -240,7 +240,7 @@ world/character/itemhandlers.d 8 0
 world/character/loot.d 1 5
 world/character/loothandlers.d 9 3
 world/character/moveorders.d 6 0
-world/character/player.d 37 11
+world/character/player.d 36 11
 world/character/playercreate.d 2 0
 world/character/professions.d 4 0
 world/character/questhandlers.d 15 5
@@ -382,10 +382,9 @@ world/spells/targeting.d 1 3
 world/spells/tbcspells.d 2 2
 world/spells/tooltipeffects.d 0 2
 world/spells/tooltipmasks.d 0 2
-world/spells/wotlkclassprocs.d 1 3
+world/spells/wotlkclassprocs.d 0 3
 world/spells/wotlklanded.d 0 9
 world/spells/wotlkmarks.d 1 1
-world/spells/wotlkprocs.d 0 1
 world/spells/wotlktalents.d 0 6
 world/spells/wotlktotems.d 1 3
 world/tests/battlegroundtests.d 1 0

@@ -698,9 +698,13 @@ private bool triggeredFriendlyDamage(ref Caster caster, UnitRef victim, const re
 {
     import std.algorithm.comparison : among;
 
-    return c.triggered && victim.kind == UnitKind.player && victim.combatGuid != caster.guid
-        && (c.custom.has(i) || spell.casting.implicitTargetB[i].among(ImplicitTarget.enumUnitsRaidWithinCasterRange, ImplicitTarget.friendsAroundSource))
-        && caster.lore !is null && caster.lore.scripts.rule(spell.id).harmsFriendsAround;
+    if (!c.triggered || victim.kind != UnitKind.player || caster.lore is null)
+        return false;
+    const rule = caster.lore.scripts.rule(spell.id);
+    if (victim.combatGuid == caster.guid)
+        return rule.harmsCaster && spell.implicitTargetA[i] == ImplicitTarget.caster;
+    return rule.harmsFriendsAround && (c.custom.has(i)
+        || spell.casting.implicitTargetB[i].among(ImplicitTarget.enumUnitsRaidWithinCasterRange, ImplicitTarget.friendsAroundSource));
 }
 
 /**

@@ -1557,6 +1557,9 @@ struct SpellRule
 
     /// A dummy aura on a player sees the damage or healing that player produces.
     bool observesCombatOutput;
+
+    /// Its triggered school damage can strike its own caster when the spell targets the caster.
+    bool harmsCaster;
 }
 
 /**
@@ -1623,6 +1626,17 @@ interface SpellCastHost
     /// What `spell` costs a player to cast now, with all that changes it; 0 if it is not here.
     @forward int hostCostOf(EntityRef player, uint spell);
     ActionResult hostShortenCooldown(EntityRef player, uint spell, uint ms);
+
+    /// `player`, this one or another here, casts `spell` at `target`, triggered.
+    @forward ActionResult hostCastBy(EntityRef player, uint spell, EntityRef target);
+
+    /// Whether `spell` is of a kind (`SpellTrait`), by its data.
+    @forward bool hostSpellIs(uint spell, SpellTrait trait);
+
+    /// A wait of `ms` on a player, named by a spell ("cannot occur more than once every 6 sec"), not shown or saved: until
+    /// it is over `waiting` is true, and that spell's own aura does not proc.
+    @forward void hostStartWait(EntityRef player, uint spell, uint ms);
+    @forward bool hostWaiting(EntityRef player, uint spell); /// ditto
 }
 
 /// Part of `SpellHost`: units: health, power, looks, flags, where they are.
@@ -1698,6 +1712,20 @@ interface SpellUnitHost
 
     /// A stat of a player with all that changes it; 0 if it is not here.
     @forward int hostStat(EntityRef player, Stat stat);
+
+    /// Whether a unit here is alive.
+    @forward bool hostAlive(EntityRef who);
+
+    /// A player's melee attack power, the milliseconds between its main hand's swings, and the average damage of one.
+    @forward int hostAttackPower(EntityRef player);
+    @forward uint hostSwingTime(EntityRef player); /// ditto
+    @forward float hostSwingDamage(EntityRef player); /// ditto
+
+    /// A player's spell power for the schools of `schoolMask` (`SpellSchoolMask`: 2 holy), no spell's share taken.
+    @forward int hostSchoolPower(EntityRef player, uint schoolMask);
+
+    /// A death knight's runes that are ready, a bit each (0 and 1 the blood runes, then unholy, then frost).
+    @forward uint hostReadyRunes(EntityRef player);
 }
 
 /// Part of `SpellHost`: auras: which, how many, their values and ticks.
@@ -1730,6 +1758,22 @@ interface SpellAuraHost
     /// to the next one's. 0 if there is none.
     @forward int hostPeriodicLeft(EntityRef who, uint spell, EntityRef by);
     ActionResult hostStrengthenTicks(EntityRef who, EntityRef by, uint family, ulong familyMask, int percent);
+
+    /// The spell of `player`'s own aura of this kind, or 0.
+    @forward uint hostOwnAuraOfKind(EntityRef player, SpellTrait trait);
+
+    /// `by`'s aura of `spell` goes from `who`, whoever else has one there; `notHere` if it has none.
+    @forward ActionResult hostRemoveAuraBy(EntityRef who, uint spell, EntityRef by);
+
+    /// The stacks of `by`'s aura of `spell` on `who`; 0 if it has none there.
+    @forward uint hostStacksBy(EntityRef who, uint spell, EntityRef by);
+
+    /// `player`'s aura of `spell` lasts its whole time again.
+    @forward ActionResult hostRefreshAura(EntityRef player, uint spell);
+
+    /// `player`'s own aura on itself of `family` (`SpellFamilyName`) with a flag of `familyMask` lasts the longest its
+    /// spell can, its talents' changes too (Slice and Dice's five combo points).
+    @forward ActionResult hostRefreshLongest(EntityRef player, uint family, ulong familyMask);
 }
 
 /// Part of `SpellHost`: what units say, emote, show and play.
@@ -1876,6 +1920,15 @@ interface SpellPlayerHost
     uint hostBlockValue(EntityRef player);
     uint hostBaseMana(EntityRef player);
     void hostReplenish(EntityRef player);
+
+    /// The highest rank a player knows of the chain of `firstRank`; 0 if none.
+    @forward uint hostHighestKnown(EntityRef player, uint firstRank);
+
+    /// The amount of effect `effect` of `spell` (a talent's) for a player here who knows it; 0 for one who does not.
+    @forward int hostKnownAmount(EntityRef player, uint spell, ubyte effect);
+
+    /// Whom the threat a player causes goes to (Misdirection, Tricks of the Trade); nothing: itself.
+    @forward EntityRef hostThreatAlly(EntityRef player);
 }
 
 /// The core's side of a spell script's context (the caster's session, or creature, implements it): its parts above,

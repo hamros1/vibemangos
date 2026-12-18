@@ -219,9 +219,12 @@ final class PlayerState : InventoryOwner
     /// 2.4.3, for testing (`.debug setallratings`): added to every combat rating.
     int gmRatingBonus;
     static if (isWotlk)
-        Runes runes; /// 3.3.5a: a Death Knight's runes
-    static if (isWotlk)
     {
+        Runes runes; /// 3.3.5a: a Death Knight's runes
+
+        /// The ready runes, a bit each.
+        package(dmangos.world) uint readyRuneMask() const { return runes.readyMask; }
+
         /// 3.3.5a: achievement criteria counted as things happen (`Achievements.counted`, handed over at login).
         void delegate(CriteriaType type, uint asset, uint amount, CountedOn on) achievementCounted;
 
@@ -256,6 +259,9 @@ final class PlayerState : InventoryOwner
                 countAchievement(CriteriaType.useItem, item);
         }
     }
+    else
+        /// ditto
+        package(dmangos.world) uint readyRuneMask() const { return 0; }
 
     CharacterData data;
     ulong guid;
