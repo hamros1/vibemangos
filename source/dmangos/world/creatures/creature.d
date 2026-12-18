@@ -47,6 +47,9 @@ import dmangos.world.spells.auraapplication : remotePeriodicCreatureTick;
 
 /// Of `StaticFlags1`: damage leaves it at 1 health; it never leaves its place; it takes no part in a fight.
 enum uint staticFlagUnkillable = 0x8, staticFlagSessile = 0x100, staticFlagIgnoreCombat = 0x0200_0000;
+/// `StaticFlags2` (Blizzard's names, as TrinityCore's `CreatureData.h` and CMaNGOS's `CreatureDefines.h` list them).
+enum uint staticFlag2NoWoundedSlowdown = 0x40, staticFlag2IgnoreFeignDeath = 0x100,
+    staticFlag2IgnoreMisdirection = 0x0100_0000, staticFlag2NoSkillGains = 0x4000_0000;
 
 /// `creature_template.ExtraFlags` (CMaNGOS's own column, `CREATURE_EXTRA_FLAG_*`): the bits the server reads.
 enum CreatureExtraFlag : uint
@@ -796,6 +799,18 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
     @property const(CreatureTemplate)* npcTemplate() const
     {
         return template_;
+    }
+
+    /// Whether it sees through a feigned death (`StaticFlags2` `IGNORE_FEIGN_DEATH`: `UnitRef.untouchableTo`).
+    @property bool ignoresFeignDeath() const
+    {
+        return template_ !is null && (template_.staticFlags2 & staticFlag2IgnoreFeignDeath) != 0;
+    }
+
+    /// Whether threat meant for it is never redirected (`IGNORE_MISDIRECTION`: Misdirection, Tricks of the Trade).
+    @property bool ignoresMisdirection() const
+    {
+        return template_ !is null && (template_.staticFlags2 & staticFlag2IgnoreMisdirection) != 0;
     }
 
     uint scriptGossipMenu; /// a database script's top gossip menu for it (0: its template's)

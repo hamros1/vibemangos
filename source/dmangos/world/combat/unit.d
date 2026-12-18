@@ -188,6 +188,15 @@ struct UnitRef
         return kind == UnitKind.player && session.untouchable;
     }
 
+    /// Whether `creature` leaves it alone: as `untouchable`, but one with `IGNORE_FEIGN_DEATH` sees through a feigned
+    /// death and may take it on again (CMaNGOS's `CanAggro`, `IsOfflineTarget`: guards, some dungeon creatures).
+    bool untouchableTo(const Creature creature)
+    {
+        if (kind != UnitKind.player)
+            return false;
+        return session.untouchable(seesThroughFeigning: creature.ignoresFeignDeath);
+    }
+
     /// Its health in percent.
     uint healthPercent()
     {

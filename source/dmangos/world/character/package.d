@@ -814,10 +814,10 @@ final class Character : OnlinePlayer, Looter, BattlegroundParticipant, Achieveme
         deliver(packet.opcode, packet.body_);
     }
 
-    /// See `UnitRef`.
-    @property bool untouchable()
+    /// See `UnitRef`; to one that `seesThroughFeigning` (`UnitRef.untouchableTo`), a feigned death does not count.
+    bool untouchable(bool seesThroughFeigning = false)
     {
-        return gmSession.invincible || effects.feigningDeath;
+        return gmSession.invincible || (effects.feigningDeath && !seesThroughFeigning);
     }
 
     /// See `UnitRef`.

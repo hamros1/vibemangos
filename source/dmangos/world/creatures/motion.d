@@ -1130,9 +1130,10 @@ int launch(Creature creature, MotionWorld world, Vector3[] points, Flag!"walk" w
  */
 float woundedSlowdown(const Creature creature)
 {
-    enum uint noWoundedSlowdown = 0x40;
+    import dmangos.world.creatures.creature : staticFlag2NoWoundedSlowdown;
+
     const max = creature.values.maxHealth;
-    if (!max || (creature.template_ !is null && (creature.template_.staticFlags2 & noWoundedSlowdown)))
+    if (!max || (creature.template_ !is null && (creature.template_.staticFlags2 & staticFlag2NoWoundedSlowdown)))
         return 1;
     const percent = 100.0f * creature.values.health / max;
     return percent >= 30 ? 1 : 0.5f + percent / 60;

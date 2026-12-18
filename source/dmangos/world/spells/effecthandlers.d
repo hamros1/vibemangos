@@ -1337,6 +1337,18 @@ unittest
     session.effects.leaveAllFights();
     a.cast_(feign);
     assert(session.effects.feigningDeath);
+    {
+        import dmangos.world.creatures.creature : CreatureTemplate, staticFlag2IgnoreFeignDeath;
+
+        assert(session.unit.untouchableTo(a.keeper), "a creature leaves the feigning player be");
+        auto seer = new CreatureTemplate;
+        *seer = *a.keeper.template_;
+        seer.staticFlags2 = staticFlag2IgnoreFeignDeath;
+        const own = a.keeper.template_;
+        a.keeper.template_ = seer;
+        assert(!session.unit.untouchableTo(a.keeper), "IGNORE_FEIGN_DEATH sees through it");
+        a.keeper.template_ = own;
+    }
     a.hero.read();
     a.tick(1);
     assert(opcodesOf(a.hero.read()).canFind(Opcode.SMSG_START_MIRROR_TIMER));

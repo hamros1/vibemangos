@@ -20,6 +20,7 @@ import dmangos.world.combat.duelhandlers : DuelEnd;
 import dmangos.world.combat.unit : intercepted, playerDeathAuras;
 import dmangos.world.spells.foreverrules : keepsPoisonCharge, offHandRage;
 import dmangos.world.spells.modifiers : SpellModOp;
+import dmangos.world.creatures.creature : CreatureTemplate, staticFlag2NoSkillGains;
 
 
 /// See the module documentation.
@@ -146,11 +147,12 @@ final class Melee
         }
         if (!blow.suppressCombat)
             enterCombatFor(combatLinger);
-        if (swing && attacker.kind == UnitKind.creature && !teachesNothing(attacker.creature.template_.entry))
+        if (swing && attacker.kind == UnitKind.creature && !teachesNothing(attacker.creature.template_))
             updateCombatSkills(attacker.creature.template_.creatureType, AttackType.mainHand, defence: true);
         else if (swing && attacker.replica !is null)
             if (const template_ = attacker.replica.fields.get!OBJECT_FIELD_ENTRY in env.worldData.creatureTemplates)
-                updateCombatSkills(template_.creatureType, AttackType.mainHand, defence: true);
+                if (!teachesNothing(template_))
+                    updateCombatSkills(template_.creatureType, AttackType.mainHand, defence: true);
         if (damage)
             me.auras.interrupt(0x2 | 0x01000000); // AURA_INTERRUPT_FLAG_DAMAGE, _NON_PERIODIC_DAMAGE
         const health = me.state.values.health;
@@ -751,7 +753,7 @@ package(dmangos.world):
 
         if (d.targetState == VictimState.evades)
             return me.flushPlayerChanges();
-        if (!teachesNothing(victim.template_.entry))
+        if (!teachesNothing(victim.template_))
             updateCombatSkills(victim.template_.creatureType, type, defence: false);
         if (d.hitInfo & HitInfo.criticalHit)
         {
@@ -893,11 +895,11 @@ package(dmangos.world):
         me.state.inventory.setState(item, ItemState.changed);
     }
 
-    /// 3.3.5a: the demons of the Blasted Lands whom only a quest's item kills (7668 to 7671) raise no skill, struck or
-    /// striking (TrinityCore 3.3.5's data: no skill gain).
-    private static bool teachesNothing(uint entry) pure nothrow @nogc @safe
+    /// A creature that raises no weapon skill or defense, struck or striking: static flag 2 `NO_SKILL_GAINS` (the training
+    /// dummies, siege engines, the Blasted Lands demons only a quest's item kills; CMaNGOS's `IsNoWeaponSkillGain`).
+    private static bool teachesNothing(const(CreatureTemplate)* t) pure nothrow @nogc @safe
     {
-        return isWotlk && entry >= 7668 && entry <= 7671;
+        return (t.staticFlags2 & staticFlag2NoSkillGains) != 0;
     }
 
     /**

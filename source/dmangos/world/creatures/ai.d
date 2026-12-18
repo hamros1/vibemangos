@@ -304,7 +304,7 @@ final class CreatureAI : Scripted, CreatureHost, ScourgeCampHost
         if (me.values.hasAnyFlag!UNIT_FIELD_FLAGS((UnitFlags.spawning | UnitFlags.uninteractible))) // cannot start a fight
             return;
         const target = who.fighter;
-        if (!target.alive || who.untouchable)
+        if (!target.alive || who.untouchableTo(me))
             return;
         // May attack it, and is its enemy.
         const self = relating, other = who.relating;
@@ -798,14 +798,15 @@ private:
 
     /**
      * Adds threat; a new entry tells the player it is in combat. A player's under Misdirection or Tricks of the Trade
-     * goes, its share of it, to the ally it named (alive, on this map) (`SpellEffects.threatRedirect`).
+     * goes, its share of it, to the ally it named (alive, on this map) (`SpellEffects.threatRedirect`), unless this
+     * creature ignores that (`Creature.ignoresMisdirection`: the city guards; CMaNGOS's `IsIgnoringMisdirection`).
      */
     package(dmangos.world) void addThreat(UnitRef who, float amount)
     {
         if (amount > 0 && who.kind == UnitKind.creature && who.creature !is null && who.creature.ai !is null
             && who.creature.ai.noThreat)
             amount = 0; // (on its list, hating it not)
-        if (amount > 0 && who.kind == UnitKind.player && who.session !is null && world_ !is null)
+        if (amount > 0 && who.kind == UnitKind.player && who.session !is null && world_ !is null && !me.ignoresMisdirection)
         {
             float share = 0;
             const ally = who.session.effects.threatRedirect(share);
@@ -1207,7 +1208,7 @@ private:
             {
                 if (remoteThreat.remove(guid))
                     who.threatAdded(me.guid);
-                if (who.alive && !who.untouchable && canAttack(relating, who.relating, me.client))
+                if (who.alive && !who.untouchableTo(me) && canAttack(relating, who.relating, me.client))
                     continue;
             }
             else if ((canSwingRemotely || guid in remoteThreat) && (victim || combatTimer > 0 || restoringThreat))
