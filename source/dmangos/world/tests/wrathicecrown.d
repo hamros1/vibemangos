@@ -78,8 +78,9 @@ static if (isWotlk)
                 raid.placeHero(5, corner);
                 foreach (i; 0 .. 4)
                     raid.placeHero(i, boss.position);
+                // (Bone Spike's cast, which moving breaks, stops him till the storm's next step, 10 s on)
                 assert(raid.runUntil(() => min(Scene.distance(boss.position, raid.hero(4).position),
-                    Scene.distance(boss.position, raid.hero(5).position)) < 5, 14.seconds),
+                    Scene.distance(boss.position, raid.hero(5).position)) < 5, 24.seconds),
                     text("Marrowgar's storm did not go for one of the two farthest: he is at ", boss.position,
                         ", they at ", raid.hero(4).position, " and ", raid.hero(5).position, ". ", raid.seen()));
             }
