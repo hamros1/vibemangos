@@ -149,8 +149,8 @@ final class Melee
             enterCombatFor(combatLinger);
         if (swing && attacker.kind == UnitKind.creature && !teachesNothing(attacker.creature.template_))
             updateCombatSkills(attacker.creature.template_.creatureType, AttackType.mainHand, defence: true);
-        else if (swing && attacker.replica !is null)
-            if (const template_ = attacker.replica.fields.get!OBJECT_FIELD_ENTRY in env.worldData.creatureTemplates)
+        else if (swing && attacker.node)
+            if (const template_ = attacker.entry in env.worldData.creatureTemplates)
                 if (!teachesNothing(template_))
                     updateCombatSkills(template_.creatureType, AttackType.mainHand, defence: true);
         if (damage)

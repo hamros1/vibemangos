@@ -271,13 +271,11 @@ package(dmangos.world):
 
     private void followNamedTarget(int diff)
     {
-        import dmangos.world.combat.unit : UnitRef;
         import dmangos.world.spells.scripttargets : namedCreatureRange;
 
         auto unit = me.map.unit(target);
         if (!unit)
-            if (auto copy = spells.remoteChannelTarget(spell, target))
-                unit = UnitRef.observed(copy, me.map);
+            unit = spells.remoteChannelTarget(spell, target);
         if (!unit)
         {
             // Region handoffs briefly remove a replica before replacing it with the new owner's.
@@ -292,14 +290,14 @@ package(dmangos.world):
         const mayBeDead = (spell.attributesEx2 & spellAttrEx2CanTargetDead) != 0;
         if ((!unit.alive && !mayBeDead) || at.distanceSq(from) > reach * reach || !me.map.inLineOfSight(from, at))
             return end(Yes.cancelled);
-        const ushort peer = unit.replica is null ? 0 : unit.replica.owner;
+        const peer = unit.node;
         if (peer == namedPeer)
             return;
         namedPeer = peer;
         creditPeer = 0;
         namedConfirmed = false;
-        if (unit.replica !is null)
-            spells.updateReplicaChannel(spell, unit.replica, timer, namedSequence);
+        if (unit.node)
+            spells.updateReplicaChannel(spell, unit, timer, namedSequence);
         else if (unit.creature !is null)
             if (auto aura = unit.creature.auras.find(spell.id, me.state.guid))
                 namedConfirmed = aura.channelToken == namedSequence;

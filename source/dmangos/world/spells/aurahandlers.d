@@ -307,7 +307,6 @@ package(dmangos.world):
     package(dmangos.world) void updateArea(Duration elapsed)
     {
         import core.time : seconds;
-        import dmangos.world.cluster.replication : Replica;
         import std.algorithm.comparison : min;
         import std.algorithm.searching : canFind;
         import dmangos.world.character.player : DeathState;
@@ -355,7 +354,7 @@ package(dmangos.world):
             }
         // The party's (its subgroup's), and the rest of its raid's, whom 3.3.5a's raid auras reach.
         typeof(me)[] members = [me], raidMembers;
-        Replica[] remote, raidRemote;
+        UnitRef[] remote, raidRemote;
         auto group = groups.of(me.state.guid);
         if (group !is null)
             foreach (ref m; group.members)
@@ -368,7 +367,7 @@ package(dmangos.world):
                             (party ? members : raidMembers) ~= s;
                     }
                     else if (cluster.sendPartyAreaAura !is null && env.canWrite())
-                        if (auto copy = cast(Replica) me.map.findObject(m.guid))
+                        if (auto copy = me.map.observedUnit(m.guid))
                             (party ? remote : raidRemote) ~= copy;
                 }
         // Sources that lost an aura (or are gone) take it back first, so a replacing source's is given now.
@@ -414,11 +413,11 @@ package(dmangos.world):
                     {
                         const ms = aura.duration < 0 ? PartyAreaAura.lifetime
                             : min(cast(uint) aura.duration, PartyAreaAura.lifetime);
-                        const renewal = PartyAreaAura(src.guid, me.state.guid, recipient.guid, group.id, aura.spell.id,
+                        const renewal = PartyAreaAura(src.guid, me.state.guid, recipient.combatGuid, group.id, aura.spell.id,
                             me.map.id, me.map.instanceId, fleet.transportNow() + ms, aura.casterLevel,
                             src.at.x, src.at.y, src.at.z, r, aura.amount, cast(ubyte) effects);
-                        me.map.holdCasterReplica(src.guid, recipient.owner, ms + 1_000);
-                        cluster.sendPartyAreaAura(recipient.owner, renewal);
+                        me.map.holdCasterReplica(src.guid, recipient.node, ms + 1_000);
+                        cluster.sendPartyAreaAura(recipient.node, renewal);
                     }
                 foreach (g; areaAuraGiven.get(key, null))
                     if (!given.canFind(g))
@@ -539,7 +538,6 @@ package(dmangos.world):
     private void castAtChannelled(const(imported!"dmangos.world.spells".SpellInfo)* spell, ulong channelled)
     {
         import dmangos.world.spells.classspells : CustomValues;
-        import dmangos.world.cluster.replication : Replica;
 
         auto found = me.map.findObject(channelled);
         if (auto spot = cast(DynamicObject) found)
@@ -548,8 +546,8 @@ package(dmangos.world):
             at.dest = [spot.position.x, spot.position.y, spot.position.z];
             me.spells.castSpell(spell, at, Yes.triggered, 0);
         }
-        else if (auto replica = cast(Replica) found)
-            me.spells.castProcAtReplica(spell, replica, CustomValues.init);
+        else if (const node = me.map.nodeOf(found))
+            me.spells.castProcAtReplica(spell, channelled, node, CustomValues.init);
         else if (env.settings.forever && atDestination(spell) && found !is null) // (a tick around it: Mind Sear's)
         {
             auto at = SpellTargets(TargetFlags.destLocation);

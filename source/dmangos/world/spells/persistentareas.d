@@ -261,7 +261,6 @@ private void tickReplicas(ref Caster caster, const ref PersistentArea area, bool
     import dmangos.world.spells.auras : AuraType;
     import dmangos.world.combat : creatureTypeHumanoid, creatureTypes;
     import dmangos.world.combat.relations : canAttack;
-    import dmangos.world.cluster.replication : Replica;
     import dmangos.world.spells.modifiers : SpellModOp;
     import dmangos.world.combat.unit : UnitRef, combatRelations;
     import dmangos.protocol.updatefields : OBJECT_FIELD_ENTRY, TypeId;
@@ -286,22 +285,17 @@ private void tickReplicas(ref Caster caster, const ref PersistentArea area, bool
         tick.auraValues = areaAuraValues(caster, area);
     }
     const from = caster.relating();
-    foreach (object; caster.map.objectsNear(at, tick.radius))
+    foreach (other; caster.map.observedUnitsNear(at, tick.radius))
     {
-        auto copy = cast(Replica) object;
-        if (copy is null || copy.owner == context.node
-            || (copy.fields.type != TypeId.unit && copy.fields.type != TypeId.player))
-            continue;
-        auto other = UnitRef.observed(copy, caster.map);
-        if (!other.alive || !canAttack(from, other.combatRelations(context.clientData), context.clientData))
+        if (other.node == context.node || !other.alive || !canAttack(from, other.combatRelations(context.clientData), context.clientData))
             continue;
         if (hurts)
         {
             if (auto player = caster.character)
             {
                 uint type = creatureTypeHumanoid;
-                if (copy.fields.type == TypeId.unit)
-                    if (const proto = copy.fields.get!OBJECT_FIELD_ENTRY in context.worldData.creatureTemplates)
+                if (other.isCreature)
+                    if (const proto = other.entry in context.worldData.creatureTemplates)
                         type = proto.creatureType;
                 const mods = &player.state.damageMods;
                 tick.amount = damage * mods.school[school] * (type < creatureTypes ? mods.versus[type] : 1);
@@ -310,10 +304,10 @@ private void tickReplicas(ref Caster caster, const ref PersistentArea area, bool
                 tick.amount = damage * caster.auras.multiplier(AuraType.modDamagePercentDone,
                     (int mask) => (mask & (1 << school)) != 0, -1);
         }
-        tick.target = copy.guid;
+        tick.target = other.combatGuid;
         tick.sequence = context.nextGameplaySequence();
-        caster.map.holdCasterReplica(caster.guid, copy.owner, cast(uint) area.amplitude + 5_000);
-        context.cluster.sendAreaDamage(copy.owner, tick);
+        caster.map.holdCasterReplica(caster.guid, other.node, cast(uint) area.amplitude + 5_000);
+        context.cluster.sendAreaDamage(other.node, tick);
     }
 }
 

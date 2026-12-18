@@ -334,13 +334,11 @@ mixin template CreatureCasting()
 
     private ushort currentChannelPeer(imported!"dmangos.world.core.map".Map map_, ulong target)
     {
-        import dmangos.world.cluster.replication : Replica;
 
         if (map_.creatureAt(target) !is null)
             return 0;
-        if (auto copy = cast(Replica) map_.findObject(target))
-            return copy.owner;
-        return namedChannelPeer;
+        const node = map_.nodeOf(target);
+        return node ? node : namedChannelPeer;
     }
 
     private bool beginCreatureChannel(const(SpellInfo)* spell, UnitRef target, bool named)
@@ -360,7 +358,7 @@ mixin template CreatureCasting()
         channelSpell = spell;
         channelTimer = ms;
         namedChannelSequence = named ? lore.nextGameplaySequence() : 0;
-        namedChannelPeer = target.replica is null ? 0 : target.replica.owner;
+        namedChannelPeer = target.node;
         missingChannelTarget = 0;
         visualRenewalMs = namedVisualRenewalMs;
         missilePulsesRemaining = named ? 0 : ms / spell.casting.amplitude[hostileChannelPulse(*spell)];
@@ -458,13 +456,13 @@ mixin template CreatureCasting()
             finishCreatureChannel(No.cancelled);
         else if (permanent)
         {
-            const newPeer = target.replica is null ? 0 : target.replica.owner;
+            const newPeer = target.node;
             if ((visualRenewalMs -= diff) <= 0 || newPeer != namedChannelPeer)
                 renewCreatureVisual(spell, target, newPeer);
         }
         else if (namedChannelSequence)
         {
-            const ushort peer = target.replica is null ? 0 : target.replica.owner;
+            const peer = target.node;
             if (peer && peer != namedChannelPeer)
                 if (auto map = world_)
                     map.holdCasterReplica(me.guid, peer, cast(uint) channelTimer + 5000, refresh: true);
@@ -690,7 +688,7 @@ mixin template CreatureCasting()
                     return refuse(SpellCastResult.noComboPoints);
         if (!(flags & (castForceCast | castForceTargetSelf)) && !triggered)
         {
-            if (!selectedChannelTarget && (other.replica !is null
+            if (!selectedChannelTarget && (other.node
                 ? !creatureTargetInRange(spell, me.fighter, other.fighter, lore.clientData)
                     || !world_.inLineOfSight(me.position, other.position)
                 : !inRangeFor(spell, target)))
@@ -925,7 +923,7 @@ mixin template CreatureCasting()
                 if (type && !(types & (1u << (type - 1))))
                     return SpellCastResult.badTargets;
             }
-        if (other.replica !is null && !selectedChannelTarget && !missiles)
+        if (other.node && !selectedChannelTarget && !missiles)
         {
             import std.algorithm.searching : any;
             import std.range : iota;
@@ -943,16 +941,13 @@ mixin template CreatureCasting()
     private UnitRef spellTarget(ulong guid)
     {
         import dmangos.world.core.context : WorldContext;
-        import dmangos.world.cluster.replication : Replica;
 
         if (auto visible = combatTarget(guid))
             return visible;
         if (auto map = world_)
             if (auto context = lore)
                 if (context.cluster.sendAreaDamage !is null)
-                    if (auto copy = cast(Replica) map.findObject(guid))
-                        if (copy.fields.type == TypeId.unit || copy.fields.type == TypeId.player)
-                            return UnitRef.observed(copy, map);
+                    return map.observedUnit(guid);
         return UnitRef.init;
     }
 
@@ -1103,11 +1098,11 @@ mixin template CreatureCasting()
                     || !beginCreatureChannel(spell, other, named: false))
                     return false;
                 // The periodic aura is on the caster. Each missile routes to the target separately.
-                remotePrimary = other.replica !is null;
+                remotePrimary = other.node != 0;
             }
             else if (selectedWeaponTargets is null && channelEffect == noEffect)
             if (auto other = spellTarget(target))
-                if (other.replica !is null)
+                if (other.node)
                 {
                     remotePrimary = true;
                     bool sentTarget;
@@ -1143,7 +1138,7 @@ mixin template CreatureCasting()
 
         with (s)
         {
-            if (channelTarget.replica is null)
+            if (!channelTarget.node)
             {
                 if (!(channelExclusions & (1u << i)))
                     s.reached[i] = [channelTarget.combatGuid];
@@ -1228,7 +1223,7 @@ mixin template CreatureCasting()
                         const entry = namedCreatureEntry(other);
                         if (context !is null && (context.scriptTargetExclusions(spell.id, entry) & (1u << i)))
                             continue;
-                        if (other.replica is null)
+                        if (!other.node)
                             s.reached[i] ~= other.combatGuid;
                         else if (i == context.remoteSpells.namedCreatureEffectFor(spell, namedEffect, entry)
                             && sendCreatureTargetSpell(context, spell, other, !takeMana, auraAbsent,
@@ -1538,7 +1533,6 @@ mixin template CreatureCasting()
     private bool sendCreatureAreaEffects(const(SpellInfo)* spell, ulong target, bool triggered, bool auraAbsent)
     {
         import dmangos.world.core.context : WorldContext;
-        import dmangos.world.cluster.replication : Replica;
         import dmangos.world.spells.scripttargets : excludedAreaTarget;
         import dmangos.world.combat.unit : combatRelations;
 
@@ -1560,19 +1554,14 @@ mixin template CreatureCasting()
             if (!(reach > 0))
                 continue;
             const excluded = excludedAreaTarget(spell.id, i, target);
-            foreach (object; map.objectsNear(at, reach))
-                if (auto copy = cast(Replica) object)
-                    if (copy.fields.type == TypeId.player || copy.fields.type == TypeId.unit)
-                    {
-                        auto other = UnitRef.observed(copy, map);
-                        if (other.combatGuid != excluded && other.alive
-                            && canAttack(relating, other.combatRelations(me.client), me.client)
-                            && (shape != ImplicitTarget.enemiesInCone || imported!"dmangos.world.spells.scripttargets".inSpellCone(
-                                me.position, other.position, imported!"dmangos.world.spells.scripttargets".spellCone(
-                                lore is null ? null : lore.worldData, spell.id))))
-                            sent |= sendCreatureTargetSpell(context, spell, other, triggered, auraAbsent,
-                                cast(int) i, at, reach);
-                    }
+            foreach (other; map.observedUnitsNear(at, reach))
+                if (other.combatGuid != excluded && other.alive
+                    && canAttack(relating, other.combatRelations(me.client), me.client)
+                    && (shape != ImplicitTarget.enemiesInCone || imported!"dmangos.world.spells.scripttargets".inSpellCone(
+                        me.position, other.position, imported!"dmangos.world.spells.scripttargets".spellCone(
+                        lore is null ? null : lore.worldData, spell.id))))
+                    sent |= sendCreatureTargetSpell(context, spell, other, triggered, auraAbsent,
+                        cast(int) i, at, reach);
         }
         return sent;
     }
@@ -1793,7 +1782,7 @@ mixin template CreatureCasting()
         if (effect >= 0)
             if (auto map = remoteMeleeMap())
                 return distributedWeaponSwing(spell, effect, target);
-        if (target.replica !is null)
+        if (target.node)
             return false;
         nextSwing = null;
         go(spell, target.combatGuid, true);
@@ -1804,7 +1793,6 @@ mixin template CreatureCasting()
     {
         import std.algorithm.sorting : sort;
         import dmangos.world.combat : creatureSwingInReach;
-        import dmangos.world.cluster.replication : Replica;
         import dmangos.world.combat.unit : UnitKind, combatRelations;
 
         if (cap <= 1)
@@ -1829,11 +1817,9 @@ mixin template CreatureCasting()
                 consider(world_.unitOf(creature));
         if (includeReplicas)
             if (auto map = world_)
-                foreach (object; map.objectsNear(center, spellJumpRadius))
-                    if (auto replica = cast(Replica) object)
-                        if (replica.fields.type == TypeId.player
-                            || replica.fields.type == TypeId.unit && (me.meleeController || replica.meleeController))
-                            consider(UnitRef.observed(replica, map));
+                foreach (other; map.observedUnitsNear(center, spellJumpRadius))
+                    if (other.isPlayer || me.meleeController || other.meleeController)
+                        consider(other);
         float distance(UnitRef other) { return moved(center, other.position); }
         nearby.sort!((a, b) => distance(a) < distance(b)
             || (distance(a) == distance(b) && a.combatGuid < b.combatGuid));
@@ -1846,7 +1832,7 @@ mixin template CreatureCasting()
     {
         import dmangos.world.spells.modifiers : SpellModOp;
 
-        if (primary.replica !is null && !affords(spell))
+        if (primary.node && !affords(spell))
         {
             nextSwing = null;
             return false;
@@ -1856,10 +1842,10 @@ mixin template CreatureCasting()
         const threat = caster.threatFactor(spell);
         ulong[] local;
         foreach (target; targets)
-            if (target.replica is null)
+            if (!target.node)
                 local ~= target.combatGuid;
         foreach (i, target; targets)
-            if (target.replica !is null && !me.map.remoteCreatureSwing(me, target, spell.id,
+            if (target.node && !me.map.remoteCreatureSwing(me, target, spell.id,
                 effectAmount(spell, effect), threat, i != 0 || local.length != 0) && i == 0)
             {
                 attackTimer = 100;
@@ -2013,7 +1999,7 @@ mixin template CreatureCasting()
         import dmangos.world.combat.unit : combatRelations;
 
         if (!target.alive || target.combatGuid == me.guid || (target.creature is null
-            && (target.replica is null || target.replica.fields.type != TypeId.unit)))
+            && (!target.node || !target.isCreature)))
             return false;
         if (!context.remoteSpells.namedCreatureEntries(spell, effect).canFind(namedCreatureEntry(target))
             || isEnemy(relating, combatRelations(target, me.client), me.client))
@@ -2030,7 +2016,6 @@ mixin template CreatureCasting()
     {
         import dmangos.world.core.context : WorldContext;
         import dmangos.world.core.defines : UnitFlags;
-        import dmangos.world.cluster.replication : Replica;
 
         auto context = lore;
         const(SpellInfo)*[3] spells;
@@ -2082,10 +2067,9 @@ mixin template CreatureCasting()
         }
         if (count && context.cluster.sendAreaDamage !is null)
             if (auto map = world_)
-                foreach (object; map.objectsNear(me.position, radius))
-                    if (auto copy = cast(Replica) object)
-                        if (copy.fields.type == TypeId.unit && (copy.fields.unitFlags & UnitFlags.inCombat))
-                            consider(UnitRef.observed(copy, map), copy.fieldsOf());
+                foreach (other; map.creatureReplicasNear(me.position, radius))
+                    if (other.seenFields.unitFlags & UnitFlags.inCombat)
+                        consider(other, *other.seenFields);
         return best;
     }
 

@@ -127,6 +127,56 @@ struct UnitRef
         return kind != UnitKind.none || replica !is null;
     }
 
+    // Read the same way for a unit here and another node's (docs/CLUSTER.md): what its fields show.
+
+    /// The node that simulates it: 0 for a unit here, else the node another node's unit (a replica) is on.
+    @property ushort node() const { return replica is null ? 0 : replica.owner; }
+
+    /// Its fields as the clients see them: a unit's here, or what another node last sent of its unit; null if none.
+    const(UpdateValues)* seenFields() const
+    {
+        final switch (kind)
+        {
+        case UnitKind.none: return replica is null ? null : &replica.fieldsOf();
+        case UnitKind.player: return session.state is null ? null : &session.state.values;
+        case UnitKind.creature: return &creature.values;
+        }
+    }
+
+    /// Whether it is a player, here or on another node.
+    @property bool isPlayer() const
+    {
+        import dmangos.protocol.updatefields : TypeId;
+
+        return kind == UnitKind.player || (replica !is null && replica.fieldsOf.type == TypeId.player);
+    }
+
+    /// Whether it is a creature, here or on another node.
+    @property bool isCreature() const
+    {
+        import dmangos.protocol.updatefields : TypeId;
+
+        return kind == UnitKind.creature || (replica !is null && replica.fieldsOf.type == TypeId.unit);
+    }
+
+    /// A creature's entry (its template); 0 for a player.
+    @property uint entry() const
+    {
+        auto v = seenFields;
+        return v is null || isPlayer ? 0 : v.entry;
+    }
+
+    /// Who controls it in a fight (a pet's or a charmed unit's master); 0 if none or not known here.
+    package(dmangos.world) @property ulong meleeController() const
+    {
+        final switch (kind)
+        {
+        case UnitKind.none: return replica is null ? 0 : replica.meleeController;
+        case UnitKind.player: return 0;
+        case UnitKind.creature: return creature.meleeController;
+        }
+    }
+
     /// Its guid.
     @property ulong combatGuid() const
     {
@@ -718,9 +768,6 @@ struct UnitRef
 /// Use observed fields for a remote unit, including its melee controller's player flags when visible.
 package(dmangos.world) Relating combatRelations(UnitRef unit, const ClientData client)
 {
-    import dmangos.world.cluster.replication : Replica;
-    import dmangos.protocol.updatefields : TypeId;
-
     if (unit.replica is null)
         return unit.relating();
     auto relation = unit.replica.unitRelations(client);
@@ -729,9 +776,9 @@ package(dmangos.world) Relating combatRelations(UnitRef unit, const ClientData c
         auto controller = unit.map.unit(relation.controller);
         if (controller.kind == UnitKind.player)
             relation.playerFlags = controller.relating().playerFlags;
-        else if (auto owner = cast(Replica) unit.map.findObject(relation.controller))
-            if (owner.fields.type == TypeId.player)
-                relation.playerFlags = owner.unitRelations(client).playerFlags;
+        else if (auto owner = unit.map.observedUnit(relation.controller))
+            if (owner.isPlayer)
+                relation.playerFlags = combatRelations(owner, client).playerFlags;
     }
     return relation;
 }

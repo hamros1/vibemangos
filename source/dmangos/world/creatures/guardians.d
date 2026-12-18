@@ -388,7 +388,7 @@ final class Guardians
             if (g.ai is null || g.ai.inCombat)
                 continue;
             auto foe = g.ai.combatTarget(enemy);
-            if (foe.alive && (foe.replica is null
+            if (foe.alive && (!foe.node
                 || canAttack(g.ai.relatingOf, foe.combatRelations(env.clientData), env.clientData)))
                 g.ai.attackedBy(foe); // out of a fight: it starts one (`AttackStart`)
         }

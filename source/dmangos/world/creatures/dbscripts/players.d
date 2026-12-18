@@ -9,7 +9,7 @@ mixin template DbScriptPlayers()
 {
     /**
      * The player a step began with that this node does not simulate (its guid 0 if none), and where its copy
-     * here is, if one is (`mirror`). After a crash the player's region and the script's can go to two different
+     * here is, if one is (`node`). After a crash the player's region and the script's can go to two different
      * survivors: the script runs on here, its player there.
      */
     private ScriptThing remoteScriptPlayer(ScriptThing source, ScriptThing target)
@@ -21,7 +21,7 @@ mixin template DbScriptPlayers()
             if (!guid || highGuidOf(guid) != HighGuid.player || context.onlinePlayer(guid) !is null)
                 continue;
             foreach (o; [target, source])
-                if (o.guid == guid && o.mirror !is null)
+                if (o.guid == guid && o.node)
                     return o;
             return ScriptThing(guid);
         }
@@ -115,7 +115,7 @@ mixin template DbScriptPlayers()
             {
                 // Another node may simulate the player: from its copy here, the distance can be checked.
                 const elsewhere = remoteScriptPlayer(source, target);
-                if (!elsewhere.guid || (step.datalong2 && elsewhere.mirror is null))
+                if (!elsewhere.guid || (step.datalong2 && !elsewhere.node))
                     return;
                 bool far = place.creature !is null && !place.creature.alive;
                 if (!far && step.datalong2)

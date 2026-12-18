@@ -817,7 +817,7 @@ private:
     private void addThreatTo(UnitRef who, float amount)
     {
         const guid = who.combatGuid;
-        if (who.replica !is null)
+        if (who.node)
             return addRemoteThreat(guid, amount);
         if (auto t = guid in threat)
         {
@@ -1205,9 +1205,8 @@ private:
             }
             else if ((canSwingRemotely || guid in remoteThreat) && (victim || combatTimer > 0 || restoringThreat))
             {
-                if (auto copy = meleeReplica(guid))
+                if (auto target = observedMelee(guid))
                 {
-                    auto target = UnitRef.observed(copy, cast(Map) map);
                     if (target.alive && canAttack(relating, target.combatRelations(me.client), me.client))
                     {
                         remoteThreat[guid] = true;
@@ -1264,17 +1263,15 @@ private:
             && (!relating.playerControlled || (me.meleeController && meleeEnabled)) ? map : null;
     }
 
-    private imported!"dmangos.world.cluster.replication".Replica meleeReplica(ulong guid)
+    /// Another node's unit `guid` that this creature may fight across the nodes: a player, or a creature when either
+    /// has a player's control.
+    private UnitRef observedMelee(ulong guid)
     {
-        auto map = me.map;
-        import dmangos.world.cluster.replication : Replica;
-
-        if (map !is null)
-            if (auto copy = cast(Replica) map.findObject(guid))
-                if (copy.fields.type == TypeId.player
-                    || copy.fields.type == TypeId.unit && (copy.meleeController || me.meleeController))
-                    return copy;
-        return null;
+        if (auto map = me.map)
+            if (auto other = map.observedUnit(guid))
+                if (other.isPlayer || other.meleeController || me.meleeController)
+                    return other;
+        return UnitRef.init;
     }
 
     package(dmangos.world) UnitRef combatTarget(ulong guid)
@@ -1282,10 +1279,7 @@ private:
         auto local = me.map.unit(guid);
         if (local || !guid)
             return local;
-        if (auto meleeMap = remoteMeleeMap())
-            if (auto copy = meleeReplica(guid))
-                return UnitRef.observed(copy, meleeMap);
-        return UnitRef.init;
+        return remoteMeleeMap() is null ? UnitRef.init : observedMelee(guid);
     }
 
     /// The most hated of those within reach of its swing; none if there is none.
@@ -1690,7 +1684,7 @@ private:
             ulong[] players;
             foreach (guid, _; threat)
                 if (auto who = combatTarget(guid))
-                    if ((who.kind == UnitKind.player || who.replica !is null && who.replica.fields.type == TypeId.player)
+                    if (who.isPlayer
                         && who.alive && (!nonTank || guid != victim))
                         players ~= guid;
             if (players.length == 0)
@@ -1789,7 +1783,7 @@ private:
         if (me.auras.list.length)
             foreach (aura; me.auras.interruptedBy(AuraInterrupt.attacking))
                 me.loseAura(aura);
-        if (target.replica !is null)
+        if (target.node)
         {
             if (auto meleeMap = remoteMeleeMap())
                 meleeMap.remoteCreatureSwing(me, target, 0, 0, 1, secondary: false, hand == AttackType.offHand);
@@ -1847,7 +1841,7 @@ private:
         import dmangos.world.spells.procs : procExOfSwing, ProcHit;
 
         procAuras(ProcFlag.dealMeleeSwing, target, ProcHit(null, procExOfSwing(outcome), damage, 0, damage != 0));
-        if (target.replica is null)
+        if (!target.node)
             killed = !target.alive;
         if (killed && script !is null)
             script.killed(this, target.combatGuid); // `KilledUnit`

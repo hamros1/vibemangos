@@ -62,12 +62,12 @@ final class CreatureLoans
 
         foreach (replica; map_.creatureReplicasNear(caller.position, radius))
         {
-            const spawn = counterOf(replica.guid);
+            const spawn = counterOf(replica.combatGuid);
             // Event spawns can disappear or change their template and GUID during the loan.
-            if (context.cluster.creatureLease(spawn).creature.spawn || replica.owner == env.node
+            if (context.cluster.creatureLease(spawn).creature.spawn || replica.node == env.node
                 || spawn in env.worldData.creatureGameEvents || spawn in env.worldData.eventCreatures)
                 continue;
-            const values = &replica.fields();
+            const values = replica.seenFields;
             const flags = values.unitFlags;
             if (!values.health || flags & (UnitFlags.inCombat | UnitFlags.spawning | UnitFlags.uninteractible))
                 continue;
@@ -76,7 +76,7 @@ final class CreatureLoans
                 < ReputationRank.friendly || !map_.inLineOfSight(caller.position, replica.position))
                 continue;
             const row = loanSpawn(spawn, map_.id);
-            if (row !is null && loanGuid(row) == spawnGuid(replica.guid))
+            if (row !is null && loanGuid(row) == spawnGuid(replica.combatGuid))
                 context.cluster.sendCreatureLoan(CreatureLoan(CreatureLoan.Action.lend, spawn, map_.id, cellKeyAt(row.x, row.y),
                     caller.guid, enemy.combatGuid));
         }

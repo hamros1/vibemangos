@@ -1,0 +1,8 @@
+# Per module: casts to Replica, other uses of the class (tools/harness/replica-lint.py): only ever lowered.
+world/combat/unit.d 0 4
+world/core/context.d 0 1
+world/core/map.d 6 37
+world/creatures/creature.d 0 5
+world/spells/checks.d 0 1
+world/spells/spellhandlers.d 0 1
+world/spells/targeting.d 0 3

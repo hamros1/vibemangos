@@ -151,7 +151,6 @@ mixin template DbScriptSpawning()
         ushort from = 0, bool forwarded = false)
     {
         import dmangos.world.objects : counterOf, highGuidOf, HighGuid;
-        import dmangos.world.cluster.replication : Replica;
 
         if (highGuidOf(guid) != HighGuid.gameObject || !context.canWrite())
             return;
@@ -167,8 +166,8 @@ mixin template DbScriptSpawning()
             }
             else if (go !is null)
                 owner = context.cluster.regionOwnerAround(map.id, go.position, 0);
-            else if (auto copy = cast(Replica) map.findObject(guid))
-                owner = copy.owner;
+            else
+                owner = map.nodeOf(guid);
             if (owner != context.nodeId)
             {
                 if (owner && owner != from && !forwarded && sendScriptGameObject !is null)

@@ -199,7 +199,7 @@ mixin template DbScriptState()
 
         with (call)
         {
-            if (planned !is null && source.mirror !is null)
+            if (planned !is null && source.node)
             {
                 const row = *step;
                 planned.afterCommit ~= () { dispatchScriptCommand(type, row, map, source, target); };

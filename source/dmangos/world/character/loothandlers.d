@@ -42,7 +42,6 @@ package(dmangos.world) void bindLootDelivery(MapWorld world, Map map, Loot loot,
     import dmangos.world.data.database : LootAwardKey, LootAwardResult, LootCoinCredit;
     import dmangos.world.character.loot : CoinPayout;
     import dmangos.world.objects : lowGuid;
-    import dmangos.world.cluster.replication : Replica;
     import dmangos.protocol.updatefields : TypeId;
 
     const crossNodeRolls = rolls && world.cluster.sendRemoteGroupLoot !is null && world.cluster.deliverRemote !is null;
@@ -87,9 +86,9 @@ package(dmangos.world) void bindLootDelivery(MapWorld world, Map map, Loot loot,
             }
         };
         loot.remoteMemberNode = (ulong guid) {
-            if (auto player = cast(Replica) map.findObject(guid))
-                if (player.fields.type == TypeId.player && player.owner != world.node)
-                    return player.owner;
+            if (auto player = map.observedUnit(guid))
+                if (player.isPlayer && player.node != world.node)
+                    return player.node;
             const route = world.remoteKillRecipient(guid, map).node;
             return cast(ushort)(route == world.node ? 0 : route);
         };
@@ -103,10 +102,9 @@ package(dmangos.world) void bindLootDelivery(MapWorld world, Map map, Loot loot,
     {
         if (remoteCoins)
             loot.coinNode = (ulong guid) {
-                if (auto remote = cast(Replica) map.findObject(guid))
-                    if (remote.fields.type == TypeId.player && remote.owner != world.node
-                        && world.cluster.canSendLootCoins(remote.owner))
-                        return remote.owner;
+                if (auto remote = map.observedUnit(guid))
+                    if (remote.isPlayer && remote.node != world.node && world.cluster.canSendLootCoins(remote.node))
+                        return remote.node;
                 return ushort(0);
             };
         loot.coinIssuer = world.node ? world.node : 1;
@@ -737,13 +735,10 @@ package(dmangos.world):
     /// The owner of the visible copy may change while a roll prompt is still open.
     private ushort remoteLootOwner(ulong target)
     {
-        import dmangos.world.cluster.replication : Replica;
-
-        if (auto replica = cast(Replica) me.map.findObject(target))
-            if (replica.owner != env.node && (replica.fields.type == TypeId.unit
-                || replica.fields.type == TypeId.gameObject))
-                return replica.owner;
-        return 0;
+        auto object = me.map.findObject(target);
+        const node = me.map.nodeOf(object);
+        return node && node != env.node && (object.fields.type == TypeId.unit || object.fields.type == TypeId.gameObject)
+            ? node : 0;
     }
 
     private bool sendRemoteLootVote(ref RemoteLootOffer offer, ushort node)
@@ -885,9 +880,7 @@ package(dmangos.world):
         if (victim.lootRecipient && players.onlinePlayer(victim.lootRecipient) is null
             && cluster.killShareElsewhere !is null)
         {
-            import dmangos.world.cluster.replication : Replica;
-
-            if (cast(Replica) me.map.findObject(victim.lootRecipient))
+            if (me.map.nodeOf(victim.lootRecipient))
                 return rewardCreatureKillFor(context, me.map, victim, victim.lootRecipient);
         }
         auto tapper = players.onlinePlayer(victim.lootRecipient);
@@ -1263,7 +1256,6 @@ unittest
 package void rewardCreatureExperience(MapWorld world, Map map, Creature victim, ulong tapper)
 {
     import dmangos.cluster.protocol : KillShare;
-    import dmangos.world.cluster.replication : Replica;
     import dmangos.world.character : Character;
 
     const value = killValueAt(world, map, victim);
@@ -1320,13 +1312,12 @@ package void rewardCreatureExperience(MapWorld world, Map map, Creature victim, 
                     member.state.deathState == DeathState.alive);
         }
         else if (world.cluster.killShareElsewhere !is null)
-            if (auto replica = cast(Replica) map.findObject(slot.guid))
+            if (auto other = map.observedUnit(slot.guid))
             {
-                const p = replica.position, v = victim.position;
+                const p = other.position, v = victim.position;
                 const dungeon_ = world.clientData.maps.lookup(map.id) !is null && world.clientData.maps.lookup(map.id).isDungeon;
                 if (dungeon_ || p.distanceSq(v) <= groupXpDistance ^^ 2)
-                    members ~= Near(null, slot.guid, replica.owner, replica.fields().level,
-                        replica.fields().health > 0);
+                    members ~= Near(null, slot.guid, other.node, other.seenFields.level, other.alive);
             }
     }
     // The living members near the kill, their levels added up, the highest and the highest not grey.
@@ -1518,7 +1509,6 @@ package void setLootRightsFor(MapWorld world, Map map, ulong tapper, Loot loot, 
     import dmangos.world.character : Character;
     import dmangos.world.social.groupservice : LootTurnHost, LootTurnReply, LootTurnRequest;
     import dmangos.world.character.loothandlers : bindLootDelivery;
-    import dmangos.world.cluster.replication : Replica;
 
     auto group = world.groups.of(tapper);
     if (group is null)
@@ -1552,12 +1542,12 @@ package void setLootRightsFor(MapWorld world, Map map, ulong tapper, Loot loot, 
         if (looter is null)
         {
             if (rotates || crossNodeCoins || crossNodeMaster || world.cluster.sendQuestLootCheck !is null)
-                if (auto remote = cast(Replica) map.findObject(guid))
+                if (auto remote = map.observedUnit(guid))
                 {
                     const b = remote.position;
-                    if (remote.fields.type == TypeId.player && remote.owner != world.node
+                    if (remote.isPlayer && remote.node != world.node
                         && at.distanceSq(b) <= groupXpDistance ^^ 2)
-                        loot.remoteMembers[guid] = remote.owner;
+                        loot.remoteMembers[guid] = remote.node;
                 }
             continue;
         }

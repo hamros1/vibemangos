@@ -510,12 +510,12 @@ final class Procs
             {
                 auto custom = c.custom;
                 custom.by = c.by;
-                if (other.replica !is null && c.target == other.combatGuid && !me.map.unit(c.target))
+                if (other.node && c.target == other.combatGuid && !me.map.unit(c.target))
                 {
                     if (procTargetsCaster(*spell))
                         me.classRules.castCustom(spell, SpellTargets(TargetFlags.unit, me.state.guid), custom);
                     else
-                        me.spells.castProcAtReplica(spell, other.replica, custom);
+                        me.spells.castProcAtReplica(spell, other.combatGuid, other.node, custom);
                 }
                 else
                     me.classRules.castCustom(spell, SpellTargets(TargetFlags.unit, c.target ? c.target : me.state.guid), custom);

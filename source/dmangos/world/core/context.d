@@ -68,7 +68,7 @@ import dmangos.world.social.auctionhouse;
 import dmangos.world.data.database : MailRecord;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.cluster.migration : Migrant, MigrantKind, encodeBundle;
-import dmangos.world.cluster.replication : Replica, Replicator;
+import dmangos.world.cluster.replication : Replicator;
 import dmangos.world.social.channel : ChannelSettings;
 import dmangos.grid : cellKeyAt;
 import dmangos.world.social.channelservice : channelCommand, ChannelCall, ChannelOp, ChannelService, ChannelsHost;
@@ -580,9 +580,9 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
             return Route(hint.node, hint.level);
         if (const owner = remotePlayer(guid))
             return Route(owner.node, owner.entry.level);
-        if (auto copy = cast(Replica) map_.findObject(guid))
-            if (copy.fields.type == TypeId.player)
-                return Route(copy.owner, copy.fields.level);
+        if (auto copy = map_.observedUnit(guid))
+            if (copy.isPlayer)
+                return Route(copy.node, copy.seenFields.level);
         return Route.init;
     }
 
@@ -1666,15 +1666,15 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
     Npc npcFor(MapObject object)
     {
         import dmangos.world.creatures.creature : NpcStandIn;
-        import dmangos.world.cluster.replication : Replica;
         import dmangos.protocol.updatefields : OBJECT_FIELD_ENTRY, TypeId;
 
         if (auto creature = cast(Creature) object)
             return creature;
-        auto replica = cast(Replica) object;
-        if (replica is null || replica.fields.type != TypeId.unit)
+        auto other = Map.observedUnit(object, null);
+        if (!other.isCreature)
             return null;
-        const template_ = replica.fields[OBJECT_FIELD_ENTRY] in worldData.creatureTemplates;
+        auto replica = other.replica;
+        const template_ = other.entry in worldData.creatureTemplates;
         if (template_ is null)
             return null;
         if (auto standIn = replica.guid in standIns)
@@ -2045,7 +2045,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
      * for the same creature once in 30 seconds, so one that does not attack after all is not
      * followed back and forth.
      */
-    void replicaNoticing(Inhabitant who, Replica replica)
+    void replicaNoticing(Inhabitant who, UnitRef creature)
     {
         import dmangos.world.combat : levelFor;
         import dmangos.world.creatures.ai : isNeutralToAll;
@@ -2055,10 +2055,10 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
         import dmangos.protocol.updatefields;
 
         auto session = cast(Character) who;
-        if (session is null || replica.owner == nodeId)
+        if (session is null || creature.node == nodeId)
             return;
-        const values = &replica.fields();
-        const template_ = values.get!OBJECT_FIELD_ENTRY in worldData.creatureTemplates;
+        const values = creature.seenFields;
+        const template_ = creature.entry in worldData.creatureTemplates;
         if (template_ is null || template_.detection == 0)
             return;
         const faction = clientData_.factionTemplates.lookup(values.factionTemplate);
@@ -2072,7 +2072,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
             || session.untouchable)
             return;
         // The creature's aggro radius against the player (as `CreatureAI.attackDistance`).
-        const at = session.state.position, from = replica.position;
+        const at = session.state.position, from = creature.position;
         int levelDiff = int(session.fighter.level) - int(values.level);
         if (levelDiff < -25)
             levelDiff = -25;
@@ -2084,11 +2084,11 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
         auto map_ = existingMap(session.state.mapId);
         if (map_ is null || !map_.inLineOfSight(from, at))
             return;
-        if (!noticedLately.mayAct(session.state.guid, replica.guid, MonoTime.currTime))
+        if (!noticedLately.mayAct(session.state.guid, creature.combatGuid, MonoTime.currTime))
             return;
         ArrivalAction action;
-        action.noticedBy = replica.guid;
-        session.actAtReplica(replica.guid, action);
+        action.noticedBy = creature.combatGuid;
+        session.actAtReplica(creature.combatGuid, action);
     }
 
     // -----------------------------------------------------------------------
@@ -2144,7 +2144,6 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
     ActionResult signalCreature(Map map, EntityRef from, EntityRef to, uint id, int value)
     {
         import dmangos.scripting.api : ActionResult;
-        import dmangos.world.cluster.replication : Replica;
 
         if (map is null)
             return ActionResult.notHere;
@@ -2153,8 +2152,8 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
             creature.ai.signalled(from, id, value);
             return ActionResult.ok;
         }
-        auto replica = cast(Replica) map.findObject(to.guid);
-        if (replica is null || cluster.signalElsewhere is null)
+        const node = map.nodeOf(to.guid);
+        if (!node || cluster.signalElsewhere is null)
             return objectScripts.signalObject(map, from, to, id, value);
         ScriptSignal m;
         m.to = to.guid;
@@ -2165,7 +2164,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
         m.value = value;
         m.origin = nodeId;
         m.sequence = ++signalSequence;
-        cluster.signalElsewhere(replica.owner, m);
+        cluster.signalElsewhere(node, m);
         return ActionResult.ok;
     }
 
@@ -2260,7 +2259,6 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
     void scriptSignalArrived(const ref ScriptSignal m)
     {
         import dmangos.scripting.api : EntityRef;
-        import dmangos.world.cluster.replication : Replica;
 
         if (!signalsSeen.require(m.origin, SignalsSeen.init).first(m.sequence))
             return;
@@ -2269,12 +2267,12 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
             return;
         if (auto creature = map.creatureAt(m.to))
             return creature.ai.signalled(EntityRef(m.from), m.id, m.value);
-        if (auto replica = cast(Replica) map.findObject(m.to))
-            if (m.hops < 3 && cluster.signalElsewhere !is null && replica.owner != nodeId)
+        if (const node = map.nodeOf(m.to))
+            if (m.hops < 3 && cluster.signalElsewhere !is null && node != nodeId)
             {
                 ScriptSignal next = m;
                 ++next.hops;
-                cluster.signalElsewhere(replica.owner, next);
+                cluster.signalElsewhere(node, next);
             }
     }
 

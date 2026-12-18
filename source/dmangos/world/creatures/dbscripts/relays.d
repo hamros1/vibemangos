@@ -55,7 +55,7 @@ mixin template DbScriptRelays()
         with (call)
         {
             ulong remoteHome = noCell;
-            if (planned !is null && source.mirror !is null)
+            if (planned !is null && source.node)
             {
                 remoteHome = forwardedRelayHome(map, source);
                 if (remoteHome == noCell)

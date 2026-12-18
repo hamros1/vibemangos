@@ -2442,7 +2442,6 @@ final class Pets
     {
         import dmangos.cluster.protocol : TotemWeaponEnchant;
         import dmangos.world.character.player : DeathState;
-        import dmangos.world.cluster.replication : Replica;
         import dmangos.world.spells.casting : radius;
 
         const reach = radius(*spell, effect, env.clientData);
@@ -2468,13 +2467,13 @@ final class Pets
                     local.enchanting.enchantWeaponFromTotem(enchantment, ms);
             }
             else if (cluster.sendTotemWeaponEnchant !is null)
-                if (auto mirror = cast(Replica) me.map.findObject(member.guid))
+                if (auto mirror = me.map.observedUnit(member.guid))
                     if (near(mirror.position))
                     {
                         const pulse = TotemWeaponEnchant(totem.guid, me.state.guid, member.guid,
                             group.id, aura, me.map.id, me.map.instanceId, fleet.transportNow() + ms,
                             cast(ubyte) auraEffect, cast(ubyte) effect);
-                        cluster.sendTotemWeaponEnchant(mirror.owner, pulse);
+                        cluster.sendTotemWeaponEnchant(mirror.node, pulse);
                     }
         }
     }

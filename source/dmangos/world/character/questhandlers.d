@@ -1706,7 +1706,6 @@ package(dmangos.world):
         import dmangos.world.objects.gameobject : GameObject;
         import dmangos.world.objects.movement : Position;
         import dmangos.world.character.player : DeathState;
-        import dmangos.world.cluster.replication : Replica;
         import dmangos.protocol.updatefields : OBJECT_FIELD_ENTRY, TypeId;
 
         int target;
@@ -1714,17 +1713,16 @@ package(dmangos.world):
         auto object = me.map.findObject(guid);
         if (remoteOwner)
         {
-            auto copy = cast(Replica) object;
-            if (copy is null || copy.owner != remoteOwner || copy.meleeController)
+            if (me.map.nodeOf(object) != remoteOwner || me.map.observedUnit(object).meleeController)
                 return;
-            const entry = cast(int) copy.fields.get!OBJECT_FIELD_ENTRY;
-            if (copy.fields.type == TypeId.unit)
+            const entry = cast(int) object.fields.get!OBJECT_FIELD_ENTRY;
+            if (object.fields.type == TypeId.unit)
                 target = entry;
-            else if (copy.fields.type == TypeId.gameObject)
+            else if (object.fields.type == TypeId.gameObject)
                 target = -entry;
             else
                 return;
-            at = copy.position;
+            at = object.position;
         }
         else if (auto creature = cast(Creature) object)
         {

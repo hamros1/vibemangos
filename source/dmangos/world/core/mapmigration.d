@@ -459,13 +459,13 @@ mixin template MapMigration()
     }
 
     /// Known unit replicas within the caller's assistance radius.
-    Replica[] creatureReplicasNear(Position center, float range)
+    UnitRef[] creatureReplicasNear(Position center, float range)
     {
-        Replica[] result;
+        UnitRef[] result;
         foreach (slot; objectSlotsNear(center, range))
-            if (auto replica = cast(Replica) at(slot).object)
-                if (replica.fields.type == TypeId.unit)
-                    result ~= replica;
+            if (auto other = observedUnit(at(slot).object))
+                if (other.isCreature)
+                    result ~= other;
         return result;
     }
 

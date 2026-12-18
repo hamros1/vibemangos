@@ -390,6 +390,10 @@ beyond it.
 * **Receiving** (`Replica`). A replica sits on the map with the node's own objects, and the node's
   players see it through the usual sight rules. A replica follows its spline, so its position and cell
   stay right, but runs no AI and no gameplay: replicas are drawn and may be targeted, never changed.
+  Gameplay does not handle the class: `Map.observedUnit`, `observedUnitsNear` and `anyUnit` give another
+  node's player or creature as a `UnitRef`, read like one here (`isPlayer`, `entry`, `alive`, `seenFields`,
+  `combatRelations`), and `UnitRef.node` or `Map.nodeOf` the node to ask for a change (0: here).
+  `tools/harness/replica-lint.py` keeps it so.
   Messages about a replica are accepted only from the node that sent it. A lost node's replicas go at
   once.
 * **Once per node.** Traffic between nodes is per entity and node, never per entity and client: a
