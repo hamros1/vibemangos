@@ -30,7 +30,8 @@ import dmangos.world.creatures.creature : Creature, CreatureExtraFlag, staticFla
 import dmangos.world.objects.gameobject : GameObject;
 import dmangos.world.core.defines : UnitFlags;
 import dmangos.world.creatures.motion : habitatDestination, IdleMovement, idleMovement, launch, launchHabitatPath, launchShoreLeg,
-    MotionWorld, MovementGenerator, readMovement, saveMovement, selectMovement, stopMoving, WaypointStore;
+    MotionWorld, MovementGenerator, readMovement, saveMovement, selectMovement, stopMoving, WaypointStore,
+    woundedSlowdown;
 import dmangos.world.objects.movement : MovementFlags, Position;
 import dmangos.world.session.opcodes : Opcode;
 import dmangos.world.combat.relations;
@@ -1432,7 +1433,9 @@ private:
             victimReachable = launchShoreLeg(me, map, destination, chaseWalking) > 0;
             return;
         }
-        const duration = launch(me, map, [Vector3.init, destination], chaseWalking ? Yes.walk : No.walk, float.nan, Yes.generatePath);
+        // A wounded one runs after it slower (`woundedSlowdown`); one that walks to it does not.
+        const duration = launch(me, map, [Vector3.init, destination], chaseWalking ? Yes.walk : No.walk, float.nan,
+            Yes.generatePath, float.nan, chaseWalking ? 1 : woundedSlowdown(me));
         if (!duration && underwater && !me.immobilized)
         {
             victimReachable = false;

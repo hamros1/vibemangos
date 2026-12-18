@@ -1112,17 +1112,34 @@ package int launchShoreLeg(Creature creature, MotionWorld world, Vector3 destina
  * Starts a walk (or run) along `points` from where the creature is, tells
  * the clients, and returns its duration in milliseconds. `facing` (radians, unless NaN) is where it
  * looks at the end. With `generatePath`, a walk from one point to another goes round what is in the
- * way (`MotionWorld.pathBetween`). `speed` (yards a second, unless NaN: its own) is a charge's.
+ * way (`MotionWorld.pathBetween`). `speed` (yards a second, unless NaN: its own) is a charge's;
+ * `slowdown` multiplies whichever it is (`woundedSlowdown`).
  */
 int launch(Creature creature, MotionWorld world, Vector3[] points, Flag!"walk" walk, float facing = float.nan,
-    Flag!"generatePath" generatePath = No.generatePath, float speed = float.nan)
+    Flag!"generatePath" generatePath = No.generatePath, float speed = float.nan, float slowdown = 1)
 {
     bool continues;
-    return launchPath(creature, world, points, walk, facing, generatePath, speed, continues);
+    return launchPath(creature, world, points, walk, facing, generatePath, speed, continues, slowdown);
+}
+
+/**
+ * What a wounded creature's chase, flight or stagger is slowed to: below 30% of its health it goes slower and slower,
+ * to half its pace at none, unless its `StaticFlags2` has `NO_WOUNDED_SLOWDOWN` (0x40: the bosses and the like).
+ * The flag is in Blizzard's own list (TrinityCore's `CreatureData.h` names it and uses it for nothing); the curve is
+ * CMaNGOS's (`TargetedMovementGenerator.cpp`, `RandomMovementGenerator.cpp`), the only source that has one.
+ */
+float woundedSlowdown(const Creature creature)
+{
+    enum uint noWoundedSlowdown = 0x40;
+    const max = creature.values.maxHealth;
+    if (!max || (creature.template_ !is null && (creature.template_.staticFlags2 & noWoundedSlowdown)))
+        return 1;
+    const percent = 100.0f * creature.values.health / max;
+    return percent >= 30 ? 1 : 0.5f + percent / 60;
 }
 
 private int launchPath(Creature creature, MotionWorld world, Vector3[] points, bool walk, float facing,
-    bool generatePath, float speed, out bool continues)
+    bool generatePath, float speed, out bool continues, float slowdown = 1)
 in (points.length > 1)
 {
     if (!creature.spline.finalized && (creature.thrown || (creature.spline.flags & SplineFlags.falling)))
@@ -1147,7 +1164,7 @@ in (points.length > 1)
                 surface ~= point;
         }
         if (usedWater)
-            return launchSpline(creature, world, surface, walk, swimming: false, facing, speed);
+            return launchSpline(creature, world, surface, walk, swimming: false, facing, speed, slowdown);
     }
     bool swimming;
     const riding = creature.ridingPlatform && !creature.flyingMovement;
@@ -1203,11 +1220,11 @@ in (points.length > 1)
         }
     }
 
-    return launchSpline(creature, world, points, walk, swimming, facing, speed);
+    return launchSpline(creature, world, points, walk, swimming, facing, speed, slowdown);
 }
 
 private int launchSpline(Creature creature, MotionWorld world, const(Vector3)[] points, bool walk,
-    bool swimming, float facing, float speed)
+    bool swimming, float facing, float speed, float slowdown = 1)
 {
     uint flags = walk ? SplineFlags.none : SplineFlags.runMode;
     if (creature.flyingMovement)
@@ -1218,7 +1235,7 @@ private int launchSpline(Creature creature, MotionWorld world, const(Vector3)[] 
         flags |= SplineFlags.finalAngle;
         angle = wrapAngle(facing);
     }
-    const velocity = !isNaN(speed) ? speed : swimming ? creature.speeds[MoveType.swim] : creature.pace(walk);
+    const velocity = (!isNaN(speed) ? speed : swimming ? creature.speeds[MoveType.swim] : creature.pace(walk)) * slowdown;
     const turns = !isNaN(facing) && points.length == 2 && points[0] == points[1]; // (on the spot: the rooted may)
     if (!(velocity > 0) || (turns ? creature.heldStill : creature.immobilized))
         return 0; // it cannot move (rooted or stunned)
@@ -1584,6 +1601,28 @@ unittest
 
     auto lone = new WaypointMovement(path[0 .. 1], linear: false);
     assert(lone.path[0].delay == 5000, "a lone point without a wait waits five seconds");
+}
+
+/// Wounded: full pace down to 30% of its health, then slower, to half at none; `NO_WOUNDED_SLOWDOWN` keeps its pace.
+unittest
+{
+    auto world = new TestWorld;
+    auto creature = testCreature(CreatureSpawn(4, 103, 0, 0, 0, 0, 0));
+    const max = creature.values.maxHealth;
+    assert(woundedSlowdown(creature) == 1);
+    creature.values.setHealth(max * 3 / 10 + 1);
+    assert(woundedSlowdown(creature) == 1, "above 30%");
+    creature.values.setHealth(max / 10);
+    const slowed = woundedSlowdown(creature), percent = 100.0f * (max / 10) / max;
+    assert(near(slowed, 0.5f + percent / 60) && slowed < 0.7f);
+    const duration = launch(creature, world, [Vector3(), Vector3(25, 0, 0)], No.walk, float.nan, No.generatePath,
+        float.nan, slowed);
+    assert(duration > 3572 / slowed - 2 && duration < 3572 / slowed + 2, "its run slowed");
+    auto sturdy = new CreatureTemplate;
+    *sturdy = *creature.template_;
+    sturdy.staticFlags2 = 0x40;
+    creature.template_ = sturdy;
+    assert(woundedSlowdown(creature) == 1, "NO_WOUNDED_SLOWDOWN");
 }
 
 /// Stopping: where the walk got to, told to the clients.

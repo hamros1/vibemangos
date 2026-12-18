@@ -309,6 +309,9 @@ TABLES = [
              src=['difficulty_entry_2'], since=28),
         dict(name='heroic_25_entry', sql='mediumint(8) unsigned', key=False, default='0', null=False,
              src=['difficulty_entry_3'], since=28),
+        # Its second set of Blizzard's static flags: `NO_WOUNDED_SLOWDOWN` 0x40 (CMaNGOS's `StaticFlags2`).
+        dict(name='static_flags_2', sql='int(10) unsigned', key=False, default='0', null=False, src=['StaticFlags2'],
+             since=34),
     ]),
     dict(name='creature_def_addon', upstream='creature_template_addon', columns=[
         dict(name='creature_def_id', sql='mediumint(8) unsigned', key=True, default='0', null=False, src=['entry']),

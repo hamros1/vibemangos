@@ -132,6 +132,7 @@ struct CreatureTemplate
     uint skinningLootId;        /// `SkinningLootId`
     uint pickpocketLootId;      /// `PickpocketLootId`
     uint staticFlags1;          /// `StaticFlags1`: `NO_XP` 0x2, `NO_LOOT` 0x4
+    uint staticFlags2;          /// `StaticFlags2`: `NO_WOUNDED_SLOWDOWN` 0x40 (`motion.woundedSlowdown`)
     uint callForHelp;           /// `CallForHelp`: how far it calls for help when it starts fighting; 0: 5 yards
     int resistanceHoly, resistanceFire, resistanceNature; /// `Resistance*`
     int resistanceFrost, resistanceShadow, resistanceArcane;
@@ -178,7 +179,7 @@ enum creatureTemplateQuery = "SELECT id, name, IFNULL(subname, ''), min_level, m
     ~ "trainer_type, trainer_spell, trainer_class, trainer_race, trainer_template_id, vendor_template_id, "
     ~ "damage_multiplier, damage_variance, armor_multiplier, min_melee_damage, max_melee_damage, min_ranged_damage, max_ranged_damage, "
     ~ "armor, melee_attack_power, ranged_attack_power, damage_school, detection, pursuit, leash, experience_multiplier, "
-    ~ "loot_id, loot_min_copper, loot_max_copper, skinning_loot_id, pickpocket_loot_id, static_flags_1, call_for_help, "
+    ~ "loot_id, loot_min_copper, loot_max_copper, skinning_loot_id, pickpocket_loot_id, static_flags_1, static_flags_2, call_for_help, "
     ~ "resistance_holy, resistance_fire, resistance_nature, resistance_frost, resistance_shadow, resistance_arcane, "
     ~ "spell_list, mechanic_immune_mask, school_immune_mask, regenerate_stats"
     ~ (isTbc ? ", expansion" : ", 0") ~ ", icon_name, 0 FROM creature_def";

@@ -49,7 +49,7 @@ mixin template CreatureCasting()
         updatePersistentAreas, writeGroundAreas;
     import dmangos.world.spells.damage : creatureWeaponSpellDamage, nextWeaponSwingEffect, weaponSpellMiss;
     import dmangos.world.creatures.eventai;
-    import dmangos.world.creatures.motion : launch, stopMoving;
+    import dmangos.world.creatures.motion : launch, stopMoving, woundedSlowdown;
     import dmangos.world.session.opcodes : ChatType, Language, Opcode;
     import dmangos.protocol.chat : monsterChatPacket;
     import dmangos.world.combat.relations : canAttack;
@@ -2102,7 +2102,7 @@ mixin template CreatureCasting()
         if (!(z > -100_000))
             z = me.position.z;
         Vector3[] points = [Vector3(0, 0, 0), Vector3(x, y, z)];
-        launch(me, world_, points, feared ? No.walk : Yes.walk, float.nan, Yes.generatePath);
+        launch(me, world_, points, feared ? No.walk : Yes.walk, float.nan, Yes.generatePath, float.nan, woundedSlowdown(me));
     }
 
     /// The fear or disorientation ended: it stops, and fights again.
@@ -2157,7 +2157,7 @@ mixin template CreatureCasting()
         if (!(z > -100_000))
             z = me.position.z;
         Vector3[] points = [Vector3(0, 0, 0), Vector3(x, y, z)];
-        launch(me, world_, points, No.walk, float.nan, Yes.generatePath);
+        launch(me, world_, points, No.walk, float.nan, Yes.generatePath, float.nan, woundedSlowdown(me)); // (wounded: slower)
     }
 
     // -----------------------------------------------------------------------
