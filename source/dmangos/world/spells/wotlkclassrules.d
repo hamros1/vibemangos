@@ -2154,7 +2154,15 @@ mixin template WotlkClassRules()
         return null;
     }
 
-    /// The amount of its effect `i` (0: none).
+    /// Whether `spell` is a rank of the talent whose first rank is `firstRank` (`Talent.dbc`).
+    private bool ofTalent(uint spell, uint firstRank)
+    {
+        import std.algorithm.searching : canFind;
+
+        return env.clientData.talentRanks(firstRank).canFind(spell);
+    }
+
+    /// The amount of effect `i` of this player's aura of that talent (0: none).
     private int rankAmount(uint firstRank, size_t i)
     {
         auto talent = talentAura(firstRank);

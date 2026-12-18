@@ -570,3 +570,40 @@ unittest
     assert(strikes(rogue, 51_626, ProcFlag.dealHarmfulSpell, instantPoison, crippling));
     assert(!strikes(rogue, 51_626, ProcFlag.dealMeleeAbility, eviscerate, crippling));
 }
+
+/// Infusion of Light at a critical Holy Shock only; Hot Streak at the second critical strike in a row; a Damage Shield
+/// strikes back for its share of the block value (the strength's, without a shield).
+unittest
+{
+    if (!haveRealData())
+        return;
+    enum uint holyShock = 48_820, infused = 54_149, fireball = 42_833, hotStreak = 48_108;
+    {
+        auto scene = sceneOf(paladin);
+        scene.putOn(53_576);
+        scene.proc(ProcFlag.dealHelpfulSpell, null, holyShock);
+        assert(!scene.has(infused), "no critical heal");
+        scene.proc(ProcFlag.dealHelpfulSpell, null, holyShock, 1000, ProcEx.criticalHit);
+        assert(scene.has(infused), scene.seen());
+    }
+    {
+        auto scene = sceneOf(mage);
+        auto prey = preyOf(scene);
+        scene.putOn(44_448);
+        void hit(uint how) { scene.proc(ProcFlag.dealHarmfulSpell, prey, fireball, 1000, how); }
+        hit(ProcEx.criticalHit);
+        hit(ProcEx.normalHit);
+        hit(ProcEx.criticalHit);
+        assert(!scene.has(hotStreak), "not in a row");
+        hit(ProcEx.criticalHit);
+        assert(scene.has(hotStreak), scene.seen());
+    }
+    {
+        auto scene = sceneOf(warrior);
+        auto prey = preyOf(scene);
+        scene.putOn(58_874);
+        const before = prey.values.health, block = scene.hero.chances.shieldBlock;
+        scene.proc(ProcFlag.takeMeleeSwing, prey, 0, 10);
+        assert(block && prey.values.health < before, text(block, " ", before, " ", prey.values.health));
+    }
+}

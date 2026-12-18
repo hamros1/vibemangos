@@ -133,7 +133,7 @@ int auraAmount(Map map, EntityRef who, uint spell, ubyte effect)
     return aura is null || effect > 2 || !(aura.effects & (1 << effect)) ? 0 : aura.amount[effect];
 }
 
-/// The block value of a player's shield; 0 if it is not here.
+/// A player's block value; 0 if it is not here.
 uint blockValue(Map map, EntityRef player)
 {
     auto p = playerOf(map, player);

@@ -2157,7 +2157,7 @@ struct SpellContext
     /// The casts `castProc` asked for.
     @property const(ProcSpell)[] procCasts() const { return procCasts_; }
 
-    /// The block value of a player's shield; 0 without one.
+    /// A player's block value (its strength's alone without a shield); 0 if it is not here.
     uint blockValue(EntityRef player) { return host.hostBlockValue(player); }
 
     /// A player's base mana.

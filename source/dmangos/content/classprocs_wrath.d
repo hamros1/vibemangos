@@ -259,6 +259,76 @@ static if (isWotlk)
         }
     }
 
+    /// Sword and Board: "refreshing the cooldown of your Shield Slam ability and reducing its cost" (50227, the data's).
+    @spell("spell_wrath_warrior_sword_and_board") @spellIds(46_951, 46_952, 46_953)
+    struct SwordAndBoard
+    {
+        enum uint warrior = 4;
+        enum ulong shieldSlam = 0x200_0000_0000;
+
+        void on(ref SpellContext it, const ref AuraProcced e)
+        {
+            if (e.effect == 0)
+                it.resetCooldownsOf(e.target, warrior, shieldSlam);
+        }
+    }
+
+    /// Rime: "to reset the cooldown on Howling Blast and cause your next Howling Blast to consume no runes" (59052, the
+    /// data's).
+    @spell("spell_wrath_deathknight_rime") @spellIds(49_188, 56_822, 59_057)
+    struct Rime
+    {
+        enum uint deathKnight = 15;
+        enum ulong howlingBlast = 0x2_0000_0000;
+
+        void on(ref SpellContext it, const ref AuraProcced e)
+        {
+            if (e.effect == 1)
+                it.resetCooldownsOf(e.target, deathKnight, howlingBlast);
+        }
+    }
+
+    /// Infusion of Light: "Your Holy Shock critical hits reduce the cast time of your next Flash of Light" (the data's).
+    @spell("spell_wrath_paladin_infusion_of_light") @spellIds(53_569, 53_576)
+    struct InfusionOfLight
+    {
+        void on(ref SpellContext it, const ref AuraProcced e)
+        {
+            if (!e.critical)
+                it.refuse();
+        }
+    }
+
+    /// Acclimation: "When you are hit by a spell, you have a $h% chance to boost your resistance to that type of magic".
+    @spell("spell_wrath_deathknight_acclimation") @spellIds(49_200, 50_151, 50_152)
+    struct Acclimation
+    {
+        /// Each school's resistance, by its bit (`AuraProcced.schoolMask`).
+        static immutable uint[2][] resistances = [[2, 50_490], [4, 50_362], [8, 50_488], [16, 50_485], [32, 50_489],
+            [64, 50_486]];
+
+        void on(ref SpellContext it, const ref AuraProcced e)
+        {
+            foreach (ref r; resistances)
+                if (e.schoolMask == r[0])
+                    return it.castProc(r[1], e.target);
+            it.refuse();
+        }
+    }
+
+    /// A shaman's relic: "Each time you use your Lava Lash ability" (67391, the data's).
+    @spell("spell_wrath_item_lava_lash_relic") @spellIds(67_392)
+    struct LavaLashRelic
+    {
+        enum uint lavaLash = 60_103;
+
+        void on(ref SpellContext it, const ref AuraProcced e)
+        {
+            if (e.spell != lavaLash)
+                it.refuse();
+        }
+    }
+
     /// A Death Knight's gargoyle "bombards the target with Nature damage" (49206's tooltip) from the air: Gargoyle
     /// Strike, one after another.
     @creature("npc_wrath_ebon_gargoyle")

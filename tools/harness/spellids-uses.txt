@@ -58,7 +58,7 @@ world/spells/aurahandlers.d 4
 world/spells/auras.d 46
 world/spells/aurastate.d 3
 world/spells/casting.d 4
-world/spells/classspells.d 737
+world/spells/classspells.d 707
 world/spells/damage.d 5
 world/spells/diminishing.d 32
 world/spells/effecthandlers.d 3
@@ -71,7 +71,7 @@ world/spells/glyphs.d 11
 world/spells/percentshields.d 21
 world/spells/physicalclasses.d 25
 world/spells/spellhandlers.d 5
-world/spells/wotlkclassprocs.d 25
+world/spells/wotlkclassprocs.d 7
 world/spells/wotlklanded.d 4
 world/spells/wotlkmarks.d 12
 world/spells/wotlkprocs.d 49
