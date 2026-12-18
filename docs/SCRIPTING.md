@@ -330,8 +330,8 @@ Its numbers come out tunable without more: abilities' intervals, areas' radii, s
 2.4.3 encounter party) looks for each cast and line: `sawCast`, `heard`.
 
 A script that must keep its own form says why, inside it: `// own timers: <reason>` or `// own sight: <reason>`
-(the Herald's air fireballs follow the rider's mark: hand-timed). When a change lowers a module's count, record it
-(`--write`).
+(the Herald's air fireballs follow the rider's mark: hand-timed). When a change lowers a module's count, the run lowers
+its record itself: commit it.
 
 ### How a script is written
 

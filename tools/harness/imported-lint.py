@@ -5,13 +5,14 @@ Counts, in each module, the inline imports (`imported!"dmangos.x".Name`): a type
 module, where a module-level `import dmangos.x : Name;` says the same once at the top. Keep one only where a
 module-level import cannot be used (an import cycle the runtime refuses: a module with a static constructor; a name
 the module means otherwise). tools/harness/imported-uses.txt records each module's count: more fails, fewer is
-reported, to lower its line. `--write` records them as they are.
+lowered: the run lowers its record itself, and `--write --allow-raise` alone raises one (tools/harness/ratchet.py).
 
-    tools/harness/imported-lint.py [--write]
+    tools/harness/imported-lint.py [--write [--allow-raise]]
 """
 import glob, os, re, sys
 
 import deps
+import ratchet
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 RECORD = os.path.join(HERE, 'imported-uses.txt')
@@ -29,31 +30,15 @@ def counts():
 
 
 def main():
-    now = counts()
-    if '--write' in sys.argv:
-        with open(RECORD, 'w') as f:
-            f.write('# Per module: inline imports, imported!"..." (tools/harness/imported-lint.py): '
-                    'only ever lowered.\n')
-            for name, n in sorted(now.items()):
-                f.write('%s %d\n' % (name, n))
-        print('%d modules, %d inline imports recorded' % (len(now), sum(now.values())))
-        return 0
-    recorded = {}
-    with open(RECORD) as f:
-        for line in f:
-            if line.strip() and not line.startswith('#'):
-                name, n = line.split()
-                recorded[name] = int(n)
-    bad = False
-    for name in sorted(set(now) | set(recorded)):
-        n, was = now.get(name, 0), recorded.get(name, 0)
+    now = {k: (n,) for k, n in counts().items()}
+    recorded = ratchet.read_counts(RECORD)
+    write = ratchet.count_writer('# Per module: inline imports, imported!"..." (tools/harness/imported-lint.py): only ever lowered.')
+    bad = ratchet.settle(RECORD, recorded, now, (0,), write)
+    for name in sorted(now):
+        n, was = now[name][0], recorded.get(name, (0,))[0]
         if n > was:
             print('%s: %d inline imports, recorded %d: import the name at the top of the module' % (name, n, was))
-            bad = True
-        elif n < was:
-            print('%s: %d inline imports, recorded %d: lower its line (--write)' % (name, n, was))
-            bad = True
-    print('%d inline imports (recorded %d)' % (sum(now.values()), sum(recorded.values())))
+    print('%d inline imports (recorded %d)' % (sum(n for n, in now.values()), sum(n for n, in recorded.values())))
     return 1 if bad else 0
 
 

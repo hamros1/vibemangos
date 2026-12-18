@@ -109,7 +109,7 @@ members (its services) each module reaches, outside its tests: through a member 
 name (`context`, `world`, `host`) and any spelling of the type, a local copying one, or a `context` reached through
 another (`me.context.groups`). Those reached in a constructor are wiring, recorded apart: taking a service at
 construction is the aim. `check.sh` fails a module that reaches a member not recorded for it, though it gave up
-another (a set, not a count); one that no longer reaches a recorded member lowers its line (`--write`).
+another (a set, not a count); one that no longer reaches a recorded member has its line lowered by the run itself (tools/harness/ratchet.py).
 
 `tools/harness/reach-lint.py` does the same for Character's parts (the classes holding a `Character` under any name:
 the taxi, rituals, trading and the rest): tools/harness/reach-uses.txt records which of Character's members (its own,

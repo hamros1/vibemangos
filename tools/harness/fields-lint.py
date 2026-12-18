@@ -6,14 +6,15 @@ Counts, in each module, the update fields read and written raw by their constant
 often gets a named accessor on `UpdateValues` (`health`, `setHealth`, `mana`, `power(which)`, `level`,
 `factionTemplate`, `unitFlags`; the flag helpers `hasAnyFlag`, `addFlags`, `removeFlags`): a raw use of one of those
 fields fails at once (`NAMED` below), and the other raw uses are recorded per module in
-tools/harness/fields-uses.txt, where more fails and fewer is reported, to lower its line. `--write` records them as
-they are.
+tools/harness/fields-uses.txt, where more fails and fewer lowers it:
+the run lowers its record itself, and `--write --allow-raise` alone raises one (tools/harness/ratchet.py).
 
     tools/harness/fields-lint.py [--write]
 """
 import glob, os, re, sys
 
 import deps
+import ratchet
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 RECORD = os.path.join(HERE, 'fields-uses.txt')
@@ -43,35 +44,19 @@ def scan():
 
 
 def main():
-    now, named = scan()
-    if '--write' in sys.argv:
-        with open(RECORD, 'w') as f:
-            f.write('# Per module: update fields read or written raw by their constant (tools/harness/fields-lint.py): '
-                    'only ever lowered.\n')
-            for name, n in sorted(now.items()):
-                f.write('%s %d\n' % (name, n))
-        print('%d modules, %d raw field uses recorded' % (len(now), sum(now.values())))
-        for line in named:
-            print(line)
-        return 1 if named else 0
-    recorded = {}
-    with open(RECORD) as f:
-        for line in f:
-            if line.strip() and not line.startswith('#'):
-                name, n = line.split()
-                recorded[name] = int(n)
-    bad = bool(named)
+    found, named = scan()
+    now = {k: (n,) for k, n in found.items()}
+    recorded = ratchet.read_counts(RECORD)
+    write = ratchet.count_writer('# Per module: update fields read or written raw by their constant '
+                                 '(tools/harness/fields-lint.py): only ever lowered.')
+    bad = ratchet.settle(RECORD, recorded, now, (0,), write) or bool(named)
     for line in named:
         print(line)
-    for name in sorted(set(now) | set(recorded)):
-        n, was = now.get(name, 0), recorded.get(name, 0)
+    for name in sorted(now):
+        n, was = now[name][0], recorded.get(name, (0,))[0]
         if n > was:
             print('%s: %d raw field uses, recorded %d: use or add a named accessor on UpdateValues' % (name, n, was))
-            bad = True
-        elif n < was:
-            print('%s: %d raw field uses, recorded %d: lower its line (--write)' % (name, n, was))
-            bad = True
-    print('%d raw field uses (recorded %d)' % (sum(now.values()), sum(recorded.values())))
+    print('%d raw field uses (recorded %d)' % (sum(n for n, in now.values()), sum(n for n, in recorded.values())))
     return 1 if bad else 0
 
 

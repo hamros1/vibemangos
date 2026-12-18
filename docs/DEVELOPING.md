@@ -308,7 +308,9 @@ The code should read without a tool to explain it. The [glossary](GLOSSARY.md) l
 * **Commit messages** say what changed and why, in sentences, for a reader who did not see the work.
 
 The ratchets in `check.sh` count what can be counted (bare `true`/`false`, raw field reads, inline imports, long
-functions and modules) and only let the counts fall.
+functions and modules) and only let the counts fall: each run lowers a record whose count fell (commit the
+record with the change), and `--write` refuses to raise one unless also given `--allow-raise`, for a raise the owner
+agreed to (tools/harness/ratchet.py). The script API (`api-lint.py --write`) may still grow.
 
 ## Testing
 

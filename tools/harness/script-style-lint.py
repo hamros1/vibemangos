@@ -15,12 +15,14 @@ Scripts are to use the framework's declared parts, not their older hand-made for
 
 A script that keeps its own for a reason says so inside it: a comment `// own timers: <reason>` or
 `// own sight: <reason>`; it is not counted. tools/harness/script-style-uses.txt records each module's counts; a
-count above its record fails, as does a module not recorded with any; a count below is reported, to lower the
-record. `--write` records them as they are.
+count above its record fails, as does a module not recorded with any; a count below is lowered:
+the run lowers its record itself, and `--write --allow-raise` alone raises one (tools/harness/ratchet.py).
 
-    tools/harness/script-style-lint.py [--write]
+    tools/harness/script-style-lint.py [--write [--allow-raise]]
 """
 import glob, os, re, sys
+
+import ratchet
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.join(HERE, '..', '..')
@@ -177,28 +179,20 @@ def read_record():
 
 
 def main():
-    now = counts()
-    if '--write' in sys.argv:
-        with open(RECORD, 'w') as f:
+    now = {rel: tuple(c[k] for k in KINDS) for rel, c in counts().items()}
+    recorded = {rel: tuple(c.get(k, 0) for k in KINDS) for rel, c in read_record().items()}
+
+    def write(path, record):
+        with open(path, 'w') as f:
             f.write('# Old script forms per content module (tools/harness/script-style-lint.py): only ever lowered.\n')
-            for rel, c in sorted(now.items()):
-                f.write(rel + ''.join(' %s %d' % (k, c[k]) for k in KINDS) + '\n')
-        print('recorded %d modules' % len(now))
-        return 0
-    recorded = read_record()
-    failed = False
+            for rel, c in sorted(record.items()):
+                f.write(rel + ''.join(' %s %d' % (k, n) for k, n in zip(KINDS, c)) + '\n')
+    bad = ratchet.settle(RECORD, recorded, now, (0,) * len(KINDS), write)
     for rel, c in sorted(now.items()):
-        for k in KINDS:
-            was = recorded.get(rel, {}).get(k, 0)
-            if c[k] > was:
-                failed = True
-                print('%s: %d %s, recorded %d (docs/SCRIPTING.md, "Writing a boss")' % (rel, c[k], k, was))
-    for rel, c in sorted(recorded.items()):
-        for k in KINDS:
-            n = now.get(rel, {}).get(k, 0)
-            if n < c.get(k, 0):
-                print('%s: %s down to %d from %d: lower its record (--write)' % (rel, k, n, c.get(k, 0)))
-    return 1 if failed else 0
+        for k, n, was in zip(KINDS, c, recorded.get(rel, (0,) * len(KINDS))):
+            if n > was:
+                print('%s: %d %s, recorded %d (docs/SCRIPTING.md, "Writing a boss")' % (rel, n, k, was))
+    return 1 if bad else 0
 
 
 if __name__ == '__main__':
