@@ -18,13 +18,11 @@ import std.path : buildPath;
 
 import dmangos.dbc;
 import dmangos.log;
-import dmangos.clientversion : isTbc, isWotlk;
+import dmangos.clientversion : byVersion, ClientVersion, clientVersion, isTbc, isWotlk;
+import dmangos.rules : rules;
 
-/// Bitmask of the eight playable 1.12 races (2.4.3: and the Blood Elf, 10, and the Draenei, 11).
-enum uint playableRaceMask = isTbc ? 0x6FF : 0xFF;
-/// Bitmask of the nine playable 1.12 classes (3.3.5a: and the Death Knight, 6).
-enum uint playableClassMask = (1 << 0) | (1 << 1) | (1 << 2) | (1 << 3) | (1 << 4) | (1 << 6) | (1 << 7) | (1 << 8)
-    | (1 << 10) | (isWotlk ? 1 << 5 : 0);
+/// Bitmask of the playable races and classes (`rules.playableRaces`, `rules.playableClasses`).
+enum uint playableRaceMask = rules.playableRaces, playableClassMask = rules.playableClasses;
 
 /// The mask bit of a race or class: `1 << (value - 1)`; 0 for 0.
 uint maskOf(uint raceOrClass) pure nothrow @nogc @safe
@@ -80,7 +78,7 @@ struct CharSectionsEntry
         uint flags;
 }
 
-enum charSectionsFormat = isWotlk ? "diiixxxiii" : "diiiiixxxi"; ///
+enum charSectionsFormat = byVersion!("diiiiixxxi", "diiiiixxxi", "diiixxxiii"); ///
 
 ///
 struct CharacterFacialHairStylesEntry
@@ -90,8 +88,7 @@ struct CharacterFacialHairStylesEntry
     uint variationId;
 }
 
-enum characterFacialHairStylesFormat = isWotlk ? "iiixxxxx"
-    : isTbc ? "iiixxxxxxxx" : "iiixxxxxx"; ///
+enum characterFacialHairStylesFormat = byVersion!("iiixxxxxx", "iiixxxxxxxx", "iiixxxxx"); ///
 
 ///
 struct ChrClassesEntry
@@ -104,8 +101,10 @@ struct ChrClassesEntry
         uint cinematicSequence; /// 3.3.5a's: the class's own intro, played in place of the race's (the Death Knight's 165)
 }
 
-enum chrClassesFormat = isWotlk ? "nxixssssssssxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxixix"
-    : isTbc ? "nxixssssssssxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxix" : "nxxixssssssssxxix"; ///
+enum chrClassesFormat = byVersion!(
+    "nxxixssssssssxxix",
+    "nxixssssssssxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxix",
+    "nxixssssssssxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxixix"); ///
 
 ///
 struct ChrRacesEntry
@@ -121,8 +120,10 @@ struct ChrRacesEntry
 }
 
 /// (3.3.5a's: no mount scale; its alliance column after the cinematic)
-enum chrRacesFormat = isWotlk ? "nxixiixixxxxzixssssssssxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
-    : isTbc ? "nxixiixxixxxxzissssssssxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" : "nxixiixxixxxxxixissssssssxxxx"; ///
+enum chrRacesFormat = byVersion!(
+    "nxixiixxixxxxxixissssssssxxxx",
+    "nxixiixxixxxxzissssssssxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "nxixiixixxxxzixssssssssxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"); ///
 
 /// A `QuestXP.dbc` record (3.3.5a): a quest level's experience, by difficulty.
 struct QuestXpEntry
@@ -140,8 +141,7 @@ struct CreatureDisplayInfoEntry
     float scale = 0;
 }
 
-enum creatureDisplayInfoFormat = isWotlk ? "nixifxxxxxxxxxxx"
-    : isTbc ? "nixifxxxxxxxxx" : "nixifxxxxxxx"; ///
+enum creatureDisplayInfoFormat = byVersion!("nixifxxxxxxx", "nixifxxxxxxxxx", "nixifxxxxxxxxxxx"); ///
 
 /// A `CreatureModelData.dbc` record.
 struct CreatureModelDataEntry
@@ -154,8 +154,10 @@ struct CreatureModelDataEntry
     float collisionHeight = 0;
 }
 
-enum creatureModelDataFormat = isWotlk ? "nisxfxxxxxxxxxffxxxxxxxxxxxx"
-    : isTbc ? "nisxfxxxxxxxxxffxxxxxxxx" : "nisxfxxxxxxxxxff"; ///
+enum creatureModelDataFormat = byVersion!(
+    "nisxfxxxxxxxxxff",
+    "nisxfxxxxxxxxxffxxxxxxxx",
+    "nisxfxxxxxxxxxffxxxxxxxxxxxx"); ///
 
 /// `EmotesText.dbc`: what a text emote (/wave) animates.
 struct EmotesTextEntry
@@ -181,7 +183,7 @@ struct EmotesTextDataEntry
     }
 }
 
-enum emotesTextDataFormat = isTbc ? "nssssssssxxxxxxxxx" : "nssssssssx";
+enum emotesTextDataFormat = byVersion!("nssssssssx", "nssssssssxxxxxxxxx", "nssssssssxxxxxxxxx");
 
 /// An `Emotes.dbc` record.
 struct EmotesEntry
@@ -192,10 +194,10 @@ struct EmotesEntry
     uint standState;
 }
 
-enum emotesFormat = isTbc ? "nxxiiix" : "nxxiiix"; ///
+enum emotesFormat = byVersion!("nxxiiix", "nxxiiix", "nxxiiix"); ///
 
 /// Number of item slots in a starting outfit.
-enum maxOutfitItems = isWotlk ? 24 : 12; /// (3.3.5a's outfits have 24)
+enum maxOutfitItems = byVersion!(12, 12, 24); /// (3.3.5a's outfits have 24)
 
 /**
  * In the 1.12 file, race, class, gender and outfit are four one-byte fields.
@@ -249,8 +251,10 @@ struct FactionEntry
     }
 }
 
-enum factionFormat = isWotlk ? "niiiiiiiiiiiiiiiiiixxxxssssssssxxxxxxxxxxxxxxxxxxxxxxxxxx"
-    : isTbc ? "niiiiiiiiiiiiiiiiiixxxxssssssssxxxxxxxxxxxxxxxxxxxxxx" : "niiiiiiiiiiiiiiiiiissssssssxxxxxxxxxx"; ///
+enum factionFormat = byVersion!(
+    "niiiiiiiiiiiiiiiiiissssssssxxxxxxxxxx",
+    "niiiiiiiiiiiiiiiiiixxxxssssssssxxxxxxxxxxxxxxxxxxxxxx",
+    "niiiiiiiiiiiiiiiiiixxxxssssssssxxxxxxxxxxxxxxxxxxxxxxxxxx"); ///
 
 /// `Lock.dbc`: what opens a lock, case by case (a key item, or a lock type and its skill).
 struct LockEntry
@@ -269,7 +273,7 @@ struct MailTemplateEntry
     uint id;
 }
 
-enum mailTemplateFormat = isTbc ? "nxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" : "nxxxxxxxxx"; ///
+enum mailTemplateFormat = byVersion!("nxxxxxxxxx", "nxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", "nxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"); ///
 
 /// `ItemRandomProperties.dbc`: a random property, and the enchantments it gives (up to three).
 struct ItemRandomPropertiesEntry
@@ -665,7 +669,7 @@ struct RandPropPointsEntry
 /// ditto
 enum randPropPointsFormat = "niiiiiiiiiiiiiii";
 
-enum itemRandomPropertiesFormat = isTbc ? "nxiiixxxxxxxxxxxxxxxxxxx" : "nxiiixxxxxxxxxxx"; ///
+enum itemRandomPropertiesFormat = byVersion!("nxiiixxxxxxxxxxx", "nxiiixxxxxxxxxxxxxxxxxxx", "nxiiixxxxxxxxxxxxxxxxxxx"); ///
 
 /// `SpellItemEnchantment.dbc`: an enchantment's effects (`dmangos.world.character.enchantments`).
 struct SpellItemEnchantmentEntry
@@ -682,8 +686,10 @@ struct SpellItemEnchantmentEntry
 }
 
 /// (3.3.5a's: charges first; its effects' maximum points; then the source item, its skill and level after the condition)
-enum spellItemEnchantmentFormat = isWotlk ? "nxiiiiiixxxiiixxxxxxxxxxxxxxxxxiixiiii"
-    : isTbc ? "niiiiiixxxiiixxxxxxxxxxxxxxxxxiixi" : "niiiiiixxxiiixxxxxxxxxiiz"; ///
+enum spellItemEnchantmentFormat = byVersion!(
+    "niiiiiixxxiiixxxxxxxxxiiz",
+    "niiiiiixxxiiixxxxxxxxxxxxxxxxxiixi",
+    "nxiiiiiixxxiiixxxxxxxxxxxxxxxxxiixiiii"); ///
 
 /// 2.4.3's `SpellItemEnchantmentCondition.dbc`: what a meta gem asks of the gems worn, up to five rules: the count of
 /// gems of `color` (1 meta, 2 red, 3 yellow, 4 blue) less than (2), more than (3) or at least (5) that of
@@ -710,7 +716,7 @@ struct TaxiNodesEntry
     uint[2] mountCreature;
 }
 
-enum taxiNodesFormat = isTbc ? "nifffssssssssxxxxxxxxxii" : "nifffssssssssxii"; ///
+enum taxiNodesFormat = byVersion!("nifffssssssssxii", "nifffssssssssxxxxxxxxxii", "nifffssssssssxxxxxxxxxii"); ///
 
 /// `TaxiPath.dbc`: a flight from one node to another, and its price.
 struct TaxiPathEntry
@@ -736,7 +742,7 @@ struct TaxiPathNodeEntry
         uint arrivalEvent, departureEvent;
 }
 
-enum taxiPathNodeFormat = isWotlk ? "diiifffiiii" : isTbc ? "diiifffiixx" : "diiifffii"; ///
+enum taxiPathNodeFormat = byVersion!("diiifffii", "diiifffiixx", "diiifffiiii"); ///
 
 /// `TransportAnimation.dbc`: one translation keyframe for a game object template's animation.
 struct TransportAnimationEntry
@@ -762,7 +768,7 @@ struct FactionTemplateEntry
     uint[4] friendFactions;
 }
 
-enum factionTemplateFormat = isTbc ? "niiiiiiiiiiiii" : "niiiiiiiiiiiii"; ///
+enum factionTemplateFormat = byVersion!("niiiiiiiiiiiii", "niiiiiiiiiiiii", "niiiiiiiiiiiii"); ///
 
 /// `WorldSafeLocs.dbc`: a graveyard (or other safe place) where ghosts appear.
 struct WorldSafeLocsEntry
@@ -772,7 +778,7 @@ struct WorldSafeLocsEntry
     float x = 0, y = 0, z = 0;
 }
 
-enum worldSafeLocsFormat = isTbc ? "nifffxxxxxxxxxxxxxxxxx" : "nifffxxxxxxxxx"; ///
+enum worldSafeLocsFormat = byVersion!("nifffxxxxxxxxx", "nifffxxxxxxxxxxxxxxxxx", "nifffxxxxxxxxxxxxxxxxx"); ///
 
 /// `SpellCastTimes.dbc`: a cast time, in milliseconds.
 struct SpellCastTimesEntry
@@ -804,7 +810,7 @@ struct SpellShapeshiftFormEntry
     int creatureType; /// the creature type its wearer is (1, a beast: Cat, Bear, Travel Form, Ghost Wolf); 0 or -1 none
 }
 
-enum spellShapeshiftFormFormat = isTbc ? "nxxxxxxxxxxxxxxxxxxiixxxxxxxxxxxxxx" : "nxxxxxxxxxxiix"; ///
+enum spellShapeshiftFormFormat = byVersion!("nxxxxxxxxxxiix", "nxxxxxxxxxxxxxxxxxxiixxxxxxxxxxxxxx", "nxxxxxxxxxxxxxxxxxxiixxxxxxxxxxxxxx"); ///
 
 /// Whether being in `form` (0: none) counts as shapeshifted for spells (CMaNGOS's `GetErrorAtShapeshiftedCast`):
 /// Cat, Bear, Travel Form, Ghost Wolf do; the warrior's stances, Shadowform, Stealth and Moonkin Form do not.
@@ -826,7 +832,10 @@ struct SpellRangeEntry
 }
 
 /// (3.3.5a's: a hostile and a friendly minimum and maximum: the hostile ones)
-enum spellRangeFormat = isWotlk ? "nfxfxixxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" : isTbc ? "nffixxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" : "nffixxxxxxxxxxxxxxxxxx"; ///
+enum spellRangeFormat = byVersion!(
+    "nffixxxxxxxxxxxxxxxxxx",
+    "nffixxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "nfxfxixxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"); ///
 
 /// A `GameObjectDisplayInfo.dbc` record's bounds (2.4.3's: 1.12's has none): the box around the model, in its own
 /// frame, from which the client measures a use (`CGGameObject_C_TypeBase::CheckRange`).
@@ -837,7 +846,7 @@ struct GameObjectDisplayEntry
     float[3] boxMax;
 }
 
-enum gameObjectDisplayFormat = isWotlk ? "nxxxxxxxxxxxffffffx" : "nxxxxxxxxxxxffffff"; ///
+enum gameObjectDisplayFormat = byVersion!("nxxxxxxxxxxxffffff", "nxxxxxxxxxxxffffff", "nxxxxxxxxxxxffffffx"); ///
 
 /// A `SpellRadius.dbc` record.
 struct SpellRadiusEntry
@@ -857,8 +866,10 @@ struct SkillLineEntry
     uint spellIcon;
 }
 
-enum skillLineFormat = isWotlk ? "nixssssssssxxxxxxxxxxxxxxxxxxxxxxxxxxixxxxxxxxxxxxxxxxxx"
-    : isTbc ? "nixssssssssxxxxxxxxxxxxxxxxxxxxxxxxxxi" : "nixssssssssxxxxxxxxxxi"; ///
+enum skillLineFormat = byVersion!(
+    "nixssssssssxxxxxxxxxxi",
+    "nixssssssssxxxxxxxxxxxxxxxxxxxxxxxxxxi",
+    "nixssssssssxxxxxxxxxxxxxxxxxxxxxxxxxxixxxxxxxxxxxxxxxxxx"); ///
 
 ///
 struct SkillLineAbilityEntry
@@ -877,7 +888,7 @@ struct SkillLineAbilityEntry
 }
 
 enum skillLineAbilityFormat = isWotlk ? "niiiixxiiiiixxz" // (3.3.5a: no training points)
-    : isTbc ? "niiiixxiiiiixxi" : "niiiixxiiiiixxi"; ///
+    : byVersion!("niiiixxiiiiixxi", "niiiixxiiiiixxi", "niiiixxiiiiixxi"); ///
 
 ///
 struct SkillRaceClassInfoEntry
@@ -900,7 +911,7 @@ struct SkillTiersEntry
     uint[maxSkillStep] maxSkillValue;
 }
 
-enum skillTiersFormat = isTbc ? "niiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii" : "niiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii"; ///
+enum skillTiersFormat = byVersion!("niiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii", "niiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii", "niiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii"); ///
 
 /// Ranks a talent can have.
 enum maxTalentRank = 5;
@@ -919,7 +930,7 @@ struct TalentEntry
 }
 
 enum talentFormat = isWotlk ? "niiiiiiiixxxxixxixxxixx" // (3.3.5a: and two category masks)
-    : isTbc ? "niiiiiiiixxxxixxixxxi" : "niiiiiiiixxxxixxixxxi"; ///
+    : byVersion!("niiiiiiiixxxxixxixxxi", "niiiiiiiixxxxixxixxxi", "niiiiiiiixxxxixxixxxi"); ///
 
 /// An item set (`ItemSet.dbc`): its bonus spells and how many of its items each needs.
 struct ItemSetEntry
@@ -931,7 +942,7 @@ struct ItemSetEntry
     uint requiredSkillValue;   /// `m_requiredSkillRank`
 }
 
-enum itemSetFormat = isTbc ? "nxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxiiiiiiiiiiiiiiiiii" : "nxxxxxxxxxxxxxxxxxxxxxxxxxxiiiiiiiiiiiiiiiiii"; ///
+enum itemSetFormat = byVersion!("nxxxxxxxxxxxxxxxxxxxxxxxxxxiiiiiiiiiiiiiiiiii", "nxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxiiiiiiiiiiiiiiiiii", "nxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxiiiiiiiiiiiiiiiiii"); ///
 
 ///
 struct TalentTabEntry
@@ -944,7 +955,7 @@ struct TalentTabEntry
 }
 
 enum talentTabFormat = isWotlk ? "nxxxxxxxxxxxxxxxxxxxiiix" // (3.3.5a: a pet talent category before the order)
-    : isTbc ? "nxxxxxxxxxxxxxxxxxxxiix" : "nxxxxxxxxxxxiix"; ///
+    : byVersion!("nxxxxxxxxxxxiix", "nxxxxxxxxxxxxxxxxxxxiix", "nxxxxxxxxxxxxxxxxxxxiix"); ///
 
 /// A test's `TalentTab.dbc` row: tab `id`, the warriors' (class mask 1), in this build's layout.
 version (unittest) uint[] tabRow(uint id)
@@ -997,8 +1008,10 @@ struct MapEntry
 }
 
 /// (3.3.5a's: no multimap column, its reset times in MapDifficulty.dbc)
-enum mapFormat = isWotlk ? "nxixxssssssssxxxxxxxxxizxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxiffzzxixx"
-    : isTbc ? "nxixssssssssxxxxxxxxxxxxxxxixxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxixxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxiffiixxi" : "nxixssssssssxxxxxxxixxxxxxxxxxxxxxxxxxixxxzzzzzz"; ///
+enum mapFormat = byVersion!(
+    "nxixssssssssxxxxxxxixxxxxxxxxxxxxxxxxxixxxzzzzzz",
+    "nxixssssssssxxxxxxxxxxxxxxxixxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxixxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxiffiixxi",
+    "nxixxssssssssxxxxxxxxxizxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxiffzzxixx"); ///
 
 /// What kind of map a `Map.dbc` record is.
 enum MapType : uint
@@ -1025,7 +1038,7 @@ struct AreaTableEntry
 }
 
 enum areaTableFormat = isWotlk ? "niiiixxxxxissssssssxxxxxxxxxiixxxxxx" // (3.3.5a: four liquids, the first the override)
-    : isTbc ? "niiiixxxxxissssssssxxxxxxxxxiixxxxx" : "niiiixxxxxissssssssxixxxi"; ///
+    : byVersion!("niiiixxxxxissssssssxixxxi", "niiiixxxxxissssssssxxxxxxxxxiixxxxx", "niiiixxxxxissssssssxxxxxxxxxiixxxxx"); ///
 
 /// `AreaTrigger.dbc`: a sphere (radius) or a box the client reports entering.
 struct AreaTriggerEntry
@@ -1060,7 +1073,7 @@ struct AreaTriggerEntry
     }
 }
 
-enum areaTriggerFormat = isTbc ? "niffffffff" : "niffffffff"; ///
+enum areaTriggerFormat = byVersion!("niffffffff", "niffffffff", "niffffffff"); ///
 
 /// `ChatChannels.dbc`: the built-in channels (General, Trade, LocalDefense, ...).
 struct ChatChannelsEntry
@@ -1070,7 +1083,7 @@ struct ChatChannelsEntry
     string[8] pattern; /// "General - %s"
 }
 
-enum chatChannelsFormat = isTbc ? "iixssssssssxxxxxxxxxxxxxxxxxxxxxxxxxx" : "iixssssssssxxxxxxxxxx"; ///
+enum chatChannelsFormat = byVersion!("iixssssssssxxxxxxxxxx", "iixssssssssxxxxxxxxxxxxxxxxxxxxxxxxxx", "iixssssssssxxxxxxxxxxxxxxxxxxxxxxxxxx"); ///
 
 ///
 struct BankBagSlotPricesEntry
@@ -1079,7 +1092,7 @@ struct BankBagSlotPricesEntry
     uint price;
 }
 
-enum bankBagSlotPricesFormat = isTbc ? "ni" : "ni"; ///
+enum bankBagSlotPricesFormat = byVersion!("ni", "ni", "ni"); ///
 
 /// `StableSlotPrices.dbc`: what the stable slot of each number costs.
 struct StableSlotPricesEntry
@@ -1107,7 +1120,7 @@ struct CreatureFamilyEntry
 }
 
 enum creatureFamilyFormat = isWotlk ? "nfifiiiiixsxxxxxxxxxxxxxxxxx" // (3.3.5a: the pet talent type and category before the name)
-    : isTbc ? "nfifiiiisxxxxxxxxxxxxxxxxx" : "nfifiiiisxxxxxxxxx"; ///
+    : byVersion!("nfifiiiisxxxxxxxxx", "nfifiiiisxxxxxxxxxxxxxxxxx", "nfifiiiisxxxxxxxxxxxxxxxxx"); ///
 
 ///
 struct DurabilityCostsEntry
@@ -1116,7 +1129,7 @@ struct DurabilityCostsEntry
     uint[29] multiplier; /// by weapon sub-class, then armor sub-class + 21
 }
 
-enum durabilityCostsFormat = isTbc ? "niiiiiiiiiiiiiiiiiiiiiiiiiiiii" : "niiiiiiiiiiiiiiiiiiiiiiiiiiiii"; ///
+enum durabilityCostsFormat = byVersion!("niiiiiiiiiiiiiiiiiiiiiiiiiiiii", "niiiiiiiiiiiiiiiiiiiiiiiiiiiii", "niiiiiiiiiiiiiiiiiiiiiiiiiiiii"); ///
 
 ///
 struct DurabilityQualityEntry
@@ -1125,7 +1138,7 @@ struct DurabilityQualityEntry
     float qualityMod;
 }
 
-enum durabilityQualityFormat = isTbc ? "nf" : "nf"; ///
+enum durabilityQualityFormat = byVersion!("nf", "nf", "nf"); ///
 
 /// A `LiquidType.dbc` record.
 struct LiquidTypeEntry
@@ -1150,7 +1163,7 @@ struct LiquidTypeEntry
 }
 
 /// 3.3.5a's: its sound bank as the type (0 water, 1 ocean, 2 magma, 3 slime: not 2.4.3's numbers), no liquid id
-enum liquidTypeFormat = isWotlk ? "nzxxixixxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx" : isTbc ? "niii" : "niii";
+enum liquidTypeFormat = byVersion!("niii", "niii", "nzxxixixxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx");
 
 /// `WMOAreaTableEntry`: the area a building group belongs to.
 struct WmoAreaTableEntry
@@ -1164,7 +1177,7 @@ struct WmoAreaTableEntry
     string[8] name;
 }
 
-enum wmoAreaTableFormat = isTbc ? "niiixxxxxiissssssssxxxxxxxxx" : "niiixxxxxiissssssssx"; ///
+enum wmoAreaTableFormat = byVersion!("niiixxxxxiissssssssx", "niiixxxxxiissssssssxxxxxxxxx", "niiixxxxxiissssssssxxxxxxxxx"); ///
 
 /// Talent and rank a spell belongs to.
 struct TalentSpellPos
@@ -1182,6 +1195,13 @@ struct DbcFile
 {
     string name;
     bool required = true;
+}
+
+/// `name`, a file clients have from version `from` on; before it, a name no file has (its store stays empty).
+private string fileFrom(ClientVersion from)(string name) pure nothrow @safe
+{
+    enum string suffix = " (" ~ ["1.12", "2.4.3", "3.3.5a"][from] ~ "'s only)";
+    return clientVersion >= from ? name : name ~ suffix;
 }
 
 private enum isDbcStore(T) = is(T == DbcStore!(E, format), E, string format);
@@ -1232,7 +1252,7 @@ struct WorldMapAreaEntry
 }
 
 /// ditto
-enum worldMapAreaFormat = isWotlk ? "niixxxxxixx" : "niixxxxxi"; /// (3.3.5a: two more at the end)
+enum worldMapAreaFormat = byVersion!("niixxxxxi", "niixxxxxi", "niixxxxxixx"); /// (3.3.5a: two more at the end)
 
 /// Whether `map` is a continent: Eastern Kingdoms and Kalimdor, and 2.4.3's Outland (530; CMaNGOS-tbc
 /// `MapEntry::IsContinent`).
@@ -1285,7 +1305,7 @@ final class ClientData
     @DbcFile("TaxiPath") DbcStore!(TaxiPathEntry, taxiPathFormat) taxiPaths;
     @DbcFile("TaxiPathNode") DbcStore!(TaxiPathNodeEntry, taxiPathNodeFormat) taxiPathNodes;
     /// 2.4.3's `WorldMapArea.dbc`, for its zones' virtual maps (1.12's file has no such column: not read there).
-    @DbcFile(isTbc ? "WorldMapArea" : "WorldMapArea (2.4.3's only)", required: false)
+    @DbcFile(fileFrom!(ClientVersion.tbc)("WorldMapArea"), required: false)
         DbcStore!(WorldMapAreaEntry, worldMapAreaFormat) worldMapAreas;
     @DbcFile("TransportAnimation", required: false) DbcStore!(TransportAnimationEntry, transportAnimationFormat) transportAnimations;
     /// The taxi network: from -> to -> path; each path's points in order; the nodes flown from or to.
@@ -1319,78 +1339,77 @@ final class ClientData
     @DbcFile("WorldSafeLocs") DbcStore!(WorldSafeLocsEntry, worldSafeLocsFormat) worldSafeLocs;
     @DbcFile("ItemRandomProperties") DbcStore!(ItemRandomPropertiesEntry, itemRandomPropertiesFormat) itemRandomProperties;
     /// 2.4.3's (1.12's client has none: not read there)
-    @DbcFile(isTbc ? "ItemRandomSuffix" : "ItemRandomSuffix (2.4.3's only)", required: false)
+    @DbcFile(fileFrom!(ClientVersion.tbc)("ItemRandomSuffix"), required: false)
         DbcStore!(ItemRandomSuffixEntry, itemRandomSuffixFormat) itemRandomSuffixes;
     /// ditto
-    @DbcFile(isTbc ? "RandPropPoints" : "RandPropPoints (2.4.3's only)", required: false)
+    @DbcFile(fileFrom!(ClientVersion.tbc)("RandPropPoints"), required: false)
         DbcStore!(RandPropPointsEntry, randPropPointsFormat) randPropPoints;
     /// ditto
-    @DbcFile(isTbc ? "SpellItemEnchantmentCondition"
-        : "SpellItemEnchantmentCondition (2.4.3's only)", false)
+    @DbcFile(fileFrom!(ClientVersion.tbc)("SpellItemEnchantmentCondition"), false)
         DbcStore!(EnchantmentConditionEntry, enchantmentConditionFormat) enchantmentConditions;
     /// ditto
-    @DbcFile(isTbc ? "GemProperties" : "GemProperties (2.4.3's only)", required: false)
+    @DbcFile(fileFrom!(ClientVersion.tbc)("GemProperties"), required: false)
         DbcStore!(GemPropertiesEntry, gemPropertiesFormat) gemProperties;
     /// ditto
-    @DbcFile(isTbc ? "CharTitles" : "CharTitles (2.4.3's only)", required: false)
+    @DbcFile(fileFrom!(ClientVersion.tbc)("CharTitles"), required: false)
         DbcStore!(CharTitlesEntry, charTitlesFormat) charTitles;
-    @DbcFile(isTbc ? "TotemCategory" : "TotemCategory (2.4.3's only)", required: false)
+    @DbcFile(fileFrom!(ClientVersion.tbc)("TotemCategory"), required: false)
         DbcStore!(TotemCategoryEntry, totemCategoryFormat) totemCategories;
-    @DbcFile(isWotlk ? "BattlemasterList" : "BattlemasterList (3.3.5a's only)", required: false)
+    @DbcFile(fileFrom!(ClientVersion.wotlk)("BattlemasterList"), required: false)
         DbcStore!(BattlemasterListEntry, battlemasterListFormat) battlemasterList; /// ditto
-    @DbcFile(isWotlk ? "PvpDifficulty" : "PvpDifficulty (3.3.5a's only)", required: false)
+    @DbcFile(fileFrom!(ClientVersion.wotlk)("PvpDifficulty"), required: false)
         DbcStore!(PvpDifficultyEntry, pvpDifficultyFormat) pvpDifficulties; /// ditto
-    @DbcFile(isWotlk ? "ItemLimitCategory" : "ItemLimitCategory (3.3.5a's only)", required: false)
+    @DbcFile(fileFrom!(ClientVersion.wotlk)("ItemLimitCategory"), required: false)
         DbcStore!(ItemLimitCategoryEntry, itemLimitCategoryFormat) itemLimitCategories; /// ditto
-    @DbcFile(isWotlk ? "BarberShopStyle" : "BarberShopStyle (3.3.5a's only)", required: false)
+    @DbcFile(fileFrom!(ClientVersion.wotlk)("BarberShopStyle"), required: false)
         DbcStore!(BarberShopStyleEntry, barberShopStyleFormat) barberShopStyles; /// ditto
-    @DbcFile(isWotlk ? "SpellRuneCost" : "SpellRuneCost (3.3.5a's only)", required: false)
+    @DbcFile(fileFrom!(ClientVersion.wotlk)("SpellRuneCost"), required: false)
         DbcStore!(SpellRuneCostEntry, spellRuneCostFormat) spellRuneCosts; /// ditto
-    @DbcFile(isWotlk ? "Vehicle" : "Vehicle (3.3.5a's only)", required: false)
+    @DbcFile(fileFrom!(ClientVersion.wotlk)("Vehicle"), required: false)
         DbcStore!(VehicleEntry, vehicleFormat) vehicles; /// ditto
-    @DbcFile(isWotlk ? "VehicleSeat" : "VehicleSeat (3.3.5a's only)", required: false)
+    @DbcFile(fileFrom!(ClientVersion.wotlk)("VehicleSeat"), required: false)
         DbcStore!(VehicleSeatEntry, vehicleSeatFormat) vehicleSeats; /// ditto
-    @DbcFile(isWotlk ? "OverrideSpellData" : "OverrideSpellData (3.3.5a's only)", required: false)
+    @DbcFile(fileFrom!(ClientVersion.wotlk)("OverrideSpellData"), required: false)
         DbcStore!(OverrideSpellEntry, "niiiiiiiiiii") overrideSpells; /// ditto
-    @DbcFile(isWotlk ? "Movie" : "Movie (3.3.5a's only)", required: false)
+    @DbcFile(fileFrom!(ClientVersion.wotlk)("Movie"), required: false)
         DbcStore!(MovieEntry, "nxx") movies; /// ditto
-    @DbcFile(isWotlk ? "DestructibleModelData" : "DestructibleModelData (3.3.5a's only)", required: false)
+    @DbcFile(fileFrom!(ClientVersion.wotlk)("DestructibleModelData"), required: false)
         DbcStore!(DestructibleModelEntry, destructibleModelFormat) destructibleModels; /// ditto
-    @DbcFile(isWotlk ? "ScalingStatDistribution" : "ScalingStatDistribution (3.3.5a's only)", required: false)
+    @DbcFile(fileFrom!(ClientVersion.wotlk)("ScalingStatDistribution"), required: false)
         DbcStore!(ScalingStatDistributionEntry, scalingStatDistributionFormat) scalingStatDistributions; /// ditto
-    @DbcFile(isWotlk ? "ScalingStatValues" : "ScalingStatValues (3.3.5a's only)", required: false)
+    @DbcFile(fileFrom!(ClientVersion.wotlk)("ScalingStatValues"), required: false)
         DbcStore!(ScalingStatValuesEntry, scalingStatValuesFormat) scalingStatValues; /// ditto
     @DbcFile("WorldMapOverlay", required: false) // (3.3.5a's achievements; the Forever Legacy System's world map)
         DbcStore!(WorldMapOverlayEntry, worldMapOverlayFormat) worldMapOverlays; /// ditto
-    @DbcFile(isWotlk ? "SpellDifficulty" : "SpellDifficulty (3.3.5a's only)", required: false)
+    @DbcFile(fileFrom!(ClientVersion.wotlk)("SpellDifficulty"), required: false)
         DbcStore!(SpellDifficultyEntry, spellDifficultyFormat) spellDifficulties; /// ditto
-    @DbcFile(isWotlk ? "Achievement" : "Achievement (3.3.5a's only)", required: false)
+    @DbcFile(fileFrom!(ClientVersion.wotlk)("Achievement"), required: false)
         DbcStore!(AchievementEntry, achievementFormat) achievements; /// 3.3.5a's
-    @DbcFile(isWotlk ? "Achievement_Category" : "Achievement_Category (3.3.5a's only)",
+    @DbcFile(fileFrom!(ClientVersion.wotlk)("Achievement_Category"),
         required: false) DbcStore!(AchievementCategoryEntry, achievementCategoryFormat) achievementCategories; /// ditto
-    @DbcFile(isWotlk ? "Achievement_Criteria" : "Achievement_Criteria (3.3.5a's only)",
+    @DbcFile(fileFrom!(ClientVersion.wotlk)("Achievement_Criteria"),
         required: false) DbcStore!(AchievementCriteriaEntry, achievementCriteriaFormat) achievementCriteria; /// ditto
-    @DbcFile(isWotlk ? "CurrencyTypes" : "CurrencyTypes (3.3.5a's only)", required: false)
+    @DbcFile(fileFrom!(ClientVersion.wotlk)("CurrencyTypes"), required: false)
         DbcStore!(CurrencyTypeEntry, currencyTypeFormat) currencyTypes; /// ditto
-    @DbcFile(isWotlk ? "MapDifficulty" : "MapDifficulty (3.3.5a's only)", required: false)
+    @DbcFile(fileFrom!(ClientVersion.wotlk)("MapDifficulty"), required: false)
         DbcStore!(MapDifficultyEntry, mapDifficultyFormat) mapDifficulties; /// ditto
-    @DbcFile(isWotlk ? "DungeonEncounter" : "DungeonEncounter (3.3.5a's only)", required: false)
+    @DbcFile(fileFrom!(ClientVersion.wotlk)("DungeonEncounter"), required: false)
         DbcStore!(DungeonEncounterEntry, dungeonEncounterFormat) dungeonEncounters; /// ditto
-    @DbcFile(isWotlk ? "LFGDungeons" : "LFGDungeons (3.3.5a's only)", required: false)
+    @DbcFile(fileFrom!(ClientVersion.wotlk)("LFGDungeons"), required: false)
         DbcStore!(LfgDungeonEntry, lfgDungeonFormat) lfgDungeons; /// ditto
-    @DbcFile(isTbc ? "LFGDungeons (1.12's only)" : "LFGDungeons", required: false)
+    @DbcFile(byVersion!("LFGDungeons", "LFGDungeons (1.12's only)", "LFGDungeons (1.12's only)"), required: false)
         DbcStore!(ClassicLfgEntry, classicLfgFormat) classicLfg; /// ditto
-    @DbcFile(isWotlk ? "GlyphProperties" : "GlyphProperties (3.3.5a's only)", required: false)
+    @DbcFile(fileFrom!(ClientVersion.wotlk)("GlyphProperties"), required: false)
         DbcStore!(GlyphPropertiesEntry, glyphPropertiesFormat) glyphProperties; /// ditto
-    @DbcFile(isWotlk ? "GlyphSlot" : "GlyphSlot (3.3.5a's only)", required: false)
+    @DbcFile(fileFrom!(ClientVersion.wotlk)("GlyphSlot"), required: false)
         DbcStore!(GlyphSlotEntry, glyphSlotFormat) glyphSlots; /// ditto
-    @DbcFile(isWotlk ? "Item" : "Item (3.3.5a's only)", required: false)
+    @DbcFile(fileFrom!(ClientVersion.wotlk)("Item"), required: false)
         DbcStore!(ItemDbcEntry, itemDbcFormat) itemDbc;
     /// ditto
-    @DbcFile(isTbc ? "ItemExtendedCost" : "ItemExtendedCost (2.4.3's only)", required: false)
+    @DbcFile(fileFrom!(ClientVersion.tbc)("ItemExtendedCost"), required: false)
         DbcStore!(ItemExtendedCostEntry, itemExtendedCostFormat) itemExtendedCosts;
     /// ditto
-    @DbcFile(isTbc ? "GameObjectDisplayInfo" : "GameObjectDisplayInfo (2.4.3's only)",
+    @DbcFile(fileFrom!(ClientVersion.tbc)("GameObjectDisplayInfo"),
         required: false) DbcStore!(GameObjectDisplayEntry, gameObjectDisplayFormat) gameObjectDisplays;
     @DbcFile("SpellItemEnchantment") DbcStore!(SpellItemEnchantmentEntry, spellItemEnchantmentFormat) spellItemEnchantments;
     @DbcFile("SpellCastTimes") DbcStore!(SpellCastTimesEntry, spellCastTimesFormat) spellCastTimes;

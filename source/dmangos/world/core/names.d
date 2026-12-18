@@ -17,19 +17,19 @@ enum maxInternalPlayerName = 15;
 /// The character creation response codes for names (2.4.3 renumbered them: CMaNGOS-tbc `ResponseCodes`).
 enum CharNameResult : ubyte
 {
-    CHAR_NAME_SUCCESS = isWotlk ? 0x57 : isTbc ? 0x4A : 0x50,
-    CHAR_NAME_FAILURE = isWotlk ? 0x58 : isTbc ? 0x4B : 0x4F,
-    CHAR_NAME_NO_NAME = isWotlk ? 0x59 : isTbc ? 0x4C : 0x43,
-    CHAR_NAME_TOO_SHORT = isWotlk ? 0x5A : isTbc ? 0x4D : 0x44,
-    CHAR_NAME_TOO_LONG = isWotlk ? 0x5B : isTbc ? 0x4E : 0x45,
-    CHAR_NAME_INVALID_CHARACTER = isWotlk ? 0x5C : isTbc ? 0x4F : 0x46,
-    CHAR_NAME_MIXED_LANGUAGES = isWotlk ? 0x5D : isTbc ? 0x50 : 0x47,
-    CHAR_NAME_PROFANE = isWotlk ? 0x5E : isTbc ? 0x51 : 0x48,
-    CHAR_NAME_RESERVED = isWotlk ? 0x5F : isTbc ? 0x52 : 0x49,
-    CHAR_NAME_THREE_CONSECUTIVE = isWotlk ? 0x62 : isTbc ? 0x55 : 0x4C,
+    CHAR_NAME_SUCCESS = byVersion!(0x50, 0x4A, 0x57),
+    CHAR_NAME_FAILURE = byVersion!(0x4F, 0x4B, 0x58),
+    CHAR_NAME_NO_NAME = byVersion!(0x43, 0x4C, 0x59),
+    CHAR_NAME_TOO_SHORT = byVersion!(0x44, 0x4D, 0x5A),
+    CHAR_NAME_TOO_LONG = byVersion!(0x45, 0x4E, 0x5B),
+    CHAR_NAME_INVALID_CHARACTER = byVersion!(0x46, 0x4F, 0x5C),
+    CHAR_NAME_MIXED_LANGUAGES = byVersion!(0x47, 0x50, 0x5D),
+    CHAR_NAME_PROFANE = byVersion!(0x48, 0x51, 0x5E),
+    CHAR_NAME_RESERVED = byVersion!(0x49, 0x52, 0x5F),
+    CHAR_NAME_THREE_CONSECUTIVE = byVersion!(0x4C, 0x55, 0x62),
 }
 
-import dmangos.clientversion : isTbc;
+import dmangos.clientversion : byVersion, isTbc;
 import dmangos.clientversion : isWotlk;
 
 /**

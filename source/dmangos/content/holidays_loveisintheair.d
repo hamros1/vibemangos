@@ -197,36 +197,4 @@ static if (isWotlk)
             }
         }
     }
-
-    /// Romantic Picnic: those at the basket eat and drink until they move; two of them together, hearts.
-    @spell("spell_wrath_romantic_picnic") @spellIds(45_102)
-    struct RomanticPicnic
-    {
-        enum uint meal = 45_103, basketCheck = 45_119, eats = 45_120, drinks = 45_121, together = 45_123;
-        enum float beside = 11; // (twice TrinityCore's interaction distance)
-
-        void on(ref SpellContext it, const ref AuraApplied e)
-        {
-            if (e.effect != 0 || !e.target.isPlayer)
-                return;
-            it.castSpell(e.target, meal, e.target);
-        }
-
-        void on(ref SpellContext it, const ref AuraTicked e)
-        {
-            it.castSpell(e.target, basketCheck, e.target);
-            it.castSpell(e.target, it.random(2) ? eats : drinks, e.target);
-            EntityRef[20] guests;
-            foreach (guest; guests[0 .. it.playersNear(e.target, beside, guests[])])
-                if (guest != e.target && it.hasAura(guest, it.spellId))
-                {
-                    it.castSpell(guest, together, guest);
-                    it.castSpell(e.target, together, e.target);
-                    return;
-                }
-            it.removeAura(e.target, together);
-        }
-
-        void on(ref SpellContext it, const ref AuraEnded e) { it.removeAura(e.target, together); }
-    }
 }

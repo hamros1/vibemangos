@@ -15,6 +15,7 @@ import dmangos.cluster.config : ClusterConfig;
 import dmangos.json;
 import dmangos.log : LogLevel;
 import dmangos.clientversion : isWotlk;
+import dmangos.rules : rules;
 import dmangos.log : warning;
 import dmangos.world.core.classicchanges : ClassicChanges;
 import dmangos.world.social.auctionhouse : AuctionRates;
@@ -272,7 +273,7 @@ struct WorldConfig
     /// under water and in lava before they hurt. Breath: a minute until patch 3.0.2's notes ("Non-Forsaken characters
     /// can now hold their breath longer (changed from 60 seconds to 3 minutes)"), three minutes on 3.3.5a.
     @JsonName("mirror_timer_fatigue_max") uint mirrorTimerFatigueMax = 60;
-    @JsonName("mirror_timer_breath_max") uint mirrorTimerBreathMax = isWotlk ? 180 : 60; /// ditto
+    @JsonName("mirror_timer_breath_max") uint mirrorTimerBreathMax = rules.breathSeconds; /// ditto
     @JsonName("mirror_timer_environmental_max") uint mirrorTimerEnvironmentalMax = 1; /// ditto
     /// `EnvironmentalDamage.Min`, `EnvironmentalDamage.Max`: what lava deals each time.
     @JsonName("environmental_damage_min") uint environmentalDamageMin = 605;
@@ -289,7 +290,7 @@ struct WorldConfig
     @JsonName("rate_reputation_lowlevel_kill") float rateReputationLowLevelKill = 0.2f;   /// ditto
     @JsonName("rate_reputation_lowlevel_quest") float rateReputationLowLevelQuest = 0.2f; /// ditto
     /// `MaxPlayerLevel`
-    @JsonName("max_player_level") uint maxPlayerLevel = isWotlk ? 80 : imported!"dmangos.clientversion".isTbc ? 70 : 60; // (2.4.3: 70; 3.3.5a: 80)
+    @JsonName("max_player_level") uint maxPlayerLevel = rules.maxLevel;
     /// `StartPlayerLevel`
     @JsonName("start_player_level") uint startPlayerLevel = 1;
     /// `GM.StartLevel`, for moderator accounts and up.

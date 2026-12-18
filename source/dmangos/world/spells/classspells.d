@@ -45,7 +45,7 @@ import dmangos.world.core.defines : PlayerClass;
 import dmangos.world.spells : SpellInfo;
 import dmangos.world.spells.spellgroups : groupReplaces;
 import dmangos.world.combat.unit : UnitKind, UnitRef;
-import dmangos.clientversion : isTbc, isWotlk;
+import dmangos.clientversion : byVersion, ClientVersion, isTbc, isWotlk, since;
 import dmangos.world.character.runes : convertRunesByAura;
 import dmangos.world.cluster.replication : Replica;
 
@@ -110,13 +110,13 @@ bool isSeal(const(SpellInfo)* spell) pure nothrow @nogc @safe
             && first != AuraType.periodicDamage;
     }
     else
-        return ofFamily(spell, SpellFamily.paladin, 0x000000000A000200 | (isTbc ? 0x40000000000 : 0));
+        return ofFamily(spell, SpellFamily.paladin, 0x000000000A000200 | byVersion!(0, 0x40000000000, 0x40000000000));
 }
 
 /// Conflagrate: 2.4.3's family flag 0x200; 3.3.5a's second word's 0x800000 (Spell.dbc).
 bool isConflagrate(const(SpellInfo)* spell) pure nothrow @nogc @safe
 {
-    return ofFamily(spell, SpellFamily.warlock, isWotlk ? 0x0080_0000_0000_0000 : 0x200);
+    return ofFamily(spell, SpellFamily.warlock, byVersion!(0x200, 0x200, 0x0080_0000_0000_0000));
 }
 
 /**
@@ -148,7 +148,7 @@ ExclusiveKind exclusiveKind(const(SpellInfo)* spell) pure nothrow @safe
         if (isSeal(spell))
             return ExclusiveKind.seal;
         // (2.4.3's Blessing of Salvation has 0x100, its others 0x10000000: TBC-DB's `spell_group` 7)
-        if (spell.casting.spellFamilyFlags & (0x10000000 | (isTbc ? 0x100 : 0)))
+        if (spell.casting.spellFamilyFlags & (0x10000000 | byVersion!(0, 0x100, 0x100)))
             return ExclusiveKind.blessing; // (hidden ones are its talents': `wotlkmarks.auraTalents`)
         if ((spell.hasEffect(SpellEffect.applyAreaAuraParty) || spell.hasEffect(SpellEffect.applyAreaAuraRaid))
                 && !(isWotlk && (spell.attributes & 0x80)))
@@ -163,7 +163,7 @@ ExclusiveKind exclusiveKind(const(SpellInfo)* spell) pure nothrow @safe
             return ExclusiveKind.sting;
         enum uint aspectOfTheWildIcon = 266;
         // (2.4.3's Aspect of the Viper has 0x4000000000000: TBC-DB's `spell_group` 10)
-        if ((spell.casting.spellFamilyFlags & (0x380000 | (isTbc ? 0x4000000000000 : 0)))
+        if ((spell.casting.spellFamilyFlags & (0x380000 | byVersion!(0, 0x4000000000000, 0x4000000000000)))
                 || spell.casting.spellIconId == aspectOfTheWildIcon)
             return ExclusiveKind.aspect;
         return ExclusiveKind.none;
@@ -172,7 +172,7 @@ ExclusiveKind exclusiveKind(const(SpellInfo)* spell) pure nothrow @safe
     case SpellFamily.mage:
         // Frost and Ice Armor (0x2000000), Mage Armor (0x10000000); not 0x80000, every frost spell's (Ice Barrier's).
         // (2.4.3's Molten Armor has 0x40000: TBC-DB's `spell_group` 13)
-        return spell.casting.spellFamilyFlags & (0x12000000 | (isTbc ? 0x40000 : 0)) ? ExclusiveKind.mageArmor
+        return spell.casting.spellFamilyFlags & (0x12000000 | byVersion!(0, 0x40000, 0x40000)) ? ExclusiveKind.mageArmor
             : ExclusiveKind.none;
     case SpellFamily.generic:
         enum uint aspectOfTheBeastIcon = 1510; // (the data leaves it out of the hunter's family)
@@ -206,40 +206,40 @@ uint rankSpell(const(uint[2])[] table, uint rank) pure nothrow @nogc @safe
 
 /// Seal of Righteousness' ranks, and the holy damage each deals on a swing (`HandleDummyAuraProc`).
 static immutable uint[2][] sealOfRighteousnessDamage = [[20154, 25742], [21084, 25741], [20287, 25740],
-    [20288, 25739], [20289, 25738], [20290, 25737], [20291, 25736], [20292, 25735], [20293, 25713]] ~ (isTbc ? cast(uint[2][]) [[27155, 27156]] : null);
+    [20288, 25739], [20289, 25738], [20290, 25737], [20291, 25736], [20292, 25735], [20293, 25713]] ~ since(ClientVersion.tbc, [[27155, 27156]]);
 /// Judgement of Light's ranks and the heal of its striker; Judgement of Wisdom's and the mana
 /// (`spell_judgement_of_light_intermediate`, `spell_judgement_of_wisdom_intermediate`).
-static immutable uint[2][] judgementOfLightHeal = [[20185, 20267], [20344, 20341], [20345, 20342], [20346, 20343]] ~ (isTbc ? cast(uint[2][]) [[27162, 27163]] : null);
-static immutable uint[2][] judgementOfWisdomMana = [[20186, 20268], [20354, 20352], [20355, 20353]] ~ (isTbc ? cast(uint[2][]) [[27164, 27165]] : null);
+static immutable uint[2][] judgementOfLightHeal = [[20185, 20267], [20344, 20341], [20345, 20342], [20346, 20343]] ~ since(ClientVersion.tbc, [[27162, 27163]]);
+static immutable uint[2][] judgementOfWisdomMana = [[20186, 20268], [20354, 20352], [20355, 20353]] ~ since(ClientVersion.tbc, [[27164, 27165]]);
 /// Holy Shock's ranks: the blast at an enemy, the heal of a friend.
 /// (3.3.5a's ranks 6 and 7: the spells of the same name and rank, Spell.dbc)
-static immutable uint[2][] holyShockHurt = [[20473, 25912], [20929, 25911], [20930, 25902]] ~ (isTbc ? cast(uint[2][]) [[27174, 27176], [33072, 33073]] : null)
-    ~ (isWotlk ? cast(uint[2][]) [[48824, 48822], [48825, 48823]] : null);
-static immutable uint[2][] holyShockHeal = [[20473, 25914], [20929, 25913], [20930, 25903]] ~ (isTbc ? cast(uint[2][]) [[27174, 27175], [33072, 33074]] : null)
-    ~ (isWotlk ? cast(uint[2][]) [[48824, 48820], [48825, 48821]] : null);
+static immutable uint[2][] holyShockHurt = [[20473, 25912], [20929, 25911], [20930, 25902]] ~ since(ClientVersion.tbc, [[27174, 27176], [33072, 33073]])
+    ~ since(ClientVersion.wotlk, [[48824, 48822], [48825, 48823]]);
+static immutable uint[2][] holyShockHeal = [[20473, 25914], [20929, 25913], [20930, 25903]] ~ since(ClientVersion.tbc, [[27174, 27175], [33072, 33074]])
+    ~ since(ClientVersion.wotlk, [[48824, 48820], [48825, 48821]]);
 /// Ignite's ranks and the share of the crit it burns for a tick, in hundredths.
 static immutable uint[2][] igniteShare = [[11119, 4], [11120, 8], [12846, 12], [12847, 16], [12848, 20]];
 /// Deep Wounds' ranks and the share of the weapon's average damage it bleeds, in hundredths.
 static immutable uint[2][] deepWoundsShare = isWotlk // (3.3.5a's tooltips: "dealing 16% of your melee weapon's ...")
     ? [[12834, 16], [12849, 32], [12867, 48]] : [[12834, 20], [12849, 40], [12867, 60]];
 /// Bloodthirst's ranks and the aura that heals on the next hits.
-static immutable uint[2][] bloodthirstAura = [[23881, 23885], [23892, 23886], [23893, 23887], [23894, 23888]] ~ (isTbc ? cast(uint[2][]) [[25251, 25252], [30335, 30339]] : null);
+static immutable uint[2][] bloodthirstAura = [[23881, 23885], [23892, 23886], [23893, 23887], [23894, 23888]] ~ since(ClientVersion.tbc, [[25251, 25252], [30335, 30339]]);
 /// Lightning Shield's ranks and the damage of a charge (`HandleProcTriggerSpellAuraProc`: the data's is no spell).
 static immutable uint[2][] lightningShieldDamage = [[324, 26364], [325, 26365], [905, 26366], [945, 26367],
-    [8134, 26369], [10431, 26370], [10432, 26363]] ~ (isTbc ? cast(uint[2][]) [[25469, 26371], [25472, 26372]] : null)
-    ~ (isWotlk ? cast(uint[2][]) [[49280, 49278], [49281, 49279]] : null); // (3.3.5a's ranks 10 and 11)
+    [8134, 26369], [10431, 26370], [10432, 26363]] ~ since(ClientVersion.tbc, [[25469, 26371], [25472, 26372]])
+    ~ since(ClientVersion.wotlk, [[49280, 49278], [49281, 49279]]); // (3.3.5a's ranks 10 and 11)
 /// Holy Nova's ranks and its heal of the party (`Spell::Prepare`'s triggered spell).
 static immutable uint[2][] holyNovaHeal = [[15237, 23455], [15430, 23458], [15431, 23459], [27799, 27803],
-    [27800, 27804], [27801, 27805], [25331, 25329]] ~ (isWotlk ? cast(uint[2][]) [[48077, 48075], [48078, 48076]] : null);
+    [27800, 27804], [27801, 27805], [25331, 25329]] ~ since(ClientVersion.wotlk, [[48077, 48075], [48078, 48076]]);
 /// Touch of Weakness' ranks and its curse on the striker.
 static immutable uint[2][] touchOfWeaknessCurse = [[2652, 2943], [19261, 19249], [19262, 19251], [19264, 19252],
-    [19265, 19253], [19266, 19254]] ~ (isTbc ? cast(uint[2][]) [[25461, 25460]] : null);
+    [19265, 19253], [19266, 19254]] ~ since(ClientVersion.tbc, [[25461, 25460]]);
 /// Wyvern Sting's ranks and the poison that follows the sleep.
-static immutable uint[2][] wyvernStingPoison = [[19386, 24131], [24132, 24134], [24133, 24135]] ~ (isTbc ? cast(uint[2][]) [[27068, 27069]] : null);
+static immutable uint[2][] wyvernStingPoison = [[19386, 24131], [24132, 24134], [24133, 24135]] ~ since(ClientVersion.tbc, [[27068, 27069]]);
 /// Blessed Recovery's ranks and its heal.
 static immutable uint[2][] blessedRecoveryHeal = [[27811, 27813], [27815, 27817], [27816, 27818]];
 /// Judgement of Command's damage, by rank (CMaNGOS's `spell_judgement_of_command`; spell_template gives them no family).
-static immutable uint[] judgementOfCommandDamage = [20467u, 20963, 20964, 20965, 20966] ~ (isTbc ? [27171u] : null);
+static immutable uint[] judgementOfCommandDamage = [20467u, 20963, 20964, 20965, 20966] ~ since(ClientVersion.tbc, [27171u]);
 /// Shatter's override script numbers and the crit chance each adds against a frozen target (`spell_shatter_mage`).
 static immutable uint[2][] shatterCrit = isWotlk ? [[849, 17], [910, 34], [911, 50]] // (3.3.5a's three ranks' tooltips)
     : [[849, 10], [910, 20], [911, 30], [912, 40], [913, 50]];
@@ -721,7 +721,7 @@ final class ClassRules
                     && (frozenForSpellCrit(target) || fingersOfFrost(spell)))
                 factor *= 3;
             // Molten Fury (override scripts 4919, 4920): below 20% health (3.3.5a's: 35%)
-            enum uint moltenFuryBelow = isWotlk ? 35 : 20;
+            enum uint moltenFuryBelow = byVersion!(20, 20, 35);
             if (target.alive && target.healthPercent < moltenFuryBelow)
                 foreach (aura; me.state.auras.list)
                     foreach (k; 0 .. 3)
@@ -741,14 +741,14 @@ final class ClassRules
         // Bloodthirst
         // (2.4.3 gave Bloodthirst 0x40000000000 and Shield Slam 0x20000000000; 0x2000000 is Mortal Strike's there.
         // 3.3.5a: both by their tooltips' formulas, `dmangos.world.spells.tooltipformula`)
-        if (!isWotlk && ofFamily(spell, SpellFamily.warrior, isTbc ? 0x40000000000 : 0x2000000) && spell.casting.spellIconId == 38)
+        if (!isWotlk && ofFamily(spell, SpellFamily.warrior, byVersion!(0x2000000, 0x40000000000, 0x40000000000)) && spell.casting.spellIconId == 38)
             return damage * me.state.stats.attackPower / 100;
         // Victory Rush: "${$AP*$m1/100} damage" (2.4.3's tooltip)
         enum uint victoryRush = 34_428;
         if (!isWotlk && spell.id == victoryRush)
             return damage * me.state.stats.attackPower / 100;
         // Shield Slam (the same family flag): its damage and the shield's block value.
-        if (ofFamily(spell, SpellFamily.warrior, isTbc ? 0x20000000000 : 0x2000000) && spell.casting.spellIconId == 413)
+        if (ofFamily(spell, SpellFamily.warrior, byVersion!(0x2000000, 0x20000000000, 0x20000000000)) && spell.casting.spellIconId == 413)
             return damage + cast(int) me.state.fighter.shieldBlock;
         // Ferocious Bite
         enum uint ferociousBiteVisual = 6587;
@@ -950,7 +950,7 @@ final class ClassRules
         switch (cast(SpellFamily) spell.casting.spellFamilyName)
         {
         case SpellFamily.mage:
-            enum uint coldSnap = isTbc ? 11958 : 12472; // (2.4.3's 12472 is Icy Veins)
+            enum uint coldSnap = byVersion!(12472, 11958, 11958); // (2.4.3's 12472 is Icy Veins)
             if (spell.id == coldSnap)
             {
                 // Every frost spell of the mage's with a cooldown is ready at once.
@@ -1265,7 +1265,7 @@ final class ClassRules
     package void afterEffects(const(SpellInfo)* spell, const(ulong)[] hit, const(ulong)[] dodgedBy)
     {
         // (2.4.3's Divine Shield, Divine Protection and Blessing of Protection are mechanic 29, 1.12's 25)
-        enum uint mechanicBandage = 16, mechanicInvulnerability = isTbc ? 29 : 25;
+        enum uint mechanicBandage = 16, mechanicInvulnerability = byVersion!(25, 29, 29);
         enum uint avengingWrath = 31884, iceBlock = 45438, spellHypothermia = 41425;
         // 2.4.3's Arcane Blast: "Each time you cast Arcane Blast, the casting time is reduced while mana cost is
         // increased. Effect stacks up to $36032u times" (its tooltip): 36032 on the caster, at each cast.
@@ -1308,7 +1308,7 @@ final class ClassRules
             // Hemorrhage and Mangle (Cat): "Awards 1 combo point" (their tooltips), which no effect of theirs does
             // (Mangle's names 34071, a Combo Point spell, nowhere)
             static immutable uint[] awardingOne = [16511u, 17347, 17348, 26864, 33876, 33982, 33983]
-                ~ (isWotlk ? [48_660u, 48_565, 48_566] : null);
+                ~ since(ClientVersion.wotlk, [48_660u, 48_565, 48_566]);
             if (hit.length && awardingOne.canFind(spell.id))
                 me.spells.combo.add(hit[0], 1);
             petBrought(spell, me.pets.ownPet); // (the Shadowfiend's attack)
@@ -1645,7 +1645,7 @@ final class ClassRules
         static if (isWotlk) // (Living Bomb, Haunt, Improved Fear: dmangos.world.spells.wotlkclassrules)
             wotlkAuraLost(target, aura);
         else shadowEmbraceLost(target, aura); // (2.4.3's Shadow Embrace: dmangos.world.spells.tbcclassrules)
-        enum ulong wyvernSleep = isTbc ? 0x100000000000 : 0x10000; // (2.4.3's sleeps' flag)
+        enum ulong wyvernSleep = byVersion!(0x10000, 0x100000000000, 0x100000000000); // (2.4.3's sleeps' flag)
         if (!target || !target.alive || !ofFamily(aura.spell, SpellFamily.hunter, wyvernSleep) || !aura.has(AuraType.modStun))
             return;
         if (const poison = rankSpell(wyvernStingPoison, aura.spell.id))
@@ -1699,7 +1699,7 @@ final class ClassRules
             if (!isWotlk && ofFamily(aura.spell, SpellFamily.paladin, 0x10000000) && aura.has(AuraType.dummy))
             {
                 // 19968 (19980..19982), 19993; 2.4.3's heal directly, Holy Light 0x80000000, Flash of Light 0x40000000
-                enum ulong holyLightHeal = isTbc ? 0x80000000 : 0x4000, flashOfLightHeal = isTbc ? 0x40000000 : 0x2000;
+                enum ulong holyLightHeal = byVersion!(0x4000, 0x80000000, 0x80000000), flashOfLightHeal = byVersion!(0x2000, 0x40000000, 0x40000000);
                 const which = ofFamily(spell, SpellFamily.paladin, holyLightHeal) ? 0
                     : ofFamily(spell, SpellFamily.paladin, flashOfLightHeal) ? 1 : 3;
                 if (which < 3 && (aura.effects & (1 << which)))
@@ -1894,7 +1894,7 @@ final class ClassRules
 
         enum uint stun = 18093, hellfire = 1949;
         // (Rain of Fire 0x20, Hellfire 0x40; 2.4.3's Soul Fire its own 0x8000000000)
-        if (!ofFamily(spell, SpellFamily.warlock, 0x20 | 0x40 | (isTbc ? 0x80_0000_0000 : 0)) || target == me.state.guid)
+        if (!ofFamily(spell, SpellFamily.warlock, 0x20 | 0x40 | byVersion!(0, 0x80_0000_0000, 0x80_0000_0000)) || target == me.state.guid)
             return;
         // Its ticks: of its own area (Rain of Fire), of Hellfire's channel (its Hellfire Effect is instant), none.
         int ticks = 1;
@@ -2093,7 +2093,7 @@ final class ClassRules
         // Sweeping Strikes: the blow again at another enemy near (Whirlwind's, and Execute's at one over a fifth of its
         // health, as a weapon strike); not its own strikes again.
         // (2.4.3's 12292 is Death Wish, its Sweeping Strikes 12328)
-        enum uint sweepingStrikes = isTbc ? 12328 : 12292, sweepingStrikesCreature = 18765, sweepingDamage = 12723, sweepingWeapon = 26654;
+        enum uint sweepingStrikes = byVersion!(12292, 12328, 12328), sweepingStrikesCreature = 18765, sweepingDamage = 12723, sweepingWeapon = 26654;
         if (spell.id == sweepingStrikes || spell.id == sweepingStrikesCreature)
         {
             if (hit.damage == 0 || (hit.spell !is null && (hit.spell.id == sweepingDamage || hit.spell.id == sweepingWeapon)))
@@ -2356,7 +2356,7 @@ final class ClassRules
         [915, 45_288], [943, 45_289], [6041, 45_290], [10_391, 45_291], [10_392, 45_292], [15_207, 45_293],
         [15_208, 45_294], [25_448, 45_295], [25_449, 45_296], [421, 45_297], [930, 45_298], [2860, 45_299],
         [10_605, 45_300], [25_439, 45_301], [25_442, 45_302]]
-        ~ (isWotlk ? cast(uint[2][]) [[49_237, 49_239], [49_238, 49_240], [49_270, 49_268], [49_271, 49_269]] : null);
+        ~ since(ClientVersion.wotlk, [[49_237, 49_239], [49_238, 49_240], [49_270, 49_268], [49_271, 49_269]]);
 
     /**
      * 2.4.3's Lightning Overload: "Gives your Lightning Bolt and Chain Lightning spells a $s1% chance to cast a

@@ -10,8 +10,9 @@ module dmangos.world.character.quests;
 
 import std.algorithm.searching : count;
 
-import dmangos.clientversion : isTbc;
+import dmangos.clientversion : byVersion, isTbc;
 import dmangos.clientversion : isWotlk;
+import dmangos.rules : rules;
 import dmangos.mysql : MySqlConnection;
 import dmangos.protocol.updatefields : PLAYER_QUEST_LOG_1_1;
 import dmangos.world.social.dungeonfinder : DungeonFinderData;
@@ -20,20 +21,20 @@ public import dmangos.protocol.quest : questFlagAutoAccept, questFlagAutoRewarde
     questReputations, questRewardChoices, questRewards;
 
 /// Quests a quest log holds (2.4.3: 25, CMaNGOS-tbc `MAX_QUEST_LOG_SIZE`).
-enum uint maxQuestLogSize = isTbc ? 25 : 20;
+enum uint maxQuestLogSize = byVersion!(20, 25, 25);
 
 /**
  * A quest log slot's words in `PLAYER_QUEST_LOG_*`. 1.12 has 3: the quest, its counters (6 bits each) with its
  * state in the high byte, and its timer. 2.4.3 has 4 (CMaNGOS-tbc `QuestSlotOffsets`): the quest, its state, its
  * counters (a byte each), and its timer.
  */
-enum uint questLogStride = isWotlk ? 5 : isTbc ? 4 : 3;
+enum uint questLogStride = byVersion!(3, 4, 5);
 /// ditto: the word of each, from the slot's first (3.3.5a's counters take two words, 16 bits each: its quest log
 /// fields, `PlayerQuestLogEntry` in the client's decompilation)
-enum uint questSlotQuest = 0, questSlotState = 1, questSlotCounters = isTbc ? 2 : 1,
-    questSlotTimer = isWotlk ? 4 : isTbc ? 3 : 2;
+enum uint questSlotQuest = 0, questSlotState = 1, questSlotCounters = byVersion!(1, 2, 2),
+    questSlotTimer = byVersion!(2, 3, 4);
 /// ditto: a counter's width, and where the state's bits (complete 1, failed 2) are in its word
-enum uint questCounterBits = isWotlk ? 16 : isTbc ? 8 : 6, questStateShift = isTbc ? 0 : 24;
+enum uint questCounterBits = byVersion!(6, 8, 16), questStateShift = byVersion!(24, 0, 0);
 
 /// Where a slot's counter `i` is: its word, from the slot's first, and its shift in that word.
 uint questCounterWord(size_t i) pure nothrow @nogc @safe
@@ -130,10 +131,10 @@ enum DialogStatus : ubyte
     chat = 2,
     incomplete = 3,
     rewardRep = 4,
-    availableRep = isTbc ? 5 : 4, /// 2.4.3's daily's blue "!" (1.12: none, as `rewardRep`)
-    available = isTbc ? 6 : 5,
-    rewardOld = isTbc ? 7 : 6, /// the yellow "?" without the minimap's dot
-    reward2 = isTbc ? 8 : 7,   /// the yellow "?" with it
+    availableRep = byVersion!(4, 5, 5), /// 2.4.3's daily's blue "!" (1.12: none, as `rewardRep`)
+    available = byVersion!(5, 6, 6),
+    rewardOld = byVersion!(6, 7, 7), /// the yellow "?" without the minimap's dot
+    reward2 = byVersion!(7, 8, 8),   /// the yellow "?" with it
 }
 
 /// Bits of the `QuestFlags` column.
@@ -375,9 +376,9 @@ uint moneyAddedAtCap(const ref Quest quest) pure nothrow @nogc @safe
 unittest
 {
     Quest q = {rewOrReqMoney: 74_000, rewMoneyMaxLevel: 132_300};
-    assert(q.rewOrReqMoney + moneyAddedAtCap(q) == (isWotlk ? 132_300 : 206_300));
+    assert(q.rewOrReqMoney + moneyAddedAtCap(q) == byVersion!(206_300, 206_300, 132_300));
     q.rewMoneyMaxLevel = 60_000;
-    assert(q.rewOrReqMoney + moneyAddedAtCap(q) == (isWotlk ? 74_000 : 134_000));
+    assert(q.rewOrReqMoney + moneyAddedAtCap(q) == byVersion!(134_000, 134_000, 74_000));
     q.rewOrReqMoney = -500;
     assert(moneyAddedAtCap(q) == 60_000, "what a quest costs is paid apart");
 }
@@ -433,7 +434,8 @@ uint questXp(const ref Quest quest, uint playerLevel, const(uint[10])[] questXpT
     // 2.4.3: a quest above 60 is worth less of its money at the cap: 1.2, 2.4, 3.6, 4.8, and 6.0 from 65
     // (CMaNGOS-tbc `Quest::XPValue`)
     static immutable double[5] outlandDivisors = [1.2, 2.4, 3.6, 4.8, 6.0];
-    const divisor = isTbc && qLevel > 60 ? outlandDivisors[qLevel >= 65 ? 4 : qLevel - 61] : 0.6;
+    const divisor = rules.questMoneyDividedAbove && qLevel > rules.questMoneyDividedAbove
+        ? outlandDivisors[qLevel >= 65 ? 4 : qLevel - 61] : 0.6;
     const full = round(quest.rewMoneyMaxLevel / divisor);
     if (playerLevel <= qLevel + 5)
         return cast(uint) full;
@@ -609,10 +611,10 @@ enum questQuery = "SELECT id, method, zone_or_sort, min_level, max_level, quest_
     ~ "offer_reward_emote_delay_4, reward_reputation_faction_1, reward_reputation_faction_2, reward_reputation_faction_3, reward_reputation_faction_4, reward_reputation_faction_5, "
     ~ "reward_reputation_value_1, reward_reputation_value_2, reward_reputation_value_3, reward_reputation_value_4, reward_reputation_value_5, required_min_reputation_faction, "
     ~ "required_min_reputation_value, required_max_reputation_faction, required_max_reputation_value, start_script, complete_script, reward_mail_template_id, reward_mail_delay_seconds"
-    ~ (isTbc ? ", char_title_id" : ", 0")
-    ~ (isWotlk ? ", reward_xp_difficulty" : ", 0")
-    ~ (isTbc ? ", reward_honorable_kills, suggested_players" : ", 0, 0")
-    ~ (isWotlk ? ", reward_talents" : ", 0") ~ " FROM quest";
+    ~ byVersion!(", 0", ", char_title_id", ", char_title_id")
+    ~ byVersion!(", 0", ", 0", ", reward_xp_difficulty")
+    ~ byVersion!(", 0, 0", ", reward_honorable_kills, suggested_players", ", reward_honorable_kills, suggested_players")
+    ~ byVersion!(", 0", ", 0", ", reward_talents") ~ " FROM quest";
 
 /// One row of `questQuery`.
 struct QuestRow

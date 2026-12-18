@@ -10,15 +10,16 @@
  */
 module dmangos.world.social.auctionhouse;
 
-import dmangos.clientversion : isTbc;
+import dmangos.clientversion : byVersion, isTbc;
+import dmangos.rules : rules;
 public import dmangos.protocol.auction : AuctionError, AuctionAction;
 
 
 /// The shortest auction: 2 hours; an auction lasts 1, 4 or 12 times as long. 2.4.3's: 12 hours, 1, 2 or 4 times
 /// (CMaNGOS-tbc `MIN_AUCTION_TIME`).
-enum uint minAuctionTime = (isTbc ? 12 : 2) * 60 * 60;
+enum uint minAuctionTime = rules.minAuctionHours * 60 * 60;
 /// ditto: the lengths an auction may have, in `minAuctionTime`s
-enum uint[3] auctionLengths = isTbc ? [1, 2, 4] : [1, 4, 12];
+enum uint[3] auctionLengths = rules.auctionLengths;
 
 /// Auctions on one page of the client's list.
 enum uint auctionPageSize = 50;
@@ -43,7 +44,7 @@ struct AuctionHouseEntry
     uint cutPercent;
 }
 
-enum auctionHouseFormat = isTbc ? "niiixxxxxxxxxxxxxxxxx" : "niiixxxxxxxxx"; ///
+enum auctionHouseFormat = byVersion!("niiixxxxxxxxx", "niiixxxxxxxxxxxxxxxxx", "niiixxxxxxxxxxxxxxxxx"); ///
 
 /// An `auction` row.
 struct AuctionRecord
@@ -135,8 +136,7 @@ uint auctionDeposit(const ref AuctionHouseEntry house, uint seconds, uint sellPr
     const AuctionRates rates = AuctionRates.init) pure nothrow @nogc @safe
 {
     const base = cast(ulong) sellPrice * count * house.depositPercent / 100;
-    // (2.4.3 counts 12-hour spans, three times the 1.12's two-hour rate each: CMaNGOS-tbc `GetAuctionDeposit`)
-    ulong deposit = base * (seconds / minAuctionTime) * (isTbc ? 3 : 1);
+    ulong deposit = base * (seconds / minAuctionTime) * rules.auctionDepositTimes;
     if (deposit < rates.depositMin)
         deposit = rates.depositMin;
     return cast(uint)(deposit * rates.deposit);
@@ -208,8 +208,8 @@ unittest
         assert(a.outBid == step[1]);
     }
     // 5% of 260 is 13 copper. Vanilla charges it per 2 hours and TBC charges triple per 12 hours.
-    enum linenDuration = (isTbc ? 24 : 8) * 60 * 60, longestDuration = (isTbc ? 48 : 24) * 60 * 60;
-    assert(auctionDeposit(stormwind, linenDuration, 13, 20) == (isTbc ? 78 : 52));
+    enum linenDuration = byVersion!(8, 24, 24) * 60 * 60, longestDuration = byVersion!(24, 48, 48) * 60 * 60;
+    assert(auctionDeposit(stormwind, linenDuration, 13, 20) == byVersion!(52, 78, 78));
     // One fish at 4 copper rounds down at the base rate. A stack of 20 pays at the longest duration.
     assert(auctionDeposit(stormwind, longestDuration, 4, 1) == 0
         && auctionDeposit(stormwind, longestDuration, 4, 20) == 48);

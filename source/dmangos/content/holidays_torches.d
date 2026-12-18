@@ -244,25 +244,4 @@ static if (isWotlk)
                 it.castSpell(catcher, giveTorch, catcher);
         }
     }
-
-    /// Cleansing Flames: the flame of the city whose bonfire it is ("A Thief's Reward" asks for all of them).
-    @spell("spell_wrath_cleansing_flames")
-    @spellIds(29_126, 29_135, 29_136, 29_137, 29_138, 29_139, 46_671, 46_672)
-    struct CleansingFlames
-    {
-        // Darnassus, Ironforge, Orgrimmar, Stormwind, Thunder Bluff, the Undercity, the Exodar, Silvermoon
-        private static immutable uint[2][8] flames = [[29_126, 29_099], [29_135, 29_102], [29_136, 29_130],
-            [29_137, 29_101], [29_138, 29_132], [29_139, 29_133], [46_671, 46_690], [46_672, 46_689]];
-
-        void on(ref SpellContext it, const ref EffectHit e)
-        {
-            if (e.effect != 0)
-                return;
-            it.consume();
-            if (e.target.isPlayer)
-                foreach (ref flame; flames)
-                    if (flame[0] == it.spellId)
-                        it.castSpell(e.target, flame[1], e.target);
-        }
-    }
 }

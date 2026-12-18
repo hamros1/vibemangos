@@ -16,6 +16,7 @@ import std.random : Random, uniform;
 import dmangos.bytes : ByteWriter;
 import dmangos.world.objects.movement : Position;
 import dmangos.clientversion : isTbc, isWotlk;
+import dmangos.rules : rules;
 public import dmangos.world.character.stats : AttackType;
 public import dmangos.protocol.combat : HitInfo, VictimState;
 
@@ -690,11 +691,11 @@ float dazeChance(const Fighter attacker, const Fighter victim, AttackType type) 
 {
     if (attacker.player || attacker.playerControlled || !victim.player || hasInArc(victim.position, attacker.position))
         return 0;
-    if (isWotlk && victim.level <= 5)
+    if (rules.lowLevelsHardlyDazed && victim.level <= 5)
         return 0;
     float chance = victim.level < 30 ? 0.65f * victim.level + 0.5f : 20;
     chance -= skillGap(attacker, victim, type) * 0.04f * 4;
-    if (isWotlk && victim.level <= 10)
+    if (rules.lowLevelsHardlyDazed && victim.level <= 10)
         chance /= 2;
     return chance < 0 ? 0 : chance > 40 ? 40 : chance;
 }
@@ -805,7 +806,7 @@ float blockChance(const Fighter victim, const Fighter attacker, AttackType type)
 
 /// What the weapon must beat the capped defense by for a crushing blow: 15, three levels; 3.3.5a four, so that a raid
 /// boss no longer crushes a tank of the highest level (the cores agree).
-enum int crushDeficit = isWotlk ? 20 : 15;
+enum int crushDeficit = rules.crushDeficit;
 
 /// The chance of a crushing blow: 2% a point the weapon beats the capped defense by, less 15%, from `crushDeficit`.
 float crushChance(const Fighter attacker, const Fighter victim, AttackType type) pure nothrow @nogc @safe
@@ -823,17 +824,14 @@ float glanceChance(const Fighter attacker, const Fighter victim, AttackType type
 {
     const level = int(levelFor(attacker, victim));
     const difference = cappedSkillGap(attacker, victim, type);
-    // 2.4.3: a point of the gap a percent, not two (2.1.0's "far rarer": CMaNGOS-tbc
-    // `CalculateEffectiveGlanceChance`)
-    enum int perPoint = isTbc ? 1 : 2;
+    enum int perPoint = rules.glancePerPoint;
     float chance;
     // 3.3.5a: 6% and 1.2% a point, at most 40% (24% against a boss: TrinityCore 3.3.5 `Unit::RollMeleeOutcomeAgainst`,
     // the cores' estimate)
     static if (imported!"dmangos.clientversion".isWotlk)
         return clamp100(difference * 1.2f + 6 > 40 ? 40 : difference * 1.2f + 6);
-    // A wand class's base is its level below 30; 2.x's from 30 the others' 10 (the cores' estimate: CMaNGOS-tbc
-    // `CalculateEffectiveGlanceChance`), 1.12's 30.
-    enum int wandBaseFrom30 = isTbc ? 10 : 30;
+    // A wand class's base is its level below 30.
+    enum int wandBaseFrom30 = rules.wandGlanceFrom30;
     if (attacker.player && isWandUser(attacker.classId))
         chance = (level < 30 ? level : wandBaseFrom30) + difference * perPoint;
     else
@@ -873,8 +871,7 @@ float critChance(const Fighter attacker, const Fighter victim, AttackType type) 
 /// cap it at 25%). 1 in 1.12. 3.3.5a: 2.2 times, at most 33% (that patch).
 float resilienceCritFactor(float resilience) pure nothrow @nogc @safe
 {
-    import dmangos.clientversion : isWotlk;
-    enum float factor = isWotlk ? 2.2f : 2, most = isWotlk ? 0.33f : 0.30f;
+    enum float factor = rules.resilienceCritFactor, most = rules.resilienceCritMost;
     const cut = factor * resilience / 100;
     return 1 - (cut > most ? most : cut);
 }
@@ -903,7 +900,7 @@ uint resilienceReduced(uint amount, const Fighter victim, uint damageClass) pure
 uint resilientAgainst(uint amount, const Fighter attacker, const Fighter victim, uint damageClass)
     pure nothrow @nogc @safe
 {
-    if (!isWotlk || !(attacker.player || attacker.playerControlled))
+    if (!rules.resilienceCutsAllDamage || !(attacker.player || attacker.playerControlled))
         return amount;
     return resilienceReduced(amount, victim, damageClass);
 }
@@ -1131,9 +1128,7 @@ unittest
 /// Damage after armor: armor takes up to 75%, less against higher levels.
 float armorReducedDamage(uint attackerLevel, uint armor, float damage) pure nothrow @nogc @safe
 {
-    // 2.4.3: a level above 59 counts four and a half more (CMaNGOS-tbc `CalcArmorReducedDamage`; the wiki's
-    // A / (A + 467.5 L - 22167.5))
-    const float level = isTbc && attackerLevel > 59 ? attackerLevel + 4.5f * (attackerLevel - 59) : attackerLevel;
+    const float level = rules.armorSteeperAbove59 && attackerLevel > 59 ? attackerLevel + 4.5f * (attackerLevel - 59) : attackerLevel;
     float reduction = 0.1f * armor / (8.5f * level + 40);
     reduction = reduction / (1.0f + reduction);
     if (reduction < 0)
@@ -1171,8 +1166,7 @@ uint glanceAmount(const Fighter attacker, const Fighter victim, AttackType type,
         const difference = int(defenseSkillValue(victim, attacker)) - int(weaponSkillValue(attacker, type, victim));
     if (difference < 0)
         return damage;
-    // (3.3.5a: patch 3.3.0's "Mage, warlock and priest melee attacks no longer have increased glancing" blows)
-    const caster = !isWotlk && isWandUser(attacker.classId) && attacker.player;
+    const caster = rules.wandUsersGlanceWorse && isWandUser(attacker.classId) && attacker.player;
     const baseHighEnd = caster ? 0.9f : 1.2f, baseLowEnd = caster ? 0.6f : 1.3f, maxLowEnd = caster ? 0.6f : 0.91f;
     float highEnd = baseHighEnd - 0.03f * difference;
     float lowEnd = baseLowEnd - 0.05f * difference;
@@ -1308,7 +1302,7 @@ uint rageReward(uint level, uint damage, bool dealt, uint speedFactor = 0) pure 
 {
     const conversion = cast(float)(0.0091107836 * level * level + 3.225598133 * level) + 4.2652911f;
     float rage = damage / conversion * (dealt ? 7.5f : 2.5f);
-    if (isTbc && dealt)
+    if (rules.rageCountsWeaponSpeed && dealt)
         rage = (rage + speedFactor) / 2;
     return cast(uint)(rage * 10);
 }
