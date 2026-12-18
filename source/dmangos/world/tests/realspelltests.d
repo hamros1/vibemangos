@@ -39,6 +39,7 @@ bool haveRealData()
     import std.array : split;
     import std.process : environment;
     import dmangos.mysql : ConnectionInfo, MySqlConnection;
+    import dmangos.world.data.database.schema : requireWorldSchema;
 
     if (realTried)
         return realLoaded;
@@ -53,6 +54,7 @@ bool haveRealData()
     auto world = new MySqlConnection(ConnectionInfo.parse(parts[2]), parts[1]);
     scope (exit)
         world.close();
+    requireWorldSchema(world); // (an older database fails here, not at its first missing column)
     realWorldData = WorldData.load(world, realClient, 20_261_120); // the same pools and spawn groups at every run
     realLoaded = true;
     return true;

@@ -78,7 +78,9 @@ Copies of one rule that have already come apart; each is a behaviour difference,
     stopping it. Low-medium risk, a safety gain. **Fixed** in part (2026-11-30): the writer makes every table of the
     characters database before its first write (`CharacterStatements.prepareSchema`, from `prepareLedger`), and a
     failure stops the server, as without its ledger a write would be neither recorded nor fenced by its character.
-    The world catalog's and the battlegroup lease's tables (other databases) are still made where used.
+    The world catalog's and the battlegroup lease's tables (other databases) are still made where used. **Fixed**
+    (2026-12-18): numbered migrations made at start-up before anything reads the database, under a named lock
+    (`dmangos.world.data.database.schema`); the world catalog's table is the world migration 0035's.
 
 ## B. Mechanical, high payoff, low risk
 

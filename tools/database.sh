@@ -5,6 +5,7 @@ repo=$(cd -- "$(dirname -- "$0")/.." && pwd)
 usage() {
     printf 'Usage: %s {install|export-world} WORLD.sql.gz [MariaDB connection options]\n' "$0" >&2
     printf '       %s apply-world-fixes [MariaDB connection options]\n' "$0" >&2
+    printf '       %s {apply-fixes|baseline-fixes|fixes-status} DATABASE FLAVOR [MariaDB connection options]\n' "$0" >&2
     printf '       %s migrate-world DATABASE [MariaDB connection options]\n' "$0" >&2
     exit 2
 }
@@ -55,9 +56,20 @@ case "$operation" in
         done
         ;;
     apply-world-fixes)
-        for fix in "$repo"/sql/world/fixes/classic/*.sql; do
-            { echo "SET @dmangos_importing = 1;"; cat "$fix"; } | mariadb "$@" --batch --skip-force classicworld
-        done
+        # classicworld's (install): as apply-fixes classicworld classic.
+        "$0" apply-fixes classicworld classic "$@"
+        ;;
+    apply-fixes|baseline-fixes|fixes-status)
+        # The world fixes of FLAVOR (classic, tbc, wotlk) a world database has, recorded in its dmangos_fix_applied
+        # (tools/world/fixes.py). apply-fixes runs, in order, each file not recorded or changed since, stopping at the
+        # first error; baseline-fixes records them all as applied without running any, for a database known to have
+        # them; fixes-status lists what apply-fixes would run.
+        (( $# >= 2 )) || usage
+        database=$1 flavor=$2
+        shift 2
+        step=${operation%-fixes}; [[ $step == fixes-status ]] && step=status
+        client=$(command -v mariadb) || { echo "No mariadb client on the PATH" >&2; exit 2; }
+        python3 "$repo/tools/world/fixes.py" "$step" "$database" "$flavor" -- "$client" "$@"
         ;;
     export-world)
         (( $# >= 1 )) || usage

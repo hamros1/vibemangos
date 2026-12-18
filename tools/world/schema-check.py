@@ -23,7 +23,9 @@ def main():
         table, column, sql, nullable, key = row.split('\t')
         built.setdefault(table, []).append((column, sql, nullable == 'YES', key == 'PRI'))
     missing = [name for name in schema.OWN if name not in built]
-    for name in ['dmangos_schema_version', 'dmangos_edit', *schema.OWN]:
+    # (the bookkeeping tables of the migrations 0001 and 0035, and of tools/world/edits.py)
+    for name in ['dmangos_schema_version', 'dmangos_edit', 'dmangos_fix_applied', 'dmangos_world_catalog',
+                 *schema.OWN]:
         built.pop(name, None)
     wanted = {t['name']: [(c['name'], c['sql'], c['null'], c['key']) for c in t['columns']] for t in schema.TABLES}
     triggers = {r for r in subprocess.run(client + ['--batch', '--skip-column-names', '-e', "SELECT trigger_name FROM "

@@ -39,22 +39,10 @@ final class BattlegroupHostLease
         this.clock = clock;
         if (slot == 2)
             mayAcquireAt = clock() + 2.seconds;
-        ensureTable(database);
         database.execute!"INSERT IGNORE INTO d_battlegroup_host (battlegroup, topology) VALUES (?, ?)"(group, topology);
         foreach (row; database.query!"SELECT topology FROM d_battlegroup_host WHERE battlegroup = ?"(group))
             if (row.get!string(0) != topology)
                 throw new Exception("The battlegroup hosts disagree on their participating realms and node IDs.");
-    }
-
-    static void ensureTable(MySqlConnection database)
-    {
-        database.execute!"CREATE TABLE IF NOT EXISTS d_battlegroup_host (
-            battlegroup VARBINARY(128) NOT NULL PRIMARY KEY,
-            topology VARBINARY(1024) NOT NULL,
-            host_slot TINYINT UNSIGNED NOT NULL DEFAULT 0,
-            owner_token BIGINT UNSIGNED NOT NULL DEFAULT 0,
-            expires_at DATETIME(6) NOT NULL DEFAULT '1970-01-01 00:00:00'
-        ) ENGINE=InnoDB"();
     }
 
     static ubyte currentSlot(MySqlConnection database, string group)

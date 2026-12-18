@@ -69,27 +69,11 @@ final class GroupStatements
         return groups;
     }
 
-    private bool groupLootTurnsReady;
-
-    package void prepareGroupLootTurns()
-    {
-        if (groupLootTurnsReady)
-            return;
-        characters.execute!("CREATE TABLE IF NOT EXISTS dmangos_group_loot_turn ("
-            ~ "id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT, group_id INT UNSIGNED NOT NULL, "
-            ~ "node SMALLINT UNSIGNED NOT NULL, drop_token BIGINT UNSIGNED NOT NULL, assigned BIGINT UNSIGNED NOT NULL, "
-            ~ "next_looter BIGINT UNSIGNED NOT NULL, member_order VARCHAR(448) NOT NULL, recorded_at BIGINT NOT NULL, PRIMARY KEY (id), "
-            ~ "UNIQUE KEY drop_identity (group_id, node, drop_token), KEY group_order (group_id, id), "
-            ~ "KEY group_expiry (group_id, recorded_at)) ENGINE=InnoDB")();
-        groupLootTurnsReady = true;
-    }
-
     GroupLootRotation loadGroupLootRotation(uint group, ushort node, ulong drop)
     {
         import dmangos.plaindata : decode;
         import std.base64 : Base64;
 
-        prepareGroupLootTurns();
         foreach (row; characters.query!("SELECT next_looter, assigned FROM dmangos_group_loot_turn "
             ~ "WHERE group_id = ? AND node = ? AND drop_token = ?")(group, node, drop))
             return GroupLootRotation(row.get!ulong(0), row.get!ulong(1));
@@ -109,7 +93,6 @@ final class GroupStatements
         import dmangos.plaindata : encode;
         import std.base64 : Base64;
 
-        prepareGroupLootTurns();
         ubyte[] bytes;
         encode(bytes, turn.order);
         const order = Base64.encode(bytes).idup;
@@ -129,7 +112,6 @@ final class GroupStatements
     /// Saves a new group with its members.
     void createGroup(const ref GroupRecord g)
     {
-        prepareGroupLootTurns();
         characters.transaction({
             characters.execute!"DELETE FROM `groups` WHERE groupId = ?"(g.id);
             characters.execute!"DELETE FROM group_member WHERE groupId = ?"(g.id);
@@ -163,7 +145,6 @@ final class GroupStatements
     /// Deletes a disbanded group and its members.
     void deleteGroup(uint groupId)
     {
-        prepareGroupLootTurns();
         characters.transaction({
             characters.execute!"DELETE FROM `groups` WHERE groupId = ?"(groupId);
             characters.execute!"DELETE FROM group_member WHERE groupId = ?"(groupId);

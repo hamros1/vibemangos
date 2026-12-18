@@ -65,22 +65,6 @@ final class CalendarStatements
         this.characters = characters;
     }
 
-    /// The tables made, if they are not there.
-    void prepare()
-    {
-        characters.execute!("CREATE TABLE IF NOT EXISTS dmangos_calendar_event ("
-            ~ "id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY, creator INT UNSIGNED NOT NULL, "
-            ~ "guild INT UNSIGNED NOT NULL, title VARCHAR(255) NOT NULL, description VARCHAR(1023) NOT NULL, "
-            ~ "type TINYINT UNSIGNED NOT NULL, dungeon INT NOT NULL, flags INT UNSIGNED NOT NULL, "
-            ~ "date BIGINT NOT NULL, lock_date BIGINT NOT NULL, KEY (creator), KEY (guild), KEY (date)) "
-            ~ "ENGINE=InnoDB DEFAULT CHARSET=utf8mb3")();
-        characters.execute!("CREATE TABLE IF NOT EXISTS dmangos_calendar_invite ("
-            ~ "event INT UNSIGNED NOT NULL, invitee INT UNSIGNED NOT NULL, sender INT UNSIGNED NOT NULL, "
-            ~ "status TINYINT UNSIGNED NOT NULL, moderation TINYINT UNSIGNED NOT NULL, response_date BIGINT NOT NULL, "
-            ~ "note VARCHAR(255) NOT NULL, PRIMARY KEY (event, invitee), KEY (invitee)) "
-            ~ "ENGINE=InnoDB DEFAULT CHARSET=utf8mb3")();
-    }
-
     private enum eventColumns = "SELECT e.id, e.creator, e.guild, e.title, e.description, e.type, e.dungeon, e.flags, "
         ~ "e.date, e.lock_date FROM dmangos_calendar_event e ";
     private enum inviteColumns = "SELECT i.invitee, i.sender, i.status, i.moderation, i.response_date, i.note, "

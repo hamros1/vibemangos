@@ -26,7 +26,6 @@ import glob
 import importlib
 import math
 import os
-import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -2227,11 +2226,12 @@ def behavior_only(args):
 
 def fixes(db, target):
     """What neither database has right, applied last: sql/world/fixes/wotlk/*.sql, in order (each safe to run again,
-    and each row with its source). A placement one brings back may have stayed (match_spawns): then it is left."""
-    placed = re.compile(r'^INSERT INTO (?=(creature_spawn|gameobject_spawn|pool_|game_event_)\w* ?\()', re.M)
+    and each row with its source), and recorded (tools/world/fixes.py). A placement one brings back may have stayed
+    (match_spawns): then it is left."""
+    recorded = importlib.import_module('fixes').recorded
     repo = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     for path in sorted(glob.glob(os.path.join(repo, 'sql', 'world', 'fixes', 'wotlk', '*.sql'))):
-        db.run(placed.sub('INSERT IGNORE INTO ', open(path).read()), target)
+        db.run(recorded('wotlk', path), target)
 
 
 def main():

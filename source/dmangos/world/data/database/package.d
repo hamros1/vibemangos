@@ -782,7 +782,7 @@ struct Immediate
  */
 interface WriteLedger
 {
-    /// Makes the ledger's table if it is missing. Throws if it cannot.
+    /// Readies the rows the writes rely on (its tables are the characters database's migrations). Throws if it cannot.
     void prepareLedger();
 
     /// The number of the newest write of `stream` carried out (0: none).
