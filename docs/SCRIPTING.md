@@ -578,6 +578,20 @@ registry, save every live script's state with the old one, and load it with the 
 (fingerprints deciding what is kept). D runtime and GC integration of unloaded libraries is the
 open question, and is to be designed before it is offered.
 
+## Adding a capability
+
+`CreatureHost` and `SpellHost` are made of small interfaces, one per kind of work (`CreatureMotionHost`,
+`CreatureSpeechHost`, `SpellAuraHost`, ...), and `CreatureAI` implements them in the same parts
+(`world/creatures/scripthost/`). A new thing a creature's script may ask for is:
+
+1. a method `hostFoo` in the interface of its kind, documented there and marked `@forward` (`@forwardProperty` for a
+   property): the context then has `foo` with the same parameters. Write the context's method out by hand only when it
+   has default arguments or more to do than pass them on;
+2. its implementation in the part of `world/creatures/scripthost/` of that kind.
+
+The tests' fake creature (`dmangos.content.testhost.TestCreature`) answers with nothing what it does not know, so it
+needs a line only when a test is to see the new action.
+
 ## The API is frozen
 
 Scripts build on `dmangos.scripting` alone, and the scripts of a later expansion (docs/VERSIONS.md) are to build on
