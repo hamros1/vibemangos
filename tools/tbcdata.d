@@ -267,6 +267,7 @@ version (ClientTbc)
     private int checkRules(ClientData client, string library, string connection, string[] names)
     {
         import dmangos.mysql : ConnectionInfo, MySqlConnection;
+        import dmangos.world.data.database.schema : requireWorldSchema;
         import std.algorithm.sorting : sort;
         import std.stdio : stderr, writeln;
 
@@ -280,6 +281,7 @@ version (ClientTbc)
             }
         auto sql = new MySqlConnection(ConnectionInfo.parse(connection), library);
         scope (exit) sql.close();
+        requireWorldSchema(sql);
         auto data = WorldData.load(sql, client, 23819);
         foreach (name; names)
         {

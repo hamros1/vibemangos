@@ -10,7 +10,7 @@ world/character/inventory.d (module) 2521
 world/character/inventory.d canStore 128
 world/character/loothandlers.d rewardCreatureExperience 132
 world/character/playercreate.d addSpell 161
-world/character/store.d (module) 3608
+world/character/store.d (module) 3264
 world/cluster/regionrecovery.d regionsChanged 122
 world/core/context.d (module) 3146
 world/core/context.d makeMap 139

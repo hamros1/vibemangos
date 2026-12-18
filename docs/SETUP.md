@@ -98,10 +98,8 @@ unset game_password
 Look for `created account` before continuing. [Account administration](CONFIGURATION.md#account-administration)
 covers password resets and GM permissions.
 
-If you already have an installed server, update its world data before starting the new build.
-On a standard local installation, run `sudo tools/database.sh apply-world-fixes` from the
-repository root. For a separate database host or socket, pass its MariaDB connection options
-after `apply-world-fixes`. This command updates `classicworld` and is safe to rerun.
+If you already have an installed server, update its world data before starting the new build:
+see [Upgrading a realm's databases](#upgrading-a-realms-databases).
 
 ## 4. Start the servers
 
@@ -147,6 +145,25 @@ python3 tools/cluster-member.py worldserver.json > worldserver-member.json
 Allow incoming TCP 3724, 8085 and 8086 on the server's firewall for your LAN. Use the same
 LAN address without the port in the client's `realmlist.wtf`. Allow up to 30 seconds after
 startup for the coordinator and login server to publish the new realm address.
+
+## Upgrading a realm's databases
+
+Back up the databases first. Each step only adds (new tables, new columns with defaults), so a server of the
+older build keeps running on the upgraded databases: a cluster's nodes may be restarted one at a time.
+
+1. **World.** `tools/database.sh migrate-world classicworld` runs the migrations of `sql/world/schema/` the
+   database lacks, then `tools/database.sh apply-fixes classicworld classic` the world fixes of
+   `sql/world/fixes/classic/` it lacks (`tbc`, `wotlk` for the other versions), in order, stopping at the first
+   error. Both record what they ran (`dmangos_schema_version`, `dmangos_fix_applied`) and are safe to rerun;
+   `fixes-status` lists what `apply-fixes` would run. A world server refuses to start on a world database older
+   than its build, naming the migrations it lacks. For a database from before `dmangos_fix_applied` that is
+   known to have every fix, `tools/database.sh baseline-fixes DATABASE FLAVOR` records them without running any.
+   Pass MariaDB connection options after the flavor (or the database, for `migrate-world`).
+2. **Characters and login.** Nothing to run: each world server, as it starts, runs the migrations of its
+   characters and login databases they have not recorded (`dmangos.world.data.database.schema`; recorded in each
+   database's `dmangos_migration`, per client version). A database from before them gets the tables it already
+   has recorded, and those it lacks made. The nodes of a cluster that share a database and start at once take
+   turns on a named lock; the first does the work, the others find it done.
 
 ## Common problems
 

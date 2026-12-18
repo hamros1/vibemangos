@@ -31,6 +31,7 @@ import dmangos.world.core.context : WorldContext;
 import dmangos.world.cluster.battlegroup : Battlegroup;
 import dmangos.world.cluster.battlegrouplease : battlegroupMaps, BattlegroupHostLease;
 import dmangos.world.data.database : MySqlWorldDatabase;
+import dmangos.world.data.database.schema : migrateLoginDatabase, migrateRealmDatabases, requireWorldSchema;
 import dmangos.world.core.realm : RealmRegistration;
 import dmangos.world.session : WorldSession;
 import dmangos.world.data.classicdata : applyClassicData;
@@ -188,6 +189,7 @@ private int runBattlegroup(string[] paths)
         enforce(identity.length <= 1024, "Too many realms in this battlegroup.");
         const token = (cast(ulong) unpredictableSeed << 32) | unpredictableSeed | 1UL;
         electionDb = connect(first.loginDatabase, first.mysqlLibrary, "battlegroup lease");
+        migrateLoginDatabase(electionDb); // the lease's table
         sharedLease = new BattlegroupHostLease(electionDb, first.battlegroup, identity, token,
             first.battlegroupHostSlot, configs.length, () => realmClusterClock(quorum: true));
     }
@@ -247,6 +249,7 @@ private int run(WorldConfig config, string configPath, Battlegroup pool = null, 
     auto characters = connect(config.characterDatabase, config.mysqlLibrary, "character");
     scope (exit)
         characters.close();
+    migrateRealmDatabases(login, characters); // before anything reads them (docs/SETUP.md, upgrading)
     auto world = connect(config.worldDatabase, config.mysqlLibrary, "world");
     scope (exit)
         world.close();
@@ -262,6 +265,7 @@ private int run(WorldConfig config, string configPath, Battlegroup pool = null, 
         const crc = crc32Of(config.cluster.name ~ "/" ~ to!string(config.realmId));
         spawnSeed = (ulong(crc[0]) | crc[1] << 8 | crc[2] << 16 | ulong(crc[3]) << 24) | 1;
     }
+    requireWorldSchema(world); // an older world database stops here, naming its missing migrations
     auto data = applyClassicData(WorldData.load(world, client, spawnSeed), config.classicChanges); // (before frozen)
     {
         // Out of the collector's heap (docs/DESIGN.md, step 7): it no longer marks them at every collection.
@@ -355,8 +359,6 @@ private int run(WorldConfig config, string configPath, Battlegroup pool = null, 
     MonoTime nextBattlegroupPoll;
     ubyte battlegroupSlot;
     const tracksBattlegroup = config.battlegroupStandbyNode && config.cluster.voter(config.cluster.nodeId) !is null;
-    if (tracksBattlegroup)
-        BattlegroupHostLease.ensureTable(login);
     void loseWorldLease()
     {
         writer.leaseLapsed(writer.now);

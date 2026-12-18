@@ -34,27 +34,14 @@ struct WorldCatalogVersion
 struct WorldCatalogJournal
 {
     private MySqlConnection world;
-    private bool ready;
 
     this(MySqlConnection world)
     {
         this.world = world;
     }
 
-    private void prepare()
-    {
-        if (ready)
-            return;
-        world.execute!("CREATE TABLE IF NOT EXISTS dmangos_world_catalog ("
-            ~ "catalog TINYINT UNSIGNED NOT NULL, entry INT UNSIGNED NOT NULL, revision BIGINT UNSIGNED NOT NULL, "
-            ~ "pending INT UNSIGNED NOT NULL DEFAULT 0, "
-            ~ "PRIMARY KEY (catalog, entry)) ENGINE=InnoDB")();
-        ready = true;
-    }
-
     WorldCatalogVersion[] current()
     {
-        prepare();
         WorldCatalogVersion[] versions;
         foreach (row; world.query!"SELECT catalog, entry, revision, pending FROM dmangos_world_catalog"())
         {
@@ -71,7 +58,6 @@ struct WorldCatalogJournal
     /// too: workers reload once for whatever it changed, then stop watching.
     void change(WorldCatalogKey key, scope void delegate() update = null)
     {
-        prepare();
         const pending = update is null ? 0u : 1u;
         world.execute!("INSERT INTO dmangos_world_catalog (catalog, entry, revision, pending) VALUES (?, ?, 1, ?) "
             ~ "ON DUPLICATE KEY UPDATE revision = revision + 1, pending = pending + VALUES(pending)")(

@@ -257,7 +257,6 @@ final class CharacterStatements
         next.mail = maxPlusOne!("SELECT GREATEST(IFNULL((SELECT MAX(id) FROM mail), 0), "
             ~ "IFNULL((SELECT MAX(id) FROM item_text), 0), IFNULL((SELECT MAX(id) FROM auction), 0))");
         next.group = maxPlusOne!"SELECT MAX(groupId) FROM `groups`";
-        prepareBattlegroundCheckpoints();
         next.instance = maxPlusOne!("SELECT GREATEST(IFNULL((SELECT MAX(id) FROM instance), 0), "
             ~ "IFNULL((SELECT MAX(instance & 2147483647) FROM dmangos_bg_match_checkpoint), 0))");
         next.pet = maxPlusOne!"SELECT MAX(id) FROM character_pet";
@@ -631,38 +630,13 @@ final class CharacterStatements
     private bool guildRevisionReady;
 
     /**
-     * Every table of the server's own in the characters database, made if missing: at start-up, by the writer
-     * before its first write (`WriteLedger.prepareLedger`), so that no `CREATE TABLE` runs inside a write's
-     * transaction (where MySQL would commit it at once) and a database that cannot take them stops the server
-     * before it plays (design audit A10). Each table's own `prepare...` stays for a database read before then.
+     * The rows the server keeps beside its tables, made at start-up by the writer before its first write
+     * (`WriteLedger.prepareLedger`). The tables are the migrations' (`dmangos.world.data.database.schema`).
      */
-    void prepareSchema()
+    void prepareRows()
     {
         prepareGuildRevision();
-        prepareCreaturePools();
-        prepareGameObjectPools();
-        prepareInstanceChests();
-        prepareInstanceCorpses();
-        preparePickpockets();
-        prepareQuestActors();
-        prepareDungeonFights();
-        prepareOutdoorScripts();
-        preparePlayerSummons();
-        prepareGmSessions();
-        preparePartySummonOffers();
-        prepareEquipmentSets();
-        prepareGlyphs();
-        prepareTalentGroups();
-        static foreach (kind; checkpointed)
-            prepareServiceCheckpoints!kind();
-        prepareBattlegroundCheckpoints();
-        prepareBattlegroundRewards();
-        prepareGroupLootTurns();
-        prepareLootCoins();
-        prepareLootAwards();
         prepareCharacterNames();
-        prepareSocialNotes();
-        prepareArenaResults();
     }
 
     /**
@@ -671,12 +645,6 @@ final class CharacterStatements
      */
     private void prepareCharacterNames()
     {
-        characters.execute!("CREATE TABLE IF NOT EXISTS dmangos_character_name ("
-            ~ "name VARCHAR(12) NOT NULL, guid INT UNSIGNED NOT NULL, PRIMARY KEY (name), KEY (guid)"
-            ~ ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb3 COLLATE=utf8mb3_general_ci "
-            ~ "COMMENT='dmangos: the character names in use, claimed one statement at a time'")();
-        characters.execute!("ALTER TABLE dmangos_character_name ADD COLUMN IF NOT EXISTS "
-            ~ "claimed_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP")();
         characters.execute!("DELETE n FROM dmangos_character_name n LEFT JOIN characters c "
             ~ "ON c.guid = n.guid AND c.name = n.name "
             ~ "WHERE c.guid IS NULL AND n.claimed_at < NOW() - INTERVAL 1 DAY")();
@@ -698,14 +666,8 @@ final class CharacterStatements
     {
         if (guildRevisionReady)
             return;
-        characters.execute!("CREATE TABLE IF NOT EXISTS dmangos_guild_revision ("
-            ~ "id TINYINT UNSIGNED NOT NULL, revision BIGINT UNSIGNED NOT NULL, last_guild INT UNSIGNED NOT NULL, "
-            ~ "PRIMARY KEY (id)) ENGINE=InnoDB")();
         characters.execute!("INSERT IGNORE INTO dmangos_guild_revision (id, revision, last_guild) "
             ~ "SELECT 1, 1, IFNULL(MAX(guildid), 0) FROM guild")();
-        static if (isTbc)
-            characters.execute!("ALTER TABLE dmangos_guild_revision ADD COLUMN IF NOT EXISTS "
-                ~ "last_arena_team INT UNSIGNED NOT NULL DEFAULT 0")();
         guildRevisionReady = true;
     }
 
@@ -1048,21 +1010,6 @@ final class CharacterStatements
             characters.execute!"DELETE FROM arena_team_member WHERE arenateamid = ? AND guid = ?"(team, member);
     }
 
-    private bool arenaResultsReady;
-
-    private void prepareArenaResults()
-    {
-        if (arenaResultsReady)
-            return;
-        characters.execute!("CREATE TABLE IF NOT EXISTS dmangos_arena_result ("
-            ~ "realm INT UNSIGNED NOT NULL, instance INT UNSIGNED NOT NULL, team INT UNSIGNED NOT NULL, "
-            ~ "won TINYINT UNSIGNED NOT NULL, rating_change INT NOT NULL, opponent_rating INT UNSIGNED NOT NULL, "
-            ~ "players TEXT NOT NULL, applied TINYINT UNSIGNED NOT NULL DEFAULT 0, "
-            ~ "PRIMARY KEY (realm, instance, team)) ENGINE=InnoDB "
-            ~ "COMMENT='dmangos: 2.4.3 rated arena results, written by the match, applied by the team''s realm'")();
-        arenaResultsReady = true;
-    }
-
     /// See `WorldDatabase.publishArenaResult`.
     bool publishArenaResult(const ref ArenaResultRecord r)
     {
@@ -1070,7 +1017,6 @@ final class CharacterStatements
         import std.array : join;
         import std.conv : to;
 
-        prepareArenaResults();
         return characters.execute!("INSERT IGNORE INTO dmangos_arena_result (realm, instance, team, won, "
             ~ "rating_change, opponent_rating, players) VALUES (?, ?, ?, ?, ?, ?, ?)")(r.realm, r.match, r.team,
             uint(r.won), r.change, r.opponentRating, r.players.map!(p => p.to!string).join(",")) > 0;
@@ -1083,7 +1029,6 @@ final class CharacterStatements
         import std.array : array;
         import std.conv : to;
 
-        prepareArenaResults();
         ArenaResultRecord[] pending;
         foreach (row; characters.query!("SELECT realm, instance, team, won, rating_change, opponent_rating, players "
                 ~ "FROM dmangos_arena_result WHERE applied = 0 ORDER BY realm, instance")())
@@ -1096,29 +1041,13 @@ final class CharacterStatements
     /// See `WorldDatabase.markArenaResultApplied`.
     void markArenaResultApplied(uint realm, uint match, uint team)
     {
-        prepareArenaResults();
         characters.execute!"UPDATE dmangos_arena_result SET applied = 1 WHERE realm = ? AND instance = ? AND team = ?"(
             realm, match, team);
-    }
-
-    private bool arenaForfeitsReady;
-
-    private void prepareArenaForfeits()
-    {
-        if (arenaForfeitsReady)
-            return;
-        characters.execute!("CREATE TABLE IF NOT EXISTS dmangos_arena_forfeit ("
-            ~ "realm INT UNSIGNED NOT NULL, instance INT UNSIGNED NOT NULL, player INT UNSIGNED NOT NULL, "
-            ~ "team INT UNSIGNED NOT NULL, opponent_rating INT UNSIGNED NOT NULL, "
-            ~ "applied TINYINT UNSIGNED NOT NULL DEFAULT 0, PRIMARY KEY (realm, instance, player)) ENGINE=InnoDB "
-            ~ "COMMENT='dmangos: 2.4.3 rated arena invitations left, written by the queue, applied by the team''s realm'")();
-        arenaForfeitsReady = true;
     }
 
     /// See `WorldDatabase.publishArenaForfeit`.
     bool publishArenaForfeit(const ref ArenaForfeitRecord f)
     {
-        prepareArenaForfeits();
         return characters.execute!("INSERT IGNORE INTO dmangos_arena_forfeit (realm, instance, player, team, "
             ~ "opponent_rating) VALUES (?, ?, ?, ?, ?)")(f.realm, f.match, f.player, f.team, f.opponentRating) > 0;
     }
@@ -1126,7 +1055,6 @@ final class CharacterStatements
     /// See `WorldDatabase.pendingArenaForfeits`.
     ArenaForfeitRecord[] pendingArenaForfeits()
     {
-        prepareArenaForfeits();
         ArenaForfeitRecord[] pending;
         foreach (row; characters.query!("SELECT realm, instance, team, player, opponent_rating "
                 ~ "FROM dmangos_arena_forfeit WHERE applied = 0 ORDER BY realm, instance")())
@@ -1138,7 +1066,6 @@ final class CharacterStatements
     /// See `WorldDatabase.markArenaForfeitApplied`.
     void markArenaForfeitApplied(uint realm, uint match, uint player)
     {
-        prepareArenaForfeits();
         characters.execute!"UPDATE dmangos_arena_forfeit SET applied = 1 WHERE realm = ? AND instance = ? AND player = ?"(
             realm, match, player);
     }
@@ -1180,29 +1107,6 @@ final class CharacterStatements
     void saveSocialNote(uint player, uint other, string note)
     {
         characters.execute!"UPDATE character_social SET note = ? WHERE guid = ? AND friend = ?"(note, player, other);
-    }
-
-    /// 2.4.3's notes on friends (`character_social.note`, as the cores' 2.4.3 schemas have it), added at each start.
-    private void prepareSocialNotes()
-    {
-        characters.execute!("ALTER TABLE character_social ADD COLUMN IF NOT EXISTS "
-            ~ "note VARCHAR(48) NOT NULL DEFAULT ''")();
-        static if (isWotlk) // 3.3.5a's raid difficulty: a player's, a group's
-        {
-            characters.execute!("ALTER TABLE characters ADD COLUMN IF NOT EXISTS "
-                ~ "raid_difficulty TINYINT UNSIGNED NOT NULL DEFAULT 0")();
-            characters.execute!("ALTER TABLE `groups` ADD COLUMN IF NOT EXISTS "
-                ~ "raid_difficulty TINYINT UNSIGNED NOT NULL DEFAULT 0")();
-            // the Dungeon Finder's groups: their dungeon (its slot); each member's role, and random dungeon (or 0)
-            characters.execute!("ALTER TABLE `groups` ADD COLUMN IF NOT EXISTS dungeon_slot INT UNSIGNED NOT NULL "
-                ~ "DEFAULT 0, ADD COLUMN IF NOT EXISTS dungeon_flags TINYINT UNSIGNED NOT NULL DEFAULT 0")();
-            characters.execute!("ALTER TABLE group_member ADD COLUMN IF NOT EXISTS dungeon_role TINYINT UNSIGNED NOT "
-                ~ "NULL DEFAULT 0, ADD COLUMN IF NOT EXISTS dungeon_random INT UNSIGNED NOT NULL DEFAULT 0")();
-            // 3.3.5a's titles past bit 63 (`CharTitles.dbc` bit indexes to 191: `PLAYER__FIELD_KNOWN_TITLES`' six words)
-            characters.execute!("ALTER TABLE characters ADD COLUMN IF NOT EXISTS known_titles_2 BIGINT UNSIGNED NOT NULL "
-                ~ "DEFAULT 0, ADD COLUMN IF NOT EXISTS known_titles_3 BIGINT UNSIGNED NOT NULL DEFAULT 0, "
-                ~ "ADD COLUMN IF NOT EXISTS bonus_battle_win_day INT UNSIGNED NOT NULL DEFAULT 0")();
-        }
     }
 
     /// See `WorldDatabase.isIgnoring`.
@@ -1578,23 +1482,10 @@ final class CharacterStatements
             characters.execute!"DELETE FROM creature_respawn WHERE guid = ? AND instance = 0"(spawnGuid);
     }
 
-    private bool creaturePoolsReady;
-
-    private void prepareCreaturePools()
-    {
-        if (creaturePoolsReady)
-            return;
-        characters.execute!("CREATE TABLE IF NOT EXISTS dmangos_creature_pool ("
-            ~ "realm INT UNSIGNED NOT NULL, pool INT UNSIGNED NOT NULL, spawn INT UNSIGNED NOT NULL, "
-            ~ "due BIGINT NOT NULL, revision BIGINT UNSIGNED NOT NULL, PRIMARY KEY (realm, pool)) ENGINE=InnoDB")();
-        creaturePoolsReady = true;
-    }
-
     imported!"dmangos.world.data.database".CreaturePoolState[uint] loadCreaturePoolStates(uint realm)
     {
         import dmangos.world.data.database : CreaturePoolState;
 
-        prepareCreaturePools();
         CreaturePoolState[uint] states;
         foreach (row; characters.query!"SELECT pool, spawn, due, revision FROM dmangos_creature_pool WHERE realm = ?"(realm))
             states[row.get!uint(0)] = CreaturePoolState(row.get!uint(1), row.get!long(2), row.get!ulong(3));
@@ -1603,19 +1494,11 @@ final class CharacterStatements
 
     bool updateCreaturePoolState(uint realm, uint pool, ulong revision, uint spawn, long due)
     {
-        prepareCreaturePools();
         if (!revision)
             return characters.execute!("INSERT IGNORE INTO dmangos_creature_pool (realm, pool, spawn, due, revision) "
                 ~ "VALUES (?, ?, ?, ?, 1)")(realm, pool, spawn, due) == 1;
         return characters.execute!("UPDATE dmangos_creature_pool SET spawn = ?, due = ?, revision = revision + 1 "
             ~ "WHERE realm = ? AND pool = ? AND revision = ?")(spawn, due, realm, pool, revision) == 1;
-    }
-
-    void prepareGameObjectPools()
-    {
-        characters.execute!("CREATE TABLE IF NOT EXISTS dmangos_gameobject_pool ("
-            ~ "realm INT UNSIGNED NOT NULL, pool INT UNSIGNED NOT NULL, revision BIGINT UNSIGNED NOT NULL, "
-            ~ "placements MEDIUMTEXT CHARACTER SET ascii NOT NULL, PRIMARY KEY (realm, pool)) ENGINE=InnoDB")();
     }
 
     imported!"dmangos.world.data.database".GameObjectPoolState[uint] loadGameObjectPoolStates(uint realm)
@@ -1731,31 +1614,6 @@ final class CharacterStatements
         return all;
     }
 
-    private bool instanceChestsReady;
-
-    /// Also run on the write-behind connection before it starts a transaction.
-    void prepareInstanceChests()
-    {
-        if (instanceChestsReady)
-            return;
-        characters.execute!("CREATE TABLE IF NOT EXISTS dmangos_instance_chest ("
-            ~ "instance INT UNSIGNED NOT NULL, spawn INT UNSIGNED NOT NULL, expires_at BIGINT NOT NULL, "
-            ~ "loot MEDIUMTEXT CHARACTER SET ascii NOT NULL, PRIMARY KEY (instance, spawn)) ENGINE=InnoDB")();
-        instanceChestsReady = true;
-    }
-
-    private bool instanceCorpsesReady;
-
-    void prepareInstanceCorpses()
-    {
-        if (instanceCorpsesReady)
-            return;
-        characters.execute!("CREATE TABLE IF NOT EXISTS dmangos_instance_corpse ("
-            ~ "instance INT UNSIGNED NOT NULL, spawn INT UNSIGNED NOT NULL, expires_at BIGINT NOT NULL, "
-            ~ "state MEDIUMTEXT CHARACTER SET ascii NOT NULL, PRIMARY KEY (instance, spawn), KEY (expires_at)) ENGINE=InnoDB")();
-        instanceCorpsesReady = true;
-    }
-
     /// See the `WorldDatabase` methods of these names: `dmangos.world.character.instancestore`'s.
     uint[uint] instanceBindsOf(uint player) { return instanceRows.instanceBindsOf(player); }
     /// ditto
@@ -1790,8 +1648,6 @@ final class CharacterStatements
     {
         import dmangos.world.data.database : InstanceChestRecord, InstanceCorpseRecord;
 
-        prepareInstanceChests();
-        prepareInstanceCorpses();
         InstanceRecords all;
         foreach (row; characters.query!("SELECT id, map, resettime, IFNULL(data, ''), "
                 ~ (isTbc ? "difficulty" : "0") ~ " FROM instance")())
@@ -1870,7 +1726,6 @@ final class CharacterStatements
     {
         import dmangos.world.data.database : InstanceChestRecord;
 
-        prepareInstanceChests();
         InstanceChestRecord[] result;
         foreach (row; characters.query!"SELECT spawn, expires_at, loot FROM dmangos_instance_chest WHERE instance = 0"())
             result ~= InstanceChestRecord(0, row.get!uint(0), row.get!long(1), row.get!string(2));
@@ -1909,7 +1764,6 @@ final class CharacterStatements
     {
         import dmangos.world.data.database : InstanceCorpseRecord;
 
-        prepareInstanceCorpses();
         InstanceCorpseRecord[] result;
         foreach (row; characters.query!("SELECT spawn, expires_at, state FROM dmangos_instance_corpse "
                 ~ "WHERE instance = 0 AND expires_at > UNIX_TIMESTAMP()")())
@@ -1924,15 +1778,7 @@ final class CharacterStatements
 
     void purgeExpiredOutdoorCorpses(long before)
     {
-        prepareInstanceCorpses();
         characters.execute!"DELETE FROM dmangos_instance_corpse WHERE instance = 0 AND expires_at < ?"(before);
-    }
-
-    void preparePickpockets()
-    {
-        characters.execute!("CREATE TABLE IF NOT EXISTS dmangos_pickpocket ("
-            ~ "instance INT UNSIGNED NOT NULL, spawn INT UNSIGNED NOT NULL, restock_at BIGINT NOT NULL, "
-            ~ "loot MEDIUMTEXT CHARACTER SET ascii NOT NULL, PRIMARY KEY (instance, spawn)) ENGINE=InnoDB")();
     }
 
     imported!"dmangos.world.data.database".PickpocketRecord loadPickpocket(uint instance, uint spawn)
@@ -1961,14 +1807,6 @@ final class CharacterStatements
         characters.execute!"DELETE FROM dmangos_pickpocket WHERE instance = ? AND spawn = ?"(instance, spawn);
     }
 
-    void prepareQuestActors()
-    {
-        characters.execute!("CREATE TABLE IF NOT EXISTS dmangos_quest_actor ("
-            ~ "realm INT UNSIGNED NOT NULL, actor BIGINT UNSIGNED NOT NULL, map INT UNSIGNED NOT NULL, "
-            ~ "home BIGINT UNSIGNED NOT NULL, player BIGINT UNSIGNED NOT NULL, saved_at BIGINT NOT NULL, "
-            ~ "state MEDIUMTEXT CHARACTER SET ascii NOT NULL, PRIMARY KEY (realm, actor)) ENGINE=InnoDB")();
-    }
-
     QuestActorCheckpoint[] loadQuestActors(uint realm)
     {
         import dmangos.world.data.database : QuestActorCheckpoint;
@@ -1992,13 +1830,6 @@ final class CharacterStatements
         characters.execute!"DELETE FROM dmangos_quest_actor WHERE realm = ? AND actor = ?"(realm, actor);
     }
 
-    void prepareDungeonFights()
-    {
-        characters.execute!("CREATE TABLE IF NOT EXISTS dmangos_dungeon_fight ("
-            ~ "instance INT UNSIGNED NOT NULL, spawn INT UNSIGNED NOT NULL, "
-            ~ "state MEDIUMTEXT CHARACTER SET ascii NOT NULL, PRIMARY KEY (instance, spawn)) ENGINE=InnoDB")();
-    }
-
     imported!"dmangos.world.data.database".DungeonFightCheckpoint[] loadDungeonFights(uint instance)
     {
         import dmangos.world.data.database : DungeonFightCheckpoint;
@@ -2018,35 +1849,6 @@ final class CharacterStatements
     void deleteDungeonFight(uint instance, uint spawn)
     {
         characters.execute!"DELETE FROM dmangos_dungeon_fight WHERE instance = ? AND spawn = ?"(instance, spawn);
-    }
-
-    void prepareOutdoorScripts()
-    {
-        characters.execute!"CREATE TABLE IF NOT EXISTS dmangos_script_credit (
-            realm INT UNSIGNED NOT NULL, origin SMALLINT UNSIGNED NOT NULL, sequence BIGINT UNSIGNED NOT NULL,
-            player INT UNSIGNED NOT NULL, kind TINYINT UNSIGNED NOT NULL, quest INT UNSIGNED NOT NULL,
-            rewarder BIGINT UNSIGNED NOT NULL, applied BOOLEAN NOT NULL DEFAULT FALSE,
-            PRIMARY KEY (realm, origin, sequence), KEY pending (realm, applied, sequence), KEY (player)
-        ) ENGINE=InnoDB"();
-        characters.execute!"CREATE TABLE IF NOT EXISTS dmangos_gameplay_sequence (
-            realm INT UNSIGNED NOT NULL, node SMALLINT UNSIGNED NOT NULL, reserved BIGINT UNSIGNED NOT NULL,
-            PRIMARY KEY (realm, node)
-        ) ENGINE=InnoDB"();
-        characters.execute!("CREATE TABLE IF NOT EXISTS dmangos_outdoor_script ("
-            ~ "realm INT UNSIGNED NOT NULL, origin SMALLINT UNSIGNED NOT NULL, sequence BIGINT UNSIGNED NOT NULL, "
-            ~ "map INT UNSIGNED NOT NULL, home BIGINT UNSIGNED NOT NULL, `cursor` INT UNSIGNED NOT NULL, "
-            ~ "state TEXT CHARACTER SET ascii NOT NULL, PRIMARY KEY (realm, origin, sequence)) ENGINE=InnoDB")();
-        characters.execute!("CREATE TABLE IF NOT EXISTS dmangos_outdoor_world_state ("
-            ~ "realm INT UNSIGNED NOT NULL, map INT UNSIGNED NOT NULL, id INT UNSIGNED NOT NULL, "
-            ~ "value INT NOT NULL, PRIMARY KEY (realm, map, id)) ENGINE=InnoDB")();
-        characters.execute!("CREATE TABLE IF NOT EXISTS dmangos_outdoor_summon ("
-            ~ "realm INT UNSIGNED NOT NULL, origin SMALLINT UNSIGNED NOT NULL, sequence BIGINT UNSIGNED NOT NULL, "
-            ~ "`cursor` INT UNSIGNED NOT NULL, ordinal INT UNSIGNED NOT NULL, map INT UNSIGNED NOT NULL, "
-            ~ "home BIGINT UNSIGNED NOT NULL, state TEXT CHARACTER SET ascii NOT NULL, "
-            ~ "actor BIGINT UNSIGNED NOT NULL DEFAULT 0, kind TINYINT UNSIGNED NOT NULL DEFAULT 0, "
-            ~ "PRIMARY KEY (realm, origin, sequence, `cursor`, ordinal)) ENGINE=InnoDB")();
-        characters.execute!("ALTER TABLE dmangos_outdoor_summon ADD COLUMN IF NOT EXISTS "
-            ~ "kind TINYINT UNSIGNED NOT NULL DEFAULT 0")();
     }
 
     imported!"dmangos.world.data.database".OutdoorScriptCheckpoint[] loadOutdoorScripts(uint realm)
@@ -2185,12 +1987,6 @@ final class CharacterStatements
             realm, request.origin, request.sequence, request.cursor, request.ordinal, request.actor) == 1;
     }
 
-    void preparePlayerSummons()
-    {
-        characters.execute!("CREATE TABLE IF NOT EXISTS dmangos_player_summons ("
-            ~ "player INT UNSIGNED NOT NULL PRIMARY KEY, state MEDIUMTEXT CHARACTER SET ascii NOT NULL) ENGINE=InnoDB")();
-    }
-
     string loadPlayerSummons(uint player)
     {
         const rows = characters.query!"SELECT state FROM dmangos_player_summons WHERE player = ?"(player);
@@ -2206,12 +2002,6 @@ final class CharacterStatements
             characters.execute!"DELETE FROM dmangos_player_summons WHERE player = ?"(player);
     }
 
-    void prepareGmSessions()
-    {
-        characters.execute!("CREATE TABLE IF NOT EXISTS dmangos_gm_session ("
-            ~ "player INT UNSIGNED NOT NULL PRIMARY KEY, state TEXT CHARACTER SET ascii NOT NULL) ENGINE=InnoDB")();
-    }
-
     string loadGmSession(uint player)
     {
         const rows = characters.query!"SELECT state FROM dmangos_gm_session WHERE player = ?"(player);
@@ -2225,14 +2015,6 @@ final class CharacterStatements
                 ~ "ON DUPLICATE KEY UPDATE state = VALUES(state)")(player, state);
         else
             characters.execute!"DELETE FROM dmangos_gm_session WHERE player = ?"(player);
-    }
-
-    void prepareEquipmentSets()
-    {
-        characters.execute!("CREATE TABLE IF NOT EXISTS dmangos_equipment_set ("
-            ~ "player INT UNSIGNED NOT NULL, set_index TINYINT UNSIGNED NOT NULL, name VARCHAR(64) NOT NULL, "
-            ~ "icon VARCHAR(128) NOT NULL, items TEXT CHARACTER SET ascii NOT NULL, PRIMARY KEY (player, set_index)) "
-            ~ "ENGINE=InnoDB")();
     }
 
     /// 3.3.5a: `player`'s equipment sets, in index order.
@@ -2275,12 +2057,6 @@ final class CharacterStatements
         characters.execute!"DELETE FROM dmangos_equipment_set WHERE player = ? AND set_index = ?"(player, index);
     }
 
-    void prepareGlyphs()
-    {
-        characters.execute!("CREATE TABLE IF NOT EXISTS dmangos_character_glyph (player INT UNSIGNED NOT NULL, "
-            ~ "slot TINYINT UNSIGNED NOT NULL, glyph INT UNSIGNED NOT NULL, PRIMARY KEY (player, slot)) ENGINE=InnoDB")();
-    }
-
     /// 3.3.5a: `player`'s glyphs, by slot (0: none).
     uint[6] loadGlyphs(uint player)
     {
@@ -2299,21 +2075,6 @@ final class CharacterStatements
                 ~ "ON DUPLICATE KEY UPDATE glyph = VALUES(glyph)")(player, slot, glyph);
         else
             characters.execute!"DELETE FROM dmangos_character_glyph WHERE player = ? AND slot = ?"(player, slot);
-    }
-
-    void prepareTalentGroups()
-    {
-        characters.execute!("CREATE TABLE IF NOT EXISTS dmangos_talent_group ("
-            ~ "player INT UNSIGNED NOT NULL PRIMARY KEY, state TEXT CHARACTER SET ascii NOT NULL) ENGINE=InnoDB")();
-        characters.execute!("CREATE TABLE IF NOT EXISTS dmangos_item_refund (item INT UNSIGNED NOT NULL PRIMARY KEY, "
-            ~ "player INT UNSIGNED NOT NULL, money INT UNSIGNED NOT NULL, extended_cost INT UNSIGNED NOT NULL, "
-            ~ "played INT UNSIGNED NOT NULL, KEY (player)) ENGINE=InnoDB")();
-        characters.execute!("CREATE TABLE IF NOT EXISTS dmangos_achievement (player INT UNSIGNED NOT NULL, "
-            ~ "achievement INT UNSIGNED NOT NULL, date INT UNSIGNED NOT NULL, PRIMARY KEY (player, achievement)) "
-            ~ "ENGINE=InnoDB")();
-        characters.execute!("CREATE TABLE IF NOT EXISTS dmangos_achievement_progress (player INT UNSIGNED NOT NULL, "
-            ~ "criteria INT UNSIGNED NOT NULL, counter BIGINT UNSIGNED NOT NULL, date INT UNSIGNED NOT NULL, "
-            ~ "PRIMARY KEY (player, criteria)) ENGINE=InnoDB")();
     }
 
     /// 3.3.5a: `player`'s achievements and criteria.
@@ -2383,13 +2144,6 @@ final class CharacterStatements
                 ~ "ON DUPLICATE KEY UPDATE state = VALUES(state)")(player, state);
         else
             characters.execute!"DELETE FROM dmangos_talent_group WHERE player = ?"(player);
-    }
-
-    void preparePartySummonOffers()
-    {
-        characters.execute!("CREATE TABLE IF NOT EXISTS dmangos_party_summon_offer ("
-            ~ "player INT UNSIGNED NOT NULL PRIMARY KEY, sequence BIGINT UNSIGNED NOT NULL, "
-            ~ "state TEXT CHARACTER SET ascii NOT NULL) ENGINE=InnoDB")();
     }
 
     imported!"dmangos.world.data.database".PartySummonCheckpoint loadPartySummonOffer(uint player)
@@ -2571,8 +2325,6 @@ final class CharacterStatements
         characters.execute!"REPLACE INTO world_state (Id, Data) VALUES (?, ?)"(id, data);
     }
 
-    private bool[ServiceKind] checkpointsReady;
-
     private template checkpointTable(ServiceKind kind)
     {
         static if (kind == ServiceKind.channels)
@@ -2591,22 +2343,11 @@ final class CharacterStatements
 
     private alias checkpointed = checkpointedServices;
 
-    private void prepareServiceCheckpoints(ServiceKind kind)()
-    {
-        if (checkpointsReady.get(kind, false))
-            return;
-        characters.execute!("CREATE TABLE IF NOT EXISTS " ~ checkpointTable!kind ~ " ("
-            ~ "realm INT UNSIGNED NOT NULL, revision BIGINT UNSIGNED NOT NULL, saved_at BIGINT NOT NULL, "
-            ~ "node SMALLINT UNSIGNED NOT NULL, state LONGTEXT NOT NULL, PRIMARY KEY (realm)) ENGINE=InnoDB")();
-        checkpointsReady[kind] = true;
-    }
-
     ServiceCheckpoint loadServiceCheckpoint(ServiceKind kind, uint realm)
     {
         static foreach (candidate; checkpointed)
             if (kind == candidate)
             {
-                prepareServiceCheckpoints!candidate();
                 foreach (row; characters.query!("SELECT revision, saved_at, node, state FROM "
                     ~ checkpointTable!candidate ~ " WHERE realm = ?")(realm))
                     return ServiceCheckpoint(row.get!ulong(0), row.get!long(1), cast(ushort) row.get!uint(2),
@@ -2621,7 +2362,6 @@ final class CharacterStatements
         static foreach (candidate; checkpointed)
             if (kind == candidate)
             {
-                prepareServiceCheckpoints!candidate();
                 if (!checkpoint.revision)
                     return characters.execute!("INSERT IGNORE INTO " ~ checkpointTable!candidate
                         ~ " (realm, revision, saved_at, node, state) VALUES (?, 1, ?, ?, ?)")(
@@ -2633,23 +2373,8 @@ final class CharacterStatements
         assert(0, "unexpected checkpoint service");
     }
 
-    private bool battlegroundCheckpointsReady;
-
-    private void prepareBattlegroundCheckpoints()
-    {
-        if (battlegroundCheckpointsReady)
-            return;
-        characters.execute!"CREATE TABLE IF NOT EXISTS dmangos_bg_match_checkpoint (
-            realm INT UNSIGNED NOT NULL, map INT UNSIGNED NOT NULL, instance INT UNSIGNED NOT NULL,
-            revision BIGINT UNSIGNED NOT NULL, saved_at BIGINT NOT NULL,
-            state LONGTEXT NOT NULL, PRIMARY KEY (realm, instance), KEY recent (realm, map, saved_at)
-        ) ENGINE=InnoDB"();
-        battlegroundCheckpointsReady = true;
-    }
-
     BattlegroundCheckpoint[] loadBattlegroundCheckpoints(uint realm, uint map, long since)
     {
-        prepareBattlegroundCheckpoints();
         BattlegroundCheckpoint[] matches;
         foreach (row; characters.query!"SELECT instance, revision, saved_at, state FROM dmangos_bg_match_checkpoint
             WHERE realm = ? AND map = ? AND state <> '' AND (saved_at >= ? OR state LIKE 'F:%')"(realm, map, since))
@@ -2662,8 +2387,6 @@ final class CharacterStatements
     {
         if (!rewards.length)
             return saveBattlegroundCheckpoint(realm, map, checkpoint);
-        prepareBattlegroundCheckpoints(); // before the transaction: a CREATE TABLE would commit it
-        prepareBattlegroundRewards();
         bool saved;
         characters.transaction({
             // The rewards only with the checkpoint that records their objectives: a superseded owner writes neither.
@@ -2680,7 +2403,6 @@ final class CharacterStatements
 
     bool saveBattlegroundCheckpoint(uint realm, uint map, const ref BattlegroundCheckpoint checkpoint)
     {
-        prepareBattlegroundCheckpoints();
         if (!checkpoint.revision)
             return characters.execute!"INSERT IGNORE INTO dmangos_bg_match_checkpoint
                 (realm, map, instance, revision, saved_at, state) VALUES (?, ?, ?, 1, ?, ?)"(
@@ -2689,29 +2411,6 @@ final class CharacterStatements
             SET revision = revision + 1, saved_at = ?, state = ?
             WHERE realm = ? AND map = ? AND instance = ? AND revision = ?"(
                 checkpoint.at, checkpoint.state, realm, map, checkpoint.instance, checkpoint.revision) == 1;
-    }
-
-    private bool battlegroundRewardsReady;
-
-    private void prepareBattlegroundRewards()
-    {
-        if (battlegroundRewardsReady)
-            return;
-        characters.execute!"CREATE TABLE IF NOT EXISTS dmangos_bg_result (
-            realm INT UNSIGNED NOT NULL, instance INT UNSIGNED NOT NULL,
-            winner TINYINT UNSIGNED NOT NULL, bracket TINYINT UNSIGNED NOT NULL, type TINYINT UNSIGNED NOT NULL,
-            scores LONGTEXT NOT NULL, PRIMARY KEY (realm, instance)) ENGINE=InnoDB"();
-        characters.execute!"CREATE TABLE IF NOT EXISTS dmangos_bg_reward (
-            realm INT UNSIGNED NOT NULL, instance INT UNSIGNED NOT NULL, player INT UNSIGNED NOT NULL,
-            reward TEXT NOT NULL, paid BOOLEAN NOT NULL DEFAULT FALSE,
-            PRIMARY KEY (realm, instance, player), KEY pending (paid, player)) ENGINE=InnoDB"();
-        // An objective's rewards during the match: a table of their own, so the final rewards' rows (one per player
-        // and match) stay as they are.
-        characters.execute!"CREATE TABLE IF NOT EXISTS dmangos_bg_event_reward (
-            realm INT UNSIGNED NOT NULL, instance INT UNSIGNED NOT NULL, event BIGINT UNSIGNED NOT NULL,
-            player INT UNSIGNED NOT NULL, reward TEXT NOT NULL, paid BOOLEAN NOT NULL DEFAULT FALSE,
-            PRIMARY KEY (realm, instance, event, player), KEY pending (paid, player)) ENGINE=InnoDB"();
-        battlegroundRewardsReady = true;
     }
 
     private static string encodeBattleResult(T)(T value)
@@ -2729,7 +2428,6 @@ final class CharacterStatements
     bool publishBattlegroundResult(uint realm, uint match, const PvpStatsBattleground result,
         const(PvpStatsPlayer)[] scores, const(BattlegroundReward)[] rewards, bool keepStatistics)
     {
-        prepareBattlegroundRewards();
         const encodedScores = encodeBattleResult(scores.dup);
         characters.transaction({
             if (!characters.execute!"INSERT IGNORE INTO dmangos_bg_result
@@ -2751,7 +2449,6 @@ final class CharacterStatements
         import dmangos.world.instances.battlegroundstate : BattlegroundState;
         import std.base64 : Base64;
 
-        prepareBattlegroundRewards();
         BattlegroundReward[] pending;
         foreach (row; characters.query!"SELECT reward FROM dmangos_bg_reward WHERE paid = FALSE ORDER BY realm, instance"())
         {
@@ -2770,7 +2467,6 @@ final class CharacterStatements
         import dmangos.world.instances.battlegroundstate : BattlegroundState;
         import std.base64 : Base64;
 
-        prepareBattlegroundRewards();
         BattlegroundEventReward[] pending;
         foreach (row; characters.query!"SELECT reward FROM dmangos_bg_event_reward WHERE paid = FALSE
             ORDER BY realm, instance, event"())
@@ -2786,7 +2482,6 @@ final class CharacterStatements
 
     bool payBattlegroundEventReward(const ref BattlegroundEventReward reward, const ref BattlegroundPayment payment)
     {
-        prepareBattlegroundRewards();
         bool applied;
         characters.transaction({
             applied = false;
@@ -2802,7 +2497,6 @@ final class CharacterStatements
 
     bool payBattlegroundReward(const ref BattlegroundReward reward, const ref BattlegroundPayment payment)
     {
-        prepareBattlegroundRewards();
         bool applied;
         characters.transaction({
             if (!characters.execute!"UPDATE dmangos_bg_reward SET paid = TRUE
@@ -3042,24 +2736,10 @@ final class CharacterStatements
             accountId);
     }
 
-    private bool lootCoinsReady;
-
-    private void prepareLootCoins()
-    {
-        if (lootCoinsReady)
-            return;
-        characters.execute!("CREATE TABLE IF NOT EXISTS dmangos_loot_coin ("
-            ~ "issuer SMALLINT UNSIGNED NOT NULL, token BIGINT UNSIGNED NOT NULL, player INT UNSIGNED NOT NULL, "
-            ~ "copper INT UNSIGNED NOT NULL, paid_at BIGINT NOT NULL DEFAULT 0, PRIMARY KEY (issuer, token, player), "
-            ~ "KEY pending_player (player, paid_at), KEY paid_at (paid_at, player)) ENGINE=InnoDB")();
-        lootCoinsReady = true;
-    }
-
     bool saveLootCoinSplit(ushort issuer, ulong token, const(LootCoinCredit)[] shares)
     {
         if (!issuer || !token || !shares.length)
             return false;
-        prepareLootCoins();
         characters.transaction({
             foreach (ref share; shares)
                 if (share.copper)
@@ -3072,7 +2752,6 @@ final class CharacterStatements
 
     uint[] pendingLootCoinPlayers()
     {
-        prepareLootCoins();
         return characters.query!"SELECT DISTINCT player FROM dmangos_loot_coin WHERE paid_at = 0"()
             .map!(row => row.get!uint(0)).array;
     }
@@ -3081,7 +2760,6 @@ final class CharacterStatements
     {
         import dmangos.world.core.money : Copper;
 
-        prepareLootCoins();
         LootCoinRedemption result;
         characters.transaction({
             // The live wallet, not `characters.money`: spending the session has not saved yet stays spent.
@@ -3102,23 +2780,8 @@ final class CharacterStatements
         return result;
     }
 
-    private bool lootAwardsReady;
-
-    void prepareLootAwards()
-    {
-        if (lootAwardsReady)
-            return;
-        characters.execute!("CREATE TABLE IF NOT EXISTS dmangos_loot_award ("
-            ~ "token BIGINT UNSIGNED NOT NULL, loot BIGINT UNSIGNED NOT NULL, map_id INT UNSIGNED NOT NULL, "
-            ~ "slot TINYINT UNSIGNED NOT NULL, player INT UNSIGNED NOT NULL, result TINYINT UNSIGNED NOT NULL, "
-            ~ "recorded_at BIGINT NOT NULL, PRIMARY KEY (token, loot, map_id, slot, player), "
-            ~ "KEY player_age (player, recorded_at)) ENGINE=InnoDB")();
-        lootAwardsReady = true;
-    }
-
     LootAwardResult loadLootAward(const ref LootAwardKey key)
     {
-        prepareLootAwards();
         const rows = characters.query!("SELECT result FROM dmangos_loot_award "
             ~ "WHERE token = ? AND loot = ? AND map_id = ? AND slot = ? AND player = ?")(
                 key.token, key.loot, key.map, key.slot, key.player);
@@ -3127,7 +2790,6 @@ final class CharacterStatements
 
     bool claimLootAward(const ref LootAwardKey key, long now)
     {
-        prepareLootAwards();
         return characters.execute!("INSERT IGNORE INTO dmangos_loot_award "
             ~ "(token, loot, map_id, slot, player, result, recorded_at) VALUES (?, ?, ?, ?, ?, ?, ?)")(
                 key.token, key.loot, key.map, key.slot, key.player, lootAwardClaimed, now) != 0;
@@ -3137,7 +2799,6 @@ final class CharacterStatements
     {
         import dmangos.world.character.inventory : InventoryResult;
 
-        prepareLootAwards();
         characters.transaction({
             characters.execute!("INSERT IGNORE INTO dmangos_loot_award "
                 ~ "(token, loot, map_id, slot, player, result, recorded_at) VALUES (?, ?, ?, ?, ?, ?, ?)")(
@@ -3152,7 +2813,6 @@ final class CharacterStatements
     void saveLootAward(const ref LootAwardKey key, ubyte result, long now, uint money, uint playerBytes2,
         const(ItemChange)[] changes)
     {
-        prepareLootAwards();
         characters.transaction({
             if (result)
             {
@@ -3220,10 +2880,6 @@ final class CharacterStatements
             });
 
         returnMail(guid, accountId, options, nextMailId);
-        prepareLootCoins();
-        prepareLootAwards();
-        prepareBattlegroundRewards();
-        prepareGmSessions();
         const pets = characters.query!"SELECT id FROM character_pet WHERE owner = ?"(guid)
             .map!(row => row.get!uint(0)).array;
 

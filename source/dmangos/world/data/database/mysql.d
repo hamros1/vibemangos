@@ -50,7 +50,6 @@ abstract class MySqlWorldDatabaseBase : WorldDatabase, WriteLedger
     private MySqlConnection world;
     protected CharacterStatements statements;
     private CalendarStatements calendarRows;
-    private bool temporaryCounterReady;
     private WorldCatalogJournal catalog;
     // In `applying`'s transaction: the writes to the login database held back until it commits (`setMuteTime`).
     private bool deferringLogin;
@@ -122,19 +121,6 @@ abstract class MySqlWorldDatabaseBase : WorldDatabase, WriteLedger
     void deleteCalendarInvite(uint event, uint invitee) { calendarRows.removeInvite(event, invitee); }
     void purgeCalendar(long before) { calendarRows.purge(before); }
 
-    /// Transmog's tables (`loadTransmogLooks`, `loadItemLooks`) and the Legacy System's (`loadLegacy`), added at each
-    /// start.
-    private void prepareTransmog()
-    {
-        characterDb.execute!("CREATE TABLE IF NOT EXISTS dmangos_appearance (owner INT UNSIGNED NOT NULL, "
-            ~ "entry INT UNSIGNED NOT NULL, PRIMARY KEY (owner, entry)) ENGINE=InnoDB")();
-        characterDb.execute!("CREATE TABLE IF NOT EXISTS dmangos_item_look (item INT UNSIGNED NOT NULL PRIMARY KEY, "
-            ~ "player INT UNSIGNED NOT NULL, entry INT UNSIGNED NOT NULL, KEY (player)) ENGINE=InnoDB")();
-        characterDb.execute!("CREATE TABLE IF NOT EXISTS dmangos_legacy (account INT UNSIGNED NOT NULL, "
-            ~ "id INT UNSIGNED NOT NULL, hardcore TINYINT UNSIGNED NOT NULL, PRIMARY KEY (account, id, hardcore)) "
-            ~ "ENGINE=InnoDB")();
-    }
-
     uint[] loadLegacy(uint account, bool hardcoreOnly)
     {
         uint[] ids;
@@ -182,17 +168,7 @@ abstract class MySqlWorldDatabaseBase : WorldDatabase, WriteLedger
 
     void prepareLedger()
     {
-        statements.prepareSchema();
-        prepareTemporaryCounters();
-        prepareTransmog();
-        static if (isWotlk)
-            calendarRows.prepare();
-        characterDb.execute!("CREATE TABLE IF NOT EXISTS `dmangos_character_owner` ("
-            ~ "`guid` INT UNSIGNED NOT NULL, `stream` INT UNSIGNED NOT NULL, PRIMARY KEY (`guid`)"
-            ~ ") ENGINE=InnoDB DEFAULT CHARSET=utf8 COMMENT='dmangos: the write stream that plays each character'")();
-        characterDb.execute!("CREATE TABLE IF NOT EXISTS `dmangos_write_applied` ("
-            ~ "`stream` INT UNSIGNED NOT NULL, `seq` BIGINT UNSIGNED NOT NULL, PRIMARY KEY (`stream`)"
-            ~ ") ENGINE=InnoDB DEFAULT CHARSET=utf8 COMMENT='dmangos: the newest write of each stream carried out'")();
+        statements.prepareRows();
     }
 
     /**
@@ -466,19 +442,8 @@ abstract class MySqlWorldDatabaseBase : WorldDatabase, WriteLedger
         return worldSpawnId!"creature_spawn"(storeCreatureSpawn!true(s));
     }
 
-    private void prepareTemporaryCounters()
-    {
-        if (temporaryCounterReady)
-            return;
-        characterDb.execute!("CREATE TABLE IF NOT EXISTS dmangos_temporary_counter ("
-            ~ "realm INT UNSIGNED NOT NULL, next_counter BIGINT UNSIGNED NOT NULL, PRIMARY KEY (realm)"
-            ~ ") ENGINE=InnoDB")();
-        temporaryCounterReady = true;
-    }
-
     Nullable!ulong reserveTemporaryCounters(uint realm, uint count)
     {
-        prepareTemporaryCounters();
         ulong first;
         characterDb.transaction({
             characterDb.execute!("INSERT INTO dmangos_temporary_counter (realm, next_counter) VALUES (?, ?) "
@@ -822,8 +787,6 @@ abstract class MySqlWorldDatabaseBase : WorldDatabase, WriteLedger
         if (!itemSettlementsReady)
         {
             requireInnoDb!"'characters', 'character_inventory', 'item_instance'"();
-            characterDb.execute!("CREATE TABLE IF NOT EXISTS dmangos_item_settlement ("
-                ~ "token CHAR(36) CHARACTER SET ascii COLLATE ascii_bin PRIMARY KEY) ENGINE=InnoDB")();
             itemSettlementsReady = true;
         }
         TransactionLost uncertain;

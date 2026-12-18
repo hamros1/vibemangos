@@ -415,6 +415,7 @@ static if (isWotlk)
         import dmangos.world.character.playercreate : CharacterBuilder, CreateRequest, CreationSettings, KnownAbilities,
             NewCharacter;
         import dmangos.world.data.clientdata : ClientData;
+        import dmangos.world.data.database.schema : requireWorldSchema;
         import dmangos.world.data.worlddata : WorldData;
         import std.algorithm.searching : canFind;
         import std.array : split;
@@ -429,6 +430,7 @@ static if (isWotlk)
         auto client = ClientData.load(parts[0]);
         auto sql = new MySqlConnection(ConnectionInfo.parse(parts[2]), parts[1]);
         scope (exit) sql.close();
+        requireWorldSchema(sql);
         auto world = WorldData.load(sql, client);
         struct StarterRacial
         {
