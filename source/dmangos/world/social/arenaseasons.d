@@ -6,7 +6,7 @@ import dmangos.clientversion : isTbc, isWotlk;
 import dmangos.plaindata : decode, encode;
 import dmangos.world.character.inventory : Item;
 import dmangos.world.core.context : IdsExhausted, WorldContext;
-import dmangos.world.data.database : ArenaTeamMemberRecord, ArenaTeamRecord, MailItem, MailRecord, WorldDatabase;
+import dmangos.world.data.database : ArenaTeamMemberRecord, ArenaTeamRecord, MailItem, MailRecord, WorldDatabase, WorldStateStore;
 import dmangos.world.instances.bgqueue : ArenaSeasonQueue, BattlegroundQueueHost;
 import dmangos.world.instances.scripthost : fromHex, toHex;
 import dmangos.world.social.arenateam : arenaStartRating;
@@ -22,7 +22,7 @@ private struct SeasonState
     uint openEvent, lastPaidEvent;
     uint[] lastWinners; // Only the ladder titles granted by the previous automated payout expire here.
 
-    static SeasonState load(WorldDatabase db)
+    static SeasonState load(WorldStateStore db)
     {
         const(ubyte)[] bytes = fromHex(db.worldState(saveRow));
         SeasonState result;
@@ -31,7 +31,7 @@ private struct SeasonState
         return result;
     }
 
-    void save(WorldDatabase db) const
+    void save(WorldStateStore db) const
     {
         ubyte[] bytes;
         encode(bytes, this);

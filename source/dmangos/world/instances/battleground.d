@@ -2293,13 +2293,13 @@ unittest
 /// A realm outside a battlegroup publishing its own battlegrounds' results (`BattlegroundResults`): only to itself.
 private final class OwnRealmResults : BattlegroundResults
 {
-    import dmangos.world.data.database : BattlegroundReward, PvpStatsBattleground, PvpStatsPlayer, WorldDatabase;
+    import dmangos.world.data.database : BattlegroundReward, PvpStatsBattleground, PvpStatsPlayer, PvpStore;
 
     private uint realm;
-    private WorldDatabase database;
+    private PvpStore database;
     private bool keeps;
 
-    this(uint realm, WorldDatabase database, bool keeps)
+    this(uint realm, PvpStore database, bool keeps)
     {
         this.realm = realm;
         this.database = database;

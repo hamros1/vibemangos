@@ -11,10 +11,10 @@ module dmangos.world.gm.access;
 import dmangos.world.gm.call;
 
 public import dmangos.auth.staffroles : GmAccess;
-import dmangos.world.data.database : WorldDatabase;
+import dmangos.world.data.database : AccountStore, WorldDatabase;
 
 /// The account's staff access; none if the database cannot be read.
-GmAccess readGmAccess(WorldDatabase database, uint accountId)
+GmAccess readGmAccess(AccountStore database, uint accountId)
 {
     import dmangos.log : warning;
     import dmangos.mysql : DatabaseException;
