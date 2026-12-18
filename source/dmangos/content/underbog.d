@@ -54,7 +54,6 @@ struct Underbog
         if (e.id == surface && !surfaced && hydra && copy.walkPath(hydra, 1) == ActionResult.ok)
         {
             surfaced = true;
-            copy.checkpoint();
         }
     }
     private void endAdds(ref InstanceContext copy, ref EntityRef[] adds)

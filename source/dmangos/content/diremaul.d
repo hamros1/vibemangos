@@ -396,7 +396,6 @@ struct DireMaul
         demons.clear();
         if (circleRef)
             dm.useObject(circleRef);
-        dm.checkpoint();
     }
 
     void on(ref InstanceContext dm, const ref CreatureLoaded e)
@@ -551,7 +550,6 @@ struct DireMaul
                 {
                     ritualActive[i] = false;
                     dm.door(ritualObjectRefs[i], false);
-                    dm.checkpoint();
                     break;
                 }
             }

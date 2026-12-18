@@ -93,7 +93,6 @@ struct TheEye
         if (fight < 0 || fights[fight] == EncounterState.done || fights[fight] == state)
             return;
         fights[fight] = state;
-        copy.checkpoint();
     }
 
     void on(ref InstanceContext copy, const ref CreatureEngaged e)

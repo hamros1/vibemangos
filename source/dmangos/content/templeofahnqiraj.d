@@ -315,7 +315,6 @@ struct TempleOfAhnQiraj
             }
             trioBrood = null;
         }
-        copy.checkpoint();
     }
 
     /// One of the three fell, devoured: the others are told (the second to fall is devoured too), and it is not saved.
@@ -494,7 +493,6 @@ struct TempleOfAhnQiraj
         if (!twinsActive)
             recoveringTwins = false;
         updateDoors(copy);
-        copy.checkpoint();
     }
 
     /**
@@ -522,7 +520,6 @@ struct TempleOfAhnQiraj
             if (ouro)
                 copy.releaseCheckpointActor(ouro);
         }
-        copy.checkpoint();
     }
 
     /// The copy came back from its save: the Twins' and Ouro's fights under way resume from the checkpoint when a
@@ -549,10 +546,7 @@ struct TempleOfAhnQiraj
             return;
         }
         if (ouroActive)
-        {
             encounters[Aq40Encounter.ouro] = EncounterState.failed;
-            copy.checkpoint();
-        }
         // No Ouro: his sand, if a snapshot of it from his coming brought it back still, wakes again.
         wakeOuroSpawner = encounters[Aq40Encounter.ouro] != EncounterState.done;
     }

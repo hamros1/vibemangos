@@ -198,7 +198,6 @@ struct SunkenTemple
                     st.spawnObjects(idolOfHakkar, 1800);
                     st.spawnObjects(atalaiLightBig, 1800);
                 }
-                st.checkpoint();
                 return;
             }
         if (e.event == avatarEvent)
@@ -316,7 +315,6 @@ struct SunkenTemple
             }
             else
                 steps.after(Step.suppressor, (15_000 + st.random(30_000)).msecs);
-            st.checkpoint();
         }
         else if (e.id == Signals.callMalfurion && !malfurionCalled)
         {

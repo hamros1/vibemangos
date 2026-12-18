@@ -166,7 +166,6 @@ struct Uldaman
             starter = e.source;
             keepers = Fight.inProgress;
             steps.after(Step.wakeKeeper, 5.seconds);
-            ulda.checkpoint();
         }
         else if (e.event == archaedasAltar
             && (archaedasFight == Fight.notStarted || archaedasFight == Fight.failed) && archaedasRef)

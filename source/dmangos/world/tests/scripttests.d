@@ -1971,4 +1971,12 @@ unittest
     assert(checkpoints == [true], "nothing changed: nothing written");
     script.raise(CreatureDied(EntityRef(makeGuid(HighGuid.unit, 4417, 90003)), EntityRef.init, false));
     assert(checkpoints == [true]);
+
+    // Progress is a checkpoint of itself, from an event that asks for none and a script that does not either.
+    checkpoints = null;
+    script = InstanceScript.make(ScriptRuntime.of!(dmangos.content.deadmines)(), "instance_deadmines", 2, 36,
+        null, (string, bool checkpoint) { checkpoints ~= checkpoint; }, (MigrantKind, uint) => EntityRef.init,
+        (uint) => false);
+    script.raise(CreatureDied(guard, EntityRef.init, false));
+    assert(checkpoints == [true], "the script's progress was not checkpointed");
 }

@@ -158,7 +158,6 @@ struct Karazhan
             return;
         fights[fight] = state;
         doorsFor(copy, cast(Fight) fight);
-        copy.checkpoint();
     }
 
     void on(ref InstanceContext copy, const ref Asked e)
@@ -247,7 +246,6 @@ struct Karazhan
         if (play)
             return;
         play = cast(ubyte)(1 + copy.random(3));
-        copy.checkpoint();
     }
     void on(ref InstanceContext copy, const ref CreatureLoaded e)
     {
@@ -335,7 +333,6 @@ struct Karazhan
             return;
         hunterCalled = true;
         callHunter(copy);
-        copy.checkpoint();
     }
     void on(ref InstanceContext copy, const ref CreatureEvaded e)
     {

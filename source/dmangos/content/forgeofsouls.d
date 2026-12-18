@@ -42,7 +42,6 @@ static if (isWotlk)
             if (!faction)
             {
                 faction = copy.horde(e.player) ? 2 : 1;
-                copy.checkpoint();
             }
             if (faction == 1)
             {
@@ -107,7 +106,6 @@ static if (isWotlk)
             if (e.id != begin || briefed || e.from.entry != (faction == 2 ? sylvanas : jaina))
                 return;
             briefed = true;
-            copy.checkpoint();
         }
 
         void on(ref InstanceContext copy, const ref CreatureDied e)

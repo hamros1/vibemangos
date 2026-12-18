@@ -58,7 +58,6 @@ struct Labyrinth
         hallOpen = true;
         if (hallDoor) c.door(hallDoor, true);
         if (murmurRef) c.signal(murmurRef, murmurHallOpen);
-        c.checkpoint();
     }
     void on(ref InstanceContext c, const ref CreatureLoaded e)
     {

@@ -355,7 +355,6 @@ struct HyjalSummit
         fights[fight] = state;
         if (fight <= HyjalEncounter.azgalor && state != EncounterState.inProgress)
             frame(copy, 0, 0);
-        copy.checkpoint();
     }
 
     private void frame(ref InstanceContext copy, uint wave, uint count)

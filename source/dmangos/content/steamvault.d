@@ -60,7 +60,6 @@ struct Steamvault
             {
                 used[i] = true;
                 applyDoors(c);
-                c.checkpoint();
             }
     }
     void on(ref InstanceContext c, const ref CreatureLoaded e)

@@ -1523,6 +1523,7 @@ dmangos.scripting.registry.ScriptType.kind variable E7dmangos9scripting8registry
 dmangos.scripting.registry.ScriptType.load variable PFPvKS7dmangos5bytes10ByteReaderZb
 dmangos.scripting.registry.ScriptType.makePool variable PFZC7dmangos9scripting8registry4Pool
 dmangos.scripting.registry.ScriptType.name variable Aya
+dmangos.scripting.registry.ScriptType.progress variable PFPxvZm
 dmangos.scripting.registry.ScriptType.questActorPlayer variable PFPxvZm
 dmangos.scripting.registry.ScriptType.save variable PFPxvKS7dmangos5bytes10ByteWriterZv
 dmangos.scripting.registry.ScriptType.tick variable PFPvQciZv
@@ -1974,10 +1975,13 @@ dmangos.scripting.spellevents.TargetChecked.target variable S7dmangos9scripting3
 dmangos.scripting.state.AppendedSince struct
 dmangos.scripting.state.AppendedSince.version_ variable k
 dmangos.scripting.state.appended enum
+dmangos.scripting.state.clock enum
 dmangos.scripting.state.layoutFingerprint template S:type
 dmangos.scripting.state.layoutFingerprint.layoutFingerprint variable m
 dmangos.scripting.state.loadScript template S:type
 dmangos.scripting.state.loadScript.loadScript function state:S r:ByteReader
+dmangos.scripting.state.progressOf template S:type
+dmangos.scripting.state.progressOf.progressOf function state:S
 dmangos.scripting.state.saveScript template S:type
 dmangos.scripting.state.saveScript.saveScript function state:S w:ByteWriter
 dmangos.scripting.state.transient enum

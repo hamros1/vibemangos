@@ -57,7 +57,7 @@ private struct OpenRift
 {
     EntityRef rift, keeper;
     ubyte number, sent;
-    int nextMs;
+    @clock int nextMs;
 }
 
 /// A creature on its way to Medivh, or corrupting him.

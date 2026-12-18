@@ -98,7 +98,6 @@ static if (isWotlk)
                             }
                         }
                 }
-                copy.checkpoint();
             }
             if (faction == 2 && (!herald || herald.entry != arelas))
             {

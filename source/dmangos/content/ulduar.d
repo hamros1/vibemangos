@@ -182,7 +182,6 @@ static if (isWotlk)
                 {
                     towerMask &= cast(ubyte) ~(1u << i);
                     updateGenerator(copy, i);
-                    copy.checkpoint();
                     return;
                 }
         }
