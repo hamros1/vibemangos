@@ -58,7 +58,7 @@ final class ScriptHooks
 
     import dmangos.scripting.api : ActionResult, AreaTriggerContext, AreaTriggerHost, AuraProcced, CastRefusal,
         EventContext, EventStarted, EffectHit,
-        EntityRef, Location, NpcWindow, QuestProgress, SpellContext, SpellHost, StandState, TriggerEntered;
+        EntityRef, Location, NpcWindow, ProcSpell, QuestProgress, SpellContext, SpellHost, StandState, TriggerEntered;
     import dmangos.scripting.registry : ScriptHandle;
     import dmangos.world.spells : SpellInfo;
     import dmangos.world.spells.casting : SpellTargets, TargetFlags;
@@ -269,7 +269,8 @@ final class ScriptHooks
     }
 
     /// `spell`'s aura on this player procs: whether its script did what the proc does, or `refused` it.
-    package(dmangos.world) bool auraProcced(const(SpellInfo)* spell, const AuraProcced event, out bool refused)
+    package(dmangos.world) bool auraProcced(const(SpellInfo)* spell, const AuraProcced event, out bool refused,
+        out const(ProcSpell)[] casts)
     {
         auto handle = scripting.spellScript(spell.id);
         if (!handle)
@@ -281,6 +282,7 @@ final class ScriptHooks
         auto c = SpellContext(scriptHost);
         scripts.raise(handle, c, event);
         refused = c.refused;
+        casts = c.procCasts;
         return c.consumed;
     }
 

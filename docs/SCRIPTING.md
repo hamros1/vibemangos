@@ -153,6 +153,13 @@ One rule for every spell, a class's, an item's or a boss's alike:
   (`classspells.d`, `tbcclassrules.d`, `wotlkclassrules.d`, `glyphs.d`, `foreverrules.d` and their like) until the hook
   is added; those `case <spell id>` switches are the known outliers, and they only shrink.
 
+* An id that only parameterises a rule is data: the client's where it has it, else one table for the rule. A talent's
+  ranks are the client's (`Talent.dbc`): the engine names the first rank, and `ClassRules.talentAura(firstRank)` finds
+  the one a player has. An engine mechanic's own spell is a named constant with a note on its source.
+* A dummy aura's proc is `AuraProcced`: the script checks what set it off (`critical`, `avoided`, `family`,
+  `familyFlags`) and casts with `castProc`, or says `refuse`. `castProc` casts once every aura's proc is decided, and
+  reaches a target another node simulates; `castSpell` does neither.
+
 Try the general rules from `Spell.dbc` first: most spells need neither.
 
 ### Rules the server asks a script module for
@@ -179,8 +186,8 @@ not say, the module that owns the spell or quest declares, and the server asks t
   health).
 
 `tools/harness/check.sh` fails if a module of `dmangos.world` other than a test imports a module of
-`dmangos.content`. The class spells' ids (talents, stances, procs in `classspells.d` and its kin) are the
-server's own rules and stay in its code.
+`dmangos.content`. The class spells' ids still in the engine (`classspells.d` and its kin) are counted, module by
+module, by `tools/harness/spellids-lint.py`, and the count only goes down ("Where a spell's special case goes").
 
 ### Components: the escort
 

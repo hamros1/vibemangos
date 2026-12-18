@@ -64,11 +64,10 @@ static if (isWotlk):
 int[2] ghoulBonus(Character owner)
 {
     enum uint glyph = 58_686;
-    static immutable uint[] ravenousDead = [48_965, 49_571, 49_572];
+    enum uint ravenousDead = 48_965; // (its first rank)
     int[2] bonus;
-    foreach (rank; ravenousDead)
-        if (auto talent = owner.state.auras.find(rank))
-            bonus[0] = talent.spell.basePoints[1] + 1;
+    if (auto talent = owner.classRules.talentAura(ravenousDead))
+        bonus[0] = talent.spell.basePoints[1] + 1;
     if (auto aura = owner.state.auras.find(glyph))
         bonus[1] = aura.amount[0];
     return bonus;

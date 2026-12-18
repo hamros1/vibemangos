@@ -462,3 +462,111 @@ unittest
     wolf.putOn(67_116);
     assert(speedRate(MoveType.run, wolf.hero.auras, false) == 1);
 }
+
+/// Procs of dummy talents done by their scripts (`dmangos.content.classprocs_wrath`), on the hero itself: what each
+/// casts, its amount, and what does not set it off.
+unittest
+{
+    if (!haveRealData())
+        return;
+    enum uint flashHeal = 48_071, aegis = 47_753, judgement = 54_158, crusaderAura = 32_223, replenished = 57_669,
+        regrowth = 48_443, seed = 48_504, corruption = 47_813, trance = 17_941, steadyShot = 49_052;
+    {
+        auto scene = sceneOf(priest);
+        scene.putOn(47_509); // Divine Aegis: 10%
+        scene.proc(ProcFlag.dealHelpfulSpell, null, flashHeal, 1000);
+        assert(!scene.has(aegis), "no critical heal");
+        scene.proc(ProcFlag.dealHelpfulSpell, null, flashHeal, 1000, ProcEx.criticalHit);
+        assert(scene.has(aegis) && scene.hero.auras.find(aegis).amount[0] == 100, scene.seen());
+    }
+    {
+        auto scene = sceneOf(paladin);
+        auto prey = preyOf(scene);
+        scene.putOn(31_878); // Judgements of the Wise
+        scene.proc(ProcFlag.dealMeleeAbility, prey, crusaderAura);
+        assert(!scene.has(replenished));
+        scene.hero.values.setPower(Power.mana, 0);
+        assert(scene.comes(replenished, { scene.proc(ProcFlag.dealMeleeAbility, prey, judgement); }), scene.seen());
+        assert(scene.hero.values.power(Power.mana) >= scene.hero.stats.baseMana / 4, "a quarter of the base mana");
+    }
+    {
+        auto scene = sceneOf(hunter);
+        auto prey = preyOf(scene);
+        scene.putOn(53_292); // Hunting Party
+        scene.proc(ProcFlag.dealRangedAbility, prey, steadyShot);
+        assert(!scene.has(replenished), "no critical strike");
+        assert(scene.comes(replenished, { scene.proc(ProcFlag.dealRangedAbility, prey, steadyShot, 1000,
+            ProcEx.criticalHit); }), scene.seen());
+    }
+    {
+        auto scene = sceneOf(druid);
+        auto prey = preyOf(scene);
+        scene.putOn(48_500); // Living Seed: 30%
+        scene.proc(ProcFlag.dealHelpfulSpell, null, regrowth, 1000);
+        assert(!scene.has(seed));
+        scene.proc(ProcFlag.dealHelpfulSpell, null, regrowth, 1000, ProcEx.criticalHit);
+        assert(scene.has(seed) && scene.hero.auras.find(seed).amount[0] == 300, scene.seen());
+        scene.hero.values.setHealth(1000);
+        scene.proc(ProcFlag.takeMeleeSwing, prey, 0, 10);
+        assert(!scene.has(seed) && scene.hero.values.health >= 1300, text(scene.hero.values.health));
+    }
+    {
+        auto scene = sceneOf(warlock);
+        auto prey = preyOf(scene);
+        scene.putOn(56_218); // Glyph of Corruption
+        assert(scene.comes(trance, { scene.proc(ProcFlag.dealHarmfulPeriodic, prey, corruption); }), scene.seen());
+    }
+}
+
+/// ditto, at a kill, at a blow avoided, and on the target.
+unittest
+{
+    if (!haveRealData())
+        return;
+    enum uint divineStorm = 53_385, vengeance = 61_840, shieldBash = 72, silenced = 18_498, instantPoison = 57_965,
+        crippling = 3409, sanctuary = 20_911;
+    {
+        auto scene = sceneOf(deathKnight);
+        auto prey = preyOf(scene);
+        scene.putOn(55_136, 49_483); // Vendetta: 6%; Butchery: 20 runic power
+        scene.hero.values.setHealth(100);
+        scene.hero.values.setPower(runicPower, 0);
+        scene.proc(ProcFlag.kill, prey, 0, 0);
+        assert(scene.hero.values.health >= 100 + scene.hero.values.maxHealth * 6 / 100, text(scene.hero.values.health));
+        assert(scene.hero.values.power(runicPower) == 200, text(scene.hero.values.power(runicPower)));
+    }
+    {
+        auto scene = sceneOf(paladin);
+        auto prey = preyOf(scene);
+        scene.putOn(sanctuary, 53_382); // Righteous Vengeance: 30% over four ticks
+        scene.hero.values.setPower(Power.mana, 0);
+        scene.proc(ProcFlag.takeMeleeSwing, prey, 0, 10);
+        assert(scene.hero.values.power(Power.mana) == 0, "struck");
+        scene.proc(ProcFlag.takeMeleeSwing, prey, 0, 0, ProcEx.dodge);
+        assert(scene.hero.values.power(Power.mana) == scene.hero.values.maxPower(Power.mana) * 2 / 100,
+            text(scene.hero.values.power(Power.mana)));
+        scene.proc(ProcFlag.dealMeleeAbility, prey, divineStorm);
+        assert(prey.auras.find(vengeance) is null);
+        scene.proc(ProcFlag.dealMeleeAbility, prey, divineStorm, 1000, ProcEx.criticalHit);
+        assert(prey.auras.find(vengeance) !is null && prey.auras.find(vengeance).amount[0] == 75, scene.seen());
+    }
+    bool strikes(ubyte classId, uint talent, uint flag, uint with_, uint leaves)
+    {
+        auto scene = sceneOf(classId);
+        auto prey = preyOf(scene);
+        scene.putOn(talent);
+        foreach (_; 0 .. 100)
+        {
+            scene.proc(flag, prey, with_);
+            if (prey.auras.find(leaves) !is null)
+                return true;
+        }
+        return false;
+    }
+    enum ubyte rogue = 4;
+    enum uint heroicStrike = 47_450, eviscerate = 48_668;
+    assert(strikes(warrior, 12_958, ProcFlag.dealMeleeAbility, shieldBash, silenced));
+    assert(!strikes(warrior, 12_958, ProcFlag.dealMeleeAbility, heroicStrike, silenced));
+    assert(strikes(rogue, 51_626, ProcFlag.dealHarmfulSpell, instantPoison, crippling));
+    assert(!strikes(rogue, 51_626, ProcFlag.dealMeleeAbility, eviscerate, crippling));
+}

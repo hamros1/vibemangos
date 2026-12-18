@@ -22,8 +22,7 @@ world/creatures/ai.d 133
 world/creatures/npcdata.d 1
 world/creatures/npchandlers.d 17
 world/creatures/petauras.d 13
-world/creatures/petrules.d 14
-world/creatures/summonstats.d 3
+world/creatures/petrules.d 11
 world/data/classicdata.d 6
 world/data/conditions.d 1
 world/data/database/contract.d 15
@@ -55,11 +54,11 @@ world/social/arenaseasons.d 4
 world/social/arenateam.d 3
 world/spells/apshares.d 191
 world/spells/auraapplication.d 12
-world/spells/aurahandlers.d 7
+world/spells/aurahandlers.d 4
 world/spells/auras.d 46
 world/spells/aurastate.d 3
 world/spells/casting.d 4
-world/spells/classspells.d 906
+world/spells/classspells.d 737
 world/spells/damage.d 5
 world/spells/diminishing.d 32
 world/spells/effecthandlers.d 3

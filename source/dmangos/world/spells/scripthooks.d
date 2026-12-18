@@ -133,6 +133,27 @@ int auraAmount(Map map, EntityRef who, uint spell, ubyte effect)
     return aura is null || effect > 2 || !(aura.effects & (1 << effect)) ? 0 : aura.amount[effect];
 }
 
+/// The block value of a player's shield; 0 if it is not here.
+uint blockValue(Map map, EntityRef player)
+{
+    auto p = playerOf(map, player);
+    return p is null ? 0 : p.state.chances.shieldBlock;
+}
+
+/// A player's base mana; 0 if it is not here.
+uint baseMana(Map map, EntityRef player)
+{
+    auto p = playerOf(map, player);
+    return p is null ? 0 : p.state.stats.baseMana;
+}
+
+/// 3.3.5a's Replenishment by a player (`ClassRules.replenish`).
+void replenish(Map map, EntityRef player)
+{
+    if (auto p = playerOf(map, player))
+        p.classRules.replenish();
+}
+
 /// What `spell` costs a player; 0 if either is not here.
 int costOf(Map map, EntityRef player, uint spell)
 {
@@ -479,6 +500,12 @@ mixin template SpellScriptHooks()
     {
         return dmangos.world.spells.scripthooks.costOf(scriptWorld(), player, spell);
     }
+    uint hostBlockValue(EntityRef player)
+    {
+        return dmangos.world.spells.scripthooks.blockValue(scriptWorld(), player);
+    }
+    uint hostBaseMana(EntityRef player) { return dmangos.world.spells.scripthooks.baseMana(scriptWorld(), player); }
+    void hostReplenish(EntityRef player) { dmangos.world.spells.scripthooks.replenish(scriptWorld(), player); }
     int hostPeriodicLeft(EntityRef who, uint spell, EntityRef by)
     {
         return dmangos.world.spells.scripthooks.periodicLeft(scriptWorld(), who, spell, by);

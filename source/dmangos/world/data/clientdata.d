@@ -1881,6 +1881,20 @@ final class ClientData
         return null;
     }
 
+    /// The ranks of the talent whose first rank is the spell `first`, lowest first (`Talent.dbc`); none if it is no
+    /// talent's first rank.
+    const(uint)[] talentRanks(uint first) const
+    {
+        const at = first in talentSpellPositions;
+        const talent = at is null || at.rank != 0 ? null : talents.lookup(at.talentId);
+        if (talent is null)
+            return null;
+        size_t count = talent.rankId.length;
+        while (count && !talent.rankId[count - 1])
+            count--;
+        return talent.rankId[0 .. count];
+    }
+
     /// The areas of a building group, by root, placement name set and group.
     const(WmoAreaTableEntry*)[] wmoAreasOf(int rootId, int adtId, int groupId) const
     {
