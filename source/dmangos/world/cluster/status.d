@@ -105,7 +105,8 @@ unittest
 unittest
 {
     import std.algorithm.searching : canFind, startsWith;
-    import dmangos.cluster.node : CoordinatorSetup, TestCluster, TestCounters;
+    import dmangos.cluster.node : CoordinatorSetup;
+    import dmangos.cluster.nodetests : TestCluster, TestCounters;
     import dmangos.cluster.regions : CellRect;
     import dmangos.world.core.context : WorldContext;
     import dmangos.world.tests.testclient;

@@ -1,7 +1,7 @@
 # Per module: literal true/false passed as a call argument (tools/harness/bools-lint.py): only ever lowered.
 auth/database.d 3
 bytes.d 1
-cluster/node.d 9
+cluster/node.d 7
 cluster/quorum.d 4
 content/ashenvale.d 5
 content/azshara.d 1
@@ -89,11 +89,11 @@ world/combat/duelhandlers.d 2
 world/combat/honor.d 2
 world/combat/unit.d 1
 world/core/context.d 4
-world/core/map.d 3
+world/core/map.d 2
 world/core/water.d 1
 world/core/writebehind.d 3
 world/creatures/ai.d 6
-world/creatures/casting.d 11
+world/creatures/casting.d 9
 world/creatures/creature.d 1
 world/creatures/eventai.d 4
 world/creatures/motion.d 1
@@ -103,7 +103,6 @@ world/creatures/scripthost.d 5
 world/data/clientdata.d 2
 world/data/conditions.d 1
 world/data/database/memory.d 8
-world/data/worlddata.d 3
 world/events/scourgelayout.d 1
 world/events/wareffort.d 1
 world/events/worldpvp.d 1

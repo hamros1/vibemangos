@@ -1,5 +1,4 @@
 # Functions over 120 lines, and modules over 2500 ("(module)") (tools/harness/length-lint.py): module, name, length; only ever lowered.
-cluster/node.d (module) 4120
 cluster/node.d received 361
 content/templeofahnqiraj.d (module) 3072
 extractor/assembler.d assembleVmaps 135
@@ -9,24 +8,18 @@ vmap/bih.d subdivide 149
 world/character/inventory.d (module) 2519
 world/character/inventory.d canStore 128
 world/character/loothandlers.d rewardCreatureExperience 132
-world/character/playercreate.d addSpell 161
 world/character/store.d (module) 3264
 world/cluster/regionrecovery.d regionsChanged 122
 world/core/context.d (module) 3144
 world/core/context.d makeMap 139
-world/core/map.d (module) 3553
-world/creatures/casting.d (module) 3175
+world/creatures/casting.d (module) 2572
 world/creatures/casting.d prepareCast 123
-world/creatures/casting.d targetsFor 182
-world/creatures/dbscripts.d (module) 3500
+world/creatures/dbscripts.d (module) 3168
 world/creatures/eventai.d act 221
 world/creatures/pethandlers.d (module) 2719
 world/creatures/scripthost.d (module) 2506
 world/data/conditions.d evaluate 126
-world/data/worlddata.d (module) 2724
-world/data/worlddata.d loadSpawns 248
 world/instances/battlefield.d payBattleground 144
-world/main.d run 509
 world/objects/gameobjecthandlers.d use 124
 world/objects/transports.d generatePath 154
 world/social/groupservice.d run 140

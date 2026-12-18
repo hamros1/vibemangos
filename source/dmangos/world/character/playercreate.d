@@ -785,57 +785,12 @@ private:
 
         auto state = learning ? SpellState.newSpell : SpellState.unchanged;
         bool disabledCase, supercededOld;
-
-        if (auto existing = id in spells)
+        if (id in spells)
         {
-            bool dependentSet;
-            if (const nextId = spellBookSuccessor(id))
-                if (hasSpell(nextId))
-                    active = No.active;
-
-            if (existing.state != SpellState.removed && existing.active == active && existing.dependent == dependent
-                && existing.disabled == disabled)
-                return false;
-            if (existing.state != SpellState.removed && !existing.dependent && dependent)
-            {
-                existing.dependent = dependent;
-                if (existing.state != SpellState.newSpell)
-                    existing.state = SpellState.changed;
-                dependentSet = true;
-            }
-            if (existing.active != active && existing.state != SpellState.removed && !existing.disabled)
-            {
-                existing.active = active;
-                if (existing.state != SpellState.newSpell)
-                    existing.state = SpellState.changed;
-                if (active && needCastAtLearn(spell))
-                    castOnSelf(spell);
-                return active;
-            }
-            if (existing.disabled != disabled && existing.state != SpellState.removed)
-            {
-                if (existing.state != SpellState.newSpell)
-                    existing.state = SpellState.changed;
-                existing.disabled = disabled;
-                if (disabled)
-                    return false;
-                disabledCase = true;
-            }
-            else
-            {
-                final switch (existing.state)
-                {
-                case SpellState.unchanged:
-                    return false;
-                case SpellState.removed:
-                    spells.remove(id);
-                    state = SpellState.changed;
-                    break;
-                case SpellState.newSpell:
-                case SpellState.changed:
-                    return false;
-                }
-            }
+            const change = changeHeldSpell(id, spell, active, dependent, disabled, state);
+            if (change.done)
+                return change.result;
+            disabledCase = change.reenabled;
         }
 
         const talentPos = client.talentSpellPos(id);
@@ -844,64 +799,11 @@ private:
             if (talentPos !is null && !loading)
                 warning!"addSpell: talent spell %s learned at creation; lower ranks are not removed"(id);
             else if (const prev = world.spells.prevInChain(id))
-            {
-                bool talent;
-                foreach (talentId; client.talents.ids)
-                {
-                    const talentInfo = client.talents.lookup(talentId);
-                    const tab = client.talentTabs.lookup(talentInfo.talentTab);
-                    if (tab is null || !(classMask & tab.classMask))
-                        continue;
-                    uint parent;
-                    foreach (rank; talentInfo.rankId)
-                        if (rank && world.spells.learnsSpell(rank, prev))
-                        {
-                            parent = rank;
-                            break;
-                        }
-                    if (parent)
-                    {
-                        talent = !hasSpell(parent);
-                        break;
-                    }
-                }
-                if (!talent)
-                    addSpell(prev, active, Yes.learning, Yes.dependent, disabled);
-            }
+                learnLowerRank(prev, active, disabled);
 
             auto created = PlayerSpell(state, active, dependent, disabled);
             if (created.active && !created.disabled)
-            {
-                // Ranks: an active spell the new one is the next rank of goes inactive; the new one, already known
-                // with a next rank, goes inactive itself.
-                foreach (otherId, ref other; spells)
-                {
-                    if (other.state == SpellState.removed || !other.active)
-                        continue;
-                    const successorId = spellBookSuccessor(otherId);
-                    if (!successorId)
-                        continue;
-                    if (successorId == id) // the new spell outranks it
-                    {
-                        if (inWorld)
-                            events ~= LearnEvent(LearnEvent.Kind.superseded, otherId, id);
-                        other.active = false;
-                        if (other.state != SpellState.newSpell)
-                            other.state = SpellState.changed;
-                        supercededOld = true;
-                    }
-                    else if (otherId == id) // the new spell is this record, and has a next rank
-                    {
-                        if (inWorld)
-                            events ~= LearnEvent(LearnEvent.Kind.superseded, id, otherId);
-                        created.active = false;
-                        if (created.state != SpellState.newSpell)
-                            created.state = SpellState.changed;
-                        other.disabled = false;
-                        other.state = SpellState.changed;
-                    }
-                }
-            }
+                supercededOld = supersedeRanks(id, created);
             spells[id] = created;
             if (created.disabled)
                 return false;
@@ -932,6 +834,121 @@ private:
             }
 
         return active && !disabled && !supercededOld;
+    }
+
+    /// What `changeHeldSpell` left to do: nothing more (`done`, `addSpell` answering `result`), or adding the spell
+    /// again, `reenabled` if only its disabling ended.
+    private static struct HeldChange
+    {
+        bool done, result, reenabled;
+    }
+
+    /// `addSpell`'s step for a spell already in the book: how it is held changes, and maybe nothing more is to do.
+    private HeldChange changeHeldSpell(uint id, const(SpellInfo)* spell, ref Flag!"active" active,
+        Flag!"dependent" dependent, Flag!"disabled" disabled, ref SpellState state)
+    {
+        auto existing = id in spells;
+        if (const nextId = spellBookSuccessor(id))
+            if (hasSpell(nextId))
+                active = No.active;
+
+        if (existing.state != SpellState.removed && existing.active == active && existing.dependent == dependent
+            && existing.disabled == disabled)
+            return HeldChange(done: true, result: false);
+        if (existing.state != SpellState.removed && !existing.dependent && dependent)
+        {
+            existing.dependent = dependent;
+            if (existing.state != SpellState.newSpell)
+                existing.state = SpellState.changed;
+        }
+        if (existing.active != active && existing.state != SpellState.removed && !existing.disabled)
+        {
+            existing.active = active;
+            if (existing.state != SpellState.newSpell)
+                existing.state = SpellState.changed;
+            if (active && needCastAtLearn(spell))
+                castOnSelf(spell);
+            return HeldChange(done: true, result: active);
+        }
+        if (existing.disabled != disabled && existing.state != SpellState.removed)
+        {
+            if (existing.state != SpellState.newSpell)
+                existing.state = SpellState.changed;
+            existing.disabled = disabled;
+            if (disabled)
+                return HeldChange(done: true, result: false);
+            return HeldChange(reenabled: true);
+        }
+        if (existing.state != SpellState.removed) // unchanged, new or changed: held as it is
+            return HeldChange(done: true, result: false);
+        spells.remove(id); // removed earlier: added again, as changed
+        state = SpellState.changed;
+        return HeldChange.init;
+    }
+
+    /// `addSpell`'s step for a ranked spell: its lower rank `prev` is learned too, unless a talent the player does not
+    /// have teaches it.
+    private void learnLowerRank(uint prev, Flag!"active" active, Flag!"disabled" disabled)
+    {
+        bool talent;
+        foreach (talentId; client.talents.ids)
+        {
+            const talentInfo = client.talents.lookup(talentId);
+            const tab = client.talentTabs.lookup(talentInfo.talentTab);
+            if (tab is null || !(classMask & tab.classMask))
+                continue;
+            uint parent;
+            foreach (rank; talentInfo.rankId)
+                if (rank && world.spells.learnsSpell(rank, prev))
+                {
+                    parent = rank;
+                    break;
+                }
+            if (parent)
+            {
+                talent = !hasSpell(parent);
+                break;
+            }
+        }
+        if (!talent)
+            addSpell(prev, active, Yes.learning, Yes.dependent, disabled);
+    }
+
+    /**
+     * `addSpell`'s step for ranks: an active spell the new one (`created`, spell `id`) is the next rank of goes
+     * inactive; the new one, already known with a next rank, goes inactive itself. True if it replaced a lower rank.
+     */
+    private bool supersedeRanks(uint id, ref PlayerSpell created)
+    {
+        bool supercededOld;
+        foreach (otherId, ref other; spells)
+        {
+            if (other.state == SpellState.removed || !other.active)
+                continue;
+            const successorId = spellBookSuccessor(otherId);
+            if (!successorId)
+                continue;
+            if (successorId == id) // the new spell outranks it
+            {
+                if (inWorld)
+                    events ~= LearnEvent(LearnEvent.Kind.superseded, otherId, id);
+                other.active = false;
+                if (other.state != SpellState.newSpell)
+                    other.state = SpellState.changed;
+                supercededOld = true;
+            }
+            else if (otherId == id) // the new spell is this record, and has a next rank
+            {
+                if (inWorld)
+                    events ~= LearnEvent(LearnEvent.Kind.superseded, id, otherId);
+                created.active = false;
+                if (created.state != SpellState.newSpell)
+                    created.state = SpellState.changed;
+                other.disabled = false;
+                other.state = SpellState.changed;
+            }
+        }
+        return supercededOld;
     }
 
     void removeSpell(uint id)

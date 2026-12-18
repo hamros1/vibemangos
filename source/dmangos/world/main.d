@@ -243,122 +243,187 @@ private MonoTime realmClusterClock(bool quorum)
 private int run(WorldConfig config, string configPath, Battlegroup pool = null, void delegate() cooperate = null,
     BattlegroupHostLease sharedLease = null)
 {
-    auto login = connect(config.loginDatabase, config.mysqlLibrary, "login");
+    auto realm = new RealmRun(config, configPath, pool, sharedLease);
     scope (exit)
-        login.close();
-    auto characters = connect(config.characterDatabase, config.mysqlLibrary, "character");
-    scope (exit)
-        characters.close();
-    migrateRealmDatabases(login, characters); // before anything reads them (docs/SETUP.md, upgrading)
-    auto world = connect(config.worldDatabase, config.mysqlLibrary, "world");
-    scope (exit)
-        world.close();
+        realm.close();
+    realm.openDatabases();
+    realm.loadData();
+    realm.startWriter();
+    realm.makeContext();
+    realm.register();
+    if (realm.config.cluster.enabled)
+        realm.joinCluster();
+    return realm.serve(cooperate);
+}
 
-    auto client = clientDataFor(config);
-    // The nodes of a cluster must choose the same pooled and grouped spawns: they share a seed made from the
-    // cluster's name and the realm (docs/CLUSTER.md). Standalone, the choice is new at every start.
-    ulong spawnSeed;
-    if (config.cluster.enabled)
-    {
-        import std.digest.crc : crc32Of;
+/**
+ * One realm's run, phase by phase (`run`): its connections, static data, writer, world, cluster node and server,
+ * and what its tick keeps between ticks. `close` undoes what the phases set up, last first.
+ */
+private final class RealmRun
+{
+    WorldConfig config;
+    string configPath;
+    Battlegroup pool;
+    BattlegroupHostLease sharedLease;
 
-        const crc = crc32Of(config.cluster.name ~ "/" ~ to!string(config.realmId));
-        spawnSeed = (ulong(crc[0]) | crc[1] << 8 | crc[2] << 16 | ulong(crc[3]) << 24) | 1;
-    }
-    requireWorldSchema(world); // an older world database stops here, naming its missing migrations
-    auto data = applyClassicData(WorldData.load(world, client, spawnSeed), config.classicChanges); // (before frozen)
-    {
-        // Out of the collector's heap (docs/DESIGN.md, step 7): it no longer marks them at every collection.
-        import dmangos.frozen : arenaPlaced, freezeAll;
-
-        freezeAll(data);
-        info!"static data: %s MiB moved out of the collector's heap"(arenaPlaced >> 20);
-    }
-    config.writeLog = effectiveWriteLog(config);
-    // Writes go behind the game loop (docs/DESIGN.md, step 6): to a thread with connections of its own,
-    // logged first. What the log still holds from the last run is written before anything else.
-    auto writerLogin = connect(config.loginDatabase, config.mysqlLibrary, "login (writer)");
-    scope (exit)
-        writerLogin.close();
-    auto writerCharacters = connect(config.characterDatabase, config.mysqlLibrary, "character (writer)");
-    scope (exit)
-        writerCharacters.close();
-    auto writerWorld = connect(config.worldDatabase, config.mysqlLibrary, "world (writer)");
-    scope (exit)
-        writerWorld.close();
-    auto writerDatabase = new MySqlWorldDatabase(writerLogin, writerCharacters, writerWorld);
-    requireTransactionalTables(config, writerDatabase);
-    // The stream of writes this server's ledger row counts (`WriteLedger`): one per realm and node.
-    const uint writeStream = writeStreamOf(config);
-    if (config.writeLog.length)
-        replayLog(config.writeLog, writerDatabase, writeStream);
-    auto writer = new Writer(writerDatabase, config.writeLog, false, writeStream);
-    // A cluster node's writer probes an idle database, so that the coordinator learns whose database takes no
-    // writes while it has nothing to write too (docs/CLUSTER.md, "A worker whose database stalls").
-    if (config.cluster.enabled)
-        writer.probeAfterMs = 500;
-    writer.start();
-    scope (exit)
-    {
-        writer.stop(); // what the last sessions saved is written before the connections close
-        const s = writer.statistics;
-        info!"writes: %s queued, %s written, %s replaced by newer ones, %s refused (lease), %s failed, %s retried"(
-            s.queued, s.written, s.replaced, s.refused, s.failed, s.retried);
-    }
-    auto behind = new WriteBehind(new MySqlWorldDatabase(login, characters, world), writer, null);
-    auto context = new WorldContext(config, behind, data, client, new MySqlLoginDatabase(login), pool);
-    if (pool !is null)
-    {
-        auto rows = login.query!"SELECT name FROM realmlist WHERE id = ?"(config.realmId);
-        foreach (row; rows) context.realmDisplayName = row.get!string(0).idup;
-        if (!context.realmDisplayName.length) throw new Exception("Missing realmlist row for battlegroup realm");
-    }
-    context.writer = writer;
-    context.configPath = configPath;
-    // Every node serves clients (docs/CLUSTER.md); only a standalone server or a cluster's coordinator speaks
-    // for the realm: its row in the realm list.
-    bool speaksForRealm = !config.cluster.enabled || config.cluster.isCoordinator; // the standby may take it over
+    MySqlConnection login, characters, world;
+    MySqlConnection writerLogin, writerCharacters, writerWorld;
+    ClientData client;
+    WorldData data;
+    uint writeStream;
+    Writer writer;
+    bool writerStarted;
+    WriteBehind behind;
+    WorldContext context;
+    RealmRegistration realm;
+    bool speaksForRealm;
     ClusterNode cluster;
+    ClusterBridge bridge;
+    TcpServer server;
+
+    string realmAddress;     // where the realm list sends clients now (a cluster's coordinator chooses)
+    MonoTime lastSteering, lastPopulation, lastUptime, lastMetrics, lastLoadReport;
+    Duration uptimeInterval, metricsInterval, lastBusy;
+    ServerMetrics metrics;
+    double tickAverageUs = 0; // a moving average, for the cluster's load reports
+    bool leaseHeld;
+    Duration silentWhileLeased; // how long the database had taken none of the writes at the last tick the lease held
+    MonoTime nextBattlegroupPoll;
+    ubyte battlegroupSlot;
+    bool tracksBattlegroup;
+
+    this(WorldConfig config, string configPath, Battlegroup pool, BattlegroupHostLease sharedLease)
+    {
+        this.config = config;
+        this.configPath = configPath;
+        this.pool = pool;
+        this.sharedLease = sharedLease;
+    }
+
+    /// The realm's own connections, its login and character databases migrated before anything reads them.
+    void openDatabases()
+    {
+        login = connect(config.loginDatabase, config.mysqlLibrary, "login");
+        characters = connect(config.characterDatabase, config.mysqlLibrary, "character");
+        migrateRealmDatabases(login, characters); // before anything reads them (docs/SETUP.md, upgrading)
+        world = connect(config.worldDatabase, config.mysqlLibrary, "world");
+    }
+
+    /// The client data and the world database's static data, frozen out of the collector's heap.
+    void loadData()
+    {
+        client = clientDataFor(config);
+        // The nodes of a cluster must choose the same pooled and grouped spawns: they share a seed made from the
+        // cluster's name and the realm (docs/CLUSTER.md). Standalone, the choice is new at every start.
+        ulong spawnSeed;
+        if (config.cluster.enabled)
+        {
+            import std.digest.crc : crc32Of;
+
+            const crc = crc32Of(config.cluster.name ~ "/" ~ to!string(config.realmId));
+            spawnSeed = (ulong(crc[0]) | crc[1] << 8 | crc[2] << 16 | ulong(crc[3]) << 24) | 1;
+        }
+        requireWorldSchema(world); // an older world database stops here, naming its missing migrations
+        data = applyClassicData(WorldData.load(world, client, spawnSeed), config.classicChanges); // (before frozen)
+        {
+            // Out of the collector's heap (docs/DESIGN.md, step 7): it no longer marks them at every collection.
+            import dmangos.frozen : arenaPlaced, freezeAll;
+
+            freezeAll(data);
+            info!"static data: %s MiB moved out of the collector's heap"(arenaPlaced >> 20);
+        }
+    }
+
+    /**
+     * Writes go behind the game loop (docs/DESIGN.md, step 6): to a thread with connections of its own,
+     * logged first. What the log still holds from the last run is written before anything else.
+     */
+    void startWriter()
+    {
+        config.writeLog = effectiveWriteLog(config);
+        writerLogin = connect(config.loginDatabase, config.mysqlLibrary, "login (writer)");
+        writerCharacters = connect(config.characterDatabase, config.mysqlLibrary, "character (writer)");
+        writerWorld = connect(config.worldDatabase, config.mysqlLibrary, "world (writer)");
+        auto writerDatabase = new MySqlWorldDatabase(writerLogin, writerCharacters, writerWorld);
+        requireTransactionalTables(config, writerDatabase);
+        // The stream of writes this server's ledger row counts (`WriteLedger`): one per realm and node.
+        writeStream = writeStreamOf(config);
+        if (config.writeLog.length)
+            replayLog(config.writeLog, writerDatabase, writeStream);
+        writer = new Writer(writerDatabase, config.writeLog, false, writeStream);
+        // A cluster node's writer probes an idle database, so that the coordinator learns whose database takes no
+        // writes while it has nothing to write too (docs/CLUSTER.md, "A worker whose database stalls").
+        if (config.cluster.enabled)
+            writer.probeAfterMs = 500;
+        writer.start();
+        writerStarted = true;
+    }
+
+    /// The world itself, on the realm's connections and writer.
+    void makeContext()
+    {
+        behind = new WriteBehind(new MySqlWorldDatabase(login, characters, world), writer, null);
+        context = new WorldContext(config, behind, data, client, new MySqlLoginDatabase(login), pool);
+        if (pool !is null)
+        {
+            auto rows = login.query!"SELECT name FROM realmlist WHERE id = ?"(config.realmId);
+            foreach (row; rows) context.realmDisplayName = row.get!string(0).idup;
+            if (!context.realmDisplayName.length) throw new Exception("Missing realmlist row for battlegroup realm");
+        }
+        context.writer = writer;
+        context.configPath = configPath;
+    }
+
+    /// Every node serves clients (docs/CLUSTER.md); only a standalone server or a cluster's coordinator speaks
+    /// for the realm: its row in the realm list.
+    void register()
+    {
+        speaksForRealm = !config.cluster.enabled || config.cluster.isCoordinator; // the standby may take it over
+        context.keepsHonorWeek = speaksForRealm; // the honor week is reckoned once, by the realm's speaker
+        config.cluster.enabled ? context.database.markOfflineOf(writeStream, config.realmId) // (others' may have players on)
+            : context.database.markAllOffline(config.realmId); // nobody is online after a restart
+        if (config.cluster.enabled && config.cluster.clientAddress.length == 0)
+            config.cluster.clientAddress = "127.0.0.1:" ~ to!string(config.port);
+        info!"next ids: character %s, item %s, mail %s"(context.next.character, context.next.item, context.next.mail);
+        realm = new RealmRegistration(login, config.realmId);
+        if (speaksForRealm)
+            realm.markOnline(config.allowedBuilds, config.gameType, config.realmZone);
+        lastSteering = lastPopulation = lastUptime = lastMetrics = MonoTime.currTime;
+        uptimeInterval = config.uptimeUpdateMinutes.minutes;
+        metricsInterval = config.metricsIntervalSeconds.seconds;
+        tracksBattlegroup = config.battlegroupStandbyNode && config.cluster.voter(config.cluster.nodeId) !is null;
+    }
+
+    /// Undoes what the phases set up, last first: the realm's row, the writer (what the last sessions saved is
+    /// written before the connections close), then the connections.
+    void close()
+    {
+        if (realm !is null && ownsRealm())
+            realm.markOffline();
+        if (writerStarted)
+        {
+            writer.stop();
+            const s = writer.statistics;
+            info!"writes: %s queued, %s written, %s replaced by newer ones, %s refused (lease), %s failed, %s retried"(
+                s.queued, s.written, s.replaced, s.refused, s.failed, s.retried);
+        }
+        foreach (connection; [writerWorld, writerCharacters, writerLogin, world, characters, login])
+            if (connection !is null)
+                connection.close();
+    }
+
     bool ownsRealm()
     {
         return speaksForRealm && (cluster is null || cluster.isCoordinator)
             && (sharedLease is null || !sharedLease.fenced);
     }
-    context.keepsHonorWeek = speaksForRealm; // the honor week is reckoned once, by the realm's speaker
-    config.cluster.enabled ? context.database.markOfflineOf(writeStream, config.realmId) // (others' may have players on)
-        : context.database.markAllOffline(config.realmId); // nobody is online after a restart
-    if (config.cluster.enabled && config.cluster.clientAddress.length == 0)
-        config.cluster.clientAddress = "127.0.0.1:" ~ to!string(config.port);
-    info!"next ids: character %s, item %s, mail %s"(context.next.character, context.next.item, context.next.mail);
-    auto realm = new RealmRegistration(login, config.realmId);
-    if (speaksForRealm)
-        realm.markOnline(config.allowedBuilds, config.gameType, config.realmZone);
-    scope (exit)
-        if (ownsRealm())
-            realm.markOffline();
-    string realmAddress;     // where the realm list sends clients now (a cluster's coordinator chooses)
-    auto lastSteering = MonoTime.currTime;
 
-    auto lastPopulation = MonoTime.currTime;
-    auto lastUptime = MonoTime.currTime;
-    const uptimeInterval = config.uptimeUpdateMinutes.minutes;
-
-    ServerMetrics metrics;
-    auto lastMetrics = MonoTime.currTime;
-    const metricsInterval = config.metricsIntervalSeconds.seconds;
-    double tickAverageUs = 0; // a moving average, for the cluster's load reports
-
-    TcpServer server;
-    ClusterBridge bridge;
-    bool leaseHeld;
-    Duration silentWhileLeased; // how long the database had taken none of the writes at the last tick the lease held
     MonoTime clusterClock()
     {
         return realmClusterClock(config.cluster.quorum);
     }
-    MonoTime nextBattlegroupPoll;
-    ubyte battlegroupSlot;
-    const tracksBattlegroup = config.battlegroupStandbyNode && config.cluster.voter(config.cluster.nodeId) !is null;
+
     void loseWorldLease()
     {
         writer.leaseLapsed(writer.now);
@@ -377,9 +442,40 @@ private int run(WorldConfig config, string configPath, Battlegroup pool = null, 
         }
         leaseHeld = false;
     }
-    if (config.cluster.enabled)
+
+    /// A cluster node (docs/CLUSTER.md): the node, the bridge its world talks to the others through, the cluster
+    /// services, the write fence and what changes when its role does.
+    void joinCluster()
+    {
         context.services.stopAll(); // in a cluster, only those whose regions it is granted (docs/SERVICES.md)
-    if (config.cluster.enabled)
+        startNode();
+        bridgeWorld();
+        // A node whose lease lapsed writes nothing: by the time its accounts and regions go elsewhere it has
+        // certainly stopped, and writes after that could overwrite theirs.
+        context.database = new FencedDatabase(context.database, () => cluster.regions.leaseHolds(clusterClock())
+            && (sharedLease is null || !sharedLease.engaged || sharedLease.holds()));
+        placeServices();
+        fenceWrites();
+        // One login per account across the cluster, and members' ids from the coordinator's blocks.
+        cluster.sessions = context.sessions;
+        context.cluster.claimSession = (uint account, ulong serial, bool held) => cluster.claimSession(account, serial, held);
+        context.cluster.releaseSession = (uint account, ulong serial) => cluster.releaseSession(account, serial);
+        if (!cluster.isCoordinator)
+        {
+            context.idPool = cluster.pool;
+            // Groups are the coordinator's: this node mirrors them.
+            context.groups.clear();
+        }
+        else
+            context.groupService.startCoordinator(takeOver: false);
+        followRole();
+        info!"cluster: node %s, incarnation %s, %s; clients at %s"(cluster.id, cluster.incarnation,
+            cluster.isCoordinator ? "coordinator" : "member of " ~ config.cluster.coordinator,
+            config.cluster.clientAddress);
+    }
+
+    /// The cluster node, its writes' marks, the battlegroup's maps and what the world asks it of regions.
+    void startNode()
     {
         const linkIdle = (2 * config.cluster.failureTimeoutMs).msecs; // the links time out first, on heartbeats
         CoordinatorSetup setup;
@@ -429,7 +525,11 @@ private int run(WorldConfig config, string configPath, Battlegroup pool = null, 
         cluster.onCreatureRelease = &context.loans.releaseCreatureLoan;
         context.cluster.sendCreatureLoan = &cluster.creatureLoan;
         context.cluster.creatureLease = &cluster.regions.creatureRegion;
-        // Replicas go both ways between nodes.
+    }
+
+    /// Replicas, players and the world's calls to other nodes go over the bridge, both ways.
+    void bridgeWorld()
+    {
         bridge = new ClusterBridge(cluster, context, config.cluster.leaseMs);
         cluster.replication = bridge;
         context.replicator = bridge;
@@ -487,45 +587,49 @@ private int run(WorldConfig config, string configPath, Battlegroup pool = null, 
                     return ushort(0);
             return owner;
         };
-        // A node whose lease lapsed writes nothing: by the time its accounts and regions go elsewhere it has
-        // certainly stopped, and writes after that could overwrite theirs.
-        context.database = new FencedDatabase(context.database, () => cluster.regions.leaseHolds(clusterClock())
-            && (sharedLease is null || !sharedLease.engaged || sharedLease.holds()));
-        // Cluster services (docs/SERVICES.md): where each runs is in the region table; calls go over the links.
-        {
-            import dmangos.cluster.protocol : ServiceCall, ServiceNews, ServiceReply;
-            import dmangos.cluster.services : serviceMap, ServiceKind;
+    }
 
-            context.services.self = cluster.id;
-            context.services.peerIncarnation = (ushort peer) {
-                if (peer == cluster.id)
-                    return cluster.incarnation;
-                if (auto link = cluster.linkTo(peer))
-                    return link.peer.incarnation;
-                return 0UL;
-            };
-            context.services.placement = (ServiceKind kind) => kind == ServiceKind.lootTurns
-                ? cluster.coordinatorNode : cluster.regions.ownerAt(serviceMap(kind), 0);
-            if (cluster.isCoordinator)
-                context.services.start(ServiceKind.lootTurns);
-            context.services.sendCall = (ushort node, const ref ServiceCall c) => cluster.sendTo(node, c);
-            context.services.sendReply = (ushort node, const ref ServiceReply r) => cluster.sendTo(node, r);
-            cluster.onServiceCall = (ushort peer, const ref ServiceCall c) { context.services.receiveCall(peer, c); };
-            cluster.onServiceReply = (ushort peer, const ref ServiceReply r) { context.services.receiveReply(peer, r); };
-            context.services.sendNews = (const ref ServiceNews n) { cluster.broadcast(n); };
-            cluster.onServiceNews = (ushort peer, const ref ServiceNews n) {
-                // Weather from a revoked host can still be in flight during reassignment.
-                if (n.kind != ServiceKind.weather || context.services.placement(ServiceKind.weather) == peer)
-                    context.services.receiveNews(peer, n);
-            };
-            context.invasionHere.askInvasion();
-            context.warEffortHere.askWarEffort(); // how it stands, once its service is placed (and every change after)
-            context.worldPvp.ask(); // the same for world PvP
-        }
-        // And a queued write is dropped if the writer reaches it after the lease lapsed (step 6).
-        // The writer's clock is monotonic like the cluster's, so a step of the wall clock moves neither end.
-        // Outside quorum mode the cluster's stops while the host is suspended and the writer's (`bootClock`)
-        // does not: the fence then ends sooner, never later.
+    /// Cluster services (docs/SERVICES.md): where each runs is in the region table; calls go over the links.
+    void placeServices()
+    {
+        import dmangos.cluster.protocol : ServiceCall, ServiceNews, ServiceReply;
+        import dmangos.cluster.services : serviceMap, ServiceKind;
+
+        context.services.self = cluster.id;
+        context.services.peerIncarnation = (ushort peer) {
+            if (peer == cluster.id)
+                return cluster.incarnation;
+            if (auto link = cluster.linkTo(peer))
+                return link.peer.incarnation;
+            return 0UL;
+        };
+        context.services.placement = (ServiceKind kind) => kind == ServiceKind.lootTurns
+            ? cluster.coordinatorNode : cluster.regions.ownerAt(serviceMap(kind), 0);
+        if (cluster.isCoordinator)
+            context.services.start(ServiceKind.lootTurns);
+        context.services.sendCall = (ushort node, const ref ServiceCall c) => cluster.sendTo(node, c);
+        context.services.sendReply = (ushort node, const ref ServiceReply r) => cluster.sendTo(node, r);
+        cluster.onServiceCall = (ushort peer, const ref ServiceCall c) { context.services.receiveCall(peer, c); };
+        cluster.onServiceReply = (ushort peer, const ref ServiceReply r) { context.services.receiveReply(peer, r); };
+        context.services.sendNews = (const ref ServiceNews n) { cluster.broadcast(n); };
+        cluster.onServiceNews = (ushort peer, const ref ServiceNews n) {
+            // Weather from a revoked host can still be in flight during reassignment.
+            if (n.kind != ServiceKind.weather || context.services.placement(ServiceKind.weather) == peer)
+                context.services.receiveNews(peer, n);
+        };
+        context.invasionHere.askInvasion();
+        context.warEffortHere.askWarEffort(); // how it stands, once its service is placed (and every change after)
+        context.worldPvp.ask(); // the same for world PvP
+    }
+
+    /**
+     * A queued write is dropped if the writer reaches it after the lease lapsed (step 6).
+     * The writer's clock is monotonic like the cluster's, so a step of the wall clock moves neither end.
+     * Outside quorum mode the cluster's stops while the host is suspended and the writer's (`bootClock`)
+     * does not: the fence then ends sooner, never later.
+     */
+    void fenceWrites()
+    {
         behind.writableUntil = () {
             import std.algorithm.comparison : min;
 
@@ -537,18 +641,11 @@ private int run(WorldConfig config, string configPath, Battlegroup pool = null, 
                 return long.max;
             return writer.now + (ends > at ? (ends - at).total!"hnsecs" : -1);
         };
-        // One login per account across the cluster, and members' ids from the coordinator's blocks.
-        cluster.sessions = context.sessions;
-        context.cluster.claimSession = (uint account, ulong serial, bool held) => cluster.claimSession(account, serial, held);
-        context.cluster.releaseSession = (uint account, ulong serial) => cluster.releaseSession(account, serial);
-        if (!cluster.isCoordinator)
-        {
-            context.idPool = cluster.pool;
-            // Groups are the coordinator's: this node mirrors them.
-            context.groups.clear();
-        }
-        else
-            context.groupService.startCoordinator(takeOver: false);
+    }
+
+    /// What changes as the node becomes the coordinator, stops being it, sees a new term or is fenced out.
+    void followRole()
+    {
         // Phase 7: the standby, become the coordinator, takes up the coordinator's part of the world server.
         cluster.onPromoted = () {
             import dmangos.cluster.services : ServiceKind;
@@ -596,113 +693,44 @@ private int run(WorldConfig config, string configPath, Battlegroup pool = null, 
             bridge.forgetDepartures();
             bridge.forgetHeldArrivals();
         };
-        info!"cluster: node %s, incarnation %s, %s; clients at %s"(cluster.id, cluster.incarnation,
-            cluster.isCoordinator ? "coordinator" : "member of " ~ config.cluster.coordinator,
-            config.cluster.clientAddress);
     }
 
-    installShutdownHandlers();
-    MonoTime lastLoadReport;
-    Duration lastBusy;
-    server = new TcpServer(
-        ServerOptions(config.bindAddress, config.port, config.idleTimeoutSeconds.seconds,
-            config.maxConnections, config.updateIntervalMs.msecs),
-        (string address) => cast(NetSession) new WorldSession(context, address),
-        (MonoTime now) {
-            if (bridge !is null)
-                bridge.fenceGatewaySimulations();
-            if (context.update(now))
-                requestShutdown();
-            if (cluster !is null)
-            {
-                if (tracksBattlegroup && now >= nextBattlegroupPoll)
-                {
-                    nextBattlegroupPoll = now + 1.seconds;
-                    try
-                    {
-                        const slot = BattlegroupHostLease.currentSlot(login, config.battlegroup);
-                        if (slot != battlegroupSlot)
-                        {
-                            battlegroupSlot = slot;
-                            cluster.pinMaps(battlegroupMaps, config.battlegroupNodeAt(slot));
-                        }
-                    }
-                    catch (DatabaseException e)
-                        warning!"battlegroup %s: cannot read shared placement: %s"(config.battlegroup, e.msg);
-                }
-                bridge.tick();
-                cluster.tick();
-                // Queued writes from an expired lease cannot follow a new grant.
-                const holds = cluster.regions.leaseHolds(clusterClock());
-                if (leaseHeld && !holds)
-                    loseWorldLease();
-                else if (holds)
-                {
-                    writer.renewLease(behind.writableUntil()); // a write waiting for the database stays writable
-                    silentWhileLeased = writer.databaseSilentFor;
-                }
-                leaseHeld = holds;
-            }
-            const took = MonoTime.currTime - now;
-            metrics.recordTick(took);
-            tickAverageUs = tickAverageUs * 0.95 + took.total!"usecs" * 0.05;
-            if (metricsInterval > Duration.zero && now - lastMetrics >= metricsInterval)
-            {
-                lastMetrics = now;
-                const writes = writer.statistics;
-                info!"%s; world: %s players, %s objects, %s ticking; writes: %s waiting, %s written, %s replaced, %s failed, %s retried%s"(
-                    metrics.report(&server.busy), context.sessions.sessionCount, context.objectCount, context.tickingCount,
-                    writes.waiting, writes.written, writes.replaced, writes.failed, writes.retried,
-                    writes.stalled ? " (the database is unavailable)" : "");
-                if (cluster !is null)
-                {
-                    foreach (line; cluster.describe())
-                        info!"%s"(line);
-                    info!"%s"(context.services.describe());
-                }
-            }
-            // What this node's regions cost it, for the coordinator's balancing.
-            if (cluster !is null && now - lastLoadReport >= 10.seconds)
-            {
-                const busyNow = server.busyTotal;
-                if (lastLoadReport != MonoTime.init)
-                    cluster.reportLoads(bridge.regionLoads(busyNow - lastBusy, now - lastLoadReport));
-                lastBusy = busyNow;
-                lastLoadReport = now;
-            }
-            // The coordinator sends new clients to the node with the fewest players.
-            if (cluster !is null && cluster.isCoordinator && now - lastSteering >= 10.seconds)
-            {
-                lastSteering = now;
-                const target = cluster.leastBusyClientAddress();
-                if (target.length && target != realmAddress)
-                {
-                    import dmangos.cluster.config : splitAddress;
-
-                    string host;
-                    ushort port;
-                    splitAddress(target, host, port);
-                    realm.setAddress(host, port);
-                    realmAddress = target;
-                }
-            }
-            // Timed before the call: while the login database is unavailable, tried again at the interval,
-            // not at every tick.
-            if (ownsRealm() && now - lastPopulation >= 1.minutes)
-            {
-                lastPopulation = now;
-                realm.updatePopulation(context.sessions.sessionCount, config.playerLimit);
-            }
-            if (ownsRealm() && now - lastUptime >= uptimeInterval)
-            {
-                lastUptime = now;
-                realm.updateUptime(cast(uint) context.sessions.peakSessions);
-            }
-        });
-    if (cluster !is null && !cluster.isCoordinator)
+    /// Serves clients (and the cluster's links) until the server stops; the exit code.
+    int serve(void delegate() cooperate)
     {
-        // A clean stop drains first: the regions go to the others with their objects, and the players
-        // visiting from other nodes move on; then the node stops (at most `drainLimit` later).
+        installShutdownHandlers();
+        server = new TcpServer(
+            ServerOptions(config.bindAddress, config.port, config.idleTimeoutSeconds.seconds,
+                config.maxConnections, config.updateIntervalMs.msecs),
+            (string address) => cast(NetSession) new WorldSession(context, address), &tick);
+        if (cluster !is null && !cluster.isCoordinator)
+            drainBeforeStopping();
+        if (cluster !is null)
+            server.addListener(config.cluster.listenAddress, config.cluster.listenPort,
+                (string address) => cluster.accept(address), (2 * config.cluster.failureTimeoutMs).msecs);
+        server.run(cooperate, sharedLease is null ? null : &canServeInput,
+            cluster is null ? null : () => context.battlegrounds.flushCheckpoints());
+        if (sharedLease !is null && sharedLease.fenced)
+            return restartExitCode;
+        if (ownsRealm())
+            realm.updateUptime(cast(uint) context.sessions.peakSessions);
+        return context.restartRequested ? restartExitCode : 0;
+    }
+
+    bool canServeInput()
+    {
+        sharedLease.tick();
+        if (!sharedLease.fenced)
+            return true;
+        writer.leaseLapsed(writer.now);
+        warning!"battlegroup %s: shared lease lost, stopping both host and queue simulation"(config.battlegroup);
+        return false;
+    }
+
+    /// A clean stop drains first: the regions go to the others with their objects, and the players
+    /// visiting from other nodes move on; then the node stops (at most `drainLimit` later).
+    void drainBeforeStopping()
+    {
         enum drainLimit = 20.seconds;
         MonoTime drainStarted;
         server.mayStop = () {
@@ -732,26 +760,110 @@ private int run(WorldConfig config, string configPath, Battlegroup pool = null, 
             return false;
         };
     }
-    if (cluster !is null)
-        server.addListener(config.cluster.listenAddress, config.cluster.listenPort,
-            (string address) => cluster.accept(address), (2 * config.cluster.failureTimeoutMs).msecs);
-    bool canServeInput()
+
+    /// The server's tick: the world, then the cluster and its lease, then the realm's bookkeeping.
+    void tick(MonoTime now)
     {
-        sharedLease.tick();
-        if (!sharedLease.fenced)
-            return true;
-        writer.leaseLapsed(writer.now);
-        warning!"battlegroup %s: shared lease lost, stopping both host and queue simulation"(config.battlegroup);
-        return false;
+        if (bridge !is null)
+            bridge.fenceGatewaySimulations();
+        if (context.update(now))
+            requestShutdown();
+        if (cluster !is null)
+            tickCluster(now);
+        const took = MonoTime.currTime - now;
+        metrics.recordTick(took);
+        tickAverageUs = tickAverageUs * 0.95 + took.total!"usecs" * 0.05;
+        if (metricsInterval > Duration.zero && now - lastMetrics >= metricsInterval)
+            reportMetrics(now);
+        // What this node's regions cost it, for the coordinator's balancing.
+        if (cluster !is null && now - lastLoadReport >= 10.seconds)
+        {
+            const busyNow = server.busyTotal;
+            if (lastLoadReport != MonoTime.init)
+                cluster.reportLoads(bridge.regionLoads(busyNow - lastBusy, now - lastLoadReport));
+            lastBusy = busyNow;
+            lastLoadReport = now;
+        }
+        // The coordinator sends new clients to the node with the fewest players.
+        if (cluster !is null && cluster.isCoordinator && now - lastSteering >= 10.seconds)
+            steerClients(now);
+        // Timed before the call: while the login database is unavailable, tried again at the interval,
+        // not at every tick.
+        if (ownsRealm() && now - lastPopulation >= 1.minutes)
+        {
+            lastPopulation = now;
+            realm.updatePopulation(context.sessions.sessionCount, config.playerLimit);
+        }
+        if (ownsRealm() && now - lastUptime >= uptimeInterval)
+        {
+            lastUptime = now;
+            realm.updateUptime(cast(uint) context.sessions.peakSessions);
+        }
     }
 
-    server.run(cooperate, sharedLease is null ? null : &canServeInput,
-        cluster is null ? null : () => context.battlegrounds.flushCheckpoints());
-    if (sharedLease !is null && sharedLease.fenced)
-        return restartExitCode;
-    if (ownsRealm())
-        realm.updateUptime(cast(uint) context.sessions.peakSessions);
-    return context.restartRequested ? restartExitCode : 0;
+    /// The cluster's part of a tick: the battlegroup's placement, the bridge and node, and the lease.
+    void tickCluster(MonoTime now)
+    {
+        if (tracksBattlegroup && now >= nextBattlegroupPoll)
+        {
+            nextBattlegroupPoll = now + 1.seconds;
+            try
+            {
+                const slot = BattlegroupHostLease.currentSlot(login, config.battlegroup);
+                if (slot != battlegroupSlot)
+                {
+                    battlegroupSlot = slot;
+                    cluster.pinMaps(battlegroupMaps, config.battlegroupNodeAt(slot));
+                }
+            }
+            catch (DatabaseException e)
+                warning!"battlegroup %s: cannot read shared placement: %s"(config.battlegroup, e.msg);
+        }
+        bridge.tick();
+        cluster.tick();
+        // Queued writes from an expired lease cannot follow a new grant.
+        const holds = cluster.regions.leaseHolds(clusterClock());
+        if (leaseHeld && !holds)
+            loseWorldLease();
+        else if (holds)
+        {
+            writer.renewLease(behind.writableUntil()); // a write waiting for the database stays writable
+            silentWhileLeased = writer.databaseSilentFor;
+        }
+        leaseHeld = holds;
+    }
+
+    void reportMetrics(MonoTime now)
+    {
+        lastMetrics = now;
+        const writes = writer.statistics;
+        info!"%s; world: %s players, %s objects, %s ticking; writes: %s waiting, %s written, %s replaced, %s failed, %s retried%s"(
+            metrics.report(&server.busy), context.sessions.sessionCount, context.objectCount, context.tickingCount,
+            writes.waiting, writes.written, writes.replaced, writes.failed, writes.retried,
+            writes.stalled ? " (the database is unavailable)" : "");
+        if (cluster !is null)
+        {
+            foreach (line; cluster.describe())
+                info!"%s"(line);
+            info!"%s"(context.services.describe());
+        }
+    }
+
+    void steerClients(MonoTime now)
+    {
+        import dmangos.cluster.config : splitAddress;
+
+        lastSteering = now;
+        const target = cluster.leastBusyClientAddress();
+        if (target.length && target != realmAddress)
+        {
+            string host;
+            ushort port;
+            splitAddress(target, host, port);
+            realm.setAddress(host, port);
+            realmAddress = target;
+        }
+    }
 }
 
 /**

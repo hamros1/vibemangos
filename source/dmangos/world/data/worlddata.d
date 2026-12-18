@@ -17,6 +17,7 @@ import dmangos.world.creatures.pet : PetData;
 import dmangos.world.creatures.dbscripts : DbScriptData;
 import dmangos.world.data.creaturerules : CreatureRules;
 import dmangos.world.data.largerspells : loadLargerSpells;
+public import dmangos.world.data.spawnchoice : PoolChooser, PoolMember, SpawnGroupCondition, SpawnGroups; // (once here)
 import dmangos.world.data.spawnphases : loadSpawnPhaseMasks;
 import dmangos.world.data.worldstateexpression : WorldStateExpressions;
 import dmangos.world.character.reputation : Spillover;
@@ -1212,9 +1213,34 @@ final class WorldData
         foreach (row; world.queryAs!(CreatureTemplate, creatureTemplateQuery)())
             creatureTemplates[row.entry] = client.withUnseenModel(row);
         loadGameObjectTemplates(world);
-        import dmangos.world.instances.alteracair : completeBeaconTemplates, placePrisoner;
+        import dmangos.world.instances.alteracair : completeBeaconTemplates;
         completeBeaconTemplates(gameObjectTemplates);
         quests = QuestData.load(world, questXpTable);
+        loadReputationRules(world);
+        loadLootTables(world);
+        loadZoneRules(world);
+        loadBattlegroundRules(world);
+        loadScriptNames(world);
+        loadScriptPaths(world);
+        loadInstanceRules(world, client);
+        loadCreatureAddons(world);
+        loadCreatureClassStats(world);
+        loadGameEventSpawns(world);
+        auto rng = Random(spawnSeed ? cast(uint)(spawnSeed ^ spawnSeed >> 32) : unpredictableSeed);
+        choosePools(world, rng);
+        auto groups = chooseSpawnGroups(world, rng);
+        loadEncounterConditions(world);
+        loadWorldStateExpressions(world);
+        size_t skipped = loadCreatureSpawns(world, client, groups, rng);
+        skipped += loadGameObjectSpawns(world, client, groups, rng);
+        info!"loaded %s creature and %s game object templates; %s creatures and %s game objects spawn (%s skipped)"(
+            creatureTemplates.length, gameObjectTemplates.length, creatureSpawns.length, gameObjectSpawns.length,
+            skipped);
+    }
+
+    /// Reputation from kills, its spillover to other factions, and the factions' reward rates.
+    private void loadReputationRules(MySqlConnection world)
+    {
         foreach (row; world.query!("SELECT creature_def_id, faction_1, faction_2, max_standing_1, "
             ~ "is_team_award_1, value_1, max_standing_2, is_team_award_2, value_2, team_dependent "
             ~ "FROM creature_kill_reputation")())
@@ -1235,12 +1261,24 @@ final class WorldData
         }
         foreach (row; world.query!"SELECT faction, quest_rate, creature_rate, spell_rate FROM reputation_reward_rate"())
             reputationRates[row.get!uint(0)] = [row.get!float(1), row.get!float(2), row.get!float(3)];
-        loadLootTables(world);
+    }
+
+    /// Fishing skill by zone, graveyards and safe locations.
+    private void loadZoneRules(MySqlConnection world)
+    {
         foreach (row; world.query!"SELECT zone_id, required_skill FROM fishing_zone_skill"())
             fishingBaseSkill[row.get!uint(0)] = row.get!int(1);
         foreach (row; world.query!"SELECT safe_location_id, ghost_location, link_kind, faction FROM graveyard_zone"())
             graveyards[graveyardLinkKey(row.get!uint(1), row.get!uint(2))] ~= GraveyardLink(row.get!uint(0),
                 row.get!uint(3));
+        foreach (row; world.query!"SELECT id, map, x, y, z, orientation FROM safe_location"())
+            safeLocations[row.get!uint(0)] = SafeLocation(row.get!uint(1), row.get!float(2), row.get!float(3),
+                row.get!float(4), row.get!float(5));
+    }
+
+    /// Battleground templates, battlemasters and the spawns' battleground events.
+    private void loadBattlegroundRules(MySqlConnection world)
+    {
         foreach (row; world.query!("SELECT id, min_players_per_team, max_players_per_team, min_level, max_level, alliance_start_location, "
                 ~ "horde_start_location, start_max_distance, player_skin_reference_loot_id FROM battleground")())
         {
@@ -1261,9 +1299,11 @@ final class WorldData
         foreach (row; world.query!"SELECT gameobject_spawn_id, event_1, event_2 FROM gameobject_spawn_battleground"())
             if (row.get!uint(1) != 255)
                 gameObjectBattleEvents[row.get!uint(0)] = [cast(ubyte) row.get!uint(1), cast(ubyte) row.get!uint(2)];
-        foreach (row; world.query!"SELECT id, map, x, y, z, orientation FROM safe_location"())
-            safeLocations[row.get!uint(0)] = SafeLocation(row.get!uint(1), row.get!float(2), row.get!float(3),
-                row.get!float(4), row.get!float(5));
+    }
+
+    /// Server strings and the script names of creatures, maps, objects, spells, triggers, events and items.
+    private void loadScriptNames(MySqlConnection world)
+    {
         foreach (row; world.query!"SELECT id, text FROM server_string"())
             serverStrings[row.get!uint(0)] = row.get!string(1);
         foreach (row; world.query!"SELECT id, script_name FROM creature_def WHERE script_name <> ''"())
@@ -1282,6 +1322,11 @@ final class WorldData
             itemScriptNames[row.get!uint(0)] = row.get!string(1);
         foreach (row; world.query!"SELECT map, script_name FROM world_template WHERE script_name <> ''"())
             worldScriptNames[row.get!uint(0)] = row.get!string(1);
+    }
+
+    /// Escort paths and script texts.
+    private void loadScriptPaths(MySqlConnection world)
+    {
         foreach (row; world.query!("SELECT creature_def_id, x, y, z, orientation, wait_ms, script_id "
                 ~ "FROM script_waypoint WHERE path_id = 0 ORDER BY creature_def_id, point")())
             escortPaths[row.get!uint(0)] ~= Waypoint(Location(row.get!float(1), row.get!float(2), row.get!float(3),
@@ -1307,6 +1352,11 @@ final class WorldData
             if (row.get!uint(5))
                 scriptTextSounds[row.get!int(0)] = row.get!uint(5);
         }
+    }
+
+    /// Instances' ghost entrances, reset days, player limits and mounts.
+    private void loadInstanceRules(MySqlConnection world, const ClientData client)
+    {
         foreach (row; world.query!("SELECT map, " ~ (isTbc ? "-1, 0, 0" : "ghost_entrance_map, ghost_entrance_x, ghost_entrance_y")
             ~ ", max_players, reset_delay, mount_allowed FROM instance_template")()) // (2.4.3's: from Map.dbc, below)
         {
@@ -1321,6 +1371,11 @@ final class WorldData
             if (row.get!uint(4))
                 instanceMaxPlayers[row.get!uint(0)] = row.get!uint(4);
         }
+    }
+
+    /// Creatures' equipment and addons, by spawn and by template.
+    private void loadCreatureAddons(MySqlConnection world)
+    {
         foreach (row; world.query!"SELECT id, item_1, item_2, item_3 FROM creature_equipment"())
             creatureEquipment[row.get!uint(0)] = [row.get!uint(1), row.get!uint(2), row.get!uint(3)];
         foreach (row; world.query!("SELECT creature_spawn_id, mount, stand_state, sheath_state, emote, IFNULL(auras, '') "
@@ -1331,9 +1386,11 @@ final class WorldData
             ~ "FROM creature_def_addon")())
             creatureTemplateAddons[row.get!uint(0)] = CreatureAddon(row.get!uint(1), row.get!uint(2), row.get!uint(3),
                 row.get!uint(4), parseAddonAuras(row.get!string(5)));
-        loadCreatureClassStats(world);
+    }
 
-        // The game events' spawns (`dmangos.world.events.gameevents`): in the world or not as their events are.
+    /// The game events' spawns (`dmangos.world.events.gameevents`): in the world or not as their events are.
+    private void loadGameEventSpawns(MySqlConnection world)
+    {
         foreach (row; world.query!"SELECT creature_spawn_id, game_event_id FROM game_event_creature"())
             creatureGameEvents[row.get!uint(0)] = cast(short) row.get!int(1);
         foreach (row; world.query!"SELECT gameobject_spawn_id, game_event_id FROM game_event_gameobject"())
@@ -1342,7 +1399,11 @@ final class WorldData
             ~ "FROM game_event_creature_data")())
             eventCreatures[row.get!uint(0)] ~= EventCreature(cast(ushort) row.get!int(5), row.get!uint(1),
                 row.get!uint(2), row.get!uint(3), row.get!uint(4));
-        // Which spawns are out: the pool members not chosen this time.
+    }
+
+    /// Which spawns are out: the pool members not chosen this time.
+    private void choosePools(MySqlConnection world, ref Random rng)
+    {
         auto pools = new PoolChooser;
         foreach (row; world.query!"SELECT id, max_active FROM pool"())
             pools.limits[row.get!uint(0)] = row.get!uint(1);
@@ -1357,11 +1418,13 @@ final class WorldData
             pools.add(row.get!uint(1), PoolMember(PoolMember.Kind.creature, row.get!uint(0), row.get!float(2)));
         foreach (row; world.query!"SELECT gameobject_spawn_id, pool_id, chance_percent FROM pool_gameobject"())
             pools.add(row.get!uint(1), PoolMember(PoolMember.Kind.gameObject, row.get!uint(0), row.get!float(2)));
-        auto rng = Random(spawnSeed ? cast(uint)(spawnSeed ^ spawnSeed >> 32) : unpredictableSeed);
         pools.choose(rng);
         this.pools = pools; // every member is loaded; those not chosen wait for a roll (`PoolChooser.reroll`)
+    }
 
-        // Spawn groups select at most MaxCount placements. Map-local conditions gate the selection in play.
+    /// Spawn groups select at most MaxCount placements. Map-local conditions gate the selection in play.
+    private SpawnGroups chooseSpawnGroups(MySqlConnection world, ref Random rng)
+    {
         auto groups = new SpawnGroups;
         foreach (row; world.query!"SELECT id, type, max_count, world_state, world_state_expression FROM spawn_group"())
             groups.add(row.get!uint(0), row.get!uint(1), row.get!int(2), row.get!uint(4), row.get!uint(3));
@@ -1375,14 +1438,19 @@ final class WorldData
         foreach (row; world.query!"SELECT spawn_group_id, def_id, chance, min_count, max_count FROM spawn_group_entry"())
             groups.addEntry(row.get!uint(0), row.get!uint(1), row.get!uint(2), row.get!uint(3), row.get!uint(4));
         groups.choose(rng);
-        loadEncounterConditions(world);
-        loadWorldStateExpressions(world);
+        return groups;
+    }
 
-        // Spawns without an entry take one of `creature_spawn_entry`'s, or their group's.
+    /// The creature spawns the groups keep; spawns without an entry take one of `creature_spawn_entry`'s, or
+    /// their group's. The number skipped (an unknown entry or a place off the map).
+    private size_t loadCreatureSpawns(MySqlConnection world, const ClientData client, SpawnGroups groups, ref Random rng)
+    {
+        import dmangos.world.instances.alteracair : placePrisoner;
+
+        size_t skipped;
         uint[][uint] spawnEntries;
         foreach (row; world.query!"SELECT creature_spawn_id, creature_def_id FROM creature_spawn_entry"())
             spawnEntries[row.get!uint(0)] ~= row.get!uint(1);
-        size_t skipped;
         foreach (row; world.queryAs!(CreatureSpawn, creatureSpawnQuery)())
         {
             import std.random : uniform;
@@ -1419,6 +1487,13 @@ final class WorldData
             creatureCells[row.map][cellKeyAt(row.x, row.y)] ~= creatureSpawns.length;
             creatureSpawns ~= row;
         }
+        return skipped;
+    }
+
+    /// The game object spawns the groups keep, as `loadCreatureSpawns`; the number skipped.
+    private size_t loadGameObjectSpawns(MySqlConnection world, const ClientData client, SpawnGroups groups, ref Random rng)
+    {
+        size_t skipped;
         uint[][uint] objectSpawnEntries;
         foreach (row; world.query!"SELECT gameobject_spawn_id, gameobject_def_id FROM gameobject_spawn_entry"())
             objectSpawnEntries[row.get!uint(0)] ~= row.get!uint(1);
@@ -1452,9 +1527,7 @@ final class WorldData
             gameObjectCells[s.map][cellKeyAt(s.x, s.y)] ~= gameObjectSpawns.length;
             gameObjectSpawns ~= s;
         }
-        info!"loaded %s creature and %s game object templates; %s creatures and %s game objects spawn (%s skipped)"(
-            creatureTemplates.length, gameObjectTemplates.length, creatureSpawns.length, gameObjectSpawns.length,
-            skipped);
+        return skipped;
     }
 
     private void loadWorldStateExpressions(MySqlConnection world)
@@ -2177,518 +2250,6 @@ unittest
     assert(toLowerName("ThRALL") == "thrall"d);
     assert(wcharToUpper('ä') == 'Ä' && wcharToLower('Ä') == 'ä');
     assert(wcharToUpper('ж') == 'Ж' && wcharToLower('Ё') == 'ё');
-}
-
-/// One member of a pool: a creature, a game object, or another pool.
-struct PoolMember
-{
-    enum Kind { creature, gameObject, pool } ///
-
-    Kind kind;
-    uint id;
-    float chance = 0; /// percent; 0 for "as likely as the others"
-}
-
-/**
- * Pools: at start-up each pool spawns at most its `max_limit` members, chosen at random
- * (those with a chance by their chance, the others evenly), and a pool inside another one only if
- * that one chose it. Spawns that are in no pool always spawn.
- *
- * Then, as on CMaNGOS (`PoolManager::UpdatePool`), whenever a member's respawn time is up the pool rolls
- * again (`reroll`): the member comes back, or another member not up stands in for it, after a respawn
- * time of its own. A rare spawn moves between its places so.
- */
-final class PoolChooser
-{
-    uint[uint] limits;                 /// `pool_template.max_limit`, by pool
-    private PoolMember[][uint] members; // by pool
-    private bool[uint] childPools;
-    private bool[uint][PoolMember.Kind] pooled, chosen;
-    private uint[uint][PoolMember.Kind] poolOf; // the pool each member is in
-
-    /// Adds a member to a pool, giving its first assignment precedence over duplicate rules.
-    void add(uint pool, PoolMember member)
-    {
-        if (inPool(member.kind, member.id))
-            return;
-        members[pool] ~= member;
-        pooled[member.kind][member.id] = true;
-        poolOf[member.kind][member.id] = pool;
-        if (member.kind == PoolMember.Kind.pool)
-            childPools[member.id] = true;
-    }
-
-    /// Whether a spawn is in a pool at all.
-    bool inPool(PoolMember.Kind kind, uint id) const
-    {
-        const byKind = kind in poolOf;
-        return byKind !is null && (id in *byKind) !is null;
-    }
-
-    /// Top-level pools with exactly one slot and only creature placements.
-    package(dmangos.world) uint[][uint] singleCreaturePools() const
-    {
-        import std.algorithm.searching : all;
-
-        uint[][uint] selected;
-        foreach (pool, group; members)
-            if (pool && group.length > 1 && pool !in childPools && limits.get(pool, 1) == 1
-                && group.all!(member => member.kind == PoolMember.Kind.creature))
-                foreach (member; group)
-                    selected[pool] ~= member.id;
-        return selected;
-    }
-
-    /// A single-choice creature pool's durable slot is its only active member, so all placements may roll.
-    package(dmangos.world) uint rollSingleCreature(uint pool, uint id, ref Random rng) const
-    {
-        return roll(pool, PoolMember.Kind.creature, id, rng, true);
-    }
-
-    /// A map copy manages its own selection in single-slot game object pools.
-    package(dmangos.world) uint singleGameObjectPool(uint id) const
-    {
-        import std.algorithm.searching : all;
-
-        const pool = poolOf.get(PoolMember.Kind.gameObject, null).get(id, 0);
-        return pool && pool !in childPools && limits.get(pool, 1) == 1
-            && members.get(pool, null).all!(m => m.kind == PoolMember.Kind.gameObject) ? pool : 0;
-    }
-
-    package(dmangos.world) uint rollSingleGameObject(uint pool, uint id, ref Random rng) const
-    {
-        return roll(pool, PoolMember.Kind.gameObject, id, rng, true);
-    }
-
-    package(dmangos.world) uint[][uint] gameObjectPools() const
-    {
-        import std.algorithm.searching : all;
-
-        uint[][uint] result;
-        foreach (pool, group; members)
-            if (pool && group.all!(member => member.kind == PoolMember.Kind.gameObject))
-                foreach (member; group)
-                    result[pool] ~= member.id;
-        return result;
-    }
-
-    package(dmangos.world) uint rollWorldGameObject(uint pool, uint id, const(uint)[] occupied, ref Random rng) const
-    {
-        import std.algorithm.searching : canFind;
-
-        return roll(pool, PoolMember.Kind.gameObject, id, rng, false, (uint spawn) => occupied.canFind(spawn));
-    }
-
-    /**
-     * Member `id`'s respawn time is up: its pool rolls again (CMaNGOS's `RollOne` with it as the trigger), among
-     * itself and the members of its kind not up. Returns the one that spawns: `id` itself, or another that is up
-     * from now (and `id` not); 0 if `id` is not up in its pool (it stays away) or not in one.
-     */
-    uint reroll(PoolMember.Kind kind, uint id, ref Random rng)
-    {
-        if (!inPool(kind, id) || !spawns(kind, id))
-            return 0;
-        const found = roll(poolOf[kind][id], kind, id, rng);
-        if (found != id)
-        {
-            chosen[kind].remove(id);
-            chosen[kind][found] = true;
-        }
-        return found;
-    }
-
-    private uint roll(uint pool, PoolMember.Kind kind, uint id, ref Random rng, bool singleChoice = false,
-        scope bool delegate(uint) occupied = null) const
-    {
-        import std.random : randomShuffle, uniform01;
-
-        auto candidates = members.get(pool, null).dup;
-        randomShuffle(candidates, rng);
-        bool eligible(const ref PoolMember m)
-        {
-            return m.kind == kind
-                && (singleChoice || m.id == id || !(occupied is null ? spawns(kind, m.id) : occupied(m.id)));
-        }
-        uint found;
-        uint fallback; // the first with a chance, if no roll hits one and none is without
-        const roll = uniform01(rng) * 100;
-        foreach (ref m; candidates)
-            if (m.chance > 0 && eligible(m))
-            {
-                if (!fallback)
-                    fallback = m.id;
-                if (roll < m.chance)
-                {
-                    found = m.id;
-                    break;
-                }
-            }
-        if (!found)
-            foreach (ref m; candidates)
-                if (m.chance == 0 && eligible(m))
-                {
-                    found = m.id;
-                    break;
-                }
-        return found ? found : (fallback ? fallback : id);
-    }
-
-    /// Chooses the members of every top-level pool, and of the pools those choose.
-    void choose(ref Random rng)
-    {
-        foreach (pool, _; members)
-            if (pool !in childPools)
-                choosePool(pool, rng);
-    }
-
-    /// Whether a spawn is in the world: in no pool, or chosen.
-    bool spawns(PoolMember.Kind kind, uint id) const
-    {
-        const inPool = kind in pooled;
-        if (inPool is null || id !in *inPool)
-            return true;
-        const picked = kind in chosen;
-        return picked !is null && (id in *picked) !is null;
-    }
-
-private:
-    void choosePool(uint pool, ref Random rng)
-    {
-        import std.random : randomShuffle, uniform01;
-
-        auto candidates = members.get(pool, null).dup;
-        const limit = limits.get(pool, 1);
-        size_t picked;
-        // Members with a chance get one roll among them; the rest share what remains, evenly.
-        float roll = uniform01(rng) * 100;
-        foreach (ref member; candidates)
-            if (member.chance > 0 && picked < limit)
-            {
-                if (roll < member.chance)
-                {
-                    pick(member, rng);
-                    ++picked;
-                    break;
-                }
-                roll -= member.chance;
-            }
-        randomShuffle(candidates, rng);
-        foreach (ref member; candidates)
-        {
-            if (picked >= limit)
-                break;
-            if (member.chance > 0)
-                continue;
-            pick(member, rng);
-            ++picked;
-        }
-    }
-
-    void pick(const PoolMember member, ref Random rng)
-    {
-        chosen[member.kind][member.id] = true;
-        if (member.kind == PoolMember.Kind.pool)
-            choosePool(member.id, rng);
-    }
-}
-
-/// A placement assigned by GUID keeps its membership when a creature-template pool also includes it.
-unittest
-{
-    auto pools = new PoolChooser;
-    pools.limits[2] = 0;
-    enum creature = PoolMember.Kind.creature;
-    pools.add(1, PoolMember(creature, 30));
-    pools.add(2, PoolMember(creature, 30));
-    pools.add(2, PoolMember(creature, 31));
-    auto rng = Random(7);
-    pools.choose(rng);
-    assert(pools.spawns(creature, 30) && !pools.spawns(creature, 31));
-    assert(pools.reroll(creature, 30, rng) == 30);
-}
-
-unittest
-{
-    auto pools = new PoolChooser;
-    pools.limits[1] = 1;
-    pools.limits[2] = 2;
-    foreach (guid; [10u, 11, 12])
-        pools.add(1, PoolMember(PoolMember.Kind.gameObject, guid));
-    pools.add(3, PoolMember(PoolMember.Kind.pool, 2));
-    pools.limits[3] = 0;
-    foreach (guid; [20u, 21, 22])
-        pools.add(2, PoolMember(PoolMember.Kind.creature, guid));
-    auto rng = Random(7);
-    pools.choose(rng);
-    size_t spawned;
-    foreach (guid; [10u, 11, 12])
-        spawned += pools.spawns(PoolMember.Kind.gameObject, guid);
-    assert(spawned == 1, "one of the three");
-    assert(!pools.spawns(PoolMember.Kind.creature, 20) && !pools.spawns(PoolMember.Kind.creature, 21),
-        "pool 3 may spawn no member, so pool 2 is not chosen");
-    assert(pools.spawns(PoolMember.Kind.creature, 99), "not in a pool");
-
-    // A rare spawn with three places: each time it comes back it may be at another, never at two at once.
-    uint up;
-    foreach (guid; [10u, 11, 12])
-        if (pools.spawns(PoolMember.Kind.gameObject, guid))
-            up = guid;
-    assert(pools.reroll(PoolMember.Kind.gameObject, up == 10 ? 11 : 10, rng) == 0, "one not up stays away");
-    bool[uint] seen;
-    foreach (_; 0 .. 60)
-    {
-        const next = pools.reroll(PoolMember.Kind.gameObject, up, rng);
-        assert(next != 0);
-        seen[next] = true;
-        size_t count;
-        foreach (guid; [10u, 11, 12])
-            count += pools.spawns(PoolMember.Kind.gameObject, guid);
-        assert(count == 1 && pools.spawns(PoolMember.Kind.gameObject, next), "one up, the one rolled");
-        up = next;
-    }
-    assert(seen.length == 3, "in time, at every place");
-    assert(pools.reroll(PoolMember.Kind.creature, 99, rng) == 0, "not in a pool");
-}
-
-struct SpawnGroupCondition
-{
-    uint condition, expression;
-    bool opCast(T : bool)() const { return condition || expression; }
-}
-
-/**
- * Spawn groups (`spawn_group`, `spawn_group_spawn`, `spawn_group_entry`): selected placements,
- * their conditions and entries for placements without their own.
- */
-final class SpawnGroups
-{
-    private static struct Group
-    {
-        uint type;          // 0 creatures, 1 game objects
-        int maxCount;       // 0: every member
-        SpawnGroupCondition gate; // WorldState is a condition entry, not a state variable ID
-        uint[] guids;
-        uint[] entries;
-        uint[] chances;
-        uint[] minCounts, maxCounts; // per entry: at least, at most so many members (0: no limit)
-    }
-
-    private uint[uint] assigned; // spawn guid -> the entry its group gave it (`choose`)
-
-    private Group[uint] groups;
-    private uint[uint][2] groupOf;     // type -> spawn guid -> group
-    private bool[uint][2] active;      // type -> spawn guids that are up
-
-    ///
-    void add(uint id, uint type, int maxCount, uint expression = 0, uint condition = 0)
-    {
-        groups[id] = Group(type, maxCount, SpawnGroupCondition(condition, expression));
-    }
-
-    ///
-    void addSpawn(uint id, uint guid)
-    {
-        if (auto group = id in groups)
-            if (group.type < 2)
-            {
-                group.guids ~= guid;
-                groupOf[group.type][guid] = id;
-            }
-    }
-
-    ///
-    void addEntry(uint id, uint entry, uint chance, uint minCount = 0, uint maxCount = 0)
-    {
-        if (auto group = id in groups)
-        {
-            group.entries ~= entry;
-            group.chances ~= chance;
-            group.minCounts ~= minCount;
-            group.maxCounts ~= maxCount;
-        }
-    }
-
-    /// Chooses which members of each group are up.
-    void choose(ref Random rng)
-    {
-        import std.random : randomShuffle;
-
-        foreach (id, ref group; groups)
-        {
-            if (group.type >= 2)
-                continue;
-            auto members = group.guids.dup;
-            // Each worker selects the same placements for a gate that can open in several regions.
-            if (group.gate)
-            {
-                import std.algorithm.sorting : sort;
-                members.sort();
-                auto seeded = Random(id);
-                randomShuffle(members, seeded);
-                assignEntries(group, selected(group, members), seeded);
-            }
-            else
-            {
-                randomShuffle(members, rng);
-                assignEntries(group, selected(group, members), rng);
-            }
-            foreach (guid; selected(group, members))
-                active[group.type][guid] = true;
-        }
-    }
-
-    private static uint[] selected(const ref Group group, uint[] members)
-    {
-        return group.maxCount > 0 && group.maxCount < members.length ? members[0 .. group.maxCount] : members;
-    }
-
-    /// The condition that selected placement checks when its map is loaded.
-    SpawnGroupCondition condition(uint type, uint guid) const
-    {
-        if (const id = guid in groupOf[type])
-            return groups[*id].gate;
-        return SpawnGroupCondition.init;
-    }
-
-    /**
-     * A group's entries for its members: each entry's `MinCount` first (one Lady Anacondra),
-     * then the rest by chance among the entries not at their `MaxCount` (three Druids of the Fang).
-     */
-    private void assignEntries(const ref Group group, const(uint)[] members, ref Random rng)
-    {
-        import std.random : uniform;
-
-        if (group.entries.length == 0)
-            return;
-        auto used = new uint[group.entries.length];
-        size_t next;
-        foreach (i, minimum; group.minCounts)
-            foreach (_; 0 .. minimum)
-                if (next < members.length)
-                {
-                    assigned[members[next++]] = group.entries[i];
-                    ++used[i];
-                }
-        foreach (guid; members[next .. $])
-        {
-            uint total;
-            size_t open, last;
-            foreach (i; 0 .. group.entries.length)
-                if (group.maxCounts[i] == 0 || used[i] < group.maxCounts[i])
-                {
-                    total += group.chances[i];
-                    ++open;
-                    last = i;
-                }
-            if (open == 0)
-                break;
-            size_t pick = last;
-            if (total == 0)
-            {
-                auto n = uniform(0, open, rng);
-                foreach (i; 0 .. group.entries.length)
-                    if (group.maxCounts[i] == 0 || used[i] < group.maxCounts[i])
-                        if (n-- == 0)
-                        {
-                            pick = i;
-                            break;
-                        }
-            }
-            else
-            {
-                auto roll = uniform(0, total, rng);
-                foreach (i; 0 .. group.entries.length)
-                    if (group.maxCounts[i] == 0 || used[i] < group.maxCounts[i])
-                    {
-                        if (roll < group.chances[i])
-                        {
-                            pick = i;
-                            break;
-                        }
-                        roll -= group.chances[i];
-                    }
-            }
-            assigned[guid] = group.entries[pick];
-            ++used[pick];
-        }
-    }
-
-    /// Whether a spawn is up: in no group, or chosen.
-    bool spawns(uint type, uint guid) const
-    {
-        return guid !in groupOf[type] || (guid in active[type]) !is null;
-    }
-
-    /// An entry for a member without one: by the entries' chances, or evenly; 0 if the group has none.
-    uint entryFor(uint guid, ref Random rng) const
-    {
-        import std.random : uniform;
-
-        if (const entry = guid in assigned)
-            return *entry;
-        foreach (type; 0 .. 2)
-            if (const id = guid in groupOf[type])
-            {
-                const group = groups[*id];
-                if (group.entries.length == 0)
-                    return 0;
-                uint total;
-                foreach (chance; group.chances)
-                    total += chance;
-                if (total == 0)
-                    return group.entries[uniform(0, group.entries.length, rng)];
-                auto roll = uniform(0, total, rng);
-                foreach (i, chance; group.chances)
-                {
-                    if (roll < chance)
-                        return group.entries[i];
-                    roll -= chance;
-                }
-                return group.entries[$ - 1];
-            }
-        return 0;
-    }
-}
-
-unittest
-{
-    auto groups = new SpawnGroups;
-    groups.add(1, 0, 1);
-    groups.add(2, 0, 0, 200);
-    groups.add(3, 1, 0, 0, 100);
-    groups.addSpawn(3, 27);
-    foreach (guid; [5u, 6, 7])
-        groups.addSpawn(1, guid);
-    groups.addSpawn(2, 9);
-    groups.addEntry(1, 100, 0);
-    groups.addEntry(1, 101, 0);
-    auto rng = Random(3);
-    groups.choose(rng);
-    assert(groups.spawns(0, 5) + groups.spawns(0, 6) + groups.spawns(0, 7) == 1, "MaxCount 1");
-    assert(groups.spawns(0, 9) && groups.condition(0, 9).expression == 200);
-    assert(groups.spawns(0, 42) && groups.spawns(1, 5));
-    assert(groups.spawns(1, 27) && groups.condition(1, 27).condition == 100);
-    const entry = groups.entryFor(5, rng);
-
-    // `MinCount` and `MaxCount`: one Lady Anacondra and three Druids of the Fang among four spots.
-    {
-        auto fang = new SpawnGroups;
-        fang.add(4300001, 0, 0);
-        foreach (guid; [1u, 2, 3, 4])
-            fang.addSpawn(4300001, guid);
-        fang.addEntry(4300001, 3671, 0, 1, 1);
-        fang.addEntry(4300001, 3840, 0, 3, 3);
-        foreach (seed; 0 .. 20)
-        {
-            auto r = Random(seed);
-            fang.choose(r);
-            uint ladies;
-            foreach (guid; [1u, 2, 3, 4])
-                ladies += fang.entryFor(guid, r) == 3671;
-            assert(ladies == 1, "one Anacondra");
-        }
-    }
-    assert(entry == 100 || entry == 101);
 }
 
 // Every loot store exists from the start (the loader fills them; a missing one would crash it).
