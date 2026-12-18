@@ -169,7 +169,7 @@ mixin template TbcClassRules()
                 static if (isWotlk)
                 {
                     import dmangos.world.character.stats : ammoDps;
-                    import dmangos.world.objects.updatefields : PLAYER_AMMO_ID;
+                    import dmangos.protocol.updatefields : PLAYER_AMMO_ID;
 
                     if (const ammo = me.state.values[PLAYER_AMMO_ID] in env.worldData.items)
                     {

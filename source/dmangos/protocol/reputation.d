@@ -5,7 +5,7 @@ module dmangos.protocol.reputation;
 
 import dmangos.bytes;
 import dmangos.protocol.packet : Packet;
-import dmangos.world.session.opcodes;
+import dmangos.protocol.opcodes;
 import dmangos.clientversion : isTbc, isWotlk;
 
 /// Reputation list entries (64 in 1.12, 128 in 2.4.3: CMaNGOS-tbc `SendInitialReputations`).

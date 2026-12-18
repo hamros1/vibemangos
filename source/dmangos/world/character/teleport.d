@@ -138,7 +138,7 @@ final class Travel
     import dmangos.world.objects.movement : MovementFlags, MovementInfo, Position;
     import dmangos.world.character.player : DeathState;
     import dmangos.world.character.quests : QuestState;
-    import dmangos.world.session.opcodes;
+    import dmangos.protocol.opcodes;
     import dmangos.world.session.packets;
     import dmangos.world.character.player : RestType;
     import dmangos.world.character.teleport : AreaLockStatus, ShipCrossing, Teleport;
@@ -1365,7 +1365,7 @@ unittest
     import dmangos.scripting.api : Location;
     import dmangos.world.creatures.creature : CreatureSpawn;
     import dmangos.world.creatures.motion : PointMovement, WaypointMovement, WaypointNode;
-    import dmangos.world.objects.updatefields : UNIT_FIELD_HEALTH;
+    import dmangos.protocol.updatefields : UNIT_FIELD_HEALTH;
 
     CreatureSpawn defias = {guid: 79998, entry: creatureInnkeeper, map: mapDeadmines, x: -16, y: -383, z: 61};
     a.worldData.creatureSpawns ~= defias;

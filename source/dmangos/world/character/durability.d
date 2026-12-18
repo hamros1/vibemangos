@@ -46,7 +46,7 @@ import dmangos.world.character : Character;
 import dmangos.world.core.defines : equipmentSlotEnd, inventorySlotBag0, inventorySlotBagEnd, inventorySlotBagStart,
     inventorySlotItemEnd, inventorySlotItemStart;
 import dmangos.world.character.inventory : Item, ItemState;
-import dmangos.world.objects.updatefields : ITEM_FIELD_DURABILITY, maxBagSize;
+import dmangos.protocol.updatefields : ITEM_FIELD_DURABILITY, maxBagSize;
 
 /// A player's wear: see the module documentation.
 final class Durability

@@ -25,7 +25,7 @@ import dmangos.world.creatures.creature : Creature;
 import dmangos.world.objects.gameobject : GameObject;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.tests.realscriptkit;
-import dmangos.world.objects.updatefields;
+import dmangos.protocol.updatefields;
 
 /// Onyxia's saved airborne fight keeps the boss and surviving whelps in the original copy.
 unittest
@@ -92,7 +92,7 @@ unittest
     import dmangos.scripting.state : loadScript;
     import dmangos.content.blackwinglair : BlackwingLair, BwlEncounter, SuppressionDevice;
     import dmangos.world.objects : HighGuid, makeGuid;
-    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.protocol.opcodes : Opcode;
     import dmangos.world.spells.casting : SpellCastResult, TargetFlags;
     import dmangos.world.tests.testclient : bodyOf;
 
@@ -1167,7 +1167,7 @@ unittest
     if (!haveRealData())
         return;
     import dmangos.scripting.api : EntityRef, EventHappened;
-    import dmangos.world.objects.updatefields : UNIT_FIELD_HEALTH;
+    import dmangos.protocol.updatefields : UNIT_FIELD_HEALTH;
 
     enum uint keeper = 4857, stoned = 10255, upper = 124367, archaedas = 2748;
     auto d = Dungeon.enter(70, 45);
@@ -1591,7 +1591,7 @@ unittest
 unittest
 {
     import dmangos.content.sunkentemple : Fight, SunkenTemple;
-    import dmangos.world.objects.updatefields : UNIT_FIELD_HEALTH;
+    import dmangos.protocol.updatefields : UNIT_FIELD_HEALTH;
 
     if (!haveRealData())
         return;
@@ -1696,7 +1696,7 @@ unittest
 {
     import dmangos.content.sunkentemple : Fight, SunkenTemple;
     import dmangos.scripting.api : ObjectFlag;
-    import dmangos.world.objects.updatefields : GAMEOBJECT_FLAGS, UNIT_FIELD_HEALTH;
+    import dmangos.protocol.updatefields : GAMEOBJECT_FLAGS, UNIT_FIELD_HEALTH;
 
     if (!haveRealData())
         return;
@@ -2120,7 +2120,7 @@ unittest
 unittest
 {
     import dmangos.content.blackrockdepths : BlackrockDepths, Fight;
-    import dmangos.world.objects.updatefields : UNIT_FIELD_HEALTH;
+    import dmangos.protocol.updatefields : UNIT_FIELD_HEALTH;
 
     if (!haveRealData())
         return;
@@ -2191,7 +2191,7 @@ unittest
     import dmangos.world.social.group : LootMethod;
     import dmangos.world.character.loot : RollVote;
     import dmangos.world.character.loothandlers : ClientLootRoll, ClientLootSlot;
-    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.protocol.opcodes : Opcode;
     import dmangos.world.session.packets : ClientGroupName, ClientGuid;
 
     enum uint gerstahn = 9018, prisonKey = 11140;
@@ -2291,7 +2291,7 @@ unittest
     import dmangos.content.blackrockdepths : BlackrockDepths, Fight;
     import dmangos.bytes : ByteWriter;
     import dmangos.world.character.loothandlers : ClientLootSlot;
-    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.protocol.opcodes : Opcode;
     import dmangos.world.spells.casting : TargetFlags;
 
     enum uint doomrel = 9039, tombEnter = 170576, tombExit = 170577, reward = 169243, opening = 3365;
@@ -2662,7 +2662,7 @@ unittest
     if (!haveRealData())
         return;
     import dmangos.world.character.loothandlers : ClientLootSlot;
-    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.protocol.opcodes : Opcode;
     import dmangos.world.session.packets : ClientGuid;
 
     enum uint beastEntry = 10430;
@@ -2938,7 +2938,7 @@ unittest
     import dmangos.bytes : ByteWriter;
     import dmangos.world.character.loothandlers : ClientLootSlot;
     import dmangos.world.creatures.motion : WaypointMovement;
-    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.protocol.opcodes : Opcode;
     import dmangos.world.session.packets : ClientGuid;
     import dmangos.world.spells.casting : SpellCastResult, TargetFlags;
     import dmangos.world.tests.testclient : bodyOf;

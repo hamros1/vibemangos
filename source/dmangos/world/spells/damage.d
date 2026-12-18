@@ -170,7 +170,7 @@ uint spellDamage(ref Caster caster, const(SpellInfo)* spell, UnitRef victim, uin
     import std.random : uniform, uniform01;
     import dmangos.world.combat : armorAgainst, armorReducedDamage, partiallyResisted;
     import dmangos.world.creatures.ai : spellAttrEx2NoInitialThreat;
-    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.protocol.opcodes : Opcode;
     import dmangos.world.spells.casting : isBinarySpell;
     import dmangos.protocol.spell : nonMeleeDamageLog;
     import dmangos.world.spells.modifiers : SpellModOp;
@@ -938,7 +938,7 @@ uint rollHealing(ref Caster caster, const(SpellInfo)* spell, int value, out bool
 uint applyHealAmount(const(SpellInfo)* spell, UnitRef target, uint amount, out uint restored, uint* absorbed = null)
 {
     import std.algorithm.comparison : min;
-    import dmangos.world.objects.updatefields : UNIT_FIELD_HEALTH, UNIT_FIELD_MAXHEALTH;
+    import dmangos.protocol.updatefields : UNIT_FIELD_HEALTH, UNIT_FIELD_MAXHEALTH;
 
     uint taken = target.auraSet.healingTaken(amount, spell.casting.school);
     const spent = target.absorbHealing(spell.casting.school, taken);
@@ -962,10 +962,10 @@ uint applyHealAmount(const(SpellInfo)* spell, UnitRef target, uint amount, out u
  */
 uint spellHeal(ref Caster caster, const(SpellInfo)* spell, UnitRef target, int value, SpellHeal how = SpellHeal.init)
 {
-    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.protocol.opcodes : Opcode;
     import dmangos.protocol.spell : healLog;
     import dmangos.world.spells.modifiers : SpellModOp;
-    import dmangos.world.objects.updatefields : UNIT_FIELD_HEALTH, UNIT_FIELD_MAXHEALTH;
+    import dmangos.protocol.updatefields : UNIT_FIELD_HEALTH, UNIT_FIELD_MAXHEALTH;
 
     if (value <= 0 || !target || !caster)
         return 0;
@@ -1082,7 +1082,7 @@ private void flushUnit(ref Caster caster, UnitRef unit)
 bool unitPower(UnitRef who, Power power, out uint now)
 {
     import dmangos.world.core.defines : Power;
-    import dmangos.world.objects.updatefields : UNIT_FIELD_BYTES_0, UNIT_FIELD_POWER1;
+    import dmangos.protocol.updatefields : UNIT_FIELD_BYTES_0, UNIT_FIELD_POWER1;
 
     auto fields = who.fields;
     if (fields is null)
@@ -1094,7 +1094,7 @@ bool unitPower(UnitRef who, Power power, out uint now)
 /// Gives (`amount` > 0) or takes a unit's `power`, within none and its maximum.
 void changeUnitPower(ref Caster caster, UnitRef who, Power power, int amount)
 {
-    import dmangos.world.objects.updatefields : UNIT_FIELD_MAXPOWER1, UNIT_FIELD_POWER1;
+    import dmangos.protocol.updatefields : UNIT_FIELD_MAXPOWER1, UNIT_FIELD_POWER1;
 
     final switch (who.kind)
     {
@@ -1116,7 +1116,7 @@ void changeUnitPower(ref Caster caster, UnitRef who, Power power, int amount)
 void energize(ref Caster caster, const(SpellInfo)* spell, size_t i, UnitRef target, int value)
 {
     import dmangos.world.core.defines : knownPower, Power;
-    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.protocol.opcodes : Opcode;
     import dmangos.protocol.spell : energizeLog;
 
     if (value <= 0 || !target || !target.alive || !knownPower(spell.miscValue[i])) // (runic power too: Chill of the Grave, Dirge)
@@ -1178,7 +1178,7 @@ bool mayHurt(ref Caster caster, UnitRef victim)
 /// The combat log's line of effect `i` of `spell` on its target (`targetData`: `executeTarget`).
 void logExecute(ref Caster caster, const(SpellInfo)* spell, size_t i, const(ubyte)[] targetData)
 {
-    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.protocol.opcodes : Opcode;
     import dmangos.protocol.spell : executeLog;
 
     caster.sendAround(executeLog(caster.guid, spell.id, cast(uint) spell.effect[i],
@@ -1226,7 +1226,7 @@ void powerBurn(ref Caster caster, const(SpellInfo)* spell, size_t i, UnitRef vic
 void powerDrain(ref Caster caster, const(SpellInfo)* spell, size_t i, UnitRef victim, int value)
 {
     import dmangos.world.core.defines : Power;
-    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.protocol.opcodes : Opcode;
     import dmangos.world.spells.casting : executeTarget;
     import dmangos.protocol.spell : energizeLog;
 
@@ -1274,10 +1274,10 @@ void healthLeech(ref Caster caster, const(SpellInfo)* spell, size_t i, UnitRef v
  */
 void healMaxHealth(ref Caster caster, const(SpellInfo)* spell, UnitRef target)
 {
-    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.protocol.opcodes : Opcode;
     import dmangos.world.spells.procs : ProcEx, ProcHit, spellProcFlags;
     import dmangos.protocol.spell : healLog;
-    import dmangos.world.objects.updatefields : UNIT_FIELD_HEALTH, UNIT_FIELD_MAXHEALTH;
+    import dmangos.protocol.updatefields : UNIT_FIELD_HEALTH, UNIT_FIELD_MAXHEALTH;
 
     auto v = target.fields;
     if (v is null || v.health == 0)

@@ -45,7 +45,7 @@ final class PostOffice
      */
     void postMail(MailRecord mail, uint delay)
     {
-        import dmangos.world.session.opcodes : Opcode;
+        import dmangos.protocol.opcodes : Opcode;
 
         mail = addressMail(mail, delay);
         env.worldDatabase.sendMail(mail);

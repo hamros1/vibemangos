@@ -17,9 +17,7 @@ import std.uni : toLower;
 
 import dmangos.world.data.database : ArenaTeamMemberRecord, ArenaTeamRecord;
 import dmangos.clientversion : isWotlk;
-
-/// The three team sizes, and the slot (0..2) a player keeps each in (`ArenaTeam::GetSlotByType`).
-enum ubyte[3] arenaTypes = [2, 3, 5];
+public import dmangos.protocol.arena : arenaTypes, ArenaTeamCommand, ArenaTeamError, ArenaTeamEvent;
 
 /// A team's slot (0 for 2v2, 1 for 3v3, 2 for 5v5); `arenaTypes.length` for no team size.
 uint slotOf(uint type) pure nothrow @nogc @safe
@@ -59,49 +57,6 @@ uint signaturesNeeded(uint type) pure nothrow @nogc @safe
 
 /// The level a player must be to buy, sign or join (the level cap: CMaNGOS-tbc `CONFIG_UINT32_MAX_PLAYER_LEVEL`).
 enum uint arenaLevel = isWotlk ? 80 : 70;
-
-/// The command a `SMSG_ARENA_TEAM_COMMAND_RESULT` answers (`ArenaTeamCommandTypes`).
-enum ArenaTeamCommand : uint
-{
-    create = 0x00,
-    invite = 0x01,
-    quit = 0x03,
-    founder = 0x0E,
-}
-
-/// Its errors (`ArenaTeamCommandErrors`; the client's `ERR_ARENA_TEAM_*` strings).
-enum ArenaTeamError : uint
-{
-    none = 0x00,
-    internal = 0x01,
-    alreadyInArenaTeam = 0x02,
-    alreadyInArenaTeamS = 0x03,
-    invitedToArenaTeam = 0x04,
-    alreadyInvitedS = 0x05,
-    nameInvalid = 0x06,
-    nameExistsS = 0x07,
-    leaderLeaveS = 0x08,
-    permissions = 0x08,
-    playerNotInTeam = 0x09,
-    playerNotInTeamSS = 0x0A,
-    playerNotFoundS = 0x0B,
-    notAllied = 0x0C,
-    ignoringYouS = 0x13,
-    targetTooLowS = 0x15,
-    tooManyMembersS = 0x16,
-    teamsLocked = 0x1D, /// WoW 2.4.3 build 8606 maps this command result to ERR_ARENA_TEAMS_LOCKED.
-}
-
-/// The events of `SMSG_ARENA_TEAM_EVENT` (`ArenaTeamEvents`).
-enum ArenaTeamEvent : ubyte
-{
-    joined = 3,         /// player, team
-    left = 4,           /// player, team
-    removed = 5,        /// player, team, captain
-    leaderIs = 6,       /// player, team
-    leaderChanged = 7,  /// old captain, new captain, team
-    disbanded = 8,      /// captain, team
-}
 
 /// The fields of a player's team slot (`PLAYER_FIELD_ARENA_TEAM_INFO_1_1` + slot * 6, 3.3.5a's * 7: `ArenaTeamInfoType`).
 enum ArenaTeamInfo : uint

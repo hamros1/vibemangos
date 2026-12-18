@@ -24,7 +24,7 @@ import dmangos.world.core.context : WorldContext;
 import dmangos.world.objects.gameobject : GameObject;
 import dmangos.world.core.map : Map, MapObject;
 import dmangos.world.core.online : OnlinePlayer;
-import dmangos.world.session.opcodes : ChatType, Language, Opcode;
+import dmangos.protocol.opcodes : ChatType, Language, Opcode;
 import dmangos.world.session.packets : ServerNameQueryResponse;
 import dmangos.world.character.player : PlayerState;
 import dmangos.clientversion : isTbc, isWotlk;
@@ -119,8 +119,8 @@ final class Battlefield
     import dmangos.world.instances.bgqueue;
     import dmangos.world.data.database : BattlegroundData, BattlegroundReward;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.session.opcodes;
-    import dmangos.world.objects.updatefields;
+    import dmangos.protocol.opcodes;
+    import dmangos.protocol.updatefields;
 
     /// `BGData`: the copy the player is in, and where it came from.
     package(dmangos.world) BattlegroundData battleground_;

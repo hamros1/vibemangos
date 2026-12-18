@@ -9,7 +9,7 @@ import dmangos.clientversion : isTbc, isWotlk;
 import dmangos.world.character : Character;
 import dmangos.world.core.defines : PlayerClass;
 import dmangos.world.core.worldenvironment : WorldEnvironment;
-import dmangos.world.objects.updatefields : UNIT_FIELD_STAT0;
+import dmangos.protocol.updatefields : UNIT_FIELD_STAT0;
 
 /**
  * From 2.0.1 a warrior's stance is only its form (71, 2457 and 2458 apply nothing else); what each does is a

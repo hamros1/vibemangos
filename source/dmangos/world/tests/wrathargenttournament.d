@@ -12,8 +12,8 @@ static if (isWotlk)
     import dmangos.scripting : seconds;
     import dmangos.world.creatures.creature : Creature;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.objects.updatefields : UNIT_FIELD_FACTIONTEMPLATE;
-    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.protocol.updatefields : UNIT_FIELD_FACTIONTEMPLATE;
+    import dmangos.protocol.opcodes : Opcode;
     import dmangos.world.session.packets : ClientGuid, ClientItemPos;
     import dmangos.world.spells.casting : SpellTargets, TargetFlags;
     import dmangos.world.tests.realspelltests : haveRealData;

@@ -150,7 +150,7 @@ static if (isWotlk)
         if (!haveRealData())
             return;
 
-        import dmangos.world.session.opcodes : Opcode;
+        import dmangos.protocol.opcodes : Opcode;
         import dmangos.world.session.packets : ClientGuid;
 
         enum uint crystal = 29_912, understudy = 16_803;

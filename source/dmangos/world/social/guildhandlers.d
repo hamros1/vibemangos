@@ -17,8 +17,9 @@ import dmangos.protocol.arena : ClientPetitionRename, ClientTurnInPetition, aren
 import dmangos.protocol.guild : guildCommandResult, guildDecline, guildInfo, guildInvite, guildQueryResponse, petitionDecline, petitionQueryResponse, petitionShowList, petitionShowSignatures, petitionSignResults, saveGuildEmblem, tabardVendorActivate, turnInPetitionResults;
 import dmangos.protocol.packet : Packet;
 import dmangos.world.data.database : PetitionRecord;
-import dmangos.world.objects.updatefields : PLAYER_FIELD_COINAGE;
+import dmangos.protocol.updatefields : PLAYER_FIELD_COINAGE;
 import dmangos.world.social.arenahandlers : ArenaTeaming;
+import dmangos.world.social.arenateam : arenaCharterCosts, arenaCharters;
 
 /// The guild charter item, its cost (copper), the display id of its petition, and the signatures it needs.
 enum uint guildCharter = 5863, guildCharterCost = 1000, charterDisplayId = 16161, petitionSignsNeeded = 9;
@@ -83,9 +84,9 @@ final class Guilding
     import dmangos.world.social.guild;
     import dmangos.world.social.guildhandlers;
     import dmangos.world.social.guildmutation : GuildWriter;
-    import dmangos.world.session.opcodes;
+    import dmangos.protocol.opcodes;
     import dmangos.world.session.packets : ClientGuid;
-    import dmangos.world.objects.updatefields : ITEM_FIELD_ENCHANTMENT, PLAYER_GUILDID, PLAYER_GUILDRANK;
+    import dmangos.protocol.updatefields : ITEM_FIELD_ENCHANTMENT, PLAYER_GUILDID, PLAYER_GUILDRANK;
 
     private uint invited;     // the guild that invited this player
     private ulong guildInviter;    // ... and who
@@ -135,7 +136,7 @@ final class Guilding
     {
         import std.format : format;
         import dmangos.protocol.chat : chatPacket;
-        import dmangos.world.session.opcodes : ChatType, Language;
+        import dmangos.protocol.opcodes : ChatType, Language;
         import dmangos.world.social.chatstyle : systemChatText;
 
         auto g = current();
@@ -432,7 +433,7 @@ final class Guilding
         if (npc is null)
             return;
         if (sellsArenaCharters(npc))
-            return me.deliver(arenaCharterList(request.guid, charterDisplayId));
+            return me.deliver(arenaCharterList(request.guid, charterDisplayId, arenaCharters, arenaCharterCosts));
         me.deliver(petitionShowList(request.guid, guildCharter, charterDisplayId, guildCharterCost,
             petitionSignsNeeded));
     }
@@ -441,7 +442,7 @@ final class Guilding
     private static bool sellsArenaCharters(N)(N npc)
     {
         import dmangos.world.creatures.npchandlers : NpcFlag;
-        import dmangos.world.objects.updatefields : UNIT_NPC_FLAGS;
+        import dmangos.protocol.updatefields : UNIT_NPC_FLAGS;
 
         static if (isTbc)
             return !npc.npcValues.hasAnyFlag!UNIT_NPC_FLAGS(NpcFlag.tabardDesigner);
@@ -1265,10 +1266,10 @@ unittest
     import dmangos.auth.accounts : AccountLevel;
     import dmangos.world.social.guild;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.session.opcodes;
+    import dmangos.protocol.opcodes;
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata;
-    import dmangos.world.objects.updatefields : PLAYER_GUILDID, PLAYER_GUILDRANK;
+    import dmangos.protocol.updatefields : PLAYER_GUILDID, PLAYER_GUILDRANK;
     import dmangos.bytes : ByteWriter;
 
     auto db = newDatabase();
@@ -1371,7 +1372,7 @@ unittest
     import dmangos.bytes : ByteWriter;
     import dmangos.world.core.config : WorldConfig;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.session.opcodes;
+    import dmangos.protocol.opcodes;
     import dmangos.world.social.guild;
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata;
@@ -1423,7 +1424,7 @@ unittest
     import dmangos.world.creatures.creature : CreatureSpawn;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
-    import dmangos.world.session.opcodes;
+    import dmangos.protocol.opcodes;
     import dmangos.world.session.packets : ClientGuid;
     import dmangos.world.character.player : PlayerState;
     import dmangos.world.tests.testclient;
@@ -1514,7 +1515,7 @@ unittest
     import dmangos.bytes : ByteWriter;
     import dmangos.world.core.config : WorldConfig;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.session.opcodes;
+    import dmangos.protocol.opcodes;
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata;
     import std.typecons : No;

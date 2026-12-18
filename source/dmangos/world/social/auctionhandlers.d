@@ -28,8 +28,8 @@ import dmangos.world.data.worlddata : ItemTemplate;
 import dmangos.clientversion : isTbc, isWotlk;
 static if (isTbc)
     import dmangos.protocol.auction : AuctionColumn, AuctionSort;
-import dmangos.protocol.auction : AuctionList, auctionCommandResult, auctionHello, auctionListResult, auctionPendingSales,
-    ownerNotification, removedNotification;
+import dmangos.protocol.auction : AuctionBid, AuctionList, auctionCommandResult, auctionHello, auctionListResult,
+    auctionPendingSales, ownerNotification, removedNotification;
 import dmangos.world.social.group : GroupDirectory;
 import dmangos.world.social.postoffice : PostOffice;
 
@@ -72,8 +72,8 @@ final class Auctioneer
     import dmangos.world.social.auctionhouse;
     import dmangos.world.character.inventory : InventoryResult, Item;
     import dmangos.world.creatures.npchandlers : NpcFlag;
-    import dmangos.world.session.opcodes;
-    import dmangos.world.objects.updatefields;
+    import dmangos.protocol.opcodes;
+    import dmangos.protocol.updatefields;
 
     /// The house of an auctioneer near; null if none.
     const(AuctionHouseEntry)* auctionHouseOf(ulong auctioneer)
@@ -104,7 +104,8 @@ final class Auctioneer
     void sendAuctionResult(uint id, AuctionAction action, AuctionError error, uint inventoryError = 0,
         const(AuctionRecord)* auction = null)
     {
-        me.deliver(auctionCommandResult(id, action, error, inventoryError, auction));
+        const bid = auction is null ? AuctionBid.init : AuctionBid(auction.bidder, auction.bid, auction.outBid);
+        me.deliver(auctionCommandResult(id, action, error, inventoryError, auction is null ? null : &bid));
     }
 
     /// The player talks to an auctioneer: the auction window, with its house.
@@ -619,11 +620,11 @@ unittest
     import dmangos.world.objects.movement : Position;
     import dmangos.world.creatures.npchandlers : NpcFlag;
     import dmangos.world.objects : HighGuid, makeGuid;
-    import dmangos.world.session.opcodes;
+    import dmangos.protocol.opcodes;
     import dmangos.world.character.player : PlayerState;
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata;
-    import dmangos.world.objects.updatefields;
+    import dmangos.protocol.updatefields;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);

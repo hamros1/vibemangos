@@ -14,11 +14,11 @@ import dmangos.bytes : ByteWriter;
 import dmangos.scripting.api : Location, Waypoint;
 import dmangos.world.creatures.creature : Creature, CreatureSpawn;
 import dmangos.world.objects.movement : Position;
-import dmangos.world.session.opcodes : Opcode;
+import dmangos.protocol.opcodes : Opcode;
 import dmangos.world.character.quests : Quest, QuestState;
 import dmangos.world.tests.testclient;
 import dmangos.world.tests.testdata;
-import dmangos.world.objects.updatefields;
+import dmangos.protocol.updatefields;
 
 /// Miran: walks, stops for the Dark Iron ambush, goes on when both raiders are dead, and completes the quest.
 unittest

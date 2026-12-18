@@ -37,7 +37,7 @@ import dmangos.world.core.defines : equipmentSlotMainhand, equipmentSlotOffhand,
     ItemClass, runicPower;
 import dmangos.world.creatures.pethandlers : spellEyesOfTheBeast, spellTameBeast;
 import dmangos.world.data.clientdata : isContinentMap;
-import dmangos.world.objects.updatefields : shapeshiftFormByte, shapeshiftFormField;
+import dmangos.protocol.updatefields : shapeshiftFormByte, shapeshiftFormField;
 import dmangos.world.spells.auras : noSlot;
 import dmangos.world.spells.combopoints : ComboPoints;
 import dmangos.world.spells.cooldowns : SpellCooldowns;
@@ -150,14 +150,14 @@ final class Spells
     import dmangos.world.character.loot : LootItem;
     import dmangos.world.core.defines : knownPower, maxPowers, Power, Stat;
     import dmangos.world.objects.movement : MovementFlags, Position;
-    import dmangos.world.session.opcodes;
+    import dmangos.protocol.opcodes;
     import dmangos.world.character.player : DeathState;
     import dmangos.world.combat.relations : canAttack, isEnemy, isFriend;
     import dmangos.world.cluster.replication : Replica;
     import dmangos.world.spells.casting;
     import dmangos.protocol.spell;
-    import dmangos.world.spells : SpellEffect, SpellInfo;
-    import dmangos.world.objects.updatefields;
+    import dmangos.world.spells : castNeedsOf, SpellEffect, SpellInfo;
+    import dmangos.protocol.updatefields;
 
 package(dmangos.world):
     /// A spell being cast or waiting for the next swing (`dmangos.world.spells.effects`).
@@ -235,7 +235,7 @@ package(dmangos.world):
                 if (reagent > 0 && me.state.inventory.count(reagent) < info.casting.reagentCount[i])
                     missing = reagent;
         const number = requestNumber == ushort.max ? castCount : cast(ubyte) requestNumber;
-        me.deliver(castResultPacket(spell, result, info, number, missing));
+        me.deliver(castResultPacket(spell, result, castNeedsOf(info), number, missing));
     }
 
     /// The client casts a spell from the player's spellbook or temporary action bar.
@@ -969,7 +969,7 @@ package(dmangos.world):
                 foreach (other; local[k + 1 .. $])
                     last &= !(other.spell is hit.spell && other.target == hit.target);
                 if (last)
-                    me.classRules.targetTriggers(hit.spell, [hit.target]);
+                    me.classRules.targetTriggers(hit.spell, [hit.target], UnitRef.init);
             }
             if (due.length)
                 me.flushPlayerChanges();
@@ -1103,7 +1103,7 @@ package(dmangos.world):
      */
     package(dmangos.world) void seeFrom(ulong eye)
     {
-        import dmangos.world.objects.updatefields : PLAYER_FARSIGHT;
+        import dmangos.protocol.updatefields : PLAYER_FARSIGHT;
 
         if (me.state.values.get!PLAYER_FARSIGHT == eye)
             return;
@@ -3597,7 +3597,7 @@ package(dmangos.world):
         import dmangos.world.core.defines : UnitFlags;
         import dmangos.world.objects.movement : Position;
         import dmangos.world.spells.casting : duration;
-        import dmangos.world.objects.updatefields;
+        import dmangos.protocol.updatefields;
 
         const entry = cast(uint) spell.miscValue[i];
         if (entry == 0)

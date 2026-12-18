@@ -332,8 +332,14 @@ SpellMissInfo rollHit(ref Caster caster, const(SpellInfo)* spell, UnitRef target
  * counts for the caster's criteria of casting it at a target and a player's of being its target (TrinityCore's
  * `CAST_SPELL2` and `BE_SPELL_TARGET`, as a spell hits a unit, the caster itself too).
  */
-void countLanded(Map map, const(SpellInfo)* spell, const(TargetResult)[] results, Character player,
-    UnitRef caster = UnitRef.init)
+void countLanded(Map map, const(SpellInfo)* spell, const(TargetResult)[] results, Character player)
+{
+    // (no `UnitRef.init` default: that would need the unit's size while the modules that import each other are read)
+    countLanded(map, spell, results, player, UnitRef.init);
+}
+
+/// ditto
+void countLanded(Map map, const(SpellInfo)* spell, const(TargetResult)[] results, Character player, UnitRef caster)
 {
     import dmangos.world.character.achievements : CountedOn, CriteriaType;
 
@@ -572,7 +578,7 @@ private void leapBack(Character who, const(SpellInfo)* spell, size_t i, int valu
 private void applyTbcEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong target, int value,
     const ref SpellTargets targets)
 {
-    import dmangos.world.objects.updatefields;
+    import dmangos.protocol.updatefields;
 
     const item = targets.item;
     auto map = caster.map;
@@ -742,7 +748,7 @@ private void threatTotemsAndSteals(ref Caster caster, const(SpellInfo)* spell, s
 private void pullTowards(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong target)
 {
     import std.algorithm.comparison : max;
-    import dmangos.world.objects.updatefields : UNIT_FIELD_BOUNDINGRADIUS;
+    import dmangos.protocol.updatefields : UNIT_FIELD_BOUNDINGRADIUS;
 
     auto other = caster.map.unit(target);
     if (target != caster.guid && other.kind == UnitKind.player)
@@ -879,7 +885,7 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
 {
     import dmangos.world.creatures.creature : Creature;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.objects.updatefields;
+    import dmangos.protocol.updatefields;
 
     const effect = spell.effect[i];
     if (!doneBy(caster.kind, *spell, i) && effect != SpellEffect.none)
@@ -1119,7 +1125,7 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
         import dmangos.world.core.defines : UnitFlags;
         import dmangos.world.spells.casting : radius;
         import dmangos.world.core.terrain : invalidHeight;
-        import dmangos.world.objects.updatefields : UNIT_FIELD_FLAGS;
+        import dmangos.protocol.updatefields : UNIT_FIELD_FLAGS;
 
         const facesCaster = effect == SpellEffect.teleportUnitsFaceCaster;
         if (!facesCaster && p !is null)

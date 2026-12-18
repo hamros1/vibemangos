@@ -317,7 +317,7 @@ version (unittest)
     /// The node owning cell (x, y) of map 0 in its own view; 0 if none or more than one.
     private ushort ownerSeen(ClusterNode[] nodes, int x, int y)
     {
-        import dmangos.world.core.grid : cellKey;
+        import dmangos.grid : cellKey;
 
         ushort owner;
         foreach (node; nodes)
@@ -334,7 +334,7 @@ version (unittest)
 /// Regions: granted after a lease, handed over on join, taken back from a hung node only after its lease.
 unittest
 {
-    import dmangos.world.core.grid : cellKey;
+    import dmangos.grid : cellKey;
 
     CellCosts costs;
     foreach (x; -40 .. 40)
@@ -406,7 +406,7 @@ unittest
     cluster.isolated[c] = true;
     void runChecked(int ms)
     {
-        import dmangos.world.core.grid : cellKey;
+        import dmangos.grid : cellKey;
 
         foreach (_; 0 .. ms / 50)
         {
@@ -505,7 +505,7 @@ unittest
  */
 unittest
 {
-    import dmangos.world.core.grid : cellKey;
+    import dmangos.grid : cellKey;
 
     CellCosts costs;
     foreach (x; -40 .. 40)
@@ -562,7 +562,7 @@ unittest
  */
 unittest
 {
-    import dmangos.world.core.grid : cellKey;
+    import dmangos.grid : cellKey;
 
     CellCosts costs;
     foreach (x; -40 .. 40)
@@ -594,7 +594,7 @@ unittest
 unittest
 {
     import dmangos.cluster.services : isServiceMap, serviceMap, ServiceKind, serviceRegions;
-    import dmangos.world.core.grid : cellKey;
+    import dmangos.grid : cellKey;
 
     CellCosts costs;
     foreach (x; -40 .. 40)
@@ -646,7 +646,7 @@ unittest
 // A gateway (docs/SERVICES.md): no regions are dealt to it, and clients are sent to it.
 unittest
 {
-    import dmangos.world.core.grid : cellKey;
+    import dmangos.grid : cellKey;
 
     CellCosts costs;
     foreach (x; -40 .. 40)
@@ -734,9 +734,9 @@ unittest
 {
     import std.algorithm.searching : canFind;
     import dmangos.world.character : Character;
-    import dmangos.world.core.grid : cellKeyAt;
+    import dmangos.grid : cellKeyAt;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.protocol.opcodes : Opcode;
     import dmangos.world.session.packets : ClientPing;
     import dmangos.world.character.player : PlayerState;
     import dmangos.world.session : WorldState;
@@ -834,9 +834,9 @@ unittest
 unittest
 {
     import std.algorithm.searching : canFind;
-    import dmangos.world.core.grid : cellKeyAt;
+    import dmangos.grid : cellKeyAt;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.protocol.opcodes : Opcode;
     import dmangos.world.session : WorldState;
     import dmangos.world.tests.testclient;
 
@@ -876,9 +876,9 @@ version (linux) unittest
     import dmangos.world.cluster.bridge : ClusterBridge;
     import dmangos.world.core.config : WorldConfig;
     import dmangos.world.cluster.fencing : FencedDatabase;
-    import dmangos.world.core.grid : cellKey, cellKeyAt;
+    import dmangos.grid : cellKey, cellKeyAt;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.protocol.opcodes : Opcode;
     import dmangos.world.tests.testclient;
     import std.algorithm.searching : canFind, count;
     import std.conv : to;
@@ -1021,9 +1021,9 @@ unittest
     import dmangos.world.cluster.bridge : ClusterBridge;
     import dmangos.world.core.config : WorldConfig;
     import dmangos.world.cluster.fencing : FencedDatabase;
-    import dmangos.world.core.grid : cellKeyAt;
+    import dmangos.grid : cellKeyAt;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.protocol.opcodes : Opcode;
     import dmangos.world.session.packets : ClientPing;
     import dmangos.world.tests.testclient;
 
@@ -1156,11 +1156,11 @@ unittest
 {
     import dmangos.dbc : buildDbc;
     import dmangos.world.data.clientdata : factionTemplateFormat;
-    import dmangos.world.core.grid : cellKeyAt;
+    import dmangos.grid : cellKeyAt;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.cluster.replication : encodeState;
     import dmangos.world.tests.testclient;
-    import dmangos.world.objects.updatefields : UNIT_FIELD_FACTIONTEMPLATE, UNIT_FIELD_HEALTH;
+    import dmangos.protocol.updatefields : UNIT_FIELD_FACTIONTEMPLATE, UNIT_FIELD_HEALTH;
 
     foreach (scenario; 0 .. 5)
     {
@@ -1346,7 +1346,7 @@ unittest
 // node's database stalls, nobody is fenced out.
 unittest
 {
-    import dmangos.world.core.grid : cellKey;
+    import dmangos.grid : cellKey;
 
     auto cluster = new TestCluster;
     void releaseAfter(ref ClusterConfig settings)
@@ -1418,7 +1418,7 @@ unittest
  */
 unittest
 {
-    import dmangos.world.core.grid : cellKey;
+    import dmangos.grid : cellKey;
 
     static final class Reclaiming : SessionHandler
     {
@@ -1526,7 +1526,7 @@ unittest
  */
 unittest
 {
-    import dmangos.world.core.grid : cellKey;
+    import dmangos.grid : cellKey;
 
     CellCosts costs;
     foreach (x; -40 .. 40)
@@ -1589,7 +1589,7 @@ unittest
 // afresh when it is granted the region again, instead of reviving what was killed and looted under the other owner.
 unittest
 {
-    import dmangos.world.core.grid : cellKey;
+    import dmangos.grid : cellKey;
 
     CellCosts costs;
     foreach (x; -40 .. 40)
@@ -1638,7 +1638,7 @@ unittest
 // (revoking), and its next owner, which reads what was saved of it, is not granted it. The node's loop goes on.
 unittest
 {
-    import dmangos.world.core.grid : cellKey;
+    import dmangos.grid : cellKey;
 
     CellCosts costs;
     foreach (x; -40 .. 40)
@@ -1740,7 +1740,7 @@ unittest
 // (audit 2026-12-01, cluster finding 2).
 unittest
 {
-    import dmangos.world.core.grid : cellKey;
+    import dmangos.grid : cellKey;
 
     CellCosts costs;
     foreach (x; -40 .. 40)

@@ -7,9 +7,11 @@ module dmangos.protocol.taxi;
 import dmangos.serialization;
 import dmangos.bytes : ByteWriter;
 import dmangos.protocol.packet : Packet;
-import dmangos.world.session.opcodes : Opcode;
-import dmangos.clientversion : isWotlk;
-import dmangos.world.core.defines : taxiMaskSize;
+import dmangos.protocol.opcodes : Opcode;
+import dmangos.clientversion : isTbc, isWotlk;
+
+/// Words of a character's flight-path mask, a bit a node (2.4.3: 16, CMaNGOS-tbc `TaxiMaskSize`).
+enum taxiMaskSize = isTbc ? 16 : 8;
 
 /// `SMSG_TAXINODE_STATUS`: whether the player knows flight master `npc`'s node.
 Packet taxiNodeStatus(ulong npc, bool known)

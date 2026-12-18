@@ -9,8 +9,8 @@ import std.exception : enforce;
 
 import dmangos.bytes;
 import dmangos.serialization;
-import dmangos.world.session.crypt : HeaderCrypt, maxServerHeaderLength, serverHeaderLength;
-import dmangos.world.session.opcodes;
+import dmangos.protocol.crypt : HeaderCrypt, maxServerHeaderLength, serverHeaderLength;
+import dmangos.protocol.opcodes;
 import dmangos.clientversion : isWotlk;
 
 // ---------------------------------------------------------------------------

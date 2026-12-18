@@ -24,7 +24,7 @@ import dmangos.world.social.channel;
 import dmangos.world.data.clientdata : ClientData;
 import dmangos.world.core.context : WorldContext;
 import dmangos.world.core.online : OnlinePlayer;
-import dmangos.world.session.opcodes : Language, Opcode;
+import dmangos.protocol.opcodes : Language, Opcode;
 
 
 /// `op` on `channel`, by `who`.
@@ -32,7 +32,7 @@ ChannelCommand channelCommand(const OnlinePlayer who, ChannelOp op, string chann
     Language language = Language.LANG_UNIVERSAL)
 {
     import dmangos.world.combat.honor : rankInfo;
-    import dmangos.world.objects.updatefields : PLAYER_BYTES_3;
+    import dmangos.protocol.updatefields : PLAYER_BYTES_3;
 
     const p = who.state;
     return ChannelCommand(p.guid, p.data.name, p.data.race, who.allowsStaff("staff.support"), p.chatTag, op, channel, arg,
@@ -554,7 +554,7 @@ unittest
     jaina.read();
     anduin.read();
     // Node 2's player speaks: node 1's hears it.
-    import dmangos.world.session.opcodes : ChatType;
+    import dmangos.protocol.opcodes : ChatType;
 
     jaina.write(Opcode.CMSG_MESSAGECHAT, chatBody(ChatType.CHAT_MSG_CHANNEL, "hello across", "Club"));
     bool heard;

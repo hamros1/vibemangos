@@ -112,7 +112,7 @@ final class Guardians
     import dmangos.world.objects.movement : Position;
     import dmangos.world.spells.casting : duration, radius, SpellTargets, TargetFlags;
     import dmangos.world.spells : SpellInfo;
-    import dmangos.world.objects.updatefields;
+    import dmangos.protocol.updatefields;
 
     package ulong[] guardians_; /// the guardians out (`m_guardianPets`)
 
@@ -410,7 +410,7 @@ unittest
     import dmangos.world.spells.spellhandlers : testSpell;
     import dmangos.world.spells.ids : SpellEffect;
     import dmangos.world.tests.testclient;
-    import dmangos.world.objects.updatefields;
+    import dmangos.protocol.updatefields;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);

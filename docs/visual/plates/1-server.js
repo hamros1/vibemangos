@@ -59,7 +59,7 @@ a > s : waiting a while
 r > w : touched
 s > w : time is up
 `);
-plate('Server', 'versions', 'Three game versions', { src: 'clientversion.d world/session/opcodes.d world/objects/updatefields.d', doc: 'VERSIONS.md', see: 'static packet' })
+plate('Server', 'versions', 'Three game versions', { src: 'clientversion.d protocol/opcodes.d protocol/updatefields.d', doc: 'VERSIONS.md', see: 'static packet' })
 .flow('One source, one build each', `
 s 0,1 Same D source
 a 1,0 Classic build

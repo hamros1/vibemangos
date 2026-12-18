@@ -11,6 +11,7 @@ module dmangos.world.social;
 import dmangos.protocol.social : ClientPlayerName;
 import dmangos.clientversion : isTbc, isWotlk;
 import dmangos.protocol.social : ClientAddFriend, contactList;
+public import dmangos.protocol.social : FriendsResult, FriendStatus, FriendInfo;
 
 
 /// `SocialFlag`
@@ -22,46 +23,6 @@ enum SocialFlag : ubyte
 
 /// The most friends and ignored players a character may have.
 enum uint friendLimit = 50, ignoreLimit = 25;
-
-/// `FriendsResult`
-enum FriendsResult : ubyte
-{
-    dbError = 0x00,
-    listFull = 0x01,
-    online = 0x02,
-    offline = 0x03,
-    notFound = 0x04,
-    removed = 0x05,
-    addedOnline = 0x06,
-    addedOffline = 0x07,
-    already = 0x08,
-    self = 0x09,
-    enemy = 0x0A,
-    ignoreFull = 0x0B,
-    ignoreSelf = 0x0C,
-    ignoreNotFound = 0x0D,
-    ignoreAlready = 0x0E,
-    ignoreAdded = 0x0F,
-    ignoreRemoved = 0x10,
-    flagsChanged = 0x1A, /// 3.3.5a: the friend's AFK or DND (the client's `FriendList::HandleStatus`)
-    areaChanged = 0x1B,  /// 3.3.5a: where it is now
-}
-
-/// `FriendStatus`
-enum FriendStatus : ubyte
-{
-    offline = 0,
-    online = 1,
-    afk = 2,
-    dnd = 4,
-}
-
-/// What a friend list says of an online friend.
-struct FriendInfo
-{
-    FriendStatus status;
-    uint area, level, classId;
-}
 
 /// See the module documentation.
 final class Contacts
@@ -92,7 +53,7 @@ final class Contacts
     }
 
     import dmangos.bytes : ByteReader;
-    import dmangos.world.session.opcodes;
+    import dmangos.protocol.opcodes;
     import dmangos.world.session.packets : ClientGuid;
     import dmangos.world.social : FriendInfo, friendLimit, FriendsResult, FriendStatus,
         ignoreLimit, SocialFlag;
@@ -366,7 +327,7 @@ unittest
     import dmangos.auth.accounts : AccountLevel;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
-    import dmangos.world.session.opcodes;
+    import dmangos.protocol.opcodes;
     import dmangos.world.session.packets : ClientGroupName, ClientGuid, ClientPlayerLogin;
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata;

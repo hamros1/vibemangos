@@ -40,11 +40,11 @@ final class Reputations
     import dmangos.log : info;
     import dmangos.world.creatures.creature : Creature;
     import dmangos.world.character.experience : isGray;
-    import dmangos.world.session.opcodes;
+    import dmangos.protocol.opcodes;
     import dmangos.world.character.quests : Quest, questReputations, QuestState;
     import dmangos.world.combat.relations : ReputationRank;
     import dmangos.world.character.reputation;
-    import dmangos.world.objects.updatefields;
+    import dmangos.protocol.updatefields;
 
     /// `ReputationSource`
     enum ReputationSource { kill, quest, spell }
@@ -419,14 +419,14 @@ unittest
     import dmangos.world.creatures.creature : Creature;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
-    import dmangos.world.session.opcodes;
+    import dmangos.protocol.opcodes;
     import dmangos.world.character.player : PlayerState;
     import dmangos.world.character.quests : Quest;
     import dmangos.world.combat.relations : ReputationRank;
     import dmangos.world.character.reputation : FactionFlag;
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata;
-    import dmangos.world.objects.updatefields;
+    import dmangos.protocol.updatefields;
     import dmangos.world.data.worlddata : OnKillReputation;
 
     auto db = newDatabase();
@@ -500,7 +500,7 @@ unittest
     import dmangos.dbc : buildDbc;
     import dmangos.world.data.clientdata : factionFormat, spellRangeFormat;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.session.opcodes;
+    import dmangos.protocol.opcodes;
     import dmangos.world.character.player : PlayerState;
     import dmangos.world.spells.casting : SpellTargets, TargetFlags;
     import dmangos.world.spells.spellhandlers : testSpell;

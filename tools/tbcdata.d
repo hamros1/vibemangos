@@ -130,7 +130,7 @@ private void checkSpellBonusFields(const ClientData client, const imported!"dman
     import dmangos.world.character.playercreate : KnownAbilities;
     import dmangos.world.core.defines : PlayerClass;
     import dmangos.world.data.worlddata : LevelStats, PlayerInfo, WorldData;
-    import dmangos.world.objects.updatefields;
+    import dmangos.protocol.updatefields;
     import dmangos.world.spells : SpellInfo;
     import dmangos.world.spells.auras : makeAura;
 

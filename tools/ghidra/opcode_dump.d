@@ -1,8 +1,8 @@
 /// Prints this build's `Opcode` members with their values (`NAME 0xVALUE`), for `opcode_gaps.py` and `cmsg_gaps.py`
 /// (docs/research/client-gaps.md): `dmd -version=Have_dmangos [-version=ClientTbc|ClientWotlk] -Isource
-/// -i=dmangos.world.session.opcodes -i=dmangos.clientversion tools/ghidra/opcode_dump.d`.
+/// -i=dmangos.protocol.opcodes -i=dmangos.clientversion tools/ghidra/opcode_dump.d`.
 import std.stdio : writefln;
-import dmangos.world.session.opcodes : Opcode;
+import dmangos.protocol.opcodes : Opcode;
 
 void main()
 {

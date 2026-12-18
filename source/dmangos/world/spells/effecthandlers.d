@@ -120,13 +120,13 @@ final class SpellEffects
     import dmangos.world.spells.modifiers : SpellModOp;
     import dmangos.world.objects.gameobject : GameObject;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.protocol.opcodes : Opcode;
     import dmangos.world.spells.casting : executeTarget, SpellCastResult, SpellTargets, TargetFlags;
     import dmangos.protocol.spell : executeLog, healLog, energizeLog;
     import dmangos.world.spells.ids;
     import dmangos.world.spells : SpellInfo;
     import dmangos.world.combat.unit : UnitKind, UnitRef;
-    import dmangos.world.objects.updatefields;
+    import dmangos.protocol.updatefields;
 
     /// 2.4.3's Misdirection, 3.3.5a's Tricks of the Trade (effect 130): the spell, the ally the threat goes to, its share.
     private struct ThreatRedirect
@@ -982,7 +982,7 @@ version (unittest)
     import core.time : MonoTime;
     import dmangos.world.creatures.creature : Creature;
     import dmangos.world.core.map : Map;
-    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.protocol.opcodes : Opcode;
     import dmangos.world.character.player : PlayerState;
     import dmangos.world.spells.casting : SpellTargets, TargetFlags;
     import dmangos.world.spells.ids;
@@ -1015,7 +1015,7 @@ version (unittest)
             import dmangos.world.objects : HighGuid, makeGuid;
             import dmangos.world.tests.testclient : loggedIn, newCreationContext, newDatabase;
             import dmangos.world.tests.testdata : creatureInnkeeper, innkeeperSpawn, spellRangeRow;
-            import dmangos.world.objects.updatefields;
+            import dmangos.protocol.updatefields;
 
             db = newDatabase();
             context = newCreationContext(db);
@@ -1150,7 +1150,7 @@ unittest
 {
     import std.math : abs, sqrt;
     import dmangos.bytes : ByteReader;
-    import dmangos.world.objects.updatefields;
+    import dmangos.protocol.updatefields;
 
     auto a = new Arena;
     enum uint charge = 96004;
@@ -1193,7 +1193,7 @@ unittest
 {
     import std.algorithm.searching : canFind;
     import dmangos.world.tests.testclient : opcodesOf;
-    import dmangos.world.objects.updatefields;
+    import dmangos.protocol.updatefields;
 
     auto a = new Arena;
     enum uint burn = 96006, pact = 96007, coil = 96008, hands = 96009;
@@ -1283,7 +1283,7 @@ unittest
     import dmangos.world.session.packets : ClientGuid;
     import dmangos.world.tests.testclient : opcodesOf;
     import std.algorithm.searching : canFind;
-    import dmangos.world.objects.updatefields;
+    import dmangos.protocol.updatefields;
 
     auto a = new Arena;
     enum uint vanish = 96014, feign = 96015, fade = 96016;
@@ -1414,7 +1414,7 @@ unittest
     import dmangos.world.spells.auras : makeAura;
     import dmangos.world.tests.testclient : loggedIn, newCreationContext;
     import dmangos.world.cluster.replication : encodeState;
-    import dmangos.world.core.grid : cellKeyAt;
+    import dmangos.grid : cellKeyAt;
 
     auto trap = cast(GameObject) a.map.findObject(first);
     auto spot = at;
@@ -1464,7 +1464,7 @@ unittest
     import std.algorithm.searching : canFind;
     import dmangos.world.spells.auras : AuraType;
     import dmangos.world.tests.testclient : opcodesOf;
-    import dmangos.world.objects.updatefields;
+    import dmangos.protocol.updatefields;
 
     auto a = new Arena;
     enum uint life = 96021, mana = 96022;
@@ -1515,7 +1515,7 @@ unittest
     import dmangos.world.spells.auras : AuraType;
     import dmangos.world.tests.testdata : creatureInnkeeper;
     import dmangos.world.combat.unit : Blow, dealDamage;
-    import dmangos.world.objects.updatefields;
+    import dmangos.protocol.updatefields;
 
     size_t demons, none;
     foreach (uint seed; 0 .. 400)
@@ -1555,7 +1555,7 @@ unittest
 unittest
 {
     import dmangos.world.spells.auras : AuraType;
-    import dmangos.world.objects.updatefields;
+    import dmangos.protocol.updatefields;
 
     auto a = new Arena;
     enum uint siphon = 96029;
@@ -1581,7 +1581,7 @@ unittest
 {
     import std.math : isClose;
     import dmangos.world.spells.auras : AuraSet, AuraType;
-    import dmangos.world.objects.updatefields;
+    import dmangos.protocol.updatefields;
 
     auto a = new Arena;
     enum uint beasts = 96023, herbs = 96024, mark = 96025, aspect = 96026, wrath = 96027;
@@ -1634,7 +1634,7 @@ unittest
     import std.math : isClose;
     import dmangos.world.spells.auras : AuraType, makeAura;
     import dmangos.world.core.defines : Power, Stat;
-    import dmangos.world.objects.updatefields;
+    import dmangos.protocol.updatefields;
 
     auto a = new Arena;
     auto me = a.me;
@@ -1693,7 +1693,7 @@ unittest
 {
     import dmangos.world.spells.auras : AuraType;
     import dmangos.world.core.defines : UnitFlags;
-    import dmangos.world.objects.updatefields;
+    import dmangos.protocol.updatefields;
 
     auto a = new Arena;
     enum uint hidden = 96035, intervention = 96036;

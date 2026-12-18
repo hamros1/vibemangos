@@ -12,7 +12,7 @@ import std.math : isClose;
 import dmangos.world.core.defines : PlayerClass, Stat;
 import dmangos.world.character.player : PlayerState;
 import dmangos.world.tests.realspelltests : haveRealData, RealWorld;
-import dmangos.world.objects.updatefields;
+import dmangos.protocol.updatefields;
 
 private enum ubyte raceNightElf = 4, raceDwarf = 3;
 
@@ -79,7 +79,7 @@ unittest
 {
     import dmangos.world.core.context : WorldContext;
     import dmangos.world.creatures.creature : CreatureSpawn;
-    import dmangos.world.core.grid : cellKeyAt;
+    import dmangos.grid : cellKeyAt;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.data.worlddata : PoolMember;
 
@@ -206,7 +206,7 @@ unittest
 unittest
 {
     import dmangos.world.character.loot : Loot, LootItem, LootRoll, LootRule, Looter;
-    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.protocol.opcodes : Opcode;
     import std.algorithm.searching : canFind;
 
     if (!haveRealData())

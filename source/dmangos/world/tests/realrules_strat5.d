@@ -55,7 +55,7 @@ private void silverHand(WorldData d, ClientData c)
 private void sentryTotem(WorldData d, ClientData c)
 {
     import dmangos.bytes : ByteWriter;
-    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.protocol.opcodes : Opcode;
 
     enum uint sentry = 6495, graceOfAir = 8835, totem = 3968;
     enum ubyte shaman = 7, orc = 2;

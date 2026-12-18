@@ -38,7 +38,7 @@ final class GameObjectFactory
         if (const state = spawn.guid in data.gameObjectAddonStates)
             if (go.template_ !is null && (go.template_.type == GameObjectType.door || go.template_.type == GameObjectType.button))
             {
-                import dmangos.world.objects.updatefields : GAMEOBJECT_STATE;
+                import dmangos.protocol.updatefields : GAMEOBJECT_STATE;
 
                 go.values.set!GAMEOBJECT_STATE(*state);
                 go.values.clearChanges();
@@ -47,7 +47,7 @@ final class GameObjectFactory
         auto towers = worldPvp();
         if (const kit = towers is null ? 0 : towers.artKitOf(spawn.entry, spawn.x, spawn.y, spawn.z))
         {
-            import dmangos.world.objects.updatefields : GAMEOBJECT_ARTKIT;
+            import dmangos.protocol.updatefields : GAMEOBJECT_ARTKIT;
 
             go.values.set!GAMEOBJECT_ARTKIT(kit); // a tower's banner in its holder's colours
         }

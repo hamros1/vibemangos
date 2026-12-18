@@ -99,7 +99,7 @@ mixin template InWorldHandlers()
     import dmangos.log;
     import dmangos.world.social.group : GroupUpdate;
     import dmangos.world.objects.movement : baseMoveSpeed, MovementFlags, MovementInfo, MoveType, movingOrTurning, Position;
-    import dmangos.world.session.opcodes;
+    import dmangos.protocol.opcodes;
     import dmangos.world.session.packets;
     import dmangos.world.spells.auras : AuraInterrupt;
     import dmangos.world.social.tradehandlers : TradeStatus;
@@ -107,7 +107,7 @@ mixin template InWorldHandlers()
     import dmangos.world.character.player : DeathState, PlayerFlags, RestType;
     import dmangos.world.social.channelservice : ChannelOp;
     import dmangos.world.character.teleport : Teleport;
-    import dmangos.world.objects.updatefields : UNIT_FIELD_BYTES_1;
+    import dmangos.protocol.updatefields : UNIT_FIELD_BYTES_1;
     import dmangos.world.data.worlddata : CreateAction;
 
 private:
@@ -1279,7 +1279,7 @@ unittest
 {
     import core.time : Duration, MonoTime, seconds;
     import dmangos.world.character.player : PlayerState, PlayerFlags, RestType;
-    import dmangos.world.objects.updatefields;
+    import dmangos.protocol.updatefields;
 
     auto db = newDatabase();
     auto context = newCreationContext(db, (ref WorldConfig c) { c.logoutDelay = 20; c.playerSaveInterval = 60; });
@@ -1420,7 +1420,7 @@ unittest
     import std.algorithm.searching : count;
     import dmangos.bytes : ByteWriter;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.protocol.opcodes : Opcode;
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata;
     import dmangos.world.data.worlddata : PageText;
@@ -1445,11 +1445,11 @@ unittest
     import std.algorithm.searching : canFind;
     import dmangos.bytes : ByteWriter;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.protocol.opcodes : Opcode;
     import dmangos.world.character.player : PlayerFlags;
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata;
-    import dmangos.world.objects.updatefields : PLAYER_FLAGS;
+    import dmangos.protocol.updatefields : PLAYER_FLAGS;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -1495,7 +1495,7 @@ unittest
     import std.algorithm.searching : canFind;
     import dmangos.bytes : ByteWriter;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.protocol.opcodes : Opcode;
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata;
 
@@ -1533,7 +1533,7 @@ unittest
     import std.zlib : compress, uncompress;
     import dmangos.bytes : ByteReader, ByteWriter;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.protocol.opcodes : Opcode;
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata;
 
@@ -1567,7 +1567,7 @@ unittest
     import dmangos.world.spells.spellhandlers : testSpell;
     import dmangos.world.spells.ids : SpellEffect;
     import dmangos.world.tests.testclient;
-    import dmangos.world.objects.updatefields : PLAYER_CHARACTER_POINTS2;
+    import dmangos.protocol.updatefields : PLAYER_CHARACTER_POINTS2;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);

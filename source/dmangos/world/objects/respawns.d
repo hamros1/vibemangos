@@ -8,7 +8,7 @@ module dmangos.world.objects.respawns;
 import dmangos.bytes : ByteReader, ByteWriter;
 import dmangos.world.objects.gameobject : GameObject, GameObjectSpawn, GameObjectTemplate, GameObjectType, GoLootState;
 import dmangos.world.objects.pools : GameObjectPools;
-import dmangos.world.core.grid : cellKeyAt;
+import dmangos.grid : cellKeyAt;
 import dmangos.world.objects : HighGuid, highGuidOf, makeGuid, temporaryCounterStart, UpdateValues;
 import dmangos.world.core.map : Map;
 import dmangos.world.data.database : DungeonFightCheckpoint, InstanceChestRecord, InstanceCorpseRecord, PickpocketRecord,

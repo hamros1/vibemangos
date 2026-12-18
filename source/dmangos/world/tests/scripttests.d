@@ -20,12 +20,12 @@ import dmangos.clientversion : isTbc;
 import dmangos.bytes : ByteReader, ByteWriter, floatBits;
 import dmangos.world.creatures.creature : Creature, CreatureSpawn;
 import dmangos.world.objects.gameobject : GameObject, GameObjectSpawn, GameObjectTemplate;
-import dmangos.world.core.grid : cellKeyAt;
+import dmangos.grid : cellKeyAt;
 import dmangos.world.objects.movement : Position;
-import dmangos.world.session.opcodes : Opcode;
+import dmangos.protocol.opcodes : Opcode;
 import dmangos.world.tests.testclient;
 import dmangos.world.tests.testdata;
-import dmangos.world.objects.updatefields;
+import dmangos.protocol.updatefields;
 import dmangos.scripting.api : ActionResult;
 import dmangos.world.character.player : PlayerState;
 
@@ -358,7 +358,7 @@ unittest
     import dmangos.cluster.regions : CellRect, Region, RegionState;
     import dmangos.scripting.api : Location, Waypoint;
     import dmangos.world.creatures.creature : TempSpawnType;
-    import dmangos.world.core.grid : cellCoordinate;
+    import dmangos.grid : cellCoordinate;
     import dmangos.world.cluster.migration : encodeBundle;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.character.quests : Quest, QuestState;

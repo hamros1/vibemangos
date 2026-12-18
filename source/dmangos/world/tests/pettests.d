@@ -25,13 +25,13 @@ version (unittest)
     import dmangos.world.creatures.ai : ReactState;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, highGuidOf;
-    import dmangos.world.session.opcodes;
+    import dmangos.protocol.opcodes;
     import dmangos.world.creatures.pet;
     import dmangos.world.creatures.pethandlers;
     import dmangos.world.spells : SpellInfo;
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata;
-    import dmangos.world.objects.updatefields;
+    import dmangos.protocol.updatefields;
 
     enum uint imp = 416, wolf = 299, boar = 113;
 
@@ -579,7 +579,7 @@ unittest
 
     static if (!isWotlk) // Wrath has no training points field.
     {
-        import dmangos.world.objects.updatefields : UNIT_TRAINING_POINTS;
+        import dmangos.protocol.updatefields : UNIT_TRAINING_POINTS;
 
         // The field: points to spend as their complement less one, a debt as it is.
         context.worldData.spells.byId[97003] = testSpell(97003, 2, 6, 10);
@@ -669,7 +669,7 @@ unittest
     import dmangos.serialization : serialize;
     import dmangos.world.creatures.creature : CreatureSpawn;
     import dmangos.world.core.defines : UnitFlags;
-    import dmangos.world.core.grid : cellKeyAt;
+    import dmangos.grid : cellKeyAt;
     import dmangos.world.cluster.replication : encodePlayerState, encodeState;
 
     auto db = newDatabase();
@@ -811,7 +811,7 @@ unittest
     import dmangos.serialization : serialize;
     import dmangos.world.creatures.creature : CreatureSpawn;
     import dmangos.world.core.defines : UnitFlags;
-    import dmangos.world.core.grid : cellKeyAt;
+    import dmangos.grid : cellKeyAt;
     import dmangos.world.cluster.replication : encodePlayerState, encodeState;
     import dmangos.world.spells.casting : SpellTargets;
     import dmangos.world.spells.ids : SpellEffect;
@@ -1008,7 +1008,7 @@ unittest
     import dmangos.world.spells.casting : ImplicitTarget;
     import dmangos.world.spells.spellhandlers : testSpell;
     import dmangos.world.combat.unit : Blow, UnitRef;
-    import dmangos.world.objects.updatefields;
+    import dmangos.protocol.updatefields;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -1712,7 +1712,7 @@ private void apart(WorldContext context,
 {
     import dmangos.dbc : buildDbc;
     import dmangos.world.data.clientdata : factionTemplateFormat;
-    import dmangos.world.objects.updatefields : UNIT_FIELD_FACTIONTEMPLATE;
+    import dmangos.protocol.updatefields : UNIT_FIELD_FACTIONTEMPLATE;
 
     enum uint players = 1, alliance = 2, horde = 4, monsters = 8, allianceTemplate = 901;
     const own = owner.state.values.factionTemplate;
@@ -1732,8 +1732,8 @@ unittest
 {
     import dmangos.world.character.teleport : moveTo;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.objects.updatefields : UNIT_FIELD_CHARM, UNIT_FIELD_CHARMEDBY, UNIT_FIELD_FACTIONTEMPLATE;
-    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.protocol.updatefields : UNIT_FIELD_CHARM, UNIT_FIELD_CHARMEDBY, UNIT_FIELD_FACTIONTEMPLATE;
+    import dmangos.protocol.opcodes : Opcode;
     import std.algorithm.searching : canFind;
     import dmangos.world.tests.testclient;
 

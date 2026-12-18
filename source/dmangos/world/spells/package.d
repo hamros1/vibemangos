@@ -9,6 +9,7 @@
 module dmangos.world.spells;
 
 import dmangos.clientversion : isTbc, isWotlk;
+import dmangos.protocol.spell : CastNeeds;
 import dmangos.world.spells.linktypes : SpellLink;
 import dmangos.world.spells.tooltipmasks : fixAffectMasks;
 import dmangos.world.spells.tooltipformula : Binding;
@@ -132,6 +133,17 @@ struct SpellInfo
     {
         return basePoints[index] + baseDice[index];
     }
+}
+
+/// What a refusal of `info`'s cast names of it (`SMSG_CAST_RESULT`); null for no spell.
+const(CastNeeds)* castNeedsOf(const(SpellInfo)* info) pure nothrow @safe
+{
+    if (info is null)
+        return null;
+    auto needs = new CastNeeds;
+    *needs = CastNeeds(info.equippedItemClass, info.equippedItemSubClassMask, info.reagents,
+        info.casting.requiresSpellFocus, info.casting.totems, info.casting.totemCategories);
+    return needs;
 }
 
 /// The `spell_template` fields casting needs, beside `SpellInfo`'s own.

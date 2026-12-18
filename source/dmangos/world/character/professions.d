@@ -86,7 +86,7 @@ unittest
 {
     import dmangos.world.character : Character;
     import dmangos.world.objects.gameobject : GameObjectSpawn, GameObjectTemplate, GameObjectType;
-    import dmangos.world.core.grid : cellKeyAt;
+    import dmangos.grid : cellKeyAt;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.cluster.replication : encodeState;
     import dmangos.world.spells.casting : SpellCastResult;
@@ -167,9 +167,9 @@ final class Professions
     import dmangos.world.spells.casting : SpellCastResult, SpellTargets;
     import dmangos.world.spells.ids : SpellEffect;
     import dmangos.world.spells : SpellInfo;
-    import dmangos.world.objects.updatefields;
+    import dmangos.protocol.updatefields;
     import dmangos.protocol.spell : ClientUnlearnSkill;
-    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.protocol.opcodes : Opcode;
 
     /**
      * The client unlearns a skill (a profession): one its race and class may unlearn

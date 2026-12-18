@@ -25,7 +25,7 @@ import dmangos.world.gm.targets : GmRemoteOp;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.core.names : normalizedName;
 import dmangos.world.character.player : PlayerFlags;
-import dmangos.world.objects.updatefields : UNIT_NPC_EMOTESTATE;
+import dmangos.protocol.updatefields : UNIT_NPC_EMOTESTATE;
 import dmangos.world.core.money : Copper;
 import dmangos.clientversion : isTbc;
 

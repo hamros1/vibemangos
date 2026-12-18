@@ -28,10 +28,11 @@ import dmangos.bytes : ByteReader, ByteWriter, PacketException;
 import dmangos.cluster.protocol : GroupLootRoll, QuestLootCheck;
 import dmangos.serialization : LengthPrefix;
 import dmangos.world.data.database : LootAwardKey, LootAwardResult;
-import dmangos.world.session.opcodes : Opcode;
+import dmangos.protocol.opcodes : Opcode;
 import dmangos.world.data.worlddata : ItemTemplate;
 import dmangos.clientversion : isTbc, isWotlk;
 import dmangos.world.data.worlddata : suffixFactorOf;
+public import dmangos.protocol.loot : LootSlotType, ClientLootType, LootError, RollVote, lootRollSeconds;
 
 package(dmangos.world) LootAwardKey lootAwardKey(const ref GroupLootRoll award)
 {
@@ -206,58 +207,9 @@ enum LootRule : ubyte
     notGroup = 5,
 }
 
-/// `LootSlotType`: what a looter may do with an item it is shown; `none`: it is not shown.
-enum LootSlotType : ubyte
-{
-    normal = 0,
-    view = 1,
-    master = 2,
-    reqs = 3,
-    owner = 4, /// 3.3.5a: the looter's alone: no question of binding first (the client's `CGLootInfo`, LootFrame.cpp)
-    none = 0xFF,
-}
-
 /// A blocked item's slot (locked, or under a roll): 2.4.3's `LOOT_SLOT_LOCKED` is 3, 1.12's 1 (CMaNGOS-tbc and
 /// CMaNGOS-classic `LootMgr.h`).
 enum LootSlotType lockedSlot = isTbc ? LootSlotType.reqs : LootSlotType.view;
-
-/// `ClientLootType`
-enum ClientLootType : ubyte
-{
-    corpse = 1,
-    pickpocketing = 2,
-    fishing = 3,
-    disenchanting = 4,
-}
-
-/// `LootError`
-enum LootError : ubyte
-{
-    didntKill = 0,
-    tooFar = 4,
-    badFacing = 5,
-    locked = 6,
-    notStanding = 8,
-    stunned = 9,
-    playerNotFound = 10,
-    masterInvFull = 12,
-    masterUniqueItem = 13,
-    masterOther = 14,
-}
-
-/// `RollVote`
-enum RollVote : ubyte
-{
-    pass = 0,
-    need = 1,
-    greed = 2,
-    disenchant = 3,
-    notEmittedYet = 4,
-    notValid = 5,
-}
-
-/// A group roll's time: a minute to choose.
-enum lootRollSeconds = 60;
 
 /**
  * How long an award sent to another node may go unanswered. Then the loot's node records a refusal under the

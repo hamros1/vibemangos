@@ -18,7 +18,7 @@ import dmangos.world.character.calendarstore : CalendarEventRecord;
 import dmangos.world.data.database.memory : MemoryWorldDatabase;
 import dmangos.world.core.context : WorldContext;
 import dmangos.world.objects.movement : Position;
-import dmangos.world.session.opcodes : Opcode;
+import dmangos.protocol.opcodes : Opcode;
 import dmangos.world.tests.testclient;
 import dmangos.world.tests.testdata;
 

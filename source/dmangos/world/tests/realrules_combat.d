@@ -352,7 +352,7 @@ unittest
     if (!haveRealData())
         return;
     import dmangos.world.core.defines : UnitFlags;
-    import dmangos.world.objects.updatefields : UNIT_FIELD_FLAGS;
+    import dmangos.protocol.updatefields : UNIT_FIELD_FLAGS;
 
     auto w = RealWorld.make();
     auto lock = w.character(508, "Gulvar", 9, 60, [], raceOrc);
@@ -389,7 +389,7 @@ unittest
     if (!haveRealData())
         return;
     import dmangos.world.core.defines : UnitFlags;
-    import dmangos.world.objects.updatefields : UNIT_FIELD_FLAGS, UNIT_FIELD_HEALTH;
+    import dmangos.protocol.updatefields : UNIT_FIELD_FLAGS, UNIT_FIELD_HEALTH;
     import dmangos.world.spells.casting : SpellCastResult;
 
     enum uint fireBlast = 2136;

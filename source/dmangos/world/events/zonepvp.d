@@ -93,7 +93,7 @@ final class ZonePvp
         import dmangos.world.core.defines : UnitFlags;
         import dmangos.world.character.player : DeathState;
         import dmangos.world.spells.ids : AuraType;
-        import dmangos.world.objects.updatefields : UNIT_FIELD_FLAGS;
+        import dmangos.protocol.updatefields : UNIT_FIELD_FLAGS;
 
         static if (isWotlk) // Wintergrasp's ranks, Halaa and the quests that ask for players: told of the player's kills
             if (me.honor.honorableKilled is null)
@@ -146,7 +146,7 @@ final class ZonePvp
     private void sendWorldPvpChanges(const(uint[2])[] before, const(uint[2])[] now)
     {
         import dmangos.world.core.map : packetBody;
-        import dmangos.world.session.opcodes : Opcode;
+        import dmangos.protocol.opcodes : Opcode;
 
         uint[uint] was;
         foreach (s; before)

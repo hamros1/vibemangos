@@ -328,7 +328,7 @@ final class ClassRules
     import dmangos.world.spells.casting : SpellCastResult, SpellMissInfo, SpellTargets, TargetFlags;
     import dmangos.world.spells : SpellInfo;
     import dmangos.world.combat.unit : UnitKind, UnitRef;
-    import dmangos.world.objects.updatefields;
+    import dmangos.protocol.updatefields;
 
     // -----------------------------------------------------------------------
     // Aura states and the reactive timers
@@ -1044,7 +1044,7 @@ final class ClassRules
                 return true;
             if (target.kind == UnitKind.player)
             {
-                import dmangos.world.objects.updatefields : UNIT_FIELD_BOUNDINGRADIUS;
+                import dmangos.protocol.updatefields : UNIT_FIELD_BOUNDINGRADIUS;
 
                 const contact = me.state.values.get!UNIT_FIELD_BOUNDINGRADIUS
                     + target.session.state.values.get!UNIT_FIELD_BOUNDINGRADIUS;
@@ -1361,7 +1361,7 @@ final class ClassRules
         foreach (target; hit)
             if (!me.spells.missileOnTheWay(spell, target))
                 reached ~= target;
-        targetTriggers(spell, reached);
+        targetTriggers(spell, reached, UnitRef.init);
         foreach (target; hit)
             if (spell.hasEffect(SpellEffect.schoolDamage))
                 pyroclasm(spell, target); // Hellfire's ticks, Soul Fire
@@ -1378,7 +1378,7 @@ final class ClassRules
      * Improved Scorch, Shadow Weaving, Relentless Strikes, Initiative) may cast its spell at each target hit, by its
      * amount as a chance (and its points a combo point).
      */
-    package void targetTriggers(const(SpellInfo)* spell, const(ulong)[] hit, UnitRef remote = UnitRef.init)
+    package void targetTriggers(const(SpellInfo)* spell, const(ulong)[] hit, UnitRef remote)
     {
         import dmangos.world.spells.modifiers : affects;
 

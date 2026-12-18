@@ -30,7 +30,7 @@ import dmangos.world.character : Character;
 import dmangos.world.creatures.creature : Creature;
 import dmangos.world.data.database : OutdoorQuestUpdate, OutdoorScriptCheckpoint, OutdoorSummonRequest, OutdoorWorldState,
     QuestActorCheckpoint;
-import dmangos.world.core.grid : noCell;
+import dmangos.grid : noCell;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.character.quests : QuestStatus;
 
@@ -310,7 +310,7 @@ struct ScriptThing
     import dmangos.world.objects.gameobject : GameObject;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.cluster.replication : Replica;
-    import dmangos.world.objects.updatefields : TypeId;
+    import dmangos.protocol.updatefields : TypeId;
 
     ulong guid;
     Position position;
@@ -520,7 +520,7 @@ final class DbScripts
     import dmangos.world.creatures.creature : Creature;
     import dmangos.world.data.database : OutdoorScriptCheckpoint, OutdoorSummonKind, OutdoorSummonRequest, OutdoorWorldState, QuestActorCheckpoint;
     import dmangos.world.objects.gameobject : GameObject;
-    import dmangos.world.core.grid : noCell;
+    import dmangos.grid : noCell;
     import dmangos.world.core.map : GameObjectOnMap, Map;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.cluster.replication : Replica;
@@ -787,7 +787,7 @@ final class DbScripts
             ScriptCommand.openDoor, ScriptCommand.closeDoor))
             return scriptGameObjectBuddies(step, map, source, target, buddies);
         import dmangos.world.objects : counterOf;
-        import dmangos.world.objects.updatefields : OBJECT_FIELD_ENTRY, UNIT_FIELD_HEALTH;
+        import dmangos.protocol.updatefields : OBJECT_FIELD_ENTRY, UNIT_FIELD_HEALTH;
 
         const deadOk = (step.dataFlags & ScriptFlag.buddyIsDespawned) != 0;
         const observeOtherNodes = !map.instanceId && sendScriptCreatureStep !is null
@@ -875,7 +875,7 @@ final class DbScripts
         ref ScriptThing[] buddies)
     {
         import dmangos.cluster.regions : cellMin, cellMax;
-        import dmangos.world.core.grid : cellCoordinate, cellKey;
+        import dmangos.grid : cellCoordinate, cellKey;
         import dmangos.world.objects : makeGuid, HighGuid;
         import std.algorithm.comparison : max, min;
 
@@ -1014,7 +1014,7 @@ final class DbScripts
     /// A known static buddy's relay follows its spawn cell, even if the destination changes workers.
     private ulong forwardedRelayHome(Map map, const ref ScriptThing source)
     {
-        import dmangos.world.core.grid : cellKeyAt;
+        import dmangos.grid : cellKeyAt;
         import dmangos.world.objects : counterOf, highGuidOf, HighGuid, isCreatureGuid;
 
         const counter = counterOf(source.guid);
@@ -1047,7 +1047,7 @@ final class DbScripts
                         found = true;
                 if (!found && !map.instanceId)
                 {
-                    import dmangos.world.objects.updatefields : OBJECT_FIELD_ENTRY, UNIT_FIELD_HEALTH;
+                    import dmangos.protocol.updatefields : OBJECT_FIELD_ENTRY, UNIT_FIELD_HEALTH;
 
                     foreach (mirror; map.creatureReplicasNear(at, step.datalong2))
                         if (mirror.guid != searcher.guid && mirror.fields[OBJECT_FIELD_ENTRY] == step.datalong

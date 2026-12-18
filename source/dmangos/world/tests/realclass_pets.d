@@ -20,14 +20,14 @@ import dmangos.bytes : ByteReader;
 import dmangos.world.spells.auras : Aura, AuraType, makeAura;
 import dmangos.world.creatures.creature : Creature, TempSpawnType;
 import dmangos.world.objects.movement : MoveType;
-import dmangos.world.session.opcodes : Opcode;
+import dmangos.protocol.opcodes : Opcode;
 import dmangos.world.tests.realspelltests : haveRealData, RealWorld;
 import dmangos.world.spells.casting : SpellTargets, TargetFlags;
 import dmangos.world.spells : SpellInfo;
 import dmangos.world.tests.testclient;
 import dmangos.world.tests.testdata : raceOrc;
 private enum ubyte raceDwarf = 3; // (an Alliance hunter: Stormwind's guards leave its pet alone)
-import dmangos.world.objects.updatefields;
+import dmangos.protocol.updatefields;
 
 // ---------------------------------------------------------------------------
 // Helpers

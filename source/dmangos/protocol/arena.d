@@ -8,11 +8,54 @@ module dmangos.protocol.arena;
 import dmangos.serialization;
 import dmangos.bytes : ByteWriter;
 import dmangos.protocol.packet : Packet;
-import dmangos.world.data.database : ArenaTeamRecord;
-import dmangos.world.social.arenateam : ArenaTeamCommand, ArenaTeamError, ArenaTeamEvent, arenaCharterCosts,
-    arenaCharters, arenaTypes, signaturesNeeded;
-import dmangos.world.session.opcodes : Opcode;
+import dmangos.protocol.opcodes : Opcode;
 import dmangos.clientversion : isWotlk;
+
+/// The three team sizes, and the slot (0..2) a player keeps each in (`ArenaTeam::GetSlotByType`).
+enum ubyte[3] arenaTypes = [2, 3, 5];
+
+/// The command a `SMSG_ARENA_TEAM_COMMAND_RESULT` answers (`ArenaTeamCommandTypes`).
+enum ArenaTeamCommand : uint
+{
+    create = 0x00,
+    invite = 0x01,
+    quit = 0x03,
+    founder = 0x0E,
+}
+
+/// Its errors (`ArenaTeamCommandErrors`; the client's `ERR_ARENA_TEAM_*` strings).
+enum ArenaTeamError : uint
+{
+    none = 0x00,
+    internal = 0x01,
+    alreadyInArenaTeam = 0x02,
+    alreadyInArenaTeamS = 0x03,
+    invitedToArenaTeam = 0x04,
+    alreadyInvitedS = 0x05,
+    nameInvalid = 0x06,
+    nameExistsS = 0x07,
+    leaderLeaveS = 0x08,
+    permissions = 0x08,
+    playerNotInTeam = 0x09,
+    playerNotInTeamSS = 0x0A,
+    playerNotFoundS = 0x0B,
+    notAllied = 0x0C,
+    ignoringYouS = 0x13,
+    targetTooLowS = 0x15,
+    tooManyMembersS = 0x16,
+    teamsLocked = 0x1D, /// WoW 2.4.3 build 8606 maps this command result to ERR_ARENA_TEAMS_LOCKED.
+}
+
+/// The events of `SMSG_ARENA_TEAM_EVENT` (`ArenaTeamEvents`).
+enum ArenaTeamEvent : ubyte
+{
+    joined = 3,         /// player, team
+    left = 4,           /// player, team
+    removed = 5,        /// player, team, captain
+    leaderIs = 6,       /// player, team
+    leaderChanged = 7,  /// old captain, new captain, team
+    disbanded = 8,      /// captain, team
+}
 
 /// `SMSG_ARENA_TEAM_COMMAND_RESULT`: `command` on team `team` and player `player` came to `error`.
 Packet arenaTeamCommandResult(ArenaTeamCommand command, string team, string player, ArenaTeamError error)
@@ -25,8 +68,9 @@ Packet arenaTeamCommandResult(ArenaTeamCommand command, string team, string play
     return Packet(Opcode.SMSG_ARENA_TEAM_COMMAND_RESULT, w.data);
 }
 
-/// `SMSG_ARENA_TEAM_QUERY_RESPONSE`: a team's name, size and banner.
-Packet arenaTeamQueryResponse(const ref ArenaTeamRecord team)
+/// `SMSG_ARENA_TEAM_QUERY_RESPONSE`: a team's name, size and banner (`team`, here and below: as
+/// `dmangos.world.data.database.ArenaTeamRecord` has them).
+Packet arenaTeamQueryResponse(Team)(const ref Team team)
 {
     ByteWriter w;
     w.put(team.id);
@@ -38,7 +82,7 @@ Packet arenaTeamQueryResponse(const ref ArenaTeamRecord team)
 }
 
 /// `SMSG_ARENA_TEAM_STATS`: a team's rating, games and rank.
-Packet arenaTeamStats(const ref ArenaTeamRecord team)
+Packet arenaTeamStats(Team)(const ref Team team)
 {
     ByteWriter w;
     w.put(team.id);
@@ -52,7 +96,7 @@ Packet arenaTeamStats(const ref ArenaTeamRecord team)
 }
 
 /// `SMSG_ARENA_TEAM_ROSTER`: a team's members, each with its guid (`guids`), and the level of those online (0: not).
-Packet arenaTeamRoster(const ref ArenaTeamRecord team, const(ulong)[] guids, const(ubyte)[] onlineLevels)
+Packet arenaTeamRoster(Team)(const ref Team team, const(ulong)[] guids, const(ubyte)[] onlineLevels)
 {
     ByteWriter w;
     w.put(team.id);
@@ -101,7 +145,7 @@ Packet arenaTeamEvent(ArenaTeamEvent event, const(string)[] strings, ulong guid 
 }
 
 /// `MSG_INSPECT_ARENA_TEAMS`: player `guid`'s team in slot `slot`, and its own games and rating there.
-Packet inspectArenaTeams(ulong guid, ubyte slot, const ref ArenaTeamRecord team, uint memberGamesSeason,
+Packet inspectArenaTeams(Team)(ulong guid, ubyte slot, const ref Team team, uint memberGamesSeason,
     uint personalRating)
 {
     ByteWriter w;
@@ -125,8 +169,10 @@ Packet arenaNoTeam(ubyte type)
     return Packet(Opcode.SMSG_ARENA_ERROR, w.data);
 }
 
-/// `SMSG_PETITION_SHOWLIST` of an arena organizer: the three charters, each its item, model, price and signatures.
-Packet arenaCharterList(ulong npc, uint displayId)
+/// `SMSG_PETITION_SHOWLIST` of an arena organizer: the three charters, each its item (`items`, by team size),
+/// model, price (`prices`) and signatures.
+Packet arenaCharterList(ulong npc, uint displayId, const uint[arenaTypes.length] items,
+    const uint[arenaTypes.length] prices)
 {
     ByteWriter w;
     w.put(npc);
@@ -134,9 +180,9 @@ Packet arenaCharterList(ulong npc, uint displayId)
     foreach (i, type; arenaTypes)
     {
         w.put(cast(uint)(i + 1));
-        w.put(arenaCharters[i]);
+        w.put(items[i]);
         w.put(displayId);
-        w.put(arenaCharterCosts[i]);
+        w.put(prices[i]);
         w.put(uint(isWotlk ? 1 : type)); // (3.3.5a: 1 marks an arena charter, `OnPetitionShowList`)
         w.put(uint(type));
     }
@@ -154,15 +200,15 @@ Packet petitionRenamed(ulong charter, string name)
 
 unittest
 {
-    ArenaTeamRecord t;
+    static struct Team { uint id; string name; ubyte type; uint[5] emblem; }
+    Team t;
     t.id = 3;
     t.name = "Pit";
     t.type = 2;
     const q = arenaTeamQueryResponse(t);
     assert(q.body_.length == 4 + 4 + 4 + 5 * 4 && q.body_[4 .. 8] == cast(const(ubyte)[]) "Pit\0");
     assert(arenaTeamEvent(ArenaTeamEvent.joined, ["A", "Pit"], 9).body_.length == 2 + 2 + 4 + 8);
-    assert(arenaCharterList(1, 16161).body_.length == 8 + 1 + 3 * 24);
-    assert(signaturesNeeded(arenaTypes[0]) == 1);
+    assert(arenaCharterList(1, 16161, [1, 2, 3], [4, 5, 6]).body_.length == 8 + 1 + 3 * 24);
 }
 
 /// `CMSG_ARENA_TEAM_QUERY`, `CMSG_ARENA_TEAM_ROSTER`, `CMSG_ARENA_TEAM_LEAVE`, `CMSG_ARENA_TEAM_DISBAND`

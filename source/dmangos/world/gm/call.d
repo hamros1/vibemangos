@@ -228,7 +228,7 @@ final class GmCall
     /// The guid the player who typed the command has selected (`UNIT_FIELD_TARGET`); 0: nothing.
     @property ulong selection()
     {
-        import dmangos.world.objects.updatefields : UNIT_FIELD_TARGET;
+        import dmangos.protocol.updatefields : UNIT_FIELD_TARGET;
 
         return typedBy.state.values.get!UNIT_FIELD_TARGET;
     }
@@ -236,7 +236,7 @@ final class GmCall
     /// Selects `guid` for the player who typed the command, as clicking it would.
     void select(ulong guid)
     {
-        import dmangos.world.objects.updatefields : UNIT_FIELD_TARGET;
+        import dmangos.protocol.updatefields : UNIT_FIELD_TARGET;
 
         typedBy.state.values.set!UNIT_FIELD_TARGET(guid);
     }

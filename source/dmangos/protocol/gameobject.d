@@ -6,7 +6,7 @@ module dmangos.protocol.gameobject;
 
 import dmangos.bytes : ByteWriter;
 import dmangos.protocol.packet : Packet;
-import dmangos.world.session.opcodes : Opcode;
+import dmangos.protocol.opcodes : Opcode;
 
 /// `SMSG_GAMEOBJECT_CUSTOM_ANIM`: game object `guid` plays its custom animation `slot` (spells, scripts, a bobber).
 Packet gameObjectAnimation(ulong guid, uint slot)

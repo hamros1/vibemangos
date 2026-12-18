@@ -11,6 +11,7 @@
 module dmangos.world.social.auctionhouse;
 
 import dmangos.clientversion : isTbc;
+public import dmangos.protocol.auction : AuctionError, AuctionAction;
 
 
 /// The shortest auction: 2 hours; an auction lasts 1, 4 or 12 times as long. 2.4.3's: 12 hours, 1, 2 or 4 times
@@ -21,27 +22,6 @@ enum uint[3] auctionLengths = isTbc ? [1, 2, 4] : [1, 4, 12];
 
 /// Auctions on one page of the client's list.
 enum uint auctionPageSize = 50;
-
-/// `AuctionError`
-enum AuctionError : uint
-{
-    ok = 0,
-    inventory = 1,
-    database = 2,
-    notEnoughMoney = 3,
-    itemNotFound = 4,
-    higherBid = 5,
-    bidIncrement = 7,
-    bidOwn = 10,
-}
-
-/// `AuctionAction`
-enum AuctionAction : uint
-{
-    started = 0,
-    removed = 1,
-    bidPlaced = 2,
-}
 
 /// What an auction mail's subject says happened.
 enum AuctionMail : uint
@@ -82,6 +62,15 @@ struct AuctionRecord
     uint startBid;
     uint deposit;
     string enchantments; /// Item-instance enchantments, loaded with the auction listings.
+
+    /// The item's enchantment fields, as `enchantments` keeps them
+    /// (`dmangos.world.character.inventory.savedEnchantments`).
+    int[] enchantmentFields() const pure @safe
+    {
+        import dmangos.world.character.inventory : savedEnchantments;
+
+        return savedEnchantments(enchantments);
+    }
 
     /// The least a new bid adds (none before the first): 5% of the bid, rounded down to 5 copper below 1 silver and to
     /// two significant digits above, and 1 copper at least (measured on retail by CMaNGOS, classic 91df1d54).

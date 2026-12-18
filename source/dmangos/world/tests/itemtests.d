@@ -15,7 +15,7 @@ import dmangos.world.core.defines : inventorySlotBag0;
 import dmangos.world.objects.gameobject : GameObject, GameObjectSpawn, GameObjectTemplate, GameObjectType;
 import dmangos.world.character.loot : lootRow;
 import dmangos.world.objects.movement : Position;
-import dmangos.world.session.opcodes;
+import dmangos.protocol.opcodes;
 import dmangos.world.session.packets : ClientGuid, ClientItemPos;
 import dmangos.world.character.player : PlayerState;
 import dmangos.world.spells.casting : SpellCastResult, SpellTargets, TargetFlags;
@@ -23,7 +23,7 @@ import dmangos.world.spells.spellhandlers : testSpell;
 import dmangos.world.spells.ids : DamageClass;
 import dmangos.world.tests.testclient;
 import dmangos.world.tests.testdata;
-import dmangos.world.objects.updatefields;
+import dmangos.protocol.updatefields;
 
 /// What `SMSG_CAST_RESULT` says: the reason (`ok` for success) and the number after it, if any.
 private SpellCastResult castReason(const(ServerPacketRead)[] packets, out uint extra)
@@ -244,7 +244,7 @@ private ubyte[] useItem(ubyte bag, ubyte slot)
 unittest
 {
     import dmangos.world.creatures.creature : TempSpawnType;
-    import dmangos.world.core.grid : cellKeyAt;
+    import dmangos.grid : cellKeyAt;
     import dmangos.world.cluster.replication : encodeState;
     import dmangos.world.spells.ids : ImplicitTarget, SpellEffect;
 

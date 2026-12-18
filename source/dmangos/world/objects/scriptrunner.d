@@ -10,7 +10,7 @@ import std.typecons : Flag, No, Yes;
 import dmangos.world.objects.gameobject : GameObject, GameObjectSpawn, GameObjectTemplate, GameObjectType, GoLootState;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.events.wareffort : WarEffort, WarEffortHost;
-import dmangos.world.session.opcodes : ChatType, Language, Opcode;
+import dmangos.protocol.opcodes : ChatType, Language, Opcode;
 import dmangos.world.core.map : Map;
 import dmangos.world.spells.difficulty : hasScriptAura;
 import dmangos.world.creatures.npcdata : BroadcastText;
@@ -257,7 +257,7 @@ final class ObjectScripts
         void hostCustomAnim()
         {
             import dmangos.protocol.gameobject : gameObjectAnimation;
-            import dmangos.world.session.opcodes : Opcode;
+            import dmangos.protocol.opcodes : Opcode;
 
             map.sendToObservers(go.guid, gameObjectAnimation(go.guid, 0));
         }
@@ -265,7 +265,7 @@ final class ObjectScripts
         void hostPlaySound(uint sound, bool music)
         {
             import dmangos.bytes : ByteWriter;
-            import dmangos.world.session.opcodes : Opcode;
+            import dmangos.protocol.opcodes : Opcode;
 
             import dmangos.protocol.worldstate : playMusic, playSound;
 
@@ -371,7 +371,7 @@ final class ObjectScripts
 
         void hostArtKit(uint kit)
         {
-            import dmangos.world.objects.updatefields : GAMEOBJECT_ARTKIT;
+            import dmangos.protocol.updatefields : GAMEOBJECT_ARTKIT;
 
             go.values.set!GAMEOBJECT_ARTKIT(kit);
             map.flushGameObject(go);
@@ -465,7 +465,7 @@ final class ObjectScripts
 
         ActionResult hostObjectFlags(EntityRef object, uint flags, bool set)
         {
-            import dmangos.world.objects.updatefields : GAMEOBJECT_FLAGS;
+            import dmangos.protocol.updatefields : GAMEOBJECT_FLAGS;
 
             auto other = cast(GameObject) map.findObject(object.guid);
             if (other is null)

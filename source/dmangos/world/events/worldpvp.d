@@ -40,7 +40,7 @@ import dmangos.protocol.battleground : defenseMessage;
 import dmangos.protocol.worldstate : updateWorldState;
 import dmangos.world.creatures.creature : Creature;
 import dmangos.world.spells.auraapplication : applyAura;
-import dmangos.world.session.opcodes : ChatType;
+import dmangos.protocol.opcodes : ChatType;
 import dmangos.world.events.outlandtowers;
 import dmangos.world.events.halaa;
 public import dmangos.world.events.zonepvp : ZonePvp;
@@ -1835,7 +1835,7 @@ final class WorldPvpFollower
     {
         import dmangos.protocol.chat : monsterChatPacket;
         import dmangos.world.creatures.npcdata : BroadcastText;
-        import dmangos.world.session.opcodes : Language;
+        import dmangos.protocol.opcodes : Language;
 
         const said = env.worldData.npcs.broadcastTexts.get(text, BroadcastText.init);
         if (said.maleText.length || said.femaleText.length)
@@ -2187,7 +2187,7 @@ final class WorldPvpFollower
     {
         import dmangos.world.objects.gameobject : GameObject;
         import dmangos.world.objects.movement : Position;
-        import dmangos.world.objects.updatefields : GAMEOBJECT_ARTKIT;
+        import dmangos.protocol.updatefields : GAMEOBJECT_ARTKIT;
 
         foreach (ref t; towers)
         {
@@ -2212,7 +2212,7 @@ final class WorldPvpFollower
     private void dressFlightMaster()
     {
         import dmangos.world.objects.movement : Position;
-        import dmangos.world.objects.updatefields : UNIT_FIELD_FACTIONTEMPLATE;
+        import dmangos.protocol.updatefields : UNIT_FIELD_FACTIONTEMPLATE;
 
         const holder = state.towers[Tower.plaguewood].holder;
         auto map = context.existingMap(towersMap);
@@ -2312,7 +2312,7 @@ final class WorldPvpFollower
     private void zoneDefenseNotice(uint zone, string words)
     {
         import dmangos.bytes : ByteWriter;
-        import dmangos.world.session.opcodes : Opcode;
+        import dmangos.protocol.opcodes : Opcode;
 
         if (words.length == 0)
             return;

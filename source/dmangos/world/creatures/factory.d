@@ -243,7 +243,7 @@ final class CreatureFactory
     /// `creature` at `level`: its health, mana, armor and damage the class stats' for it (`InitStatsForLevel`).
     void setLevel(Creature creature, uint level)
     {
-        import dmangos.world.objects.updatefields : UNIT_FIELD_DISPLAYID;
+        import dmangos.protocol.updatefields : UNIT_FIELD_DISPLAYID;
 
         const t = creature.template_;
         const display = creature.values.get!UNIT_FIELD_DISPLAYID;
@@ -295,7 +295,7 @@ final class CreatureFactory
     private void applySpawnData(Creature creature, const ref SpawnDataTemplate d)
     {
         import dmangos.world.objects.movement : MovementFlags;
-        import dmangos.world.objects.updatefields : UNIT_FIELD_FLAGS, UNIT_NPC_FLAGS;
+        import dmangos.protocol.updatefields : UNIT_FIELD_FLAGS, UNIT_NPC_FLAGS;
 
         if (d.faction)
             if (const entry = client.factionTemplates.lookup(d.faction))
@@ -341,7 +341,7 @@ final class CreatureFactory
     {
         import dmangos.world.spells.auras : AuraType, makeAura;
         import dmangos.world.creatures.creature : chooseDisplay;
-        import dmangos.world.objects.updatefields : UNIT_FIELD_DISPLAYID, UNIT_FIELD_NATIVEDISPLAYID;
+        import dmangos.protocol.updatefields : UNIT_FIELD_DISPLAYID, UNIT_FIELD_NATIVEDISPLAYID;
 
         creature.eventShape = shape.event;
         if (shape.model)

@@ -33,7 +33,7 @@ import dmangos.world.social.dungeonfinderservice : DungeonFinderService;
 import dmangos.world.social.dungeonqueue : DungeonQueue, dungeonDone;
 import core.time : Duration, MonoTime, msecs;
 import dmangos.world.core.online : OnlinePlayer;
-import dmangos.world.session.opcodes : Opcode;
+import dmangos.protocol.opcodes : Opcode;
 import dmangos.world.session.packets;
 
 struct LootTurnRequest

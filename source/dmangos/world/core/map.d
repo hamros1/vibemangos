@@ -55,8 +55,8 @@ import dmangos.protocol.packet : Packet;
 import dmangos.world.creatures.npchandlers : NpcFlag;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.vehicles.vehicle : seatsVacated;
-public import dmangos.world.core.grid : cellSize;
-import dmangos.world.core.grid : cellCoordinate, cellKey, cellKeyAt, noCell;
+public import dmangos.grid : cellSize;
+import dmangos.grid : cellCoordinate, cellKey, cellKeyAt, noCell;
 import dmangos.world.creatures.ai : LinkEvent;
 import dmangos.world.combat.unit : UnitRef;
 import dmangos.world.creatures.creature : Creature, TempSpawnType;
@@ -67,11 +67,11 @@ import dmangos.world.core.water : MapWater;
 import dmangos.world.creatures.motion : MotionWorld;
 import dmangos.world.objects : counterOf, HighGuid, highGuidOf, isCreatureGuid, makeGuid, maxUpdatePacketBytes,
     seenByEveryone, seenByOwner, spawnGuid, UpdateData, UpdatePacket, UpdateValues;
-import dmangos.world.session.opcodes : Opcode;
+import dmangos.protocol.opcodes : Opcode;
 import dmangos.world.session.packets : ServerDestroyObject;
 import dmangos.world.character.player : DeathState, PlayerState;
 import dmangos.world.core.spawnphasing : SpawnPhasing;
-import dmangos.world.objects.updatefields : GAMEOBJECT_FACING, GAMEOBJECT_LEVEL, GAMEOBJECT_STATE, OBJECT_FIELD_CREATED_BY,
+import dmangos.protocol.updatefields : GAMEOBJECT_FACING, GAMEOBJECT_LEVEL, GAMEOBJECT_STATE, OBJECT_FIELD_CREATED_BY,
     PLAYER_FARSIGHT, TypeId, UNIT_FIELD_FACTIONTEMPLATE, UNIT_FIELD_FLAGS;
 import dmangos.world.cluster.migration : decodeBundle, encodeBundle, Migrant, MigrantKind;
 import dmangos.world.cluster.replication : decodeSlots, encodeMotion, encodePlayerSlots, encodePlayerState, encodeSlots, encodeState, Replica,
@@ -224,7 +224,7 @@ uint phasesOf(const PlayerState p)
 PlayerView viewOf(ulong guid, const ref UpdateValues values)
 {
     import dmangos.world.character.player : PlayerFlags;
-    import dmangos.world.objects.updatefields : PLAYER_FLAGS, UNIT_FIELD_HEALTH;
+    import dmangos.protocol.updatefields : PLAYER_FLAGS, UNIT_FIELD_HEALTH;
 
     const flags = values.get!PLAYER_FLAGS;
     return PlayerView(guid, values.health > 0 && !(flags & PlayerFlags.ghost),
@@ -560,7 +560,7 @@ final class Map : MotionWorld
         startTicking(slot);
         if (replica.fieldsOf.type == TypeId.gameObject && gameObjectTemplate !is null)
         {
-            import dmangos.world.objects.updatefields : OBJECT_FIELD_ENTRY;
+            import dmangos.protocol.updatefields : OBJECT_FIELD_ENTRY;
 
             indexTrap(guid, gameObjectTemplate(replica.fieldsOf.get!OBJECT_FIELD_ENTRY), replica.fieldsOf);
         }
@@ -1433,7 +1433,7 @@ final class Map : MotionWorld
         if ((oneWays || concealedTraps.length) && (stealthCheck -= diff) <= 0)
         {
             import dmangos.world.spells.ids : AuraType;
-            import dmangos.world.objects.updatefields : PLAYER_FARSIGHT;
+            import dmangos.protocol.updatefields : PLAYER_FARSIGHT;
 
             stealthCheck = 1000;
             foreach (guid, _; concealedTraps)
@@ -1781,7 +1781,7 @@ final class Map : MotionWorld
     {
         import dmangos.world.core.defines : UnitFlags;
         import dmangos.world.objects : HighGuid, highGuidOf;
-        import dmangos.world.objects.updatefields;
+        import dmangos.protocol.updatefields;
 
         auto combatant = unitOf(who);
         if (!combatant)

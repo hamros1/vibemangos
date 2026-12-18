@@ -85,7 +85,7 @@ unittest
     import core.time : msecs;
     import dmangos.protocol.pet : ClientPetLearnTalent;
     import dmangos.protocol.spell : ClientLearnTalent;
-    import dmangos.world.objects.updatefields : UNIT_FIELD_BYTES_1;
+    import dmangos.protocol.updatefields : UNIT_FIELD_BYTES_1;
 
     if (!haveRealData())
         return;

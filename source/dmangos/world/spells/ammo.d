@@ -9,7 +9,7 @@ import dmangos.protocol.spell : SpellAmmo;
 import dmangos.world.character : Character;
 import dmangos.world.core.defines : equipmentSlotRanged, InventoryType;
 import dmangos.world.data.worlddata : WorldData;
-import dmangos.world.objects.updatefields : PLAYER_AMMO_ID;
+import dmangos.protocol.updatefields : PLAYER_AMMO_ID;
 import dmangos.world.spells : SpellInfo;
 
 /// 3.3.5a: whether an aura of `me`'s keeps `spell`'s ammunition (`SPELL_AURA_NO_AMMO_USED`, 274, by its class mask:

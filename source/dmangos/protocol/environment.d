@@ -5,19 +5,38 @@ module dmangos.protocol.environment;
 
 import dmangos.bytes : ByteWriter;
 import dmangos.protocol.packet : Packet;
-import dmangos.world.character.environment : MirrorTimer, MirrorTimerType;
-import dmangos.world.session.opcodes : Opcode;
+import dmangos.protocol.opcodes : Opcode;
+
+/// The mirror timers; the first three are the client's bars, the last the server's own (CMaNGOS `MirrorTimer::Type`).
+enum MirrorTimerType : uint
+{
+    fatigue = 0,
+    breath = 1,
+    feignDeath = 2,
+    environmental = 3, /// lava: not shown
+}
+
+/// A mirror timer's bar as the client is told it (`dmangos.world.character.environment.MirrorTimer.bar`). Times in
+/// milliseconds.
+struct MirrorTimerBar
+{
+    MirrorTimerType type;
+    uint remaining, duration;
+    int scale; /// negative while it runs out, positive while it fills
+    bool frozen;
+    uint spellId;
+}
 
 /// `SMSG_START_MIRROR_TIMER`
-Packet startMirrorTimer(const MirrorTimer timer)
+Packet startMirrorTimer(const MirrorTimerBar bar)
 {
     ByteWriter w;
-    w.put(cast(uint) timer.type);
-    w.put(timer.remaining);
-    w.put(timer.interval);
-    w.put(timer.scale);
-    w.put(cast(ubyte) timer.isFrozen);
-    w.put(timer.spellId);
+    w.put(cast(uint) bar.type);
+    w.put(bar.remaining);
+    w.put(bar.duration);
+    w.put(bar.scale);
+    w.put(cast(ubyte) bar.frozen);
+    w.put(bar.spellId);
     return Packet(Opcode.SMSG_START_MIRROR_TIMER, w.data);
 }
 
@@ -31,9 +50,7 @@ Packet stopMirrorTimer(MirrorTimerType type)
 
 unittest
 {
-    auto timer = MirrorTimer(MirrorTimerType.breath);
-    timer.start(90_000);
-    timer.update(1000);
-    assert(startMirrorTimer(timer).body_ == [1, 0, 0, 0, 0xA8, 0x5B, 1, 0, 0x90, 0x5F, 1, 0, 0xFF, 0xFF, 0xFF, 0xFF, 0, 0,
+    const bar = MirrorTimerBar(MirrorTimerType.breath, remaining: 89_000, duration: 90_000, scale: -1);
+    assert(startMirrorTimer(bar).body_ == [1, 0, 0, 0, 0xA8, 0x5B, 1, 0, 0x90, 0x5F, 1, 0, 0xFF, 0xFF, 0xFF, 0xFF, 0, 0,
         0, 0, 0]);
 }

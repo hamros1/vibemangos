@@ -22,12 +22,12 @@ import dmangos.net.server : BoundedOutput, NetSession, ReusesOutput;
 import dmangos.world.session.addons : buildAddonInfo, parseAddons;
 import dmangos.world.session.charscreen : CharacterScreenHandlers;
 import dmangos.world.core.context : WorldContext;
-import dmangos.world.session.crypt : clientHeaderLength, HeaderCrypt;
+import dmangos.protocol.crypt : clientHeaderLength, HeaderCrypt;
 import dmangos.world.data.database : PartySummonCheckpoint, WorldAccount;
 import dmangos.world.objects : UpdateData, UpdatePacket;
 import dmangos.world.core.map : Inhabitant, Map;
 import dmangos.world.character.player : CharacterData, DeathState, PlayerState, PlayerFlags, Viewer;
-import dmangos.world.session.opcodes;
+import dmangos.protocol.opcodes;
 import dmangos.world.session.packets;
 import dmangos.world.character : Character;
 import dmangos.protocol.packet : Packet;
@@ -636,7 +636,7 @@ unittest
     import dmangos.world.data.clientdata : factionTemplateFormat;
     import dmangos.world.core.context : PlayerRelay, WorldContext;
     import dmangos.world.creatures.creature : Creature;
-    import dmangos.world.core.grid : cellKeyAt;
+    import dmangos.grid : cellKeyAt;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.session.packets : ClientGuid, ClientPlayerLogin;
@@ -644,7 +644,7 @@ unittest
     import dmangos.world.cluster.replication : encodeState, Replica;
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata;
-    import dmangos.world.objects.updatefields;
+    import dmangos.protocol.updatefields;
 
     auto db = newDatabase();
     WorldContext[ushort] nodes;
@@ -755,7 +755,7 @@ unittest
     import dmangos.world.data.clientdata : factionTemplateFormat;
     import dmangos.world.core.context : PlayerRelay, WorldContext;
     import dmangos.world.creatures.creature : Creature;
-    import dmangos.world.core.grid : cellKeyAt;
+    import dmangos.grid : cellKeyAt;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.session.packets : ClientGuid, ClientPlayerLogin;
@@ -763,7 +763,7 @@ unittest
     import dmangos.world.cluster.replication : encodeState, Replica;
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata;
-    import dmangos.world.objects.updatefields;
+    import dmangos.protocol.updatefields;
 
     auto db = newDatabase();
     WorldContext[ushort] nodes;

@@ -50,12 +50,12 @@ import dmangos.world.gm.targets : GmRemoteOp;
 import dmangos.world.core.map : packetBody;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.core.names : normalizedName;
-import dmangos.world.session.opcodes : Opcode;
+import dmangos.protocol.opcodes : Opcode;
 import dmangos.world.session.packets : ServerSummonRequest;
 import dmangos.world.character.player : DeathState;
 import dmangos.world.character.playercreate : NewCharacter;
 import dmangos.world.spells : SpellEffect;
-import dmangos.world.objects.updatefields;
+import dmangos.protocol.updatefields;
 import dmangos.world.core.remoteplayers : RemotePlayers;
 import dmangos.world.gm.spawnediting : SpawnEditor;
 import dmangos.auth.database : LoginDatabase;
@@ -1565,7 +1565,7 @@ unittest
     import dmangos.world.data.clientdata : factionFormat;
     import dmangos.world.gm.commands : ChatColor;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.session.opcodes;
+    import dmangos.protocol.opcodes;
     import dmangos.world.session.packets : ClientGuid;
     import dmangos.world.character.player : PlayerState;
     import dmangos.world.tests.testclient;
@@ -1604,7 +1604,7 @@ unittest
     import dmangos.world.spells.auras : AuraType, makeAura;
     import dmangos.world.gm.commands : ChatColor;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.session.opcodes;
+    import dmangos.protocol.opcodes;
     import dmangos.world.session.packets : ClientGuid;
     import dmangos.world.character.player : PlayerState;
     import dmangos.world.character.playercreate : NewCharacter;
@@ -1649,7 +1649,7 @@ unittest
     // `.character getskillinfo`: the bonus is what the auras add, both halves of the skill's third field.
     {
         import std.format : format;
-        import dmangos.world.objects.updatefields : PLAYER_SKILL_INFO_1_1;
+        import dmangos.protocol.updatefields : PLAYER_SKILL_INFO_1_1;
 
         victim.values.setSlot(PLAYER_SKILL_INFO_1_1 + 3 * cast(uint) victim.skillSlot(162) + 2, 3u | 2u << 16);
         const skill = victim.skillValue(162);
@@ -1686,7 +1686,7 @@ unittest
     {
         import dmangos.world.creatures.creature : Creature;
         import dmangos.world.objects : HighGuid, makeGuid;
-        import dmangos.world.objects.updatefields : OBJECT_FIELD_SCALE_X;
+        import dmangos.protocol.updatefields : OBJECT_FIELD_SCALE_X;
 
         auto keeper = cast(Creature) context.map(0).findObject(makeGuid(HighGuid.unit, creatureInnkeeper, innkeeperSpawn));
         gm.write(Opcode.CMSG_SET_SELECTION, ClientGuid(keeper.guid));

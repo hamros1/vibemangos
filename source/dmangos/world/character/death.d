@@ -195,10 +195,10 @@ final class Death
     import dmangos.world.character.death;
     import dmangos.world.core.defines : Power, UnitFlags;
     import dmangos.world.objects.movement : baseMoveSpeed, MoveType, Position;
-    import dmangos.world.session.opcodes;
+    import dmangos.protocol.opcodes;
     import dmangos.world.session.packets;
     import dmangos.world.character.player : DeathState, PlayerFlags;
-    import dmangos.world.objects.updatefields;
+    import dmangos.protocol.updatefields;
 
 package(dmangos.world):
     private int deathTimer;        // until a body not released is released anyway
@@ -908,14 +908,14 @@ package(dmangos.world):
 unittest
 {
     import core.time : MonoTime, seconds;
-    import dmangos.world.core.grid : cellKeyAt;
+    import dmangos.grid : cellKeyAt;
     import dmangos.world.core.map : Map;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.character.player : DeathState, PlayerState;
     import dmangos.world.cluster.replication : Replicator;
     import dmangos.world.tests.testclient;
-    import dmangos.world.objects.updatefields : PLAYER_SELF_RES_SPELL, UNIT_FIELD_HEALTH;
+    import dmangos.protocol.updatefields : PLAYER_SELF_RES_SPELL, UNIT_FIELD_HEALTH;
 
     static final class CorpseReplicas : Replicator
     {
@@ -987,13 +987,13 @@ unittest
     import dmangos.world.combat : MeleeDamage, MeleeHitOutcome;
     import dmangos.world.creatures.creature : Creature;
     import dmangos.world.objects : HighGuid, makeGuid;
-    import dmangos.world.session.opcodes;
+    import dmangos.protocol.opcodes;
     import dmangos.world.session.packets : ClientGuid, ClientTeleportAck;
     import dmangos.world.character.player : DeathState, PlayerFlags;
     import dmangos.world.character.teleport : moveTo;
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata;
-    import dmangos.world.objects.updatefields;
+    import dmangos.protocol.updatefields;
     import dmangos.world.data.worlddata : GraveyardLink;
 
     auto db = newDatabase();
@@ -1113,12 +1113,12 @@ unittest
 {
     import core.time : MonoTime, seconds;
     import dmangos.world.data.database : CorpseRecord;
-    import dmangos.world.session.opcodes;
+    import dmangos.protocol.opcodes;
     import dmangos.world.session.packets : ClientGuid;
     import dmangos.world.character.player : CharacterData, DeathState, PlayerFlags;
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata;
-    import dmangos.world.objects.updatefields;
+    import dmangos.protocol.updatefields;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -1154,7 +1154,7 @@ unittest
 {
     import core.time : MonoTime, seconds;
     import dmangos.world.combat : MeleeDamage, MeleeHitOutcome;
-    import dmangos.world.session.opcodes;
+    import dmangos.protocol.opcodes;
     import dmangos.world.session.packets : ClientGroupName, ClientGuid;
     import dmangos.world.character.player : DeathState;
     import dmangos.world.character.teleport : moveTo;
@@ -1237,13 +1237,13 @@ unittest
     import dmangos.world.core.config : WorldConfig;
     import dmangos.world.creatures.creature : Creature;
     import dmangos.world.objects : HighGuid, makeGuid;
-    import dmangos.world.session.opcodes;
+    import dmangos.protocol.opcodes;
     import dmangos.world.session.packets : ClientGuid, ClientTeleportAck;
     import dmangos.world.character.player : DeathState;
     import dmangos.world.character.teleport : moveTo;
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata;
-    import dmangos.world.objects.updatefields;
+    import dmangos.protocol.updatefields;
 
     auto db = newDatabase();
     auto context = newCreationContext(db, (ref WorldConfig settings) { settings.hardcore = true; });

@@ -116,7 +116,7 @@ Result handleNpcMoveTypeCommand(GmCall gm, string type)
 /// respawns; this one at once).
 Result handleNpcFactionCommand(GmCall gm, WorldData worldData, WorldDatabase database, uint faction)
 {
-    import dmangos.world.objects.updatefields : UNIT_FIELD_FACTIONTEMPLATE;
+    import dmangos.protocol.updatefields : UNIT_FIELD_FACTIONTEMPLATE;
 
     auto creature = gm.selectionAsCreature();
     if (creature is null)
@@ -140,7 +140,7 @@ Result handleNpcFactionCommand(GmCall gm, WorldData worldData, WorldDatabase dat
 /// entry, as each respawns; this one at once).
 Result handleNpcModelCommand(GmCall gm, WorldData worldData, WorldDatabase database, uint model)
 {
-    import dmangos.world.objects.updatefields : UNIT_FIELD_DISPLAYID, UNIT_FIELD_NATIVEDISPLAYID;
+    import dmangos.protocol.updatefields : UNIT_FIELD_DISPLAYID, UNIT_FIELD_NATIVEDISPLAYID;
 
     auto creature = gm.selectionAsCreature();
     if (creature is null || model == 0)

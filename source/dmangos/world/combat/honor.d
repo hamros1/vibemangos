@@ -433,7 +433,7 @@ float tbcHonorableKillPoints(uint killerLevel, uint victimLevel, uint groupSize,
 final class Honor
 {
     import dmangos.protocol.packet : ClientGuid;
-    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.protocol.opcodes : Opcode;
     import dmangos.world.character : Character, PlayerDirectory;
     import dmangos.world.core.worldenvironment : WorldEnvironment;
     import dmangos.world.social.group : Groups;
@@ -466,7 +466,7 @@ final class Honor
     import dmangos.world.core.defines : UnitFlags;
     import dmangos.world.character.player : DeathState;
     import dmangos.world.creatures.creature : Creature;
-    import dmangos.world.objects.updatefields;
+    import dmangos.protocol.updatefields;
 
     private
     {

@@ -19,7 +19,7 @@ import std.format : format;
 import dmangos.bytes : ByteWriter;
 import dmangos.world.gm.commands;
 import dmangos.world.data.database : TicketRecord;
-import dmangos.world.session.opcodes : Opcode;
+import dmangos.protocol.opcodes : Opcode;
 import dmangos.world.gm.ticketdesk : TicketDesk;
 
 /// The ticket `id` (closed ones too); false if none.

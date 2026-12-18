@@ -6,14 +6,41 @@ module dmangos.protocol.auction;
 import dmangos.bytes;
 import dmangos.protocol.packet : Packet;
 import dmangos.serialization;
-import dmangos.world.session.opcodes;
-import dmangos.world.social.auctionhouse : AuctionAction, AuctionError, AuctionRecord;
-import dmangos.world.character.inventory : savedEnchantments;
+import dmangos.protocol.opcodes;
 import dmangos.clientversion : isTbc, isWotlk;
+
+/// `AuctionError`
+enum AuctionError : uint
+{
+    ok = 0,
+    inventory = 1,
+    database = 2,
+    notEnoughMoney = 3,
+    itemNotFound = 4,
+    higherBid = 5,
+    bidIncrement = 7,
+    bidOwn = 10,
+}
+
+/// `AuctionAction`
+enum AuctionAction : uint
+{
+    started = 0,
+    removed = 1,
+    bidPlaced = 2,
+}
+
+/// An auction's bid, as a command's result tells it.
+struct AuctionBid
+{
+    uint bidder; /// low guid
+    uint bid;
+    uint outBid; /// the least a new bid adds
+}
 
 /// `SMSG_AUCTION_COMMAND_RESULT`: how an auction command went.
 Packet auctionCommandResult(uint id, AuctionAction action, AuctionError error, uint inventoryError = 0,
-    const(AuctionRecord)* auction = null)
+    const(AuctionBid)* auction = null)
 {
     ByteWriter w;
     w.put(id);
@@ -52,13 +79,13 @@ enum AuctionList : ubyte
 }
 
 /// One auction line, its time left counted from `now`.
-private void writeAuctionLine(ref ByteWriter w, const ref AuctionRecord a, long now, uint suffixFactor)
+private void writeAuctionLine(Auction)(ref ByteWriter w, const ref Auction a, long now, uint suffixFactor)
 {
     w.put(a.id);
     w.put(a.itemEntry);
     // 2.4.3: the six enchantments shown (permanent, temporary, three sockets, the sockets' bonus), each with its time
     // and charges; a flags word after the charges (CMaNGOS-tbc and OregonCore `BuildAuctionInfo`)
-    const enchantments = savedEnchantments(a.enchantments);
+    const enchantments = a.enchantmentFields;
     static if (isTbc)
         foreach (field; enchantments[0 .. (isWotlk ? 7 : 6) * 3]) // 3.3.5a also shows the prismatic socket.
             w.put(cast(uint) field);
@@ -80,9 +107,10 @@ private void writeAuctionLine(ref ByteWriter w, const ref AuctionRecord a, long 
 }
 
 /// `SMSG_AUCTION_LIST_RESULT`, `SMSG_AUCTION_OWNER_LIST_RESULT`, `SMSG_AUCTION_BIDDER_LIST_RESULT`: the auctions
-/// shown, and how many there are in all; `suffixFactorOf` gives an item's suffix factor (none: 0).
-Packet auctionListResult(AuctionList list, const(AuctionRecord)[] shown, uint total, long now,
-    scope uint delegate(const ref AuctionRecord) suffixFactorOf = null)
+/// shown, and how many there are in all; `suffixFactorOf` gives an item's suffix factor (none: 0). An auction here and
+/// below: as `dmangos.world.social.auctionhouse.AuctionRecord` has it.
+Packet auctionListResult(Auction)(AuctionList list, const(Auction)[] shown, uint total, long now,
+    scope uint delegate(const ref Auction) suffixFactorOf = null)
 {
     ByteWriter w;
     w.put(cast(uint) shown.length);
@@ -97,7 +125,7 @@ Packet auctionListResult(AuctionList list, const(AuctionRecord)[] shown, uint to
 }
 
 /// `SMSG_AUCTION_BIDDER_NOTIFICATION`: won it (`won`), or outbid on it.
-Packet bidderNotification(const ref AuctionRecord a, bool won)
+Packet bidderNotification(Auction)(const ref Auction a, bool won)
 {
     ByteWriter w;
     w.put(a.houseId);
@@ -111,7 +139,7 @@ Packet bidderNotification(const ref AuctionRecord a, bool won)
 }
 
 /// `SMSG_AUCTION_OWNER_NOTIFICATION`: sold (`sold`), a new bid on it (with its bidder), or expired (no bid).
-Packet ownerNotification(const ref AuctionRecord a, bool sold, float mailDelay = 0)
+Packet ownerNotification(Auction)(const ref Auction a, bool sold, float mailDelay = 0)
 {
     ByteWriter w;
     w.put(a.id);
@@ -126,7 +154,7 @@ Packet ownerNotification(const ref AuctionRecord a, bool sold, float mailDelay =
 }
 
 /// `SMSG_AUCTION_REMOVED_NOTIFICATION`: the auction bid on was cancelled.
-Packet removedNotification(const ref AuctionRecord a)
+Packet removedNotification(Auction)(const ref Auction a)
 {
     ByteWriter w;
     w.put(a.id);
@@ -137,9 +165,20 @@ Packet removedNotification(const ref AuctionRecord a)
 
 unittest
 {
-    const empty = auctionListResult(AuctionList.owner, null, 3, 0).body_;
+    static struct Auction
+    {
+        uint id, itemEntry, itemCount;
+        int randomPropertyId;
+        uint owner, startBid, outBid, buyout;
+        long expireTime;
+        uint bidder, bid;
+        int[] enchantmentFields;
+    }
+    const empty = auctionListResult(AuctionList.owner, cast(Auction[]) null, 3, 0).body_;
     assert(empty[0 .. 8] == [0, 0, 0, 0, 3, 0, 0, 0]);
-    const listing = AuctionRecord(enchantments: "2564 0 0 123 6000 3 2734");
+    auto fields = new int[(isWotlk ? 7 : 6) * 3];
+    fields[0 .. 7] = [2564, 0, 0, 123, 6000, 3, 2734];
+    const listing = Auction(enchantmentFields: fields);
     auto packet = ByteReader(auctionListResult(AuctionList.search, [listing], 1, 0).body_);
     assert(packet.read!uint == 1);
     packet.read!uint; // auction ID

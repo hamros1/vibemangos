@@ -16,102 +16,17 @@ module dmangos.world.objects;
 
 import dmangos.bytes : bitsFloat, floatBits;
 
-import dmangos.world.objects.spline : SplineFlags;
+import dmangos.protocol.update : MovementBlockOf;
+import dmangos.world.objects.spline : MoveSpline, SplineFlags;
 import std.algorithm.searching : all, any;
 
 import dmangos.bytes;
 import dmangos.world.objects.movement;
-import dmangos.world.objects.updatefields;
+import dmangos.protocol.updatefields;
 import dmangos.clientversion : isTbc, isWotlk;
-
-/// The top 16 bits of a guid: what kind of object it is.
-enum HighGuid : ushort
-{
-    player = 0x0000,
-    item = 0x4000, /// items and containers alike
-    gameObject = 0xF110,
-    unit = 0xF130,
-    pet = 0xF140,
-    /// 3.3.5a: a creature that is a vehicle (`creature_def.vehicle_id`): the client seats a passenger only in a unit
-    /// whose guid is this kind's, or a player's (`CGUnit_C::VehiclePassengerOnUpdateTransport`, baaronz/decomp)
-    vehicle = 0xF150,
-    dynamicObject = 0xF100, /// a spell's spot on the ground (`dmangos.world.objects.dynobject`)
-    corpse = 0xF101,        /// low guid: its player's
-    /// ships and zeppelins: the high part and the entry (2.4.3: 0x1FC0, CMaNGOS-tbc `HIGHGUID_MO_TRANSPORT`)
-    moTransport = isTbc ? 0x1FC0 : 0x8000,
-}
 
 /// First counter reserved for unsaved objects.
 package(dmangos.world) enum uint temporaryCounterStart = 0x00C0_0000;
-
-/// The full guid of an object with low guid `low`.
-ulong makeGuid(HighGuid high, uint low) pure nothrow @nogc @safe
-{
-    return ulong(high) << 48 | low;
-}
-
-/// The guid of a creature or game object: its spawn's database guid (24 bits) and its entry.
-ulong makeGuid(HighGuid high, uint entry, uint counter) pure nothrow @nogc @safe
-in (counter < 1 << 24, "a creature or game object counter has 24 bits")
-{
-    return ulong(high) << 48 | ulong(entry) << 24 | counter;
-}
-
-/// A pet's guid: `HighGuid.pet`, its pet number (24 bits) and a counter (24 bits).
-ulong makePetGuid(uint number, uint counter) pure nothrow @nogc @safe
-{
-    return ulong(HighGuid.pet) << 48 | ulong(number & 0xFF_FFFF) << 24 | (counter & 0xFF_FFFF);
-}
-
-/// A player's guid: not 0, and no high part (a player's is 0; a creature's, an object's, an item's are not).
-bool isPlayerGuid(ulong guid) pure nothrow @nogc @safe
-{
-    return guid != 0 && guid <= uint.max;
-}
-
-unittest
-{
-    assert(isPlayerGuid(7) && !isPlayerGuid(0) && !isPlayerGuid(makeGuid(HighGuid.unit, 1, 1)));
-}
-
-/// The kind of object a guid names.
-HighGuid highGuidOf(ulong guid) pure nothrow @nogc @safe
-{
-    return cast(HighGuid)(guid >> 48);
-}
-
-/// Whether `guid` names a creature of the world (a unit's, or a vehicle's), not a pet's.
-bool isCreatureGuid(ulong guid) pure nothrow @nogc @safe
-{
-    const high = highGuidOf(guid);
-    return high == HighGuid.unit || high == HighGuid.vehicle;
-}
-
-/// `guid` as its spawn's data names it: a vehicle's with a unit's high part, anything else's as it is.
-ulong spawnGuid(ulong guid) pure nothrow @nogc @safe
-{
-    return highGuidOf(guid) == HighGuid.vehicle ? (guid & 0xFFFF_FFFF_FFFF) | ulong(HighGuid.unit) << 48 : guid;
-}
-
-unittest
-{
-    const vehicle = makeGuid(HighGuid.vehicle, 27894, 5), unit = makeGuid(HighGuid.unit, 27894, 5);
-    assert(isCreatureGuid(vehicle) && isCreatureGuid(unit) && !isCreatureGuid(makePetGuid(1, 1)));
-    assert(spawnGuid(vehicle) == unit && spawnGuid(unit) == unit && spawnGuid(7) == 7);
-}
-
-/// The spawn's database guid in a creature's or game object's guid.
-uint counterOf(ulong guid) pure nothrow @nogc @safe
-{
-    return cast(uint)(guid & 0xFF_FFFF);
-}
-
-/// The low 32 bits of a guid: the database id.
-uint lowGuid(ulong guid) pure nothrow @nogc @safe
-{
-    return cast(uint) guid;
-}
-
 
 /// Which fields a viewer sees: everyone.
 enum Visibility seenByEveryone = Visibility.public_ | Visibility.dynamic;
@@ -122,9 +37,6 @@ enum Visibility seenBySelf = seenByEveryone | Visibility.private_ | Visibility.g
 enum Visibility seenByGroup = seenByEveryone | Visibility.groupOnly;
 /// ditto: the owner of an item, pet or other object, on top of what it otherwise sees.
 enum Visibility seenByOwner = Visibility.ownerOnly | Visibility.unk2;
-
-/// Changes the value of slot `slot` for one viewer.
-alias ValueAdjuster = uint delegate(size_t slot, uint value) const;
 
 /// What a value written into a field of type `type` must be (see `UpdateValues.set`).
 private template accepts(FieldType type, T)
@@ -979,8 +891,13 @@ struct SlotValue
 
 // The update packets themselves (the update types and flags, the movement block, `UpdateData`, `UpdatePacket`) are
 // the protocol package's (docs/PROTOCOL.md), imported here for the game modules that name them from here.
-public import dmangos.protocol.update : maxUpdatePacketBytes, MovementBlock, UpdateData, UpdateFlags, UpdatePacket,
-    UpdateType;
+public import dmangos.protocol.update : maxUpdatePacketBytes, UpdateData, UpdateFlags, UpdatePacket, UpdateType;
+
+/// What the movement part of a create block contains (`dmangos.protocol.update.MovementBlockOf`).
+alias MovementBlock = MovementBlockOf!MoveSpline;
+public import dmangos.protocol.guid : HighGuid, makeGuid, makePetGuid, isPlayerGuid, highGuidOf, isCreatureGuid,
+    spawnGuid, counterOf, lowGuid;
+public import dmangos.protocol.update : ValueAdjuster;
 
 unittest
 {
@@ -1114,7 +1031,7 @@ unittest
 static if (isWotlk)
 unittest
 {
-    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.protocol.opcodes : Opcode;
     import dmangos.world.objects.shownauras : nowMs, ShownAura;
 
     enum ulong hero = 5, healer = 7;

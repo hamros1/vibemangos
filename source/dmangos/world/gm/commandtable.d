@@ -1,7 +1,7 @@
 /// The in-game command catalog. Each action declares its syntax, description and access policy.
 module dmangos.world.gm.commandtable;
 
-import dmangos.world.objects.updatefields;
+import dmangos.protocol.updatefields;
 import dmangos.clientversion : isTbc;
 
 /// Who may run an action.

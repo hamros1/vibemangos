@@ -38,10 +38,10 @@ final class CrowdControl
     import dmangos.world.spells.auras : Aura, AuraType;
     import dmangos.world.core.defines : UnitFlags;
     import dmangos.world.objects.movement : MovementFlags, MoveType, Position;
-    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.protocol.opcodes : Opcode;
     import dmangos.protocol.movement : monsterMove, monsterStop;
     import dmangos.world.objects.spline : MoveSpline, SplineFlags;
-    import dmangos.world.objects.updatefields : UNIT_FIELD_FLAGS;
+    import dmangos.protocol.updatefields : UNIT_FIELD_FLAGS;
 
     private MoveSpline controlledWalk;   // the walk the server leads it on, while it is not in control
     private bool controlLost;            // the client was told it has no control
@@ -76,7 +76,7 @@ final class CrowdControl
      */
     package(dmangos.world) void possessedBy(ulong possessor, uint faction)
     {
-        import dmangos.world.objects.updatefields : UNIT_FIELD_CHARMEDBY, UNIT_FIELD_FACTIONTEMPLATE;
+        import dmangos.protocol.updatefields : UNIT_FIELD_CHARMEDBY, UNIT_FIELD_FACTIONTEMPLATE;
         import dmangos.world.spells.casting : SpellCastResult;
 
         if (!charmed)
@@ -94,7 +94,7 @@ final class CrowdControl
     /// ... and its own again: its faction back, its client in control.
     package(dmangos.world) void possessionEnded()
     {
-        import dmangos.world.objects.updatefields : UNIT_FIELD_CHARMEDBY, UNIT_FIELD_FACTIONTEMPLATE;
+        import dmangos.protocol.updatefields : UNIT_FIELD_CHARMEDBY, UNIT_FIELD_FACTIONTEMPLATE;
 
         if (!playerPossessor)
             return;
@@ -109,7 +109,7 @@ final class CrowdControl
 
     package void npcCharmChanged(Aura aura, bool apply)
     {
-        import dmangos.world.objects.updatefields : UNIT_FIELD_CHARMEDBY, UNIT_FIELD_FACTIONTEMPLATE;
+        import dmangos.protocol.updatefields : UNIT_FIELD_CHARMEDBY, UNIT_FIELD_FACTIONTEMPLATE;
         import dmangos.world.spells.casting : SpellCastResult;
         if (apply)
         {
@@ -173,7 +173,7 @@ final class CrowdControl
             if (who.session is null || who.session is me || !who.alive || who.untouchable || !canAttack(me.melee.relatingNow(), who.relating, env.clientData))
                 continue;
             // Another the same master holds is on its side (CMaNGOS: the charmer's faction, a friend).
-            if (who.session.state !is null && who.session.state.values.get!(imported!"dmangos.world.objects.updatefields".UNIT_FIELD_CHARMEDBY) == npcCharmer)
+            if (who.session.state !is null && who.session.state.values.get!(imported!"dmangos.protocol.updatefields".UNIT_FIELD_CHARMEDBY) == npcCharmer)
                 continue;
             const d = at.distanceSq(who.position);
             if (d < best)
@@ -373,14 +373,14 @@ unittest
     import dmangos.world.spells.auras : makeAura, AuraType;
     import dmangos.world.core.defines : UnitFlags;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.protocol.opcodes : Opcode;
     import dmangos.world.character.player : PlayerState;
     import dmangos.world.spells.casting : SpellCastResult, SpellTargets, TargetFlags;
     import dmangos.world.spells.ids : SpellEffect, ImplicitTarget;
     import dmangos.world.spells : SpellInfo;
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata;
-    import dmangos.world.objects.updatefields : UNIT_FIELD_FLAGS;
+    import dmangos.protocol.updatefields : UNIT_FIELD_FLAGS;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);

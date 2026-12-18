@@ -22,7 +22,7 @@ final class Queries
     import dmangos.protocol.query : ServerCreatureQueryResponse, ServerGameObjectQueryResponse, ServerItemQueryResponse, ServerPlayedTime, ServerQueryTimeResponse;
     import dmangos.protocol.packet : ClientGuid;
     import dmangos.protocol.query : ClientItemQuerySingle, ClientObjectQuery;
-    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.protocol.opcodes : Opcode;
     import dmangos.world.character : Character, PlayerDirectory;
     import dmangos.world.core.worldenvironment : WorldEnvironment;
     import dmangos.world.session : Handles, WorldState;
@@ -192,7 +192,7 @@ final class Queries
     private Packet wotlkInspect(ulong guid, Character other)
     {
         import dmangos.protocol.spell : InspectItem, wotlkInspectTalent;
-        import dmangos.world.objects.updatefields : ITEM_FIELD_CREATOR, ITEM_FIELD_PROPERTY_SEED,
+        import dmangos.protocol.updatefields : ITEM_FIELD_CREATOR, ITEM_FIELD_PROPERTY_SEED,
             ITEM_FIELD_RANDOM_PROPERTIES_ID, PLAYER_CHARACTER_POINTS1;
 
         InspectItem[19] items;

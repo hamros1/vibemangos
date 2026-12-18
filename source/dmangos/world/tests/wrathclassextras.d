@@ -153,7 +153,7 @@ unittest
     assert(prey.values.health < health, "the damage itself stays");
     assert(!prey.auras.has(AuraType.periodicDamage) && !prey.auras.has(AuraType.modDecreaseSpeed), "the glyphs take them");
     scene.castTriggered(0, sheep, prey.guid);
-    import dmangos.world.objects.updatefields : UNIT_FIELD_DISPLAYID;
+    import dmangos.protocol.updatefields : UNIT_FIELD_DISPLAYID;
 
     assert(prey.values.get!UNIT_FIELD_DISPLAYID == 26_452, text("model ", prey.values.get!UNIT_FIELD_DISPLAYID));
 }

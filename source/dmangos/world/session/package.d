@@ -10,7 +10,7 @@
  *   $(LI the server sends `SMSG_AUTH_CHALLENGE` with a random seed;)
  *   $(LI the client answers `CMSG_AUTH_SESSION` with SHA1(account, 0, its seed, the server seed, K),
  *        where K is the session key the login server stored in `account.sessionkey`;)
- *   $(LI from then on, every header is encrypted with K (`dmangos.world.session.crypt`);)
+ *   $(LI from then on, every header is encrypted with K (`dmangos.protocol.crypt`);)
  *   $(LI the server replies `SMSG_ADDON_INFO` and `SMSG_AUTH_RESPONSE` (AUTH_OK).)
  * )
  * The client is then on the character screen, where characters can be listed,
@@ -46,12 +46,12 @@ import dmangos.net.server : BoundedOutput, NetSession, ReusesOutput;
 import dmangos.world.session.addons : buildAddonInfo, parseAddons;
 import dmangos.world.session.charscreen : CharacterScreenHandlers;
 import dmangos.world.core.context : WorldContext;
-import dmangos.world.session.crypt : clientHeaderLength, HeaderCrypt;
+import dmangos.protocol.crypt : clientHeaderLength, HeaderCrypt;
 import dmangos.world.data.database : PartySummonCheckpoint, WorldAccount;
 import dmangos.world.objects : UpdateData, UpdatePacket;
 import dmangos.world.core.map : Inhabitant, Map;
 import dmangos.world.character.player : CharacterData, DeathState, PlayerState, PlayerFlags, Viewer;
-import dmangos.world.session.opcodes;
+import dmangos.protocol.opcodes;
 import dmangos.world.session.packets;
 import dmangos.world.character : Character;
 import dmangos.protocol.packet : Packet;
@@ -493,7 +493,7 @@ final class WorldSession : NetSession, ReusesOutput, BoundedOutput
 
     private bool ownsRecoveryPosition(const ref CharacterData saved)
     {
-        import dmangos.world.core.grid : cellKeyAt;
+        import dmangos.grid : cellKeyAt;
 
         return env.canWrite() && context.cluster.sharesCells
             && context.cluster.ownsCell(saved.map, cellKeyAt(saved.position.x, saved.position.y))

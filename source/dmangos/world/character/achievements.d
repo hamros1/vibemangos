@@ -985,7 +985,7 @@ final class Achievements
         case CriteriaType.honorableKills:
             static if (isWotlk)
             {
-                import dmangos.world.objects.updatefields : PLAYER_FIELD_LIFETIME_HONORABLE_KILLS;
+                import dmangos.protocol.updatefields : PLAYER_FIELD_LIFETIME_HONORABLE_KILLS;
 
                 return cast(uint) player.values.get!PLAYER_FIELD_LIFETIME_HONORABLE_KILLS;
             }

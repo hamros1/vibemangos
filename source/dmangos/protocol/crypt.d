@@ -8,7 +8,7 @@
  * and previous cipher byte `j`. This is a scrambler, not real cryptography:
  * the 1.12 client cannot use anything else.
  */
-module dmangos.world.session.crypt;
+module dmangos.protocol.crypt;
 
 import dmangos.crypto.srp6 : sessionKeyLength;
 import dmangos.clientversion : isWotlk;

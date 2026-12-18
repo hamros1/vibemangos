@@ -9,7 +9,7 @@ module dmangos.protocol.lfg;
 import dmangos.serialization;
 import dmangos.bytes : ByteWriter;
 import dmangos.protocol.packet : Packet;
-import dmangos.world.session.opcodes : Opcode;
+import dmangos.protocol.opcodes : Opcode;
 
 /// `MSG_LOOKING_FOR_GROUP` from the client: the list for a wish (its type and entry) asked for.
 struct ClientLfgQuery

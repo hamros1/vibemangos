@@ -26,7 +26,7 @@ unittest
     import dmangos.world.creatures.creature : Creature, TempSpawnType;
     import dmangos.world.data.clientdata : factionTemplateFormat, spellCastTimesFormat, spellRadiusFormat,
         spellRangeFormat;
-    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.protocol.opcodes : Opcode;
     import dmangos.world.spells.casting : ImplicitTarget, SpellTargets, TargetFlags;
     import dmangos.world.spells.ids : DamageClass;
     import dmangos.world.spells : spellAttrEx2IgnoreLineOfSight;
@@ -110,7 +110,7 @@ unittest
     import dmangos.bytes : ByteWriter;
     import dmangos.world.core.config : WorldConfig;
     import dmangos.world.objects.movement : MovementInfo;
-    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.protocol.opcodes : Opcode;
     import dmangos.world.spells.auras : makeAura;
     import dmangos.world.spells.casting : ImplicitTarget;
     import dmangos.world.spells.ids : AuraType;
@@ -157,8 +157,8 @@ unittest
     import dmangos.world.creatures.creature : Creature;
     import dmangos.world.data.clientdata : spellCastTimesFormat, spellRangeFormat;
     import dmangos.world.objects : HighGuid, makeGuid;
-    import dmangos.world.objects.updatefields;
-    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.protocol.updatefields;
+    import dmangos.protocol.opcodes : Opcode;
     import dmangos.world.session.packets : ClientItemPos;
     import dmangos.world.spells.casting : ImplicitTarget, SpellTargets, TargetFlags;
     import dmangos.world.spells.ids : DamageClass;

@@ -7,14 +7,28 @@ module dmangos.protocol.quest;
 import dmangos.serialization;
 import dmangos.bytes : ByteWriter;
 import dmangos.protocol.packet : Packet;
-import dmangos.world.session.opcodes : Opcode;
+import dmangos.protocol.opcodes : Opcode;
 import dmangos.protocol.npc : GossipQuestItem;
-import dmangos.world.character.quests : Quest, questFlagAutoAccept, questFlagHiddenRewards, questObjectives,
-    questRewardChoices, questRewards;
-import dmangos.world.data.worlddata : QuestPoi;
 
 import dmangos.clientversion : isTbc;
 import dmangos.clientversion : isWotlk;
+
+/// A quest's objectives, reward choices, rewards and reputation rewards, at most.
+enum uint questObjectives = 4, questRewardChoices = 6, questRewards = 4, questReputations = 5;
+
+enum uint questFlagStayAlive = 0x01, questFlagPartyAccept = 0x02, questFlagSharable = 0x08,
+    questFlagNoMoneyForXp = 0x100 /* 3.3.5a */, questFlagHiddenRewards = 0x200,
+    questFlagAutoRewarded = 0x400, questFlagAutoAccept = 0x80000;
+
+/// 3.3.5a's area of a quest on the world map (`quest_poi`): its objective (-1 where it is handed in), where, and its
+/// outline in world coordinates (`quest_poi_point`).
+struct QuestPoi
+{
+    uint id;
+    int objectiveIndex;
+    uint mapId, worldMapAreaId, floor, priority, flags;
+    int[2][] points;
+}
 
 /// The honor a quest's packets name: 3.3.5a's client takes it in tenths (TrinityCore 3.3.5 `BuildQuestRewards`).
 private enum uint honorTenths = isWotlk ? 10 : 1;
@@ -134,7 +148,7 @@ private void putRewardItems(ref ByteWriter w, const(uint)[] ids, const(uint)[] c
  * reputations (`putWotlkReputations`)
  * (TrinityCore 3.3.5's `QuestGiverQuestDetails`, `QuestGiverOfferRewardMessage`, `QueryQuestInfoResponse`).
  */
-private void putWotlkRewardTail(ref ByteWriter w, const ref Quest quest)
+private void putWotlkRewardTail(Quest)(ref ByteWriter w, const ref Quest quest)
 {
     w.put(quest.charTitleId);
     w.put(quest.rewTalents);
@@ -149,7 +163,7 @@ private void putWotlkRewardTail(ref ByteWriter w, const ref Quest quest)
  * if any (baaronz/decomp `CGQuestInfo::ProcessQuestLogRewardFactions`). Ours are whole points: id 1 (or -1 for a
  * loss), and the points in hundredths.
  */
-private void putWotlkReputations(ref ByteWriter w, const ref Quest quest)
+private void putWotlkReputations(Quest)(ref ByteWriter w, const ref Quest quest)
 {
     foreach (f; quest.rewRepFaction)
         w.put(f);
@@ -167,8 +181,8 @@ static if (isWotlk)
      * launched byte, the quest's flags, the suggested players, the experience and the reward tail; counts the client
      * bounds its arrays by, so a short packet is a crash.
      */
-    private Packet wotlkQuestDetails(const ref Quest quest, ulong giver, bool autoLaunched, scope DisplayOf displayOf,
-        int money, uint honor, uint xp, bool autoAccepted)
+    private Packet wotlkQuestDetails(Quest)(const ref Quest quest, ulong giver, bool autoLaunched,
+        scope DisplayOf displayOf, int money, uint honor, uint xp, bool autoAccepted)
     {
         ByteWriter w;
         w.put(giver);
@@ -213,8 +227,8 @@ static if (isWotlk)
     }
 
     /// ditto
-    private Packet wotlkOfferReward(const ref Quest quest, ulong giver, bool autoLaunched, scope DisplayOf displayOf,
-        int money, uint honor, uint xp)
+    private Packet wotlkOfferReward(Quest)(const ref Quest quest, ulong giver, bool autoLaunched,
+        scope DisplayOf displayOf, int money, uint honor, uint xp)
     {
         ByteWriter w;
         w.put(giver);
@@ -252,7 +266,7 @@ static if (isWotlk)
 
     /// 3.3.5a's quest query reply (TrinityCore 3.3.5's `QueryQuestInfoResponse`; the client's `QuestCache::Unpack`
     /// reads the texts unbounded into fixed buffers: they are cut to fit).
-    private Packet wotlkQuestQueryResponse(const ref Quest quest)
+    private Packet wotlkQuestQueryResponse(Quest)(const ref Quest quest)
     {
         static string cut(string text, size_t most) { return text.length > most ? text[0 .. most] : text; }
 
@@ -324,9 +338,10 @@ static if (isWotlk)
     }
 }
 
-/// `SMSG_QUESTGIVER_QUEST_DETAILS`: a quest's details, with the accept button if `activateAccept`.
-/// (`money`, `honor`, `xp`: what it gives this player; 1.12's window shows neither, 2.4.3's honor alone.)
-Packet questDetails(const ref Quest quest, ulong giver, bool activateAccept, scope DisplayOf displayOf,
+/// `SMSG_QUESTGIVER_QUEST_DETAILS`: a quest's details, with the accept button if `activateAccept`. (`quest`, here and
+/// below: a `dmangos.world.character.quests.Quest`. `money`, `honor`, `xp`: what it gives this player; 1.12's window
+/// shows neither, 2.4.3's honor alone.)
+Packet questDetails(Quest)(const ref Quest quest, ulong giver, bool activateAccept, scope DisplayOf displayOf,
     int money, uint honor = 0, uint xp = 0, bool autoAccepted = false)
 {
     static if (isWotlk)
@@ -377,7 +392,7 @@ Packet questDetails(const ref Quest quest, ulong giver, bool activateAccept, sco
 }
 
 /// `SMSG_QUESTGIVER_REQUEST_ITEMS`: what the ender asks for; `completable` lights its button.
-Packet questRequestItems(const ref Quest quest, ulong giver, bool completable, bool closeOnCancel,
+Packet questRequestItems(Quest)(const ref Quest quest, ulong giver, bool completable, bool closeOnCancel,
     scope DisplayOf displayOf)
 {
     ByteWriter w;
@@ -412,7 +427,7 @@ Packet questRequestItems(const ref Quest quest, ulong giver, bool completable, b
 
 /// `SMSG_QUESTGIVER_OFFER_REWARD`: the reward the ender offers.
 /// (`honor`, `xp`: as `questDetails`'s.)
-Packet questOfferReward(const ref Quest quest, ulong giver, bool enableNext, scope DisplayOf displayOf,
+Packet questOfferReward(Quest)(const ref Quest quest, ulong giver, bool enableNext, scope DisplayOf displayOf,
     int money, uint honor = 0, uint xp = 0)
 {
     static if (isWotlk)
@@ -457,7 +472,7 @@ Packet questOfferReward(const ref Quest quest, ulong giver, bool enableNext, sco
 }
 
 /// `SMSG_QUEST_QUERY_RESPONSE`: the quest as the log shows it.
-Packet questQueryResponse(const ref Quest quest, uint honor = 0)
+Packet questQueryResponse(Quest)(const ref Quest quest, uint honor = 0)
 {
     static if (isWotlk)
         return wotlkQuestQueryResponse(quest);

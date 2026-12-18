@@ -23,7 +23,7 @@ package(dmangos.world) void castBegins(Creature creature, Map map, const(SpellIn
 {
     import dmangos.world.core.defines : UnitFlags;
     import dmangos.world.creatures.motion : stopMoving;
-    import dmangos.world.objects.updatefields : UNIT_FIELD_FLAGS;
+    import dmangos.protocol.updatefields : UNIT_FIELD_FLAGS;
 
     map.wake(creature.guid);
     if (!creature.spline.finalized)
@@ -36,7 +36,7 @@ package(dmangos.world) void castBegins(Creature creature, Map map, const(SpellIn
 package(dmangos.world) void spawnGivenUp(Creature creature, const(SpellInfo)* spell)
 {
     import dmangos.world.core.defines : UnitFlags;
-    import dmangos.world.objects.updatefields : UNIT_FIELD_FLAGS;
+    import dmangos.protocol.updatefields : UNIT_FIELD_FLAGS;
 
     if (spell.hasEffect(SpellEffect.spawn))
         creature.values.removeFlags!UNIT_FIELD_FLAGS(UnitFlags.spawning);
@@ -169,7 +169,7 @@ Creature summonTotem(ref Caster caster, const(SpellInfo)* spell, size_t i,
     import dmangos.world.objects.movement : Position;
     import dmangos.world.spells.casting : castTime, duration, effectValue;
     import dmangos.world.spells.modifiers : SpellModOp;
-    import dmangos.world.objects.updatefields;
+    import dmangos.protocol.updatefields;
 
     auto context = caster.lore;
     auto map = caster.map;

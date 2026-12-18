@@ -232,7 +232,7 @@ private void opera(WorldData data, ClientData client, int play)
     import dmangos.bytes : ByteWriter;
     import dmangos.content.karazhan : operaChoose, operaPlay;
     import dmangos.content.karazhanopera : operaState;
-    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.protocol.opcodes : Opcode;
     import dmangos.world.creatures.creature : Creature;
 
     auto party = new Party(data, client, karazhan, Position(-10862, -1781, 90.6));

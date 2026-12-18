@@ -62,12 +62,12 @@ final class Melee
     import dmangos.world.combat;
     import dmangos.world.creatures.creature : Creature;
     import dmangos.world.core.defines : Power, UnitFlags;
-    import dmangos.world.session.opcodes;
+    import dmangos.protocol.opcodes;
     import dmangos.world.session.packets : ClientGuid;
     import dmangos.world.combat.relations : canAttack, canAttackNow, Relating;
     import dmangos.world.character.playercreate : NewSkill;
     import dmangos.world.session.inworld : ArrivalAction;
-    import dmangos.world.objects.updatefields;
+    import dmangos.protocol.updatefields;
     import dmangos.world.combat.unit : Blow, BlowKind, dealDamage, UnitKind, UnitRef;
 
     /// The shared map can contain players from other realms in the same battleground.
@@ -1015,11 +1015,11 @@ unittest
     import dmangos.world.core.defines : UnitFlags;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
-    import dmangos.world.session.opcodes;
+    import dmangos.protocol.opcodes;
     import dmangos.world.session.packets : ClientGuid;
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata;
-    import dmangos.world.objects.updatefields;
+    import dmangos.protocol.updatefields;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -1098,7 +1098,7 @@ unittest
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata;
     import dmangos.world.combat.unit : Blow, dealDamage;
-    import dmangos.world.objects.updatefields : UNIT_FIELD_HEALTH;
+    import dmangos.protocol.updatefields : UNIT_FIELD_HEALTH;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -1131,10 +1131,10 @@ unittest
     import dmangos.world.combat : HitInfo;
     import dmangos.world.creatures.creature : CreatureSpawn, VirtualItem;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.protocol.opcodes : Opcode;
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata;
-    import dmangos.world.objects.updatefields;
+    import dmangos.protocol.updatefields;
 
     enum hostileFaction = 14;
     foreach (offHand; [true, false])
@@ -1214,12 +1214,12 @@ unittest
     import dmangos.world.creatures.creature : CreatureSpawn, CreatureTemplate;
     import dmangos.world.core.defines : equipmentSlotOffhand, inventorySlotBag0, InventoryType, UnitFlags;
     import dmangos.world.creatures.eventai : castTriggered;
-    import dmangos.world.core.grid : cellKeyAt;
+    import dmangos.grid : cellKeyAt;
     import dmangos.world.session.inworld : ArrivalAction;
     import dmangos.world.character.inventory : itemPos, ItemPosCount;
     import dmangos.world.core.map : Map;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.protocol.opcodes : Opcode;
     import dmangos.world.cluster.replication : encodePlayerState, Replicator;
     import dmangos.world.spells.casting : spellAttrEx2CantCrit, spellAttrEx3AlwaysHit, spellAttrOnNextSwing1, SpellMissInfo;
     import dmangos.world.spells.spellhandlers : testSpell;
@@ -1227,7 +1227,7 @@ unittest
     import dmangos.world.spells : SpellInfo;
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata;
-    import dmangos.world.objects.updatefields;
+    import dmangos.protocol.updatefields;
     import dmangos.world.data.worlddata : ItemTemplate;
 
     auto db = newDatabase();

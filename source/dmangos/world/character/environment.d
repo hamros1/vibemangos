@@ -41,9 +41,11 @@ import dmangos.bytes : ByteWriter;
 import dmangos.clientversion : isWotlk;
 import dmangos.world.character.achievements : CriteriaType;
 import dmangos.world.objects.movement : MovementInfo;
-import dmangos.world.session.opcodes : Opcode;
+import dmangos.protocol.opcodes : Opcode;
 import dmangos.world.core.terrain : LiquidData, LiquidStatus;
-import dmangos.protocol.environment : startMirrorTimer, stopMirrorTimer;
+import dmangos.protocol.environment : MirrorTimerBar, startMirrorTimer, stopMirrorTimer;
+public import dmangos.protocol.environment : MirrorTimerType;
+public import dmangos.protocol.combat : EnvironmentalDamage;
 
 /// Where a player is relative to liquids (CMaNGOS `EnvironmentFlags`).
 enum EnvironmentFlags : uint
@@ -169,15 +171,6 @@ unittest
     assert(applyEnvironmentChange(E.liquid, EnvironmentChange(E.liquidFlags, false), changed) == 0 && changed);
 }
 
-/// The mirror timers; the first three are the client's bars, the last the server's own (CMaNGOS `MirrorTimer::Type`).
-enum MirrorTimerType : uint
-{
-    fatigue = 0,
-    breath = 1,
-    feignDeath = 2,
-    environmental = 3, /// lava: not shown
-}
-
 /// How many timers the client has bars for.
 enum uint clientMirrorTimers = 3;
 
@@ -207,6 +200,12 @@ struct MirrorTimer
     uint interval;      /// the tracker's: the duration
     uint current;       /// the tracker's: how much has run out
     uint pulse;         /// time since the last pulse, once run out
+
+    /// Its bar, as the client is told it.
+    MirrorTimerBar bar() const pure nothrow @nogc @safe
+    {
+        return MirrorTimerBar(type, remaining, interval, scale, isFrozen, spellId);
+    }
 
     /// Filling up again.
     bool regenerating() const pure nothrow @nogc @safe
@@ -357,18 +356,6 @@ unittest
     assert(fatigue.update(100_000) && fatigue.remaining == 60_000);
 }
 
-/// The kinds of environmental damage (CMaNGOS `EnvironmentalDamageType`).
-enum EnvironmentalDamage : ubyte
-{
-    exhausted = 0,
-    drowning = 1,
-    fall = 2,
-    lava = 3,
-    slime = 4,
-    fire = 5,
-    fallToVoid = 6, /// under the map: shown as a fall, without the durability a fall to death costs
-}
-
 /// Drowning and exhaustion (CMaNGOS `OnMirrorTimerExpirationPulse`): a fifth of the maximum health plus `roll`, 0 to level - 1.
 uint suffocationDamage(uint maxHealth, uint roll) pure nothrow @nogc @safe
 {
@@ -492,11 +479,11 @@ final class Surroundings
     import dmangos.bytes : ByteReader, ByteWriter;
     import dmangos.world.character.environment;
     import dmangos.world.objects.movement : MovementFlags, MovementInfo;
-    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.protocol.opcodes : Opcode;
     import dmangos.world.character.player : DeathState, PlayerFlags;
     import dmangos.world.spells.ids : AuraType;
     import dmangos.world.core.terrain : LiquidData, LiquidStatus;
-    import dmangos.world.objects.updatefields;
+    import dmangos.protocol.updatefields;
 
     private
     {
@@ -839,12 +826,12 @@ final class Surroundings
             case MirrorTimerStatus.unchanged:
                 break;
             case MirrorTimerStatus.fullUpdate:
-                me.deliver(startMirrorTimer(timer));
+                me.deliver(startMirrorTimer(timer.bar));
                 break;
             case MirrorTimerStatus.statusUpdate:
                 // A pause is sent as a whole start too: the client's own pause handler is broken (CMaNGOS).
                 if (timer.active)
-                    me.deliver(startMirrorTimer(timer));
+                    me.deliver(startMirrorTimer(timer.bar));
                 else
                     me.deliver(stopMirrorTimer(timer.type));
                 break;
@@ -1002,7 +989,7 @@ unittest
     import dmangos.world.spells.auras : makeAura;
     import dmangos.world.core.config : WorldConfig;
     import dmangos.world.creatures.creature : CreatureSpawn;
-    import dmangos.world.core.grid : cellKeyAt;
+    import dmangos.grid : cellKeyAt;
     import dmangos.world.session.inworld : ArrivalAction;
     import dmangos.world.objects.movement : MovementInfo, Position;
     import dmangos.world.character.player : DeathState;
@@ -1012,7 +999,7 @@ unittest
     import dmangos.world.core.terrain : pointAt;
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata;
-    import dmangos.world.objects.updatefields;
+    import dmangos.protocol.updatefields;
 
     // Rows 0-31: the open sea, 32-63 a lake, both 40 deep (to 100); 64-79 lava a yard deep; beyond, dry land at 60.
     const dir = buildPath(tempDir, imported!"std.format".format!"dmangos-environment-test-%s"(imported!"std.process".thisProcessID));

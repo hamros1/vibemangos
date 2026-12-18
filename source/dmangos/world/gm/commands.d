@@ -354,9 +354,9 @@ final class Commands
     import dmangos.world.gm.commandtable : ChatCommand, commandTable;
     import dmangos.world.creatures.creature : Creature;
     import dmangos.world.objects : HighGuid, highGuidOf;
-    import dmangos.world.session.opcodes : ChatType, Language;
+    import dmangos.protocol.opcodes : ChatType, Language;
     import dmangos.protocol.chat : chatPacket;
-    import dmangos.world.objects.updatefields : UNIT_END, UNIT_FIELD_MINDAMAGE, UNIT_FIELD_STAT1, UNIT_FIELD_TARGET;
+    import dmangos.protocol.updatefields : UNIT_END, UNIT_FIELD_MINDAMAGE, UNIT_FIELD_STAT1, UNIT_FIELD_TARGET;
 
 package(dmangos.world):
     enum methods = commandMethods(commandTable);
@@ -463,7 +463,7 @@ package(dmangos.world):
     private void logCommand(string label, string args)
     {
         import std.format : format;
-        import dmangos.world.objects.updatefields : UNIT_FIELD_TARGET;
+        import dmangos.protocol.updatefields : UNIT_FIELD_TARGET;
 
         string on;
         const selected = me.state.values.get!UNIT_FIELD_TARGET;
@@ -769,10 +769,10 @@ version (unittest)
     import std.algorithm.searching : canFind;
     import dmangos.auth.accounts : AccountLevel;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.session.opcodes;
+    import dmangos.protocol.opcodes;
     import dmangos.world.character.player : PlayerFlags;
     import dmangos.world.tests.testclient;
-    import dmangos.world.objects.updatefields;
+    import dmangos.protocol.updatefields;
 }
 
 /// Who may use commands, how words are matched, and what a refusal or a sub-table looks like.

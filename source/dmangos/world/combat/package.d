@@ -17,37 +17,7 @@ import dmangos.bytes : ByteWriter;
 import dmangos.world.objects.movement : Position;
 import dmangos.clientversion : isTbc, isWotlk;
 public import dmangos.world.character.stats : AttackType;
-
-/// Flags of a swing in `SMSG_ATTACKERSTATEUPDATE`.
-enum HitInfo : uint
-{
-    normalSwing = 0x00000000,
-    normalSwing2 = 0x00000002,
-    leftSwing = 0x00000004,
-    miss = 0x00000010,
-    absorb = 0x00000020,
-    resist = 0x00000040,
-    criticalHit = 0x00000080,
-    block = 0x00000800,
-    glancing = 0x00004000,
-    crushing = 0x00008000,
-    noAction = 0x00010000,
-    swingNoHitSound = 0x00080000,
-}
-
-/// What happened to the victim of a swing, as `SMSG_ATTACKERSTATEUPDATE` says.
-enum VictimState : uint
-{
-    unaffected = 0,
-    normal = 1,
-    dodge = 2,
-    parry = 3,
-    interrupt = 4,
-    blocks = 5,
-    evades = 6,
-    isImmune = 7,
-    deflects = 8,
-}
+public import dmangos.protocol.combat : HitInfo, VictimState;
 
 /// The attack table's outcome of a swing.
 enum MeleeHitOutcome : ubyte

@@ -24,7 +24,7 @@ import dmangos.world.creatures.motion : MotionWorld;
 import dmangos.world.cluster.replication : Replicable;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.objects;
-import dmangos.world.objects.updatefields;
+import dmangos.protocol.updatefields;
 import dmangos.world.character.loot : LootItem;
 
 /// Game object types the server treats specially.
@@ -1137,7 +1137,7 @@ unittest
 unittest
 {
     import core.time : msecs;
-    import dmangos.world.core.grid : cellKeyAt;
+    import dmangos.grid : cellKeyAt;
     import dmangos.world.core.map : Map, MapSettings;
     import dmangos.world.cluster.migration : Migrant, MigrantKind;
 

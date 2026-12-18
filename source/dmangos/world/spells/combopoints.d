@@ -7,7 +7,7 @@ module dmangos.world.spells.combopoints;
 import dmangos.clientversion : isTbc;
 import dmangos.protocol.spell : updateComboPoints;
 import dmangos.world.character : Character;
-import dmangos.world.objects.updatefields;
+import dmangos.protocol.updatefields;
 import dmangos.world.spells : SpellInfo;
 import dmangos.world.spells.ids : AuraType;
 

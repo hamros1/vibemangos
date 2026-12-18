@@ -7,7 +7,7 @@ module dmangos.protocol.item;
 import dmangos.bytes;
 import dmangos.protocol.packet : Packet, ServerPacket;
 import dmangos.serialization;
-import dmangos.world.session.opcodes;
+import dmangos.protocol.opcodes;
 import dmangos.clientversion : isTbc, isWotlk;
 
 // ---------------------------------------------------------------------------

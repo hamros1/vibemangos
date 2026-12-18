@@ -14,7 +14,7 @@ static if (isWotlk)
     import dmangos.world.character.quests : QuestState;
     import dmangos.world.core.defines : UnitFlags;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.protocol.opcodes : Opcode;
     import dmangos.world.spells.casting : SpellTargets, TargetFlags;
     import dmangos.world.tests.realspelltests : haveRealData;
     import dmangos.world.tests.realscriptkit_raids : Scene;
@@ -231,7 +231,7 @@ static if (isWotlk)
 
         import dmangos.protocol.quest : ClientQuestgiverChooseReward;
         import dmangos.world.cluster.replication : encodeState, Replica;
-        import dmangos.world.core.grid : cellKeyAt;
+        import dmangos.grid : cellKeyAt;
         import dmangos.world.creatures.creature : Creature;
         import std.typecons : No;
 

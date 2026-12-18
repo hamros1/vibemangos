@@ -129,7 +129,7 @@ private void castFrom(UnitRef caster, uint spell, ulong target)
 /// Whether player `who` is in a form `spell` asks (Faerie Fire's blow: a bear's), if it asks one.
 private bool inFormFor(UnitRef who, uint spell)
 {
-    import dmangos.world.objects.updatefields : shapeshiftFormByte, shapeshiftFormField;
+    import dmangos.protocol.updatefields : shapeshiftFormByte, shapeshiftFormField;
 
     const info = who.session.env.worldData.spells.spell(spell);
     if (info is null || !info.stances)

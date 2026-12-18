@@ -692,7 +692,7 @@ private:
 unittest
 {
     import dmangos.world.data.database.memory : MemoryWorldDatabase;
-    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.protocol.opcodes : Opcode;
     import dmangos.world.social.dungeonfinder : lfgRandomType;
     import dmangos.world.data.clientdata : lfgListed;
     import dmangos.world.social.group : FakeDirectory, FakePlayer;
@@ -784,7 +784,7 @@ unittest
 {
     import dmangos.world.data.clientdata : lfgListed;
     import dmangos.world.data.database.memory : MemoryWorldDatabase;
-    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.protocol.opcodes : Opcode;
     import dmangos.world.social.group : FakeDirectory, FakePlayer;
 
     auto directory = new FakeDirectory;

@@ -9,7 +9,7 @@ import dmangos.world.data.clientdata : ClientData;
 import dmangos.world.data.worlddata : WorldData;
 import dmangos.world.objects.gameobject : GameObject, goStateActive;
 import dmangos.world.objects.movement : Position;
-import dmangos.world.objects.updatefields;
+import dmangos.protocol.updatefields;
 import dmangos.world.tests.encountertestparty : Party;
 
 private GameObject dungeonObject(Party party, uint entry)
@@ -69,7 +69,7 @@ private void broggok(WorldData data, ClientData client, bool heroic)
         return false;
     }, 40, "Broggok's summoned cloud casts its poison");
     import dmangos.world.session.packets : ClientTeleportAck;
-    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.protocol.opcodes : Opcode;
     auto session = party.players[0];
     const at = party.mobs(17662)[0].position;
     assert(session.character.travel.teleportTo(542, at, null, party.map.instanceId, Yes.checked));

@@ -86,14 +86,14 @@ unittest
     import dmangos.clientversion : isTbc;
     import dmangos.dbc : buildDbc;
     import dmangos.protocol.npc : ClientGossipSelectOption, ServerGossipMessage;
-    import dmangos.world.core.grid : cellKeyAt;
+    import dmangos.grid : cellKeyAt;
     import dmangos.bytes : ByteReader;
     import dmangos.serialization : deserialize;
     import dmangos.world.creatures.creature : CreatureSpawn, CreatureTemplate;
     import dmangos.world.data.clientdata : classicLfgFormat;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.protocol.opcodes : Opcode;
     import dmangos.world.session.packets : ClientNpcGuid;
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata;

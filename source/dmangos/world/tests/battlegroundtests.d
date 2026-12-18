@@ -19,7 +19,7 @@ import dmangos.world.core.context : WorldContext;
 import dmangos.world.objects.gameobject : GameObject;
 import dmangos.world.core.map : Map, MapObject;
 import dmangos.world.core.online : OnlinePlayer;
-import dmangos.world.session.opcodes : ChatType, Language, Opcode;
+import dmangos.protocol.opcodes : ChatType, Language, Opcode;
 import dmangos.world.session.packets : ServerNameQueryResponse;
 import dmangos.world.character.player : PlayerState;
 import dmangos.clientversion : isTbc, isWotlk;
@@ -186,7 +186,7 @@ version (unittest)
 unittest
 {
     import dmangos.world.objects.gameobject : GameObject, GameObjectSpawn, GameObjectTemplate, goStateActive, goStateReady;
-    import dmangos.world.core.grid : cellKeyAt;
+    import dmangos.grid : cellKeyAt;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata : mapWarsongGulch, raceOrc;
@@ -262,7 +262,7 @@ unittest
         import dmangos.world.character.corpse : Corpse, CorpseType, corpseDynLootable;
         import dmangos.world.core.defines : UnitFlags;
         import dmangos.world.character.player : DeathState;
-        import dmangos.world.objects.updatefields : CORPSE_FIELD_DYNAMIC_FLAGS, UNIT_FIELD_FLAGS, UNIT_FIELD_HEALTH;
+        import dmangos.protocol.updatefields : CORPSE_FIELD_DYNAMIC_FLAGS, UNIT_FIELD_FLAGS, UNIT_FIELD_HEALTH;
 
         auto dead = context.onlinePlayer(8), looter = context.onlinePlayer(7);
         dead.state.values.setHealth(0u);
@@ -348,7 +348,7 @@ unittest
 {
     import dmangos.world.combat : MeleeDamage, MeleeHitOutcome;
     import dmangos.world.creatures.creature : CreatureSpawn;
-    import dmangos.world.core.grid : cellKeyAt;
+    import dmangos.grid : cellKeyAt;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.objects : HighGuid, makeGuid;
     import dmangos.world.character.player : DeathState;

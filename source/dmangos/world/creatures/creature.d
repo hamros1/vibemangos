@@ -37,7 +37,7 @@ import dmangos.bytes : ByteReader, ByteWriter;
 import dmangos.world.objects.spline : MoveSpline, SplineFlags;
 import dmangos.world.spells : SpellInfo;
 import dmangos.world.objects;
-import dmangos.world.objects.updatefields;
+import dmangos.protocol.updatefields;
 import dmangos.clientversion : isTbc, isWotlk;
 import dmangos.protocol.movement : SplineMode, splineMode, splineSpeed;
 import dmangos.world.combat.relations : mirrorPvpByte;
@@ -1165,7 +1165,7 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
         import dmangos.bytes : ByteWriter;
         import dmangos.world.spells.auras : AuraType;
         import dmangos.world.creatures.motion : stopMoving;
-        import dmangos.world.session.opcodes : Opcode;
+        import dmangos.protocol.opcodes : Opcode;
 
         const factor = (1 + auras.strongestIncrease(AuraType.modIncreaseSpeed) / 100.0f)
             * (1 + auras.strongestDecrease(AuraType.modDecreaseSpeed) / 100.0f);
@@ -1378,7 +1378,7 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
          */
         private void mirrorCaster(Aura aura)
         {
-            import dmangos.world.objects.updatefields : UNIT_FIELD_FLAGS_2;
+            import dmangos.protocol.updatefields : UNIT_FIELD_FLAGS_2;
 
             enum uint mirrorImageFlag = 0x10;
             auto caster = map.unit(aura.caster);
@@ -1508,7 +1508,7 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
     private void selfTick(Aura aura, size_t i)
     {
         import dmangos.bytes : ByteWriter;
-        import dmangos.world.session.opcodes : Opcode;
+        import dmangos.protocol.opcodes : Opcode;
         import dmangos.world.spells.ids : AuraType;
 
         const amount = aura.amount[i] > 0 ? aura.amount[i] : 0;
@@ -2242,7 +2242,7 @@ private:
         values.set!UNIT_FIELD_NATIVEDISPLAYID(display);
         values.set!UNIT_FIELD_BOUNDINGRADIUS(parts.boundingRadius * scale);
         static if (isWotlk) // (3.3.5a: how high a hovering unit floats; 1 by default)
-            values.set!(imported!"dmangos.world.objects.updatefields".UNIT_FIELD_HOVERHEIGHT)(1.0f);
+            values.set!(imported!"dmangos.protocol.updatefields".UNIT_FIELD_HOVERHEIGHT)(1.0f);
         values.set!UNIT_FIELD_COMBATREACH(parts.combatReach * scale);
         values.set!UNIT_MOD_CAST_SPEED(1.0f);
 

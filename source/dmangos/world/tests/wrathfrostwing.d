@@ -12,7 +12,7 @@ static if (isWotlk)
     import dmangos.world.character.inventory : Item;
     import dmangos.world.combat.unit : Blow, dealDamage;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.protocol.opcodes : Opcode;
     import dmangos.world.session.packets : ClientGuid;
     import dmangos.world.spells.casting : SpellTargets, TargetFlags;
     import dmangos.world.tests.realscriptkit_raids : Scene, classPaladin, classWarrior, spawnOf;

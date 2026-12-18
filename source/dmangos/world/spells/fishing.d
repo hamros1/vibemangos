@@ -15,7 +15,7 @@ import dmangos.world.core.idsource : IdSource;
 import dmangos.world.core.worldenvironment : WorldEnvironment;
 import dmangos.world.objects.gameobject : GameObject, GameObjectType;
 import dmangos.world.objects.ships : Ships;
-import dmangos.world.objects.updatefields;
+import dmangos.protocol.updatefields;
 import dmangos.world.spells : SpellInfo;
 import dmangos.world.spells.casting : SpellCastResult;
 import dmangos.world.spells.modifiers : SpellModOp;

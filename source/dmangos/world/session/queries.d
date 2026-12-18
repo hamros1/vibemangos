@@ -8,7 +8,7 @@ import dmangos.bytes;
 import dmangos.world.creatures.creature : CreatureTemplate;
 import dmangos.world.core.defines : ItemClass;
 import dmangos.world.objects.gameobject : GameObjectTemplate;
-import dmangos.world.session.opcodes : ChatType, Language;
+import dmangos.protocol.opcodes : ChatType, Language;
 import dmangos.world.spells : SpellData;
 import dmangos.world.data.worlddata : ItemTemplate;
 import dmangos.clientversion : isTbc, isWotlk;

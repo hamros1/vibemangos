@@ -39,9 +39,9 @@ The world server's modules, by layer:
 
 | Layer | Modules |
 |---|---|
-| Protocol | `opcodes` (values), `packets` (fixed layouts), `queries` (variable layouts), `crypt` (header cipher), `addons` |
+| Protocol | `dmangos.protocol` (below: "Layers"): `opcodes` (values), `crypt` (header cipher), `updatefields`, the packets; in the world, `packets` (their old names), `queries` (variable layouts), `addons` |
 | Session | `session` (framing, handshake), `character` (the player in the world), the handler groups `charscreen`, `inworld`, `teleport`, `grouphandlers`, `channelhandlers`, `npchandlers`, `itemhandlers`, `combathandlers`, `exploration`, and the GM system in `world/gm/` (`commands`, `commandtable`, `actions`, `access`, `help`, `staff`, `world`, `admin`, `instance`, `quest`, `debugging`, ...); `context` (shared state) |
-| Game objects | `player` (a character in the world), `objects` (update packets), `updatefields` (the field table), `movement`, `stats` |
+| Game objects | `player` (a character in the world), `objects` (update packets), `movement`, `stats` |
 | World | `map` (players and objects on a map, visibility, broadcasting), `grid` (cells), `terrain` (ground, areas, liquids), `creature`, `gameobject`, `online` (what groups and channels see of players), `group` (parties and raids), `channel` (chat channels), `context` (maps, the players online, groups, channels) |
 | Game rules | `combat` (melee formulas: the attack table, damage, armor, reach), `relations` (who may attack whom), `inventory` (items and every rule for moving them), `playercreate` (new characters, and the spells relearned at login), `conditions`, `charenum` (character list), `names`, `defines` |
 | Static data | `clientdata` (DBC files), `worlddata` (world database), `spells`; `dmangos.frozen` (tables outside the scanned heap) |
@@ -49,6 +49,35 @@ The world server's modules, by layer:
 | Cluster | `bridge`, `replication`, `migration`, `channelservice`, `groupservice`, `whisper`, `gmtargets`, `bgqueue`; the cluster itself is `dmangos.cluster` (docs/CLUSTER.md) |
 | Process | `main`, `config`, `realm` (the `realmlist` row) |
 | Tests only | `testdata` (fixtures), `testclient` (a scripted client) |
+
+## Layers
+
+The packages, from the bottom up; a module imports from its own layer and those below it, never from one above:
+
+| Layer | Units | What it is |
+|---|---|---|
+| base | `bytes`, `hex`, `json`, `log`, `timer`, `metrics`, `clientversion`, `plaindata`, `serialization`, `events`, `store`, `frozen`, `crypto`, `dbc`, `mapfile`, `mpq`, `testrunner`, `grid` | building blocks, no game rules in them (`grid`: the map cells and their keys) |
+| io | `net`, `mysql`, `vmap`, `navigation` | the sockets, the database, geometry |
+| protocol | `dmangos.protocol` | the wire: opcodes, packets, framing and the header cipher, update fields, guids, movement data, the codes packets carry |
+| accounts, script API, cluster | `auth`, `scripting`, `cluster` | the account store the world reads; the script API (the world implements it, content uses it); the cluster's links, leases and messages (docs/CLUSTER.md), which the world uses and adapts (`world.cluster`) |
+| world data | `world.data` | the client's and the world database's data, the database records |
+| world core | `world.objects`, `world.core` | objects and their fields, maps, the context |
+| world systems | `world.character`, `world.combat`, `world.creatures`, `world.spells`, `world.social`, `world.instances`, `world.events`, `world.vehicles`, `world.gm`, `world.session`, `world.cluster` | the rules and handlers; the world's side of the cluster |
+| content | `content` | the scripts, written against `scripting` alone |
+| programs, tools, tests | `world.main`, `auth.main`, `loadgen`, `extractor`, `world.tests` | what puts it together |
+
+The protocol knows no game type. A packet that shows game state takes either plain values, a view struct the
+protocol declares and the game fills (`CastNeeds`, `MirrorTimerBar`, `AuctionBid`), or the game's type as a template
+parameter, named in the documentation and used by its members alone (`UpdateValues`, `MoveSpline`, a quest, a guild
+record: `writeValues(Values)`, `MovementBlockOf!Spline`, `questDetails(Quest)`). The codes a packet carries
+(`SpellCastResult`, `GuildError`, `HighGuid`, ...) are the protocol's; the game module that works with them imports
+them publicly, so its users still find them there.
+
+`tools/harness/layers-lint.py` keeps the order: it reads every module's imports (not its comments or strings, nor its
+unittests and `version (unittest)` parts above the protocol, which may use a higher layer's test helpers), and tools/harness/layers-uses.txt records
+the imports that go up a layer, per pair of units (`world.core->world.creatures 38`). A pair above its record fails,
+one below has its line lowered by the run itself (tools/harness/ratchet.py); the protocol and the layers below it
+have none, unittests included. `--show` lists every one by module.
 
 ## Dependencies
 

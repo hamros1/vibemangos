@@ -18,7 +18,7 @@ import dmangos.world.data.clientdata : ClientData, GameObjectDisplayEntry;
 import dmangos.world.objects.gameobject : GameObject, GameObjectType;
 import dmangos.world.objects : UpdateValues;
 import dmangos.world.objects.movement : Position;
-import dmangos.world.objects.updatefields;
+import dmangos.protocol.updatefields;
 
 /// A building's state.
 enum BuildingState : ubyte

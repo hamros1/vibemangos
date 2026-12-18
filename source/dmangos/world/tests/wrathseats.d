@@ -13,7 +13,7 @@ static if (isWotlk)
     import dmangos.world.character.quests : QuestState;
     import dmangos.world.creatures.creature : Creature;
     import dmangos.world.objects.movement : MovementFlags, Position;
-    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.protocol.opcodes : Opcode;
     import dmangos.world.session.packets : ClientGossipSelectOption, ClientTeleportAck;
     import dmangos.world.spells.casting : SpellTargets, TargetFlags;
     import dmangos.world.vehicles.vehicle : dismissCreature, dismissFromVehicle, seatCreature, throwCreature;

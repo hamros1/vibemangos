@@ -13,7 +13,7 @@ import std.math : abs;
 
 import dmangos.scripting : seconds;
 import dmangos.world.objects.movement : Position;
-import dmangos.world.objects.updatefields : UNIT_FIELD_DISPLAYID;
+import dmangos.protocol.updatefields : UNIT_FIELD_DISPLAYID;
 import dmangos.world.tests.realscriptkit_raids : classPaladin, Scene;
 import dmangos.world.tests.realspelltests : haveRealData;
 

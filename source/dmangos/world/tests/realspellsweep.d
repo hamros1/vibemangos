@@ -36,7 +36,7 @@ import dmangos.world.data.clientdata : ClientData;
 import dmangos.world.creatures.creature : Creature, TempSpawnType;
 import dmangos.world.core.defines : Power;
 import dmangos.world.objects.movement : Position;
-import dmangos.world.session.opcodes : Opcode;
+import dmangos.protocol.opcodes : Opcode;
 import dmangos.world.character.player : PlayerState;
 import dmangos.world.tests.realspelltests : haveRealData, RealWorld;
 import dmangos.world.spells.casting : isNextMeleeSwingSpell, SpellCastResult, SpellTargets, TargetFlags;
@@ -45,7 +45,7 @@ import dmangos.world.spells : SpellInfo;
 import dmangos.world.spells.checks : targetFacesCaster;
 import dmangos.world.tests.testclient : TestClient;
 import dmangos.world.combat.unit : UnitRef;
-import dmangos.world.objects.updatefields;
+import dmangos.protocol.updatefields;
 import dmangos.world.data.worlddata : WorldData;
 
 /// A spell the sweep casts: of which class, and whether it is only ever triggered (a proc, a talent's effect).
@@ -538,7 +538,7 @@ private struct Sweeper
             const form = cast(ubyte)(bsf(s.stances) + 1);
             if (const shift = form in choices.formSpell)
                 me.spells.castSpell(context.worldData.spells.spell(*shift), SpellTargets(TargetFlags.self, 0), Yes.triggered, 0);
-            if (player.values.getByte!(imported!"dmangos.world.objects.updatefields".shapeshiftFormField)(imported!"dmangos.world.objects.updatefields".shapeshiftFormByte) != form)
+            if (player.values.getByte!(imported!"dmangos.protocol.updatefields".shapeshiftFormField)(imported!"dmangos.protocol.updatefields".shapeshiftFormByte) != form)
                 problem(format!"no form %s"(form));
         }
         enum uint onlyStealthed = 0x20000;
@@ -1535,7 +1535,7 @@ float auraMeasure(Character who, AuraType type, int misc)
         return misc > 0 && p.skillSlot(misc) >= 0 ? p.skillWithBonus(misc) : float.nan;
     case modScale: // its size (Enlarge, a giant's growth)
     {
-        import dmangos.world.objects.updatefields : OBJECT_FIELD_SCALE_X;
+        import dmangos.protocol.updatefields : OBJECT_FIELD_SCALE_X;
 
         return p.values.get!OBJECT_FIELD_SCALE_X;
     }
@@ -1554,7 +1554,7 @@ float auraMeasure(Character who, AuraType type, int misc)
 float auraMeasureOn(UnitRef unit, AuraType type, int misc)
 {
     import core.bitop : bsf;
-    import dmangos.world.objects.updatefields : UNIT_FIELD_BASEATTACKTIME, UNIT_FIELD_RESISTANCES;
+    import dmangos.protocol.updatefields : UNIT_FIELD_BASEATTACKTIME, UNIT_FIELD_RESISTANCES;
 
     if (unit.kind == UnitKind.player)
         return auraMeasure(unit.session, type, misc);
@@ -1572,7 +1572,7 @@ float auraMeasureOn(UnitRef unit, AuraType type, int misc)
         return misc > 0 ? f.damageTakenFlat[bsf(misc)] : float.nan;
     case modScale:
     {
-        import dmangos.world.objects.updatefields : OBJECT_FIELD_SCALE_X;
+        import dmangos.protocol.updatefields : OBJECT_FIELD_SCALE_X;
 
         return c.values.get!OBJECT_FIELD_SCALE_X;
     }
@@ -1631,7 +1631,7 @@ uint controlFlag(AuraType type)
 /// 1 if the unit's flags show what a crowd control aura of `type` puts on, else 0.
 float controlMeasure(V)(const ref V values, AuraType type)
 {
-    import dmangos.world.objects.updatefields : UNIT_FIELD_FLAGS;
+    import dmangos.protocol.updatefields : UNIT_FIELD_FLAGS;
 
     return (values.unitFlags & controlFlag(type)) ? 1 : 0;
 }

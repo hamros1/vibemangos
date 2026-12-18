@@ -33,13 +33,13 @@ unittest
     import dmangos.world.objects.gameobject : GameObject, GameObjectSpawn, GameObjectTemplate, GameObjectType,
         goFlagLocked, goStateActiveAlternative, goStateReady;
     import dmangos.world.creatures.eventai : castTriggered;
-    import dmangos.world.core.grid : cellKeyAt;
+    import dmangos.grid : cellKeyAt;
     import dmangos.world.character.player : PlayerState;
     import dmangos.world.character.quests : Quest, QuestState, QuestStatus, specialKillOrCast;
     import dmangos.world.cluster.replication : encodePlayerState, encodeState;
     import dmangos.world.spells.spellhandlers : testSpell;
     import dmangos.world.tests.testclient;
-    import dmangos.world.objects.updatefields : GAMEOBJECT_FLAGS, PLAYER_QUEST_LOG_1_1, UNIT_FIELD_HEALTH;
+    import dmangos.protocol.updatefields : GAMEOBJECT_FLAGS, PLAYER_QUEST_LOG_1_1, UNIT_FIELD_HEALTH;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -253,7 +253,7 @@ unittest
     import dmangos.world.core.context : WorldContext;
     import dmangos.world.creatures.creature : Creature, CreatureSpawn;
     import dmangos.world.creatures.eventai : castTriggered;
-    import dmangos.world.core.grid : cellKeyAt;
+    import dmangos.grid : cellKeyAt;
     import dmangos.world.session.inworld : ArrivalAction;
     import dmangos.world.character.player : PlayerState;
     import dmangos.world.cluster.replication : encodeState, Replicator;
@@ -262,7 +262,7 @@ unittest
     import dmangos.world.spells.spellhandlers : testSpell;
     import dmangos.world.spells.ids : AuraType, SpellEffect;
     import dmangos.world.tests.testclient;
-    import dmangos.world.objects.updatefields : UNIT_FIELD_HEALTH, UNIT_FIELD_MAXHEALTH;
+    import dmangos.protocol.updatefields : UNIT_FIELD_HEALTH, UNIT_FIELD_MAXHEALTH;
 
     static final class Wire : Replicator
     {
@@ -553,14 +553,14 @@ unittest
     import dmangos.world.spells.auras : makeAura;
     import dmangos.world.data.clientdata : spellDurationFormat;
     import dmangos.world.creatures.creature : Creature, CreatureSpawn;
-    import dmangos.world.core.grid : cellCoordinate, cellKeyAt;
+    import dmangos.grid : cellCoordinate, cellKeyAt;
     import dmangos.world.character.player : PlayerState;
     import dmangos.world.character.quests : Quest, QuestState, QuestStatus, specialKillOrCast;
     import dmangos.world.cluster.replication : encodePlayerState, encodeState;
     import dmangos.world.spells.spellhandlers : testSpell;
     import dmangos.world.spells.ids : AuraType;
     import dmangos.world.tests.testclient;
-    import dmangos.world.objects.updatefields : OBJECT_FIELD_SCALE_X, PLAYER_QUEST_LOG_1_1, UNIT_CHANNEL_SPELL,
+    import dmangos.protocol.updatefields : OBJECT_FIELD_SCALE_X, PLAYER_QUEST_LOG_1_1, UNIT_CHANNEL_SPELL,
         UNIT_FIELD_CHANNEL_OBJECT, UNIT_FIELD_HEALTH, UNIT_FIELD_MAXHEALTH;
 
     auto db = newDatabase();
@@ -760,14 +760,14 @@ unittest
     import dmangos.world.core.context : WorldContext;
     import dmangos.world.creatures.creature : Creature, CreatureSpawn;
     import dmangos.world.creatures.eventai : castTriggered;
-    import dmangos.world.core.grid : cellKeyAt;
+    import dmangos.grid : cellKeyAt;
     import dmangos.world.cluster.replication : encodeState;
     import dmangos.world.spells.casting : SpellMissInfo, spellAttrEx2CantCrit, spellAttrEx3AlwaysHit;
     import dmangos.world.spells.spellhandlers : testSpell;
     import dmangos.world.spells.ids : AuraType, SpellEffect;
     import dmangos.world.spells : SpellChainNode;
     import dmangos.world.tests.testclient;
-    import dmangos.world.objects.updatefields : UNIT_FIELD_HEALTH;
+    import dmangos.protocol.updatefields : UNIT_FIELD_HEALTH;
 
     auto db = newDatabase();
     auto source = newCreationContext(db), owner = newCreationContext(db);
@@ -887,7 +887,7 @@ unittest
     import dmangos.world.creatures.creature : CreatureSpawn;
     import dmangos.world.creatures.dbscripts : DbScriptStep, DbScriptType, ScriptCommand, ScriptFlag;
     import dmangos.world.creatures.eventai : castTriggered;
-    import dmangos.world.core.grid : cellKeyAt;
+    import dmangos.grid : cellKeyAt;
     import dmangos.world.character.player : PlayerState;
     import dmangos.world.cluster.replication : encodePlayerState, encodeState;
     import dmangos.world.spells.casting : SpellMissInfo, spellAttrEx3AlwaysHit;

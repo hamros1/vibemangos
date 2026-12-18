@@ -8,11 +8,51 @@ import std.typecons : Flag, No, Nullable, Yes;
 import dmangos.serialization;
 import dmangos.bytes;
 import dmangos.protocol.packet : Packet;
-import dmangos.world.session.opcodes : Opcode;
-import dmangos.world.spells.auras : Aura, AuraType;
-import dmangos.world.combat : MeleeDamage;
-import dmangos.world.character.environment : EnvironmentalDamage;
+import dmangos.protocol.opcodes : Opcode;
 import dmangos.clientversion : isTbc, isWotlk;
+
+/// The kinds of environmental damage (CMaNGOS `EnvironmentalDamageType`).
+enum EnvironmentalDamage : ubyte
+{
+    exhausted = 0,
+    drowning = 1,
+    fall = 2,
+    lava = 3,
+    slime = 4,
+    fire = 5,
+    fallToVoid = 6, /// under the map: shown as a fall, without the durability a fall to death costs
+}
+
+/// Flags of a swing in `SMSG_ATTACKERSTATEUPDATE`.
+enum HitInfo : uint
+{
+    normalSwing = 0x00000000,
+    normalSwing2 = 0x00000002,
+    leftSwing = 0x00000004,
+    miss = 0x00000010,
+    absorb = 0x00000020,
+    resist = 0x00000040,
+    criticalHit = 0x00000080,
+    block = 0x00000800,
+    glancing = 0x00004000,
+    crushing = 0x00008000,
+    noAction = 0x00010000,
+    swingNoHitSound = 0x00080000,
+}
+
+/// What happened to the victim of a swing, as `SMSG_ATTACKERSTATEUPDATE` says.
+enum VictimState : uint
+{
+    unaffected = 0,
+    normal = 1,
+    dodge = 2,
+    parry = 3,
+    interrupt = 4,
+    blocks = 5,
+    evades = 6,
+    isImmune = 7,
+    deflects = 8,
+}
 
 /// Wrath's authoritative value for a unit's predicted power bar.
 Packet powerUpdate(ulong guid, ubyte power, uint value)
@@ -37,7 +77,6 @@ uint schoolOnWire(uint school) pure nothrow @nogc @safe
  */
 uint wotlkHitInfo(uint hitInfo, uint damage, uint absorbed) pure nothrow @nogc @safe
 {
-    import dmangos.world.combat : HitInfo;
 
     static immutable uint[2][] moved = [
         [HitInfo.normalSwing2, 0x2], [HitInfo.leftSwing, 0x4], [HitInfo.miss, 0x10],
@@ -56,7 +95,6 @@ uint wotlkHitInfo(uint hitInfo, uint damage, uint absorbed) pure nothrow @nogc @
 
 unittest
 {
-    import dmangos.world.combat : HitInfo;
 
     assert(wotlkHitInfo(HitInfo.normalSwing2 | HitInfo.criticalHit, 100, 0) == 0x202, "a crit is not a resist");
     assert(wotlkHitInfo(HitInfo.normalSwing2 | HitInfo.absorb, 0, 40) == 0x22);
@@ -64,8 +102,8 @@ unittest
 }
 
 /// `SMSG_ATTACKERSTATEUPDATE`: one damage line, no debug block; `victimHealth` the victim's health before the blow
-/// (3.3.5a tells what the damage had beyond it).
-Packet attackerStateUpdate(const ref MeleeDamage d, uint victimHealth = uint.max)
+/// (3.3.5a tells what the damage had beyond it). `d`: the swing, as `dmangos.world.combat.MeleeDamage` has it.
+Packet attackerStateUpdate(Damage)(const ref Damage d, uint victimHealth = uint.max)
 {
     static if (isWotlk)
         return wotlkAttackerStateUpdate(d, d.damage > victimHealth ? d.damage - victimHealth : 0);
@@ -78,7 +116,7 @@ Packet attackerStateUpdate(const ref MeleeDamage d, uint victimHealth = uint.max
  * the victim's health), the absorbed and resisted amounts only with their hit-info bits, the victim's state a byte,
  * the blocked amount only with the block bit (`ATTACKROUNDINFO::Unpack`).
  */
-private Packet wotlkAttackerStateUpdate(const ref MeleeDamage d, uint overkill)
+private Packet wotlkAttackerStateUpdate(Damage)(const ref Damage d, uint overkill)
 {
     enum uint absorbBits = 0x60, resistBits = 0x180, blockBit = 0x2000;
     const hitInfo = wotlkHitInfo(d.hitInfo, d.damage, d.absorbed) | (d.blocked ? blockBit : 0);
@@ -104,7 +142,7 @@ private Packet wotlkAttackerStateUpdate(const ref MeleeDamage d, uint overkill)
     return Packet(Opcode.SMSG_ATTACKERSTATEUPDATE, w.data);
 }
 
-private Packet classicAttackerStateUpdate(const ref MeleeDamage d)
+private Packet classicAttackerStateUpdate(Damage)(const ref Damage d)
 {
     ByteWriter w;
     w.put(d.hitInfo);
@@ -258,11 +296,12 @@ unittest
 /**
  * `SMSG_PERIODICAURALOG` of `aura`'s effect `i` ticking on `target`: a damage tick's `amount`, school and
  * `absorbed`; a heal's `amount`; a mana leech's power, `amount` and `gainMultiplier`; else the power
- * (`powerOrSchool`) and the `amount` gained or taken.
+ * (`powerOrSchool`) and the `amount` gained or taken. `aura`: a `dmangos.world.spells.auras.Aura`.
  */
-Packet periodicAuraLog(ulong target, const Aura aura, size_t i, uint amount, uint powerOrSchool, uint absorbed = 0,
-    float gainMultiplier = 0)
+Packet periodicAuraLog(Aura)(ulong target, const Aura aura, size_t i, uint amount, uint powerOrSchool,
+    uint absorbed = 0, float gainMultiplier = 0)
 {
+    alias AuraType = typeof(aura.type(i));
     ByteWriter w;
     w.putPackedGuid(target);
     w.putPackedGuid(aura.caster);
@@ -315,9 +354,15 @@ Packet partyKillLog(ulong killer, ulong victim)
 static if (!isWotlk) // (1.12's and 2.4.3's layout; 3.3.5a's differs)
 unittest
 {
-    import dmangos.world.combat : HitInfo, VictimState;
 
-    MeleeDamage d;
+    static struct Swing
+    {
+        ulong attacker, target;
+        uint hitInfo;
+        VictimState targetState;
+        uint school, damage, blocked, absorbed;
+    }
+    Swing d;
     d.attacker = 1;
     d.target = 0xF130_0000_0000_0001;
     d.hitInfo = HitInfo.normalSwing2 | HitInfo.criticalHit;

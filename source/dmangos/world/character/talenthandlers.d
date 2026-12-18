@@ -20,7 +20,7 @@ import dmangos.clientversion : isWotlk;
 import dmangos.protocol.spell : ClientLearnPreviewTalents, ClientRemoveGlyph, maxPreviewRanks, talentWipeConfirm;
 import dmangos.world.character.talentgroups : TalentGroups;
 import dmangos.world.data.clientdata : ClientData;
-import dmangos.world.objects.updatefields : shapeshiftFormByte, shapeshiftFormField;
+import dmangos.protocol.updatefields : shapeshiftFormByte, shapeshiftFormField;
 
 /// See the module documentation.
 final class Talents
@@ -48,10 +48,10 @@ final class Talents
     import dmangos.log : info;
     import dmangos.world.spells.auras : Aura, makeAura;
     import dmangos.world.data.clientdata : maxTalentRank;
-    import dmangos.world.session.opcodes;
+    import dmangos.protocol.opcodes;
     import dmangos.world.spells.casting : effectValue;
     import dmangos.world.spells : SpellInfo;
-    import dmangos.world.objects.updatefields;
+    import dmangos.protocol.updatefields;
 
 package(dmangos.world):
     /// The client learns a talent rank: checked, then learned.
@@ -457,7 +457,7 @@ package(dmangos.world):
      */
     package(dmangos.world) void refreshFormBoundPassives()
     {
-        import dmangos.world.objects.updatefields : UNIT_FIELD_BYTES_1;
+        import dmangos.protocol.updatefields : UNIT_FIELD_BYTES_1;
 
         enum uint applyAura = 6;
         const form = me.state.values.getByte!(shapeshiftFormField)(shapeshiftFormByte);
@@ -596,12 +596,12 @@ unittest
     import dmangos.world.data.clientdata : tabRow, talentFormat, talentTabFormat;
     import dmangos.world.core.defines : Stat;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.session.opcodes;
+    import dmangos.protocol.opcodes;
     import dmangos.world.character.player : PlayerState;
     import dmangos.world.spells.spellhandlers : testSpell;
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata;
-    import dmangos.world.objects.updatefields;
+    import dmangos.protocol.updatefields;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -677,13 +677,13 @@ unittest
     import dmangos.world.spells.auras : AuraType;
     import dmangos.world.core.defines : equipmentSlotMainhand, inventorySlotBag0, Stat;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.session.opcodes;
+    import dmangos.protocol.opcodes;
     import dmangos.world.session.packets : ClientItemPos, ClientSwapInvItem;
     import dmangos.world.character.player : PlayerState;
     import dmangos.world.spells.spellhandlers : testSpell;
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata;
-    import dmangos.world.objects.updatefields;
+    import dmangos.protocol.updatefields;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -761,7 +761,7 @@ ushort[6] glyphsOf(const imported!"dmangos.world.character.player".PlayerState w
     ushort[6] glyphs;
     static if (isWotlk)
     {
-        import dmangos.world.objects.updatefields : PLAYER_FIELD_GLYPHS_1;
+        import dmangos.protocol.updatefields : PLAYER_FIELD_GLYPHS_1;
 
         foreach (slot; 0 .. 6)
             glyphs[slot] = cast(ushort) who.values.get!PLAYER_FIELD_GLYPHS_1(slot);
@@ -784,7 +784,7 @@ auto glyphRefusal(
 
     static if (isWotlk)
     {
-        import dmangos.world.objects.updatefields : PLAYER_FIELD_GLYPH_SLOTS_1, PLAYER_FIELD_GLYPHS_1,
+        import dmangos.protocol.updatefields : PLAYER_FIELD_GLYPH_SLOTS_1, PLAYER_FIELD_GLYPHS_1,
             PLAYER_GLYPHS_ENABLED;
 
         foreach (i; 0 .. 3)

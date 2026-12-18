@@ -257,7 +257,7 @@ mixin template WarlockRules()
         if (auto demon = context.summonCreature(me.map, cast(uint) effect.miscValue[0], at, TempSpawnType.timedOrDead,
                 3_600_000, me.state.guid))
         {
-            import dmangos.world.objects.updatefields : UNIT_FIELD_LEVEL;
+            import dmangos.protocol.updatefields : UNIT_FIELD_LEVEL;
 
             demon.values.setLevel(me.state.level);
             me.map.flushCreature(demon);

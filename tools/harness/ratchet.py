@@ -35,7 +35,7 @@ def hosts():
                 full = os.path.join(root, name)
                 path = _module_file(os.path.relpath(full, SOURCE))
                 text = open(full, encoding='utf-8', errors='replace').read()
-                for m in re.finditer(r'^\s*mixin\s+template\s+(\w+)', text, re.M):
+                for m in re.finditer(r'^\s*(?:(?:package|private|public|protected)(?:\([^)]*\))?\s+)*mixin\s+template\s+(\w+)', text, re.M):
                     defined[m.group(1)] = path
                 for m in re.finditer(r'^\s*mixin\s+(\w+)\s*(?:!\s*\([^;]*\))?\s*;', text, re.M):
                     used.setdefault(m.group(1), set()).add(path)

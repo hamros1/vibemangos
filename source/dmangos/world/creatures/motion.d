@@ -33,7 +33,7 @@ import dmangos.vmap.math : Vector3;
 import dmangos.world.creatures.creature : Creature, CreatureSpawn;
 import dmangos.world.objects.elevators : DockRoute;
 import dmangos.world.objects.movement : MovementFlags, MoveType, Position;
-import dmangos.world.session.opcodes : Opcode;
+import dmangos.protocol.opcodes : Opcode;
 import dmangos.protocol.movement : SplineMode, monsterMove, monsterStop, splineMode;
 import dmangos.clientversion : isWotlk;
 import dmangos.world.objects.spline;
@@ -579,7 +579,7 @@ private:
         const wait = node.delay;
         if (node.model)
         {
-            import dmangos.world.objects.updatefields : UNIT_FIELD_DISPLAYID;
+            import dmangos.protocol.updatefields : UNIT_FIELD_DISPLAYID;
             creature.values.set!UNIT_FIELD_DISPLAYID(node.model);
             world.flushCreature(creature);
         }
@@ -1645,7 +1645,7 @@ unittest
 unittest
 {
     import dmangos.bytes : ByteReader, ByteWriter;
-    import dmangos.world.objects.updatefields;
+    import dmangos.protocol.updatefields;
 
     auto spawn = CreatureSpawn(5, 104, 0, 0, 0, 0, 0);
     spawn.movementType = MotionType.waypoint;

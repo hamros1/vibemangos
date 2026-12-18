@@ -78,7 +78,7 @@ mixin template DbScriptSpawning()
     {
         import dmangos.serialization : serialize;
         import dmangos.world.objects.gameobject : GameObjectType;
-        import dmangos.world.core.grid : cellKeyAt;
+        import dmangos.grid : cellKeyAt;
         import dmangos.world.instances.scripthost : toHex;
         import dmangos.world.objects : counterOf;
         import std.algorithm.comparison : among, max;
@@ -113,7 +113,7 @@ mixin template DbScriptSpawning()
         OutdoorScriptStep* planned)
     {
         import dmangos.serialization : serialize;
-        import dmangos.world.core.grid : cellKeyAt;
+        import dmangos.grid : cellKeyAt;
         import dmangos.world.instances.scripthost : toHex;
         import dmangos.world.objects : counterOf;
 
@@ -247,7 +247,7 @@ mixin template DbScriptSpawning()
     bool queueOutdoorObject(Map map, uint entry, Position at, uint duration)
     {
         import dmangos.serialization : serialize;
-        import dmangos.world.core.grid : cellKeyAt;
+        import dmangos.grid : cellKeyAt;
         import dmangos.world.instances.scripthost : toHex;
 
         if (!context.canWrite() || !context.clientData.isValidMapCoord(map.id, at.x, at.y, at.z, at.orientation))
@@ -282,7 +282,7 @@ mixin template DbScriptSpawning()
         DbScriptType type, ushort from = 0, bool forwarded = false, OutdoorScriptStep* planned = null)
     {
         import dmangos.serialization : serialize;
-        import dmangos.world.core.grid : cellKeyAt;
+        import dmangos.grid : cellKeyAt;
         import dmangos.world.instances.scripthost : toHex;
 
         if (!context.canWrite() || step.datalong !in context.worldData.creatureTemplates

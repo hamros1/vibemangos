@@ -10,7 +10,7 @@ static if (isWotlk)
     import dmangos.bytes : ByteReader;
     import dmangos.world.core.context : WorldContext;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.protocol.opcodes : Opcode;
     import dmangos.world.tests.testclient : TestClient, loggedIn, newCreationContext, newDatabase;
 
     private ByteReader response(ref TestClient client, Opcode opcode)
@@ -79,7 +79,7 @@ static if (isWotlk)
         import dmangos.world.character.quests : Quest, QuestState, questFlagAutoAccept;
         import dmangos.world.creatures.creature : Creature;
         import dmangos.world.objects : HighGuid, makeGuid;
-        import dmangos.world.objects.updatefields : UNIT_NPC_FLAGS;
+        import dmangos.protocol.updatefields : UNIT_NPC_FLAGS;
         import dmangos.world.session.packets : ClientNpcGuid;
         import dmangos.world.tests.testdata : creatureTrainer, trainerSpawn;
 
@@ -133,7 +133,7 @@ static if (isWotlk)
     unittest
     {
         import dmangos.world.core.defines : Power;
-        import dmangos.world.objects.updatefields : UNIT_FIELD_POWER_REGEN_FLAT_MODIFIER,
+        import dmangos.protocol.updatefields : UNIT_FIELD_POWER_REGEN_FLAT_MODIFIER,
             UNIT_FIELD_POWER_REGEN_INTERRUPTED_FLAT_MODIFIER;
 
         auto db = newDatabase();

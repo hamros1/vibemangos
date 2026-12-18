@@ -52,7 +52,7 @@ mixin template DbScriptMovement()
         import dmangos.world.creatures.motion : launch, PointMovement, stopMoving;
         import dmangos.protocol.movement : monsterStop;
         import dmangos.world.objects.spline : MoveSpline;
-        import dmangos.world.session.opcodes : Opcode;
+        import dmangos.protocol.opcodes : Opcode;
 
         const here = creature.spline.finalized ? creature.position : creature.spline.position;
         Vector3 to = Vector3(step.x, step.y, step.z);

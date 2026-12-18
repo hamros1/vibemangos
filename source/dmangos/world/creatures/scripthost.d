@@ -1770,7 +1770,7 @@ mixin template CreatureScripting()
 
     ActionResult hostObjectUsable(EntityRef object, bool usable)
     {
-        import dmangos.world.objects.updatefields : GAMEOBJECT_FLAGS;
+        import dmangos.protocol.updatefields : GAMEOBJECT_FLAGS;
 
         enum uint goFlagNoInteract = 0x10;
         auto go = world_ is null ? null : world_.gameObjectAt(object.guid);
@@ -1856,7 +1856,7 @@ mixin template CreatureScripting()
 
     void hostEmoteState(uint emote)
     {
-        import dmangos.world.objects.updatefields : UNIT_NPC_EMOTESTATE;
+        import dmangos.protocol.updatefields : UNIT_NPC_EMOTESTATE;
 
         me.values.set!UNIT_NPC_EMOTESTATE(emote);
         if (world_ !is null)
@@ -2246,7 +2246,7 @@ mixin template CreatureScripting()
 
     uint hostLevelOf(EntityRef who)
     {
-        import dmangos.world.objects.updatefields : UNIT_FIELD_LEVEL;
+        import dmangos.protocol.updatefields : UNIT_FIELD_LEVEL;
 
         if (who.guid == me.guid)
             return me.values.level;
@@ -2312,7 +2312,7 @@ mixin template CreatureScripting()
     {
         import dmangos.protocol.chat : monsterChatPacket;
         import dmangos.protocol.worldstate : playSound;
-        import dmangos.world.session.opcodes : ChatType;
+        import dmangos.protocol.opcodes : ChatType;
 
         const said = lore is null || world_ is null ? null : lore.broadcastText(text);
         auto who = speaker.guid == me.guid ? me : said is null ? null : world_.creatureAt(speaker.guid);
@@ -2470,7 +2470,7 @@ mixin template CreatureScripting()
 
     ubyte hostGender()
     {
-        import dmangos.world.objects.updatefields : UNIT_FIELD_BYTES_0;
+        import dmangos.protocol.updatefields : UNIT_FIELD_BYTES_0;
 
         return me.values.getByte!UNIT_FIELD_BYTES_0(2);
     }
@@ -2491,7 +2491,7 @@ mixin template CreatureScripting()
     ActionResult hostWhisper(uint text, EntityRef player)
     {
         import dmangos.protocol.chat : monsterChatPacket;
-        import dmangos.world.session.opcodes : ChatType, Language;
+        import dmangos.protocol.opcodes : ChatType, Language;
 
         const row = lore is null || world_ is null ? null : lore.broadcastText(text);
         if (row is null)

@@ -9,11 +9,11 @@ import dmangos.bytes : ByteWriter;
 import dmangos.world.combat : MeleeHitOutcome;
 import dmangos.world.creatures.creature : Creature;
 import dmangos.world.spells.diminishing : drCategory, DrCategory;
-import dmangos.world.session.opcodes : Opcode;
+import dmangos.protocol.opcodes : Opcode;
 import dmangos.world.session.packets : ClientGroupName, ClientGuid, ClientNpcGuid, ClientTrainerBuySpell, ServerTrainerList;
 import dmangos.world.tests.realspelltests : haveRealData, RealWorld;
 import dmangos.world.spells.casting : SpellCastResult;
-import dmangos.world.objects.updatefields;
+import dmangos.protocol.updatefields;
 
 unittest
 {

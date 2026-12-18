@@ -58,7 +58,7 @@ package(dmangos.world) mixin template ItemSpellRequests()
     import dmangos.clientversion : isTbc, isWotlk;
     import dmangos.protocol.spell : ClientUseItem;
     import dmangos.world.session : Handles, WorldState;
-    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.protocol.opcodes : Opcode;
     import dmangos.world.spells.casting : SpellTargets;
 
     /// The client uses an item: its on-use spell (food, drink, a hearthstone).
@@ -110,11 +110,11 @@ final class ItemUse
     import dmangos.world.core.defines : inventorySlotBag0;
     import dmangos.world.character.inventory : EquipError, InventoryResult, Item, ItemState;
     import dmangos.world.character.itemuse : chargesAfterUse, secondsLeftAfter;
-    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.protocol.opcodes : Opcode;
     import dmangos.world.spells.casting : SpellCastResult;
     import dmangos.protocol.spell : castResultPacket;
     import dmangos.world.spells : SpellInfo;
-    import dmangos.world.objects.updatefields;
+    import dmangos.protocol.updatefields;
 
     /// The item being used while its spell is cast (`CMSG_USE_ITEM`): the cast takes its charges.
     package(dmangos.world) ulong usingItemGuid;

@@ -291,7 +291,7 @@ mixin template DbScriptOutdoor()
     private void deliverOutdoorSummon(ref OutdoorSummonRequest request)
     {
         import dmangos.log : warning;
-        import dmangos.world.core.grid : cellKeyAt;
+        import dmangos.grid : cellKeyAt;
         import dmangos.world.instances.scripthost : fromHex;
         import dmangos.serialization : deserialize;
 
@@ -394,7 +394,7 @@ mixin template DbScriptOutdoor()
         import dmangos.log : warning;
         import dmangos.scripting.api : Location;
         import dmangos.serialization : deserialize;
-        import dmangos.world.core.grid : cellKeyAt;
+        import dmangos.grid : cellKeyAt;
         import dmangos.world.instances.scripthost : fromHex;
 
         OutdoorObjectPayload payload;
@@ -426,7 +426,7 @@ mixin template DbScriptOutdoor()
         import dmangos.log : warning;
         import dmangos.serialization : deserialize;
         import dmangos.world.objects.gameobject : GameObjectType;
-        import dmangos.world.core.grid : cellKeyAt;
+        import dmangos.grid : cellKeyAt;
         import dmangos.world.instances.scripthost : fromHex;
         import dmangos.world.objects : counterOf;
 
@@ -572,7 +572,7 @@ mixin template DbScriptOutdoor()
     {
         import dmangos.log : warning;
         import dmangos.world.objects.gameobject : GameObjectType;
-        import dmangos.world.core.grid : cellKeyAt;
+        import dmangos.grid : cellKeyAt;
         import dmangos.world.instances.scripthost : fromHex;
         import dmangos.world.objects : counterOf;
         import std.algorithm.comparison : clamp;

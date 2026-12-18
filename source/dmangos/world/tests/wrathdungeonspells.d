@@ -10,7 +10,7 @@ static if (isWotlk)
     import dmangos.scripting : msecs, seconds;
     import dmangos.world.creatures.creature : Creature;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.objects.updatefields : UNIT_FIELD_FLAGS;
+    import dmangos.protocol.updatefields : UNIT_FIELD_FLAGS;
     import dmangos.world.spells.aurahandlers : ProcFlag;
     import dmangos.world.spells.auras : makeAura;
     import dmangos.world.spells.procs : ProcEx, ProcHit;

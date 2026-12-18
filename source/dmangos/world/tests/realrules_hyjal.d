@@ -26,7 +26,7 @@ private void event(WorldData data, ClientData client)
 {
     import std.format : format;
     import dmangos.bytes : ByteWriter;
-    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.protocol.opcodes : Opcode;
 
     auto party = new Party(data, client, hyjalSummit, Position(5080, -1789, 1322.8));
     party.keepAtFullHealth = party.lastingHealth = true;

@@ -10,10 +10,10 @@ final class ClientSettings
     import dmangos.protocol.session : ClientRequestAccountData, ClientUpdateAccountData;
     import dmangos.log : warning;
     import dmangos.world.core.defines : maxActionButtons;
-    import dmangos.world.objects.updatefields : PLAYER_FIELD_BYTES;
+    import dmangos.protocol.updatefields : PLAYER_FIELD_BYTES;
     import dmangos.world.data.worlddata : CreateAction;
     import dmangos.protocol.client : ClientSetActionBarToggles, ClientSetActionButton, ClientTutorialFlag;
-    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.protocol.opcodes : Opcode;
     import dmangos.world.character : Character;
     import dmangos.world.core.worldenvironment : WorldEnvironment;
     import dmangos.world.session : Handles, WorldState;
@@ -81,7 +81,7 @@ final class ClientSettings
     void handleToggleHelm()
     {
         import dmangos.world.character.player : PlayerFlags;
-        import dmangos.world.objects.updatefields : PLAYER_FLAGS;
+        import dmangos.protocol.updatefields : PLAYER_FLAGS;
 
         me.state.values.set!PLAYER_FLAGS(me.state.values.get!PLAYER_FLAGS ^ PlayerFlags.hideHelm);
         me.flushPlayerChanges();
@@ -92,7 +92,7 @@ final class ClientSettings
     void handleToggleCloak()
     {
         import dmangos.world.character.player : PlayerFlags;
-        import dmangos.world.objects.updatefields : PLAYER_FLAGS;
+        import dmangos.protocol.updatefields : PLAYER_FLAGS;
 
         me.state.values.set!PLAYER_FLAGS(me.state.values.get!PLAYER_FLAGS ^ PlayerFlags.hideCloak);
         me.flushPlayerChanges();

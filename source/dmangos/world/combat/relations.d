@@ -111,7 +111,7 @@ void mirrorPvpByte(V)(ref V v, uint playerFlags)
 {
     static if (isWotlk)
     {
-        import dmangos.world.objects.updatefields : UNIT_FIELD_BYTES_2, UNIT_FIELD_FLAGS;
+        import dmangos.protocol.updatefields : UNIT_FIELD_BYTES_2, UNIT_FIELD_FLAGS;
 
         const was = v.getByte!UNIT_FIELD_BYTES_2(1);
         const now = cast(ubyte)((was & ~pvpByteMask) | pvpByte(v.unitFlags, playerFlags));

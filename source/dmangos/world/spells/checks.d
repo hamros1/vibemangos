@@ -97,7 +97,7 @@ final class SpellChecks
     import dmangos.world.cluster.replication : Replica;
     import dmangos.world.spells.casting;
     import dmangos.world.spells : SpellEffect, SpellInfo;
-    import dmangos.world.objects.updatefields;
+    import dmangos.protocol.updatefields;
     import dmangos.world.spells.spellhandlers : Spells;
 
     private Character me;

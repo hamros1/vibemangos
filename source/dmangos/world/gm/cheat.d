@@ -17,7 +17,7 @@ import dmangos.world.character : Character;
 import std.format : format;
 import dmangos.world.gm.commands : ChatColor, colored, Nullable, OnOff;
 import dmangos.world.core.defines : exploredZonesSize;
-import dmangos.world.objects.updatefields : PLAYER_EXPLORED_ZONES_1;
+import dmangos.protocol.updatefields : PLAYER_EXPLORED_ZONES_1;
 import dmangos.clientversion : isTbc;
 
 /// `.cheat status`: which testing toggles the selected player has on.

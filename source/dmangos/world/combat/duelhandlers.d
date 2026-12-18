@@ -69,8 +69,8 @@ final class Dueling
     import dmangos.world.combat.duelhandlers;
     import dmangos.world.objects.gameobject : GameObject, GameObjectSpawn;
     import dmangos.world.objects : HighGuid, makeGuid;
-    import dmangos.world.session.opcodes;
-    import dmangos.world.objects.updatefields;
+    import dmangos.protocol.opcodes;
+    import dmangos.protocol.updatefields;
 
 package(dmangos.world):
     DuelState duel; // this player's side of its duel, while one is asked or on
@@ -90,7 +90,7 @@ package(dmangos.world):
      */
     package(dmangos.world) static void duelToCreatures(Character side)
     {
-        import dmangos.world.objects.updatefields : PLAYER_DUEL_ARBITER, PLAYER_DUEL_TEAM;
+        import dmangos.protocol.updatefields : PLAYER_DUEL_ARBITER, PLAYER_DUEL_TEAM;
 
         if (side is null || side.state is null)
             return;
@@ -339,7 +339,7 @@ unittest
 unittest
 {
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.session.opcodes;
+    import dmangos.protocol.opcodes;
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata;
 
@@ -363,18 +363,18 @@ private void testDuel(bool crossNode)
     import dmangos.bytes : ByteWriter;
     import dmangos.dbc : buildDbc;
     import dmangos.world.data.clientdata : spellCastTimesFormat, spellRangeFormat;
-    import dmangos.world.core.grid : cellKeyAt;
+    import dmangos.grid : cellKeyAt;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.character.playercreate : NewSpell;
     import dmangos.world.cluster.replication : encodePlayerState;
-    import dmangos.world.session.opcodes;
+    import dmangos.protocol.opcodes;
     import dmangos.world.session.packets : ClientGuid;
     import dmangos.world.character.player : DeathState, PlayerState;
     import dmangos.world.spells.casting : SpellTargets, TargetFlags;
     import dmangos.world.spells.spellhandlers : testSpell;
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata;
-    import dmangos.world.objects.updatefields;
+    import dmangos.protocol.updatefields;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);

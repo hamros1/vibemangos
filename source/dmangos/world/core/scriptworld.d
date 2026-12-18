@@ -12,7 +12,7 @@ import dmangos.world.creatures.dbscripts : DbScriptType, ScriptUnique;
 import dmangos.world.instances.scripthost : InstanceScript;
 import dmangos.world.core.map : Map;
 import dmangos.world.creatures.npcdata : BroadcastText;
-import dmangos.world.session.opcodes : ChatType;
+import dmangos.protocol.opcodes : ChatType;
 
 /// See the module documentation.
 interface ScriptWorld

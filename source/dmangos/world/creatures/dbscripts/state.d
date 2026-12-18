@@ -50,7 +50,7 @@ mixin template DbScriptState()
     private void creatureLookCommand(ScriptCall call)
     {
         import dmangos.world.creatures.creature : virtualItemOf;
-        import dmangos.world.objects.updatefields;
+        import dmangos.protocol.updatefields;
 
         auto creature = call.creature;
         if (creature is null || creature.ai is null)
@@ -99,7 +99,7 @@ mixin template DbScriptState()
     /// `executeScriptCommand`'s `flagSet` and `flagRemove`.
     private void flagSetCommand(ScriptCall call)
     {
-        import dmangos.world.objects.updatefields;
+        import dmangos.protocol.updatefields;
 
         with (call)
         {
@@ -122,7 +122,7 @@ mixin template DbScriptState()
     {
         with (call)
         {
-            import dmangos.world.objects.updatefields : GAMEOBJECT_FLAGS;
+            import dmangos.protocol.updatefields : GAMEOBJECT_FLAGS;
 
             enum uint goFlagLocked = 0x2, goFlagNoInteract = 0x10;
             switch (step.command)
@@ -195,7 +195,7 @@ mixin template DbScriptState()
     /// `executeScriptCommand`'s `setFaction`.
     private void setFactionCommand(ScriptCall call)
     {
-        import dmangos.world.objects.updatefields;
+        import dmangos.protocol.updatefields;
 
         with (call)
         {
@@ -242,7 +242,7 @@ mixin template DbScriptState()
     /// `executeScriptCommand`'s `morphToEntryOrModel` and `mountToEntryOrModel`.
     private void morphToEntryOrModelCommand(ScriptCall call)
     {
-        import dmangos.world.objects.updatefields;
+        import dmangos.protocol.updatefields;
 
         with (call)
         {
@@ -272,7 +272,7 @@ mixin template DbScriptState()
     /// `executeScriptCommand`'s `modifyNpcFlags`.
     private void modifyNpcFlagsCommand(ScriptCall call)
     {
-        import dmangos.world.objects.updatefields;
+        import dmangos.protocol.updatefields;
 
         with (call)
         {

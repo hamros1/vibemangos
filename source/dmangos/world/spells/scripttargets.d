@@ -130,7 +130,7 @@ package(dmangos.world) MapObject nearestNamedGameObject(Map map, Position center
 {
     import std.math : isFinite;
     import dmangos.world.cluster.replication : Replica;
-    import dmangos.world.objects.updatefields : OBJECT_FIELD_ENTRY, TypeId;
+    import dmangos.protocol.updatefields : OBJECT_FIELD_ENTRY, TypeId;
 
     MapObject nearest;
     if (!entries.length || !isFinite(reach) || reach <= 0)
@@ -158,7 +158,7 @@ package ulong[] namedGameObjectsInArea(Map map, Position center, float reach, si
     import std.algorithm.sorting : sort;
     import std.math : isFinite;
     import dmangos.world.cluster.replication : Replica;
-    import dmangos.world.objects.updatefields : OBJECT_FIELD_ENTRY, TypeId;
+    import dmangos.protocol.updatefields : OBJECT_FIELD_ENTRY, TypeId;
 
     ulong[] targets;
     if (!entries.length || !isFinite(reach) || reach <= 0)
@@ -284,7 +284,7 @@ package(dmangos.world) bool inSpellCone(Position origin, Position target, int de
 /// The template used to select and validate a named creature.
 package(dmangos.world) uint namedCreatureEntry(UnitRef candidate)
 {
-    import dmangos.world.objects.updatefields : OBJECT_FIELD_ENTRY;
+    import dmangos.protocol.updatefields : OBJECT_FIELD_ENTRY;
 
     return candidate.replica is null ? candidate.creature.spawn.entry : candidate.replica.fields.get!OBJECT_FIELD_ENTRY;
 }
@@ -357,7 +357,7 @@ private void visitNamedCreatures(Map map, Position center, float reach, const(ui
 {
     import std.math : isFinite;
     import dmangos.world.cluster.replication : Replica;
-    import dmangos.world.objects.updatefields : OBJECT_FIELD_ENTRY, TypeId;
+    import dmangos.protocol.updatefields : OBJECT_FIELD_ENTRY, TypeId;
 
     if (!entries.length || !isFinite(reach) || reach <= 0)
         return;
@@ -438,7 +438,7 @@ package(dmangos.world) ulong[] unitsInArea(Map map, Position center, float r, bo
 package(dmangos.world) ulong[] chainFrom(Map map, ulong first, uint count, bool mostHurt, scope bool delegate(UnitRef) takes)
 {
     import dmangos.world.spells.damage : spellJumpRadius;
-    import dmangos.world.objects.updatefields : UNIT_FIELD_HEALTH, UNIT_FIELD_MAXHEALTH;
+    import dmangos.protocol.updatefields : UNIT_FIELD_HEALTH, UNIT_FIELD_MAXHEALTH;
 
     auto start = map.unit(first);
     if (!start)

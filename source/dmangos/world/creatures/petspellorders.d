@@ -11,8 +11,9 @@ package mixin template PetSpellOrders()
     import dmangos.world.creatures.petai : PetSpellOrder;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.session : Handles, WorldState;
-    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.protocol.opcodes : Opcode;
     import dmangos.world.spells.casting : SpellTargets, TargetFlags;
+    import dmangos.world.spells : castNeedsOf;
     import dmangos.world.vehicles.data : vehicleAimRange;
 
     /// The unit the client moves while possessing a creature. Zero while the client moves its own player.
@@ -92,7 +93,7 @@ package mixin template PetSpellOrders()
             me.deliver(aiReaction(pet.guid, 2)); // AI_REACTION_HOSTILE
         else // why not, to the owner (`Spell::SendCastResult` of a pet's cast; 2.4.3 has its own opcode, no cast count)
         {
-            me.deliver(petCastFailed(spell, pet.ai.castRefusal, info));
+            me.deliver(petCastFailed(spell, pet.ai.castRefusal, castNeedsOf(info)));
         }
     }
 

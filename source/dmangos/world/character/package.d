@@ -102,7 +102,7 @@ import dmangos.world.character.player : DeathState, PlayerState, PlayerFlags, Vi
 import dmangos.protocol.chat : chatPacket;
 import dmangos.world.objects : HighGuid, highGuidOf, isCreatureGuid;
 import dmangos.world.social.chatstyle : ChatColor, systemChatText;
-import dmangos.world.session.opcodes;
+import dmangos.protocol.opcodes;
 import dmangos.world.session.packets;
 
 import dmangos.world.session : Handles, WorldSession, WorldState;
@@ -730,7 +730,7 @@ final class Character : OnlinePlayer, Looter, BattlegroundParticipant, Achieveme
         import dmangos.world.spells.aurahandlers : ProcFlag;
         import dmangos.world.combat : MeleeHitOutcome;
 
-        import dmangos.world.objects.updatefields : UNIT_FIELD_BYTES_1;
+        import dmangos.protocol.updatefields : UNIT_FIELD_BYTES_1;
 
         // takeBlow stands the victim up. The sitting crit still deals critical damage,
         // but defender procs evaluate it as an ordinary landed swing.
@@ -791,7 +791,7 @@ final class Character : OnlinePlayer, Looter, BattlegroundParticipant, Achieveme
     /// See `UnitRef`.
     uint healthPercent()
     {
-        import dmangos.world.objects.updatefields : UNIT_FIELD_HEALTH, UNIT_FIELD_MAXHEALTH;
+        import dmangos.protocol.updatefields : UNIT_FIELD_HEALTH, UNIT_FIELD_MAXHEALTH;
 
         if (state is null || state.values.maxHealth == 0)
             return 0;
@@ -852,7 +852,7 @@ final class Character : OnlinePlayer, Looter, BattlegroundParticipant, Achieveme
     /// The guild its `PLAYER_GUILDID` names (what it was in, until told otherwise).
     @property uint guildOfField()
     {
-        import dmangos.world.objects.updatefields : PLAYER_GUILDID;
+        import dmangos.protocol.updatefields : PLAYER_GUILDID;
 
         return state is null ? 0 : state.values.get!PLAYER_GUILDID;
     }
@@ -1051,7 +1051,7 @@ final class Character : OnlinePlayer, Looter, BattlegroundParticipant, Achieveme
     int drainPower(ubyte type, int amount)
     {
         import dmangos.world.core.defines : Power;
-        import dmangos.world.objects.updatefields : UNIT_FIELD_POWER1;
+        import dmangos.protocol.updatefields : UNIT_FIELD_POWER1;
 
         if (state is null || type > 4)
             return 0;
@@ -1403,7 +1403,7 @@ private:
     // Selections
     // -----------------------------------------------------------------------
 
-    import dmangos.world.objects.updatefields : UNIT_FIELD_TARGET;
+    import dmangos.protocol.updatefields : UNIT_FIELD_TARGET;
 
     /// The selected player on this map, oneself if nothing is selected; null (with an error message if
     /// `showError`) if the selection is not a player here.
@@ -1453,7 +1453,7 @@ private:
     /// ditto
     package(dmangos.world) void flushInventory(InventorySave save)
     {
-        import dmangos.world.objects.updatefields : PLAYER_BYTES_2;
+        import dmangos.protocol.updatefields : PLAYER_BYTES_2;
 
         if (inventory.equipmentChanged)
         {
@@ -1502,7 +1502,7 @@ private:
      */
     package(dmangos.world) void flushPlayerChanges(bool toSelf = true, bool syncPowers = true)
     {
-        import dmangos.world.objects.updatefields : UNIT_FIELD_FACTIONTEMPLATE;
+        import dmangos.protocol.updatefields : UNIT_FIELD_FACTIONTEMPLATE;
 
         UpdateData forSelf;
         if (toSelf && state.addChanges(forSelf, Viewer.self))
@@ -1512,7 +1512,7 @@ private:
             {
                 import dmangos.protocol.combat : powerUpdate;
                 import dmangos.world.core.defines : knownPower, runicPower;
-                import dmangos.world.objects.updatefields : UNIT_FIELD_POWER1;
+                import dmangos.protocol.updatefields : UNIT_FIELD_POWER1;
 
                 // The client's ordinary field handler ignores downward corrections to its predicted power.
                 foreach (ubyte power; 0 .. runicPower + 1)

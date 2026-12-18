@@ -96,7 +96,7 @@ final class PvP
 {
     import dmangos.world.character : Character;
     import dmangos.world.session : Handles, WorldState;
-    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.protocol.opcodes : Opcode;
     import dmangos.world.spells.casting : SpellTargets, TargetFlags;
 
     import dmangos.world.core.worldenvironment : WorldEnvironment;
@@ -119,7 +119,7 @@ final class PvP
     import dmangos.world.data.clientdata : Team;
     import dmangos.world.core.defines : UnitFlags;
     import dmangos.world.social.group : GroupUpdate;
-    import dmangos.world.objects.updatefields;
+    import dmangos.protocol.updatefields;
     import dmangos.world.combat.relations : mirrorPvpByte, PlayerFlagsPvP;
     import dmangos.world.combat.pvp;
 

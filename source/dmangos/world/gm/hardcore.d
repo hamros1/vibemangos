@@ -138,8 +138,8 @@ unittest
     import dmangos.world.core.config : WorldConfig;
     import dmangos.world.character.player : DeathState;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.objects.updatefields : PLAYER_DUEL_ARBITER, PLAYER_DUEL_TEAM;
-    import dmangos.world.session.opcodes;
+    import dmangos.protocol.updatefields : PLAYER_DUEL_ARBITER, PLAYER_DUEL_TEAM;
+    import dmangos.protocol.opcodes;
     import dmangos.world.session.packets : ClientGuid;
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata;
@@ -188,7 +188,7 @@ unittest
     import dmangos.auth.accounts : AccountLevel;
     import dmangos.world.core.config : WorldConfig;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.session.opcodes;
+    import dmangos.protocol.opcodes;
     import dmangos.world.session.packets : ClientGuid;
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata;

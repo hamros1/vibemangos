@@ -319,7 +319,7 @@ final class Linking
             }
             if (links[i].flags & LinkFlag.selfKillOnDeath)
             {
-                import dmangos.world.objects.updatefields : UNIT_FIELD_HEALTH;
+                import dmangos.protocol.updatefields : UNIT_FIELD_HEALTH;
 
                 slave.values.setHealth(0u);
                 m.creatureDeath(slave);

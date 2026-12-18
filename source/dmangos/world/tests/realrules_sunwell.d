@@ -53,7 +53,7 @@ private struct Run
     void trigger(uint id, Position at, size_t who = 0)
     {
         import dmangos.bytes : ByteWriter;
-        import dmangos.world.session.opcodes : Opcode;
+        import dmangos.protocol.opcodes : Opcode;
 
         party.move(who, at);
         party.tick();
@@ -68,7 +68,7 @@ private struct Run
     {
         import dmangos.bytes : ByteWriter;
         import dmangos.serialization : serialize;
-        import dmangos.world.session.opcodes : Opcode;
+        import dmangos.protocol.opcodes : Opcode;
         import dmangos.world.session.packets : ClientTeleportAck;
 
         foreach (session; party.players)

@@ -95,7 +95,7 @@ mixin template ValleyAssaults()
         if (handler.state.guid in capturedMount || capturedMount.values.canFind(beast.guid))
             return;
         import dmangos.scripting.api : Reaction;
-        import dmangos.world.objects.updatefields : UNIT_FIELD_FACTIONTEMPLATE;
+        import dmangos.protocol.updatefields : UNIT_FIELD_FACTIONTEMPLATE;
         auto map = handler.currentMap;
         beast.ai.petStopAttack();
         beast.ai.dropThreat();
@@ -189,7 +189,7 @@ mixin template ValleyAssaults()
 
     private bool ensureGroundCommander(Battleground copy, ubyte side)
     {
-        import dmangos.world.core.grid : cellKeyAt;
+        import dmangos.grid : cellKeyAt;
         import dmangos.world.core.map : MapObject;
         auto map = copy.context.existingMap(copy.mapId, copy.instance);
         if (map is null)

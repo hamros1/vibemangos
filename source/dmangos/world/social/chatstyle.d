@@ -85,7 +85,7 @@ unittest
 auto systemLine(string text)
 {
     import dmangos.protocol.chat : chatPacket;
-    import dmangos.world.session.opcodes : ChatType, Language;
+    import dmangos.protocol.opcodes : ChatType, Language;
 
     return chatPacket(ChatType.CHAT_MSG_SYSTEM, Language.LANG_UNIVERSAL, 0, systemChatText(text));
 }
@@ -94,7 +94,7 @@ auto systemLine(string text)
 auto redSystemLine(string text)
 {
     import dmangos.protocol.chat : chatPacket;
-    import dmangos.world.session.opcodes : ChatType, Language;
+    import dmangos.protocol.opcodes : ChatType, Language;
 
     return chatPacket(ChatType.CHAT_MSG_SYSTEM, Language.LANG_UNIVERSAL, 0, systemChatText(text, ChatColor.softRed));
 }

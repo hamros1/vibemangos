@@ -165,7 +165,7 @@ unittest
     import dmangos.world.character.inventory : itemPos;
     import dmangos.world.core.defines : equipmentSlotMainhand, inventorySlotBag0;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.objects.updatefields;
+    import dmangos.protocol.updatefields;
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata;
 

@@ -26,7 +26,7 @@ import core.time : Duration, msecs, seconds;
 
 import dmangos.world.instances.battleground;
 import dmangos.world.objects.gameobject : GameObject;
-import dmangos.world.session.opcodes : ChatType;
+import dmangos.protocol.opcodes : ChatType;
 import dmangos.clientversion : isWotlk;
 import dmangos.protocol.battleground : PlayerPositions;
 import dmangos.world.character : Character;

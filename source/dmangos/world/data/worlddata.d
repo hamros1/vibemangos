@@ -30,7 +30,7 @@ import dmangos.world.instances.bgqueue : BattlegroundTemplate, BattlegroundType;
 import dmangos.world.character.enchantments : EnchantmentEffect, EnchantmentType, RandomEnchantment;
 import dmangos.world.events.gameevents : GameEvent, gameEventTimes, ScheduleType;
 import dmangos.world.creatures.linking : CreatureLinks, Formation;
-import dmangos.world.core.grid : cellKeyAt;
+import dmangos.grid : cellKeyAt;
 import dmangos.world.creatures.motion : MotionType, pathFacing, WaypointNode, WaypointStore;
 import dmangos.world.character.loot : lootColumns, lootRow, LootStore, LootStores;
 import dmangos.world.creatures.npcdata : BroadcastText, NpcData;
@@ -43,6 +43,7 @@ import dmangos.world.spells.spellgroups : SpellGroups, loadSpellGroups;
 import dmangos.clientversion : isTbc, isWotlk;
 import dmangos.world.combat : Immunities;
 import dmangos.world.core.defines : ItemClass;
+public import dmangos.protocol.quest : QuestPoi;
 
 /// 3.3.5a's reward of an achievement (`achievement_reward`): its title (`CharTitles.dbc`), by side, and its letter:
 /// an item from creature `sender` with its subject and text, or a `MailTemplate.dbc` letter.
@@ -54,16 +55,6 @@ struct AchievementReward
     string subject;
     string body;
     uint mailTemplate;
-}
-
-/// 3.3.5a's area of a quest on the world map (`quest_poi`): its objective (-1 where it is handed in), where, and its
-/// outline in world coordinates (`quest_poi_point`).
-struct QuestPoi
-{
-    uint id;
-    int objectiveIndex;
-    uint mapId, worldMapAreaId, floor, priority, flags;
-    int[2][] points;
 }
 
 /// The `item_template` fields the character screen and character creation use.

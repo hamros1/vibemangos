@@ -5,7 +5,7 @@ version (ClientTbc):
 import dmangos.world.data.clientdata : ClientData;
 import dmangos.world.data.worlddata : WorldData;
 import dmangos.world.objects.movement : Position;
-import dmangos.world.objects.updatefields;
+import dmangos.protocol.updatefields;
 import dmangos.world.tests.encountertestparty : Party, checkBosses;
 
 private void rokmar(WorldData data, ClientData client, bool heroic)

@@ -31,7 +31,7 @@ final class CalendarBook
     import dmangos.world.core.names : normalizePlayerName;
     import dmangos.world.core.worldenvironment : WorldEnvironment;
     import dmangos.world.session : Handles, WorldState;
-    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.protocol.opcodes : Opcode;
     import dmangos.world.social.group : GroupDirectory;
     import dmangos.world.social.guild : Guild, Guilds;
     import dmangos.world.social.postoffice : PostOffice;

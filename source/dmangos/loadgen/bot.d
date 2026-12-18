@@ -20,9 +20,9 @@ import dmangos.crypto.hash : sha1;
 import dmangos.crypto.srp6 : sessionKeyLength;
 import dmangos.serialization : serialize;
 import dmangos.world.session.addons : ClientAddon, makeAddonBlock, standardAddonCrc;
-import dmangos.world.session.crypt : ClientHeaderCrypt, readServerHeader, serverHeaderSize;
+import dmangos.protocol.crypt : ClientHeaderCrypt, readServerHeader, serverHeaderSize;
 import dmangos.world.objects.movement : MovementFlags, MovementInfo, Position;
-import dmangos.world.session.opcodes : AuthResponse, CharacterResponse, Opcode;
+import dmangos.protocol.opcodes : AuthResponse, CharacterResponse, Opcode;
 import dmangos.world.session.packets : ClientAuthSession, ClientCharCreate, ClientPlayerLogin;
 import dmangos.clientversion : clientBuild, isTbc, isWotlk;
 
@@ -414,7 +414,7 @@ private:
         import std.format : format;
         import std.zlib : uncompress;
         import core.bitop : popcnt;
-        import dmangos.world.objects.updatefields : clientFieldCount, TypeId;
+        import dmangos.protocol.updatefields : clientFieldCount, TypeId;
 
         try
         {

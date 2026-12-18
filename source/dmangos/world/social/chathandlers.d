@@ -16,7 +16,7 @@ final class Chat
     import std.format : format;
     import dmangos.log;
     import dmangos.world.social.group : GroupUpdate;
-    import dmangos.world.session.opcodes;
+    import dmangos.protocol.opcodes;
     import dmangos.world.session.packets;
     import dmangos.world.spells.auras : AuraInterrupt;
     import dmangos.world.character.player : DeathState, PlayerFlags;
@@ -26,10 +26,10 @@ final class Chat
     import dmangos.world.data.clientdata : EmotesTextEntry;
     import dmangos.world.character.teleport : Teleport;
     import dmangos.world.creatures.creature : Creature;
-    import dmangos.world.session.opcodes : ChatType;
+    import dmangos.protocol.opcodes : ChatType;
     import dmangos.protocol.packet : ClientGuid;
     import dmangos.protocol.chat : ClientTextEmote;
-    import dmangos.world.session.opcodes : Language, Opcode;
+    import dmangos.protocol.opcodes : Language, Opcode;
     import dmangos.world.character : Character, PlayerDirectory;
     import dmangos.world.cluster.hooks : ClusterHooks;
     import dmangos.world.core.context : WorldContext;
@@ -274,7 +274,7 @@ final class Chat
     private void channelChat(const ClientChat chat, Language language)
     {
         import dmangos.world.data.clientdata : Team;
-        import dmangos.world.session.opcodes : languageSkills;
+        import dmangos.world.core.defines : languageSkills;
 
         if (!me.allowsStaff("staff.support") && !env.settings.allowTwoSideInteractionChat)
         {

@@ -6,9 +6,34 @@ module dmangos.protocol.mail;
 import dmangos.serialization;
 import dmangos.bytes : ByteWriter;
 import dmangos.protocol.packet : Packet, ServerPacket;
-import dmangos.world.social.mailhandlers : MailAction, MailError;
-import dmangos.world.session.opcodes : Opcode;
+import dmangos.protocol.opcodes : Opcode;
 import dmangos.clientversion : isTbc, isWotlk;
+
+/// What a mail result answers (`SMSG_SEND_MAIL_RESULT`).
+enum MailAction : uint
+{
+    send = 0,
+    moneyTaken = 1,
+    itemTaken = 2,
+    returnedToSender = 3,
+    deleted = 4,
+    madePermanent = 5,
+}
+
+/// How a mail action went (`SMSG_SEND_MAIL_RESULT`).
+enum MailError : uint
+{
+    ok = 0,
+    equipError = 1,
+    cannotSendToSelf = 2,
+    notEnoughMoney = 3,
+    recipientNotFound = 4,
+    notYourTeam = 5,
+    internalError = 6,
+    recipientCapReached = 15,
+    tooManyAttachments = 18, /// 2.4.3's (CMaNGOS-tbc `MAIL_ERR_TOO_MANY_ATTACHMENTS`)
+    attachmentInvalid = 19,
+}
 
 /// `SMSG_SEND_MAIL_RESULT`: how a mail action went.
 Packet sendMailResult(uint mailId, MailAction action, MailError error, uint equipError = 0, uint itemGuid = 0,

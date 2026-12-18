@@ -287,7 +287,7 @@ private void shade(WorldData data, ClientData client)
 {
     import std.format : format;
     import dmangos.bytes : ByteWriter;
-    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.protocol.opcodes : Opcode;
     import std.algorithm.searching : canFind;
 
     auto party = new Party(data, client, blackTemple, Position(535, 395, 112.8));
@@ -404,7 +404,7 @@ private void illidan(WorldData data, ClientData client)
 {
     import std.format : format;
     import dmangos.bytes : ByteWriter;
-    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.protocol.opcodes : Opcode;
 
     auto party = new Party(data, client, blackTemple, Position(735, 300, 353.2));
     party.keepAtFullHealth = party.lastingHealth = true;

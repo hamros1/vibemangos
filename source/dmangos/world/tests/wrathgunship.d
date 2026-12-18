@@ -22,7 +22,7 @@ static if (isWotlk)
         import dmangos.protocol.npc : ClientGossipSelectOption, ClientNpcGuid;
         import dmangos.protocol.teleport : ClientTeleportAck;
         import dmangos.world.objects.movement : MovementFlags, Position;
-        import dmangos.world.session.opcodes : Opcode;
+        import dmangos.protocol.opcodes : Opcode;
         import dmangos.world.session.packets : ClientGuid;
         import dmangos.world.spells.casting : TargetFlags, TargetMask;
 
@@ -154,7 +154,7 @@ static if (isWotlk)
         import std.typecons : No;
         import dmangos.protocol.npc : ClientGossipSelectOption, ClientNpcGuid;
         import dmangos.protocol.teleport : ClientTeleportAck;
-        import dmangos.world.session.opcodes : Opcode;
+        import dmangos.protocol.opcodes : Opcode;
         import dmangos.world.tests.realscriptkit_raids : realData;
 
         enum uint icecrown = 631, lady = 36_855, muradin = 36_948, cannon = 36_838;

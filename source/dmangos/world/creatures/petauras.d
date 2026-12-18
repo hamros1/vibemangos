@@ -181,7 +181,7 @@ final class PetAuras
     {
         import dmangos.world.creatures.petauras : familyPassives;
         import dmangos.world.spells.casting : effectValue;
-        import dmangos.world.objects.updatefields : UNIT_FIELD_LEVEL;
+        import dmangos.protocol.updatefields : UNIT_FIELD_LEVEL;
 
         auto state = pet is null ? null : pet.petData;
         if (state is null || me.state is null || pet is me.pets.charmed_ || !pet.alive)
@@ -311,7 +311,7 @@ final class PetAuras
         static if (isTbc)
         {
             import dmangos.world.creatures.pet : ownerShare, OwnerStats;
-            import dmangos.world.objects.updatefields : PLAYER_FIELD_MOD_DAMAGE_DONE_NEG, PLAYER_FIELD_MOD_DAMAGE_DONE_POS;
+            import dmangos.protocol.updatefields : PLAYER_FIELD_MOD_DAMAGE_DONE_NEG, PLAYER_FIELD_MOD_DAMAGE_DONE_POS;
 
             enum uint fire = 2, shadow = 5;
             const stats = me.state.stats;
@@ -546,7 +546,7 @@ final class PetAuras
      */
     package(dmangos.world) bool petAuraDummy(const(SpellInfo)* spell, ulong target)
     {
-        import dmangos.world.objects.updatefields : UNIT_FIELD_LEVEL;
+        import dmangos.protocol.updatefields : UNIT_FIELD_LEVEL;
 
         auto pet = me.pets.ownPet;
         if (!linkedPet(pet) || pet.guid != target || !pet.alive)

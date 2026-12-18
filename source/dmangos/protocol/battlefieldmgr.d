@@ -8,7 +8,7 @@ module dmangos.protocol.battlefieldmgr;
 
 import dmangos.bytes : ByteWriter;
 import dmangos.protocol.packet : Packet;
-import dmangos.world.session.opcodes : Opcode;
+import dmangos.protocol.opcodes : Opcode;
 
 /// `CMSG_BATTLEFIELD_MGR_QUEUE_REQUEST`, `CMSG_BATTLEFIELD_MGR_EXIT_REQUEST`: the battle.
 struct ClientBattlefieldMgrBattle

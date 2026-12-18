@@ -29,7 +29,7 @@ import std.typecons : No, Yes;
 import dmangos.bytes : ByteReader, ByteWriter;
 import dmangos.world.spells.auras : AuraSet;
 import dmangos.world.objects.movement : baseMoveSpeed, MovementInfo, MoveType;
-import dmangos.world.session.opcodes : Opcode;
+import dmangos.protocol.opcodes : Opcode;
 import dmangos.world.spells.ids : AuraType;
 
 import dmangos.protocol.movement : forceSpeedChange, MoveOrder, movementOrder, moveTypeOfAck, rootRelayOpcode,
@@ -269,10 +269,10 @@ final class MoveOrders
     import dmangos.log;
     import dmangos.world.character.moveorders;
     import dmangos.world.objects.movement : baseMoveSpeed, MovementFlags, MoveType;
-    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.protocol.opcodes : Opcode;
     import dmangos.world.character.player : DeathState, PlayerFlags;
     import dmangos.world.spells.ids : AuraType;
-    import dmangos.world.objects.updatefields : PLAYER_FLAGS, UNIT_FIELD_MOUNTDISPLAYID;
+    import dmangos.protocol.updatefields : PLAYER_FLAGS, UNIT_FIELD_MOUNTDISPLAYID;
 
     private
     {
@@ -455,7 +455,7 @@ unittest
     import dmangos.world.spells.ids : SpellEffect;
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata;
-    import dmangos.world.objects.updatefields;
+    import dmangos.protocol.updatefields;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);

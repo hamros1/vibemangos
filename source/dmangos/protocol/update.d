@@ -2,23 +2,33 @@
  * The 1.12 client's object updates (docs/PROTOCOL.md): the update packet's blocks (creating an object, with its
  * movement part, changing its fields, sending it out of range), compressed when large; an object destroyed. The
  * slots a viewer is told are `UpdateValues`' (`dmangos.world.objects`), on the field table of the build
- * (`dmangos.world.objects.updatefields`).
+ * (`dmangos.protocol.updatefields`).
  */
 module dmangos.protocol.update;
 
 import dmangos.bytes;
 import dmangos.protocol.packet : Packet, ServerPacket;
 import dmangos.serialization;
-import dmangos.world.session.opcodes;
-import dmangos.world.objects.movement : baseMoveSpeed, createBlockSpeedOrder, MovementFlags, MovementInfo, MoveType,
+import dmangos.protocol.opcodes;
+import dmangos.protocol.movementinfo : baseMoveSpeed, createBlockSpeedOrder, MovementFlags, MovementInfo, MoveType,
     Position;
-import dmangos.world.objects : highGuidOf, HighGuid, UpdateValues, ValueAdjuster;
-import dmangos.world.objects.updatefields : Visibility;
-import dmangos.vmap.math : putVector;
-import dmangos.world.objects.spline : MoveSpline, SplineFlags;
+import dmangos.protocol.guid : highGuidOf, HighGuid;
+import dmangos.protocol.updatefields : Visibility;
+import dmangos.vmap.math : putVector, Vector3;
+import dmangos.protocol.movement : SplineFlags, wireSplineFlags;
 import std.zlib : compress;
 import dmangos.clientversion : isTbc, isWotlk;
-import dmangos.world.objects.spline : wireSplineFlags;
+
+enum size_t shownAuraSlots = 255; /// as `dmangos.world.spells.auras.maxAuras`: any byte but 0xFF (no slot)
+enum ushort firstAuraWord = 0x8000; /// the number of the first slot's first word
+enum size_t wordsPerAura = 6; /// spell; flags, level and stack; caster (2); longest and remaining time
+
+/// The flags of `SMSG_AURA_UPDATE` (the 3.3.5a client's `OnAuraUpdate`; TrinityCore 3.3.5 `AuraFlags`).
+enum uint auraShownEffects = 0x07, auraShownSelfCast = 0x08, auraShownPositive = 0x10, auraShownTimed = 0x20,
+    auraShownNegative = 0x80;
+
+/// Changes the value of slot `slot` for one viewer.
+alias ValueAdjuster = uint delegate(size_t slot, uint value) const;
 
 /// `SMSG_UPDATE_OBJECT`; the body is built by `dmangos.world.objects.UpdateData`.
 struct ServerUpdateObject
@@ -91,10 +101,8 @@ static if (isWotlk)
      * 3.3.5a's `SMSG_AURA_UPDATE_ALL` (every aura the unit shows; the client clears the others) or `SMSG_AURA_UPDATE`
      * (the slots that changed; spell 0 empties one): the client's `Packet_AuraUpdate` and `AuraData::Unpack`.
      */
-    Packet auraUpdate(ulong guid, const ref UpdateValues values, bool all)
+    Packet auraUpdate(Values)(ulong guid, const ref Values values, bool all)
     {
-        import dmangos.world.objects.shownauras;
-
         ByteWriter w;
         w.putPackedGuid(guid);
         foreach (i; 0 .. shownAuraSlots)
@@ -121,8 +129,9 @@ static if (isWotlk)
     }
 }
 
-/// What the movement part of a create block contains.
-struct MovementBlock
+/// What the movement part of a create block contains (`Spline`: the walk's type, `dmangos.world.objects.spline`'s
+/// `MoveSpline`; the game names this `dmangos.world.objects.MovementBlock`).
+struct MovementBlockOf(Spline)
 {
     ubyte flags;         /// a set of `UpdateFlags`
     MovementInfo info;   /// for `living`
@@ -131,7 +140,7 @@ struct MovementBlock
     uint highGuid;       /// for `highGuid`
     uint transportTime;  /// for `transport`: the path's time (elevators)
     uint vehicleId;      /// 3.3.5a: a vehicle's `Vehicle.dbc` record (0: not one), with its facing (`living`'s)
-    const(MoveSpline)* spline; /// for `living` with `MovementFlags.splineEnabled`: the walk under way
+    const(Spline)* spline; /// for `living` with `MovementFlags.splineEnabled`: the walk under way
 
     /**
      * Writes the movement part, as `flags` selects it, without transports or attack targets. In the 2.4.3 build
@@ -225,7 +234,16 @@ struct MovementBlock
 /// 3.3.5a: a vehicle's create block names its `Vehicle.dbc` record and facing (flag 0x80), after the transport's time.
 static if (isWotlk) unittest
 {
-    MovementBlock block;
+    static struct NoWalk
+    {
+        enum showable = false, initialized = false;
+        enum uint flags = 0, id = 0;
+        enum float facingAngle = 0;
+        enum int timePassed = 0, duration = 0;
+        enum Vector3[] path = null;
+        enum finalDestination = Vector3.init;
+    }
+    MovementBlockOf!NoWalk block;
     block.flags = UpdateFlags.hasPosition | UpdateFlags.transport;
     block.position = Position(1, 2, 3, 0.5f);
     block.info.position.orientation = 1.25f;
@@ -273,7 +291,7 @@ unittest
  * The values part of a block: the mask's length in words, the words (a bit a slot), then the value of each slot the
  * mask names, as `values` stores it or as `adjust` changes it for this viewer (health in percent for strangers).
  */
-void writeValues(ref ByteWriter writer, const ref UpdateValues values, const(uint)[] mask,
+void writeValues(Values)(ref ByteWriter writer, const ref Values values, const(uint)[] mask,
     scope ValueAdjuster adjust = null)
 {
     // Only as many words as the client's fields take: slots past them are the server's (`Visibility.serverOnly`).
@@ -297,7 +315,7 @@ void writeValues(ref ByteWriter writer, const ref UpdateValues values, const(uin
  * 0x453885, `fld [eax+esi*4]` with eax 0), unless it moved the unit before and has a table left.
  * Paths from movement maps mostly have more points, so they seldom show this.
  */
-void writeSplineCreate(ref ByteWriter w, const ref MoveSpline spline)
+void writeSplineCreate(Spline)(ref ByteWriter w, const ref Spline spline)
 in (spline.showable, "a create block shows a walk under way only")
 {
     w.put(wireSplineFlags(spline.flags));
@@ -351,8 +369,8 @@ struct UpdateData
     }
 
     /// A create block, for a viewer that sees the fields `seen` covers.
-    void addCreate(UpdateType type, ulong guid, const ref MovementBlock movement, const ref UpdateValues values,
-        Visibility seen, scope ValueAdjuster adjust = null)
+    void addCreate(Values, Spline)(UpdateType type, ulong guid, const ref MovementBlockOf!Spline movement,
+        const ref Values values, Visibility seen, scope ValueAdjuster adjust = null)
     in (type == UpdateType.createObject || type == UpdateType.createObject2)
     {
         blocks.put(cast(ubyte) type);
@@ -361,7 +379,7 @@ struct UpdateData
         static if (isWotlk)
         {
             // A game object's rotation: kept past the client's fields, sent packed in the movement part.
-            import dmangos.world.objects.updatefields : GAMEOBJECT_ROTATION, TypeId;
+            import dmangos.protocol.updatefields : GAMEOBJECT_ROTATION, TypeId;
 
             ulong rotation;
             if (values.type == TypeId.gameObject)
@@ -386,7 +404,7 @@ struct UpdateData
     }
 
     /// A values block: the fields changed since the last `clearChanges`.
-    void addValues(ulong guid, const ref UpdateValues values, Visibility seen, scope ValueAdjuster adjust = null)
+    void addValues(Values)(ulong guid, const ref Values values, Visibility seen, scope ValueAdjuster adjust = null)
     {
         blocks.put(cast(ubyte) UpdateType.values);
         blocks.putPackedGuid(guid);
@@ -398,7 +416,7 @@ struct UpdateData
     }
 
     /// A values block with the slots `which`, whether they changed or not.
-    void addSlots(ulong guid, const ref UpdateValues values, const(size_t)[] which, scope ValueAdjuster adjust = null)
+    void addSlots(Values)(ulong guid, const ref Values values, const(size_t)[] which, scope ValueAdjuster adjust = null)
     {
         blocks.put(cast(ubyte) UpdateType.values);
         blocks.putPackedGuid(guid);

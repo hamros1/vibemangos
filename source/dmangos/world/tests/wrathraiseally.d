@@ -13,7 +13,7 @@ import std.algorithm.searching : any;
 import std.typecons : No;
 import dmangos.protocol.death : ClientResurrectResponse;
 import dmangos.world.character.player : DeathState;
-import dmangos.world.session.opcodes : Opcode;
+import dmangos.protocol.opcodes : Opcode;
 import dmangos.world.spells.casting : SpellCastResult;
 import dmangos.world.tests.realspelltests : haveRealData, RealWorld;
 

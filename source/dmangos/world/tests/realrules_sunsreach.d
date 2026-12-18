@@ -13,7 +13,7 @@ private void reclamation(WorldData d, ClientData c)
     import dmangos.bytes : ByteWriter;
     import dmangos.world.character.quests : QuestState, QuestStatus;
     import dmangos.world.events.sunsreach : SunsReachChange, SunsReachCounter, SunsReachPhase;
-    import dmangos.world.session.opcodes : Opcode;
+    import dmangos.protocol.opcodes : Opcode;
 
     auto p = new Party(d, c, 530, Position(12_889, -6881, 10.7));
     p.keepAtFullHealth = true;

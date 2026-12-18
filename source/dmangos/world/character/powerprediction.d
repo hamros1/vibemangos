@@ -5,7 +5,7 @@ import std.algorithm.comparison : max, min;
 
 import dmangos.clientversion : isWotlk;
 import dmangos.world.core.defines : Power, deathKnight, runicPower;
-import dmangos.world.objects.updatefields;
+import dmangos.protocol.updatefields;
 import dmangos.world.spells.auras : AuraType;
 
 mixin template WrathPowerPrediction()

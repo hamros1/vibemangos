@@ -14,7 +14,7 @@ import dmangos.world.character : Character;
 import dmangos.world.creatures.creature : Creature;
 import dmangos.world.data.database : OutdoorQuestUpdate, OutdoorScriptCheckpoint, OutdoorSummonRequest, OutdoorWorldState,
     QuestActorCheckpoint;
-import dmangos.world.core.grid : noCell;
+import dmangos.grid : noCell;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.character.quests : QuestStatus;
 
@@ -41,12 +41,12 @@ unittest
     import core.time : MonoTime, msecs;
     import dmangos.cluster.regions : CellRect, Region, RegionState;
     import dmangos.world.creatures.creature : TempSpawnType;
-    import dmangos.world.core.grid : cellCoordinate;
+    import dmangos.grid : cellCoordinate;
     import dmangos.world.creatures.motion : PointMovement;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.tests.testclient : newCreationContext, newDatabase;
     import dmangos.world.tests.testdata : creatureInnkeeper;
-    import dmangos.world.objects.updatefields : UNIT_NPC_FLAGS;
+    import dmangos.protocol.updatefields : UNIT_NPC_FLAGS;
 
     auto db = newDatabase();
     auto source = newCreationContext(db), destination = newCreationContext(db);
@@ -122,12 +122,12 @@ unittest
     import dmangos.world.objects.movement : Position;
     import dmangos.world.creatures.npcdata : BroadcastText;
     import dmangos.world.objects : HighGuid, makeGuid;
-    import dmangos.world.session.opcodes;
+    import dmangos.protocol.opcodes;
     import dmangos.world.character.quests : Quest, QuestState;
     import dmangos.world.character.player : PlayerState;
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata;
-    import dmangos.world.objects.updatefields;
+    import dmangos.protocol.updatefields;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);

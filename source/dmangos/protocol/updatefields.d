@@ -18,9 +18,15 @@
  * `PLAYER_FIELD_MOD_DAMAGE_DONE_PCT` is a float (1.0 = 100%), though the
  * generated field list calls it an integer: it is stored and sent as a float.
  */
-module dmangos.world.objects.updatefields;
+module dmangos.protocol.updatefields;
 
 import dmangos.clientversion : isTbc, isWotlk;
+
+/// Visible aura slots, and how many of them are for positive auras.
+/// (2.4.3: 56, 40 of them positive: CMaNGOS-tbc and OregonCore `MAX_AURAS`, `MAX_POSITIVE_AURAS`)
+/// (3.3.5a: 255, the client's slot a byte and 0xFF none, `CGUnit_C::OnAuraUpdate`; one range for both kinds)
+enum uint maxAuras = isWotlk ? 255 : isTbc ? 56 : 48,
+    maxPositiveAuras = isWotlk ? 0 : isTbc ? 40 : 32;
 
 /// `TypeMask`, sent in `OBJECT_FIELD_TYPE`.
 enum TypeMask : uint

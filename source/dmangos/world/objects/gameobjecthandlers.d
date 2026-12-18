@@ -181,13 +181,13 @@ final class ObjectUse
     import dmangos.world.objects.gameobject : GameObject, GameObjectType, goFlagLocked, goStateReady,
         GoLootState;
     import dmangos.world.character.loot : Loot, LootItem, Looter, questItems;
-    import dmangos.world.session.opcodes;
+    import dmangos.protocol.opcodes;
     import dmangos.world.session.packets : ClientGuid;
     import dmangos.world.character.player : DeathState;
     import dmangos.world.character.quests : QuestState;
     import dmangos.world.spells.casting : SpellCastResult, SpellTargets, TargetFlags;
     import dmangos.world.spells : SpellInfo;
-    import dmangos.world.objects.updatefields;
+    import dmangos.protocol.updatefields;
 
     /// How near (yards) a player must be to use most things.
     enum float interactionDistance = 5;
@@ -536,7 +536,7 @@ final class ObjectUse
     {
         static if (isTbc)
         {
-            import dmangos.world.objects.updatefields : UNIT_FIELD_TARGET;
+            import dmangos.protocol.updatefields : UNIT_FIELD_TARGET;
 
             const stone = go.template_.meetingStone;
             const selected = me.state.values.get!UNIT_FIELD_TARGET;
@@ -1114,7 +1114,7 @@ unittest
     import dmangos.world.objects.gameobject;
     import dmangos.world.character.loot : lootRow;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.session.opcodes;
+    import dmangos.protocol.opcodes;
     import dmangos.world.session.packets : ClientGuid;
     import dmangos.world.character.player : PlayerState;
     import dmangos.world.character.quests : Quest, QuestState, QuestStatus, specialKillOrCast;
@@ -1123,7 +1123,7 @@ unittest
     import dmangos.world.spells.spellhandlers : testSpell;
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata;
-    import dmangos.world.objects.updatefields;
+    import dmangos.protocol.updatefields;
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
@@ -1390,7 +1390,7 @@ unittest
     import std.algorithm.searching : canFind;
     import dmangos.world.objects.gameobject : GameObject, GameObjectSpawn, GameObjectTemplate, GameObjectType;
     import dmangos.world.objects.movement : Position;
-    import dmangos.world.session.opcodes;
+    import dmangos.protocol.opcodes;
     import dmangos.world.character.player : PlayerState;
     import dmangos.world.spells.spellhandlers : testSpell;
     import dmangos.world.tests.testclient;

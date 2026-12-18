@@ -15,9 +15,8 @@ import std.uni : toLower;
 import dmangos.world.data.database : GuildEventRecord, GuildMemberRecord, GuildRankRecord, GuildRecord;
 import dmangos.clientversion : isTbc;
 import dmangos.world.social.arenateam : ArenaTeams;
-
-/// The fewest and the most ranks a guild has.
-enum uint minRanks = 5, maxRanks = 10;
+public import dmangos.protocol.guild : GuildCommand, GuildError, GuildEvent, GuildEventLogType, guildEventLogMax,
+    maxRanks, minRanks;
 
 /// The ranks a new guild starts with.
 enum GuildRank : uint
@@ -48,69 +47,6 @@ enum GuildRight : uint
     modifyInfo = 0x10040,
     /// (2.4.3's leaves out 0x20000, which there locks the bank's gold: CMaNGOS-tbc `GR_RIGHT_ALL`)
     all = isTbc ? 0xDF1FF : 0xFF1FF,
-}
-
-/// The guild command a `SMSG_GUILD_COMMAND_RESULT` answers.
-enum GuildCommand : uint
-{
-    create = 0x00,
-    invite = 0x01,
-    quit = 0x03,
-    founder = 0x0E,
-}
-
-/// The errors of `SMSG_GUILD_COMMAND_RESULT`.
-enum GuildError : uint
-{
-    noMoreInGuild = 0x00,
-    internal = 0x01,
-    alreadyInGuild = 0x02,
-    alreadyInGuildS = 0x03,
-    invitedToGuild = 0x04,
-    alreadyInvitedS = 0x05,
-    nameInvalid = 0x06,
-    nameExistsS = 0x07,
-    leaderLeave = 0x08,
-    permissions = 0x08,
-    notInGuild = 0x09,
-    notInGuildS = 0x0A,
-    playerNotFoundS = 0x0B,
-    notAllied = 0x0C,
-    rankTooHighS = 0x0D,
-    rankTooLowS = 0x0E,
-}
-
-/// What a guild's event log records (`GuildEventLogTypes`). The 1.12 client has no way to ask for it: it is the
-/// server's, kept in `guild_eventlog` as CMaNGOS keeps it (who invited whom, joined, was promoted or demoted, removed, left).
-enum GuildEventLogType : ubyte
-{
-    invitePlayer = 1,
-    joinGuild = 2,
-    promotePlayer = 3,
-    demotePlayer = 4,
-    uninvitePlayer = 5,
-    leaveGuild = 6,
-}
-
-/// The events a guild's log keeps (`GUILD_EVENTLOG_MAX_RECORDS`, and `Guild.EventLogRecordsCount`'s only value): the
-/// rows are a ring of so many places.
-enum uint guildEventLogMax = 100;
-
-/// The events of `SMSG_GUILD_EVENT`.
-enum GuildEvent : ubyte
-{
-    promotion = 0x00,
-    demotion = 0x01,
-    motd = 0x02,
-    joined = 0x03,
-    left = 0x04,
-    removed = 0x05,
-    leaderIs = 0x06,
-    leaderChanged = 0x07,
-    disbanded = 0x08,
-    tabardChange = 0x09,
-    signedOn = 0x0C,
-    signedOff = 0x0D,
 }
 
 /// See the module documentation.
