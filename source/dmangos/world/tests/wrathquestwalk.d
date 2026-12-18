@@ -475,6 +475,14 @@ private final class Walk
     /// To a place, on another continent if need be.
     private void goTo(const ref Place p)
     {
+        // Quest spells can send the character on a flight. Its next tick would otherwise undo this teleport.
+        foreach (wait; 0 .. 60)
+        {
+            if (!me.taxi.flying)
+                break;
+            scene.run(10.seconds);
+        }
+        assert(!me.taxi.flying, "the quest flight did not land");
         if (scene.mapId != p.map || me.state.mapId != p.map) // (or a quest took it elsewhere)
         {
             me.travel.teleportTo(p.map, p.at);
