@@ -6,7 +6,6 @@
 module dmangos.world.spells.wotlkclassprocs;
 
 import dmangos.clientversion : isWotlk;
-import dmangos.scripting : EntityRef;
 import dmangos.world.character : Character;
 import dmangos.world.combat.unit : UnitRef;
 import dmangos.protocol.updatefields : shapeshiftFormByte, shapeshiftFormField;
@@ -17,15 +16,6 @@ import dmangos.world.spells.procs : ProcEx;
 
 private enum ulong word2 = 1UL << 32;
 
-/// The spells of `family` with a flag of `mask` are ready again.
-private void ready(Character me, SpellFamily family, ulong mask)
-{
-    me.classRules.hostResetCooldownsOf(EntityRef(me.state.guid), family, mask, 0);
-}
-
-/// Acclimation's resistance to each school: "you have a $h% chance to boost your resistance to that type of magic".
-private immutable uint[7] acclimations = [0, 50_490, 50_362, 50_488, 50_485, 50_489, 50_486];
-
 /**
  * A proc that casts (`ClassRules.procTrigger`) other than its data says: what it casts into `c`, and whether it does
  * (`casts`). True if `aura` was one of these.
@@ -35,15 +25,6 @@ package bool classProc(H, C)(Character me, Aura aura, const ref H hit, ref C c, 
     const critical = (hit.procEx & ProcEx.criticalHit) != 0;
     switch (aura.spell.id)
     {
-    case 46_951, 46_952, 46_953: // Sword and Board: "refreshing the cooldown of your Shield Slam ability and reducing its
-        ready(me, SpellFamily.warrior, 0x200 * word2); // cost" (its buff's, 50227)
-        return casts = true;
-    case 49_188, 56_822, 59_057: // Rime: "to reset the cooldown on Howling Blast and cause your next ... no runes" (59052)
-        ready(me, SpellFamily.deathKnight, 0x2 * word2);
-        return casts = true;
-    case 53_569, 53_576: // Infusion of Light: "Your Holy Shock critical hits"
-        casts = critical;
-        return true;
     case 53_583, 53_585: // Guarded by the Light: "to refresh the duration of your Divine Plea when you hit an enemy"
         enum uint divinePlea = 54_428;
         casts = false;
@@ -59,12 +40,6 @@ package bool classProc(H, C)(Character me, Aura aura, const ref H hit, ref C c, 
         c = C(scentPower, me.state.guid);
         spendStack(me, aura);
         return true;
-    case 49_200, 50_151, 50_152: // Acclimation
-        const school = hit.spell is null ? 0 : hit.spell.casting.school;
-        casts = school > 0 && school < acclimations.length;
-        if (casts)
-            c = C(acclimations[school], me.state.guid);
-        return true;
     case 62_600: // Savage Defense: "reducing the damage taken from the next physical attack ... by $62600s1% of your
         enum ubyte bear = 5, direBear = 8; // attack power", in the bear forms
         const form = me.state.values.getByte!(shapeshiftFormField)(shapeshiftFormByte);
@@ -76,10 +51,6 @@ package bool classProc(H, C)(Character me, Aura aura, const ref H hit, ref C c, 
     case 70_656: // the death knight's set: "Whenever all your runes are on cooldown"
         static if (isWotlk)
             casts = me.state.runes.readyMask() == 0;
-        return true;
-    case 67_392: // a relic: "Each time you use your Lava Lash ability"
-        enum uint lavaLash = 60_103;
-        casts = hit.spell !is null && hit.spell.id == lavaLash;
         return true;
     default:
         return false;

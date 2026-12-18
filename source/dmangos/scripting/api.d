@@ -1873,6 +1873,13 @@ interface SpellPlayerHost
     /// What a skinner would find on `creature` (its `skinning_loot_id`) goes into `player`'s bags: a gas cloud's motes.
     @forward ActionResult hostHarvest(EntityRef player, EntityRef creature);
     bool hostDiscovers(EntityRef player, bool learn);
+    int hostCostOf(EntityRef player, uint spell);
+    int hostPeriodicLeft(EntityRef who, uint spell, EntityRef by);
+    ActionResult hostStrengthenTicks(EntityRef who, EntityRef by, uint family, ulong familyMask, int percent);
+    ActionResult hostShortenCooldown(EntityRef player, uint spell, uint ms);
+    uint hostBlockValue(EntityRef player);
+    uint hostBaseMana(EntityRef player);
+    void hostReplenish(EntityRef player);
 }
 
 /// The core's side of a spell script's context (the caster's session, or creature, implements it): its parts above,
@@ -1901,6 +1908,15 @@ enum Power : ubyte
     energy = 3,
 }
 
+/// A cast a proc asked for (`SpellContext.castProc`): its first effect's amount its own or, if `given`, `amount`.
+struct ProcSpell
+{
+    uint spell;
+    EntityRef target;
+    int amount;
+    bool given;
+}
+
 /// A spell script's handle on the cast, for the length of one handler.
 struct SpellContext
 {
@@ -1914,6 +1930,7 @@ struct SpellContext
     private uint keepAtMost_;
     private bool destinationMoved_;
     private Location destination_;
+    private ProcSpell[] procCasts_;
 
     @disable this(this);
 
@@ -2151,6 +2168,33 @@ struct SpellContext
     {
         return host.hostCastCustom(caster, spell, target, values, which);
     }
+
+    /// For `AuraProcced` on a player: the aura procs, and the player casts `spell` at `target` for it, triggered, once
+    /// every aura's proc is decided (a charge and the cooldown are spent: `consume`).
+    void castProc(uint spell, EntityRef target)
+    {
+        consume();
+        procCasts_ ~= ProcSpell(spell, target);
+    }
+
+    /// ditto, its first effect's amount `amount`.
+    void castProc(uint spell, EntityRef target, int amount)
+    {
+        consume();
+        procCasts_ ~= ProcSpell(spell, target, amount, given: true);
+    }
+
+    /// The casts `castProc` asked for.
+    @property const(ProcSpell)[] procCasts() const { return procCasts_; }
+
+    /// A player's block value (its strength's alone without a shield); 0 if it is not here.
+    uint blockValue(EntityRef player) { return host.hostBlockValue(player); }
+
+    /// A player's base mana.
+    uint baseMana(EntityRef player) { return host.hostBaseMana(player); }
+
+    /// 3.3.5a's Replenishment, for up to ten of `player`'s group.
+    void replenish(EntityRef player) { host.hostReplenish(player); }
 
     /// A unit's power of a kind set to `value` (`SetPower`).
     ActionResult setPower(EntityRef who, Power kind, int value) { return host.hostSetPower(who, kind, value); }

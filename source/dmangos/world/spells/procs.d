@@ -505,7 +505,7 @@ final class Procs
                 if (r.effects & (1 << i))
                 {
                     bool done;
-                    procced |= scriptedProc(r.aura, i, flags, hit, other, done) ? done
+                    procced |= scriptedProc(r.aura, i, flags, hit, other, casts, done) ? done
                         : procEffect(r.aura, i, hit, other, casts);
                 }
             foreach (ref c; casts[before .. $])
@@ -653,19 +653,26 @@ final class Procs
     }
 
     /// Effect `i` of `aura` procs, at what `flags` say happened: whether its spell's script decided (`AuraProcced`),
-    /// and whether it did it (`done`) or refused.
-    private bool scriptedProc(Aura aura, size_t i, uint flags, const ref ProcHit hit, UnitRef other, out bool done)
+    /// and whether it did it (`done`), with what it `casts`, or refused.
+    private bool scriptedProc(Aura aura, size_t i, uint flags, const ref ProcHit hit, UnitRef other, ref ProcCast[] casts,
+        out bool done)
     {
-        import dmangos.scripting.api : AuraProcced, EntityRef;
+        import dmangos.scripting.api : AuraProcced, EntityRef, ProcSpell;
 
         enum uint helpful = ProcFlag.dealHelpfulAbility | ProcFlag.dealHelpfulSpell | ProcFlag.takeHelpfulAbility
             | ProcFlag.takeHelpfulSpell;
         bool refused;
+        const(ProcSpell)[] asked;
         done = scriptHooks.auraProcced(aura.spell, AuraProcced(EntityRef(aura.caster), EntityRef(me.state.guid),
             EntityRef(other ? other.combatGuid : 0), cast(ubyte) i, aura.amount[i], hit.damage,
             hit.healTick || (flags & helpful) != 0, hit.spell is null ? 0 : hit.spell.id, hit.hand,
             hit.spell is null ? 0 : 1 << hit.spell.casting.school, aura.charges,
-            (hit.procEx & ProcEx.criticalHit) != 0), refused);
+            (hit.procEx & ProcEx.criticalHit) != 0, hit.spell is null ? 0 : hit.spell.casting.spellFamilyName,
+            hit.spell is null ? 0 : hit.spell.casting.spellFamilyFlags,
+            hit.spell is null ? 0 : hit.spell.casting.spellFamilyFlags3,
+            (hit.procEx & (ProcEx.block | ProcEx.parry | ProcEx.dodge)) != 0), refused, asked);
+        foreach (ref a; asked)
+            casts ~= ProcCast(a.spell, a.target.guid, a.given ? CustomValues.first(a.amount) : CustomValues.init);
         return done || refused;
     }
 

@@ -62,9 +62,8 @@ float strikeFactor(Creature pet, UnitRef victim)
     if (isWotlk && pet.template_.entry == treant && pet.guardianOwner && pet.map !is null)
         if (auto druid = cast(Character) pet.map.find(pet.guardianOwner))
             if (druid.state !is null)
-                foreach (rank; [16_836u, 16_839, 16_840])
-                    if (auto brambles = druid.state.auras.find(rank))
-                        factor *= 1 + brambles.amount[2] / 100.0f;
+                if (auto brambles = druid.classRules.talentAura(16_836))
+                    factor *= 1 + brambles.amount[2] / 100.0f;
     return factor;
 }
 

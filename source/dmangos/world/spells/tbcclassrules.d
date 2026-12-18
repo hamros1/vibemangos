@@ -270,9 +270,9 @@ mixin template TbcClassRules()
         const cost = cast(int)(seal.casting.manaCost + seal.casting.manaCostPercentage * me.state.stats.baseMana / 100);
         static if (isTbc && !isWotlk)
         {
-            static immutable uint[] sanctified = [31876, 31877, 31878];
+            enum uint sanctified = 31876; // (its first rank)
             enum uint manaBack = 31_930;
-            foreach (rank; sanctified)
+            foreach (rank; env.clientData.talentRanks(sanctified))
                 if (me.state.knowsSpell(rank))
                     if (const talent = env.worldData.spells.spell(rank))
                         if (uniform(0, 100, me.map.random) < talent.simpleValue(0))
@@ -991,10 +991,10 @@ mixin template TbcClassRules()
         import dmangos.world.spells.auras : makeAura;
         import dmangos.world.spells.casting : duration, radius;
 
-        static immutable uint[] ferociousInspiration = [34455, 34459, 34460];
+        enum uint ferociousInspiration = 34455; // (its first rank)
         enum uint inspired = 34_456;
         int percent;
-        foreach (rank; ferociousInspiration)
+        foreach (rank; env.clientData.talentRanks(ferociousInspiration))
             if (me.state.knowsSpell(rank))
                 if (const talent = env.worldData.spells.spell(rank))
                     percent = talent.simpleValue(1);
@@ -1114,10 +1114,10 @@ mixin template TbcClassRules()
             // Conflagrate spells a $h% chance to return health equal to $s1% of the damage caused" (its tooltip):
             // 30294's heal of it. (3.3.5a's adds Chaos Bolt and its mana: not this.)
             // 3.3.5a's: its Conflagrate's flag moved, Chaos Bolt's added; Improved Soul Leech's mana too.
-            static immutable uint[] soulLeech = [30293, 30295, 30296];
+            enum uint soulLeech = 30293; // (its first rank)
             enum ulong soulLeechSpells = 0x1 | 0x80 | 0x100 | 0x40_0000_0000 | 0x80_0000_0000
                 | byVersion!(0x200, 0x200, 0x0082_0000_0000_0000);
-            if (soulLeech.canFind(aura.spell.id))
+            if (ofTalent(aura.spell.id, soulLeech))
             {
                 if (hit.spell is null || !ofFamily(hit.spell, SpellFamily.warlock, soulLeechSpells) || hit.damage == 0)
                     return false;
@@ -1132,8 +1132,8 @@ mixin template TbcClassRules()
             // spells are its effect's class mask): the crits in a row counted, a hit that is not one starts again.
             static if (isWotlk)
             {
-                static immutable uint[] hotStreak = [44_445, 44_446, 44_448];
-                if (hotStreak.canFind(aura.spell.id))
+                enum uint hotStreak = 44_445; // (its first rank)
+                if (ofTalent(aura.spell.id, hotStreak))
                 {
                     if (i != 0 || hit.spell is null)
                         return false;
@@ -1153,9 +1153,9 @@ mixin template TbcClassRules()
             }
             // Thrill of the Hunt: "a $s1% chance to regain 40% of the mana cost of any shot when it critically hits"
             // (its tooltip; the chance is its proc's): 34720 with the mana.
-            static immutable uint[] thrillOfTheHunt = [34497, 34498, 34499];
+            enum uint thrillOfTheHunt = 34497; // (its first rank)
             enum uint thrillMana = 34720;
-            if (thrillOfTheHunt.canFind(aura.spell.id))
+            if (ofTalent(aura.spell.id, thrillOfTheHunt))
             {
                 if (hit.spell is null || !(hit.procEx & ProcEx.criticalHit))
                     return false;
@@ -1295,18 +1295,17 @@ mixin template TbcClassRules()
      * Improved Leader of the Pack: a holder's crit heals it "for $s1% of their total health" (34299), by the
      * druid's talent.
      */
-    private bool dummyTriggered(Aura aura, ref Procs.ProcCast c, out bool casts)
+    package(dmangos.world) bool dummyTriggered(Aura aura, ref Procs.ProcCast c, out bool casts)
     {
-        static immutable uint[] rampage = [29801, 30030, 30033], blazingSpeed = [31641, 31642],
-            naturesGuardian = [30881, 30883, 30884, 30885, 30886];
+        enum uint rampage = 29801, blazingSpeed = 31641, naturesGuardian = 30881; // (first ranks)
         enum uint blazingSpeedBuff = 31643, naturesGuardianHeal = 31616, leaderOfThePack = 24932, packHeal = 34299;
         const id = aura.spell.id;
         const self = me.state.guid;
-        if (rampage.canFind(id))
+        if (chainFirstRank(id) == rampage) // (a trainer sells its higher ranks: Talent.dbc names the first alone)
             c = Procs.ProcCast(aura.spell.triggerSpell[1], self);
-        else if (blazingSpeed.canFind(id))
+        else if (ofTalent(id, blazingSpeed))
             c = Procs.ProcCast(blazingSpeedBuff, self);
-        else if (naturesGuardian.canFind(id))
+        else if (ofTalent(id, naturesGuardian))
         {
             const health = healthOf(me.map.unit(self));
             if (!health[1] || health[0] * 10 >= health[1] * 3)
@@ -1318,7 +1317,7 @@ mixin template TbcClassRules()
             auto druid = me.map.unit(aura.caster);
             int share;
             if (druid && druid.kind == UnitKind.player && druid.session.state !is null)
-                foreach (rank; [34297u, 34300])
+                foreach (rank; env.clientData.talentRanks(34297))
                     if (druid.session.state.knowsSpell(rank))
                         if (const talent = env.worldData.spells.spell(rank))
                             share = talent.simpleValue(0);

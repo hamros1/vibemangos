@@ -1567,13 +1567,12 @@ final class ClassRules
         // before it strikes).
         static if (isTbc)
             if (!apply && ofFamily(aura.spell, SpellFamily.rogue, 0x400000) && aura.has(AuraType.modStealth))
-                foreach (rank; [31221u, 31222, 31223])
-                    if (auto subtlety = me.state.auras.find(rank))
-                    {
-                        // (31665 lasts until taken; 31666 is its six seconds' timer)
-                        castCustom(31665, me.state.guid, CustomValues.first(subtlety.amount[0]));
-                        castCustom(31666, me.state.guid);
-                    }
+                if (auto subtlety = talentAura(31221))
+                {
+                    // (31665 lasts until taken; 31666 is its six seconds' timer)
+                    castCustom(31665, me.state.guid, CustomValues.first(subtlety.amount[0]));
+                    castCustom(31666, me.state.guid);
+                }
         static if (isTbc)
             if (!apply && aura.spell.id == 31666)
                 if (auto bonus = me.state.auras.find(31665))

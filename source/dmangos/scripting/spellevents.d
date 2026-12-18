@@ -189,7 +189,8 @@ struct SpellLanded
  *
  * On a player, for each effect of the aura that procs, before its own working: `SpellContext.consume` does in its
  * place (a charge and the cooldown are spent), `SpellContext.refuse` keeps it from proccing (a trinket for those below
- * 35% health), and with neither the effect does what its data says.
+ * 35% health), and with neither the effect does what its data says. What it casts it casts by `SpellContext.castProc`:
+ * once every aura's proc is decided and its charge spent, as the data's procs, and at a target another node simulates too.
  */
 struct AuraProcced
 {
@@ -205,6 +206,10 @@ struct AuraProcced
     uint schoolMask; /// the schools of `spell` (`SpellSchoolMask`: 1 physical, 2 holy, 4 fire, ...); 0 without one
     uint charges; /// the procs the aura had left, this one too; 0: no end of them
     bool critical; /// a critical hit or heal set it off
+    uint family; /// `spell`'s `SpellFamilyName` (3 mage, 4 warrior, ... 15 death knight); 0 without one
+    ulong familyFlags; /// `spell`'s `SpellFamilyFlags`, its first two words
+    ulong familyFlags3; /// ditto, the words past those (3.3.5a's third)
+    bool avoided; /// a block, a parry or a dodge set it off
 }
 
 /// Effect `effect` of the cast failed its chance (`SpellRule.effectChances`) and does nothing (Goblin Jumper Cables

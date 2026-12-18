@@ -40,16 +40,13 @@ float fireAndBrimstoneFactor(ref Caster caster, const(SpellInfo)* spell, UnitRef
     import dmangos.world.spells.classspells : ofFamily, SpellFamily;
 
     enum ulong incinerateOrChaosBolt = 0x40_0000_0000 | 0x2_0000_0000_0000, immolate = 0x4;
-    static immutable uint[] ranks = [47_266, 47_267, 47_268, 47_269, 47_270];
+    enum uint firstRank = 47_266;
     auto p = caster.character;
     const victimAuras = victim ? victim.auraSet : null;
     if (p is null || victimAuras is null || !ofFamily(spell, SpellFamily.warlock, incinerateOrChaosBolt))
         return 1;
-    int percent;
-    foreach (aura; p.state.auras.list)
-        foreach (rank; ranks)
-            if (aura.spell.id == rank)
-                percent = aura.amount[0];
+    auto talent = p.classRules.talentAura(firstRank);
+    const percent = talent is null ? 0 : talent.amount[0];
     if (!percent)
         return 1;
     foreach (aura; victimAuras.list)
@@ -307,100 +304,20 @@ mixin template WotlkClassRules()
         const id = aura.spell.id;
         switch (id)
         {
-        case 31_876, 31_877, 31_878: // Judgements of the Wise
-            enum uint wiseMana = 31_930;
-            enum ulong judgement = 0x80_0000;
-            if (hit.spell is null || !ofFamily(hit.spell, SpellFamily.paladin, judgement) || !hit.damage)
-                return false;
-            replenish();
-            if (const mana = env.worldData.spells.spell(wiseMana))
-                casts ~= Procs.ProcCast(wiseMana, me.state.guid,
-                    CustomValues.first(cast(int)(me.state.stats.baseMana * mana.simpleValue(0) / 100)));
-            return true;
         case 49_028: // Dancing Rune Weapon
             return i == 1 && runeWeaponCopies(character, hit.spell, other);
-        case 56_218: // Glyph of Corruption: "a 4% chance to cause you to enter a Shadow Trance state"
-            enum uint shadowTrance = 17_941;
-            casts ~= Procs.ProcCast(shadowTrance, me.state.guid);
-            return true;
         case 24_932: // Leader of the Pack: Improved Leader of the Pack's heal, by the druid's talent
             if (i != 1 || !(hit.procEx & ProcEx.criticalHit) || env.now() < packHealReady)
                 return false;
             return leaderOfThePackHeal(aura, casts);
         case 15_286: // Vampiric Embrace: "healed for $15286s1% and other party members to be healed for $/5;15286s1% of
             return vampiricEmbrace(aura, hit); // any single-target Shadow spell damage you deal"
-        case 47_509, 47_511, 47_515: // Divine Aegis: "Critical heals create a protective shield on the target,
-            enum uint aegis = 47_753;    // absorbing $s1% of the amount healed"
-            if (!(hit.procEx & ProcEx.criticalHit) || !hit.damage || !other)
-                return false;
-            casts ~= Procs.ProcCast(aegis, other.combatGuid,
-                CustomValues.first(velensShare(character, hit.damage * aura.amount[0] / 100)));
-            return true;
-        case 49_015, 50_154, 55_136: // Vendetta: "Heals you for up to $s1% of your maximum health whenever you kill a
-            enum uint vendettaHeal = 50_181; // target that yields experience or honor" (its proc: such a kill)
-            casts ~= Procs.ProcCast(vendettaHeal, me.state.guid,
-                CustomValues.first(cast(int)(me.state.values.maxHealth * aura.amount[0] / 100)));
-            return true;
-        case 48_979, 49_483: // Butchery: "Whenever you kill an enemy that grants experience or honor, you generate up
-            enum uint butcheryPower = 50_163; // to 10 runic power" (its first effect's, runic power in tenths)
-            if (i != 0)
-                return false;
-            casts ~= Procs.ProcCast(butcheryPower, me.state.guid, CustomValues.first(aura.amount[0]));
-            return true;
         case 49_018, 49_529, 49_530: // Sudden Doom: "Your Blood Strikes and Heart Strikes have a $h% chance to launch a
             return suddenDoom(hit, other, casts); // free Death Coil at your target"
         case 48_516, 48_521, 48_525: // Eclipse
             return i == 0 && eclipse(aura, hit); // (its two dummies: one proc)
-        case 48_496, 48_499, 48_500: // Living Seed: "When you critically heal your target with Swiftmend, Regrowth,
-        {                            // Nourish or Healing Touch ... plant a Living Seed on the target for $s1% of the
-                                     // amount healed" (its dummy names no class mask: the four by their flags)
-            enum uint seed = 48_504;
-            enum ulong healingTouch = 0x20, regrowth = 0x40, swiftmend = 0x2_0000_0000, nourish = 0x200_0000_0000_0000;
-            if (!(hit.procEx & ProcEx.criticalHit) || !hit.damage || !other || hit.spell is null
-                    || !ofFamily(hit.spell, SpellFamily.druid, healingTouch | regrowth | swiftmend | nourish))
-                return false;
-            casts ~= Procs.ProcCast(seed, other.combatGuid, CustomValues.first(cast(int)(hit.damage * aura.amount[0] / 100)));
-            return true;
-        }
-        case 48_504: // its bloom: the seed's amount healed (48503)
-            casts ~= Procs.ProcCast(48_503, me.state.guid, CustomValues.first(aura.amount[0]));
-            return true;
-        case 53_380, 53_381, 53_382: // Righteous Vengeance: "When your Judgement, Crusader Strike and Divine Storm
-        {                            // spells deal a critical strike, your target will take $s1% additional damage
-            enum ulong judgement = 0x80_0000;   // over $61840d" (its 61840: the share split among its ticks)
-            enum ulong crusaderStrike = 0x8000_0000_0000, divineStorm = 0x2_0000_0000_0000;
-            enum uint vengeance = 61_840;
-            if (!(hit.procEx & ProcEx.criticalHit) || !hit.damage || !other || hit.spell is null
-                    || !ofFamily(hit.spell, SpellFamily.paladin, judgement | crusaderStrike | divineStorm))
-                return false;
-            const ticks = ticksOf(vengeance);
-            casts ~= Procs.ProcCast(vengeance, other.combatGuid,
-                CustomValues.first(cast(int)(hit.damage * aura.amount[0] / 100 / ticks)));
-            return true;
-        }
-        case 58_872, 58_874: // Damage Shield: "Whenever you take damage from or block a melee attack you cause damage
-            enum uint shieldStrike = 59_653; // equal to $s1% of your block value"
-            if (!other || other.combatGuid == me.state.guid || !me.state.chances.shieldBlock)
-                return false;
-            casts ~= Procs.ProcCast(shieldStrike, other.combatGuid,
-                CustomValues.first(cast(int)(me.state.chances.shieldBlock * aura.amount[0] / 100)));
-            return true;
-        case 12_311, 12_958: // Gag Order: "Gives your Shield Bash and Heroic Throw abilities a $h% chance to silence the
-        {                    // target for $18498d" (its dummy's trigger)
-            enum ulong shieldBash = 0x800, heroicThrow = 0x1_0000_0000;
-            if (i != 0 || !other || hit.spell is null || !ofFamily(hit.spell, SpellFamily.warrior, shieldBash | heroicThrow))
-                return false;
-            casts ~= Procs.ProcCast(aura.spell.triggerSpell[0], other.combatGuid);
-            return true;
-        }
         case 53_601: // Sacred Shield: "Each time the target takes damage they gain a Sacred Shield ... They cannot gain
             return sacredShield(aura, casts); // this effect more than once every $s2 sec"
-        case 20_911, 25_899: // Blessing of Sanctuary: "the target will gain $57319s1% of maximum displayed mana"
-            enum uint sanctuaryMana = 57_319;
-            if (!(hit.procEx & (ProcEx.block | ProcEx.parry | ProcEx.dodge)))
-                return false;
-            casts ~= Procs.ProcCast(sanctuaryMana, me.state.guid);
-            return true;
         case 31_801, 53_736, 31_892, 53_720, 20_154, 21_084: // the seals of Vengeance, Corruption, Blood, the Martyr,
                                                              // Righteousness
             return i == 0 && other && other.alive && sealStrike(aura, hit, other, casts);
@@ -409,7 +326,7 @@ mixin template WotlkClassRules()
         }
     }
 
-    /// `wotlkDummyProc`'s hunter, rogue and mage talents (Misdirection, Hunting Party, Cut to the Chase, Deadly Brew,
+    /// `wotlkDummyProc`'s hunter, rogue and mage talents (Misdirection, Cut to the Chase,
     /// Burnout); true if it was one of theirs.
     private bool wotlkTalentDummyProc(Aura aura, size_t i, const ref ProcHit hit, UnitRef other,
         ref Procs.ProcCast[] casts)
@@ -430,18 +347,6 @@ mixin template WotlkClassRules()
                 casts ~= Procs.ProcCast(tricksBonus, ally);
             return true;
         }
-        case 53_290, 53_291, 53_292: // Hunting Party: "your Arcane Shot, Explosive Shot and Steady Shot critical strikes
-        {                            // have a $h% chance to grant up to 10 party or raid members mana regeneration
-            enum ulong arcaneShot = 0x800, steadyShot = 0x1_0000_0000, explosiveShot = 0x8000_0000_0000_0000;
-            enum uint explosiveBlast = 0x200; // (its strikes', 53352: the third word)    // ..." (Replenishment)
-            if (i != 0 || !(hit.procEx & ProcEx.criticalHit) || hit.spell is null
-                    || hit.spell.casting.spellFamilyName != SpellFamily.hunter
-                    || (!ofFamily(hit.spell, SpellFamily.hunter, arcaneShot | steadyShot | explosiveShot)
-                        && !(hit.spell.casting.spellFamilyFlags3 & explosiveBlast)))
-                return false;
-            replenish();
-            return true;
-        }
         case 51_664, 51_665, 51_667, 51_668, 51_669: // Cut to the Chase: "Your Eviscerate and Envenom abilities have a
         {                                            // $h% chance to refresh your Slice and Dice duration to its 5
             import dmangos.world.spells.modifiers : SpellModOp; // combo point maximum"
@@ -458,18 +363,6 @@ mixin template WotlkClassRules()
                         me.state.auras.writeSlot(slice, me.state.values);
                         break;
                     }
-            return true;
-        }
-        case 51_625, 51_626: // Deadly Brew: "When you apply Instant, Wound or Mind-Numbing poison to a target, you have
-        {                    // a $h% chance to apply Crippling poison" (3409, the poison's own)
-            import dmangos.world.spells : familyFlagsMeet;
-            import dmangos.world.spells.procs : affectMask3Of, affectMaskOf;
-
-            enum uint crippling = 3409;
-            if (i != 0 || !other || hit.spell is null || hit.spell.casting.spellFamilyName != SpellFamily.rogue
-                    || !familyFlagsMeet(hit.spell.casting, affectMaskOf(aura.spell, 0), affectMask3Of(aura.spell, 0)))
-                return false;
-            casts ~= Procs.ProcCast(crippling, other.combatGuid);
             return true;
         }
         case 44_449, 44_469, 44_470, 44_471, 44_472: // Burnout: "your non-periodic spell criticals cost an additional
@@ -611,14 +504,11 @@ mixin template WotlkClassRules()
         enum ulong healingWaves = 0x40 | 0x80;
         enum uint riptide = 0x10, spiritHeal = 52_752;
         enum float reach = 40;
-        static immutable uint[] ranks = [51_556, 51_557, 51_558];
+        enum uint firstRank = 51_556;
         if (!ofFamily(spell, SpellFamily.shaman, healingWaves)
                 && !(ofFamily(spell, SpellFamily.shaman) && (spell.casting.spellFamilyFlags3 & riptide)))
             return;
-        Aura talent;
-        foreach (rank; ranks)
-            if ((talent = me.state.auras.find(rank)) !is null)
-                break;
+        auto talent = talentAura(firstRank);
         if (talent is null)
             return;
         ulong[] guids = [me.state.guid];
@@ -653,16 +543,13 @@ mixin template WotlkClassRules()
     {
         enum ulong healingWave = 0x40, lesserHealingWave = 0x80, chainHeal = 0x100, waterShield = 0x20_0000_0000;
         enum uint riptide = 0x10;
-        static immutable uint[] ranks = [16_180, 16_196, 16_198];
+        enum uint firstRank = 16_180;
         if (!ofFamily(spell, SpellFamily.shaman))
             return;
         const factor = ofFamily(spell, SpellFamily.shaman, healingWave) || (spell.casting.spellFamilyFlags3 & riptide)
             ? 1 : ofFamily(spell, SpellFamily.shaman, lesserHealingWave) ? 0.6f
             : ofFamily(spell, SpellFamily.shaman, chainHeal) ? 0.3f : 0;
-        Aura talent;
-        foreach (rank; ranks)
-            if ((talent = me.state.auras.find(rank)) !is null)
-                break;
+        auto talent = talentAura(firstRank);
         if (!factor || talent is null || uniform01(me.map.random) * 100 >= talent.amount[0] * factor)
             return;
         foreach (aura; me.state.auras.list)
@@ -679,14 +566,11 @@ mixin template WotlkClassRules()
         import dmangos.world.spells.ids : DamageClass;
 
         enum ulong lightningShield = 0x400;
-        static immutable uint[] ranks = [51_525, 51_526, 51_527];
+        enum uint firstRank = 51_525;
         if (!victim || !victim.alive || !hit.damage
                 || (hit.spell !is null && hit.spell.casting.dmgClass != DamageClass.melee))
             return;
-        Aura talent;
-        foreach (rank; ranks)
-            if ((talent = me.state.auras.find(rank)) !is null)
-                break;
+        auto talent = talentAura(firstRank);
         if (talent is null || uniform01(me.map.random) * 100 >= talent.amount[0])
             return;
         foreach (aura; me.state.auras.list)
@@ -713,7 +597,7 @@ mixin template WotlkClassRules()
     {
         enum ulong haunt = 0x4_0000_0000_0000, corruption = 0x2;
         enum uint siphonLife = 63_108, siphonHeal = 63_106, felSynergyHeal = 54_181;
-        static immutable uint[] felSynergy = [47_230, 47_231];
+        enum uint felSynergy = 47_230; // (its first rank)
         if (hit.spell is null || !hit.damage || !ofFamily(hit.spell, SpellFamily.warlock))
             return;
         if (ofFamily(hit.spell, SpellFamily.warlock, haunt))
@@ -725,8 +609,7 @@ mixin template WotlkClassRules()
         auto pet = pets.ownPet;
         if (pet is null || !pet.alive)
             return;
-        foreach (rank; felSynergy)
-            if (auto talent = me.state.auras.find(rank))
+        if (auto talent = talentAura(felSynergy))
             {
                 if (uniform01(me.map.random) * 100 < talent.spell.casting.procChance)
                     castCustom(felSynergyHeal, pet.guid, CustomValues.first(cast(int)(hit.damage * talent.amount[0] / 100)));
@@ -774,13 +657,10 @@ mixin template WotlkClassRules()
     {
         enum ulong frostShock = 0x8000_0000;
         enum uint freeze = 63_685;
-        static immutable uint[] ranks = [63_373, 63_374];
+        enum uint firstRank = 63_373;
         if (!ofFamily(spell, SpellFamily.shaman, frostShock))
             return;
-        Aura talent;
-        foreach (rank; ranks)
-            if ((talent = me.state.auras.find(rank)) !is null)
-                break;
+        auto talent = talentAura(firstRank);
         auto victim = me.map.unit(target);
         const root = env.worldData.spells.spell(freeze);
         if (talent is null || !victim || !victim.alive || root is null)
@@ -913,16 +793,15 @@ mixin template WotlkClassRules()
     private void improvedSoulLeech(ref Procs.ProcCast[] casts)
     {
         enum uint selfMana = 59_117, demonMana = 59_118;
-        foreach (rank; [54_118u, 54_117])
-            if (auto talent = me.state.auras.find(rank))
-            {
-                casts ~= Procs.ProcCast(selfMana, me.state.guid, CustomValues.first(talent.amount[0]));
-                if (auto pet = pets.ownPet)
-                    casts ~= Procs.ProcCast(demonMana, pet.guid, CustomValues.first(talent.amount[0]));
-                if (uniform01(me.map.random) * 100 < talent.amount[1])
-                    replenish();
-                return;
-            }
+        if (auto talent = talentAura(54_117))
+        {
+            casts ~= Procs.ProcCast(selfMana, me.state.guid, CustomValues.first(talent.amount[0]));
+            if (auto pet = pets.ownPet)
+                casts ~= Procs.ProcCast(demonMana, pet.guid, CustomValues.first(talent.amount[0]));
+            if (uniform01(me.map.random) * 100 < talent.amount[1])
+                replenish();
+            return;
+        }
     }
 
     /**
@@ -1271,21 +1150,20 @@ mixin template WotlkClassRules()
         import dmangos.world.spells.casting : duration;
 
         enum uint empowered = 44_413;
-        foreach (rank; [44_396u, 44_395, 44_394])
-            if (auto talent = me.state.auras.find(rank))
+        if (auto talent = talentAura(44_394))
+        {
+            int gain = cast(int)(absorbed * talent.amount[0] / 100);
+            if (auto last = me.state.auras.find(empowered))
             {
-                int gain = cast(int)(absorbed * talent.amount[0] / 100);
-                if (auto last = me.state.auras.find(empowered))
-                {
-                    gain += last.amount[0];
-                    auras.removeAura(last);
-                }
-                const spell = env.worldData.spells.spell(empowered);
-                if (spell !is null && gain > 0)
-                    auras.add(makeAura(spell, me.state.guid, me.state.level,
-                        duration(*spell, env.clientData, me.state.level), Yes.positive, [gain, 0, 0]));
-                return;
+                gain += last.amount[0];
+                auras.removeAura(last);
             }
+            const spell = env.worldData.spells.spell(empowered);
+            if (spell !is null && gain > 0)
+                me.auras.add(makeAura(spell, me.state.guid, me.state.level,
+                    duration(*spell, env.clientData, me.state.level), Yes.positive, [gain, 0, 0]));
+            return;
+        }
     }
 
     /**
@@ -1410,9 +1288,8 @@ mixin template WotlkClassRules()
         if (!isWotlk || spell.id != spellReflection)
             return;
         int count;
-        foreach (rank; [59_088u, 59_089])
-            if (auto talent = me.state.auras.find(rank))
-                count = talent.amount[1];
+        if (auto talent = talentAura(59_088))
+            count = talent.amount[1];
         auto group = groups.of(me.state.guid);
         const reflect = env.worldData.spells.spell(partyReflection);
         if (count <= 0 || group is null || reflect is null)
@@ -1451,14 +1328,11 @@ mixin template WotlkClassRules()
     {
         enum ulong renew = 0x40, devouringPlague = 0x200_0000;
         enum uint renewHeal = 63_544, plagueDamage = 63_675, plagueHeal = 75_999;
-        static immutable uint[] renewTalent = [63_534, 63_542, 63_543], plagueTalent = [63_625, 63_626, 63_627];
+        enum uint renewTalent = 63_534, plagueTalent = 63_625; // (first ranks)
         const isRenew = ofFamily(spell, SpellFamily.priest, renew);
         if (!isRenew && !ofFamily(spell, SpellFamily.priest, devouringPlague))
             return;
-        Aura talent;
-        foreach (rank; isRenew ? renewTalent : plagueTalent)
-            if ((talent = me.state.auras.find(rank)) !is null)
-                break;
+        auto talent = talentAura(isRenew ? renewTalent : plagueTalent);
         auto set = aurasOf(me.map.unit(target));
         if (talent is null || set is null)
             return;
@@ -1481,16 +1355,15 @@ mixin template WotlkClassRules()
     {
         enum ulong mindBlast = 0x2000;
         enum uint shadowform = 15_473, trauma = 48_301;
-        static immutable uint[] ranks = [15_273, 15_312, 15_313, 15_314, 15_316];
+        enum uint firstRank = 15_273;
         if (!ofFamily(spell, SpellFamily.priest, mindBlast) || !me.state.auras.find(shadowform))
             return;
-        foreach (rank; ranks)
-            if (auto talent = me.state.auras.find(rank))
-            {
-                if (uniform01(me.map.random) * 100 < talent.spell.simpleValue(1)) // (a dummy effect: no aura amount)
-                    castCustom(trauma, target);
-                return;
-            }
+        if (auto talent = talentAura(firstRank))
+        {
+            if (uniform01(me.map.random) * 100 < talent.spell.simpleValue(1)) // (a dummy effect: no aura amount)
+                castCustom(trauma, target);
+            return;
+        }
     }
 
     /// Divine Purpose: "gives your Hand of Freedom spell a $s3% chance to remove any Stun effects on the target" (its
@@ -1500,7 +1373,7 @@ mixin template WotlkClassRules()
         import dmangos.world.spells.auraapplication : ofMechanic;
 
         enum uint handOfFreedom = 1044, stun = 12;
-        static immutable uint[] ranks = [31_871, 31_872];
+        enum uint firstRank = 31_871;
         if (spell.id != handOfFreedom)
             return;
         auto freed = me.map.unit(target);
@@ -1509,11 +1382,10 @@ mixin template WotlkClassRules()
             foreach (aura; set.list)
                 if (ofMechanic(aura, stun))
                     stuns ~= aura;
-        foreach (rank; ranks)
-            if (auto talent = me.state.auras.find(rank))
-                if (stuns.length && uniform01(me.map.random) * 100 < talent.amount[2])
-                    foreach (aura; stuns)
-                        loseAuraOf(me.map, freed, aura);
+        if (auto talent = talentAura(firstRank))
+            if (stuns.length && uniform01(me.map.random) * 100 < talent.amount[2])
+                foreach (aura; stuns)
+                    loseAuraOf(me.map, freed, aura);
     }
 
     /**
@@ -1531,17 +1403,13 @@ mixin template WotlkClassRules()
             [49_917, 66_988], [49_918, 66_989], [49_919, 66_990], [49_920, 66_991], [49_921, 66_992], [56_815, 66_217],
             [45_902, 66_215], [49_926, 66_975], [49_927, 66_976], [49_928, 66_977], [49_929, 66_978], [49_930, 66_979],
             [49_143, 66_196], [51_416, 66_958], [51_417, 66_959], [51_418, 66_960], [51_419, 66_961], [55_268, 66_962]];
-        static immutable uint[] talent = [65_661, 66_191, 66_192];
+        enum uint talent = 65_661; // (its first rank)
         foreach (ref t; twins)
             if (t[0] == spell.id)
             {
-                foreach (aura; me.state.auras.list)
-                    if (talent.canFind(aura.spell.id))
-                    {
-                        if (uniform01(me.map.random) * 100 < aura.amount[0])
-                            castCustom(t[1], target);
-                        break;
-                    }
+                if (auto held = talentAura(talent))
+                    if (uniform01(me.map.random) * 100 < held.amount[0])
+                        castCustom(t[1], target);
                 return true;
             }
         return false;
@@ -1649,20 +1517,19 @@ mixin template WotlkClassRules()
         import dmangos.world.spells : familyFlagsMeet;
         import dmangos.world.spells.procs : affectMask3Of, affectMaskOf;
 
-        static immutable uint[] ranks = [29_447, 55_339, 55_340];
+        enum uint firstRank = 29_447;
         auto set = target.auraSet;
         if (!isWotlk || set is null || spell.casting.spellFamilyName != SpellFamily.mage)
             return 1;
-        foreach (rank; ranks)
-            if (auto talent = me.state.auras.find(rank))
-            {
-                if (!familyFlagsMeet(spell.casting, affectMaskOf(talent.spell, 0), affectMask3Of(talent.spell, 0)))
-                    return 1;
-                foreach (aura; set.list)
-                    if (aura.has(AuraType.modDecreaseSpeed))
-                        return 1 + talent.amount[0] / 100.0f;
+        if (auto talent = talentAura(firstRank))
+        {
+            if (!familyFlagsMeet(spell.casting, affectMaskOf(talent.spell, 0), affectMask3Of(talent.spell, 0)))
                 return 1;
-            }
+            foreach (aura; set.list)
+                if (aura.has(AuraType.modDecreaseSpeed))
+                    return 1 + talent.amount[0] / 100.0f;
+            return 1;
+        }
         return 1;
     }
 
@@ -1671,9 +1538,8 @@ mixin template WotlkClassRules()
     package int testOfFaith(UnitRef target, int value)
     {
         if (isWotlk && target.healthPercent <= 50)
-            foreach (rank; [47_558u, 47_559, 47_560])
-                if (auto faith = me.state.auras.find(rank))
-                    return value * (100 + faith.amount[0]) / 100;
+            if (auto faith = talentAura(47_558))
+                return value * (100 + faith.amount[0]) / 100;
         return value;
     }
 
@@ -1698,9 +1564,8 @@ mixin template WotlkClassRules()
     package float improvedFlashHeal(const(SpellInfo)* spell, UnitRef target)
     {
         if (isWotlk && target && ofFamily(spell, SpellFamily.priest, 0x800) && target.healthPercent <= 50)
-            foreach (rank; [63_504u, 63_505, 63_506])
-                if (auto talent = me.state.auras.find(rank))
-                    return talent.amount[0];
+            if (auto talent = talentAura(63_504))
+                return talent.amount[0];
         return 0;
     }
 
@@ -1721,14 +1586,13 @@ mixin template WotlkClassRules()
     private void sheathOfLight(UnitRef target, uint amount)
     {
         enum uint sheathHeal = 54_203;
-        static immutable uint[] ranks = [53_501, 53_502, 53_503];
-        foreach (rank; ranks)
-            if (auto talent = me.state.auras.find(rank))
-            {
-                castCustom(sheathHeal, target.combatGuid,
-                    CustomValues.first(cast(int)(amount * talent.amount[1] / 100 / ticksOf(sheathHeal))));
-                return;
-            }
+        enum uint firstRank = 53_501;
+        if (auto talent = talentAura(firstRank))
+        {
+            castCustom(sheathHeal, target.combatGuid,
+                CustomValues.first(cast(int)(amount * talent.amount[1] / 100 / ticksOf(sheathHeal))));
+            return;
+        }
     }
 
     /**
@@ -1793,17 +1657,17 @@ mixin template WotlkClassRules()
     private void cryptFever(UnitRef victim, const ref ProcHit hit)
     {
         enum disease = 3;
-        static immutable uint[3] fever = [49_032, 49_631, 49_632], plaguebringer = [51_099, 51_160, 51_161];
+        enum uint fever = 49_032, plaguebringer = 51_099; // (first ranks)
         static immutable uint[3] feverDebuff = [50_508, 50_509, 50_510], plagueDebuff = [51_726, 51_734, 51_735];
         if (hit.spell is null || hit.spell.casting.dispel != disease || hit.spell.casting.spellFamilyName != SpellFamily.deathKnight
                 || !victim || !victim.alive)
             return;
         uint debuff;
-        foreach (k; 0 .. 3)
-            if (me.state.auras.find(fever[k]))
+        foreach (k, rank; env.clientData.talentRanks(fever))
+            if (me.state.auras.find(rank))
                 debuff = feverDebuff[k];
-        foreach (k; 0 .. 3)
-            if (debuff && me.state.auras.find(plaguebringer[k]))
+        foreach (k, rank; env.clientData.talentRanks(plaguebringer))
+            if (debuff && me.state.auras.find(rank))
                 debuff = plagueDebuff[k];
         if (debuff)
             castCustom(debuff, victim.combatGuid);
@@ -1876,30 +1740,27 @@ mixin template WotlkClassRules()
         import std.algorithm.searching : canFind;
 
         enum uint petPact = 53_646, pact = 48_090, petInvigoration = 53_397, invigorated = 53_398;
-        static immutable uint[] talent = [47_236, 47_237, 47_238, 47_239, 47_240];
+        enum uint demonicPact = 47_236; // (its first rank)
         const critical = (hit.procEx & ProcEx.criticalHit) != 0;
         if (aura.spell.id == petInvigoration)
         {
-            foreach (rank; [53_252u, 53_253])
-                if (auto invigoration = me.state.auras.find(rank))
-                    if (critical && hit.spell !is null && uniform01(me.map.random) * 100 < invigoration.amount[0])
-                        castCustom(invigorated, me.state.guid);
+            if (auto invigoration = talentAura(53_252))
+                if (critical && hit.spell !is null && uniform01(me.map.random) * 100 < invigoration.amount[0])
+                    castCustom(invigorated, me.state.guid);
             return true;
         }
         if (aura.spell.id != petPact)
             return false;
         if (!critical || env.now() < pactReady)
             return true;
-        foreach (mine; me.state.auras.list)
-            if (talent.canFind(mine.spell.id) && mine.caster == me.state.guid)
-            {
-                enum fire = 1 << 2, shadow = 1 << 5;
-                const fireDamage = spells.spellPower(fire), shadowDamage = spells.spellPower(shadow);
-                const power = cast(int)((fireDamage > shadowDamage ? fireDamage : shadowDamage) * mine.amount[0] / 100);
-                pactReady = env.now() + aura.spell.simpleValue(1).seconds;
-                castCustom(pact, me.state.guid, CustomValues([power, power, 0], 0b11));
-                break;
-            }
+        if (auto mine = talentAura(demonicPact))
+        {
+            enum fire = 1 << 2, shadow = 1 << 5;
+            const fireDamage = spells.spellPower(fire), shadowDamage = spells.spellPower(shadow);
+            const power = cast(int)((fireDamage > shadowDamage ? fireDamage : shadowDamage) * mine.amount[0] / 100);
+            pactReady = env.now() + aura.spell.simpleValue(1).seconds;
+            castCustom(pact, me.state.guid, CustomValues([power, power, 0], 0b11));
+        }
         return true;
     }
 
@@ -1919,16 +1780,13 @@ mixin template WotlkClassRules()
         enum uint bearDamage = 48_418, catCrit = 48_420, moonkinDamage = 48_421, treeHealing = 48_422;
         enum uint jungleDamage = 51_185, jungleEnergy = 51_178, fittestArmor = 62_069;
         enum ulong enrage = 0x8_0000, tigersFury = 0x800; // (Tiger's Fury's: its third word's)
-        static immutable uint[] masterShapeshifter = [48_411, 48_412], kingOfTheJungle = [48_492, 48_494, 48_495],
-            survivalOfTheFittest = [33_853, 33_855, 33_856];
+        enum uint masterShapeshifter = 48_411, kingOfTheJungle = 48_492, survivalOfTheFittest = 33_853; // (first ranks)
         if (me.state.classId != PlayerClass.druid)
             return;
-        int talentOf(const uint[] ranks, size_t i) // (an effect that is no aura's: its spell's value)
+        int talentOf(uint firstRank, size_t i) // (an effect that is no aura's: its spell's value)
         {
-            foreach (rank; ranks)
-                if (auto talent = me.state.auras.find(rank))
-                    return talent.amount[i] ? talent.amount[i] : talent.spell.simpleValue(i);
-            return 0;
+            auto talent = talentAura(firstRank);
+            return talent is null ? 0 : talent.amount[i] ? talent.amount[i] : talent.spell.simpleValue(i);
         }
         void formEffect(uint effect, int amount)
         {
@@ -1973,8 +1831,7 @@ mixin template WotlkClassRules()
     package float targetCritBonus(const(SpellInfo)* spell, UnitRef target)
     {
         enum ulong ferociousBite = 0x80_0000, faerieFire = 0x400, starfire = 0x4, moonfire = 0x2;
-        static immutable uint[] rendAndTear = [48_432, 48_433, 48_434, 51_268, 51_269],
-            improvedFaerieFire = [33_600, 33_601, 33_602], improvedInsectSwarm = [57_849, 57_850, 57_851];
+        enum uint rendAndTear = 48_432, improvedFaerieFire = 33_600, improvedInsectSwarm = 57_849; // (first ranks)
         if (!isWotlk || !target)
             return 0;
         float bonus = masterPoisoned(target) + critOfTalentsAndGlyphs(character, spell, target);
@@ -1997,7 +1854,7 @@ mixin template WotlkClassRules()
     package(dmangos.world) float masterPoisoned(UnitRef target)
     {
         enum uint dispelPoison = 4;
-        static immutable uint[] ranks = [31_226, 31_227, 58_410];
+        enum uint firstRank = 31_226;
         float most = 0;
         if (auto set = aurasOf(target))
             foreach (aura; set.list)
@@ -2006,9 +1863,8 @@ mixin template WotlkClassRules()
                     continue;
                 auto rogue = cast(Character) me.map.find(aura.caster);
                 if (rogue !is null && rogue.state !is null)
-                    foreach (rank; ranks)
-                        if (auto talent = rogue.state.auras.find(rank))
-                            most = talent.amount[0] > most ? talent.amount[0] : most;
+                    if (auto talent = rogue.classRules.talentAura(firstRank))
+                        most = talent.amount[0] > most ? talent.amount[0] : most;
             }
         return most;
     }
@@ -2021,8 +1877,7 @@ mixin template WotlkClassRules()
     package float druidDamageFactor(const(SpellInfo)* spell, UnitRef target)
     {
         enum ulong maulOrShred = 0x800 | 0x8000, wrath = 0x1, insectSwarm = 0x20_0000;
-        static immutable uint[] rendAndTear = [48_432, 48_433, 48_434, 51_268, 51_269],
-            improvedInsectSwarm = [57_849, 57_850, 57_851];
+        enum uint rendAndTear = 48_432, improvedInsectSwarm = 57_849; // (first ranks)
         if (!isWotlk || !target || !ofFamily(spell, SpellFamily.druid))
             return 1;
         if (ofFamily(spell, SpellFamily.druid, maulOrShred) && bleedingOn(target))
@@ -2042,7 +1897,7 @@ mixin template WotlkClassRules()
     private bool presenceChanged(Aura aura, bool apply)
     {
         enum uint blood = 48_266, frost = 48_263, unholy = 48_265, stamina = 61_261, bloodHeal = 63_611;
-        static immutable uint[] improvedBlood = [50_365, 50_371], improvedFrost = [50_384, 50_385];
+        enum uint improvedBlood = 50_365, improvedFrost = 50_384; // (first ranks)
         const id = aura.spell.id;
         if (id != blood && id != frost && id != unholy)
             return false;
@@ -2138,9 +1993,8 @@ mixin template WotlkClassRules()
                 auras.removeAura(had);
             return;
         }
-        foreach (rank; [53_375u, 53_376])
-            if (auto talent = me.state.auras.find(rank))
-                castCustom(bypass, me.state.guid, CustomValues([talent.amount[2], talent.amount[2], 0], 0b11));
+        if (auto talent = talentAura(53_375))
+            castCustom(bypass, me.state.guid, CustomValues([talent.amount[2], talent.amount[2], 0], 0b11));
     }
 
     /// Rapid Recuperation's buff (56654, 58882): "you gain $56654s1% of your mana every $56654t1 sec" (its tooltip):
@@ -2164,14 +2018,13 @@ mixin template WotlkClassRules()
     package(dmangos.world) void shatteredBarrier()
     {
         enum uint freeze = 55_080;
-        static immutable uint[] ranks = [44_745, 54_787];
-        foreach (rank; ranks)
-            if (auto talent = me.state.auras.find(rank))
-            {
-                if (uniform01(me.map.random) * 100 < talent.spell.casting.procChance)
-                    castCustom(freeze, me.state.guid);
-                return;
-            }
+        enum uint firstRank = 44_745;
+        if (auto talent = talentAura(firstRank))
+        {
+            if (uniform01(me.map.random) * 100 < talent.spell.casting.procChance)
+                castCustom(freeze, me.state.guid);
+            return;
+        }
     }
 
     /// Sudden Doom's proc at `hit` on `other`: a Blood Strike's or Heart Strike's that landed casts the Death Knight's
@@ -2196,8 +2049,8 @@ mixin template WotlkClassRules()
     /// tooltip): whether this Obliterate keeps them.
     package bool annihilationSpares()
     {
-        static immutable uint[] ranks = [51_468, 51_472, 51_473];
-        const chance = rankAmount(ranks, 0);
+        enum uint firstRank = 51_468;
+        const chance = rankAmount(firstRank, 0);
         return isWotlk && chance > 0 && uniform01(me.map.random) * 100 < chance;
     }
 
@@ -2217,9 +2070,11 @@ mixin template WotlkClassRules()
         enum ulong icyTouch = 0x2, howlingBlast = 0x2_0000_0000, frostStrike = 0x4_0000_0000,
             obliterate = 0x2_0000_0000_0000, bloodPlague = 0x200_0000_0000_0000, frostFever = 0x400_0000_0000_0000;
         enum uint bloodCakedStrike = 50_463;
-        static immutable uint[] glacierRot = [49_471, 49_790, 49_791], mercilessCombat = [49_024, 49_538],
-            tundraStalker = [49_202, 50_127, 50_128, 50_129, 50_130], rageOfRivendare = [50_117, 50_118, 50_119,
-            50_120, 50_121], improvedIcyTouch = [49_175, 50_031, 51_456];
+        enum uint glacierRot = 49_471,
+            mercilessCombat = 49_024,
+            tundraStalker = 49_202,
+            rageOfRivendare = 50_117,
+            improvedIcyTouch = 49_175; // (first ranks)
         if (!isWotlk || !target || !ofFamily(spell, SpellFamily.deathKnight))
             return 1;
         float factor = 1;
@@ -2237,12 +2092,11 @@ mixin template WotlkClassRules()
             factor *= 1 + rankAmount(improvedIcyTouch, 0) / 100.0f;
         // (Tundra Stalker's and Rage of Rivendare's on the spells of their masks, which leave out the diseases)
         if (familyAuraOn(target, SpellFamily.deathKnight, frostFever, own: true))
-            foreach (rank; tundraStalker)
-                if (auto talent = me.state.auras.find(rank))
-                    if (affects(talent, 0, *spell))
-                        factor *= 1 + talent.amount[0] / 100.0f;
+            if (auto talent = talentAura(tundraStalker))
+                if (affects(talent, 0, *spell))
+                    factor *= 1 + talent.amount[0] / 100.0f;
         if (familyAuraOn(target, SpellFamily.deathKnight, bloodPlague, own: true))
-            foreach (r, rank; rageOfRivendare)
+            foreach (r, rank; env.clientData.talentRanks(rageOfRivendare))
                 if (auto talent = me.state.auras.find(rank))
                     if (affects(talent, 0, *spell))
                         factor *= 1 + 2 * (r + 1) / 100.0f;
@@ -2260,9 +2114,8 @@ mixin template WotlkClassRules()
         enum uint necrosisDamage = 51_460, bloodCakedStrike = 50_463, unholyBlight = 49_194, blightDamage = 50_536;
         enum uint plagueDamage = 50_526;
         enum ulong deathCoil = 0x2000, disease = 0x800_0000_0000; // (Blood Plague's and Frost Fever's)
-        static immutable uint[] wanderingPlague = [49_217, 49_654, 49_655];
-        static immutable uint[] necrosis = [51_459, 51_462, 51_463, 51_464, 51_465], bloodCaked = [49_219, 49_627,
-            49_628];
+        enum uint wanderingPlague = 49_217; // (its first rank)
+        enum uint necrosis = 51_459, bloodCaked = 49_219; // (first ranks)
         import dmangos.world.core.defines : deathKnight;
 
         if (!hit.damage || !victim || !victim.alive || me.state.classId != deathKnight)
@@ -2271,13 +2124,9 @@ mixin template WotlkClassRules()
         {
             if (const share = rankAmount(necrosis, 0))
                 castCustom(necrosisDamage, victim.combatGuid, CustomValues.first(cast(int)(hit.damage * share / 100)));
-            foreach (rank; bloodCaked)
-                if (auto talent = me.state.auras.find(rank))
-                {
-                    if (uniform01(me.map.random) * 100 < talent.spell.casting.procChance)
-                        castCustom(bloodCakedStrike, victim.combatGuid);
-                    break;
-                }
+            if (auto talent = talentAura(bloodCaked))
+                if (uniform01(me.map.random) * 100 < talent.spell.casting.procChance)
+                    castCustom(bloodCakedStrike, victim.combatGuid);
             return;
         }
         if (ofFamily(hit.spell, SpellFamily.deathKnight, disease))
@@ -2295,13 +2144,29 @@ mixin template WotlkClassRules()
                     * talent.amount[0] / 100 * (100 + glyph(character, 63_332)) / 100 / ticksOf(blightDamage))));
     }
 
-    /// The amount of effect `i` of this player's rank of a talent of `ranks` (0: none).
-    private int rankAmount(const uint[] ranks, size_t i)
+    /// This player's aura of the talent whose first rank is `firstRank`, whichever rank it has (`Talent.dbc`); null
+    /// without it.
+    package(dmangos.world) Aura talentAura(uint firstRank)
     {
-        foreach (rank; ranks)
+        foreach (rank; env.clientData.talentRanks(firstRank))
             if (auto talent = me.state.auras.find(rank))
-                return talent.amount[i];
-        return 0;
+                return talent;
+        return null;
+    }
+
+    /// Whether `spell` is a rank of the talent whose first rank is `firstRank` (`Talent.dbc`).
+    private bool ofTalent(uint spell, uint firstRank)
+    {
+        import std.algorithm.searching : canFind;
+
+        return env.clientData.talentRanks(firstRank).canFind(spell);
+    }
+
+    /// The amount of effect `i` of this player's aura of that talent (0: none).
+    private int rankAmount(uint firstRank, size_t i)
+    {
+        auto talent = talentAura(firstRank);
+        return talent is null ? 0 : talent.amount[i];
     }
 
     /// Whether `target` has a druid's aura of `flag` (this player's own, if `own`).
@@ -2341,17 +2206,16 @@ mixin template WotlkClassRules()
         enum uint comboPoint = 51_699;
         if (env.now() < honorReady)
             return;
-        foreach (rank; [51_701u, 51_700, 51_698])
-            if (auto talent = me.state.auras.find(rank))
-                if (talent.caster == me.state.guid)
-                {
-                    const target = me.state.values.target;
-                    if (!target || uniform01(me.map.random) * 100 >= talent.amount[0])
-                        return;
-                    honorReady = env.now() + 1.seconds;
-                    castCustom(comboPoint, target);
+        if (auto talent = talentAura(51_698))
+            if (talent.caster == me.state.guid)
+            {
+                const target = me.state.values.target;
+                if (!target || uniform01(me.map.random) * 100 >= talent.amount[0])
                     return;
-                }
+                honorReady = env.now() + 1.seconds;
+                castCustom(comboPoint, target);
+                return;
+            }
     }
 
     /// Taunt's cooldown ends (Vigilance's holder struck: `wotlkDummyEffect`).

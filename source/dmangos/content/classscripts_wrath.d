@@ -118,6 +118,18 @@ static if (isWotlk)
                 it.castSpell(e.target, sanctuaryStats, e.target);
         }
 
+        /// Blessing of Sanctuary: "when the target blocks, parries, or dodges a melee attack the target will gain
+        /// $57319s1% of maximum displayed mana" (57319).
+        void on(ref SpellContext it, const ref AuraProcced e)
+        {
+            enum uint sanctuaryMana = 57_319;
+            if (it.spellId == renewedHope)
+                return;
+            if (!e.avoided)
+                return it.refuse();
+            it.castProc(sanctuaryMana, e.target);
+        }
+
         void on(ref SpellContext it, const ref AuraEnded e)
         {
             if (e.effect != 0)

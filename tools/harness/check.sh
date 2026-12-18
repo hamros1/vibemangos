@@ -83,6 +83,8 @@ stage "imports go down the layers, against tools/harness/layers-uses.txt"
 python3 "$REPO/tools/harness/layers-lint.py" || { echo "FAIL: an import goes up a layer (docs/ARCHITECTURE.md, \"Layers\")"; exit 1; }
 stage "tests of the client version outside the rules tables only go down (tools/harness/versions-lint.py)"
 python3 "$REPO/tools/harness/versions-lint.py" || { echo "FAIL: tests of the client version grew (docs/VERSIONS.md, \"The rules seam\")"; exit 1; }
+stage "spell ids in engine code, against tools/harness/spellids-uses.txt"
+python3 "$REPO/tools/harness/spellids-lint.py" || { echo "FAIL: spell-id literals in engine code grew (docs/SCRIPTING.md, \"Where a spell's special case goes\")"; exit 1; }
 stage "the script API, against tools/harness/script-api.txt"
 with_build_lock python3 "$REPO/tools/harness/api-lint.py" || { echo "FAIL: the script API changed (docs/SCRIPTING.md, \"The API is frozen\")"; exit 1; }
 
