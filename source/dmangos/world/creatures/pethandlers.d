@@ -31,10 +31,7 @@ public import dmangos.world.creatures.pet : foodBenefit, Happiness, happinessLev
 import dmangos.world.creatures.petabilities : PetAbilities;
 import dmangos.world.session : GatewayRecoveryCheckpoints;
 static if (isWotlk)
-{
     import dmangos.world.creatures.pet : armedWith;
-    import dmangos.world.creatures.summonstats : npcShadowfiend, shadowfiendBlows;
-}
 
 /// `CLASS_HUNTER`, `CLASS_WARLOCK`
 enum ubyte classHunter = 3, classWarlock = 9;
@@ -282,11 +279,14 @@ final class Pets
         auto s = petStats(state.type, *t, level, env.worldData.pets.statsFor(statsEntry, level), classStats,
             minScale, minScaleLevel, maxScale, maxScaleLevel);
         static if (isWotlk)
+        {
+            import dmangos.world.creatures.summonstats : npcShadowfiend, shadowfiendBlows; // (above, dmd finds a cycle)
             if (t.entry == npcShadowfiend)
             {
                 const blows = shadowfiendBlows(me, level);
                 s = armedWith(s, blows[0], blows[1]);
             }
+        }
         ref v = creature.values;
         v.setLevel(level);
         state.base = s;
