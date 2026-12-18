@@ -10,7 +10,7 @@ world/character/inventory.d (module) 2519
 world/character/inventory.d canStore 128
 world/character/loothandlers.d rewardCreatureExperience 132
 world/character/playercreate.d addSpell 161
-world/character/store.d (module) 3264
+world/character/store.d (module) 3195
 world/cluster/regionrecovery.d regionsChanged 122
 world/core/context.d (module) 3144
 world/core/context.d makeMap 139
@@ -23,8 +23,8 @@ world/creatures/eventai.d act 221
 world/creatures/pethandlers.d (module) 2719
 world/creatures/scripthost.d (module) 2506
 world/data/conditions.d evaluate 126
-world/data/worlddata.d (module) 2724
-world/data/worlddata.d loadSpawns 248
+world/data/worlddata.d (module) 2679
+world/data/worlddata.d loadSpawns 241
 world/instances/battlefield.d payBattleground 144
 world/main.d run 509
 world/objects/gameobjecthandlers.d use 124

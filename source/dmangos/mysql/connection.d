@@ -72,20 +72,43 @@ struct Column
     string expression;
 }
 
-/// The SELECT list of `T`'s fields, in order (see `MySqlConnection.select`).
-enum string selectList(T) = () {
-    import std.traits : getUDAs;
+/**
+ * The columns `T`'s fields are read from, in order (see `MySqlConnection.select`): a field's `Column`, or its name. A
+ * static array takes a column an element: its `Column` with `%s` the element's index, or by default its name, `_`,
+ * the index (`int[3] data`: `data_0, data_1, data_2`).
+ */
+enum string[] columnsOf(T) = () {
+    import std.array : replace;
+    import std.conv : to;
+    import std.traits : getUDAs, isSomeString, isStaticArray;
 
-    string list;
+    string[] list;
     static foreach (i; 0 .. T.tupleof.length)
     {{
+        alias F = typeof(T.tupleof[i]);
+        enum array = isStaticArray!F && !isSomeString!F;
         static if (getUDAs!(T.tupleof[i], Column).length)
             enum column = getUDAs!(T.tupleof[i], Column)[0].expression;
         else
-            enum column = __traits(identifier, T.tupleof[i]);
-        list ~= (i ? ", " : "") ~ column;
+            enum column = __traits(identifier, T.tupleof[i]) ~ (array ? "_%s" : "");
+        static if (array)
+        {
+            static assert(column.replace("%s", "") != column, T.stringof ~ "." ~ __traits(identifier, T.tupleof[i])
+                ~ ": a static array's Column names its elements with %s");
+            foreach (j; 0 .. F.length)
+                list ~= column.replace("%s", j.to!string);
+        }
+        else
+            list ~= column;
     }}
     return list;
+}();
+
+/// The SELECT list of `T`'s fields, in order (see `MySqlConnection.select`).
+enum string selectList(T) = () {
+    import std.array : join;
+
+    return columnsOf!T.join(", ");
 }();
 
 ///
@@ -99,6 +122,17 @@ unittest
     }
 
     static assert(selectList!Row == "guid, class, IFNULL(taximask, '')");
+
+    static struct Template
+    {
+        uint id;
+        @Column("data%s") int[3] data;
+        uint[2] power;
+    }
+
+    static assert(selectList!Template == "id, data0, data1, data2, power_0, power_1");
+    auto row = .Row(["7", "-1", "2", "3", "4", "5"], new bool[6]);
+    assert(row.read!Template == Template(7, [-1, 2, 3], [4, 5]));
 }
 
 /// Where and as whom to connect.
@@ -199,6 +233,28 @@ struct Row
                 return cast(T) value;
         throw new DatabaseException(format!"%s is not a %s: column %s %s"(values[i], T.stringof, i + 1,
             describeColumn(statement, i)));
+    }
+
+    /// Maps the columns, in order, onto the fields of `T` as `columnsOf` lists them: a static array's elements take a
+    /// column each (`MySqlConnection.select`).
+    T read(T)() const if (is(T == struct))
+    {
+        import std.traits : isSomeString, isStaticArray;
+
+        enforce!DatabaseException(values.length == columnsOf!T.length,
+            format!"query returned %s columns, %s reads %s"(values.length, T.stringof, columnsOf!T.length));
+        T result;
+        size_t at;
+        static foreach (i; 0 .. T.tupleof.length)
+        {{
+            alias F = typeof(T.tupleof[i]);
+            static if (isStaticArray!F && !isSomeString!F)
+                foreach (ref element; result.tupleof[i])
+                    element = get!(typeof(element))(at++);
+            else
+                result.tupleof[i] = get!F(at++);
+        }}
+        return result;
     }
 
     /// Maps the columns, in order, onto the fields of `T`.
@@ -354,7 +410,7 @@ final class MySqlConnection
     /**
      * Runs `SELECT <the columns of T> <rest>` and maps every row onto `T`. The column list is made from
      * `T`'s fields, in order: a field's `Column` names its column (or an SQL expression), otherwise its
-     * own name is the column's. The list and the struct so cannot disagree.
+     * own name is the column's (a static array's: `columnsOf`). The list and the struct so cannot disagree.
      * ---
      * struct Row { uint guid; @Column("class") ubyte classId; @Column("IFNULL(taximask, '')") string taxi; }
      * auto rows = db.select!(Row, "FROM characters WHERE guid = ?")(guid);
@@ -362,7 +418,10 @@ final class MySqlConnection
      */
     T[] select(T, string rest, Args...)(auto ref Args args) if (is(T == struct))
     {
-        return queryAs!(T, "SELECT " ~ selectList!T ~ " " ~ rest)(args);
+        import std.algorithm.iteration : map;
+        import std.array : array;
+
+        return query!("SELECT " ~ selectList!T ~ " " ~ rest)(args).map!(row => row.read!T).array;
     }
 
     /// Runs a statement that returns no rows. Returns: the number of affected rows.

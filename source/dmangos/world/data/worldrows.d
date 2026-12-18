@@ -1,0 +1,114 @@
+/**
+ * Rows of the world database as `WorldData` (`dmangos.world.data.worlddata`) reads them: each field names its column
+ * (`MySqlConnection.select`), so a column added to, or moved in, a SELECT cannot be read as another. The fields keep
+ * the types the columns were read as before; the records the world uses are made from them.
+ */
+module dmangos.world.data.worldrows;
+
+import dmangos.clientversion : isTbc, isWotlk;
+import dmangos.mysql : Column;
+import dmangos.world.creatures.creature : CreatureClassStats;
+import dmangos.world.data.worlddata : SpawnDataTemplate;
+import dmangos.world.instances.bgqueue : BattlegroundTemplate;
+import dmangos.world.objects.gameobject : GameObjectSpawn, GameObjectTemplate;
+
+package(dmangos.world):
+
+/// A `gameobject_def` row, in `GameObjectTemplate`'s order.
+struct GameObjectDefRow
+{
+    @Column("id") uint entry;
+    uint type;
+    @Column("display_id") uint displayId;
+    string name;
+    uint faction, flags;
+    float size = 1;
+    @Column("data_%s") int[24] data;
+    @Column("extra_flags") uint extraFlags;
+    @Column("icon_name") string iconName;
+    @Column("cast_bar_caption") string castBarCaption;
+
+    GameObjectTemplate toTemplate() const
+    {
+        return GameObjectTemplate(this.tupleof);
+    }
+}
+
+/// A `gameobject_spawn` row (`gameObjectSpawnQuery` is its SELECT).
+struct GameObjectSpawnRow
+{
+    @Column("id") uint guid;
+    @Column("def_id") uint entry;
+    uint map;
+    float x = 0, y = 0, z = 0, orientation = 0;
+    @Column("rotation_%s") float[4] rotation = 0;
+    @Column("respawn_min_seconds") int respawnSeconds;
+    @Column(isTbc ? "spawn_mask" : "1") uint spawnMask;
+
+    GameObjectSpawn toSpawn() const
+    {
+        return GameObjectSpawn(guid, entry, map, x, y, z, orientation, rotation, respawnSeconds, cast(ubyte) spawnMask);
+    }
+}
+
+/// A `creature_class_level_stats` row (2.4.3's and 3.3.5a's expansions' columns, 0 where the version has none).
+struct ClassStatsRow
+{
+    uint level;
+    @Column("class") uint classId;
+    @Column("base_health_expansion_0") uint baseHealth;
+    @Column("base_mana") uint baseMana;
+    @Column("base_damage_expansion_0") float baseDamage = 0;
+    @Column("base_melee_attack_power") float baseMeleeAttackPower = 0;
+    @Column("base_ranged_attack_power") float baseRangedAttackPower = 0;
+    @Column("base_armor") float baseArmor = 0;
+    @Column(isTbc ? "base_health_expansion_1" : "0") uint baseHealthExp1;
+    @Column(isTbc ? "base_damage_expansion_1" : "0") float baseDamageExp1 = 0;
+    @Column(isWotlk ? "base_health_expansion_2" : "0") uint baseHealthExp2;
+    @Column(isWotlk ? "base_damage_expansion_2" : "0") float baseDamageExp2 = 0;
+
+    CreatureClassStats toStats() const
+    {
+        return CreatureClassStats(this.tupleof[2 .. $]);
+    }
+}
+
+/// A `battleground` row.
+struct BattlegroundRow
+{
+    uint id;
+    @Column("min_players_per_team") uint minPerTeam;
+    @Column("max_players_per_team") uint maxPerTeam;
+    @Column("min_level") uint minLevel;
+    @Column("max_level") uint maxLevel;
+    @Column("alliance_start_location") uint allianceStart;
+    @Column("horde_start_location") uint hordeStart;
+    @Column("start_max_distance") float startMaxDistance = 0;
+    @Column("player_skin_reference_loot_id") uint skinLoot;
+
+    BattlegroundTemplate toTemplate() const
+    {
+        return BattlegroundTemplate(cast(ubyte) id, minPerTeam, maxPerTeam, cast(ubyte) minLevel, cast(ubyte) maxLevel,
+            [allianceStart, hordeStart], startMaxDistance, skinLoot);
+    }
+}
+
+/// A `creature_spawn_data_def` row.
+struct SpawnDataRow
+{
+    uint id;
+    @Column("npc_flags") long npcFlags;
+    @Column("unit_flags") long unitFlags;
+    uint faction;
+    @Column("display_id") uint modelId;
+    @Column("equipment_id") int equipmentId;
+    @Column("current_health") uint curHealth;
+    @Column("current_mana") uint curMana;
+    @Column("spawn_flags") uint spawnFlags;
+    @Column("relay_id") uint relayId;
+
+    SpawnDataTemplate toTemplate() const
+    {
+        return SpawnDataTemplate(this.tupleof[1 .. $]);
+    }
+}
