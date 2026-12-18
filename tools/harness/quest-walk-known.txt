@@ -1,65 +1,54 @@
 # Findings of the quest walk (source/dmangos/world/tests/wrathquestwalk.d) that are known, as of 2026-12-18. Most are the
 # walk's own limits: a giver whose quest flag waits for an event the walk does not play (it forces quests complete),
-# one in a phase a script sets, a seasonal one. Each line is a finding as the walk words it; to be worked through.
+# one in a phase a script sets. Open data question: Brunnhildar's Brijana (29592) is in the normal phase, which a player
+# past Forging an Alliance (area 4437, phase 4) cannot see; TrinityCore has the same, CMaNGOS another phase layout.
+# Each line is a finding as the walk words it; to be worked through.
 alliance 11479 "Crowleg" Dan: its giver refuses it
-alliance 11623 A Visit to the Curator: creature 25292 is not to be seen (phase 2)
-alliance 11626 The Emissary: creature 25435 is not to be seen (phase 2)
-alliance 11646 The Borean Inquisition: creature 25262 is not to be seen (phase 2)
 alliance 11946 Keristrasza: its giver refuses it
 alliance 11951 Bait and Switch: its giver refuses it
 alliance 11957 Saragosa's End: its giver refuses it
 alliance 11967 Mustering the Reds: its giver refuses it
+alliance 11986 The Damaged Journal: its giver refuses it
+alliance 12011 Signs of Big Watery Trouble: its giver refuses it
+alliance 12030 Elder Mana'loa: its ender does not take it back
+alliance 12031 Freedom for the Lingering: its giver refuses it
+alliance 12032 Conversing With the Depths: its giver refuses it
 alliance 12037 Search and Rescue: creature 26664 is placed nowhere
-alliance 12121 See You on the Other Side: creature 26924 is not to be seen (phase 1)
-alliance 12137 Chill Out, Mon: creature 26924 is not to be seen (phase 1)
+alliance 12121 See You on the Other Side: creature 26924 is not to be seen (phase 1 in area 4216)
+alliance 12137 Chill Out, Mon: creature 26924 is not to be seen (phase 1 in area 4216)
+alliance 12225 Mmm... Amberseeds!: its giver refuses it
 alliance 12298 High Commander Halford Wyrmbane: never offered: waits for [12297]
+alliance 12312 Secrets of the Scourge: its giver refuses it
+alliance 12438 Wanted: Kreug Oathbreaker: its giver refuses it
+alliance 12441 Wanted: High Shaman Bloodpaw: its giver refuses it
+alliance 12442 Wanted: Onslaught Commander Iustus: its giver refuses it
 alliance 12471 Cruelty of the Kvaldir: its giver refuses it
-alliance 12472 Finality: creature 27136 is not to be seen (phase 2)
 alliance 12582 Frenzyheart Champion: its giver refuses it
-alliance 12668 Foundation for Revenge: creature 28030 is not to be seen (phase 1)
-alliance 12669 So Far, So Bad: creature 28518 is not to be seen (phase 2)
-alliance 12673 It Rolls Downhill: creature 28503 is not to be seen (phase 2)
 alliance 12689 Hand of the Oracles: its giver refuses it
-alliance 12823 A Flawless Plan: creature 29432 is not to be seen (phase 1)
-alliance 12824 Demolitionist Extraordinaire: creature 29428 is not to be seen (phase 2)
 alliance 12847 Second Chances: creature 29560 is placed nowhere
-alliance 12851 Going Bearback: creature 29592 is not to be seen (phase 4)
-alliance 12856 Cold Hearted: creature 29592 is not to be seen (phase 4)
+alliance 12851 Going Bearback: creature 29592 is not to be seen (phase 4 in area 4437)
+alliance 12856 Cold Hearted: creature 29592 is not to be seen (phase 4 in area 4437)
 alliance 12934 The Amphitheater of Anguish: From Beyond!: its giver refuses it
 alliance 12935 The Amphitheater of Anguish: Tuskarrmageddon!: its giver refuses it
 alliance 12936 The Amphitheater of Anguish: Korrak the Bloodrager!: its giver refuses it
 alliance 12948 The Champion of Anguish: its giver refuses it
-alliance 12966 You Can't Miss Him: creature 30105 is not to be seen (phase 1)
-alliance 12967 Battling the Elements: creature 30099 is not to be seen (phase 1)
-alliance 12969 Is That Your Goblin?: creature 29975 is not to be seen (phase 4)
-alliance 12970 The Hyldsmeet: creature 29975 is not to be seen (phase 4)
+alliance 12966 You Can't Miss Him: creature 30099 is not to be seen (phase 8 in area 4495)
+alliance 12967 Battling the Elements: creature 30099 is not to be seen (phase 8 in area 4495)
+alliance 12972 You'll Need a Bear: creature 29592 is not to be seen (phase 4 in area 4437)
 alliance 12974 The Champion's Call!: its ender does not take it back
-alliance 12975 In Memoriam: creature 30105 is not to be seen (phase 1)
-alliance 12986 Fate of the Titans: creature 30052 is not to be seen (phase 1)
-alliance 13009 A New Beginning: creature 29445 is not to be seen (phase 4)
 alliance 13010 Krolmir, Hammer of Storms: creature 30390 is placed nowhere
-alliance 13047 The Reckoning: creature 30105 is not to be seen (phase 1)
-alliance 13083 Light Within the Darkness: creature 31044 is not to be seen (phase 128)
-alliance 13084 Vandalizing Jotunheim: creature 30002 is not to be seen (phase 128)
-alliance 13085 Vaelen Has Returned: creature 29343 is not to be seen (phase 128)
-alliance 13108 Whatever it Takes!: creature 30105 is not to be seen (phase 1)
-alliance 13109 Diametrically Opposed: creature 30105 is not to be seen (phase 1)
-alliance 13141 The Battle For Crusaders' Pinnacle: creature 30677 is not to be seen (phase 1)
-alliance 13142 Banshee's Revenge: nothing credits creature 31016
-alliance 13157 The Crusaders' Pinnacle: creature 30683 is not to be seen (phase 257)
-alliance 13167 Death to the Traitor King: creature 26653 is not to be seen (phase 4)
-alliance 13195 A Rare Herb: creature 31054 is not to be seen (phase 1)
-alliance 13213 Battle at Valhalas: creature 30232 is not to be seen (phase 64)
+alliance 13063 Deemed Worthy: creature 29592 is not to be seen (phase 4 in area 4437)
+alliance 13153 Warding the Warriors: creature 31051 is not to be seen (phase 257 in area 4575)
+alliance 13177 No Mercy for the Merciless: creature 31036 is not to be seen (phase 257 in area 4575)
+alliance 13195 A Rare Herb: creature 31054 is not to be seen (phase 257 in area 4575)
 alliance 13215 Battle at Valhalas: Khit'rix the Dark Master: its giver refuses it
 alliance 13216 Battle at Valhalas: The Return of Sigrid Iceborn: its giver refuses it
 alliance 13217 Battle at Valhalas: Carnage!: its giver refuses it
 alliance 13218 Battle at Valhalas: Thane Deathblow: its giver refuses it
 alliance 13219 Battle at Valhalas: Final Challenge: its giver refuses it
-alliance 13221 I'm Not Dead Yet!: creature 31279 is not to be seen (phase 64)
-alliance 13280 King of the Mountain: creature 31776 is not to be seen (phase 64)
+alliance 13221 I'm Not Dead Yet!: creature 31279 is not to be seen (phase 64 in area 4531)
+alliance 13222 Defend the Siege: creature 31109 is not to be seen (phase 257 in area 4575)
 alliance 13524 Escape from Silverbrook: nobody gives it, and others wait for it
-alliance 13538 Southern Sabotage: creature 31153 is not to be seen (phase 1)
-alliance 236 Fueling the Demolishers: creature 31108 is not to be seen (phase 1)
 alliance 24510 Inside the Frozen Citadel: creature 37597 is placed nowhere
 alliance 3861 CLUCK!: its giver refuses it
 horde 11241 Trail of Fire: its ender does not take it back
@@ -67,67 +56,44 @@ horde 11304 New Agamand: its giver refuses it
 horde 11479 "Crowleg" Dan: its giver refuses it
 horde 11593 The Honored Dead: its giver refuses it
 horde 11594 Put Them to Rest: its giver refuses it
-horde 11620 A Father's Words: creature 25450 is not to be seen (phase 1)
-horde 11626 The Emissary: creature 25435 is not to be seen (phase 2)
-horde 11661 Orabus the Helmsman: nothing credits creature 32576
 horde 11706 The Collapse: its giver refuses it
 horde 11946 Keristrasza: its giver refuses it
 horde 11951 Bait and Switch: its giver refuses it
 horde 11957 Saragosa's End: its giver refuses it
 horde 11967 Mustering the Reds: its giver refuses it
 horde 12037 Search and Rescue: creature 26664 is placed nowhere
-horde 12121 See You on the Other Side: creature 26924 is not to be seen (phase 1)
-horde 12132 The Power to Destroy: creature 26581 is not to be seen (phase 32)
-horde 12137 Chill Out, Mon: creature 26924 is not to be seen (phase 1)
+horde 12121 See You on the Other Side: creature 26924 is not to be seen (phase 1 in area 4216)
+horde 12132 The Power to Destroy: creature 26581 is not to be seen (phase 32 in area 4165)
+horde 12137 Chill Out, Mon: creature 26924 is not to be seen (phase 1 in area 4216)
 horde 12140 All Hail Roanauk!: its ender does not take it back
 horde 12199 Bringing Down the Iron Thane: its ender does not take it back
 horde 12224 The Kor'kron Vanguard!: its giver refuses it
 horde 12471 Cruelty of the Kvaldir: its giver refuses it
-horde 12482 Against Nifflevar: creature 27922 is not to be seen (phase 2)
-horde 12483 Shimmercap Stew: creature 26519 is not to be seen (phase 2)
-horde 12496 Audience With The Dragon Queen: creature 25257 is not to be seen (phase 2)
-horde 12505 New Orders for Sergeant Stackhammer: creature 28039 is not to be seen (phase 2)
-horde 12506 Trouble at the Altar of Sseratus: creature 28062 is not to be seen (phase 2)
+horde 12496 Audience With The Dragon Queen: creature 25257 is not to be seen (phase 2 in area 4170)
 horde 12582 Frenzyheart Champion: its giver refuses it
-horde 12669 So Far, So Bad: creature 28518 is not to be seen (phase 2)
 horde 12689 Hand of the Oracles: its giver refuses it
-horde 12823 A Flawless Plan: creature 29432 is not to be seen (phase 1)
-horde 12824 Demolitionist Extraordinaire: creature 29432 is not to be seen (phase 1)
 horde 12847 Second Chances: creature 29560 is placed nowhere
-horde 12851 Going Bearback: creature 29592 is not to be seen (phase 4)
-horde 12856 Cold Hearted: creature 29592 is not to be seen (phase 4)
+horde 12851 Going Bearback: creature 29592 is not to be seen (phase 4 in area 4437)
+horde 12856 Cold Hearted: creature 29592 is not to be seen (phase 4 in area 4437)
 horde 12928 Norgannon's Shell: creature 29579 is placed nowhere
 horde 12934 The Amphitheater of Anguish: From Beyond!: its giver refuses it
 horde 12935 The Amphitheater of Anguish: Tuskarrmageddon!: its giver refuses it
 horde 12936 The Amphitheater of Anguish: Korrak the Bloodrager!: its giver refuses it
 horde 12948 The Champion of Anguish: its giver refuses it
-horde 12953 Valkyrion Must Burn: creature 29997 is not to be seen (phase 1)
-horde 12966 You Can't Miss Him: creature 30105 is not to be seen (phase 1)
-horde 12967 Battling the Elements: creature 30099 is not to be seen (phase 1)
-horde 12968 Yulda's Folly: creature 29997 is not to be seen (phase 1)
-horde 12969 Is That Your Goblin?: creature 29975 is not to be seen (phase 4)
+horde 12966 You Can't Miss Him: creature 30099 is not to be seen (phase 8 in area 4495)
+horde 12967 Battling the Elements: creature 30099 is not to be seen (phase 8 in area 4495)
+horde 12972 You'll Need a Bear: creature 29592 is not to be seen (phase 4 in area 4437)
 horde 12974 The Champion's Call!: its ender does not take it back
-horde 13009 A New Beginning: creature 29445 is not to be seen (phase 4)
-horde 13010 Krolmir, Hammer of Storms: creature 29445 is not to be seen (phase 4)
-horde 13047 The Reckoning: creature 30105 is not to be seen (phase 1)
-horde 13063 Deemed Worthy: creature 29592 is not to be seen (phase 4)
-horde 13096 Gal'darah Must Pay: creature 30671 is not to be seen (phase 4)
-horde 13108 Whatever it Takes!: creature 30105 is not to be seen (phase 1)
-horde 13109 Diametrically Opposed: creature 30105 is not to be seen (phase 1)
-horde 13141 The Battle For Crusaders' Pinnacle: creature 30677 is not to be seen (phase 1)
-horde 13142 Banshee's Revenge: nothing credits creature 31016
-horde 13157 The Crusaders' Pinnacle: creature 30683 is not to be seen (phase 64)
-horde 13158 Discretion is Key: creature 16128 is not to be seen (phase 64)
-horde 13191 Fueling the Demolishers: creature 31106 is not to be seen (phase 1)
-horde 13200 Fueling the Demolishers: creature 31106 is not to be seen (phase 1)
-horde 13213 Battle at Valhalas: creature 30232 is not to be seen (phase 64)
+horde 13010 Krolmir, Hammer of Storms: creature 30390 is placed nowhere
+horde 13063 Deemed Worthy: creature 29592 is not to be seen (phase 4 in area 4437)
+horde 13178 Slay them all!: creature 31091 is not to be seen (phase 1 in area 4589)
+horde 13183 Victory in Wintergrasp: creature 31151 is not to be seen (phase 1 in area 4589)
+horde 13191 Fueling the Demolishers: creature 31106 is not to be seen (phase 1 in area 4589)
+horde 13200 Fueling the Demolishers: creature 31106 is not to be seen (phase 1 in area 4589)
 horde 13215 Battle at Valhalas: Khit'rix the Dark Master: its giver refuses it
 horde 13216 Battle at Valhalas: The Return of Sigrid Iceborn: its giver refuses it
 horde 13217 Battle at Valhalas: Carnage!: its giver refuses it
 horde 13218 Battle at Valhalas: Thane Deathblow: its giver refuses it
 horde 13219 Battle at Valhalas: Final Challenge: its giver refuses it
-horde 13229 I'm Not Dead Yet!: creature 31279 is not to be seen (phase 64)
-horde 13242 Darkness Stirs: creature 31333 is not to be seen (phase 64)
-horde 13538 Southern Sabotage: creature 31153 is not to be seen (phase 1)
-horde 236 Fueling the Demolishers: creature 31108 is not to be seen (phase 1)
+horde 13229 I'm Not Dead Yet!: creature 31279 is not to be seen (phase 64 in area 4531)
 horde 3861 CLUCK!: its giver refuses it

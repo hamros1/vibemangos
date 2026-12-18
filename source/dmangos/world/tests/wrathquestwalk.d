@@ -94,7 +94,8 @@ private final class Sources
             itemGivers[row.get!uint(1)] ~= row.get!uint(0);
         static foreach (sql; ["SELECT data_long_1, data_long_2, data_long_3 FROM db_script",
                 "SELECT action_1_param_1, action_2_param_1, action_3_param_1 FROM creature_ai_event",
-                "SELECT what_1, what_2, what_3 FROM creature_rule", "SELECT what_4, what_5, what_6 FROM creature_rule"])
+                "SELECT what_1, what_2, what_3 FROM creature_rule", "SELECT what_4, what_5, what_6 FROM creature_rule",
+                "SELECT accessory_creature_def_id, 0, 0 FROM vehicle_accessory"])
             foreach (row; db.query!sql())
                 foreach (k; 0 .. 3)
                 {
@@ -233,6 +234,17 @@ private final class Walk
         foreach (id; left.byKey)
             if (const why = whyNot(*data.quests.quest(id)))
                 findings[id] = "never offered: " ~ why;
+        // Those whose giver or ender was in a phase not reached yet, once more at the end (King Jokkum comes after
+        // Forging an Alliance; You Can't Miss Him may be taken before it).
+        foreach (id, finding; findings.dup)
+            if (finding.canFind("is not to be seen"))
+            {
+                me.state.questStatus.remove(id);
+                findings.remove(id);
+                if (const again = walk(*data.quests.quest(id)))
+                    findings[id] = again;
+                leaveBehind(id);
+            }
     }
 
     /// A quest before one of these that is not among them: done, if anyone or anything gives it.
@@ -358,8 +370,9 @@ private final class Walk
                 if (!found.length)
                     absent = !spots.length ? format!"%s %s is placed nowhere"(object ? "object" : "creature", entry)
                         : elsewhere ? notNow
-                        : format!"%s %s is not to be seen (phase %s%s)"(object ? "object" : "creature", entry,
-                            me.state.phaseMask, strayed(spots[0]) ? ", and the character is not there" : "");
+                        : format!"%s %s is not to be seen (phase %s in area %s%s)"(object ? "object" : "creature",
+                            entry, me.state.phaseMask, me.state.area,
+                            strayed(spots[0]) ? ", and the character is not there" : "");
             }
         }
         look(creatures, sources.creatures, object: false);
@@ -415,6 +428,7 @@ private final class Walk
             scene.instance = me.instanceId;
         }
         scene.placeHero(0, p.at);
+        me.explorer.checkZone(); // (its area's phase at once: the server looks once a second)
         scene.run(400.msecs);
     }
 
