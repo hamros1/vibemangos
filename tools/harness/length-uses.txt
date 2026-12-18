@@ -16,7 +16,6 @@ world/creatures/ai.d prepareCast 123
 world/creatures/casting.d (module) 2572
 world/creatures/eventai.d act 221
 world/creatures/pethandlers.d (module) 2719
-world/creatures/scripthost.d (module) 2506
 world/data/conditions.d evaluate 126
 world/instances/battlefield.d payBattleground 144
 world/objects/gameobjecthandlers.d use 124
