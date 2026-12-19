@@ -1923,36 +1923,33 @@ private:
             return race && (maskOf(race) & playableRaceMask) && classId && (maskOf(classId) & playableClassMask);
         }
 
-        foreach (row; world.query!("SELECT race, class, map, zone, x, y, z, "
-            ~ "orientation FROM player_create")())
+        foreach (row; world.select!(PlayerCreateRow, "FROM player_create")())
         {
-            const race = row.get!ubyte(0), classId = row.get!ubyte(1);
-            if (!playable(race, classId))
+            if (!playable(row.race, row.classId))
                 continue;
             PlayerInfo player;
-            player.map = row.get!uint(2);
-            player.zone = row.get!uint(3);
-            player.x = row.get!float(4);
-            player.y = row.get!float(5);
-            player.z = row.get!float(6);
-            player.orientation = row.get!float(7);
-            playerInfo[raceClassKey(race, classId)] = player;
+            player.map = row.map;
+            player.zone = row.zone;
+            player.x = row.x;
+            player.y = row.y;
+            player.z = row.z;
+            player.orientation = row.orientation;
+            playerInfo[raceClassKey(row.race, row.classId)] = player;
         }
 
-        foreach (row; world.query!"SELECT race, class, item, amount FROM player_create_item"())
+        foreach (row; world.select!(PlayerCreateItemRow, "FROM player_create_item")())
         {
-            auto player = raceClassKey(row.get!ubyte(0), row.get!ubyte(1)) in playerInfo;
-            const item = row.get!uint(2), amount = row.get!uint(3);
-            if (player is null || (item in items) is null || amount == 0)
+            auto player = raceClassKey(row.race, row.classId) in playerInfo;
+            if (player is null || (row.item in items) is null || row.amount == 0)
                 continue;
-            player.items ~= CreateItem(item, amount);
+            player.items ~= CreateItem(row.item, row.amount);
         }
 
         // Each skill row applies to every race/class its masks allow, if SkillRaceClassInfo makes it obtainable.
-        foreach (row; world.query!"SELECT race_mask, class_mask, skill, step FROM player_create_skill"())
+        foreach (row; world.select!(PlayerCreateSkillRow, "FROM player_create_skill")())
         {
-            const raceMask = row.get!uint(0), classMask = row.get!uint(1);
-            const skill = CreateSkill(row.get!uint(2), row.get!uint(3));
+            const raceMask = row.raceMask, classMask = row.classMask;
+            const skill = CreateSkill(row.skill, row.step);
             if (skill.step > maxSkillStep || (raceMask && !(raceMask & playableRaceMask))
                 || (classMask && !(classMask & playableClassMask)) || client.skillLines.lookup(skill.skillId) is null)
                 continue;
@@ -1986,49 +1983,47 @@ private:
             }
         }
 
-        foreach (row; world.query!"SELECT race, class, spell FROM player_create_spell"())
+        foreach (row; world.select!(PlayerCreateSpellRow, "FROM player_create_spell")())
         {
-            auto player = raceClassKey(row.get!ubyte(0), row.get!ubyte(1)) in playerInfo;
-            const spellId = row.get!uint(2);
-            if (player is null || spells.spell(spellId) is null)
+            auto player = raceClassKey(row.race, row.classId) in playerInfo;
+            if (player is null || spells.spell(row.spell) is null)
                 continue;
-            player.spells ~= spellId;
+            player.spells ~= row.spell;
         }
 
-        foreach (row; world.query!"SELECT race, class, button, action, type FROM player_create_action"())
+        foreach (row; world.select!(PlayerCreateActionRow, "FROM player_create_action")())
         {
-            auto player = raceClassKey(row.get!ubyte(0), row.get!ubyte(1)) in playerInfo;
-            const action = CreateAction(row.get!ubyte(2), row.get!uint(3), row.get!ubyte(4));
+            auto player = raceClassKey(row.race, row.classId) in playerInfo;
+            const action = CreateAction(row.button, row.action, row.type);
             if (player is null || !isActionButtonDataValid(action))
                 continue;
             player.actions ~= action;
         }
 
-        foreach (row; world.query!"SELECT class, level, base_health, base_mana FROM player_class_level_stats"())
+        foreach (row; world.select!(PlayerClassLevelRow, "FROM player_class_level_stats")())
         {
-            const classId = row.get!uint(0), level = row.get!uint(1);
+            const classId = row.classId, level = row.level;
             if (!classId || !(maskOf(classId) & playableClassMask) || level == 0 || level > maxLevel)
                 continue;
             auto table = &classLevelStats.require(classId);
             if (table.length < level)
                 table.length = level;
-            (*table)[level - 1] = ClassLevelStats(row.get!uint(2), row.get!uint(3));
+            (*table)[level - 1] = ClassLevelStats(row.baseHealth, row.baseMana);
         }
         foreach (ref table; classLevelStats) // fill gaps with the level below
             foreach (level; 1 .. table.length)
                 if (table[level] == ClassLevelStats.init)
                     table[level] = table[level - 1];
 
-        foreach (row; world.query!"SELECT race, class, level, strength, agility, stamina, intellect, spirit FROM player_level_stats"())
+        foreach (row; world.select!(PlayerLevelRow, "FROM player_level_stats")())
         {
-            auto player = raceClassKey(row.get!ubyte(0), row.get!ubyte(1)) in playerInfo;
-            const level = row.get!uint(2);
+            auto player = raceClassKey(row.race, row.classId) in playerInfo;
+            const level = row.level;
             if (player is null || level == 0 || level > maxLevel)
                 continue;
             if (player.levelStats.length < level)
                 player.levelStats.length = level;
-            player.levelStats[level - 1] = LevelStats([row.get!uint(3), row.get!uint(4), row.get!uint(5),
-                row.get!uint(6), row.get!uint(7)]);
+            player.levelStats[level - 1] = LevelStats([row.strength, row.agility, row.stamina, row.intellect, row.spirit]);
         }
         foreach (ref player; playerInfo)
             foreach (level; 1 .. player.levelStats.length)
