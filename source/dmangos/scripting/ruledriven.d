@@ -803,9 +803,10 @@ struct RuleRunner
             }
             return true;
         case RuleAction.castOnSelf:
+            refused = true;
             foreach (t; targets)
                 if (wanted(t))
-                    me.castAs(t, spell, t, at_once || t.isPlayer);
+                    refused &= me.castAs(t, spell, t, at_once || t.isPlayer) != ActionResult.ok;
             return true;
         case RuleAction.invokerCasts:
             foreach (t; targets)
