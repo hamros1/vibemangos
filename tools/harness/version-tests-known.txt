@@ -75,7 +75,6 @@ ClientWotlk dmangos.world.character.questhandlers
 ClientWotlk dmangos.world.character.reputationhandlers
 ClientWotlk dmangos.world.character.stats
 ClientWotlk dmangos.world.character.talenthandlers
-ClientWotlk dmangos.world.character.taxihandlers
 ClientWotlk dmangos.world.character.teleport
 ClientWotlk dmangos.world.cluster.battlegroup
 ClientWotlk dmangos.world.combat.combathandlers
