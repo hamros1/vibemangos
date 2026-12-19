@@ -20,7 +20,8 @@ import dmangos.world.session.whisper : deliverWhisper, WhisperFrom;
 import dmangos.world.objects.movement : Position;
 import dmangos.protocol.opcodes : Opcode;
 import dmangos.log;
-import dmangos.world.core.context : PlayerRelay, WorldContext;
+import dmangos.world.core.bridgeworld : ClusterBridgeServices, ClusterBridgeWorld;
+import dmangos.world.core.context : PlayerRelay;
 import dmangos.world.cluster.replication : Replicator;
 import dmangos.world.character : Character;
 import dmangos.world.session : WorldSession, WorldState;
@@ -29,9 +30,15 @@ import dmangos.world.character : PlayerDirectory;
 import dmangos.world.cluster.hooks : ClusterHooks;
 import dmangos.world.core.map : MapDirectory;
 import dmangos.world.core.idsource : IdSource;
+import dmangos.world.core.remoteplayers : RemotePlayers;
+import dmangos.world.core.scriptcredits : ScriptCredits;
+import dmangos.world.core.sessions : Sessions;
 import dmangos.world.core.worldenvironment : WorldEnvironment;
+import dmangos.world.creatures.dbscripts : DbScripts;
+import dmangos.world.data.database : WorldAccount;
 import dmangos.world.instances.dungeons : Dungeons;
 import dmangos.world.social.grouprelay : GroupRelay;
+import dmangos.world.social.groupservice : GroupService;
 import dmangos.world.spells.remotespells : RemoteSpells;
 import std.typecons : No, Yes;
 
@@ -42,8 +49,7 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
     mixin GatewaySessions;
 
     private ClusterNode node;
-    private WorldContext context;
-    // What it uses of the world beside its context, taken from it once (docs/ARCHITECTURE.md, "Dependencies").
+    private ClusterBridgeWorld world;
     private WorldEnvironment env;
     private MapDirectory maps;
     private PlayerDirectory players;
@@ -54,7 +60,12 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
     private RemoteSpells remoteSpells;
     private ServiceHost services;
     private Dungeons dungeons;
-    private typeof(WorldContext.init.groupService) groupService;
+    private GroupService groupService;
+    private Sessions sessions;
+    private RemotePlayers remotePlayers;
+    private ScriptCredits scriptCredits;
+    private DbScripts dbScripts;
+    private WorldSession delegate(WorldAccount, ushort) newOwnerSession;
     private WorldSession[uint] remote;         // owner: sessions whose client is on another node, by account
     private MonoTime[WorldSession] releaseAt;  // home: sessions whose owner was lost, released after its lease
     private uint leaseMs;
@@ -92,31 +103,31 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
     /// `leaseMs`: the cluster's lease, which a lost owner certainly stopped within.
     private MonoTime delegate() clock; // the world's
 
-    this(ClusterNode node, WorldContext context, uint leaseMs)
-    {
-        this(node, context);
-        this.leaseMs = leaseMs;
-    }
-
     ///
-    this(ClusterNode node, WorldContext context)
+    this(ClusterNode node, ClusterBridgeServices deps, uint leaseMs = 0)
     {
         this.node = node;
-        this.context = context;
-        env = context;
-        maps = context;
-        players = context;
-        ids = context;
-        cluster = context.cluster;
+        this.leaseMs = leaseMs;
+        world = deps.world;
+        env = deps.env;
+        maps = deps.maps;
+        players = deps.players;
+        ids = deps.ids;
+        cluster = deps.cluster;
+        groups = deps.groups;
+        groupRelay = deps.groupRelay;
+        remoteSpells = deps.remoteSpells;
+        services = deps.services;
+        dungeons = deps.dungeons;
+        groupService = deps.groupService;
+        sessions = deps.sessions;
+        remotePlayers = deps.remotePlayers;
+        scriptCredits = deps.scriptCredits;
+        dbScripts = deps.dbScripts;
+        newOwnerSession = deps.newOwnerSession;
         cluster.lookingForGroupListedElsewhere = &sendLookingForGroupListed;
         cluster.status = &statusLines;
         clock = () => env.now(); // (read each time: a test sets the world's clock later)
-        groups = context.groups;
-        groupRelay = context.groupRelay;
-        remoteSpells = context.remoteSpells;
-        services = context.services;
-        dungeons = context.dungeons;
-        groupService = context.groupService;
         groupService.dungeonOrderElsewhere = &sendDungeonFinderOrder;
         cluster.gatewayReachable = (ushort home) => linkedOwner(home).node != 0;
         cluster.nodeReachable = (ushort target) => node.canSend(target);
@@ -178,7 +189,7 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
                 session.ownerLeft(toCharacterScreen: false);
             }
         }
-        foreach (map; context.allMaps)
+        foreach (map; world.allMaps)
         {
             ulong[] added, removed;
             map.takeInterest(added, removed);
@@ -377,7 +388,7 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
                 waits = arrivalWrites(data[ulong.sizeof .. $]); // after the gateway's route token
             else if (kind != PlayerMessageKind.gatewayRecover)
                 return false;
-            const stalled = context.databaseStalled;
+            const stalled = world.databaseStalled;
             if (!stalled && writesSettled(waits, MonoTime.currTime))
                 return false;
             if (stalled)
@@ -437,7 +448,7 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
     /// The arrivals that can be loaded now, and what followed them, go on in order.
     private void releaseHeldArrivals()
     {
-        if (!heldArrivals.length || context.databaseStalled)
+        if (!heldArrivals.length || world.databaseStalled)
             return;
         const now = MonoTime.currTime;
         uint[] ready;
@@ -526,7 +537,7 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
             }
             node.sendTo(peer, GroupCatalog(ids));
         }
-        foreach (map; context.allMaps)
+        foreach (map; world.allMaps)
         {
             auto cells = map.interestCells;
             if (cells.length)
@@ -537,8 +548,8 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
     void peerLost(ushort peer)
     {
         services.peerLost(peer); // calls sent there wait for their service to be elsewhere
-        context.presenceLost(peer);
-        foreach (map; context.allMaps)
+        world.presenceLost(peer);
+        foreach (map; world.allMaps)
             map.peerGone(peer);
         // Stock asked of it: the buyer is answered now. A purchase is kept as abandoned: the link may come back to
         // the same process, whose reply then gives its reservation back (audit 2026-12-01, cluster finding 11); a
@@ -575,7 +586,7 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
         foreach (session; orphans)
             session.clientGone();
         // Players it simulated: their clients are told to go; the accounts are free once its lease is surely over.
-        foreach (session; context.sessions.allSessions)
+        foreach (session; sessions.allSessions)
             if (session.worldState == WorldState.elsewhere && session.owner == peer)
             {
                 if (accountGatewayPaused(session))
@@ -604,7 +615,7 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
 
     void presence(ushort peer, bool full, const(PresenceEntry)[] entries, const(ulong)[] gone)
     {
-        context.remotePlayers.presence(peer, full ? Yes.full : No.full, entries, gone);
+        remotePlayers.presence(peer, full ? Yes.full : No.full, entries, gone);
     }
 
     void deliverTo(ushort peer, ulong guid, ushort opcode, const(ubyte)[] body_)
@@ -755,7 +766,7 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
             return null;
         ulong[uint] weight;
         ulong total;
-        foreach (m; context.allMaps)
+        foreach (m; world.allMaps)
             m.weighCells(weightTicking, weightResting, weightPlayer, (ulong cell, ulong w) {
                 const x = cast(int)(cell >> 32), y = cast(int) cast(uint) cell;
                 foreach (ref r; owned)
@@ -788,7 +799,7 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
     /// Another node's world text, for the players here.
     void toEveryone(ushort peer, const ref ToEveryone m)
     {
-        context.deliverToOwn(cast(Opcode) m.opcode, m.body_, m.staffOnly);
+        world.deliverToOwn(cast(Opcode) m.opcode, m.body_, m.staffOnly);
     }
 
     /// For the context: a group member's share of a kill here, for the node that simulates it.
@@ -800,7 +811,7 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
     /// A share of another node's kill, for a player here.
     void killShare(ushort peer, const ref KillShare m)
     {
-        context.killShareArrived(m);
+        world.killShareArrived(m);
     }
 
     /// For the context: a database script's quest credit, for the node that simulates its player.
@@ -837,7 +848,7 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
     /// Another node's database script credits a player here.
     void scriptQuestCredit(ushort peer, const ref ScriptQuestCredit m)
     {
-        context.scriptCredits.arrived(m);
+        scriptCredits.arrived(m);
     }
 
     bool sendGroupLootRoll(ushort peer, const ref GroupLootRoll message)
@@ -923,7 +934,7 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
 
     void scriptGameObject(ushort peer, const ref ScriptGameObject message)
     {
-        context.dbScripts.scriptGameObjectArrived(peer, message);
+        dbScripts.scriptGameObjectArrived(peer, message);
     }
 
     bool sendPartySummon(ushort peer, const ref PartySummon message)
@@ -943,7 +954,7 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
 
     void scriptCreatureStep(ushort peer, const ref ScriptCreatureStep message)
     {
-        context.dbScripts.scriptCreatureStepArrived(peer, message);
+        dbScripts.scriptCreatureStepArrived(peer, message);
     }
 
     bool sendTotemWeaponEnchant(ushort peer, const ref TotemWeaponEnchant message)
@@ -1001,14 +1012,14 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
     /// For the context: guild news for every other node.
     void sendGuildReload(uint guild, bool arenaTeam)
     {
-        foreach (peer; context.remotePlayers.otherNodes())
+        foreach (peer; remotePlayers.otherNodes())
             node.sendTo(peer, GuildReload(guild, arenaTeam));
     }
 
     /// ditto
     void sendGuildBroadcast(uint guild, uint right, ushort opcode, const(ubyte)[] body_)
     {
-        foreach (peer; context.remotePlayers.otherNodes())
+        foreach (peer; remotePlayers.otherNodes())
             node.sendTo(peer, GuildBroadcast(guild, right, opcode, body_.dup));
     }
 
@@ -1029,19 +1040,19 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
         case MessageType.guildReload:
         {
             const m = decode!GuildReload(payload);
-            context.guildReloaded(m.guild, m.arenaTeam);
+            world.guildReloaded(m.guild, m.arenaTeam);
             break;
         }
         case MessageType.guildBroadcast:
         {
             const m = decode!GuildBroadcast(payload);
-            context.guildToMembersHere(m.guild, cast(Opcode) m.opcode, m.body_, m.right);
+            world.guildToMembersHere(m.guild, cast(Opcode) m.opcode, m.body_, m.right);
             break;
         }
         case MessageType.guildInvitation:
         {
             const m = decode!GuildInvitation(payload);
-            context.guildInvitationArrived(m.target, m.guild, m.inviter, m.inviterName, m.guildName, m.arenaTeam);
+            world.guildInvitationArrived(m.target, m.guild, m.inviter, m.inviterName, m.guildName, m.arenaTeam);
             break;
         }
         default:
@@ -1052,7 +1063,7 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
     /// For the context: a player here logged in or out; every other node hears of it, for its friends.
     void announceFriend(ulong guid, bool online, ubyte status, uint area, uint level, uint classId)
     {
-        foreach (peer; context.remotePlayers.otherNodes())
+        foreach (peer; remotePlayers.otherNodes())
             node.sendTo(peer, FriendStatusChange(guid, online, status, area, level, classId));
     }
 
@@ -1114,7 +1125,7 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
     /// See `ReplicationHandler.scriptSignal`.
     void scriptSignal(ushort peer, const ref ScriptSignal m)
     {
-        context.scriptSignalArrived(m);
+        world.scriptSignalArrived(m);
     }
 
     /// For the context: a GM command for a player another node simulates.
@@ -1143,9 +1154,9 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
             final switch (m.op)
             {
             case GmRemoteOp.instanceInfo:
-                return describeInstance(context, m.instance, sink);
+                return describeInstance(env, dungeons, m.instance, sink);
             case GmRemoteOp.instanceShutdown:
-                return shutdownInstanceHere(context, m.instance, sink);
+                return shutdownInstanceHere(dungeons, players, m.instance, sink);
             case GmRemoteOp.instanceReset:
             {
                 string name = "?";
@@ -1153,10 +1164,10 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
                     name = here.state.name;
                 else if (auto remote = players.remotePlayer(m.target))
                     name = remote.entry.name;
-                return resetInstanceHere(context, m.instance, m.target, name, m.gmCanKickGms, sink);
+                return resetInstanceHere(dungeons, m.instance, m.target, name, m.gmCanKickGms, sink);
             }
             case GmRemoteOp.instanceResetAll:
-                return resetAllHere(context, m.target);
+                return resetAllHere(dungeons, m.target);
             case GmRemoteOp.kick, GmRemoteOp.summon, GmRemoteOp.appear, GmRemoteOp.appearAt, GmRemoteOp.disconnect,
                 GmRemoteOp.banKick, GmRemoteOp.rename, GmRemoteOp.playerInfo, GmRemoteOp.kill, GmRemoteOp.revive,
                 GmRemoteOp.saveAll, GmRemoteOp.massSummon:
@@ -1348,7 +1359,7 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
     {
         import dmangos.world.cluster.status : clusterStatus;
 
-        return clusterStatus(node, env.settings.cluster, this, context.sessions.sessionCount);
+        return clusterStatus(node, env.settings.cluster, this, sessions.sessionCount);
     }
 
     /// Handoffs under way here, for `.cluster status`: players simulated here whose client is elsewhere, players
@@ -1440,7 +1451,7 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
         if (!departures.length)
             return;
         const term = node.messageTerm();
-        const settled = writable && (context.writer is null || context.writer.settled);
+        const settled = writable && world.localWritesSettled;
         uint[] done;
         foreach (account, ref departure; departures)
             if (departure.term != term)
@@ -1476,7 +1487,7 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
         {
         case PlayerMessageKind.migrate:
             // Back home, or arriving at a node that will simulate it for its home.
-            if (auto home = context.sessions.sessionOf(account))
+            if (auto home = sessions.sessionOf(account))
                 if (home.worldState == WorldState.elsewhere)
                 {
                     if (!home.arrive(data))
@@ -1487,7 +1498,7 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
             const homeNode = Character.migrationHome(data);
             const clientAt = homeNode ? homeNode : peer;
             movedOn.remove(account);
-            auto session = new WorldSession(context, Character.migrationAccount(data), clientAt);
+            auto session = newOwnerSession(Character.migrationAccount(data), clientAt);
             remote[account] = session;
             if (!session.arrive(data))
             {
@@ -1533,7 +1544,7 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
                     route.client.fromOwner(opcode, data);
                 return;
             }
-            if (auto session = context.sessions.sessionOf(account))
+            if (auto session = sessions.sessionOf(account))
             {
                 if (session.worldState == WorldState.elsewhere && session.owner != peer)
                     session.ownerMoved(peer); // its new owner spoke before its old one's word came
@@ -1561,7 +1572,7 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
             }
             if (kind == PlayerMessageKind.gatewayStopped)
                 return;
-            if (auto session = context.sessions.sessionOf(account))
+            if (auto session = sessions.sessionOf(account))
                 if (session.worldState == WorldState.elsewhere || session.owner == peer)
                     session.ownerLeft(opcode == 1);
             return;
@@ -1577,7 +1588,7 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
         case PlayerMessageKind.moved:
             if (account in gatewayRoutes)
                 return;
-            if (auto session = context.sessions.sessionOf(account))
+            if (auto session = sessions.sessionOf(account))
                 if (session.owner == peer)
                     session.ownerMoved(opcode);
             return;
@@ -1595,7 +1606,6 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
     private void receiveGatewayPlayer(ushort peer, PlayerMessageKind kind, uint account, const(ubyte)[] data)
     {
         import dmangos.bytes : ByteReader;
-        import dmangos.world.data.database : WorldAccount;
 
         const home = linkedOwner(peer);
         auto link = node.linkTo(peer);
@@ -1614,7 +1624,7 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
             const original = Character.migrationHome(state);
             if (auth.id != account || (original && original != peer))
                 return;
-            session = new WorldSession(context, auth, peer);
+            session = newOwnerSession(auth, peer);
             session.gatewayHome = home;
             session.gatewayToken = token;
             session.gatewayCharacter = Character.migrationCharacter(state);
@@ -1631,7 +1641,7 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
             const clientBuild = r.read!uint, character = r.read!uint;
             if (!r.empty)
                 return;
-            session = new WorldSession(context, auth, peer);
+            session = newOwnerSession(auth, peer);
             session.gatewayHome = home;
             session.gatewayToken = token;
             session.gatewayCharacter = character;

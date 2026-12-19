@@ -27,7 +27,7 @@ import dmangos.auth.mysqldb : MySqlLoginDatabase;
 import dmangos.net.server : installShutdownHandlers, NetSession, requestShutdown, ServerOptions, TcpServer;
 import dmangos.world.data.clientdata : ClientData;
 import dmangos.world.core.config : loadWorldConfig, WorldConfig, writeStreamOf;
-import dmangos.world.core.context : WorldContext;
+import dmangos.world.core.context : clusterBridgeServices, WorldContext;
 import dmangos.world.cluster.battlegroup : Battlegroup;
 import dmangos.world.cluster.battlegrouplease : battlegroupMaps, BattlegroupHostLease;
 import dmangos.world.data.database : MySqlWorldDatabase;
@@ -530,7 +530,7 @@ private final class RealmRun
     /// Replicas, players and the world's calls to other nodes go over the bridge, both ways.
     void bridgeWorld()
     {
-        bridge = new ClusterBridge(cluster, context, config.cluster.leaseMs);
+        bridge = new ClusterBridge(cluster, clusterBridgeServices(context), config.cluster.leaseMs);
         cluster.replication = bridge;
         context.replicator = bridge;
         // Players move to the node that owns the ground they stand on, their clients staying put.

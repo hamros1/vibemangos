@@ -1354,7 +1354,7 @@ unittest
         anduin.say(format!".instance info %s"(copy));
         assert(askedNode == 2 && asked.op == GmRemoteOp.instanceInfo && asked.instance == copy);
         string[] lines;
-        describeInstance(nodes[2], copy, GmSink((string text) { lines ~= text; }));
+        describeInstance(nodes[2], nodes[2].dungeons, copy, GmSink((string text) { lines ~= text; }));
         assert(lines.length >= 5 && lines[0].canFind("Instance ID:") && lines[2].canFind("Non-Raid"), "node 2 answers");
         nodes[1].cluster.gmRemote = null;
     }

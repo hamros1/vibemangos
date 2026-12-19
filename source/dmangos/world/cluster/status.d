@@ -108,7 +108,7 @@ unittest
     import dmangos.cluster.node : CoordinatorSetup;
     import dmangos.cluster.nodetests : TestCluster, TestCounters;
     import dmangos.cluster.regions : CellRect;
-    import dmangos.world.core.context : WorldContext;
+    import dmangos.world.core.context : clusterBridgeServices, WorldContext;
     import dmangos.world.tests.testclient;
 
     auto cluster = new TestCluster;
@@ -124,7 +124,7 @@ unittest
         auto world = newCreationContext(db);
         world.clock = () => cluster.now;
         world.nodeId = node.id;
-        auto bridge = new ClusterBridge(node, world, 5000);
+        auto bridge = new ClusterBridge(node, clusterBridgeServices(world), 5000);
         node.sessions = world.sessions;
         node.players = bridge;
         node.replication = bridge;

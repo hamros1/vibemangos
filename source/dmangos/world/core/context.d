@@ -29,6 +29,7 @@ import dmangos.scripting.api : CreatureLoaded, Spawned;
 import dmangos.world.character.corpse : Corpse;
 import dmangos.world.cluster.hooks : ClusterHooks;
 import dmangos.world.cluster.servicecheckpoint : RealmServiceCheckpoint;
+import dmangos.world.core.bridgeworld : ClusterBridgeServices, ClusterBridgeWorld;
 import dmangos.world.core.contextmaps : ContextMaps;
 import dmangos.world.core.contextscripts : ContextScripts;
 import dmangos.world.core.remoteplayers : RemotePlayers;
@@ -244,7 +245,7 @@ struct SignalsSeen
  * The server runs a single-threaded event loop, so none of this needs locking.
  */
 final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerDirectory, MapDirectory,
-    IdSource, ScriptWorld, MapWorld, CreatureLore, SpawnBook
+    IdSource, ScriptWorld, MapWorld, CreatureLore, SpawnBook, ClusterBridgeWorld
 {
     mixin ContextMaps;
     mixin ContextScripts;
@@ -592,7 +593,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
         return Route.init;
     }
 
-    package(dmangos.world) void killShareArrived(const ref KillShare share)
+    void killShareArrived(const ref KillShare share)
     {
         import dmangos.world.combat.honor : HonorVictim;
 
@@ -2193,6 +2194,12 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
         return cluster.writesStalled !is null && cluster.writesStalled();
     }
 
+    /// Whether this node has any writes still waiting to reach its database.
+    bool localWritesSettled()
+    {
+        return writer is null || writer.settled;
+    }
+
     /// Whether this server may write to the databases (false on a cluster node whose lease lapsed).
     bool canWrite()
     {
@@ -2246,6 +2253,19 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
     private CreaturePools creaturePools_;
     @property CreaturePools creaturePools() { return creaturePools_; } /// The creatures' spawn pools (`SpawnBook`).
     @property const(CreaturePools) creaturePools() const { return creaturePools_; } /// ditto
+}
+
+/// Connects the world services that a cluster bridge uses.
+ClusterBridgeServices clusterBridgeServices(WorldContext world)
+{
+    import dmangos.world.data.database : WorldAccount;
+    import dmangos.world.session : WorldSession;
+
+    return ClusterBridgeServices(world: world, env: world, maps: world, players: world, ids: world,
+        cluster: world.cluster, groups: world.groups, groupRelay: world.groupRelay, remoteSpells: world.remoteSpells,
+        services: world.services, dungeons: world.dungeons, groupService: world.groupService, sessions: world.sessions,
+        remotePlayers: world.remotePlayers, scriptCredits: world.scriptCredits, dbScripts: world.dbScripts,
+        newOwnerSession: (WorldAccount account, ushort home) => new WorldSession(world, account, home));
 }
 
 /**
