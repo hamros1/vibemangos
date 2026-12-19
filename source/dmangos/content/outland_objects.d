@@ -26,7 +26,7 @@
  * Not done: the Greater Fire Elemental's Fire Shield (13377, not in 2.4.3); the snakes' Random Aggro (34701, not in
  * 2.4.3).
  */
-module dmangos.content.tbcworldobjects;
+module dmangos.content.outland_objects;
 
 import dmangos.scripting;
 
@@ -679,7 +679,7 @@ unittest
     import dmangos.content.testing : DrivenObject;
     import dmangos.content.testhost : Driven, creatureRef;
 
-    alias self = dmangos.content.tbcworldobjects;
+    alias self = dmangos.content.outland_objects;
 
     // A prison's prisoner freed: one of the rescued thanks the player and gives its faction's favour.
     auto prisoner = Driven!self.make("npc_ethereum_prisoner");

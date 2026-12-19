@@ -22,7 +22,7 @@
  * marked by Use Corpse from Raise Dead (its last effect names no target, so Use Corpse here reaches the caster's
  * target, not the corpse: a corpse may be raised again).
  */
-module dmangos.content.tbcspellse;
+module dmangos.content.spellhooks_tbc;
 
 import dmangos.scripting;
 

@@ -8,7 +8,7 @@
  * (36642 the Aldor's banishment, 36671 the Scryers', both seven seconds stunned; 39533 Exile; 36643 the teleport).
  * The Peacekeepers (`guard_shattrath`) are guards as any (`dmangos.content.guards`).
  */
-module dmangos.content.tbcguards;
+module dmangos.content.shattrath_guards;
 
 import dmangos.scripting;
 
@@ -77,7 +77,7 @@ unittest
 {
     import dmangos.content.testhost : Driven;
 
-    auto guard = Driven!(dmangos.content.tbcguards).make("guard_shattrath_scryer");
+    auto guard = Driven!(dmangos.content.shattrath_guards).make("guard_shattrath_scryer");
     guard.raise(Spawned());
     guard.host.fighting = true;
     guard.raise(EnteredCombat(guard.host.player));
