@@ -13,7 +13,6 @@ world/core/context.d makeMap 139
 world/creatures/ai.d prepareCast 122
 world/creatures/casting.d (module) 2545
 world/creatures/eventai.d act 221
-world/creatures/pethandlers.d (module) 2705
 world/data/conditions.d evaluate 126
 world/instances/battlefield.d payBattleground 144
 world/objects/gameobjecthandlers.d use 124
@@ -26,5 +25,3 @@ world/spells/checks.d checkTarget 122
 world/spells/effects.d applyEffect 519
 world/spells/remotespells.d applyAreaDamage 283
 world/spells/remotespells.d creatureSwingArrived 135
-world/spells/spellhandlers.d (module) 3744
-world/spells/spellhandlers.d targetsOf 140
