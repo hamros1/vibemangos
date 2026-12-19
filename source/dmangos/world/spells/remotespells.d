@@ -21,6 +21,7 @@ import dmangos.world.cluster.replication : Replicator;
 import dmangos.world.objects : HighGuid, highGuidOf, isCreatureGuid, makeGuid, temporaryCounterStart, UpdateValues;
 import dmangos.world.combat.unit : UnitKind, UnitRef;
 import dmangos.world.combat : AttackType, Fighter;
+import dmangos.world.combat.relations : Relating;
 import dmangos.protocol.opcodes : ChatType, Language, Opcode;
 import dmangos.world.core.map : Map;
 import dmangos.world.spells : SpellInfo;
@@ -1060,25 +1061,22 @@ final class RemoteSpells
                 applyAreaDamage(peer, map_, message);
     }
 
+    /// The caster and target as they were checked before the effect.
+    private struct AreaSpellImpact
+    {
+        UnitRef caster, victim;
+        Relating attacker;
+        const(UpdateValues)* casterFields;
+        const(SpellInfo)* spell;
+        Position targetPosition;
+        bool hostile;
+    }
+
     /// Resolve a prepared hit using the target now owned here. Peer zero is a local projectile impact.
     package void applyAreaDamage(ushort peer, Map map_, const ref AreaDamage message)
     {
-        import std.math : isFinite, PI, sqrt;
-        import dmangos.world.combat : hasInArc;
-        import dmangos.world.core.defines : UnitFlags;
-        import dmangos.world.combat.honor : HonorVictim;
-        import dmangos.world.spells.procs : ProcEx, ProcHit, spellProcFlags;
         import dmangos.world.combat.relations : canAttack;
-        import dmangos.world.spells.persistentareas : admitGroundDamage, damagingGroundEffect, refreshGroundAura;
-        import dmangos.world.spells.casting : radius, SpellMissInfo;
-        import dmangos.world.spells.damage : creatureAreaShape, creatureTargetInRange, databaseSpellEffect,
-            isCreatureTargetEffect, isHostileAreaEffect, isHostileChainEffect, isRemoteLeechChannel, isTargetedProcEffect,
-            namedCreatureShape, remoteTargetAuraEffects, rollRemoteAreaDamage, spellJumpRadius, unblockedAuraEffects;
-        import dmangos.world.spells.scripttargets : inSpellCone, namedCreatureCenter, spellCone,
-            namedCreatureRadius;
-        import dmangos.world.spells.ids : ImplicitTarget, SpellEffect;
-        import dmangos.world.combat.unit : Blow, UnitKind, UnitRef, combatRelations;
-        import dmangos.protocol.updatefields : TypeId, UNIT_CHANNEL_SPELL, UNIT_FIELD_CHANNEL_OBJECT, UNIT_FIELD_LEVEL;
+        import dmangos.world.combat.unit : combatRelations;
 
         auto victim = map_.unit(message.target);
         if ((message.groundTick || message.playerProjectile) && !victim)
@@ -1125,49 +1123,84 @@ final class RemoteSpells
             return;
         if (message.playerProjectile && message.channelled)
             return;
-        if (message.channelled)
-        {
-            import std.algorithm.searching : canFind;
-            import dmangos.world.spells.scripttargets : namedCreatureRange;
 
-            const named = message.namedCreature ? namedCreatureChannel(spell) : noEffect;
-            const actorCanChannel = attacker.player ? !message.creatureCast : message.creatureCast && message.namedCreature;
-            if (!actorCanChannel || message.triggered || message.creatureArea
-                || (message.namedCreature ? named == noEffect : !isRemoteLeechChannel(*spell)))
-                return;
-            size_t targetEffect = noEffect;
-            if (message.namedCreature)
-            {
-                if (victim.kind != UnitKind.creature || !context.spellScriptTargets(spell.id).canFind(victim.creature.spawn.entry))
-                    return replyCreatureCast(peer, message, SpellMissInfo.evade);
-                targetEffect = namedCreatureEffectFor(spell, named, victim.creature.spawn.entry);
-                if (targetEffect == noEffect)
-                    return replyCreatureCast(peer, message, SpellMissInfo.evade);
-            }
-            const operation = message.channelOperation;
-            if (operation != AreaDamage.ChannelUpdate.none)
-                return applyRemoteChannelUpdate(peer, message, operation, caster, victim, spell);
-            const validEffect = message.namedCreature
-                ? message.effect == targetEffect && message.radius == namedCreatureRange(*spell, env.clientData)
-                    && message.auraMs > 0
-                : isTargetedProcEffect(*spell, message.effect);
-            if (!validEffect || casterFields.get!UNIT_CHANNEL_SPELL != message.spell
-                || casterFields.get!UNIT_FIELD_CHANNEL_OBJECT != message.target)
-                return;
-            const origin = caster.fighter;
-            const at = origin.position;
-            const distance = sqrt(p.distanceSq(at));
-            if ((!message.namedCreature && !hostile) || !attacker.alive || victim.untouchable
-                || !isFinite(message.radius) || message.radius <= 0
-                || distance > message.radius + origin.combatReach + victim.fighter.combatReach
-                || !map_.inLineOfSight(caster.position, victim.position))
+        auto impact = AreaSpellImpact(caster, victim, attacker, casterFields, spell, p, hostile);
+        if (message.channelled)
+            return applyChannelImpact(peer, map_, message, impact);
+        dispatchAreaImpact(peer, map_, message, impact);
+    }
+
+    /// Check the channel against the caster's current channel and apply its effect or update.
+    private void applyChannelImpact(ushort peer, Map map_, const ref AreaDamage message, ref AreaSpellImpact impact)
+    {
+        import std.algorithm.searching : canFind;
+        import std.math : isFinite, sqrt;
+        import dmangos.protocol.updatefields : UNIT_CHANNEL_SPELL, UNIT_FIELD_CHANNEL_OBJECT;
+        import dmangos.world.core.defines : UnitFlags;
+        import dmangos.world.spells.casting : SpellMissInfo;
+        import dmangos.world.spells.damage : isRemoteLeechChannel, isTargetedProcEffect;
+        import dmangos.world.spells.scripttargets : namedCreatureRange;
+
+        auto caster = impact.caster, victim = impact.victim;
+        const attacker = impact.attacker;
+        const casterFields = impact.casterFields;
+        const spell = impact.spell;
+        const p = impact.targetPosition;
+        const hostile = impact.hostile;
+        const named = message.namedCreature ? namedCreatureChannel(spell) : noEffect;
+        const actorCanChannel = attacker.player ? !message.creatureCast : message.creatureCast && message.namedCreature;
+        if (!actorCanChannel || message.triggered || message.creatureArea
+            || (message.namedCreature ? named == noEffect : !isRemoteLeechChannel(*spell)))
+            return;
+        size_t targetEffect = noEffect;
+        if (message.namedCreature)
+        {
+            if (victim.kind != UnitKind.creature || !context.spellScriptTargets(spell.id).canFind(victim.creature.spawn.entry))
                 return replyCreatureCast(peer, message, SpellMissInfo.evade);
-            const capture = spell.id == crystalPrison;
-            if (capture && !hostile)
+            targetEffect = namedCreatureEffectFor(spell, named, victim.creature.spawn.entry);
+            if (targetEffect == noEffect)
                 return replyCreatureCast(peer, message, SpellMissInfo.evade);
-            return remoteProcEffect(peer, message, spell, victim, !message.namedCreature || capture,
-                attacker.hasFlag(UnitFlags.pvp));
         }
+        const operation = message.channelOperation;
+        if (operation != AreaDamage.ChannelUpdate.none)
+            return applyRemoteChannelUpdate(peer, message, operation, caster, victim, spell);
+        const validEffect = message.namedCreature
+            ? message.effect == targetEffect && message.radius == namedCreatureRange(*spell, env.clientData)
+                && message.auraMs > 0
+            : isTargetedProcEffect(*spell, message.effect);
+        if (!validEffect || casterFields.get!UNIT_CHANNEL_SPELL != message.spell
+            || casterFields.get!UNIT_FIELD_CHANNEL_OBJECT != message.target)
+            return;
+        const origin = caster.fighter;
+        const at = origin.position;
+        const distance = sqrt(p.distanceSq(at));
+        if ((!message.namedCreature && !hostile) || !attacker.alive || victim.untouchable
+            || !isFinite(message.radius) || message.radius <= 0
+            || distance > message.radius + origin.combatReach + victim.fighter.combatReach
+            || !map_.inLineOfSight(caster.position, victim.position))
+            return replyCreatureCast(peer, message, SpellMissInfo.evade);
+        const capture = spell.id == crystalPrison;
+        if (capture && !hostile)
+            return replyCreatureCast(peer, message, SpellMissInfo.evade);
+        return remoteProcEffect(peer, message, spell, victim, !message.namedCreature || capture,
+            attacker.hasFlag(UnitFlags.pvp));
+    }
+
+    /// Validate the spell's target and dispatch its effect.
+    private void dispatchAreaImpact(ushort peer, Map map_, const ref AreaDamage message, ref AreaSpellImpact impact)
+    {
+        import std.math : isFinite;
+        import dmangos.protocol.updatefields : TypeId;
+        import dmangos.world.core.defines : UnitFlags;
+        import dmangos.world.spells.casting : radius, SpellMissInfo;
+        import dmangos.world.spells.damage : creatureAreaShape, creatureTargetInRange,
+            isCreatureTargetEffect, isHostileAreaEffect, isHostileChainEffect, isTargetedProcEffect, spellJumpRadius;
+
+        auto caster = impact.caster, victim = impact.victim;
+        const attacker = impact.attacker;
+        const casterFields = impact.casterFields;
+        const spell = impact.spell;
+        const hostile = impact.hostile;
         if (message.playerProjectile)
         {
             if (!attacker.player || spell.casting.speed <= 0 || message.previous || message.creatureCast
@@ -1180,62 +1213,9 @@ final class RemoteSpells
                 return remoteProcEffect(peer, message, spell, victim, hostile, attacker.hasFlag(UnitFlags.pvp));
         }
         else if (message.namedCreature)
-        {
-            import std.algorithm.searching : canFind;
-
-            if (victim.kind != UnitKind.creature
-                || message.effect != namedCreatureEffectFor(spell, namedCreatureRouting(spell), victim.creature.spawn.entry)
-                || message.radius != namedCreatureRadius(*spell, message.effect, env.clientData)
-                || !context.spellScriptTargets(spell.id).canFind(victim.creature.spawn.entry))
-                return replyCreatureCast(peer, message, SpellMissInfo.evade);
-            const shape = namedCreatureShape(*spell, message.effect);
-            if (!attacker.alive && !(message.triggered && casterFields.type == TypeId.unit
-                && shape != ImplicitTarget.unitScriptNearCaster))
-                return replyCreatureCast(peer, message, SpellMissInfo.evade);
-            if (shape == ImplicitTarget.enumUnitsScriptInCone60 && !inSpellCone(
-                Position(message.x, message.y, message.z, message.facing), p, spellCone(env.worldData, spell.id)))
-                return replyCreatureCast(peer, message, SpellMissInfo.evade);
-            if (shape == ImplicitTarget.enumUnitsScriptAoeAtDestLoc)
-            {
-                if (!env.clientData.isValidMapCoord(map_.id, message.x, message.y, message.z, 0))
-                    return;
-                if (spell.implicitTargetA[message.effect] == ImplicitTarget.database)
-                {
-                    Position expected;
-                    if (!namedCreatureCenter(*spell, message.effect, env.clientData, map_.id, caster.position,
-                        spell.id in env.worldData.spellTargets, null, expected) || message.x != expected.x || message.y != expected.y
-                        || message.z != expected.z)
-                        return;
-                }
-            }
-            if (message.auraAbsent && victim.hasAuraOf(spell.id))
-                return;
-            const effect = spell.effect[message.effect];
-            if (databaseSpellEffect(effect))
-                return applyRemoteSpellScript(peer, message, spell, victim, hostile);
-            if (effect != SpellEffect.schoolDamage)
-                return remoteProcEffect(peer, message, spell, victim, hostile, attacker.hasFlag(UnitFlags.pvp));
-            if (!hostile)
-                return replyCreatureCast(peer, message, SpellMissInfo.evade);
-        }
+            return applyNamedImpact(peer, map_, message, impact);
         else if (message.groundTick)
-        {
-            if (message.triggered || message.creatureCast || message.creatureArea || message.previous
-                || !validGroundTick(spell, message) || !hostile || !attacker.alive || victim.untouchable)
-                return;
-            if (!damagingGroundEffect(*spell, message.effect))
-            {
-                if (refreshGroundAura(victim, spell, message.effect, message.caster, message.casterLevel,
-                    message.auraMs, message.auraValues) && victim.kind == UnitKind.creature)
-                {
-                    const blow = Blow.spell();
-                    dealRemoteDamage(caster, victim, 0, blow);
-                }
-                return;
-            }
-            if (!admitGroundDamage(victim, spell, message.caster, message.casterLevel, message.auraMs > 0 ? message.auraMs : 1))
-                return;
-        }
+            return applyGroundImpact(peer, message, impact);
         else if (message.creatureArea)
         {
             if (casterFields.type != TypeId.unit || !hostile || !attacker.alive || victim.untouchable)
@@ -1287,9 +1267,120 @@ final class RemoteSpells
         else if (!isHostileAreaEffect(*spell, message.effect))
             return;
 
+        applyDamageImpact(peer, message, impact);
+    }
+
+    /// Check the creature chosen by the script and apply the damage, aura or database effect.
+    private void applyNamedImpact(ushort peer, Map map_, const ref AreaDamage message, ref AreaSpellImpact impact)
+    {
+        import std.algorithm.searching : canFind;
+        import dmangos.protocol.updatefields : TypeId;
+        import dmangos.world.core.defines : UnitFlags;
+        import dmangos.world.spells.casting : SpellMissInfo;
+        import dmangos.world.spells.damage : databaseSpellEffect, namedCreatureShape;
+        import dmangos.world.spells.scripttargets : inSpellCone, namedCreatureCenter, spellCone, namedCreatureRadius;
+
+        auto caster = impact.caster, victim = impact.victim;
+        const attacker = impact.attacker;
+        const casterFields = impact.casterFields;
+        const spell = impact.spell;
+        const p = impact.targetPosition;
+        const hostile = impact.hostile;
+        if (victim.kind != UnitKind.creature
+            || message.effect != namedCreatureEffectFor(spell, namedCreatureRouting(spell), victim.creature.spawn.entry)
+            || message.radius != namedCreatureRadius(*spell, message.effect, env.clientData)
+            || !context.spellScriptTargets(spell.id).canFind(victim.creature.spawn.entry))
+            return replyCreatureCast(peer, message, SpellMissInfo.evade);
+        const shape = namedCreatureShape(*spell, message.effect);
+        if (!attacker.alive && !(message.triggered && casterFields.type == TypeId.unit
+            && shape != ImplicitTarget.unitScriptNearCaster))
+            return replyCreatureCast(peer, message, SpellMissInfo.evade);
+        if (shape == ImplicitTarget.enumUnitsScriptInCone60 && !inSpellCone(
+            Position(message.x, message.y, message.z, message.facing), p, spellCone(env.worldData, spell.id)))
+            return replyCreatureCast(peer, message, SpellMissInfo.evade);
+        if (shape == ImplicitTarget.enumUnitsScriptAoeAtDestLoc)
+        {
+            if (!env.clientData.isValidMapCoord(map_.id, message.x, message.y, message.z, 0))
+                return;
+            if (spell.implicitTargetA[message.effect] == ImplicitTarget.database)
+            {
+                Position expected;
+                if (!namedCreatureCenter(*spell, message.effect, env.clientData, map_.id, caster.position,
+                    spell.id in env.worldData.spellTargets, null, expected) || message.x != expected.x || message.y != expected.y
+                    || message.z != expected.z)
+                    return;
+            }
+        }
+        if (message.auraAbsent && victim.hasAuraOf(spell.id))
+            return;
+        const effect = spell.effect[message.effect];
+        if (databaseSpellEffect(effect))
+            return applyRemoteSpellScript(peer, message, spell, victim, hostile);
+        if (effect != SpellEffect.schoolDamage)
+            return remoteProcEffect(peer, message, spell, victim, hostile, attacker.hasFlag(UnitFlags.pvp));
+        if (!hostile)
+            return replyCreatureCast(peer, message, SpellMissInfo.evade);
+        applyDamageImpact(peer, message, impact);
+    }
+
+    /// Refresh a ground aura or apply damage if this is the target's next tick.
+    private void applyGroundImpact(ushort peer, const ref AreaDamage message, ref AreaSpellImpact impact)
+    {
+        import dmangos.world.combat.unit : Blow;
+        import dmangos.world.spells.persistentareas : admitGroundDamage, damagingGroundEffect, refreshGroundAura;
+
+        auto caster = impact.caster, victim = impact.victim;
+        const attacker = impact.attacker;
+        const spell = impact.spell;
+        const hostile = impact.hostile;
+        if (message.triggered || message.creatureCast || message.creatureArea || message.previous
+            || !validGroundTick(spell, message) || !hostile || !attacker.alive || victim.untouchable)
+            return;
+        if (!damagingGroundEffect(*spell, message.effect))
+        {
+            if (refreshGroundAura(victim, spell, message.effect, message.caster, message.casterLevel,
+                message.auraMs, message.auraValues) && victim.kind == UnitKind.creature)
+            {
+                const blow = Blow.spell();
+                dealRemoteDamage(caster, victim, 0, blow);
+            }
+            return;
+        }
+        if (!admitGroundDamage(victim, spell, message.caster, message.casterLevel, message.auraMs > 0 ? message.auraMs : 1))
+            return;
+        applyDamageImpact(peer, message, impact);
+    }
+
+    /// Roll the admitted damage, apply the defender's effects and send the result back.
+    private void applyDamageImpact(ushort peer, const ref AreaDamage message, ref AreaSpellImpact impact)
+    {
+        import dmangos.world.combat.honor : HonorVictim;
+        import dmangos.world.combat.unit : Blow;
+        import dmangos.world.core.defines : UnitFlags;
+        import dmangos.world.spells.casting : SpellMissInfo;
+        import dmangos.world.spells.damage : PreparedSpellDamage, remoteTargetAuraEffects, rollPreparedSpellDamage,
+            SpellDamageRoll, unblockedAuraEffects;
+        import dmangos.world.spells.procs : ProcEx, ProcHit, spellProcFlags;
+
+        auto caster = impact.caster, victim = impact.victim;
+        const attacker = impact.attacker;
+        const spell = impact.spell;
         auto result = cast(AreaDamage) message; // the request holds no benefits to share with the reply
         result.reply = true;
-        rollRemoteAreaDamage(result, spell, victim);
+        const prepared = PreparedSpellDamage(caster: message.caster, casterLevel: message.casterLevel,
+            effect: message.effect, amount: message.amount, hitBonus: message.hitBonus, critChance: message.critChance,
+            frozenCritBonus: message.frozenCritBonus, critBonusFactor: message.critBonusFactor,
+            critBonusFlat: message.critBonusFlat, resistanceModifier: message.resistanceModifier,
+            alwaysHits: message.alwaysHits, groundTick: message.groundTick,
+            fromCreature: message.creatureCast || message.creatureArea);
+        auto roll = SpellDamageRoll(cast(SpellMissInfo) result.miss, result.damage, result.absorbed, result.resisted,
+            result.critical);
+        rollPreparedSpellDamage(prepared, spell, victim, roll);
+        result.miss = roll.miss;
+        result.damage = roll.damage;
+        result.absorbed = roll.absorbed;
+        result.resisted = roll.resisted;
+        result.critical = roll.critical;
         if (!result.miss)
         {
             const honor = victim.kind == UnitKind.player ? victim.session.honor.describeHonorVictim() : HonorVictim.init;
@@ -1345,8 +1436,7 @@ final class RemoteSpells
                 namedCreatureHit(victim, message, spell);
             }
         }
-        finishAreaDamage(peer, result);
-    }
+        finishAreaDamage(peer, result);    }
 
     /// Whether effect `i` of `spell` is for the other side than its target's: harm at a friend, help at an enemy.
     private static bool wrongSide(const(SpellInfo)* spell, size_t i, bool hostile)
