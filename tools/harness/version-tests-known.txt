@@ -9,7 +9,6 @@ ClientTbc dmangos.world.character.loothandlers
 ClientTbc dmangos.world.character.moveorders
 ClientTbc dmangos.world.character.playercreate
 ClientTbc dmangos.world.character.questhandlers
-ClientTbc dmangos.world.character.reputationhandlers
 ClientTbc dmangos.world.character.stats
 ClientTbc dmangos.world.character.teleport
 ClientTbc dmangos.world.cluster.battlegroup
@@ -26,7 +25,6 @@ ClientTbc dmangos.world.instances.alterac
 ClientTbc dmangos.world.instances.bgqueue
 ClientTbc dmangos.world.instances.warsong
 ClientTbc dmangos.world.objects.gameobjecthandlers
-ClientTbc dmangos.protocol.movementinfo
 ClientTbc dmangos.world.objects
 ClientTbc dmangos.world.objects.rituals
 ClientTbc dmangos.protocol.crypt
@@ -59,15 +57,12 @@ ClientTbc dmangos.world.tests.upstreamtests
 ClientWotlk dmangos.content.naxxramas
 ClientWotlk dmangos.content.onyxia
 ClientWotlk dmangos.world.character.death
-ClientWotlk dmangos.world.character.environment
-ClientWotlk dmangos.world.character.exploration
 ClientWotlk dmangos.world.character.itemhandlers
 ClientWotlk dmangos.world.character.loot
 ClientWotlk dmangos.world.character.loothandlers
 ClientWotlk dmangos.world.character.moveorders
 ClientWotlk dmangos.world.character.playercreate
 ClientWotlk dmangos.world.character.questhandlers
-ClientWotlk dmangos.world.character.reputationhandlers
 ClientWotlk dmangos.world.character.stats
 ClientWotlk dmangos.world.character.talenthandlers
 ClientWotlk dmangos.world.character.teleport
@@ -87,7 +82,6 @@ ClientWotlk dmangos.world.data.clientdata
 ClientWotlk dmangos.world.data.conditions
 ClientWotlk dmangos.world.events.sunsreach
 ClientWotlk dmangos.world.events.wareffort
-ClientWotlk dmangos.world.events.weatherservice
 ClientWotlk dmangos.world.gm.commands
 ClientWotlk dmangos.world.instances.alterac
 ClientWotlk dmangos.world.instances.arathi
@@ -96,7 +90,6 @@ ClientWotlk dmangos.world.instances.warsong
 ClientWotlk dmangos.world.objects.elevators
 ClientWotlk dmangos.world.objects.gameobject
 ClientWotlk dmangos.world.objects.gameobjecthandlers
-ClientWotlk dmangos.protocol.movementinfo
 ClientWotlk dmangos.world.objects
 ClientWotlk dmangos.world.objects.rituals
 ClientWotlk dmangos.world.objects.transports
