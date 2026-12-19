@@ -13,7 +13,7 @@ module dmangos.world.gm.instance;
 import dmangos.world.gm.call;
 import dmangos.world.data.database : WorldDatabase;
 
-import dmangos.world.character : Character;
+import dmangos.world.character : Character, PlayerDirectory;
 
 import std.format : format;
 import dmangos.cluster.protocol : GmRemote;
@@ -61,7 +61,7 @@ Result handleResetAllInstancesCommand(GmCall gm, WorldContext context, RemotePla
 {
     auto target = gm.target;
     gm.say(format!"Trying to reset all instances of player %s..."(target.state.name));
-    resetAllHere(context, target.state.guid);
+    resetAllHere(context.dungeons, target.state.guid);
     // In a cluster each dungeon's host resets its own copies.
     if (context.cluster.gmRemote !is null)
     {
@@ -82,7 +82,7 @@ Result handleResetInstanceCommand(GmCall gm, WorldContext context, uint instance
         return Result.syntax;
     auto target = gm.target;
     if (!gm.instanceElsewhere(context, instanceId, GmRemoteOp.instanceReset, target.state.guid))
-        resetInstanceHere(context, instanceId, target.state.guid, target.state.name,
+        resetInstanceHere(context.dungeons, instanceId, target.state.guid, target.state.name,
             gm.allows("staff.admin"), gm.sink);
     gm.log(format!"used reset instance command on %s, instance %u,"(target.state.name, instanceId));
     return Result.done;
@@ -94,7 +94,7 @@ Result handleShutdownInstanceCommand(GmCall gm, WorldContext context, uint insta
     if (instanceId == 0)
         return Result.syntax;
     if (!gm.instanceElsewhere(context, instanceId, GmRemoteOp.instanceShutdown))
-        shutdownInstanceHere(context, instanceId, gm.sink);
+        shutdownInstanceHere(context.dungeons, context, instanceId, gm.sink);
     gm.log(format!"used shutdown instance command on instance %u,"(instanceId));
     return Result.done;
 }
@@ -120,7 +120,7 @@ Result handleGetInstanceInfoCommand(GmCall gm, WorldContext context, uint instan
         gm.fail(format!"Instance with id %u not found."(instanceId));
         return Result.done;
     }
-    describeInstance(context, instanceId, gm.sink);
+    describeInstance(context, context.dungeons, instanceId, gm.sink);
     return Result.done;
 }
 
@@ -221,25 +221,25 @@ string mapName(WorldEnvironment env, uint mapId)
 }
 
 /// `.instance info`'s lines about copy `id` (known here).
-void describeInstance(WorldContext context, uint id, GmSink sink)
+void describeInstance(WorldEnvironment env, Dungeons dungeons, uint id, GmSink sink)
 {
     import core.time : seconds;
     import dmangos.world.gm.commands : ChatColor, colored, dateTimeString;
 
-    const state = context.instanceState(id);
+    const state = id in dungeons.instances;
     if (state is null)
         return sink.red(format!"Instance with id %u not found."(id));
     void field(string label, string value, ChatColor color = ChatColor.cyan)
     {
         sink.system(label ~ ": " ~ colored(color, value));
     }
-    field("Instance ID", format!"%s (%s)"(id, mapName(context, state.mapId)));
+    field("Instance ID", format!"%s (%s)"(id, mapName(env, state.mapId)));
     field("Persistent", state.resetAt ? "Yes" : "No");
-    field("Type", mapTypeString(context, state.mapId));
+    field("Type", mapTypeString(env, state.mapId));
     field("Created", dateTimeString(state.createdAt));
     field("Expires", dateTimeString(state.resetAt));
 
-    auto copy = context.dungeons.instanceMap(id);
+    auto copy = dungeons.instanceMap(id);
     if (copy is null)
         field("Status", "Shut down", ChatColor.softRed);
     else if (copy.population)
@@ -252,34 +252,34 @@ void describeInstance(WorldContext context, uint id, GmSink sink)
         field("Status", "Idle", ChatColor.softRed);
         if (state.emptySince != state.emptySince.init)
         {
-            const left = state.emptySince + context.config.instanceUnloadDelay.seconds - context.clock();
+            const left = state.emptySince + env.settings.instanceUnloadDelay.seconds - env.now();
             field("Shutdown in", format!"%s minutes"(left.total!"minutes"));
         }
     }
 }
 
 /// `.instance shutdown`'s work on copy `id`: everyone inside goes back out, and the copy unloads.
-void shutdownInstanceHere(WorldContext context, uint id, GmSink sink)
+void shutdownInstanceHere(Dungeons dungeons, PlayerDirectory players, uint id, GmSink sink)
 {
-    if (context.instanceState(id) is null)
+    if ((id in dungeons.instances) is null)
         return sink.red(format!"There's no instance with id %u."(id));
-    if (context.dungeons.instanceMap(id) is null)
+    if (dungeons.instanceMap(id) is null)
         return sink.red(format!"Instance with id %u already shut down."(id));
     sink.system(format!"Attempting to shutdown instance with id %u..."(id));
-    foreach (inside; context.onlinePlayers)
+    foreach (inside; players.onlinePlayers)
         if (inside.instanceId == id && inside.state !is null)
             inside.exitInstance();
-    context.dungeons.shutdownInstance(id);
+    dungeons.shutdownInstance(id);
     sink.system("...done");
 }
 
 /// `.instance reset`'s work on copy `id` for player `who` (`canRevoke`: the issuer has `staff.admin`).
-void resetInstanceHere(WorldContext context, uint id, ulong who, string name, bool canRevoke, GmSink sink)
+void resetInstanceHere(Dungeons dungeons, uint id, ulong who, string name, bool canRevoke, GmSink sink)
 {
-    const state = context.instanceState(id);
+    const state = id in dungeons.instances;
     if (state is null)
         return sink.red(format!"There's no instance with id %u."(id));
-    const binds = context.dungeons.bindsOf(who);
+    const binds = dungeons.bindsOf(who);
     const key = Dungeons.bindKey(state.mapId, state.difficulty);
     const bound = key in binds;
     if (state.resetAt) // persistent
@@ -289,13 +289,13 @@ void resetInstanceHere(WorldContext context, uint id, ulong who, string name, bo
                 (id));
         if (bound !is null && *bound == id)
         {
-            context.dungeons.revokeBind(who, key);
+            dungeons.revokeBind(who, key);
             return sink.system(format!"Instance with id %u (%s) is persistent and will only be revoked from player."
                 (id, "normal"));
         }
         return sink.red(format!"Player is not assigned to persistent instance with id %u."(id));
     }
-    auto copy = context.dungeons.instanceMap(id);
+    auto copy = dungeons.instanceMap(id);
     if (copy !is null && copy.population)
         return sink.red(format!"Failed to reset non-persistent instance with id %u, due to player still inside."(id));
     if (bound is null || *bound != id)
@@ -304,17 +304,17 @@ void resetInstanceHere(WorldContext context, uint id, ulong who, string name, bo
 }
 
 /// `.instance resetall`'s work here: the player's copies this node hosts that are not persistent and empty.
-void resetAllHere(WorldContext context, ulong who)
+void resetAllHere(Dungeons dungeons, ulong who)
 {
-    foreach (mapId, id; context.dungeons.bindsOf(who).dup)
+    foreach (mapId, id; dungeons.bindsOf(who).dup)
     {
-        const state = context.instanceState(id);
+        const state = id in dungeons.instances;
         if (state is null || state.resetAt)
             continue;
-        auto copy = context.dungeons.instanceMap(id);
+        auto copy = dungeons.instanceMap(id);
         if (copy !is null && copy.population)
             continue;
-        context.dungeons.resetInstance(id);
+        dungeons.resetInstance(id);
     }
 }
 

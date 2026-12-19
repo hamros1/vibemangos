@@ -669,6 +669,7 @@ version (unittest)
 private final class GatewayCluster
 {
     import dmangos.world.cluster.bridge : ClusterBridge;
+    import dmangos.world.core.context : clusterBridgeServices;
     import dmangos.world.core.config : WorldConfig;
     import dmangos.world.cluster.fencing : FencedDatabase;
     import dmangos.world.tests.testclient : MemoryWorldDatabase, WorldContext, newCreationContext, newDatabase;
@@ -701,7 +702,7 @@ private final class GatewayCluster
         world.cluster.ownsCell = (uint map, ulong cell) => bound.regions.ownsCell(map, cell);
         world.database = new FencedDatabase(db, () => bound.regions.leaseHolds(cluster.now));
         bound.onOwnership = &world.recovery.regionsChanged;
-        auto bridge = new ClusterBridge(bound, world, 5000);
+        auto bridge = new ClusterBridge(bound, clusterBridgeServices(world), 5000);
         bound.sessions = world.sessions;
         bound.players = bridge;
         bound.replication = bridge;
@@ -874,6 +875,7 @@ version (linux) unittest
 {
     import dmangos.cluster.config : ClusterVoter;
     import dmangos.world.cluster.bridge : ClusterBridge;
+    import dmangos.world.core.context : clusterBridgeServices;
     import dmangos.world.core.config : WorldConfig;
     import dmangos.world.cluster.fencing : FencedDatabase;
     import dmangos.grid : cellKey, cellKeyAt;
@@ -927,7 +929,7 @@ version (linux) unittest
         world.cluster.ownsCell = (uint map, ulong cell) => node.regions.ownsCell(map, cell);
         world.database = new FencedDatabase(db, () => node.regions.leaseHolds(cluster.now));
         node.onOwnership = &world.recovery.regionsChanged;
-        auto bridge = new ClusterBridge(node, world, 5000);
+        auto bridge = new ClusterBridge(node, clusterBridgeServices(world), 5000);
         node.onTermChanged = &bridge.fenceGatewaySimulations;
         node.sessions = world.sessions;
         node.players = bridge;
@@ -1019,6 +1021,7 @@ unittest
 {
     import std.algorithm.searching : canFind, count;
     import dmangos.world.cluster.bridge : ClusterBridge;
+    import dmangos.world.core.context : clusterBridgeServices;
     import dmangos.world.core.config : WorldConfig;
     import dmangos.world.cluster.fencing : FencedDatabase;
     import dmangos.grid : cellKeyAt;
@@ -1053,7 +1056,7 @@ unittest
             world.cluster.ownsCell = (uint map, ulong cell) => node.regions.ownsCell(map, cell);
             world.database = new FencedDatabase(db, () => node.regions.leaseHolds(cluster.now));
             node.onOwnership = &world.recovery.regionsChanged;
-            auto bridge = new ClusterBridge(node, world, 5000);
+            auto bridge = new ClusterBridge(node, clusterBridgeServices(world), 5000);
             node.sessions = world.sessions;
             node.players = bridge;
             node.replication = bridge;
@@ -1684,6 +1687,7 @@ unittest
 unittest
 {
     import dmangos.world.cluster.bridge : ClusterBridge;
+    import dmangos.world.core.context : clusterBridgeServices;
     import dmangos.world.cluster.fencing : FencedDatabase;
     import dmangos.world.creatures.creature : TempSpawnType;
     import dmangos.world.objects.movement : Position;
@@ -1701,7 +1705,7 @@ unittest
         auto world = newCreationContext(db);
         world.clock = () => cluster.now;
         world.nodeId = bound.id;
-        auto bridge = new ClusterBridge(bound, world, 5000);
+        auto bridge = new ClusterBridge(bound, clusterBridgeServices(world), 5000);
         bound.replication = bridge;
         world.replicator = bridge;
         worlds[bound.id] = world;
