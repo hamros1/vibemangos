@@ -9,10 +9,35 @@ import dmangos.mysql : Column;
 import dmangos.world.character.player : tutorialFields;
 import dmangos.world.character.inventory : ItemRecord;
 import dmangos.world.data.database : AuraRecord, CooldownRecord, CorpseRecord, HonorPointRecord, MailRecord, PetRecord,
-    SocialRow;
+    SocialRow, TicketRecord;
 import dmangos.clientversion : isTbc;
 
 package(dmangos.world):
+
+/// A player's request for help.
+struct TicketRow
+{
+    uint id;
+    @Column("author_guid") uint player;
+    @Column("author_name") string name;
+    uint level;
+    @Column("mapid") uint map;
+    float x = 0, y = 0, z = 0;
+    string text;
+    long created;
+    uint state;
+
+    TicketRecord toRecord() const
+    {
+        return TicketRecord(id, player, name, level, map, x, y, z, text, created, state != 0);
+    }
+}
+
+/// The database connection's latest auto-increment id.
+struct InsertIdRow
+{
+    uint id;
+}
 
 /// A `character_spell` row.
 struct SpellRow

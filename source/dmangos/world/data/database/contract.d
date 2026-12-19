@@ -40,7 +40,7 @@ import dmangos.world.social.auctionhouse : AuctionRecord;
 
 /// The tests, each run on a database of its own.
 private alias contracts = AliasSeq!(characterRoundTrip, characterExtras, inventory, mail, auctions, guildBank,
-    instanceBinds, clusterFences);
+    instanceBinds, tickets, clusterFences);
 
 unittest
 {
@@ -551,6 +551,27 @@ private void instanceBinds(WorldDatabase db, string name)
     db.deleteInstance(5001);
     all = db.loadInstances();
     assert(all.instances.length == 1 && all.binds.length == 0 && all.respawns.length == 0, where);
+}
+
+private void tickets(WorldDatabase db, string name)
+{
+    const where = name ~ ", help requests";
+    TicketRecord first = {player: 9801, name: "Contractd", level: 23, map: 1, x: -2.25f, y: 15.5f, z: 42,
+        text: "First request", created: 1100};
+    TicketRecord second = {player: 9802, name: "Contracte", level: 37, map: 0, x: 25.75f, y: -3.5f, z: 18,
+        text: "Second request", created: 1200};
+    first.id = db.addTicket(first);
+    second.id = db.addTicket(second);
+    assert(first.id != 0 && second.id > first.id, where);
+    assert(db.tickets(all: false) == [first, second], where);
+
+    db.closeTicket(first.id);
+    first.closed = true;
+    assert(db.tickets(all: false) == [second] && db.tickets(all: true) == [first, second], where);
+    db.updateTicketText(second.id, "Changed request", 1300);
+    second.text = "Changed request";
+    db.deleteTicket(first.id);
+    assert(db.tickets(all: true) == [second], where);
 }
 
 private void clusterFences(WorldDatabase db, string name)
