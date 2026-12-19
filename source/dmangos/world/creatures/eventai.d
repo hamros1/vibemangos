@@ -1296,11 +1296,15 @@ unittest
     spawned.actions[0] = EventAiAction(ActionType.setStandState, [1, 0, 0]);
     EventAiEvent timer = {id: 2, type: EventType.timerOutOfCombat, chance: 100, params: [1000, 1000, 0, 0, 0, 0]};
     timer.actions[0] = EventAiAction(ActionType.setStandState, [2, 0, 0]);
+    // Keep using legacy EventAI so the test exercises its half-second update cycle.
+    EventAiEvent death = {id: 3, type: EventType.death, chance: 100, flags: eventRandomAction};
+    death.actions[0] = EventAiAction(ActionType.emote, [66, 0, 0]);
     foreach (owner; [source, destination])
-        owner.worldData.eventAi.byCreature[creatureInnkeeper] = [spawned, timer];
+        owner.worldData.eventAi.byCreature[creatureInnkeeper] = [spawned, timer, death];
     auto from = source.map(0), to = destination.map(0);
     const at = Position(-8930, -120, 83.53f);
     auto creature = source.summonCreature(from, creatureInnkeeper, at, TempSpawnType.manual, 0, 0);
+    assert(!creature.ai.scripted);
     creature.tick(from, 550);
     assert(creature.values.getByte!UNIT_FIELD_BYTES_1(0) == 1);
     creature.values.setByte!UNIT_FIELD_BYTES_1(0, 0);
