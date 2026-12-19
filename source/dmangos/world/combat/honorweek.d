@@ -192,6 +192,7 @@ import dmangos.world.core.context : WorldContext;
 // A week reckoned: rank points by standing, last week's places, old rows folded, run once.
 unittest
 {
+    import dmangos.clientversion : byVersion;
     import dmangos.world.data.database : CharacterRecord, HonorPointRecord, HonorRecord;
     import dmangos.world.tests.testclient : newCreationContext, newDatabase;
 
@@ -218,8 +219,16 @@ unittest
 
     assert(runHonorMaintenance(context));
     const a = db.honorRows[101].columns, b = db.honorRows[102].columns, c = db.honorRows[103].columns;
-    assert(a.storedRating > b.storedRating && b.storedRating >= 0 && c.storedRating > 0, "rank points earned");
-    assert(a.standing == 1 && b.standing == 2 && c.standing == 0, "last week's places");
+    if (byVersion!(true, false, false))
+    {
+        assert(a.storedRating > b.storedRating && b.storedRating >= 0 && c.storedRating > 0, "rank points earned");
+        assert(a.standing == 1 && b.standing == 2 && c.standing == 0, "last week's places");
+    }
+    else
+    {
+        assert(a.storedRating == 0 && b.storedRating == 0 && c.storedRating == 0, "no weekly rating in expansions");
+        assert(a.standing == 0 && b.standing == 0 && c.standing == 0, "no weekly places in expansions");
+    }
     assert(db.honorRows[103].points.length == 0 && c.storedHonorableKills == 2, "the older week folded");
     assert(db.honorRows[101].points.length == 3, "last week's rows kept, for its fields");
     assert(db.nextHonorMaintenance() == honorDayPlus(thisWeek, 7));

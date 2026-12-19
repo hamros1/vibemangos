@@ -18,14 +18,12 @@ ClientTbc dmangos.world.character.teleport
 ClientTbc dmangos.world.cluster.battlegroup
 ClientTbc dmangos.world.combat.combathandlers
 ClientTbc dmangos.world.combat.duelhandlers
-ClientTbc dmangos.world.combat.honorweek
 ClientTbc dmangos.world.combat
 ClientTbc dmangos.world.tests.creaturecastingtests
 ClientTbc dmangos.world.creatures.npchandlers
 ClientTbc dmangos.world.creatures.petai
 ClientTbc dmangos.world.events.sunsreach
 ClientTbc dmangos.world.events.wareffort
-ClientTbc dmangos.world.events.weather
 ClientTbc dmangos.world.gm.commands
 ClientTbc dmangos.world.instances.alterac
 ClientTbc dmangos.world.instances.bgqueue
@@ -34,7 +32,6 @@ ClientTbc dmangos.world.objects.gameobjecthandlers
 ClientTbc dmangos.protocol.movementinfo
 ClientTbc dmangos.world.objects
 ClientTbc dmangos.world.objects.rituals
-ClientTbc dmangos.world.objects.spline
 ClientTbc dmangos.protocol.crypt
 ClientTbc dmangos.world.session.inworld
 ClientTbc dmangos.world.session.queries
@@ -85,7 +82,6 @@ ClientWotlk dmangos.world.character.teleport
 ClientWotlk dmangos.world.cluster.battlegroup
 ClientWotlk dmangos.world.combat.combathandlers
 ClientWotlk dmangos.world.combat.duelhandlers
-ClientWotlk dmangos.world.combat.honorweek
 ClientWotlk dmangos.world.combat
 ClientWotlk dmangos.world.creatures.ai
 ClientWotlk dmangos.world.tests.creaturecastingtests
@@ -99,7 +95,6 @@ ClientWotlk dmangos.world.data.clientdata
 ClientWotlk dmangos.world.data.conditions
 ClientWotlk dmangos.world.events.sunsreach
 ClientWotlk dmangos.world.events.wareffort
-ClientWotlk dmangos.world.events.weather
 ClientWotlk dmangos.world.events.weatherservice
 ClientWotlk dmangos.world.gm.commands
 ClientWotlk dmangos.world.instances.alterac
@@ -113,7 +108,6 @@ ClientWotlk dmangos.world.objects.gameobjecthandlers
 ClientWotlk dmangos.protocol.movementinfo
 ClientWotlk dmangos.world.objects
 ClientWotlk dmangos.world.objects.rituals
-ClientWotlk dmangos.world.objects.spline
 ClientWotlk dmangos.world.objects.transports
 ClientWotlk dmangos.world.session.charscreen
 ClientWotlk dmangos.protocol.crypt

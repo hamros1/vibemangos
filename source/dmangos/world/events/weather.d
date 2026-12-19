@@ -159,6 +159,10 @@ Packet fineWeatherPacket()
 
 unittest
 {
+    import dmangos.bytes : ByteReader;
+    import dmangos.clientversion : byVersion;
+    import dmangos.protocol.opcodes : Opcode;
+
     auto random = Random(7);
     Weather w;
     w.chances[0] = SeasonChances(100, 0, 0); // spring: rain whenever it changes from fine
@@ -173,11 +177,17 @@ unittest
     import std.conv : text;
 
     assert(heavy.sound == 8538, text(heavy.sound));
-    assert(heavy.packet.body_.length == 13, text(heavy.packet.body_.length));
+    const packet = heavy.packet();
+    assert(packet.opcode == Opcode.SMSG_WEATHER);
+    auto body = ByteReader(packet.body_);
+    assert(body.read!uint == byVersion!(2u, 8u, 8u) && body.read!float == 0.8f);
+    if (byVersion!(true, false, false))
+        assert(body.read!uint == 8538);
+    assert(body.read!ubyte == 0 && body.empty, "a smooth change");
     Weather calm;
     calm.permanent = true;
     assert(!calm.regenerate(random, 0));
-    assert(fineWeatherPacket().body_.length == 13);
+    assert(fineWeatherPacket().body_ == new ubyte[byVersion!(13, 9, 9)]);
     assert(seasonOf(0) < 4);
 }
 
@@ -186,6 +196,7 @@ unittest
 {
     import core.time : MonoTime, msecs;
     import std.algorithm.searching : canFind;
+    import dmangos.clientversion : byVersion;
     import dmangos.world.objects.movement : Position;
     import dmangos.protocol.opcodes : Opcode;
     import dmangos.world.tests.testclient;
@@ -201,7 +212,7 @@ unittest
     foreach (ref season; rainy)
         season = SeasonChances(100, 0, 0);
     context.worldData.weatherChances[zone] = rainy;
-    assert(context.weather.packetFor(zone).body_.length == 13);
+    assert(context.weather.packetFor(zone).body_.length == byVersion!(13, 9, 9));
     auto weather = context.services.local!WeatherHost().weatherOf(zone);
     assert(weather !is null);
     assert(context.weather.packetFor(zone + 1000) == fineWeatherPacket(), "no row: fine");
