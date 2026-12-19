@@ -35,19 +35,21 @@ unittest
 
     CreatureTemplate template_;
     template_.entry = 513;
+    template_.unitClass = 1;
     const spawn = CreatureSpawn(90_063, template_.entry, 0, 0, 0, 0, 0);
     auto data = new EventAiData;
     EventAiEvent timer = {id: 51_305, type: EventType.timerGeneric, chance: 100, params: [900, 900, 0, 0, 0, 0]};
     timer.actions[0] = EventAiAction(ActionType.emote, [66, 0, 0]);
     data.byCreature[template_.entry] = [timer];
     auto client = testClientData();
-    auto before = new Creature(spawn, &template_, 384, 15, CreatureParts.init, client);
+    const CreatureParts parts;
+    auto before = new Creature(spawn, &template_, 384, 15, parts, client);
     before.ai.setScript(data.eventsOf(template_.entry, spawn.guid), data);
     before.ai.changeEventPhase(2, false);
 
     ByteWriter saved;
     before.ai.saveEventAi(saved);
-    auto after = new Creature(spawn, &template_, 384, 15, CreatureParts.init, client);
+    auto after = new Creature(spawn, &template_, 384, 15, parts, client);
     auto scripts = ScriptRuntime.of!(dmangos.content.ruledriven)();
     after.ai.setBehaviour(scripts, "rule_driven");
     after.ai.eventRules = (new EventAiRules(data, null)).forCreature(template_.entry, spawn.guid);
