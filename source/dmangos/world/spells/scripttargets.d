@@ -12,6 +12,7 @@ import dmangos.world.core.map : Map, MapObject;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.spells.casting : radius, range, SpellTargets, TargetFlags;
 import dmangos.world.spells.damage : namedCreatureShape;
+import dmangos.world.spells.spellchain : followSpellChain, SpellJump;
 import dmangos.world.spells.ids : ImplicitTarget, SpellEffect;
 import dmangos.world.spells : SpellInfo;
 import dmangos.world.combat.unit : UnitRef;
@@ -437,13 +438,10 @@ package(dmangos.world) ulong[] chainFrom(Map map, ulong first, uint count, bool 
     auto start = map.unit(first);
     if (!start)
         return null;
-    ulong[] chain = [first];
-    bool[ulong] taken = [first: true];
-    auto at = start.position;
-    foreach (_; 0 .. count)
+
+    SpellJump pick(Position at, const(bool[ulong]) taken)
     {
-        ulong next;
-        Position nextAt;
+        SpellJump next;
         float nearest = spellJumpRadius ^^ 2;
         uint mostMissing;
         void consider(UnitRef u)
@@ -464,20 +462,15 @@ package(dmangos.world) ulong[] chainFrom(Map map, ulong first, uint count, bool 
                 return;
             else
                 nearest = d;
-            next = u.combatGuid;
-            nextAt = p;
+            next = SpellJump(u.combatGuid, p);
         }
         foreach (unit; map.playersNear(at, spellJumpRadius))
             consider(unit);
         foreach (creature; map.creaturesNear(at, spellJumpRadius))
             consider(map.unitOf(creature));
-        if (!next)
-            break;
-        chain ~= next;
-        taken[next] = true;
-        at = nextAt;
+        return next;
     }
-    return chain;
+    return followSpellChain!(jump => jump.target)(SpellJump(first, start.position), count, &pick);
 }
 
 /**

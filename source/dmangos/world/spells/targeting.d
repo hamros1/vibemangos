@@ -21,16 +21,11 @@ import dmangos.world.spells : SpellInfo;
 import dmangos.world.spells.casting;
 import dmangos.world.combat.relations : canAttack, isEnemy, isFriend;
 import dmangos.world.spells.spellhandlers : Spells;
+import dmangos.world.spells.spellchain : followSpellChain;
 import dmangos.world.spells.wotlkmarks : tiredMark;
 import dmangos.world.spells.tbcclassrules : deathPactMinion, isDeathPact;
 
-/// One jump of a chained spell: its target, where it stands, and the node it is on (0: this one).
-struct SpellJump
-{
-    ulong target;
-    Position position;
-    ushort peer;
-}
+public import dmangos.world.spells.spellchain : SpellJump;
 
 /// 3.3.5a's Wandering Plague: "Ignores any target under the effect of a spell that is cancelled by taking damage."
 private enum uint wanderingPlague = isWotlk ? 50_526 : uint.max;
@@ -424,18 +419,16 @@ final class SpellTargeting
         const initial = me.map.unit(first);
         if (!initial)
             return null;
-        SpellJump[] chain = [SpellJump(first, initial.position)];
+        const start = SpellJump(first, initial.position);
         // A Grounding Totem takes the whole spell: "will redirect one harmful spell cast on a nearby party member to
         // itself" (8177's tooltip)
         enum uint groundingTotem = 5925;
         if (auto totem = me.map.creatureAt(first))
             if (totem.template_.entry == groundingTotem)
-                return chain;
-        bool[ulong] taken = [first: true];
+                return [start];
         const caster = melee.relatingNow();
-        foreach (_; 0 .. count)
+        SpellJump pick(Position at, const(bool[ulong]) taken)
         {
-            const at = chain[$ - 1].position;
             SpellJump next;
             uint largestDeficit;
             void consider(SpellJump candidate, uint deficit)
@@ -474,12 +467,9 @@ final class SpellTargeting
                     if (!canAttack(caster, other.replica.unitRelations(env.clientData), env.clientData, sameGroup: true))
                         consider(SpellJump(guid, other.position, other.node), other.replica.missingHealth);
                 }
-            if (!next.target)
-                break;
-            chain ~= next;
-            taken[next.target] = true;
+            return next;
         }
-        return chain;
+        return followSpellChain!(jump => jump)(start, count, &pick);
     }
 
     /// The targets effect `i` of `spell` jumps to, its first one too: its `EffectChainTarget` with the player's
@@ -504,11 +494,8 @@ final class SpellTargeting
         const initial = me.map.unit(first);
         if (!initial)
             return null;
-        SpellJump[] chain = [SpellJump(first, initial.position)];
-        bool[ulong] taken = [first: true];
-        foreach (_; 0 .. count)
+        SpellJump pick(Position at, const(bool[ulong]) taken)
         {
-            const at = chain[$ - 1].position;
             SpellJump next;
             float best = spellJumpRadius ^^ 2;
             void consider(ulong guid, Position p, ushort peer = 0)
@@ -533,11 +520,8 @@ final class SpellTargeting
                         if (remoteEnemy(other))
                             consider(other.combatGuid, other.position, other.node);
             }
-            if (!next.target)
-                break;
-            chain ~= next;
-            taken[next.target] = true;
+            return next;
         }
-        return chain;
+        return followSpellChain!(jump => jump)(SpellJump(first, initial.position), count, &pick);
     }
 }
