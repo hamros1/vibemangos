@@ -27,7 +27,7 @@ MEMBER_NAMES = ("Ringkeeper", "Ringwatcher", "Ringhelper", "Ringguard", "Ringwar
 
 
 def start_cluster(fixture, new_party, *, world=None, leader_appearance=(1, 1), extra_member=False, cluster=None,
-                  raid=False, members=None):
+                  raid=False, members=None, gateway=True):
     """`members`: how many characters (two by default, three with `extra_member`, at most six)."""
     login = fixture.fresh_schema("login", "login")
     characters = fixture.fresh_schema("chars", "characters")
@@ -93,11 +93,12 @@ def start_cluster(fixture, new_party, *, world=None, leader_appearance=(1, 1), e
         tag = f"node{node}"
         config = dict(base, port=ports[node-1], write_log=f"{tag}.writes")
         config["cluster"] = dict(name="dungeon-recovery", node_id=node, listen_address="127.0.0.1",
-                                 listen_port=ports[node+3], voters=roster, gateway=node == 4, **(cluster or {}))
+                                 listen_port=ports[node+3], voters=roster, gateway=gateway and node == 4,
+                                 **(cluster or {}))
         if node != 4:
             config["cluster"]["vote_file"] = f"{tag}.vote"
         nodes[tag] = fixture.start_world(tag, config)
-    wait_for("gateway and its initial lease", lambda: "lease holds" in fixture.log("node4"), 60)
+    wait_for("the fourth node and its initial lease", lambda: "lease holds" in fixture.log("node4"), 60)
 
     return characters, names, leader, client, nodes, trigger_position
 

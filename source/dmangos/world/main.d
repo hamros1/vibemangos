@@ -440,6 +440,7 @@ private final class RealmRun
     void loseWorldLease()
     {
         writer.leaseLapsed(writer.now);
+        bridge.fenceDirectDepartures();
         // The writer may have dropped the held writes as the lease ran out, before this tick: the silence is the
         // one seen while the lease held.
         const silent = silentWhileLeased > writer.databaseSilentFor ? silentWhileLeased : writer.databaseSilentFor;

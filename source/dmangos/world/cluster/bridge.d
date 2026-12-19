@@ -97,6 +97,18 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
     }
 
     private Departure[uint] departures; // by account
+
+    /// A direct client's departure and its logout-complete packet wait for the same saves.
+    private struct DirectDeparture
+    {
+        ushort home;
+        ulong mark;
+        bool toCharacterScreen;
+        ushort logoutOpcode; // the empty completion packet sent after the session leaves
+        bool fenced;
+    }
+
+    private DirectDeparture[uint] directDepartures;
     private uint nextStockRequest = 1;
     private MonoTime nextPresence;
 
@@ -146,6 +158,7 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
         const now = clock();
         gatewayTick(now);
         retryDepartures();
+        retryDirectDepartures();
         sendWritesDone();
         releaseHeldArrivals();
         if (stockWaiting.length || stockAbandoned.length)
@@ -204,6 +217,14 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
         if (departures.length)
             info!"cluster: %s held departure(s) of the fenced-out incarnation dropped"(departures.length);
         departures = null;
+        directDepartures = null;
+    }
+
+    /// The writer can drop saves when its lease lapses. End these clients if their links survive.
+    void fenceDirectDepartures()
+    {
+        foreach (ref departure; directDepartures)
+            departure.fenced = true;
     }
 
     /// A player message held with an arrival (`holdArrival`).
@@ -585,6 +606,9 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
                 orphans ~= session;
         foreach (session; orphans)
             session.clientGone();
+        foreach (account; directDepartures.keys)
+            if (directDepartures[account].home == peer)
+                directDepartures.remove(account);
         // Players it simulated: their clients are told to go; the accounts are free once its lease is surely over.
         foreach (session; sessions.allSessions)
             if (session.worldState == WorldState.elsewhere && session.owner == peer)
@@ -1287,6 +1311,15 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
 
     void toHome(ushort home, uint account, ushort opcode, const(ubyte)[] body_)
     {
+        if (opcode == Opcode.SMSG_LOGOUT_COMPLETE)
+            if (auto departure = account in directDepartures)
+                if (departure.home == home && departure.toCharacterScreen)
+                {
+                    departure.logoutOpcode = opcode;
+                    if (reportDirectDeparture(account, *departure))
+                        directDepartures.remove(account);
+                    return;
+                }
         const message = PlayerMessage(PlayerMessageKind.toHome, account, opcode, cast(ubyte[]) body_);
         if (auto session = remote.get(account, null))
             if (session.gatewayHome.node)
@@ -1408,7 +1441,6 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
 
     void left(ushort home, uint account, bool toCharacterScreen)
     {
-        const message = PlayerMessage(PlayerMessageKind.left, account, toCharacterScreen ? 1 : 0, null);
         if (auto session = remote.get(account, null))
             if (session.gatewayHome.node)
             {
@@ -1423,7 +1455,35 @@ final class ClusterBridge : Replicator, ReplicationHandler, PlayerRelay, PlayerH
                 }
                 return;
             }
-        node.sendTo(home, message);
+        DirectDeparture departure;
+        departure.home = home;
+        departure.mark = node.writeMark is null ? 0 : node.writeMark();
+        departure.toCharacterScreen = toCharacterScreen;
+        departure.fenced = !writable;
+        if (!reportDirectDeparture(account, departure))
+            directDepartures[account] = departure;
+    }
+
+    private bool reportDirectDeparture(uint account, const ref DirectDeparture departure)
+    {
+        if (!writable || (departure.toCharacterScreen && !departure.logoutOpcode))
+            return false;
+        if (node.writtenThrough !is null && !node.writtenThrough(departure.mark))
+            return false;
+        const screen = departure.toCharacterScreen && !departure.fenced;
+        if (!node.trySend(departure.home, PlayerMessage(PlayerMessageKind.left, account, screen ? 1 : 0, null)))
+            return false;
+        if (screen)
+            node.sendTo(departure.home, PlayerMessage(PlayerMessageKind.toHome, account, departure.logoutOpcode,
+                null));
+        return true;
+    }
+
+    private void retryDirectDepartures()
+    {
+        foreach (account; directDepartures.keys)
+            if (reportDirectDeparture(account, directDepartures[account]))
+                directDepartures.remove(account);
     }
 
     /// Reports a gateway player's stopped simulation to the coordinator, then the gateway; false if it cannot yet.
