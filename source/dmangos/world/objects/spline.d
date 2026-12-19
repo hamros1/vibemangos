@@ -302,56 +302,60 @@ unittest
 
 unittest
 {
-    import dmangos.protocol.update : writeSplineCreate;
-    import dmangos.protocol.movement : monsterMove, monsterStop;
     import dmangos.bytes : ByteReader;
+    import dmangos.clientversion : byVersion;
+    import dmangos.protocol.movement : monsterMove, monsterStop;
+
+    void readMover(ref ByteReader r, ulong guid)
+    {
+        assert(r.readPackedGuid() == guid);
+        if (byVersion!(false, false, true))
+            assert(r.read!ubyte == 0, "the move did not originate from a vehicle departure");
+    }
 
     const path = [Vector3(0, 0, 0), Vector3(10, 0, 0), Vector3(10, 0.2f, 0), Vector3(20, 0, 0)];
     auto spline = MoveSpline(path, SplineFlags.none, 10, 3);
     auto r = ByteReader(monsterMove(0xF130_0000_0000_0001, spline).body_);
-    assert(r.readPackedGuid() == 0xF130_0000_0000_0001);
+    readMover(r, 0xF130_0000_0000_0001);
     assert(r.read!float == 0 && r.read!float == 0 && r.read!float == 0 && r.read!uint == 3);
-    assert(r.read!ubyte == MonsterMoveType.normal && r.read!uint == SplineFlags.runMode);
+    enum runMode = byVersion!(0x100u, 0x100u, 0u);
+    assert(r.read!ubyte == MonsterMoveType.normal && r.read!uint == runMode);
     assert(r.read!uint == spline.duration);
     assert(r.read!uint == 3, "the destination and two offsets; none is tiny");
     assert(r.read!float == 20 && r.read!float == 0 && r.read!float == 0);
-    assert(r.read!uint == packXYZ(10, 0, 0) && r.read!uint == packXYZ(10, -0.2f, 0) && r.empty);
+    enum offsetX = byVersion!(10.0f, 0.0f, 0.0f);
+    assert(r.read!uint == packXYZ(offsetX, 0, 0) && r.read!uint == packXYZ(offsetX, -0.2f, 0) && r.empty);
 
-    // Points within 0.7 yards of the destination are left out.
+    // Classic omits a point close to the destination. The expansions keep it, relative to the midpoint.
     const close = [Vector3(0, 0, 0), Vector3(19.5f, 0, 0), Vector3(20, 0, 0)];
     auto near = MoveSpline(close, SplineFlags.finalAngle, 10, 4, 2);
     r = ByteReader(monsterMove(1, near).body_);
-    r.readPackedGuid();
+    readMover(r, 1);
     r.readBytes(16);
     assert(r.read!ubyte == MonsterMoveType.facingAngle && r.read!float == 2);
-    assert(r.read!uint == SplineFlags.runMode, "the final facing is not among the flags");
+    assert(r.read!uint == runMode, "the final facing is not among the flags");
     r.read!uint;
-    assert(r.read!uint == 1 && r.readBytes(12).length == 12 && r.empty);
+    assert(r.read!uint == byVersion!(1u, 2u, 2u));
+    assert(r.read!float == 20 && r.read!float == 0 && r.read!float == 0);
+    if (byVersion!(false, true, true))
+        assert(r.read!uint == packXYZ(-9.5f, 0, 0));
+    assert(r.empty);
 
     auto flight = MoveSpline(path, SplineFlags.flying, 10, 5);
     r = ByteReader(monsterMove(1, flight).body_);
-    r.readPackedGuid();
+    readMover(r, 1);
     r.readBytes(16);
     assert(r.read!ubyte == MonsterMoveType.normal);
-    assert(r.read!uint == (SplineFlags.flying | SplineFlags.runMode));
+    assert(r.read!uint == byVersion!(0x300u, 0x300u, 0x2000u));
     assert(r.read!uint == flight.duration && r.read!uint == path.length - 1);
     foreach (point; path[1 .. $])
         assert(Vector3(r.read!float, r.read!float, r.read!float) == point);
     assert(r.empty);
 
     r = ByteReader(monsterStop(1, Position(1, 2, 3, 0), 5).body_);
-    r.readPackedGuid();
+    readMover(r, 1);
     assert(r.read!float == 1 && r.read!float == 2 && r.read!float == 3 && r.read!uint == 5);
     assert(r.read!ubyte == MonsterMoveType.stop && r.empty);
-
-    ByteWriter w;
-    spline.update(1000);
-    writeSplineCreate(w, spline);
-    r = ByteReader(w.data);
-    assert(r.read!uint == SplineFlags.none && r.read!uint == 1000 && r.read!uint == spline.duration);
-    assert(r.read!uint == 3 && r.read!uint == 6, "the first point twice and the path with its last point twice");
-    r.readBytes(6 * 12);
-    assert(r.read!float == 20 && r.read!float == 0 && r.read!float == 0 && r.empty);
 }
 
 unittest
@@ -377,24 +381,33 @@ unittest
 }
 
 
-// The create block's path: the first point twice, then the path with its end repeated (a Catmull-Rom
-// spline of one segment per step, as the client keeps it), then the destination.
+// The create block's intermediate points, its destination and Wrath's mode and timing fields.
 unittest
 {
-    import dmangos.protocol.update : writeSplineCreate;
     import dmangos.bytes : ByteReader, ByteWriter;
+    import dmangos.clientversion : byVersion;
+    import dmangos.protocol.update : writeSplineCreate;
 
-    auto walk = MoveSpline([Vector3(1, 2, 3), Vector3(5, 2, 3)], SplineFlags.none, 2.5f, 9);
-    walk.update(100);
-    ByteWriter w;
-    writeSplineCreate(w, walk);
-    auto r = ByteReader(w.data);
-    assert(r.read!uint == SplineFlags.none && r.read!int == 100 && r.read!uint == walk.duration && r.read!uint == 9);
-    const count = r.read!uint;
-    assert(count == 4, "two control points around one segment");
-    Vector3[] points;
-    foreach (_; 0 .. count + 1)
-        points ~= Vector3(r.read!float, r.read!float, r.read!float);
-    assert(points == [Vector3(1, 2, 3), Vector3(1, 2, 3), Vector3(5, 2, 3), Vector3(5, 2, 3), Vector3(5, 2, 3)]);
-    assert(r.empty);
+    void checkPath(Vector3[] path, uint elapsed)
+    {
+        auto walk = MoveSpline(path, SplineFlags.none, 2.5f, 9);
+        walk.update(elapsed);
+        ByteWriter w;
+        writeSplineCreate(w, walk);
+        auto r = ByteReader(w.data);
+        assert(r.read!uint == 0 && r.read!uint == elapsed && r.read!uint == walk.duration && r.read!uint == 9);
+        enum wrathFields = byVersion!(false, false, true);
+        if (wrathFields)
+            assert(r.read!float == 1 && r.read!float == 1 && r.read!float == 0 && r.read!uint == 0);
+        const points = wrathFields ? path ~ path[$ - 1] : path[0] ~ path ~ path[$ - 1];
+        assert(r.read!uint == points.length);
+        foreach (point; points)
+            assert(Vector3(r.read!float, r.read!float, r.read!float) == point);
+        if (wrathFields)
+            assert(r.read!ubyte == 0, "linear");
+        assert(Vector3(r.read!float, r.read!float, r.read!float) == path[$ - 1] && r.empty);
+    }
+
+    checkPath([Vector3(1, 2, 3), Vector3(5, 2, 3)], 100);
+    checkPath([Vector3(0, 0, 0), Vector3(10, 0, 0), Vector3(10, 0.2f, 0), Vector3(20, 0, 0)], 1000);
 }
