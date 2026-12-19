@@ -27,7 +27,7 @@ public import dmangos.world.tests.testdata;
 
 import std.bitmanip : nativeToBigEndian, nativeToLittleEndian;
 
-import dmangos.clientversion : byVersion, clientBuild, isTbc, isWotlk;
+import dmangos.clientversion : clientBuild, isTbc, isWotlk;
 import dmangos.crypto.hash : sha1;
 import dmangos.log;
 import dmangos.world.session.addons : ClientAddon, makeAddonBlock, standardAddonCrc;
@@ -323,8 +323,10 @@ struct TestClient
     /// Sends the player's movement with the mover prefix used by 3.3.5a.
     void move(Opcode opcode, Position at, uint fallTime = 0)
     {
+        import dmangos.loadgen.wire : clientLayout, Layout;
+
         ByteWriter request;
-        if (byVersion!(false, false, true))
+        if (clientLayout == Layout.wotlk)
             request.putPackedGuid(session.state.guid);
         MovementInfo movement;
         movement.position = at;
