@@ -3,7 +3,7 @@
  * (docs/CLUSTER.md).
  *
  * A node that simulates an object in a cell some other node is interested in sends that node the
- * object's state (`encodeState`: its fields as everyone sees them, and its movement), then what
+ * object's state (`encodeState`: its public fields, game object placement and movement), then what
  * changes (fields, walks), then its removal, through a `Replicator`. The other node keeps a `Replica`:
  * a map object its players see like any other, which follows its spline so it stays where the real
  * one is, but runs no AI and is never saved. Personalized loot visibility is sent separately from public fields.
@@ -163,7 +163,7 @@ const(ubyte)[] encodeLootView(const(Creature) creature)
     return w.data;
 }
 
-/// The type of a replica's fields, its movement, public fields and any personalized loot visibility.
+/// A replica's type, movement, fields and any personalized loot visibility.
 const(ubyte)[] encodeState(Replicable object, uint serverTime)
 {
     ByteWriter w;
@@ -171,7 +171,7 @@ const(ubyte)[] encodeState(Replicable object, uint serverTime)
     const motion = encodeMotion(object.motion(serverTime));
     w.put(cast(uint) motion.length);
     w.putBytes(motion);
-    w.putBytes(encodeSlots(object.fields.publicSlots));
+    w.putBytes(encodeSlots(object.fields.replicaSlots));
     if (auto creature = cast(Creature) object)
     {
         if (creature.phaseOverride || (creature.loot !is null && creature.loot.replicatesLootView))
@@ -484,7 +484,7 @@ unittest
 
     // Field changes come over as slots, zeros included.
     owner.values.setHealth(0u);
-    replica.applySlots(encodeSlots(owner.values.changedPublicSlots));
+    replica.applySlots(encodeSlots(owner.values.changedReplicaSlots));
     assert(replica.fields[UNIT_FIELD_HEALTH] == 0 && replica.fields.hasChanges);
 }
 

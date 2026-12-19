@@ -793,30 +793,39 @@ struct UpdateValues
         writeSlot(slot, value);
     }
 
-    /// The slots everyone may see that are not zero, as (slot, value): a replica's state.
-    SlotValue[] publicSlots() const nothrow @safe
+    /// The nonzero slots a replica needs to create and place the object.
+    SlotValue[] replicaSlots() const nothrow @safe
     {
         const visibility = visibilityOf(type_);
+        const replicated = replicaVisibility();
         SlotValue[] found;
         foreach (i, value; slots)
-            if (value && (visibility[i] & seenByEveryone))
+            if (value && (visibility[i] & replicated))
                 found ~= SlotValue(cast(ushort) i, value);
         static if (isWotlk)
             addAuraWords(found, onlyChanged: false);
         return found;
     }
 
-    /// The slots everyone may see that changed since `clearChanges`, zeros included: a replica's update.
-    SlotValue[] changedPublicSlots() const nothrow @safe
+    /// The replica slots that changed since `clearChanges`, including zeros.
+    SlotValue[] changedReplicaSlots() const nothrow @safe
     {
         const visibility = visibilityOf(type_);
+        const replicated = replicaVisibility();
         SlotValue[] found;
         foreach (i, value; slots)
-            if ((changed[i / 32] & (1u << (i % 32))) && (visibility[i] & seenByEveryone))
+            if ((changed[i / 32] & (1u << (i % 32))) && (visibility[i] & replicated))
                 found ~= SlotValue(cast(ushort) i, value);
         static if (isWotlk)
             addAuraWords(found, onlyChanged: true);
         return found;
+    }
+
+    private Visibility replicaVisibility() const pure nothrow @nogc @safe
+    {
+        // A peer uses Wrath's server-only game object placement for collision and its create packets.
+        enum Visibility gameObjectFields = seenByEveryone | Visibility.serverOnly;
+        return type_ == TypeId.gameObject ? gameObjectFields : seenByEveryone;
     }
 
     /// Whether a viewer that sees `seen` has changes to be told about.
@@ -1061,7 +1070,7 @@ unittest
 
     // A node that holds a replica.
     auto copy = UpdateValues(TypeId.unit);
-    foreach (s; values.changedPublicSlots)
+    foreach (s; values.changedReplicaSlots)
         copy.setReplicaSlot(s.slot, s.value);
     assert(copy.shownAuras[2].spell == 1243 && copy.shownAuras[2].caster == healer && copy.shownAuras[40].stack == 3);
     assert(copy.hasChangesFor(seenByEveryone));
@@ -1072,7 +1081,7 @@ unittest
     UpdateData gone;
     gone.addValues(hero, values, seenByEveryone);
     assert(gone.build(1).after[0].body_ == [1, 5, 2, 0, 0, 0, 0], "spell 0 empties the slot");
-    foreach (s; values.changedPublicSlots)
+    foreach (s; values.changedReplicaSlots)
         copy.setReplicaSlot(s.slot, s.value);
     assert(copy.shownAuras[2].spell == 0);
 }

@@ -507,7 +507,7 @@ final class PlayerState : InventoryOwner
     /// The fields a stranger sees, as (slot, value): a replica's state on another node.
     SlotValue[] strangerSlots() const
     {
-        auto slots = values.publicSlots;
+        auto slots = values.replicaSlots;
         foreach (ref s; slots)
             s.value = strangerValue(s.slot, s.value);
         return slots;
@@ -516,7 +516,7 @@ final class PlayerState : InventoryOwner
     /// Those changed since `clearChanges`.
     SlotValue[] changedStrangerSlots() const
     {
-        auto slots = values.changedPublicSlots;
+        auto slots = values.changedReplicaSlots;
         foreach (ref s; slots)
             s.value = strangerValue(s.slot, s.value);
         return slots;

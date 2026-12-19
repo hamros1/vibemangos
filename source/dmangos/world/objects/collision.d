@@ -416,6 +416,7 @@ unittest
     import dmangos.world.data.clientdata : transportAnimationFormat;
     import dmangos.world.creatures.creature : Creature, CreatureParts, CreatureSpawn, CreatureTemplate;
     import dmangos.world.objects.gameobject : GameObject, GameObjectSpawn, GameObjectTemplate;
+    import dmangos.world.objects : seenByEveryone;
     import dmangos.grid : cellKeyAt;
     import dmangos.world.core.map : Map, MapObject, MapSettings;
     import dmangos.world.cluster.migration : Migrant, MigrantKind;
@@ -479,11 +480,19 @@ unittest
 
     door.setDoorOpen(open: true);
     assert(local.inLineOfSight(a, b), "opening affects collision immediately");
-    remote.replicaValues(1, door.guid, encodeSlots(door.values.changedPublicSlots));
+    remote.replicaValues(1, door.guid, encodeSlots(door.values.changedReplicaSlots));
     assert(remote.inLineOfSight(a, b));
     door.setDoorOpen(open: false);
-    remote.replicaValues(1, door.guid, encodeSlots(door.values.changedPublicSlots));
+    remote.replicaValues(1, door.guid, encodeSlots(door.values.changedReplicaSlots));
     assert(!remote.inLineOfSight(a, b), "the replicated close blocks sight again");
+    // Rotation changes the peer's collision even when only the server stores those fields.
+    door.values.clearChanges();
+    door.values.set!GAMEOBJECT_ROTATION(2, rotated.values.get!GAMEOBJECT_ROTATION(2));
+    door.values.set!GAMEOBJECT_ROTATION(3, rotated.values.get!GAMEOBJECT_ROTATION(3));
+    if (GAMEOBJECT_ROTATION >= door.values.clientLength)
+        assert(!door.values.hasChangesFor(seenByEveryone));
+    remote.replicaValues(1, door.guid, encodeSlots(door.values.changedReplicaSlots));
+    assert(remote.inLineOfSight(a, b) && !remote.inLineOfSight(Position(0, 68, 0), Position(0, 72, 0)));
     remote.replicaRemoved(1, door.guid);
     local.removeObject(door.guid);
     assert(remote.inLineOfSight(a, b) && local.inLineOfSight(a, b));

@@ -915,7 +915,7 @@ final class Map : MotionWorld
         const slot = objectSlot(object);
         if (replicator !is null && slot != uint.max && !at(slot).replica && at(slot).replicatedTo.length)
         {
-            const slots = object.fields.changedPublicSlots;
+            const slots = object.fields.changedReplicaSlots;
             if (slots.length)
             {
                 const bytes = encodeSlots(slots);
