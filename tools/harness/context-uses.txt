@@ -40,7 +40,7 @@ world/instances/battlegrounds.d 2 battlegroup closeBattlegroundMap
 world/instances/bgqueue.d 1 cluster | wiring battlegroup
 world/instances/dungeons.d 10 battlegrounds groups instanceScripts mapConditionMet maps objectGone raise scripts summonsMade worldStateExpressionMet
 world/instances/scripthost.d 1 summon
-world/main.d 31 battlegrounds cluster config configPath database dbScripts draining dungeons groupService groups idPool incarnation invasionHere keepsHonorWeek loans next nodeId objectCount playerRelay realmDisplayName recovery replicator restartRequested services sessions takeOverIds tickingCount update warEffortHere worldPvp writer
+world/main.d 26 battlegrounds cluster config configPath database dbScripts dungeons groupService groups idPool incarnation invasionHere keepsHonorWeek loans next nodeId playerRelay realmDisplayName recovery replicator services sessions takeOverIds warEffortHere worldPvp writer
 world/objects/gameobjecthandlers.d 9 database gameObjectTrapDisarmed objectRespawns objectScripts onlinePlayer sameGroup settleWrites trapSprung unixTime
 world/objects/respawns.d 6 battlegrounds deadCreatures dungeons migrants recovery spawnEditor
 world/objects/scriptrunner.d 8 broadcastText instanceScripts scripts sendCreatureHome summonCreature terrain trapTarget warEffortHere
