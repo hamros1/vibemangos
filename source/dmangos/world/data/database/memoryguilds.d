@@ -34,17 +34,27 @@ package mixin template MemoryGuildStore()
             copy.members = g.members.dup;
             copy.events = g.events.dup;
             foreach (ref m; copy.members)
-                if (auto c = m.guid in loadable)
+                if (const c = rosterCharacter(m.guid))
                 {
                     m.name = c.name;
                     m.level = cast(ubyte) c.level;
                     m.classId = c.classId;
+                    m.zone = c.zone;
+                    m.logoutTime = c.logoutTime;
                     m.account = c.account;
                 }
             return nullable(copy);
         }
         return Nullable!GuildRecord.init;
     }
+
+    private const(CharacterData)* rosterCharacter(uint guid) const
+    {
+        if (const character = guid in loadable)
+            return character;
+        return guid in characterRows;
+    }
+
     uint nextGuildId()
     {
         foreach (k, _; guildRows)
@@ -201,7 +211,7 @@ package mixin template MemoryArenaStore()
             ArenaTeamRecord copy = *t;
             copy.members = t.members.dup;
             foreach (ref m; copy.members)
-                if (auto c = m.guid in loadable)
+                if (const c = rosterCharacter(m.guid))
                 {
                     m.name = c.name;
                     m.classId = c.classId;
