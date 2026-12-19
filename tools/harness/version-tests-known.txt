@@ -100,7 +100,6 @@ ClientWotlk dmangos.world.instances.alterac
 ClientWotlk dmangos.world.instances.arathi
 ClientWotlk dmangos.world.instances.bgqueue
 ClientWotlk dmangos.world.instances.warsong
-ClientWotlk dmangos.world.objects.collision
 ClientWotlk dmangos.world.objects.elevators
 ClientWotlk dmangos.world.objects.gameobject
 ClientWotlk dmangos.world.objects.gameobjecthandlers
