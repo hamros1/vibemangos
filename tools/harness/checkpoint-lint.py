@@ -10,6 +10,7 @@ is kept now (take it off).
 """
 import re, sys
 from pathlib import Path
+from ratchet import host
 
 REPO = Path(__file__).resolve().parents[2]
 LIST = REPO / "tools/harness/checkpoint-transient.txt"
@@ -44,7 +45,12 @@ def main():
             name, entry, why = (part.strip() for part in line.split(":", 2))
             listed[(name, entry)] = why
     found = set()
-    modules = {path.stem: path.read_text() for path in sorted((REPO / "source/dmangos/content").glob("*.d"))}
+    fragments = {}
+    for path in sorted((REPO / "source/dmangos/content").glob("*.d")):
+        module = Path(host(f"content/{path.name}"))
+        name = module.stem if module.parent == Path("content") else path.stem
+        fragments.setdefault(name, []).append(path.read_text())
+    modules = {name: "\n".join(parts) for name, parts in fragments.items()}
     for name, script in modules.items():
         # A raid can keep its instance logic in one module and its encounters in modules such as naxxramas_quarters.
         instance = modules.get(name.partition("_")[0], script)
