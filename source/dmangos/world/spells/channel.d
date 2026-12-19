@@ -11,6 +11,16 @@ import std.typecons : Flag, No, Yes;
 
 import dmangos.world.spells : spellAttrEx2CanTargetDead;
 import dmangos.world.spells.ids;
+import dmangos.world.objects : UpdateValues;
+
+/// Updates the spell and target shown for a creature or player's channel.
+package(dmangos.world) void setChannelFields(ref UpdateValues values, uint spell, ulong target)
+{
+    import dmangos.protocol.updatefields : UNIT_CHANNEL_SPELL, UNIT_FIELD_CHANNEL_OBJECT;
+
+    values.set!UNIT_CHANNEL_SPELL(spell);
+    values.set!UNIT_FIELD_CHANNEL_OBJECT(target);
+}
 
 /// See the module documentation.
 final class SpellChannel
@@ -29,7 +39,6 @@ final class SpellChannel
     import dmangos.world.core.worldenvironment : WorldEnvironment;
     import dmangos.world.creatures.creature : Creature;
     import dmangos.world.creatures.pethandlers : spellEyesOfTheBeast, spellTameBeast;
-    import dmangos.protocol.updatefields : UNIT_CHANNEL_SPELL, UNIT_FIELD_CHANNEL_OBJECT;
     import dmangos.world.spells : SpellInfo;
     import dmangos.world.spells.casting : powerHealth, SpellCastResult;
     import dmangos.world.spells.spellhandlers : Spells;
@@ -125,8 +134,7 @@ package(dmangos.world):
     void show()
     {
         me.deliver(channelStart(me.state.guid, spell.id, cast(uint) timer));
-        me.state.values.set!UNIT_CHANNEL_SPELL(spell.id);
-        me.state.values.set!UNIT_FIELD_CHANNEL_OBJECT(target);
+        setChannelFields(me.state.values, spell.id, target);
         me.flushPlayerChanges();
     }
 
@@ -279,8 +287,7 @@ package(dmangos.world):
         spells.seeFrom(0);
         spells.removeFarSightSpot();
         me.deliver(imported!"dmangos.protocol.spell".channelUpdate(me.state.guid, 0));
-        me.state.values.set!UNIT_CHANNEL_SPELL(0u);
-        me.state.values.set!UNIT_FIELD_CHANNEL_OBJECT(0UL);
+        setChannelFields(me.state.values, 0, 0);
         me.flushPlayerChanges();
         if (!cancelled && channelToken)
             spells.remoteSpells.completeNamedChannel(me.map, me.map.unit(me.state.guid), target, ended, channelToken);
