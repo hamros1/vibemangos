@@ -126,6 +126,7 @@ private final class Ruled : TestCreature
 {
     Fight f;
     RuleBook book;
+    uint difficultyEntry;
     ActionResult castAsResult = ActionResult.ok;
     this(Fight f, RuleBook book, uint entry)
     {
@@ -135,6 +136,11 @@ private final class Ruled : TestCreature
     }
 
     override RuleBook hostRules() { return book; }
+    override uint hostEntryOf(EntityRef who)
+    {
+        return who == me && difficultyEntry ? difficultyEntry : super.hostEntryOf(who);
+    }
+
     override uint hostHealthPercent() { return f.health; }
     override bool hostInCombat() { return f.fighting; }
     override EntityRef hostVictim() { return f.fighting ? player : EntityRef.init; }
@@ -192,11 +198,11 @@ private final class Ruled : TestCreature
 private void bothWays(uint entry, EventAiEvent[] rows, EventAiData data)
 {
     even(rows);
-    auto book = new EventAiRules(data, null);
     foreach (ref r; rows)
         r.creature = entry;
     data.byCreature[entry] = rows;
-    assert(book.prepare(entry, 1), format!"creature %s: its rows are not said as rules"(entry));
+    auto book = (new EventAiRules(data, null)).forCreature(entry, 1);
+    assert(book !is null, format!"creature %s: its rows are not said as rules"(entry));
 
     auto f = new Fight;
     auto rowsSide = new Rows(f);
@@ -344,8 +350,8 @@ unittest
     auto data = new EventAiData;
     data.byCreature[entry] = [row(4001, EventType.timerInCombat, 0, eventCombatAction, [500, 500, 5000, 5000],
         act(ActionType.castSpell, spell, EventTarget.hostile, castForceTargetSelf), act(ActionType.emote, 66))];
-    auto book = new EventAiRules(data, null);
-    assert(book.prepare(entry, 1));
+    auto book = (new EventAiRules(data, null)).forCreature(entry, 1);
+    assert(book !is null);
     auto f = new Fight;
     f.fighting = true;
     auto host = new Ruled(f, book, entry);
@@ -362,6 +368,43 @@ unittest
     assert(f.did[1].length == 0);
     rules.tick(me, 1);
     assert(f.did[1] == ["cast 133 victim", "emote 66"]);
+}
+
+@("a translated creature uses its spawn, original entry and difficulty rows")
+unittest
+{
+    enum uint original = 7, reshaped = 8, difficultyTemplate = 70, spawn = 1;
+    auto data = new EventAiData;
+    data.byCreature[original] = [
+        row(1, EventType.aggro, 0, eventNormalOnly, [0, 0, 0, 0], act(ActionType.text, 100)),
+        row(2, EventType.aggro, 0, eventHeroicOnly, [0, 0, 0, 0], act(ActionType.text, 200)),
+    ];
+    data.byCreature[reshaped] = [
+        row(3, EventType.aggro, 0, 0, [0, 0, 0, 0], act(ActionType.text, 400)),
+    ];
+    data.bySpawn[spawn] = [row(4, EventType.aggro, 0, 0, [0, 0, 0, 0], act(ActionType.text, 300))];
+    auto translated = new EventAiRules(data, null);
+
+    void expectLines(uint entry, uint guid, bool heroic, string[] expected)
+    {
+        RuleBook book = translated.forCreature(entry, guid, heroic);
+        assert(book !is null);
+        auto f = new Fight;
+        auto host = new Ruled(f, book, entry);
+        host.difficultyEntry = heroic ? difficultyTemplate : entry;
+        host.heroicCopy = heroic;
+        auto me = CreatureContext(host);
+        RuleRunner rules;
+        rules.begin(me);
+        rules.raise(me, RuleEvent.aggro, host.player);
+        assert(f.did[1] == expected, format!"%s/%s/%s: %s"(entry, guid, heroic, f.did[1]));
+    }
+
+    expectLines(original, spawn, false, ["text 100", "text 300"]);
+    expectLines(original, spawn, true, ["text 200", "text 300"]);
+    expectLines(reshaped, spawn, true, ["text 400", "text 300"]);
+    expectLines(original, spawn + 1, true, ["text 200"]);
+    expectLines(original, spawn, false, ["text 100", "text 300"]);
 }
 
 unittest

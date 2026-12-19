@@ -26,6 +26,7 @@ final class CreatureFactory
     private EventCalendar calendar;
     private ScriptRuntime scripts;
     private CreatureLore lore;                  // what its casts and texts need of the world (the world itself)
+    private EventAiRules translatedAi;
     private Random* random;                     // the world's, which chooses models and levels (`spawnRandom`)
     private Terrain delegate(uint map) terrain; // a map's terrain, loaded on first use
 
@@ -42,7 +43,7 @@ final class CreatureFactory
         this.terrain = terrain;
         static if (eventAiAsRules)
             if (data.eventAi !is null)
-                data.creatureRules = new EventAiRules(data.eventAi, data.creatureRules);
+                translatedAi = new EventAiRules(data.eventAi, data.creatureRules);
     }
 
     /**
@@ -119,11 +120,17 @@ final class CreatureFactory
         if (!creature.ai.scripted || scripts.keepsDatabaseAiOf(creature.ai.behaviourName))
             if (auto events = data.eventAi.eventsOf(spawn.entry, spawn.guid, difficulty != 0))
             {
-                auto asRules = cast(EventAiRules) data.creatureRules;
-                if (!creature.ai.scripted && asRules !is null && asRules.prepare(spawn.entry, spawn.guid))
-                    creature.ai.setBehaviour(scripts, "rule_driven");
-                else
-                    creature.ai.setScript(events, data.eventAi);
+                if (!creature.ai.scripted && translatedAi !is null)
+                    if (auto book = translatedAi.forCreature(spawn.entry, spawn.guid, difficulty != 0))
+                    {
+                        creature.ai.setBehaviour(scripts, "rule_driven");
+                        if (creature.ai.scripted)
+                        {
+                            creature.ai.eventRules = book;
+                            return creature;
+                        }
+                    }
+                creature.ai.setScript(events, data.eventAi);
             }
         return creature;
     }
