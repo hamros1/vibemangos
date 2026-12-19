@@ -14,7 +14,7 @@
  * is the engine's own `SPELL_EFFECT_UNLEARN_SPECIALIZATION`, which forgets what a trainer taught only with the
  * specialization (CMaNGOS-tbc's lists, each of them so).
  */
-module dmangos.content.tbcspellsd;
+module dmangos.content.spellfades_tbc;
 
 import dmangos.scripting;
 

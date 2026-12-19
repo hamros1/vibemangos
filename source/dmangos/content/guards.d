@@ -4,7 +4,7 @@
  * Hallow's End the guards of the fire brigades' practice grounds (Goldshire, Kharanos, Razor Hill, Brill,
  * Falconwing Square, Azure Watch) light the practice fires again once players have put them all out.
  * (Stormwind's guards are in `dmangos.content.npcs`; Shattrath's Aldor and Scryer guards in
- * `dmangos.content.tbcguards`; the contested towns' bruisers keep their EventAI: its ranged mode, Cenarion Hold's
+ * `dmangos.content.shattrath_guards`; the contested towns' bruisers keep their EventAI: its ranged mode, Cenarion Hold's
  * stealth detection and summoning, which a script would replace.)
  *
  * Facts for the practice grounds from CMaNGOS-tbc's `guards.cpp` (`guard_hallows_end_helper`: the 65 yards, the

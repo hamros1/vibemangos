@@ -285,8 +285,8 @@ static import dmangos.content.tbcworld; // 2.4.3's world spells
 static import dmangos.content.tbcspellsa; // the world DB's spell_script names, 2.4.3, in four parts
 static import dmangos.content.tbcspellsb;
 static import dmangos.content.tbcspellsc;
-static import dmangos.content.tbcspellsd;
-static import dmangos.content.tbcspellse; // the hooks' second wave, 2.4.3's
+static import dmangos.content.spellfades_tbc;
+static import dmangos.content.spellhooks_tbc; // the hooks' second wave, 2.4.3's
 static import dmangos.content.worldspellsd; // ditto, every version's
 static import dmangos.content.wrathgadgets;
 static import dmangos.content.worldeffects;
@@ -300,8 +300,8 @@ static import dmangos.content.zalazane_tigers;
 static import dmangos.content.acherus_courier;
 static import dmangos.content.worldquestspells;
 static import dmangos.content.wrathworld_quests;
-static import dmangos.content.tbcworldobjects; // 2.4.3's world triggers, objects and special creatures
-static import dmangos.content.tbcguards; // Shattrath's guards of the two orders
+static import dmangos.content.outland_objects; // 2.4.3's world triggers, objects and special creatures
+static import dmangos.content.shattrath_guards; // Shattrath's guards of the two orders
 static import dmangos.content.hellfirepeninsula;
 static import dmangos.content.hellfireexorcism;
 static import dmangos.content.zangarmarsh;
@@ -326,7 +326,7 @@ static import dmangos.content.queldanas;
 static import dmangos.content.bloodmyst;
 static import dmangos.content.mulgore;
 static import dmangos.content.undercity;
-static import dmangos.content.oldworldtbc; // 2.4.3's old-world scripts
+static import dmangos.content.oldworld_tbc; // 2.4.3's old-world scripts
 static import dmangos.content.itemeffects;
 static import dmangos.content.itemeffects_wrath;
 static import dmangos.content.itemgadgets;
@@ -366,10 +366,10 @@ version (ClientTbc) private alias tbcInstances = AliasSeq!(
     dmangos.content.bladesedgeogrila, dmangos.content.shadowmoon, dmangos.content.netherwingraces,
         dmangos.content.shadowmoonbattle,
     dmangos.content.outlandbosses, dmangos.content.shattrath, dmangos.content.tbcspellsa, dmangos.content.tbcspellsb,
-    dmangos.content.tbcspellsc, dmangos.content.tbcspellsd, dmangos.content.eversong, dmangos.content.ghostlands,
+    dmangos.content.tbcspellsc, dmangos.content.spellfades_tbc, dmangos.content.eversong, dmangos.content.ghostlands,
     dmangos.content.queldanas, dmangos.content.bloodmyst, dmangos.content.mulgore, dmangos.content.undercity,
-    dmangos.content.oldworldtbc, dmangos.content.tbcworldobjects, dmangos.content.tbcspellse,
-    dmangos.content.tbcguards, dmangos.content.shartuul, dmangos.content.bashirlanding, dmangos.content.outlandmap);
+    dmangos.content.oldworld_tbc, dmangos.content.outland_objects, dmangos.content.spellhooks_tbc,
+    dmangos.content.shattrath_guards, dmangos.content.shartuul, dmangos.content.bashirlanding, dmangos.content.outlandmap);
 else private alias tbcInstances = AliasSeq!();
 
 /// The holidays, of 2.4.3 and of 3.3.5a alike; and 3.3.5a's own.

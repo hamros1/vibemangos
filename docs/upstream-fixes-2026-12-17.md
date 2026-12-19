@@ -273,7 +273,7 @@ Rejected on a second look: Glyph of Sunder Armor (58387 is a dummy of 2: two tar
 | TC 5136 | fixed | medium | medium | commit 5dc30b5c: source/dmangos/world/creatures/summonstats.d, pet ownerShare | none |
 | TC 9652 | **fixed** | low | small | source/dmangos/world/creatures/petauras.d:228 computed only at refreshPassives | TC 3.3.5 |
 | TC 12817 | **fixed** | low | small | source/dmangos/world/creatures/petai.d:532,558 walk: false always | TC issue |
-| TC 16011 | fixed | low | small | source/dmangos/world/creatures/summonstats.d:52 and source/dmangos/content/tbcworldobjects.d:411; left over: Fire Shield 13376/57984 missing | none |
+| TC 16011 | fixed | low | small | source/dmangos/world/creatures/summonstats.d:52 and source/dmangos/content/outland_objects.d:411; left over: Fire Shield 13376/57984 missing | none |
 | TC 16042 | **fixed** | high | small | Shadowfiend and rune weapon fixed (source/dmangos/world/spells/tbcclassrules.d:356, source/dmangos/world/creatures/guardians.d); Ebon Gargoyle 27829 names npc_wrath_ebon_gargoyle, which has no script, and has no spells; 51963 is nowhere in code | Spell.dbc 51963; TC npc_pet_dk_ebon_gargoyle |
 | TC 19411 | fixed | medium | small | source/dmangos/world/spells/glyphs.d:508 demonGlyphs, called at source/dmangos/world/creatures/petauras.d:336 | glyph tooltips |
 | TC 24149 | **fixed** | medium | small | no leash from elemental to totem in source/dmangos/world/creatures/guardians.d | patch 2.4.3 note |
@@ -284,7 +284,7 @@ Rejected on a second look: Glyph of Sunder Armor (58387 is a dummy of 2: two tar
 | TC 19366 | still-open | low | small | 23969: 5 idle spawns in all databases | none |
 | TC 25817 | still-open | low | medium | source/dmangos/world/creatures/creature.d:2110 hover height always 1.0 | CreatureModelData.dbc; TC |
 | TC 25965 | **fixed** | low | small | source/dmangos/world/creatures/creature.d:1174 keeps the mask | TC issue |
-| TC 28817 | fixed | low | small | spell_script 7979; source/dmangos/content/tbcspellse.d:56 | none |
+| TC 28817 | fixed | low | small | spell_script 7979; source/dmangos/content/spellhooks_tbc.d:56 | none |
 | CM 3273 | **fixed** | medium | small | source/dmangos/world/character/questhandlers.d:928 gives only when none is held | CMaNGOS |
 | TC 10611 | still-open | low | small | wotlkworld 25229 neither starts nor ends a quest | TC issue |
 | TC 17615 | still-open | low | small | wotlkworld creature_ai_event 28029 casts 53039 on spell hit; 53031 not handled | Spell.dbc |

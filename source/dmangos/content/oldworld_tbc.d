@@ -14,7 +14,7 @@
  * Brewfest's Dark Iron attack, the Stranglethorn fever waves, the Gurubashi arena's crier) are not here: they need
  * the game events and named spawn groups no script hears of.
  */
-module dmangos.content.oldworldtbc;
+module dmangos.content.oldworld_tbc;
 
 import dmangos.scripting;
 import std.math : atan2;
@@ -357,7 +357,7 @@ struct InfernalingSummoner
 unittest
 {
     import dmangos.content.testhost : Driven, creatureRef;
-    alias self = dmangos.content.oldworldtbc;
+    alias self = dmangos.content.oldworld_tbc;
 
     // Truuen: the walk, the Scourge, the tomb, Uther's words.
     auto truuen = Driven!self.make("npc_anchorite_truuen");
