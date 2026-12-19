@@ -2617,6 +2617,61 @@ unittest
     assert(s.ask(13) == 3, "his encounter not done");
 }
 
+/// 40-player Sapphiron selects ten different players per cast, or everyone in range when fewer remain.
+unittest
+{
+    import dmangos.clientversion : isTbc;
+    import dmangos.content.naxxramas_frostwyrm : Sapphiron;
+    import dmangos.content.naxxramas_shared : NaxxEncounter;
+    import dmangos.scripting : EncounterState;
+    import std.algorithm : all, find, sort, uniq;
+    import std.array : array;
+
+    if (isTbc || !haveRealData())
+        return;
+    enum uint sapphironEntry = 15_989;
+    enum size_t inRange = 15, remaining = 8;
+    const near = Position(3521.48f, -5225.87f, 137.626f);
+    const far = Position(near.x + 130, near.y, near.z);
+    auto s = new Scene(533, near, inRange + 1);
+    s.moveHero(inRange, far);
+    s.run(1.seconds);
+    s.signalCopy(NaxxEncounter.sapphiron, EncounterState.special);
+    assert(s.runUntil(() => s.find(sapphironEntry) !is null, 30.seconds), "no Sapphiron");
+    auto sap = s.the(sapphironEntry);
+    s.following = inRange;
+    s.stayWith = sap;
+    s.stayWithin = 60;
+    assert(s.runUntil(() => sap.ai.inCombat, 10.seconds), "Sapphiron does not fight");
+
+    ulong[] eligible;
+    foreach (i; 0 .. inRange)
+        eligible ~= s.hero(i).guid;
+    ulong[] nextDrain(size_t expectedCount)
+    {
+        assert(s.runUntil(() => s.castCount(Sapphiron.lifeDrain, sap.guid) != 0, 30.seconds),
+            "Sapphiron did not cast Life Drain");
+        auto targets = s.casts.find!(c => c.caster == sap.guid && c.spell == Sapphiron.lifeDrain
+            && !c.started)[0].selectedTargets();
+        s.forget();
+        assert(targets.length == expectedCount, format!"Life Drain chose %s targets; expected %s"(
+            targets.length, expectedCount));
+        auto distinct = targets.sort.uniq.array;
+        assert(distinct.length == expectedCount && distinct.all!(guid => eligible.canFind(guid)),
+            "Life Drain selected a duplicate or an out-of-range target");
+        return distinct;
+    }
+    const first = nextDrain(10);
+    assert(first != nextDrain(10), "Life Drain selected the same players on consecutive casts");
+
+    s.following = remaining;
+    foreach (i; remaining .. inRange)
+        s.moveHero(i, far);
+    s.hurtTo(sap, 1); // while his second drain is still ticking, keep him below the flight threshold
+    eligible = eligible[0 .. remaining];
+    nextDrain(remaining);
+}
+
 /**
  * Kel'Thuzad: the trigger in his chamber (4112) begins it: he channels while his minions come from the alcoves
  * (Soldiers of the Frozen Wastes at once, Unstoppable Abominations at 30 s, Soul Weavers at 40 s); at 5:25 he

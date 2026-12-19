@@ -2,7 +2,7 @@
 module dmangos.content.naxxramas_frostwyrm;
 
 import core.time : Duration;
-import dmangos.clientversion : isWotlk;
+import dmangos.clientversion : byVersion, isWotlk;
 import dmangos.content.naxxramas_shared;
 import dmangos.scripting;
 import dmangos.scripting.encounter : between, retry, where;
@@ -275,7 +275,8 @@ static if (isWotlk)
 immutable SpellRule[] spellRules = [
     SpellRule(Sapphiron.icebolt, keptThroughCrash: true, pausesWithFight: true),
     SpellRule(Sapphiron.iceboltImmunity, keptThroughCrash: true, pausesWithFight: true),
-    SpellRule(Sapphiron.lifeDrain, keptThroughCrash: true),
+    // The 40-player Classic encounter curses ten random players (Warcraft Wiki, Sapphiron (Classic)).
+    SpellRule(Sapphiron.lifeDrain, keptThroughCrash: true, areaRandomPlayerLimit: byVersion!(10, 0, 0)),
     SpellRule(Kelthuzad.frostBlast, keptThroughCrash: true, pausesWithFight: true, savedEachTick: true),
     SpellRule(Kelthuzad.manaDetonation, keptThroughCrash: true, pausesWithFight: true),
     SpellRule(DetonateManaKelthuzad.detonation, harmsFriendsAround: true),

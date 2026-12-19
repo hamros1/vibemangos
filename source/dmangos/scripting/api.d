@@ -1566,6 +1566,9 @@ struct SpellRule
 
     /// Its triggered school damage can strike its own caster when the spell targets the caster.
     bool harmsCaster;
+
+    /// A creature's hostile area samples up to this many players, in place of the spell data's target limit.
+    uint areaRandomPlayerLimit;
 }
 
 /**

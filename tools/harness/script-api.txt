@@ -1345,6 +1345,7 @@ dmangos.scripting.api.SpellRule struct
 dmangos.scripting.api.SpellRule.absorbsDamageWithMana variable b
 dmangos.scripting.api.SpellRule.adjustsWeaponDamage variable b
 dmangos.scripting.api.SpellRule.areaOneAtRandom variable b
+dmangos.scripting.api.SpellRule.areaRandomPlayerLimit variable k
 dmangos.scripting.api.SpellRule.areaSeenFromCenter variable b
 dmangos.scripting.api.SpellRule.auraStacksAtDistance variable PFfZk
 dmangos.scripting.api.SpellRule.burnsOwnPowerPerDamage variable b

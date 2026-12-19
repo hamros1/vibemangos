@@ -116,14 +116,16 @@ mixin template CreatureCastTargets()
             }
             auto found = unitsInArea(world_, center, r, cone, coneDegrees, me.position,
                 excludedAreaTarget(spell.id, i, target), &enemy);
-            if (rule.areaOneAtRandom) // one of the players there (Sand Trap)
+            const size_t randomPlayerLimit = rule.areaOneAtRandom ? 1 : rule.areaRandomPlayerLimit;
+            if (randomPlayerLimit)
             {
                 import std.algorithm.iteration : filter;
                 import std.array : array;
-                import std.random : uniform;
+                import std.random : partialShuffle;
 
                 auto players = found.filter!(g => world_.unit(g).kind == UnitKind.player).array;
-                targets = players.length ? [players[uniform(0, players.length, world_.random)]] : null;
+                targets = players.length <= randomPlayerLimit ? players
+                    : partialShuffle(players, randomPlayerLimit, world_.random)[0 .. randomPlayerLimit];
                 return true;
             }
             targets = mostAffected(world_, found, spell.casting.maxAffectedTargets, target, center);

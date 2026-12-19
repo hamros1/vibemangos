@@ -21,7 +21,7 @@ import core.time : Duration, msecs, seconds;
 import std.algorithm.searching : canFind, count;
 import std.format : format;
 import std.typecons : Rebindable;
-import dmangos.clientversion : isTbc, isWotlk;
+import dmangos.clientversion : byVersion, isTbc, isWotlk;
 import dmangos.world.data.worlddata : WorldData;
 import dmangos.world.objects : HighGuid, isPlayerGuid;
 import dmangos.bytes : ByteReader;
@@ -46,6 +46,27 @@ struct SeenCast
     uint spell;
     bool started; /// `SMSG_SPELL_START` (a cast time), else `SMSG_SPELL_GO`
     long atMs;    /// the test's time
+    const(ubyte)[] goBody; /// the spell-go bytes after the spell ID
+
+    /// The targets selected for this cast, including those it missed.
+    ulong[] selectedTargets() const
+    {
+        import dmangos.protocol.spell : SpellMissInfo;
+
+        assert(!started);
+        auto r = ByteReader(goBody);
+        r.skip(byVersion!(2, 6, 8)); // cast flags and, since 2.4.3, the timestamp
+        ulong[] targets;
+        foreach (i; 0 .. r.read!ubyte)
+            targets ~= r.read!ulong;
+        foreach (i; 0 .. r.read!ubyte)
+        {
+            targets ~= r.read!ulong;
+            if (r.read!ubyte == SpellMissInfo.reflect)
+                r.skip(1);
+        }
+        return targets;
+    }
 }
 
 /// Direct damage a spell dealt, as the client saw it.
@@ -327,7 +348,8 @@ final class Scene
                     static if (isWotlk)
                         r.skip(1); // cast count
                     const spell = r.read!uint;
-                    casts ~= SeenCast(caster, spell, p.opcode == Opcode.SMSG_SPELL_START, elapsedMs);
+                    const started = p.opcode == Opcode.SMSG_SPELL_START;
+                    casts ~= SeenCast(caster, spell, started, elapsedMs, started ? null : p.body_[r.position .. $]);
                     break;
                 case Opcode.SMSG_SPELLNONMELEEDAMAGELOG:
                     const victim = r.readPackedGuid();
