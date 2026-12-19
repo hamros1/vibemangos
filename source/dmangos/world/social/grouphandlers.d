@@ -573,6 +573,7 @@ package(dmangos.world):
             seeker.level = player.state.level;
             seeker.team = env.clientData.teamForRace(player.state.race);
             seeker.maxLevel = env.settings.maxPlayerLevel;
+            seeker.itemLevel = player.state.inventory.finderItemLevel();
             seeker.hasItem = (uint item) => player.state.hasItem(item);
             seeker.questRewarded = (uint quest) => player.quests.questRewarded(quest);
             seeker.doneToday = (uint quest) => player.quests.doneToday(quest);

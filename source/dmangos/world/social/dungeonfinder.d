@@ -4,15 +4,14 @@
  * The client lists the dungeons of `LFGDungeons.dbc` flagged `lfgListed`, and filters them by its own level and
  * expansion (FrameXML LFDFrame.lua `LFDList_DefaultFilterFunction`); the server tells it which are closed to the
  * player, and why (`SMSG_LFG_PLAYER_INFO`'s lock list), and what each random dungeon gives today. Its own rules here:
- * a dungeon is closed outside its levels (`LFGDungeons.dbc`), without what its entrance asks (the level, item or
- * quest of its `area_trigger_teleport`, as a player walking in is asked: `dmangos.world.character.teleport`), and in
+ * a dungeon is closed outside its levels (`LFGDungeons.dbc`), below its average equipped item level, without what
+ * its entrance asks (the level, item or quest of its `area_trigger_teleport`), and in
  * heroic difficulty while the player is saved to a heroic copy of it. A random dungeon's reward is its
  * `dungeon_finder_reward` row's quest's for the player's level: the first quest's until one is done today, then the
  * other's. A seasonal dungeon (`lfgSeasonal`: a holiday's boss) is closed outside its holiday, and rewarded as a
  * random one, but once a day: the client offers it once the server lists its reward (`IsRandomDungeonUnlocked`).
  *
- * Not yet: an expansion lock (every account has Wrath of the Lich King), and item level locks (3.3.5a's data names
- * none this world keeps).
+ * Not yet: an expansion lock (every account has Wrath of the Lich King).
  */
 module dmangos.world.social.dungeonfinder;
 
@@ -68,10 +67,16 @@ struct DungeonRewardQuests
     uint otherQuest; /// each further one's (0: none, once a day)
 }
 
-/// The random dungeons' rewards, by `LFGDungeons.dbc` id, in rising levels; and what finishes each dungeon.
+private struct DungeonGearRow
+{
+    uint mapId, difficulty, itemLevel;
+}
+
+/// Random dungeon rewards, what finishes each dungeon, and equipment requirements by map and difficulty.
 struct DungeonFinderData
 {
     DungeonRewardQuests[][uint] rewards;
+    uint[uint[2]] requiredItemLevels;
     /// The dungeons (ids) whose last encounter a creature's death is, by its kind (`instance_encounter`'s
     /// `last_of_dungeon`, credited by a kill).
     uint[][uint] finishedByKill;
@@ -90,10 +95,14 @@ struct DungeonFinderData
                 data.rewards.require(row.get!uint(0), null) ~= DungeonRewardQuests(row.get!uint(1), row.get!uint(2),
                     row.get!uint(3));
         static if (isWotlk)
+        {
             foreach (row; world.query!("SELECT credit_type, credit_entry, last_of_dungeon FROM instance_encounter "
                     ~ "WHERE credit_type IN (0, 1) AND last_of_dungeon <> 0")())
                 (row.get!uint(0) ? data.finishedBySpell : data.finishedByKill).require(row.get!uint(1), null)
                     ~= row.get!uint(2);
+            foreach (row; world.queryAs!(DungeonGearRow, "SELECT map_id, difficulty, item_level FROM dungeon_finder_gear")())
+                data.requiredItemLevels[[row.mapId, row.difficulty]] = row.itemLevel;
+        }
         return data;
     }
 
@@ -114,6 +123,7 @@ struct Seeker
     uint level;
     Team team;
     uint maxLevel;                                    /// the server's highest level (there, a reward's XP is money)
+    float itemLevel;
     bool delegate(uint item) hasItem;
     bool delegate(uint quest) questRewarded;
     bool delegate(uint quest) doneToday;         /// a reward quest handed in today
@@ -309,16 +319,20 @@ uint lockOf(const ref LfgDungeonEntry dungeon, const ref Seeker seeker, const Cl
         return LockReason.levelTooHigh;
     if (dungeon.type == lfgRandomType || dungeon.mapId < 0)
         return 0;
-    if (const holiday = holidayDungeon(dungeon.id))
-        return seeker.holidayActive !is null && seeker.holidayActive(holiday.holiday) ? 0 : LockReason.notInSeason;
+    const holiday = holidayDungeon(dungeon.id);
+    if (holiday && (seeker.holidayActive is null || !seeker.holidayActive(holiday.holiday)))
+        return LockReason.notInSeason;
     const heroic = dungeon.difficulty != 0;
-    if (heroic && seeker.savedToHeroic(dungeon.mapId))
+    if (!holiday && heroic && seeker.savedToHeroic(dungeon.mapId))
         return LockReason.raidLocked;
-    const trigger = world.mapEntranceTrigger(dungeon.mapId, client);
+    const trigger = holiday ? null : world.mapEntranceTrigger(dungeon.mapId, client);
+    if (trigger && seeker.level < trigger.requiredLevel)
+        return LockReason.levelTooLow;
+    const uint[2] gearKey = [cast(uint) dungeon.mapId, dungeon.difficulty];
+    if (seeker.itemLevel < world.quests.dungeonFinder.requiredItemLevels.get(gearKey, 0))
+        return LockReason.gearTooLow;
     if (trigger is null)
         return 0;
-    if (seeker.level < trigger.requiredLevel)
-        return LockReason.levelTooLow;
     // either of two items will do, as at the entrance
     const items = heroic ? [trigger.heroicKey, trigger.heroicKey2] : [trigger.requiredItem, trigger.requiredItem2];
     if ((items[0] || items[1]) && !(items[0] && seeker.hasItem(items[0])) && !(items[1] && seeker.hasItem(items[1])))

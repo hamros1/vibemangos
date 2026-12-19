@@ -827,6 +827,22 @@ final class Inventory
         return slots[slot];
     }
 
+    /// TrinityCore 3.3.5's Dungeon Finder average of base item levels. Empty equipment slots count as zero.
+    float finderItemLevel() const
+    {
+        uint total, count;
+        foreach (ubyte slot; 0 .. equipmentSlotEnd)
+        {
+            if (slot == equipmentSlotBody || slot == equipmentSlotOffhand || slot == equipmentSlotRanged
+                || slot == equipmentSlotTabard)
+                continue;
+            if (const item = equipped(slot))
+                total += item.proto.details.itemLevel;
+            ++count;
+        }
+        return cast(float) total / count;
+    }
+
     /// Every item the owner has: in its own slots (buyback ones too), then in each bag.
     inout(Item)[] all() inout
     {

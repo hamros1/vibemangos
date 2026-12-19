@@ -13,7 +13,7 @@ import dmangos.log : info;
 import dmangos.mysql : MySqlConnection;
 
 /// The newest of sql/world/schema/NNNN-*.sql: what this build reads (tools/harness/schema-lint.py checks they agree).
-enum uint worldSchemaVersion = 35;
+enum uint worldSchemaVersion = 36;
 
 /// Refuses a world database older than `worldSchemaVersion`, naming the migrations it lacks.
 void requireWorldSchema(MySqlConnection world)

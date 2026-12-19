@@ -154,6 +154,11 @@ TABLES = [
         dict(name='first_quest_id', sql='int(10) unsigned', key=False, default='0', null=False, src=['firstQuestId']),
         dict(name='other_quest_id', sql='int(10) unsigned', key=False, default='0', null=False, src=['otherQuestId']),
     ]),
+    dict(name='dungeon_finder_gear', upstream='access_requirement', since=36, columns=[
+        dict(name='map_id', sql='int(10) unsigned', key=True, default=None, null=False, src=['mapId']),
+        dict(name='difficulty', sql='tinyint(3) unsigned', key=True, default=None, null=False, src=['difficulty']),
+        dict(name='item_level', sql='smallint(5) unsigned', key=False, default='0', null=False, src=['item_level']),
+    ]),
     dict(name='quest_poi_point', upstream='trinity_quest_poi_points', since=19, columns=[
         dict(name='quest_id', sql='int(10) unsigned', key=True, default=None, null=False, src=['QuestID']),
         dict(name='poi_id', sql='int(10) unsigned', key=True, default=None, null=False, src=['Idx1']),

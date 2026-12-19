@@ -2096,6 +2096,12 @@ def travel(db, source, target):
         f'LEFT JOIN {source}.access_requirement n ON n.mapId = t.target_map AND n.difficulty = 0 '
         f'LEFT JOIN {source}.access_requirement h ON h.mapId = t.target_map AND h.difficulty = 1',
         f't.ID NOT IN (SELECT area_trigger_id FROM {target}.area_trigger_teleport)')
+    # Dungeon Finder's gear locks belong to the map and difficulty, including those with no entrance trigger.
+    add(db, source, target, 'dungeon_finder_gear',
+        {'map_id': 't.mapId', 'difficulty': 't.difficulty', 'item_level': 't.item_level'},
+        f'{source}.access_requirement t',
+        f'NOT EXISTS (SELECT 1 FROM {target}.dungeon_finder_gear g '
+        f'WHERE g.map_id = t.mapId AND g.difficulty = t.difficulty)')
     add(db, source, target, 'area_trigger_tavern', {'area_trigger_id': 't.id', 'name': "IFNULL(t.name, '')"},
         f'{source}.areatrigger_tavern t', f't.id NOT IN (SELECT area_trigger_id FROM {target}.area_trigger_tavern)')
     add(db, source, target, 'quest_area_trigger', {'area_trigger_id': 't.id', 'quest_id': 't.quest'},

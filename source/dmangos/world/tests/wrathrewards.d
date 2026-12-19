@@ -1,5 +1,5 @@
 /// 3.3.5a's rewards by the world data: the reputation of Northrend's dungeons and the tabards that turn it to another
-/// faction, and a jewelcrafter's perfect gems.
+/// faction, Dungeon Finder gear locks, and a jewelcrafter's perfect gems.
 module dmangos.world.tests.wrathrewards;
 
 version (unittest):
@@ -9,6 +9,17 @@ import dmangos.clientversion : isWotlk;
 static if (isWotlk):
 
 import std.format : format;
+import std.algorithm.searching : canFind;
+import dmangos.bytes : ByteReader;
+import dmangos.protocol.dungeonfinder : ClientLfgJoin, ClientLfgSetRoles, JoinResult, LockReason;
+import dmangos.protocol.group : ClientGroupName;
+import dmangos.protocol.opcodes : Opcode;
+import dmangos.world.character.inventory : Item, ItemPosCount, itemPos;
+import dmangos.world.character.quests : QuestState, QuestStatus;
+import dmangos.world.core.defines;
+import dmangos.world.data.worlddata : ItemTemplate;
+import dmangos.world.social.dungeonqueue : DungeonRole;
+import dmangos.world.tests.testclient : TestClient, bodyOf;
 
 import dmangos.world.tests.realspelltests : haveRealData, RealWorld;
 import dmangos.world.objects.movement : Position;
@@ -256,4 +267,180 @@ unittest
     auto alliance = new Scene(utgardeKeep, door, [classPaladin], 80);
     alliance.run(2.seconds);
     assert(alliance.find(marrah) is null, alliance.seen());
+}
+
+private struct Gear
+{
+    ItemTemplate* head, other;
+
+    void setLevel(uint level, int headOffset = 0)
+    {
+        head.details.itemLevel = cast(uint)(cast(int) level + headOffset);
+        other.details.itemLevel = level;
+    }
+}
+
+private Gear equipForQueue(ref TestClient player)
+{
+    auto state = player.session.character.state;
+    auto inventory = state.inventory;
+    auto ignored = new ItemTemplate;
+    ignored.details.itemLevel = 300;
+    uint guid = cast(uint)(state.guid * 100);
+    ignored.stackable = 1;
+    foreach (slot; [equipmentSlotBody, equipmentSlotOffhand, equipmentSlotRanged, equipmentSlotTabard])
+        inventory.equip(itemPos(inventorySlotBag0, slot), new Item(++guid, ignored, state.guid));
+    inventory.store([ItemPosCount(itemPos(inventorySlotBag0, inventorySlotItemStart), 1)],
+        new Item(++guid, ignored, state.guid));
+    assert(inventory.finderItemLevel() == 0, "the four excluded slots and items in bags do not count");
+    Gear gear = Gear(new ItemTemplate, new ItemTemplate);
+    gear.head.details.itemLevel = 300;
+    inventory.equip(itemPos(inventorySlotBag0, equipmentSlotHead), new Item(++guid, gear.head, state.guid));
+    assert(inventory.finderItemLevel() == 20, "the other fourteen slots are counted as zero");
+    foreach (ubyte slot; equipmentSlotHead + 1 .. equipmentSlotEnd)
+        if (inventory.equipped(slot) is null)
+            inventory.equip(itemPos(inventorySlotBag0, slot), new Item(++guid, gear.other, state.guid));
+    return gear;
+}
+
+private uint lockReason(ref ByteReader r, uint slot)
+{
+    uint reason;
+    foreach (_; 0 .. r.read!uint)
+    {
+        const listed = r.read!uint, why = r.read!uint;
+        if (listed == slot)
+            reason = why;
+    }
+    return reason;
+}
+
+private uint playerLock(ref TestClient player, uint slot)
+{
+    player.write(Opcode.CMSG_LFD_PLAYER_LOCK_INFO_REQUEST, null);
+    auto r = ByteReader(bodyOf(player.read(), Opcode.SMSG_LFG_PLAYER_INFO));
+    foreach (_; 0 .. r.read!ubyte)
+    {
+        r.skip(21); // random reward: slot, done, money, XP, variable money and XP
+        r.skip(r.read!ubyte * 12); // item, display and count
+    }
+    return lockReason(r, slot);
+}
+
+private void join(ref TestClient player, uint slot)
+{
+    player.write(Opcode.CMSG_LFG_JOIN, ClientLfgJoin(roles: DungeonRole.tank, slots: [slot]));
+}
+
+private void leave(ref TestClient player)
+{
+    player.write(Opcode.CMSG_LFG_LEAVE, null);
+    player.read();
+}
+
+private void finishPrerequisite(ref TestClient player, uint quest)
+{
+    if (quest)
+        player.session.character.state.questStatus[quest] = QuestStatus(quest, QuestState.complete, rewarded: true);
+}
+
+/// Gear locks in the client lock pane, specific queues and the random heroic pool.
+unittest
+{
+    if (!haveRealData())
+        return;
+    auto w = RealWorld.make();
+    const world = w.context.worldData;
+    const client = w.context.clientData;
+    auto lead = w.character(900, "Finderlead", 1, 80, []);
+    auto member = w.character(901, "Findermate", 1, 80, []);
+    auto leadGear = equipForQueue(lead);
+    auto memberGear = equipForQueue(member);
+    auto queue = &w.context.groupService.dungeonFinder.queue;
+    enum uint nexusHeroic = 226, nexusNormal = 225;
+    const nexus = client.lfgDungeons.lookup(nexusHeroic);
+    assert(playerLock(lead, client.lfgDungeons.lookup(nexusNormal).slot) == 0, "normal Nexus has no gear lock");
+
+    // Both difficulties of the Trial of the Champion and the Frozen Halls have their own requirement rows.
+    immutable uint[2][] cases = [[nexusHeroic, 180], [245, 200], [249, 200], [251, 200], [252, 200],
+        [253, 200], [254, 200], [255, 219], [256, 219]];
+    foreach (ref test; cases)
+    {
+        const row = client.lfgDungeons.lookup(test[0]);
+        const level = test[1];
+        const trigger = world.mapEntranceTrigger(cast(uint) row.mapId, client);
+        const quest = row.difficulty ? trigger.requiredQuestHeroic : trigger.requiredQuest;
+        leadGear.setLevel(level, -1); // one point below the required total across fifteen slots
+        assert(playerLock(lead, row.slot) == LockReason.gearTooLow);
+        join(lead, row.slot);
+        auto denied = ByteReader(bodyOf(lead.read(), Opcode.SMSG_LFG_JOIN_RESULT));
+        assert(denied.read!uint == JoinResult.noSlotsPlayer && queue.ticketOf(900) is null);
+
+        leadGear.setLevel(level);
+        if (quest && !lead.session.character.quests.questRewarded(quest))
+            assert(playerLock(lead, row.slot) == LockReason.questNotCompleted, "gear does not waive the entrance quest");
+        finishPrerequisite(lead, quest);
+        finishPrerequisite(member, quest);
+        foreach (offset; [0u, 1])
+        {
+            leadGear.setLevel(level + offset);
+            assert(playerLock(lead, row.slot) == 0);
+            join(lead, row.slot);
+            auto accepted = ByteReader(bodyOf(lead.read(), Opcode.SMSG_LFG_JOIN_RESULT));
+            assert(accepted.read!uint == JoinResult.ok && queue.ticketOf(900).dungeons == [row.id]);
+            leave(lead);
+        }
+    }
+
+    w.db.saveDungeonDifficulty(900, 1);
+    const saved = w.context.dungeons.instanceFor(900, cast(uint) nexus.mapId);
+    assert(saved && playerLock(lead, nexus.slot) == LockReason.raidLocked);
+    w.context.dungeons.resetInstance(saved);
+    w.db.saveDungeonDifficulty(900, 0);
+
+    lead.write(Opcode.CMSG_GROUP_INVITE, ClientGroupName("Findermate"));
+    member.read();
+    member.write(Opcode.CMSG_GROUP_ACCEPT, null);
+    lead.read();
+    member.read();
+    assert(w.context.groups.of(900).members.length == 2);
+
+    leadGear.setLevel(230);
+    foreach (ref test; cases)
+    {
+        const row = client.lfgDungeons.lookup(test[0]);
+        memberGear.setLevel(test[1], -1);
+        join(lead, row.slot);
+        member.write(Opcode.CMSG_LFG_SET_ROLES, ClientLfgSetRoles(DungeonRole.damage));
+        auto denied = ByteReader(bodyOf(lead.read(), Opcode.SMSG_LFG_JOIN_RESULT));
+        assert(denied.read!uint == JoinResult.noSlotsParty && queue.ticketOf(900) is null);
+        denied.skip(4); // join result's extra reason
+        const count = denied.read!ubyte;
+        assert(count == 2);
+        foreach (_; 0 .. count)
+        {
+            const guid = denied.read!ulong;
+            assert(lockReason(denied, row.slot) == (guid == 901 ? LockReason.gearTooLow : 0));
+        }
+        member.read();
+
+        memberGear.setLevel(test[1]);
+        join(lead, row.slot);
+        member.write(Opcode.CMSG_LFG_SET_ROLES, ClientLfgSetRoles(DungeonRole.damage));
+        auto accepted = ByteReader(bodyOf(lead.read(), Opcode.SMSG_LFG_JOIN_RESULT));
+        assert(accepted.read!uint == JoinResult.ok && queue.ticketOf(900).dungeons == [row.id]);
+        leave(lead);
+        member.read();
+    }
+
+    // A mixed group can still queue for the random pool's lower-threshold heroics.
+    memberGear.setLevel(180);
+    join(lead, client.lfgDungeons.lookup(262).slot);
+    member.write(Opcode.CMSG_LFG_SET_ROLES, ClientLfgSetRoles(DungeonRole.damage));
+    auto accepted = ByteReader(bodyOf(lead.read(), Opcode.SMSG_LFG_JOIN_RESULT));
+    assert(accepted.read!uint == JoinResult.ok);
+    auto options = queue.ticketOf(900).dungeons;
+    assert(options.canFind(nexusHeroic));
+    foreach (ref test; cases[1 .. $])
+        assert(!options.canFind(test[0]), "the undergeared member excludes higher-threshold dungeons");
 }
