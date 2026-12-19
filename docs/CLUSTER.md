@@ -145,6 +145,10 @@ gateway is neither a voter nor the standby.
 to the others. Players connected directly to it are logged out, saved. For an update that changes the cluster protocol
 version, stop all nodes together.
 
+Classic's EventAI rule cutover uses cluster protocol 153. Stop all Classic nodes together for this upgrade.
+Creatures recovered from saved legacy EventAI state continue that state with the legacy interpreter. New spawns use
+rules when all their EventAI rows can be translated.
+
 **When a machine dies.** The others take over its part of the world once its lease has run out, about six seconds with
 the default settings. Players connected to it are disconnected and can log in again; players behind a gateway stay
 connected. [Failure handling](#failure-handling) has the details.

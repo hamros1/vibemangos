@@ -19,14 +19,15 @@ module dmangos.cluster.protocol;
 import std.exception : enforce;
 
 import dmangos.bytes : ByteReader, ByteWriter, PacketException;
+import dmangos.clientversion : byVersion;
 import dmangos.cluster.ownership : IdKind;
 import dmangos.cluster.regions : Region;
 import dmangos.serialization : deserialize, LengthPrefix, serialize;
 
 @safe: // the compiler checks every function here
 
-/// Changes whenever a message changes; nodes speaking another version are turned away.
-enum ushort protocolVersion = 152; // the cluster key's `LinkChallenge` and `LinkProof`
+/// Changes when peers must agree on message or handoff state. Classic 153 can send translated EventAI state.
+enum ushort protocolVersion = byVersion!(153, 152, 152);
 
 /// Size of a frame header.
 enum frameHeaderSize = 16;
@@ -1556,7 +1557,7 @@ private enum ulong protocolFingerprint = () {
 }();
 
 /// The protocol version whose messages `protocolFingerprint` was recorded for, and the fingerprint.
-private enum recordedVersion = 152, recordedFingerprint = 0x9892e7f7c95f17bfUL;
+private enum recordedVersion = byVersion!(153, 152, 152), recordedFingerprint = 0x9892e7f7c95f17bfUL;
 
 static assert(protocolVersion == recordedVersion && protocolFingerprint == recordedFingerprint,
     "the cluster messages (or protocolVersion) changed: if the messages changed, raise protocolVersion; then record "

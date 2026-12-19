@@ -11,16 +11,14 @@
  */
 module dmangos.world.data.eventairules;
 
+import dmangos.clientversion : byVersion;
 import dmangos.scripting.rulebook;
 import dmangos.world.creatures.eventai : ActionType, castAuraNotPresent, castForceTargetSelf, castInterruptPrevious,
-    castTriggered, EventAiAction, eventCombatAction, eventHeroicOnly, eventNormalOnly, eventRepeatable, EventAiData, EventAiEvent,
-    EventTarget, EventType;
+    castTriggered, EventAI, EventAiAction, eventCombatAction, eventHeroicOnly, eventNormalOnly, eventRepeatable,
+    EventAiData, EventAiEvent, EventTarget, EventType;
 
-/**
- * Whether this version's creatures run their EventAI as rules, those whose every row a rule says: off on each until
- * its creatures are seen to do the same both ways (`dmangos.world.tests.eventaiparity` is the start).
- */
-enum bool eventAiAsRules = false;
+/// Whether newly made creatures whose EventAI rows all translate run them as rules.
+enum bool eventAiAsRules = byVersion!(true, false, false);
 
 /// The first text group of the lines made from EventAI's texts (above those of the database's rules).
 enum uint firstGroup = 200;
@@ -442,7 +440,7 @@ final class EventAiRules
         Translated said;
         RuleBook book;
         if (events.length && translate(events, data, group, said) is null)
-            book = new EventAiRuleBook(entry, said, base);
+            book = new EventAiRuleBook(entry, said, base, events, data);
         prepared[key] = book;
         return book;
     }
@@ -468,18 +466,30 @@ final class EventAiRules
     }
 }
 
+/// A creature that saved legacy EventAI state keeps its original interpreter until it is spawned anew.
+package(dmangos.world) EventAI legacyEventAi(RuleBook book)
+{
+    if (auto translated = cast(EventAiRuleBook) book)
+        return new EventAI(translated.events, translated.data);
+    return null;
+}
+
 /// One translated creature's book. Its difficulty template can have a different entry from its spawn.
 private final class EventAiRuleBook : RuleBook
 {
     private uint entry;
     private Translated rows;
     private RuleBook base;
+    private const(EventAiEvent)[] events;
+    private const EventAiData data;
 
-    this(uint entry, Translated rows, RuleBook base)
+    this(uint entry, Translated rows, RuleBook base, const(EventAiEvent)[] events, const EventAiData data)
     {
         this.entry = entry;
         this.rows = rows;
         this.base = base;
+        this.events = events;
+        this.data = data;
     }
 
     const(CreatureRule)[] rulesOf(uint creature, uint spawn) { return rows.rules; }

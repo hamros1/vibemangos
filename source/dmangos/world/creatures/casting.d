@@ -22,6 +22,45 @@ import dmangos.world.combat : MeleeDamage, MeleeHitOutcome, VictimState;
 import dmangos.world.spells.casting : isNextMeleeSwingSpell, SpellMissInfo;
 import dmangos.world.spells : SpellInfo;
 
+@("a creature's saved EventAI state continues on a worker that uses rules for new spawns")
+unittest
+{
+    import dmangos.bytes : ByteReader, ByteWriter;
+    import dmangos.content.ruledriven;
+    import dmangos.scripting.registry : ScriptRuntime;
+    import dmangos.world.creatures.creature : Creature, CreatureParts, CreatureSpawn, CreatureTemplate;
+    import dmangos.world.creatures.eventai : ActionType, EventAiAction, EventAiData, EventAiEvent, EventType;
+    import dmangos.world.data.eventairules : EventAiRules;
+    import dmangos.world.tests.testdata : testClientData;
+
+    CreatureTemplate template_;
+    template_.entry = 513;
+    const spawn = CreatureSpawn(90_063, template_.entry, 0, 0, 0, 0, 0);
+    auto data = new EventAiData;
+    EventAiEvent timer = {id: 51_305, type: EventType.timerGeneric, chance: 100, params: [900, 900, 0, 0, 0, 0]};
+    timer.actions[0] = EventAiAction(ActionType.emote, [66, 0, 0]);
+    data.byCreature[template_.entry] = [timer];
+    auto client = testClientData();
+    auto before = new Creature(spawn, &template_, 384, 15, CreatureParts.init, client);
+    before.ai.setScript(data.eventsOf(template_.entry, spawn.guid), data);
+    before.ai.changeEventPhase(2, false);
+
+    ByteWriter saved;
+    before.ai.saveEventAi(saved);
+    auto after = new Creature(spawn, &template_, 384, 15, CreatureParts.init, client);
+    auto scripts = ScriptRuntime.of!(dmangos.content.ruledriven)();
+    after.ai.setBehaviour(scripts, "rule_driven");
+    after.ai.eventRules = (new EventAiRules(data, null)).forCreature(template_.entry, spawn.guid);
+    assert(after.ai.scripted && after.ai.eventRules !is null);
+    auto state = ByteReader(saved.data);
+    after.ai.loadEventAi(state);
+
+    ByteWriter restored;
+    after.ai.saveEventAi(restored);
+    assert(!after.ai.scripted && after.ai.eventRules is null);
+    assert(state.remaining == 0 && restored.data == saved.data);
+}
+
 /// See the module documentation.
 mixin template CreatureCasting()
 {
@@ -127,7 +166,20 @@ mixin template CreatureCasting()
     package void loadEventAi(ref imported!"dmangos.bytes".ByteReader reader)
     {
         const state = reader.readBytes(reader.read!uint);
-        if (script !is null && state.length)
+        if (!state.length)
+            return;
+        if (script is null && eventRules !is null)
+        {
+            import dmangos.world.data.eventairules : legacyEventAi;
+
+            if (auto legacy = legacyEventAi(eventRules))
+            {
+                scripts_.destroy(behaviour);
+                eventRules = null;
+                script = legacy;
+            }
+        }
+        if (script !is null)
             script.restoreState(state);
     }
 
