@@ -73,6 +73,8 @@ struct Aq40Signal
 {
     /// the copy to the Bug Trio: one of them fell (`value`: how many have)
     enum Tag royalDown = tag!"templeofahnqiraj.royal_down";
+    /// the copy to the last royal: leave its parting gift after its death has been recorded
+    enum Tag royalDeathGift = tag!"templeofahnqiraj.royal_death_gift";
     /// Skeram to an image: you are one (`value`: its health in tenths of a percent)
     enum Tag image = tag!"templeofahnqiraj.image";
     enum Tag teleport = tag!"templeofahnqiraj.teleport"; /// Skeram to an image: blink to place `value`
@@ -393,6 +395,8 @@ private mixin template Royalty()
 
     private void royalSignal(ref CreatureContext me, const ref Signal e)
     {
+        if (e.id == Aq40Signal.royalDeathGift && !consumed)
+            return deathAbility(me);
         if (e.id != Aq40Signal.royalDown)
             return;
         // One of us fell: the last two may die now; heal from the feast.
@@ -423,15 +427,6 @@ private mixin template Royalty()
         me.castSelf(despawnBrood, triggered: true);
         me.signalDungeon(Aq40Encounter.bugTrio, EncounterState.failed);
     }
-
-    private void royalDied(ref CreatureContext me, const ref Died e)
-    {
-        steps.clear();
-        if (consumed)
-            return;
-        me.signalDungeon(Aq40Encounter.bugTrio, EncounterState.done);
-        deathAbility(me);
-    }
 }
 
 /// Lord Kri: Cleave, Toxic Volley, Thrash; leaves a poison cloud.
@@ -448,7 +443,7 @@ struct Kri
     void on(ref CreatureContext me, const ref Spawned e) { me.deathPrevention(on: true); }
     void on(ref CreatureContext me, const ref Signal e) { royalSignal(me, e); }
     void on(ref CreatureContext me, const ref Damaged e) { royalDamaged(me, e); }
-    void on(ref CreatureContext me, const ref Died e) { royalDied(me, e); }
+    void on(ref CreatureContext me, const ref Died e) { steps.clear(); }
 
     void on(ref CreatureContext me, const ref Reset e) { royalReset(me); }
 
@@ -491,7 +486,7 @@ struct Vem
     void on(ref CreatureContext me, const ref Spawned e) { me.deathPrevention(on: true); }
     void on(ref CreatureContext me, const ref Signal e) { royalSignal(me, e); }
     void on(ref CreatureContext me, const ref Damaged e) { royalDamaged(me, e); }
-    void on(ref CreatureContext me, const ref Died e) { royalDied(me, e); }
+    void on(ref CreatureContext me, const ref Died e) { steps.clear(); }
 
     void on(ref CreatureContext me, const ref Reset e) { royalReset(me); }
 
@@ -541,7 +536,7 @@ struct Yauj
     void on(ref CreatureContext me, const ref Spawned e) { me.deathPrevention(on: true); }
     void on(ref CreatureContext me, const ref Signal e) { royalSignal(me, e); }
     void on(ref CreatureContext me, const ref Damaged e) { royalDamaged(me, e); }
-    void on(ref CreatureContext me, const ref Died e) { royalDied(me, e); }
+    void on(ref CreatureContext me, const ref Died e) { steps.clear(); }
 
     void on(ref CreatureContext me, const ref Reset e) { royalReset(me); }
 
@@ -1938,7 +1933,10 @@ unittest
     runtime.raise(h2, me2, Damaged(EntityRef(7), 9000, 2, 0));
     assert(!host2.despawning, "not devoured: it dies");
     runtime.raise(h2, me2, Died(EntityRef(7)));
-    assert(host2.dungeon[$ - 1] == Signal(EntityRef.init, Aq40Encounter.bugTrio, EncounterState.done));
+    assert(host2.dungeon[$ - 1] == Signal(EntityRef.init, Aq40Encounter.bugTrio, EncounterState.inProgress));
+    assert(!host2.casts.canFind(Vem.vengeance));
+    runtime.raise(h2, me2, Signal(EntityRef.init, Aq40Signal.royalDeathGift));
+    assert(host2.casts.canFind(Vem.vengeance), "the instance still gives the last royal its parting gift");
 }
 
 /// The Twin Emperors share one life: a blow to one lowers the other, and the death of one kills both.
@@ -2388,9 +2386,12 @@ unittest
     assert(room2.signals.canFind(Signal(yauj, Aq40Signal.royalDown, 2)), "Yauj not told she is the last");
     {
         auto c = InstanceContext(room2);
-        room2.killed ~= npcYauj;
         runtime.raise(h2, c, Signal(yauj, Aq40Encounter.bugTrio, EncounterState.done));
-        assert(c.releasedCheckpointActors.canFind(yauj));
+        assert(!c.checkpointRequested && ask(room2, h2, Aq40Encounter.bugTrio) == EncounterState.inProgress);
+        room2.killed ~= npcYauj;
+        runtime.raise(h2, c, CreatureDied(yauj, EntityRef.init, false));
+        assert(c.checkpointRequested && c.releasedCheckpointActors.canFind(yauj));
+        assert(room2.signals[$ - 1] == Signal(yauj, Aq40Signal.royalDeathGift, 0));
     }
 
     // After the trio's end, the devoured come with their cells and go again.
@@ -2424,4 +2425,10 @@ unittest
     room5.killed = [npcVeklor, npcVeknilash];
     auto h5 = restoredFrom(room5, saved.data, [lor, nilash], waiting);
     assert(ask(room5, h5, Aq40Encounter.twins) == EncounterState.done);
+
+    // The last royal's death landed, but the checkpoint ending the encounter did not.
+    auto room6 = new FakeChambers;
+    room6.killed = [npcYauj];
+    auto h6 = restoredFrom(room6, saved.data, null, waiting);
+    assert(ask(room6, h6, Aq40Encounter.bugTrio) == EncounterState.done && !waiting);
 }

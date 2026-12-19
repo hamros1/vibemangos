@@ -207,12 +207,14 @@ package mixin template TempleInstance()
                     copy.signal(t, Aq40Signal.royalDown, trioDeaths);
         }
 
-        /// The copy came back from its save with the trio's fight under way: those saved with it are the living, and the
-        /// others were devoured. A fight saved without any of them (an older save) has failed.
+        /// Reconcile the last royal's recorded death, or resume the fight with the royals saved alive.
         private void restoreTrio(ref InstanceContext copy)
         {
             if (!trioActive)
                 return;
+            foreach (entry; royalEntries)
+                if (copy.entryKilled(entry))
+                    return setTrio(copy, EncounterState.done); // the death landed before the encounter's save
             trioDevoured = 0;
             trioDeaths = 0;
             foreach (i, entry; royalEntries)
@@ -319,7 +321,7 @@ package mixin template TempleInstance()
             {
                 if (state == EncounterState.special)
                     royalDevoured(copy, e.from);
-                else
+                else if (state != EncounterState.done) // the instance's death event completes the trio
                     setTrio(copy, state, e.from);
                 return;
             }
@@ -576,10 +578,17 @@ package mixin template TempleInstance()
         void on(ref InstanceContext copy, const ref CreatureDied e)
         {
             import std.algorithm.mutation : remove;
-            import std.algorithm.searching : countUntil;
+            import std.algorithm.searching : canFind, countUntil;
 
             if (!e.summoned && e.creature.entry == npcCthun)
                 return setCthun(copy, EncounterState.done);
+            if (!e.summoned && trioActive && royalEntries[].canFind(e.creature.entry))
+            {
+                // The corpse, its loot and its respawn have already been queued by the deaths phase.
+                setTrio(copy, EncounterState.done);
+                copy.signal(e.creature, Aq40Signal.royalDeathGift);
+                return;
+            }
             // A brood slain is no longer kept.
             if (const index = trioBrood.countUntil(e.creature) + 1)
             {

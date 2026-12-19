@@ -969,8 +969,8 @@ final class Dungeons
     {
         if (auto state = instance in instances)
             foreach (guid; state.dead.byKey)
-                if (const idx = guid in spawnBook.spawnIndex)
-                    if (env.worldData.creatureSpawns[*idx].entry == entry)
+                if (const spawn = spawnBook.creatureSpawnOf(guid))
+                    if (spawn.entry == entry)
                         return true;
         return false;
     }

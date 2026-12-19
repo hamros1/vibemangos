@@ -1706,7 +1706,7 @@ unittest
 
 /**
  * The Bug Trio's fight survives a worker's crash: Kri devoured before it, the two left come back as they were, the
- * next brought down is devoured and the last one dies, and the encounter is done.
+ * next brought down is devoured and the last one dies. Her corpse and loot survive even if the last checkpoint did not.
  */
 unittest
 {
@@ -1744,14 +1744,28 @@ unittest
     s.kill(v);
     s.run(4.seconds);
     assert(s.said(-1_531_048) && s.find(npcVem) is null && y.alive, "Vem not devoured after the crash\n" ~ s.seen());
+    const during = s.savedData();
     s.kill(y);
+    assert(s.ask(Aq40Encounter.bugTrio) == EncounterState.inProgress, "completion must wait for the instance death event");
+    assert(y.loot !is null && y.loot.items.length, "Yauj dropped no loot");
+    const item = y.loot.items[0].itemId;
     s.run(2.seconds);
     assert(!y.alive && s.ask(Aq40Encounter.bugTrio) == EncounterState.done,
         format!"Yauj, the last, does not die after the crash, or the encounter is not done (%s)"(
         s.ask(Aq40Encounter.bugTrio)));
-    s.restartAfterCrash();
-    assert(s.ask(Aq40Encounter.bugTrio) == EncounterState.done && s.find(npcKri) is null && s.find(npcVem) is null
-        && s.find(npcYauj) is null, "a royal back after the trio's end");
+
+    void checkRestoredCorpse()
+    {
+        s.restartAfterCrash();
+        assert(s.ask(Aq40Encounter.bugTrio) == EncounterState.done && s.find(npcKri) is null && s.find(npcVem) is null
+            && s.find(npcYauj) is null, "a royal back after the trio's end");
+        auto corpse = s.map.creatureAt(yaujGuid);
+        assert(corpse !is null && !corpse.alive && corpse.loot !is null && corpse.loot.items.length
+            && corpse.loot.items[0].itemId == item, "Yauj's corpse or loot lost after recovery");
+    }
+    checkRestoredCorpse();
+    s.w.db.saveInstanceData(s.instance, during);
+    checkRestoredCorpse();
 }
 
 /**
