@@ -1357,7 +1357,9 @@ final class RemoteSpells
         import dmangos.world.combat.honor : HonorVictim;
         import dmangos.world.combat.unit : Blow;
         import dmangos.world.core.defines : UnitFlags;
-        import dmangos.world.spells.damage : remoteTargetAuraEffects, rollRemoteAreaDamage, unblockedAuraEffects;
+        import dmangos.world.spells.casting : SpellMissInfo;
+        import dmangos.world.spells.damage : PreparedSpellDamage, remoteTargetAuraEffects, rollPreparedSpellDamage,
+            SpellDamageRoll, unblockedAuraEffects;
         import dmangos.world.spells.procs : ProcEx, ProcHit, spellProcFlags;
 
         auto caster = impact.caster, victim = impact.victim;
@@ -1365,7 +1367,20 @@ final class RemoteSpells
         const spell = impact.spell;
         auto result = cast(AreaDamage) message; // the request holds no benefits to share with the reply
         result.reply = true;
-        rollRemoteAreaDamage(result, spell, victim);
+        const prepared = PreparedSpellDamage(caster: message.caster, casterLevel: message.casterLevel,
+            effect: message.effect, amount: message.amount, hitBonus: message.hitBonus, critChance: message.critChance,
+            frozenCritBonus: message.frozenCritBonus, critBonusFactor: message.critBonusFactor,
+            critBonusFlat: message.critBonusFlat, resistanceModifier: message.resistanceModifier,
+            alwaysHits: message.alwaysHits, groundTick: message.groundTick,
+            fromCreature: message.creatureCast || message.creatureArea);
+        auto roll = SpellDamageRoll(cast(SpellMissInfo) result.miss, result.damage, result.absorbed, result.resisted,
+            result.critical);
+        rollPreparedSpellDamage(prepared, spell, victim, roll);
+        result.miss = roll.miss;
+        result.damage = roll.damage;
+        result.absorbed = roll.absorbed;
+        result.resisted = roll.resisted;
+        result.critical = roll.critical;
         if (!result.miss)
         {
             const honor = victim.kind == UnitKind.player ? victim.session.honor.describeHonorVictim() : HonorVictim.init;

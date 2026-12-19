@@ -10,7 +10,7 @@ module dmangos.world.spells.damage;
 
 import std.typecons : Flag, No, Yes;
 
-import dmangos.cluster.protocol : AreaDamage, PartyHeal;
+import dmangos.cluster.protocol : PartyHeal;
 import dmangos.world.spells.caster : Caster;
 import dmangos.world.spells.glyphs : snakeTrapFactor;
 import dmangos.world.spells.relics : relicBonus;
@@ -743,7 +743,6 @@ unittest
     assert(spellRangeResult(shot, 0, 5, 5.1f, 1.5f, 1.5f, 1, true) == SpellCastResult.ok, "both running: 8/3 more");
 }
 
-/// Resolve a remote hit using the recipient's current combat stats and auras.
 /// Whether `spell` deals its damage in an area (an effect of damage at targets picked around a point or in a cone).
 private bool areaDamage(const(SpellInfo)* spell)
 {
@@ -805,7 +804,29 @@ private float areaFactor(ref Caster caster, const(SpellInfo)* spell, UnitRef vic
     return areaDamage(spell) ? areaTakenFactor(victim, school, ownCreature) * snakeTrapFactor(victim) : 1;
 }
 
-void rollRemoteAreaDamage(ref AreaDamage hit, const(SpellInfo)* spell, UnitRef victim)
+/// A spell impact with the caster's values already taken at cast time.
+package struct PreparedSpellDamage
+{
+    ulong caster;
+    uint casterLevel;
+    size_t effect;
+    float amount;
+    float hitBonus, critChance, frozenCritBonus, critBonusFactor, critBonusFlat;
+    int resistanceModifier;
+    bool alwaysHits, groundTick, fromCreature;
+}
+
+/// What a prepared impact did after the target's defenses.
+package struct SpellDamageRoll
+{
+    SpellMissInfo miss;
+    uint damage, absorbed, resisted;
+    bool critical;
+}
+
+/// Resolve the impact against the target's current combat stats and auras.
+package void rollPreparedSpellDamage(const ref PreparedSpellDamage hit, const(SpellInfo)* spell, UnitRef victim,
+    ref SpellDamageRoll result)
 {
     import std.algorithm.comparison : max;
     import std.random : uniform, uniform01;
@@ -821,7 +842,7 @@ void rollRemoteAreaDamage(ref AreaDamage hit, const(SpellInfo)* spell, UnitRef v
             || immune.toEffect(SpellEffect.schoolDamage, spell.casting.effectMechanic[hit.effect],
                 spell.casting.applyAuraName[hit.effect])))
     {
-        hit.miss = SpellMissInfo.immune;
+        result.miss = SpellMissInfo.immune;
         return;
     }
     const resistance = max(0, victim.resistance(school) + hit.resistanceModifier);
@@ -830,19 +851,19 @@ void rollRemoteAreaDamage(ref AreaDamage hit, const(SpellInfo)* spell, UnitRef v
     {
         const isPlayer = isPlayerGuid(hit.caster);
         const caster = Fighter(guid: hit.caster, player: isPlayer, playerControlled: isPlayer, level: hit.casterLevel);
-        hit.miss = rollSpellHit(caster, target, *spell, resistance, hit.hitBonus, *rng);
-        if (hit.miss)
+        result.miss = rollSpellHit(caster, target, *spell, resistance, hit.hitBonus, *rng);
+        if (result.miss)
             return;
     }
     if (!hit.groundTick)
         victim.hostileSpellLanded();
     target = victim.fighter;
     uint damage = cast(uint) max(0, (hit.amount + target.damageTakenFlat[school]) * target.damageTaken[school]
-        * (isWotlk ? areaTakenFactor(victim, school, hit.creatureCast || hit.creatureArea) : 1));
+        * (isWotlk ? areaTakenFactor(victim, school, hit.fromCreature) : 1));
     const frozenBonus = ClassRules.frozenForSpellCrit(victim) ? hit.frozenCritBonus : 0;
-    hit.critical = !hit.groundTick && !(spell.attributesEx2 & spellAttrEx2CantCrit)
+    result.critical = !hit.groundTick && !(spell.attributesEx2 & spellAttrEx2CantCrit)
         && uniform01(*rng) * 100 < hit.critChance + frozenBonus + spellCritTaken(*victim.auraSet, school);
-    if (hit.critical)
+    if (result.critical)
         damage += cast(uint) max(0, damage / 2 * hit.critBonusFactor + hit.critBonusFlat);
     if (hit.groundTick && school == 0)
     {
@@ -854,10 +875,10 @@ void rollRemoteAreaDamage(ref AreaDamage hit, const(SpellInfo)* spell, UnitRef v
         const reduced = partiallyResisted(damage, resistance, hit.casterLevel, target, binary: false,
             uniform!"[]"(1u, 10000u, *rng));
         damage = reduced.damage;
-        hit.resisted = reduced.resisted;
+        result.resisted = reduced.resisted;
     }
-    hit.absorbed = victim.absorb(school, damage);
-    hit.damage = damage;
+    result.absorbed = victim.absorb(school, damage);
+    result.damage = damage;
 }
 
 /// How a heal comes.
