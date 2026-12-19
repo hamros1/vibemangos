@@ -4,7 +4,6 @@
 # each of these alone, and fails on one that passes now: take its line out. Only ever shrinks: make a module's tests
 # version-aware (the version's own values, or `static if` around what is 1.12's alone), then take it off.
 ClientTbc dmangos.world.character.death
-ClientTbc dmangos.world.character.inventory
 ClientTbc dmangos.world.character.itemhandlers
 ClientTbc dmangos.world.character.loothandlers
 ClientTbc dmangos.world.character.moveorders
@@ -62,7 +61,6 @@ ClientWotlk dmangos.content.onyxia
 ClientWotlk dmangos.world.character.death
 ClientWotlk dmangos.world.character.environment
 ClientWotlk dmangos.world.character.exploration
-ClientWotlk dmangos.world.character.inventory
 ClientWotlk dmangos.world.character.itemhandlers
 ClientWotlk dmangos.world.character.loot
 ClientWotlk dmangos.world.character.loothandlers
