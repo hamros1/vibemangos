@@ -53,7 +53,9 @@ uint[] taxiNodeRow(uint id, float x, float y, float z, uint horde, uint alliance
 
 uint[] taxiPathNodeRow(uint id, uint path, uint index, float x, float y, float z)
 {
-    return dbcFixtureRow!taxiPathNodeFormat(id, path, index, 0, floatBits(x), floatBits(y), floatBits(z), 0, 0);
+    auto row = new uint[taxiPathNodeFormat.length];
+    row[0 .. 7] = [id, path, index, 0, floatBits(x), floatBits(y), floatBits(z)];
+    return row;
 }
 
 enum ubyte raceHuman = 1, raceOrc = 2;

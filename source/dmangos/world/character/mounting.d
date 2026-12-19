@@ -224,18 +224,10 @@ unittest
     me.auras.add(makeAura(context.worldData.spells.spell(horse), me.state.guid, 1, -1, Yes.positive, [0, 0, 0]));
     assert(me.mounting.mounted && me.state.values.get!UNIT_FIELD_MOUNTDISPLAYID != 0);
     anduin.read();
-    ubyte[] castAt(uint spell)
-    {
-        ByteWriter w;
-        w.put(spell);
-        SpellTargets(TargetFlags.self, 0).write(w);
-        return w.data.dup;
-    }
-
     // A spell: "You are mounted"; one allowed mounted goes, and the player stays on its mount.
-    anduin.write(Opcode.CMSG_CAST_SPELL, castAt(bolt));
-    assert(bodyOf(anduin.read(), Opcode.SMSG_CAST_RESULT) == castResultPacket(bolt, SpellCastResult.notMounted).body_);
-    anduin.write(Opcode.CMSG_CAST_SPELL, castAt(banner));
+    anduin.castSpell(1, bolt);
+    assert(bodyOf(anduin.read(), Opcode.SMSG_CAST_RESULT) == castResultPacket(bolt, SpellCastResult.notMounted, null, 1).body_);
+    anduin.castSpell(2, banner);
     assert(opcodesOf(anduin.read()).canFind(Opcode.SMSG_SPELL_GO), "allowed while mounted");
     assert(me.mounting.mounted, "the server does not dismount for a cast");
     // A triggered one is never refused.
@@ -256,6 +248,6 @@ unittest
 
     // Dismounted, the spell goes.
     anduin.read();
-    anduin.write(Opcode.CMSG_CAST_SPELL, castAt(bolt));
+    anduin.castSpell(3, bolt);
     assert(opcodesOf(anduin.read()).canFind(Opcode.SMSG_SPELL_GO));
 }

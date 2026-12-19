@@ -243,13 +243,13 @@ static if (isWotlk)
         client.session.character.state.spells ~= timedHeal;
         client.read();
 
-        client.castWrathSpell(11, timedHeal);
+        client.castSpell(11, timedHeal);
         auto start = response(client, Opcode.SMSG_SPELL_START);
         start.readPackedGuid();
         start.readPackedGuid();
         assert(start.read!ubyte == 11 && start.read!uint == timedHeal);
 
-        client.castWrathSpell(12, timedHeal);
+        client.castSpell(12, timedHeal);
         auto busy = response(client, Opcode.SMSG_CAST_RESULT);
         assert(busy.read!ubyte == 12 && busy.read!uint == timedHeal
             && busy.read!ubyte == SpellCastResult.spellInProgress);
@@ -266,7 +266,7 @@ static if (isWotlk)
         done.readPackedGuid();
         assert(done.read!ubyte == 11 && done.read!uint == timedHeal);
 
-        client.castWrathSpell(13, timedHeal);
+        client.castSpell(13, timedHeal);
         response(client, Opcode.SMSG_SPELL_START);
         client.write(Opcode.CMSG_CANCEL_CAST, ClientCancelCast(12, timedHeal));
         assert(client.session.character.spells.generic.active);
@@ -274,7 +274,7 @@ static if (isWotlk)
         auto fail = response(client, Opcode.SMSG_SPELL_FAILURE);
         fail.readPackedGuid();
         assert(fail.read!ubyte == 13 && fail.read!uint == timedHeal);
-        client.castWrathSpell(14, timedHeal);
+        client.castSpell(14, timedHeal);
         response(client, Opcode.SMSG_SPELL_START);
     }
 
@@ -300,9 +300,9 @@ static if (isWotlk)
         assert(character.state.castSpeedFactor() == 1.5f);
         client.read();
 
-        client.castWrathSpell(21, quickHeal);
+        client.castSpell(21, quickHeal);
         response(client, Opcode.SMSG_SPELL_GO);
-        client.castWrathSpell(31, secondCategory);
+        client.castSpell(31, secondCategory);
         response(client, Opcode.SMSG_SPELL_GO);
         ByteWriter handoff;
         character.spells.writeCastHandoff(handoff);
@@ -311,19 +311,19 @@ static if (isWotlk)
         assert(reader.empty);
 
         now += 999.msecs;
-        client.castWrathSpell(32, secondCategory);
+        client.castSpell(32, secondCategory);
         auto otherEarly = response(client, Opcode.SMSG_CAST_RESULT);
         assert(otherEarly.read!ubyte == 32 && otherEarly.read!uint == secondCategory
             && otherEarly.read!ubyte == SpellCastResult.notReady);
         now += 1.msecs;
-        client.castWrathSpell(33, secondCategory);
+        client.castSpell(33, secondCategory);
         response(client, Opcode.SMSG_SPELL_GO);
         now += 499.msecs;
-        client.castWrathSpell(22, quickHeal);
+        client.castSpell(22, quickHeal);
         auto early = response(client, Opcode.SMSG_CAST_RESULT);
         assert(early.read!ubyte == 22 && early.read!uint == quickHeal && early.read!ubyte == SpellCastResult.notReady);
         now += 1.msecs;
-        client.castWrathSpell(23, quickHeal);
+        client.castSpell(23, quickHeal);
         response(client, Opcode.SMSG_SPELL_GO);
 
         now += 1500.msecs;
@@ -333,7 +333,7 @@ static if (isWotlk)
         triggered.readPackedGuid();
         assert(triggered.read!ubyte == 0 && triggered.read!uint == quickHeal);
         assert((triggered.read!uint & 0x40000) != 0, "triggered casts must leave the client's GCD alone");
-        client.castWrathSpell(24, quickHeal);
+        client.castSpell(24, quickHeal);
         response(client, Opcode.SMSG_SPELL_GO);
     }
 
@@ -351,15 +351,15 @@ static if (isWotlk)
         enum ubyte paladin = 2;
         auto world = RealWorld.make();
         auto client = world.character(7, "Uther", paladin, 80, [devotionAura, blessingOfMight]);
-        client.castWrathSpell(41, devotionAura);
+        client.castSpell(41, devotionAura);
         response(client, Opcode.SMSG_SPELL_GO);
-        client.castWrathSpell(42, blessingOfMight);
+        client.castSpell(42, blessingOfMight);
         response(client, Opcode.SMSG_SPELL_GO);
-        client.castWrathSpell(43, devotionAura);
+        client.castSpell(43, devotionAura);
         auto early = response(client, Opcode.SMSG_CAST_RESULT);
         assert(early.read!ubyte == 43 && early.read!uint == devotionAura && early.read!ubyte == SpellCastResult.notReady);
         world.now += 1500.msecs;
-        client.castWrathSpell(44, devotionAura);
+        client.castSpell(44, devotionAura);
         response(client, Opcode.SMSG_SPELL_GO);
     }
 
@@ -392,17 +392,17 @@ static if (isWotlk)
         const slow = world.context.spellInfo(curseOfTongues);
         character.auras.add(makeAura(slow, enemy, 1, -1, No.positive, [-50, 0, 0]));
 
-        client.castWrathSpell(51, strike, enemy);
+        client.castSpell(51, strike, enemy);
         response(client, Opcode.SMSG_SPELL_GO);
         const energy = character.state.values.power(Power.energy);
         assert(energy < 100);
         world.now += 999.msecs;
-        client.castWrathSpell(52, strike, enemy);
+        client.castSpell(52, strike, enemy);
         auto early = response(client, Opcode.SMSG_CAST_RESULT);
         assert(early.read!ubyte == 52 && early.read!uint == strike && early.read!ubyte == SpellCastResult.notReady);
         assert(character.state.values.power(Power.energy) == energy);
         world.now += 1.msecs;
-        client.castWrathSpell(53, strike, enemy);
+        client.castSpell(53, strike, enemy);
         response(client, Opcode.SMSG_SPELL_GO);
         assert(character.state.values.power(Power.energy) < energy);
     }

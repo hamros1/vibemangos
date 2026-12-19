@@ -201,17 +201,24 @@ enum float groupXpDistance = 74;
 
 unittest
 {
+    import dmangos.clientversion : byVersion;
+
     // Same level: 45 + 5 * level.
     assert(killGain(1, KillValue(1)) == 50 && killGain(10, KillValue(10)) == 95);
     // Higher: 5% a level, at most four.
     assert(killGain(10, KillValue(12)) == 104 && killGain(10, KillValue(20)) == 114); // 104.5: to even
     // Lower: down to nothing at the grey level.
     assert(killGain(10, KillValue(8)) == 68 && killGain(10, KillValue(4)) == 0); // 95 * (1 - 2/7)
-    assert(grayLevel(10) == 4 && grayLevel(20) == 13 && grayLevel(50) == 39 && grayLevel(60) == 47);
-    assert(isGray(60, 47) && !isGray(60, 48) && isGray(10, 4) && !isGray(10, 5));
-    // Elites: double in the world and in raids, two and a half in a dungeon; a multiplier.
+    enum grayAt60 = byVersion!(47u, 51u, 51u);
+    assert(grayLevel(10) == 4 && grayLevel(20) == 13 && grayLevel(50) == 39 && grayLevel(60) == grayAt60);
+    assert(isGray(60, grayAt60) && !isGray(60, grayAt60 + 1) && isGray(10, 4) && !isGray(10, 5));
+    // The base for a kill uses the map's expansion.
+    assert(baseGain(60, 60, 0) == 345);
+    assert(baseGain(60, 60, 1) == byVersion!(345, 535, 535));
+    assert(baseGain(60, 60, 2) == byVersion!(345, 535, 880));
+    // Elites are worth double in the world and in raids. Dungeons have their own multiplier.
     assert(killGain(10, KillValue(10, true)) == 190 && killGain(10, KillValue(10, true, KillPlace.raid)) == 190);
-    assert(killGain(10, KillValue(10, true, KillPlace.dungeon)) == 238);
+    assert(killGain(10, KillValue(10, true, KillPlace.dungeon)) == byVersion!(238u, 238u, 261u));
     assert(killGain(10, KillValue(10, false, KillPlace.world, 0.5f)) == 48);
     assert(killGain(10, KillValue(10, false, KillPlace.world, 1, true)) == 0);
     // Wowpedia's (2008) duo examples: the solo XP of a level 35 on a level 30, of a 36 on a 34.

@@ -300,17 +300,21 @@ struct TestClient
             session.receive(piece);
     }
 
-    static if (isWotlk)
+    /// Sends a spell request using the current client's packet layout.
+    void castSpell(ubyte number, uint id, ulong target = 0)
     {
-        /// Sends a 3.3.5a spell request with its own client cast number and targets.
-        void castWrathSpell(ubyte number, uint id, ulong target = 0)
+        static if (isTbc)
+        {
+            import dmangos.loadgen.wire : castSpellRequest = castSpell, clientLayout;
+
+            write(Opcode.CMSG_CAST_SPELL, castSpellRequest(clientLayout, number, id, target));
+        }
+        else
         {
             import dmangos.world.spells.casting : SpellTargets, TargetFlags;
 
             ByteWriter request;
-            request.put(number);
             request.put(id);
-            request.put(ubyte(0));
             SpellTargets(target ? TargetFlags.unit : TargetFlags.self, target).write(request);
             write(Opcode.CMSG_CAST_SPELL, request.data);
         }
