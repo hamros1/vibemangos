@@ -43,7 +43,7 @@ mixin template DbScriptPlayers()
         else if (!env.worldDatabase.enqueueScriptQuestCredit(env.settings.realmId, credit))
             return;
         // The owner's poll also finds the row if the player moves or either worker loses its link.
-        const node = context.remoteKillRecipient(player, map).node;
+        const node = runtime.playerNode(player, map);
         if (!node || node == env.settings.cluster.nodeId)
             return;
         auto notifyOwner = () { cluster.scriptQuestCreditElsewhere(node, credit); };
@@ -74,7 +74,7 @@ mixin template DbScriptPlayers()
                 : call.source.creature !is null ? call.source.creature.template_.entry : 0;
             const receiver = who.state.lowGuid;
             if (step.datalong)
-                afterCommitOrNow(call.planned, () { context.templateLetter(step.datalong, sender, receiver, step.datalong3); });
+                afterCommitOrNow(call.planned, () { runtime.templateLetter(step.datalong, sender, receiver, step.datalong3, 0); });
             return;
         }
         case ScriptCommand.createItem:

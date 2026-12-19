@@ -375,7 +375,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
     /// The dungeon copies this node hosts and the binds to them (`dmangos.world.instances.dungeons`).
     Dungeons dungeons;
 
-    import dmangos.world.creatures.dbscripts : DbScripts;
+    import dmangos.world.creatures.dbscripts : DbScriptRuntime, DbScripts;
 
     /// The database scripts (`dbscripts_on_*`) under way (`dmangos.world.creatures.dbscripts`).
     DbScripts dbScripts;
@@ -691,7 +691,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
         // (each takes those made before it: the order matters)
         services_ = new ServiceHost;
         fleet_ = new Ships(this);
-        dbScripts = new DbScripts(this, fleet_, cluster_);
+        dbScripts = new DbScripts(this, this, this, fleet_, cluster_);
         tickets = new TicketDesk;
         objectRespawns_ = new ObjectRespawns(this, fleet_, cluster_, dbScripts);
         objectScripts_ = new ObjectScripts(this, services_);
@@ -772,6 +772,11 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
         traps = new Traps(this, battlegrounds, objectScripts_);
         conditions = new WorldConditions(this, battlegrounds, dungeons, calendar,
             warEffortHere, invasionHere, &instanceScript);
+        dbScripts.attachRuntime(DbScriptRuntime(objectRespawns: objectRespawns_, loans: loans_, recovery: recovery,
+            dungeons: dungeons, scripts: scripts_, summons: summons, conditions: conditions,
+            clock: () => startUnixMillis + (now() - startClock).total!"msecs",
+            instanceScript: &instanceScript, playerNode: (ulong player, Map where) => remoteKillRecipient(player, where).node,
+            templateLetter: &templateLetter));
         if (config.cluster.enabled && !config.cluster.gateway)
             conditions.readOutdoorWorldStates();
         if (sharedBattles !is null) sharedBattles.attach(this);

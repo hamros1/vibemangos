@@ -35,7 +35,7 @@ mixin template DbScriptSpawning()
         if (template_ is null || template_.type == GameObjectType.door || template_.type == GameObjectType.fishingNode)
             return;
         if (template_.type == GameObjectType.chest)
-            if (const state = map.instanceId in context.dungeons.instances)
+            if (const state = map.instanceId in runtime.dungeons.instances)
                 if (spawn.guid in state.usedUp || spawn.guid in state.chests)
                     return;
         auto made = spawnBook.objectFactory.make(*spawn);
@@ -45,14 +45,14 @@ mixin template DbScriptSpawning()
         {
             const deadline = env.unixTime + despawnSeconds;
             scriptedGameObjects[GameObjectOnMap(map, made.guid)] = deadline;
-            context.objectRespawns.rememberUnopenedReward(made, deadline);
+            runtime.objectRespawns.rememberUnopenedReward(made, deadline);
         }
-        if (!map.instanceId && context.objectRespawns.gameObjectRespawnAt.remove(spawn.guid))
+        if (!map.instanceId && runtime.objectRespawns.gameObjectRespawnAt.remove(spawn.guid))
             env.worldDatabase.saveGameObjectRespawn(spawn.guid, 0);
         map.addObject(made);
         // The dungeon's script hears of it as of any object of the copy (a ritual's bell, a trap).
         if (map.instanceId)
-            if (auto script = map.instanceId in context.instanceScripts)
+            if (auto script = runtime.instanceScript(map.instanceId))
             {
                 import dmangos.scripting.api : EntityRef, ObjectLoaded;
 
@@ -125,8 +125,8 @@ mixin template DbScriptSpawning()
             const spawn = &env.worldData.gameObjectSpawns[spawnBook.gameObjectSpawnIndex[counter]];
             if (const proto = spawn.entry in env.worldData.gameObjectTemplates)
             {
-                const staticDespawn = !respawn && context.recovery.durableStaticDespawn(*spawn, *proto);
-                if (staticDespawn || context.recovery.durableScriptedSpawn(*spawn, *proto))
+                const staticDespawn = !respawn && runtime.recovery.durableStaticDespawn(*spawn, *proto);
+                if (staticDespawn || runtime.recovery.durableScriptedSpawn(*spawn, *proto))
                 {
                     ByteWriter bytes;
                     serialize(bytes, OutdoorScriptedObject(guid, delay));
@@ -233,14 +233,14 @@ mixin template DbScriptSpawning()
                 return;
             }
         }
-        if (auto object = context.summonWildGameObject(map, entry, at, duration))
-            context.recovery.checkpointOutdoorScriptObject(map, object, immediate: true);
+        if (auto object = runtime.summons.summonWildGameObject(map, entry, at, duration))
+            runtime.recovery.checkpointOutdoorScriptObject(map, object, immediate: true);
     }
 
     bool usesOutdoorObjectQueue(Map map, uint entry, uint duration)
     {
         const proto = entry in env.worldData.gameObjectTemplates;
-        return duration && cluster.sharesCells && proto !is null && context.recovery.durableOutdoorObject(map, proto.type);
+        return duration && cluster.sharesCells && proto !is null && runtime.recovery.durableOutdoorObject(map, proto.type);
     }
 
     bool queueOutdoorObject(Map map, uint entry, Position at, uint duration)
@@ -324,7 +324,7 @@ mixin template DbScriptSpawning()
         import dmangos.world.creatures.creature : TempSpawnType;
 
         const lifetime = payload.duration ? TempSpawnType.timedOutOfCombatOrDead : TempSpawnType.dead;
-        auto creature = context.summons.prepareCreatureSummon(map, payload.entry, payload.at, lifetime, payload.duration,
+        auto creature = runtime.summons.prepareCreatureSummon(map, payload.entry, payload.at, lifetime, payload.duration,
             payload.source);
         return ScriptCreatureSpawn(creature, payload.relay, payload.target);
     }
@@ -332,7 +332,7 @@ mixin template DbScriptSpawning()
     private void stageScriptCreature(Map map, ScriptCreatureSpawn spawn, ref OutdoorScriptStep planned)
     {
         scope (failure) spawn.creature.ai.releaseBehaviour();
-        spawn.checkpoint = context.recovery.outdoorCreatureCheckpoint(spawn.creature);
+        spawn.checkpoint = runtime.recovery.outdoorCreatureCheckpoint(spawn.creature);
         if (spawn.checkpoint.actor && spawn.relay)
             if (auto steps = env.worldData.dbScripts.steps(DbScriptType.relay, spawn.relay))
             {
@@ -350,10 +350,10 @@ mixin template DbScriptSpawning()
     private void publishScriptCreature(Map map, ScriptCreatureSpawn summon)
     {
         if (summon.checkpoint.actor)
-            context.recovery.outdoorQuestActors[summon.creature.guid] = summon.checkpoint;
-        context.summons.publishCreatureSummon(map, summon.creature);
+            runtime.recovery.outdoorQuestActors[summon.creature.guid] = summon.checkpoint;
+        runtime.summons.publishCreatureSummon(map, summon.creature);
         if (!summon.checkpoint.actor)
-            context.recovery.checkpointOutdoorCreature(summon.creature, immediate: true);
+            runtime.recovery.checkpointOutdoorCreature(summon.creature, immediate: true);
         if (summon.relayRun !is null)
             scriptRuns ~= summon.relayRun;
         else if (summon.relay)

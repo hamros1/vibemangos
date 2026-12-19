@@ -29,11 +29,20 @@ import dmangos.mysql : MySqlConnection;
 import dmangos.world.character : Character;
 import dmangos.world.creatures.creature : Creature;
 import dmangos.world.combat.unit : UnitRef;
+import dmangos.scripting.registry : ScriptRuntime;
+import dmangos.world.cluster.creatureloans : CreatureLoans;
+import dmangos.world.cluster.regionrecovery : RegionRecoverer;
+import dmangos.world.core.map : Map;
 import dmangos.world.data.database : OutdoorQuestUpdate, OutdoorScriptCheckpoint, OutdoorSummonRequest, OutdoorWorldState,
     QuestActorCheckpoint;
+import dmangos.world.data.worldconditions : WorldConditions;
+import dmangos.world.instances.dungeons : Dungeons;
+import dmangos.world.instances.scripthost : InstanceScript;
 import dmangos.grid : noCell;
 import dmangos.world.objects.movement : Position;
+import dmangos.world.objects.respawns : ObjectRespawns;
 import dmangos.world.character.quests : QuestStatus;
+import dmangos.world.spells.summons : Summons;
 
 /// Which table a script comes from.
 enum DbScriptType : ubyte
@@ -493,6 +502,23 @@ package(dmangos.world) struct OutdoorScriptStep
     }
 }
 
+/// The services available once the world has built the systems that use its database scripts.
+package(dmangos.world) struct DbScriptRuntime
+{
+    ObjectRespawns objectRespawns;
+    CreatureLoans loans;
+    RegionRecoverer recovery;
+    Dungeons dungeons;
+    ScriptRuntime scripts;
+    Summons summons;
+    WorldConditions conditions;
+
+    long delegate() clock;
+    InstanceScript delegate(uint instance) instanceScript;
+    ushort delegate(ulong player, Map where) playerNode;
+    void delegate(uint mailTemplate, uint sender, uint recipient, uint money, uint delay) templateLetter;
+}
+
 /**
  * The database scripts under way on this node (`WorldContext.dbScripts`): starting a script, the steps due each
  * tick, the commands, and their checkpoints across the cluster.
@@ -501,7 +527,7 @@ final class DbScripts
 {
     import dmangos.bytes : ByteReader, ByteWriter;
     import dmangos.world.objects : temporaryCounterStart;
-    import dmangos.world.core.context : WorldContext;
+    import dmangos.world.core.mapworld : MapWorld;
 
     import dmangos.world.core.worldenvironment : WorldEnvironment;
     private WorldEnvironment env; /// what it runs on: data, settings, time, database
@@ -513,23 +539,28 @@ final class DbScripts
     private IdSource ids; /// new ids
     import dmangos.world.core.spawnbook : SpawnBook;
     private SpawnBook spawnBook; /// the spawns, their makers and respawns
-    private WorldContext context;
+    private DbScriptRuntime runtime;
     import dmangos.world.objects.ships : Ships;
     private Ships fleet; /// the ships and zeppelins
     import dmangos.world.cluster.hooks : ClusterHooks;
     private ClusterHooks cluster; /// how this node reaches the others
 
     ///
-    this(WorldContext context, Ships fleet, ClusterHooks cluster)
+    this(MapWorld world, MapDirectory mapDir, SpawnBook spawnBook, Ships fleet, ClusterHooks cluster)
     {
-        this.context = context;
         this.fleet = fleet;
         this.cluster = cluster;
-        this.env = context;
-        this.mapDir = context;
-        this.players = context;
-        this.ids = context;
-        this.spawnBook = context;
+        this.env = world;
+        this.mapDir = mapDir;
+        this.players = world;
+        this.ids = world;
+        this.spawnBook = spawnBook;
+    }
+
+    /// The composition root supplies these after making the other world systems, before loading cells.
+    package(dmangos.world) void attachRuntime(DbScriptRuntime runtime)
+    {
+        this.runtime = runtime;
     }
 
     import dmangos.cluster.protocol : ScriptCreatureStep, ScriptGameObject, ScriptQuestCredit;
@@ -579,7 +610,7 @@ final class DbScripts
         if (!peer || message.sequence <= lastCreatureStep.get(peer, 0) || !env.canWrite()
             || message.table > DbScriptType.max || cast(int) (fleet.transportNow() - message.sentAt) > maxTransitMs)
             return;
-        if (env.clientData.maps.lookup(message.map) is null || context.dungeons.instanceable(message.map))
+        if (env.clientData.maps.lookup(message.map) is null || runtime.dungeons.instanceable(message.map))
             return;
         lastCreatureStep[peer] = message.sequence;
         const type = cast(DbScriptType) message.table;
@@ -621,7 +652,7 @@ final class DbScripts
     {
         if (!peer || command.sequence <= lastScriptGameObject.get(peer, 0) || !env.canWrite()
             || command.action > ScriptGameObject.Action.max
-            || env.clientData.maps.lookup(command.map) is null || context.dungeons.instanceable(command.map))
+            || env.clientData.maps.lookup(command.map) is null || runtime.dungeons.instanceable(command.map))
             return;
         lastScriptGameObject[peer] = command.sequence;
         final switch (command.action)
@@ -683,11 +714,6 @@ final class DbScripts
             }
         }
         return run;
-    }
-
-    private long scriptClock()
-    {
-        return context.startUnixMillis + (env.now() - context.startClock).total!"msecs";
     }
 
     /// Runs the steps whose time has come, `diff` milliseconds on.
@@ -1049,7 +1075,7 @@ final class DbScripts
         if (!isCreatureGuid(source.guid) || counter >= temporaryCounterStart || cluster.regionOwnerAround is null)
             return noCell;
         const spawn = spawnBook.creatureSpawnOf(counter);
-        if (spawn is null || spawn.map != map.id || context.loans.creatureOnLoan(counter)
+        if (spawn is null || spawn.map != map.id || runtime.loans.creatureOnLoan(counter)
             || cluster.regionOwnerAround(map.id, Position(spawn.x, spawn.y, spawn.z), 0) != source.node)
             return noCell;
         return cellKeyAt(spawn.x, spawn.y);
@@ -1107,7 +1133,7 @@ final class DbScripts
 
     private bool scriptConditionMet(Map map, uint id, Character player)
     {
-        return player is null ? context.mapConditionMet(map, id) : player.npcs.conditionMet(id);
+        return player is null ? runtime.conditions.mapConditionMet(map, id) : player.npcs.conditionMet(id);
     }
 
     /// Carries out a step's command; true if the script should stop.
@@ -1146,7 +1172,7 @@ final class DbScripts
         case ScriptCommand.tempSpawnCreature:
         {
             auto at = Position(step.x, step.y, step.z, step.o);
-            if (source.exists && context.summons.resolveCreatureSummonPosition(map, source.guid, at))
+            if (source.exists && runtime.summons.resolveCreatureSummonPosition(map, source.guid, at))
                 placeScriptCreature(map, step, at, source.guid, target.guid, type, 0, forwarded: false, planned);
             break;
         }
