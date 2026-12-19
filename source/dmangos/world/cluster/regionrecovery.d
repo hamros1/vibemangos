@@ -564,7 +564,7 @@ final class RegionRecoverer
                     }
     }
 
-    package void waitForCombatPlayer(Creature creature)
+    package(dmangos.world) void waitForCombatPlayer(Creature creature)
     {
         if (creature.ai !is null && creature.ai.inCombat)
             foreach (target; creature.ai.threatList.byKey)

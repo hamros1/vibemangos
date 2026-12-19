@@ -821,12 +821,18 @@ final class Dungeons
             m = mapDir.map(mapId, id);
         }
         const before = m.objectCount - m.replicaCount;
-        auto copy = battlegroundOfMap(mapId) ? context.battlegrounds.find(id) : null;
+        const bg = battlegroundOfMap(mapId);
+        auto copy = bg ? context.battlegrounds.find(id) : null;
         ArrivedObject[] arrived;
         m.migrateIn(bundle, (const ref Migrant migrant) {
             auto object = migrants.restoreWorldMigrant(migrant, m);
             if (auto creature = cast(Creature) object)
+            {
                 creature.instanceId = id;
+                // A clean transfer's player can still be waiting for the old owner's writes.
+                if (!bg && creature.alive)
+                    recovery.waitForCombatPlayer(creature);
+            }
             else if (auto go = cast(GameObject) object)
             {
                 if (copy !is null && go.spawn.battlegroundPowerUp
