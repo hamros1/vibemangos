@@ -34,13 +34,12 @@ unittest
 final class Homebind
 {
     import dmangos.world.character.teleport : Travel;
-    import dmangos.world.character.roles : peer, PlayerSelf;
-    import dmangos.world.character : Character;
+    import dmangos.world.character.roles : peer, PlayerInWorld;
     import dmangos.world.session : Handles, WorldState;
 
     import dmangos.world.core.worldenvironment : WorldEnvironment;
 
-    private PlayerSelf me;
+    private PlayerInWorld me;
     // The player's other parts it calls (`handPeers`).
     @peer private
     {
@@ -54,7 +53,7 @@ final class Homebind
     private Dungeons dungeons;
 
     ///
-    this(Character me, WorldEnvironment env, Groups groups, Dungeons dungeons)
+    this(PlayerInWorld me, WorldEnvironment env, Groups groups, Dungeons dungeons)
     {
         this.me = me;
         this.env = env;

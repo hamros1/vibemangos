@@ -25,9 +25,8 @@ enum size_t mostOwnEvents = 30, mostGuildEvents = 100;
 final class CalendarBook
 {
     import dmangos.world.social.grouphandlers : Grouping;
-    import dmangos.world.character.roles : peer, PlayerSelf;
+    import dmangos.world.character.roles : peer, PlayerInWorld;
     import dmangos.protocol.packet : Packet;
-    import dmangos.world.character : Character;
     import dmangos.world.character.achievements : packedTime;
     import dmangos.world.core.context : WorldContext;
     import dmangos.world.core.names : normalizePlayerName;
@@ -38,7 +37,7 @@ final class CalendarBook
     import dmangos.world.social.guild : Guild, Guilds;
     import dmangos.world.social.postoffice : PostOffice;
 
-    private PlayerSelf me;
+    private PlayerInWorld me;
     // The player's other parts it calls (`handPeers`).
     @peer private
     {
@@ -54,7 +53,7 @@ final class CalendarBook
     private long nextEventAt; /// Unix time: when the player may make another event
 
     ///
-    this(Character me, WorldContext context, WorldEnvironment env, GroupDirectory directory, PostOffice postOffice,
+    this(PlayerInWorld me, WorldContext context, WorldEnvironment env, GroupDirectory directory, PostOffice postOffice,
         Guilds guilds)
     {
         this.me = me;

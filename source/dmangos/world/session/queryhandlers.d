@@ -18,7 +18,7 @@ final class Queries
 {
     import dmangos.world.character.itemhandlers : Bags;
     import dmangos.world.combat.combathandlers : Melee;
-    import dmangos.world.character.roles : peer, PlayerSelf;
+    import dmangos.world.character.roles : peer, PlayerInWorld;
     import dmangos.protocol.item : ClientReadItem;
     import dmangos.protocol.query : ClientItemNameQuery, ClientPageTextQuery;
     import dmangos.world.session.queries : creatureQueryResponse, gameObjectQueryResponse, itemQueryResponse;
@@ -31,8 +31,7 @@ final class Queries
     import dmangos.world.session : Handles, WorldState;
     import dmangos.bytes;
 
-    private PlayerSelf me;
-    private Character character; // the whole player, for what takes it
+    private PlayerInWorld me;
     // The player's other parts it calls (`handPeers`).
     @peer private
     {
@@ -45,10 +44,9 @@ final class Queries
     private PlayerDirectory players;
 
     ///
-    this(Character me, WorldEnvironment env, PlayerDirectory players)
+    this(PlayerInWorld me, WorldEnvironment env, PlayerDirectory players)
     {
         this.me = me;
-        this.character = me;
         this.env = env;
         this.players = players;
     }
@@ -185,10 +183,11 @@ final class Queries
         const a = me.state.position, b = other.state.position;
         if (a.distanceSq(b) > 28.0f ^^ 2)
             return;
+        PlayerInWorld inspected = other;
         // 2.4.3: anyone not hostile, the other faction's too in a sanctuary (the cores' `CanAttack` only)
         if ((!isTbc
                 && env.clientData.teamForRace(me.state.race) != env.clientData.teamForRace(other.state.race))
-            || (other !is character && canAttack(melee.relatingNow(), other.melee.relatingNow(), env.clientData)))
+            || (inspected !is me && canAttack(melee.relatingNow(), other.melee.relatingNow(), env.clientData)))
             return;
         static if (isWotlk)
             me.deliver(wotlkInspect(request.guid, other));

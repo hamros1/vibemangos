@@ -23,7 +23,7 @@ final class GmActions
     import dmangos.world.character.moveorders : MoveOrders;
     import dmangos.world.session.movementhandlers : PlayerMovement;
     import dmangos.world.creatures.pethandlers : Pets;
-    import dmangos.world.character.roles : peer, PlayerSelf;
+    import dmangos.world.character.roles : peer, PlayerInWorld;
     import dmangos.world.character : Character;
     import dmangos.world.core.context : WorldContext;
     import dmangos.world.core.worldenvironment : WorldEnvironment;
@@ -31,7 +31,7 @@ final class GmActions
     import dmangos.world.session : Handles, WorldState;
     import dmangos.bytes;
 
-    private PlayerSelf me;
+    private PlayerInWorld me;
     private Character character; // the whole player, for what takes it
     // The player's other parts it calls (`handPeers`).
     @peer private

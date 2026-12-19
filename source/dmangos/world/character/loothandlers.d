@@ -233,7 +233,7 @@ final class Looting
     import dmangos.world.character.questhandlers : QuestLog;
     import dmangos.world.character.reputationhandlers : Reputations;
     import dmangos.world.social.tradehandlers : Trading;
-    import dmangos.world.character.roles : peer, PlayerSelf;
+    import dmangos.world.character.roles : peer, PlayerInWorld;
     import dmangos.world.character : Character, PlayerDirectory;
     import dmangos.world.cluster.hooks : ClusterHooks;
     import dmangos.world.core.map : MapDirectory;
@@ -244,7 +244,7 @@ final class Looting
     import dmangos.bytes;
     import dmangos.world.spells.auras : AuraInterrupt;
 
-    private PlayerSelf me;
+    private PlayerInWorld me;
     private Character character; // the whole player, for what takes it
     // The player's other parts it calls (`handPeers`).
     @peer private

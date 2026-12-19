@@ -40,7 +40,7 @@ final class Melee
     import dmangos.world.combat.pvp : PvP;
     import dmangos.world.character.reputationhandlers : Reputations;
     import dmangos.world.spells.spellhandlers : Spells;
-    import dmangos.world.character.roles : peer, PlayerSelf;
+    import dmangos.world.character.roles : peer, PlayerInWorld;
     import dmangos.world.social.group : GroupUpdate;
     import dmangos.protocol.unit : ServerStandStateUpdate;
     import core.time : Duration;
@@ -52,7 +52,7 @@ final class Melee
     import dmangos.world.session : Handles, WorldState;
     import dmangos.bytes;
 
-    private PlayerSelf me;
+    private PlayerInWorld me;
     private Character character; // the whole player, for what takes it
     // The player's other parts it calls (`handPeers`).
     @peer private

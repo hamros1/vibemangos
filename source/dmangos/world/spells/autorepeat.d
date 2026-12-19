@@ -8,7 +8,6 @@ import std.typecons : Flag, No, Yes;
 
 import core.time : Duration;
 import dmangos.protocol.spell : cancelAutoRepeat;
-import dmangos.world.character : Character;
 import dmangos.protocol.updatefields;
 import dmangos.world.spells : SpellInfo;
 import dmangos.world.spells.casting : SpellCastResult, SpellTargets, TargetFlags;
@@ -18,8 +17,8 @@ import dmangos.world.spells.spellhandlers : Spells;
 final class AutoRepeat
 {
     import dmangos.world.combat.combathandlers : Melee;
-    import dmangos.world.character.roles : peer, PlayerSelf;
-    private PlayerSelf me;
+    import dmangos.world.character.roles : peer, PlayerInWorld;
+    private PlayerInWorld me;
     // The player's other parts it calls (`handPeers`).
     @peer private
     {
@@ -34,7 +33,7 @@ final class AutoRepeat
     private Phase phase;
 
     ///
-    this(Character me, Spells spells)
+    this(PlayerInWorld me, Spells spells)
     {
         this.me = me;
         this.spells = spells;

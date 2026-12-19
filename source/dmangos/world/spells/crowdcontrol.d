@@ -21,14 +21,14 @@ final class CrowdControl
     import dmangos.world.combat.combathandlers : Melee;
     import dmangos.world.session.movementhandlers : PlayerMovement;
     import dmangos.world.spells.spellhandlers : Spells;
-    import dmangos.world.character.roles : peer, PlayerSelf;
-    import dmangos.world.character : Character;
+    import dmangos.world.character.roles : peer, PlayerInWorld;
+    import dmangos.world.core.map : Inhabitant;
     import dmangos.world.session : Handles, WorldState;
 
     import dmangos.world.core.worldenvironment : WorldEnvironment;
 
-    private PlayerSelf me;
-    private Character character; // the whole player, for what takes it
+    private PlayerInWorld me;
+    private Inhabitant inhabitant;
     // The player's other parts it calls (`handPeers`).
     @peer private
     {
@@ -41,10 +41,10 @@ final class CrowdControl
     private WorldEnvironment env;
 
     ///
-    this(Character me, WorldEnvironment env)
+    this(PlayerInWorld me, WorldEnvironment env, Inhabitant inhabitant)
     {
         this.me = me;
-        this.character = me;
+        this.inhabitant = inhabitant;
         this.env = env;
     }
 
@@ -185,7 +185,9 @@ final class CrowdControl
         const at = me.state.position;
         foreach (who; me.map.playersNear(at, 100))
         {
-            if (who.session is null || who.session is character || !who.alive || who.untouchable || !canAttack(melee.relatingNow(), who.relating, env.clientData))
+            Inhabitant player = who.session;
+            if (player is null || player is inhabitant || !who.alive || who.untouchable
+                || !canAttack(melee.relatingNow(), who.relating, env.clientData))
                 continue;
             // Another the same master holds is on its side (CMaNGOS: the charmer's faction, a friend).
             if (who.session.state !is null && who.session.state.values.get!(imported!"dmangos.protocol.updatefields".UNIT_FIELD_CHARMEDBY) == npcCharmer)
@@ -264,7 +266,7 @@ final class CrowdControl
         if (immobilized && !controlledWalk.finalized)
         {
             stopControlledWalk();
-            me.map.relocated(character);
+            me.map.relocated(inhabitant);
         }
         if (!controlledWalk.finalized)
         {
@@ -274,11 +276,11 @@ final class CrowdControl
             if (controlledRelocate <= 0)
             {
                 controlledRelocate = 500;
-                me.map.relocated(character);
+                me.map.relocated(inhabitant);
             }
             if (!controlledWalk.finalized)
                 return;
-            me.map.relocated(character);
+            me.map.relocated(inhabitant);
         }
         if (feared || confused)
         {
@@ -304,14 +306,14 @@ final class CrowdControl
         stopControlledWalk();
         controlledRetry = 0;
         movement.resetMovementCheck();
-        me.map.relocated(character);
+        me.map.relocated(inhabitant);
         sendClientControl(enabled: true);
     }
 
     private void stopControlledWalk()
     {
         if (!controlledWalk.finalized)
-            me.map.sendToWatchers(character, monsterStop(me.state.guid, me.state.position,
+            me.map.sendToWatchers(inhabitant, monsterStop(me.state.guid, me.state.position,
                 controlledWalkId), Yes.includeSelf);
         controlledWalk = MoveSpline.init;
     }
@@ -375,7 +377,7 @@ final class CrowdControl
         controlledWalk = MoveSpline(path, run ? SplineFlags.runMode : SplineFlags.none,
             speed > 0 ? speed : 2.5f, ++controlledWalkId);
         controlledRelocate = 500;
-        me.map.sendToWatchers(character, monsterMove(me.state.guid, controlledWalk), Yes.includeSelf);
+        me.map.sendToWatchers(inhabitant, monsterMove(me.state.guid, controlledWalk), Yes.includeSelf);
     }
 }
 

@@ -145,9 +145,9 @@ another (a set, not a count); one that no longer reaches a recorded member has i
 the taxi, rituals, trading and the rest): tools/harness/reach-uses.txt records which of Character's members (its own,
 and its mixins') each part reaches, and which at construction. A part should take what it needs when it is made, as
 the context's users do (design audit C1). A part names the player `me` by its roles (`PlayerPresence`,
-`PlayerReplies`, `PlayerAccess`, or their sum `PlayerSelf`; world/character/roles.d), and the other parts it calls as
-fields marked `@peer`, which the player hands it once all its parts exist (parts call each other both ways, so no
-order of construction could); tools/harness/peer-uses.txt records each part's peers, only lowered too. `character` is the
+`PlayerReplies`, `PlayerAccess`). `PlayerInWorld` combines presence and replies, and `PlayerSelf` adds access.
+The part marks the fields for the other parts it calls with `@peer`. The player hands them over once all its parts
+exist, because parts can call each other both ways. The record in `tools/harness/peer-uses.txt` can only shrink. `character` is the
 whole player, kept by a part that passes it on or needs a member no role has: what counts as a reach. Both read the source alike (`tools/harness/deps.py`, its cases tested in
 `tools/harness/test_deps.py`): only names the class has count, so a field of another type under the same name does
 not; comments, strings and unittest blocks do not.

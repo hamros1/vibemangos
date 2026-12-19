@@ -35,14 +35,14 @@ import dmangos.world.social.dungeonqueue : DungeonAsk, dungeonNumbers, rolesForC
 /// See the module documentation.
 final class Grouping
 {
-    import dmangos.world.character.roles : PlayerSelf;
+    import dmangos.world.character.roles : PlayerInWorld;
     import dmangos.world.character : Character, PlayerDirectory;
     import dmangos.world.core.context : WorldContext;
     import dmangos.world.instances.dungeons : Dungeons;
     import dmangos.world.social.group : Groups;
     import dmangos.world.session : Handles, WorldState;
 
-    private PlayerSelf me;
+    private PlayerInWorld me;
     private Character character; // the whole player, for what takes it
 
     // What it uses of the world, handed at construction.

@@ -103,7 +103,7 @@ final class NpcServices
     import dmangos.world.character.talenthandlers : Talents;
     import dmangos.world.character.taxihandlers : Taxi;
     import dmangos.world.events.zonepvp : ZonePvp;
-    import dmangos.world.character.roles : peer, PlayerSelf;
+    import dmangos.world.character.roles : peer, PlayerInWorld;
     import dmangos.world.spells.auras : AuraInterrupt;
     import dmangos.world.character : Character;
     import dmangos.world.cluster.hooks : ClusterHooks;
@@ -115,7 +115,7 @@ final class NpcServices
     import dmangos.world.session : Handles, WorldState;
     import dmangos.bytes;
 
-    private PlayerSelf me;
+    private PlayerInWorld me;
     private Character character; // the whole player, for what takes it
     // The player's other parts it calls (`handPeers`).
     @peer private

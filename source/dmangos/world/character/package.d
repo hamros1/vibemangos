@@ -431,7 +431,7 @@ final class Character : OnlinePlayer, PlayerSelf, Looter, BattlegroundParticipan
         rituals = new Rituals(this, env, fleet, groupRelay, groups, ids, players);
         pvp = new PvP(this, context, groups);
         mounting = new Mounting(this, context);
-        crowdControl = new CrowdControl(this, context);
+        crowdControl = new CrowdControl(this, context, inhabitant: this);
         guardians = new Guardians(this, context,
             (map, entry, at, type, durationMs, summoner) => context.summonCreature(map, entry, at, type, durationMs, summoner),
             &context.creatureFactory.setLevel);
