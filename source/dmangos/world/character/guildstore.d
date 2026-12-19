@@ -6,13 +6,15 @@ module dmangos.world.character.guildstore;
 
 package mixin template GuildStore()
 {
+    import dmangos.world.character.guildrows;
+
     /// See `WorldDatabase.loadGuilds`.
     GuildRecord[] loadGuilds()
     {
         GuildRecord[] guilds;
-        foreach (row; characters.query!"SELECT guildid FROM guild"())
+        foreach (row; characters.select!(GuildIdRow, "FROM guild")())
         {
-            auto g = loadGuild(row.get!uint(0));
+            auto g = loadGuild(row.id);
             if (!g.isNull)
                 guilds ~= g.get;
         }
@@ -22,33 +24,19 @@ package mixin template GuildStore()
     /// See `WorldDatabase.loadGuild`.
     Nullable!GuildRecord loadGuild(uint id)
     {
-        const rows = characters.query!("SELECT guildid, name, leaderguid, EmblemStyle, EmblemColor, BorderStyle, "
-            ~ "BorderColor, BackgroundColor, IFNULL(info, ''), IFNULL(motd, ''), createdate FROM guild WHERE guildid = ?")(id);
+        const rows = characters.select!(GuildRow, "FROM guild WHERE guildid = ?")(id);
         if (rows.length == 0)
             return Nullable!GuildRecord.init;
-        const r = rows[0];
-        GuildRecord g;
-        g.id = r.get!uint(0);
-        g.name = r.get!string(1);
-        g.leader = r.get!uint(2);
-        foreach (i; 0 .. 5)
-            g.emblem[i] = r.get!uint(3 + i);
-        g.info = r.get!string(8);
-        g.motd = r.get!string(9);
-        g.created = r.get!long(10);
-        foreach (row; characters.query!"SELECT rid, rname, rights FROM guild_rank WHERE guildid = ? ORDER BY rid"(id))
-            g.ranks ~= GuildRankRecord(row.get!uint(0), row.get!string(1), row.get!uint(2));
-        foreach (row; characters.query!("SELECT m.guid, m.rank, IFNULL(m.pnote, ''), IFNULL(m.offnote, ''), c.name, "
-                ~ "c.level, c.class, c.zone, c.logout_time, c.account FROM guild_member m JOIN characters c "
+        auto g = rows[0].toRecord();
+        foreach (row; characters.select!(GuildRankRow, "FROM guild_rank WHERE guildid = ? ORDER BY rid")(id))
+            g.ranks ~= row.toRecord();
+        foreach (row; characters.select!(GuildMemberRow, "FROM guild_member m JOIN characters c "
                 ~ "ON c.guid = m.guid WHERE m.guildid = ?")(id))
-            g.members ~= GuildMemberRecord(row.get!uint(0), row.get!uint(1), row.get!string(2), row.get!string(3),
-                row.get!string(4), cast(ubyte) row.get!uint(5), cast(ubyte) row.get!uint(6), row.get!uint(7),
-                row.get!long(8), row.get!uint(9));
+            g.members ~= row.toRecord();
         // The newest 100 events, put oldest first (`LoadGuildEventLogFromDB`).
-        foreach_reverse (row; characters.query!("SELECT LogGuid, EventType, PlayerGuid1, PlayerGuid2, NewRank, "
-                ~ "TimeStamp FROM guild_eventlog WHERE guildid = ? ORDER BY TimeStamp DESC, LogGuid DESC LIMIT 100")(id))
-            g.events ~= GuildEventRecord(row.get!uint(0), cast(ubyte) row.get!uint(1), row.get!uint(2), row.get!uint(3),
-                cast(ubyte) row.get!uint(4), row.get!long(5));
+        foreach_reverse (row; characters.select!(GuildEventRow,
+                "FROM guild_eventlog WHERE guildid = ? ORDER BY TimeStamp DESC, LogGuid DESC LIMIT 100")(id))
+            g.events ~= row.toRecord();
         static if (isTbc)
             loadGuildBank(g);
         return nullable(g);
@@ -57,67 +45,33 @@ package mixin template GuildStore()
     /// 2.4.3: a guild's bank: its gold, tabs, rights by rank, members' takings today, log (the newest 25 of each).
     private void loadGuildBank(ref GuildRecord g)
     {
-        foreach (row; characters.query!"SELECT BankMoney FROM guild WHERE guildid = ?"(g.id))
-            g.bankMoney = row.get!ulong(0);
-        foreach (row; characters.query!("SELECT TabId, TabName, TabIcon, IFNULL(TabText, '') FROM guild_bank_tab "
-                ~ "WHERE guildid = ? ORDER BY TabId")(g.id))
-            if (row.get!uint(0) == g.bankTabs.length)
-                g.bankTabs ~= GuildBankTabRecord(cast(ubyte) row.get!uint(0), row.get!string(1), row.get!string(2),
-                    row.get!string(3));
-        foreach (row; characters.query!"SELECT rid, BankMoneyPerDay FROM guild_rank WHERE guildid = ?"(g.id))
+        foreach (row; characters.select!(GuildBankMoneyRow, "FROM guild WHERE guildid = ?")(g.id))
+            g.bankMoney = row.money;
+        foreach (row; characters.select!(GuildBankTabRow, "FROM guild_bank_tab WHERE guildid = ? ORDER BY TabId")(g.id))
+            if (row.id == g.bankTabs.length)
+                g.bankTabs ~= row.toRecord();
+        foreach (row; characters.select!(GuildBankRankMoneyRow, "FROM guild_rank WHERE guildid = ?")(g.id))
             foreach (ref r; g.ranks)
-                if (r.id == row.get!uint(0))
-                    r.bankMoneyPerDay = row.get!uint(1);
-        foreach (row; characters.query!"SELECT TabId, rid, gbright, SlotPerDay FROM guild_bank_right WHERE guildid = ?"(g.id))
-            if (row.get!uint(0) < 6)
+                if (r.id == row.rank)
+                    r.bankMoneyPerDay = row.moneyPerDay;
+        foreach (row; characters.select!(GuildBankRightRow, "FROM guild_bank_right WHERE guildid = ?")(g.id))
+            if (row.tab < 6)
                 foreach (ref r; g.ranks)
-                    if (r.id == row.get!uint(1))
+                    if (r.id == row.rank)
                     {
-                        r.tabRights[row.get!uint(0)] = row.get!uint(2);
-                        r.tabSlotsPerDay[row.get!uint(0)] = row.get!uint(3);
+                        r.tabRights[row.tab] = row.rights;
+                        r.tabSlotsPerDay[row.tab] = row.slotsPerDay;
                     }
-        foreach (row; characters.query!("SELECT guid, BankResetTimeMoney, BankRemMoney, BankResetTimeTab0, BankRemSlotsTab0, "
-                ~ "BankResetTimeTab1, BankRemSlotsTab1, BankResetTimeTab2, BankRemSlotsTab2, BankResetTimeTab3, "
-                ~ "BankRemSlotsTab3, BankResetTimeTab4, BankRemSlotsTab4, BankResetTimeTab5, BankRemSlotsTab5 "
-                ~ "FROM guild_member WHERE guildid = ?")(g.id))
+        foreach (row; characters.select!(GuildMemberBankRow, "FROM guild_member WHERE guildid = ?")(g.id))
             foreach (ref m; g.members)
-                if (m.guid == row.get!uint(0))
-                {
-                    m.bank.moneyDayStart = row.get!uint(1);
-                    m.bank.moneyLeft = row.get!uint(2);
-                    foreach (i; 0 .. 6)
-                    {
-                        m.bank.tabDayStart[i] = row.get!uint(3 + 2 * i);
-                        m.bank.slotsLeft[i] = row.get!uint(4 + 2 * i);
-                    }
-                }
-        foreach_reverse (row; characters.query!("SELECT LogGuid, TabId, EventType, PlayerGuid, ItemOrMoney, ItemStackCount, "
-                ~ "DestTabId, TimeStamp FROM guild_bank_eventlog WHERE guildid = ? ORDER BY TimeStamp DESC, LogGuid DESC "
-                ~ "LIMIT 175")(g.id))
-            g.bankEvents ~= GuildBankEventRecord(row.get!uint(0), cast(ubyte) row.get!uint(1),
-                cast(ubyte) row.get!uint(2), row.get!uint(3), row.get!uint(4), cast(ubyte) row.get!uint(5),
-                cast(ubyte) row.get!uint(6), row.get!long(7));
-        foreach (row; characters.query!("SELECT b.TabId, b.SlotId, i.guid, i.itemEntry, i.creatorGuid, i.giftCreatorGuid, "
-                ~ "i.count, i.duration, i.charges, i.flags, i.enchantments, i.randomPropertyId, i.durability, i.itemTextId "
-                ~ "FROM guild_bank_item b JOIN item_instance i ON i.guid = b.item_guid WHERE b.guildid = ?")(g.id))
-        {
-            GuildBankItemRecord b;
-            b.tab = cast(ubyte) row.get!uint(0);
-            b.slot = cast(ubyte) row.get!uint(1);
-            b.item.guid = row.get!uint(2);
-            b.item.entry = row.get!uint(3);
-            b.item.creator = row.get!uint(4);
-            b.item.giftCreator = row.get!uint(5);
-            b.item.count = row.get!uint(6);
-            b.item.duration = row.get!uint(7);
-            b.item.charges = row.get!string(8);
-            b.item.flags = row.get!uint(9);
-            b.item.enchantments = row.get!string(10);
-            b.item.randomPropertyId = row.get!int(11);
-            b.item.durability = row.get!uint(12);
-            b.item.textId = row.get!uint(13);
-            g.bankItems ~= b;
-        }
+                if (m.guid == row.guid)
+                    m.bank = row.toRecord();
+        foreach_reverse (row; characters.select!(GuildBankEventRow, "FROM guild_bank_eventlog WHERE guildid = ? "
+                ~ "ORDER BY TimeStamp DESC, LogGuid DESC LIMIT 175")(g.id))
+            g.bankEvents ~= row.toRecord();
+        foreach (row; characters.select!(GuildBankItemRow,
+                "FROM guild_bank_item b JOIN item_instance i ON i.guid = b.item_guid WHERE b.guildid = ?")(g.id))
+            g.bankItems ~= row.toRecord();
     }
 
     /// See `WorldDatabase.saveGuildBankItem`.
@@ -444,9 +398,9 @@ package mixin template GuildStore()
     {
         ArenaTeamRecord[] teams;
         static if (isTbc)
-            foreach (row; characters.query!"SELECT arenateamid FROM arena_team"())
+            foreach (row; characters.select!(ArenaTeamIdRow, "FROM arena_team")())
             {
-                auto t = loadArenaTeam(row.get!uint(0));
+                auto t = loadArenaTeam(row.id);
                 if (!t.isNull)
                     teams ~= t.get;
             }
@@ -458,32 +412,14 @@ package mixin template GuildStore()
     {
         static if (isTbc)
         {
-            const rows = characters.query!("SELECT t.arenateamid, t.name, t.captainguid, t.type, t.BackgroundColor, "
-                ~ "t.EmblemStyle, t.EmblemColor, t.BorderStyle, t.BorderColor, IFNULL(s.rating, 0), "
-                ~ "IFNULL(s.games_week, 0), IFNULL(s.wins_week, 0), IFNULL(s.games_season, 0), "
-                ~ "IFNULL(s.wins_season, 0), IFNULL(s.`rank`, 0) FROM arena_team t "
+            const rows = characters.select!(ArenaTeamRow, "FROM arena_team t "
                 ~ "LEFT JOIN arena_team_stats s ON s.arenateamid = t.arenateamid WHERE t.arenateamid = ?")(id);
             if (rows.length == 0)
                 return Nullable!ArenaTeamRecord.init;
-            const r = rows[0];
-            ArenaTeamRecord t;
-            t.id = r.get!uint(0);
-            t.name = r.get!string(1);
-            t.captain = r.get!uint(2);
-            t.type = cast(ubyte) r.get!uint(3);
-            foreach (i; 0 .. 5)
-                t.emblem[i] = r.get!uint(4 + i);
-            t.rating = r.get!uint(9);
-            t.gamesWeek = r.get!uint(10);
-            t.winsWeek = r.get!uint(11);
-            t.gamesSeason = r.get!uint(12);
-            t.winsSeason = r.get!uint(13);
-            t.rank = r.get!uint(14);
-            foreach (m; characters.query!("SELECT m.guid, m.played_week, m.wons_week, m.played_season, "
-                    ~ "m.wons_season, m.personal_rating, c.name, c.class FROM arena_team_member m "
+            auto t = rows[0].toRecord();
+            foreach (m; characters.select!(ArenaTeamMemberRow, "FROM arena_team_member m "
                     ~ "JOIN characters c ON c.guid = m.guid WHERE m.arenateamid = ?")(id))
-                t.members ~= ArenaTeamMemberRecord(m.get!uint(0), m.get!uint(1), m.get!uint(2), m.get!uint(3),
-                    m.get!uint(4), m.get!uint(5), m.get!string(6), cast(ubyte) m.get!uint(7));
+                t.members ~= m.toRecord();
             return nullable(t);
         }
         else

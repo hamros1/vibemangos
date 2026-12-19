@@ -9,7 +9,7 @@ world/character/instancestore.d 12
 world/character/inventory.d 1
 world/character/onlinemarks.d 2
 world/character/quests.d 19
-world/character/store.d 290
+world/character/store.d 206
 world/cluster/battlegrouplease.d 2
 world/creatures/dbscripts.d 19
 world/creatures/eventai.d 14

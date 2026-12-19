@@ -39,7 +39,7 @@ import dmangos.world.objects.movement : Position;
 import dmangos.world.social.auctionhouse : AuctionRecord;
 
 /// The tests, each run on a database of its own.
-private alias contracts = AliasSeq!(characterRoundTrip, characterExtras, inventory, mail, auctions, guildBank,
+private alias contracts = AliasSeq!(characterRoundTrip, characterExtras, inventory, mail, auctions, guildRosters,
     instanceBinds, clusterFences);
 
 unittest
@@ -470,47 +470,86 @@ private void auctions(WorldDatabase db, string name)
     assert(!db.looseItem(93_004).isNull && db.looseItem(93_005).isNull, where);
 }
 
-private void guildBank(WorldDatabase db, string name)
+private void guildRosters(WorldDatabase db, string name)
 {
+    const where = name ~ ", a guild roster";
+    auto leader = newCharacter(9401, 94, "Contractc");
+    assert(create(db, leader, tutorials: false) == NameChangeResult.saved, where);
+    GuildRecord g = {id: db.nextGuildId(), name: "Contract Keepers", leader: 9401, emblem: [1, 2, 3, 4, 5],
+        info: "info", motd: "motd", created: 1000};
+    db.saveGuild(g);
+    GuildRankRecord master = {id: 0, name: "Master", rights: 0xFFFF};
+    db.saveGuildRanks(g.id, [master]);
+    db.saveGuildMember(g.id, leader.guid, master.id, "pub", "off");
+    const events = [GuildEventRecord(5, 1, leader.guid, 0, 3, 1100), GuildEventRecord(6, 2, leader.guid, 0, 4, 1200)];
+    foreach (ref event; events)
+        db.saveGuildEvent(g.id, event);
+
+    const rosters = db.loadGuilds();
+    assert(rosters.length == 1 && db.loadGuild(g.id + 1).isNull, where);
+    const read = rosters[0];
+    assert(read.id == g.id && read.name == g.name && read.leader == g.leader && read.emblem == g.emblem
+        && read.info == g.info && read.motd == g.motd && read.created == g.created, where);
+    assert(read.ranks == [master] && read.events == events, where);
+    assert(read.members.length == 1, where);
+    const member = read.members[0];
+    assert(member.guid == leader.guid && member.rank == master.id && member.publicNote == "pub"
+        && member.officerNote == "off" && member.name == leader.name && member.classId == leader.classId
+        && member.level == leader.level && member.zone == leader.zone && member.account == leader.account,
+        format!"%s: %s"(where, member));
+
     static if (isTbc)
     {
-        const where = name ~ ", a guild bank";
-        auto leader = newCharacter(9401, 94, "Contractc");
-        assert(create(db, leader, tutorials: false) == NameChangeResult.saved, where);
-        GuildRecord g = {id: db.nextGuildId(), name: "Contract Keepers", leader: 9401, emblem: [1, 2, 3, 4, 5],
-            info: "info", motd: "motd", created: 1000};
-        db.saveGuild(g);
-        GuildRankRecord master = {id: 0, name: "Master", rights: 0xFFFF, bankMoneyPerDay: 1000,
-            tabRights: [3, 0, 0, 0, 0, 0], tabSlotsPerDay: [10, 0, 0, 0, 0, 0]};
-        db.saveGuildRanks(g.id, [master]);
-        db.saveGuildMember(g.id, 9401, 0, "pub", "off");
-        db.saveGuildBankMoney(g.id, 123_456);
-        const tab = GuildBankTabRecord(0, "Tab", "icon", "text");
-        db.saveGuildBankTab(g.id, tab);
-        foreach (const stored; [GuildBankItemRecord(0, 5, item(0, 0, 94_001, 159, 20)),
-                GuildBankItemRecord(0, 2, item(0, 0, 94_002, 25, 1)),
-                GuildBankItemRecord(0, 7, item(0, 0, 94_003, 25, 1))])
-            db.saveGuildBankItem(g.id, stored);
-        db.deleteGuildBankItem(g.id, 0, 7);
-        GuildMemberBank taken = {moneyDayStart: 60, moneyLeft: 400};
-        taken.slotsLeft[0] = 9;
-        db.saveGuildMemberBank(g.id, 9401, taken);
-
-        auto found = db.loadGuild(g.id);
-        assert(!found.isNull, where);
-        auto read = found.get;
-        assert(read.name == "Contract Keepers" && read.leader == 9401 && read.emblem == [1, 2, 3, 4, 5], where);
-        assert(read.bankMoney == 123_456, where);
-        assert(read.ranks.length == 1 && read.ranks[0].bankMoneyPerDay == 1000 && read.ranks[0].tabRights[0] == 3
-            && read.ranks[0].tabSlotsPerDay[0] == 10, format!"%s: %s"(where, read.ranks));
-        assert(read.members.length == 1 && read.members[0].publicNote == "pub"
-            && read.members[0].bank.moneyLeft == 400 && read.members[0].bank.slotsLeft[0] == 9, where);
-        assert(read.bankTabs == [GuildBankTabRecord(0, "Tab", "icon", "text")], where);
-        auto slots = read.bankItems.map!(b => b.slot).array;
-        slots.sort();
-        assert(slots == [2, 5], format!"%s: %s"(where, read.bankItems));
-        assert(!db.looseItem(94_003).isNull, where ~ ": an item taken out keeps its row");
+        guildBank(db, name, g.id, master, leader.guid);
+        arenaRoster(db, name, leader.guid, leader.name, leader.classId);
     }
+}
+
+private void guildBank(WorldDatabase db, string name, uint guild, GuildRankRecord master, uint leader)
+{
+    const where = name ~ ", a guild bank";
+    master.bankMoneyPerDay = 1000;
+    master.tabRights[0] = 3;
+    master.tabSlotsPerDay[0] = 10;
+    db.saveGuildRanks(guild, [master]);
+    db.saveGuildBankMoney(guild, 123_456);
+    const tab = GuildBankTabRecord(0, "Tab", "icon", "text");
+    db.saveGuildBankTab(guild, tab);
+    const bankItems = [GuildBankItemRecord(0, 2, item(0, 0, 94_002, 25, 1)),
+        GuildBankItemRecord(0, 5, item(0, 0, 94_001, 159, 20))];
+    foreach (ref stored; bankItems)
+        db.saveGuildBankItem(guild, stored);
+    const takenOut = GuildBankItemRecord(0, 7, item(0, 0, 94_003, 25, 1));
+    db.saveGuildBankItem(guild, takenOut);
+    db.deleteGuildBankItem(guild, takenOut.tab, takenOut.slot);
+    const taken = GuildMemberBank(60, 400, [10, 20, 30, 40, 50, 60], [9, 8, 7, 6, 5, 4]);
+    db.saveGuildMemberBank(guild, leader, taken);
+    const event = GuildBankEventRecord(1, 0, 3, leader, 159, 20, 1, 1300);
+    db.saveGuildBankEvent(guild, event);
+
+    auto found = db.loadGuild(guild);
+    assert(!found.isNull, where);
+    auto read = found.get;
+    assert(read.bankMoney == 123_456 && read.ranks == [master], where);
+    assert(read.members.length == 1 && read.members[0].bank == taken, where);
+    assert(read.bankTabs == [tab] && read.bankEvents == [event], where);
+    read.bankItems.sort!((a, b) => a.slot < b.slot);
+    assert(read.bankItems == bankItems, format!"%s: %s"(where, read.bankItems));
+    assert(!db.looseItem(takenOut.item.guid).isNull, where ~ ": an item taken out keeps its row");
+}
+
+private void arenaRoster(WorldDatabase db, string name, uint captain, string captainName, ubyte classId)
+{
+    const where = name ~ ", an arena roster";
+    ArenaTeamRecord team = {id: db.nextArenaTeamId(), name: "Contract Players", captain: captain, type: 2,
+        emblem: [11, 12, 13, 14, 15], rating: 1301, gamesWeek: 6, winsWeek: 4, gamesSeason: 9, winsSeason: 7, rank: 2};
+    db.saveArenaTeam(team);
+    auto member = ArenaTeamMemberRecord(captain, 5, 3, 8, 6, 1350);
+    db.saveArenaTeamMember(team.id, member);
+    member.name = captainName;
+    member.classId = classId;
+    team.members = [member];
+    assert(db.loadArenaTeams() == [team] && db.loadArenaTeam(team.id + 1).isNull, where);
 }
 
 private void instanceBinds(WorldDatabase db, string name)
