@@ -5,9 +5,11 @@
  */
 module dmangos.world.data.worldrows;
 
-import dmangos.clientversion : isTbc, isWotlk;
+import dmangos.clientversion : byVersion, isTbc, isWotlk;
 import dmangos.mysql : Column;
+import dmangos.scripting.api : Location, Waypoint;
 import dmangos.world.creatures.creature : CreatureClassStats;
+import dmangos.world.creatures.motion : pathFacing;
 import dmangos.world.data.worlddata : SpawnDataTemplate;
 import dmangos.world.instances.bgqueue : BattlegroundTemplate;
 import dmangos.world.objects.gameobject : GameObjectSpawn, GameObjectTemplate;
@@ -219,4 +221,96 @@ struct SpellConeRow
 {
     @Column("spell_id") uint spell;
     @Column("cone_degrees") int degrees;
+}
+
+/// The fishing skill needed in a zone.
+struct FishingZoneRow
+{
+    @Column("zone_id") uint zone;
+    @Column("required_skill") int skill;
+}
+
+/// The graveyard used for a ghost location and faction.
+struct GraveyardZoneRow
+{
+    @Column("safe_location_id") uint location;
+    @Column("ghost_location") uint ghost;
+    @Column("link_kind") uint linkKind;
+    uint faction;
+}
+
+/// A point used by a graveyard or battleground.
+struct SafeLocationRow
+{
+    uint id, map;
+    float x, y, z, orientation;
+}
+
+/// The battleground a creature queues players for.
+struct BattlemasterRow
+{
+    @Column("creature_def_id") uint creature;
+    @Column("battleground_id") uint battleground;
+}
+
+/// The battleground event that makes a creature or object spawn.
+struct BattlegroundSpawnRow(string spawnColumn)
+{
+    @Column(spawnColumn) uint spawn;
+    @Column("event_1") uint first;
+    @Column("event_2") uint second;
+}
+
+/// A string sent by the server.
+struct ServerStringRow
+{
+    uint id;
+    string text;
+}
+
+/// The script named for an entry in one of the world tables that bind scripts.
+struct ScriptNameRow(string entryColumn = "id")
+{
+    @Column(entryColumn) uint entry;
+    @Column("script_name") string name;
+}
+
+/// A point in a database escort path, with its wait and script.
+struct EscortWaypointRow(bool named = false)
+{
+    private enum prefix = named ? "p." : "";
+
+    @Column(named ? "p.path_id" : "creature_def_id") uint entry;
+    @Column(prefix ~ "x") float x;
+    @Column(prefix ~ "y") float y;
+    @Column(prefix ~ "z") float z;
+    @Column(prefix ~ "orientation") float orientation;
+    @Column(prefix ~ "wait_ms") uint waitMs;
+    @Column(prefix ~ "script_id") uint script;
+
+    Waypoint toWaypoint() const
+    {
+        return Waypoint(Location(x, y, z, pathFacing(orientation)), waitMs, script);
+    }
+}
+
+/// A script's text and the chat, emote and sound that accompany it.
+struct ScriptTextRow
+{
+    int id;
+    string text;
+    @Column("type") uint chatType;
+    uint language, emote, sound;
+}
+
+/// The settings of a dungeon or raid. Expansion clients report their ghost entrance in Map.dbc.
+struct InstanceTemplateRow
+{
+    uint map;
+    @Column(byVersion!("ghost_entrance_map", "-1", "-1")) int ghostMap;
+    @Column(byVersion!("ghost_entrance_x", "0", "0")) float ghostX;
+    @Column(byVersion!("ghost_entrance_y", "0", "0")) float ghostY;
+    @Column("max_players") uint maxPlayers;
+    @Column("reset_delay") uint resetDelay;
+    @Column("mount_allowed") uint mountAllowed;
 }

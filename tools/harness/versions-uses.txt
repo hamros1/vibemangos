@@ -287,7 +287,7 @@ world/data/database/contract.d 6 2
 world/data/database/memory.d 1 1
 world/data/database/mysql.d 0 1
 world/data/database/schema.d 3 0
-world/data/worlddata.d 12 12
+world/data/worlddata.d 12 11
 world/data/worldrows.d 0 5
 world/events/outlandtowers.d 0 3
 world/events/wintergrasp.d 0 1
