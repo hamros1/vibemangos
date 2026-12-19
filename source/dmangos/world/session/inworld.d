@@ -334,7 +334,7 @@ private:
         state = null;
         travel.teleporting = Teleport.none;
         state_ = WorldState.characterScreen;
-        connection.playing = null; // the connection is back at the character screen
+        connection.playing = null; // the connection returns to the character screen on logout
         if (homeNode) // simulated here for another node's client: it hears, and this session ends
         {
             context.playerRelay.left(homeNode, account.id, loggingOut);
@@ -842,7 +842,10 @@ private:
     {
         loggingOut = false;
         leaveWorld("logged out", true);
-        send(ServerLogoutComplete());
+        if (homeNode)
+            send(ServerLogoutComplete());
+        else
+            connection.waitForLogoutSave();
     }
 
     static if (isWotlk)

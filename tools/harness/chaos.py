@@ -25,6 +25,7 @@ from cluster_fixture import HARNESS, run_test
 import cthun_recovery
 import departure_retry
 import direct_logout
+import local_logout
 import gateway_checkpoint_retry
 import gateway_return
 import horsemen_recovery
@@ -53,6 +54,7 @@ CASES = (
     ("gateway-checkpoint-retry", gateway_checkpoint_retry.run),
     ("departure-retry", departure_retry.run),
     ("direct-logout", direct_logout.run),
+    ("local-logout", local_logout.run),
     ("lease-lapse-arrival", lease_lapse_arrival.run),
     ("worker-rejoin", worker_rejoin.run),
     ("stall-release", stall_release.run),
@@ -88,7 +90,7 @@ CASES = (
 )
 
 # They set the database server's GLOBAL innodb_lock_wait_timeout for their run and restore it after.
-LOCKWAIT = {"departure-retry", "direct-logout", "stall-release", "loot-award-crash", "migration-stall",
+LOCKWAIT = {"departure-retry", "direct-logout", "local-logout", "stall-release", "loot-award-crash", "migration-stall",
             "migration-sender-lost"}
 
 

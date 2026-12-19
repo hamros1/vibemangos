@@ -66,6 +66,7 @@ enum WorldState
     characterScreen, /// authenticated; the client shows its character list
     inWorld,         /// playing a character
     elsewhere,       /// playing a character simulated on another node of the cluster
+    savingLogout,    /// left the world, waiting for the local writer before the character screen opens
     closed,
 }
 
@@ -329,6 +330,7 @@ final class WorldSession : NetSession, ReusesOutput, BoundedOutput
     invariant
     {
         assert(state_ != WorldState.characterScreen && state_ != WorldState.inWorld && state_ != WorldState.elsewhere
+            && state_ != WorldState.savingLogout
             || (crypt.active && account.hasSessionKey) || homeNode != 0,
             "an authenticated session always encrypts with its account's session key (unless its client is elsewhere)");
         import std.format : format;
@@ -764,6 +766,23 @@ final class WorldSession : NetSession, ReusesOutput, BoundedOutput
         disconnect();
     }
 
+    /// Keep the character screen closed until this server's writer finishes the logout.
+    package(dmangos.world) void waitForLogoutSave()
+    {
+        state_ = WorldState.savingLogout;
+        context.sessions.completeLogoutAfterWrites(this);
+    }
+
+    package(dmangos.world) void logoutSaved()
+    {
+        if (state_ != WorldState.savingLogout || wantsClose)
+            return;
+        if (!env.canWrite())
+            return disconnect();
+        state_ = WorldState.characterScreen;
+        send(ServerLogoutComplete());
+    }
+
 package(dmangos.world):
     void handle(Opcode opcode, ref ByteReader reader)
     {
@@ -967,7 +986,7 @@ package(dmangos.world):
     @Handles(Opcode.CMSG_COMPLETE_MOVIE, WorldState.inWorld)
     void handleMovieCompleted() {}
 
-    @Handles(Opcode.CMSG_PING, WorldState.characterScreen, WorldState.inWorld)
+    @Handles(Opcode.CMSG_PING, WorldState.characterScreen, WorldState.inWorld, WorldState.savingLogout)
     void handlePing(const ClientPing ping)
     {
         import dmangos.world.gm.access : readGmAccess;
