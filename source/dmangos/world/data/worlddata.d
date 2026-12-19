@@ -839,10 +839,10 @@ final class WorldData
     {
         uint[2][] groupRows;
         int[2][] memberRows;
-        foreach (row; world.query!"SELECT id, rule FROM spell_group"())
-            groupRows ~= [row.get!uint(0), row.get!uint(1)];
-        foreach (row; world.query!"SELECT spell_group_id, spell_id FROM spell_group_spell"())
-            memberRows ~= [row.get!int(0), row.get!int(1)];
+        foreach (row; world.select!(SpellGroupRow, "FROM spell_group")())
+            groupRows ~= [row.id, row.rule];
+        foreach (row; world.select!(SpellGroupMemberRow, "FROM spell_group_spell")())
+            memberRows ~= [row.group, row.spell];
         spellGroups = .loadSpellGroups(groupRows, memberRows, spells, [21]);
     }
 
@@ -1002,48 +1002,33 @@ final class WorldData
     {
         import dmangos.mysql : DatabaseException;
 
-        static struct Combat { uint expression; int self, target; uint enemyLogic; int[2] enemy; uint[2] op, count; }
-        Combat[int] combat;
+        CombatConditionRow[int] combat;
         UnitCondition[int] units;
         try
         {
-            foreach (row; world.query!("SELECT id, world_state_expression_id, self_condition_id, target_condition_id, "
-                    ~ "enemy_condition_logic, enemy_condition_id_0, enemy_condition_id_1, enemy_condition_op_0, "
-                    ~ "enemy_condition_op_1, enemy_condition_count_0, enemy_condition_count_1 FROM combat_condition")())
-                combat[row.get!int(0)] = Combat(row.get!uint(1), row.get!int(2), row.get!int(3), row.get!uint(4),
-                    [row.get!int(5), row.get!int(6)], [row.get!uint(7), row.get!uint(8)], [row.get!uint(9), row.get!uint(10)]);
-            foreach (row; world.query!("SELECT id, flags, " ~ unitConditionColumns ~ " FROM unit_condition")())
-            {
-                UnitCondition u;
-                u.flags = row.get!uint(1);
-                foreach (i; 0 .. 8)
-                    u.variable[i] = row.get!uint(2 + i), u.op[i] = row.get!uint(10 + i), u.value[i] = row.get!int(18 + i);
-                units[row.get!int(0)] = u;
-            }
+            foreach (row; world.select!(CombatConditionRow, "FROM combat_condition")())
+                combat[row.id] = row;
+            foreach (row; world.select!(UnitConditionRow, "FROM unit_condition")())
+                units[row.id] = UnitCondition(row.flags, row.variable, row.op, row.value);
         }
         catch (DatabaseException e)
         {
             if (e.code != 1146 && e.code != 1054) // (a database before migration 7 or 10)
                 throw e;
         }
-        foreach (row; world.query!("SELECT id, spell_id, flags, target_id, availability, probability, initial_min, "
-            ~ "initial_max, repeat_min, repeat_max, combat_condition FROM creature_spell_list ORDER BY id, position")())
+        foreach (row; world.select!(CreatureSpellListRow, "FROM creature_spell_list ORDER BY id, position")())
         {
-            const c = combat.get(row.get!int(10), Combat.init);
+            const c = combat.get(row.condition, CombatConditionRow.init);
             EnemyCount[2] enemies;
             foreach (i; 0 .. 2)
                 if (c.enemy[i] && c.op[i])
                     enemies[i] = EnemyCount(units.get(c.enemy[i], UnitCondition.init), c.op[i], c.count[i]);
-            creatureSpellLists[row.get!uint(0)] ~= SpellListEntry(row.get!uint(1), row.get!uint(2), row.get!int(3),
-                row.get!uint(4), row.get!uint(5), row.get!uint(6), row.get!uint(7), row.get!uint(8), row.get!uint(9),
+            creatureSpellLists[row.id] ~= SpellListEntry(row.spell, row.flags, row.target,
+                row.availability, row.probability, row.initialMin, row.initialMax, row.repeatMin, row.repeatMax,
                 c.expression, units.get(c.self, UnitCondition.init), units.get(c.target, UnitCondition.init), enemies,
                 c.enemyLogic == 1);
         }
     }
-
-    private enum unitConditionColumns = "variable_0, variable_1, variable_2, variable_3, variable_4, variable_5, "
-        ~ "variable_6, variable_7, op_0, op_1, op_2, op_3, op_4, op_5, op_6, op_7, value_0, value_1, value_2, value_3, "
-        ~ "value_4, value_5, value_6, value_7";
 
     private void loadPhases(MySqlConnection world)
     {
@@ -1056,11 +1041,10 @@ final class WorldData
 
     private void loadSkillDiscoveries(MySqlConnection world)
     {
-        foreach (row; world.query!"SELECT spell_id, required_spell, chance, required_skill_value FROM skill_discovery"())
-            skillDiscoveries ~= SkillDiscovery(row.get!uint(0), row.get!uint(1), row.get!float(2), row.get!uint(3));
-        foreach (row; world.query!("SELECT spell_id, required_specialization, chance, max_count, perfect_item_id "
-            ~ "FROM skill_extra_item")())
-            skillExtraItems[row.get!uint(0)] = SkillExtraItem(row.get!uint(1), row.get!float(2), row.get!uint(3), row.get!uint(4));
+        foreach (row; world.select!(SkillDiscoveryRow, "FROM skill_discovery")())
+            skillDiscoveries ~= SkillDiscovery(row.spell, row.requiredSpell, row.chance, row.requiredSkillValue);
+        foreach (row; world.select!(SkillExtraItemRow, "FROM skill_extra_item")())
+            skillExtraItems[row.spell] = SkillExtraItem(row.specialization, row.chance, row.maxCount, row.perfect);
         if (skillDiscoveries.length || skillExtraItems.length)
             info!"loaded %s discoveries and %s extra yields"(skillDiscoveries.length, skillExtraItems.length);
     }
@@ -1070,11 +1054,10 @@ final class WorldData
         if (!world.query!("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() "
                 ~ "AND table_name = 'area_spell'")()[0].get!uint(0))
             return; // (a world database from before migration 0006)
-        foreach (row; world.query!("SELECT spell, area, quest_start, quest_start_states, quest_end, quest_end_states, "
-                ~ "condition_id, aura_spell, race_mask, gender, automatic FROM area_spell")())
+        foreach (row; world.select!(AreaSpellRow, "FROM area_spell")())
         {
-            const r = AreaSpell(row.get!uint(0), row.get!uint(1), row.get!uint(2), row.get!ubyte(3), row.get!uint(4),
-                row.get!ubyte(5), row.get!uint(6), row.get!int(7), row.get!uint(8), row.get!ubyte(9), row.get!ubyte(10) != 0);
+            const r = AreaSpell(row.spell, row.area, row.questStart, row.questStartStates, row.questEnd,
+                row.questEndStates, row.condition, row.auraSpell, row.raceMask, row.gender, row.automatic != 0);
             areaSpells[r.area] ~= r;
             areaBoundSpells[r.spell] = true;
         }
@@ -1089,7 +1072,7 @@ final class WorldData
         if (!world.query!("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() "
                 ~ "AND table_name = 'quest_spawn_phase'")()[0].get!uint(0))
             return;
-        auto rows = world.query!"SELECT spawn_type, spawn_guid, quest_id, visible_states FROM quest_spawn_phase"();
+        auto rows = world.select!(QuestSpawnPhaseRow, "FROM quest_spawn_phase")();
         if (!rows.length)
             return;
 
@@ -1107,7 +1090,7 @@ final class WorldData
 
         foreach (row; rows)
         {
-            const kind = row.get!string(0), spawn = row.get!uint(1), quest = row.get!uint(2), states = row.get!uint(3);
+            const kind = row.kind, spawn = row.spawn, quest = row.quest, states = row.states;
             const key = makeGuid(kind == "creature" ? HighGuid.unit : HighGuid.gameObject, spawn);
             const template_ = quests.quest(quest);
             if ((kind != "creature" && kind != "gameobject") || spawn >= temporaryCounterStart || key !in supported
@@ -1836,8 +1819,8 @@ final class WorldData
         loadAchievementRewards(world);
         criterionConditions = loadCriterionConditions(world);
         largerSpells = loadLargerSpells(world);
-        foreach (row; world.query!"SELECT creature_def_id, spell_id, cast_flags, user_type FROM spell_click"())
-            spellClicks.require(row.get!uint(0), null) ~= [row.get!uint(1), row.get!uint(2), row.get!uint(3)];
+        foreach (row; world.select!(SpellClickRow, "FROM spell_click")())
+            spellClicks.require(row.creature, null) ~= [row.spell, row.castFlags, row.userType];
     }
 
     /// The `loot` table, by its source (2.4.3's prospecting too).
@@ -1898,8 +1881,8 @@ final class WorldData
         import dmangos.mysql : DatabaseException;
 
         try
-            foreach (row; world.query!"SELECT spell_id, cone_degrees FROM spell_cone"())
-                spellConeDegrees[row.get!uint(0)] = row.get!int(1);
+            foreach (row; world.select!(SpellConeRow, "FROM spell_cone")())
+                spellConeDegrees[row.spell] = row.degrees;
         catch (DatabaseException e)
         {
             enum uint tableMissing = 1146;

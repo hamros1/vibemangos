@@ -112,3 +112,111 @@ struct SpawnDataRow
         return SpawnDataTemplate(this.tupleof[1 .. $]);
     }
 }
+
+/// A spell group's stacking rule.
+struct SpellGroupRow
+{
+    uint id, rule;
+}
+
+/// A group's members can name spells or other groups.
+struct SpellGroupMemberRow
+{
+    @Column("spell_group_id") int group;
+    @Column("spell_id") int spell;
+}
+
+/// A creature spell's condition and the two counts it can make of its enemies.
+struct CombatConditionRow
+{
+    int id;
+    @Column("world_state_expression_id") uint expression;
+    @Column("self_condition_id") int self;
+    @Column("target_condition_id") int target;
+    @Column("enemy_condition_logic") uint enemyLogic;
+    @Column("enemy_condition_id_%s") int[2] enemy;
+    @Column("enemy_condition_op_%s") uint[2] op;
+    @Column("enemy_condition_count_%s") uint[2] count;
+}
+
+/// A condition's eight tests, with 0 for an unused slot.
+struct UnitConditionRow
+{
+    int id;
+    uint flags;
+    uint[8] variable, op;
+    int[8] value;
+}
+
+/// A creature spell with its target, timers and combat condition.
+struct CreatureSpellListRow
+{
+    uint id;
+    @Column("spell_id") uint spell;
+    uint flags;
+    @Column("target_id") int target;
+    uint availability, probability;
+    @Column("initial_min") uint initialMin;
+    @Column("initial_max") uint initialMax;
+    @Column("repeat_min") uint repeatMin;
+    @Column("repeat_max") uint repeatMax;
+    @Column("combat_condition") int condition;
+}
+
+/// A recipe discovered while crafting.
+struct SkillDiscoveryRow
+{
+    @Column("spell_id") uint spell;
+    @Column("required_spell") uint requiredSpell;
+    float chance;
+    @Column("required_skill_value") uint requiredSkillValue;
+}
+
+/// Extra items awarded for a craft.
+struct SkillExtraItemRow
+{
+    @Column("spell_id") uint spell;
+    @Column("required_specialization") uint specialization;
+    float chance;
+    @Column("max_count") uint maxCount;
+    @Column("perfect_item_id") uint perfect;
+}
+
+/// A spell given or allowed by an area and its conditions.
+struct AreaSpellRow
+{
+    uint spell, area;
+    @Column("quest_start") uint questStart;
+    @Column("quest_start_states") ubyte questStartStates;
+    @Column("quest_end") uint questEnd;
+    @Column("quest_end_states") ubyte questEndStates;
+    @Column("condition_id") uint condition;
+    @Column("aura_spell") int auraSpell;
+    @Column("race_mask") uint raceMask;
+    ubyte gender, automatic;
+}
+
+/// A spawn shown during specified states of a quest.
+struct QuestSpawnPhaseRow
+{
+    @Column("spawn_type") string kind;
+    @Column("spawn_guid") uint spawn;
+    @Column("quest_id") uint quest;
+    @Column("visible_states") uint states;
+}
+
+/// A spell cast when a player clicks a creature.
+struct SpellClickRow
+{
+    @Column("creature_def_id") uint creature;
+    @Column("spell_id") uint spell;
+    @Column("cast_flags") uint castFlags;
+    @Column("user_type") uint userType;
+}
+
+/// A spell's cone angle, with a negative value for a cone behind its caster.
+struct SpellConeRow
+{
+    @Column("spell_id") uint spell;
+    @Column("cone_degrees") int degrees;
+}
