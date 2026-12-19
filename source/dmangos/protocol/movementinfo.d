@@ -270,7 +270,11 @@ else
 
 unittest
 {
-    // A jump while swimming: every optional part present.
+    import dmangos.clientversion : byVersion;
+
+    enum extraFlagsBytes = byVersion!(0, 1, 2);
+
+    // A jump while swimming carries both jump fields and pitch.
     MovementInfo m;
     m.flags = MovementFlags.forward | MovementFlags.jumping | MovementFlags.swimming;
     m.time = 1234;
@@ -283,14 +287,29 @@ unittest
 
     ByteWriter w;
     m.write(w);
-    assert(w.length == 4 + 4 + 16 + 4 + 4 + 16);
+    assert(w.length == 4 + extraFlagsBytes + 4 + 16 + 4 + 4 + 16);
     auto r = ByteReader(w.data);
     assert(MovementInfo.read(r) == m && r.empty);
 
-    // Standing still: the 28 bytes every movement packet has.
+    // Standing still carries the basic movement fields and the client's flag words.
     ByteWriter plain;
     MovementInfo().write(plain);
-    assert(plain.length == 28);
+    assert(plain.length == 28 + extraFlagsBytes);
+
+    MovementInfo passenger;
+    passenger.flags = MovementFlags.onTransport;
+    passenger.flags2 = cast(typeof(passenger.flags2)) byVersion!(0, 0, 0x0400);
+    passenger.transportGuid = 0x0700_0019;
+    passenger.transportOffset = Position(3, -2, 1, 0.25f);
+    passenger.transportTime = byVersion!(0, 500, 500);
+    passenger.transportSeat = byVersion!(0xFF, 0xFF, 2);
+    passenger.transportTime2 = byVersion!(0, 0, 450);
+    ByteWriter aboard;
+    passenger.write(aboard);
+    // Full GUID and offset, one clock from TBC, then Wrath's packed GUID, seat and optional second clock.
+    assert(aboard.length == plain.length + byVersion!(8 + 16, 8 + 16 + 4, 3 + 16 + 4 + 1 + 4));
+    auto aboardReader = ByteReader(aboard.data);
+    assert(MovementInfo.read(aboardReader) == passenger && aboardReader.empty);
 
     assert(Position(1, 2, 3, 4).isFinite && !Position(float.nan, 0, 0, 0).isFinite);
 }

@@ -424,6 +424,7 @@ unittest
 {
     import std.algorithm.searching : canFind;
     import dmangos.bytes : ByteReader, ByteWriter;
+    import dmangos.clientversion : byVersion;
     import dmangos.dbc : buildDbc;
     import dmangos.world.data.clientdata : factionFormat;
     import dmangos.world.creatures.creature : Creature;
@@ -441,7 +442,7 @@ unittest
 
     auto db = newDatabase();
     auto context = newCreationContext(db);
-    // Faction: id, list id, 4 race masks, 4 class masks, 4 base values, 4 flags, team, 8 names, 10 skipped.
+    // The faction ID, list ID, masks, base values, flags and team occupy the same slots on all three clients.
     uint[] faction(uint id, uint list, uint flags, uint team)
     {
         auto row = new uint[factionFormat.length];
@@ -472,8 +473,12 @@ unittest
         if (packet.opcode == Opcode.SMSG_SET_FACTION_STANDING)
         {
             auto r = ByteReader(packet.body_);
+            // TBC prefixes a float bonus. Wrath also prefixes a flag for the reputation effect.
+            enum prefixBytes = byVersion!(0, 4, 5);
+            assert(r.readBytes(prefixBytes) == new ubyte[prefixBytes]);
             foreach (_; 0 .. r.read!uint)
                 standings ~= [r.read!int, r.read!int];
+            assert(r.empty);
         }
     assert(standings == [3, 25, 5, 12]);
 
@@ -506,13 +511,10 @@ unittest
 // A spell's REPUTATION effect: the caster's standing with the faction of its misc value grows by its value.
 unittest
 {
-    import dmangos.bytes : ByteWriter;
     import dmangos.dbc : buildDbc;
     import dmangos.world.data.clientdata : factionFormat, spellRangeFormat;
     import dmangos.world.objects.movement : Position;
-    import dmangos.protocol.opcodes;
     import dmangos.world.character.player : PlayerState;
-    import dmangos.world.spells.casting : SpellTargets, TargetFlags;
     import dmangos.world.spells.spellhandlers : testSpell;
     import dmangos.world.spells.ids : ImplicitTarget, SpellEffect;
     import dmangos.world.tests.testclient;
@@ -533,10 +535,7 @@ unittest
     anduin.read();
     auto me = cast(PlayerState) anduin.session.state;
     me.spells ~= favour;
-    ByteWriter w;
-    w.put(favour);
-    SpellTargets(TargetFlags.self).write(w);
-    anduin.write(Opcode.CMSG_CAST_SPELL, w.data);
+    anduin.castSpell(1, favour);
     anduin.read();
     assert(me.reputation.standingWith(armorsmiths) == 500);
 }

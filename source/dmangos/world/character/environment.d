@@ -1008,6 +1008,7 @@ unittest
     import std.array : array;
     import std.file : mkdirRecurse, rmdirRecurse, tempDir, write;
     import std.path : buildPath;
+    import dmangos.clientversion : byVersion;
     import dmangos.extractor.maps : buildTestAdt, convertAdt, TestTerrain;
     import dmangos.world.spells.auras : makeAura;
     import dmangos.world.core.config : WorldConfig;
@@ -1072,12 +1073,7 @@ unittest
 
     void move(Opcode opcode, Position p, uint fallTime = 0)
     {
-        MovementInfo m;
-        m.position = p;
-        m.fallTime = fallTime;
-        ByteWriter w;
-        m.write(w);
-        anduin.write(opcode, w.data);
+        anduin.move(opcode, p, fallTime);
         tick(100); // the liquid is looked at once a tenth of a second
     }
 
@@ -1110,12 +1106,14 @@ unittest
         return logs;
     }
 
-    // Swimming at the lake's surface: no timer. Diving: a minute of breath, running out.
+    // Swimming at the lake's surface: no timer. Diving starts the client's breath timer.
+    enum breathSeconds = byVersion!(60, 60, 180);
+    enum breathMs = breathSeconds * 1000;
     move(Opcode.MSG_MOVE_HEARTBEAT, at(50, 99));
     assert(timers(anduin.read()) == []);
     move(Opcode.MSG_MOVE_HEARTBEAT, at(50, 90));
-    assert(timers(anduin.read()) == [[1, 60_000, 60_000, -1]]);
-    foreach (_; 0 .. 59)
+    assert(timers(anduin.read()) == [[1, breathMs, breathMs, -1]]);
+    foreach (_; 0 .. breathSeconds - 1)
         tick(1000);
     assert(hurt(anduin.read()) == []);
     tick(1000);
@@ -1127,8 +1125,8 @@ unittest
 
     // Surfacing: the bar fills ten times as fast, and goes once full.
     move(Opcode.MSG_MOVE_HEARTBEAT, at(50, 99));
-    assert(timers(anduin.read()) == [[1, 1000, 60_000, 10]], "a tick of it filled already");
-    foreach (_; 0 .. 6)
+    assert(timers(anduin.read()) == [[1, 1000, breathMs, 10]], "a tick of it filled already");
+    foreach (_; 0 .. breathSeconds / 10)
         tick(1000);
     assert(timers(anduin.read()) == [[1]]);
 
@@ -1144,12 +1142,12 @@ unittest
     auto waterBreathing = makeAura(context.worldData.spells.spell(breathing), 7, 1, -1, Yes.positive, [0, 0, 0]);
     me.auras.add(waterBreathing);
     move(Opcode.MSG_MOVE_HEARTBEAT, at(50, 90));
-    foreach (_; 0 .. 70)
+    foreach (_; 0 .. breathSeconds + 10)
         tick(1000);
     assert(timers(anduin.read()) == [] && player.values.health == 6000);
     me.auras.removeAura(waterBreathing);
     tick(100);
-    assert(timers(anduin.read()) == [[1, 60_000, 60_000, -1]], "without it, the breath runs out again");
+    assert(timers(anduin.read()) == [[1, breathMs, breathMs, -1]], "without it, the breath runs out again");
     move(Opcode.MSG_MOVE_HEARTBEAT, at(50, 99));
     anduin.read();
 
@@ -1219,6 +1217,8 @@ unittest
     assert(hurt(anduin.read()) == [[2, 10_000]] && player.deathState == DeathState.ghost);
 
     // The other node carries on the same dive, including both client bars and their damage cadence.
+    enum simultaneousTimers = 60;
+    context.config.mirrorTimerBreathMax = simultaneousTimers;
     auto traveler = loggedIn(context, db, 9, "Uther", at(10, 90));
     auto diving = traveler.session.character;
     diving.surroundings.updateEnvironment();
@@ -1226,7 +1226,11 @@ unittest
     traveler.read();
     diving.surroundings.updateMirrorTimers(30.seconds);
     diving.surroundings.startFallAt(90);
-    auto next = newCreationContext(db, (ref WorldConfig c) { c.dataDir = dir; c.rateHealth = 0; });
+    auto next = newCreationContext(db, (ref WorldConfig c) {
+        c.dataDir = dir;
+        c.rateHealth = 0;
+        c.mirrorTimerBreathMax = simultaneousTimers;
+    });
     auto relay = new TestPlayerRelay(context, next);
     const beside = at(10, 90);
     const markerSpawn = CreatureSpawn(9000555, creatureInnkeeper, 0, beside.x + 1, beside.y, beside.z);

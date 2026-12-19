@@ -344,7 +344,7 @@ unittest
     local = next.services.local!WeatherHost();
     local.random = Random(7);
     assert(local.weatherOf(zone).timer == 1250 && next.weather.packetFor(zone) == initial);
-    next.services.tick(250.msecs);
+    local.tick(250.msecs);
     assert(local.weatherOf(zone).timer == 1000 && !east.read().length);
 
     // The old host is now a watcher. Both clients receive the same next change.
@@ -356,7 +356,7 @@ unittest
     foreach (_; 0 .. 40)
     {
         local.weatherOf(zone).timer = 0;
-        next.services.tick(1.msecs);
+        local.tick(1.msecs);
         const left = west.read(), right = east.read();
         if (left.length)
         {
@@ -396,9 +396,10 @@ unittest
     next.clock = () => nextClock;
     assert(old.services.start(ServiceKind.weather));
     const original = old.weather.packetFor(zoneElwynn);
-    old.services.local!WeatherHost().weatherOf(zoneElwynn).timer = 12_500;
+    auto active = old.services.local!WeatherHost();
+    active.weatherOf(zoneElwynn).timer = 12_500;
     now += 11.seconds;
-    old.services.tick(0.msecs);
+    active.tick(0.msecs);
     assert(db.loadServiceCheckpoint(ServiceKind.weather, old.config.realmId).revision == 2);
     nextClock += (old.unixTime + 2 - next.unixTime).seconds;
     assert(next.services.start(ServiceKind.weather));

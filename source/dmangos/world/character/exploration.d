@@ -368,7 +368,6 @@ unittest
     import dmangos.protocol.opcodes;
     import dmangos.world.session.packets;
     import dmangos.world.character.player : PlayerState;
-    import dmangos.world.character.teleport : moveTo;
     import dmangos.world.core.terrain : pointAt;
     import dmangos.world.tests.testclient;
     import dmangos.world.tests.testdata;
@@ -403,7 +402,7 @@ unittest
     // The client claims Stormwind; the next move shows it is still in Elwynn.
     anduin.write(Opcode.CMSG_ZONEUPDATE, ClientZoneUpdate(zoneStormwind));
     now += 1.seconds;
-    anduin.write(Opcode.MSG_MOVE_HEARTBEAT, moveTo(Position(elwynn[0], elwynn[1], 60)));
+    anduin.move(Opcode.MSG_MOVE_HEARTBEAT, Position(elwynn[0], elwynn[1], 60));
     assert(me.data.zone == zoneElwynn);
     const elwynnBit = 1u << (exploreElwynn % 32);
     assert(me.values.get!PLAYER_EXPLORED_ZONES_1(exploreElwynn / 32) & elwynnBit, "Elwynn explored");
@@ -411,7 +410,7 @@ unittest
 
     // Into Goldshire, 375 yards on (a minute's run): explored, for its level's base experience.
     now += 60.seconds;
-    anduin.write(Opcode.MSG_MOVE_HEARTBEAT, moveTo(Position(goldshire[0], goldshire[1], 60)));
+    anduin.move(Opcode.MSG_MOVE_HEARTBEAT, Position(goldshire[0], goldshire[1], 60));
     const discovered = anduin.read();
     auto reader = ByteReader(bodyOf(discovered, Opcode.SMSG_EXPLORATION_EXPERIENCE));
     const found = deserialize!ServerExplorationExperience(reader);
@@ -422,7 +421,7 @@ unittest
 
     // Once only.
     now += 1.seconds;
-    anduin.write(Opcode.MSG_MOVE_HEARTBEAT, moveTo(Position(goldshire[0], goldshire[1] + 1, 60)));
+    anduin.move(Opcode.MSG_MOVE_HEARTBEAT, Position(goldshire[0], goldshire[1] + 1, 60));
     assert(!opcodesOf(anduin.read()).canFind(Opcode.SMSG_EXPLORATION_EXPERIENCE) && me.values[PLAYER_XP] == 50);
 
     // Enough experience levels the player up, and the rest carries over.
