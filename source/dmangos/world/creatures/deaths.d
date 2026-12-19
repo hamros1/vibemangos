@@ -147,7 +147,8 @@ final class DeadCreatures
             return false;
         if (creature.instanceId)
             return (creature.instanceId in context.dungeons.instances) !is null && !battlegroundOfMap(creature.spawn.map);
-        return env.settings.cluster.enabled;
+        return env.settings.cluster.enabled || (context.calendar.elemental !is null
+            && creature.summon.type == TempSpawnType.none && context.calendar.elemental.isLord(creature.spawnId));
     }
 
     package long instanceDeathDeadline(ref Dungeons.InstanceState state, const Creature creature)

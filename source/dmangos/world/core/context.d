@@ -806,6 +806,7 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
         worldPvp = new WorldPvpFollower(this, services_);
         services.provide!WorldPvpHost(&worldPvp.newHost);
         services.listen!(WorldPvpHost, WorldPvp)(&worldPvp.heard);
+        calendar.followElementals(services, objectScripts_);
         startAllServices();
     }
 
@@ -1975,6 +1976,8 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
             foreach (creature; map_.creatureDeaths.take())
             {
                 deadCreatures.creatureDied(creature);
+                if (calendar.elemental !is null)
+                    calendar.elemental.creatureDied(creature);
                 if (config.cluster.enabled)
                     if (const state = creature.instanceId in dungeons.instances)
                         savedCorpse |= (creature.spawn.guid in state.corpses) !is null;

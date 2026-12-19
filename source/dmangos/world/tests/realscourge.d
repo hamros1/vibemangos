@@ -12,6 +12,7 @@ import dmangos.world.tests.testclient;
 import dmangos.world.creatures.creature : Creature;
 import dmangos.world.combat.unit : Blow, dealDamage;
 import dmangos.protocol.updatefields : UNIT_FIELD_HEALTH, UNIT_FIELD_MAXHEALTH;
+import dmangos.rules : rules;
 
 unittest
 {
@@ -118,4 +119,140 @@ unittest
     InvasionHost restored;
     restored.restore(w.db.worldState(invasionSaveId));
     assert(restored.state == w.context.invasionHere.invasion && !restored.unreadableSave);
+}
+
+static if (rules.elementalInvasionStages)
+unittest
+{
+    if (!haveRealData())
+        return;
+    verifyElementalInvasion(11, 179667, 14455, 14454, 100174);
+    verifyElementalInvasion(13, 179666, 14460, 14461, 100170);
+    verifyElementalInvasion(38, 179665, 14458, 14457, 100178);
+    verifyElementalInvasion(39, 179664, 14462, 14464, 100182);
+}
+
+private void verifyElementalInvasion(short event, uint riftEntry, uint invader, uint lord, uint spawnId)
+{
+    import core.time : Duration, seconds;
+    import dmangos.auth.accounts : AccountLevel;
+    import dmangos.grid : cellKeyAt;
+    import dmangos.protocol.guid : HighGuid, makeGuid;
+    import dmangos.world.core.config : WorldConfig;
+    import dmangos.world.core.context : WorldContext;
+    import dmangos.world.events.elemental : closedStage, elementalSaveId, lordStage;
+    import dmangos.world.objects.gameobject : GameObjectSpawn;
+    import dmangos.world.tests.testdata : raceHuman;
+
+    auto w = RealWorld.make();
+    auto data = w.context.worldData;
+    auto client = w.context.editClientData;
+    const lordSpawn = *w.context.creatureSpawnOf(spawnId);
+    GameObjectSpawn riftSpawn;
+    foreach (ref row; data.gameObjectSpawns)
+        if (row.entry == riftEntry && data.gameObjectGameEvents.get(row.guid, 0) == event)
+        {
+            riftSpawn = row;
+            break;
+        }
+    assert(riftSpawn.guid);
+    const riftGuid = makeGuid(HighGuid.gameObject, riftEntry, riftSpawn.guid);
+    const lordGuid = makeGuid(HighGuid.unit, lord, spawnId);
+    const riftAt = Position(riftSpawn.x, riftSpawn.y, riftSpawn.z);
+    const lordAt = Position(lordSpawn.x, lordSpawn.y, lordSpawn.z);
+    const riftCell = cellKeyAt(riftSpawn.x, riftSpawn.y), lordCell = cellKeyAt(lordSpawn.x, lordSpawn.y);
+    const schedule = w.context.calendar.gameEvents.events[cast(ushort) event];
+    long opened = 1_800_000_000;
+    const searchEnd = opened + 60L * schedule.occurence;
+    while (opened < searchEnd && !w.context.calendar.gameEvents.windowAt(event, opened).active)
+        opened += 3600;
+    assert(opened < searchEnd, "the native event should recur within one period");
+    opened = w.context.calendar.gameEvents.windowAt(event, opened).start + 60;
+
+    void startAt(long time)
+    {
+        auto clock = &w.now;
+        w.context.startClock = w.now;
+        w.context.startUnixTime = time;
+        w.context.clock = () => *clock;
+        w.context.calendar.updateGameEvents(w.now, Yes.ignoreThrottle);
+        w.context.services.tick(Duration.zero);
+    }
+    ubyte stage() { return w.context.calendar.elemental.stage(event); }
+    startAt(opened);
+    auto map = w.context.map(1);
+    map.loadCell(riftCell);
+    map.loadCell(lordCell);
+    assert(stage() == 1 && map.gameObjectAt(riftGuid) !is null && map.creatureAt(lordGuid) is null);
+    auto fighter = loggedIn(w.context, w.db, 23, "Defender", riftAt, AccountLevel.player, raceHuman, 1, 60);
+    auto me = fighter.session.character;
+    me.gmSession.godModeCheat = true;
+    Creature[] wave()
+    {
+        Creature[] living;
+        foreach (c; map.creaturesNear(riftAt, 65))
+            if (c.alive && c.spawn.entry == invader && c.summon.summoner == riftGuid)
+                living ~= c;
+        return living;
+    }
+    w.context.objectScripts.gameObjectScriptsTick(500);
+    assert(wave().length == 3);
+    uint killed;
+    while (killed < 50)
+    {
+        auto living = wave();
+        assert(living.length, "the rift should reinforce its own wave");
+        foreach (c; living)
+        {
+            dealDamage(me.unit, map.unitOf(c), c.values.health + 1, Blow.spell());
+            assert(!c.alive);
+            if (++killed == 50)
+                break;
+        }
+        w.now += 1.seconds;
+        w.context.update(w.now);
+        fighter.read();
+        assert(stage() == (killed == 50 ? 2 : 1));
+        w.context.objectScripts.gameObjectScriptsTick(70_000);
+    }
+    assert(wave().length == 4 && map.creatureAt(lordGuid) is null);
+
+    w.context.startUnixTime += 3 * 3600;
+    w.context.services.tick(Duration.zero);
+    auto boss = map.creatureAt(lordGuid);
+    assert(stage() == lordStage && boss !is null && boss.alive);
+    foreach (guid; spawnId + 1 .. spawnId + 4)
+        assert(w.context.calendar.creatureInEvents(guid));
+    w.context.objectScripts.gameObjectScriptsTick(70_000);
+    assert(map.gameObjectAt(riftGuid) !is null && wave().length == 6);
+
+    me.travel.teleportTo(1, lordAt, null, 0, Yes.checked);
+    fighter.write(Opcode.MSG_MOVE_TELEPORT_ACK, ClientTeleportAck(me.state.guid, 0, 0));
+    const beforeDeath = w.db.worldState(elementalSaveId);
+    dealDamage(me.unit, map.unitOf(boss), boss.values.health + 1, Blow.spell());
+    assert(!boss.alive && boss.loot !is null && boss.loot.owners.get(me.state.guid, false));
+    assert(w.db.loadOutdoorCorpses().length == 1 && w.db.worldState(elementalSaveId) == beforeDeath);
+    const lootId = boss.loot.items.length ? boss.loot.items[0].itemId : 0;
+    const gold = boss.loot.gold;
+    const deathTime = w.context.unixTime;
+    w.now += 1.seconds;
+    w.context.update(w.now);
+    assert(stage() == closedStage && map.gameObjectAt(riftGuid) is null);
+    assert(wave().length && map.creatureAt(lordGuid) is boss);
+
+    // Keep the writes that existed just after the kill, before the invasion service got its death report.
+    w.db.saveWorldState(elementalSaveId, beforeDeath);
+    w.context = new WorldContext(WorldConfig.init, w.db, data, client);
+    startAt(deathTime + 2);
+    map = w.context.map(1);
+    map.loadCell(riftCell);
+    map.loadCell(lordCell);
+    const restored = map.creatureAt(lordGuid);
+    assert(stage() == closedStage && map.gameObjectAt(riftGuid) is null);
+    assert(restored !is null && !restored.alive && restored.loot !is null);
+    assert(restored.loot.owners.get(me.state.guid, false) && restored.loot.gold == gold);
+    assert(!lootId || restored.loot.items[0].itemId == lootId);
+
+    startAt(opened + 3600L + schedule.occurence * 60L);
+    assert(stage() == 1 && map.gameObjectAt(riftGuid) !is null && !w.context.calendar.creatureInEvents(spawnId));
 }

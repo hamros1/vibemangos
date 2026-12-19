@@ -32,8 +32,10 @@
 module dmangos.world.events.gameevents;
 
 import core.time : Duration, minutes, MonoTime, msecs, seconds;
+import dmangos.rules : rules;
 import dmangos.world.creatures.creature : Creature, CreatureParts, CreatureSpawn, CreatureTemplate, Npc, NpcStandIn, TempSpawn, TempSpawnType, VirtualItem;
 import dmangos.world.objects.gameobject : GameObject, GameObjectSpawn, GameObjectTemplate, GameObjectType, GoLootState;
+import dmangos.world.objects.scriptrunner : ObjectScripts;
 import dmangos.world.events.worldpvp : WorldPvp, WorldPvpFollower, WorldPvpHost;
 import dmangos.world.core.map : Inhabitant, Map, MapObject, MapSettings, VisibilityFacts;
 import dmangos.world.data.worlddata : EventCreature, EventMail, PoolMember, Ship, SpawnGroupCondition, SpellListEntry, WorldData;
@@ -42,6 +44,7 @@ import dmangos.cluster.services : ServiceHost;
 import dmangos.world.character : PlayerDirectory;
 import dmangos.world.events.scourgelayout : cultistEngineer, summonerShield;
 import dmangos.world.events.sunsreach : SunsReachFollower;
+import dmangos.world.events.elemental : ElementalInvasions, lordStage, closedStage;
 
 import std.datetime : Date, DateTime, SysTime, UTC, LocalTime, dur;
 import std.typecons : Flag, No, Nullable;
@@ -84,13 +87,29 @@ struct GameEvent
     /// from UTC now than it was at the event's start; one that comes by whole days keeps its hour on that clock.
     bool activeAt(long now, long clockAhead = 0) const pure nothrow @nogc @safe
     {
+        return windowAt(now, clockAhead).active;
+    }
+
+    EventWindow windowAt(long now, long clockAhead = 0) const pure nothrow @nogc @safe
+    {
         if (occurence == 0 || length == 0 || occurence < length || !(start < now && now < end))
-            return false;
+            return EventWindow.init;
         long since = now - start;
         if (occurence % (24 * 60) == 0 && since + clockAhead >= 0)
             since += clockAhead;
-        return since % (cast(long) occurence * 60) < cast(long) length * 60;
+        const within = since % (cast(long) occurence * 60);
+        if (within >= cast(long) length * 60)
+            return EventWindow.init;
+        return EventWindow(start + since - within, now - within, active: true);
     }
+}
+
+/// One active recurrence, identified by its nominal start even across local clock changes.
+struct EventWindow
+{
+    long id;
+    long start;
+    bool active;
 }
 
 /**
@@ -133,6 +152,26 @@ final class EventCalendar
     /// 2.4.3's Sun's Reach reclamation, whose state starts its game events (`dmangos.world.events.sunsreach`).
     SunsReachFollower sunsReach;
 
+    /// The four Classic invasion sites, whose stages gate their calendar spawns.
+    ElementalInvasions elemental;
+
+    package(dmangos.world) void followElementals(ServiceHost services, ObjectScripts scripts)
+    {
+        static if (rules.elementalInvasionStages)
+        {
+            elemental = new ElementalInvasions(env, this, services, spawnBook, deadCreatures);
+            scripts.eventStage = &objectEventStage;
+        }
+    }
+
+    package(dmangos.world) ubyte objectEventStage(uint guid)
+    {
+        if (elemental is null)
+            return 0;
+        const stage = elemental.stage(env.worldData.gameObjectGameEvents.get(guid, cast(short) 0));
+        return stage < closedStage ? stage : 0;
+    }
+
     /// Follows the reclamation (its service provided on `services`; `players`, those it shows its progress).
     package(dmangos.world) void followSunsReach(ServiceHost services, PlayerDirectory players)
     {
@@ -153,7 +192,8 @@ final class EventCalendar
             if (const site = guid in invasionHere.invasionLayout.creatures)
                 if (!site.present(invasionHere.invasion)) return false;
         if (const e = guid in env.worldData.creatureGameEvents)
-            return gameEvents.spawnIn(*e);
+            return gameEvents.spawnIn(*e)
+                && (elemental is null || !elemental.follows(*e) || elemental.stage(*e) == lordStage);
         return true;
     }
 
@@ -171,7 +211,14 @@ final class EventCalendar
         if (context.worldPvp.follows(guid))
             return context.worldPvp.spawnUp(guid);
         if (const e = guid in env.worldData.gameObjectGameEvents)
+        {
+            if (elemental !is null && elemental.follows(*e))
+            {
+                const stage = elemental.stage(*e);
+                return stage > 0 && stage < closedStage && gameEvents.spawnIn(*e);
+            }
             return gameEvents.spawnIn(*e);
+        }
         return true;
     }
 
@@ -274,6 +321,8 @@ final class EventCalendar
             m.forEachObject((MapObject o) {
                 if (auto c = cast(Creature) o)
                 {
+                    if (elemental !is null && !c.alive && c.corpseTimer > 0 && elemental.isLord(c.spawnId))
+                        return;
                     if (!creatureInEvents(c.spawnId) || (invasionHere.invasionLayout !is null && c.summon.type != TempSpawnType.none
                         && !invasionHere.invasionLayout.actorPresent(c.template_.entry, c.spawn, invasionHere.invasion)))
                         gone ~= c.guid;
@@ -716,6 +765,14 @@ final class GameEvents
     private static long utcOffset(long time)
     {
         return SysTime.fromUnixTime(time, LocalTime()).utcOffset.total!"seconds";
+    }
+
+    /// The dated event's current recurrence as the realm's calendar sees it.
+    EventWindow windowAt(short id, long now) const
+    {
+        if (const event = cast(ushort) id in events)
+            return event.windowAt(now, utcOffset(now) - utcOffset(event.start));
+        return EventWindow.init;
     }
 
     /// Works out which are active at `now`: returns those that started and those that stopped.

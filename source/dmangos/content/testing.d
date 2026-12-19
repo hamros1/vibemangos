@@ -322,6 +322,12 @@ final class TestObject : GameObjectHost
     uint hostRandom(uint below) { return below ? randomValue % below : 0; }
     uint hostMinuteOfDay() { return minute; }
     uint hostAreaId() { return area; }
+    ubyte gameEventStage = 1;
+    ubyte hostGameEventStage() { return gameEventStage; }
+    size_t hostObjectSummonsNear(uint entry, float range, EntityRef[] found)
+    {
+        return hostObjectCreaturesNear(entry, range, found);
+    }
     uint warEffortPhase;        /// the war effort's phase, as heard
     uint hostWarEffortPhase() { return warEffortPhase; }
     void hostWarEffortGong(EntityRef player) { log ~= "gong"; }

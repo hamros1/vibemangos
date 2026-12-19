@@ -104,12 +104,15 @@ struct Rules
     uint battlegroundQueues;
     /// The most arena points a player holds.
     uint arenaPointCap;
+    /// Kalimdor's rifts escalate in waves before their elemental lords arrive.
+    bool elementalInvasionStages;
 }
 
 /// Each version's rules, in `ClientVersion`'s order.
 immutable Rules[3] rulesOf = [
     ClientVersion.classic: Rules(
         maxLevel: 60,
+        elementalInvasionStages: true,
         playableRaces: 0xFF,
         playableClasses: classBits(1, 2, 3, 4, 5, 7, 8, 9, 11),
         deathKnights: false,

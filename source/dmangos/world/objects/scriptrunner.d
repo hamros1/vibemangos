@@ -36,6 +36,9 @@ final class ObjectScripts
     /// Places a temporary object for a game object's script. The world supplies its summon service.
     GameObject delegate(Map, uint, Location, uint) summonObjectAt;
 
+    /// The stage of the elemental invasion that owns the object's spawn.
+    ubyte delegate(uint) eventStage;
+
     this(WorldContext world, ServiceHost services)
     {
         this.scripting = world;
@@ -549,11 +552,26 @@ final class ObjectScripts
 
         size_t hostObjectCreaturesNear(uint entry, float range, EntityRef[] found)
         {
+            return nearbyCreatures(entry, range, found, ownSummons: false);
+        }
+
+        size_t hostObjectSummonsNear(uint entry, float range, EntityRef[] found)
+        {
+            return nearbyCreatures(entry, range, found, ownSummons: true);
+        }
+
+        private size_t nearbyCreatures(uint entry, float range, EntityRef[] found, bool ownSummons)
+        {
             size_t n;
             foreach (c; map.creaturesNear(go.position, range))
-                if (n < found.length && c.spawn.entry == entry && c.alive)
+                if (n < found.length && c.spawn.entry == entry && c.alive && (!ownSummons || c.summon.summoner == go.guid))
                     found[n++] = EntityRef(c.guid);
             return n;
+        }
+
+        ubyte hostGameEventStage()
+        {
+            return eventStage is null ? 0 : eventStage(go.spawn.guid);
         }
 
         ActionResult hostObjectCast(EntityRef caster, uint spell, EntityRef target)

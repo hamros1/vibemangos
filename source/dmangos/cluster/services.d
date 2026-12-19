@@ -35,6 +35,7 @@ import std.array : join;
 
 import dmangos.cluster.protocol : ServiceCall, ServiceNews, ServiceReply, ServiceStatus;
 import dmangos.cluster.regions : CellRect, Region;
+import dmangos.rules : rules;
 import dmangos.plaindata : decode, encode, isPlainData, layout;
 
 /// The kinds of service there are.
@@ -50,6 +51,7 @@ enum ServiceKind : ushort
     weather = 7,            /// zone weather across the realm
     groupQueue = 8,         /// saved coordinator invitations and meeting stone queues
     sunsReach = 9,          /// the Sun's Reach reclamation (`dmangos.world.events.sunsreach`)
+    elemental = 10,        /// the Classic elemental invasions
     example = 0xFFFF,       /// for tests
 }
 
@@ -67,7 +69,8 @@ enum uint serviceMapBase = 0xFFFF_0000;
 
 /// The services a cluster places (not `example`, which is for tests).
 immutable ServiceKind[] clusterServiceKinds = [ServiceKind.channels, ServiceKind.battlegroundQueue,
-    ServiceKind.warEffort, ServiceKind.worldPvp, ServiceKind.scourge, ServiceKind.weather, ServiceKind.sunsReach];
+    ServiceKind.warEffort, ServiceKind.worldPvp, ServiceKind.scourge, ServiceKind.weather, ServiceKind.sunsReach]
+    ~ (rules.elementalInvasionStages ? [ServiceKind.elemental] : []);
 
 /// The map a service's region is on.
 uint serviceMap(ServiceKind kind) pure nothrow @nogc @safe

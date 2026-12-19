@@ -754,6 +754,7 @@ dmangos.scripting.api.GameObjectContext.creatureNearby function FkfZS7dmangos9sc
 dmangos.scripting.api.GameObjectContext.creaturesNearby function FkfAS7dmangos9scripting3api9EntityRefZm entry:k range:f found:AS7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.GameObjectContext.customAnim function FZv
 dmangos.scripting.api.GameObjectContext.emote function FS7dmangos9scripting3api9EntityRefkZEQBjQBeQx12ActionResult creature:S7dmangos9scripting3api9EntityRef emote:k
+dmangos.scripting.api.GameObjectContext.gameEventStage function FNdZh
 dmangos.scripting.api.GameObjectContext.hasAura function FS7dmangos9scripting3api9EntityRefkZb who:S7dmangos9scripting3api9EntityRef spell:k
 dmangos.scripting.api.GameObjectContext.hasItem function FS7dmangos9scripting3api9EntityRefkZb player:S7dmangos9scripting3api9EntityRef item:k
 dmangos.scripting.api.GameObjectContext.holidayActive function FkZb holiday:k
@@ -782,6 +783,7 @@ dmangos.scripting.api.GameObjectContext.signal function FS7dmangos9scripting3api
 dmangos.scripting.api.GameObjectContext.signalDungeon function FkiZv id:k value:i=0
 dmangos.scripting.api.GameObjectContext.summon function FkS7dmangos9scripting3api8LocationkSQBhQBcQv9EntityRefZQu entry:k at:S7dmangos9scripting3api8Location=Location(0.0F, 0.0F, 0.0F, 0.0F) despawnMs:k=0u attack:S7dmangos9scripting3api9EntityRef=EntityRef(0LU)
 dmangos.scripting.api.GameObjectContext.summonObject function FkS7dmangos9scripting3api8LocationkZSQBiQBdQw9EntityRef entry:k at:S7dmangos9scripting3api8Location despawnSeconds:k
+dmangos.scripting.api.GameObjectContext.summonsNearby function FkfAS7dmangos9scripting3api9EntityRefZm entry:k range:f found:AS7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.GameObjectContext.this constructor FNaNbNcNiNfC7dmangos9scripting3api14GameObjectHostZSQBoQBjQBc17GameObjectContext host:C7dmangos9scripting3api14GameObjectHost
 dmangos.scripting.api.GameObjectContext.usedUp function FZv
 dmangos.scripting.api.GameObjectContext.warEffortGong function FS7dmangos9scripting3api9EntityRefZv player:S7dmangos9scripting3api9EntityRef
@@ -796,6 +798,7 @@ dmangos.scripting.api.GameObjectHost.hostCreatureNearby function FkfZS7dmangos9s
 dmangos.scripting.api.GameObjectHost.hostCustomAnim function FZv
 dmangos.scripting.api.GameObjectHost.hostDoor function FbZv open:b
 dmangos.scripting.api.GameObjectHost.hostGameEventActive function FkbZb id:k holiday:b
+dmangos.scripting.api.GameObjectHost.hostGameEventStage function FZh
 dmangos.scripting.api.GameObjectHost.hostHasAura function FS7dmangos9scripting3api9EntityRefkZb who:S7dmangos9scripting3api9EntityRef spell:k
 dmangos.scripting.api.GameObjectHost.hostHasItem function FS7dmangos9scripting3api9EntityRefkZb player:S7dmangos9scripting3api9EntityRef item:k
 dmangos.scripting.api.GameObjectHost.hostKillCredit function FS7dmangos9scripting3api9EntityRefkZv player:S7dmangos9scripting3api9EntityRef entry:k
@@ -813,6 +816,7 @@ dmangos.scripting.api.GameObjectHost.hostObjectNearby function FkfZS7dmangos9scr
 dmangos.scripting.api.GameObjectHost.hostObjectOpen function FS7dmangos9scripting3api9EntityRefbZEQBjQBeQx12ActionResult object:S7dmangos9scripting3api9EntityRef open:b
 dmangos.scripting.api.GameObjectHost.hostObjectRules function FZC7dmangos9scripting8rulebook8RuleBook
 dmangos.scripting.api.GameObjectHost.hostObjectSignal function FS7dmangos9scripting3api9EntityRefkiZEQBkQBfQy12ActionResult to:S7dmangos9scripting3api9EntityRef id:k value:i
+dmangos.scripting.api.GameObjectHost.hostObjectSummonsNear function FkfAS7dmangos9scripting3api9EntityRefZm entry:k range:f found:AS7dmangos9scripting3api9EntityRef
 dmangos.scripting.api.GameObjectHost.hostPlayMusicBySide function FkkZv alliance:k horde:k
 dmangos.scripting.api.GameObjectHost.hostPlaySound function FkbZv sound:k music:b
 dmangos.scripting.api.GameObjectHost.hostPulseTrap function FZv

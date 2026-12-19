@@ -1233,6 +1233,8 @@ interface GameObjectHost
     ActionResult hostObjectCast(EntityRef caster, uint spell, EntityRef target);
     ActionResult hostObjectCastAs(EntityRef caster, uint spell, EntityRef target, bool triggered);
     size_t hostObjectCreaturesNear(uint entry, float range, EntityRef[] found);
+    size_t hostObjectSummonsNear(uint entry, float range, EntityRef[] found);
+    ubyte hostGameEventStage();
 
     int hostAskDungeon(uint id);
     void hostPulseTrap();
@@ -1380,6 +1382,15 @@ struct GameObjectContext
     {
         return host.hostObjectCreaturesNear(entry, range, found);
     }
+
+    /// The living creatures of `entry` this object summoned within `range`, as many as `found` holds.
+    size_t summonsNearby(uint entry, float range, EntityRef[] found)
+    {
+        return host.hostObjectSummonsNear(entry, range, found);
+    }
+
+    /// The stage of this object's elemental invasion, or 0 while it is inactive or its rifts are closed.
+    @property ubyte gameEventStage() { return host.hostGameEventStage(); }
 
     /// Its dungeon script's answer to question `id` (`Asked`), on a continent its world map script's; 0 unanswered.
     int askDungeon(uint id) { return host.hostAskDungeon(id); }

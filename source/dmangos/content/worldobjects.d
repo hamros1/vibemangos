@@ -17,6 +17,7 @@
 module dmangos.content.worldobjects;
 
 import dmangos.scripting;
+import dmangos.rules : rules;
 
 // ---------------------------------------------------------------------------
 // Game objects
@@ -238,7 +239,7 @@ struct ContainmentCoffer
     }
 }
 
-/// An elemental rift of the invasions: every thirty seconds an invader comes out, while fewer than three are near.
+/// A Classic invasion rift reinforces its elemental wave. Later clients use fixed-rate rifts.
 @gameObject("go_elemental_rift")
 struct ElementalRift
 {
@@ -260,15 +261,40 @@ struct ElementalRift
 
     void on(ref GameObjectContext it, const ref Spawned e)
     {
-        steps.every(Step.spawn, (it.random(30_001)).msecs, 30.seconds);
+        static if (rules.elementalInvasionStages)
+            steps.every(Step.spawn, 500.msecs, 70.seconds);
+        else
+            steps.every(Step.spawn, (it.random(30_001)).msecs, 30.seconds);
     }
 
     void on(ref GameObjectContext it, Step step)
     {
         const invader = invaderOf(it.self.entry);
-        EntityRef[3] near;
-        if (invader == 0 || it.creaturesNearby(invader, 35, near[]) >= near.length)
+        if (!invader)
             return;
+        static if (!rules.elementalInvasionStages)
+        {
+            EntityRef[3] near;
+            if (it.creaturesNearby(invader, 35, near[]) < near.length)
+                summon(it, invader, 0);
+        }
+        else
+        {
+            import std.algorithm.comparison : min;
+
+            const stage = it.gameEventStage;
+            if (!stage)
+                return;
+            EntityRef[6] near;
+            const cap = min(2 + cast(size_t) stage, near.length);
+            const living = it.summonsNearby(invader, 65, near[0 .. cap]);
+            foreach (_; living .. cap)
+                summon(it, invader, 3_600_000);
+        }
+    }
+
+    private void summon(ref GameObjectContext it, uint invader, uint lifetime)
+    {
         // A random point within 25 yards (`GetRandomPoint`).
         import std.math : cos, sin, PI;
 
@@ -276,7 +302,7 @@ struct ElementalRift
         const angle = it.random(360) * PI / 180, distance = it.random(26);
         at.x += distance * cos(angle);
         at.y += distance * sin(angle);
-        it.summon(invader, at);
+        it.summon(invader, at, lifetime);
     }
 }
 
