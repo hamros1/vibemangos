@@ -227,6 +227,15 @@ struct Caster
         import dmangos.world.creatures.eventai : castTriggered;
         import dmangos.world.spells.casting : SpellTargets, TargetFlags;
 
+        if (spell !is null && lore !is null && lore.scripts.rule(spell.id).triggerFromRandomEffect)
+        {
+            import std.random : uniform;
+
+            const effect = uniform(0u, cast(uint) spell.effect.length, map.random);
+            spell = lore.spellInfo(cast(uint) spell.simpleValue(effect));
+            if (spell is null)
+                return;
+        }
         final switch (kind)
         {
         case UnitKind.none: return;

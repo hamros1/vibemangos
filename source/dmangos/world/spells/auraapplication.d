@@ -608,6 +608,8 @@ private void creatureAuraPulse(ref Caster caster, Creature bearer, Aura aura, si
     const rule = caster.lore.scripts.rule(id);
     if (caster.creature is bearer && (isArcaneMissilesChannel(*aura.spell) || rule.channelPulseEffect >= 0))
         return caster.ai.arcaneMissilesTick(aura.spell, i);
+    if (rule.channelPulseEffect == cast(int) i && aura.spell.implicitTargetA[i] == ImplicitTarget.enemy)
+        return;
     const child = caster.lore.worldData.spells.spell(aura.spell.triggerSpell[i]);
     if (!rule.pulsesOnCreature || child is null || bearer.ai is null)
         return;

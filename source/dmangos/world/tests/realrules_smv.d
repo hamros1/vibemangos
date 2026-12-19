@@ -227,8 +227,96 @@ private void dragonmawRace(WorldData d, ClientData c)
     }, 240, "Muckjaw completes his imported race route and credits the rider");
 }
 
+private void focusedBursts(WorldData d, ClientData c)
+{
+    import std.typecons : No;
+    import dmangos.scripting.api : ActionResult;
+    import dmangos.world.creatures.creature : TempSpawnType;
+
+    static immutable uint[6][] variants = [
+        [22_074, 38_985, 38_986, 38_988, 38_989, 38_990], // Illidari Mind Breaker
+        [20_394, 36_414, 36_448, 36_415, 36_416, 36_417], // Eye of Culuthas
+    ];
+    foreach (variant; variants)
+    {
+        auto p = party(d, c, Position(-4615, 1395, 144));
+        auto npc = p.world.summonCreature(p.map, variant[0], Position(-4610, 1395, 144, 3.14f), TempSpawnType.manual, 0, 0);
+        auto target = p.players[0].character, decoy = p.players[1].character;
+        npc.ai.setScript(null, d.eventAi);
+        npc.ai.scriptMelee(on: false);
+        npc.ai.scriptCombatMovement(on: false);
+        assert(d.spells.spell(variant[1]).triggerSpell[0] == variant[2]);
+        assert(npc.ai.castFor(variant[1], target.state.guid, No.triggered) == ActionResult.ok);
+        assert(target.state.auras.find(variant[1], npc.guid) !is null && decoy.state.auras.find(variant[1]) is null);
+
+        uint bursts()
+        {
+            uint count;
+            foreach (spell; variant[3 .. $])
+                foreach (hit; p.log.damageTargets.get(spell, null))
+                {
+                    assert(hit == [npc.guid, target.state.guid], "Focused Bursts credits the NPC and hits its original target");
+                    ++count;
+                }
+            return count;
+        }
+
+        uint casts()
+        {
+            uint count;
+            foreach (spell; variant[3 .. $])
+                count += p.log.casts.get(spell, 0);
+            return count;
+        }
+
+        assert(casts() == 1, "Focused Bursts opens with one glare");
+        foreach (_; 0 .. 11)
+            p.tick();
+        assert(casts() == 2, "the first periodic tick casts one more glare");
+        npc.ai.taunt(p.map.unit(decoy.state.guid));
+        foreach (_; 0 .. 10)
+            p.tick();
+        assert(casts() == 3 && bursts() >= 2, "the second tick still hits the original target after a taunt");
+        assert(npc.values.channelSpell == variant[1] && npc.values.channelObject == target.state.guid);
+        const before = bursts();
+        assert(npc.ai.interruptedBySpell(3000) == variant[1]);
+        foreach (_; 0 .. 30)
+            p.tick();
+        assert(!npc.values.channelSpell && target.state.auras.find(variant[1], npc.guid) is null);
+        assert(casts() == 3 && bursts() == before, "interrupting Focused Bursts stops its damage");
+    }
+}
+
+private void arcaneMissilesControl(WorldData d, ClientData c)
+{
+    import std.typecons : No;
+    import dmangos.world.creatures.creature : TempSpawnType;
+    import dmangos.world.spells.casting : SpellCastResult, SpellTargets, TargetFlags;
+
+    enum uint arcaneMissiles = 5143, missile = 7268;
+    auto p = new Party(d, c, outland, Position(-4615, 1395, 144), thirdClass: 8);
+    auto target = p.world.summonCreature(p.map, 22_074, Position(-4610, 1397, 144, 3.14f), TempSpawnType.manual, 0, 0);
+    auto mage = p.players[2].character;
+    target.ai.setScript(null, d.eventAi);
+    target.ai.scriptMelee(on: false);
+    target.ai.scriptCombatMovement(on: false);
+    if (!mage.state.knowsSpell(arcaneMissiles))
+        mage.state.spells ~= arcaneMissiles;
+    mage.state.values.setPower(0, mage.state.values.maxPower(0));
+    assert(mage.spells.castSpell(d.spells.spell(arcaneMissiles), SpellTargets(TargetFlags.unit, target.guid), No.triggered, 0)
+        == SpellCastResult.ok);
+    p.waitUntil(() => p.log.damageEvents.get(missile, 0) > 0, 3, "the player's Arcane Missiles launches a tick");
+    assert(p.log.damageTargets.get(missile, null) == [[mage.state.guid, target.guid]]);
+    mage.castInterruptedBy(target.guid, 3000);
+    foreach (_; 0 .. 40)
+        p.tick();
+    assert(!mage.state.values.channelSpell && p.log.damageEvents.get(missile, 0) == 1);
+}
+
 void checkShadowmoon(WorldData d, ClientData c)
 {
+    focusedBursts(d, c);
+    arcaneMissilesControl(d, c);
     crimsonWatch(d, c);
     totemOfSpirits(d, c);
     deathwail(d, c);

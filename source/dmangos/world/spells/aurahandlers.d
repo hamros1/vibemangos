@@ -1716,6 +1716,10 @@ package(dmangos.world):
         // Another's (Kel'Thuzad's Detonate Mana), or one that names no spell (the Magic Eater's food): its script's.
         if ((aura.caster != me.state.guid || !aura.spell.triggerSpell[i]) && scriptHooks.scriptedAuraTick(aura, i))
             return;
+        // A creature channel that owns the ticks already casts them from the creature's side.
+        if (!isPlayerGuid(aura.caster) && scripts.rule(aura.spell.id).channelPulseEffect == cast(int) i
+            && aura.spell.implicitTargetA[i] == ImplicitTarget.enemy)
+            return;
         if (const spell = forDifficulty(env, me.map, env.worldData.spells.spell(aura.spell.triggerSpell[i])))
         {
             // A channel's ticks (Arcane Missiles' missiles) go at what it is channelled at.

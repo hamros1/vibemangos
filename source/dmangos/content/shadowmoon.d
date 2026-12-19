@@ -23,6 +23,14 @@ module dmangos.content.shadowmoon;
 
 import dmangos.scripting;
 
+// Focused Bursts puts the aura on the NPC's victim. The opening and periodic triggers each choose one glare.
+version (ClientTbc)
+    immutable SpellRule[] spellRules = [
+        SpellRule(36_414, channelPulseEffect: 0), SpellRule(38_985, channelPulseEffect: 0),
+        SpellRule(36_448, triggerFromRandomEffect: true), SpellRule(36_475, triggerFromRandomEffect: true),
+        SpellRule(38_986, triggerFromRandomEffect: true), SpellRule(38_987, triggerFromRandomEffect: true),
+    ];
+
 private enum uint npcGossip = 1;
 
 /// A creature's place, or nowhere.

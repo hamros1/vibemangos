@@ -1531,7 +1531,7 @@ struct SpellRule
     /// does not serve (0: the data's): the Beacon Torch's tower marks within ten yards (CMaNGOS's `OnRadiusCalculate`).
     float[3] effectRadius = [0, 0, 0];
 
-    /// The caster aura effect that pulses a creature's channel at a hostile target.
+    /// The periodic aura effect that pulses a creature's channel at a hostile target.
     byte channelPulseEffect = -1;
 
     /// Face the channel target at the start and an active taunter on each pulse.
@@ -1580,6 +1580,9 @@ struct SpellRule
 
     /// A creature's hostile area samples up to this many players, in place of the spell data's target limit.
     uint areaRandomPlayerLimit;
+
+    /// A dummy trigger chooses a spell ID from the values of its three effects.
+    bool triggerFromRandomEffect;
 }
 
 /**

@@ -129,6 +129,9 @@ mixin template CreatureCastChannel()
                 if (auto aura = me.auras.find(spell.id, me.guid))
                     if (aura.duration > 0) // an expiring aura is removed by the tick that found it
                         me.loseAura(aura);
+                const pulse = hostileChannelPulse(*spell);
+                if (pulse >= 0 && spell.implicitTargetA[pulse] == ImplicitTarget.enemy)
+                    clearChannelTargetAura(world_.unit(guid), spell.id);
             }
             else if (auto target = world_.creatureAt(guid))
             {
@@ -180,8 +183,12 @@ mixin template CreatureCastChannel()
         missingChannelTarget = 0;
         if (!canMaintainCreatureChannel(spell, target, namedChannelSequence != 0)
             || (!namedChannelSequence && channelTimer > 0 && me.auras.find(spell.id, me.guid) is null))
-            finishCreatureChannel(Yes.cancelled);
-        else if (!permanent && channelTimer <= 0)
+            return finishCreatureChannel(Yes.cancelled);
+        if (!namedChannelSequence)
+            tickTargetChannel(spell, target);
+        if (!hasCreatureChannel)
+            return;
+        if (!permanent && channelTimer <= 0)
             finishCreatureChannel(No.cancelled);
         else if (permanent)
         {
@@ -197,6 +204,36 @@ mixin template CreatureCastChannel()
                     map.holdCasterReplica(me.guid, peer, cast(uint) channelTimer + 5000, refresh: true);
             namedChannelPeer = peer;
         }
+    }
+
+    /// An aura on the victim is driven by the channel, so only the NPC's owner can start damage ticks.
+    private void tickTargetChannel(const(SpellInfo)* spell, UnitRef target)
+    {
+        const pulse = hostileChannelPulse(*spell);
+        if (pulse < 0 || spell.implicitTargetA[pulse] != ImplicitTarget.enemy)
+            return;
+        if (auto auras = target.auraSet)
+            if (channelTimer > 0 && auras.find(spell.id, me.guid) is null)
+                return finishCreatureChannel(Yes.cancelled);
+        const period = cast(int) spell.casting.amplitude[pulse];
+        while (missilePulsesRemaining > 0 && channelTimer <= (missilePulsesRemaining - 1) * period)
+            arcaneMissilesTick(spell, pulse);
+    }
+
+    private void clearChannelTargetAura(UnitRef target, uint spell)
+    {
+        if (auto auras = target.auraSet)
+            if (auto aura = auras.find(spell, me.guid))
+                if (aura.duration > 0)
+                {
+                    if (target.isPlayer)
+                        target.session.auras.removeAura(aura);
+                    else
+                    {
+                        target.creature.loseAura(aura);
+                        world_.flushCreature(target.creature);
+                    }
+                }
     }
 
     private void renewCreatureVisual(const(SpellInfo)* spell, UnitRef target, ushort peer)
@@ -276,7 +313,10 @@ mixin template CreatureCastChannel()
                 scriptFace(taunter ? taunter : target.combatGuid, false);
             }
             if (const pulse = lore.spellInfo(spell.triggerSpell[effect]))
-                castSpell(pulse, target.combatGuid, castTriggered);
+            {
+                auto caster = spellCaster();
+                caster.castTriggered(pulse, target.combatGuid);
+            }
         }
     }
 }

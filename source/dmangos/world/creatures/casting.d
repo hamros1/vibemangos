@@ -874,8 +874,15 @@ mixin template CreatureCasting()
                     || !creatureTargetInRange(spell, me.fighter, other.fighter, lore.clientData)
                     || !beginCreatureChannel(spell, other, named: false))
                     return false;
-                // The periodic aura is on the caster. Each missile routes to the target separately.
+                // Each pulse routes separately. A channel that marks the victim sends the aura at the start.
                 remotePrimary = other.node != 0;
+                const pulse = hostileChannelPulse(*spell);
+                if (remotePrimary && spell.implicitTargetA[pulse] == ImplicitTarget.enemy
+                    && !sendCreatureTargetSpell(context, spell, other, triggered: false, auraAbsent))
+                {
+                    finishCreatureChannel(Yes.cancelled);
+                    return false;
+                }
             }
             else if (selectedWeaponTargets is null && channelEffect == noEffect)
             if (auto other = spellTarget(target))
