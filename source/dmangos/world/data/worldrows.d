@@ -16,6 +16,66 @@ import dmangos.world.objects.gameobject : GameObjectSpawn, GameObjectTemplate;
 
 package(dmangos.world):
 
+/// Where a new character starts.
+struct PlayerCreateRow
+{
+    ubyte race;
+    @Column("class") ubyte classId;
+    uint map, zone;
+    float x = 0, y = 0, z = 0, orientation = 0;
+}
+
+/// One of a new character's starting items.
+struct PlayerCreateItemRow
+{
+    ubyte race;
+    @Column("class") ubyte classId;
+    uint item, amount;
+}
+
+/// A starting skill for the races and classes its masks allow.
+struct PlayerCreateSkillRow
+{
+    @Column("race_mask") uint raceMask;
+    @Column("class_mask") uint classMask;
+    uint skill, step;
+}
+
+/// One of a new character's starting spells.
+struct PlayerCreateSpellRow
+{
+    ubyte race;
+    @Column("class") ubyte classId;
+    uint spell;
+}
+
+/// An action on a new character's bars.
+struct PlayerCreateActionRow
+{
+    ubyte race;
+    @Column("class") ubyte classId;
+    ubyte button;
+    uint action;
+    ubyte type;
+}
+
+/// A class's base health and mana at one level.
+struct PlayerClassLevelRow
+{
+    @Column("class") uint classId;
+    uint level;
+    @Column("base_health") uint baseHealth;
+    @Column("base_mana") uint baseMana;
+}
+
+/// The starting stats for a race, class and level.
+struct PlayerLevelRow
+{
+    ubyte race;
+    @Column("class") ubyte classId;
+    uint level, strength, agility, stamina, intellect, spirit;
+}
+
 /// A `gameobject_def` row, in `GameObjectTemplate`'s order.
 struct GameObjectDefRow
 {
