@@ -11,14 +11,14 @@
  */
 module dmangos.world.data.eventairules;
 
-import dmangos.clientversion : byVersion;
+import dmangos.clientversion : clientVersion, ClientVersion;
 import dmangos.scripting.rulebook;
 import dmangos.world.creatures.eventai : ActionType, castAuraNotPresent, castForceTargetSelf, castInterruptPrevious,
     castTriggered, EventAI, EventAiAction, eventCombatAction, eventHeroicOnly, eventNormalOnly, eventRepeatable,
     EventAiData, EventAiEvent, EventTarget, EventType;
 
 /// Whether newly made creatures whose EventAI rows all translate run them as rules.
-enum bool eventAiAsRules = byVersion!(true, false, false);
+enum bool eventAiAsRules = clientVersion == ClientVersion.classic;
 
 /// The first text group of the lines made from EventAI's texts (above those of the database's rules).
 enum uint firstGroup = 200;
