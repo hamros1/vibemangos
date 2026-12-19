@@ -260,9 +260,10 @@ private struct Maker
                 return why;
             if (r.target == RuleTarget.none)
                 return "a cast at nobody";
-            r.action = flags & castForceTargetSelf ? RuleAction.castOnSelf : RuleAction.castSpell;
+            r.action = RuleAction.castSpell;
+            r.eventAiCast = true;
             r.what[0] = u(p[0]);
-            r.what[1] = flags & (castInterruptPrevious | castTriggered | castAuraNotPresent); // (the same bits)
+            r.what[1] = flags;
             return null;
         }
         case autoAttack: r.action = RuleAction.autoAttack; r.what[0] = p[0] != 0; return null;
@@ -410,18 +411,18 @@ private struct Maker
     }
 }
 
-/**
- * The rules of the creatures whose EventAI is said as rules (`translate`), made on first ask, over the database's own
- * rules (`base`, if it has any). `prepare` tells whether a creature has them.
- */
-final class EventAiRules : RuleBook
+/// Translated EventAI books, made on first use from the same spawn, entry and difficulty rows as EventAI.
+final class EventAiRules
 {
+    private struct Key
+    {
+        uint entry, spawn;
+        bool heroic;
+    }
+
     private const EventAiData data;
     private RuleBook base;
-    private const(CreatureRule)[][uint] ofCreature, ofSpawn;
-    private bool[uint] refusedCreature, refusedSpawn; // (asked, and not said)
-    private uint[][ulong] texts;
-    private uint[uint] nextGroup;                   // by creature: its next text group
+    private RuleBook[Key] prepared;
 
     ///
     this(const EventAiData data, RuleBook base)
@@ -430,42 +431,20 @@ final class EventAiRules : RuleBook
         this.base = base;
     }
 
-    private static ulong both(uint a, uint b) pure nothrow @nogc @safe { return ulong(a) << 32 | b; }
-
-    /// Whether the EventAI of creature `entry` at spawn `guid` (its creature's rows and its spawn's) is said as rules.
-    bool prepare(uint entry, uint guid)
+    /// The book for this creature's original `entry` at spawn `guid`, or null if its rows cannot be translated.
+    RuleBook forCreature(uint entry, uint guid, bool heroic = false)
     {
-        const own = data.bySpawn.get(guid, null);
-        if (own.length)
-        {
-            if (guid in ofSpawn)
-                return true;
-            if (guid in refusedSpawn)
-                return false;
-        }
-        else if (entry in ofCreature)
-            return true;
-        else if (entry in refusedCreature)
-            return false;
-        auto group = nextGroup.get(entry, firstGroup);
+        const key = Key(entry, data.bySpawn.get(guid, null).length ? guid : 0, heroic);
+        if (auto book = key in prepared)
+            return *book;
+        const events = data.eventsOf(entry, guid, heroic);
+        uint group = firstGroup;
         Translated said;
-        const why = translate(data.byCreature.get(entry, null) ~ own, data, group, said);
-        if (why !is null)
-        {
-            if (own.length)
-                refusedSpawn[guid] = true;
-            else
-                refusedCreature[entry] = true;
-            return false;
-        }
-        if (own.length)
-            ofSpawn[guid] = said.rules;
-        else
-            ofCreature[entry] = said.rules;
-        nextGroup[entry] = group;
-        foreach (g, some; said.lines)
-            texts[both(entry, g)] = some;
-        return true;
+        RuleBook book;
+        if (events.length && translate(events, data, group, said) is null)
+            book = new EventAiRuleBook(entry, said, base);
+        prepared[key] = book;
+        return book;
     }
 
     /**
@@ -487,20 +466,28 @@ final class EventAiRules : RuleBook
         }
         return wants;
     }
+}
 
-    const(CreatureRule)[] rulesOf(uint creature, uint spawn)
+/// One translated creature's book. Its difficulty template can have a different entry from its spawn.
+private final class EventAiRuleBook : RuleBook
+{
+    private uint entry;
+    private Translated rows;
+    private RuleBook base;
+
+    this(uint entry, Translated rows, RuleBook base)
     {
-        if (auto own = spawn in ofSpawn)
-            return *own;
-        if (auto kind = creature in ofCreature)
-            return *kind;
-        return base is null ? null : base.rulesOf(creature, spawn);
+        this.entry = entry;
+        this.rows = rows;
+        this.base = base;
     }
+
+    const(CreatureRule)[] rulesOf(uint creature, uint spawn) { return rows.rules; }
 
     const(uint)[] lines(uint creature, uint group)
     {
-        if (group >= firstGroup)
-            if (auto said = both(creature, group) in texts)
+        if (creature == entry)
+            if (auto said = group in rows.lines)
                 return *said;
         return base is null ? null : base.lines(creature, group);
     }
@@ -535,7 +522,8 @@ unittest
         assert(lines[rules[1].what[0]] == [10, 11]);
         assert(rules[3].event == RuleEvent.inCombat && rules[3].phases == ~1u && rules[3].when[0 .. 4] == [1000, 2000,
             500, 500], "not in phase 0; a repeat of none is half a second");
-        assert(rules[3].flags == CreatureRule.untilDone && rules[3].what[1] == 2 && rules[3].target == RuleTarget.victim);
+        assert(rules[3].flags == CreatureRule.untilDone && rules[3].eventAiCast
+            && rules[3].what[1] == castTriggered && rules[3].target == RuleTarget.victim);
         assert(rules[4].event == RuleEvent.evaded && rules[4].what[0] == 1);
     }
     assert(group == firstGroup + 1);

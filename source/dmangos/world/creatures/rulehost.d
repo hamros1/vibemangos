@@ -10,8 +10,12 @@ mixin template RuleHosting()
     import dmangos.world.spells : SpellInfo;
     import dmangos.world.spells.spelllinks : linkedHits;
 
+    package(dmangos.world.creatures) RuleBook eventRules;
+
     RuleBook hostRules()
     {
+        if (eventRules !is null)
+            return eventRules;
         return lore is null ? null : lore.worldData.creatureRules;
     }
 

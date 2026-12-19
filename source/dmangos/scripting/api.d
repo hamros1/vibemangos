@@ -11,7 +11,7 @@
 module dmangos.scripting.api;
 
 import dmangos.clientversion : isTbc;
-import dmangos.scripting.rulebook : RuleBook;
+import dmangos.scripting.rulebook : EventAiCastingHost, RuleBook;
 
 // ---------------------------------------------------------------------------
 // Handles and values
@@ -881,6 +881,12 @@ struct CreatureContext
     ActionResult castSelf(uint spell, bool triggered = false)
     {
         return host.hostCast(spell, host.hostSelf(), triggered);
+    }
+
+    package(dmangos.scripting) bool castFromEventAi(uint spell, EntityRef target, uint flags)
+    {
+        auto legacy = cast(EventAiCastingHost) host;
+        return legacy !is null && legacy.scriptCast(spell, target.guid, flags);
     }
 
     /// Says (yells, emotes: as the row says) the `script_texts` row `entry` (negative), with its sound and emote.

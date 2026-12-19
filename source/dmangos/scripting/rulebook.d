@@ -245,6 +245,13 @@ struct CreatureRule
     uint[4] whom;
     Location at;
     const(RuleCondition)[] conditions;
+    package(dmangos) bool eventAiCast; /// A translated EventAI cast, with its original flags.
+}
+
+/// A creature that can perform a cast from its EventAI rows.
+package(dmangos) interface EventAiCastingHost
+{
+    bool scriptCast(uint spell, ulong target, uint flags, bool selectedChannelTarget = false);
 }
 
 /// What the server read of them.

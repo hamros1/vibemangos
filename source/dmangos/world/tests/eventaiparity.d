@@ -11,7 +11,7 @@ version (unittest):
 import std.format : format;
 import dmangos.content.testhost : creatureRef, TestCreature;
 import dmangos.scripting.api;
-import dmangos.scripting.rulebook : RuleBook, RuleEvent;
+import dmangos.scripting.rulebook : EventAiCastingHost, RuleBook, RuleEvent;
 import dmangos.scripting.ruledriven : RuleRunner;
 import dmangos.world.creatures.eventai;
 import dmangos.world.data.eventairules : EventAiRules;
@@ -122,11 +122,13 @@ private final class Rows : Scripted
 }
 
 /// The rules' side: a test creature that sees the same fight.
-private final class Ruled : TestCreature
+private final class Ruled : TestCreature, EventAiCastingHost
 {
     Fight f;
     RuleBook book;
-    ActionResult castAsResult = ActionResult.ok;
+    uint difficultyEntry;
+    bool castAllowed = true, casting;
+    uint castAttempts, observedCastFlags;
     this(Fight f, RuleBook book, uint entry)
     {
         this.f = f;
@@ -135,6 +137,11 @@ private final class Ruled : TestCreature
     }
 
     override RuleBook hostRules() { return book; }
+    override uint hostEntryOf(EntityRef who)
+    {
+        return who == me && difficultyEntry ? difficultyEntry : super.hostEntryOf(who);
+    }
+
     override uint hostHealthPercent() { return f.health; }
     override bool hostInCombat() { return f.fighting; }
     override EntityRef hostVictim() { return f.fighting ? player : EntityRef.init; }
@@ -148,17 +155,16 @@ private final class Ruled : TestCreature
         return (who == player ? f.victimAuras : f.ownAuras)[1].get(spell, 0);
     }
     override bool hostHasAura(EntityRef who, uint spell) { return hostAuraStacks(who, spell) > 0; }
-    override ActionResult hostCast(uint spell, EntityRef target, bool)
+    override bool hostCasting() { return casting; }
+    bool scriptCast(uint spell, ulong target, uint flags, bool)
     {
-        f.castBy(1, spell, target == player);
-        return ActionResult.ok;
-    }
-    override ActionResult hostCastAs(EntityRef caster, uint spell, EntityRef, bool)
-    {
-        if (castAsResult != ActionResult.ok)
-            return castAsResult;
-        f.castBy(1, spell, caster == player);
-        return ActionResult.ok;
+        ++castAttempts;
+        observedCastFlags = flags;
+        const who = EntityRef(target);
+        if (!castAllowed || ((flags & castAuraNotPresent) && hostHasAura(who, spell)))
+            return false;
+        f.castBy(1, spell, who == player);
+        return true;
     }
     override ActionResult hostSayBroadcast(EntityRef, uint text, EntityRef)
     {
@@ -192,11 +198,11 @@ private final class Ruled : TestCreature
 private void bothWays(uint entry, EventAiEvent[] rows, EventAiData data)
 {
     even(rows);
-    auto book = new EventAiRules(data, null);
     foreach (ref r; rows)
         r.creature = entry;
     data.byCreature[entry] = rows;
-    assert(book.prepare(entry, 1), format!"creature %s: its rows are not said as rules"(entry));
+    auto book = (new EventAiRules(data, null)).forCreature(entry, 1);
+    assert(book !is null, format!"creature %s: its rows are not said as rules"(entry));
 
     auto f = new Fight;
     auto rowsSide = new Rows(f);
@@ -341,11 +347,12 @@ private EventAiAction act(ubyte type, int a = 0, int b = 0, int c = 0) { return 
 unittest
 {
     enum entry = 40, spell = 133;
+    enum flags = castForceTargetSelf | castTriggered | castAuraNotPresent;
     auto data = new EventAiData;
     data.byCreature[entry] = [row(4001, EventType.timerInCombat, 0, eventCombatAction, [500, 500, 5000, 5000],
-        act(ActionType.castSpell, spell, EventTarget.hostile, castForceTargetSelf), act(ActionType.emote, 66))];
-    auto book = new EventAiRules(data, null);
-    assert(book.prepare(entry, 1));
+        act(ActionType.castSpell, spell, EventTarget.hostile, flags), act(ActionType.emote, 66))];
+    auto book = (new EventAiRules(data, null)).forCreature(entry, 1);
+    assert(book !is null);
     auto f = new Fight;
     f.fighting = true;
     auto host = new Ruled(f, book, entry);
@@ -353,15 +360,54 @@ unittest
     RuleRunner rules;
     rules.begin(me);
 
-    host.castAsResult = ActionResult.notAllowed;
+    host.casting = true;
+    host.castAllowed = false;
     rules.tick(me, 500);
+    assert(host.castAttempts == 1 && host.observedCastFlags == flags, "the EventAI cast sees its flags while busy");
     assert(f.did[1].length == 0, "a refused cast must leave its linked action pending");
 
-    host.castAsResult = ActionResult.ok;
+    host.castAllowed = true;
     rules.tick(me, 499);
     assert(f.did[1].length == 0);
     rules.tick(me, 1);
-    assert(f.did[1] == ["cast 133 victim", "emote 66"]);
+    assert(f.did[1] == ["cast 133 victim", "emote 66"] && host.castAttempts == 2);
+}
+
+@("a translated creature uses its spawn, original entry and difficulty rows")
+unittest
+{
+    enum uint original = 7, reshaped = 8, difficultyTemplate = 70, spawn = 1;
+    auto data = new EventAiData;
+    data.byCreature[original] = [
+        row(1, EventType.aggro, 0, eventNormalOnly, [0, 0, 0, 0], act(ActionType.text, 100)),
+        row(2, EventType.aggro, 0, eventHeroicOnly, [0, 0, 0, 0], act(ActionType.text, 200)),
+    ];
+    data.byCreature[reshaped] = [
+        row(3, EventType.aggro, 0, 0, [0, 0, 0, 0], act(ActionType.text, 400)),
+    ];
+    data.bySpawn[spawn] = [row(4, EventType.aggro, 0, 0, [0, 0, 0, 0], act(ActionType.text, 300))];
+    auto translated = new EventAiRules(data, null);
+
+    void expectLines(uint entry, uint guid, bool heroic, string[] expected)
+    {
+        RuleBook book = translated.forCreature(entry, guid, heroic);
+        assert(book !is null);
+        auto f = new Fight;
+        auto host = new Ruled(f, book, entry);
+        host.difficultyEntry = heroic ? difficultyTemplate : entry;
+        host.heroicCopy = heroic;
+        auto me = CreatureContext(host);
+        RuleRunner rules;
+        rules.begin(me);
+        rules.raise(me, RuleEvent.aggro, host.player);
+        assert(f.did[1] == expected, format!"%s/%s/%s: %s"(entry, guid, heroic, f.did[1]));
+    }
+
+    expectLines(original, spawn, false, ["text 100", "text 300"]);
+    expectLines(original, spawn, true, ["text 200", "text 300"]);
+    expectLines(reshaped, spawn, true, ["text 400", "text 300"]);
+    expectLines(original, spawn + 1, true, ["text 200"]);
+    expectLines(original, spawn, false, ["text 100", "text 300"]);
 }
 
 unittest

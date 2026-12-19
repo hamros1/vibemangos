@@ -331,7 +331,7 @@ struct RuleRunner
                 more = true;
                 continue;
             }
-            if (polled && r.action == RuleAction.castSpell && !(r.what[1] & 1) && me.casting)
+            if (polled && r.action == RuleAction.castSpell && !r.eventAiCast && !(r.what[1] & 1) && me.casting)
                 continue; // (it waits for the spell it casts)
             pause[i] = 0;
             if (polled)
@@ -780,6 +780,14 @@ struct RuleRunner
     private bool doSpells(ref CreatureContext me, const ref CreatureRule r, const(EntityRef)[] targets,
         EntityRef invoker)
     {
+        if (r.eventAiCast)
+        {
+            refused = true;
+            foreach (target; targets)
+                refused &= !me.castFromEventAi(r.what[0], target, r.what[1]);
+            return true;
+        }
+
         enum uint interrupting = 0x1, triggered = 0x2, ifLacking = 0x20, standsToCast = 0x40;
         const spell = r.what[0];
         const at_once = (r.what[1] & triggered) != 0;
