@@ -7,8 +7,8 @@
  * spells as they are; the Skyguard Aces' paths; texts) and 2.4.3's Spell.dbc (each spell cast below is there; each line
  * in `script_text` or `broadcast_text`).
  * - Kazzak: his words as he comes, at the pull, at a kill, at his death; at his Enrage his frenzy and words; a player
- *   he kills heals him (Capture Soul); Mark of Kazzak drains a twentieth of its mana user's most each second and,
- *   drained dry, bursts.
+ *   he kills heals him (Capture Soul); Twisted Reflection heals the attacker when a marked player takes damage;
+ *   Mark of Kazzak drains a twentieth of its mana user's most each second and, drained dry, bursts.
  * - Doomwalker: his words at the pull, a kill, Earthquake and his death, his frenzy at his Enrage; Mark of Death on a
  *   player he kills, which kills that player again near him (Aura of Death) while he lives; Overrun charges five
  *   players in turn, trampling those in his way; Earthquake knocks down those in it, one time in two; as he comes the
@@ -24,8 +24,8 @@
  * player), Earthquake's knockdowns (no trigger spell in 2.4.3), Ancient Flames' end of the shield (40720 is not in
  * 2.4.3: each tick on him, and Terokk within ten yards of their mark while they burn), the Skyguard Target placed by
  * the script (the flare's own summon, at random within ten yards of the shrine's stalker).
- * Not done: Twisted Reflection's heal (a proc of the marked player's hurts, which a script does not hear); the Aces'
- * mounts and formation (all three take their leader's path); the demons about Doomwalker go rather than die.
+ * Not done: the Aces' mounts and formation (all three take their leader's path); the demons about Doomwalker go
+ * rather than die.
  */
 module dmangos.content.outlandbosses;
 
@@ -72,6 +72,18 @@ struct DoomLordKazzak
             return;
         me.sayText(1191); // "%s goes into a frenzy!"
         me.sayText(me.random(2) ? 20_079 : 20_080); // "All life must be eradicated!", "I'll rip the flesh ..."
+    }
+}
+
+/// Twisted Reflection (21063): damage to the marked player triggers a heal from the aura's caster to the attacker.
+@spell("spell_twisted_reflection") @spellIds(21_063)
+struct TwistedReflection
+{
+    void on(ref SpellContext s, const ref AuraProcced e)
+    {
+        if (e.damage && e.byAlive && s.health(e.caster)
+            && s.castSpell(e.caster, 21_064, e.by) == ActionResult.ok)
+            s.consume();
     }
 }
 

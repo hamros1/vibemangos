@@ -70,11 +70,76 @@ private void talk(Party p, Creature npc, int option = -1)
 
 private void kazzak(WorldData d, ClientData c)
 {
+    import dmangos.scripting : ActionResult, EntityRef;
+    import dmangos.world.combat : MeleeDamage, MeleeHitOutcome;
+
+    enum uint reflection = 21_063, reflectionHeal = 21_064, captureSoul = 32_966, voidBolt = 21_066;
     auto p = party(d, c, Position(935, 2265, 306));
     auto boss = p.mobs(18_728)[0];
     pull(p, boss);
     p.waitUntil(() => p.heard(20_077) || p.heard(20_078), 3, "his words at the pull");
     p.waitUntil(() => p.sawCast(16_044), 12, "Cleave (his spell list)");
+    auto marked = p.players[0].character.unit;
+    auto unmarked = marked;
+    bool findReflection()
+    {
+        bool found;
+        foreach (session; p.players)
+        {
+            auto player = session.character.unit;
+            if (player.auraSet.find(reflection, boss.guid))
+            {
+                marked = player;
+                found = true;
+            }
+            else
+                unmarked = player;
+        }
+        return found;
+    }
+    p.waitUntil(&findReflection, 45, "Twisted Reflection (his spell list)");
+    assert(marked != unmarked && !unmarked.auraSet.find(reflection), "an unmarked player is needed as a control");
+
+    downTo(p, boss, 50);
+    auto attacker = p.map.unitOf(boss);
+    const bolt = d.spells.spell(voidBolt);
+    const spellHit = Blow.spell(bolt.casting.school, by: bolt);
+    const before = boss.values.health;
+    const priorHeals = p.log.healTargets.get(reflectionHeal, null).length;
+    dealDamage(attacker, unmarked, 100, spellHit);
+    assert(boss.values.health == before, "damaging the unmarked player does not heal Kazzak");
+    dealDamage(marked, attacker, 100, Blow.spell());
+    assert(boss.values.health == before - 100, "the marked player's outgoing damage does not heal Kazzak");
+    assert(p.log.healTargets.get(reflectionHeal, null).length == priorHeals, "neither control procs Reflection");
+
+    assert(boss.ai.hostCast(voidBolt, EntityRef(unmarked.combatGuid), triggered: false) == ActionResult.ok
+        && boss.ai.castingNow, "Kazzak starts casting Void Bolt");
+    MeleeDamage swing;
+    swing.outcome = MeleeHitOutcome.normal;
+    foreach (blow; [spellHit, Blow.swing(swing)])
+    {
+        const health = boss.values.health;
+        const count = p.log.healTargets.get(reflectionHeal, null).length;
+        dealDamage(attacker, marked, 100, blow);
+        assert(boss.values.health == health + 25_000,
+            format!"Twisted Reflection healed for %s instead of 25000"(cast(long) boss.values.health - health));
+        const heals = p.log.healTargets[reflectionHeal];
+        assert(heals.length == count + 1 && heals[$ - 1] == [boss.guid, boss.guid],
+            "Reflection credits the heal to the aura's caster and targets the attacker");
+    }
+    assert(boss.ai.castingNow, "Reflection does not interrupt Void Bolt");
+
+    const beforeKill = boss.values.health;
+    const beforeKillReflections = p.log.healTargets[reflectionHeal].length;
+    const bolts = p.log.casts.get(voidBolt, 0);
+    p.keepAtFullHealth = false;
+    unmarked.fields.setHealth(1);
+    p.waitUntil(() => !unmarked.alive, 3, "the Void Bolt kills the unmarked player");
+    assert(p.log.casts.get(voidBolt, 0) == bolts + 1, "Void Bolt finished");
+    assert(boss.values.health == beforeKill + 150_000, "a player kill triggers Capture Soul");
+    assert(p.log.healTargets[captureSoul] == [[boss.guid, boss.guid]], "Kazzak casts Capture Soul on himself");
+    assert(p.log.healTargets[reflectionHeal].length == beforeKillReflections, "Capture Soul is a separate heal");
+
     p.hit(boss, boss.values.health);
     p.waitUntil(() => !boss.alive, 3, "his death");
     assert(p.heard(20_084) || p.heard(16_432), "his last words");

@@ -8,7 +8,7 @@ module dmangos.world.creatures.scripthost.casting;
 mixin template ScriptCasting()
 {
     import dmangos.scripting.api;
-    import dmangos.world.creatures.eventai : castTriggered;
+    import dmangos.world.creatures.eventai : castBesideCurrent, castTriggered;
     import dmangos.world.spells.difficulty : auraIds;
     static import dmangos.world.spells.scriptactions;
 
@@ -28,25 +28,27 @@ mixin template ScriptCasting()
 
     ActionResult hostCast(uint spellId, EntityRef target, bool triggered)
     {
+        return castFor(spellId, target.guid, triggered ? Yes.triggered : No.triggered);
+    }
+
+    /// A spell script has it cast `spellId` at `target`.
+    ActionResult castFor(uint spellId, ulong target, Flag!"triggered" triggered,
+        Flag!"besideCurrent" besideCurrent = No.besideCurrent)
+    {
         if (lore is null || world_ is null)
             return ActionResult.notHere;
         const spell = lore.spellInfo(spellId);
         if (spell is null)
             return ActionResult.failed;
-        if (target.guid != me.guid && world_.creatureAt(target.guid) is null && !world_.unit(target.guid))
+        if (target != me.guid && world_.creatureAt(target) is null && !world_.unit(target))
             return ActionResult.notHere;
-        return castSpell(spell, target.guid, triggered ? castTriggered : 0) ? ActionResult.ok : ActionResult.notAllowed;
+        const flags = triggered ? castTriggered | (besideCurrent ? castBesideCurrent : 0) : 0;
+        return castSpell(spell, target, flags) ? ActionResult.ok : ActionResult.notAllowed;
     }
 
     ActionResult hostInterruptOther(EntityRef who)
     {
         return dmangos.world.spells.scriptactions.interruptCast(world_, who);
-    }
-
-    /// A spell script has it cast `spellId` at `target`.
-    ActionResult castFor(uint spellId, ulong target, Flag!"triggered" triggered)
-    {
-        return hostCast(spellId, EntityRef(target), triggered);
     }
 
     /// Remove a scripted aura, including one the creature has been renewing on nearby enemies.

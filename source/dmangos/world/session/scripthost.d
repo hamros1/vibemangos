@@ -710,7 +710,8 @@ final class ScriptHooks
             return result == SpellCastResult.ok ? ActionResult.ok : ActionResult.notAllowed;
         }
         if (auto creature = me.map.creatureAt(caster.guid))
-            return creature.ai.castFor(spellId, target.guid, triggered ? Yes.triggered : No.triggered);
+            return creature.ai.castFor(spellId, target.guid, triggered ? Yes.triggered : No.triggered,
+                Yes.besideCurrent);
         return ActionResult.notHere;
     }
 
