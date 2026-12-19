@@ -5,9 +5,11 @@
  */
 module dmangos.world.data.worldrows;
 
-import dmangos.clientversion : isTbc, isWotlk;
+import dmangos.clientversion : byVersion, isTbc, isWotlk;
 import dmangos.mysql : Column;
+import dmangos.scripting.api : Location, Waypoint;
 import dmangos.world.creatures.creature : CreatureClassStats;
+import dmangos.world.creatures.motion : pathFacing;
 import dmangos.world.data.worlddata : SpawnDataTemplate;
 import dmangos.world.instances.bgqueue : BattlegroundTemplate;
 import dmangos.world.objects.gameobject : GameObjectSpawn, GameObjectTemplate;
@@ -111,4 +113,204 @@ struct SpawnDataRow
     {
         return SpawnDataTemplate(this.tupleof[1 .. $]);
     }
+}
+
+/// A spell group's stacking rule.
+struct SpellGroupRow
+{
+    uint id, rule;
+}
+
+/// A group's members can name spells or other groups.
+struct SpellGroupMemberRow
+{
+    @Column("spell_group_id") int group;
+    @Column("spell_id") int spell;
+}
+
+/// A creature spell's condition and the two counts it can make of its enemies.
+struct CombatConditionRow
+{
+    int id;
+    @Column("world_state_expression_id") uint expression;
+    @Column("self_condition_id") int self;
+    @Column("target_condition_id") int target;
+    @Column("enemy_condition_logic") uint enemyLogic;
+    @Column("enemy_condition_id_%s") int[2] enemy;
+    @Column("enemy_condition_op_%s") uint[2] op;
+    @Column("enemy_condition_count_%s") uint[2] count;
+}
+
+/// A condition's eight tests, with 0 for an unused slot.
+struct UnitConditionRow
+{
+    int id;
+    uint flags;
+    uint[8] variable, op;
+    int[8] value;
+}
+
+/// A creature spell with its target, timers and combat condition.
+struct CreatureSpellListRow
+{
+    uint id;
+    @Column("spell_id") uint spell;
+    uint flags;
+    @Column("target_id") int target;
+    uint availability, probability;
+    @Column("initial_min") uint initialMin;
+    @Column("initial_max") uint initialMax;
+    @Column("repeat_min") uint repeatMin;
+    @Column("repeat_max") uint repeatMax;
+    @Column("combat_condition") int condition;
+}
+
+/// A recipe discovered while crafting.
+struct SkillDiscoveryRow
+{
+    @Column("spell_id") uint spell;
+    @Column("required_spell") uint requiredSpell;
+    float chance;
+    @Column("required_skill_value") uint requiredSkillValue;
+}
+
+/// Extra items awarded for a craft.
+struct SkillExtraItemRow
+{
+    @Column("spell_id") uint spell;
+    @Column("required_specialization") uint specialization;
+    float chance;
+    @Column("max_count") uint maxCount;
+    @Column("perfect_item_id") uint perfect;
+}
+
+/// A spell given or allowed by an area and its conditions.
+struct AreaSpellRow
+{
+    uint spell, area;
+    @Column("quest_start") uint questStart;
+    @Column("quest_start_states") ubyte questStartStates;
+    @Column("quest_end") uint questEnd;
+    @Column("quest_end_states") ubyte questEndStates;
+    @Column("condition_id") uint condition;
+    @Column("aura_spell") int auraSpell;
+    @Column("race_mask") uint raceMask;
+    ubyte gender, automatic;
+}
+
+/// A spawn shown during specified states of a quest.
+struct QuestSpawnPhaseRow
+{
+    @Column("spawn_type") string kind;
+    @Column("spawn_guid") uint spawn;
+    @Column("quest_id") uint quest;
+    @Column("visible_states") uint states;
+}
+
+/// A spell cast when a player clicks a creature.
+struct SpellClickRow
+{
+    @Column("creature_def_id") uint creature;
+    @Column("spell_id") uint spell;
+    @Column("cast_flags") uint castFlags;
+    @Column("user_type") uint userType;
+}
+
+/// A spell's cone angle, with a negative value for a cone behind its caster.
+struct SpellConeRow
+{
+    @Column("spell_id") uint spell;
+    @Column("cone_degrees") int degrees;
+}
+
+/// The fishing skill needed in a zone.
+struct FishingZoneRow
+{
+    @Column("zone_id") uint zone;
+    @Column("required_skill") int skill;
+}
+
+/// The graveyard used for a ghost location and faction.
+struct GraveyardZoneRow
+{
+    @Column("safe_location_id") uint location;
+    @Column("ghost_location") uint ghost;
+    @Column("link_kind") uint linkKind;
+    uint faction;
+}
+
+/// A point used by a graveyard or battleground.
+struct SafeLocationRow
+{
+    uint id, map;
+    float x, y, z, orientation;
+}
+
+/// The battleground a creature queues players for.
+struct BattlemasterRow
+{
+    @Column("creature_def_id") uint creature;
+    @Column("battleground_id") uint battleground;
+}
+
+/// The battleground event that makes a creature or object spawn.
+struct BattlegroundSpawnRow(string spawnColumn)
+{
+    @Column(spawnColumn) uint spawn;
+    @Column("event_1") uint first;
+    @Column("event_2") uint second;
+}
+
+/// A string sent by the server.
+struct ServerStringRow
+{
+    uint id;
+    string text;
+}
+
+/// The script named for an entry in one of the world tables that bind scripts.
+struct ScriptNameRow(string entryColumn = "id")
+{
+    @Column(entryColumn) uint entry;
+    @Column("script_name") string name;
+}
+
+/// A point in a database escort path, with its wait and script.
+struct EscortWaypointRow(bool named = false)
+{
+    private enum prefix = named ? "p." : "";
+
+    @Column(named ? "p.path_id" : "creature_def_id") uint entry;
+    @Column(prefix ~ "x") float x;
+    @Column(prefix ~ "y") float y;
+    @Column(prefix ~ "z") float z;
+    @Column(prefix ~ "orientation") float orientation;
+    @Column(prefix ~ "wait_ms") uint waitMs;
+    @Column(prefix ~ "script_id") uint script;
+
+    Waypoint toWaypoint() const
+    {
+        return Waypoint(Location(x, y, z, pathFacing(orientation)), waitMs, script);
+    }
+}
+
+/// A script's text and the chat, emote and sound that accompany it.
+struct ScriptTextRow
+{
+    int id;
+    string text;
+    @Column("type") uint chatType;
+    uint language, emote, sound;
+}
+
+/// The settings of a dungeon or raid. Expansion clients report their ghost entrance in Map.dbc.
+struct InstanceTemplateRow
+{
+    uint map;
+    @Column(byVersion!("ghost_entrance_map", "-1", "-1")) int ghostMap;
+    @Column(byVersion!("ghost_entrance_x", "0", "0")) float ghostX;
+    @Column(byVersion!("ghost_entrance_y", "0", "0")) float ghostY;
+    @Column("max_players") uint maxPlayers;
+    @Column("reset_delay") uint resetDelay;
+    @Column("mount_allowed") uint mountAllowed;
 }

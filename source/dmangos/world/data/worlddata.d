@@ -839,10 +839,10 @@ final class WorldData
     {
         uint[2][] groupRows;
         int[2][] memberRows;
-        foreach (row; world.query!"SELECT id, rule FROM spell_group"())
-            groupRows ~= [row.get!uint(0), row.get!uint(1)];
-        foreach (row; world.query!"SELECT spell_group_id, spell_id FROM spell_group_spell"())
-            memberRows ~= [row.get!int(0), row.get!int(1)];
+        foreach (row; world.select!(SpellGroupRow, "FROM spell_group")())
+            groupRows ~= [row.id, row.rule];
+        foreach (row; world.select!(SpellGroupMemberRow, "FROM spell_group_spell")())
+            memberRows ~= [row.group, row.spell];
         spellGroups = .loadSpellGroups(groupRows, memberRows, spells, [21]);
     }
 
@@ -1002,48 +1002,33 @@ final class WorldData
     {
         import dmangos.mysql : DatabaseException;
 
-        static struct Combat { uint expression; int self, target; uint enemyLogic; int[2] enemy; uint[2] op, count; }
-        Combat[int] combat;
+        CombatConditionRow[int] combat;
         UnitCondition[int] units;
         try
         {
-            foreach (row; world.query!("SELECT id, world_state_expression_id, self_condition_id, target_condition_id, "
-                    ~ "enemy_condition_logic, enemy_condition_id_0, enemy_condition_id_1, enemy_condition_op_0, "
-                    ~ "enemy_condition_op_1, enemy_condition_count_0, enemy_condition_count_1 FROM combat_condition")())
-                combat[row.get!int(0)] = Combat(row.get!uint(1), row.get!int(2), row.get!int(3), row.get!uint(4),
-                    [row.get!int(5), row.get!int(6)], [row.get!uint(7), row.get!uint(8)], [row.get!uint(9), row.get!uint(10)]);
-            foreach (row; world.query!("SELECT id, flags, " ~ unitConditionColumns ~ " FROM unit_condition")())
-            {
-                UnitCondition u;
-                u.flags = row.get!uint(1);
-                foreach (i; 0 .. 8)
-                    u.variable[i] = row.get!uint(2 + i), u.op[i] = row.get!uint(10 + i), u.value[i] = row.get!int(18 + i);
-                units[row.get!int(0)] = u;
-            }
+            foreach (row; world.select!(CombatConditionRow, "FROM combat_condition")())
+                combat[row.id] = row;
+            foreach (row; world.select!(UnitConditionRow, "FROM unit_condition")())
+                units[row.id] = UnitCondition(row.flags, row.variable, row.op, row.value);
         }
         catch (DatabaseException e)
         {
             if (e.code != 1146 && e.code != 1054) // (a database before migration 7 or 10)
                 throw e;
         }
-        foreach (row; world.query!("SELECT id, spell_id, flags, target_id, availability, probability, initial_min, "
-            ~ "initial_max, repeat_min, repeat_max, combat_condition FROM creature_spell_list ORDER BY id, position")())
+        foreach (row; world.select!(CreatureSpellListRow, "FROM creature_spell_list ORDER BY id, position")())
         {
-            const c = combat.get(row.get!int(10), Combat.init);
+            const c = combat.get(row.condition, CombatConditionRow.init);
             EnemyCount[2] enemies;
             foreach (i; 0 .. 2)
                 if (c.enemy[i] && c.op[i])
                     enemies[i] = EnemyCount(units.get(c.enemy[i], UnitCondition.init), c.op[i], c.count[i]);
-            creatureSpellLists[row.get!uint(0)] ~= SpellListEntry(row.get!uint(1), row.get!uint(2), row.get!int(3),
-                row.get!uint(4), row.get!uint(5), row.get!uint(6), row.get!uint(7), row.get!uint(8), row.get!uint(9),
+            creatureSpellLists[row.id] ~= SpellListEntry(row.spell, row.flags, row.target,
+                row.availability, row.probability, row.initialMin, row.initialMax, row.repeatMin, row.repeatMax,
                 c.expression, units.get(c.self, UnitCondition.init), units.get(c.target, UnitCondition.init), enemies,
                 c.enemyLogic == 1);
         }
     }
-
-    private enum unitConditionColumns = "variable_0, variable_1, variable_2, variable_3, variable_4, variable_5, "
-        ~ "variable_6, variable_7, op_0, op_1, op_2, op_3, op_4, op_5, op_6, op_7, value_0, value_1, value_2, value_3, "
-        ~ "value_4, value_5, value_6, value_7";
 
     private void loadPhases(MySqlConnection world)
     {
@@ -1056,11 +1041,10 @@ final class WorldData
 
     private void loadSkillDiscoveries(MySqlConnection world)
     {
-        foreach (row; world.query!"SELECT spell_id, required_spell, chance, required_skill_value FROM skill_discovery"())
-            skillDiscoveries ~= SkillDiscovery(row.get!uint(0), row.get!uint(1), row.get!float(2), row.get!uint(3));
-        foreach (row; world.query!("SELECT spell_id, required_specialization, chance, max_count, perfect_item_id "
-            ~ "FROM skill_extra_item")())
-            skillExtraItems[row.get!uint(0)] = SkillExtraItem(row.get!uint(1), row.get!float(2), row.get!uint(3), row.get!uint(4));
+        foreach (row; world.select!(SkillDiscoveryRow, "FROM skill_discovery")())
+            skillDiscoveries ~= SkillDiscovery(row.spell, row.requiredSpell, row.chance, row.requiredSkillValue);
+        foreach (row; world.select!(SkillExtraItemRow, "FROM skill_extra_item")())
+            skillExtraItems[row.spell] = SkillExtraItem(row.specialization, row.chance, row.maxCount, row.perfect);
         if (skillDiscoveries.length || skillExtraItems.length)
             info!"loaded %s discoveries and %s extra yields"(skillDiscoveries.length, skillExtraItems.length);
     }
@@ -1070,11 +1054,10 @@ final class WorldData
         if (!world.query!("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() "
                 ~ "AND table_name = 'area_spell'")()[0].get!uint(0))
             return; // (a world database from before migration 0006)
-        foreach (row; world.query!("SELECT spell, area, quest_start, quest_start_states, quest_end, quest_end_states, "
-                ~ "condition_id, aura_spell, race_mask, gender, automatic FROM area_spell")())
+        foreach (row; world.select!(AreaSpellRow, "FROM area_spell")())
         {
-            const r = AreaSpell(row.get!uint(0), row.get!uint(1), row.get!uint(2), row.get!ubyte(3), row.get!uint(4),
-                row.get!ubyte(5), row.get!uint(6), row.get!int(7), row.get!uint(8), row.get!ubyte(9), row.get!ubyte(10) != 0);
+            const r = AreaSpell(row.spell, row.area, row.questStart, row.questStartStates, row.questEnd,
+                row.questEndStates, row.condition, row.auraSpell, row.raceMask, row.gender, row.automatic != 0);
             areaSpells[r.area] ~= r;
             areaBoundSpells[r.spell] = true;
         }
@@ -1089,7 +1072,7 @@ final class WorldData
         if (!world.query!("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() "
                 ~ "AND table_name = 'quest_spawn_phase'")()[0].get!uint(0))
             return;
-        auto rows = world.query!"SELECT spawn_type, spawn_guid, quest_id, visible_states FROM quest_spawn_phase"();
+        auto rows = world.select!(QuestSpawnPhaseRow, "FROM quest_spawn_phase")();
         if (!rows.length)
             return;
 
@@ -1107,7 +1090,7 @@ final class WorldData
 
         foreach (row; rows)
         {
-            const kind = row.get!string(0), spawn = row.get!uint(1), quest = row.get!uint(2), states = row.get!uint(3);
+            const kind = row.kind, spawn = row.spawn, quest = row.quest, states = row.states;
             const key = makeGuid(kind == "creature" ? HighGuid.unit : HighGuid.gameObject, spawn);
             const template_ = quests.quest(quest);
             if ((kind != "creature" && kind != "gameobject") || spawn >= temporaryCounterStart || key !in supported
@@ -1219,14 +1202,12 @@ final class WorldData
     /// Fishing skill by zone, graveyards and safe locations.
     private void loadZoneRules(MySqlConnection world)
     {
-        foreach (row; world.query!"SELECT zone_id, required_skill FROM fishing_zone_skill"())
-            fishingBaseSkill[row.get!uint(0)] = row.get!int(1);
-        foreach (row; world.query!"SELECT safe_location_id, ghost_location, link_kind, faction FROM graveyard_zone"())
-            graveyards[graveyardLinkKey(row.get!uint(1), row.get!uint(2))] ~= GraveyardLink(row.get!uint(0),
-                row.get!uint(3));
-        foreach (row; world.query!"SELECT id, map, x, y, z, orientation FROM safe_location"())
-            safeLocations[row.get!uint(0)] = SafeLocation(row.get!uint(1), row.get!float(2), row.get!float(3),
-                row.get!float(4), row.get!float(5));
+        foreach (row; world.select!(FishingZoneRow, "FROM fishing_zone_skill")())
+            fishingBaseSkill[row.zone] = row.skill;
+        foreach (row; world.select!(GraveyardZoneRow, "FROM graveyard_zone")())
+            graveyards[graveyardLinkKey(row.ghost, row.linkKind)] ~= GraveyardLink(row.location, row.faction);
+        foreach (row; world.select!(SafeLocationRow, "FROM safe_location")())
+            safeLocations[row.id] = SafeLocation(row.map, row.x, row.y, row.z, row.orientation);
     }
 
     /// Battleground templates, battlemasters and the spawns' battleground events.
@@ -1235,87 +1216,84 @@ final class WorldData
         foreach (row; world.select!(BattlegroundRow, "FROM battleground")())
             if (row.id && row.id <= BattlegroundType.max)
                 battlegroundTemplates[cast(ubyte) row.id] = row.toTemplate;
-        foreach (row; world.query!"SELECT creature_def_id, battleground_id FROM battlemaster"())
-            if (row.get!uint(1) && row.get!uint(1) <= BattlegroundType.max) // battleground types that exist
-                battlemasters[row.get!uint(0)] = cast(BattlegroundType) row.get!uint(1);
+        foreach (row; world.select!(BattlemasterRow, "FROM battlemaster")())
+            if (row.battleground && row.battleground <= BattlegroundType.max)
+                battlemasters[row.creature] = cast(BattlegroundType) row.battleground;
         // Spawns' battleground events: 255 is no event.
-        foreach (row; world.query!"SELECT creature_spawn_id, event_1, event_2 FROM creature_spawn_battleground"())
-            if (row.get!uint(1) != 255)
-                creatureBattleEvents[row.get!uint(0)] = [cast(ubyte) row.get!uint(1), cast(ubyte) row.get!uint(2)];
-        foreach (row; world.query!"SELECT gameobject_spawn_id, event_1, event_2 FROM gameobject_spawn_battleground"())
-            if (row.get!uint(1) != 255)
-                gameObjectBattleEvents[row.get!uint(0)] = [cast(ubyte) row.get!uint(1), cast(ubyte) row.get!uint(2)];
+        foreach (row; world.select!(BattlegroundSpawnRow!"creature_spawn_id", "FROM creature_spawn_battleground")())
+            if (row.first != 255)
+                creatureBattleEvents[row.spawn] = [cast(ubyte) row.first, cast(ubyte) row.second];
+        foreach (row; world.select!(BattlegroundSpawnRow!"gameobject_spawn_id", "FROM gameobject_spawn_battleground")())
+            if (row.first != 255)
+                gameObjectBattleEvents[row.spawn] = [cast(ubyte) row.first, cast(ubyte) row.second];
     }
 
     /// Server strings and the script names of creatures, maps, objects, spells, triggers, events and items.
     private void loadScriptNames(MySqlConnection world)
     {
-        foreach (row; world.query!"SELECT id, text FROM server_string"())
-            serverStrings[row.get!uint(0)] = row.get!string(1);
-        foreach (row; world.query!"SELECT id, script_name FROM creature_def WHERE script_name <> ''"())
-            creatureScriptNames[row.get!uint(0)] = row.get!string(1);
-        foreach (row; world.query!"SELECT map, script_name FROM instance_template WHERE script_name <> ''"())
-            instanceScriptNames[row.get!uint(0)] = row.get!string(1);
-        foreach (row; world.query!"SELECT id, script_name FROM gameobject_def WHERE script_name <> ''"())
-            gameObjectScriptNames[row.get!uint(0)] = row.get!string(1);
-        foreach (row; world.query!"SELECT spell_id, script_name FROM spell_script"())
-            spellScriptNames[row.get!uint(0)] = row.get!string(1);
-        foreach (row; world.query!"SELECT area_trigger_id, script_name FROM area_trigger_script"())
-            areaTriggerScriptNames[row.get!uint(0)] = row.get!string(1);
-        foreach (row; world.query!"SELECT event_id, script_name FROM event_script"())
-            eventScriptNames[row.get!uint(0)] = row.get!string(1);
-        foreach (row; world.query!"SELECT id, script_name FROM item_def WHERE script_name <> ''"())
-            itemScriptNames[row.get!uint(0)] = row.get!string(1);
-        foreach (row; world.query!"SELECT map, script_name FROM world_template WHERE script_name <> ''"())
-            worldScriptNames[row.get!uint(0)] = row.get!string(1);
+        foreach (row; world.select!(ServerStringRow, "FROM server_string")())
+            serverStrings[row.id] = row.text;
+        foreach (row; world.select!(ScriptNameRow!(), "FROM creature_def WHERE script_name <> ''")())
+            creatureScriptNames[row.entry] = row.name;
+        foreach (row; world.select!(ScriptNameRow!"map", "FROM instance_template WHERE script_name <> ''")())
+            instanceScriptNames[row.entry] = row.name;
+        foreach (row; world.select!(ScriptNameRow!(), "FROM gameobject_def WHERE script_name <> ''")())
+            gameObjectScriptNames[row.entry] = row.name;
+        foreach (row; world.select!(ScriptNameRow!"spell_id", "FROM spell_script")())
+            spellScriptNames[row.entry] = row.name;
+        foreach (row; world.select!(ScriptNameRow!"area_trigger_id", "FROM area_trigger_script")())
+            areaTriggerScriptNames[row.entry] = row.name;
+        foreach (row; world.select!(ScriptNameRow!"event_id", "FROM event_script")())
+            eventScriptNames[row.entry] = row.name;
+        foreach (row; world.select!(ScriptNameRow!(), "FROM item_def WHERE script_name <> ''")())
+            itemScriptNames[row.entry] = row.name;
+        foreach (row; world.select!(ScriptNameRow!"map", "FROM world_template WHERE script_name <> ''")())
+            worldScriptNames[row.entry] = row.name;
     }
 
     /// Escort paths and script texts.
     private void loadScriptPaths(MySqlConnection world)
     {
-        foreach (row; world.query!("SELECT creature_def_id, x, y, z, orientation, wait_ms, script_id "
-                ~ "FROM script_waypoint WHERE path_id = 0 ORDER BY creature_def_id, point")())
-            escortPaths[row.get!uint(0)] ~= Waypoint(Location(row.get!float(1), row.get!float(2), row.get!float(3),
-                pathFacing(row.get!float(4))), row.get!uint(5), row.get!uint(6));
+        foreach (row; world.select!(EscortWaypointRow!(),
+                "FROM script_waypoint WHERE path_id = 0 ORDER BY creature_def_id, point")())
+            escortPaths[row.entry] ~= row.toWaypoint;
         // Newer escort paths (`waypoint_path`, named "... Escort path"), by the creature entry they are numbered by:
         // sniffed, with their scripts, they replace an older `script_waypoint` path of the creature.
         Waypoint[][uint] named;
-        foreach (row; world.query!("SELECT p.path_id, p.x, p.y, p.z, p.orientation, p.wait_ms, "
-                ~ "p.script_id FROM waypoint_path p JOIN waypoint_path_name n ON n.path_id = p.path_id "
+        foreach (row; world.select!(EscortWaypointRow!true,
+                "FROM waypoint_path p JOIN waypoint_path_name n ON n.path_id = p.path_id "
                 ~ "WHERE n.name LIKE '%Escort%' ORDER BY p.path_id, p.point")())
-            named[row.get!uint(0)] ~= Waypoint(Location(row.get!float(1), row.get!float(2), row.get!float(3),
-                pathFacing(row.get!float(4))), row.get!uint(5), row.get!uint(6));
+            named[row.entry] ~= row.toWaypoint;
         foreach (entry, path; named)
             escortPaths[entry] = path;
-        foreach (row; world.query!"SELECT id, text, type, language, emote, sound FROM script_text"())
+        foreach (row; world.select!(ScriptTextRow, "FROM script_text")())
         {
             BroadcastText text;
-            text.maleText = row.get!string(1);
-            text.chatType = row.get!uint(2);
-            text.language = row.get!uint(3);
-            text.emotes[0].emote = row.get!uint(4);
-            scriptTexts[row.get!int(0)] = text;
-            if (row.get!uint(5))
-                scriptTextSounds[row.get!int(0)] = row.get!uint(5);
+            text.maleText = row.text;
+            text.chatType = row.chatType;
+            text.language = row.language;
+            text.emotes[0].emote = row.emote;
+            scriptTexts[row.id] = text;
+            if (row.sound)
+                scriptTextSounds[row.id] = row.sound;
         }
     }
 
     /// Instances' ghost entrances, reset days, player limits and mounts.
     private void loadInstanceRules(MySqlConnection world, const ClientData client)
     {
-        foreach (row; world.query!("SELECT map, " ~ (isTbc ? "-1, 0, 0" : "ghost_entrance_map, ghost_entrance_x, ghost_entrance_y")
-            ~ ", max_players, reset_delay, mount_allowed FROM instance_template")()) // (2.4.3's: from Map.dbc, below)
+        foreach (row; world.select!(InstanceTemplateRow, "FROM instance_template")())
         {
-            if (row.get!uint(6))
-                instanceMountAllowed[row.get!uint(0)] = true;
-            if (row.get!uint(5))
-                instanceResetDays[row.get!uint(0)] = row.get!uint(5);
-            ghostEntrances[row.get!uint(0)] = GhostEntrance(row.get!int(1), row.get!float(2), row.get!float(3));
-            static if (isTbc) // 2.4.3's own `Map.dbc` has them (CMaNGOS-tbc's source)
-                if (const entry = client.maps.lookup(row.get!uint(0)))
-                    ghostEntrances[row.get!uint(0)] = GhostEntrance(entry.ghostMap, entry.ghostX, entry.ghostY);
-            if (row.get!uint(4))
-                instanceMaxPlayers[row.get!uint(0)] = row.get!uint(4);
+            if (row.mountAllowed)
+                instanceMountAllowed[row.map] = true;
+            if (row.resetDelay)
+                instanceResetDays[row.map] = row.resetDelay;
+            ghostEntrances[row.map] = GhostEntrance(row.ghostMap, row.ghostX, row.ghostY);
+            static if (isTbc) // Map.dbc has these from 2.4.3 (CMaNGOS-tbc's source)
+                if (const entry = client.maps.lookup(row.map))
+                    ghostEntrances[row.map] = GhostEntrance(entry.ghostMap, entry.ghostX, entry.ghostY);
+            if (row.maxPlayers)
+                instanceMaxPlayers[row.map] = row.maxPlayers;
         }
     }
 
@@ -1836,8 +1814,8 @@ final class WorldData
         loadAchievementRewards(world);
         criterionConditions = loadCriterionConditions(world);
         largerSpells = loadLargerSpells(world);
-        foreach (row; world.query!"SELECT creature_def_id, spell_id, cast_flags, user_type FROM spell_click"())
-            spellClicks.require(row.get!uint(0), null) ~= [row.get!uint(1), row.get!uint(2), row.get!uint(3)];
+        foreach (row; world.select!(SpellClickRow, "FROM spell_click")())
+            spellClicks.require(row.creature, null) ~= [row.spell, row.castFlags, row.userType];
     }
 
     /// The `loot` table, by its source (2.4.3's prospecting too).
@@ -1898,8 +1876,8 @@ final class WorldData
         import dmangos.mysql : DatabaseException;
 
         try
-            foreach (row; world.query!"SELECT spell_id, cone_degrees FROM spell_cone"())
-                spellConeDegrees[row.get!uint(0)] = row.get!int(1);
+            foreach (row; world.select!(SpellConeRow, "FROM spell_cone")())
+                spellConeDegrees[row.spell] = row.degrees;
         catch (DatabaseException e)
         {
             enum uint tableMissing = 1146;

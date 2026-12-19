@@ -21,7 +21,7 @@ world/data/database/schema.d 4
 world/data/largerspells.d 2
 world/data/spawnphases.d 2
 world/data/worldcatalog.d 4
-world/data/worlddata.d 380
+world/data/worlddata.d 244
 world/main.d 1
 world/social/dungeonfinder.d 7
 world/spells/package.d 21
