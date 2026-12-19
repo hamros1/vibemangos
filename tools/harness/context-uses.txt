@@ -18,7 +18,6 @@ world/combat/duelhandlers.d 2 cluster nodeId
 world/combat/honorweek.d 5 clientData config database honorMaintained settleWrites
 world/creatures/ai.d 9 canWrite clientData cluster invasionHere remoteSpells scriptTargetExclusions services settings worldData
 world/creatures/creature.d 1 fleet
-world/creatures/dbscripts.d 14 conditions dungeons instanceScripts loans mapConditionMet objectRespawns recovery remoteKillRecipient scripts startClock startUnixMillis summonWildGameObject summons templateLetter
 world/creatures/deaths.d 7 battlegrounds calendar deadCreatures dungeons instanceScripts links worldScripts
 world/creatures/linking.d 1 dungeons
 world/creatures/npchandlers.d 1 npcFor

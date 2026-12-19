@@ -13,7 +13,7 @@ mixin template DbScriptOutdoor()
         {
             run.outdoorOrigin = env.settings.cluster.nodeId;
             run.outdoorSequence = ids.nextGameplaySequence();
-            run.outdoorStartedAt = scriptClock() - run.elapsed;
+            run.outdoorStartedAt = runtime.clock() - run.elapsed;
         }
     }
 
@@ -188,7 +188,7 @@ mixin template DbScriptOutdoor()
         if (!env.settings.cluster.enabled)
             return;
         const allOwned = retryOutdoorScriptRecovery && cluster.sharesCells;
-        if (!allOwned && !gained.any!(r => context.recovery.physicalWorldRegion(r)))
+        if (!allOwned && !gained.any!(r => runtime.recovery.physicalWorldRegion(r)))
             return;
         if (!env.canWrite())
         {
@@ -211,7 +211,7 @@ mixin template DbScriptOutdoor()
         foreach (ref row; saved)
         {
             if (allOwned ? !cluster.ownsCell(row.map, row.home)
-                : !gained.any!(r => context.recovery.physicalWorldRegion(r) && r.map == row.map && r.rect.containsKey(row.home)))
+                : !gained.any!(r => runtime.recovery.physicalWorldRegion(r) && r.map == row.map && r.rect.containsKey(row.home)))
                 continue;
             if (scriptRuns.any!(run => run.outdoorOrigin == row.origin && run.outdoorSequence == row.sequence))
                 continue;
@@ -232,7 +232,7 @@ mixin template DbScriptOutdoor()
                 mapDir.map(row.map).loadCell(row.home);
                 auto run = new ScriptRun(type, id, row.map, 0, source, target, steps);
                 run.next = row.cursor;
-                run.elapsed = cast(uint) clamp(scriptClock() - started, 0L, cast(long) uint.max);
+                run.elapsed = cast(uint) clamp(runtime.clock() - started, 0L, cast(long) uint.max);
                 run.anchor = anchor;
                 run.home = row.home;
                 run.outdoorOrigin = row.origin;
@@ -319,19 +319,19 @@ mixin template DbScriptOutdoor()
             {
                 if (request.checkpoint.actor)
                 {
-                    const installed = request.actor in context.recovery.outdoorQuestActors;
+                    const installed = request.actor in runtime.recovery.outdoorQuestActors;
                     if (installed is null || installed.state != request.checkpoint.state)
                     {
                         if (savedOpenableToggle(request.checkpoint.state))
                             restoreOutdoorOpenable(where, request.checkpoint);
-                        else if (where.gameObjectAt(request.actor) is null && !context.recovery.restoreQueuedSummon(where, request.checkpoint))
+                        else if (where.gameObjectAt(request.actor) is null && !runtime.recovery.restoreQueuedSummon(where, request.checkpoint))
                             return;
                     }
                 }
             }
             else if (request.checkpoint.actor && where.creatureAt(request.actor) is null && where.gameObjectAt(request.actor) is null)
             {
-                if (!context.recovery.restoreQueuedSummon(where, request.checkpoint))
+                if (!runtime.recovery.restoreQueuedSummon(where, request.checkpoint))
                     return;
                 // A former owner may have committed after this worker loaded the region.
                 retryOutdoorScriptRecovery = true;
@@ -411,13 +411,13 @@ mixin template DbScriptOutdoor()
         }
         const proto = payload.entry in env.worldData.gameObjectTemplates;
         const at = payload.at;
-        if (payload.expiresAt <= env.unixTime || proto is null || !context.recovery.durableOutdoorObject(where, proto.type)
+        if (payload.expiresAt <= env.unixTime || proto is null || !runtime.recovery.durableOutdoorObject(where, proto.type)
             || cellKeyAt(at.x, at.y) != request.home || !env.clientData.isValidMapCoord(where.id, at.x, at.y, at.z, at.orientation))
         {
             env.worldDatabase.retireOutdoorSummon(env.settings.realmId, request);
             return;
         }
-        auto object = context.summons.prepareGameObjectSummon(where, payload.entry, Location(at.x, at.y, at.z, at.orientation));
+        auto object = runtime.summons.prepareGameObjectSummon(where, payload.entry, Location(at.x, at.y, at.z, at.orientation));
         commitOutdoorGameObject(where, request, object, payload.expiresAt);
     }
 
@@ -449,7 +449,7 @@ mixin template DbScriptOutdoor()
             const proto = spawn.entry in env.worldData.gameObjectTemplates;
             const staticDespawn = request.kind == OutdoorSummonKind.staticDespawn;
             if (proto !is null && cellKeyAt(spawn.x, spawn.y) == request.home
-                && (staticDespawn ? context.recovery.durableStaticDespawn(*spawn, *proto) : context.recovery.durableScriptedSpawn(*spawn, *proto)))
+                && (staticDespawn ? runtime.recovery.durableStaticDespawn(*spawn, *proto) : runtime.recovery.durableScriptedSpawn(*spawn, *proto)))
             {
                 if (staticDespawn || request.kind == OutdoorSummonKind.scriptedDespawn)
                 {
@@ -463,7 +463,7 @@ mixin template DbScriptOutdoor()
                             env.worldDatabase.retireOutdoorSummon(env.settings.realmId, request);
                             return;
                         }
-                        respawnAt = context.objectRespawns.outdoorObjectRespawnDeadline(object);
+                        respawnAt = runtime.objectRespawns.outdoorObjectRespawnDeadline(object);
                     }
                     const chest = proto.type == GameObjectType.chest ? spawn.guid : 0u;
                     if (env.worldDatabase.commitOutdoorDespawn(env.settings.realmId, request, action.guid, chest, respawnAt)
@@ -488,10 +488,10 @@ mixin template DbScriptOutdoor()
 
         // The checkpoint is already gone. A clean bundle can still have the former owner's visible copy.
         const counter = counterOf(guid);
-        context.recovery.outdoorQuestActors.remove(guid);
-        context.objectRespawns.outdoorChests.remove(counter);
+        runtime.recovery.outdoorQuestActors.remove(guid);
+        runtime.objectRespawns.outdoorChests.remove(counter);
         if (respawnAt)
-            context.objectRespawns.gameObjectRespawnAt[counter] = respawnAt;
+            runtime.objectRespawns.gameObjectRespawnAt[counter] = respawnAt;
         if (where.gameObjectAt(guid) !is null)
             where.removeObject(guid);
     }
@@ -503,19 +503,19 @@ mixin template DbScriptOutdoor()
         bool published;
         scope (exit)
             if (!published)
-                context.scripts.destroy(object.behaviour);
-        const state = context.recovery.outdoorObjectCheckpoint(where, object, expires);
+                runtime.scripts.destroy(object.behaviour);
+        const state = runtime.recovery.outdoorObjectCheckpoint(where, object, expires);
         const chest = object.type == GameObjectType.chest ? object.spawn.guid : 0u;
         if (!state.actor || !env.worldDatabase.commitOutdoorSummon(env.settings.realmId, request, state, null, chest))
             return;
         request.actor = state.actor;
         if (env.canWrite() && cluster.ownsCell(request.map, request.home))
         {
-            context.recovery.outdoorQuestActors[state.actor] = state;
+            runtime.recovery.outdoorQuestActors[state.actor] = state;
             if (chest)
-                context.objectRespawns.outdoorChests.remove(chest);
+                runtime.objectRespawns.outdoorChests.remove(chest);
             published = true;
-            context.summons.publishGameObjectSummon(where, object, expires);
+            runtime.summons.publishGameObjectSummon(where, object, expires);
             env.worldDatabase.retireOutdoorSummon(env.settings.realmId, request);
         }
     }
@@ -598,7 +598,7 @@ mixin template DbScriptOutdoor()
         if (door is null && state.expiresAt > env.unixTime)
             if (const spawn = spawnBook.gameObjectSpawnOf(counterOf(checkpoint.actor)))
                 if (const proto = spawn.entry in env.worldData.gameObjectTemplates)
-                    if (proto.type == GameObjectType.button && context.recovery.durableScriptedSpawn(*spawn, *proto) && spawn.map == where.id
+                    if (proto.type == GameObjectType.button && runtime.recovery.durableScriptedSpawn(*spawn, *proto) && spawn.map == where.id
                         && cellKeyAt(spawn.x, spawn.y) == checkpoint.home
                         && scriptGameObjectGuid(spawn.guid, where.id) == checkpoint.actor)
                     {
@@ -611,29 +611,29 @@ mixin template DbScriptOutdoor()
             const remaining = cast(int)(clamp(state.resetAt - env.unixTime, 0L, int.max / 1000L) * 1000);
             door.installOpenableState(state.open, remaining);
             if (publish)
-                context.summons.publishGameObjectSummon(where, door, state.expiresAt);
+                runtime.summons.publishGameObjectSummon(where, door, state.expiresAt);
             else
                 where.flushGameObject(door);
             if (remaining)
             {
-                context.recovery.outdoorQuestActors[door.guid] = checkpoint;
+                runtime.recovery.outdoorQuestActors[door.guid] = checkpoint;
                 where.wake(door.guid);
                 return;
             }
             if (state.expiresAt)
             {
-                context.recovery.checkpointOutdoorScriptObject(where, door);
+                runtime.recovery.checkpointOutdoorScriptObject(where, door);
                 return;
             }
         }
-        context.recovery.outdoorQuestActors.remove(checkpoint.actor);
+        runtime.recovery.outdoorQuestActors.remove(checkpoint.actor);
         env.worldDatabase.deleteQuestActor(env.settings.realmId, checkpoint.actor);
     }
 
     private void publishOutdoorStep(Map map, ref OutdoorScriptStep planned)
     {
         foreach (ref state; planned.worldStates)
-            context.conditions.outdoorWorldStates[state.map][state.id] = state.value;
+            runtime.conditions.outdoorWorldStates[state.map][state.id] = state.value;
         foreach (ref effect; planned.effects)
             effect.apply();
         foreach (ref effect; planned.summons)

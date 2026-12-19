@@ -81,7 +81,7 @@ mixin template DbScriptHandoff()
             if (run.mapId != mapId || run.instanceId == 0 || (onlyInstance && run.instanceId != onlyInstance)
                 || run.next >= run.steps.length || (selected.length && !selected.canFind(run.id)))
                 continue;
-            auto copy = context.dungeons.instanceMap(run.instanceId);
+            auto copy = runtime.dungeons.instanceMap(run.instanceId);
             if (copy is null)
                 continue;
             ++count;
@@ -118,7 +118,7 @@ mixin template DbScriptHandoff()
             const source = r.read!ulong, target = r.read!ulong;
             const waitForSource = r.read!bool, waitForTarget = r.read!bool;
             const waitUntil = r.read!long;
-            auto copy = context.dungeons.instanceMap(instance);
+            auto copy = runtime.dungeons.instanceMap(instance);
             if (copy is null || copy.id != mapId || type > DbScriptType.max)
                 continue;
             const steps = env.worldData.dbScripts.steps(type, id);
@@ -141,7 +141,7 @@ mixin template DbScriptHandoff()
         uint count;
         foreach (key, deadline; scriptedGameObjects)
             if (key.map.id == mapId && key.map.instanceId && (!onlyInstance || key.map.instanceId == onlyInstance)
-                && context.dungeons.instanceMap(key.map.instanceId) is key.map)
+                && runtime.dungeons.instanceMap(key.map.instanceId) is key.map)
             {
                 ++count;
                 w.put(key.map.instanceId);
@@ -159,7 +159,7 @@ mixin template DbScriptHandoff()
             const instance = r.read!uint;
             const guid = r.read!ulong;
             const deadline = r.read!long;
-            auto copy = context.dungeons.instanceMap(instance);
+            auto copy = runtime.dungeons.instanceMap(instance);
             if (copy is null || copy.id != mapId || cast(GameObject) copy.findObject(guid) is null)
                 continue;
             if (deadline <= now)

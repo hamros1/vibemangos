@@ -219,18 +219,18 @@ mixin template DbScriptState()
             else
             {
                 QuestActorCheckpoint saved;
-                const current = creature.guid in context.recovery.outdoorQuestActors;
+                const current = creature.guid in runtime.recovery.outdoorQuestActors;
                 if (creature.ai !is null && (current is null || !current.player)
                     && faction != creature.values.factionTemplate)
-                    saved = context.recovery.outdoorCreatureCheckpoint(creature, &faction);
+                    saved = runtime.recovery.outdoorCreatureCheckpoint(creature, &faction);
                 if (saved.actor)
                     planned.changedActors ~= saved;
                 planned.afterCommit ~= () {
                     if (saved.actor)
                     {
-                        if (!context.recovery.ownsQuestActor(creature))
+                        if (!runtime.recovery.ownsQuestActor(creature))
                             return;
-                        context.recovery.outdoorQuestActors[saved.actor] = saved;
+                        runtime.recovery.outdoorQuestActors[saved.actor] = saved;
                     }
                     apply();
                 };
@@ -307,7 +307,7 @@ mixin template DbScriptState()
             else if (env.canWrite())
             {
                 env.worldDatabase.saveOutdoorWorldState(env.settings.realmId, state);
-                context.conditions.outdoorWorldStates[map.id][state.id] = state.value;
+                runtime.conditions.outdoorWorldStates[map.id][state.id] = state.value;
             }
             return;
         }
