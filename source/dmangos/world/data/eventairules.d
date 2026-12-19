@@ -260,9 +260,10 @@ private struct Maker
                 return why;
             if (r.target == RuleTarget.none)
                 return "a cast at nobody";
-            r.action = flags & castForceTargetSelf ? RuleAction.castOnSelf : RuleAction.castSpell;
+            r.action = RuleAction.castSpell;
+            r.eventAiCast = true;
             r.what[0] = u(p[0]);
-            r.what[1] = flags & (castInterruptPrevious | castTriggered | castAuraNotPresent); // (the same bits)
+            r.what[1] = flags;
             return null;
         }
         case autoAttack: r.action = RuleAction.autoAttack; r.what[0] = p[0] != 0; return null;
@@ -521,7 +522,8 @@ unittest
         assert(lines[rules[1].what[0]] == [10, 11]);
         assert(rules[3].event == RuleEvent.inCombat && rules[3].phases == ~1u && rules[3].when[0 .. 4] == [1000, 2000,
             500, 500], "not in phase 0; a repeat of none is half a second");
-        assert(rules[3].flags == CreatureRule.untilDone && rules[3].what[1] == 2 && rules[3].target == RuleTarget.victim);
+        assert(rules[3].flags == CreatureRule.untilDone && rules[3].eventAiCast
+            && rules[3].what[1] == castTriggered && rules[3].target == RuleTarget.victim);
         assert(rules[4].event == RuleEvent.evaded && rules[4].what[0] == 1);
     }
     assert(group == firstGroup + 1);

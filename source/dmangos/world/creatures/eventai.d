@@ -37,6 +37,7 @@ module dmangos.world.creatures.eventai;
 import std.random : uniform;
 
 import dmangos.mysql : MySqlConnection;
+import dmangos.scripting.rulebook : EventAiCastingHost;
 import dmangos.world.objects : makeGuid;
 
 /// The event types (`event_type`), the ones handled.
@@ -320,7 +321,7 @@ struct EventHolder
  * What the creature's AI does for its script: the AI calls these at its moments, and the script
  * calls back for what the actions do (`Scripted`, implemented by `CreatureAI`).
  */
-interface Scripted
+interface Scripted : EventAiCastingHost
 {
     /// The creature's health and mana in percent; whether it is in combat.
     uint healthPercent();
@@ -407,9 +408,6 @@ interface Scripted
 
     /// The target of an action by its type; 0 if there is none.
     ulong targetFor(int type, ulong invoker);
-
-    /// Casts `spell` at `target` as `flags` say: false if it could not.
-    bool scriptCast(uint spell, ulong target, uint flags, bool selectedChannelTarget = false);
 
     /// A broadcast text, said, yelled, emoted or whispered as the text says.
     void scriptText(uint text, ulong target);
