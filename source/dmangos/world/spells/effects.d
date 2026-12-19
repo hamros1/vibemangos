@@ -23,6 +23,7 @@ import dmangos.world.core.map : Map;
 import dmangos.world.data.worlddata : SpellTarget;
 import dmangos.world.spells.ids;
 import dmangos.world.spells : SpellInfo;
+import dmangos.rules : rules;
 import dmangos.world.combat.unit : UnitKind, UnitRef;
 import dmangos.clientversion : isWotlk;
 import dmangos.world.character : Character, tellDrunkenState;
@@ -58,6 +59,7 @@ struct SpellCast
     Position gameObjectOrigin; /// where the caster completed a spell with a named game-object effect
     uint[3] areaTargets; /// each effect's targets hit (here and elsewhere): 3.3.5a's area damage cap (`areaCapFactor`)
     ubyte requestNumber; /// Wrath's client cast number, kept until the cast finishes or is interrupted.
+    bool[ulong] blockedTaunts; /// one decision for both the aura and attack-me effects on each creature
 
     /// Marks effect `i` done for this cast, and whether this call did (the first target's): a second call is false.
     bool tryMarkEffectDone(size_t i)
@@ -311,6 +313,9 @@ SpellMissInfo rollHit(ref Caster caster, const(SpellInfo)* spell, UnitRef target
 
     if (!target || !target.alive || !caster.hostileTo(target))
         return SpellMissInfo.none;
+    static if (rules.npcTauntDiminishes)
+        if (target.kind == UnitKind.creature && target.creature.resistsRepeatedTaunts() && onlyTauntEffects(*spell))
+            return SpellMissInfo.immune;
     const school = spell.casting.school;
     const miss = rollSpellHit(caster.fighter, target.fighter, *spell, caster.targetResistance(target.resistance(school),
         school), caster.hitBonus(spell), caster.map.random);
@@ -325,6 +330,67 @@ SpellMissInfo rollHit(ref Caster caster, const(SpellInfo)* spell, UnitRef target
                     if ((aura.effects & (1 << k)) && aura.type(k) == AuraType.ignoreCombatResult && aura.misc(k) == 2)
                         return SpellMissInfo.none;
     return miss;
+}
+
+private bool tauntAura(const ref SpellInfo spell, size_t i)
+{
+    return spell.effect[i] == SpellEffect.applyAura && spell.casting.applyAuraName[i] == AuraType.modTaunt;
+}
+
+private bool onlyTauntEffects(const ref SpellInfo spell)
+{
+    bool aura;
+    foreach (i, effect; spell.effect)
+        if (tauntAura(spell, i))
+            aura = true;
+        else if (effect != SpellEffect.none && effect != SpellEffect.attackMe)
+            return false;
+    return aura;
+}
+
+private bool tauntEffectBlocked(ref Caster caster, UnitRef target, const ref SpellInfo spell, size_t i, ref SpellCast c)
+{
+    import dmangos.protocol.spell : spellMissLog;
+
+    if (target.kind != UnitKind.creature || !target.creature.diminishesTaunts())
+        return false;
+    if (!tauntAura(spell, i))
+    {
+        import std.algorithm.searching : any;
+
+        if (spell.effect[i] != SpellEffect.attackMe || ![0u, 1, 2].any!(j => tauntAura(spell, j)))
+            return false;
+    }
+    if (!caster.hostileTo(target))
+        return false;
+    if (const blocked = target.combatGuid in c.blockedTaunts)
+        return *blocked;
+    const blocked = target.creature.resistsRepeatedTaunts();
+    c.blockedTaunts[target.combatGuid] = blocked;
+    if (blocked)
+    {
+        const miss = spellMissLog(spell.id, caster.guid, target.combatGuid, SpellMissInfo.immune);
+        if (auto player = caster.character)
+            caster.map.sendToWatchers(player, miss, Yes.includeSelf);
+        else
+            caster.map.sendToObservers(caster.guid, miss);
+    }
+    return blocked;
+}
+
+private bool preventsEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, UnitRef target, ref SpellCast c)
+{
+    if (!target)
+        return false;
+    static if (rules.npcTauntDiminishes)
+        if (tauntEffectBlocked(caster, target, *spell, i, c))
+            return true;
+    const immune = target.fighter.immune;
+    if (!immune.any || spell.ignoresImmunities
+        || !immune.toEffect(spell.effect[i], spell.casting.effectMechanic[i], spell.casting.applyAuraName[i]))
+        return false;
+    stoppedByImmunity(caster.character, spell, i, target);
+    return true;
 }
 
 /**
@@ -897,14 +963,8 @@ void applyEffect(ref Caster caster, const(SpellInfo)* spell, size_t i, ulong tar
     auto map = caster.map;
     auto lore = caster.lore;
     // An effect the target is immune to (a stun on a boss, beside the damage it still takes) does nothing.
-    if (target != caster.guid)
-        if (auto other = map.unit(target))
-        {
-            const immune = other.fighter.immune;
-            if (immune.any && !spell.ignoresImmunities && immune.toEffect(effect,
-                    spell.casting.effectMechanic[i], spell.casting.applyAuraName[i]))
-                return stoppedByImmunity(caster.character, spell, i, other);
-        }
+    if (target != caster.guid && preventsEffect(caster, spell, i, map.unit(target), c))
+        return;
     auto p = caster.character; // a player's cast: what is its own
     if (p !is null && glyphedAway(p, spell, i)) return;
     // An online player by its guid (here, or a session this node holds).

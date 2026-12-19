@@ -106,6 +106,8 @@ struct Rules
     uint arenaPointCap;
     /// Kalimdor's rifts escalate in waves before their elemental lords arrive.
     bool elementalInvasionStages;
+    /// Eligible creatures shorten successive taunts and become temporarily immune.
+    bool npcTauntDiminishes;
 }
 
 /// Each version's rules, in `ClientVersion`'s order.
@@ -178,6 +180,7 @@ immutable Rules[3] rulesOf = [
         arenaPointCap: 5_000,
     ),
     ClientVersion.wotlk: Rules(
+        npcTauntDiminishes: true,
         maxLevel: 80,
         playableRaces: 0x6FF,
         playableClasses: classBits(1, 2, 3, 4, 5, 6, 7, 8, 9, 11),

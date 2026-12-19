@@ -19,6 +19,38 @@ import core.time : MonoTime, msecs, seconds;
 import dmangos.world.spells : SpellInfo;
 import dmangos.clientversion : isTbc, isWotlk;
 
+/// Wrath's NPC taunts share five applications, then recover 15 seconds after the last taunt aura ends.
+struct NpcTauntReturns
+{
+    enum ubyte immuneStep = 5;
+    private enum uint resetMs = 15_000;
+    private enum int[immuneStep] fractions = [100_000_000, 65_000_000, 42_250_000, 27_462_500, 17_850_625];
+
+    ubyte hits;
+    uint resetAt;
+
+    ubyte step(uint now, bool activeAura) const
+    {
+        return activeAura || cast(int)(resetAt - now) > 0 ? hits : 0;
+    }
+
+    static int duration(ubyte step, int ms)
+    {
+        if (step >= immuneStep)
+            return 0;
+        const scaled = cast(int)(cast(long) ms * fractions[step] / 100_000_000);
+        return scaled > 0 ? scaled : 1;
+    }
+
+    void landed(ubyte step, uint now, int duration)
+    {
+        hits = cast(ubyte)(step + 1);
+        resetAt = now + duration + resetMs;
+    }
+
+    void ended(uint now) { resetAt = now + resetMs; }
+}
+
 /// A diminishing returns category: auras of one diminish each other.
 enum DrCategory : ubyte
 {

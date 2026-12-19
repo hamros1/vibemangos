@@ -52,6 +52,9 @@ def damage(side, factor, power, variance, time):
     return f'GREATEST(0, ROUND({hit} - slow.{power} * {seconds} / 14))'
 
 
+# The ExtraFlags column mostly uses CMaNGOS's layout. Trinity's 0x80000 is a different flag there.
+TAUNT_DIMINISHES = 0x40000000
+
 CREATURE = {
     'id': 't.entry', 'name': 't.name', 'subname': "IFNULL(t.subname, '')", 'min_level': 't.minlevel',
     'max_level': 't.maxlevel', 'display_id_1': 't.modelid1', 'display_id_2': 't.modelid2',
@@ -59,6 +62,7 @@ CREATURE = {
     'family': 't.family', 'creature_type': 't.type',
     'inhabit_type': 'IF(IFNULL(m.Ground, 1) > 0, 1, 0) | IF(IFNULL(m.Swim, 1) > 0, 2, 0) | IF(IFNULL(m.Flight, 0) > 0, 4, 0)',
     'regenerate_stats': 'IF(t.RegenHealth, 14, 12)', 'racial_leader': 't.RacialLeader', 'npc_flags': 't.npcflag',
+    'extra_flags': f'IF(t.flags_extra & 0x80000, {TAUNT_DIMINISHES}, 0)',
     'unit_flags': 't.unit_flags', 'dynamic_flags': 't.dynamicflags', 'creature_type_flags': 't.type_flags',
     'speed_walk': 't.speed_walk', 'speed_run': 't.speed_run', 'detection': '18', 'pursuit': '15000',
     'class': 't.unit_class', 'rank': 't.`rank`', 'expansion': '-1',
@@ -2059,7 +2063,8 @@ def prefer(db, target, table, columns, rows, where, key):
     the decompilation, TrinityCore). Only the values: not what KEPT names. Prints how many rows changed."""
     taken = {c: v for c, v in columns.items() if c not in KEPT[table]}
     values = ', '.join(f'{v} AS `{c}`' for c, v in taken.items())
-    sets = ', '.join(f'x.`{c}` = n.`{c}`' for c in taken)
+    sets = ', '.join(f'x.`{c}` = ' + (f'(x.extra_flags & ~{TAUNT_DIMINISHES}) | n.extra_flags'
+                     if table == 'creature_def' and c == 'extra_flags' else f'n.`{c}`') for c in taken)
     changed = db.value(f'UPDATE {target}.{table} x JOIN (SELECT {key} AS id, {values} FROM {rows} WHERE {where}) n '
                        f'ON n.id = x.id SET {sets}; SELECT ROW_COUNT()')
     print(f'{table}: {changed} rows both have changed to TrinityCore\'s')

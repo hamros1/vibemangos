@@ -65,6 +65,7 @@ enum CreatureExtraFlag : uint
     noCallAssist = 0x800,       /// it does not call for help when it starts fighting
     walkInWater = 0x8000,       /// it walks on a water bed, not swims
     dualWieldForced = 0x0080_0000, /// it fights with two weapons
+    tauntDiminishes = 0x4000_0000, /// our bit for Wrath's encounter-specific taunt diminishing returns
 }
 
 /// The `creature_template` columns the server uses, in this order.
@@ -983,6 +984,33 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
     int scriptMeleeSchool = -1;   /// its script's school for its swings (Hydross's frost, then nature); -1: its template's
     uint scriptSchoolImmune;      /// schools its script makes it immune to, beside its template's (Hydross's forms)
     bool scriptTauntImmune;       /// whether its script prevents taunts (Lady Deathwhisper's second phase)
+    import dmangos.world.spells.diminishing : NpcTauntReturns;
+    private NpcTauntReturns tauntReturns;
+    private enum uint savedTauntReturns = 1u << 31; // extension bit on the saved expired-channel count
+
+    package(dmangos.world) bool diminishesTaunts() const
+    {
+        import dmangos.rules : rules;
+
+        return rules.npcTauntDiminishes && template_ !is null && !petOwner && !(values.unitFlags & UnitFlags.playerControlled)
+            && (template_.extraFlags & CreatureExtraFlag.tauntDiminishes) != 0;
+    }
+
+    package(dmangos.world) bool resistsRepeatedTaunts()
+    {
+        return diminishesTaunts() && map !is null && map.world !is null && tauntReturns.hits == NpcTauntReturns.immuneStep
+            && tauntReturns.step(map.world.serverTime(), hasTimedTaunt()) == NpcTauntReturns.immuneStep;
+    }
+
+    private bool hasTimedTaunt() const
+    {
+        foreach (aura; auras.list)
+            if (aura.maxDuration > 0 && !aura.positive && aura.has(AuraType.modTaunt))
+                return true;
+        return false;
+    }
+
+    package(dmangos.world) void resetTauntReturns() { tauntReturns = NpcTauntReturns.init; }
     bool keepSpawnLoaded; /// A battleground escort must keep its original spawn while it is away from home.
     bool scriptFlying; /// its script has it fly: its ways go straight through the air (raid scripts)
 
@@ -1308,9 +1336,33 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
      */
     Aura receiveAura(Aura aura, out bool isNew, uint presetStacks = 0)
     {
+        const diminishingTaunt = diminishesTaunts() && map !is null && map.world !is null && aura.duration > 0
+            && !aura.positive && aura.has(AuraType.modTaunt);
+        ubyte tauntStep;
+        if (diminishingTaunt)
+        {
+            tauntStep = tauntReturns.step(map.world.serverTime(), hasTimedTaunt());
+            const duration = NpcTauntReturns.duration(tauntStep, aura.duration);
+            if (!duration)
+                return null;
+            aura.duration = aura.maxDuration = duration;
+        }
         if (auto displaced = auras.displacedBy(aura, values)) // another's that may not stay
             loseAura(displaced);
         auto applied = auras.apply(aura, values, isNew, presetStacks);
+        if (applied is null)
+            return null;
+        if (diminishingTaunt)
+        {
+            tauntReturns.landed(tauntStep, map.world.serverTime(), applied.duration);
+            if (!isNew)
+            {
+                import std.algorithm.mutation : remove;
+
+                // A refreshed taunt is the newest one for `tauntedBy` too.
+                auras.list = auras.list.remove!(a => a is applied) ~ applied;
+            }
+        }
         static if (isWotlk)
             if (isNew && applied.has(AuraType.mirrorImage))
                 mirrorCaster(applied);
@@ -1397,6 +1449,9 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
     void loseAura(Aura aura, bool expired = false)
     {
         auras.remove(aura, values);
+        if (tauntReturns.hits && map !is null && map.world !is null && aura.maxDuration > 0 && !aura.positive
+            && aura.has(AuraType.modTaunt) && !hasTimedTaunt())
+            tauntReturns.ended(map.world.serverTime());
         refreshAuraStats(); // its stats back as the aura goes
         if (aura.has(AuraType.transform) || aura.has(AuraType.mirrorImage))
             refreshLook();
@@ -2114,9 +2169,10 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
         if (loot !is null)
             loot.saveHandoff(w, claimed, looter, withCoinPayout: true);
         const channel = ai.hasCreatureChannel;
-        if (expiredChannels.length || channel)
+        const taunt = tauntReturns.hits != 0;
+        if (expiredChannels.length || channel || taunt)
         {
-            w.put(cast(uint) expiredChannels.length);
+            w.put(cast(uint) expiredChannels.length | (taunt ? savedTauntReturns : 0));
             foreach (ref result; expiredChannels)
             {
                 w.put(result.spell);
@@ -2124,6 +2180,11 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
                 w.put(result.caster);
                 w.put(result.token);
             }
+        }
+        if (taunt)
+        {
+            w.put(tauntReturns.hits);
+            w.put(cast(int)(tauntReturns.resetAt - now));
         }
         if (channel)
             ai.saveCreatureChannel(w);
@@ -2212,13 +2273,19 @@ final class Creature : Moving, Idler, Replicable, Npc, PerViewer
         if (r.read!bool)
             loot = Loot.loadHandoff(guid, r, withCoinPayout: true);
         expiredChannels = null;
+        tauntReturns = NpcTauntReturns.init;
         if (!r.empty)
-            foreach (_; 0 .. r.read!uint)
+        {
+            const extension = r.read!uint;
+            foreach (_; 0 .. (extension & ~savedTauntReturns))
             {
                 const result = ExpiredChannel(r.read!uint, r.read!uint, r.read!ulong, r.read!ulong);
                 if (cast(int)(result.deadline - now) > 0)
                     expiredChannels ~= result;
             }
+            if (extension & savedTauntReturns)
+                tauntReturns = NpcTauntReturns(r.read!ubyte, now + r.read!int - max(0, transit));
+        }
         if (!r.empty)
             ai.loadCreatureChannel(r, transit);
         values.clearChanges();

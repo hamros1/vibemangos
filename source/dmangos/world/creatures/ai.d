@@ -1914,6 +1914,7 @@ private:
         me.values.set!UNIT_FIELD_TARGET(0UL);
         me.values.removeFlags!UNIT_FIELD_FLAGS(UnitFlags.inCombat);
         removeAurasOnEvade();
+        me.resetTauntReturns();
         if (script !is null)
             script.evaded(this);
         raiseScript(Evaded());
