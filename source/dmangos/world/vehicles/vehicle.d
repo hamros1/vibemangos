@@ -30,15 +30,6 @@ import dmangos.world.spells.auras : Aura;
 /// Wrath's client picks this Opening spell for a lock of type Open From Vehicle.
 package(dmangos.world) enum uint openFromVehicle = 61_437;
 
-package(dmangos.world) bool canOpenFromVehicle(Character player)
-{
-    return isWotlk && ridden(player) !is null;
-}
-
-// `VehicleSeat.dbc`'s flags (the client's, baaronz/decomp): whoever sits there drives; may leave it; may switch to
-// it; (its second flags) may be put out of it by the driver.
-private enum uint controlSeat = 0x800, exitableSeat = 0x200_0000, switchableSeat = 0x400_0000, ejectableSeat = 0x20;
-
 /// A vehicle's seats, and who sits in each.
 final class Vehicle
 {
@@ -97,11 +88,20 @@ unittest
     assert(vehicle.seatFor(2, &gone) == 2 && vehicle.passengers[2] == 0);
 }
 
-/// Player `p` boards `vehicle`, in seat `wanted` (negative: any free one), by `spell`'s aura; false if it cannot (no
-/// seat free, not a vehicle). It leaves any vehicle it rides, and its mount, first.
-bool boardVehicle(Character p, Creature vehicle, int wanted, const(SpellInfo)* spell = null)
+static if (isWotlk)
 {
-    static if (isWotlk)
+    package(dmangos.world) bool canOpenFromVehicle(Character player)
+    {
+        return ridden(player) !is null;
+    }
+
+    // `VehicleSeat.dbc`'s flags (the client's, baaronz/decomp): whoever sits there drives; may leave it; may switch to
+    // it; (its second flags) may be put out of it by the driver.
+    private enum uint controlSeat = 0x800, exitableSeat = 0x200_0000, switchableSeat = 0x400_0000, ejectableSeat = 0x20;
+
+    /// Player `p` boards `vehicle`, in seat `wanted` (negative: any free one), by `spell`'s aura; false if it cannot (no
+    /// seat free, not a vehicle). It leaves any vehicle it rides, and its mount, first.
+    bool boardVehicle(Character p, Creature vehicle, int wanted, const(SpellInfo)* spell = null)
     {
         auto map = vehicle.map;
         if (!vehicle.vehicleId || map is null || p.map !is map || !vehicle.alive)
@@ -125,18 +125,13 @@ bool boardVehicle(Character p, Creature vehicle, int wanted, const(SpellInfo)* s
         }
         return true;
     }
-    else
-        return false;
-}
 
-/**
- * Player `p` moves to seat `seat` of the vehicle it rides (`CMSG_REQUEST_VEHICLE_SWITCH_SEAT`; its driver's
- * `CMSG_CHANGE_SEATS_ON_CONTROLLED_VEHICLE`): one the client lets a player switch to (`VehicleSeat.dbc` flag
- * 0x4000000, `CVehicle_C::GetVirtualSeatInfo`), and free. From the driver's seat it stops driving; into it, it drives.
- */
-void switchSeat(Character p, int seat)
-{
-    static if (isWotlk)
+    /**
+     * Player `p` moves to seat `seat` of the vehicle it rides (`CMSG_REQUEST_VEHICLE_SWITCH_SEAT`; its driver's
+     * `CMSG_CHANGE_SEATS_ON_CONTROLLED_VEHICLE`): one the client lets a player switch to (`VehicleSeat.dbc` flag
+     * 0x4000000, `CVehicle_C::GetVirtualSeatInfo`), and free. From the driver's seat it stops driving; into it, it drives.
+     */
+    void switchSeat(Character p, int seat)
     {
         auto vehicle = ridden(p);
         if (vehicle is null)
@@ -151,13 +146,10 @@ void switchSeat(Character p, int seat)
             p.pets.endCharm(Yes.keepAura);
         sit(p, vehicle, seat, seatSpell(p, vehicle));
     }
-}
 
-/// Player `p` moves to the seat before its own (`step` -1: `CMSG_REQUEST_VEHICLE_PREV_SEAT`) or after it (1), the
-/// nearest one it may switch to, going round.
-void stepSeat(Character p, int step)
-{
-    static if (isWotlk)
+    /// Player `p` moves to the seat before its own (`step` -1: `CMSG_REQUEST_VEHICLE_PREV_SEAT`) or after it (1), the
+    /// nearest one it may switch to, going round.
+    void stepSeat(Character p, int step)
     {
         auto vehicle = ridden(p);
         if (vehicle is null)
@@ -172,13 +164,10 @@ void stepSeat(Character p, int step)
                 return switchSeat(p, seat);
         }
     }
-}
 
-/// Player `driver`, driving its vehicle, puts passenger `guid` out (`CMSG_EJECT_PASSENGER`), from a seat whose
-/// passenger may be put out (`VehicleSeat.dbc`'s second flags, 0x20: `CVehicle_C::GetVirtualSeatInfo`).
-void ejectPassenger(Character driver, ulong guid)
-{
-    static if (isWotlk)
+    /// Player `driver`, driving its vehicle, puts passenger `guid` out (`CMSG_EJECT_PASSENGER`), from a seat whose
+    /// passenger may be put out (`VehicleSeat.dbc`'s second flags, 0x20: `CVehicle_C::GetVirtualSeatInfo`).
+    void ejectPassenger(Character driver, ulong guid)
     {
         auto vehicle = ridden(driver);
         if (vehicle is null || driver.pets.charmed !is vehicle || guid == driver.state.guid)
@@ -189,14 +178,11 @@ void ejectPassenger(Character driver, ulong guid)
         if (auto passenger = cast(Character) vehicle.map.find(guid))
             dismissFromVehicle(passenger);
     }
-}
 
-// `p` sits in seat `seat` of `vehicle` (free): those who see it, and its own client, are shown it seated
-// (`SMSG_MONSTER_MOVE_TRANSPORT`). In a control seat (flag 0x800: the client shows the vehicle's bar there,
-// `CVehiclePassenger_C::SetState`) it drives the vehicle, by `spell`'s aura.
-private void sit(Character p, Creature vehicle, int seat, const(SpellInfo)* spell)
-{
-    static if (isWotlk)
+    // `p` sits in seat `seat` of `vehicle` (free): those who see it, and its own client, are shown it seated
+    // (`SMSG_MONSTER_MOVE_TRANSPORT`). In a control seat (flag 0x800: the client shows the vehicle's bar there,
+    // `CVehiclePassenger_C::SetState`) it drives the vehicle, by `spell`'s aura.
+    private void sit(Character p, Creature vehicle, int seat, const(SpellInfo)* spell)
     {
         import dmangos.protocol.movement : monsterStopInSeat;
         import dmangos.world.objects.movement : MovementFlags;
@@ -224,10 +210,7 @@ private void sit(Character p, Creature vehicle, int seat, const(SpellInfo)* spel
         }
         passengerChanged(vehicle, p.state.guid, seat, boarded: true);
     }
-}
 
-static if (isWotlk)
-{
     /**
      * A siege vehicle's "Gear Scaling" ("Increases the health and damage of the vehicle according to the pilot's
      * power") as `driver` takes it: a percent for each item level its gear averages over 170 (205 in the Isle of
@@ -291,12 +274,9 @@ static if (isWotlk)
         }
         return sum / counted;
     }
-}
 
-/// Player `p` leaves the vehicle it rides, if it rides one: it stands where the vehicle is.
-void leaveVehicle(Character p)
-{
-    static if (isWotlk)
+    /// Player `p` leaves the vehicle it rides, if it rides one: it stands where the vehicle is.
+    void leaveVehicle(Character p)
     {
         import dmangos.protocol.movement : monsterStop;
         import dmangos.world.objects.movement : MovementFlags;
@@ -329,22 +309,19 @@ void leaveVehicle(Character p)
             p.deliver(packet(ServerRemovedSpell(openFromVehicle)));
         }
     }
-}
 
-private void passengerChanged(Creature vehicle, ulong player, int seat, bool boarded)
-{
-    if (vehicle !is null && vehicle.ai !is null && seat >= 0 && seat < Vehicle.seatCount)
-        vehicle.ai.raiseFrom(VehiclePassengerChanged(EntityRef(player), cast(ubyte) seat, boarded));
-}
+    private void passengerChanged(Creature vehicle, ulong player, int seat, bool boarded)
+    {
+        if (vehicle !is null && vehicle.ai !is null && seat >= 0 && seat < Vehicle.seatCount)
+            vehicle.ai.raiseFrom(VehiclePassengerChanged(EntityRef(player), cast(ubyte) seat, boarded));
+    }
 
-/**
- * Player `p` gets out of the vehicle it rides (it died, teleports, boards another; `asked`: it asked to, from a seat
- * it may leave, `VehicleSeat.dbc` flag 0x2000000: `CGPetInfo::PetDismiss`): the aura that seats it ends, and it
- * leaves.
- */
-void dismissFromVehicle(Character p, Flag!"asked" asked = No.asked)
-{
-    static if (isWotlk)
+    /**
+     * Player `p` gets out of the vehicle it rides (it died, teleports, boards another; `asked`: it asked to, from a seat
+     * it may leave, `VehicleSeat.dbc` flag 0x2000000: `CGPetInfo::PetDismiss`): the aura that seats it ends, and it
+     * leaves.
+     */
+    void dismissFromVehicle(Character p, Flag!"asked" asked = No.asked)
     {
         auto vehicle = ridden(p);
         if (vehicle is null)
@@ -363,46 +340,43 @@ void dismissFromVehicle(Character p, Flag!"asked" asked = No.asked)
             }
         leaveVehicle(p);
     }
-}
 
-// The vehicle `p` sits in, here; null if none.
-private Creature ridden(Character p)
-{
-    const transport = p.state is null ? 0 : p.state.movement.transportGuid;
-    if (p.map is null || highGuidOf(transport) != HighGuid.vehicle || !ridesVehicle(p, transport))
+    // The vehicle `p` sits in, here; null if none.
+    private Creature ridden(Character p)
+    {
+        const transport = p.state is null ? 0 : p.state.movement.transportGuid;
+        if (p.map is null || highGuidOf(transport) != HighGuid.vehicle || !ridesVehicle(p, transport))
+            return null;
+        auto vehicle = p.map.creatureAt(transport);
+        return vehicle is null || vehicle.seating is null ? null : vehicle;
+    }
+
+    // The spell of the aura that seats `p` in `vehicle`; null if none.
+    private const(SpellInfo)* seatSpell(Character p, Creature vehicle)
+    {
+        foreach (aura; vehicle.auras.list)
+            if (aura.caster == p.state.guid && aura.has(AuraType.controlVehicle))
+                return aura.spell;
         return null;
-    auto vehicle = p.map.creatureAt(transport);
-    return vehicle is null || vehicle.seating is null ? null : vehicle;
-}
+    }
 
-// The spell of the aura that seats `p` in `vehicle`; null if none.
-private const(SpellInfo)* seatSpell(Character p, Creature vehicle)
-{
-    foreach (aura; vehicle.auras.list)
-        if (aura.caster == p.state.guid && aura.has(AuraType.controlVehicle))
-            return aura.spell;
-    return null;
-}
+    // Whether a passenger of `vehicle` (a player, a creature) has left it by other ways (the map, its seat), for
+    // `Vehicle.seatFor`.
+    private bool delegate(ulong) goneFrom(Creature vehicle)
+    {
+        return (ulong guid) {
+            import dmangos.world.objects.movement : MovementFlags;
 
-// Whether a passenger of `vehicle` (a player, a creature) has left it by other ways (the map, its seat), for
-// `Vehicle.seatFor`.
-private bool delegate(ulong) goneFrom(Creature vehicle)
-{
-    return (ulong guid) {
-        import dmangos.world.objects.movement : MovementFlags;
+            if (auto player = cast(Character) vehicle.map.find(guid))
+                return !ridesVehicle(player, vehicle.guid);
+            auto creature = vehicle.map.creatureAt(guid);
+            return creature is null || !creature.alive || !creature.movement.has(MovementFlags.onTransport)
+                || creature.movement.transportGuid != vehicle.guid;
+        };
+    }
 
-        if (auto player = cast(Character) vehicle.map.find(guid))
-            return !ridesVehicle(player, vehicle.guid);
-        auto creature = vehicle.map.creatureAt(guid);
-        return creature is null || !creature.alive || !creature.movement.has(MovementFlags.onTransport)
-            || creature.movement.transportGuid != vehicle.guid;
-    };
-}
-
-/// `vehicle` moved (its driver moved it, or it walks or flies): its passengers, in their seats, are where it is.
-void carryPassengers(Creature vehicle)
-{
-    static if (isWotlk)
+    /// `vehicle` moved (its driver moved it, or it walks or flies): its passengers, in their seats, are where it is.
+    void carryPassengers(Creature vehicle)
     {
         import dmangos.world.objects.transports : passengerPosition;
 
@@ -441,16 +415,13 @@ void carryPassengers(Creature vehicle)
                 }
         }
     }
-}
 
-/**
- * `vehicle`'s accessories (`vehicle_accessory`: a drake's rider, a siege engine's gunner) appear in their seats, as it
- * first ticks after it spawns: summoned by it, held in place (they may still fight from their seats), shown seated
- * (`SMSG_MONSTER_MOVE_TRANSPORT`). One whose seat is not free goes again.
- */
-void seatAccessories(Creature vehicle)
-{
-    static if (isWotlk)
+    /**
+     * `vehicle`'s accessories (`vehicle_accessory`: a drake's rider, a siege engine's gunner) appear in their seats, as it
+     * first ticks after it spawns: summoned by it, held in place (they may still fight from their seats), shown seated
+     * (`SMSG_MONSTER_MOVE_TRANSPORT`). One whose seat is not free goes again.
+     */
+    void seatAccessories(Creature vehicle)
     {
         vehicle.accessoriesSeated = true;
         auto map = vehicle.map;
@@ -482,12 +453,9 @@ void seatAccessories(Creature vehicle)
             }
         }
     }
-}
 
-/// Move a live creature accessory to a free seat on the same vehicle.
-bool moveAccessory(Creature vehicle, ubyte from, ubyte to)
-{
-    static if (isWotlk)
+    /// Move a live creature accessory to a free seat on the same vehicle.
+    bool moveAccessory(Creature vehicle, ubyte from, ubyte to)
     {
         auto seating = vehicle.seating;
         if (vehicle.map is null || seating is null || from >= Vehicle.seatCount || to >= Vehicle.seatCount || from == to)
@@ -503,15 +471,10 @@ bool moveAccessory(Creature vehicle, ubyte from, ubyte to)
         seating.minion[to] = minion;
         return true;
     }
-    else
-        return false;
-}
 
-/// Creature `passenger`, not an accessory, takes seat `wanted` of `vehicle` (negative: any free one) and rides along,
-/// leaving any other vehicle it rides; false if it cannot.
-bool seatCreature(Creature vehicle, Creature passenger, int wanted)
-{
-    static if (isWotlk)
+    /// Creature `passenger`, not an accessory, takes seat `wanted` of `vehicle` (negative: any free one) and rides along,
+    /// leaving any other vehicle it rides; false if it cannot.
+    bool seatCreature(Creature vehicle, Creature passenger, int wanted)
     {
         if (!vehicle.vehicleId || vehicle.map is null || passenger.map !is vehicle.map || vehicle is passenger
             || !vehicle.alive || !passenger.alive)
@@ -527,17 +490,12 @@ bool seatCreature(Creature vehicle, Creature passenger, int wanted)
         sitCreature(vehicle, passenger, cast(ubyte) seat);
         return true;
     }
-    else
-        return false;
-}
 
-/// Creature `rider`'s `spell` landed on `vehicle` as `applied`: an aura 236 among its `effects` seats it, in the seat
-/// its amount (of `values`) less one names; with no such seat free the aura goes. On one that is no vehicle it does
-/// nothing.
-void rideByAura(Creature rider, Creature vehicle, const(SpellInfo)* spell, ubyte effects, const int[3] values,
-    Aura applied)
-{
-    static if (isWotlk)
+    /// Creature `rider`'s `spell` landed on `vehicle` as `applied`: an aura 236 among its `effects` seats it, in the seat
+    /// its amount (of `values`) less one names; with no such seat free the aura goes. On one that is no vehicle it does
+    /// nothing.
+    void rideByAura(Creature rider, Creature vehicle, const(SpellInfo)* spell, ubyte effects, const int[3] values,
+        Aura applied)
     {
         if (rider is null || rider is vehicle || !vehicle.vehicleId)
             return;
@@ -552,34 +510,29 @@ void rideByAura(Creature rider, Creature vehicle, const(SpellInfo)* spell, ubyte
                 return;
             }
     }
-}
 
-/// Creature `rider` is about to leave the map: its seat is free.
-void vacateSeat(Creature rider)
-{
-    static if (isWotlk)
+    /// Creature `rider` is about to leave the map: its seat is free.
+    void vacateSeat(Creature rider)
+    {
         leaveSeat(rider);
-}
+    }
 
-/// The objects `gone` are about to leave `map`: the creatures among them out of their seats, their passengers out of
-/// theirs. `gone` again.
-const(ulong)[] seatsVacated(Map map, const(ulong)[] gone)
-{
-    static if (isWotlk)
+    /// The objects `gone` are about to leave `map`: the creatures among them out of their seats, their passengers out of
+    /// theirs. `gone` again.
+    const(ulong)[] seatsVacated(Map map, const(ulong)[] gone)
+    {
         foreach (guid; gone)
             if (auto creature = map.creatureAt(guid))
             {
                 vacateSeat(creature);
                 emptySeats(creature, gone: true);
             }
-    return gone;
-}
+        return gone;
+    }
 
-/// Creature `rider` gets out of the vehicle it rides, if it rides one: the auras that seat it end, and it comes down
-/// where its seat was.
-void dismissCreature(Creature rider)
-{
-    static if (isWotlk)
+    /// Creature `rider` gets out of the vehicle it rides, if it rides one: the auras that seat it end, and it comes down
+    /// where its seat was.
+    void dismissCreature(Creature rider)
     {
         import dmangos.world.creatures.motion : fallToGround;
         import dmangos.protocol.movement : monsterStop;
@@ -595,13 +548,10 @@ void dismissCreature(Creature rider)
         map.objectRelocated(rider);
         map.sendToObservers(rider.guid, monsterStop(rider.guid, rider.position, serverTimeOf(rider)));
     }
-}
 
-/// Creature `rider` is thrown from the vehicle it rides toward `at`, at `speed` yards a second along the ground; false
-/// if it rides none.
-bool throwCreature(Creature rider, Position at, float speed)
-{
-    static if (isWotlk)
+    /// Creature `rider` is thrown from the vehicle it rides toward `at`, at `speed` yards a second along the ground; false
+    /// if it rides none.
+    bool throwCreature(Creature rider, Position at, float speed)
     {
         import dmangos.world.creatures.motion : toss;
 
@@ -610,12 +560,7 @@ bool throwCreature(Creature rider, Position at, float speed)
         toss(rider, rider.map, at, speed);
         return true;
     }
-    else
-        return false;
-}
 
-static if (isWotlk)
-{
     // `rider`'s seat is free and it sits in none; nobody is told yet. The vehicle it sat in, null for none.
     private Creature leaveSeat(Creature rider)
     {
@@ -654,12 +599,10 @@ static if (isWotlk)
         auto lore = creature.ai is null ? null : creature.ai.spellCaster().lore;
         return lore is null ? 0 : lore.serverTime();
     }
-}
 
-/// Creature `rider` died: it falls out of its seat, unless it is an accessory (its vehicle keeps the body there).
-void passengerDied(Creature rider)
-{
-    static if (isWotlk)
+    /// Creature `rider` died: it falls out of its seat, unless it is an accessory (its vehicle keeps the body there).
+    void passengerDied(Creature rider)
+    {
         if (rider.seated && rider.map !is null)
         {
             auto vehicle = rider.map.creatureAt(rider.movement.transportGuid);
@@ -667,13 +610,11 @@ void passengerDied(Creature rider)
             if (seat < 0 || !vehicle.seating.accessory[seat])
                 dismissCreature(rider);
         }
-}
+    }
 
-/// `vehicle` died, or (`gone`) is about to leave its map: its passengers get out; its own accessories go with it, with
-/// its body a little later.
-void emptySeats(Creature vehicle, bool gone)
-{
-    static if (isWotlk)
+    /// `vehicle` died, or (`gone`) is about to leave its map: its passengers get out; its own accessories go with it, with
+    /// its body a little later.
+    void emptySeats(Creature vehicle, bool gone)
     {
         enum uint minionStaysMs = 2000;
 
@@ -702,10 +643,7 @@ void emptySeats(Creature vehicle, bool gone)
                 creature.ai.despawnFor(minionStaysMs);
         }
     }
-}
 
-static if (isWotlk)
-{
     // `passenger` sits in seat `seat` of `vehicle` (free), where it is held: those who see it are shown it seated.
     private void sitCreature(Creature vehicle, Creature passenger, ubyte seat)
     {
@@ -731,12 +669,9 @@ static if (isWotlk)
         map.sendToObservers(passenger.guid, monsterStopInSeat(passenger.guid, vehicle.guid, seat,
             movement.transportOffset, serverTimeOf(passenger)));
     }
-}
 
-/// Aura `aura` of `vehicle`'s went: if it seated its caster there, the caster gets out.
-void vehicleAuraLost(Creature vehicle, Aura aura)
-{
-    static if (isWotlk)
+    /// Aura `aura` of `vehicle`'s went: if it seated its caster there, the caster gets out.
+    void vehicleAuraLost(Creature vehicle, Aura aura)
     {
         if (vehicle.seating is null || !aura.has(AuraType.controlVehicle))
             return;
@@ -749,6 +684,30 @@ void vehicleAuraLost(Creature vehicle, Aura aura)
             if (ridesVehicle(rider, vehicle.guid))
                 leaveVehicle(rider);
     }
+}
+else
+{
+    // Older builds use the shared call sites for movement and auras but have no vehicle seats.
+    package(dmangos.world) bool canOpenFromVehicle(Character player) { return false; }
+    bool boardVehicle(Character p, Creature vehicle, int wanted, const(SpellInfo)* spell = null) { return false; }
+    void switchSeat(Character p, int seat) {}
+    void stepSeat(Character p, int step) {}
+    void ejectPassenger(Character driver, ulong guid) {}
+    void leaveVehicle(Character p) {}
+    void dismissFromVehicle(Character p, Flag!"asked" asked = No.asked) {}
+    void carryPassengers(Creature vehicle) {}
+    void seatAccessories(Creature vehicle) {}
+    bool moveAccessory(Creature vehicle, ubyte from, ubyte to) { return false; }
+    bool seatCreature(Creature vehicle, Creature passenger, int wanted) { return false; }
+    void rideByAura(Creature rider, Creature vehicle, const(SpellInfo)* spell, ubyte effects, const int[3] values,
+        Aura applied) {}
+    void vacateSeat(Creature rider) {}
+    const(ulong)[] seatsVacated(Map map, const(ulong)[] gone) { return gone; }
+    void dismissCreature(Creature rider) {}
+    bool throwCreature(Creature rider, Position at, float speed) { return false; }
+    void passengerDied(Creature rider) {}
+    void emptySeats(Creature vehicle, bool gone) {}
+    void vehicleAuraLost(Creature vehicle, Aura aura) {}
 }
 
 /// Whether player `p` (null: none) sits in vehicle `vehicleGuid`.
