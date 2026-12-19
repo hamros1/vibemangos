@@ -23,7 +23,7 @@ final class Explorer
     import dmangos.world.gm.actions : GmActions;
     import dmangos.world.combat.pvp : PvP;
     import dmangos.world.character.environment : Surroundings;
-    import dmangos.world.character.roles : peer, PlayerSelf;
+    import dmangos.world.character.roles : peer, PlayerInWorld;
     import dmangos.world.character : Character;
     import dmangos.world.core.context : WorldContext;
     import dmangos.world.social.group : Groups;
@@ -34,7 +34,7 @@ final class Explorer
 
     import dmangos.world.core.worldenvironment : WorldEnvironment;
 
-    private PlayerSelf me;
+    private PlayerInWorld me;
     private Character character; // the whole player, for what takes it
     // The player's other parts it calls (`handPeers`).
     @peer private

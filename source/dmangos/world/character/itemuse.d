@@ -89,13 +89,12 @@ final class ItemUse
     import dmangos.world.gm.gmsession : GmSession;
     import dmangos.world.combat.combathandlers : Melee;
     import dmangos.world.spells.spellhandlers : Spells;
-    import dmangos.world.character.roles : peer, PlayerSelf;
-    import dmangos.world.character : Character;
+    import dmangos.world.character.roles : peer, PlayerInWorld;
     import dmangos.world.session : Handles, WorldState;
 
     import dmangos.world.core.worldenvironment : WorldEnvironment;
 
-    private PlayerSelf me;
+    private PlayerInWorld me;
     // The player's other parts it calls (`handPeers`).
     @peer private
     {
@@ -109,7 +108,7 @@ final class ItemUse
     private void delegate(uint entry) give; // puts one of the item into the bags
 
     ///
-    this(Character me, WorldEnvironment env, void delegate(uint entry) give)
+    this(PlayerInWorld me, WorldEnvironment env, void delegate(uint entry) give)
     {
         this.give = give;
         this.me = me;

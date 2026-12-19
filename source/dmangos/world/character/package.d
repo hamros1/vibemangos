@@ -431,7 +431,7 @@ final class Character : OnlinePlayer, PlayerSelf, Looter, BattlegroundParticipan
         rituals = new Rituals(this, env, fleet, groupRelay, groups, ids, players);
         pvp = new PvP(this, context, groups);
         mounting = new Mounting(this, context);
-        crowdControl = new CrowdControl(this, context);
+        crowdControl = new CrowdControl(this, context, inhabitant: this);
         guardians = new Guardians(this, context,
             (map, entry, at, type, durationMs, summoner) => context.summonCreature(map, entry, at, type, durationMs, summoner),
             &context.creatureFactory.setLevel);
@@ -557,7 +557,7 @@ final class Character : OnlinePlayer, PlayerSelf, Looter, BattlegroundParticipan
         public @property ref inout(WorldAccount) account() inout { return connection.account; }
         public @property string remoteAddress() const { return connection.remoteAddress; }
         @property ref inout(uint) build() inout { return connection.build; }
-        /// The gateway its client came through (`PlayerAccess.gatewayHome`).
+        /// The gateway its client came through (`ConnectedPlayer.gatewayHome`).
         public @property const(SimulationOwner) gatewayHome() const { return connection.gatewayHome; }
         @property ref WorldState state_() { return connection.state_; }
         @property ref ushort homeNode() { return connection.homeNode; }

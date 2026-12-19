@@ -21,7 +21,7 @@ import dmangos.world.social.arenarosters : ArenaRosters;
 /// See the module documentation.
 final class ArenaTeaming
 {
-    import dmangos.world.character.roles : PlayerSelf;
+    import dmangos.world.character.roles : PlayerInWorld;
     import dmangos.protocol.arena : ClientArenaTeamId, ClientArenaTeamName, arenaTeamCommandResult,
         arenaTeamEvent;
     import dmangos.protocol.packet : ClientGuid, Packet;
@@ -42,15 +42,14 @@ final class ArenaTeaming
     private IdSource ids;
     private PlayerDirectory players;
     private ArenaRosters rosters;
-    private PlayerSelf me;
-    private Character character; // the whole player, for what takes it
+    private PlayerInWorld me;
 
     private uint invited;   // the team that invited this player
     private ulong inviter;  // ... and who
 
     ///
     this(WorldEnvironment env, Guilding guild, ClusterHooks cluster, IdSource ids, PlayerDirectory players,
-        ArenaRosters rosters, imported!"dmangos.world.character".Character me)
+        ArenaRosters rosters, PlayerInWorld me)
     {
         this.rosters = rosters;
         this.env = env;
@@ -59,7 +58,6 @@ final class ArenaTeaming
         this.ids = ids;
         this.players = players;
         this.me = me;
-        this.character = me;
     }
 
     private @property PlayerState player()
@@ -481,7 +479,10 @@ final class ArenaTeaming
     private void changeRoster(uint id, void delegate(ArenaTeam team, bool queued) change)
     {
         const guid = player.guid;
-        rosters.changeRoster(id, change, () => players.onlinePlayer(guid) is character);
+        rosters.changeRoster(id, change, () {
+            PlayerInWorld online = players.onlinePlayer(guid);
+            return online is me;
+        });
     }
 
     private void rosterLocked()

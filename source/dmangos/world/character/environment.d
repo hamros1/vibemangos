@@ -454,7 +454,7 @@ final class Surroundings
     import dmangos.world.creatures.pethandlers : Pets;
     import dmangos.world.spells.spellhandlers : Spells;
     import dmangos.world.character.taxihandlers : Taxi;
-    import dmangos.world.character.roles : peer, PlayerSelf;
+    import dmangos.world.character.roles : peer, ConnectedPlayer;
     import dmangos.world.character : Character;
     import dmangos.world.core.context : WorldContext;
     import dmangos.world.objects.ships : Ships;
@@ -463,7 +463,7 @@ final class Surroundings
 
     import dmangos.world.core.worldenvironment : WorldEnvironment;
 
-    private PlayerSelf me;
+    private ConnectedPlayer me;
     private Character character; // the whole player, for what takes it
     // The player's other parts it calls (`handPeers`).
     @peer private

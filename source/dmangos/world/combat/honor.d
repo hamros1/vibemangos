@@ -434,7 +434,7 @@ float tbcHonorableKillPoints(uint killerLevel, uint victimLevel, uint groupSize,
 final class Honor
 {
     import dmangos.world.combat.combathandlers : Melee;
-    import dmangos.world.character.roles : peer, PlayerSelf;
+    import dmangos.world.character.roles : peer, PlayerInWorld;
     import dmangos.protocol.packet : ClientGuid;
     import dmangos.protocol.opcodes : Opcode;
     import dmangos.world.character : Character, PlayerDirectory;
@@ -443,7 +443,7 @@ final class Honor
     import dmangos.world.session : Handles, WorldState;
     import dmangos.bytes;
 
-    private PlayerSelf me;
+    private PlayerInWorld me;
     private Character character; // the whole player, for what takes it
     // The player's other parts it calls (`handPeers`).
     @peer private

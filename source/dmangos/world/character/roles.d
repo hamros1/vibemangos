@@ -2,9 +2,10 @@
  * The roles of a player that its parts use, and how a part is handed the other parts it calls.
  *
  * A part of a player (`Travel`, `Spells`, `QuestLog`, ...) names the player `me`, by the roles it uses of it:
- * `PlayerPresence`, `PlayerReplies`, `PlayerAccess`, or their sum, `PlayerSelf`. The other parts it calls are fields
- * of its own marked `@peer`: parts call each other both ways, so none could be handed all of them at construction;
- * the player hands them over once all its parts exist (`handPeers`). A part that still needs the whole `Character`
+ * `PlayerPresence`, `PlayerReplies`, and `PlayerAccess`. `PlayerInWorld` combines presence and replies.
+ * `ConnectedPlayer` adds connection details, and `PlayerSelf` adds access. The fields for other parts are marked
+ * `@peer`. The player hands them over once all its parts exist (`handPeers`), because parts can call each other both
+ * ways. A part that still needs the whole `Character`
  * (to pass it on, or for a member no role has yet) keeps it as `character`; tools/harness/reach-lint.py records what
  * it reaches through that, and the peers each part names.
  */
@@ -100,17 +101,11 @@ interface PlayerReplies
     void sendNotification(string text);
 }
 
-/// Who plays it: the account, where its client is, and its staff access.
+/// Who plays it and what staff access the account grants.
 interface PlayerAccess
 {
     /// Its account.
     @property ref inout(WorldAccount) account() inout;
-
-    /// The gateway its client came through (`node` 0: none).
-    @property const(SimulationOwner) gatewayHome() const;
-
-    /// Its client's address, for the log.
-    @property string remoteAddress() const;
 
     /// The account's security level.
     @property AccountLevel security() const;
@@ -122,8 +117,23 @@ interface PlayerAccess
     @property bool isStaff() const;
 }
 
-/// The sum of the roles, for the parts that use more than one.
-interface PlayerSelf : PlayerPresence, PlayerReplies, PlayerAccess
+/// The player's state in the world and the replies it sends to its client.
+interface PlayerInWorld : PlayerPresence, PlayerReplies
+{
+}
+
+/// The player in the world with the connection details used for routing and logging.
+interface ConnectedPlayer : PlayerInWorld
+{
+    /// The gateway its client came through (`node` 0: none).
+    @property const(SimulationOwner) gatewayHome() const;
+
+    /// Its client's address, for the log.
+    @property string remoteAddress() const;
+}
+
+/// The connected player, for parts that need the player's account or access as well.
+interface PlayerSelf : ConnectedPlayer, PlayerAccess
 {
 }
 

@@ -93,13 +93,12 @@ final class Mounting
 {
     import dmangos.world.spells.aurahandlers : PlayerAuras;
     import dmangos.world.creatures.pethandlers : Pets;
-    import dmangos.world.character.roles : peer, PlayerSelf;
-    import dmangos.world.character : Character;
+    import dmangos.world.character.roles : peer, PlayerInWorld;
     import dmangos.world.session : Handles, WorldState;
 
     import dmangos.world.core.worldenvironment : WorldEnvironment;
 
-    private PlayerSelf me;
+    private PlayerInWorld me;
     // The player's other parts it calls (`handPeers`).
     @peer private
     {
@@ -110,7 +109,7 @@ final class Mounting
     private WorldEnvironment env;
 
     ///
-    this(Character me, WorldEnvironment env)
+    this(PlayerInWorld me, WorldEnvironment env)
     {
         this.me = me;
         this.env = env;

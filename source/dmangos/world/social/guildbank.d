@@ -17,7 +17,6 @@ import dmangos.world.social.guild : Guild, GuildRank, GuildRight;
 import std.algorithm.mutation : swap;
 import dmangos.protocol.guild : guildBankLog, guildBankMoneyLeft, guildBankTabText;
 import dmangos.protocol.item : inventoryChangeFailure;
-import dmangos.world.character : Character;
 
 /// The tabs a guild bank may have, and the slots of each.
 enum ubyte bankTabCount = 6, bankSlotCount = 98;
@@ -214,7 +213,7 @@ unittest
 /// See the module documentation.
 final class GuildBanking
 {
-    import dmangos.world.character.roles : PlayerSelf;
+    import dmangos.world.character.roles : PlayerInWorld;
     import dmangos.protocol.guild : ClientGuildBankBuyTab, ClientGuildBankerActivate, ClientGuildBankMoney,
         ClientGuildBankQueryTab, ClientGuildBankTab, ClientGuildBankUpdateTab, ClientSetGuildBankText;
     import dmangos.protocol.packet : Packet;
@@ -229,10 +228,10 @@ final class GuildBanking
     // What it uses of the player and the world, handed at construction.
     private WorldEnvironment env;
     private Guilding guild;
-    private PlayerSelf me;
+    private PlayerInWorld me;
 
     ///
-    this(WorldEnvironment env, Guilding guild, Character me)
+    this(WorldEnvironment env, Guilding guild, PlayerInWorld me)
     {
         this.env = env;
         this.guild = guild;

@@ -8,7 +8,7 @@ import dmangos.protocol.ticket : TicketAnswer, complainResult, ticketText;
 
 final class Tickets
 {
-    import dmangos.world.character.roles : PlayerSelf;
+    import dmangos.world.character.roles : ConnectedPlayer;
     import dmangos.log : info;
     import std.format : format;
     import dmangos.protocol.chat : chatPacket;
@@ -22,7 +22,7 @@ final class Tickets
     import dmangos.world.session : Handles, WorldState;
     import dmangos.bytes;
 
-    private PlayerSelf me;
+    private ConnectedPlayer me;
     private Character character; // the whole player, for what takes it
 
     // What it uses of the world, handed at construction.

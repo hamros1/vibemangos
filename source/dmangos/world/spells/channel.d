@@ -20,7 +20,7 @@ final class SpellChannel
     import dmangos.world.creatures.pethandlers : Pets;
     import dmangos.world.character.questhandlers : QuestLog;
     import dmangos.world.objects.rituals : Rituals;
-    import dmangos.world.character.roles : peer, PlayerSelf;
+    import dmangos.world.character.roles : peer, PlayerInWorld;
     import std.algorithm.comparison : max;
     import dmangos.protocol.spell : channelStart, spellFailurePackets;
     import dmangos.world.character : Character;
@@ -34,7 +34,7 @@ final class SpellChannel
     import dmangos.world.spells.casting : powerHealth, SpellCastResult;
     import dmangos.world.spells.spellhandlers : Spells;
 
-    private PlayerSelf me;
+    private PlayerInWorld me;
     private Character character; // the whole player, for what takes it
     // The player's other parts it calls (`handPeers`).
     @peer private

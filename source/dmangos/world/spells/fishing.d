@@ -7,9 +7,8 @@ module dmangos.world.spells.fishing;
 import dmangos.bytes; // the readers and writers of the bobber's hand-off state
 import std.typecons : No, Yes;
 import dmangos.protocol.gameobject : fishEscaped, fishNotHooked;
-import dmangos.world.character : Character;
 import dmangos.world.character.achievements : CriteriaType;
-import dmangos.world.character.loot : LootItem;
+import dmangos.world.character.loot : LootItem, Looter;
 import dmangos.clientversion : isWotlk;
 import dmangos.world.core.idsource : IdSource;
 import dmangos.world.core.worldenvironment : WorldEnvironment;
@@ -28,9 +27,9 @@ final class Fishing
     import dmangos.world.objects.gameobjecthandlers : ObjectUse;
     import dmangos.world.creatures.pethandlers : Pets;
     import dmangos.world.character.questhandlers : QuestLog;
-    import dmangos.world.character.roles : peer, PlayerSelf;
-    private PlayerSelf me;
-    private Character character; // the whole player, for what takes it
+    import dmangos.world.character.roles : peer, PlayerInWorld;
+    private PlayerInWorld me;
+    private Looter looter;
     // The player's other parts it calls (`handPeers`).
     @peer private
     {
@@ -52,10 +51,11 @@ final class Fishing
     package(dmangos.world) bool bobberLooted;
 
     ///
-    this(Character me, Spells spells, WorldEnvironment env, IdSource ids, Ships fleet)
+    this(Player)(Player player, Spells spells, WorldEnvironment env, IdSource ids, Ships fleet)
+        if (is(Player : PlayerInWorld) && is(Player : Looter))
     {
-        this.me = me;
-        this.character = me;
+        this.me = player;
+        this.looter = player;
         this.spells = spells;
         this.env = env;
         this.ids = ids;
@@ -215,7 +215,7 @@ final class Fishing
             go.loot = loot;
             bobberLooted = true;
             spells.channel.end(No.cancelled);
-            loot.showContentTo(character);
+            loot.showContentTo(looter);
             return;
         }
         // A school of fish within 20 yards of the bobber gives the catch, from
@@ -260,7 +260,7 @@ final class Fishing
                 me.state.countAchievement(CriteriaType.fishInGameObject, hole.template_.entry);
             bobberLooted = true;
             spells.channel.end(No.cancelled);
-            fromHole.showContentTo(character);
+            fromHole.showContentTo(looter);
             return;
         }
         auto template_ = env.worldData.loot.fishing is null ? null : env.worldData.loot.fishing[area];
@@ -280,7 +280,7 @@ final class Fishing
         go.loot = loot;
         bobberLooted = true;
         spells.channel.end(No.cancelled);
-        loot.showContentTo(character);
+        loot.showContentTo(looter);
     }
 
     /// The bobber and its times, for a player leaving for another node mid-cast; empty: no bobber to take along.

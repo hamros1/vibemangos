@@ -94,7 +94,7 @@ final class SpellEffects
     import dmangos.world.spells.spellhandlers : Spells;
     import dmangos.world.character.taxihandlers : Taxi;
     import dmangos.world.character.teleport : Travel;
-    import dmangos.world.character.roles : peer, PlayerSelf;
+    import dmangos.world.character.roles : peer, PlayerInWorld;
     import dmangos.world.character : Character, PlayerDirectory;
     import dmangos.world.core.idsource : IdSource;
     import dmangos.world.core.worldenvironment : WorldEnvironment;
@@ -102,7 +102,7 @@ final class SpellEffects
     import dmangos.world.session : Handles, WorldState;
     import dmangos.bytes;
 
-    private PlayerSelf me;
+    private PlayerInWorld me;
     private Character character; // the whole player, for what takes it
     // The player's other parts it calls (`handPeers`).
     @peer private

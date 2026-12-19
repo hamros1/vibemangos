@@ -6,7 +6,6 @@ module dmangos.world.spells.combopoints;
 
 import dmangos.clientversion : isTbc;
 import dmangos.protocol.spell : updateComboPoints;
-import dmangos.world.character : Character;
 import dmangos.protocol.updatefields;
 import dmangos.world.spells : SpellInfo;
 import dmangos.world.spells.ids : AuraType;
@@ -15,8 +14,8 @@ import dmangos.world.spells.ids : AuraType;
 final class ComboPoints
 {
     import dmangos.world.spells.aurahandlers : PlayerAuras;
-    import dmangos.world.character.roles : peer, PlayerSelf;
-    private PlayerSelf me;
+    import dmangos.world.character.roles : peer, PlayerInWorld;
+    private PlayerInWorld me;
     // The player's other parts it calls (`handPeers`).
     @peer private
     {
@@ -34,7 +33,7 @@ final class ComboPoints
     private ubyte vehiclePoints;
 
     ///
-    this(Character me)
+    this(PlayerInWorld me)
     {
         this.me = me;
     }

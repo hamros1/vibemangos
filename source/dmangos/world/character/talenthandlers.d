@@ -30,7 +30,7 @@ final class Talents
     import dmangos.world.creatures.npchandlers : NpcServices;
     import dmangos.world.character.spellbook : Spellbook;
     import dmangos.world.spells.spellhandlers : Spells;
-    import dmangos.world.character.roles : peer, PlayerSelf;
+    import dmangos.world.character.roles : peer, ConnectedPlayer;
     import dmangos.world.character : Character;
     import dmangos.world.session : Handles, WorldState;
     import dmangos.world.session.packets : ClientGuid;
@@ -38,7 +38,7 @@ final class Talents
 
     import dmangos.world.core.worldenvironment : WorldEnvironment;
 
-    private PlayerSelf me;
+    private ConnectedPlayer me;
     private Character character; // the whole player, for what takes it
     // The player's other parts it calls (`handPeers`).
     @peer private
