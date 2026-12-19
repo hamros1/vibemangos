@@ -39,7 +39,7 @@ import dmangos.world.objects.movement : Position;
 import dmangos.world.social.auctionhouse : AuctionRecord;
 
 /// The tests, each run on a database of its own.
-private alias contracts = AliasSeq!(characterRoundTrip, characterExtras, inventory, mail, auctions, guildRosters,
+private alias contracts = AliasSeq!(characterRoundTrip, characterExtras, inventory, taxiDismissal, mail, auctions, guildRosters,
     instanceBinds, tickets, clusterFences);
 
 unittest
@@ -393,6 +393,36 @@ private void inventory(WorldDatabase db, string name)
     assert(db.itemText(17) == "Dear Contractb," && db.itemText(18) is null, where);
     db.deleteLooseItem(91_020);
     assert(db.looseItem(91_020).isNull, where);
+}
+
+private void taxiDismissal(WorldDatabase db, string name)
+{
+    import std.algorithm.searching : canFind;
+    import dmangos.world.creatures.pet : PetSlot;
+
+    const where = name ~ ", a taxi dismisses a pet and returns its reagent";
+    enum uint owner = 91_040, petId = 77_040, shardId = 91_041;
+    auto created = newCharacter(owner, 94, "Contracttaxi");
+    assert(create(db, created, tutorials: false) == NameChangeResult.saved, where);
+    PetRecord pet = {id: petId, owner: owner, entry: 1860, slot: PetSlot.current, name: "Voidwalker"};
+    db.savePet(pet);
+    pet.slot = PetSlot.notInSlot;
+    const shard = item(0, 25, shardId, 6265, 1);
+    foreach (_; 0 .. 2) // the same queued write can be replayed
+        db.saveTaxiPetDismissal(owner, 390, 0, [ItemChange(ItemState.new_, shard)], pet);
+    auto character = loaded(db, owner, where);
+    assert(db.loadPets(owner)[0].slot == PetSlot.notInSlot && character.items.canFind(shard), where);
+    assert(character.money == 390, where);
+
+    if (cast(MySqlWorldDatabase) db !is null)
+    {
+        // A conflicting pet id refuses the second write inside the transaction, after the inventory write.
+        pet.id = 77_001; // owned by the earlier character in this fixture
+        const duplicate = item(0, 26, 91_042, 6265, 1);
+        assertThrown!DatabaseException(db.saveTaxiPetDismissal(owner, 280, 0, [ItemChange(ItemState.new_, duplicate)], pet));
+        character = loaded(db, owner, where);
+        assert(!character.items.canFind(duplicate) && character.money == 390, where ~ ": rollback");
+    }
 }
 
 /// The record with its item text, and no place (a loose item has none).

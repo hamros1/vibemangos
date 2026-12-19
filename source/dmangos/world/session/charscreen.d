@@ -511,7 +511,7 @@ mixin template CharacterLogin()
         state.inventory.equipmentChanged |= state.professionRingEnchants; // (its stats were reckoned without it)
         talents.applyPassiveSpells();
         spellbook.learnAccountCollection(); // (classic_changes.account_mounts)
-        pets.onArrival(); // the saved current pet comes back
+        pets.onLogin(); // the saved current pet comes back
         taxi.resumeSavedFlight(); // logged out in flight: it flies on
         rituals.openPartySummonCheckpoint(checkpoints);
         pets.openSummonCheckpoint(checkpoints);

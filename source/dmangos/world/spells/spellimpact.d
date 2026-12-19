@@ -127,6 +127,9 @@ package mixin template PlayerSpellImpact()
     /// `go`'s cost: the cooldowns started, the power and reagents taken, a cast item used.
     private void payForCast(ref GoState s)
     {
+        import dmangos.rules : rules;
+        import dmangos.world.creatures.pethandlers : soulShard;
+
         with (s)
         {
             // The cooldowns start: the item's, else the spell's; one that starts on an event (Presence of Mind,
@@ -160,7 +163,13 @@ package mixin template PlayerSpellImpact()
                 }
                 foreach (i, reagent; spell.reagents)
                     if (reagent > 0 && spell.casting.reagentCount[i] && !reagentsKept(me.state.auras, spell))
-                        me.state.inventory.destroyCount(reagent, spell.casting.reagentCount[i]);
+                    {
+                        const count = spell.casting.reagentCount[i];
+                        const left = me.state.inventory.destroyCount(reagent, count);
+                        static if (rules.taxiDismissesPets)
+                            if (reagent == soulShard)
+                                c.soulShardsSpent += count - left;
+                    }
             }
             else
                 itemUse.takeCastItem(c.castItemEntry, c.castItemGuid); // its charges, and the item if used up

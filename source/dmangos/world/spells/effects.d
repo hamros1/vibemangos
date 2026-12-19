@@ -60,6 +60,7 @@ struct SpellCast
     uint[3] areaTargets; /// each effect's targets hit (here and elsewhere): 3.3.5a's area damage cap (`areaCapFactor`)
     ubyte requestNumber; /// Wrath's client cast number, kept until the cast finishes or is interrupted.
     bool[ulong] blockedTaunts; /// one decision for both the aura and attack-me effects on each creature
+    uint soulShardsSpent; /// paid by this cast, to attach to the demon it summons
 
     /// Marks effect `i` done for this cast, and whether this call did (the first target's): a second call is false.
     bool tryMarkEffectDone(size_t i)
@@ -172,7 +173,7 @@ private void playerPets(Character p, const(SpellInfo)* spell, size_t i, int valu
     if (isWotlk && value > 1)
         p.guardians.summonGuardianEffect(spell, i, value, c.targets, triggered: true, castItemEntry: 0, summonOne: false);
     else
-        p.pets.summonEffect(spell, i);
+        p.pets.summonEffect(spell, i, c.soulShardsSpent);
 }
 
 /// A player's `SPELL_EFFECT_SUMMON_WILD`: creatures of its entry, at the destination or near the caster.

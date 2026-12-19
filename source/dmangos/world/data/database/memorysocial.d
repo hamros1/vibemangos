@@ -172,6 +172,14 @@ package mixin template MemoryPetStore()
         copy.spells = pet.spells.dup;
         petRows[pet.id] = copy;
     }
+    void saveTaxiPetDismissal(uint owner, uint money, uint playerBytes2, const(ItemChange)[] changes, const PetRecord pet)
+    {
+        if (const saved = pet.id in petRows)
+            if (saved.owner == owner && saved.slot == pet.slot)
+                return;
+        saveInventory(owner, money, playerBytes2, changes);
+        savePet(pet);
+    }
     void setPetSlot(uint owner, uint pet, uint slot)
     {
         if (auto p = pet in petRows)

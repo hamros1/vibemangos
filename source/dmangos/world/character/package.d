@@ -129,7 +129,7 @@ import dmangos.world.core.map : MapDirectory, deliverBuilt;
 import dmangos.world.core.scriptworld : ScriptWorld;
 import dmangos.world.core.worldenvironment : WorldEnvironment;
 import dmangos.world.creatures.deaths : DeadCreatures;
-import dmangos.world.data.database : InstanceChestRecord, InstanceCorpseRecord, LootAwardKey, PickpocketRecord;
+import dmangos.world.data.database : InstanceChestRecord, InstanceCorpseRecord, LootAwardKey, PetRecord, PickpocketRecord;
 import std.sumtype : match, SumType;
 
 /// A flush that saves the inventory and money on their own (`saveInventory`): only if something changed.
@@ -149,7 +149,7 @@ struct AlreadySaved
  * crash cannot keep the one without the other.
  */
 alias InventorySave = SumType!(PlainSave, AlreadySaved, InstanceChestRecord, InstanceCorpseRecord, PickpocketRecord,
-    LootAwardKey);
+    LootAwardKey, PetRecord);
 import dmangos.world.events.gameevents : EventCalendar;
 import dmangos.world.events.scourge : InvasionFollower;
 import dmangos.world.events.worldpvp : WorldPvpFollower;
@@ -1511,7 +1511,8 @@ private:
             (InstanceChestRecord chest) => db.saveChestAward(state.lowGuid, money, bytes2, changes, chest),
             (InstanceCorpseRecord corpse) => db.saveCorpseAward(state.lowGuid, money, bytes2, changes, corpse),
             (PickpocketRecord pocket) => db.savePickpocketAward(state.lowGuid, money, bytes2, changes, pocket),
-            (LootAwardKey award) => db.saveLootAward(award, 0, env.unixTime, money, bytes2, changes));
+            (LootAwardKey award) => db.saveLootAward(award, 0, env.unixTime, money, bytes2, changes),
+            (PetRecord pet) => db.saveTaxiPetDismissal(state.lowGuid, money, bytes2, changes, pet));
         bags.mailItemsAway();
     }
 

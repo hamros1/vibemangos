@@ -108,12 +108,15 @@ struct Rules
     bool elementalInvasionStages;
     /// Eligible creatures shorten successive taunts and become temporarily immune.
     bool npcTauntDiminishes;
+    /// Flight masters dismiss pets, with a Soul Shard returned for a paid warlock summon.
+    bool taxiDismissesPets;
 }
 
 /// Each version's rules, in `ClientVersion`'s order.
 immutable Rules[3] rulesOf = [
     ClientVersion.classic: Rules(
         maxLevel: 60,
+        taxiDismissesPets: true,
         elementalInvasionStages: true,
         playableRaces: 0xFF,
         playableClasses: classBits(1, 2, 3, 4, 5, 7, 8, 9, 11),

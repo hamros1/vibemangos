@@ -754,6 +754,18 @@ abstract class MySqlWorldDatabaseBase : WorldDatabase, WriteLedger
         });
     }
 
+    void saveTaxiPetDismissal(uint owner, uint money, uint playerBytes2, const(ItemChange)[] changes, const PetRecord pet)
+    {
+        static struct PetSlotRow { uint slot; }
+        characterDb.transaction({
+            const prior = characterDb.select!(PetSlotRow, "FROM character_pet WHERE owner = ? AND id = ? FOR UPDATE")(owner, pet.id);
+            if (prior.length && prior[0].slot == pet.slot)
+                return; // the dismissal and its refund were already committed together
+            statements.saveInventory(owner, money, playerBytes2, changes);
+            statements.savePet(pet);
+        });
+    }
+
     private bool itemSettlementsReady, auctionSettlementReady, mailSettlementReady;
 
     private void requireInnoDb(string tables)()

@@ -243,7 +243,7 @@ final class Taxi
         trading.cancelTrade(Yes.tellMe);
         me.state.pay(Copper(flight.cost));
         sendTaxiReply(TaxiReply.ok);
-        takeOff(flight, display);
+        takeOff(flight, display, flightMaster: true);
         info!"%s: '%s' flies from node %s to %s (%s copper, %s ms)"(me.remoteAddress, me.state.name, flight.from,
             flight.to, flight.cost, taxiSpline.duration);
     }
@@ -308,13 +308,9 @@ final class Taxi
     }
 
     /// Mounted on `display`, flagged, along `flight` from where the player is.
-    private void takeOff(ref TaxiFlight flight, uint display)
+    private void takeOff(ref TaxiFlight flight, uint display, bool flightMaster = false)
     {
-        import dmangos.world.creatures.pet : PetSlot;
-
-        // The pet stays behind until the landing (`Player::Mount` without an aura: `UnsummonPetTemporaryIfAny`).
-        if (pets.ownPet !is null)
-            pets.unsummon(PetSlot.current);
+        pets.onTaxiTakeoff(flightMaster);
         const at = me.state.position;
         me.state.values.set!UNIT_FIELD_MOUNTDISPLAYID(display);
         me.state.values.addFlags!UNIT_FIELD_FLAGS(UnitFlags.taxiFlight);

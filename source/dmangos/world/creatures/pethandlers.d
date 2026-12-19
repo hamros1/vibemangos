@@ -18,6 +18,7 @@ import std.typecons : Flag, No, Yes;
 
 import dmangos.world.core.money : Copper;
 import dmangos.clientversion : isTbc, isWotlk;
+import dmangos.rules : rules;
 import dmangos.world.objects.movement : Position;
 import dmangos.world.spells.casting : TargetFlags;
 import dmangos.protocol.combat : aiReaction;
@@ -41,6 +42,7 @@ enum uint spellTameBeast = 1515, spellTameBeastDone = 13481;
 
 /// Summon Imp: the imp casts from afar and does not melee.
 enum uint spellSummonImp = 688;
+enum uint soulShard = 6265;
 
 enum uint spellEyesOfTheBeast = 1002;
 
@@ -213,6 +215,16 @@ final class Pets
     private uint stableSlots_;      // the stable slots bought
     private bool stableSlotsRead;
 
+    private struct TaxiShardCredit
+    {
+        uint pet;
+        uint count;
+    }
+
+    // A summon paid for in this session. A pet restored at login has no credit.
+    private TaxiShardCredit taxiShardCredit;
+    private enum ulong taxiCreditMarker = ulong.max;
+
     private struct PetPossessionHandoff
     {
         ulong guid;
@@ -220,6 +232,7 @@ final class Pets
         MovementInfo movement;
         int remaining, maxDuration;
         int[3] amount;
+        TaxiShardCredit taxiCredit;
     }
 
     // -----------------------------------------------------------------------
@@ -491,7 +504,7 @@ final class Pets
      * stable slot taken by another pet has that one set aside; a hunter has only one pet out or set
      * aside, so any other there goes.
      */
-    private void write(uint slot, bool reconcileSlots = true)
+    private void write(uint slot, bool reconcileSlots = true, bool taxiDeparture = false)
     {
         auto state = petState();
         if (state is null || (pet_ is charmed_ && state.type == PetType.guardian) || timedLeftMs > 0)
@@ -516,7 +529,14 @@ final class Pets
                     && (other.slot == PetSlot.current || other.slot > PetSlot.lastStable))
                     env.worldDatabase.deletePet(me.state.lowGuid, other.id);
             }
-        env.worldDatabase.savePet(r);
+        if (taxiDeparture)
+        {
+            import dmangos.world.character : InventorySave;
+
+            me.flushInventory(InventorySave(r));
+        }
+        else
+            env.worldDatabase.savePet(r);
         saveAurasAndCooldowns(r.id);
     }
 
@@ -592,6 +612,8 @@ final class Pets
         if (pet_ is charmed_) // a charmed creature is let go, not sent away
             return endCharm();
         auto state = petState();
+        if (deleted || slot != PetSlot.current || !pet_.alive)
+            taxiShardCredit = TaxiShardCredit.init;
         if (deleted)
             env.worldDatabase.deletePet(me.state.lowGuid, state.number);
         else if (save)
@@ -609,6 +631,34 @@ final class Pets
             me.flushPlayerChanges();
             me.deliver(noPetSpellsPacket());
         }
+    }
+
+    /// Flight masters in Classic leave controlled beasts and demons inactive until summoned again.
+    package(dmangos.world) void onTaxiTakeoff(bool flightMaster)
+    {
+        if (pet_ is null)
+            return;
+        const state = petState();
+        const demon = state !is null && state.type == PetType.summon && me.state.classId == classWarlock;
+        if (!rules.taxiDismissesPets || !flightMaster || pet_ is charmed_ || timedLeftMs
+            || state is null || (!demon && state.type != PetType.hunter))
+            return unsummon(PetSlot.current);
+
+        import dmangos.world.character.inventory : Item, ItemPosCount;
+        import dmangos.world.core.defines : nullBag, nullSlot;
+
+        Item refund;
+        const credit = taxiShardCredit;
+        if (demon && pet_.alive && credit.pet == state.number && credit.count)
+        {
+            ItemPosCount[] dest;
+            if (!me.inventory.canStoreNew(nullBag, nullSlot, dest, soulShard, credit.count))
+                refund = me.inventory.storeNew(dest, soulShard);
+        }
+        write(PetSlot.notInSlot, taxiDeparture: true);
+        unsummon(PetSlot.notInSlot, save: false);
+        if (refund !is null)
+            bags.sendNewItem(refund, credit.count, Yes.received, No.created);
     }
 
     /// The pet's bar and spellbook, sent to the owner.
@@ -1063,7 +1113,7 @@ final class Pets
      * out back to rest and brings the one of the spell's entry, as it was saved (at full health) or
      * new (with a generated name, its spells from `petcreateinfo_spell`).
      */
-    package(dmangos.world) void summonEffect(const(SpellInfo)* spell, size_t i)
+    package(dmangos.world) void summonEffect(const(SpellInfo)* spell, size_t i, uint soulShardsSpent = 0)
     {
         const entry = cast(uint) spell.miscValue[i];
         if (me.state.classId == classHunter || entry == 0)
@@ -1091,7 +1141,10 @@ final class Pets
             foreach (r; savedPets())
                 if (r.entry == entry && (r.slot == PetSlot.current || r.slot > PetSlot.lastStable))
                     if (load(r, true))
+                    {
+                        noteDemonSummon(soulShardsSpent);
                         return;
+                    }
         const t = entry in env.worldData.creatureTemplates;
         if (t is null)
             return;
@@ -1105,8 +1158,18 @@ final class Pets
         state.name = env.worldData.pets.generateName(entry, t.name);
         state.bar = ActionBar.initial();
         learnCreateSpells(state, entry);
-        if (bring(state, entry, 0, me.state.level, 0, ReactState.defensive, 0, 0) !is null && timedMs > 0)
-            timedLeftMs = timedMs;
+        if (bring(state, entry, 0, me.state.level, 0, ReactState.defensive, 0, 0) !is null)
+        {
+            noteDemonSummon(soulShardsSpent);
+            if (timedMs > 0)
+                timedLeftMs = timedMs;
+        }
+    }
+
+    private void noteDemonSummon(uint soulShardsSpent)
+    {
+        if (rules.taxiDismissesPets && me.state.classId == classWarlock)
+            taxiShardCredit = soulShardsSpent ? TaxiShardCredit(petState().number, soulShardsSpent) : TaxiShardCredit.init;
     }
 
     /// Each tick: a timed pet's time runs; at its end it goes, unsaved. Raise Ally's ghoul gone (its time up, its Death
@@ -1728,7 +1791,7 @@ final class Pets
                         aura.duration, aura.maxDuration, aura.amount);
                 }
         onLeave(true);
-        return PetPossessionHandoff.init;
+        return PetPossessionHandoff(taxiCredit: taxiShardCredit);
     }
 
     package(dmangos.world) void detachPossessedForHandoff()
@@ -1739,6 +1802,13 @@ final class Pets
 
     package(dmangos.world) static void writePossession(ref ByteWriter state, const ref PetPossessionHandoff pet)
     {
+        if (pet.taxiCredit.pet)
+        {
+            state.put(taxiCreditMarker);
+            state.put(pet.taxiCredit.pet);
+            state.put(pet.taxiCredit.count);
+            return;
+        }
         state.put(pet.guid);
         if (!pet.guid)
             return;
@@ -1755,6 +1825,8 @@ final class Pets
     {
         PetPossessionHandoff pet;
         pet.guid = state.read!ulong;
+        if (pet.guid == taxiCreditMarker)
+            return PetPossessionHandoff(taxiCredit: TaxiShardCredit(state.read!uint, state.read!uint));
         if (pet.guid)
         {
             pet.map = state.read!uint;
@@ -2076,12 +2148,21 @@ final class Pets
         effects.restorePlayerTraps(state, elapsed > 0 ? elapsed : 0);
     }
 
-    /// At login, after a teleport or move, and on coming back to life: the pet saved out with the player comes back (not to the dead).
+    /// A true login restores the pet without its prior session's refund eligibility.
+    package(dmangos.world) void onLogin()
+    {
+        taxiShardCredit = TaxiShardCredit.init;
+        onArrival();
+    }
+
+    /// On entering a map or coming back to life, restore the active pet when the owner can use it.
     package(dmangos.world) void onArrival(const PetPossessionHandoff handoff = PetPossessionHandoff.init)
     {
         import dmangos.world.character.player : DeathState;
 
-        // Not in flight: it comes back at the landing (`Player::IsPetNeedBeTemporaryUnsummoned`).
+        if (handoff.taxiCredit.pet)
+            taxiShardCredit = handoff.taxiCredit;
+        // Not in flight: temporarily unsummoned pets come back at landing.
         if (pet_ !is null || me.state is null || me.state.deathState != DeathState.alive || taxi.flying)
             return;
         foreach (r; savedPets())

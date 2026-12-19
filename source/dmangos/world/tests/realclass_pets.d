@@ -13,11 +13,15 @@ import dmangos.world.spells.casting : SpellCastResult;
 version (unittest):
 
 import core.time : Duration, msecs, seconds;
+import std.algorithm.iteration : filter, map;
 import std.algorithm.searching : canFind;
+import std.array : array;
 import std.format : format;
 import std.math : isClose, round;
 import dmangos.bytes : ByteReader;
 import dmangos.world.spells.auras : Aura, AuraType, makeAura;
+import dmangos.world.character : Character;
+import dmangos.world.character.player : CharacterData;
 import dmangos.world.creatures.creature : Creature, TempSpawnType;
 import dmangos.world.objects.movement : MoveType;
 import dmangos.protocol.opcodes : Opcode;
@@ -26,7 +30,6 @@ import dmangos.world.spells.casting : SpellTargets, TargetFlags;
 import dmangos.world.spells : SpellInfo;
 import dmangos.world.tests.testclient;
 import dmangos.world.tests.testdata : raceOrc;
-private enum ubyte raceDwarf = 3; // (an Alliance hunter: Stormwind's guards leave its pet alone)
 import dmangos.protocol.updatefields;
 
 // ---------------------------------------------------------------------------
@@ -34,8 +37,155 @@ import dmangos.protocol.updatefields;
 // ---------------------------------------------------------------------------
 
 private enum ubyte classWarlock = 9, classHunter = 3;
+private enum ubyte raceDwarf = 3;
 private enum uint summonImp = 688, summonVoidwalker = 697, summonSuccubus = 712, summonFelhunter = 691;
 private enum uint stonetuskBoar = 113;
+
+private enum Position stormwindMaster = Position(-8835.76f, 490.08f, 109.70f);
+
+private void flyFromStormwind(ref TestClient client, Character who)
+{
+    import dmangos.world.character.taxi : learnNode;
+    import dmangos.world.objects : HighGuid, makeGuid;
+
+    learnNode(who.state.data.taxiMask, 2);
+    learnNode(who.state.data.taxiMask, 4);
+    ByteWriter request;
+    request.put(makeGuid(HighGuid.unit, 352, 79658)); // Dungar Longdrink, Stormwind
+    request.put(2u);
+    request.put(4u); // Sentinel Hill
+    client.write(Opcode.CMSG_ACTIVATETAXI, request.data);
+    assert(who.taxi.flying, "the native Stormwind taxi should depart");
+}
+
+private void leaveMap(ref TestClient client, Character who, uint map, Position at)
+{
+    assert(who.travel.teleportTo(map, at, null, 0, Yes.checked));
+    client.write(Opcode.MSG_MOVE_WORLDPORT_ACK, null);
+    client.read();
+    assert(who.state.mapId == map);
+}
+
+private uint paidVoidwalker(ref RealWorld w, Character who)
+{
+    import dmangos.world.creatures.pethandlers : soulShard;
+
+    who.gmSession.castTimeCheat = true;
+    who.state.values.setPower(0, who.state.values.maxPower(0));
+    if (!who.state.knowsSpell(summonVoidwalker))
+        who.state.spells ~= summonVoidwalker;
+    assert(who.gmActions.giveItem(soulShard, 1, Yes.received, No.created));
+    const result = who.spells.castSpell(spellOf(w, summonVoidwalker), SpellTargets(TargetFlags.self, 0), No.triggered, 0);
+    assert(result == SpellCastResult.ok, format!"Summon Voidwalker failed with %s"(result));
+    assert(who.pets.ownPet !is null && who.inventory.count(soulShard) == 0);
+    return who.pets.ownPet.petData.number;
+}
+
+/// A shard is refunded on a paid taxi once, even after ordinary transfers and a worker handoff.
+unittest
+{
+    import dmangos.rules : rules;
+    import dmangos.world.creatures.pet : PetSlot;
+    import dmangos.world.creatures.pethandlers : soulShard;
+
+    if (!rules.taxiDismissesPets || !haveRealData())
+        return;
+    auto w = RealWorld.make();
+    auto clock = &w.now;
+    w.context.clock = () => *clock;
+    auto client = loggedIn(w.context, w.db, 23, "Taxisummoner", stormwindMaster,
+        characterLevel: 60, setup: (ref row) { row.classId = classWarlock; row.money = 1000; });
+    auto who = client.session.character;
+    const petId = paidVoidwalker(w, who);
+
+    leaveMap(client, who, 1, Position(1622, -4378, 31));
+    leaveMap(client, who, 0, stormwindMaster);
+    auto old = w.context;
+    w.context = new WorldContext(old.config, w.db, old.worldData, old.editClientData, old.accounts);
+    w.context.clock = () => *clock;
+    w.context.next.item = 10_000; // the worker's own block
+    auto relay = new TestPlayerRelay(old, w.context);
+    assert(who.migrateTo(w.context.nodeId));
+    who = relay.remote.character;
+    assert(who.pets.ownPet !is null && who.pets.ownPet.petData.number == petId);
+    client.read();
+
+    const before = who.state.money;
+    flyFromStormwind(client, who);
+    assert(who.pets.ownPet is null && who.inventory.count(soulShard) == 1 && who.state.money < before);
+    const balance = who.state.money.amount;
+    assert(w.db.moneySaves[23][0] == balance);
+    assert(w.db.loadPets(23)[0].slot == PetSlot.notInSlot);
+    assert(opcodesOf(client.read()).canFind(Opcode.SMSG_ITEM_PUSH_RESULT));
+    auto inventory = w.db.itemOwners.byKeyValue.filter!(row => row.value == 23)
+        .map!(row => w.db.itemRows[row.key]).array;
+    assert(inventory.length == 1 && inventory[0].entry == soulShard);
+    who.taxi.update(5_000);
+    client.write(Opcode.CMSG_LOGOUT_REQUEST, null);
+    const saved = w.db.progressSaves[$ - 1];
+    assert(saved.taxiPath.length);
+    auto resumed = loggedIn(w.context, w.db, 23, "Taxisummoner", saved.position, map: saved.map,
+        characterLevel: 60, setup: (ref row) {
+            row.classId = classWarlock;
+            row.money = balance;
+            row.taxiPath = saved.taxiPath;
+            row.items = inventory;
+        });
+    who = resumed.session.character;
+    assert(who.taxi.flying && who.pets.ownPet is null && who.inventory.count(soulShard) == 1);
+    who.taxi.update(120_000);
+    assert(!who.taxi.flying && who.pets.ownPet is null && who.inventory.count(soulShard) == 1);
+}
+
+/// A login-restored demon, an Imp and a hunter's pet leave the flight master without a refund.
+unittest
+{
+    import dmangos.rules : rules;
+    import dmangos.world.creatures.pet : PetSlot;
+    import dmangos.world.creatures.pethandlers : soulShard;
+
+    if (!rules.taxiDismissesPets || !haveRealData())
+        return;
+    auto w = RealWorld.make();
+    auto clock = &w.now;
+    w.context.clock = () => *clock;
+    auto warlock(ref CharacterData row) { row.classId = classWarlock; row.money = 500; }
+    auto client = loggedIn(w.context, w.db, 24, "Flightlock", stormwindMaster, characterLevel: 60, setup: &warlock);
+    auto who = client.session.character;
+    const petId = paidVoidwalker(w, who);
+    client.write(Opcode.CMSG_LOGOUT_REQUEST, null);
+    client = loggedIn(w.context, w.db, 24, "Flightlock", stormwindMaster, characterLevel: 60, setup: &warlock);
+    who = client.session.character;
+    assert(who.pets.ownPet !is null && who.pets.ownPet.petData.number == petId);
+    flyFromStormwind(client, who);
+    who.taxi.update(120_000);
+    assert(!who.taxi.flying && who.pets.ownPet is null && who.inventory.count(soulShard) == 0);
+    assert(w.db.loadPets(24)[0].slot == PetSlot.notInSlot);
+
+    auto freeDemon = loggedIn(w.context, w.db, 27, "Taxihelper", stormwindMaster, characterLevel: 60, setup: &warlock);
+    who = freeDemon.session.character;
+    warlockWith(w, freeDemon, summonVoidwalker);
+    flyFromStormwind(freeDemon, who);
+    who.taxi.update(120_000);
+    assert(!who.taxi.flying && who.pets.ownPet is null && who.inventory.count(soulShard) == 0);
+
+    auto imp = loggedIn(w.context, w.db, 25, "Flightimp", stormwindMaster, characterLevel: 60, setup: &warlock);
+    who = imp.session.character;
+    warlockWith(w, imp, summonImp);
+    flyFromStormwind(imp, who);
+    who.taxi.update(120_000);
+    assert(!who.taxi.flying && who.pets.ownPet is null && who.inventory.count(soulShard) == 0);
+
+    auto hunter = loggedIn(w.context, w.db, 26, "Flightbeast", stormwindMaster, race: raceDwarf,
+        characterLevel: 60, setup: (ref row) { row.classId = classHunter; row.money = 500; });
+    who = hunter.session.character;
+    const beastId = tamed(w, hunter).petData.number;
+    flyFromStormwind(hunter, who);
+    who.taxi.update(120_000);
+    assert(!who.taxi.flying && who.pets.ownPet is null && who.inventory.count(soulShard) == 0);
+    who.spells.castTriggeredAt(883, who.state.guid); // Call Pet
+    assert(who.pets.ownPet !is null && who.pets.ownPet.petData.number == beastId);
+}
 
 /// The real spell `id`.
 private const(SpellInfo)* spellOf(ref RealWorld w, uint id)

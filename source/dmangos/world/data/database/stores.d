@@ -674,6 +674,10 @@ interface PetStore
     /// A pet's row and spells, written whole.
     @Queued void savePet(const ref PetRecord pet);
 
+    /// A taxi dismisses its rider's pet and settles the inventory, including any reagent returned, together.
+    @Queued @OwnedBy("owner") void saveTaxiPetDismissal(uint owner, uint money, uint playerBytes2,
+        const(ItemChange)[] changes, const PetRecord pet);
+
     /// A pet moved to another slot.
     @Queued void setPetSlot(uint owner, uint pet, uint slot);
 
