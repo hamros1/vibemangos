@@ -24,7 +24,7 @@ mixin template CreatureCastChannel()
         writer.put(namedChannelSequence);
         writer.put(channelTimer);
         writer.put(missilePulsesRemaining);
-        writer.put(namedChannelPeer ? namedChannelPeer : lore.node);
+        writer.put(cast(ushort)(namedChannelPeer ? namedChannelPeer : lore.node));
     }
 
     private int visualRenewalMs;

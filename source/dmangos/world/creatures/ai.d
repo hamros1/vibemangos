@@ -1443,6 +1443,12 @@ private:
     private bool spellListPaused;
     private int[] spellListTimers; /// each spell's time until it is ready; empty out of a fight
     private uint spellListChosen;  /// its script's list instead of its template's (raid scripts); 0: its template's
+    private enum uint spellListDisabled = uint.max;
+
+    package(dmangos.world) @property uint activeSpellList() const
+    {
+        return spellListChosen == spellListDisabled ? 0 : spellListChosen ? spellListChosen : me.template_.spellList;
+    }
 
     /**
      * `unit`'s value of a unit condition's variable (`UnitCondition`), tested against `tested`; false: one not known
@@ -1542,7 +1548,7 @@ private:
         auto map = me.map;
         import std.random : uniform;
 
-        const listId = spellListChosen ? spellListChosen : me.template_.spellList;
+        const listId = activeSpellList;
         if (lore is null || listId == 0 || castingNow || !victim || me.petOwner)
             return;
         const list = lore.spellList(listId);

@@ -60,6 +60,9 @@ private final class Rows : Scripted
     void scriptUnitFlags(ulong, uint flags, bool set) { f.note(0, format!"flags %s %s"(flags, set)); }
     void scriptMelee(bool on) { f.note(0, format!"melee %s"(on)); }
     void scriptRemoveAura(ulong, uint spell) { f.note(0, format!"unaura %s"(spell)); }
+    void scriptInterruptChannel() { f.note(0, "interrupt channel"); }
+    bool scriptSetSpellList(uint id) { f.note(0, format!"spell list %s"(id)); return true; }
+    bool scriptSetImmunitySet(uint id) { f.note(0, format!"immunity set %s"(id)); return true; }
     void scriptDespawn(uint delay) { f.note(0, "despawn"); }
     void scriptDeathPrevention(bool on) { f.note(0, format!"death prevention %s"(on)); }
     void scriptReactState(uint state) { f.note(0, format!"react %s"(state)); }

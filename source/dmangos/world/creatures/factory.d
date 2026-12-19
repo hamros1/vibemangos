@@ -90,7 +90,7 @@ final class CreatureFactory
         const vehicleId = data.npcs is null ? 0 : data.npcs.vehicles.vehicleOf.get(template_.entry,
             data.npcs.vehicles.vehicleOf.get(spawn.entry, 0));
         auto creature = new Creature(*spawn, template_, display, level, parts, client, petNumber, vehicleId);
-        if (const set = spawn.entry in data.creatureImmunities)
+        if (const set = data.creatureImmunityOf(spawn.entry))
             creature.immunitySet = *set;
         if (spawnData !is null)
             applySpawnData(creature, *spawnData);

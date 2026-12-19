@@ -481,6 +481,8 @@ struct SonicBoomDamage
 immutable SpellRule[] spellRules = [
     SpellRule(33_711, areaOneAtRandom: true), SpellRule(38_794, areaOneAtRandom: true),
     SpellRule(33_684, npcCharmControlsPlayer: true), SpellRule(33_686, harmsFriendsAround: true),
+    // Both Ritualist Arcane Missiles channels put their periodic aura on the victim in build 8606.
+    SpellRule(33_832, channelPulseEffect: 0), SpellRule(38_263, channelPulseEffect: 0),
 ];
 
 @spell("spell_murmurs_touch") @spellIds(33_711, 38_794)

@@ -78,6 +78,7 @@ mixin template CreatureCasting()
     import std.math : PI, sqrt;
     import std.random : uniform, uniform01;
     import dmangos.bytes : ByteWriter;
+    import dmangos.serialization : LengthPrefix, deserialize, serialized;
     import dmangos.world.spells.auras : makeAura;
     import dmangos.world.spells.difficulty : forDifficulty;
     import dmangos.world.combat : AttackType, calculateMeleeDamage, hasInArc, MeleeDamage, MeleeHitOutcome;
@@ -155,15 +156,29 @@ mixin template CreatureCasting()
             script.changePhase(value, relative);
     }
 
+    private struct EventAiSelections
+    {
+        uint spellList, immunitySet;
+        bool defaultRanged, ranged;
+        float chaseDistance;
+        @LengthPrefix!uint int[] spellTimers;
+    }
+
     package void saveEventAi(ref ByteWriter writer) const
     {
         const state = script is null ? null : script.saveState();
-        writer.put(cast(uint) state.length);
+        const selections = state.length && (spellListChosen || eventAiImmunitySet)
+            ? serialized(EventAiSelections(spellListChosen, eventAiImmunitySet, rangedModeSet, rangedMode_, chaseDistance_,
+                spellListTimers.dup)) : null;
+        writer.put(cast(uint)(state.length + selections.length));
         writer.putBytes(state);
+        writer.putBytes(selections);
     }
 
     package void loadEventAi(ref imported!"dmangos.bytes".ByteReader reader)
     {
+        import dmangos.bytes : ByteReader;
+
         const state = reader.readBytes(reader.read!uint);
         if (!state.length)
             return;
@@ -179,7 +194,48 @@ mixin template CreatureCasting()
             }
         }
         if (script !is null)
-            script.restoreState(state);
+        {
+            auto saved = ByteReader(state);
+            script.restoreState(saved);
+            if (!saved.empty)
+            {
+                auto selections = deserialize!EventAiSelections(saved);
+                spellListChosen = selections.spellList;
+                scriptSetImmunitySet(selections.immunitySet);
+                rangedModeSet = selections.defaultRanged;
+                rangedMode_ = selections.ranged;
+                chaseDistance_ = selections.chaseDistance;
+                spellListTimers = selections.spellTimers;
+            }
+        }
+    }
+
+    private uint eventAiImmunitySet;
+
+    void scriptInterruptChannel()
+    {
+        finishCreatureChannel(Yes.cancelled);
+    }
+
+    bool scriptSetSpellList(uint id)
+    {
+        if (id && (lore is null || !lore.spellList(id).length))
+            return false;
+        spellListChosen = id ? id : spellListDisabled;
+        spellListTimers = null;
+        return true;
+    }
+
+    bool scriptSetImmunitySet(uint id)
+    {
+        if (lore is null)
+            return false;
+        const set = lore.worldData.creatureImmunityOf(me.spawn.entry, id);
+        if (set is null)
+            return false;
+        me.immunitySet = *set;
+        eventAiImmunitySet = id;
+        return true;
     }
 
     package void saveGroundHandoff(ref ByteWriter writer) const

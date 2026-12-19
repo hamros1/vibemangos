@@ -296,9 +296,44 @@ private void hexLordAndZuljin(WorldData data, ClientData client)
     assert(run.state(23863) == EncounterState.done, "Zul'jin's fight won");
 }
 
+private void warbringerImmunities(WorldData d, ClientData c)
+{
+    import dmangos.bytes : ByteReader, ByteWriter;
+    import dmangos.world.core.defines : UnitFlags;
+    import dmangos.world.objects : HighGuid, makeGuid;
+
+    auto p = new Party(d, c, zulAman, Position(-84, 1379, 41));
+    auto warbringer = p.map.creatureAt(makeGuid(HighGuid.unit, 23_580, 5_680_046));
+    assert(warbringer !is null && !warbringer.ai.scripted);
+    enum uint fear = 5, root = 7, stun = 12;
+    p.keepAtFullHealth = true;
+    p.tick();
+    // Let this pack fight without running Nalorakk's other waves in this fixture.
+    warbringer.ai.scriptUnitFlags(warbringer.guid, UnitFlags.immuneToPlayer | UnitFlags.immuneToNpc, set: false);
+    assert(warbringer.values.mountDisplayId);
+    assert(warbringer.fighter.immune.toMechanic(fear) && warbringer.fighter.immune.toMechanic(stun));
+    const max = warbringer.values.maxHealth;
+    p.hit(warbringer, warbringer.values.health - max * 26 / 100);
+    p.tick();
+    assert(warbringer.ai.inCombat && warbringer.values.health == max * 26 / 100);
+    assert(warbringer.fighter.immune.toMechanic(fear) && warbringer.fighter.immune.toMechanic(stun));
+    p.hit(warbringer, warbringer.values.health - max * 24 / 100);
+    p.waitUntil(() => !warbringer.fighter.immune.toMechanic(fear), 2, "a dismounted Warbringer can be feared");
+    assert(!warbringer.values.mountDisplayId && !warbringer.fighter.immune.toMechanic(stun)
+        && warbringer.fighter.immune.toMechanic(root));
+
+    ByteWriter handoff;
+    warbringer.saveState(handoff, 1000);
+    auto restored = p.world.creatureFactory.make(&warbringer.spawn);
+    auto reader = ByteReader(handoff.data);
+    restored.loadState(reader, 1000, &p.world.spellInfo, d.waypoints);
+    assert(reader.empty && !restored.fighter.immune.toMechanic(fear) && restored.fighter.immune.toMechanic(root));
+}
+
 /// Zul'Aman's checks.
 void checkZulAman(WorldData data, ClientData client)
 {
+    warbringerImmunities(data, client);
     gateAndTanzar(data, client);
     akilzon(data, client);
     janalai(data, client);

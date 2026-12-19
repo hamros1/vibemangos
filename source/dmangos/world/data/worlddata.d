@@ -664,8 +664,14 @@ final class WorldData
     /// `item_required_target`, by item: the creatures (alive: type 1; dead: 2) it may be used on, if any are named
     /// (CMaNGOS's `IsTargetValidForItemUse`: the Muisek vessels, the Exiles' charms).
     uint[2][][uint] itemRequiredTargets;
-    /// `creature_immunities` set 0, by entry: what a creature is immune to as it is made (`Creature.immunitySet`).
-    Immunities[uint] creatureImmunities;
+    /// `creature_immunities` by entry, then set. Set 0 is applied at spawn.
+    Immunities[uint][uint] creatureImmunities;
+
+    const(Immunities)* creatureImmunityOf(uint entry, uint set = 0) const
+    {
+        const sets = entry in creatureImmunities;
+        return sets is null ? null : set in *sets;
+    }
     uint[3][uint] creatureEquipment;                /// `creature_equip_template`: item entries, by id
     CreatureClassStats[uint] creatureClassStats;    /// by `classStatsKey`
     NpcData npcs;                                   /// gossip, texts, trainers, vendors
@@ -963,8 +969,14 @@ final class WorldData
             data.spawnDataOf[row.get!uint(0)] = row.get!uint(1);
         foreach (row; world.query!"SELECT item_def_id, type, target_creature_def_id FROM item_required_target"())
             { uint[2] pair = [row.get!uint(1), row.get!uint(2)]; data.itemRequiredTargets[row.get!uint(0)] ~= pair; }
-        foreach (row; world.query!"SELECT creature_def_id, type, value FROM creature_immunity WHERE set_id = 0"())
-            data.creatureImmunities.require(row.get!uint(0)).add(row.get!uint(1), row.get!uint(2));
+        static struct ImmunityRow
+        {
+            @Column("creature_def_id") uint entry;
+            @Column("set_id") uint set;
+            uint type, value;
+        }
+        foreach (row; world.select!(ImmunityRow, "FROM creature_immunity")())
+            data.creatureImmunities.require(row.entry).require(row.set).add(row.type, row.value);
         foreach (row; world.query!"SELECT id, text, next_page_id FROM page_text"())
             data.pageTexts[row.get!uint(0)] = PageText(row.get!string(1), row.get!uint(2));
         data.loadWaypoints(world);

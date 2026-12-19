@@ -168,7 +168,53 @@ private void murmur(WorldData d, ClientData c, bool heroic)
     p.waitUntil(() => p.sawCast(33686), 16, "Murmur's Touch produces a Shockwave when it expires");
 }
 
+private void cabalRitualistLists(WorldData d, ClientData c, bool heroic)
+{
+    import std.format : format;
+    import dmangos.bytes : ByteReader, ByteWriter;
+    import dmangos.world.creatures.creature : TempSpawnType;
+    import dmangos.world.creatures.eventai : ActionType;
+
+    const uint[4] spells = heroic ? [12_675u, 38_263, 9_574, 12_540] : [15_497u, 33_832, 9_574, 12_540];
+    foreach (phase, spell; spells)
+    {
+        auto p = new Party(d, c, 555, Position(-157, -103, 8), heroic);
+        p.keepAtFullHealth = true;
+        auto ritualist = p.world.summonCreature(p.map, 18_794, Position(-154, -103, 8, 3.14f), TempSpawnType.manual, 0, 0);
+        assert(ritualist !is null && !ritualist.ai.scripted);
+        auto rows = d.eventAi.eventsOf(ritualist.spawn.entry, ritualist.spawn.guid, heroic).dup;
+        assert(rows[0].actions[0].type == ActionType.randomPhaseRange);
+        // Fix the spawn roll so each test runs one of the imported timer rows.
+        rows[0].actions[0].params[0 .. 2] = cast(int) phase + 1;
+        ritualist.ai.setScript(rows, d.eventAi);
+        p.waitUntil(() => ritualist.ai.activeSpellList != 0, 3, "the ritualist selects its list before the pull");
+        const expected = (heroic ? 2_064_501 : 1_879_401) + phase;
+        assert(ritualist.ai.activeSpellList == expected, format!"expected list %s, selected %s"(
+            expected, ritualist.ai.activeSpellList));
+        p.hit(ritualist, 1);
+        p.waitUntil(() => p.sawCast(spell), 25, format!"Cabal Ritualist phase %s (heroic %s) casts %s"(phase + 1, heroic, spell));
+        if (phase == 1)
+        {
+            const missile = heroic ? 38_264u : 33_833u;
+            p.waitUntil(() => p.log.damageTargets.get(missile, null).length > 0, 7, "the ritualist's Arcane Missiles deals damage");
+        }
+
+        ByteWriter handoff;
+        assert(ritualist.ai.activeSpellList == expected, "the list remains selected during combat");
+        ritualist.saveState(handoff, 1000);
+        auto restored = p.world.creatureFactory.make(&ritualist.spawn, 0, heroic ? 1 : 0);
+        auto reader = ByteReader(handoff.data);
+        restored.loadState(reader, 1000, &p.world.spellInfo, d.waypoints);
+        assert(reader.empty, format!"list %s handoff left %s unread bytes"(expected, reader.remaining));
+        assert(restored.ai.activeSpellList == expected, format!"restored list %s instead of %s"(
+            restored.ai.activeSpellList, expected));
+        assert(restored.ai.rangedMode == ritualist.ai.rangedMode);
+    }
+}
+
 void checkShadowLabyrinth(WorldData d, ClientData c)
 {
+    cabalRitualistLists(d, c, heroic: false);
+    cabalRitualistLists(d, c, heroic: true);
     checkBosses(d, c, &hellmaw, &blackheart, &vorpil, &murmur);
 }

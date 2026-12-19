@@ -28,14 +28,13 @@
  *
  * And becoming another entry (updating the template).
  *
- * Every event, action and target type the database uses is done. Not yet: following, immunities, the cast
- * flags for casting targets and for switching caster and target. Spell lists (`creature_spell_list`) are run
- * by the creature AI itself.
+ * The creature AI runs its selected combat spell list (`creature_spell_list`) alongside the event rows.
  */
 module dmangos.world.creatures.eventai;
 
 import std.random : uniform;
 
+import dmangos.bytes : ByteReader;
 import dmangos.mysql : MySqlConnection;
 import dmangos.scripting.rulebook : EventAiCastingHost;
 import dmangos.world.objects : makeGuid;
@@ -140,6 +139,9 @@ enum ActionType : ubyte
     rangedMovement = 29,
     changeMovement = 48,
     pauseWaypoints = 51,
+    interruptSpell = 52,
+    setSpellList = 60,
+    setImmunitySet = 63,
 }
 
 /// `event_flags`
@@ -351,6 +353,12 @@ interface Scripted : EventAiCastingHost
     /// Takes the aura of `spell` off a target.
     void scriptRemoveAura(ulong target, uint spell);
 
+    /// Stop the active channel, leaving other spell slots alone.
+    void scriptInterruptChannel();
+
+    bool scriptSetSpellList(uint id);
+    bool scriptSetImmunitySet(uint id);
+
     /// It despawns after `delay` milliseconds.
     void scriptDespawn(uint delay);
 
@@ -548,11 +556,8 @@ final class EventAI
         return writer.data;
     }
 
-    package void restoreState(const(ubyte)[] state)
+    package void restoreState(ref ByteReader reader)
     {
-        import dmangos.bytes : ByteReader;
-
-        auto reader = ByteReader(state);
         phase = reader.read!uint;
         updateIn = reader.read!int;
         pendingDiff = reader.read!uint;
@@ -873,13 +878,9 @@ final class EventAI
         case ActionType.autoAttack:
             me.scriptMelee(a.params[0] != 0);
             return true;
-        case ActionType.removeAurasFromSpell:
-        {
-            const target = targetOf(a.params[0], me, invoker);
-            if (target)
-                me.scriptRemoveAura(target, a.params[1]);
-            return target != 0;
-        }
+        case ActionType.castSpell, ActionType.removeAurasFromSpell, ActionType.interruptSpell,
+                ActionType.setSpellList, ActionType.setImmunitySet:
+            return spellAction(a, me, invoker, selectedChannelTarget);
         case ActionType.forceDespawn:
             me.scriptDespawn(a.params[0] > 0 ? a.params[0] : 0);
             return true;
@@ -994,15 +995,6 @@ final class EventAI
                 me.scriptEmote(emotes[uniform(0, emotes.length)]);
             return emotes.length > 0;
         }
-        case ActionType.castSpell:
-        {
-            auto target = targetOf(a.params[1], me, invoker, a.params[0], a.params[2]);
-            if (target == 0 && a.params[1] != EventTarget.none)
-                return false;
-            if (a.params[1] == EventTarget.nearestAoeTarget)
-                target = 0; // only that there is one in reach: the spell finds its own
-            return me.scriptCast(a.params[0], target, cast(uint) a.params[2], selectedChannelTarget);
-        }
         case ActionType.rangedMovement:
             me.scriptRangedMovement(a.params[0], a.params[1]);
             return true;
@@ -1044,6 +1036,41 @@ final class EventAI
             me.scriptRangedMode(a.params[0] != 0, a.params[1] > 0 ? a.params[1] : 20);
             return true;
         default: // none, and those not done yet
+            return false;
+        }
+    }
+
+    private bool spellAction(const ref EventAiAction a, Scripted me, ulong invoker, bool selectedChannelTarget)
+    {
+        switch (a.type)
+        {
+        case ActionType.castSpell:
+        {
+            auto target = targetOf(a.params[1], me, invoker, a.params[0], a.params[2]);
+            if (target == 0 && a.params[1] != EventTarget.none)
+                return false;
+            if (a.params[1] == EventTarget.nearestAoeTarget)
+                target = 0; // only that there is one in reach: the spell finds its own
+            return me.scriptCast(a.params[0], target, cast(uint) a.params[2], selectedChannelTarget);
+        }
+        case ActionType.removeAurasFromSpell:
+        {
+            const target = targetOf(a.params[0], me, invoker);
+            if (target)
+                me.scriptRemoveAura(target, a.params[1]);
+            return target != 0;
+        }
+        case ActionType.interruptSpell:
+            enum channelledSpellSlot = 3; // CMaNGOS's CURRENT_CHANNELED_SPELL
+            if (a.params[0] != channelledSpellSlot)
+                return false;
+            me.scriptInterruptChannel();
+            return true;
+        case ActionType.setSpellList:
+            return a.params[0] >= 0 && me.scriptSetSpellList(cast(uint) a.params[0]);
+        case ActionType.setImmunitySet:
+            return a.params[0] >= 0 && me.scriptSetImmunitySet(cast(uint) a.params[0]);
+        default:
             return false;
         }
     }
@@ -1346,6 +1373,9 @@ unittest
         void scriptUnitFlags(ulong target, uint flags, bool set) {}
         void scriptMelee(bool on) {}
         void scriptRemoveAura(ulong target, uint spell) {}
+        void scriptInterruptChannel() {}
+        bool scriptSetSpellList(uint id) { return false; }
+        bool scriptSetImmunitySet(uint id) { return false; }
         void scriptDespawn(uint delay) {}
         void scriptDeathPrevention(bool on) {}
         void scriptReactState(uint state) {}

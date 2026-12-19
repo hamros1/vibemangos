@@ -53,5 +53,27 @@ private void reclamation(WorldData d, ClientData c)
 
 void checkSunsReach(WorldData d, ClientData c)
 {
+    dawnbladeSummoner(d, c);
     reclamation(d, c);
+}
+
+private void dawnbladeSummoner(WorldData d, ClientData c)
+{
+    import std.typecons : Yes;
+    import dmangos.world.objects : HighGuid, makeGuid;
+    import dmangos.scripting.api : ActionResult;
+    import dmangos.world.creatures.creature : TempSpawnType;
+
+    auto p = new Party(d, c, 530, Position(12_600, -6664, 5));
+    auto summoner = p.map.creatureAt(makeGuid(HighGuid.unit, 24_978, 5_300_316));
+    assert(summoner !is null && !summoner.ai.scripted && !summoner.ai.inCombat);
+    // The summon and upkeep rows here have no idle channel. Give the imported aggro row a live channel to interrupt.
+    auto focus = p.world.summonCreature(p.map, 17_257, Position(12_605, -6664, 5), TempSpawnType.manual, 0, 0);
+    enum uint shadowGrasp = 30_207;
+    assert(summoner.ai.castFor(shadowGrasp, focus.guid, Yes.triggered) == ActionResult.ok);
+    assert(summoner.values.channelSpell == shadowGrasp && focus.auras.find(shadowGrasp, summoner.guid) !is null);
+    // Aggro without damage, which can independently interrupt some channels.
+    summoner.ai.attackedBy(p.map.unit(p.players[0].character.state.guid));
+    assert(summoner.ai.inCombat && !summoner.values.channelSpell, "the Dawnblade's aggro row interrupts its channel");
+    assert(focus.auras.find(shadowGrasp, summoner.guid) is null);
 }

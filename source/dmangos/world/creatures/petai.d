@@ -471,7 +471,7 @@ mixin template PetBehaviour()
     {
         if (lore is null || me.petData !is null)
             return 0;
-        foreach (const ref entry; lore.spellList(spellListChosen ? spellListChosen : me.template_.spellList))
+        foreach (const ref entry; lore.spellList(activeSpellList))
             if (entry.spell == spell)
                 return cast(int) entry.repeatMin;
         return 0;
