@@ -5,11 +5,10 @@ loadgen/main.d 8
 world/character/achievements.d 4
 world/character/calendarstore.d 19
 world/character/groupstore.d 26
-world/character/instancestore.d 12
 world/character/inventory.d 1
 world/character/onlinemarks.d 2
 world/character/quests.d 19
-world/character/store.d 290
+world/character/store.d 265
 world/cluster/battlegrouplease.d 2
 world/creatures/dbscripts.d 19
 world/creatures/eventai.d 14

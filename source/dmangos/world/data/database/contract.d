@@ -515,6 +515,8 @@ private void guildBank(WorldDatabase db, string name)
 
 private void instanceBinds(WorldDatabase db, string name)
 {
+    import std.datetime.systime : Clock;
+
     const where = name ~ ", instance binds";
     db.saveInstance(5001, 33, 0, 0);
     db.saveInstance(5001, 33, 500, 0); // made again: replaced
@@ -525,9 +527,17 @@ private void instanceBinds(WorldDatabase db, string name)
     db.saveInstanceBind(group: false, owner: 9501, instance: 5002, permanent: false);
     db.saveInstanceBind(group: true, owner: 9502, instance: 5001, permanent: true);
     db.saveInstanceRespawn(gameObject: false, spawnGuid: 77, instance: 5001, until: 900);
+    db.saveInstanceRespawn(gameObject: true, spawnGuid: 78, instance: 5001, until: 901);
+    const expires = Clock.currTime.toUnixTime() + 3600;
+    const chest = InstanceChestRecord(5001, 88, expires, "loot");
+    const corpse = InstanceCorpseRecord(5001, 89, expires + 1, "corpse");
+    db.saveInstanceChest(chest);
+    db.saveInstanceCorpse(corpse, respawnAt: 0);
+    db.saveRaidReset(33, expires + 2);
 
     assert(db.instanceMapOf(5001) == 33 && db.instanceMapOf(5009) == uint.max, where);
     assert(db.instanceBindsOf(9501) == [33u: 5001u, 34u: 5002u], where);
+    assert(db.loadRaidResets().get(33, 0) == expires + 2, where);
     auto all = db.loadInstances();
     auto copies = all.instances.dup;
     copies.sort!((a, b) => a.id < b.id);
@@ -538,12 +548,17 @@ private void instanceBinds(WorldDatabase db, string name)
     assert(binds == [InstanceBindRecord(group: false, owner: 9501, instance: 5001, permanent: true),
         InstanceBindRecord(group: false, owner: 9501, instance: 5002, permanent: false),
         InstanceBindRecord(group: true, owner: 9502, instance: 5001, permanent: true)], format!"%s: %s"(where, binds));
-    assert(all.respawns.length == 1 && !all.respawns[0].gameObject && all.respawns[0].spawnGuid == 77, where);
+    assert(all.respawns == [InstanceRespawnRecord(gameObject: false, 77, 5001, 900),
+        InstanceRespawnRecord(gameObject: true, 78, 5001, 901)], where);
+    assert(all.chests == [chest] && all.corpses == [corpse], where);
 
     static if (isWotlk)
     {
         db.saveBindExtension(9501, 5002, 1);
-        assert(db.loadInstances().extensions == [BindExtensionRecord(9501, 5002, 1)], where);
+        const rune = TitanRuneRecord(5001, 2, 75, 30);
+        db.saveTitanRune(rune);
+        const saved = db.loadInstances();
+        assert(saved.extensions == [BindExtensionRecord(9501, 5002, 1)] && saved.titanRunes == [rune], where);
     }
     db.deleteInstanceBind(9501, 5002);
     assert(db.instanceBindsOf(9501) == [33u: 5001u], where);
@@ -551,6 +566,7 @@ private void instanceBinds(WorldDatabase db, string name)
     db.deleteInstance(5001);
     all = db.loadInstances();
     assert(all.instances.length == 1 && all.binds.length == 0 && all.respawns.length == 0, where);
+    assert(all.chests.length == 0 && all.corpses.length == 0 && all.titanRunes.length == 0, where);
 }
 
 private void clusterFences(WorldDatabase db, string name)
