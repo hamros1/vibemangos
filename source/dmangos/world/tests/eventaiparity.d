@@ -172,6 +172,7 @@ private final class Ruled : TestCreature, EventAiCastingHost
         return ActionResult.ok;
     }
     override void hostEmote(uint emote) { f.note(1, format!"emote %s"(emote)); }
+    override void hostUnitFlags(uint flags, bool set) { f.note(1, format!"flags %s %s"(flags, set)); }
     override ActionResult hostEmoteOf(EntityRef, uint emote)
     {
         f.note(1, format!"emote %s"(emote));
@@ -195,7 +196,7 @@ private final class Ruled : TestCreature, EventAiCastingHost
  * health, a player emotes at it, a spell hits it, its victim steps away and back, it kills someone; it evades and goes
  * home; a second fight in which it dies. Fails at the first thing one side did and the other did not, then.
  */
-private void bothWays(uint entry, EventAiEvent[] rows, EventAiData data)
+private Fight bothWays(uint entry, EventAiEvent[] rows, EventAiData data, int walkHomeMs = 0)
 {
     even(rows);
     foreach (ref r; rows)
@@ -261,10 +262,11 @@ private void bothWays(uint entry, EventAiEvent[] rows, EventAiData data)
     f.distance = 3;
     both(() => ai.killed(rowsSide, 9), () => rules.raise(me, RuleEvent.killed, EntityRef(9))); // (a player)
     run(33_000);
-    f.fighting = false; // (it evades and is home at once: EventAI starts over at the one, the rules at the other)
+    f.fighting = false;
     f.health = f.victimHealth = f.victimMana = 100;
     f.victimAuras = typeof(f.victimAuras).init;
     both(() => ai.evaded(rowsSide), () => rules.raise(me, RuleEvent.evaded));
+    f.now += walkHomeMs; // CreatureAI pauses both interpreters while it runs home.
     both(() => ai.reachedHome(rowsSide), () {
         rules.startOver(me);
         rules.raise(me, RuleEvent.reset);
@@ -277,7 +279,7 @@ private void bothWays(uint entry, EventAiEvent[] rows, EventAiData data)
     both(() => ai.died(rowsSide, victimGuid), () => rules.died(me, victim));
     run(56_000);
     compare(f, phases, entry);
-
+    return f;
 }
 
 /// `rows` made sure and even: each side's dice are its own, so their chances are 100, their times fixed, on EventAI's
@@ -329,6 +331,34 @@ private void compare(Fight f, uint[][2] phases, uint entry)
     foreach (what, times; rulesDid)
         assert(what in rowsDid, format!"creature %s: %s by its rules only (%s)"(entry, what, times));
     assert(phases[0] == phases[1], format!"creature %s: its rows' phases %s, its rules' %s"(entry, phases[0], phases[1]));
+}
+
+@("EventAI idle delays restart at home after a walk, and generic one-shots stay spent")
+unittest
+{
+    import std.algorithm.searching : count;
+
+    auto data = new EventAiData;
+    with (ActionType) with (EventType)
+    {
+        // Ivar's fixed two-second Foul Odor timer must wait until after the walk home.
+        auto ivar = bothWays(1971, [row(197101, timerOutOfCombat, 0, 0, [0, 0, 0, 0], act(castSpell, 26047, 0)),
+            row(197102, timerOutOfCombat, 0, 0, [2000, 2000, 0, 0], act(castSpell, 7667, 0))], data, 4000);
+        foreach (side; 0 .. 2)
+        {
+            int[] odor;
+            foreach (i, action; ivar.did[side])
+                if (action == "cast 7667 self")
+                    odor ~= ivar.at[side][i];
+            assert(odor.length == 2 && odor[0] >= 1900 && odor[0] <= 2400
+                && odor[1] >= 38_900 && odor[1] <= 39_400);
+        }
+
+        // Eliza drops her spawning flag once, even if a fight ends and she resets.
+        auto eliza = bothWays(314, [row(31402, timerGeneric, 0, 0, [4000, 4000, 0, 0],
+            act(removeUnitFlag, 256, EventTarget.self))], data, 2500);
+        assert(eliza.did[0].count("flags 256 false") == 1);
+    }
 }
 
 /// A row of `creature_ai_event`, as `classicworld` has it.
