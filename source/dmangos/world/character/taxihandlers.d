@@ -38,14 +38,14 @@ final class Taxi
     import dmangos.world.spells.spellhandlers : Spells;
     import dmangos.world.social.tradehandlers : Trading;
     import dmangos.world.character.teleport : Travel;
-    import dmangos.world.character.roles : peer, PlayerSelf;
+    import dmangos.world.character.roles : peer, ConnectedPlayer;
     import dmangos.world.character : Character;
     import dmangos.world.session : Handles, WorldState;
     import dmangos.world.spells.casting : SpellCastResult;
 
     import dmangos.world.core.worldenvironment : WorldEnvironment;
 
-    private PlayerSelf me;
+    private ConnectedPlayer me;
     private Character character; // the whole player, for what takes it
     // The player's other parts it calls (`handPeers`).
     @peer private

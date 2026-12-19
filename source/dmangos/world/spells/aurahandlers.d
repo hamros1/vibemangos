@@ -112,7 +112,7 @@ final class PlayerAuras
     import dmangos.world.character.environment : Surroundings;
     import dmangos.world.character.talenthandlers : Talents;
     import dmangos.world.spells.remotespells : RemoteSpells;
-    import dmangos.world.character.roles : peer, PlayerSelf;
+    import dmangos.world.character.roles : peer, ConnectedPlayer;
     import dmangos.world.spells.casting : duration, ImplicitTarget, SpellCastResult, SpellTargets, TargetFlags;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.combat.unit : UnitRef;
@@ -126,7 +126,7 @@ final class PlayerAuras
     import dmangos.world.session : Handles, WorldState;
     import dmangos.bytes;
 
-    private PlayerSelf me;
+    private ConnectedPlayer me;
     private Character character; // the whole player, for what takes it
     // The player's other parts it calls (`handPeers`).
     @peer private

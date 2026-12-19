@@ -557,7 +557,7 @@ final class Character : OnlinePlayer, PlayerSelf, Looter, BattlegroundParticipan
         public @property ref inout(WorldAccount) account() inout { return connection.account; }
         public @property string remoteAddress() const { return connection.remoteAddress; }
         @property ref inout(uint) build() inout { return connection.build; }
-        /// The gateway its client came through (`PlayerAccess.gatewayHome`).
+        /// The gateway its client came through (`ConnectedPlayer.gatewayHome`).
         public @property const(SimulationOwner) gatewayHome() const { return connection.gatewayHome; }
         @property ref WorldState state_() { return connection.state_; }
         @property ref ushort homeNode() { return connection.homeNode; }

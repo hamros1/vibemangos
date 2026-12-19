@@ -160,7 +160,7 @@ final class Death
     import dmangos.world.social.tradehandlers : Trading;
     import dmangos.world.character.teleport : Travel;
     import dmangos.world.events.zonepvp : ZonePvp;
-    import dmangos.world.character.roles : peer, PlayerSelf;
+    import dmangos.world.character.roles : peer, ConnectedPlayer;
     import dmangos.world.character : Character;
     import dmangos.world.core.context : WorldContext;
     import dmangos.world.core.idsource : IdSource;
@@ -173,7 +173,7 @@ final class Death
     import dmangos.world.spells : SpellInfo;
     import dmangos.world.social.group : GroupUpdate;
 
-    private PlayerSelf me;
+    private ConnectedPlayer me;
     private Character character; // the whole player, for what takes it
     // The player's other parts it calls (`handPeers`).
     @peer private

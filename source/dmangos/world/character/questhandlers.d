@@ -50,7 +50,7 @@ final class QuestLog
     import dmangos.world.character.reputationhandlers : Reputations;
     import dmangos.world.spells.spellhandlers : Spells;
     import dmangos.world.social.tradehandlers : Trading;
-    import dmangos.world.character.roles : peer, PlayerSelf;
+    import dmangos.world.character.roles : peer, ConnectedPlayer;
     import dmangos.protocol.npc : ServerGossipComplete;
     import dmangos.world.creatures.creature : Creature;
     import dmangos.world.character.player : DeathState;
@@ -67,7 +67,7 @@ final class QuestLog
     import dmangos.world.session : Handles, WorldState;
     import dmangos.bytes;
 
-    private PlayerSelf me;
+    private ConnectedPlayer me;
     private Character character; // the whole player, for what takes it
     // The player's other parts it calls (`handPeers`).
     @peer private

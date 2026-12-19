@@ -47,13 +47,13 @@ final class Dueling
 {
     import dmangos.world.combat.combathandlers : Melee;
     import dmangos.world.spells.aurahandlers : PlayerAuras;
-    import dmangos.world.character.roles : peer, PlayerSelf;
+    import dmangos.world.character.roles : peer, ConnectedPlayer;
     import dmangos.world.character : Character, PlayerDirectory;
     import dmangos.world.session : Handles, WorldState;
 
     import dmangos.world.core.worldenvironment : WorldEnvironment;
 
-    private PlayerSelf me;
+    private ConnectedPlayer me;
     private Character character; // the whole player, for what takes it
     // The player's other parts it calls (`handPeers`).
     @peer private

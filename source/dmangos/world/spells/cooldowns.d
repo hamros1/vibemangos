@@ -22,8 +22,8 @@ final class SpellCooldowns
 {
     import dmangos.world.gm.gmsession : GmSession;
     import dmangos.world.character.itemuse : ItemUse;
-    import dmangos.world.character.roles : peer, PlayerSelf;
-    private PlayerSelf me;
+    import dmangos.world.character.roles : peer, ConnectedPlayer;
+    private ConnectedPlayer me;
     private Character character; // the whole player, for what takes it
     // The player's other parts it calls (`handPeers`).
     @peer private

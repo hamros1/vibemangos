@@ -246,11 +246,10 @@ final class MoveOrders
 {
     import dmangos.world.session.movementhandlers : PlayerMovement;
     import dmangos.world.character.environment : Surroundings;
-    import dmangos.world.character.roles : peer, PlayerSelf;
-    import dmangos.world.character : Character;
+    import dmangos.world.character.roles : peer, ConnectedPlayer;
     import dmangos.world.session : Handles, WorldState;
 
-    private PlayerSelf me;
+    private ConnectedPlayer me;
     // The player's other parts it calls (`handPeers`).
     @peer private
     {
@@ -267,7 +266,7 @@ final class MoveOrders
     private int[2] delegate() ridingFloor;
 
     ///
-    this(Character me, bool delegate() flightGrounded = null, int[2] delegate() ridingFloor = null)
+    this(ConnectedPlayer me, bool delegate() flightGrounded = null, int[2] delegate() ridingFloor = null)
     {
         this.me = me;
         this.flightGrounded = flightGrounded;

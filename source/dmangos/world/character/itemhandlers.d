@@ -33,15 +33,14 @@ final class Bags
     import dmangos.world.creatures.npchandlers : NpcServices;
     import dmangos.world.character.reputationhandlers : Reputations;
     import dmangos.world.spells.spellhandlers : Spells;
-    import dmangos.world.character.roles : peer, PlayerSelf;
-    import dmangos.world.character : Character;
+    import dmangos.world.character.roles : peer, ConnectedPlayer;
     import dmangos.world.cluster.hooks : ClusterHooks;
     import dmangos.world.core.context : WorldContext;
     import dmangos.world.core.worldenvironment : WorldEnvironment;
     import dmangos.world.session : Handles, WorldState;
     import dmangos.bytes;
 
-    private PlayerSelf me;
+    private ConnectedPlayer me;
     // The player's other parts it calls (`handPeers`).
     @peer private
     {
@@ -59,7 +58,7 @@ final class Bags
     private GuildBanking guildBank; /// 2.4.3's repairs from it
 
     ///
-    this(Character me, ClusterHooks cluster, WorldContext context, WorldEnvironment env,
+    this(ConnectedPlayer me, ClusterHooks cluster, WorldContext context, WorldEnvironment env,
         Honor honor, GuildBanking guildBank, void delegate(uint entry) boughtItem)
     {
         this.boughtItem = boughtItem;
