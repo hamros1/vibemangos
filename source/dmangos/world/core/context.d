@@ -20,6 +20,7 @@ import dmangos.cluster.protocol : PartyQuest;
 import dmangos.bytes : ByteReader, ByteWriter;
 import dmangos.cluster.services : ServiceHost, ServiceKind;
 import dmangos.world.core.worldenvironment : WorldEnvironment;
+import dmangos.world.core.worldloop : WorldLoop;
 import dmangos.world.core.idsource : IdSource;
 import dmangos.world.core.scriptworld : ScriptWorld;
 import dmangos.world.core.writebehind : pollingWrites, Writer;
@@ -245,7 +246,7 @@ struct SignalsSeen
  * The server runs a single-threaded event loop, so none of this needs locking.
  */
 final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerDirectory, MapDirectory,
-    IdSource, ScriptWorld, MapWorld, CreatureLore, SpawnBook, ClusterBridgeWorld
+    IdSource, ScriptWorld, MapWorld, CreatureLore, SpawnBook, ClusterBridgeWorld, WorldLoop
 {
     mixin ContextMaps;
     mixin ContextScripts;
@@ -476,6 +477,8 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
 
     /// This node is shutting down cleanly (a drain): players visiting it move on at once.
     bool draining;
+    /// See `WorldLoop.startDraining`.
+    void startDraining() { draining = true; }
 
     /// The rules of what changes groups (on the coordinator; other nodes send it their players' commands).
     GroupService groupService;
@@ -494,6 +497,8 @@ final class WorldContext : GroupDirectory, IdCounters, WorldEnvironment, PlayerD
 
     /// Set when the server stopped for a restart.
     bool restartRequested;
+    /// See `WorldLoop.needsRestart`.
+    bool needsRestart() const { return restartRequested; }
 
     /// In a cluster, where maps send replicas of their objects; null when standalone.
     Replicator replicator;
