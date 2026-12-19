@@ -126,6 +126,7 @@ private final class Ruled : TestCreature
 {
     Fight f;
     RuleBook book;
+    ActionResult castAsResult = ActionResult.ok;
     this(Fight f, RuleBook book, uint entry)
     {
         this.f = f;
@@ -154,6 +155,8 @@ private final class Ruled : TestCreature
     }
     override ActionResult hostCastAs(EntityRef caster, uint spell, EntityRef, bool)
     {
+        if (castAsResult != ActionResult.ok)
+            return castAsResult;
         f.castBy(1, spell, caster == player);
         return ActionResult.ok;
     }
@@ -333,6 +336,33 @@ private EventAiEvent row(uint id, ubyte type, uint inverse, uint flags, int[4] w
 }
 
 private EventAiAction act(ubyte type, int a = 0, int b = 0, int c = 0) { return EventAiAction(type, [a, b, c]); }
+
+@("an EventAI combat action waits for a successful cast by its target")
+unittest
+{
+    enum entry = 40, spell = 133;
+    auto data = new EventAiData;
+    data.byCreature[entry] = [row(4001, EventType.timerInCombat, 0, eventCombatAction, [500, 500, 5000, 5000],
+        act(ActionType.castSpell, spell, EventTarget.hostile, castForceTargetSelf), act(ActionType.emote, 66))];
+    auto book = new EventAiRules(data, null);
+    assert(book.prepare(entry, 1));
+    auto f = new Fight;
+    f.fighting = true;
+    auto host = new Ruled(f, book, entry);
+    auto me = CreatureContext(host);
+    RuleRunner rules;
+    rules.begin(me);
+
+    host.castAsResult = ActionResult.notAllowed;
+    rules.tick(me, 500);
+    assert(f.did[1].length == 0, "a refused cast must leave its linked action pending");
+
+    host.castAsResult = ActionResult.ok;
+    rules.tick(me, 499);
+    assert(f.did[1].length == 0);
+    rules.tick(me, 1);
+    assert(f.did[1] == ["cast 133 victim", "emote 66"]);
+}
 
 unittest
 {
