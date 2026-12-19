@@ -5,9 +5,10 @@
  */
 module dmangos.world.character.instancestore;
 
-import dmangos.clientversion : isTbc, isWotlk;
-import dmangos.mysql : MySqlConnection;
-import dmangos.world.data.database : BindExtensionRecord, TitanRuneRecord;
+import dmangos.clientversion : byVersion, isTbc, isWotlk;
+import dmangos.mysql : Column, MySqlConnection;
+import dmangos.world.data.database : BindExtensionRecord, InstanceBindRecord, InstanceChestRecord, InstanceCorpseRecord,
+    InstanceRecord, InstanceRecords, InstanceRespawnRecord, TitanRuneRecord;
 
 /// See the module documentation.
 final class InstanceStatements
@@ -20,13 +21,37 @@ final class InstanceStatements
         this.characters = characters;
     }
 
+    /// See `WorldDatabase.loadInstances`.
+    InstanceRecords loadInstances()
+    {
+        InstanceRecords all;
+        foreach (row; characters.select!(InstanceRow, "FROM instance")())
+            all.instances ~= InstanceRecord(row.id, row.map, row.resetTime, row.data, cast(ubyte) row.difficulty);
+        foreach (row; characters.select!(InstanceBindRow!false, "FROM character_instance")())
+            all.binds ~= row.toRecord();
+        foreach (row; characters.select!(InstanceBindRow!true, "FROM group_instance")())
+            all.binds ~= row.toRecord();
+        foreach (row; characters.select!(InstanceRespawnRow, "FROM creature_respawn WHERE instance <> 0")())
+            all.respawns ~= InstanceRespawnRecord(gameObject: false, row.guid, row.instance, row.until);
+        foreach (row; characters.select!(InstanceRespawnRow, "FROM gameobject_respawn WHERE instance <> 0")())
+            all.respawns ~= InstanceRespawnRecord(gameObject: true, row.guid, row.instance, row.until);
+        foreach (row; characters.select!(InstanceLootRow!"loot", "FROM dmangos_instance_chest WHERE instance <> 0")())
+            all.chests ~= InstanceChestRecord(row.instance, row.spawn, row.expiresAt, row.contents);
+        foreach (row; characters.select!(InstanceLootRow!"state",
+                "FROM dmangos_instance_corpse WHERE instance <> 0 AND expires_at > UNIX_TIMESTAMP()")())
+            all.corpses ~= InstanceCorpseRecord(row.instance, row.spawn, row.expiresAt, row.contents);
+        all.extensions = loadBindExtensions();
+        all.titanRunes = loadTitanRunes();
+        return all;
+    }
+
     /// See `WorldDatabase.instanceBindsOf`.
     uint[uint] instanceBindsOf(uint player)
     {
         uint[uint] binds;
-        foreach (row; characters.query!("SELECT i.map, c.instance FROM character_instance c JOIN instance i "
+        foreach (row; characters.select!(BoundMapRow, "FROM character_instance c JOIN instance i "
                 ~ "ON i.id = c.instance WHERE c.guid = ?")(player))
-            binds[row.get!uint(0)] = row.get!uint(1);
+            binds[row.map] = row.instance;
         return binds;
     }
 
@@ -44,8 +69,8 @@ final class InstanceStatements
     /// See `WorldDatabase.instanceMapOf`.
     uint instanceMapOf(uint id)
     {
-        const rows = characters.query!"SELECT map FROM instance WHERE id = ?"(id);
-        return rows.length ? rows[0].get!uint(0) : uint.max;
+        const rows = characters.select!(InstanceMapRow, "FROM instance WHERE id = ?")(id);
+        return rows.length ? rows[0].map : uint.max;
     }
 
     /// See `WorldDatabase.saveInstanceData`.
@@ -104,8 +129,8 @@ final class InstanceStatements
         BindExtensionRecord[] found;
         static if (isWotlk)
         {
-            foreach (row; characters.query!"SELECT guid, instance, state FROM dmangos_instance_extend"())
-                found ~= BindExtensionRecord(row.get!uint(0), row.get!uint(1), cast(ubyte) row.get!uint(2));
+            foreach (row; characters.select!(BindExtensionRow, "FROM dmangos_instance_extend")())
+                found ~= BindExtensionRecord(row.guid, row.instance, cast(ubyte) row.state);
         }
         return found;
     }
@@ -116,8 +141,8 @@ final class InstanceStatements
         TitanRuneRecord[] found;
         static if (isWotlk)
         {
-            foreach (row; characters.query!"SELECT instance, level, health, damage FROM dmangos_titan_rune"())
-                found ~= TitanRuneRecord(row.get!uint(0), cast(ubyte) row.get!uint(1), row.get!uint(2), row.get!uint(3));
+            foreach (row; characters.select!(TitanRuneRow, "FROM dmangos_titan_rune")())
+                found ~= TitanRuneRecord(row.instance, cast(ubyte) row.level, row.health, row.damage);
         }
         return found;
     }
@@ -143,8 +168,8 @@ final class InstanceStatements
     long[uint] loadRaidResets()
     {
         long[uint] found;
-        foreach (row; characters.query!"SELECT mapid, resettime FROM instance_reset"())
-            found[row.get!uint(0)] = row.get!long(1);
+        foreach (row; characters.select!(RaidResetRow, "FROM instance_reset")())
+            found[row.map] = row.resetTime;
         return found;
     }
 
@@ -153,4 +178,65 @@ final class InstanceStatements
     {
         characters.execute!"REPLACE INTO instance_reset (mapid, resettime) VALUES (?, ?)"(map, time);
     }
+}
+
+private:
+
+struct InstanceRow
+{
+    uint id, map;
+    @Column("resettime") long resetTime;
+    @Column("IFNULL(data, '')") string data;
+    @Column(byVersion!("0", "difficulty", "difficulty")) uint difficulty;
+}
+
+struct InstanceBindRow(bool group)
+{
+    @Column(group ? "leaderGuid" : "guid") uint owner;
+    uint instance, permanent;
+
+    InstanceBindRecord toRecord() const
+    {
+        return InstanceBindRecord(group, owner, instance, permanent != 0);
+    }
+}
+
+struct InstanceRespawnRow
+{
+    uint guid, instance;
+    @Column("respawntime") long until;
+}
+
+struct InstanceLootRow(string column)
+{
+    uint instance, spawn;
+    @Column("expires_at") long expiresAt;
+    @Column(column) string contents;
+}
+
+struct BoundMapRow
+{
+    @Column("i.map") uint map;
+    @Column("c.instance") uint instance;
+}
+
+struct InstanceMapRow
+{
+    uint map;
+}
+
+struct BindExtensionRow
+{
+    uint guid, instance, state;
+}
+
+struct TitanRuneRow
+{
+    uint instance, level, health, damage;
+}
+
+struct RaidResetRow
+{
+    @Column("mapid") uint map;
+    @Column("resettime") long resetTime;
 }

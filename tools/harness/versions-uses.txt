@@ -249,7 +249,7 @@ world/character/reputationhandlers.d 3 0
 world/character/runes.d 2 0
 world/character/spellbook.d 1 0
 world/character/stats.d 7 3
-world/character/store.d 29 1
+world/character/store.d 29 0
 world/character/storerows.d 0 4
 world/character/talenthandlers.d 9 2
 world/character/teleport.d 3 2

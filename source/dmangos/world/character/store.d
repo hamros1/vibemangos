@@ -25,8 +25,8 @@ import dmangos.world.character.inventory : ItemChange, ItemRecord, ItemState;
 import dmangos.world.character.player : CharacterData, CharacterProgress, HomeBind, tutorialFields;
 import dmangos.world.character.playercreate : NewCharacter, NewSkill, NewSpell, maxEnchantmentSlot;
 import dmangos.world.data.database : AuraRecord, TicketRecord, BattlegroundData, PvpStatsBattleground, PvpStatsPlayer, HonorColumns, HonorPointRecord, HonorRecord, CooldownRecord, PetRecord, PetSpellRecord, GuildEventRecord, GuildMemberRecord, GuildRankRecord, GuildRecord, GuildBankTabRecord, ArenaTeamRecord, ArenaTeamMemberRecord, ArenaResultRecord, ArenaForfeitRecord, GuildMemberBank, GuildBankEventRecord, GuildBankItemRecord,
-    PetitionRecord, SocialRow, CorpseRecord, InstanceBindRecord, InstanceRecord, InstanceRecords, TitanRuneRecord,
-    InstanceRespawnRecord, MailRecord, ServiceCheckpoint, GroupLootRotation, LootCoinCredit, LootCoinRedemption,
+    PetitionRecord, SocialRow, CorpseRecord, InstanceRecords, TitanRuneRecord,
+    MailRecord, ServiceCheckpoint, GroupLootRotation, LootCoinCredit, LootCoinRedemption,
     LootAwardKey, LootAwardResult, lootAwardClaimed, lootAwardClaimSeconds, BattlegroundCheckpoint, BattlegroundReward, BattlegroundPayment, BattlegroundEventReward,
     OutdoorSummonKind, OutdoorSummonRequest, OutdoorWorldState, QuestActorCheckpoint;
 import dmangos.world.character.reputation : ReputationRecord;
@@ -1003,33 +1003,7 @@ final class CharacterStatements
     void saveTitanRune(const TitanRuneRecord rune) { instanceRows.saveTitanRune(rune); }
 
     /// See `WorldDatabase.loadInstances`.
-    InstanceRecords loadInstances()
-    {
-        import dmangos.world.data.database : InstanceChestRecord, InstanceCorpseRecord;
-
-        InstanceRecords all;
-        foreach (row; characters.query!("SELECT id, map, resettime, IFNULL(data, ''), "
-                ~ (isTbc ? "difficulty" : "0") ~ " FROM instance")())
-            all.instances ~= InstanceRecord(row.get!uint(0), row.get!uint(1), row.get!long(2), row.get!string(3),
-                cast(ubyte) row.get!uint(4));
-        foreach (row; characters.query!"SELECT guid, instance, permanent FROM character_instance"())
-            all.binds ~= InstanceBindRecord(false, row.get!uint(0), row.get!uint(1), row.get!uint(2) != 0);
-        foreach (row; characters.query!"SELECT leaderGuid, instance, permanent FROM group_instance"())
-            all.binds ~= InstanceBindRecord(true, row.get!uint(0), row.get!uint(1), row.get!uint(2) != 0);
-        foreach (row; characters.query!"SELECT guid, instance, respawntime FROM creature_respawn WHERE instance <> 0"())
-            all.respawns ~= InstanceRespawnRecord(false, row.get!uint(0), row.get!uint(1), row.get!long(2));
-        foreach (row; characters.query!"SELECT guid, instance, respawntime FROM gameobject_respawn WHERE instance <> 0"())
-            all.respawns ~= InstanceRespawnRecord(true, row.get!uint(0), row.get!uint(1), row.get!long(2));
-        foreach (row; characters.query!("SELECT instance, spawn, expires_at, loot FROM dmangos_instance_chest "
-                ~ "WHERE instance <> 0")())
-            all.chests ~= InstanceChestRecord(row.get!uint(0), row.get!uint(1), row.get!long(2), row.get!string(3));
-        foreach (row; characters.query!("SELECT instance, spawn, expires_at, state FROM dmangos_instance_corpse "
-                ~ "WHERE instance <> 0 AND expires_at > UNIX_TIMESTAMP()")())
-            all.corpses ~= InstanceCorpseRecord(row.get!uint(0), row.get!uint(1), row.get!long(2), row.get!string(3));
-        all.extensions = instanceRows.loadBindExtensions();
-        all.titanRunes = instanceRows.loadTitanRunes();
-        return all;
-    }
+    InstanceRecords loadInstances() { return instanceRows.loadInstances(); }
 
     /// See `WorldDatabase.loadDungeonDifficulty`.
     ubyte loadDungeonDifficulty(uint player)
