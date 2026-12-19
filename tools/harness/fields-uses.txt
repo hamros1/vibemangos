@@ -29,7 +29,7 @@ world/combat/honor.d 20
 world/combat/pvp.d 14
 world/combat/unit.d 2
 world/core/map.d 10
-world/creatures/ai.d 31
+world/creatures/ai.d 27
 world/creatures/creature.d 93
 world/creatures/dbscripts.d 7
 world/creatures/factory.d 6
@@ -65,7 +65,7 @@ world/spells/ammo.d 1
 world/spells/aurahandlers.d 9
 world/spells/auras.d 9
 world/spells/autorepeat.d 2
-world/spells/channel.d 4
+world/spells/channel.d 2
 world/spells/checks.d 6
 world/spells/classspells.d 9
 world/spells/combopoints.d 1

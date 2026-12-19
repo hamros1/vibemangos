@@ -25,7 +25,7 @@ world/creatures/petauras.d 13
 world/creatures/petrules.d 11
 world/data/classicdata.d 6
 world/data/conditions.d 1
-world/data/database/contract.d 15
+world/data/database/contract.d 13
 world/data/database/mysql.d 1
 world/data/worldconditions.d 1
 world/data/worlddata.d 7
