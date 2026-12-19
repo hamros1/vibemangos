@@ -784,12 +784,12 @@ final class BattlegroundQueue
                 0, sinceMs(copy.made), ticket.team == 0, arenaOf(ticket.arenaType, ticket.instance)));
     }
 
-    /// Leaves the player's queues. An active copy keeps the player for a while. True if it had tickets.
-    bool logout(ulong guid)
+    /// The player logged out: it leaves every queue (a copy it is in keeps it a while).
+    void logout(ulong guid)
     {
         auto mine = guid in tickets;
         if (mine is null)
-            return false;
+            return;
         foreach (i, ref t; *mine)
             if (t.type != BattlegroundType.none && t.stage != Stage.inside)
             {
@@ -797,7 +797,6 @@ final class BattlegroundQueue
                 leaveQueue(guid, cast(int) i, No.tell);
             }
         forgetIfIdle(guid);
-        return true;
     }
 
     /// Give connections and presence from a moving player time to reach this host.
@@ -1798,8 +1797,8 @@ struct BattlegroundQueueHost
     ///
     @Call void logout(const ref BattlegroundPlayer r)
     {
-        if (queue.logout(r.guid))
-            queue.durable.save(Yes.changed, &queue.saveState);
+        queue.logout(r.guid);
+        queue.durable.save(Yes.changed, &queue.saveState);
     }
 
     ///
@@ -2290,18 +2289,6 @@ unittest
     alias WS = BattlegroundType.warsongGulch;
     auto original = testQueue(now, sent);
     auto first = BattlegroundQueueHost(original, null, true, previous);
-    const departing = BattlegroundPlayer(90, 1);
-    first.logout(departing);
-    assert(!db.loadServiceCheckpoint(ServiceKind.battlegroundQueue, previous.config.realmId).revision);
-    const joining = BattlegroundJoin(departing.guid, departing.node, 0, 20, WS, 0);
-    first.join(joining);
-    const queued = db.loadServiceCheckpoint(ServiceKind.battlegroundQueue, previous.config.realmId);
-    first.logout(departing);
-    const departed = db.loadServiceCheckpoint(ServiceKind.battlegroundQueue, previous.config.realmId);
-    assert(departed.revision == queued.revision + 1 && !original.ticketsOf(departing.guid).length);
-    first.logout(departing);
-    assert(db.loadServiceCheckpoint(ServiceKind.battlegroundQueue, previous.config.realmId) == departed);
-
     foreach (ref request; [BattlegroundJoin(1, 1, 0, 60, WS, 0), BattlegroundJoin(2, 3, 0, 60, WS, 0),
         BattlegroundJoin(3, 3, 1, 60, WS, 0), BattlegroundJoin(4, 4, 1, 60, WS, 0)])
         first.join(request);

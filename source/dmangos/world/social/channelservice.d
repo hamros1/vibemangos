@@ -171,7 +171,7 @@ final class ChannelService : MemberDirectory
         if (channels.horde !is channels.alliance)
             saved.horde = channels.horde.saveState();
         foreach (member; members)
-            if (hasMembership(member.guid))
+            if (channels.alliance.channelsOf(member.guid).length || channels.horde.channelsOf(member.guid).length)
                 saved.members ~= SavedMember(member.guid, member.name, member.race, member.moderatesAll,
                     member.pvpRank, member.node);
         ubyte[] bytes;
@@ -179,20 +179,13 @@ final class ChannelService : MemberDirectory
         return bytes;
     }
 
-    private bool hasMembership(ulong guid) const
-    {
-        return channels.alliance.channelsOf(guid).length || channels.horde.channelsOf(guid).length;
-    }
-
     /// Runs a command that came from node `via` (this node's own id for its own players).
     void run(const ChannelCommand c, ushort via)
     {
         import std.algorithm.comparison : among;
 
-        const couldChange = c.op != ChannelOp.leaveAll || hasMembership(c.guid);
         scope (success)
-            if (couldChange && !c.op.among(ChannelOp.say, ChannelOp.forcedSay, ChannelOp.list, ChannelOp.owner,
-                    ChannelOp.invite))
+            if (!c.op.among(ChannelOp.say, ChannelOp.forcedSay, ChannelOp.list, ChannelOp.owner, ChannelOp.invite))
                 checkpoint(Yes.changed);
         auto who = memberFor(c, via);
         auto set = channels.forTeam(env.clientData.teamForRace(c.race));
@@ -503,19 +496,6 @@ unittest
     replacement.cluster.regionOwnerAround = (uint, Position, float) => ushort(2);
     assert(previous.services.start(ServiceKind.channels));
     auto service = previous.channelService;
-    auto departing = ChannelCommand(10, "Uther", 1, false, 0, ChannelOp.leaveAll, "Side", "", 0);
-    service.run(departing, 1);
-    assert(!db.loadServiceCheckpoint(ServiceKind.channels, previous.config.realmId).revision);
-    departing.op = ChannelOp.join;
-    service.run(departing, 1);
-    const joined = db.loadServiceCheckpoint(ServiceKind.channels, previous.config.realmId);
-    departing.op = ChannelOp.leaveAll;
-    service.run(departing, 1);
-    const left = db.loadServiceCheckpoint(ServiceKind.channels, previous.config.realmId);
-    assert(left.revision == joined.revision + 1 && service.channels.alliance.find("Side", null) is null);
-    service.run(departing, 1);
-    assert(db.loadServiceCheckpoint(ServiceKind.channels, previous.config.realmId) == left);
-
     auto disconnected = ChannelCommand(7, "Anduin", 1, false, 0, ChannelOp.join, "Club", "", 0);
     auto surviving = ChannelCommand(8, "Jaina", 1, false, 0, ChannelOp.join, "Club", "", 0);
     service.run(disconnected, 1);
