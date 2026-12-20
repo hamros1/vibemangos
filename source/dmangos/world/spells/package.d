@@ -309,6 +309,9 @@ enum spellQuery = "SELECT id, attributes, attributes_ex, attributes_ex_2, stance
     ~ "category_recovery_time, equipped_item_class, equipped_item_sub_class_mask, spell_level "
     ~ "FROM spell_override";
 
+/// A Classic spell_override entry used only on the server. Its id is absent from the client's Spell.dbc.
+package(dmangos.world) enum uint serverOnlyOverride = 0x8000_0000;
+
 /// A spell's school index from its mask (Spell.dbc's reader does it itself: `tbcspells`).
 private enum schoolColumn = byVersion!("CAST(LOG2(school_mask) AS UNSIGNED)", "school_mask", "school_mask");
 /// `spell_template`'s casting columns, in `SpellCastRow` order.
@@ -667,7 +670,10 @@ final class SpellData
                 data.byId[row.id] = row.toInfo();
             foreach (row; world.queryAs!(SpellCastRow, spellCastQuery)())
                 if (auto spell = data.byId.edit(row.id))
+                {
                     spell.casting = row.toInfo();
+                    spell.serverSide = (row.attributesServerside & serverOnlyOverride) != 0;
+                }
         }
         static if (isWotlk)
         {

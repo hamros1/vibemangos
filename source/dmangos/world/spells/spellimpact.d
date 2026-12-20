@@ -608,9 +608,12 @@ package mixin template PlayerSpellImpact()
                 displayTargets.mask |= TargetFlags.destLocation;
                 displayTargets.dest = [objectDestination.x, objectDestination.y, objectDestination.z];
             }
-            me.map.sendToWatchers(character, spellGoPacket(me.state.guid, spell.id, displayedResults, displayTargets,
-                c.castItemGuid, castRequestNumber(c), ammoShown(character, env.worldData, spell), runesShown,
-                skipGlobalCooldown: c.triggered), Yes.includeSelf);
+            import dmangos.world.spells : serverOnlyOverride;
+
+            if (!(spell.casting.attributesServerside & serverOnlyOverride))
+                me.map.sendToWatchers(character, spellGoPacket(me.state.guid, spell.id, displayedResults, displayTargets,
+                    c.castItemGuid, castRequestNumber(c), ammoShown(character, env.worldData, spell), runesShown,
+                    skipGlobalCooldown: c.triggered), Yes.includeSelf);
             classRules.spellCastScript(spell, c.targets.unit ? c.targets.unit : me.state.guid); // `OnCast`
             // A hostile spell landed on another player (a duel, world PvP): what that ends (`HOSTILE_ACTION`).
             foreach (r; results)
