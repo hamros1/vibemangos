@@ -4,9 +4,10 @@
 module dmangos.world.session.movementhandlers;
 
 import dmangos.world.vehicles.vehicle : carryPassengers, dismissFromVehicle, ejectPassenger, stepSeat, switchSeat;
-import dmangos.clientversion : isTbc, isWotlk;
-import dmangos.protocol.movement : ClientMove, ClientNotActiveMover, heartbeat, movementRelay;
-import dmangos.protocol.packet : ClientGuid;
+import dmangos.clientversion : byVersion, isTbc, isWotlk;
+import dmangos.protocol.movement : ClientMove, ClientMoveTimeSkipped, ClientNotActiveMover, ServerMoveTimeSkipped,
+    heartbeat, movementRelay;
+import dmangos.protocol.packet : ClientGuid, packet;
 import dmangos.world.social.tradehandlers : Trading;
 import std.typecons : Yes;
 import dmangos.protocol.unit : mountSpecialAnim;
@@ -89,6 +90,8 @@ final class PlayerMovement
         this.groups = groups;
     }
 
+    private ulong boardedShip;           // Classic needs its ship refreshed after the first clock skip
+
     private ulong alignedElevator;       // the latest client position agreed with this platform
 
     private MonoTime lastElevatorMotion;
@@ -153,6 +156,14 @@ final class PlayerMovement
         else if (!followsSpellPull(movement, opcode) && (!passesHold(movement) || !passesSpeedCheck(p)))
             return false;
         alignedElevator = 0; // a fresh client position or offset must be checked before following it
+        static if (byVersion!(1, 0, 0))
+        {
+            if (!movement.has(MovementFlags.onTransport))
+                boardedShip = 0;
+            else if (!me.state.movement.has(MovementFlags.onTransport)
+                    || movement.transportGuid != me.state.movement.transportGuid)
+                boardedShip = movement.transportGuid;
+        }
         me.state.movement = movement;
         spells.spellsOnMovement(movement.flags);
 
@@ -233,6 +244,52 @@ final class PlayerMovement
         me.map.sendToObservers(creature.guid, movementRelay(opcode, creature.guid, relayed));
         me.map.objectRelocated(creature);
         carryPassengers(creature); // (3.3.5a) a vehicle driven: its passengers with it
+    }
+
+    /// The client skipped forward on its movement clock. The elapsed time has no effect on server movement checks.
+    @Handles(Opcode.CMSG_MOVE_TIME_SKIPPED, WorldState.inWorld)
+    void handleMoveTimeSkipped(const ClientMoveTimeSkipped request)
+    {
+        if (me.map is null || travel.teleporting != Teleport.none || character.loggingOut || taxi.flying
+                || crowdControl.playerPossessor)
+            return;
+        if (const mover = pets.activeMover)
+        {
+            if (request.guid == mover)
+                skipControlledMoverTime(request);
+            return;
+        }
+        if (request.guid != me.state.guid)
+            return;
+        me.state.movement.time += request.skippedMs;
+        static if (byVersion!(1, 0, 0))
+        {
+            const ship = boardedShip;
+            boardedShip = 0;
+            if (ship && me.state.movement.has(MovementFlags.onTransport) && me.state.movement.transportGuid == ship
+                    && me.map.refreshShip(character, ship))
+                return;
+        }
+        me.map.sendToWatchers(character, packet(ServerMoveTimeSkipped(request.guid, request.skippedMs)));
+    }
+
+    private void skipControlledMoverTime(const ClientMoveTimeSkipped request)
+    {
+        const notice = packet(ServerMoveTimeSkipped(request.guid, request.skippedMs));
+        if (auto player = pets.possessedPlayer)
+        {
+            if (player.state !is null && player.state.guid == request.guid && player.currentMap is me.map)
+            {
+                player.state.movement.time += request.skippedMs;
+                me.map.sendToWatchers(player, notice, Yes.includeSelf, character);
+            }
+        }
+        else if (auto creature = cast(Creature) me.map.findObject(request.guid))
+            if (creature.alive)
+            {
+                creature.movement.time += request.skippedMs;
+                me.map.sendToObserversExcept(request.guid, notice, character);
+            }
     }
 
     /**

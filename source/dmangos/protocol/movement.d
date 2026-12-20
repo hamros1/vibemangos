@@ -19,7 +19,7 @@ import dmangos.protocol.packet : Packet;
 import dmangos.vmap.math : putVector;
 import dmangos.protocol.movementinfo : MovementInfo, MoveType, Position;
 import dmangos.protocol.opcodes : Opcode;
-import dmangos.clientversion : isTbc, isWotlk;
+import dmangos.clientversion : byVersion, isTbc, isWotlk;
 
 /// The spline flags of `SMSG_MONSTER_MOVE`.
 enum SplineFlags : uint
@@ -405,6 +405,24 @@ struct ServerKnockBack
     float sin = 0;
     float horizontalSpeed = 0;
     float verticalSpeed = 0;
+}
+
+/// `CMSG_MOVE_TIME_SKIPPED`: the controlled unit and the milliseconds the client skipped.
+struct ClientMoveTimeSkipped
+{
+    static if (byVersion!(0, 0, 1))
+        @PackedGuid ulong guid;
+    else
+        ulong guid;
+    uint skippedMs;
+}
+
+/// The mover's observers are told the same elapsed time, with its packed GUID on all builds.
+struct ServerMoveTimeSkipped
+{
+    mixin ServerPacket!(Opcode.MSG_MOVE_TIME_SKIPPED);
+    @PackedGuid ulong guid;
+    uint skippedMs;
 }
 
 /// `CMSG_MOVE_NOT_ACTIVE_MOVER`: the unit the client stopped moving, and its last move.

@@ -1514,6 +1514,17 @@ final class Map : MotionWorld
     /// ditto
     void sendToObservers(ulong guid, Opcode opcode, const(ubyte)[] body_)
     {
+        sendToObserversExcept(guid, opcode, body_, null);
+    }
+
+    /// Sends to the object's observers, excluding the client that originated the update.
+    void sendToObserversExcept(ulong guid, const Packet packet, Inhabitant origin)
+    {
+        sendToObserversExcept(guid, packet.opcode, packet.body_, origin);
+    }
+
+    private void sendToObserversExcept(ulong guid, Opcode opcode, const(ubyte)[] body_, Inhabitant origin)
+    {
         const slot = slotFor(guid);
         if (slot == uint.max)
             return;
@@ -1525,7 +1536,8 @@ final class Map : MotionWorld
                     replicator.move(peer, id, guid, cast(ushort) opcode, body_, motion);
             }
         foreach (v; at(slot).viewers)
-            at(v).player.deliver(opcode, body_);
+            if (at(v).player !is origin)
+                at(v).player.deliver(opcode, body_);
     }
 
     /// The unit with this guid on the map: a player simulated here, or a creature; none if neither.
@@ -1971,6 +1983,21 @@ final class Map : MotionWorld
             }
     }
 
+    /// Refreshes a ship for a client that just boarded it. Other clients still see the same ship.
+    bool refreshShip(Inhabitant rider, ulong guid)
+    {
+        foreach (ship; everywhere_)
+            if (ship.guid == guid)
+            {
+                UpdateData forget;
+                forget.addOutOfRange([guid]);
+                deliverUpdate(rider, forget);
+                deliverUpdate(rider, ship.appearance(serverTime()));
+                return true;
+            }
+        return false;
+    }
+
     /// The objects seen from anywhere on the map.
     @property const(MapObject)[] everywhere() const
     {
@@ -2015,13 +2042,15 @@ final class Map : MotionWorld
     }
 
     /// Delivers a packet to every player that sees `from`, and to `from` itself if `includeSelf`.
-    void sendToWatchers(Inhabitant from, const Packet packet, Flag!"includeSelf" includeSelf = No.includeSelf)
+    void sendToWatchers(Inhabitant from, const Packet packet, Flag!"includeSelf" includeSelf = No.includeSelf,
+        Inhabitant origin = null)
     {
-        sendToWatchers(from, packet.opcode, packet.body_, includeSelf);
+        sendToWatchers(from, packet.opcode, packet.body_, includeSelf, origin);
     }
 
     /// ditto
-    void sendToWatchers(Inhabitant from, Opcode opcode, const(ubyte)[] body_, Flag!"includeSelf" includeSelf = No.includeSelf)
+    void sendToWatchers(Inhabitant from, Opcode opcode, const(ubyte)[] body_, Flag!"includeSelf" includeSelf = No.includeSelf,
+        Inhabitant origin = null)
     {
         const slot = slotFor(from.state.guid);
         if (slot != uint.max && at(slot).replicatedTo.length)
@@ -2030,11 +2059,12 @@ final class Map : MotionWorld
             foreach (peer; at(slot).replicatedTo)
                 replicator.move(peer, id, from.state.guid, cast(ushort) opcode, body_, motion);
         }
-        if (includeSelf)
+        if (includeSelf && from !is origin)
             from.deliver(opcode, body_);
         if (slot != uint.max)
             foreach (v; at(slot).viewers)
-                at(v).player.deliver(opcode, body_);
+                if (at(v).player !is origin)
+                    at(v).player.deliver(opcode, body_);
     }
 
     /// Each player that sees `from`, without making a list of them.
