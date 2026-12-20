@@ -286,6 +286,29 @@ final class Scene
         moveHero(k, Position(at.x - 2, at.y - k, at.z, at.orientation));
     }
 
+    /// Give a player the item and equip it using the ordinary inventory swap packet.
+    void equipLoot(size_t member, uint entry, ubyte slot)
+    {
+        import std.format : format;
+        import std.typecons : No;
+        import dmangos.protocol.item : ClientSwapInvItem;
+        import dmangos.world.core.defines : inventorySlotBag0, inventorySlotItemEnd, inventorySlotItemStart;
+
+        auto player = heroes[member].session.character;
+        player.storeLoot(entry, 1, 0, No.sendError);
+        foreach (ubyte bagSlot; inventorySlotItemStart .. inventorySlotItemEnd)
+            if (auto item = player.state.inventory[inventorySlotBag0, bagSlot])
+                if (item.entry == entry)
+                {
+                    heroes[member].write(Opcode.CMSG_SWAP_INV_ITEM, ClientSwapInvItem(bagSlot, slot));
+                    listen();
+                    const worn = player.state.inventory.equipped(slot);
+                    assert(worn !is null && worn.entry == entry, format!"could not equip %s in %s"(entry, slot));
+                    return;
+                }
+        assert(0, format!"item %s is missing from the backpack"(entry));
+    }
+
     /// The dead characters resurrected where they lie, at full health.
     void revive()
     {

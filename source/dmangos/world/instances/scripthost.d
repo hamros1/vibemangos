@@ -10,6 +10,7 @@ import dmangos.bytes : ByteReader, ByteWriter;
 import dmangos.clientversion : isWotlk;
 import dmangos.log : info;
 import dmangos.scripting.api;
+import dmangos.world.character.inventory : Item;
 import dmangos.scripting.registry : KindInfo, ScriptHandle, ScriptKind, ScriptRuntime;
 import std.meta : staticIndexOf;
 import dmangos.world.creatures.creature : Creature, TempSpawnType;
@@ -1407,6 +1408,36 @@ final class InstanceScript : InstanceHost
             }
         }
         return levels;
+    }
+
+    bool hostAnyWornItem(scope bool delegate(WornItem) predicate)
+    {
+        import dmangos.world.core.defines : equipmentSlotEnd;
+
+        if (map is null)
+            return false;
+        foreach (player; map.playersNow())
+            if (player.state !is null)
+                foreach (ubyte slot; 0 .. equipmentSlotEnd)
+                    if (auto item = player.state.inventory.equipped(slot))
+                        if (predicate(wornItem(item)))
+                            return true;
+        return false;
+    }
+
+    package(dmangos.world) void equipped(ulong player, const Item item)
+    {
+        import dmangos.world.core.defines : equipmentSlotEnd;
+
+        if (item.container is null && item.slot < equipmentSlotEnd)
+            raise(PlayerEquipped(EntityRef(player), wornItem(item)));
+    }
+
+    private static WornItem wornItem(const Item item)
+    {
+        import dmangos.world.character.inventory : bindWhenEquipped;
+
+        return WornItem(item.entry, item.proto.details.itemLevel, item.proto.bonding == bindWhenEquipped);
     }
 
     EntityRef hostSummonObject(uint entry, Location at, uint seconds)

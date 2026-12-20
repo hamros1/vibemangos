@@ -1484,7 +1484,13 @@ private:
         foreach (item; inventory.justEquipped) // (worn: bound, so its look collected)
             collect(this, item.entry);
         if (inventory.justEquipped.length)
+        {
+            if (instanceId_)
+                if (auto script = scripting.instanceScript(instanceId_))
+                    foreach (item; inventory.justEquipped)
+                        script.equipped(state.guid, item);
             itemUse.applyEquipCooldowns();
+        }
         // Quest objectives that count items, first: a quest they complete changes the log's fields, which go
         // out in the same update as the items.
         if (inventory.hasChanges)

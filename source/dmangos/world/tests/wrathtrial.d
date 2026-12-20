@@ -36,6 +36,7 @@ static if (isWotlk)
     private enum uint[4] swarm = [66_118, 67_630, 68_646, 68_647];
     private immutable Position arena = Position(563.67f, 138.5f, 395.08f, 1.57f);
     private immutable Position chest = Position(805.63f, 134.88f, 142.16f, 3.27f);
+    private enum DedicatedCase { ordinary, eligible, usedHigherGear }
 
     unittest
     {
@@ -43,25 +44,46 @@ static if (isWotlk)
             return;
         foreach (mode; 0 .. 4)
             clearTrial(cast(ubyte)mode);
+        clearTrial(2, DedicatedCase.eligible);
+        clearTrial(2, DedicatedCase.usedHigherGear);
     }
 
-    private void clearTrial(ubyte mode)
+    private void clearTrial(ubyte mode, DedicatedCase dedicated = DedicatedCase.ordinary)
     {
         const announcer = mode & 2 ? heroicBarrett : barrett;
         auto raid = new Scene(coliseum, spawnOf(coliseum, announcer), [classWarrior, classPaladin, classPriest, classMage],
             80, raidDifficulty: mode);
+        const attemptedDedicated = dedicated != DedicatedCase.ordinary;
         assert(raid.ask(activeRound) == 0 && raid.ask(tries) == 50, "the Coliseum did not initialize");
-        if (mode & 2)
+        if (attemptedDedicated)
+            wearDedicatedGear(raid);
+        else if (mode & 2)
             abandonOpening(raid, announcer);
-        defeatBeasts(raid, announcer, mode);
+        defeatBeasts(raid, announcer, mode, dedicated);
+        if (attemptedDedicated)
+        {
+            raid.restartAfterCrash();
+            assert(raid.ask(activeRound) == 1 && raid.ask(tries) == 50, raid.savedData());
+        }
         defeatJaraxxus(raid, announcer, mode);
         defeatChampions(raid, announcer, mode);
         defeatTwins(raid, announcer, mode);
         defeatAnubarak(raid, announcer, mode);
+        assert(raid.earned(4080) == (dedicated == DedicatedCase.eligible), "the raid's Dedicated Insanity award was wrong");
         assert(raid.completedEncounters() == 31, raid.savedData());
         raid.reload();
         assert(raid.ask(roundState) == EncounterState.done && raid.completedEncounters() == 31, raid.savedData());
-        assert(raid.ask(tries) == ((mode & 2) ? 49 : 50), "the saved tribute count changed");
+        assert(raid.ask(tries) == ((mode & 2) && !attemptedDedicated ? 49 : 50), "the saved tribute count changed");
+    }
+
+    private void wearDedicatedGear(Scene raid)
+    {
+        import dmangos.world.core.defines : equipmentSlotBack, equipmentSlotMainhand, equipmentSlotTrinket1;
+
+        raid.equipLoot(0, 47_967, equipmentSlotMainhand); // Crusader's Glory from 10-player heroic Jaraxxus
+        raid.equipLoot(1, 48_722, equipmentSlotTrinket1); // Shard of the Crystal Heart, Emblems of Triumph
+        raid.equipLoot(2, 47_089, equipmentSlotBack); // Cloak of Displacement, binds on equip
+        raid.equipLoot(3, 48_671, equipmentSlotBack); // Drape of Bitter Incantation, the 10-player tribute cloak
     }
 
     private void startRound(Scene raid, uint announcer)
@@ -92,13 +114,20 @@ static if (isWotlk)
                 raid.ask(activeRound), round, raid.completedEncounters(), mask, raid.savedData()));
     }
 
-    private void defeatBeasts(Scene raid, uint announcer, ubyte mode)
+    private void defeatBeasts(Scene raid, uint announcer, ubyte mode, DedicatedCase dedicated)
     {
         startRound(raid, announcer);
         assert(raid.runUntil(() => raid.find(gormok) !is null, 45.seconds), "Barrett did not release Gormok");
         assert(!raid.doorOpen(gate));
         auto boss = raid.the(gormok);
         assert(raid.runUntil(() => raid.cast_(impale[mode], boss.guid) && raid.find(34_800), 28.seconds), raid.seen());
+        if (dedicated == DedicatedCase.usedHigherGear)
+        {
+            import dmangos.world.core.defines : equipmentSlotMainhand;
+
+            raid.equipLoot(0, 47_506, equipmentSlotMainhand); // Silverwing Defender from 25-player heroic Twins
+            raid.equipLoot(0, 47_967, equipmentSlotMainhand);
+        }
         raid.kill(boss);
         assert(raid.runUntil(() => raid.find(acidmaw) && raid.find(dreadscale), 11.seconds));
         auto acid = raid.the(acidmaw);
@@ -298,10 +327,12 @@ static if (isWotlk)
         raid.run(400.msecs);
         if (mode & 2)
         {
-            assert(raid.earned(mode & 1 ? 3818 : 3809) && !raid.earned(mode & 1 ? 3819 : 3810),
-                "49 attempts left are A Tribute to Mad Skill");
-            auto trophies = raid.objects((mode & 1) ? 195_670 : 195_666);
-            assert(trophies.length == 1, "49 attempts yielded the wrong tribute chest");
+            const full = raid.ask(tries) == 50;
+            assert(raid.earned(mode & 1 ? 3818 : 3809) && raid.earned(mode & 1 ? 3819 : 3810) == full,
+                "the attempts remaining should determine the ordinary Tribute achievements");
+            const trophy = mode & 1 ? (full ? 195_669 : 195_670) : (full ? 195_665 : 195_666);
+            auto trophies = raid.objects(trophy);
+            assert(trophies.length == 1, "the raid earned the wrong tribute chest");
             openChest(raid, trophies[0]);
         }
     }

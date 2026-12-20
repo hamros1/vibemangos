@@ -517,19 +517,19 @@ static if (isWotlk)
             auto raid = new Scene(ulduar, console, [classWarrior, classWarrior], 80);
             give(raid, 45_796);
             raid.use(raid.objects(194_628)[0]);
-            wearHeraldGear(raid, 1, gear == HeraldGear.overCapWeapon ? crusadersGlory : titanguard, equipmentSlotMainhand);
-            wearHeraldGear(raid, 1, borealGuard, equipmentSlotOffhand); // a 232 shield also counts as a weapon
+            raid.equipLoot(1, gear == HeraldGear.overCapWeapon ? crusadersGlory : titanguard, equipmentSlotMainhand);
+            raid.equipLoot(1, borealGuard, equipmentSlotOffhand); // a 232 shield also counts as a weapon
             const overCapArmor = gear == HeraldGear.overCapArmor || gear == HeraldGear.retry;
-            wearHeraldGear(raid, 1, overCapArmor ? flutteringSapphironDrape : drapeOfTheLithe, equipmentSlotBack);
+            raid.equipLoot(1, overCapArmor ? flutteringSapphironDrape : drapeOfTheLithe, equipmentSlotBack);
             raid.moveHeroes(room);
             raid.run(400.msecs);
             auto boss = raid.the(32_871);
             raid.engage(boss);
             assert(raid.ask(state) == EncounterState.inProgress);
             if (gear == HeraldGear.overCapWeapon)
-                wearHeraldGear(raid, 1, titanguard, equipmentSlotMainhand); // downgrading after the pull cannot qualify
+                raid.equipLoot(1, titanguard, equipmentSlotMainhand); // downgrading after the pull cannot qualify
             else if (gear == HeraldGear.upgradedWeapon)
-                wearHeraldGear(raid, 1, crusadersGlory, equipmentSlotMainhand); // item level 245
+                raid.equipLoot(1, crusadersGlory, equipmentSlotMainhand); // item level 245
             else if (gear == HeraldGear.retry)
             {
                 raid.moveHeroes(console);
@@ -537,7 +537,7 @@ static if (isWotlk)
                 assert(raid.runUntil(() => raid.ask(state) == EncounterState.notStarted, 12.seconds), raid.seen());
                 foreach (ref hero; raid.heroes)
                     hero.session.character.melee.leaveCombatNow();
-                wearHeraldGear(raid, 1, drapeOfTheLithe, equipmentSlotBack);
+                raid.equipLoot(1, drapeOfTheLithe, equipmentSlotBack);
                 raid.moveHeroes(room);
                 raid.engage(boss);
                 assert(raid.ask(state) == EncounterState.inProgress);
@@ -548,28 +548,6 @@ static if (isWotlk)
             assert(raid.earned(3_316) == qualifies && raid.earned(3_316, 1) == qualifies,
                 "the whole raid shares its attempt's eligibility");
         }
-    }
-
-    private void wearHeraldGear(Scene raid, size_t member, uint entry, ubyte slot)
-    {
-        import std.format : format;
-        import std.typecons : No;
-        import dmangos.protocol.item : ClientSwapInvItem;
-        import dmangos.world.core.defines : inventorySlotBag0, inventorySlotItemEnd, inventorySlotItemStart;
-
-        auto player = raid.heroes[member].session.character;
-        player.storeLoot(entry, 1, 0, No.sendError);
-        foreach (ubyte bagSlot; inventorySlotItemStart .. inventorySlotItemEnd)
-            if (auto item = player.state.inventory[inventorySlotBag0, bagSlot])
-                if (item.entry == entry)
-                {
-                    raid.heroes[member].write(Opcode.CMSG_SWAP_INV_ITEM, ClientSwapInvItem(bagSlot, slot));
-                    raid.listen();
-                    const worn = player.state.inventory.equipped(slot);
-                    assert(worn !is null && worn.entry == entry, format!"could not equip %s in %s"(entry, slot));
-                    return;
-                }
-        assert(0, format!"item %s is missing from the backpack"(entry));
     }
 
     private void expirePlanetarium()

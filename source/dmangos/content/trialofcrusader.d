@@ -18,10 +18,46 @@ static if (isWotlk)
     private enum uint floor = 195_527, webDoor = 195_485;
     private enum uint floorKnockup = 68_193, floorNova = 68_198, corpseTeleport = 69_016;
     private enum uint triesShown = 4390, triesRemaining = 4389;
+    private enum ubyte heroicTen = 2;
     private enum uint[4] championsCaches = [195_631, 195_632, 195_633, 195_635];
     private enum uint[8] tribute = [195_668, 195_667, 195_666, 195_665, 195_672, 195_671, 195_670, 195_669];
     private immutable Location arena = Location(563.67f, 139.57f, 393.84f, 4.71f);
     private immutable Location mainEntrance = Location(563.55f, 193.0f, 395.08f, 4.71f);
+
+    // Daelo's September 2009 Dedicated Insanity rules: 245 gear from 10-player Trial, the Emblem of Triumph
+    // vendors (including 245 tier bought with a Trophy from a 10-player chest), and BoE items are allowed.
+    // These inclusive ranges cover the individual equipment records in those 10-player loot and vendor pools.
+    // https://www.bluetracker.gg/wow/topic/us-en/19820876298-a-tribute-to-dedicated-insanity/
+    private immutable uint[2][] tenPlayerGear = [
+        [47_915, 47_935], [47_937, 47_979], [47_988, 48_028], [48_030, 48_030], [48_032, 48_032], [48_034, 48_034],
+        [48_036, 48_036], [48_038, 48_056], [48_693, 48_693], [48_695, 48_695], [48_697, 48_697], [48_699, 48_699],
+        [48_701, 48_701], [48_703, 48_703], [48_705, 48_705], [48_708, 48_714], [49_233, 49_234], [49_237, 49_238],
+    ];
+    private immutable uint[2][] triumphGear = [
+        [47_658, 47_662], [47_664, 47_668], [47_670, 47_675], [47_677, 47_678], [47_681, 47_682], [47_684, 47_699],
+        [47_701, 47_702], [47_704, 47_710], [47_712, 47_716], [47_729, 47_735], [47_753, 47_757], [47_768, 47_772],
+        [47_778, 47_782], [47_803, 47_807], [47_983, 47_987], [48_062, 48_066], [48_077, 48_081], [48_092, 48_096],
+        [48_133, 48_137], [48_148, 48_152], [48_163, 48_167], [48_178, 48_182], [48_193, 48_197], [48_208, 48_212],
+        [48_223, 48_227], [48_238, 48_242], [48_255, 48_259], [48_270, 48_274], [48_285, 48_289], [48_300, 48_304],
+        [48_316, 48_320], [48_331, 48_335], [48_346, 48_350], [48_361, 48_365], [48_376, 48_380], [48_391, 48_395],
+        [48_430, 48_430], [48_446, 48_446], [48_450, 48_450], [48_452, 48_452], [48_454, 48_454], [48_461, 48_465],
+        [48_481, 48_485], [48_496, 48_500], [48_538, 48_542], [48_553, 48_557], [48_575, 48_579], [48_590, 48_594],
+        [48_607, 48_611], [48_622, 48_626], [48_637, 48_641], [48_657, 48_661], [48_722, 48_722], [48_724, 48_724],
+    ];
+    private enum uint firstTributeCloak = 48_666, lastTributeCloak = 48_675;
+    private enum DedicatedGear : ubyte { unchecked, eligible, ineligible }
+
+    private bool dedicatedItem(WornItem item)
+    {
+        import std.algorithm.searching : any;
+
+        if (item.itemLevel < 245)
+            return true;
+        if (item.itemLevel == 245)
+            return item.bindsOnEquip || tenPlayerGear.any!(r => r[0] <= item.entry && item.entry <= r[1])
+                || triumphGear.any!(r => r[0] <= item.entry && item.entry <= r[1]);
+        return item.itemLevel == 258 && firstTributeCloak <= item.entry && item.entry <= lastTributeCloak;
+    }
 
     private enum uint tirion = 34_996, varian = 34_990, garrosh = 34_995;
 
@@ -115,6 +151,7 @@ static if (isWotlk)
         @transient ubyte called; // the rounds whose opening has been spoken
         @transient ubyte released, fallen;
         @appended bool raiderFell; // in a boss's fight
+        @appended DedicatedGear dedicatedGear;
         @transient EntityRef[] snobolds;
         @transient bool firstFell, inTime; // the first champion, or worm; and the others are in time
         @transient int sparedMinions; // snobolds at Icehowl's death, mistresses at Jaraxxus'
@@ -135,6 +172,8 @@ static if (isWotlk)
                 teamChosen = true;
             }
             updateDisplay(copy);
+            if (state == EncounterState.inProgress)
+                checkDedicatedGear(copy);
         }
 
         private void speak(immutable(SpokenLine)[] scene)
@@ -216,6 +255,7 @@ static if (isWotlk)
             {
                 below = true;
                 state = EncounterState.inProgress;
+                checkDedicatedGear(copy);
                 updateDoors(copy);
                 steps.every(Step.watch, 2.seconds);
             }
@@ -307,6 +347,7 @@ static if (isWotlk)
                 return;
             }
             state = EncounterState.inProgress;
+            checkDedicatedGear(copy);
             updateDoors(copy);
             steps.every(Step.watch, 2.seconds);
             snobolds = null;
@@ -553,8 +594,31 @@ static if (isWotlk)
             }
         }
 
-        /// Minions left alive at a boss's death, and the attempts left at the end. (12360 asks for a raid without
-        /// better items: unanswered.)
+        /// The first round starts a tracked lockout. Gear worn in every round counts, including by late arrivals.
+        private void checkDedicatedGear(ref InstanceContext copy)
+        {
+            if (copy.difficulty != heroicTen || dedicatedGear == DedicatedGear.ineligible)
+                return;
+            if (dedicatedGear == DedicatedGear.unchecked && next != Round.beasts)
+                return; // picks up old saves without claiming gear history for completed rounds
+            const checked = copy.anyWornItem(item => !dedicatedItem(item)) ? DedicatedGear.ineligible : DedicatedGear.eligible;
+            if (checked != dedicatedGear)
+            {
+                dedicatedGear = checked;
+                copy.checkpoint();
+            }
+        }
+
+        void on(ref InstanceContext copy, const ref PlayerEquipped e)
+        {
+            if (state == EncounterState.inProgress && dedicatedGear == DedicatedGear.eligible && !dedicatedItem(e.item))
+            {
+                dedicatedGear = DedicatedGear.ineligible;
+                copy.checkpoint();
+            }
+        }
+
+        /// Minions left alive at a boss's death, and the attempts and gear used by the raid.
         void on(ref InstanceContext copy, const ref InstanceCondition e)
         {
             switch (e.id)
@@ -566,6 +630,7 @@ static if (isWotlk)
             case 12_341, 12_342, 12_347, 12_348: copy.answer(attempts >= 45); break; // ... to Mad Skill
             case 12_343, 12_349, 12_350: copy.answer(attempts >= 50); break;         // ... to Insanity, realm first
             case 12_358, 12_359: copy.answer(attempts >= 50 && !raiderFell); break;  // ... to Immortality
+            case 12_360: copy.answer(attempts == 50 && dedicatedGear == DedicatedGear.eligible); break;
             default: break;
             }
         }

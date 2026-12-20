@@ -71,6 +71,20 @@ struct EquippedItemLevels
     uint weapons; /// Main hand, off hand, and ranged slots, including shields and relics.
 }
 
+/// A worn item's template data, before enchantments or transmog.
+struct WornItem
+{
+    uint entry, itemLevel;
+    bool bindsOnEquip;
+}
+
+/// The player successfully equipped an item in an equipment slot.
+struct PlayerEquipped
+{
+    EntityRef player;
+    WornItem item;
+}
+
 /// The core's side of a dungeon script's context.
 interface InstanceHost
 {
@@ -129,6 +143,7 @@ interface InstanceHost
     ActionResult hostUseObject(EntityRef object);
     size_t hostPlayers(EntityRef[] into);
     EquippedItemLevels hostEquippedItemLevels();
+    bool hostAnyWornItem(scope bool delegate(WornItem) predicate);
     ActionResult hostZoneCombat(EntityRef creature);
     EntityRef hostSummonObject(uint entry, Location at, uint seconds);
     size_t hostCreaturesNear(Location at, uint entry, float range, EntityRef[] into);
@@ -386,6 +401,9 @@ struct InstanceContext
 
     /// The highest base item levels worn by any player in this copy.
     EquippedItemLevels equippedItemLevels() { return host.hostEquippedItemLevels(); }
+
+    /// Whether a player in the copy is wearing an item that matches `predicate`.
+    bool anyWornItem(scope bool delegate(WornItem) predicate) { return host.hostAnyWornItem(predicate); }
 
 
     // Dungeon scripts:

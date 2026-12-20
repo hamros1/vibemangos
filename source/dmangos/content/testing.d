@@ -187,6 +187,7 @@ final class TestInstance : InstanceHost
     bool hostRespawnObject(uint, uint) { return false; }
     ActionResult hostUseObject(EntityRef) { return ActionResult.ok; }
     EquippedItemLevels hostEquippedItemLevels() { return EquippedItemLevels.init; }
+    bool hostAnyWornItem(scope bool delegate(WornItem) predicate) { return false; }
 
     size_t hostPlayers(EntityRef[] into)
     {
