@@ -22,6 +22,30 @@ private void allHit(Party party, Creature boss, uint damage)
         dealDamage(party.map.unit(p.character.state.guid), party.map.unitOf(boss), damage, Blow.spell());
 }
 
+/// Out of combat, Hydross summons an elemental that walks through purification and despawns at the end of its route.
+private void hydrossElementals(WorldData data, ClientData client)
+{
+    enum uint tainted = 21_253, purified = 21_260, summon = 36_459, purify = 36_461;
+    auto party = new Party(data, client, serpentshrine, Position(-270, -380, -0.75f));
+    party.keepAtFullHealth = party.lastingHealth = true;
+    auto boss = party.mobs(21_216)[0];
+    party.waitUntil(() => party.mobs(tainted).length == 1, 23, "Hydross summons his first out-of-combat elemental");
+    const first = party.mobs(tainted)[0].guid;
+    party.waitUntil(() {
+        const elemental = party.map.creatureAt(first);
+        return elemental !is null && elemental.template_.entry == purified;
+    }, 120, "the first elemental reaches Hydross and is purified");
+    assert(party.sawCast(purify) && !boss.ai.inCombat);
+    party.waitUntil(() => party.map.creatureAt(first) is null, 120, "the purified elemental leaves at the route's end");
+
+    allHit(party, boss, 1);
+    const summoned = party.log.casts.get(summon, 0);
+    foreach (_; 0 .. 220)
+        party.tick();
+    assert(boss.ai.inCombat && party.log.casts.get(summon, 0) == summoned,
+        "no pre-pull elemental summons in combat");
+}
+
 /// Hydross: his helpers' beams out of a fight; pure, Water Tomb and the first Mark of Hydross; drawn out of the
 /// Cleansing Field he is corrupted (the beams stop, four tainted spawns); back in it pure again (four pure spawns);
 /// his death ends the fight.
@@ -282,7 +306,7 @@ void checkSerpentshrine(WorldData data, ClientData client)
     import std.stdio : stderr;
 
     bool passed = true;
-    foreach (check; [&hydross, &lurkerBelow, &leotheras, &morogrim, &karathress, &ladyVashj])
+    foreach (check; [&hydrossElementals, &hydross, &lurkerBelow, &leotheras, &morogrim, &karathress, &ladyVashj])
         try
             check(data, client);
         catch (AssertError e)

@@ -20,11 +20,11 @@
 /// The Cleansing Field is its helper's area aura on friends (37935, by its addon), which the core does not yet put on
 /// others: Hydross is in it within its 20 yards of the helper.
 ///
-/// Left out: the water elementals summoned around him before a fight (their purification is the world database's;
-/// summoned alone every twenty seconds they would gather, hostile, for an hour and more).
+/// In 2.4.3, the pre-pull water elementals walk the imported route past Hydross, where its waypoint script purifies them.
 module dmangos.content.serpentshrine;
 
 import core.time : Duration;
+import dmangos.clientversion : byVersion;
 import dmangos.scripting;
 
 enum : uint
@@ -167,6 +167,7 @@ private enum uint frost = 1 << 4, nature = 1 << 3;
 @creature("boss_hydross_the_unstable")
 struct Hydross
 {
+    private enum uint summonWaterElemental = 36_459;
     enum Phase : ubyte { pure_, corrupted }
     Phases!Phase phase;
     static immutable Ability[] abilities = [
@@ -201,9 +202,8 @@ struct Hydross
           phases: inPhases(Phase.corrupted) },
     ];
     Abilities!abilities casts;
-    // own timers: his helpers' beams out of a fight; whether the Cleansing Field's aura is on him (its going and
-    // coming are his changes).
-    enum Step : ubyte { beams, field }
+    // Out of combat: his helpers' beams and the elementals. In combat: the Cleansing Field boundary.
+    enum Step : ubyte { beams, field, elemental }
     Schedule!Step steps;
 
     void on(ref CreatureContext me, const ref Reset e)
@@ -211,18 +211,32 @@ struct Hydross
         phase.go(this, me, Phase.pure_);
         becomePure(me);
         steps.clear();
-        steps.after(Step.beams, 5.seconds);
+        idleTimers();
     }
     void on(ref CreatureContext me, const ref Spawned e)
     {
         becomePure(me);
+        idleTimers();
+    }
+
+    private void idleTimers()
+    {
         steps.after(Step.beams, 5.seconds);
+        static if (byVersion!(false, true, false))
+            steps.every(Step.elemental, 20.seconds);
     }
 
     void on(ref CreatureContext me, const ref EnteredCombat e)
     {
         me.sayText(20_231); // "I cannot allow you to interfere!"
+        steps.cancel(Step.elemental);
         steps.after(Step.field, 1.seconds);
+    }
+
+    void on(ref CreatureContext me, const ref SpellSummoned e)
+    {
+        if (e.spell == summonWaterElemental)
+            me.walkPathOf(e.summoned);
     }
 
     void on(ref CreatureContext me, const ref KilledUnit e)
@@ -243,6 +257,10 @@ struct Hydross
         case Step.beams:
             if (!me.inCombat)
                 beams(me, on: true);
+            break;
+        case Step.elemental:
+            if (!me.inCombat)
+                me.castSelf(summonWaterElemental);
             break;
         case Step.field:
             if (!me.inCombat)
