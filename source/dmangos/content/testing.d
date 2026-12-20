@@ -346,6 +346,7 @@ final class TestObject : GameObjectHost
     bool[uint] holidays; /// the holidays on (`hostGameEventActive`)
     bool hostGameEventActive(uint id, bool) { return (id in holidays) !is null; }
     void hostAuraAround(uint spell) { log ~= "aura around " ~ spell.to!string; }
+    void hostMaintainAuraAround(bool active) { log ~= format("maintain aura %s", active); }
     RuleBook hostObjectRules() { return null; }
 
     void hostPlayMusicBySide(uint alliance, uint horde)

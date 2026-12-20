@@ -1261,6 +1261,7 @@ interface GameObjectHost
     ActionResult hostObjectEmote(EntityRef creature, uint emote);
     bool hostGameEventActive(uint id, bool holiday);
     void hostAuraAround(uint spell);
+    void hostMaintainAuraAround(bool active);
     void hostPlayMusicBySide(uint alliance, uint horde);
     RuleBook hostObjectRules();
 }
@@ -1464,6 +1465,9 @@ struct GameObjectContext
     bool holidayActive(uint holiday) { return host.hostGameEventActive(holiday, holiday: true); }
     /// `spell`'s aura from it on the players within the spell's radius of it, as its trap's (an Air Bubbles fissure).
     void auraAround(uint spell) { host.hostAuraAround(spell); }
+
+    /// Renew the object's configured area aura or remove it from players in this copy.
+    void maintainAuraAround(bool active = true) { host.hostMaintainAuraAround(active); }
     /// Plays music `alliance` to the Alliance's players who see it, and `horde` to the Horde's.
     void playMusicBySide(uint alliance, uint horde) { host.hostPlayMusicBySide(alliance, horde); }
     /// The database's rules (`dmangos.scripting.rulebook`); null where there are none.

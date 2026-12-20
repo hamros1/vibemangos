@@ -465,6 +465,8 @@ package(dmangos.world):
     /// The area auras this player gives go from everyone it gave them to (it leaves, dies, logs out).
     package(dmangos.world) void areaOnLeave()
     {
+        import dmangos.world.objects : HighGuid, highGuidOf;
+
         foreach (key, given; areaAuraGiven)
             takeAreaAuraKey(key, given);
         areaAuraGiven = null;
@@ -472,6 +474,10 @@ package(dmangos.world):
             if (me.state.auras.find(key.spell, key.source) is received.aura)
                 removeAura(received.aura);
         receivedAreaAuras = null;
+        if (me.state !is null)
+            foreach (aura; me.state.auras.list.dup)
+                if (highGuidOf(aura.caster) == HighGuid.gameObject && partyAreaAura(aura.spell))
+                    removeAura(aura);
     }
 
     private void takeAreaAuraKey(const AreaAuraKey key, const(ulong)[] given)

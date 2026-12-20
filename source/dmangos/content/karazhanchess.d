@@ -29,8 +29,8 @@
 /// Poison Cloud are cast at their target (CMaNGOS: through their selector spells); each piece cheated on casts the
 /// cheat's spell on itself (CMaNGOS: Medivh's selector spells); the victory tools light where they stand (CMaNGOS:
 /// hopping between squares); the side stalkers applaud once (CMaNGOS: an emote state); the
-/// players' king's option waits while the board is set again. Not done: the chessboard's aura (Game In Session),
-/// the chest bunny's kill.
+/// players' king's option waits while the board is set again. The Chessboard keeps Game In Session on nearby players.
+/// The chest bunny has no cleanup script.
 module dmangos.content.karazhanchess;
 
 import core.time : msecs, seconds;
@@ -62,6 +62,7 @@ private enum Kind : ubyte { pawn, knight, bishop, queen, rook, king }
 /// Where the board is (the Chessboard's place), and how far it reaches.
 private immutable Location board = Location(-11080.6, -1876.4, 220.7);
 private enum float boardReach = 60;
+private enum uint chessboard = 185_324;
 
 enum Tag chessTaken = tag!"karazhan.chess_taken", chessBegin = tag!"karazhan.chess_begin",
     chessOver = tag!"karazhan.chess_over", chessHome = tag!"karazhan.chess_home",
@@ -164,6 +165,44 @@ private enum : uint
 
 /// The chess event's steps in Karazhan's dungeon script.
 enum ChessStep : ubyte { reset, victory, victoryEnd }
+
+/// The Chessboard's native aura keeps nearby players from fighting or casting with their own characters.
+@gameObject("go_aura_generator")
+struct Chessboard
+{
+    enum Step : ubyte { renew }
+    @transient Schedule!Step aura;
+
+    void on(ref GameObjectContext object, const ref Spawned e)
+    {
+        if (object.self.entry != chessboard)
+            return;
+        const state = object.askDungeon(chessState);
+        if (state == EncounterState.inProgress || state == EncounterState.special)
+            begin(object);
+    }
+
+    void on(ref GameObjectContext object, const ref Signal e)
+    {
+        if (object.self.entry != chessboard)
+            return;
+        if (e.id == chessBegin)
+            begin(object);
+        else if (e.id == chessOver)
+        {
+            aura.clear();
+            object.maintainAuraAround(active: false);
+        }
+    }
+
+    void on(ref GameObjectContext object, Step step) { object.maintainAuraAround(); }
+
+    private void begin(ref GameObjectContext object)
+    {
+        aura.every(Step.renew, 1.seconds);
+        object.maintainAuraAround();
+    }
+}
 
 /**
  * The chess event's part of Karazhan's dungeon script: the players' side, the game begun, a piece fallen and its
@@ -276,6 +315,7 @@ struct ChessGame
                     copy.signal(piece, chessBegin, !friendly && s + 1 != side ? 1 : 0);
         if (medivh)
             copy.signal(medivh, chessBegin, friendly); // (no cheats in a friendly game)
+        copy.signalObjects(chessboard, chessBegin);
         copy.checkpoint();
         return friendly ? EncounterState.special : EncounterState.inProgress;
     }
@@ -346,6 +386,7 @@ struct ChessGame
     /// applauding; won, the chest and the victory lights; 35 seconds on the board set again.
     private void over(ref InstanceContext copy, bool won, bool friendly, ubyte kingSide, ref Schedule!ChessStep steps)
     {
+        copy.signalObjects(chessboard, chessOver);
         if (medivh)
         {
             copy.castSpell(medivh, gameOver, medivh);

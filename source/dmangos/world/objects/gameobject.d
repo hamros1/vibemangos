@@ -53,6 +53,7 @@ enum GameObjectType : uint
     flagStand = 24,     /// a battleground's flag at its base
     fishingHole = 25,   /// a school of fish: a catch near it comes from it
     flagDrop = 26,      /// a battleground's flag on the ground
+    auraGenerator = 30, /// a spell aura sustained around the object
     barberChair = 32,   /// 3.3.5a's: sitting in it opens the barber shop; data0 its height, data1 its slots
     destructibleBuilding = 33, /// 3.3.5a's: a siege's wall, tower or gate (`dmangos.world.objects.buildings`)
     guildBank = 34,     /// 2.4.3's guild vault

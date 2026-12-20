@@ -234,6 +234,50 @@ final class ObjectScripts
                     session.auras.add(makeAura(spell, go.guid, level, lasts, No.positive, amounts));
         }
 
+        void hostMaintainAuraAround(bool active)
+        {
+            import dmangos.world.objects.gameobject : GameObjectType;
+            import dmangos.world.spells.auras : makeAura;
+            import dmangos.world.spells.casting : effectValue;
+
+            if (go.type != GameObjectType.auraGenerator)
+                return;
+            const data = go.template_.data;
+            const spell = env.worldData.spells.spell(cast(uint) data[2]);
+            if (spell is null || data[1] <= 0)
+                return;
+            const rangeSquared = cast(float) data[1] ^^ 2;
+            int[3] amounts;
+            foreach (i; 0 .. amounts.length)
+                amounts[i] = effectValue(*spell, i, spell.spellLevel, 0);
+
+            // A lease covers a missed pulse or a player leaving the instance. Its displayed duration is indefinite.
+            enum lease = 2_500;
+            foreach (who; map.playersNow())
+            {
+                if (who.state is null)
+                    continue;
+                auto player = map.unit(who.state.guid).session;
+                if (player is null)
+                    continue;
+                auto held = player.state.auras.find(spell.id, go.guid);
+                const inRange = active && player.state.alive && player.state.position.distanceSq(go.position) < rangeSquared;
+                if (!inRange)
+                {
+                    if (held !is null)
+                        player.auras.removeAura(held);
+                }
+                else if (held !is null)
+                    held.duration = lease;
+                else
+                {
+                    auto aura = makeAura(spell, go.guid, spell.spellLevel, -1, Yes.positive, amounts);
+                    aura.duration = lease;
+                    player.auras.add(aura);
+                }
+            }
+        }
+
         void hostDoor(bool open)
         {
             go.setDoorOpen(open);
