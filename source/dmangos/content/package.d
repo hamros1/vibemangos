@@ -348,6 +348,9 @@ version (ClientWotlk) private alias wrathLegacyInstances = AliasSeq!(dmangos.con
     dmangos.content.ramparts, dmangos.content.slavepens);
 else private alias wrathLegacyInstances = AliasSeq!();
 
+version (ClientWotlk) private alias wrathLegacyOutland = AliasSeq!(dmangos.content.outlandbosses);
+else private alias wrathLegacyOutland = AliasSeq!();
+
 /// Every module holding scripts.
 version (ClientTbc) private alias tbcInstances = AliasSeq!(
     dmangos.content.ramparts, dmangos.content.bloodfurnace, dmangos.content.shatteredhalls,
@@ -388,7 +391,7 @@ version (WithHolidays) private alias holidays = AliasSeq!(
     dmangos.content.holidays_wrath);
 else private alias holidays = AliasSeq!();
 
-alias scriptModules = AliasSeq!(tbcInstances, wrathLegacyInstances, holidays,
+alias scriptModules = AliasSeq!(tbcInstances, wrathLegacyInstances, wrathLegacyOutland, holidays,
     dmangos.content.scourgeinvasion, dmangos.content.deadmines,
     dmangos.content.westfall, dmangos.content.spells,
     dmangos.content.stormwind, dmangos.content.ungoro, dmangos.content.shadowfang,

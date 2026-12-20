@@ -1,7 +1,9 @@
-/// Outland's world bosses and Shattrath City's scripts on build 8606 and the imported world: Doom Lord Kazzak,
-/// Doomwalker, Terokk; "Dirty" Larry, Sal'salabim, Khadgar's Servant.
+/// Outland's world bosses on both expansion clients, and 2.4.3's Shattrath City scripts.
 module dmangos.world.tests.realrules_outlandrest;
-version (ClientTbc):
+
+import dmangos.clientversion : byVersion;
+
+static if (byVersion!(0, 1, 1)):
 
 import std.format : format;
 import std.typecons : Yes;
@@ -76,6 +78,7 @@ private void kazzak(WorldData d, ClientData c)
     enum uint reflection = 21_063, reflectionHeal = 21_064, captureSoul = 32_966, voidBolt = 21_066;
     auto p = party(d, c, Position(935, 2265, 306));
     auto boss = p.mobs(18_728)[0];
+    assert(boss.ai.behaviourName == "boss_doomlord_kazzak", "Kazzak has his database script");
     pull(p, boss);
     p.waitUntil(() => p.heard(20_077) || p.heard(20_078), 3, "his words at the pull");
     p.waitUntil(() => p.sawCast(16_044), 12, "Cleave (his spell list)");
@@ -149,6 +152,7 @@ private void doomwalker(WorldData d, ClientData c)
 {
     auto p = party(d, c, Position(-3570, 233, 44));
     auto boss = p.mobs(17_711)[0];
+    assert(boss.ai.behaviourName == "boss_doomwalker", "Doomwalker has his database script");
     pull(p, boss);
     p.waitUntil(() => p.heard(20_941), 3, "his words at the pull");
     p.waitUntil(() => p.sawCast(32_636), 50, "Overrun (his spell list)");
@@ -162,6 +166,8 @@ private void doomwalker(WorldData d, ClientData c)
 
 private void terokk(WorldData d, ClientData c)
 {
+    import std.algorithm.iteration : filter;
+    import std.array : array;
     import dmangos.world.spells.casting : SpellTargets, TargetFlags;
 
     auto p = party(d, c, Position(-3795, 3505, 287));
@@ -169,13 +175,16 @@ private void terokk(WorldData d, ClientData c)
     me.spells.castSpell(p.world.worldData.spells.spell(41_004), SpellTargets(TargetFlags.self, 0), Yes.triggered, 0);
     p.waitUntil(() => p.mobs(21_838).length == 1, 2, "Terokk called");
     auto boss = p.mobs(21_838)[0];
+    assert(boss.ai.behaviourName == "boss_terokk", "Terokk has his database script");
     p.waitUntil(() => p.heard(21_639), 4, "his words as he comes");
     p.waitUntil(() => boss.ai.inCombat, 10, "he fights in nine seconds");
+    auto calledAces() { return p.mobs(23_377).filter!(ace => ace.summon.summoner == boss.guid).array; }
+    assert(!calledAces().length, "Terokk calls his own Aces only after losing half his health");
     downTo(p, boss, 49);
-    p.waitUntil(() => p.mobs(23_377).length == 3, 2, "three Skyguard Aces at half");
+    p.waitUntil(() => calledAces().length == 3, 2, "three Skyguard Aces at half");
     // (their leader's words, a zone yell from 460 yards off, are heard by range in the open world)
     p.waitUntil(() => p.sawCast(40_721), 15, "Shadow Bolt Volley");
-    auto leader = p.mobs(23_377)[0];
+    auto leader = calledAces()[0];
     p.waitUntil(() => leader.position.distanceSq(boss.position) < 120 * 120, 40,
         format!"the Aces above the shrine (at %s)"(leader.position));
     downTo(p, boss, 24);
@@ -263,4 +272,18 @@ void checkOutlandRest(WorldData d, ClientData c)
     dirtyLarry(d, c);
     salsalabim(d, c);
     khadgarsServant(d, c);
+}
+
+version (ClientWotlk) version (unittest) unittest
+{
+    import dmangos.world.tests.realspelltests : RealWorld, haveRealData;
+
+    if (!haveRealData())
+        return;
+    auto visit = RealWorld.make();
+    auto data = visit.context.worldData;
+    auto client = visit.context.editClientData;
+    kazzak(data, client);
+    doomwalker(data, client);
+    terokk(data, client);
 }
