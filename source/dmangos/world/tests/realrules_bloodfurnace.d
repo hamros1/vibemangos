@@ -1,10 +1,11 @@
-/// The Blood Furnace on the 2.4.3 spells, prisoners, doors and creature AI.
+/// The Blood Furnace on each expansion's real spells, prisoners, doors and creature AI.
 module dmangos.world.tests.realrules_bloodfurnace;
 
 import std.typecons : Flag, No, Yes;
-version (ClientTbc):
+import dmangos.clientversion : byVersion;
+static if (byVersion!(0, 1, 1)):
 
-import dmangos.scripting.api : EncounterState, EntityRef;
+import dmangos.scripting.api : EncounterState, EntityRef, UnitFlag;
 import dmangos.world.data.clientdata : ClientData;
 import dmangos.world.data.worlddata : WorldData;
 import dmangos.world.objects.gameobject : GameObject, goStateActive;
@@ -18,6 +19,18 @@ private GameObject dungeonObject(Party party, uint entry)
         if (auto go = cast(GameObject) o)
             if (go.spawn.entry == entry) return go;
     assert(false, "missing Blood Furnace object");
+}
+
+private void useLever(Party party, GameObject lever)
+{
+    import dmangos.bytes : ByteWriter;
+    import dmangos.protocol.opcodes : Opcode;
+
+    party.move(0, lever.position);
+    ByteWriter request;
+    request.put(lever.guid);
+    party.players[0].fromHome(Opcode.CMSG_GAMEOBJ_USE, request.data);
+    party.tick();
 }
 
 private void maker(WorldData data, ClientData client, bool heroic)
@@ -42,7 +55,7 @@ private void broggok(WorldData data, ClientData client, bool heroic)
     auto party = new Party(data, client, 542, Position(455, 85, 10), heroic);
     auto lever = dungeonObject(party, 181982);
     enum doors = [181817u, 181818u, 181820u, 181821u];
-    party.world.objectScripts.gameObjectUsed(lever, party.map, party.players[0].character.state.guid);
+    useLever(party, lever);
     foreach (wave, entry; doors)
     {
         auto door = dungeonObject(party, entry);
@@ -87,18 +100,34 @@ private void kelidan(WorldData data, ClientData client, bool heroic)
     auto boss = party.mobs(17377)[0];
     auto channels = party.mobs(17653);
     assert(channels.length == 5);
+    assert(boss.ai.behaviourName == "boss_kelidan_the_breaker");
+    static if (byVersion!(0, 0, 1))
+    {
+        const dungeon = heroic ? 187 : 137;
+        const slot = client.lfgDungeons.lookup(dungeon).slot;
+        auto group = party.world.groups.of(party.players[0].character.state.guid);
+        group.formedForDungeon(slot, null, null);
+    }
     foreach (c; channels)
     {
-        assert(boss.values.unitFlags & 0x02000000, "Keli'dan waits for the last channeler");
+        assert(boss.values.unitFlags & UnitFlag.uninteractible, "Keli'dan waits for the last channeler");
         party.hit(c, c.values.health);
     }
     party.tick();
-    assert(!(boss.values.unitFlags & 0x02000000), "Keli'dan breaks free");
+    assert(!(boss.values.unitFlags & UnitFlag.uninteractible), "Keli'dan breaks free");
     party.waitUntil(() => boss.auras.find(30940) !is null, 35, "Keli'dan warns of Burning Nova");
     party.waitUntil(() => party.log.damageEvents.get(heroic ? 37371 : 33775, 0) > 0, 10, "Fire Nova follows its warning");
+    static if (byVersion!(0, 0, 1))
+        assert(!party.world.dungeons.encountersDone(party.map.instanceId) && !(group.dungeonFlags & 2),
+            "channelers and Fire Nova do not complete the encounter");
     party.hit(boss, boss.values.health);
     party.tick();
     assert(dungeonObject(party, 181823).goState == goStateActive);
+    static if (byVersion!(0, 0, 1))
+    {
+        assert(party.world.dungeons.encountersDone(party.map.instanceId) & 4);
+        party.waitUntil(() => (group.dungeonFlags & 2) != 0, 3, "Keli'dan completes the Dungeon Finder run");
+    }
 }
 
 private void prisonWipe(WorldData data, ClientData client)
@@ -115,7 +144,7 @@ private void prisonWipe(WorldData data, ClientData client)
     assert(wave.length >= 2 && trash !is null);
     party.hit(trash, trash.values.health);
     party.tick();
-    party.world.objectScripts.gameObjectUsed(lever, party.map, party.players[0].character.state.guid);
+    useLever(party, lever);
     party.hit(wave[0], wave[0].values.health);
     party.tick();
     wave[1].ai.evadeWithLinked();
@@ -131,4 +160,15 @@ void checkBloodFurnace(WorldData data, ClientData client)
     import dmangos.world.tests.encountertestparty : checkBosses;
     checkBosses(data, client, &maker, &broggok, &kelidan);
     prisonWipe(data, client);
+}
+
+version (ClientWotlk) version (unittest) unittest
+{
+    import dmangos.world.tests.realspelltests : RealWorld, haveRealData;
+
+    if (haveRealData())
+    {
+        auto lab = RealWorld.make();
+        checkBloodFurnace(lab.context.worldData, lab.context.editClientData);
+    }
 }

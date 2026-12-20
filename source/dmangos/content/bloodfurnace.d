@@ -1,4 +1,4 @@
-/// The Blood Furnace (map 542). Build 8606 supplies the spell effects; the world supplies
+/// The Blood Furnace (map 542). The expansion clients supply the spell effects; the world supplies
 /// The Maker's EventAI and his and Broggok's spell lists, including their heroic variants.
 /// WoWWiki revisions 3199431, 3995418 and 1820277 describe Domination, the cell order and the
 /// five channelers. Exact Keli'dan and channeler cooldowns are estimates cross-checked with SD2.

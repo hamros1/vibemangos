@@ -256,5 +256,5 @@ void checkBosses(WorldData data, ClientData client, void function(WorldData, Cli
                 stderr.writeln(heroic ? "Heroic " : "Normal ", e);
                 passed = false;
             }
-    assert(passed, "2.4.3 encounter assertions failed");
+    assert(passed, "Encounter assertions failed");
 }
