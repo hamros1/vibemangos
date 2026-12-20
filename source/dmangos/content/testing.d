@@ -61,6 +61,7 @@ final class TestInstance : InstanceHost
         return ActionResult.ok;
     }
     uint hostInstanceId() { return 1; }
+    void hostChannelRitual(EntityRef player, EntityRef object) {}
     long hostUnixTime() { return 0; }
     ActionResult hostDoor(EntityRef door, bool open)
     {

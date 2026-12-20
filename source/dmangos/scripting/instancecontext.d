@@ -141,6 +141,7 @@ interface InstanceHost
     ActionResult hostDespawnObject(EntityRef object);
     bool hostRespawnObject(uint entry, uint seconds);
     ActionResult hostUseObject(EntityRef object);
+    void hostChannelRitual(EntityRef player, EntityRef object);
     size_t hostPlayers(EntityRef[] into);
     EquippedItemLevels hostEquippedItemLevels();
     bool hostAnyWornItem(scope bool delegate(WornItem) predicate);
@@ -396,6 +397,9 @@ struct InstanceContext
 
     /// A door or button is used: it opens (or closes), and goes back by itself after its time.
     ActionResult useObject(EntityRef object) { return host.hostUseObject(object); }
+
+    /// Join a placed ritual that counts only players still channeling at it.
+    void channelRitual(EntityRef player, EntityRef object) { host.hostChannelRitual(player, object); }
 
     /// The players in the copy, as many as `into` holds.
     size_t players(EntityRef[] into) { return host.hostPlayers(into); }

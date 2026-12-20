@@ -327,7 +327,7 @@ final class Rituals
      * A player clicks the portal `go` (`GameObject::Use`): it joins the ritual once, and when enough have joined
      * the ritual is done.
      */
-    package void joinRitual(GameObject go)
+    package(dmangos.world) void joinRitual(GameObject go, Flag!"activeParticipants" active = No.activeParticipants)
     {
         const r = RitualData.of(go.template_.data[]);
         enum uint notInCombat = 0x10000000; // SPELL_ATTR_NOT_IN_COMBAT_ONLY_PEACEFUL
@@ -342,26 +342,50 @@ final class Rituals
                     || !groups.sameGroup(me.state.guid, go.owner))
                 return;
         }
-        else if (go.ritualUsers.length && r.grouped && !groups.sameGroup(me.state.guid, go.ritualUsers[0]))
-            return;
+        else
+        {
+            if (active)
+                pruneRitualChannels(go);
+            if (go.ritualUsers.length && r.grouped && !groups.sameGroup(me.state.guid, go.ritualUsers[0]))
+                return;
+        }
         import std.algorithm.searching : canFind;
 
         if (go.owner && !r.animSpell)
             pruneRitualChannels(go);
         if (go.ritualUsers.canFind(me.state.guid))
             return;
+        if (active && !startRitualAnimation(go, r.animSpell))
+            return;
         go.ritualUsers ~= me.state.guid;
-        if (const anim = r.animSpell ? env.worldData.spells.spell(r.animSpell) : null)
-            me.spells.castSpell(anim, SpellTargets(TargetFlags.self, 0), No.triggered, 0);
-        else if (const ritual = env.worldData.spells.spell(go.ritualSpell))
+        if (!active)
         {
-            me.spells.channel.object = go.guid; // the ritual's channel alone, without its effects (`TRIGGERED_CHANNEL_ONLY`)
-            me.spells.channel.start(ritual, go.guid);
+            if (const anim = r.animSpell ? env.worldData.spells.spell(r.animSpell) : null)
+                me.spells.castSpell(anim, SpellTargets(TargetFlags.self, 0), No.triggered, 0);
+            else if (const ritual = env.worldData.spells.spell(go.ritualSpell))
+            {
+                me.spells.channel.object = go.guid; // the ritual's channel alone, without its effects
+                me.spells.channel.start(ritual, go.guid);
+            }
         }
         if (go.ritualUsers.length >= r.participants)
-            completeRitual(go, r, owner);
+            completeRitual(go, r, owner, active);
         else if (owner !is null)
             owner.pets.checkpointSummons(Yes.immediate);
+    }
+
+    /// The animation's real spell sets the channel and aura, with the shared ritual object as its channel target.
+    private bool startRitualAnimation(GameObject go, uint spell)
+    {
+        import dmangos.world.spells.casting : SpellCastResult;
+
+        const anim = env.worldData.spells.spell(spell);
+        if (anim is null || !anim.isChannelled)
+            return false;
+        me.spells.channel.object = go.guid;
+        const result = me.spells.castSpell(anim, SpellTargets(TargetFlags.self, 0), No.triggered, 0);
+        me.spells.channel.object = 0;
+        return result == SpellCastResult.ok && channelsRitualAt(go.guid);
     }
 
     private void pruneRitualChannels(GameObject go)
@@ -391,7 +415,7 @@ final class Rituals
     }
 
     /// Enough have joined (`TriggerSummoningRitual`): the channels end, the portal goes, the summons is cast.
-    private void completeRitual(GameObject go, const RitualData r, Character owner)
+    private void completeRitual(GameObject go, const RitualData r, Character owner, Flag!"activeParticipants" active)
     {
         auto caster = owner !is null ? owner : go.ritualUsers.length ? players.onlinePlayer(
             go.ritualUsers[0]) : null;
@@ -401,7 +425,12 @@ final class Rituals
             if (auto user = players.onlinePlayer(guid))
             {
                 if (user.map is me.map && user.rituals.channelsRitualAt(go.guid))
+                {
                     user.spells.channel.end(No.cancelled);
+                    if (active)
+                        if (auto aura = user.state.auras.find(r.animSpell, guid))
+                            user.auras.removeAura(aura);
+                }
             }
             else if (owner !is null)
                 owner.rituals.sendRitualAction(PartySummon.Action.finishRitual, guid, go.guid);
@@ -418,7 +447,11 @@ final class Rituals
                 if (spell.hasEffect(SpellEffect.summonPlayer) && !me.map.unit(target))
                     caster.rituals.summonPlayerEffect(target);
                 else
-                    caster.spells.castSpell(spell, SpellTargets(TargetFlags.unit, target), Yes.triggered, 0);
+                {
+                    const targets = active ? SpellTargets(TargetFlags.gameObject, 0, go.guid)
+                        : SpellTargets(TargetFlags.unit, target);
+                    caster.spells.castSpell(spell, targets, Yes.triggered, 0);
+                }
             }
     }
 

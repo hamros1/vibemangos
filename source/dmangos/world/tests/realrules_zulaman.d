@@ -21,9 +21,9 @@ private struct Run
     Party party;
     alias party this;
 
-    this(WorldData data, ClientData client, Position at)
+    this(WorldData data, ClientData client, Position at, uint memberCount = 3)
     {
-        party = new Party(data, client, zulAman, at);
+        party = new Party(data, client, zulAman, at, memberCount: memberCount);
         party.keepAtFullHealth = party.lastingHealth = true;
     }
 
@@ -73,7 +73,7 @@ private struct Run
         import dmangos.bytes : ByteWriter;
         import dmangos.protocol.opcodes : Opcode;
 
-        party.move(who, Position(go.position.x - 1.5f, go.position.y + who, go.position.z));
+        party.move(who, Position(go.position.x - 1.5f, go.position.y + 0.35f * who, go.position.z));
         ByteWriter b;
         b.put(go.guid);
         party.players[who].fromHome(Opcode.CMSG_GAMEOBJ_USE, b.data.dup);
@@ -132,11 +132,14 @@ private struct Run
 
 }
 
-/// The gate: Harrison asked, the gong banged by three, the run begun (the Hex Lord's words), his fall, the guardians'
+/// The gate: Harrison asked, the gong banged by five, the run begun (the Hex Lord's words), his fall, the guardians'
 /// alarm; Nalorakk's packs, Nalorakk, fifteen minutes more; Tanzar calling, freed, his trunk opened.
 private void gateAndTanzar(WorldData data, ClientData client)
 {
-    auto run = Run(data, client, Position(120.7, 1668, 42.02));
+    import dmangos.bytes : ByteWriter;
+    import dmangos.protocol.opcodes : Opcode;
+
+    auto run = Run(data, client, Position(120.7, 1668, 42.02), 5);
     auto harrison = run.mob(24358);
     assert(harrison.ai.behaviourName == "npc_harrison_jones_za");
     run.talk(harrison);
@@ -145,8 +148,16 @@ private void gateAndTanzar(WorldData data, ClientData client)
     auto gong = run.object(187359);
     assert(!(gong.values.objectFlags & 0x10), "the gong usable");
     assert(!run.world.dungeons.instanceResetAt(run.map.instanceId), "talking to Harrison does not save the raid");
-    foreach (who; 0 .. 3)
+    foreach (who; 0 .. 4)
         run.use(gong, who);
+    assert(run.state(runState) == EncounterState.notStarted, "four channels cannot break the seal");
+    assert(run.players[0].character.rituals.channelsRitualAt(gong.guid), "the gong channels its native animation");
+    ByteWriter cancel;
+    cancel.put(45_222u);
+    run.players[0].fromHome(Opcode.CMSG_CANCEL_CHANNELLING, cancel.data);
+    run.use(gong, 4);
+    assert(run.state(runState) == EncounterState.notStarted, "a cancelled channel cannot break the seal");
+    run.use(gong, 0);
     assert(run.state(runState) == EncounterState.special, format("the seal broken, not %s", run.state(runState)));
     assert(run.world.dungeons.instanceResetAt(run.map.instanceId) > 0, "breaking the seal saves the raid");
     run.waitUntil(() => run.state(runState) == EncounterState.inProgress, 60, "the run begun");

@@ -79,7 +79,7 @@ class Party
 
     this(WorldData data, ClientData client, uint mapId, Position at, bool heroic = false, ubyte level = 70,
         ubyte thirdClass = 1,
-        ubyte thirdRace = 1, ubyte thirdLevel = 0)
+        ubyte thirdRace = 1, ubyte thirdLevel = 0, uint memberCount = 3)
     {
         auto db = new MemoryWorldDatabase;
         if (const health = data.spells.spell(40604))
@@ -94,13 +94,15 @@ class Party
         world.playerRelay = log;
         now = MonoTime.currTime;
         world.clock = () => now;
-        foreach (i; 1u .. 4u)
+        static immutable names = ["First", "Second", "Third", "Fourth", "Fifth"];
+        assert(memberCount <= names.length);
+        foreach (i; 1u .. memberCount + 1)
         {
             WorldAccount account;
             account.id = i;
             CharacterData row;
             row.guid = row.account = i;
-            row.name = ["First", "Second", "Third"][i-1];
+            row.name = names[i - 1];
             row.race = i == 3 ? thirdRace : 1;
             row.classId = i == 3 ? thirdClass : 1;
             row.level = i == 3 && thirdLevel ? thirdLevel : level;
@@ -127,8 +129,8 @@ class Party
         auto group = world.groups.newGroup();
         group.addLeaderInvite(1, "First");
         group.create();
-        group.addMember(2, "Second");
-        group.addMember(3, "Third");
+        foreach (i; 2u .. memberCount + 1)
+            group.addMember(i, names[i - 1]);
         map.random.seed(23819);
         world.spawnRandom.seed(23819);
     }

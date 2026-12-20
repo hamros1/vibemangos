@@ -3,8 +3,8 @@
 /// Facts from CMaNGOS-tbc's `instance_zulaman`, `zulaman.cpp` and its scripts' timers and choices, its world DB (the
 /// walks, in world fix 0009), TrinityCore's world DB (the Hex Lord's place: CMaNGOS-tbc's has not his spawn), 2.4.3's
 /// Spell.dbc (each spell below is there) and broadcast_text (each line; the few it has not are script_text's).
-/// - Harrison Jones asked walks to the Strange Gong and bangs it; three players with him break the seal (his words;
-///   the gong's ritual asks five, CMaNGOS-tbc's data, which his line does not): on he walks, the
+/// - Harrison Jones asked walks to the Strange Gong and bangs it. In 2.4.3 five players channel together, as its
+///   ritual data and 2008 accounts describe. On he walks, the
 ///   Massive Gate opens and the run begins (the Hex Lord's words); at its end a guardian's spear fells him, and the
 ///   two guardians at the gate fight ("More intruders!").
 /// - The run: 20 minutes on the frame, 10 more for Akil'zon, 15 for Nalorakk; each of the four first bosses killed in
@@ -27,11 +27,11 @@
 /// - Forest Frogs freed of the curse become one of ten (two of them selling, once each a copy) who give a gift, or
 ///   a Mojo leaps into the freer's pocket.
 /// (Not done: the eagles' and the packs' paths (none in the world DB); the trap-like props of the prisoners' walks
-/// (hammer, crates, vases) left standing; Zul'jin's terrace dances. Done in the script, as this engine has it not: the
-/// gong's ritual counted here (a world gong, its spell never cast); the chest asked about named by its opening.)
+/// (hammer, crates, vases) left standing; Zul'jin's terrace dances. The rescued chest is named by its opening.)
 module dmangos.content.zulaman;
 
 import core.time : Duration;
+import dmangos.clientversion : byVersion;
 import dmangos.scripting;
 import std.algorithm.searching : canFind;
 
@@ -45,6 +45,8 @@ enum : uint
     strangeGong = 187_359, massiveGate = 186_728, windDoor = 186_858, lynxEntrance = 186_304, lynxExit = 186_303,
     hexlordEntrance = 186_305, woodenDoor = 186_306, fireDoor = 186_859,
 }
+private enum bool nativeGongRitual = byVersion!(0, 1, 0) != 0;
+private enum uint ritualOfPower = 15_897; // send-event effect of the gong's completion spell (45217)
 
 /// The saved fights, and the run (the prisoners' timer) first.
 enum ZulAmanEncounter : ubyte { run, akilzon, nalorakk, janalai, halazzi, malacrass, zuljin }
@@ -337,17 +339,35 @@ struct ZulAmanCopy
             openWoodenDoor(copy, e.object, e.player);
     }
 
-    /// One more at the gong; with three beside Harrison its seal breaks ("At least three of you must assist me").
     private void useGong(ref InstanceContext copy, EntityRef player)
     {
         copy.consume();
         if (!gongOpen || fights[ZulAmanEncounter.run] != EncounterState.notStarted)
             return;
-        copy.castSpell(player, 45_222, gongRef); // Zul'Aman Object Visual: banging it
-        if (!gongUsers[0 .. gongUserCount].canFind(player) && gongUserCount < gongUsers.length)
-            gongUsers[gongUserCount++] = player;
-        if (gongUserCount < 3)
-            return;
+        static if (nativeGongRitual)
+            copy.channelRitual(player, gongRef);
+        else
+        {
+            copy.castSpell(player, 45_222, gongRef);
+            if (!gongUsers[0 .. gongUserCount].canFind(player) && gongUserCount < gongUsers.length)
+                gongUsers[gongUserCount++] = player;
+            if (gongUserCount >= 3)
+                breakSeal(copy);
+        }
+    }
+
+    static if (nativeGongRitual)
+    void on(ref InstanceContext copy, const ref EventHappened e)
+    {
+        if (e.event == ritualOfPower && e.target == gongRef && gongOpen && e.source.isPlayer)
+        {
+            copy.consume();
+            breakSeal(copy);
+        }
+    }
+
+    private void breakSeal(ref InstanceContext copy)
+    {
         fights[ZulAmanEncounter.run] = EncounterState.special;
         copy.bindPlayers();
         gongOpen = false;
@@ -739,7 +759,7 @@ struct HarrisonJones
             return;
         walking = true;
         me.npcFlags(0);
-        me.sayText(24_294); // "Suit yourself. At least three of you must assist me ..."
+        me.sayText(24_294); // "Suit yourself. At least ... of you must assist me ..."
         go(me);
     }
 

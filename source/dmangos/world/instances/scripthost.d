@@ -1369,6 +1369,19 @@ final class InstanceScript : InstanceHost
         return ActionResult.ok;
     }
 
+    void hostChannelRitual(EntityRef player, EntityRef object)
+    {
+        import dmangos.world.objects.gameobject : GameObjectType;
+        import std.typecons : Yes;
+
+        if (map is null || !player.isPlayer)
+            return;
+        auto go = cast(GameObject) map.findObject(object.guid);
+        auto participant = map.unit(player.guid).session;
+        if (go !is null && go.type == GameObjectType.summoningRitual && !go.owner && participant !is null)
+            participant.rituals.joinRitual(go, Yes.activeParticipants);
+    }
+
     size_t hostPlayers(EntityRef[] into)
     {
         if (map is null)
