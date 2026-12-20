@@ -143,6 +143,7 @@ enum ActionType : ubyte
     interruptSpell = 52,
     setSpellList = 60,
     setImmunitySet = 63,
+    retreat = 65,
 }
 
 /// `event_flags`
@@ -427,6 +428,7 @@ interface Scripted : EventAiCastingHost
 
     /// Fleeing, calling for help, evading, attacking.
     bool scriptFlee();
+    bool scriptRetreat(); /// run to an eligible ally and call for assistance there
     void scriptCallForHelp(float radius); /// ditto
     void scriptEvade(); /// ditto
     void scriptAttack(ulong target); /// ditto
@@ -997,18 +999,12 @@ final class EventAI
             return emotes.length > 0;
         }
         case ActionType.rangedMovement:
-            me.scriptRangedMovement(a.params[0], a.params[1]);
-            return true;
         case ActionType.changeMovement:
-            // Its type, the wander distance (or path), and its flags (1: from now its default).
-            me.scriptChangeMovement(a.params[0] > 0 ? a.params[0] : 0, a.params[1], (a.params[2] & 1) != 0);
-            return true;
         case ActionType.pauseWaypoints:
-            me.scriptPauseWaypoints(a.params[0] != 0);
-            return true;
         case ActionType.combatMovement:
-            me.scriptCombatMovement(a.params[0] != 0);
-            return true;
+        case ActionType.fleeForAssist:
+        case ActionType.retreat:
+            return movementAction(a, me);
         case ActionType.setPhase:
             changePhase(a.params[0], relative: false);
             return true;
@@ -1018,8 +1014,6 @@ final class EventAI
         case ActionType.evade:
             me.scriptEvade();
             return true;
-        case ActionType.fleeForAssist:
-            return me.scriptFlee();
         case ActionType.callForHelp:
             me.scriptCallForHelp(a.params[0]);
             return true;
@@ -1037,6 +1031,32 @@ final class EventAI
             me.scriptRangedMode(a.params[0] != 0, a.params[1] > 0 ? a.params[1] : 20);
             return true;
         default: // none, and those not done yet
+            return false;
+        }
+    }
+
+    private bool movementAction(const ref EventAiAction a, Scripted me)
+    {
+        switch (a.type)
+        {
+        case ActionType.rangedMovement:
+            me.scriptRangedMovement(a.params[0], a.params[1]);
+            return true;
+        case ActionType.changeMovement:
+            // Its type, the wander distance (or path), and its flags (1: from now its default).
+            me.scriptChangeMovement(a.params[0] > 0 ? a.params[0] : 0, a.params[1], (a.params[2] & 1) != 0);
+            return true;
+        case ActionType.pauseWaypoints:
+            me.scriptPauseWaypoints(a.params[0] != 0);
+            return true;
+        case ActionType.combatMovement:
+            me.scriptCombatMovement(a.params[0] != 0);
+            return true;
+        case ActionType.fleeForAssist:
+            return me.scriptFlee();
+        case ActionType.retreat:
+            return me.scriptRetreat();
+        default:
             return false;
         }
     }
@@ -1419,6 +1439,7 @@ unittest
         void scriptEmote(uint emote) {}
         void scriptStandState(uint state) {}
         bool scriptFlee() { fled = true; return true; }
+        bool scriptRetreat() { return false; }
         void scriptCallForHelp(float radius) {}
         void scriptEvade() {}
         void scriptAttack(ulong target) {}

@@ -2321,6 +2321,55 @@ mixin template CreatureCasting()
         return panic(creatureFamilyFleeDelay);
     }
 
+    private bool retreating() const
+    {
+        import dmangos.world.creatures.motion : PointMovement;
+
+        const point = cast(const PointMovement) me.generator;
+        return point !is null && point.retreating;
+    }
+
+    /// `ACTION_T_RETREAT`: run to the closest free ally that can attack the current victim (CMaNGOS `DoRetreat`).
+    bool scriptRetreat()
+    {
+        import dmangos.world.creatures.ai : assistanceDelay;
+        import dmangos.world.creatures.motion : PointMovement;
+        import dmangos.vmap.math : Vector3;
+        import std.math : cos, sin;
+
+        auto enemy = combatTarget(victim);
+        if (!enemy || retreating || evadingHome || fleeTimer > 0)
+            return false;
+        enum float retreatRadius = 30;
+        auto at = me.position;
+        Creature closest;
+        float distance = retreatRadius * retreatRadius;
+        foreach (ally; world_.creaturesNear(at, retreatRadius))
+        {
+            if (ally is me || ally.ai is null || ally.petOwner || ally.ai.inCombat || !ally.ai.canAssistAgainst(me, enemy)
+                || !world_.inLineOfSight(at, ally.position))
+                continue;
+            const nearer = at.distanceSq(ally.position);
+            if (nearer < distance)
+            {
+                closest = ally;
+                distance = nearer;
+            }
+        }
+        if (closest is null)
+            return false;
+        const allyAt = closest.position, approach = angleTo(allyAt, at), reach = closest.fighter.combatReach;
+        auto move = new PointMovement(Vector3(allyAt.x + reach * cos(approach), allyAt.y + reach * sin(approach), allyAt.z),
+            angleTo(allyAt, enemy.position), walk: false, after: me.generator);
+        move.retreat(assistanceDelay);
+        interruptCast();
+        me.values.setTarget(0);
+        me.generator = move;
+        move.initialize(me, world_);
+        world_.flushCreature(me);
+        return true;
+    }
+
     /**
      * In panic for `ms` (`Unit::SetInPanic`): its cast stopped, `UNIT_FLAG_FLEEING`, running from its enemy. Not
      * with Curse of Recklessness on it (`PREVENTS_FLEEING`), nor while disoriented, nor already running.

@@ -102,6 +102,7 @@ private final class Rows : Scripted
     void scriptEmote(uint emote) { f.note(0, format!"emote %s"(emote)); }
     void scriptStandState(uint state) { f.note(0, format!"stand %s"(state)); }
     bool scriptFlee() { f.note(0, "flee"); return true; }
+    bool scriptRetreat() { f.note(0, "retreat"); return true; }
     void scriptCallForHelp(float) { f.note(0, "call for help"); }
     void scriptEvade() { f.note(0, "evade"); }
     void scriptAttack(ulong) {}

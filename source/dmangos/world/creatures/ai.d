@@ -508,7 +508,7 @@ final class CreatureAI : Scripted, CreatureHost, ScourgeCampHost
             // Curse of Recklessness (`PREVENTS_FLEEING`) holds it in the fight through a fear (`HandlePreventFleeing`).
             const feared = me.auras.feared;
             const confused = me.auras.has(AuraType.modConfuse);
-            if (!me.auras.has(AuraType.modStun) && fleeTimer <= 0 && !feared && !confused)
+            if (!me.auras.has(AuraType.modStun) && !retreating && fleeTimer <= 0 && !feared && !confused)
                 spellListTick(diff);
             if (!me.alive)
                 return;
@@ -531,7 +531,7 @@ final class CreatureAI : Scripted, CreatureHost, ScourgeCampHost
                     deliverAssistance();
             }
             helpCheckTimer -= diff;
-            if (inCombat_ && helpCheckTimer <= 0)
+            if (inCombat_ && !retreating && helpCheckTimer <= 0)
             {
                 helpCheckTimer = 1000;
                 checkForHelp();
@@ -956,6 +956,21 @@ private:
         assistanceTimer = assistanceDelay;
     }
 
+    /// Ask for assistance after the wait beside the chosen ally.
+    package(dmangos.world) void reachedRetreatPoint()
+    {
+        if (auto enemy = combatTarget(victim))
+        {
+            calledAssistance = false;
+            callAssistance(enemy);
+            if (assistanceTimer)
+            {
+                assistanceTimer = 0;
+                deliverAssistance();
+            }
+        }
+    }
+
     /// Whether it calls for help at all.
     @property bool canCallForAssistance() const
     {
@@ -1244,6 +1259,11 @@ private:
         }
         if (waitsForTargetHandoff)
             restoringThreat = combatHandoffGraceMs;
+        if (retreating)
+        {
+            victim = target.combatGuid;
+            return;
+        }
         if (target.combatGuid != victim)
             attackStart(target);
         if (castingNow)
@@ -1894,6 +1914,8 @@ private:
                 map.linked(me, LinkEvent.evade, 0);
         interruptCast();
         nextSwing = null;
+        if (retreating)
+            me.generator = idleMovement();
         if (fleeTimer > 0)
         {
             fleeTimer = 0;

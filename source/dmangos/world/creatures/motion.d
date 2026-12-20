@@ -750,6 +750,11 @@ final class PointMovement : MovementGenerator
     package(dmangos.world) bool notifyScript;
     package(dmangos.world) uint arrivalPoint, relay;
     package(dmangos.world) ulong orderedBy, relayTarget;
+    private int retreatDelay;
+    private bool retreatArrived;
+
+    package(dmangos.world) bool retreating() const { return retreatDelay > 0; }
+    package(dmangos.world) void retreat(int delay) { retreatDelay = delay; }
 
     ///
     this(Vector3 destination, float facing, bool walk, MovementGenerator after)
@@ -782,6 +787,11 @@ final class PointMovement : MovementGenerator
         w.put(after !is null);
         if (after !is null)
             saveMovement(w, after);
+        if (retreating)
+        {
+            w.put(retreatDelay);
+            w.put(retreatArrived);
+        }
     }
 
     static PointMovement restore(ref ByteReader r, const Creature creature, const WaypointStore waypoints,
@@ -796,6 +806,11 @@ final class PointMovement : MovementGenerator
         move.relayTarget = r.read!ulong;
         if (r.read!bool)
             move.after = readMovement(r, creature, waypoints, fallback);
+        if (r.remaining)
+        {
+            move.retreatDelay = r.read!int;
+            move.retreatArrived = r.read!bool;
+        }
         return move;
     }
 
@@ -809,12 +824,33 @@ final class PointMovement : MovementGenerator
 
     override void update(Creature creature, MotionWorld world, int diff)
     {
+        import dmangos.world.spells.ids : AuraType;
+
+        if (retreating && !retreatArrived && (creature.immobilized || creature.auras.feared
+            || creature.auras.has(AuraType.modConfuse)))
+        {
+            step.duration = 0;
+            return;
+        }
         if (!step.duration)
             return initialize(creature, world);
         if (!creature.spline.finalized)
             return;
         if (step.continues)
             return initialize(creature, world);
+        if (retreating)
+        {
+            if (!retreatArrived)
+            {
+                retreatArrived = true;
+                return;
+            }
+            if ((retreatDelay -= diff) > 0)
+                return;
+            creature.ai.reachedRetreatPoint();
+            creature.values.setTarget(creature.ai.currentVictim);
+            world.flushCreature(creature);
+        }
         // There: back to what it did before (from where it stands now).
         creature.generator = after is null ? idleMovement() : after;
         creature.generator.initialize(creature, world);
