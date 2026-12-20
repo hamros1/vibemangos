@@ -173,7 +173,7 @@ def ramstein(fixture):
 
     # The rest come on and are slain as they come, then the guards.
     def all_came():
-        party.stage([[f"killpack:{ZOMBIE}"], []])
+        party.stage([[f"killpack:any:{ZOMBIE}"], []])
         time.sleep(1.5)
         total = party.seen(ZOMBIE, living=False)
         return len(total) >= 30 and not party.seen(ZOMBIE, logs=after())
