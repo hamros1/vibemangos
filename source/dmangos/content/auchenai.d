@@ -1,4 +1,4 @@
-/// Build 8606 Auchenai Crypts. The ordinary dungeon records both boss kills.
+/// Auchenai Crypts on builds 8606 and 12340. The ordinary dungeon records both boss kills.
 module dmangos.content.auchenai;
 
 import core.time : Duration, minutes;

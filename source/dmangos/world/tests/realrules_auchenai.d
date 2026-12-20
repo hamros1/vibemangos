@@ -1,6 +1,9 @@
 /// The Crypts use the dungeon's ordinary kill records. There are no encounter doors.
 module dmangos.world.tests.realrules_auchenai;
-version (ClientTbc):
+
+import dmangos.clientversion : byVersion;
+
+static if (byVersion!(false, true, true)):
 
 import dmangos.world.combat.unit : Blow, dealDamage;
 import dmangos.world.data.clientdata : ClientData;
@@ -13,6 +16,9 @@ private void shirrak(WorldData d, ClientData c, bool heroic)
 {
     auto p = new Party(d, c, 558, Position(-51, -163, 26), heroic);
     auto boss = p.mobs(18371)[0];
+    assert(boss.ai.behaviourName == "boss_shirrak");
+    static if (byVersion!(false, false, true))
+        auto group = dungeonFinderParty(p, c, heroic);
     p.keepAtFullHealth = true;
     p.hit(boss, 100);
     foreach (s; p.players[1 .. $]) dealDamage(p.map.unit(s.character.state.guid), p.map.unitOf(boss), 1, Blow.spell());
@@ -30,11 +36,20 @@ private void shirrak(WorldData d, ClientData c, bool heroic)
     p.move(2, boss.position);
     p.waitUntil(() => p.mobs(18374).length != 0, 25, "Focus Fire puts its marker down");
     p.waitUntil(() => p.log.damageEvents.get(heroic ? 38382 : 32302, 0) > 0, 10, "the warned spot erupts");
+    static if (byVersion!(false, false, true))
+    {
+        p.hit(boss, boss.values.health);
+        p.waitUntil(() => (p.world.dungeons.encountersDone(p.map.instanceId) & 1) != 0, 3, "Shirrak's kill is recorded");
+        assert(!(group.dungeonFlags & 2), "the first boss does not finish the dungeon");
+    }
 }
 private void maladaar(WorldData d, ClientData c, bool heroic)
 {
     auto p = new Party(d, c, 558, Position(67, -388, 27), heroic);
     auto boss = p.mobs(18373)[0];
+    assert(boss.ai.behaviourName == "boss_exarch_maladaar");
+    static if (byVersion!(false, false, true))
+        auto group = dungeonFinderParty(p, c, heroic);
     p.keepAtFullHealth = true;
     p.hit(boss, 100);
     foreach (s; p.players[1 .. $]) dealDamage(p.map.unit(s.character.state.guid), p.map.unitOf(boss), 1, Blow.spell());
@@ -51,5 +66,29 @@ private void maladaar(WorldData d, ClientData c, bool heroic)
     p.waitUntil(() => p.mobs(19412).length == 1, 4, "D'ore is freed");
     assert(p.mobs(18478).length == 1, "the Avatar survives Maladaar");
     assert(p.world.dungeons.entryKilledInInstance(p.map.instanceId, 18373));
+    static if (byVersion!(false, false, true))
+        p.waitUntil(() => (group.dungeonFlags & 2) != 0, 3, "Maladaar finishes the Dungeon Finder run");
 }
 void checkAuchenai(WorldData d, ClientData c) { checkBosses(d, c, &shirrak, &maladaar); }
+
+version (ClientWotlk)
+{
+    private auto dungeonFinderParty(Party party, ClientData client, bool heroic)
+    {
+        const dungeon = heroic ? 178 : 149;
+        auto group = party.world.groups.of(party.players[0].character.state.guid);
+        group.formedForDungeon(client.lfgDungeons.lookup(dungeon).slot, null, null);
+        return group;
+    }
+
+    version (unittest) unittest
+    {
+        import dmangos.world.tests.realspelltests : RealWorld, haveRealData;
+
+        if (haveRealData())
+        {
+            auto lab = RealWorld.make();
+            checkAuchenai(lab.context.worldData, lab.context.editClientData);
+        }
+    }
+}

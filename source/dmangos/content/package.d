@@ -343,6 +343,10 @@ static import dmangos.content.itemquests_wrath;
 static import dmangos.content.scourgeinvasion;
 static import dmangos.content.wareffort; // the war effort
 
+/// Older dungeons verified on Wrath's client and world data.
+version (ClientWotlk) private alias wrathLegacyInstances = AliasSeq!(dmangos.content.auchenai);
+else private alias wrathLegacyInstances = AliasSeq!();
+
 /// Every module holding scripts.
 version (ClientTbc) private alias tbcInstances = AliasSeq!(
     dmangos.content.ramparts, dmangos.content.bloodfurnace, dmangos.content.shatteredhalls,
@@ -383,7 +387,8 @@ version (WithHolidays) private alias holidays = AliasSeq!(
     dmangos.content.holidays_wrath);
 else private alias holidays = AliasSeq!();
 
-alias scriptModules = AliasSeq!(tbcInstances, holidays, dmangos.content.scourgeinvasion, dmangos.content.deadmines,
+alias scriptModules = AliasSeq!(tbcInstances, wrathLegacyInstances, holidays,
+    dmangos.content.scourgeinvasion, dmangos.content.deadmines,
     dmangos.content.westfall, dmangos.content.spells,
     dmangos.content.stormwind, dmangos.content.ungoro, dmangos.content.shadowfang,
     dmangos.content.wailingcaverns, dmangos.content.worldspellsd,

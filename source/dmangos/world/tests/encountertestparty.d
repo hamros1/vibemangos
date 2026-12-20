@@ -1,9 +1,10 @@
-/// A live dungeon copy with in-memory characters for 2.4.3 encounter tests.
+/// A live dungeon copy with in-memory characters for expansion encounter tests.
 module dmangos.world.tests.encountertestparty;
 
 import std.typecons : Flag, No, Yes;
+import dmangos.clientversion : byVersion;
 
-version (ClientTbc):
+static if (byVersion!(false, true, true)):
 
 import core.time : MonoTime, msecs;
 import std.typecons : BlackHole;
@@ -46,6 +47,8 @@ private class CombatLog : BlackHole!PlayerRelay
         {
             r.readPackedGuid();
             r.readPackedGuid();
+            static if (byVersion!(false, false, true))
+                r.read!ubyte(); // the cast's number precedes its spell ID on build 12340
             ++casts[r.read!uint];
             return;
         }
