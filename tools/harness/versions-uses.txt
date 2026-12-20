@@ -470,4 +470,3 @@ world/tests/wrathwintergrasp.d 1 0
 world/tests/wrathworldspells.d 1 0
 world/tests/wrathzuldrak.d 1 0
 world/vehicles/data.d 1 0
-world/vehicles/vehicle.d 1 0

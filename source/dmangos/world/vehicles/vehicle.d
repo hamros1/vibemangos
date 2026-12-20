@@ -15,7 +15,6 @@ module dmangos.world.vehicles.vehicle;
 
 import std.typecons : Flag, No, Yes;
 
-import dmangos.clientversion : isWotlk;
 import dmangos.scripting.api : EntityRef, VehiclePassengerChanged;
 import dmangos.world.character : Character;
 import dmangos.world.objects : HighGuid, highGuidOf;
@@ -88,7 +87,8 @@ unittest
     assert(vehicle.seatFor(2, &gone) == 2 && vehicle.passengers[2] == 0);
 }
 
-static if (isWotlk)
+// Select these declarations before the Character and aura modules import back into this module.
+version (ClientWotlk)
 {
     package(dmangos.world) bool canOpenFromVehicle(Character player)
     {
