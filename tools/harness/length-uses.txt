@@ -6,7 +6,7 @@ loadgen/main.d drive 128
 vmap/bih.d subdivide 149
 world/character/loothandlers.d rewardCreatureExperience 130
 world/cluster/regionrecovery.d regionsChanged 122
-world/creatures/eventai.d act 200
+world/creatures/eventai.d act 195
 world/data/conditions.d evaluate 126
 world/instances/battlefield.d payBattleground 144
 world/objects/gameobjecthandlers.d use 122

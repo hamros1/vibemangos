@@ -167,12 +167,14 @@ mixin template CreatureCasting()
     package void saveEventAi(ref ByteWriter writer) const
     {
         const state = script is null ? null : script.saveState();
-        const selections = state.length && (spellListChosen || eventAiImmunitySet)
+        const cleanup = script is null ? null : script.saveSummonCleanup();
+        const selections = state.length && (spellListChosen || eventAiImmunitySet || cleanup.length)
             ? serialized(EventAiSelections(spellListChosen, eventAiImmunitySet, rangedModeSet, rangedMode_, chaseDistance_,
                 spellListTimers.dup)) : null;
-        writer.put(cast(uint)(state.length + selections.length));
+        writer.put(cast(uint)(state.length + selections.length + cleanup.length));
         writer.putBytes(state);
         writer.putBytes(selections);
+        writer.putBytes(cleanup);
     }
 
     package void loadEventAi(ref imported!"dmangos.bytes".ByteReader reader)
@@ -207,6 +209,7 @@ mixin template CreatureCasting()
                 chaseDistance_ = selections.chaseDistance;
                 spellListTimers = selections.spellTimers;
             }
+            script.restoreSummonCleanup(saved);
         }
     }
 
@@ -1964,6 +1967,12 @@ mixin template CreatureCasting()
     void scriptDespawn(uint delay)
     {
         despawnTimer = delay ? delay : 1;
+    }
+
+    void scriptDespawnSummon(ulong guid)
+    {
+        if (world_ !is null && lore !is null)
+            lore.signalCreature(world_, EntityRef(me.guid), EntityRef(guid), summonCleanupSignal, 0);
     }
 
     /// ditto

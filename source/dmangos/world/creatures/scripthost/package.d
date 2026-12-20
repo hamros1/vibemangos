@@ -292,6 +292,14 @@ mixin template CreatureScripting()
     /// A `Signal` from another script.
     void signalled(EntityRef from, uint id, int value)
     {
+        import dmangos.world.creatures.eventai : summonCleanupSignal;
+
+        if (id == summonCleanupSignal)
+        {
+            if (from && from.guid == me.summon.summoner)
+                despawnFor(0);
+            return;
+        }
         raiseScript(Signal(from, id, value));
         if (world_ !is null)
             world_.wake(me.guid);
@@ -317,7 +325,15 @@ mixin template CreatureScripting()
     /// A creature it summoned went away alive, its time up: its script hears of it.
     package void summonedGone(ulong summoned)
     {
+        if (script !is null)
+            script.forgetSummon(summoned);
         raiseScript(SummonedDied(EntityRef(summoned), EntityRef.init, true));
+    }
+
+    package(dmangos.world) void eventAiCorpseRemoved()
+    {
+        if (script !is null)
+            script.corpseRemoved(this);
     }
 
     /// It goes from the world alive, its time up or taken away by its owner: its script hears of it (`Unsummoned`).

@@ -64,6 +64,7 @@ private final class Rows : Scripted
     bool scriptSetSpellList(uint id) { f.note(0, format!"spell list %s"(id)); return true; }
     bool scriptSetImmunitySet(uint id) { f.note(0, format!"immunity set %s"(id)); return true; }
     void scriptDespawn(uint delay) { f.note(0, "despawn"); }
+    void scriptDespawnSummon(ulong guid) {}
     void scriptDeathPrevention(bool on) { f.note(0, format!"death prevention %s"(on)); }
     void scriptReactState(uint state) { f.note(0, format!"react %s"(state)); }
     void scriptRelay(int, ulong) {}

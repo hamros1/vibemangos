@@ -37,7 +37,10 @@ import std.random : uniform;
 import dmangos.bytes : ByteReader;
 import dmangos.mysql : MySqlConnection;
 import dmangos.scripting.rulebook : EventAiCastingHost;
+import dmangos.scripting.tags : Tag, tag;
 import dmangos.world.objects : makeGuid;
+
+package(dmangos.world) enum Tag summonCleanupSignal = tag!"eventai.despawn_owned_summon";
 
 /// The event types (`event_type`), the ones handled.
 enum EventType : ubyte
@@ -142,6 +145,7 @@ enum ActionType : ubyte
     pauseWaypoints = 51,
     interruptSpell = 52,
     setSpellList = 60,
+    setSummonCleanup = 62,
     setImmunitySet = 63,
     retreat = 65,
 }
@@ -364,6 +368,9 @@ interface Scripted : EventAiCastingHost
     /// It despawns after `delay` milliseconds.
     void scriptDespawn(uint delay);
 
+    /// Despawns an owned summon by its full guid.
+    void scriptDespawnSummon(ulong guid);
+
     /// It does not die of damage (left at 1 health).
     void scriptDeathPrevention(bool on);
 
@@ -494,6 +501,19 @@ final class EventAI
     private const EventAiData data;
     private uint phase;
 
+    private enum SummonCleanup : uint { enabled = 1, evade = 2, death = 4 }
+
+    private struct SummonCleanupState
+    {
+        import dmangos.serialization : LengthPrefix;
+
+        uint flags;
+        @LengthPrefix!uint uint[] entries;
+        @LengthPrefix!uint ulong[] summons;
+    }
+
+    private SummonCleanupState summonCleanup;
+
     /// Its phase now (0 to 31).
     @property uint currentPhase() const { return phase; }
 
@@ -581,6 +601,21 @@ final class EventAI
                 holders[*i].enabled = enabled;
             }
         }
+    }
+
+    /// The optional summon cleanup state at the end of the creature's EventAI record.
+    package const(ubyte)[] saveSummonCleanup() const
+    {
+        import dmangos.serialization : serialized;
+
+        return summonCleanup.flags || summonCleanup.entries.length ? serialized(summonCleanup) : null;
+    }
+
+    package void restoreSummonCleanup(ref ByteReader reader)
+    {
+        import dmangos.serialization : deserialize;
+
+        summonCleanup = reader.empty ? SummonCleanupState.init : deserialize!SummonCleanupState(reader);
     }
 
     /// Whether it needs ticks out of combat: timers there, or its spawn events still to run.
@@ -988,16 +1023,11 @@ final class EventAI
             return true;
         case ActionType.despawnGuardians:
             return true; // creatures have no guardians here yet
+        case ActionType.setSummonCleanup:
+            setSummonCleanup(a.params);
+            return true;
         case ActionType.randomEmote:
-        {
-            int[] emotes;
-            foreach (p; a.params)
-                if (p > 0)
-                    emotes ~= p;
-            if (emotes.length)
-                me.scriptEmote(emotes[uniform(0, emotes.length)]);
-            return emotes.length > 0;
-        }
+            return randomEmote(a.params, me);
         case ActionType.rangedMovement:
         case ActionType.changeMovement:
         case ActionType.pauseWaypoints:
@@ -1033,6 +1063,17 @@ final class EventAI
         default: // none, and those not done yet
             return false;
         }
+    }
+
+    private static bool randomEmote(const int[3] parameters, Scripted me)
+    {
+        int[] emotes;
+        foreach (entry; parameters)
+            if (entry > 0)
+                emotes ~= entry;
+        if (emotes.length)
+            me.scriptEmote(emotes[uniform(0, emotes.length)]);
+        return emotes.length > 0;
     }
 
     private bool movementAction(const ref EventAiAction a, Scripted me)
@@ -1188,7 +1229,49 @@ final class EventAI
     /// It summoned `summoned`, a creature of `entry` (`EVENT_T_SUMMONED_UNIT`).
     void summoned(Scripted me, ulong summoned, uint entry)
     {
+        import std.algorithm.searching : canFind;
+
         summonEvent(EventType.summonedUnit, me, summoned, entry);
+        if ((summonCleanup.flags & SummonCleanup.enabled)
+            && (!summonCleanup.entries.length || summonCleanup.entries.canFind(entry))
+            && !summonCleanup.summons.canFind(summoned))
+            summonCleanup.summons ~= summoned;
+    }
+
+    /// A summon expired on its own before any cleanup action.
+    package void forgetSummon(ulong summoned)
+    {
+        import std.algorithm.mutation : remove;
+
+        summonCleanup.summons = summonCleanup.summons.remove!(guid => guid == summoned);
+    }
+
+    private void setSummonCleanup(const int[3] parameters)
+    {
+        import std.algorithm.searching : canFind;
+
+        summonCleanup.flags = cast(uint) parameters[0];
+        if (!(summonCleanup.flags & SummonCleanup.enabled))
+            summonCleanup.summons = null;
+        foreach (entry; parameters[1 .. $])
+            if (entry > 0 && !summonCleanup.entries.canFind(cast(uint) entry))
+                summonCleanup.entries ~= cast(uint) entry;
+    }
+
+    private void cleanSummons(Scripted me, SummonCleanup when)
+    {
+        if (!(summonCleanup.flags & when))
+            return;
+        const owned = summonCleanup.summons;
+        summonCleanup.summons = null;
+        foreach (guid; owned)
+            me.scriptDespawnSummon(guid);
+    }
+
+    /// Removal of the owner's corpse also runs its evade cleanup.
+    package void corpseRemoved(Scripted me)
+    {
+        cleanSummons(me, SummonCleanup.evade);
     }
 
     /// A creature of `entry` it summoned died (`EVENT_T_SUMMONED_JUST_DIED`).
@@ -1266,12 +1349,14 @@ final class EventAI
             if (h.event.type == EventType.death && (h.event.params[0] <= 0 || (killer && me.conditionMet(h.event.params[0],
                     killer))) && check(h, me))
                 process(h, me, killer);
+        cleanSummons(me, SummonCleanup.death);
     }
 
     /// It evades: the evade events, then the events start over for out of combat.
     void evaded(Scripted me)
     {
         fire(EventType.evade, me, 0);
+        cleanSummons(me, SummonCleanup.evade);
         phase = 0;
         foreach (ref h; holders)
             switch (h.event.type)
@@ -1333,15 +1418,18 @@ final class EventAI
     }
 }
 
-/// Spawn events and pending timers keep their state when the creature's region changes owners.
+/// Spawn events, pending timers and summon cleanup keep their state when the creature's region changes owners.
 unittest
 {
+    import dmangos.cluster.protocol : ScriptSignal;
     import dmangos.cluster.regions : CellRect, Region, RegionState;
+    import dmangos.scripting.api : EntityRef;
     import dmangos.world.creatures.creature : TempSpawnType;
-    import dmangos.grid : cellCoordinate;
+    import dmangos.grid : cellCoordinate, cellKeyAt;
+    import dmangos.world.cluster.replication : encodeState;
     import dmangos.world.objects.movement : Position;
     import dmangos.world.tests.testclient : newCreationContext, newDatabase;
-    import dmangos.world.tests.testdata : creatureInnkeeper;
+    import dmangos.world.tests.testdata : creatureBanker, creatureInnkeeper, creatureTrainer;
     import dmangos.protocol.updatefields : UNIT_FIELD_BYTES_1;
 
     auto db = newDatabase();
@@ -1350,6 +1438,7 @@ unittest
     destination.nodeId = 2;
     EventAiEvent spawned = {id: 1, type: EventType.spawned, chance: 100};
     spawned.actions[0] = EventAiAction(ActionType.setStandState, [1, 0, 0]);
+    spawned.actions[1] = EventAiAction(ActionType.setSummonCleanup, [3, creatureInnkeeper, creatureBanker]);
     EventAiEvent timer = {id: 2, type: EventType.timerOutOfCombat, chance: 100, params: [1000, 1000, 0, 0, 0, 0]};
     timer.actions[0] = EventAiAction(ActionType.setStandState, [2, 0, 0]);
     // Keep using legacy EventAI so the test exercises its half-second update cycle.
@@ -1363,6 +1452,12 @@ unittest
     assert(!creature.ai.scripted);
     creature.tick(from, 550);
     assert(creature.values.getByte!UNIT_FIELD_BYTES_1(0) == 1);
+    auto first = source.summon(from, creatureInnkeeper, at, TempSpawnType.manual, 0, creature.guid);
+    auto second = source.summon(from, creatureBanker, at, TempSpawnType.manual, 0, creature.guid);
+    auto excluded = source.summon(from, creatureTrainer, at, TempSpawnType.manual, 0, creature.guid);
+    const across = Position(at.x + 120, at.y, at.z);
+    auto remote = source.summon(from, creatureBanker, across, TempSpawnType.manual, 0, creature.guid);
+    assert(first !is null && second !is null && excluded !is null && remote !is null);
     creature.values.setByte!UNIT_FIELD_BYTES_1(0, 0);
     creature.tick(from, 100);
 
@@ -1380,6 +1475,34 @@ unittest
     assert(moved.values.getByte!UNIT_FIELD_BYTES_1(0) == 0, "the spawn event remains consumed");
     moved.tick(to, 1);
     assert(moved.values.getByte!UNIT_FIELD_BYTES_1(0) == 2, "the pending timer keeps its original phase");
+
+    auto firstMoved = to.creatureAt(first.guid), secondMoved = to.creatureAt(second.guid);
+    assert(firstMoved !is null && secondMoved !is null && to.creatureAt(excluded.guid) !is null);
+    assert(from.creatureAt(remote.guid) is remote && to.creatureAt(remote.guid) is null);
+    to.replicaCreated(owner: 1, cell: cellKeyAt(across.x, across.y), guid: remote.guid, encodeState(remote, 0));
+    destination.cluster.signalElsewhere = (ushort node, const ref ScriptSignal sent) {
+        assert(node == 1);
+        source.scriptSignalArrived(sent);
+    };
+    destination.signalCreature(to, EntityRef(excluded.guid), EntityRef(remote.guid), summonCleanupSignal, 0);
+    remote.tick(from, 1);
+    assert(from.creatureAt(remote.guid) !is null, "a cleanup signal from a non-owner leaves the summon alone");
+
+    moved.values.setHealth(0u);
+    moved.die(to, destination.unixTime);
+    firstMoved.tick(to, 1);
+    secondMoved.tick(to, 1);
+    remote.tick(from, 1);
+    assert(to.creatureAt(first.guid) !is null && to.creatureAt(second.guid) !is null
+        && from.creatureAt(remote.guid) !is null, "evade-only cleanup waits");
+    to.corpseExpired(moved);
+    firstMoved.tick(to, 1);
+    secondMoved.tick(to, 1);
+    remote.tick(from, 1);
+    assert(to.creatureAt(first.guid) is null && to.creatureAt(second.guid) is null,
+        "corpse removal cleans up both recorded entries after handoff");
+    assert(to.creatureAt(excluded.guid) !is null, "an owned summon outside the entry filters is left alone");
+    assert(from.creatureAt(remote.guid) is null, "the owner's cleanup reaches the summon on the previous worker");
 }
 
 unittest
@@ -1406,6 +1529,7 @@ unittest
         bool scriptSetSpellList(uint id) { return false; }
         bool scriptSetImmunitySet(uint id) { return false; }
         void scriptDespawn(uint delay) {}
+        void scriptDespawnSummon(ulong guid) {}
         void scriptDeathPrevention(bool on) {}
         void scriptReactState(uint state) {}
         void scriptRelay(int id, ulong target) {}

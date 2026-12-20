@@ -1762,6 +1762,8 @@ final class Map : MotionWorld
     /// respawn time is up.
     void corpseExpired(Creature creature)
     {
+        if (creature.ai !is null)
+            creature.ai.eventAiCorpseRemoved();
         removeObject(creature.guid);
         if (world !is null)
             world.deadCreatures.corpseRemoved(creature);
