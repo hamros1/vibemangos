@@ -10,6 +10,29 @@ mixin template MapSight()
     // Interest, sight and visibility
     // -----------------------------------------------------------------------
 
+    private enum sendsExtraAuraDurations = byVersion!(0, 1, 0);
+
+    private Packet auraDurationsFor(Inhabitant viewer, ulong target)
+    {
+        if (auto set = unit(target).auraSet)
+            return set.extraDurationsFor(target, viewer.state.guid);
+        return Packet.init;
+    }
+
+    private void queueAuraDurations(Inhabitant viewer, ulong target, ref Packet[] after)
+    {
+        const durations = auraDurationsFor(viewer, target);
+        if (durations.body_.length)
+            after ~= durations;
+    }
+
+    private void sendAuraDurations(Inhabitant viewer, ulong target)
+    {
+        const durations = auraDurationsFor(viewer, target);
+        if (durations.body_.length)
+            viewer.deliver(durations);
+    }
+
     /// The cells a local player or fighting creature is near now; the map's interest follows.
     void updateInterest(uint slot, Position position)
     {
@@ -149,7 +172,6 @@ mixin template MapSight()
      */
     private void updatePlayerSight(Inhabitant who, uint slot, Position eye, bool far, bool symmetric, uint time, ref ulong[] gone)
     {
-        const guid = who.state.guid;
         auto near = borrowList();
         scope (exit)
             giveBackList(near);
@@ -176,6 +198,8 @@ mixin template MapSight()
         // `playerSees`): `who` gets the others' create blocks a packet's worth at a time; they get `who`'s,
         // built and compressed once for each kind of viewer (a crowd is one kind).
         UpdateData received;
+        static if (sendsExtraAuraDurations)
+            Packet[] timersAfter;
         UpdatePacket[uint] shown;
         void iSeeIt(uint o, bool iSee)
         {
@@ -189,6 +213,8 @@ mixin template MapSight()
                     received = UpdateData.init;
                 }
                 received.append(block);
+                static if (sendsExtraAuraDurations)
+                    queueAuraDurations(who, at(o).guid, timersAfter);
             }
         }
         void itSeesMe(uint o, bool sees)
@@ -202,6 +228,8 @@ mixin template MapSight()
                 if (packet is null)
                     packet = &(shown[kind] = who.appearanceFor(other, time).build(compression));
                 deliverBuilt(other, *packet);
+                static if (sendsExtraAuraDurations)
+                    sendAuraDurations(other, who.state.guid);
             }
         }
         foreach (o; seenNear)
@@ -222,9 +250,16 @@ mixin template MapSight()
                         && playerSeesSlot(o, slot));
         if (!received.empty)
             deliverUpdate(who, received);
+        static if (sendsExtraAuraDurations)
+            foreach (timers; timersAfter)
+                who.deliver(timers);
+        forgetInvisiblePlayers(who, slot, far, symmetric, gone);
+    }
 
-        // Out of sight, or no longer seen: `who` forgets those in one block, and those who no longer see `who`
-        // forget it.
+    /// `who` forgets invisible players in one block. Viewers that lose sight of `who` forget it as well.
+    private void forgetInvisiblePlayers(Inhabitant who, uint slot, bool far, bool symmetric, ref ulong[] gone)
+    {
+        const guid = who.state.guid;
         auto knownPlayers = borrowList();
         scope (exit)
             giveBackList(knownPlayers);
@@ -237,7 +272,7 @@ mixin template MapSight()
             deliverUpdate(at(v).player, forget);
         }
         foreach (o; knownPlayers)
-            if (!inSight[o] || (!symmetric && !playerSeesSlot(slot, o)))
+            if (!playersInSight[o] || (!symmetric && !playerSeesSlot(slot, o)))
             {
                 gone ~= at(o).guid;
                 unsee(slot, o);
@@ -253,7 +288,7 @@ mixin template MapSight()
                 if (at(v).player !is null)
                     watching ~= v;
             foreach (v; watching)
-                if (!(far || at(v).farSeeing ? inSightOf(v, who.state.position) : inSight[v] != 0)
+                if (!(far || at(v).farSeeing ? inSightOf(v, who.state.position) : playersInSight[v] != 0)
                         || !playerSeesSlot(v, slot))
                     forgetMe(v);
         }
@@ -290,13 +325,18 @@ mixin template MapSight()
                 created = UpdateData.init;
             }
             created.append(block);
-            if (object.fields.type == TypeId.player || cast(PerViewer) object !is null)
+            if (object.fields.type == TypeId.player || cast(PerViewer) object !is null
+                    || (sendsExtraAuraDurations && cast(Creature) object !is null))
                 personalAfter ~= object;
         }
         if (!created.empty)
             deliverUpdate(who, created);
         foreach (object; personalAfter)
+        {
             personalize(who, object);
+            static if (sendsExtraAuraDurations)
+                sendAuraDurations(who, object.guid);
+        }
         auto knownObjects = borrowList();
         scope (exit)
             giveBackList(knownObjects);
@@ -339,6 +379,8 @@ mixin template MapSight()
                 continue; // the client has it already (it came from another node with it)
             deliverUpdate(who, object.appearance(serverTime()));
             personalize(who, object);
+            static if (sendsExtraAuraDurations)
+                sendAuraDurations(who, object.guid);
         }
         foreach (p; at(slot).viewers.dup)
             if (!inSightOf(p, object.position)

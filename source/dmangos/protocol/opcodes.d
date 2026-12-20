@@ -751,7 +751,10 @@ enum Opcode : uint
     SMSG_FORCE_FLIGHT_BACK_SPEED_CHANGE = 0x383,
     CMSG_FORCE_FLIGHT_BACK_SPEED_CHANGE_ACK = 0x384,
     SMSG_UPDATE_COMBO_POINTS = 0x39D, /// the combo points and their target (1.12: player fields)
+    SMSG_INIT_EXTRA_AURA_INFO = 0x3A3, /// 2.4.3's: the caster's visible aura durations on a unit entering sight
     SMSG_SET_EXTRA_AURA_INFO = 0x3A4, /// 2.4.3's: an aura's time on another unit, for its caster
+    SMSG_SET_EXTRA_AURA_INFO_NEED_UPDATE = 0x3A5, /// 2.4.3's: a duration that changed without its slot changing
+    SMSG_CLEAR_EXTRA_AURA_INFO = 0x3A6, /// 2.4.3's: the caster's aura ended on the unit
     SMSG_FEATURE_SYSTEM_STATUS = byVersion!(0x3C8, 0x3C8, 0x3C9),
     SMSG_SEND_UNLEARN_SPELLS = byVersion!(0x41D, 0x41D, 0x41E),
     // 3.3.5a's only (TrinityCore 3.3.5 `Opcodes.h`): past the other clients' numbers

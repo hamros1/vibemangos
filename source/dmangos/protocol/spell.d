@@ -926,20 +926,49 @@ Packet updateAuraDuration(ubyte slot, uint ms)
     return Packet(Opcode.SMSG_UPDATE_AURA_DURATION, w.data);
 }
 
-/**
- * 2.4.3's `SMSG_SET_EXTRA_AURA_INFO`: the aura of `spell` in `slot` of the unit `target`, the caster's own, lasts `maxMs`
- * (-1: until cancelled) and has `ms` left, for the caster's target frame (both cores' `SendAuraDurationToCaster`,
- * CMaNGOS-tbc and OregonCore, which agree on the layout).
- */
-Packet extraAuraInfo(ulong target, ubyte slot, uint spell, int maxMs, int ms)
+/// 2.4.3: the caster's view of an aura's duration on a unit.
+struct ExtraAuraDuration
+{
+    ubyte slot;
+    uint spell;
+    int maxMs; /// -1 means until cancelled
+    int ms;
+
+    private void write(ref ByteWriter w) const
+    {
+        w.put(slot);
+        w.put(spell);
+        w.put(maxMs);
+        w.put(cast(uint)(maxMs < 0 || ms < 0 ? 0 : ms));
+    }
+}
+
+/// The unit has just come into sight. List all of the viewer's aura durations on it, in slot order.
+Packet initialExtraAuraInfo(ulong target, scope const(ExtraAuraDuration)[] durations)
 {
     ByteWriter w;
     w.putPackedGuid(target);
-    w.put(slot);
+    foreach (aura; durations)
+        aura.write(w);
+    return Packet(Opcode.SMSG_INIT_EXTRA_AURA_INFO, w.data);
+}
+
+/// Initial application or a refresh of an aura with the same slot (CMaNGOS-tbc's `SpellAuraHolder`).
+Packet extraAuraInfo(ulong target, ExtraAuraDuration aura, Flag!"refresh" refresh = No.refresh)
+{
+    ByteWriter w;
+    w.putPackedGuid(target);
+    aura.write(w);
+    return Packet(refresh ? Opcode.SMSG_SET_EXTRA_AURA_INFO_NEED_UPDATE : Opcode.SMSG_SET_EXTRA_AURA_INFO, w.data);
+}
+
+/// The caster's aura of `spell` is gone from `target`.
+Packet clearExtraAuraInfo(ulong target, uint spell)
+{
+    ByteWriter w;
+    w.putPackedGuid(target);
     w.put(spell);
-    w.put(maxMs);
-    w.put(cast(uint)(maxMs == -1 || ms < 0 ? 0 : ms));
-    return Packet(Opcode.SMSG_SET_EXTRA_AURA_INFO, w.data);
+    return Packet(Opcode.SMSG_CLEAR_EXTRA_AURA_INFO, w.data);
 }
 
 /// `SMSG_SET_FLAT_SPELL_MODIFIER` (`flat`), `SMSG_SET_PCT_SPELL_MODIFIER`: the talents' modifier `op` of the spells of

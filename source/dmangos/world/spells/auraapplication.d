@@ -16,7 +16,8 @@ import std.algorithm.searching : canFind;
 import std.typecons : Flag, No, Yes;
 
 import dmangos.protocol.combat : dispelLog, periodicAuraLog;
-import dmangos.world.spells.auras : Aura, AuraSet, AuraType, tickKind;
+import dmangos.world.spells.auras : Aura, AuraSet, AuraType, showsExtraDuration, tickKind;
+import dmangos.protocol.spell : ExtraAuraDuration, clearExtraAuraInfo, extraAuraInfo;
 import dmangos.world.creatures.petrules : petAuraValues;
 import dmangos.world.spells.glyphs : devoured, glyphedValues;
 import dmangos.world.spells.wotlklanded : polymorphLook;
@@ -28,13 +29,33 @@ import dmangos.world.spells.relics : relicBonus;
 import dmangos.world.spells : SpellData, SpellInfo;
 import dmangos.world.combat.unit : UnitKind, UnitRef;
 import dmangos.world.spells.wotlkclassrules : flameShockDispelled, shieldGone;
-import dmangos.clientversion : isTbc, isWotlk;
+import dmangos.clientversion : byVersion, isTbc, isWotlk;
 import dmangos.protocol.combat : dispelFailed, spellStealLog;
 import dmangos.world.core.map : Map;
 import dmangos.world.core.mapworld : MapWorld;
 import dmangos.world.creatures.ai : assistThreat;
 import dmangos.world.creatures.creature : Creature;
 import dmangos.world.instances.alteracassaults : collarSpells;
+
+package(dmangos.world) enum tbcAuraTimers = byVersion!(0, 1, 0);
+
+/// The caster sees the aura's initial duration or its refreshed duration if its slot stayed the same.
+package(dmangos.world) void sendCasterAuraTimer(UnitRef caster, ulong target, const Aura aura,
+    Flag!"refresh" refresh = No.refresh)
+{
+    if (caster.session !is null && showsExtraDuration(aura))
+        caster.session.deliver(extraAuraInfo(target, ExtraAuraDuration(aura.slot, aura.spell.id, aura.maxDuration,
+            aura.duration), refresh));
+}
+
+/// The caster's client can forget a duration when the aura is removed.
+package(dmangos.world) void clearCasterAuraTimer(Map map, ulong target, const Aura aura)
+{
+    if (map is null || !showsExtraDuration(aura))
+        return;
+    if (auto caster = map.unit(aura.caster).session)
+        caster.deliver(clearExtraAuraInfo(target, aura.spell.id));
+}
 
 /// Whether effect `j` of `spell` is an aura effect among `effects` (bits; 0: all).
 bool isAuraEffect(const(SpellInfo)* spell, size_t j, ubyte effects = 0) pure nothrow @nogc @safe
@@ -238,7 +259,7 @@ void applyAura(ref Caster caster, const(SpellInfo)* spell, size_t i, UnitRef tar
                 }
             if (isNew)
                 p.classRules.creatureAuraApplied(creature, applied); // the sting or curse it replaces
-            landedBy(p, applied, target, self);
+            landedBy(p, applied, target, self, isNew ? No.refresh : Yes.refresh);
             map.flushObjectChanges(creature);
             foreach (j; 0 .. 3)
                 if (isAuraEffect(spell, j, effects))
@@ -248,19 +269,7 @@ void applyAura(ref Caster caster, const(SpellInfo)* spell, size_t i, UnitRef tar
                 return;
         }
         else
-        {
-            if (!self)
-                map.flushCreature(creature);
-            map.wake(creature.guid);
-            if (isNew) // its spell's script hears of each of its effects (Stoned's statue, a woodcutter's empty hands)
-            {
-                foreach (j; 0 .. 3)
-                    if (applied.effects & (1 << j))
-                        caster.ai.spellScriptEvent(spell, AuraApplied(EntityRef(caster.guid), EntityRef(creature.guid),
-                            cast(ubyte) j, a.values[j]));
-            }
-            rideByAura(caster.creature, creature, spell, applied.effects, a.values, applied);
-        }
+            creatureAuraLanded(caster, creature, applied, a.values, isNew);
         if (hostile && creature.alive) // an enemy's aura is an attack (it fights back)
         {
             caster.enteredCombat(0);
@@ -283,13 +292,13 @@ void applyAura(ref Caster caster, const(SpellInfo)* spell, size_t i, UnitRef tar
                 return; // immune for now
         }
         auto given = made(lasts);
-        if (!who.auras.add(given, stacksAtRange(caster, target, spell.id)) || possessOnLanding(p, who, spell, effects))
+        if (!receivePlayerAura(caster, target, given, effects))
             return;
         if (given.positive && !hostile && !self && p !is null && spell.effect[i] == SpellEffect.applyAura
             && spell.implicitTargetA[i] == ImplicitTarget.friend)
             who.quests.outsideQuestAid(caster.guid);
         if (p !is null)
-            landedBy(p, given, target, self);
+            landedBy(p, given, target, self, No.refresh);
         if (!hostile && !self) // a buff on one fighting: those it fights fight its caster too
             assistThreat(map, who.melee.threateners, caster.unit, 0, *spell);
         return;
@@ -297,12 +306,44 @@ void applyAura(ref Caster caster, const(SpellInfo)* spell, size_t i, UnitRef tar
     }
 }
 
+/// A creature's spell script hears each newly applied effect. A ride aura can then seat its caster.
+private void creatureAuraLanded(ref Caster caster, Creature target, Aura applied, const ref int[3] values, bool isNew)
+{
+    if (caster.guid != target.guid)
+        caster.map.flushCreature(target);
+    caster.map.wake(target.guid);
+    if (isNew)
+        foreach (j; 0 .. 3)
+            if (applied.effects & (1 << j))
+                caster.ai.spellScriptEvent(applied.spell, AuraApplied(EntityRef(caster.guid), EntityRef(target.guid),
+                    cast(ubyte) j, values[j]));
+    rideByAura(caster.creature, target, applied.spell, applied.effects, values, applied);
+}
+
+/// Adds or refreshes a player's aura, reports its duration, and applies possession if it took control.
+private bool receivePlayerAura(ref Caster caster, UnitRef target, Aura aura, ubyte effects)
+{
+    auto player = target.session;
+    static if (tbcAuraTimers)
+        const previous = player.state.auras.find(aura.spell.id, aura.caster) !is null;
+    if (!player.auras.add(aura, stacksAtRange(caster, target, aura.spell.id)))
+        return false;
+    static if (tbcAuraTimers)
+        if (caster.character !is null)
+            sendCasterAuraTimer(caster.unit, target.combatGuid, player.state.auras.find(aura.spell.id, aura.caster),
+                previous ? Yes.refresh : No.refresh);
+    return !possessOnLanding(caster.character, player, aura.spell, effects);
+}
+
 /**
  * Player `p`'s `aura` landed on `target`: Improved Scorpid Sting's (`dmangos.world.spells.physicalclasses`), and its
  * spell's of one target at a time elsewhere ends (Polymorph).
  */
-private void landedBy(P)(P p, Aura aura, UnitRef target, bool self)
+private void landedBy(P)(P p, Aura aura, UnitRef target, bool self, Flag!"refresh" refresh)
 {
+    static if (tbcAuraTimers)
+        if (target.kind == UnitKind.creature)
+            sendCasterAuraTimer(UnitRef.of(p), target.combatGuid, aura, refresh);
     import dmangos.world.spells.foreverhooks : foreverLanded;
 
     p.physicalClasses.scorpidStingLanded(aura, target);

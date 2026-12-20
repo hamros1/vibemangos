@@ -24,7 +24,7 @@ import dmangos.world.spells.ids;
 import dmangos.clientversion : isTbc, isWotlk;
 import dmangos.protocol.movement : MoveOrder;
 import dmangos.protocol.packet : Packet;
-import dmangos.protocol.spell : extraAuraInfo, spellModifier, updateAuraDuration;
+import dmangos.protocol.spell : spellModifier, updateAuraDuration;
 import dmangos.protocol.worldstate : phaseShiftChange;
 import dmangos.world.character.achievements : CountedOn, CriteriaType;
 import dmangos.world.character.quests : AreaSpell;
@@ -212,23 +212,15 @@ package(dmangos.world):
 
         auto caster = Caster.of(character);
         applyAura(caster, spell, i, me.map.unit(target), effects);
-        static if (isTbc && !isWotlk)
-            if (me.state !is null && target != me.state.guid)
-                sendExtraAuraInfo(spell, target);
     }
 
     /// 2.4.3: this player's aura of `spell` on the unit `target`: its time, for this player's target frame.
     package(dmangos.world) void sendExtraAuraInfo(const(SpellInfo)* spell, ulong target)
     {
-        auto unit = me.map.unit(target);
-        auto set = unit ? unit.auraSet : null;
-        if (set is null)
-            return;
-        const aura = set.find(spell.id, me.state.guid);
-        if (aura is null || aura.slot == noSlot || aura.passive)
-            return;
-        me.deliver(extraAuraInfo(target, aura.slot, spell.id, aura.maxDuration,
-            aura.duration));
+        import dmangos.world.spells.auraapplication : sendCasterAuraTimer;
+
+        if (auto set = me.map.unit(target).auraSet)
+            sendCasterAuraTimer(me.unit, target, set.find(spell.id, me.state.guid), Yes.refresh);
     }
 
     // -----------------------------------------------------------------------
@@ -754,6 +746,10 @@ package(dmangos.world):
     {
         if (!aura.positive) // a diminished one's 15 seconds count from its end, broken early or not
             diminishing.ended(imported!"dmangos.world.spells.diminishing".drCategory(*aura.spell), env.now());
+        import dmangos.world.spells.auraapplication : clearCasterAuraTimer, tbcAuraTimers;
+
+        static if (tbcAuraTimers)
+            clearCasterAuraTimer(me.map, me.state.guid, aura);
         me.state.auras.remove(aura, me.state.values);
         auraEffects(aura, apply: false);
         if (aura.caster == me.state.guid)

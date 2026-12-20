@@ -50,7 +50,7 @@ import dmangos.store : SlotBits, Store;
 
 import dmangos.serialization : serialize;
 import dmangos.bytes : ByteWriter;
-import dmangos.clientversion : isWotlk;
+import dmangos.clientversion : byVersion, isWotlk;
 import dmangos.protocol.packet : Packet;
 import dmangos.world.creatures.npchandlers : NpcFlag;
 import dmangos.world.objects.movement : Position;

@@ -350,7 +350,7 @@ world/spells.d 5 10
 world/spells/ammo.d 1 1
 world/spells/apshares.d 0 1
 world/spells/auraapplication.d 14 7
-world/spells/aurahandlers.d 17 9
+world/spells/aurahandlers.d 16 8
 world/spells/auras.d 8 8
 world/spells/caster.d 3 0
 world/spells/casting.d 5 3

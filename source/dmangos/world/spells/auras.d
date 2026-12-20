@@ -34,6 +34,13 @@ enum uint maxDebuffs = sharedAuraSlots ? maxAuras : maxAuras - maxPositiveAuras;
 /// No visible slot.
 enum ubyte noSlot = 0xFF;
 
+/// The 2.4.3 caster can see a timer for a visible, non-passive aura whose spell displays its duration.
+package(dmangos.world) bool showsExtraDuration(const Aura aura)
+{
+    enum uint hideDuration = 0x400; // SpellAttrEx5::DO_NOT_DISPLAY_DURATION
+    return aura !is null && aura.slot != noSlot && !aura.passive && !(aura.spell.casting.attributesEx5 & hideDuration);
+}
+
 /// Bits of a spell's `AuraInterruptFlags`: what removes its aura.
 enum AuraInterrupt : uint
 {
@@ -637,6 +644,25 @@ struct AuraSet
     {
         enum uint playerControlledFlag = 0x00000008;
         return values.hasAnyFlag!UNIT_FIELD_FLAGS(playerControlledFlag);
+    }
+
+    /// 2.4.3: the viewer's aura durations on a unit that has just come into view.
+    package(dmangos.world) auto extraDurationsFor(ulong target, ulong viewer) const
+    {
+        import std.algorithm.sorting : sort;
+        import dmangos.protocol.packet : Packet;
+        import dmangos.protocol.spell : ExtraAuraDuration, initialExtraAuraInfo;
+
+        ExtraAuraDuration[maxAuras] durations;
+        size_t count;
+        foreach (aura; list)
+            if (aura.caster == viewer && showsExtraDuration(aura))
+                durations[count++] = ExtraAuraDuration(aura.slot, aura.spell.id, aura.maxDuration, aura.duration);
+        if (!count)
+            return Packet.init;
+        auto visible = durations[0 .. count];
+        visible.sort!((a, b) => a.slot < b.slot);
+        return initialExtraAuraInfo(target, visible);
     }
 
     /// The aura goes, and its slot empties.
