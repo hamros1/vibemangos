@@ -5,7 +5,7 @@ cd "$REPO" || exit 1
 V=${1:-tbc}
 case $V in
     tbc) WORLD_DB=tbcworld; VFLAG=ClientTbc; PORT=48085; NAME=2.4.3; DATA="$TBC_CLIENT_DATA" ;;
-    wotlk) WORLD_DB=wotlkworld; VFLAG=ClientWotlk; PORT=48095; NAME=3.3.5a; DATA="$WOTLK_CLIENT_DATA" ;;
+    wotlk) WORLD_DB="$WOTLK_TEST_WORLD"; VFLAG=ClientWotlk; PORT=48095; NAME=3.3.5a; DATA="$WOTLK_CLIENT_DATA" ;;
     *) echo "usage: tbc-login.sh [tbc|wotlk]"; exit 2 ;;
 esac
 T="$BUILD/$V"

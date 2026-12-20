@@ -229,7 +229,7 @@ stage "every world fix runs twice without harm (tools/world/fixes.py rerun-check
 python3 -B "$REPO/tools/world/fixes.py" rerun-check dmangos_import_check "$WORLD_FIXES" --in-place -- "$MARIADB_ROOT/usr/bin/mariadb" \
     -S "$SOCK" -u root || { echo "FAIL: a world fix cannot be run again"; kill $servers_pid $unit_pid $versions_pid 2>/dev/null; exit 1; }
 if [ $mode != fast ]; then
-    for f in "tbc tbcworld" "wotlk wotlkworld"; do
+    for f in "tbc tbcworld" "wotlk $WOTLK_TEST_WORLD"; do
         set -- $f
         "$MARIADB_ROOT/usr/bin/mariadb" -S "$SOCK" -u root -e "USE $2" 2>/dev/null || continue
         python3 -B "$REPO/tools/world/fixes.py" rerun-check "$2" "$1" -- "$MARIADB_ROOT/usr/bin/mariadb" -S "$SOCK" -u root \
@@ -298,7 +298,7 @@ sh "$REPO/tools/harness/tbc-login.sh" wotlk || exit 1
 stage "the 3.3.5a encounters and quests play through (tools/harness/wrath-smoke.sh; skipped without the 3.3.5a data)"
 if [ -d "$WOTLK_CLIENT_DATA/dbc" ]; then
     # (without the real data its tests return at once)
-    DMANGOS_REAL_DATA="$WOTLK_CLIENT_DATA|$MYSQL_LIB|$(db_info wotlkworld)" \
+    DMANGOS_REAL_DATA="$WOTLK_CLIENT_DATA|$MYSQL_LIB|$(db_info "$WOTLK_TEST_WORLD")" \
         bash "$REPO/tools/harness/wrath-smoke.sh" > "$H/wrath-smoke.log" 2>&1 \
         || { tail -n 40 "$H/wrath-smoke.log"; echo "FAIL: a 3.3.5a test"; exit 1; }
     grep "modules passed unittests" "$H/wrath-smoke.log"

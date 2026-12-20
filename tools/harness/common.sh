@@ -13,6 +13,8 @@ MARIADB_ROOT="${MARIADB_ROOT:-$HOME/dmangos-server/mariadb}"
 TBC_CLIENT_DATA="${TBC_CLIENT_DATA:-$HOME/dmangos-server/data-2.4.3}"
 # WOTLK_CLIENT_DATA a 3.3.5a client's extracted data (its DBC files), checked to load if it is there
 WOTLK_CLIENT_DATA="${WOTLK_CLIENT_DATA:-$HOME/dmangos-server/data-3.3.5a}"
+# WOTLK_TEST_WORLD can name a migrated scratch copy for the Wrath login, fix reruns and gameplay tests.
+WOTLK_TEST_WORLD="${WOTLK_TEST_WORLD:-wotlkworld}"
 CLIENT_VERSION="${DMANGOS_CLIENT_VERSION:-1.12}"
 case "$CLIENT_VERSION" in
     1.12) LOGIN_DB_NAME=classicrealmd CHARACTER_DB_NAME=classiccharacters WORLD_DB_NAME=classicworld
