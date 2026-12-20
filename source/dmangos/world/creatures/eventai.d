@@ -74,6 +74,7 @@ enum EventType : ubyte
     facingTarget = 33,
     spellHitTarget = 34,
     targetNotReachable = 36,
+    spellListCast = 37,
 }
 
 /// A `creature_ai_summons` row: where a summon stands, and for how long (seconds; 0: until out of combat).
@@ -1132,6 +1133,14 @@ final class EventAI
                     continue;
                 process(h, me, target);
             }
+    }
+
+    /// The creature's combat spell list successfully began a cast at `target`.
+    void spellListCast(Scripted me, ulong target, uint spell)
+    {
+        foreach (ref h; holders)
+            if (h.event.type == EventType.spellListCast && h.event.params[0] == spell && check(h, me))
+                process(h, me, target);
     }
 
     /**

@@ -510,6 +510,8 @@ final class CreatureAI : Scripted, CreatureHost, ScourgeCampHost
             const confused = me.auras.has(AuraType.modConfuse);
             if (!me.auras.has(AuraType.modStun) && fleeTimer <= 0 && !feared && !confused)
                 spellListTick(diff);
+            if (!me.alive)
+                return;
             if (inCombat_ && (feared || confused))
                 updateControlledWalk(feared);
             else
@@ -1626,7 +1628,10 @@ private:
             spellListTimers[pick] = 1000; // no one to cast it at now: try again in a second
             return;
         }
-        spellListTimers[pick] = castSpell(spell, target, 0) ? span(e.repeatMin, e.repeatMax) : 500;
+        const casting = castSpell(spell, target, 0);
+        spellListTimers[pick] = casting ? span(e.repeatMin, e.repeatMax) : 500;
+        if (casting && script !is null)
+            script.spellListCast(this, target, e.spell);
     }
 
     package(dmangos.world) bool testCombatSpell(const ref SpellListEntry row)
